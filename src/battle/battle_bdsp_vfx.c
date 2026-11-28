@@ -376,11 +376,12 @@ static void ProcessAttack(const SIM_Battle3DFrame *frame, const BattleContext *c
                  0.40f, 0.42f, src, dst, color, 1.18f);
     } else if (pa->moveClass == CLASS_SPECIAL) {
         // Special moves (Flamethrower, Ice Beam, Hydro Pump, Thunderbolt):
-        // sustained 1.45s elemental stream + arrival impact shockwave.
+        // timed to BDSP ew053 2-shot choreography: muzzle charge & roaring jet in Shot 1 (0.15..1.05s),
+        // torrent engulfing defender + fiery shockwave in Shot 2 (1.05..2.20s).
         SpawnVfx(SIM_BATTLE3D_VFX_PROJECTILE, pa->moveType, defender, -1, 0.0f,
-                 0.10f, 1.45f, src, dst, color, 1.22f);
+                 0.12f, 1.90f, src, dst, color, 1.15f);
         SpawnVfx(SIM_BATTLE3D_VFX_IMPACT, pa->moveType, defender, -1, 0.0f,
-                 1.32f, 0.72f, src, dst, color, 1.32f);
+                 1.05f, 0.90f, src, dst, color, 1.25f);
     } else {
         // CLASS_STATUS: rising aura rings on self/ally recipient or falling rings on opponent.
         BOOL sameSide = (defB->isPlayer == atkB->isPlayer);
