@@ -213,7 +213,7 @@ static void SpawnVfx(int kind, int moveType, int targetBattler, int trackBattler
     it->color[0] = color[0];
     it->color[1] = color[1];
     it->color[2] = color[2];
-    it->scale = (scale > 0.0f) ? scale : 1.0f;
+    it->scale = (fabsf(scale) > 0.01f) ? scale : 1.0f;
 }
 
 static BOOL HasRecentImpactForBattler(int battler)

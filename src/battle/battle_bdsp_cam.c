@@ -113,6 +113,8 @@ typedef struct BdspCamState {
     int pendingFaintBattler;
     BOOL faintIsPlayer;
     BOOL specialAtkIsPlayer;
+    BOOL specialAwaitHit;
+    float specialHoldTime;
     BOOL hasLastPose;
     BdspCamPose lastPose;
     BdspCamPose blendFrom;
@@ -987,11 +989,32 @@ static void AdaptFaintPoseForPlayer(BdspCamPose *p)
 }
 
 // Authentic BDSP ew053 2-shot Special Move camera:
-//   Shot 1 (0.00..1.05s): steady front-3/4 close-up of attacker breathing/firing out of its mouth.
-//   Shot 2 (1.05..2.45s): crisp film cut (zero dizzy whip!) to front-3/4 close-up of defender engulfed by the stream.
-// All camera eyes lie in the central arena clearing (r <= 1.8m) with zero tree/wall occlusion.
+//   Shot 1 (0.00..1.00s): steady front-3/4 close-up of attacker in the left third breathing/firing diagonally right.
+//   Shot 2 (1.00..2.15s): crisp film cut to front-3/4 close-up of defender receiving the torrent (holds up to 1.5s for late hits).
+// All camera eyes lie inside r <= 4.3m of the arena center clearing.
 #define BDSP_SPECIAL_SHOT1_DUR 1.00f
 #define BDSP_SPECIAL_TOTAL_DUR 2.15f
+#define BDSP_SPECIAL_HOLD_MAX  1.50f
+
+static BOOL IsSpecial2ShotEligible(u16 move)
+{
+    u32 moveClass;
+    u32 moveRange;
+    if (move == MOVE_NONE || move == MOVE_FUTURE_SIGHT || move == MOVE_DOOM_DESIRE) {
+        return FALSE;
+    }
+    moveClass = MoveTable_LoadParam(move, MOVEATTRIBUTE_CLASS);
+    if (moveClass != CLASS_SPECIAL) {
+        return FALSE;
+    }
+    moveRange = MoveTable_LoadParam(move, MOVEATTRIBUTE_RANGE);
+    if (moveRange == RANGE_ADJACENT_OPPONENTS || moveRange == RANGE_ALL_ADJACENT
+        || moveRange == RANGE_USER || moveRange == RANGE_USER_SIDE
+        || moveRange == RANGE_FIELD || moveRange == RANGE_OPPONENT_SIDE) {
+        return FALSE;
+    }
+    return TRUE;
+}
 
 static void SampleSpecial2ShotPose(BOOL atkIsPlayer, float t, BdspCamPose *out)
 {
@@ -999,31 +1022,28 @@ static void SampleSpecial2ShotPose(BOOL atkIsPlayer, float t, BdspCamPose *out)
     if (t < BDSP_SPECIAL_SHOT1_DUR) {
         float u = Clampf(t / BDSP_SPECIAL_SHOT1_DUR, 0.0f, 1.0f);
         if (atkIsPlayer) {
-            // 45-deg front-right 3/4 of Player (-2.15, 0, +2.25): Infernape full-body in left third,
-            // roaring flame cone blasting diagonally right across the screen!
+            // Front-3/4 of Player (-2.15, 0, +2.25): attacker remains cleanly inside left third (NDC x ~ -0.45..-0.65)
+            // for the entire Shot 1 pan while the flame cone roars diagonally across the screen!
             p0.eye[0] =  1.05f; p0.eye[1] = 1.78f; p0.eye[2] =  3.95f;
-            p0.target[0] = -1.05f; p0.target[1] = 1.25f; p0.target[2] =  1.25f; p0.fov = 38.0f;
-            p1.eye[0] =  1.40f; p1.eye[1] = 1.74f; p1.eye[2] =  3.45f;
-            p1.target[0] = -0.45f; p1.target[1] = 1.20f; p1.target[2] =  0.65f; p1.fov = 38.8f;
+            p0.target[0] = -1.25f; p0.target[1] = 1.22f; p0.target[2] =  1.45f; p0.fov = 38.0f;
+            p1.eye[0] =  1.25f; p1.eye[1] = 1.74f; p1.eye[2] =  3.65f;
+            p1.target[0] = -1.00f; p1.target[1] = 1.18f; p1.target[2] =  1.20f; p1.fov = 38.8f;
         } else {
-            // Mirror for Enemy (+2.35, 0, -2.15) firing diagonally across the screen
-            p0.eye[0] = -0.55f; p0.eye[1] = 1.62f; p0.eye[2] = -3.25f;
-            p0.target[0] =  1.35f; p0.target[1] = 1.08f; p0.target[2] = -1.20f; p0.fov = 36.5f;
-            p1.eye[0] = -0.95f; p1.eye[1] = 1.58f; p1.eye[2] = -2.75f;
-            p1.target[0] =  0.75f; p1.target[1] = 1.04f; p1.target[2] = -0.60f; p1.fov = 37.5f;
+            // Symmetric mirror for Enemy (+2.35, 0, -2.15): attacker stays cleanly inside left third throughout Shot 1!
+            p0.eye[0] = -0.85f; p0.eye[1] = 1.78f; p0.eye[2] = -3.85f;
+            p0.target[0] =  1.45f; p0.target[1] = 1.18f; p0.target[2] = -1.35f; p0.fov = 38.0f;
+            p1.eye[0] = -1.05f; p1.eye[1] = 1.74f; p1.eye[2] = -3.55f;
+            p1.target[0] =  1.20f; p1.target[1] = 1.14f; p1.target[2] = -1.10f; p1.fov = 38.8f;
         }
         LerpPose(&p0, &p1, u, out);
     } else {
         float u = Clampf((t - BDSP_SPECIAL_SHOT1_DUR) / (BDSP_SPECIAL_TOTAL_DUR - BDSP_SPECIAL_SHOT1_DUR), 0.0f, 1.0f);
         if (atkIsPlayer) {
-            // 45-deg front-3/4 of Enemy Defender (+2.35, 0, -2.15): fire torrent pours in from the left
-            // straight into Bibarel and billows up behind/around it!
             p0.eye[0] = -0.55f; p0.eye[1] = 1.72f; p0.eye[2] =  1.85f;
             p0.target[0] =  1.85f; p0.target[1] = 0.92f; p0.target[2] = -1.80f; p0.fov = 36.5f;
             p1.eye[0] = -1.05f; p1.eye[1] = 1.78f; p1.eye[2] =  2.20f;
             p1.target[0] =  1.95f; p1.target[1] = 0.96f; p1.target[2] = -1.90f; p1.fov = 37.5f;
         } else {
-            // Mirror for Player Defender (-2.15, 0, +2.25)
             p0.eye[0] =  0.75f; p0.eye[1] = 1.72f; p0.eye[2] = -1.75f;
             p0.target[0] = -1.65f; p0.target[1] = 0.96f; p0.target[2] =  1.90f; p0.fov = 36.5f;
             p1.eye[0] =  1.25f; p1.eye[1] = 1.78f; p1.eye[2] = -2.10f;
@@ -1130,8 +1150,9 @@ void BattleBdspCam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
         BOOL defIsPlayer = IsPlayerBattler(battleSys, sCam.pendingDefender);
         sCam.pendingHit = FALSE;
         sCam.pendingAttack = FALSE;
-        if (sCam.mode == CAM_MODE_SPECIAL_2SHOT) {
-            // Shot 2 of BDSP 2-shot already frames the defender hit; jump cleanly to Shot 2 if still in Shot 1.
+        if (sCam.mode == CAM_MODE_SPECIAL_2SHOT && defIsPlayer != sCam.specialAtkIsPlayer) {
+            // Matching defender hit: Shot 2 already frames the defender (clear await-hit hold cleanly).
+            sCam.specialAwaitHit = FALSE;
             if (sCam.clipTime < BDSP_SPECIAL_SHOT1_DUR) {
                 sCam.clipTime = BDSP_SPECIAL_SHOT1_DUR;
             }
@@ -1140,12 +1161,13 @@ void BattleBdspCam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
         }
     } else if (sCam.pendingAttack) {
         BOOL atkIsPlayer = IsPlayerBattler(battleSys, sCam.pendingAttacker);
-        u32 moveClass = (sCam.pendingMove != MOVE_NONE) ? MoveTable_LoadParam(sCam.pendingMove, MOVEATTRIBUTE_CLASS) : CLASS_PHYSICAL;
         BOOL isDoubles = (BattleSystem_GetBattleType(battleSys) & BATTLE_TYPE_DOUBLES) != 0;
+        u16 move = sCam.pendingMove;
         sCam.pendingAttack = FALSE;
-        if (moveClass == CLASS_SPECIAL && !isDoubles) {
-            // Hard crisp BDSP film cut directly into Shot 1 (attacker front-3/4 close-up).
+        if (!isDoubles && IsSpecial2ShotEligible(move)) {
             sCam.specialAtkIsPlayer = atkIsPlayer;
+            sCam.specialAwaitHit = TRUE;
+            sCam.specialHoldTime = 0.0f;
             TransitionToMode(CAM_MODE_SPECIAL_2SHOT, CAM_CLIP_ATTACK_PLAYER, 0.0f);
         } else {
             TransitionToMode(CAM_MODE_ATTACK, atkIsPlayer ? CAM_CLIP_ATTACK_PLAYER : CAM_CLIP_ATTACK_ENEMY, 0.45f);
@@ -1164,7 +1186,7 @@ void BattleBdspCam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
     }
 
     // If command menu opened while still in intro or throw, ease gently into idle drift.
-    if (menuVisible && (sCam.mode == CAM_MODE_INTRO || sCam.mode == CAM_MODE_THROW)) {
+    if (menuVisible && (sCam.mode == CAM_MODE_INTRO || sCam.mode == CAM_MODE_THROW || sCam.mode == CAM_MODE_SPECIAL_2SHOT)) {
         TransitionToMode(CAM_MODE_IDLE, CAM_CLIP_WAIT_IDLE_0, 0.55f);
         sCam.idleCycleIdx = 0;
         sCam.idlePassDir = 1;
@@ -1243,9 +1265,13 @@ void BattleBdspCam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
 
     case CAM_MODE_SPECIAL_2SHOT: {
         SampleSpecial2ShotPose(sCam.specialAtkIsPlayer, sCam.clipTime, &rawPose);
-        sCam.clipTime += BDSP_CAM_DT;
-        if (sCam.clipTime >= BDSP_SPECIAL_TOTAL_DUR) {
+        if (sCam.clipTime < BDSP_SPECIAL_TOTAL_DUR) {
+            sCam.clipTime += BDSP_CAM_DT;
+        } else if (sCam.specialAwaitHit && sCam.specialHoldTime < BDSP_SPECIAL_HOLD_MAX) {
+            sCam.specialHoldTime += BDSP_CAM_DT;
+        } else {
             // Clean BDSP cut back to steady HOME idle (matches ew053 CameraResetFieldAll).
+            sCam.specialAwaitHit = FALSE;
             TransitionToMode(CAM_MODE_IDLE, CAM_CLIP_WAIT_IDLE_0, 0.0f);
             sCam.idleCycleIdx = 0;
             sCam.idlePassDir = 1;
