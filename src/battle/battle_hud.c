@@ -447,10 +447,8 @@ void BattleHud_Hide(BattleSubscreen *btlSubscreen)
     }
 }
 
-// Confirm in BattleSystem_MenuInput: the panel goes away and the
-// healthboxes return, but the wide touch state is left alone (the next
-// menu, if any, keeps the bottom panel suppressed; the final hide via
-// menu config 0 / subscreen free restores it).
+// Confirm in BattleSystem_MenuInput: the HUD goes away and healthboxes
+// return while keeping the legacy bottom touch panel suppressed.
 void BattleHud_HideOnConfirm(BattleSubscreen *btlSubscreen)
 {
     sHud.activeSubscreen = NULL;
@@ -3486,16 +3484,19 @@ int BattleHud_Update(BattleSubscreen *btlSubscreen)
             sHud.infoCardMenu = -1;
             HudHideInternal(btlSubscreen);
         }
+        SIM_Wide_SetMainTouchEnabled(0);
         return -1;
     }
 
     sHud.lastConfirmWasKey = FALSE;
     menu = btlSubscreen->activeMenuConfigIndex;
-    if (menu == HUD_MENU_IDLE || menu < 0) {
+    // Config 0 is idle; config 18 is the legacy Battle Video Stop button (handled by docked bottom touch).
+    if (menu == HUD_MENU_IDLE || menu < 0 || menu >= 18) {
         sHud.activeSubscreen = NULL;
         sHud.infoCardMode = 0;
         sHud.infoCardMenu = -1;
         HudHideInternal(btlSubscreen);
+        SIM_Wide_SetMainTouchEnabled(0);
         return -1;
     }
     if (sHud.infoCardMode != 0 && menu != sHud.infoCardMenu) {
