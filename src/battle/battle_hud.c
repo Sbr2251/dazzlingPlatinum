@@ -443,7 +443,7 @@ void BattleHud_Hide(BattleSubscreen *btlSubscreen)
     HudHideInternal(btlSubscreen);
     SIM_Wide_SetMainTouchEnabled(0);
     if (BattleHud_IsEnabled()) {
-        SIM_Wide_SetBattleTouchNeeded(1);
+        SIM_Wide_SetBattleTouchNeeded(0);
     }
 }
 

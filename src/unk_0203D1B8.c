@@ -54,6 +54,7 @@
 #include "battle/battle_controller_player.h"
 #include "battle/battle_system.h"
 #include "port/headless_game.h"
+#include "battle/battle_hud.h"
 #include "port/sim_wide.h"
 #endif
 #include "choose_starter/choose_starter_app.h"
@@ -240,7 +241,7 @@ static BOOL ApplicationMain_Battle(ApplicationManager *appMan, int *state)
     {
         BattleSystem *battleSys = Headless_GetBattleSystem();
         BattleContext *ctx = battleSys != NULL ? BattleSystem_GetBattleContext(battleSys) : NULL;
-        SIM_Wide_SetBattleTouchNeeded(ctx != NULL && ctx->command == BATTLE_CONTROL_COMMAND_SELECTION_INPUT);
+        SIM_Wide_SetBattleTouchNeeded(!BattleHud_IsEnabled() && ctx != NULL && ctx->command == BATTLE_CONTROL_COMMAND_SELECTION_INPUT);
         if (done) {
             SIM_Wide_SetBattleTouchNeeded(0);
         }
