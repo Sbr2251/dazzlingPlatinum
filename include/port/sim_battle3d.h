@@ -123,7 +123,19 @@ typedef struct SIM_Battle3DFrame {
     float bgTintAmount;      // Wave 6: 0..1 backdrop tint blend
     float radialBlurAmount;  // Wave 6: 0..1 BDSP PostEffectRadialBlurSet radial blur
     int arenaId;             // Wave 7: 0 = default biome (0..7), >0 = specialized BDSP arena g<NNN>.glb
+    struct SIM_Battle3DShuriken {
+        int active;
+        char prefab[48];     // Wave 9: exact BDSP prefab stem (e.g. "ew053_fire_ran", "ew085_beam01")
+        float elapsed;       // seconds since ParticleCreate StartFrame
+        float duration;      // seconds (EndFrame - StartFrame) / 30.0f
+        float worldPos[3];   // world-space spawn position (or relative offset if attachBattler >= 0)
+        float dir[3];        // normalized facing/travel direction (attacker -> defender)
+        float scale;         // ParticleScale multiplier
+        int attachBattler;   // 0..3 to follow live battler socket, -1 for worldPos
+        int attachNode;      // 0=origin/feet, 2=mouth/jaw, 5=center/chest
+    } shuriken[8];
 } SIM_Battle3DFrame;
+#define SIM_BATTLE3D_MAX_SHURIKEN 8
 #define SIM_BATTLE3D_MAX_VFX 4
 typedef struct SIM_Battle3DVfx SIM_Battle3DVfx;
 enum SIM_Battle3DVfxKind {
