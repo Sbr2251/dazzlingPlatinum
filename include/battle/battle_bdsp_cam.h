@@ -18,4 +18,8 @@ void BattleBdspCam_NotifyFaint(int battler);
 // (deterministic 1/60s stepping; respects BattleStage suppression and headless gate).
 void BattleBdspCam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame);
 
+// TRUE while the camera is in a close-up cut (2-shot special move or faint cut)
+// where persistent background opponent trainers should smoothly fade out.
+BOOL BattleBdspCam_IsCloseUpActive(void);
+
 #endif // POKEPLATINUM_BATTLE_BDSP_CAM_H

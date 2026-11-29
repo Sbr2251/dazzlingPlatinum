@@ -2420,10 +2420,10 @@ static void SubmitBdspFrame(void)
             break;
         case BATTLER_TYPE_PLAYER_SIDE_SLOT_1:
             if (use3dCoords) {
-                wx = -2.75f;
-                wz = 1.75f;
-                oppX = 2.275f;
-                oppZ = -2.85f;
+                wx = -2.85f;
+                wz = 1.15f;
+                oppX = 1.675f;
+                oppZ = -1.35f;
             } else {
                 wx = -3.35f;
                 wz = 0.70f;
@@ -2436,10 +2436,10 @@ static void SubmitBdspFrame(void)
             break;
         case BATTLER_TYPE_PLAYER_SIDE_SLOT_2:
             if (use3dCoords) {
-                wx = -1.55f;
+                wx = -0.35f;
                 wz = 2.65f;
-                oppX = 2.275f;
-                oppZ = -2.85f;
+                oppX = 1.675f;
+                oppZ = -1.35f;
             } else {
                 wx = -2.25f;
                 wz = 1.90f;
@@ -2452,10 +2452,10 @@ static void SubmitBdspFrame(void)
             break;
         case BATTLER_TYPE_ENEMY_SIDE_SLOT_1:
             if (use3dCoords) {
-                wx = 3.10f;
-                wz = -2.35f;
-                oppX = -2.15f;
-                oppZ = 2.20f;
+                wx = 0.30f;
+                wz = -1.75f;
+                oppX = -1.60f;
+                oppZ = 1.90f;
             } else {
                 wx = 9.90f;
                 wz = -7.75f;
@@ -2468,10 +2468,10 @@ static void SubmitBdspFrame(void)
             break;
         case BATTLER_TYPE_ENEMY_SIDE_SLOT_2:
             if (use3dCoords) {
-                wx = 1.45f;
-                wz = -3.35f;
-                oppX = -2.15f;
-                oppZ = 2.20f;
+                wx = 3.05f;
+                wz = -0.95f;
+                oppX = -1.60f;
+                oppZ = 1.90f;
             } else {
                 wx = 7.75f;
                 wz = -11.35f;
