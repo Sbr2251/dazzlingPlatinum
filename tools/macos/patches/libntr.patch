@@ -2348,10 +2348,10 @@ index 4c50209..fea3d68 100644
  
 diff --git a/include/simulator/sim_battle3d.h b/include/simulator/sim_battle3d.h
 new file mode 100644
-index 0000000..f780137
+index 0000000..3d723e0
 --- /dev/null
 +++ b/include/simulator/sim_battle3d.h
-@@ -0,0 +1,257 @@
+@@ -0,0 +1,260 @@
 +#ifndef SIM_BATTLE3D_H
 +#define SIM_BATTLE3D_H
 +
@@ -2491,6 +2491,9 @@ index 0000000..f780137
 +        float scale;       // size multiplier (<=0 -> 1.0)
 +    } vfx[4];
 +    int moveAnimActive;    // Wave 3: 1 while a battle move animation script is running
++    float bgTintColor[3];    // Wave 6: BDSP EffSpBackColSet arena/sky tint RGB
++    float bgTintAmount;      // Wave 6: 0..1 backdrop tint blend
++    float radialBlurAmount;  // Wave 6: 0..1 BDSP PostEffectRadialBlurSet radial blur
 +} SIM_Battle3DFrame;
 +
 +#define SIM_BATTLE3D_MAX_VFX 4
@@ -3096,10 +3099,10 @@ index 0000000..240e2b0
 +}  // namespace SIM::Helpers
 diff --git a/include/simulator/sim_hud_hd.h b/include/simulator/sim_hud_hd.h
 new file mode 100644
-index 0000000..eec9363
+index 0000000..cf8fff2
 --- /dev/null
 +++ b/include/simulator/sim_hud_hd.h
-@@ -0,0 +1,247 @@
+@@ -0,0 +1,257 @@
 +#ifndef SIMULATOR_SIM_HUD_HD_H
 +#define SIMULATOR_SIM_HUD_HD_H
 +
@@ -3335,6 +3338,16 @@ index 0000000..eec9363
 +    int showKeyHints;      // 1 = draw BDSP A/B/X/Y key-guide badges
 +    SIM_HudHD_Dialogue dialogue;
 +    SIM_HudHD_Overlay overlay;
++    int moveAnimHideMask;                     // Wave 6: bit i hides HP card i during move anim (BDSP GaugeDisp)
++    struct {
++        int visible;
++        int moveId;
++        int typeId;
++        int category;     // 0=Physical, 1=Special, 2=Status
++        int power;        // 0 = "---"
++        int accuracy;     // 0 = "---"
++        char desc[160];   // 2-line move description
++    } moveDetails;
 +} SIM_HudHD_Frame;
 +
 +typedef struct SIM_HudHD_InfoCard SIM_HudHD_InfoCard;

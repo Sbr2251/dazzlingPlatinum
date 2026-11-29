@@ -119,6 +119,9 @@ typedef struct SIM_Battle3DFrame {
         float scale;
     } vfx[4];
     int moveAnimActive;    // Wave 3: 1 while a battle move animation script is running
+    float bgTintColor[3];    // Wave 6: BDSP EffSpBackColSet arena/sky tint RGB
+    float bgTintAmount;      // Wave 6: 0..1 backdrop tint blend
+    float radialBlurAmount;  // Wave 6: 0..1 BDSP PostEffectRadialBlurSet radial blur
 } SIM_Battle3DFrame;
 #define SIM_BATTLE3D_MAX_VFX 4
 typedef struct SIM_Battle3DVfx SIM_Battle3DVfx;
