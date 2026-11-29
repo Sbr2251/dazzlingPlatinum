@@ -18,12 +18,18 @@ extern const char *SIM_Platform_DataDir(void) __attribute__((weak));
 
 #define BDSP_SEQ_MAX_MOVES      468
 #define BDSP_SEQ_MAX_CAM_SHOTS  16
+#define BDSP_SEQ_MAX_CAM_PANS   12
+#define BDSP_SEQ_MAX_CAM_RESETS 8
 #define BDSP_SEQ_MAX_SHAKES     12
 #define BDSP_SEQ_MAX_BG_TINTS   10
 #define BDSP_SEQ_MAX_BLURS      8
 #define BDSP_SEQ_MAX_SHADERS    10
 #define BDSP_SEQ_MAX_GAUGES     8
 #define BDSP_SEQ_MAX_PARTICLES  16
+#define BDSP_SEQ_MAX_VIS_CUES   16
+#define BDSP_SEQ_MAX_POKE_MOVES 16
+#define BDSP_SEQ_MAX_POKE_MOTS  16
+#define BDSP_SEQ_MAX_POKE_SHKS  12
 #define BDSP_SEQ_MAX_FILE_BYTES (8u * 1024u * 1024u)
 
 #define BDSP_SEQ_MAX_ARENA_R    8.80f
@@ -38,7 +44,25 @@ typedef struct SeqCamShot {
     float relEye[3];
     float relTrg[3];
     float fov;
+    int move;    // BDSP easing flag (0=linear/cut, >0=smooth ease)
+    int node;    // BDSP locator node (0=feet, 2=mouth, 5=center)
 } SeqCamShot;
+
+typedef struct SeqCamPan {
+    float t0;
+    float t1;
+    float pos[3];
+    float trg[3];
+    int rel;     // 1 = relative offset pan, 0 = absolute field-anchored
+    float fov;   // >0 = FOV override, 0 = keep current
+    int move;    // BDSP easing flag
+} SeqCamPan;
+
+typedef struct SeqCamReset {
+    float t;
+    float t1;
+    int move;    // 0 = crisp cut to HOME, >0 = smooth return to HOME
+} SeqCamReset;
 
 typedef struct SeqShake {
     float startT;
@@ -81,11 +105,46 @@ typedef struct SeqParticle {
     float sc;    // ParticleScale scalar
 } SeqParticle;
 
+typedef struct SeqVisCue {
+    float t;
+    int trg; // 0 = attacker, 1 = defender, 2 = other battlers
+    int vis; // 0 = hide, 1 = show
+} SeqVisCue;
+
+typedef struct SeqPokeMove {
+    float t0;
+    float t1;
+    int trg;    // 0 = attacker, 1 = defender
+    int posTrg; // reference battler (usually == trg)
+    float ofs[3];
+    int reset;  // 1 = PokemonMoveReset
+} SeqPokeMove;
+
+typedef struct SeqPokeMotion {
+    float t;
+    int trg;    // 0 = attacker, 1 = defender
+    int motion; // >=0 = BDSP motion id, -1 = speed cue only
+    float speed;// >=0 = PokemonSetMotionSpeed value, <0 = motion cue only
+} SeqPokeMotion;
+
+typedef struct SeqPokeShake {
+    float t0;
+    float t1;
+    int trg;    // 0 = attacker, 1 = defender
+    int axis;   // 0=X, 1=Y, 2=Z, 3=XZ
+    float srate;
+    float erate;
+} SeqPokeShake;
+
 typedef struct SeqMoveData {
     BOOL loaded;
     float duration;
     int numCamShots;
     SeqCamShot camShots[BDSP_SEQ_MAX_CAM_SHOTS];
+    int numCamPans;
+    SeqCamPan camPans[BDSP_SEQ_MAX_CAM_PANS];
+    int numCamResets;
+    SeqCamReset camResets[BDSP_SEQ_MAX_CAM_RESETS];
     int numShakes;
     SeqShake shakes[BDSP_SEQ_MAX_SHAKES];
     int numBgTints;
@@ -98,6 +157,14 @@ typedef struct SeqMoveData {
     SeqGauge gauges[BDSP_SEQ_MAX_GAUGES];
     int numParticles;
     SeqParticle particles[BDSP_SEQ_MAX_PARTICLES];
+    int numVisCues;
+    SeqVisCue visCues[BDSP_SEQ_MAX_VIS_CUES];
+    int numPokeMoves;
+    SeqPokeMove pokeMoves[BDSP_SEQ_MAX_POKE_MOVES];
+    int numPokeMotions;
+    SeqPokeMotion pokeMotions[BDSP_SEQ_MAX_POKE_MOTS];
+    int numPokeShakes;
+    SeqPokeShake pokeShakes[BDSP_SEQ_MAX_POKE_SHKS];
 } SeqMoveData;
 
 typedef struct SeqBank {
@@ -131,6 +198,12 @@ typedef struct SeqPlayerState {
     float camEye[3];
     float camTrg[3];
     float camFov;
+    float camEntryBlend;
+    float camResetBlendDur;
+    BOOL hasHomePan;
+    float homePanEyeOfs[3];
+    float homePanTrgOfs[3];
+    float homePanFov;
     float camShake[3];
     float bgTintColor[3];
     float bgTintAmount;
@@ -139,6 +212,16 @@ typedef struct SeqPlayerState {
     float shaderAmount[2];
     int hudHideMask;
     int activeShurikenCount;
+    // Wave 10 choreography outputs
+    BOOL visHidden[2];       // [0]=attacker, [1]=defender
+    BOOL visHiddenOther;     // other battlers (Doubles bystanders)
+    BOOL hasPokeMoveTrack[2];// TRUE if current move has pokeMoves for slot
+    float pokeOffset[2][3];  // world-space seqOffset (pokeMoves + pokeShakes)
+    float seqAnimSpeed[2];   // <0 = normal 1.0, >=0 = speed multiplier
+    int seqMotionState[2];   // -1 = none, else SIM_Battle3DAnimState
+    float seqMotionStartT[2];
+    int seqMotionNonce[2];
+    int seqMotionLastIdx[2];
     u32 frameIdx;
 } SeqPlayerState;
 
@@ -337,6 +420,7 @@ static BOOL ParseCamShotObj(SeqJsonCur *c, SeqCamShot *out)
 
     memset(out, 0, sizeof(*out));
     out->fov = 36.0f;
+    out->node = 5;
     if (!JConsume(c, '{')) {
         return FALSE;
     }
@@ -359,11 +443,234 @@ static BOOL ParseCamShotObj(SeqJsonCur *c, SeqCamShot *out)
             if (!JVec3(c, out->relTrg)) return FALSE;
         } else if (strcmp(key, "fov") == 0) {
             if (!JFloat(c, &out->fov)) return FALSE;
+        } else if (strcmp(key, "move") == 0) {
+            if (!JInt(c, &out->move)) return FALSE;
+        } else if (strcmp(key, "node") == 0) {
+            if (!JInt(c, &out->node)) return FALSE;
         } else {
             if (!JSkip(c)) return FALSE;
         }
         if (JConsume(c, ',')) continue;
         return JConsume(c, '}');
+    }
+    return FALSE;
+}
+
+static BOOL ParseCamPanObj(SeqJsonCur *c, SeqCamPan *out)
+{
+    char key[24];
+    int k;
+
+    memset(out, 0, sizeof(*out));
+    if (!JConsume(c, '{')) return FALSE;
+    if (JConsume(c, '}')) return TRUE;
+    while (c->p < c->end) {
+        if (!JString(c, key, sizeof(key)) || !JConsume(c, ':')) return FALSE;
+        if (strcmp(key, "t0") == 0) {
+            if (!JFloat(c, &out->t0)) return FALSE;
+        } else if (strcmp(key, "t1") == 0) {
+            if (!JFloat(c, &out->t1)) return FALSE;
+        } else if (strcmp(key, "pos") == 0) {
+            if (!JVec3(c, out->pos)) return FALSE;
+        } else if (strcmp(key, "trg") == 0) {
+            if (!JVec3(c, out->trg)) return FALSE;
+        } else if (strcmp(key, "rel") == 0) {
+            if (!JInt(c, &out->rel)) return FALSE;
+        } else if (strcmp(key, "fov") == 0) {
+            if (!JFloat(c, &out->fov)) return FALSE;
+        } else if (strcmp(key, "move") == 0) {
+            if (!JInt(c, &out->move)) return FALSE;
+        } else {
+            if (!JSkip(c)) return FALSE;
+        }
+        if (JConsume(c, ',')) continue;
+        if (!JConsume(c, '}')) return FALSE;
+        out->t0 = Clampf(out->t0, 0.0f, 10.0f);
+        out->t1 = Clampf(out->t1, out->t0, 12.0f);
+        out->rel = (out->rel != 0) ? 1 : 0;
+        for (k = 0; k < 3; k++) {
+            out->pos[k] = Clampf(out->pos[k], -10.0f, 10.0f);
+            out->trg[k] = Clampf(out->trg[k], -10.0f, 10.0f);
+        }
+        if (out->fov > 1.0f) {
+            out->fov = Clampf(out->fov, BDSP_SEQ_MIN_FOV, BDSP_SEQ_MAX_FOV);
+        } else {
+            out->fov = 0.0f;
+        }
+        return TRUE;
+    }
+    return FALSE;
+}
+
+static BOOL ParseCamResetObj(SeqJsonCur *c, SeqCamReset *out)
+{
+    char key[24];
+    BOOL hasT1 = FALSE;
+
+    memset(out, 0, sizeof(*out));
+    if (!JConsume(c, '{')) return FALSE;
+    if (JConsume(c, '}')) return TRUE;
+    while (c->p < c->end) {
+        if (!JString(c, key, sizeof(key)) || !JConsume(c, ':')) return FALSE;
+        if (strcmp(key, "t") == 0) {
+            if (!JFloat(c, &out->t)) return FALSE;
+        } else if (strcmp(key, "t1") == 0) {
+            if (!JFloat(c, &out->t1)) return FALSE;
+            hasT1 = TRUE;
+        } else if (strcmp(key, "move") == 0) {
+            if (!JInt(c, &out->move)) return FALSE;
+        } else {
+            if (!JSkip(c)) return FALSE;
+        }
+        if (JConsume(c, ',')) continue;
+        if (!JConsume(c, '}')) return FALSE;
+        out->t = Clampf(out->t, 0.0f, 10.0f);
+        out->t1 = hasT1 ? Clampf(out->t1, out->t, 12.0f) : out->t;
+        return TRUE;
+    }
+    return FALSE;
+}
+
+static BOOL ParseVisCueObj(SeqJsonCur *c, SeqVisCue *out)
+{
+    char key[24];
+
+    memset(out, 0, sizeof(*out));
+    out->vis = 1;
+    if (!JConsume(c, '{')) return FALSE;
+    if (JConsume(c, '}')) return TRUE;
+    while (c->p < c->end) {
+        if (!JString(c, key, sizeof(key)) || !JConsume(c, ':')) return FALSE;
+        if (strcmp(key, "t") == 0) {
+            if (!JFloat(c, &out->t)) return FALSE;
+        } else if (strcmp(key, "trg") == 0) {
+            if (!JInt(c, &out->trg)) return FALSE;
+        } else if (strcmp(key, "vis") == 0) {
+            if (!JInt(c, &out->vis)) return FALSE;
+        } else {
+            if (!JSkip(c)) return FALSE;
+        }
+        if (JConsume(c, ',')) continue;
+        if (!JConsume(c, '}')) return FALSE;
+        out->t = Clampf(out->t, 0.0f, 10.0f);
+        if (out->trg < 0 || out->trg > 2) out->trg = 2;
+        out->vis = (out->vis != 0) ? 1 : 0;
+        return TRUE;
+    }
+    return FALSE;
+}
+
+static BOOL ParsePokeMoveObj(SeqJsonCur *c, SeqPokeMove *out)
+{
+    char key[24];
+    BOOL hasPosTrg = FALSE;
+    int k;
+
+    memset(out, 0, sizeof(*out));
+    if (!JConsume(c, '{')) return FALSE;
+    if (JConsume(c, '}')) return TRUE;
+    while (c->p < c->end) {
+        if (!JString(c, key, sizeof(key)) || !JConsume(c, ':')) return FALSE;
+        if (strcmp(key, "t0") == 0) {
+            if (!JFloat(c, &out->t0)) return FALSE;
+        } else if (strcmp(key, "t1") == 0) {
+            if (!JFloat(c, &out->t1)) return FALSE;
+        } else if (strcmp(key, "trg") == 0) {
+            if (!JInt(c, &out->trg)) return FALSE;
+        } else if (strcmp(key, "posTrg") == 0) {
+            if (!JInt(c, &out->posTrg)) return FALSE;
+            hasPosTrg = TRUE;
+        } else if (strcmp(key, "ofs") == 0) {
+            if (!JVec3(c, out->ofs)) return FALSE;
+        } else if (strcmp(key, "reset") == 0) {
+            if (!JInt(c, &out->reset)) return FALSE;
+        } else {
+            if (!JSkip(c)) return FALSE;
+        }
+        if (JConsume(c, ',')) continue;
+        if (!JConsume(c, '}')) return FALSE;
+        out->t0 = Clampf(out->t0, 0.0f, 10.0f);
+        out->t1 = Clampf(out->t1, out->t0, 12.0f);
+        out->trg = (out->trg == 1) ? 1 : 0;
+        out->posTrg = hasPosTrg ? ((out->posTrg == 1) ? 1 : 0) : out->trg;
+        out->reset = (out->reset != 0) ? 1 : 0;
+        for (k = 0; k < 3; k++) {
+            out->ofs[k] = Clampf(out->ofs[k], -4.0f, 4.0f);
+        }
+        out->ofs[1] = Clampf(out->ofs[1], -0.25f, 3.5f);
+        return TRUE;
+    }
+    return FALSE;
+}
+
+static BOOL ParsePokeMotionObj(SeqJsonCur *c, SeqPokeMotion *out)
+{
+    char key[24];
+
+    memset(out, 0, sizeof(*out));
+    out->motion = -1;
+    out->speed = -1.0f;
+    if (!JConsume(c, '{')) return FALSE;
+    if (JConsume(c, '}')) return TRUE;
+    while (c->p < c->end) {
+        if (!JString(c, key, sizeof(key)) || !JConsume(c, ':')) return FALSE;
+        if (strcmp(key, "t") == 0) {
+            if (!JFloat(c, &out->t)) return FALSE;
+        } else if (strcmp(key, "trg") == 0) {
+            if (!JInt(c, &out->trg)) return FALSE;
+        } else if (strcmp(key, "motion") == 0) {
+            if (!JInt(c, &out->motion)) return FALSE;
+        } else if (strcmp(key, "speed") == 0) {
+            if (!JFloat(c, &out->speed)) return FALSE;
+        } else {
+            if (!JSkip(c)) return FALSE;
+        }
+        if (JConsume(c, ',')) continue;
+        if (!JConsume(c, '}')) return FALSE;
+        out->t = Clampf(out->t, 0.0f, 10.0f);
+        out->trg = (out->trg == 1) ? 1 : 0;
+        if (out->speed >= 0.0f) {
+            out->speed = Clampf(out->speed, 0.0f, 2.5f);
+        }
+        return TRUE;
+    }
+    return FALSE;
+}
+
+static BOOL ParsePokeShakeObj(SeqJsonCur *c, SeqPokeShake *out)
+{
+    char key[24];
+
+    memset(out, 0, sizeof(*out));
+    out->trg = 1;
+    if (!JConsume(c, '{')) return FALSE;
+    if (JConsume(c, '}')) return TRUE;
+    while (c->p < c->end) {
+        if (!JString(c, key, sizeof(key)) || !JConsume(c, ':')) return FALSE;
+        if (strcmp(key, "t0") == 0) {
+            if (!JFloat(c, &out->t0)) return FALSE;
+        } else if (strcmp(key, "t1") == 0) {
+            if (!JFloat(c, &out->t1)) return FALSE;
+        } else if (strcmp(key, "trg") == 0) {
+            if (!JInt(c, &out->trg)) return FALSE;
+        } else if (strcmp(key, "axis") == 0) {
+            if (!JInt(c, &out->axis)) return FALSE;
+        } else if (strcmp(key, "srate") == 0) {
+            if (!JFloat(c, &out->srate)) return FALSE;
+        } else if (strcmp(key, "erate") == 0) {
+            if (!JFloat(c, &out->erate)) return FALSE;
+        } else {
+            if (!JSkip(c)) return FALSE;
+        }
+        if (JConsume(c, ',')) continue;
+        if (!JConsume(c, '}')) return FALSE;
+        out->t0 = Clampf(out->t0, 0.0f, 10.0f);
+        out->t1 = Clampf(out->t1, out->t0 + 0.05f, 12.0f);
+        out->trg = (out->trg == 1) ? 1 : 0;
+        if (out->axis < 0 || out->axis > 3) out->axis = 0;
+        out->srate = Clampf(fabsf(out->srate), 0.0f, 50.0f);
+        out->erate = Clampf(fabsf(out->erate), 0.0f, 50.0f);
+        return TRUE;
     }
     return FALSE;
 }
@@ -662,6 +969,90 @@ static BOOL ParseMoveObj(SeqJsonCur *c, SeqMoveData *m)
                     break;
                 }
             }
+        } else if (strcmp(key, "camPans") == 0) {
+            if (!JConsume(c, '[')) return FALSE;
+            if (!JConsume(c, ']')) {
+                while (c->p < c->end) {
+                    SeqCamPan item;
+                    if (!ParseCamPanObj(c, &item)) return FALSE;
+                    if (m->numCamPans < BDSP_SEQ_MAX_CAM_PANS) {
+                        m->camPans[m->numCamPans++] = item;
+                    }
+                    if (JConsume(c, ',')) continue;
+                    if (!JConsume(c, ']')) return FALSE;
+                    break;
+                }
+            }
+        } else if (strcmp(key, "camResets") == 0) {
+            if (!JConsume(c, '[')) return FALSE;
+            if (!JConsume(c, ']')) {
+                while (c->p < c->end) {
+                    SeqCamReset item;
+                    if (!ParseCamResetObj(c, &item)) return FALSE;
+                    if (m->numCamResets < BDSP_SEQ_MAX_CAM_RESETS) {
+                        m->camResets[m->numCamResets++] = item;
+                    }
+                    if (JConsume(c, ',')) continue;
+                    if (!JConsume(c, ']')) return FALSE;
+                    break;
+                }
+            }
+        } else if (strcmp(key, "visCues") == 0) {
+            if (!JConsume(c, '[')) return FALSE;
+            if (!JConsume(c, ']')) {
+                while (c->p < c->end) {
+                    SeqVisCue item;
+                    if (!ParseVisCueObj(c, &item)) return FALSE;
+                    if (m->numVisCues < BDSP_SEQ_MAX_VIS_CUES) {
+                        m->visCues[m->numVisCues++] = item;
+                    }
+                    if (JConsume(c, ',')) continue;
+                    if (!JConsume(c, ']')) return FALSE;
+                    break;
+                }
+            }
+        } else if (strcmp(key, "pokeMoves") == 0) {
+            if (!JConsume(c, '[')) return FALSE;
+            if (!JConsume(c, ']')) {
+                while (c->p < c->end) {
+                    SeqPokeMove item;
+                    if (!ParsePokeMoveObj(c, &item)) return FALSE;
+                    if (m->numPokeMoves < BDSP_SEQ_MAX_POKE_MOVES) {
+                        m->pokeMoves[m->numPokeMoves++] = item;
+                    }
+                    if (JConsume(c, ',')) continue;
+                    if (!JConsume(c, ']')) return FALSE;
+                    break;
+                }
+            }
+        } else if (strcmp(key, "pokeMotions") == 0) {
+            if (!JConsume(c, '[')) return FALSE;
+            if (!JConsume(c, ']')) {
+                while (c->p < c->end) {
+                    SeqPokeMotion item;
+                    if (!ParsePokeMotionObj(c, &item)) return FALSE;
+                    if (m->numPokeMotions < BDSP_SEQ_MAX_POKE_MOTS) {
+                        m->pokeMotions[m->numPokeMotions++] = item;
+                    }
+                    if (JConsume(c, ',')) continue;
+                    if (!JConsume(c, ']')) return FALSE;
+                    break;
+                }
+            }
+        } else if (strcmp(key, "pokeShakes") == 0) {
+            if (!JConsume(c, '[')) return FALSE;
+            if (!JConsume(c, ']')) {
+                while (c->p < c->end) {
+                    SeqPokeShake item;
+                    if (!ParsePokeShakeObj(c, &item)) return FALSE;
+                    if (m->numPokeShakes < BDSP_SEQ_MAX_POKE_SHKS) {
+                        m->pokeShakes[m->numPokeShakes++] = item;
+                    }
+                    if (JConsume(c, ',')) continue;
+                    if (!JConsume(c, ']')) return FALSE;
+                    break;
+                }
+            }
         } else {
             if (!JSkip(c)) return FALSE;
         }
@@ -877,6 +1268,46 @@ static float GetBattlerHeightScale(const SIM_Battle3DBattler *b)
     return 1.0f;
 }
 
+static int MapBdspMotionToAnimState(int motion)
+{
+    if (motion == 0 || motion == 8) {
+        return SIM_BATTLE3D_ANIM_IDLE;
+    }
+    if (motion == 16) {
+        return SIM_BATTLE3D_ANIM_HIT;
+    }
+    if (motion == 12 || motion == 13) {
+        return SIM_BATTLE3D_ANIM_CRY;
+    }
+    if (motion == 30 || motion == 32 || motion == 33 || motion == 34 || motion == 36 || motion == 37) {
+        return SIM_BATTLE3D_ANIM_ATTACK_PHYS;
+    }
+    return SIM_BATTLE3D_ANIM_ATTACK_SPEC;
+}
+
+static void ClampCameraEyeTarget(float eye[3], float trg[3], float fx, float fz)
+{
+    float r = sqrtf(eye[0] * eye[0] + eye[2] * eye[2]);
+    if (r > BDSP_SEQ_MAX_ARENA_R && r > 0.001f) {
+        float sc = BDSP_SEQ_MAX_ARENA_R / r;
+        eye[0] *= sc;
+        eye[2] *= sc;
+    }
+    if (eye[1] < BDSP_SEQ_MIN_EYE_Y) {
+        eye[1] = BDSP_SEQ_MIN_EYE_Y;
+    }
+    if (trg[1] < 0.25f) {
+        trg[1] = 0.25f;
+    }
+    if (sqrtf((eye[0] - trg[0]) * (eye[0] - trg[0])
+              + (eye[1] - trg[1]) * (eye[1] - trg[1])
+              + (eye[2] - trg[2]) * (eye[2] - trg[2])) < 0.5f) {
+        eye[0] += fx * 2.0f;
+        eye[2] += fz * 2.0f;
+        eye[1] = fmaxf(eye[1], 1.25f);
+    }
+}
+
 static void ProjectShotToWorld(const SeqCamShot *shot, float outEye[3], float outTrg[3], float *outFov)
 {
     float ax, ay, az;
@@ -885,8 +1316,6 @@ static void ProjectShotToWorld(const SeqCamShot *shot, float outEye[3], float ou
     float rz = sSeq.right[1];
     float hScale = 1.0f;
     float dScale, yScale;
-    float ex, ey, ez, tx, ty, tz;
-    float r;
 
     if (shot->pokeRef == 0) {
         ax = sSeq.atkPos[0];
@@ -912,55 +1341,67 @@ static void ProjectShotToWorld(const SeqCamShot *shot, float outEye[3], float ou
         fz = sSeq.fwd[1];
     }
 
-    // Model-height framing adjustment (matching BDSP CameraMoveRelativePoke isScale)
-    // so tall models (Snorlax, Steelix, Infernape crown) never clip the top viewport edge.
+    // Model-height framing adjustment (matching BDSP CameraMoveRelativePoke isScale + node)
     dScale = Clampf(1.0f + (hScale - 1.0f) * 0.72f, 0.95f, 1.42f);
-    yScale = Clampf(0.55f + 0.45f * hScale, 0.90f, 1.38f);
-
-    ex = ax + (shot->relEye[0] * dScale) * rx + (shot->relEye[2] * dScale) * fx;
-    ey = ay + shot->relEye[1] * yScale;
-    ez = az + (shot->relEye[0] * dScale) * rz + (shot->relEye[2] * dScale) * fz;
-
-    tx = ax + shot->relTrg[0] * rx + shot->relTrg[2] * fx;
-    ty = ay + shot->relTrg[1] * yScale;
-    tz = az + shot->relTrg[0] * rz + shot->relTrg[2] * fz;
-
-    // Enforce safe arena clearance: r <= 8.8m, y >= 0.45m
-    r = sqrtf(ex * ex + ez * ez);
-    if (r > BDSP_SEQ_MAX_ARENA_R && r > 0.001f) {
-        float sc = BDSP_SEQ_MAX_ARENA_R / r;
-        ex *= sc;
-        ez *= sc;
-    }
-    if (ey < BDSP_SEQ_MIN_EYE_Y) {
-        ey = BDSP_SEQ_MIN_EYE_Y;
-    }
-    if (ty < 0.25f) {
-        ty = 0.25f;
+    if (shot->node == 0) {
+        yScale = Clampf(0.85f + 0.15f * hScale, 0.90f, 1.15f);
+    } else if (shot->node == 2) {
+        yScale = Clampf(0.62f + 0.38f * hScale, 0.92f, 1.38f);
+    } else {
+        yScale = Clampf(0.55f + 0.45f * hScale, 0.90f, 1.38f);
     }
 
-    // Prevent degenerate eye == target
-    if (sqrtf((ex - tx) * (ex - tx) + (ey - ty) * (ey - ty) + (ez - tz) * (ez - tz)) < 0.5f) {
-        ex += fx * 2.0f;
-        ez += fz * 2.0f;
-        ey = fmaxf(ey, 1.25f);
-    }
+    outEye[0] = ax + (shot->relEye[0] * dScale) * rx + (shot->relEye[2] * dScale) * fx;
+    outEye[1] = ay + shot->relEye[1] * yScale;
+    outEye[2] = az + (shot->relEye[0] * dScale) * rz + (shot->relEye[2] * dScale) * fz;
 
-    outEye[0] = ex;
-    outEye[1] = ey;
-    outEye[2] = ez;
-    outTrg[0] = tx;
-    outTrg[1] = ty;
-    outTrg[2] = tz;
+    outTrg[0] = ax + shot->relTrg[0] * rx + shot->relTrg[2] * fx;
+    outTrg[1] = ay + shot->relTrg[1] * yScale;
+    outTrg[2] = az + shot->relTrg[0] * rz + shot->relTrg[2] * fz;
+
+    ClampCameraEyeTarget(outEye, outTrg, fx, fz);
     *outFov = Clampf(shot->fov > 1.0f ? shot->fov : 36.0f, BDSP_SEQ_MIN_FOV, BDSP_SEQ_MAX_FOV);
+}
+
+static void ProjectAbsPanToWorld(const SeqCamPan *pan, float outEye[3], float outTrg[3], float *outFov)
+{
+    float ax = 0.5f * (sSeq.atkPos[0] + sSeq.defPos[0]);
+    float az = 0.5f * (sSeq.atkPos[2] + sSeq.defPos[2]);
+    float fx = sSeq.fwd[0];
+    float fz = sSeq.fwd[1];
+    float rx = sSeq.right[0];
+    float rz = sSeq.right[1];
+
+    outEye[0] = ax + pan->pos[0] * rx + pan->pos[2] * fx;
+    outEye[1] = pan->pos[1];
+    outEye[2] = az + pan->pos[0] * rz + pan->pos[2] * fz;
+
+    outTrg[0] = ax + pan->trg[0] * rx + pan->trg[2] * fx;
+    outTrg[1] = pan->trg[1];
+    outTrg[2] = az + pan->trg[0] * rz + pan->trg[2] * fz;
+
+    ClampCameraEyeTarget(outEye, outTrg, fx, fz);
+    *outFov = Clampf(pan->fov > 1.0f ? pan->fov : 36.0f, BDSP_SEQ_MIN_FOV, BDSP_SEQ_MAX_FOV);
 }
 
 static void EvalSequenceAt(const SeqMoveData *m, float t)
 {
-    int i;
+    int i, slot;
     int activeShot = -1;
+    int activeAbsPan = -1;
+    int activeReset = -1;
+    float shotT = -1.0f;
+    float absPanT = -1.0f;
+    float resetT = -1.0f;
+    float baseT = -1.0f;
 
     sSeq.hasCam = FALSE;
+    sSeq.camEntryBlend = 1.0f;
+    sSeq.camResetBlendDur = 0.18f;
+    sSeq.hasHomePan = FALSE;
+    sSeq.homePanEyeOfs[0] = sSeq.homePanEyeOfs[1] = sSeq.homePanEyeOfs[2] = 0.0f;
+    sSeq.homePanTrgOfs[0] = sSeq.homePanTrgOfs[1] = sSeq.homePanTrgOfs[2] = 0.0f;
+    sSeq.homePanFov = 0.0f;
     sSeq.camShake[0] = sSeq.camShake[1] = sSeq.camShake[2] = 0.0f;
     sSeq.bgTintColor[0] = sSeq.bgTintColor[1] = sSeq.bgTintColor[2] = 0.0f;
     sSeq.bgTintAmount = 0.0f;
@@ -968,26 +1409,64 @@ static void EvalSequenceAt(const SeqMoveData *m, float t)
     for (i = 0; i < 2; i++) {
         sSeq.shaderColor[i][0] = sSeq.shaderColor[i][1] = sSeq.shaderColor[i][2] = 0.0f;
         sSeq.shaderAmount[i] = 0.0f;
+        sSeq.visHidden[i] = FALSE;
+        sSeq.pokeOffset[i][0] = sSeq.pokeOffset[i][1] = sSeq.pokeOffset[i][2] = 0.0f;
+        sSeq.seqAnimSpeed[i] = -1.0f;
     }
+    sSeq.visHiddenOther = FALSE;
     sSeq.hudHideMask = 0;
 
-    // 1. Camera shots
+    // 1. Camera shots, absolute pans, resets, and cumulative relative pans
     for (i = 0; i < m->numCamShots; i++) {
         if (m->camShots[i].startT <= t + 0.001f) {
             activeShot = i;
+            shotT = m->camShots[i].startT;
         }
     }
-    if (activeShot >= 0) {
+    for (i = 0; i < m->numCamPans; i++) {
+        if (m->camPans[i].rel == 0 && m->camPans[i].t0 <= t + 0.001f) {
+            activeAbsPan = i;
+            absPanT = m->camPans[i].t0;
+        }
+    }
+    for (i = 0; i < m->numCamResets; i++) {
+        if (m->camResets[i].t <= t + 0.001f) {
+            activeReset = i;
+            resetT = m->camResets[i].t;
+        }
+    }
+
+    if (activeReset >= 0 && resetT >= shotT - 0.001f && resetT >= absPanT - 0.001f) {
+        const SeqCamReset *rst = &m->camResets[activeReset];
+        sSeq.hasCam = FALSE;
+        if (rst->move > 0 || rst->t1 > rst->t + 0.01f) {
+            float dur = rst->t1 - rst->t;
+            sSeq.camResetBlendDur = (dur > 0.08f) ? Clampf(dur, 0.12f, 0.55f) : 0.28f;
+        } else {
+            sSeq.camResetBlendDur = 0.0f;
+        }
+        baseT = resetT;
+    } else if (activeAbsPan >= 0 && absPanT > shotT) {
+        const SeqCamPan *pan = &m->camPans[activeAbsPan];
+        float e1[3], t1[3], f1;
+        ProjectAbsPanToWorld(pan, e1, t1, &f1);
+        memcpy(sSeq.camEye, e1, sizeof(sSeq.camEye));
+        memcpy(sSeq.camTrg, t1, sizeof(sSeq.camTrg));
+        sSeq.camFov = f1;
+        sSeq.hasCam = TRUE;
+        baseT = absPanT;
+    } else if (activeShot >= 0) {
         const SeqCamShot *cur = &m->camShots[activeShot];
-        BOOL isReset = (cur->pokeRef == -1 && cur->fov <= 1.0f) ? TRUE : FALSE;
-        if (!isReset) {
+        BOOL isLegacyReset = (cur->pokeRef == -1 && cur->fov <= 1.0f) ? TRUE : FALSE;
+        if (!isLegacyReset) {
             float e1[3], t1[3], f1;
             ProjectShotToWorld(cur, e1, t1, &f1);
             if (activeShot > 0 && cur->endT > cur->startT + 0.01f
-                && m->camShots[activeShot - 1].pokeRef == cur->pokeRef
+                && !(activeReset >= 0 && resetT >= m->camShots[activeShot - 1].startT && resetT < cur->startT)
                 && !(m->camShots[activeShot - 1].pokeRef == -1 && m->camShots[activeShot - 1].fov <= 1.0f)) {
                 float e0[3], t0[3], f0;
-                float u = Smoothstep01((t - cur->startT) / (cur->endT - cur->startT));
+                float rawU = Clampf((t - cur->startT) / (cur->endT - cur->startT), 0.0f, 1.0f);
+                float u = (cur->move > 0) ? Smoothstep01(rawU) : rawU;
                 float inv = 1.0f - u;
                 ProjectShotToWorld(&m->camShots[activeShot - 1], e0, t0, &f0);
                 for (i = 0; i < 3; i++) {
@@ -999,8 +1478,78 @@ static void EvalSequenceAt(const SeqMoveData *m, float t)
                 memcpy(sSeq.camEye, e1, sizeof(sSeq.camEye));
                 memcpy(sSeq.camTrg, t1, sizeof(sSeq.camTrg));
                 sSeq.camFov = f1;
+                if (activeShot == 0 && cur->endT > cur->startT + 0.01f) {
+                    float rawU = Clampf((t - cur->startT) / (cur->endT - cur->startT), 0.0f, 1.0f);
+                    sSeq.camEntryBlend = (cur->move > 0) ? Smoothstep01(rawU) : rawU;
+                }
             }
             sSeq.hasCam = TRUE;
+            baseT = cur->startT;
+        }
+    }
+
+    // Accumulate relative CameraMovePosition pans (e.g. Earthquake 4-beat lateral pans or Blizzard HOME pan)
+    if (m->numCamPans > 0) {
+        float accPos[3] = { 0.0f, 0.0f, 0.0f };
+        float accTrg[3] = { 0.0f, 0.0f, 0.0f };
+        float panFov = 0.0f;
+        BOOL anyRelPan = FALSE;
+        float minStart = (baseT >= 0.0f) ? (baseT - 0.005f) : -1.0f;
+
+        for (i = 0; i < m->numCamPans; i++) {
+            const SeqCamPan *pan = &m->camPans[i];
+            if (pan->rel == 0 || pan->t0 > t + 0.001f || pan->t0 < minStart) {
+                continue;
+            }
+            if (activeReset >= 0 && resetT >= baseT - 0.001f && pan->t0 < resetT) {
+                continue;
+            }
+            float rawU = (pan->t1 > pan->t0 + 0.005f)
+                ? Clampf((t - pan->t0) / (pan->t1 - pan->t0), 0.0f, 1.0f)
+                : 1.0f;
+            float e = (pan->move > 0) ? Smoothstep01(rawU) : rawU;
+            accPos[0] += pan->pos[0] * e;
+            accPos[1] += pan->pos[1] * e;
+            accPos[2] += pan->pos[2] * e;
+            accTrg[0] += pan->trg[0] * e;
+            accTrg[1] += pan->trg[1] * e;
+            accTrg[2] += pan->trg[2] * e;
+            if (pan->fov > 1.0f) {
+                float curF = (panFov > 1.0f) ? panFov : (sSeq.hasCam ? sSeq.camFov : 36.0f);
+                panFov = curF + (pan->fov - curF) * e;
+            }
+            anyRelPan = TRUE;
+        }
+
+        if (anyRelPan) {
+            float rx = sSeq.right[0], rz = sSeq.right[1];
+            float fx = sSeq.fwd[0], fz = sSeq.fwd[1];
+            float wEye[3] = {
+                accPos[0] * rx + accPos[2] * fx,
+                accPos[1],
+                accPos[0] * rz + accPos[2] * fz,
+            };
+            float wTrg[3] = {
+                accTrg[0] * rx + accTrg[2] * fx,
+                accTrg[1],
+                accTrg[0] * rz + accTrg[2] * fz,
+            };
+
+            if (sSeq.hasCam) {
+                for (i = 0; i < 3; i++) {
+                    sSeq.camEye[i] += wEye[i];
+                    sSeq.camTrg[i] += wTrg[i];
+                }
+                if (panFov > 1.0f) {
+                    sSeq.camFov = Clampf(panFov, BDSP_SEQ_MIN_FOV, BDSP_SEQ_MAX_FOV);
+                }
+                ClampCameraEyeTarget(sSeq.camEye, sSeq.camTrg, fx, fz);
+            } else if (!(activeReset >= 0 && resetT >= baseT - 0.001f)) {
+                memcpy(sSeq.homePanEyeOfs, wEye, sizeof(wEye));
+                memcpy(sSeq.homePanTrgOfs, wTrg, sizeof(wTrg));
+                sSeq.homePanFov = panFov;
+                sSeq.hasHomePan = TRUE;
+            }
         }
     }
 
@@ -1054,7 +1603,7 @@ static void EvalSequenceAt(const SeqMoveData *m, float t)
     // 5. PokemonShaderCol per target (0=attacker, 1=defender)
     for (i = 0; i < m->numShaders; i++) {
         const SeqShaderCol *sc = &m->shaders[i];
-        int slot = (sc->target == 0) ? 0 : 1;
+        slot = (sc->target == 0) ? 0 : 1;
         if (t >= sc->startT && t <= sc->endT) {
             float env = SpanEnvelope(t, sc->startT, sc->endT, 0.06f, 0.14f);
             float a = sc->alpha * env;
@@ -1094,6 +1643,131 @@ static void EvalSequenceAt(const SeqMoveData *m, float t)
             sSeq.hudHideMask = 0;
         }
     }
+
+    // 7. Wave 10: PokemonVisible / PokemonVisibleOther Shot-1/Shot-2 isolation cues
+    for (i = 0; i < m->numVisCues; i++) {
+        const SeqVisCue *vc = &m->visCues[i];
+        if (vc->t > t + 0.001f) {
+            break;
+        }
+        if (vc->trg == 0) {
+            sSeq.visHidden[0] = (vc->vis == 0) ? TRUE : FALSE;
+        } else if (vc->trg == 1) {
+            sSeq.visHidden[1] = (vc->vis == 0) ? TRUE : FALSE;
+        } else {
+            sSeq.visHiddenOther = (vc->vis == 0) ? TRUE : FALSE;
+        }
+    }
+
+    // 8. Wave 10: PokemonMoveRelativePoke / PokemonMoveReset dash & recoil offsets
+    for (slot = 0; slot < 2; slot++) {
+        float curOfs[3] = { 0.0f, 0.0f, 0.0f };
+        for (i = 0; i < m->numPokeMoves; i++) {
+            const SeqPokeMove *pm = &m->pokeMoves[i];
+            float dstOfs[3] = { 0.0f, 0.0f, 0.0f };
+            if (pm->trg != slot || pm->t0 > t + 0.001f) {
+                continue;
+            }
+            if (!pm->reset) {
+                float bFwdX = (pm->posTrg == 0) ? sSeq.fwd[0] : -sSeq.fwd[0];
+                float bFwdZ = (pm->posTrg == 0) ? sSeq.fwd[1] : -sSeq.fwd[1];
+                float bRightX = (pm->posTrg == 0) ? sSeq.right[0] : -sSeq.right[0];
+                float bRightZ = (pm->posTrg == 0) ? sSeq.right[1] : -sSeq.right[1];
+                dstOfs[0] = pm->ofs[0] * bRightX + pm->ofs[2] * bFwdX;
+                dstOfs[1] = pm->ofs[1];
+                dstOfs[2] = pm->ofs[0] * bRightZ + pm->ofs[2] * bFwdZ;
+                if (pm->posTrg != slot) {
+                    const float *otherPos = (pm->posTrg == 0) ? sSeq.atkPos : sSeq.defPos;
+                    const float *selfPos = (slot == 0) ? sSeq.atkPos : sSeq.defPos;
+                    float xz;
+                    dstOfs[0] += (otherPos[0] - selfPos[0]);
+                    dstOfs[2] += (otherPos[2] - selfPos[2]);
+                    xz = sqrtf(dstOfs[0] * dstOfs[0] + dstOfs[2] * dstOfs[2]);
+                    if (xz > 4.0f && xz > 0.001f) {
+                        float sc = 4.0f / xz;
+                        dstOfs[0] *= sc;
+                        dstOfs[2] *= sc;
+                    }
+                }
+            }
+            if (t < pm->t1 && pm->t1 > pm->t0 + 0.005f) {
+                float u = Smoothstep01((t - pm->t0) / (pm->t1 - pm->t0));
+                curOfs[0] += (dstOfs[0] - curOfs[0]) * u;
+                curOfs[1] += (dstOfs[1] - curOfs[1]) * u;
+                curOfs[2] += (dstOfs[2] - curOfs[2]) * u;
+            } else {
+                curOfs[0] = dstOfs[0];
+                curOfs[1] = dstOfs[1];
+                curOfs[2] = dstOfs[2];
+            }
+        }
+        sSeq.pokeOffset[slot][0] = curOfs[0];
+        sSeq.pokeOffset[slot][1] = curOfs[1];
+        sSeq.pokeOffset[slot][2] = curOfs[2];
+    }
+
+    // 9. Wave 10: PokemonSpMoveShake per-battler impact tremor
+    for (slot = 0; slot < 2; slot++) {
+        float bestAmp = 0.0f;
+        int bestAxis = 0;
+        float bestPhaseT = 0.0f;
+        for (i = 0; i < m->numPokeShakes; i++) {
+            const SeqPokeShake *ps = &m->pokeShakes[i];
+            if (ps->trg != slot || t < ps->t0 || t > ps->t1) {
+                continue;
+            }
+            float dur = fmaxf(ps->t1 - ps->t0, 0.05f);
+            float u = Clampf((t - ps->t0) / dur, 0.0f, 1.0f);
+            float rate = ps->srate + (ps->erate - ps->srate) * u;
+            float env = SpanEnvelope(t, ps->t0, ps->t1, 0.03f, 0.08f);
+            float amp = Clampf(rate * 0.032f, 0.03f, 0.24f) * env;
+            if (amp > bestAmp) {
+                bestAmp = amp;
+                bestAxis = ps->axis;
+                bestPhaseT = t - ps->t0;
+            }
+        }
+        if (bestAmp > 0.001f) {
+            float osc = sinf(bestPhaseT * 68.0f) * bestAmp;
+            if (bestAxis == 0) {
+                sSeq.pokeOffset[slot][0] += sSeq.right[0] * osc;
+                sSeq.pokeOffset[slot][2] += sSeq.right[1] * osc;
+            } else if (bestAxis == 1) {
+                sSeq.pokeOffset[slot][1] += fabsf(osc);
+            } else if (bestAxis == 2) {
+                sSeq.pokeOffset[slot][0] += sSeq.fwd[0] * osc;
+                sSeq.pokeOffset[slot][2] += sSeq.fwd[1] * osc;
+            } else {
+                float osc2 = cosf(bestPhaseT * 53.0f) * bestAmp * 0.7f;
+                sSeq.pokeOffset[slot][0] += sSeq.right[0] * osc + sSeq.fwd[0] * osc2;
+                sSeq.pokeOffset[slot][2] += sSeq.right[1] * osc + sSeq.fwd[1] * osc2;
+            }
+        }
+    }
+
+    // 10. Wave 10: PokemonAttackMotion / PokemonMotion / PokemonSetMotionSpeed
+    for (slot = 0; slot < 2; slot++) {
+        int latestMotIdx = -1;
+        for (i = 0; i < m->numPokeMotions; i++) {
+            const SeqPokeMotion *pm = &m->pokeMotions[i];
+            if (pm->trg != slot || pm->t > t + 0.001f) {
+                continue;
+            }
+            if (pm->speed >= 0.0f) {
+                sSeq.seqAnimSpeed[slot] = pm->speed;
+            }
+            if (pm->motion >= 0) {
+                latestMotIdx = i;
+            }
+        }
+        if (latestMotIdx >= 0 && latestMotIdx != sSeq.seqMotionLastIdx[slot]) {
+            const SeqPokeMotion *pm = &m->pokeMotions[latestMotIdx];
+            sSeq.seqMotionLastIdx[slot] = latestMotIdx;
+            sSeq.seqMotionState[slot] = MapBdspMotionToAnimState(pm->motion);
+            sSeq.seqMotionStartT[slot] = pm->t;
+            sSeq.seqMotionNonce[slot]++;
+        }
+    }
 }
 
 static void MaybeDumpSeq(void)
@@ -1111,12 +1785,16 @@ static void MaybeDumpSeq(void)
     }
     if (sDump != NULL && sSeq.active && (sSeq.frameIdx % 4u == 0u || sSeq.time < 0.02f)) {
         fprintf(sDump,
-            "move=%u t=%.3f/%.3f cam=%d eye=(%.2f,%.2f,%.2f) fov=%.1f shk=(%.3f,%.3f) bg=(%.2f,%.2f,%.2f;%.2f) blur=%.2f shd1=%.2f hudMask=0x%x shuriken=%d\n",
+            "move=%u t=%.3f/%.3f cam=%d eye=(%.2f,%.2f,%.2f) fov=%.1f shk=(%.3f,%.3f) bg=(%.2f,%.2f,%.2f;%.2f) blur=%.2f shd1=%.2f hudMask=0x%x shuriken=%d hid=(%d,%d,%d) atkOfs=(%.2f,%.2f,%.2f) defOfs=(%.2f,%.2f,%.2f) spd=(%.2f,%.2f)\n",
             (unsigned)sSeq.moveId, sSeq.time, sSeq.duration, sSeq.hasCam ? 1 : 0,
             sSeq.camEye[0], sSeq.camEye[1], sSeq.camEye[2], sSeq.camFov,
             sSeq.camShake[0], sSeq.camShake[1],
             sSeq.bgTintColor[0], sSeq.bgTintColor[1], sSeq.bgTintColor[2], sSeq.bgTintAmount,
-            sSeq.radialBlurAmount, sSeq.shaderAmount[1], sSeq.hudHideMask, sSeq.activeShurikenCount);
+            sSeq.radialBlurAmount, sSeq.shaderAmount[1], sSeq.hudHideMask, sSeq.activeShurikenCount,
+            sSeq.visHidden[0] ? 1 : 0, sSeq.visHidden[1] ? 1 : 0, sSeq.visHiddenOther ? 1 : 0,
+            sSeq.pokeOffset[0][0], sSeq.pokeOffset[0][1], sSeq.pokeOffset[0][2],
+            sSeq.pokeOffset[1][0], sSeq.pokeOffset[1][1], sSeq.pokeOffset[1][2],
+            sSeq.seqAnimSpeed[0], sSeq.seqAnimSpeed[1]);
         fflush(sDump);
     }
 #endif
@@ -1129,6 +1807,14 @@ void BattleBdspSeq_Reset(void)
     memset(&sSeq, 0, sizeof(sSeq));
     sSeq.attacker = -1;
     sSeq.defender = -1;
+    sSeq.camEntryBlend = 1.0f;
+    sSeq.camResetBlendDur = 0.18f;
+    sSeq.seqAnimSpeed[0] = -1.0f;
+    sSeq.seqAnimSpeed[1] = -1.0f;
+    sSeq.seqMotionState[0] = -1;
+    sSeq.seqMotionState[1] = -1;
+    sSeq.seqMotionLastIdx[0] = -1;
+    sSeq.seqMotionLastIdx[1] = -1;
 }
 
 void BattleBdspSeq_StartMove(BattleSystem *battleSys, u16 moveId, int attacker, int defender, const SIM_Battle3DFrame *frame)
@@ -1163,6 +1849,24 @@ void BattleBdspSeq_StartMove(BattleSystem *battleSys, u16 moveId, int attacker, 
     sSeq.isDoubles = (battleSys != NULL && (BattleSystem_GetBattleType(battleSys) & BATTLE_TYPE_DOUBLES) != 0) ? TRUE : FALSE;
     sSeq.time = 0.0f;
     sSeq.duration = m->duration;
+    sSeq.camEntryBlend = 1.0f;
+    sSeq.camResetBlendDur = 0.18f;
+    sSeq.seqAnimSpeed[0] = -1.0f;
+    sSeq.seqAnimSpeed[1] = -1.0f;
+    sSeq.seqMotionState[0] = -1;
+    sSeq.seqMotionState[1] = -1;
+    sSeq.seqMotionLastIdx[0] = -1;
+    sSeq.seqMotionLastIdx[1] = -1;
+    {
+        int k;
+        for (k = 0; k < m->numPokeMoves; k++) {
+            if (m->pokeMoves[k].trg == 0 && !m->pokeMoves[k].reset) {
+                sSeq.hasPokeMoveTrack[0] = TRUE;
+            } else if (m->pokeMoves[k].trg == 1 && !m->pokeMoves[k].reset) {
+                sSeq.hasPokeMoveTrack[1] = TRUE;
+            }
+        }
+    }
 
     sSeq.atkPos[0] = frame->battlers[attacker].worldX;
     sSeq.atkPos[1] = 0.0f;
@@ -1235,15 +1939,14 @@ void BattleBdspSeq_NotifyFaint(int battler)
 {
     (void)battler;
     if (sSeq.active) {
-        sSeq.hasCam = FALSE;
-        sSeq.hudHideMask = 0;
-        sSeq.active = FALSE;
+        BattleBdspSeq_Reset();
     }
 }
 
 void BattleBdspSeq_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame, float dt)
 {
     const SeqMoveData *m;
+    int b;
 
     (void)battleSys;
 
@@ -1254,6 +1957,13 @@ void BattleBdspSeq_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame, flo
         frame->bgTintAmount = 0.0f;
         frame->radialBlurAmount = 0.0f;
         memset(frame->shuriken, 0, sizeof(frame->shuriken));
+        for (b = 0; b < SIM_BATTLE3D_MAX_BATTLERS; b++) {
+            frame->battlers[b].seqHidden = 0;
+            frame->battlers[b].seqOffset[0] = 0.0f;
+            frame->battlers[b].seqOffset[1] = 0.0f;
+            frame->battlers[b].seqOffset[2] = 0.0f;
+            frame->battlers[b].seqAnimSpeed = -1.0f;
+        }
     }
     sSeq.activeShurikenCount = 0;
 
@@ -1285,15 +1995,43 @@ void BattleBdspSeq_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame, flo
         frame->bgTintAmount = sSeq.bgTintAmount;
         frame->radialBlurAmount = sSeq.radialBlurAmount;
 
+        // Wave 10: Apply visCues, pokeMoves+pokeShakes, and pokeMotions to active non-fainted battlers.
+        for (b = 0; b < SIM_BATTLE3D_MAX_BATTLERS; b++) {
+            SIM_Battle3DBattler *dst = &frame->battlers[b];
+            int slot = -1;
+            if (!dst->visible || dst->animState == SIM_BATTLE3D_ANIM_FAINT) {
+                continue;
+            }
+            if (b == sSeq.attacker) {
+                slot = 0;
+            } else if (b == sSeq.defender && sSeq.defender != sSeq.attacker) {
+                slot = 1;
+            } else {
+                dst->seqHidden = sSeq.visHiddenOther ? 1 : 0;
+                continue;
+            }
+
+            dst->seqHidden = sSeq.visHidden[slot] ? 1 : 0;
+            dst->seqOffset[0] = sSeq.pokeOffset[slot][0];
+            dst->seqOffset[1] = sSeq.pokeOffset[slot][1];
+            dst->seqOffset[2] = sSeq.pokeOffset[slot][2];
+            dst->seqAnimSpeed = sSeq.seqAnimSpeed[slot];
+            if (sSeq.seqMotionState[slot] >= 0) {
+                dst->animState = sSeq.seqMotionState[slot];
+                dst->animTime = fmaxf(0.0f, sSeq.time - sSeq.seqMotionStartT[slot]);
+                dst->animNonce = dst->animNonce + 1000 + sSeq.seqMotionNonce[slot];
+            }
+        }
+
         if (sSeq.attacker >= 0 && sSeq.attacker < SIM_BATTLE3D_MAX_BATTLERS && frame->battlers[sSeq.attacker].visible) {
-            liveAtkPos[0] = frame->battlers[sSeq.attacker].worldX + frame->battlers[sSeq.attacker].lungeOffset[0];
-            liveAtkPos[1] = frame->battlers[sSeq.attacker].worldY + frame->battlers[sSeq.attacker].lungeOffset[1];
-            liveAtkPos[2] = frame->battlers[sSeq.attacker].worldZ + frame->battlers[sSeq.attacker].lungeOffset[2];
+            liveAtkPos[0] = frame->battlers[sSeq.attacker].worldX + frame->battlers[sSeq.attacker].lungeOffset[0] + frame->battlers[sSeq.attacker].seqOffset[0];
+            liveAtkPos[1] = frame->battlers[sSeq.attacker].worldY + frame->battlers[sSeq.attacker].lungeOffset[1] + frame->battlers[sSeq.attacker].seqOffset[1];
+            liveAtkPos[2] = frame->battlers[sSeq.attacker].worldZ + frame->battlers[sSeq.attacker].lungeOffset[2] + frame->battlers[sSeq.attacker].seqOffset[2];
         }
         if (sSeq.defender >= 0 && sSeq.defender < SIM_BATTLE3D_MAX_BATTLERS && frame->battlers[sSeq.defender].visible) {
-            liveDefPos[0] = frame->battlers[sSeq.defender].worldX + frame->battlers[sSeq.defender].lungeOffset[0];
-            liveDefPos[1] = frame->battlers[sSeq.defender].worldY + frame->battlers[sSeq.defender].lungeOffset[1];
-            liveDefPos[2] = frame->battlers[sSeq.defender].worldZ + frame->battlers[sSeq.defender].lungeOffset[2];
+            liveDefPos[0] = frame->battlers[sSeq.defender].worldX + frame->battlers[sSeq.defender].lungeOffset[0] + frame->battlers[sSeq.defender].seqOffset[0];
+            liveDefPos[1] = frame->battlers[sSeq.defender].worldY + frame->battlers[sSeq.defender].lungeOffset[1] + frame->battlers[sSeq.defender].seqOffset[1];
+            liveDefPos[2] = frame->battlers[sSeq.defender].worldZ + frame->battlers[sSeq.defender].lungeOffset[2] + frame->battlers[sSeq.defender].seqOffset[2];
         }
         sSeq.activeShurikenCount = BattleBdspSeq_FillShuriken(
             (int)sSeq.moveId, sSeq.vfxTime, sSeq.attacker, sSeq.defender,
@@ -1319,6 +2057,51 @@ BOOL BattleBdspSeq_IsActive(void)
 BOOL BattleBdspSeq_HasActiveCamera(void)
 {
     return (sSeq.active && sSeq.hasCam) ? TRUE : FALSE;
+}
+
+float BattleBdspSeq_GetCamEntryBlend(void)
+{
+    return (sSeq.active && sSeq.hasCam) ? sSeq.camEntryBlend : 1.0f;
+}
+
+float BattleBdspSeq_GetResetBlendDur(void)
+{
+    return sSeq.camResetBlendDur;
+}
+
+BOOL BattleBdspSeq_SampleHomePan(float outEyeOfs[3], float outTrgOfs[3], float *outFov)
+{
+    if (!sSeq.active || sSeq.hasCam || !sSeq.hasHomePan) {
+        return FALSE;
+    }
+    if (outEyeOfs != NULL) {
+        outEyeOfs[0] = sSeq.homePanEyeOfs[0];
+        outEyeOfs[1] = sSeq.homePanEyeOfs[1];
+        outEyeOfs[2] = sSeq.homePanEyeOfs[2];
+    }
+    if (outTrgOfs != NULL) {
+        outTrgOfs[0] = sSeq.homePanTrgOfs[0];
+        outTrgOfs[1] = sSeq.homePanTrgOfs[1];
+        outTrgOfs[2] = sSeq.homePanTrgOfs[2];
+    }
+    if (outFov != NULL) {
+        *outFov = sSeq.homePanFov;
+    }
+    return TRUE;
+}
+
+BOOL BattleBdspSeq_HasPokeMoveOverride(int battler)
+{
+    if (!sSeq.active || battler < 0 || battler >= SIM_BATTLE3D_MAX_BATTLERS) {
+        return FALSE;
+    }
+    if (battler == sSeq.attacker) {
+        return sSeq.hasPokeMoveTrack[0];
+    }
+    if (battler == sSeq.defender && sSeq.defender != sSeq.attacker) {
+        return sSeq.hasPokeMoveTrack[1];
+    }
+    return FALSE;
 }
 
 BOOL BattleBdspSeq_SampleCamera(float outEye[3], float outTarget[3], float *outFov, float outShake[3])
@@ -1428,7 +2211,7 @@ BOOL BattleBdspSeq_HasBackdropOverride(void)
         return FALSE;
     }
     m = &sBank.moves[sSeq.moveId];
-    return (m->numBgTints > 0 || m->numBlurs > 0 || m->numCamShots > 0) ? TRUE : FALSE;
+    return (m->numBgTints > 0 || m->numBlurs > 0 || m->numCamShots > 0 || m->numCamPans > 0) ? TRUE : FALSE;
 }
 
 int BattleBdspSeq_FillShuriken(int moveId, float elapsed, int atkBattler, int defBattler,
@@ -1520,9 +2303,8 @@ int BattleBdspSeq_FillShuriken(int moveId, float elapsed, int atkBattler, int de
 
         dur = fmaxf(p->t1 - p->t0, 0.05f);
         u = Clampf((elapsed - p->t0) / dur, 0.0f, 1.0f);
-        lp[0] = p->p0[0] + (p->p1[0] - p->p0[0]) * u;
-        lp[1] = p->p0[1] + (p->p1[1] - p->p0[1]) * u;
-        lp[2] = p->p0[2] + (p->p1[2] - p->p0[2]) * u;
+        float baseX = 0.0f, baseY = 0.0f, baseZ = 0.0f;
+        float startP[3], endP[3];
 
         if (p->trg == 0) {
             attachBattler = (atkBattler >= 0 && atkBattler < SIM_BATTLE3D_MAX_BATTLERS) ? atkBattler : -1;
@@ -1533,13 +2315,10 @@ int BattleBdspSeq_FillShuriken(int moveId, float elapsed, int atkBattler, int de
             dirX = dirA2D[0];
             dirY = dirA2D[1];
             dirZ = dirA2D[2];
-            wx = lp[0] * basisRightX + lp[2] * basisFwdX;
-            wy = lp[1];
-            wz = lp[0] * basisRightZ + lp[2] * basisFwdZ;
             if (attachBattler < 0) {
-                wx += ax;
-                wy += ay;
-                wz += az;
+                baseX = ax;
+                baseY = ay;
+                baseZ = az;
             }
         } else if (p->trg == 1) {
             attachBattler = (defBattler >= 0 && defBattler < SIM_BATTLE3D_MAX_BATTLERS) ? defBattler : -1;
@@ -1550,17 +2329,12 @@ int BattleBdspSeq_FillShuriken(int moveId, float elapsed, int atkBattler, int de
             dirX = -dirA2D[0];
             dirY = -dirA2D[1];
             dirZ = -dirA2D[2];
-            wx = lp[0] * basisRightX + lp[2] * basisFwdX;
-            wy = lp[1];
-            wz = lp[0] * basisRightZ + lp[2] * basisFwdZ;
             if (attachBattler < 0 && defPos != NULL) {
-                wx += defPos[0];
-                wy += defPos[1];
-                wz += defPos[2];
+                baseX = defPos[0];
+                baseY = defPos[1];
+                baseZ = defPos[2];
             }
         } else {
-            float midX = (defPos != NULL) ? (0.5f * (ax + defPos[0])) : ax;
-            float midZ = (defPos != NULL) ? (0.5f * (az + defPos[2])) : az;
             attachBattler = -1;
             basisFwdX = fwdX;
             basisFwdZ = fwdZ;
@@ -1569,10 +2343,22 @@ int BattleBdspSeq_FillShuriken(int moveId, float elapsed, int atkBattler, int de
             dirX = dirA2D[0];
             dirY = dirA2D[1];
             dirZ = dirA2D[2];
-            wx = midX + lp[0] * basisRightX + lp[2] * basisFwdX;
-            wy = lp[1];
-            wz = midZ + lp[0] * basisRightZ + lp[2] * basisFwdZ;
+            baseX = (defPos != NULL) ? (0.5f * (ax + defPos[0])) : ax;
+            baseY = 0.0f;
+            baseZ = (defPos != NULL) ? (0.5f * (az + defPos[2])) : az;
         }
+
+        startP[0] = baseX + p->p0[0] * basisRightX + p->p0[2] * basisFwdX;
+        startP[1] = baseY + p->p0[1];
+        startP[2] = baseZ + p->p0[0] * basisRightZ + p->p0[2] * basisFwdZ;
+        endP[0] = baseX + p->p1[0] * basisRightX + p->p1[2] * basisFwdX;
+        endP[1] = baseY + p->p1[1];
+        endP[2] = baseZ + p->p1[0] * basisRightZ + p->p1[2] * basisFwdZ;
+
+        wx = startP[0] + (endP[0] - startP[0]) * u;
+        wy = startP[1] + (endP[1] - startP[1]) * u;
+        wz = startP[2] + (endP[2] - startP[2]) * u;
+        (void)lp;
 
         slot = &frame->shuriken[outCount++];
         slot->active = 1;
@@ -1582,6 +2368,12 @@ int BattleBdspSeq_FillShuriken(int moveId, float elapsed, int atkBattler, int de
         slot->worldPos[0] = wx;
         slot->worldPos[1] = wy;
         slot->worldPos[2] = wz;
+        slot->startPos[0] = startP[0];
+        slot->startPos[1] = startP[1];
+        slot->startPos[2] = startP[2];
+        slot->endPos[0] = endP[0];
+        slot->endPos[1] = endP[1];
+        slot->endPos[2] = endP[2];
         slot->dir[0] = dirX;
         slot->dir[1] = dirY;
         slot->dir[2] = dirZ;

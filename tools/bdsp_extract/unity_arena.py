@@ -5,6 +5,8 @@ from __future__ import annotations
 import argparse
 import math
 import os
+import re
+import struct
 import sys
 from pathlib import Path
 from typing import Any
@@ -69,10 +71,25 @@ SPECIAL_ARENA_IDS: tuple[str, ...] = (
 )
 
 # Indoor / cosmic / cavern arenas that should carry a matching sky/ceiling dome so bright outdoor
-# sky never leaks above walls or behind star-void platforms. Outdoor arenas (g004, g017) omit it
-# so Dazzling Platinum's dynamic time-of-day sky dome renders instead.
+# sky never leaks above walls or behind star-void platforms. Outdoor arenas (g001, g004, g005,
+# g008..g011, g017, g020, g044, g058, g067, g068, g071..g078) omit it so Dazzling Platinum's
+# dynamic time-of-day sky dome renders instead.
 SPECIAL_SKY_PRESETS: dict[str, tuple[tuple[int, int, int], tuple[int, int, int], bool]] = {
     # ground_id: (horizon_rgb, zenith_rgb, add_stars)
+    # Caves, Factory, Lake Caverns, Indoors, Snowpoint Temple, Old Chateau, Lost Tower, Battle Base
+    "g002": ((48, 52, 60), (24, 28, 34), False),    # Factory (Valley Windworks / Fuego Ironworks)
+    "g006": ((30, 32, 42), (14, 16, 22), False),    # Cave (Oreburgh Gate / Ravaged Path / Mt. Coronet)
+    "g007": ((24, 34, 48), (12, 18, 28), False),    # Cave Water
+    "g012": ((26, 36, 56), (12, 18, 32), False),    # Verity Cavern
+    "g013": ((28, 34, 52), (14, 18, 30), False),    # Valor Cavern
+    "g014": ((30, 42, 62), (14, 22, 36), False),    # Acuity Cavern
+    "g015": ((62, 52, 42), (34, 28, 22), False),    # Indoors Wood
+    "g016": ((28, 38, 48), (14, 20, 28), False),    # Indoors Tile / Team Galactic HQ
+    "g018": ((32, 44, 62), (16, 22, 36), False),    # Snowpoint Temple
+    "g021": ((34, 26, 44), (14, 10, 22), False),    # Old Chateau
+    "g022": ((36, 34, 50), (16, 16, 28), False),    # Lost Tower
+    "g023": ((52, 54, 62), (26, 28, 34), False),    # Battle Base / Trainer School
+    # All 8 Sinnoh Gyms (Leader)
     "g024": ((44, 34, 28), (22, 18, 16), False),    # Oreburgh Rock Gym
     "g025": ((42, 68, 52), (24, 42, 34), False),    # Eterna Grass Gym
     "g026": ((48, 38, 34), (24, 20, 20), False),    # Veilstone Fighting Gym
@@ -81,16 +98,46 @@ SPECIAL_SKY_PRESETS: dict[str, tuple[tuple[int, int, int], tuple[int, int, int],
     "g029": ((38, 46, 58), (20, 24, 34), False),    # Canalave Steel Gym
     "g030": ((48, 72, 102), (22, 36, 58), False),   # Snowpoint Ice Gym
     "g031": ((44, 48, 62), (22, 26, 38), False),    # Sunyshore Electric Gym
+    # Team Galactic & Spear Pillar
+    "g032": ((24, 28, 52), (8, 10, 24), True),      # Team Galactic Grunt
+    "g033": ((22, 34, 56), (8, 12, 26), True),      # Team Galactic Saturn
+    "g034": ((42, 22, 48), (14, 8, 22), True),      # Team Galactic Mars
+    "g035": ((36, 22, 54), (12, 8, 24), True),      # Team Galactic Jupiter
+    "g036": ((24, 16, 48), (6, 6, 20), True),       # Cyrus / Distortion World star-void
+    "g037": ((46, 38, 72), (14, 14, 34), True),     # Spear Pillar (Summit)
+    # Elite Four + Champion Cynthia
     "g038": ((34, 56, 46), (16, 30, 26), False),    # E4 Aaron
     "g039": ((58, 42, 32), (28, 20, 16), False),    # E4 Bertha
     "g040": ((66, 34, 24), (32, 16, 14), False),    # E4 Flint
     "g041": ((46, 32, 68), (20, 14, 36), False),    # E4 Lucian
     "g042": ((26, 34, 58), (12, 16, 32), False),    # Champion Cynthia
-    "g036": ((24, 16, 48), (6, 6, 20), True),       # Spear Pillar / Distortion World star-void
-    "g046": ((56, 50, 44), (28, 26, 26), False),    # Battle Tower
-    "g016": ((28, 38, 48), (14, 20, 28), False),    # Team Galactic HQ
-    "g052": ((26, 24, 46), (12, 12, 26), False),    # Crystal Cavern
-    "g055": ((28, 42, 64), (12, 20, 36), False),    # Ice Cavern / Snowpoint Temple
+    # Battle Tower, Ramanas Distortion, Colosseum
+    "g043": ((56, 58, 68), (28, 30, 38), False),    # Battle Tower
+    "g045": ((30, 20, 52), (10, 8, 24), True),      # Pal Park 2 / Distortion Chamber
+    "g046": ((56, 50, 44), (28, 26, 26), False),    # Colosseum / Battle Frontier
+    # Grand Underground Hideaways & Deep Caves
+    "g047": ((36, 30, 28), (16, 14, 14), False),    # Underground Generic Base
+    "g048": ((30, 44, 34), (14, 22, 18), False),    # Underground Grassland Cave
+    "g049": ((24, 40, 56), (12, 20, 32), False),    # Underground Fountainspring Cave
+    "g050": ((46, 36, 28), (22, 18, 14), False),    # Underground Rocky / Sand Cave
+    "g051": ((58, 24, 18), (24, 10, 10), False),    # Underground Volcanic / Stark Mountain Cave
+    "g052": ((26, 24, 46), (12, 12, 26), False),    # Underground Crystal Cavern
+    "g053": ((28, 38, 32), (14, 20, 16), False),    # Underground Swamp Cave
+    "g054": ((38, 48, 64), (18, 24, 36), False),    # Underground Whiteout / Snow Cave
+    "g055": ((28, 42, 64), (12, 20, 36), False),    # Underground Glacial / Ice Cavern
+    "g056": ((26, 28, 38), (12, 14, 20), False),    # Deep Cave (Victory Road / Iron Island / Wayward)
+    # All 8 Sinnoh Gyms (Trainer Variants)
+    "g059": ((44, 34, 28), (22, 18, 16), False),    # Oreburgh Gym (Trainer)
+    "g060": ((42, 68, 52), (24, 42, 34), False),    # Eterna Gym (Trainer)
+    "g061": ((48, 38, 34), (24, 20, 20), False),    # Veilstone Gym (Trainer)
+    "g062": ((34, 58, 76), (18, 34, 48), False),    # Pastoria Gym (Trainer)
+    "g063": ((34, 26, 52), (16, 12, 28), False),    # Hearthome Gym (Trainer)
+    "g064": ((38, 46, 58), (20, 24, 34), False),    # Canalave Gym (Trainer)
+    "g065": ((48, 72, 102), (22, 36, 58), False),   # Snowpoint Gym (Trainer)
+    "g066": ((44, 48, 62), (22, 26, 38), False),    # Sunyshore Gym (Trainer)
+    # Spear Pillar 2 & Natural Cave
+    "g069": ((40, 20, 62), (10, 8, 28), True),      # Spear Pillar 2 (Distorted)
+    "g070": ((28, 30, 40), (14, 15, 22), False),    # Natural Cave (Mt. Coronet / Solaceon Ruins)
 }
 
 STRIP_ARENA_TOKENS = (
@@ -766,9 +813,40 @@ def _normalize_arena_id(token: str) -> str:
     return t
 
 
+def _discover_all_arena_ids(aa_root: str) -> list[str]:
+    """Return every battle arena ground bundle ID (g001..g099) present in RomFS, sorted numerically."""
+    ground_dir = os.path.join(aa_root, "Environments/bg/arenas/ground")
+    if not os.path.isdir(ground_dir):
+        raise FileNotFoundError(f"Arena ground directory not found: {ground_dir}")
+    found: list[str] = []
+    for name in os.listdir(ground_dir):
+        if re.fullmatch(r"g0\d\d", name) and os.path.isfile(os.path.join(ground_dir, name)):
+            found.append(name)
+    found.sort(key=lambda s: int(s[1:]))
+    return found
+
+
+def _is_valid_glb(path: str) -> bool:
+    """Quick structural sanity check for an already-extracted .glb file."""
+    if not os.path.isfile(path):
+        return False
+    size = os.path.getsize(path)
+    if size <= 1024:
+        return False
+    try:
+        with open(path, "rb") as f:
+            hdr = f.read(12)
+        if len(hdr) < 12:
+            return False
+        magic, version, declared_len = struct.unpack("<4sII", hdr)
+        return magic == b"glTF" and version == 2 and declared_len == size
+    except OSError:
+        return False
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
-        description="Extract BDSP 3D battle arenas (default 8 biomes or specialized Sinnoh g<NNN> arenas) to .glb"
+        description="Extract BDSP 3D battle arenas (default 8 biomes, specialized, or all 75/75 g<NNN> arenas) to .glb"
     )
     ap.add_argument(
         "--romfs-cache",
@@ -786,6 +864,11 @@ def main(argv: list[str] | None = None) -> int:
         help="Output directory for extracted .glb files (default: ~/dz-team/bdsp3d-assets/arenas)",
     )
     ap.add_argument(
+        "--all-arenas",
+        action="store_true",
+        help="Batch-extract every BDSP battle arena (all 75/75 g001..g078 bundles) as g<NNN>.glb, skipping valid existing .glb files unless --force is given",
+    )
+    ap.add_argument(
         "--all-special",
         action="store_true",
         help="Extract all specialized Sinnoh BDSP arenas (8 Gyms, 4 E4 + Cynthia, iconic landmarks) as g<NNN>.glb",
@@ -801,7 +884,8 @@ def main(argv: list[str] | None = None) -> int:
         help="Extract all 8 default biome arenas (plain_route, forest, ...)",
     )
     ap.add_argument("--yaw", type=float, default=0.0, help="Optional yaw rotation in degrees (default: 0.0)")
-    ap.add_argument("--skip-existing", action="store_true", help="Skip already extracted .glb files")
+    ap.add_argument("--skip-existing", action="store_true", help="Skip already extracted valid .glb files")
+    ap.add_argument("--force", action="store_true", help="Re-extract even if a valid .glb already exists (overrides --all-arenas default skip)")
     args = ap.parse_args(argv)
 
     aa_root = (
@@ -817,8 +901,14 @@ def main(argv: list[str] | None = None) -> int:
     os.makedirs(out_dir, exist_ok=True)
 
     targets: list[str] = []
+    if args.all_arenas:
+        for gid in _discover_all_arena_ids(aa_root):
+            if gid not in targets:
+                targets.append(gid)
     if args.all_special:
-        targets.extend(SPECIAL_ARENA_IDS)
+        for gid in SPECIAL_ARENA_IDS:
+            if gid not in targets:
+                targets.append(gid)
     if args.ids:
         for tok in args.ids.split(","):
             tok = tok.strip()
@@ -831,23 +921,34 @@ def main(argv: list[str] | None = None) -> int:
             if b not in targets:
                 targets.append(b)
 
+    skip_valid = (args.skip_existing or args.all_arenas) and not args.force
     ok_count = 0
+    skipped_count = 0
+    failed: list[tuple[str, str]] = []
     for target in targets:
         out_glb = os.path.join(out_dir, f"{target}.glb")
-        if args.skip_existing and os.path.isfile(out_glb) and os.path.getsize(out_glb) > 1024:
-            print(f"[arena] SKIP {target} (exists: {out_glb})")
+        if skip_valid and _is_valid_glb(out_glb):
+            print(f"[arena] SKIP {target} (valid glb exists: {os.path.getsize(out_glb) // 1024} KB)")
             ok_count += 1
+            skipped_count += 1
             continue
-        info = extract_arena_glb(aa_root, biome=target, out_glb_path=out_glb, yaw_deg=args.yaw)
-        print(
-            f"[arena] OK {target} ({info['source_ground']}): {info['size_bytes'] // 1024} KB, "
-            f"verts={info['vertices']}, tris={info['triangles']}, prims={info['primitives']}, "
-            f"mats={info['materials']}, y_off={info['ground_offset_y']}"
-        )
-        ok_count += 1
+        try:
+            info = extract_arena_glb(aa_root, biome=target, out_glb_path=out_glb, yaw_deg=args.yaw)
+            print(
+                f"[arena] OK {target} ({info['source_ground']}): {info['size_bytes'] // 1024} KB, "
+                f"verts={info['vertices']}, tris={info['triangles']}, prims={info['primitives']}, "
+                f"mats={info['materials']}, y_off={info['ground_offset_y']}"
+            )
+            ok_count += 1
+        except Exception as exc:
+            print(f"[arena] FAIL {target}: {exc}", file=sys.stderr)
+            failed.append((target, str(exc)))
 
-    print(f"[arena] Done: {ok_count}/{len(targets)} arenas in {out_dir}")
-    return 0
+    print(
+        f"[arena] Done: {ok_count}/{len(targets)} arenas in {out_dir} "
+        f"(extracted={ok_count - skipped_count}, skipped={skipped_count}, failed={len(failed)})"
+    )
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

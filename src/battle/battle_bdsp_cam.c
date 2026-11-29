@@ -1929,30 +1929,56 @@ void BattleBdspCam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
         outPose = rawPose;
     }
 
-    // Wave 6: Let active BDSP ewNNN sequence drive camera + shake cleanly when present
+    // Wave 6/10: Let active BDSP ewNNN sequence drive camera + pans + smooth/cut resets + shake cleanly
     // (preserving CAM_MODE_FAINT & CAM_MODE_CAPTURE priority and CAM_MODE_SPECIAL_2SHOT fallback).
     {
         float seqEye[3], seqTrg[3], seqFov = 36.0f, seqShake[3] = { 0.0f, 0.0f, 0.0f };
         if (sCam.mode != CAM_MODE_FAINT && sCam.mode != CAM_MODE_CAPTURE
             && sCam.mode != CAM_MODE_THROW && sCam.mode != CAM_MODE_INTRO
             && BattleBdspSeq_SampleCamera(seqEye, seqTrg, &seqFov, seqShake)) {
-            outPose.eye[0] = seqEye[0];
-            outPose.eye[1] = seqEye[1];
-            outPose.eye[2] = seqEye[2];
-            outPose.target[0] = seqTrg[0];
-            outPose.target[1] = seqTrg[1];
-            outPose.target[2] = seqTrg[2];
-            outPose.fov = seqFov;
+            float entryBlend = BattleBdspSeq_GetCamEntryBlend();
+            BdspCamPose seqPose;
+            seqPose.eye[0] = seqEye[0];
+            seqPose.eye[1] = seqEye[1];
+            seqPose.eye[2] = seqEye[2];
+            seqPose.target[0] = seqTrg[0];
+            seqPose.target[1] = seqTrg[1];
+            seqPose.target[2] = seqTrg[2];
+            seqPose.fov = seqFov;
+            if (entryBlend < 0.999f) {
+                LerpPose(&activeHome, &seqPose, entryBlend, &outPose);
+            } else {
+                outPose = seqPose;
+            }
             sCam.wasSeqCam = TRUE;
         } else {
             if (sCam.wasSeqCam) {
                 sCam.wasSeqCam = FALSE;
                 if (sCam.mode != CAM_MODE_FAINT && sCam.mode != CAM_MODE_CAPTURE
                     && sCam.mode != CAM_MODE_THROW && sCam.mode != CAM_MODE_INTRO) {
-                    TransitionToMode(CAM_MODE_IDLE, CAM_CLIP_WAIT_IDLE_0, 0.18f);
+                    float resetBlend = BattleBdspSeq_GetResetBlendDur();
+                    TransitionToMode(CAM_MODE_IDLE, CAM_CLIP_WAIT_IDLE_0, resetBlend);
+                    if (resetBlend > 0.001f) {
+                        outPose = sCam.blendFrom;
+                    }
                 }
                 sCam.idleCycleIdx = 0;
                 sCam.idlePassDir = 1;
+            }
+            if (sCam.mode != CAM_MODE_FAINT && sCam.mode != CAM_MODE_CAPTURE
+                && sCam.mode != CAM_MODE_THROW && sCam.mode != CAM_MODE_INTRO) {
+                float panEye[3], panTrg[3], panFov = 0.0f;
+                if (BattleBdspSeq_SampleHomePan(panEye, panTrg, &panFov)) {
+                    outPose.eye[0] += panEye[0];
+                    outPose.eye[1] += panEye[1];
+                    outPose.eye[2] += panEye[2];
+                    outPose.target[0] += panTrg[0];
+                    outPose.target[1] += panTrg[1];
+                    outPose.target[2] += panTrg[2];
+                    if (panFov > 1.0f) {
+                        outPose.fov = panFov;
+                    }
+                }
             }
             BattleBdspSeq_SampleShake(seqShake);
         }

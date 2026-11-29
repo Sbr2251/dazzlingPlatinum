@@ -18,6 +18,10 @@ BOOL BattleBdspSeq_HasBackdropOverride(void);
 
 // Helper queries for battle_bdsp_cam.c / battle_bdsp_vfx.c / battle_stage.c
 BOOL BattleBdspSeq_HasActiveCamera(void);
+float BattleBdspSeq_GetCamEntryBlend(void);
+float BattleBdspSeq_GetResetBlendDur(void);
+BOOL BattleBdspSeq_SampleHomePan(float outEyeOfs[3], float outTrgOfs[3], float *outFov);
+BOOL BattleBdspSeq_HasPokeMoveOverride(int battler);
 void BattleBdspSeq_SampleShake(float outShake[3]);
 BOOL BattleBdspSeq_SampleShaderTint(int battler, float outColor[3], float *outAmount);
 void BattleBdspSeq_NotifyFaint(int battler);

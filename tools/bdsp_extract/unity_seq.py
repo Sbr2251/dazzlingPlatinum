@@ -7,13 +7,20 @@ a legally user-dumped BDSP RomFS and writes a compact, runtime-ready JSON bank
 
 Extracted timelines per move (in seconds at BDSP's 30 fps sequence rate):
   - duration    : clamped to [0.5, 4.5] seconds (long sequences uniformly scaled)
-  - camShots    : CameraMoveRelativePoke / CameraMovePosition / CameraReset*
-                  keyframes normalized to meters in attacker/defender local space
+  - camShots    : CameraMoveRelativePoke keyframes normalized to meters in
+                  attacker/defender local space (preserving move easing, fov, node)
+  - camPans     : CameraMovePosition keyframes (relative or field-anchored pans)
+  - camResets   : CameraReset / CameraResetFieldAll return-to-HOME cues (smooth vs cut)
   - shakes      : CameraShake impact/rumble intervals with normalized amplitude
   - bgTints     : EffSpBackColSet / EffSpBackColFlg arena & sky tint spans
   - radialBlurs : PostEffectRadialBlurSet / PostEffectRadialBlurFlg spans
   - shaderCols  : PokemonShaderCol attacker/defender elemental shader tint spans
   - gauges      : GaugeDispAll / GaugeDisp HUD visibility mode cues
+  - particles   : ParticleCreate / ParticleMoveRelativePoke / ParticleScale cues
+  - visCues     : PokemonVisible / PokemonVisibleOther Shot-1/Shot-2 isolation cues
+  - pokeMoves   : PokemonMoveRelativePoke / PokemonMoveReset dash & recoil offsets
+  - pokeMotions : PokemonAttackMotion / PokemonMotion / PokemonSetMotionSpeed cues
+  - pokeShakes  : PokemonSpMoveShake per-battler impact tremor intervals
 
 ZERO copyrighted assets are stored in this repository.
 """
@@ -148,126 +155,290 @@ def _resolve_cam_shots(
     time_scale: float,
     duration: float,
 ) -> list[dict[str, Any]]:
-    """Convert raw BDSP camera macro commands into normalized camShots keyframes."""
+    """Convert raw BDSP CameraMoveRelativePoke commands into normalized camShots keyframes."""
     shots: list[dict[str, Any]] = []
     last_fov = DEFAULT_FOV_DEG
-    last_poke = 0
-    last_eye = [1.0, 1.35, 3.2]
-    last_trg = [0.0, 0.85, 0.0]
-    has_active_shot = False
 
-    # Sort by (startFrame, orderIndex) preserving authoring order for same-frame commands
     cam_cmds.sort(key=lambda x: (x[0], x[2]))
+
+    for sf, ef, _ord, mname, vals in cam_cmds:
+        if mname != "CameraMoveRelativePoke":
+            continue
+        if "pos" not in vals or len(vals["pos"]) < 3:
+            continue
+        st = _clamp((sf / BDSP_SEQ_FPS) * time_scale, 0.0, duration)
+        et = _clamp((ef / BDSP_SEQ_FPS) * time_scale, st, duration)
+
+        poke = _int_val(vals, "poke", 0, 0)
+        poke_ref = 1 if poke == 1 else 0
+        node = _int_val(vals, "node", 0, 5)
+        node_y = NODE_Y_OFFSETS.get(node, 0.72)
+        move_flag = _int_val(vals, "move", 0, 0)
+
+        px = _float_val(vals, "pos", 0, 100.0) / 100.0
+        py = _float_val(vals, "pos", 1, 40.0) / 100.0 + node_y
+        pz = _float_val(vals, "pos", 2, 320.0) / 100.0
+
+        if "trg" in vals and len(vals["trg"]) >= 3:
+            tx = _float_val(vals, "trg", 0, 0.0) / 100.0
+            ty = _float_val(vals, "trg", 1, 0.0) / 100.0 + node_y
+            tz = _float_val(vals, "trg", 2, 0.0) / 100.0
+        else:
+            tx, ty, tz = 0.0, node_y, 0.0
+
+        raw_fov = _float_val(vals, "fov", 0, 0.0)
+        fov = _clamp(raw_fov, MIN_FOV_DEG, MAX_FOV_DEG) if raw_fov > 1.0 else last_fov
+
+        rel_eye, rel_trg = _sanitize_rel_vec([px, py, pz], [tx, ty, tz])
+        last_fov = fov
+
+        shots.append({
+            "startT": round(st, 3),
+            "endT": round(et, 3),
+            "pokeRef": poke_ref,
+            "relEye": rel_eye,
+            "relTrg": rel_trg,
+            "fov": round(fov, 1),
+            "move": move_flag,
+            "node": node,
+        })
+
+    if len(shots) > 16:
+        shots = shots[:15] + [shots[-1]]
+    return shots
+
+
+def _resolve_cam_pans(
+    cam_cmds: list[tuple[int, int, int, str, dict[str, list[str]]]],
+    time_scale: float,
+    duration: float,
+) -> list[dict[str, Any]]:
+    """Convert raw BDSP CameraMovePosition commands into normalized camPans keyframes."""
+    pans: list[dict[str, Any]] = []
+    cam_cmds.sort(key=lambda x: (x[0], x[2]))
+
+    for sf, ef, _ord, mname, vals in cam_cmds:
+        if mname != "CameraMovePosition":
+            continue
+        if "pos" not in vals or len(vals["pos"]) < 3:
+            continue
+        st = _clamp((sf / BDSP_SEQ_FPS) * time_scale, 0.0, duration)
+        et = _clamp((ef / BDSP_SEQ_FPS) * time_scale, st, duration)
+        is_rel = 1 if _int_val(vals, "relative", 0, 0) != 0 else 0
+        move_flag = _int_val(vals, "move", 0, 0)
+
+        dx = _float_val(vals, "pos", 0, 0.0) / 100.0
+        dy = _float_val(vals, "pos", 1, 0.0) / 100.0
+        dz = _float_val(vals, "pos", 2, 0.0) / 100.0
+        tx = _float_val(vals, "trg", 0, 0.0) / 100.0 if "trg" in vals else 0.0
+        ty = _float_val(vals, "trg", 1, 0.0) / 100.0 if "trg" in vals else 0.0
+        tz = _float_val(vals, "trg", 2, 0.0) / 100.0 if "trg" in vals else 0.0
+
+        raw_fov = _float_val(vals, "fov", 0, 0.0)
+        fov = round(_clamp(raw_fov, MIN_FOV_DEG, MAX_FOV_DEG), 1) if raw_fov > 1.0 else 0.0
+
+        if is_rel:
+            pos = [round(_clamp(dx, -6.0, 6.0), 3), round(_clamp(dy, -4.0, 4.0), 3), round(_clamp(dz, -6.0, 6.0), 3)]
+            trg = [round(_clamp(tx, -6.0, 6.0), 3), round(_clamp(ty, -4.0, 4.0), 3), round(_clamp(tz, -6.0, 6.0), 3)]
+        else:
+            pos, trg = _sanitize_rel_vec([dx, dy + 0.75, dz], [tx, ty + 0.75, tz])
+
+        pans.append({
+            "t0": round(st, 3),
+            "t1": round(et, 3),
+            "pos": pos,
+            "trg": trg,
+            "rel": is_rel,
+            "fov": fov,
+            "move": move_flag,
+        })
+
+    return pans[:12]
+
+
+def _resolve_cam_resets(
+    cam_cmds: list[tuple[int, int, int, str, dict[str, list[str]]]],
+    time_scale: float,
+    duration: float,
+) -> list[dict[str, Any]]:
+    """Extract CameraReset / CameraResetFieldAll cues that return the camera to HOME."""
+    cam_cmds.sort(key=lambda x: (x[0], x[2]))
+    resets: list[dict[str, Any]] = []
+    seen_cam_move = False
 
     for sf, ef, _ord, mname, vals in cam_cmds:
         st = _clamp((sf / BDSP_SEQ_FPS) * time_scale, 0.0, duration)
         et = _clamp((ef / BDSP_SEQ_FPS) * time_scale, st, duration)
-
-        if mname == "CameraMoveRelativePoke":
-            if "pos" not in vals or len(vals["pos"]) < 3:
+        if mname in ("CameraMoveRelativePoke", "CameraMovePosition"):
+            seen_cam_move = True
+        elif mname in ("CameraReset", "CameraResetFieldAll"):
+            if not seen_cam_move or st <= 0.05:
                 continue
-            poke = _int_val(vals, "poke", 0, 0)
-            poke_ref = 1 if poke == 1 else 0
-            node = _int_val(vals, "node", 0, 5)
-            node_y = NODE_Y_OFFSETS.get(node, 0.72)
-
-            px = _float_val(vals, "pos", 0, 100.0) / 100.0
-            py = _float_val(vals, "pos", 1, 40.0) / 100.0 + node_y
-            pz = _float_val(vals, "pos", 2, 320.0) / 100.0
-
-            if "trg" in vals and len(vals["trg"]) >= 3:
-                tx = _float_val(vals, "trg", 0, 0.0) / 100.0
-                ty = _float_val(vals, "trg", 1, 0.0) / 100.0 + node_y
-                tz = _float_val(vals, "trg", 2, 0.0) / 100.0
+            move_flag = _int_val(vals, "move", 0, 0)
+            st_r = round(st, 3)
+            et_r = round(et, 3)
+            if resets and abs(resets[-1]["t"] - st_r) < 0.005:
+                # Merge same-frame CameraReset + CameraResetFieldAll, keeping smooth move/t1 if present
+                if move_flag > 0 and resets[-1]["move"] == 0:
+                    resets[-1]["move"] = move_flag
+                if et_r > resets[-1]["t1"]:
+                    resets[-1]["t1"] = et_r
             else:
-                tx, ty, tz = 0.0, node_y, 0.0
+                resets.append({
+                    "t": st_r,
+                    "t1": et_r,
+                    "move": move_flag,
+                })
 
-            raw_fov = _float_val(vals, "fov", 0, 0.0)
-            fov = _clamp(raw_fov, MIN_FOV_DEG, MAX_FOV_DEG) if raw_fov > 1.0 else last_fov
+    return resets[:8]
 
-            rel_eye, rel_trg = _sanitize_rel_vec([px, py, pz], [tx, ty, tz])
-            last_fov = fov
-            last_poke = poke_ref
-            last_eye = list(rel_eye)
-            last_trg = list(rel_trg)
-            has_active_shot = True
 
-            shots.append({
-                "startT": round(st, 3),
-                "endT": round(et, 3),
-                "pokeRef": poke_ref,
-                "relEye": rel_eye,
-                "relTrg": rel_trg,
-                "fov": round(fov, 1),
+def _resolve_vis_cues(
+    vis_cmds: list[tuple[int, int, int, str, dict[str, list[str]]]],
+    time_scale: float,
+    duration: float,
+) -> list[dict[str, Any]]:
+    """Extract PokemonVisible (trg 0=atk, 1=def) and PokemonVisibleOther (trg=2) isolation cues."""
+    vis_cmds.sort(key=lambda x: (x[0], x[2]))
+    cues: list[dict[str, Any]] = []
+
+    for sf, _ef, _ord, mname, vals in vis_cmds:
+        t = round(_clamp((sf / BDSP_SEQ_FPS) * time_scale, 0.0, duration), 3)
+        vis = 1 if _int_val(vals, "visible", 0, 1) != 0 else 0
+        if mname == "PokemonVisibleOther":
+            trg = 2
+        else:
+            raw_trg = _int_val(vals, "trg", 0, 0)
+            trg = 0 if raw_trg == 0 else (1 if raw_trg == 1 else 2)
+
+        # Deduplicate exact same (t, trg) keeping the later command
+        replaced = False
+        for k in range(len(cues) - 1, -1, -1):
+            if abs(cues[k]["t"] - t) >= 0.005:
+                break
+            if cues[k]["trg"] == trg:
+                cues[k]["vis"] = vis
+                replaced = True
+                break
+        if not replaced:
+            cues.append({"t": t, "trg": trg, "vis": vis})
+
+    return cues[:16]
+
+
+def _resolve_poke_moves(
+    pmove_cmds: list[tuple[int, int, int, str, dict[str, list[str]]]],
+    time_scale: float,
+    duration: float,
+) -> list[dict[str, Any]]:
+    """Extract PokemonMoveRelativePoke dash/recoil offsets and PokemonMoveReset cues."""
+    pmove_cmds.sort(key=lambda x: (x[0], x[2]))
+    moves: list[dict[str, Any]] = []
+    has_moved = {0: False, 1: False}
+
+    for sf, ef, _ord, mname, vals in pmove_cmds:
+        st = round(_clamp((sf / BDSP_SEQ_FPS) * time_scale, 0.0, duration), 3)
+        et = round(_clamp((ef / BDSP_SEQ_FPS) * time_scale, st, duration), 3)
+
+        if mname == "PokemonMoveRelativePoke":
+            trg = 1 if _int_val(vals, "moveTrg", 0, 0) == 1 else 0
+            pos_trg = 1 if _int_val(vals, "posTrg", 0, trg) == 1 else 0
+            ox = _clamp(_float_val(vals, "ofs", 0, 0.0) / 100.0, -3.5, 3.5)
+            oy = _clamp(_float_val(vals, "ofs", 1, 0.0) / 100.0, -0.25, 3.5)
+            oz = _clamp(_float_val(vals, "ofs", 2, 0.0) / 100.0, -3.5, 3.5)
+            entry: dict[str, Any] = {
+                "t0": st,
+                "t1": et,
+                "trg": trg,
+                "ofs": [round(ox, 3), round(oy, 3), round(oz, 3)],
+                "reset": 0,
+            }
+            if pos_trg != trg:
+                entry["posTrg"] = pos_trg
+            has_moved[trg] = True
+            moves.append(entry)
+        elif mname == "PokemonMoveReset":
+            trg = 1 if _int_val(vals, "trg", 0, 0) == 1 else 0
+            if not has_moved[trg]:
+                continue
+            # Deduplicate identical same-frame reset for the same target
+            if (moves and moves[-1]["reset"] == 1 and moves[-1]["trg"] == trg
+                    and abs(moves[-1]["t0"] - st) < 0.005):
+                if et > moves[-1]["t1"]:
+                    moves[-1]["t1"] = et
+                continue
+            moves.append({
+                "t0": st,
+                "t1": et,
+                "trg": trg,
+                "ofs": [0.0, 0.0, 0.0],
+                "reset": 1,
             })
 
-        elif mname == "CameraMovePosition":
-            if "pos" not in vals or len(vals["pos"]) < 3:
-                continue
-            is_rel = _int_val(vals, "relative", 0, 0)
-            dx = _float_val(vals, "pos", 0, 0.0) / 100.0
-            dy = _float_val(vals, "pos", 1, 0.0) / 100.0
-            dz = _float_val(vals, "pos", 2, 0.0) / 100.0
-            tx = _float_val(vals, "trg", 0, 0.0) / 100.0 if "trg" in vals else 0.0
-            ty = _float_val(vals, "trg", 1, 0.0) / 100.0 if "trg" in vals else 0.0
-            tz = _float_val(vals, "trg", 2, 0.0) / 100.0 if "trg" in vals else 0.0
-            raw_fov = _float_val(vals, "fov", 0, 0.0)
-            fov = _clamp(raw_fov, MIN_FOV_DEG, MAX_FOV_DEG) if raw_fov > 1.0 else last_fov
+    return moves[:16]
 
-            if is_rel and has_active_shot:
-                new_eye = [last_eye[0] + dx, last_eye[1] + dy, last_eye[2] + dz]
-                new_trg = [last_trg[0] + tx, last_trg[1] + ty, last_trg[2] + tz]
-                rel_eye, rel_trg = _sanitize_rel_vec(new_eye, new_trg)
-                last_eye = list(rel_eye)
-                last_trg = list(rel_trg)
-                last_fov = fov
-                shots.append({
-                    "startT": round(st, 3),
-                    "endT": round(et, 3),
-                    "pokeRef": last_poke,
-                    "relEye": rel_eye,
-                    "relTrg": rel_trg,
-                    "fov": round(fov, 1),
-                })
-            elif not is_rel:
-                # Field-anchored shot (pokeRef = -1 with non-zero eye)
-                rel_eye, rel_trg = _sanitize_rel_vec([dx, dy + 0.75, dz], [tx, ty + 0.75, tz])
-                last_poke = -1
-                last_eye = list(rel_eye)
-                last_trg = list(rel_trg)
-                last_fov = fov
-                has_active_shot = True
-                shots.append({
-                    "startT": round(st, 3),
-                    "endT": round(et, 3),
-                    "pokeRef": -1,
-                    "relEye": rel_eye,
-                    "relTrg": rel_trg,
-                    "fov": round(fov, 1),
-                })
 
-        elif mname in ("CameraResetFieldAll", "CameraReset"):
-            # Only record a reset back to field HOME if it occurs AFTER a relative shot
-            if has_active_shot and st > 0.05:
-                shots.append({
-                    "startT": round(st, 3),
-                    "endT": round(et, 3),
-                    "pokeRef": -1,
-                    "relEye": [0.0, 0.0, 0.0],
-                    "relTrg": [0.0, 0.0, 0.0],
-                    "fov": 0.0,
-                })
-                has_active_shot = False
+def _resolve_poke_motions(
+    pmot_cmds: list[tuple[int, int, int, str, dict[str, list[str]]]],
+    time_scale: float,
+    duration: float,
+) -> list[dict[str, Any]]:
+    """Extract PokemonAttackMotion, PokemonMotion, and PokemonSetMotionSpeed cues."""
+    pmot_cmds.sort(key=lambda x: (x[0], x[2]))
+    cues: list[dict[str, Any]] = []
 
-    # Deduplicate consecutive identical resets and cap count cleanly (max 16)
-    deduped: list[dict[str, Any]] = []
-    for sh in shots:
-        if deduped and sh["pokeRef"] == -1 and sh["fov"] == 0.0 and deduped[-1]["pokeRef"] == -1 and deduped[-1]["fov"] == 0.0:
+    for sf, _ef, _ord, mname, vals in pmot_cmds:
+        t = round(_clamp((sf / BDSP_SEQ_FPS) * time_scale, 0.0, duration), 3)
+        trg = 1 if _int_val(vals, "trg", 0, 0) == 1 else 0
+        if mname in ("PokemonAttackMotion", "PokemonMotion"):
+            motion = _int_val(vals, "motion", 0, 0)
+            cues.append({
+                "t": t,
+                "trg": trg,
+                "motion": motion,
+            })
+        elif mname == "PokemonSetMotionSpeed":
+            # In BDSP, flg==1 restores default 1.0x speed even when speed field is 0.0
+            flg = _int_val(vals, "flg", 0, 0)
+            raw_speed = _float_val(vals, "speed", 0, 1.0)
+            speed = 1.0 if flg != 0 else _clamp(raw_speed, 0.0, 2.5)
+            cues.append({
+                "t": t,
+                "trg": trg,
+                "speed": round(speed, 3),
+            })
+
+    return cues[:16]
+
+
+def _resolve_poke_shakes(
+    pshake_cmds: list[tuple[int, int, int, str, dict[str, list[str]]]],
+    time_scale: float,
+    duration: float,
+) -> list[dict[str, Any]]:
+    """Extract PokemonSpMoveShake per-battler impact tremor spans."""
+    pshake_cmds.sort(key=lambda x: (x[0], x[2]))
+    out: list[dict[str, Any]] = []
+
+    for sf, ef, _ord, _mname, vals in pshake_cmds:
+        st = _clamp((sf / BDSP_SEQ_FPS) * time_scale, 0.0, duration)
+        et = _clamp((max(ef, sf + 3) / BDSP_SEQ_FPS) * time_scale, min(duration, st + 0.05), duration)
+        trg = 1 if _int_val(vals, "trg", 0, 1) == 1 else 0
+        axis = int(_clamp(_int_val(vals, "axis", 0, 0), 0, 3))
+        srate = _clamp(abs(_float_val(vals, "srate", 0, 0.0)), 0.0, 50.0)
+        erate = _clamp(abs(_float_val(vals, "erate", 0, 0.0)), 0.0, 50.0)
+        if max(srate, erate) <= 0.01:
             continue
-        deduped.append(sh)
-    if len(deduped) > 16:
-        deduped = deduped[:15] + [deduped[-1]]
-    return deduped
+        out.append({
+            "t0": round(st, 3),
+            "t1": round(et, 3),
+            "trg": trg,
+            "axis": axis,
+            "srate": round(srate, 3),
+            "erate": round(erate, 3),
+        })
+
+    return out[:12]
 
 
 def _resolve_shakes(
@@ -642,6 +813,10 @@ def extract_single_sequence(bundle_path: str, move_id: int) -> dict[str, Any]:
     blur_cmds: list[tuple[int, int, int, str, dict[str, list[str]]]] = []
     shader_cmds: list[tuple[int, int, int, str, dict[str, list[str]]]] = []
     gauge_cmds: list[tuple[int, int, int, str, dict[str, list[str]]]] = []
+    vis_cmds: list[tuple[int, int, int, str, dict[str, list[str]]]] = []
+    pmove_cmds: list[tuple[int, int, int, str, dict[str, list[str]]]] = []
+    pmot_cmds: list[tuple[int, int, int, str, dict[str, list[str]]]] = []
+    pshake_cmds: list[tuple[int, int, int, str, dict[str, list[str]]]] = []
     particle_groups: list[dict[str, Any]] = []
 
     order_idx = 0
@@ -682,6 +857,14 @@ def extract_single_sequence(bundle_path: str, move_id: int) -> dict[str, Any]:
                     shader_cmds.append(item)
                 elif mname in ("GaugeDispAll", "GaugeDisp"):
                     gauge_cmds.append(item)
+                elif mname in ("PokemonVisible", "PokemonVisibleOther"):
+                    vis_cmds.append(item)
+                elif mname in ("PokemonMoveRelativePoke", "PokemonMoveReset"):
+                    pmove_cmds.append(item)
+                elif mname in ("PokemonAttackMotion", "PokemonMotion", "PokemonSetMotionSpeed"):
+                    pmot_cmds.append(item)
+                elif mname == "PokemonSpMoveShake":
+                    pshake_cmds.append(item)
                 elif mname == "ParticleCreate":
                     grp_creates.append((sf, ef, order_idx - 1, vals))
                 elif mname == "ParticleMoveRelativePoke":
@@ -703,12 +886,18 @@ def extract_single_sequence(bundle_path: str, move_id: int) -> dict[str, Any]:
     return {
         "duration": round(duration, 3),
         "camShots": _resolve_cam_shots(cam_cmds, time_scale, duration),
+        "camPans": _resolve_cam_pans(cam_cmds, time_scale, duration),
+        "camResets": _resolve_cam_resets(cam_cmds, time_scale, duration),
         "shakes": _resolve_shakes(shake_cmds, time_scale, duration),
         "bgTints": _resolve_bg_tints(bg_cmds, time_scale, duration),
         "radialBlurs": _resolve_radial_blurs(blur_cmds, time_scale, duration),
         "shaderCols": _resolve_shader_cols(shader_cmds, time_scale, duration),
         "gauges": _resolve_gauges(gauge_cmds, time_scale, duration),
         "particles": _resolve_particles(particle_groups, time_scale, duration),
+        "visCues": _resolve_vis_cues(vis_cmds, time_scale, duration),
+        "pokeMoves": _resolve_poke_moves(pmove_cmds, time_scale, duration),
+        "pokeMotions": _resolve_poke_motions(pmot_cmds, time_scale, duration),
+        "pokeShakes": _resolve_poke_shakes(pshake_cmds, time_scale, duration),
     }
 
 
@@ -758,12 +947,18 @@ def verify_sequences(moves: dict[str, dict[str, Any]]) -> dict[str, Any]:
     counts = {
         "total_moves": len(moves),
         "with_camShots": 0,
+        "with_camPans": 0,
+        "with_camResets": 0,
         "with_shakes": 0,
         "with_bgTints": 0,
         "with_radialBlurs": 0,
         "with_shaderCols": 0,
         "with_gauges": 0,
         "with_particles": 0,
+        "with_visCues": 0,
+        "with_pokeMoves": 0,
+        "with_pokeMotions": 0,
+        "with_pokeShakes": 0,
     }
     total_particles = 0
 
@@ -773,6 +968,10 @@ def verify_sequences(moves: dict[str, dict[str, Any]]) -> dict[str, Any]:
             errors.append(f"move {mid_str}: duration {dur} out of [{MIN_DURATION_SEC}, {MAX_DURATION_SEC}]")
         if seq["camShots"]:
             counts["with_camShots"] += 1
+        if seq.get("camPans"):
+            counts["with_camPans"] += 1
+        if seq.get("camResets"):
+            counts["with_camResets"] += 1
         if seq["shakes"]:
             counts["with_shakes"] += 1
         if seq["bgTints"]:
@@ -785,6 +984,14 @@ def verify_sequences(moves: dict[str, dict[str, Any]]) -> dict[str, Any]:
             counts["with_gauges"] += 1
         if seq.get("particles"):
             counts["with_particles"] += 1
+        if seq.get("visCues"):
+            counts["with_visCues"] += 1
+        if seq.get("pokeMoves"):
+            counts["with_pokeMoves"] += 1
+        if seq.get("pokeMotions"):
+            counts["with_pokeMotions"] += 1
+        if seq.get("pokeShakes"):
+            counts["with_pokeShakes"] += 1
 
         for sh in seq["camShots"]:
             total_shots += 1
@@ -827,6 +1034,38 @@ def verify_sequences(moves: dict[str, dict[str, Any]]) -> dict[str, Any]:
                 vec = pt[vec_name]
                 if len(vec) != 3 or any(abs(v) > 12.0 + 1e-3 for v in vec):
                     errors.append(f"move {mid_str}: particle {pt['prefab']} invalid {vec_name}={vec}")
+
+        for pan in seq.get("camPans", []):
+            if pan["t0"] < -1e-4 or pan["t1"] > dur + 1e-3 or pan["t1"] < pan["t0"] - 1e-4:
+                errors.append(f"move {mid_str}: camPan invalid timing [{pan['t0']}, {pan['t1']}]")
+            if pan["rel"] not in (0, 1):
+                errors.append(f"move {mid_str}: camPan invalid rel={pan['rel']}")
+
+        for rst in seq.get("camResets", []):
+            if rst["t"] < -1e-4 or rst["t"] > dur + 1e-3:
+                errors.append(f"move {mid_str}: camReset invalid t={rst['t']}")
+
+        for vc in seq.get("visCues", []):
+            if vc["t"] < -1e-4 or vc["t"] > dur + 1e-3 or vc["trg"] not in (0, 1, 2) or vc["vis"] not in (0, 1):
+                errors.append(f"move {mid_str}: visCue invalid {vc}")
+
+        for pm in seq.get("pokeMoves", []):
+            if pm["t0"] < -1e-4 or pm["t1"] > dur + 1e-3 or pm["t1"] < pm["t0"] - 1e-4:
+                errors.append(f"move {mid_str}: pokeMove invalid timing {pm}")
+            if pm["trg"] not in (0, 1) or len(pm["ofs"]) != 3:
+                errors.append(f"move {mid_str}: pokeMove invalid {pm}")
+
+        for mot in seq.get("pokeMotions", []):
+            if mot["t"] < -1e-4 or mot["t"] > dur + 1e-3 or mot["trg"] not in (0, 1):
+                errors.append(f"move {mid_str}: pokeMotion invalid {mot}")
+            if "speed" in mot and (mot["speed"] < -1e-4 or mot["speed"] > 2.5 + 1e-3):
+                errors.append(f"move {mid_str}: pokeMotion invalid speed {mot}")
+
+        for ps in seq.get("pokeShakes", []):
+            if ps["t0"] < -1e-4 or ps["t1"] > dur + 1e-3 or ps["t1"] < ps["t0"] - 1e-4:
+                errors.append(f"move {mid_str}: pokeShake invalid timing {ps}")
+            if ps["trg"] not in (0, 1) or ps["axis"] not in (0, 1, 2, 3):
+                errors.append(f"move {mid_str}: pokeShake invalid {ps}")
 
     return {
         "ok": len(errors) == 0,
@@ -907,13 +1146,19 @@ def main() -> int:
         if mid in moves:
             seq = moves[mid]
             print(f"\n--- ew{int(mid):03d} (dur={seq['duration']}s) ---")
-            print(f"  camShots  ({len(seq['camShots'])}): {seq['camShots']}")
-            print(f"  shakes    ({len(seq['shakes'])}): {seq['shakes']}")
-            print(f"  bgTints   ({len(seq['bgTints'])}): {seq['bgTints']}")
-            print(f"  blurs     ({len(seq['radialBlurs'])}): {seq['radialBlurs']}")
-            print(f"  shader    ({len(seq['shaderCols'])}): {seq['shaderCols']}")
-            print(f"  gauges    ({len(seq['gauges'])}): {seq['gauges']}")
-            print(f"  particles ({len(seq['particles'])}): {seq['particles']}")
+            print(f"  camShots   ({len(seq['camShots'])}): {seq['camShots']}")
+            print(f"  camPans    ({len(seq['camPans'])}): {seq['camPans']}")
+            print(f"  camResets  ({len(seq['camResets'])}): {seq['camResets']}")
+            print(f"  shakes     ({len(seq['shakes'])}): {seq['shakes']}")
+            print(f"  bgTints    ({len(seq['bgTints'])}): {seq['bgTints']}")
+            print(f"  blurs      ({len(seq['radialBlurs'])}): {seq['radialBlurs']}")
+            print(f"  shader     ({len(seq['shaderCols'])}): {seq['shaderCols']}")
+            print(f"  gauges     ({len(seq['gauges'])}): {seq['gauges']}")
+            print(f"  particles  ({len(seq['particles'])}): {seq['particles']}")
+            print(f"  visCues    ({len(seq['visCues'])}): {seq['visCues']}")
+            print(f"  pokeMoves  ({len(seq['pokeMoves'])}): {seq['pokeMoves']}")
+            print(f"  pokeMotions({len(seq['pokeMotions'])}): {seq['pokeMotions']}")
+            print(f"  pokeShakes ({len(seq['pokeShakes'])}): {seq['pokeShakes']}")
 
     if not report["ok"]:
         print("[unity_seq] VERIFICATION FAILED:", file=sys.stderr)

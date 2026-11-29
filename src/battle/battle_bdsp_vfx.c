@@ -870,7 +870,7 @@ void BattleBdspVfx_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
                 } else {
                     bs->lungeActive = FALSE;
                 }
-                if (bs->lungeActive) {
+                if (bs->lungeActive && !BattleBdspSeq_HasPokeMoveOverride(i)) {
                     b->lungeOffset[0] = bs->lungeVec[0] * ease;
                     b->lungeOffset[1] = hop;
                     b->lungeOffset[2] = bs->lungeVec[2] * ease;
@@ -888,7 +888,7 @@ void BattleBdspVfx_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
                 } else {
                     bs->lungeActive = FALSE;
                 }
-                if (bs->lungeActive) {
+                if (bs->lungeActive && !BattleBdspSeq_HasPokeMoveOverride(i)) {
                     b->lungeOffset[0] = bs->lungeVec[0] * ease;
                     b->lungeOffset[1] = 0.0f;
                     b->lungeOffset[2] = bs->lungeVec[2] * ease;
@@ -980,9 +980,9 @@ void BattleBdspVfx_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
         if (it->trackBattler >= 0 && it->trackBattler < maxBattlers
             && frame->battlers[it->trackBattler].visible) {
             const SIM_Battle3DBattler *tb = &frame->battlers[it->trackBattler];
-            float tx = tb->worldX + tb->lungeOffset[0];
-            float ty = tb->worldY + tb->lungeOffset[1] + it->trackYOffset;
-            float tz = tb->worldZ + tb->lungeOffset[2];
+            float tx = tb->worldX + tb->lungeOffset[0] + tb->seqOffset[0];
+            float ty = tb->worldY + tb->lungeOffset[1] + tb->seqOffset[1] + it->trackYOffset;
+            float tz = tb->worldZ + tb->lungeOffset[2] + tb->seqOffset[2];
             it->src[0] = it->dst[0] = tx;
             it->src[1] = it->dst[1] = ty;
             it->src[2] = it->dst[2] = tz;
