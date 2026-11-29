@@ -1,5 +1,7 @@
 #include "battle/battle_bdsp_cam.h"
+#include "battle/battle_bdsp_capture.h"
 #include "battle/battle_bdsp_seq.h"
+#include "battle/battle_bdsp_trainer.h"
 
 #include <ctype.h>
 #include <math.h>
@@ -22,13 +24,25 @@ extern const char *SIM_Platform_WritableDir(void) __attribute__((weak));
 extern const char *SIM_Platform_DataDir(void) __attribute__((weak));
 #endif
 
-#define BDSP_CAM_DT              (1.0f / 60.0f)
-#define BDSP_CAM_MAX_KEYS        32
-#define BDSP_CAM_MAX_FILE_BYTES  (256u * 1024u)
-#define BDSP_CAM_MIN_EYE_Y       0.85f
-#define BDSP_CAM_MIN_FOV         22.0f
-#define BDSP_CAM_MAX_FOV         52.0f
-#define BDSP_CAM_MAX_RADIUS_XZ   9.25f
+#define BDSP_CAM_DT                      (1.0f / 60.0f)
+#define BDSP_CAM_MAX_KEYS                32
+#define BDSP_CAM_MAX_FILE_BYTES          (256u * 1024u)
+#define BDSP_CAM_MIN_EYE_Y               0.45f
+#define BDSP_CAM_MIN_FOV                 22.0f
+#define BDSP_CAM_MAX_FOV                 52.0f
+#define BDSP_CAM_MAX_RADIUS_XZ           8.795f
+
+#define BDSP_CAM_INTRO_WILD_CRY_DUR      1.15f
+#define BDSP_CAM_INTRO_WILD_TOTAL_DUR    2.00f
+#define BDSP_CAM_INTRO_TRAINER_SWEEP_DUR 1.10f
+#define BDSP_CAM_INTRO_TRAINER_TOTAL_DUR 2.10f
+#define BDSP_CAM_THROW_BEAT1_DUR         0.52f
+#define BDSP_CAM_THROW_RELEASE_T         0.35f
+#define BDSP_CAM_THROW_BURST_T           0.85f
+#define BDSP_CAM_THROW_TOTAL_DUR         1.35f
+#define BDSP_CAM_CAP_THROW_DUR           0.45f
+#define BDSP_CAM_CAP_DROP_DUR            0.58f
+#define BDSP_CAM_CAP_CAUGHT_LIFT_DUR     0.45f
 
 enum BdspCamClipId {
     CAM_CLIP_INTRO_WILD = 0,
@@ -66,7 +80,8 @@ enum BdspCamMode {
     CAM_MODE_HIT,
     CAM_MODE_FAINT,
     CAM_MODE_SPECIAL_2SHOT,
-    CAM_MODE_RETURN_HOME
+    CAM_MODE_RETURN_HOME,
+    CAM_MODE_CAPTURE
 };
 
 typedef struct BdspCamPose {
@@ -123,6 +138,12 @@ typedef struct BdspCamState {
     float specialDefPos[2];
     BOOL specialAwaitHit;
     float specialHoldTime;
+    int capturePhase;
+    float capturePhaseTime;
+    float captureBallPos[3];
+    float captureMonPos[3];
+    BOOL captureHasBallPos;
+    BOOL captureHasMonPos;
     BOOL hasLastPose;
     BOOL wasSeqCam;
     BdspCamPose lastPose;
@@ -218,58 +239,59 @@ static void PopulateFallbackBank(void)
     BdspCamClip *c;
 
     memset(&sBank.clips, 0, sizeof(sBank.clips));
-    sBank.home.eye[0] = -3.45f;
+    // Singles HOME strictly inside r <= 8.80m (r = 8.78m) for all 8 core + 19 specialized arenas.
+    sBank.home.eye[0] = -3.30f;
     sBank.home.eye[1] = 2.52f;
-    sBank.home.eye[2] = 8.45f;
+    sBank.home.eye[2] = 8.14f;
     sBank.home.target[0] = 0.60f;
     sBank.home.target[1] = 1.45f;
     sBank.home.target[2] = -2.00f;
     sBank.home.fov = 38.0f;
 
-    // intro_wild (all eyes strictly within r <= 9.15m; frames both wild mon and entering trainer on the left)
+    // intro_wild (ee300 fallback: low-angle wild cry reveal -> wide HOME, r <= 8.80m)
     c = &sBank.clips[CAM_CLIP_INTRO_WILD];
     c->loaded = TRUE;
     c->loop = FALSE;
-    c->duration = 3.2f;
-    SetKey(c, 0, 0.00f, -4.25f, 2.32f, 7.65f,  0.40f, 1.18f, -1.10f, 36.5f);
-    SetKey(c, 1, 1.40f, -4.75f, 2.24f, 7.60f, -0.15f, 1.18f, -0.45f, 36.2f);
-    SetKey(c, 2, 2.40f, -5.20f, 2.16f, 7.40f, -0.80f, 1.15f,  0.55f, 35.8f);
-    SetKey(c, 3, 3.20f, -5.45f, 2.12f, 7.25f, -1.15f, 1.12f,  1.20f, 35.5f);
+    c->duration = BDSP_CAM_INTRO_WILD_TOTAL_DUR;
+    SetKey(c, 0, 0.00f,  0.35f, 0.88f, 0.85f,  2.25f, 0.72f, -2.08f, 32.5f);
+    SetKey(c, 1, 1.15f, -0.55f, 1.18f, 2.05f,  2.05f, 0.85f, -1.95f, 34.0f);
+    SetKey(c, 2, 2.00f, -3.30f, 2.52f, 8.14f,  0.60f, 1.45f, -2.00f, 38.0f);
 
-    // throw_cut (r <= 9.13m: steady over-the-shoulder behind Lucas (-4.05, 0, +4.10) -> smoothly to HOME)
+    // throw_cut (ee400 fallback: front-right 3/4 throw close-up -> arc/burst -> HOME, r <= 8.80m)
     c = &sBank.clips[CAM_CLIP_THROW_CUT];
     c->loaded = TRUE;
     c->loop = FALSE;
-    c->duration = 1.9f;
-    SetKey(c, 0, 0.00f, -5.45f, 2.12f, 7.25f, -1.15f, 1.12f,  1.20f, 35.5f);
-    SetKey(c, 1, 0.55f, -5.20f, 2.18f, 7.50f, -0.70f, 1.18f,  0.50f, 36.2f);
-    SetKey(c, 2, 1.25f, -4.25f, 2.38f, 8.05f,  0.10f, 1.32f, -1.05f, 37.2f);
-    SetKey(c, 3, 1.90f, -3.45f, 2.52f, 8.45f,  0.60f, 1.45f, -2.00f, 38.0f);
+    c->duration = BDSP_CAM_THROW_TOTAL_DUR;
+    SetKey(c, 0, 0.00f, -1.55f, 1.42f, 4.65f, -3.65f, 1.10f,  3.65f, 34.5f);
+    SetKey(c, 1, 0.35f, -1.68f, 1.48f, 4.92f, -3.42f, 1.15f,  3.42f, 34.5f);
+    SetKey(c, 2, 0.52f, -2.30f, 1.70f, 5.75f, -2.80f, 1.14f,  2.80f, 35.2f);
+    SetKey(c, 3, 0.85f, -3.15f, 2.18f, 7.05f, -1.05f, 1.18f,  0.95f, 36.8f);
+    SetKey(c, 4, 1.35f, -3.30f, 2.52f, 8.14f,  0.60f, 1.45f, -2.00f, 38.0f);
 
-    // wait_idle_0/1/2 (r <= 9.15m: calm steady HOME camera with ultra-gentle 10s ping-pong breathing)
+    // wait_idle_0/1/2 (r <= 8.80m: calm steady HOME camera with ultra-gentle 10s ping-pong breathing)
     c = &sBank.clips[CAM_CLIP_WAIT_IDLE_0];
     c->loaded = TRUE;
     c->loop = TRUE;
     c->duration = 10.0f;
-    SetKey(c, 0,  0.00f, -3.65f, 2.50f, 8.38f, 0.64f, 1.44f, -2.02f, 37.8f);
-    SetKey(c, 1,  5.00f, -3.25f, 2.55f, 8.52f, 0.56f, 1.46f, -1.98f, 38.2f);
-    SetKey(c, 2, 10.00f, -3.65f, 2.50f, 8.38f, 0.64f, 1.44f, -2.02f, 37.8f);
+    SetKey(c, 0,  0.00f, -3.50f, 2.50f, 8.05f, 0.64f, 1.44f, -2.02f, 37.8f);
+    SetKey(c, 1,  5.00f, -3.12f, 2.55f, 8.20f, 0.56f, 1.46f, -1.98f, 38.2f);
+    SetKey(c, 2, 10.00f, -3.50f, 2.50f, 8.05f, 0.64f, 1.44f, -2.02f, 37.8f);
 
     c = &sBank.clips[CAM_CLIP_WAIT_IDLE_1];
     c->loaded = TRUE;
     c->loop = TRUE;
     c->duration = 10.0f;
-    SetKey(c, 0,  0.00f, -3.65f, 2.50f, 8.38f, 0.64f, 1.44f, -2.02f, 37.8f);
-    SetKey(c, 1,  5.00f, -3.25f, 2.55f, 8.52f, 0.56f, 1.46f, -1.98f, 38.2f);
-    SetKey(c, 2, 10.00f, -3.65f, 2.50f, 8.38f, 0.64f, 1.44f, -2.02f, 37.8f);
+    SetKey(c, 0,  0.00f, -3.50f, 2.50f, 8.05f, 0.64f, 1.44f, -2.02f, 37.8f);
+    SetKey(c, 1,  5.00f, -3.12f, 2.55f, 8.20f, 0.56f, 1.46f, -1.98f, 38.2f);
+    SetKey(c, 2, 10.00f, -3.50f, 2.50f, 8.05f, 0.64f, 1.44f, -2.02f, 37.8f);
 
     c = &sBank.clips[CAM_CLIP_WAIT_IDLE_2];
     c->loaded = TRUE;
     c->loop = TRUE;
     c->duration = 10.0f;
-    SetKey(c, 0,  0.00f, -3.65f, 2.50f, 8.38f, 0.64f, 1.44f, -2.02f, 37.8f);
-    SetKey(c, 1,  5.00f, -3.25f, 2.55f, 8.52f, 0.56f, 1.46f, -1.98f, 38.2f);
-    SetKey(c, 2, 10.00f, -3.65f, 2.50f, 8.38f, 0.64f, 1.44f, -2.02f, 37.8f);
+    SetKey(c, 0,  0.00f, -3.50f, 2.50f, 8.05f, 0.64f, 1.44f, -2.02f, 37.8f);
+    SetKey(c, 1,  5.00f, -3.12f, 2.55f, 8.20f, 0.56f, 1.46f, -1.98f, 38.2f);
+    SetKey(c, 2, 10.00f, -3.50f, 2.50f, 8.05f, 0.64f, 1.44f, -2.02f, 37.8f);
 
     // attack_player (r <= 9.13m: gentle push-in keeping BOTH battlers cleanly composed)
     c = &sBank.clips[CAM_CLIP_ATTACK_PLAYER];
@@ -917,6 +939,10 @@ void BattleBdspCam_NotifyIntroStart(BOOL isTrainerBattle)
 {
     EnsureCameraBankLoaded();
     sCam.isTrainerBattle = isTrainerBattle;
+    // Do not rewind an already-running intro sweep when trainer enter fires mid-intro.
+    if (sCam.mode == CAM_MODE_INTRO && sCam.clipTime > 0.0f) {
+        return;
+    }
     sCam.mode = CAM_MODE_INTRO;
     sCam.activeClip = CAM_CLIP_INTRO_WILD;
     sCam.clipTime = 0.0f;
@@ -929,7 +955,69 @@ void BattleBdspCam_NotifyTrainerThrow(void)
 {
     EnsureCameraBankLoaded();
     sCam.throwTriggered = TRUE;
-    TransitionToMode(CAM_MODE_THROW, CAM_CLIP_THROW_CUT, 0.45f);
+    // Crisp BDSP ee400 film cut straight onto the Beat 1 front-3/4 throw close-up on Lucas/Dawn.
+    TransitionToMode(CAM_MODE_THROW, CAM_CLIP_THROW_CUT, 0.0f);
+}
+
+void BattleBdspCam_NotifyCapturePhase(int phase, const float ballWorldPos[3])
+{
+    if (!SIM_Battle3D_ModelsEnabled()) {
+        return;
+    }
+    EnsureCameraBankLoaded();
+
+    if (phase <= BDSP_CAM_CAP_NONE) {
+        if (sCam.mode == CAM_MODE_CAPTURE) {
+            TransitionToMode(CAM_MODE_IDLE, CAM_CLIP_WAIT_IDLE_0, 0.38f);
+            sCam.idleCycleIdx = 0;
+            sCam.idlePassDir = 1;
+        }
+        sCam.capturePhase = BDSP_CAM_CAP_NONE;
+        sCam.capturePhaseTime = 0.0f;
+        sCam.captureHasBallPos = FALSE;
+        sCam.captureHasMonPos = FALSE;
+        return;
+    }
+
+    if (phase == BDSP_CAM_CAP_BREAKOUT) {
+        // BDSP ee010 breakout: crisp cut back to HOME as the wild Pokemon bursts free!
+        if (sCam.mode == CAM_MODE_CAPTURE) {
+            TransitionToMode(CAM_MODE_IDLE, CAM_CLIP_WAIT_IDLE_0, 0.0f);
+            sCam.idleCycleIdx = 0;
+            sCam.idlePassDir = 1;
+        }
+        sCam.capturePhase = BDSP_CAM_CAP_BREAKOUT;
+        sCam.capturePhaseTime = 0.0f;
+        return;
+    }
+
+    if (ballWorldPos != NULL
+        && isfinite(ballWorldPos[0]) && isfinite(ballWorldPos[1]) && isfinite(ballWorldPos[2])) {
+        sCam.captureBallPos[0] = ballWorldPos[0];
+        sCam.captureBallPos[1] = ballWorldPos[1];
+        sCam.captureBallPos[2] = ballWorldPos[2];
+        sCam.captureHasBallPos = TRUE;
+
+        // Anchor the steady ground mark once the ball reaches the wild Pokemon (before wobble dx shifts it).
+        if ((phase == BDSP_CAM_CAP_ABSORB || phase == BDSP_CAM_CAP_DROP)
+            || (!sCam.captureHasMonPos && (phase == BDSP_CAM_CAP_SHAKES || phase == BDSP_CAM_CAP_CAUGHT))) {
+            sCam.captureMonPos[0] = ballWorldPos[0];
+            sCam.captureMonPos[1] = 0.0f;
+            sCam.captureMonPos[2] = ballWorldPos[2];
+            sCam.captureHasMonPos = TRUE;
+        }
+    }
+
+    if (sCam.mode != CAM_MODE_CAPTURE) {
+        TransitionToMode(CAM_MODE_CAPTURE, CAM_CLIP_WAIT_IDLE_0, 0.22f);
+        sCam.capturePhase = phase;
+        sCam.capturePhaseTime = 0.0f;
+    } else if (sCam.capturePhase != phase) {
+        float subBlend = (phase == BDSP_CAM_CAP_ABSORB) ? 0.20f : 0.14f;
+        StartBlend(subBlend);
+        sCam.capturePhase = phase;
+        sCam.capturePhaseTime = 0.0f;
+    }
 }
 
 void BattleBdspCam_NotifyAttack(int attacker, int defender, u16 move)
@@ -985,22 +1073,278 @@ static void SampleDoublesIdlePose(float t, BdspCamPose *out)
     out->fov += 0.25f * s;
 }
 
-// Trainer-safe establishing intro sweep into home framing (avoids zooming onto an empty
-// wild-mon spot before the opposing trainer sends out their Pokemon).
-static void SampleTrainerIntroPose(float t, const BdspCamPose *homePose, BdspCamPose *out)
+// BDSP ee300 wild encounter intro: low-angle close-up on the wild Pokemon as it slides in
+// and roars its encounter cry (0.00..1.15s), sweeping smoothly back to wide HOME (1.15..2.00s).
+static void SampleWildIntroPose(float t, const BdspCamPose *homePose, BdspCamPose *out)
+{
+    BdspCamPose pCryStart;
+    BdspCamPose pCryEnd;
+
+    pCryStart.eye[0] = 0.35f;
+    pCryStart.eye[1] = 0.88f;
+    pCryStart.eye[2] = 0.85f;
+    pCryStart.target[0] = 2.25f;
+    pCryStart.target[1] = 0.72f;
+    pCryStart.target[2] = -2.08f;
+    pCryStart.fov = 32.5f;
+
+    pCryEnd.eye[0] = -0.55f;
+    pCryEnd.eye[1] = 1.18f;
+    pCryEnd.eye[2] = 2.05f;
+    pCryEnd.target[0] = 2.05f;
+    pCryEnd.target[1] = 0.85f;
+    pCryEnd.target[2] = -1.95f;
+    pCryEnd.fov = 34.0f;
+
+    if (t <= BDSP_CAM_INTRO_WILD_CRY_DUR) {
+        float u = Clampf(t / BDSP_CAM_INTRO_WILD_CRY_DUR, 0.0f, 1.0f);
+        LerpPose(&pCryStart, &pCryEnd, u, out);
+    } else {
+        float u = Clampf((t - BDSP_CAM_INTRO_WILD_CRY_DUR)
+            / (BDSP_CAM_INTRO_WILD_TOTAL_DUR - BDSP_CAM_INTRO_WILD_CRY_DUR), 0.0f, 1.0f);
+        LerpPose(&pCryEnd, homePose, u, out);
+    }
+}
+
+// BDSP ee310 trainer establishing intro: frames opposing trainer(s) standing on their marks
+// before their send-out throw (0.00..1.10s), then sweeps cleanly to HOME (1.10..2.10s).
+static void SampleTrainerIntroPose(float t, BOOL isDoubles, const BdspCamPose *homePose, BdspCamPose *out)
 {
     BdspCamPose pStart;
-    float u = Clampf(t / 2.40f, 0.0f, 1.0f);
+    BdspCamPose pMid;
 
-    pStart.eye[0] = -4.45f;
-    pStart.eye[1] = 2.75f;
-    pStart.eye[2] = 7.20f;
-    pStart.target[0] = 0.40f;
-    pStart.target[1] = 1.45f;
-    pStart.target[2] = -1.60f;
-    pStart.fov = 35.0f;
+    if (isDoubles) {
+        // Frames both 2v2 opponent trainers ((+1.80,-3.90) & (+4.15,-2.85)) symmetrically at NDC x ~ -0.40 / +0.38
+        // as well as single-trainer doubles centered at (+2.90,-3.50).
+        pStart.eye[0] = -0.10f;
+        pStart.eye[1] = 1.55f;
+        pStart.eye[2] = 1.55f;
+        pStart.target[0] = 2.85f;
+        pStart.target[1] = 1.08f;
+        pStart.target[2] = -3.20f;
+        pStart.fov = 35.0f;
 
-    LerpPose(&pStart, homePose, u, out);
+        pMid.eye[0] = -0.95f;
+        pMid.eye[1] = 1.85f;
+        pMid.eye[2] = 2.85f;
+        pMid.target[0] = 2.40f;
+        pMid.target[1] = 1.02f;
+        pMid.target[2] = -2.75f;
+        pMid.fov = 35.2f;
+    } else {
+        // Crisp 1v1 medium-wide hero shot framing the opponent trainer at (+4.30, 0, -3.65).
+        pStart.eye[0] = 0.85f;
+        pStart.eye[1] = 1.38f;
+        pStart.eye[2] = -0.05f;
+        pStart.target[0] = 3.95f;
+        pStart.target[1] = 1.05f;
+        pStart.target[2] = -3.35f;
+        pStart.fov = 33.0f;
+
+        pMid.eye[0] = 0.15f;
+        pMid.eye[1] = 1.65f;
+        pMid.eye[2] = 1.25f;
+        pMid.target[0] = 3.40f;
+        pMid.target[1] = 1.12f;
+        pMid.target[2] = -3.00f;
+        pMid.fov = 34.5f;
+    }
+
+    if (t <= BDSP_CAM_INTRO_TRAINER_SWEEP_DUR) {
+        float u = Clampf(t / BDSP_CAM_INTRO_TRAINER_SWEEP_DUR, 0.0f, 1.0f);
+        LerpPose(&pStart, &pMid, u, out);
+    } else {
+        float u = Clampf((t - BDSP_CAM_INTRO_TRAINER_SWEEP_DUR)
+            / (BDSP_CAM_INTRO_TRAINER_TOTAL_DUR - BDSP_CAM_INTRO_TRAINER_SWEEP_DUR), 0.0f, 1.0f);
+        LerpPose(&pMid, homePose, u, out);
+    }
+}
+
+// BDSP ee400 2-beat over-the-shoulder / front-right 3/4 player Poke Ball throw cinematic:
+//   Beat 1 (0.00..0.52s): Medium close-up on Lucas/Dawn at (-4.05, 0, +4.10) drawing back and
+//                         whipping the Poke Ball forward at tick 21 (0.35s).
+//   Beat 2 (0.52..1.35s): Smooth ease-out pan tracking the glowing ball arc ribbon to the
+//                         landing burst & Pokemon send-out cry, settling seamlessly into HOME.
+static void SampleThrowCinematicPose(float t, BOOL isDoubles, const BdspCamPose *homePose, BdspCamPose *out)
+{
+    BdspCamPose b1Start;
+    BdspCamPose b1Rel;
+    BdspCamPose b1End;
+    BdspCamPose b2Burst;
+
+    // Beat 1: front-right 3/4 medium close-up framing Lucas/Dawn in the left third,
+    // throwing LHand sweeping across center-right with zero body/wall clipping.
+    b1Start.eye[0] = -1.55f;
+    b1Start.eye[1] = 1.42f;
+    b1Start.eye[2] = 4.65f;
+    b1Start.target[0] = -3.65f;
+    b1Start.target[1] = 1.10f;
+    b1Start.target[2] = 3.65f;
+    b1Start.fov = 34.5f;
+
+    b1Rel.eye[0] = -1.68f;
+    b1Rel.eye[1] = 1.48f;
+    b1Rel.eye[2] = 4.92f;
+    b1Rel.target[0] = -3.42f;
+    b1Rel.target[1] = 1.15f;
+    b1Rel.target[2] = 3.42f;
+    b1Rel.fov = 34.5f;
+
+    b1End.eye[0] = -2.30f;
+    b1End.eye[1] = 1.70f;
+    b1End.eye[2] = 5.75f;
+    b1End.target[0] = -2.80f;
+    b1End.target[1] = 1.14f;
+    b1End.target[2] = 2.80f;
+    b1End.fov = 35.2f;
+
+    // Beat 2: pull back & up around Lucas's right side to frame the ribbon burst & Pokemon cry.
+    if (isDoubles) {
+        b2Burst.eye[0] = -3.45f;
+        b2Burst.eye[1] = 2.55f;
+        b2Burst.eye[2] = 7.25f;
+        b2Burst.target[0] = -0.65f;
+        b2Burst.target[1] = 0.92f;
+        b2Burst.target[2] = 0.85f;
+        b2Burst.fov = 35.5f;
+    } else {
+        b2Burst.eye[0] = -3.15f;
+        b2Burst.eye[1] = 2.18f;
+        b2Burst.eye[2] = 7.05f;
+        b2Burst.target[0] = -1.05f;
+        b2Burst.target[1] = 1.18f;
+        b2Burst.target[2] = 0.95f;
+        b2Burst.fov = 36.8f;
+    }
+
+    if (t <= BDSP_CAM_THROW_RELEASE_T) {
+        float u = Clampf(t / BDSP_CAM_THROW_RELEASE_T, 0.0f, 1.0f);
+        LerpPose(&b1Start, &b1Rel, u, out);
+    } else if (t <= BDSP_CAM_THROW_BEAT1_DUR) {
+        float u = Clampf((t - BDSP_CAM_THROW_RELEASE_T)
+            / (BDSP_CAM_THROW_BEAT1_DUR - BDSP_CAM_THROW_RELEASE_T), 0.0f, 1.0f);
+        LerpPose(&b1Rel, &b1End, u, out);
+    } else if (t <= BDSP_CAM_THROW_BURST_T) {
+        float u = Clampf((t - BDSP_CAM_THROW_BEAT1_DUR)
+            / (BDSP_CAM_THROW_BURST_T - BDSP_CAM_THROW_BEAT1_DUR), 0.0f, 1.0f);
+        LerpPose(&b1End, &b2Burst, u, out);
+    } else {
+        float u = Clampf((t - BDSP_CAM_THROW_BURST_T)
+            / (BDSP_CAM_THROW_TOTAL_DUR - BDSP_CAM_THROW_BURST_T), 0.0f, 1.0f);
+        LerpPose(&b2Burst, homePose, u, out);
+    }
+}
+
+// BDSP ee010 dramatic wild Poke Ball capture camera choreography:
+//   THROW  (1): Smooth push-in tracking the arcing ball toward the wild Pokemon.
+//   ABSORB (2): Medium close-up framing the hovering open ball & crimson absorb beam.
+//   DROP   (3): Swoops down with the bouncing ball into the exact ee010 low-angle close-up.
+//   SHAKES (4): Low-angle suspenseful close-up (eye ~2.35m front-left, y=0.72m, target y=0.28m, fov=30 deg).
+//   CAUGHT (5): Celebratory pull-back & upward lift framing the golden catch stars burst.
+static void SampleCapturePose(int phase, float phaseTime, const float ballPos[3], const float monPos[3],
+    const BdspCamPose *homePose, BdspCamPose *out)
+{
+    float toPX = -2.15f - monPos[0];
+    float toPZ = 2.25f - monPos[2];
+    float toPLen = sqrtf(toPX * toPX + toPZ * toPZ);
+    float viewLeftX, viewLeftZ;
+    BdspCamPose pAbsorb;
+    BdspCamPose pWobble;
+    BdspCamPose pCaught;
+
+    if (toPLen > 0.05f) {
+        toPX /= toPLen;
+        toPZ /= toPLen;
+    } else {
+        toPX = -0.715f;
+        toPZ = 0.699f;
+    }
+    // Looking from player toward mon (dir = -toP), viewer-left in RH Y-up is (-toP.z, 0, toP.x).
+    viewLeftX = -toPZ;
+    viewLeftZ = toPX;
+
+    pAbsorb.eye[0] = monPos[0] + toPX * 3.15f + viewLeftX * 1.15f;
+    pAbsorb.eye[1] = 1.48f;
+    pAbsorb.eye[2] = monPos[2] + toPZ * 3.15f + viewLeftZ * 1.15f;
+    pAbsorb.target[0] = monPos[0];
+    pAbsorb.target[1] = monPos[1] + 1.00f;
+    pAbsorb.target[2] = monPos[2];
+    pAbsorb.fov = 33.5f;
+
+    // Exact BDSP ee010 low-angle wobble close-up: dist = sqrt(2.15^2 + 0.95^2) = 2.35m, y = 0.72m, fov = 30 deg.
+    pWobble.eye[0] = monPos[0] + toPX * 2.15f + viewLeftX * 0.95f;
+    pWobble.eye[1] = 0.72f;
+    pWobble.eye[2] = monPos[2] + toPZ * 2.15f + viewLeftZ * 0.95f;
+    pWobble.target[0] = monPos[0];
+    pWobble.target[1] = monPos[1] + 0.28f;
+    pWobble.target[2] = monPos[2];
+    pWobble.fov = 30.0f;
+
+    // Celebratory upward lift & pull-back framing the golden catch stars bursting above the sealed ball.
+    pCaught.eye[0] = monPos[0] + toPX * 2.85f + viewLeftX * 1.05f;
+    pCaught.eye[1] = 1.18f;
+    pCaught.eye[2] = monPos[2] + toPZ * 2.85f + viewLeftZ * 1.05f;
+    pCaught.target[0] = monPos[0];
+    pCaught.target[1] = monPos[1] + 0.56f;
+    pCaught.target[2] = monPos[2];
+    pCaught.fov = 33.0f;
+
+    switch (phase) {
+    case BDSP_CAM_CAP_THROW: {
+        float u = Clampf(phaseTime / BDSP_CAM_CAP_THROW_DUR, 0.0f, 1.0f);
+        float s = Smoothstep01(u);
+        LerpPose(homePose, &pAbsorb, 0.25f + 0.65f * u, out);
+        // Track the parabolic ball flight smoothly without overshooting skyward.
+        out->target[0] = out->target[0] * 0.55f + ballPos[0] * 0.45f;
+        out->target[1] = out->target[1] * 0.55f + Clampf(ballPos[1], 0.50f, 2.35f) * 0.45f;
+        out->target[2] = out->target[2] * 0.55f + ballPos[2] * 0.45f;
+        out->fov = 36.5f - 2.5f * s;
+        break;
+    }
+
+    case BDSP_CAM_CAP_ABSORB: {
+        float u = Clampf(phaseTime / 0.35f, 0.0f, 1.0f);
+        float s = Smoothstep01(u);
+        *out = pAbsorb;
+        out->eye[0] -= toPX * (0.22f * s);
+        out->eye[2] -= toPZ * (0.22f * s);
+        out->eye[1] -= 0.06f * s;
+        out->fov = 33.5f - 1.0f * s;
+        break;
+    }
+
+    case BDSP_CAM_CAP_DROP: {
+        float u = Clampf(phaseTime / BDSP_CAM_CAP_DROP_DUR, 0.0f, 1.0f);
+        LerpPose(&pAbsorb, &pWobble, u, out);
+        out->target[1] = out->target[1] * 0.65f + Clampf(ballPos[1] + 0.10f, 0.25f, 1.50f) * 0.35f;
+        break;
+    }
+
+    case BDSP_CAM_CAP_SHAKES: {
+        float u = Clampf(phaseTime / 3.00f, 0.0f, 1.0f);
+        float s = Smoothstep01(u);
+        float dx = Clampf(ballPos[0] - monPos[0], -0.25f, 0.25f);
+        float dz = Clampf(ballPos[2] - monPos[2], -0.25f, 0.25f);
+        *out = pWobble;
+        // Subtle suspenseful push-in during wobbles + gentle 35% lateral follow.
+        out->eye[0] -= toPX * (0.14f * s);
+        out->eye[2] -= toPZ * (0.14f * s);
+        out->target[0] = monPos[0] + dx * 0.35f;
+        out->target[2] = monPos[2] + dz * 0.35f;
+        out->fov = 30.0f - 1.5f * s;
+        break;
+    }
+
+    case BDSP_CAM_CAP_CAUGHT: {
+        float u = Clampf(phaseTime / BDSP_CAM_CAP_CAUGHT_LIFT_DUR, 0.0f, 1.0f);
+        LerpPose(&pWobble, &pCaught, u, out);
+        break;
+    }
+
+    default:
+        *out = *homePose;
+        break;
+    }
 }
 
 // Mirror enemy-anchored faint pose onto the player battler (-2.15, 0, 2.25) when player faints.
@@ -1156,7 +1500,12 @@ static void SampleDoublesSpecial2ShotPose(const float atkPos[2], const float def
 
 BOOL BattleBdspCam_IsCloseUpActive(void)
 {
-    return (sCam.mode == CAM_MODE_SPECIAL_2SHOT || sCam.mode == CAM_MODE_FAINT || BattleBdspSeq_HasActiveCamera()) ? TRUE : FALSE;
+    return (sCam.mode == CAM_MODE_SPECIAL_2SHOT
+            || sCam.mode == CAM_MODE_FAINT
+            || sCam.mode == CAM_MODE_CAPTURE
+            || BattleBdspSeq_HasActiveCamera())
+        ? TRUE
+        : FALSE;
 }
 
 static void MaybeDumpCamera(const BdspCamPose *pose)
@@ -1172,13 +1521,14 @@ static void MaybeDumpCamera(const BdspCamPose *pose)
             sDumpFp = fopen(path, "w");
         }
     }
-    if (sDumpFp != NULL && (sCam.frameCount % 5u == 0u || sCam.clipTime < 0.02f)) {
+    if (sDumpFp != NULL && (sCam.frameCount % 5u == 0u || sCam.clipTime < 0.02f || (sCam.mode == CAM_MODE_CAPTURE && sCam.capturePhaseTime < 0.02f))) {
         fprintf(sDumpFp,
-            "frame=%u mode=%d clip=%s t=%.3f eye=(%.3f,%.3f,%.3f) trg=(%.3f,%.3f,%.3f) fov=%.2f json=%d\n",
+            "frame=%u mode=%d clip=%s t=%.3f cap=%d eye=(%.3f,%.3f,%.3f) trg=(%.3f,%.3f,%.3f) fov=%.2f json=%d\n",
             (unsigned)sCam.frameCount,
             sCam.mode,
             (sCam.activeClip >= 0 && sCam.activeClip < CAM_CLIP_COUNT) ? sClipNames[sCam.activeClip] : "none",
-            sCam.clipTime,
+            (sCam.mode == CAM_MODE_CAPTURE) ? sCam.capturePhaseTime : sCam.clipTime,
+            sCam.capturePhase,
             pose->eye[0], pose->eye[1], pose->eye[2],
             pose->target[0], pose->target[1], pose->target[2],
             pose->fov,
@@ -1224,6 +1574,7 @@ void BattleBdspCam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
     } else {
         activeHome = sBank.home;
     }
+    ClampPose(&activeHome);
 
     // Respect BattleStage suppression during legacy DS move animations (alpha <= 0.5f).
     if (frame->alpha <= 0.5f) {
@@ -1250,9 +1601,21 @@ void BattleBdspCam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
             anyVisible = TRUE;
         }
     }
+    if (BattleBdspTrainer_IsIntroActive()) {
+        anyVisible = TRUE;
+    }
     menuVisible = BattleHud_IsWindowVisible();
 
-    // Consume queued event notifications with priority: Faint > Hit > Attack,
+    // Safety guard: never remain in CAM_MODE_CAPTURE once BattleBdspCapture is inactive.
+    if (sCam.mode == CAM_MODE_CAPTURE && !BattleBdspCapture_IsActive()) {
+        float exitBlend = (sCam.capturePhase == BDSP_CAM_CAP_BREAKOUT) ? 0.0f : 0.35f;
+        TransitionToMode(CAM_MODE_IDLE, CAM_CLIP_WAIT_IDLE_0, exitBlend);
+        sCam.idleCycleIdx = 0;
+        sCam.idlePassDir = 1;
+        sCam.capturePhase = BDSP_CAM_CAP_NONE;
+    }
+
+    // Consume queued event notifications with priority: Faint > Capture > Seq > Hit > Attack,
     // clearing superseded lower-priority flags so stale events never overwrite a higher cut.
     if (sCam.pendingFaint) {
         sCam.pendingFaint = FALSE;
@@ -1261,6 +1624,9 @@ void BattleBdspCam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
         sCam.wasSeqCam = FALSE;
         sCam.faintIsPlayer = IsPlayerBattler(battleSys, sCam.pendingFaintBattler);
         TransitionToMode(CAM_MODE_FAINT, CAM_CLIP_FAINT_CUT, 0.18f);
+    } else if (sCam.mode == CAM_MODE_CAPTURE) {
+        sCam.pendingAttack = FALSE;
+        sCam.pendingHit = FALSE;
     } else if (BattleBdspSeq_HasActiveCamera() && sCam.mode != CAM_MODE_FAINT && sCam.mode != CAM_MODE_THROW && sCam.mode != CAM_MODE_INTRO) {
         // Active BDSP ewNNN sequence owns attack/hit framing; clear superseded triggers so
         // exiting the sequence returns cleanly to HOME idle instead of playing a stale clip.
@@ -1343,11 +1709,18 @@ void BattleBdspCam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
         }
     }
 
-    // If command menu opened while still in intro or throw, ease gently into idle drift.
-    if (menuVisible && (sCam.mode == CAM_MODE_INTRO || sCam.mode == CAM_MODE_THROW || sCam.mode == CAM_MODE_SPECIAL_2SHOT)) {
-        TransitionToMode(CAM_MODE_IDLE, CAM_CLIP_WAIT_IDLE_0, 0.55f);
-        sCam.idleCycleIdx = 0;
-        sCam.idlePassDir = 1;
+    // Never linger past menuVisible: instant clean settle to HOME for THROW (e.g. player mashes A),
+    // and crisp short settle for INTRO or SPECIAL_2SHOT.
+    if (menuVisible) {
+        if (sCam.mode == CAM_MODE_THROW) {
+            TransitionToMode(CAM_MODE_IDLE, CAM_CLIP_WAIT_IDLE_0, 0.0f);
+            sCam.idleCycleIdx = 0;
+            sCam.idlePassDir = 1;
+        } else if (sCam.mode == CAM_MODE_INTRO || sCam.mode == CAM_MODE_SPECIAL_2SHOT) {
+            TransitionToMode(CAM_MODE_IDLE, CAM_CLIP_WAIT_IDLE_0, 0.20f);
+            sCam.idleCycleIdx = 0;
+            sCam.idlePassDir = 1;
+        }
     }
 
     // Evaluate active mode pose and step deterministic 1/60s clock.
@@ -1355,12 +1728,11 @@ void BattleBdspCam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
     case CAM_MODE_INTRO: {
         float introDur;
         if (sCam.isTrainerBattle) {
-            SampleTrainerIntroPose(sCam.clipTime, &activeHome, &rawPose);
-            introDur = 2.40f;
+            SampleTrainerIntroPose(sCam.clipTime, isDoubles, &activeHome, &rawPose);
+            introDur = BDSP_CAM_INTRO_TRAINER_TOTAL_DUR;
         } else {
-            const BdspCamClip *c = &sBank.clips[CAM_CLIP_INTRO_WILD];
-            SampleClip(CAM_CLIP_INTRO_WILD, sCam.clipTime, &rawPose);
-            introDur = c->duration;
+            SampleWildIntroPose(sCam.clipTime, &activeHome, &rawPose);
+            introDur = BDSP_CAM_INTRO_WILD_TOTAL_DUR;
         }
         // Hold opening frame until the battle scene actually reveals a battler/trainer
         // so the intro sweep plays on-screen rather than behind the black battle wipe.
@@ -1368,7 +1740,7 @@ void BattleBdspCam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
             sCam.clipTime += BDSP_CAM_DT;
         }
         if (sCam.clipTime >= introDur) {
-            TransitionToMode(CAM_MODE_IDLE, CAM_CLIP_WAIT_IDLE_0, 0.60f);
+            TransitionToMode(CAM_MODE_IDLE, CAM_CLIP_WAIT_IDLE_0, 0.30f);
             sCam.idleCycleIdx = 0;
             sCam.idlePassDir = 1;
         }
@@ -1376,20 +1748,51 @@ void BattleBdspCam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
     }
 
     case CAM_MODE_THROW: {
-        const BdspCamClip *c = &sBank.clips[CAM_CLIP_THROW_CUT];
-        SampleClip(CAM_CLIP_THROW_CUT, sCam.clipTime, &rawPose);
-        if (isDoubles && c->duration > 0.85f && sCam.clipTime > 0.75f) {
-            float uHome = Clampf((sCam.clipTime - 0.75f) / (c->duration - 0.75f), 0.0f, 1.0f);
-            BdspCamPose blended;
-            LerpPose(&rawPose, &activeHome, uHome, &blended);
-            rawPose = blended;
-        }
+        SampleThrowCinematicPose(sCam.clipTime, isDoubles, &activeHome, &rawPose);
         sCam.clipTime += BDSP_CAM_DT;
-        if (sCam.clipTime >= c->duration) {
-            TransitionToMode(CAM_MODE_IDLE, CAM_CLIP_WAIT_IDLE_0, 0.55f);
+        if (sCam.clipTime >= BDSP_CAM_THROW_TOTAL_DUR) {
+            TransitionToMode(CAM_MODE_IDLE, CAM_CLIP_WAIT_IDLE_0, 0.25f);
             sCam.idleCycleIdx = 0;
             sCam.idlePassDir = 1;
         }
+        break;
+    }
+
+    case CAM_MODE_CAPTURE: {
+        float liveBall[3];
+        int livePhase = sCam.capturePhase;
+        float monAnchor[3] = { 2.35f, 0.0f, -2.15f };
+        if (BattleBdspCapture_GetBallWorldPos(liveBall, &livePhase)
+            && isfinite(liveBall[0]) && isfinite(liveBall[1]) && isfinite(liveBall[2])) {
+            sCam.captureBallPos[0] = liveBall[0];
+            sCam.captureBallPos[1] = liveBall[1];
+            sCam.captureBallPos[2] = liveBall[2];
+            sCam.captureHasBallPos = TRUE;
+        }
+        if (sCam.captureHasMonPos) {
+            monAnchor[0] = sCam.captureMonPos[0];
+            monAnchor[1] = sCam.captureMonPos[1];
+            monAnchor[2] = sCam.captureMonPos[2];
+        } else {
+            for (i = 0; i < SIM_BATTLE3D_MAX_BATTLERS; i++) {
+                if (frame->battlers[i].visible && !frame->battlers[i].isPlayer
+                    && (fabsf(frame->battlers[i].worldX) > 0.01f || fabsf(frame->battlers[i].worldZ) > 0.01f)) {
+                    monAnchor[0] = frame->battlers[i].worldX;
+                    monAnchor[1] = frame->battlers[i].worldY;
+                    monAnchor[2] = frame->battlers[i].worldZ;
+                    sCam.captureMonPos[0] = monAnchor[0];
+                    sCam.captureMonPos[1] = monAnchor[1];
+                    sCam.captureMonPos[2] = monAnchor[2];
+                    sCam.captureHasMonPos = TRUE;
+                    break;
+                }
+            }
+        }
+        SampleCapturePose(sCam.capturePhase, sCam.capturePhaseTime,
+            sCam.captureHasBallPos ? sCam.captureBallPos : monAnchor,
+            monAnchor, &activeHome, &rawPose);
+        sCam.capturePhaseTime += BDSP_CAM_DT;
+        sCam.clipTime += BDSP_CAM_DT;
         break;
     }
 
@@ -1502,10 +1905,11 @@ void BattleBdspCam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
     }
 
     // Wave 6: Let active BDSP ewNNN sequence drive camera + shake cleanly when present
-    // (preserving CAM_MODE_FAINT priority and CAM_MODE_SPECIAL_2SHOT fallback when absent).
+    // (preserving CAM_MODE_FAINT & CAM_MODE_CAPTURE priority and CAM_MODE_SPECIAL_2SHOT fallback).
     {
         float seqEye[3], seqTrg[3], seqFov = 36.0f, seqShake[3] = { 0.0f, 0.0f, 0.0f };
-        if (sCam.mode != CAM_MODE_FAINT && BattleBdspSeq_SampleCamera(seqEye, seqTrg, &seqFov, seqShake)) {
+        if (sCam.mode != CAM_MODE_FAINT && sCam.mode != CAM_MODE_CAPTURE
+            && BattleBdspSeq_SampleCamera(seqEye, seqTrg, &seqFov, seqShake)) {
             outPose.eye[0] = seqEye[0];
             outPose.eye[1] = seqEye[1];
             outPose.eye[2] = seqEye[2];
@@ -1565,21 +1969,9 @@ void BattleBdspCam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
         outPose.target[1] += sy;
     }
 
-    if (sCam.wasSeqCam) {
-        // Respect BDSP sequence safe arena clearance (r <= 8.80m, y >= 0.45m)
-        float r = sqrtf(outPose.eye[0] * outPose.eye[0] + outPose.eye[2] * outPose.eye[2]);
-        if (r > 8.80f && r > 0.001f) {
-            float sc = 8.80f / r;
-            outPose.eye[0] *= sc;
-            outPose.eye[2] *= sc;
-        }
-        if (outPose.eye[1] < 0.45f) {
-            outPose.eye[1] = 0.45f;
-        }
-        outPose.fov = Clampf(outPose.fov, BDSP_CAM_MIN_FOV, BDSP_CAM_MAX_FOV);
-    } else {
-        ClampPose(&outPose);
-    }
+    // Enforce unified safe arena clearance (r <= 8.80m, y >= 0.45m, fov in [22, 52]) for ALL
+    // camera modes (including BDSP ewNNN sequences) across all 8 core + 19 specialized arenas.
+    ClampPose(&outPose);
 
     frame->camEye[0] = outPose.eye[0];
     frame->camEye[1] = outPose.eye[1];
