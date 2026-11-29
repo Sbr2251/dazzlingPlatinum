@@ -10,7 +10,7 @@
 void BattleBdspCam_Reset(void);
 void BattleBdspCam_NotifyIntroStart(BOOL isTrainerBattle);
 void BattleBdspCam_NotifyTrainerThrow(void);
-void BattleBdspCam_NotifyAttack(int attacker, u16 move);
+void BattleBdspCam_NotifyAttack(int attacker, int defender, u16 move);
 void BattleBdspCam_NotifyHit(int defender);
 void BattleBdspCam_NotifyFaint(int battler);
 

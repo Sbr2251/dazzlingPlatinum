@@ -624,8 +624,8 @@ static void BeginThrow(BattleSystem *battleSys, const SIM_Battle3DFrame *frame, 
         sTrainer.targetMonX = frame->battlers[playerSlot].worldX;
         sTrainer.targetMonZ = frame->battlers[playerSlot].worldZ;
     } else if (playerSlot2 >= 0) {
-        sTrainer.targetMonX = -2.95f;
-        sTrainer.targetMonZ = 2.05f;
+        sTrainer.targetMonX = -2.85f;
+        sTrainer.targetMonZ = 1.15f;
     } else {
         sTrainer.targetMonX = -2.15f;
         sTrainer.targetMonZ = 2.25f;
@@ -637,8 +637,8 @@ static void BeginThrow(BattleSystem *battleSys, const SIM_Battle3DFrame *frame, 
         sTrainer.targetMon2X = frame->battlers[playerSlot2].worldX;
         sTrainer.targetMon2Z = frame->battlers[playerSlot2].worldZ;
     } else {
-        sTrainer.targetMon2X = -0.45f;
-        sTrainer.targetMon2Z = 3.10f;
+        sTrainer.targetMon2X = -0.35f;
+        sTrainer.targetMon2Z = 2.65f;
     }
 
     ComputeFallbackReleasePos(sTrainer.lastHandPos);
@@ -896,7 +896,7 @@ static void UpdateOpponentTrainers(BattleSystem *battleSys, SIM_Battle3DFrame *f
         return;
     }
 
-    oppLost = ((BattleSystem_GetResultMask(battleSys) & BATTLE_RESULT_WIN) != 0) ? TRUE : FALSE;
+    oppLost = ((BattleSystem_GetResultMask(battleSys) & (BATTLE_RESULT_WIN | BATTLE_RESULT_LOSE | BATTLE_RESULT_CAPTURED_MON)) == BATTLE_RESULT_WIN) ? TRUE : FALSE;
     hideForMove = (!oppLost && (frame->moveAnimActive != 0 || BattleBdspCam_IsCloseUpActive())) ? TRUE : FALSE;
 
     for (k = 0; k < oppCount; k++) {
@@ -1051,7 +1051,11 @@ static void UpdateOpponentTrainers(BattleSystem *battleSys, SIM_Battle3DFrame *f
                 opp->animTime -= 3600.0f;
             }
             if (hideForMove) {
-                opp->moveHideAlpha = ClampFloat(opp->moveHideAlpha - (BDSP_TRAINER_DT / BDSP_OPP_MOVE_HIDE_DUR), 0.0f, 1.0f);
+                if (BattleBdspCam_IsCloseUpActive()) {
+                    opp->moveHideAlpha = 0.0f;
+                } else {
+                    opp->moveHideAlpha = ClampFloat(opp->moveHideAlpha - (BDSP_TRAINER_DT / BDSP_OPP_MOVE_HIDE_DUR), 0.0f, 1.0f);
+                }
             } else {
                 opp->moveHideAlpha = ClampFloat(opp->moveHideAlpha + (BDSP_TRAINER_DT / BDSP_OPP_MOVE_SHOW_DUR), 0.0f, 1.0f);
             }

@@ -107,6 +107,7 @@ typedef struct BdspCamState {
     BOOL throwTriggered;
     BOOL pendingAttack;
     int pendingAttacker;
+    int pendingAttackDefender;
     u16 pendingMove;
     BOOL pendingHit;
     int pendingDefender;
@@ -929,10 +930,11 @@ void BattleBdspCam_NotifyTrainerThrow(void)
     TransitionToMode(CAM_MODE_THROW, CAM_CLIP_THROW_CUT, 0.45f);
 }
 
-void BattleBdspCam_NotifyAttack(int attacker, u16 move)
+void BattleBdspCam_NotifyAttack(int attacker, int defender, u16 move)
 {
     sCam.pendingAttack = TRUE;
     sCam.pendingAttacker = attacker;
+    sCam.pendingAttackDefender = defender;
     sCam.pendingMove = move;
 }
 
@@ -1129,17 +1131,19 @@ static void SampleDoublesSpecial2ShotPose(const float atkPos[2], const float def
         LerpPose(&p0, &p1, u, out);
     } else {
         float u = Clampf((t - BDSP_SPECIAL_SHOT1_DUR) / (BDSP_SPECIAL_TOTAL_DUR - BDSP_SPECIAL_SHOT1_DUR), 0.0f, 1.0f);
-        p0.eye[0] = defPos[0] - fwdX * 4.75f + rightX * 0.85f;
+        float back0 = fminf(4.75f, fmaxf(2.40f, len - 1.65f));
+        float back1 = fminf(5.25f, fmaxf(2.70f, len - 1.45f));
+        p0.eye[0] = defPos[0] - fwdX * back0 + rightX * 0.85f;
         p0.eye[1] = 1.72f;
-        p0.eye[2] = defPos[1] - fwdZ * 4.75f + rightZ * 0.85f;
+        p0.eye[2] = defPos[1] - fwdZ * back0 + rightZ * 0.85f;
         p0.target[0] = defPos[0] - fwdX * 0.55f - rightX * 0.08f;
         p0.target[1] = 0.94f;
         p0.target[2] = defPos[1] - fwdZ * 0.55f - rightZ * 0.08f;
         p0.fov = 36.5f;
 
-        p1.eye[0] = defPos[0] - fwdX * 5.25f + rightX * 0.75f;
+        p1.eye[0] = defPos[0] - fwdX * back1 + rightX * 0.75f;
         p1.eye[1] = 1.78f;
-        p1.eye[2] = defPos[1] - fwdZ * 5.25f + rightZ * 0.75f;
+        p1.eye[2] = defPos[1] - fwdZ * back1 + rightZ * 0.75f;
         p1.target[0] = defPos[0] - fwdX * 0.45f - rightX * 0.08f;
         p1.target[1] = 0.98f;
         p1.target[2] = defPos[1] - fwdZ * 0.45f - rightZ * 0.08f;
@@ -1286,7 +1290,9 @@ void BattleBdspCam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
                 TransitionToMode(CAM_MODE_SPECIAL_2SHOT, CAM_CLIP_ATTACK_PLAYER, 0.0f);
             } else {
                 BattleContext *ctx = BattleSystem_GetBattleContext(battleSys);
-                int def = (ctx != NULL) ? (int)ctx->defender : -1;
+                int def = (sCam.pendingAttackDefender >= 0 && sCam.pendingAttackDefender < SIM_BATTLE3D_MAX_BATTLERS)
+                    ? sCam.pendingAttackDefender
+                    : ((ctx != NULL) ? (int)ctx->defender : -1);
                 if (atk >= 0 && atk < SIM_BATTLE3D_MAX_BATTLERS
                     && def >= 0 && def < SIM_BATTLE3D_MAX_BATTLERS
                     && atk != def

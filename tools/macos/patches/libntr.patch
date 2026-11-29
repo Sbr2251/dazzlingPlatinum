@@ -81096,10 +81096,11 @@ index 0000000..2f56b39
 +}
 diff --git a/libraries/sim/src/sim_helpers.cpp b/libraries/sim/src/sim_helpers.cpp
 new file mode 100644
-index 0000000..7acb431
+index 0000000..014d097
 --- /dev/null
 +++ b/libraries/sim/src/sim_helpers.cpp
-@@ -0,0 +1,397 @@
+@@ -0,0 +1,400 @@
++#include <simulator/sim_layout.h>
 +// Player helpers for PC builds: a fast-forward badge and short messages drawn over the game, and save import/export.
 +//
 +// Saves: the game reads and writes save.bin in its working directory, a raw image of the DS cartridge's 512 KB flash, so it is
@@ -81206,7 +81207,9 @@ index 0000000..7acb431
 +        ImVec2 textSize = font->CalcTextSizeA(fontSize, FLT_MAX, 0.0f, label);
 +        float h = 20.0f * scale, pad = 6.0f * scale, tri = 7.0f * scale;
 +        float w = pad + tri * 2 + 4.0f * scale + textSize.x + pad;
-+        ImVec2 p1(display.x - w - 6.0f * scale, 6.0f * scale);
++        const bool bdsp3dTopRightClear =
++            (SIM_Layout_IsTabSuppressed() != 0);
++        ImVec2 p1(bdsp3dTopRightClear ? (6.0f * scale) : (display.x - w - 6.0f * scale), 6.0f * scale);
 +        ImVec2 p2(p1.x + w, p1.y + h);
 +        dl->AddRectFilled(p1, p2, IM_COL32(0, 0, 0, 150), h / 2);
 +        float cy = p1.y + h / 2, x = p1.x + pad;

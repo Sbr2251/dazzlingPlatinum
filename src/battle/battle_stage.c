@@ -1814,7 +1814,7 @@ void BattleStage_NotifyBdspCry(int battler)
     if (st->animState == SIM_BATTLE3D_ANIM_FAINT) {
         return;
     }
-    if (st->animState == SIM_BATTLE3D_ANIM_CRY && st->animTime < 0.35f) {
+    if (st->animState == SIM_BATTLE3D_ANIM_CRY) {
         return;
     }
 
@@ -1836,7 +1836,7 @@ void BattleStage_NotifyBdspAttack(int attacker, int defender, u16 move)
     moveClass = MoveTable_LoadParam(move, MOVEATTRIBUTE_CLASS);
     state = (moveClass == CLASS_PHYSICAL) ? SIM_BATTLE3D_ANIM_ATTACK_PHYS : SIM_BATTLE3D_ANIM_ATTACK_SPEC;
     SetBdspAnim(attacker, state, BDSP_ANIM_ATTACK_DUR);
-    BattleBdspCam_NotifyAttack(attacker, move);
+    BattleBdspCam_NotifyAttack(attacker, defender, move);
     BattleBdspVfx_NotifyAttack(attacker, defender, move);
 }
 
@@ -2611,9 +2611,6 @@ static void SubmitBdspFrame(void)
 
                     if (!anim->wasVisible && species > 0) {
                         anim->wasVisible = TRUE;
-                        if (anim->animState != SIM_BATTLE3D_ANIM_FAINT) {
-                            SetBdspAnim(i, SIM_BATTLE3D_ANIM_CRY, BDSP_ANIM_CRY_DUR);
-                        }
                     }
 
                     if (heightSizing && !renderReady) {
@@ -2676,10 +2673,10 @@ static void SubmitBdspFrame(void)
         dst->animNonce = anim->animNonce;
     }
 
+    BattleBdspCam_Update(battleSys, &frame);
     BattleBdspTrainer_Update(battleSys, &frame);
     BattleBdspCapture_Update(battleSys, &frame);
     BattleBdspVfx_Update(battleSys, &frame);
-    BattleBdspCam_Update(battleSys, &frame);
     BdspDumpFrame(frameNum, &frame, battleSys, maxBattlers);
     SIM_Battle3D_SubmitFrame(&frame);
 }
