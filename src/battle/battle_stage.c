@@ -1,5 +1,6 @@
 #include "battle/battle_stage.h"
 #include "battle/battle_bdsp_cam.h"
+#include "battle/battle_bdsp_seq.h"
 #include "battle/battle_bdsp_trainer.h"
 #include "battle/battle_bdsp_vfx.h"
 #include "battle/battle_bdsp_capture.h"
@@ -229,6 +230,15 @@ typedef struct BdspBattlerAnim {
 static BattleStage sBattleStage;
 static StageFog sStageFog;
 static BdspBattlerAnim sBdspAnim[SIM_BATTLE3D_MAX_BATTLERS];
+
+typedef struct BdspPendingSeqAttack {
+    BOOL pending;
+    int attacker;
+    int defender;
+    u16 move;
+} BdspPendingSeqAttack;
+
+static BdspPendingSeqAttack sBdspPendingSeqAttack;
 
 #ifdef SDK_PORT
 typedef struct BdspDumpSlot {
@@ -466,13 +476,26 @@ BOOL BattleStage_HasArena(void)
     return sBattleStage.battleSys != NULL && sBattleStage.arena != NULL;
 }
 
+static u32 EffectiveSuppressed(void)
+{
+    u32 sup = sBattleStage.suppressed;
+    // In BDSP 3D models mode, active ewNNN move sequences render their own 3D arena
+    // backdrop tint (EffSpBackColSet), radial blur, and 3D VFX instead of dropping
+    // back to legacy 2D DS BG3/BG2 move backdrops (e.g. Psychic, Surf, Hyper Beam).
+    if (SIM_Battle3D_ModelsEnabled() && (BattleBdspSeq_IsActive() || sBdspPendingSeqAttack.pending)) {
+        sup &= ~(BATTLE_STAGE_SUPPRESS_BG_SWITCH | BATTLE_STAGE_SUPPRESS_BG2_EFFECT | BATTLE_STAGE_SUPPRESS_WINDOW);
+    }
+    return sup;
+}
+
 // TRUE when the arena goes at once: the debug toggle, the menu, or a reason set outside a
 // move animation
 static BOOL IsHiddenInstantly(void)
 {
+    u32 sup = EffectiveSuppressed();
     return !sBattleStage.enabled
-        || (sBattleStage.suppressed & STAGE_SUPPRESS_INSTANT) != 0
-        || (sBattleStage.suppressed != 0 && !sBattleStage.inMoveAnim && !sBattleStage.fadingOut);
+        || (sup & STAGE_SUPPRESS_INSTANT) != 0
+        || (sup != 0 && !sBattleStage.inMoveAnim && !sBattleStage.fadingOut);
 }
 
 BOOL BattleStage_IsVisible(void)
@@ -482,7 +505,7 @@ BOOL BattleStage_IsVisible(void)
     }
 
     // Still drawn while it fades out; back at once after an instant hide
-    return sBattleStage.fadePos > 0 || (sBattleStage.suppressed == 0 && sBattleStage.instantHidden);
+    return sBattleStage.fadePos > 0 || (EffectiveSuppressed() == 0 && sBattleStage.instantHidden);
 }
 
 BOOL BattleStage_KeepsTextureVram(void)
@@ -516,7 +539,7 @@ static void UpdateFade(void)
         sBattleStage.fadePos = 0;
         sBattleStage.instantHidden = TRUE;
         sBattleStage.fadingOut = FALSE;
-    } else if (sBattleStage.suppressed != 0) {
+    } else if (EffectiveSuppressed() != 0) {
         if (sBattleStage.instantHidden) {
             sBattleStage.fadePos = 0;
         } else if (sBattleStage.fadePos > 0) {
@@ -1781,9 +1804,11 @@ static void ResetBdspAnimState(void)
         sBdspAnim[i].partySlot = -1;
     }
     BattleBdspCam_Reset();
+    BattleBdspSeq_Reset();
     BattleBdspTrainer_Reset();
     BattleBdspVfx_Reset();
     BattleBdspCapture_Reset();
+    memset(&sBdspPendingSeqAttack, 0, sizeof(sBdspPendingSeqAttack));
 }
 
 static void SetBdspAnim(int battler, int animState, float duration)
@@ -1838,6 +1863,10 @@ void BattleStage_NotifyBdspAttack(int attacker, int defender, u16 move)
     SetBdspAnim(attacker, state, BDSP_ANIM_ATTACK_DUR);
     BattleBdspCam_NotifyAttack(attacker, defender, move);
     BattleBdspVfx_NotifyAttack(attacker, defender, move);
+    sBdspPendingSeqAttack.pending = TRUE;
+    sBdspPendingSeqAttack.attacker = attacker;
+    sBdspPendingSeqAttack.defender = defender;
+    sBdspPendingSeqAttack.move = move;
 }
 
 void BattleStage_NotifyBdspHit(int battler)
@@ -1851,6 +1880,7 @@ void BattleStage_NotifyBdspHit(int battler)
 
     sBdspAnim[battler].hitFlickering = TRUE;
     SetBdspAnim(battler, SIM_BATTLE3D_ANIM_HIT, BDSP_ANIM_HIT_DUR);
+    BattleBdspSeq_NotifyHit(battler);
     BattleBdspCam_NotifyHit(battler);
     BattleBdspVfx_NotifyHit(battler);
 }
@@ -1872,6 +1902,7 @@ void BattleStage_NotifyBdspFaint(int battler)
 
     sBdspAnim[battler].hitFlickering = FALSE;
     SetBdspAnim(battler, SIM_BATTLE3D_ANIM_FAINT, 0.0f);
+    BattleBdspSeq_NotifyFaint(battler);
     BattleBdspCam_NotifyFaint(battler);
 }
 
@@ -2141,6 +2172,7 @@ static void SubmitBdspFrame(void)
     if (alpha <= 0.0f) {
         BattleBdspTrainer_Prefetch(battleSys);
         BattleBdspVfx_DiscardPending();
+        sBdspPendingSeqAttack.pending = FALSE;
         sBattleStage.any3dModelReady = FALSE;
         SIM_Battle3D_Reset();
         return;
@@ -2673,6 +2705,12 @@ static void SubmitBdspFrame(void)
         dst->animNonce = anim->animNonce;
     }
 
+    if (sBdspPendingSeqAttack.pending) {
+        sBdspPendingSeqAttack.pending = FALSE;
+        BattleBdspSeq_StartMove(battleSys, sBdspPendingSeqAttack.move,
+                                sBdspPendingSeqAttack.attacker, sBdspPendingSeqAttack.defender, &frame);
+    }
+    BattleBdspSeq_Update(battleSys, &frame, BDSP_ANIM_DT);
     BattleBdspCam_Update(battleSys, &frame);
     BattleBdspTrainer_Update(battleSys, &frame);
     BattleBdspCapture_Update(battleSys, &frame);
