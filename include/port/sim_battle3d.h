@@ -122,6 +122,7 @@ typedef struct SIM_Battle3DFrame {
     float bgTintColor[3];    // Wave 6: BDSP EffSpBackColSet arena/sky tint RGB
     float bgTintAmount;      // Wave 6: 0..1 backdrop tint blend
     float radialBlurAmount;  // Wave 6: 0..1 BDSP PostEffectRadialBlurSet radial blur
+    int arenaId;             // Wave 7: 0 = default biome (0..7), >0 = specialized BDSP arena g<NNN>.glb
 } SIM_Battle3DFrame;
 #define SIM_BATTLE3D_MAX_VFX 4
 typedef struct SIM_Battle3DVfx SIM_Battle3DVfx;
