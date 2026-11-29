@@ -2354,10 +2354,10 @@ index 4c50209..fea3d68 100644
  
 diff --git a/include/simulator/sim_battle3d.h b/include/simulator/sim_battle3d.h
 new file mode 100644
-index 0000000..c4129e2
+index 0000000..d118785
 --- /dev/null
 +++ b/include/simulator/sim_battle3d.h
-@@ -0,0 +1,273 @@
+@@ -0,0 +1,278 @@
 +#ifndef SIM_BATTLE3D_H
 +#define SIM_BATTLE3D_H
 +
@@ -2435,6 +2435,9 @@ index 0000000..c4129e2
 +    float lungeOffset[3];// world-space contact lunge / recoil offset (meters)
 +    float hitTintColor[3]; // Wave 3: BDSP PokemonShaderCol elemental hit glow RGB
 +    float hitTintAmount;   // Wave 3: 0..1 elemental hit tint strength
++    float seqOffset[3];    // Wave 10: BDSP PokemonMoveRelativePoke + PokemonSpMoveShake world offset
++    float seqAnimSpeed;    // Wave 10: BDSP PokemonSetMotionSpeed (<0 = normal 1.0, 0.0 = freeze hitstop, 0.5 = slow-mo)
++    int seqHidden;         // Wave 10: BDSP PokemonVisible / PokemonVisibleOther Shot-1/2 isolation hide flag
 +} SIM_Battle3DBattler;
 +
 +typedef struct SIM_Battle3DFrame {
@@ -2511,6 +2514,8 @@ index 0000000..c4129e2
 +        float scale;         // ParticleScale multiplier
 +        int attachBattler;   // 0..3 to follow live battler socket, -1 for worldPos
 +        int attachNode;      // 0=origin/feet, 2=mouth/jaw, 5=center/chest
++        float startPos[3];   // Wave 10: spawn anchor at t0 (for world-space particle wakes along p0->p1)
++        float endPos[3];     // Wave 10: spawn anchor at t1 (for world-space particle wakes along p0->p1)
 +    } shuriken[8];
 +} SIM_Battle3DFrame;
 +#define SIM_BATTLE3D_MAX_SHURIKEN 8

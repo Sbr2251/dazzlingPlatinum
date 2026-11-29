@@ -64,6 +64,9 @@ typedef struct SIM_Battle3DBattler {
     float lungeOffset[3];
     float hitTintColor[3]; // Wave 3: BDSP PokemonShaderCol elemental hit glow RGB
     float hitTintAmount;   // Wave 3: 0..1 elemental hit tint strength
+    float seqOffset[3];    // Wave 10: BDSP PokemonMoveRelativePoke + PokemonSpMoveShake world offset
+    float seqAnimSpeed;    // Wave 10: BDSP PokemonSetMotionSpeed (<0 = normal 1.0, 0.0 = freeze hitstop, 0.5 = slow-mo)
+    int seqHidden;         // Wave 10: BDSP PokemonVisible / PokemonVisibleOther Shot-1/2 isolation hide flag
 } SIM_Battle3DBattler;
 typedef struct SIM_Battle3DFrame {
     int active;
@@ -133,6 +136,8 @@ typedef struct SIM_Battle3DFrame {
         float scale;         // ParticleScale multiplier
         int attachBattler;   // 0..3 to follow live battler socket, -1 for worldPos
         int attachNode;      // 0=origin/feet, 2=mouth/jaw, 5=center/chest
+        float startPos[3];   // Wave 10: spawn anchor at t0 (for world-space particle wakes along p0->p1)
+        float endPos[3];     // Wave 10: spawn anchor at t1 (for world-space particle wakes along p0->p1)
     } shuriken[8];
 } SIM_Battle3DFrame;
 #define SIM_BATTLE3D_MAX_SHURIKEN 8
