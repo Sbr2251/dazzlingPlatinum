@@ -22,6 +22,7 @@
 #include "battle/battle_stage.h"
 #include "battle/battle_bdsp_dialogue.h"
 #include "battle/battle_bdsp_overlay.h"
+#include "battle/battle_bdsp_seq.h"
 
 #include <nitro.h>
 #include <stdio.h>
@@ -32,6 +33,7 @@
 #include <simulator/sim_headless.h>
 #endif
 
+#include "constants/battle/battle_controller.h"
 #include "constants/battle/battle_script.h"
 #include "constants/battle/condition.h"
 #include "constants/battle/moves.h"
@@ -45,6 +47,7 @@
 #include "battle/battle_lib.h"
 #include "battle/battle_system.h"
 #include "battle/healthbox.h"
+#include "battle_anim/battle_anim_system.h"
 #include "port/sim_battle3d.h"
 #include "port/sim_config_prj.h"
 #include "port/sim_hud_hd.h"
@@ -187,6 +190,9 @@ typedef struct BattleHudState {
     char cachedMoveName[SIM_HUDHD_NAME_LEN];
     char cachedMoveTypeName[24];
     char cachedMoveDesc[160];
+    BOOL preAnimCardVisible[SIM_HUDHD_MAX_CARDS];
+    int lastMoveDefender;
+    int postMoveHoldFrames;
 } BattleHudState;
 
 static BattleHudState sHud;
@@ -2678,9 +2684,10 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
 
     if (menu == HUD_MENU_MOVE) {
         MoveSelectData *moveData = &btlSubscreen->activeMenuData.moveData;
-        BOOL bdsp3dDoubles = (HdHudUseBdsp3dLayout() && (battleType & BATTLE_TYPE_DOUBLES)) ? TRUE : FALSE;
-        float mvX = bdsp3dDoubles ? 204.0f : 178.0f;
-        float mvW = bdsp3dDoubles ? 130.0f : 156.0f;
+        BOOL bdsp3d = HdHudUseBdsp3dLayout();
+        BOOL bdsp3dDoubles = (bdsp3d && (battleType & BATTLE_TYPE_DOUBLES)) ? TRUE : FALSE;
+        float mvX = bdsp3dDoubles ? 206.0f : 178.0f;
+        float mvW = bdsp3dDoubles ? 128.0f : 156.0f;
         for (i = 0; i < 4; i++) {
             int col = i & 1;
             int row = i >> 1;
@@ -2724,7 +2731,7 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
             mb->visible = 1;
             mb->style = SIM_HUDHD_BUTTON_MEGA;
             mb->rect = bdsp3dDoubles
-                ? (SIM_HudHD_Rect){ 204.0f, 168.0f, 74.0f, 18.0f }
+                ? (SIM_HudHD_Rect){ 206.0f, 168.0f, 72.0f, 18.0f }
                 : (SIM_HudHD_Rect){ 178.0f, 168.0f, 92.0f, 18.0f };
             HudStringToUtf8(megaStr, mb->label, sizeof(mb->label));
             mb->selected = (cy == 2 && cx == 0) ? 1 : 0;
@@ -2758,6 +2765,48 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
         }
         if (sHud.infoCardMode == 1 && sHud.infoCardMenu == menu) {
             HdHudFillMoveInfoCard(btlSubscreen, &frame->infoCard);
+        }
+        // Wave 6: Dedicated BDSP Move Details panel for the currently highlighted move
+        // (strictly gated on HdHudUseBdsp3dLayout(), hidden if Y infoCard is expanded).
+        if (bdsp3d && !frame->infoCard.visible) {
+            int focusSlot = -1;
+            if (cy >= 0 && cy < 2 && cx >= 0 && cx < 2) {
+                int cand = cy * 2 + cx;
+                if (moveData->moveIDs[cand] != 0) {
+                    sHud.lastMoveSlot = cand;
+                    focusSlot = cand;
+                }
+            }
+            if (focusSlot < 0 && sHud.lastMoveSlot >= 0 && sHud.lastMoveSlot < 4
+                && moveData->moveIDs[sHud.lastMoveSlot] != 0) {
+                focusSlot = sHud.lastMoveSlot;
+            }
+            if (focusSlot < 0) {
+                for (i = 0; i < 4; i++) {
+                    if (moveData->moveIDs[i] != 0) {
+                        focusSlot = i;
+                        break;
+                    }
+                }
+            }
+            if (focusSlot >= 0) {
+                u16 moveID = moveData->moveIDs[focusSlot];
+                u32 moveClass = MoveTable_LoadParam(moveID, MOVEATTRIBUTE_CLASS);
+                HdHudLoadMoveInfoCached(moveID);
+                frame->moveDetails.visible = 1;
+                frame->moveDetails.moveId = (int)moveID;
+                frame->moveDetails.typeId = (int)MoveTable_LoadParam(moveID, MOVEATTRIBUTE_TYPE);
+                if (moveClass == CLASS_PHYSICAL) {
+                    frame->moveDetails.category = SIM_HUDHD_CAT_PHYSICAL;
+                } else if (moveClass == CLASS_SPECIAL) {
+                    frame->moveDetails.category = SIM_HUDHD_CAT_SPECIAL;
+                } else {
+                    frame->moveDetails.category = SIM_HUDHD_CAT_STATUS;
+                }
+                frame->moveDetails.power = (int)MoveTable_LoadParam(moveID, MOVEATTRIBUTE_POWER);
+                frame->moveDetails.accuracy = (int)MoveTable_LoadParam(moveID, MOVEATTRIBUTE_ACCURACY);
+                snprintf(frame->moveDetails.desc, sizeof(frame->moveDetails.desc), "%s", sHud.cachedMoveDesc);
+            }
         }
         return;
     }
@@ -3045,7 +3094,7 @@ static int HdHudTouchButtonIndexEx(BattleSubscreen *btlSubscreen, int x, int y,
         BOOL bdsp3d = HdHudUseBdsp3dLayout();
         if (menu == HUD_MENU_MOVE) {
             SIM_HudHD_Rect infoPill = (bdsp3d && (battleType & BATTLE_TYPE_DOUBLES))
-                ? (SIM_HudHD_Rect){ 204.0f, 168.0f, 58.0f, 18.0f }
+                ? (SIM_HudHD_Rect){ 206.0f, 168.0f, 56.0f, 18.0f }
                 : (SIM_HudHD_Rect){ 178.0f, 168.0f, 74.0f, 18.0f };
             if (!btlSubscreen->activeMenuData.moveData.megaEvolutionAvailable
                 && HdHudRectContains(infoPill, x, y)) {
@@ -3138,7 +3187,7 @@ static int HdHudMapStatus(const HealthBox *hb, Pokemon *mon)
     }
 }
 
-static void HdHudFillCard(BattleSystem *battleSys, const HealthBox *hb, SIM_HudHD_Card *card)
+static void HdHudFillCardEx(BattleSystem *battleSys, const HealthBox *hb, SIM_HudHD_Card *card, BOOL ignoreHdVisible)
 {
     u32 battleType = BattleSystem_GetBattleType(battleSys);
     BOOL isPlayer;
@@ -3146,7 +3195,7 @@ static void HdHudFillCard(BattleSystem *battleSys, const HealthBox *hb, SIM_HudH
     float animHp;
     int dispHp;
 
-    if (hb == NULL || hb->mainSprite == NULL || !hb->hdVisible) {
+    if (hb == NULL || hb->mainSprite == NULL || (!ignoreHdVisible && !hb->hdVisible)) {
         card->visible = 0;
         return;
     }
@@ -3434,6 +3483,10 @@ void BattleHud_SyncFrame(BattleSystem *battleSys)
     u32 battleType;
     int btnTouchIdx[SIM_HUDHD_MAX_BUTTONS];
     int moveTouchIdx[SIM_HUDHD_MAX_MOVES];
+    BOOL bdsp3d;
+    int seqHideMask = 0;
+    BOOL isMoveAnim = FALSE;
+    BattleAnimSystem *animSys = NULL;
 
     if (battleSys == NULL || !BattleHud_IsHdMode()) {
         return;
@@ -3444,6 +3497,16 @@ void BattleHud_SyncFrame(BattleSystem *battleSys)
     frame.canvasW = (float)WIDE_HUD_WIDTH_PX;
     frame.canvasH = (float)HW_LCD_HEIGHT;
 
+    bdsp3d = HdHudUseBdsp3dLayout();
+    if (bdsp3d) {
+        seqHideMask = BattleBdspSeq_GetHudHideMask();
+        animSys = BattleSystem_GetBattleAnimSystem(battleSys);
+        if (animSys != NULL && BattleAnimSystem_IsMoveActive(animSys)
+            && animSys->moveArcID == NARC_INDEX_WAZAEFFECT__WE) {
+            isMoveAnim = TRUE;
+        }
+    }
+
     maxBattlers = BattleSystem_GetMaxBattlers(battleSys);
     if (maxBattlers > SIM_HUDHD_MAX_CARDS) {
         maxBattlers = SIM_HUDHD_MAX_CARDS;
@@ -3452,7 +3515,14 @@ void BattleHud_SyncFrame(BattleSystem *battleSys)
         BattlerData *bd = BattleSystem_GetBattlerData(battleSys, i);
         HealthBox *hb = (bd != NULL) ? BattlerData_GetHealthBox(bd) : NULL;
         int btype = (bd != NULL) ? BattleSystem_GetBattlerType(battleSys, i) : -1;
-        HdHudFillCard(battleSys, hb, &frame.cards[i]);
+        BOOL keepCardForMoveSlide = (bdsp3d && (seqHideMask != 0 || isMoveAnim || sHud.postMoveHoldFrames > 0)
+            && sHud.preAnimCardVisible[i] && hb != NULL && hb->mainSprite != NULL
+            && hb->maxHP > 0 && hb->curHP > 0
+            && !(hb->scrollDirection == HEALTHBOX_SCROLL_OUT && hb->doneScrolling)) ? TRUE : FALSE;
+        HdHudFillCardEx(battleSys, hb, &frame.cards[i], keepCardForMoveSlide);
+        if (bdsp3d && seqHideMask == 0 && !isMoveAnim && sHud.postMoveHoldFrames == 0) {
+            sHud.preAnimCardVisible[i] = frame.cards[i].visible ? TRUE : FALSE;
+        }
         if (btype == BATTLER_TYPE_SOLO_PLAYER || btype == BATTLER_TYPE_PLAYER_SIDE_SLOT_1) {
             player1Slot = i;
             player1CardVis = frame.cards[i].visible ? TRUE : FALSE;
@@ -3550,6 +3620,57 @@ void BattleHud_SyncFrame(BattleSystem *battleSys)
         frame.extraPartyStrips[0].visible = 0;
         frame.extraPartyStrips[1].visible = 0;
     }
+
+    // Wave 6: BDSP GaugeDisp HP-bar move-time slide choreography (strictly gated on HdHudUseBdsp3dLayout()).
+    if (bdsp3d) {
+        int hideMask = 0;
+        if (frame.overlay.kind != SIM_HUDHD_OVERLAY_NONE || sHud.activeSubscreen != NULL) {
+            sHud.postMoveHoldFrames = 0;
+            hideMask = 0;
+        } else if (seqHideMask != 0) {
+            hideMask = seqHideMask & 0xF;
+            if (animSys != NULL && animSys->context != NULL && animSys->context->defender < MAX_BATTLERS) {
+                sHud.lastMoveDefender = (int)animSys->context->defender;
+            }
+            sHud.postMoveHoldFrames = 0;
+        } else if (isMoveAnim) {
+            // Smooth fallback when no ewNNN sequence override is active: hide all HP cards
+            // off-edge during active move animation, then slide ONLY defender back in as damage lands.
+            hideMask = 0xF;
+            if (animSys != NULL && animSys->context != NULL && animSys->context->defender < MAX_BATTLERS) {
+                sHud.lastMoveDefender = (int)animSys->context->defender;
+            }
+            sHud.postMoveHoldFrames = 48;
+        } else if (sHud.postMoveHoldFrames > 0) {
+            int dmgShowMask = 0;
+            for (i = 0; i < maxBattlers; i++) {
+                BattlerData *bd = BattleSystem_GetBattlerData(battleSys, i);
+                HealthBox *hb = (bd != NULL) ? BattlerData_GetHealthBox(bd) : NULL;
+                if (hb != NULL && hb->task_10 != NULL && hb->command == BATTLE_COMMAND_UPDATE_HP_GAUGE) {
+                    dmgShowMask |= (1 << i);
+                }
+            }
+            if (dmgShowMask != 0) {
+                // Defender HP bar is actively draining: keep ONLY damaged card(s) slid in.
+                sHud.postMoveHoldFrames = 20;
+                hideMask = 0xF & ~dmgShowMask;
+            } else if (frame.dialogue.visible) {
+                // Post-move text opened ("It's super effective!", etc.): slide all cards back in.
+                sHud.postMoveHoldFrames = 0;
+                hideMask = 0;
+            } else if (sHud.lastMoveDefender >= 0 && sHud.lastMoveDefender < maxBattlers
+                && sHud.postMoveHoldFrames > 10) {
+                // Impact flicker window right between move anim end and HP drain (or just after drain).
+                hideMask = 0xF & ~(1 << sHud.lastMoveDefender);
+                sHud.postMoveHoldFrames--;
+            } else {
+                sHud.postMoveHoldFrames--;
+                hideMask = 0;
+            }
+        }
+        frame.moveAnimHideMask = hideMask;
+    }
+
     GameHudHD_Submit(&frame);
 }
 
@@ -3562,6 +3683,9 @@ void BattleHud_Reset(void)
     sHud.infoCardMenu = -1;
     sHud.lastConfirmWasKey = FALSE;
     sHud.cachedMoveInfoId = 0;
+    memset(sHud.preAnimCardVisible, 0, sizeof(sHud.preAnimCardVisible));
+    sHud.lastMoveDefender = -1;
+    sHud.postMoveHoldFrames = 0;
     if (!BattleHud_IsHdMode()) {
         return;
     }
