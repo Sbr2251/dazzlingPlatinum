@@ -1386,6 +1386,55 @@ void BattleBdspTrainer_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
             ba2->attachOffset[2] = 0.0f;
         }
 
+        // Wave 3: Crisp white/crimson 3D Poke Ball throw arc ribbon during BDSP_TRAINER_PHASE_THROWING
+        // (moveType = -2 signals BDSP ef_b_ball_throw_01 ribbon in fx_battle3d_vfx.cpp; scale = arc peak).
+        {
+            int vfxSlot;
+            float trailProg = ClampFloat(u, 0.0f, 0.995f);
+            for (vfxSlot = 0; vfxSlot < SIM_BATTLE3D_MAX_VFX; vfxSlot++) {
+                if (!frame->vfx[vfxSlot].active) {
+                    SIM_Battle3DVfx *tv = &frame->vfx[vfxSlot];
+                    tv->active = 1;
+                    tv->kind = SIM_BATTLE3D_VFX_PROJECTILE;
+                    tv->moveType = -2;
+                    tv->progress = trailProg;
+                    tv->src[0] = sTrainer.ballStartX;
+                    tv->src[1] = sTrainer.ballStartY;
+                    tv->src[2] = sTrainer.ballStartZ;
+                    tv->dst[0] = sTrainer.targetMonX;
+                    tv->dst[1] = 0.32f;
+                    tv->dst[2] = sTrainer.targetMonZ;
+                    tv->color[0] = 1.00f;
+                    tv->color[1] = 0.16f;
+                    tv->color[2] = 0.24f;
+                    tv->scale = BDSP_BALL_ARC_PEAK;
+                    break;
+                }
+            }
+            if (playerSlot2 >= 0) {
+                for (vfxSlot = 0; vfxSlot < SIM_BATTLE3D_MAX_VFX; vfxSlot++) {
+                    if (!frame->vfx[vfxSlot].active) {
+                        SIM_Battle3DVfx *tv2 = &frame->vfx[vfxSlot];
+                        tv2->active = 1;
+                        tv2->kind = SIM_BATTLE3D_VFX_PROJECTILE;
+                        tv2->moveType = -2;
+                        tv2->progress = trailProg;
+                        tv2->src[0] = sTrainer.ballStartX;
+                        tv2->src[1] = sTrainer.ballStartY;
+                        tv2->src[2] = sTrainer.ballStartZ;
+                        tv2->dst[0] = sTrainer.targetMon2X;
+                        tv2->dst[1] = 0.32f;
+                        tv2->dst[2] = sTrainer.targetMon2Z;
+                        tv2->color[0] = 1.00f;
+                        tv2->color[1] = 0.16f;
+                        tv2->color[2] = 0.24f;
+                        tv2->scale = BDSP_BALL_ARC_PEAK * 0.92f;
+                        break;
+                    }
+                }
+            }
+        }
+
         sTrainer.flightTicks++;
     }
 
