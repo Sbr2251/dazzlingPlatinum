@@ -445,8 +445,6 @@ static void ProcessAttack(const SIM_Battle3DFrame *frame, const BattleContext *c
                  0.12f, 1.90f, src, dst, color, 1.15f);
         SpawnVfx(SIM_BATTLE3D_VFX_IMPACT, pa->moveType, defender, -1, 0.0f,
                  1.05f, 0.90f, src, dst, color, 1.25f);
-        // Arm BDSP PokemonShaderCol elemental hit tint as Shot 2 engulfs the defender.
-        TriggerElementalHitTint(defender, pa->moveType, 1.02f);
     } else {
         // CLASS_STATUS: rising aura rings on self/ally recipient or falling rings on opponent.
         BOOL sameSide = (defB->isPlayer == atkB->isPlayer);
@@ -678,6 +676,10 @@ void BattleBdspVfx_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
             bs->sparkled = FALSE;
             bs->sparkledSpecies = b->species;
             bs->sparkledPartySlot = curPartySlot;
+            bs->lastMoveType = TYPE_NORMAL;
+            bs->lastAttacker = -1;
+            bs->hitTintActive = FALSE;
+            bs->hitTintDelay = 0.0f;
         }
 
         // Ignore visibility edges during capture (breakout) or hit-flicker so shiny sparkles never replay.
@@ -709,11 +711,18 @@ void BattleBdspVfx_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
         b->lungeOffset[2] = 0.0f;
         b->statusCondition = 0;
 
-        if (!b->visible) {
+        if (!b->visible || b->animState == SIM_BATTLE3D_ANIM_FAINT) {
             bs->lungeActive = FALSE;
             bs->hitFlashActive = FALSE;
             bs->hitTintActive = FALSE;
-            continue;
+            bs->hitTintDelay = 0.0f;
+            if (!b->visible) {
+                bs->lastMoveType = TYPE_NORMAL;
+                bs->lastAttacker = -1;
+            }
+            if (!b->visible) {
+                continue;
+            }
         }
 
         if (bs->lungeActive) {

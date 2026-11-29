@@ -3348,10 +3348,10 @@ index 0000000..2183992
 +#endif // SIMULATOR_SIM_HUD_HD_H
 diff --git a/include/simulator/sim_layout.h b/include/simulator/sim_layout.h
 new file mode 100644
-index 0000000..fff9405
+index 0000000..0058363
 --- /dev/null
 +++ b/include/simulator/sim_layout.h
-@@ -0,0 +1,103 @@
+@@ -0,0 +1,105 @@
 +#ifndef SIMULATOR_SIM_LAYOUT_H
 +#define SIMULATOR_SIM_LAYOUT_H
 +
@@ -3446,6 +3446,8 @@ index 0000000..fff9405
 +// window coordinates); the simulator draws the handle there.
 +void SIM_Layout_SetTabIconRect(int visible, float x, float y, float w, float h);
 +int SIM_Layout_GetTabIconRect(float *x, float *y, float *w, float *h);
++void SIM_Layout_SetTabSuppressed(int suppressed);
++int SIM_Layout_IsTabSuppressed(void);
 +// Close handle for the open panel (mirror of the tab handle).
 +void SIM_Layout_SetCloseIconRect(int visible, float x, float y, float w, float h);
 +int SIM_Layout_GetCloseIconRect(float *x, float *y, float *w, float *h);
@@ -21689,10 +21691,10 @@ index 0000000..da51ccc
 +} // extern "C"
 diff --git a/libraries/sim/src/render_gpu/fx_battle3d.hpp b/libraries/sim/src/render_gpu/fx_battle3d.hpp
 new file mode 100644
-index 0000000..eee31dd
+index 0000000..b0671d5
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/fx_battle3d.hpp
-@@ -0,0 +1,179 @@
+@@ -0,0 +1,180 @@
 +#pragma once
 +
 +// BDSP-style HD-2D / 3D Battle Arena & Skinned Pokémon GPU Renderer (Metal / Vulkan via SIM::Gpu).
@@ -21726,6 +21728,7 @@ index 0000000..eee31dd
 +  // headless feature gate permits rendering it.
 +  bool IsActive() const;
 +  bool IsModelsActive() const { return mModelsActive; }
++  bool LastMoveAnimActive() const { return mLatched.moveAnimActive != 0; }
 +  float TimeSec() const { return mLatched.timeSec; }
 +
 +  // Snapshots thread-safe frame state, lazy-loads the biome arena (.glb or .b3d)
@@ -24486,10 +24489,10 @@ index 0000000..0fc7375
 +} // namespace SIM::Render
 diff --git a/libraries/sim/src/render_gpu/fx_battle3d_post.cpp b/libraries/sim/src/render_gpu/fx_battle3d_post.cpp
 new file mode 100644
-index 0000000..975fc79
+index 0000000..168c545
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/fx_battle3d_post.cpp
-@@ -0,0 +1,237 @@
+@@ -0,0 +1,253 @@
 +#include "fx_battle3d_post.hpp"
 +
 +#include "generated/battle3d_post_shaders.h"
@@ -24517,8 +24520,9 @@ index 0000000..975fc79
 +  float texelAndMode[4]; // x = 1/w, y = 1/h, z = wideMode, w = timeSec
 +  float fxParams[4];     // x = bloomStrength, y = dofStrength, z = gradeStrength, w = vignetteStrength
 +  float shadowGrade[4];  // rgb = cool shadow tint (0.42, 0.48, 0.63), w = vibrance
++  float viewRect[4];     // u0, v0, u1, v1 active battle viewport in composite UV space
 +};
-+static_assert(sizeof(PostCompositeUniforms) == 48, "PostCompositeUniforms size");
++static_assert(sizeof(PostCompositeUniforms) == 64, "PostCompositeUniforms size");
 +
 +// Fullscreen quad with top-left UV=(0,0) and bottom-right UV=(1,1) matching Metal/Vulkan RT coords.
 +constexpr float kPostQuad[30] = {
@@ -24602,14 +24606,25 @@ index 0000000..975fc79
 +                       SDL_GPUTexture *srcColor, SDL_GPUTexture *g3Depth,
 +                       Texture &dst, SDL_GPUTextureFormat fmt,
 +                       std::uint32_t w, std::uint32_t h, bool active3dModels,
-+                       bool wideMode, float timeSec) {
-+  // Note: mG3.Depth() is created with DEPTH_STENCIL_TARGET only (no SAMPLER usage),
-+  // so we intentionally avoid sampling g3Depth to stay 100% clean under Metal validation.
++                       bool wideMode, float timeSec,
++                       float viewU0, float viewV0, float viewU1, float viewV1,
++                       bool isCloseUp) {
 +  (void)g3Depth;
 +
 +  // Strictly no-op when 3D models are inactive so all non-3D/classic/HD-2D goldens remain 0% diff.
 +  if (!active3dModels || !srcColor || !frame || w == 0 || h == 0 || PostEnvDisabled()) {
++    if (!active3dModels && (mBloomA.Handle() || mBloomB.Handle())) {
++      if (++mIdleFrames >= 30u) {
++        mBloomA.Release();
++        mBloomB.Release();
++        mIdleFrames = 0;
++      }
++    }
 +    return false;
++  }
++  mIdleFrames = 0;
++  if (viewU1 <= viewU0 + 0.01f || viewV1 <= viewV0 + 0.01f) {
++    viewU0 = 0.0f; viewV0 = 0.0f; viewU1 = 1.0f; viewV1 = wideMode ? 1.0f : 0.5f;
 +  }
 +
 +  if (!dst.Handle() || dst.Format() != fmt) {
@@ -24711,13 +24726,17 @@ index 0000000..975fc79
 +    u.texelAndMode[2] = wideMode ? 1.0f : 0.0f;
 +    u.texelAndMode[3] = timeSec;
 +    u.fxParams[0] = 0.42f; // luminous Switch bloom blend
-+    u.fxParams[1] = 0.70f; // smooth background horizon DoF bokeh
++    u.fxParams[1] = isCloseUp ? 0.0f : 0.58f; // disable horizon DoF during move close-ups so attacker faces stay razor-sharp
 +    u.fxParams[2] = 0.40f; // BDSP ACES-inspired filmic contrast
 +    u.fxParams[3] = 0.08f; // gentle edge vignette
 +    u.shadowGrade[0] = 0.42f;
 +    u.shadowGrade[1] = 0.48f;
 +    u.shadowGrade[2] = 0.63f;
 +    u.shadowGrade[3] = 0.09f; // subtle vibrance lift
++    u.viewRect[0] = viewU0;
++    u.viewRect[1] = viewV0;
++    u.viewRect[2] = viewU1;
++    u.viewRect[3] = viewV1;
 +    frame->PushFragmentUniform(0, u);
 +    frame->DrawStreamed(kPostQuad, 6, sizeof(float) * 5);
 +    frame->EndPass();
@@ -24729,10 +24748,10 @@ index 0000000..975fc79
 +} // namespace SIM::Render
 diff --git a/libraries/sim/src/render_gpu/fx_battle3d_post.hpp b/libraries/sim/src/render_gpu/fx_battle3d_post.hpp
 new file mode 100644
-index 0000000..370f97c
+index 0000000..87f33cc
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/fx_battle3d_post.hpp
-@@ -0,0 +1,34 @@
+@@ -0,0 +1,38 @@
 +#pragma once
 +
 +#include <simulator/gpu/gpu.hpp>
@@ -24756,7 +24775,10 @@ index 0000000..370f97c
 +           SDL_GPUTexture *srcColor, SDL_GPUTexture *g3Depth,
 +           SIM::Gpu::Texture &dst, SDL_GPUTextureFormat fmt,
 +           std::uint32_t w, std::uint32_t h, bool active3dModels,
-+           bool wideMode, float timeSec);
++           bool wideMode, float timeSec,
++           float viewU0 = 0.0f, float viewV0 = 0.0f,
++           float viewU1 = 1.0f, float viewV1 = 1.0f,
++           bool isCloseUp = false);
 +
 +private:
 +  bool EnsureHalfTargets(SIM::Gpu::Device &device, SDL_GPUTextureFormat fmt,
@@ -24764,6 +24786,7 @@ index 0000000..370f97c
 +
 +  SIM::Gpu::Texture mBloomA;
 +  SIM::Gpu::Texture mBloomB;
++  std::uint32_t mIdleFrames = 0;
 +};
 +
 +} // namespace SIM::Render
@@ -26698,7 +26721,7 @@ index 0000000..9b77bde
 +} // namespace SIM::Render
 diff --git a/libraries/sim/src/render_gpu/fx_hudhd.cpp b/libraries/sim/src/render_gpu/fx_hudhd.cpp
 new file mode 100644
-index 0000000..09c04a2
+index 0000000..453e8a9
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/fx_hudhd.cpp
 @@ -0,0 +1,1983 @@
@@ -27754,7 +27777,7 @@ index 0000000..09c04a2
 +  };
 +
 +  const bool useBdspUi = mUiAtlas.Ready();
-+  const bool bdsp3dStyle = (useBdspUi || mModelsActive);
++  const bool bdsp3dStyle = mModelsActive;
 +  const float pulse = 0.5f + 0.5f * std::sin(mTimeSec * 4.5f);
 +
 +  auto drawPartyStrips = [&]() {
@@ -59313,10 +59336,10 @@ index 0000000..9d46cd7
 +} // namespace SIM::Render
 diff --git a/libraries/sim/src/render_gpu/sim_render_gpu.cpp b/libraries/sim/src/render_gpu/sim_render_gpu.cpp
 new file mode 100644
-index 0000000..2d7b4d0
+index 0000000..b2c8996
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/sim_render_gpu.cpp
-@@ -0,0 +1,815 @@
+@@ -0,0 +1,821 @@
 +// SDL3 GPU render backend: frame skeleton, post pass, present, readback,
 +// capture, hi-res overlay and ImGui glue. The 3D and 2D layer work lives
 +// in the sibling workstreams; until those draws land, G3 draws are
@@ -59501,9 +59524,15 @@ index 0000000..2d7b4d0
 +  // -- 2D / frame
 +  void BeginCompositeFrame(const FrameParams &params) override {
 +    if (!mInited) return;
-+    if (mG3Renderer.IsBattle3DModelsActive() && mHudHD.IsActive() && !SIM_Layout_IsPanelOpen()) {
-+      // Suppress right-edge panel tab handle before SIM::GUI::Main() builds ##widetab on macOS.
-+      SIM_Layout_SetTabIconRect(0, 0.0f, 0.0f, 0.0f, 0.0f);
++    {
++      // Suppress the right-edge panel tab handle AND its hit-test rect during 3D battles
++      // when BattleHud owns main-screen input (never suppress for bottom-touch-only menus like Battle Video Stop).
++      const bool suppressTab = mG3Renderer.IsBattle3DModelsActive() && mHudHD.IsActive() &&
++                               SIM_Layout_MainTouchEnabled() && !SIM_Layout_IsPanelOpen();
++      SIM_Layout_SetTabSuppressed(suppressTab ? 1 : 0);
++      if (suppressTab) {
++        SIM_Layout_SetTabIconRect(0, 0.0f, 0.0f, 0.0f, 0.0f);
++      }
 +    }
 +    int w = params.frameWidth, h = params.frameHeight;
 +    int pxW = 0, pxH = 0;
@@ -59606,7 +59635,9 @@ index 0000000..2d7b4d0
 +      mLastBattlePostRan = mFxBattlePost.Run(mDevice, f, fxSrc, g3Depth, bpDst, mPresent.Format(),
 +                                             mPresent.Width(), mPresent.Height(),
 +                                             mG3Renderer.IsBattle3DModelsActive(),
-+                                             params.wideMode != 0, mG3Renderer.Battle3DTimeSec());
++                                             params.wideMode != 0, mG3Renderer.Battle3DTimeSec(),
++                                             params.viewU0, params.viewV0, params.viewU1, params.viewV1,
++                                             mG3Renderer.Battle3DMoveAnimActive());
 +      if (mLastBattlePostRan) fxSrc = bpDst.Handle();
 +    }
 +    mLastPostActive = (params.vignetteAmount > 0.0f || params.chromaAmount > 0.0f ||
@@ -60014,9 +60045,7 @@ index 0000000..2d7b4d0
 +  // ImGui frame and a second LOAD pass on the present target.
 +  void DrawWideHandle(Frame *f) {
 +    const bool open = SIM_Layout_IsPanelOpen();
-+    if (mG3Renderer.IsBattle3DModelsActive() && mHudHD.IsActive() && !open) {
-+      // Hide the right-edge panel tab handle during 3D battles with HD BattleHud
-+      // on both iOS (DrawWideHandle) and macOS (sim_gui.cpp ##widetab).
++    if (SIM_Layout_IsTabSuppressed() && !open) {
 +      SIM_Layout_SetTabIconRect(0, 0.0f, 0.0f, 0.0f, 0.0f);
 +      return;
 +    }
@@ -61088,10 +61117,10 @@ index 0000000..1894f1a
 +} // namespace SIM::Render
 diff --git a/libraries/sim/src/render_gpu/sim_render_gpu_g3.hpp b/libraries/sim/src/render_gpu/sim_render_gpu_g3.hpp
 new file mode 100644
-index 0000000..547cfed
+index 0000000..b62cba6
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/sim_render_gpu_g3.hpp
-@@ -0,0 +1,149 @@
+@@ -0,0 +1,150 @@
 +// 3D part of the SDL GPU render backend (workstream 2a).
 +//
 +// The game issues G3 draws during its frame, between G3BeginFrame and
@@ -61155,6 +61184,7 @@ index 0000000..547cfed
 +  bool HasRecordedDraws() const;
 +  bool IsBattle3DModelsActive() const { return mBattle3D.IsModelsActive(); }
 +  float Battle3DTimeSec() const { return mBattle3D.TimeSec(); }
++  bool Battle3DMoveAnimActive() const { return mBattle3D.LastMoveAnimActive(); }
 +
 + private:
 +  // One GPU texture version: a new version per Create/Update, so draws
@@ -81391,10 +81421,10 @@ index 0000000..75cdee1
 +
 diff --git a/libraries/sim/src/sim_layout.c b/libraries/sim/src/sim_layout.c
 new file mode 100644
-index 0000000..febcaae
+index 0000000..da3d527
 --- /dev/null
 +++ b/libraries/sim/src/sim_layout.c
-@@ -0,0 +1,236 @@
+@@ -0,0 +1,247 @@
 +#include <simulator/sim_layout.h>
 +
 +static SIM_Layout_Scene s_scene = SIM_LAYOUT_SCENE_UNKNOWN;
@@ -81405,6 +81435,7 @@ index 0000000..febcaae
 +static int s_manualClose = 0;
 +static int s_panelVisible = 0;
 +static int s_tabIconVisible = 0;
++static int s_tabSuppressed = 0;
 +static float s_tabX = 0.0f;
 +static float s_tabY = 0.0f;
 +static float s_tabW = 0.0f;
@@ -81631,6 +81662,16 @@ index 0000000..febcaae
 +    s_mainTouchHeldX = x;
 +    s_mainTouchHeldY = y;
 +}
++
++void SIM_Layout_SetTabSuppressed(int suppressed)
++{
++    s_tabSuppressed = suppressed ? 1 : 0;
++}
++
++int SIM_Layout_IsTabSuppressed(void)
++{
++    return s_tabSuppressed;
++}
 diff --git a/libraries/sim/src/sim_lights.c b/libraries/sim/src/sim_lights.c
 new file mode 100644
 index 0000000..4b3f9e5
@@ -81708,7 +81749,7 @@ index 0000000..4b3f9e5
 +    return 1;
 +}
 diff --git a/libraries/sim/src/sim_main.cpp b/libraries/sim/src/sim_main.cpp
-index 910d7da..de466af 100644
+index 910d7da..6bbd4e9 100644
 --- a/libraries/sim/src/sim_main.cpp
 +++ b/libraries/sim/src/sim_main.cpp
 @@ -1,14 +1,23 @@
@@ -83389,7 +83430,7 @@ index 910d7da..de466af 100644
 +          windowHeight > 0 ? (float)sPanelRectPx[1] / (float)windowHeight : 0.0f,
 +          windowWidth > 0 ? (float)(sPanelRectPx[2] - sPanelRectPx[0]) / (float)windowWidth : 0.0f,
 +          windowHeight > 0 ? (float)(sPanelRectPx[3] - sPanelRectPx[1]) / (float)windowHeight : 0.0f);
-+      if (sPanelAnim <= 0.0f) {
++      if (sPanelAnim <= 0.0f && !SIM_Layout_IsTabSuppressed()) {
 +        sTabIconRect[0] = viewX + viewWidth - 28;
 +        sTabIconRect[1] = viewY + (int)(0.44f * (float)viewHeight);
 +        sTabIconRect[2] = viewX + viewWidth;

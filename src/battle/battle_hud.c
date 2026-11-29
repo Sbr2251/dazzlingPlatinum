@@ -19,6 +19,7 @@
 // 3D-only in the composite) and the bottom panel is suppressed.
 
 #include "battle/battle_hud.h"
+#include "battle/battle_stage.h"
 #include "battle/battle_bdsp_dialogue.h"
 #include "battle/battle_bdsp_overlay.h"
 
@@ -2616,6 +2617,11 @@ BOOL BattleHud_LastConfirmWasKey(void)
     return sHud.lastConfirmWasKey;
 }
 
+static BOOL HdHudUseBdsp3dLayout(void)
+{
+    return (SIM_Battle3D_ModelsEnabled() && BattleStage_Any3DModelReady()) ? TRUE : FALSE;
+}
+
 static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudHD_Frame *frame,
     int *btnTouchIdx, int *moveTouchIdx)
 {
@@ -2672,7 +2678,7 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
 
     if (menu == HUD_MENU_MOVE) {
         MoveSelectData *moveData = &btlSubscreen->activeMenuData.moveData;
-        BOOL bdsp3dDoubles = (SIM_Battle3D_ModelsEnabled() && (battleType & BATTLE_TYPE_DOUBLES)) ? TRUE : FALSE;
+        BOOL bdsp3dDoubles = (HdHudUseBdsp3dLayout() && (battleType & BATTLE_TYPE_DOUBLES)) ? TRUE : FALSE;
         float mvX = bdsp3dDoubles ? 204.0f : 178.0f;
         float mvW = bdsp3dDoubles ? 130.0f : 156.0f;
         for (i = 0; i < 4; i++) {
@@ -2762,7 +2768,7 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
         int layout = btlSubscreen->targetingLayout;
         BOOL isMultiTarget = (layout == 1 || layout == 2 || layout == 3 || layout == 5 || layout == 7);
         BOOL cancelSel = isMultiTarget ? (cy > 0) : (cy == 2);
-        BOOL bdsp3d = SIM_Battle3D_ModelsEnabled();
+        BOOL bdsp3d = HdHudUseBdsp3dLayout();
         u8 battlersByType[6];
         static const u8 sGridTypeIdx[2][2] = { { 5, 3 }, { 2, 4 } };
         static const u8 sGridTouchIdx[2][2] = { { 3, 1 }, { 0, 2 } };
@@ -3036,7 +3042,7 @@ static int HdHudTouchButtonIndexEx(BattleSubscreen *btlSubscreen, int x, int y,
     // - Action Menu: tapping Player/Enemy HP plates or bottom key-guide bar toggles Battle Status.
     if (outIsInfoToggle != NULL) {
         u32 battleType = BattleSystem_GetBattleType(btlSubscreen->battleSys);
-        BOOL bdsp3d = SIM_Battle3D_ModelsEnabled();
+        BOOL bdsp3d = HdHudUseBdsp3dLayout();
         if (menu == HUD_MENU_MOVE) {
             SIM_HudHD_Rect infoPill = (bdsp3d && (battleType & BATTLE_TYPE_DOUBLES))
                 ? (SIM_HudHD_Rect){ 204.0f, 168.0f, 58.0f, 18.0f }
@@ -3194,7 +3200,7 @@ static void HdHudFillCard(BattleSystem *battleSys, const HealthBox *hb, SIM_HudH
     }
     card->showHpNumbers = isPlayer ? 1 : 0;
 
-    if ((SIM_Battle3D_ModelsEnabled() ? isPlayer : (hb->type == HEALTHBOX_TYPE_PLAYER_SOLO))
+    if ((HdHudUseBdsp3dLayout() ? isPlayer : (hb->type == HEALTHBOX_TYPE_PLAYER_SOLO))
         && hb->level < MAX_POKEMON_LEVEL && hb->maxExp > 0) {
         float animExp;
         if (hb->expTemp != (-0x7fffffff - 1) && hb->expTemp > 0) {
@@ -3426,7 +3432,7 @@ void BattleHud_SyncFrame(BattleSystem *battleSys)
     if (battleType & (BATTLE_TYPE_SAFARI | BATTLE_TYPE_PAL_PARK)) {
         anyPlayerCard = FALSE;
     }
-    if (SIM_Battle3D_ModelsEnabled()) {
+    if (HdHudUseBdsp3dLayout()) {
         // Wave 3 BDSP parity: player 6-ball bar tucked directly BELOW the left half
         // of the left player card; enemy bar tucked directly ABOVE the right half of
         // the enemy card(s), matching BDSP Switch HUD.
@@ -3434,7 +3440,7 @@ void BattleHud_SyncFrame(BattleSystem *battleSys)
             (SIM_HudHD_Rect){ 8.0f, 175.5f, 56.0f, 8.5f },
             anyPlayerCard, &frame.partyStrips[0]);
         HdHudFillPartyStrip(battleSys, BATTLER_ENEMY_1,
-            (SIM_HudHD_Rect){ 280.0f, 2.0f, 54.0f, 8.5f },
+            (SIM_HudHD_Rect){ 236.0f, 2.0f, 54.0f, 8.5f },
             anyEnemyCard && (battleType & BATTLE_TYPE_TRAINER), &frame.partyStrips[1]);
     } else {
         HdHudFillPartyStrip(battleSys, BATTLER_PLAYER_1,
