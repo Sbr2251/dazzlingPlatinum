@@ -1433,10 +1433,10 @@ index 0000000..3ee9c47
 +} // namespace SIM::Gpu
 diff --git a/include/simulator/gpu/device.hpp b/include/simulator/gpu/device.hpp
 new file mode 100644
-index 0000000..04fe2ba
+index 0000000..df09661
 --- /dev/null
 +++ b/include/simulator/gpu/device.hpp
-@@ -0,0 +1,136 @@
+@@ -0,0 +1,140 @@
 +#pragma once
 +// SDL_GPU device lifetime, window/swapchain, caches and synchronous readback.
 +//
@@ -1508,7 +1508,9 @@ index 0000000..04fe2ba
 +    SDL_GPUDevice *Handle() const { return mDevice; }
 +    const char *DriverName() const;
 +    SDL_GPUShaderFormat ShaderFormat() const { return mShaderFormat; }  // SPIRV or MSL
-+    SDL_GPUTextureFormat DepthFormat() const { return mDepthFormat; }   // D24_UNORM or D32_FLOAT
++    SDL_GPUTextureFormat DepthFormat() const { return mDepthFormat; }
++    bool HasStencil() const { return mHasStencil; }
++    bool DepthSampleable() const { return mDepthSampleable; }
 +    bool SupportsTexture(SDL_GPUTextureFormat format, SDL_GPUTextureUsageFlags usage) const;
 +    const DeviceConfig &Config() const { return mConfig; }
 +
@@ -1557,6 +1559,8 @@ index 0000000..04fe2ba
 +    SDL_GPUDevice *mDevice = nullptr;
 +    SDL_GPUShaderFormat mShaderFormat = SDL_GPU_SHADERFORMAT_INVALID;
 +    SDL_GPUTextureFormat mDepthFormat = SDL_GPU_TEXTUREFORMAT_INVALID;
++    bool mHasStencil = false;
++    bool mDepthSampleable = false;
 +    bool mInitedVideo = false;
 +    bool mFailed = false;
 +    SDL_Window *mWindow = nullptr;
@@ -1856,10 +1860,10 @@ index 0000000..548b131
 +#include <simulator/gpu/texture.hpp>
 diff --git a/include/simulator/gpu/pipeline.hpp b/include/simulator/gpu/pipeline.hpp
 new file mode 100644
-index 0000000..7b9c8c8
+index 0000000..810c692
 --- /dev/null
 +++ b/include/simulator/gpu/pipeline.hpp
-@@ -0,0 +1,84 @@
+@@ -0,0 +1,85 @@
 +#pragma once
 +// Graphics pipelines keyed by a small value struct. SDL_GPU bakes into a pipeline what GL sets as
 +// dynamic state (cull mode, depth test/compare/write, blending, target formats), so a renderer
@@ -1916,6 +1920,7 @@ index 0000000..7b9c8c8
 +    SDL_GPUCompareOp depthCompare = SDL_GPU_COMPAREOP_LESS;
 +    Blend blend = Blend::Opaque;
 +    Uint8 colorWriteMask = 0xF;  // SDL_GPU_COLORCOMPONENT_* bits
++    Uint8 stencilMode = 0;       // 0=off, 1=write ref(1), 2=test equal ref(1), 3=clear(0)
 +    SDL_GPUTextureFormat colorFormat = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;  // INVALID: no colour target
 +    SDL_GPUTextureFormat depthFormat = SDL_GPU_TEXTUREFORMAT_INVALID;         // INVALID: no depth target
 +    bool operator==(const PipelineKey &) const = default;
@@ -10210,10 +10215,10 @@ index 0000000..058feae
 +  are the integration points.
 diff --git a/libraries/sim/src/gpu/gpu_device.cpp b/libraries/sim/src/gpu/gpu_device.cpp
 new file mode 100644
-index 0000000..c5d6f98
+index 0000000..40c2e47
 --- /dev/null
 +++ b/libraries/sim/src/gpu/gpu_device.cpp
-@@ -0,0 +1,443 @@
+@@ -0,0 +1,465 @@
 +#include <simulator/gpu/device.hpp>
 +
 +#include <cstdarg>
@@ -10317,10 +10322,32 @@ index 0000000..c5d6f98
 +    }
 +
 +    // D24 matches the GL renderer's depth precision; Apple GPUs only offer D32_FLOAT (and D16).
-+    const SDL_GPUTextureUsageFlags depthUsage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET;
-+    if (SDL_GPUTextureSupportsFormat(mDevice, SDL_GPU_TEXTUREFORMAT_D24_UNORM, SDL_GPU_TEXTURETYPE_2D, depthUsage)) {
++    // Wave 8: Prefer depth+stencil formats (with SAMPLER usage for hardware-depth BDSP DoF
++    // and hardware-stencil FireMask1st + FireCore1st) when the GPU driver supports them.
++    const SDL_GPUTextureUsageFlags dsTarget = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET;
++    const SDL_GPUTextureUsageFlags dsSample = dsTarget | SDL_GPU_TEXTUREUSAGE_SAMPLER;
++    mHasStencil = false;
++    mDepthSampleable = false;
++    if (SDL_GPUTextureSupportsFormat(mDevice, SDL_GPU_TEXTUREFORMAT_D32_FLOAT_S8_UINT, SDL_GPU_TEXTURETYPE_2D, dsSample)) {
++        mDepthFormat = SDL_GPU_TEXTUREFORMAT_D32_FLOAT_S8_UINT;
++        mHasStencil = true;
++        mDepthSampleable = true;
++    } else if (SDL_GPUTextureSupportsFormat(mDevice, SDL_GPU_TEXTUREFORMAT_D24_UNORM_S8_UINT, SDL_GPU_TEXTURETYPE_2D, dsSample)) {
++        mDepthFormat = SDL_GPU_TEXTUREFORMAT_D24_UNORM_S8_UINT;
++        mHasStencil = true;
++        mDepthSampleable = true;
++    } else if (SDL_GPUTextureSupportsFormat(mDevice, SDL_GPU_TEXTUREFORMAT_D32_FLOAT_S8_UINT, SDL_GPU_TEXTURETYPE_2D, dsTarget)) {
++        mDepthFormat = SDL_GPU_TEXTUREFORMAT_D32_FLOAT_S8_UINT;
++        mHasStencil = true;
++    } else if (SDL_GPUTextureSupportsFormat(mDevice, SDL_GPU_TEXTUREFORMAT_D24_UNORM_S8_UINT, SDL_GPU_TEXTURETYPE_2D, dsTarget)) {
++        mDepthFormat = SDL_GPU_TEXTUREFORMAT_D24_UNORM_S8_UINT;
++        mHasStencil = true;
++    } else if (SDL_GPUTextureSupportsFormat(mDevice, SDL_GPU_TEXTUREFORMAT_D32_FLOAT, SDL_GPU_TEXTURETYPE_2D, dsSample)) {
++        mDepthFormat = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
++        mDepthSampleable = true;
++    } else if (SDL_GPUTextureSupportsFormat(mDevice, SDL_GPU_TEXTUREFORMAT_D24_UNORM, SDL_GPU_TEXTURETYPE_2D, dsTarget)) {
 +        mDepthFormat = SDL_GPU_TEXTUREFORMAT_D24_UNORM;
-+    } else if (SDL_GPUTextureSupportsFormat(mDevice, SDL_GPU_TEXTUREFORMAT_D32_FLOAT, SDL_GPU_TEXTURETYPE_2D, depthUsage)) {
++    } else if (SDL_GPUTextureSupportsFormat(mDevice, SDL_GPU_TEXTUREFORMAT_D32_FLOAT, SDL_GPU_TEXTURETYPE_2D, dsTarget)) {
 +        mDepthFormat = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
 +    } else {
 +        mDepthFormat = SDL_GPU_TEXTUREFORMAT_D16_UNORM;
@@ -10659,10 +10686,10 @@ index 0000000..c5d6f98
 +} // namespace SIM::Gpu
 diff --git a/libraries/sim/src/gpu/gpu_frame.cpp b/libraries/sim/src/gpu/gpu_frame.cpp
 new file mode 100644
-index 0000000..3237dc7
+index 0000000..087f79b
 --- /dev/null
 +++ b/libraries/sim/src/gpu/gpu_frame.cpp
-@@ -0,0 +1,851 @@
+@@ -0,0 +1,858 @@
 +#include <simulator/gpu/device.hpp>
 +#include <simulator/gpu/frame.hpp>
 +#include <simulator/gpu/texture.hpp>
@@ -10871,8 +10898,14 @@ index 0000000..3237dc7
 +            depth.load_op = mContinuation ? SDL_GPU_LOADOP_LOAD : mPass.depth.load;
 +            // A split pass needs the depth it wrote so far.
 +            depth.store_op = continuing ? SDL_GPU_STOREOP_STORE : mPass.depth.store;
-+            depth.stencil_load_op = SDL_GPU_LOADOP_DONT_CARE;
-+            depth.stencil_store_op = SDL_GPU_STOREOP_DONT_CARE;
++            if (mDevice.HasStencil()) {
++                depth.clear_stencil = 0;
++                depth.stencil_load_op = mContinuation ? SDL_GPU_LOADOP_LOAD : SDL_GPU_LOADOP_CLEAR;
++                depth.stencil_store_op = continuing ? SDL_GPU_STOREOP_STORE : SDL_GPU_STOREOP_DONT_CARE;
++            } else {
++                depth.stencil_load_op = SDL_GPU_LOADOP_DONT_CARE;
++                depth.stencil_store_op = SDL_GPU_STOREOP_DONT_CARE;
++            }
 +            depth.cycle = !mContinuation && mPass.depth.cycle && mPass.depth.load != SDL_GPU_LOADOP_LOAD;
 +        }
 +        if (mPass.label) SDL_PushGPUDebugGroup(mCmd, mPass.label);
@@ -10882,6 +10915,7 @@ index 0000000..3237dc7
 +            FailSdl("SDL_BeginGPURenderPass");
 +        } else {
 +            mStats.renderPasses++;
++            if (mPass.depth.texture && mDevice.HasStencil()) SDL_SetGPUStencilReference(pass, 1);
 +            Replay(pass);
 +            SDL_EndGPURenderPass(pass);
 +        }
@@ -11516,10 +11550,10 @@ index 0000000..3237dc7
 +} // namespace SIM::Gpu
 diff --git a/libraries/sim/src/gpu/gpu_pipeline.cpp b/libraries/sim/src/gpu/gpu_pipeline.cpp
 new file mode 100644
-index 0000000..698e4c7
+index 0000000..bae3c94
 --- /dev/null
 +++ b/libraries/sim/src/gpu/gpu_pipeline.cpp
-@@ -0,0 +1,147 @@
+@@ -0,0 +1,167 @@
 +#include <simulator/gpu/device.hpp>
 +#include <simulator/gpu/pipeline.hpp>
 +
@@ -11543,7 +11577,7 @@ index 0000000..698e4c7
 +    }
 +    HashMix(h, (size_t)k.primitive | ((size_t)k.cull << 4) | ((size_t)k.frontFace << 8) | ((size_t)k.depthTest << 10) |
 +                   ((size_t)k.depthWrite << 11) | ((size_t)k.depthCompare << 12) | ((size_t)k.blend << 16) |
-+                   ((size_t)k.colorWriteMask << 20));
++                   ((size_t)k.colorWriteMask << 20) | ((size_t)k.stencilMode << 24));
 +    HashMix(h, (size_t)k.colorFormat | ((size_t)k.depthFormat << 16));
 +    return h;
 +}
@@ -11632,6 +11666,26 @@ index 0000000..698e4c7
 +    info.depth_stencil_state.enable_depth_test = key.depthTest;
 +    info.depth_stencil_state.enable_depth_write = key.depthTest && key.depthWrite;
 +    info.depth_stencil_state.compare_op = key.depthTest ? key.depthCompare : SDL_GPU_COMPAREOP_ALWAYS;
++    if (key.stencilMode != 0) {
++        info.depth_stencil_state.enable_stencil_test = true;
++        info.depth_stencil_state.compare_mask = 0xFF;
++        info.depth_stencil_state.write_mask = (key.stencilMode == 2) ? 0x00 : 0xFF;
++        SDL_GPUStencilOpState sop{};
++        sop.fail_op = SDL_GPU_STENCILOP_KEEP;
++        sop.depth_fail_op = SDL_GPU_STENCILOP_KEEP;
++        if (key.stencilMode == 1) {
++            sop.compare_op = SDL_GPU_COMPAREOP_ALWAYS;
++            sop.pass_op = SDL_GPU_STENCILOP_REPLACE;
++        } else if (key.stencilMode == 2) {
++            sop.compare_op = SDL_GPU_COMPAREOP_EQUAL;
++            sop.pass_op = SDL_GPU_STENCILOP_KEEP;
++        } else {
++            sop.compare_op = SDL_GPU_COMPAREOP_ALWAYS;
++            sop.pass_op = SDL_GPU_STENCILOP_ZERO;
++        }
++        info.depth_stencil_state.front_stencil_state = sop;
++        info.depth_stencil_state.back_stencil_state = sop;
++    }
 +
 +    SDL_GPUColorTargetDescription color;
 +    SDL_zero(color);
@@ -11840,7 +11894,7 @@ index 0000000..d983696
 +} // namespace SIM::Gpu
 diff --git a/libraries/sim/src/gpu/gpu_texture.cpp b/libraries/sim/src/gpu/gpu_texture.cpp
 new file mode 100644
-index 0000000..8276dcd
+index 0000000..812ee25
 --- /dev/null
 +++ b/libraries/sim/src/gpu/gpu_texture.cpp
 @@ -0,0 +1,200 @@
@@ -11901,7 +11955,7 @@ index 0000000..8276dcd
 +TextureDesc TextureDesc::DepthTarget(const Device &device, Uint32 w, Uint32 h, const char *name) {
 +    TextureDesc d = Rgba8(w, h, name);
 +    d.format = device.DepthFormat();
-+    d.usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET;
++    d.usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET | (device.DepthSampleable() ? SDL_GPU_TEXTUREUSAGE_SAMPLER : 0);
 +    return d;
 +}
 +
