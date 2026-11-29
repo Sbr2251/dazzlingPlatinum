@@ -120,9 +120,10 @@ class GlbBuilder:
         name: str,
         wrap_s: int = WRAP_REPEAT,
         wrap_t: int = WRAP_REPEAT,
+        mode: str = "RGBA",
     ) -> int:
         buf = io.BytesIO()
-        image.convert("RGBA").save(buf, format="PNG", optimize=True)
+        image.convert(mode).save(buf, format="PNG", optimize=True)
         bv_idx = self.add_buffer_view(buf.getvalue(), target=None)
         img_idx = len(self.images)
         self.images.append(
@@ -145,6 +146,8 @@ class GlbBuilder:
         roughness: float = 0.9,
         emissive_factor: list[float] | None = None,
         unlit: bool = False,
+        normal_tex: int | None = None,
+        normal_scale: float = 1.0,
     ) -> int:
         pbr: dict[str, Any] = {
             "metallicFactor": metallic,
@@ -159,6 +162,11 @@ class GlbBuilder:
             "pbrMetallicRoughness": pbr,
             "alphaMode": alpha_mode,
         }
+        if normal_tex is not None:
+            nt: dict[str, Any] = {"index": normal_tex}
+            if abs(normal_scale - 1.0) > 1e-4:
+                nt["scale"] = float(normal_scale)
+            mat["normalTexture"] = nt
         if alpha_mode == "MASK" and alpha_cutoff is not None:
             mat["alphaCutoff"] = float(alpha_cutoff)
         if double_sided:
