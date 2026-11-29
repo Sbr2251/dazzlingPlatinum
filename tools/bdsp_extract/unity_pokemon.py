@@ -18,6 +18,7 @@ from gltf_writer import (
     TARGET_ARRAY_BUFFER,
     TARGET_ELEMENT_ARRAY_BUFFER,
     WRAP_CLAMP_TO_EDGE,
+    WRAP_MIRRORED_REPEAT,
     WRAP_REPEAT,
 )
 from unity_anim import (
@@ -40,7 +41,7 @@ CLIP_CANDIDATES: dict[str, list[str]] = {
     "cry": ["ba02_roar01", "ba01_landA01", "ba01_land01", "kw32_happyB01"],
 }
 
-STRIP_MESH_TOKENS = ("firemask", "smokemask", "shadow", "collider", "proxy", "debug", "hitcheck")
+STRIP_MESH_TOKENS = ("shadow", "collider", "proxy", "debug", "hitcheck")
 
 
 def _get_dict(prop: Any) -> dict[str, Any]:
@@ -122,6 +123,94 @@ def _pack_fire_core_channels(mat: Any) -> tuple[Image.Image, list[float], list[f
     return Image.fromarray(rgba, mode="RGBA"), outer_rgb, inner_rgb
 
 
+def _unity_wrap_to_gltf(wrap_mode: int) -> int:
+    if wrap_mode == 1:
+        return WRAP_CLAMP_TO_EDGE
+    if wrap_mode == 2:
+        return WRAP_MIRRORED_REPEAT
+    return WRAP_REPEAT
+
+
+def _pack_fire_mask_channels(
+    mat: Any,
+) -> tuple[Image.Image, float, float, int, int]:
+    """Pack BDSP Mitake/FireMask1st & SmokeMask_MT textures into a 4-channel RGBA PNG.
+
+    Channel layout consumed by battle3d_skinned_frag (flags.y == 3):
+      R = _Mask0Tex.r (primary wavy flame silhouette mask)
+      G = _Mask1Tex.r (secondary scrolling flame mask; 0 for single-mask SmokeMask_MT)
+      B = _DiscardValue (typically 0.5 -> 128)
+      A = 255
+    Returns (rgba_img, discard_value, mask_calc_mode, wrap_s, wrap_t).
+    """
+    tex_envs = _get_dict(mat.m_SavedProperties.m_TexEnvs)
+    fl = _get_dict(mat.m_SavedProperties.m_Floats)
+    discard_val = float(fl.get("_DiscardValue", 0.5))
+    discard_val = max(0.01, min(0.99, discard_val))
+    mask_calc_mode = float(fl.get("MASK_CALC_MODE", 0.0))
+    is_mul = mask_calc_mode >= 0.5
+
+    m0_te = tex_envs.get("_Mask0Tex")
+    m1_te = tex_envs.get("_Mask1Tex")
+    has_m0 = bool(m0_te and m0_te.m_Texture.path_id)
+    has_m1 = bool(m1_te and m1_te.m_Texture.path_id)
+
+    wrap_s = WRAP_MIRRORED_REPEAT
+    wrap_t = WRAP_REPEAT
+    tw, th = 64, 128
+
+    if has_m0:
+        t0 = m0_te.m_Texture.read()
+        wrap_s = _unity_wrap_to_gltf(int(t0.m_TextureSettings.m_WrapU))
+        wrap_t = _unity_wrap_to_gltf(int(t0.m_TextureSettings.m_WrapV))
+        tw, th = t0.image.size
+    elif has_m1:
+        t1 = m1_te.m_Texture.read()
+        wrap_s = _unity_wrap_to_gltf(int(t1.m_TextureSettings.m_WrapU))
+        wrap_t = _unity_wrap_to_gltf(int(t1.m_TextureSettings.m_WrapV))
+        tw, th = t1.image.size
+
+    max_dim = 256
+    if tw > max_dim or th > max_dim:
+        sc = min(max_dim / float(tw), max_dim / float(th))
+        tw = max(32, int(round(tw * sc)))
+        th = max(32, int(round(th * sc)))
+    tw = max(32, tw)
+    th = max(32, th)
+
+    if not has_m0 and not has_m1:
+        # Unbound mask (e.g. Rotom plasma shell): solid pass-through stencil silhouette
+        r_ch = np.full((th, tw), 255, dtype=np.uint8)
+        g_ch = np.full((th, tw), 255, dtype=np.uint8)
+    else:
+        if has_m0:
+            im0 = m0_te.m_Texture.read().image.convert("RGBA").resize((tw, th), Image.Resampling.BILINEAR)
+            r_ch = np.array(im0, dtype=np.uint8)[:, :, 0]
+        else:
+            r_ch = np.full((th, tw), 255 if is_mul else 0, dtype=np.uint8)
+
+        if has_m1:
+            im1_raw = m1_te.m_Texture.read().image.convert("RGBA")
+            arr1 = np.array(im1_raw, dtype=np.uint8)[:, :, 0]
+            # Preserve per-mask V tiling scale (e.g. Monferno _Mask1UVScaleV = 3.0)
+            m0_sv = abs(float(fl.get("_Mask0UVScaleV", 1.0)))
+            m1_sv = abs(float(fl.get("_Mask1UVScaleV", 1.0)))
+            rel_sv = m1_sv / max(m0_sv, 1e-4)
+            if rel_sv >= 1.5 and rel_sv <= 4.5:
+                k = int(round(rel_sv))
+                arr1 = np.tile(arr1, (k, 1))
+            im1 = Image.fromarray(arr1, mode="L").resize((tw, th), Image.Resampling.BILINEAR)
+            g_ch = np.array(im1, dtype=np.uint8)
+        else:
+            g_ch = np.full((th, tw), 255 if is_mul else 0, dtype=np.uint8)
+
+    b_val = int(round(discard_val * 255.0))
+    b_ch = np.full((th, tw), b_val, dtype=np.uint8)
+    a_ch = np.full((th, tw), 255, dtype=np.uint8)
+    rgba = np.stack([r_ch, g_ch, b_ch, a_ch], axis=2)
+    return Image.fromarray(rgba, mode="RGBA"), discard_val, mask_calc_mode, wrap_s, wrap_t
+
+
 def _pack_smoke_core_texture(mat: Any) -> Image.Image | None:
     """Synthesize a soft wispy RGBA smoke texture from BDSP SmokeCore (_Blend0Tex/_LerpTex + _BaseColor/_LayerColor)."""
     tex_envs = _get_dict(mat.m_SavedProperties.m_TexEnvs)
@@ -177,7 +266,7 @@ def _detect_material_pbr(mat: Any | None) -> tuple[float, float]:
     if mat is None:
         return 0.0, 0.9
     lmname = mat.m_Name.lower()
-    if "firecore" in lmname or "smokecore" in lmname:
+    if "firecore" in lmname or "smokecore" in lmname or "firemask" in lmname or "smokemask" in lmname:
         return 0.0, 0.9
     tex_envs = _get_dict(mat.m_SavedProperties.m_TexEnvs)
     fl = _get_dict(mat.m_SavedProperties.m_Floats)
@@ -204,7 +293,7 @@ def _detect_material_pbr(mat: Any | None) -> tuple[float, float]:
     if not is_eye:
         spc_mask = float(fl.get("_SpecularMaskEnable", 0.0)) >= 0.5
         if spc_mask or "spc" in lmname:
-            return 0.38, 0.30
+            return 0.08, 0.55
     return 0.0, 0.9
 
 
@@ -222,7 +311,7 @@ def _extract_material_normal(
     if mat is None:
         return None, 1.0, 0
     lmname = mat.m_Name.lower()
-    if "firecore" in lmname or "smokecore" in lmname:
+    if "firecore" in lmname or "smokecore" in lmname or "firemask" in lmname or "smokemask" in lmname:
         return None, 1.0, 0
 
     tex_envs = _get_dict(mat.m_SavedProperties.m_TexEnvs)
@@ -332,10 +421,8 @@ def _extract_material_diffuse(
         return img, (1.0, 1.0), (0.0, 0.0), False, inner, True
 
     if "smokecore" in lmname:
-        img = _pack_smoke_core_texture(mat)
-        if img is None:
-            return None, (1.0, 1.0), (0.0, 0.0), False, None, False
-        return img, (1.0, 1.0), (0.0, 0.0), False, None, True
+        img, _outer, inner = _pack_fire_core_channels(mat)
+        return img, (1.0, 1.0), (0.0, 0.0), False, inner, True
 
     c0 = tex_envs.get("_Col0Tex") or tex_envs.get("_MainTex")
     if not c0 or not c0.m_Texture.path_id:
@@ -830,16 +917,45 @@ def extract_pokemon_glb(
             mat_obj = mats[smi] if smi < len(mats) else None
             mat_name = mat_obj.m_Name if mat_obj else f"{go_name}_mat{smi}"
             lmat = mat_name.lower()
-            if "firemask" in lmat or "smokemask" in lmat:
-                continue
+            is_fire_mask = ("firemask" in lmat) or ("smokemask" in lmat)
+            # Gastly's SmokeMask_MT uses collapsed billboard quads (_BillboardScale < 0.5);
+            # keep its wispy translucent SmokeCore gas cloud instead of an unexpanded billboard mask.
+            if is_fire_mask and "smokemask" in lmat and mat_obj is not None:
+                m_fl = _get_dict(mat_obj.m_SavedProperties.m_Floats)
+                if float(m_fl.get("_BillboardScale", 1.0)) < 0.5:
+                    continue
 
             if mat_name not in mat_cache:
-                img, uv_sc, uv_off, _, emissive, is_unlit = (
-                    _extract_material_diffuse(mat_obj) if mat_obj else (None, (1.0, 1.0), (0.0, 0.0), False, None, False)
-                )
-                if "smokecore" in lmat and img is None:
-                    mat_cache[mat_name] = (-1, uv_sc, uv_off)
+                if is_fire_mask and mat_obj is not None:
+                    mask_img, discard_val, mask_calc_mode, wrap_s, wrap_t = _pack_fire_mask_channels(mat_obj)
+                    tex_idx = builder.add_texture_png(
+                        mask_img, f"{mat_name}_mask", wrap_s=wrap_s, wrap_t=wrap_t
+                    )
+                    decoded_textures.append((mat_name, mask_img))
+                    gltf_mat_idx = builder.add_material(
+                        name=mat_name,
+                        base_color_tex=tex_idx,
+                        base_color_factor=[1.0, 1.0, 1.0, 1.0],
+                        alpha_mode="MASK",
+                        alpha_cutoff=round(discard_val, 4),
+                        double_sided=True,
+                        metallic=1.0 if mask_calc_mode >= 0.5 else 0.0,
+                        roughness=1.0,
+                        emissive_factor=None,
+                        unlit=True,
+                        normal_tex=None,
+                        normal_scale=1.0,
+                    )
+                    mat_cache[mat_name] = (gltf_mat_idx, (1.0, 1.0), (0.0, 0.0))
                 else:
+                    use_wispy_smoke = ("smokecore" in lmat) and (species == 92) and (mat_obj is not None)
+                    if use_wispy_smoke:
+                        img = _pack_smoke_core_texture(mat_obj)
+                        uv_sc, uv_off, emissive, is_unlit = (1.0, 1.0), (0.0, 0.0), None, True
+                    else:
+                        img, uv_sc, uv_off, _, emissive, is_unlit = (
+                            _extract_material_diffuse(mat_obj) if mat_obj else (None, (1.0, 1.0), (0.0, 0.0), False, None, False)
+                        )
                     tex_idx = None
                     if img is not None:
                         tex_idx = builder.add_texture_png(img, f"{mat_name}_diffuse", wrap_s=WRAP_REPEAT, wrap_t=WRAP_REPEAT)
@@ -847,14 +963,15 @@ def extract_pokemon_glb(
                     alpha_mode = "OPAQUE"
                     base_factor = [1.0, 1.0, 1.0, 1.0]
                     double_sided = False
-                    if "firecore" in lmat and mat_obj is not None:
+                    if use_wispy_smoke:
+                        alpha_mode = "BLEND"
+                        double_sided = True
+                        is_unlit = True
+                    elif ("firecore" in lmat or "smokecore" in lmat) and mat_obj is not None:
                         _, outer_rgb, _ = _pack_fire_core_channels(mat_obj)
                         alpha_mode = "BLEND"
                         alpha_v = 0.45 if species == 479 else 1.0
                         base_factor = [outer_rgb[0], outer_rgb[1], outer_rgb[2], alpha_v]
-                        double_sided = True
-                    elif "smokecore" in lmat:
-                        alpha_mode = "BLEND"
                         double_sided = True
                         is_unlit = True
                     metallic_f, roughness_f = _detect_material_pbr(mat_obj)
@@ -909,9 +1026,10 @@ def extract_pokemon_glb(
             sub_j = j_arr[uniq]
             sub_w = w_arr[uniq]
 
-            all_positions.append(sub_pos)
-            all_joints.append(sub_j)
-            all_weights.append(sub_w)
+            if not is_fire_mask:
+                all_positions.append(sub_pos)
+                all_joints.append(sub_j)
+                all_weights.append(sub_w)
             total_verts += len(sub_pos)
             total_tris += len(sm_tris)
 

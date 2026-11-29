@@ -233,20 +233,42 @@ static void SetKey(BdspCamClip *c, int idx, float t, float ex, float ey, float e
     }
 }
 
+// Switch-accurate Singles foreground HOME camera framing (matches ref_switch_infernape_garchomp.png):
+// pulled closer and slightly lower behind the player Pokemon's right shoulder (r ~ 6.50m <= 8.75m)
+// so the player Pokemon & flame sit prominently in the left foreground while the enemy Pokemon +
+// standing opponent trainer sit cleanly centered-right with zero HP card or action button overlap.
+static void ApplySinglesHomeAndIdlePoses(void)
+{
+    int id;
+    BdspCamClip *c;
+
+    sBank.home.eye[0] = -2.62f;
+    sBank.home.eye[1] = 1.75f;
+    sBank.home.eye[2] = 5.95f;
+    sBank.home.target[0] = 0.52f;
+    sBank.home.target[1] = 1.00f;
+    sBank.home.target[2] = -0.62f;
+    sBank.home.fov = 34.0f;
+
+    for (id = CAM_CLIP_WAIT_IDLE_0; id <= CAM_CLIP_WAIT_IDLE_2; id++) {
+        c = &sBank.clips[id];
+        memset(c, 0, sizeof(*c));
+        c->loaded = TRUE;
+        c->loop = TRUE;
+        c->duration = 10.0f;
+        SetKey(c, 0,  0.00f, -2.72f, 1.74f, 5.89f, 0.54f, 0.99f, -0.64f, 33.8f);
+        SetKey(c, 1,  5.00f, -2.52f, 1.77f, 6.01f, 0.50f, 1.01f, -0.60f, 34.2f);
+        SetKey(c, 2, 10.00f, -2.72f, 1.74f, 5.89f, 0.54f, 0.99f, -0.64f, 33.8f);
+    }
+}
+
 // Built-in clean procedural fallback clips used only when battle_cameras.json is absent.
 static void PopulateFallbackBank(void)
 {
     BdspCamClip *c;
 
     memset(&sBank.clips, 0, sizeof(sBank.clips));
-    // Singles HOME strictly inside r <= 8.80m (r = 8.78m) for all 8 core + 19 specialized arenas.
-    sBank.home.eye[0] = -3.30f;
-    sBank.home.eye[1] = 2.52f;
-    sBank.home.eye[2] = 8.14f;
-    sBank.home.target[0] = 0.60f;
-    sBank.home.target[1] = 1.45f;
-    sBank.home.target[2] = -2.00f;
-    sBank.home.fov = 38.0f;
+    ApplySinglesHomeAndIdlePoses();
 
     // intro_wild (ee300 fallback: low-angle wild cry reveal -> wide HOME, r <= 8.80m)
     c = &sBank.clips[CAM_CLIP_INTRO_WILD];
@@ -255,7 +277,7 @@ static void PopulateFallbackBank(void)
     c->duration = BDSP_CAM_INTRO_WILD_TOTAL_DUR;
     SetKey(c, 0, 0.00f,  0.35f, 0.88f, 0.85f,  2.25f, 0.72f, -2.08f, 32.5f);
     SetKey(c, 1, 1.15f, -0.55f, 1.18f, 2.05f,  2.05f, 0.85f, -1.95f, 34.0f);
-    SetKey(c, 2, 2.00f, -3.30f, 2.52f, 8.14f,  0.60f, 1.45f, -2.00f, 38.0f);
+    SetKey(c, 2, 2.00f, -2.62f, 1.75f, 5.95f,  0.52f, 1.00f, -0.62f, 34.0f);
 
     // throw_cut (ee400 fallback: front-right 3/4 throw close-up -> arc/burst -> HOME, r <= 8.80m)
     c = &sBank.clips[CAM_CLIP_THROW_CUT];
@@ -266,32 +288,7 @@ static void PopulateFallbackBank(void)
     SetKey(c, 1, 0.35f, -1.68f, 1.48f, 4.92f, -3.42f, 1.15f,  3.42f, 34.5f);
     SetKey(c, 2, 0.52f, -2.30f, 1.70f, 5.75f, -2.80f, 1.14f,  2.80f, 35.2f);
     SetKey(c, 3, 0.85f, -3.15f, 2.18f, 7.05f, -1.05f, 1.18f,  0.95f, 36.8f);
-    SetKey(c, 4, 1.35f, -3.30f, 2.52f, 8.14f,  0.60f, 1.45f, -2.00f, 38.0f);
-
-    // wait_idle_0/1/2 (r <= 8.80m: calm steady HOME camera with ultra-gentle 10s ping-pong breathing)
-    c = &sBank.clips[CAM_CLIP_WAIT_IDLE_0];
-    c->loaded = TRUE;
-    c->loop = TRUE;
-    c->duration = 10.0f;
-    SetKey(c, 0,  0.00f, -3.50f, 2.50f, 8.05f, 0.64f, 1.44f, -2.02f, 37.8f);
-    SetKey(c, 1,  5.00f, -3.12f, 2.55f, 8.20f, 0.56f, 1.46f, -1.98f, 38.2f);
-    SetKey(c, 2, 10.00f, -3.50f, 2.50f, 8.05f, 0.64f, 1.44f, -2.02f, 37.8f);
-
-    c = &sBank.clips[CAM_CLIP_WAIT_IDLE_1];
-    c->loaded = TRUE;
-    c->loop = TRUE;
-    c->duration = 10.0f;
-    SetKey(c, 0,  0.00f, -3.50f, 2.50f, 8.05f, 0.64f, 1.44f, -2.02f, 37.8f);
-    SetKey(c, 1,  5.00f, -3.12f, 2.55f, 8.20f, 0.56f, 1.46f, -1.98f, 38.2f);
-    SetKey(c, 2, 10.00f, -3.50f, 2.50f, 8.05f, 0.64f, 1.44f, -2.02f, 37.8f);
-
-    c = &sBank.clips[CAM_CLIP_WAIT_IDLE_2];
-    c->loaded = TRUE;
-    c->loop = TRUE;
-    c->duration = 10.0f;
-    SetKey(c, 0,  0.00f, -3.50f, 2.50f, 8.05f, 0.64f, 1.44f, -2.02f, 37.8f);
-    SetKey(c, 1,  5.00f, -3.12f, 2.55f, 8.20f, 0.56f, 1.46f, -1.98f, 38.2f);
-    SetKey(c, 2, 10.00f, -3.50f, 2.50f, 8.05f, 0.64f, 1.44f, -2.02f, 37.8f);
+    SetKey(c, 4, 1.35f, -2.62f, 1.75f, 5.95f,  0.52f, 1.00f, -0.62f, 34.0f);
 
     // attack_player (r <= 9.13m: gentle push-in keeping BOTH battlers cleanly composed)
     c = &sBank.clips[CAM_CLIP_ATTACK_PLAYER];
@@ -809,35 +806,32 @@ static void EnsureCameraBankLoaded(void)
 #ifdef SDK_PORT
     // 1. SIM_BDSP_ASSETS_DIR/cameras/battle_cameras.json
     envDir = getenv("SIM_BDSP_ASSETS_DIR");
-    if (envDir != NULL && envDir[0] != '\0') {
+    if (!sBank.loadedFromJson && envDir != NULL && envDir[0] != '\0') {
         ExpandTildePath(envDir, base, sizeof(base));
         snprintf(path, sizeof(path), "%s/cameras/battle_cameras.json", base);
         if (TryLoadJsonFile(path)) {
             sBank.loadedFromJson = TRUE;
-            return;
         }
     }
 
     // 2. <WritableDir>/bdsp_assets/cameras/battle_cameras.json
-    if (SIM_Platform_WritableDir != NULL) {
+    if (!sBank.loadedFromJson && SIM_Platform_WritableDir != NULL) {
         const char *wdir = SIM_Platform_WritableDir();
         if (wdir != NULL && wdir[0] != '\0') {
             snprintf(path, sizeof(path), "%s/bdsp_assets/cameras/battle_cameras.json", wdir);
             if (TryLoadJsonFile(path)) {
                 sBank.loadedFromJson = TRUE;
-                return;
             }
         }
     }
 
     // 3. <DataDir>/bdsp_assets/cameras/battle_cameras.json
-    if (SIM_Platform_DataDir != NULL) {
+    if (!sBank.loadedFromJson && SIM_Platform_DataDir != NULL) {
         const char *ddir = SIM_Platform_DataDir();
         if (ddir != NULL && ddir[0] != '\0') {
             snprintf(path, sizeof(path), "%s/bdsp_assets/cameras/battle_cameras.json", ddir);
             if (TryLoadJsonFile(path)) {
                 sBank.loadedFromJson = TRUE;
-                return;
             }
         }
     }
@@ -846,6 +840,11 @@ static void EnsureCameraBankLoaded(void)
     (void)path;
     (void)envDir;
 #endif
+
+    // Keep Switch-accurate Singles foreground HOME & calm idle breathing active
+    // regardless of legacy battle_cameras.json HOME entries, while preserving all
+    // attack/hit/faint clips loaded from JSON.
+    ApplySinglesHomeAndIdlePoses();
 }
 
 static void SampleClip(int clipId, float t, BdspCamPose *out)
