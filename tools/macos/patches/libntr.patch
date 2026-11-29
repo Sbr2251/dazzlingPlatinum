@@ -26929,10 +26929,10 @@ index 0000000..9b77bde
 +} // namespace SIM::Render
 diff --git a/libraries/sim/src/render_gpu/fx_hudhd.cpp b/libraries/sim/src/render_gpu/fx_hudhd.cpp
 new file mode 100644
-index 0000000..ee93e57
+index 0000000..9c880ed
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/fx_hudhd.cpp
-@@ -0,0 +1,1987 @@
+@@ -0,0 +1,2344 @@
 +#include "fx_hudhd.hpp"
 +#include "fx_hudhd_ext.hpp"
 +
@@ -27009,6 +27009,20 @@ index 0000000..ee93e57
 +    {C4(116, 92, 78),   C4(82, 62, 50)},    // 17: DARK
 +    {C4(236, 146, 198), C4(202, 108, 164)}, // 18: FAIRY
 +};
++
++const char *const kTypeNames[19] = {
++    "Normal", "Fighting", "Flying", "Poison", "Ground", "Rock",
++    "Bug", "Ghost", "Steel", "???", "Fire", "Water",
++    "Grass", "Electric", "Psychic", "Ice", "Dragon", "Dark", "Fairy",
++};
++
++constexpr float kBdspCardSlideDur = 0.18f;
++constexpr float kBdspMenuSlideDur = 0.16f;
++
++float CubicOut(float u) {
++  const float inv = 1.0f - std::clamp(u, 0.0f, 1.0f);
++  return 1.0f - inv * inv * inv;
++}
 +
 +// Maps Dazzling Platinum TYPE_* (0..18, 9 = MYSTERY) to BDSP UI type index (0..17, 9 = FIRE..17 = FAIRY).
 +int BdspTypeIndex(int ptType) {
@@ -27740,9 +27754,24 @@ index 0000000..ee93e57
 +  }
 +
 +  if (!mShouldDraw) {
-+    for (auto &ca : mCardAnim) ca.wasVisible = false;
++    for (auto &ca : mCardAnim) {
++      ca.wasVisible = false;
++      ca.slide = 1.0f;
++      ca.slideFrom = 1.0f;
++      ca.slideTarget = 1.0f;
++      ca.slideElapsed = kBdspCardSlideDur;
++    }
 +    for (auto &ba : mBtnAnim) ba.wasVisible = false;
 +    for (auto &ma : mMoveAnim) ma.wasVisible = false;
++    mWasActionMenuOpen = false;
++    mWasMoveMenuOpen = false;
++    mActionSlideElapsed = kBdspMenuSlideDur;
++    mMoveSlideElapsed = kBdspMenuSlideDur;
++    mActionSlide = 1.0f;
++    mMoveSlide = 1.0f;
++    for (float &f : mBtnFocusAnim) f = 0.0f;
++    for (float &f : mMoveFocusAnim) f = 0.0f;
++    mHudClockSec = 0.0f;
 +    mLastPrepareTicks = 0;
 +    return;
 +  }
@@ -27776,50 +27805,197 @@ index 0000000..ee93e57
 +  const float cardSlideStep = 0.18f * dt60;
 +  const float btnSlideStep = 0.22f * dt60;
 +
-+  // Advance HP bar easing and slide-in animations
-+  for (int i = 0; i < SIM_HUDHD_MAX_CARDS; ++i) {
-+    const auto &c = mLatched.cards[i];
-+    auto &a = mCardAnim[i];
-+    float targetHp = std::clamp(c.hpFrac, 0.0f, 1.0f);
-+    if (!c.visible) {
-+      a.wasVisible = false;
-+      a.slide = 0.0f;
-+    } else if (!a.wasVisible || headless) {
-+      a.wasVisible = true;
-+      a.displayedHp = targetHp;
-+      a.slide = 1.0f;
-+    } else {
-+      a.displayedHp += (targetHp - a.displayedHp) * hpLerp;
-+      if (std::abs(targetHp - a.displayedHp) < 0.002f) a.displayedHp = targetHp;
-+      a.slide = std::min(1.0f, a.slide + cardSlideStep);
-+    }
-+  }
++  if (mModelsActive) {
++    // Wave 6: BDSP 3D animated HUD (strictly gated on mModelsActive).
++    // Deterministic 1/60s advance in headless so animations settle cleanly and stay SHA-exact.
++    mHudClockSec = headless ? (mHudClockSec + dt) : mTimeSec;
++    const bool snapLargeDt = (!headless && dt >= 0.09f);
 +
-+  for (int i = 0; i < SIM_HUDHD_MAX_BUTTONS; ++i) {
-+    const auto &b = mLatched.buttons[i];
-+    auto &a = mBtnAnim[i];
-+    if (i >= mLatched.numButtons || !b.visible) {
-+      a.wasVisible = false;
-+      a.slide = 0.0f;
-+    } else if (!a.wasVisible || headless) {
-+      a.wasVisible = true;
-+      a.slide = 1.0f;
-+    } else {
-+      a.slide = std::min(1.0f, a.slide + btnSlideStep);
++    // 1. Per-card GaugeDisp slide-in/slide-out easing (0.18s cubic-out).
++    for (int i = 0; i < SIM_HUDHD_MAX_CARDS; ++i) {
++      const auto &c = mLatched.cards[i];
++      auto &a = mCardAnim[i];
++      const float targetHp = std::clamp(c.hpFrac, 0.0f, 1.0f);
++      const bool hiddenByMove = ((mLatched.moveAnimHideMask & (1 << i)) != 0);
++      const float targetSlide = hiddenByMove ? 0.0f : 1.0f;
++      if (!c.visible) {
++        a.wasVisible = false;
++        a.slide = 0.0f;
++        a.slideFrom = 0.0f;
++        a.slideTarget = 0.0f;
++        a.slideElapsed = kBdspCardSlideDur;
++      } else if (!a.wasVisible) {
++        a.wasVisible = true;
++        a.displayedHp = targetHp;
++        a.slide = targetSlide;
++        a.slideFrom = targetSlide;
++        a.slideTarget = targetSlide;
++        a.slideElapsed = kBdspCardSlideDur;
++      } else {
++        if (headless) {
++          a.displayedHp = targetHp;
++        } else {
++          a.displayedHp += (targetHp - a.displayedHp) * hpLerp;
++          if (std::abs(targetHp - a.displayedHp) < 0.002f) a.displayedHp = targetHp;
++        }
++        if (std::abs(targetSlide - a.slideTarget) > 0.01f) {
++          a.slideFrom = a.slide;
++          a.slideTarget = targetSlide;
++          a.slideElapsed = 0.0f;
++        }
++        if (snapLargeDt) {
++          a.slideElapsed = kBdspCardSlideDur;
++        } else {
++          a.slideElapsed = std::min(kBdspCardSlideDur, a.slideElapsed + dt);
++        }
++        const float u = a.slideElapsed / kBdspCardSlideDur;
++        a.slide = a.slideFrom + (a.slideTarget - a.slideFrom) * CubicOut(u);
++      }
 +    }
-+  }
 +
-+  for (int i = 0; i < SIM_HUDHD_MAX_MOVES; ++i) {
-+    const auto &m = mLatched.moves[i];
-+    auto &a = mMoveAnim[i];
-+    if (i >= mLatched.numMoves || !m.visible) {
-+      a.wasVisible = false;
-+      a.slide = 0.0f;
-+    } else if (!a.wasVisible || headless) {
-+      a.wasVisible = true;
-+      a.slide = 1.0f;
++    // 2. Smooth 0.16s cubic-out right-edge slide-in for Action Menu & Move Select.
++    const bool overlayOff = (mLatched.overlay.kind == SIM_HUDHD_OVERLAY_NONE);
++    const bool moveMenuOpen = (overlayOff && mLatched.numMoves > 0);
++    bool actionMenuOpen = false;
++    if (overlayOff && !moveMenuOpen) {
++      for (int i = 0; i < mLatched.numButtons && i < SIM_HUDHD_MAX_BUTTONS; ++i) {
++        const auto &b = mLatched.buttons[i];
++        if (!b.visible) continue;
++        if (b.style == SIM_HUDHD_BUTTON_FIGHT || b.style == SIM_HUDHD_BUTTON_POKEMON ||
++            b.style == SIM_HUDHD_BUTTON_BAG || b.style == SIM_HUDHD_BUTTON_RUN ||
++            b.style == SIM_HUDHD_BUTTON_YES || b.style == SIM_HUDHD_BUTTON_NO) {
++          actionMenuOpen = true;
++          break;
++        }
++      }
++    }
++
++    const bool actionJustOpened = (actionMenuOpen && !mWasActionMenuOpen);
++    const bool moveJustOpened = (moveMenuOpen && !mWasMoveMenuOpen);
++
++    if (actionMenuOpen) {
++      if (actionJustOpened) {
++        mActionSlideElapsed = 0.0f;
++        mActionSlide = 0.0f;
++      }
++      if (snapLargeDt) {
++        mActionSlideElapsed = kBdspMenuSlideDur;
++      } else {
++        mActionSlideElapsed = std::min(kBdspMenuSlideDur, mActionSlideElapsed + dt);
++      }
++      mActionSlide = CubicOut(mActionSlideElapsed / kBdspMenuSlideDur);
 +    } else {
-+      a.slide = std::min(1.0f, a.slide + btnSlideStep);
++      mActionSlideElapsed = 0.0f;
++      mActionSlide = 0.0f;
++    }
++    mWasActionMenuOpen = actionMenuOpen;
++
++    if (moveMenuOpen) {
++      if (moveJustOpened) {
++        mMoveSlideElapsed = 0.0f;
++        mMoveSlide = 0.0f;
++      }
++      if (snapLargeDt) {
++        mMoveSlideElapsed = kBdspMenuSlideDur;
++      } else {
++        mMoveSlideElapsed = std::min(kBdspMenuSlideDur, mMoveSlideElapsed + dt);
++      }
++      mMoveSlide = CubicOut(mMoveSlideElapsed / kBdspMenuSlideDur);
++    } else {
++      mMoveSlideElapsed = 0.0f;
++      mMoveSlide = 0.0f;
++    }
++    mWasMoveMenuOpen = moveMenuOpen;
++
++    // 3. Focused button micro-pop interpolation (snappy ~0.08s settle).
++    const float focusLerp = snapLargeDt ? 1.0f : (1.0f - std::pow(0.0004f, dt / 0.10f));
++    for (int i = 0; i < SIM_HUDHD_MAX_BUTTONS; ++i) {
++      const auto &b = mLatched.buttons[i];
++      auto &a = mBtnAnim[i];
++      if (i >= mLatched.numButtons || !b.visible) {
++        a.wasVisible = false;
++        a.slide = 0.0f;
++        mBtnFocusAnim[i] = 0.0f;
++      } else {
++        const float targetFocus = b.selected ? 1.0f : 0.0f;
++        if (!a.wasVisible || actionJustOpened || moveJustOpened) {
++          a.wasVisible = true;
++          a.slide = 1.0f;
++          mBtnFocusAnim[i] = targetFocus;
++        } else {
++          a.slide = std::min(1.0f, a.slide + btnSlideStep);
++          mBtnFocusAnim[i] += (targetFocus - mBtnFocusAnim[i]) * focusLerp;
++          if (std::abs(targetFocus - mBtnFocusAnim[i]) < 0.005f) mBtnFocusAnim[i] = targetFocus;
++        }
++      }
++    }
++
++    for (int i = 0; i < SIM_HUDHD_MAX_MOVES; ++i) {
++      const auto &m = mLatched.moves[i];
++      auto &a = mMoveAnim[i];
++      if (i >= mLatched.numMoves || !m.visible) {
++        a.wasVisible = false;
++        a.slide = 0.0f;
++        mMoveFocusAnim[i] = 0.0f;
++      } else {
++        const float targetFocus = m.selected ? 1.0f : 0.0f;
++        if (!a.wasVisible || moveJustOpened) {
++          a.wasVisible = true;
++          a.slide = 1.0f;
++          mMoveFocusAnim[i] = targetFocus;
++        } else {
++          a.slide = std::min(1.0f, a.slide + btnSlideStep);
++          mMoveFocusAnim[i] += (targetFocus - mMoveFocusAnim[i]) * focusLerp;
++          if (std::abs(targetFocus - mMoveFocusAnim[i]) < 0.005f) mMoveFocusAnim[i] = targetFocus;
++        }
++      }
++    }
++  } else {
++    // Advance HP bar easing and slide-in animations (HD-2D legacy path, 0% diff invariant)
++    for (int i = 0; i < SIM_HUDHD_MAX_CARDS; ++i) {
++      const auto &c = mLatched.cards[i];
++      auto &a = mCardAnim[i];
++      float targetHp = std::clamp(c.hpFrac, 0.0f, 1.0f);
++      if (!c.visible) {
++        a.wasVisible = false;
++        a.slide = 0.0f;
++      } else if (!a.wasVisible || headless) {
++        a.wasVisible = true;
++        a.displayedHp = targetHp;
++        a.slide = 1.0f;
++      } else {
++        a.displayedHp += (targetHp - a.displayedHp) * hpLerp;
++        if (std::abs(targetHp - a.displayedHp) < 0.002f) a.displayedHp = targetHp;
++        a.slide = std::min(1.0f, a.slide + cardSlideStep);
++      }
++    }
++
++    for (int i = 0; i < SIM_HUDHD_MAX_BUTTONS; ++i) {
++      const auto &b = mLatched.buttons[i];
++      auto &a = mBtnAnim[i];
++      if (i >= mLatched.numButtons || !b.visible) {
++        a.wasVisible = false;
++        a.slide = 0.0f;
++      } else if (!a.wasVisible || headless) {
++        a.wasVisible = true;
++        a.slide = 1.0f;
++      } else {
++        a.slide = std::min(1.0f, a.slide + btnSlideStep);
++      }
++    }
++
++    for (int i = 0; i < SIM_HUDHD_MAX_MOVES; ++i) {
++      const auto &m = mLatched.moves[i];
++      auto &a = mMoveAnim[i];
++      if (i >= mLatched.numMoves || !m.visible) {
++        a.wasVisible = false;
++        a.slide = 0.0f;
++      } else if (!a.wasVisible || headless) {
++        a.wasVisible = true;
++        a.slide = 1.0f;
++      } else {
++        a.slide = std::min(1.0f, a.slide + btnSlideStep);
++      }
 +    }
 +  }
 +}
@@ -27987,31 +28163,72 @@ index 0000000..ee93e57
 +  const bool useBdspUi = mUiAtlas.Ready();
 +  const bool bdsp3dStyle = mModelsActive;
 +  const float pulse = 0.5f + 0.5f * std::sin(mTimeSec * 4.5f);
++  const float bdspPulse = 0.5f + 0.5f * std::sin(mHudClockSec * 5.0f);
++  const float canvasW = mLatched.canvasW > 1.0f ? mLatched.canvasW : 342.0f;
++
++  // Wave 6: Per-card GaugeDisp slide offsets & fade (strictly BDSP 3D mode).
++  float cardSlideDx[SIM_HUDHD_MAX_CARDS]{};
++  float cardSlideAlpha[SIM_HUDHD_MAX_CARDS]{1.0f, 1.0f, 1.0f, 1.0f};
++  if (bdsp3dStyle) {
++    for (int i = 0; i < SIM_HUDHD_MAX_CARDS; ++i) {
++      const auto &c = mLatched.cards[i];
++      const float s = std::clamp(mCardAnim[i].slide, 0.0f, 1.0f);
++      const float offDist = c.isPlayer
++          ? std::max(120.0f, c.rect.x + c.rect.w + 14.0f)
++          : std::max(120.0f, (canvasW - c.rect.x) + 14.0f);
++      cardSlideDx[i] = (c.isPlayer ? -1.0f : 1.0f) * (1.0f - s) * offDist;
++      cardSlideAlpha[i] = std::clamp(s * 4.0f, 0.0f, 1.0f);
++    }
++  }
 +
 +  auto drawOnePartyStrip = [&](const SIM_HudHD_PartyStrip &ps, bool isEnemyBar) {
 +      if (!ps.visible || ps.count <= 0) return;
 +      if (bdsp3dStyle) {
++        // Pair each tucked party ball strip with its owning HP card so they glide off-edge together.
++        float stripDx = 0.0f;
++        float stripAlpha = 1.0f;
++        int bestCard = -1;
++        float bestDist = 1e9f;
++        for (int ci = 0; ci < SIM_HUDHD_MAX_CARDS; ++ci) {
++          const auto &c = mLatched.cards[ci];
++          if (!c.visible || c.alpha <= 0.01f) continue;
++          if ((c.isPlayer != 0) == isEnemyBar) continue;
++          const float cardCenter = c.rect.x + c.rect.w * 0.5f;
++          const float stripCenter = ps.rect.x + ps.rect.w * 0.5f;
++          const float d = std::abs(cardCenter - stripCenter);
++          if (d < bestDist) {
++            bestDist = d;
++            bestCard = ci;
++          }
++        }
++        if (bestCard >= 0) {
++          stripDx = cardSlideDx[bestCard];
++          stripAlpha = cardSlideAlpha[bestCard];
++        }
++        if (stripAlpha <= 0.01f) return;
++
 +        // BDSP Switch party ball bar: sleek dark-grey translucent strip tucked
 +        // seamlessly behind the card edge (below left half of player card, above
 +        // right half of enemy card).
++        const float px = ps.rect.x + stripDx;
 +        const float barY = isEnemyBar ? ps.rect.y : (ps.rect.y - 1.5f);
 +        const float barH = ps.rect.h + 1.5f;
-+        db.RoundRect(ps.rect.x, barY, ps.rect.w, barH, 1.8f,
-+                     C4(46, 50, 58, 0.80f), C4(30, 34, 42, 0.86f),
-+                     0.38f, C4(215, 224, 236, 0.28f));
++        db.RoundRect(px, barY, ps.rect.w, barH, 1.8f,
++                     C4(46, 50, 58, 0.80f * stripAlpha), C4(30, 34, 42, 0.86f * stripAlpha),
++                     0.38f, C4(215, 224, 236, 0.28f * stripAlpha));
 +        const int n = std::min(6, ps.count);
 +        const float pad = 2.6f;
 +        const float slotW = (ps.rect.w - pad * 2.0f) / 6.0f;
 +        const float r = std::min(3.1f, ps.rect.h * 0.36f);
 +        for (int b = 0; b < n; ++b) {
-+          float bx = ps.rect.x + pad + slotW * (b + 0.5f);
++          float bx = px + pad + slotW * (b + 0.5f);
 +          float by = ps.rect.y + ps.rect.h * 0.5f;
 +          if (ps.balls[b] == SIM_HUDHD_BALL_EMPTY) {
-+            db.Circle(bx, by, r * 0.72f, C4(22, 25, 30, 0.52f), C4(16, 18, 22, 0.52f),
-+                      0.3f, C4(110, 118, 130, 0.32f));
++            db.Circle(bx, by, r * 0.72f, C4(22, 25, 30, 0.52f * stripAlpha), C4(16, 18, 22, 0.52f * stripAlpha),
++                      0.3f, C4(110, 118, 130, 0.32f * stripAlpha));
 +          } else if (useBdspUi && mUiAtlas.ballOk) {
 +            const HudUiSprite *bsp = mUiAtlas.ballOk;
-+            Color4 btint = C4(255, 255, 255, 1.0f);
++            Color4 btint = C4(255, 255, 255, stripAlpha);
 +            if (ps.balls[b] == SIM_HUDHD_BALL_STATUS && mUiAtlas.ballStatus) {
 +              bsp = mUiAtlas.ballStatus;
 +            } else if (ps.balls[b] == SIM_HUDHD_BALL_FAINTED && mUiAtlas.ballFainted) {
@@ -28020,7 +28237,7 @@ index 0000000..ee93e57
 +            const float d = r * 2.1f;
 +            db.DrawSpriteAspectFit(bsp, bx - d * 0.5f, by - d * 0.5f, d, d, btint);
 +          } else {
-+            db.DrawPokeBall(bx, by, r, ps.balls[b], 1.0f);
++            db.DrawPokeBall(bx, by, r, ps.balls[b], stripAlpha);
 +          }
 +        }
 +        return;
@@ -28075,8 +28292,11 @@ index 0000000..ee93e57
 +  for (int i = 0; i < SIM_HUDHD_MAX_CARDS; ++i) {
 +    const auto &c = mLatched.cards[i];
 +    if (!c.visible || c.alpha <= 0.01f) continue;
-+    const float alpha = std::clamp(c.alpha, 0.0f, 1.0f);
-+    const float x = c.rect.x, y = c.rect.y, w = c.rect.w, h = c.rect.h;
++    const float slideAlpha = bdsp3dStyle ? cardSlideAlpha[i] : 1.0f;
++    if (slideAlpha <= 0.01f) continue;
++    const float alpha = std::clamp(c.alpha, 0.0f, 1.0f) * slideAlpha;
++    const float x = c.rect.x + (bdsp3dStyle ? cardSlideDx[i] : 0.0f);
++    const float y = c.rect.y, w = c.rect.w, h = c.rect.h;
 +    const Color4 whiteA = C4(255, 255, 255, alpha);
 +
 +    if (bdsp3dStyle) {
@@ -28448,30 +28668,33 @@ index 0000000..ee93e57
 +      // matching ref_bdsp_doubles.jpg. Hollow Circle shader squares borderColor.a when
 +      // fill alpha is 0, so sqrt(0.20) ~= 0.447 produces uniform 0.20 alpha across rings
 +      // and equator bands with zero overlapping double-blending.
-+      const float cx = 306.0f;
-+      const float cy = 170.0f;
-+      const float outerR = 68.0f;
-+      const float outerThick = 13.0f;
-+      const float innerR = 20.0f;
-+      const float innerThick = 7.0f;
-+      const float ringA = 0.447f;
-+      const float bandA = 0.20f;
-+      const Color4 clearW = C4(255, 255, 255, 0.0f);
-+      const Color4 ringCol = C4(255, 255, 255, ringA);
-+      const Color4 bandCol = C4(255, 255, 255, bandA);
++      const float menuVis = std::clamp(std::max(mActionSlide, mMoveSlide), 0.0f, 1.0f);
++      if (menuVis > 0.01f) {
++        const float cx = 306.0f + (1.0f - menuVis) * 26.0f;
++        const float cy = 170.0f;
++        const float outerR = 68.0f;
++        const float outerThick = 13.0f;
++        const float innerR = 20.0f;
++        const float innerThick = 7.0f;
++        const float bandA = 0.20f * menuVis;
++        const float ringA = std::sqrt(bandA);
++        const Color4 clearW = C4(255, 255, 255, 0.0f);
++        const Color4 ringCol = C4(255, 255, 255, ringA);
++        const Color4 bandCol = C4(255, 255, 255, bandA);
 +
-+      db.Circle(cx, cy, outerR, clearW, clearW, outerThick, ringCol);
-+      db.Circle(cx, cy, innerR, clearW, clearW, innerThick, ringCol);
-+      db.Circle(cx, cy, 9.0f, bandCol, bandCol);
++        db.Circle(cx, cy, outerR, clearW, clearW, outerThick, ringCol);
++        db.Circle(cx, cy, innerR, clearW, clearW, innerThick, ringCol);
++        db.Circle(cx, cy, 9.0f, bandCol, bandCol);
 +
-+      const float cosA = 0.951f; // cos(-18 deg)
-+      const float sinA = -0.309f; // sin(-18 deg)
-+      const float rStart = innerR + 5.0f;
-+      const float rEnd = outerR - outerThick - 4.8f;
-+      db.Line(cx - cosA * rStart, cy - sinA * rStart,
-+              cx - cosA * rEnd, cy - sinA * rEnd, 8.2f, bandCol);
-+      db.Line(cx + cosA * rStart, cy + sinA * rStart,
-+              cx + cosA * rEnd, cy + sinA * rEnd, 8.2f, bandCol);
++        const float cosA = 0.951f; // cos(-18 deg)
++        const float sinA = -0.309f; // sin(-18 deg)
++        const float rStart = innerR + 5.0f;
++        const float rEnd = outerR - outerThick - 4.8f;
++        db.Line(cx - cosA * rStart, cy - sinA * rStart,
++                cx - cosA * rEnd, cy - sinA * rEnd, 8.2f, bandCol);
++        db.Line(cx + cosA * rStart, cy + sinA * rStart,
++                cx + cosA * rEnd, cy + sinA * rEnd, 8.2f, bandCol);
++      }
 +    }
 +  }
 +
@@ -28480,8 +28703,29 @@ index 0000000..ee93e57
 +    const auto &b = mLatched.buttons[i];
 +    if (!b.visible) continue;
 +    const float alpha = b.enabled ? 1.0f : 0.55f;
-+    const float slideOff = (1.0f - mBtnAnim[i].slide) * 18.0f;
-+    const float x = b.rect.x + slideOff, y = b.rect.y, w = b.rect.w, h = b.rect.h;
++    float slideOff = (1.0f - mBtnAnim[i].slide) * 18.0f;
++    float popOff = 0.0f;
++    if (bdsp3dStyle) {
++      const bool isRightAction = (b.style == SIM_HUDHD_BUTTON_FIGHT || b.style == SIM_HUDHD_BUTTON_POKEMON ||
++                                  b.style == SIM_HUDHD_BUTTON_BAG || b.style == SIM_HUDHD_BUTTON_RUN ||
++                                  b.style == SIM_HUDHD_BUTTON_QUICK_BALL ||
++                                  b.style == SIM_HUDHD_BUTTON_YES || b.style == SIM_HUDHD_BUTTON_NO);
++      if (isRightAction && mWasActionMenuOpen) {
++        const float stagger = static_cast<float>(i) * 0.012f;
++        const float span = std::max(0.06f, kBdspMenuSlideDur - 0.048f);
++        const float eased = CubicOut((mActionSlideElapsed - stagger) / span);
++        slideOff = (1.0f - eased) * 42.0f;
++        if (b.style != SIM_HUDHD_BUTTON_QUICK_BALL) {
++          popOff = -3.5f * mBtnFocusAnim[i];
++        }
++      } else if (mWasMoveMenuOpen && (b.style == SIM_HUDHD_BUTTON_MEGA || b.style == SIM_HUDHD_BUTTON_CANCEL)) {
++        slideOff = (1.0f - mMoveSlide) * 42.0f;
++        popOff = -2.2f * mBtnFocusAnim[i];
++      } else {
++        slideOff = 0.0f;
++      }
++    }
++    const float x = b.rect.x + slideOff + popOff, y = b.rect.y, w = b.rect.w, h = b.rect.h;
 +    const Color4 whiteA = C4(255, 255, 255, alpha);
 +
 +    const HudUiSprite *btnSp = nullptr;
@@ -28589,15 +28833,20 @@ index 0000000..ee93e57
 +      }
 +    }
 +    if (b.selected) {
++      const float selPulse = bdsp3dStyle ? bdspPulse : pulse;
 +      if (bdsp3dStyle) {
++        // Luminous outer white halo + crisp solid white rim + animated corner-tick pulse
++        db.RoundRect(x - 1.25f, y - 1.25f, w + 2.5f, h + 2.5f, 3.1f,
++                     C4(255, 255, 255, 0.0f), C4(255, 255, 255, 0.0f),
++                     1.35f, C4(255, 255, 255, (0.30f + 0.24f * selPulse) * alpha));
 +        db.RoundRect(x - 0.55f, y - 0.55f, w + 1.1f, h + 1.1f, 2.7f,
 +                     C4(255, 255, 255, 0.0f), C4(255, 255, 255, 0.0f),
-+                     0.9f, C4(255, 255, 255, 0.98f * alpha));
++                     0.95f, C4(255, 255, 255, 0.98f * alpha));
 +      }
 +      if (useBdspUi) {
-+        db.DrawCursorSprite(mUiAtlas, x, y, w, h, pulse, alpha);
++        db.DrawCursorSprite(mUiAtlas, x, y, w, h, selPulse, alpha);
 +      } else {
-+        db.DrawSelectionBrackets(x, y, w, h, pulse);
++        db.DrawSelectionBrackets(x, y, w, h, selPulse);
 +      }
 +    }
 +  }
@@ -28607,8 +28856,16 @@ index 0000000..ee93e57
 +    const auto &m = mLatched.moves[i];
 +    if (!m.visible) continue;
 +    const float alpha = m.enabled ? 1.0f : 0.50f;
-+    const float slideOff = (1.0f - mMoveAnim[i].slide) * 18.0f;
-+    const float x = m.rect.x + slideOff, y = m.rect.y, w = m.rect.w, h = m.rect.h;
++    float slideOff = (1.0f - mMoveAnim[i].slide) * 18.0f;
++    float popOff = 0.0f;
++    if (bdsp3dStyle) {
++      const float stagger = static_cast<float>(i) * 0.014f;
++      const float span = std::max(0.06f, kBdspMenuSlideDur - 0.042f);
++      const float eased = CubicOut((mMoveSlideElapsed - stagger) / span);
++      slideOff = (1.0f - eased) * 48.0f;
++      popOff = -3.5f * mMoveFocusAnim[i];
++    }
++    const float x = m.rect.x + slideOff + popOff, y = m.rect.y, w = m.rect.w, h = m.rect.h;
 +    const int ti = (m.type >= 0 && m.type < 19) ? m.type : 0;
 +    const int bdspTi = BdspTypeIndex(ti);
 +    const HudUiSprite *moveSp = useBdspUi ? mUiAtlas.moveCard[bdspTi] : nullptr;
@@ -28680,12 +28937,16 @@ index 0000000..ee93e57
 +      drawText(ppBuf, ppBoxX + (ppBoxW - ppNumW) * 0.5f, y + h - 10.8f, ppNumPt, ppCol, false);
 +
 +      if (m.selected) {
++        const float selPulse = bdsp3dStyle ? bdspPulse : pulse;
 +        if (bdsp3dStyle) {
++          db.RoundRect(x - 1.25f, y - 1.25f, w + 2.5f, h + 2.5f, 3.1f,
++                       C4(255, 255, 255, 0.0f), C4(255, 255, 255, 0.0f),
++                       1.35f, C4(255, 255, 255, (0.30f + 0.24f * selPulse) * alpha));
 +          db.RoundRect(x - 0.55f, y - 0.55f, w + 1.1f, h + 1.1f, 2.7f,
 +                       C4(255, 255, 255, 0.0f), C4(255, 255, 255, 0.0f),
-+                       0.9f, C4(255, 255, 255, 0.98f * alpha));
++                       0.95f, C4(255, 255, 255, 0.98f * alpha));
 +        }
-+        db.DrawCursorSprite(mUiAtlas, x, y, w, h, pulse, alpha);
++        db.DrawCursorSprite(mUiAtlas, x, y, w, h, selPulse, alpha);
 +      }
 +    } else {
 +      Color4 top = MulAlpha(kTypeColors[ti].top, alpha);
@@ -28725,7 +28986,103 @@ index 0000000..ee93e57
 +        drawText(effStr, x + 14.5f, y + h - 8.2f, 5.2f, effCol, true);
 +      }
 +      if (m.selected) {
-+        db.DrawSelectionBrackets(x, y, w, h, pulse);
++        db.DrawSelectionBrackets(x, y, w, h, bdsp3dStyle ? bdspPulse : pulse);
++      }
++    }
++  }
++
++  // 4b. Wave 6: Dedicated frosted white/silver BDSP Move Details Panel on Move Select
++  // Positioned cleanly above PLAYER_SLOT_1/PLAYER_SLOT_2 (y=146..148) and left of Move Select
++  // (x=174.5 singles / x=202.5 doubles popped), strictly gated on bdsp3dStyle.
++  if (bdsp3dStyle && mLatched.moveDetails.visible && !mLatched.infoCard.visible &&
++      mLatched.overlay.kind == SIM_HUDHD_OVERLAY_NONE) {
++    const auto &md = mLatched.moveDetails;
++    const float mdVis = std::clamp(mMoveSlide, 0.0f, 1.0f);
++    const float mdAlpha = std::clamp(mdVis * 1.45f, 0.0f, 1.0f);
++    if (mdAlpha > 0.01f) {
++      const float mdSlideX = -(1.0f - mdVis) * 22.0f;
++      const float x = 6.0f + mdSlideX;
++      const float y = 88.0f;
++      const float w = 158.0f;
++      const float h = 52.0f;
++      const int ti = (md.typeId >= 0 && md.typeId < 19) ? md.typeId : 0;
++      const int bdspTi = BdspTypeIndex(ti);
++      const Color4 whiteA = C4(255, 255, 255, mdAlpha);
++
++      // Frosted white/silver BDSP card shell + soft drop shadow + subtle type accent bar
++      db.ShadowRect(x + 0.6f, y + 1.0f, w, h, 2.8f, 2.2f, 0.30f * mdAlpha);
++      db.RoundRect(x, y, w, h, 2.8f,
++                   C4(252, 254, 255, 0.93f * mdAlpha), C4(230, 236, 245, 0.95f * mdAlpha),
++                   0.68f, C4(68, 78, 92, 0.92f * mdAlpha));
++      // Sleek frosted silver header tint + left type color accent stripe
++      db.RoundRect(x + 0.9f, y + 0.9f, w - 1.8f, 14.2f, 2.1f,
++                   C4(242, 246, 252, 0.92f * mdAlpha), C4(224, 231, 242, 0.92f * mdAlpha));
++      db.RoundRect(x + 0.9f, y + 0.9f, 2.4f, 14.2f, 1.1f,
++                   MulAlpha(kTypeColors[ti].top, mdAlpha), MulAlpha(kTypeColors[ti].bot, mdAlpha));
++
++      // Row 1: Type badge + Category icon + Category label
++      float curX = x + 6.0f;
++      if (useBdspUi && mUiAtlas.typeBadge[bdspTi]) {
++        db.DrawSpriteAspectFit(mUiAtlas.typeBadge[bdspTi], curX, y + 3.4f, 32.0f, 9.0f, whiteA, 0.0f, 0.5f);
++        curX += 34.5f;
++      } else {
++        db.RoundRect(curX, y + 3.4f, 32.0f, 9.0f, 2.0f,
++                     MulAlpha(kTypeColors[ti].top, mdAlpha), MulAlpha(kTypeColors[ti].bot, mdAlpha),
++                     0.35f, C4(40, 44, 52, 0.7f * mdAlpha));
++        const float tw = measureText(kTypeNames[ti], 6.0f);
++        drawText(kTypeNames[ti], curX + (32.0f - tw) * 0.5f, y + 4.2f, 6.0f, whiteA, true);
++        curX += 34.5f;
++      }
++
++      const HudUiSprite *catSp = nullptr;
++      const char *catLbl = "Status";
++      if (md.category == SIM_HUDHD_CAT_PHYSICAL) {
++        catSp = useBdspUi ? mUiAtlas.catPhys : nullptr;
++        catLbl = "Physical";
++      } else if (md.category == SIM_HUDHD_CAT_SPECIAL) {
++        catSp = useBdspUi ? mUiAtlas.catSpec : nullptr;
++        catLbl = "Special";
++      } else {
++        catSp = useBdspUi ? mUiAtlas.catStatus : nullptr;
++        catLbl = "Status";
++      }
++      if (catSp) {
++        db.DrawSpriteAspectFit(catSp, curX, y + 3.6f, 14.5f, 8.6f, whiteA, 0.0f, 0.5f);
++        curX += 16.5f;
++      } else {
++        db.DrawCategoryIcon(curX + 3.8f, y + 7.9f, md.category, mdAlpha);
++        curX += 9.5f;
++      }
++      drawText(catLbl, curX, y + 4.1f, 6.8f, C4(46, 54, 68, mdAlpha), false);
++
++      // Row 2: Power & Accuracy frosted silver pills ("---" when 0)
++      const float pillY = y + 17.2f;
++      const float pillH = 10.6f;
++      const float pillGap = 4.0f;
++      const float pillW = (w - 11.0f - pillGap) * 0.5f;
++      char pwrBuf[16];
++      char accBuf[16];
++      if (md.power > 0) std::snprintf(pwrBuf, sizeof(pwrBuf), "%d", md.power);
++      else std::snprintf(pwrBuf, sizeof(pwrBuf), "---");
++      if (md.accuracy > 0) std::snprintf(accBuf, sizeof(accBuf), "%d", md.accuracy);
++      else std::snprintf(accBuf, sizeof(accBuf), "---");
++
++      auto drawStatPill = [&](float px, const char *lbl, const char *val) {
++        db.RoundRect(px, pillY, pillW, pillH, 2.0f,
++                     C4(248, 250, 254, 0.96f * mdAlpha), C4(232, 237, 246, 0.96f * mdAlpha),
++                     0.45f, C4(162, 174, 192, 0.85f * mdAlpha));
++        drawText(lbl, px + 4.0f, pillY + 1.6f, 6.4f, C4(82, 92, 108, mdAlpha), false);
++        const float vw = measureText(val, 7.2f);
++        drawText(val, px + pillW - 4.2f - vw, pillY + 1.1f, 7.2f, C4(28, 34, 44, mdAlpha), false);
++      };
++      drawStatPill(x + 5.5f, "Power", pwrBuf);
++      drawStatPill(x + 5.5f + pillW + pillGap, "Accuracy", accBuf);
++
++      // Subtle hairline divider + crisp 2-line wrapped move description
++      db.Line(x + 5.5f, y + 29.8f, x + w - 5.5f, y + 29.8f, 0.42f, C4(166, 176, 194, 0.55f * mdAlpha));
++      if (md.desc[0]) {
++        drawWrappedText(md.desc, x + 5.5f, y + 31.6f, w - 11.0f, 6.2f, 8.2f, 2,
++                        C4(38, 44, 56, mdAlpha), false);
 +      }
 +    }
 +  }
@@ -28922,10 +29279,10 @@ index 0000000..ee93e57
 +} // extern "C"
 diff --git a/libraries/sim/src/render_gpu/fx_hudhd.hpp b/libraries/sim/src/render_gpu/fx_hudhd.hpp
 new file mode 100644
-index 0000000..8a68eb4
+index 0000000..0c3b2e3
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/fx_hudhd.hpp
-@@ -0,0 +1,122 @@
+@@ -0,0 +1,136 @@
 +#pragma once
 +
 +// Native display-resolution HD battle HUD pass (BDSP parity).
@@ -28995,6 +29352,9 @@ index 0000000..8a68eb4
 +    bool wasVisible = false;
 +    float displayedHp = 1.0f;
 +    float slide = 1.0f;
++    float slideFrom = 1.0f;
++    float slideTarget = 1.0f;
++    float slideElapsed = 0.18f;
 +  };
 +
 +  struct ButtonAnimState {
@@ -29041,6 +29401,17 @@ index 0000000..8a68eb4
 +  CardAnimState mCardAnim[SIM_HUDHD_MAX_CARDS]{};
 +  ButtonAnimState mBtnAnim[SIM_HUDHD_MAX_BUTTONS]{};
 +  ButtonAnimState mMoveAnim[SIM_HUDHD_MAX_MOVES]{};
++
++  // Wave 6: BDSP 3D menu spring transitions & focused button micro-pop (mModelsActive only)
++  bool mWasActionMenuOpen = false;
++  bool mWasMoveMenuOpen = false;
++  float mActionSlideElapsed = 0.16f;
++  float mMoveSlideElapsed = 0.16f;
++  float mActionSlide = 1.0f;
++  float mMoveSlide = 1.0f;
++  float mBtnFocusAnim[SIM_HUDHD_MAX_BUTTONS]{};
++  float mMoveFocusAnim[SIM_HUDHD_MAX_MOVES]{};
++  float mHudClockSec = 0.0f;
 +};
 +
 +// Called by GpuBackend::Init / Shutdown so SIM_HudHD_IsSupported() reflects
