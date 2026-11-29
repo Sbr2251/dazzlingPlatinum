@@ -14,7 +14,7 @@ RomFS Unity AssetBundles under <romfs>/Data/StreamingAssets/AssetAssistant/Effec
   - effect/prefab/battle/ew247_*        (Shadow/Ghost billowing wisp, dark flash)
 
 Outputs (into an UNTRACKED directory, e.g. ~/dz-team/bdsp3d-assets/vfx/):
-  - vfx_atlas.png   1024x1024 packed RGBA battle particle atlas
+  - vfx_atlas.png   2048x2048 packed RGBA battle particle atlas (64 sprites/flipbooks)
   - manifest.json   Exact UV rects, flipbook grid counts, and provenance metadata
 
 Optional:
@@ -36,8 +36,8 @@ from PIL import Image, ImageDraw
 import UnityPy
 
 
-ATLAS_WIDTH = 1024
-ATLAS_HEIGHT = 1024
+ATLAS_WIDTH = 2048
+ATLAS_HEIGHT = 2048
 
 
 @dataclass(frozen=True)
@@ -46,12 +46,16 @@ class VfxTextureSpec:
     category: str
     bundle: str  # relative to AssetAssistant/Effects/
     unity_name: str
-    # Target placement inside the 1024x1024 atlas: (x, y, w, h)
+    # Target placement inside the 2048x2048 atlas: (x, y, w, h)
     rect: tuple[int, int, int, int]
     cols: int
     rows: int
     # Optional horizontal frame subsampling (e.g. 1 = keep all frames)
     src_cols: int = 0
+    # Mirror unfold mode for Unity Mirror-wrap textures ("none", "quad_br", "horiz_r")
+    mirror_mode: str = "none"
+    # Apply smooth radial vignette to tiling fxpt_3_* textures so billboard quads have no hard box edges
+    soft_edge: bool = False
 
 
 def build_vfx_specs() -> list[VfxTextureSpec]:
@@ -271,6 +275,398 @@ def build_vfx_specs() -> list[VfxTextureSpec]:
             cols=1,
             rows=1,
         ),
+        # =====================================================================
+        # Wave 9 Expansion: Top-Right Quadrant (x=1024..2048, y=0..1024)
+        # High-frequency BDSP multi-frame flipbooks across all move types
+        # =====================================================================
+        VfxTextureSpec(
+            key="fire_core",
+            category="fire",
+            bundle="effect_common",
+            unity_name="fxpt_2_fire003_m",
+            rect=(1024, 0, 1024, 128),
+            cols=8,
+            rows=1,
+        ),
+        VfxTextureSpec(
+            key="ember",
+            category="fire",
+            bundle="effect_common",
+            unity_name="fxpt_2_fire004_m",
+            rect=(1024, 128, 1024, 128),
+            cols=8,
+            rows=1,
+        ),
+        VfxTextureSpec(
+            key="explosion_burst",
+            category="fire",
+            bundle="effect_common",
+            unity_name="fxpt_2_bom002_m",
+            rect=(1024, 256, 1024, 128),
+            cols=8,
+            rows=1,
+        ),
+        VfxTextureSpec(
+            key="electric_spark",
+            category="electric",
+            bundle="effect_common",
+            unity_name="fxpt_2_thunder004_m",
+            rect=(1024, 384, 1024, 128),
+            cols=8,
+            rows=1,
+        ),
+        VfxTextureSpec(
+            key="electric_arc",
+            category="electric",
+            bundle="effect_common",
+            unity_name="fxpt_2_thunder010_m",
+            rect=(1024, 512, 1024, 128),
+            cols=8,
+            rows=1,
+        ),
+        VfxTextureSpec(
+            key="water_spray",
+            category="water",
+            bundle="effect_common",
+            unity_name="fxpt_2_water009_m",
+            rect=(1024, 640, 1024, 128),
+            cols=8,
+            rows=1,
+        ),
+        VfxTextureSpec(
+            key="ring_ripple",
+            category="psychic",
+            bundle="effect_common",
+            unity_name="fxpt_2_ring007_m",
+            rect=(1024, 768, 1024, 128),
+            cols=8,
+            rows=1,
+        ),
+        VfxTextureSpec(
+            key="smoke_billow",
+            category="smoke",
+            bundle="effect_common",
+            unity_name="fxpt_2_smoke002_m",
+            rect=(1024, 896, 1024, 64),
+            cols=16,
+            rows=1,
+        ),
+        VfxTextureSpec(
+            key="smoke_puff",
+            category="smoke",
+            bundle="effect_common",
+            unity_name="fxpt_2_smoke003_m",
+            rect=(1024, 960, 512, 64),
+            cols=8,
+            rows=1,
+        ),
+        VfxTextureSpec(
+            key="poison_drop",
+            category="poison",
+            bundle="effect/prefab/battle/ew092_df_ca_hit001_st",
+            unity_name="fxpt_2_bubble003_m",
+            rect=(1536, 960, 512, 64),
+            cols=8,
+            rows=1,
+        ),
+        # =====================================================================
+        # Bottom-Left Quadrant (x=0..1024, y=1024..2048)
+        # Slashes, debris, cracks, speed lines, glow orbs, elemental singles
+        # =====================================================================
+        VfxTextureSpec(
+            key="claw_slash",
+            category="contact",
+            bundle="effect/prefab/battle/ew143_1_df_hitmark01",
+            unity_name="fxpt_2_hit012_m",
+            rect=(0, 1024, 512, 128),
+            cols=4,
+            rows=1,
+        ),
+        VfxTextureSpec(
+            key="impact_burst",
+            category="contact",
+            bundle="effect_common",
+            unity_name="fxpt_2_hit004_m",
+            rect=(512, 1024, 512, 128),
+            cols=4,
+            rows=1,
+        ),
+        VfxTextureSpec(
+            key="feather",
+            category="flying",
+            bundle="effect_common",
+            unity_name="fxpt_2_object006_m",
+            rect=(0, 1152, 512, 128),
+            cols=4,
+            rows=1,
+        ),
+        VfxTextureSpec(
+            key="rock_chunk",
+            category="rock",
+            bundle="effect_common",
+            unity_name="fxpt_2_object003_m",
+            rect=(512, 1152, 512, 128),
+            cols=4,
+            rows=1,
+        ),
+        VfxTextureSpec(
+            key="ground_crack",
+            category="rock",
+            bundle="effect_common",
+            unity_name="fxpt_2_break201_a",
+            rect=(0, 1280, 512, 64),
+            cols=8,
+            rows=1,
+        ),
+        VfxTextureSpec(
+            key="dust_burst",
+            category="rock",
+            bundle="effect_common",
+            unity_name="fxpt_2_dust701_o",
+            rect=(512, 1280, 512, 64),
+            cols=8,
+            rows=1,
+        ),
+        VfxTextureSpec(
+            key="ground_dust",
+            category="rock",
+            bundle="effect_common",
+            unity_name="fxpt_2_dast001_m",
+            rect=(0, 1344, 256, 64),
+            cols=4,
+            rows=1,
+        ),
+        VfxTextureSpec(
+            key="slash_arc",
+            category="contact",
+            bundle="effect_common",
+            unity_name="fxpt_0_slash602_u",
+            rect=(256, 1344, 256, 64),
+            cols=1,
+            rows=1,
+        ),
+        VfxTextureSpec(
+            key="water_ring",
+            category="water",
+            bundle="effect_common",
+            unity_name="fxpt_2_water013_m",
+            rect=(512, 1344, 512, 64),
+            cols=8,
+            rows=1,
+        ),
+        VfxTextureSpec(
+            key="speed_line",
+            category="contact",
+            bundle="effect_common",
+            unity_name="fxpt_2_line004_m",
+            rect=(0, 1408, 512, 256),
+            cols=8,
+            rows=1,
+        ),
+        VfxTextureSpec(
+            key="glow_orb",
+            category="energy",
+            bundle="effect_common",
+            unity_name="fxpt_1_circle004_m",
+            rect=(512, 1408, 256, 256),
+            cols=1,
+            rows=1,
+            mirror_mode="quad_br",
+        ),
+        VfxTextureSpec(
+            key="beam_core",
+            category="energy",
+            bundle="effect_common",
+            unity_name="fxpt_3_flow016_m",
+            rect=(768, 1408, 256, 256),
+            cols=1,
+            rows=1,
+            soft_edge=True,
+        ),
+        VfxTextureSpec(
+            key="shock_ring",
+            category="energy",
+            bundle="effect_common",
+            unity_name="fxpt_1_ring009_m",
+            rect=(0, 1664, 256, 256),
+            cols=1,
+            rows=1,
+            mirror_mode="quad_br",
+        ),
+        VfxTextureSpec(
+            key="dark_aura",
+            category="shadow",
+            bundle="effect_common",
+            unity_name="fxpt_0_aura201_a",
+            rect=(256, 1664, 256, 256),
+            cols=1,
+            rows=1,
+        ),
+        VfxTextureSpec(
+            key="ice_shard",
+            category="ice",
+            bundle="effect_common",
+            unity_name="fxpt_3_ice201_a",
+            rect=(512, 1664, 256, 256),
+            cols=1,
+            rows=1,
+            soft_edge=True,
+        ),
+        VfxTextureSpec(
+            key="wind_gust",
+            category="flying",
+            bundle="effect_common",
+            unity_name="fxpt_0_wind005_m",
+            rect=(768, 1664, 128, 256),
+            cols=1,
+            rows=1,
+        ),
+        VfxTextureSpec(
+            key="leaf",
+            category="grass",
+            bundle="effect/prefab/battle/ew075_bullet",
+            unity_name="fxpt_0_object001_m",
+            rect=(896, 1664, 128, 256),
+            cols=1,
+            rows=1,
+        ),
+        VfxTextureSpec(
+            key="spark_dot",
+            category="energy",
+            bundle="effect_common",
+            unity_name="fxpt_1_circle001_m",
+            rect=(0, 1920, 128, 128),
+            cols=1,
+            rows=1,
+            mirror_mode="quad_br",
+        ),
+        VfxTextureSpec(
+            key="glow_halo",
+            category="energy",
+            bundle="effect_common",
+            unity_name="fxpt_1_circle005_m",
+            rect=(128, 1920, 128, 128),
+            cols=1,
+            rows=1,
+            mirror_mode="quad_br",
+        ),
+        VfxTextureSpec(
+            key="impact_star",
+            category="contact",
+            bundle="effect_common",
+            unity_name="fxpt_1_flash001_m",
+            rect=(256, 1920, 128, 128),
+            cols=1,
+            rows=1,
+            mirror_mode="quad_br",
+        ),
+        VfxTextureSpec(
+            key="steel_gleam",
+            category="steel",
+            bundle="effect_common",
+            unity_name="fxpt_0_flash001_m",
+            rect=(384, 1920, 128, 128),
+            cols=1,
+            rows=1,
+        ),
+        VfxTextureSpec(
+            key="fairy_star",
+            category="fairy",
+            bundle="effect_common",
+            unity_name="fxpt_0_mark004_m",
+            rect=(512, 1920, 128, 128),
+            cols=1,
+            rows=1,
+        ),
+        VfxTextureSpec(
+            key="energy_ring",
+            category="energy",
+            bundle="effect_common",
+            unity_name="fxpt_1_ring010_m",
+            rect=(640, 1920, 128, 128),
+            cols=1,
+            rows=1,
+            mirror_mode="quad_br",
+        ),
+        VfxTextureSpec(
+            key="smoke",
+            category="smoke",
+            bundle="effect_common",
+            unity_name="fxpt_0_smoke002_m",
+            rect=(768, 1920, 128, 128),
+            cols=1,
+            rows=1,
+        ),
+        VfxTextureSpec(
+            key="bubble",
+            category="water",
+            bundle="effect_common",
+            unity_name="fxpt_0_bubble201_a",
+            rect=(896, 1920, 128, 128),
+            cols=1,
+            rows=1,
+        ),
+        # =====================================================================
+        # Bottom-Right Quadrant (x=1024..2048, y=1024..2048)
+        # Elemental signatures (grass petal, water drop, dragon, ghost, fighting, bug)
+        # =====================================================================
+        VfxTextureSpec(
+            key="petal",
+            category="grass",
+            bundle="effect/prefab/battle/ew348_df_mark01",
+            unity_name="fxpt_0_object203_a",
+            rect=(1024, 1024, 128, 256),
+            cols=1,
+            rows=1,
+        ),
+        VfxTextureSpec(
+            key="water_drop",
+            category="water",
+            bundle="effect_common",
+            unity_name="fxpt_0_water001_m",
+            rect=(1152, 1024, 128, 256),
+            cols=1,
+            rows=1,
+            mirror_mode="horiz_r",
+        ),
+        VfxTextureSpec(
+            key="dragon_energy",
+            category="dragon",
+            bundle="effect_common",
+            unity_name="fxpt_3_flow015_m",
+            rect=(1280, 1024, 256, 256),
+            cols=1,
+            rows=1,
+            soft_edge=True,
+        ),
+        VfxTextureSpec(
+            key="ghost_wisp",
+            category="shadow",
+            bundle="effect_common",
+            unity_name="fxpt_3_cloud002_m",
+            rect=(1536, 1024, 256, 256),
+            cols=1,
+            rows=1,
+            soft_edge=True,
+        ),
+        VfxTextureSpec(
+            key="paw_hit",
+            category="contact",
+            bundle="effect_common",
+            unity_name="fxpt_2_mark001_m",
+            rect=(1280, 1280, 512, 128),
+            cols=4,
+            rows=1,
+        ),
+        VfxTextureSpec(
+            key="bug_silk",
+            category="bug",
+            bundle="effect_common",
+            unity_name="fxpt_0_line701_o",
+            rect=(1024, 1280, 256, 256),
+            cols=1,
+            rows=1,
+        ),
     ]
 
 
@@ -329,6 +725,48 @@ def load_bundle_textures(effects_root: str, specs: list[VfxTextureSpec]) -> dict
     return resolved
 
 
+def preprocess_sprite(src: Image.Image, mirror_mode: str, soft_edge: bool) -> Image.Image:
+    """Unfold Unity Mirror-wrap quarter/half particle textures and feather tiling edges."""
+    img = src
+    if mirror_mode == "quad_br":
+        # Unity fxpt_1_* stores the top-left quadrant with symmetry center at bottom-right (w-1, h-1).
+        w, h = img.width, img.height
+        out = Image.new("RGBA", (w * 2, h * 2), (0, 0, 0, 0))
+        fx = img.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+        fy = img.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+        fxy = fx.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+        out.paste(img, (0, 0))
+        out.paste(fx, (w, 0))
+        out.paste(fy, (0, h))
+        out.paste(fxy, (w, h))
+        img = out
+    elif mirror_mode == "horiz_r":
+        # Symmetry axis on right edge (w-1).
+        w, h = img.width, img.height
+        out = Image.new("RGBA", (w * 2, h), (0, 0, 0, 0))
+        fx = img.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+        out.paste(img, (0, 0))
+        out.paste(fx, (w, 0))
+        img = out
+
+    if soft_edge:
+        # Smooth radial vignette for full-bleed tiling fxpt_3_* textures on billboard quads
+        import numpy as np
+        arr = np.array(img, dtype=np.float32)
+        h, w = arr.shape[:2]
+        yy, xx = np.mgrid[0:h, 0:w]
+        nx = (xx + 0.5) / w * 2.0 - 1.0
+        ny = (yy + 0.5) / h * 2.0 - 1.0
+        r = np.sqrt(nx * nx + ny * ny)
+        # Keep inner 0..0.55 full strength, smoothstep to 0 at r=0.98
+        t = np.clip((r - 0.52) / 0.46, 0.0, 1.0)
+        mask = 1.0 - (t * t * (3.0 - 2.0 * t))
+        arr[:, :, 3] = np.clip(arr[:, :, 3] * mask, 0.0, 255.0)
+        img = Image.fromarray(arr.astype(np.uint8), mode="RGBA")
+
+    return img
+
+
 def resize_flipbook_clean(src: Image.Image, dst_w: int, dst_h: int, cols: int, rows: int) -> Image.Image:
     """Resize flipbook per-frame so adjacent frames never bleed across cell boundaries."""
     if src.width == dst_w and src.height == dst_h:
@@ -384,6 +822,16 @@ def make_contact_preview(atlas: Image.Image, specs: list[VfxTextureSpec], out_pa
         "electric": (255, 240, 64),
         "psychic": (255, 110, 210),
         "shadow": (176, 130, 255),
+        "grass": (96, 232, 112),
+        "rock": (212, 168, 108),
+        "poison": (196, 92, 238),
+        "bug": (172, 216, 68),
+        "steel": (196, 214, 232),
+        "dragon": (128, 112, 255),
+        "flying": (164, 220, 255),
+        "fairy": (255, 152, 218),
+        "smoke": (182, 190, 204),
+        "energy": (255, 210, 130),
     }
 
     for sp in specs:
@@ -422,8 +870,9 @@ def extract_vfx_atlas(romfs_cache: str, out_dir: str, contact_sheet: str | None 
 
     for sp in specs:
         src_img, src_bundle = resolved[sp.key]
+        pre_img = preprocess_sprite(src_img, sp.mirror_mode, sp.soft_edge)
         x, y, w, h = sp.rect
-        tile = resize_flipbook_clean(src_img, w, h, sp.cols, sp.rows)
+        tile = resize_flipbook_clean(pre_img, w, h, sp.cols, sp.rows)
         atlas.paste(tile, (x, y))
         entries[sp.key] = {
             "x": x,

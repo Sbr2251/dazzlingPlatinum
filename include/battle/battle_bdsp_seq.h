@@ -23,4 +23,12 @@ BOOL BattleBdspSeq_SampleShaderTint(int battler, float outColor[3], float *outAm
 void BattleBdspSeq_NotifyFaint(int battler);
 float BattleBdspSeq_GetDefenderCutTime(u16 moveId);
 
+// Wave 9: Populate frame->shuriken[0..7] with active BDSP Unity Shuriken move VFX timelines.
+int BattleBdspSeq_FillShuriken(int moveId, float elapsed, int atkBattler, int defBattler,
+                               const float atkPos[3], const float defPos[3],
+                               SIM_Battle3DFrame *frame);
+BOOL BattleBdspSeq_MoveHasParticles(u16 moveId);
+BOOL BattleBdspSeq_HasActiveShuriken(void);
+BOOL BattleBdspSeq_CurrentMoveHasParticles(void);
+
 #endif // POKEPLATINUM_BATTLE_BDSP_SEQ_H

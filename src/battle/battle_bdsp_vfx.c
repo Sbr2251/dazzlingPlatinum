@@ -503,56 +503,68 @@ static void ProcessAttack(BattleSystem *battleSys, const SIM_Battle3DFrame *fram
         abs->lungeVec[1] = 0.0f;
         abs->lungeVec[2] = (defB->worldZ - atkB->worldZ) * BDSP_LUNGE_FRAC;
 
-        // Attacker rush speed-lines + ground dust puff (moveType >= 100 signals BDSP contact VFX).
-        SpawnVfx(SIM_BATTLE3D_VFX_PROJECTILE, 100 + moveType, defender, -1, 0.0f,
-                 0.02f, 0.42f, footSrc, dst, color, 1.15f);
-        // Cartoon starburst hit-mark timed to lunge arrival at the defender.
-        SpawnVfx(SIM_BATTLE3D_VFX_IMPACT, 100 + moveType, defender, -1, 0.0f,
-                 0.22f, 0.46f, src, dst, color, 1.18f);
+        // Wave 9: When real BDSP Shuriken particles drive this move, let them lead without double-VFX clutter.
+        if (!BattleBdspSeq_MoveHasParticles(pa->move)) {
+            // Attacker rush speed-lines + ground dust puff (moveType >= 100 signals BDSP contact VFX).
+            SpawnVfx(SIM_BATTLE3D_VFX_PROJECTILE, 100 + moveType, defender, -1, 0.0f,
+                     0.02f, 0.42f, footSrc, dst, color, 1.15f);
+            // Cartoon starburst hit-mark timed to lunge arrival at the defender.
+            SpawnVfx(SIM_BATTLE3D_VFX_IMPACT, 100 + moveType, defender, -1, 0.0f,
+                     0.22f, 0.46f, src, dst, color, 1.18f);
+        }
     } else if (pa->moveClass == CLASS_PHYSICAL
                && (pa->moveRange == RANGE_ALL_ADJACENT || pa->moveRange == RANGE_ADJACENT_OPPONENTS)) {
         // Non-contact spread physical moves (Earthquake, Rock Slide): impact bursts on targets, no lunge.
-        int j;
-        BOOL spawnedAny = FALSE;
-        for (j = 0; j < maxBattlers; j++) {
-            if (j == attacker || !frame->battlers[j].visible) {
-                continue;
+        if (!BattleBdspSeq_MoveHasParticles(pa->move)) {
+            int j;
+            BOOL spawnedAny = FALSE;
+            for (j = 0; j < maxBattlers; j++) {
+                if (j == attacker || !frame->battlers[j].visible) {
+                    continue;
+                }
+                if (pa->moveRange == RANGE_ADJACENT_OPPONENTS
+                    && frame->battlers[j].isPlayer == atkB->isPlayer) {
+                    continue;
+                }
+                float tpos[3] = {
+                    frame->battlers[j].worldX,
+                    frame->battlers[j].worldY + 0.80f,
+                    frame->battlers[j].worldZ
+                };
+                SpawnVfx(SIM_BATTLE3D_VFX_IMPACT, moveType, j, -1, 0.0f,
+                         0.18f, 0.48f, tpos, tpos, color, 1.25f);
+                spawnedAny = TRUE;
             }
-            if (pa->moveRange == RANGE_ADJACENT_OPPONENTS
-                && frame->battlers[j].isPlayer == atkB->isPlayer) {
-                continue;
+            if (!spawnedAny) {
+                SpawnVfx(SIM_BATTLE3D_VFX_IMPACT, moveType, defender, -1, 0.0f,
+                         0.18f, 0.48f, dst, dst, color, 1.25f);
             }
-            float tpos[3] = {
-                frame->battlers[j].worldX,
-                frame->battlers[j].worldY + 0.80f,
-                frame->battlers[j].worldZ
-            };
-            SpawnVfx(SIM_BATTLE3D_VFX_IMPACT, moveType, j, -1, 0.0f,
-                     0.18f, 0.48f, tpos, tpos, color, 1.25f);
-            spawnedAny = TRUE;
-        }
-        if (!spawnedAny) {
-            SpawnVfx(SIM_BATTLE3D_VFX_IMPACT, moveType, defender, -1, 0.0f,
-                     0.18f, 0.48f, dst, dst, color, 1.25f);
         }
     } else if (pa->moveClass == CLASS_PHYSICAL) {
         // Non-contact targeted physical moves (Bullet Seed, Rock Blast, Stone Edge):
         // crisp discrete 0.42s projectile (negative scale signals discrete orb mode) + arrival impact.
-        SpawnVfx(SIM_BATTLE3D_VFX_PROJECTILE, moveType, defender, -1, 0.0f,
-                 0.02f, 0.42f, src, dst, color, -1.05f);
-        SpawnVfx(SIM_BATTLE3D_VFX_IMPACT, moveType, defender, -1, 0.0f,
-                 0.40f, 0.42f, src, dst, color, 1.18f);
+        if (!BattleBdspSeq_MoveHasParticles(pa->move)) {
+            SpawnVfx(SIM_BATTLE3D_VFX_PROJECTILE, moveType, defender, -1, 0.0f,
+                     0.02f, 0.42f, src, dst, color, -1.05f);
+            SpawnVfx(SIM_BATTLE3D_VFX_IMPACT, moveType, defender, -1, 0.0f,
+                     0.40f, 0.42f, src, dst, color, 1.18f);
+        }
     } else if (pa->moveClass == CLASS_SPECIAL) {
         // Special moves (Flamethrower, Ice Beam, Hydro Pump, Thunderbolt):
-        // align projectile + impact burst with BDSP sequence defender cut time when available,
-        // falling back cleanly to the tuned 2-shot timings (1.05s cut / 1.90s torrent).
-        float seqCut = BattleBdspSeq_GetDefenderCutTime(pa->move);
-        float impactDelay = (seqCut > 0.35f && seqCut < 2.20f) ? seqCut : 1.05f;
-        float projDur = (seqCut > 0.35f && seqCut < 2.20f) ? (seqCut + 0.90f) : 1.90f;
-        SpawnVfx(SIM_BATTLE3D_VFX_PROJECTILE, moveType, defender, -1, 0.0f,
-                 0.12f, projDur, src, dst, color, 1.15f);
-        SpawnVfx(SIM_BATTLE3D_VFX_IMPACT, moveType, defender, -1, 0.0f,
-                 impactDelay, 0.90f, src, dst, color, 1.25f);
+        // Preserve Flamethrower's signature stream 100% intact; for other moves with real BDSP
+        // Shuriken particles, let Shuriken lead cleanly without duplicate generic beams/impacts.
+        BOOL hasSeqParticles = BattleBdspSeq_MoveHasParticles(pa->move);
+        if (!hasSeqParticles || pa->move == MOVE_FLAMETHROWER) {
+            float seqCut = BattleBdspSeq_GetDefenderCutTime(pa->move);
+            float impactDelay = (seqCut > 0.35f && seqCut < 2.20f) ? seqCut : 1.05f;
+            float projDur = (seqCut > 0.35f && seqCut < 2.20f) ? (seqCut + 0.90f) : 1.90f;
+            SpawnVfx(SIM_BATTLE3D_VFX_PROJECTILE, moveType, defender, -1, 0.0f,
+                     0.12f, projDur, src, dst, color, 1.15f);
+            if (!hasSeqParticles) {
+                SpawnVfx(SIM_BATTLE3D_VFX_IMPACT, moveType, defender, -1, 0.0f,
+                         impactDelay, 0.90f, src, dst, color, 1.25f);
+            }
+        }
     } else {
         // CLASS_STATUS: rising aura rings on self/ally recipient or falling rings on opponent.
         BOOL sameSide = (defB->isPlayer == atkB->isPlayer);
@@ -619,8 +631,10 @@ static void ProcessHit(const SIM_Battle3DFrame *frame, int maxBattlers, int defe
         bs->lungeVec[2] = dz * BDSP_KNOCK_DIST;
     }
 
-    // Ensure multi-hit or delayed hits also get a crisp impact flash if no recent impact played.
-    if (defB->visible && !HasRecentImpactForBattler(defender)) {
+    // Ensure multi-hit or delayed hits also get a crisp impact flash if no recent impact played
+    // and no real BDSP Shuriken sequence is already driving the move VFX.
+    if (defB->visible && !HasRecentImpactForBattler(defender)
+        && !BattleBdspSeq_HasActiveShuriken() && !BattleBdspSeq_CurrentMoveHasParticles()) {
         float color[3];
         float pos[3] = { defB->worldX, defB->worldY + 0.80f, defB->worldZ };
         int mt = bs->lastMoveContact ? (100 + bs->lastMoveType) : bs->lastMoveType;

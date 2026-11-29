@@ -18064,10 +18064,10 @@ index 0000000..5f952c6
 +} // namespace SIM::Render
 diff --git a/libraries/sim/src/render_gpu/fx_battle3d.cpp b/libraries/sim/src/render_gpu/fx_battle3d.cpp
 new file mode 100644
-index 0000000..486d365
+index 0000000..d635b0c
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/fx_battle3d.cpp
-@@ -0,0 +1,4287 @@
+@@ -0,0 +1,4320 @@
 +#include "fx_battle3d.hpp"
 +#include "fx_battle3d_vfx.hpp"
 +#include "fx_battle3d_env.hpp"
@@ -22128,16 +22128,49 @@ index 0000000..486d365
 +
 +  // Pass 4: 3D additive Poke Ball open / materialization light-burst VFX.
 +  RenderBurstVfx(device, frame, worldVp, colorFormat, hasDepth, viewProj);
-+  float battlerMouthPos[SIM_BATTLE3D_MAX_BATTLERS][3] = {};
-+  bool battlerHasMouth[SIM_BATTLE3D_MAX_BATTLERS] = {};
++  Battle3DBattlerSockets battlerSockets[SIM_BATTLE3D_MAX_BATTLERS] = {};
 +  for (int i = 0; i < SIM_BATTLE3D_MAX_BATTLERS; i++) {
-+    battlerHasMouth[i] = mLatchedBattlers[i].hasMouthPos;
-+    if (battlerHasMouth[i]) {
-+      std::memcpy(battlerMouthPos[i], mLatchedBattlers[i].mouthWorldPos, sizeof(battlerMouthPos[i]));
++    const auto &b = mLatched.battlers[i];
++    if (!b.visible) continue;
++    auto &sk = battlerSockets[i];
++    sk.valid = true;
++    const float fx = b.worldX + b.lungeOffset[0];
++    const float fy = b.worldY + b.lungeOffset[1];
++    const float fz = b.worldZ + b.lungeOffset[2];
++    sk.feetPos[0] = fx;
++    sk.feetPos[1] = fy;
++    sk.feetPos[2] = fz;
++
++    float h = 1.25f;
++    float centerY = fy + 0.72f;
++    if (mLatchedBattlers[i].model && mLatchedBattlers[i].model->valid) {
++      const float sc = (b.modelScale > 0.05f) ? b.modelScale : 1.0f;
++      const float minY = mLatchedBattlers[i].model->bboxMin[1] * sc;
++      const float maxY = mLatchedBattlers[i].model->bboxMax[1] * sc;
++      if (maxY > minY + 0.05f) {
++        h = std::clamp(maxY - minY, 0.35f, 3.80f);
++        centerY = fy + std::clamp(0.50f * (minY + maxY), 0.25f, 2.20f);
++      }
++    }
++    sk.height = h;
++    sk.centerPos[0] = fx;
++    sk.centerPos[1] = centerY;
++    sk.centerPos[2] = fz;
++
++    sk.hasMouth = mLatchedBattlers[i].hasMouthPos;
++    if (sk.hasMouth) {
++      std::memcpy(sk.mouthPos, mLatchedBattlers[i].mouthWorldPos, sizeof(sk.mouthPos));
++    } else {
++      const float yawRad = b.yawDeg * (3.14159265f / 180.0f);
++      const float fwdX = std::sin(yawRad);
++      const float fwdZ = std::cos(yawRad);
++      sk.mouthPos[0] = fx + fwdX * 0.28f;
++      sk.mouthPos[1] = fy + h * 0.68f;
++      sk.mouthPos[2] = fz + fwdZ * 0.28f;
 +    }
 +  }
 +  RenderBattle3DVfx(device, frame, worldVp, colorFormat, hasDepth, viewProj, mLatched,
-+                    battlerMouthPos, battlerHasMouth);
++                    battlerSockets);
 +  RenderBattle3DEnvFx(device, frame, worldVp, colorFormat, hasDepth, viewProj, mLatched);
 +
 +  // Restore original Scene3D viewport (min_depth=0, max_depth=1) for DS sprites & SPL particles.
@@ -25766,10 +25799,10 @@ index 0000000..58212e1
 +} // namespace SIM::Render
 diff --git a/libraries/sim/src/render_gpu/fx_battle3d_vfx.cpp b/libraries/sim/src/render_gpu/fx_battle3d_vfx.cpp
 new file mode 100644
-index 0000000..e84ec7b
+index 0000000..4c8ad97
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/fx_battle3d_vfx.cpp
-@@ -0,0 +1,1895 @@
+@@ -0,0 +1,2750 @@
 +#include "fx_battle3d_vfx.hpp"
 +
 +#include "generated/battle3d_vfx_shaders.h"
@@ -25785,18 +25818,24 @@ index 0000000..e84ec7b
 +#include <cstring>
 +#include <new>
 +#include <string>
++#include <unordered_map>
 +#include <unistd.h>
++#include <vector>
 +
 +namespace SIM::Render {
 +namespace {
 +
 +using namespace SIM::Gpu;
 +using VfxSlot = SIM_Battle3DFrame::SIM_Battle3DVfx;
++using ShurikenSlot = SIM_Battle3DFrame::SIM_Battle3DShuriken;
 +
 +constexpr float kPi = 3.14159265358979323846f;
 +constexpr float kTwoPi = 6.28318530717958647692f;
-+constexpr std::uint32_t kMaxAddVerts = 2560;
-+constexpr std::uint32_t kMaxAlphaVerts = 1920;
++constexpr std::uint32_t kMaxAlphaQuads = 1408;
++constexpr std::uint32_t kMaxAddQuads = 2048;
++constexpr std::uint32_t kMaxAddVerts = kMaxAddQuads * 6u;
++constexpr std::uint32_t kMaxAlphaVerts = kMaxAlphaQuads * 6u;
++constexpr int kMaxVfxSprites = 192;
 +
 +struct VfxVertUniforms {
 +  float viewProj[16];
@@ -25850,14 +25889,45 @@ index 0000000..e84ec7b
 +  int rows;
 +};
 +
++struct ShurikenEmitter {
++  float delay = 0.0f;
++  float dur = 0.60f;
++  float life = 0.40f;
++  float sz0 = 0.50f;
++  float sz1 = 0.50f;
++  float spd = 1.0f;
++  float rate = 0.0f;
++  int burst = 0;
++  int shape = 4; // Unity ParticleSystemShapeType (0=Sphere, 2=Hemisphere, 4=Cone, 5=Box, 10=Circle)
++  float rad = 0.20f;
++  float angle = 25.0f;
++  float c0[4] = {1.0f, 1.0f, 1.0f, 1.0f};
++  float c1[4] = {1.0f, 1.0f, 1.0f, 0.0f};
++  int add = 1;     // 1 = additive, 0 = alpha
++  int stretch = 0; // 1 = velocity-stretched billboard, 0 = camera billboard
++  int spriteIdx = -1;
++  int cols = 1;
++  int rows = 1;
++  float off[3] = {0.0f, 0.0f, 0.0f};
++  std::uint8_t styleKind = 0; // 0 = elemental/textured (12), 1 = warm fire (10), 2 = cel smoke/dust (11)
++};
++
++struct ShurikenPrefab {
++  std::vector<ShurikenEmitter> emitters;
++};
++
 +struct VfxAtlasState {
 +  SDL_GPUDevice *ownerHandle = nullptr;
 +  bool probed = false;
++  bool prefabsProbed = false;
 +  bool hasAtlas = false;
 +  bool dummyReady = false;
 +  float invW = 1.0f / 1024.0f;
 +  float invH = 1.0f / 1024.0f;
-+  VfxSpriteRect sprites[kSprCount] = {};
++  int spriteCount = kSprCount;
++  VfxSpriteRect sprites[kMaxVfxSprites] = {};
++  std::unordered_map<std::string, int> spriteByName;
++  std::unordered_map<std::string, ShurikenPrefab> prefabs;
 +
 +  alignas(Texture) unsigned char atlasStorage[sizeof(Texture)] = {};
 +  alignas(Texture) unsigned char dummyStorage[sizeof(Texture)] = {};
@@ -25868,31 +25938,34 @@ index 0000000..e84ec7b
 +  Texture *DummyTex() { return dummyConstructed ? std::launder(reinterpret_cast<Texture *>(dummyStorage)) : nullptr; }
 +
 +  void InitCanonicalRects() {
-+    auto setR = [&](VfxSpriteId id, float x, float y, float w, float h, int cols, int rows) {
++    spriteCount = kSprCount;
++    spriteByName.clear();
++    auto setR = [&](VfxSpriteId id, const char *name, float x, float y, float w, float h, int cols, int rows) {
 +      sprites[id] = {x / 1024.0f, y / 1024.0f, (x + w) / 1024.0f, (y + h) / 1024.0f, cols, rows};
++      spriteByName[name] = static_cast<int>(id);
 +    };
-+    setR(kSprFireFlipbook,      0,   0,  512, 128,  4, 1);
-+    setR(kSprContactDust,     512,   0,  512, 128,  4, 1);
-+    setR(kSprContactHitmark,    0, 128,  512, 128,  4, 1);
-+    setR(kSprContactSpeedlines, 512, 128, 512, 128, 4, 1);
-+    setR(kSprFireMain,          0, 256, 1024, 128,  8, 1);
-+    setR(kSprWaterHit,          0, 384,  512, 128,  4, 1);
-+    setR(kSprIceBurst,        512, 384,  512,  64,  8, 1);
-+    setR(kSprWaterSplash,     512, 448,  512,  64,  8, 1);
-+    setR(kSprSmokeFlipbook,     0, 512,  256, 128,  2, 1);
-+    setR(kSprContactShock,    256, 512,  128, 128,  1, 1);
-+    setR(kSprBallTrail,       384, 512,  128, 128,  1, 1);
-+    setR(kSprIceCrystal,      512, 512,  128, 128,  1, 1);
-+    setR(kSprElectricFlash,   640, 512,  128, 128,  1, 1);
-+    setR(kSprPsychicRing,     768, 512,  128, 128,  1, 1);
-+    setR(kSprShadowFlash,     896, 512,  128, 128,  1, 1);
-+    setR(kSprShadowWisp,        0, 640, 1024,  64, 16, 1);
-+    setR(kSprWaterBubble,       0, 704,  512,  64,  8, 1);
-+    setR(kSprContactSlash,    512, 704,  512,  64,  4, 1);
-+    setR(kSprElectricBolt,      0, 768,  128, 256,  2, 1);
-+    setR(kSprPsychicWave,     128, 768,  512, 256,  8, 1);
-+    setR(kSprFireMask,        640, 768,  256, 256,  1, 1);
-+    setR(kSprImpactRing,      896, 896,  128, 128,  1, 1);
++    setR(kSprFireFlipbook,      "fire_flipbook",       0,   0,  512, 128,  4, 1);
++    setR(kSprContactDust,       "contact_dust",      512,   0,  512, 128,  4, 1);
++    setR(kSprContactHitmark,    "contact_hitmark",     0, 128,  512, 128,  4, 1);
++    setR(kSprContactSpeedlines, "contact_speedlines",512, 128,  512, 128,  4, 1);
++    setR(kSprFireMain,          "fire_main",           0, 256, 1024, 128,  8, 1);
++    setR(kSprWaterHit,          "water_hit",           0, 384,  512, 128,  4, 1);
++    setR(kSprIceBurst,          "ice_burst",         512, 384,  512,  64,  8, 1);
++    setR(kSprWaterSplash,       "water_splash",      512, 448,  512,  64,  8, 1);
++    setR(kSprSmokeFlipbook,     "smoke_flipbook",      0, 512,  256, 128,  2, 1);
++    setR(kSprContactShock,      "contact_shock",     256, 512,  128, 128,  1, 1);
++    setR(kSprBallTrail,         "ball_trail",        384, 512,  128, 128,  1, 1);
++    setR(kSprIceCrystal,        "ice_crystal",       512, 512,  128, 128,  1, 1);
++    setR(kSprElectricFlash,     "electric_flash",    640, 512,  128, 128,  1, 1);
++    setR(kSprPsychicRing,       "psychic_ring",      768, 512,  128, 128,  1, 1);
++    setR(kSprShadowFlash,       "shadow_flash",      896, 512,  128, 128,  1, 1);
++    setR(kSprShadowWisp,        "shadow_wisp",         0, 640, 1024,  64, 16, 1);
++    setR(kSprWaterBubble,       "water_bubble",        0, 704,  512,  64,  8, 1);
++    setR(kSprContactSlash,      "contact_slash",     512, 704,  512,  64,  4, 1);
++    setR(kSprElectricBolt,      "electric_bolt",       0, 768,  128, 256,  2, 1);
++    setR(kSprPsychicWave,       "psychic_wave",      128, 768,  512, 256,  8, 1);
++    setR(kSprFireMask,          "fire_mask",         640, 768,  256, 256,  1, 1);
++    setR(kSprImpactRing,        "impact_ring",       896, 896,  128, 128,  1, 1);
 +  }
 +
 +  void ResetForNewDevice(SDL_GPUDevice *newHandle, bool releaseLive) {
@@ -25911,6 +25984,8 @@ index 0000000..e84ec7b
 +    hasAtlas = false;
 +    dummyReady = false;
 +    probed = false;
++    prefabsProbed = false;
++    prefabs.clear();
 +    ownerHandle = newHandle;
 +  }
 +
@@ -25941,7 +26016,7 @@ index 0000000..e84ec7b
 +  return a + "/" + b;
 +}
 +
-+static std::string ResolveVfxDir() {
++static std::string ResolveVfxDirWithFile(const char *fileName) {
 +  const char *envDir = std::getenv("SIM_BDSP_ASSETS_DIR");
 +  const char *writableDir = SIM_Platform_WritableDir();
 +  const char *dataDir = SIM_Platform_DataDir();
@@ -25953,81 +26028,404 @@ index 0000000..e84ec7b
 +  for (const auto &root : candidates) {
 +    if (root.empty()) continue;
 +    std::string dir = JoinVfxPath(root, "vfx");
-+    std::string png = JoinVfxPath(dir, "vfx_atlas.png");
-+    if (::access(png.c_str(), R_OK) == 0) {
++    std::string path = JoinVfxPath(dir, fileName);
++    if (::access(path.c_str(), R_OK) == 0) {
 +      return dir;
 +    }
 +  }
 +  return "";
 +}
 +
-+static bool ExtractJsonIntField(const std::string &src, std::size_t objStart, std::size_t objEnd,
-+                                const char *key, int &outVal) {
-+  std::string pat = std::string("\"") + key + "\"";
-+  std::size_t k = src.find(pat, objStart);
-+  if (k == std::string::npos || k >= objEnd) return false;
-+  std::size_t colon = src.find(':', k + pat.size());
-+  if (colon == std::string::npos || colon >= objEnd) return false;
-+  char *endPtr = nullptr;
-+  long v = std::strtol(src.c_str() + colon + 1, &endPtr, 10);
-+  if (!endPtr || endPtr == src.c_str() + colon + 1) return false;
-+  outVal = static_cast<int>(v);
++static std::string ResolveVfxDir() {
++  return ResolveVfxDirWithFile("vfx_atlas.png");
++}
++
++// --- Compact zero-dependency depth-bounded JSON parser for manifest.json & waza_prefabs.json ---
++
++struct VfxJsonCur {
++  const char *p = nullptr;
++  const char *end = nullptr;
++};
++
++static inline void VJSkipWs(VfxJsonCur &c) {
++  while (c.p < c.end && (*c.p == ' ' || *c.p == '\t' || *c.p == '\r' || *c.p == '\n')) {
++    c.p++;
++  }
++}
++
++static inline bool VJConsume(VfxJsonCur &c, char ch) {
++  VJSkipWs(c);
++  if (c.p < c.end && *c.p == ch) {
++    c.p++;
++    return true;
++  }
++  return false;
++}
++
++static bool VJString(VfxJsonCur &c, std::string *out) {
++  VJSkipWs(c);
++  if (c.p >= c.end || *c.p != '"') return false;
++  c.p++;
++  if (out) out->clear();
++  while (c.p < c.end && *c.p != '"') {
++    char ch = *c.p++;
++    if (ch == '\\' && c.p < c.end) {
++      ch = *c.p++;
++    }
++    if (out && out->size() < 256) {
++      out->push_back(ch);
++    }
++  }
++  if (c.p >= c.end || *c.p != '"') return false;
++  c.p++;
++  return true;
++}
++
++static bool VJFloat(VfxJsonCur &c, float &out) {
++  VJSkipWs(c);
++  if (c.p >= c.end) return false;
++  char *next = nullptr;
++  float v = std::strtof(c.p, &next);
++  if (!next || next == c.p) return false;
++  c.p = next;
++  out = std::isfinite(v) ? v : 0.0f;
++  return true;
++}
++
++static bool VJInt(VfxJsonCur &c, int &out) {
++  float v = 0.0f;
++  if (!VJFloat(c, v)) return false;
++  out = static_cast<int>(std::lrintf(v));
++  return true;
++}
++
++static bool VJFloatArray(VfxJsonCur &c, float *out, int count) {
++  if (!VJConsume(c, '[')) return false;
++  for (int i = 0; i < count; i++) {
++    if (i > 0 && !VJConsume(c, ',')) return false;
++    if (!VJFloat(c, out[i])) return false;
++  }
++  return VJConsume(c, ']');
++}
++
++static bool VJSkipDepth(VfxJsonCur &c, int depth) {
++  if (depth > 32) return false;
++  VJSkipWs(c);
++  if (c.p >= c.end) return false;
++  if (*c.p == '"') return VJString(c, nullptr);
++  if (*c.p == '{') {
++    c.p++;
++    if (VJConsume(c, '}')) return true;
++    while (c.p < c.end) {
++      if (!VJString(c, nullptr) || !VJConsume(c, ':') || !VJSkipDepth(c, depth + 1)) return false;
++      if (VJConsume(c, ',')) continue;
++      return VJConsume(c, '}');
++    }
++    return false;
++  }
++  if (*c.p == '[') {
++    c.p++;
++    if (VJConsume(c, ']')) return true;
++    while (c.p < c.end) {
++      if (!VJSkipDepth(c, depth + 1)) return false;
++      if (VJConsume(c, ',')) continue;
++      return VJConsume(c, ']');
++    }
++    return false;
++  }
++  while (c.p < c.end && *c.p != ',' && *c.p != '}' && *c.p != ']' &&
++         *c.p != ' ' && *c.p != '\t' && *c.p != '\r' && *c.p != '\n') {
++    c.p++;
++  }
++  return true;
++}
++
++static bool VJReadTextFile(const std::string &path, std::size_t maxBytes, std::string &out) {
++  FILE *f = std::fopen(path.c_str(), "rb");
++  if (!f) return false;
++  if (std::fseek(f, 0, SEEK_END) != 0) {
++    std::fclose(f);
++    return false;
++  }
++  long sz = std::ftell(f);
++  if (sz <= 2 || static_cast<std::size_t>(sz) > maxBytes) {
++    std::fclose(f);
++    return false;
++  }
++  std::fseek(f, 0, SEEK_SET);
++  out.assign(static_cast<std::size_t>(sz), '\0');
++  if (std::fread(out.data(), 1, out.size(), f) != out.size()) {
++    std::fclose(f);
++    out.clear();
++    return false;
++  }
++  std::fclose(f);
 +  return true;
 +}
 +
 +static void TryParseVfxManifest(const std::string &manifestPath, float invW, float invH,
-+                                VfxSpriteRect sprites[kSprCount]) {
-+  FILE *f = std::fopen(manifestPath.c_str(), "rb");
-+  if (!f) return;
-+  if (std::fseek(f, 0, SEEK_END) != 0) {
-+    std::fclose(f);
-+    return;
-+  }
-+  long sz = std::ftell(f);
-+  if (sz <= 0 || sz > 256 * 1024) {
-+    std::fclose(f);
-+    return;
-+  }
-+  std::fseek(f, 0, SEEK_SET);
-+  std::string text(static_cast<std::size_t>(sz), '\0');
-+  if (std::fread(text.data(), 1, text.size(), f) != text.size()) {
-+    std::fclose(f);
-+    return;
-+  }
-+  std::fclose(f);
++                                VfxAtlasState &atlas) {
++  std::string text;
++  if (!VJReadTextFile(manifestPath, 1024u * 1024u, text)) return;
 +
-+  static const char *kNames[kSprCount] = {
-+      "fire_flipbook", "fire_main", "smoke_flipbook", "fire_mask",
-+      "contact_dust", "contact_hitmark", "contact_speedlines", "contact_slash",
-+      "contact_shock", "impact_ring", "ball_trail",
-+      "water_hit", "water_splash", "water_bubble",
-+      "ice_burst", "ice_crystal", "electric_bolt", "electric_flash",
-+      "psychic_ring", "psychic_wave", "shadow_wisp", "shadow_flash",
-+  };
++  VfxJsonCur cur{text.data(), text.data() + text.size()};
++  if (!VJConsume(cur, '{')) return;
++  if (VJConsume(cur, '}')) return;
 +
-+  for (int i = 0; i < kSprCount; i++) {
-+    std::string pat = std::string("\"") + kNames[i] + "\"";
-+    std::size_t pos = text.find(pat);
-+    if (pos == std::string::npos) continue;
-+    std::size_t braceOpen = text.find('{', pos + pat.size());
-+    if (braceOpen == std::string::npos) continue;
-+    std::size_t braceClose = text.find('}', braceOpen + 1);
-+    if (braceClose == std::string::npos) continue;
-+    int x = 0, y = 0, w = 0, h = 0, cols = 1, rows = 1;
-+    if (ExtractJsonIntField(text, braceOpen, braceClose, "x", x) &&
-+        ExtractJsonIntField(text, braceOpen, braceClose, "y", y) &&
-+        ExtractJsonIntField(text, braceOpen, braceClose, "w", w) &&
-+        ExtractJsonIntField(text, braceOpen, braceClose, "h", h) &&
-+        w > 0 && h > 0) {
-+      ExtractJsonIntField(text, braceOpen, braceClose, "cols", cols);
-+      ExtractJsonIntField(text, braceOpen, braceClose, "rows", rows);
-+      sprites[i].u0 = static_cast<float>(x) * invW;
-+      sprites[i].v0 = static_cast<float>(y) * invH;
-+      sprites[i].u1 = static_cast<float>(x + w) * invW;
-+      sprites[i].v1 = static_cast<float>(y + h) * invH;
-+      sprites[i].cols = std::max(1, cols);
-+      sprites[i].rows = std::max(1, rows);
++  std::string key;
++  while (cur.p < cur.end) {
++    if (!VJString(cur, &key) || !VJConsume(cur, ':')) return;
++    if (key == "sprites") {
++      if (!VJConsume(cur, '{')) return;
++      if (!VJConsume(cur, '}')) {
++        std::string sprName;
++        while (cur.p < cur.end) {
++          if (!VJString(cur, &sprName) || !VJConsume(cur, ':')) return;
++          if (!VJConsume(cur, '{')) return;
++          int x = 0, y = 0, w = 0, h = 0, cols = 1, rows = 1;
++          bool hasX = false, hasY = false, hasW = false, hasH = false;
++          if (!VJConsume(cur, '}')) {
++            std::string fkey;
++            while (cur.p < cur.end) {
++              if (!VJString(cur, &fkey) || !VJConsume(cur, ':')) return;
++              if (fkey == "x") { if (!VJInt(cur, x)) return; hasX = true; }
++              else if (fkey == "y") { if (!VJInt(cur, y)) return; hasY = true; }
++              else if (fkey == "w") { if (!VJInt(cur, w)) return; hasW = true; }
++              else if (fkey == "h") { if (!VJInt(cur, h)) return; hasH = true; }
++              else if (fkey == "cols") { if (!VJInt(cur, cols)) return; }
++              else if (fkey == "rows") { if (!VJInt(cur, rows)) return; }
++              else { if (!VJSkipDepth(cur, 1)) return; }
++              if (VJConsume(cur, ',')) continue;
++              if (!VJConsume(cur, '}')) return;
++              break;
++            }
++          }
++          if (hasX && hasY && hasW && hasH && w > 0 && h > 0 && !sprName.empty()) {
++            int idx = -1;
++            auto it = atlas.spriteByName.find(sprName);
++            if (it != atlas.spriteByName.end()) {
++              idx = it->second;
++            } else if (atlas.spriteCount < kMaxVfxSprites) {
++              idx = atlas.spriteCount++;
++              atlas.spriteByName[sprName] = idx;
++            }
++            if (idx >= 0 && idx < kMaxVfxSprites) {
++              atlas.sprites[idx].u0 = static_cast<float>(x) * invW;
++              atlas.sprites[idx].v0 = static_cast<float>(y) * invH;
++              atlas.sprites[idx].u1 = static_cast<float>(x + w) * invW;
++              atlas.sprites[idx].v1 = static_cast<float>(y + h) * invH;
++              atlas.sprites[idx].cols = std::clamp(cols, 1, 16);
++              atlas.sprites[idx].rows = std::clamp(rows, 1, 16);
++            }
++          }
++          if (VJConsume(cur, ',')) continue;
++          if (!VJConsume(cur, '}')) return;
++          break;
++        }
++      }
++    } else {
++      if (!VJSkipDepth(cur, 1)) return;
 +    }
++    if (VJConsume(cur, ',')) continue;
++    if (!VJConsume(cur, '}')) return;
++    break;
++  }
++}
++
++static bool StrContainsCI(const std::string &hay, const char *needle) {
++  if (!needle || needle[0] == '\0') return false;
++  std::size_t nlen = std::strlen(needle);
++  if (hay.size() < nlen) return false;
++  for (std::size_t i = 0; i + nlen <= hay.size(); i++) {
++    bool ok = true;
++    for (std::size_t j = 0; j < nlen; j++) {
++      char a = hay[i + j];
++      char b = needle[j];
++      if (a >= 'A' && a <= 'Z') a = static_cast<char>(a - 'A' + 'a');
++      if (b >= 'A' && b <= 'Z') b = static_cast<char>(b - 'A' + 'a');
++      if (a != b) { ok = false; break; }
++    }
++    if (ok) return true;
++  }
++  return false;
++}
++
++static int ResolveSpriteIndex(const VfxAtlasState &atlas, const std::string &name) {
++  if (!name.empty()) {
++    auto it = atlas.spriteByName.find(name);
++    if (it != atlas.spriteByName.end()) return it->second;
++    if (StrContainsCI(name, "fire") || StrContainsCI(name, "flame") || StrContainsCI(name, "ember")) {
++      return kSprFireFlipbook;
++    }
++    if (StrContainsCI(name, "smoke") || StrContainsCI(name, "kem")) return kSprSmokeFlipbook;
++    if (StrContainsCI(name, "dust") || StrContainsCI(name, "rock") || StrContainsCI(name, "ground") ||
++        StrContainsCI(name, "crack")) return kSprContactDust;
++    if (StrContainsCI(name, "bubble")) return kSprWaterBubble;
++    if (StrContainsCI(name, "water") || StrContainsCI(name, "splash")) return kSprWaterSplash;
++    if (StrContainsCI(name, "ice") || StrContainsCI(name, "frost") || StrContainsCI(name, "snow")) {
++      return kSprIceCrystal;
++    }
++    if (StrContainsCI(name, "bolt") || StrContainsCI(name, "thunder") || StrContainsCI(name, "lightning")) {
++      return kSprElectricBolt;
++    }
++    if (StrContainsCI(name, "elec") || StrContainsCI(name, "spark")) return kSprElectricFlash;
++    if (StrContainsCI(name, "psychic") || StrContainsCI(name, "ring")) return kSprPsychicRing;
++    if (StrContainsCI(name, "wave")) return kSprPsychicWave;
++    if (StrContainsCI(name, "shadow") || StrContainsCI(name, "dark") || StrContainsCI(name, "ghost")) {
++      return kSprShadowWisp;
++    }
++    if (StrContainsCI(name, "slash")) return kSprContactSlash;
++    if (StrContainsCI(name, "speed")) return kSprContactSpeedlines;
++    if (StrContainsCI(name, "hit") || StrContainsCI(name, "impact")) return kSprContactHitmark;
++  }
++  return kSprShadowFlash;
++}
++
++static bool ParseShurikenEmitterObj(VfxJsonCur &c, const VfxAtlasState &atlas, ShurikenEmitter &out) {
++  out = ShurikenEmitter{};
++  std::string spriteName;
++  if (!VJConsume(c, '{')) return false;
++  if (VJConsume(c, '}')) return true;
++
++  std::string key;
++  while (c.p < c.end) {
++    if (!VJString(c, &key) || !VJConsume(c, ':')) return false;
++    if (key == "delay") { if (!VJFloat(c, out.delay)) return false; }
++    else if (key == "dur") { if (!VJFloat(c, out.dur)) return false; }
++    else if (key == "life") { if (!VJFloat(c, out.life)) return false; }
++    else if (key == "sz0") { if (!VJFloat(c, out.sz0)) return false; }
++    else if (key == "sz1") { if (!VJFloat(c, out.sz1)) return false; }
++    else if (key == "spd") { if (!VJFloat(c, out.spd)) return false; }
++    else if (key == "rate") { if (!VJFloat(c, out.rate)) return false; }
++    else if (key == "burst") { if (!VJInt(c, out.burst)) return false; }
++    else if (key == "shape") { if (!VJInt(c, out.shape)) return false; }
++    else if (key == "rad") { if (!VJFloat(c, out.rad)) return false; }
++    else if (key == "angle") { if (!VJFloat(c, out.angle)) return false; }
++    else if (key == "c0") { if (!VJFloatArray(c, out.c0, 4)) return false; }
++    else if (key == "c1") { if (!VJFloatArray(c, out.c1, 4)) return false; }
++    else if (key == "add") { if (!VJInt(c, out.add)) return false; }
++    else if (key == "stretch") { if (!VJInt(c, out.stretch)) return false; }
++    else if (key == "sprite") { if (!VJString(c, &spriteName)) return false; }
++    else if (key == "cols") { if (!VJInt(c, out.cols)) return false; }
++    else if (key == "rows") { if (!VJInt(c, out.rows)) return false; }
++    else if (key == "off") { if (!VJFloatArray(c, out.off, 3)) return false; }
++    else { if (!VJSkipDepth(c, 1)) return false; }
++
++    if (VJConsume(c, ',')) continue;
++    if (!VJConsume(c, '}')) return false;
++    break;
++  }
++
++  out.delay = std::clamp(out.delay, 0.0f, 10.0f);
++  out.dur = std::clamp(out.dur, 0.02f, 10.0f);
++  out.life = std::clamp(out.life, 0.05f, 6.0f);
++  out.sz0 = std::clamp(out.sz0, 0.02f, 8.0f);
++  out.sz1 = std::clamp(out.sz1, 0.02f, 8.0f);
++  out.spd = std::clamp(out.spd, -25.0f, 25.0f);
++  out.rate = std::clamp(out.rate, 0.0f, 200.0f);
++  out.burst = std::clamp(out.burst, 0, 64);
++  out.rad = std::clamp(out.rad, 0.0f, 8.0f);
++  out.angle = std::clamp(out.angle, 0.0f, 90.0f);
++  out.cols = std::clamp(out.cols, 1, 16);
++  out.rows = std::clamp(out.rows, 1, 16);
++  for (int k = 0; k < 3; k++) {
++    out.c0[k] = std::clamp(out.c0[k], 0.0f, 2.0f);
++    out.c1[k] = std::clamp(out.c1[k], 0.0f, 2.0f);
++    out.off[k] = std::clamp(out.off[k], -12.0f, 12.0f);
++  }
++  out.c0[3] = std::clamp(out.c0[3], 0.0f, 1.0f);
++  out.c1[3] = std::clamp(out.c1[3], 0.0f, 1.0f);
++  out.spriteIdx = ResolveSpriteIndex(atlas, spriteName);
++
++  const bool isCelAlpha = (out.add == 0) &&
++      (StrContainsCI(spriteName, "smoke") || StrContainsCI(spriteName, "dust") ||
++       StrContainsCI(spriteName, "kem") || StrContainsCI(spriteName, "rock") ||
++       StrContainsCI(spriteName, "ground") || StrContainsCI(spriteName, "crack") ||
++       StrContainsCI(spriteName, "leaf") || StrContainsCI(spriteName, "petal") ||
++       StrContainsCI(spriteName, "feather") || StrContainsCI(spriteName, "debris"));
++  const bool isWarmFire = (StrContainsCI(spriteName, "fire") || StrContainsCI(spriteName, "flame")) &&
++      (out.c0[0] > out.c0[2] + 0.25f);
++  out.styleKind = isCelAlpha ? 2 : (isWarmFire ? 1 : 0);
++  return true;
++}
++
++static void TryParseWazaPrefabs(const std::string &prefabsPath, VfxAtlasState &atlas) {
++  std::string text;
++  if (!VJReadTextFile(prefabsPath, 16u * 1024u * 1024u, text)) return;
++
++  VfxJsonCur cur{text.data(), text.data() + text.size()};
++  if (!VJConsume(cur, '{')) return;
++  if (VJConsume(cur, '}')) return;
++
++  std::string key;
++  while (cur.p < cur.end) {
++    if (!VJString(cur, &key) || !VJConsume(cur, ':')) return;
++    if (key == "prefabs") {
++      if (!VJConsume(cur, '{')) return;
++      if (!VJConsume(cur, '}')) {
++        std::string prefabName;
++        while (cur.p < cur.end) {
++          if (!VJString(cur, &prefabName) || !VJConsume(cur, ':')) return;
++          if (!VJConsume(cur, '{')) return;
++          ShurikenPrefab pf;
++          if (!VJConsume(cur, '}')) {
++            std::string pkey;
++            while (cur.p < cur.end) {
++              if (!VJString(cur, &pkey) || !VJConsume(cur, ':')) return;
++              if (pkey == "emitters") {
++                if (!VJConsume(cur, '[')) return;
++                if (!VJConsume(cur, ']')) {
++                  while (cur.p < cur.end) {
++                    ShurikenEmitter em;
++                    if (!ParseShurikenEmitterObj(cur, atlas, em)) return;
++                    if (pf.emitters.size() < 8 && (em.burst > 0 || em.rate > 0.01f)) {
++                      pf.emitters.push_back(em);
++                    }
++                    if (VJConsume(cur, ',')) continue;
++                    if (!VJConsume(cur, ']')) return;
++                    break;
++                  }
++                }
++              } else {
++                if (!VJSkipDepth(cur, 1)) return;
++              }
++              if (VJConsume(cur, ',')) continue;
++              if (!VJConsume(cur, '}')) return;
++              break;
++            }
++          }
++          if (!prefabName.empty() && !pf.emitters.empty()) {
++            atlas.prefabs.emplace(std::move(prefabName), std::move(pf));
++          }
++          if (VJConsume(cur, ',')) continue;
++          if (!VJConsume(cur, '}')) return;
++          break;
++        }
++      }
++    } else {
++      if (!VJSkipDepth(cur, 1)) return;
++    }
++    if (VJConsume(cur, ',')) continue;
++    if (!VJConsume(cur, '}')) return;
++    break;
++  }
++}
++
++static void EnsureShurikenPrefabsLoaded(const std::string &vfxDirHint) {
++  if (gVfxAtlas.prefabsProbed) return;
++  gVfxAtlas.prefabsProbed = true;
++
++  std::string dir = vfxDirHint;
++  if (dir.empty() || ::access(JoinVfxPath(dir, "waza_prefabs.json").c_str(), R_OK) != 0) {
++    dir = ResolveVfxDirWithFile("waza_prefabs.json");
++  }
++  if (dir.empty()) return;
++
++  std::string path = JoinVfxPath(dir, "waza_prefabs.json");
++  TryParseWazaPrefabs(path, gVfxAtlas);
++  if (!gVfxAtlas.prefabs.empty()) {
++    std::fprintf(stderr, "FxBattle3DVfx: loaded %zu BDSP Shuriken prefabs (%d atlas sprites)\n",
++                 gVfxAtlas.prefabs.size(), gVfxAtlas.spriteCount);
 +  }
 +}
 +
@@ -26051,17 +26449,24 @@ index 0000000..e84ec7b
 +    }
 +  }
 +
-+  if (gVfxAtlas.probed) return;
++  if (gVfxAtlas.probed) {
++    EnsureShurikenPrefabsLoaded("");
++    return;
++  }
 +  gVfxAtlas.probed = true;
 +
 +  std::string vfxDir = ResolveVfxDir();
-+  if (vfxDir.empty()) return;
++  if (vfxDir.empty()) {
++    EnsureShurikenPrefabsLoaded("");
++    return;
++  }
 +
 +  std::string pngPath = JoinVfxPath(vfxDir, "vfx_atlas.png");
 +  int w = 0, h = 0, comp = 0;
 +  unsigned char *rgba = stbi_load(pngPath.c_str(), &w, &h, &comp, 4);
 +  if (!rgba || w <= 0 || h <= 0 || w > 4096 || h > 4096) {
 +    if (rgba) stbi_image_free(rgba);
++    EnsureShurikenPrefabsLoaded(vfxDir);
 +    return;
 +  }
 +
@@ -26071,6 +26476,7 @@ index 0000000..e84ec7b
 +                                             static_cast<std::uint32_t>(h),
 +                                             "battle3d_vfx_atlas"))) {
 +    stbi_image_free(rgba);
++    EnsureShurikenPrefabsLoaded(vfxDir);
 +    return;
 +  }
 +  frame->UploadTexture(*at, rgba);
@@ -26079,10 +26485,11 @@ index 0000000..e84ec7b
 +  gVfxAtlas.invW = 1.0f / static_cast<float>(w);
 +  gVfxAtlas.invH = 1.0f / static_cast<float>(h);
 +  TryParseVfxManifest(JoinVfxPath(vfxDir, "manifest.json"),
-+                      gVfxAtlas.invW, gVfxAtlas.invH, gVfxAtlas.sprites);
++                      gVfxAtlas.invW, gVfxAtlas.invH, gVfxAtlas);
 +  gVfxAtlas.hasAtlas = true;
-+  std::fprintf(stderr, "FxBattle3DVfx: loaded BDSP particle atlas %s (%dx%d)\n",
-+               pngPath.c_str(), w, h);
++  std::fprintf(stderr, "FxBattle3DVfx: loaded BDSP particle atlas %s (%dx%d, %d sprites)\n",
++               pngPath.c_str(), w, h, gVfxAtlas.spriteCount);
++  EnsureShurikenPrefabsLoaded(vfxDir);
 +}
 +
 +static inline void ComputeFrameUV(const VfxSpriteRect &sr, int frameIdx,
@@ -26094,8 +26501,8 @@ index 0000000..e84ec7b
 +  const int r = idx / std::max(1, sr.cols);
 +  const float cellW = (sr.u1 - sr.u0) / static_cast<float>(std::max(1, sr.cols));
 +  const float cellH = (sr.v1 - sr.v0) / static_cast<float>(std::max(1, sr.rows));
-+  const float padU = std::min(0.5f * invW, cellW * 0.25f);
-+  const float padV = std::min(0.5f * invH, cellH * 0.25f);
++  const float padU = std::min(1.0f * invW, cellW * 0.25f);
++  const float padV = std::min(1.0f * invH, cellH * 0.25f);
 +  u0 = sr.u0 + static_cast<float>(c) * cellW + padU;
 +  u1 = sr.u0 + static_cast<float>(c + 1) * cellW - padU;
 +  v0 = sr.v0 + static_cast<float>(r) * cellH + padV;
@@ -26276,12 +26683,15 @@ index 0000000..e84ec7b
 +}
 +
 +template <std::uint32_t N>
-+static void AddTexturedBillboard(VfxBatch<N> &batch, const CamBasis &cb,
-+                                 const float center[3], float rx, float ry, float rotRad,
-+                                 const float col[3], float alpha,
-+                                 float shape, VfxSpriteId sprId, float frameFloat,
-+                                 float p2, float p3) {
-+  const VfxSpriteRect &sr = gVfxAtlas.sprites[sprId];
++static void AddTexturedBillboardIdx(VfxBatch<N> &batch, const CamBasis &cb,
++                                    const float center[3], float rx, float ry, float rotRad,
++                                    const float col[3], float alpha,
++                                    float shape, int sprIdx, float frameFloat,
++                                    float p2, float p3) {
++  const int safeIdx = (sprIdx >= 0 && sprIdx < gVfxAtlas.spriteCount)
++      ? sprIdx
++      : static_cast<int>(kSprShadowFlash);
++  const VfxSpriteRect &sr = gVfxAtlas.sprites[safeIdx];
 +  const int total = std::max(1, sr.cols * sr.rows);
 +  const float cf = std::clamp(frameFloat, 0.0f, static_cast<float>(total - 1));
 +  const int f0 = static_cast<int>(std::floor(cf));
@@ -26331,6 +26741,85 @@ index 0000000..e84ec7b
 +                 makeV( 1.0f, -1.0f, u1, v1, nu1, nv1),
 +                 makeV( 1.0f,  1.0f, u1, v0, nu1, nv0),
 +                 makeV(-1.0f,  1.0f, u0, v0, nu0, nv0));
++}
++
++template <std::uint32_t N>
++static void AddTexturedStretchedQuadIdx(VfxBatch<N> &batch, const CamBasis &cb,
++                                        const float center[3], const float velDir[3],
++                                        float halfLen, float halfW,
++                                        const float col[3], float alpha,
++                                        float shape, int sprIdx, float frameFloat,
++                                        float p2, float p3) {
++  float dir[3] = {velDir[0], velDir[1], velDir[2]};
++  float len = std::sqrt(dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]);
++  if (len < 1e-4f) {
++    AddTexturedBillboardIdx(batch, cb, center, halfW, halfLen, 0.0f, col, alpha,
++                            shape, sprIdx, frameFloat, p2, p3);
++    return;
++  }
++  dir[0] /= len; dir[1] /= len; dir[2] /= len;
++
++  float toCam[3] = {cb.eye[0] - center[0], cb.eye[1] - center[1], cb.eye[2] - center[2]};
++  Vec3Normalize(toCam);
++
++  float side[3];
++  Vec3Cross(side, dir, toCam);
++  float sideLen = std::sqrt(side[0] * side[0] + side[1] * side[1] + side[2] * side[2]);
++  if (sideLen < 1e-4f) {
++    side[0] = cb.right[0]; side[1] = cb.right[1]; side[2] = cb.right[2];
++  } else {
++    side[0] /= sideLen; side[1] /= sideLen; side[2] /= sideLen;
++  }
++
++  const int safeIdx = (sprIdx >= 0 && sprIdx < gVfxAtlas.spriteCount)
++      ? sprIdx
++      : static_cast<int>(kSprShadowFlash);
++  const VfxSpriteRect &sr = gVfxAtlas.sprites[safeIdx];
++  const int total = std::max(1, sr.cols * sr.rows);
++  const float cf = std::clamp(frameFloat, 0.0f, static_cast<float>(total - 1));
++  const int f0 = static_cast<int>(std::floor(cf));
++  const int f1 = std::min(f0 + 1, total - 1);
++  const float blend = cf - static_cast<float>(f0);
++
++  float u0, v0, u1, v1, nu0, nv0, nu1, nv1;
++  ComputeFrameUV(sr, f0, gVfxAtlas.invW, gVfxAtlas.invH, u0, v0, u1, v1);
++  ComputeFrameUV(sr, f1, gVfxAtlas.invW, gVfxAtlas.invH, nu0, nv0, nu1, nv1);
++
++  auto makeV = [&](float sx, float sy, float tu0, float tv0, float tu1, float tv1) -> VfxVertex {
++    VfxVertex v{};
++    v.pos[0] = center[0] + side[0] * (sx * halfW) + dir[0] * (sy * halfLen);
++    v.pos[1] = center[1] + side[1] * (sx * halfW) + dir[1] * (sy * halfLen);
++    v.pos[2] = center[2] + side[2] * (sx * halfW) + dir[2] * (sy * halfLen);
++    v.localUV[0] = sx;
++    v.localUV[1] = sy;
++    v.color[0] = col[0];
++    v.color[1] = col[1];
++    v.color[2] = col[2];
++    v.color[3] = alpha;
++    v.params[0] = shape;
++    v.params[1] = blend;
++    v.params[2] = p2;
++    v.params[3] = p3;
++    v.atlasUV[0] = tu0;
++    v.atlasUV[1] = tv0;
++    v.atlasUV[2] = tu1;
++    v.atlasUV[3] = tv1;
++    return v;
++  };
++  batch.PushQuad(makeV(-1.0f, -1.0f, u0, v1, nu0, nv1),
++                 makeV( 1.0f, -1.0f, u1, v1, nu1, nv1),
++                 makeV( 1.0f,  1.0f, u1, v0, nu1, nv0),
++                 makeV(-1.0f,  1.0f, u0, v0, nu0, nv0));
++}
++
++template <std::uint32_t N>
++static void AddTexturedBillboard(VfxBatch<N> &batch, const CamBasis &cb,
++                                 const float center[3], float rx, float ry, float rotRad,
++                                 const float col[3], float alpha,
++                                 float shape, VfxSpriteId sprId, float frameFloat,
++                                 float p2, float p3) {
++  AddTexturedBillboardIdx(batch, cb, center, rx, ry, rotRad, col, alpha,
++                          shape, static_cast<int>(sprId), frameFloat, p2, p3);
 +}
 +
 +template <std::uint32_t N>
@@ -27451,6 +27940,395 @@ index 0000000..e84ec7b
 +  }
 +}
 +
++// --- Wave 9: Deterministic Unity Shuriken ParticleSystem Player ---
++
++static inline std::uint32_t ShurikenHashU32(std::uint32_t x) {
++  x ^= x >> 16;
++  x *= 0x7feb352du;
++  x ^= x >> 15;
++  x *= 0x846ca68du;
++  x ^= x >> 16;
++  return x;
++}
++
++static inline float ShurikenHash01(std::uint32_t prefabHash, std::uint32_t emIdx,
++                                   std::uint32_t pIdx, std::uint32_t salt) {
++  const std::uint32_t h = ShurikenHashU32(
++      prefabHash ^ (emIdx * 0x9e3779b1u) ^ (pIdx * 0x85ebca77u) ^ (salt * 0xc2b2ae3du));
++  return static_cast<float>(h & 0x00ffffffu) * (1.0f / 16777216.0f);
++}
++
++static inline std::uint32_t ShurikenFnv1a(const char *s) {
++  std::uint32_t h = 2166136261u;
++  while (s && *s) {
++    h ^= static_cast<std::uint8_t>(*s++);
++    h *= 16777619u;
++  }
++  return h;
++}
++
++static void ResolveShurikenAnchor(const ShurikenSlot &sh,
++                                  const SIM_Battle3DFrame &latched,
++                                  const Battle3DBattlerSockets *battlerSockets,
++                                  float outAnchor[3]) {
++  outAnchor[0] = sh.worldPos[0];
++  outAnchor[1] = sh.worldPos[1];
++  outAnchor[2] = sh.worldPos[2];
++
++  if (sh.attachBattler >= 0 && sh.attachBattler < SIM_BATTLE3D_MAX_BATTLERS) {
++    if (battlerSockets && battlerSockets[sh.attachBattler].valid) {
++      const auto &sk = battlerSockets[sh.attachBattler];
++      const float *sock = sk.centerPos;
++      if (sh.attachNode == 0) {
++        sock = sk.feetPos;
++      } else if (sh.attachNode == 2) {
++        sock = sk.mouthPos;
++      } else {
++        sock = sk.centerPos;
++      }
++      outAnchor[0] = sock[0] + sh.worldPos[0];
++      outAnchor[1] = sock[1] + sh.worldPos[1];
++      outAnchor[2] = sock[2] + sh.worldPos[2];
++    } else if (latched.battlers[sh.attachBattler].visible) {
++      const auto &b = latched.battlers[sh.attachBattler];
++      const float yOff = (sh.attachNode == 0) ? 0.0f : ((sh.attachNode == 2) ? 0.90f : 0.72f);
++      outAnchor[0] = b.worldX + b.lungeOffset[0] + sh.worldPos[0];
++      outAnchor[1] = b.worldY + b.lungeOffset[1] + yOff + sh.worldPos[1];
++      outAnchor[2] = b.worldZ + b.lungeOffset[2] + sh.worldPos[2];
++    }
++  }
++}
++
++static void EmitShurikenFallbackBurst(VfxBatch<kMaxAlphaVerts> &alpha,
++                                      VfxBatch<kMaxAddVerts> &add,
++                                      const CamBasis &cb,
++                                      const float anchor[3],
++                                      const char *prefabName,
++                                      float elapsed, float duration, float shScale) {
++  const float p = std::clamp(elapsed / std::max(duration, 0.10f), 0.0f, 1.0f);
++  const float env = SmoothStep(0.0f, 0.08f, p) * std::pow(1.0f - p, 1.05f);
++  if (env <= 0.01f) return;
++
++  std::string pname(prefabName ? prefabName : "");
++  float col[3] = {1.00f, 0.88f, 0.56f};
++  VfxSpriteId spr = kSprContactHitmark;
++  if (StrContainsCI(pname, "fire") || StrContainsCI(pname, "flame") || StrContainsCI(pname, "burn")) {
++    col[0] = 1.00f; col[1] = 0.45f; col[2] = 0.08f;
++    spr = kSprFireFlipbook;
++  } else if (StrContainsCI(pname, "thunder") || StrContainsCI(pname, "elec") || StrContainsCI(pname, "spark")) {
++    col[0] = 1.00f; col[1] = 0.92f; col[2] = 0.16f;
++    spr = kSprElectricFlash;
++  } else if (StrContainsCI(pname, "ice") || StrContainsCI(pname, "bliz") || StrContainsCI(pname, "snow")) {
++    col[0] = 0.48f; col[1] = 0.92f; col[2] = 1.00f;
++    spr = kSprIceCrystal;
++  } else if (StrContainsCI(pname, "water") || StrContainsCI(pname, "hydro") || StrContainsCI(pname, "surf")) {
++    col[0] = 0.22f; col[1] = 0.72f; col[2] = 1.00f;
++    spr = kSprWaterSplash;
++  } else if (StrContainsCI(pname, "earth") || StrContainsCI(pname, "ground") || StrContainsCI(pname, "rock")) {
++    col[0] = 0.88f; col[1] = 0.66f; col[2] = 0.30f;
++    spr = kSprContactDust;
++  } else if (StrContainsCI(pname, "psy") || StrContainsCI(pname, "esper")) {
++    col[0] = 1.00f; col[1] = 0.34f; col[2] = 0.72f;
++    spr = kSprPsychicRing;
++  } else if (StrContainsCI(pname, "dark") || StrContainsCI(pname, "ghost") || StrContainsCI(pname, "shadow")) {
++    col[0] = 0.54f; col[1] = 0.30f; col[2] = 0.90f;
++    spr = kSprShadowWisp;
++  }
++
++  const float mainR = (0.48f + 0.55f * std::pow(p, 0.48f)) * shScale;
++  const VfxSpriteRect &sr = gVfxAtlas.sprites[spr];
++  const float frameF = static_cast<float>(std::max(1, sr.cols * sr.rows) - 1) * p;
++  AddTexturedBillboard(alpha, cb, anchor, mainR, mainR, p * 0.6f, col, env * 0.78f,
++                       12.0f, spr, frameF, 0.55f, 0.10f);
++  AddTexturedBillboard(add, cb, anchor, mainR * 0.85f, mainR * 0.85f, -p * 0.5f, col, env * 1.05f,
++                       12.0f, kSprImpactRing, 0.0f, 0.80f, 0.0f);
++
++  const std::uint32_t ph = ShurikenFnv1a(prefabName);
++  for (int k = 0; k < 6; k++) {
++    const float az = ShurikenHash01(ph, 0, static_cast<std::uint32_t>(k), 1) * kTwoPi;
++    const float el = (ShurikenHash01(ph, 0, static_cast<std::uint32_t>(k), 2) - 0.3f) * 0.9f;
++    const float dist = (0.20f + 0.95f * std::pow(p, 0.58f)) * shScale;
++    float pt[3] = {
++        anchor[0] + (cb.right[0] * std::cos(az) + cb.up[0] * std::sin(az)) * dist,
++        anchor[1] + (cb.right[1] * std::cos(az) + cb.up[1] * std::sin(az) + el * 0.5f) * dist,
++        anchor[2] + (cb.right[2] * std::cos(az) + cb.up[2] * std::sin(az)) * dist,
++    };
++    const float srSz = (0.20f - 0.09f * p) * shScale;
++    AddTexturedBillboard(add, cb, pt, srSz, srSz, az + p * 3.0f, col, env * 1.05f,
++                         12.0f, kSprShadowFlash, 0.0f, 0.88f, 0.0f);
++  }
++}
++
++static void EmitSingleShurikenParticle(VfxBatch<kMaxAlphaVerts> &alphaBatch,
++                                       VfxBatch<kMaxAddVerts> &addBatch,
++                                       const CamBasis &cb,
++                                       const ShurikenEmitter &em,
++                                       const float emitOrigin[3],
++                                       const float localRight[3],
++                                       const float localUp[3],
++                                       const float localFwd[3],
++                                       float shScale,
++                                       float densityAtten,
++                                       std::uint32_t prefabHash,
++                                       std::uint32_t emIdx,
++                                       std::uint32_t pIdx,
++                                       float age, float life) {
++  const float ageNorm = std::clamp(age / std::max(life, 0.05f), 0.0f, 1.0f);
++  const float alphaIn = SmoothStep(0.0f, 0.08f, ageNorm);
++  const float alphaOut = 1.0f - SmoothStep(0.84f, 1.0f, ageNorm);
++  const float rawAlpha = em.c0[3] + (em.c1[3] - em.c0[3]) * ageNorm;
++  const float alpha = std::clamp(rawAlpha * alphaIn * alphaOut * densityAtten, 0.0f, 1.0f);
++  if (alpha <= 0.01f) return;
++
++  const float u1 = ShurikenHash01(prefabHash, emIdx, pIdx, 1u);
++  const float u2 = ShurikenHash01(prefabHash, emIdx, pIdx, 2u);
++  const float u3 = ShurikenHash01(prefabHash, emIdx, pIdx, 3u);
++  const float u4 = ShurikenHash01(prefabHash, emIdx, pIdx, 4u);
++  const float u5 = ShurikenHash01(prefabHash, emIdx, pIdx, 5u);
++
++  float off[3] = {0.0f, 0.0f, 0.0f};
++  float velDir[3] = {localFwd[0], localFwd[1], localFwd[2]};
++
++  const float rad = em.rad;
++  if (em.shape == 0 || em.shape == 1) {
++    // Sphere / SphereShell
++    const float z = 2.0f * u1 - 1.0f;
++    const float phi = u2 * kTwoPi;
++    const float rxy = std::sqrt(std::max(0.0f, 1.0f - z * z));
++    const float lx = rxy * std::cos(phi);
++    const float ly = z;
++    const float lz = rxy * std::sin(phi);
++    velDir[0] = lx * localRight[0] + ly * localUp[0] + lz * localFwd[0];
++    velDir[1] = lx * localRight[1] + ly * localUp[1] + lz * localFwd[1];
++    velDir[2] = lx * localRight[2] + ly * localUp[2] + lz * localFwd[2];
++    const float rr = (em.shape == 1) ? rad : (rad * std::cbrt(u3));
++    off[0] = velDir[0] * rr;
++    off[1] = velDir[1] * rr;
++    off[2] = velDir[2] * rr;
++  } else if (em.shape == 2 || em.shape == 3) {
++    // Hemisphere / HemisphereShell (+localFwd / upward dome)
++    const float lz = u1;
++    const float phi = u2 * kTwoPi;
++    const float rxy = std::sqrt(std::max(0.0f, 1.0f - lz * lz));
++    const float lx = rxy * std::cos(phi);
++    const float ly = rxy * std::sin(phi);
++    velDir[0] = lx * localRight[0] + ly * localUp[0] + lz * localFwd[0];
++    velDir[1] = lx * localRight[1] + ly * localUp[1] + lz * localFwd[1];
++    velDir[2] = lx * localRight[2] + ly * localUp[2] + lz * localFwd[2];
++    const float rr = (em.shape == 3) ? rad : (rad * std::cbrt(u3));
++    off[0] = velDir[0] * rr;
++    off[1] = velDir[1] * rr;
++    off[2] = velDir[2] * rr;
++  } else if (em.shape == 5 || em.shape == 15 || em.shape == 16) {
++    // Box / BoxShell / BoxEdge
++    const float bx = (2.0f * u1 - 1.0f) * rad;
++    const float by = (2.0f * u2 - 1.0f) * rad;
++    const float bz = (2.0f * u3 - 1.0f) * rad;
++    off[0] = bx * localRight[0] + by * localUp[0] + bz * localFwd[0];
++    off[1] = bx * localRight[1] + by * localUp[1] + bz * localFwd[1];
++    off[2] = bx * localRight[2] + by * localUp[2] + bz * localFwd[2];
++    velDir[0] = localFwd[0] + (u4 - 0.5f) * 0.25f * localRight[0] + (u5 - 0.5f) * 0.25f * localUp[0];
++    velDir[1] = localFwd[1] + (u4 - 0.5f) * 0.25f * localRight[1] + (u5 - 0.5f) * 0.25f * localUp[1];
++    velDir[2] = localFwd[2] + (u4 - 0.5f) * 0.25f * localRight[2] + (u5 - 0.5f) * 0.25f * localUp[2];
++    Vec3Normalize(velDir);
++  } else if (em.shape == 10 || em.shape == 11) {
++    // Circle / CircleEdge
++    const float phi = u1 * kTwoPi;
++    const float rf = (em.shape == 11) ? 1.0f : std::sqrt(u2);
++    const float cx = std::cos(phi);
++    const float cy = std::sin(phi);
++    velDir[0] = cx * localRight[0] + cy * localUp[0];
++    velDir[1] = cx * localRight[1] + cy * localUp[1];
++    velDir[2] = cx * localRight[2] + cy * localUp[2];
++    off[0] = velDir[0] * (rad * rf);
++    off[1] = velDir[1] * (rad * rf);
++    off[2] = velDir[2] * (rad * rf);
++  } else {
++    // Cone (4, 7, 8, 9) and default
++    const float phi = u1 * kTwoPi;
++    const float rf = (em.shape == 8 || em.shape == 9) ? 1.0f : std::sqrt(u2);
++    const float cx = std::cos(phi);
++    const float cy = std::sin(phi);
++    const float radDir[3] = {
++        cx * localRight[0] + cy * localUp[0],
++        cx * localRight[1] + cy * localUp[1],
++        cx * localRight[2] + cy * localUp[2],
++    };
++    off[0] = radDir[0] * (rad * rf);
++    off[1] = radDir[1] * (rad * rf);
++    off[2] = radDir[2] * (rad * rf);
++    const float coneAng = std::clamp(em.angle, 0.0f, 88.0f) * (kPi / 180.0f) * rf;
++    const float ca = std::cos(coneAng);
++    const float sa = std::sin(coneAng);
++    velDir[0] = localFwd[0] * ca + radDir[0] * sa;
++    velDir[1] = localFwd[1] * ca + radDir[1] * sa;
++    velDir[2] = localFwd[2] * ca + radDir[2] * sa;
++    Vec3Normalize(velDir);
++  }
++
++  const float travel = std::clamp(em.spd * age * shScale, -8.0f, 8.0f);
++  float pos[3] = {
++      emitOrigin[0] + off[0] * shScale + velDir[0] * travel,
++      emitOrigin[1] + off[1] * shScale + velDir[1] * travel,
++      emitOrigin[2] + off[2] * shScale + velDir[2] * travel,
++  };
++
++  const float col[3] = {
++      em.c0[0] + (em.c1[0] - em.c0[0]) * ageNorm,
++      em.c0[1] + (em.c1[1] - em.c0[1]) * ageNorm,
++      em.c0[2] + (em.c1[2] - em.c0[2]) * ageNorm,
++  };
++
++  const float sizeJitter = 0.85f + 0.30f * u4;
++  const float sz = (em.sz0 + (em.sz1 - em.sz0) * ageNorm) * shScale * sizeJitter;
++  const float halfSz = std::clamp(sz * 0.5f, 0.04f, 1.85f);
++
++  const int sprIdx = (em.spriteIdx >= 0 && em.spriteIdx < gVfxAtlas.spriteCount)
++      ? em.spriteIdx
++      : static_cast<int>(kSprShadowFlash);
++  const VfxSpriteRect &sr = gVfxAtlas.sprites[sprIdx];
++  const int totalFrames = std::max(1, sr.cols * sr.rows);
++  const float frameFloat = (totalFrames > 1)
++      ? (ageNorm * static_cast<float>(totalFrames - 1))
++      : 0.0f;
++
++  float shapeKind = 12.0f;
++  float p2 = (em.add != 0) ? 0.30f : 0.18f;
++  float p3 = (em.add != 0) ? 0.0f : 0.14f;
++  if (em.styleKind == 1) {
++    shapeKind = 10.0f;
++    p2 = (em.add != 0) ? 0.78f : 0.65f;
++    p3 = (em.add != 0) ? 1.05f : 1.00f;
++  } else if (em.styleKind == 2) {
++    shapeKind = 11.0f;
++    p2 = 0.55f;
++    p3 = 0.0f;
++  }
++
++  if (em.stretch != 0) {
++    const float halfLen = std::clamp(
++        halfSz * (1.45f + std::min(std::fabs(em.spd) * 0.22f, 1.85f)), halfSz, 2.40f);
++    const float halfW = std::clamp(halfSz * 0.48f, 0.03f, 1.10f);
++    if (em.add != 0) {
++      AddTexturedStretchedQuadIdx(addBatch, cb, pos, velDir, halfLen, halfW,
++                                  col, alpha, shapeKind, sprIdx, frameFloat, p2, p3);
++    } else {
++      AddTexturedStretchedQuadIdx(alphaBatch, cb, pos, velDir, halfLen, halfW,
++                                  col, alpha, shapeKind, sprIdx, frameFloat, p2, p3);
++    }
++  } else {
++    const float rot = u5 * kTwoPi + (u3 - 0.5f) * 2.4f * age;
++    if (em.add != 0) {
++      AddTexturedBillboardIdx(addBatch, cb, pos, halfSz, halfSz, rot,
++                              col, alpha, shapeKind, sprIdx, frameFloat, p2, p3);
++    } else {
++      AddTexturedBillboardIdx(alphaBatch, cb, pos, halfSz, halfSz, rot,
++                              col, alpha, shapeKind, sprIdx, frameFloat, p2, p3);
++    }
++  }
++}
++
++static void EmitShurikenMoveVfx(VfxBatch<kMaxAlphaVerts> &alphaBatch,
++                                VfxBatch<kMaxAddVerts> &addBatch,
++                                const CamBasis &cb,
++                                const SIM_Battle3DFrame &latched,
++                                const Battle3DBattlerSockets *battlerSockets) {
++  constexpr int kMaxBurstPerEmitter = 28;
++  constexpr int kMaxStreamPerEmitter = 28;
++
++  for (int i = 0; i < SIM_BATTLE3D_MAX_SHURIKEN; i++) {
++    const ShurikenSlot &sh = latched.shuriken[i];
++    if (!sh.active || sh.prefab[0] == '\0' || sh.elapsed < 0.0f) continue;
++
++    float anchor[3];
++    ResolveShurikenAnchor(sh, latched, battlerSockets, anchor);
++    const float shScale = (sh.scale > 0.05f) ? std::clamp(sh.scale, 0.2f, 4.0f) : 1.0f;
++
++    float localFwd[3] = {sh.dir[0], sh.dir[1], sh.dir[2]};
++    const float dLen = std::sqrt(localFwd[0] * localFwd[0] + localFwd[1] * localFwd[1] + localFwd[2] * localFwd[2]);
++    if (dLen > 1e-4f) {
++      localFwd[0] /= dLen; localFwd[1] /= dLen; localFwd[2] /= dLen;
++    } else {
++      localFwd[0] = 0.7071f; localFwd[1] = 0.0f; localFwd[2] = -0.7071f;
++    }
++    const float worldUp[3] = {0.0f, 1.0f, 0.0f};
++    float localRight[3];
++    Vec3Cross(localRight, localFwd, worldUp);
++    if (Vec3Dot(localRight, localRight) < 1e-6f) {
++      localRight[0] = 1.0f; localRight[1] = 0.0f; localRight[2] = 0.0f;
++    } else {
++      Vec3Normalize(localRight);
++    }
++    float localUp[3];
++    Vec3Cross(localUp, localRight, localFwd);
++    Vec3Normalize(localUp);
++
++    auto it = gVfxAtlas.prefabs.find(sh.prefab);
++    if (it == gVfxAtlas.prefabs.end() || it->second.emitters.empty()) {
++      EmitShurikenFallbackBurst(alphaBatch, addBatch, cb, anchor, sh.prefab,
++                                sh.elapsed, sh.duration, shScale);
++      continue;
++    }
++
++    const ShurikenPrefab &pf = it->second;
++    const std::uint32_t prefabHash = ShurikenFnv1a(sh.prefab) ^ (static_cast<std::uint32_t>(i) * 0x27d4eb2du);
++
++    for (std::size_t ei = 0; ei < pf.emitters.size(); ei++) {
++      const ShurikenEmitter &em = pf.emitters[ei];
++      const float localT = sh.elapsed - em.delay;
++      if (localT < 0.0f) continue;
++      const float emitDur = std::max(0.02f, em.dur);
++      const float life = std::max(0.05f, em.life);
++      if (localT > emitDur + life) continue;
++
++      const float emitOrigin[3] = {
++          anchor[0] + (em.off[0] * localRight[0] + em.off[1] * localUp[0] + em.off[2] * localFwd[0]) * shScale,
++          anchor[1] + (em.off[0] * localRight[1] + em.off[1] * localUp[1] + em.off[2] * localFwd[1]) * shScale,
++          anchor[2] + (em.off[0] * localRight[2] + em.off[1] * localUp[2] + em.off[2] * localFwd[2]) * shScale,
++      };
++
++      const float estLive = static_cast<float>(std::min(em.burst, kMaxBurstPerEmitter)) +
++          std::min(em.rate, 60.0f) * std::min(emitDur, life);
++      const float densityAtten = (em.add != 0)
++          ? std::clamp(1.0f / std::sqrt(std::max(1.0f, estLive * 0.22f)), 0.34f, 0.92f)
++          : std::clamp(1.0f / std::sqrt(std::max(1.0f, estLive * 0.08f)), 0.62f, 0.96f);
++
++      // 1) Burst particles spawned at localT == 0
++      if (em.burst > 0 && localT < life) {
++        const int nBurst = std::min(em.burst, kMaxBurstPerEmitter);
++        for (int b = 0; b < nBurst; b++) {
++          EmitSingleShurikenParticle(alphaBatch, addBatch, cb, em, emitOrigin,
++                                     localRight, localUp, localFwd, shScale, densityAtten,
++                                     prefabHash, static_cast<std::uint32_t>(ei),
++                                     static_cast<std::uint32_t>(b), localT, life);
++        }
++      }
++
++      // 2) Continuous rate particles spawned over [0, emitDur]
++      if (em.rate > 0.01f) {
++        const float effRate = std::min(em.rate, 60.0f);
++        const int maxIdx = static_cast<int>(std::floor(std::min(localT, emitDur) * effRate));
++        const int minIdx = std::max(0, static_cast<int>(std::ceil((localT - life) * effRate)));
++        if (maxIdx >= minIdx) {
++          const int span = maxIdx - minIdx + 1;
++          const int stride = (span > kMaxStreamPerEmitter)
++              ? ((span + kMaxStreamPerEmitter - 1) / kMaxStreamPerEmitter)
++              : 1;
++          for (int k = minIdx; k <= maxIdx; k += stride) {
++            const float spawnT = static_cast<float>(k) / effRate;
++            const float age = localT - spawnT;
++            if (age < 0.0f || age >= life) continue;
++            EmitSingleShurikenParticle(alphaBatch, addBatch, cb, em, emitOrigin,
++                                       localRight, localUp, localFwd, shScale, densityAtten,
++                                       prefabHash, static_cast<std::uint32_t>(ei),
++                                       1000u + static_cast<std::uint32_t>(k), age, life);
++          }
++        }
++      }
++    }
++  }
++}
++
 +static PipelineKey MakeVfxPipelineKey(SDL_GPUTextureFormat colorFormat,
 +                                      SDL_GPUTextureFormat depthFormat,
 +                                      bool isAlphaPass) {
@@ -27528,18 +28406,25 @@ index 0000000..e84ec7b
 +                       const SDL_GPUViewport &worldViewport,
 +                       SDL_GPUTextureFormat colorFormat, bool hasDepth,
 +                       const float viewProj[16], const SIM_Battle3DFrame &latched,
-+                       const float battlerMouthPos[SIM_BATTLE3D_MAX_BATTLERS][3],
-+                       const bool battlerHasMouth[SIM_BATTLE3D_MAX_BATTLERS]) {
++                       const Battle3DBattlerSockets battlerSockets[SIM_BATTLE3D_MAX_BATTLERS]) {
 +  if (!frame || !latched.active || !latched.modelsEnabled || latched.alpha <= 0.001f) {
 +    return;
 +  }
 +
-+  // Quick check: skip all math if no VFX slot and no battler status condition is active.
++  // Quick check: skip all math if no VFX slot, no Shuriken slot, and no battler status condition is active.
 +  bool anyWork = false;
 +  for (int i = 0; i < SIM_BATTLE3D_MAX_VFX; i++) {
 +    if (latched.vfx[i].active && latched.vfx[i].kind != SIM_BATTLE3D_VFX_NONE) {
 +      anyWork = true;
 +      break;
++    }
++  }
++  if (!anyWork) {
++    for (int i = 0; i < SIM_BATTLE3D_MAX_SHURIKEN; i++) {
++      if (latched.shuriken[i].active && latched.shuriken[i].prefab[0] != '\0') {
++        anyWork = true;
++        break;
++      }
 +    }
 +  }
 +  if (!anyWork) {
@@ -27555,7 +28440,7 @@ index 0000000..e84ec7b
 +    return;
 +  }
 +
-+  // Lazily load untracked BDSP particle flipbook atlas (or 1x1 dummy for graceful procedural fallback).
++  // Lazily load untracked BDSP particle flipbook atlas + waza_prefabs.json (graceful fallback if absent).
 +  EnsureVfxAtlasLoaded(device, frame);
 +
 +  const CamBasis cb = BuildCamBasis(latched);
@@ -27571,7 +28456,10 @@ index 0000000..e84ec7b
 +    EmitStatusConditionVfx(alphaBatch, addBatch, cb, latched.battlers[i], latched.timeSec);
 +  }
 +
-+  // 2. Active move / shiny / capture / Poke Ball trail 3D VFX slots.
++  // 2. Real BDSP Unity Shuriken move VFX timelines (Wave 9).
++  EmitShurikenMoveVfx(alphaBatch, addBatch, cb, latched, battlerSockets);
++
++  // 3. Active move / shiny / capture / Poke Ball trail 3D VFX slots.
 +  for (int i = 0; i < SIM_BATTLE3D_MAX_VFX; i++) {
 +    const VfxSlot &v = latched.vfx[i];
 +    if (!v.active || v.kind == SIM_BATTLE3D_VFX_NONE) continue;
@@ -27598,11 +28486,11 @@ index 0000000..e84ec7b
 +        break;
 +      }
 +      VfxSlot mv = v;
-+      if (battlerMouthPos && battlerHasMouth && mv.scale >= 0.0f) {
++      if (battlerSockets && mv.scale >= 0.0f) {
 +        int bestIdx = -1;
 +        float bestD2 = 0.65f * 0.65f;
 +        for (int bi = 0; bi < SIM_BATTLE3D_MAX_BATTLERS; bi++) {
-+          if (!latched.battlers[bi].visible || !battlerHasMouth[bi]) continue;
++          if (!latched.battlers[bi].visible || !battlerSockets[bi].hasMouth) continue;
 +          const float dx = latched.battlers[bi].worldX - mv.src[0];
 +          const float dz = latched.battlers[bi].worldZ - mv.src[2];
 +          const float d2 = dx * dx + dz * dz;
@@ -27612,9 +28500,9 @@ index 0000000..e84ec7b
 +          }
 +        }
 +        if (bestIdx >= 0) {
-+          mv.src[0] = battlerMouthPos[bestIdx][0];
-+          mv.src[1] = battlerMouthPos[bestIdx][1];
-+          mv.src[2] = battlerMouthPos[bestIdx][2];
++          mv.src[0] = battlerSockets[bestIdx].mouthPos[0];
++          mv.src[1] = battlerSockets[bestIdx].mouthPos[1];
++          mv.src[2] = battlerSockets[bestIdx].mouthPos[2];
 +        }
 +      }
 +      EmitProjectileVfx(alphaBatch, addBatch, cb, mv, col, scale);
@@ -27667,10 +28555,10 @@ index 0000000..e84ec7b
 +} // namespace SIM::Render
 diff --git a/libraries/sim/src/render_gpu/fx_battle3d_vfx.hpp b/libraries/sim/src/render_gpu/fx_battle3d_vfx.hpp
 new file mode 100644
-index 0000000..9b77bde
+index 0000000..e36515c
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/fx_battle3d_vfx.hpp
-@@ -0,0 +1,22 @@
+@@ -0,0 +1,30 @@
 +#pragma once
 +
 +#include <simulator/gpu/gpu.hpp>
@@ -27678,6 +28566,15 @@ index 0000000..9b77bde
 +#include <SDL3/SDL.h>
 +
 +namespace SIM::Render {
++
++struct Battle3DBattlerSockets {
++  float feetPos[3] = {0.0f, 0.0f, 0.0f};
++  float centerPos[3] = {0.0f, 0.80f, 0.0f};
++  float mouthPos[3] = {0.0f, 0.90f, 0.0f};
++  float height = 1.20f;
++  bool hasMouth = false;
++  bool valid = false;
++};
 +
 +void PrewarmBattle3DVfxPipelines(SIM::Gpu::Device &device,
 +                                 SDL_GPUTextureFormat colorFormat,
@@ -27689,8 +28586,7 @@ index 0000000..9b77bde
 +                       const SDL_GPUViewport &worldViewport,
 +                       SDL_GPUTextureFormat colorFormat, bool hasDepth,
 +                       const float viewProj[16], const SIM_Battle3DFrame &latched,
-+                       const float battlerMouthPos[SIM_BATTLE3D_MAX_BATTLERS][3],
-+                       const bool battlerHasMouth[SIM_BATTLE3D_MAX_BATTLERS]);
++                       const Battle3DBattlerSockets battlerSockets[SIM_BATTLE3D_MAX_BATTLERS]);
 +
 +} // namespace SIM::Render
 diff --git a/libraries/sim/src/render_gpu/fx_hudhd.cpp b/libraries/sim/src/render_gpu/fx_hudhd.cpp

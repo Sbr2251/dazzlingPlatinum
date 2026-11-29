@@ -23,7 +23,8 @@ extern const char *SIM_Platform_DataDir(void) __attribute__((weak));
 #define BDSP_SEQ_MAX_BLURS      8
 #define BDSP_SEQ_MAX_SHADERS    10
 #define BDSP_SEQ_MAX_GAUGES     8
-#define BDSP_SEQ_MAX_FILE_BYTES (1024u * 1024u)
+#define BDSP_SEQ_MAX_PARTICLES  16
+#define BDSP_SEQ_MAX_FILE_BYTES (8u * 1024u * 1024u)
 
 #define BDSP_SEQ_MAX_ARENA_R    8.80f
 #define BDSP_SEQ_MIN_EYE_Y      0.45f
@@ -69,6 +70,17 @@ typedef struct SeqGauge {
     int mode; // 0 = hideAll, 1 = showDefOnly, 2 = showAll
 } SeqGauge;
 
+typedef struct SeqParticle {
+    float t0;
+    float t1;
+    char prefab[48];
+    int trg;     // 0 = attacker, 1 = defender, 2 = field/origin
+    int node;    // 0 = feet/origin, 2 = mouth/jaw, 5 = center/chest
+    float p0[3]; // relative offset in meters at t0
+    float p1[3]; // relative offset in meters at t1
+    float sc;    // ParticleScale scalar
+} SeqParticle;
+
 typedef struct SeqMoveData {
     BOOL loaded;
     float duration;
@@ -84,6 +96,8 @@ typedef struct SeqMoveData {
     SeqShaderCol shaders[BDSP_SEQ_MAX_SHADERS];
     int numGauges;
     SeqGauge gauges[BDSP_SEQ_MAX_GAUGES];
+    int numParticles;
+    SeqParticle particles[BDSP_SEQ_MAX_PARTICLES];
 } SeqMoveData;
 
 typedef struct SeqBank {
@@ -123,6 +137,7 @@ typedef struct SeqPlayerState {
     float shaderColor[2][3]; // [0]=attacker, [1]=defender
     float shaderAmount[2];
     int hudHideMask;
+    int activeShurikenCount;
     u32 frameIdx;
 } SeqPlayerState;
 
@@ -484,6 +499,53 @@ static BOOL ParseGaugeObj(SeqJsonCur *c, SeqGauge *out)
     return FALSE;
 }
 
+static BOOL ParseParticleObj(SeqJsonCur *c, SeqParticle *out)
+{
+    char key[24];
+    int k;
+
+    memset(out, 0, sizeof(*out));
+    out->trg = 0;
+    out->node = 5;
+    out->sc = 1.0f;
+
+    if (!JConsume(c, '{')) return FALSE;
+    if (JConsume(c, '}')) return TRUE;
+    while (c->p < c->end) {
+        if (!JString(c, key, sizeof(key)) || !JConsume(c, ':')) return FALSE;
+        if (strcmp(key, "t0") == 0) {
+            if (!JFloat(c, &out->t0)) return FALSE;
+        } else if (strcmp(key, "t1") == 0) {
+            if (!JFloat(c, &out->t1)) return FALSE;
+        } else if (strcmp(key, "prefab") == 0) {
+            if (!JString(c, out->prefab, sizeof(out->prefab))) return FALSE;
+        } else if (strcmp(key, "trg") == 0) {
+            if (!JInt(c, &out->trg)) return FALSE;
+        } else if (strcmp(key, "node") == 0) {
+            if (!JInt(c, &out->node)) return FALSE;
+        } else if (strcmp(key, "p0") == 0) {
+            if (!JVec3(c, out->p0)) return FALSE;
+        } else if (strcmp(key, "p1") == 0) {
+            if (!JVec3(c, out->p1)) return FALSE;
+        } else if (strcmp(key, "sc") == 0) {
+            if (!JFloat(c, &out->sc)) return FALSE;
+        } else {
+            if (!JSkip(c)) return FALSE;
+        }
+        if (JConsume(c, ',')) continue;
+        if (!JConsume(c, '}')) return FALSE;
+        out->t0 = Clampf(out->t0, 0.0f, 10.0f);
+        out->t1 = Clampf(out->t1, out->t0 + 0.05f, 12.0f);
+        out->sc = Clampf(out->sc, 0.2f, 4.0f);
+        for (k = 0; k < 3; k++) {
+            out->p0[k] = Clampf(out->p0[k], -12.0f, 12.0f);
+            out->p1[k] = Clampf(out->p1[k], -12.0f, 12.0f);
+        }
+        return TRUE;
+    }
+    return FALSE;
+}
+
 static BOOL ParseMoveObj(SeqJsonCur *c, SeqMoveData *m)
 {
     char key[24];
@@ -579,6 +641,20 @@ static BOOL ParseMoveObj(SeqJsonCur *c, SeqMoveData *m)
                     if (!ParseGaugeObj(c, &item)) return FALSE;
                     if (m->numGauges < BDSP_SEQ_MAX_GAUGES) {
                         m->gauges[m->numGauges++] = item;
+                    }
+                    if (JConsume(c, ',')) continue;
+                    if (!JConsume(c, ']')) return FALSE;
+                    break;
+                }
+            }
+        } else if (strcmp(key, "particles") == 0) {
+            if (!JConsume(c, '[')) return FALSE;
+            if (!JConsume(c, ']')) {
+                while (c->p < c->end) {
+                    SeqParticle item;
+                    if (!ParseParticleObj(c, &item)) return FALSE;
+                    if (item.prefab[0] != '\0' && m->numParticles < BDSP_SEQ_MAX_PARTICLES) {
+                        m->particles[m->numParticles++] = item;
                     }
                     if (JConsume(c, ',')) continue;
                     if (!JConsume(c, ']')) return FALSE;
@@ -1034,12 +1110,12 @@ static void MaybeDumpSeq(void)
     }
     if (sDump != NULL && sSeq.active && (sSeq.frameIdx % 4u == 0u || sSeq.time < 0.02f)) {
         fprintf(sDump,
-            "move=%u t=%.3f/%.3f cam=%d eye=(%.2f,%.2f,%.2f) fov=%.1f shk=(%.3f,%.3f) bg=(%.2f,%.2f,%.2f;%.2f) blur=%.2f shd1=%.2f hudMask=0x%x\n",
+            "move=%u t=%.3f/%.3f cam=%d eye=(%.2f,%.2f,%.2f) fov=%.1f shk=(%.3f,%.3f) bg=(%.2f,%.2f,%.2f;%.2f) blur=%.2f shd1=%.2f hudMask=0x%x shuriken=%d\n",
             (unsigned)sSeq.moveId, sSeq.time, sSeq.duration, sSeq.hasCam ? 1 : 0,
             sSeq.camEye[0], sSeq.camEye[1], sSeq.camEye[2], sSeq.camFov,
             sSeq.camShake[0], sSeq.camShake[1],
             sSeq.bgTintColor[0], sSeq.bgTintColor[1], sSeq.bgTintColor[2], sSeq.bgTintAmount,
-            sSeq.radialBlurAmount, sSeq.shaderAmount[1], sSeq.hudHideMask);
+            sSeq.radialBlurAmount, sSeq.shaderAmount[1], sSeq.hudHideMask, sSeq.activeShurikenCount);
         fflush(sDump);
     }
 #endif
@@ -1176,7 +1252,9 @@ void BattleBdspSeq_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame, flo
         frame->bgTintColor[2] = 0.0f;
         frame->bgTintAmount = 0.0f;
         frame->radialBlurAmount = 0.0f;
+        memset(frame->shuriken, 0, sizeof(frame->shuriken));
     }
+    sSeq.activeShurikenCount = 0;
 
     if (!sSeq.active || !SIM_Battle3D_ModelsEnabled()) {
         return;
@@ -1197,11 +1275,28 @@ void BattleBdspSeq_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame, flo
     EvalSequenceAt(m, sSeq.time);
 
     if (frame != NULL) {
+        float liveAtkPos[3] = { sSeq.atkPos[0], sSeq.atkPos[1], sSeq.atkPos[2] };
+        float liveDefPos[3] = { sSeq.defPos[0], sSeq.defPos[1], sSeq.defPos[2] };
+
         frame->bgTintColor[0] = sSeq.bgTintColor[0];
         frame->bgTintColor[1] = sSeq.bgTintColor[1];
         frame->bgTintColor[2] = sSeq.bgTintColor[2];
         frame->bgTintAmount = sSeq.bgTintAmount;
         frame->radialBlurAmount = sSeq.radialBlurAmount;
+
+        if (sSeq.attacker >= 0 && sSeq.attacker < SIM_BATTLE3D_MAX_BATTLERS && frame->battlers[sSeq.attacker].visible) {
+            liveAtkPos[0] = frame->battlers[sSeq.attacker].worldX + frame->battlers[sSeq.attacker].lungeOffset[0];
+            liveAtkPos[1] = frame->battlers[sSeq.attacker].worldY + frame->battlers[sSeq.attacker].lungeOffset[1];
+            liveAtkPos[2] = frame->battlers[sSeq.attacker].worldZ + frame->battlers[sSeq.attacker].lungeOffset[2];
+        }
+        if (sSeq.defender >= 0 && sSeq.defender < SIM_BATTLE3D_MAX_BATTLERS && frame->battlers[sSeq.defender].visible) {
+            liveDefPos[0] = frame->battlers[sSeq.defender].worldX + frame->battlers[sSeq.defender].lungeOffset[0];
+            liveDefPos[1] = frame->battlers[sSeq.defender].worldY + frame->battlers[sSeq.defender].lungeOffset[1];
+            liveDefPos[2] = frame->battlers[sSeq.defender].worldZ + frame->battlers[sSeq.defender].lungeOffset[2];
+        }
+        sSeq.activeShurikenCount = BattleBdspSeq_FillShuriken(
+            (int)sSeq.moveId, sSeq.time, sSeq.attacker, sSeq.defender,
+            liveAtkPos, liveDefPos, frame);
     }
 
     MaybeDumpSeq();
@@ -1331,4 +1426,193 @@ BOOL BattleBdspSeq_HasBackdropOverride(void)
     }
     m = &sBank.moves[sSeq.moveId];
     return (m->numBgTints > 0 || m->numBlurs > 0 || m->numCamShots > 0) ? TRUE : FALSE;
+}
+
+int BattleBdspSeq_FillShuriken(int moveId, float elapsed, int atkBattler, int defBattler,
+                               const float atkPos[3], const float defPos[3],
+                               SIM_Battle3DFrame *frame)
+{
+    const SeqMoveData *m;
+    float ax, ay, az, dx, dy, dz;
+    float xzLen, len3;
+    float fwdX, fwdZ, rightX, rightZ;
+    float dirA2D[3];
+    int i;
+    int outCount = 0;
+
+    if (frame == NULL) {
+        return 0;
+    }
+    memset(frame->shuriken, 0, sizeof(frame->shuriken));
+
+    if (!SIM_Battle3D_ModelsEnabled()) {
+        return 0;
+    }
+    EnsureSeqBankLoaded();
+    if (!sBank.loaded || moveId <= 0 || moveId >= BDSP_SEQ_MAX_MOVES) {
+        return 0;
+    }
+    m = &sBank.moves[moveId];
+    if (!m->loaded || m->numParticles <= 0) {
+        return 0;
+    }
+
+    ax = (atkPos != NULL) ? atkPos[0] : 0.0f;
+    ay = (atkPos != NULL) ? atkPos[1] : 0.0f;
+    az = (atkPos != NULL) ? atkPos[2] : 0.0f;
+
+    if (defPos != NULL) {
+        dx = defPos[0] - ax;
+        dy = defPos[1] - ay;
+        dz = defPos[2] - az;
+    } else {
+        dx = 0.7071f;
+        dy = 0.0f;
+        dz = -0.7071f;
+    }
+
+    xzLen = sqrtf(dx * dx + dz * dz);
+    if (xzLen > 0.05f) {
+        fwdX = dx / xzLen;
+        fwdZ = dz / xzLen;
+    } else if (atkBattler >= 0 && atkBattler < SIM_BATTLE3D_MAX_BATTLERS && frame->battlers[atkBattler].visible) {
+        fwdX = frame->battlers[atkBattler].isPlayer ? 0.7071f : -0.7071f;
+        fwdZ = frame->battlers[atkBattler].isPlayer ? -0.7071f : 0.7071f;
+    } else {
+        fwdX = 0.7071f;
+        fwdZ = -0.7071f;
+    }
+    // RH Y-up: right = cross(fwd, up) = (-fwdZ, 0, fwdX)
+    rightX = -fwdZ;
+    rightZ = fwdX;
+
+    len3 = sqrtf(dx * dx + dy * dy + dz * dz);
+    if (len3 > 0.05f) {
+        dirA2D[0] = dx / len3;
+        dirA2D[1] = dy / len3;
+        dirA2D[2] = dz / len3;
+    } else {
+        dirA2D[0] = fwdX;
+        dirA2D[1] = 0.0f;
+        dirA2D[2] = fwdZ;
+    }
+
+    for (i = 0; i < m->numParticles && outCount < SIM_BATTLE3D_MAX_SHURIKEN; i++) {
+        const SeqParticle *p = &m->particles[i];
+        float dur;
+        float u;
+        float lp[3];
+        int attachBattler;
+        float basisFwdX, basisFwdZ, basisRightX, basisRightZ;
+        float wx, wy, wz;
+        float dirX, dirY, dirZ;
+        struct SIM_Battle3DShuriken *slot;
+
+        if (p->prefab[0] == '\0') {
+            continue;
+        }
+        if (elapsed < p->t0 - 0.001f || elapsed > p->t1) {
+            continue;
+        }
+
+        dur = fmaxf(p->t1 - p->t0, 0.05f);
+        u = Clampf((elapsed - p->t0) / dur, 0.0f, 1.0f);
+        lp[0] = p->p0[0] + (p->p1[0] - p->p0[0]) * u;
+        lp[1] = p->p0[1] + (p->p1[1] - p->p0[1]) * u;
+        lp[2] = p->p0[2] + (p->p1[2] - p->p0[2]) * u;
+
+        if (p->trg == 0) {
+            attachBattler = (atkBattler >= 0 && atkBattler < SIM_BATTLE3D_MAX_BATTLERS) ? atkBattler : -1;
+            basisFwdX = fwdX;
+            basisFwdZ = fwdZ;
+            basisRightX = rightX;
+            basisRightZ = rightZ;
+            dirX = dirA2D[0];
+            dirY = dirA2D[1];
+            dirZ = dirA2D[2];
+            wx = lp[0] * basisRightX + lp[2] * basisFwdX;
+            wy = lp[1];
+            wz = lp[0] * basisRightZ + lp[2] * basisFwdZ;
+            if (attachBattler < 0) {
+                wx += ax;
+                wy += ay;
+                wz += az;
+            }
+        } else if (p->trg == 1) {
+            attachBattler = (defBattler >= 0 && defBattler < SIM_BATTLE3D_MAX_BATTLERS) ? defBattler : -1;
+            basisFwdX = -fwdX;
+            basisFwdZ = -fwdZ;
+            basisRightX = -rightX;
+            basisRightZ = -rightZ;
+            dirX = -dirA2D[0];
+            dirY = -dirA2D[1];
+            dirZ = -dirA2D[2];
+            wx = lp[0] * basisRightX + lp[2] * basisFwdX;
+            wy = lp[1];
+            wz = lp[0] * basisRightZ + lp[2] * basisFwdZ;
+            if (attachBattler < 0 && defPos != NULL) {
+                wx += defPos[0];
+                wy += defPos[1];
+                wz += defPos[2];
+            }
+        } else {
+            float midX = (defPos != NULL) ? (0.5f * (ax + defPos[0])) : ax;
+            float midZ = (defPos != NULL) ? (0.5f * (az + defPos[2])) : az;
+            attachBattler = -1;
+            basisFwdX = fwdX;
+            basisFwdZ = fwdZ;
+            basisRightX = rightX;
+            basisRightZ = rightZ;
+            dirX = dirA2D[0];
+            dirY = dirA2D[1];
+            dirZ = dirA2D[2];
+            wx = midX + lp[0] * basisRightX + lp[2] * basisFwdX;
+            wy = lp[1];
+            wz = midZ + lp[0] * basisRightZ + lp[2] * basisFwdZ;
+        }
+
+        slot = &frame->shuriken[outCount++];
+        slot->active = 1;
+        snprintf(slot->prefab, sizeof(slot->prefab), "%s", p->prefab);
+        slot->elapsed = fmaxf(0.0f, elapsed - p->t0);
+        slot->duration = dur;
+        slot->worldPos[0] = wx;
+        slot->worldPos[1] = wy;
+        slot->worldPos[2] = wz;
+        slot->dir[0] = dirX;
+        slot->dir[1] = dirY;
+        slot->dir[2] = dirZ;
+        slot->scale = Clampf(p->sc, 0.2f, 4.0f);
+        slot->attachBattler = attachBattler;
+        slot->attachNode = p->node;
+    }
+
+    return outCount;
+}
+
+BOOL BattleBdspSeq_MoveHasParticles(u16 moveId)
+{
+    if (!SIM_Battle3D_ModelsEnabled() || moveId == 0 || moveId >= BDSP_SEQ_MAX_MOVES) {
+        return FALSE;
+    }
+    EnsureSeqBankLoaded();
+    if (!sBank.loaded || !sBank.moves[moveId].loaded) {
+        return FALSE;
+    }
+    return (sBank.moves[moveId].numParticles > 0) ? TRUE : FALSE;
+}
+
+BOOL BattleBdspSeq_HasActiveShuriken(void)
+{
+    return (sSeq.active && sSeq.activeShurikenCount > 0) ? TRUE : FALSE;
+}
+
+BOOL BattleBdspSeq_CurrentMoveHasParticles(void)
+{
+    if (!sSeq.active || sSeq.moveId == 0 || sSeq.moveId >= BDSP_SEQ_MAX_MOVES) {
+        return FALSE;
+    }
+    return (sBank.loaded && sBank.moves[sSeq.moveId].loaded && sBank.moves[sSeq.moveId].numParticles > 0)
+        ? TRUE
+        : FALSE;
 }

@@ -524,6 +524,114 @@ def _resolve_gauges(
     return events[:8]
 
 
+def _infer_particle_trg(prefab: str) -> int:
+    """Infer default target anchor when a group has no ParticleMoveRelativePoke."""
+    p = prefab.lower()
+    if any(tok in p for tok in ("at_", "muzzle", "start", "charge")):
+        return 0
+    if any(tok in p for tok in ("df_", "hit")):
+        return 1
+    if any(tok in p for tok in ("field", "crack", "ground")):
+        return 2
+    return 0
+
+
+def _resolve_particles(
+    particle_groups: list[dict[str, Any]],
+    time_scale: float,
+    duration: float,
+) -> list[dict[str, Any]]:
+    """Convert per-group ParticleCreate / ParticleMoveRelativePoke / ParticleScale commands.
+
+    Matches Wave 9 Contract #1:
+      - t0: StartFrame / 30.0 (scaled if sequence exceeded MAX_DURATION_SEC)
+      - t1: max(EndFrame, StartFrame + 6) / 30.0 (scaled & clamped to duration)
+      - prefab: lowercase stem of ParticleCreate.file
+      - trg: 0=attacker, 1=defender, 2=field/origin
+      - node: BDSP locator int from ParticleMoveRelativePoke.node (default 5)
+      - p0, p1: earliest & latest ParticleMoveRelativePoke.pos in meters (cm/100, clamped [-12, 12])
+      - sc: ParticleScale.scale[0] clamped [0.2, 4.0] (default 1.0)
+    Sorted by t0, capped at 16 entries per move.
+    """
+    entries: list[tuple[float, int, dict[str, Any]]] = []
+
+    for grp_info in particle_groups:
+        creates = grp_info["creates"]
+        moves_rel = grp_info["moves_rel"]
+        scales = grp_info["scales"]
+        moves_rel.sort(key=lambda x: (x[0], x[2]))
+        scales.sort(key=lambda x: (x[0], x[2]))
+
+        for sf, ef, ord_idx, vals in creates:
+            raw_file = vals.get("file", [""])[0] if vals.get("file") else ""
+            stem = os.path.splitext(os.path.basename(raw_file.replace("\\", "/")))[0].strip().lower()
+            if not stem:
+                continue
+
+            t0 = _clamp((sf / BDSP_SEQ_FPS) * time_scale, 0.0, duration)
+            raw_ef = max(ef, sf + 6)
+            t1 = _clamp((raw_ef / BDSP_SEQ_FPS) * time_scale, min(duration, t0 + 0.05), duration)
+            if t1 < t0:
+                t1 = t0
+
+            if moves_rel:
+                first_mv = moves_rel[0][3]
+                last_mv = moves_rel[-1][3]
+                raw_trg = _int_val(first_mv, "trg", 0, _infer_particle_trg(stem))
+                trg = 0 if raw_trg <= 0 else (1 if raw_trg == 1 else 2)
+                node = _int_val(first_mv, "node", 0, 5)
+                if "pos" in first_mv and len(first_mv["pos"]) >= 3:
+                    p0 = [
+                        round(_clamp(_float_val(first_mv, "pos", i, 0.0) / 100.0, -12.0, 12.0), 3)
+                        for i in range(3)
+                    ]
+                else:
+                    p0 = [0.0, 0.0, 0.0]
+                if "pos" in last_mv and len(last_mv["pos"]) >= 3:
+                    p1 = [
+                        round(_clamp(_float_val(last_mv, "pos", i, 0.0) / 100.0, -12.0, 12.0), 3)
+                        for i in range(3)
+                    ]
+                else:
+                    p1 = list(p0)
+            else:
+                trg = _infer_particle_trg(stem)
+                node = 5
+                p0 = [0.0, 0.0, 0.0]
+                p1 = [0.0, 0.0, 0.0]
+
+            # Use peak positive scale[0] in the group so fade-in ramps from 0.0/0.01 don't squash beams
+            sc_val = 1.0
+            if scales:
+                pos_scales = [
+                    _float_val(sv, "scale", 0, 0.0)
+                    for _sf, _ef, _ord, sv in scales
+                    if "scale" in sv and len(sv["scale"]) >= 1
+                ]
+                pos_scales = [s for s in pos_scales if s > 0.001]
+                if pos_scales:
+                    sc_val = max(pos_scales)
+            sc = round(_clamp(sc_val, 0.2, 4.0), 3)
+
+            entries.append((
+                t0,
+                ord_idx,
+                {
+                    "t0": round(t0, 3),
+                    "t1": round(t1, 3),
+                    "prefab": stem,
+                    "trg": trg,
+                    "node": node,
+                    "p0": p0,
+                    "p1": p1,
+                    "sc": sc,
+                },
+            ))
+
+    entries.sort(key=lambda x: (x[0], x[1]))
+    return [e[2] for e in entries[:16]]
+
+
 def extract_single_sequence(bundle_path: str, move_id: int) -> dict[str, Any]:
     """Extract normalized timelines from one BDSP ewNNN sequence bundle."""
     env = UnityPy.load(bundle_path)
@@ -534,6 +642,7 @@ def extract_single_sequence(bundle_path: str, move_id: int) -> dict[str, Any]:
     blur_cmds: list[tuple[int, int, int, str, dict[str, list[str]]]] = []
     shader_cmds: list[tuple[int, int, int, str, dict[str, list[str]]]] = []
     gauge_cmds: list[tuple[int, int, int, str, dict[str, list[str]]]] = []
+    particle_groups: list[dict[str, Any]] = []
 
     order_idx = 0
     for obj in env.objects:
@@ -543,6 +652,9 @@ def extract_single_sequence(bundle_path: str, move_id: int) -> dict[str, Any]:
         for grp in tt.get("_groupData", []):
             if not _group_is_canonical(grp):
                 continue
+            grp_creates: list[tuple[int, int, int, dict[str, list[str]]]] = []
+            grp_moves_rel: list[tuple[int, int, int, dict[str, list[str]]]] = []
+            grp_scales: list[tuple[int, int, int, dict[str, list[str]]]] = []
             for cmd in grp.get("Commands", []):
                 if not cmd.get("IsActive", 1):
                     continue
@@ -570,6 +682,19 @@ def extract_single_sequence(bundle_path: str, move_id: int) -> dict[str, Any]:
                     shader_cmds.append(item)
                 elif mname in ("GaugeDispAll", "GaugeDisp"):
                     gauge_cmds.append(item)
+                elif mname == "ParticleCreate":
+                    grp_creates.append((sf, ef, order_idx - 1, vals))
+                elif mname == "ParticleMoveRelativePoke":
+                    grp_moves_rel.append((sf, ef, order_idx - 1, vals))
+                elif mname == "ParticleScale":
+                    grp_scales.append((sf, ef, order_idx - 1, vals))
+
+            if grp_creates:
+                particle_groups.append({
+                    "creates": grp_creates,
+                    "moves_rel": grp_moves_rel,
+                    "scales": grp_scales,
+                })
 
     raw_dur = max_frame / BDSP_SEQ_FPS if max_frame > 0 else 1.5
     duration = _clamp(raw_dur, MIN_DURATION_SEC, MAX_DURATION_SEC)
@@ -583,6 +708,7 @@ def extract_single_sequence(bundle_path: str, move_id: int) -> dict[str, Any]:
         "radialBlurs": _resolve_radial_blurs(blur_cmds, time_scale, duration),
         "shaderCols": _resolve_shader_cols(shader_cmds, time_scale, duration),
         "gauges": _resolve_gauges(gauge_cmds, time_scale, duration),
+        "particles": _resolve_particles(particle_groups, time_scale, duration),
     }
 
 
@@ -637,7 +763,9 @@ def verify_sequences(moves: dict[str, dict[str, Any]]) -> dict[str, Any]:
         "with_radialBlurs": 0,
         "with_shaderCols": 0,
         "with_gauges": 0,
+        "with_particles": 0,
     }
+    total_particles = 0
 
     for mid_str, seq in moves.items():
         dur = float(seq["duration"])
@@ -655,6 +783,8 @@ def verify_sequences(moves: dict[str, dict[str, Any]]) -> dict[str, Any]:
             counts["with_shaderCols"] += 1
         if seq["gauges"]:
             counts["with_gauges"] += 1
+        if seq.get("particles"):
+            counts["with_particles"] += 1
 
         for sh in seq["camShots"]:
             total_shots += 1
@@ -685,10 +815,24 @@ def verify_sequences(moves: dict[str, dict[str, Any]]) -> dict[str, Any]:
                 if raw_r > MAX_ARENA_R:
                     clamped_shots += 1
 
+        for pt in seq.get("particles", []):
+            total_particles += 1
+            if pt["t0"] < -1e-4 or pt["t1"] > dur + 1e-3 or pt["t1"] < pt["t0"] - 1e-4:
+                errors.append(f"move {mid_str}: particle {pt['prefab']} invalid timing [{pt['t0']}, {pt['t1']}] vs dur={dur}")
+            if pt["trg"] not in (0, 1, 2):
+                errors.append(f"move {mid_str}: particle {pt['prefab']} invalid trg={pt['trg']}")
+            if pt["sc"] < 0.2 - 1e-4 or pt["sc"] > 4.0 + 1e-4:
+                errors.append(f"move {mid_str}: particle {pt['prefab']} invalid sc={pt['sc']}")
+            for vec_name in ("p0", "p1"):
+                vec = pt[vec_name]
+                if len(vec) != 3 or any(abs(v) > 12.0 + 1e-3 for v in vec):
+                    errors.append(f"move {mid_str}: particle {pt['prefab']} invalid {vec_name}={vec}")
+
     return {
         "ok": len(errors) == 0,
         "counts": counts,
         "total_cam_shots": total_shots,
+        "total_particles": total_particles,
         "max_raw_world_r": round(max_raw_r, 3),
         "runtime_clamped_shots": clamped_shots,
         "errors": errors[:20],
@@ -715,7 +859,7 @@ def main() -> int:
     )
     parser.add_argument(
         "--inspect-ids",
-        default="53,33,89,57,94,63,58,85",
+        default="53,85,58,56,89,370,33,94",
         help="Comma-separated move IDs to print detailed diagnostics for",
     )
     args = parser.parse_args()
@@ -754,7 +898,7 @@ def main() -> int:
     size_kb = os.path.getsize(out_path) / 1024.0
     print(f"[unity_seq] Extracted {len(moves)}/{args.max_move} moves -> {out_path} ({size_kb:.1f} KiB)")
     print(f"[unity_seq] Stats: {json.dumps(report['counts'])}")
-    print(f"[unity_seq] Camera shots: {report['total_cam_shots']}, max_raw_r={report['max_raw_world_r']}m, runtime_clamped={report['runtime_clamped_shots']}")
+    print(f"[unity_seq] Camera shots: {report['total_cam_shots']}, particles: {report['total_particles']}, max_raw_r={report['max_raw_world_r']}m, runtime_clamped={report['runtime_clamped_shots']}")
     if missing:
         print(f"[unity_seq] Missing ({len(missing)}): {missing[:20]}")
 
@@ -763,12 +907,13 @@ def main() -> int:
         if mid in moves:
             seq = moves[mid]
             print(f"\n--- ew{int(mid):03d} (dur={seq['duration']}s) ---")
-            print(f"  camShots ({len(seq['camShots'])}): {seq['camShots']}")
-            print(f"  shakes   ({len(seq['shakes'])}): {seq['shakes']}")
-            print(f"  bgTints  ({len(seq['bgTints'])}): {seq['bgTints']}")
-            print(f"  blurs    ({len(seq['radialBlurs'])}): {seq['radialBlurs']}")
-            print(f"  shader   ({len(seq['shaderCols'])}): {seq['shaderCols']}")
-            print(f"  gauges   ({len(seq['gauges'])}): {seq['gauges']}")
+            print(f"  camShots  ({len(seq['camShots'])}): {seq['camShots']}")
+            print(f"  shakes    ({len(seq['shakes'])}): {seq['shakes']}")
+            print(f"  bgTints   ({len(seq['bgTints'])}): {seq['bgTints']}")
+            print(f"  blurs     ({len(seq['radialBlurs'])}): {seq['radialBlurs']}")
+            print(f"  shader    ({len(seq['shaderCols'])}): {seq['shaderCols']}")
+            print(f"  gauges    ({len(seq['gauges'])}): {seq['gauges']}")
+            print(f"  particles ({len(seq['particles'])}): {seq['particles']}")
 
     if not report["ok"]:
         print("[unity_seq] VERIFICATION FAILED:", file=sys.stderr)
