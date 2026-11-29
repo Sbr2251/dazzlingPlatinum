@@ -17997,10 +17997,10 @@ index 0000000..5f952c6
 +} // namespace SIM::Render
 diff --git a/libraries/sim/src/render_gpu/fx_battle3d.cpp b/libraries/sim/src/render_gpu/fx_battle3d.cpp
 new file mode 100644
-index 0000000..6a81409
+index 0000000..3d0da76
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/fx_battle3d.cpp
-@@ -0,0 +1,3881 @@
+@@ -0,0 +1,4143 @@
 +#include "fx_battle3d.hpp"
 +#include "fx_battle3d_vfx.hpp"
 +#include "fx_battle3d_env.hpp"
@@ -18063,6 +18063,7 @@ index 0000000..6a81409
 +constexpr std::size_t kOpponentTrainerMaxCount = 8;
 +constexpr std::size_t kOpponentTrainerVramBudgetBytes = 48u * 1024u * 1024u;
 +constexpr std::uint64_t kOpponentEvictMinAgeFrames = 60;
++constexpr std::size_t kSpecialArenaMaxCount = 2;
 +
 +std::atomic<bool> gClearNonActiveArenasPending{false};
 +
@@ -18362,10 +18363,12 @@ index 0000000..6a81409
 +std::array<std::string, 3> gAssetRoots;
 +std::unordered_map<std::uint64_t, ProbeEntry> gModelProbeCache;
 +std::unordered_map<int, ProbeEntry> gArenaProbeCache;
++std::unordered_map<int, ProbeEntry> gSpecialArenaProbeCache;
 +std::unordered_map<int, ProbeEntry> gActorProbeCache;
 +std::unordered_map<int, ProbeEntry> gOpponentProbeCache;
 +std::unordered_set<std::uint64_t> gFailedModels;
 +std::unordered_set<int> gFailedArenas;
++std::unordered_set<int> gFailedSpecialArenas;
 +std::unordered_set<int> gFailedActors;
 +std::unordered_set<int> gFailedOpponentTrainers;
 +std::unordered_set<std::uint64_t> gReadyModels;
@@ -18428,6 +18431,16 @@ index 0000000..6a81409
 +    if (mInFlightArenas.count(biome) || mCompletedArenas.count(biome)) return;
 +    mInFlightArenas.insert(biome);
 +    mJobs.push_back({JobKind::Arena, static_cast<std::uint64_t>(biome), path});
++    StartWorkerLocked();
++    mCv.notify_one();
++  }
++
++  void EnqueueSpecialArena(int arenaId, const std::string &path) {
++    if (path.empty() || arenaId <= 0) return;
++    std::lock_guard<std::mutex> lock(mMutex);
++    if (mInFlightSpecialArenas.count(arenaId) || mCompletedSpecialArenas.count(arenaId)) return;
++    mInFlightSpecialArenas.insert(arenaId);
++    mJobs.push_back({JobKind::SpecialArena, static_cast<std::uint64_t>(arenaId), path});
 +    StartWorkerLocked();
 +    mCv.notify_one();
 +  }
@@ -18551,6 +18564,27 @@ index 0000000..6a81409
 +    return true;
 +  }
 +
++  bool PopCompletedSpecialArena(int arenaId, GltfArenaCpuData &out) {
++    std::lock_guard<std::mutex> lock(mMutex);
++    auto it = mCompletedSpecialArenas.find(arenaId);
++    if (it == mCompletedSpecialArenas.end()) return false;
++    out = std::move(it->second);
++    mCompletedSpecialArenas.erase(it);
++    UpdateHasCompletedLocked();
++    return true;
++  }
++
++  bool PopAnyCompletedSpecialArena(int &outArenaId, GltfArenaCpuData &out) {
++    std::lock_guard<std::mutex> lock(mMutex);
++    if (mCompletedSpecialArenas.empty()) return false;
++    auto it = mCompletedSpecialArenas.begin();
++    outArenaId = it->first;
++    out = std::move(it->second);
++    mCompletedSpecialArenas.erase(it);
++    UpdateHasCompletedLocked();
++    return true;
++  }
++
 +  bool PopAnyCompletedModel(std::uint64_t &outKey, GltfModelCpuData &out) {
 +    std::lock_guard<std::mutex> lock(mMutex);
 +    if (mCompletedModels.empty()) return false;
@@ -18579,11 +18613,13 @@ index 0000000..6a81409
 +      mStop = true;
 +      mJobs.clear();
 +      mInFlightArenas.clear();
++      mInFlightSpecialArenas.clear();
 +      mInFlightModels.clear();
 +      mInFlightActors.clear();
 +      mInFlightOpponentTrainers.clear();
 +      mUploadingOpponentTrainers.clear();
 +      mCompletedArenas.clear();
++      mCompletedSpecialArenas.clear();
 +      mCompletedModels.clear();
 +      mCompletedActors.clear();
 +      mCompletedOpponentTrainers.clear();
@@ -18600,13 +18636,14 @@ index 0000000..6a81409
 + private:
 +  void UpdateHasCompletedLocked() {
 +    mHasCompleted.store(!mCompletedArenas.empty() ||
++                            !mCompletedSpecialArenas.empty() ||
 +                            !mCompletedModels.empty() ||
 +                            !mCompletedActors.empty() ||
 +                            !mCompletedOpponentTrainers.empty(),
 +                        std::memory_order_release);
 +  }
 +
-+  enum class JobKind : std::uint8_t { Arena, Model, Actor, OpponentTrainer };
++  enum class JobKind : std::uint8_t { Arena, SpecialArena, Model, Actor, OpponentTrainer };
 +  struct Job {
 +    JobKind kind;
 +    std::uint64_t key;
@@ -18642,6 +18679,20 @@ index 0000000..6a81409
 +        mInFlightArenas.erase(biome);
 +        if (ok && !mStop) {
 +          mCompletedArenas[biome] = std::move(cpu);
++          UpdateHasCompletedLocked();
++        }
++      } else if (job.kind == JobKind::SpecialArena) {
++        GltfArenaCpuData cpu;
++        const bool ok = LoadGltfArenaCpu(job.path, cpu);
++        const int arenaId = static_cast<int>(job.key);
++        if (!ok) {
++          std::lock_guard<std::mutex> plock(gProbeMutex);
++          gFailedSpecialArenas.insert(arenaId);
++        }
++        std::lock_guard<std::mutex> lock(mMutex);
++        mInFlightSpecialArenas.erase(arenaId);
++        if (ok && !mStop) {
++          mCompletedSpecialArenas[arenaId] = std::move(cpu);
 +          UpdateHasCompletedLocked();
 +        }
 +      } else if (job.kind == JobKind::Model) {
@@ -18698,11 +18749,13 @@ index 0000000..6a81409
 +  std::atomic<bool> mHasCompleted{false};
 +  std::deque<Job> mJobs;
 +  std::unordered_set<int> mInFlightArenas;
++  std::unordered_set<int> mInFlightSpecialArenas;
 +  std::unordered_set<std::uint64_t> mInFlightModels;
 +  std::unordered_set<int> mInFlightActors;
 +  std::unordered_set<int> mInFlightOpponentTrainers;
 +  std::unordered_set<int> mUploadingOpponentTrainers;
 +  std::unordered_map<int, GltfArenaCpuData> mCompletedArenas;
++  std::unordered_map<int, GltfArenaCpuData> mCompletedSpecialArenas;
 +  std::unordered_map<std::uint64_t, GltfModelCpuData> mCompletedModels;
 +  std::unordered_map<int, GltfModelCpuData> mCompletedActors;
 +  std::unordered_map<int, GltfModelCpuData> mCompletedOpponentTrainers;
@@ -18790,6 +18843,54 @@ index 0000000..6a81409
 +  if (gFailedArenas.count(biome) != 0) return "";
 +  auto it = gArenaProbeCache.find(biome);
 +  return (it != gArenaProbeCache.end() && it->second.exists) ? it->second.path : "";
++}
++
++bool HasSpecialArenaFast(int arenaId) {
++  if (arenaId <= 0 || arenaId > 999) return false;
++  {
++    std::lock_guard<std::mutex> lock(gProbeMutex);
++    if (gFailedSpecialArenas.count(arenaId) != 0) return false;
++    auto it = gSpecialArenaProbeCache.find(arenaId);
++    if (it != gSpecialArenaProbeCache.end()) return it->second.exists;
++  }
++  char rel[64];
++  std::snprintf(rel, sizeof(rel), "arenas/g%03d.glb", arenaId);
++  std::string found = ProbeBdspAssetPath(rel);
++  const bool exists = !found.empty();
++  {
++    std::lock_guard<std::mutex> lock(gProbeMutex);
++    if (gFailedSpecialArenas.count(arenaId) != 0) return false;
++    gSpecialArenaProbeCache[arenaId] = {exists, std::move(found)};
++  }
++  return exists;
++}
++
++std::string ResolveSpecialArenaPath(int arenaId) {
++  if (!HasSpecialArenaFast(arenaId)) return "";
++  std::lock_guard<std::mutex> lock(gProbeMutex);
++  if (gFailedSpecialArenas.count(arenaId) != 0) return "";
++  auto it = gSpecialArenaProbeCache.find(arenaId);
++  return (it != gSpecialArenaProbeCache.end() && it->second.exists) ? it->second.path : "";
++}
++
++int EffectiveAtmosphereBiome(int biome, int activeArenaId) {
++  if (activeArenaId <= 0) return biome;
++  switch (activeArenaId) {
++    case 24: case 25: case 26: case 27: case 28: case 29: case 30: case 31:
++    case 38: case 39: case 40: case 41: case 42:
++    case 46: case 16:
++      return SIM_BATTLE3D_BIOME_INDOORS;
++    case 36:
++      return SIM_BATTLE3D_BIOME_DISTORTION;
++    case 52: case 55:
++      return SIM_BATTLE3D_BIOME_CAVE;
++    case 17:
++      return SIM_BATTLE3D_BIOME_SNOW;
++    case 4:
++      return SIM_BATTLE3D_BIOME_PLAIN;
++    default:
++      return biome;
++  }
 +}
 +
 +bool HasActorFast(int kind, bool triggerAsyncPrefetch) {
@@ -19335,6 +19436,9 @@ index 0000000..6a81409
 +
 +      ReleaseGltfArena(*mDevice, mGltfArenas[i]);
 +    }
++    for (auto &kv : mSpecialArenas) {
++      if (kv.second.arena) ReleaseGltfArena(*mDevice, *kv.second.arena);
++    }
 +    for (auto &kv : mModels) {
 +      if (kv.second.model) ReleaseGltfModel(*mDevice, *kv.second.model);
 +    }
@@ -19345,6 +19449,7 @@ index 0000000..6a81409
 +      if (kv.second.model) ReleaseGltfModel(*mDevice, *kv.second.model);
 +    }
 +  }
++  mSpecialArenas.clear();
 +  mModels.clear();
 +  mActors.clear();
 +  mOpponentTrainers.clear();
@@ -19377,8 +19482,11 @@ index 0000000..6a81409
 +  mStaticShadowBiome = -1;
 +  mStaticShadowTod = -1;
 +  mStaticShadowWeather = -1;
++  mStaticShadowArenaId = -1;
 +  mStaticShadowArenaPtr = nullptr;
 +  mLastActiveBiome = -1;
++  mLastActiveArenaId = 0;
++  mLastRenderedArenaId = -1;
 +  mWhiteDummy.Release();
 +  mWhiteDummyUploaded = false;
 +  mFlatNormalDummy.Release();
@@ -19763,6 +19871,30 @@ index 0000000..6a81409
 +    }
 +  }
 +
++  // Upload at most 1 completed specialized arena (g<NNN>.glb) per frame.
++  int specialArenaId = 0;
++  GltfArenaCpuData specialArenaCpu;
++  if (gAsyncLoader.PopAnyCompletedSpecialArena(specialArenaId, specialArenaCpu)) {
++    if (specialArenaId > 0 && specialArenaId <= 999) {
++      auto it = mSpecialArenas.find(specialArenaId);
++      if (it == mSpecialArenas.end() || !it->second.arena || !it->second.arena->valid) {
++        auto arena = std::make_unique<GltfArena>();
++        arena->attempted = true;
++        if (!UploadGltfArenaCpu(device, frame, std::move(specialArenaCpu), *arena)) {
++          arena->valid = false;
++          std::lock_guard<std::mutex> lock(gProbeMutex);
++          gFailedSpecialArenas.insert(specialArenaId);
++        } else {
++          CachedArenaEntry entry;
++          entry.arena = std::move(arena);
++          entry.lastUsedFrame = mFrameCounter;
++          mSpecialArenas[specialArenaId] = std::move(entry);
++          EvictLruSpecialArenasIfNeeded(device, specialArenaId);
++        }
++      }
++    }
++  }
++
 +  // Upload up to 2 completed mon models per frame (keeps GPU transfer spikes bounded).
 +  for (int n = 0; n < 2; n++) {
 +    std::uint64_t key = 0;
@@ -19957,6 +20089,29 @@ index 0000000..6a81409
 +  mModelVramOverBudget = (totalBytes > kModelVramBudgetBytes);
 +}
 +
++void FxBattle3D::EvictLruSpecialArenasIfNeeded(Device &device, int keepArenaId) {
++  while (mSpecialArenas.size() > kSpecialArenaMaxCount) {
++    auto victim = mSpecialArenas.end();
++    for (auto it = mSpecialArenas.begin(); it != mSpecialArenas.end(); ++it) {
++      if (it->first == keepArenaId || it->first == mLatched.arenaId) continue;
++      if (it->second.arena && it->second.arena.get() == mLatchedGltfArena) continue;
++      if (victim == mSpecialArenas.end() || it->second.lastUsedFrame < victim->second.lastUsedFrame) {
++        victim = it;
++      }
++    }
++    if (victim == mSpecialArenas.end()) break;
++    if (victim->second.arena) {
++      if (mStaticShadowArenaPtr == victim->second.arena.get()) {
++        mStaticShadowValid = false;
++        mStaticShadowArenaPtr = nullptr;
++        mStaticShadowArenaId = -1;
++      }
++      ReleaseGltfArena(device, *victim->second.arena);
++    }
++    mSpecialArenas.erase(victim);
++  }
++}
++
 +void FxBattle3D::ReleaseNonActiveArenas(Device &device) {
 +  if (!gClearNonActiveArenasPending.exchange(false, std::memory_order_acq_rel)) {
 +    return;
@@ -19968,10 +20123,83 @@ index 0000000..6a81409
 +      if (mStaticShadowArenaPtr == &mGltfArenas[i]) {
 +        mStaticShadowValid = false;
 +        mStaticShadowArenaPtr = nullptr;
++        mStaticShadowArenaId = -1;
 +      }
 +      ReleaseGltfArena(device, mGltfArenas[i]);
 +    }
 +  }
++  for (auto it = mSpecialArenas.begin(); it != mSpecialArenas.end(); ) {
++    if (mLastActiveArenaId > 0 && it->first == mLastActiveArenaId) {
++      ++it;
++      continue;
++    }
++    if (it->second.arena) {
++      if (mStaticShadowArenaPtr == it->second.arena.get()) {
++        mStaticShadowValid = false;
++        mStaticShadowArenaPtr = nullptr;
++        mStaticShadowArenaId = -1;
++      }
++      ReleaseGltfArena(device, *it->second.arena);
++    }
++    it = mSpecialArenas.erase(it);
++  }
++}
++
++GltfArena *FxBattle3D::LoadSpecialArena(Device &device, Frame *frame, int arenaId) {
++  if (arenaId <= 0 || arenaId > 999) return nullptr;
++  auto it = mSpecialArenas.find(arenaId);
++  if (it != mSpecialArenas.end() && it->second.arena && it->second.arena->valid) {
++    it->second.lastUsedFrame = mFrameCounter;
++    return it->second.arena.get();
++  }
++  {
++    std::lock_guard<std::mutex> lock(gProbeMutex);
++    if (gFailedSpecialArenas.count(arenaId) != 0) return nullptr;
++  }
++
++  GltfArenaCpuData preParsed;
++  if (gAsyncLoader.PopCompletedSpecialArena(arenaId, preParsed)) {
++    auto arena = std::make_unique<GltfArena>();
++    arena->attempted = true;
++    if (!UploadGltfArenaCpu(device, frame, std::move(preParsed), *arena)) {
++      arena->valid = false;
++      std::lock_guard<std::mutex> lock(gProbeMutex);
++      gFailedSpecialArenas.insert(arenaId);
++      return nullptr;
++    }
++    GltfArena *ptr = arena.get();
++    CachedArenaEntry entry;
++    entry.arena = std::move(arena);
++    entry.lastUsedFrame = mFrameCounter;
++    mSpecialArenas[arenaId] = std::move(entry);
++    EvictLruSpecialArenasIfNeeded(device, arenaId);
++    return ptr;
++  }
++
++  std::string path = ResolveSpecialArenaPath(arenaId);
++  if (path.empty()) return nullptr;
++
++  if (!SIM_Headless_Enabled()) {
++    gAsyncLoader.EnqueueSpecialArena(arenaId, path);
++    return nullptr;
++  }
++
++  // Headless mode: deterministic single-parse synchronous load.
++  auto arena = std::make_unique<GltfArena>();
++  arena->attempted = true;
++  if (!LoadGltfArena(device, frame, path, *arena)) {
++    arena->valid = false;
++    std::lock_guard<std::mutex> lock(gProbeMutex);
++    gFailedSpecialArenas.insert(arenaId);
++    return nullptr;
++  }
++  GltfArena *ptr = arena.get();
++  CachedArenaEntry entry;
++  entry.arena = std::move(arena);
++  entry.lastUsedFrame = mFrameCounter;
++  mSpecialArenas[arenaId] = std::move(entry);
++  EvictLruSpecialArenasIfNeeded(device, arenaId);
++  return ptr;
 +}
 +
 +GltfArena *FxBattle3D::LoadGltfArenaSlot(Device &device, Frame *frame, int biomeId) {
@@ -20308,10 +20536,13 @@ index 0000000..6a81409
 +  // P3: Static GLTF arena shadow map caching + spatial light-box culling.
 +  if (mLatchedGltfArena && mLatchedGltfArena->valid && mStaticShadowMap) {
 +    const GltfArena &arena = *mLatchedGltfArena;
++    const int activeArenaId = (mLastRenderedArenaId > 0) ? mLastRenderedArenaId : 0;
++    const int effBiome = EffectiveAtmosphereBiome(mLatched.biome, activeArenaId);
 +    const bool cacheHit = mStaticShadowValid &&
-+                          mStaticShadowBiome == mLatched.biome &&
++                          mStaticShadowBiome == effBiome &&
 +                          mStaticShadowTod == mLatched.timeOfDay &&
 +                          mStaticShadowWeather == mLatched.weather &&
++                          mStaticShadowArenaId == activeArenaId &&
 +                          mStaticShadowArenaPtr == mLatchedGltfArena;
 +    if (!cacheHit) {
 +      PassDesc staticPass;
@@ -20378,9 +20609,10 @@ index 0000000..6a81409
 +        }
 +        frame->EndPass();
 +        mStaticShadowValid = true;
-+        mStaticShadowBiome = mLatched.biome;
++        mStaticShadowBiome = effBiome;
 +        mStaticShadowTod = mLatched.timeOfDay;
 +        mStaticShadowWeather = mLatched.weather;
++        mStaticShadowArenaId = activeArenaId;
 +        mStaticShadowArenaPtr = mLatchedGltfArena;
 +      }
 +    }
@@ -20621,6 +20853,12 @@ index 0000000..6a81409
 +      }
 +    }
 +  }
++  if (mLatched.arenaId > 0) {
++    auto it = mSpecialArenas.find(mLatched.arenaId);
++    if (it != mSpecialArenas.end()) {
++      it->second.lastUsedFrame = mFrameCounter;
++    }
++  }
 +
 +  // P1: Drain any completed background worker GLB CPU loads into GPU resources.
 +  DrainCompletedLoads(device, frame);
@@ -20658,12 +20896,29 @@ index 0000000..6a81409
 +
 +  // B2: Gate GLB arena loading/rendering on both renderer env gate AND game-side modelsEnabled.
 +  const bool modelsAllowed = ModelsGatePermits() && (mLatched.modelsEnabled != 0 || any3dEntity);
++  int activeArenaId = 0;
 +  if (modelsAllowed) {
-+    mLatchedGltfArena = LoadGltfArenaSlot(device, frame, mLatched.biome);
++    if (mLatched.arenaId > 0) {
++      mLatchedGltfArena = LoadSpecialArena(device, frame, mLatched.arenaId);
++      if (mLatchedGltfArena && mLatchedGltfArena->valid) {
++        activeArenaId = mLatched.arenaId;
++      }
++    }
++    if (!mLatchedGltfArena || !mLatchedGltfArena->valid) {
++      mLatchedGltfArena = LoadGltfArenaSlot(device, frame, mLatched.biome);
++    }
++  }
++  if (mLastRenderedArenaId != activeArenaId) {
++    mStaticShadowValid = false;
++    mStaticShadowArenaPtr = nullptr;
++    mStaticShadowArenaId = -1;
++    mLastRenderedArenaId = activeArenaId;
 +  }
 +  if (mLatchedGltfArena && mLatchedGltfArena->valid) {
 +    mLastActiveBiome = mLatched.biome;
++    mLastActiveArenaId = activeArenaId;
 +  } else {
++    mLastActiveArenaId = 0;
 +    mLatchedBiome = LoadBiome(device, frame, mLatched.biome);
 +  }
 +  if ((!mLatchedGltfArena || !mLatchedGltfArena->valid) &&
@@ -20886,7 +21141,8 @@ index 0000000..6a81409
 +    }
 +  }
 +
-+  AtmospherePreset atmo = BuildAtmosphere(mLatched.biome, mLatched.timeOfDay, mLatched.weather);
++  const int effBiome = EffectiveAtmosphereBiome(mLatched.biome, activeArenaId);
++  AtmospherePreset atmo = BuildAtmosphere(effBiome, mLatched.timeOfDay, mLatched.weather);
 +  mSunDir[0] = atmo.sunDir[0];
 +  mSunDir[1] = atmo.sunDir[1];
 +  mSunDir[2] = atmo.sunDir[2];
@@ -21069,7 +21325,9 @@ index 0000000..6a81409
 +                                      const SDL_GPUViewport &skyVp, const SDL_GPUViewport &worldVp,
 +                                      SDL_GPUTextureFormat colorFormat, bool hasDepth,
 +                                      const float viewProj[16]) {
-+  AtmospherePreset atmo = BuildAtmosphere(mLatched.biome, mLatched.timeOfDay, mLatched.weather);
++  const int activeArenaId = (mLastRenderedArenaId > 0) ? mLastRenderedArenaId : 0;
++  const int effBiome = EffectiveAtmosphereBiome(mLatched.biome, activeArenaId);
++  AtmospherePreset atmo = BuildAtmosphere(effBiome, mLatched.timeOfDay, mLatched.weather);
 +  ApplyBgTintToAtmosphere(atmo, mLatched.bgTintColor, mLatched.bgTintAmount, 1.0f);
 +
 +  VertexLayout layout;
@@ -21170,11 +21428,11 @@ index 0000000..6a81409
 +      // Wave 3A: Gentle wind sway on distant tall outdoor alpha-tested foliage (canopies > 1.2m, r > 5m)
 +      bool outerTallFoliage = false;
 +      if (!sm.isSky && (sm.flags & B3D_SUBMESH_ALPHA_TEST) != 0 && sm.bboxMax[1] > 1.2f &&
-+          (mLatched.biome == SIM_BATTLE3D_BIOME_PLAIN ||
-+           mLatched.biome == SIM_BATTLE3D_BIOME_FOREST ||
-+           mLatched.biome == SIM_BATTLE3D_BIOME_WATER ||
-+           mLatched.biome == SIM_BATTLE3D_BIOME_SNOW ||
-+           mLatched.biome == SIM_BATTLE3D_BIOME_CITY)) {
++          (effBiome == SIM_BATTLE3D_BIOME_PLAIN ||
++           effBiome == SIM_BATTLE3D_BIOME_FOREST ||
++           effBiome == SIM_BATTLE3D_BIOME_WATER ||
++           effBiome == SIM_BATTLE3D_BIOME_SNOW ||
++           effBiome == SIM_BATTLE3D_BIOME_CITY)) {
 +        const float cx = 0.5f * (sm.bboxMin[0] + sm.bboxMax[0]);
 +        const float cz = 0.5f * (sm.bboxMin[2] + sm.bboxMax[2]);
 +        outerTallFoliage = (cx * cx + cz * cz) > 25.0f;
@@ -21190,7 +21448,7 @@ index 0000000..6a81409
 +      } else {
 +        float bdspShadowTint[3];
 +        float bdspShadowStr = atmo.shadowStrength;
-+        ApplyBdsp3DShadowTint(atmo, mLatched.timeOfDay, mLatched.biome, bdspShadowTint, bdspShadowStr);
++        ApplyBdsp3DShadowTint(atmo, mLatched.timeOfDay, effBiome, bdspShadowTint, bdspShadowStr);
 +
 +        SkinnedMainFragUniforms fu{};
 +        fu.sunDir[0] = atmo.sunDir[0]; fu.sunDir[1] = atmo.sunDir[1]; fu.sunDir[2] = atmo.sunDir[2];
@@ -21200,7 +21458,7 @@ index 0000000..6a81409
 +        fu.skyAmbient[0] = atmo.skyAmbient[0]; fu.skyAmbient[1] = atmo.skyAmbient[1]; fu.skyAmbient[2] = atmo.skyAmbient[2];
 +        fu.skyAmbient[3] = std::clamp(sm.roughness, 0.0f, 1.0f);
 +        fu.groundAmbient[0] = atmo.groundAmbient[0]; fu.groundAmbient[1] = atmo.groundAmbient[1]; fu.groundAmbient[2] = atmo.groundAmbient[2];
-+        fu.groundAmbient[3] = (mLatched.biome == SIM_BATTLE3D_BIOME_WATER) ? 1.0f : 0.0f;
++        fu.groundAmbient[3] = (effBiome == SIM_BATTLE3D_BIOME_WATER) ? 1.0f : 0.0f;
 +        fu.fogColor[0] = atmo.fogColor[0]; fu.fogColor[1] = atmo.fogColor[1]; fu.fogColor[2] = atmo.fogColor[2];
 +        fu.fogColor[3] = mLatched.timeSec;
 +        fu.shadowTint[0] = bdspShadowTint[0]; fu.shadowTint[1] = bdspShadowTint[1]; fu.shadowTint[2] = bdspShadowTint[2];
@@ -21312,7 +21570,9 @@ index 0000000..6a81409
 +  }
 +  if (!any) return;
 +
-+  AtmospherePreset atmo = BuildAtmosphere(mLatched.biome, mLatched.timeOfDay, mLatched.weather);
++  const int activeArenaId = (mLastRenderedArenaId > 0) ? mLastRenderedArenaId : 0;
++  const int effBiome = EffectiveAtmosphereBiome(mLatched.biome, activeArenaId);
++  AtmospherePreset atmo = BuildAtmosphere(effBiome, mLatched.timeOfDay, mLatched.weather);
 +  ApplyBgTintToAtmosphere(atmo, mLatched.bgTintColor, mLatched.bgTintAmount, 0.25f);
 +  frame->SetViewport(worldVp);
 +
@@ -21425,7 +21685,7 @@ index 0000000..6a81409
 +
 +      float bdspShadowTint[3];
 +      float bdspShadowStr = atmo.shadowStrength;
-+      ApplyBdsp3DShadowTint(atmo, mLatched.timeOfDay, mLatched.biome, bdspShadowTint, bdspShadowStr);
++      ApplyBdsp3DShadowTint(atmo, mLatched.timeOfDay, effBiome, bdspShadowTint, bdspShadowStr);
 +
 +      SkinnedMainFragUniforms fu{};
 +      fu.sunDir[0] = atmo.sunDir[0]; fu.sunDir[1] = atmo.sunDir[1]; fu.sunDir[2] = atmo.sunDir[2];
@@ -21631,7 +21891,9 @@ index 0000000..6a81409
 +  Mat4PerspectiveRH_ZO(proj, fov, aspect, 0.35f, zFar);
 +  Mat4Mul(viewProj, proj, view);
 +
-+  AtmospherePreset atmo = BuildAtmosphere(mLatched.biome, mLatched.timeOfDay, mLatched.weather);
++  const int activeArenaId = (mLastRenderedArenaId > 0) ? mLastRenderedArenaId : 0;
++  const int effBiome = EffectiveAtmosphereBiome(mLatched.biome, activeArenaId);
++  AtmospherePreset atmo = BuildAtmosphere(effBiome, mLatched.timeOfDay, mLatched.weather);
 +
 +  // Depth remapping:
 +  //   Sky dome: [0.9935, 0.9945] (shader pins z/w = 0.5 -> 0.994)
@@ -21884,10 +22146,10 @@ index 0000000..6a81409
 +} // extern "C"
 diff --git a/libraries/sim/src/render_gpu/fx_battle3d.hpp b/libraries/sim/src/render_gpu/fx_battle3d.hpp
 new file mode 100644
-index 0000000..86c1ac1
+index 0000000..ed9d7f4
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/fx_battle3d.hpp
-@@ -0,0 +1,185 @@
+@@ -0,0 +1,196 @@
 +#pragma once
 +
 +// BDSP-style HD-2D / 3D Battle Arena & Skinned Pokémon GPU Renderer (Metal / Vulkan via SIM::Gpu).
@@ -21996,16 +22258,23 @@ index 0000000..86c1ac1
 +    std::uint64_t lastUsedFrame = 0;
 +  };
 +
++  struct CachedArenaEntry {
++    std::unique_ptr<GltfArena> arena;
++    std::uint64_t lastUsedFrame = 0;
++  };
++
 +  bool EnsureResources(SIM::Gpu::Device &device, SIM::Gpu::Frame *frame);
 +  void PrewarmPipelines(SIM::Gpu::Device &device);
 +  void DrainCompletedLoads(SIM::Gpu::Device &device, SIM::Gpu::Frame *frame);
 +  void EvictLruModelsIfNeeded(SIM::Gpu::Device &device);
 +  void EvictLruOpponentTrainersIfNeeded(SIM::Gpu::Device &device);
++  void EvictLruSpecialArenasIfNeeded(SIM::Gpu::Device &device, int keepArenaId);
 +  void ReleaseNonActiveArenas(SIM::Gpu::Device &device);
 +  LoadedBiome *LoadBiome(SIM::Gpu::Device &device, SIM::Gpu::Frame *frame, int biomeId);
 +  bool LoadBiomeFile(SIM::Gpu::Device &device, SIM::Gpu::Frame *frame,
 +                     const std::string &path, LoadedBiome &out);
 +  GltfArena *LoadGltfArenaSlot(SIM::Gpu::Device &device, SIM::Gpu::Frame *frame, int biomeId);
++  GltfArena *LoadSpecialArena(SIM::Gpu::Device &device, SIM::Gpu::Frame *frame, int arenaId);
 +  const GltfModel *LoadMonModel(SIM::Gpu::Device &device, SIM::Gpu::Frame *frame,
 +                                int species, int form, int isShiny);
 +  const GltfModel *LoadActorModel(SIM::Gpu::Device &device, SIM::Gpu::Frame *frame, int kind);
@@ -22045,10 +22314,12 @@ index 0000000..86c1ac1
 +  int mStaticShadowBiome = -1;
 +  int mStaticShadowTod = -1;
 +  int mStaticShadowWeather = -1;
++  int mStaticShadowArenaId = -1;
 +  const GltfArena *mStaticShadowArenaPtr = nullptr;
 +
 +  LoadedBiome mBiomes[SIM_BATTLE3D_BIOME_COUNT];
 +  GltfArena mGltfArenas[SIM_BATTLE3D_BIOME_COUNT];
++  std::unordered_map<int, CachedArenaEntry> mSpecialArenas;
 +  std::unordered_map<std::uint64_t, CachedModelEntry> mModels;
 +  std::unordered_map<int, std::unique_ptr<GltfModel>> mActors;
 +  std::unordered_map<int, CachedModelEntry> mOpponentTrainers;
@@ -22056,6 +22327,8 @@ index 0000000..86c1ac1
 +  bool mModelVramOverBudget = false;
 +  bool mOpponentVramOverBudget = false;
 +  int mLastActiveBiome = -1;
++  int mLastActiveArenaId = 0;
++  int mLastRenderedArenaId = -1;
 +  std::string mAssetDir;
 +  bool mAssetDirProbed = false;
 +

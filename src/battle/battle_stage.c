@@ -14,6 +14,7 @@
 
 #include "config/battle_stage.h"
 #include "constants/battle.h"
+#include "constants/fieldmap.h"
 #include "constants/graphics.h"
 #include "constants/heap.h"
 #include "constants/moves.h"
@@ -2128,6 +2129,168 @@ static void BdspDumpFrame(u32 frameNum, const SIM_Battle3DFrame *frame, BattleSy
 #endif
 }
 
+static int ResolveBdspArenaId(BattleSystem *battleSys)
+{
+#ifdef SDK_PORT
+    static int sForceInit = 0;
+    static int sForceArenaId = 0;
+    if (!sForceInit) {
+        const char *env = getenv("SIM_BDSP_FORCE_ARENA_ID");
+        if (env != NULL && env[0] != '\0') {
+            int forced = atoi(env);
+            if (forced > 0 && forced <= 999) {
+                sForceArenaId = forced;
+            }
+        }
+        sForceInit = 1;
+    }
+    if (sForceArenaId > 0) {
+        return sForceArenaId;
+    }
+#endif
+
+    if (battleSys == NULL) {
+        return 0;
+    }
+
+    switch (BattleSystem_GetBackground(battleSys)) {
+    case BACKGROUND_AARON:
+        return 38;
+    case BACKGROUND_BERTHA:
+        return 39;
+    case BACKGROUND_FLINT:
+        return 40;
+    case BACKGROUND_LUCIAN:
+        return 41;
+    case BACKGROUND_CYNTHIA:
+        return 42;
+    case BACKGROUND_DISTORTION_WORLD:
+        return 36;
+    case BACKGROUND_BATTLE_TOWER:
+    case BACKGROUND_BATTLE_FACTORY:
+    case BACKGROUND_BATTLE_ARCADE:
+    case BACKGROUND_BATTLE_CASTLE:
+    case BACKGROUND_BATTLE_HALL:
+        return 46;
+    default:
+        break;
+    }
+
+    switch (BattleSystem_GetMapHeader(battleSys)) {
+    case MAP_HEADER_OREBURGH_CITY_GYM:
+        return 24;
+    case MAP_HEADER_ETERNA_CITY_GYM:
+    case MAP_HEADER_ETERNA_CITY_DP_GYM:
+        return 25;
+    case MAP_HEADER_VEILSTONE_CITY_GYM:
+        return 26;
+    case MAP_HEADER_PASTORIA_CITY_GYM:
+        return 27;
+    case MAP_HEADER_HEARTHOME_CITY_GYM_ENTRANCE_ROOM:
+    case MAP_HEADER_HEARTHOME_CITY_GYM_TRAINER_ROOM_1:
+    case MAP_HEADER_HEARTHOME_CITY_GYM_TRAINER_ROOM_2:
+    case MAP_HEADER_HEARTHOME_CITY_GYM_LEADER_ROOM:
+    case MAP_HEADER_HEARTHOME_CITY_DP_GYM_TRAINER_ROOM_1:
+    case MAP_HEADER_HEARTHOME_CITY_DP_GYM_ELEVATOR_ROOM_1:
+    case MAP_HEADER_HEARTHOME_CITY_DP_GYM_TRAINER_ROOM_2:
+    case MAP_HEADER_HEARTHOME_CITY_DP_GYM_ELEVATOR_ROOM_2:
+    case MAP_HEADER_HEARTHOME_CITY_DP_GYM_TRAINER_ROOM_3:
+    case MAP_HEADER_HEARTHOME_CITY_DP_GYM_TRAINER_ROOM_4:
+    case MAP_HEADER_HEARTHOME_CITY_DP_GYM_TRAINER_ROOM_5:
+    case MAP_HEADER_HEARTHOME_CITY_DP_GYM_TRAINER_ROOM_6:
+    case MAP_HEADER_HEARTHOME_CITY_DP_GYM_LEADER_ROOM:
+        return 28;
+    case MAP_HEADER_CANALAVE_CITY_GYM:
+        return 29;
+    case MAP_HEADER_SNOWPOINT_CITY_GYM:
+        return 30;
+    case MAP_HEADER_SUNYSHORE_CITY_GYM_ROOM_1:
+    case MAP_HEADER_SUNYSHORE_CITY_GYM_ROOM_2:
+    case MAP_HEADER_SUNYSHORE_CITY_GYM_ROOM_3:
+        return 31;
+    case MAP_HEADER_POKEMON_LEAGUE_AARON_ROOM:
+        return 38;
+    case MAP_HEADER_POKEMON_LEAGUE_BERTHA_ROOM:
+        return 39;
+    case MAP_HEADER_POKEMON_LEAGUE_FLINT_ROOM:
+        return 40;
+    case MAP_HEADER_POKEMON_LEAGUE_LUCIAN_ROOM:
+        return 41;
+    case MAP_HEADER_POKEMON_LEAGUE_CHAMPION_ROOM:
+        return 42;
+    case MAP_HEADER_SPEAR_PILLAR:
+    case MAP_HEADER_SPEAR_PILLAR_DISTORTED:
+    case MAP_HEADER_SPEAR_PILLAR_DIALGA:
+    case MAP_HEADER_SPEAR_PILLAR_PALKIA:
+    case MAP_HEADER_HALL_OF_ORIGIN:
+    case MAP_HEADER_DISTORTION_WORLD_1F:
+    case MAP_HEADER_DISTORTION_WORLD_B1F:
+    case MAP_HEADER_DISTORTION_WORLD_B2F:
+    case MAP_HEADER_DISTORTION_WORLD_B3F:
+    case MAP_HEADER_DISTORTION_WORLD_B4F:
+    case MAP_HEADER_DISTORTION_WORLD_B5F:
+    case MAP_HEADER_DISTORTION_WORLD_B6F:
+    case MAP_HEADER_DISTORTION_WORLD_B7F:
+    case MAP_HEADER_DISTORTION_WORLD_GIRATINA_ROOM:
+    case MAP_HEADER_DISTORTION_WORLD_TURNBACK_CAVE_ROOM:
+        return 36;
+    case MAP_HEADER_BATTLE_TOWER:
+    case MAP_HEADER_BATTLE_TOWER_BATTLE_ROOM:
+    case MAP_HEADER_BATTLE_TOWER_MULTI_BATTLE_ROOM:
+    case MAP_HEADER_BATTLE_TOWER_BATTLE_SALON:
+    case MAP_HEADER_BATTLE_FACTORY:
+    case MAP_HEADER_BATTLE_HALL:
+    case MAP_HEADER_BATTLE_CASTLE:
+    case MAP_HEADER_BATTLE_ARCADE:
+        return 46;
+    case MAP_HEADER_GALACTIC_HQ_1F:
+    case MAP_HEADER_GALACTIC_HQ_2F:
+    case MAP_HEADER_GALACTIC_HQ_3F:
+    case MAP_HEADER_GALACTIC_HQ_4F:
+    case MAP_HEADER_GALACTIC_HQ_B1F:
+    case MAP_HEADER_GALACTIC_HQ_B2F:
+    case MAP_HEADER_GALACTIC_HQ_CONTROL_ROOM:
+    case MAP_HEADER_GALACTIC_HQ_LABORATORY:
+    case MAP_HEADER_GALACTIC_HQ_HALL:
+    case MAP_HEADER_VEILSTONE_CITY_GALACTIC_WAREHOUSE:
+    case MAP_HEADER_TEAM_GALACTIC_ETERNA_BUILDING_1F:
+    case MAP_HEADER_TEAM_GALACTIC_ETERNA_BUILDING_2F:
+    case MAP_HEADER_TEAM_GALACTIC_ETERNA_BUILDING_3F:
+    case MAP_HEADER_TEAM_GALACTIC_ETERNA_BUILDING_4F:
+        return 16;
+    case MAP_HEADER_PASTORIA_CITY_DP_GREAT_MARSH:
+    case MAP_HEADER_GREAT_MARSH_1:
+    case MAP_HEADER_GREAT_MARSH_2:
+    case MAP_HEADER_GREAT_MARSH_3:
+    case MAP_HEADER_GREAT_MARSH_4:
+    case MAP_HEADER_GREAT_MARSH_5:
+    case MAP_HEADER_GREAT_MARSH_6:
+        return 17;
+    case MAP_HEADER_FLOAROMA_MEADOW:
+    case MAP_HEADER_FLOAROMA_TOWN:
+        return 4;
+    case MAP_HEADER_STARK_MOUNTAIN_ROOM_1:
+    case MAP_HEADER_STARK_MOUNTAIN_ROOM_2:
+    case MAP_HEADER_STARK_MOUNTAIN_ROOM_3:
+    case MAP_HEADER_WAYWARD_CAVE_1F:
+    case MAP_HEADER_WAYWARD_CAVE_B1F:
+    case MAP_HEADER_MT_CORONET_B1F:
+        return 52;
+    case MAP_HEADER_SNOWPOINT_TEMPLE_1F:
+    case MAP_HEADER_SNOWPOINT_TEMPLE_B1F:
+    case MAP_HEADER_SNOWPOINT_TEMPLE_B2F:
+    case MAP_HEADER_SNOWPOINT_TEMPLE_B3F:
+    case MAP_HEADER_SNOWPOINT_TEMPLE_B4F:
+    case MAP_HEADER_SNOWPOINT_TEMPLE_B5F:
+    case MAP_HEADER_MT_CORONET_6F:
+    case MAP_HEADER_MT_CORONET_ICEBERG_RUINS:
+    case MAP_HEADER_ICEBERG_RUINS:
+        return 55;
+    default:
+        return 0;
+    }
+}
+
 static void SubmitBdspFrame(void)
 {
     BattleSystem *battleSys = sBattleStage.battleSys;
@@ -2274,6 +2437,7 @@ static void SubmitBdspFrame(void)
     frame.modelsEnabled = modelsEnabled ? 1 : 0;
     frame.moveAnimActive = sBattleStage.inMoveAnim ? 1 : 0;
     frame.biome = SIM_Battle3D_BiomeFromBackground((int)BattleSystem_GetBackground(battleSys));
+    frame.arenaId = modelsEnabled ? ResolveBdspArenaId(battleSys) : 0;
     frame.timeOfDay = BdspTimeOfDay(battleSys);
     frame.weather = BdspWeather(battleSys);
     frame.alpha = alpha;

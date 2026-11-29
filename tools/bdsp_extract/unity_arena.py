@@ -2,14 +2,21 @@
 
 from __future__ import annotations
 
+import argparse
 import math
 import os
+import sys
+from pathlib import Path
 from typing import Any
 
 import numpy as np
 from PIL import Image
 import UnityPy
 from UnityPy.helpers import MeshHelper
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
 
 from gltf_writer import (
     COMP_FLOAT,
@@ -34,7 +41,69 @@ ARENA_BIOME_MAP: dict[str, str] = {
     "distortion_world": "g037",
 }
 
-STRIP_ARENA_TOKENS = ("collider", "collision", "trigger", "shadow", "dummy", "debug", "sphere")
+# Specialized Sinnoh BDSP arenas (8 Gyms, 4 Elite Four + Champion Cynthia, and iconic landmarks)
+SPECIAL_ARENA_IDS: tuple[str, ...] = (
+    # All 8 Sinnoh Gyms
+    "g024",  # Oreburgh Gym (Rock)
+    "g025",  # Eterna Gym (Grass)
+    "g026",  # Veilstone Gym (Fighting)
+    "g027",  # Pastoria Gym (Water)
+    "g028",  # Hearthome Gym (Ghost)
+    "g029",  # Canalave Gym (Steel)
+    "g030",  # Snowpoint Gym (Ice)
+    "g031",  # Sunyshore Gym (Electric)
+    # All 4 Elite Four Chambers + Champion Cynthia
+    "g038",  # Aaron
+    "g039",  # Bertha
+    "g040",  # Flint
+    "g041",  # Lucian
+    "g042",  # Cynthia
+    # Iconic Sinnoh Landmarks
+    "g036",  # Spear Pillar / Distortion World star-void
+    "g046",  # Battle Tower / Frontier
+    "g016",  # Team Galactic HQ / Lab
+    "g017",  # Great Marsh
+    "g004",  # Floaroma Flower Meadow
+    "g052",  # Crystal Cavern
+    "g055",  # Ice Cavern / Snowpoint Temple
+)
+
+# Indoor / cosmic / cavern arenas that should carry a matching sky/ceiling dome so bright outdoor
+# sky never leaks above walls or behind star-void platforms. Outdoor arenas (g004, g017) omit it
+# so Dazzling Platinum's dynamic time-of-day sky dome renders instead.
+SPECIAL_SKY_PRESETS: dict[str, tuple[tuple[int, int, int], tuple[int, int, int], bool]] = {
+    # ground_id: (horizon_rgb, zenith_rgb, add_stars)
+    "g024": ((44, 34, 28), (22, 18, 16), False),    # Oreburgh Rock Gym
+    "g025": ((42, 68, 52), (24, 42, 34), False),    # Eterna Grass Gym
+    "g026": ((48, 38, 34), (24, 20, 20), False),    # Veilstone Fighting Gym
+    "g027": ((34, 58, 76), (18, 34, 48), False),    # Pastoria Water Gym
+    "g028": ((34, 26, 52), (16, 12, 28), False),    # Hearthome Ghost Gym
+    "g029": ((38, 46, 58), (20, 24, 34), False),    # Canalave Steel Gym
+    "g030": ((48, 72, 102), (22, 36, 58), False),   # Snowpoint Ice Gym
+    "g031": ((44, 48, 62), (22, 26, 38), False),    # Sunyshore Electric Gym
+    "g038": ((34, 56, 46), (16, 30, 26), False),    # E4 Aaron
+    "g039": ((58, 42, 32), (28, 20, 16), False),    # E4 Bertha
+    "g040": ((66, 34, 24), (32, 16, 14), False),    # E4 Flint
+    "g041": ((46, 32, 68), (20, 14, 36), False),    # E4 Lucian
+    "g042": ((26, 34, 58), (12, 16, 32), False),    # Champion Cynthia
+    "g036": ((24, 16, 48), (6, 6, 20), True),       # Spear Pillar / Distortion World star-void
+    "g046": ((56, 50, 44), (28, 26, 26), False),    # Battle Tower
+    "g016": ((28, 38, 48), (14, 20, 28), False),    # Team Galactic HQ
+    "g052": ((26, 24, 46), (12, 12, 26), False),    # Crystal Cavern
+    "g055": ((28, 42, 64), (12, 20, 36), False),    # Ice Cavern / Snowpoint Temple
+}
+
+STRIP_ARENA_TOKENS = (
+    "collider",
+    "collision",
+    "trigger",
+    "shadow",
+    "dummy",
+    "debug",
+    "sphere",
+    "cover_p_",
+    "cover_e_",
+)
 ARENA_SPATIAL_CELL_SIZE = 16.0  # 16m x 16m spatial cells for per-submesh AABB frustum & shadow culling (P3)
 
 
@@ -154,6 +223,114 @@ def _bake_ground_blend_texture(
     return Image.fromarray(rgba, mode="RGBA"), True
 
 
+def _append_special_sky_dome(
+    builder: GlbBuilder,
+    primitives: list[dict[str, Any]],
+    ground_id: str,
+    horizon_rgb: tuple[int, int, int],
+    zenith_rgb: tuple[int, int, int],
+    add_stars: bool = False,
+) -> tuple[int, int]:
+    """Append a matching indoor/cavern/cosmic sky dome submesh (`arena_sky_<id>`)."""
+    w, h = 256, 128
+    v_lin = np.linspace(0.0, 1.0, h, dtype=np.float32)[:, None]
+    # Top of texture (v=0) is zenith, bottom (v=1) is horizon/nadir
+    zen = np.array(zenith_rgb, dtype=np.float32)
+    hor = np.array(horizon_rgb, dtype=np.float32)
+    t_curve = np.power(np.clip(1.0 - v_lin, 0.0, 1.0), 0.72)
+    rgb = hor[None, None, :] * (1.0 - t_curve[:, :, None]) + zen[None, None, :] * t_curve[:, :, None]
+    img_arr = np.broadcast_to(rgb, (h, w, 3)).copy()
+
+    if add_stars:
+        # Subtle cosmic nebula band + deterministic crisp starfield for Spear Pillar / Distortion World
+        u_grid = np.linspace(0.0, 2.0 * math.pi, w, endpoint=False, dtype=np.float32)[None, :]
+        neb = 0.5 + 0.5 * np.sin(u_grid * 2.0 + v_lin * 5.0) * np.cos(u_grid * 3.0 - v_lin * 3.0)
+        band = np.exp(-((v_lin - 0.52) / 0.22) ** 2)
+        img_arr[:, :, 0] += neb * band * 26.0
+        img_arr[:, :, 1] += neb * band * 14.0
+        img_arr[:, :, 2] += neb * band * 48.0
+
+        rng = np.random.default_rng(36036)
+        n_stars = 420
+        sy = rng.integers(4, h - 8, size=n_stars)
+        sx = rng.integers(0, w, size=n_stars)
+        sb = rng.uniform(135.0, 255.0, size=n_stars)
+        for i in range(n_stars):
+            y0, x0, b0 = int(sy[i]), int(sx[i]), float(sb[i])
+            tint = (1.0, 0.94, 0.84) if (i % 5 == 0) else ((0.82, 0.90, 1.0) if (i % 3 == 0) else (1.0, 1.0, 1.0))
+            img_arr[y0, x0, 0] = min(255.0, img_arr[y0, x0, 0] + b0 * tint[0])
+            img_arr[y0, x0, 1] = min(255.0, img_arr[y0, x0, 1] + b0 * tint[1])
+            img_arr[y0, x0, 2] = min(255.0, img_arr[y0, x0, 2] + b0 * tint[2])
+            if b0 > 220.0:
+                for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                    yy = max(0, min(h - 1, y0 + dy))
+                    xx = (x0 + dx) % w
+                    img_arr[yy, xx, 0] = min(255.0, img_arr[yy, xx, 0] + b0 * 0.35 * tint[0])
+                    img_arr[yy, xx, 1] = min(255.0, img_arr[yy, xx, 1] + b0 * 0.35 * tint[1])
+                    img_arr[yy, xx, 2] = min(255.0, img_arr[yy, xx, 2] + b0 * 0.35 * tint[2])
+
+    rgba = np.concatenate(
+        [np.clip(img_arr, 0, 255).astype(np.uint8), np.full((h, w, 1), 255, dtype=np.uint8)],
+        axis=2,
+    )
+    sky_img = Image.fromarray(rgba, mode="RGBA")
+    tex_idx = builder.add_texture_png(
+        sky_img, f"arena_sky_{ground_id}_diffuse", wrap_s=WRAP_REPEAT, wrap_t=WRAP_REPEAT
+    )
+    mat_idx = builder.add_material(
+        name=f"arena_sky_{ground_id}",
+        base_color_tex=tex_idx,
+        base_color_factor=[1.0, 1.0, 1.0, 1.0],
+        alpha_mode="OPAQUE",
+        double_sided=True,
+        unlit=True,
+    )
+
+    slices, rings, radius = 24, 12, 68.0
+    pos_list: list[list[float]] = []
+    norm_list: list[list[float]] = []
+    uv_list: list[list[float]] = []
+    for r in range(rings + 1):
+        t = r / rings
+        elev = -0.35 + t * (math.pi * 0.5 + 0.35)
+        ce, se = math.cos(elev), math.sin(elev)
+        for s in range(slices + 1):
+            u = s / slices
+            phi = u * 2.0 * math.pi
+            x, z = ce * math.cos(phi), ce * math.sin(phi)
+            pos_list.append([x * radius, se * radius, z * radius])
+            norm_list.append([-x, -se, -z])
+            uv_list.append([u, 1.0 - t])
+
+    idx_list: list[int] = []
+    stride = slices + 1
+    for r in range(rings):
+        for s in range(slices):
+            a = r * stride + s
+            b = a + 1
+            c = a + stride
+            d = c + 1
+            idx_list.extend([a, b, c, b, d, c])
+
+    c_pos = np.array(pos_list, dtype=np.float32)
+    c_norm = np.array(norm_list, dtype=np.float32)
+    c_uv = np.array(uv_list, dtype=np.float32)
+    c_idx = np.array(idx_list, dtype=np.uint16)
+
+    pos_acc = builder.add_accessor(c_pos, COMP_FLOAT, "VEC3", TARGET_ARRAY_BUFFER, include_minmax=True)
+    norm_acc = builder.add_accessor(c_norm, COMP_FLOAT, "VEC3", TARGET_ARRAY_BUFFER)
+    uv_acc = builder.add_accessor(c_uv, COMP_FLOAT, "VEC2", TARGET_ARRAY_BUFFER)
+    idx_acc = builder.add_accessor(c_idx, COMP_UNSIGNED_SHORT, "SCALAR", TARGET_ELEMENT_ARRAY_BUFFER)
+    primitives.append(
+        {
+            "attributes": {"POSITION": pos_acc, "NORMAL": norm_acc, "TEXCOORD_0": uv_acc},
+            "indices": idx_acc,
+            "material": mat_idx,
+        }
+    )
+    return len(c_pos), len(c_idx) // 3
+
+
 def extract_arena_glb(
     aa_root: str,
     biome: str,
@@ -161,6 +338,7 @@ def extract_arena_glb(
     yaw_deg: float = 0.0,
 ) -> dict[str, Any]:
     """Extract a BDSP battle arena ground prefab to a batched, static RH glTF 2.0 (.glb)."""
+    is_special = biome not in ARENA_BIOME_MAP
     ground_id = ARENA_BIOME_MAP.get(biome, biome)
     bundle_path = os.path.join(aa_root, "Environments/bg/arenas/ground", ground_id)
     if not os.path.isfile(bundle_path):
@@ -267,8 +445,8 @@ def extract_arena_glb(
             mat_pid = mr.m_Materials[smi].path_id if smi < len(mr.m_Materials) else 0
             mname = mat_obj.m_Name if mat_obj else "default"
 
-            # Record clearing ground Y near center
-            if "ground" in mname.lower():
+            # Record clearing ground/floor Y near center
+            if "ground" in mname.lower() or "floor" in mname.lower():
                 r2 = pos_w[:, 0] ** 2 + pos_w[:, 2] ** 2
                 near = r2 < 100.0
                 if np.any(near):
@@ -346,6 +524,9 @@ def extract_arena_glb(
         if mat_obj is not None:
             fl = _get_dict(mat_obj.m_SavedProperties.m_Floats)
             cols = _get_dict(mat_obj.m_SavedProperties.m_Colors)
+            tex_envs = _get_dict(mat_obj.m_SavedProperties.m_TexEnvs)
+            dst_blend = float(fl.get("_DstBlend", 0.0))
+            z_write = float(fl.get("_ZWrite", 1.0))
             if float(fl.get("_AlphaClip", 0.0)) >= 0.5:
                 alpha_mode = "MASK"
                 alpha_cutoff = float(fl.get("_Cutoff", 0.5))
@@ -357,33 +538,113 @@ def extract_arena_glb(
             if baked_img is not None:
                 img = baked_img
             else:
-                tex_envs = _get_dict(mat_obj.m_SavedProperties.m_TexEnvs)
                 te = tex_envs.get("_MainTex")
                 if not te or not te.m_Texture.path_id:
                     te = tex_envs.get("_LayerTex")
+                if (not te or not te.m_Texture.path_id) and is_special:
+                    te = tex_envs.get("_EmissionTex")
                 if te and te.m_Texture.path_id:
                     img = te.m_Texture.read().image.convert("RGBA")
                     usx, usy = float(te.m_Scale.x), float(te.m_Scale.y)
                     uox, uoy = float(te.m_Offset.x), float(te.m_Offset.y)
 
-            # Handle translucent/emissive light materials (e.g. mountain_cave M_B_006_Light_03 cave lanterns)
+            col_c = cols.get("_Color")
+            em_c = cols.get("_EmissionColor")
+            has_em_col = em_c is not None and (float(em_c.r) > 0.01 or float(em_c.g) > 0.01 or float(em_c.b) > 0.01)
+
             if img is None:
-                col_c = cols.get("_Color")
                 if col_c is not None:
                     base_color_factor = [float(col_c.r), float(col_c.g), float(col_c.b), float(col_c.a)]
-                em_c = cols.get("_EmissionColor")
-                if em_c is not None and (float(em_c.r) > 0.01 or float(em_c.g) > 0.01 or float(em_c.b) > 0.01):
+                if has_em_col:
                     emissive_factor = [float(em_c.r), float(em_c.g), float(em_c.b)]
-                if "light" in lmname or emissive_factor is not None:
+                if is_special and "wall" in lmname and max(base_color_factor[:3]) < 0.02 and not has_em_col:
+                    # Avoid pure pitch-black cavern outer backdrop walls (e.g. g055 M_CB_055_Wall_24)
+                    base_color_factor = [0.06, 0.09, 0.16, 1.0]
+                if "light" in lmname or (dst_blend > 0.5 and z_write < 0.5) or (not is_special and emissive_factor is not None):
                     alpha_mode = "BLEND"
                     base_color_factor[3] = min(base_color_factor[3], 0.85)
                     unlit = True
                     double_sided = True
-            elif float(fl.get("_DstBlend", 0.0)) > 0.5 and alpha_mode == "OPAQUE":
-                alpha_mode = "BLEND"
-                double_sided = True
-                if "light" in lmname:
-                    unlit = True
+                else:
+                    alpha_mode = "OPAQUE"
+                    base_color_factor[3] = 1.0
+            else:
+                img_arr = np.array(img, dtype=np.float32)
+                min_alpha = int(img_arr[:, :, 3].min())
+                is_floor_mat = ("floor" in lmname) or ("ground" in lmname)
+                is_light_or_star = ("light" in lmname) or ("star" in lmname)
+                is_water_mat = "water" in lmname
+
+                if is_special:
+                    # Apply authentic BDSP _Color tint (essential for distinct E4 chambers g038..g041,
+                    # Gyms g024..g031, Spear Pillar g036, Battle Tower g046, etc.).
+                    if col_c is not None and (float(col_c.r) > 0.02 or float(col_c.g) > 0.02 or float(col_c.b) > 0.02):
+                        base_color_factor = [
+                            max(0.0, min(1.5, float(col_c.r))),
+                            max(0.0, min(1.5, float(col_c.g))),
+                            max(0.0, min(1.5, float(col_c.b))),
+                            max(0.0, min(1.0, float(col_c.a))),
+                        ]
+                    elif is_light_or_star and has_em_col:
+                        base_color_factor = [
+                            max(0.0, min(1.5, float(em_c.r))),
+                            max(0.0, min(1.5, float(em_c.g))),
+                            max(0.0, min(1.5, float(em_c.b))),
+                            1.0,
+                        ]
+
+                    if is_floor_mat and min_alpha >= 250:
+                        # Solid floor tiles (e.g. Battle Tower g046 Floor_38/39) stay opaque with depth write.
+                        alpha_mode = "OPAQUE"
+                        alpha_cutoff = None
+                        base_color_factor[3] = 1.0
+                    elif is_water_mat and dst_blend > 0.5:
+                        alpha_mode = "BLEND"
+                        double_sided = True
+                        base_color_factor = [
+                            max(base_color_factor[0], 0.28),
+                            max(base_color_factor[1], 0.55),
+                            max(base_color_factor[2], 0.72),
+                            0.82,
+                        ]
+                    elif dst_blend > 0.5 and z_write < 0.5:
+                        alpha_mode = "BLEND"
+                        alpha_cutoff = None
+                        double_sided = True
+                        if is_light_or_star:
+                            unlit = True
+                            # Additive spotlight/star textures often store opaque alpha=255 over black RGB:
+                            # derive soft alpha from luminance so black borders become transparent!
+                            if min_alpha >= 250:
+                                lum = np.max(img_arr[:, :, :3], axis=2)
+                                img_arr[:, :, 3] = np.clip(lum * 0.80, 0.0, 255.0)
+                                img = Image.fromarray(np.clip(img_arr, 0, 255).astype(np.uint8), mode="RGBA")
+                    elif alpha_mode == "OPAQUE":
+                        base_color_factor[3] = 1.0
+
+                    # Composite _EmissionTex glowing accents onto opaque/masked indoor architecture
+                    # (e.g. Cynthia g042 cyan floor runes, Battle Tower g046 wall strips, Gym trim).
+                    em_te = tex_envs.get("_EmissionTex")
+                    if (
+                        alpha_mode != "BLEND"
+                        and has_em_col
+                        and em_te
+                        and em_te.m_Texture.path_id
+                        and not use_uv1
+                    ):
+                        em_img = em_te.m_Texture.read().image.convert("RGBA")
+                        if em_img.size != img.size:
+                            em_img = em_img.resize(img.size, Image.Resampling.BILINEAR)
+                        em_arr = np.array(em_img, dtype=np.float32)[:, :, :3]
+                        em_mul = np.array([float(em_c.r), float(em_c.g), float(em_c.b)], dtype=np.float32)
+                        img_arr = np.array(img, dtype=np.float32)
+                        img_arr[:, :, :3] = np.clip(img_arr[:, :, :3] + em_arr * em_mul[None, None, :] * 0.75, 0.0, 255.0)
+                        img = Image.fromarray(img_arr.astype(np.uint8), mode="RGBA")
+                elif dst_blend > 0.5 and alpha_mode == "OPAQUE":
+                    alpha_mode = "BLEND"
+                    double_sided = True
+                    if "light" in lmname:
+                        unlit = True
 
         if use_uv1 and uv1 is not None:
             uv_out = uv1.copy()
@@ -456,6 +717,14 @@ def extract_arena_glb(
                 }
             )
 
+    if is_special and ground_id in SPECIAL_SKY_PRESETS:
+        hor_rgb, zen_rgb, add_stars = SPECIAL_SKY_PRESETS[ground_id]
+        sky_v, sky_t = _append_special_sky_dome(
+            builder, primitives, ground_id, hor_rgb, zen_rgb, add_stars=add_stars
+        )
+        total_verts += sky_v
+        total_tris += sky_t
+
     mesh_idx = len(builder.meshes)
     builder.meshes.append({"name": f"arena_{biome}_{ground_id}", "primitives": primitives})
     node_idx = len(builder.nodes)
@@ -484,3 +753,102 @@ def extract_arena_glb(
         "bbox_max": [round(float(x), 4) for x in all_max],
         "decoded_textures": decoded_textures,
     }
+
+
+def _normalize_arena_id(token: str) -> str:
+    t = token.strip().lower()
+    if t in ARENA_BIOME_MAP:
+        return t
+    if t.startswith("g") and t[1:].isdigit():
+        return f"g{int(t[1:]):03d}"
+    if t.isdigit():
+        return f"g{int(t):03d}"
+    return t
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(
+        description="Extract BDSP 3D battle arenas (default 8 biomes or specialized Sinnoh g<NNN> arenas) to .glb"
+    )
+    ap.add_argument(
+        "--romfs-cache",
+        default=str(Path.home() / "dz-team/bdsp3d-scratch/romfs"),
+        help="Path to unpacked BDSP RomFS cache (contains Data/StreamingAssets/AssetAssistant)",
+    )
+    ap.add_argument(
+        "--aa-root",
+        default=None,
+        help="Direct path to AssetAssistant directory (overrides --romfs-cache)",
+    )
+    ap.add_argument(
+        "--out",
+        default=str(Path.home() / "dz-team/bdsp3d-assets/arenas"),
+        help="Output directory for extracted .glb files (default: ~/dz-team/bdsp3d-assets/arenas)",
+    )
+    ap.add_argument(
+        "--all-special",
+        action="store_true",
+        help="Extract all specialized Sinnoh BDSP arenas (8 Gyms, 4 E4 + Cynthia, iconic landmarks) as g<NNN>.glb",
+    )
+    ap.add_argument(
+        "--ids",
+        default=None,
+        help="Comma-separated arena IDs or biome stems (e.g. g024,g025,g042 or 24,25,42)",
+    )
+    ap.add_argument(
+        "--all-biomes",
+        action="store_true",
+        help="Extract all 8 default biome arenas (plain_route, forest, ...)",
+    )
+    ap.add_argument("--yaw", type=float, default=0.0, help="Optional yaw rotation in degrees (default: 0.0)")
+    ap.add_argument("--skip-existing", action="store_true", help="Skip already extracted .glb files")
+    args = ap.parse_args(argv)
+
+    aa_root = (
+        os.path.expanduser(args.aa_root)
+        if args.aa_root
+        else os.path.join(os.path.expanduser(args.romfs_cache), "Data", "StreamingAssets", "AssetAssistant")
+    )
+    if not os.path.isdir(aa_root):
+        print(f"ERROR: AssetAssistant directory not found: {aa_root}", file=sys.stderr)
+        return 1
+
+    out_dir = os.path.expanduser(args.out)
+    os.makedirs(out_dir, exist_ok=True)
+
+    targets: list[str] = []
+    if args.all_special:
+        targets.extend(SPECIAL_ARENA_IDS)
+    if args.ids:
+        for tok in args.ids.split(","):
+            tok = tok.strip()
+            if tok:
+                norm = _normalize_arena_id(tok)
+                if norm not in targets:
+                    targets.append(norm)
+    if args.all_biomes or not targets:
+        for b in ARENA_BIOME_MAP.keys():
+            if b not in targets:
+                targets.append(b)
+
+    ok_count = 0
+    for target in targets:
+        out_glb = os.path.join(out_dir, f"{target}.glb")
+        if args.skip_existing and os.path.isfile(out_glb) and os.path.getsize(out_glb) > 1024:
+            print(f"[arena] SKIP {target} (exists: {out_glb})")
+            ok_count += 1
+            continue
+        info = extract_arena_glb(aa_root, biome=target, out_glb_path=out_glb, yaw_deg=args.yaw)
+        print(
+            f"[arena] OK {target} ({info['source_ground']}): {info['size_bytes'] // 1024} KB, "
+            f"verts={info['vertices']}, tris={info['triangles']}, prims={info['primitives']}, "
+            f"mats={info['materials']}, y_off={info['ground_offset_y']}"
+        )
+        ok_count += 1
+
+    print(f"[arena] Done: {ok_count}/{len(targets)} arenas in {out_dir}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
