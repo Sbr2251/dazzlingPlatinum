@@ -117,6 +117,7 @@ typedef struct SeqPlayerState {
     int hitMask;
     BOOL hasGaugeOverride;
     float time;
+    float vfxTime;
     float duration;
     float atkPos[3];
     float defPos[3];
@@ -1295,13 +1296,15 @@ void BattleBdspSeq_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame, flo
             liveDefPos[2] = frame->battlers[sSeq.defender].worldZ + frame->battlers[sSeq.defender].lungeOffset[2];
         }
         sSeq.activeShurikenCount = BattleBdspSeq_FillShuriken(
-            (int)sSeq.moveId, sSeq.time, sSeq.attacker, sSeq.defender,
+            (int)sSeq.moveId, sSeq.vfxTime, sSeq.attacker, sSeq.defender,
             liveAtkPos, liveDefPos, frame);
     }
 
     MaybeDumpSeq();
 
-    sSeq.time += (dt > 0.0f) ? dt : (1.0f / 60.0f);
+    float stepDt = (dt > 0.0f) ? dt : (1.0f / 60.0f);
+    sSeq.time += stepDt;
+    sSeq.vfxTime += stepDt;
     sSeq.frameIdx++;
     if (sSeq.time >= sSeq.duration) {
         BattleBdspSeq_Reset();

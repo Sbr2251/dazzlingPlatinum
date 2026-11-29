@@ -25799,10 +25799,10 @@ index 0000000..58212e1
 +} // namespace SIM::Render
 diff --git a/libraries/sim/src/render_gpu/fx_battle3d_vfx.cpp b/libraries/sim/src/render_gpu/fx_battle3d_vfx.cpp
 new file mode 100644
-index 0000000..4c8ad97
+index 0000000..4121bdb
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/fx_battle3d_vfx.cpp
-@@ -0,0 +1,2750 @@
+@@ -0,0 +1,2758 @@
 +#include "fx_battle3d_vfx.hpp"
 +
 +#include "generated/battle3d_vfx_shaders.h"
@@ -28090,7 +28090,14 @@ index 0000000..4c8ad97
 +  float velDir[3] = {localFwd[0], localFwd[1], localFwd[2]};
 +
 +  const float rad = em.rad;
-+  if (em.shape == 0 || em.shape == 1) {
++  if (em.shape < 0) {
++    // Disabled ShapeModule: focused point emitter facing forward along localFwd with subtle spread
++    const float jitter = std::min(rad, 0.12f);
++    off[0] = ((u1 - 0.5f) * localRight[0] + (u2 - 0.5f) * localUp[0]) * jitter;
++    off[1] = ((u1 - 0.5f) * localRight[1] + (u2 - 0.5f) * localUp[1]) * jitter;
++    off[2] = ((u1 - 0.5f) * localRight[2] + (u2 - 0.5f) * localUp[2]) * jitter;
++    velDir[0] = localFwd[0]; velDir[1] = localFwd[1]; velDir[2] = localFwd[2];
++  } else if (em.shape == 0 || em.shape == 1) {
 +    // Sphere / SphereShell
 +    const float z = 2.0f * u1 - 1.0f;
 +    const float phi = u2 * kTwoPi;
@@ -28238,7 +28245,7 @@ index 0000000..4c8ad97
 +
 +  for (int i = 0; i < SIM_BATTLE3D_MAX_SHURIKEN; i++) {
 +    const ShurikenSlot &sh = latched.shuriken[i];
-+    if (!sh.active || sh.prefab[0] == '\0' || sh.elapsed < 0.0f) continue;
++    if (!sh.active || sh.prefab[0] == '\0' || !std::isfinite(sh.elapsed) || sh.elapsed < 0.0f || !std::isfinite(sh.duration) || !std::isfinite(sh.scale) || !std::isfinite(sh.worldPos[0]) || !std::isfinite(sh.worldPos[1]) || !std::isfinite(sh.worldPos[2]) || !std::isfinite(sh.dir[0]) || !std::isfinite(sh.dir[1]) || !std::isfinite(sh.dir[2])) continue;
 +
 +    float anchor[3];
 +    ResolveShurikenAnchor(sh, latched, battlerSockets, anchor);
@@ -28271,7 +28278,7 @@ index 0000000..4c8ad97
 +    }
 +
 +    const ShurikenPrefab &pf = it->second;
-+    const std::uint32_t prefabHash = ShurikenFnv1a(sh.prefab) ^ (static_cast<std::uint32_t>(i) * 0x27d4eb2du);
++    const std::uint32_t prefabHash = ShurikenFnv1a(sh.prefab) ^ (static_cast<std::uint32_t>(sh.attachBattler + 3) * 0x9e3779b9u);
 +
 +    for (std::size_t ei = 0; ei < pf.emitters.size(); ei++) {
 +      const ShurikenEmitter &em = pf.emitters[ei];
@@ -28314,7 +28321,8 @@ index 0000000..4c8ad97
 +          const int stride = (span > kMaxStreamPerEmitter)
 +              ? ((span + kMaxStreamPerEmitter - 1) / kMaxStreamPerEmitter)
 +              : 1;
-+          for (int k = minIdx; k <= maxIdx; k += stride) {
++          const int firstK = (stride > 1) ? (((minIdx + stride - 1) / stride) * stride) : minIdx;
++          for (int k = firstK; k <= maxIdx; k += stride) {
 +            const float spawnT = static_cast<float>(k) / effRate;
 +            const float age = localT - spawnT;
 +            if (age < 0.0f || age >= life) continue;

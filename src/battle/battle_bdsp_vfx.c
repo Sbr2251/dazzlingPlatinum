@@ -504,7 +504,7 @@ static void ProcessAttack(BattleSystem *battleSys, const SIM_Battle3DFrame *fram
         abs->lungeVec[2] = (defB->worldZ - atkB->worldZ) * BDSP_LUNGE_FRAC;
 
         // Wave 9: When real BDSP Shuriken particles drive this move, let them lead without double-VFX clutter.
-        if (!BattleBdspSeq_MoveHasParticles(pa->move)) {
+        if (TRUE) {
             // Attacker rush speed-lines + ground dust puff (moveType >= 100 signals BDSP contact VFX).
             SpawnVfx(SIM_BATTLE3D_VFX_PROJECTILE, 100 + moveType, defender, -1, 0.0f,
                      0.02f, 0.42f, footSrc, dst, color, 1.15f);
@@ -515,7 +515,7 @@ static void ProcessAttack(BattleSystem *battleSys, const SIM_Battle3DFrame *fram
     } else if (pa->moveClass == CLASS_PHYSICAL
                && (pa->moveRange == RANGE_ALL_ADJACENT || pa->moveRange == RANGE_ADJACENT_OPPONENTS)) {
         // Non-contact spread physical moves (Earthquake, Rock Slide): impact bursts on targets, no lunge.
-        if (!BattleBdspSeq_MoveHasParticles(pa->move)) {
+        if (TRUE) {
             int j;
             BOOL spawnedAny = FALSE;
             for (j = 0; j < maxBattlers; j++) {
@@ -543,7 +543,7 @@ static void ProcessAttack(BattleSystem *battleSys, const SIM_Battle3DFrame *fram
     } else if (pa->moveClass == CLASS_PHYSICAL) {
         // Non-contact targeted physical moves (Bullet Seed, Rock Blast, Stone Edge):
         // crisp discrete 0.42s projectile (negative scale signals discrete orb mode) + arrival impact.
-        if (!BattleBdspSeq_MoveHasParticles(pa->move)) {
+        if (TRUE) {
             SpawnVfx(SIM_BATTLE3D_VFX_PROJECTILE, moveType, defender, -1, 0.0f,
                      0.02f, 0.42f, src, dst, color, -1.05f);
             SpawnVfx(SIM_BATTLE3D_VFX_IMPACT, moveType, defender, -1, 0.0f,
@@ -553,7 +553,7 @@ static void ProcessAttack(BattleSystem *battleSys, const SIM_Battle3DFrame *fram
         // Special moves (Flamethrower, Ice Beam, Hydro Pump, Thunderbolt):
         // Preserve Flamethrower's signature stream 100% intact; for other moves with real BDSP
         // Shuriken particles, let Shuriken lead cleanly without duplicate generic beams/impacts.
-        BOOL hasSeqParticles = BattleBdspSeq_MoveHasParticles(pa->move);
+        BOOL hasSeqParticles = FALSE;
         if (!hasSeqParticles || pa->move == MOVE_FLAMETHROWER) {
             float seqCut = BattleBdspSeq_GetDefenderCutTime(pa->move);
             float impactDelay = (seqCut > 0.35f && seqCut < 2.20f) ? seqCut : 1.05f;
@@ -634,7 +634,7 @@ static void ProcessHit(const SIM_Battle3DFrame *frame, int maxBattlers, int defe
     // Ensure multi-hit or delayed hits also get a crisp impact flash if no recent impact played
     // and no real BDSP Shuriken sequence is already driving the move VFX.
     if (defB->visible && !HasRecentImpactForBattler(defender)
-        && !BattleBdspSeq_HasActiveShuriken() && !BattleBdspSeq_CurrentMoveHasParticles()) {
+        ) {
         float color[3];
         float pos[3] = { defB->worldX, defB->worldY + 0.80f, defB->worldZ };
         int mt = bs->lastMoveContact ? (100 + bs->lastMoveType) : bs->lastMoveType;
