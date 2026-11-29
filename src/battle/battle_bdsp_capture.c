@@ -1,4 +1,5 @@
 #include "battle/battle_bdsp_capture.h"
+#include "battle/battle_bdsp_cam.h"
 
 #include <math.h>
 #include <string.h>
@@ -42,16 +43,6 @@ enum BdspCatchSeqMirror {
     CAP_SEQ_PRINT_BROKE_FREE = 30,
 };
 
-enum BdspCapturePhase {
-    BDSP_CAP_PHASE_IDLE = 0,
-    BDSP_CAP_PHASE_THROW,
-    BDSP_CAP_PHASE_ABSORB,
-    BDSP_CAP_PHASE_DROP,
-    BDSP_CAP_PHASE_SHAKES,
-    BDSP_CAP_PHASE_CAUGHT,
-    BDSP_CAP_PHASE_BREAKOUT,
-};
-
 typedef struct BdspCaptureState {
     BOOL active;
     BOOL decided2d;
@@ -69,6 +60,8 @@ typedef struct BdspCaptureState {
     float monY;
     float monZ;
     float monFullScale;
+    float lastBallPos[3];
+    BOOL hasBallPos;
     float phaseTime;
     float wobbleTime;
     BOOL wobbleActive;
@@ -156,6 +149,7 @@ void BattleBdspCapture_Reset(void)
     sCap.monZ = -2.15f;
     sCap.monFullScale = 1.40f;
     sCap.wobbleDir = 1;
+    BattleBdspCam_NotifyCapturePhase(BDSP_CAM_CAP_NONE, NULL);
 }
 
 void BattleBdspCapture_Start(BattleSystem *battleSys, int targetBattler, int ballItemId, int shakes, BOOL caught)
@@ -244,11 +238,37 @@ void BattleBdspCapture_End(void)
     sCap.lastBallsThrown = prevThrown;
     sCap.targetBattler = -1;
     sCap.wobbleDir = 1;
+    BattleBdspCam_NotifyCapturePhase(BDSP_CAM_CAP_NONE, NULL);
 }
 
 BOOL BattleBdspCapture_IsActive(void)
 {
     return sCap.active ? TRUE : FALSE;
+}
+
+BOOL BattleBdspCapture_GetBallWorldPos(float outPos[3], int *outPhase)
+{
+    if (!sCap.active) {
+        if (outPhase != NULL) {
+            *outPhase = BDSP_CAP_PHASE_IDLE;
+        }
+        return FALSE;
+    }
+    if (outPhase != NULL) {
+        *outPhase = sCap.phase;
+    }
+    if (outPos != NULL) {
+        if (sCap.hasBallPos) {
+            outPos[0] = sCap.lastBallPos[0];
+            outPos[1] = sCap.lastBallPos[1];
+            outPos[2] = sCap.lastBallPos[2];
+        } else {
+            outPos[0] = sCap.monX;
+            outPos[1] = BDSP_CAP_GROUND_Y;
+            outPos[2] = sCap.monZ;
+        }
+    }
+    return TRUE;
 }
 
 BOOL BattleBdspCapture_OwnsBreakout(int battler)
@@ -681,6 +701,19 @@ void BattleBdspCapture_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
         BattleBdspCapture_End();
         return;
     }
+
+    if (ball->visible) {
+        sCap.lastBallPos[0] = ball->worldX;
+        sCap.lastBallPos[1] = ball->worldY;
+        sCap.lastBallPos[2] = ball->worldZ;
+        sCap.hasBallPos = TRUE;
+    } else {
+        sCap.lastBallPos[0] = sCap.monX;
+        sCap.lastBallPos[1] = BDSP_CAP_GROUND_Y;
+        sCap.lastBallPos[2] = sCap.monZ;
+        sCap.hasBallPos = TRUE;
+    }
+    BattleBdspCam_NotifyCapturePhase(sCap.phase, sCap.lastBallPos);
 
     sCap.phaseTime += BDSP_CAP_DT;
 }
