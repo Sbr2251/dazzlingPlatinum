@@ -3052,7 +3052,7 @@ static int HdHudTouchButtonIndexEx(BattleSubscreen *btlSubscreen, int x, int y,
                 *outIsInfoToggle = TRUE;
                 return -1;
             }
-            if (frame.showKeyHints && HdHudRectContains((SIM_HudHD_Rect){ 122.0f, 172.0f, 124.0f, 18.0f }, x, y)) {
+            if (frame.showKeyHints && HdHudRectContains((SIM_HudHD_Rect){ frame.extraPartyStrips[0].visible ? 164.0f : 122.0f, 172.0f, 124.0f, 18.0f }, x, y)) {
                 *outIsInfoToggle = TRUE;
                 return -1;
             }
@@ -3075,7 +3075,7 @@ static int HdHudTouchButtonIndexEx(BattleSubscreen *btlSubscreen, int x, int y,
                 *outIsInfoToggle = TRUE;
                 return -1;
             }
-            if (frame.showKeyHints && HdHudRectContains((SIM_HudHD_Rect){ 122.0f, 172.0f, 122.0f, 18.0f }, x, y)) {
+            if (frame.showKeyHints && HdHudRectContains((SIM_HudHD_Rect){ frame.extraPartyStrips[0].visible ? 164.0f : 122.0f, 172.0f, 122.0f, 18.0f }, x, y)) {
                 *outIsInfoToggle = TRUE;
                 return -1;
             }
