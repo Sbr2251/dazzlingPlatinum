@@ -25765,10 +25765,10 @@ index 0000000..adcc6b8
 +} // namespace SIM::Render
 diff --git a/libraries/sim/src/render_gpu/fx_hudhd.cpp b/libraries/sim/src/render_gpu/fx_hudhd.cpp
 new file mode 100644
-index 0000000..b7f4656
+index 0000000..09c04a2
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/fx_hudhd.cpp
-@@ -0,0 +1,1676 @@
+@@ -0,0 +1,1983 @@
 +#include "fx_hudhd.hpp"
 +#include "fx_hudhd_ext.hpp"
 +
@@ -26540,9 +26540,11 @@ index 0000000..b7f4656
 +
 +void FxHudHD::Prepare(Device &device, Frame *frame,
 +                      std::uint32_t targetW, std::uint32_t targetH,
-+                      float viewU0, float viewV0, float viewU1, float viewV1) {
++                      float viewU0, float viewV0, float viewU1, float viewV1,
++                      bool modelsActive) {
 +  mTargetW = std::max<std::uint32_t>(1, targetW);
 +  mTargetH = std::max<std::uint32_t>(1, targetH);
++  mModelsActive = modelsActive;
 +
 +  if (viewU1 > viewU0 && viewV1 > viewV0) {
 +    mViewX = viewU0 * static_cast<float>(mTargetW);
@@ -26819,7 +26821,88 @@ index 0000000..b7f4656
 +  };
 +
 +  const bool useBdspUi = mUiAtlas.Ready();
++  const bool bdsp3dStyle = (useBdspUi || mModelsActive);
 +  const float pulse = 0.5f + 0.5f * std::sin(mTimeSec * 4.5f);
++
++  auto drawPartyStrips = [&]() {
++    for (int p = 0; p < 2; ++p) {
++      const auto &ps = mLatched.partyStrips[p];
++      if (!ps.visible || ps.count <= 0) continue;
++      if (bdsp3dStyle) {
++        // BDSP Switch party ball bar: sleek dark-grey translucent strip tucked
++        // seamlessly behind the card edge (below left half of player card, above
++        // right half of enemy card).
++        const bool isEnemyBar = (p == 1);
++        const float barY = isEnemyBar ? ps.rect.y : (ps.rect.y - 1.5f);
++        const float barH = ps.rect.h + 1.5f;
++        db.RoundRect(ps.rect.x, barY, ps.rect.w, barH, 1.8f,
++                     C4(46, 50, 58, 0.80f), C4(30, 34, 42, 0.86f),
++                     0.38f, C4(215, 224, 236, 0.28f));
++        const int n = std::min(6, ps.count);
++        const float pad = 2.6f;
++        const float slotW = (ps.rect.w - pad * 2.0f) / 6.0f;
++        const float r = std::min(3.1f, ps.rect.h * 0.36f);
++        for (int b = 0; b < n; ++b) {
++          float bx = ps.rect.x + pad + slotW * (b + 0.5f);
++          float by = ps.rect.y + ps.rect.h * 0.5f;
++          if (ps.balls[b] == SIM_HUDHD_BALL_EMPTY) {
++            db.Circle(bx, by, r * 0.72f, C4(22, 25, 30, 0.52f), C4(16, 18, 22, 0.52f),
++                      0.3f, C4(110, 118, 130, 0.32f));
++          } else if (useBdspUi && mUiAtlas.ballOk) {
++            const HudUiSprite *bsp = mUiAtlas.ballOk;
++            Color4 btint = C4(255, 255, 255, 1.0f);
++            if (ps.balls[b] == SIM_HUDHD_BALL_STATUS && mUiAtlas.ballStatus) {
++              bsp = mUiAtlas.ballStatus;
++            } else if (ps.balls[b] == SIM_HUDHD_BALL_FAINTED && mUiAtlas.ballFainted) {
++              bsp = mUiAtlas.ballFainted;
++            }
++            const float d = r * 2.1f;
++            db.DrawSpriteAspectFit(bsp, bx - d * 0.5f, by - d * 0.5f, d, d, btint);
++          } else {
++            db.DrawPokeBall(bx, by, r, ps.balls[b], 1.0f);
++          }
++        }
++        continue;
++      }
++
++      if (useBdspUi && mUiAtlas.partyStrip) {
++        db.DrawSprite9Slice(mUiAtlas.partyStrip, ps.rect.x, ps.rect.y, ps.rect.w, ps.rect.h,
++                            ps.rect.h / mUiAtlas.partyStrip->h, C4(255, 255, 255, 0.94f));
++      } else {
++        db.RoundRect(ps.rect.x, ps.rect.y, ps.rect.w, ps.rect.h, ps.rect.h * 0.48f,
++                     C4(28, 32, 38, 0.78f), C4(20, 24, 28, 0.78f),
++                     0.35f, C4(220, 228, 238, 0.35f));
++      }
++      const int n = std::min(6, ps.count);
++      const float slotW = (ps.rect.w - 6.0f) / 6.0f;
++      const float r = std::min(3.5f, ps.rect.h * 0.36f);
++      for (int b = 0; b < n; ++b) {
++        float bx = ps.rect.x + 3.0f + slotW * (b + 0.5f);
++        float by = ps.rect.y + ps.rect.h * 0.5f;
++        if (useBdspUi && mUiAtlas.ballOk) {
++          const HudUiSprite *bsp = mUiAtlas.ballOk;
++          Color4 btint = C4(255, 255, 255, 1.0f);
++          if (ps.balls[b] == SIM_HUDHD_BALL_EMPTY) {
++            bsp = mUiAtlas.ballEmpty ? mUiAtlas.ballEmpty : mUiAtlas.ballFainted;
++            btint = C4(220, 225, 235, 0.55f);
++          } else if (ps.balls[b] == SIM_HUDHD_BALL_STATUS && mUiAtlas.ballStatus) {
++            bsp = mUiAtlas.ballStatus;
++          } else if (ps.balls[b] == SIM_HUDHD_BALL_FAINTED && mUiAtlas.ballFainted) {
++            bsp = mUiAtlas.ballFainted;
++          }
++          const float d = r * 2.15f;
++          db.DrawSpriteAspectFit(bsp, bx - d * 0.5f, by - d * 0.5f, d, d, btint);
++        } else {
++          db.DrawPokeBall(bx, by, r, ps.balls[b], 1.0f);
++        }
++      }
++    }
++  };
++
++  // In BDSP 3D mode, draw party bars first so cards cleanly sit over the tucked edge.
++  if (bdsp3dStyle) {
++    drawPartyStrips();
++  }
 +
 +  // 1. Cards (enemy top-right, player bottom-left)
 +  for (int i = 0; i < SIM_HUDHD_MAX_CARDS; ++i) {
@@ -26828,6 +26911,198 @@ index 0000000..b7f4656
 +    const float alpha = std::clamp(c.alpha, 0.0f, 1.0f);
 +    const float x = c.rect.x, y = c.rect.y, w = c.rect.w, h = c.rect.h;
 +    const Color4 whiteA = C4(255, 255, 255, alpha);
++
++    if (bdsp3dStyle) {
++      // Wave 3 exact BDSP Switch card styling (singles & side-by-side doubles).
++      const bool compact = (w <= 98.0f);
++      const float padX = compact ? 4.2f : 4.8f;
++
++      // Crisp drop shadow + bright white/silver rounded card plate
++      db.ShadowRect(x + 0.6f, y + 1.0f, w, h, 2.6f, 2.0f, 0.34f * alpha);
++      const HudUiSprite *cardSp = useBdspUi ? (c.isPlayer ? mUiAtlas.cardPlayer : mUiAtlas.cardEnemy) : nullptr;
++      if (cardSp) {
++        db.DrawSprite9Slice(cardSp, x, y, w, h, h / cardSp->h, whiteA);
++      } else {
++        db.RoundRect(x, y, w, h, 2.5f,
++                     C4(255, 255, 255, alpha), C4(228, 233, 240, alpha),
++                     0.62f, C4(56, 62, 72, alpha));
++      }
++
++      // Level readout on top-right
++      char lvBuf[16];
++      std::snprintf(lvBuf, sizeof(lvBuf), "Lv. %d", c.level);
++      const float lvPt = compact ? 7.8f : 8.8f;
++      const float lvW = measureText(lvBuf, lvPt);
++      const float lvY = y + (compact ? 1.6f : 1.9f);
++      drawText(lvBuf, x + w - padX - lvW, lvY, lvPt, C4(30, 36, 44, alpha), false);
++
++      const float gSz = compact ? 6.2f : 6.8f;
++      const float caughtSz = compact ? 5.8f : 6.4f;
++      float rightReserve = padX + lvW + 2.5f;
++      if (!c.isPlayer && c.caught) {
++        const float cxIcon = x + w - padX - lvW - caughtSz - 1.8f;
++        if (useBdspUi && mUiAtlas.caughtIcon) {
++          db.DrawSpriteAspectFit(mUiAtlas.caughtIcon, cxIcon, y + (compact ? 2.4f : 3.0f),
++                                 caughtSz, caughtSz, whiteA);
++        } else {
++          db.DrawPokeBall(cxIcon + caughtSz * 0.5f, y + (compact ? 5.4f : 6.2f),
++                          caughtSz * 0.44f, SIM_HUDHD_BALL_OK, alpha);
++        }
++        rightReserve += caughtSz + 2.5f;
++      }
++
++      // Name + solid red/blue circular gender badge, auto-fitted so long names never clip Lv.
++      float namePt = compact ? 8.5f : 9.8f;
++      const float genderReserve = (c.gender != SIM_HUDHD_GENDER_NONE) ? (gSz + 2.0f) : 0.0f;
++      const float maxNameW = std::max(18.0f, w - padX - rightReserve - genderReserve);
++      float nameW = measureText(c.name, namePt);
++      if (nameW > maxNameW && nameW > 0.1f) {
++        namePt = std::max(6.4f, namePt * (maxNameW / nameW));
++        nameW = measureText(c.name, namePt);
++      }
++      const float nameY = y + (compact ? 1.1f : 1.3f);
++      drawText(c.name, x + padX, nameY, namePt, C4(28, 34, 42, alpha), false);
++
++      if (c.gender != SIM_HUDHD_GENDER_NONE) {
++        const HudUiSprite *gSp = useBdspUi
++            ? (c.gender == SIM_HUDHD_GENDER_MALE ? mUiAtlas.genderM : mUiAtlas.genderF)
++            : nullptr;
++        const float gx = x + padX + nameW + 1.6f;
++        if (gSp) {
++          db.DrawSpriteAspectFit(gSp, gx, y + (compact ? 2.3f : 2.8f), gSz, gSz, whiteA);
++        } else {
++          const bool male = (c.gender == SIM_HUDHD_GENDER_MALE);
++          const float gr = gSz * 0.48f;
++          const float gcx = gx + gr;
++          const float gcy = y + (compact ? 5.4f : 6.2f);
++          Color4 bgTop = male ? C4(34, 134, 244, alpha) : C4(236, 52, 74, alpha);
++          Color4 bgBot = male ? C4(20, 98, 212, alpha) : C4(206, 32, 56, alpha);
++          db.Circle(gcx, gcy, gr, bgTop, bgBot);
++          Color4 fg = C4(255, 255, 255, alpha);
++          db.Circle(gcx - (male ? 0.3f : 0.0f), gcy + (male ? 0.3f : -0.45f), gr * 0.42f,
++                    C4(0, 0, 0, 0.0f), C4(0, 0, 0, 0.0f), 0.62f, fg);
++          if (male) {
++            db.Line(gcx + 0.45f, gcy - 0.45f, gcx + 1.55f, gcy - 1.55f, 0.6f, fg);
++            db.Line(gcx + 0.85f, gcy - 1.55f, gcx + 1.55f, gcy - 1.55f, 0.55f, fg);
++            db.Line(gcx + 1.55f, gcy - 1.55f, gcx + 1.55f, gcy - 0.85f, 0.55f, fg);
++          } else {
++            db.Line(gcx, gcy + 0.65f, gcx, gcy + 1.95f, 0.6f, fg);
++            db.Line(gcx - 0.8f, gcy + 1.35f, gcx + 0.8f, gcy + 1.35f, 0.55f, fg);
++          }
++        }
++      }
++
++      // Status badge + Black HP pill + vivid green/yellow/red HP bar
++      float hpX = x + padX;
++      float hpW = w - padX * 2.0f;
++      const float barH = compact ? 5.4f : 5.8f;
++      const float hpY = c.isPlayer
++          ? (y + (compact ? 11.4f : 12.2f))
++          : (y + (compact ? 11.2f : 12.2f));
++      if (c.status != SIM_HUDHD_STATUS_NONE) {
++        int si = std::clamp(c.status, 0, 7);
++        const HudUiSprite *stSp = nullptr;
++        if (useBdspUi) {
++          switch (si) {
++            case SIM_HUDHD_STATUS_PSN: stSp = mUiAtlas.statusPsn; break;
++            case SIM_HUDHD_STATUS_TOX: stSp = mUiAtlas.statusTox; break;
++            case SIM_HUDHD_STATUS_BRN: stSp = mUiAtlas.statusBrn; break;
++            case SIM_HUDHD_STATUS_PAR: stSp = mUiAtlas.statusPar; break;
++            case SIM_HUDHD_STATUS_SLP: stSp = mUiAtlas.statusSlp; break;
++            case SIM_HUDHD_STATUS_FRZ: stSp = mUiAtlas.statusFrz; break;
++            case SIM_HUDHD_STATUS_FNT: stSp = mUiAtlas.statusFnt; break;
++            default: break;
++          }
++        }
++        if (stSp) {
++          const float sw = compact ? 18.5f : 21.0f;
++          db.DrawSpriteAspectFit(stSp, hpX, hpY, sw, barH, whiteA, 0.0f, 0.5f);
++          hpX += sw + 1.2f;
++          hpW -= sw + 1.2f;
++        } else if (si > 0) {
++          struct StInfo { const char *lbl; Color4 bg; };
++          const StInfo stMap[] = {
++              {"", {}},
++              {"PSN", C4(156, 48, 176, alpha)},
++              {"TOX", C4(112, 28, 148, alpha)},
++              {"BRN", C4(228, 88, 24, alpha)},
++              {"PAR", C4(236, 178, 20, alpha)},
++              {"SLP", C4(120, 136, 152, alpha)},
++              {"FRZ", C4(56, 178, 236, alpha)},
++              {"FNT", C4(84, 96, 108, alpha)},
++          };
++          const float sw = 14.5f;
++          db.RoundRect(hpX, hpY + 0.1f, sw, barH - 0.2f, 1.3f, stMap[si].bg, stMap[si].bg,
++                       0.3f, C4(30, 34, 40, alpha));
++          drawText(stMap[si].lbl, hpX + 1.9f, hpY + 0.15f, 4.5f, C4(255, 255, 255, alpha), false);
++          hpX += sw + 1.5f;
++          hpW -= sw + 1.5f;
++        }
++      }
++
++      float frac = mCardAnim[i].displayedHp;
++      if (useBdspUi && mUiAtlas.hpBarFrame && mUiAtlas.hpFillGreen) {
++        const float sc = barH / mUiAtlas.hpBarFrame->h;
++        db.DrawSprite9Slice(mUiAtlas.hpBarFrame, hpX, hpY, hpW, barH, sc, whiteA);
++        const float fillX = hpX + 38.0f * sc;
++        const float fillY = hpY + 5.0f * sc;
++        const float fillH = 10.0f * sc;
++        const float fillMaxW = std::max(0.0f, hpW - 48.0f * sc);
++        if (frac > 0.002f && fillMaxW > 1.0f) {
++          const HudUiSprite *fillSp = mUiAtlas.hpFillGreen;
++          if (frac <= 0.20f && mUiAtlas.hpFillRed) fillSp = mUiAtlas.hpFillRed;
++          else if (frac <= 0.50f && mUiAtlas.hpFillYellow) fillSp = mUiAtlas.hpFillYellow;
++          float fw = std::max(1.5f, fillMaxW * frac);
++          db.DrawSprite9Slice(fillSp, fillX, fillY, fw, fillH, fillH / fillSp->h, whiteA);
++        }
++      } else {
++        // Black HP capsule + vivid green/yellow/red fill matching ref_bdsp_doubles.jpg
++        db.RoundRect(hpX, hpY, hpW, barH, barH * 0.45f,
++                     C4(34, 38, 46, alpha), C4(20, 24, 30, alpha),
++                     0.42f, C4(18, 20, 26, alpha));
++        drawText("HP", hpX + 2.2f, hpY + 0.1f, barH - 0.5f, C4(248, 120, 96, alpha), false);
++        float fillX = hpX + 11.8f;
++        float fillMaxW = std::max(0.0f, hpW - 13.0f);
++        if (frac > 0.002f && fillMaxW > 1.0f) {
++          Color4 hpTop = C4(104, 232, 114, alpha), hpBot = C4(48, 194, 68, alpha);
++          if (frac <= 0.20f) {
++            hpTop = C4(248, 86, 82, alpha); hpBot = C4(204, 38, 38, alpha);
++          } else if (frac <= 0.50f) {
++            hpTop = C4(252, 214, 58, alpha); hpBot = C4(220, 166, 20, alpha);
++          }
++          float fw = std::max(1.8f, fillMaxW * frac);
++          db.RoundRect(fillX, hpY + 0.9f, fw, barH - 1.8f, 1.0f, hpTop, hpBot);
++        }
++      }
++
++      // Player bottom row: HP numbers on left + thin cyan EXP bar beside them on right
++      // (exact BDSP Switch layout matching ref_bdsp_doubles.jpg).
++      float hpNumRight = x + padX;
++      if (c.isPlayer && c.showHpNumbers) {
++        char hpBuf[24];
++        std::snprintf(hpBuf, sizeof(hpBuf), "%d/%d", c.hp, c.maxHp);
++        const float hpNumPt = compact ? 7.5f : 8.2f;
++        const float hpNumY = y + h - (compact ? 9.6f : 10.6f);
++        drawText(hpBuf, x + padX, hpNumY, hpNumPt, C4(34, 40, 48, alpha), false);
++        hpNumRight = x + padX + measureText(hpBuf, hpNumPt);
++      }
++      if (c.isPlayer && c.showExp) {
++        float expX = std::max(hpNumRight + 4.5f, x + w * 0.44f);
++        float expW = (x + w - padX) - expX;
++        float expY = y + h - (compact ? 5.6f : 6.1f);
++        float expH = 2.1f;
++        float ef = std::clamp(c.expFrac, 0.0f, 1.0f);
++        if (expW >= 12.0f) {
++          db.RoundRect(expX, expY, expW, expH, 0.9f,
++                       C4(154, 164, 178, 0.92f * alpha), C4(134, 144, 160, 0.92f * alpha));
++          if (ef > 0.005f) {
++            db.RoundRect(expX + 0.2f, expY + 0.2f, std::max(1.8f, (expW - 0.4f) * ef), expH - 0.4f,
++                         0.7f, C4(74, 218, 255, alpha), C4(28, 172, 236, alpha));
++          }
++        }
++      }
++      continue;
++    }
 +
 +    // Soft drop shadow + card plate
 +    db.ShadowRect(x + 0.6f, y + 0.9f, w, h, 2.5f, 1.8f, 0.30f * alpha);
@@ -26982,40 +27257,54 @@ index 0000000..b7f4656
 +    }
 +  }
 +
-+  // 2. Party ball strips
-+  for (int p = 0; p < 2; ++p) {
-+    const auto &ps = mLatched.partyStrips[p];
-+    if (!ps.visible || ps.count <= 0) continue;
-+    if (useBdspUi && mUiAtlas.partyStrip) {
-+      db.DrawSprite9Slice(mUiAtlas.partyStrip, ps.rect.x, ps.rect.y, ps.rect.w, ps.rect.h,
-+                          ps.rect.h / mUiAtlas.partyStrip->h, C4(255, 255, 255, 0.94f));
-+    } else {
-+      db.RoundRect(ps.rect.x, ps.rect.y, ps.rect.w, ps.rect.h, ps.rect.h * 0.48f,
-+                   C4(28, 32, 38, 0.78f), C4(20, 24, 28, 0.78f),
-+                   0.35f, C4(220, 228, 238, 0.35f));
-+    }
-+    const int n = std::min(6, ps.count);
-+    const float slotW = (ps.rect.w - 6.0f) / 6.0f;
-+    const float r = std::min(3.5f, ps.rect.h * 0.36f);
-+    for (int b = 0; b < n; ++b) {
-+      float bx = ps.rect.x + 3.0f + slotW * (b + 0.5f);
-+      float by = ps.rect.y + ps.rect.h * 0.5f;
-+      if (useBdspUi && mUiAtlas.ballOk) {
-+        const HudUiSprite *bsp = mUiAtlas.ballOk;
-+        Color4 btint = C4(255, 255, 255, 1.0f);
-+        if (ps.balls[b] == SIM_HUDHD_BALL_EMPTY) {
-+          bsp = mUiAtlas.ballEmpty ? mUiAtlas.ballEmpty : mUiAtlas.ballFainted;
-+          btint = C4(220, 225, 235, 0.55f);
-+        } else if (ps.balls[b] == SIM_HUDHD_BALL_STATUS && mUiAtlas.ballStatus) {
-+          bsp = mUiAtlas.ballStatus;
-+        } else if (ps.balls[b] == SIM_HUDHD_BALL_FAINTED && mUiAtlas.ballFainted) {
-+          bsp = mUiAtlas.ballFainted;
++  // 2. Party ball strips (in non-3D mode drawn after cards for 0% diff on HD-2D goldens)
++  if (!bdsp3dStyle) {
++    drawPartyStrips();
++  }
++
++  // 2b. Wave 3 BDSP Switch Poké Ball circular watermark peeking behind stacked action/move buttons
++  if (bdsp3dStyle && mLatched.overlay.kind == SIM_HUDHD_OVERLAY_NONE) {
++    bool hasRightMenu = (mLatched.numMoves > 0);
++    if (!hasRightMenu) {
++      for (int i = 0; i < mLatched.numButtons && i < SIM_HUDHD_MAX_BUTTONS; ++i) {
++        const auto &b = mLatched.buttons[i];
++        if (!b.visible) continue;
++        if (b.style == SIM_HUDHD_BUTTON_FIGHT || b.style == SIM_HUDHD_BUTTON_POKEMON ||
++            b.style == SIM_HUDHD_BUTTON_BAG || b.style == SIM_HUDHD_BUTTON_RUN) {
++          hasRightMenu = true;
++          break;
 +        }
-+        const float d = r * 2.15f;
-+        db.DrawSpriteAspectFit(bsp, bx - d * 0.5f, by - d * 0.5f, d, d, btint);
-+      } else {
-+        db.DrawPokeBall(bx, by, r, ps.balls[b], 1.0f);
 +      }
++    }
++    if (hasRightMenu) {
++      // Positioned behind bottom-right action stack, gently tilted counter-clockwise
++      // matching ref_bdsp_doubles.jpg. Hollow Circle shader squares borderColor.a when
++      // fill alpha is 0, so sqrt(0.20) ~= 0.447 produces uniform 0.20 alpha across rings
++      // and equator bands with zero overlapping double-blending.
++      const float cx = 306.0f;
++      const float cy = 170.0f;
++      const float outerR = 68.0f;
++      const float outerThick = 13.0f;
++      const float innerR = 20.0f;
++      const float innerThick = 7.0f;
++      const float ringA = 0.447f;
++      const float bandA = 0.20f;
++      const Color4 clearW = C4(255, 255, 255, 0.0f);
++      const Color4 ringCol = C4(255, 255, 255, ringA);
++      const Color4 bandCol = C4(255, 255, 255, bandA);
++
++      db.Circle(cx, cy, outerR, clearW, clearW, outerThick, ringCol);
++      db.Circle(cx, cy, innerR, clearW, clearW, innerThick, ringCol);
++      db.Circle(cx, cy, 9.0f, bandCol, bandCol);
++
++      const float cosA = 0.951f; // cos(-18 deg)
++      const float sinA = -0.309f; // sin(-18 deg)
++      const float rStart = innerR + 5.0f;
++      const float rEnd = outerR - outerThick - 4.8f;
++      db.Line(cx - cosA * rStart, cy - sinA * rStart,
++              cx - cosA * rEnd, cy - sinA * rEnd, 8.2f, bandCol);
++      db.Line(cx + cosA * rStart, cy + sinA * rStart,
++              cx + cosA * rEnd, cy + sinA * rEnd, 8.2f, bandCol);
 +    }
 +  }
 +
@@ -27133,6 +27422,11 @@ index 0000000..b7f4656
 +      }
 +    }
 +    if (b.selected) {
++      if (bdsp3dStyle) {
++        db.RoundRect(x - 0.55f, y - 0.55f, w + 1.1f, h + 1.1f, 2.7f,
++                     C4(255, 255, 255, 0.0f), C4(255, 255, 255, 0.0f),
++                     0.9f, C4(255, 255, 255, 0.98f * alpha));
++      }
 +      if (useBdspUi) {
 +        db.DrawCursorSprite(mUiAtlas, x, y, w, h, pulse, alpha);
 +      } else {
@@ -27163,7 +27457,15 @@ index 0000000..b7f4656
 +      const float ppBoxW = std::min(w * 0.34f, 114.0f * sc);
 +      const float textX = x + leftPad + 1.5f;
 +
-+      drawText(m.name, textX, y + 1.1f, 8.5f, C4(34, 40, 48, alpha), false);
++      float moveNamePt = 8.5f;
++      if (bdsp3dStyle) {
++        const float maxMvNameW = std::max(24.0f, (x + w - ppBoxW - 2.5f) - textX);
++        const float mvNameW = measureText(m.name, moveNamePt);
++        if (mvNameW > maxMvNameW && mvNameW > 0.1f) {
++          moveNamePt = std::max(6.4f, moveNamePt * (maxMvNameW / mvNameW));
++        }
++      }
++      drawText(m.name, textX, y + 1.1f, moveNamePt, C4(34, 40, 48, alpha), false);
 +
 +      // Category icon (compact, bottom-left of middle zone, cleanly above card bevel)
 +      const HudUiSprite *catSp = nullptr;
@@ -27211,6 +27513,11 @@ index 0000000..b7f4656
 +      drawText(ppBuf, ppBoxX + (ppBoxW - ppNumW) * 0.5f, y + h - 10.8f, ppNumPt, ppCol, false);
 +
 +      if (m.selected) {
++        if (bdsp3dStyle) {
++          db.RoundRect(x - 0.55f, y - 0.55f, w + 1.1f, h + 1.1f, 2.7f,
++                       C4(255, 255, 255, 0.0f), C4(255, 255, 255, 0.0f),
++                       0.9f, C4(255, 255, 255, 0.98f * alpha));
++        }
 +        db.DrawCursorSprite(mUiAtlas, x, y, w, h, pulse, alpha);
 +      }
 +    } else {
@@ -27447,10 +27754,10 @@ index 0000000..b7f4656
 +} // extern "C"
 diff --git a/libraries/sim/src/render_gpu/fx_hudhd.hpp b/libraries/sim/src/render_gpu/fx_hudhd.hpp
 new file mode 100644
-index 0000000..462475f
+index 0000000..8a68eb4
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/fx_hudhd.hpp
-@@ -0,0 +1,118 @@
+@@ -0,0 +1,122 @@
 +#pragma once
 +
 +// Native display-resolution HD battle HUD pass (BDSP parity).
@@ -27485,11 +27792,14 @@ index 0000000..462475f
 +  // current output resolution.
 +  void Prepare(SIM::Gpu::Device &device, SIM::Gpu::Frame *frame,
 +               std::uint32_t targetW, std::uint32_t targetH,
-+               float viewU0, float viewV0, float viewU1, float viewV1);
++               float viewU0, float viewV0, float viewU1, float viewV1,
++               bool modelsActive = false);
 +
 +  // Called inside the open Phase::Post render pass on mPresent.
 +  void Render(SIM::Gpu::Device &device, SIM::Gpu::Frame *frame,
 +              SDL_GPUTextureFormat colorFormat);
++
++  bool IsActive() const { return mShouldDraw; }
 +
 +  void Release();
 +
@@ -27544,6 +27854,7 @@ index 0000000..462475f
 +
 +  // Latched frame & viewport mapping
 +  bool mShouldDraw = false;
++  bool mModelsActive = false;
 +  SIM_HudHD_Frame mLatched{};
 +  std::uint32_t mTargetW = 1;
 +  std::uint32_t mTargetH = 1;
@@ -28118,7 +28429,7 @@ index 0000000..14c710a
 +} // namespace SIM::Render
 diff --git a/libraries/sim/src/render_gpu/fx_hudhd_dialogue.cpp b/libraries/sim/src/render_gpu/fx_hudhd_dialogue.cpp
 new file mode 100644
-index 0000000..632acc0
+index 0000000..49aa270
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/fx_hudhd_dialogue.cpp
 @@ -0,0 +1,100 @@
@@ -28142,49 +28453,49 @@ index 0000000..632acc0
 +  const float canvasW = (ext.canvasW > 0.0f) ? ext.canvasW : 342.0f;
 +  const float canvasH = (ext.canvasH > 0.0f) ? ext.canvasH : 192.0f;
 +
-+  // BDSP-style centered wide translucent dark-slate rounded bottom dialogue bar
-+  // (x=24..318, y=150..184, w=294, h=34 on the 342x192 canvas).
++  // BDSP-style centered wide translucent frosted white/light-silver rounded
++  // bottom dialogue bar (x=24..318, y=150..184, w=294, h=34 on 342x192 canvas).
 +  const float w = std::min(294.0f, canvasW - 24.0f);
 +  const float h = 34.0f;
 +  const float x = (canvasW - w) * 0.5f;
 +  const float y = canvasH - h - 8.0f;
 +  const float radius = 7.0f;
 +
-+  // 1. Soft ambient drop shadow beneath the bar.
++  // 1. Soft ambient drop shadow beneath the frosted white bar.
 +  if (ext.shadowRect) {
-+    ext.shadowRect(x, y + 1.5f, w, h, radius, 3.6f, 0.45f * alpha);
++    ext.shadowRect(x, y + 1.6f, w, h, radius, 3.8f, 0.34f * alpha);
 +  }
 +
-+  // 2. Translucent dark-slate glass body with crisp light-blue/white border.
++  // 2. Frosted white/light-silver body rgba(248,250,255,0.93) with silver-slate border.
 +  if (ext.roundRect) {
 +    ext.roundRect(x, y, w, h, radius,
-+                  HudC4(18, 26, 40, 0.88f * alpha),
-+                  HudC4(10, 15, 25, 0.93f * alpha),
-+                  0.95f,
-+                  HudC4(204, 228, 255, 0.60f * alpha));
++                  HudC4(248, 250, 255, 0.93f * alpha),
++                  HudC4(232, 238, 248, 0.94f * alpha),
++                  0.85f,
++                  HudC4(142, 154, 174, 0.80f * alpha));
 +
-+    // Subtle inner luminous hairline rim & faint top-down glass sheen.
-+    ext.roundRect(x + 1.5f, y + 1.5f, w - 3.0f, h - 3.0f, radius - 1.3f,
-+                  HudC4(255, 255, 255, 0.055f * alpha),
-+                  HudC4(130, 180, 240, 0.015f * alpha),
-+                  0.42f,
-+                  HudC4(230, 244, 255, 0.24f * alpha));
++    // Crisp inner luminous white bevel hairline.
++    ext.roundRect(x + 1.3f, y + 1.3f, w - 2.6f, h - 2.6f, radius - 1.2f,
++                  HudC4(255, 255, 255, 0.42f * alpha),
++                  HudC4(255, 255, 255, 0.08f * alpha),
++                  0.45f,
++                  HudC4(255, 255, 255, 0.82f * alpha));
 +
 +    // Sleek left BDSP accent bar.
-+    ext.roundRect(x + 6.0f, y + 7.5f, 2.0f, h - 15.0f, 1.0f,
-+                  HudC4(142, 212, 255, 0.92f * alpha),
-+                  HudC4(74, 152, 242, 0.88f * alpha),
++    ext.roundRect(x + 6.5f, y + 7.5f, 2.2f, h - 15.0f, 1.1f,
++                  HudC4(66, 148, 238, 0.95f * alpha),
++                  HudC4(36, 108, 206, 0.92f * alpha),
 +                  0.0f,
 +                  HudC4(0, 0, 0, 0.0f));
 +  }
 +
 +  // 3. Delicate top edge specular highlight sheen.
 +  if (ext.line) {
-+    ext.line(x + 12.0f, y + 1.9f, x + w - 12.0f, y + 1.9f, 0.65f,
-+             HudC4(255, 255, 255, 0.25f * alpha));
++    ext.line(x + 12.0f, y + 1.8f, x + w - 12.0f, y + 1.8f, 0.65f,
++             HudC4(255, 255, 255, 0.90f * alpha));
 +  }
 +
-+  // 4. Crisp white TrueType 2-line dialogue text with subtle drop shadow.
++  // 4. Crisp dark charcoal TrueType 2-line dialogue text.
 +  // Fixed top anchor prevents line 1 from jumping vertically when line 2 begins typing.
 +  if (dlg.text[0] != '\0' && ext.drawWrappedText) {
 +    const float textX = x + 14.5f;
@@ -28194,10 +28505,10 @@ index 0000000..632acc0
 +    const float lineH = 12.6f;
 +
 +    ext.drawWrappedText(dlg.text, textX, textY, textMaxW, fontSize, lineH, 2,
-+                        HudC4(250, 252, 255, alpha), true);
++                        HudC4(30, 36, 46, alpha), false);
 +  }
 +
-+  // 5. Animated gently bobbing crimson/white down-chevron when waiting for A.
++  // 5. Animated gently bobbing crimson down-chevron when waiting for A.
 +  if (dlg.waitArrow && ext.line) {
 +    const float bob = 1.15f * std::sin(ext.timeSec * 6.5f);
 +    const float ax = x + w - 12.5f;
@@ -28205,19 +28516,19 @@ index 0000000..632acc0
 +
 +    if (ext.circle) {
 +      ext.circle(ax, ay + 0.8f, 4.4f,
-+                 HudC4(240, 66, 84, 0.22f * alpha),
-+                 HudC4(198, 36, 56, 0.12f * alpha));
++                 HudC4(228, 56, 72, 0.16f * alpha),
++                 HudC4(196, 36, 54, 0.08f * alpha));
 +    }
 +    // Outer crimson chevron
-+    ext.line(ax - 3.6f, ay - 1.3f, ax, ay + 2.3f, 1.85f,
-+             HudC4(238, 62, 78, 0.98f * alpha));
-+    ext.line(ax + 3.6f, ay - 1.3f, ax, ay + 2.3f, 1.85f,
-+             HudC4(238, 62, 78, 0.98f * alpha));
-+    // Inner crisp white chevron highlight
-+    ext.line(ax - 2.9f, ay - 1.5f, ax, ay + 1.4f, 0.95f,
-+             HudC4(255, 250, 252, alpha));
-+    ext.line(ax + 2.9f, ay - 1.5f, ax, ay + 1.4f, 0.95f,
-+             HudC4(255, 250, 252, alpha));
++    ext.line(ax - 3.6f, ay - 1.3f, ax, ay + 2.3f, 1.95f,
++             HudC4(224, 44, 62, 0.98f * alpha));
++    ext.line(ax + 3.6f, ay - 1.3f, ax, ay + 2.3f, 1.95f,
++             HudC4(224, 44, 62, 0.98f * alpha));
++    // Inner bright highlight
++    ext.line(ax - 2.8f, ay - 1.5f, ax, ay + 1.3f, 0.85f,
++             HudC4(255, 164, 172, 0.82f * alpha));
++    ext.line(ax + 2.8f, ay - 1.5f, ax, ay + 1.3f, 0.85f,
++             HudC4(255, 164, 172, 0.82f * alpha));
 +  }
 +}
 +
@@ -56781,10 +57092,10 @@ index 0000000..9d46cd7
 +} // namespace SIM::Render
 diff --git a/libraries/sim/src/render_gpu/sim_render_gpu.cpp b/libraries/sim/src/render_gpu/sim_render_gpu.cpp
 new file mode 100644
-index 0000000..5ec493d
+index 0000000..2d7b4d0
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/sim_render_gpu.cpp
-@@ -0,0 +1,804 @@
+@@ -0,0 +1,815 @@
 +// SDL3 GPU render backend: frame skeleton, post pass, present, readback,
 +// capture, hi-res overlay and ImGui glue. The 3D and 2D layer work lives
 +// in the sibling workstreams; until those draws land, G3 draws are
@@ -56969,6 +57280,10 @@ index 0000000..5ec493d
 +  // -- 2D / frame
 +  void BeginCompositeFrame(const FrameParams &params) override {
 +    if (!mInited) return;
++    if (mG3Renderer.IsBattle3DModelsActive() && mHudHD.IsActive() && !SIM_Layout_IsPanelOpen()) {
++      // Suppress right-edge panel tab handle before SIM::GUI::Main() builds ##widetab on macOS.
++      SIM_Layout_SetTabIconRect(0, 0.0f, 0.0f, 0.0f, 0.0f);
++    }
 +    int w = params.frameWidth, h = params.frameHeight;
 +    int pxW = 0, pxH = 0;
 +    if (mWindow) SDL_GetWindowSizeInPixels(mWindow, &pxW, &pxH);
@@ -57053,7 +57368,8 @@ index 0000000..5ec493d
 +    if (!f) return;
 +    if (f->InPass()) f->EndPass();
 +    mHudHD.Prepare(mDevice, f, mPresent.Width(), mPresent.Height(),
-+                   params.viewU0, params.viewV0, params.viewU1, params.viewV1);
++                   params.viewU0, params.viewV0, params.viewU1, params.viewV1,
++                   mG3Renderer.IsBattle3DModelsActive());
 +    // perf-gpu2d hook: run optional effects before opening the final pass.
 +    // This avoids emitting an empty CLEAR pass which was immediately ended.
 +    SDL_GPUTexture *fxSrc = mComposite.Handle();
@@ -57476,9 +57792,15 @@ index 0000000..5ec493d
 +  // Draw the always-visible wide panel tab/close handle without creating an
 +  // ImGui frame and a second LOAD pass on the present target.
 +  void DrawWideHandle(Frame *f) {
++    const bool open = SIM_Layout_IsPanelOpen();
++    if (mG3Renderer.IsBattle3DModelsActive() && mHudHD.IsActive() && !open) {
++      // Hide the right-edge panel tab handle during 3D battles with HD BattleHud
++      // on both iOS (DrawWideHandle) and macOS (sim_gui.cpp ##widetab).
++      SIM_Layout_SetTabIconRect(0, 0.0f, 0.0f, 0.0f, 0.0f);
++      return;
++    }
 +    if (!SIM_Platform_IsIOS() || !SIM_Layout_IsWide() || !f || !f->InPass()) return;
 +    float x, y, w, h;
-+    const bool open = SIM_Layout_IsPanelOpen();
 +    if (!(open ? SIM_Layout_GetCloseIconRect(&x, &y, &w, &h)
 +               : SIM_Layout_GetTabIconRect(&x, &y, &w, &h))) return;
 +    SDL_GPUGraphicsPipeline *pipe = TexturedPipelinePresent(sizeof(float) * 5);

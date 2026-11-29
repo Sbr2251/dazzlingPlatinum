@@ -8,6 +8,7 @@
 
 #include "battle/battle_bdsp_overlay.h"
 #include "battle/battle_hud.h"
+#include "battle_anim/battle_anim_system.h"
 #include "port/hirestext.h"
 #include "port/sim_battle3d.h"
 
@@ -777,6 +778,21 @@ void BattleBdspDialogue_FillFrame(BattleSystem *battleSys, SIM_HudHD_Frame *fram
         sDlg.alpha = 0.0f;
         frame->dialogue.visible = 0;
         return;
+    }
+
+    // Hide the dialogue bar cleanly while a move animation script is running
+    // (and no yes/no prompt is waiting for player input), matching BDSP ew053
+    // GaugeDispAll visible=0 so the full 3D arena and move VFX are unobstructed.
+    if (!isYesNoMenu && battleSys != NULL) {
+        BattleAnimSystem *animSys = BattleSystem_GetBattleAnimSystem(battleSys);
+        if (animSys != NULL && BattleAnimSystem_IsMoveActive(animSys)) {
+            if (!sDlg.printerActive) {
+                sDlg.hasMessage = FALSE;
+            }
+            sDlg.alpha = 0.0f;
+            frame->dialogue.visible = 0;
+            return;
+        }
     }
 
     if (!sDlg.hasMessage || sDlg.numPages <= 0) {

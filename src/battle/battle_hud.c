@@ -2672,6 +2672,9 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
 
     if (menu == HUD_MENU_MOVE) {
         MoveSelectData *moveData = &btlSubscreen->activeMenuData.moveData;
+        BOOL bdsp3dDoubles = (SIM_Battle3D_ModelsEnabled() && (battleType & BATTLE_TYPE_DOUBLES)) ? TRUE : FALSE;
+        float mvX = bdsp3dDoubles ? 204.0f : 178.0f;
+        float mvW = bdsp3dDoubles ? 130.0f : 156.0f;
         for (i = 0; i < 4; i++) {
             int col = i & 1;
             int row = i >> 1;
@@ -2685,7 +2688,7 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
                 String *nameStr = MessageUtil_MoveName(moveData->moveIDs[i], HEAP_ID_BATTLE);
                 u32 moveClass = MoveTable_LoadParam(moveData->moveIDs[i], MOVEATTRIBUTE_CLASS);
                 mc->visible = 1;
-                mc->rect = (SIM_HudHD_Rect){ 178.0f, 74.0f + (float)(i * 23), 156.0f, 21.0f };
+                mc->rect = (SIM_HudHD_Rect){ mvX, 74.0f + (float)(i * 23), mvW, 21.0f };
                 HudStringToUtf8(nameStr, mc->name, sizeof(mc->name));
                 mc->type = (int)MoveTable_LoadParam(moveData->moveIDs[i], MOVEATTRIBUTE_TYPE);
                 if (moveClass == CLASS_PHYSICAL) {
@@ -2714,7 +2717,9 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
             SIM_HudHD_Button *mb = &frame->buttons[frame->numButtons];
             mb->visible = 1;
             mb->style = SIM_HUDHD_BUTTON_MEGA;
-            mb->rect = (SIM_HudHD_Rect){ 178.0f, 168.0f, 92.0f, 18.0f };
+            mb->rect = bdsp3dDoubles
+                ? (SIM_HudHD_Rect){ 204.0f, 168.0f, 74.0f, 18.0f }
+                : (SIM_HudHD_Rect){ 178.0f, 168.0f, 92.0f, 18.0f };
             HudStringToUtf8(megaStr, mb->label, sizeof(mb->label));
             mb->selected = (cy == 2 && cx == 0) ? 1 : 0;
             mb->enabled = 1;
@@ -2729,9 +2734,15 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
             SIM_HudHD_Button *cb = &frame->buttons[frame->numButtons];
             cb->visible = 1;
             cb->style = SIM_HUDHD_BUTTON_CANCEL;
-            cb->rect = moveData->megaEvolutionAvailable
-                ? (SIM_HudHD_Rect){ 274.0f, 168.0f, 60.0f, 18.0f }
-                : (SIM_HudHD_Rect){ 254.0f, 168.0f, 80.0f, 18.0f };
+            if (bdsp3dDoubles) {
+                cb->rect = moveData->megaEvolutionAvailable
+                    ? (SIM_HudHD_Rect){ 282.0f, 168.0f, 52.0f, 18.0f }
+                    : (SIM_HudHD_Rect){ 266.0f, 168.0f, 68.0f, 18.0f };
+            } else {
+                cb->rect = moveData->megaEvolutionAvailable
+                    ? (SIM_HudHD_Rect){ 274.0f, 168.0f, 60.0f, 18.0f }
+                    : (SIM_HudHD_Rect){ 254.0f, 168.0f, 80.0f, 18.0f };
+            }
             snprintf(cb->label, sizeof(cb->label), "Back");
             cb->selected = (cy == 2 && (cx == 1 || !moveData->megaEvolutionAvailable)) ? 1 : 0;
             cb->enabled = 1;
@@ -2751,6 +2762,7 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
         int layout = btlSubscreen->targetingLayout;
         BOOL isMultiTarget = (layout == 1 || layout == 2 || layout == 3 || layout == 5 || layout == 7);
         BOOL cancelSel = isMultiTarget ? (cy > 0) : (cy == 2);
+        BOOL bdsp3d = SIM_Battle3D_ModelsEnabled();
         u8 battlersByType[6];
         static const u8 sGridTypeIdx[2][2] = { { 5, 3 }, { 2, 4 } };
         static const u8 sGridTouchIdx[2][2] = { { 3, 1 }, { 0, 2 } };
@@ -2768,7 +2780,7 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
 
                 tb->rect = (SIM_HudHD_Rect){
                     col ? 242.0f : 146.0f,
-                    row ? 142.0f : 120.0f,
+                    bdsp3d ? (row ? 104.0f : 82.0f) : (row ? 142.0f : 120.0f),
                     92.0f, 18.0f
                 };
                 tb->style = SIM_HUDHD_BUTTON_GENERIC;
@@ -2794,7 +2806,9 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
             SIM_HudHD_Button *cb = &frame->buttons[frame->numButtons];
             cb->visible = 1;
             cb->style = SIM_HUDHD_BUTTON_CANCEL;
-            cb->rect = (SIM_HudHD_Rect){ 146.0f, 166.0f, 188.0f, 18.0f };
+            cb->rect = bdsp3d
+                ? (SIM_HudHD_Rect){ 146.0f, 126.0f, 188.0f, 18.0f }
+                : (SIM_HudHD_Rect){ 146.0f, 166.0f, 188.0f, 18.0f };
             snprintf(cb->label, sizeof(cb->label), "Back");
             cb->selected = cancelSel ? 1 : 0;
             cb->enabled = 1;
@@ -2912,6 +2926,51 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
     }
 }
 
+static SIM_HudHD_Rect HdHudCardRect(u8 healthboxType)
+{
+    if (SIM_Battle3D_ModelsEnabled()) {
+        // Wave 3 BDSP parity: side-by-side horizontal doubles cards matching Switch BDSP
+        // (BUIStatusWindow_Far2/Far1 top-right, BUIStatusWindow_Near1/Near2 bottom-left).
+        switch (healthboxType) {
+        case HEALTHBOX_TYPE_PLAYER_SOLO:
+        case HEALTHBOX_TYPE_SAFARI_ZONE:
+        case HEALTHBOX_TYPE_PAL_PARK:
+            return (SIM_HudHD_Rect){ 6.0f, 146.0f, 108.0f, 30.0f };
+        case HEALTHBOX_TYPE_ENEMY_SOLO:
+            return (SIM_HudHD_Rect){ 232.0f, 10.0f, 102.0f, 22.0f };
+        case HEALTHBOX_TYPE_PLAYER_SLOT_1:
+            return (SIM_HudHD_Rect){ 6.0f, 148.0f, 94.0f, 28.0f };
+        case HEALTHBOX_TYPE_PLAYER_SLOT_2:
+            return (SIM_HudHD_Rect){ 106.0f, 148.0f, 94.0f, 28.0f };
+        case HEALTHBOX_TYPE_ENEMY_SLOT_1:
+            return (SIM_HudHD_Rect){ 144.0f, 10.0f, 92.0f, 20.0f };
+        case HEALTHBOX_TYPE_ENEMY_SLOT_2:
+            return (SIM_HudHD_Rect){ 242.0f, 10.0f, 92.0f, 20.0f };
+        default:
+            return (SIM_HudHD_Rect){ 6.0f, 146.0f, 108.0f, 30.0f };
+        }
+    }
+
+    switch (healthboxType) {
+    case HEALTHBOX_TYPE_PLAYER_SOLO:
+    case HEALTHBOX_TYPE_SAFARI_ZONE:
+    case HEALTHBOX_TYPE_PAL_PARK:
+        return (SIM_HudHD_Rect){ 8.0f, 144.0f, 110.0f, 33.0f };
+    case HEALTHBOX_TYPE_ENEMY_SOLO:
+        return (SIM_HudHD_Rect){ 234.0f, 8.0f, 100.0f, 22.0f };
+    case HEALTHBOX_TYPE_PLAYER_SLOT_1:
+        return (SIM_HudHD_Rect){ 8.0f, 118.0f, 102.0f, 29.0f };
+    case HEALTHBOX_TYPE_PLAYER_SLOT_2:
+        return (SIM_HudHD_Rect){ 8.0f, 149.0f, 102.0f, 29.0f };
+    case HEALTHBOX_TYPE_ENEMY_SLOT_1:
+        return (SIM_HudHD_Rect){ 236.0f, 6.0f, 98.0f, 21.0f };
+    case HEALTHBOX_TYPE_ENEMY_SLOT_2:
+        return (SIM_HudHD_Rect){ 236.0f, 29.0f, 98.0f, 21.0f };
+    default:
+        return (SIM_HudHD_Rect){ 8.0f, 144.0f, 110.0f, 33.0f };
+    }
+}
+
 static BOOL HdHudRectContains(SIM_HudHD_Rect r, int x, int y)
 {
     return ((float)x >= r.x && (float)x < r.x + r.w && (float)y >= r.y && (float)y < r.y + r.h) ? TRUE : FALSE;
@@ -2976,9 +3035,14 @@ static int HdHudTouchButtonIndexEx(BattleSubscreen *btlSubscreen, int x, int y,
     // - Move Select: key-guide / info pill zone to the left of Back (or bottom key bar).
     // - Action Menu: tapping Player/Enemy HP plates or bottom key-guide bar toggles Battle Status.
     if (outIsInfoToggle != NULL) {
+        u32 battleType = BattleSystem_GetBattleType(btlSubscreen->battleSys);
+        BOOL bdsp3d = SIM_Battle3D_ModelsEnabled();
         if (menu == HUD_MENU_MOVE) {
+            SIM_HudHD_Rect infoPill = (bdsp3d && (battleType & BATTLE_TYPE_DOUBLES))
+                ? (SIM_HudHD_Rect){ 204.0f, 168.0f, 58.0f, 18.0f }
+                : (SIM_HudHD_Rect){ 178.0f, 168.0f, 74.0f, 18.0f };
             if (!btlSubscreen->activeMenuData.moveData.megaEvolutionAvailable
-                && HdHudRectContains((SIM_HudHD_Rect){ 178.0f, 168.0f, 74.0f, 18.0f }, x, y)) {
+                && HdHudRectContains(infoPill, x, y)) {
                 *outIsInfoToggle = TRUE;
                 return -1;
             }
@@ -2987,14 +3051,21 @@ static int HdHudTouchButtonIndexEx(BattleSubscreen *btlSubscreen, int x, int y,
                 return -1;
             }
         } else if (menu >= 1 && menu <= 10) {
-            u32 battleType = BattleSystem_GetBattleType(btlSubscreen->battleSys);
-            SIM_HudHD_Rect playerPlate = (battleType & BATTLE_TYPE_DOUBLES)
-                ? (SIM_HudHD_Rect){ 8.0f, 118.0f, 102.0f, 60.0f }
-                : (SIM_HudHD_Rect){ 8.0f, 144.0f, 110.0f, 33.0f };
-            SIM_HudHD_Rect enemyPlate = (battleType & BATTLE_TYPE_DOUBLES)
-                ? (SIM_HudHD_Rect){ 236.0f, 6.0f, 98.0f, 44.0f }
-                : (SIM_HudHD_Rect){ 234.0f, 8.0f, 100.0f, 22.0f };
-            if (HdHudRectContains(playerPlate, x, y) || HdHudRectContains(enemyPlate, x, y)) {
+            BOOL hitCard = FALSE;
+            if (battleType & BATTLE_TYPE_DOUBLES) {
+                if (HdHudRectContains(HdHudCardRect(HEALTHBOX_TYPE_PLAYER_SLOT_1), x, y)
+                    || HdHudRectContains(HdHudCardRect(HEALTHBOX_TYPE_PLAYER_SLOT_2), x, y)
+                    || HdHudRectContains(HdHudCardRect(HEALTHBOX_TYPE_ENEMY_SLOT_1), x, y)
+                    || HdHudRectContains(HdHudCardRect(HEALTHBOX_TYPE_ENEMY_SLOT_2), x, y)) {
+                    hitCard = TRUE;
+                }
+            } else {
+                if (HdHudRectContains(HdHudCardRect(HEALTHBOX_TYPE_PLAYER_SOLO), x, y)
+                    || HdHudRectContains(HdHudCardRect(HEALTHBOX_TYPE_ENEMY_SOLO), x, y)) {
+                    hitCard = TRUE;
+                }
+            }
+            if (hitCard) {
                 *outIsInfoToggle = TRUE;
                 return -1;
             }
@@ -3033,28 +3104,6 @@ static int HdHudMapStatus(const HealthBox *hb, Pokemon *mon)
         return SIM_HUDHD_STATUS_PAR;
     default:
         return SIM_HUDHD_STATUS_NONE;
-    }
-}
-
-static SIM_HudHD_Rect HdHudCardRect(u8 healthboxType)
-{
-    switch (healthboxType) {
-    case HEALTHBOX_TYPE_PLAYER_SOLO:
-    case HEALTHBOX_TYPE_SAFARI_ZONE:
-    case HEALTHBOX_TYPE_PAL_PARK:
-        return (SIM_HudHD_Rect){ 8.0f, 144.0f, 110.0f, 33.0f };
-    case HEALTHBOX_TYPE_ENEMY_SOLO:
-        return (SIM_HudHD_Rect){ 234.0f, 8.0f, 100.0f, 22.0f };
-    case HEALTHBOX_TYPE_PLAYER_SLOT_1:
-        return (SIM_HudHD_Rect){ 8.0f, 118.0f, 102.0f, 29.0f };
-    case HEALTHBOX_TYPE_PLAYER_SLOT_2:
-        return (SIM_HudHD_Rect){ 8.0f, 149.0f, 102.0f, 29.0f };
-    case HEALTHBOX_TYPE_ENEMY_SLOT_1:
-        return (SIM_HudHD_Rect){ 236.0f, 6.0f, 98.0f, 21.0f };
-    case HEALTHBOX_TYPE_ENEMY_SLOT_2:
-        return (SIM_HudHD_Rect){ 236.0f, 29.0f, 98.0f, 21.0f };
-    default:
-        return (SIM_HudHD_Rect){ 8.0f, 144.0f, 110.0f, 33.0f };
     }
 }
 
@@ -3145,7 +3194,8 @@ static void HdHudFillCard(BattleSystem *battleSys, const HealthBox *hb, SIM_HudH
     }
     card->showHpNumbers = isPlayer ? 1 : 0;
 
-    if (hb->type == HEALTHBOX_TYPE_PLAYER_SOLO && hb->level < MAX_POKEMON_LEVEL && hb->maxExp > 0) {
+    if ((SIM_Battle3D_ModelsEnabled() ? isPlayer : (hb->type == HEALTHBOX_TYPE_PLAYER_SOLO))
+        && hb->level < MAX_POKEMON_LEVEL && hb->maxExp > 0) {
         float animExp;
         if (hb->expTemp != (-0x7fffffff - 1) && hb->expTemp > 0) {
             animExp = (hb->maxExp < 64) ? ((float)hb->expTemp / 256.0f) : (float)hb->expTemp;
@@ -3376,16 +3426,28 @@ void BattleHud_SyncFrame(BattleSystem *battleSys)
     if (battleType & (BATTLE_TYPE_SAFARI | BATTLE_TYPE_PAL_PARK)) {
         anyPlayerCard = FALSE;
     }
-    HdHudFillPartyStrip(battleSys, BATTLER_PLAYER_1,
-        (battleType & BATTLE_TYPE_DOUBLES)
-            ? (SIM_HudHD_Rect){ 8.0f, 180.0f, 102.0f, 10.0f }
-            : (SIM_HudHD_Rect){ 8.0f, 179.0f, 110.0f, 10.0f },
-        anyPlayerCard, &frame.partyStrips[0]);
-    HdHudFillPartyStrip(battleSys, BATTLER_ENEMY_1,
-        (battleType & BATTLE_TYPE_DOUBLES)
-            ? (SIM_HudHD_Rect){ 236.0f, 52.0f, 98.0f, 10.0f }
-            : (SIM_HudHD_Rect){ 234.0f, 32.0f, 100.0f, 11.0f },
-        anyEnemyCard && (battleType & BATTLE_TYPE_TRAINER), &frame.partyStrips[1]);
+    if (SIM_Battle3D_ModelsEnabled()) {
+        // Wave 3 BDSP parity: player 6-ball bar tucked directly BELOW the left half
+        // of the left player card; enemy bar tucked directly ABOVE the right half of
+        // the enemy card(s), matching BDSP Switch HUD.
+        HdHudFillPartyStrip(battleSys, BATTLER_PLAYER_1,
+            (SIM_HudHD_Rect){ 8.0f, 175.5f, 56.0f, 8.5f },
+            anyPlayerCard, &frame.partyStrips[0]);
+        HdHudFillPartyStrip(battleSys, BATTLER_ENEMY_1,
+            (SIM_HudHD_Rect){ 280.0f, 2.0f, 54.0f, 8.5f },
+            anyEnemyCard && (battleType & BATTLE_TYPE_TRAINER), &frame.partyStrips[1]);
+    } else {
+        HdHudFillPartyStrip(battleSys, BATTLER_PLAYER_1,
+            (battleType & BATTLE_TYPE_DOUBLES)
+                ? (SIM_HudHD_Rect){ 8.0f, 180.0f, 102.0f, 10.0f }
+                : (SIM_HudHD_Rect){ 8.0f, 179.0f, 110.0f, 10.0f },
+            anyPlayerCard, &frame.partyStrips[0]);
+        HdHudFillPartyStrip(battleSys, BATTLER_ENEMY_1,
+            (battleType & BATTLE_TYPE_DOUBLES)
+                ? (SIM_HudHD_Rect){ 236.0f, 52.0f, 98.0f, 10.0f }
+                : (SIM_HudHD_Rect){ 234.0f, 32.0f, 100.0f, 11.0f },
+            anyEnemyCard && (battleType & BATTLE_TYPE_TRAINER), &frame.partyStrips[1]);
+    }
 
     if (sHud.activeSubscreen != NULL) {
         HdHudPopulateButtonsAndMoves(sHud.activeSubscreen, &frame, btnTouchIdx, moveTouchIdx);
