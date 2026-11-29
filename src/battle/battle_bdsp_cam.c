@@ -1,4 +1,5 @@
 #include "battle/battle_bdsp_cam.h"
+#include "battle/battle_bdsp_seq.h"
 
 #include <ctype.h>
 #include <math.h>
@@ -123,6 +124,7 @@ typedef struct BdspCamState {
     BOOL specialAwaitHit;
     float specialHoldTime;
     BOOL hasLastPose;
+    BOOL wasSeqCam;
     BdspCamPose lastPose;
     BdspCamPose blendFrom;
     float blendTime;
@@ -1154,7 +1156,7 @@ static void SampleDoublesSpecial2ShotPose(const float atkPos[2], const float def
 
 BOOL BattleBdspCam_IsCloseUpActive(void)
 {
-    return (sCam.mode == CAM_MODE_SPECIAL_2SHOT || sCam.mode == CAM_MODE_FAINT) ? TRUE : FALSE;
+    return (sCam.mode == CAM_MODE_SPECIAL_2SHOT || sCam.mode == CAM_MODE_FAINT || BattleBdspSeq_HasActiveCamera()) ? TRUE : FALSE;
 }
 
 static void MaybeDumpCamera(const BdspCamPose *pose)
@@ -1256,8 +1258,21 @@ void BattleBdspCam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
         sCam.pendingFaint = FALSE;
         sCam.pendingHit = FALSE;
         sCam.pendingAttack = FALSE;
+        sCam.wasSeqCam = FALSE;
         sCam.faintIsPlayer = IsPlayerBattler(battleSys, sCam.pendingFaintBattler);
         TransitionToMode(CAM_MODE_FAINT, CAM_CLIP_FAINT_CUT, 0.18f);
+    } else if (BattleBdspSeq_HasActiveCamera()) {
+        // Active BDSP ewNNN sequence owns attack/hit framing; clear superseded triggers so
+        // exiting the sequence returns cleanly to HOME idle instead of playing a stale clip.
+        sCam.pendingAttack = FALSE;
+        sCam.pendingHit = FALSE;
+        if (sCam.mode != CAM_MODE_IDLE) {
+            sCam.mode = CAM_MODE_IDLE;
+            sCam.activeClip = CAM_CLIP_WAIT_IDLE_0;
+            sCam.clipTime = 0.0f;
+            sCam.blendDur = 0.0f;
+            sCam.blendTime = 0.0f;
+        }
     } else if (sCam.pendingHit) {
         BOOL defIsPlayer = IsPlayerBattler(battleSys, sCam.pendingDefender);
         BOOL matchesSpecialDef = sCam.specialIsDoubles
@@ -1486,6 +1501,48 @@ void BattleBdspCam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
         outPose = rawPose;
     }
 
+    // Wave 6: Let active BDSP ewNNN sequence drive camera + shake cleanly when present
+    // (preserving CAM_MODE_FAINT priority and CAM_MODE_SPECIAL_2SHOT fallback when absent).
+    {
+        float seqEye[3], seqTrg[3], seqFov = 36.0f, seqShake[3] = { 0.0f, 0.0f, 0.0f };
+        if (sCam.mode != CAM_MODE_FAINT && BattleBdspSeq_SampleCamera(seqEye, seqTrg, &seqFov, seqShake)) {
+            outPose.eye[0] = seqEye[0];
+            outPose.eye[1] = seqEye[1];
+            outPose.eye[2] = seqEye[2];
+            outPose.target[0] = seqTrg[0];
+            outPose.target[1] = seqTrg[1];
+            outPose.target[2] = seqTrg[2];
+            outPose.fov = seqFov;
+            sCam.wasSeqCam = TRUE;
+        } else {
+            if (sCam.wasSeqCam) {
+                sCam.wasSeqCam = FALSE;
+                TransitionToMode(CAM_MODE_IDLE, CAM_CLIP_WAIT_IDLE_0, 0.18f);
+                sCam.idleCycleIdx = 0;
+                sCam.idlePassDir = 1;
+            }
+            BattleBdspSeq_SampleShake(seqShake);
+        }
+
+        if (seqShake[0] != 0.0f || seqShake[1] != 0.0f || seqShake[2] != 0.0f) {
+            float ox = outPose.eye[0] - outPose.target[0];
+            float oz = outPose.eye[2] - outPose.target[2];
+            float rx = oz;
+            float rz = -ox;
+            float rlen = sqrtf(rx * rx + rz * rz);
+            if (rlen > 0.0001f) {
+                rx /= rlen;
+                rz /= rlen;
+                outPose.eye[0] += rx * seqShake[0];
+                outPose.eye[2] += rz * seqShake[0];
+                outPose.target[0] += rx * seqShake[0];
+                outPose.target[2] += rz * seqShake[0];
+            }
+            outPose.eye[1] += seqShake[1];
+            outPose.target[1] += seqShake[1];
+        }
+    }
+
     // Preserve any active battle impact shake from BattleStageCamera.
     BattleStageCamera_GetBdspDeltas(&dummyYaw, &dummyPitch, &dummyDist, &dummyFov, &shakeX, &shakeY, &dummyIdle);
     if (shakeX != 0.0f || shakeY != 0.0f) {
@@ -1508,7 +1565,21 @@ void BattleBdspCam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
         outPose.target[1] += sy;
     }
 
-    ClampPose(&outPose);
+    if (sCam.wasSeqCam) {
+        // Respect BDSP sequence safe arena clearance (r <= 8.80m, y >= 0.45m)
+        float r = sqrtf(outPose.eye[0] * outPose.eye[0] + outPose.eye[2] * outPose.eye[2]);
+        if (r > 8.80f && r > 0.001f) {
+            float sc = 8.80f / r;
+            outPose.eye[0] *= sc;
+            outPose.eye[2] *= sc;
+        }
+        if (outPose.eye[1] < 0.45f) {
+            outPose.eye[1] = 0.45f;
+        }
+        outPose.fov = Clampf(outPose.fov, BDSP_CAM_MIN_FOV, BDSP_CAM_MAX_FOV);
+    } else {
+        ClampPose(&outPose);
+    }
 
     frame->camEye[0] = outPose.eye[0];
     frame->camEye[1] = outPose.eye[1];

@@ -14,4 +14,11 @@ BOOL BattleBdspSeq_SampleCamera(float outEye[3], float outTarget[3], float *outF
 // Returns bitmask of HP cards to HIDE during active move sequence (0 = show all normally; bit i hides card i).
 int BattleBdspSeq_GetHudHideMask(void);
 
+// Helper queries for battle_bdsp_cam.c / battle_bdsp_vfx.c / battle_stage.c
+BOOL BattleBdspSeq_HasActiveCamera(void);
+void BattleBdspSeq_SampleShake(float outShake[3]);
+BOOL BattleBdspSeq_SampleShaderTint(int battler, float outColor[3], float *outAmount);
+void BattleBdspSeq_NotifyFaint(int battler);
+float BattleBdspSeq_GetDefenderCutTime(u16 moveId);
+
 #endif // POKEPLATINUM_BATTLE_BDSP_SEQ_H

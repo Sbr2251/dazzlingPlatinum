@@ -15,6 +15,7 @@
 #include "generated/pokemon_types.h"
 
 #include "battle/battle_bdsp_capture.h"
+#include "battle/battle_bdsp_seq.h"
 #include "battle/battle_context.h"
 #include "battle/battle_lib.h"
 #include "battle/battle_system.h"
@@ -543,12 +544,15 @@ static void ProcessAttack(BattleSystem *battleSys, const SIM_Battle3DFrame *fram
                  0.40f, 0.42f, src, dst, color, 1.18f);
     } else if (pa->moveClass == CLASS_SPECIAL) {
         // Special moves (Flamethrower, Ice Beam, Hydro Pump, Thunderbolt):
-        // timed to BDSP ew053 2-shot choreography: muzzle charge & roaring jet in Shot 1 (0.15..1.05s),
-        // torrent engulfing defender + fiery shockwave + elemental hit tint in Shot 2 (1.05..2.20s).
+        // align projectile + impact burst with BDSP sequence defender cut time when available,
+        // falling back cleanly to the tuned 2-shot timings (1.05s cut / 1.90s torrent).
+        float seqCut = BattleBdspSeq_GetDefenderCutTime(pa->move);
+        float impactDelay = (seqCut > 0.35f && seqCut < 2.20f) ? seqCut : 1.05f;
+        float projDur = (seqCut > 0.35f && seqCut < 2.20f) ? (seqCut + 0.90f) : 1.90f;
         SpawnVfx(SIM_BATTLE3D_VFX_PROJECTILE, moveType, defender, -1, 0.0f,
-                 0.12f, 1.90f, src, dst, color, 1.15f);
+                 0.12f, projDur, src, dst, color, 1.15f);
         SpawnVfx(SIM_BATTLE3D_VFX_IMPACT, moveType, defender, -1, 0.0f,
-                 1.05f, 0.90f, src, dst, color, 1.25f);
+                 impactDelay, 0.90f, src, dst, color, 1.25f);
     } else {
         // CLASS_STATUS: rising aura rings on self/ally recipient or falling rings on opponent.
         BOOL sameSide = (defB->isPlayer == atkB->isPlayer);
@@ -916,6 +920,19 @@ void BattleBdspVfx_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
                     b->hitTintAmount = amt;
                 }
                 bs->hitTintTime += BDSP_VFX_DT;
+            }
+        }
+
+        // Wave 6: Respect active BDSP ewNNN sequence PokemonShaderCol tint cues cleanly.
+        {
+            float seqTintCol[3];
+            float seqTintAmt = 0.0f;
+            if (BattleBdspSeq_SampleShaderTint(i, seqTintCol, &seqTintAmt)
+                && seqTintAmt > b->hitTintAmount) {
+                b->hitTintColor[0] = seqTintCol[0];
+                b->hitTintColor[1] = seqTintCol[1];
+                b->hitTintColor[2] = seqTintCol[2];
+                b->hitTintAmount = seqTintAmt;
             }
         }
 
