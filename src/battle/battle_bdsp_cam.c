@@ -242,13 +242,16 @@ static void ApplySinglesHomeAndIdlePoses(void)
     int id;
     BdspCamClip *c;
 
-    sBank.home.eye[0] = -2.62f;
-    sBank.home.eye[1] = 1.75f;
-    sBank.home.eye[2] = 5.95f;
-    sBank.home.target[0] = 0.52f;
-    sBank.home.target[1] = 1.00f;
-    sBank.home.target[2] = -0.62f;
-    sBank.home.fov = 34.0f;
+    // Slightly wider right-shoulder framing (r=7.18m <= 8.75m) matching Switch ref_switch_infernape_garchomp.png:
+    // frames player Pokemon & flame cleanly on left, enemy centered-right, and standing opponent trainer
+    // completely unobstructed on open floor to the enemy's right.
+    sBank.home.eye[0] = -3.15f;
+    sBank.home.eye[1] = 1.78f;
+    sBank.home.eye[2] = 6.45f;
+    sBank.home.target[0] = 0.74f;
+    sBank.home.target[1] = 0.98f;
+    sBank.home.target[2] = -0.58f;
+    sBank.home.fov = 34.5f;
 
     for (id = CAM_CLIP_WAIT_IDLE_0; id <= CAM_CLIP_WAIT_IDLE_2; id++) {
         c = &sBank.clips[id];
@@ -256,9 +259,29 @@ static void ApplySinglesHomeAndIdlePoses(void)
         c->loaded = TRUE;
         c->loop = TRUE;
         c->duration = 10.0f;
-        SetKey(c, 0,  0.00f, -2.72f, 1.74f, 5.89f, 0.54f, 0.99f, -0.64f, 33.8f);
-        SetKey(c, 1,  5.00f, -2.52f, 1.77f, 6.01f, 0.50f, 1.01f, -0.60f, 34.2f);
-        SetKey(c, 2, 10.00f, -2.72f, 1.74f, 5.89f, 0.54f, 0.99f, -0.64f, 33.8f);
+        SetKey(c, 0,  0.00f, -3.24f, 1.77f, 6.39f, 0.76f, 0.97f, -0.60f, 34.3f);
+        SetKey(c, 1,  5.00f, -3.06f, 1.80f, 6.51f, 0.72f, 0.99f, -0.56f, 34.7f);
+        SetKey(c, 2, 10.00f, -3.24f, 1.77f, 6.39f, 0.76f, 0.97f, -0.60f, 34.3f);
+    }
+
+    // Align Singles intro/throw/attack/hit clip terminal return keys onto sBank.home (Opus P1-4: zero bounce!).
+    static const int kReturnClips[] = {
+        CAM_CLIP_INTRO_WILD, CAM_CLIP_THROW_CUT,
+        CAM_CLIP_ATTACK_PLAYER, CAM_CLIP_ATTACK_ENEMY,
+        CAM_CLIP_HIT_PLAYER, CAM_CLIP_HIT_ENEMY
+    };
+    for (int i = 0; i < (int)(sizeof(kReturnClips) / sizeof(kReturnClips[0])); i++) {
+        c = &sBank.clips[kReturnClips[i]];
+        if (c->loaded && c->numKeys >= 2) {
+            BdspCamKey *last = &c->keys[c->numKeys - 1];
+            last->eye[0] = sBank.home.eye[0];
+            last->eye[1] = sBank.home.eye[1];
+            last->eye[2] = sBank.home.eye[2];
+            last->target[0] = sBank.home.target[0];
+            last->target[1] = sBank.home.target[1];
+            last->target[2] = sBank.home.target[2];
+            last->fov = sBank.home.fov;
+        }
     }
 }
 
@@ -268,7 +291,6 @@ static void PopulateFallbackBank(void)
     BdspCamClip *c;
 
     memset(&sBank.clips, 0, sizeof(sBank.clips));
-    ApplySinglesHomeAndIdlePoses();
 
     // intro_wild (ee300 fallback: low-angle wild cry reveal -> wide HOME, r <= 8.80m)
     c = &sBank.clips[CAM_CLIP_INTRO_WILD];
