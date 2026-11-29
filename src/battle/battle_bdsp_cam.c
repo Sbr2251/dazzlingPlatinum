@@ -10,6 +10,7 @@
 #include "constants/moves.h"
 #include "move_table.h"
 
+#include "battle/battle_context.h"
 #include "battle/battle_hud.h"
 #include "battle/battle_system.h"
 
@@ -113,6 +114,11 @@ typedef struct BdspCamState {
     int pendingFaintBattler;
     BOOL faintIsPlayer;
     BOOL specialAtkIsPlayer;
+    BOOL specialIsDoubles;
+    int specialAttacker;
+    int specialDefender;
+    float specialAtkPos[2];
+    float specialDefPos[2];
     BOOL specialAwaitHit;
     float specialHoldTime;
     BOOL hasLastPose;
@@ -945,9 +951,39 @@ void BattleBdspCam_NotifyFaint(int battler)
     sCam.pendingAttack = FALSE;
 }
 
+// Wave 4 BDSP Doubles elevated diagonal HOME camera (matches ref_bdsp_doubles.jpg):
+// frames all 4 battlers + both standing opponent trainers with generous meadow breathing room
+// and zero overlap with bottom-left/top-right HP cards or right-hand action buttons.
+static void GetDoublesHomePose(BdspCamPose *out)
+{
+    out->eye[0] = -3.75f;
+    out->eye[1] = 3.15f;
+    out->eye[2] = 7.85f;
+    out->target[0] = 0.50f;
+    out->target[1] = 0.62f;
+    out->target[2] = -0.35f;
+    out->fov = 34.5f;
+}
+
+static void SampleDoublesIdlePose(float t, BdspCamPose *out)
+{
+    float phase = t * (2.0f * 3.14159265f / 10.0f);
+    float s = sinf(phase);
+    float c = cosf(phase);
+
+    GetDoublesHomePose(out);
+    out->eye[0] += 0.16f * s;
+    out->eye[1] += 0.04f * c;
+    out->eye[2] += 0.10f * c;
+    out->target[0] -= 0.04f * s;
+    out->target[1] += 0.015f * c;
+    out->target[2] += 0.03f * s;
+    out->fov += 0.25f * s;
+}
+
 // Trainer-safe establishing intro sweep into home framing (avoids zooming onto an empty
 // wild-mon spot before the opposing trainer sends out their Pokemon).
-static void SampleTrainerIntroPose(float t, BdspCamPose *out)
+static void SampleTrainerIntroPose(float t, const BdspCamPose *homePose, BdspCamPose *out)
 {
     BdspCamPose pStart;
     float u = Clampf(t / 2.40f, 0.0f, 1.0f);
@@ -960,7 +996,7 @@ static void SampleTrainerIntroPose(float t, BdspCamPose *out)
     pStart.target[2] = -1.60f;
     pStart.fov = 35.0f;
 
-    LerpPose(&pStart, &sBank.home, u, out);
+    LerpPose(&pStart, homePose, u, out);
 }
 
 // Mirror enemy-anchored faint pose onto the player battler (-2.15, 0, 2.25) when player faints.
@@ -1053,6 +1089,70 @@ static void SampleSpecial2ShotPose(BOOL atkIsPlayer, float t, BdspCamPose *out)
     }
 }
 
+static void SampleDoublesSpecial2ShotPose(const float atkPos[2], const float defPos[2], float t, BdspCamPose *out)
+{
+    BdspCamPose p0, p1;
+    float dx = defPos[0] - atkPos[0];
+    float dz = defPos[1] - atkPos[1];
+    float len = sqrtf(dx * dx + dz * dz);
+    float fwdX, fwdZ;
+    float rightX, rightZ;
+
+    if (len > 0.05f) {
+        fwdX = dx / len;
+        fwdZ = dz / len;
+    } else {
+        fwdX = 0.7071f;
+        fwdZ = -0.7071f;
+    }
+    // Right-handed Y-up: right = cross(fwd, up) = (-fwdZ, 0, fwdX)
+    rightX = -fwdZ;
+    rightZ = fwdX;
+
+    if (t < BDSP_SPECIAL_SHOT1_DUR) {
+        float u = Clampf(t / BDSP_SPECIAL_SHOT1_DUR, 0.0f, 1.0f);
+        p0.eye[0] = atkPos[0] + fwdX * 1.10f + rightX * 3.45f;
+        p0.eye[1] = 1.78f;
+        p0.eye[2] = atkPos[1] + fwdZ * 1.10f + rightZ * 3.45f;
+        p0.target[0] = atkPos[0] + fwdX * 1.20f + rightX * 0.06f;
+        p0.target[1] = 1.18f;
+        p0.target[2] = atkPos[1] + fwdZ * 1.20f + rightZ * 0.06f;
+        p0.fov = 38.0f;
+
+        p1.eye[0] = atkPos[0] + fwdX * 1.45f + rightX * 3.38f;
+        p1.eye[1] = 1.74f;
+        p1.eye[2] = atkPos[1] + fwdZ * 1.45f + rightZ * 3.38f;
+        p1.target[0] = atkPos[0] + fwdX * 1.56f + rightX * 0.05f;
+        p1.target[1] = 1.14f;
+        p1.target[2] = atkPos[1] + fwdZ * 1.56f + rightZ * 0.05f;
+        p1.fov = 38.8f;
+        LerpPose(&p0, &p1, u, out);
+    } else {
+        float u = Clampf((t - BDSP_SPECIAL_SHOT1_DUR) / (BDSP_SPECIAL_TOTAL_DUR - BDSP_SPECIAL_SHOT1_DUR), 0.0f, 1.0f);
+        p0.eye[0] = defPos[0] - fwdX * 4.75f + rightX * 0.85f;
+        p0.eye[1] = 1.72f;
+        p0.eye[2] = defPos[1] - fwdZ * 4.75f + rightZ * 0.85f;
+        p0.target[0] = defPos[0] - fwdX * 0.55f - rightX * 0.08f;
+        p0.target[1] = 0.94f;
+        p0.target[2] = defPos[1] - fwdZ * 0.55f - rightZ * 0.08f;
+        p0.fov = 36.5f;
+
+        p1.eye[0] = defPos[0] - fwdX * 5.25f + rightX * 0.75f;
+        p1.eye[1] = 1.78f;
+        p1.eye[2] = defPos[1] - fwdZ * 5.25f + rightZ * 0.75f;
+        p1.target[0] = defPos[0] - fwdX * 0.45f - rightX * 0.08f;
+        p1.target[1] = 0.98f;
+        p1.target[2] = defPos[1] - fwdZ * 0.45f - rightZ * 0.08f;
+        p1.fov = 37.5f;
+        LerpPose(&p0, &p1, u, out);
+    }
+}
+
+BOOL BattleBdspCam_IsCloseUpActive(void)
+{
+    return (sCam.mode == CAM_MODE_SPECIAL_2SHOT || sCam.mode == CAM_MODE_FAINT) ? TRUE : FALSE;
+}
+
 static void MaybeDumpCamera(const BdspCamPose *pose)
 {
 #ifdef SDK_PORT
@@ -1088,6 +1188,8 @@ void BattleBdspCam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
 {
     BdspCamPose rawPose;
     BdspCamPose outPose;
+    BdspCamPose activeHome;
+    BOOL isDoubles;
     BOOL playerVisible = FALSE;
     BOOL anyVisible = FALSE;
     BOOL menuVisible;
@@ -1110,6 +1212,12 @@ void BattleBdspCam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
     }
 
     EnsureCameraBankLoaded();
+    isDoubles = ((BattleSystem_GetBattleType(battleSys) & BATTLE_TYPE_DOUBLES) != 0) ? TRUE : FALSE;
+    if (isDoubles) {
+        GetDoublesHomePose(&activeHome);
+    } else {
+        activeHome = sBank.home;
+    }
 
     // Respect BattleStage suppression during legacy DS move animations (alpha <= 0.5f).
     if (frame->alpha <= 0.5f) {
@@ -1148,9 +1256,12 @@ void BattleBdspCam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
         TransitionToMode(CAM_MODE_FAINT, CAM_CLIP_FAINT_CUT, 0.18f);
     } else if (sCam.pendingHit) {
         BOOL defIsPlayer = IsPlayerBattler(battleSys, sCam.pendingDefender);
+        BOOL matchesSpecialDef = sCam.specialIsDoubles
+            ? (sCam.pendingDefender == sCam.specialDefender)
+            : (defIsPlayer != sCam.specialAtkIsPlayer);
         sCam.pendingHit = FALSE;
         sCam.pendingAttack = FALSE;
-        if (sCam.mode == CAM_MODE_SPECIAL_2SHOT && defIsPlayer != sCam.specialAtkIsPlayer) {
+        if (sCam.mode == CAM_MODE_SPECIAL_2SHOT && matchesSpecialDef) {
             // Matching defender hit: Shot 2 already frames the defender (clear await-hit hold cleanly).
             sCam.specialAwaitHit = FALSE;
             if (sCam.clipTime < BDSP_SPECIAL_SHOT1_DUR) {
@@ -1160,15 +1271,41 @@ void BattleBdspCam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
             TransitionToMode(CAM_MODE_HIT, defIsPlayer ? CAM_CLIP_HIT_PLAYER : CAM_CLIP_HIT_ENEMY, 0.35f);
         }
     } else if (sCam.pendingAttack) {
-        BOOL atkIsPlayer = IsPlayerBattler(battleSys, sCam.pendingAttacker);
-        BOOL isDoubles = (BattleSystem_GetBattleType(battleSys) & BATTLE_TYPE_DOUBLES) != 0;
+        int atk = sCam.pendingAttacker;
+        BOOL atkIsPlayer = IsPlayerBattler(battleSys, atk);
         u16 move = sCam.pendingMove;
         sCam.pendingAttack = FALSE;
-        if (!isDoubles && IsSpecial2ShotEligible(move)) {
-            sCam.specialAtkIsPlayer = atkIsPlayer;
-            sCam.specialAwaitHit = TRUE;
-            sCam.specialHoldTime = 0.0f;
-            TransitionToMode(CAM_MODE_SPECIAL_2SHOT, CAM_CLIP_ATTACK_PLAYER, 0.0f);
+        if (IsSpecial2ShotEligible(move)) {
+            if (!isDoubles) {
+                sCam.specialAtkIsPlayer = atkIsPlayer;
+                sCam.specialIsDoubles = FALSE;
+                sCam.specialAttacker = atk;
+                sCam.specialDefender = -1;
+                sCam.specialAwaitHit = TRUE;
+                sCam.specialHoldTime = 0.0f;
+                TransitionToMode(CAM_MODE_SPECIAL_2SHOT, CAM_CLIP_ATTACK_PLAYER, 0.0f);
+            } else {
+                BattleContext *ctx = BattleSystem_GetBattleContext(battleSys);
+                int def = (ctx != NULL) ? (int)ctx->defender : -1;
+                if (atk >= 0 && atk < SIM_BATTLE3D_MAX_BATTLERS
+                    && def >= 0 && def < SIM_BATTLE3D_MAX_BATTLERS
+                    && atk != def
+                    && frame->battlers[atk].visible && frame->battlers[def].visible) {
+                    sCam.specialAtkIsPlayer = atkIsPlayer;
+                    sCam.specialIsDoubles = TRUE;
+                    sCam.specialAttacker = atk;
+                    sCam.specialDefender = def;
+                    sCam.specialAtkPos[0] = frame->battlers[atk].worldX;
+                    sCam.specialAtkPos[1] = frame->battlers[atk].worldZ;
+                    sCam.specialDefPos[0] = frame->battlers[def].worldX;
+                    sCam.specialDefPos[1] = frame->battlers[def].worldZ;
+                    sCam.specialAwaitHit = TRUE;
+                    sCam.specialHoldTime = 0.0f;
+                    TransitionToMode(CAM_MODE_SPECIAL_2SHOT, CAM_CLIP_ATTACK_PLAYER, 0.0f);
+                } else {
+                    TransitionToMode(CAM_MODE_ATTACK, atkIsPlayer ? CAM_CLIP_ATTACK_PLAYER : CAM_CLIP_ATTACK_ENEMY, 0.45f);
+                }
+            }
         } else {
             TransitionToMode(CAM_MODE_ATTACK, atkIsPlayer ? CAM_CLIP_ATTACK_PLAYER : CAM_CLIP_ATTACK_ENEMY, 0.45f);
         }
@@ -1197,7 +1334,7 @@ void BattleBdspCam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
     case CAM_MODE_INTRO: {
         float introDur;
         if (sCam.isTrainerBattle) {
-            SampleTrainerIntroPose(sCam.clipTime, &rawPose);
+            SampleTrainerIntroPose(sCam.clipTime, &activeHome, &rawPose);
             introDur = 2.40f;
         } else {
             const BdspCamClip *c = &sBank.clips[CAM_CLIP_INTRO_WILD];
@@ -1220,6 +1357,12 @@ void BattleBdspCam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
     case CAM_MODE_THROW: {
         const BdspCamClip *c = &sBank.clips[CAM_CLIP_THROW_CUT];
         SampleClip(CAM_CLIP_THROW_CUT, sCam.clipTime, &rawPose);
+        if (isDoubles && c->duration > 0.85f && sCam.clipTime > 0.75f) {
+            float uHome = Clampf((sCam.clipTime - 0.75f) / (c->duration - 0.75f), 0.0f, 1.0f);
+            BdspCamPose blended;
+            LerpPose(&rawPose, &activeHome, uHome, &blended);
+            rawPose = blended;
+        }
         sCam.clipTime += BDSP_CAM_DT;
         if (sCam.clipTime >= c->duration) {
             TransitionToMode(CAM_MODE_IDLE, CAM_CLIP_WAIT_IDLE_0, 0.55f);
@@ -1264,7 +1407,11 @@ void BattleBdspCam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
     }
 
     case CAM_MODE_SPECIAL_2SHOT: {
-        SampleSpecial2ShotPose(sCam.specialAtkIsPlayer, sCam.clipTime, &rawPose);
+        if (sCam.specialIsDoubles) {
+            SampleDoublesSpecial2ShotPose(sCam.specialAtkPos, sCam.specialDefPos, sCam.clipTime, &rawPose);
+        } else {
+            SampleSpecial2ShotPose(sCam.specialAtkIsPlayer, sCam.clipTime, &rawPose);
+        }
         if (sCam.clipTime < BDSP_SPECIAL_TOTAL_DUR) {
             sCam.clipTime += BDSP_CAM_DT;
         } else if (sCam.specialAwaitHit && sCam.specialHoldTime < BDSP_SPECIAL_HOLD_MAX) {
@@ -1280,7 +1427,7 @@ void BattleBdspCam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
     }
 
     case CAM_MODE_RETURN_HOME: {
-        rawPose = sBank.home;
+        rawPose = activeHome;
         sCam.clipTime += BDSP_CAM_DT;
         if (sCam.clipTime >= sCam.blendDur) {
             int nextIdle = CAM_CLIP_WAIT_IDLE_0 + (sCam.idleCycleIdx % 3);
@@ -1291,28 +1438,36 @@ void BattleBdspCam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
 
     case CAM_MODE_IDLE:
     default: {
-        int clipId = CAM_CLIP_WAIT_IDLE_0 + (sCam.idleCycleIdx % 3);
-        const BdspCamClip *c = &sBank.clips[clipId];
-        float dur = (c->duration > 0.5f) ? c->duration : 5.0f;
-        float sampleT = (sCam.idlePassDir > 0) ? sCam.clipTime : (dur - sCam.clipTime);
+        if (isDoubles) {
+            sCam.activeClip = CAM_CLIP_WAIT_IDLE_0;
+            SampleDoublesIdlePose(sCam.clipTime, &rawPose);
+            sCam.clipTime += BDSP_CAM_DT;
+            if (sCam.clipTime >= 3600.0f) {
+                sCam.clipTime -= 3600.0f;
+            }
+        } else {
+            int clipId = CAM_CLIP_WAIT_IDLE_0 + (sCam.idleCycleIdx % 3);
+            const BdspCamClip *c = &sBank.clips[clipId];
+            float dur = (c->duration > 0.5f) ? c->duration : 5.0f;
+            float sampleT = (sCam.idlePassDir > 0) ? sCam.clipTime : (dur - sCam.clipTime);
 
-        sCam.activeClip = clipId;
-        SampleClip(clipId, sampleT, &rawPose);
-        sCam.clipTime += BDSP_CAM_DT;
+            sCam.activeClip = clipId;
+            SampleClip(clipId, sampleT, &rawPose);
+            sCam.clipTime += BDSP_CAM_DT;
 
-        if (sCam.clipTime >= dur) {
-            sCam.clipTime = 0.0f;
-            sCam.idlePassDir = (sCam.idlePassDir > 0) ? -1 : 1;
+            if (sCam.clipTime >= dur) {
+                sCam.clipTime = 0.0f;
+                sCam.idlePassDir = (sCam.idlePassDir > 0) ? -1 : 1;
+            }
         }
         break;
     }
     }
 
-    // In doubles, keep attack/hit closeups slightly wider toward home so both slots remain framed.
-    if ((BattleSystem_GetBattleType(battleSys) & BATTLE_TYPE_DOUBLES) != 0
-        && (sCam.mode == CAM_MODE_ATTACK || sCam.mode == CAM_MODE_HIT)) {
+    // In doubles, keep attack/hit closeups slightly wider toward Doubles HOME so all 4 slots stay framed.
+    if (isDoubles && (sCam.mode == CAM_MODE_ATTACK || sCam.mode == CAM_MODE_HIT)) {
         BdspCamPose widened;
-        LerpPose(&rawPose, &sBank.home, 0.35f, &widened);
+        LerpPose(&rawPose, &activeHome, 0.55f, &widened);
         rawPose = widened;
     }
 

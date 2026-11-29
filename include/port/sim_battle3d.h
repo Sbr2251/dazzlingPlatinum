@@ -97,7 +97,7 @@ typedef struct SIM_Battle3DFrame {
         float attachOffset[3];
         int trainerId;
         int ballVariant;
-    } actors[4];
+    } actors[6];
     struct SIM_Battle3DBurst {
         int active;
         float worldX;

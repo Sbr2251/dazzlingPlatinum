@@ -25,16 +25,29 @@
 #define BDSP_TRAINER_SETTLE_X           68
 #define BDSP_TRAINER_THROW_X            60
 
-#define BDSP_OPP_HOME_X                 4.00f
+#define BDSP_OPP_HOME_X                 4.30f
 #define BDSP_OPP_HOME_Y                 0.0f
-#define BDSP_OPP_HOME_Z                 (-3.75f)
+#define BDSP_OPP_HOME_Z                 (-3.65f)
+#define BDSP_OPP_DOUBLES_CENTER_X       2.90f
+#define BDSP_OPP_DOUBLES_CENTER_Z       (-3.50f)
+#define BDSP_OPP_DOUBLES_1_X            1.80f
+#define BDSP_OPP_DOUBLES_1_Z            (-3.90f)
+#define BDSP_OPP_DOUBLES_2_X            4.15f
+#define BDSP_OPP_DOUBLES_2_Z            (-2.85f)
 #define BDSP_OPP_SCALE                  1.32f
 #define BDSP_OPP_SETTLE_X               192
 #define BDSP_OPP_THROW_START_X          197
+#define BDSP_OPP_SLOT1_SETTLE_X         216
+#define BDSP_OPP_SLOT1_THROW_START_X    221
+#define BDSP_OPP_SLOT2_SETTLE_X         176
+#define BDSP_OPP_SLOT2_THROW_START_X    181
 #define BDSP_OPP_ADVENT_POSE_DUR        1.20f
 #define BDSP_OPP_THROW_DUR              0.85f
 #define BDSP_OPP_THROW_MIN_ON_MON       0.55f
 #define BDSP_OPP_EXIT_DUR               0.42f
+#define BDSP_OPP_MOVE_HIDE_DUR          0.16f
+#define BDSP_OPP_MOVE_SHOW_DUR          0.22f
+#define BDSP_OPP_MAX_TRAINERS           2
 
 // BDSP pc0001_00 (Lucas) & pc0002_00 (Dawn) throw clip (advent03_b) metrics:
 // Both trainers throw with LHand (boneKind=2, ee400 _locators[75]=LItem1);
@@ -59,6 +72,7 @@ enum BdspTrainerPhase {
     BDSP_TRAINER_PHASE_STANDING,
     BDSP_TRAINER_PHASE_THROWING,
     BDSP_TRAINER_PHASE_FADING,
+    BDSP_TRAINER_PHASE_PERSISTENT,
     BDSP_TRAINER_PHASE_DONE
 };
 
@@ -109,12 +123,14 @@ typedef struct BdspOppTrainerState {
     int trainerModelId;
     int enemySlot;
     BOOL decided2d;
+    BOOL loseTriggered;
     ManagedSprite *hidden2dSpr;
     s16 settledSprX;
     float animTime;
     float phaseTime;
     float throwTime;
     float fadeTime;
+    float moveHideAlpha;
     int animNonce;
     float posX;
     float posZ;
@@ -122,7 +138,7 @@ typedef struct BdspOppTrainerState {
 } BdspOppTrainerState;
 
 static BdspTrainerState sTrainer;
-static BdspOppTrainerState sOppTrainer;
+static BdspOppTrainerState sOppTrainers[BDSP_OPP_MAX_TRAINERS];
 
 static int MapTrainerClassToBdspModel(int trainerClass)
 {
@@ -247,6 +263,41 @@ static int FindEnemySlot(BattleSystem *battleSys)
     return -1;
 }
 
+static int FindEnemySlot2(BattleSystem *battleSys)
+{
+    int maxBattlers = BattleSystem_GetMaxBattlers(battleSys);
+    int i;
+
+    if (maxBattlers > SIM_BATTLE3D_MAX_BATTLERS) {
+        maxBattlers = SIM_BATTLE3D_MAX_BATTLERS;
+    }
+
+    for (i = 0; i < maxBattlers; i++) {
+        if (BattleSystem_GetBattlerData(battleSys, i) == NULL) {
+            continue;
+        }
+        if (BattleSystem_GetBattlerType(battleSys, i) == BATTLER_TYPE_ENEMY_SIDE_SLOT_2) {
+            return i;
+        }
+    }
+
+    return -1;
+}
+
+static BOOL HasDistinctEnemyTrainers(BattleSystem *battleSys, int enemySlot1, int enemySlot2)
+{
+    if (battleSys == NULL || enemySlot1 < 0 || enemySlot2 < 0 || enemySlot1 == enemySlot2) {
+        return FALSE;
+    }
+    if (BattleSystem_GetBattlerData(battleSys, enemySlot1) == NULL
+        || BattleSystem_GetBattlerData(battleSys, enemySlot2) == NULL) {
+        return FALSE;
+    }
+    return (BattleSystem_GetTrainer(battleSys, enemySlot1) != BattleSystem_GetTrainer(battleSys, enemySlot2))
+        ? TRUE
+        : FALSE;
+}
+
 static void GetTrainerPalmOffset(int trainerKind, float outOff[3])
 {
     // Exact held LItem1 local offsets in LHand bone space from throw_analysis.json
@@ -280,6 +331,8 @@ static const char *PhaseName(int phase)
         return "THROWING";
     case BDSP_TRAINER_PHASE_FADING:
         return "FADING";
+    case BDSP_TRAINER_PHASE_PERSISTENT:
+        return "PERSISTENT";
     case BDSP_TRAINER_PHASE_DONE:
         return "DONE";
     default:
@@ -571,8 +624,8 @@ static void BeginThrow(BattleSystem *battleSys, const SIM_Battle3DFrame *frame, 
         sTrainer.targetMonX = frame->battlers[playerSlot].worldX;
         sTrainer.targetMonZ = frame->battlers[playerSlot].worldZ;
     } else if (playerSlot2 >= 0) {
-        sTrainer.targetMonX = -2.75f;
-        sTrainer.targetMonZ = 1.75f;
+        sTrainer.targetMonX = -2.95f;
+        sTrainer.targetMonZ = 2.05f;
     } else {
         sTrainer.targetMonX = -2.15f;
         sTrainer.targetMonZ = 2.25f;
@@ -584,8 +637,8 @@ static void BeginThrow(BattleSystem *battleSys, const SIM_Battle3DFrame *frame, 
         sTrainer.targetMon2X = frame->battlers[playerSlot2].worldX;
         sTrainer.targetMon2Z = frame->battlers[playerSlot2].worldZ;
     } else {
-        sTrainer.targetMon2X = -1.55f;
-        sTrainer.targetMon2Z = 2.65f;
+        sTrainer.targetMon2X = -0.45f;
+        sTrainer.targetMon2Z = 3.10f;
     }
 
     ComputeFallbackReleasePos(sTrainer.lastHandPos);
@@ -665,14 +718,17 @@ static void RestoreOwnedBallSprite(BattleSystem *battleSys, int slot, int ballId
 void BattleBdspTrainer_Prefetch(BattleSystem *battleSys)
 {
     u32 battleType;
-    int enemySlot;
-    Trainer *trainer;
-    int trId;
+    int enemySlot1;
+    int enemySlot2;
+    Trainer *trainer1 = NULL;
+    Trainer *trainer2 = NULL;
+    int trId1 = 0;
+    int trId2 = 0;
 
     if (battleSys == NULL || !SIM_Battle3D_ModelsEnabled()) {
         return;
     }
-    if (sOppTrainer.decided2d || sOppTrainer.phase == BDSP_TRAINER_PHASE_DONE) {
+    if (sOppTrainers[0].decided2d || sOppTrainers[0].phase == BDSP_TRAINER_PHASE_DONE) {
         return;
     }
 
@@ -680,25 +736,40 @@ void BattleBdspTrainer_Prefetch(BattleSystem *battleSys)
     if ((battleType & BATTLE_TYPE_TRAINER) == 0) {
         return;
     }
-    if (battleType & (BATTLE_TYPE_SAFARI | BATTLE_TYPE_PAL_PARK | BATTLE_TYPE_CATCH_TUTORIAL
-                      | BATTLE_TYPE_TAG | BATTLE_TYPE_2vs2)) {
+    if (battleType & (BATTLE_TYPE_SAFARI | BATTLE_TYPE_PAL_PARK | BATTLE_TYPE_CATCH_TUTORIAL)) {
         return;
     }
 
-    enemySlot = FindEnemySlot(battleSys);
-    if (enemySlot < 0) {
-        enemySlot = BATTLER_ENEMY_1;
+    enemySlot1 = FindEnemySlot(battleSys);
+    if (enemySlot1 >= 0 && BattleSystem_GetBattlerData(battleSys, enemySlot1) != NULL) {
+        trainer1 = BattleSystem_GetTrainer(battleSys, enemySlot1);
+    } else if ((battleType & (BATTLE_TYPE_TAG | BATTLE_TYPE_2vs2)) == 0) {
+        // Safe before battlers[] is allocated only when GetTrainer won't dereference battlers[].
+        trainer1 = BattleSystem_GetTrainer(battleSys, BATTLER_ENEMY_1);
+    }
+    trId1 = (trainer1 != NULL) ? MapTrainerClassToBdspModel(trainer1->header.trainerType) : 0;
+    if (trId1 > 0) {
+        (void)SIM_Battle3D_HasOpponentTrainerReady(trId1);
     }
 
-    trainer = BattleSystem_GetTrainer(battleSys, enemySlot);
-    trId = (trainer != NULL) ? MapTrainerClassToBdspModel(trainer->header.trainerType) : 0;
-    if (trId > 0) {
-        (void)SIM_Battle3D_HasOpponentTrainerReady(trId);
+    if (battleType & BATTLE_TYPE_DOUBLES) {
+        enemySlot2 = FindEnemySlot2(battleSys);
+        if (enemySlot2 >= 0 && BattleSystem_GetBattlerData(battleSys, enemySlot2) != NULL) {
+            trainer2 = BattleSystem_GetTrainer(battleSys, enemySlot2);
+            if (trainer2 != NULL && trainer2 != trainer1) {
+                trId2 = MapTrainerClassToBdspModel(trainer2->header.trainerType);
+                if (trId2 > 0) {
+                    (void)SIM_Battle3D_HasOpponentTrainerReady(trId2);
+                }
+            }
+        }
     }
 }
 
 void BattleBdspTrainer_Reset(void)
 {
+    int k;
+
     memset(&sTrainer, 0, sizeof(sTrainer));
     sTrainer.playerSlot = -1;
     sTrainer.playerSlot2 = -1;
@@ -707,14 +778,17 @@ void BattleBdspTrainer_Reset(void)
     sTrainer.trainerYawDeg = 136.0f;
     sTrainer.targetMonX = -2.15f;
     sTrainer.targetMonZ = 2.25f;
-    sTrainer.targetMon2X = -1.55f;
-    sTrainer.targetMon2Z = 2.65f;
+    sTrainer.targetMon2X = -0.45f;
+    sTrainer.targetMon2Z = 3.10f;
 
-    memset(&sOppTrainer, 0, sizeof(sOppTrainer));
-    sOppTrainer.enemySlot = -1;
-    sOppTrainer.posX = BDSP_OPP_HOME_X;
-    sOppTrainer.posZ = BDSP_OPP_HOME_Z;
-    sOppTrainer.yawDeg = -45.0f;
+    memset(&sOppTrainers, 0, sizeof(sOppTrainers));
+    for (k = 0; k < BDSP_OPP_MAX_TRAINERS; k++) {
+        sOppTrainers[k].enemySlot = -1;
+        sOppTrainers[k].posX = BDSP_OPP_HOME_X;
+        sOppTrainers[k].posZ = BDSP_OPP_HOME_Z;
+        sOppTrainers[k].yawDeg = -45.0f;
+        sOppTrainers[k].moveHideAlpha = 1.0f;
+    }
 #ifdef SDK_PORT
     TrainerDumpClose();
 #endif
@@ -722,236 +796,327 @@ void BattleBdspTrainer_Reset(void)
 
 BOOL BattleBdspTrainer_IsIntroActive(void)
 {
+    int k;
     BOOL playerActive = (sTrainer.phase == BDSP_TRAINER_PHASE_ENTERING
         || sTrainer.phase == BDSP_TRAINER_PHASE_STANDING
         || sTrainer.phase == BDSP_TRAINER_PHASE_THROWING
         || sTrainer.phase == BDSP_TRAINER_PHASE_FADING)
         ? TRUE
         : FALSE;
-    BOOL oppActive = (sOppTrainer.phase == BDSP_TRAINER_PHASE_ENTERING
-        || sOppTrainer.phase == BDSP_TRAINER_PHASE_STANDING
-        || sOppTrainer.phase == BDSP_TRAINER_PHASE_THROWING
-        || sOppTrainer.phase == BDSP_TRAINER_PHASE_FADING)
-        ? TRUE
-        : FALSE;
+    BOOL oppActive = FALSE;
+
+    for (k = 0; k < BDSP_OPP_MAX_TRAINERS; k++) {
+        int ph = sOppTrainers[k].phase;
+        if (ph == BDSP_TRAINER_PHASE_ENTERING
+            || ph == BDSP_TRAINER_PHASE_STANDING
+            || ph == BDSP_TRAINER_PHASE_THROWING
+            || ph == BDSP_TRAINER_PHASE_FADING) {
+            oppActive = TRUE;
+            break;
+        }
+    }
     return (playerActive || oppActive) ? TRUE : FALSE;
 }
 
-static void UpdateOpponentTrainer(BattleSystem *battleSys, SIM_Battle3DFrame *frame, u32 battleType)
+static void UpdateOpponentTrainers(BattleSystem *battleSys, SIM_Battle3DFrame *frame, u32 battleType)
 {
-    int enemySlot;
-    Trainer *trainer;
-    int trId;
-    BattlerData *enemyBd;
-    ManagedSprite *enemySpr;
-    BOOL hasOpp3d;
-    BOOL enemyMonVisible = FALSE;
-    s16 sprX = 192;
-    s16 sprY = 64;
+    BOOL isDoubles = ((battleType & BATTLE_TYPE_DOUBLES) != 0) ? TRUE : FALSE;
+    int enemySlot1 = FindEnemySlot(battleSys);
+    int enemySlot2 = isDoubles ? FindEnemySlot2(battleSys) : -1;
+    BOOL twoEnemyTrainers;
+    int oppCount;
+    int oppSlots[BDSP_OPP_MAX_TRAINERS];
+    int trIds[BDSP_OPP_MAX_TRAINERS] = { 0, 0 };
+    BOOL hasOpp3d[BDSP_OPP_MAX_TRAINERS] = { FALSE, FALSE };
+    ManagedSprite *enemySprs[BDSP_OPP_MAX_TRAINERS] = { NULL, NULL };
+    BOOL slotMonVis[BDSP_OPP_MAX_TRAINERS] = { FALSE, FALSE };
+    BOOL allReady = TRUE;
+    BOOL anySprPresent = FALSE;
+    BOOL oppLost;
+    BOOL hideForMove;
+    int k;
 
-    if ((battleType & BATTLE_TYPE_TRAINER) == 0) {
+    if ((battleType & BATTLE_TYPE_TRAINER) == 0 || enemySlot1 < 0) {
         return;
     }
 
-    enemySlot = FindEnemySlot(battleSys);
-    if (enemySlot < 0) {
+    twoEnemyTrainers = (isDoubles && HasDistinctEnemyTrainers(battleSys, enemySlot1, enemySlot2)) ? TRUE : FALSE;
+    oppCount = twoEnemyTrainers ? 2 : 1;
+    oppSlots[0] = enemySlot1;
+    oppSlots[1] = twoEnemyTrainers ? enemySlot2 : -1;
+
+    for (k = 0; k < oppCount; k++) {
+        int sl = oppSlots[k];
+        BattlerData *bd = (sl >= 0) ? BattleSystem_GetBattlerData(battleSys, sl) : NULL;
+        Trainer *tr = (bd != NULL) ? BattleSystem_GetTrainer(battleSys, sl) : NULL;
+        enemySprs[k] = (bd != NULL) ? bd->managedSprite : NULL;
+        if (enemySprs[k] != NULL) {
+            anySprPresent = TRUE;
+        }
+        trIds[k] = (tr != NULL) ? MapTrainerClassToBdspModel(tr->header.trainerType) : 0;
+        hasOpp3d[k] = (trIds[k] > 0) ? SIM_Battle3D_HasOpponentTrainerReady(trIds[k]) : FALSE;
+        if (!hasOpp3d[k]) {
+            allReady = FALSE;
+        }
+        if (sl >= 0 && sl < SIM_BATTLE3D_MAX_BATTLERS && frame->battlers[sl].visible) {
+            slotMonVis[k] = TRUE;
+        }
+    }
+    // Single-trainer doubles owns both enemy mons, so either visible signals send-out.
+    if (!twoEnemyTrainers && enemySlot2 >= 0 && enemySlot2 < SIM_BATTLE3D_MAX_BATTLERS
+        && frame->battlers[enemySlot2].visible) {
+        slotMonVis[0] = TRUE;
+    }
+
+    // Coordinated 2D fallback latch so 2-trainer doubles never mix one 3D trainer + one 2D sprite.
+    if (sOppTrainers[0].decided2d || sOppTrainers[0].phase == BDSP_TRAINER_PHASE_DONE) {
+        for (k = 0; k < oppCount; k++) {
+            SetOwnedSpriteHidden(&sOppTrainers[k].hidden2dSpr, enemySprs[k], FALSE);
+        }
         return;
     }
 
-    enemyBd = BattleSystem_GetBattlerData(battleSys, enemySlot);
-    enemySpr = (enemyBd != NULL) ? enemyBd->managedSprite : NULL;
-
-    // Two-trainer doubles (TAG / 2vs2) use distinct enemy sprites at X=216 and slot 2:
-    // keep both enemy trainers cleanly on the legacy 2D path.
-    if (battleType & (BATTLE_TYPE_TAG | BATTLE_TYPE_2vs2)) {
-        SetOwnedSpriteHidden(&sOppTrainer.hidden2dSpr, enemySpr, FALSE);
-        sOppTrainer.decided2d = TRUE;
-        sOppTrainer.phase = BDSP_TRAINER_PHASE_DONE;
-        return;
-    }
-
-    if (sOppTrainer.decided2d || sOppTrainer.phase == BDSP_TRAINER_PHASE_DONE) {
-        SetOwnedSpriteHidden(&sOppTrainer.hidden2dSpr, enemySpr, FALSE);
-        return;
-    }
-
-    if (enemySlot < SIM_BATTLE3D_MAX_BATTLERS && frame->battlers[enemySlot].visible) {
-        enemyMonVisible = TRUE;
-    }
-
-    trainer = BattleSystem_GetTrainer(battleSys, enemySlot);
-    trId = (trainer != NULL) ? MapTrainerClassToBdspModel(trainer->header.trainerType) : 0;
-    hasOpp3d = (trId > 0) ? SIM_Battle3D_HasOpponentTrainerReady(trId) : FALSE;
-
-    // Latch one opponent-trainer decision per battle so a late-loaded model never pops in
-    // mid-intro or hijacks the victory outro slide-in.
-    if (sOppTrainer.phase == BDSP_TRAINER_PHASE_IDLE) {
-        if (enemyMonVisible || (enemySpr != NULL && !hasOpp3d)) {
-            SetOwnedSpriteHidden(&sOppTrainer.hidden2dSpr, enemySpr, FALSE);
-            sOppTrainer.decided2d = TRUE;
-            sOppTrainer.phase = BDSP_TRAINER_PHASE_DONE;
+    if (sOppTrainers[0].phase == BDSP_TRAINER_PHASE_IDLE) {
+        if (!allReady) {
+            if (anySprPresent) {
+                for (k = 0; k < BDSP_OPP_MAX_TRAINERS; k++) {
+                    SetOwnedSpriteHidden(&sOppTrainers[k].hidden2dSpr, (k < oppCount) ? enemySprs[k] : NULL, FALSE);
+                    sOppTrainers[k].decided2d = TRUE;
+                    sOppTrainers[k].phase = BDSP_TRAINER_PHASE_DONE;
+                }
+            }
             return;
         }
-        if (!hasOpp3d) {
-            return;
+    } else if (!allReady) {
+        for (k = 0; k < BDSP_OPP_MAX_TRAINERS; k++) {
+            SetOwnedSpriteHidden(&sOppTrainers[k].hidden2dSpr, (k < oppCount) ? enemySprs[k] : NULL, FALSE);
+            sOppTrainers[k].decided2d = TRUE;
+            sOppTrainers[k].phase = BDSP_TRAINER_PHASE_DONE;
         }
-    } else if (!hasOpp3d) {
-        SetOwnedSpriteHidden(&sOppTrainer.hidden2dSpr, enemySpr, FALSE);
-        sOppTrainer.decided2d = TRUE;
-        sOppTrainer.phase = BDSP_TRAINER_PHASE_DONE;
         return;
     }
 
-    if (enemySpr != NULL) {
-        ManagedSprite_GetPositionXY(enemySpr, &sprX, &sprY);
-    }
+    oppLost = ((BattleSystem_GetResultMask(battleSys) & BATTLE_RESULT_WIN) != 0) ? TRUE : FALSE;
+    hideForMove = (!oppLost && (frame->moveAnimActive != 0 || BattleBdspCam_IsCloseUpActive())) ? TRUE : FALSE;
 
-    sOppTrainer.enemySlot = enemySlot;
-    sOppTrainer.trainerModelId = trId;
-    sOppTrainer.yawDeg = atan2f(BDSP_TRAINER_HOME_X - BDSP_OPP_HOME_X,
-                                BDSP_TRAINER_HOME_Z - BDSP_OPP_HOME_Z) * (180.0f / 3.14159265f);
+    for (k = 0; k < oppCount; k++) {
+        BdspOppTrainerState *opp = &sOppTrainers[k];
+        ManagedSprite *enemySpr = enemySprs[k];
+        BOOL monVis = slotMonVis[k];
+        float homeX, homeZ;
+        float lookX, lookZ;
+        s16 settleX, throwStartX;
+        s16 sprX, sprY = 64;
 
-    switch (sOppTrainer.phase) {
-    case BDSP_TRAINER_PHASE_IDLE:
-        if (enemySpr != NULL && !enemyMonVisible) {
-            sOppTrainer.phase = (sprX < BDSP_OPP_SETTLE_X)
-                ? BDSP_TRAINER_PHASE_ENTERING
-                : BDSP_TRAINER_PHASE_STANDING;
-            sOppTrainer.settledSprX = sprX;
-            sOppTrainer.animTime = 0.0f;
-            sOppTrainer.phaseTime = 0.0f;
-            sOppTrainer.throwTime = 0.0f;
-            sOppTrainer.fadeTime = 0.0f;
-            sOppTrainer.animNonce++;
-            sOppTrainer.posX = BDSP_OPP_HOME_X;
-            sOppTrainer.posZ = BDSP_OPP_HOME_Z;
+        if (!isDoubles) {
+            homeX = BDSP_OPP_HOME_X;
+            homeZ = BDSP_OPP_HOME_Z;
+            lookX = -2.15f;
+            lookZ = 2.25f;
+            settleX = BDSP_OPP_SETTLE_X;
+            throwStartX = BDSP_OPP_THROW_START_X;
+        } else if (!twoEnemyTrainers) {
+            homeX = BDSP_OPP_DOUBLES_CENTER_X;
+            homeZ = BDSP_OPP_DOUBLES_CENTER_Z;
+            lookX = -1.70f;
+            lookZ = 2.575f;
+            settleX = BDSP_OPP_SETTLE_X;
+            throwStartX = BDSP_OPP_THROW_START_X;
+        } else if (k == 0) {
+            homeX = BDSP_OPP_DOUBLES_1_X;
+            homeZ = BDSP_OPP_DOUBLES_1_Z;
+            lookX = -1.70f;
+            lookZ = 2.575f;
+            settleX = BDSP_OPP_SLOT1_SETTLE_X;
+            throwStartX = BDSP_OPP_SLOT1_THROW_START_X;
+        } else {
+            homeX = BDSP_OPP_DOUBLES_2_X;
+            homeZ = BDSP_OPP_DOUBLES_2_Z;
+            lookX = -1.70f;
+            lookZ = 2.575f;
+            settleX = BDSP_OPP_SLOT2_SETTLE_X;
+            throwStartX = BDSP_OPP_SLOT2_THROW_START_X;
         }
-        break;
 
-    case BDSP_TRAINER_PHASE_ENTERING:
-        if (enemySpr == NULL) {
-            if (!enemyMonVisible) {
-                sOppTrainer.phase = BDSP_TRAINER_PHASE_THROWING;
-                sOppTrainer.animTime = 0.0f;
-                sOppTrainer.throwTime = 0.0f;
-                sOppTrainer.animNonce++;
+        sprX = settleX;
+        if (enemySpr != NULL) {
+            ManagedSprite_GetPositionXY(enemySpr, &sprX, &sprY);
+        }
+
+        opp->enemySlot = oppSlots[k];
+        opp->trainerModelId = trIds[k];
+        opp->yawDeg = atan2f(lookX - homeX, lookZ - homeZ) * (180.0f / 3.14159265f);
+
+        switch (opp->phase) {
+        case BDSP_TRAINER_PHASE_IDLE:
+            if (enemySpr != NULL && !monVis) {
+                opp->phase = (sprX < settleX)
+                    ? BDSP_TRAINER_PHASE_ENTERING
+                    : BDSP_TRAINER_PHASE_STANDING;
+                opp->settledSprX = sprX;
+                opp->animTime = 0.0f;
+                opp->phaseTime = 0.0f;
+                opp->throwTime = 0.0f;
+                opp->fadeTime = 0.0f;
+                opp->moveHideAlpha = 1.0f;
+                opp->animNonce++;
+                opp->posX = homeX;
+                opp->posZ = homeZ;
+            } else if (monVis) {
+                opp->phase = BDSP_TRAINER_PHASE_PERSISTENT;
+                opp->animTime = (k == 1) ? 0.75f : 0.0f;
+                opp->phaseTime = 0.0f;
+                opp->moveHideAlpha = 1.0f;
+                opp->animNonce++;
+                opp->posX = homeX;
+                opp->posZ = homeZ;
+            }
+            break;
+
+        case BDSP_TRAINER_PHASE_ENTERING:
+            if (enemySpr == NULL) {
+                if (!monVis) {
+                    opp->phase = BDSP_TRAINER_PHASE_THROWING;
+                    opp->animTime = 0.0f;
+                    opp->throwTime = 0.0f;
+                    opp->animNonce++;
+                } else {
+                    opp->phase = BDSP_TRAINER_PHASE_PERSISTENT;
+                    opp->animTime = (k == 1) ? 0.75f : 0.0f;
+                    opp->phaseTime = 0.0f;
+                    opp->moveHideAlpha = 1.0f;
+                    opp->animNonce++;
+                }
+                opp->posX = homeX;
+                opp->posZ = homeZ;
             } else {
-                sOppTrainer.phase = BDSP_TRAINER_PHASE_DONE;
+                float slideFrac = ClampFloat((float)(settleX - sprX) / 160.0f, 0.0f, 1.0f);
+                opp->posX = homeX - slideFrac * 1.45f;
+                opp->posZ = homeZ - slideFrac * 0.45f;
+                opp->animTime += BDSP_TRAINER_DT;
+                opp->phaseTime += BDSP_TRAINER_DT;
+                if (sprX >= settleX) {
+                    opp->phase = BDSP_TRAINER_PHASE_STANDING;
+                    opp->settledSprX = sprX;
+                    opp->animTime = 0.0f;
+                    opp->phaseTime = 0.0f;
+                    opp->posX = homeX;
+                    opp->posZ = homeZ;
+                }
             }
-        } else {
-            float slideFrac = ClampFloat((float)(192 - sprX) / 160.0f, 0.0f, 1.0f);
-            sOppTrainer.posX = BDSP_OPP_HOME_X - slideFrac * 1.45f;
-            sOppTrainer.posZ = BDSP_OPP_HOME_Z - slideFrac * 0.45f;
-            sOppTrainer.animTime += BDSP_TRAINER_DT;
-            sOppTrainer.phaseTime += BDSP_TRAINER_DT;
-            if (sprX >= BDSP_OPP_SETTLE_X) {
-                sOppTrainer.phase = BDSP_TRAINER_PHASE_STANDING;
-                sOppTrainer.settledSprX = sprX;
-                sOppTrainer.animTime = 0.0f;
-                sOppTrainer.phaseTime = 0.0f;
-                sOppTrainer.posX = BDSP_OPP_HOME_X;
-                sOppTrainer.posZ = BDSP_OPP_HOME_Z;
+            break;
+
+        case BDSP_TRAINER_PHASE_STANDING:
+            opp->posX = homeX;
+            opp->posZ = homeZ;
+            if (enemySpr == NULL || sprX >= throwStartX || monVis) {
+                opp->phase = BDSP_TRAINER_PHASE_THROWING;
+                opp->animTime = 0.0f;
+                opp->phaseTime = 0.0f;
+                opp->throwTime = 0.0f;
+                opp->animNonce++;
+            } else {
+                opp->animTime += BDSP_TRAINER_DT;
+                opp->phaseTime += BDSP_TRAINER_DT;
+            }
+            break;
+
+        case BDSP_TRAINER_PHASE_THROWING:
+            opp->posX = homeX;
+            opp->posZ = homeZ;
+            opp->throwTime += BDSP_TRAINER_DT;
+            opp->animTime = opp->throwTime;
+            if (opp->throwTime >= BDSP_OPP_THROW_DUR
+                || (monVis && opp->throwTime >= BDSP_OPP_THROW_MIN_ON_MON)) {
+                // Wave 4 BDSP parity: remain standing behind Pokemon in WAIT idle!
+                opp->phase = BDSP_TRAINER_PHASE_PERSISTENT;
+                opp->animTime = (k == 1) ? 0.75f : 0.0f;
+                opp->phaseTime = 0.0f;
+                opp->moveHideAlpha = 1.0f;
+                opp->animNonce++;
+            }
+            break;
+
+        case BDSP_TRAINER_PHASE_PERSISTENT:
+            opp->posX = homeX;
+            opp->posZ = homeZ;
+            if (oppLost && !opp->loseTriggered) {
+                opp->loseTriggered = TRUE;
+                opp->animTime = 0.0f;
+                opp->animNonce++;
+            }
+            opp->animTime += BDSP_TRAINER_DT;
+            opp->phaseTime += BDSP_TRAINER_DT;
+            if (!opp->loseTriggered && opp->animTime >= 3600.0f) {
+                opp->animTime -= 3600.0f;
+            }
+            if (hideForMove) {
+                opp->moveHideAlpha = ClampFloat(opp->moveHideAlpha - (BDSP_TRAINER_DT / BDSP_OPP_MOVE_HIDE_DUR), 0.0f, 1.0f);
+            } else {
+                opp->moveHideAlpha = ClampFloat(opp->moveHideAlpha + (BDSP_TRAINER_DT / BDSP_OPP_MOVE_SHOW_DUR), 0.0f, 1.0f);
+            }
+            break;
+
+        case BDSP_TRAINER_PHASE_FADING:
+        case BDSP_TRAINER_PHASE_DONE:
+        default:
+            break;
+        }
+
+        // Hide the 2D opponent trainer OBJ sprite (intro AND victory outro) while 3D owns it.
+        {
+            BOOL hide2d = (opp->phase == BDSP_TRAINER_PHASE_ENTERING
+                || opp->phase == BDSP_TRAINER_PHASE_STANDING
+                || opp->phase == BDSP_TRAINER_PHASE_THROWING
+                || opp->phase == BDSP_TRAINER_PHASE_PERSISTENT);
+            SetOwnedSpriteHidden(&opp->hidden2dSpr, enemySpr, hide2d);
+        }
+
+        if (opp->phase == BDSP_TRAINER_PHASE_ENTERING
+            || opp->phase == BDSP_TRAINER_PHASE_STANDING
+            || opp->phase == BDSP_TRAINER_PHASE_THROWING
+            || opp->phase == BDSP_TRAINER_PHASE_PERSISTENT) {
+            int actorIdx = (k == 0) ? 3 : 4;
+            float alpha = (opp->phase == BDSP_TRAINER_PHASE_PERSISTENT) ? opp->moveHideAlpha : 1.0f;
+            if (alpha > 0.01f && actorIdx < SIM_BATTLE3D_MAX_ACTORS) {
+                SIM_Battle3DActor *oa = &frame->actors[actorIdx];
+                int animState = SIM_BATTLE3D_TRANIM_WAIT;
+                float animTime = opp->animTime;
+
+                if (opp->phase == BDSP_TRAINER_PHASE_STANDING
+                    && opp->phaseTime < BDSP_OPP_ADVENT_POSE_DUR) {
+                    animState = SIM_BATTLE3D_TRANIM_ADVENT;
+                    animTime = opp->phaseTime;
+                } else if (opp->phase == BDSP_TRAINER_PHASE_THROWING) {
+                    animState = SIM_BATTLE3D_TRANIM_THROW;
+                    animTime = opp->animTime;
+                } else if (opp->phase == BDSP_TRAINER_PHASE_PERSISTENT && opp->loseTriggered) {
+                    animState = SIM_BATTLE3D_TRANIM_LOSE;
+                    animTime = opp->animTime;
+                }
+
+                oa->visible = 1;
+                oa->kind = SIM_BATTLE3D_ACTOR_OPPONENT_TRAINER;
+                oa->trainerId = opp->trainerModelId;
+                oa->ballVariant = 0;
+                oa->worldX = opp->posX;
+                oa->worldY = BDSP_OPP_HOME_Y;
+                oa->worldZ = opp->posZ;
+                oa->yawDeg = opp->yawDeg;
+                oa->pitchDeg = 0.0f;
+                oa->rollDeg = 0.0f;
+                oa->scale = BDSP_OPP_SCALE;
+                oa->alpha = alpha;
+                oa->animState = animState;
+                oa->animTime = animTime;
+                oa->animNonce = opp->animNonce;
+                oa->attachActorIdx = 0;
+                oa->attachBoneKind = 0;
+                oa->attachOffset[0] = 0.0f;
+                oa->attachOffset[1] = 0.0f;
+                oa->attachOffset[2] = 0.0f;
             }
         }
-        break;
-
-    case BDSP_TRAINER_PHASE_STANDING:
-        sOppTrainer.posX = BDSP_OPP_HOME_X;
-        sOppTrainer.posZ = BDSP_OPP_HOME_Z;
-        if (enemySpr == NULL || sprX >= BDSP_OPP_THROW_START_X || enemyMonVisible) {
-            sOppTrainer.phase = BDSP_TRAINER_PHASE_THROWING;
-            sOppTrainer.animTime = 0.0f;
-            sOppTrainer.phaseTime = 0.0f;
-            sOppTrainer.throwTime = 0.0f;
-            sOppTrainer.animNonce++;
-        } else {
-            sOppTrainer.animTime += BDSP_TRAINER_DT;
-            sOppTrainer.phaseTime += BDSP_TRAINER_DT;
-        }
-        break;
-
-    case BDSP_TRAINER_PHASE_THROWING:
-        sOppTrainer.posX = BDSP_OPP_HOME_X;
-        sOppTrainer.posZ = BDSP_OPP_HOME_Z;
-        sOppTrainer.throwTime += BDSP_TRAINER_DT;
-        sOppTrainer.animTime = sOppTrainer.throwTime;
-        if (sOppTrainer.throwTime >= BDSP_OPP_THROW_DUR
-            || (enemyMonVisible && sOppTrainer.throwTime >= BDSP_OPP_THROW_MIN_ON_MON)) {
-            sOppTrainer.phase = BDSP_TRAINER_PHASE_FADING;
-            sOppTrainer.fadeTime = 0.0f;
-        }
-        break;
-
-    case BDSP_TRAINER_PHASE_FADING:
-        sOppTrainer.fadeTime += BDSP_TRAINER_DT;
-        sOppTrainer.animTime += BDSP_TRAINER_DT;
-        if (sOppTrainer.fadeTime >= BDSP_OPP_EXIT_DUR) {
-            sOppTrainer.phase = BDSP_TRAINER_PHASE_DONE;
-        }
-        break;
-
-    case BDSP_TRAINER_PHASE_DONE:
-    default:
-        break;
-    }
-
-    // Hide the 2D opponent trainer OBJ sprite ONLY while our 3D opponent trainer is active & ready,
-    // and only restore a sprite pointer that WE hid.
-    {
-        BOOL hide2d = (sOppTrainer.phase == BDSP_TRAINER_PHASE_ENTERING
-            || sOppTrainer.phase == BDSP_TRAINER_PHASE_STANDING
-            || sOppTrainer.phase == BDSP_TRAINER_PHASE_THROWING
-            || sOppTrainer.phase == BDSP_TRAINER_PHASE_FADING);
-        SetOwnedSpriteHidden(&sOppTrainer.hidden2dSpr, enemySpr, hide2d);
-    }
-
-    if (sOppTrainer.phase == BDSP_TRAINER_PHASE_ENTERING
-        || sOppTrainer.phase == BDSP_TRAINER_PHASE_STANDING
-        || sOppTrainer.phase == BDSP_TRAINER_PHASE_THROWING
-        || sOppTrainer.phase == BDSP_TRAINER_PHASE_FADING) {
-        SIM_Battle3DActor *oa = &frame->actors[3];
-        float alpha = 1.0f;
-        float exitShift = 0.0f;
-        int animState = SIM_BATTLE3D_TRANIM_WAIT;
-        float animTime = sOppTrainer.animTime;
-
-        if (sOppTrainer.phase == BDSP_TRAINER_PHASE_STANDING
-            && sOppTrainer.phaseTime < BDSP_OPP_ADVENT_POSE_DUR) {
-            animState = SIM_BATTLE3D_TRANIM_ADVENT;
-            animTime = sOppTrainer.phaseTime;
-        } else if (sOppTrainer.phase == BDSP_TRAINER_PHASE_THROWING
-            || sOppTrainer.phase == BDSP_TRAINER_PHASE_FADING) {
-            animState = SIM_BATTLE3D_TRANIM_THROW;
-            animTime = sOppTrainer.animTime;
-        }
-
-        if (sOppTrainer.phase == BDSP_TRAINER_PHASE_FADING) {
-            float u = ClampFloat(sOppTrainer.fadeTime / BDSP_OPP_EXIT_DUR, 0.0f, 1.0f);
-            float sm = u * u * (3.0f - 2.0f * u);
-            alpha = 1.0f - sm;
-            exitShift = sm * 1.15f;
-        }
-
-        oa->visible = 1;
-        oa->kind = SIM_BATTLE3D_ACTOR_OPPONENT_TRAINER;
-        oa->trainerId = sOppTrainer.trainerModelId;
-        oa->ballVariant = 0;
-        oa->worldX = sOppTrainer.posX + exitShift * 0.85f;
-        oa->worldY = BDSP_OPP_HOME_Y;
-        oa->worldZ = sOppTrainer.posZ - exitShift * 0.70f;
-        oa->yawDeg = sOppTrainer.yawDeg;
-        oa->pitchDeg = 0.0f;
-        oa->rollDeg = 0.0f;
-        oa->scale = BDSP_OPP_SCALE;
-        oa->alpha = alpha;
-        oa->animState = animState;
-        oa->animTime = animTime;
-        oa->animNonce = sOppTrainer.animNonce;
-        oa->attachActorIdx = 0;
-        oa->attachBoneKind = 0;
-        oa->attachOffset[0] = 0.0f;
-        oa->attachOffset[1] = 0.0f;
-        oa->attachOffset[2] = 0.0f;
     }
 }
 
@@ -998,6 +1163,7 @@ void BattleBdspTrainer_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
         int pSlot = FindPlayerSlot(battleSys);
         int pSlot2 = FindPlayerSlot2(battleSys);
         int eSlot = FindEnemySlot(battleSys);
+        int eSlot2 = FindEnemySlot2(battleSys);
         if (pSlot >= 0) {
             BattlerData *pBd = BattleSystem_GetBattlerData(battleSys, pSlot);
             SetOwnedSpriteHidden(&sTrainer.hidden2dSpr, (pBd != NULL) ? pBd->managedSprite : NULL, FALSE);
@@ -1008,12 +1174,16 @@ void BattleBdspTrainer_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
         }
         if (eSlot >= 0) {
             BattlerData *eBd = BattleSystem_GetBattlerData(battleSys, eSlot);
-            SetOwnedSpriteHidden(&sOppTrainer.hidden2dSpr, (eBd != NULL) ? eBd->managedSprite : NULL, FALSE);
+            SetOwnedSpriteHidden(&sOppTrainers[0].hidden2dSpr, (eBd != NULL) ? eBd->managedSprite : NULL, FALSE);
+        }
+        if (eSlot2 >= 0) {
+            BattlerData *eBd2 = BattleSystem_GetBattlerData(battleSys, eSlot2);
+            SetOwnedSpriteHidden(&sOppTrainers[1].hidden2dSpr, (eBd2 != NULL) ? eBd2->managedSprite : NULL, FALSE);
         }
         return;
     }
 
-    UpdateOpponentTrainer(battleSys, frame, battleType);
+    UpdateOpponentTrainers(battleSys, frame, battleType);
 
     playerSlot = FindPlayerSlot(battleSys);
     if (playerSlot < 0) {

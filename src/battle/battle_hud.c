@@ -3398,6 +3398,14 @@ void BattleHud_SyncFrame(BattleSystem *battleSys)
     int maxBattlers, i;
     BOOL anyPlayerCard = FALSE;
     BOOL anyEnemyCard = FALSE;
+    int player1Slot = -1;
+    int player2Slot = -1;
+    int enemy1Slot = -1;
+    int enemy2Slot = -1;
+    BOOL player1CardVis = FALSE;
+    BOOL player2CardVis = FALSE;
+    BOOL enemy1CardVis = FALSE;
+    BOOL enemy2CardVis = FALSE;
     u32 battleType;
     int btnTouchIdx[SIM_HUDHD_MAX_BUTTONS];
     int moveTouchIdx[SIM_HUDHD_MAX_MOVES];
@@ -3418,7 +3426,21 @@ void BattleHud_SyncFrame(BattleSystem *battleSys)
     for (i = 0; i < maxBattlers; i++) {
         BattlerData *bd = BattleSystem_GetBattlerData(battleSys, i);
         HealthBox *hb = (bd != NULL) ? BattlerData_GetHealthBox(bd) : NULL;
+        int btype = (bd != NULL) ? BattleSystem_GetBattlerType(battleSys, i) : -1;
         HdHudFillCard(battleSys, hb, &frame.cards[i]);
+        if (btype == BATTLER_TYPE_SOLO_PLAYER || btype == BATTLER_TYPE_PLAYER_SIDE_SLOT_1) {
+            player1Slot = i;
+            player1CardVis = frame.cards[i].visible ? TRUE : FALSE;
+        } else if (btype == BATTLER_TYPE_PLAYER_SIDE_SLOT_2) {
+            player2Slot = i;
+            player2CardVis = frame.cards[i].visible ? TRUE : FALSE;
+        } else if (btype == BATTLER_TYPE_SOLO_ENEMY || btype == BATTLER_TYPE_ENEMY_SIDE_SLOT_1) {
+            enemy1Slot = i;
+            enemy1CardVis = frame.cards[i].visible ? TRUE : FALSE;
+        } else if (btype == BATTLER_TYPE_ENEMY_SIDE_SLOT_2) {
+            enemy2Slot = i;
+            enemy2CardVis = frame.cards[i].visible ? TRUE : FALSE;
+        }
         if (frame.cards[i].visible) {
             if (frame.cards[i].isPlayer) {
                 anyPlayerCard = TRUE;
@@ -3433,15 +3455,49 @@ void BattleHud_SyncFrame(BattleSystem *battleSys)
         anyPlayerCard = FALSE;
     }
     if (HdHudUseBdsp3dLayout()) {
-        // Wave 3 BDSP parity: player 6-ball bar tucked directly BELOW the left half
-        // of the left player card; enemy bar tucked directly ABOVE the right half of
-        // the enemy card(s), matching BDSP Switch HUD.
-        HdHudFillPartyStrip(battleSys, BATTLER_PLAYER_1,
+        // Wave 3/4 BDSP parity: player 6-ball bar tucked directly BELOW the left half
+        // of the player card(s); enemy bar(s) tucked directly ABOVE the enemy card(s),
+        // with split strips for distinct 2-vs-2 / Tag trainer parties (ref_bdsp_doubles.jpg).
+        BOOL isDoubles = ((battleType & BATTLE_TYPE_DOUBLES) != 0) ? TRUE : FALSE;
+        BOOL splitEnemyParties = (isDoubles
+            && enemy1Slot >= 0 && enemy2Slot >= 0
+            && BattleSystem_GetBattlerData(battleSys, enemy1Slot) != NULL
+            && BattleSystem_GetBattlerData(battleSys, enemy2Slot) != NULL
+            && BattleSystem_GetParty(battleSys, enemy1Slot) != BattleSystem_GetParty(battleSys, enemy2Slot))
+            ? TRUE : FALSE;
+        BOOL splitPlayerParties = (isDoubles
+            && player1Slot >= 0 && player2Slot >= 0
+            && BattleSystem_GetBattlerData(battleSys, player1Slot) != NULL
+            && BattleSystem_GetBattlerData(battleSys, player2Slot) != NULL
+            && BattleSystem_GetParty(battleSys, player1Slot) != BattleSystem_GetParty(battleSys, player2Slot))
+            ? TRUE : FALSE;
+
+        HdHudFillPartyStrip(battleSys, (player1Slot >= 0) ? player1Slot : BATTLER_PLAYER_1,
             (SIM_HudHD_Rect){ 8.0f, 175.5f, 56.0f, 8.5f },
-            anyPlayerCard, &frame.partyStrips[0]);
-        HdHudFillPartyStrip(battleSys, BATTLER_ENEMY_1,
-            (SIM_HudHD_Rect){ 236.0f, 2.0f, 54.0f, 8.5f },
-            anyEnemyCard && (battleType & BATTLE_TYPE_TRAINER), &frame.partyStrips[1]);
+            splitPlayerParties ? (player1CardVis && anyPlayerCard) : anyPlayerCard,
+            &frame.partyStrips[0]);
+        if (splitPlayerParties) {
+            HdHudFillPartyStrip(battleSys, player2Slot,
+                (SIM_HudHD_Rect){ 108.0f, 175.5f, 54.0f, 8.5f },
+                player2CardVis && anyPlayerCard,
+                &frame.extraPartyStrips[0]);
+        }
+
+        if (splitEnemyParties) {
+            HdHudFillPartyStrip(battleSys, enemy1Slot,
+                (SIM_HudHD_Rect){ 184.0f, 2.0f, 50.0f, 8.5f },
+                enemy1CardVis && (battleType & BATTLE_TYPE_TRAINER),
+                &frame.partyStrips[1]);
+            HdHudFillPartyStrip(battleSys, enemy2Slot,
+                (SIM_HudHD_Rect){ 282.0f, 2.0f, 50.0f, 8.5f },
+                enemy2CardVis && (battleType & BATTLE_TYPE_TRAINER),
+                &frame.extraPartyStrips[1]);
+        } else {
+            HdHudFillPartyStrip(battleSys, (enemy1Slot >= 0) ? enemy1Slot : BATTLER_ENEMY_1,
+                (SIM_HudHD_Rect){ 236.0f, 2.0f, 54.0f, 8.5f },
+                anyEnemyCard && (battleType & BATTLE_TYPE_TRAINER),
+                &frame.partyStrips[1]);
+        }
     } else {
         HdHudFillPartyStrip(battleSys, BATTLER_PLAYER_1,
             (battleType & BATTLE_TYPE_DOUBLES)
@@ -3462,6 +3518,13 @@ void BattleHud_SyncFrame(BattleSystem *battleSys)
     HdHudDumpFrame(&frame);
     BattleBdspDialogue_FillFrame(battleSys, &frame);
     BattleBdspOverlay_FillFrame(battleSys, &frame);
+    if (frame.dialogue.visible) {
+        frame.extraPartyStrips[0].visible = 0;
+    }
+    if (frame.overlay.kind != SIM_HUDHD_OVERLAY_NONE) {
+        frame.extraPartyStrips[0].visible = 0;
+        frame.extraPartyStrips[1].visible = 0;
+    }
     GameHudHD_Submit(&frame);
 }
 

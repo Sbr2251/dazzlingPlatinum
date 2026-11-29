@@ -2348,7 +2348,7 @@ index 4c50209..fea3d68 100644
  
 diff --git a/include/simulator/sim_battle3d.h b/include/simulator/sim_battle3d.h
 new file mode 100644
-index 0000000..640813e
+index 0000000..f780137
 --- /dev/null
 +++ b/include/simulator/sim_battle3d.h
 @@ -0,0 +1,257 @@
@@ -2467,7 +2467,7 @@ index 0000000..640813e
 +        float attachOffset[3];
 +        int trainerId;     // BDSP trXXXX id (when kind == SIM_BATTLE3D_ACTOR_OPPONENT_TRAINER)
 +        int ballVariant;   // 0=Poke, 1=Great, 2=Ultra, 3=Master, 4=Safari, 5=Quick, 6=Dusk, 7=Premier
-+    } actors[4];
++    } actors[6];
 +    // 3D Poke Ball open / materialization light burst VFX
 +    struct SIM_Battle3DBurst {
 +        int active;
@@ -26722,10 +26722,10 @@ index 0000000..9b77bde
 +} // namespace SIM::Render
 diff --git a/libraries/sim/src/render_gpu/fx_hudhd.cpp b/libraries/sim/src/render_gpu/fx_hudhd.cpp
 new file mode 100644
-index 0000000..453e8a9
+index 0000000..3b4ef9f
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/fx_hudhd.cpp
-@@ -0,0 +1,1983 @@
+@@ -0,0 +1,1986 @@
 +#include "fx_hudhd.hpp"
 +#include "fx_hudhd_ext.hpp"
 +
@@ -27781,15 +27781,12 @@ index 0000000..453e8a9
 +  const bool bdsp3dStyle = mModelsActive;
 +  const float pulse = 0.5f + 0.5f * std::sin(mTimeSec * 4.5f);
 +
-+  auto drawPartyStrips = [&]() {
-+    for (int p = 0; p < 2; ++p) {
-+      const auto &ps = mLatched.partyStrips[p];
-+      if (!ps.visible || ps.count <= 0) continue;
++  auto drawOnePartyStrip = [&](const SIM_HudHD_PartyStrip &ps, bool isEnemyBar) {
++      if (!ps.visible || ps.count <= 0) return;
 +      if (bdsp3dStyle) {
 +        // BDSP Switch party ball bar: sleek dark-grey translucent strip tucked
 +        // seamlessly behind the card edge (below left half of player card, above
 +        // right half of enemy card).
-+        const bool isEnemyBar = (p == 1);
 +        const float barY = isEnemyBar ? ps.rect.y : (ps.rect.y - 1.5f);
 +        const float barH = ps.rect.h + 1.5f;
 +        db.RoundRect(ps.rect.x, barY, ps.rect.w, barH, 1.8f,
@@ -27819,7 +27816,7 @@ index 0000000..453e8a9
 +            db.DrawPokeBall(bx, by, r, ps.balls[b], 1.0f);
 +          }
 +        }
-+        continue;
++        return;
 +      }
 +
 +      if (useBdspUi && mUiAtlas.partyStrip) {
@@ -27853,6 +27850,12 @@ index 0000000..453e8a9
 +          db.DrawPokeBall(bx, by, r, ps.balls[b], 1.0f);
 +        }
 +      }
++  };
++
++  auto drawPartyStrips = [&]() {
++    for (int p = 0; p < 2; ++p) {
++      drawOnePartyStrip(mLatched.partyStrips[p], p == 1);
++      drawOnePartyStrip(mLatched.extraPartyStrips[p], p == 1);
 +    }
 +  };
 +
