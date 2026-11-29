@@ -36,6 +36,35 @@
 #define BDSP_HIT_FLASH_PEAK  0.85f
 #define BDSP_HIT_FLASH_DUR   0.28f
 
+// Wave 3: BDSP PokemonShaderCol elemental hit tint envelope (~0.65s total).
+#define BDSP_HIT_TINT_RAMP_DUR  0.08f
+#define BDSP_HIT_TINT_HOLD_DUR  0.15f
+#define BDSP_HIT_TINT_DECAY_DUR 0.42f
+#define BDSP_HIT_TINT_TOTAL_DUR (BDSP_HIT_TINT_RAMP_DUR + BDSP_HIT_TINT_HOLD_DUR + BDSP_HIT_TINT_DECAY_DUR)
+
+// Elemental hit tint colors (BDSP PokemonShaderCol) for defender glow on hit.
+static const float sHitTintColors[NUM_POKEMON_TYPES][3] = {
+    [TYPE_NORMAL]   = { 1.00f, 0.92f, 0.76f }, // warm impact glow
+    [TYPE_FIGHTING] = { 0.96f, 0.24f, 0.16f }, // blazing crimson
+    [TYPE_FLYING]   = { 0.70f, 0.90f, 1.00f }, // crisp sky cyan
+    [TYPE_POISON]   = { 0.76f, 0.22f, 0.94f }, // royal venom purple
+    [TYPE_GROUND]   = { 0.90f, 0.66f, 0.28f }, // earth ochre
+    [TYPE_ROCK]     = { 0.82f, 0.62f, 0.34f }, // stone bronze
+    [TYPE_BUG]      = { 0.62f, 0.90f, 0.18f }, // vibrant lime
+    [TYPE_GHOST]    = { 0.54f, 0.28f, 0.92f }, // spectral purple
+    [TYPE_STEEL]    = { 0.74f, 0.84f, 0.96f }, // metallic silver-blue
+    [TYPE_MYSTERY]  = { 0.40f, 0.84f, 0.76f }, // mystic teal
+    [TYPE_FIRE]     = { 1.00f, 0.45f, 0.08f }, // BDSP ew053 blazing orange-red
+    [TYPE_WATER]    = { 0.18f, 0.68f, 1.00f }, // vivid aqua blue
+    [TYPE_GRASS]    = { 0.24f, 0.90f, 0.34f }, // luminous emerald
+    [TYPE_ELECTRIC] = { 1.00f, 0.92f, 0.14f }, // bright electric yellow
+    [TYPE_PSYCHIC]  = { 1.00f, 0.32f, 0.72f }, // radiant magenta
+    [TYPE_ICE]      = { 0.38f, 0.90f, 1.00f }, // icy cyan
+    [TYPE_DRAGON]   = { 0.46f, 0.36f, 1.00f }, // royal dragon indigo
+    [TYPE_DARK]     = { 0.42f, 0.22f, 0.64f }, // obsidian shadow violet
+    [TYPE_FAIRY]    = { 1.00f, 0.56f, 0.86f }, // fairy pink
+};
+
 // Full 19-type BDSP elemental color palette matching generated/pokemon_types.txt.
 static const float sTypeColors[NUM_POKEMON_TYPES][3] = {
     [TYPE_NORMAL]   = { 0.96f, 0.93f, 0.84f }, // warm-white
@@ -94,6 +123,12 @@ typedef struct BdspBattlerVfxState {
     BOOL hitFlashActive;
     float hitFlashTime;
 
+    BOOL hitTintActive;
+    float hitTintDelay;
+    float hitTintTime;
+    float hitTintColor[3];
+    float hitTintPeak;
+
     BOOL pendingHit;
     BOOL pendingShiny;
 
@@ -103,6 +138,7 @@ typedef struct BdspBattlerVfxState {
 
     int lastAttacker;
     int lastMoveType;
+    BOOL lastMoveContact;
 } BdspBattlerVfxState;
 
 typedef struct BdspVfxSystem {
@@ -122,6 +158,25 @@ static void GetTypeColor(int moveType, float outColor[3])
     outColor[0] = sTypeColors[moveType][0];
     outColor[1] = sTypeColors[moveType][1];
     outColor[2] = sTypeColors[moveType][2];
+}
+
+static void TriggerElementalHitTint(int battler, int moveType, float delay)
+{
+    BdspBattlerVfxState *bs;
+    int t;
+
+    if (battler < 0 || battler >= SIM_BATTLE3D_MAX_BATTLERS) {
+        return;
+    }
+    t = (moveType >= 0 && moveType < NUM_POKEMON_TYPES) ? moveType : TYPE_NORMAL;
+    bs = &sVfx.battlers[battler];
+    bs->hitTintActive = TRUE;
+    bs->hitTintDelay = (delay > 0.0f) ? delay : 0.0f;
+    bs->hitTintTime = 0.0f;
+    bs->hitTintColor[0] = sHitTintColors[t][0];
+    bs->hitTintColor[1] = sHitTintColors[t][1];
+    bs->hitTintColor[2] = sHitTintColors[t][2];
+    bs->hitTintPeak = (t == TYPE_NORMAL) ? 0.50f : 0.88f;
 }
 
 static int MapStatusCondition(u32 status)
@@ -310,8 +365,10 @@ static void ProcessAttack(const SIM_Battle3DFrame *frame, const BattleContext *c
     dst[2] = defB->worldZ;
 
     if (pa->moveClass != CLASS_STATUS) {
+        BOOL isContact = (pa->moveClass == CLASS_PHYSICAL && (pa->moveFlags & MOVE_FLAG_MAKES_CONTACT)) ? TRUE : FALSE;
         sVfx.battlers[defender].lastAttacker = attacker;
         sVfx.battlers[defender].lastMoveType = pa->moveType;
+        sVfx.battlers[defender].lastMoveContact = isContact;
         if (pa->moveRange == RANGE_ADJACENT_OPPONENTS || pa->moveRange == RANGE_ALL_ADJACENT) {
             int j;
             for (j = 0; j < maxBattlers; j++) {
@@ -324,13 +381,16 @@ static void ProcessAttack(const SIM_Battle3DFrame *frame, const BattleContext *c
                 }
                 sVfx.battlers[j].lastAttacker = attacker;
                 sVfx.battlers[j].lastMoveType = pa->moveType;
+                sVfx.battlers[j].lastMoveContact = isContact;
             }
         }
     }
 
     if (pa->moveClass == CLASS_PHYSICAL && (pa->moveFlags & MOVE_FLAG_MAKES_CONTACT)) {
-        // Contact physical move: toned lunge (~22% of gap so it blends cleanly with 2D dxPx) + impact.
+        // Contact physical move: toned lunge (~22% of gap so it blends cleanly with 2D dxPx),
+        // BDSP speed-lines + kicked-up ground dust behind attacker, and cartoon starburst hit-mark on defender.
         BdspBattlerVfxState *abs = &sVfx.battlers[attacker];
+        float footSrc[3] = { atkB->worldX, atkB->worldY, atkB->worldZ };
         abs->lungeActive = TRUE;
         abs->isKnockback = FALSE;
         abs->lungeTime = 0.0f;
@@ -338,9 +398,12 @@ static void ProcessAttack(const SIM_Battle3DFrame *frame, const BattleContext *c
         abs->lungeVec[1] = 0.0f;
         abs->lungeVec[2] = (defB->worldZ - atkB->worldZ) * BDSP_LUNGE_FRAC;
 
-        // Impact burst timed to lunge arrival at the defender.
-        SpawnVfx(SIM_BATTLE3D_VFX_IMPACT, pa->moveType, defender, -1, 0.0f,
-                 0.24f, 0.48f, src, dst, color, 1.15f);
+        // Attacker rush speed-lines + ground dust puff (moveType >= 100 signals BDSP contact VFX).
+        SpawnVfx(SIM_BATTLE3D_VFX_PROJECTILE, 100 + pa->moveType, defender, -1, 0.0f,
+                 0.02f, 0.42f, footSrc, dst, color, 1.15f);
+        // Cartoon starburst hit-mark timed to lunge arrival at the defender.
+        SpawnVfx(SIM_BATTLE3D_VFX_IMPACT, 100 + pa->moveType, defender, -1, 0.0f,
+                 0.22f, 0.46f, src, dst, color, 1.18f);
     } else if (pa->moveClass == CLASS_PHYSICAL
                && (pa->moveRange == RANGE_ALL_ADJACENT || pa->moveRange == RANGE_ADJACENT_OPPONENTS)) {
         // Non-contact spread physical moves (Earthquake, Rock Slide): impact bursts on targets, no lunge.
@@ -377,11 +440,13 @@ static void ProcessAttack(const SIM_Battle3DFrame *frame, const BattleContext *c
     } else if (pa->moveClass == CLASS_SPECIAL) {
         // Special moves (Flamethrower, Ice Beam, Hydro Pump, Thunderbolt):
         // timed to BDSP ew053 2-shot choreography: muzzle charge & roaring jet in Shot 1 (0.15..1.05s),
-        // torrent engulfing defender + fiery shockwave in Shot 2 (1.05..2.20s).
+        // torrent engulfing defender + fiery shockwave + elemental hit tint in Shot 2 (1.05..2.20s).
         SpawnVfx(SIM_BATTLE3D_VFX_PROJECTILE, pa->moveType, defender, -1, 0.0f,
                  0.12f, 1.90f, src, dst, color, 1.15f);
         SpawnVfx(SIM_BATTLE3D_VFX_IMPACT, pa->moveType, defender, -1, 0.0f,
                  1.05f, 0.90f, src, dst, color, 1.25f);
+        // Arm BDSP PokemonShaderCol elemental hit tint as Shot 2 engulfs the defender.
+        TriggerElementalHitTint(defender, pa->moveType, 1.02f);
     } else {
         // CLASS_STATUS: rising aura rings on self/ally recipient or falling rings on opponent.
         BOOL sameSide = (defB->isPlayer == atkB->isPlayer);
@@ -413,9 +478,10 @@ static void ProcessHit(const SIM_Battle3DFrame *frame, int maxBattlers, int defe
     bs = &sVfx.battlers[defender];
     defB = &frame->battlers[defender];
 
-    // Crisp white hit-flash (0.85 -> 0.0 over 0.28s).
+    // Crisp white hit-flash (0.85 -> 0.0 over 0.28s) + elemental PokemonShaderCol hit tint (~0.65s).
     bs->hitFlashActive = TRUE;
     bs->hitFlashTime = 0.0f;
+    TriggerElementalHitTint(defender, bs->lastMoveType, 0.0f);
 
     // Brief crisp knockback jolt away from the attacker.
     attacker = bs->lastAttacker;
@@ -451,8 +517,9 @@ static void ProcessHit(const SIM_Battle3DFrame *frame, int maxBattlers, int defe
     if (defB->visible && !HasRecentImpactForBattler(defender)) {
         float color[3];
         float pos[3] = { defB->worldX, defB->worldY + 0.80f, defB->worldZ };
+        int mt = bs->lastMoveContact ? (100 + bs->lastMoveType) : bs->lastMoveType;
         GetTypeColor(bs->lastMoveType, color);
-        SpawnVfx(SIM_BATTLE3D_VFX_IMPACT, bs->lastMoveType, defender, -1, 0.0f,
+        SpawnVfx(SIM_BATTLE3D_VFX_IMPACT, mt, defender, -1, 0.0f,
                  0.0f, 0.42f, pos, pos, color, 1.05f);
     }
 }
@@ -487,6 +554,16 @@ void BattleBdspVfx_DiscardPending(void)
             bs->hitFlashTime += BDSP_VFX_DT;
             if (bs->hitFlashTime >= BDSP_HIT_FLASH_DUR) {
                 bs->hitFlashActive = FALSE;
+            }
+        }
+        if (bs->hitTintActive) {
+            if (bs->hitTintDelay > 0.0f) {
+                bs->hitTintDelay -= BDSP_VFX_DT;
+            } else {
+                bs->hitTintTime += BDSP_VFX_DT;
+                if (bs->hitTintTime >= BDSP_HIT_TINT_TOTAL_DUR) {
+                    bs->hitTintActive = FALSE;
+                }
             }
         }
     }
@@ -623,6 +700,10 @@ void BattleBdspVfx_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
         SIM_Battle3DBattler *b = &frame->battlers[i];
 
         b->hitFlash = 0.0f;
+        b->hitTintColor[0] = 0.0f;
+        b->hitTintColor[1] = 0.0f;
+        b->hitTintColor[2] = 0.0f;
+        b->hitTintAmount = 0.0f;
         b->lungeOffset[0] = 0.0f;
         b->lungeOffset[1] = 0.0f;
         b->lungeOffset[2] = 0.0f;
@@ -631,6 +712,7 @@ void BattleBdspVfx_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
         if (!b->visible) {
             bs->lungeActive = FALSE;
             bs->hitFlashActive = FALSE;
+            bs->hitTintActive = FALSE;
             continue;
         }
 
@@ -693,6 +775,34 @@ void BattleBdspVfx_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
                 float inv = 1.0f - u;
                 b->hitFlash = BDSP_HIT_FLASH_PEAK * inv * inv;
                 bs->hitFlashTime += BDSP_VFX_DT;
+            }
+        }
+
+        if (bs->hitTintActive) {
+            if (bs->hitTintDelay > 0.0f) {
+                bs->hitTintDelay -= BDSP_VFX_DT;
+            } else {
+                float t = bs->hitTintTime;
+                float amt = 0.0f;
+                if (t < BDSP_HIT_TINT_RAMP_DUR) {
+                    float u = t / BDSP_HIT_TINT_RAMP_DUR;
+                    amt = bs->hitTintPeak * (u * u * (3.0f - 2.0f * u));
+                } else if (t < BDSP_HIT_TINT_RAMP_DUR + BDSP_HIT_TINT_HOLD_DUR) {
+                    amt = bs->hitTintPeak;
+                } else if (t < BDSP_HIT_TINT_TOTAL_DUR) {
+                    float u = (t - (BDSP_HIT_TINT_RAMP_DUR + BDSP_HIT_TINT_HOLD_DUR)) / BDSP_HIT_TINT_DECAY_DUR;
+                    float inv = 1.0f - u;
+                    amt = bs->hitTintPeak * inv * inv;
+                } else {
+                    bs->hitTintActive = FALSE;
+                }
+                if (bs->hitTintActive && amt > 0.001f) {
+                    b->hitTintColor[0] = bs->hitTintColor[0];
+                    b->hitTintColor[1] = bs->hitTintColor[1];
+                    b->hitTintColor[2] = bs->hitTintColor[2];
+                    b->hitTintAmount = amt;
+                }
+                bs->hitTintTime += BDSP_VFX_DT;
             }
         }
 
