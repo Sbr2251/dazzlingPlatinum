@@ -112,6 +112,7 @@ struct BattleSystem {
     enum BattleTerrain terrain;
     enum BattleBackground background;
     int mapHeader;
+    int mapHeaderID;
     u32 battleStatusMask;
     enum TimeOfDay time;
     int fieldHour;

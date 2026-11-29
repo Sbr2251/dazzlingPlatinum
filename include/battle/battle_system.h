@@ -153,6 +153,7 @@ PCBoxes *BattleSystem_GetPCBoxes(BattleSystem *battleSys);
 enum BattleTerrain BattleSystem_GetTerrain(BattleSystem *battleSys);
 enum BattleBackground BattleSystem_GetBackground(BattleSystem *battleSys);
 int BattleSystem_GetMapHeader(BattleSystem *battleSys);
+int BattleSystem_GetMapHeaderID(BattleSystem *battleSys);
 int BattleSystem_GetPartner(BattleSystem *battleSys, int battler);
 
 /**

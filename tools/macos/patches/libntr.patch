@@ -17997,7 +17997,7 @@ index 0000000..5f952c6
 +} // namespace SIM::Render
 diff --git a/libraries/sim/src/render_gpu/fx_battle3d.cpp b/libraries/sim/src/render_gpu/fx_battle3d.cpp
 new file mode 100644
-index 0000000..3d0da76
+index 0000000..8f0ce69
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/fx_battle3d.cpp
 @@ -0,0 +1,4143 @@
@@ -18885,7 +18885,7 @@ index 0000000..3d0da76
 +    case 52: case 55:
 +      return SIM_BATTLE3D_BIOME_CAVE;
 +    case 17:
-+      return SIM_BATTLE3D_BIOME_SNOW;
++      return SIM_BATTLE3D_BIOME_FOREST;
 +    case 4:
 +      return SIM_BATTLE3D_BIOME_PLAIN;
 +    default:

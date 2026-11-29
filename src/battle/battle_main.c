@@ -1170,6 +1170,7 @@ static void BattleSys_New(BattleSystem *battleSys, FieldBattleDTO *dto)
     battleSys->terrain = dto->terrain;
     battleSys->background = dto->background;
     battleSys->mapHeader = dto->mapLabelTextID;
+    battleSys->mapHeaderID = dto->mapHeaderID;
     battleSys->time = dto->timeOfDay;
     battleSys->fieldHour = dto->fieldHour;
     battleSys->fieldMinute = dto->fieldMinute;

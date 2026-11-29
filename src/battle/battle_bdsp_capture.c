@@ -618,6 +618,10 @@ void BattleBdspCapture_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
     }
 
     case BDSP_CAP_PHASE_CAUGHT: {
+        if (!sCap.syncedToTask && sCap.phaseTime > 6.0f) {
+            BattleBdspCapture_End();
+            return;
+        }
         if (tgt >= 0 && tgt < SIM_BATTLE3D_MAX_BATTLERS) {
             frame->battlers[tgt].visible = 0;
         }

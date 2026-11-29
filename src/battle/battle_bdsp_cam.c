@@ -1008,7 +1008,11 @@ void BattleBdspCam_NotifyCapturePhase(int phase, const float ballWorldPos[3])
         }
     }
 
+    if (sCam.mode == CAM_MODE_FAINT) {
+        return;
+    }
     if (sCam.mode != CAM_MODE_CAPTURE) {
+        sCam.wasSeqCam = FALSE;
         TransitionToMode(CAM_MODE_CAPTURE, CAM_CLIP_WAIT_IDLE_0, 0.22f);
         sCam.capturePhase = phase;
         sCam.capturePhaseTime = 0.0f;
@@ -1909,6 +1913,7 @@ void BattleBdspCam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
     {
         float seqEye[3], seqTrg[3], seqFov = 36.0f, seqShake[3] = { 0.0f, 0.0f, 0.0f };
         if (sCam.mode != CAM_MODE_FAINT && sCam.mode != CAM_MODE_CAPTURE
+            && sCam.mode != CAM_MODE_THROW && sCam.mode != CAM_MODE_INTRO
             && BattleBdspSeq_SampleCamera(seqEye, seqTrg, &seqFov, seqShake)) {
             outPose.eye[0] = seqEye[0];
             outPose.eye[1] = seqEye[1];
@@ -1921,7 +1926,10 @@ void BattleBdspCam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
         } else {
             if (sCam.wasSeqCam) {
                 sCam.wasSeqCam = FALSE;
-                TransitionToMode(CAM_MODE_IDLE, CAM_CLIP_WAIT_IDLE_0, 0.18f);
+                if (sCam.mode != CAM_MODE_FAINT && sCam.mode != CAM_MODE_CAPTURE
+                    && sCam.mode != CAM_MODE_THROW && sCam.mode != CAM_MODE_INTRO) {
+                    TransitionToMode(CAM_MODE_IDLE, CAM_CLIP_WAIT_IDLE_0, 0.18f);
+                }
                 sCam.idleCycleIdx = 0;
                 sCam.idlePassDir = 1;
             }

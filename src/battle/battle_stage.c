@@ -2137,9 +2137,10 @@ static int ResolveBdspArenaId(BattleSystem *battleSys)
     if (!sForceInit) {
         const char *env = getenv("SIM_BDSP_FORCE_ARENA_ID");
         if (env != NULL && env[0] != '\0') {
-            int forced = atoi(env);
-            if (forced > 0 && forced <= 999) {
-                sForceArenaId = forced;
+            char *endp = NULL;
+            long forced = strtol(env, &endp, 10);
+            if (endp != env && endp != NULL && *endp == '\0' && forced > 0 && forced <= 999) {
+                sForceArenaId = (int)forced;
             }
         }
         sForceInit = 1;
@@ -2176,7 +2177,7 @@ static int ResolveBdspArenaId(BattleSystem *battleSys)
         break;
     }
 
-    switch (BattleSystem_GetMapHeader(battleSys)) {
+    switch (BattleSystem_GetMapHeaderID(battleSys)) {
     case MAP_HEADER_OREBURGH_CITY_GYM:
         return 24;
     case MAP_HEADER_ETERNA_CITY_GYM:
@@ -2877,9 +2878,9 @@ static void SubmitBdspFrame(void)
                                 sBdspPendingSeqAttack.attacker, sBdspPendingSeqAttack.defender, &frame);
     }
     BattleBdspSeq_Update(battleSys, &frame, BDSP_ANIM_DT);
+    BattleBdspCapture_Update(battleSys, &frame);
     BattleBdspCam_Update(battleSys, &frame);
     BattleBdspTrainer_Update(battleSys, &frame);
-    BattleBdspCapture_Update(battleSys, &frame);
     BattleBdspVfx_Update(battleSys, &frame);
     BdspDumpFrame(frameNum, &frame, battleSys, maxBattlers);
     SIM_Battle3D_SubmitFrame(&frame);

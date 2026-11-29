@@ -393,6 +393,11 @@ int BattleSystem_GetMapHeader(BattleSystem *battleSys)
     return battleSys->mapHeader;
 }
 
+int BattleSystem_GetMapHeaderID(BattleSystem *battleSys)
+{
+    return (battleSys != NULL) ? battleSys->mapHeaderID : 0;
+}
+
 int BattleSystem_GetPartner(BattleSystem *battleSys, int battler)
 {
     int i;
