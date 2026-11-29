@@ -132,7 +132,7 @@ enum SIM_Battle3DVfxKind {
     SIM_BATTLE3D_VFX_ABSORB_BEAM = 6,
     SIM_BATTLE3D_VFX_CATCH_STARS = 7
 };
-#define SIM_BATTLE3D_MAX_ACTORS 4
+#define SIM_BATTLE3D_MAX_ACTORS 6
 typedef struct SIM_Battle3DActor SIM_Battle3DActor;
 enum SIM_Battle3DActorKind {
     SIM_BATTLE3D_ACTOR_NONE = 0,

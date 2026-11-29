@@ -2348,7 +2348,7 @@ index 4c50209..fea3d68 100644
  
 diff --git a/include/simulator/sim_battle3d.h b/include/simulator/sim_battle3d.h
 new file mode 100644
-index 0000000..23557f5
+index 0000000..640813e
 --- /dev/null
 +++ b/include/simulator/sim_battle3d.h
 @@ -0,0 +1,257 @@
@@ -2507,7 +2507,7 @@ index 0000000..23557f5
 +    SIM_BATTLE3D_VFX_CATCH_STARS = 7   // celebratory gold stars on successful catch
 +};
 +
-+#define SIM_BATTLE3D_MAX_ACTORS 4
++#define SIM_BATTLE3D_MAX_ACTORS 6
 +typedef struct SIM_Battle3DActor SIM_Battle3DActor;
 +
 +enum SIM_Battle3DActorKind {
@@ -3096,10 +3096,10 @@ index 0000000..240e2b0
 +}  // namespace SIM::Helpers
 diff --git a/include/simulator/sim_hud_hd.h b/include/simulator/sim_hud_hd.h
 new file mode 100644
-index 0000000..2183992
+index 0000000..eec9363
 --- /dev/null
 +++ b/include/simulator/sim_hud_hd.h
-@@ -0,0 +1,246 @@
+@@ -0,0 +1,247 @@
 +#ifndef SIMULATOR_SIM_HUD_HD_H
 +#define SIMULATOR_SIM_HUD_HD_H
 +
@@ -3314,6 +3314,7 @@ index 0000000..2183992
 +    float canvasW, canvasH;         // 342, 192
 +    SIM_HudHD_Card cards[SIM_HUDHD_MAX_CARDS];
 +    SIM_HudHD_PartyStrip partyStrips[2];   // [0] player, [1] enemy
++    SIM_HudHD_PartyStrip extraPartyStrips[2]; // Wave 4: split-party 2v2/Tag [0] partner, [1] enemy2
 +    int numButtons;
 +    SIM_HudHD_Button buttons[SIM_HUDHD_MAX_BUTTONS];
 +    int numMoves;
