@@ -173,15 +173,150 @@ def _pack_smoke_core_texture(mat: Any) -> Image.Image | None:
 
 
 def _detect_material_pbr(mat: Any | None) -> tuple[float, float]:
-    """Return (metallic, roughness) cues from BDSP material properties (e.g. _SphereMapTex)."""
+    """Return (metallic, roughness) cues from BDSP material properties (_SphereMapTex, _Specular*)."""
     if mat is None:
         return 0.0, 0.9
+    lmname = mat.m_Name.lower()
+    if "firecore" in lmname or "smokecore" in lmname:
+        return 0.0, 0.9
     tex_envs = _get_dict(mat.m_SavedProperties.m_TexEnvs)
+    fl = _get_dict(mat.m_SavedProperties.m_Floats)
+    is_eye = "eye" in lmname
+
     sp = tex_envs.get("_SphereMapTex")
     has_sphere = bool(sp and sp.m_Texture.path_id)
     if has_sphere:
-        return 0.25, 0.22
+        if is_eye:
+            # Keep eyes subtly glossy rather than metallic chrome
+            return 0.08, 0.30
+        sp_val = float(fl.get("_SphereMapColorVal", 1.0))
+        sp_max = 0.55
+        try:
+            sp_im = sp.m_Texture.read().image.convert("L")
+            sp_max = float(np.array(sp_im, dtype=np.float32).max()) / 255.0
+        except Exception:
+            pass
+        matcap_strength = max(0.35, min(1.0, sp_val * max(sp_max, 0.35) * 1.45))
+        metallic = round(0.45 + 0.45 * matcap_strength, 3)
+        roughness = round(0.28 - 0.14 * matcap_strength, 3)
+        return metallic, roughness
+
+    if not is_eye:
+        spc_mask = float(fl.get("_SpecularMaskEnable", 0.0)) >= 0.5
+        if spc_mask or "spc" in lmname:
+            return 0.38, 0.30
     return 0.0, 0.9
+
+
+def _extract_material_normal(
+    mat: Any | None,
+    usx: float,
+    usy: float,
+    max_dim: int = 256,
+) -> tuple[Image.Image | None, float, int]:
+    """Decode BDSP Unity _NormalMapTex (DXT5nm/ASTCnm: X=A, Y=G) into a standard RGB glTF normalTexture.
+
+    Returns (rgb_image, normal_scale, source_tex_path_id).
+    Aligns UV tiling/mirroring with mesh TEXCOORD_0 (usx, usy) and resizes to max_dim x max_dim.
+    """
+    if mat is None:
+        return None, 1.0, 0
+    lmname = mat.m_Name.lower()
+    if "firecore" in lmname or "smokecore" in lmname:
+        return None, 1.0, 0
+
+    tex_envs = _get_dict(mat.m_SavedProperties.m_TexEnvs)
+    nm_te = tex_envs.get("_NormalMapTex") or tex_envs.get("_BumpMap")
+    if not nm_te or not nm_te.m_Texture.path_id:
+        return None, 1.0, 0
+
+    nm_pid = int(nm_te.m_Texture.path_id)
+    try:
+        nm_tex = nm_te.m_Texture.read()
+        rgba = np.array(nm_tex.image.convert("RGBA"), dtype=np.float32) / 255.0
+    except Exception:
+        return None, 1.0, 0
+
+    # BDSP Switch ASTC/DXT5nm normal maps store R~=1.0, B==G==Y, A==X.
+    if float(np.median(rgba[:, :, 0])) > 0.90 and float(rgba[:, :, 3].std()) > 0.005:
+        nx = rgba[:, :, 3] * 2.0 - 1.0
+        ny = rgba[:, :, 1] * 2.0 - 1.0
+    else:
+        nx = rgba[:, :, 0] * 2.0 - 1.0
+        ny = rgba[:, :, 1] * 2.0 - 1.0
+
+    # Skip completely flat normal maps (saves GLB size and VRAM; runtime binds 1x1 flat fallback).
+    if max(float(np.abs(nx).max()), float(np.abs(ny).max())) < 0.015:
+        return None, 1.0, 0
+
+    # Clamp ASTC compression overshoot so Z stays well-defined and unit-length.
+    xy2 = nx * nx + ny * ny
+    over = xy2 > 0.98
+    if np.any(over):
+        inv = np.sqrt(0.98 / np.maximum(xy2, 1e-6))
+        nx = np.where(over, nx * inv, nx)
+        ny = np.where(over, ny * inv, ny)
+        xy2 = nx * nx + ny * ny
+    nz = np.sqrt(np.maximum(0.0, 1.0 - xy2))
+
+    # Align _NormalMapTex UV scale with the final mesh TEXCOORD_0 scale (usx, usy).
+    nm_sx = abs(float(nm_te.m_Scale.x))
+    nm_sy = abs(float(nm_te.m_Scale.y))
+    nm_wrap_u = int(nm_tex.m_TextureSettings.m_WrapU)
+    nm_wrap_v = int(nm_tex.m_TextureSettings.m_WrapV)
+    rel_sx = nm_sx / max(abs(usx), 1e-4)
+    rel_sy = nm_sy / max(abs(usy), 1e-4)
+
+    if abs(rel_sx - 1.0) > 0.05:
+        if abs(rel_sx - 2.0) < 0.05 and nm_wrap_u == 2:
+            # Mirror horizontally: tangent X flips sign across mirror axis!
+            nx = np.concatenate([nx, -nx[:, ::-1]], axis=1)
+            ny = np.concatenate([ny, ny[:, ::-1]], axis=1)
+            nz = np.concatenate([nz, nz[:, ::-1]], axis=1)
+        elif abs(rel_sx - round(rel_sx)) < 0.05 and 2 <= round(rel_sx) <= 4:
+            k = int(round(rel_sx))
+            nx = np.tile(nx, (1, k))
+            ny = np.tile(ny, (1, k))
+            nz = np.tile(nz, (1, k))
+        else:
+            return None, 1.0, 0
+
+    if abs(rel_sy - 1.0) > 0.05:
+        if abs(rel_sy - 2.0) < 0.05 and nm_wrap_v == 2:
+            nx = np.concatenate([nx, nx[::-1, :]], axis=0)
+            ny = np.concatenate([ny, -ny[::-1, :]], axis=0)
+            nz = np.concatenate([nz, nz[::-1, :]], axis=0)
+        elif abs(rel_sy - round(rel_sy)) < 0.05 and 2 <= round(rel_sy) <= 4:
+            k = int(round(rel_sy))
+            nx = np.tile(nx, (k, 1))
+            ny = np.tile(ny, (k, 1))
+            nz = np.tile(nz, (k, 1))
+        else:
+            return None, 1.0, 0
+
+    rgb = np.stack([nx * 0.5 + 0.5, ny * 0.5 + 0.5, nz * 0.5 + 0.5], axis=2)
+    u8 = np.clip(rgb * 255.0 + 0.5, 0, 255).astype(np.uint8)
+    im = Image.fromarray(u8, mode="RGB")
+
+    # Cap resolution to max_dim x max_dim (256x256) and re-normalize after bilinear resize.
+    w, h = im.size
+    if w > max_dim or h > max_dim:
+        scale_r = min(max_dim / float(w), max_dim / float(h))
+        nw = max(4, int(round(w * scale_r)))
+        nh = max(4, int(round(h * scale_r)))
+        im = im.resize((nw, nh), Image.Resampling.BILINEAR)
+        rarr = (np.array(im, dtype=np.float32) / 255.0) * 2.0 - 1.0
+        rlen = np.linalg.norm(rarr, axis=2, keepdims=True)
+        rarr = np.where(rlen > 1e-4, rarr / np.maximum(rlen, 1e-4), np.array([0.0, 0.0, 1.0], dtype=np.float32))
+        rarr[:, :, 2] = np.maximum(rarr[:, :, 2], 0.05)
+        rlen2 = np.linalg.norm(rarr, axis=2, keepdims=True)
+        rarr /= np.maximum(rlen2, 1e-4)
+        im = Image.fromarray(np.clip((rarr * 0.5 + 0.5) * 255.0 + 0.5, 0, 255).astype(np.uint8), mode="RGB")
+
+    fl = _get_dict(mat.m_SavedProperties.m_Floats)
+    bump_scale = float(fl.get("_BumpScale", 1.0))
+    bump_scale = round(max(0.25, min(2.0, bump_scale)), 3)
+    return im, bump_scale, nm_pid
 
 
 def _extract_material_diffuse(
@@ -633,6 +768,7 @@ def extract_pokemon_glb(
 
     # Build materials & mesh primitives (one unified mesh with 1 primitive per submesh)
     mat_cache: dict[str, tuple[int, tuple[float, float], tuple[float, float]]] = {}
+    normal_tex_cache: dict[tuple[int, float, float], int] = {}
     decoded_textures: list[tuple[str, Image.Image]] = []
     primitives: list[dict[str, Any]] = []
     all_positions: list[np.ndarray] = []
@@ -722,6 +858,23 @@ def extract_pokemon_glb(
                         double_sided = True
                         is_unlit = True
                     metallic_f, roughness_f = _detect_material_pbr(mat_obj)
+                    norm_tex_idx: int | None = None
+                    norm_scale = 1.0
+                    if mat_obj is not None and not is_unlit:
+                        nm_img, norm_scale, nm_pid = _extract_material_normal(mat_obj, uv_sc[0], uv_sc[1])
+                        if nm_img is not None and nm_pid != 0:
+                            nm_key = (nm_pid, round(uv_sc[0], 3), round(uv_sc[1], 3))
+                            if nm_key in normal_tex_cache:
+                                norm_tex_idx = normal_tex_cache[nm_key]
+                            else:
+                                norm_tex_idx = builder.add_texture_png(
+                                    nm_img,
+                                    f"{mat_name}_normal",
+                                    wrap_s=WRAP_REPEAT,
+                                    wrap_t=WRAP_REPEAT,
+                                    mode="RGB",
+                                )
+                                normal_tex_cache[nm_key] = norm_tex_idx
                     gltf_mat_idx = builder.add_material(
                         name=mat_name,
                         base_color_tex=tex_idx,
@@ -732,6 +885,8 @@ def extract_pokemon_glb(
                         roughness=roughness_f,
                         emissive_factor=emissive,
                         unlit=is_unlit,
+                        normal_tex=norm_tex_idx,
+                        normal_scale=norm_scale,
                     )
                     mat_cache[mat_name] = (gltf_mat_idx, uv_sc, uv_off)
 
