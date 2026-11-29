@@ -1909,6 +1909,7 @@ static void Task_SetEncounter(SysTask *task, void *data)
                     0,
                     HEAP_ID_BATTLE,
                     cryDelay);
+                BattleStage_NotifyBdspCry(monEncounterData->battler);
 
                 if (monEncounterData->battlerType == BATTLER_TYPE_SOLO_ENEMY || monEncounterData->battlerType == BATTLER_TYPE_ENEMY_SIDE_SLOT_1) {
                     ManagedSprite_SetPositionXY(monEncounterData->terrain->managedSprite, 24 * 8, 8 * 11);
@@ -1964,6 +1965,7 @@ static void Task_SetEncounter(SysTask *task, void *data)
                     0,
                     HEAP_ID_BATTLE,
                     cryDelay);
+                BattleStage_NotifyBdspCry(monEncounterData->battler);
 
                 if (monEncounterData->battlerType == BATTLER_TYPE_SOLO_PLAYER || monEncounterData->battlerType == BATTLER_TYPE_PLAYER_SIDE_SLOT_1) {
                     ManagedSprite_SetPositionXY(monEncounterData->terrain->managedSprite, 64, 128 + 8);
@@ -2063,6 +2065,7 @@ static void Task_SetGiratinaEncounter(SysTask *task, void *data)
                 0,
                 HEAP_ID_BATTLE,
                 cryDelay);
+            BattleStage_NotifyBdspCry(monEncounterData->battler);
 
             ManagedSprite_SetPositionXY(monEncounterData->terrain->managedSprite, 24 * 8, 8 * 11);
             PokemonSprite_StartFade(monEncounterData->sprite, 8, 0, 0, 0);
@@ -2247,6 +2250,7 @@ static void Task_ShowEncounter(SysTask *task, void *data)
                 monShowData->face,
                 0,
                 monShowData->battler);
+            BattleStage_NotifyBdspCry(monShowData->battler);
             PokemonSprite_StartFade(monShowData->battlerData->monSprite, 16, 0, 0, sFadeColors[monShowData->capturedBall]);
 
             monShowData->state = 5;
@@ -2294,6 +2298,7 @@ static void Task_ShowEncounter(SysTask *task, void *data)
                 monShowData->face,
                 0,
                 monShowData->battler);
+            BattleStage_NotifyBdspCry(monShowData->battler);
             PokemonSprite_StartFade(monShowData->battlerData->monSprite, 16, 0, 1, sFadeColors[monShowData->capturedBall]);
 
             monShowData->state = 5;
@@ -2446,6 +2451,7 @@ static void BattleDisplay_SummonTotemAlly(MonShowData *monShowData)
     PokemonSprite_SetAttribute(monShowData->battlerData->monSprite, MON_SPRITE_SHADOW_IS_AFFINE, 0);
     PokemonSprite_LoadCryDelay(monShowData->battlerData->narc, &cryDelay, monShowData->species, monShowData->battlerType);
     Species_PlayDelayedCry(BattleSystem_GetChatotCry(monShowData->battleSys, monShowData->battler), monShowData->cryMod, monShowData->species, monShowData->formNum, BATTLE_SOUND_PAN_RIGHT, SOUND_VOLUME_MAX, FALSE, HEAP_ID_BATTLE, cryDelay);
+    BattleStage_NotifyBdspCry(monShowData->battler);
     PokemonSprite_LoadAnim(monShowData->battlerData->narc, BattleSystem_GetPokemonAnimManager(monShowData->battleSys), monShowData->battlerData->monSprite, monShowData->species, monShowData->face, 0, monShowData->battler);
     PokemonSprite_StartFade(monShowData->battlerData->monSprite, 16, 0, 1, 0x7FFF);
     BattleDisplay_StartTotemStepAside(monShowData->battleSys);
@@ -2603,6 +2609,7 @@ static void Task_ShowPokemon(SysTask *task, void *data)
                 monShowData->face,
                 0,
                 monShowData->battler);
+            BattleStage_NotifyBdspCry(monShowData->battler);
             PokemonSprite_StartFade(monShowData->battlerData->monSprite, 16, 0, 0, sFadeColors[monShowData->capturedBall]);
             monShowData->state = 5;
         } else if (PokemonSprite_GetAttribute(monShowData->battlerData->monSprite, MON_SPRITE_SCALE_X) >= 0x100) {
@@ -2649,6 +2656,7 @@ static void Task_ShowPokemon(SysTask *task, void *data)
                 monShowData->face,
                 0,
                 monShowData->battler);
+            BattleStage_NotifyBdspCry(monShowData->battler);
             PokemonSprite_StartFade(monShowData->battlerData->monSprite, 16, 0, 1, sFadeColors[monShowData->capturedBall]);
             monShowData->state = 5;
         } else {
@@ -6519,6 +6527,9 @@ static BOOL AffinePulse_Reveal(AffinePulseTaskData *data)
         return TRUE;
     } else if (t == AFFINE_PULSE_REVEAL_CRY) {
         Sound_PlayPokemonCry(data->species, data->form);
+        if (data->battlerData != NULL) {
+            BattleStage_NotifyBdspCry(data->battlerData->battler);
+        }
     } else if (t == AFFINE_PULSE_REVEAL_UNFADE) {
         PokemonSprite_StartFade(sprite, 16, 0, 0, RGB(31, 31, 31));
     }

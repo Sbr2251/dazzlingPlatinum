@@ -6,7 +6,9 @@
 #include "constants/battle.h"
 #include "constants/battle/condition.h"
 #include "constants/battle/moves.h"
+#include "constants/items.h"
 #include "constants/moves.h"
+#include "generated/abilities.h"
 #include "generated/move_attributes.h"
 #include "generated/move_classes.h"
 #include "generated/move_ranges.h"
@@ -14,6 +16,7 @@
 
 #include "battle/battle_bdsp_capture.h"
 #include "battle/battle_context.h"
+#include "battle/battle_lib.h"
 #include "battle/battle_system.h"
 #include "move_table.h"
 
@@ -158,6 +161,105 @@ static void GetTypeColor(int moveType, float outColor[3])
     outColor[0] = sTypeColors[moveType][0];
     outColor[1] = sTypeColors[moveType][1];
     outColor[2] = sTypeColors[moveType][2];
+}
+
+// Resolve effective runtime move type for variable-type moves and abilities
+// (Normalize, Weather Ball, Hidden Power, Judgment, Natural Gift, Pixilate)
+// so both 3D move VFX and elemental hitTintColor match the real battle element.
+static int ResolveEffectiveMoveType(BattleSystem *battleSys, BattleContext *ctx,
+                                    int attacker, u16 move, int baseType)
+{
+    int type = (baseType >= 0 && baseType < NUM_POKEMON_TYPES) ? baseType : TYPE_NORMAL;
+    int ability;
+
+    if (ctx == NULL || attacker < 0 || attacker >= SIM_BATTLE3D_MAX_BATTLERS) {
+        return type;
+    }
+
+    ability = Battler_Ability(ctx, attacker);
+    if (ability == ABILITY_NORMALIZE) {
+        return TYPE_NORMAL;
+    }
+
+    // Prefer authoritative battleCtx->moveType when already computed by the battle script
+    // (critical for Natural Gift if the held Berry was consumed before animation starts).
+    if (ctx->attacker == attacker && ctx->moveCur == move
+        && ctx->moveType > TYPE_NORMAL && ctx->moveType < NUM_POKEMON_TYPES) {
+        type = ctx->moveType;
+    } else {
+        switch (move) {
+        case MOVE_WEATHER_BALL:
+            if (battleSys != NULL
+                && BattleSystem_CountAbility(battleSys, ctx, COUNT_ALIVE_BATTLERS, 0, ABILITY_CLOUD_NINE) == 0
+                && BattleSystem_CountAbility(battleSys, ctx, COUNT_ALIVE_BATTLERS, 0, ABILITY_AIR_LOCK) == 0
+                && (ctx->fieldConditionsMask & FIELD_CONDITION_WEATHER)) {
+                if (ctx->fieldConditionsMask & FIELD_CONDITION_RAINING) {
+                    type = TYPE_WATER;
+                }
+                if (ctx->fieldConditionsMask & FIELD_CONDITION_SANDSTORM) {
+                    type = TYPE_ROCK;
+                }
+                if (ctx->fieldConditionsMask & FIELD_CONDITION_SUNNY) {
+                    type = TYPE_FIRE;
+                }
+                if (ctx->fieldConditionsMask & FIELD_CONDITION_HAILING) {
+                    type = TYPE_ICE;
+                }
+            }
+            break;
+
+        case MOVE_HIDDEN_POWER: {
+            int hpBits = (ctx->battleMons[attacker].hpIV & 1)
+                | ((ctx->battleMons[attacker].attackIV & 1) << 1)
+                | ((ctx->battleMons[attacker].defenseIV & 1) << 2)
+                | ((ctx->battleMons[attacker].speedIV & 1) << 3)
+                | ((ctx->battleMons[attacker].spAttackIV & 1) << 4)
+                | ((ctx->battleMons[attacker].spDefenseIV & 1) << 5);
+            type = (hpBits * 15 / 63) + 1;
+            if (type >= TYPE_MYSTERY) {
+                type++;
+            }
+            break;
+        }
+
+        case MOVE_JUDGMENT:
+            switch (Battler_HeldItemEffect(ctx, attacker)) {
+            case HOLD_EFFECT_ARCEUS_FIGHTING: type = TYPE_FIGHTING; break;
+            case HOLD_EFFECT_ARCEUS_FLYING:   type = TYPE_FLYING;   break;
+            case HOLD_EFFECT_ARCEUS_POISON:   type = TYPE_POISON;   break;
+            case HOLD_EFFECT_ARCEUS_GROUND:   type = TYPE_GROUND;   break;
+            case HOLD_EFFECT_ARCEUS_ROCK:     type = TYPE_ROCK;     break;
+            case HOLD_EFFECT_ARCEUS_BUG:      type = TYPE_BUG;      break;
+            case HOLD_EFFECT_ARCEUS_GHOST:    type = TYPE_GHOST;    break;
+            case HOLD_EFFECT_ARCEUS_STEEL:    type = TYPE_STEEL;    break;
+            case HOLD_EFFECT_ARCEUS_FIRE:     type = TYPE_FIRE;     break;
+            case HOLD_EFFECT_ARCEUS_WATER:    type = TYPE_WATER;    break;
+            case HOLD_EFFECT_ARCEUS_GRASS:    type = TYPE_GRASS;    break;
+            case HOLD_EFFECT_ARCEUS_ELECTRIC: type = TYPE_ELECTRIC; break;
+            case HOLD_EFFECT_ARCEUS_PSYCHIC:  type = TYPE_PSYCHIC;  break;
+            case HOLD_EFFECT_ARCEUS_ICE:      type = TYPE_ICE;      break;
+            case HOLD_EFFECT_ARCEUS_DRAGON:   type = TYPE_DRAGON;   break;
+            case HOLD_EFFECT_ARCEUS_DARK:     type = TYPE_DARK;     break;
+            default:                          type = TYPE_NORMAL;   break;
+            }
+            break;
+
+        case MOVE_NATURAL_GIFT:
+            if (Battler_NaturalGiftPower(ctx, attacker) > 0) {
+                type = Battler_NaturalGiftType(ctx, attacker);
+            }
+            break;
+
+        default:
+            break;
+        }
+    }
+
+    type = Move_AbilityAdjustedType(ability, move, type);
+    if (type < 0 || type >= NUM_POKEMON_TYPES) {
+        type = TYPE_NORMAL;
+    }
+    return type;
 }
 
 static void TriggerElementalHitTint(int battler, int moveType, float delay)
@@ -323,11 +425,12 @@ static int ResolveDefender(const SIM_Battle3DFrame *frame, const BattleContext *
     return attacker ^ 1;
 }
 
-static void ProcessAttack(const SIM_Battle3DFrame *frame, const BattleContext *ctx,
-                          int maxBattlers, const BdspPendingAttack *pa)
+static void ProcessAttack(BattleSystem *battleSys, const SIM_Battle3DFrame *frame,
+                          BattleContext *ctx, int maxBattlers, const BdspPendingAttack *pa)
 {
     int attacker = pa->attacker;
     int defender;
+    int moveType;
     const SIM_Battle3DBattler *atkB;
     const SIM_Battle3DBattler *defB;
     float color[3];
@@ -345,13 +448,14 @@ static void ProcessAttack(const SIM_Battle3DFrame *frame, const BattleContext *c
 
     atkB = &frame->battlers[attacker];
     defB = &frame->battlers[defender];
-    GetTypeColor(pa->moveType, color);
+    moveType = ResolveEffectiveMoveType(battleSys, ctx, attacker, pa->move, pa->moveType);
+    GetTypeColor(moveType, color);
 
     // Explicit self-targeted cue (e.g. Focus Punch tightening focus or self-buff):
     // play a rising self-aura on the attacker and never invent an enemy lunge.
     if (defender == attacker) {
         float pos[3] = { atkB->worldX, atkB->worldY, atkB->worldZ };
-        SpawnVfx(SIM_BATTLE3D_VFX_STAT_UP, pa->moveType, attacker, attacker, 0.0f,
+        SpawnVfx(SIM_BATTLE3D_VFX_STAT_UP, moveType, attacker, attacker, 0.0f,
                  0.0f, 0.80f, pos, pos, color, 1.10f);
         return;
     }
@@ -367,7 +471,7 @@ static void ProcessAttack(const SIM_Battle3DFrame *frame, const BattleContext *c
     if (pa->moveClass != CLASS_STATUS) {
         BOOL isContact = (pa->moveClass == CLASS_PHYSICAL && (pa->moveFlags & MOVE_FLAG_MAKES_CONTACT)) ? TRUE : FALSE;
         sVfx.battlers[defender].lastAttacker = attacker;
-        sVfx.battlers[defender].lastMoveType = pa->moveType;
+        sVfx.battlers[defender].lastMoveType = moveType;
         sVfx.battlers[defender].lastMoveContact = isContact;
         if (pa->moveRange == RANGE_ADJACENT_OPPONENTS || pa->moveRange == RANGE_ALL_ADJACENT) {
             int j;
@@ -380,7 +484,7 @@ static void ProcessAttack(const SIM_Battle3DFrame *frame, const BattleContext *c
                     continue;
                 }
                 sVfx.battlers[j].lastAttacker = attacker;
-                sVfx.battlers[j].lastMoveType = pa->moveType;
+                sVfx.battlers[j].lastMoveType = moveType;
                 sVfx.battlers[j].lastMoveContact = isContact;
             }
         }
@@ -399,10 +503,10 @@ static void ProcessAttack(const SIM_Battle3DFrame *frame, const BattleContext *c
         abs->lungeVec[2] = (defB->worldZ - atkB->worldZ) * BDSP_LUNGE_FRAC;
 
         // Attacker rush speed-lines + ground dust puff (moveType >= 100 signals BDSP contact VFX).
-        SpawnVfx(SIM_BATTLE3D_VFX_PROJECTILE, 100 + pa->moveType, defender, -1, 0.0f,
+        SpawnVfx(SIM_BATTLE3D_VFX_PROJECTILE, 100 + moveType, defender, -1, 0.0f,
                  0.02f, 0.42f, footSrc, dst, color, 1.15f);
         // Cartoon starburst hit-mark timed to lunge arrival at the defender.
-        SpawnVfx(SIM_BATTLE3D_VFX_IMPACT, 100 + pa->moveType, defender, -1, 0.0f,
+        SpawnVfx(SIM_BATTLE3D_VFX_IMPACT, 100 + moveType, defender, -1, 0.0f,
                  0.22f, 0.46f, src, dst, color, 1.18f);
     } else if (pa->moveClass == CLASS_PHYSICAL
                && (pa->moveRange == RANGE_ALL_ADJACENT || pa->moveRange == RANGE_ADJACENT_OPPONENTS)) {
@@ -422,28 +526,28 @@ static void ProcessAttack(const SIM_Battle3DFrame *frame, const BattleContext *c
                 frame->battlers[j].worldY + 0.80f,
                 frame->battlers[j].worldZ
             };
-            SpawnVfx(SIM_BATTLE3D_VFX_IMPACT, pa->moveType, j, -1, 0.0f,
+            SpawnVfx(SIM_BATTLE3D_VFX_IMPACT, moveType, j, -1, 0.0f,
                      0.18f, 0.48f, tpos, tpos, color, 1.25f);
             spawnedAny = TRUE;
         }
         if (!spawnedAny) {
-            SpawnVfx(SIM_BATTLE3D_VFX_IMPACT, pa->moveType, defender, -1, 0.0f,
+            SpawnVfx(SIM_BATTLE3D_VFX_IMPACT, moveType, defender, -1, 0.0f,
                      0.18f, 0.48f, dst, dst, color, 1.25f);
         }
     } else if (pa->moveClass == CLASS_PHYSICAL) {
         // Non-contact targeted physical moves (Bullet Seed, Rock Blast, Stone Edge):
         // crisp discrete 0.42s projectile (negative scale signals discrete orb mode) + arrival impact.
-        SpawnVfx(SIM_BATTLE3D_VFX_PROJECTILE, pa->moveType, defender, -1, 0.0f,
+        SpawnVfx(SIM_BATTLE3D_VFX_PROJECTILE, moveType, defender, -1, 0.0f,
                  0.02f, 0.42f, src, dst, color, -1.05f);
-        SpawnVfx(SIM_BATTLE3D_VFX_IMPACT, pa->moveType, defender, -1, 0.0f,
+        SpawnVfx(SIM_BATTLE3D_VFX_IMPACT, moveType, defender, -1, 0.0f,
                  0.40f, 0.42f, src, dst, color, 1.18f);
     } else if (pa->moveClass == CLASS_SPECIAL) {
         // Special moves (Flamethrower, Ice Beam, Hydro Pump, Thunderbolt):
         // timed to BDSP ew053 2-shot choreography: muzzle charge & roaring jet in Shot 1 (0.15..1.05s),
         // torrent engulfing defender + fiery shockwave + elemental hit tint in Shot 2 (1.05..2.20s).
-        SpawnVfx(SIM_BATTLE3D_VFX_PROJECTILE, pa->moveType, defender, -1, 0.0f,
+        SpawnVfx(SIM_BATTLE3D_VFX_PROJECTILE, moveType, defender, -1, 0.0f,
                  0.12f, 1.90f, src, dst, color, 1.15f);
-        SpawnVfx(SIM_BATTLE3D_VFX_IMPACT, pa->moveType, defender, -1, 0.0f,
+        SpawnVfx(SIM_BATTLE3D_VFX_IMPACT, moveType, defender, -1, 0.0f,
                  1.05f, 0.90f, src, dst, color, 1.25f);
     } else {
         // CLASS_STATUS: rising aura rings on self/ally recipient or falling rings on opponent.
@@ -452,11 +556,11 @@ static void ProcessAttack(const SIM_Battle3DFrame *frame, const BattleContext *c
             int recipient = (sameSide && defender != attacker) ? defender : attacker;
             const SIM_Battle3DBattler *recB = &frame->battlers[recipient];
             float pos[3] = { recB->worldX, recB->worldY, recB->worldZ };
-            SpawnVfx(SIM_BATTLE3D_VFX_STAT_UP, pa->moveType, recipient, recipient, 0.0f,
+            SpawnVfx(SIM_BATTLE3D_VFX_STAT_UP, moveType, recipient, recipient, 0.0f,
                      0.0f, 0.80f, pos, pos, color, 1.10f);
         } else {
             float pos[3] = { defB->worldX, defB->worldY, defB->worldZ };
-            SpawnVfx(SIM_BATTLE3D_VFX_STAT_DOWN, pa->moveType, defender, defender, 0.0f,
+            SpawnVfx(SIM_BATTLE3D_VFX_STAT_DOWN, moveType, defender, defender, 0.0f,
                      0.0f, 0.80f, pos, pos, color, 1.10f);
         }
     }
@@ -652,7 +756,7 @@ void BattleBdspVfx_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
 
     // 1. Drain pending attacks.
     for (i = 0; i < sVfx.pendingAttackCount; i++) {
-        ProcessAttack(frame, ctx, maxBattlers, &sVfx.pendingAttacks[i]);
+        ProcessAttack(battleSys, frame, ctx, maxBattlers, &sVfx.pendingAttacks[i]);
     }
     sVfx.pendingAttackCount = 0;
 
