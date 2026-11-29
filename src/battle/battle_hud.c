@@ -3623,50 +3623,62 @@ void BattleHud_SyncFrame(BattleSystem *battleSys)
 
     // Wave 6: BDSP GaugeDisp HP-bar move-time slide choreography (strictly gated on HdHudUseBdsp3dLayout()).
     if (bdsp3d) {
+        static int sLastSeqHideMask = 0;
+        static BOOL sHadSeqOverride = FALSE;
         int hideMask = 0;
+        int dmgShowMask = 0;
+        BOOL seqHasGauge = BattleBdspSeq_HasGaugeOverride();
+
+        for (i = 0; i < maxBattlers; i++) {
+            BattlerData *bd = BattleSystem_GetBattlerData(battleSys, i);
+            HealthBox *hb = (bd != NULL) ? BattlerData_GetHealthBox(bd) : NULL;
+            if (hb != NULL && hb->task_10 != NULL && hb->command == BATTLE_COMMAND_UPDATE_HP_GAUGE) {
+                dmgShowMask |= (1 << i);
+            }
+        }
+
         if (frame.overlay.kind != SIM_HUDHD_OVERLAY_NONE || sHud.activeSubscreen != NULL) {
             sHud.postMoveHoldFrames = 0;
+            sHadSeqOverride = FALSE;
+            sLastSeqHideMask = 0;
             hideMask = 0;
-        } else if (seqHideMask != 0) {
-            hideMask = seqHideMask & 0xF;
+        } else if (seqHasGauge) {
+            hideMask = (seqHideMask & 0xF) & ~dmgShowMask;
+            if (frame.dialogue.visible && !isMoveAnim) {
+                hideMask = 0;
+            }
+            sLastSeqHideMask = hideMask;
+            sHadSeqOverride = TRUE;
             if (animSys != NULL && animSys->context != NULL && animSys->context->defender < MAX_BATTLERS) {
                 sHud.lastMoveDefender = (int)animSys->context->defender;
             }
-            sHud.postMoveHoldFrames = 0;
+            sHud.postMoveHoldFrames = (hideMask != 0 || dmgShowMask != 0) ? 24 : 0;
         } else if (isMoveAnim) {
-            // Smooth fallback when no ewNNN sequence override is active: hide all HP cards
-            // off-edge during active move animation, then slide ONLY defender back in as damage lands.
-            hideMask = 0xF;
+            // Preserve last sequence mask across sequence-end handoff to prevent card flicker (Opus P2-1).
+            hideMask = (sHadSeqOverride ? sLastSeqHideMask : 0xF) & ~dmgShowMask;
             if (animSys != NULL && animSys->context != NULL && animSys->context->defender < MAX_BATTLERS) {
                 sHud.lastMoveDefender = (int)animSys->context->defender;
             }
             sHud.postMoveHoldFrames = 48;
         } else if (sHud.postMoveHoldFrames > 0) {
-            int dmgShowMask = 0;
-            for (i = 0; i < maxBattlers; i++) {
-                BattlerData *bd = BattleSystem_GetBattlerData(battleSys, i);
-                HealthBox *hb = (bd != NULL) ? BattlerData_GetHealthBox(bd) : NULL;
-                if (hb != NULL && hb->task_10 != NULL && hb->command == BATTLE_COMMAND_UPDATE_HP_GAUGE) {
-                    dmgShowMask |= (1 << i);
-                }
-            }
+            sHadSeqOverride = FALSE;
             if (dmgShowMask != 0) {
-                // Defender HP bar is actively draining: keep ONLY damaged card(s) slid in.
                 sHud.postMoveHoldFrames = 20;
                 hideMask = 0xF & ~dmgShowMask;
             } else if (frame.dialogue.visible) {
-                // Post-move text opened ("It's super effective!", etc.): slide all cards back in.
                 sHud.postMoveHoldFrames = 0;
                 hideMask = 0;
             } else if (sHud.lastMoveDefender >= 0 && sHud.lastMoveDefender < maxBattlers
                 && sHud.postMoveHoldFrames > 10) {
-                // Impact flicker window right between move anim end and HP drain (or just after drain).
                 hideMask = 0xF & ~(1 << sHud.lastMoveDefender);
                 sHud.postMoveHoldFrames--;
             } else {
                 sHud.postMoveHoldFrames--;
                 hideMask = 0;
             }
+        } else {
+            sHadSeqOverride = FALSE;
+            sLastSeqHideMask = 0;
         }
         frame.moveAnimHideMask = hideMask;
     }

@@ -100,6 +100,8 @@ typedef struct SeqPlayerState {
     int defender;
     BOOL isDoubles;
     BOOL hitReceived;
+    int hitMask;
+    BOOL hasGaugeOverride;
     float time;
     float duration;
     float atkPos[3];
@@ -260,8 +262,11 @@ static BOOL JVec3(SeqJsonCur *c, float out[3])
     return TRUE;
 }
 
-static BOOL JSkip(SeqJsonCur *c)
+static BOOL JSkipDepth(SeqJsonCur *c, int depth)
 {
+    if (depth > 64) {
+        return FALSE;
+    }
     JSkipWs(c);
     if (c->p >= c->end) {
         return FALSE;
@@ -275,7 +280,7 @@ static BOOL JSkip(SeqJsonCur *c)
             return TRUE;
         }
         while (c->p < c->end) {
-            if (!JString(c, NULL, 0) || !JConsume(c, ':') || !JSkip(c)) {
+            if (!JString(c, NULL, 0) || !JConsume(c, ':') || !JSkipDepth(c, depth + 1)) {
                 return FALSE;
             }
             if (JConsume(c, ',')) {
@@ -291,7 +296,7 @@ static BOOL JSkip(SeqJsonCur *c)
             return TRUE;
         }
         while (c->p < c->end) {
-            if (!JSkip(c)) {
+            if (!JSkipDepth(c, depth + 1)) {
                 return FALSE;
             }
             if (JConsume(c, ',')) {
@@ -308,6 +313,8 @@ static BOOL JSkip(SeqJsonCur *c)
     return TRUE;
 }
 
+
+static BOOL JSkip(SeqJsonCur *c) { return JSkipDepth(c, 0); }
 static BOOL ParseCamShotObj(SeqJsonCur *c, SeqCamShot *out)
 {
     char key[24];
@@ -605,6 +612,7 @@ static BOOL ParseSequencesJson(const char *data, size_t size)
     while (cur.p < cur.end) {
         if (!JString(&cur, key, sizeof(key)) || !JConsume(&cur, ':')) return FALSE;
         if (strcmp(key, "moves") == 0) {
+            memset(sBank.moves, 0, sizeof(sBank.moves));
             char mkey[16];
             if (!JConsume(&cur, '{')) return FALSE;
             if (!JConsume(&cur, '}')) {
@@ -983,22 +991,28 @@ static void EvalSequenceAt(const SeqMoveData *m, float t)
     }
 
     // 6. GaugeDispAll / GaugeDisp HUD hide mask
+    sSeq.hasGaugeOverride = FALSE;
     if (m->numGauges > 0) {
         int mode = 2; // showAll default
+        BOOL anyFired = FALSE;
         for (i = 0; i < m->numGauges; i++) {
             if (m->gauges[i].t <= t + 0.001f) {
                 mode = m->gauges[i].mode;
+                anyFired = TRUE;
             }
         }
+        sSeq.hasGaugeOverride = anyFired;
         if (sSeq.hitReceived && mode == 0) {
-            // Once hit actually lands, always reveal defender's HP bar for damage drain
             mode = 1;
         }
         if (mode == 0) {
             sSeq.hudHideMask = 0xF;
         } else if (mode == 1) {
-            int defBit = (sSeq.defender >= 0 && sSeq.defender < SIM_BATTLE3D_MAX_BATTLERS) ? (1 << sSeq.defender) : 0;
-            sSeq.hudHideMask = 0xF & ~defBit;
+            int revealMask = sSeq.hitMask;
+            if (sSeq.defender >= 0 && sSeq.defender < SIM_BATTLE3D_MAX_BATTLERS) {
+                revealMask |= (1 << sSeq.defender);
+            }
+            sSeq.hudHideMask = 0xF & ~revealMask;
         } else {
             sSeq.hudHideMask = 0;
         }
@@ -1117,8 +1131,11 @@ void BattleBdspSeq_NotifyHit(int defender)
     if (!sSeq.active || sSeq.moveId == 0 || sSeq.moveId >= BDSP_SEQ_MAX_MOVES) {
         return;
     }
+    if (defender >= 0 && defender < SIM_BATTLE3D_MAX_BATTLERS) {
+        sSeq.hitMask |= (1 << defender);
+    }
     if (defender >= 0 && defender != sSeq.defender && sSeq.attacker != sSeq.defender) {
-        // Multi-target spread hit: still mark hit received cleanly
+        // Multi-target spread hit: reveal this hit slot cleanly too
         sSeq.hitReceived = TRUE;
         return;
     }
@@ -1299,4 +1316,19 @@ float BattleBdspSeq_GetDefenderCutTime(u16 moveId)
         }
     }
     return -1.0f;
+}
+
+BOOL BattleBdspSeq_HasGaugeOverride(void)
+{
+    return (sSeq.active && sSeq.hasGaugeOverride) ? TRUE : FALSE;
+}
+
+BOOL BattleBdspSeq_HasBackdropOverride(void)
+{
+    const SeqMoveData *m;
+    if (!sSeq.active || sSeq.moveId == 0 || sSeq.moveId >= BDSP_SEQ_MAX_MOVES) {
+        return FALSE;
+    }
+    m = &sBank.moves[sSeq.moveId];
+    return (m->numBgTints > 0 || m->numBlurs > 0 || m->numCamShots > 0) ? TRUE : FALSE;
 }

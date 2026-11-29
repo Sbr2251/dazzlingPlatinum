@@ -416,6 +416,7 @@ void BattleStage_Draw(void)
             sBattleStage.compat.arenaAlpha = alpha;
         } else {
             SIM_Battle3D_Reset();
+            BattleBdspSeq_Reset();
             FogOff();
             sBattleStage.compat.arenaAlpha = 0;
 
@@ -482,8 +483,9 @@ static u32 EffectiveSuppressed(void)
     // In BDSP 3D models mode, active ewNNN move sequences render their own 3D arena
     // backdrop tint (EffSpBackColSet), radial blur, and 3D VFX instead of dropping
     // back to legacy 2D DS BG3/BG2 move backdrops (e.g. Psychic, Surf, Hyper Beam).
-    if (SIM_Battle3D_ModelsEnabled() && (BattleBdspSeq_IsActive() || sBdspPendingSeqAttack.pending)) {
-        sup &= ~(BATTLE_STAGE_SUPPRESS_BG_SWITCH | BATTLE_STAGE_SUPPRESS_BG2_EFFECT | BATTLE_STAGE_SUPPRESS_WINDOW);
+    if (SIM_Battle3D_ModelsEnabled() && sBattleStage.inMoveAnim
+        && (BattleBdspSeq_HasBackdropOverride() || sBdspPendingSeqAttack.pending)) {
+        sup &= ~(BATTLE_STAGE_SUPPRESS_BG_SWITCH | BATTLE_STAGE_SUPPRESS_BG2_EFFECT);
     }
     return sup;
 }

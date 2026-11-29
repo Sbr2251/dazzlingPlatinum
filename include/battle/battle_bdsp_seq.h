@@ -13,6 +13,8 @@ BOOL BattleBdspSeq_IsActive(void);
 BOOL BattleBdspSeq_SampleCamera(float outEye[3], float outTarget[3], float *outFov, float outShake[3]);
 // Returns bitmask of HP cards to HIDE during active move sequence (0 = show all normally; bit i hides card i).
 int BattleBdspSeq_GetHudHideMask(void);
+BOOL BattleBdspSeq_HasGaugeOverride(void);
+BOOL BattleBdspSeq_HasBackdropOverride(void);
 
 // Helper queries for battle_bdsp_cam.c / battle_bdsp_vfx.c / battle_stage.c
 BOOL BattleBdspSeq_HasActiveCamera(void);

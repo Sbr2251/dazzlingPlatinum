@@ -283,9 +283,9 @@ def _extract_material_normal(
 
     if abs(rel_sy - 1.0) > 0.05:
         if abs(rel_sy - 2.0) < 0.05 and nm_wrap_v == 2:
-            nx = np.concatenate([nx, nx[::-1, :]], axis=0)
-            ny = np.concatenate([ny, -ny[::-1, :]], axis=0)
-            nz = np.concatenate([nz, nz[::-1, :]], axis=0)
+            nx = np.concatenate([nx[::-1, :], nx], axis=0)
+            ny = np.concatenate([-ny[::-1, :], ny], axis=0)
+            nz = np.concatenate([nz[::-1, :], nz], axis=0)
         elif abs(rel_sy - round(rel_sy)) < 0.05 and 2 <= round(rel_sy) <= 4:
             k = int(round(rel_sy))
             nx = np.tile(nx, (k, 1))

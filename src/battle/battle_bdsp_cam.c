@@ -1261,7 +1261,7 @@ void BattleBdspCam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
         sCam.wasSeqCam = FALSE;
         sCam.faintIsPlayer = IsPlayerBattler(battleSys, sCam.pendingFaintBattler);
         TransitionToMode(CAM_MODE_FAINT, CAM_CLIP_FAINT_CUT, 0.18f);
-    } else if (BattleBdspSeq_HasActiveCamera()) {
+    } else if (BattleBdspSeq_HasActiveCamera() && sCam.mode != CAM_MODE_FAINT && sCam.mode != CAM_MODE_THROW && sCam.mode != CAM_MODE_INTRO) {
         // Active BDSP ewNNN sequence owns attack/hit framing; clear superseded triggers so
         // exiting the sequence returns cleanly to HOME idle instead of playing a stale clip.
         sCam.pendingAttack = FALSE;
