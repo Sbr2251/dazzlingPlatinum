@@ -2238,6 +2238,7 @@ static void SubmitBdspFrame(void)
 
     frame.active = 1;
     frame.modelsEnabled = modelsEnabled ? 1 : 0;
+    frame.moveAnimActive = sBattleStage.inMoveAnim ? 1 : 0;
     frame.biome = SIM_Battle3D_BiomeFromBackground((int)BattleSystem_GetBackground(battleSys));
     frame.timeOfDay = BdspTimeOfDay(battleSys);
     frame.weather = BdspWeather(battleSys);

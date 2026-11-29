@@ -2348,10 +2348,10 @@ index 4c50209..fea3d68 100644
  
 diff --git a/include/simulator/sim_battle3d.h b/include/simulator/sim_battle3d.h
 new file mode 100644
-index 0000000..0ca1ad6
+index 0000000..23557f5
 --- /dev/null
 +++ b/include/simulator/sim_battle3d.h
-@@ -0,0 +1,254 @@
+@@ -0,0 +1,257 @@
 +#ifndef SIM_BATTLE3D_H
 +#define SIM_BATTLE3D_H
 +
@@ -2427,6 +2427,8 @@ index 0000000..0ca1ad6
 +    int statusCondition; // 0=none, 1=PSN/TOX, 2=BRN, 3=PAR, 4=SLP, 5=FRZ
 +    float hitFlash;      // 0..1 crisp white damage hit-flash
 +    float lungeOffset[3];// world-space contact lunge / recoil offset (meters)
++    float hitTintColor[3]; // Wave 3: BDSP PokemonShaderCol elemental hit glow RGB
++    float hitTintAmount;   // Wave 3: 0..1 elemental hit tint strength
 +} SIM_Battle3DBattler;
 +
 +typedef struct SIM_Battle3DFrame {
@@ -2488,6 +2490,7 @@ index 0000000..0ca1ad6
 +        float color[3];    // RGB tint
 +        float scale;       // size multiplier (<=0 -> 1.0)
 +    } vfx[4];
++    int moveAnimActive;    // Wave 3: 1 while a battle move animation script is running
 +} SIM_Battle3DFrame;
 +
 +#define SIM_BATTLE3D_MAX_VFX 4
@@ -16399,7 +16402,7 @@ index 0000000..f1c4cec
 +
 +#endif // #ifndef IMGUI_DISABLE
 diff --git a/libraries/sim/src/meson.build b/libraries/sim/src/meson.build
-index 2d852bf..9863c90 100644
+index 2d852bf..10b5859 100644
 --- a/libraries/sim/src/meson.build
 +++ b/libraries/sim/src/meson.build
 @@ -8,7 +8,8 @@ libsim_srcs = files(
@@ -16412,7 +16415,7 @@ index 2d852bf..9863c90 100644
      'imgui/imgui_tables.cpp',
      'imgui/imgui_widgets.cpp',
      'queue.c',
-@@ -18,12 +19,29 @@ libsim_srcs = files(
+@@ -18,12 +19,30 @@ libsim_srcs = files(
      'sim_debug.cpp',
      'sim_NitroMainThread.cpp',
      'sim_g2.cpp',
@@ -16436,6 +16439,7 @@ index 2d852bf..9863c90 100644
 +    'render_gpu/fx_battle3d_gltf.cpp',
 +  'render_gpu/fx_battle3d_vfx.cpp',
 +  'render_gpu/fx_battle3d_env.cpp',
++  'render_gpu/fx_battle3d_post.cpp',
 +    'render_gpu/fx_hudhd.cpp',
 +    'render_gpu/fx_hudhd_atlas.cpp',
 +  'render_gpu/fx_hudhd_dialogue.cpp',
@@ -16443,7 +16447,7 @@ index 2d852bf..9863c90 100644
      'sim_g3_Texture.cpp',
      'sim_g3_TextureCache.cpp',
      'sim_g3_Utilities.cpp',
-@@ -31,7 +49,17 @@ libsim_srcs = files(
+@@ -31,7 +50,17 @@ libsim_srcs = files(
      'sim_gui_config.cpp',
      'sim_gui_net.cpp',
      'sim_gui_pad.cpp',
@@ -16461,7 +16465,7 @@ index 2d852bf..9863c90 100644
      'sim_net.cpp',
      'sim_RenderContextManager.cpp',
      'sim_RomExtractor.cpp',
-@@ -48,6 +76,25 @@ if(build_target == 'prospero')
+@@ -48,6 +77,25 @@ if(build_target == 'prospero')
  libsim_srcs += files('ps5_heap.cpp')
  endif
  
@@ -24331,6 +24335,56 @@ index 0000000..0fc7375
 +bool GetGltfBoneWorldMatrix(const GltfModel &model, const float actorModelMat[16],
 +                            const std::vector<float> &nodeWorldMats,
 +                            int boneKind, float outWorldMat[16]);
++
++} // namespace SIM::Render
+diff --git a/libraries/sim/src/render_gpu/fx_battle3d_post.cpp b/libraries/sim/src/render_gpu/fx_battle3d_post.cpp
+new file mode 100644
+index 0000000..205791d
+--- /dev/null
++++ b/libraries/sim/src/render_gpu/fx_battle3d_post.cpp
+@@ -0,0 +1,17 @@
++#include "fx_battle3d_post.hpp"
++
++namespace SIM::Render {
++
++void FxBattlePost::Release(SIM::Gpu::Device &device) { (void)device; }
++void FxBattlePost::Prewarm(SIM::Gpu::Device &device, SDL_GPUTextureFormat fmt) { (void)device; (void)fmt; }
++bool FxBattlePost::Run(SIM::Gpu::Device &device, SIM::Gpu::Frame *frame,
++                       SDL_GPUTexture *srcColor, SDL_GPUTexture *g3Depth,
++                       SIM::Gpu::RenderTarget &dst, SDL_GPUTextureFormat fmt,
++                       std::uint32_t w, std::uint32_t h, bool active3dModels,
++                       bool wideMode, float timeSec) {
++  (void)device; (void)frame; (void)srcColor; (void)g3Depth; (void)dst;
++  (void)fmt; (void)w; (void)h; (void)active3dModels; (void)wideMode; (void)timeSec;
++  return false;
++}
++
++} // namespace SIM::Render
+diff --git a/libraries/sim/src/render_gpu/fx_battle3d_post.hpp b/libraries/sim/src/render_gpu/fx_battle3d_post.hpp
+new file mode 100644
+index 0000000..0818500
+--- /dev/null
++++ b/libraries/sim/src/render_gpu/fx_battle3d_post.hpp
+@@ -0,0 +1,21 @@
++#pragma once
++
++#include <simulator/gpu/gpu.hpp>
++#include <SDL3/SDL.h>
++
++namespace SIM::Render {
++
++// Wave 3A: Screen-space BDSP Post-Processing (Background Depth-of-Field + Emissive Bloom + ACES/BDSP Color Grading).
++// Runs strictly when BDSP 3D models are active so all non-3D/classic frames remain 0% diff.
++class FxBattlePost {
++public:
++  void Release(SIM::Gpu::Device &device);
++  void Prewarm(SIM::Gpu::Device &device, SDL_GPUTextureFormat fmt);
++  bool Run(SIM::Gpu::Device &device, SIM::Gpu::Frame *frame,
++           SDL_GPUTexture *srcColor, SDL_GPUTexture *g3Depth,
++           SIM::Gpu::RenderTarget &dst, SDL_GPUTextureFormat fmt,
++           std::uint32_t w, std::uint32_t h, bool active3dModels,
++           bool wideMode, float timeSec);
++};
 +
 +} // namespace SIM::Render
 diff --git a/libraries/sim/src/render_gpu/fx_battle3d_vfx.cpp b/libraries/sim/src/render_gpu/fx_battle3d_vfx.cpp
@@ -53426,10 +53480,10 @@ index 0000000..9d46cd7
 +} // namespace SIM::Render
 diff --git a/libraries/sim/src/render_gpu/sim_render_gpu.cpp b/libraries/sim/src/render_gpu/sim_render_gpu.cpp
 new file mode 100644
-index 0000000..f74953d
+index 0000000..0b01699
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/sim_render_gpu.cpp
-@@ -0,0 +1,792 @@
+@@ -0,0 +1,803 @@
 +// SDL3 GPU render backend: frame skeleton, post pass, present, readback,
 +// capture, hi-res overlay and ImGui glue. The 3D and 2D layer work lives
 +// in the sibling workstreams; until those draws land, G3 draws are
@@ -53707,6 +53761,15 @@ index 0000000..f74953d
 +    mLastWeatherRan = mFxWeather.Run(mDevice, f, fxSrc, mFxTempB, mPresent.Format(),
 +                                     mPresent.Width(), mPresent.Height(), params.wideMode);
 +    if (mLastWeatherRan) fxSrc = mFxTempB.Handle();
++    {
++      SIM::Gpu::RenderTarget &bpDst = (fxSrc == mFxTempB.Handle()) ? mFxTempA : mFxTempB;
++      SDL_GPUTexture *g3Depth = mG3.Depth() ? mG3.Depth().Handle() : nullptr;
++      mLastBattlePostRan = mFxBattlePost.Run(mDevice, f, fxSrc, g3Depth, bpDst, mPresent.Format(),
++                                             mPresent.Width(), mPresent.Height(),
++                                             mG3Renderer.IsBattle3DModelsActive(),
++                                             params.wideMode != 0, mG3Renderer.Battle3DTimeSec());
++      if (mLastBattlePostRan) fxSrc = bpDst.Handle();
++    }
 +    mLastPostActive = (params.vignetteAmount > 0.0f || params.chromaAmount > 0.0f ||
 +                       params.glowAmount > 0.0f || params.glowAtAmount > 0.0f ||
 +                       params.zoomBlur > 0.0f || params.shockStrength > 0.0f ||
@@ -54197,7 +54260,9 @@ index 0000000..f74953d
 +  Texture mComposite, mPresent, mCapture, mG3Readback, mHiRes, mVram;
 +  Texture mTouchpad, mWideHandle;  // ios-controls hook
 +  Texture mFxTempA, mFxTempB; // fx_weather hook
-+  FxWeather mFxWeather; FxWater mFxWater; // fx_weather hook
++  FxWeather mFxWeather;
++  FxBattlePost mFxBattlePost;
++  bool mLastBattlePostRan = false; FxWater mFxWater; // fx_weather hook
 +  FxHudHD mHudHD;
 +  G2Compositor mG2;
 +  RenderTarget mG3;

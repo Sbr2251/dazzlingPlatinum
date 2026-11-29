@@ -62,6 +62,8 @@ typedef struct SIM_Battle3DBattler {
     int statusCondition;
     float hitFlash;
     float lungeOffset[3];
+    float hitTintColor[3]; // Wave 3: BDSP PokemonShaderCol elemental hit glow RGB
+    float hitTintAmount;   // Wave 3: 0..1 elemental hit tint strength
 } SIM_Battle3DBattler;
 typedef struct SIM_Battle3DFrame {
     int active;
@@ -116,6 +118,7 @@ typedef struct SIM_Battle3DFrame {
         float color[3];
         float scale;
     } vfx[4];
+    int moveAnimActive;    // Wave 3: 1 while a battle move animation script is running
 } SIM_Battle3DFrame;
 #define SIM_BATTLE3D_MAX_VFX 4
 typedef struct SIM_Battle3DVfx SIM_Battle3DVfx;
