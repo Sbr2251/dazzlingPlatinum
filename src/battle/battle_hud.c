@@ -3052,7 +3052,20 @@ static int HdHudTouchButtonIndexEx(BattleSubscreen *btlSubscreen, int x, int y,
                 *outIsInfoToggle = TRUE;
                 return -1;
             }
-            if (frame.showKeyHints && HdHudRectContains((SIM_HudHD_Rect){ frame.extraPartyStrips[0].visible ? 164.0f : 122.0f, 172.0f, 124.0f, 18.0f }, x, y)) {
+            {
+                u32 bt2 = BattleSystem_GetBattleType(btlSubscreen->battleSys);
+                BOOL tagShift = (HdHudUseBdsp3dLayout() && (bt2 & BATTLE_TYPE_DOUBLES)
+                    && BattleSystem_GetParty(btlSubscreen->battleSys, BATTLER_PLAYER_1)
+                        != BattleSystem_GetParty(btlSubscreen->battleSys, BATTLER_PLAYER_2)) ? TRUE : FALSE;
+                SIM_HudHD_Rect yRect = tagShift
+                    ? (SIM_HudHD_Rect){ 164.0f, 172.0f, 39.0f, 18.0f }
+                    : (SIM_HudHD_Rect){ 122.0f, 172.0f, 52.0f, 18.0f };
+                if (frame.showKeyHints && HdHudRectContains(yRect, x, y)) {
+                    *outIsInfoToggle = TRUE;
+                    return -1;
+                }
+            }
+            if (FALSE) {
                 *outIsInfoToggle = TRUE;
                 return -1;
             }
@@ -3075,7 +3088,19 @@ static int HdHudTouchButtonIndexEx(BattleSubscreen *btlSubscreen, int x, int y,
                 *outIsInfoToggle = TRUE;
                 return -1;
             }
-            if (frame.showKeyHints && HdHudRectContains((SIM_HudHD_Rect){ frame.extraPartyStrips[0].visible ? 164.0f : 122.0f, 172.0f, 122.0f, 18.0f }, x, y)) {
+            {
+                BOOL tagShift = (HdHudUseBdsp3dLayout() && (battleType & BATTLE_TYPE_DOUBLES)
+                    && BattleSystem_GetParty(btlSubscreen->battleSys, BATTLER_PLAYER_1)
+                        != BattleSystem_GetParty(btlSubscreen->battleSys, BATTLER_PLAYER_2)) ? TRUE : FALSE;
+                SIM_HudHD_Rect yRect = tagShift
+                    ? (SIM_HudHD_Rect){ 164.0f, 172.0f, 39.0f, 18.0f }
+                    : (SIM_HudHD_Rect){ 122.0f, 172.0f, 52.0f, 18.0f };
+                if (frame.showKeyHints && HdHudRectContains(yRect, x, y)) {
+                    *outIsInfoToggle = TRUE;
+                    return -1;
+                }
+            }
+            if (FALSE) {
                 *outIsInfoToggle = TRUE;
                 return -1;
             }

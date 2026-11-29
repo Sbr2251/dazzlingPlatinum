@@ -3349,10 +3349,10 @@ index 0000000..eec9363
 +#endif // SIMULATOR_SIM_HUD_HD_H
 diff --git a/include/simulator/sim_layout.h b/include/simulator/sim_layout.h
 new file mode 100644
-index 0000000..8a7796d
+index 0000000..cecf534
 --- /dev/null
 +++ b/include/simulator/sim_layout.h
-@@ -0,0 +1,107 @@
+@@ -0,0 +1,108 @@
 +#ifndef SIMULATOR_SIM_LAYOUT_H
 +#define SIMULATOR_SIM_LAYOUT_H
 +
@@ -3406,6 +3406,7 @@ index 0000000..8a7796d
 +// docked bottom-screen panel in BATTLE. A 0 -> 1 transition clears a
 +// manual Tab-close. Ignored in other scenes. Default 0.
 +void SIM_Layout_SetBattleTouchNeeded(int needsTouch);
++int SIM_Layout_IsBattleTouchNeeded(void);
 +
 +// Force the sub-screen panel open (1) or closed (0). In FIELD and
 +// MENU_SINGLE this is the slide-in panel; in BATTLE it overrides the
@@ -26915,10 +26916,10 @@ index 0000000..9b77bde
 +} // namespace SIM::Render
 diff --git a/libraries/sim/src/render_gpu/fx_hudhd.cpp b/libraries/sim/src/render_gpu/fx_hudhd.cpp
 new file mode 100644
-index 0000000..c15f2b5
+index 0000000..ee93e57
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/fx_hudhd.cpp
-@@ -0,0 +1,1986 @@
+@@ -0,0 +1,1987 @@
 +#include "fx_hudhd.hpp"
 +#include "fx_hudhd_ext.hpp"
 +
@@ -28807,9 +28808,10 @@ index 0000000..c15f2b5
 +    if (hasMenu) {
 +      const char *yLabel = mLatched.infoCard.visible ? "Close"
 +                         : (mLatched.numMoves > 0 ? "Details" : "Check");
-+      const float pillW = 46.0f;
++      const bool tagPillShift = (mLatched.extraPartyStrips[0].visible != 0);
++      const float pillW = tagPillShift ? 36.0f : 46.0f;
 +      const float pillH = 11.5f;
-+      const float px = mLatched.extraPartyStrips[0].visible ? 166.0f : 124.0f;
++      const float px = tagPillShift ? 166.0f : 124.0f;
 +      const float py = 178.0f;
 +      if (useBdspUi && mUiAtlas.keyY) {
 +        db.RoundRect(px, py, pillW, pillH, 2.4f,
@@ -59566,7 +59568,7 @@ index 0000000..9d46cd7
 +} // namespace SIM::Render
 diff --git a/libraries/sim/src/render_gpu/sim_render_gpu.cpp b/libraries/sim/src/render_gpu/sim_render_gpu.cpp
 new file mode 100644
-index 0000000..290a0c0
+index 0000000..d5ea33c
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/sim_render_gpu.cpp
 @@ -0,0 +1,822 @@
@@ -59758,8 +59760,8 @@ index 0000000..290a0c0
 +      // Suppress the right-edge panel tab handle AND its hit-test rect during 3D battles
 +      // when BattleHud owns main-screen input (never suppress for bottom-touch-only menus like Battle Video Stop).
 +      const bool suppressTab = mG3Renderer.IsBattle3DModelsActive() && mHudHD.IsActive() &&
-+                               SIM_Layout_MainTouchEnabled() && !SIM_Layout_IsPanelOpen();
-+      SIM_Layout_SetBattle3DActive(mG3Renderer.IsBattle3DModelsActive() ? 1 : 0);
++                               !SIM_Layout_IsBattleTouchNeeded() && !SIM_Layout_IsPanelOpen();
++      SIM_Layout_SetBattle3DActive((mLastWideMode && mG3Renderer.IsBattle3DModelsActive()) ? 1 : 0);
 +      SIM_Layout_SetTabSuppressed(suppressTab ? 1 : 0);
 +      if (suppressTab) {
 +        SIM_Layout_SetTabIconRect(0, 0.0f, 0.0f, 0.0f, 0.0f);
@@ -81099,7 +81101,7 @@ index 0000000..2f56b39
 +}
 diff --git a/libraries/sim/src/sim_helpers.cpp b/libraries/sim/src/sim_helpers.cpp
 new file mode 100644
-index 0000000..a686a9f
+index 0000000..ac73c99
 --- /dev/null
 +++ b/libraries/sim/src/sim_helpers.cpp
 @@ -0,0 +1,400 @@
@@ -81211,7 +81213,7 @@ index 0000000..a686a9f
 +        float h = 20.0f * scale, pad = 6.0f * scale, tri = 7.0f * scale;
 +        float w = pad + tri * 2 + 4.0f * scale + textSize.x + pad;
 +        const bool bdsp3dTopRightClear =
-+            (SIM_Layout_IsWide() && SIM_Layout_IsBattle3DActive() != 0);
++            (SIM_Layout_IsBattle3DActive() != 0);
 +        ImVec2 p1(bdsp3dTopRightClear ? (6.0f * scale) : (display.x - w - 6.0f * scale), 6.0f * scale);
 +        ImVec2 p2(p1.x + w, p1.y + h);
 +        dl->AddRectFilled(p1, p2, IM_COL32(0, 0, 0, 150), h / 2);
@@ -81655,10 +81657,10 @@ index 0000000..75cdee1
 +
 diff --git a/libraries/sim/src/sim_layout.c b/libraries/sim/src/sim_layout.c
 new file mode 100644
-index 0000000..6596d43
+index 0000000..b9b3e5b
 --- /dev/null
 +++ b/libraries/sim/src/sim_layout.c
-@@ -0,0 +1,258 @@
+@@ -0,0 +1,263 @@
 +#include <simulator/sim_layout.h>
 +
 +static SIM_Layout_Scene s_scene = SIM_LAYOUT_SCENE_UNKNOWN;
@@ -81916,6 +81918,11 @@ index 0000000..6596d43
 +int SIM_Layout_IsBattle3DActive(void)
 +{
 +    return s_battle3dActive;
++}
++
++int SIM_Layout_IsBattleTouchNeeded(void)
++{
++    return s_battleTouchNeeded;
 +}
 diff --git a/libraries/sim/src/sim_lights.c b/libraries/sim/src/sim_lights.c
 new file mode 100644
