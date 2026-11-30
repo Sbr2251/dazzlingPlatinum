@@ -498,7 +498,7 @@ def parse_bmd0_meshes(bmd: bytes, translate=(0.0, 0.0, 0.0), scale=1.0, flip_z=F
             dr, dg, db = _bgr555_to_rgb(diff_amb & 0x7FFF)
             er, eg, eb = _bgr555_to_rgb(spec_emi & 0x7FFF)
             # Use max(diffuse, emission) so unlit DS battle grounds stay bright and vibrant
-            def_col = (max(dr, er, 255) / 255.0, max(dg, eg, 255) / 255.0, max(db, eb, 255) / 255.0)
+            def_col = (min(255, dr + er) / 255.0, min(255, dg + eg) / 255.0, min(255, db + eb) / 255.0)
             if (diff_amb & 0x8000) and (dr + dg + db) > 0:
                 def_col = (dr / 255.0, dg / 255.0, db / 255.0)
 

@@ -298,6 +298,7 @@ void BattleStage_Init(BattleSystem *battleSys)
     sStageFog.on = TRUE; // unknown, so FogOff writes it
     sStageFog.tableValid = FALSE;
     FogOff();
+    SIM_Battle3D_LockBattleMode(TRUE);
     ResetBdspAnimState();
     BattleBdspTrainer_Prefetch(battleSys);
     BdspDumpInit();
@@ -1804,6 +1805,69 @@ static int BdspWeather(BattleSystem *battleSys)
     }
 }
 
+
+static u8 sGen5Rgba[128 * 96 * 4];
+static u32 sGen5LastHash[SIM_BATTLE3D_MAX_BATTLERS];
+static u16 sGen5PalCache[SIM_BATTLE3D_MAX_BATTLERS][16];
+static u16 sGen5PalNarc[SIM_BATTLE3D_MAX_BATTLERS] = { 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF };
+static u16 sGen5PalFile[SIM_BATTLE3D_MAX_BATTLERS] = { 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF };
+static BOOL sGen5PalFailed[SIM_BATTLE3D_MAX_BATTLERS];
+static BOOL sGen5SlotReady[SIM_BATTLE3D_MAX_BATTLERS];
+static ManagedSprite *sGen5HiddenTrainerSpr[SIM_BATTLE3D_MAX_BATTLERS];
+static ManagedSprite *sGen5HiddenBallSpr[SIM_BATTLE3D_MAX_BATTLERS];
+
+static BOOL Gen5ReadSafeNclr16(u16 narcId, u16 fileIdx, enum HeapID heapID, u16 outPal[16])
+{
+    u32 memberSize = NARC_GetMemberSizeByIndexPair(narcId, fileIdx);
+    u8 *buf;
+    u32 off, bsize, dataSz, pOffset;
+    if (memberSize < 48 || memberSize > 65536) {
+        return FALSE;
+    }
+    buf = (u8 *)NARC_AllocAndReadWholeMemberByIndexPair(narcId, fileIdx, heapID);
+    if (buf == NULL) {
+        return FALSE;
+    }
+    if (buf[0] != 'R' || buf[1] != 'L' || buf[2] != 'C' || buf[3] != 'N') {
+        Heap_Free(buf);
+        return FALSE;
+    }
+    off = (u32)buf[12] | ((u32)buf[13] << 8);
+    if (off < 16 || off + 24 > memberSize) {
+        Heap_Free(buf);
+        return FALSE;
+    }
+    if (buf[off] != 'T' || buf[off + 1] != 'T' || buf[off + 2] != 'L' || buf[off + 3] != 'P') {
+        Heap_Free(buf);
+        return FALSE;
+    }
+    bsize = (u32)buf[off + 4] | ((u32)buf[off + 5] << 8) | ((u32)buf[off + 6] << 16) | ((u32)buf[off + 7] << 24);
+    dataSz = (u32)buf[off + 16] | ((u32)buf[off + 17] << 8) | ((u32)buf[off + 18] << 16) | ((u32)buf[off + 19] << 24);
+    pOffset = (u32)buf[off + 20] | ((u32)buf[off + 21] << 8) | ((u32)buf[off + 22] << 16) | ((u32)buf[off + 23] << 24);
+    if (bsize < 24 || dataSz < 32 || pOffset > memberSize || off + 8 + pOffset + 32 > memberSize) {
+        Heap_Free(buf);
+        return FALSE;
+    }
+    memcpy(outPal, buf + off + 8 + pOffset, 32);
+    Heap_Free(buf);
+    return TRUE;
+}
+
+static void Gen5ResetCaches(void)
+{
+    int i;
+    for (i = 0; i < SIM_BATTLE3D_MAX_BATTLERS; ++i) {
+        sGen5LastHash[i] = 0;
+        sGen5PalNarc[i] = 0xFFFF;
+        sGen5PalFile[i] = 0xFFFF;
+        sGen5PalFailed[i] = FALSE;
+        sGen5SlotReady[i] = FALSE;
+        sGen5HiddenTrainerSpr[i] = NULL;
+        sGen5HiddenBallSpr[i] = NULL;
+        SIM_Battle3D_SubmitGen5Sprite(i, NULL, 0, 0, 0, 1.0f);
+    }
+}
+
 static void ResetBdspAnimState(void)
 {
     int i;
@@ -1813,6 +1877,7 @@ static void ResetBdspAnimState(void)
     }
     BattleBdspCam_Reset();
     BattleGen5Cam_Reset();
+    Gen5ResetCaches();
     BattleBdspSeq_Reset();
     BattleBdspTrainer_Reset();
     BattleBdspVfx_Reset();
@@ -1957,7 +2022,6 @@ static float BdspNormalizeModelScaleFromBBox(const float bmin[3], const float bm
 
 BOOL BattleStage_Any3DModelReady(void)
 {
-    if (SIM_Battle3D_Gen5Enabled() && BattleStage_IsVisible()) { return TRUE; }
     return (SIM_Battle3D_ModelsEnabled() && BattleStage_IsVisible() && sBattleStage.any3dModelReady) ? TRUE : FALSE;
 }
 
@@ -1972,7 +2036,11 @@ BOOL BattleStage_IsBattler3DModel(BattleSystem *battleSys, int battler)
         return FALSE;
     }
     if (SIM_Battle3D_Gen5Enabled()) {
-        return TRUE;
+        monSpriteMan = BattleSystem_GetPokemonSpriteManager(battleSys);
+        if (monSpriteMan != NULL && battler < MAX_MON_SPRITES && BdspIsSubstituteDoll(&monSpriteMan->sprites[battler])) {
+            return FALSE;
+        }
+        return sGen5SlotReady[battler];
     }
     if (!SIM_Battle3D_ModelsEnabled()) {
         return FALSE;
@@ -3296,71 +3364,70 @@ static void SubmitBdspFrame(void)
     }
 
     if (SIM_Battle3D_Gen5Enabled()) {
-        // 1. Suppress legacy 2D trainer sprites & legacy 2D Poké Ball sprites cleanly!
-        if (battleSys != NULL) {
-            int bi;
-            for (bi = 0; bi < maxBattlers && bi < SIM_BATTLE3D_MAX_BATTLERS; ++bi) {
-                BattlerData *bd = BattleSystem_GetBattlerData(battleSys, bi);
-                if (bd != NULL) {
-                    if (bd->managedSprite != NULL) {
-                        ManagedSprite_SetDrawFlag(bd->managedSprite, FALSE);
-                    }
-                    if (bd->ballRotation != NULL) {
-                        ManagedSprite *bspr = BallRotation_GetSprite(bd->ballRotation);
-                        if (bspr != NULL) {
-                            ManagedSprite_SetDrawFlag(bspr, FALSE);
-                        }
-                    }
-                }
-            }
-        }
-
-        // 2. Upload live 60fps animated 128x96 Gen 5 Pokémon sprites from BattleStageStream
-        //    with exact unfaded 16-color BGR555 NCLR palette cached per (narcID, palette)!
-        static u8 sGen5Rgba[128 * 96 * 4];
-        static u32 sLastHash[SIM_BATTLE3D_MAX_BATTLERS] = { 0, 0, 0, 0 };
-        static u16 sPalCache[SIM_BATTLE3D_MAX_BATTLERS][16];
-        static u16 sPalNarc[SIM_BATTLE3D_MAX_BATTLERS] = { 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF };
-        static u16 sPalFile[SIM_BATTLE3D_MAX_BATTLERS] = { 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF };
+        // 1. Upload live 60fps animated 128x96 Gen 5 Pokémon sprites from BattleStageStream
+        //    with bounds-checked NCLR palette decoding, full-frame hash, and per-slot invalidation!
         if (monSpriteMan != NULL) {
             int bi;
             for (bi = 0; bi < maxBattlers && bi < SIM_BATTLE3D_MAX_BATTLERS; ++bi) {
-                if (!frame.battlers[bi].visible) continue;
+                if (!frame.battlers[bi].visible) {
+                    if (sGen5SlotReady[bi]) {
+                        sGen5SlotReady[bi] = FALSE;
+                        sGen5LastHash[bi] = 0;
+                        SIM_Battle3D_SubmitGen5Sprite(bi, NULL, 0, 0, 0, 1.0f);
+                    }
+                    continue;
+                }
                 int sprIdx = bi;
                 if (battleSys != NULL) {
                     BattlerData *bd = BattleSystem_GetBattlerData(battleSys, bi);
                     if (bd != NULL && bd->monSprite != NULL) {
-                        int delta = (int)(bd->monSprite - &monSpriteMan->sprites[0]);
-                        if (delta >= 0 && delta < MAX_MON_SPRITES) sprIdx = delta;
+                        int k;
+                        for (k = 0; k < MAX_MON_SPRITES; ++k) {
+                            if (&monSpriteMan->sprites[k] == bd->monSprite) {
+                                sprIdx = k;
+                                break;
+                            }
+                        }
                     }
                 }
                 const PokemonSprite *spr = &monSpriteMan->sprites[sprIdx];
-                if (spr->active && (sPalNarc[bi] != spr->template.narcID || sPalFile[bi] != spr->template.palette)) {
-                    void *nclrFile = NARC_AllocAndReadWholeMemberByIndexPair(
-                        spr->template.narcID, spr->template.palette, monSpriteMan->heapID);
-                    if (nclrFile != NULL) {
-                        NNSG2dPaletteData *plttData = NULL;
-                        if (NNS_G2dGetUnpackedPaletteData(nclrFile, &plttData) && plttData != NULL && plttData->pRawData != NULL) {
-                            memcpy(sPalCache[bi], plttData->pRawData, 16 * sizeof(u16));
-                            sPalNarc[bi] = spr->template.narcID;
-                            sPalFile[bi] = spr->template.palette;
-                        }
-                        Heap_Free(nclrFile);
+                if (!spr->active || BdspIsSubstituteDoll(spr)) {
+                    if (sGen5SlotReady[bi]) {
+                        sGen5SlotReady[bi] = FALSE;
+                        sGen5LastHash[bi] = 0;
+                        SIM_Battle3D_SubmitGen5Sprite(bi, NULL, 0, 0, 0, 1.0f);
+                    }
+                    continue;
+                }
+                if (sGen5PalNarc[bi] != spr->template.narcID || sGen5PalFile[bi] != spr->template.palette) {
+                    sGen5PalFailed[bi] = FALSE;
+                    if (Gen5ReadSafeNclr16(spr->template.narcID, spr->template.palette,
+                                           monSpriteMan->heapID, sGen5PalCache[bi])) {
+                        sGen5PalNarc[bi] = spr->template.narcID;
+                        sGen5PalFile[bi] = spr->template.palette;
+                    } else {
+                        sGen5PalNarc[bi] = spr->template.narcID;
+                        sGen5PalFile[bi] = spr->template.palette;
+                        sGen5PalFailed[bi] = TRUE;
                     }
                 }
                 const u8 *src4 = BattleStageStream_GetFrame(sprIdx);
-                if (src4 != NULL && sPalNarc[bi] != 0xFFFF) {
-                    const u16 *pal = sPalCache[bi];
+                if (src4 != NULL && !sGen5PalFailed[bi] && sGen5PalNarc[bi] != 0xFFFF) {
+                    const u16 *pal = sGen5PalCache[bi];
+                    int oTop = 0, oBot = 84, oH = 96;
+                    int bottomRow = 84;
+                    int sScale = BattleStageStream_GetScale(sprIdx);
                     u32 h = 2166136261u;
                     int k;
+                    if (BattleStageStream_GetOpaqueBounds(sprIdx, &oTop, &oBot, &oH) && oBot > 8) {
+                        bottomRow = oBot;
+                    }
                     for (k = 0; k < 16; ++k) { h ^= pal[k]; h *= 16777619u; }
-                    for (k = 0; k < 96 * 64; k += 29) { h ^= src4[k]; h *= 16777619u; }
-                    if (h != sLastHash[bi]) {
-                        int px, py, bottomRow = 84;
-                        int oTop = 0, oBot = 84, oH = 96;
-                        if (BattleStageStream_GetOpaqueBounds(sprIdx, &oTop, &oBot, &oH) && oBot > 8) {
-                            bottomRow = oBot;
-                        }
+                    h ^= (u32)bottomRow; h *= 16777619u;
+                    h ^= (u32)sScale; h *= 16777619u;
+                    for (k = 0; k < 96 * 64; ++k) { h ^= src4[k]; h *= 16777619u; }
+                    if (h != sGen5LastHash[bi] || !sGen5SlotReady[bi]) {
+                        int px, py;
                         for (py = 0; py < 96; ++py) {
                             for (px = 0; px < 128; px += 2) {
                                 u8 byte = src4[py * 64 + (px >> 1)];
@@ -3381,20 +3448,25 @@ static void SubmitBdspFrame(void)
                             }
                         }
                         {
-                            int sScale = BattleStageStream_GetScale(sprIdx);
                             float fScale = (sScale > 0) ? ((float)sScale / 8.0f) : 1.0f;
                             SIM_Battle3D_SubmitGen5Sprite(bi, sGen5Rgba, 128, 96, bottomRow, fScale);
                         }
-                        sLastHash[bi] = h;
+                        sGen5LastHash[bi] = h;
+                        sGen5SlotReady[bi] = TRUE;
                     }
+                } else if (sGen5SlotReady[bi]) {
+                    sGen5SlotReady[bi] = FALSE;
+                    sGen5LastHash[bi] = 0;
+                    SIM_Battle3D_SubmitGen5Sprite(bi, NULL, 0, 0, 0, 1.0f);
                 }
             }
         }
 
+        // 2. Resolve BW2 3D arena kind using BattleSystem_GetMapHeaderID() (real map header ID!)
         frame.gen5Mode = 1;
         frame.gen5ArenaKind = 0;
         if (battleSys != NULL) {
-            int mapId = BattleSystem_GetMapHeader(battleSys);
+            int mapId = BattleSystem_GetMapHeaderID(battleSys);
             int bg = (int)BattleSystem_GetBackground(battleSys);
             if (bg == BACKGROUND_WATER) frame.gen5ArenaKind = 5;
             else if (bg == BACKGROUND_MOUNTAIN) frame.gen5ArenaKind = 8;
@@ -3413,6 +3485,7 @@ static void SubmitBdspFrame(void)
             else if (mapId == MAP_HEADER_SUNYSHORE_CITY_GYM_ROOM_1 || mapId == MAP_HEADER_SUNYSHORE_CITY_GYM_ROOM_2 || mapId == MAP_HEADER_SUNYSHORE_CITY_GYM_ROOM_3) frame.gen5ArenaKind = 23;
         }
 
+        // 3. Drive exact pokebw2 camera, Dawn/Lucas 5-frame throw, starburst & idle camera drift!
         {
             int pGender = 0;
             int enemyTrClass = 2;
@@ -3424,6 +3497,48 @@ static void SubmitBdspFrame(void)
             }
             BattleGen5Cam_Update(battleSys, &frame, pGender, enemyTrClass);
         }
+
+        // 4. Suppress legacy 2D trainer/ball sprites ONLY while Gen 5 actors actively replace them,
+        //    restoring draw flags cleanly afterward so captures & post-battle defeated trainers work!
+        if (battleSys != NULL) {
+            BOOL hideEnemyTrainer = FALSE, hidePlayerTrainer = FALSE, hideBall = FALSE;
+            int ai;
+            for (ai = 0; ai < SIM_BATTLE3D_MAX_ACTORS; ++ai) {
+                if (!frame.actors[ai].visible) continue;
+                if (frame.actors[ai].kind == SIM_BATTLE3D_ACTOR_OPPONENT_TRAINER) hideEnemyTrainer = TRUE;
+                if (frame.actors[ai].kind == SIM_BATTLE3D_ACTOR_TRAINER_DAWN || frame.actors[ai].kind == SIM_BATTLE3D_ACTOR_TRAINER_LUCAS) hidePlayerTrainer = TRUE;
+                if (frame.actors[ai].kind == SIM_BATTLE3D_ACTOR_POKEBALL) hideBall = TRUE;
+            }
+            {
+                int bi;
+                for (bi = 0; bi < maxBattlers && bi < SIM_BATTLE3D_MAX_BATTLERS; ++bi) {
+                    BattlerData *bd = BattleSystem_GetBattlerData(battleSys, bi);
+                    BOOL isPlayerSlot = (bi == 0 || bi == 2);
+                    BOOL wantHideTr = isPlayerSlot ? hidePlayerTrainer : hideEnemyTrainer;
+                    ManagedSprite *trSpr = (bd != NULL) ? bd->managedSprite : NULL;
+                    ManagedSprite *bSpr = (bd != NULL && bd->ballRotation != NULL) ? BallRotation_GetSprite(bd->ballRotation) : NULL;
+                    if (wantHideTr && trSpr != NULL) {
+                        ManagedSprite_SetDrawFlag(trSpr, FALSE);
+                        sGen5HiddenTrainerSpr[bi] = trSpr;
+                    } else if (sGen5HiddenTrainerSpr[bi] != NULL) {
+                        if (sGen5HiddenTrainerSpr[bi] == trSpr) {
+                            ManagedSprite_SetDrawFlag(trSpr, TRUE);
+                        }
+                        sGen5HiddenTrainerSpr[bi] = NULL;
+                    }
+                    if (hideBall && bSpr != NULL) {
+                        ManagedSprite_SetDrawFlag(bSpr, FALSE);
+                        sGen5HiddenBallSpr[bi] = bSpr;
+                    } else if (sGen5HiddenBallSpr[bi] != NULL) {
+                        if (sGen5HiddenBallSpr[bi] == bSpr) {
+                            ManagedSprite_SetDrawFlag(bSpr, TRUE);
+                        }
+                        sGen5HiddenBallSpr[bi] = NULL;
+                    }
+                }
+            }
+        }
+
         SIM_Battle3D_SubmitFrame(&frame);
         return;
     }

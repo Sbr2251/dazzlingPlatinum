@@ -216,6 +216,7 @@ BOOL SIM_Battle3D_GetActorSocketWorldPos(int actorIdx, int boneKind, int expecte
                                          float outPos[3]);
 float SIM_Battle3D_GetModelClipDuration(int species, int form, int isShiny, int animState);
 BOOL SIM_Battle3D_Gen5Enabled(void);
+void SIM_Battle3D_LockBattleMode(BOOL enteringBattle);
 void SIM_Battle3D_SubmitGen5Sprite(int slot, const uint8_t *rgba, int w, int h, int footRow, float spriteScale);
 
 #ifdef __cplusplus

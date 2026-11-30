@@ -1,10 +1,10 @@
-#include <string.h>
 // Game-side bridge to the Metal BDSP HD-2D 3D battle arena renderer.
 // See include/port/sim_battle3d.h and subprojects/libntr/include/simulator/sim_battle3d.h.
 
 #include "port/sim_battle3d.h"
 
 #include <stdlib.h>
+#include <string.h>
 
 #ifdef SDK_PORT
 #include <simulator/sim_headless.h>
@@ -85,6 +85,8 @@ __attribute__((weak)) float SIM_Battle3D_GetClipDuration(int species, int form, 
 
 #ifdef SDK_PORT
 static BOOL sEnvCacheValid = FALSE;
+static int sGen5AssetsCached = -1;
+static int sGen5BattleLocked = -1;
 static BOOL sEnvHeadless = FALSE;
 static BOOL sEnvBattleAllowed = FALSE;
 static int sEnvModelsOverride = -1; // -1 = unset, 0 = forced off, 1 = forced on
@@ -129,6 +131,7 @@ static void RefreshEnvCache(void)
     } else {
         sEnvGen5Override = -1;
     }
+    sGen5AssetsCached = (SIM_Battle3D_HasGen5Assets() != 0) ? 1 : 0;
     sEnvCacheValid = TRUE;
 }
 #endif
@@ -216,45 +219,63 @@ int SIM_Battle3D_BiomeFromBackground(int background)
     }
 }
 
+void SIM_Battle3D_LockBattleMode(BOOL enteringBattle)
+{
+    if (!enteringBattle) {
+        sGen5BattleLocked = -1;
+        return;
+    }
+    sGen5BattleLocked = -1;
+    sGen5BattleLocked = SIM_Battle3D_Gen5Enabled() ? 1 : 0;
+}
+
 BOOL SIM_Battle3D_Gen5Enabled(void)
 {
 #ifdef SDK_PORT
+    if (sGen5BattleLocked >= 0) {
+        return sGen5BattleLocked ? TRUE : FALSE;
+    }
+    RefreshEnvCache();
+    if (SIM_Headless_Enabled()) {
+        const char *modeEnv = getenv("SIM_BATTLE_MODE");
+        if (modeEnv == NULL || modeEnv[0] == '\0') {
+            return FALSE;
+        }
+    }
     if (!SIM_Battle3D_IsEnabled()) {
         return FALSE;
     }
-    if (!sEnvCacheValid) {
-        RefreshEnvCache();
+    if (sGen5AssetsCached <= 0) {
+        sGen5AssetsCached = (SIM_Battle3D_HasGen5Assets() != 0) ? 1 : 0;
+        if (sGen5AssetsCached <= 0) {
+            return FALSE;
+        }
     }
-    if (sEnvGen5Override == 0) {
-        return FALSE;
-    }
-    if (sEnvGen5Override == 1) {
-        return (SIM_Battle3D_HasGen5Assets != NULL && SIM_Battle3D_HasGen5Assets()) ? TRUE : FALSE;
-    }
-    if (sEnvHeadless) {
-        return FALSE;
+    {
+        const char *modeEnv = getenv("SIM_BATTLE_MODE");
+        if (modeEnv != NULL && modeEnv[0] != '\0') {
+            if (strcmp(modeEnv, "gen5") == 0 || strcmp(modeEnv, "bw2") == 0 || strcmp(modeEnv, "5") == 0) {
+                return TRUE;
+            }
+            if (strcmp(modeEnv, "bdsp") == 0 || strcmp(modeEnv, "0") == 0) {
+                return FALSE;
+            }
+        }
     }
     {
         SIM_Config_prj_type *cfg = SIM_Config_prj_GetConfig();
-        BOOL wantGen5 = (cfg != NULL) ? cfg->battleModeGen5 : FALSE;
-        if (wantGen5 && SIM_Battle3D_HasGen5Assets != NULL && SIM_Battle3D_HasGen5Assets()) {
-            return TRUE;
-        }
-        if (SIM_Battle3D_HasGen5Assets != NULL && SIM_Battle3D_HasGen5Assets() &&
-            (SIM_Battle3D_HasArena == NULL || !SIM_Battle3D_HasArena(SIM_BATTLE3D_BIOME_PLAIN))) {
+        if (cfg != NULL && cfg->battleModeGen5) {
             return TRUE;
         }
     }
-    return FALSE;
-#else
-    return FALSE;
 #endif
+    return FALSE;
 }
 
 void SIM_Battle3D_SubmitGen5Sprite(int slot, const uint8_t *rgba, int w, int h, int footRow, float spriteScale)
 {
 #ifdef SDK_PORT
-    if (SIM_Battle3D_SetGen5Sprite != NULL) {
+    {
         SIM_Battle3D_SetGen5Sprite(slot, rgba, w, h, footRow, spriteScale);
     }
 #else

@@ -27,7 +27,13 @@ import nsbmd_to_glb as conv
 
 class NdsRom:
     def __init__(self, path: str):
-        self.data = open(path, "rb").read()
+        with open(path, "rb") as _rf:
+            self.data = _rf.read()
+        if len(self.data) < 0x200:
+            raise ValueError("NDS ROM too small")
+        code = self.data[0x0C:0x10].decode("ascii", errors="replace")
+        if code not in ("IREO", "IRDO", "IREJ", "IRDJ", "IRAO", "IRBO"):
+            print(f"WARNING: unexpected NDS game code {code!r} (expected BW2 IREO/IRDO)")
         self.code = self.data[0x0C:0x10].decode("ascii", "replace")
         fnt_off, fnt_sz, fat_off, fat_sz = struct.unpack_from("<4I", self.data, 0x40)
         self.fat = []

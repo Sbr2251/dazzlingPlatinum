@@ -29396,10 +29396,10 @@ index 0000000..e36515c
 +} // namespace SIM::Render
 diff --git a/libraries/sim/src/render_gpu/fx_battle_gen5.cpp b/libraries/sim/src/render_gpu/fx_battle_gen5.cpp
 new file mode 100644
-index 0000000..67baec4
+index 0000000..e342511
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/fx_battle_gen5.cpp
-@@ -0,0 +1,723 @@
+@@ -0,0 +1,738 @@
 +#include "fx_battle_gen5.hpp"
 +
 +#include "generated/battle_gen5_shaders.h"
@@ -29708,14 +29708,21 @@ index 0000000..67baec4
 +
 +void Gen5SetLiveMonSprite(int slot, const std::uint8_t *rgba, int w, int h,
 +                          int footRow, float spriteScale) {
-+  if (slot < 0 || slot >= SIM_BATTLE3D_MAX_BATTLERS || !rgba || w <= 0 || h <= 0) return;
++  if (slot < 0 || slot >= SIM_BATTLE3D_MAX_BATTLERS) return;
 +  std::lock_guard<std::mutex> lock(gGen5SpriteMutex);
 +  auto &dst = gGen5LiveMons[slot];
++  if (!rgba || w < 16 || h < 16 || w > 256 || h > 256) {
++    dst.rgba.clear();
++    dst.w = 0;
++    dst.h = 0;
++    dst.gen++;
++    return;
++  }
 +  const std::size_t bytes = static_cast<std::size_t>(w) * static_cast<std::size_t>(h) * 4u;
 +  dst.rgba.assign(rgba, rgba + bytes);
 +  dst.w = w;
 +  dst.h = h;
-+  dst.footRow = footRow;
++  dst.footRow = std::clamp((footRow > 0) ? footRow : h, 1, h);
 +  dst.spriteScale = (spriteScale > 0.05f) ? spriteScale : 1.0f;
 +  dst.gen++;
 +}
@@ -29754,14 +29761,17 @@ index 0000000..67baec4
 +  if (!arena.attempted) {
 +    arena.attempted = true;
 +    std::string path = ResolveGen5Asset(std::string("stages/") + stem + ".glb");
-+    if (path.empty() && std::strcmp(stem, "plain_route") != 0) {
-+      path = ResolveGen5Asset("stages/plain_route.glb");
-+    }
 +    if (!path.empty()) {
 +      LoadGltfArena(device, frame, path, arena);
 +    }
 +  }
-+  return arena.valid ? &arena : nullptr;
++  if (arena.valid) {
++    return &arena;
++  }
++  if (std::strcmp(stem, "plain_route") != 0) {
++    return EnsureArena(device, frame, 0, 0);
++  }
++  return nullptr;
 +}
 +
 +FxBattleGen5::SpriteSheet *FxBattleGen5::EnsureTextureSheet(Device &device, Frame *frame,
@@ -29793,7 +29803,7 @@ index 0000000..67baec4
 +  if (!frame || !f.active || !f.gen5Mode) return false;
 +  if (!EnsureWhiteTex(device, frame)) return false;
 +
-+  EnsureArena(device, frame, f.gen5ArenaKind, f.biome);
++  if (!EnsureArena(device, frame, f.gen5ArenaKind, f.biome)) { return false; }
 +  EnsureTextureSheet(device, frame, "ui/pokeball_spin.png", 8);
 +  EnsureTextureSheet(device, frame, "ui/starburst.png", 1);
 +
@@ -29820,7 +29830,12 @@ index 0000000..67baec4
 +  for (int i = 0; i < SIM_BATTLE3D_MAX_BATTLERS; ++i) {
 +    const auto &src = gGen5LiveMons[i];
 +    auto &dst = mMonTex[i];
-+    if (src.gen != dst.uploadedGen && !src.rgba.empty() && src.w > 0 && src.h > 0) {
++    if (src.gen != dst.uploadedGen && src.rgba.empty()) {
++      dst.tex = Texture{};
++      dst.w = 0;
++      dst.h = 0;
++      dst.uploadedGen = src.gen;
++    } else if (src.gen != dst.uploadedGen && !src.rgba.empty() && src.w > 0 && src.h > 0) {
 +      if (dst.w != src.w || dst.h != src.h || !dst.tex.Handle()) {
 +        dst.tex = Texture{};
 +        if (!dst.tex.Create(device, SIM::Gpu::TextureDesc::Rgba8(static_cast<Uint32>(src.w), static_cast<Uint32>(src.h), "gen5_mon"))) {
@@ -29975,7 +29990,7 @@ index 0000000..67baec4
 +    // 128x96 (4:3) animated Gen 5 sprite canvas tuned to exact battle.gif pad proportions!
 +    const float quadH = 4.45f * sc * std::clamp(mMonTex[i].spriteScale, 0.75f, 1.25f);
 +    const float quadW = quadH * (static_cast<float>(mMonTex[i].w) / static_cast<float>(std::max(1, mMonTex[i].h)));
-+    const float footFrac = static_cast<float>(std::clamp(mMonTex[i].footRow, 16, mMonTex[i].h)) /
++    const float footFrac = static_cast<float>(std::clamp(mMonTex[i].footRow, 1, std::max(1, mMonTex[i].h))) /
 +                           static_cast<float>(mMonTex[i].h);
 +    const float footDrop = (1.0f - footFrac) * quadH;
 +
@@ -29992,7 +30007,7 @@ index 0000000..67baec4
 +        0.0f,
 +    };
 +    DrawItem item;
-+    item.depth = viewDepth(pos[0], pos[1] + quadH * 0.5f, pos[2]);
++    item.depth = viewDepth(b.worldX, b.worldY, b.worldZ);
 +    item.tex = mMonTex[i].tex.Handle();
 +    item.additive = false;
 +    EmitCameraFacingBillboard(item.verts, pos, quadW, quadH, camRight, camUp,
@@ -30049,7 +30064,7 @@ index 0000000..67baec4
 +  }
 +
 +  // Sort back-to-front (largest viewDepth drawn first!)
-+  std::sort(items.begin(), items.end(),
++  std::stable_sort(items.begin(), items.end(),
 +            [](const DrawItem &a, const DrawItem &b) { return a.depth > b.depth; });
 +
 +  SDL_GPUGraphicsPipeline *spritePipe =
@@ -30208,10 +30223,10 @@ index 0000000..c8e601f
 +}  // namespace SIM::Render
 diff --git a/libraries/sim/src/render_gpu/fx_hudhd.cpp b/libraries/sim/src/render_gpu/fx_hudhd.cpp
 new file mode 100644
-index 0000000..b40afd5
+index 0000000..660e6e1
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/fx_hudhd.cpp
-@@ -0,0 +1,2421 @@
+@@ -0,0 +1,2437 @@
 +#include "fx_hudhd.hpp"
 +#include "fx_hudhd_ext.hpp"
 +
@@ -31639,6 +31654,22 @@ index 0000000..b40afd5
 +        std::snprintf(hpBuf, sizeof(hpBuf), "%d / %d", c.hp, c.maxHp);
 +        float hw = measureText(hpBuf, 8.0f);
 +        drawText(hpBuf, x + w - padX - hw, y + 17.6f, 8.0f, C4(244, 248, 254, alpha), true);
++      }
++      if (!c.isPlayer && c.caught) {
++        db.RoundRect(x + padX, y + 17.8f, 4.4f, 4.4f, 2.2f, C4(232, 62, 56, alpha), C4(188, 36, 32, alpha));
++        db.RoundRect(x + padX + 1.3f, y + 19.1f, 1.8f, 1.8f, 0.9f, C4(250, 252, 255, alpha), C4(250, 252, 255, alpha));
++      }
++      if (c.status >= 1 && c.status <= 5) {
++        static const char *kStLbl[6] = {"", "SLP", "PSN", "BRN", "FRZ", "PAR"};
++        static const unsigned char kStRgb[6][3] = {
++            {0,0,0}, {140,148,166}, {174,72,198}, {234,86,52}, {72,194,234}, {228,194,36}
++        };
++        const float sx = x + padX + ((!c.isPlayer && c.caught) ? 6.0f : 0.0f);
++        const float sy = y + 17.5f;
++        db.RoundRect(sx, sy, 18.0f, 7.2f, 1.5f,
++                     C4(kStRgb[c.status][0], kStRgb[c.status][1], kStRgb[c.status][2], alpha),
++                     C4(kStRgb[c.status][0] * 3 / 4, kStRgb[c.status][1] * 3 / 4, kStRgb[c.status][2] * 3 / 4, alpha));
++        drawText(kStLbl[c.status], sx + 2.2f, sy + 0.6f, 6.2f, C4(255, 255, 255, alpha), true);
 +      }
 +      if (c.isPlayer && c.showExp) {
 +        const float expY = y + h - 2.6f;
@@ -33324,7 +33355,7 @@ index 0000000..14c710a
 +} // namespace SIM::Render
 diff --git a/libraries/sim/src/render_gpu/fx_hudhd_dialogue.cpp b/libraries/sim/src/render_gpu/fx_hudhd_dialogue.cpp
 new file mode 100644
-index 0000000..b2951ae
+index 0000000..690dcae
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/fx_hudhd_dialogue.cpp
 @@ -0,0 +1,130 @@
@@ -33370,7 +33401,7 @@ index 0000000..b2951ae
 +      ext.drawWrappedText(dlg.text, textX, textY, textMaxW, 10.2f, 12.2f, 2,
 +                          HudC4(248, 250, 254, alpha), true);
 +    }
-+    if (dlg.text && ext.circle) {
++    if (dlg.waitArrow && ext.circle) {
 +      const float bob = std::sin(ext.timeSec * 8.5f) * 1.1f;
 +      ext.circle(canvasW - 11.0f, y + h - 7.5f + bob, 2.2f,
 +                 HudC4(255, 228, 86, alpha), HudC4(228, 172, 32, alpha));
@@ -86568,7 +86599,7 @@ index de145a7..3f38599 100644
 +    SIM::G3::TextureCache::NotifyWrite(dest, size);
 +}
 diff --git a/libraries/sim/src/sim_gui.cpp b/libraries/sim/src/sim_gui.cpp
-index 2c40e59..dc65172 100644
+index 2c40e59..99b7a04 100644
 --- a/libraries/sim/src/sim_gui.cpp
 +++ b/libraries/sim/src/sim_gui.cpp
 @@ -1,10 +1,15 @@
@@ -86776,7 +86807,7 @@ index 2c40e59..dc65172 100644
 +                                           : "Battle Style: BDSP 3D  [Tap for Gen 5 BW2]";
 +                if (ImGui::Button(modeLbl, ImVec2(fullW, 36.0f))) {
 +                    SIM_BattleMode_ToggleFromGui();
-+                    SIM::Helpers::Toast(isG5 ? "Battle Style -> BDSP 3D" : "Battle Style -> Gen 5 (BW2)", 2.5);
++                    SIM::Helpers::Toast(isG5 ? "Battle Style -> BDSP 3D (next battle)" : "Battle Style -> Gen 5 BW2 (next battle)", 2.5);
 +                }
 +            }
 +            if (ImGui::CollapsingHeader("Advanced / Controller Info")) {
