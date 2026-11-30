@@ -41,8 +41,16 @@ while read -r name rev; do
   if [ "$(git -C "$d" rev-parse HEAD)" != "$rev" ] && ! git -C "$d" merge-base --is-ancestor "$rev" HEAD 2>/dev/null; then
     git -C "$d" fetch -q --depth 1 origin "$rev" && git -C "$d" checkout -q "$rev"
   fi
-  for p in "tools/macos/patches/$name.patch" "tools/ios/patches/$name.patch"; do
+  ios_p="tools/ios/patches/$name.patch"
+  ios_already=0
+  if [ -f "$ios_p" ] && git -C "$d" apply --reverse --check "$ROOT/$ios_p" 2>/dev/null; then
+    ios_already=1
+  fi
+  for p in "tools/macos/patches/$name.patch" "$ios_p"; do
     [ -f "$p" ] || continue
+    if [ "$ios_already" = "1" ] && [ "$p" = "tools/macos/patches/$name.patch" ]; then
+      continue
+    fi
     if git -C "$d" apply --check "$ROOT/$p" 2>/dev/null; then
       git -C "$d" apply "$ROOT/$p" && echo "patched $name ($p)"
     elif ! git -C "$d" apply --reverse --check "$ROOT/$p" 2>/dev/null; then
