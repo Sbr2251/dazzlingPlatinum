@@ -34,5 +34,11 @@
   <key>NSHighResolutionCapable</key><true/>
   <key>CADisableMinimumFrameDurationOnPhone</key><true/>
   <key>LSApplicationCategoryType</key><string>public.app-category.games</string>
+  <key>GCSupportsControllerUserInteraction</key><true/>
+  <key>GCSupportedGameControllers</key>
+  <array>
+    <dict><key>ProfileName</key><string>ExtendedGamepad</string></dict>
+    <dict><key>ProfileName</key><string>MicroGamepad</string></dict>
+  </array>
 </dict>
 </plist>

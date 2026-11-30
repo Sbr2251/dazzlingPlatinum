@@ -2964,10 +2964,10 @@ index 0000000..75e3351
 +
 +#endif
 diff --git a/include/simulator/sim_gui.hpp b/include/simulator/sim_gui.hpp
-index 285ed8d..7db50b3 100644
+index 285ed8d..3a2f1a8 100644
 --- a/include/simulator/sim_gui.hpp
 +++ b/include/simulator/sim_gui.hpp
-@@ -2,13 +2,13 @@
+@@ -2,21 +2,24 @@
  #define LIBNTR_SIM_GUI_HPP
  
  #include <nitro/types.h>
@@ -2983,7 +2983,10 @@ index 285ed8d..7db50b3 100644
  void Main();
  void NewFrame();
  void ProcessEvent(SDL_Event * event);
-@@ -17,6 +17,7 @@ void Toggle();
+ void Render();
+ void Toggle();
++bool IsEnabled();
++void InjectTouch(float x, float y, int phase);
  void Enable();
  void OpenFileDialog(std::function<void(std::string)> callback);
  bool IsGameLogicPaused();
@@ -2993,10 +2996,10 @@ index 285ed8d..7db50b3 100644
  
 diff --git a/include/simulator/sim_headless.h b/include/simulator/sim_headless.h
 new file mode 100644
-index 0000000..cde8d6b
+index 0000000..acd3378
 --- /dev/null
 +++ b/include/simulator/sim_headless.h
-@@ -0,0 +1,87 @@
+@@ -0,0 +1,88 @@
 +#pragma once
 +// Headless / lockstep test support for PC builds. See docs/headless_protocol.md in the game repo.
 +// All of it is off unless the SIM_* environment variables are set; the interactive app is unchanged.
@@ -3026,6 +3029,7 @@ index 0000000..cde8d6b
 +int SIM_SaveFlash_Commit(void);
 +void SIM_SaveFlash_Rollback(void);
 +int SIM_SaveFlash_Flush(void);
++void SIM_SaveFlash_ReloadFromDisk(void);
 +
 +// 1 when SIM_FIXED_RTC is set: fills the broken-down time for the current frame
 +// (base instant + frame * 1/60 s). Used by the RTC implementation.
@@ -3086,16 +3090,17 @@ index 0000000..cde8d6b
 +#endif
 diff --git a/include/simulator/sim_helpers.hpp b/include/simulator/sim_helpers.hpp
 new file mode 100644
-index 0000000..240e2b0
+index 0000000..28b3342
 --- /dev/null
 +++ b/include/simulator/sim_helpers.hpp
-@@ -0,0 +1,31 @@
+@@ -0,0 +1,48 @@
 +#pragma once
 +
 +// Player helpers for PC builds: a fast-forward badge and short messages drawn over the game, and save import/export
 +// (a raw 512 KB .sav, as DeSmuME's "Export Backup Memory" writes, or a DeSmuME .dsv on import).
 +
 +#include <string>
++#include <vector>
 +
 +namespace SIM::Helpers {
 +
@@ -3116,6 +3121,22 @@ index 0000000..240e2b0
 +void ExportSaveToDocuments();
 +bool ImportSaveFromDocuments();
 +bool CheckImportOnBoot();
++
++struct SaveSlotEntry {
++    std::string displayName;
++    std::string path;
++    bool isUserSave = false;
++};
++
++// Lists .sav/.dsv files in <WritableDir>/Saves and <DataDir>/saves for the in-app Save Switcher.
++std::vector<SaveSlotEntry> ListSaveSlots();
++// Copies the current save.bin into <WritableDir>/Saves/QuickSave_<timestamp>.sav.
++bool QuickSaveSlot(const std::string & tag = "");
++// Swaps save.bin to the given save file (backing up current save first) and reloads flash.
++bool SwapToSaveSlot(const std::string & path, const std::string & displayName = "");
++bool HasPendingIosRestart();
++std::string PendingIosRestartLabel();
++void ClearPendingIosRestart();
 +
 +// Called by the main loop each frame: restarts the game after an import.
 +void Poll();
@@ -84412,10 +84433,12 @@ index de145a7..3f38599 100644
 +    SIM::G3::TextureCache::NotifyWrite(dest, size);
 +}
 diff --git a/libraries/sim/src/sim_gui.cpp b/libraries/sim/src/sim_gui.cpp
-index 2c40e59..3449373 100644
+index 2c40e59..2f14637 100644
 --- a/libraries/sim/src/sim_gui.cpp
 +++ b/libraries/sim/src/sim_gui.cpp
-@@ -1,10 +1,13 @@
+@@ -1,10 +1,15 @@
++#include <unistd.h>
++#include "simulator/sim_headless.h"
  #include "simulator/sim.h"
  #include "simulator/sim_gui.hpp"
 +#include "simulator/sim_platform.h" // ios-platform hook
@@ -84431,7 +84454,7 @@ index 2c40e59..3449373 100644
  #include "gui_internal.hpp"
  
  #if SIM_IMGUI_FILE_DIALOG_SUPPORT
-@@ -13,7 +16,6 @@
+@@ -13,7 +18,6 @@
  
  namespace SIM::GUI {
  static SDL_Window * sWindow;
@@ -84439,7 +84462,7 @@ index 2c40e59..3449373 100644
  static ImGuiContext * sImguiContext;
  static bool sEnabled = false;
  static bool sPauseGameLogic = false;
-@@ -37,9 +39,8 @@ void __attribute__((weak)) PrjMain(bool * openState) {
+@@ -37,22 +41,19 @@ void __attribute__((weak)) PrjMain(bool * openState) {
      }
  }
  
@@ -84450,7 +84473,12 @@ index 2c40e59..3449373 100644
  
      sImguiContext = ImGui::CreateContext(NULL);
  
-@@ -50,9 +51,7 @@ void Init(SDL_Window * window, SDL_GLContext context) {
+-    ImGuiIO igIO = ImGui::GetIO();
+-	igIO.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;       // Enable Keyboard Controls
++    ImGuiIO & igIO = ImGui::GetIO();
++	igIO.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;       // Enable Keyboard Controls
+ 	igIO.DisplaySize.x = (float)(SIM_NDS_SCREEN_WIDTH*SIM_NDS_WINDOW_SCALE_FACTOR);
+ 	igIO.DisplaySize.y = (float)(SIM_NDS_SCREEN_HEIGHT*2*SIM_NDS_WINDOW_SCALE_FACTOR);
  
  
  
@@ -84461,7 +84489,7 @@ index 2c40e59..3449373 100644
  
      ImGui::StyleColorsDark(NULL);
  
-@@ -61,6 +60,64 @@ void Init(SDL_Window * window, SDL_GLContext context) {
+@@ -61,8 +62,164 @@ void Init(SDL_Window * window, SDL_GLContext context) {
  }
  
  void Main() {
@@ -84524,9 +84552,110 @@ index 2c40e59..3449373 100644
 +    }
 +
      if(sEnabled) {
-         ImGui::Begin("libntr", &sEnabled);
+-        ImGui::Begin("libntr", &sEnabled);
++        const bool isIOS = SIM_Platform_IsIOS();
++        if (isIOS) {
++            ImVec2 disp = ImGui::GetIO().DisplaySize;
++            float ww = disp.x * 0.80f;
++            float wh = disp.y * 0.88f;
++            ImGui::SetNextWindowPos(ImVec2((disp.x - ww) * 0.5f, (disp.y - wh) * 0.5f), ImGuiCond_Always);
++            ImGui::SetNextWindowSize(ImVec2(ww, wh), ImGuiCond_Always);
++            ImGui::SetNextWindowBgAlpha(0.94f);
++        }
++        bool winOpen = true;
++        ImGuiWindowFlags wflags = isIOS ? (ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse) : 0;
++        ImGui::Begin(isIOS ? "Dazzling Platinum — Menu & Saves" : "libntr", &winOpen, wflags);
++        if (!winOpen) {
++            sEnabled = false;
++            if (isIOS) sPauseGameLogic = false;
++        }
++        if (isIOS) {
++            ImGui::SetWindowFontScale(1.35f);
++            float fullW = ImGui::GetContentRegionAvail().x;
++            float btnH = 40.0f;
++            if (ImGui::Button("Resume Game", ImVec2(fullW * 0.48f, btnH))) {
++                sEnabled = false;
++                sPauseGameLogic = false;
++            }
++            ImGui::SameLine();
++            if (ImGui::Button("Quick-Save Current", ImVec2(fullW * 0.48f, btnH))) {
++                SIM::Helpers::QuickSaveSlot();
++            }
++            if (SIM::Helpers::HasPendingIosRestart()) {
++                ImGui::Spacing();
++                ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.85f, 0.36f, 0.12f, 1.0f));
++                ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.95f, 0.44f, 0.18f, 1.0f));
++                std::string lbl = "Loaded: " + SIM::Helpers::PendingIosRestartLabel() + " — Tap to Close & Reload App";
++                if (ImGui::Button(lbl.c_str(), ImVec2(fullW, 48.0f))) {
++                    SIM_SaveFlash_Flush();
++                    fflush(nullptr);
++                    _exit(0);
++                }
++                ImGui::PopStyleColor(2);
++                ImGui::TextWrapped("Then tap Dazzling Platinum on your Home Screen and pick Continue! (Or if on Title Screen, just Resume -> Continue.)");
++            }
++            ImGui::Spacing();
++            ImGui::Separator();
++            ImGui::Text("Story Arc & Team Save Switcher (tap to swap):");
++            static std::vector<SIM::Helpers::SaveSlotEntry> sCachedSaves;
++            static double sLastScan = -10.0;
++            double nowT = ImGui::GetTime();
++            if (nowT - sLastScan > 1.5 || sCachedSaves.empty()) {
++                sCachedSaves = SIM::Helpers::ListSaveSlots();
++                sLastScan = nowT;
++            }
++            float listH = std::max(140.0f, ImGui::GetContentRegionAvail().y - 96.0f);
++            ImGui::BeginChild("SaveSlotsScroll", ImVec2(fullW, listH), true);
++            if (sCachedSaves.empty()) {
++                ImGui::TextWrapped("No saves found in Documents/Saves/. Drop .sav/.dsv files via the Files app.");
++            } else {
++                for (size_t i = 0; i < sCachedSaves.size(); i++) {
++                    ImGui::PushID((int)i);
++                    if (ImGui::Button(sCachedSaves[i].displayName.c_str(), ImVec2(ImGui::GetContentRegionAvail().x, 38.0f))) {
++                        SIM::Helpers::SwapToSaveSlot(sCachedSaves[i].path, sCachedSaves[i].displayName);
++                    }
++                    ImGui::PopID();
++                }
++            }
++            ImGui::EndChild();
++            ImGui::Spacing();
++            if (ImGui::Button("Export to Files", ImVec2(fullW * 0.48f, 34.0f))) {
++                SIM::Helpers::ExportSaveToDocuments();
++            }
++            ImGui::SameLine();
++            if (ImGui::Button("Import from Files", ImVec2(fullW * 0.48f, 34.0f))) {
++                SIM::Helpers::ImportSaveFromDocuments();
++            }
++            if (ImGui::CollapsingHeader("Advanced / Controller Info")) {
++                ImGui::TextWrapped("Controller: Bluetooth Xbox / PS5 / Backbone / Switch Pro supported automatically. Press L3+R3 or Guide (or tap top-right II) to open this menu.");
++                if (ImGui::CollapsingHeader("Save Switcher")) {
++            if (ImGui::Button("Quick-Save Current", ImVec2(160, 22))) {
++                SIM::Helpers::QuickSaveSlot();
++            }
++            static std::vector<SIM::Helpers::SaveSlotEntry> sMacSaves;
++            static double sMacScan = -10.0;
++            if (ImGui::GetTime() - sMacScan > 2.0) {
++                sMacSaves = SIM::Helpers::ListSaveSlots();
++                sMacScan = ImGui::GetTime();
++            }
++            for (size_t i = 0; i < sMacSaves.size(); i++) {
++                ImGui::PushID((int)(10000 + i));
++                if (ImGui::Button(sMacSaves[i].displayName.c_str(), ImVec2(240, 22))) {
++                    SIM::Helpers::SwapToSaveSlot(sMacSaves[i].path, sMacSaves[i].displayName);
++                }
++                ImGui::PopID();
++            }
++        }
++        ImGui::Checkbox("Pause Game Logic", &sPauseGameLogic);
++                AppButton("Application", &sShowWindowPrjSpecific, nullptr, PrjMain);
++            }
++            ImGui::End();
++            return;
++        }
  
-@@ -96,6 +153,10 @@ void Main() {
+         ImGui::Text("Git rev: %s", SIM_GetLibntrGitHash());
+ 
+@@ -96,6 +253,10 @@ void Main() {
          }
          #endif
  
@@ -84537,7 +84666,7 @@ index 2c40e59..3449373 100644
          ImGui::Checkbox("Pause Game Logic", &sPauseGameLogic);
  
          ImGui::End();
-@@ -115,20 +176,19 @@ void OpenFileDialog(std::function<void(std::string)> callback) {
+@@ -115,20 +276,19 @@ void OpenFileDialog(std::function<void(std::string)> callback) {
  }
  
  void NewFrame() {
@@ -84561,7 +84690,24 @@ index 2c40e59..3449373 100644
  }
  
  void Toggle() {
-@@ -147,6 +207,10 @@ bool IsGameLogicPaused() {
+@@ -143,10 +303,27 @@ void Enable() {
+     sEnabled = true;
+ }
+ 
++bool IsEnabled() {
++    return sEnabled;
++}
++
++void InjectTouch(float x, float y, int phase) {
++    if (!sEnabled || !sImguiContext) return;
++    ImGuiIO & io = ImGui::GetIO();
++    io.AddMouseSourceEvent(ImGuiMouseSource_TouchScreen);
++    io.AddMousePosEvent(x, y);
++    if (phase == 0) io.AddMouseButtonEvent(0, true);
++    else if (phase == 2) io.AddMouseButtonEvent(0, false);
++}
++
+ bool IsGameLogicPaused() {
      return sPauseGameLogic;
  }
  
@@ -85598,10 +85744,12 @@ index 0000000..2f56b39
 +}
 diff --git a/libraries/sim/src/sim_helpers.cpp b/libraries/sim/src/sim_helpers.cpp
 new file mode 100644
-index 0000000..ac73c99
+index 0000000..10cb02a
 --- /dev/null
 +++ b/libraries/sim/src/sim_helpers.cpp
-@@ -0,0 +1,400 @@
+@@ -0,0 +1,543 @@
++#include <set>
++#include <algorithm>
 +#include <simulator/sim_layout.h>
 +// Player helpers for PC builds: a fast-forward badge and short messages drawn over the game, and save import/export.
 +//
@@ -86001,6 +86149,147 @@ index 0000000..ac73c99
 +    if (ImportSaveFromDocuments()) { Toast("Imported save from Files; reopening load", 5.0); return true; }
 +    return false;
 +}
++
++static std::atomic<bool> sPendingIosRestart{false};
++static std::mutex sPendingLabelLock;
++static std::string sPendingIosRestartLabel;
++
++static std::string FormatSaveLabel(const std::string & fileName) {
++    std::string stem = fileName;
++    if (stem.size() > 4 && (stem.compare(stem.size() - 4, 4, ".sav") == 0 ||
++                            stem.compare(stem.size() - 4, 4, ".dsv") == 0)) {
++        stem.resize(stem.size() - 4);
++    }
++    for (char & c : stem) {
++        if (c == '_') c = ' ';
++    }
++    return stem;
++}
++
++static bool HasSaveExt(const std::string & n) {
++    if (n.size() <= 4 || n[0] == '.') return false;
++    std::string ext = n.substr(n.size() - 4);
++    for (char & c : ext) c = (char)tolower((unsigned char)c);
++    return (ext == ".sav" || ext == ".dsv");
++}
++
++static void ScanSavesDir(const std::string & dir, bool isUser,
++                         std::vector<SaveSlotEntry> & out,
++                         std::set<std::string> & seenNames) {
++    if (dir.empty()) return;
++    DIR * d = opendir(dir.c_str());
++    if (!d) return;
++    while (struct dirent * e = readdir(d)) {
++        std::string n = e->d_name;
++        if (!HasSaveExt(n)) continue;
++        if (!seenNames.insert(n).second) continue;
++        SaveSlotEntry entry;
++        entry.displayName = FormatSaveLabel(n);
++        entry.path = dir + "/" + n;
++        entry.isUserSave = isUser;
++        out.push_back(std::move(entry));
++    }
++    closedir(d);
++}
++
++std::vector<SaveSlotEntry> ListSaveSlots() {
++    SIM_Platform_EnsureWritableDirs();
++    std::vector<SaveSlotEntry> out;
++    std::set<std::string> seen;
++    const char * wdir = SIM_Platform_WritableDir();
++    const char * ddir = SIM_Platform_DataDir();
++    if (wdir && wdir[0] != '\0') {
++        std::string savesDir = std::string(wdir) + "/Saves";
++        mkdir(savesDir.c_str(), 0755);
++        ScanSavesDir(savesDir, true, out, seen);
++    }
++    if (ddir && ddir[0] != '\0') {
++        ScanSavesDir(std::string(ddir) + "/saves", false, out, seen);
++    }
++    std::sort(out.begin(), out.end(), [](const SaveSlotEntry & a, const SaveSlotEntry & b) {
++        return a.displayName < b.displayName;
++    });
++    return out;
++}
++
++bool QuickSaveSlot(const std::string & tag) {
++    SIM_Platform_EnsureWritableDirs();
++    SIM_SaveFlash_Flush();
++    const char * wdir = SIM_Platform_WritableDir();
++    if (!wdir || wdir[0] == '\0') return false;
++    std::string savesDir = std::string(wdir) + "/Saves";
++    mkdir(savesDir.c_str(), 0755);
++    std::vector<uint8_t> current;
++    if (!ReadFile(SaveFile(), current, kFlashSize) || current.size() < kFlashSize) {
++        Toast("No active save to snapshot yet");
++        return false;
++    }
++    std::string fname = tag.empty() ? ("QuickSave_" + Timestamp() + ".sav") : (tag + ".sav");
++    std::string dst = savesDir + "/" + fname;
++    if (!WriteFile(dst, current)) {
++        Toast("Could not write " + fname);
++        return false;
++    }
++    Toast("Saved snapshot: " + FormatSaveLabel(fname), 3.5);
++    return true;
++}
++
++bool SwapToSaveSlot(const std::string & path, const std::string & displayName) {
++    if (sBusy.exchange(true)) return false;
++    std::vector<uint8_t> data;
++    if (!ReadFile(path, data, kFlashSize + kDsvFooterSize)) {
++        Toast("Could not read " + BaseName(path));
++        sBusy = false;
++        return false;
++    }
++    if (data.size() == kFlashSize + kDsvFooterSize &&
++        memcmp(data.data() + kFlashSize + kDsvFooterSize - 16, kDsvCookie, 16) == 0) {
++        data.resize(kFlashSize);
++    }
++    if (data.size() != kFlashSize) {
++        Toast("Invalid save size: " + BaseName(path));
++        sBusy = false;
++        return false;
++    }
++    SIM_SaveFlash_Flush();
++    std::vector<uint8_t> current;
++    if (ReadFile(SaveFile(), current, kFlashSize) && current.size() == kFlashSize) {
++        bool blank = true;
++        for (uint8_t b : current) { if (b != 0 && b != 0xFF) { blank = false; break; } }
++        if (!blank) {
++            mkdir(BackupDir().c_str(), 0755);
++            WriteFile(BackupDir() + "/save-" + Timestamp() + ".sav", current);
++        }
++    }
++    if (!WriteFile(SaveFile(), data)) {
++        Toast("Failed writing save.bin");
++        sBusy = false;
++        return false;
++    }
++    SIM_SaveFlash_ReloadFromDisk();
++    std::string label = displayName.empty() ? FormatSaveLabel(BaseName(path)) : displayName;
++    if (SIM_Platform_IsIOS()) {
++        {
++            std::lock_guard<std::mutex> lock(sPendingLabelLock);
++            sPendingIosRestartLabel = label;
++        }
++        sPendingIosRestart = true;
++        Toast("Swapped to " + label + " — tap Close & Reload", 6.0);
++    } else {
++        Toast("Loaded " + label + ", restarting...", 3.0);
++        sRestart = true;
++    }
++    sBusy = false;
++    return true;
++}
++
++bool HasPendingIosRestart() { return sPendingIosRestart.load(); }
++std::string PendingIosRestartLabel() {
++    std::lock_guard<std::mutex> lock(sPendingLabelLock);
++    return sPendingIosRestartLabel;
++}
++void ClearPendingIosRestart() { sPendingIosRestart = false; }
++
 +}  // namespace SIM::Helpers
 diff --git a/libraries/sim/src/sim_hirestext.cpp b/libraries/sim/src/sim_hirestext.cpp
 new file mode 100644
@@ -86498,7 +86787,7 @@ index 0000000..4b3f9e5
 +    return 1;
 +}
 diff --git a/libraries/sim/src/sim_main.cpp b/libraries/sim/src/sim_main.cpp
-index 910d7da..6bbd4e9 100644
+index 910d7da..999951d 100644
 --- a/libraries/sim/src/sim_main.cpp
 +++ b/libraries/sim/src/sim_main.cpp
 @@ -1,14 +1,23 @@
@@ -87466,21 +87755,19 @@ index 910d7da..6bbd4e9 100644
            }
          }
          if (OBJWindow[isSub][j]) {
-@@ -735,135 +849,231 @@ static void DrawEngine(BOOL isSub) {
+@@ -735,135 +849,250 @@ static void DrawEngine(BOOL isSub) {
  
    // Draw the BGs
    for (int i = 0; i < 4; i++) {
 -    u8 curBgNum = bgOrder[i];
- 
+-
 -    if (bgEnabled[bgOrder[i]]) {
 -      G2SIM_DrawBG(bgOrder[i], bgMode, bg0as3d, isSub);
 -    } else {
 -      glActiveTexture(GL_TEXTURE0 + s_bgTexUnits[bgOrder[i]]);
 -      glBindTexture(GL_TEXTURE_2D, dummyScreenTextureId);
 -    }
-+    if (bgEnabled[uniforms.bgOrder[i]]) {
-+      G2SIM_DrawBG(uniforms.bgOrder[i], bgMode, bg0as3d, isSub);
-   }
+-  }
  
 -  // write all OAMs to the textures based on their priorities
 -  for (int i = 0; i < 4; i++) {
@@ -87508,8 +87795,10 @@ index 910d7da..6bbd4e9 100644
 -    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, SIM_NDS_SCREEN_WIDTH,
 -                    SIM_NDS_SCREEN_HEIGHT * 2, GL_RGBA, GL_UNSIGNED_BYTE,
 -                    (void *)oamPixelBuf);
--  }
--
++    if (bgEnabled[uniforms.bgOrder[i]]) {
++      G2SIM_DrawBG(uniforms.bgOrder[i], bgMode, bg0as3d, isSub);
+   }
+ 
 -  glActiveTexture(GL_TEXTURE0 + s_bgTexUnits[0]);
 -
 -  if (bgEnabled[0]) {
@@ -87710,7 +87999,10 @@ index 910d7da..6bbd4e9 100644
 +    sTpPrevFF = ff; sFastForward = ff;
 +    SIM::Render::Get().SetSwapInterval(ff ? 0 : EffectiveSwapInterval());
 +  }
-+  if (SIM::Touchpad::TakePauseToggle()) SIM::GUI::SetGameLogicPaused(!SIM::GUI::IsGameLogicPaused());
++  if (SIM::Touchpad::TakePauseToggle()) {
++    SIM::GUI::Toggle();
++    SIM::GUI::SetGameLogicPaused(SIM::GUI::IsEnabled());
++  }
 +  if (SIM::Touchpad::TakePanelToggle() && WideActive() && !WideSideBySideMenu())
 +    SIM_Layout_SetPanelOpen(!SIM_Layout_IsPanelOpen());
 +}
@@ -87765,8 +88057,24 @@ index 910d7da..6bbd4e9 100644
 +  SIM::Touchpad::SetGamepadConnected(sGamepad != nullptr);
 +  sControllersInitialized = true;
 +}
++static bool sGamepadL3 = false, sGamepadR3 = false;
 +static void HandleGamepadButton(SDL_GamepadButton b, bool down) {
 +  using namespace SIM::Touchpad;
++  if (b == SDL_GAMEPAD_BUTTON_LEFT_STICK) sGamepadL3 = down;
++  if (b == SDL_GAMEPAD_BUTTON_RIGHT_STICK) sGamepadR3 = down;
++  if (down && (b == SDL_GAMEPAD_BUTTON_GUIDE ||
++               ((b == SDL_GAMEPAD_BUTTON_LEFT_STICK || b == SDL_GAMEPAD_BUTTON_RIGHT_STICK) && sGamepadL3 && sGamepadR3))) {
++    SIM::GUI::Toggle();
++    SIM::GUI::SetGameLogicPaused(SIM::GUI::IsEnabled());
++    return;
++  }
++  if (SIM::GUI::IsEnabled()) {
++    if (down && b == SDL_GAMEPAD_BUTTON_EAST) {
++      SIM::GUI::Toggle();
++      SIM::GUI::SetGameLogicPaused(false);
++    }
++    return;
++  }
 +  u32 bit = 0;
 +  switch (b) {
 +    case SDL_GAMEPAD_BUTTON_SOUTH: bit = kA; break;
@@ -87809,7 +88117,7 @@ index 910d7da..6bbd4e9 100644
  static void HandleJoystickKeyDown(int aKey) {
    if (aKey == s_SIM_config.padSettings.aJoyKey) {
      // A Button
-@@ -950,7 +1160,281 @@ static void HandleJoystickKeyUp(int aKey) {
+@@ -950,7 +1179,281 @@ static void HandleJoystickKeyUp(int aKey) {
    }
  }
  
@@ -88091,7 +88399,7 @@ index 910d7da..6bbd4e9 100644
  
    SDL_Event Event;
    char c;
-@@ -965,6 +1449,7 @@ void *SIM_Render(void *arg) {
+@@ -965,6 +1468,7 @@ void *SIM_Render(void *arg) {
    auto& g3State = SIM::G3::GetGlobalState();
    g3State.FlushDrawCall();
    g3State.DrawTransparentItems();
@@ -88099,7 +88407,7 @@ index 910d7da..6bbd4e9 100644
  
  
    do {
-@@ -976,14 +1461,6 @@ void *SIM_Render(void *arg) {
+@@ -976,14 +1480,6 @@ void *SIM_Render(void *arg) {
        SIM_Net_SendBeaconIndication();
      }
  
@@ -88114,7 +88422,7 @@ index 910d7da..6bbd4e9 100644
      int windowHeight;
      int windowWidth;
      int viewHeight;
-@@ -1006,6 +1483,13 @@ void *SIM_Render(void *arg) {
+@@ -1006,6 +1502,13 @@ void *SIM_Render(void *arg) {
      case SIM_CONFIG_SCREEN_LAYOUT_LARGE:
        aspectRatio = 768.0f / 384.0f;
        break;
@@ -88128,7 +88436,7 @@ index 910d7da..6bbd4e9 100644
      }
  
      viewWidth = windowWidth;
-@@ -1019,10 +1503,126 @@ void *SIM_Render(void *arg) {
+@@ -1019,10 +1522,126 @@ void *SIM_Render(void *arg) {
        viewY = 0;
      }
  
@@ -88257,7 +88565,7 @@ index 910d7da..6bbd4e9 100644
        switch (s_SIM_config.screenLayout) {
        default:
        case SIM_CONFIG_SCREEN_LAYOUT_VERTICAL:
-@@ -1068,24 +1668,81 @@ void *SIM_Render(void *arg) {
+@@ -1068,24 +1687,81 @@ void *SIM_Render(void *arg) {
        }
      }
  
@@ -88351,7 +88659,7 @@ index 910d7da..6bbd4e9 100644
            // A Button
            s_reg_PAD_KEYINPUT = s_reg_PAD_KEYINPUT & 0b1111111111111110;
          } else if (keyRead == s_SIM_config.padSettings.bKey) {
-@@ -1136,15 +1793,15 @@ void *SIM_Render(void *arg) {
+@@ -1136,15 +1812,15 @@ void *SIM_Render(void *arg) {
              s_SIM_config.vsyncInterval = 1; // Every V-Blank
            }
  
@@ -88371,7 +88679,7 @@ index 910d7da..6bbd4e9 100644
          if (keyRead == s_SIM_config.padSettings.aKey) {
            // A Button
            s_reg_PAD_KEYINPUT = s_reg_PAD_KEYINPUT | 0b0000000000000001;
-@@ -1185,16 +1842,16 @@ void *SIM_Render(void *arg) {
+@@ -1185,16 +1861,16 @@ void *SIM_Render(void *arg) {
            s_reg_PAD_KEYINPUT = s_reg_PAD_KEYINPUT | 0b0000000000000100;
          } else if(keyRead == s_SIM_config.padSettings.frameCapKey) {
            sFastForward = false;
@@ -88392,7 +88700,7 @@ index 910d7da..6bbd4e9 100644
          if (Event.jhat.value == SDL_HAT_CENTERED) {
            // send keyUp event for all hats
            HandleJoystickKeyUp(SIM_CONFIG_JOY_HAT_MASK | SDL_HAT_UP);
-@@ -1224,7 +1881,7 @@ void *SIM_Render(void *arg) {
+@@ -1224,7 +1900,7 @@ void *SIM_Render(void *arg) {
            }
          }
        }
@@ -88401,7 +88709,7 @@ index 910d7da..6bbd4e9 100644
          if (Event.jaxis.value > s_SIM_config.padSettings.joyAxisDeadzone ||
              Event.jaxis.value <
                  (s_SIM_config.padSettings.joyAxisDeadzone * -1)) {
-@@ -1245,23 +1902,126 @@ void *SIM_Render(void *arg) {
+@@ -1245,23 +1921,132 @@ void *SIM_Render(void *arg) {
                                SIM_CONFIG_JOY_AXIS_MINUS_MASK);
          }
        }
@@ -88409,8 +88717,14 @@ index 910d7da..6bbd4e9 100644
 +      // ios-controls hook: real finger events (never mouse emulation).
 +      if (Event.type == SDL_EVENT_FINGER_DOWN || Event.type == SDL_EVENT_FINGER_MOTION || Event.type == SDL_EVENT_FINGER_UP) {
 +        int ww = 0, wh = 0; SDL_GetWindowSize(window, &ww, &wh);
++        float fx = Event.tfinger.x * (float)ww;
++        float fy = Event.tfinger.y * (float)wh;
 +        int phase = Event.type == SDL_EVENT_FINGER_DOWN ? 0 : Event.type == SDL_EVENT_FINGER_MOTION ? 1 : 2;
-+        HandleFingerPixel(Event.tfinger.fingerID, phase, (int)(Event.tfinger.x * ww), (int)(Event.tfinger.y * wh), ww, wh);
++        if (SIM::GUI::IsEnabled()) {
++          SIM::GUI::InjectTouch(fx, fy, phase);
++        } else {
++          HandleFingerPixel(Event.tfinger.fingerID, phase, (int)fx, (int)fy, ww, wh);
++        }
 +      }
 +      if (Event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) HandleGamepadButton((SDL_GamepadButton)Event.gbutton.button, true);
 +      if (Event.type == SDL_EVENT_GAMEPAD_BUTTON_UP) HandleGamepadButton((SDL_GamepadButton)Event.gbutton.button, false);
@@ -88532,7 +88846,7 @@ index 910d7da..6bbd4e9 100644
          y >= s_TouchPanelCoords[1] && y <= s_TouchPanelCoords[3]) {
        s_tpData.x = (u16)map(x, s_TouchPanelCoords[0], s_TouchPanelCoords[2], 0,
                              SIM_NDS_SCREEN_WIDTH);
-@@ -1278,31 +2038,63 @@ void *SIM_Render(void *arg) {
+@@ -1278,31 +2063,63 @@ void *SIM_Render(void *arg) {
      SIM::GUI::Main();
      #endif
  
@@ -88618,7 +88932,7 @@ index 910d7da..6bbd4e9 100644
      // Run HBlank Interrupt
      OS_IRQTable[OS_IE_H_BLANK - 1]();
  
-@@ -1327,23 +2119,51 @@ void *SIM_Render(void *arg) {
+@@ -1327,23 +2144,51 @@ void *SIM_Render(void *arg) {
  #ifdef SDK_TRACY_ENABLE
      TracyCZoneEnd(SimRenderZone);
  #endif
@@ -88681,7 +88995,7 @@ index 910d7da..6bbd4e9 100644
      }
  
      //Calculate full frametime (after swap)
-@@ -1359,45 +2179,40 @@ void *SIM_Render(void *arg) {
+@@ -1359,45 +2204,40 @@ void *SIM_Render(void *arg) {
  #endif
  
      s_numG3CommandsThisFrame = 0;
@@ -88750,7 +89064,7 @@ index 910d7da..6bbd4e9 100644
  u64 SIM_GetRenderFrameTime() {
    return sRenderFrameTime;
  }
-@@ -1407,17 +2222,15 @@ u64 SIM_GetFullFrameTime() {
+@@ -1407,17 +2247,15 @@ u64 SIM_GetFullFrameTime() {
    return sFullFrameTime;
  }
  
@@ -88770,7 +89084,7 @@ index 910d7da..6bbd4e9 100644
  }
  
  const char * SIM_GetLibntrGitHash() {
-@@ -1465,6 +2278,8 @@ int main(int argc, char *argv[]) {
+@@ -1465,6 +2303,8 @@ int main(int argc, char *argv[]) {
    // TODO: This broke the linux AppImage build
    //chdir(SDL_GetBasePath());
  
@@ -88779,7 +89093,7 @@ index 910d7da..6bbd4e9 100644
    // Start up debug system
    SIM_Dbg_Init();
  
-@@ -1477,12 +2292,18 @@ int main(int argc, char *argv[]) {
+@@ -1477,12 +2317,18 @@ int main(int argc, char *argv[]) {
      SIM_Config_SaveConfigFile(&s_SIM_config);
    }
  
@@ -88799,7 +89113,7 @@ index 910d7da..6bbd4e9 100644
    #endif
  
    if (romFile != NULL) {
-@@ -1537,8 +2358,6 @@ int main(int argc, char *argv[]) {
+@@ -1537,8 +2383,6 @@ int main(int argc, char *argv[]) {
    SIM::G3::GetGlobalState().Init();
  
    SIM_RenderInit(NULL);
@@ -89005,10 +89319,10 @@ index 0000000..1f73a0c
 +}  // extern "C"
 diff --git a/libraries/sim/src/sim_save_flash.cpp b/libraries/sim/src/sim_save_flash.cpp
 new file mode 100644
-index 0000000..ba9696d
+index 0000000..de39189
 --- /dev/null
 +++ b/libraries/sim/src/sim_save_flash.cpp
-@@ -0,0 +1,168 @@
+@@ -0,0 +1,176 @@
 +// Instant, atomic save-file backing for the PC port's DS flash (512 KB save.bin).
 +//
 +// Previously every CARD write opened save.bin, fseek+fwrite+fclose'd one chunk
@@ -89176,6 +89490,14 @@ index 0000000..ba9696d
 +        s_previousImage.clear();
 +        s_previousIsUsable = false;
 +    }
++}
++
++extern "C" void SIM_SaveFlash_ReloadFromDisk(void) {
++    s_loaded = false;
++    s_dirty = false;
++    s_txnDepth = 0;
++    s_previousIsUsable = false;
++    LoadImage();
 +}
 diff --git a/libraries/sim/src/sim_screenquads.cpp b/libraries/sim/src/sim_screenquads.cpp
 index 943778a..af6db0e 100644
