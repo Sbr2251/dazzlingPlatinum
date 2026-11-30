@@ -14,6 +14,7 @@
 #include "battle/battle_system.h"
 
 #include "particle_system.h"
+#include "port/sim_battle3d.h"
 #include "totem_battle.h"
 
 // Clamps of the sprite scale and of the view depth it comes from
@@ -977,6 +978,11 @@ static BOOL BattlerFocus(int battler, VecFx32 *point)
 
 static BOOL CanRunCamera(void)
 {
+    // In Gen 5 mode battle_gen5_cam.c owns the camera and the intro timeline: the BDSP camera
+    // stays home so its intro focus, throw wait and healthbar holds never gate the battle
+    if (SIM_Battle3D_Gen5Enabled()) {
+        return FALSE;
+    }
     return sStageCamera.hasHome && sStageCamera.fields != NULL && BattleStage_IsVisible();
 }
 
@@ -1470,7 +1476,7 @@ BOOL BattleStage_IsCameraReadyForMenu(void)
 {
     BOOL busy;
 
-    if (!sStageCamera.hasHome || sStageCamera.fields == NULL) {
+    if (!sStageCamera.hasHome || sStageCamera.fields == NULL || SIM_Battle3D_Gen5Enabled()) {
         return TRUE;
     }
 

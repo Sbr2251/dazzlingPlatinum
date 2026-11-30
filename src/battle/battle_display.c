@@ -1,5 +1,6 @@
 #include "battle/battle_debug.h"
 #include "battle/battle_display.h"
+#include "battle/battle_gen5_cam.h"
 #include "battle/battle_gen5_dialogue.h"
 #include "battle/battle_stage.h"
 
@@ -59,6 +60,7 @@
 #include "fx_particles.h"
 #include "gx_layers.h"
 #include "port/postfx.h"
+#include "port/sim_battle3d.h"
 #include "port/sim_config_prj.h"
 #include "bg_window.h"
 #include "brightness_controller.h"
@@ -182,6 +184,90 @@ static void BattleDisplay_StopPlayback(BattleSystem *battleSys);
 static void BattleDisplay_StopPlaybackAlt(BattleSystem *battleSys);
 static u8 BattleDisplay_GetLinkTrainerClass(BattleSystem *battleSys, u8 battler, u8 trainerClass);
 
+// ---- Gen 5 script-driven intro (battle_gen5_cam.c) ----
+// ThrowPokeball starts the Gen 5 send-out; PokemonSlideIn shows the mon when the Gen 5 ball
+// opens, the healthbox slides in after the Gen 5 landing and the next script command waits
+// for the Gen 5 camera. No legacy 2D ball, ball-open particles or screen flash run.
+#define GEN5_MSG_WAIT_MAX_FRAMES 240
+#define GEN5_OPP_THROW_DELAY_VBLANKS 9
+static int sGen5MsgWaitTasks; // battle messages still printing
+static u8 sGen5ShowPending[MAX_BATTLERS]; // PokemonSlideIn waits on the Gen 5 ball
+static u8 sGen5HudGate[MAX_BATTLERS]; // the healthbox waits on the Gen 5 landing
+
+static BOOL Gen5IntroScripted(BattleSystem *battleSys)
+{
+    u32 battleType = BattleSystem_GetBattleType(battleSys);
+
+    if (!SIM_Battle3D_Gen5Enabled() || !BattleGen5Cam_IsDriving()) {
+        return FALSE;
+    }
+    // Singles only: doubles, link and tag battles keep the legacy 2D timeline (the Gen 5
+    // camera then materializes their mons at the visible edge)
+    return (battleType & (BATTLE_TYPE_DOUBLES | BATTLE_TYPE_LINK | BATTLE_TYPE_TAG)) == 0;
+}
+
+// The OBJ copies of the 2D mons layer them over the 2D thrown ball. In Gen 5 mode the mons
+// are 3D billboards, so a copy would only draw a stray 2D mon over the arena.
+static BattleMonOBJData *BattleDisplay_NewMonOBJData(BattleSystem *battleSys)
+{
+    if (SIM_Battle3D_Gen5Enabled()) {
+        return NULL;
+    }
+    return BattleMonOBJData_NewAll(battleSys, HEAP_ID_BATTLE);
+}
+
+static BOOL Gen5MessagePrinting(void)
+{
+    return sGen5MsgWaitTasks > 0;
+}
+
+typedef struct Gen5ThrowCue {
+    u8 battler;
+    u8 state;
+    u16 frames;
+    u32 textDoneVblank;
+} Gen5ThrowCue;
+
+// The throw starts once the send-out message has printed (battle.gif f250 / f360) and the
+// throw sound fires on the Gen 5 release (G3)
+static void Task_Gen5ThrowCue(SysTask *task, void *data)
+{
+    Gen5ThrowCue *cue = data;
+
+    cue->frames++;
+    switch (cue->state) {
+    case 0:
+        if (cue->frames < 2 || (Gen5MessagePrinting() && cue->frames < GEN5_MSG_WAIT_MAX_FRAMES)) {
+            break;
+        }
+        // The opponent's tray slides out first (text done f244, throw f250); the player
+        // throws as soon as "Go! X!" is out (f358 -> f360)
+        cue->textDoneVblank = gSystem.vblankCounter;
+        cue->state = (cue->battler & 1) ? 1 : 2;
+        break;
+    case 1:
+        if (gSystem.vblankCounter - cue->textDoneVblank < GEN5_OPP_THROW_DELAY_VBLANKS) {
+            break;
+        }
+        cue->state = 2;
+        // fall through
+    case 2:
+        BattleGen5Cam_SetSendOutHeld(cue->battler, FALSE);
+        cue->state = 3;
+        break;
+    case 3:
+        if (BattleGen5Cam_IsBallReleased(cue->battler)) {
+            Sound_PlayEffect(SEQ_SE_DP_NAGERU_sseq);
+            cue->state++;
+        }
+        break;
+    default:
+        Heap_Free(data);
+        SysTask_Done(task);
+        break;
+    }
+}
+
 static const u16 sFadeColors[] = {
     RGB(0, 0, 0),
     RGB(23, 20, 28),
@@ -209,6 +295,10 @@ void BattleDisplay_InitTaskSetupUI(BattleSystem *battleSys, BattlerData *battler
     uiSetupTaskData->step = 0;
     uiSetupTaskData->frameCount = 0;
     uiSetupTaskData->fadeStep = 0;
+
+    sGen5MsgWaitTasks = 0;
+    memset(sGen5ShowPending, 0, sizeof(sGen5ShowPending));
+    memset(sGen5HudGate, 0, sizeof(sGen5HudGate));
 
     SysTask_Start(SysTask_SetupUI, uiSetupTaskData, 0);
 }
@@ -579,6 +669,7 @@ typedef struct TrainerThrowBallData {
     int ballTypeIn;
     int delay;
     int ballTargetState;
+    BOOL gen5;
 } TrainerThrowBallData;
 
 void BattleDisplay_InitTaskThrowTrainerBall(BattleSystem *battleSys, BattlerData *battlerData, TrainerThrowBallMessage *message)
@@ -591,6 +682,25 @@ void BattleDisplay_InitTaskThrowTrainerBall(BattleSystem *battleSys, BattlerData
     trainerThrowBallData->ballTypeIn = message->ballTypeIn;
     trainerThrowBallData->battler = battlerData->battler;
     trainerThrowBallData->battlerData = battlerData;
+    trainerThrowBallData->gen5 = FALSE;
+
+    // ballTypeIn 0 is the send-out of the battler's own ball (its BallRotation was made at
+    // battle start); the Gen 5 timeline throws it instead of the 2D ball
+    if (message->ballTypeIn == 0 && battlerData->ballRotation != NULL && Gen5IntroScripted(battleSys)) {
+        BattleContext *battleCtx = BattleSystem_GetBattleContext(battleSys);
+        Gen5ThrowCue *cue = Heap_Alloc(HEAP_ID_BATTLE, sizeof(Gen5ThrowCue));
+        int ball = (battleCtx != NULL) ? battleCtx->battleMons[battlerData->battler].capturedBall : 0;
+
+        trainerThrowBallData->gen5 = TRUE;
+        sGen5ShowPending[battlerData->battler] = TRUE;
+        sGen5HudGate[battlerData->battler] = TRUE;
+        BattleGen5Cam_BeginSendOut(battlerData->battler, ball, TRUE);
+        BattleGen5Cam_SetSendOutHeld(battlerData->battler, TRUE);
+        cue->battler = battlerData->battler;
+        cue->state = 0;
+        cue->frames = 0;
+        SysTask_Start(Task_Gen5ThrowCue, cue, 0);
+    }
 
     // The opponent is out: the stage camera pushes in on it until the player's side sends out
     if (battlerData->battlerType & BATTLER_THEM) {
@@ -1002,6 +1112,12 @@ typedef struct BattleMessageWaitTask {
     u8 msgIdx;
 } BattleMessageWaitTask;
 
+static void StartBattleMessageWait(BattleMessageWaitTask *waitTask)
+{
+    sGen5MsgWaitTasks++;
+    SysTask_Start(Task_WaitForBattleMessagePrint, waitTask, 0);
+}
+
 void BattleDisplay_PrintAttackMessage(BattleSystem *battleSys, BattlerData *battlerData, AttackMsgMessage *message)
 {
     BattleMessageWaitTask *waitTask;
@@ -1020,7 +1136,7 @@ void BattleDisplay_PrintAttackMessage(BattleSystem *battleSys, BattlerData *batt
 
     waitTask->msgIdx = BattleMessage_Print(battleSys, msgLoader, &battleMsg, BattleSystem_GetTextSpeed(battleSys));
 
-    SysTask_Start(Task_WaitForBattleMessagePrint, waitTask, 0);
+    StartBattleMessageWait(waitTask);
 }
 
 void BattleDisplay_PrintMessage(BattleSystem *battleSys, BattlerData *battlerData, BattleMessage *battleMsg)
@@ -1033,7 +1149,7 @@ void BattleDisplay_PrintMessage(BattleSystem *battleSys, BattlerData *battlerDat
     waitTask->battler = battlerData->battler;
     waitTask->msgIdx = BattleMessage_Print(battleSys, msgLoader, battleMsg, BattleSystem_GetTextSpeed(battleSys));
 
-    SysTask_Start(Task_WaitForBattleMessagePrint, waitTask, 0);
+    StartBattleMessageWait(waitTask);
 }
 
 typedef struct SetMoveAnimationData {
@@ -1306,7 +1422,7 @@ void BattleDisplay_PrintTrainerMessage(BattleSystem *battleSys, BattlerData *bat
     waitTask->battler = battlerData->battler;
     waitTask->msgIdx = BattleMessage_PrintTrainerMessage(battleSys, trainerID, battlerData->battler, message->msg, BattleSystem_GetTextSpeed(battleSys));
 
-    SysTask_Start(Task_WaitForBattleMessagePrint, waitTask, 0);
+    StartBattleMessageWait(waitTask);
 }
 
 void BattleDisplay_PrintRecallMessage(BattleSystem *battleSys, BattlerData *battlerData, RecallMsgMessage *message)
@@ -1325,7 +1441,7 @@ void BattleDisplay_PrintRecallMessage(BattleSystem *battleSys, BattlerData *batt
     waitTask->battler = battlerData->battler;
     waitTask->msgIdx = BattleMessage_Print(battleSys, msgLoader, &battleMsg, BattleSystem_GetTextSpeed(battleSys));
 
-    SysTask_Start(Task_WaitForBattleMessagePrint, waitTask, 0);
+    StartBattleMessageWait(waitTask);
 }
 
 void BattleDisplay_PrintSendOutMessage(BattleSystem *battleSys, BattlerData *battlerData, SendOutMsgMessage *message)
@@ -1344,7 +1460,7 @@ void BattleDisplay_PrintSendOutMessage(BattleSystem *battleSys, BattlerData *bat
     waitTask->battler = battlerData->battler;
     waitTask->msgIdx = BattleMessage_Print(battleSys, msgLoader, &battleMsg, BattleSystem_GetTextSpeed(battleSys));
 
-    SysTask_Start(Task_WaitForBattleMessagePrint, waitTask, 0);
+    StartBattleMessageWait(waitTask);
 }
 
 void BattleDisplay_PrintBattleStartMessage(BattleSystem *battleSys, BattlerData *battlerData)
@@ -1363,7 +1479,7 @@ void BattleDisplay_PrintBattleStartMessage(BattleSystem *battleSys, BattlerData 
     waitTask->battler = battlerData->battler;
     waitTask->msgIdx = BattleMessage_Print(battleSys, msgLoader, &battleMsg, BattleSystem_GetTextSpeed(battleSys));
 
-    SysTask_Start(Task_WaitForBattleMessagePrint, waitTask, 0);
+    StartBattleMessageWait(waitTask);
 }
 
 void BattleDisplay_PrintLeadMonMessage(BattleSystem *battleSys, BattlerData *battlerData, LeadMonMsgMessage *message)
@@ -1382,7 +1498,7 @@ void BattleDisplay_PrintLeadMonMessage(BattleSystem *battleSys, BattlerData *bat
     waitTask->battler = battlerData->battler;
     waitTask->msgIdx = BattleMessage_Print(battleSys, msgLoader, &battleMsg, BattleSystem_GetTextSpeed(battleSys));
 
-    SysTask_Start(Task_WaitForBattleMessagePrint, waitTask, 0);
+    StartBattleMessageWait(waitTask);
 }
 
 typedef struct PlayLevelUpAnimationData {
@@ -1601,6 +1717,9 @@ typedef struct PartyGaugeTask {
     u8 state;
     u8 status[MAX_PARTY_SIZE];
     u8 midBattle;
+    u8 gen5Deferred; // Gen 5: the player's battle-start tray waits for PLAYER_APPROACH
+    u8 gen5Cleared;
+    u16 gen5Frames;
 } PartyGaugeTask;
 
 void BattleDisplay_InitTaskShowBattleStartPartyGauge(BattleSystem *battleSys, BattlerData *battlerData, PartyGaugeData *partyGauge)
@@ -1618,6 +1737,13 @@ void BattleDisplay_InitTaskShowBattleStartPartyGauge(BattleSystem *battleSys, Ba
     }
 
     task->midBattle = FALSE;
+    task->gen5Cleared = FALSE;
+    task->gen5Frames = 0;
+    task->gen5Deferred = (BattleSystem_GetBattlerSide(battleSys, battlerData->battler) == BATTLER_US
+                             && (BattleSystem_GetBattleType(battleSys) & BATTLE_TYPE_TRAINER)
+                             && Gen5IntroScripted(battleSys))
+        ? TRUE
+        : FALSE;
     SysTask_Start(Task_ShowPartyGauge, task, 0);
 }
 
@@ -1631,6 +1757,9 @@ void BattleDisplay_InitTaskHideBattleStartPartyGauge(BattleSystem *battleSys, Ba
     task->battler = battlerData->battler;
     task->battlerType = battlerData->battlerType;
     task->midBattle = FALSE;
+    task->gen5Deferred = FALSE;
+    task->gen5Cleared = FALSE;
+    task->gen5Frames = 0;
 
     SysTask_Start(Task_HidePartyGauge, task, 0);
 }
@@ -1650,6 +1779,9 @@ void BattleDisplay_InitTaskShowPartyGauge(BattleSystem *battleSys, BattlerData *
     }
 
     task->midBattle = TRUE;
+    task->gen5Deferred = FALSE;
+    task->gen5Cleared = FALSE;
+    task->gen5Frames = 0;
     SysTask_Start(Task_ShowPartyGauge, task, 0);
 }
 
@@ -1663,6 +1795,9 @@ void BattleDisplay_InitTaskHidePartyGauge(BattleSystem *battleSys, BattlerData *
     task->battler = battlerData->battler;
     task->battlerType = battlerData->battlerType;
     task->midBattle = TRUE;
+    task->gen5Deferred = FALSE;
+    task->gen5Cleared = FALSE;
+    task->gen5Frames = 0;
 
     SysTask_Start(Task_HidePartyGauge, task, 0);
 }
@@ -1758,7 +1893,7 @@ void BattleDisplay_PrintResultMessage(BattleSystem *battleSys, BattlerData *batt
     waitTask->battler = battlerData->battler;
     waitTask->msgIdx = BattleMessage_Print(battleSys, msgLoader, &battleMsg, BattleSystem_GetTextSpeed(battleSys));
 
-    SysTask_Start(Task_WaitForBattleMessagePrint, waitTask, 0);
+    StartBattleMessageWait(waitTask);
 }
 
 void BattleDisplay_PrintEscapeMessage(BattleSystem *battleSys, BattlerData *battlerData, EscapeMsgMessage *message)
@@ -1777,7 +1912,7 @@ void BattleDisplay_PrintEscapeMessage(BattleSystem *battleSys, BattlerData *batt
     waitTask->battler = battlerData->battler;
     waitTask->msgIdx = BattleMessage_Print(battleSys, msgLoader, &battleMsg, BattleSystem_GetTextSpeed(battleSys));
 
-    SysTask_Start(Task_WaitForBattleMessagePrint, waitTask, 0);
+    StartBattleMessageWait(waitTask);
 }
 
 void BattleDisplay_PrintForfeitMessage(BattleSystem *battleSys, BattlerData *battlerData)
@@ -1796,7 +1931,7 @@ void BattleDisplay_PrintForfeitMessage(BattleSystem *battleSys, BattlerData *bat
     waitTask->battler = battlerData->battler;
     waitTask->msgIdx = BattleMessage_Print(battleSys, msgLoader, &battleMsg, BattleSystem_GetTextSpeed(battleSys));
 
-    SysTask_Start(Task_WaitForBattleMessagePrint, waitTask, 0);
+    StartBattleMessageWait(waitTask);
 }
 
 void BattleDisplay_RefreshSprite(BattleSystem *battleSys, BattlerData *battlerData, MoveAnimation *animation)
@@ -2109,13 +2244,13 @@ static void Task_ShowEncounter(SysTask *task, void *data)
         if (BattleSystem_GetBattleType(monShowData->battleSys) & BATTLE_TYPE_2vs2) {
             if ((BattleSystem_GetBattleStatusMask(monShowData->battleSys) & BATTLE_STATUS_RECORDED) == FALSE
                 && monShowData->battlerType == BATTLER_TYPE_PLAYER_SIDE_SLOT_1) {
-                monShowData->btlMonObjData = BattleMonOBJData_NewAll(monShowData->battleSys, HEAP_ID_BATTLE);
+                monShowData->btlMonObjData = BattleDisplay_NewMonOBJData(monShowData->battleSys);
             }
         } else if ((BattleSystem_GetBattleStatusMask(monShowData->battleSys) & BATTLE_STATUS_RECORDED) == FALSE) {
             if (BattleSystem_IsInitialized(monShowData->battleSys) == TRUE && monShowData->battlerType == BATTLER_TYPE_PLAYER_SIDE_SLOT_1) {
-                monShowData->btlMonObjData = BattleMonOBJData_NewAll(monShowData->battleSys, HEAP_ID_BATTLE);
+                monShowData->btlMonObjData = BattleDisplay_NewMonOBJData(monShowData->battleSys);
             } else if (monShowData->battlerType == BATTLER_TYPE_SOLO_PLAYER) {
-                monShowData->btlMonObjData = BattleMonOBJData_NewAll(monShowData->battleSys, HEAP_ID_BATTLE);
+                monShowData->btlMonObjData = BattleDisplay_NewMonOBJData(monShowData->battleSys);
             }
         }
 
@@ -2132,6 +2267,52 @@ static void Task_ShowEncounter(SysTask *task, void *data)
         monShowData->state++;
         break;
     case 2:
+        if (sGen5ShowPending[monShowData->battler]) {
+            // Gen 5: the mon pops when the 3D ball opens (the stage keeps it hidden until it
+            // materializes); no 2D ball, no ball-open particles
+            if (ov12_02236374(monShowData->ballCapsuleSealEffect) != 1 || !BattleGen5Cam_IsBallOpened(monShowData->battler)) {
+                break;
+            }
+
+            PokemonSpriteManager *monSpriteMan = BattleSystem_GetPokemonSpriteManager(monShowData->battleSys);
+            SpriteAnimFrame animFrames[MAX_ANIMATION_FRAMES];
+
+            PokemonSprite_LoadAnimFrames(monShowData->battlerData->narc, &animFrames[0], monShowData->species, monShowData->battlerType);
+            monShowData->battlerData->monSprite = BattleDisplay_NewPokemonSprite(monShowData->battleSys,
+                monSpriteMan,
+                &monShowData->spriteTemplate,
+                gBattlerEncounterX[monShowData->battlerType][0],
+                gEncounterCoords[monShowData->battlerType][1],
+                gEncounterCoords[monShowData->battlerType][2],
+                monShowData->yOffset,
+                monShowData->height,
+                monShowData->shadowXOffset,
+                monShowData->shadowSize,
+                monShowData->battler,
+                &animFrames[0],
+                NULL);
+
+            PokemonSprite_SetAttribute(monShowData->battlerData->monSprite, MON_SPRITE_SCALE_X, 0);
+            PokemonSprite_SetAttribute(monShowData->battlerData->monSprite, MON_SPRITE_SCALE_Y, 0);
+            PokemonSprite_SetAttribute(monShowData->battlerData->monSprite, MON_SPRITE_SHADOW_SHOULD_FOLLOW_Y, FALSE);
+            PokemonSprite_StartFade(monShowData->battlerData->monSprite, 16, 16, 0, sFadeColors[monShowData->capturedBall]);
+            PokemonSprite_SetAttribute(monShowData->battlerData->monSprite, MON_SPRITE_HIDE, FALSE);
+
+            if (monShowData->face == FACE_FRONT) {
+                Sound_PlayPannedEffect(SEQ_SE_DP_SLOT01_sseq_1, BATTLE_SOUND_PAN_RIGHT);
+            } else {
+                Sound_PlayPannedEffect(SEQ_SE_DP_SLOT01_sseq_1, BATTLE_SOUND_PAN_LEFT);
+            }
+
+            if (monShowData->btlMonObjData) {
+                BattleMonOBJData_Free(monShowData->btlMonObjData);
+                monShowData->btlMonObjData = NULL;
+            }
+
+            monShowData->state++;
+            break;
+        }
+
         if (ov12_02237890(monShowData->battlerData->ballRotation) != 0) {
             break;
         }
@@ -2194,7 +2375,7 @@ static void Task_ShowEncounter(SysTask *task, void *data)
         }
         break;
     case 3:
-        if (ov12_022377F8(monShowData->battlerData->ballRotation) != 1) {
+        if (monShowData->battlerData->ballRotation == NULL || ov12_022377F8(monShowData->battlerData->ballRotation) != 1) {
             monShowData->state++;
         }
     case 4:
@@ -2303,8 +2484,11 @@ static void Task_ShowEncounter(SysTask *task, void *data)
     case 6:
         if (PokemonAnimManager_HasAnimCompleted(BattleSystem_GetPokemonAnimManager(monShowData->battleSys), monShowData->battler) == TRUE
             && PokemonSprite_IsAnimActive(monShowData->battlerData->monSprite) == FALSE) {
-            ov12_0223783C(monShowData->battlerData->ballRotation);
+            if (monShowData->battlerData->ballRotation != NULL) {
+                ov12_0223783C(monShowData->battlerData->ballRotation);
+            }
             monShowData->battlerData->ballRotation = NULL;
+            sGen5ShowPending[monShowData->battler] = FALSE;
             ov12_02236428(monShowData->ballCapsuleSealEffect);
 
             if (monShowData->isShiny) {
@@ -2498,7 +2682,7 @@ static void Task_ShowPokemon(SysTask *task, void *data)
         PokemonSprite_SetAttribute(monShowData->battlerData->monSprite, MON_SPRITE_SHADOW_SHOULD_FOLLOW_Y, FALSE);
         PokemonSprite_SetAttribute(monShowData->battlerData->monSprite, MON_SPRITE_HIDE, TRUE);
         monShowData->btlMonObjData = NULL;
-        monShowData->btlMonObjData = BattleMonOBJData_NewAll(monShowData->battleSys, HEAP_ID_BATTLE);
+        monShowData->btlMonObjData = BattleDisplay_NewMonOBJData(monShowData->battleSys);
         monShowData->state++;
         break;
     case 1:
@@ -2884,6 +3068,10 @@ static void Task_SetTrainerEncounter(SysTask *task, void *data)
 
     switch (trainerEncounterData->state) {
     case 0:
+        if (trainerEncounterData->face == FACE_FRONT) {
+            BattleGen5Cam_BeginTrainerEncounter();
+        }
+
         if (ManagedSprite_GetNumFrames(trainerEncounterData->managedSprite) > 2) {
             ManagedSprite_SetAnimationFrame(trainerEncounterData->managedSprite, 0);
             ManagedSprite_SetAnim(trainerEncounterData->managedSprite, 2);
@@ -3112,7 +3300,7 @@ static void Task_ThrowTrainerBall(SysTask *task, void *data)
     switch (trainerThrowBallData->state) {
     case 0:
         // The player's trainer is a 2D OBJ: it throws once the stage camera is home
-        if (trainerThrowBallData->face == FACE_BACK && !BattleStage_IsIntroThrowReady(trainerThrowBallData->battler)) {
+        if (!trainerThrowBallData->gen5 && trainerThrowBallData->face == FACE_BACK && !BattleStage_IsIntroThrowReady(trainerThrowBallData->battler)) {
             break;
         }
 
@@ -3171,7 +3359,8 @@ static void Task_ThrowTrainerBall(SysTask *task, void *data)
             ManagedSprite_OffsetPositionXY(trainerThrowBallData->battlerData->managedSprite, 5, 0);
             ManagedSprite_GetPositionXY(trainerThrowBallData->battlerData->managedSprite, &x, &y);
 
-            if (x >= (256 - 48) - 48 && ov12_02237890(trainerThrowBallData->battlerData->ballRotation) != 0) {
+            // Gen 5: the hidden 2D trainer still slides off (and is freed), the 2D ball stays put
+            if (!trainerThrowBallData->gen5 && x >= (256 - 48) - 48 && ov12_02237890(trainerThrowBallData->battlerData->ballRotation) != 0) {
                 ov12_02237E0C(trainerThrowBallData->battlerData->ballRotation, 1);
                 ov12_0223786C(trainerThrowBallData->battlerData->ballRotation, 0);
 
@@ -3208,7 +3397,7 @@ static void Task_ThrowTrainerBall(SysTask *task, void *data)
         ManagedSprite_OffsetPositionXY(trainerThrowBallData->battlerData->managedSprite, -5, 0);
         ManagedSprite_GetPositionXY(trainerThrowBallData->battlerData->managedSprite, &x, &y);
 
-        if (trainerThrowBallData->battlerData->ballRotation) {
+        if (trainerThrowBallData->battlerData->ballRotation && !trainerThrowBallData->gen5) {
             animFrame = ManagedSprite_GetAnimationFrame(trainerThrowBallData->battlerData->managedSprite);
 
             // animFrame can run past the 6-entry table (the ball animation
@@ -3404,6 +3593,11 @@ static void Task_SlideHealthBoxIn(SysTask *task, void *data)
             break;
         }
 
+        // Gen 5: the bar comes in after the mon has landed (G12), the player's after the settle swoop
+        if (sGen5HudGate[healthbox->battler] && !BattleGen5Cam_IsHealthBoxReady(healthbox->battler)) {
+            break;
+        }
+
         // The scroll still runs while the battle-start focus holds the bar hidden: the battle
         // waits on it, and the player's send-out is what ends the focus
         HealthBox_Scroll(healthbox, HEALTHBOX_SCROLL_IN);
@@ -3418,6 +3612,15 @@ static void Task_SlideHealthBoxIn(SysTask *task, void *data)
         break;
 
     default:
+        // Gen 5: the next script command (the player's "Go!", the command menu) waits for
+        // the camera (PLAYER_APPROACH after the opponent, the settle swoop after the player)
+        if (sGen5HudGate[healthbox->battler]) {
+            if (!BattleGen5Cam_IsSendOutDone(healthbox->battler)) {
+                break;
+            }
+            sGen5HudGate[healthbox->battler] = FALSE;
+        }
+
         BattleController_EmitClearCommand(healthbox->battleSys, healthbox->battler, healthbox->command);
         healthbox->task_10 = NULL;
         SysTask_Done(task);
@@ -3476,6 +3679,10 @@ static void Task_PlayerSetCommandSelection(SysTask *task, void *data)
     // The menu waits for the stage camera to get home
     if (commandSetData->state == 0 && BattleStage_IsCameraReadyForMenu() == FALSE) {
         return;
+    }
+
+    if (commandSetData->state == 0) {
+        BattleGen5Cam_NotifyMenu(TRUE);
     }
 
     switch (commandSetData->state) {
@@ -3707,6 +3914,7 @@ static void Task_PlayerSetCommandSelection(SysTask *task, void *data)
         break;
     case 8:
         if (useless_0226BCD0(btlSubscreen) == 1) {
+            BattleGen5Cam_NotifyMenu(FALSE);
             BattleController_EmitSelectedCommand(commandSetData->battleSys, commandSetData->battler, commandSetData->input);
             BattleController_EmitClearCommand(commandSetData->battleSys, commandSetData->battler, commandSetData->command);
             Heap_Free(data);
@@ -3826,6 +4034,8 @@ static void Task_PlayerShowMoveSelectMenu(SysTask *task, void *data)
             break;
         }
 
+        BattleGen5Cam_NotifyMenu(TRUE);
+
         MessageLoader *msgLoader = BattleSystem_GetMessageLoader(moveSelectMenuData->battleSys);
         BattleMessage battleMsg;
 
@@ -3880,6 +4090,7 @@ static void Task_PlayerShowMoveSelectMenu(SysTask *task, void *data)
         }
 
         BattleController_EmitSelectedMove(moveSelectMenuData->battleSys, moveSelectMenuData->battler, moveSelectMenuData->input);
+        BattleGen5Cam_NotifyMenu(FALSE);
         moveSelectMenuData->state++;
         break;
     case 3:
@@ -5619,6 +5830,9 @@ static void Task_WaitForBattleMessagePrint(SysTask *task, void *data)
     }
 
     if (Text_IsPrinterActive(waitTask->msgIdx) == FALSE) {
+        if (sGen5MsgWaitTasks > 0) {
+            sGen5MsgWaitTasks--;
+        }
         BattleController_EmitClearCommand(waitTask->battleSys, waitTask->battler, waitTask->command);
         Heap_Free(data);
         SysTask_Done(task);
@@ -5726,7 +5940,10 @@ static void SysTask_SetupUI(SysTask *task, void *data)
 
         uiSetupTaskData->animObjects[1] = ov12_02237F38(uiSetupTaskData->animContext, &particleEffectTemplate);
 
-        ov12_02238004(uiSetupTaskData->animObjects[0]);
+        // Gen 5: no 2D terrain-flash particles (white radial streaks) over the scene reveal
+        if (!SIM_Battle3D_Gen5Enabled()) {
+            ov12_02238004(uiSetupTaskData->animObjects[0]);
+        }
         Sound_PlayEffect(SEQ_SE_DP_PASA2_sseq);
 
         uiSetupTaskData->step = 1;
@@ -5754,7 +5971,7 @@ static void SysTask_SetupUI(SysTask *task, void *data)
             }
         }
 
-        if (uiSetupTaskData->frameCount == 20) {
+        if (uiSetupTaskData->frameCount == 20 && !SIM_Battle3D_Gen5Enabled()) {
             ov12_02238004(uiSetupTaskData->animObjects[1]);
         }
 
@@ -5922,6 +6139,18 @@ static void Task_ShowPartyGauge(SysTask *task, void *data)
         side = PARTY_GAUGE_THEIRS;
     }
 
+    if (gaugeTask->gen5Deferred) {
+        // The script goes on at once; the tray slides in when the camera pans to the player
+        if (!gaugeTask->gen5Cleared) {
+            BattleController_EmitClearCommand(gaugeTask->battleSys, gaugeTask->battler, gaugeTask->command);
+            gaugeTask->gen5Cleared = TRUE;
+        }
+        if (!BattleGen5Cam_IsPlayerTrayCue()) {
+            return;
+        }
+        gaugeTask->gen5Deferred = FALSE;
+    }
+
     switch (gaugeTask->state) {
     case 0: {
         enum ShowPartyGaugeType showType;
@@ -5957,7 +6186,9 @@ static void Task_ShowPartyGauge(SysTask *task, void *data)
         }
         break;
     default:
-        BattleController_EmitClearCommand(gaugeTask->battleSys, gaugeTask->battler, gaugeTask->command);
+        if (!gaugeTask->gen5Cleared) {
+            BattleController_EmitClearCommand(gaugeTask->battleSys, gaugeTask->battler, gaugeTask->command);
+        }
         Heap_Free(data);
         SysTask_Done(task);
         break;
@@ -5978,6 +6209,23 @@ static void Task_HidePartyGauge(SysTask *task, void *data)
     }
 
     PartyGauge *gauge = BattleSystem_GetPartyGauge(gaugeTask->battleSys, side);
+
+    // Gen 5: the battle-start tray slides out once the send-out message has printed (f248 /
+    // f364), and never before its (deferred) slide-in has finished
+    if (gaugeTask->state == 0 && gaugeTask->midBattle == FALSE && SIM_Battle3D_Gen5Enabled()
+        && gaugeTask->gen5Frames < GEN5_MSG_WAIT_MAX_FRAMES) {
+        gaugeTask->gen5Frames++;
+        if (gaugeTask->gen5Frames < 2 || Gen5MessagePrinting() || gauge == NULL || PartyGauge_ShowIsDone(gauge) != TRUE) {
+            return;
+        }
+    }
+
+    if (gauge == NULL) {
+        BattleController_EmitClearCommand(gaugeTask->battleSys, gaugeTask->battler, gaugeTask->command);
+        Heap_Free(data);
+        SysTask_Done(task);
+        return;
+    }
 
     switch (gaugeTask->state) {
     case 0:
@@ -6520,7 +6768,9 @@ static void Task_SpriteToOAM(SysTask *task, void *data)
     switch (spriteToOAMData->state) {
     case 0:
         GF_ASSERT(spriteToOAMData->battlerData->btlMonObjData == NULL);
-        spriteToOAMData->battlerData->btlMonObjData = BattleMonOBJData_New(spriteToOAMData->battleSys, HEAP_ID_BATTLE, spriteToOAMData->battler);
+        if (!SIM_Battle3D_Gen5Enabled()) {
+            spriteToOAMData->battlerData->btlMonObjData = BattleMonOBJData_New(spriteToOAMData->battleSys, HEAP_ID_BATTLE, spriteToOAMData->battler);
+        }
         spriteToOAMData->state++;
         break;
     default:
@@ -6534,6 +6784,13 @@ static void Task_SpriteToOAM(SysTask *task, void *data)
 static void Task_OAMToSprite(SysTask *task, void *data)
 {
     OAMToSpriteData *oamToSpriteData = data;
+
+    if (oamToSpriteData->battlerData->btlMonObjData == NULL && SIM_Battle3D_Gen5Enabled()) {
+        BattleController_EmitClearCommand(oamToSpriteData->battleSys, oamToSpriteData->battler, oamToSpriteData->command);
+        Heap_Free(data);
+        SysTask_Done(task);
+        return;
+    }
 
     GF_ASSERT(oamToSpriteData->battlerData->btlMonObjData != NULL);
 
@@ -7348,7 +7605,8 @@ static BOOL BattleDisplay_AdvanceTrainerThrowAnim(TrainerEncounterData *trainerE
 
     switch (userAttr) {
     case 1:
-        if (trainerEncounterData->ballFlashStarted == 0) {
+        // Gen 5: no full-screen white flash over the trainer's intro pose
+        if (trainerEncounterData->ballFlashStarted == 0 && !SIM_Battle3D_Gen5Enabled()) {
             trainerEncounterData->ballFlashStarted = 1;
             ballThrowFlashData = (BallThrowFlashData *)Heap_Alloc(HEAP_ID_BATTLE, sizeof(BallThrowFlashData));
             ballThrowFlashData->state = 0;
