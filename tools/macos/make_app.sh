@@ -26,14 +26,16 @@ for f in header.bin firmware.bin language.csv; do cp "$BUILDDIR/$f" "$C/Resource
 # Texture pack (docs/texture_pack.md): ship the demo pack; the launcher links it into the data folder as ./TexturePack
 [ -d "$ROOT/tools/texpack/demo/TexturePack" ] && cp -R "$ROOT/tools/texpack/demo/TexturePack" "$C/Resources/game/TexturePack"
 # BDSP 3D battle arenas (docs/bdsp_battle_scene/PLAN.md): binary .b3d biome clearings
-[ -d "$ROOT/res/battle3d" ] && cp -R "$ROOT/res/battle3d" "$C/Resources/game/battle3d"
+GEN5_DIR="${GEN5_ASSETS_DIR:-}"
+if [ -z "$GEN5_DIR" ] && [ -f "$HOME/dz-team/gen5-assets/manifest.json" ]; then
+  GEN5_DIR="$HOME/dz-team/gen5-assets"
+fi
+if [ -n "$GEN5_DIR" ] && [ -f "$GEN5_DIR/manifest.json" ] && [ -f "$GEN5_DIR/stages/plain_route.glb" ]; then
+  mkdir -p "$C/Resources/game/gen5_assets"
+  cp -RL "$GEN5_DIR/." "$C/Resources/game/gen5_assets/"
+fi
 # BDSP HD battle HUD font assets (OFL)
 [ -d "$ROOT/res/hudhd" ] && cp -R "$ROOT/res/hudhd" "$C/Resources/game/hudhd"
-# Optional compact Gen 5 BW2 battle assets (~2.2 MB)
-if [ -n "${GEN5_ASSETS_DIR:-}" ] && [ -f "$GEN5_ASSETS_DIR/manifest.json" ]; then
-  mkdir -p "$C/Resources/game/gen5_assets"
-  cp -RL "$GEN5_ASSETS_DIR/." "$C/Resources/game/gen5_assets/"
-fi
 # Following Pokemon archive (optional; built from user HGSS ROM + Gen 5 icons)
 if [ -f "$ROOT/tools/follow_mon/build_follow_mon.py" ]; then
   python3 "$ROOT/tools/follow_mon/build_follow_mon.py" --optional --if-stale --out "$BUILDDIR/follow_mon.narc"

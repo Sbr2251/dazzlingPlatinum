@@ -10,14 +10,11 @@ cd "$(dirname "$0")/../.."
 ROOT=$PWD
 KIND=device
 BUILD_VARIANT=${BUILD_VARIANT:-release}
-BATTLE_MODE=${BATTLE_MODE:-bdsp}
 for arg in "$@"; do
   case "$arg" in
     device|sim) KIND=$arg ;;
     --dev) BUILD_VARIANT=dev ;;
     --release) BUILD_VARIANT=release ;;
-    --gen5) BATTLE_MODE=gen5 ;;
-    --bdsp) BATTLE_MODE=bdsp ;;
     *) echo "usage: $0 [device|sim] [--dev|--release]" >&2; exit 2 ;;
   esac
 done
@@ -44,45 +41,15 @@ while read -r name rev; do
   if [ "$(git -C "$d" rev-parse HEAD)" != "$rev" ] && ! git -C "$d" merge-base --is-ancestor "$rev" HEAD 2>/dev/null; then
     git -C "$d" fetch -q --depth 1 origin "$rev" && git -C "$d" checkout -q "$rev"
   fi
-  p_macos="tools/macos/patches/$name.patch"
-  p_ios="tools/ios/patches/$name.patch"
-  if git -C "$d" apply --check "$ROOT/$p_macos" 2>/dev/null; then
-    git -C "$d" apply "$ROOT/$p_macos" && echo "patched $name ($p_macos)"
-  elif git -C "$d" apply --reverse --check "$ROOT/$p_macos" 2>/dev/null; then
-    : # exact current macOS patch already applied
-  elif [ -f "$ROOT/$p_ios" ] && git -C "$d" apply --reverse --check "$ROOT/$p_ios" 2>/dev/null; then
-    # iOS patch is stacked on top of the macOS patch (e.g. libntrwifi); verify macOS patch underneath
-    git -C "$d" apply --reverse "$ROOT/$p_ios"
-    rc=0
-    git -C "$d" apply --reverse --check "$ROOT/$p_macos" 2>/dev/null || rc=$?
-    git -C "$d" apply "$ROOT/$p_ios"
-    if [ "$rc" -ne 0 ]; then
-      echo "error: $d does not match $p_macos (stale patch or local edits under $p_ios)." >&2
-      echo "Refresh $d to pinned rev $rev from tools/macos/patches/REVISIONS (back up local edits first):" >&2
-      echo "  rm -rf $d" >&2
-      echo "  # or: git -C $d fetch origin $rev && git -C $d checkout -f $rev && git -C $d clean -fd" >&2
+  for p in "tools/macos/patches/$name.patch" "tools/ios/patches/$name.patch"; do
+    [ -f "$p" ] || continue
+    if git -C "$d" apply --check "$ROOT/$p" 2>/dev/null; then
+      git -C "$d" apply "$ROOT/$p" && echo "patched $name ($p)"
+    elif ! git -C "$d" apply --reverse --check "$ROOT/$p" 2>/dev/null; then
+      echo "ERROR: $d does not match $p" >&2
       exit 1
     fi
-  else
-    echo "error: $d cannot apply $p_macos and does not already have this exact patch applied." >&2
-    echo "Refresh $d to pinned rev $rev from tools/macos/patches/REVISIONS (back up local edits first):" >&2
-    echo "  rm -rf $d" >&2
-    echo "  # or: git -C $d fetch origin $rev && git -C $d checkout -f $rev && git -C $d clean -fd" >&2
-    exit 1
-  fi
-  if [ -f "$ROOT/$p_ios" ]; then
-    if git -C "$d" apply --check "$ROOT/$p_ios" 2>/dev/null; then
-      git -C "$d" apply "$ROOT/$p_ios" && echo "patched $name ($p_ios)"
-    elif git -C "$d" apply --reverse --check "$ROOT/$p_ios" 2>/dev/null; then
-      : # exact current iOS patch already applied
-    else
-      echo "error: $d cannot apply $p_ios and does not already have this exact patch applied." >&2
-      echo "Refresh $d to pinned rev $rev from tools/macos/patches/REVISIONS (back up local edits first):" >&2
-      echo "  rm -rf $d" >&2
-      echo "  # or: git -C $d fetch origin $rev && git -C $d checkout -f $rev && git -C $d clean -fd" >&2
-      exit 1
-    fi
-  fi
+  done
 done < tools/macos/patches/REVISIONS
 
 mkdir -p "$BUILD"
@@ -99,11 +66,11 @@ if [ ! -f "$BUILD/build.ninja" ]; then
   if [ -n "${PKG_CONFIG_PATH:-}" ]; then
     sed -i '' "s|\[built-in options\]|[built-in options]\npkg_config_path = ['$PKG_CONFIG_PATH']|" "$NATIVE"
   fi
-  $MESON setup -Dbuild_target=ios -Dbuild_variant="$BUILD_VARIANT" -Dbattle_mode="$BATTLE_MODE" \
+  $MESON setup -Dbuild_target=ios -Dbuild_variant="$BUILD_VARIANT" \
     --native-file="$NATIVE" --native-file="$BUILD/root.ini" \
     --cross-file="$BUILD/cross_ios.ini" --cross-file="$BUILD/root.ini" -- "$BUILD"
 else
-  $MESON configure "$BUILD" -Dbuild_variant="$BUILD_VARIANT" -Dbattle_mode="$BATTLE_MODE"
+  $MESON configure "$BUILD" -Dbuild_variant="$BUILD_VARIANT"
 fi
 ninja -j8 -C "$BUILD"
 tools/ios/make_app.sh "$BUILD" "$KIND"

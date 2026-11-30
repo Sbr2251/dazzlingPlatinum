@@ -1,6 +1,6 @@
 #include "battle/battle_lib.h"
 #include "battle/battle_debug.h"
-#include "battle/battle_bdsp_dialogue.h"
+#include "battle/battle_gen5_dialogue.h"
 #include "battle/battle_hud.h"
 #include "battle/battle_stage.h"
 #include "battle/battle_textbox.h"
@@ -47,7 +47,6 @@
 #include "battle_anim/battle_anim_system.h"
 #include "overlay010/ov10_0221F800.h"
 #include "overlay011/particle_helper.h"
-#include "fx_particles.h"
 
 #include "bag.h"
 #include "bg_window.h"
@@ -357,6 +356,7 @@ void BattleSystem_FreeGraphics(BattleSystem *battleSys)
     BattleSubscreen_Free(battleSys->btlSubscreen);
     Window_Remove(&battleSys->windows[0]);
     BattleTextbox_Suspend();
+    BattleGen5Dialogue_Suspend();
 
     BattleMain_FreeBgLayers(battleSys->bgConfig);
     Dummy_0223C2BC(battleSys);
@@ -422,7 +422,6 @@ void BattleSystem_HideBattleScreen(BattleSystem *battleSys)
     // too. BattleStage_Init clears the suppression.
     BattleStage_Suppress(BATTLE_STAGE_SUPPRESS_MENU, TRUE);
     BattleTextbox_Suspend();
-    BattleBdspDialogue_Suspend();
     Window_Remove(&battleSys->windows[0]);
     GXLayers_EngineAToggleLayers(GX_PLANEMASK_BG0, FALSE);
     GXLayers_EngineAToggleLayers(GX_PLANEMASK_BG1, FALSE);
@@ -542,7 +541,7 @@ void BattleSystem_SetupBattleScreen(BattleSystem *battleSys)
 
     BattleSys_SetRenderControlFlags(battleSys);
     BattleTextbox_Resume();
-    BattleBdspDialogue_Resume();
+    BattleGen5Dialogue_Resume();
 }
 
 void BattleSystem_LoadFightOverlay(BattleSystem *battleSys, int flags)
@@ -1706,7 +1705,7 @@ static void BattleMain_SyncBdspMessageFrame(BattleSystem *battleSys)
     if (msgWin == NULL || msgWin->bgConfig == NULL) {
         return;
     }
-    if (BattleBdspDialogue_ShouldSuppressWindow(msgWin)) {
+    if (BattleGen5Dialogue_ShouldSuppressWindow(msgWin)) {
         return;
     }
 
@@ -1742,18 +1741,9 @@ static void SysTask_DrawSprites(SysTask *task, void *inBattleSys)
     if (battleSys->renderMode == 0 || battleSys->renderMode == 3) {
         BattleStage_Draw();
 
-        // The party/bag menus (state 3) skip particles, but the Totem's aura should keep burning behind them.
-        // When 3D BDSP models are actually active (not during Mega Evolution or Totem Aura), tick legacy DS
-        // emitters & FxParticles timers without drawing misaligned 2D .spa overlays over the 3D arena.
+        // The party/bag menus (state 3) skip particles, but the Totem's aura should keep burning behind them
         if (battleSys->renderMode == 0 || TotemAura_IsActive()) {
-            if (BattleStage_Any3DModelReady() && !TotemAura_IsActive() && !BattleDisplay_IsMegaEvolutionActive()) {
-                FxParticles_Tick();
-                if (ParticleSystem_GetActiveAmount() > 0) {
-                    ParticleSystem_UpdateAll();
-                }
-            } else {
-                ParticleHelper_DrawParticleSystems();
-            }
+            ParticleHelper_DrawParticleSystems();
         }
 
         PokemonSpriteManager_DrawSprites(battleSys->monSpriteMan);

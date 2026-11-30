@@ -10,6 +10,3 @@ option('skip_anim_scripts', type: 'boolean', value: false, description: 'True to
 #             are still evaluated because game code relies on their side effects
 #   asan    - AddressSanitizer + UBSan on the whole build, GF_ASSERT live
 option('build_variant', type: 'combo', choices: ['dev', 'release', 'asan'], value: 'dev', description: 'Build variant: dev, release or asan')
-
-option('battle_mode', type: 'combo', choices: ['bdsp', 'gen5'], value: 'bdsp',
-       description: 'Default 3D battle visual style: bdsp (Switch 3D) or gen5 (compact BW2/Platinum Reforged)')

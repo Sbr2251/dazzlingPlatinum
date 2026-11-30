@@ -1309,12 +1309,10 @@ static u32 DrawHook(PokemonSpriteManager *monSpriteMan, int index, const Pokemon
         return result;
     }
 
-    // BDSP 3D models: skip the 2D sprite & classic shadow ONLY when the 3D .glb model
-    // is GPU render-ready for this battler (and not currently showing a Substitute doll).
-    // Calling HasModelLoaded triggers async load while IsModelRenderReady gates hiding.
+    // Gen 5 mode: skip the legacy 2D DS sprite once the GPU billboard sprite is live for this slot.
     if (bdsp3d && monSpriteMan->excludeIdentity != TRUE && !IsSubstituteDoll(&sprite->template)
         && sStageSprites.battleSys != NULL && index < BattleSystem_GetMaxBattlers(sStageSprites.battleSys)) {
-        if (BattleStage_IsBattler3DModel(sStageSprites.battleSys, index)) {
+        if (BattleStage_IsBattlerGen5Sprite(sStageSprites.battleSys, index)) {
             ResetBreath(index);
             return MON_SPRITE_DRAW_HOOK_DREW | MON_SPRITE_DRAW_HOOK_NO_SHADOW;
         }

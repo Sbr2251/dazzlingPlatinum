@@ -1,8 +1,6 @@
 #include "battle/battle_debug.h"
-#include "battle/battle_bdsp_capture.h"
-#include "battle/battle_bdsp_overlay.h"
-#include "battle/battle_bdsp_dialogue.h"
 #include "battle/battle_display.h"
+#include "battle/battle_gen5_dialogue.h"
 #include "battle/battle_stage.h"
 
 #include <nitro.h>
@@ -520,7 +518,6 @@ void BattleDisplay_InitTaskOpenCaptureBall(BattleSystem *battleSys, BattlerData 
 
     PokemonSprite_StartFade(captureOpenBallData->monSprite, 0, 16, 0, sFadeColors[message->ball]);
     PokemonSprite_SetAttribute(captureOpenBallData->monSprite, MON_SPRITE_SHADOW_IS_AFFINE, TRUE);
-    BattleBdspCapture_NotifyOpen(battleSys, battlerData->battler, message->ball);
     SysTask_Start(Task_OpenCaptureBall, captureOpenBallData, 0);
 }
 
@@ -889,7 +886,6 @@ typedef struct PartyMenuData {
     u8 battlersSwitchingMask;
     u8 unused[3];
     u8 partyOrder[MAX_BATTLERS][MAX_PARTY_SIZE];
-    BOOL useHdOverlay;
 } PartyMenuData;
 
 typedef struct BagMenuData {
@@ -909,7 +905,6 @@ typedef struct BagMenuData {
     u8 delay;
     u8 partyOrder[MAX_BATTLERS][MAX_PARTY_SIZE];
     u8 embargoTurns[MAX_BATTLERS];
-    BOOL useHdOverlay;
 } BagMenuData;
 
 void BattleDisplay_InitTaskShowBagMenu(BattleSystem *battleSys, BattlerData *battlerData, BagMenuMessage *message)
@@ -919,9 +914,7 @@ void BattleDisplay_InitTaskShowBagMenu(BattleSystem *battleSys, BattlerData *bat
     bagMenuData->partyMenuData = Heap_Alloc(HEAP_ID_BATTLE, sizeof(PartyMenuData));
     bagMenuData->partyMenuData->battlePartyCtx = Heap_Alloc(HEAP_ID_BATTLE, sizeof(BattlePartyContext));
     bagMenuData->partyMenuData->battlePartyCtx->party = Party_New(HEAP_ID_BATTLE);
-    bagMenuData->partyMenuData->useHdOverlay = FALSE;
     bagMenuData->state = 0;
-    bagMenuData->useHdOverlay = FALSE;
     bagMenuData->battleSys = battleSys;
     bagMenuData->command = message->command;
     bagMenuData->battler = battlerData->battler;
@@ -950,7 +943,6 @@ void BattleDisplay_InitTaskShowPartyMenu(BattleSystem *battleSys, BattlerData *b
     PartyMenuData *partyMenuData = Heap_Alloc(HEAP_ID_BATTLE, sizeof(PartyMenuData));
 
     partyMenuData->state = 0;
-    partyMenuData->useHdOverlay = FALSE;
     partyMenuData->battleSys = battleSys;
     partyMenuData->command = message->command;
     partyMenuData->battler = message->battler;
@@ -1118,7 +1110,7 @@ void BattleDisplay_InitTaskFlickerBattler(BattleSystem *battleSys, BattlerData *
     flickerBattlerData->battler = battlerData->battler;
     flickerBattlerData->delay = 0;
 
-    BattleStage_NotifyBdspHit(battlerData->battler);
+    BattleStage_NotifyGen5Hit(battlerData->battler);
     SysTask_Start(Task_FlickerBattler, flickerBattlerData, 0);
 }
 
@@ -1221,7 +1213,7 @@ void BattleDisplay_InitTaskPlayFaintingSequence(BattleSystem *battleSys, Battler
         faintingSequenceData->moveAnim.personalities[i] = message->monPersonalities[i];
     }
 
-    BattleStage_NotifyBdspFaint(battlerData->battler);
+    BattleStage_NotifyGen5Faint(battlerData->battler);
     SysTask_Start(Task_PlayFaintingSequence, faintingSequenceData, 0);
 }
 
@@ -1909,7 +1901,6 @@ static void Task_SetEncounter(SysTask *task, void *data)
                     0,
                     HEAP_ID_BATTLE,
                     cryDelay);
-                BattleStage_NotifyBdspCry(monEncounterData->battler);
 
                 if (monEncounterData->battlerType == BATTLER_TYPE_SOLO_ENEMY || monEncounterData->battlerType == BATTLER_TYPE_ENEMY_SIDE_SLOT_1) {
                     ManagedSprite_SetPositionXY(monEncounterData->terrain->managedSprite, 24 * 8, 8 * 11);
@@ -1965,7 +1956,6 @@ static void Task_SetEncounter(SysTask *task, void *data)
                     0,
                     HEAP_ID_BATTLE,
                     cryDelay);
-                BattleStage_NotifyBdspCry(monEncounterData->battler);
 
                 if (monEncounterData->battlerType == BATTLER_TYPE_SOLO_PLAYER || monEncounterData->battlerType == BATTLER_TYPE_PLAYER_SIDE_SLOT_1) {
                     ManagedSprite_SetPositionXY(monEncounterData->terrain->managedSprite, 64, 128 + 8);
@@ -2065,7 +2055,6 @@ static void Task_SetGiratinaEncounter(SysTask *task, void *data)
                 0,
                 HEAP_ID_BATTLE,
                 cryDelay);
-            BattleStage_NotifyBdspCry(monEncounterData->battler);
 
             ManagedSprite_SetPositionXY(monEncounterData->terrain->managedSprite, 24 * 8, 8 * 11);
             PokemonSprite_StartFade(monEncounterData->sprite, 8, 0, 0, 0);
@@ -2250,7 +2239,6 @@ static void Task_ShowEncounter(SysTask *task, void *data)
                 monShowData->face,
                 0,
                 monShowData->battler);
-            BattleStage_NotifyBdspCry(monShowData->battler);
             PokemonSprite_StartFade(monShowData->battlerData->monSprite, 16, 0, 0, sFadeColors[monShowData->capturedBall]);
 
             monShowData->state = 5;
@@ -2298,7 +2286,6 @@ static void Task_ShowEncounter(SysTask *task, void *data)
                 monShowData->face,
                 0,
                 monShowData->battler);
-            BattleStage_NotifyBdspCry(monShowData->battler);
             PokemonSprite_StartFade(monShowData->battlerData->monSprite, 16, 0, 1, sFadeColors[monShowData->capturedBall]);
 
             monShowData->state = 5;
@@ -2451,7 +2438,6 @@ static void BattleDisplay_SummonTotemAlly(MonShowData *monShowData)
     PokemonSprite_SetAttribute(monShowData->battlerData->monSprite, MON_SPRITE_SHADOW_IS_AFFINE, 0);
     PokemonSprite_LoadCryDelay(monShowData->battlerData->narc, &cryDelay, monShowData->species, monShowData->battlerType);
     Species_PlayDelayedCry(BattleSystem_GetChatotCry(monShowData->battleSys, monShowData->battler), monShowData->cryMod, monShowData->species, monShowData->formNum, BATTLE_SOUND_PAN_RIGHT, SOUND_VOLUME_MAX, FALSE, HEAP_ID_BATTLE, cryDelay);
-    BattleStage_NotifyBdspCry(monShowData->battler);
     PokemonSprite_LoadAnim(monShowData->battlerData->narc, BattleSystem_GetPokemonAnimManager(monShowData->battleSys), monShowData->battlerData->monSprite, monShowData->species, monShowData->face, 0, monShowData->battler);
     PokemonSprite_StartFade(monShowData->battlerData->monSprite, 16, 0, 1, 0x7FFF);
     BattleDisplay_StartTotemStepAside(monShowData->battleSys);
@@ -2489,15 +2475,6 @@ static void Task_ShowPokemon(SysTask *task, void *data)
         }
 
         monShowData->ballRotation = ov12_02237728(&ballThrow);
-        if (monShowData->isQuickSendOut == 1
-            && monShowData->ballRotation != NULL
-            && BattleBdspCapture_OwnsBreakout(monShowData->battler)) {
-            ManagedSprite *quickBallSpr = BallRotation_GetSprite(monShowData->ballRotation);
-            if (quickBallSpr != NULL) {
-                ManagedSprite_SetDrawFlag(quickBallSpr, FALSE);
-                ManagedSprite_SetExplicitOamMode(quickBallSpr, GX_OAM_MODE_OBJWND);
-            }
-        }
         PokemonSpriteManager *monSpriteMan = BattleSystem_GetPokemonSpriteManager(monShowData->battleSys);
         SpriteAnimFrame animFrames[MAX_ANIMATION_FRAMES];
 
@@ -2609,7 +2586,6 @@ static void Task_ShowPokemon(SysTask *task, void *data)
                 monShowData->face,
                 0,
                 monShowData->battler);
-            BattleStage_NotifyBdspCry(monShowData->battler);
             PokemonSprite_StartFade(monShowData->battlerData->monSprite, 16, 0, 0, sFadeColors[monShowData->capturedBall]);
             monShowData->state = 5;
         } else if (PokemonSprite_GetAttribute(monShowData->battlerData->monSprite, MON_SPRITE_SCALE_X) >= 0x100) {
@@ -2656,7 +2632,6 @@ static void Task_ShowPokemon(SysTask *task, void *data)
                 monShowData->face,
                 0,
                 monShowData->battler);
-            BattleStage_NotifyBdspCry(monShowData->battler);
             PokemonSprite_StartFade(monShowData->battlerData->monSprite, 16, 0, 1, sFadeColors[monShowData->capturedBall]);
             monShowData->state = 5;
         } else {
@@ -4163,30 +4138,18 @@ static void Task_PlayerShowBagMenu(SysTask *task, void *data)
 {
     BagMenuData *bagMenuData = data;
     PaletteData *paletteData = BattleSystem_GetPaletteData(bagMenuData->battleSys);
-    BOOL useOverlay;
-
-    // Opus B8: Latch HD overlay decision ONCE at state 0 so mid-menu gate changes
-    // can never softlock or unbalance BattleSystem_Enter/ExitSubMenu.
-    if (bagMenuData->state == 0) {
-        bagMenuData->useHdOverlay = BattleBdspOverlay_ShouldUse(bagMenuData->battleSys);
-    }
-    useOverlay = bagMenuData->useHdOverlay;
 
     switch (bagMenuData->state) {
     case 0:
         bagMenuData->isCursorEnabled = BattleSubscreen_GetSuppressActivationSFX(BattleSystem_GetBattleSubscreen(bagMenuData->battleSys));
-        if (!useOverlay) {
-            sub_02015738(BattleSystem_GetPaletteAnimator(bagMenuData->battleSys), 1);
-            PaletteData_StartFade(paletteData, PLTTBUF_MAIN_BG_F | PLTTBUF_MAIN_OBJ_F, 0xC00, -8, 0, 7, 0);
-            PaletteData_StartFade(paletteData, PLTTBUF_SUB_BG_F | PLTTBUF_SUB_OBJ_F, 0xFFFF, -8, 0, 16, 0);
-        }
+        sub_02015738(BattleSystem_GetPaletteAnimator(bagMenuData->battleSys), 1);
+        PaletteData_StartFade(paletteData, PLTTBUF_MAIN_BG_F | PLTTBUF_MAIN_OBJ_F, 0xC00, -8, 0, 7, 0);
+        PaletteData_StartFade(paletteData, PLTTBUF_SUB_BG_F | PLTTBUF_SUB_OBJ_F, 0xFFFF, -8, 0, 16, 0);
         bagMenuData->state++;
         break;
     case 1:
-        if (useOverlay || PaletteData_GetSelectedBuffersMask(paletteData) == 0) {
-            if (!useOverlay) {
-                BattleSystem_EnterSubMenu(bagMenuData->battleSys);
-            }
+        if (PaletteData_GetSelectedBuffersMask(paletteData) == 0) {
+            BattleSystem_EnterSubMenu(bagMenuData->battleSys);
 
             bagMenuData->battleBagCtx = Heap_Alloc(HEAP_ID_BATTLE, sizeof(BattleBagContext));
             memset(bagMenuData->battleBagCtx, 0, sizeof(BattleBagContext));
@@ -4202,26 +4165,15 @@ static void Task_PlayerShowBagMenu(SysTask *task, void *data)
             bagMenuData->battleBagCtx->opponentHidden = bagMenuData->semiInvulnerable;
             bagMenuData->battleBagCtx->opponentSubstituted = bagMenuData->substitute;
             bagMenuData->battleBagCtx->embargoRemainingTurns = bagMenuData->embargoTurns[bagMenuData->battler];
-            if (useOverlay) {
-                BattleBdspOverlay_StartBag(bagMenuData->battleBagCtx);
-            } else {
-                BattleBagTask_Start(bagMenuData->battleBagCtx);
-            }
+            BattleBagTask_Start(bagMenuData->battleBagCtx);
             bagMenuData->state = 3;
         }
         break;
     case 2:
         bagMenuData->battleBagCtx->isCursorEnabled = bagMenuData->isCursorEnabled;
-        if (useOverlay) {
-            BattleBdspOverlay_StartBag(bagMenuData->battleBagCtx);
-        } else {
-            BattleBagTask_Start(bagMenuData->battleBagCtx);
-        }
+        BattleBagTask_Start(bagMenuData->battleBagCtx);
         bagMenuData->state++;
     case 3:
-        if (useOverlay) {
-            BattleBdspOverlay_Tick(bagMenuData->battleSys);
-        }
         if (bagMenuData->battleBagCtx->battleBagExited) {
             bagMenuData->battleBagCtx->battleBagExited = 0;
             bagMenuData->isCursorEnabled = bagMenuData->battleBagCtx->isCursorEnabled;
@@ -4282,17 +4234,10 @@ static void Task_PlayerShowBagMenu(SysTask *task, void *data)
             bagMenuData->partyMenuData->battlePartyCtx->embargoRemainingTurns[1] = bagMenuData->embargoTurns[BattleSystem_GetPartner(bagMenuData->battleSys, bagMenuData->battler)];
         }
 
-        if (useOverlay) {
-            BattleBdspOverlay_StartParty(bagMenuData->partyMenuData->battlePartyCtx);
-        } else {
-            BattlePartyTask_Start(bagMenuData->partyMenuData->battlePartyCtx);
-        }
+        BattlePartyTask_Start(bagMenuData->partyMenuData->battlePartyCtx);
         bagMenuData->state++;
         break;
     case 5:
-        if (useOverlay) {
-            BattleBdspOverlay_Tick(bagMenuData->battleSys);
-        }
         if (bagMenuData->partyMenuData->battlePartyCtx->battlePartyExited) {
             bagMenuData->isCursorEnabled = bagMenuData->partyMenuData->battlePartyCtx->isCursorEnabled;
             bagMenuData->partyMenuData->battlePartyCtx->battlePartyExited = 0;
@@ -4305,21 +4250,15 @@ static void Task_PlayerShowBagMenu(SysTask *task, void *data)
         }
         break;
     case 6:
-        if (!useOverlay) {
-            BattleSystem_ExitSubMenu(bagMenuData->battleSys);
-        }
+        BattleSystem_ExitSubMenu(bagMenuData->battleSys);
         BattleSubscreen_SetSuppressActivationSFX(BattleSystem_GetBattleSubscreen(bagMenuData->battleSys), bagMenuData->isCursorEnabled);
-        if (!useOverlay) {
-            PaletteData_StartFade(paletteData, PLTTBUF_MAIN_BG_F | PLTTBUF_MAIN_OBJ_F, 0xC00, -8, 7, 0, 0);
-            PaletteData_StartFade(paletteData, PLTTBUF_SUB_BG_F | PLTTBUF_SUB_OBJ_F, 0xFFFF, -8, 16, 0, 0);
-        }
+        PaletteData_StartFade(paletteData, PLTTBUF_MAIN_BG_F | PLTTBUF_MAIN_OBJ_F, 0xC00, -8, 7, 0, 0);
+        PaletteData_StartFade(paletteData, PLTTBUF_SUB_BG_F | PLTTBUF_SUB_OBJ_F, 0xFFFF, -8, 16, 0, 0);
         bagMenuData->state++;
         break;
     case 7:
-        if (useOverlay || PaletteData_GetSelectedBuffersMask(paletteData) == 0) {
-            if (!useOverlay) {
-                sub_02015738(BattleSystem_GetPaletteAnimator(bagMenuData->battleSys), 0);
-            }
+        if (PaletteData_GetSelectedBuffersMask(paletteData) == 0) {
+            sub_02015738(BattleSystem_GetPaletteAnimator(bagMenuData->battleSys), 0);
 
             if (bagMenuData->battleBagCtx->selectedBattleBagItem) {
                 bagMenuData->state = 9;
@@ -4788,40 +4727,28 @@ static void Task_PlayerShowPartyMenu(SysTask *task, void *data)
     PartyMenuData *partyMenuData = data;
 
     PaletteData *paletteData = BattleSystem_GetPaletteData(partyMenuData->battleSys);
-    BOOL useOverlay;
-
-    // Opus B8: Latch HD overlay decision ONCE at state 0 so mid-menu gate changes
-    // can never softlock or unbalance BattleSystem_Enter/ExitSubMenu.
-    if (partyMenuData->state == 0) {
-        partyMenuData->useHdOverlay = BattleBdspOverlay_ShouldUse(partyMenuData->battleSys);
-    }
-    useOverlay = partyMenuData->useHdOverlay;
 
     switch (partyMenuData->state) {
     case 0:
+        Window *window = BattleSystem_GetWindow(partyMenuData->battleSys, 0);
+
+        Window_FillTilemap(window, 0xFF);
+        Window_LoadTiles(window);
+
         partyMenuData->isCursorEnabled = BattleSubscreen_GetSuppressActivationSFX(BattleSystem_GetBattleSubscreen(partyMenuData->battleSys));
-        if (!useOverlay) {
-            Window *window = BattleSystem_GetWindow(partyMenuData->battleSys, 0);
-
-            Window_FillTilemap(window, 0xFF);
-            Window_LoadTiles(window);
-
-            sub_02015738(BattleSystem_GetPaletteAnimator(partyMenuData->battleSys), 1);
-            PaletteData_StartFade(paletteData, PLTTBUF_MAIN_BG_F | PLTTBUF_MAIN_OBJ_F, 0xC00, -8, 0, 7, 0);
-            PaletteData_StartFade(paletteData, PLTTBUF_SUB_BG_F | PLTTBUF_SUB_OBJ_F, 0xFFFF, -8, 0, 16, 0);
-        }
+        sub_02015738(BattleSystem_GetPaletteAnimator(partyMenuData->battleSys), 1);
+        PaletteData_StartFade(paletteData, PLTTBUF_MAIN_BG_F | PLTTBUF_MAIN_OBJ_F, 0xC00, -8, 0, 7, 0);
+        PaletteData_StartFade(paletteData, PLTTBUF_SUB_BG_F | PLTTBUF_SUB_OBJ_F, 0xFFFF, -8, 0, 16, 0);
         partyMenuData->state++;
         break;
     case 1:
-        if (useOverlay || PaletteData_GetSelectedBuffersMask(paletteData) == 0) {
+        if (PaletteData_GetSelectedBuffersMask(paletteData) == 0) {
             int i;
             int battler;
             int battler1, battler2;
             Pokemon *monSrc, *monDst;
 
-            if (!useOverlay) {
-                BattleSystem_EnterSubMenu(partyMenuData->battleSys);
-            }
+            BattleSystem_EnterSubMenu(partyMenuData->battleSys);
 
             partyMenuData->battlePartyCtx = Heap_Alloc(HEAP_ID_BATTLE, sizeof(BattlePartyContext));
             partyMenuData->battlePartyCtx->party = Party_New(HEAP_ID_BATTLE);
@@ -4910,35 +4837,22 @@ static void Task_PlayerShowPartyMenu(SysTask *task, void *data)
                 partyMenuData->battlePartyCtx->partnerPokemonPartySlot = 6;
             }
 
-            if (useOverlay) {
-                BattleBdspOverlay_StartParty(partyMenuData->battlePartyCtx);
-            } else {
-                BattlePartyTask_Start(partyMenuData->battlePartyCtx);
-            }
+            BattlePartyTask_Start(partyMenuData->battlePartyCtx);
             partyMenuData->state++;
         }
         break;
     case 2:
-        if (useOverlay) {
-            BattleBdspOverlay_Tick(partyMenuData->battleSys);
-        }
         if (partyMenuData->battlePartyCtx->battlePartyExited) {
-            if (!useOverlay) {
-                BattleSystem_ExitSubMenu(partyMenuData->battleSys);
-            }
+            BattleSystem_ExitSubMenu(partyMenuData->battleSys);
             BattleSubscreen_SetSuppressActivationSFX(BattleSystem_GetBattleSubscreen(partyMenuData->battleSys), partyMenuData->battlePartyCtx->isCursorEnabled);
-            if (!useOverlay) {
-                PaletteData_StartFade(paletteData, PLTTBUF_MAIN_BG_F | PLTTBUF_MAIN_OBJ_F, 0xC00, -8, 7, 0, 0);
-                PaletteData_StartFade(paletteData, PLTTBUF_SUB_BG_F | PLTTBUF_SUB_OBJ_F, 0xFFFF, -8, 16, 0, 0);
-            }
+            PaletteData_StartFade(paletteData, PLTTBUF_MAIN_BG_F | PLTTBUF_MAIN_OBJ_F, 0xC00, -8, 7, 0, 0);
+            PaletteData_StartFade(paletteData, PLTTBUF_SUB_BG_F | PLTTBUF_SUB_OBJ_F, 0xFFFF, -8, 16, 0, 0);
             partyMenuData->state++;
         }
         break;
     case 3:
-        if (useOverlay || PaletteData_GetSelectedBuffersMask(paletteData) == 0) {
-            if (!useOverlay) {
-                sub_02015738(BattleSystem_GetPaletteAnimator(partyMenuData->battleSys), 0);
-            }
+        if (PaletteData_GetSelectedBuffersMask(paletteData) == 0) {
+            sub_02015738(BattleSystem_GetPaletteAnimator(partyMenuData->battleSys), 0);
 
             if (partyMenuData->battlePartyCtx->selectedPartyIndex == 6) {
                 BattleController_EmitPartyMenuResult(partyMenuData->battleSys, partyMenuData->battler, 0xFF);
@@ -5362,7 +5276,6 @@ static void Task_FlickerBattler(SysTask *task, void *data)
     } else {
         hide = FALSE;
         PokemonSprite_SetAttribute(flickerBattlerData->monSprite, MON_SPRITE_HIDE, hide);
-        BattleStage_NotifyBdspHitEnd(flickerBattlerData->battler);
         BattleController_EmitClearCommand(flickerBattlerData->battleSys, flickerBattlerData->battler, BATTLE_COMMAND_FLICKER_BATTLER);
         Heap_Free(data);
         SysTask_Done(task);
@@ -6146,11 +6059,6 @@ static const s8 sAffinePulseRevealFlash[] = {
 // particles however long they took to load
 static u8 sMegaEvolutionCue = MEGA_EVOLUTION_CUE_NONE;
 
-BOOL BattleDisplay_IsMegaEvolutionActive(void)
-{
-    return (sMegaEvolutionCue != MEGA_EVOLUTION_CUE_NONE) ? TRUE : FALSE;
-}
-
 void BattleDisplay_SetMegaEvolutionCue(int cue)
 {
     sMegaEvolutionCue = cue;
@@ -6226,7 +6134,7 @@ static void MegaCine_ChargeStart(AffinePulseTaskData *data)
     {
         Window *msgWindow = BattleSystem_GetWindow(data->battleSys, 0);
 
-        if (msgWindow != NULL && !BattleBdspDialogue_ShouldSuppressWindow(msgWindow)) {
+        if (msgWindow != NULL && !BattleGen5Dialogue_ShouldSuppressWindow(msgWindow)) {
             Window_FillTilemap(msgWindow, 0xFF);
             Window_ScheduleCopyToVRAM(msgWindow);
         }
@@ -6527,9 +6435,6 @@ static BOOL AffinePulse_Reveal(AffinePulseTaskData *data)
         return TRUE;
     } else if (t == AFFINE_PULSE_REVEAL_CRY) {
         Sound_PlayPokemonCry(data->species, data->form);
-        if (data->battlerData != NULL) {
-            BattleStage_NotifyBdspCry(data->battlerData->battler);
-        }
     } else if (t == AFFINE_PULSE_REVEAL_UNFADE) {
         PokemonSprite_StartFade(sprite, 16, 0, 0, RGB(31, 31, 31));
     }
@@ -7330,7 +7235,7 @@ static void BattleDisplay_PlayMoveAnimation(BattleSystem *battleSys, BattlerData
     // fx_particles hook: signature-move tuning for this move's particles.
     if (animation->animMode == 0) {
         FxParticles_SetMove(animation->move);
-        BattleStage_NotifyBdspAttack(animation->attacker, animation->defender, animation->move);
+        BattleStage_NotifyGen5Attack(animation->attacker, animation->defender, animation->move);
     }
 
     if (animation->animMode == 0) {

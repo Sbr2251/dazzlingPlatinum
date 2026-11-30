@@ -16,7 +16,6 @@
 
 #include "battle/battle_anim_battler_context.h"
 #include "battle/battle_stage.h"
-#include "port/sim_battle3d.h"
 #include "battle/battle_system.h"
 #include "battle/pokemon_sprite_data.h"
 #include "battle_anim/battle_anim_helpers.h"
@@ -2648,9 +2647,7 @@ static void BattleAnimScriptCmd_AddPokemonSprite(BattleAnimSystem *system)
 
     sprite = SpriteSystem_NewSprite(system->context->spriteSystem, system->pokemonSpriteManager, &template);
 
-    if (battlerSprite == NULL
-        || (BattleStage_Any3DModelReady() && BattleAnimSystem_IsContest(system) == FALSE
-            && narcID != NARC_INDEX_POKETOOL__POKEGRA__PL_OTHERPOKE)) {
+    if (battlerSprite == NULL) {
         ManagedSprite_SetDrawFlag(sprite, FALSE);
     } else {
         int hidden = PokemonSprite_GetAttribute(battlerSprite, MON_SPRITE_HIDE);
@@ -2744,8 +2741,7 @@ static void BattleAnimPokemonSprite_DrawTask(SysTask *task, void *param)
         return;
     }
 
-    if (ctx->battleAnimSys->pokemonSpriteManager != NULL
-        && !(BattleStage_Any3DModelReady() && BattleAnimSystem_IsContest(ctx->battleAnimSys) == FALSE)) {
+    if (ctx->battleAnimSys->pokemonSpriteManager != NULL) {
         SpriteSystem_DrawSprites(ctx->spriteManager);
     }
 }
@@ -2788,8 +2784,7 @@ static void BattleAnimScriptCmd_StartPokemonSpriteDrawTask(BattleAnimSystem *sys
                 isHidden = FALSE;
             }
 
-            if (isHidden == TRUE
-                || (BattleStage_Any3DModelReady() && BattleAnimSystem_IsContest(system) == FALSE)) {
+            if (isHidden == TRUE) {
                 ManagedSprite_SetDrawFlag(system->pokemonSpriteDrawContexts[slotIdx].sprite, FALSE);
             } else {
                 ManagedSprite_SetDrawFlag(system->pokemonSpriteDrawContexts[slotIdx].sprite, TRUE);
@@ -4234,11 +4229,7 @@ static void BattleAnimScriptCmd_SetPokemonSpriteVisible(BattleAnimSystem *system
     int flag = BattleAnimScript_ReadWord(system->scriptPtr);
     BattleAnimScript_Next(system);
 
-    if (BattleStage_Any3DModelReady() && BattleAnimSystem_IsContest(system) == FALSE) {
-        ManagedSprite_SetDrawFlag(system->pokemonSprites[spriteID], FALSE);
-    } else {
-        ManagedSprite_SetDrawFlag(system->pokemonSprites[spriteID], flag);
-    }
+    ManagedSprite_SetDrawFlag(system->pokemonSprites[spriteID], flag);
 }
 
 static void BattleAnimScriptCmd_SetExtraParams(BattleAnimSystem *system)
@@ -4708,7 +4699,7 @@ BattleMonOBJData *BattleMonOBJData_New(BattleSystem *battleSys, enum HeapID heap
 
                     if (isHidden == 1) {
                         ManagedSprite_SetDrawFlag(managedSprite, 0);
-                    } else if (BattleStage_IsSpriteStreamed(battler) || BattleStage_IsBattler3DModel(battleSys, battler)) {
+                    } else if (BattleStage_IsSpriteStreamed(battler)) {
                         // These copies only sit over the battler's sprite, which goes on
                         // drawing; it animates its Gen 5 stream, which a still 80x80 frame A
                         // over it would double, so the sprite shows alone

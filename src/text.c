@@ -6,7 +6,7 @@
 #include "constants/heap.h"
 #include "constants/narc.h"
 
-#include "battle/battle_bdsp_dialogue.h"
+#include "battle/battle_gen5_dialogue.h"
 #include "bg_window.h"
 #include "font.h"
 #include "font_manager.h"
@@ -251,7 +251,7 @@ u8 Text_AddPrinter(const TextPrinterTemplate *template, u32 renderDelay, TextPri
     }
 
     if (renderDelay != TEXT_SPEED_NO_TRANSFER
-        && !BattleBdspDialogue_ShouldSuppressWindow(printer->template.window)) {
+        && !BattleGen5Dialogue_ShouldSuppressWindow(printer->template.window)) {
         Window_CopyToVRAM(printer->template.window);
     }
 
@@ -275,7 +275,7 @@ static void SysTask_RunTextPrinter(SysTask *task, void *data)
 
         switch (TextPrinter_Render(printer)) {
         case RENDER_PRINT:
-            if (!BattleBdspDialogue_ShouldSuppressWindow(printer->template.window)) {
+            if (!BattleGen5Dialogue_ShouldSuppressWindow(printer->template.window)) {
                 Window_CopyToVRAM(printer->template.window);
             }
             // fall-through

@@ -1,28 +1,17 @@
-#include "battle/battle_stage.h"
-#include "battle/battle_bdsp_cam.h"
 #include "battle/battle_gen5_cam.h"
+#include "battle/battle_stage.h"
 #include "battle/battle_stage_stream.h"
 #include "battle_anim/ov12_02235E94.h"
-#include <stdio.h>
-#include <stdlib.h>
-#include "battle/battle_bdsp_seq.h"
-#include "battle/battle_bdsp_trainer.h"
-#include "battle/battle_bdsp_vfx.h"
-#include "battle/battle_bdsp_capture.h"
 
 #include <math.h>
 #include <nitro.h>
 #include <nnsys.h>
-#include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
 #include "config/battle_stage.h"
 #include "constants/battle.h"
-#include "constants/fieldmap.h"
 #include "constants/graphics.h"
 #include "constants/heap.h"
-#include "constants/moves.h"
 #include "constants/narc.h"
 #include "constants/overworld_weather.h"
 
@@ -32,12 +21,10 @@
 #include "battle/battle_stage_sprites.h"
 #include "battle/battle_system.h"
 #include "battle/terrain.h"
-#include "battle_anim/ov12_022380BC.h"
 
 #include "bg_window.h"
 #include "fx_arena.h"
 #include "heap.h"
-#include "move_table.h"
 #include "narc.h"
 #include "palette.h"
 #include "pokemon_sprite.h"
@@ -144,7 +131,6 @@ typedef struct BattleStage {
     u32 suppressed;
     int debugView;
     BOOL wasVisible;
-    BOOL any3dModelReady;
     BOOL platformsHidden;
     int brightness; // BattleStage_SetBrightness; the Mega critic reads it from RAM at +28
     BattleStageSpriteFields sprites; // +32..+48, read and written by the critic (sprites.md)
@@ -199,69 +185,104 @@ static void UpdateFade(void);
 static void PatchArenaAlpha(StageArena *arena, int alpha);
 static void UpdateFadeBlend(BOOL translucent);
 static void DrawCurtain(int alpha);
+static BOOL Gen5IsSubstituteDoll(const PokemonSprite *spr)
+{
+    if (spr == NULL) return FALSE;
+    return (spr->template.narcID == NARC_INDEX_POKETOOL__POKEGRA__PL_OTHERPOKE
+        && spr->template.character == 0) ? TRUE : FALSE;
+}
+
+static u8 sGen5Rgba[128 * 96 * 4];
+static u32 sGen5LastHash[SIM_BATTLE3D_MAX_BATTLERS];
+static u16 sGen5PalCache[SIM_BATTLE3D_MAX_BATTLERS][16];
+static u16 sGen5PalNarc[SIM_BATTLE3D_MAX_BATTLERS] = { 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF };
+static u16 sGen5PalFile[SIM_BATTLE3D_MAX_BATTLERS] = { 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF };
+static BOOL sGen5PalFailed[SIM_BATTLE3D_MAX_BATTLERS];
+static BOOL sGen5SlotReady[SIM_BATTLE3D_MAX_BATTLERS];
+static ManagedSprite *sGen5HiddenTrainerSpr[SIM_BATTLE3D_MAX_BATTLERS];
+static ManagedSprite *sGen5HiddenBallSpr[SIM_BATTLE3D_MAX_BATTLERS];
+
+static BOOL Gen5ReadSafeNclr16(u16 narcId, u16 fileIdx, enum HeapID heapID, u16 outPal[16])
+{
+    u32 memberSize = NARC_GetMemberSizeByIndexPair(narcId, fileIdx);
+    u8 *buf;
+    u32 off, bsize, dataSz, pOffset;
+    if (memberSize < 48 || memberSize > 65536) {
+        return FALSE;
+    }
+    buf = (u8 *)NARC_AllocAndReadWholeMemberByIndexPair(narcId, fileIdx, heapID);
+    if (buf == NULL) {
+        return FALSE;
+    }
+    if (buf[0] != 'R' || buf[1] != 'L' || buf[2] != 'C' || buf[3] != 'N') {
+        Heap_Free(buf);
+        return FALSE;
+    }
+    off = (u32)buf[12] | ((u32)buf[13] << 8);
+    if (off < 16 || off + 24 > memberSize) {
+        Heap_Free(buf);
+        return FALSE;
+    }
+    if (buf[off] != 'T' || buf[off + 1] != 'T' || buf[off + 2] != 'L' || buf[off + 3] != 'P') {
+        Heap_Free(buf);
+        return FALSE;
+    }
+    bsize = (u32)buf[off + 4] | ((u32)buf[off + 5] << 8) | ((u32)buf[off + 6] << 16) | ((u32)buf[off + 7] << 24);
+    dataSz = (u32)buf[off + 16] | ((u32)buf[off + 17] << 8) | ((u32)buf[off + 18] << 16) | ((u32)buf[off + 19] << 24);
+    pOffset = (u32)buf[off + 20] | ((u32)buf[off + 21] << 8) | ((u32)buf[off + 22] << 16) | ((u32)buf[off + 23] << 24);
+    if (bsize < 24 || dataSz < 32 || pOffset > memberSize || off + 8 + pOffset + 32 > memberSize) {
+        Heap_Free(buf);
+        return FALSE;
+    }
+    memcpy(outPal, buf + off + 8 + pOffset, 32);
+    Heap_Free(buf);
+    return TRUE;
+}
+
+static void Gen5ResetCaches(void)
+{
+    int i;
+    for (i = 0; i < SIM_BATTLE3D_MAX_BATTLERS; ++i) {
+        sGen5LastHash[i] = 0;
+        sGen5PalNarc[i] = 0xFFFF;
+        sGen5PalFile[i] = 0xFFFF;
+        sGen5PalFailed[i] = FALSE;
+        sGen5SlotReady[i] = FALSE;
+        sGen5HiddenTrainerSpr[i] = NULL;
+        sGen5HiddenBallSpr[i] = NULL;
+        SIM_Battle3D_SubmitGen5Sprite(i, NULL, 0, 0, 0, 1.0f);
+    }
+    SIM_Battle3D_ResetGen5Sprites();
+}
+
+void BattleStage_NotifyGen5Attack(int attacker, int defender, u16 move)
+{
+    BattleGen5Cam_NotifyAttack(attacker, defender, move);
+}
+
+void BattleStage_NotifyGen5Hit(int battler)
+{
+    BattleGen5Cam_NotifyHit(battler);
+}
+
+void BattleStage_NotifyGen5Faint(int battler)
+{
+    BattleGen5Cam_NotifyFaint(battler);
+}
+
+BOOL BattleStage_IsBattlerGen5Sprite(BattleSystem *battleSys, int battler)
+{
+    (void)battleSys;
+    if (!SIM_Battle3D_Gen5Enabled() || battler < 0 || battler >= SIM_BATTLE3D_MAX_BATTLERS) {
+        return FALSE;
+    }
+    return sGen5SlotReady[battler];
+}
+
 static void SubmitBdspFrame(void);
-static void ResetBdspAnimState(void);
-static void BdspDumpInit(void);
-static void BdspDumpClose(void);
-
-#define BDSP_ANIM_DT         (1.0f / 60.0f)
-#define BDSP_ANIM_BLEND_DUR  0.15f
-#define BDSP_ANIM_CRY_DUR    3.20f
-#define BDSP_ANIM_ATTACK_DUR 2.35f
-#define BDSP_ANIM_HIT_DUR    1.20f
-#define BDSP_ANIM_FAINT_HOLD 1.65f
-
-typedef struct BdspBattlerAnim {
-    int species;
-    int form;
-    int isShiny;
-    int partySlot;
-    BOOL wasActive;
-    BOOL wasHidden;
-    BOOL wasVisible;
-    BOOL hitFlickering;
-    BOOL justTriggered;
-    BOOL has3dCached;
-    BOOL has3dModel;
-    BOOL renderReady;
-    BOOL hasBbox;
-    float bboxMin[3];
-    float bboxMax[3];
-    int animState;
-    float animTime;
-    float animDuration; // 0.0f = looping (IDLE) or hold end frame (FAINT)
-    int animNonce;
-} BdspBattlerAnim;
 
 static BattleStage sBattleStage;
 static StageFog sStageFog;
-static BdspBattlerAnim sBdspAnim[SIM_BATTLE3D_MAX_BATTLERS];
-
-typedef struct BdspPendingSeqAttack {
-    BOOL pending;
-    int attacker;
-    int defender;
-    u16 move;
-} BdspPendingSeqAttack;
-
-static BdspPendingSeqAttack sBdspPendingSeqAttack;
-
-#ifdef SDK_PORT
-typedef struct BdspDumpSlot {
-    int visible;
-    int species;
-    int form;
-    int isShiny;
-    int use3dModel;
-    int animState;
-    int animNonce;
-    int postChangeFrames;
-} BdspDumpSlot;
-
-static FILE *sBdspDumpFile;
-static BOOL sBdspDumpOpenedOnce;
-static BdspDumpSlot sBdspDumpPrev[SIM_BATTLE3D_MAX_BATTLERS];
-#endif
 
 // Without an atmosphere LIT meshes render unlit white, as in format v1
 static const BattleStageFileLighting sDefaultLighting = {
@@ -272,8 +293,13 @@ static const BattleStageFileLighting sDefaultLighting = {
     .emission = GX_RGB(31, 31, 31),
 };
 
+static void Gen5ResetCaches(void);
+
 void BattleStage_Init(BattleSystem *battleSys)
 {
+    SIM_Battle3D_LockBattleMode();
+    BattleGen5Cam_Reset();
+    Gen5ResetCaches();
     sBattleStage.battleSys = battleSys;
     sBattleStage.arena = NULL;
     sBattleStage.enabled = BATTLE_STAGE_3D;
@@ -298,10 +324,6 @@ void BattleStage_Init(BattleSystem *battleSys)
     sStageFog.on = TRUE; // unknown, so FogOff writes it
     sStageFog.tableValid = FALSE;
     FogOff();
-    SIM_Battle3D_LockBattleMode(TRUE);
-    ResetBdspAnimState();
-    BattleBdspTrainer_Prefetch(battleSys);
-    BdspDumpInit();
 
     if (BATTLE_STAGE_3D) {
         sBattleStage.arena = LoadArena(battleSys);
@@ -354,9 +376,10 @@ void BattleStage_Init(BattleSystem *battleSys)
 
 void BattleStage_Free(void)
 {
+    BattleGen5Cam_Reset();
+    Gen5ResetCaches();
+    SIM_Battle3D_UnlockBattleMode();
     SIM_Battle3D_Reset();
-    ResetBdspAnimState();
-    BdspDumpClose();
     BattleStageCamera_Free();
     BattleStageSprites_Free();
 
@@ -423,7 +446,6 @@ void BattleStage_Draw(void)
             sBattleStage.compat.arenaAlpha = alpha;
         } else {
             SIM_Battle3D_Reset();
-            BattleBdspSeq_Reset();
             FogOff();
             sBattleStage.compat.arenaAlpha = 0;
 
@@ -484,27 +506,13 @@ BOOL BattleStage_HasArena(void)
     return sBattleStage.battleSys != NULL && sBattleStage.arena != NULL;
 }
 
-static u32 EffectiveSuppressed(void)
-{
-    u32 sup = sBattleStage.suppressed;
-    // In BDSP 3D models mode, active ewNNN move sequences render their own 3D arena
-    // backdrop tint (EffSpBackColSet), radial blur, and 3D VFX instead of dropping
-    // back to legacy 2D DS BG3/BG2 move backdrops (e.g. Psychic, Surf, Hyper Beam).
-    if (SIM_Battle3D_ModelsEnabled() && sBattleStage.inMoveAnim
-        && (BattleBdspSeq_HasBackdropOverride() || sBdspPendingSeqAttack.pending)) {
-        sup &= ~(BATTLE_STAGE_SUPPRESS_BG_SWITCH | BATTLE_STAGE_SUPPRESS_BG2_EFFECT);
-    }
-    return sup;
-}
-
 // TRUE when the arena goes at once: the debug toggle, the menu, or a reason set outside a
 // move animation
 static BOOL IsHiddenInstantly(void)
 {
-    u32 sup = EffectiveSuppressed();
     return !sBattleStage.enabled
-        || (sup & STAGE_SUPPRESS_INSTANT) != 0
-        || (sup != 0 && !sBattleStage.inMoveAnim && !sBattleStage.fadingOut);
+        || (sBattleStage.suppressed & STAGE_SUPPRESS_INSTANT) != 0
+        || (sBattleStage.suppressed != 0 && !sBattleStage.inMoveAnim && !sBattleStage.fadingOut);
 }
 
 BOOL BattleStage_IsVisible(void)
@@ -514,7 +522,7 @@ BOOL BattleStage_IsVisible(void)
     }
 
     // Still drawn while it fades out; back at once after an instant hide
-    return sBattleStage.fadePos > 0 || (EffectiveSuppressed() == 0 && sBattleStage.instantHidden);
+    return sBattleStage.fadePos > 0 || (sBattleStage.suppressed == 0 && sBattleStage.instantHidden);
 }
 
 BOOL BattleStage_KeepsTextureVram(void)
@@ -548,7 +556,7 @@ static void UpdateFade(void)
         sBattleStage.fadePos = 0;
         sBattleStage.instantHidden = TRUE;
         sBattleStage.fadingOut = FALSE;
-    } else if (EffectiveSuppressed() != 0) {
+    } else if (sBattleStage.suppressed != 0) {
         if (sBattleStage.instantHidden) {
             sBattleStage.fadePos = 0;
         } else if (sBattleStage.fadePos > 0) {
@@ -1805,989 +1813,13 @@ static int BdspWeather(BattleSystem *battleSys)
     }
 }
 
-
-static u8 sGen5Rgba[128 * 96 * 4];
-static u32 sGen5LastHash[SIM_BATTLE3D_MAX_BATTLERS];
-static u16 sGen5PalCache[SIM_BATTLE3D_MAX_BATTLERS][16];
-static u16 sGen5PalNarc[SIM_BATTLE3D_MAX_BATTLERS] = { 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF };
-static u16 sGen5PalFile[SIM_BATTLE3D_MAX_BATTLERS] = { 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF };
-static BOOL sGen5PalFailed[SIM_BATTLE3D_MAX_BATTLERS];
-static BOOL sGen5SlotReady[SIM_BATTLE3D_MAX_BATTLERS];
-static ManagedSprite *sGen5HiddenTrainerSpr[SIM_BATTLE3D_MAX_BATTLERS];
-static ManagedSprite *sGen5HiddenBallSpr[SIM_BATTLE3D_MAX_BATTLERS];
-
-static BOOL Gen5ReadSafeNclr16(u16 narcId, u16 fileIdx, enum HeapID heapID, u16 outPal[16])
-{
-    u32 memberSize = NARC_GetMemberSizeByIndexPair(narcId, fileIdx);
-    u8 *buf;
-    u32 off, bsize, dataSz, pOffset;
-    if (memberSize < 48 || memberSize > 65536) {
-        return FALSE;
-    }
-    buf = (u8 *)NARC_AllocAndReadWholeMemberByIndexPair(narcId, fileIdx, heapID);
-    if (buf == NULL) {
-        return FALSE;
-    }
-    if (buf[0] != 'R' || buf[1] != 'L' || buf[2] != 'C' || buf[3] != 'N') {
-        Heap_Free(buf);
-        return FALSE;
-    }
-    off = (u32)buf[12] | ((u32)buf[13] << 8);
-    if (off < 16 || off + 24 > memberSize) {
-        Heap_Free(buf);
-        return FALSE;
-    }
-    if (buf[off] != 'T' || buf[off + 1] != 'T' || buf[off + 2] != 'L' || buf[off + 3] != 'P') {
-        Heap_Free(buf);
-        return FALSE;
-    }
-    bsize = (u32)buf[off + 4] | ((u32)buf[off + 5] << 8) | ((u32)buf[off + 6] << 16) | ((u32)buf[off + 7] << 24);
-    dataSz = (u32)buf[off + 16] | ((u32)buf[off + 17] << 8) | ((u32)buf[off + 18] << 16) | ((u32)buf[off + 19] << 24);
-    pOffset = (u32)buf[off + 20] | ((u32)buf[off + 21] << 8) | ((u32)buf[off + 22] << 16) | ((u32)buf[off + 23] << 24);
-    if (bsize < 24 || dataSz < 32 || pOffset > memberSize || off + 8 + pOffset + 32 > memberSize) {
-        Heap_Free(buf);
-        return FALSE;
-    }
-    memcpy(outPal, buf + off + 8 + pOffset, 32);
-    Heap_Free(buf);
-    return TRUE;
-}
-
-static void Gen5ResetCaches(void)
-{
-    int i;
-    for (i = 0; i < SIM_BATTLE3D_MAX_BATTLERS; ++i) {
-        sGen5LastHash[i] = 0;
-        sGen5PalNarc[i] = 0xFFFF;
-        sGen5PalFile[i] = 0xFFFF;
-        sGen5PalFailed[i] = FALSE;
-        sGen5SlotReady[i] = FALSE;
-        sGen5HiddenTrainerSpr[i] = NULL;
-        sGen5HiddenBallSpr[i] = NULL;
-        SIM_Battle3D_SubmitGen5Sprite(i, NULL, 0, 0, 0, 1.0f);
-    }
-}
-
-static void ResetBdspAnimState(void)
-{
-    int i;
-    memset(sBdspAnim, 0, sizeof(sBdspAnim));
-    for (i = 0; i < SIM_BATTLE3D_MAX_BATTLERS; i++) {
-        sBdspAnim[i].partySlot = -1;
-    }
-    BattleBdspCam_Reset();
-    BattleGen5Cam_Reset();
-    Gen5ResetCaches();
-    BattleBdspSeq_Reset();
-    BattleBdspTrainer_Reset();
-    BattleBdspVfx_Reset();
-    BattleBdspCapture_Reset();
-    memset(&sBdspPendingSeqAttack, 0, sizeof(sBdspPendingSeqAttack));
-}
-
-static void SetBdspAnim(int battler, int animState, float duration)
-{
-    BdspBattlerAnim *st;
-
-    if (battler < 0 || battler >= SIM_BATTLE3D_MAX_BATTLERS) {
-        return;
-    }
-
-    st = &sBdspAnim[battler];
-    st->animState = animState;
-    st->animTime = 0.0f;
-    st->animDuration = duration;
-    st->animNonce++;
-    st->justTriggered = TRUE;
-}
-
-void BattleStage_NotifyBdspCry(int battler)
-{
-    BdspBattlerAnim *st;
-
-    if (battler < 0 || battler >= SIM_BATTLE3D_MAX_BATTLERS) {
-        return;
-    }
-
-    st = &sBdspAnim[battler];
-    if (st->animState == SIM_BATTLE3D_ANIM_FAINT) {
-        return;
-    }
-    if (st->animState == SIM_BATTLE3D_ANIM_CRY) {
-        return;
-    }
-
-    SetBdspAnim(battler, SIM_BATTLE3D_ANIM_CRY, BDSP_ANIM_CRY_DUR);
-}
-
-void BattleStage_NotifyBdspAttack(int attacker, int defender, u16 move)
-{
-    u32 moveClass;
-    int state;
-
-    if (attacker < 0 || attacker >= SIM_BATTLE3D_MAX_BATTLERS || move == MOVE_NONE) {
-        return;
-    }
-    if (sBdspAnim[attacker].animState == SIM_BATTLE3D_ANIM_FAINT) {
-        return;
-    }
-
-    moveClass = MoveTable_LoadParam(move, MOVEATTRIBUTE_CLASS);
-    state = (moveClass == CLASS_PHYSICAL) ? SIM_BATTLE3D_ANIM_ATTACK_PHYS : SIM_BATTLE3D_ANIM_ATTACK_SPEC;
-    SetBdspAnim(attacker, state, BDSP_ANIM_ATTACK_DUR);
-    BattleBdspCam_NotifyAttack(attacker, defender, move);
-    BattleGen5Cam_NotifyAttack(attacker, defender, move);
-    BattleBdspVfx_NotifyAttack(attacker, defender, move);
-    sBdspPendingSeqAttack.pending = TRUE;
-    sBdspPendingSeqAttack.attacker = attacker;
-    sBdspPendingSeqAttack.defender = defender;
-    sBdspPendingSeqAttack.move = move;
-}
-
-void BattleStage_NotifyBdspHit(int battler)
-{
-    if (battler < 0 || battler >= SIM_BATTLE3D_MAX_BATTLERS) {
-        return;
-    }
-    if (sBdspAnim[battler].animState == SIM_BATTLE3D_ANIM_FAINT) {
-        return;
-    }
-
-    sBdspAnim[battler].hitFlickering = TRUE;
-    SetBdspAnim(battler, SIM_BATTLE3D_ANIM_HIT, BDSP_ANIM_HIT_DUR);
-    BattleBdspSeq_NotifyHit(battler);
-    BattleBdspCam_NotifyHit(battler);
-    BattleGen5Cam_NotifyHit(battler);
-    BattleBdspVfx_NotifyHit(battler);
-}
-
-void BattleStage_NotifyBdspHitEnd(int battler)
-{
-    if (battler < 0 || battler >= SIM_BATTLE3D_MAX_BATTLERS) {
-        return;
-    }
-
-    sBdspAnim[battler].hitFlickering = FALSE;
-}
-
-void BattleStage_NotifyBdspFaint(int battler)
-{
-    if (battler < 0 || battler >= SIM_BATTLE3D_MAX_BATTLERS) {
-        return;
-    }
-
-    sBdspAnim[battler].hitFlickering = FALSE;
-    SetBdspAnim(battler, SIM_BATTLE3D_ANIM_FAINT, 0.0f);
-    BattleBdspSeq_NotifyFaint(battler);
-    BattleBdspCam_NotifyFaint(battler);
-    BattleGen5Cam_NotifyFaint(battler);
-}
-
-static BOOL BdspIsSubstituteDoll(const PokemonSprite *spr)
-{
-    return spr != NULL && spr->active
-        && spr->template.narcID == NARC_INDEX_POKETOOL__POKEGRA__PL_OTHERPOKE
-        && (spr->template.character == SUBSTITUTE_BACK_NCGR || spr->template.character == SUBSTITUTE_FRONT_NCGR);
-}
-
-static float BdspNormalizeModelScaleFromBBox(const float bmin[3], const float bmax[3], BOOL isSolo, float baseScale)
-{
-    float h = bmax[1] - bmin[1];
-    float rx = (bmax[0] - bmin[0]) * 0.5f;
-    float rz = (bmax[2] - bmin[2]) * 0.5f;
-    float r = (rx > rz) ? rx : rz;
-    float minH = isSolo ? 0.65f : 0.55f;
-    float maxH = isSolo ? 2.45f : 1.95f;
-    float maxR = isSolo ? 2.05f : 1.55f;
-    float scale = baseScale;
-
-    if (h > 0.01f) {
-        float effH = h * scale;
-        if (effH < minH) {
-            scale = minH / h;
-        } else if (effH > maxH) {
-            scale = maxH / h;
-        }
-    }
-    if (r > 0.01f && (r * scale) > maxR) {
-        scale = maxR / r;
-    }
-    if (scale < 0.15f) {
-        scale = 0.15f;
-    } else if (scale > 3.5f) {
-        scale = 3.5f;
-    }
-    return scale;
-}
-
-BOOL BattleStage_Any3DModelReady(void)
-{
-    return (SIM_Battle3D_ModelsEnabled() && BattleStage_IsVisible() && sBattleStage.any3dModelReady) ? TRUE : FALSE;
-}
-
-BOOL BattleStage_IsBattler3DModel(BattleSystem *battleSys, int battler)
-{
-    BattleContext *ctx;
-    PokemonSpriteManager *monSpriteMan;
-    BdspBattlerAnim *anim;
-    int species, form, isShiny;
-
-    if (battleSys == NULL || battler < 0 || battler >= SIM_BATTLE3D_MAX_BATTLERS) {
-        return FALSE;
-    }
-    if (SIM_Battle3D_Gen5Enabled()) {
-        monSpriteMan = BattleSystem_GetPokemonSpriteManager(battleSys);
-        if (monSpriteMan != NULL && battler < MAX_MON_SPRITES && BdspIsSubstituteDoll(&monSpriteMan->sprites[battler])) {
-            return FALSE;
-        }
-        return sGen5SlotReady[battler];
-    }
-    if (!SIM_Battle3D_ModelsEnabled()) {
-        return FALSE;
-    }
-    monSpriteMan = BattleSystem_GetPokemonSpriteManager(battleSys);
-    if (monSpriteMan != NULL && battler < MAX_MON_SPRITES
-        && BdspIsSubstituteDoll(&monSpriteMan->sprites[battler])) {
-        return FALSE;
-    }
-    ctx = BattleSystem_GetBattleContext(battleSys);
-    if (ctx == NULL) {
-        return FALSE;
-    }
-    species = ctx->battleMons[battler].species;
-    form = ctx->battleMons[battler].formNum;
-    isShiny = ctx->battleMons[battler].isShiny;
-    if (species <= 0) {
-        return FALSE;
-    }
-
-    // Opus P10 / B3: Use cached per-slot probe while triggering async load via
-    // HasModelLoaded and gating 2D sprite hiding strictly on IsModelRenderReady.
-    anim = &sBdspAnim[battler];
-    if (anim->has3dCached && anim->species == species && anim->form == form && anim->isShiny == isShiny) {
-        if (!anim->has3dModel) {
-            return FALSE;
-        }
-        // Codex P1-1: always revalidate O(1) GPU residency so an evicted or failed reload never hides the 2D sprite.
-        anim->renderReady = SIM_Battle3D_IsModelRenderReady(species, form, isShiny);
-        return anim->renderReady;
-    }
-
-    if (!SIM_Battle3D_HasModelLoaded(species, form, isShiny)) {
-        return FALSE;
-    }
-    return SIM_Battle3D_IsModelRenderReady(species, form, isShiny);
-}
-
-static const char *BdspAnimStateName(int state)
-{
-    switch (state) {
-    case SIM_BATTLE3D_ANIM_IDLE:
-        return "IDLE";
-    case SIM_BATTLE3D_ANIM_ATTACK_PHYS:
-        return "ATTACK_PHYS";
-    case SIM_BATTLE3D_ANIM_ATTACK_SPEC:
-        return "ATTACK_SPEC";
-    case SIM_BATTLE3D_ANIM_HIT:
-        return "HIT";
-    case SIM_BATTLE3D_ANIM_FAINT:
-        return "FAINT";
-    case SIM_BATTLE3D_ANIM_CRY:
-        return "CRY";
-    default:
-        return "UNKNOWN";
-    }
-}
-
-static void BdspDumpInit(void)
-{
-#ifdef SDK_PORT
-    const char *path = getenv("SIM_BATTLE3D_DUMP");
-    int i;
-
-    if (sBdspDumpFile != NULL) {
-        fclose(sBdspDumpFile);
-        sBdspDumpFile = NULL;
-    }
-
-    for (i = 0; i < SIM_BATTLE3D_MAX_BATTLERS; i++) {
-        sBdspDumpPrev[i].visible = -1;
-        sBdspDumpPrev[i].species = -1;
-        sBdspDumpPrev[i].form = -1;
-        sBdspDumpPrev[i].isShiny = -1;
-        sBdspDumpPrev[i].use3dModel = -1;
-        sBdspDumpPrev[i].animState = -1;
-        sBdspDumpPrev[i].animNonce = -1;
-        sBdspDumpPrev[i].postChangeFrames = 0;
-    }
-
-    if (path != NULL && path[0] != '\0') {
-        sBdspDumpFile = fopen(path, sBdspDumpOpenedOnce ? "a" : "w");
-        if (sBdspDumpFile != NULL) {
-            sBdspDumpOpenedOnce = TRUE;
-            fprintf(sBdspDumpFile, "# battle_init\n");
-            fflush(sBdspDumpFile);
-        }
-    }
-#endif
-}
-
-static void BdspDumpClose(void)
-{
-#ifdef SDK_PORT
-    if (sBdspDumpFile != NULL) {
-        fprintf(sBdspDumpFile, "# battle_free\n");
-        fclose(sBdspDumpFile);
-        sBdspDumpFile = NULL;
-    }
-#endif
-}
-
-static void BdspDumpFrame(u32 frameNum, const SIM_Battle3DFrame *frame, BattleSystem *battleSys, int maxBattlers)
-{
-#ifdef SDK_PORT
-    int i;
-
-    if (sBdspDumpFile == NULL || frame == NULL) {
-        return;
-    }
-
-    for (i = 0; i < maxBattlers && i < SIM_BATTLE3D_MAX_BATTLERS; i++) {
-        const SIM_Battle3DBattler *b = &frame->battlers[i];
-        BdspDumpSlot *prev = &sBdspDumpPrev[i];
-        BOOL changed = (prev->visible != b->visible
-            || prev->species != b->species
-            || prev->form != b->form
-            || prev->isShiny != b->isShiny
-            || prev->use3dModel != b->use3dModel
-            || prev->animState != b->animState
-            || prev->animNonce != b->animNonce);
-
-        if (changed || prev->postChangeFrames > 0) {
-            int btype = BattleSystem_GetBattlerType(battleSys, i);
-            fprintf(sBdspDumpFile,
-                "frame=%u time=%.4f biome=%d slot=%d btype=%d vis=%d species=%d form=%d shiny=%d use3d=%d pos=(%.2f,%.2f,%.2f) yaw=%.1f scale=%.2f anim=%s(%d) animTime=%.4f nonce=%d\n",
-                (unsigned)frameNum,
-                frame->timeSec,
-                frame->biome,
-                i,
-                btype,
-                b->visible,
-                b->species,
-                b->form,
-                b->isShiny,
-                b->use3dModel,
-                b->worldX,
-                b->worldY,
-                b->worldZ,
-                b->yawDeg,
-                b->modelScale,
-                BdspAnimStateName(b->animState),
-                b->animState,
-                b->animTime,
-                b->animNonce);
-            fflush(sBdspDumpFile);
-
-            if (changed) {
-                prev->visible = b->visible;
-                prev->species = b->species;
-                prev->form = b->form;
-                prev->isShiny = b->isShiny;
-                prev->use3dModel = b->use3dModel;
-                prev->animState = b->animState;
-                prev->animNonce = b->animNonce;
-                prev->postChangeFrames = b->visible ? 1 : 0;
-            } else {
-                prev->postChangeFrames--;
-            }
-        }
-    }
-#else
-    (void)frameNum;
-    (void)frame;
-    (void)battleSys;
-    (void)maxBattlers;
-#endif
-}
-
-static int ResolveBdspArenaId(BattleSystem *battleSys)
-{
-    enum BattleBackground bg;
-    enum BattleTerrain terrain;
-    int mapHeader;
-
-#ifdef SDK_PORT
-    static int sForceInit = 0;
-    static int sForceArenaId = 0;
-    if (!sForceInit) {
-        const char *env = getenv("SIM_BDSP_FORCE_ARENA_ID");
-        if (env != NULL && env[0] != '\0') {
-            char *endp = NULL;
-            long forced = strtol(env, &endp, 10);
-            if (endp != env && endp != NULL && *endp == '\0' && forced > 0 && forced <= 999) {
-                sForceArenaId = (int)forced;
-            }
-        }
-        sForceInit = 1;
-    }
-    if (sForceArenaId > 0) {
-        return sForceArenaId;
-    }
-#endif
-
-    if (battleSys == NULL) {
-        return 0;
-    }
-
-    bg = BattleSystem_GetBackground(battleSys);
-    terrain = BattleSystem_GetTerrain(battleSys);
-    mapHeader = BattleSystem_GetMapHeaderID(battleSys);
-
-    switch (bg) {
-    case BACKGROUND_AARON:
-        return 38;
-    case BACKGROUND_BERTHA:
-        return 39;
-    case BACKGROUND_FLINT:
-        return 40;
-    case BACKGROUND_LUCIAN:
-        return 41;
-    case BACKGROUND_CYNTHIA:
-        return 42;
-    case BACKGROUND_DISTORTION_WORLD:
-        return 36;
-    case BACKGROUND_BATTLE_TOWER:
-        return 43;
-    case BACKGROUND_BATTLE_FACTORY:
-    case BACKGROUND_BATTLE_ARCADE:
-    case BACKGROUND_BATTLE_CASTLE:
-    case BACKGROUND_BATTLE_HALL:
-        return 46;
-    default:
-        break;
-    }
-
-    switch (mapHeader) {
-    // Keep Eterna Forest on canonical forest.glb (g005) for 3D vertical slice parity
-    case MAP_HEADER_ETERNA_FOREST:
-        return 0;
-
-    // All 8 Sinnoh Gyms (g024..g031)
-    case MAP_HEADER_OREBURGH_CITY_GYM:
-        return 24;
-    case MAP_HEADER_ETERNA_CITY_GYM:
-    case MAP_HEADER_ETERNA_CITY_DP_GYM:
-        return 25;
-    case MAP_HEADER_VEILSTONE_CITY_GYM:
-        return 26;
-    case MAP_HEADER_PASTORIA_CITY_GYM:
-        return 27;
-    case MAP_HEADER_HEARTHOME_CITY_GYM_ENTRANCE_ROOM:
-    case MAP_HEADER_HEARTHOME_CITY_GYM_TRAINER_ROOM_1:
-    case MAP_HEADER_HEARTHOME_CITY_GYM_TRAINER_ROOM_2:
-    case MAP_HEADER_HEARTHOME_CITY_GYM_LEADER_ROOM:
-    case MAP_HEADER_HEARTHOME_CITY_DP_GYM_TRAINER_ROOM_1:
-    case MAP_HEADER_HEARTHOME_CITY_DP_GYM_ELEVATOR_ROOM_1:
-    case MAP_HEADER_HEARTHOME_CITY_DP_GYM_TRAINER_ROOM_2:
-    case MAP_HEADER_HEARTHOME_CITY_DP_GYM_ELEVATOR_ROOM_2:
-    case MAP_HEADER_HEARTHOME_CITY_DP_GYM_TRAINER_ROOM_3:
-    case MAP_HEADER_HEARTHOME_CITY_DP_GYM_TRAINER_ROOM_4:
-    case MAP_HEADER_HEARTHOME_CITY_DP_GYM_TRAINER_ROOM_5:
-    case MAP_HEADER_HEARTHOME_CITY_DP_GYM_TRAINER_ROOM_6:
-    case MAP_HEADER_HEARTHOME_CITY_DP_GYM_LEADER_ROOM:
-        return 28;
-    case MAP_HEADER_CANALAVE_CITY_GYM:
-        return 29;
-    case MAP_HEADER_SNOWPOINT_CITY_GYM:
-        return 30;
-    case MAP_HEADER_SUNYSHORE_CITY_GYM_ROOM_1:
-    case MAP_HEADER_SUNYSHORE_CITY_GYM_ROOM_2:
-    case MAP_HEADER_SUNYSHORE_CITY_GYM_ROOM_3:
-        return 31;
-
-    // All 4 Elite Four Chambers + Champion Cynthia (g038..g042)
-    case MAP_HEADER_POKEMON_LEAGUE_AARON_ROOM:
-        return 38;
-    case MAP_HEADER_POKEMON_LEAGUE_BERTHA_ROOM:
-        return 39;
-    case MAP_HEADER_POKEMON_LEAGUE_FLINT_ROOM:
-        return 40;
-    case MAP_HEADER_POKEMON_LEAGUE_LUCIAN_ROOM:
-        return 41;
-    case MAP_HEADER_POKEMON_LEAGUE_CHAMPION_ROOM:
-        return 42;
-
-    // Spear Pillar (g037 Summit, g069 Distorted) & Distortion World / Hall of Origin (g036)
-    case MAP_HEADER_SPEAR_PILLAR:
-        return 37;
-    case MAP_HEADER_SPEAR_PILLAR_DISTORTED:
-    case MAP_HEADER_SPEAR_PILLAR_DIALGA:
-    case MAP_HEADER_SPEAR_PILLAR_PALKIA:
-        return 69;
-    case MAP_HEADER_HALL_OF_ORIGIN:
-    case MAP_HEADER_DISTORTION_WORLD_1F:
-    case MAP_HEADER_DISTORTION_WORLD_B1F:
-    case MAP_HEADER_DISTORTION_WORLD_B2F:
-    case MAP_HEADER_DISTORTION_WORLD_B3F:
-    case MAP_HEADER_DISTORTION_WORLD_B4F:
-    case MAP_HEADER_DISTORTION_WORLD_B5F:
-    case MAP_HEADER_DISTORTION_WORLD_B6F:
-    case MAP_HEADER_DISTORTION_WORLD_B7F:
-    case MAP_HEADER_DISTORTION_WORLD_GIRATINA_ROOM:
-    case MAP_HEADER_DISTORTION_WORLD_TURNBACK_CAVE_ROOM:
-    case MAP_HEADER_DISTORTION_WORLD_ARC1_SEAMS:
-    case MAP_HEADER_DW_RAVAGED_PATH:
-    case MAP_HEADER_DW_ETERNA_FOREST:
-    case MAP_HEADER_DW_ROUTE_214:
-    case MAP_HEADER_DW_ROUTE_213:
-    case MAP_HEADER_DW_LOST_TOWER:
-        return 36;
-
-    // Battle Tower (g043) & Battle Frontier / Colosseum (g046)
-    case MAP_HEADER_BATTLE_TOWER:
-    case MAP_HEADER_BATTLE_TOWER_ELEVATOR:
-    case MAP_HEADER_BATTLE_TOWER_CORRIDOR:
-    case MAP_HEADER_BATTLE_TOWER_CORRIDOR_MULTI:
-    case MAP_HEADER_BATTLE_TOWER_BATTLE_ROOM:
-    case MAP_HEADER_BATTLE_TOWER_MULTI_BATTLE_ROOM:
-    case MAP_HEADER_BATTLE_TOWER_BATTLE_SALON:
-        return 43;
-    case MAP_HEADER_BATTLE_FRONTIER:
-    case MAP_HEADER_BATTLE_FACTORY:
-    case MAP_HEADER_BATTLE_HALL:
-    case MAP_HEADER_BATTLE_CASTLE:
-    case MAP_HEADER_BATTLE_ARCADE:
-    case MAP_HEADER_COMMUNICATION_CLUB_COLOSSEUM_2P:
-    case MAP_HEADER_COMMUNICATION_CLUB_COLOSSEUM_4P:
-    case MAP_HEADER_UNION_ROOM:
-    case MAP_HEADER_BATTLEGROUND:
-        return 46;
-
-    // Team Galactic HQ Boss Rooms (g032) & Galactic Buildings / Labs (g016)
-    case MAP_HEADER_GALACTIC_HQ_CONTROL_ROOM:
-    case MAP_HEADER_GALACTIC_HQ_LABORATORY:
-    case MAP_HEADER_GALACTIC_HQ_HALL:
-        return 32;
-    case MAP_HEADER_GALACTIC_HQ_1F:
-    case MAP_HEADER_GALACTIC_HQ_2F:
-    case MAP_HEADER_GALACTIC_HQ_3F:
-    case MAP_HEADER_GALACTIC_HQ_4F:
-    case MAP_HEADER_GALACTIC_HQ_B1F:
-    case MAP_HEADER_GALACTIC_HQ_B2F:
-    case MAP_HEADER_VEILSTONE_CITY_GALACTIC_WAREHOUSE:
-    case MAP_HEADER_TEAM_GALACTIC_ETERNA_BUILDING_1F:
-    case MAP_HEADER_TEAM_GALACTIC_ETERNA_BUILDING_2F:
-    case MAP_HEADER_TEAM_GALACTIC_ETERNA_BUILDING_3F:
-    case MAP_HEADER_TEAM_GALACTIC_ETERNA_BUILDING_4F:
-        return 16;
-
-    // Great Marsh & Pastoria Swamp (g020 = BDSP Swamp/Marsh)
-    case MAP_HEADER_PASTORIA_CITY_DP_GREAT_MARSH:
-    case MAP_HEADER_GREAT_MARSH_1:
-    case MAP_HEADER_GREAT_MARSH_2:
-    case MAP_HEADER_GREAT_MARSH_3:
-    case MAP_HEADER_GREAT_MARSH_4:
-    case MAP_HEADER_GREAT_MARSH_5:
-    case MAP_HEADER_GREAT_MARSH_6:
-    case MAP_HEADER_ROUTE_212_SOUTH:
-        return (terrain == TERRAIN_WATER) ? 9 : 20;
-
-    // Floaroma Flower Meadow & Gardens (g004)
-    case MAP_HEADER_FLOAROMA_MEADOW:
-    case MAP_HEADER_FLOAROMA_TOWN:
-    case MAP_HEADER_FLOWER_PARADISE:
-    case MAP_HEADER_TROPHY_GARDEN:
-    case MAP_HEADER_AMITY_SQUARE:
-        return 4;
-
-    // Factory / Industrial (g002)
-    case MAP_HEADER_VALLEY_WINDWORKS_BUILDING:
-    case MAP_HEADER_FUEGO_IRONWORKS_BUILDING:
-        return 2;
-
-    // Old Chateau & Rotom's Room (g021)
-    case MAP_HEADER_OLD_CHATEAU:
-    case MAP_HEADER_OLD_CHATEAU_DINING_AREA:
-    case MAP_HEADER_OLD_CHATEAU_SIDE_ROOMS:
-    case MAP_HEADER_OLD_CHATEAU_CORRIDOR:
-    case MAP_HEADER_OLD_CHATEAU_BACK_WEST_ROOM:
-    case MAP_HEADER_OLD_CHATEAU_BACK_MIDDLE_WEST_ROOM:
-    case MAP_HEADER_OLD_CHATEAU_BACK_MIDDLE_ROOM:
-    case MAP_HEADER_OLD_CHATEAU_BACK_MIDDLE_EAST_ROOM:
-    case MAP_HEADER_OLD_CHATEAU_BACK_EAST_ROOM:
-    case MAP_HEADER_ROTOMS_ROOM:
-        return 21;
-
-    // Lost Tower (g022)
-    case MAP_HEADER_ROUTE_209_LOST_TOWER_1F:
-    case MAP_HEADER_ROUTE_209_LOST_TOWER_2F:
-    case MAP_HEADER_ROUTE_209_LOST_TOWER_3F:
-    case MAP_HEADER_ROUTE_209_LOST_TOWER_4F:
-    case MAP_HEADER_ROUTE_209_LOST_TOWER_5F:
-        return 22;
-
-    // Snowpoint Temple (g018) & Iceberg Ruins (g055)
-    case MAP_HEADER_SNOWPOINT_TEMPLE_1F:
-    case MAP_HEADER_SNOWPOINT_TEMPLE_B1F:
-    case MAP_HEADER_SNOWPOINT_TEMPLE_B2F:
-    case MAP_HEADER_SNOWPOINT_TEMPLE_B3F:
-    case MAP_HEADER_SNOWPOINT_TEMPLE_B4F:
-    case MAP_HEADER_SNOWPOINT_TEMPLE_B5F:
-        return 18;
-    case MAP_HEADER_MT_CORONET_ICEBERG_RUINS:
-    case MAP_HEADER_ICEBERG_RUINS:
-        return 55;
-
-    // Lake Guardians Caverns (g012 Verity, g013 Valor, g014 Acuity)
-    case MAP_HEADER_VERITY_CAVERN:
-        return 12;
-    case MAP_HEADER_VALOR_CAVERN:
-        return 13;
-    case MAP_HEADER_ACUITY_CAVERN:
-        return 14;
-
-    // Lakes Verity, Valor & Sendoff Spring (g009 Freshwater Lake)
-    case MAP_HEADER_LAKE_VERITY_LOW_WATER:
-    case MAP_HEADER_LAKE_VERITY:
-    case MAP_HEADER_VERITY_LAKEFRONT:
-    case MAP_HEADER_LAKE_VALOR:
-    case MAP_HEADER_VALOR_LAKEFRONT:
-    case MAP_HEADER_SENDOFF_SPRING:
-    case MAP_HEADER_SPRING_PATH:
-        return 9;
-
-    // Snow Routes, Lake Acuity, Snowpoint City & Mt. Coronet Snowy Exterior (g017 Snowfield)
-    case MAP_HEADER_LAKE_ACUITY_LOW_WATER:
-    case MAP_HEADER_LAKE_ACUITY:
-        return (terrain == TERRAIN_WATER) ? 9 : 17;
-    case MAP_HEADER_ACUITY_LAKEFRONT:
-    case MAP_HEADER_SNOWPOINT_CITY:
-    case MAP_HEADER_ROUTE_216:
-    case MAP_HEADER_ROUTE_217:
-    case MAP_HEADER_MT_CORONET_OUTSIDE_NORTH:
-    case MAP_HEADER_MT_CORONET_OUTSIDE_SOUTH:
-        return 17;
-
-    // Mt. Coronet Caves (g070 Natural Cave, g052 Crystal B1F, g054 Snow Cave 6F, g007 Cave Water)
-    case MAP_HEADER_MT_CORONET_B1F:
-        return (terrain == TERRAIN_WATER) ? 7 : 52;
-    case MAP_HEADER_MT_CORONET_6F:
-        return 54;
-    case MAP_HEADER_MT_CORONET_1F_SOUTH:
-    case MAP_HEADER_MT_CORONET_2F:
-    case MAP_HEADER_MT_CORONET_3F:
-    case MAP_HEADER_MT_CORONET_4F_ROOMS_1_AND_2:
-    case MAP_HEADER_MT_CORONET_4F_ROOM_3:
-    case MAP_HEADER_MT_CORONET_5F:
-    case MAP_HEADER_MT_CORONET_1F_TUNNEL_ROOM:
-    case MAP_HEADER_MT_CORONET_1F_NORTH_ROOM_2:
-    case MAP_HEADER_MT_CORONET_1F_NORTH_ROOM_1:
-        return (terrain == TERRAIN_WATER) ? 7 : 70;
-
-    // Stark Mountain (g008 Mountain outside, g051 Volcanic Magma Cave inside)
-    case MAP_HEADER_STARK_MOUNTAIN_OUTSIDE:
-    case MAP_HEADER_ROUTE_227:
-        return 8;
-    case MAP_HEADER_STARK_MOUNTAIN_ROOM_1:
-    case MAP_HEADER_STARK_MOUNTAIN_ROOM_2:
-    case MAP_HEADER_STARK_MOUNTAIN_ROOM_3:
-        return 51;
-
-    // Victory Road, Iron Island Interior, Wayward Cave & Turnback Cave (g056 Deep Cave, g007 Water)
-    case MAP_HEADER_VICTORY_ROAD_1F:
-    case MAP_HEADER_VICTORY_ROAD_2F:
-    case MAP_HEADER_VICTORY_ROAD_B1F:
-    case MAP_HEADER_VICTORY_ROAD_1F_ROOM_1:
-    case MAP_HEADER_VICTORY_ROAD_1F_ROOM_2:
-    case MAP_HEADER_VICTORY_ROAD_1F_ROOM_3:
-    case MAP_HEADER_IRON_ISLAND_1F:
-    case MAP_HEADER_IRON_ISLAND_B1F_LEFT_ROOM:
-    case MAP_HEADER_IRON_ISLAND_B1F_RIGHT_ROOM:
-    case MAP_HEADER_IRON_ISLAND_B2F_RIGHT_ROOM:
-    case MAP_HEADER_IRON_ISLAND_B2F_LEFT_ROOM:
-    case MAP_HEADER_IRON_ISLAND_B3F:
-    case MAP_HEADER_IRON_ISLAND_IRON_RUINS:
-    case MAP_HEADER_IRON_RUINS:
-    case MAP_HEADER_WAYWARD_CAVE_1F:
-    case MAP_HEADER_WAYWARD_CAVE_B1F:
-    case MAP_HEADER_TURNBACK_CAVE_ENTRANCE:
-    case MAP_HEADER_TURNBACK_CAVE_PILLAR_ROOM:
-    case MAP_HEADER_TURNBACK_CAVE_GIRATINA_ROOM:
-    case MAP_HEADER_TURNBACK_CAVE_PILLAR_1_ROOM_1:
-    case MAP_HEADER_TURNBACK_CAVE_PILLAR_1_ROOM_2:
-    case MAP_HEADER_TURNBACK_CAVE_PILLAR_1_ROOM_3:
-    case MAP_HEADER_TURNBACK_CAVE_PILLAR_1_ROOM_4:
-    case MAP_HEADER_TURNBACK_CAVE_PILLAR_1_ROOM_5:
-    case MAP_HEADER_TURNBACK_CAVE_PILLAR_1_ROOM_6:
-    case MAP_HEADER_TURNBACK_CAVE_PILLAR_2_ROOM_1:
-    case MAP_HEADER_TURNBACK_CAVE_PILLAR_2_ROOM_2:
-    case MAP_HEADER_TURNBACK_CAVE_PILLAR_2_ROOM_3:
-    case MAP_HEADER_TURNBACK_CAVE_PILLAR_2_ROOM_4:
-    case MAP_HEADER_TURNBACK_CAVE_PILLAR_2_ROOM_5:
-    case MAP_HEADER_TURNBACK_CAVE_PILLAR_2_ROOM_6:
-    case MAP_HEADER_TURNBACK_CAVE_PILLAR_3_ROOM_1:
-    case MAP_HEADER_TURNBACK_CAVE_PILLAR_3_ROOM_2:
-    case MAP_HEADER_TURNBACK_CAVE_PILLAR_3_ROOM_3:
-    case MAP_HEADER_TURNBACK_CAVE_PILLAR_3_ROOM_4:
-    case MAP_HEADER_TURNBACK_CAVE_PILLAR_3_ROOM_5:
-    case MAP_HEADER_TURNBACK_CAVE_PILLAR_3_ROOM_6:
-        return (terrain == TERRAIN_WATER) ? 7 : 56;
-
-    // Oreburgh Mine / Gate & Ravaged Path (g006 Standard Cave, g007 Cave Water)
-    case MAP_HEADER_LAKE_VALOR_DRAINED:
-    case MAP_HEADER_OREBURGH_MINE_B1F:
-    case MAP_HEADER_OREBURGH_MINE_B2F:
-    case MAP_HEADER_OREBURGH_MINE_SIDE_TUNNEL:
-    case MAP_HEADER_OREBURGH_GATE_1F:
-    case MAP_HEADER_OREBURGH_GATE_B1F:
-    case MAP_HEADER_RAVAGED_PATH:
-        return (terrain == TERRAIN_WATER) ? 7 : 6;
-
-    // Solaceon Ruins, Ruin Maniac Cave, Celestic Cave & Rock Peak Ruins (g070 Natural Cave)
-    case MAP_HEADER_SOLACEON_RUINS_MANIAC_TUNNEL_ROOM:
-    case MAP_HEADER_SOLACEON_RUINS_ROOM_1:
-    case MAP_HEADER_SOLACEON_RUINS_ROOM_2_NORTHEAST_DEAD_END:
-    case MAP_HEADER_SOLACEON_RUINS_ROOM_1_NORTHWEST_DEAD_END:
-    case MAP_HEADER_SOLACEON_RUINS_ROOM_2:
-    case MAP_HEADER_SOLACEON_RUINS_ROOM_1_SOUTHEAST_DEAD_END:
-    case MAP_HEADER_SOLACEON_RUINS_ROOM_3:
-    case MAP_HEADER_SOLACEON_RUINS_ROOM_2_SOUTHEAST_DEAD_END:
-    case MAP_HEADER_SOLACEON_RUINS_ROOM_6_SOUTHEAST_DEAD_END:
-    case MAP_HEADER_SOLACEON_RUINS_ROOM_5_SOUTHWEST_DEAD_END:
-    case MAP_HEADER_SOLACEON_RUINS_ROOM_3_NORTHWEST_DEAD_END:
-    case MAP_HEADER_SOLACEON_RUINS_ROOM_3_SOUTHWEST_DEAD_END:
-    case MAP_HEADER_SOLACEON_RUINS_ROOM_4:
-    case MAP_HEADER_SOLACEON_RUINS_ROOM_6:
-    case MAP_HEADER_SOLACEON_RUINS_ROOM_5:
-    case MAP_HEADER_SOLACEON_RUINS_ROOM_7:
-    case MAP_HEADER_SOLACEON_RUINS_ROOM_4_SOUTHEAST_DEAD_END:
-    case MAP_HEADER_SOLACEON_RUINS_ROOM_6_NORTHWEST_DEAD_END:
-    case MAP_HEADER_SOLACEON_RUINS_ROOM_5_SOUTHEAST_DEADEND:
-    case MAP_HEADER_RUIN_MANIAC_CAVE_SHORT:
-    case MAP_HEADER_RUIN_MANIAC_CAVE_LONG:
-    case MAP_HEADER_MANIAC_TUNNEL:
-    case MAP_HEADER_CELESTIC_TOWN_CAVE:
-    case MAP_HEADER_ROUTE_228_ROCK_PEAK_RUINS:
-    case MAP_HEADER_ROCK_PEAK_RUINS:
-    case MAP_HEADER_SOLACEON_SANCTUARY:
-        return 70;
-
-    // Coastal Beaches & Sea Routes (g011 Sandy Beach, g010 Seawater when surfing)
-    case MAP_HEADER_SUNYSHORE_CITY:
-    case MAP_HEADER_CANALAVE_CITY:
-    case MAP_HEADER_ROUTE_213:
-    case MAP_HEADER_ROUTE_218:
-    case MAP_HEADER_ROUTE_219:
-    case MAP_HEADER_ROUTE_221:
-    case MAP_HEADER_ROUTE_222:
-    case MAP_HEADER_ROUTE_224:
-        return (terrain == TERRAIN_WATER) ? 10 : 11;
-    case MAP_HEADER_ROUTE_220:
-    case MAP_HEADER_ROUTE_223:
-    case MAP_HEADER_ROUTE_226:
-    case MAP_HEADER_ROUTE_230:
-    case MAP_HEADER_SEABREAK_PATH:
-        return (terrain == TERRAIN_WATER || bg == BACKGROUND_WATER) ? 10 : 11;
-    case MAP_HEADER_IRON_ISLAND:
-        return (terrain == TERRAIN_WATER) ? 10 : 8;
-
-    // Mountain / Highland Routes (g008 Mountain)
-    case MAP_HEADER_OREBURGH_CITY:
-    case MAP_HEADER_ROUTE_206:
-    case MAP_HEADER_ROUTE_207:
-    case MAP_HEADER_ROUTE_210_NORTH:
-    case MAP_HEADER_ROUTE_211_WEST:
-    case MAP_HEADER_ROUTE_211_EAST:
-    case MAP_HEADER_ROUTE_225:
-    case MAP_HEADER_FIGHT_AREA:
-    case MAP_HEADER_SURVIVAL_AREA:
-        return 8;
-    case MAP_HEADER_ROUTE_228:
-        return (terrain == TERRAIN_SAND) ? 11 : 8;
-
-    // Eastern Sinnoh Grass Routes (g067 Eastern Grass)
-    case MAP_HEADER_ROUTE_208:
-    case MAP_HEADER_ROUTE_209:
-    case MAP_HEADER_ROUTE_210_SOUTH:
-    case MAP_HEADER_ROUTE_212_NORTH:
-    case MAP_HEADER_ROUTE_214:
-    case MAP_HEADER_ROUTE_215:
-    case MAP_HEADER_ROUTE_229:
-    case MAP_HEADER_RESORT_AREA:
-    case MAP_HEADER_VALLEY_WINDWORKS_OUTSIDE:
-        return (terrain == TERRAIN_WATER) ? 9 : 67;
-
-    // Newmoon Island (g058) & Fullmoon Island (g005)
-    case MAP_HEADER_NEWMOON_ISLAND:
-    case MAP_HEADER_NEWMOON_ISLAND_FOREST:
-        return 58;
-    case MAP_HEADER_FULLMOON_ISLAND:
-    case MAP_HEADER_FULLMOON_ISLAND_FOREST:
-        return 5;
-
-    // Pal Park (g044)
-    case MAP_HEADER_PAL_PARK:
-    case MAP_HEADER_PAL_PARK_LOBBY:
-        return 44;
-
-    // Grand Underground (g047 Generic Base)
-    case MAP_HEADER_UNDERGROUND:
-        return 47;
-
-    // Trainer's School (g023 Battle Base)
-    case MAP_HEADER_TRAINERS_SCHOOL:
-        return 23;
-
-    // Wood-Floor Interiors (g015)
-    case MAP_HEADER_POKEMON_MANSION:
-    case MAP_HEADER_POKEMON_MANSION_MAIDS_ROOM:
-    case MAP_HEADER_POKEMON_MANSION_OFFICE:
-    case MAP_HEADER_CAFE:
-    case MAP_HEADER_RESTAURANT:
-    case MAP_HEADER_VILLA:
-    case MAP_HEADER_CANALAVE_LIBRARY_1F:
-    case MAP_HEADER_CANALAVE_LIBRARY_2F:
-    case MAP_HEADER_CANALAVE_LIBRARY_3F:
-    case MAP_HEADER_MINING_MUSEUM:
-    case MAP_HEADER_POKEMON_DAY_CARE:
-    case MAP_HEADER_POFFIN_HOUSE:
-    case MAP_HEADER_SUNYSHORE_MARKET:
-    case MAP_HEADER_VISTA_LIGHTHOUSE:
-    case MAP_HEADER_VISTA_LIGHTHOUSE_ELEVATOR:
-    case MAP_HEADER_RESORT_AREA_RIBBON_SYNDICATE_1F:
-    case MAP_HEADER_RESORT_AREA_RIBBON_SYNDICATE_2F:
-    case MAP_HEADER_VERITY_CASTLE_1F:
-        return 15;
-
-    // Pokemon Centers, Marts & Modern Tile Interiors (g016)
-    case MAP_HEADER_JUBILIFE_CITY_POKECENTER_1F:
-    case MAP_HEADER_JUBILIFE_CITY_POKECENTER_2F:
-    case MAP_HEADER_JUBILIFE_CITY_POKECENTER_B1F:
-    case MAP_HEADER_CANALAVE_CITY_POKECENTER_1F:
-    case MAP_HEADER_CANALAVE_CITY_POKECENTER_2F:
-    case MAP_HEADER_CANALAVE_CITY_POKECENTER_B1F:
-    case MAP_HEADER_OREBURGH_CITY_POKECENTER_1F:
-    case MAP_HEADER_OREBURGH_CITY_POKECENTER_2F:
-    case MAP_HEADER_OREBURGH_CITY_POKECENTER_B1F:
-    case MAP_HEADER_ETERNA_CITY_POKECENTER_1F:
-    case MAP_HEADER_ETERNA_CITY_POKECENTER_2F:
-    case MAP_HEADER_ETERNA_CITY_POKECENTER_B1F:
-    case MAP_HEADER_HEARTHOME_CITY_POKECENTER_1F:
-    case MAP_HEADER_HEARTHOME_CITY_POKECENTER_2F:
-    case MAP_HEADER_HEARTHOME_CITY_POKECENTER_B1F:
-    case MAP_HEADER_PASTORIA_CITY_POKECENTER_1F:
-    case MAP_HEADER_PASTORIA_CITY_POKECENTER_2F:
-    case MAP_HEADER_PASTORIA_CITY_POKECENTER_B1F:
-    case MAP_HEADER_VEILSTONE_CITY_POKECENTER_1F:
-    case MAP_HEADER_VEILSTONE_CITY_POKECENTER_2F:
-    case MAP_HEADER_VEILSTONE_CITY_POKECENTER_B1F:
-    case MAP_HEADER_SUNYSHORE_CITY_POKECENTER_1F:
-    case MAP_HEADER_SUNYSHORE_CITY_POKECENTER_2F:
-    case MAP_HEADER_SUNYSHORE_CITY_POKECENTER_B1F:
-    case MAP_HEADER_SNOWPOINT_CITY_POKECENTER_1F:
-    case MAP_HEADER_SNOWPOINT_CITY_POKECENTER_2F:
-    case MAP_HEADER_SNOWPOINT_CITY_POKECENTER_B1F:
-    case MAP_HEADER_POKEMON_LEAGUE_SOUTH_POKECENTER_1F:
-    case MAP_HEADER_POKEMON_LEAGUE_SOUTH_POKECENTER_2F:
-    case MAP_HEADER_POKEMON_LEAGUE_SOUTH_POKECENTER_B1F:
-    case MAP_HEADER_POKEMON_LEAGUE_NORTH_POKECENTER_1F:
-    case MAP_HEADER_POKEMON_LEAGUE_NORTH_POKECENTER_2F:
-    case MAP_HEADER_POKEMON_LEAGUE_NORTH_POKECENTER_B1F:
-    case MAP_HEADER_FIGHT_AREA_POKECENTER_1F:
-    case MAP_HEADER_FIGHT_AREA_POKECENTER_2F:
-    case MAP_HEADER_FIGHT_AREA_POKECENTER_B1F:
-    case MAP_HEADER_SANDGEM_TOWN_POKECENTER_1F:
-    case MAP_HEADER_SANDGEM_TOWN_POKECENTER_2F:
-    case MAP_HEADER_SANDGEM_TOWN_POKECENTER_B1F:
-    case MAP_HEADER_FLOAROMA_TOWN_POKECENTER_1F:
-    case MAP_HEADER_FLOAROMA_TOWN_POKECENTER_2F:
-    case MAP_HEADER_FLOAROMA_TOWN_POKECENTER_B1F:
-    case MAP_HEADER_SOLACEON_TOWN_POKECENTER_1F:
-    case MAP_HEADER_SOLACEON_TOWN_POKECENTER_2F:
-    case MAP_HEADER_SOLACEON_TOWN_POKECENTER_B1F:
-    case MAP_HEADER_CELESTIC_TOWN_POKECENTER_1F:
-    case MAP_HEADER_CELESTIC_TOWN_POKECENTER_2F:
-    case MAP_HEADER_CELESTIC_TOWN_POKECENTER_B1F:
-    case MAP_HEADER_SURVIVAL_AREA_POKECENTER_1F:
-    case MAP_HEADER_SURVIVAL_AREA_POKECENTER_2F:
-    case MAP_HEADER_SURVIVAL_AREA_POKECENTER_B1F:
-    case MAP_HEADER_RESORT_AREA_POKECENTER_1F:
-    case MAP_HEADER_RESORT_AREA_POKECENTER_2F:
-    case MAP_HEADER_RESORT_AREA_POKECENTER_B1F:
-    case MAP_HEADER_POKETCH_CO_1F:
-    case MAP_HEADER_POKETCH_CO_2F:
-    case MAP_HEADER_POKETCH_CO_3F:
-    case MAP_HEADER_JUBILIFE_TV_1F:
-    case MAP_HEADER_JUBILIFE_TV_2F:
-    case MAP_HEADER_JUBILIFE_TV_3F:
-    case MAP_HEADER_JUBILIFE_TV_4F:
-    case MAP_HEADER_VEILSTONE_STORE_1F:
-    case MAP_HEADER_VEILSTONE_STORE_2F:
-    case MAP_HEADER_VEILSTONE_STORE_3F:
-    case MAP_HEADER_VEILSTONE_STORE_4F:
-    case MAP_HEADER_VEILSTONE_STORE_5F:
-    case MAP_HEADER_VEILSTONE_STORE_B1F:
-    case MAP_HEADER_GLOBAL_TERMINAL_1F:
-    case MAP_HEADER_GLOBAL_TERMINAL_2F:
-    case MAP_HEADER_GLOBAL_TERMINAL_3F:
-    case MAP_HEADER_GAME_CORNER:
-    case MAP_HEADER_CONTEST_HALL_LOBBY:
-    case MAP_HEADER_POKEMON_LEAGUE_HALL_OF_FAME:
-        return 16;
-
-    default:
-        break;
-    }
-
-    // Terrain & background fallbacks for all remaining Sinnoh interiors, caves, beaches, snow & water
-    if (terrain == TERRAIN_WATER) {
-        if (bg == BACKGROUND_CAVE_1 || bg == BACKGROUND_CAVE_2 || bg == BACKGROUND_CAVE_3) {
-            return 7;
-        }
-        return 9;
-    }
-    if (terrain == TERRAIN_SAND) {
-        return 11;
-    }
-    if (terrain == TERRAIN_GREAT_MARSH) {
-        return 20;
-    }
-    if (terrain == TERRAIN_SNOW || terrain == TERRAIN_ICE) {
-        return 17;
-    }
-
-    switch (bg) {
-    case BACKGROUND_WATER:
-        return 9;
-    case BACKGROUND_MOUNTAIN:
-        return 8;
-    case BACKGROUND_SNOW:
-        return 17;
-    case BACKGROUND_INDOORS_1:
-        return 15;
-    case BACKGROUND_INDOORS_2:
-    case BACKGROUND_INDOORS_3:
-        return 16;
-    case BACKGROUND_CAVE_1:
-        return 6;
-    case BACKGROUND_CAVE_2:
-        return 56;
-    case BACKGROUND_CAVE_3:
-        return 70;
-    default:
-        return 0;
-    }
-}
-
 static void SubmitBdspFrame(void)
 {
     BattleSystem *battleSys = sBattleStage.battleSys;
-    BattleContext *battleCtx;
     StageArena *arena = sBattleStage.arena;
     SIM_Battle3DFrame frame;
     float alpha;
     float timeSec;
-    u32 frameNum;
     float yawDeg = 0.0f;
     float pitchDeg = 0.0f;
     float distScale = 1.0f;
@@ -2800,13 +1832,6 @@ static void SubmitBdspFrame(void)
     float baseTarget[3] = { 0.5f, 1.35f, -1.8f };
     float baseFov = 36.0f;
     BOOL heightSizing = BattleStageSprites_IsHeightSizingEnabled();
-    BOOL modelsEnabled = SIM_Battle3D_ModelsEnabled();
-    BOOL slotHas3d[SIM_BATTLE3D_MAX_BATTLERS];
-    BOOL slotRenderReady[SIM_BATTLE3D_MAX_BATTLERS];
-    int slotSpecies[SIM_BATTLE3D_MAX_BATTLERS];
-    int slotForm[SIM_BATTLE3D_MAX_BATTLERS];
-    int slotShiny[SIM_BATTLE3D_MAX_BATTLERS];
-    BOOL any3dModel = FALSE;
     float off[3];
     float target[3];
     float eye[3];
@@ -2816,17 +1841,12 @@ static void SubmitBdspFrame(void)
     int i;
 
     if (battleSys == NULL || arena == NULL) {
-        sBattleStage.any3dModelReady = FALSE;
         SIM_Battle3D_Reset();
         return;
     }
 
     alpha = (float)sBattleStage.fadePos / (float)STAGE_FADE_STEPS;
     if (alpha <= 0.0f) {
-        BattleBdspTrainer_Prefetch(battleSys);
-        BattleBdspVfx_DiscardPending();
-        sBdspPendingSeqAttack.pending = FALSE;
-        sBattleStage.any3dModelReady = FALSE;
         SIM_Battle3D_Reset();
         return;
     }
@@ -2834,90 +1854,8 @@ static void SubmitBdspFrame(void)
         alpha = 1.0f;
     }
 
-    battleCtx = BattleSystem_GetBattleContext(battleSys);
-    monSpriteMan = BattleSystem_GetPokemonSpriteManager(battleSys);
-    maxBattlers = BattleSystem_GetMaxBattlers(battleSys);
-    if (maxBattlers > SIM_BATTLE3D_MAX_BATTLERS) {
-        maxBattlers = SIM_BATTLE3D_MAX_BATTLERS;
-    }
-
-    for (i = 0; i < SIM_BATTLE3D_MAX_BATTLERS; i++) {
-        slotHas3d[i] = FALSE;
-        slotRenderReady[i] = FALSE;
-        slotSpecies[i] = 0;
-        slotForm[i] = 0;
-        slotShiny[i] = 0;
-    }
-
-    for (i = 0; i < maxBattlers; i++) {
-        const PokemonSprite *spr = (monSpriteMan != NULL && i < MAX_MON_SPRITES) ? &monSpriteMan->sprites[i] : NULL;
-        BdspBattlerAnim *anim = &sBdspAnim[i];
-        int curPartySlot = -1;
-        BOOL slotChanged;
-
-        if (battleCtx != NULL) {
-            slotSpecies[i] = battleCtx->battleMons[i].species;
-            slotForm[i] = battleCtx->battleMons[i].formNum;
-            slotShiny[i] = battleCtx->battleMons[i].isShiny;
-            curPartySlot = (int)battleCtx->selectedPartySlot[i];
-        }
-
-        // Opus B7: Reset per-battler anim & probe state on species/form/shiny OR
-        // selectedPartySlot change (handles same-species replacement during FAINT).
-        slotChanged = (slotSpecies[i] != anim->species
-            || slotForm[i] != anim->form
-            || slotShiny[i] != anim->isShiny
-            || (battleCtx != NULL && anim->partySlot >= 0 && curPartySlot != anim->partySlot));
-        if (slotChanged) {
-            int prevNonce = anim->animNonce;
-            int prevSpecies = anim->species;
-            memset(anim, 0, sizeof(*anim));
-            anim->species = slotSpecies[i];
-            anim->form = slotForm[i];
-            anim->isShiny = slotShiny[i];
-            anim->partySlot = (slotSpecies[i] > 0 && battleCtx != NULL) ? curPartySlot : -1;
-            anim->animState = SIM_BATTLE3D_ANIM_IDLE;
-            anim->animNonce = prevNonce;
-            if (prevSpecies > 0 && slotSpecies[i] != prevSpecies) {
-                BattleBdspSeq_Reset();
-            }
-        } else if (slotSpecies[i] > 0 && battleCtx != NULL && anim->partySlot < 0) {
-            anim->partySlot = curPartySlot;
-        }
-
-        if (!modelsEnabled) {
-            anim->has3dCached = FALSE;
-            anim->has3dModel = FALSE;
-            anim->renderReady = FALSE;
-            anim->hasBbox = FALSE;
-        } else if (slotSpecies[i] > 0 && !BdspIsSubstituteDoll(spr)) {
-            // Opus P10 / B3: Cache per-slot model existence and refresh renderReady
-            // only until GPU-ready; HasModelLoaded triggers async load.
-            if (!anim->has3dCached) {
-                anim->has3dModel = SIM_Battle3D_HasModelLoaded(slotSpecies[i], slotForm[i], slotShiny[i]);
-                anim->has3dCached = TRUE;
-                anim->renderReady = FALSE;
-                anim->hasBbox = FALSE;
-            }
-            if (anim->has3dModel) {
-                anim->renderReady = SIM_Battle3D_IsModelRenderReady(slotSpecies[i], slotForm[i], slotShiny[i]);
-                if (!anim->renderReady) {
-                    // Re-check terminal failure so failed loads stop holding close 3D framing.
-                    anim->has3dModel = SIM_Battle3D_HasModelLoaded(slotSpecies[i], slotForm[i], slotShiny[i]);
-                }
-            }
-            slotHas3d[i] = anim->has3dModel;
-            slotRenderReady[i] = anim->renderReady;
-            if (slotRenderReady[i]) {
-                any3dModel = TRUE;
-            }
-        }
-    }
-
-    sBattleStage.any3dModelReady = any3dModel;
     memset(&frame, 0, sizeof(frame));
-    frameNum = arena->frame;
-    timeSec = (float)frameNum / 60.0f;
+    timeSec = (float)arena->frame / 60.0f;
     arena->frame++;
 
     br = sBattleStage.brightness;
@@ -2926,17 +1864,15 @@ static void SubmitBdspFrame(void)
     }
 
     frame.active = 1;
-    frame.modelsEnabled = modelsEnabled ? 1 : 0;
     frame.moveAnimActive = sBattleStage.inMoveAnim ? 1 : 0;
     frame.biome = SIM_Battle3D_BiomeFromBackground((int)BattleSystem_GetBackground(battleSys));
-    frame.arenaId = modelsEnabled ? ResolveBdspArenaId(battleSys) : 0;
     frame.timeOfDay = BdspTimeOfDay(battleSys);
     frame.weather = BdspWeather(battleSys);
     frame.alpha = alpha;
     frame.timeSec = timeSec;
     frame.brightness = (float)br / 16.0f;
 
-    if (heightSizing || any3dModel) {
+    if (heightSizing) {
         baseEye[0] = -3.6f;
         baseEye[1] = 2.55f;
         baseEye[2] = 8.8f;
@@ -3051,123 +1987,60 @@ static void SubmitBdspFrame(void)
     }
     frame.camAspect = 16.0f / 9.0f;
 
+    monSpriteMan = BattleSystem_GetPokemonSpriteManager(battleSys);
+    maxBattlers = BattleSystem_GetMaxBattlers(battleSys);
+    if (maxBattlers > SIM_BATTLE3D_MAX_BATTLERS) {
+        maxBattlers = SIM_BATTLE3D_MAX_BATTLERS;
+    }
+
     for (i = 0; i < maxBattlers; i++) {
         int btype = BattleSystem_GetBattlerType(battleSys, i);
         SIM_Battle3DBattler *dst = &frame.battlers[i];
-        BdspBattlerAnim *anim = &sBdspAnim[i];
-        BOOL has3d = slotHas3d[i];
-        BOOL renderReady = slotRenderReady[i];
-        BOOL use3dCoords = any3dModel;
-        BOOL isSolo = (btype == BATTLER_TYPE_SOLO_PLAYER || btype == BATTLER_TYPE_SOLO_ENEMY);
-        float baseScale = isSolo ? 1.40f : 1.25f;
-        int species = slotSpecies[i];
-        int form = slotForm[i];
-        int isShiny = slotShiny[i];
         float wx = 0.0f;
         float wz = 0.0f;
-        float oppX = 0.0f;
-        float oppZ = 0.0f;
         float radius = 0.9f;
-        float modelScale = 1.0f;
-        float battlerYawDeg;
         int isPlayer = 0;
         int homeX = 128;
 
-        // Opus B10: Whenever any slot uses a 3D model under the close 3D camera,
-        // keep ALL slots (including Substitute dolls and 2D fallbacks) on 3D coords.
         switch (btype) {
         case BATTLER_TYPE_SOLO_PLAYER:
-            if (use3dCoords) {
-                wx = -2.15f;
-                wz = 2.25f;
-                oppX = 2.35f;
-                oppZ = -2.15f;
-            } else {
-                wx = -2.95f;
-                wz = 1.35f;
-                oppX = 6.95f;
-                oppZ = -7.80f;
-            }
+            wx = -2.95f;
+            wz = 1.35f;
             radius = 1.25f;
             isPlayer = 1;
             homeX = 64;
             break;
         case BATTLER_TYPE_SOLO_ENEMY:
-            if (use3dCoords) {
-                wx = 2.35f;
-                wz = -2.15f;
-                oppX = -2.15f;
-                oppZ = 2.25f;
-            } else {
-                wx = 6.95f;
-                wz = -7.80f;
-                oppX = -2.95f;
-                oppZ = 1.35f;
-            }
+            wx = 6.95f;
+            wz = -7.80f;
             radius = 1.45f;
             isPlayer = 0;
             homeX = 192;
             break;
         case BATTLER_TYPE_PLAYER_SIDE_SLOT_1:
-            if (use3dCoords) {
-                wx = -2.85f;
-                wz = 1.15f;
-                oppX = 1.675f;
-                oppZ = -1.35f;
-            } else {
-                wx = -3.35f;
-                wz = 0.70f;
-                oppX = 8.825f;
-                oppZ = -9.55f;
-            }
+            wx = -3.35f;
+            wz = 0.70f;
             radius = 1.15f;
             isPlayer = 1;
             homeX = 40;
             break;
         case BATTLER_TYPE_PLAYER_SIDE_SLOT_2:
-            if (use3dCoords) {
-                wx = -0.35f;
-                wz = 2.65f;
-                oppX = 1.675f;
-                oppZ = -1.35f;
-            } else {
-                wx = -2.25f;
-                wz = 1.90f;
-                oppX = 8.825f;
-                oppZ = -9.55f;
-            }
+            wx = -2.25f;
+            wz = 1.90f;
             radius = 1.15f;
             isPlayer = 1;
             homeX = 80;
             break;
         case BATTLER_TYPE_ENEMY_SIDE_SLOT_1:
-            if (use3dCoords) {
-                wx = 0.30f;
-                wz = -1.75f;
-                oppX = -1.60f;
-                oppZ = 1.90f;
-            } else {
-                wx = 9.90f;
-                wz = -7.75f;
-                oppX = -2.80f;
-                oppZ = 1.30f;
-            }
+            wx = 9.90f;
+            wz = -7.75f;
             radius = 1.35f;
             isPlayer = 0;
             homeX = 216;
             break;
         case BATTLER_TYPE_ENEMY_SIDE_SLOT_2:
-            if (use3dCoords) {
-                wx = 3.05f;
-                wz = -0.95f;
-                oppX = -1.60f;
-                oppZ = 1.90f;
-            } else {
-                wx = 7.75f;
-                wz = -11.35f;
-                oppX = -2.80f;
-                oppZ = 1.30f;
-            }
+            wx = 7.75f;
+            wz = -11.35f;
             radius = 1.35f;
             isPlayer = 0;
             homeX = 176;
@@ -3176,19 +2049,6 @@ static void SubmitBdspFrame(void)
             continue;
         }
 
-        // Opus B3: Normalize 3D Pokemon modelScale from cached model bounding box.
-        if (has3d) {
-            if (!anim->hasBbox) {
-                anim->hasBbox = SIM_Battle3D_GetModelBBox(species, form, isShiny, anim->bboxMin, anim->bboxMax);
-            }
-            modelScale = anim->hasBbox
-                ? BdspNormalizeModelScaleFromBBox(anim->bboxMin, anim->bboxMax, isSolo, baseScale)
-                : baseScale;
-        }
-
-        // Right-handed Y-up (+Z forward): yaw = atan2(dx, dz) turns +Z toward opponent
-        battlerYawDeg = atan2f(oppX - wx, oppZ - wz) * (180.0f / 3.14159265f);
-
         dst->isPlayer = isPlayer;
         dst->worldX = wx;
         dst->worldY = 0.0f;
@@ -3196,171 +2056,48 @@ static void SubmitBdspFrame(void)
         dst->shadowRadius = radius;
         dst->alpha = 0.0f;
         dst->visible = 0;
-        dst->species = species;
-        dst->form = SIM_Battle3D_NormalizeForm(species, form);
-        dst->isShiny = isShiny;
-        dst->yawDeg = battlerYawDeg;
-        dst->modelScale = modelScale;
-        dst->use3dModel = has3d ? 1 : 0;
 
         if (monSpriteMan != NULL && i < MAX_MON_SPRITES) {
             const PokemonSprite *spr = &monSpriteMan->sprites[i];
             const PokemonSpriteTransforms *tr = &spr->transforms;
-            if (!spr->active) {
-                anim->wasActive = FALSE;
-                anim->wasHidden = TRUE;
-                if (renderReady && anim->animState == SIM_BATTLE3D_ANIM_FAINT && species > 0) {
-                    float clipDur = SIM_Battle3D_GetModelClipDuration(species, form, isShiny, SIM_BATTLE3D_ANIM_FAINT);
-                    float faintTotal = (clipDur > 0.05f ? clipDur : (BDSP_ANIM_FAINT_HOLD - 0.35f)) + 0.35f;
-                    if (anim->animTime < faintTotal) {
-                        float fadeStart = faintTotal - 0.35f;
-                        float fadeAlpha = (anim->animTime > fadeStart)
-                            ? (1.0f - (anim->animTime - fadeStart) / 0.35f)
-                            : 1.0f;
-                        if (fadeAlpha < 0.0f) {
-                            fadeAlpha = 0.0f;
-                        }
-                        dst->visible = 1;
-                        dst->worldX = wx;
-                        dst->worldY = 0.0f;
-                        dst->worldZ = wz;
-                        dst->alpha = fadeAlpha;
-                    } else {
-                        anim->wasVisible = FALSE;
-                        anim->hitFlickering = FALSE;
-                        anim->animState = SIM_BATTLE3D_ANIM_IDLE;
-                        anim->animTime = 0.0f;
-                        anim->animDuration = 0.0f;
-                    }
-                } else {
-                    anim->wasVisible = FALSE;
-                    anim->hitFlickering = FALSE;
-                    if (anim->animState == SIM_BATTLE3D_ANIM_FAINT) {
-                        anim->animState = SIM_BATTLE3D_ANIM_IDLE;
-                        anim->animTime = 0.0f;
-                        anim->animDuration = 0.0f;
-                    }
+            if (spr->active && !tr->hide && !tr->hide2 && tr->alpha > 0) {
+                int dxPx = (tr->xCenter + tr->xOffset) - homeX;
+                int sc = tr->scaleX < 0 ? -tr->scaleX : tr->scaleX;
+                float elev = spr->shadow.height > 0 ? (float)spr->shadow.height * 0.04f : 0.0f;
+
+                if (dxPx < -96) {
+                    dxPx = -96;
+                } else if (dxPx > 96) {
+                    dxPx = 96;
                 }
-            } else {
-                BOOL hidden = (tr->hide && !(renderReady && anim->hitFlickering)) || tr->hide2 || tr->alpha <= 0;
-                if (hidden) {
-                    anim->wasActive = TRUE;
-                    anim->wasHidden = TRUE;
-                    if (renderReady && anim->animState == SIM_BATTLE3D_ANIM_FAINT && species > 0) {
-                        float clipDur = SIM_Battle3D_GetModelClipDuration(species, form, isShiny, SIM_BATTLE3D_ANIM_FAINT);
-                        float faintTotal = (clipDur > 0.05f ? clipDur : (BDSP_ANIM_FAINT_HOLD - 0.35f)) + 0.35f;
-                        if (anim->animTime < faintTotal) {
-                            float fadeStart = faintTotal - 0.35f;
-                            float fadeAlpha = (anim->animTime > fadeStart)
-                                ? (1.0f - (anim->animTime - fadeStart) / 0.35f)
-                                : 1.0f;
-                            if (fadeAlpha < 0.0f) {
-                                fadeAlpha = 0.0f;
-                            }
-                            dst->visible = 1;
-                            dst->worldX = wx;
-                            dst->worldY = 0.0f;
-                            dst->worldZ = wz;
-                            dst->alpha = fadeAlpha;
-                        } else {
-                            anim->wasVisible = FALSE;
-                            anim->hitFlickering = FALSE;
-                            anim->animState = SIM_BATTLE3D_ANIM_IDLE;
-                            anim->animTime = 0.0f;
-                            anim->animDuration = 0.0f;
-                        }
-                    }
-                } else {
-                    int dxPx = (tr->xCenter + tr->xOffset) - homeX;
-                    int sc = tr->scaleX < 0 ? -tr->scaleX : tr->scaleX;
-                    float elev = spr->shadow.height > 0 ? (float)spr->shadow.height * 0.04f : 0.0f;
 
-                    // Opus B7: Coming back from !active or hidden into visible while still
-                    // in FAINT means a same-species replacement arrived — reset FAINT cleanly.
-                    if (anim->animState == SIM_BATTLE3D_ANIM_FAINT && (!anim->wasActive || anim->wasHidden)) {
-                        anim->wasVisible = FALSE;
-                        anim->hitFlickering = FALSE;
-                        anim->animState = SIM_BATTLE3D_ANIM_IDLE;
-                        anim->animTime = 0.0f;
-                        anim->animDuration = 0.0f;
-                    }
-                    anim->wasActive = TRUE;
-                    anim->wasHidden = FALSE;
+                dst->visible = 1;
+                dst->worldX = wx + (float)dxPx * 0.032f;
+                dst->worldY = elev;
+                dst->worldZ = wz;
+                dst->alpha = (float)tr->alpha / 31.0f;
 
-                    if (dxPx < -96) {
-                        dxPx = -96;
-                    } else if (dxPx > 96) {
-                        dxPx = 96;
+                if (heightSizing) {
+                    float spScale = BattleStageSprites_GetSpeciesScale(i);
+                    float refBase = isPlayer ? 1.0f : 0.45f;
+                    float ratio = spScale / refBase;
+                    if (ratio < 0.65f) {
+                        ratio = 0.65f;
+                    } else if (ratio > 2.2f) {
+                        ratio = 2.2f;
                     }
+                    dst->shadowRadius *= ratio;
+                }
 
-                    dst->visible = 1;
-                    dst->worldX = wx + (float)dxPx * 0.032f;
-                    dst->worldY = elev;
-                    dst->worldZ = wz;
-                    dst->alpha = (float)tr->alpha / 31.0f;
-
-                    if (!anim->wasVisible && species > 0) {
-                        anim->wasVisible = TRUE;
+                if (sc < MON_AFFINE_SCALE(1)) {
+                    float sf = (float)sc / (float)MON_AFFINE_SCALE(1);
+                    if (sf < 0.0f) {
+                        sf = 0.0f;
                     }
-
-                    if (heightSizing && !renderReady) {
-                        float spScale = BattleStageSprites_GetSpeciesScale(i);
-                        float refBase = isPlayer ? 1.0f : 0.45f;
-                        float ratio = spScale / refBase;
-                        if (ratio < 0.65f) {
-                            ratio = 0.65f;
-                        } else if (ratio > 2.2f) {
-                            ratio = 2.2f;
-                        }
-                        dst->shadowRadius *= ratio;
-                    }
-
-                    if (sc < MON_AFFINE_SCALE(1)) {
-                        float sf = (float)sc / (float)MON_AFFINE_SCALE(1);
-                        if (sf < 0.0f) {
-                            sf = 0.0f;
-                        }
-                        if (has3d) {
-                            dst->modelScale = modelScale * sf;
-                        }
-                        dst->shadowRadius = radius * sf;
-                    }
+                    dst->shadowRadius = radius * sf;
                 }
             }
         }
-
-        // Deterministic frame-stepped (1/60s per frame) animation timer
-        if (anim->wasVisible) {
-            if (anim->justTriggered) {
-                anim->justTriggered = FALSE;
-            } else {
-                anim->animTime += BDSP_ANIM_DT;
-                if (anim->animState != SIM_BATTLE3D_ANIM_IDLE && anim->animState != SIM_BATTLE3D_ANIM_FAINT) {
-                    float clipDur = has3d
-                        ? SIM_Battle3D_GetModelClipDuration(species, form, isShiny, anim->animState)
-                        : 0.0f;
-                    float effDur = (clipDur > 0.05f)
-                        ? (clipDur + BDSP_ANIM_BLEND_DUR + 0.05f)
-                        : anim->animDuration;
-                    if (effDur > 0.0f && anim->animTime >= effDur) {
-                        // Match the renderer's post-blend idle phase so IDLE resumes with zero snap.
-                        float resumeIdleT = (clipDur > 0.05f && anim->animTime > clipDur)
-                            ? (anim->animTime - clipDur)
-                            : 0.0f;
-                        anim->animState = SIM_BATTLE3D_ANIM_IDLE;
-                        anim->animTime = resumeIdleT;
-                        anim->animDuration = 0.0f;
-                        anim->animNonce++;
-                    }
-                } else if (anim->animState == SIM_BATTLE3D_ANIM_IDLE && anim->animTime >= 3600.0f) {
-                    anim->animTime -= 3600.0f;
-                }
-            }
-        }
-
-        dst->animState = anim->animState;
-        dst->animTime = anim->animTime;
-        dst->animNonce = anim->animNonce;
     }
 
     if (SIM_Battle3D_Gen5Enabled()) {
@@ -3391,7 +2128,7 @@ static void SubmitBdspFrame(void)
                     }
                 }
                 const PokemonSprite *spr = &monSpriteMan->sprites[sprIdx];
-                if (!spr->active || BdspIsSubstituteDoll(spr)) {
+                if (!spr->active || Gen5IsSubstituteDoll(spr)) {
                     if (sGen5SlotReady[bi]) {
                         sGen5SlotReady[bi] = FALSE;
                         sGen5LastHash[bi] = 0;
@@ -3539,20 +2276,6 @@ static void SubmitBdspFrame(void)
             }
         }
 
-        SIM_Battle3D_SubmitFrame(&frame);
-        return;
-    }
-
-    if (sBdspPendingSeqAttack.pending) {
-        sBdspPendingSeqAttack.pending = FALSE;
-        BattleBdspSeq_StartMove(battleSys, sBdspPendingSeqAttack.move,
-                                sBdspPendingSeqAttack.attacker, sBdspPendingSeqAttack.defender, &frame);
-    }
-    BattleBdspSeq_Update(battleSys, &frame, BDSP_ANIM_DT);
-    BattleBdspCapture_Update(battleSys, &frame);
-    BattleBdspCam_Update(battleSys, &frame);
-    BattleBdspTrainer_Update(battleSys, &frame);
-    BattleBdspVfx_Update(battleSys, &frame);
-    BdspDumpFrame(frameNum, &frame, battleSys, maxBattlers);
+        }
     SIM_Battle3D_SubmitFrame(&frame);
 }

@@ -1,4 +1,4 @@
-#include "battle/battle_bdsp_dialogue.h"
+#include "battle/battle_gen5_dialogue.h"
 
 #include <nitro.h>
 #include <string.h>
@@ -6,7 +6,6 @@
 #include "constants/charcode.h"
 #include "constants/graphics.h"
 
-#include "battle/battle_bdsp_overlay.h"
 #include "battle/battle_hud.h"
 #include "battle_anim/battle_anim_system.h"
 #include "port/hirestext.h"
@@ -55,18 +54,18 @@ typedef struct BdspDialogueState {
 
 static BdspDialogueState sDlg;
 
-BOOL BattleBdspDialogue_IsActive(void)
+BOOL BattleGen5Dialogue_IsActive(void)
 {
 #ifdef SDK_PORT
-    return ((SIM_Battle3D_ModelsEnabled() || SIM_Battle3D_Gen5Enabled()) && BattleHud_IsHdMode()) ? TRUE : FALSE;
+    return (SIM_Battle3D_Gen5Enabled() && BattleHud_IsHdMode()) ? TRUE : FALSE;
 #else
     return FALSE;
 #endif
 }
 
-BOOL BattleBdspDialogue_ShouldSuppressWindow(const Window *window)
+BOOL BattleGen5Dialogue_ShouldSuppressWindow(const Window *window)
 {
-    if (!BattleBdspDialogue_IsActive() || sDlg.suspended || sDlg.fallbackToLegacy) {
+    if (!BattleGen5Dialogue_IsActive() || sDlg.suspended || sDlg.fallbackToLegacy) {
         return FALSE;
     }
     if (window == NULL || window->bgConfig == NULL || sDlg.activeMsgWindow == NULL) {
@@ -607,13 +606,13 @@ static BOOL IsWindowBitmapCleared(const Window *win)
     return TRUE;
 }
 
-void BattleBdspDialogue_Reset(void)
+void BattleGen5Dialogue_Reset(void)
 {
     memset(&sDlg, 0, sizeof(sDlg));
     sDlg.printerId = MAX_TEXT_PRINTERS;
 }
 
-void BattleBdspDialogue_Suspend(void)
+void BattleGen5Dialogue_Suspend(void)
 {
     sDlg.suspended = TRUE;
     sDlg.hasMessage = FALSE;
@@ -625,7 +624,7 @@ void BattleBdspDialogue_Suspend(void)
     sDlg.alpha = 0.0f;
 }
 
-void BattleBdspDialogue_Resume(void)
+void BattleGen5Dialogue_Resume(void)
 {
     sDlg.suspended = FALSE;
     sDlg.hasMessage = FALSE;
@@ -636,14 +635,14 @@ void BattleBdspDialogue_Resume(void)
     sDlg.alpha = 0.0f;
 }
 
-void BattleBdspDialogue_OnMessagePrint(BattleSystem *battleSys, const String *msg, u8 printerId, int textSpeed)
+void BattleGen5Dialogue_OnMessagePrint(BattleSystem *battleSys, const String *msg, u8 printerId, int textSpeed)
 {
     BdspDialoguePage parsed[BDSP_DLG_MAX_PAGES];
     Window *textWindow;
     int numPages;
     BOOL wasVisible;
 
-    if (!BattleBdspDialogue_IsActive() || sDlg.suspended) {
+    if (!BattleGen5Dialogue_IsActive() || sDlg.suspended) {
         return;
     }
 
@@ -711,7 +710,7 @@ void BattleBdspDialogue_OnMessagePrint(BattleSystem *battleSys, const String *ms
     }
 }
 
-void BattleBdspDialogue_FillFrame(BattleSystem *battleSys, SIM_HudHD_Frame *frame)
+void BattleGen5Dialogue_FillFrame(BattleSystem *battleSys, SIM_HudHD_Frame *frame)
 {
     Window *msgWin;
     BOOL overlayOpen;
@@ -724,7 +723,7 @@ void BattleBdspDialogue_FillFrame(BattleSystem *battleSys, SIM_HudHD_Frame *fram
         return;
     }
 
-    if (!BattleBdspDialogue_IsActive() || sDlg.suspended) {
+    if (!BattleGen5Dialogue_IsActive() || sDlg.suspended) {
         frame->dialogue.visible = 0;
         return;
     }
@@ -748,7 +747,7 @@ void BattleBdspDialogue_FillFrame(BattleSystem *battleSys, SIM_HudHD_Frame *fram
     SuppressBattleMsgWindowRect(battleSys);
 
     // Hide cleanly when Bag/Party/Summary overlays are active.
-    overlayOpen = BattleBdspOverlay_IsActive() || (frame->overlay.kind != SIM_HUDHD_OVERLAY_NONE);
+    overlayOpen = FALSE;
     if (overlayOpen) {
         frame->dialogue.visible = 0;
         return;
@@ -769,7 +768,7 @@ void BattleBdspDialogue_FillFrame(BattleSystem *battleSys, SIM_HudHD_Frame *fram
     }
     menuOpen = (frame->numMoves > 0)
         || (frame->numButtons > 0 && !isYesNoMenu)
-        || (frame->infoCard.visible != 0);
+        ;
 
     if (menuOpen) {
         sDlg.hasMessage = FALSE;
@@ -866,7 +865,6 @@ void BattleBdspDialogue_FillFrame(BattleSystem *battleSys, SIM_HudHD_Frame *fram
         memcpy(frame->dialogue.text, pg->text, byteLen);
         frame->dialogue.text[byteLen] = '\0';
         frame->dialogue.waitArrow = waitArrow;
-        frame->dialogue.alpha = sDlg.alpha;
 
         // Lift bottom-left player HP cards cleanly above the wide dialogue bar
         // (y=150..184) so HP drains remain readable with zero overlap.

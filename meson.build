@@ -74,9 +74,6 @@ pokeplatinum_args = [
 # defined in dev and asan, absent in release. GF_ASSERT still evaluates its
 # expression in release because game code relies on assertion side effects.
 build_variant = get_option('build_variant')
-if get_option('battle_mode') == 'gen5'
-    add_project_arguments('-DDEFAULT_BATTLE_MODE_GEN5=1', language: ['c', 'cpp'])
-endif
 if build_variant != 'release'
     pokeplatinum_args += '-DPM_KEEP_ASSERTS'
 endif

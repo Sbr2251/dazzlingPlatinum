@@ -18,11 +18,8 @@
 // rect (the main engine cannot draw outside 256x192; the wide margin is
 // 3D-only in the composite) and the bottom panel is suppressed.
 
+#include "battle/battle_gen5_dialogue.h"
 #include "battle/battle_hud.h"
-#include "battle/battle_stage.h"
-#include "battle/battle_bdsp_dialogue.h"
-#include "battle/battle_bdsp_overlay.h"
-#include "battle/battle_bdsp_seq.h"
 
 #include <nitro.h>
 #include <stdio.h>
@@ -33,13 +30,10 @@
 #include <simulator/sim_headless.h>
 #endif
 
-#include "constants/battle/battle_controller.h"
-#include "constants/battle/battle_script.h"
 #include "constants/battle/condition.h"
 #include "constants/battle/moves.h"
 #include "constants/charcode.h"
 #include "constants/graphics.h"
-#include "constants/items.h"
 #include "generated/pokemon_types.h"
 
 #include "battle/battle_context.h"
@@ -47,13 +41,11 @@
 #include "battle/battle_lib.h"
 #include "battle/battle_system.h"
 #include "battle/healthbox.h"
-#include "battle_anim/battle_anim_system.h"
 #include "port/sim_battle3d.h"
 #include "port/sim_config_prj.h"
 #include "port/sim_hud_hd.h"
 #include "port/sim_wide.h"
 
-#include "bag.h"
 #include "bg_window.h"
 #include "message.h"
 #include "message_util.h"
@@ -62,7 +54,6 @@
 #include "party.h"
 #include "pokemon.h"
 #include "render_window.h"
-#include "sound_playback.h"
 #include "string_gf.h"
 #include "string_template.h"
 #include "system.h"
@@ -183,57 +174,23 @@ typedef struct BattleHudState {
     BattleSubscreen *activeSubscreen;
     u32 lastDumpHash;
     BOOL hasDumped;
-    int infoCardMode; // 0 = closed, 1 = move detail, 2 = battle status
-    int infoCardMenu; // activeMenuConfigIndex when infoCardMode opened
-    BOOL lastConfirmWasKey;
-    u16 cachedMoveInfoId;
-    char cachedMoveName[SIM_HUDHD_NAME_LEN];
-    char cachedMoveTypeName[24];
-    char cachedMoveDesc[160];
-    BOOL preAnimCardVisible[SIM_HUDHD_MAX_CARDS];
-    int lastMoveDefender;
-    int postMoveHoldFrames;
 } BattleHudState;
 
 static BattleHudState sHud;
 
-static BOOL sHudEnvCacheValid = FALSE;
-static int sHudEnvEnabledOverride = -1; // -1=unset, 0=off, 1=on
-static int sHudEnvHeadless = 0;
-static int sHudEnvHdOverride = -1; // -1=unset, 0=off, 1=on
-
-static void RefreshHudEnvCache(void)
-{
-    const char *env = getenv("SIM_FX_BATTLEHUD");
-    const char *headless = getenv("SIM_HEADLESS");
-    const char *hd = getenv("SIM_FX_HUDHD");
-
-    if (env != NULL && env[0] != '\0') {
-        sHudEnvEnabledOverride = (env[0] != '0') ? 1 : 0;
-    } else {
-        sHudEnvEnabledOverride = -1;
-    }
-
-    sHudEnvHeadless = (headless != NULL && headless[0] != '\0' && headless[0] != '0') ? 1 : 0;
-
-    if (hd != NULL && hd[0] != '\0') {
-        sHudEnvHdOverride = (hd[0] != '0') ? 1 : 0;
-    } else {
-        sHudEnvHdOverride = -1;
-    }
-
-    sHudEnvCacheValid = TRUE;
-}
-
 BOOL BattleHud_IsEnabled(void)
 {
-    if (!sHudEnvCacheValid) {
-        RefreshHudEnvCache();
+    static int sHeadless = -1;
+    const char *env = getenv("SIM_FX_BATTLEHUD");
+
+    if (env != NULL && env[0] != '\0') {
+        return env[0] != '0' ? TRUE : FALSE;
     }
-    if (sHudEnvEnabledOverride >= 0) {
-        return sHudEnvEnabledOverride ? TRUE : FALSE;
+    if (sHeadless < 0) {
+        const char *headless = getenv("SIM_HEADLESS");
+        sHeadless = (headless != NULL && headless[0] != '\0' && headless[0] != '0') ? 1 : 0;
     }
-    if (sHudEnvHeadless) {
+    if (sHeadless) {
         return FALSE;
     }
     return SIM_Config_prj_GetConfig()->battleHud;
@@ -267,20 +224,20 @@ BOOL BattleHud_IsWidePixelMode(void)
 BOOL BattleHud_IsHdMode(void)
 {
 #ifdef SDK_PORT
+    const char *env;
+
     if (!SIM_Wide_IsWideLayout() || !BattleHud_IsEnabled()) {
         return FALSE;
     }
-    if (!sHudEnvCacheValid) {
-        RefreshHudEnvCache();
-    }
+    env = getenv("SIM_FX_HUDHD");
     if (!GameHudHD_IsSupported()) {
-        if (sHudEnvHdOverride == 1) {
+        if (env != NULL && env[0] == '1') {
             return TRUE;
         }
         return FALSE;
     }
-    if (sHudEnvHdOverride >= 0) {
-        return sHudEnvHdOverride ? TRUE : FALSE;
+    if (env != NULL && env[0] != '\0') {
+        return env[0] != '0' ? TRUE : FALSE;
     }
     if (SIM_Headless_Enabled()) {
         return FALSE;
@@ -444,24 +401,21 @@ static void HudHideInternal(BattleSubscreen *btlSubscreen)
 void BattleHud_Hide(BattleSubscreen *btlSubscreen)
 {
     sHud.activeSubscreen = NULL;
-    sHud.infoCardMode = 0;
-    sHud.infoCardMenu = -1;
-    sHud.lastConfirmWasKey = FALSE;
     HudHideInternal(btlSubscreen);
     SIM_Wide_SetMainTouchEnabled(0);
     if (BattleHud_IsEnabled()) {
-        SIM_Wide_SetBattleTouchNeeded(0);
+        int keepDock = (btlSubscreen != NULL && btlSubscreen->activeMenuConfigIndex == 18) ? 1 : 0;
+        SIM_Wide_SetBattleTouchNeeded(keepDock);
     }
 }
 
-// Confirm in BattleSystem_MenuInput: the HUD goes away and healthboxes
-// return while keeping the legacy bottom touch panel suppressed.
+// Confirm in BattleSystem_MenuInput: the panel goes away and the
+// healthboxes return, but the wide touch state is left alone (the next
+// menu, if any, keeps the bottom panel suppressed; the final hide via
+// menu config 0 / subscreen free restores it).
 void BattleHud_HideOnConfirm(BattleSubscreen *btlSubscreen)
 {
     sHud.activeSubscreen = NULL;
-    sHud.infoCardMode = 0;
-    sHud.infoCardMenu = -1;
-    sHud.lastConfirmWasKey = FALSE;
     HudHideInternal(btlSubscreen);
     SIM_Wide_SetMainTouchEnabled(0);
 }
@@ -1896,7 +1850,6 @@ static void HudStringToUtf8(const String *str, char *out, int outSize)
 {
     int pos = 0;
     u32 i;
-    u32 len;
     const charcode_t *data;
 
     if (out == NULL || outSize <= 0) {
@@ -1912,42 +1865,16 @@ static void HudStringToUtf8(const String *str, char *out, int outSize)
         return;
     }
 
-    // Opus B11: Bound scan by min(String_Length(str), 512) and validate skip lengths.
-    len = String_Length(str);
-    if (len > 512u) {
-        len = 512u;
-    }
-
-    for (i = 0; i < len && pos < outSize - 1; i++) {
+    for (i = 0; i < 64 && pos < outSize - 1; i++) {
         charcode_t c = data[i];
         if (c == CHAR_EOS) {
             break;
         }
-        if (c == CHAR_FORMAT_ARG) {
+        if (c == 0xFFFE) {
             // Skip format control sequence (tag, id, argc, args...)
-            if (i + 2u < len) {
-                u16 argc = data[i + 2u];
-                if (i + 2u + (u32)argc < len) {
-                    i += 2u + (u32)argc;
-                } else {
-                    break;
-                }
-            } else {
-                break;
-            }
-            continue;
-        }
-        if (c == CHAR_CR || c == CHAR_CONTROL_CLEAR || c == CHAR_CONTROL_SCROLL) {
-            if (pos > 0 && out[pos - 1] != ' ') {
-                out[pos++] = ' ';
-            }
-            continue;
-        }
-        if (c == CHAR_CONTROL_SET_COLOR || c == CHAR_CONTROL_SET_SIZE || c == CHAR_CONTROL_MOVE) {
-            if (i + 1u < len) {
-                i++;
-            } else {
-                break;
+            if (i + 2 < 64) {
+                u16 argc = data[i + 2];
+                i += 2 + argc;
             }
             continue;
         }
@@ -1957,11 +1884,8 @@ static void HudStringToUtf8(const String *str, char *out, int outSize)
             out[pos++] = (char)('A' + (c - CHAR_A));
         } else if (c >= CHAR_a && c <= CHAR_z) {
             out[pos++] = (char)('a' + (c - CHAR_a));
-        } else if (c == CHAR_SPACE || c == CHAR_WIDE_SPACE || c == CHAR_NUM_SPACE
-            || (c >= CHAR_SPACE_1px && c <= CHAR_SPACE_16px)) {
-            if (pos == 0 || out[pos - 1] != ' ') {
-                out[pos++] = ' ';
-            }
+        } else if (c == CHAR_SPACE || c == CHAR_WIDE_SPACE) {
+            out[pos++] = ' ';
         } else if (c == CHAR_EXCLAMATION) {
             out[pos++] = '!';
         } else if (c == CHAR_QUESTION) {
@@ -1978,8 +1902,6 @@ static void HudStringToUtf8(const String *str, char *out, int outSize)
             out[pos++] = '-';
         } else if (c == CHAR_COLON) {
             out[pos++] = ':';
-        } else if (c == CHAR_SEMICOLON) {
-            out[pos++] = ';';
         } else if (c == CHAR_SLASH) {
             out[pos++] = '/';
         } else if (c == CHAR_PAREN_OPEN) {
@@ -1988,22 +1910,8 @@ static void HudStringToUtf8(const String *str, char *out, int outSize)
             out[pos++] = ')';
         } else if (c == CHAR_PLUS) {
             out[pos++] = '+';
-        } else if (c == CHAR_STAR || c == CHAR_ASTERISK) {
+        } else if (c == CHAR_STAR) {
             out[pos++] = '*';
-        } else if (c == CHAR_PERCENT) {
-            out[pos++] = '%';
-        } else if (c == CHAR_AMPERSAND) {
-            out[pos++] = '&';
-        } else if (c == CHAR_TILDE) {
-            out[pos++] = '~';
-        } else if (c == CHAR_HASH) {
-            out[pos++] = '#';
-        } else if (c == CHAR_EQUALS) {
-            out[pos++] = '=';
-        } else if (c == CHAR_AT_SIGN) {
-            out[pos++] = '@';
-        } else if (c == CHAR_UNDERSCORE || c == CHAR_WIDE_UNDERSCORE) {
-            out[pos++] = '_';
         } else if (c == CHAR_ELLIPSIS) {
             if (pos + 3 < outSize) {
                 out[pos++] = '.';
@@ -2022,7 +1930,7 @@ static void HudStringToUtf8(const String *str, char *out, int outSize)
                 out[pos++] = (char)0x99;
                 out[pos++] = (char)0x80;
             }
-        } else if (c == CHAR_e_ACUTE || c == CHAR_e_SUPERSCRIPT) {
+        } else if (c == CHAR_e_ACUTE) {
             if (pos + 2 < outSize) {
                 out[pos++] = (char)0xC3;
                 out[pos++] = (char)0xA9;
@@ -2030,9 +1938,6 @@ static void HudStringToUtf8(const String *str, char *out, int outSize)
         } else {
             out[pos++] = '?';
         }
-    }
-    while (pos > 0 && out[pos - 1] == ' ') {
-        pos--;
     }
     out[pos] = '\0';
 }
@@ -2081,553 +1986,6 @@ static int HdHudEffectiveness(BattleSystem *battleSys, BattleSubscreen *btlSubsc
     return SIM_HUDHD_EFF_NORMAL;
 }
 
-static int HdHudBallPriority(u16 item)
-{
-    switch (item) {
-    case ITEM_ULTRA_BALL:
-        return 50;
-    case ITEM_QUICK_BALL:
-    case ITEM_DUSK_BALL:
-    case ITEM_TIMER_BALL:
-    case ITEM_REPEAT_BALL:
-    case ITEM_NET_BALL:
-    case ITEM_DIVE_BALL:
-    case ITEM_NEST_BALL:
-    case ITEM_HEAL_BALL:
-    case ITEM_LUXURY_BALL:
-    case ITEM_PREMIER_BALL:
-    case ITEM_CHERISH_BALL:
-        return 40;
-    case ITEM_GREAT_BALL:
-        return 30;
-    case ITEM_POKE_BALL:
-        return 20;
-    case ITEM_MASTER_BALL:
-        return 10; // only pick Master Ball automatically if no other balls exist
-    default:
-        return 15;
-    }
-}
-
-static void HdHudQuickBallInfo(BattleSystem *battleSys, u16 *outItem, int *outCount)
-{
-    Bag *bag;
-    BagCursor *bagCursor;
-    u16 bestItem = ITEM_NONE;
-    int bestQty = 0;
-    int bestPrio = -1;
-    u16 slot;
-
-    if (outItem != NULL) {
-        *outItem = ITEM_NONE;
-    }
-    if (outCount != NULL) {
-        *outCount = 0;
-    }
-    if (battleSys == NULL) {
-        return;
-    }
-
-    bag = BattleSystem_GetBag(battleSys);
-    if (bag == NULL) {
-        return;
-    }
-
-    // Prefer the last-used Poké Ball from this battle if any remain in Bag.
-    bagCursor = BattleSystem_GetBagCursor(battleSys);
-    if (bagCursor != NULL) {
-        u16 lastItem = BagCursor_GetLastUsedBattleItem(bagCursor);
-        u16 lastCat = BagCursor_GetLastUsedBattleItemCategory(bagCursor);
-        if (lastItem != ITEM_NONE && lastCat == ITEM_BATTLE_CATEGORY_POKE_BALLS) {
-            for (slot = 0; slot < POKEBALL_POCKET_SIZE; slot++) {
-                BagItem *bi = Bag_GetItemSlot(bag, POCKET_BALLS, slot);
-                if (bi != NULL && bi->item == lastItem && bi->quantity > 0) {
-                    if (outItem != NULL) {
-                        *outItem = bi->item;
-                    }
-                    if (outCount != NULL) {
-                        *outCount = (int)bi->quantity;
-                    }
-                    return;
-                }
-            }
-        }
-    }
-
-    // Otherwise pick the best available Poké Ball in the Balls pocket.
-    for (slot = 0; slot < POKEBALL_POCKET_SIZE; slot++) {
-        BagItem *bi = Bag_GetItemSlot(bag, POCKET_BALLS, slot);
-        if (bi == NULL || bi->item == ITEM_NONE || bi->quantity == 0) {
-            continue;
-        }
-        {
-            int prio = HdHudBallPriority(bi->item);
-            if (prio > bestPrio) {
-                bestPrio = prio;
-                bestItem = bi->item;
-                bestQty = (int)bi->quantity;
-            }
-        }
-    }
-
-    if (outItem != NULL) {
-        *outItem = bestItem;
-    }
-    if (outCount != NULL) {
-        *outCount = bestQty;
-    }
-}
-
-static BOOL HdHudQuickBallEnabled(BattleSystem *battleSys, int *outCount)
-{
-    u16 qbItem = ITEM_NONE;
-    int qbCount = 0;
-
-    HdHudQuickBallInfo(battleSys, &qbItem, &qbCount);
-    (void)qbItem;
-    if (outCount != NULL) {
-        *outCount = qbCount;
-    }
-    return (qbCount > 0 || !SIM_Battle3D_ModelsEnabled()) ? TRUE : FALSE;
-}
-
-static void HdHudPrepareQuickBallBag(BattleSubscreen *btlSubscreen)
-{
-    BagCursor *bagCursor;
-
-    sHud.infoCardMode = 0;
-    sHud.infoCardMenu = -1;
-    if (btlSubscreen == NULL || btlSubscreen->battleSys == NULL) {
-        return;
-    }
-    bagCursor = BattleSystem_GetBagCursor(btlSubscreen->battleSys);
-    if (bagCursor != NULL) {
-        // Pre-focus the Poké Balls pocket in Battle Bag without altering Bag
-        // inventory or overwriting lastUsedItem.
-        BagCursor_SetBattleCurrentCategory(bagCursor, ITEM_BATTLE_CATEGORY_POKE_BALLS);
-    }
-}
-
-static void HdHudTitleCaseAscii(char *s)
-{
-    BOOL startWord = TRUE;
-    int i;
-
-    if (s == NULL) {
-        return;
-    }
-    for (i = 0; s[i] != '\0'; i++) {
-        char c = s[i];
-        if (c >= 'A' && c <= 'Z') {
-            if (!startWord) {
-                s[i] = (char)(c - 'A' + 'a');
-            }
-            startWord = FALSE;
-        } else if (c >= 'a' && c <= 'z') {
-            if (startWord) {
-                s[i] = (char)(c - 'a' + 'A');
-            }
-            startWord = FALSE;
-        } else {
-            startWord = (c == ' ' || c == '-');
-        }
-    }
-}
-
-static void HdHudLoadMoveInfoCached(u16 moveID)
-{
-    if (moveID == 0 || moveID == sHud.cachedMoveInfoId) {
-        return;
-    }
-    {
-        int moveType = (int)MoveTable_LoadParam(moveID, MOVEATTRIBUTE_TYPE);
-        String *nameStr = MessageUtil_MoveName(moveID, HEAP_ID_BATTLE);
-        MessageLoader *typeLoader = MessageLoader_Init(MSG_LOADER_LOAD_ON_DEMAND,
-            NARC_INDEX_MSGDATA__PL_MSG, TEXT_BANK_POKEMON_TYPE_NAMES, HEAP_ID_BATTLE);
-        String *typeStr = MessageLoader_GetNewString(typeLoader, (u32)moveType);
-        MessageLoader *descLoader = MessageLoader_Init(MSG_LOADER_LOAD_ON_DEMAND,
-            NARC_INDEX_MSGDATA__PL_MSG, TEXT_BANK_MOVE_DESCRIPTIONS, HEAP_ID_BATTLE);
-        String *descStr = MessageLoader_GetNewString(descLoader, (u32)moveID);
-
-        HudStringToUtf8(nameStr, sHud.cachedMoveName, sizeof(sHud.cachedMoveName));
-        HudStringToUtf8(typeStr, sHud.cachedMoveTypeName, sizeof(sHud.cachedMoveTypeName));
-        HdHudTitleCaseAscii(sHud.cachedMoveTypeName);
-        HudStringToUtf8(descStr, sHud.cachedMoveDesc, sizeof(sHud.cachedMoveDesc));
-
-        String_Free(nameStr);
-        String_Free(typeStr);
-        String_Free(descStr);
-        MessageLoader_Free(typeLoader);
-        MessageLoader_Free(descLoader);
-        sHud.cachedMoveInfoId = moveID;
-    }
-}
-
-static void HdHudFillMoveInfoCard(BattleSubscreen *btlSubscreen, SIM_HudHD_InfoCard *card)
-{
-    MoveSelectData *moveData;
-    int cx, cy, slot, i;
-    u16 moveID;
-    u32 moveClass;
-    int power, accuracy;
-    const char *catLabel;
-    char powBuf[8];
-    char accBuf[8];
-
-    if (btlSubscreen == NULL || card == NULL) {
-        return;
-    }
-    moveData = &btlSubscreen->activeMenuData.moveData;
-    cx = btlSubscreen->cursor.x;
-    cy = btlSubscreen->cursor.y;
-
-    if (cy >= 0 && cy < 2 && cx >= 0 && cx < 2) {
-        int focusIdx = cy * 2 + cx;
-        if (moveData->moveIDs[focusIdx] != 0) {
-            sHud.lastMoveSlot = focusIdx;
-        }
-    }
-    slot = sHud.lastMoveSlot;
-    if (slot < 0 || slot >= 4 || moveData->moveIDs[slot] == 0) {
-        slot = -1;
-        for (i = 0; i < 4; i++) {
-            if (moveData->moveIDs[i] != 0) {
-                slot = i;
-                break;
-            }
-        }
-    }
-    if (slot < 0) {
-        return;
-    }
-    sHud.lastMoveSlot = slot;
-    moveID = moveData->moveIDs[slot];
-
-    HdHudLoadMoveInfoCached(moveID);
-
-    moveClass = MoveTable_LoadParam(moveID, MOVEATTRIBUTE_CLASS);
-    power = (int)MoveTable_LoadParam(moveID, MOVEATTRIBUTE_POWER);
-    accuracy = (int)MoveTable_LoadParam(moveID, MOVEATTRIBUTE_ACCURACY);
-
-    card->visible = 1;
-    card->kind = 1;
-    card->rect = (SIM_HudHD_Rect){ 8.0f, 28.0f, 162.0f, 84.0f };
-    card->type = (int)MoveTable_LoadParam(moveID, MOVEATTRIBUTE_TYPE);
-    if (moveClass == CLASS_PHYSICAL) {
-        card->category = SIM_HUDHD_CAT_PHYSICAL;
-        catLabel = "Physical";
-    } else if (moveClass == CLASS_SPECIAL) {
-        card->category = SIM_HUDHD_CAT_SPECIAL;
-        catLabel = "Special";
-    } else {
-        card->category = SIM_HUDHD_CAT_STATUS;
-        catLabel = "Status";
-    }
-
-    if (power > 0) {
-        snprintf(powBuf, sizeof(powBuf), "%d", power);
-    } else {
-        snprintf(powBuf, sizeof(powBuf), "--");
-    }
-    if (accuracy > 0) {
-        snprintf(accBuf, sizeof(accBuf), "%d", accuracy);
-    } else {
-        snprintf(accBuf, sizeof(accBuf), "--");
-    }
-
-    snprintf(card->title, sizeof(card->title), "%s", sHud.cachedMoveName);
-    snprintf(card->line1, sizeof(card->line1), "Power: %s   Accuracy: %s", powBuf, accBuf);
-    snprintf(card->line2, sizeof(card->line2), "%s  |  %s", catLabel, sHud.cachedMoveTypeName);
-    snprintf(card->desc, sizeof(card->desc), "%s", sHud.cachedMoveDesc);
-}
-
-static void HdHudAppendText(char *dst, int dstSize, const char *sep, const char *text)
-{
-    int len;
-
-    if (dst == NULL || dstSize <= 1 || text == NULL || text[0] == '\0') {
-        return;
-    }
-    len = (int)strlen(dst);
-    if (len >= dstSize - 1) {
-        return;
-    }
-    if (len > 0 && sep != NULL && sep[0] != '\0') {
-        snprintf(dst + len, (size_t)(dstSize - len), "%s%s", sep, text);
-    } else {
-        snprintf(dst + len, (size_t)(dstSize - len), "%s", text);
-    }
-}
-
-static void HdHudAppendBattlerStats(BattleSystem *battleSys, BattleContext *ctx, int battler,
-    char *dst, int dstSize)
-{
-    static const char *const sStatNames[NUM_BOOSTABLE_STATS] = {
-        "HP", "Atk", "Def", "Spe", "SpA", "SpD", "Acc", "Eva"
-    };
-    const BattleMon *bmon;
-    Pokemon *partyMon;
-    char nameBuf[SIM_HUDHD_NAME_LEN];
-    char entryBuf[96];
-    BOOL anyBoost = FALSE;
-    int s;
-
-    if (ctx == NULL || battler < 0 || battler >= MAX_BATTLERS) {
-        return;
-    }
-    bmon = &ctx->battleMons[battler];
-    if (bmon->species == 0 || bmon->curHP <= 0) {
-        return;
-    }
-
-    nameBuf[0] = '\0';
-    partyMon = BattleSystem_GetPartyPokemon(battleSys, battler, ctx->selectedPartySlot[battler]);
-    if (partyMon != NULL) {
-        String *nick = String_Init(MON_NAME_LEN + 4, HEAP_ID_BATTLE);
-        Pokemon_GetValue(partyMon, MON_DATA_NICKNAME_STRING, nick);
-        HudStringToUtf8(nick, nameBuf, sizeof(nameBuf));
-        String_Free(nick);
-    }
-    if (nameBuf[0] == '\0') {
-        snprintf(nameBuf, sizeof(nameBuf), (battler % 2 == 0) ? "Ally" : "Foe");
-    }
-
-    snprintf(entryBuf, sizeof(entryBuf), "%s: ", nameBuf);
-    for (s = BATTLE_STAT_ATTACK; s < NUM_BOOSTABLE_STATS; s++) {
-        int delta = (int)bmon->statBoosts[s] - DEFAULT_STAT_STAGE;
-        if (delta != 0) {
-            char part[16];
-            snprintf(part, sizeof(part), "%s %+d", sStatNames[s], delta);
-            HdHudAppendText(entryBuf, (int)sizeof(entryBuf), anyBoost ? ", " : "", part);
-            anyBoost = TRUE;
-        }
-    }
-    if (!anyBoost) {
-        HdHudAppendText(entryBuf, (int)sizeof(entryBuf), "", "No stat changes");
-    }
-
-    HdHudAppendText(dst, dstSize, "  |  ", entryBuf);
-}
-
-static void HdHudAppendSideEffects(const BattleContext *ctx, int side, const char *sideLabel,
-    char *dst, int dstSize)
-{
-    u32 mask;
-    const SideConditions *sc;
-    char sideBuf[96];
-    BOOL any = FALSE;
-
-    if (ctx == NULL || side < 0 || side >= NUM_BATTLE_SIDES) {
-        return;
-    }
-    mask = ctx->sideConditionsMask[side];
-    sc = &ctx->sideConditions[side];
-    sideBuf[0] = '\0';
-
-    if (mask & SIDE_CONDITION_REFLECT) {
-        char tmp[24];
-        snprintf(tmp, sizeof(tmp), "Reflect (%u)", (unsigned)sc->reflectTurns);
-        HdHudAppendText(sideBuf, (int)sizeof(sideBuf), any ? ", " : "", tmp);
-        any = TRUE;
-    }
-    if (mask & SIDE_CONDITION_LIGHT_SCREEN) {
-        char tmp[28];
-        snprintf(tmp, sizeof(tmp), "Light Screen (%u)", (unsigned)sc->lightScreenTurns);
-        HdHudAppendText(sideBuf, (int)sizeof(sideBuf), any ? ", " : "", tmp);
-        any = TRUE;
-    }
-    if (mask & SIDE_CONDITION_TAILWIND) {
-        HdHudAppendText(sideBuf, (int)sizeof(sideBuf), any ? ", " : "", "Tailwind");
-        any = TRUE;
-    }
-    if (mask & SIDE_CONDITION_SAFEGUARD) {
-        HdHudAppendText(sideBuf, (int)sizeof(sideBuf), any ? ", " : "", "Safeguard");
-        any = TRUE;
-    }
-    if (mask & SIDE_CONDITION_MIST) {
-        HdHudAppendText(sideBuf, (int)sizeof(sideBuf), any ? ", " : "", "Mist");
-        any = TRUE;
-    }
-    if (mask & SIDE_CONDITION_STEALTH_ROCK) {
-        HdHudAppendText(sideBuf, (int)sizeof(sideBuf), any ? ", " : "", "Stealth Rock");
-        any = TRUE;
-    }
-    if (mask & SIDE_CONDITION_SPIKES) {
-        char tmp[20];
-        snprintf(tmp, sizeof(tmp), "Spikes x%u", (unsigned)sc->spikesLayers);
-        HdHudAppendText(sideBuf, (int)sizeof(sideBuf), any ? ", " : "", tmp);
-        any = TRUE;
-    }
-    if (mask & SIDE_CONDITION_TOXIC_SPIKES) {
-        char tmp[24];
-        snprintf(tmp, sizeof(tmp), "Toxic Spikes x%u", (unsigned)sc->toxicSpikesLayers);
-        HdHudAppendText(sideBuf, (int)sizeof(sideBuf), any ? ", " : "", tmp);
-        any = TRUE;
-    }
-
-    if (any) {
-        char labeled[112];
-        snprintf(labeled, sizeof(labeled), "%s: %s", sideLabel, sideBuf);
-        HdHudAppendText(dst, dstSize, "  |  ", labeled);
-    }
-}
-
-static void HdHudFillBattleStatusCard(BattleSystem *battleSys, SIM_HudHD_InfoCard *card)
-{
-    BattleContext *ctx;
-    u32 fieldMask;
-    int maxBattlers, i;
-
-    if (battleSys == NULL || card == NULL) {
-        return;
-    }
-    ctx = BattleSystem_GetBattleContext(battleSys);
-    if (ctx == NULL) {
-        return;
-    }
-
-    card->visible = 1;
-    card->kind = 2;
-    card->rect = (SIM_HudHD_Rect){ 8.0f, 28.0f, 220.0f, 84.0f };
-    card->type = 0;
-    card->category = 0;
-    snprintf(card->title, sizeof(card->title), "Battle Status");
-
-    // Line 1: Weather & active field conditions.
-    fieldMask = ctx->fieldConditionsMask;
-    card->line1[0] = '\0';
-    if (fieldMask & FIELD_CONDITION_RAINING) {
-        if ((fieldMask & FIELD_CONDITION_RAINING_TEMP) && ctx->fieldConditions.weatherTurns > 0) {
-            snprintf(card->line1, sizeof(card->line1), "Weather: Rain (%u)", (unsigned)ctx->fieldConditions.weatherTurns);
-        } else {
-            snprintf(card->line1, sizeof(card->line1), "Weather: Rain");
-        }
-    } else if (fieldMask & FIELD_CONDITION_SUNNY) {
-        if ((fieldMask & FIELD_CONDITION_SUNNY_TEMP) && ctx->fieldConditions.weatherTurns > 0) {
-            snprintf(card->line1, sizeof(card->line1), "Weather: Harsh Sun (%u)", (unsigned)ctx->fieldConditions.weatherTurns);
-        } else {
-            snprintf(card->line1, sizeof(card->line1), "Weather: Harsh Sun");
-        }
-    } else if (fieldMask & FIELD_CONDITION_SANDSTORM) {
-        if ((fieldMask & FIELD_CONDITION_SANDSTORM_TEMP) && ctx->fieldConditions.weatherTurns > 0) {
-            snprintf(card->line1, sizeof(card->line1), "Weather: Sandstorm (%u)", (unsigned)ctx->fieldConditions.weatherTurns);
-        } else {
-            snprintf(card->line1, sizeof(card->line1), "Weather: Sandstorm");
-        }
-    } else if (fieldMask & FIELD_CONDITION_HAILING) {
-        if ((fieldMask & FIELD_CONDITION_HAILING_TEMP) && ctx->fieldConditions.weatherTurns > 0) {
-            snprintf(card->line1, sizeof(card->line1), "Weather: Hail (%u)", (unsigned)ctx->fieldConditions.weatherTurns);
-        } else {
-            snprintf(card->line1, sizeof(card->line1), "Weather: Hail");
-        }
-    } else if (fieldMask & FIELD_CONDITION_DEEP_FOG) {
-        snprintf(card->line1, sizeof(card->line1), "Weather: Fog");
-    } else {
-        snprintf(card->line1, sizeof(card->line1), "Weather: Clear");
-    }
-
-    if (fieldMask & FIELD_CONDITION_TRICK_ROOM) {
-        unsigned trTurns = (unsigned)((fieldMask & FIELD_CONDITION_TRICK_ROOM) >> FIELD_CONDITION_TRICK_ROOM_SHIFT);
-        char trBuf[24];
-        snprintf(trBuf, sizeof(trBuf), "Trick Room (%u)", trTurns);
-        HdHudAppendText(card->line1, (int)sizeof(card->line1), "  |  ", trBuf);
-    }
-    if (fieldMask & FIELD_CONDITION_GRAVITY) {
-        unsigned grTurns = (unsigned)((fieldMask & FIELD_CONDITION_GRAVITY) >> FIELD_CONDITION_GRAVITY_SHIFT);
-        char grBuf[24];
-        snprintf(grBuf, sizeof(grBuf), "Gravity (%u)", grTurns);
-        HdHudAppendText(card->line1, (int)sizeof(card->line1), "  |  ", grBuf);
-    }
-
-    // Line 2: Player active battler(s) stat stage modifiers.
-    // Desc: Enemy active battler(s) stat stage modifiers + side conditions.
-    card->line2[0] = '\0';
-    card->desc[0] = '\0';
-    maxBattlers = BattleSystem_GetMaxBattlers(battleSys);
-    if (maxBattlers > MAX_BATTLERS) {
-        maxBattlers = MAX_BATTLERS;
-    }
-    for (i = 0; i < maxBattlers; i++) {
-        if (i % 2 == 0) {
-            HdHudAppendBattlerStats(battleSys, ctx, i, card->line2, (int)sizeof(card->line2));
-        } else {
-            HdHudAppendBattlerStats(battleSys, ctx, i, card->desc, (int)sizeof(card->desc));
-        }
-    }
-    HdHudAppendSideEffects(ctx, BATTLE_SIDE_PLAYER, "Your side", card->desc, (int)sizeof(card->desc));
-    HdHudAppendSideEffects(ctx, BATTLE_SIDE_ENEMY, "Foe side", card->desc, (int)sizeof(card->desc));
-    if (card->line2[0] == '\0') {
-        snprintf(card->line2, sizeof(card->line2), "No active stat changes");
-    }
-    if (card->desc[0] == '\0') {
-        snprintf(card->desc, sizeof(card->desc), "Field normal");
-    }
-}
-
-BOOL BattleHud_HandleOverlayKeys(BattleSubscreen *btlSubscreen)
-{
-    int menu;
-
-    if (!BattleHud_IsHdMode() || btlSubscreen == NULL || btlSubscreen->isPanelSliding) {
-        return FALSE;
-    }
-    menu = btlSubscreen->activeMenuConfigIndex;
-    if (menu == HUD_MENU_IDLE || menu < 0) {
-        sHud.infoCardMode = 0;
-        sHud.infoCardMenu = -1;
-        return FALSE;
-    }
-    if (sHud.infoCardMode != 0 && menu != sHud.infoCardMenu) {
-        sHud.infoCardMode = 0;
-        sHud.infoCardMenu = -1;
-    }
-
-    if (menu == HUD_MENU_MOVE) {
-        if (gSystem.pressedKeys & PAD_BUTTON_Y) {
-            sHud.infoCardMode = (sHud.infoCardMode == 1) ? 0 : 1;
-            sHud.infoCardMenu = menu;
-            Sound_PlayEffect(SE_CONFIRM_sseq_3);
-            return TRUE;
-        }
-        if (sHud.infoCardMode != 0 && (gSystem.pressedKeys & PAD_BUTTON_B)) {
-            sHud.infoCardMode = 0;
-            sHud.infoCardMenu = -1;
-            Sound_PlayEffect(SE_CONFIRM_sseq_3);
-            return TRUE;
-        }
-    } else if (menu >= 1 && menu <= 10) {
-        if (gSystem.pressedKeys & PAD_BUTTON_Y) {
-            sHud.infoCardMode = (sHud.infoCardMode == 2) ? 0 : 2;
-            sHud.infoCardMenu = menu;
-            Sound_PlayEffect(SE_CONFIRM_sseq_3);
-            return TRUE;
-        }
-        if (sHud.infoCardMode != 0 && (gSystem.pressedKeys & PAD_BUTTON_B)) {
-            sHud.infoCardMode = 0;
-            sHud.infoCardMenu = -1;
-            Sound_PlayEffect(SE_CONFIRM_sseq_3);
-            return TRUE;
-        }
-    } else if (sHud.infoCardMode != 0 && (gSystem.pressedKeys & (PAD_BUTTON_Y | PAD_BUTTON_B))) {
-        sHud.infoCardMode = 0;
-        sHud.infoCardMenu = -1;
-        Sound_PlayEffect(SE_CONFIRM_sseq_3);
-        return TRUE;
-    }
-
-    return FALSE;
-}
-
-BOOL BattleHud_LastConfirmWasKey(void)
-{
-    return sHud.lastConfirmWasKey;
-}
-
-static BOOL HdHudUseBdsp3dLayout(void)
-{
-    return (SIM_Battle3D_ModelsEnabled() && BattleStage_Any3DModelReady()) ? TRUE : FALSE;
-}
-
 static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudHD_Frame *frame,
     int *btnTouchIdx, int *moveTouchIdx)
 {
@@ -2651,8 +2009,6 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
     if (menu == HUD_MENU_IDLE || menu < 0) {
         return;
     }
-
-    frame->showKeyHints = SIM_Battle3D_ModelsEnabled() ? 1 : 0;
 
     if (menu >= 13 && menu <= 17) {
         String *yesStr = MessageLoader_GetNewString(msgLoader, BattleStrings_Text_Yes);
@@ -2684,10 +2040,6 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
 
     if (menu == HUD_MENU_MOVE) {
         MoveSelectData *moveData = &btlSubscreen->activeMenuData.moveData;
-        BOOL bdsp3d = HdHudUseBdsp3dLayout();
-        BOOL bdsp3dDoubles = (bdsp3d && (battleType & BATTLE_TYPE_DOUBLES)) ? TRUE : FALSE;
-        float mvX = bdsp3dDoubles ? 206.0f : 178.0f;
-        float mvW = bdsp3dDoubles ? 128.0f : 156.0f;
         for (i = 0; i < 4; i++) {
             int col = i & 1;
             int row = i >> 1;
@@ -2701,7 +2053,7 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
                 String *nameStr = MessageUtil_MoveName(moveData->moveIDs[i], HEAP_ID_BATTLE);
                 u32 moveClass = MoveTable_LoadParam(moveData->moveIDs[i], MOVEATTRIBUTE_CLASS);
                 mc->visible = 1;
-                mc->rect = (SIM_HudHD_Rect){ mvX, 74.0f + (float)(i * 23), mvW, 21.0f };
+                mc->rect = (SIM_HudHD_Rect){ 178.0f, 74.0f + (float)(i * 23), 156.0f, 21.0f };
                 HudStringToUtf8(nameStr, mc->name, sizeof(mc->name));
                 mc->type = (int)MoveTable_LoadParam(moveData->moveIDs[i], MOVEATTRIBUTE_TYPE);
                 if (moveClass == CLASS_PHYSICAL) {
@@ -2730,9 +2082,7 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
             SIM_HudHD_Button *mb = &frame->buttons[frame->numButtons];
             mb->visible = 1;
             mb->style = SIM_HUDHD_BUTTON_MEGA;
-            mb->rect = bdsp3dDoubles
-                ? (SIM_HudHD_Rect){ 206.0f, 168.0f, 72.0f, 18.0f }
-                : (SIM_HudHD_Rect){ 178.0f, 168.0f, 92.0f, 18.0f };
+            mb->rect = (SIM_HudHD_Rect){ 178.0f, 168.0f, 92.0f, 18.0f };
             HudStringToUtf8(megaStr, mb->label, sizeof(mb->label));
             mb->selected = (cy == 2 && cx == 0) ? 1 : 0;
             mb->enabled = 1;
@@ -2747,66 +2097,15 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
             SIM_HudHD_Button *cb = &frame->buttons[frame->numButtons];
             cb->visible = 1;
             cb->style = SIM_HUDHD_BUTTON_CANCEL;
-            if (bdsp3dDoubles) {
-                cb->rect = moveData->megaEvolutionAvailable
-                    ? (SIM_HudHD_Rect){ 282.0f, 168.0f, 52.0f, 18.0f }
-                    : (SIM_HudHD_Rect){ 266.0f, 168.0f, 68.0f, 18.0f };
-            } else {
-                cb->rect = moveData->megaEvolutionAvailable
-                    ? (SIM_HudHD_Rect){ 274.0f, 168.0f, 60.0f, 18.0f }
-                    : (SIM_HudHD_Rect){ 254.0f, 168.0f, 80.0f, 18.0f };
-            }
+            cb->rect = moveData->megaEvolutionAvailable
+                ? (SIM_HudHD_Rect){ 274.0f, 168.0f, 60.0f, 18.0f }
+                : (SIM_HudHD_Rect){ 254.0f, 168.0f, 80.0f, 18.0f };
             snprintf(cb->label, sizeof(cb->label), "Back");
             cb->selected = (cy == 2 && (cx == 1 || !moveData->megaEvolutionAvailable)) ? 1 : 0;
             cb->enabled = 1;
             btnTouchIdx[frame->numButtons] = 0;
             frame->numButtons++;
             (void)cancelStr;
-        }
-        if (sHud.infoCardMode == 1 && sHud.infoCardMenu == menu) {
-            HdHudFillMoveInfoCard(btlSubscreen, &frame->infoCard);
-        }
-        // Wave 6: Dedicated BDSP Move Details panel for the currently highlighted move
-        // (strictly gated on HdHudUseBdsp3dLayout(), hidden if Y infoCard is expanded).
-        if (bdsp3d && !frame->infoCard.visible) {
-            int focusSlot = -1;
-            if (cy >= 0 && cy < 2 && cx >= 0 && cx < 2) {
-                int cand = cy * 2 + cx;
-                if (moveData->moveIDs[cand] != 0) {
-                    sHud.lastMoveSlot = cand;
-                    focusSlot = cand;
-                }
-            }
-            if (focusSlot < 0 && sHud.lastMoveSlot >= 0 && sHud.lastMoveSlot < 4
-                && moveData->moveIDs[sHud.lastMoveSlot] != 0) {
-                focusSlot = sHud.lastMoveSlot;
-            }
-            if (focusSlot < 0) {
-                for (i = 0; i < 4; i++) {
-                    if (moveData->moveIDs[i] != 0) {
-                        focusSlot = i;
-                        break;
-                    }
-                }
-            }
-            if (focusSlot >= 0) {
-                u16 moveID = moveData->moveIDs[focusSlot];
-                u32 moveClass = MoveTable_LoadParam(moveID, MOVEATTRIBUTE_CLASS);
-                HdHudLoadMoveInfoCached(moveID);
-                frame->moveDetails.visible = 1;
-                frame->moveDetails.moveId = (int)moveID;
-                frame->moveDetails.typeId = (int)MoveTable_LoadParam(moveID, MOVEATTRIBUTE_TYPE);
-                if (moveClass == CLASS_PHYSICAL) {
-                    frame->moveDetails.category = SIM_HUDHD_CAT_PHYSICAL;
-                } else if (moveClass == CLASS_SPECIAL) {
-                    frame->moveDetails.category = SIM_HUDHD_CAT_SPECIAL;
-                } else {
-                    frame->moveDetails.category = SIM_HUDHD_CAT_STATUS;
-                }
-                frame->moveDetails.power = (int)MoveTable_LoadParam(moveID, MOVEATTRIBUTE_POWER);
-                frame->moveDetails.accuracy = (int)MoveTable_LoadParam(moveID, MOVEATTRIBUTE_ACCURACY);
-                snprintf(frame->moveDetails.desc, sizeof(frame->moveDetails.desc), "%s", sHud.cachedMoveDesc);
-            }
         }
         return;
     }
@@ -2817,7 +2116,6 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
         int layout = btlSubscreen->targetingLayout;
         BOOL isMultiTarget = (layout == 1 || layout == 2 || layout == 3 || layout == 5 || layout == 7);
         BOOL cancelSel = isMultiTarget ? (cy > 0) : (cy == 2);
-        BOOL bdsp3d = HdHudUseBdsp3dLayout();
         u8 battlersByType[6];
         static const u8 sGridTypeIdx[2][2] = { { 5, 3 }, { 2, 4 } };
         static const u8 sGridTouchIdx[2][2] = { { 3, 1 }, { 0, 2 } };
@@ -2835,7 +2133,7 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
 
                 tb->rect = (SIM_HudHD_Rect){
                     col ? 242.0f : 146.0f,
-                    bdsp3d ? (row ? 104.0f : 82.0f) : (row ? 142.0f : 120.0f),
+                    row ? 142.0f : 120.0f,
                     92.0f, 18.0f
                 };
                 tb->style = SIM_HUDHD_BUTTON_GENERIC;
@@ -2861,9 +2159,7 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
             SIM_HudHD_Button *cb = &frame->buttons[frame->numButtons];
             cb->visible = 1;
             cb->style = SIM_HUDHD_BUTTON_CANCEL;
-            cb->rect = bdsp3d
-                ? (SIM_HudHD_Rect){ 146.0f, 126.0f, 188.0f, 18.0f }
-                : (SIM_HudHD_Rect){ 146.0f, 166.0f, 188.0f, 18.0f };
+            cb->rect = (SIM_HudHD_Rect){ 146.0f, 166.0f, 188.0f, 18.0f };
             snprintf(cb->label, sizeof(cb->label), "Back");
             cb->selected = cancelSel ? 1 : 0;
             cb->enabled = 1;
@@ -2884,9 +2180,6 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
             b->enabled = 1;
             btnTouchIdx[0] = 0;
             frame->numButtons = 1;
-            if (sHud.infoCardMode == 2 && sHud.infoCardMenu == menu) {
-                HdHudFillBattleStatusCard(battleSys, &frame->infoCard);
-            }
             return;
         }
 
@@ -2911,23 +2204,17 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
             btnTouchIdx[1] = 1;
 
             frame->numButtons = 2;
-            if (sHud.infoCardMode == 2 && sHud.infoCardMenu == menu) {
-                HdHudFillBattleStatusCard(battleSys, &frame->infoCard);
-            }
             return;
         }
 
         if (BdspHudHasWildQuickBall(btlSubscreen, menu)) {
-            int qbCount = 0;
-            BOOL qbEnabled = HdHudQuickBallEnabled(battleSys, &qbCount);
             SIM_HudHD_Button *qb = &frame->buttons[frame->numButtons];
-            frame->quickBallCount = qbCount;
             qb->visible = 1;
             qb->style = SIM_HUDHD_BUTTON_QUICK_BALL;
             qb->rect = (SIM_HudHD_Rect){ 248.0f, 74.0f, 86.0f, 18.0f };
             snprintf(qb->label, sizeof(qb->label), "Ball");
             qb->selected = 0;
-            qb->enabled = qbEnabled ? 1 : 0;
+            qb->enabled = 1;
             btnTouchIdx[frame->numButtons] = 1;
             frame->numButtons++;
         }
@@ -2975,204 +2262,46 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
             b->enabled = 1;
             btnTouchIdx[frame->numButtons++] = 3;
         }
-        if (sHud.infoCardMode == 2 && sHud.infoCardMenu == menu) {
-            HdHudFillBattleStatusCard(battleSys, &frame->infoCard);
-        }
     }
 }
 
-static SIM_HudHD_Rect HdHudCardRect(u8 healthboxType)
-{
-    if (SIM_Battle3D_ModelsEnabled()) {
-        // Wave 3 BDSP parity: side-by-side horizontal doubles cards matching Switch BDSP
-        // (BUIStatusWindow_Far2/Far1 top-right, BUIStatusWindow_Near1/Near2 bottom-left).
-        switch (healthboxType) {
-        case HEALTHBOX_TYPE_PLAYER_SOLO:
-        case HEALTHBOX_TYPE_SAFARI_ZONE:
-        case HEALTHBOX_TYPE_PAL_PARK:
-            return (SIM_HudHD_Rect){ 6.0f, 146.0f, 108.0f, 30.0f };
-        case HEALTHBOX_TYPE_ENEMY_SOLO:
-            return (SIM_HudHD_Rect){ 232.0f, 10.0f, 102.0f, 22.0f };
-        case HEALTHBOX_TYPE_PLAYER_SLOT_1:
-            return (SIM_HudHD_Rect){ 6.0f, 148.0f, 94.0f, 28.0f };
-        case HEALTHBOX_TYPE_PLAYER_SLOT_2:
-            return (SIM_HudHD_Rect){ 106.0f, 148.0f, 94.0f, 28.0f };
-        case HEALTHBOX_TYPE_ENEMY_SLOT_1:
-            return (SIM_HudHD_Rect){ 144.0f, 10.0f, 92.0f, 20.0f };
-        case HEALTHBOX_TYPE_ENEMY_SLOT_2:
-            return (SIM_HudHD_Rect){ 242.0f, 10.0f, 92.0f, 20.0f };
-        default:
-            return (SIM_HudHD_Rect){ 6.0f, 146.0f, 108.0f, 30.0f };
-        }
-    }
-
-    switch (healthboxType) {
-    case HEALTHBOX_TYPE_PLAYER_SOLO:
-    case HEALTHBOX_TYPE_SAFARI_ZONE:
-    case HEALTHBOX_TYPE_PAL_PARK:
-        return (SIM_HudHD_Rect){ 8.0f, 144.0f, 110.0f, 33.0f };
-    case HEALTHBOX_TYPE_ENEMY_SOLO:
-        return (SIM_HudHD_Rect){ 234.0f, 8.0f, 100.0f, 22.0f };
-    case HEALTHBOX_TYPE_PLAYER_SLOT_1:
-        return (SIM_HudHD_Rect){ 8.0f, 118.0f, 102.0f, 29.0f };
-    case HEALTHBOX_TYPE_PLAYER_SLOT_2:
-        return (SIM_HudHD_Rect){ 8.0f, 149.0f, 102.0f, 29.0f };
-    case HEALTHBOX_TYPE_ENEMY_SLOT_1:
-        return (SIM_HudHD_Rect){ 236.0f, 6.0f, 98.0f, 21.0f };
-    case HEALTHBOX_TYPE_ENEMY_SLOT_2:
-        return (SIM_HudHD_Rect){ 236.0f, 29.0f, 98.0f, 21.0f };
-    default:
-        return (SIM_HudHD_Rect){ 8.0f, 144.0f, 110.0f, 33.0f };
-    }
-}
-
-static BOOL HdHudRectContains(SIM_HudHD_Rect r, int x, int y)
-{
-    return ((float)x >= r.x && (float)x < r.x + r.w && (float)y >= r.y && (float)y < r.y + r.h) ? TRUE : FALSE;
-}
-
-static int HdHudTouchButtonIndexEx(BattleSubscreen *btlSubscreen, int x, int y,
-    BOOL *outIsQuickBall, BOOL *outIsInfoToggle)
+static int HdHudTouchButtonIndex(BattleSubscreen *btlSubscreen, int x, int y)
 {
     SIM_HudHD_Frame frame;
     int btnTouchIdx[SIM_HUDHD_MAX_BUTTONS];
     int moveTouchIdx[SIM_HUDHD_MAX_MOVES];
-    int menu, i;
+    int i;
 
-    if (outIsQuickBall != NULL) {
-        *outIsQuickBall = FALSE;
-    }
-    if (outIsInfoToggle != NULL) {
-        *outIsInfoToggle = FALSE;
-    }
     if (btlSubscreen == NULL || x < 0 || x >= WIDE_HUD_WIDTH_PX || y < 0 || y >= HW_LCD_HEIGHT) {
         return -1;
     }
 
     memset(&frame, 0, sizeof(frame));
     HdHudPopulateButtonsAndMoves(btlSubscreen, &frame, btnTouchIdx, moveTouchIdx);
-    menu = btlSubscreen->activeMenuConfigIndex;
-
-    // Clicking an open info card dismisses it without activating buttons underneath.
-    if (frame.infoCard.visible && HdHudRectContains(frame.infoCard.rect, x, y)) {
-        if (outIsInfoToggle != NULL) {
-            *outIsInfoToggle = TRUE;
-        }
-        return -1;
-    }
 
     for (i = 0; i < frame.numMoves; i++) {
         if (!frame.moves[i].visible) {
             continue;
         }
-        if (HdHudRectContains(frame.moves[i].rect, x, y)) {
-            return moveTouchIdx[i];
+        {
+            SIM_HudHD_Rect r = frame.moves[i].rect;
+            if ((float)x >= r.x && (float)x < r.x + r.w && (float)y >= r.y && (float)y < r.y + r.h) {
+                return moveTouchIdx[i];
+            }
         }
     }
     for (i = 0; i < frame.numButtons; i++) {
         if (!frame.buttons[i].visible) {
             continue;
         }
-        if (HdHudRectContains(frame.buttons[i].rect, x, y)) {
-            if (frame.buttons[i].style == SIM_HUDHD_BUTTON_QUICK_BALL) {
-                if (!frame.buttons[i].enabled) {
-                    return -1;
-                }
-                if (outIsQuickBall != NULL) {
-                    *outIsQuickBall = TRUE;
-                }
-            }
-            return btnTouchIdx[i];
-        }
-    }
-
-    // Touch-friendly Info Toggle hitboxes matching BDSP HD HUD layout:
-    // - Move Select: key-guide / info pill zone to the left of Back (or bottom key bar).
-    // - Action Menu: tapping Player/Enemy HP plates or bottom key-guide bar toggles Battle Status.
-    if (outIsInfoToggle != NULL) {
-        u32 battleType = BattleSystem_GetBattleType(btlSubscreen->battleSys);
-        BOOL bdsp3d = HdHudUseBdsp3dLayout();
-        if (menu == HUD_MENU_MOVE) {
-            SIM_HudHD_Rect infoPill = (bdsp3d && (battleType & BATTLE_TYPE_DOUBLES))
-                ? (SIM_HudHD_Rect){ 206.0f, 168.0f, 56.0f, 18.0f }
-                : (SIM_HudHD_Rect){ 178.0f, 168.0f, 74.0f, 18.0f };
-            if (!btlSubscreen->activeMenuData.moveData.megaEvolutionAvailable
-                && HdHudRectContains(infoPill, x, y)) {
-                *outIsInfoToggle = TRUE;
-                return -1;
-            }
-            {
-                u32 bt2 = BattleSystem_GetBattleType(btlSubscreen->battleSys);
-                BOOL tagShift = (HdHudUseBdsp3dLayout() && (bt2 & BATTLE_TYPE_DOUBLES)
-                    && BattleSystem_GetParty(btlSubscreen->battleSys, BATTLER_PLAYER_1)
-                        != BattleSystem_GetParty(btlSubscreen->battleSys, BATTLER_PLAYER_2)) ? TRUE : FALSE;
-                SIM_HudHD_Rect yRect = tagShift
-                    ? (SIM_HudHD_Rect){ 164.0f, 172.0f, 39.0f, 18.0f }
-                    : (SIM_HudHD_Rect){ 122.0f, 172.0f, 52.0f, 18.0f };
-                if (frame.showKeyHints && HdHudRectContains(yRect, x, y)) {
-                    *outIsInfoToggle = TRUE;
-                    return -1;
-                }
-            }
-            if (FALSE) {
-                *outIsInfoToggle = TRUE;
-                return -1;
-            }
-        } else if (menu >= 1 && menu <= 10) {
-            BOOL hitCard = FALSE;
-            if (SIM_Battle3D_Gen5Enabled()) {
-                if (battleType & BATTLE_TYPE_DOUBLES) {
-                    if (HdHudRectContains((SIM_HudHD_Rect){ 0.0f, 6.0f, 130.0f, 67.0f }, x, y)
-                        || HdHudRectContains((SIM_HudHD_Rect){ 208.0f, 14.0f, 134.0f, 62.0f }, x, y)) {
-                        hitCard = TRUE;
-                    }
-                } else {
-                    if (HdHudRectContains((SIM_HudHD_Rect){ 0.0f, 16.0f, 130.0f, 36.0f }, x, y)
-                        || HdHudRectContains((SIM_HudHD_Rect){ 212.0f, 20.0f, 130.0f, 44.0f }, x, y)) {
-                        hitCard = TRUE;
-                    }
-                }
-            } else if (battleType & BATTLE_TYPE_DOUBLES) {
-                if (HdHudRectContains(HdHudCardRect(HEALTHBOX_TYPE_PLAYER_SLOT_1), x, y)
-                    || HdHudRectContains(HdHudCardRect(HEALTHBOX_TYPE_PLAYER_SLOT_2), x, y)
-                    || HdHudRectContains(HdHudCardRect(HEALTHBOX_TYPE_ENEMY_SLOT_1), x, y)
-                    || HdHudRectContains(HdHudCardRect(HEALTHBOX_TYPE_ENEMY_SLOT_2), x, y)) {
-                    hitCard = TRUE;
-                }
-            } else {
-                if (HdHudRectContains(HdHudCardRect(HEALTHBOX_TYPE_PLAYER_SOLO), x, y)
-                    || HdHudRectContains(HdHudCardRect(HEALTHBOX_TYPE_ENEMY_SOLO), x, y)) {
-                    hitCard = TRUE;
-                }
-            }
-            if (hitCard) {
-                *outIsInfoToggle = TRUE;
-                return -1;
-            }
-            {
-                BOOL tagShift = (HdHudUseBdsp3dLayout() && (battleType & BATTLE_TYPE_DOUBLES)
-                    && BattleSystem_GetParty(btlSubscreen->battleSys, BATTLER_PLAYER_1)
-                        != BattleSystem_GetParty(btlSubscreen->battleSys, BATTLER_PLAYER_2)) ? TRUE : FALSE;
-                SIM_HudHD_Rect yRect = tagShift
-                    ? (SIM_HudHD_Rect){ 164.0f, 172.0f, 39.0f, 18.0f }
-                    : (SIM_HudHD_Rect){ 122.0f, 172.0f, 52.0f, 18.0f };
-                if (frame.showKeyHints && HdHudRectContains(yRect, x, y)) {
-                    *outIsInfoToggle = TRUE;
-                    return -1;
-                }
-            }
-            if (FALSE) {
-                *outIsInfoToggle = TRUE;
-                return -1;
+        {
+            SIM_HudHD_Rect r = frame.buttons[i].rect;
+            if ((float)x >= r.x && (float)x < r.x + r.w && (float)y >= r.y && (float)y < r.y + r.h) {
+                return btnTouchIdx[i];
             }
         }
     }
     return -1;
-}
-
-static int HdHudTouchButtonIndex(BattleSubscreen *btlSubscreen, int x, int y)
-{
-    return HdHudTouchButtonIndexEx(btlSubscreen, x, y, NULL, NULL);
 }
 
 static int HdHudMapStatus(const HealthBox *hb, Pokemon *mon)
@@ -3199,7 +2328,29 @@ static int HdHudMapStatus(const HealthBox *hb, Pokemon *mon)
     }
 }
 
-static void HdHudFillCardEx(BattleSystem *battleSys, const HealthBox *hb, SIM_HudHD_Card *card, BOOL ignoreHdVisible)
+static SIM_HudHD_Rect HdHudCardRect(u8 healthboxType)
+{
+    switch (healthboxType) {
+    case HEALTHBOX_TYPE_PLAYER_SOLO:
+    case HEALTHBOX_TYPE_SAFARI_ZONE:
+    case HEALTHBOX_TYPE_PAL_PARK:
+        return (SIM_HudHD_Rect){ 8.0f, 144.0f, 110.0f, 33.0f };
+    case HEALTHBOX_TYPE_ENEMY_SOLO:
+        return (SIM_HudHD_Rect){ 234.0f, 8.0f, 100.0f, 22.0f };
+    case HEALTHBOX_TYPE_PLAYER_SLOT_1:
+        return (SIM_HudHD_Rect){ 8.0f, 118.0f, 102.0f, 29.0f };
+    case HEALTHBOX_TYPE_PLAYER_SLOT_2:
+        return (SIM_HudHD_Rect){ 8.0f, 149.0f, 102.0f, 29.0f };
+    case HEALTHBOX_TYPE_ENEMY_SLOT_1:
+        return (SIM_HudHD_Rect){ 236.0f, 6.0f, 98.0f, 21.0f };
+    case HEALTHBOX_TYPE_ENEMY_SLOT_2:
+        return (SIM_HudHD_Rect){ 236.0f, 29.0f, 98.0f, 21.0f };
+    default:
+        return (SIM_HudHD_Rect){ 8.0f, 144.0f, 110.0f, 33.0f };
+    }
+}
+
+static void HdHudFillCard(BattleSystem *battleSys, const HealthBox *hb, SIM_HudHD_Card *card)
 {
     u32 battleType = BattleSystem_GetBattleType(battleSys);
     BOOL isPlayer;
@@ -3207,7 +2358,7 @@ static void HdHudFillCardEx(BattleSystem *battleSys, const HealthBox *hb, SIM_Hu
     float animHp;
     int dispHp;
 
-    if (hb == NULL || hb->mainSprite == NULL || (!ignoreHdVisible && !hb->hdVisible)) {
+    if (hb == NULL || hb->mainSprite == NULL || !hb->hdVisible) {
         card->visible = 0;
         return;
     }
@@ -3286,8 +2437,7 @@ static void HdHudFillCardEx(BattleSystem *battleSys, const HealthBox *hb, SIM_Hu
     }
     card->showHpNumbers = isPlayer ? 1 : 0;
 
-    if ((HdHudUseBdsp3dLayout() ? isPlayer : (hb->type == HEALTHBOX_TYPE_PLAYER_SOLO))
-        && hb->level < MAX_POKEMON_LEVEL && hb->maxExp > 0) {
+    if (hb->type == HEALTHBOX_TYPE_PLAYER_SOLO && hb->level < MAX_POKEMON_LEVEL && hb->maxExp > 0) {
         float animExp;
         if (hb->expTemp != (-0x7fffffff - 1) && hb->expTemp > 0) {
             animExp = (hb->maxExp < 64) ? ((float)hb->expTemp / 256.0f) : (float)hb->expTemp;
@@ -3370,32 +2520,6 @@ static u32 HdHudHashBytes(const void *data, size_t len)
     return h;
 }
 
-static void HdHudWriteJsonStr(FILE *f, const char *s)
-{
-    fputc('"', f);
-    if (s != NULL) {
-        const unsigned char *p = (const unsigned char *)s;
-        while (*p != '\0') {
-            if (*p == '"' || *p == '\\') {
-                fputc('\\', f);
-                fputc((int)*p, f);
-            } else if (*p == '\n') {
-                fputs("\\n", f);
-            } else if (*p == '\r') {
-                fputs("\\r", f);
-            } else if (*p == '\t') {
-                fputs("\\t", f);
-            } else if (*p < 0x20) {
-                fputc(' ', f);
-            } else {
-                fputc((int)*p, f);
-            }
-            p++;
-        }
-    }
-    fputc('"', f);
-}
-
 static void HdHudDumpFrame(const SIM_HudHD_Frame *frame)
 {
     const char *path = getenv("SIM_HUDHD_DUMP");
@@ -3463,18 +2587,7 @@ static void HdHudDumpFrame(const SIM_HudHD_Frame *frame)
         fprintf(f, "{\"visible\":%d,\"rect\":[%.0f,%.0f,%.0f,%.0f],\"name\":\"%s\",\"type\":%d,\"category\":%d,\"pp\":%d,\"maxPp\":%d,\"eff\":%d,\"selected\":%d,\"enabled\":%d}",
             m->visible, m->rect.x, m->rect.y, m->rect.w, m->rect.h, m->name, m->type, m->category, m->pp, m->maxPp, m->effectiveness, m->selected, m->enabled);
     }
-    fprintf(f, "],\"quickBallCount\":%d,\"showKeyHints\":%d,\"infoCard\":{\"visible\":%d,\"kind\":%d,\"rect\":[%.0f,%.0f,%.0f,%.0f],\"title\":",
-        frame->quickBallCount, frame->showKeyHints,
-        frame->infoCard.visible, frame->infoCard.kind,
-        frame->infoCard.rect.x, frame->infoCard.rect.y, frame->infoCard.rect.w, frame->infoCard.rect.h);
-    HdHudWriteJsonStr(f, frame->infoCard.title);
-    fprintf(f, ",\"line1\":");
-    HdHudWriteJsonStr(f, frame->infoCard.line1);
-    fprintf(f, ",\"line2\":");
-    HdHudWriteJsonStr(f, frame->infoCard.line2);
-    fprintf(f, ",\"desc\":");
-    HdHudWriteJsonStr(f, frame->infoCard.desc);
-    fprintf(f, ",\"type\":%d,\"category\":%d}}\n", frame->infoCard.type, frame->infoCard.category);
+    fprintf(f, "]}\n");
     fclose(f);
 }
 
@@ -3484,21 +2597,9 @@ void BattleHud_SyncFrame(BattleSystem *battleSys)
     int maxBattlers, i;
     BOOL anyPlayerCard = FALSE;
     BOOL anyEnemyCard = FALSE;
-    int player1Slot = -1;
-    int player2Slot = -1;
-    int enemy1Slot = -1;
-    int enemy2Slot = -1;
-    BOOL player1CardVis = FALSE;
-    BOOL player2CardVis = FALSE;
-    BOOL enemy1CardVis = FALSE;
-    BOOL enemy2CardVis = FALSE;
     u32 battleType;
     int btnTouchIdx[SIM_HUDHD_MAX_BUTTONS];
     int moveTouchIdx[SIM_HUDHD_MAX_MOVES];
-    BOOL bdsp3d;
-    int seqHideMask = 0;
-    BOOL isMoveAnim = FALSE;
-    BattleAnimSystem *animSys = NULL;
 
     if (battleSys == NULL || !BattleHud_IsHdMode()) {
         return;
@@ -3509,16 +2610,6 @@ void BattleHud_SyncFrame(BattleSystem *battleSys)
     frame.canvasW = (float)WIDE_HUD_WIDTH_PX;
     frame.canvasH = (float)HW_LCD_HEIGHT;
 
-    bdsp3d = HdHudUseBdsp3dLayout();
-    if (bdsp3d) {
-        seqHideMask = BattleBdspSeq_GetHudHideMask();
-        animSys = BattleSystem_GetBattleAnimSystem(battleSys);
-        if (animSys != NULL && BattleAnimSystem_IsMoveActive(animSys)
-            && animSys->moveArcID == NARC_INDEX_WAZAEFFECT__WE) {
-            isMoveAnim = TRUE;
-        }
-    }
-
     maxBattlers = BattleSystem_GetMaxBattlers(battleSys);
     if (maxBattlers > SIM_HUDHD_MAX_CARDS) {
         maxBattlers = SIM_HUDHD_MAX_CARDS;
@@ -3526,28 +2617,7 @@ void BattleHud_SyncFrame(BattleSystem *battleSys)
     for (i = 0; i < maxBattlers; i++) {
         BattlerData *bd = BattleSystem_GetBattlerData(battleSys, i);
         HealthBox *hb = (bd != NULL) ? BattlerData_GetHealthBox(bd) : NULL;
-        int btype = (bd != NULL) ? BattleSystem_GetBattlerType(battleSys, i) : -1;
-        BOOL keepCardForMoveSlide = (bdsp3d && (seqHideMask != 0 || isMoveAnim || sHud.postMoveHoldFrames > 0)
-            && sHud.preAnimCardVisible[i] && hb != NULL && hb->mainSprite != NULL
-            && hb->maxHP > 0 && hb->curHP > 0
-            && !(hb->scrollDirection == HEALTHBOX_SCROLL_OUT && hb->doneScrolling)) ? TRUE : FALSE;
-        HdHudFillCardEx(battleSys, hb, &frame.cards[i], keepCardForMoveSlide);
-        if (bdsp3d && seqHideMask == 0 && !isMoveAnim && sHud.postMoveHoldFrames == 0) {
-            sHud.preAnimCardVisible[i] = frame.cards[i].visible ? TRUE : FALSE;
-        }
-        if (btype == BATTLER_TYPE_SOLO_PLAYER || btype == BATTLER_TYPE_PLAYER_SIDE_SLOT_1) {
-            player1Slot = i;
-            player1CardVis = frame.cards[i].visible ? TRUE : FALSE;
-        } else if (btype == BATTLER_TYPE_PLAYER_SIDE_SLOT_2) {
-            player2Slot = i;
-            player2CardVis = frame.cards[i].visible ? TRUE : FALSE;
-        } else if (btype == BATTLER_TYPE_SOLO_ENEMY || btype == BATTLER_TYPE_ENEMY_SIDE_SLOT_1) {
-            enemy1Slot = i;
-            enemy1CardVis = frame.cards[i].visible ? TRUE : FALSE;
-        } else if (btype == BATTLER_TYPE_ENEMY_SIDE_SLOT_2) {
-            enemy2Slot = i;
-            enemy2CardVis = frame.cards[i].visible ? TRUE : FALSE;
-        }
+        HdHudFillCard(battleSys, hb, &frame.cards[i]);
         if (frame.cards[i].visible) {
             if (frame.cards[i].isPlayer) {
                 anyPlayerCard = TRUE;
@@ -3561,145 +2631,28 @@ void BattleHud_SyncFrame(BattleSystem *battleSys)
     if (battleType & (BATTLE_TYPE_SAFARI | BATTLE_TYPE_PAL_PARK)) {
         anyPlayerCard = FALSE;
     }
-    if (HdHudUseBdsp3dLayout()) {
-        // Wave 3/4 BDSP parity: player 6-ball bar tucked directly BELOW the left half
-        // of the player card(s); enemy bar(s) tucked directly ABOVE the enemy card(s),
-        // with split strips for distinct 2-vs-2 / Tag trainer parties (ref_bdsp_doubles.jpg).
-        BOOL isDoubles = ((battleType & BATTLE_TYPE_DOUBLES) != 0) ? TRUE : FALSE;
-        BOOL splitEnemyParties = (isDoubles
-            && enemy1Slot >= 0 && enemy2Slot >= 0
-            && BattleSystem_GetBattlerData(battleSys, enemy1Slot) != NULL
-            && BattleSystem_GetBattlerData(battleSys, enemy2Slot) != NULL
-            && BattleSystem_GetParty(battleSys, enemy1Slot) != BattleSystem_GetParty(battleSys, enemy2Slot))
-            ? TRUE : FALSE;
-        BOOL splitPlayerParties = (isDoubles
-            && player1Slot >= 0 && player2Slot >= 0
-            && BattleSystem_GetBattlerData(battleSys, player1Slot) != NULL
-            && BattleSystem_GetBattlerData(battleSys, player2Slot) != NULL
-            && BattleSystem_GetParty(battleSys, player1Slot) != BattleSystem_GetParty(battleSys, player2Slot))
-            ? TRUE : FALSE;
-
-        HdHudFillPartyStrip(battleSys, (player1Slot >= 0) ? player1Slot : BATTLER_PLAYER_1,
-            (SIM_HudHD_Rect){ 8.0f, 175.5f, 56.0f, 8.5f },
-            splitPlayerParties ? (player1CardVis && anyPlayerCard) : anyPlayerCard,
-            &frame.partyStrips[0]);
-        if (splitPlayerParties) {
-            HdHudFillPartyStrip(battleSys, player2Slot,
-                (SIM_HudHD_Rect){ 108.0f, 175.5f, 54.0f, 8.5f },
-                player2CardVis && anyPlayerCard,
-                &frame.extraPartyStrips[0]);
-        }
-
-        if (splitEnemyParties) {
-            HdHudFillPartyStrip(battleSys, enemy1Slot,
-                (SIM_HudHD_Rect){ 184.0f, 2.0f, 50.0f, 8.5f },
-                enemy1CardVis && (battleType & BATTLE_TYPE_TRAINER),
-                &frame.partyStrips[1]);
-            HdHudFillPartyStrip(battleSys, enemy2Slot,
-                (SIM_HudHD_Rect){ 282.0f, 2.0f, 50.0f, 8.5f },
-                enemy2CardVis && (battleType & BATTLE_TYPE_TRAINER),
-                &frame.extraPartyStrips[1]);
-        } else {
-            HdHudFillPartyStrip(battleSys, (enemy1Slot >= 0) ? enemy1Slot : BATTLER_ENEMY_1,
-                (SIM_HudHD_Rect){ 236.0f, 2.0f, 54.0f, 8.5f },
-                anyEnemyCard && (battleType & BATTLE_TYPE_TRAINER),
-                &frame.partyStrips[1]);
-        }
-    } else {
-        HdHudFillPartyStrip(battleSys, BATTLER_PLAYER_1,
-            (battleType & BATTLE_TYPE_DOUBLES)
-                ? (SIM_HudHD_Rect){ 8.0f, 180.0f, 102.0f, 10.0f }
-                : (SIM_HudHD_Rect){ 8.0f, 179.0f, 110.0f, 10.0f },
-            anyPlayerCard, &frame.partyStrips[0]);
-        HdHudFillPartyStrip(battleSys, BATTLER_ENEMY_1,
-            (battleType & BATTLE_TYPE_DOUBLES)
-                ? (SIM_HudHD_Rect){ 236.0f, 52.0f, 98.0f, 10.0f }
-                : (SIM_HudHD_Rect){ 234.0f, 32.0f, 100.0f, 11.0f },
-            anyEnemyCard && (battleType & BATTLE_TYPE_TRAINER), &frame.partyStrips[1]);
-    }
+    HdHudFillPartyStrip(battleSys, BATTLER_PLAYER_1,
+        (battleType & BATTLE_TYPE_DOUBLES)
+            ? (SIM_HudHD_Rect){ 8.0f, 180.0f, 102.0f, 10.0f }
+            : (SIM_HudHD_Rect){ 8.0f, 179.0f, 110.0f, 10.0f },
+        anyPlayerCard, &frame.partyStrips[0]);
+    HdHudFillPartyStrip(battleSys, BATTLER_ENEMY_1,
+        (battleType & BATTLE_TYPE_DOUBLES)
+            ? (SIM_HudHD_Rect){ 236.0f, 52.0f, 98.0f, 10.0f }
+            : (SIM_HudHD_Rect){ 234.0f, 32.0f, 100.0f, 11.0f },
+        anyEnemyCard && (battleType & BATTLE_TYPE_TRAINER), &frame.partyStrips[1]);
 
     if (sHud.activeSubscreen != NULL) {
         HdHudPopulateButtonsAndMoves(sHud.activeSubscreen, &frame, btnTouchIdx, moveTouchIdx);
     }
 
-    HdHudDumpFrame(&frame);
-    BattleBdspDialogue_FillFrame(battleSys, &frame);
-    BattleBdspOverlay_FillFrame(battleSys, &frame);
-    if (frame.dialogue.visible) {
-        frame.extraPartyStrips[0].visible = 0;
-    }
-    if (frame.overlay.kind != SIM_HUDHD_OVERLAY_NONE) {
-        frame.extraPartyStrips[0].visible = 0;
-        frame.extraPartyStrips[1].visible = 0;
-    }
-
-    // Wave 6: BDSP GaugeDisp HP-bar move-time slide choreography (strictly gated on HdHudUseBdsp3dLayout()).
-    if (bdsp3d) {
-        static int sLastSeqHideMask = 0;
-        static BOOL sHadSeqOverride = FALSE;
-        int hideMask = 0;
-        int dmgShowMask = 0;
-        BOOL seqHasGauge = BattleBdspSeq_HasGaugeOverride();
-
-        for (i = 0; i < maxBattlers; i++) {
-            BattlerData *bd = BattleSystem_GetBattlerData(battleSys, i);
-            HealthBox *hb = (bd != NULL) ? BattlerData_GetHealthBox(bd) : NULL;
-            if (hb != NULL && hb->task_10 != NULL && hb->command == BATTLE_COMMAND_UPDATE_HP_GAUGE) {
-                dmgShowMask |= (1 << i);
-            }
-        }
-
-        if (frame.overlay.kind != SIM_HUDHD_OVERLAY_NONE || sHud.activeSubscreen != NULL) {
-            sHud.postMoveHoldFrames = 0;
-            sHadSeqOverride = FALSE;
-            sLastSeqHideMask = 0;
-            hideMask = 0;
-        } else if (seqHasGauge) {
-            hideMask = (seqHideMask & 0xF) & ~dmgShowMask;
-            if (frame.dialogue.visible && !isMoveAnim) {
-                hideMask = 0;
-            }
-            sLastSeqHideMask = hideMask;
-            sHadSeqOverride = TRUE;
-            if (animSys != NULL && animSys->context != NULL && animSys->context->defender < MAX_BATTLERS) {
-                sHud.lastMoveDefender = (int)animSys->context->defender;
-            }
-            sHud.postMoveHoldFrames = (hideMask != 0 || dmgShowMask != 0) ? 24 : 0;
-        } else if (isMoveAnim) {
-            // Preserve last sequence mask across sequence-end handoff to prevent card flicker (Opus P2-1).
-            hideMask = (sHadSeqOverride ? sLastSeqHideMask : 0xF) & ~dmgShowMask;
-            if (animSys != NULL && animSys->context != NULL && animSys->context->defender < MAX_BATTLERS) {
-                sHud.lastMoveDefender = (int)animSys->context->defender;
-            }
-            sHud.postMoveHoldFrames = 48;
-        } else if (sHud.postMoveHoldFrames > 0) {
-            sHadSeqOverride = FALSE;
-            if (dmgShowMask != 0) {
-                sHud.postMoveHoldFrames = 20;
-                hideMask = 0xF & ~dmgShowMask;
-            } else if (frame.dialogue.visible) {
-                sHud.postMoveHoldFrames = 0;
-                hideMask = 0;
-            } else if (sHud.lastMoveDefender >= 0 && sHud.lastMoveDefender < maxBattlers
-                && sHud.postMoveHoldFrames > 10) {
-                hideMask = 0xF & ~(1 << sHud.lastMoveDefender);
-                sHud.postMoveHoldFrames--;
-            } else {
-                sHud.postMoveHoldFrames--;
-                hideMask = 0;
-            }
-        } else {
-            sHadSeqOverride = FALSE;
-            sLastSeqHideMask = 0;
-        }
-        frame.moveAnimHideMask = hideMask;
-    }
-
+    BattleGen5Dialogue_FillFrame(battleSys, &frame);
     if (SIM_Battle3D_Gen5Enabled()) {
         int ci, bi;
         int visButtons = 0, visMoves = 0;
         BOOL enemyCardVis = FALSE, playerCardVis = FALSE;
         BOOL menuOpen;
+        BOOL isDoubles = (BattleSystem_GetBattleType(battleSys) & BATTLE_TYPE_DOUBLES) ? TRUE : FALSE;
         for (bi = 0; bi < frame.numButtons && bi < SIM_HUDHD_MAX_BUTTONS; ++bi) {
             if (frame.buttons[bi].visible && frame.buttons[bi].rect.h > 0.5f) visButtons++;
         }
@@ -3708,8 +2661,8 @@ void BattleHud_SyncFrame(BattleSystem *battleSys)
         }
         menuOpen = (visButtons > 0 || visMoves > 0) ? TRUE : FALSE;
 
-        // Use the authentic original Pokémon Platinum DS pixel-art HealthBoxes (healthbox.c)
-        // in Gen 5 mode instead of flat HD cards, while keeping BW2 dialogue & touch menus!
+        // Authentic Pokémon Platinum pixel-art HealthBoxes (healthbox.c) draw in Gen 5 mode;
+        // hide duplicate HD cards and position party strips cleanly below them!
         frame.gen5Style = 1;
         for (ci = 0; ci < SIM_HUDHD_MAX_CARDS; ++ci) {
             if (frame.cards[ci].visible) {
@@ -3718,41 +2671,32 @@ void BattleHud_SyncFrame(BattleSystem *battleSys)
             }
             frame.cards[ci].visible = 0;
         }
-        {
-            BOOL isDoubles = (BattleSystem_GetBattleType(battleSys) & BATTLE_TYPE_DOUBLES) ? TRUE : FALSE;
-            if (frame.partyStrips[1].visible) {
-                frame.partyStrips[1].rect.x = 6.0f;
-                frame.partyStrips[1].rect.y = enemyCardVis ? (isDoubles ? 76.0f : 54.0f) : 15.0f;
-                frame.partyStrips[1].rect.w = 90.0f;
-                frame.partyStrips[1].rect.h = 12.0f;
-            }
-            if (frame.partyStrips[0].visible) {
-                if (menuOpen) {
-                    frame.partyStrips[0].visible = 0;
-                } else {
-                    frame.partyStrips[0].rect.x = 244.0f;
-                    frame.partyStrips[0].rect.y = playerCardVis ? (isDoubles ? 78.0f : 68.0f) : 108.0f;
-                    frame.partyStrips[0].rect.w = 92.0f;
-                    frame.partyStrips[0].rect.h = 12.0f;
-                }
+        if (frame.partyStrips[1].visible) {
+            frame.partyStrips[1].rect.x = 6.0f;
+            frame.partyStrips[1].rect.y = enemyCardVis ? (isDoubles ? 76.0f : 54.0f) : 15.0f;
+            frame.partyStrips[1].rect.w = 90.0f;
+            frame.partyStrips[1].rect.h = 12.0f;
+        }
+        if (frame.partyStrips[0].visible) {
+            if (menuOpen) {
+                frame.partyStrips[0].visible = 0;
+            } else {
+                frame.partyStrips[0].rect.x = 244.0f;
+                frame.partyStrips[0].rect.y = playerCardVis ? (isDoubles ? 78.0f : 68.0f) : 108.0f;
+                frame.partyStrips[0].rect.w = 92.0f;
+                frame.partyStrips[0].rect.h = 12.0f;
             }
         }
     }
+
+    HdHudDumpFrame(&frame);
     GameHudHD_Submit(&frame);
 }
 
 void BattleHud_Reset(void)
 {
     SIM_HudHD_Frame frame;
-    sHudEnvCacheValid = FALSE;
     sHud.activeSubscreen = NULL;
-    sHud.infoCardMode = 0;
-    sHud.infoCardMenu = -1;
-    sHud.lastConfirmWasKey = FALSE;
-    sHud.cachedMoveInfoId = 0;
-    memset(sHud.preAnimCardVisible, 0, sizeof(sHud.preAnimCardVisible));
-    sHud.lastMoveDefender = -1;
-    sHud.postMoveHoldFrames = 0;
     if (!BattleHud_IsHdMode()) {
         return;
     }
@@ -3761,8 +2705,7 @@ void BattleHud_Reset(void)
     frame.canvasW = (float)WIDE_HUD_WIDTH_PX;
     frame.canvasH = (float)HW_LCD_HEIGHT;
     HdHudDumpFrame(&frame);
-    BattleBdspDialogue_Reset();
-    BattleBdspOverlay_Reset();
+    BattleGen5Dialogue_Reset();
     GameHudHD_Submit(&frame);
 }
 
@@ -3824,31 +2767,18 @@ int BattleHud_Update(BattleSubscreen *btlSubscreen)
     BOOL widePixel;
 
     if (!BattleHud_IsEnabled() || btlSubscreen == NULL) {
-        sHud.lastConfirmWasKey = FALSE;
         if (btlSubscreen != NULL) {
             sHud.activeSubscreen = NULL;
-            sHud.infoCardMode = 0;
-            sHud.infoCardMenu = -1;
             HudHideInternal(btlSubscreen);
         }
-        SIM_Wide_SetMainTouchEnabled(0);
         return -1;
     }
 
-    sHud.lastConfirmWasKey = FALSE;
     menu = btlSubscreen->activeMenuConfigIndex;
-    // Config 0 is idle; config 18 is the legacy Battle Video Stop button (handled by docked bottom touch).
-    if (menu == HUD_MENU_IDLE || menu < 0 || menu >= 18) {
+    if (menu == HUD_MENU_IDLE || menu < 0) {
         sHud.activeSubscreen = NULL;
-        sHud.infoCardMode = 0;
-        sHud.infoCardMenu = -1;
         HudHideInternal(btlSubscreen);
-        SIM_Wide_SetMainTouchEnabled(0);
         return -1;
-    }
-    if (sHud.infoCardMode != 0 && menu != sHud.infoCardMenu) {
-        sHud.infoCardMode = 0;
-        sHud.infoCardMenu = -1;
     }
 
     hdMode = BattleHud_IsHdMode();
@@ -3861,57 +2791,18 @@ int BattleHud_Update(BattleSubscreen *btlSubscreen)
     }
     SIM_Wide_SetMainTouchEnabled(1);
 
-    // Wild quick-ball shortcut: X opens Bag focused on Poké Balls pocket cleanly.
+    // Wild quick-ball shortcut: X opens Bag immediately in BDSP corner HUD.
     if ((bdsp3d || hdMode) && !btlSubscreen->isPanelSliding
         && BdspHudHasWildQuickBall(btlSubscreen, menu)
-        && HdHudQuickBallEnabled(btlSubscreen->battleSys, NULL)
         && (gSystem.pressedKeys & PAD_BUTTON_X)) {
-        HdHudPrepareQuickBallBag(btlSubscreen);
-        sHud.lastConfirmWasKey = TRUE;
         return 1;
     }
 
-    // Main-screen click: confirm like a bottom-screen touch (or toggle info card).
-    if (!btlSubscreen->isPanelSliding && SIM_Wide_PollMainTouch(&touchX, &touchY)) {
-        if (hdMode) {
-            BOOL isQuickBall = FALSE;
-            BOOL isInfoToggle = FALSE;
-            int button = HdHudTouchButtonIndexEx(btlSubscreen, touchX, touchY, &isQuickBall, &isInfoToggle);
-            if (isInfoToggle) {
-                if (sHud.infoCardMode != 0) {
-                    sHud.infoCardMode = 0;
-                    sHud.infoCardMenu = -1;
-                } else if (menu == HUD_MENU_MOVE) {
-                    sHud.infoCardMode = 1;
-                    sHud.infoCardMenu = menu;
-                } else if (menu >= 1 && menu <= 10) {
-                    sHud.infoCardMode = 2;
-                    sHud.infoCardMenu = menu;
-                }
-                Sound_PlayEffect(SE_CONFIRM_sseq_3);
-                return -1;
-            }
-            if (isQuickBall) {
-                HdHudPrepareQuickBallBag(btlSubscreen);
-                return button;
-            }
-            if (button >= 0) {
-                sHud.infoCardMode = 0;
-                sHud.infoCardMenu = -1;
-                return button;
-            }
-        } else {
-            int button = HudTouchButtonIndex(btlSubscreen, touchX, touchY);
-            if (button >= 0) {
-                if (bdsp3d && BdspHudHasWildQuickBall(btlSubscreen, menu)) {
-                    int wy = BDSP_HUD_ACTION_Y * 8;
-                    int wx = BDSP_HUD_ACTION_X * 8;
-                    if (touchX >= wx + 3 && touchX < wx + 91 && touchY >= wy + 1 && touchY < wy + 19) {
-                        HdHudPrepareQuickBallBag(btlSubscreen);
-                    }
-                }
-                return button;
-            }
+    // Main-screen click: confirm like a bottom-screen touch.
+    if (SIM_Wide_PollMainTouch(&touchX, &touchY)) {
+        int button = HudTouchButtonIndex(btlSubscreen, touchX, touchY);
+        if (button >= 0) {
+            return button;
         }
     }
 
