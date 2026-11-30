@@ -889,8 +889,11 @@ def find_hgss_rom(explicit_rom: str | None, repo_root: Path) -> Path | None:
         candidates.append(base / "heartGold.nds")
         candidates.append(base / "soulSilver.nds")
     for cand in candidates:
-        if cand.is_file():
-            return cand
+        try:
+            if cand.is_file():
+                return cand
+        except OSError:
+            pass
     return None
 
 
