@@ -622,6 +622,41 @@ static void HealthBox_BaseXY(u8 type, int *outX, int *outY)
 {
     const SpriteTemplate *template = HealthBox_MainSpriteTemplate(type);
 
+    if (SIM_Battle3D_Gen5Enabled()) {
+        switch (type) {
+        case HEALTHBOX_TYPE_PLAYER_SOLO:
+        case HEALTHBOX_TYPE_SAFARI_ZONE:
+        case HEALTHBOX_TYPE_PAL_PARK:
+            // Top-right open sky: 0% overlap with Chimchar, Starly, Action Menu (y=96), 4-Move Picker (y=74), or dialogue!
+            *outX = 278;
+            *outY = 42;
+            return;
+        case HEALTHBOX_TYPE_ENEMY_SOLO:
+            // Top-left open sky, cleanly below top-left FF/MAX pill!
+            *outX = 64;
+            *outY = 34;
+            return;
+        case HEALTHBOX_TYPE_PLAYER_SLOT_1:
+            *outX = 278;
+            *outY = 30;
+            return;
+        case HEALTHBOX_TYPE_PLAYER_SLOT_2:
+            *outX = 272;
+            *outY = 59;
+            return;
+        case HEALTHBOX_TYPE_ENEMY_SLOT_1:
+            *outX = 64;
+            *outY = 22;
+            return;
+        case HEALTHBOX_TYPE_ENEMY_SLOT_2:
+            *outX = 58;
+            *outY = 56;
+            return;
+        default:
+            break;
+        }
+    }
+
     if (SIM_Battle3D_IsEnabled()) {
         switch (type) {
         case HEALTHBOX_TYPE_PLAYER_SOLO:
@@ -1116,7 +1151,7 @@ void HealthBox_Enable(HealthBox *healthbox, BOOL enable)
         return;
     }
 
-    if (BattleHud_IsHdMode()) {
+    if (BattleHud_IsHdMode() && !SIM_Battle3D_Gen5Enabled()) {
         ManagedSprite_SetDrawFlag(healthbox->mainSprite, FALSE);
         HealthBox_EnableArrow(healthbox, FALSE);
         return;
@@ -1131,7 +1166,7 @@ BOOL HealthBox_IsVisible(const HealthBox *healthbox)
     if (healthbox == NULL) {
         return FALSE;
     }
-    if (BattleHud_IsHdMode()) {
+    if (BattleHud_IsHdMode() && !SIM_Battle3D_Gen5Enabled()) {
         return healthbox->hdVisible ? TRUE : FALSE;
     }
     if (healthbox->mainSprite == NULL) {
@@ -1157,8 +1192,8 @@ void HealthBox_OffsetPositionXY(HealthBox *healthbox, int x, int y)
 
 void HealthBox_Scroll(HealthBox *healthbox, enum HealthBoxScrollDirection direction)
 {
-    BOOL bdsp3d = SIM_Battle3D_IsEnabled();
-    int scrollOut = (bdsp3d || BattleHud_IsWidePixelMode()) ? 128 : HEALTHBOX_SCROLL_OUT_OFFSET;
+    BOOL bdsp3d = (SIM_Battle3D_IsEnabled() && !SIM_Battle3D_Gen5Enabled()) ? TRUE : FALSE;
+    int scrollOut = (SIM_Battle3D_IsEnabled() || BattleHud_IsWidePixelMode()) ? 128 : HEALTHBOX_SCROLL_OUT_OFFSET;
 
     GF_ASSERT(healthbox != NULL);
     GF_ASSERT(healthbox->mainSprite != NULL);
@@ -1200,8 +1235,8 @@ static void Healthbox_Task_Scroll(SysTask *task, void *data)
     HealthBox *healthbox = data;
     int done = 0;
     int baseX, baseY;
-    BOOL bdsp3d = SIM_Battle3D_IsEnabled();
-    int scrollOut = (bdsp3d || BattleHud_IsWidePixelMode()) ? 128 : HEALTHBOX_SCROLL_OUT_OFFSET;
+    BOOL bdsp3d = (SIM_Battle3D_IsEnabled() && !SIM_Battle3D_Gen5Enabled()) ? TRUE : FALSE;
+    int scrollOut = (SIM_Battle3D_IsEnabled() || BattleHud_IsWidePixelMode()) ? 128 : HEALTHBOX_SCROLL_OUT_OFFSET;
 
     HealthBox_BaseXY(healthbox->type, &baseX, &baseY);
 
@@ -1277,8 +1312,9 @@ static void Healthbox_Task_Scroll(SysTask *task, void *data)
         } else {
             x -= HEALTHBOX_SCROLL_SPEED;
 
-            if (x < baseX - HEALTHBOX_SCROLL_SPEED) {
-                x = baseX - HEALTHBOX_SCROLL_SPEED;
+            int enemyStopX = SIM_Battle3D_Gen5Enabled() ? (baseX - scrollOut) : (baseX - HEALTHBOX_SCROLL_SPEED);
+            if (x < enemyStopX) {
+                x = enemyStopX;
                 done++;
             }
         }

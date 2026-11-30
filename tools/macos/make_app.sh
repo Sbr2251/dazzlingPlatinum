@@ -29,6 +29,11 @@ for f in header.bin firmware.bin language.csv; do cp "$BUILDDIR/$f" "$C/Resource
 [ -d "$ROOT/res/battle3d" ] && cp -R "$ROOT/res/battle3d" "$C/Resources/game/battle3d"
 # BDSP HD battle HUD font assets (OFL)
 [ -d "$ROOT/res/hudhd" ] && cp -R "$ROOT/res/hudhd" "$C/Resources/game/hudhd"
+# Optional compact Gen 5 BW2 battle assets (~2.2 MB)
+if [ -n "${GEN5_ASSETS_DIR:-}" ] && [ -f "$GEN5_ASSETS_DIR/manifest.json" ]; then
+  mkdir -p "$C/Resources/game/gen5_assets"
+  cp -RL "$GEN5_ASSETS_DIR/." "$C/Resources/game/gen5_assets/"
+fi
 # Following Pokemon archive (optional; built from user HGSS ROM + Gen 5 icons)
 if [ -f "$ROOT/tools/follow_mon/build_follow_mon.py" ]; then
   python3 "$ROOT/tools/follow_mon/build_follow_mon.py" --optional --if-stale --out "$BUILDDIR/follow_mon.narc"

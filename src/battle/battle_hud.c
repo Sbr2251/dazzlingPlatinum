@@ -3120,7 +3120,19 @@ static int HdHudTouchButtonIndexEx(BattleSubscreen *btlSubscreen, int x, int y,
             }
         } else if (menu >= 1 && menu <= 10) {
             BOOL hitCard = FALSE;
-            if (battleType & BATTLE_TYPE_DOUBLES) {
+            if (SIM_Battle3D_Gen5Enabled()) {
+                if (battleType & BATTLE_TYPE_DOUBLES) {
+                    if (HdHudRectContains((SIM_HudHD_Rect){ 0.0f, 6.0f, 130.0f, 67.0f }, x, y)
+                        || HdHudRectContains((SIM_HudHD_Rect){ 208.0f, 14.0f, 134.0f, 62.0f }, x, y)) {
+                        hitCard = TRUE;
+                    }
+                } else {
+                    if (HdHudRectContains((SIM_HudHD_Rect){ 0.0f, 16.0f, 130.0f, 36.0f }, x, y)
+                        || HdHudRectContains((SIM_HudHD_Rect){ 212.0f, 20.0f, 130.0f, 44.0f }, x, y)) {
+                        hitCard = TRUE;
+                    }
+                }
+            } else if (battleType & BATTLE_TYPE_DOUBLES) {
                 if (HdHudRectContains(HdHudCardRect(HEALTHBOX_TYPE_PLAYER_SLOT_1), x, y)
                     || HdHudRectContains(HdHudCardRect(HEALTHBOX_TYPE_PLAYER_SLOT_2), x, y)
                     || HdHudRectContains(HdHudCardRect(HEALTHBOX_TYPE_ENEMY_SLOT_1), x, y)
@@ -3685,62 +3697,44 @@ void BattleHud_SyncFrame(BattleSystem *battleSys)
 
     if (SIM_Battle3D_Gen5Enabled()) {
         int ci, bi;
-        float menuTopY = 158.0f;
-        BOOL menuOpen = (frame.numButtons > 0 || frame.numMoves > 0) ? TRUE : FALSE;
-        int visButtons = 0, visMoves = 0, nPlayerCards = 0;
+        int visButtons = 0, visMoves = 0;
+        BOOL enemyCardVis = FALSE, playerCardVis = FALSE;
+        BOOL menuOpen;
         for (bi = 0; bi < frame.numButtons && bi < SIM_HUDHD_MAX_BUTTONS; ++bi) {
-            if (!frame.buttons[bi].visible || frame.buttons[bi].rect.h <= 0.5f) continue;
-            visButtons++;
-            if (frame.buttons[bi].rect.y < menuTopY) menuTopY = frame.buttons[bi].rect.y;
+            if (frame.buttons[bi].visible && frame.buttons[bi].rect.h > 0.5f) visButtons++;
         }
         for (bi = 0; bi < frame.numMoves && bi < SIM_HUDHD_MAX_MOVES; ++bi) {
-            if (!frame.moves[bi].visible || frame.moves[bi].rect.h <= 0.5f) continue;
-            visMoves++;
-            if (frame.moves[bi].rect.y < menuTopY) menuTopY = frame.moves[bi].rect.y;
+            if (frame.moves[bi].visible && frame.moves[bi].rect.h > 0.5f) visMoves++;
         }
         menuOpen = (visButtons > 0 || visMoves > 0) ? TRUE : FALSE;
-        for (ci = 0; ci < SIM_HUDHD_MAX_CARDS; ++ci) {
-            if (frame.cards[ci].visible && frame.cards[ci].isPlayer) nPlayerCards++;
-        }
+
+        // Use the authentic original Pokémon Platinum DS pixel-art HealthBoxes (healthbox.c)
+        // in Gen 5 mode instead of flat HD cards, while keeping BW2 dialogue & touch menus!
         frame.gen5Style = 1;
         for (ci = 0; ci < SIM_HUDHD_MAX_CARDS; ++ci) {
-            if (!frame.cards[ci].visible) continue;
-            if (!frame.cards[ci].isPlayer) {
-                // Top-left open sky, cleanly below the top-left FF/MAX pill (y=15..37)
-                int slotIdx = (ci >= 2) ? 1 : 0;
-                frame.cards[ci].rect.x = 6.0f + slotIdx * 106.0f;
-                frame.cards[ci].rect.y = 15.0f;
-                frame.cards[ci].rect.w = (slotIdx > 0 || (frame.cards[3].visible)) ? 102.0f : 114.0f;
-                frame.cards[ci].rect.h = 22.0f;
-            } else {
-                // Right column (x=220..336), dynamically pinned strictly ABOVE visible Action/Move buttons
-                // and clamped so even the top doubles card stays cleanly on-screen (>= 10px)!
-                int slotIdx = (ci >= 2) ? 1 : 0;
-                float minBaseY = 10.0f + (float)((nPlayerCards > 1) ? 34 : 0);
-                float baseY = menuOpen ? (menuTopY - 34.0f) : 124.0f;
-                if (baseY < minBaseY) baseY = minBaseY;
-                frame.cards[ci].rect.x = 220.0f;
-                frame.cards[ci].rect.y = baseY - slotIdx * 34.0f;
-                frame.cards[ci].rect.w = 116.0f;
-                frame.cards[ci].rect.h = 30.0f;
+            if (frame.cards[ci].visible) {
+                if (frame.cards[ci].isPlayer) playerCardVis = TRUE;
+                else enemyCardVis = TRUE;
             }
+            frame.cards[ci].visible = 0;
         }
-        if (frame.partyStrips[1].visible) {
-            BOOL enemyCardVis = (frame.cards[1].visible || frame.cards[3].visible) ? TRUE : FALSE;
-            frame.partyStrips[1].rect.x = 6.0f;
-            frame.partyStrips[1].rect.y = enemyCardVis ? 40.0f : 15.0f;
-            frame.partyStrips[1].rect.w = 90.0f;
-            frame.partyStrips[1].rect.h = 12.0f;
-        }
-        if (frame.partyStrips[0].visible) {
-            if (menuOpen) {
-                frame.partyStrips[0].visible = 0;
-            } else {
-                float topPlayerY = (nPlayerCards > 1) ? 74.0f : 108.0f;
-                frame.partyStrips[0].rect.x = 244.0f;
-                frame.partyStrips[0].rect.y = topPlayerY;
-                frame.partyStrips[0].rect.w = 92.0f;
-                frame.partyStrips[0].rect.h = 12.0f;
+        {
+            BOOL isDoubles = (BattleSystem_GetBattleType(battleSys) & BATTLE_TYPE_DOUBLES) ? TRUE : FALSE;
+            if (frame.partyStrips[1].visible) {
+                frame.partyStrips[1].rect.x = 6.0f;
+                frame.partyStrips[1].rect.y = enemyCardVis ? (isDoubles ? 76.0f : 54.0f) : 15.0f;
+                frame.partyStrips[1].rect.w = 90.0f;
+                frame.partyStrips[1].rect.h = 12.0f;
+            }
+            if (frame.partyStrips[0].visible) {
+                if (menuOpen) {
+                    frame.partyStrips[0].visible = 0;
+                } else {
+                    frame.partyStrips[0].rect.x = 244.0f;
+                    frame.partyStrips[0].rect.y = playerCardVis ? (isDoubles ? 78.0f : 68.0f) : 108.0f;
+                    frame.partyStrips[0].rect.w = 92.0f;
+                    frame.partyStrips[0].rect.h = 12.0f;
+                }
             }
         }
     }
