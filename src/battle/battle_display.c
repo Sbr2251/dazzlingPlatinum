@@ -198,7 +198,7 @@ static BOOL Gen5IntroScripted(BattleSystem *battleSys)
 {
     u32 battleType = BattleSystem_GetBattleType(battleSys);
 
-    if (!SIM_Battle3D_Gen5Enabled() || !BattleGen5Cam_IsDriving()) {
+    if (!SIM_Battle3D_IsEnabled() || !BattleGen5Cam_IsDriving()) {
         return FALSE;
     }
     // Singles only: doubles, link and tag battles keep the legacy 2D timeline (the Gen 5
@@ -210,7 +210,7 @@ static BOOL Gen5IntroScripted(BattleSystem *battleSys)
 // are 3D billboards, so a copy would only draw a stray 2D mon over the arena.
 static BattleMonOBJData *BattleDisplay_NewMonOBJData(BattleSystem *battleSys)
 {
-    if (SIM_Battle3D_Gen5Enabled()) {
+    if (SIM_Battle3D_IsEnabled()) {
         return NULL;
     }
     return BattleMonOBJData_NewAll(battleSys, HEAP_ID_BATTLE);
@@ -253,6 +253,9 @@ static void Task_Gen5ThrowCue(SysTask *task, void *data)
         // fall through
     case 2:
         BattleGen5Cam_SetSendOutHeld(cue->battler, FALSE);
+        // GEN5-MERGE(E): the BW2 text strip fades as the throw starts (wild battles have no tray
+        // whose PartyGauge_Hide would trigger it). Uncomment once battle_textbox.h has it:
+        // BattleTextbox_HideStrip();
         cue->state = 3;
         break;
     case 3:
@@ -5941,7 +5944,7 @@ static void SysTask_SetupUI(SysTask *task, void *data)
         uiSetupTaskData->animObjects[1] = ov12_02237F38(uiSetupTaskData->animContext, &particleEffectTemplate);
 
         // Gen 5: no 2D terrain-flash particles (white radial streaks) over the scene reveal
-        if (!SIM_Battle3D_Gen5Enabled()) {
+        if (!SIM_Battle3D_IsEnabled()) {
             ov12_02238004(uiSetupTaskData->animObjects[0]);
         }
         Sound_PlayEffect(SEQ_SE_DP_PASA2_sseq);
@@ -5971,7 +5974,7 @@ static void SysTask_SetupUI(SysTask *task, void *data)
             }
         }
 
-        if (uiSetupTaskData->frameCount == 20 && !SIM_Battle3D_Gen5Enabled()) {
+        if (uiSetupTaskData->frameCount == 20 && !SIM_Battle3D_IsEnabled()) {
             ov12_02238004(uiSetupTaskData->animObjects[1]);
         }
 
@@ -6212,7 +6215,7 @@ static void Task_HidePartyGauge(SysTask *task, void *data)
 
     // Gen 5: the battle-start tray slides out once the send-out message has printed (f248 /
     // f364), and never before its (deferred) slide-in has finished
-    if (gaugeTask->state == 0 && gaugeTask->midBattle == FALSE && SIM_Battle3D_Gen5Enabled()
+    if (gaugeTask->state == 0 && gaugeTask->midBattle == FALSE && SIM_Battle3D_IsEnabled()
         && gaugeTask->gen5Frames < GEN5_MSG_WAIT_MAX_FRAMES) {
         gaugeTask->gen5Frames++;
         if (gaugeTask->gen5Frames < 2 || Gen5MessagePrinting() || gauge == NULL || PartyGauge_ShowIsDone(gauge) != TRUE) {
@@ -6768,7 +6771,7 @@ static void Task_SpriteToOAM(SysTask *task, void *data)
     switch (spriteToOAMData->state) {
     case 0:
         GF_ASSERT(spriteToOAMData->battlerData->btlMonObjData == NULL);
-        if (!SIM_Battle3D_Gen5Enabled()) {
+        if (!SIM_Battle3D_IsEnabled()) {
             spriteToOAMData->battlerData->btlMonObjData = BattleMonOBJData_New(spriteToOAMData->battleSys, HEAP_ID_BATTLE, spriteToOAMData->battler);
         }
         spriteToOAMData->state++;
@@ -6785,7 +6788,7 @@ static void Task_OAMToSprite(SysTask *task, void *data)
 {
     OAMToSpriteData *oamToSpriteData = data;
 
-    if (oamToSpriteData->battlerData->btlMonObjData == NULL && SIM_Battle3D_Gen5Enabled()) {
+    if (oamToSpriteData->battlerData->btlMonObjData == NULL && SIM_Battle3D_IsEnabled()) {
         BattleController_EmitClearCommand(oamToSpriteData->battleSys, oamToSpriteData->battler, oamToSpriteData->command);
         Heap_Free(data);
         SysTask_Done(task);
@@ -7606,7 +7609,7 @@ static BOOL BattleDisplay_AdvanceTrainerThrowAnim(TrainerEncounterData *trainerE
     switch (userAttr) {
     case 1:
         // Gen 5: no full-screen white flash over the trainer's intro pose
-        if (trainerEncounterData->ballFlashStarted == 0 && !SIM_Battle3D_Gen5Enabled()) {
+        if (trainerEncounterData->ballFlashStarted == 0 && !SIM_Battle3D_IsEnabled()) {
             trainerEncounterData->ballFlashStarted = 1;
             ballThrowFlashData = (BallThrowFlashData *)Heap_Alloc(HEAP_ID_BATTLE, sizeof(BallThrowFlashData));
             ballThrowFlashData->state = 0;

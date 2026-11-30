@@ -35,6 +35,9 @@ BOOL BattleGen5Cam_IsPlayerTrayCue(void);
 void BattleGen5Cam_SetSendOutHeld(int battler, BOOL held);
 // The ball has left the trainer's hand (throw sound)
 BOOL BattleGen5Cam_IsBallReleased(int battler);
+// TRUE from the move / hit / faint camera leaving home until its ease back home has finished
+// (Worker E keeps the healthboxes hidden meanwhile)
+BOOL BattleGen5Cam_IsCameraAwayFromHome(void);
 // The command / move menu opened or closed (the idle drift eases home when it closes)
 void BattleGen5Cam_NotifyMenu(BOOL open);
 

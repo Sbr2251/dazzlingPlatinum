@@ -980,7 +980,7 @@ static BOOL CanRunCamera(void)
 {
     // In Gen 5 mode battle_gen5_cam.c owns the camera and the intro timeline: the BDSP camera
     // stays home so its intro focus, throw wait and healthbar holds never gate the battle
-    if (SIM_Battle3D_Gen5Enabled()) {
+    if (SIM_Battle3D_IsEnabled()) {
         return FALSE;
     }
     return sStageCamera.hasHome && sStageCamera.fields != NULL && BattleStage_IsVisible();
@@ -1476,7 +1476,7 @@ BOOL BattleStage_IsCameraReadyForMenu(void)
 {
     BOOL busy;
 
-    if (!sStageCamera.hasHome || sStageCamera.fields == NULL || SIM_Battle3D_Gen5Enabled()) {
+    if (!sStageCamera.hasHome || sStageCamera.fields == NULL || SIM_Battle3D_IsEnabled()) {
         return TRUE;
     }
 

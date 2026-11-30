@@ -234,6 +234,10 @@ typedef struct Gen5CamState {
     int idleSeg;
     float idleTimer;
 
+    // Move / faint camera: away from home until the ease back home has finished
+    BOOL awayFromHome;
+    BOOL homing;
+
     // Move / faint state
     int moveAttacker;
     int moveDefender;
@@ -365,6 +369,8 @@ void BattleGen5Cam_NotifyAttack(int attacker, int defender, int moveId)
     sG5.menuClosePending = FALSE;
     sG5.phase = GEN5_PHASE_MOVE_ATTACK;
     sG5.phaseTime = 0.0f;
+    sG5.awayFromHome = TRUE;
+    sG5.homing = FALSE;
     // Frame the attacker cleanly just like pokebw2's move attack zoom
     if (IsPlayerBattler(attacker)) {
         CamMoveTo(kCamSinglePlayerPos, kCamSinglePlayerTgt, 0.22f);
@@ -380,6 +386,13 @@ void BattleGen5Cam_NotifyHit(int battler)
     }
     if (battler >= 0 && battler < SIM_BATTLE3D_MAX_BATTLERS) {
         sG5.hitFlash[battler] = 1.0f;
+    }
+    sG5.awayFromHome = TRUE;
+    sG5.homing = FALSE;
+    if (sG5.phase == GEN5_PHASE_IDLE) {
+        // A hit without a move camera (e.g. status damage) still returns home
+        sG5.phase = GEN5_PHASE_MOVE_ATTACK;
+        sG5.phaseTime = 0.0f;
     }
     // Pan quickly onto the defender and kick a crisp horizontal hit shake
     if (!IsPlayerBattler(battler)) {
@@ -402,6 +415,8 @@ void BattleGen5Cam_NotifyFaint(int battler)
         sG5.playerThrowDone = TRUE;
         sG5.phase = GEN5_PHASE_FAINT;
         sG5.phaseTime = 0.0f;
+        sG5.awayFromHome = TRUE;
+        sG5.homing = FALSE;
         CamTriggerShake(0, 0.28f, 0.22f);
     }
 }
@@ -1100,6 +1115,7 @@ void BattleGen5Cam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame,
         // Hold attacker/defender framing during the move animation, then pull back to CAMERA_DEFAULT
         if (!frame->moveAnimActive && sG5.phaseTime >= 0.45f) {
             CamMoveTo(kCamDefaultPos, kCamDefaultTgt, 0.30f);
+            sG5.homing = TRUE;
             sG5.phase = GEN5_PHASE_IDLE;
             sG5.phaseTime = 0.0f;
             sG5.idleTimer = 0.0f;
@@ -1109,6 +1125,7 @@ void BattleGen5Cam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame,
     case GEN5_PHASE_FAINT:
         if (sG5.phaseTime >= 0.65f) {
             CamMoveTo(kCamDefaultPos, kCamDefaultTgt, 0.28f);
+            sG5.homing = TRUE;
             sG5.phase = GEN5_PHASE_IDLE;
             sG5.phaseTime = 0.0f;
         }
@@ -1150,6 +1167,10 @@ void BattleGen5Cam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame,
         Vec3Lerp(sG5.tgt, sG5.fromTgt, sG5.toTgt, e);
         if (u >= 1.0f) {
             sG5.moving = FALSE;
+            if (sG5.homing) {
+                sG5.homing = FALSE;
+                sG5.awayFromHome = FALSE;
+            }
         }
     }
 
@@ -1298,4 +1319,10 @@ BOOL BattleGen5Cam_IsBallReleased(int battler)
 {
     const Gen5SendOut *so = ScriptedSendOut(battler);
     return (so == NULL || (so->started && !so->held && !so->waitApproach && so->t >= so->release)) ? TRUE : FALSE;
+}
+
+BOOL BattleGen5Cam_IsCameraAwayFromHome(void)
+{
+    // Stall guard: a camera that is not ticking can never get home
+    return (sG5.awayFromHome && BattleGen5Cam_IsDriving()) ? TRUE : FALSE;
 }
