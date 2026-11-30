@@ -20,6 +20,7 @@
 #include "overlay005/struct_ov5_021DDF24.h"
 #include "overlay005/struct_ov5_021DE47C.h"
 #include "overlay005/struct_ov5_021DE5A4.h"
+#include "port/sim_battle3d.h"
 
 #include "bg_window.h"
 #include "camera.h"
@@ -32,6 +33,7 @@
 #include "palette.h"
 #include "particle_system.h"
 #include "pokemon.h"
+#include "screen_fade.h"
 #include "sprite.h"
 #include "sprite_resource.h"
 #include "sprite_transfer.h"
@@ -40,6 +42,12 @@
 #include "sys_task_extensions.h"
 #include "sys_task_manager.h"
 #include "unk_02054884.h"
+
+#include <simulator/sim_screen_fx.h>
+
+// Implemented by the libntr GPU backend (fx_screen_fx.cpp); weak so a build
+// without it links and keeps the vanilla transition.
+extern void SIM_ScreenFx_SetEncounter(const SIM_EncounterFx *fx) __attribute__((weak));
 
 enum ScreenFlashState {
     SCREENFLASH_STATE_INIT_OTHER_SCREEN_FADE = 0,
@@ -176,8 +184,151 @@ static const u16 Unk_ov5_021F9A2C[8][2] = {
 
 static UnkStruct_ov5_02202120 *Unk_ov5_02202120 = NULL;
 
+// Gen 5 battle mode: overworld -> battle transition matched to the owner's
+// reference battle.gif (GIF frames are 30 ms). Two white flashes, a darker
+// zoom pulse about the player, then a radial zoom-blur that recedes into the
+// player while the screen fades to white. The screen stays white through the
+// field -> battle handoff (no black frame); the battle fades in from white.
+// All of it is drawn by the GPU post pass behind SIM_ScreenFx_SetEncounter.
+typedef struct Gen5EncounterKey {
+    float gifFrame;
+    float value;
+} Gen5EncounterKey;
+
+#define GEN5_ENC_GIF_START 91.0f // first GIF frame of the effect (textbox gone, flash 1 rising)
+#define GEN5_ENC_GIF_END 134.0f // first fully white frame of the battle side
+#define GEN5_ENC_CENTER_X 0.5f // the player, in main-screen UV (top-left origin)
+#define GEN5_ENC_CENTER_Y 0.44f
+
+// Measured from the GIF: white-blend fraction of each frame against the
+// plain overworld (two flashes peaking at f95 and f102).
+static const Gen5EncounterKey sGen5EncFlash[] = {
+    { 91, 0.0f }, { 92, 0.24f }, { 93, 0.54f }, { 94, 0.74f }, { 95, 1.0f }, { 96, 0.87f }, { 97, 0.65f }, { 98, 0.33f }, { 99, 0.12f }, { 100, 0.33f }, { 101, 0.65f }, { 102, 0.87f }, { 103, 0.65f }, { 104, 0.33f }, { 105, 0.12f }, { 106, 0.0f }
+};
+static const Gen5EncounterKey sGen5EncDarken[] = {
+    { 106, 0.0f }, { 108, 0.17f }, { 134, 0.17f }
+};
+// Overworld scale about the player: a zoom-in pulse (peak about 1.5x at
+// f111), then the centre recedes to about 0.3x while the border content is
+// stretched radially (tunnel warp in the post pass).
+static const Gen5EncounterKey sGen5EncZoom[] = {
+    { 106, 1.0f }, { 108, 1.08f }, { 109, 1.18f }, { 110, 1.33f }, { 111, 1.48f }, { 112, 1.44f }, { 113, 1.31f }, { 114, 1.17f }, { 115, 1.08f }, { 116, 0.97f }, { 117, 0.85f }, { 118, 0.78f }, { 119, 0.70f }, { 120, 0.63f }, { 121, 0.58f }, { 122, 0.53f }, { 123, 0.47f }, { 125, 0.42f }, { 127, 0.37f }, { 134, 0.30f }
+};
+// The reference streaks stay sharp (the zoom warp does most of the work);
+// a light radial smear on top.
+static const Gen5EncounterKey sGen5EncBlur[] = {
+    { 116, 0.0f }, { 118, 0.05f }, { 120, 0.1f }, { 124, 0.15f }, { 134, 0.15f }
+};
+// White-blend fraction against the darkened overworld.
+static const Gen5EncounterKey sGen5EncWhite[] = {
+    { 118, 0.0f }, { 119, 0.08f }, { 121, 0.23f }, { 123, 0.36f }, { 125, 0.47f }, { 127, 0.6f }, { 129, 0.76f }, { 131, 0.92f }, { 133, 1.0f }
+};
+
+typedef struct Gen5EncounterEffect {
+    int frame;
+    int kind;
+} Gen5EncounterEffect;
+
+static float Gen5Encounter_Sample(const Gen5EncounterKey *keys, int count, float gifFrame)
+{
+    if (gifFrame <= keys[0].gifFrame) {
+        return keys[0].value;
+    }
+
+    for (int i = 1; i < count; i++) {
+        if (gifFrame <= keys[i].gifFrame) {
+            float t = (gifFrame - keys[i - 1].gifFrame) / (keys[i].gifFrame - keys[i - 1].gifFrame);
+            return keys[i - 1].value + (keys[i].value - keys[i - 1].value) * t;
+        }
+    }
+
+    return keys[count - 1].value;
+}
+
+#define GEN5_ENC_SAMPLE(keys, f) Gen5Encounter_Sample(keys, NELEMS(keys), f)
+
+static BOOL Gen5Encounter_UseFor(enum EncEffectCutIn effect)
+{
+    // Wild and regular trainer encounters only; gym leaders, Elite Four,
+    // legendaries, Team Galactic, Frontier and doubles keep their own cut-ins.
+    if (effect > ENCEFF_CUTIN_TRAINER_CAVE_HIGHER_LEVEL) {
+        return FALSE;
+    }
+
+    return (SIM_ScreenFx_SetEncounter != NULL && SIM_Battle3D_IsEnabled()) ? TRUE : FALSE;
+}
+
+static void EncounterEffect_Gen5(SysTask *task, void *param)
+{
+    EncounterEffect *encEffect = param;
+    Gen5EncounterEffect *gen5 = encEffect->param;
+    SIM_EncounterFx fx;
+
+    switch (encEffect->state) {
+    case 0:
+        encEffect->param = Heap_Alloc(HEAP_ID_FIELD1, sizeof(Gen5EncounterEffect));
+        memset(encEffect->param, 0, sizeof(Gen5EncounterEffect));
+        gen5 = encEffect->param;
+        gen5->kind = encEffect->unk_08;
+        encEffect->state++;
+        // fall through
+    case 1: {
+        // The field SysTasks tick at 60 Hz; the GIF runs at 30 ms per frame.
+        float gifFrame = GEN5_ENC_GIF_START + (float)gen5->frame * (1000.0f / 60.0f) / 30.0f;
+
+        memset(&fx, 0, sizeof(fx));
+        fx.active = 1;
+        fx.kind = gen5->kind;
+        fx.flash = GEN5_ENC_SAMPLE(sGen5EncFlash, gifFrame);
+        fx.darken = GEN5_ENC_SAMPLE(sGen5EncDarken, gifFrame);
+        fx.zoomScale = GEN5_ENC_SAMPLE(sGen5EncZoom, gifFrame);
+        fx.zoomBlur = GEN5_ENC_SAMPLE(sGen5EncBlur, gifFrame);
+        fx.whiteOut = GEN5_ENC_SAMPLE(sGen5EncWhite, gifFrame);
+        fx.centerX = GEN5_ENC_CENTER_X;
+        fx.centerY = GEN5_ENC_CENTER_Y;
+        SIM_ScreenFx_SetEncounter(&fx);
+        gen5->frame++;
+
+        if (gifFrame >= GEN5_ENC_GIF_END) {
+            // Hold white through the field teardown and the battle load
+            // (vanilla holds black here); the post pass is still fully white
+            // this frame, so the hand-over is seamless.
+            SetColorBrightness(COLOR_WHITE);
+            encEffect->state++;
+        }
+        break;
+    }
+    case 2:
+        memset(&fx, 0, sizeof(fx));
+        SIM_ScreenFx_SetEncounter(&fx);
+
+        if (encEffect->done != NULL) {
+            *(encEffect->done) = TRUE;
+        }
+
+        EncounterEffect_Finish(encEffect, task);
+        break;
+    }
+}
+
 void EncounterEffect_Start(enum EncEffectCutIn effect, FieldSystem *fieldSystem, BOOL *done)
 {
+    if (Gen5Encounter_UseFor(effect)) {
+        SysTask *gen5Task = SysTask_StartAndAllocateParam(EncounterEffect_Gen5, sizeof(EncounterEffect), 5, HEAP_ID_FIELD1);
+        EncounterEffect *gen5Effect = SysTask_GetParam(gen5Task);
+        gen5Effect->fieldSystem = fieldSystem;
+        gen5Effect->done = done;
+        gen5Effect->narc = NARC_ctor(NARC_INDEX_GRAPHIC__FIELD_ENCOUNTEFFECT, HEAP_ID_FIELD1);
+        gen5Effect->unk_08 = effect >= ENCEFF_CUTIN_TRAINER_TALL_GRASS_LOWER_LEVEL ? SIM_ENCOUNTER_FX_TRAINER : SIM_ENCOUNTER_FX_WILD;
+
+        if (gen5Effect->done != NULL) {
+            *(gen5Effect->done) = FALSE;
+        }
+
+        gen5Effect->hBlankFlag = FALSE;
+        return;
+    }
+
     SysTask *effectTask = SysTask_StartAndAllocateParam(sEncounterEffectTaskFuncs[effect], sizeof(EncounterEffect), 5, HEAP_ID_FIELD1);
     EncounterEffect *encEffect = SysTask_GetParam(effectTask);
     encEffect->fieldSystem = fieldSystem;
