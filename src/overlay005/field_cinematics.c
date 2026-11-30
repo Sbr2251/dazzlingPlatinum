@@ -139,13 +139,9 @@ BOOL FieldCinematics_IsEnabled(void)
         return fxEnv[0] != '0';
     }
 
-    if (getenv("SIM_HEADLESS") != NULL) {
-        return FALSE;
-    }
-
-    return SIM_Config_prj_GetConfig()->overworldCinematics;
+    return FALSE;
 #else
-    return TRUE;
+    return FALSE;
 #endif
 }
 

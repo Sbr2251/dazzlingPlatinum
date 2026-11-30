@@ -155,7 +155,7 @@ void SIM_Config_prj_LoadDefaults(SIM_Config_prj_type * aConfig)
   aConfig->weatherLightning = TRUE;
   aConfig->sceneLights = TRUE;
   aConfig->spriteRimLight = TRUE;
-  aConfig->overworldCinematics = TRUE;
+  aConfig->overworldCinematics = FALSE;
   aConfig->weatherFx = TRUE;
   // Screen-space blue-color water mask false-positives on blue roofs (Poke Mart),
   // player/NPC blue outfits, and night-tinted fences; keep off by default until
