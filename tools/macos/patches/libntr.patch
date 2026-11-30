@@ -18069,10 +18069,10 @@ index 0000000..5f952c6
 +} // namespace SIM::Render
 diff --git a/libraries/sim/src/render_gpu/fx_battle3d.cpp b/libraries/sim/src/render_gpu/fx_battle3d.cpp
 new file mode 100644
-index 0000000..74145ca
+index 0000000..00ced09
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/fx_battle3d.cpp
-@@ -0,0 +1,4401 @@
+@@ -0,0 +1,4413 @@
 +#include "fx_battle3d.hpp"
 +#include "fx_battle3d_vfx.hpp"
 +#include "fx_battle3d_env.hpp"
@@ -21203,18 +21203,29 @@ index 0000000..74145ca
 +      } else if (clk.seqSpeedWasActive && !clipChanged) {
 +        const float dt = std::clamp(b.animTime - clk.lastGameAnimTime, 0.0f, 0.10f);
 +        clk.effectiveAnimTime += dt;
++        // Wave 11 (Opus P2-6): Smoothly catch up post-hitstop clock lag toward game animTime instead of permanent drift.
++        const float diff = b.animTime - clk.effectiveAnimTime;
++        if (std::fabs(diff) <= 0.005f) {
++          clk.effectiveAnimTime = b.animTime;
++          clk.seqSpeedWasActive = false;
++        } else {
++          clk.effectiveAnimTime += diff * std::clamp(dt * 6.0f, 0.0f, 1.0f);
++        }
 +        evalAnimTime = clk.effectiveAnimTime;
 +      } else {
 +        clk.seqSpeedWasActive = false;
 +        clk.effectiveAnimTime = b.animTime;
 +        evalAnimTime = b.animTime;
 +      }
++      const float frameDt = clipChanged ? (1.0f / 60.0f) : std::clamp(b.animTime - clk.lastGameAnimTime, 0.0f, 0.05f);
 +      clk.species = b.species;
 +      clk.animState = b.animState;
 +      clk.animNonce = b.animNonce;
 +      clk.lastGameAnimTime = b.animTime;
 +
-+      EvaluateGltfPose(*mon, b.animState, evalAnimTime, lb.nodeWorldMats, lb.poseScratch, lb.eyeBlink);
++      const int monKey = (b.species << 10) | ((b.form & 0xFF) << 2) | ((b.isShiny != 0 ? 1 : 0) << 1) | 1;
++      EvaluateGltfPose(*mon, b.animState, evalAnimTime, lb.nodeWorldMats, lb.poseScratch,
++                       lb.eyeBlink, monKey, b.animNonce, (frameDt > 0.0f) ? frameDt : (1.0f / 60.0f));
 +      buildPalettesOnce(lb);
 +      lb.hasMouthPos = false;
 +      float mouthMat[16];
@@ -21267,7 +21278,8 @@ index 0000000..74145ca
 +      la.eyeVOffset = 0.0f;
 +      Mat4ActorTransform(la.modelMat, a.worldX, a.worldY, a.worldZ,
 +                         a.yawDeg, a.pitchDeg, a.rollDeg, a.scale);
-+      EvaluateGltfPose(*actor, a.animState, a.animTime, la.nodeWorldMats, la.poseScratch, la.eyeBlink);
++      const int trKey = -(1000 + (a.kind * 256) + a.trainerId);
++      EvaluateGltfPose(*actor, a.animState, a.animTime, la.nodeWorldMats, la.poseScratch, la.eyeBlink, trKey, a.animNonce, 1.0f / 60.0f);
 +      buildPalettesOnce(la);
 +
 +      newBones[i].animNonce = a.animNonce;
@@ -23497,10 +23509,10 @@ index 0000000..d96d1c3
 +} // namespace SIM::Render
 diff --git a/libraries/sim/src/render_gpu/fx_battle3d_gltf.cpp b/libraries/sim/src/render_gpu/fx_battle3d_gltf.cpp
 new file mode 100644
-index 0000000..c9e24f9
+index 0000000..32882c3
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/fx_battle3d_gltf.cpp
-@@ -0,0 +1,1644 @@
+@@ -0,0 +1,1693 @@
 +#include "fx_battle3d_gltf.hpp"
 +
 +#define CGLTF_IMPLEMENTATION
@@ -24997,10 +25009,26 @@ index 0000000..c9e24f9
 +
 +void EvaluateGltfPose(const GltfModel &model, int animState, float animTime,
 +                      std::vector<float> &outNodeWorldMats, GltfPoseScratch &scratch,
-+                      float eyeBlink) {
++                      float eyeBlink, int modelKey, int animNonce, float frameDt) {
 +  const std::size_t n = model.nodes.size();
 +  outNodeWorldMats.resize(n * 16);
 +  if (n == 0) return;
++
++  // Wave 11: Snapshot previous composed TRS on animation state/nonce change for BDSP's 0.14s crossfade.
++  const bool validKey = (modelKey != 0);
++  if (!validKey || modelKey != scratch.lastModelKey || scratch.trs.size() != n) {
++    scratch.prevTrs.clear();
++    scratch.blendElapsed = 1.0f;
++    scratch.lastModelKey = modelKey;
++    scratch.lastAnimState = animState;
++    scratch.lastAnimNonce = animNonce;
++  } else if (animState != scratch.lastAnimState || animNonce != scratch.lastAnimNonce) {
++    scratch.prevTrs = scratch.trs;
++    scratch.blendElapsed = 0.0f;
++    scratch.blendDur = (animState == SIM_BATTLE3D_ANIM_HIT) ? 0.08f : 0.14f;
++    scratch.lastAnimState = animState;
++    scratch.lastAnimNonce = animNonce;
++  }
 +
 +  std::vector<GltfNodeTRS> &trs = scratch.trs;
 +  trs.resize(n);
@@ -25011,13 +25039,27 @@ index 0000000..c9e24f9
 +    trs[i].animated = false;
 +  }
 +
-+  int slot = (animState >= 0 && animState < kBattle3DAnimSlotCount) ? animState : SIM_BATTLE3D_ANIM_IDLE;
-+  if (!model.hasClip[slot]) slot = SIM_BATTLE3D_ANIM_IDLE;
++  // Wave 11: Complete BDSP missing-clip fallback chain (fixes all 116 species without ba20_buturi & 92 without ba41_down!).
++  const int reqSlot = (animState >= 0 && animState < kBattle3DAnimSlotCount) ? animState : SIM_BATTLE3D_ANIM_IDLE;
++  int slot = reqSlot;
++  if (!model.hasClip[slot]) {
++    if (reqSlot == SIM_BATTLE3D_ANIM_ATTACK_PHYS && model.hasClip[SIM_BATTLE3D_ANIM_ATTACK_SPEC]) {
++      slot = SIM_BATTLE3D_ANIM_ATTACK_SPEC;
++    } else if (reqSlot == SIM_BATTLE3D_ANIM_ATTACK_SPEC && model.hasClip[SIM_BATTLE3D_ANIM_ATTACK_PHYS]) {
++      slot = SIM_BATTLE3D_ANIM_ATTACK_PHYS;
++    } else if (reqSlot == SIM_BATTLE3D_ANIM_FAINT && model.hasClip[SIM_BATTLE3D_ANIM_HIT]) {
++      slot = SIM_BATTLE3D_ANIM_HIT;
++    } else if (reqSlot == SIM_BATTLE3D_ANIM_CRY && model.hasClip[SIM_BATTLE3D_ANIM_ATTACK_SPEC]) {
++      slot = SIM_BATTLE3D_ANIM_ATTACK_SPEC;
++    } else {
++      slot = SIM_BATTLE3D_ANIM_IDLE;
++    }
++  }
 +
 +  if (model.hasClip[slot]) {
 +    const GltfAnimClip &clip = model.clips[slot];
 +    float t = std::max(0.0f, animTime);
-+    const bool holdFinalPose = (slot == SIM_BATTLE3D_ANIM_FAINT) ||
++    const bool holdFinalPose = (reqSlot == SIM_BATTLE3D_ANIM_FAINT) ||
 +                               (slot == SIM_BATTLE3D_TRANIM_LOSE && LowerStr(clip.name.c_str()) == "lose");
 +    if (slot == SIM_BATTLE3D_ANIM_IDLE) {
 +      if (clip.duration > 1e-4f) t = std::fmod(t, clip.duration);
@@ -25055,6 +25097,25 @@ index 0000000..c9e24f9
 +        }
 +      }
 +    }
++  }
++
++  // Wave 11: Smooth BDSP 0.14s skeletal crossfade from previous animation pose (eliminates clip-switch snaps!)
++  if (scratch.prevTrs.size() == n && scratch.blendElapsed < scratch.blendDur && scratch.blendDur > 1e-4f) {
++    const float u = std::clamp(scratch.blendElapsed / scratch.blendDur, 0.0f, 1.0f);
++    const float w = u * u * (3.0f - 2.0f * u); // cubic smoothstep
++    for (std::size_t i = 0; i < n; i++) {
++      if (!trs[i].animated && !scratch.prevTrs[i].animated) continue;
++      for (int k = 0; k < 3; k++) {
++        trs[i].t[k] = scratch.prevTrs[i].t[k] + (trs[i].t[k] - scratch.prevTrs[i].t[k]) * w;
++        trs[i].s[k] = scratch.prevTrs[i].s[k] + (trs[i].s[k] - scratch.prevTrs[i].s[k]) * w;
++      }
++      float q[4];
++      QuatSlerp(q, scratch.prevTrs[i].r, trs[i].r, w);
++      std::memcpy(trs[i].r, q, sizeof(q));
++      trs[i].animated = true;
++    }
++    const float stepDt = (std::isfinite(frameDt) && frameDt > 0.0f) ? std::clamp(frameDt, 0.0f, 0.05f) : (1.0f / 60.0f);
++    scratch.blendElapsed += stepDt;
 +  }
 +
 +  // Natural 3D eyelid blink on trainer rigs: slide UpperEyelid{A,B,C} cleanly down toward LowerEyelid{A,B,C}.
@@ -25147,10 +25208,10 @@ index 0000000..c9e24f9
 +} // namespace SIM::Render
 diff --git a/libraries/sim/src/render_gpu/fx_battle3d_gltf.hpp b/libraries/sim/src/render_gpu/fx_battle3d_gltf.hpp
 new file mode 100644
-index 0000000..d7f2c96
+index 0000000..344a00d
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/fx_battle3d_gltf.hpp
-@@ -0,0 +1,279 @@
+@@ -0,0 +1,287 @@
 +#pragma once
 +
 +// glTF 2.0 (.glb) loader & CPU skeletal animator for BDSP 3D arenas and Pokémon models.
@@ -25378,6 +25439,13 @@ index 0000000..d7f2c96
 +struct GltfPoseScratch {
 +  std::vector<GltfNodeTRS> trs;
 +  std::vector<GltfNodeTRS> idleTrs;
++  // Wave 11: BDSP BattlePokemonEntity.DEFAULT_MOTION_BLEND_TIME (0.14s) skeletal crossfade state
++  std::vector<GltfNodeTRS> prevTrs;
++  int lastModelKey = 0;
++  int lastAnimState = -1;
++  int lastAnimNonce = -1;
++  float blendElapsed = 1.0f;
++  float blendDur = 0.14f;
 +};
 +
 +// Fast 12-byte GLB header sanity check.
@@ -25412,7 +25480,8 @@ index 0000000..d7f2c96
 +// Optional `eyeBlink` (0..1) drives 3D eyelid bones on trainer rigs.
 +void EvaluateGltfPose(const GltfModel &model, int animState, float animTime,
 +                      std::vector<float> &outNodeWorldMats, GltfPoseScratch &scratch,
-+                      float eyeBlink = 0.0f);
++                      float eyeBlink = 0.0f, int modelKey = 0, int animNonce = -1,
++                      float frameDt = 1.0f / 60.0f);
 +void EvaluateGltfPose(const GltfModel &model, int animState, float animTime,
 +                      std::vector<float> &outNodeWorldMats, float eyeBlink = 0.0f);
 +

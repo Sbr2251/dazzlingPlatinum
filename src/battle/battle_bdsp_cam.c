@@ -1946,7 +1946,8 @@ void BattleBdspCam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
             seqPose.target[2] = seqTrg[2];
             seqPose.fov = seqFov;
             if (entryBlend < 0.999f) {
-                LerpPose(&activeHome, &seqPose, entryBlend, &outPose);
+                const BdspCamPose *entryFrom = sCam.hasLastPose ? &sCam.lastPose : &activeHome;
+                LerpPose(entryFrom, &seqPose, entryBlend, &outPose);
             } else {
                 outPose = seqPose;
             }
