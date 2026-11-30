@@ -1,3 +1,4 @@
+#include "battle/battle_textbox.h"
 #include "battle/battle_debug.h"
 #include "battle/battle_display.h"
 #include "battle/battle_gen5_cam.h"
@@ -253,9 +254,9 @@ static void Task_Gen5ThrowCue(SysTask *task, void *data)
         // fall through
     case 2:
         BattleGen5Cam_SetSendOutHeld(cue->battler, FALSE);
-        // GEN5-MERGE(E): the BW2 text strip fades as the throw starts (wild battles have no tray
-        // whose PartyGauge_Hide would trigger it). Uncomment once battle_textbox.h has it:
-        // BattleTextbox_HideStrip();
+        // The BW2 text strip fades as the throw starts (wild battles have no tray
+        // whose PartyGauge_Hide would trigger it).
+        BattleTextbox_HideStrip();
         cue->state = 3;
         break;
     case 3:

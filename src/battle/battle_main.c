@@ -1692,6 +1692,10 @@ static void BattleMain_SyncBdspMessageFrame(BattleSystem *battleSys)
     u16 frameTile;
     u32 mx, my, fx, fy, mIdx, fIdx;
 
+    if (BattleTextbox_IsGen5Strip()) {
+        return; // the Gen 5 BW2 text strip has no Platinum frame
+    }
+
     if (!SIM_Battle3D_IsEnabled() || battleSys == NULL || battleSys->bgConfig == NULL) {
         return;
     }

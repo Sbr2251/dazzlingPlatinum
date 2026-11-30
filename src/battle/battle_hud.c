@@ -18,6 +18,7 @@
 // rect (the main engine cannot draw outside 256x192; the wide margin is
 // 3D-only in the composite) and the bottom panel is suppressed.
 
+#include "battle/battle_gen5_cam.h"
 #include "battle/battle_gen5_dialogue.h"
 #include "battle/battle_hud.h"
 
@@ -2628,6 +2629,10 @@ static void HudGen5MoveAnimHide(BattleSystem *battleSys)
                  && animSys->moveArcID == NARC_INDEX_WAZAEFFECT__WE)
         ? TRUE
         : FALSE;
+    // Healthboxes come back with the camera, not when the animation ends (BW2 / battle.gif)
+    if (!active && sMoveAnimHide.hidden && SIM_Battle3D_IsEnabled() && BattleGen5Cam_IsCameraAwayFromHome()) {
+        active = TRUE;
+    }
 
     if (active == sMoveAnimHide.hidden || battleSys == NULL) {
         return;
