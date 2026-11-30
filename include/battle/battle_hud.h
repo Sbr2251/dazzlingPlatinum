@@ -59,6 +59,8 @@ int BattleHud_TopTouchButton(BattleSubscreen *btlSubscreen, int x, int y);
 // (active = 0 when hidden or reset).
 void BattleHud_SyncFrame(BattleSystem *battleSys);
 void BattleHud_Reset(void);
+// Gen 5: TRUE while a move animation has the healthboxes hidden (BattleHud_SyncFrame)
+BOOL BattleHud_IsGen5MoveAnimHidden(void);
 
 #ifdef __cplusplus
 }

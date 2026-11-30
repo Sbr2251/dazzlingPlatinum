@@ -1,5 +1,6 @@
 #include "battle/party_gauge.h"
 #include "battle/battle_hud.h"
+#include "battle/battle_textbox.h"
 #include "port/sim_battle3d.h"
 
 #include <nitro.h>
@@ -154,11 +155,22 @@ __attribute__((aligned(4))) static const u16 sPokeballYPosTheirs[] = {
     [PARTY_GAUGE_POSITION_LOW] = POKEBALL_Y_POS_THEIRS
 };
 
+// Gen 5 (battle.gif): the player's tray sits on the right above the message strip
+// (balls centred at y 111, the line at y 120), the opponent's at the top left (balls
+// at y 39, line at y 50). The strip starts at y 147, so the tray never covers the text.
+#define GEN5_ARROW_Y_OURS       117
+#define GEN5_ARROW_Y_OURS_HIGH  (GEN5_ARROW_Y_OURS - HIGH_LOW_Y_POS_DIFF)
+
+// Gen 5: the tray leaves in a few frames without a hardware blend fade. The arrow's
+// XLU fade rewrote BLDCNT/BLDALPHA, which the translucent message strip owns while a
+// message is up, and ended in blending off (the strip would flash solid).
+#define GEN5_ARROW_FADE_SPEED (4 << 8)
+
 static int PartyGauge_ArrowY(enum PartyGaugeSide side, enum PartyGaugePosition pos)
 {
     if (SIM_Battle3D_IsEnabled()) {
         if (side == PARTY_GAUGE_OURS) {
-            return pos == PARTY_GAUGE_POSITION_HIGH ? 118 : 154;
+            return pos == PARTY_GAUGE_POSITION_HIGH ? GEN5_ARROW_Y_OURS_HIGH : GEN5_ARROW_Y_OURS;
         }
         return pos == PARTY_GAUGE_POSITION_HIGH ? 22 : 46;
     }
@@ -247,6 +259,9 @@ void PartyGauge_Hide(PartyGauge *gauge, enum HideArrowType hideArrowType, enum H
 {
     GF_ASSERT(gauge != NULL);
 
+    // The tray leaving is the start of the send-out: BW2 fades the message strip
+    // out with it ("sent out X!" / "Go! X!", battle.gif frames 240-248 and 366-372).
+    BattleTextbox_HideStrip();
     HideArrow(&gauge->arrow, hideArrowType);
     for (int i = 0; i < MAX_PARTY_SIZE; i++) {
         HidePokeballs(&gauge->pokeballs[i], i, hideGaugeType, &gauge->arrow.alpha);
@@ -388,10 +403,12 @@ static void HideArrowTask(SysTask *task, void *data)
         ManagedSprite_GetPositionXY(arrow->managedSprite, &x, &y);
         arrow->x = (s32)((u32)(s16)x << 8);
 
-        ManagedSprite_SetExplicitOamMode(arrow->managedSprite, GX_OAM_MODE_XLU);
         arrow->alpha = 16 << 8;
 
-        G2_SetBlendAlpha(GX_BLEND_PLANEMASK_NONE, GX_BLEND_PLANEMASK_BG0 | GX_BLEND_PLANEMASK_BG1 | GX_BLEND_PLANEMASK_BG2 | GX_BLEND_PLANEMASK_BG3 | GX_BLEND_PLANEMASK_OBJ | GX_BLEND_PLANEMASK_BD, (arrow->alpha >> 8), 16 - (arrow->alpha >> 8));
+        if (!BattleTextbox_IsGen5Strip()) {
+            ManagedSprite_SetExplicitOamMode(arrow->managedSprite, GX_OAM_MODE_XLU);
+            G2_SetBlendAlpha(GX_BLEND_PLANEMASK_NONE, GX_BLEND_PLANEMASK_BG0 | GX_BLEND_PLANEMASK_BG1 | GX_BLEND_PLANEMASK_BG2 | GX_BLEND_PLANEMASK_BG3 | GX_BLEND_PLANEMASK_OBJ | GX_BLEND_PLANEMASK_BD, (arrow->alpha >> 8), 16 - (arrow->alpha >> 8));
+        }
         arrow->state++;
         // fall-through
     case HIDE_ARROW_DELAY:
@@ -413,7 +430,7 @@ static void HideArrowTask(SysTask *task, void *data)
             }
         }
 
-        arrow->alpha -= ARROW_FADE_SPEED;
+        arrow->alpha -= BattleTextbox_IsGen5Strip() ? GEN5_ARROW_FADE_SPEED : ARROW_FADE_SPEED;
 
         if (arrow->alpha <= 0) {
             arrow->alpha = 0;
@@ -421,11 +438,15 @@ static void HideArrowTask(SysTask *task, void *data)
             arrow->state++;
         }
 
-        G2_ChangeBlendAlpha(arrow->alpha >> 8, 16 - (arrow->alpha >> 8));
+        if (!BattleTextbox_IsGen5Strip()) {
+            G2_ChangeBlendAlpha(arrow->alpha >> 8, 16 - (arrow->alpha >> 8));
+        }
         break;
 
     default:
-        Battle_SetDefaultBlend();
+        if (!BattleTextbox_IsGen5Strip()) {
+            Battle_SetDefaultBlend();
+        }
         SysTask_Done(task);
         arrow->task = NULL;
     }
@@ -683,7 +704,9 @@ static void HidePokeballsStartOfBattleTask(SysTask *task, void *data)
         ManagedSprite_GetPositionXY(pokeballs->managedSprite, &x, &y);
         pokeballs->xStart = (s32)((u32)(s16)x << 8);
 
-        ManagedSprite_SetExplicitOamMode(pokeballs->managedSprite, GX_OAM_MODE_XLU);
+        if (!BattleTextbox_IsGen5Strip()) {
+            ManagedSprite_SetExplicitOamMode(pokeballs->managedSprite, GX_OAM_MODE_XLU);
+        }
         pokeballs->state++;
         // fall-through
     case HIDE_POKEBALLS_DELAY:
@@ -732,7 +755,9 @@ static void HidePokeballsMidBattleTask(SysTask *task, void *data)
 
     switch (pokeballs->state) {
     case HIDE_POKEBALLS_INIT:
-        ManagedSprite_SetExplicitOamMode(pokeballs->managedSprite, GX_OAM_MODE_XLU);
+        if (!BattleTextbox_IsGen5Strip()) {
+            ManagedSprite_SetExplicitOamMode(pokeballs->managedSprite, GX_OAM_MODE_XLU);
+        }
         pokeballs->state++;
         // fall-through
     case HIDE_POKEBALLS_DELAY:

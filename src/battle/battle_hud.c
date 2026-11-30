@@ -34,13 +34,16 @@
 #include "constants/battle/moves.h"
 #include "constants/charcode.h"
 #include "constants/graphics.h"
+#include "constants/narc.h"
 #include "generated/pokemon_types.h"
 
 #include "battle/battle_context.h"
 #include "battle/battle_display.h"
 #include "battle/battle_lib.h"
 #include "battle/battle_system.h"
+#include "battle/battle_textbox.h"
 #include "battle/healthbox.h"
+#include "battle_anim/battle_anim_system.h"
 #include "port/sim_battle3d.h"
 #include "port/sim_config_prj.h"
 #include "port/sim_hud_hd.h"
@@ -54,6 +57,7 @@
 #include "party.h"
 #include "pokemon.h"
 #include "render_window.h"
+#include "sprite_system.h"
 #include "string_gf.h"
 #include "string_template.h"
 #include "system.h"
@@ -363,7 +367,8 @@ static void HudHideInternal(BattleSubscreen *btlSubscreen)
             Window_ScheduleCopyToVRAM(&sHud.window);
             Bg_FillTilemapRect(bgConfig, BG_LAYER_MAIN_1,
                 0, sHud.winX, sHud.winY, sHud.winW, sHud.winH, WIDE_HUD_PALETTE);
-            if (sHud.lastMenu >= 13 && sHud.lastMenu <= 17) {
+            BattleTextbox_ClearMenuRect();
+            if (sHud.lastMenu >= 13 && sHud.lastMenu <= 17 && !BattleTextbox_IsGen5Strip()) {
                 Bg_FillTilemapRect(bgConfig, BG_LAYER_MAIN_1,
                     0, 0, 18, WIDE_HUD_FULL_W, 6, WIDE_HUD_PALETTE);
             }
@@ -1294,6 +1299,12 @@ static void BdspHudClearBg1Lower(BattleSystem *battleSys)
     }
     // Keep BG_LAYER_MAIN_1 transparent outside the right-docked BDSP menu
     // so 100% of the 3D clearing and bottom-left player healthbox show cleanly.
+    // The Gen 5 message strip owns rows 18-23 ("What will X do?" stays up next
+    // to the menu, as in BW2); battle_textbox.c keeps it clear of the menu rect.
+    if (BattleTextbox_IsGen5Strip()) {
+        Bg_FillTilemapRect(bgConfig, BG_LAYER_MAIN_1, 0, 0, 10, WIDE_HUD_FULL_W, 8, WIDE_HUD_PALETTE);
+        return;
+    }
     Bg_FillTilemapRect(bgConfig, BG_LAYER_MAIN_1, 0, 0, 10, WIDE_HUD_FULL_W, 14, WIDE_HUD_PALETTE);
 }
 
@@ -1334,12 +1345,14 @@ static void BdspHudEnsureWindow(BattleSubscreen *btlSubscreen, int menu)
         sHud.windowAdded = FALSE;
         sHud.wideModeWindow = FALSE;
         sHud.bdspModeWindow = FALSE;
+        BattleTextbox_ClearMenuRect();
     }
 
     if (menu >= 13 && menu <= 17) {
         // Yes/No prompts display a question in windows[0] below the Yes/No box.
+        // (On the Gen 5 strip the question is already on the strip: no frame.)
         Window *msgWin = BattleSystem_GetWindow(btlSubscreen->battleSys, 0);
-        if (msgWin != NULL && msgWin->bgConfig != NULL) {
+        if (msgWin != NULL && msgWin->bgConfig != NULL && !BattleTextbox_IsGen5Strip()) {
             Window_DrawMessageBox(msgWin, 1, 10);
             Window_PutToTilemap(msgWin);
             Bg_ScheduleTilemapTransfer(bgConfig, BG_LAYER_MAIN_1);
@@ -1362,6 +1375,7 @@ static void BdspHudEnsureWindow(BattleSubscreen *btlSubscreen, int menu)
     }
 
     Window_PutToTilemap(&sHud.window);
+    BattleTextbox_SetMenuRect(tx, ty, tw, th);
 
     if (paletteData != NULL) {
         PaletteData_LoadBuffer(paletteData, sWideHudPalette, PLTTBUF_MAIN_BG,
@@ -1398,7 +1412,8 @@ static void BdspHudKeepTilemapIntact(BattleSubscreen *btlSubscreen, int menu)
     }
 
     // For Action, Move, and Target, ensure no message box tiles slipped back in.
-    if (menu >= 1 && menu <= 12 && tilemap[19 * 32 + 2] != 0) {
+    // (The Gen 5 strip keeps window 0 up beside the menu on purpose.)
+    if (menu >= 1 && menu <= 12 && !BattleTextbox_IsGen5Strip() && tilemap[19 * 32 + 2] != 0) {
         BdspHudClearBg1Lower(btlSubscreen->battleSys);
         needsRestore = TRUE;
     }
@@ -2591,6 +2606,72 @@ static void HdHudDumpFrame(const SIM_HudHD_Frame *frame)
     fclose(f);
 }
 
+// Gen 5: battle.gif hides the healthboxes (and the text box, see battle_textbox.c)
+// for the length of every move animation and brings them back, in one frame each way,
+// when it ends (sheet s05 tiles 15-19, s06 tiles 9-14). Only the move animations
+// themselves (WAZAEFFECT/WE); the sub-animations (status, stat change, ball shake)
+// keep the boxes up. The draw flags are saved and only the ones this hid come back.
+static struct {
+    BOOL hidden;
+    u8 main[MAX_BATTLERS];
+    u8 arrow[MAX_BATTLERS];
+} sMoveAnimHide;
+
+static void HudGen5MoveAnimHide(BattleSystem *battleSys)
+{
+    BattleAnimSystem *animSys;
+    BOOL active;
+    int i, maxBattlers;
+
+    animSys = (battleSys != NULL) ? BattleSystem_GetBattleAnimSystem(battleSys) : NULL;
+    active = (SIM_Battle3D_IsEnabled() && animSys != NULL && BattleAnimSystem_IsMoveActive(animSys)
+                 && animSys->moveArcID == NARC_INDEX_WAZAEFFECT__WE)
+        ? TRUE
+        : FALSE;
+
+    if (active == sMoveAnimHide.hidden || battleSys == NULL) {
+        return;
+    }
+
+    maxBattlers = BattleSystem_GetMaxBattlers(battleSys);
+    if (maxBattlers > MAX_BATTLERS) {
+        maxBattlers = MAX_BATTLERS;
+    }
+
+    for (i = 0; i < maxBattlers; i++) {
+        HealthBox *hb = BattleSystem_GetHealthBox(battleSys, i);
+
+        if (hb == NULL) {
+            continue;
+        }
+        if (active) {
+            sMoveAnimHide.main[i] = (hb->mainSprite != NULL && ManagedSprite_GetDrawFlag(hb->mainSprite)) ? 1 : 0;
+            sMoveAnimHide.arrow[i] = (hb->arrowSprite != NULL && ManagedSprite_GetDrawFlag(hb->arrowSprite)) ? 1 : 0;
+            if (sMoveAnimHide.main[i]) {
+                ManagedSprite_SetDrawFlag(hb->mainSprite, FALSE);
+            }
+            if (sMoveAnimHide.arrow[i]) {
+                ManagedSprite_SetDrawFlag(hb->arrowSprite, FALSE);
+            }
+        } else {
+            if (sMoveAnimHide.main[i] && hb->mainSprite != NULL && !ManagedSprite_GetDrawFlag(hb->mainSprite)) {
+                ManagedSprite_SetDrawFlag(hb->mainSprite, TRUE);
+            }
+            if (sMoveAnimHide.arrow[i] && hb->arrowSprite != NULL && !ManagedSprite_GetDrawFlag(hb->arrowSprite)) {
+                ManagedSprite_SetDrawFlag(hb->arrowSprite, TRUE);
+            }
+            sMoveAnimHide.main[i] = 0;
+            sMoveAnimHide.arrow[i] = 0;
+        }
+    }
+    sMoveAnimHide.hidden = active;
+}
+
+BOOL BattleHud_IsGen5MoveAnimHidden(void)
+{
+    return sMoveAnimHide.hidden;
+}
+
 void BattleHud_SyncFrame(BattleSystem *battleSys)
 {
     SIM_HudHD_Frame frame;
@@ -2600,6 +2681,8 @@ void BattleHud_SyncFrame(BattleSystem *battleSys)
     u32 battleType;
     int btnTouchIdx[SIM_HUDHD_MAX_BUTTONS];
     int moveTouchIdx[SIM_HUDHD_MAX_MOVES];
+
+    HudGen5MoveAnimHide(battleSys);
 
     if (battleSys == NULL || !BattleHud_IsHdMode()) {
         return;
@@ -2697,6 +2780,7 @@ void BattleHud_Reset(void)
 {
     SIM_HudHD_Frame frame;
     sHud.activeSubscreen = NULL;
+    memset(&sMoveAnimHide, 0, sizeof(sMoveAnimHide));
     if (!BattleHud_IsHdMode()) {
         return;
     }

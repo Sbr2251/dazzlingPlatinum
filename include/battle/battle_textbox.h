@@ -57,4 +57,22 @@ void BattleTextbox_LoadClassicTextPalette(PaletteData *paletteSys);
 // box's right edge stop showing as light frame tiles.
 void BattleTextbox_DrawMessageWindow(Window *window);
 
+// Gen 5 (BW2) message strip, used by the wide 16:9 3D battle (SIM_Battle3D_IsEnabled), in
+// both the pixel-art and the HD battle HUD: a full-width translucent dark strip at the
+// bottom of the top screen (y 147-188) carrying window 0's Platinum-font text in white,
+// with no frame, fading in when a message starts and out when the next action begins.
+// Init/Resume move window 0 to tile (1, 19), 27x4, and Update draws the strip on BG1 and
+// owns the BG1 blend while it is up (see battle_textbox.c).
+BOOL BattleTextbox_IsGen5Strip(void);
+// A message started printing into window 0 (BattleMessage_Print and friends)
+void BattleTextbox_OnMessagePrint(u8 printerID);
+// The next action began (the send-out throw): fade the strip out once its message has
+// finished printing
+void BattleTextbox_HideStrip(void);
+BOOL BattleTextbox_IsStripVisible(void);
+// The pixel-art HUD's menu window owns this BG1 tile rect: the strip leaves it alone and
+// turns opaque while it is set (blending BG1 would wash the menu out)
+void BattleTextbox_SetMenuRect(u8 x, u8 y, u8 w, u8 h);
+void BattleTextbox_ClearMenuRect(void);
+
 #endif // POKEPLATINUM_BATTLE_BATTLE_TEXTBOX_H

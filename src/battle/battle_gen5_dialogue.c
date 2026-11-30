@@ -7,6 +7,7 @@
 #include "constants/graphics.h"
 
 #include "battle/battle_hud.h"
+#include "battle/battle_textbox.h"
 #include "battle_anim/battle_anim_system.h"
 #include "port/hirestext.h"
 #include "port/sim_battle3d.h"
@@ -54,9 +55,18 @@ typedef struct BdspDialogueState {
 
 static BdspDialogueState sDlg;
 
+// The HD presenter below drew the battle text itself, in the HD HUD's TrueType font on
+// a dark bar, and suppressed window 0. It was only ever on with the HD HUD
+// (BattleHud_IsHdMode: off headless and with BattleHudStyle=pixel), so the pixel HUD
+// kept Platinum's white framed box. The owner wants the Platinum pixel font on a BW2
+// translucent strip in every mode: battle_textbox.c's Gen 5 strip renders window 0 for
+// both HUD styles, and this presenter stays off whenever that strip is in use.
 BOOL BattleGen5Dialogue_IsActive(void)
 {
 #ifdef SDK_PORT
+    if (BattleTextbox_IsGen5Strip()) {
+        return FALSE;
+    }
     return (SIM_Battle3D_Gen5Enabled() && BattleHud_IsHdMode()) ? TRUE : FALSE;
 #else
     return FALSE;
@@ -642,6 +652,11 @@ void BattleGen5Dialogue_OnMessagePrint(BattleSystem *battleSys, const String *ms
     int numPages;
     BOOL wasVisible;
 
+    if (BattleTextbox_IsGen5Strip()) {
+        BattleTextbox_OnMessagePrint(printerId);
+        return;
+    }
+
     if (!BattleGen5Dialogue_IsActive() || sDlg.suspended) {
         return;
     }
@@ -720,6 +735,17 @@ void BattleGen5Dialogue_FillFrame(BattleSystem *battleSys, SIM_HudHD_Frame *fram
     int i;
 
     if (frame == NULL) {
+        return;
+    }
+
+    if (BattleTextbox_IsGen5Strip()) {
+        // The text is on the BG1 strip; the HD party strips go away with the rest
+        // of the HUD while a move animation plays (battle.gif).
+        frame->dialogue.visible = 0;
+        if (BattleHud_IsGen5MoveAnimHidden()) {
+            frame->partyStrips[0].visible = 0;
+            frame->partyStrips[1].visible = 0;
+        }
         return;
     }
 
