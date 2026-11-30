@@ -67,6 +67,7 @@ typedef struct SIM_Battle3DBattler {
     float seqOffset[3];    // Wave 10: BDSP PokemonMoveRelativePoke + PokemonSpMoveShake world offset
     float seqAnimSpeed;    // Wave 10: BDSP PokemonSetMotionSpeed (<0 = normal 1.0, 0.0 = freeze hitstop, 0.5 = slow-mo)
     int seqHidden;         // Wave 10: BDSP PokemonVisible / PokemonVisibleOther Shot-1/2 isolation hide flag
+    float silhouetteAmount;// Gen 5 (BW2): 0..1 black silhouette fade (wild/trainer appear)
 } SIM_Battle3DBattler;
 typedef struct SIM_Battle3DFrame {
     int active;
@@ -100,6 +101,9 @@ typedef struct SIM_Battle3DFrame {
         float attachOffset[3];
         int trainerId;
         int ballVariant;
+        float silhouetteAmount;
+        int trainerClass;
+        int frameIndex;
     } actors[6];
     struct SIM_Battle3DBurst {
         int active;
@@ -139,6 +143,8 @@ typedef struct SIM_Battle3DFrame {
         float startPos[3];   // Wave 10: spawn anchor at t0 (for world-space particle wakes along p0->p1)
         float endPos[3];     // Wave 10: spawn anchor at t1 (for world-space particle wakes along p0->p1)
     } shuriken[8];
+    int gen5Mode;          // Gen 5 (BW2 / Platinum Reforged) battle mode active
+    int gen5ArenaKind;     // Gen 5 BW2 arena kind (0=from biome, 1..24=specific stage)
 } SIM_Battle3DFrame;
 #define SIM_BATTLE3D_MAX_SHURIKEN 8
 #define SIM_BATTLE3D_MAX_VFX 4
@@ -209,6 +215,8 @@ BOOL SIM_Battle3D_GetActorSocketWorldPos(int actorIdx, int boneKind, int expecte
                                          float minAnimTime, const float localOffset[3],
                                          float outPos[3]);
 float SIM_Battle3D_GetModelClipDuration(int species, int form, int isShiny, int animState);
+BOOL SIM_Battle3D_Gen5Enabled(void);
+void SIM_Battle3D_SubmitGen5Sprite(int slot, const uint8_t *rgba, int w, int h, int footRow, float spriteScale);
 
 #ifdef __cplusplus
 }

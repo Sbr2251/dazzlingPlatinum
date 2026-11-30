@@ -3683,6 +3683,39 @@ void BattleHud_SyncFrame(BattleSystem *battleSys)
         frame.moveAnimHideMask = hideMask;
     }
 
+    if (SIM_Battle3D_Gen5Enabled()) {
+        int ci;
+        frame.gen5Style = 1;
+        for (ci = 0; ci < SIM_HUDHD_MAX_CARDS; ++ci) {
+            if (!frame.cards[ci].visible) continue;
+            if (!frame.cards[ci].isPlayer) {
+                int slotIdx = (ci >= 2) ? 1 : 0;
+                frame.cards[ci].rect.x = 6.0f + slotIdx * 118.0f;
+                frame.cards[ci].rect.y = 8.0f;
+                frame.cards[ci].rect.w = 114.0f;
+                frame.cards[ci].rect.h = 22.0f;
+            } else {
+                int slotIdx = (ci >= 2) ? 1 : 0;
+                float pxBase = (frame.numButtons > 0 || frame.numMoves > 0) ? 120.0f : 218.0f;
+                frame.cards[ci].rect.x = pxBase - slotIdx * 116.0f;
+                frame.cards[ci].rect.y = 124.0f;
+                frame.cards[ci].rect.w = 114.0f;
+                frame.cards[ci].rect.h = 30.0f;
+            }
+        }
+        if (frame.partyStrips[1].visible) {
+            frame.partyStrips[1].rect.x = 0.0f;
+            frame.partyStrips[1].rect.y = 14.0f;
+            frame.partyStrips[1].rect.w = 90.0f;
+            frame.partyStrips[1].rect.h = 12.0f;
+        }
+        if (frame.partyStrips[0].visible) {
+            frame.partyStrips[0].rect.x = 250.0f;
+            frame.partyStrips[0].rect.y = 110.0f;
+            frame.partyStrips[0].rect.w = 92.0f;
+            frame.partyStrips[0].rect.h = 12.0f;
+        }
+    }
     GameHudHD_Submit(&frame);
 }
 

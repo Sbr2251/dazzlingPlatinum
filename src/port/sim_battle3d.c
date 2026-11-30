@@ -1,3 +1,4 @@
+#include <string.h>
 // Game-side bridge to the Metal BDSP HD-2D 3D battle arena renderer.
 // See include/port/sim_battle3d.h and subprojects/libntr/include/simulator/sim_battle3d.h.
 
@@ -87,19 +88,21 @@ static BOOL sEnvCacheValid = FALSE;
 static BOOL sEnvHeadless = FALSE;
 static BOOL sEnvBattleAllowed = FALSE;
 static int sEnvModelsOverride = -1; // -1 = unset, 0 = forced off, 1 = forced on
+static int sEnvGen5Override = -1;   // -1 = unset, 0 = bdsp, 1 = gen5
 
 static void RefreshEnvCache(void)
 {
     const char *bdsp = getenv("SIM_FX_BDSP_BATTLE");
     const char *interactive = getenv("SIM_HEADLESS_INTERACTIVE_FX");
     const char *models = getenv("SIM_FX_BDSP_MODELS");
+    const char *bmode = getenv("SIM_BATTLE_MODE");
 
     sEnvHeadless = SIM_Headless_Enabled() ? TRUE : FALSE;
     if (!sEnvHeadless) {
         sEnvBattleAllowed = (bdsp != NULL && bdsp[0] == '0') ? FALSE : TRUE;
     } else if (bdsp != NULL && bdsp[0] == '0') {
         sEnvBattleAllowed = FALSE;
-    } else if ((bdsp != NULL && bdsp[0] == '1') || (interactive != NULL && interactive[0] == '1')) {
+    } else if ((bdsp != NULL && bdsp[0] == '1') || (interactive != NULL && interactive[0] == '1') || (bmode != NULL && strcmp(bmode, "gen5") == 0)) {
         sEnvBattleAllowed = TRUE;
     } else {
         sEnvBattleAllowed = FALSE;
@@ -117,6 +120,15 @@ static void RefreshEnvCache(void)
         sEnvModelsOverride = -1;
     }
 
+    if (bmode != NULL && bmode[0] != '\0') {
+        if (strcmp(bmode, "gen5") == 0 || strcmp(bmode, "bw2") == 0 || bmode[0] == '5') {
+            sEnvGen5Override = 1;
+        } else {
+            sEnvGen5Override = 0;
+        }
+    } else {
+        sEnvGen5Override = -1;
+    }
     sEnvCacheValid = TRUE;
 }
 #endif
@@ -204,10 +216,56 @@ int SIM_Battle3D_BiomeFromBackground(int background)
     }
 }
 
-BOOL SIM_Battle3D_ModelsEnabled(void)
+BOOL SIM_Battle3D_Gen5Enabled(void)
 {
 #ifdef SDK_PORT
     if (!SIM_Battle3D_IsEnabled()) {
+        return FALSE;
+    }
+    if (!sEnvCacheValid) {
+        RefreshEnvCache();
+    }
+    if (sEnvGen5Override == 0) {
+        return FALSE;
+    }
+    if (sEnvGen5Override == 1) {
+        return (SIM_Battle3D_HasGen5Assets != NULL && SIM_Battle3D_HasGen5Assets()) ? TRUE : FALSE;
+    }
+    if (sEnvHeadless) {
+        return FALSE;
+    }
+    {
+        SIM_Config_prj_type *cfg = SIM_Config_prj_GetConfig();
+        BOOL wantGen5 = (cfg != NULL) ? cfg->battleModeGen5 : FALSE;
+        if (wantGen5 && SIM_Battle3D_HasGen5Assets != NULL && SIM_Battle3D_HasGen5Assets()) {
+            return TRUE;
+        }
+        if (SIM_Battle3D_HasGen5Assets != NULL && SIM_Battle3D_HasGen5Assets() &&
+            (SIM_Battle3D_HasArena == NULL || !SIM_Battle3D_HasArena(SIM_BATTLE3D_BIOME_PLAIN))) {
+            return TRUE;
+        }
+    }
+    return FALSE;
+#else
+    return FALSE;
+#endif
+}
+
+void SIM_Battle3D_SubmitGen5Sprite(int slot, const uint8_t *rgba, int w, int h, int footRow, float spriteScale)
+{
+#ifdef SDK_PORT
+    if (SIM_Battle3D_SetGen5Sprite != NULL) {
+        SIM_Battle3D_SetGen5Sprite(slot, rgba, w, h, footRow, spriteScale);
+    }
+#else
+    (void)slot; (void)rgba; (void)w; (void)h; (void)footRow; (void)spriteScale;
+#endif
+}
+
+BOOL SIM_Battle3D_ModelsEnabled(void)
+{
+#ifdef SDK_PORT
+    if (!SIM_Battle3D_IsEnabled() || SIM_Battle3D_Gen5Enabled()) {
         return FALSE;
     }
     if (!sEnvCacheValid) {
@@ -373,5 +431,27 @@ BOOL SIM_Battle3D_HasOpponentTrainerReady(int trainerModelId)
 #else
     (void)trainerModelId;
     return FALSE;
+#endif
+}
+
+int SIM_BattleMode_GetIsGen5ForGui(void)
+{
+#ifdef SDK_PORT
+    SIM_Config_prj_type *cfg = SIM_Config_prj_GetConfig();
+    return (cfg != NULL && cfg->battleModeGen5) ? 1 : 0;
+#else
+    return 0;
+#endif
+}
+
+void SIM_BattleMode_ToggleFromGui(void)
+{
+#ifdef SDK_PORT
+    SIM_Config_prj_type *cfg = SIM_Config_prj_GetConfig();
+    if (cfg != NULL) {
+        cfg->battleModeGen5 = cfg->battleModeGen5 ? FALSE : TRUE;
+        sEnvCacheValid = FALSE;
+        SIM_Config_prj_SaveConfigFile(cfg);
+    }
 #endif
 }

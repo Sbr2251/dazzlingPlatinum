@@ -569,6 +569,7 @@ pokeplatinum_c = files(
     'battle/totem_aura.c',
     'battle/battle_stage.c',
     'battle/battle_bdsp_cam.c',
+    'battle/battle_gen5_cam.c',
     'battle/battle_bdsp_trainer.c',
     'battle/battle_bdsp_dialogue.c',
     'battle/battle_bdsp_overlay.c',

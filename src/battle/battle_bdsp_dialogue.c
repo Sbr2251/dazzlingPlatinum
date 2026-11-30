@@ -58,7 +58,7 @@ static BdspDialogueState sDlg;
 BOOL BattleBdspDialogue_IsActive(void)
 {
 #ifdef SDK_PORT
-    return (SIM_Battle3D_ModelsEnabled() && BattleHud_IsHdMode()) ? TRUE : FALSE;
+    return ((SIM_Battle3D_ModelsEnabled() || SIM_Battle3D_Gen5Enabled()) && BattleHud_IsHdMode()) ? TRUE : FALSE;
 #else
     return FALSE;
 #endif

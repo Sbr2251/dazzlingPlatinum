@@ -10,11 +10,14 @@ cd "$(dirname "$0")/../.."
 ROOT=$PWD
 KIND=device
 BUILD_VARIANT=${BUILD_VARIANT:-release}
+BATTLE_MODE=${BATTLE_MODE:-bdsp}
 for arg in "$@"; do
   case "$arg" in
     device|sim) KIND=$arg ;;
     --dev) BUILD_VARIANT=dev ;;
     --release) BUILD_VARIANT=release ;;
+    --gen5) BATTLE_MODE=gen5 ;;
+    --bdsp) BATTLE_MODE=bdsp ;;
     *) echo "usage: $0 [device|sim] [--dev|--release]" >&2; exit 2 ;;
   esac
 done
@@ -96,11 +99,11 @@ if [ ! -f "$BUILD/build.ninja" ]; then
   if [ -n "${PKG_CONFIG_PATH:-}" ]; then
     sed -i '' "s|\[built-in options\]|[built-in options]\npkg_config_path = ['$PKG_CONFIG_PATH']|" "$NATIVE"
   fi
-  $MESON setup -Dbuild_target=ios -Dbuild_variant="$BUILD_VARIANT" \
+  $MESON setup -Dbuild_target=ios -Dbuild_variant="$BUILD_VARIANT" -Dbattle_mode="$BATTLE_MODE" \
     --native-file="$NATIVE" --native-file="$BUILD/root.ini" \
     --cross-file="$BUILD/cross_ios.ini" --cross-file="$BUILD/root.ini" -- "$BUILD"
 else
-  $MESON configure "$BUILD" -Dbuild_variant="$BUILD_VARIANT"
+  $MESON configure "$BUILD" -Dbuild_variant="$BUILD_VARIANT" -Dbattle_mode="$BATTLE_MODE"
 fi
 ninja -j8 -C "$BUILD"
 tools/ios/make_app.sh "$BUILD" "$KIND"
