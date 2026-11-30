@@ -35,7 +35,7 @@ from unity_anim import lh_to_rh_mat4, mat4_from_trs_rh
 ARENA_BIOME_MAP: dict[str, str] = {
     "plain_route": "g001",
     "forest": "g005",
-    "water_lake": "g020",
+    "water_lake": "g009",
     "mountain_cave": "g006",
     "snow": "g017",
     "city": "g008",

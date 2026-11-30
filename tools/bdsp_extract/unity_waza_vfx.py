@@ -426,7 +426,7 @@ def extract_prefab(
             uni_s = 1.0
         # Flip X for RH offset consistency
         return (
-            [round(_clamp(-px, -3.5, 3.5), 3), round(_clamp(py, -3.5, 3.5), 3), round(_clamp(pz, -3.5, 3.5), 3)],
+            [round(_clamp(px, -3.5, 3.5), 3), round(_clamp(py, -3.5, 3.5), 3), round(_clamp(pz, -3.5, 3.5), 3)],
             _clamp(uni_s, 0.005, 5.0),
             R_u,
         )

@@ -25885,10 +25885,10 @@ index 0000000..58212e1
 +} // namespace SIM::Render
 diff --git a/libraries/sim/src/render_gpu/fx_battle3d_vfx.cpp b/libraries/sim/src/render_gpu/fx_battle3d_vfx.cpp
 new file mode 100644
-index 0000000..c172798
+index 0000000..596322f
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/fx_battle3d_vfx.cpp
-@@ -0,0 +1,3295 @@
+@@ -0,0 +1,3323 @@
 +#include "fx_battle3d_vfx.hpp"
 +
 +#include "generated/battle3d_vfx_shaders.h"
@@ -28142,11 +28142,11 @@ index 0000000..c172798
 +                                   const CamBasis &cb,
 +                                   const SIM_Battle3DBattler &b,
 +                                   float timeSec) {
-+  if (!b.visible || !b.use3dModel || b.statusCondition <= 0) return;
++  if (!b.visible || b.seqHidden || !b.use3dModel || b.statusCondition <= 0) return;
 +
-+  const float cx = b.worldX + b.lungeOffset[0];
-+  const float cy = b.worldY + b.lungeOffset[1];
-+  const float cz = b.worldZ + b.lungeOffset[2];
++  const float cx = b.worldX + b.lungeOffset[0] + b.seqOffset[0];
++  const float cy = b.worldY + b.lungeOffset[1] + b.seqOffset[1];
++  const float cz = b.worldZ + b.lungeOffset[2] + b.seqOffset[2];
 +  const float baseRad = (b.shadowRadius > 0.3f) ? std::clamp(b.shadowRadius * 0.72f, 0.55f, 1.15f) : 0.80f;
 +  const float baseHeight = std::clamp(baseRad * 1.55f, 1.10f, 1.85f);
 +  const float scaleMul = (b.modelScale > 0.001f) ? std::clamp(b.modelScale, 0.15f, 2.0f) : 1.0f;
@@ -28862,6 +28862,28 @@ index 0000000..c172798
 +      trackers[i].valid = false;
 +    }
 +
++    struct BirthSocketCache {
++      bool valid = false;
++      std::uint32_t keyHash = 0;
++      float lastElapsed = 0.0f;
++      float sockPos[3] = {0.0f, 0.0f, 0.0f};
++    };
++    static thread_local BirthSocketCache sBirthCache[SIM_BATTLE3D_MAX_SHURIKEN];
++    float latchedSockPos[3] = {0.0f, 0.0f, 0.0f};
++    const float zero3[3] = {0.0f, 0.0f, 0.0f};
++    ResolveShurikenAnchorWithOffset(sh, latched, battlerSockets, zero3, latchedSockPos);
++    {
++      const std::uint32_t bKey = prefabHash ^ (static_cast<std::uint32_t>(sh.attachNode + 13) * 0x517cc1b7u);
++      BirthSocketCache &bc = sBirthCache[i];
++      if (!bc.valid || bc.keyHash != bKey || sh.elapsed + 1e-4f < bc.lastElapsed) {
++        bc.valid = true;
++        bc.keyHash = bKey;
++        std::memcpy(bc.sockPos, latchedSockPos, sizeof(bc.sockPos));
++      }
++      bc.lastElapsed = sh.elapsed;
++      std::memcpy(latchedSockPos, bc.sockPos, sizeof(latchedSockPos));
++    }
++
 +    auto computeEmitOrigin = [&](const ShurikenEmitter &em, float birthElapsed, float outOrigin[3]) {
 +      float baseAnchor[3];
 +      if (em.worldSpace != 0 && hasTrailEndpoints) {
@@ -28871,7 +28893,13 @@ index 0000000..c172798
 +            effStartPos[1] + (effEndPos[1] - effStartPos[1]) * uBirth,
 +            effStartPos[2] + (effEndPos[2] - effStartPos[2]) * uBirth,
 +        };
-+        ResolveShurikenAnchorWithOffset(sh, latched, battlerSockets, relBirth, baseAnchor);
++        baseAnchor[0] = latchedSockPos[0] + relBirth[0];
++        baseAnchor[1] = latchedSockPos[1] + relBirth[1];
++        baseAnchor[2] = latchedSockPos[2] + relBirth[2];
++      } else if (em.worldSpace != 0) {
++        baseAnchor[0] = latchedSockPos[0] + sh.worldPos[0];
++        baseAnchor[1] = latchedSockPos[1] + sh.worldPos[1];
++        baseAnchor[2] = latchedSockPos[2] + sh.worldPos[2];
 +      } else {
 +        baseAnchor[0] = anchor[0];
 +        baseAnchor[1] = anchor[1];

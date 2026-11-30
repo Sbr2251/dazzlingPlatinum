@@ -245,12 +245,8 @@ def _extract_mesh_arrays(
     if len(tris) < 1:
         return None
 
-    # Unity LH -> RH: reflect X and flip triangle winding
-    pos[:, 0] = -pos[:, 0]
-    tris = tris[:, [0, 2, 1]]
-
+    # Keep Unity LH-local +X (runtime basis [localRight = fwd x up, up, fwd] maps Unity +X -> world right without mirroring!)
     if norm is not None:
-        norm[:, 0] = -norm[:, 0]
         nlen = np.linalg.norm(norm, axis=1, keepdims=True)
         bad = (nlen[:, 0] < 1e-5)
         if np.all(bad):

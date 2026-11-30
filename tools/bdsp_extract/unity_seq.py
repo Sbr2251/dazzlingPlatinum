@@ -305,23 +305,25 @@ def _resolve_vis_cues(
     for sf, _ef, _ord, mname, vals in vis_cmds:
         t = round(_clamp((sf / BDSP_SEQ_FPS) * time_scale, 0.0, duration), 3)
         vis = 1 if _int_val(vals, "visible", 0, 1) != 0 else 0
-        if mname == "PokemonVisibleOther":
-            trg = 2
+        if mname == "PokemonVisibleAll":
+            trgs = (0, 1, 2)
+        elif mname == "PokemonVisibleOther":
+            trgs = (2,)
         else:
             raw_trg = _int_val(vals, "trg", 0, 0)
-            trg = 0 if raw_trg == 0 else (1 if raw_trg == 1 else 2)
+            trgs = (0 if raw_trg == 0 else (1 if raw_trg == 1 else 2),)
 
-        # Deduplicate exact same (t, trg) keeping the later command
-        replaced = False
-        for k in range(len(cues) - 1, -1, -1):
-            if abs(cues[k]["t"] - t) >= 0.005:
-                break
-            if cues[k]["trg"] == trg:
-                cues[k]["vis"] = vis
-                replaced = True
-                break
-        if not replaced:
-            cues.append({"t": t, "trg": trg, "vis": vis})
+        for trg in trgs:
+            replaced = False
+            for k in range(len(cues) - 1, -1, -1):
+                if abs(cues[k]["t"] - t) >= 0.005:
+                    break
+                if cues[k]["trg"] == trg:
+                    cues[k]["vis"] = vis
+                    replaced = True
+                    break
+            if not replaced:
+                cues.append({"t": t, "trg": trg, "vis": vis})
 
     return cues[:16]
 
@@ -357,23 +359,23 @@ def _resolve_poke_moves(
                 entry["posTrg"] = pos_trg
             has_moved[trg] = True
             moves.append(entry)
-        elif mname == "PokemonMoveReset":
-            trg = 1 if _int_val(vals, "trg", 0, 0) == 1 else 0
-            if not has_moved[trg]:
-                continue
-            # Deduplicate identical same-frame reset for the same target
-            if (moves and moves[-1]["reset"] == 1 and moves[-1]["trg"] == trg
-                    and abs(moves[-1]["t0"] - st) < 0.005):
-                if et > moves[-1]["t1"]:
-                    moves[-1]["t1"] = et
-                continue
-            moves.append({
-                "t0": st,
-                "t1": et,
-                "trg": trg,
-                "ofs": [0.0, 0.0, 0.0],
-                "reset": 1,
-            })
+        elif mname in ("PokemonMoveReset", "PokemonMoveResetAll"):
+            trgs = (0, 1) if mname == "PokemonMoveResetAll" else ((1 if _int_val(vals, "trg", 0, 0) == 1 else 0),)
+            for trg in trgs:
+                if not has_moved[trg]:
+                    continue
+                if (moves and moves[-1]["reset"] == 1 and moves[-1]["trg"] == trg
+                        and abs(moves[-1]["t0"] - st) < 0.005):
+                    if et > moves[-1]["t1"]:
+                        moves[-1]["t1"] = et
+                    continue
+                moves.append({
+                    "t0": st,
+                    "t1": et,
+                    "trg": trg,
+                    "ofs": [0.0, 0.0, 0.0],
+                    "reset": 1,
+                })
 
     return moves[:16]
 
@@ -857,9 +859,9 @@ def extract_single_sequence(bundle_path: str, move_id: int) -> dict[str, Any]:
                     shader_cmds.append(item)
                 elif mname in ("GaugeDispAll", "GaugeDisp"):
                     gauge_cmds.append(item)
-                elif mname in ("PokemonVisible", "PokemonVisibleOther"):
+                elif mname in ("PokemonVisible", "PokemonVisibleOther", "PokemonVisibleAll"):
                     vis_cmds.append(item)
-                elif mname in ("PokemonMoveRelativePoke", "PokemonMoveReset"):
+                elif mname in ("PokemonMoveRelativePoke", "PokemonMoveReset", "PokemonMoveResetAll"):
                     pmove_cmds.append(item)
                 elif mname in ("PokemonAttackMotion", "PokemonMotion", "PokemonSetMotionSpeed"):
                     pmot_cmds.append(item)

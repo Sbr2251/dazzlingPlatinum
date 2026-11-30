@@ -1978,6 +1978,7 @@ void BattleBdspCam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
                     if (panFov > 1.0f) {
                         outPose.fov = panFov;
                     }
+                    sCam.wasSeqCam = TRUE;
                 }
             }
             BattleBdspSeq_SampleShake(seqShake);

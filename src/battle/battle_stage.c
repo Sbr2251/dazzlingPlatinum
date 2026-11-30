@@ -2309,7 +2309,7 @@ static int ResolveBdspArenaId(BattleSystem *battleSys)
     case MAP_HEADER_GREAT_MARSH_5:
     case MAP_HEADER_GREAT_MARSH_6:
     case MAP_HEADER_ROUTE_212_SOUTH:
-        return 20;
+        return (terrain == TERRAIN_WATER) ? 9 : 20;
 
     // Floaroma Flower Meadow & Gardens (g004)
     case MAP_HEADER_FLOAROMA_MEADOW:
@@ -2322,7 +2322,6 @@ static int ResolveBdspArenaId(BattleSystem *battleSys)
     // Factory / Industrial (g002)
     case MAP_HEADER_VALLEY_WINDWORKS_BUILDING:
     case MAP_HEADER_FUEGO_IRONWORKS_BUILDING:
-    case MAP_HEADER_FUEGO_IRONWORKS_OUTSIDE:
         return 2;
 
     // Old Chateau & Rotom's Room (g021)
@@ -2370,7 +2369,6 @@ static int ResolveBdspArenaId(BattleSystem *battleSys)
     case MAP_HEADER_LAKE_VERITY_LOW_WATER:
     case MAP_HEADER_LAKE_VERITY:
     case MAP_HEADER_VERITY_LAKEFRONT:
-    case MAP_HEADER_LAKE_VALOR_DRAINED:
     case MAP_HEADER_LAKE_VALOR:
     case MAP_HEADER_VALOR_LAKEFRONT:
     case MAP_HEADER_SENDOFF_SPRING:
@@ -2455,6 +2453,7 @@ static int ResolveBdspArenaId(BattleSystem *battleSys)
         return (terrain == TERRAIN_WATER) ? 7 : 56;
 
     // Oreburgh Mine / Gate & Ravaged Path (g006 Standard Cave, g007 Cave Water)
+    case MAP_HEADER_LAKE_VALOR_DRAINED:
     case MAP_HEADER_OREBURGH_MINE_B1F:
     case MAP_HEADER_OREBURGH_MINE_B2F:
     case MAP_HEADER_OREBURGH_MINE_SIDE_TUNNEL:
@@ -2519,10 +2518,11 @@ static int ResolveBdspArenaId(BattleSystem *battleSys)
     case MAP_HEADER_ROUTE_211_WEST:
     case MAP_HEADER_ROUTE_211_EAST:
     case MAP_HEADER_ROUTE_225:
-    case MAP_HEADER_ROUTE_228:
     case MAP_HEADER_FIGHT_AREA:
     case MAP_HEADER_SURVIVAL_AREA:
         return 8;
+    case MAP_HEADER_ROUTE_228:
+        return (terrain == TERRAIN_SAND) ? 11 : 8;
 
     // Eastern Sinnoh Grass Routes (g067 Eastern Grass)
     case MAP_HEADER_ROUTE_208:
@@ -2789,6 +2789,7 @@ static void SubmitBdspFrame(void)
             || (battleCtx != NULL && anim->partySlot >= 0 && curPartySlot != anim->partySlot));
         if (slotChanged) {
             int prevNonce = anim->animNonce;
+            int prevSpecies = anim->species;
             memset(anim, 0, sizeof(*anim));
             anim->species = slotSpecies[i];
             anim->form = slotForm[i];
@@ -2796,6 +2797,9 @@ static void SubmitBdspFrame(void)
             anim->partySlot = (slotSpecies[i] > 0 && battleCtx != NULL) ? curPartySlot : -1;
             anim->animState = SIM_BATTLE3D_ANIM_IDLE;
             anim->animNonce = prevNonce;
+            if (prevSpecies > 0 && slotSpecies[i] != prevSpecies) {
+                BattleBdspSeq_Reset();
+            }
         } else if (slotSpecies[i] > 0 && battleCtx != NULL && anim->partySlot < 0) {
             anim->partySlot = curPartySlot;
         }

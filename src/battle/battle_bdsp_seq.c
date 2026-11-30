@@ -1452,7 +1452,11 @@ static void EvalSequenceAt(const SeqMoveData *m, float t)
         ProjectAbsPanToWorld(pan, e1, t1, &f1);
         memcpy(sSeq.camEye, e1, sizeof(sSeq.camEye));
         memcpy(sSeq.camTrg, t1, sizeof(sSeq.camTrg));
-        sSeq.camFov = f1;
+        sSeq.camFov = (pan->fov > 1.0f) ? f1 : 35.0f;
+        if (pan->t1 > pan->t0 + 0.01f) {
+            float rawU = Clampf((t - pan->t0) / (pan->t1 - pan->t0), 0.0f, 1.0f);
+            sSeq.camEntryBlend = (pan->move > 0) ? Smoothstep01(rawU) : rawU;
+        }
         sSeq.hasCam = TRUE;
         baseT = absPanT;
     } else if (activeShot >= 0) {
@@ -1982,6 +1986,11 @@ void BattleBdspSeq_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame, flo
         return;
     }
 
+    if (sSeq.time >= sSeq.duration) {
+        BattleBdspSeq_Reset();
+        return;
+    }
+
     m = &sBank.moves[sSeq.moveId];
     EvalSequenceAt(m, sSeq.time);
 
@@ -2004,7 +2013,8 @@ void BattleBdspSeq_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame, flo
             }
             if (b == sSeq.attacker) {
                 slot = 0;
-            } else if (b == sSeq.defender && sSeq.defender != sSeq.attacker) {
+            } else if ((b == sSeq.defender && sSeq.defender != sSeq.attacker)
+                       || (sSeq.isDoubles && ((sSeq.hitMask & (1 << b)) != 0))) {
                 slot = 1;
             } else {
                 dst->seqHidden = sSeq.visHiddenOther ? 1 : 0;
