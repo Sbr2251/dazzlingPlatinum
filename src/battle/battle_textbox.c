@@ -2,14 +2,18 @@
 #include "battle/battle_hud.h"
 
 #include <nitro.h>
+#include <string.h>
 
 #include "constants/graphics.h"
 
 #include "battle/battle_system.h"
+#include "battle_anim/battle_anim_system.h"
+#include "port/sim_battle3d.h"
 
 #include "bg_window.h"
 #include "palette.h"
 #include "render_window.h"
+#include "text.h"
 
 // BW2's rest blend (btlv_scu.c:2290, BtlvScuWinFade_Init) is BG1 first, everything
 // else second, EVA 31 / EVB 7 over a black fill. With the hardware's divide-by-16
@@ -136,6 +140,9 @@ static const u16 sBattleTextboxClassicTextPalette[16] = {
 static BattleSystem *sTextboxBattleSys;
 static BOOL sTextboxSuspended;
 
+static void Gen5Strip_Setup(BattleSystem *battleSys);
+static void Gen5Strip_Update(void);
+
 static void WriteRestBlend(void)
 {
     G2_SetBlendAlpha(TEXTBOX_BLEND_FIRST, TEXTBOX_BLEND_SECOND, TEXTBOX_BLEND_EVA, TEXTBOX_BLEND_EVB);
@@ -145,6 +152,7 @@ void BattleTextbox_Init(BattleSystem *battleSys)
 {
     sTextboxBattleSys = battleSys;
     sTextboxSuspended = FALSE;
+    Gen5Strip_Setup(battleSys);
 }
 
 static void ReassertCursorRect(Window *window)
@@ -203,6 +211,11 @@ void BattleTextbox_Update(void)
     u16 first;
 
     if (sTextboxBattleSys == NULL || sTextboxSuspended) {
+        return;
+    }
+
+    if (BattleTextbox_IsGen5Strip()) {
+        Gen5Strip_Update();
         return;
     }
 
@@ -267,11 +280,13 @@ void BattleTextbox_Update(void)
 void BattleTextbox_Suspend(void)
 {
     sTextboxSuspended = TRUE;
+    Gen5Strip_Setup(NULL);
 }
 
 void BattleTextbox_Resume(void)
 {
     sTextboxSuspended = FALSE;
+    Gen5Strip_Setup(sTextboxBattleSys);
 }
 
 void BattleTextbox_LoadCursorPalette(PaletteData *paletteSys)
@@ -321,4 +336,591 @@ void BattleTextbox_DrawMessageWindow(Window *window)
         2,
         TEXTBOX_CURSOR_PALETTE_SLOT);
     Window_DrawMessageBoxWithoutFrame(window, 1);
+}
+
+// ---------------------------------------------------------------------------
+// Gen 5 (BW2) message strip: the wide 16:9 3D battle (SIM_Battle3D_IsEnabled)
+// ---------------------------------------------------------------------------
+//
+// Measured on battle.gif (BW2, 2x DS): the message box is a full-width strip from
+// y 147 to y 188 with no frame. Its body is the scene at 7/16 over black (BW2's
+// BtlvScuWinFade rest blend, EVA 31 / EVB 7, btlv_scu.c:2290), with a light line at
+// y 148 (and a fainter one at y 149) and the mirror pair at y 187/186. The text is
+// the Platinum message font, white with a grey shadow that the blend lifts to a
+// pale tint, at x 8 / cap top y 155 (window 0 at tile (1, 19)). It fades in over a
+// few frames when a message starts and fades out when the next action begins.
+//
+// BG1 holds the strip (rows 18-23, all 43 columns), window 0 (27x4 at (1, 19)) and
+// the scroll cursor. The whole of BG1 is the blend's first target, so white text
+// saturates back to white while the black fill lets the scene through.
+//
+// A pixel-art command/move/target menu also lives on BG1 (battle_hud.c). Blending
+// would wash it out, so while one is up (and while another effect owns the blend
+// registers) the strip switches to an opaque palette that approximates the blended
+// look, and it leaves the menu's tile rect alone (the strip ends at the menu).
+
+#define STRIP_ROW_TOP        18
+#define STRIP_ROW_BOTTOM     23
+#define STRIP_COLS           44 // 352 px: covers the 342 px wide canvas
+#define STRIP_TILE_FILL      139 // just past window 0's tiles (31-138)
+#define STRIP_TILE_TOP       140
+#define STRIP_TILE_BOTTOM    141
+#define STRIP_PALETTE        TEXTBOX_CURSOR_PALETTE_SLOT
+
+#define STRIP_WIN_X          1
+#define STRIP_WIN_Y          19
+#define STRIP_WIN_W          27
+#define STRIP_WIN_H          4
+#define STRIP_WIN_BASE_TILE  ((18 + 12) + 1)
+
+#define STRIP_COL_ARROW      1
+#define STRIP_COL_SHADOW     2
+#define STRIP_COL_DIAL       3
+#define STRIP_COL_LINE       4
+#define STRIP_COL_LINE_SOFT  5
+#define STRIP_COL_FILL       15
+
+#define STRIP_FADE_FRAMES    6
+#define STRIP_BLEND_EVA      31
+#define STRIP_BLEND_EVB      7
+#define STRIP_BLEND_SECOND   (GX_BLEND_PLANEMASK_BG0 | GX_BLEND_PLANEMASK_BG2 | GX_BLEND_PLANEMASK_BG3 | GX_BLEND_PLANEMASK_OBJ | GX_BLEND_PLANEMASK_BD)
+
+// battle_main.c's BattleMain_SyncBdspMessageFrame draws Platinum's PL_WINFRAME around
+// window 0 unless the tile two columns left of and one row above the window holds
+// frame tile 1 (palette 10). With the window at column 1 that position wraps to
+// column 63, row 18 of the 512x256 BG1 map, which is never on screen: keeping the
+// frame tile there tells it the frame is already drawn.
+#define STRIP_FRAME_GUARD_X  63
+#define STRIP_FRAME_GUARD_Y  18
+#define STRIP_FRAME_GUARD    (1 | (10 << 12))
+
+enum Gen5StripPalette {
+    STRIP_PALETTE_NONE = 0,
+    STRIP_PALETTE_BLEND,
+    STRIP_PALETTE_OPAQUE,
+};
+
+typedef struct Gen5Strip {
+    BOOL message; // a message is in window 0 and should be shown
+    BOOL hideRequested;
+    BOOL drawn; // strip tiles are in the BG1 tilemap
+    BOOL blendOwned; // we wrote the BG1 blend
+    BOOL tilesLoaded;
+    u8 printerID;
+    int fade; // 0 (hidden) .. STRIP_FADE_FRAMES (fully in)
+    int paletteMode;
+    BOOL hasMenuRect;
+    u8 menuX, menuY, menuW, menuH;
+} Gen5Strip;
+
+static Gen5Strip sStrip;
+
+// Text palette (slot 11) under the blend. out = min(31, c * 31/16 + scene * 7/16):
+// colours are about half their target so they land near it after the blend, white
+// saturates, the grey shadow (7) comes out as a pale tint of the scene like BW2's.
+static const u16 sStripTextPaletteBlend[16] = {
+    GX_RGB(0, 0, 0), // 0: transparent
+    GX_RGB(31, 31, 31), // 1: fg: white
+    GX_RGB(7, 7, 7), // 2: shadow
+    GX_RGB(16, 5, 4), // 3: fg, colour 1: red
+    GX_RGB(6, 1, 1), // 4: shadow, colour 1
+    GX_RGB(4, 9, 16), // 5: fg, colour 2: blue
+    GX_RGB(1, 3, 7), // 6: shadow, colour 2
+    GX_RGB(5, 13, 5), // 7: fg, colour 3: green
+    GX_RGB(1, 4, 1), // 8: shadow, colour 3
+    GX_RGB(15, 13, 13), // 9: fg, colour 4: pale
+    GX_RGB(4, 3, 3), // 10: shadow, colour 4
+    GX_RGB(31, 31, 31), // 11: fg, colour 5: white
+    GX_RGB(4, 2, 3), // 12: shadow, colour 5
+    GX_RGB(14, 14, 14), // 13: fg, colour 6: light grey
+    GX_RGB(2, 4, 6), // 14: shadow, colour 6
+    GX_RGB(0, 0, 0), // 15: bg: the strip fill (black: the scene shows at 7/16)
+};
+
+// Text palette (slot 11) when the strip cannot blend: a dark teal close to what the
+// blended strip looks like over the arena's grass.
+static const u16 sStripTextPaletteOpaque[16] = {
+    GX_RGB(0, 0, 0),
+    GX_RGB(31, 31, 31),
+    GX_RGB(9, 12, 11),
+    GX_RGB(31, 10, 8),
+    GX_RGB(10, 2, 2),
+    GX_RGB(8, 18, 31),
+    GX_RGB(1, 5, 12),
+    GX_RGB(10, 26, 10),
+    GX_RGB(2, 8, 2),
+    GX_RGB(30, 26, 26),
+    GX_RGB(8, 6, 6),
+    GX_RGB(31, 31, 31),
+    GX_RGB(8, 4, 6),
+    GX_RGB(27, 27, 27),
+    GX_RGB(4, 8, 12),
+    GX_RGB(2, 6, 5),
+};
+
+// Strip tiles + scroll cursor palette (slot 10), blended and opaque.
+static const u16 sStripPaletteBlend[16] = {
+    GX_RGB(0, 0, 0),
+    GX_RGB(31, 31, 31), // 1: cursor arrow
+    GX_RGB(7, 7, 7), // 2: cursor shadow
+    GX_RGB(10, 10, 11), // 3: wait dial shading
+    GX_RGB(4, 4, 4), // 4: edge line
+    GX_RGB(1, 1, 1), // 5: soft edge line
+    GX_RGB(0, 0, 0),
+    GX_RGB(0, 0, 0),
+    GX_RGB(0, 0, 0),
+    GX_RGB(0, 0, 0),
+    GX_RGB(0, 0, 0),
+    GX_RGB(0, 0, 0),
+    GX_RGB(0, 0, 0),
+    GX_RGB(0, 0, 0),
+    GX_RGB(0, 0, 0),
+    GX_RGB(0, 0, 0), // 15: fill
+};
+
+static const u16 sStripPaletteOpaque[16] = {
+    GX_RGB(0, 0, 0),
+    GX_RGB(31, 31, 31),
+    GX_RGB(9, 12, 11),
+    GX_RGB(18, 20, 20),
+    GX_RGB(10, 14, 13),
+    GX_RGB(5, 9, 8),
+    GX_RGB(2, 6, 5),
+    GX_RGB(2, 6, 5),
+    GX_RGB(2, 6, 5),
+    GX_RGB(2, 6, 5),
+    GX_RGB(2, 6, 5),
+    GX_RGB(2, 6, 5),
+    GX_RGB(2, 6, 5),
+    GX_RGB(2, 6, 5),
+    GX_RGB(2, 6, 5),
+    GX_RGB(2, 6, 5),
+};
+
+BOOL BattleTextbox_IsGen5Strip(void)
+{
+#ifdef SDK_PORT
+    return SIM_Battle3D_IsEnabled();
+#else
+    return FALSE;
+#endif
+}
+
+static u32 StripTilemapIndex(const Background *bg, u32 x, u32 y)
+{
+    if (bg->screenSize == BG_SCREEN_SIZE_256x256 || bg->screenSize == BG_SCREEN_SIZE_256x512) {
+        return (y * 32) + (x & 0x1F);
+    }
+    return ((y & 0x20) * 64) + ((x & 0x20) * 32) + ((y & 0x1F) * 32) + (x & 0x1F);
+}
+
+static u16 StripGetEntry(BgConfig *bgConfig, u32 x, u32 y)
+{
+    u16 *tilemap = Bg_GetTilemapBuffer(bgConfig, BG_LAYER_MAIN_1);
+
+    if (tilemap == NULL) {
+        return 0;
+    }
+    return tilemap[StripTilemapIndex(&bgConfig->bgs[BG_LAYER_MAIN_1], x, y)];
+}
+
+static BOOL StripInMenu(u32 x, u32 y)
+{
+    return sStrip.hasMenuRect
+        && x >= sStrip.menuX && x < (u32)sStrip.menuX + sStrip.menuW
+        && y >= sStrip.menuY && y < (u32)sStrip.menuY + sStrip.menuH;
+}
+
+static void StripPut(BgConfig *bgConfig, u16 tile, u32 x, u32 y, u8 palette)
+{
+    if (!StripInMenu(x, y)) {
+        Bg_FillTilemapRect(bgConfig, BG_LAYER_MAIN_1, tile, (u8)x, (u8)y, 1, 1, palette);
+    }
+}
+
+static void StripLoadTiles(BgConfig *bgConfig)
+{
+    // 4bpp, low nibble = left pixel. Rows of the top tile (y 144-151): 3 clear rows,
+    // the strip's first body row (y 147), the edge line (148), the soft line (149),
+    // body. The bottom tile (y 184-191) mirrors it: body, body, soft line (186),
+    // edge line (187), body (188), 3 clear rows.
+    static const u8 topRows[8] = { 0, 0, 0, STRIP_COL_FILL, STRIP_COL_LINE, STRIP_COL_LINE_SOFT, STRIP_COL_FILL, STRIP_COL_FILL };
+    static const u8 bottomRows[8] = { STRIP_COL_FILL, STRIP_COL_FILL, STRIP_COL_LINE_SOFT, STRIP_COL_LINE, STRIP_COL_FILL, 0, 0, 0 };
+    u8 tiles[3][TILE_SIZE_4BPP];
+    int row, i;
+
+    for (row = 0; row < 8; row++) {
+        for (i = 0; i < 4; i++) {
+            tiles[0][row * 4 + i] = (u8)(STRIP_COL_FILL | (STRIP_COL_FILL << 4));
+            tiles[1][row * 4 + i] = (u8)(topRows[row] | (topRows[row] << 4));
+            tiles[2][row * 4 + i] = (u8)(bottomRows[row] | (bottomRows[row] << 4));
+        }
+    }
+
+    Bg_LoadTiles(bgConfig, BG_LAYER_MAIN_1, tiles, sizeof(tiles), STRIP_TILE_FILL);
+    sStrip.tilesLoaded = TRUE;
+}
+
+static void StripSetPalette(int mode)
+{
+    PaletteData *paletteData;
+    const u16 *text;
+    const u16 *strip;
+    const u16 *current;
+
+    if (sTextboxBattleSys == NULL) {
+        return;
+    }
+    paletteData = BattleSystem_GetPaletteData(sTextboxBattleSys);
+    if (paletteData == NULL) {
+        return;
+    }
+    text = (mode == STRIP_PALETTE_OPAQUE) ? sStripTextPaletteOpaque : sStripTextPaletteBlend;
+    strip = (mode == STRIP_PALETTE_OPAQUE) ? sStripPaletteOpaque : sStripPaletteBlend;
+
+    // Compare with the buffer rather than trusting the last mode: other code
+    // restores whole BG palette snapshots (move animations, sub-menus).
+    current = PaletteData_GetUnfadedBuffer(paletteData, PLTTBUF_MAIN_BG);
+    if (current != NULL && sStrip.paletteMode == mode
+        && memcmp(current + TEXTBOX_TEXT_PALETTE_SLOT * 16, text, sizeof(sStripTextPaletteBlend)) == 0
+        && memcmp(current + STRIP_PALETTE * 16, strip, sizeof(sStripPaletteBlend)) == 0) {
+        return;
+    }
+    PaletteData_LoadBuffer(paletteData, text, PLTTBUF_MAIN_BG, TEXTBOX_TEXT_PALETTE_SLOT * 16, sizeof(sStripTextPaletteBlend));
+    PaletteData_LoadBuffer(paletteData, strip, PLTTBUF_MAIN_BG, STRIP_PALETTE * 16, sizeof(sStripPaletteBlend));
+    sStrip.paletteMode = mode;
+}
+
+static void StripPutGuard(BgConfig *bgConfig)
+{
+    if (StripGetEntry(bgConfig, STRIP_FRAME_GUARD_X, STRIP_FRAME_GUARD_Y) != STRIP_FRAME_GUARD) {
+        Bg_FillTilemapRect(bgConfig, BG_LAYER_MAIN_1, STRIP_FRAME_GUARD & 0x3FF,
+            STRIP_FRAME_GUARD_X, STRIP_FRAME_GUARD_Y, 1, 1, 10);
+    }
+}
+
+static void StripDraw(Window *window)
+{
+    BgConfig *bgConfig = window->bgConfig;
+    u32 x, y;
+    u32 cursorX = (u32)Window_GetXPos(window) + Window_GetWidth(window) + 1;
+    u32 cursorY = (u32)Window_GetYPos(window) + 2;
+
+    if (!sStrip.tilesLoaded) {
+        StripLoadTiles(bgConfig);
+    }
+
+    for (x = 0; x < STRIP_COLS; x++) {
+        StripPut(bgConfig, STRIP_TILE_TOP, x, STRIP_ROW_TOP, STRIP_PALETTE);
+        StripPut(bgConfig, STRIP_TILE_BOTTOM, x, STRIP_ROW_BOTTOM, STRIP_PALETTE);
+        for (y = STRIP_ROW_TOP + 1; y < STRIP_ROW_BOTTOM; y++) {
+            BOOL inWindow = x >= window->tilemapLeft && x < (u32)window->tilemapLeft + window->width
+                && y >= window->tilemapTop && y < (u32)window->tilemapTop + window->height;
+            BOOL inCursor = x >= cursorX && x < cursorX + 2 && y >= cursorY && y < cursorY + 2;
+
+            if (inWindow) {
+                u16 tile = (u16)(window->baseTile + (y - window->tilemapTop) * window->width + (x - window->tilemapLeft));
+                StripPut(bgConfig, tile, x, y, window->palette);
+            } else if (inCursor) {
+                u16 entry = StripGetEntry(bgConfig, x, y) & 0x3FF;
+                // Keep the scroll arrow / wait dial tiles the printer wrote.
+                if (entry == 0 || entry == STRIP_TILE_FILL || entry == TEXTBOX_CURSOR_RESTING_TILE_1 || entry == TEXTBOX_CURSOR_RESTING_TILE_2) {
+                    StripPut(bgConfig, STRIP_TILE_FILL, x, y, STRIP_PALETTE);
+                }
+            } else {
+                StripPut(bgConfig, STRIP_TILE_FILL, x, y, STRIP_PALETTE);
+            }
+        }
+    }
+
+    StripPutGuard(bgConfig);
+    Bg_ScheduleTilemapTransfer(bgConfig, BG_LAYER_MAIN_1);
+    sStrip.drawn = TRUE;
+}
+
+static void StripClear(BgConfig *bgConfig)
+{
+    u32 x, y;
+
+    for (y = STRIP_ROW_TOP; y <= STRIP_ROW_BOTTOM; y++) {
+        for (x = 0; x < STRIP_COLS; x++) {
+            StripPut(bgConfig, 0, x, y, STRIP_PALETTE);
+        }
+    }
+    StripPutGuard(bgConfig);
+    Bg_ScheduleTilemapTransfer(bgConfig, BG_LAYER_MAIN_1);
+    sStrip.drawn = FALSE;
+}
+
+// The strip is intact when its fill, its edge and window 0's first tile are in place.
+static BOOL StripIsIntact(Window *window)
+{
+    BgConfig *bgConfig = window->bgConfig;
+    u16 winEntry = (u16)(window->baseTile | (window->palette << 12));
+    u16 fillEntry = (u16)(STRIP_TILE_FILL | (STRIP_PALETTE << 12));
+
+    if (!StripInMenu(0, STRIP_ROW_TOP + 1) && StripGetEntry(bgConfig, 0, STRIP_ROW_TOP + 1) != fillEntry) {
+        return FALSE;
+    }
+    if (!StripInMenu(0, STRIP_ROW_TOP) && StripGetEntry(bgConfig, 0, STRIP_ROW_TOP) != (u16)(STRIP_TILE_TOP | (STRIP_PALETTE << 12))) {
+        return FALSE;
+    }
+    if (!StripInMenu(window->tilemapLeft, window->tilemapTop)
+        && StripGetEntry(bgConfig, window->tilemapLeft, window->tilemapTop) != winEntry) {
+        return FALSE;
+    }
+    return TRUE;
+}
+
+// Any trace of the strip or window 0 left on BG1 while it should be hidden: the
+// printer re-puts window 0 into the tilemap on every character it prints.
+static BOOL StripHasLeftovers(Window *window)
+{
+    BgConfig *bgConfig = window->bgConfig;
+
+    if (!StripInMenu(window->tilemapLeft, window->tilemapTop)
+        && (StripGetEntry(bgConfig, window->tilemapLeft, window->tilemapTop) & 0x3FF) != 0) {
+        return TRUE;
+    }
+    if (!StripInMenu(0, STRIP_ROW_TOP + 1) && (StripGetEntry(bgConfig, 0, STRIP_ROW_TOP + 1) & 0x3FF) != 0) {
+        return TRUE;
+    }
+    return FALSE;
+}
+
+static BOOL StripWindowIsBlank(const Window *window)
+{
+    const u8 *px = (const u8 *)window->pixels;
+    u32 total, i;
+    u8 fill;
+
+    if (px == NULL) {
+        return TRUE;
+    }
+    total = (u32)window->width * window->height * TILE_SIZE_4BPP;
+    fill = px[0];
+    if (fill != 0xFF && fill != 0x00) {
+        return FALSE;
+    }
+    for (i = 1; i < total; i++) {
+        if (px[i] != fill) {
+            return FALSE;
+        }
+    }
+    return TRUE;
+}
+
+// Who owns BLDCNT/BLDALPHA: TRUE when the strip may (re)write its blend.
+static BOOL StripCanBlend(void)
+{
+    u16 bldcnt = reg_G2_BLDCNT;
+    u16 mode = bldcnt & TEXTBOX_BLDCNT_MODE_MASK;
+    u16 first = bldcnt & TEXTBOX_BLDCNT_FIRST_MASK;
+
+    if (mode == 0) {
+        return TRUE; // blending off (only 2nd targets the stage fade may have added)
+    }
+    if (mode != TEXTBOX_BLDCNT_MODE_ALPHA) {
+        return FALSE; // a brightness flash
+    }
+    if (first == TEXTBOX_BLEND_FIRST) {
+        return TRUE; // ours
+    }
+    if (first == 0
+        && ((bldcnt >> TEXTBOX_BLDCNT_SECOND_SHIFT) & TEXTBOX_BLDCNT_SECOND_MASK) == TEXTBOX_IDLE_SECOND_ALL
+        && (reg_G2_BLDALPHA & 0xFF) == TEXTBOX_IDLE_EVA
+        && ((reg_G2_BLDALPHA >> 8) & 0xFF) == TEXTBOX_IDLE_EVB) {
+        return TRUE; // the anim system's / Totem aura's idle blend
+    }
+    return FALSE;
+}
+
+static void StripReleaseBlend(void)
+{
+    if (sStrip.blendOwned) {
+        if ((reg_G2_BLDCNT & TEXTBOX_BLDCNT_FIRST_MASK) == TEXTBOX_BLEND_FIRST
+            && (reg_G2_BLDCNT & TEXTBOX_BLDCNT_MODE_MASK) == TEXTBOX_BLDCNT_MODE_ALPHA) {
+            G2_BlendNone();
+        }
+        sStrip.blendOwned = FALSE;
+    }
+}
+
+static BOOL StripAnimActive(void)
+{
+    BattleAnimSystem *animSys = BattleSystem_GetBattleAnimSystem(sTextboxBattleSys);
+
+    return (animSys != NULL && BattleAnimSystem_IsMoveActive(animSys)) ? TRUE : FALSE;
+}
+
+static void Gen5Strip_Setup(BattleSystem *battleSys)
+{
+    Window *window;
+    BgConfig *bgConfig;
+
+    // Leaving the battle screen (Pokedex entry, teardown) or coming back: give the
+    // blend registers up before forgetting that we own them.
+    StripReleaseBlend();
+    memset(&sStrip, 0, sizeof(sStrip));
+    sStrip.printerID = MAX_TEXT_PRINTERS;
+
+    if (battleSys == NULL || !BattleTextbox_IsGen5Strip()) {
+        return;
+    }
+
+    window = BattleSystem_GetWindow(battleSys, 0);
+    if (window == NULL || window->bgConfig == NULL) {
+        return;
+    }
+    bgConfig = window->bgConfig;
+
+    // Window 0 is added 22 tiles wide at column 18 for the old right-hand box. The strip
+    // runs full width with the text at x 8, as in BW2: move it to column 1 and give it
+    // the vanilla 27 tiles, so the message lines (written for Platinum's 27-tile box)
+    // are never clipped. Same base tile (31): it ends at tile 138, before the strip's.
+    if (window->tilemapLeft != STRIP_WIN_X || window->tilemapTop != STRIP_WIN_Y
+        || window->width != STRIP_WIN_W || window->height != STRIP_WIN_H) {
+        Window_Remove(window);
+        Window_Add(bgConfig, window, BG_LAYER_MAIN_1, STRIP_WIN_X, STRIP_WIN_Y, STRIP_WIN_W, STRIP_WIN_H, TEXTBOX_TEXT_PALETTE_SLOT, STRIP_WIN_BASE_TILE);
+        Window_FillTilemap(window, 0xFF);
+    }
+
+    StripLoadTiles(bgConfig);
+    StripSetPalette(STRIP_PALETTE_BLEND);
+    StripClear(bgConfig);
+}
+
+void BattleTextbox_OnMessagePrint(u8 printerID)
+{
+    if (!BattleTextbox_IsGen5Strip() || sTextboxSuspended) {
+        return;
+    }
+    sStrip.message = TRUE;
+    sStrip.hideRequested = FALSE;
+    sStrip.printerID = printerID;
+}
+
+void BattleTextbox_HideStrip(void)
+{
+    if (!BattleTextbox_IsGen5Strip()) {
+        return;
+    }
+    sStrip.hideRequested = TRUE;
+}
+
+BOOL BattleTextbox_IsStripVisible(void)
+{
+    return (BattleTextbox_IsGen5Strip() && sStrip.fade > 0) ? TRUE : FALSE;
+}
+
+void BattleTextbox_SetMenuRect(u8 x, u8 y, u8 w, u8 h)
+{
+    if (sStrip.hasMenuRect && sStrip.menuX == x && sStrip.menuY == y && sStrip.menuW == w && sStrip.menuH == h) {
+        return;
+    }
+    sStrip.hasMenuRect = TRUE;
+    sStrip.menuX = x;
+    sStrip.menuY = y;
+    sStrip.menuW = w;
+    sStrip.menuH = h;
+    sStrip.drawn = FALSE; // redraw around the new rect
+}
+
+void BattleTextbox_ClearMenuRect(void)
+{
+    if (!sStrip.hasMenuRect) {
+        return;
+    }
+    sStrip.hasMenuRect = FALSE;
+    sStrip.drawn = FALSE; // fill the strip back in where the menu was
+}
+
+static void Gen5Strip_Update(void)
+{
+    Window *window = BattleSystem_GetWindow(sTextboxBattleSys, 0);
+    BOOL printing;
+    BOOL show;
+    BOOL opaque;
+
+    if (window == NULL || window->bgConfig == NULL) {
+        return;
+    }
+
+    printing = (sStrip.printerID < MAX_TEXT_PRINTERS && Text_IsPrinterActive(sStrip.printerID)) ? TRUE : FALSE;
+
+    // BtlIOCmd_ClearMessageBox (and the Mega cut-in) wipe window 0: nothing to show.
+    if (sStrip.message && !printing && StripWindowIsBlank(window)) {
+        sStrip.message = FALSE;
+    }
+
+    // BW2 takes the box away while a move animation plays; a message that has
+    // finished printing does not come back afterwards.
+    if (StripAnimActive()) {
+        if (!printing) {
+            sStrip.message = FALSE;
+        }
+        show = FALSE;
+    } else if (sStrip.hideRequested) {
+        // The next action began (send-out throw): fade out once the message has
+        // finished printing (a new message cancels the request).
+        if (!printing) {
+            sStrip.message = FALSE;
+            sStrip.hideRequested = FALSE;
+        }
+        show = sStrip.message;
+    } else {
+        show = sStrip.message;
+    }
+
+    if (show) {
+        if (sStrip.fade < STRIP_FADE_FRAMES) {
+            sStrip.fade++;
+        }
+    } else if (sStrip.fade > 0) {
+        sStrip.fade--;
+    }
+
+    if (sStrip.fade == 0) {
+        StripReleaseBlend();
+        if (sStrip.drawn || StripHasLeftovers(window)) {
+            StripClear(window->bgConfig);
+        } else {
+            StripPutGuard(window->bgConfig);
+        }
+        return;
+    }
+
+    if (!sStrip.drawn || !StripIsIntact(window)) {
+        StripDraw(window);
+    } else {
+        StripPutGuard(window->bgConfig);
+        // The cursor rect falls back to the frame's resting tiles after the arrow.
+        {
+            u32 cx = (u32)Window_GetXPos(window) + Window_GetWidth(window) + 1;
+            u32 cy = (u32)Window_GetYPos(window) + 2;
+            u16 entry = StripGetEntry(window->bgConfig, cx, cy) & 0x3FF;
+
+            if (!StripInMenu(cx, cy) && (entry == 0 || entry == TEXTBOX_CURSOR_RESTING_TILE_1 || entry == TEXTBOX_CURSOR_RESTING_TILE_2)) {
+                StripDraw(window);
+            }
+        }
+    }
+
+    opaque = sStrip.hasMenuRect || !StripCanBlend();
+
+    if (opaque) {
+        if (sStrip.hasMenuRect) {
+            StripReleaseBlend();
+        } else {
+            sStrip.blendOwned = FALSE;
+        }
+        StripSetPalette(STRIP_PALETTE_OPAQUE);
+        return;
+    }
+
+    StripSetPalette(STRIP_PALETTE_BLEND);
+    G2_SetBlendAlpha(TEXTBOX_BLEND_FIRST, STRIP_BLEND_SECOND,
+        (STRIP_BLEND_EVA * sStrip.fade) / STRIP_FADE_FRAMES,
+        16 - ((16 - STRIP_BLEND_EVB) * sStrip.fade) / STRIP_FADE_FRAMES);
+    sStrip.blendOwned = TRUE;
 }
