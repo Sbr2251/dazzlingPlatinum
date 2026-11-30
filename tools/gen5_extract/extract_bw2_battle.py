@@ -2,16 +2,23 @@
 """Extract compact Gen 5 (BW2 / Platinum Reforged) battle assets from user's black2.nds
 and repo trainer sheets into an untracked output directory (~4-8 MB total).
 
-Usage:
+Usage (full, with the Black 2 ROM for the 3D stages):
   python3 tools/gen5_extract/extract_bw2_battle.py \
       --bw2-rom ~/Documents/dazzlingPlatinum/ignoreRoms/black2.nds \
       --out ~/dz-team/gen5-assets
+
+Usage (no ROM: keep the stages of an existing set, regenerate trainers/balls/UI into a new directory):
+  python3 tools/gen5_extract/extract_bw2_battle.py \
+      --base ~/dz-team/gen5-assets --out ~/dz-team.noindex/gen5-assets-parity
+
+See README.md for the throw-asset loader contract.
 """
 import argparse
 import json
 import math
 import os
 import re
+import shutil
 import struct
 import sys
 import zlib
@@ -21,6 +28,8 @@ REPO_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, "..", ".."))
 sys.path.insert(0, SCRIPT_DIR)
 
 import nsbmd_to_glb as conv
+import ball_sprites
+import trainer_sprites
 
 
 # ---- Minimal stdlib NDS ROM + NARC reader (zero external dependencies!) ----
@@ -221,42 +230,10 @@ def pack_vertical_platinum_strip_to_horizontal(path: str, out_png: str, max_fram
 
 
 def generate_ui_vfx_sprites(ui_dir: str):
-    """Generate crisp pixel-art BW2 Poké Ball spin strip, golden-white radial starburst, and party ball icons."""
+    """Generate the golden-white radial starburst and the party ball icons."""
     os.makedirs(ui_dir, exist_ok=True)
 
-    # 1. pokeball_spin.png: 8 frames of 24x24 crisp pixel-art spinning Poké Ball
-    fw, fh, nf = 24, 24, 8
-    pb = bytearray(fw * nf * fh * 4)
-    for f in range(nf):
-        ang = f * (2.0 * math.pi / nf)
-        ca, sa = math.cos(ang), math.sin(ang)
-        for y in range(fh):
-            for x in range(fw):
-                dx = (x - 11.5) / 9.5
-                dy = (y - 11.5) / 9.5
-                r2 = dx * dx + dy * dy
-                if r2 > 1.0:
-                    continue
-                # Rotate seam vector
-                ry = dx * sa + dy * ca
-                r = math.sqrt(r2)
-                if r > 0.85:
-                    col = (28, 24, 32, 255)  # crisp dark pixel outline
-                elif abs(ry) < 0.14:
-                    col = (34, 32, 40, 255)  # black center band
-                elif r < 0.30:
-                    col = (255, 255, 255, 255) if r < 0.20 else (40, 38, 46, 255)
-                elif ry < 0.0:
-                    # Top red shell with crisp highlight
-                    hi = (dx + 0.35) ** 2 + (dy + 0.35) ** 2 < 0.14
-                    col = (255, 148, 136, 255) if hi else ((232, 52, 44, 255) if r < 0.72 else (178, 32, 28, 255))
-                else:
-                    # Bottom white shell with subtle cool shade
-                    col = (252, 252, 255, 255) if r < 0.68 else (204, 210, 224, 255)
-                ox = f * fw + x
-                oi = (y * (fw * nf) + ox) * 4
-                pb[oi : oi + 4] = bytes(col)
-    open(os.path.join(ui_dir, "pokeball_spin.png"), "wb").write(conv._png_encode_rgba(fw * nf, fh, bytes(pb)))
+    # pokeball_spin.png comes from the authentic Platinum Poke Ball art now (ball_sprites.build_balls)
 
     # 2. starburst.png: 128x128 BW2 golden-white radial starburst with 8 sharp light rays & warm glowing center (matches battle.gif!)
     sw, sh = 128, 128
@@ -321,21 +298,9 @@ def generate_ui_vfx_sprites(ui_dir: str):
     open(os.path.join(ui_dir, "party_balls.png"), "wb").write(conv._png_encode_rgba(bw * bn, bh, bytes(pbi)))
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--bw2-rom", required=True, help="Path to clean Pokémon Black 2 / White 2 (USA, Europe) .nds ROM")
-    ap.add_argument("--out", required=True, help="Output directory (untracked, e.g. ~/dz-team/gen5-assets)")
-    args = ap.parse_args()
-
-    out_dir = os.path.expanduser(args.out)
-    stages_dir = os.path.join(out_dir, "stages")
-    trainers_dir = os.path.join(out_dir, "trainers")
-    ui_dir = os.path.join(out_dir, "ui")
-    os.makedirs(stages_dir, exist_ok=True)
-    os.makedirs(trainers_dir, exist_ok=True)
-    os.makedirs(ui_dir, exist_ok=True)
-
-    rom = NdsRom(os.path.expanduser(args.bw2_rom))
+def extract_stages(rom_path: str, stages_dir: str):
+    """BW2 3D battle stages (needs the Black 2 ROM)."""
+    rom = NdsRom(os.path.expanduser(rom_path))
     print(f"Opened BW2 ROM: code={rom.code}, {len(rom.paths)} files")
     btlv = read_narc(rom.file_by_path("a/0/1/1"))
     bgdata = read_narc(rom.file_by_path("a/1/5/1"))
@@ -392,12 +357,87 @@ def main():
         stage_meta[name] = {"field": fi, "stage": si, "prims": nprims, "bytes": nbytes}
         total_stage_bytes += nbytes
     print(f"Extracted {len(stage_meta)} BW2 3D arenas -> {total_stage_bytes/1024:.1f} KB total")
+    return rom.code, stage_meta
+
+
+def resolve_trainer_class_dirs(repo_root: str):
+    """{TRAINER_CLASS_* enum position: (enum name, res/trainers/classes/<dir>)} for every class with a front.png."""
+    classes_root = os.path.join(repo_root, "res", "trainers", "classes")
+    tr_classes = [l.strip() for l in open(os.path.join(repo_root, "generated", "trainer_classes.txt")) if l.strip()]
+    class_dirs = set(os.listdir(classes_root))
+    out = {}
+    for cid, cname in enumerate(tr_classes):
+        slug = cname.replace("TRAINER_CLASS_", "").lower()
+        # Try direct match and common Platinum naming aliases
+        candidates = [
+            slug,
+            slug.replace("gym_leader_", "leader_"),
+            slug.replace("galactic_", "team_galactic_"),
+            slug.replace("champion", "champion_cynthia"),
+            slug.replace("pokemon_trainer_", "trainer_"),
+            slug.replace("pkmn_trainer_", "trainer_"),
+        ]
+        chosen = None
+        for cand in candidates:
+            if cand in class_dirs and os.path.exists(os.path.join(classes_root, cand, "front.png")):
+                chosen = cand
+                break
+        if chosen is None:
+            # Fuzzy fallback: suffix match (os.listdir order, as before)
+            for d in class_dirs:
+                if d.endswith(slug) and os.path.exists(os.path.join(classes_root, d, "front.png")):
+                    chosen = d
+                    break
+        if chosen is not None:
+            out[cid] = (cname, chosen)
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--bw2-rom", help="Clean Pokemon Black 2 / White 2 .nds ROM: (re)extracts the 3D stages. "
+                    "Without it the stages (and their manifest entries) are kept from --base / --out")
+    ap.add_argument("--out", required=True,
+                    help="Output directory (untracked, e.g. ~/dz-team.noindex/gen5-assets-parity)")
+    ap.add_argument("--base", help="Existing asset directory copied into --out first (e.g. ~/dz-team/gen5-assets); "
+                    "never modified")
+    ap.add_argument("--bw2-decomp", default=os.path.expanduser("~/dz-team.noindex/gen5-ref/pokebw2"),
+                    help="pokebw2 decomp checkout with extracted res/trainers/sprites (Black 2 MCSS trainer sprites)")
+    ap.add_argument("--reforged", default=os.path.expanduser("~/dz-team.noindex/gen5-ref/platinum-reforged-anvil"),
+                    help="Platinum Reforged (anvil) checkout: its tools/port retexture settings recolour Black 2 "
+                    "trainers to Platinum's look, as in battle.gif")
+    ap.add_argument("--header", default=os.path.join(REPO_ROOT, "include", "battle", "battle_gen5_throw_data.h"),
+                    help="Where to write the generated C timing header ('' to skip)")
+    ap.add_argument("--no-bw2-trainers", action="store_true",
+                    help="Platinum art only: no Black 2 throw animations (still frames and Platinum intros)")
+    args = ap.parse_args()
+
+    out_dir = os.path.expanduser(args.out)
+    if args.base:
+        base = os.path.abspath(os.path.expanduser(args.base))
+        if os.path.abspath(out_dir) == base:
+            sys.exit("--base and --out must differ (the base directory is never modified)")
+        shutil.copytree(base, out_dir, dirs_exist_ok=True)
+        print(f"Copied {base} -> {out_dir}")
+    stages_dir = os.path.join(out_dir, "stages")
+    trainers_dir = os.path.join(out_dir, "trainers")
+    ui_dir = os.path.join(out_dir, "ui")
+    os.makedirs(stages_dir, exist_ok=True)
+    os.makedirs(trainers_dir, exist_ok=True)
+    os.makedirs(ui_dir, exist_ok=True)
+
+    old_manifest = {}
+    if os.path.exists(os.path.join(out_dir, "manifest.json")):
+        old_manifest = json.load(open(os.path.join(out_dir, "manifest.json")))
+    if args.bw2_rom:
+        rom_code, stage_meta = extract_stages(args.bw2_rom, stages_dir)
+    else:
+        rom_code, stage_meta = old_manifest.get("source_rom_code"), old_manifest.get("stages", {})
+        print(f"No --bw2-rom: keeping {len(stage_meta)} existing stages")
 
     # 2. Extract ALL Platinum Trainer Fronts + Dawn/Lucas/Partner Animated Back-Throw strips!
     classes_root = os.path.join(REPO_ROOT, "res", "trainers", "classes")
     tr_classes = [l.strip() for l in open(os.path.join(REPO_ROOT, "generated", "trainer_classes.txt")) if l.strip()]
-    # Map TRAINER_CLASS_FOO -> directory name under res/trainers/classes/
-    class_dirs = set(os.listdir(classes_root))
     tr_meta = {"fronts": {}, "backs": {}}
 
     # Back-throw animated strips (Dawn, Lucas, Rival, Partners)
@@ -418,50 +458,49 @@ def main():
             tr_meta["backs"][dname] = {"file": fname, "frames": nf, "w": fw, "h": fh}
 
     # Front sprites for every TRAINER_CLASS_* enum ID!
+    class_dirs_by_id = resolve_trainer_class_dirs(REPO_ROOT)
     front_count = 0
-    for cid, cname in enumerate(tr_classes):
-        slug = cname.replace("TRAINER_CLASS_", "").lower()
-        # Try direct match and common Platinum naming aliases
-        candidates = [
-            slug,
-            slug.replace("gym_leader_", "leader_"),
-            slug.replace("elite_four_", "elite_four_"),
-            slug.replace("galactic_", "team_galactic_"),
-            slug.replace("champion", "champion_cynthia"),
-            slug.replace("pokemon_trainer_", "trainer_"),
-            slug.replace("pkmn_trainer_", "trainer_"),
-            slug.replace("player_male", "player_male"),
-            slug.replace("player_female", "player_female"),
-        ]
-        chosen = None
-        for cand in candidates:
-            if cand in class_dirs and os.path.exists(os.path.join(classes_root, cand, "front.png")):
-                chosen = cand
-                break
-        if chosen is None:
-            # Fuzzy fallback: suffix match
-            for d in class_dirs:
-                if d.endswith(slug) and os.path.exists(os.path.join(classes_root, d, "front.png")):
-                    chosen = d
-                    break
-        if chosen is not None:
-            src = os.path.join(classes_root, chosen, "front.png")
-            fname = f"front_{cid:03d}.png"
-            nf, fw, fh = pack_vertical_platinum_strip_to_horizontal(src, os.path.join(trainers_dir, fname), max_frames=8)
-            tr_meta["fronts"][str(cid)] = {"class": cname, "dir": chosen, "file": fname, "frames": nf, "w": fw, "h": fh}
-            front_count += 1
+    for cid, (cname, chosen) in sorted(class_dirs_by_id.items()):
+        src = os.path.join(classes_root, chosen, "front.png")
+        fname = f"front_{cid:03d}.png"
+        nf, fw, fh = pack_vertical_platinum_strip_to_horizontal(src, os.path.join(trainers_dir, fname), max_frames=8)
+        tr_meta["fronts"][str(cid)] = {"class": cname, "dir": chosen, "file": fname, "frames": nf, "w": fw, "h": fh}
+        front_count += 1
     print(f"Extracted {front_count}/{len(tr_classes)} trainer fronts + {len(tr_meta['backs'])} animated back-throw strips")
 
-    # 3. Generate crisp BW2 Poké Ball, Radial Starburst & Party Ball Gauge UI assets!
-    generate_ui_vfx_sprites(ui_dir)
-    print("Generated BW2 UI & VFX sprites (pokeball_spin.png, starburst.png, party_balls.png)")
+    # 3. Gen 5 throw choreography data: trainer throw/intro/back strips + schedule, per-ball spin strips
+    bw2_sprites = None
+    if not args.no_bw2_trainers:
+        cand = os.path.join(os.path.expanduser(args.bw2_decomp), "res", "trainers", "sprites")
+        if os.path.isdir(os.path.join(cand, "front")):
+            bw2_sprites = cand
+        else:
+            print(f"WARNING: no Black 2 trainer sprites at {cand}: Platinum still frames only")
+    reforged_port = os.path.join(os.path.expanduser(args.reforged), "tools", "port")
+    schedule = trainer_sprites.build_trainers(REPO_ROOT, trainers_dir, class_dirs_by_id, bw2_sprites,
+                                              reforged_port if os.path.isdir(reforged_port) else None)
+    for key, entry in schedule.items():
+        if key.isdigit() and entry.get("source", "").startswith("bw2"):
+            tr_meta["fronts"][str(int(key))].update({"frames": 1, "source": entry["source"]})
+    tr_meta["throw_schedule"] = "throw_schedule.json"
 
-    # 4. Write manifest.json
+    # 4. UI & VFX sprites: generated starburst / party balls, authentic per-ball spin strips (and the
+    #    pokeball_spin.png fallback, regenerated from the authentic Poke Ball)
+    generate_ui_vfx_sprites(ui_dir)
+    ball_index = ball_sprites.build_balls(REPO_ROOT, ui_dir)
+    print("UI & VFX sprites: starburst.png, party_balls.png (generated), balls/*.png + pokeball_spin.png (Platinum art)")
+
+    if args.header:
+        trainer_sprites.write_header(schedule, ball_index, args.header)
+        print(f"Wrote {args.header}")
+
+    # 5. Write manifest.json
     manifest = {
-        "version": 1,
-        "source_rom_code": rom.code,
+        "version": 2,
+        "source_rom_code": rom_code,
         "stages": stage_meta,
         "trainers": tr_meta,
+        "balls": {"index": "ui/balls/index.json", "count": len(ball_index["balls"])},
     }
     open(os.path.join(out_dir, "manifest.json"), "w").write(json.dumps(manifest, indent=2))
     total_sz = sum(
