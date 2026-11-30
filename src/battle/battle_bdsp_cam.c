@@ -146,6 +146,8 @@ typedef struct BdspCamState {
     BOOL captureHasMonPos;
     BOOL hasLastPose;
     BOOL wasSeqCam;
+    BdspCamPose seqEntryFrom;
+    BOOL hasSeqEntryFrom;
     BdspCamPose lastPose;
     BdspCamPose blendFrom;
     float blendTime;
@@ -1945,8 +1947,12 @@ void BattleBdspCam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
             seqPose.target[1] = seqTrg[1];
             seqPose.target[2] = seqTrg[2];
             seqPose.fov = seqFov;
+            if (!sCam.wasSeqCam) {
+                sCam.seqEntryFrom = outPose;
+                sCam.hasSeqEntryFrom = TRUE;
+            }
             if (entryBlend < 0.999f) {
-                const BdspCamPose *entryFrom = sCam.hasLastPose ? &sCam.lastPose : &activeHome;
+                const BdspCamPose *entryFrom = sCam.hasSeqEntryFrom ? &sCam.seqEntryFrom : &activeHome;
                 LerpPose(entryFrom, &seqPose, entryBlend, &outPose);
             } else {
                 outPose = seqPose;
@@ -1955,6 +1961,7 @@ void BattleBdspCam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
         } else {
             if (sCam.wasSeqCam) {
                 sCam.wasSeqCam = FALSE;
+                sCam.hasSeqEntryFrom = FALSE;
                 if (sCam.mode != CAM_MODE_FAINT && sCam.mode != CAM_MODE_CAPTURE
                     && sCam.mode != CAM_MODE_THROW && sCam.mode != CAM_MODE_INTRO) {
                     float resetBlend = BattleBdspSeq_GetResetBlendDur();
