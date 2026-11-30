@@ -356,9 +356,9 @@ def main():
     # 1. Extract BW2 3D Battle Stages mapped to Sinnoh biomes & arenas!
     # field[1]=batt_bg02a (vibrant open grass/route sunset!), stage[1]=batt_stage02a (circular grassy pad!)
     ARENA_MAP = {
-        "plain_route":      (1, 25, 0),   # Exact battle.gif Route 202 open grass + grassy circular pads!
-        "tall_grass":       (1, 25, 0),
-        "forest":           (3, 25, 0),   # batt_bg04a wooded field + grassy circular pads
+        "plain_route":      (1, 1, 0),   # Exact battle.gif Route 202 open grass + grassy circular pads!
+        "tall_grass":       (1, 1, 0),
+        "forest":           (3, 1, 0),   # batt_bg04a wooded field + grassy circular pads
         "city":             (0, 0, 0),   # batt_bg01 urban/city + paved circular pads
         "water_lake":       (2, 8, 0),   # batt_bg03 water + water pads
         "beach_sand":       (6, 9, 0),   # batt_bg07 beach/sand + sand pads
@@ -388,7 +388,7 @@ def main():
         fb = get_field_bmd(fi, var)
         s0, s1 = get_stage_bmds(si, var)
         out_glb = os.path.join(stages_dir, f"{name}.glb")
-        nprims, nbytes = conv.combine_bw2_arena(fb, s0, s1, out_glb)
+        nprims, nbytes = conv.combine_bw2_arena(fb, s0, s1, out_glb, emerald_pads=(name in ("plain_route", "tall_grass", "forest")))
         stage_meta[name] = {"field": fi, "stage": si, "prims": nprims, "bytes": nbytes}
         total_stage_bytes += nbytes
     print(f"Extracted {len(stage_meta)} BW2 3D arenas -> {total_stage_bytes/1024:.1f} KB total")

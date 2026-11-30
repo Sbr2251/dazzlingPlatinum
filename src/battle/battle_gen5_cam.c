@@ -11,8 +11,8 @@
 #define GEN5_DT (1.0f / 60.0f)
 
 // pokebw2 view_camera.c CAMERA_DEFAULT_POS / TARGET (FOV = 26.0 deg)
-static const float kCamDefaultPos[3] = { 6.7f, 6.7f, 17.3f };
-static const float kCamDefaultTgt[3] = { 0.0f, 2.6f, 0.0f };
+static const float kCamDefaultPos[3] = { 8.60f, 5.05f, 19.20f };
+static const float kCamDefaultTgt[3] = { 1.35f, 1.85f, -1.50f };
 
 // pokebw2 move_effect_battle_view_effect_vm.c sCameraPositionSingle / TargetSingle
 static const float kCamSinglePlayerPos[3] = { 5.7905f, 5.95f, 19.7976f };
@@ -21,21 +21,21 @@ static const float kCamSingleEnemyPos[3]  = { 6.5986f, 6.95f, 6.9045f };
 static const float kCamSingleEnemyTgt[3]  = { -0.1013f, 2.85f, -10.3955f };
 
 // pokebw2 command_zoom_single.s
-static const float kCamCmdSinglePos[3] = { 5.7f, 5.2f, 17.3f };
-static const float kCamCmdSingleTgt[3] = { -1.0f, 1.1f, 0.0f };
+static const float kCamCmdSinglePos[3] = { 8.40f, 4.95f, 19.00f };
+static const float kCamCmdSingleTgt[3] = { 1.40f, 1.80f, -1.50f };
 
 // pokebw2 player_trainer_appear.s over-the-shoulder Dawn/Lucas throw framing!
 // Places Dawn in the bottom-left foreground facing the far circular pad (exact battle.gif framing).
-static const float kCamPlayerThrowPos[3] = { 4.40f, 4.25f, 18.20f };
-static const float kCamPlayerThrowTgt[3] = { 0.15f, 2.15f, -4.80f };
+static const float kCamPlayerThrowPos[3] = { 11.60f, 4.55f, 23.60f };
+static const float kCamPlayerThrowTgt[3] = { -2.10f, 1.75f, -0.20f };
 
 // pokebw2 trainer_appear.s dramatic silhouette close-up on opponent trainer
-static const float kCamTrainerIntroStartPos[3] = { -4.40f, 6.20f, -3.50f };
-static const float kCamTrainerIntroStartTgt[3] = { 0.00f, 2.40f, -12.00f };
+static const float kCamTrainerIntroStartPos[3] = { -2.60f, 3.60f, -2.50f };
+static const float kCamTrainerIntroStartTgt[3] = { 0.00f, 2.00f, -13.00f };
 
 // pokebw2 view_multi_cell_sprite.c exact world coordinates!
-static const float kSinglePlayerPos[3] = { 0.85f, 0.15f, 5.45f };
-static const float kSingleEnemyPos[3]  = { 0.15f, 0.15f, -11.80f };
+static const float kSinglePlayerPos[3] = { 0.00f, 0.15f, 5.45f };
+static const float kSingleEnemyPos[3]  = { 0.00f, 0.15f, -12.55f };
 
 static const float kDoublePos[4][3] = {
     { -1.6875f, 0.15f,   6.375f }, // Player Left
@@ -44,7 +44,7 @@ static const float kDoublePos[4][3] = {
     { -2.2000f, 0.15f, -11.5625f }, // Enemy Left
 };
 
-static const float kTrainerEnemyPos[3] = { 0.00f, 0.15f, -12.00f };
+static const float kTrainerEnemyPos[3] = { 0.00f, 0.15f, -13.05f };
 static const float kTrainerPlayerThrowPos[3] = { 0.10f, 0.25f, 8.20f };
 
 typedef enum Gen5Phase {
@@ -235,16 +235,16 @@ static void StepIdleCameraDrift(BOOL menuOpen)
     // Track 2 (idle_camera_3): low left behind player -> sweeping right -> default
     // Track 3 (idle_camera_4): high panoramic -> low forward push -> default
     static const float kIdleEyes[4][3][3] = {
-        { { 10.70f, 6.70f, 17.30f }, {  0.70f, 5.70f, 20.30f }, {  6.70f, 6.70f, 17.30f } },
-        { {  8.70f, 6.70f, 17.30f }, {  0.70f, 5.70f, 17.30f }, {  6.70f, 6.70f, 17.30f } },
-        { {  1.70f, 5.20f, 17.30f }, {  8.70f, 4.20f, 17.30f }, {  6.70f, 6.70f, 17.30f } },
-        { {  7.70f, 7.70f, 17.30f }, {  7.70f, 5.20f, 18.80f }, {  6.70f, 6.70f, 17.30f } },
+        { { 10.20f, 5.55f, 18.60f }, {  6.90f, 4.75f, 20.20f }, {  8.60f, 5.05f, 19.20f } },
+        { {  9.80f, 5.35f, 18.40f }, {  7.10f, 4.65f, 19.80f }, {  8.60f, 5.05f, 19.20f } },
+        { {  7.20f, 4.65f, 19.60f }, { 10.00f, 5.10f, 18.50f }, {  8.60f, 5.05f, 19.20f } },
+        { {  9.10f, 5.85f, 18.80f }, {  8.20f, 4.60f, 19.70f }, {  8.60f, 5.05f, 19.20f } },
     };
     static const float kIdleTgts[4][3][3] = {
-        { {  4.00f, 2.60f,  0.00f }, { -1.00f, 1.60f,  3.00f }, {  0.00f, 2.60f,  0.00f } },
-        { {  4.00f, 2.60f,  0.00f }, { -4.00f, 1.60f,  0.00f }, {  0.00f, 2.60f,  0.00f } },
-        { { -5.00f, 1.10f,  0.00f }, {  2.00f, 0.10f,  0.00f }, {  0.00f, 2.60f,  0.00f } },
-        { {  1.00f, 4.60f,  0.00f }, {  1.00f, 2.10f,  1.50f }, {  0.00f, 2.60f,  0.00f } },
+        { {  2.20f, 1.95f, -1.50f }, {  0.85f, 1.70f, -0.80f }, {  1.35f, 1.85f, -1.50f } },
+        { {  2.10f, 1.90f, -1.50f }, {  0.75f, 1.65f, -1.50f }, {  1.35f, 1.85f, -1.50f } },
+        { {  0.80f, 1.65f, -1.50f }, {  2.10f, 1.75f, -1.50f }, {  1.35f, 1.85f, -1.50f } },
+        { {  1.60f, 2.15f, -1.50f }, {  1.25f, 1.70f, -1.10f }, {  1.35f, 1.85f, -1.50f } },
     };
     static const float kIdleDurs[4][3] = {
         { 1.80f, 6.50f, 1.20f },
@@ -521,9 +521,9 @@ void BattleGen5Cam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame,
                                                : SIM_BATTLE3D_ACTOR_TRAINER_LUCAS;
             float slideIn = BrakeEase(Clamp01(t / 0.34f));
             float slideOut = Clamp01((t - 0.88f) / 0.26f);
-            pl->worldX = kTrainerPlayerThrowPos[0] - (1.0f - slideIn) * 2.2f - slideOut * 2.8f;
-            pl->worldY = kTrainerPlayerThrowPos[1];
-            pl->worldZ = kTrainerPlayerThrowPos[2];
+            pl->worldX = -(1.0f - slideIn) * 0.42f - slideOut * 0.68f;
+            pl->worldY = 0.0f;
+            pl->worldZ = 0.0f;
             pl->scale = 1.0f;
             pl->alpha = slideIn * (1.0f - slideOut);
 
@@ -541,9 +541,9 @@ void BattleGen5Cam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame,
             SIM_Battle3DActor *ball = &frame->actors[1];
             ball->visible = 1;
             ball->kind = SIM_BATTLE3D_ACTOR_POKEBALL;
-            float sx = kTrainerPlayerThrowPos[0] + 0.55f;
-            float sy = kTrainerPlayerThrowPos[1] + 3.45f;
-            float sz = kTrainerPlayerThrowPos[2] - 0.40f;
+            float sx = -3.80f;
+            float sy = 1.65f;
+            float sz = 11.40f;
             ball->worldX = sx + (px - sx) * bp;
             ball->worldZ = sz + (pz - sz) * bp;
             ball->worldY = sy + (2.3f - sy) * bp + sinf(bp * 3.14159265f) * 3.6f;
@@ -687,4 +687,23 @@ void BattleGen5Cam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame,
     frame->camTarget[1] = sG5.tgt[1] + shakeY;
     frame->camTarget[2] = sG5.tgt[2];
     frame->camFovDeg = sG5.fov;
+}
+
+BOOL BattleGen5Cam_IsIntroActive(void)
+{
+    if (!sG5.initialized) {
+        return FALSE;
+    }
+    if (sG5.phase == GEN5_PHASE_TRAINER_APPEAR ||
+        sG5.phase == GEN5_PHASE_WILD_APPEAR ||
+        sG5.phase == GEN5_PHASE_ENEMY_SENDOUT ||
+        sG5.phase == GEN5_PHASE_PLAYER_THROW) {
+        return TRUE;
+    }
+    // Keep legacy 2D trainers & intro balls suppressed throughout the opening send-out handoff
+    // until both sides have entered the field!
+    if (sG5.isTrainerBattle && (!sG5.enemySendOutDone || !sG5.playerThrowDone)) {
+        return TRUE;
+    }
+    return FALSE;
 }

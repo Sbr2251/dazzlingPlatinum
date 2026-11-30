@@ -29396,10 +29396,10 @@ index 0000000..e36515c
 +} // namespace SIM::Render
 diff --git a/libraries/sim/src/render_gpu/fx_battle_gen5.cpp b/libraries/sim/src/render_gpu/fx_battle_gen5.cpp
 new file mode 100644
-index 0000000..e342511
+index 0000000..74b2a09
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/fx_battle_gen5.cpp
-@@ -0,0 +1,738 @@
+@@ -0,0 +1,790 @@
 +#include "fx_battle_gen5.hpp"
 +
 +#include "generated/battle_gen5_shaders.h"
@@ -30025,13 +30025,10 @@ index 0000000..e342511
 +    int frameIdx = std::max(0, a.frameIndex);
 +    bool cylindrical = true;
 +
-+    if (a.kind == SIM_BATTLE3D_ACTOR_TRAINER_DAWN) {
-+      sh = EnsureTextureSheet(device, frame, "trainers/back_player_f.png", 5);
-+      // Matches platinum-reforged-anvil BACK_SCALE=1.5x over-the-shoulder Dawn!
-+      baseH = 5.2f * (a.scale > 0.01f ? a.scale : 1.0f);
-+    } else if (a.kind == SIM_BATTLE3D_ACTOR_TRAINER_LUCAS) {
-+      sh = EnsureTextureSheet(device, frame, "trainers/back_player_m.png", 5);
-+      baseH = 5.2f * (a.scale > 0.01f ? a.scale : 1.0f);
++    if (a.kind == SIM_BATTLE3D_ACTOR_TRAINER_DAWN || a.kind == SIM_BATTLE3D_ACTOR_TRAINER_LUCAS) {
++      // Drawn in orthographic bottom-left foreground below (exact pokebw2 SetTrainer -1, 8)
++      // so Dawn/Lucas ALWAYS stands cleanly BEHIND the empty near circular mat!
++      continue;
 +    } else if (a.kind == SIM_BATTLE3D_ACTOR_OPPONENT_TRAINER) {
 +      char rel[64];
 +      int cls = std::clamp(a.trainerClass, 0, 150);
@@ -30118,6 +30115,61 @@ index 0000000..e342511
 +                          sizeof(Gen5BboardVertex));
 +    }
 +  }
++
++  // Orthographic bottom-left foreground pass for Dawn / Lucas back-throw
++  // (exact pokebw2 MultiCellSpriteCameraMode 0 + SetTrainer -1, 8): ALWAYS BEHIND the near circular mat!
++  for (int i = 0; i < SIM_BATTLE3D_MAX_ACTORS; ++i) {
++    const auto &a = f.actors[i];
++    if (!a.visible || a.alpha <= 0.005f) continue;
++    if (a.kind != SIM_BATTLE3D_ACTOR_TRAINER_DAWN && a.kind != SIM_BATTLE3D_ACTOR_TRAINER_LUCAS) continue;
++    const char *rel = (a.kind == SIM_BATTLE3D_ACTOR_TRAINER_DAWN)
++                          ? "trainers/back_player_f.png"
++                          : "trainers/back_player_m.png";
++    auto *sh = EnsureTextureSheet(device, frame, rel, 5);
++    if (!sh || !sh->valid || !sh->tex.Handle()) continue;
++    const int nf = std::max(1, sh->frameCount);
++    const int fi = std::clamp(a.frameIndex % nf, 0, nf - 1);
++    const float u0 = static_cast<float>(fi) / static_cast<float>(nf);
++    const float u1 = static_cast<float>(fi + 1) / static_cast<float>(nf);
++    const float sc = (a.scale > 0.01f ? a.scale : 1.0f);
++    // Exact bottom-left framing matching Screenshot 10.41.47 AM.png (~53% screen height, crisp square aspect!)
++    const float hNdc = 1.06f * sc;
++    const float wNdc = hNdc / std::max(1.0f, aspect);
++    const float x0 = -1.04f + a.worldX;
++    const float x1 = x0 + wNdc;
++    const float y0 = -1.02f + a.worldY;
++    const float y1 = y0 + hNdc;
++
++    static const float kIdentity[16] = {
++        1,0,0,0,  0,1,0,0,  0,0,1,0,  0,0,0,1
++    };
++    const float col[4] = {bright, bright, bright, a.alpha * alpha};
++    const float fx[4] = {std::clamp(a.silhouetteAmount, 0.0f, 1.0f), 0.0f, 0.0f, 0.0f};
++    Gen5BboardVertex q[6];
++    auto setV = [&](int idx, float px, float py, float tu, float tv) {
++      q[idx].pos[0] = px; q[idx].pos[1] = py; q[idx].pos[2] = 0.001f;
++      q[idx].uv[0] = tu;  q[idx].uv[1] = tv;
++      for (int c = 0; c < 4; ++c) { q[idx].color[c] = col[c]; q[idx].fx[c] = fx[c]; }
++    };
++    setV(0, x0, y0, u0, 1.0f);
++    setV(1, x1, y0, u1, 1.0f);
++    setV(2, x1, y1, u1, 0.0f);
++    setV(3, x0, y0, u0, 1.0f);
++    setV(4, x1, y1, u1, 0.0f);
++    setV(5, x0, y1, u0, 0.0f);
++
++    SDL_GPUGraphicsPipeline *orthoPipe =
++        device.Pipeline(MakeBboardPipelineKey(colorFormat, depthFormat, false, false));
++    if (orthoPipe) {
++      Gen5BboardVertU orthoBvu{};
++      std::memcpy(orthoBvu.viewProj, kIdentity, sizeof(kIdentity));
++      frame->BindPipeline(orthoPipe);
++      frame->PushVertexUniform(0, orthoBvu);
++      frame->BindFragmentSampler(0, sh->tex.Handle(), device.Sampler(SamplerKey::Nearest()));
++      frame->DrawStreamed(q, 6u, sizeof(Gen5BboardVertex));
++    }
++  }
++
 +}
 +
 +void FxBattleGen5::Release(Device &device) {

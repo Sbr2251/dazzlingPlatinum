@@ -750,7 +750,34 @@ def write_glb(prims, out_path: str):
     return len(gltf_prims), total_len
 
 
-def combine_bw2_arena(field_bmd: bytes, stage0_bmd: bytes, stage1_bmd: bytes, out_path: str):
+
+def _recolor_grass_pad_png(png_bytes: bytes) -> bytes:
+    """Convert sandy batt_stage02_1 center disc to vibrant BW2 emerald-green grass matching battle.gif."""
+    w, h = struct.unpack(">II", png_bytes[16:24])
+    pos = 8
+    idat = b""
+    while pos < len(png_bytes):
+        ln, typ = struct.unpack(">I4s", png_bytes[pos:pos+8])
+        if typ == b"IDAT":
+            idat += png_bytes[pos+8:pos+8+ln]
+        pos += 12 + ln
+    raw = zlib.decompress(idat)
+    stride = 1 + w * 4
+    out = bytearray(w * h * 4)
+    for y in range(h):
+        row = raw[y*stride+1:(y+1)*stride]
+        for x in range(w):
+            r, g, b, a = row[x*4:x*4+4]
+            lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255.0
+            t = max(0.0, min(1.0, (lum - 0.40) / 0.48))
+            nr = int(20 + t * 34)
+            ng = int(138 + t * 80)
+            nb = int(86 + t * 48)
+            oi = (y * w + x) * 4
+            out[oi:oi+4] = bytes((nr, ng, nb, a))
+    return _png_encode_rgba(w, h, bytes(out))
+
+def combine_bw2_arena(field_bmd: bytes, stage0_bmd: bytes, stage1_bmd: bytes, out_path: str, emerald_pads: bool = False):
     """Combine BW2 field + near circular pad (+5.449) + far circular pad (-12.718) into one GLB."""
     prims = []
     if field_bmd and field_bmd[:4] == b"BMD0":
@@ -759,4 +786,9 @@ def combine_bw2_arena(field_bmd: bytes, stage0_bmd: bytes, stage1_bmd: bytes, ou
         prims.extend(parse_bmd0_meshes(stage0_bmd, translate=(0.0, 0.0, BW2_GROUND_NEAR_Z)))
     if stage1_bmd and stage1_bmd[:4] == b"BMD0":
         prims.extend(parse_bmd0_meshes(stage1_bmd, translate=(0.0, 0.0, BW2_GROUND_FAR_Z)))
+    if emerald_pads:
+        for pr in prims:
+            mn = pr["mat"]["name"].lower()
+            if ("stage02" in mn or "stone02" in mn) and pr["mat"].get("tex_png"):
+                pr["mat"]["tex_png"] = _recolor_grass_pad_png(pr["mat"]["tex_png"])
     return write_glb(prims, out_path)

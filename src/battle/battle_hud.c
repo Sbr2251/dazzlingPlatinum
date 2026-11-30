@@ -3684,34 +3684,49 @@ void BattleHud_SyncFrame(BattleSystem *battleSys)
     }
 
     if (SIM_Battle3D_Gen5Enabled()) {
-        int ci;
+        int ci, bi;
+        float menuTopY = 158.0f;
+        BOOL menuOpen = (frame.numButtons > 0 || frame.numMoves > 0) ? TRUE : FALSE;
+        if (menuOpen) {
+            for (bi = 0; bi < frame.numButtons && bi < SIM_HUDHD_MAX_BUTTONS; ++bi) {
+                if (frame.buttons[bi].rect.y < menuTopY) menuTopY = frame.buttons[bi].rect.y;
+            }
+            for (bi = 0; bi < frame.numMoves && bi < SIM_HUDHD_MAX_MOVES; ++bi) {
+                if (frame.moves[bi].rect.y < menuTopY) menuTopY = frame.moves[bi].rect.y;
+            }
+        }
         frame.gen5Style = 1;
         for (ci = 0; ci < SIM_HUDHD_MAX_CARDS; ++ci) {
             if (!frame.cards[ci].visible) continue;
             if (!frame.cards[ci].isPlayer) {
+                // Top-left open sky, cleanly below the top-left FF/MAX pill (y=15..37)
                 int slotIdx = (ci >= 2) ? 1 : 0;
                 frame.cards[ci].rect.x = 6.0f + slotIdx * 118.0f;
-                frame.cards[ci].rect.y = 8.0f;
+                frame.cards[ci].rect.y = 15.0f;
                 frame.cards[ci].rect.w = 114.0f;
                 frame.cards[ci].rect.h = 22.0f;
             } else {
+                // Right column (x=220..336), dynamically pinned strictly ABOVE Action/Move picker
+                // (or above bottom dialogue bar when menu is closed) -> 0% overlap with Chimchar or buttons!
                 int slotIdx = (ci >= 2) ? 1 : 0;
-                float pxBase = (frame.numButtons > 0 || frame.numMoves > 0) ? 120.0f : 218.0f;
-                frame.cards[ci].rect.x = pxBase - slotIdx * 116.0f;
-                frame.cards[ci].rect.y = 124.0f;
-                frame.cards[ci].rect.w = 114.0f;
+                float baseY = menuOpen ? (menuTopY - 34.0f) : 124.0f;
+                if (baseY < 10.0f) baseY = 10.0f;
+                frame.cards[ci].rect.x = 220.0f;
+                frame.cards[ci].rect.y = baseY - slotIdx * 34.0f;
+                frame.cards[ci].rect.w = 116.0f;
                 frame.cards[ci].rect.h = 30.0f;
             }
         }
         if (frame.partyStrips[1].visible) {
-            frame.partyStrips[1].rect.x = 0.0f;
-            frame.partyStrips[1].rect.y = 14.0f;
+            BOOL enemyCardVis = (frame.cards[1].visible || frame.cards[3].visible) ? TRUE : FALSE;
+            frame.partyStrips[1].rect.x = 6.0f;
+            frame.partyStrips[1].rect.y = enemyCardVis ? 40.0f : 15.0f;
             frame.partyStrips[1].rect.w = 90.0f;
             frame.partyStrips[1].rect.h = 12.0f;
         }
         if (frame.partyStrips[0].visible) {
-            frame.partyStrips[0].rect.x = 250.0f;
-            frame.partyStrips[0].rect.y = 110.0f;
+            frame.partyStrips[0].rect.x = 248.0f;
+            frame.partyStrips[0].rect.y = 104.0f;
             frame.partyStrips[0].rect.w = 92.0f;
             frame.partyStrips[0].rect.h = 12.0f;
         }

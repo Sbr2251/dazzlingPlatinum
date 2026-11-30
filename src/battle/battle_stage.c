@@ -3501,7 +3501,8 @@ static void SubmitBdspFrame(void)
         // 4. Suppress legacy 2D trainer/ball sprites ONLY while Gen 5 actors actively replace them,
         //    restoring draw flags cleanly afterward so captures & post-battle defeated trainers work!
         if (battleSys != NULL) {
-            BOOL hideEnemyTrainer = FALSE, hidePlayerTrainer = FALSE, hideBall = FALSE;
+            BOOL introActive = BattleGen5Cam_IsIntroActive();
+            BOOL hideEnemyTrainer = introActive, hidePlayerTrainer = introActive, hideBall = introActive;
             int ai;
             for (ai = 0; ai < SIM_BATTLE3D_MAX_ACTORS; ++ai) {
                 if (!frame.actors[ai].visible) continue;
