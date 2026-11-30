@@ -18069,10 +18069,10 @@ index 0000000..5f952c6
 +} // namespace SIM::Render
 diff --git a/libraries/sim/src/render_gpu/fx_battle3d.cpp b/libraries/sim/src/render_gpu/fx_battle3d.cpp
 new file mode 100644
-index 0000000..d7b852c
+index 0000000..5af2303
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/fx_battle3d.cpp
-@@ -0,0 +1,4415 @@
+@@ -0,0 +1,4419 @@
 +#include "fx_battle3d.hpp"
 +#include "fx_battle3d_vfx.hpp"
 +#include "fx_battle3d_env.hpp"
@@ -21136,6 +21136,10 @@ index 0000000..d7b852c
 +      if (!b.visible || b.seqHidden != 0 || b.alpha <= 0.01f || !b.use3dModel || b.species <= 0) {
 +        if (!b.visible || b.species <= 0) {
 +          gBattlerAnimClock[i] = BattlerSeqAnimClock{};
++          mLatchedBattlers[i].poseScratch.lastModelKey = 0;
++          mLatchedBattlers[i].poseScratch.prevTrs.clear();
++          mLatchedBattlers[i].poseScratch.lastPreBlinkTrs.clear();
++          mLatchedBattlers[i].poseScratch.blendElapsed = 1.0f;
 +        }
 +        continue;
 +      }
