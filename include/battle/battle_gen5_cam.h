@@ -15,11 +15,27 @@ BOOL BattleGen5Cam_IsIntroActive(void);
 // Gen 5 parity contract: script-driven send-out choreography.
 // The legacy 2D tasks call Begin* when their script command starts and then
 // wait on the Is* queries instead of running their own 2D throw timeline.
-// Until worker A implements them these are no-ops that report "done".
+// Every Is* query reports TRUE when the Gen 5 timeline is not ticking (no
+// Gen 5 frame submitted lately) or the battler has no send-out, so a legacy
+// task can never deadlock on it.
 void BattleGen5Cam_BeginTrainerEncounter(void);
 void BattleGen5Cam_BeginSendOut(int battler, int ballType, BOOL fromTrainer);
 BOOL BattleGen5Cam_IsBallOpened(int battler);   // burst started: unhide/pop the mon, play SE_DP_SLOT01
-BOOL BattleGen5Cam_IsMonLanded(int battler);    // mon on its mat: healthbox may slide in
+BOOL BattleGen5Cam_IsMonLanded(int battler);    // mon on its mat
 BOOL BattleGen5Cam_IsSendOutDone(int battler);  // camera settled: next script command may run
+
+// TRUE while the stage is ticking the Gen 5 timeline (a Gen 5 frame was submitted lately).
+// The legacy tasks take the script-driven path only when this holds.
+BOOL BattleGen5Cam_IsDriving(void);
+// The healthbox of this battler may slide in (landing + HUD delay; after the settle swoop for the player)
+BOOL BattleGen5Cam_IsHealthBoxReady(int battler);
+// The player's battle-start party tray may slide in (PLAYER_APPROACH has started)
+BOOL BattleGen5Cam_IsPlayerTrayCue(void);
+// Hold a begun send-out before its throw starts (the send-out message is still printing)
+void BattleGen5Cam_SetSendOutHeld(int battler, BOOL held);
+// The ball has left the trainer's hand (throw sound)
+BOOL BattleGen5Cam_IsBallReleased(int battler);
+// The command / move menu opened or closed (the idle drift eases home when it closes)
+void BattleGen5Cam_NotifyMenu(BOOL open);
 
 #endif // POKEPLATINUM_BATTLE_GEN5_CAM_H
