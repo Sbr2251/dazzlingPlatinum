@@ -185,6 +185,8 @@ void BattleGen5Cam_NotifyAttack(int attacker, int defender, int moveId)
     }
     sG5.moveAttacker = attacker;
     sG5.moveDefender = defender;
+    sG5.enemySendOutDone = TRUE;
+    sG5.playerThrowDone = TRUE;
     sG5.phase = GEN5_PHASE_MOVE_ATTACK;
     sG5.phaseTime = 0.0f;
     // Frame the attacker cleanly just like pokebw2's move attack zoom!
@@ -220,7 +222,9 @@ void BattleGen5Cam_NotifyFaint(int battler)
     if (battler >= 0 && battler < SIM_BATTLE3D_MAX_BATTLERS) {
         sG5.faintSlot = battler;
         sG5.faintProgress[battler] = 0.01f;
-        sG5.phase = GEN5_PHASE_FAINT;
+        sG5.enemySendOutDone = TRUE;
+    sG5.playerThrowDone = TRUE;
+    sG5.phase = GEN5_PHASE_FAINT;
         sG5.phaseTime = 0.0f;
         CamTriggerShake(0, 0.28f, 0.22f);
     }
@@ -702,7 +706,7 @@ BOOL BattleGen5Cam_IsIntroActive(void)
     }
     // Keep legacy 2D trainers & intro balls suppressed throughout the opening send-out handoff
     // until both sides have entered the field!
-    if (sG5.isTrainerBattle && (!sG5.enemySendOutDone || !sG5.playerThrowDone)) {
+    if (!sG5.playerThrowDone || (sG5.isTrainerBattle && !sG5.enemySendOutDone)) {
         return TRUE;
     }
     return FALSE;

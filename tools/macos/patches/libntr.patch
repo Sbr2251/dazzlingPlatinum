@@ -18101,10 +18101,10 @@ index 0000000..5f952c6
 +} // namespace SIM::Render
 diff --git a/libraries/sim/src/render_gpu/fx_battle3d.cpp b/libraries/sim/src/render_gpu/fx_battle3d.cpp
 new file mode 100644
-index 0000000..0adde06
+index 0000000..734da95
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/fx_battle3d.cpp
-@@ -0,0 +1,4443 @@
+@@ -0,0 +1,4444 @@
 +#include "fx_battle3d.hpp"
 +#include "fx_battle3d_vfx.hpp"
 +#include "fx_battle3d_env.hpp"
@@ -20969,6 +20969,7 @@ index 0000000..0adde06
 +
 +bool FxBattle3D::PrepareAndRenderShadow(Device &device, Frame *frame, Phase phase) {
 +  mReadyForScene = false;
++  mGen5Active = false;
 +  mModelsActive = false;
 +  mLatchedBiome = nullptr;
 +  mLatchedGltfArena = nullptr;
@@ -21015,7 +21016,7 @@ index 0000000..0adde06
 +    mDevice = &device;
 +    if (mGen5.Prepare(device, frame, mLatched)) {
 +      mReadyForScene = true;
-+      mModelsActive = true;
++      mModelsActive = false;
 +      mGen5Active = true;
 +      return true;
 +    }
@@ -29396,7 +29397,7 @@ index 0000000..e36515c
 +} // namespace SIM::Render
 diff --git a/libraries/sim/src/render_gpu/fx_battle_gen5.cpp b/libraries/sim/src/render_gpu/fx_battle_gen5.cpp
 new file mode 100644
-index 0000000..74b2a09
+index 0000000..757d9f0
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/fx_battle_gen5.cpp
 @@ -0,0 +1,790 @@
@@ -30117,7 +30118,7 @@ index 0000000..74b2a09
 +  }
 +
 +  // Orthographic bottom-left foreground pass for Dawn / Lucas back-throw
-+  // (exact pokebw2 MultiCellSpriteCameraMode 0 + SetTrainer -1, 8): ALWAYS BEHIND the near circular mat!
++  // (exact pokebw2 MultiCellSpriteCameraMode 0 + SetTrainer -1, 8): screen-bottom-left foreground framing (matching pokebw2 SetTrainer -1, 8) with empty near mat visible in front!
 +  for (int i = 0; i < SIM_BATTLE3D_MAX_ACTORS; ++i) {
 +    const auto &a = f.actors[i];
 +    if (!a.visible || a.alpha <= 0.005f) continue;

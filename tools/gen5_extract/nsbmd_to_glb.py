@@ -753,18 +753,30 @@ def write_glb(prims, out_path: str):
 
 def _recolor_grass_pad_png(png_bytes: bytes) -> bytes:
     """Convert sandy batt_stage02_1 center disc to vibrant BW2 emerald-green grass matching battle.gif."""
-    w, h = struct.unpack(">II", png_bytes[16:24])
+    if len(png_bytes) < 33 or png_bytes[:8] != b"\x89PNG\r\n\x1a\n" or png_bytes[12:16] != b"IHDR":
+        return png_bytes
+    w, h, bit_depth, color_type, _, _, interlace = struct.unpack(">IIBBBBB", png_bytes[16:29])
+    if bit_depth != 8 or color_type != 6 or interlace != 0 or w <= 0 or h <= 0:
+        return png_bytes
     pos = 8
     idat = b""
-    while pos < len(png_bytes):
+    while pos + 12 <= len(png_bytes):
         ln, typ = struct.unpack(">I4s", png_bytes[pos:pos+8])
+        if pos + 12 + ln > len(png_bytes):
+            return png_bytes
         if typ == b"IDAT":
             idat += png_bytes[pos+8:pos+8+ln]
+        elif typ == b"IEND":
+            break
         pos += 12 + ln
     raw = zlib.decompress(idat)
     stride = 1 + w * 4
+    if len(raw) < h * stride:
+        return png_bytes
     out = bytearray(w * h * 4)
     for y in range(h):
+        if raw[y * stride] != 0:
+            return png_bytes
         row = raw[y*stride+1:(y+1)*stride]
         for x in range(w):
             r, g, b, a = row[x*4:x*4+4]
@@ -782,13 +794,20 @@ def combine_bw2_arena(field_bmd: bytes, stage0_bmd: bytes, stage1_bmd: bytes, ou
     prims = []
     if field_bmd and field_bmd[:4] == b"BMD0":
         prims.extend(parse_bmd0_meshes(field_bmd, translate=(0.0, 0.0, 0.0)))
+    pad_prims = []
     if stage0_bmd and stage0_bmd[:4] == b"BMD0":
-        prims.extend(parse_bmd0_meshes(stage0_bmd, translate=(0.0, 0.0, BW2_GROUND_NEAR_Z)))
+        pad_prims.extend(parse_bmd0_meshes(stage0_bmd, translate=(0.0, 0.0, BW2_GROUND_NEAR_Z)))
     if stage1_bmd and stage1_bmd[:4] == b"BMD0":
-        prims.extend(parse_bmd0_meshes(stage1_bmd, translate=(0.0, 0.0, BW2_GROUND_FAR_Z)))
+        pad_prims.extend(parse_bmd0_meshes(stage1_bmd, translate=(0.0, 0.0, BW2_GROUND_FAR_Z)))
     if emerald_pads:
-        for pr in prims:
-            mn = pr["mat"]["name"].lower()
-            if ("stage02" in mn or "stone02" in mn) and pr["mat"].get("tex_png"):
-                pr["mat"]["tex_png"] = _recolor_grass_pad_png(pr["mat"]["tex_png"])
+        seen_mats = set()
+        for pr in pad_prims:
+            mat = pr["mat"]
+            if id(mat) in seen_mats:
+                continue
+            mn = mat["name"].lower()
+            if ("stage02" in mn or "stone02" in mn) and mat.get("tex_png"):
+                mat["tex_png"] = _recolor_grass_pad_png(mat["tex_png"])
+                seen_mats.add(id(mat))
+    prims.extend(pad_prims)
     return write_glb(prims, out_path)

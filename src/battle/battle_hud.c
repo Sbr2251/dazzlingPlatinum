@@ -3687,13 +3687,20 @@ void BattleHud_SyncFrame(BattleSystem *battleSys)
         int ci, bi;
         float menuTopY = 158.0f;
         BOOL menuOpen = (frame.numButtons > 0 || frame.numMoves > 0) ? TRUE : FALSE;
-        if (menuOpen) {
-            for (bi = 0; bi < frame.numButtons && bi < SIM_HUDHD_MAX_BUTTONS; ++bi) {
-                if (frame.buttons[bi].rect.y < menuTopY) menuTopY = frame.buttons[bi].rect.y;
-            }
-            for (bi = 0; bi < frame.numMoves && bi < SIM_HUDHD_MAX_MOVES; ++bi) {
-                if (frame.moves[bi].rect.y < menuTopY) menuTopY = frame.moves[bi].rect.y;
-            }
+        int visButtons = 0, visMoves = 0, nPlayerCards = 0;
+        for (bi = 0; bi < frame.numButtons && bi < SIM_HUDHD_MAX_BUTTONS; ++bi) {
+            if (!frame.buttons[bi].visible || frame.buttons[bi].rect.h <= 0.5f) continue;
+            visButtons++;
+            if (frame.buttons[bi].rect.y < menuTopY) menuTopY = frame.buttons[bi].rect.y;
+        }
+        for (bi = 0; bi < frame.numMoves && bi < SIM_HUDHD_MAX_MOVES; ++bi) {
+            if (!frame.moves[bi].visible || frame.moves[bi].rect.h <= 0.5f) continue;
+            visMoves++;
+            if (frame.moves[bi].rect.y < menuTopY) menuTopY = frame.moves[bi].rect.y;
+        }
+        menuOpen = (visButtons > 0 || visMoves > 0) ? TRUE : FALSE;
+        for (ci = 0; ci < SIM_HUDHD_MAX_CARDS; ++ci) {
+            if (frame.cards[ci].visible && frame.cards[ci].isPlayer) nPlayerCards++;
         }
         frame.gen5Style = 1;
         for (ci = 0; ci < SIM_HUDHD_MAX_CARDS; ++ci) {
@@ -3701,16 +3708,17 @@ void BattleHud_SyncFrame(BattleSystem *battleSys)
             if (!frame.cards[ci].isPlayer) {
                 // Top-left open sky, cleanly below the top-left FF/MAX pill (y=15..37)
                 int slotIdx = (ci >= 2) ? 1 : 0;
-                frame.cards[ci].rect.x = 6.0f + slotIdx * 118.0f;
+                frame.cards[ci].rect.x = 6.0f + slotIdx * 106.0f;
                 frame.cards[ci].rect.y = 15.0f;
-                frame.cards[ci].rect.w = 114.0f;
+                frame.cards[ci].rect.w = (slotIdx > 0 || (frame.cards[3].visible)) ? 102.0f : 114.0f;
                 frame.cards[ci].rect.h = 22.0f;
             } else {
-                // Right column (x=220..336), dynamically pinned strictly ABOVE Action/Move picker
-                // (or above bottom dialogue bar when menu is closed) -> 0% overlap with Chimchar or buttons!
+                // Right column (x=220..336), dynamically pinned strictly ABOVE visible Action/Move buttons
+                // and clamped so even the top doubles card stays cleanly on-screen (>= 10px)!
                 int slotIdx = (ci >= 2) ? 1 : 0;
+                float minBaseY = 10.0f + (float)((nPlayerCards > 1) ? 34 : 0);
                 float baseY = menuOpen ? (menuTopY - 34.0f) : 124.0f;
-                if (baseY < 10.0f) baseY = 10.0f;
+                if (baseY < minBaseY) baseY = minBaseY;
                 frame.cards[ci].rect.x = 220.0f;
                 frame.cards[ci].rect.y = baseY - slotIdx * 34.0f;
                 frame.cards[ci].rect.w = 116.0f;
@@ -3725,10 +3733,15 @@ void BattleHud_SyncFrame(BattleSystem *battleSys)
             frame.partyStrips[1].rect.h = 12.0f;
         }
         if (frame.partyStrips[0].visible) {
-            frame.partyStrips[0].rect.x = 248.0f;
-            frame.partyStrips[0].rect.y = 104.0f;
-            frame.partyStrips[0].rect.w = 92.0f;
-            frame.partyStrips[0].rect.h = 12.0f;
+            if (menuOpen) {
+                frame.partyStrips[0].visible = 0;
+            } else {
+                float topPlayerY = (nPlayerCards > 1) ? 74.0f : 108.0f;
+                frame.partyStrips[0].rect.x = 244.0f;
+                frame.partyStrips[0].rect.y = topPlayerY;
+                frame.partyStrips[0].rect.w = 92.0f;
+                frame.partyStrips[0].rect.h = 12.0f;
+            }
         }
     }
     GameHudHD_Submit(&frame);

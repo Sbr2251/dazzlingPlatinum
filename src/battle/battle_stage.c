@@ -3514,8 +3514,7 @@ static void SubmitBdspFrame(void)
                 int bi;
                 for (bi = 0; bi < maxBattlers && bi < SIM_BATTLE3D_MAX_BATTLERS; ++bi) {
                     BattlerData *bd = BattleSystem_GetBattlerData(battleSys, bi);
-                    BOOL isPlayerSlot = (bi == 0 || bi == 2);
-                    BOOL wantHideTr = isPlayerSlot ? hidePlayerTrainer : hideEnemyTrainer;
+                    BOOL wantHideTr = (bi == 0) ? hidePlayerTrainer : ((bi == 1) ? hideEnemyTrainer : FALSE);
                     ManagedSprite *trSpr = (bd != NULL) ? bd->managedSprite : NULL;
                     ManagedSprite *bSpr = (bd != NULL && bd->ballRotation != NULL) ? BallRotation_GetSprite(bd->ballRotation) : NULL;
                     if (wantHideTr && trSpr != NULL) {
