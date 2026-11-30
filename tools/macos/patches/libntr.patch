@@ -2334,10 +2334,10 @@ index 4c50209..fea3d68 100644
  
 diff --git a/include/simulator/sim_battle3d.h b/include/simulator/sim_battle3d.h
 new file mode 100644
-index 0000000..e2da729
+index 0000000..7b01d85
 --- /dev/null
 +++ b/include/simulator/sim_battle3d.h
-@@ -0,0 +1,167 @@
+@@ -0,0 +1,184 @@
 +#ifndef SIM_BATTLE3D_H
 +#define SIM_BATTLE3D_H
 +
@@ -2399,6 +2399,9 @@ index 0000000..e2da729
 +    float flashAmount;
 +    float silhouetteAmount;
 +    float hitFlash;
++    // Gen 5 parity contract (0 = previous behaviour)
++    float whiteAmount;   // 0..1 lerp of sprite colour toward pure white (ball materialize)
++    float haloAmount;    // 0..1 gold glow halo billboard behind the sprite
 +} SIM_Battle3DBattler;
 +
 +typedef struct SIM_Battle3DActor {
@@ -2412,6 +2415,9 @@ index 0000000..e2da729
 +    float scale;
 +    float alpha;
 +    float silhouetteAmount;
++    // Gen 5 parity contract (0 = previous behaviour)
++    float whiteAmount;   // 0..1 lerp toward white (trainer fade-out ghost)
++    int ballType;        // ITEM_*_BALL index for per-ball throw art (0 = Poke Ball)
 +} SIM_Battle3DActor;
 +
 +typedef struct SIM_Battle3DBurst {
@@ -2422,6 +2428,14 @@ index 0000000..e2da729
 +    float radius;
 +    float progress;    // 0..1 starburst expansion
 +    float color[3];
++    // Gen 5 parity contract (style 0 = previous single starburst)
++    int style;           // 0 = legacy starburst, 1 = BW2 ball-open (puff + ray streaks + glow + orbs)
++    int seed;            // deterministic per-burst variation
++    float puffProgress;  // 0..1 white sparkle puff
++    float rayProgress;   // 0..1 radial light-ray streaks (length/rotation/fade)
++    float orbProgress;   // 0..1 drifting bubble orbs
++    float glowAmount;    // 0..1 core glow intensity
++    float colorEnd[3];   // ray colour ramps color -> colorEnd (white -> gold)
 +} SIM_Battle3DBurst;
 +
 +typedef struct SIM_Battle3DFrame {
@@ -2442,6 +2456,9 @@ index 0000000..e2da729
 +    SIM_Battle3DBattler battlers[SIM_BATTLE3D_MAX_BATTLERS];
 +    SIM_Battle3DActor actors[SIM_BATTLE3D_MAX_ACTORS];
 +    SIM_Battle3DBurst burst;
++    // Gen 5 parity contract (0 = previous behaviour)
++    float camRollDeg;    // camera roll around the view axis (scene-reveal swoop)
++    float screenWhite;   // 0..1 full-scene fade toward white (scene reveal)
 +} SIM_Battle3DFrame;
 +
 +// --- Compact binary 3D biome format (.b3d v1, little-endian, legacy fallback) ---
@@ -4110,6 +4127,48 @@ index 0000000..25d2a4a
 +} // namespace SIM::Render
 +
 +#endif
+diff --git a/include/simulator/sim_screen_fx.h b/include/simulator/sim_screen_fx.h
+new file mode 100644
+index 0000000..14c39b3
+--- /dev/null
++++ b/include/simulator/sim_screen_fx.h
+@@ -0,0 +1,36 @@
++#ifndef SIM_SCREEN_FX_H
++#define SIM_SCREEN_FX_H
++
++// Gen 5 parity contract: full-screen encounter transition post pass (overworld -> battle).
++// The game fills this every frame while the transition runs and clears it (active = 0) when done.
++// Implemented by the GPU renderer; callers must treat the symbol as weak.
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++typedef enum SIM_EncounterFxKind {
++    SIM_ENCOUNTER_FX_NONE = 0,
++    SIM_ENCOUNTER_FX_TRAINER = 1,
++    SIM_ENCOUNTER_FX_WILD = 2,
++} SIM_EncounterFxKind;
++
++typedef struct SIM_EncounterFx {
++    int active;
++    int kind;            // SIM_EncounterFxKind
++    float flash;         // 0..1 additive white flash
++    float darken;        // 0..1 multiply toward black (pulse)
++    float zoomScale;     // >= 1 uniform zoom about the centre
++    float zoomBlur;      // 0..1 radial zoom-blur strength
++    float centerX;       // blur/zoom centre in 0..1 screen UV (player position)
++    float centerY;
++    float whiteOut;      // 0..1 final fade to white
++} SIM_EncounterFx;
++
++void SIM_ScreenFx_SetEncounter(const SIM_EncounterFx *fx);
++
++#ifdef __cplusplus
++}
++#endif
++
++#endif // SIM_SCREEN_FX_H
 diff --git a/include/simulator/sim_shaders.hpp b/include/simulator/sim_shaders.hpp
 index 918fea4..e88b503 100644
 --- a/include/simulator/sim_shaders.hpp

@@ -711,3 +711,33 @@ BOOL BattleGen5Cam_IsIntroActive(void)
     }
     return FALSE;
 }
+
+// ---- Gen 5 parity contract stubs (worker A replaces these) ----
+void BattleGen5Cam_BeginTrainerEncounter(void)
+{
+}
+
+void BattleGen5Cam_BeginSendOut(int battler, int ballType, BOOL fromTrainer)
+{
+    (void)battler;
+    (void)ballType;
+    (void)fromTrainer;
+}
+
+BOOL BattleGen5Cam_IsBallOpened(int battler)
+{
+    (void)battler;
+    return TRUE;
+}
+
+BOOL BattleGen5Cam_IsMonLanded(int battler)
+{
+    (void)battler;
+    return TRUE;
+}
+
+BOOL BattleGen5Cam_IsSendOutDone(int battler)
+{
+    (void)battler;
+    return TRUE;
+}

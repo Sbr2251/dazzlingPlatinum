@@ -1,0 +1,7930 @@
+{
+ "name": "parity_gen5_trainer_intro",
+ "start": {
+  "save": "~/dz-team.noindex/parity-hudgame/.parity-out/saves/A1-03_route201_to_sandgem.sav"
+ },
+ "steps": [
+  {
+   "step": 900
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 290
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 290
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 290
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 290
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 290
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 290
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 290
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 290
+  },
+  {
+   "step": 600
+  },
+  {
+   "warp": {
+    "map": "MAP_HEADER_ROUTE_202",
+    "x": 166,
+    "z": 817,
+    "dir": "DIR_NORTH"
+   }
+  },
+  {
+   "press": "A",
+   "frames": 2
+  },
+  {
+   "screenshot": "c0000"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0001"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0002"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0003"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0004"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0005"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0006"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0007"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0008"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0009"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0010"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0011"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0012"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0013"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0014"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0015"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0016"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0017"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0018"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0019"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0020"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0021"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0022"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0023"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0024"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0025"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0026"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0027"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0028"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0029"
+  },
+  {
+   "press": "A",
+   "frames": 2
+  },
+  {
+   "screenshot": "c0030"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0031"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0032"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0033"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0034"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0035"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0036"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0037"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0038"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0039"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0040"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0041"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0042"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0043"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0044"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0045"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0046"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0047"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0048"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0049"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0050"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0051"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0052"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0053"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0054"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0055"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0056"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0057"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0058"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0059"
+  },
+  {
+   "press": "A",
+   "frames": 2
+  },
+  {
+   "screenshot": "c0060"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0061"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0062"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0063"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0064"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0065"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0066"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0067"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0068"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0069"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0070"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0071"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0072"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0073"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0074"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0075"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0076"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0077"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0078"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0079"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0080"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0081"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0082"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0083"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0084"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0085"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0086"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0087"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0088"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0089"
+  },
+  {
+   "press": "A",
+   "frames": 2
+  },
+  {
+   "screenshot": "c0090"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0091"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0092"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0093"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0094"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0095"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0096"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0097"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0098"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0099"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0100"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0101"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0102"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0103"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0104"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0105"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0106"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0107"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0108"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0109"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0110"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0111"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0112"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0113"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0114"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0115"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0116"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0117"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0118"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0119"
+  },
+  {
+   "press": "A",
+   "frames": 2
+  },
+  {
+   "screenshot": "c0120"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0121"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0122"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0123"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0124"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0125"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0126"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0127"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0128"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0129"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0130"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0131"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0132"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0133"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0134"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0135"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0136"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0137"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0138"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0139"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0140"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0141"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0142"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0143"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0144"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0145"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0146"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0147"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0148"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0149"
+  },
+  {
+   "press": "A",
+   "frames": 2
+  },
+  {
+   "screenshot": "c0150"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0151"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0152"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0153"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0154"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0155"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0156"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0157"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0158"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0159"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0160"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0161"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0162"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0163"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0164"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0165"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0166"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0167"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0168"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0169"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0170"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0171"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0172"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0173"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0174"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0175"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0176"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0177"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0178"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0179"
+  },
+  {
+   "press": "A",
+   "frames": 2
+  },
+  {
+   "screenshot": "c0180"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0181"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0182"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0183"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0184"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0185"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0186"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0187"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0188"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0189"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0190"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0191"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0192"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0193"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0194"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0195"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0196"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0197"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0198"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0199"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0200"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0201"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0202"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0203"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0204"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0205"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0206"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0207"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0208"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0209"
+  },
+  {
+   "press": "A",
+   "frames": 2
+  },
+  {
+   "screenshot": "c0210"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0211"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0212"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0213"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0214"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0215"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0216"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0217"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0218"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0219"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0220"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0221"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0222"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0223"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0224"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0225"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0226"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0227"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0228"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0229"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0230"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0231"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0232"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0233"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0234"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0235"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0236"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0237"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0238"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0239"
+  },
+  {
+   "press": "A",
+   "frames": 2
+  },
+  {
+   "screenshot": "c0240"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0241"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0242"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0243"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0244"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0245"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0246"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0247"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0248"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0249"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0250"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0251"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0252"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0253"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0254"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0255"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0256"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0257"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0258"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0259"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0260"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0261"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0262"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0263"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0264"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0265"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0266"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0267"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0268"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0269"
+  },
+  {
+   "press": "A",
+   "frames": 2
+  },
+  {
+   "screenshot": "c0270"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0271"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0272"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0273"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0274"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0275"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0276"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0277"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0278"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0279"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0280"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0281"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0282"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0283"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0284"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0285"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0286"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0287"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0288"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0289"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0290"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0291"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0292"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0293"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0294"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0295"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0296"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0297"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0298"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0299"
+  },
+  {
+   "press": "A",
+   "frames": 2
+  },
+  {
+   "screenshot": "c0300"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0301"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0302"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0303"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0304"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0305"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0306"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0307"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0308"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0309"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0310"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0311"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0312"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0313"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0314"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0315"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0316"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0317"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0318"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0319"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0320"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0321"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0322"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0323"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0324"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0325"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0326"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0327"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0328"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0329"
+  },
+  {
+   "press": "A",
+   "frames": 2
+  },
+  {
+   "screenshot": "c0330"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0331"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0332"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0333"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0334"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0335"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0336"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0337"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0338"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0339"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0340"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0341"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0342"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0343"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0344"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0345"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0346"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0347"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0348"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0349"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0350"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0351"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0352"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0353"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0354"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0355"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0356"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0357"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0358"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0359"
+  },
+  {
+   "press": "A",
+   "frames": 2
+  },
+  {
+   "screenshot": "c0360"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0361"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0362"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0363"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0364"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0365"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0366"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0367"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0368"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0369"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0370"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0371"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0372"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0373"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0374"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0375"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0376"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0377"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0378"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0379"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0380"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0381"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0382"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0383"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0384"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0385"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0386"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0387"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0388"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0389"
+  },
+  {
+   "press": "A",
+   "frames": 2
+  },
+  {
+   "screenshot": "c0390"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0391"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0392"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0393"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0394"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0395"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0396"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0397"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0398"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0399"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0400"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0401"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0402"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0403"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0404"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0405"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0406"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0407"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0408"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0409"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0410"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0411"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0412"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0413"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0414"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0415"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0416"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0417"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0418"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0419"
+  },
+  {
+   "press": "A",
+   "frames": 2
+  },
+  {
+   "screenshot": "c0420"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0421"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0422"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0423"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0424"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0425"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0426"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0427"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0428"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0429"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0430"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0431"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0432"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0433"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0434"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0435"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0436"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0437"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0438"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0439"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0440"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0441"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0442"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0443"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0444"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0445"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0446"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0447"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0448"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0449"
+  },
+  {
+   "press": "A",
+   "frames": 2
+  },
+  {
+   "screenshot": "c0450"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0451"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0452"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0453"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0454"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0455"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0456"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0457"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0458"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0459"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0460"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0461"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0462"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0463"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0464"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0465"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0466"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0467"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0468"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0469"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0470"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0471"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0472"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0473"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0474"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0475"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0476"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0477"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0478"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0479"
+  },
+  {
+   "press": "A",
+   "frames": 2
+  },
+  {
+   "screenshot": "c0480"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0481"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0482"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0483"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0484"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0485"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0486"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0487"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0488"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0489"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0490"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0491"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0492"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0493"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0494"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0495"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0496"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0497"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0498"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0499"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0500"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0501"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0502"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0503"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0504"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0505"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0506"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0507"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0508"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0509"
+  },
+  {
+   "press": "A",
+   "frames": 2
+  },
+  {
+   "screenshot": "c0510"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0511"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0512"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0513"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0514"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0515"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0516"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0517"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0518"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0519"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0520"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0521"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0522"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0523"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0524"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0525"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0526"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0527"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0528"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0529"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0530"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0531"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0532"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0533"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0534"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0535"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0536"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0537"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0538"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0539"
+  },
+  {
+   "press": "A",
+   "frames": 2
+  },
+  {
+   "screenshot": "c0540"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0541"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0542"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0543"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0544"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0545"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0546"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0547"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0548"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0549"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0550"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0551"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0552"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0553"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0554"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0555"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0556"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0557"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0558"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0559"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0560"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0561"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0562"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0563"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0564"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0565"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0566"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0567"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0568"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0569"
+  },
+  {
+   "press": "A",
+   "frames": 2
+  },
+  {
+   "screenshot": "c0570"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0571"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0572"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0573"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0574"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0575"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0576"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0577"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0578"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0579"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0580"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0581"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0582"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0583"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0584"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0585"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0586"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0587"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0588"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0589"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0590"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0591"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0592"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0593"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0594"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0595"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0596"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0597"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0598"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0599"
+  },
+  {
+   "press": "A",
+   "frames": 2
+  },
+  {
+   "screenshot": "c0600"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0601"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0602"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0603"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0604"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0605"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0606"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0607"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0608"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0609"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0610"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0611"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0612"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0613"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0614"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0615"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0616"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0617"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0618"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0619"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0620"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0621"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0622"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0623"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0624"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0625"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0626"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0627"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0628"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0629"
+  },
+  {
+   "press": "A",
+   "frames": 2
+  },
+  {
+   "screenshot": "c0630"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0631"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0632"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0633"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0634"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0635"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0636"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0637"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0638"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0639"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0640"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0641"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0642"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0643"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0644"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0645"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0646"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0647"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0648"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0649"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0650"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0651"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0652"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0653"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0654"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0655"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0656"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0657"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0658"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0659"
+  },
+  {
+   "press": "A",
+   "frames": 2
+  },
+  {
+   "screenshot": "c0660"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0661"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0662"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0663"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0664"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0665"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0666"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0667"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0668"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0669"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0670"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0671"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0672"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0673"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0674"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0675"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0676"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0677"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0678"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0679"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0680"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0681"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0682"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0683"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0684"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0685"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0686"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0687"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0688"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0689"
+  },
+  {
+   "press": "A",
+   "frames": 2
+  },
+  {
+   "screenshot": "c0690"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0691"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0692"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0693"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0694"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0695"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0696"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0697"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0698"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0699"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0700"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0701"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0702"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0703"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0704"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0705"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0706"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0707"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0708"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0709"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0710"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0711"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0712"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0713"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0714"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0715"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0716"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0717"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0718"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0719"
+  },
+  {
+   "press": "A",
+   "frames": 2
+  },
+  {
+   "screenshot": "c0720"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0721"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0722"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0723"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0724"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0725"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0726"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0727"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0728"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0729"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0730"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0731"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0732"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0733"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0734"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0735"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0736"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0737"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0738"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0739"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0740"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0741"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0742"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0743"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0744"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0745"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0746"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0747"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0748"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0749"
+  },
+  {
+   "press": "A",
+   "frames": 2
+  },
+  {
+   "screenshot": "c0750"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0751"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0752"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0753"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0754"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0755"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0756"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0757"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0758"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0759"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0760"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0761"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0762"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0763"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0764"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0765"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0766"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0767"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0768"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0769"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0770"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0771"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0772"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0773"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0774"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0775"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0776"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0777"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0778"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0779"
+  },
+  {
+   "press": "A",
+   "frames": 2
+  },
+  {
+   "screenshot": "c0780"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0781"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0782"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0783"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0784"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0785"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0786"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0787"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0788"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0789"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0790"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0791"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0792"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0793"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0794"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0795"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0796"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0797"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0798"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0799"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0800"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0801"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0802"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0803"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0804"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0805"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0806"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0807"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0808"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0809"
+  },
+  {
+   "press": "A",
+   "frames": 2
+  },
+  {
+   "screenshot": "c0810"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0811"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0812"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0813"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0814"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0815"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0816"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0817"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0818"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0819"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0820"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0821"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0822"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0823"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0824"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0825"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0826"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0827"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0828"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0829"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0830"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0831"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0832"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0833"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0834"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0835"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0836"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0837"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0838"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0839"
+  },
+  {
+   "press": "A",
+   "frames": 2
+  },
+  {
+   "screenshot": "c0840"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0841"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0842"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0843"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0844"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0845"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0846"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0847"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0848"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0849"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0850"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0851"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0852"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0853"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0854"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0855"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0856"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0857"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0858"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0859"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0860"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0861"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0862"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0863"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0864"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0865"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0866"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0867"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0868"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0869"
+  },
+  {
+   "press": "A",
+   "frames": 2
+  },
+  {
+   "screenshot": "c0870"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0871"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0872"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0873"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0874"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0875"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0876"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0877"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0878"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0879"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0880"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0881"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0882"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0883"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0884"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0885"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0886"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0887"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0888"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0889"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0890"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0891"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0892"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0893"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0894"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0895"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0896"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0897"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0898"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0899"
+  },
+  {
+   "press": "A",
+   "frames": 2
+  },
+  {
+   "screenshot": "c0900"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0901"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0902"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0903"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0904"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0905"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0906"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0907"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0908"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0909"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0910"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0911"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0912"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0913"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0914"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0915"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0916"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0917"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0918"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0919"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0920"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0921"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0922"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0923"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0924"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0925"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0926"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0927"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0928"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0929"
+  },
+  {
+   "press": "A",
+   "frames": 2
+  },
+  {
+   "screenshot": "c0930"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0931"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0932"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0933"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0934"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0935"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0936"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0937"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0938"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0939"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0940"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0941"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0942"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0943"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0944"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0945"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0946"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0947"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0948"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0949"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0950"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0951"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0952"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0953"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0954"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0955"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0956"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0957"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0958"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0959"
+  },
+  {
+   "press": "A",
+   "frames": 2
+  },
+  {
+   "screenshot": "c0960"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0961"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0962"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0963"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0964"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0965"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0966"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0967"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0968"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0969"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0970"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0971"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0972"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0973"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0974"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0975"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0976"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0977"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0978"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0979"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0980"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0981"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0982"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0983"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0984"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0985"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0986"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0987"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0988"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0989"
+  },
+  {
+   "press": "A",
+   "frames": 2
+  },
+  {
+   "screenshot": "c0990"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0991"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0992"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0993"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0994"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0995"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0996"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0997"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0998"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c0999"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1000"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1001"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1002"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1003"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1004"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1005"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1006"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1007"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1008"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1009"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1010"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1011"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1012"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1013"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1014"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1015"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1016"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1017"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1018"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1019"
+  },
+  {
+   "press": "A",
+   "frames": 2
+  },
+  {
+   "screenshot": "c1020"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1021"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1022"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1023"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1024"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1025"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1026"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1027"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1028"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1029"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1030"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1031"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1032"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1033"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1034"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1035"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1036"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1037"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1038"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1039"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1040"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1041"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1042"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1043"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1044"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1045"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1046"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1047"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1048"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1049"
+  },
+  {
+   "press": "A",
+   "frames": 2
+  },
+  {
+   "screenshot": "c1050"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1051"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1052"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1053"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1054"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1055"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1056"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1057"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1058"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1059"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1060"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1061"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1062"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1063"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1064"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1065"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1066"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1067"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1068"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1069"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1070"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1071"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1072"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1073"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1074"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1075"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1076"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1077"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1078"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1079"
+  },
+  {
+   "press": "A",
+   "frames": 2
+  },
+  {
+   "screenshot": "c1080"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1081"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1082"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1083"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1084"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1085"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1086"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1087"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1088"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1089"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1090"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1091"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1092"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1093"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1094"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1095"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1096"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1097"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1098"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1099"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1100"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1101"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1102"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1103"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1104"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1105"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1106"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1107"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1108"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1109"
+  },
+  {
+   "press": "A",
+   "frames": 2
+  },
+  {
+   "screenshot": "c1110"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1111"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1112"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1113"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1114"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1115"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1116"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1117"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1118"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1119"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1120"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1121"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1122"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1123"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1124"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1125"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1126"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1127"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1128"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1129"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1130"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1131"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1132"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1133"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1134"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1135"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1136"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1137"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1138"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1139"
+  },
+  {
+   "press": "A",
+   "frames": 2
+  },
+  {
+   "screenshot": "c1140"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1141"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1142"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1143"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1144"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1145"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1146"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1147"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1148"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1149"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1150"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1151"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1152"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1153"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1154"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1155"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1156"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1157"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1158"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1159"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1160"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1161"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1162"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1163"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1164"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1165"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1166"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1167"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1168"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1169"
+  },
+  {
+   "press": "A",
+   "frames": 2
+  },
+  {
+   "screenshot": "c1170"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1171"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1172"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1173"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1174"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1175"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1176"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1177"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1178"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1179"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1180"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1181"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1182"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1183"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1184"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1185"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1186"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1187"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1188"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1189"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1190"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1191"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1192"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1193"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1194"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1195"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1196"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1197"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1198"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1199"
+  },
+  {
+   "press": "A",
+   "frames": 2
+  },
+  {
+   "screenshot": "c1200"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1201"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1202"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1203"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1204"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1205"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1206"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1207"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1208"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1209"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1210"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1211"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1212"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1213"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1214"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1215"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1216"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1217"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1218"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1219"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1220"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1221"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1222"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1223"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1224"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1225"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1226"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1227"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1228"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1229"
+  },
+  {
+   "press": "A",
+   "frames": 2
+  },
+  {
+   "screenshot": "c1230"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1231"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1232"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1233"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1234"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1235"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1236"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1237"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1238"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1239"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1240"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1241"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1242"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1243"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1244"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1245"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1246"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1247"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1248"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1249"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1250"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1251"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1252"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1253"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1254"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1255"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1256"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1257"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1258"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1259"
+  },
+  {
+   "press": "A",
+   "frames": 2
+  },
+  {
+   "screenshot": "c1260"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1261"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1262"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1263"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1264"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1265"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1266"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1267"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1268"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1269"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1270"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1271"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1272"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1273"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1274"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1275"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1276"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1277"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1278"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1279"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1280"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1281"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1282"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1283"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1284"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1285"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1286"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1287"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1288"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1289"
+  },
+  {
+   "press": "A",
+   "frames": 2
+  },
+  {
+   "screenshot": "c1290"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1291"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1292"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1293"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1294"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1295"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1296"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1297"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1298"
+  },
+  {
+   "step": 2
+  },
+  {
+   "screenshot": "c1299"
+  }
+ ],
+ "config": {
+  "ScreenLayout": "wide"
+ },
+ "env": {
+  "SIM_RENDERER": "gpu",
+  "SIM_FX_BATTLEHUD": "1"
+ },
+ "_note": "Gen 5 visual-parity capture: Route 202 Youngster Tristan (same battle as battle.gif). Screenshot every 2 frames (~30 fps, matching the GIF cadence). Driven by parity_gen5.py, not by the normal suite."
+}

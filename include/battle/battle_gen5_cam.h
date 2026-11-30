@@ -12,4 +12,14 @@ void BattleGen5Cam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame, int
 
 BOOL BattleGen5Cam_IsIntroActive(void);
 
+// Gen 5 parity contract: script-driven send-out choreography.
+// The legacy 2D tasks call Begin* when their script command starts and then
+// wait on the Is* queries instead of running their own 2D throw timeline.
+// Until worker A implements them these are no-ops that report "done".
+void BattleGen5Cam_BeginTrainerEncounter(void);
+void BattleGen5Cam_BeginSendOut(int battler, int ballType, BOOL fromTrainer);
+BOOL BattleGen5Cam_IsBallOpened(int battler);   // burst started: unhide/pop the mon, play SE_DP_SLOT01
+BOOL BattleGen5Cam_IsMonLanded(int battler);    // mon on its mat: healthbox may slide in
+BOOL BattleGen5Cam_IsSendOutDone(int battler);  // camera settled: next script command may run
+
 #endif // POKEPLATINUM_BATTLE_GEN5_CAM_H
