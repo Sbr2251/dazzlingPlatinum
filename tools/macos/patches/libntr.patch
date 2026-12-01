@@ -20369,13 +20369,14 @@ index 0000000..2748553
 +} // namespace SIM::Render
 diff --git a/libraries/sim/src/render_gpu/fx_battle_gen5_trainers.cpp b/libraries/sim/src/render_gpu/fx_battle_gen5_trainers.cpp
 new file mode 100644
-index 0000000..6d7219a
+index 0000000..fcc14c8
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/fx_battle_gen5_trainers.cpp
-@@ -0,0 +1,199 @@
+@@ -0,0 +1,204 @@
 +#include "fx_battle_gen5_trainers.hpp"
 +
 +#include <algorithm>
++#include <cmath>
 +#include <cstdio>
 +#include <cstdlib>
 +#include <map>
@@ -20400,7 +20401,10 @@ index 0000000..6d7219a
 +    auto it = obj.find(k);
 +    return it == obj.end() ? nullptr : &it->second;
 +  }
-+  int Int(int def) const { return type == kNum ? static_cast<int>(num) : def; }
++  int Int(int def) const {
++    // reject NaN/inf/huge values (strtod accepts them; the cast would be UB)
++    return (type == kNum && std::isfinite(num) && std::fabs(num) <= 65535.0) ? static_cast<int>(num) : def;
++  }
 +};
 +
 +class JParser {
@@ -20530,6 +20534,7 @@ index 0000000..6d7219a
 +bool FillGeom(const JVal &e, Gen5StripGeom &out) {
 +  const JVal *file = e.Get("file");
 +  if (!file || file->type != JVal::kStr || file->str.empty()) return false;
++  if (file->str.find("..") != std::string::npos || file->str[0] == '/') return false; // stay inside the asset dir
 +  out.file = "trainers/" + file->str;
 +  out.frameW = std::max(1, e.Get("frame_w") ? e.Get("frame_w")->Int(80) : 80);
 +  out.frameH = std::max(1, e.Get("frame_h") ? e.Get("frame_h")->Int(80) : 80);
@@ -22117,10 +22122,10 @@ index 0000000..6f15546
 +}
 diff --git a/libraries/sim/src/render_gpu/fx_screen_fx.cpp b/libraries/sim/src/render_gpu/fx_screen_fx.cpp
 new file mode 100644
-index 0000000..aa76ad0
+index 0000000..564d858
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/fx_screen_fx.cpp
-@@ -0,0 +1,146 @@
+@@ -0,0 +1,148 @@
 +// Encounter-transition screen FX (Gen 5 parity contract, sim_screen_fx.h).
 +// The game (overlay005 encounter_effect.c) fills SIM_EncounterFx every frame
 +// of the overworld -> battle transition and clears it afterwards; this pass
@@ -22130,6 +22135,7 @@ index 0000000..aa76ad0
 +#include "generated/post.vert.h"
 +#include "generated/screen_fx_shaders.h"
 +#include "fx_battle3d.hpp"
++#include <SDL3/SDL_timer.h>
 +#include <cmath>
 +#include <cstring>
 +#include <mutex>
@@ -22140,8 +22146,9 @@ index 0000000..aa76ad0
 +// Render frames since the game last refreshed the state. The game sets it
 +// every frame; if it stops (the field task was torn down mid-transition)
 +// the effect is dropped instead of sticking on screen.
-+int gStale = 0;
-+constexpr int kStaleFrames = 90;
++// Measured in milliseconds so a >60 Hz display does not shorten it.
++Uint64 gLastSetMs = 0;
++constexpr Uint64 kStaleMs = 1500;
 +// White hand-over: when the game clears the effect while it is fully white
 +// (the transition finished), the white is held through the field teardown
 +// and the battle load (whose first frames are a pillarboxed 4:3 composite)
@@ -22149,8 +22156,8 @@ index 0000000..aa76ad0
 +// screenWhite fade takes over. Capped so a battle that never draws the Gen 5
 +// arena cannot leave the screen white.
 +bool gHoldWhite = false;
-+int gHoldFrames = 0;
-+constexpr int kHoldMaxFrames = 90;
++Uint64 gHoldStartMs = 0;
++constexpr Uint64 kHoldMaxMs = 1500;
 +} // namespace
 +
 +extern "C" void SIM_ScreenFx_SetEncounter(const SIM_EncounterFx *fx) {
@@ -22160,12 +22167,12 @@ index 0000000..aa76ad0
 +    gHoldWhite = false;
 +  } else if (gFx.active && gFx.whiteOut >= 0.999f) {
 +    gHoldWhite = true;
-+    gHoldFrames = 0;
++    gHoldStartMs = SDL_GetTicks();
 +  } else {
 +    std::memset(&gFx, 0, sizeof(gFx));
 +    gHoldWhite = false;
 +  }
-+  gStale = 0;
++  gLastSetMs = SDL_GetTicks();
 +}
 +
 +namespace SIM::Render {
@@ -22192,11 +22199,11 @@ index 0000000..aa76ad0
 +    if (gHoldWhite) {
 +      // FxBattle3D::IsActive only reads the shared battle frame state.
 +      static const FxBattle3D *sBattleProbe = new FxBattle3D();
-+      if (sBattleProbe->IsActive() || ++gHoldFrames > kHoldMaxFrames) {
++      if (sBattleProbe->IsActive() || SDL_GetTicks() - gHoldStartMs > kHoldMaxMs) {
 +        std::memset(&gFx, 0, sizeof(gFx));
 +        gHoldWhite = false;
 +      }
-+    } else if (gFx.active && ++gStale > kStaleFrames) {
++    } else if (gFx.active && SDL_GetTicks() - gLastSetMs > kStaleMs) {
 +      std::memset(&gFx, 0, sizeof(gFx));
 +    }
 +    fx = gFx;

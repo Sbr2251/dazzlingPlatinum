@@ -32,6 +32,7 @@
 #include "narc.h"
 #include "palette.h"
 #include "particle_system.h"
+#include "system.h"
 #include "pokemon.h"
 #include "screen_fade.h"
 #include "sprite.h"
@@ -225,8 +226,9 @@ static const Gen5EncounterKey sGen5EncWhite[] = {
 };
 
 typedef struct Gen5EncounterEffect {
-    int frame;
+    int frame;          // 60 Hz vblanks since the effect started
     int kind;
+    u32 startVblank;
 } Gen5EncounterEffect;
 
 static float Gen5Encounter_Sample(const Gen5EncounterKey *keys, int count, float gifFrame)
@@ -270,10 +272,13 @@ static void EncounterEffect_Gen5(SysTask *task, void *param)
         memset(encEffect->param, 0, sizeof(Gen5EncounterEffect));
         gen5 = encEffect->param;
         gen5->kind = encEffect->unk_08;
+        gen5->startVblank = gSystem.vblankCounter;
         encEffect->state++;
         // fall through
     case 1: {
-        // The field SysTasks tick at 60 Hz; the GIF runs at 30 ms per frame.
+        // Real time from the vblank counter (the field loop runs at 30 Hz when 60fps is off);
+        // the GIF runs at 30 ms per frame.
+        gen5->frame = (int)(gSystem.vblankCounter - gen5->startVblank);
         float gifFrame = GEN5_ENC_GIF_START + (float)gen5->frame * (1000.0f / 60.0f) / 30.0f;
 
         memset(&fx, 0, sizeof(fx));
@@ -287,7 +292,6 @@ static void EncounterEffect_Gen5(SysTask *task, void *param)
         fx.centerX = GEN5_ENC_CENTER_X;
         fx.centerY = GEN5_ENC_CENTER_Y;
         SIM_ScreenFx_SetEncounter(&fx);
-        gen5->frame++;
 
         if (gifFrame >= GEN5_ENC_GIF_END) {
             // Hold white through the field teardown and the battle load

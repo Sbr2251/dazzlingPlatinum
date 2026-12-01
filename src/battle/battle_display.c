@@ -2301,6 +2301,9 @@ static void Task_ShowEncounter(SysTask *task, void *data)
             PokemonSprite_StartFade(monShowData->battlerData->monSprite, 16, 16, 0, sFadeColors[monShowData->capturedBall]);
             PokemonSprite_SetAttribute(monShowData->battlerData->monSprite, MON_SPRITE_HIDE, FALSE);
 
+            // Ball Capsule seals still play on the Gen 5 ball open (no-op without seals)
+            ov12_022363B4(monShowData->ballCapsuleSealEffect);
+
             if (monShowData->face == FACE_FRONT) {
                 Sound_PlayPannedEffect(SEQ_SE_DP_SLOT01_sseq_1, BATTLE_SOUND_PAN_RIGHT);
             } else {
@@ -6797,7 +6800,9 @@ static void Task_OAMToSprite(SysTask *task, void *data)
 {
     OAMToSpriteData *oamToSpriteData = data;
 
-    if (oamToSpriteData->battlerData->btlMonObjData == NULL && SIM_Battle3D_IsEnabled()) {
+    // Gen 5 mode never allocated the OAM copy (SpriteToOAM); don't re-check the live gate here,
+    // which can flip if the layout changes between the two commands.
+    if (oamToSpriteData->battlerData->btlMonObjData == NULL) {
         BattleController_EmitClearCommand(oamToSpriteData->battleSys, oamToSpriteData->battler, oamToSpriteData->command);
         Heap_Free(data);
         SysTask_Done(task);
