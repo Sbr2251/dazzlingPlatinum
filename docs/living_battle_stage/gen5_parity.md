@@ -70,6 +70,9 @@ python3 tools/dazzling/test/parity_gen5/parity_gen5.py sheets --ref <battle.gif>
     union of every frame's top half. A sprite whose top half moves between frames keeps a cell of room above and
     below it. A new frame that the fit doesn't clear refines the fit (about 1-2 ms; a full search runs only when a
     battler changes) and the view eases to it in 0.15 s.
+  - The capture ball is a legacy 2D sprite aimed at the default pose, so a capture (`BattleScript_CatchMonTask`)
+    eases the view back to CAMERA_DEFAULT at zoom 1.3 until the next command menu
+    (`BattleGen5Cam_HoldDefaultRest`).
   - The suite counts a sample as at rest once `rest_blend` is 0.95 or more.
   - The fit eases in and out with the resting zoom (`rest_blend` in `inspect gen5`), and the idle drift moves around
     it. The intro and send-out shots and the move close-up keep the battle.gif framing. Doubles keep their fixed pose.
