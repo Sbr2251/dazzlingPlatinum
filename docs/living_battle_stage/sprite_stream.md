@@ -7,13 +7,13 @@ heap instead of the whole member. It also plays the animation on the summary scr
 Pokedex and on the evolution screen. It builds on sprites.md: in battle, the stage's sprite
 mesh draws the stream in place of the classic 80x80 frame.
 
-Species with a stream: 483, with 1152 streams. 93 species have their own female front and
-back art. Species without a stream draw exactly as before:
+Species with a stream: 483, with 1152 streams, plus the 12 form species (75 forms, 150
+streams, see Forms). 93 species have their own female front and back art.
 
-- the form species, whose battle sprite comes from PL_OTHERPOKE: Arceus, Burmy, Castform,
-  Cherrim, Deoxys, Gastrodon, Giratina, Rotom, Shaymin, Shellos, Unown, Wormadam;
-- Spinda;
-- the Egg.
+Templates without a stream (Spinda, Arceus's ??? form) get a still member made at load time from
+their classic frame A (`LoadClassic` in `battle_stage_stream.c`, Spinda's spots painted on), so in
+the Gen 5 battle they still stand on the billboard, on the pad with a shadow and elevation. Only
+the Substitute doll stays classic. Outside battle they draw exactly as before, and so does the Egg.
 
 The 11 Megas have no B/W art. Each Mega's classic back becomes a still stream (see Megas), and
 its front stays classic.
@@ -96,6 +96,23 @@ same way (Mega Garchomp 36, Mega Lucario 13). The base species' `y_offset` is 0,
 uses it too, so the stream stands where the base form does. The members are in `report.json`
 under `megas`. The fronts aren't streamed: at 1:1 most are already about as big as their
 base form's B/W front. Mega Gyarados is the smallest, at about two thirds of Gyarados.
+
+**Forms.** PokeAPI's GIFs have no forms, so the form species (their battle sprite comes from
+PL_OTHERPOKE: Arceus, Burmy, Castform, Cherrim, Deoxys, Gastrodon, Giratina, Rotom, Shaymin,
+Shellos, Unown, Wormadam) are rendered from B/W 2's own sprites in the pokebw2 decomp
+(`--bw2`, default `~/dz-team.noindex/gen5-ref/pokebw2`): `gen5_mcss.py` replays the multi-cell
+puppet (`*_multi_animations.nmar`, `*_multi_cells.nmcr`, `*_animations.nanr.lz11`, `*_info.bin`
+over `front.png` / `back.png`) as `MultiCellSpriteSystem_Draw` does, at 60 Hz, sampling each quad
+nearest-neighbour. Checked against the PokeAPI streams of Pikachu and Butterfree: frame A is the
+same shape pixel for pixel and the poses follow the GIFs' at the same 6-frame steps. Each form gets
+a stream at its PL_OTHERPOKE back and front characters, in the B/W palette (index for index with
+B/W's shiny palette), and its `forms/<form>/{front,back}.png`, `normal.pal`, `shiny.pal` and the
+species' `y_offset` are rewritten as for the other species. B/W have no ??? Arceus (Platinum's form
+9; B/W's form numbers after it are one lower), so that form keeps its Platinum files and draws its
+classic frame on the billboard. `gen5_stream.py --forms` rebuilds only the forms into the existing
+NARC, with no download. `report.json` has them under `forms`. Five Rotom faces pass the 96 KB cap
+and drop frames (their fan, heat and mow motions change every frame): Fan 260 and 210, Mow 112 and
+159, Heat 73 and 87, Wash front 11.
 
 **Fit.** Art taller than the room above the ground row (88 rows), or wider than the canvas, is
 cropped at the top when it overflows by a few rows; otherwise a front is scaled down. Backs are
@@ -251,9 +268,8 @@ The card timing is the emulator's. A frame read costs the game thread about 0.3 
 
 ## Known gaps (later steps)
 
-- **Forms and Spinda.** The PL_OTHERPOKE table has only the Mega backs, so the form species
-  draw classic. The Mega backs are still frames.
-  Spinda's spots are painted on the classic frame only.
+- **Spinda and ??? Arceus.** They draw a still classic frame on the billboard. B/W paint Spinda's
+  spots per personality on its animated sprite; that isn't done. The Mega backs are still frames.
 - **80x80 crop.** The other screens and the battle's move copies show only the classic window
   of the canvas. Wide or tall art loses what is outside it, and a back shows only its
   bottom-centre 46x46 texels.

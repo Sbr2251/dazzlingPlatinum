@@ -2,7 +2,7 @@
     "front": {
         "y_offset": {
             "female": 0,
-            "male": 4
+            "male": 0
         },
         "addl_y_offset": 3,
         "animation": 3,
@@ -74,7 +74,7 @@
     "back": {
         "y_offset": {
             "female": 0,
-            "male": 8
+            "male": 0
         },
         "animation": 50,
         "cry_delay": 15,

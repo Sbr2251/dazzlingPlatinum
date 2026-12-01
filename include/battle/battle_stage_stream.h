@@ -46,6 +46,7 @@ typedef struct BattleStageStreamStats {
     u32 deferredUploads; // kept for the stats layout; always 0 (no upload budget)
     u16 member[MAX_MON_SPRITES]; // the NARC member each battler streams, 0 for none
     u32 readTicksMax; // kept for the stats layout; always 0
+    u32 classicMask; // battlers on a still member made from their classic frame A (no stream in the NARC)
 } BattleStageStreamStats;
 
 void BattleStageStream_Init(PokemonSpriteManager *monSpriteMan);

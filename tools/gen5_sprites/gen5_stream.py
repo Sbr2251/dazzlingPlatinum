@@ -18,6 +18,8 @@ Usage (needs PIL and numpy, e.g. ~/.venvs/desmume/bin/python):
     gen5_stream.py --seed DIR         first copy DIR/{anim,animback}/<dex>.gif into the cache
     gen5_stream.py --jobs N           worker processes (default: all cores, at most 64)
     gen5_stream.py --max-member B     stream size cap (default MAX_MEMBER, 96 KB)
+    gen5_stream.py --forms [SPECIES]  only the form species, from --bw2 (default $GEN5_BW2_DIR or
+                                      ~/dz-team.noindex/gen5-ref/pokebw2), into the existing NARC
 
 The source GIFs come from the PokeAPI sprites repository and are cached in
 ~/.cache/gen5_sprites ("<dex>.gif", "back_<dex>.gif", "shiny_<dex>.gif",
@@ -25,9 +27,17 @@ The source GIFs come from the PokeAPI sprites repository and are cached in
 Each species' result is cached in ~/.cache/gen5_sprites/built, keyed by this file and the
 input GIFs, so a rerun takes seconds; output files are only written when they change.
 
-Skipped: species whose battle sprite comes from PL_OTHERPOKE (forms, see FORM_SPECIES; their
-pokegra files are never drawn in battle), Spinda (the game paints its spots on the classic
-front at fixed places), Egg.
+Forms: the species whose battle sprite comes from PL_OTHERPOKE (FORM_SPECIES; their pokegra
+files are never drawn in battle) aren't in PokeAPI's GIFs. Their streams are rendered from the
+pokebw2 decomp's own B/W 2 sprites (res/pokemon/<species>[/form_N]: the multi-cell puppet, see
+gen5_mcss.py), one per PL_OTHERPOKE character, in the B/W palette, which is index for index with
+its shiny palette. Each form's forms/<form>/{front,back}.png, normal.pal and shiny.pal are
+rewritten from the same art. A form without B/W art (Arceus's ??? form) keeps its Platinum files
+and no stream; the battle then draws its classic frame on the billboard (battle_stage_stream.c).
+--forms rebuilds only the forms into the existing NARC (no PokeAPI download).
+
+Skipped: Spinda (the game paints its spots on the classic front at fixed places; the battle
+draws that frame on the billboard), Egg.
 
 Megas: B/W has none, so each Mega's classic back (frame A of forms/mega/back.png, in its own
 palette) becomes a one-frame stream at PL_OTHERPOKE's back character, drawn like the B/W backs:
@@ -96,13 +106,17 @@ from PIL import Image, ImageSequence
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.insert(0, os.path.join(ROOT, "tools", "battle_stage"))
 
-from nitro import lz77_decompress, write_narc  # noqa: E402
+from nitro import lz77_decompress, read_narc, write_narc  # noqa: E402
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import gen5_mcss  # noqa: E402
 
 CACHE = os.path.expanduser("~/.cache/gen5_sprites")
 BUILT = os.path.join(CACHE, "built")
 URL = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-v/black-white/animated"
 OUT = os.path.join(ROOT, "res/prebuilt/battle/graphic/mon_stream.narc")
 REPORT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "report.json")
+BW2_DIR = os.environ.get("GEN5_BW2_DIR", os.path.expanduser("~/dz-team.noindex/gen5-ref/pokebw2"))
 
 INDEX_VERSION = 2
 POKEGRA_FILES = 6  # per species: female back, male back, female front, male front, normal, shiny
@@ -810,17 +824,277 @@ def mega_back(name, base_h):
                     "base_union_h": base_h}
 
 
+# ---------------------------------------------------------------------------------------------
+# Forms: rendered from the B/W 2 decomp's multi-cell sprites
+
+# Platinum's form index -> the B/W 2 form (0 = the base form), where they differ: B/W have no
+# ??? Arceus (Platinum's form 9), so its later forms are one lower
+def bw_form(name, form):
+    if name == "arceus":
+        return None if form == 9 else (form - 1 if form > 9 else form)
+    return form
+
+
+def form_dirs(name):
+    """The species' PL_OTHERPOKE files from its meson.build: [(form dir, {"back": character,
+    "front": character, "normal_pal": path or None, "shiny_pal": path or None})], in form order
+    (by the back character, as BuildPokemonSpriteTemplate counts them)."""
+    sdir = os.path.join(ROOT, "res/pokemon", name)
+    with open(os.path.join(sdir, "meson.build")) as f:
+        text = f.read()
+    forms = {}
+    for char, form, file in re.findall(r"'(\d+)': files\('forms/(\w+)/(\w+\.\w+)'\)", text):
+        entry = forms.setdefault(form, {"normal_pal": None, "shiny_pal": None})
+        key = {"back.png": "back", "front.png": "front", "normal.pal": "normal_pal", "shiny.pal": "shiny_pal"}[file]
+        entry[key] = int(char) if key in ("back", "front") else os.path.join(sdir, "forms", form, file)
+    return sorted(forms.items(), key=lambda kv: kv[1]["back"])
+
+
+def form_units(name, bw2):
+    """One unit per form with B/W art: {"name", "species", "form", "bw", "faces", ...}."""
+    units = []
+    pals = {}
+    for form, (fdir, entry) in enumerate(form_dirs(name)):
+        bw = bw_form(name, form)
+        src = os.path.join(bw2, "res/pokemon", name) if bw == 0 else os.path.join(bw2, "res/pokemon", name, f"form_{bw}")
+        if bw is None or not os.path.isdir(src):
+            print(f"{name} {fdir}: no B/W art, classic")
+            continue
+        base = os.path.join(bw2, "res/pokemon", name)
+        # Arceus's forms are palettes over the base form's puppet
+        anim_dir = src if os.path.exists(os.path.join(src, "front_info.bin")) else base
+        faces = []
+        for face in ("back", "front"):
+            faces.append({"key": ("otherpoke", entry[face]), "label": face, "face": face,
+                          "png": os.path.join(ROOT, "res/pokemon", name, "forms", fdir, f"{face}.png")})
+        units.append({"name": f"{name}/{fdir}", "species": name, "form": fdir, "anim_dir": anim_dir,
+                      "pal_dir": src, "faces": faces, "normal_pal": entry["normal_pal"], "shiny_pal": entry["shiny_pal"]})
+        pals[fdir] = open(os.path.join(src, "normal.pal")).read()
+    # Forms that share one PL_OTHERPOKE palette (Deoxys, Unown) must share it in B/W too
+    shared = [u for u in units if u["normal_pal"] is None]
+    for u in shared:
+        if len(set(pals.values())) != 1:
+            sys.exit(f"{u['name']}: shares its Platinum palette, but the B/W forms' palettes differ")
+    return units
+
+
+def resize_indices(canvas, f):
+    """Shrinks an index canvas by f, nearest neighbour (the indices must stay the palette's)."""
+    h, w = canvas.shape
+    nh, nw = max(1, round(h * f)), max(1, round(w * f))
+    ys = np.minimum((np.arange(nh) + 0.5) / f, h - 1).astype(int)
+    xs = np.minimum((np.arange(nw) + 0.5) / f, w - 1).astype(int)
+    return canvas[np.ix_(ys, xs)]
+
+
+def build_form_unit(unit):
+    """A form's members, files and report, from its B/W 2 puppet: the indices are the B/W
+    palette's own, and shiny.pal is B/W's, index for index."""
+    max_member = unit.get("max_member", MAX_MEMBER)
+    palette = [TRANSPARENT] + gen5_mcss.read_pal(os.path.join(unit["pal_dir"], "normal.pal"))[1:16]
+    shiny_pal = [TRANSPARENT] + gen5_mcss.read_pal(os.path.join(unit["pal_dir"], "shiny.pal"))[1:16]
+    members, files, report, sheets = {}, {}, {"faces": {}}, {}
+    for f in unit["faces"]:
+        sprite = gen5_mcss.Sprite(unit["anim_dir"], f["face"])
+        rendered = gen5_mcss.render(sprite)
+        scale = BACK_SCALE if f["face"] == "back" else SCALE_ONE
+        frames = [(canvas, d * 1000 / 60) for canvas, d in rendered]
+        rgba_like = [(np.dstack([c, c, c, np.where(c != 0, 255, 0)]).astype(np.uint8), d) for c, d in frames]
+        ubox = union_bbox(rgba_like)
+        shrink = 1
+        w, h = ubox[2] - ubox[0], ubox[3] - ubox[1]
+        if scale == SCALE_ONE and (w > CANVAS_W or h > ROOM_H + CROP_MAX):
+            shrink = min(CANVAS_W / w, ROOM_H / h)
+            frames = [(resize_indices(c, shrink), d) for c, d in frames]
+            rgba_like = [(np.dstack([c, c, c, np.where(c != 0, 255, 0)]).astype(np.uint8), d) for c, d in frames]
+            ubox = union_bbox(rgba_like)
+        crop, dx, dy = place(ubox, CANVAS_W if scale == SCALE_ONE else BACK_MAX_W)
+        l, t, r, b = crop
+        indexed = []
+        for c, _ in frames:
+            canvas = np.zeros((CANVAS_H, CANVAS_W), dtype=np.uint8)
+            canvas[dy:dy + b - t, dx:dx + r - l] = c[t:b, l:r]
+            indexed.append(canvas)
+        distinct, steps = build_steps(frames, indexed)
+        w, h = r - l, b - t
+        box = (dx // 2, (w + 1) // 2, dy, h)
+        blobs = []
+        for canvas in distinct:
+            raw = box_bytes(canvas, box)
+            blobs.append(lz10(raw))
+            assert lz77_decompress(blobs[-1]) == raw
+        n_distinct = len(distinct)
+        distinct, blobs, steps, dropped = thin(distinct, blobs, steps, max_member)
+        members[f["key"]] = stream_member(blobs, steps, box, scale)
+        sheets[f["key"]] = classic_sheet(distinct[steps[0][0]], distinct[steps[len(steps) // 2][0]], scale)
+        report["faces"][f["label"]] = {
+            "scale": scale / SCALE_ONE, "frames": len(frames), "distinct": n_distinct, "dropped": dropped,
+            "steps": len(steps), "loop_vblanks": sum(d for _, d in steps), "bytes": len(members[f["key"]]),
+            "union": [w, h], "canvas_top": dy,
+            "cropped_rows": (ubox[3] - ubox[1]) - h, "cropped_cols": (ubox[2] - ubox[0]) - w,
+            "shrink": round(shrink, 3),
+        }
+        files[f["png"]] = png_bytes(sheets[f["key"]], palette)
+    if unit["normal_pal"]:
+        files[unit["normal_pal"]] = pal_bytes(palette)
+    if unit["shiny_pal"]:
+        files[unit["shiny_pal"]] = pal_bytes(shiny_pal)
+    report["source"] = os.path.relpath(unit["pal_dir"], unit["bw2"])
+    return members, files, report
+
+
+def form_unit_hash(unit):
+    h = hashlib.sha1()
+    for p in (os.path.abspath(__file__), gen5_mcss.__file__):
+        with open(p, "rb") as f:
+            h.update(f.read())
+    h.update(json.dumps({k: v for k, v in unit.items() if k != "bw2"}, sort_keys=True).encode())
+    for d in (unit["anim_dir"], unit["pal_dir"]):
+        for name in sorted(os.listdir(d)):
+            p = os.path.join(d, name)
+            if os.path.isfile(p) and (name.startswith(("front", "back")) or name.endswith(".pal")):
+                with open(p, "rb") as f:
+                    h.update(name.encode() + f.read())
+    return h.hexdigest()
+
+
+def build_form_cached(unit):
+    path = os.path.join(BUILT, f"form-{unit['name'].replace('/', '-')}-{form_unit_hash(unit)}.pkl")
+    if os.path.exists(path):
+        with open(path, "rb") as f:
+            return unit["name"], pickle.load(f)
+    try:
+        result = build_form_unit(unit)
+    except Exception as e:  # bad source art keeps the classic sprite
+        return unit["name"], e
+    os.makedirs(BUILT, exist_ok=True)
+    with open(path + ".tmp", "wb") as f:
+        pickle.dump(result, f)
+    os.replace(path + ".tmp", path)
+    return unit["name"], result
+
+
+def read_index(narc_members):
+    """(pokegra, otherpoke) entry lists of an existing NARC's index (version 2)."""
+    idx = narc_members[0]
+    version, n_pokegra, n_otherpoke, _ = struct.unpack_from("<4H", idx)
+    if version != INDEX_VERSION:
+        sys.exit(f"{OUT}: index version {version}, rebuild it whole")
+    pokegra = list(struct.unpack_from(f"<{n_pokegra}H", idx, 8))
+    otherpoke = list(struct.unpack_from(f"<{n_otherpoke}H", idx, 8 + 2 * n_pokegra))
+    return pokegra, otherpoke
+
+
+def add_forms(members, otherpoke, form_list, bw2, jobs, max_member, reports):
+    """Builds the form species' streams into members/otherpoke (in place); writes their files.
+    Returns how many files changed."""
+    if not os.path.isdir(os.path.join(bw2, "res/pokemon")):
+        print(f"no B/W 2 decomp at {bw2}: the forms keep their classic sprites")
+        return 0
+    units = []
+    for name in form_list:
+        for u in form_units(name, bw2):
+            u["max_member"] = max_member
+            u["bw2"] = bw2
+            units.append(u)
+    with Pool(jobs) as pool:
+        results = dict(pool.imap_unordered(build_form_cached, units))
+    changed = 0
+    for u in units:
+        res = results[u["name"]]
+        if isinstance(res, Exception):
+            print(f"{u['name']}: FAILED ({res}), classic")
+            continue
+        unit_members, files, report = res
+        for f in u["faces"]:
+            _, idx = f["key"]
+            otherpoke.extend([0] * (idx + 1 - len(otherpoke)))
+            otherpoke[idx] = len(members)
+            members.append(unit_members[f["key"]])
+        for path, data in files.items():
+            changed += write_if_changed(path, data)
+        report["bytes"] = sum(len(m) for m in unit_members.values())
+        reports[u["name"]] = report
+    # The streams stand on the frame's last row, as the other species' do
+    for name in form_list:
+        if any(n.startswith(name + "/") for n in reports):
+            changed += zero_y_offsets(os.path.join(ROOT, "res/pokemon", name, "sprite_data.json"))
+    return changed
+
+
+def write_outputs(members, pokegra, otherpoke):
+    members[0] = struct.pack(f"<4H{len(pokegra)}H{len(otherpoke)}H", INDEX_VERSION, len(pokegra), len(otherpoke), 0,
+                             *pokegra, *otherpoke)
+    tmp = OUT + ".tmp"
+    write_narc(tmp, members)  # through a file, so an unchanged NARC keeps its mtime
+    with open(tmp, "rb") as f:
+        narc = f.read()
+    os.remove(tmp)
+    return narc, write_if_changed(OUT, narc)
+
+
+def forms_only(args, names):
+    """--forms: rebuilds only the form streams in the existing NARC, keeping every other member."""
+    wanted = set(args.forms) if args.forms else set(FORM_SPECIES)
+    if wanted - FORM_SPECIES:
+        sys.exit(f"not form species: {sorted(wanted - FORM_SPECIES)}")
+    old = read_narc(OUT)
+    pokegra, otherpoke = read_index(old)
+    form_chars = set()
+    for name in wanted:
+        for _, entry in form_dirs(name):
+            form_chars.update((entry["back"], entry["front"]))
+    # Keep every other member, renumbered in order
+    members, renum = [b""], {0: 0}
+    for i, m in enumerate(old):
+        if i == 0:
+            continue
+        keep = any(e == i for e in pokegra) or any(e == i for c, e in enumerate(otherpoke) if c not in form_chars)
+        if keep:
+            renum[i] = len(members)
+            members.append(m)
+    pokegra = [renum.get(e, 0) for e in pokegra]
+    otherpoke = [0 if c in form_chars else renum.get(e, 0) for c, e in enumerate(otherpoke)]
+    reports = {}
+    changed = add_forms(members, otherpoke, sorted(wanted), args.bw2, args.jobs, args.max_member, reports)
+    narc, c = write_outputs(members, pokegra, otherpoke)
+    changed += c
+    with open(REPORT) as f:
+        report = json.load(f)
+    forms = report.get("forms", {})
+    forms = {k: v for k, v in forms.items() if k.split("/")[0] not in wanted}
+    forms.update(reports)
+    report["forms"] = forms
+    with open(REPORT, "w") as f:
+        json.dump(report, f, indent=1, sort_keys=True)
+        f.write("\n")
+    print(f"{len(reports)} forms, {sum(r['bytes'] for r in reports.values())} bytes of streams")
+    print(f"{OUT}: {len(narc)} bytes; {changed} files changed")
+    for name, r in sorted(reports.items()):
+        notes = [f"{label} {'shrunk %.3f ' % fr['shrink'] if fr['shrink'] != 1 else ''}"
+                 f"{'cropped %d rows ' % fr['cropped_rows'] if fr['cropped_rows'] else ''}"
+                 f"{'cropped %d cols' % fr['cropped_cols'] if fr['cropped_cols'] else ''}"
+                 for label, fr in r["faces"].items() if fr["shrink"] != 1 or fr["cropped_rows"] or fr["cropped_cols"]]
+        if notes:
+            print(f"  fit {name}: {'; '.join(n.strip() for n in notes)}")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--species", nargs="+", help="only these species (names as in generated/species.txt)")
     ap.add_argument("--seed", help="copy DIR/{anim,animback}/<dex>.gif into the cache first")
     ap.add_argument("--jobs", type=int, default=min(64, os.cpu_count() or 1))
     ap.add_argument("--max-member", type=int, default=MAX_MEMBER, help="stream size cap in bytes")
+    ap.add_argument("--forms", nargs="*", help="only the form species (all, or these) into the existing NARC")
+    ap.add_argument("--bw2", default=BW2_DIR, help="the pokebw2 decomp, for the forms' B/W 2 sprites")
     args = ap.parse_args()
     if args.seed:
         seed(args.seed)
 
     names = species_list()
+    if args.forms is not None:
+        forms_only(args, names)
+        return
     wanted = set(args.species) if args.species else None
     if wanted and wanted - set(names):
         sys.exit(f"unknown species: {sorted(wanted - set(names))}")
@@ -876,17 +1150,15 @@ def main():
         otherpoke[character] = len(members)
         members.append(member)
 
-    members[0] = struct.pack(f"<4H{len(pokegra)}H{len(otherpoke)}H", INDEX_VERSION, len(pokegra), len(otherpoke), 0,
-                             *pokegra, *otherpoke)
-    tmp = OUT + ".tmp"
-    write_narc(tmp, members)  # through a file, so an unchanged NARC keeps its mtime
-    with open(tmp, "rb") as f:
-        narc = f.read()
-    os.remove(tmp)
-    changed += write_if_changed(OUT, narc)
+    forms = {}
+    form_list = sorted(FORM_SPECIES & set(wanted)) if wanted else sorted(FORM_SPECIES)
+    if form_list:
+        changed += add_forms(members, otherpoke, form_list, args.bw2, args.jobs, args.max_member, forms)
+    narc, c = write_outputs(members, pokegra, otherpoke)
+    changed += c
 
     with open(REPORT, "w") as f:
-        json.dump(dict(reports, megas=megas), f, indent=1, sort_keys=True)
+        json.dump(dict(reports, megas=megas, forms=forms), f, indent=1, sort_keys=True)
         f.write("\n")
 
     sizes = sorted(((len(m), i) for i, m in enumerate(members) if i), reverse=True)

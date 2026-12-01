@@ -8,6 +8,8 @@
 #include "constants/heap.h"
 #include "constants/narc.h"
 
+#include "battle_anim/ov12_022380BC.h"
+
 #include "heap.h"
 #include "narc.h"
 #include "pokemon_sprite.h"
@@ -24,6 +26,18 @@
 // frames decode straight from there. The DS-era machinery this replaces - one frame at a
 // time through FS_ReadFileAsync, read/decode/upload budgets, stalls waiting on the card -
 // only existed to fit 4 MB of RAM and a slow cartridge, neither of which the Mac has.
+
+// A template with no member (a form or Spinda without B/W art in the NARC) gets a still member
+// made here from its classic frame A, so it still stands on the Gen 5 billboard. The frame sits
+// at the canvas's classic window, so at 1:1 it draws exactly where the classic sprite does.
+// The LZ77 frame is all literals: a flag byte before every 8 bytes
+#define CLASSIC_ROW_BYTES  (MON_SPRITE_FRAME_WIDTH / 2)
+#define CLASSIC_RAW_BYTES  (CLASSIC_ROW_BYTES * MON_SPRITE_FRAME_HEIGHT)
+#define CLASSIC_LZ_BYTES   (4 + CLASSIC_RAW_BYTES + (CLASSIC_RAW_BYTES + 7) / 8)
+#define CLASSIC_HEAD_BYTES ((sizeof(MonStreamHeader) + sizeof(u32) + 2 + 3) & ~3)
+#define CLASSIC_MEMBER     (CLASSIC_HEAD_BYTES + ((CLASSIC_LZ_BYTES + 3) & ~3))
+#define NCGR_ROW_BYTES     0x50 // the classic sheet: two 80x80 frames side by side
+#define CLASSIC_LZ77_TYPE  0x10
 
 // A scaled member (a back) taller than BACK_ROOM frame pixels sinks by the rest, at most
 // BACK_MAX_SINK, so its top clears the opponent's healthbar (OBJs, drawn over the 3D layer) and
@@ -167,6 +181,7 @@ static void Unload(int index)
     stream->shown = STREAM_NO_FRAME;
     stream->queued = STREAM_NO_FRAME;
     sSpriteStreamStats.loadedMask &= ~(1 << index);
+    sSpriteStreamStats.classicMask &= ~(1 << index);
     sSpriteStreamStats.frame[index] = STREAM_NO_FRAME;
     sSpriteStreamStats.member[index] = 0;
 }
@@ -208,6 +223,134 @@ static u16 FindMember(const PokemonSpriteTemplate *template)
     return member;
 }
 
+static BOOL IsSubstituteDoll(const PokemonSpriteTemplate *template)
+{
+    return template->narcID == NARC_INDEX_POKETOOL__POKEGRA__PL_OTHERPOKE
+        && (template->character == SUBSTITUTE_BACK_NCGR || template->character == SUBSTITUTE_FRONT_NCGR);
+}
+
+// Takes what a loaded member would: the member, a texture copy and the heap spare
+static BOOL AllocMember(BattlerStream *stream, u32 memberSize)
+{
+    if (HeapExp_FndGetTotalFreeSize(HEAP_ID_BATTLE) < memberSize + STREAM_TEX_BYTES + STREAM_HEAP_SPARE) {
+        return FALSE;
+    }
+
+    stream->memberSize = memberSize;
+    stream->data = Heap_Alloc(HEAP_ID_BATTLE, memberSize);
+    stream->texture = Heap_Alloc(HEAP_ID_BATTLE, STREAM_TEX_BYTES);
+    return stream->data != NULL && stream->texture != NULL;
+}
+
+static void FinishLoad(int index, u16 member)
+{
+    BattlerStream *stream = &sStageStream.battlers[index];
+
+    stream->steps = (const u8 *)&stream->data->frameOffsets[stream->data->numFrames];
+    memset(stream->texture, 0, STREAM_TEX_BYTES);
+    stream->size = stream->memberSize + STREAM_TEX_BYTES;
+    stream->step = 0;
+    stream->left = stream->steps[1];
+    stream->rateLeft = 0;
+
+    sSpriteStreamStats.loads++;
+    sSpriteStreamStats.member[index] = member;
+    sSpriteStreamStats.streamBytes += stream->size;
+    sSpriteStreamStats.loadedMask |= 1 << index;
+    sSpriteStreamStats.heapFree = HeapExp_FndGetTotalFreeSize(HEAP_ID_BATTLE);
+
+    if (sSpriteStreamStats.heapFree < sSpriteStreamStats.heapFreeMin) {
+        sSpriteStreamStats.heapFreeMin = sSpriteStreamStats.heapFree;
+    }
+}
+
+// A still member from the template's classic frame A (Spinda's spots painted on), for the
+// templates the NARC has no stream for. The Substitute doll stays classic.
+static void LoadClassic(int index, const PokemonSpriteTemplate *template)
+{
+    BattlerStream *stream = &sStageStream.battlers[index];
+    NNSG2dCharacterData *charData;
+    MonStreamHeader *data;
+    void *ncgr;
+    const u8 *raw;
+    u8 *steps, *out;
+    int row, i;
+
+    if (IsSubstituteDoll(template)) {
+        return;
+    }
+
+    ncgr = NARC_AllocAndReadWholeMemberByIndexPair(template->narcID, template->character, HEAP_ID_BATTLE);
+
+    if (ncgr == NULL) {
+        sSpriteStreamStats.loadFailures++;
+        return;
+    }
+
+    if (!NNS_G2dGetUnpackedCharacterData(ncgr, &charData) || charData->szByte < NCGR_ROW_BYTES * MON_SPRITE_FRAME_HEIGHT) {
+        Heap_Free(ncgr);
+        sSpriteStreamStats.loadFailures++;
+        return;
+    }
+
+    if (!AllocMember(stream, CLASSIC_MEMBER)) {
+        Heap_Free(ncgr);
+        sSpriteStreamStats.loadFailures++;
+        Unload(index);
+        return;
+    }
+
+    raw = charData->pRawData;
+    PokemonSprite_Decrypt(charData->pRawData, template->narcID);
+
+    if (template->spindaSpots != 0) {
+        PokemonSprite_DrawSpindaSpots(charData->pRawData, template->personality, TRUE);
+    }
+
+    memset(stream->data, 0, CLASSIC_MEMBER);
+    data = stream->data;
+    data->numFrames = 1;
+    data->scale = MON_STREAM_SCALE_ONE;
+    data->numSteps = 1;
+    data->left = STREAM_CLASSIC_LEFT / 2;
+    data->width = CLASSIC_ROW_BYTES;
+    data->top = STREAM_CLASSIC_TOP;
+    data->height = MON_SPRITE_FRAME_HEIGHT;
+    data->frameOffsets[0] = CLASSIC_HEAD_BYTES;
+    steps = (u8 *)&data->frameOffsets[1];
+    steps[0] = 0;
+    steps[1] = 255;
+
+    out = (u8 *)data + CLASSIC_HEAD_BYTES;
+    *out++ = CLASSIC_LZ77_TYPE;
+    *out++ = CLASSIC_RAW_BYTES & 0xFF;
+    *out++ = (CLASSIC_RAW_BYTES >> 8) & 0xFF;
+    *out++ = (CLASSIC_RAW_BYTES >> 16) & 0xFF;
+
+    for (row = 0; row < MON_SPRITE_FRAME_HEIGHT; row++) {
+        for (i = 0; i < CLASSIC_ROW_BYTES; i++) {
+            int n = row * CLASSIC_ROW_BYTES + i;
+
+            if ((n & 7) == 0) {
+                *out++ = 0; // the next 8 bytes are literals
+            }
+
+            *out++ = raw[row * NCGR_ROW_BYTES + i];
+        }
+    }
+
+    Heap_Free(ncgr);
+
+    if (!MonStream_IsValid(stream->data, stream->memberSize)) {
+        sSpriteStreamStats.loadFailures++;
+        Unload(index);
+        return;
+    }
+
+    FinishLoad(index, 0);
+    sSpriteStreamStats.classicMask |= 1 << index;
+}
+
 // Loads the battler's whole stream member into memory. The classic frame shows until the
 // first frame decodes, which now happens on the next BeginFrame, not after a card read.
 static void Load(int index, const PokemonSpriteTemplate *template)
@@ -226,6 +369,7 @@ static void Load(int index, const PokemonSpriteTemplate *template)
     member = FindMember(template);
 
     if (member == 0 || member >= narc->numFiles) {
+        LoadClassic(index, template);
         return;
     }
 
@@ -244,15 +388,7 @@ static void Load(int index, const PokemonSpriteTemplate *template)
         return;
     }
 
-    if (HeapExp_FndGetTotalFreeSize(HEAP_ID_BATTLE) < stream->memberSize + STREAM_TEX_BYTES + STREAM_HEAP_SPARE) {
-        sSpriteStreamStats.loadFailures++;
-        return;
-    }
-
-    stream->data = Heap_Alloc(HEAP_ID_BATTLE, stream->memberSize);
-    stream->texture = Heap_Alloc(HEAP_ID_BATTLE, STREAM_TEX_BYTES);
-
-    if (stream->data == NULL || stream->texture == NULL) {
+    if (!AllocMember(stream, stream->memberSize)) {
         sSpriteStreamStats.loadFailures++;
         Unload(index);
         return;
@@ -268,22 +404,7 @@ static void Load(int index, const PokemonSpriteTemplate *template)
         return;
     }
 
-    stream->steps = (const u8 *)&stream->data->frameOffsets[head.numFrames];
-    memset(stream->texture, 0, STREAM_TEX_BYTES);
-    stream->size = stream->memberSize + STREAM_TEX_BYTES;
-    stream->step = 0;
-    stream->left = stream->steps[1];
-    stream->rateLeft = 0;
-
-    sSpriteStreamStats.loads++;
-    sSpriteStreamStats.member[index] = member;
-    sSpriteStreamStats.streamBytes += stream->size;
-    sSpriteStreamStats.loadedMask |= 1 << index;
-    sSpriteStreamStats.heapFree = HeapExp_FndGetTotalFreeSize(HEAP_ID_BATTLE);
-
-    if (sSpriteStreamStats.heapFree < sSpriteStreamStats.heapFreeMin) {
-        sSpriteStreamStats.heapFreeMin = sSpriteStreamStats.heapFree;
-    }
+    FinishLoad(index, member);
 
     if (OS_GetTick() - start > sSpriteStreamStats.loadTicksMax) {
         sSpriteStreamStats.loadTicksMax = OS_GetTick() - start;

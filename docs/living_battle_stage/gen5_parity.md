@@ -72,6 +72,12 @@ python3 tools/dazzling/test/parity_gen5/parity_gen5.py sheets --ref <battle.gif>
   (stat-change window, Harden shine, flashes) holds the stream's whole opaque pose, at one texel per pixel when it
   fits in 80x80 and coarser when it doesn't. It is drawn at the billboard's size about the billboard point of its
   centre.
+- **Billboards for every species** (`battle_stage_stream.c`): the form species stream B/W 2's own animated sprites
+  (`gen5_stream.py --forms`, sprite_stream.md "Forms"). A template with no stream at all (Spinda, ??? Arceus) gets a
+  still member made from its classic frame A (`LoadClassic`, Spinda's spots included), so it is still drawn on the
+  billboard, on the pad with its shadow and elevation, and never as a legacy 2D sprite. Only the Substitute doll
+  stays legacy (`Gen5IsSubstituteDoll`, by `SUBSTITUTE_BACK_NCGR` / `SUBSTITUTE_FRONT_NCGR`; it tested character 0,
+  which is Deoxys's back).
 
 ## Known differences
 

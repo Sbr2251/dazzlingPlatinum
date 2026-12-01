@@ -8,6 +8,7 @@ the species themselves.
 |---|---|
 | `gen5_species.py` | `res/pokemon/<species>/`: data.json (stats, types, abilities, learnsets, evolutions, Pokedex data and text in six languages), icon.png, footprint.png, meson.build, sprite_data.json and the `.png.key` files (from an analogous Sinnoh species), plus placeholder PNG/PAL files for `gen5_stream.py` to overwrite. Substitutions go to `gen5_species_report.json`. |
 | `gen5_stream.py` | the battle streams in `mon_stream.narc`, `{male,female}_{front,back}.png`, `normal.pal` and `shiny.pal` |
+| `gen5_mcss.py` | nothing: renders a B/W 2 multi-cell battle sprite from the pokebw2 decomp, for `gen5_stream.py`'s form streams (`--forms`) |
 | `gen5_cries.py` | the cries: an SDAT bank and wave archive per species, at the species ID |
 | `dex_numbers.json` | the national dex number of each species after Arceus (the PokeAPI/B/W art key) |
 
