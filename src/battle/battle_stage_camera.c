@@ -952,24 +952,28 @@ static void ParticleProjectionHook(MtxFx44 *projection)
     fx32 s, tx, ty;
     int r;
 
-    // Gen 5: the legacy DS positions go to the Gen 5 billboards (battle_gen5_cam.c), a
-    // per-axis map in clip space, x' = sx * x + tx * w (and y)
+    // Gen 5: the legacy DS positions go to the Gen 5 billboards (battle_gen5_cam.c), a 2x3
+    // map in clip space: x' = a x + b y + tx w, y' = c x + d y + ty w
     if (SIM_Battle3D_Gen5Enabled()) {
-        float remap[4];
-        fx32 sx, sy;
+        float remap[6];
+        fx32 a, b, c, d;
 
         if (!BattleGen5Cam_GetLegacyRemap(remap)) {
             return;
         }
 
-        sx = (fx32)(remap[0] * FX32_ONE);
-        tx = (fx32)(remap[1] * FX32_ONE);
-        sy = (fx32)(remap[2] * FX32_ONE);
-        ty = (fx32)(remap[3] * FX32_ONE);
+        a = (fx32)(remap[0] * FX32_ONE);
+        b = (fx32)(remap[1] * FX32_ONE);
+        tx = (fx32)(remap[2] * FX32_ONE);
+        c = (fx32)(remap[3] * FX32_ONE);
+        d = (fx32)(remap[4] * FX32_ONE);
+        ty = (fx32)(remap[5] * FX32_ONE);
 
         for (r = 0; r < 4; r++) {
-            projection->m[r][0] = FX_Mul(projection->m[r][0], sx) + FX_Mul(projection->m[r][3], tx);
-            projection->m[r][1] = FX_Mul(projection->m[r][1], sy) + FX_Mul(projection->m[r][3], ty);
+            fx32 x = projection->m[r][0], y = projection->m[r][1], w = projection->m[r][3];
+
+            projection->m[r][0] = FX_Mul(x, a) + FX_Mul(y, b) + FX_Mul(w, tx);
+            projection->m[r][1] = FX_Mul(x, c) + FX_Mul(y, d) + FX_Mul(w, ty);
         }
         return;
     }

@@ -2640,9 +2640,10 @@ static void BattleAnimScriptCmd_AddPokemonSprite(BattleAnimSystem *system)
     charData = system->context->pokemonSpriteData[battler]->tiles;
     int battlerForm = system->context->battlerForms[battler];
 
-    // A streamed battler: the copy takes the pose on screen rather than frame A
+    // A streamed battler: the copy takes the pose on screen rather than frame A (a Gen 5
+    // billboard's whole pose, BattleStage_DrawAnimSpriteManager places it)
     if (BattleAnimSystem_IsContest(system) == FALSE) {
-        BattleStage_GetStreamFrameTiles(battler, charData);
+        BattleStage_GetStreamCopyTiles(battler, charData);
     }
 
     PokemonSprite *battlerSprite = BattleAnimSystem_GetBattlerSprite(system, battler);

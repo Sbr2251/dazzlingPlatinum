@@ -93,6 +93,12 @@ BOOL BattleStage_IsSpriteStreamed(int battler);
 // order of CharacterSprite_LoadPokemonSprite, so the copy keeps the pose instead of snapping
 // to frame A. FALSE, and tiles untouched, when the battler isn't streamed.
 BOOL BattleStage_GetStreamFrameTiles(int battler, u8 *tiles);
+// The same for a battle animation's OAM copy of a Gen 5 billboard (singles): the 80x80 copy holds
+// the whole pose (the stream's opaque bounds, at one texel per pixel when it fits, coarser when
+// it doesn't) rather than the classic window, which crops big back sprites and tall foes. The
+// region goes to BattleGen5Cam_SetCopyFrame for the copy's placement. Otherwise as
+// BattleStage_GetStreamFrameTiles.
+BOOL BattleStage_GetStreamCopyTiles(int battler, u8 *tiles);
 
 // The stat change effects (Func_StatChangeUp/Down/Heal/Metal; compat.md, "Stat changes"). The
 // 2D effect shows its pattern (BG2) inside an OBJ window cut by a static copy of the mon at its
@@ -185,6 +191,7 @@ void BattleStage_CritKick(int battler, BOOL critical);
 // The fainting sequence of a battler started
 void BattleStage_FaintKick(int battler);
 void BattleStage_NotifyGen5Attack(int attacker, int defender, u16 move);
+void BattleStage_NotifyGen5SubAnim(int battler);
 void BattleStage_NotifyGen5Hit(int battler);
 void BattleStage_NotifyGen5Faint(int battler);
 BOOL BattleStage_IsBattlerGen5Sprite(BattleSystem *battleSys, int battler);

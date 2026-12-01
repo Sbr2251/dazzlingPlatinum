@@ -454,7 +454,7 @@ void BattleStage_DrawAnimSpriteManager(SpriteManager *manager, ManagedSprite *co
     for (i = 0; i < count && numSaved < (int)NELEMS(saved); i++) {
         BattleGen5CopyMap map;
         Sprite *sprite;
-        float kx, ky, lx, ly;
+        float kx, ky, px, py;
 
         if (copies[i] == NULL || copies[i]->sprite == NULL || copyBattlers[i] < 0
             || !SIM_Battle3D_Gen5Enabled() || !BattleGen5Cam_GetCopyMap(copyBattlers[i], &map)) {
@@ -469,10 +469,12 @@ void BattleStage_DrawAnimSpriteManager(SpriteManager *manager, ManagedSprite *co
         saved[numSaved].affineOverwriteMode = sprite->affineOverwriteMode;
         numSaved++;
 
+        // The copy's pixels at the billboard's size; its movement at the billboard's size of a
+        // legacy pixel
         kx = map.scaleX > ANIM_COPY_MAX_SCALE ? ANIM_COPY_MAX_SCALE : map.scaleX;
         ky = map.scaleY > ANIM_COPY_MAX_SCALE ? ANIM_COPY_MAX_SCALE : map.scaleY;
-        lx = (float)sprite->position.x / FX32_ONE;
-        ly = (float)sprite->position.y / FX32_ONE;
+        px = map.x + map.moveX * ((float)sprite->position.x / FX32_ONE - copyAnchors[i][0]);
+        py = map.y + map.moveY * ((float)sprite->position.y / FX32_ONE - copyAnchors[i][1]);
 
         if (sprite->affineOverwriteMode == NNS_G2D_RND_AFFINE_OVERWRITE_NONE) {
             sprite->affineOverwriteMode = NNS_G2D_RND_AFFINE_OVERWRITE_DOUBLE;
@@ -484,14 +486,14 @@ void BattleStage_DrawAnimSpriteManager(SpriteManager *manager, ManagedSprite *co
             sprite->affineScale.z = FX32_ONE;
         } else {
             // Its own pivot and scale stay; the whole sprite scales about its position
-            lx += (kx - 1.0f) * (float)sprite->affineTranslation.x / FX32_ONE / kx;
-            ly += (ky - 1.0f) * (float)sprite->affineTranslation.y / FX32_ONE / ky;
+            px += (kx - 1.0f) * (float)sprite->affineTranslation.x / FX32_ONE;
+            py += (ky - 1.0f) * (float)sprite->affineTranslation.y / FX32_ONE;
             sprite->affineScale.x = (fx32)(kx * sprite->affineScale.x);
             sprite->affineScale.y = (fx32)(ky * sprite->affineScale.y);
         }
 
-        sprite->position.x = (fx32)((map.x + kx * (lx - copyAnchors[i][0])) * FX32_ONE);
-        sprite->position.y = (fx32)((map.y + ky * (ly - copyAnchors[i][1])) * FX32_ONE);
+        sprite->position.x = (fx32)(px * FX32_ONE);
+        sprite->position.y = (fx32)(py * FX32_ONE);
     }
 
     SpriteSystem_DrawSprites(manager);
@@ -553,6 +555,90 @@ BOOL BattleStage_GetStreamFrameTiles(int battler, u8 *tiles)
         }
     }
 
+    return TRUE;
+}
+
+BOOL BattleStage_GetStreamCopyTiles(int battler, u8 *tiles)
+{
+    static const u8 regions[][4] = { { 0, 0, 8, 8 }, { 8, 0, 2, 4 }, { 8, 4, 2, 4 }, { 0, 8, 4, 2 }, { 4, 8, 4, 2 }, { 8, 8, 2, 2 } };
+    BattleGen5CopyMap map;
+    const u8 *frame;
+    int i, tx, ty, row, x, u, v;
+    int minU = STREAM_CANVAS_WIDTH, maxU = -1, minV = STREAM_CANVAS_HEIGHT, maxV = -1;
+    float step, centreU, centreV;
+
+    if (tiles == NULL || battler < 0 || battler >= SIM_BATTLE3D_MAX_BATTLERS || !SIM_Battle3D_Gen5Enabled()
+        || !BattleStage_IsBattlerGen5Sprite(NULL, battler) || !BattleGen5Cam_GetCopyMap(battler, &map)) {
+        if (battler >= 0 && battler < SIM_BATTLE3D_MAX_BATTLERS) {
+            BattleGen5Cam_SetCopyFrame(battler, 0.0f, 0.0f, 0.0f);
+        }
+        return BattleStage_GetStreamFrameTiles(battler, tiles);
+    }
+
+    frame = BattleStageStream_GetFrame(battler);
+
+    if (frame != NULL) {
+        for (v = 0; v < STREAM_CANVAS_HEIGHT; v++) {
+            const u8 *src = frame + v * (STREAM_CANVAS_WIDTH / 2);
+
+            for (u = 0; u < STREAM_CANVAS_WIDTH; u++) {
+                if ((src[u / 2] >> ((u & 1) * 4)) & 0xF) {
+                    minU = u < minU ? u : minU;
+                    maxU = u > maxU ? u : maxU;
+                    minV = v < minV ? v : minV;
+                    maxV = v > maxV ? v : maxV;
+                }
+            }
+        }
+    }
+
+    if (maxU < 0) {
+        BattleGen5Cam_SetCopyFrame(battler, 0.0f, 0.0f, 0.0f);
+        return BattleStage_GetStreamFrameTiles(battler, tiles);
+    }
+
+    // One canvas texel per copy pixel unless the pose is wider or taller than the copy
+    step = 1.0f;
+    if ((float)(maxU - minU + 1) / 80.0f > step) {
+        step = (float)(maxU - minU + 1) / 80.0f;
+    }
+    if ((float)(maxV - minV + 1) / 80.0f > step) {
+        step = (float)(maxV - minV + 1) / 80.0f;
+    }
+    centreU = (float)(minU + maxU + 1) * 0.5f;
+    centreV = (float)(minV + maxV + 1) * 0.5f;
+    // Whole texels at 1:1, so the copy's pixels sit on the billboard's
+    if (step == 1.0f) {
+        centreU = (float)(int)(centreU + 0.5f);
+        centreV = (float)(int)(centreV + 0.5f);
+    }
+
+    for (i = 0; i < NELEMS(regions); i++) {
+        for (ty = regions[i][1]; ty < regions[i][1] + regions[i][3]; ty++) {
+            for (tx = regions[i][0]; tx < regions[i][0] + regions[i][2]; tx++) {
+                for (row = 0; row < 8; row++) {
+                    v = (int)floorf(centreV + ((float)(ty * 8 + row) + 0.5f - 40.0f) * step);
+                    memset(tiles, 0, 4);
+
+                    if (v >= 0 && v < STREAM_CANVAS_HEIGHT) {
+                        const u8 *src = frame + v * (STREAM_CANVAS_WIDTH / 2);
+
+                        for (x = 0; x < 8; x++) {
+                            u = (int)floorf(centreU + ((float)(tx * 8 + x) + 0.5f - 40.0f) * step);
+
+                            if (u >= 0 && u < STREAM_CANVAS_WIDTH) {
+                                tiles[x / 2] |= ((src[u / 2] >> ((u & 1) * 4)) & 0xF) << ((x & 1) * 4);
+                            }
+                        }
+                    }
+
+                    tiles += 4;
+                }
+            }
+        }
+    }
+
+    BattleGen5Cam_SetCopyFrame(battler, centreU, centreV, step);
     return TRUE;
 }
 

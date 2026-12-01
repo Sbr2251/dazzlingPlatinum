@@ -45,10 +45,36 @@ python3 tools/dazzling/test/parity_gen5/parity_gen5.py sheets --ref <battle.gif>
     (owner decision 2026-11-30).
   - Healthboxes, tray and strip hide during move animations and return when the camera is home.
 
+## Move camera and legacy move effects (singles)
+
+- **Camera** (`BattleGen5Cam_NotifyAttack`): the player's physical or special move on the foe cuts to the target
+  close-up (G18). Status moves and moves centred on the user or the field (range all-adjacent, user, user side,
+  field, opponent side) stay at the resting view with the resting zoom (owner request 2026-11-30). So do secondary
+  animations (stat changes, status conditions) at home. The foe's damaging moves stay home at zoom 1, as in the GIF.
+- **Particles** (`UpdateLegacyRemap`, applied by the particle projection hook in `battle_stage_camera.c`): a 2x3
+  map from legacy DS clip space to this frame's projection, with no stretch.
+  - Close-up: a uniform scale about the target, at its billboard scale.
+  - Status or secondary effect at home: a uniform scale about the anchor battler (the user, or the secondary
+    animation's battler), exact at its particle position, at its billboard scale, with no rotation.
+  - Anything else at home: the similarity through both battlers' particle positions. It is exact at both and
+    rotated about 20 degrees, because the Gen 5 pads lie on a steeper line than the DS ones.
+- **Battler movement** (`ApplyLegacyOffsets`): during move animations, the legacy sprite's offset from its resting
+  place (Func_MoveBattler lunges, recoils, shakes, dodges) moves the billboard by the same number of its own frame
+  pixels, along the camera's right and the billboard's up.
+- **OAM copies** (`BattleStage_GetStreamCopyTiles`, `BattleStage_DrawAnimSpriteManager`): a copy of a battler
+  (stat-change window, Harden shine, flashes) holds the stream's whole opaque pose, at one texel per pixel when it
+  fits in 80x80 and coarser when it doesn't. It is drawn at the billboard's size about the billboard point of its
+  centre.
+
 ## Known differences
 
 - The player throw starts only after "Go! X!" has printed. At slow text speeds that is later than the GIF.
 - The party tray and the challenge text come in ~10 GIF frames early (`WaitTime 96` in `subscript_start_encounter.s`).
 - Move effects start while the camera is still easing onto the target. Some legacy move animations briefly draw a 2D
   copy of the defender.
+- The player's own lunge (Tackle and other contact moves) happens off-screen, because the target close-up leaves the
+  attacker behind the camera. The foe's lunges, and both sides' shakes and recoils at home, show.
+- An OAM copy is a snapshot of the pose when the effect starts, while the billboard keeps animating. Copies drawn
+  at more than 2x clamp to 2x (OAM double-size boxes), so a copy can be a little smaller than a very large billboard.
+- The effect remap is singles only. Doubles keep the legacy positions.
 - The materialize height is a constant per side, not taken from the sprite bounds.
