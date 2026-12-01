@@ -7526,7 +7526,7 @@ static void BattleDisplay_PlayMoveAnimation(BattleSystem *battleSys, BattlerData
     // fx_particles hook: signature-move tuning for this move's particles.
     if (animation->animMode == 0) {
         FxParticles_SetMove(animation->move);
-        BattleStage_NotifyGen5Attack(animation->attacker, animation->defender, animation->move);
+        BattleStage_NotifyGen5Attack(animation->attacker, animation->defender, animation->move, animation->effectChance);
     } else {
         BattleStage_NotifyGen5SubAnim(animation->attacker);
     }

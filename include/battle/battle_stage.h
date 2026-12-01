@@ -190,7 +190,7 @@ void BattleStage_EndIdleCamera(void);
 void BattleStage_CritKick(int battler, BOOL critical);
 // The fainting sequence of a battler started
 void BattleStage_FaintKick(int battler);
-void BattleStage_NotifyGen5Attack(int attacker, int defender, u16 move);
+void BattleStage_NotifyGen5Attack(int attacker, int defender, u16 move, int effectChance);
 void BattleStage_NotifyGen5SubAnim(int battler);
 void BattleStage_NotifyGen5Hit(int battler);
 void BattleStage_NotifyGen5Faint(int battler);
@@ -232,6 +232,12 @@ BOOL BattleStage_TintCopyPalette(PaletteData *paletteData, enum PaletteBufferID 
 // BG2 holds a mon copy (compat.md, F1) or a water picture (moves.md, D) lifted above the 3D
 // layer; counted per drawn frame
 void BattleStage_SetBg2Lifted(BOOL lifted);
+// Gen 5: TRUE while a move's own backdrop has faded the arena out and the battlers stay on their
+// billboards (the legacy 2D battlers stay hidden)
+BOOL BattleStage_IsGen5SceneKept(void);
+// Gen 5: the battler whose legacy BG2 picture (LoadPokemonSpriteIntoBg) is hidden; its billboard
+// stays shown in its place. -1 for none.
+void BattleStage_SetGen5PictureStandIn(int battler);
 // A dark hole in the arena ground under a battler, for Dig (moves.md, D). It opens and closes
 // over a few drawn frames; nothing is drawn while it is shut. ClearGroundHoles shuts every
 // hole at once, as at the end of a script.

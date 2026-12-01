@@ -37,6 +37,7 @@
 #include "narc.h"
 #include "palette.h"
 #include "particle_system.h"
+#include "port/sim_battle3d.h"
 #include "pltt_transfer.h"
 #include "pokemon.h"
 #include "pokemon_sprite.h"
@@ -181,6 +182,9 @@ static void BattleAnimScriptCmd_JumpIfEqual(BattleAnimSystem *system);
 // The battle anim system whose OAM copies of battlers BattleAnimSystem_DrawPokemonSprites draws
 // on the Gen 5 billboards (BattleStage_DrawAnimSpriteManager), and each copy's battler
 static BattleAnimSystem *sCopySystem;
+// Gen 5: a background restore (RestoreBg) has put the normal battle background back on BG3,
+// so the arena comes back for the rest of its fade (BattleAnimSystem_UpdateStageSuppress)
+static BOOL sBgRestoreShowsBase;
 static s8 sCopyBattlers[BATTLE_ANIM_SCRIPT_MAX_POKEMON_SPRITES];
 static s16 sCopyAnchors[BATTLE_ANIM_SCRIPT_MAX_POKEMON_SPRITES][2]; // where each copy was made: over its battler
 
@@ -692,6 +696,14 @@ static void BattleAnimSystem_UpdateStageSuppress(BattleAnimSystem *system)
         }
     }
 
+    // Gen 5: the battlers stay through the switch and only the arena fades (BattleStage_IsGen5SceneKept),
+    // so it comes back as soon as a restore has put the normal background back on BG3 (its bgAnim
+    // lingers to the end of the script), instead of the legacy backdrop's 2D platforms showing
+    // under the billboards for the rest of the move
+    if (sBgRestoreShowsBase && SIM_Battle3D_Gen5Enabled()) {
+        bgSwitch = FALSE;
+    }
+
     // F6: reasons that start while the move (or its background restore) runs fade the arena
     BattleStage_SetInMoveAnim(system->moveActive == TRUE || system->bgSwitchState != BATTLE_BG_SWITCH_STATE_NONE);
     BOOL bg2Effect = system->moveActive == TRUE && BattleAnimSystem_IsBaseBgUnderStage(system);
@@ -960,6 +972,7 @@ BOOL BattleAnimSystem_Delete(BattleAnimSystem *system)
     if (BattleAnimSystem_IsContest(system) == FALSE) {
         BattleStage_ClearGroundHoles();
         BattleStage_Suppress(BATTLE_STAGE_SUPPRESS_BG_SWITCH | BATTLE_STAGE_SUPPRESS_BG2_EFFECT | BATTLE_STAGE_SUPPRESS_WINDOW, FALSE);
+        BattleStage_SetGen5PictureStandIn(-1);
         BattleStage_ClearCurtain();
         BattleStage_EndStatEffect();
         BattleStage_SetMoveAnimActive(FALSE);
@@ -1107,6 +1120,7 @@ BOOL BattleAnimSystem_StartMove(BattleAnimSystem *system, MoveAnimation *moveAni
 
     system->bgAnim = NULL;
     system->stageBgDirty = FALSE;
+    sBgRestoreShowsBase = FALSE;
     BattleAnimUtil_ResetBg3LineScrolls();
     sStageBackdropShakeGain = moveID == MOVE_EARTHQUAKE || moveID == MOVE_MAGNITUDE || moveID == MOVE_FISSURE ? 2 : 1;
     system->executeAnimScriptFunc = BattleAnimScript_Execute;
@@ -1843,6 +1857,7 @@ static void BattleAnimScriptCmd_End(BattleAnimSystem *system)
         BattleStage_ClearCurtain();
         // A stat change drawn on the stage sprite, should its task outlive the script
         BattleStage_EndStatEffect();
+        BattleStage_SetGen5PictureStandIn(-1);
     } else {
         ov17_022413D8();
     }
@@ -2528,6 +2543,14 @@ static void BattleAnimScriptCmd_LoadPokemonSpriteIntoBg(BattleAnimSystem *system
     Bg_SetOffset(system->bgConfig, BATTLE_BG_BASE, BG_OFFSET_UPDATE_SET_X, -(x - (MON_SPRITE_FRAME_WIDTH / 2)));
     Bg_SetOffset(system->bgConfig, BATTLE_BG_BASE, BG_OFFSET_UPDATE_SET_Y, -(y - (MON_SPRITE_FRAME_HEIGHT / 2)));
 
+    // Gen 5: the picture would sit at the battler's DS place, away from its billboard. It stays
+    // hidden and the billboard stands in for it, shown even while the effect hides the sprite.
+    if (BattleAnimSystem_IsContest(system) == FALSE && BattleStage_IsBattlerGen5Sprite(NULL, battler)) {
+        BattleStage_SetGen5PictureStandIn(battler);
+        Bg_SetPriority(BATTLE_BG_BASE, BattleAnimSystem_GetPokemonSpritePriority(system));
+        return;
+    }
+
     Bg_ToggleLayer(BATTLE_BG_BASE, TRUE);
     Bg_SetPriority(BATTLE_BG_BASE, BattleAnimSystem_GetPokemonSpritePriority(system));
 
@@ -2546,6 +2569,7 @@ static void BattleAnimScriptCmd_RemovePokemonSpriteFromBg(BattleAnimSystem *syst
     MI_CpuFill8(bgTiles, 0, 10 * 10 * 2 * TILE_SIZE_4BPP);
 
     BattleAnimSystem_CancelTrackingTask(system, BATTLE_ANIM_TRACKING_TASK_BG);
+    BattleStage_SetGen5PictureStandIn(-1);
 
     // F1: the copy is gone. Its tilemap is cleared too, as End would, so the blank tiles
     // don't count as a BG2 effect under the arena once BG2 is back in its place
@@ -3072,6 +3096,7 @@ static BattleBgSwitch *BattleAnimSystem_CreateBgSwitch(BattleAnimSystem *system)
     }
 
     memset(bgSwitch, 0, sizeof(BattleBgSwitch));
+    sBgRestoreShowsBase = FALSE;
 
     bgSwitch->unread_00 = 0;
     bgSwitch->state = 0;
@@ -3382,6 +3407,7 @@ static BOOL BattleBgRestore_Fade(SysTask *task, BattleBgSwitch *bgSwitch)
 
         Graphics_LoadTilemapToBgLayer(bgSwitch->battleAnimSystem->battleBgRefs.narcID, bgSwitch->battleAnimSystem->battleBgRefs.tilemapNarcMemberIdx, bgSwitch->battleAnimSystem->bgConfig, BG_LAYER_MAIN_3, 0, 0, TRUE, bgSwitch->battleAnimSystem->heapID);
         Bg_ToggleLayer(BATTLE_BG_EFFECT, TRUE);
+        sBgRestoreShowsBase = TRUE;
 
         bgSwitch->state++;
 

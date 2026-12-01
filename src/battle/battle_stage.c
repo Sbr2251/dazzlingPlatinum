@@ -69,6 +69,8 @@ extern void BattleStageCamera_GetBdspDeltas(float *yawDeg, float *pitchDeg, floa
 #define STAGE_FADE_BLEND_HOLD 2
 // Reasons that always hide at once: a screen that owns VRAM
 #define STAGE_SUPPRESS_INSTANT BATTLE_STAGE_SUPPRESS_MENU
+// Gen 5: a move's own backdrop takes the arena's place (BattleStage_IsGen5SceneKept)
+#define STAGE_SUPPRESS_GEN5_BACKDROP (BATTLE_STAGE_SUPPRESS_BG_SWITCH | BATTLE_STAGE_SUPPRESS_BG2_EFFECT | BATTLE_STAGE_SUPPRESS_WINDOW)
 // BattleStage_SetCurtain: the bars lie in front of the arena and the shadows (0.977) and
 // behind the sprites (0.625 at most); their own polygon ID, clear of the shadows' 62
 #define STAGE_CURTAIN_DEPTH       FX16_CONST(0.95)
@@ -204,6 +206,7 @@ static BOOL sGen5SlotReady[SIM_BATTLE3D_MAX_BATTLERS];
 static ManagedSprite *sGen5HiddenTrainerSpr[SIM_BATTLE3D_MAX_BATTLERS];
 static ManagedSprite *sGen5HiddenBallSpr[SIM_BATTLE3D_MAX_BATTLERS];
 static s8 sGen5MonAltitude[SIM_BATTLE3D_MAX_BATTLERS]; // BattleStage_SetMonAltitude
+static s8 sGen5PictureStandIn = -1; // BattleStage_SetGen5PictureStandIn
 
 static BOOL Gen5ReadSafeNclr16(u16 narcId, u16 fileIdx, enum HeapID heapID, u16 outPal[16])
 {
@@ -257,12 +260,13 @@ static void Gen5ResetCaches(void)
         BattleGen5Cam_SetElevation(i, 0);
         SIM_Battle3D_SubmitGen5Sprite(i, NULL, 0, 0, 0, 1.0f);
     }
+    sGen5PictureStandIn = -1;
     SIM_Battle3D_ResetGen5Sprites();
 }
 
-void BattleStage_NotifyGen5Attack(int attacker, int defender, u16 move)
+void BattleStage_NotifyGen5Attack(int attacker, int defender, u16 move, int effectChance)
 {
-    BattleGen5Cam_NotifyAttack(attacker, defender, move);
+    BattleGen5Cam_NotifyAttack(attacker, defender, move, effectChance);
 }
 
 void BattleStage_NotifyGen5SubAnim(int battler)
@@ -432,9 +436,33 @@ void BattleStage_Free(void)
     FogOff();
 }
 
+// Gen 5: a move that puts its own backdrop where the arena is (a switched or scrolled BG3
+// picture, a BG2 effect, a window on the backdrop) fades only the arena and its shadows, so the
+// picture shows behind the battlers as on the DS. The battlers stay on their billboards and the
+// camera keeps driving, so the move's effects stay remapped onto them (the legacy 2D battlers
+// at their DS places would otherwise take over for the move).
+static BOOL Gen5KeepsBattlers(void)
+{
+    return SIM_Battle3D_Gen5Enabled() && sBattleStage.battleSys != NULL && sBattleStage.arena != NULL
+        && sBattleStage.enabled && (sBattleStage.suppressed & ~STAGE_SUPPRESS_GEN5_BACKDROP) == 0;
+}
+
+BOOL BattleStage_IsGen5SceneKept(void)
+{
+    return Gen5KeepsBattlers() && !BattleStage_IsVisible();
+}
+
+// Gen 5: a legacy 2D picture of a battler on BG2 (LoadPokemonSpriteIntoBg) can't be drawn at the
+// billboard, so it stays hidden and the battler's billboard stands in for it, shown even while
+// the animation hides the battler's sprite behind the picture. -1 for none.
+void BattleStage_SetGen5PictureStandIn(int battler)
+{
+    sGen5PictureStandIn = (battler >= 0 && battler < SIM_BATTLE3D_MAX_BATTLERS) ? (s8)battler : -1;
+}
+
 void BattleStage_Draw(void)
 {
-    BOOL visible;
+    BOOL visible, gen5Kept;
     const MtxFx43 *view;
     const MtxFx44 *projection;
 
@@ -451,6 +479,7 @@ void BattleStage_Draw(void)
 
     UpdateFade();
     visible = BattleStage_IsVisible();
+    gen5Kept = Gen5KeepsBattlers();
 
     // Home draws with the arena's own matrices, exactly as before the camera
     BattleStageCamera_Advance(visible, sBattleStage.debugView);
@@ -467,7 +496,7 @@ void BattleStage_Draw(void)
     UpdatePlatforms(visible);
 
     if (SIM_Battle3D_IsEnabled()) {
-        if (visible && sBattleStage.fadePos > 0) {
+        if ((visible && sBattleStage.fadePos > 0) || gen5Kept) {
             int alpha = STAGE_ALPHA_MAX * sBattleStage.fadePos / STAGE_FADE_STEPS;
 
             SubmitBdspFrame();
@@ -501,7 +530,7 @@ void BattleStage_Draw(void)
         }
     }
 
-    UpdateFadeBlend(visible && sBattleStage.fadePos < STAGE_FADE_STEPS);
+    UpdateFadeBlend((visible || gen5Kept) && sBattleStage.fadePos < STAGE_FADE_STEPS);
     sBattleStage.wasVisible = visible;
 }
 
@@ -1849,6 +1878,7 @@ static void SubmitBdspFrame(void)
     StageArena *arena = sBattleStage.arena;
     SIM_Battle3DFrame frame;
     float alpha;
+    float stageHide = 0.0f;
     float timeSec;
     float yawDeg = 0.0f;
     float pitchDeg = 0.0f;
@@ -1876,12 +1906,17 @@ static void SubmitBdspFrame(void)
     }
 
     alpha = (float)sBattleStage.fadePos / (float)STAGE_FADE_STEPS;
+    if (alpha > 1.0f) {
+        alpha = 1.0f;
+    }
+    if (Gen5KeepsBattlers()) {
+        // Only the arena fades (Gen5KeepsBattlers)
+        stageHide = 1.0f - (alpha > 0.0f ? alpha : 0.0f);
+        alpha = 1.0f;
+    }
     if (alpha <= 0.0f) {
         SIM_Battle3D_Reset();
         return;
-    }
-    if (alpha > 1.0f) {
-        alpha = 1.0f;
     }
 
     memset(&frame, 0, sizeof(frame));
@@ -1899,6 +1934,7 @@ static void SubmitBdspFrame(void)
     frame.timeOfDay = BdspTimeOfDay(battleSys);
     frame.weather = BdspWeather(battleSys);
     frame.alpha = alpha;
+    frame.stageHide = stageHide;
     frame.timeSec = timeSec;
     frame.brightness = (float)br / 16.0f;
 
@@ -2117,7 +2153,9 @@ static void SubmitBdspFrame(void)
                     BattleGen5Cam_SetLegacyOffset(i, 0, 0);
                 }
             }
-            if (spr->active && (!tr->hide || blinkHidden) && !tr->hide2 && tr->alpha > 0) {
+            // Gen 5: a battler whose BG2 picture is hidden stays on its billboard (SetGen5PictureStandIn)
+            BOOL standIn = (SIM_Battle3D_Gen5Enabled() && i == sGen5PictureStandIn) ? TRUE : FALSE;
+            if (spr->active && (!tr->hide || blinkHidden || standIn) && !tr->hide2 && tr->alpha > 0) {
                 int dxPx = (tr->xCenter + tr->xOffset) - homeX;
                 int sc = tr->scaleX < 0 ? -tr->scaleX : tr->scaleX;
                 float elev = spr->shadow.height > 0 ? (float)spr->shadow.height * 0.04f : 0.0f;

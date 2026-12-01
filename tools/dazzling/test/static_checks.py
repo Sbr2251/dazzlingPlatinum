@@ -392,7 +392,19 @@ def check_playfanfare_sfx(root):
     return errs
 
 
+def check_gen5_move_cam(root):
+    """include/battle/battle_gen5_move_cam_table.h is generated from res/moves/*/anim.s by
+    tools/battle_stage/gen5_move_cam.py: flag it when a move animation changed without a rerun."""
+    import subprocess
+    tool = os.path.join(root, "tools", "battle_stage", "gen5_move_cam.py")
+    if not os.path.exists(tool):
+        return []
+    r = subprocess.run([sys.executable, tool, "--check"], capture_output=True, text=True)
+    return [f"gen5_move_cam: {line}" for line in (r.stdout + r.stderr).splitlines() if line.strip()] if r.returncode else []
+
+
 CHECKS = {
+    "gen5_move_cam": check_gen5_move_cam,
     "script_targets": check_script_targets,
     "text_labels": check_text_labels,
     "event_scripts": check_event_scripts,
