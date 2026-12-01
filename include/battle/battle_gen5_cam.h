@@ -92,7 +92,10 @@ typedef struct BattleGen5CamDebug {
     BOOL homing;
     BOOL menuOpen;
     BOOL moveCamOnTarget;
-    float restZoom;
+    float restZoom; // the resting zoom applied this frame (1 = the battle.gif framing)
+    float restBlend; // 0 = the shot as posed, 1 = the adaptive resting framing fully applied
+    float restFit[4]; // the fitted resting pose: zoom, target shift right / up (world units), yaw (degrees)
+    float restFitCost;
     float eye[3];
     float tgt[3];
     float fov;
