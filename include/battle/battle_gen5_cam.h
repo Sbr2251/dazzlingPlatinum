@@ -6,6 +6,7 @@
 
 void BattleGen5Cam_Reset(void);
 void BattleGen5Cam_NotifyAttack(int attacker, int defender, int moveId);
+void BattleGen5Cam_NotifySubAnim(int battler);
 void BattleGen5Cam_NotifyHit(int battler);
 void BattleGen5Cam_NotifyFaint(int battler);
 void BattleGen5Cam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame, int playerGender, int enemyTrainerClass);
@@ -47,10 +48,15 @@ void BattleGen5Cam_SetBlinkHidden(int battler, BOOL hidden);
 
 // Legacy 2D move effects on the Gen 5 billboards. The stage reports each battler's billboard
 // geometry (the renderer's footRow and spriteScale) and its species y offset; GetLegacyRemap
-// gives this frame's per-axis NDC map (sx, tx, sy, ty: ndc' = s * ndc + t) from the legacy DS
-// positions to the Gen 5 projection, or FALSE (doubles, not driving) for no remap.
+// gives this frame's NDC map from the legacy DS positions to the Gen 5 projection, a 2x3
+// matrix (a, b, tx, c, d, ty: x' = a x + b y + tx, y' = c x + d y + ty), or FALSE (doubles,
+// not driving) for no remap. With both battlers in view it is a similarity (no stretch).
 void BattleGen5Cam_SetSpriteRef(int battler, int footRow, float spriteScale, int yOffset);
-BOOL BattleGen5Cam_GetLegacyRemap(float out[4]);
+BOOL BattleGen5Cam_GetLegacyRemap(float out[6]);
+
+// The legacy sprite's offset from its resting place (DS pixels), reported every frame: during
+// move animations it moves the battler's billboard by as much (lunges, recoils, shakes, dodges).
+void BattleGen5Cam_SetLegacyOffset(int battler, int dx, int dy);
 
 // Flying / floating species hover (Platinum's per-species sprite altitude, PokemonSprite
 // MON_SPRITE_SHADOW_HEIGHT): the stage reports each battler's altitude in sprite pixels and
@@ -59,13 +65,17 @@ void BattleGen5Cam_SetElevation(int battler, int heightPx);
 float BattleGen5Cam_GetElevation(int battler);
 
 // A battle animation's OAM copy of a battler on its billboard: a copy made at legacy screen
-// pixel A over the battler's sprite, now at L, draws at (x, y) + scale * (L - A), in main-screen
-// 2D pixels (the wide 2D canvas when it is on), scaled by (scaleX, scaleY). Singles only.
+// pixel A over the battler's sprite, now at L, has its centre at (x, y) + move * (L - A), in
+// main-screen 2D pixels (the wide 2D canvas when it is on), its pixels drawn scale (scaleX,
+// scaleY) 2D pixels each. Singles only. SetCopyFrame reports the stream region the copy holds
+// (BattleStage_GetStreamCopyTiles): its centre in canvas texels and canvas texels per pixel.
 typedef struct BattleGen5CopyMap {
     BOOL valid;
-    float x, y; // where the copy's frame centre goes
-    float scaleX, scaleY;
+    float x, y; // where the copy's centre goes
+    float scaleX, scaleY; // 2D pixels per copy pixel
+    float moveX, moveY; // 2D pixels per legacy pixel of movement
 } BattleGen5CopyMap;
 BOOL BattleGen5Cam_GetCopyMap(int battler, BattleGen5CopyMap *out);
+void BattleGen5Cam_SetCopyFrame(int battler, float centreU, float centreV, float step);
 
 #endif // POKEPLATINUM_BATTLE_GEN5_CAM_H

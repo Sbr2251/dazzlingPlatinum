@@ -2,6 +2,7 @@
 #include "battle/battle_stage.h"
 #include "battle/battle_stage_stream.h"
 #include "battle_anim/ov12_02235E94.h"
+#include "battle_anim/ov12_022380BC.h"
 
 #include <math.h>
 #include <nitro.h>
@@ -262,6 +263,11 @@ static void Gen5ResetCaches(void)
 void BattleStage_NotifyGen5Attack(int attacker, int defender, u16 move)
 {
     BattleGen5Cam_NotifyAttack(attacker, defender, move);
+}
+
+void BattleStage_NotifyGen5SubAnim(int battler)
+{
+    BattleGen5Cam_NotifySubAnim(battler);
 }
 
 void BattleStage_NotifyGen5Hit(int battler)
@@ -2096,6 +2102,20 @@ static void SubmitBdspFrame(void)
                 : FALSE;
             if (i < SIM_BATTLE3D_MAX_BATTLERS) {
                 BattleGen5Cam_SetBlinkHidden(i, blinkHidden);
+            }
+            // Gen 5: the legacy sprite's move-animation offset from its resting place moves the
+            // billboard (BattleGen5Cam_SetLegacyOffset, singles)
+            if (SIM_Battle3D_Gen5Enabled() && i < SIM_BATTLE3D_MAX_BATTLERS) {
+                if ((btype == BATTLER_TYPE_SOLO_PLAYER || btype == BATTLER_TYPE_SOLO_ENEMY) && spr->active) {
+                    // Where the sprite rests (battle_display.c: the encounter X, Y + species offset)
+                    const PokemonSpriteData *psd = BattleSystem_GetPokemonSpriteData(battleSys);
+                    int restX = ov12_022384CC(btype, 0);
+                    int restY = ov12_022384CC(btype, 1) + ((psd != NULL) ? psd[i].yOffset : 0);
+
+                    BattleGen5Cam_SetLegacyOffset(i, (tr->xCenter + tr->xOffset) - restX, (tr->yCenter + tr->yOffset) - restY);
+                } else {
+                    BattleGen5Cam_SetLegacyOffset(i, 0, 0);
+                }
             }
             if (spr->active && (!tr->hide || blinkHidden) && !tr->hide2 && tr->alpha > 0) {
                 int dxPx = (tr->xCenter + tr->xOffset) - homeX;

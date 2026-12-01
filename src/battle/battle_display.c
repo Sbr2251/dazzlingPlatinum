@@ -7527,6 +7527,8 @@ static void BattleDisplay_PlayMoveAnimation(BattleSystem *battleSys, BattlerData
     if (animation->animMode == 0) {
         FxParticles_SetMove(animation->move);
         BattleStage_NotifyGen5Attack(animation->attacker, animation->defender, animation->move);
+    } else {
+        BattleStage_NotifyGen5SubAnim(animation->attacker);
     }
 
     if (animation->animMode == 0) {

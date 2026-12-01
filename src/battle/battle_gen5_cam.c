@@ -7,11 +7,14 @@
 
 #include "constants/battle.h"
 #include "constants/battle/battle_anim.h"
+#include "constants/battle/moves.h"
+#include "constants/moves.h"
 
 #include "battle/battle_gen5_throw.h"
 #include "battle/battle_gen5_throw_data.h"
 #include "battle/battle_hud.h"
 
+#include "move_table.h"
 #include "pokemon_sprite_stream.h"
 
 #include "system.h"
@@ -252,6 +255,14 @@ typedef struct Gen5SpriteRef {
     int yOffset; // the species y offset (the legacy sprite centre is this far below the position)
 } Gen5SpriteRef;
 
+// The stream region an OAM copy of a battler holds (BattleGen5Cam_SetCopyFrame): its centre in
+// canvas texels and canvas texels per copy pixel
+typedef struct Gen5CopyFrame {
+    BOOL valid;
+    float centreU, centreV;
+    float step;
+} Gen5CopyFrame;
+
 typedef struct Gen5CamState {
     BOOL initialized;
     Gen5Phase phase;
@@ -331,6 +342,8 @@ typedef struct Gen5CamState {
     float hitFlash[SIM_BATTLE3D_MAX_BATTLERS];
     BOOL blinkHidden[SIM_BATTLE3D_MAX_BATTLERS]; // the legacy hit flicker hid it this frame
     BOOL moveCamOnTarget; // the move camera went to the target close-up
+    BOOL moveAtRest; // a status / user- or field-centred move: the resting view stays (MoveStaysAtRest)
+    int remapAnchor; // the battler a centred effect is remapped about (UpdateLegacyRemap), -1 for none
     float faintProgress[SIM_BATTLE3D_MAX_BATTLERS];
 
     // Optional timing log (DZ_GEN5_TIMING=1): one stderr line per timeline event
@@ -339,8 +352,10 @@ typedef struct Gen5CamState {
     // Legacy 2D move effects -> Gen 5 billboards (BattleGen5Cam_GetLegacyRemap)
     Gen5SpriteRef spriteRef[SIM_BATTLE3D_MAX_BATTLERS];
     BOOL remapValid;
-    float remap[4]; // sx, tx, sy, ty in NDC
+    float remap[6]; // a, b, tx, c, d, ty in NDC: x' = a x + b y + tx, y' = c x + d y + ty
     BattleGen5CopyMap copyMap[SIM_BATTLE3D_MAX_BATTLERS];
+    Gen5CopyFrame copyFrame[SIM_BATTLE3D_MAX_BATTLERS];
+    float legacyOffset[SIM_BATTLE3D_MAX_BATTLERS][2]; // the legacy sprite's move-animation offset, DS px
 } Gen5CamState;
 
 static Gen5CamState sG5;
@@ -510,6 +525,7 @@ void BattleGen5Cam_Reset(void)
 {
     memset(&sG5, 0, sizeof(sG5));
     sG5.fov = 26.0f;
+    sG5.remapAnchor = -1;
     sG5.oppIntroT = -1.0f;
     CamSetImmediate(HomePos(), HomeTgt());
     {
@@ -533,17 +549,37 @@ static BOOL CamIsHome(void)
     return TRUE;
 }
 
+// A move whose animation is centred on the user or the field (owner request 2026-11-30): every
+// status move (Growl, Leer, Swords Dance, Harden, ...) and the moves that hit around the user or
+// the whole field (Earthquake, Explosion, Surf, ...). These keep the resting view: no close-up and
+// the resting zoom, with the legacy effect remapped onto the billboards there.
+static BOOL MoveStaysAtRest(int moveId)
+{
+    u32 range;
+
+    if (moveId <= MOVE_NONE || moveId >= MAX_MOVES) {
+        return FALSE;
+    }
+    if (MoveTable_LoadParam(moveId, MOVEATTRIBUTE_CLASS) == CLASS_STATUS) {
+        return TRUE;
+    }
+    range = MoveTable_LoadParam(moveId, MOVEATTRIBUTE_RANGE);
+    return (range & (RANGE_ALL_ADJACENT | RANGE_USER | RANGE_USER_SIDE | RANGE_FIELD | RANGE_OPPONENT_SIDE)) != 0 ? TRUE : FALSE;
+}
+
 // G18 move camera (battle.gif 520-718). The player's Scratch on Starly: the camera eases onto
 // pokebw2's close-up of the target (sCameraPositionSingle[1]) as the textbox goes (f649-f663),
 // holds through the effect, and eases home (f681-f693) before the healthboxes come back. The
-// foe's Quick Attack on Chimchar: the camera stays home. So: the player attacking the foe goes to
-// the target close-up; anything else stays (or eases back) home.
+// foe's Quick Attack on Chimchar: the camera stays home. So: the player's physical or special
+// move on the foe goes to the target close-up; anything else stays (or eases back) home, and a
+// status / user- or field-centred move (MoveStaysAtRest) also keeps the resting zoom.
 void BattleGen5Cam_NotifyAttack(int attacker, int defender, int moveId)
 {
-    (void)moveId;
     if (!sG5.initialized) {
         return;
     }
+    sG5.moveAtRest = (!sG5.isDoubles && MoveStaysAtRest(moveId)) ? TRUE : FALSE;
+    sG5.remapAnchor = sG5.moveAtRest ? attacker : -1;
     sG5.moveAttacker = attacker;
     sG5.moveDefender = defender;
     sG5.enemySendOutDone = TRUE;
@@ -566,7 +602,7 @@ void BattleGen5Cam_NotifyAttack(int attacker, int defender, int moveId)
         return;
     }
 
-    if (IsPlayerBattler(attacker) && defender >= 0 && defender != attacker && !IsPlayerBattler(defender)) {
+    if (!sG5.moveAtRest && IsPlayerBattler(attacker) && defender >= 0 && defender != attacker && !IsPlayerBattler(defender)) {
         sG5.awayFromHome = TRUE;
         sG5.moveCamOnTarget = TRUE;
         CamMoveToEase(kCamSingleEnemyPos, kCamSingleEnemyTgt, MOVE_CAM_IN_DUR, GEN5_EASE_SMOOTH);
@@ -578,6 +614,16 @@ void BattleGen5Cam_NotifyAttack(int attacker, int defender, int moveId)
     } else {
         sG5.awayFromHome = FALSE;
     }
+}
+
+// A secondary animation (stat change, status condition, weather, ...): its effects centre on
+// its battler, so the legacy remap takes that battler's scale with no rotation
+void BattleGen5Cam_NotifySubAnim(int battler)
+{
+    if (!sG5.initialized) {
+        return;
+    }
+    sG5.remapAnchor = battler;
 }
 
 // The hit flicker (Task_FlickerBattler, after the move animation, HP bar draining): battle.gif
@@ -611,6 +657,7 @@ void BattleGen5Cam_NotifyFaint(int battler)
     }
     if (battler >= 0 && battler < SIM_BATTLE3D_MAX_BATTLERS) {
         sG5.faintSlot = battler;
+        sG5.moveAtRest = FALSE;
         sG5.faintProgress[battler] = 0.01f;
         sG5.enemySendOutDone = TRUE;
         sG5.playerThrowDone = TRUE;
@@ -1310,16 +1357,14 @@ static BOOL ProjectorPoint(const Gen5Projector *p, const float w[3], float *nx, 
 #define LEGACY_ENEMY_NDC_Y (1.0f - LEGACY_PARTICLE_ENEMY_Y / 96.0f)
 
 // The world point of a battler's billboard (fx_battle_gen5.cpp's mon billboard: feet on the pad
-// at footRow, quadH tall) under the point (frameX, frameY) of its legacy 80x80 frame. The
-// stream canvas holds the classic frame drawn at the member's scale about the feet: frame
-// (40, 80) is canvas (MON_STREAM_ANCHOR_U, MON_STREAM_GROUND_V). quadH and spriteScale are
-// returned for the copy scale.
-static void BillboardPoint(const Gen5Projector *p, BOOL isPlayer, float modelScale, const Gen5SpriteRef *ref,
-    float frameX, float frameY, float out[3], float *outQuadH, float *outSpriteScale)
+// at footRow, quadH tall) under the texel (col, row) of its 128x96 stream canvas. quadH and
+// spriteScale are returned for the copy and offset scales.
+static void BillboardCanvasPoint(const Gen5Projector *p, BOOL isPlayer, float modelScale, const Gen5SpriteRef *ref,
+    float col, float row, float out[3], float *outQuadH, float *outSpriteScale)
 {
     const float *pad = isPlayer ? kSinglePlayerPos : kSingleEnemyPos;
     float footRow = 84.0f, spriteScale = isPlayer ? 1.75f : 1.0f;
-    float sc, quadH, footDrop, above, side, col, row;
+    float sc, quadH, footDrop, above, side;
 
     if (ref != NULL && ref->valid) {
         footRow = ref->footRow;
@@ -1329,8 +1374,6 @@ static void BillboardPoint(const Gen5Projector *p, BOOL isPlayer, float modelSca
     sc = modelScale * (isPlayer ? 1.06f : 0.94f);
     quadH = 4.45f * sc * (spriteScale < 0.75f ? 0.75f : (spriteScale > 1.25f ? 1.25f : spriteScale));
     footDrop = (1.0f - footRow / 96.0f) * quadH;
-    col = (float)MON_STREAM_ANCHOR_U + (frameX - 40.0f) / spriteScale;
-    row = (float)MON_STREAM_GROUND_V + (frameY - 80.0f) / spriteScale;
     above = quadH * (1.0f - row / 96.0f);
     side = (col - 64.0f) * quadH / 96.0f; // quadW / 128 per canvas column
 
@@ -1344,6 +1387,19 @@ static void BillboardPoint(const Gen5Projector *p, BOOL isPlayer, float modelSca
     if (outSpriteScale != NULL) {
         *outSpriteScale = spriteScale;
     }
+}
+
+// The same under the point (frameX, frameY) of its legacy 80x80 frame. The stream canvas holds
+// the classic frame drawn at the member's scale about the feet: frame (40, 80) is canvas
+// (MON_STREAM_ANCHOR_U, MON_STREAM_GROUND_V), a frame pixel 1 / spriteScale texels.
+static void BillboardPoint(const Gen5Projector *p, BOOL isPlayer, float modelScale, const Gen5SpriteRef *ref,
+    float frameX, float frameY, float out[3], float *outQuadH, float *outSpriteScale)
+{
+    float spriteScale = (ref != NULL && ref->valid) ? ref->spriteScale : (isPlayer ? 1.75f : 1.0f);
+    float col = (float)MON_STREAM_ANCHOR_U + (frameX - 40.0f) / spriteScale;
+    float row = (float)MON_STREAM_GROUND_V + (frameY - 80.0f) / spriteScale;
+
+    BillboardCanvasPoint(p, isPlayer, modelScale, ref, col, row, out, outQuadH, outSpriteScale);
 }
 
 // The billboard point of a battler's particle position: where it is in the legacy sprite's frame
@@ -1366,28 +1422,75 @@ static void LegacyRefPoint(const Gen5Projector *p, BOOL isPlayer, float modelSca
 // The least view depth of a battler for the two-battler fit at the current camera
 #define REMAP_MIN_FIT_DEPTH 4.0f
 
-// A battle animation's OAM copy of a battler (its 80x80 frame, cut from the Gen 5 stream at
-// the stream's scale by BattleStage_GetStreamFrameTiles) onto the battler's billboard: the
-// frame's centre goes to the billboard point of that frame position, at the billboard's size
+// A battle animation's OAM copy of a battler onto the battler's billboard. The copy is 80x80
+// pixels of the Gen 5 stream: the region BattleStage_GetStreamCopyTiles cut around the pose
+// (copyFrame: its centre texel and texels per copy pixel), or else the legacy frame at the
+// stream's scale (BattleStage_GetStreamFrameTiles). The copy's centre goes to the billboard
+// point of its centre texel, drawn at the billboard's size; it moves by the billboard's size of
+// a legacy pixel per legacy pixel the animation moves it.
 static void UpdateCopyMap(const Gen5Projector *p, int battler, BOOL isPlayer, float modelScale, float width2D)
 {
     BattleGen5CopyMap *map = &sG5.copyMap[battler];
     const Gen5SpriteRef *ref = &sG5.spriteRef[battler];
-    float quadH, spriteScale, w[3], nx, ny, depth;
+    const Gen5CopyFrame *cf = &sG5.copyFrame[battler];
+    float quadH, spriteScale, w[3], nx, ny, depth, qx, qy, step;
 
     map->valid = FALSE;
-    BillboardPoint(p, isPlayer, modelScale, ref, 40.0f, 40.0f, w, &quadH, &spriteScale);
+
+    if (cf->valid) {
+        BillboardCanvasPoint(p, isPlayer, modelScale, ref, cf->centreU, cf->centreV, w, &quadH, &spriteScale);
+        step = cf->step;
+    } else {
+        BillboardPoint(p, isPlayer, modelScale, ref, 40.0f, 40.0f, w, &quadH, &spriteScale);
+        step = 1.0f / spriteScale;
+    }
 
     if (!ProjectorPoint(p, w, &nx, &ny, &depth)) {
         return;
     }
 
+    // 2D pixels per canvas texel (quadH / 96 world units both ways)
+    qy = quadH * p->fy / depth;
+    qx = (quadH / 96.0f) * p->fx / depth * (width2D * 0.5f);
+
     map->x = (nx + 1.0f) * 0.5f * width2D;
     map->y = (1.0f - ny) * 0.5f * 192.0f;
-    // A canvas texel is quadH / 96 world units tall and wide; a frame pixel is 1 / spriteScale texels
-    map->scaleY = quadH * p->fy / depth / spriteScale;
-    map->scaleX = (quadH / 96.0f) * p->fx / depth * (width2D * 0.5f) / spriteScale;
+    map->scaleX = qx * step;
+    map->scaleY = qy * step;
+    map->moveX = qx / spriteScale;
+    map->moveY = qy / spriteScale;
     map->valid = (map->scaleX > 0.05f && map->scaleX < 8.0f && map->scaleY > 0.05f && map->scaleY < 8.0f) ? TRUE : FALSE;
+}
+
+// The 2D similarity (uniform scale, rotation, translation) through two point pairs, from legacy
+// NDC to this frame's NDC. It is fitted in square pixels: legacy DS pixels (NDC * (128, 96)) to
+// display units (NDC * (aspect, 1)), so an effect keeps its shape on the wide display.
+static void SimilarityFit(float aspect, const float l0[2], const float l1[2], const float v0[2], const float v1[2], float out[6])
+{
+    float u0x = l0[0] * 128.0f, u0y = l0[1] * 96.0f;
+    float u1x = l1[0] * 128.0f, u1y = l1[1] * 96.0f;
+    float w0x = v0[0] * aspect, w0y = v0[1];
+    float w1x = v1[0] * aspect, w1y = v1[1];
+    float dux = u1x - u0x, duy = u1y - u0y;
+    float dwx = w1x - w0x, dwy = w1y - w0y;
+    float den = dux * dux + duy * duy;
+    float cr, ci, dx, dy;
+
+    if (den < 1e-6f) {
+        den = 1e-6f;
+    }
+    // c = dw / du (complex), d = w0 - c u0
+    cr = (dwx * dux + dwy * duy) / den;
+    ci = (dwy * dux - dwx * duy) / den;
+    dx = w0x - (cr * u0x - ci * u0y);
+    dy = w0y - (ci * u0x + cr * u0y);
+
+    out[0] = cr * 128.0f / aspect;
+    out[1] = -ci * 96.0f / aspect;
+    out[2] = dx / aspect;
+    out[3] = ci * 128.0f;
+    out[4] = cr * 96.0f;
+    out[5] = dy;
 }
 
 static void UpdateLegacyRemap(const SIM_Battle3DFrame *frame)
@@ -1395,9 +1498,10 @@ static void UpdateLegacyRemap(const SIM_Battle3DFrame *frame)
     Gen5Projector now;
     float refP[3], refE[3];
     float pX, pY, pD, eX, eY, eD;
-    float sx, sy, tx, ty;
+    float m[6];
     float scaleP = SINGLE_PLAYER_MON_SCALE * sG5.scaleMul[0];
     float scaleE = SINGLE_ENEMY_MON_SCALE * sG5.scaleMul[1];
+    float aspect = (frame->camAspect > 0.25f) ? frame->camAspect : 0.25f;
     BOOL okP, okE;
 
     sG5.remapValid = FALSE;
@@ -1423,11 +1527,34 @@ static void UpdateLegacyRemap(const SIM_Battle3DFrame *frame)
     okE = ProjectorPoint(&now, refE, &eX, &eY, &eD);
 
     if (okP && okE && pD >= REMAP_MIN_FIT_DEPTH && eD >= REMAP_MIN_FIT_DEPTH && !(sG5.moveCamOnTarget && sG5.awayFromHome)) {
-        // Both battlers well in view: the exact two-battler fit
-        sx = (eX - pX) / (LEGACY_ENEMY_NDC_X - LEGACY_PLAYER_NDC_X);
-        sy = (eY - pY) / (LEGACY_ENEMY_NDC_Y - LEGACY_PLAYER_NDC_Y);
-        tx = pX - sx * LEGACY_PLAYER_NDC_X;
-        ty = pY - sy * LEGACY_PLAYER_NDC_Y;
+        // Both battlers well in view: the similarity through both battlers' particle positions,
+        // for an effect that crosses the field (the foe's attack at home). It maps both exactly
+        // with no stretch (a per-axis fit stretched the effects ~1.8x vertically at the resting
+        // view); its rotation follows the line between the two pads.
+        const float lP[2] = { LEGACY_PLAYER_NDC_X, LEGACY_PLAYER_NDC_Y };
+        const float lE[2] = { LEGACY_ENEMY_NDC_X, LEGACY_ENEMY_NDC_Y };
+        const float vP[2] = { pX, pY };
+        const float vE[2] = { eX, eY };
+
+        SimilarityFit(aspect, lP, lE, vP, vE, m);
+        int anchor = sG5.remapAnchor;
+
+        if (anchor >= 0 && anchor < 2 && sG5.copyMap[anchor].valid) {
+            // An effect centred on one battler (a status move on its user, a secondary
+            // animation): no rotation, the battler's own billboard scale, exact at its particle
+            // position. The similarity's rotation (~20 degrees at the resting view, from the
+            // steeper line between the Gen 5 pads) tilts swords, rings and glints visibly.
+            const float *la = IsPlayerBattler(anchor) ? lP : lE;
+            const float *va = IsPlayerBattler(anchor) ? vP : vE;
+            float unit = sG5.copyMap[anchor].moveY / 96.0f; // display units per legacy pixel
+
+            m[0] = unit * 128.0f / aspect;
+            m[1] = 0.0f;
+            m[2] = va[0] - m[0] * la[0];
+            m[3] = 0.0f;
+            m[4] = unit * 96.0f;
+            m[5] = va[1] - m[4] * la[1];
+        }
     } else {
         // The move close-up on the target (the attacker is beside or behind the camera): a
         // similarity about the target at its billboard's own scale, so the effect lands on it
@@ -1446,21 +1573,85 @@ static void UpdateLegacyRemap(const SIM_Battle3DFrame *frame)
         // A legacy pixel is a frame pixel of the copy: 1 / spriteScale canvas texels of quadH / 96
         BillboardPoint(&now, onPlayer, onPlayer ? scaleP : scaleE, &sG5.spriteRef[onPlayer ? 0 : 1], 40.0f, 40.0f, w, &quadH, &spriteScale);
         unit = quadH / 96.0f / spriteScale / fD;
-        sx = unit * now.fx * 128.0f;
-        sy = unit * now.fy * 96.0f;
-        tx = fX - sx * lX;
-        ty = fY - sy * lY;
+        m[0] = unit * now.fx * 128.0f;
+        m[1] = 0.0f;
+        m[3] = 0.0f;
+        m[4] = unit * now.fy * 96.0f;
+        m[2] = fX - m[0] * lX;
+        m[5] = fY - m[4] * lY;
     }
 
-    if (!(sx > 0.05f && sx < 8.0f && sy > 0.05f && sy < 8.0f && fabsf(tx) < 16.0f && fabsf(ty) < 16.0f)) {
+    if (!(m[0] > 0.05f && m[0] < 8.0f && m[4] > 0.05f && m[4] < 8.0f && fabsf(m[1]) < 8.0f && fabsf(m[3]) < 8.0f
+            && fabsf(m[2]) < 16.0f && fabsf(m[5]) < 16.0f)) {
         return;
     }
 
-    sG5.remap[0] = sx;
-    sG5.remap[1] = tx;
-    sG5.remap[2] = sy;
-    sG5.remap[3] = ty;
+    memcpy(sG5.remap, m, sizeof(sG5.remap));
     sG5.remapValid = TRUE;
+}
+
+// Legacy move-animation offsets on the billboards (Func_MoveBattler lunges, recoils, shakes,
+// dodges): the legacy sprite's offset from its resting place, in legacy pixels, moves the
+// billboard by as many of its own legacy pixels (a frame pixel: quadH / 96 / spriteScale world
+// units) along the camera's right and the billboard's up. Singles, during move animations only.
+static void ApplyLegacyOffsets(SIM_Battle3DFrame *frame)
+{
+    Gen5Projector now;
+    int i;
+
+    if (sG5.isDoubles || !frame->moveAnimActive) {
+        return;
+    }
+
+    ProjectorSetup(&now, frame->camEye, frame->camTarget, frame->camFovDeg, frame->camAspect);
+
+    for (i = 0; i < 2; ++i) {
+        SIM_Battle3DBattler *b = &frame->battlers[i];
+        float dx = sG5.legacyOffset[i][0], dy = sG5.legacyOffset[i][1];
+        float quadH, spriteScale, unit, w[3];
+        BOOL isPlayer = b->isPlayer ? TRUE : FALSE;
+
+        if ((dx == 0.0f && dy == 0.0f) || !b->visible) {
+            continue;
+        }
+
+        BillboardPoint(&now, isPlayer, b->modelScale > 0.01f ? b->modelScale : 1.0f, &sG5.spriteRef[i], 40.0f, 40.0f, w,
+            &quadH, &spriteScale);
+        unit = quadH / 96.0f / spriteScale;
+        b->worldX += (now.right[0] * dx - now.bbUp[0] * dy) * unit;
+        b->worldY += (now.right[1] * dx - now.bbUp[1] * dy) * unit;
+        b->worldZ += (now.right[2] * dx - now.bbUp[2] * dy) * unit;
+    }
+}
+
+void BattleGen5Cam_SetLegacyOffset(int battler, int dx, int dy)
+{
+    if (battler < 0 || battler >= SIM_BATTLE3D_MAX_BATTLERS) {
+        return;
+    }
+
+    // A legacy move moves a battler by tens of pixels; anything wider is not an offset
+    if (dx < -96 || dx > 96 || dy < -96 || dy > 96) {
+        dx = 0;
+        dy = 0;
+    }
+    sG5.legacyOffset[battler][0] = (float)dx;
+    sG5.legacyOffset[battler][1] = (float)dy;
+}
+
+void BattleGen5Cam_SetCopyFrame(int battler, float centreU, float centreV, float step)
+{
+    Gen5CopyFrame *cf;
+
+    if (battler < 0 || battler >= SIM_BATTLE3D_MAX_BATTLERS) {
+        return;
+    }
+
+    cf = &sG5.copyFrame[battler];
+    cf->valid = (step > 0.05f) ? TRUE : FALSE;
+    cf->centreU = centreU;
+    cf->centreV = centreV;
+    cf->step = step;
 }
 
 void BattleGen5Cam_SetSpriteRef(int battler, int footRow, float spriteScale, int yOffset)
@@ -1490,16 +1681,13 @@ BOOL BattleGen5Cam_GetCopyMap(int battler, BattleGen5CopyMap *out)
     return TRUE;
 }
 
-BOOL BattleGen5Cam_GetLegacyRemap(float out[4])
+BOOL BattleGen5Cam_GetLegacyRemap(float out[6])
 {
     if (!sG5.remapValid || !BattleGen5Cam_IsDriving()) {
         return FALSE;
     }
 
-    out[0] = sG5.remap[0];
-    out[1] = sG5.remap[1];
-    out[2] = sG5.remap[2];
-    out[3] = sG5.remap[3];
+    memcpy(out, sG5.remap, sizeof(sG5.remap));
     return TRUE;
 }
 
@@ -1729,6 +1917,7 @@ void BattleGen5Cam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame,
                 CamMoveToEase(HomePos(), HomeTgt(), sG5.moveCamOnTarget ? MOVE_CAM_OUT_DUR : 0.30f, GEN5_EASE_SMOOTH);
                 sG5.homing = TRUE;
             }
+            sG5.moveAtRest = FALSE;
             sG5.phase = GEN5_PHASE_IDLE;
             sG5.phaseTime = 0.0f;
             sG5.idleTimer = 0.0f;
@@ -1807,7 +1996,12 @@ void BattleGen5Cam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame,
                              || sG5.phase == GEN5_PHASE_INTRO)
             ? TRUE
             : FALSE;
-        BOOL rest = (!introShot && !sG5.awayFromHome && !frame->moveAnimActive && !sG5.isDoubles) ? TRUE : FALSE;
+        // A status / user- or field-centred move keeps the resting view through its animation
+        // (and its ease home from the idle drift), as does a secondary animation at home (stat
+        // changes, status conditions, weather) outside a move's own camera
+        BOOL restHold = (sG5.phase == GEN5_PHASE_MOVE_ATTACK) ? sG5.moveAtRest
+                                                               : (!sG5.awayFromHome && sG5.phase == GEN5_PHASE_IDLE);
+        BOOL rest = (!introShot && !sG5.isDoubles && (restHold || (!sG5.awayFromHome && !frame->moveAnimActive))) ? TRUE : FALSE;
         float goal = rest ? GEN5_REST_ZOOM : 1.0f;
         float tau = (goal > sG5.restZoom) ? GEN5_REST_ZOOM_TAU_OUT : GEN5_REST_ZOOM_TAU_IN;
         float a = 1.0f - expf(-sG5.dt / tau);
@@ -1825,6 +2019,7 @@ void BattleGen5Cam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame,
         }
     }
 
+    ApplyLegacyOffsets(frame);
     UpdateLegacyRemap(frame);
 }
 
