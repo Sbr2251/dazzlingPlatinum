@@ -52,6 +52,31 @@ python3 tools/dazzling/test/parity_gen5/parity_gen5.py sheets --ref <battle.gif>
   `MON_SPRITE_SHADOW_HEIGHT`), on both sides, at the billboard's scale (`BattleGen5Cam_SetElevation`). The
   materialize drop lands at that height. The ground shadow lies on the pad top (y 0.42) and shrinks with height.
 
+## Resting view (singles)
+
+- **Adaptive framing** (`StepRestFraming` in `battle_gen5_cam.c`): the resting view (command menu, messages at home,
+  the idle drift) is fitted to each matchup once the battlers settle (after the intro, a switch or a form change).
+  - A small search over the zoom (1.15-1.8, default `GEN5_REST_ZOOM` 1.3), a target shift along the camera's right
+    and up (up to 3 world units, ~50 px) and a yaw of the eye about the target (up to 10 degrees). The pose closest to
+    CAMERA_DEFAULT at zoom 1.3 wins among those that keep:
+    - the foe clear of the healthboxes, the HD buttons and party strip (or the pixel command menu) and the text strip;
+    - the top half of the player's back sprite clear of the same;
+    - both sprites inside the side edges (the player may leave through the bottom).
+  - When nothing satisfies all of it (huge foes), the least covered pose wins, with the foe's upper rows weighted most.
+  - The sprites are the renderer's opaque cells (`SIM_Battle3D_GetGen5Debug`, 16 x 12 over the sprite canvas), placed
+    with the renderer's billboard and projection, as the test suite measures them. The HUD rects are fixed tables
+    (`kRestHud*`, wide 342 x 192 canvas, two pixels of clearance).
+  - Idle animations: the cells are gathered from the landing on, per foot row, as the union of every frame and the
+    union of every frame's top half. A sprite whose top half moves between frames keeps a cell of room above and
+    below it. A new frame that the fit doesn't clear refines the fit (about 1-2 ms; a full search runs only when a
+    battler changes) and the view eases to it in 0.15 s.
+  - The capture ball is a legacy 2D sprite aimed at the default pose, so a capture (`BattleScript_CatchMonTask`)
+    eases the view back to CAMERA_DEFAULT at zoom 1.3 until the next command menu
+    (`BattleGen5Cam_HoldDefaultRest`).
+  - The suite counts a sample as at rest once `rest_blend` is 0.95 or more.
+  - The fit eases in and out with the resting zoom (`rest_blend` in `inspect gen5`), and the idle drift moves around
+    it. The intro and send-out shots and the move close-up keep the battle.gif framing. Doubles keep their fixed pose.
+
 ## Move camera and legacy move effects (singles)
 
 - **Camera** (`BattleGen5Cam_NotifyAttack`): the player's physical or special move on the foe cuts to the target

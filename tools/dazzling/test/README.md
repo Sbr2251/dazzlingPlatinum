@@ -308,7 +308,7 @@ layout rules, `cases.py` cases and per-case checks, `report.py` evidence images 
 canvas: `battlers[]` (`visible`, `rect` = the opaque sprite pixels as the renderer drew them,
 `quad`, `occ` (16x12 opaque cells over the quad), `shadow`, `pad`, `elev`, `foot_drop`, `send_out`), `hud` (`healthboxes[]` with opaque `parts` from the OAM
 pixels, `strip` with `alpha`, pixel `menu`, `trays[]`, the last HD HUD frame), `cam` (`phase`,
-`at_home`, `rest_zoom`, `close_up`, attacker/defender, the legacy remap) and `anim` (move id,
+`at_home`, `rest_zoom`, `rest_blend` (0-1: how far the adaptive resting framing has eased in), `rest_fit` (its zoom, shift right / up, yaw and cost), `close_up`, attacker/defender, the legacy remap) and `anim` (move id,
 attacker, defender, every active particle emitter projected through the remapped particle
 camera, the battler copies through `BattleGen5Cam_GetCopyMap`, the animation's effect sprites).
 `{"cmd":"inspect","what":"gen5oam"}` lists the visible main-screen OBJs. The renderer side is

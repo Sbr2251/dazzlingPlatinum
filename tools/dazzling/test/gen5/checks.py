@@ -145,7 +145,16 @@ def hud_elements(g):
     return out
 
 
-REST_ZOOM_MIN = 1.25  # battle_gen5_cam.c GEN5_REST_ZOOM 1.3: the resting view has finished zooming out
+REST_ZOOM_MIN = 1.25  # older builds: battle_gen5_cam.c GEN5_REST_ZOOM 1.3, the resting view has finished zooming out
+REST_BLEND_MIN = 0.95  # the adaptive resting framing (rest_blend) has eased in (its fit can shift the view ~50 px)
+
+
+def rest_settled(cam):
+    """The resting framing has eased in: rest_blend (the adaptive resting framing, its zoom varies
+    per matchup) or, from builds without it, the fixed resting zoom."""
+    if "rest_blend" in cam:
+        return cam.get("rest_blend", 0) >= REST_BLEND_MIN
+    return cam.get("rest_zoom", 0) >= REST_ZOOM_MIN
 
 
 def at_rest(g):
@@ -154,7 +163,7 @@ def at_rest(g):
     anim = g.get("anim") or {}
     # "moving" stays set during the menu's idle drift, which is part of the resting view
     return (bool(cam.get("at_home")) and cam.get("phase") == "idle"
-            and cam.get("rest_zoom", 0) >= REST_ZOOM_MIN and not anim.get("active"))
+            and rest_settled(cam) and not anim.get("active"))
 
 
 def layout_violations(g, frame, doubles_ok=False):

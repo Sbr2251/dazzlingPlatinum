@@ -781,7 +781,7 @@ class SpeciesCase(Case):
         if self.waiting_since is None:
             self.waiting_since = frame
         cam = gen5.get("cam") or {}
-        if frame - self.waiting_since >= 40 and cam.get("at_home") and cam.get("rest_zoom", 0) > 1.25:
+        if frame - self.waiting_since >= 40 and cam.get("at_home") and C.rest_settled(cam):
             self.rest = gen5
             self.rest_frame = frame
             self.thumb_frame = frame
