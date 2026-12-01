@@ -243,6 +243,8 @@ python3 tools/dazzling/test/gen5_suite.py --tier full -j 8        # every move p
 python3 tools/dazzling/test/gen5_suite.py --tier all -j 8         # as full, with every move foe->player too
 python3 tools/dazzling/test/gen5_suite.py --tier full --layers moves --filter thunder   # one layer / a substring of case ids
 python3 tools/dazzling/test/gen5_suite.py --tier full --list      # list the cases
+python3 tools/dazzling/test/gen5_suite.py --tier full --update --rerun-failed        # rerun crashed / stuck cases into the same report
+python3 tools/dazzling/test/gen5_suite.py --tier full --update --layers species --hud hd   # add the HD HUD species sweep
 ```
 
 Defaults are the owner's settings: `ScreenLayout=wide`, `SIM_RENDERER=gpu`, `SIM_FX_BATTLEHUD=1`,
@@ -261,7 +263,9 @@ layout rules, `cases.py` cases and per-case checks, `report.py` evidence images 
   covered by any HUD element (healthboxes, text strip, pixel command/move menu, HD buttons / move
   cards / party strips, party trays) by more than 3%; the top half of the player's back sprite by
   more than 3%; healthboxes overlapping; the text strip over the foe at all; sprites out of the
-  view at rest (the player's bottom crop is allowed). A violation at rest (camera home, resting
+  view at rest (the player's bottom crop is allowed). Coverage counts covered sprite pixels: the
+  renderer's 16x12 opaque-cell grid of each sprite against the HUD element's opaque parts
+  (healthboxes: opaque runs per 8x8 tile row read back from OBJ VRAM). A violation at rest (camera home, resting
   zoom, no animation) is a fail; during the intro, a send-out or a camera move it is a
   `_transition` warning. The first sample of each (rule, pair) is screenshotted and drawn with the
   rects. The driver holds every command menu 48 frames before deciding, so the menu, the HUD and
@@ -297,7 +301,7 @@ layout rules, `cases.py` cases and per-case checks, `report.py` evidence images 
 
 `inspect gen5` (`src/port/headless_inspect_gen5.c`), all rects `[x, y, w, h]` in the 342x192 wide
 canvas: `battlers[]` (`visible`, `rect` = the opaque sprite pixels as the renderer drew them,
-`quad`, `shadow`, `pad`, `elev`, `foot_drop`, `send_out`), `hud` (`healthboxes[]` from the OAM
+`quad`, `occ` (16x12 opaque cells over the quad), `shadow`, `pad`, `elev`, `foot_drop`, `send_out`), `hud` (`healthboxes[]` with opaque `parts` from the OAM
 pixels, `strip` with `alpha`, pixel `menu`, `trays[]`, the last HD HUD frame), `cam` (`phase`,
 `at_home`, `rest_zoom`, `close_up`, attacker/defender, the legacy remap) and `anim` (move id,
 attacker, defender, every active particle emitter projected through the remapped particle
