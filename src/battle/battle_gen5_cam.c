@@ -1379,6 +1379,11 @@ static void BillboardCanvasPoint(const Gen5Projector *p, BOOL isPlayer, float mo
 
     out[0] = pad[0] + p->bbUp[0] * above + p->right[0] * side;
     out[1] = pad[1] - footDrop + p->bbUp[1] * above + p->right[1] * side;
+    // A hovering player mon is drawn raised (Platinum's back sprites carry no 2D altitude, so the
+    // legacy positions don't include it); the foe's legacy positions already include its height
+    if (isPlayer) {
+        out[1] += BattleGen5Cam_GetElevation(0);
+    }
     out[2] = pad[2] + p->bbUp[2] * above + p->right[2] * side;
 
     if (outQuadH != NULL) {
