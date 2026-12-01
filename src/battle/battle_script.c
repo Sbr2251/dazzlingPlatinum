@@ -30,6 +30,7 @@
 #include "battle/battle_controller.h"
 #include "battle/battle_controller_player.h"
 #include "battle/battle_display.h"
+#include "battle/battle_gen5_cam.h"
 #include "battle/battle_lib.h"
 #include "battle/battle_main.h"
 #include "battle/battle_mon.h"
@@ -10510,6 +10511,7 @@ static void BattleScript_CatchMonTask(SysTask *task, void *inData)
 
             data->ballRotation = ov12_02237728(&ballThrow);
             data->seqNum = SEQ_CATCH_MON_CHECK_BATTLE_TYPE;
+            BattleGen5Cam_HoldDefaultRest();
 
             Sound_PlayEffect(SEQ_SE_DP_NAGERU_sseq);
             data->battleSys->ballsThrown++;
@@ -10521,6 +10523,7 @@ static void BattleScript_CatchMonTask(SysTask *task, void *inData)
                 data->ballRotation = battlerData->ballRotation;
                 battlerData->ballRotation = NULL;
                 data->seqNum = SEQ_CATCH_MON_CHECK_BATTLE_TYPE;
+                BattleGen5Cam_HoldDefaultRest();
 
                 Sound_PlayEffect(SEQ_SE_DP_NAGERU_sseq);
                 data->battleSys->ballsThrown++;

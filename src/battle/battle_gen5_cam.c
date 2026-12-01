@@ -302,6 +302,7 @@ typedef struct Gen5RestFraming {
     BOOL solved;
     BOOL needFull; // a battler changed: search the whole box again (else refine the last fit)
     float waitCells; // s at rest with a battler on screen whose cells have not come yet
+    BOOL holdDefault; // a legacy 2D animation aimed at the default rest pose runs (the capture ball)
     float fitCost;
     u32 sig; // inputs of the last solve
     Gen5RestSprite sprite[2];
@@ -720,6 +721,7 @@ void BattleGen5Cam_NotifyFaint(int battler)
 void BattleGen5Cam_NotifyMenu(BOOL open)
 {
     if (open) {
+        sG5.rest.holdDefault = FALSE;
         sG5.menuOpen = TRUE;
         sG5.menuClosePending = FALSE;
         sG5.menuCloseTimer = 0.0f;
@@ -727,6 +729,16 @@ void BattleGen5Cam_NotifyMenu(BOOL open)
         // A short grace so the command -> move menu hand-off does not ease home in between
         sG5.menuClosePending = TRUE;
         sG5.menuCloseTimer = 0.0f;
+    }
+}
+
+// The capture ball (BattleScript_CatchMonTask) flies to the foe's legacy 2D position, which the
+// default resting pose lines up with: the adaptive framing eases back to it until the next command
+// menu (the mon broke free) or the end of the battle
+void BattleGen5Cam_HoldDefaultRest(void)
+{
+    if (sG5.initialized) {
+        sG5.rest.holdDefault = TRUE;
     }
 }
 
@@ -2387,7 +2399,8 @@ static void StepRestFraming(SIM_Battle3DFrame *frame, BOOL rest)
     if (rf->blend > 0.0f) {
         float b = 1.0f - expf(-sG5.dt / REST_FIT_TAU);
         for (k = 0; k < REST_PRM_COUNT; ++k) {
-            rf->cur[k] += (rf->fit[k] - rf->cur[k]) * b;
+            float goalPrm = rf->holdDefault ? RestDefault(k) : rf->fit[k];
+            rf->cur[k] += (goalPrm - rf->cur[k]) * b;
         }
     }
 
