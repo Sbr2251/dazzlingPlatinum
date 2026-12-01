@@ -1,5 +1,7 @@
 # Gen 5 battle camera: gap analysis
 
+> Superseded for the intro, send-out and move-camera rows by `gen5_parity.md` (Gen 5 BW2 mode).
+
 Where the Living 3D Battle Stage camera (camera.md, chunks 4 and 6) stands against the Black/White
 battle camera, as of `main` at 77009099d. The Gen 5 column describes the target behaviour; check each
 row against B/W footage before building it.

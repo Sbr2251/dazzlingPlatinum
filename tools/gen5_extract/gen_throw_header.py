@@ -24,6 +24,14 @@ MAX_FRAMES = 8
 MAX_INTRO_FRAMES = 32
 
 
+GIF_BACK_WINDUP = [7, 2, 4]  # battle.gif f350-f372: hip hold, wind-up, arm back (1/60 s)
+
+
+def gif_back(frames):
+    """Back-throw durations with the first three frames re-timed to battle.gif."""
+    return GIF_BACK_WINDUP + list(frames[len(GIF_BACK_WINDUP):])
+
+
 def row(cls, frames, release, comment=""):
     frames = list(frames)[:MAX_FRAMES]
     release = min(release, len(frames) - 1)
@@ -94,10 +102,11 @@ def main():
         *rows,
         "};",
         "",
-        "// Platinum's back animation (back_anim.json sequence 1) at 60 Hz, as battle.gif f350-f372 plays it:",
-        "// ball at hip, wind-up, arm back, release (frame 3, tick 30), follow-through",
-        f"static const Gen5ThrowSchedule sGen5BackThrowPlayer = {row(-1, back_frames[:5], back_release)};",
-        f"static const Gen5ThrowSchedule sGen5BackThrowPlayerFull = {row(-1, back_frames[:MAX_FRAMES], back_release)};",
+        "// Platinum's back animation (back_anim.json sequence 1) frames, re-timed to battle.gif f350-f372:",
+        "// the GIF holds the ball at the hip for 7 ticks and plays the wind-up in 2+4 ticks (NANR: 8, 16, 6),",
+        "// so the ball is released on frame 3 at tick 13 instead of tick 30. Follow-through keeps the NANR timing.",
+        f"static const Gen5ThrowSchedule sGen5BackThrowPlayer = {row(-1, gif_back(back_frames)[:5], back_release)};",
+        f"static const Gen5ThrowSchedule sGen5BackThrowPlayerFull = {row(-1, gif_back(back_frames)[:MAX_FRAMES], back_release)};",
         "",
         "// Encounter animations (front_intro_NNN.png; frame size and anchor in throw_schedule.json, read by the",
         "// renderer): durations in 1/60 s, played once, then the last frame holds",

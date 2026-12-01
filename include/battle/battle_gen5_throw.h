@@ -136,10 +136,11 @@ static const Gen5ThrowSchedule sGen5FrontThrowSchedules[] = {
     { 107, 1, 0, { 4 } },  // TRAINER_CLASS_ECLIPSE_LEADER (platinum_still)
 };
 
-// Platinum's back animation (back_anim.json sequence 1) at 60 Hz, as battle.gif f350-f372 plays it:
-// ball at hip, wind-up, arm back, release (frame 3, tick 30), follow-through
-static const Gen5ThrowSchedule sGen5BackThrowPlayer = { -1, 5, 3, { 8, 16, 6, 2, 4 } };
-static const Gen5ThrowSchedule sGen5BackThrowPlayerFull = { -1, 8, 3, { 8, 16, 6, 2, 4, 2, 2, 56 } };
+// Platinum's back animation (back_anim.json sequence 1) frames, re-timed to battle.gif f350-f372:
+// the GIF holds the ball at the hip for 7 ticks and plays the wind-up in 2+4 ticks (NANR: 8, 16, 6),
+// so the ball is released on frame 3 at tick 13 instead of tick 30. Follow-through keeps the NANR timing.
+static const Gen5ThrowSchedule sGen5BackThrowPlayer = { -1, 5, 3, { 7, 2, 4, 2, 4 } };
+static const Gen5ThrowSchedule sGen5BackThrowPlayerFull = { -1, 8, 3, { 7, 2, 4, 2, 4, 2, 2, 56 } };
 
 // Encounter animations (front_intro_NNN.png; frame size and anchor in throw_schedule.json, read by the
 // renderer): durations in 1/60 s, played once, then the last frame holds
