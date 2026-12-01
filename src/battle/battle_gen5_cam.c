@@ -275,15 +275,17 @@ enum {
     REST_PRM_COUNT
 };
 
-// Distinct opaque-cell shapes kept per battler (an idle animation squashes and stretches it)
+// Opaque-cell shapes kept per battler, one per foot row its idle animation stands it on
 #define REST_MAX_SHAPES 6
 
 typedef struct Gen5RestSprite {
     BOOL valid;
-    // The renderer's 16 x 12 opaque cells over the sprite canvas, each distinct shape seen while
-    // settled (the last slot takes the union once they are full)
+    // The renderer's 16 x 12 opaque cells over the sprite canvas while settled, per foot row (the
+    // canvas row on the pad: the frame's opaque bottom): the union of the frames' cells and the
+    // union of their top halves (the suite's top half: the upper half of a frame's occupied rows)
     unsigned short shapes[REST_MAX_SHAPES][12];
-    int shapeFootRow[REST_MAX_SHAPES]; // the canvas row on the pad for that frame (its opaque bottom)
+    unsigned short tops[REST_MAX_SHAPES][12];
+    int shapeFootRow[REST_MAX_SHAPES];
     int numShapes;
     int texW, texH;
     float spriteScale;
@@ -1761,7 +1763,7 @@ BOOL BattleGen5Cam_GetLegacyRemap(float out[6])
 // Clearance kept around the HUD (canvas pixels): the healthboxes bob a pixel, the sprite cells
 // are coarse, and the idle drift moves the view a little
 #define REST_HUD_MARGIN 2.0f
-#define REST_FIT_TAU 0.30f // s, the ease from one fit to the next (a switch while at rest)
+#define REST_FIT_TAU 0.15f // s, the ease from one fit to the next (a new animation frame, a switch at rest)
 
 // The search box around the default rest
 #define REST_ZOOM_MIN 1.15f
@@ -1797,12 +1799,17 @@ static const Gen5HudRect kRestHudPixel[] = {
 
 #define REST_MAX_HUD 8
 
-typedef struct Gen5RestShape {
-    float baseY; // the billboard's bottom edge (world y) for this frame's footRow
+typedef struct Gen5RestGrid {
     unsigned short occ[12];
     unsigned char runs[12][8][2]; // the occupied columns of each row as runs [first, last + 1)
     int numRuns[12];
-    int rows[12], numRows, topRows;
+    int rows[12], numRows;
+} Gen5RestGrid;
+
+typedef struct Gen5RestShape {
+    float baseY; // the billboard's bottom edge (world y) for this foot row
+    Gen5RestGrid all; // every frame's cells
+    Gen5RestGrid top; // every frame's top half
 } Gen5RestShape;
 
 typedef struct Gen5RestScene {
@@ -1874,6 +1881,36 @@ static void RestSceneHud(Gen5RestScene *sc, const Gen5HudRect *r, int n)
     }
 }
 
+static void RestGridSetup(Gen5RestGrid *g, const unsigned short occ[12])
+{
+    int r;
+
+    memset(g, 0, sizeof(*g));
+    memcpy(g->occ, occ, sizeof(g->occ));
+    for (r = 0; r < 12; ++r) {
+        int c = 0;
+        if (occ[r]) {
+            g->rows[g->numRows++] = r;
+        }
+        while (c < 16 && g->numRuns[r] < 8) {
+            int c0;
+            while (c < 16 && !(occ[r] >> c & 1)) {
+                c++;
+            }
+            if (c >= 16) {
+                break;
+            }
+            c0 = c;
+            while (c < 16 && (occ[r] >> c & 1)) {
+                c++;
+            }
+            g->runs[r][g->numRuns[r]][0] = (unsigned char)c0;
+            g->runs[r][g->numRuns[r]][1] = (unsigned char)c;
+            g->numRuns[r]++;
+        }
+    }
+}
+
 static BOOL RestSceneSetup(Gen5RestScene *sc, const SIM_Battle3DFrame *frame)
 {
     int i;
@@ -1895,7 +1932,7 @@ static BOOL RestSceneSetup(Gen5RestScene *sc, const SIM_Battle3DFrame *frame)
         const float *pad = isPlayer ? kSinglePlayerPos : kSingleEnemyPos;
         float modelScale = isPlayer ? SINGLE_PLAYER_MON_SCALE : SINGLE_ENEMY_MON_SCALE;
         float s = rs->spriteScale < 0.75f ? 0.75f : (rs->spriteScale > 1.25f ? 1.25f : rs->spriteScale);
-        int r, n, footRow;
+        int n, footRow;
 
         if (!rs->valid || rs->texW <= 0 || rs->texH <= 0) {
             continue;
@@ -1908,38 +1945,22 @@ static BOOL RestSceneSetup(Gen5RestScene *sc, const SIM_Battle3DFrame *frame)
         sc->base[i][2] = pad[2];
         for (n = 0; n < rs->numShapes; ++n) {
             Gen5RestShape *sh = &sc->shape[i][sc->numShapes[i]];
-            memset(sh, 0, sizeof(*sh));
-            memcpy(sh->occ, rs->shapes[n], sizeof(sh->occ));
             footRow = rs->shapeFootRow[n] < 1 ? 1 : (rs->shapeFootRow[n] > rs->texH ? rs->texH : rs->shapeFootRow[n]);
             sh->baseY = sc->base[i][1] - (1.0f - (float)footRow / (float)rs->texH) * sc->quadH[i];
-            for (r = 0; r < 12; ++r) {
-                int c = 0;
-                if (sh->occ[r]) {
-                    sh->rows[sh->numRows++] = r;
+            RestGridSetup(&sh->all, rs->shapes[n]);
+            {
+                // An idle animation lowers the top half by a cell now and then (a bob, a squash) and
+                // the first such frame may come only at the command menu: keep a cell of room below
+                unsigned short top[12];
+                int r;
+                for (r = 0; r < 12; ++r) {
+                    top[r] = rs->tops[n][r] | (r > 0 ? rs->tops[n][r - 1] : 0);
                 }
-                while (c < 16 && sh->numRuns[r] < 8) {
-                    int c0;
-                    while (c < 16 && !(sh->occ[r] >> c & 1)) {
-                        c++;
-                    }
-                    if (c >= 16) {
-                        break;
-                    }
-                    c0 = c;
-                    while (c < 16 && (sh->occ[r] >> c & 1)) {
-                        c++;
-                    }
-                    sh->runs[r][sh->numRuns[r]][0] = (unsigned char)c0;
-                    sh->runs[r][sh->numRuns[r]][1] = (unsigned char)c;
-                    sh->numRuns[r]++;
-                }
+                RestGridSetup(&sh->top, top);
             }
-            if (sh->numRows == 0) {
-                continue;
+            if (sh->all.numRows > 0) {
+                sc->numShapes[i]++;
             }
-            // The suite's top half: the upper half of the occupied rows
-            sh->topRows = (sh->numRows + 1) / 2;
-            sc->numShapes[i]++;
         }
         if (sc->numShapes[i] == 0) {
             continue;
@@ -1984,16 +2005,16 @@ static float Overlap1D(float a0, float a1, float b0, float b1)
     return hi > lo ? hi - lo : 0.0f;
 }
 
-// Covered fraction of a battler's cells (the first numRows occupied rows) by the HUD; rows in the
-// upper third weigh rowWeight
-static float RestCoverage(const Gen5RestScene *sc, const Gen5RestShape *sh, const float q[4], int numRows, float rowWeight,
+// Covered fraction of a grid of a battler's cells by the HUD; rows in the upper third weigh
+// rowWeight
+static float RestCoverage(const Gen5RestScene *sc, const Gen5RestGrid *sh, const float q[4], float rowWeight,
     BOOL withStrip, float *outStrip, float *outEdge, BOOL bottomFree)
 {
     float cw = (q[2] - q[0]) / 16.0f, ch = (q[3] - q[1]) / 12.0f;
     float covered = 0.0f, total = 0.0f, strip = 0.0f, edge = 0.0f;
     int ri, k, c;
 
-    for (ri = 0; ri < numRows; ++ri) {
+    for (ri = 0; ri < sh->numRows; ++ri) {
         int r = sh->rows[ri];
         unsigned bits = sh->occ[r];
         float y0 = q[1] + (float)r * ch, y1 = y0 + ch;
@@ -2045,7 +2066,7 @@ static float RestCost(const Gen5RestScene *sc, const float prm[REST_PRM_COUNT])
     RestPose(HomePos(), HomeTgt(), prm, 1.0f, eye, tgt, &zoom);
     ProjectorSetup(&p, eye, tgt, FovForZoom(26.0f, zoom), sc->aspect);
 
-    // Each battler costs its worst shape (the frames of its idle animation)
+    // Each battler costs its worst foot row (the frames of its idle animation)
     if (sc->have[1]) {
         float worst = 0.0f;
         for (n = 0; n < sc->numShapes[1]; ++n) {
@@ -2054,7 +2075,7 @@ static float RestCost(const Gen5RestScene *sc, const float prm[REST_PRM_COUNT])
             if (!RestQuadRect(sc, &p, 1, sh->baseY, q)) {
                 return 1e9f;
             }
-            c = 100.0f * RestCoverage(sc, sh, q, sh->numRows, 2.0f, TRUE, &strip, &edge, FALSE);
+            c = 100.0f * RestCoverage(sc, &sh->all, q, 2.0f, TRUE, &strip, &edge, FALSE);
             c += 200.0f * strip + 200.0f * edge;
             worst = c > worst ? c : worst;
         }
@@ -2068,9 +2089,9 @@ static float RestCost(const Gen5RestScene *sc, const float prm[REST_PRM_COUNT])
             if (!RestQuadRect(sc, &p, 0, sh->baseY, q)) {
                 return 1e9f;
             }
-            c = 100.0f * RestCoverage(sc, sh, q, sh->topRows, 1.0f, TRUE, &strip, &edge, TRUE);
+            c = 100.0f * RestCoverage(sc, &sh->top, q, 1.0f, TRUE, &strip, &edge, TRUE);
             // the whole back sprite stays inside the sides and the top (the bottom may crop it)
-            (void)RestCoverage(sc, sh, q, sh->numRows, 1.0f, FALSE, &strip, &edgeAll, TRUE);
+            (void)RestCoverage(sc, &sh->all, q, 1.0f, FALSE, &strip, &edgeAll, TRUE);
             c += 200.0f * edgeAll;
             worst = c > worst ? c : worst;
         }
@@ -2166,14 +2187,15 @@ static void RestSolve(const Gen5RestScene *sc, BOOL full, float out[REST_PRM_COU
     *outCost = bestCost;
 }
 
-// Keeps each battler's sprite cells while the view is settled: every distinct shape of the
-// renderer's cells since the battler last changed (a send-out, a faint, another sprite size,
-// scale or altitude)
+// Keeps each battler's sprite cells while the view is settled: the union of the renderer's cells
+// (and of their top halves) per foot row since the battler last changed (a send-out, a faint,
+// another sprite size, scale or altitude)
 static void RestTrackSprites(const SIM_Battle3DFrame *frame, BOOL settled)
 {
     SIM_Battle3DGen5Debug rd;
     BOOL haveRender;
-    int i, r, n;
+    unsigned short top[12];
+    int i, r, n, rows, half;
 
     haveRender = SIM_Battle3D_GetGen5Debug(&rd) ? TRUE : FALSE;
     for (i = 0; i < 2; ++i) {
@@ -2210,21 +2232,37 @@ static void RestTrackSprites(const SIM_Battle3DFrame *frame, BOOL settled)
             rs->spriteScale = spriteScale;
             rs->elevPx = sG5ElevPx[i];
         }
-        for (n = 0; n < rs->numShapes; ++n) {
-            if (rs->shapeFootRow[n] == db->footRow && memcmp(rs->shapes[n], db->occ, sizeof(rs->shapes[n])) == 0) {
-                break;
+        // The frame's top half: the upper half of its occupied rows
+        memset(top, 0, sizeof(top));
+        for (r = 0, rows = 0; r < 12; ++r) {
+            rows += db->occ[r] ? 1 : 0;
+        }
+        for (r = 0, half = (rows + 1) / 2; r < 12 && half > 0; ++r) {
+            if (db->occ[r]) {
+                top[r] = db->occ[r];
+                half--;
             }
         }
-        if (n < rs->numShapes) {
-            continue;
+        // Its foot row's shape, else a new one, else the nearest foot row's
+        for (n = 0; n < rs->numShapes && rs->shapeFootRow[n] != db->footRow; ++n) {
         }
-        if (rs->numShapes < REST_MAX_SHAPES) {
-            rs->shapeFootRow[rs->numShapes] = db->footRow;
-            memcpy(rs->shapes[rs->numShapes++], db->occ, sizeof(rs->shapes[0]));
-        } else {
-            for (r = 0; r < 12; ++r) {
-                rs->shapes[REST_MAX_SHAPES - 1][r] |= db->occ[r];
+        if (n == rs->numShapes) {
+            if (rs->numShapes < REST_MAX_SHAPES) {
+                rs->shapeFootRow[rs->numShapes++] = db->footRow;
+            } else {
+                int k, bestD = 1 << 30;
+                for (k = 0; k < rs->numShapes; ++k) {
+                    int dd = abs(rs->shapeFootRow[k] - db->footRow);
+                    if (dd < bestD) {
+                        bestD = dd;
+                        n = k;
+                    }
+                }
             }
+        }
+        for (r = 0; r < 12; ++r) {
+            rs->shapes[n][r] |= db->occ[r];
+            rs->tops[n][r] |= top[r];
         }
     }
 }
@@ -2251,6 +2289,7 @@ static u32 RestSignature(const SIM_Battle3DFrame *frame)
             REST_HASH(rs->shapeFootRow[n]);
             for (r = 0; r < 12; ++r) {
                 REST_HASH(rs->shapes[n][r]);
+                REST_HASH(rs->tops[n][r]);
             }
         }
         REST_HASH(rs->texW);
@@ -2293,7 +2332,9 @@ static void StepRestFraming(SIM_Battle3DFrame *frame, BOOL rest)
         rf->haveCur = TRUE;
     }
 
-    RestTrackSprites(frame, rest);
+    // The cells are gathered from the landing on (the intro's last shots show the idle animation
+    // too), outside move animations
+    RestTrackSprites(frame, !frame->moveAnimActive && sG5.phase != GEN5_PHASE_FAINT);
     if (rest && RestSpritesReady(frame)) {
         u32 sig = RestSignature(frame);
         if (!rf->solved || sig != rf->sig) {
@@ -2319,14 +2360,15 @@ static void StepRestFraming(SIM_Battle3DFrame *frame, BOOL rest)
         }
     }
 
+    if (rf->blend <= 0.0f) {
+        // Out of the resting view: the next rest eases in straight to the fit
+        memcpy(rf->cur, rf->fit, sizeof(rf->cur));
+    }
     rf->blend += (goal - rf->blend) * a;
     if (fabsf(goal - rf->blend) < 0.001f) {
         rf->blend = goal;
     }
-    if (rf->blend <= 0.0f) {
-        // Out of the resting view: the next rest starts from the fit
-        memcpy(rf->cur, rf->fit, sizeof(rf->cur));
-    } else {
+    if (rf->blend > 0.0f) {
         float b = 1.0f - expf(-sG5.dt / REST_FIT_TAU);
         for (k = 0; k < REST_PRM_COUNT; ++k) {
             rf->cur[k] += (rf->fit[k] - rf->cur[k]) * b;
