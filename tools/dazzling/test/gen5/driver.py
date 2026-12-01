@@ -309,6 +309,8 @@ def battle(session, spec, plan, spec_dir, tag, on_sample=None, max_frames=12000,
                     if d != "wait":  # "wait": the plan wants more frames of this menu first
                         run.menu_samples.append((frame, gen5))
                         req = {"cmd": "battle_decide", "battler": 0}
+                        if doubles and d.get("action") == "move":
+                            req["target"] = 1  # the target menu only takes a queued target >= 0
                         req.update(d)
                         session.cmd(req)
                         if doubles and d.get("action") != "run":
@@ -362,6 +364,12 @@ def battle(session, spec, plan, spec_dir, tag, on_sample=None, max_frames=12000,
         except SessionDead:
             pass
     session.settle_needed = True
+    # A lost spec battle leaves the field black and unloaded (no whiteout warp; known bug), and
+    # the next start_battle segfaults in FieldBattleDTO_Init: start the next battle from a fresh process
+    lost = len([e for e in run.events if e.get("type") == "faint" and e.get("battler") in (0, 2)]) >= len(spec.get("player") or [1])
+    run.lost = lost
+    if lost and session.alive():
+        session.close()
     if run.outcome in ("softlock", "timeout", "plan_error"):
         session.close()  # the next battle starts from a fresh process
     return run

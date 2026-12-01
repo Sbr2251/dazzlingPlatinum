@@ -32,6 +32,10 @@ def inter(a, b):
     return max(0.0, x1 - x0) * max(0.0, y1 - y0)
 
 
+def top_half_rect(r):
+    return [r[0], r[1], r[2], r[3] / 2.0] if r else None
+
+
 def top_half(r):
     return [r[0], r[1], r[2], r[3] / 2.0] if r else None
 
@@ -75,6 +79,33 @@ class Violation:
                 "detail": self.detail, "severity": self.severity, "shot": self.shot}
 
 
+def opaque_cells(b, top_half=False):
+    """The battler's opaque cells as canvas rects (16 x 12 grid over its quad, from the renderer's
+    occupancy bits), or None when the sample has no grid."""
+    occ, q = b.get("occ"), b.get("quad")
+    if not occ or not q or not any(occ):
+        return None
+    rows = [r for r in range(12) if occ[r]]
+    if top_half:
+        rows = rows[:max(1, (len(rows) + 1) // 2)]
+    cw, ch = q[2] / 16.0, q[3] / 12.0
+    return [[q[0] + c * cw, q[1] + r * ch, cw, ch] for r in rows for c in range(16) if occ[r] >> c & 1]
+
+
+def sprite_overlap(b, rects, top_half=False):
+    """Fraction of the battler's opaque area under the HUD rects (cell-accurate when the occupancy
+    grid is there, else the opaque bounding box)."""
+    cells = opaque_cells(b, top_half)
+    if cells is None:
+        r = top_half_rect(b["rect"]) if top_half else b["rect"]
+        a = area(r)
+        return sum(inter(r, x) for x in rects) / a if a > 1 else 0.0
+    total = sum(area(c) for c in cells)
+    if total <= 1:
+        return 0.0
+    return sum(inter(c, x) for c in cells for x in rects) / total
+
+
 def battler(g, side_player):
     for b in g.get("battlers") or []:
         if b.get("player") == side_player and b.get("b") in (0, 1):
@@ -88,29 +119,29 @@ def hud_elements(g):
     hud = g.get("hud") or {}
     for hb in hud.get("healthboxes") or []:
         if hb.get("visible") and hb.get("rect"):
-            out.append((f"healthbox{hb['b']}", hb["rect"]))
+            out.append((f"healthbox{hb['b']}", hb["rect"], hb.get("parts") or [hb["rect"]]))
     strip = hud.get("strip") or {}
     if strip.get("visible") and strip.get("alpha", 0) > 0.0:
-        out.append(("text_strip", strip["rect"]))
+        out.append(("text_strip", strip["rect"], [strip["rect"]]))
     menu = hud.get("menu") or {}
     if menu.get("visible") and menu.get("rect") and menu["rect"][2] > 0:
-        out.append(("command_menu", menu["rect"]))
+        out.append(("command_menu", menu["rect"], [menu["rect"]]))
     for t in hud.get("trays") or []:
         if t.get("visible") and t.get("rect"):
-            out.append((f"party_tray{t['side']}", t["rect"]))
+            out.append((f"party_tray{t['side']}", t["rect"], [t["rect"]]))
     hd = hud.get("hd") or {}
     if hd.get("active"):
         for i, e in enumerate(hd.get("buttons") or []):
-            out.append((f"hd_button{i}", e["rect"]))
+            out.append((f"hd_button{i}", e["rect"], [e["rect"]]))
         for i, e in enumerate(hd.get("moves") or []):
-            out.append((f"hd_move{i}", e["rect"]))
+            out.append((f"hd_move{i}", e["rect"], [e["rect"]]))
         for e in hd.get("party") or []:
-            out.append((f"hd_party{e['side']}", e["rect"]))
+            out.append((f"hd_party{e['side']}", e["rect"], [e["rect"]]))
         for i, e in enumerate(hd.get("cards") or []):
-            out.append((f"hd_card{i}", e["rect"]))
+            out.append((f"hd_card{i}", e["rect"], [e["rect"]]))
         dlg = hd.get("dialogue") or {}
         if dlg.get("visible") and dlg.get("rect") and dlg["rect"][2] > 0:
-            out.append(("hd_dialogue", dlg["rect"]))
+            out.append(("hd_dialogue", dlg["rect"], [dlg["rect"]]))
     return out
 
 
@@ -151,8 +182,10 @@ def _layout_violations(g, frame, doubles_ok=False):
         er = enemy["rect"]
         ea = area(er)
         if ea > 1:
-            for name, r in huds:
-                pct = inter(er, r) / ea
+            for name, r, parts in huds:
+                if inter(er, r) <= 0:
+                    continue
+                pct = sprite_overlap(enemy, parts)
                 if name == "text_strip":
                     if pct > STRIP_ENEMY_MAX + 1e-6:
                         out.append(Violation("strip_covers_enemy", frame, f"enemy/{name}", pct, ctx, g))
@@ -162,15 +195,17 @@ def _layout_violations(g, frame, doubles_ok=False):
         th = top_half(player["rect"])
         ta = area(th)
         if ta > 1:
-            for name, r in huds:
-                pct = inter(th, r) / ta
+            for name, r, parts in huds:
+                if inter(th, r) <= 0:
+                    continue
+                pct = sprite_overlap(player, parts, top_half=True)
                 if pct > PLAYER_TOP_HUD_MAX:
                     out.append(Violation("player_top_hud_overlap", frame, f"player_top/{name}", pct, ctx, g))
-    hbs = [(n, r) for n, r in huds if n.startswith("healthbox")]
+    hbs = [(n, p) for n, r, p in huds if n.startswith("healthbox")]
     for i in range(len(hbs)):
         for j in range(i + 1, len(hbs)):
-            a = inter(hbs[i][1], hbs[j][1])
-            small = min(area(hbs[i][1]), area(hbs[j][1])) or 1.0
+            a = sum(inter(x, y) for x in hbs[i][1] for y in hbs[j][1])
+            small = min(sum(area(x) for x in hbs[i][1]), sum(area(y) for y in hbs[j][1])) or 1.0
             if a / small > HEALTHBOX_OVERLAP_MAX + 1e-6:
                 out.append(Violation("healthbox_overlap", frame, f"{hbs[i][0]}/{hbs[j][0]}", a / small, ctx, g))
     if at_rest(g):

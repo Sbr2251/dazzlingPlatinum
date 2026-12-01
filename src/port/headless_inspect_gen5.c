@@ -213,7 +213,17 @@ static Rect SpriteRect(const Sprite *sprite)
 // Like SpriteRect, but only the opaque pixels (non-zero palette index) of the OAMs, read back
 // from main OBJ VRAM (1D character mapping). Falls back to SpriteRect when the cell or its
 // characters cannot be read.
+#define MAX_PARTS 40
+
+static Rect SpriteOpaqueRectParts(const Sprite *sprite, Rect *parts, int *numParts);
+
 static Rect SpriteOpaqueRect(const Sprite *sprite)
+{
+    return SpriteOpaqueRectParts(sprite, NULL, NULL);
+}
+
+// parts (optional): one opaque rect per OAM, so overlaps can skip the transparent corners
+static Rect SpriteOpaqueRectParts(const Sprite *sprite, Rect *parts, int *numParts)
 {
     Rect r = { FALSE, 0, 0, 0, 0 };
     const NNSG2dCellData *cell = NULL;
@@ -222,6 +232,9 @@ static Rect SpriteOpaqueRect(const Sprite *sprite)
     float px, py;
     int i;
 
+    if (numParts != NULL) {
+        *numParts = 0;
+    }
     if (sprite == NULL || !(sprite->type == CELL_ANIM_TYPE_CELL || sprite->type == CELL_ANIM_TYPE_VRAM_CELL)
         || sprite->affineOverwriteMode != NNS_G2D_RND_AFFINE_OVERWRITE_NONE) {
         return SpriteRect(sprite);
@@ -247,7 +260,8 @@ static Rect SpriteOpaqueRect(const Sprite *sprite)
         BOOL is8bpp = (oam->attr0 >> 13) & 1;
         BOOL hflip = (oam->attr1 >> 12) & 1;
         BOOL vflip = (oam->attr1 >> 13) & 1;
-        int w, h, tx, ty, x, y, x0 = 999, y0 = 999, x1 = -1, y1 = -1;
+        int w, h, tx, ty, x, y;
+        signed char tb[8][8][4];
         u32 chr, tileBytes = is8bpp ? 64 : 32;
 
         if (shape > 2 || ((oam->attr0 >> 8) & 1)) {
@@ -265,6 +279,8 @@ static Rect SpriteOpaqueRect(const Sprite *sprite)
         if (chr + (u32)(w / 8) * (u32)(h / 8) * tileBytes > HW_OBJ_VRAM_SIZE) {
             continue;
         }
+        // per screen tile: the opaque pixel bounds inside it (-1 = transparent tile)
+        memset(tb, -1, sizeof(tb));
         for (ty = 0; ty < h / 8; ty++) {
             for (tx = 0; tx < w / 8; tx++) {
                 const u8 *tile = vram + chr + (u32)(ty * (w / 8) + tx) * tileBytes;
@@ -272,6 +288,7 @@ static Rect SpriteOpaqueRect(const Sprite *sprite)
                     for (x = 0; x < 8; x++) {
                         int v = is8bpp ? tile[y * 8 + x] : ((tile[y * 4 + x / 2] >> ((x & 1) * 4)) & 0xF);
                         int sx, sy;
+                        signed char *t;
                         if (v == 0) {
                             continue;
                         }
@@ -283,16 +300,42 @@ static Rect SpriteOpaqueRect(const Sprite *sprite)
                         if (vflip) {
                             sy = h - 1 - sy;
                         }
-                        x0 = sx < x0 ? sx : x0;
-                        y0 = sy < y0 ? sy : y0;
-                        x1 = sx > x1 ? sx : x1;
-                        y1 = sy > y1 ? sy : y1;
+                        t = tb[sy / 8][sx / 8];
+                        if (t[0] < 0) {
+                            t[0] = t[2] = (signed char)sx;
+                            t[1] = t[3] = (signed char)sy;
+                        } else {
+                            t[0] = sx < t[0] ? (signed char)sx : t[0];
+                            t[1] = sy < t[1] ? (signed char)sy : t[1];
+                            t[2] = sx > t[2] ? (signed char)sx : t[2];
+                            t[3] = sy > t[3] ? (signed char)sy : t[3];
+                        }
                     }
                 }
             }
         }
-        if (x1 >= 0) {
-            Grow(&r, px + ox + x0, py + oy + y0, px + ox + x1 + 1, py + oy + y1 + 1);
+        // one part per run of opaque tiles in a tile row
+        for (ty = 0; ty < h / 8; ty++) {
+            for (tx = 0; tx < w / 8;) {
+                int ax0 = 999, ay0 = 999, ax1 = -1, ay1 = -1;
+                if (tb[ty][tx][0] < 0) {
+                    tx++;
+                    continue;
+                }
+                while (tx < w / 8 && tb[ty][tx][0] >= 0) {
+                    signed char *t = tb[ty][tx];
+                    ax0 = t[0] < ax0 ? t[0] : ax0;
+                    ay0 = t[1] < ay0 ? t[1] : ay0;
+                    ax1 = t[2] > ax1 ? t[2] : ax1;
+                    ay1 = t[3] > ay1 ? t[3] : ay1;
+                    tx++;
+                }
+                Grow(&r, px + ox + ax0, py + oy + ay0, px + ox + ax1 + 1, py + oy + ay1 + 1);
+                if (parts != NULL && numParts != NULL && *numParts < MAX_PARTS) {
+                    Rect p = { TRUE, px + ox + ax0, py + oy + ay0, px + ox + ax1 + 1, py + oy + ay1 + 1 };
+                    parts[(*numParts)++] = p;
+                }
+            }
         }
     }
     return r.valid ? r : SpriteRect(sprite);
@@ -325,14 +368,20 @@ static void WriteHud(Gen5Out *out, BattleSystem *battleSys, int maxBattlers)
     for (i = 0; i < maxBattlers; i++) {
         HealthBox *hb = BattleSystem_GetHealthBox(battleSys, i);
         Rect r = { FALSE, 0, 0, 0, 0 };
+        Rect parts[MAX_PARTS];
+        int numParts = 0, k;
         BOOL vis = FALSE;
         if (hb != NULL && hb->mainSprite != NULL) {
             vis = ManagedDrawn(hb->mainSprite);
-            r = SpriteOpaqueRect(hb->mainSprite->sprite);
+            r = SpriteOpaqueRectParts(hb->mainSprite->sprite, parts, &numParts);
         }
         Put(out, "%s{\"b\":%d,\"visible\":%s,", i ? "," : "", i, Bool(vis));
         PutRect(out, "rect", r);
-        Put(out, "}");
+        Put(out, ",\"parts\":[");
+        for (k = 0; k < numParts; k++) {
+            Put(out, "%s[%.1f,%.1f,%.1f,%.1f]", k ? "," : "", parts[k].x0, parts[k].y0, parts[k].x1 - parts[k].x0, parts[k].y1 - parts[k].y0);
+        }
+        Put(out, "]}");
     }
     Put(out, "],");
 
@@ -584,6 +633,8 @@ size_t HeadlessInspectGen5_Write(char *buf, size_t cap)
         PutRect(&out, "shadow", haveRender && b->shadowDrawn ? NdcRect(b->shadow) : (Rect) { FALSE, 0, 0, 0, 0 });
         Put(&out, ",");
         PutRect(&out, "pad", pad);
+        Put(&out, ",\"occ\":[%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u]", b->occ[0], b->occ[1], b->occ[2], b->occ[3], b->occ[4],
+            b->occ[5], b->occ[6], b->occ[7], b->occ[8], b->occ[9], b->occ[10], b->occ[11]);
         Put(&out, ",\"elev\":%.3f,\"foot_drop\":%.3f,\"quad_h\":%.3f,\"foot_row\":%d,\"tex\":[%d,%d],"
                   "\"send_out\":{\"active\":%s,\"landed\":%s,\"done\":%s}}",
             b->worldY, b->footDrop, b->quadH, b->footRow, b->texW, b->texH,

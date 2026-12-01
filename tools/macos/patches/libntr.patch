@@ -2334,10 +2334,10 @@ index 4c50209..fea3d68 100644
  
 diff --git a/include/simulator/sim_battle3d.h b/include/simulator/sim_battle3d.h
 new file mode 100644
-index 0000000..e9fab52
+index 0000000..b1ba600
 --- /dev/null
 +++ b/include/simulator/sim_battle3d.h
-@@ -0,0 +1,215 @@
+@@ -0,0 +1,218 @@
 +#ifndef SIM_BATTLE3D_H
 +#define SIM_BATTLE3D_H
 +
@@ -2531,6 +2531,9 @@ index 0000000..e9fab52
 +    float footDrop;     // world units the quad is dropped so footRow sits on worldY
 +    float quadH;        // world height of the quad
 +    int texW, texH, footRow;
++    // Opaque-pixel occupancy of the sprite texture: 16 x 12 cells over the whole quad (bit c of
++    // occ[r] = some opaque pixel in column c, row r; row 0 at the top)
++    unsigned short occ[12];
 +} SIM_Battle3DGen5DebugBattler;
 +typedef struct SIM_Battle3DGen5Debug {
 +    unsigned int renderCount; // increments every Gen 5 scene render
@@ -18015,10 +18018,10 @@ index 0000000..d9049a8
 +} // namespace SIM::Render
 diff --git a/libraries/sim/src/render_gpu/fx_battle_gen5.cpp b/libraries/sim/src/render_gpu/fx_battle_gen5.cpp
 new file mode 100644
-index 0000000..a3f5ea7
+index 0000000..09db789
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/fx_battle_gen5.cpp
-@@ -0,0 +1,1026 @@
+@@ -0,0 +1,1027 @@
 +#include "fx_battle_gen5.hpp"
 +#include "fx_battle_gen5_burst.hpp"
 +#include "fx_battle_gen5_debug.hpp"
@@ -18499,6 +18502,7 @@ index 0000000..a3f5ea7
 +        dst.h = src.h;
 +      }
 +      frame->UploadTexture(dst.tex, src.rgba.data());
++      Gen5DebugTexture(i, src.rgba.data(), src.w, src.h);
 +      {
 +        // Opaque bounds for the materialize halo (haloAmount): centre it on the visible mon,
 +        // not on the 128x96 canvas.
@@ -19511,10 +19515,10 @@ index 0000000..b2b3041
 +}  // namespace SIM::Render
 diff --git a/libraries/sim/src/render_gpu/fx_battle_gen5_debug.cpp b/libraries/sim/src/render_gpu/fx_battle_gen5_debug.cpp
 new file mode 100644
-index 0000000..c5154ac
+index 0000000..9b05547
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/fx_battle_gen5_debug.cpp
-@@ -0,0 +1,129 @@
+@@ -0,0 +1,144 @@
 +#include "fx_battle_gen5_debug.hpp"
 +
 +#include <simulator/sim_battle3d.h>
@@ -19531,6 +19535,7 @@ index 0000000..c5154ac
 +SIM_Battle3DGen5Debug gPublished{};
 +SIM_Battle3DGen5Debug gWorking{};
 +bool gHavePublished = false;
++unsigned short gOcc[SIM_BATTLE3D_MAX_BATTLERS][12];
 +
 +void EmptyRect(float r[4]) {
 +  r[0] = r[1] = 1.0f;
@@ -19610,6 +19615,7 @@ index 0000000..c5154ac
 +    }
 +  }
 +  b.drawn = 1;
++  std::memcpy(b.occ, gOcc[slot], sizeof(b.occ));
 +  b.worldY = worldY;
 +  b.footDrop = footDrop;
 +  b.quadH = quadH;
@@ -19630,6 +19636,19 @@ index 0000000..c5154ac
 +  b.shadowDrawn = 1;
 +}
 +
++void Gen5DebugTexture(int slot, const unsigned char *rgba, int w, int h) {
++  if (slot < 0 || slot >= SIM_BATTLE3D_MAX_BATTLERS || !rgba || w <= 0 || h <= 0) return;
++  unsigned short occ[12] = {};
++  for (int y = 0; y < h; ++y) {
++    const int r = std::min(11, y * 12 / h);
++    for (int x = 0; x < w; ++x) {
++      if (rgba[(static_cast<size_t>(y) * w + x) * 4 + 3] > 16) occ[r] |= static_cast<unsigned short>(1u << std::min(15, x * 16 / w));
++    }
++  }
++  std::lock_guard<std::mutex> lock(gDebugMutex);
++  std::memcpy(gOcc[slot], occ, sizeof(occ));
++}
++
 +void Gen5DebugCommit() {
 +  std::lock_guard<std::mutex> lock(gDebugMutex);
 +  gPublished = gWorking;
@@ -19646,10 +19665,10 @@ index 0000000..c5154ac
 +}
 diff --git a/libraries/sim/src/render_gpu/fx_battle_gen5_debug.hpp b/libraries/sim/src/render_gpu/fx_battle_gen5_debug.hpp
 new file mode 100644
-index 0000000..230af51
+index 0000000..c1dcdb6
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/fx_battle_gen5_debug.hpp
-@@ -0,0 +1,21 @@
+@@ -0,0 +1,23 @@
 +#pragma once
 +
 +// Read-only diagnostics of the Gen 5 scene render (SIM_Battle3D_GetGen5Debug). RenderScene
@@ -19667,6 +19686,8 @@ index 0000000..230af51
 +                      float worldY, float footDrop, int texW, int texH, int footRow);
 +// A battler's ground shadow oval as EmitGroundShadow builds it
 +void Gen5DebugShadow(int slot, float wx, float wz, float rx, float rz);
++// A battler texture upload: records its opaque-pixel occupancy grid (kept until the next upload)
++void Gen5DebugTexture(int slot, const unsigned char *rgba, int w, int h);
 +// Publish the record for SIM_Battle3D_GetGen5Debug
 +void Gen5DebugCommit();
 +

@@ -66,8 +66,16 @@ class CaseRunner:
                 k = v.key()
                 if k in violations:
                     violations[k][1] += 1
-                    if v.pct > violations[k][0].pct:
-                        violations[k][0].pct = v.pct
+                    old = violations[k][0]
+                    if v.pct > old.pct * 1.25 and v.pct > old.pct + 0.03:
+                        # keep the evidence of the worst sample
+                        path = os.path.join(case_dir, f"v{len(shot_files):02d}_{frame:06d}.bmp")
+                        sess.screenshot(path)
+                        shot_files.append(path)
+                        v.shot = path
+                        violations[k][0] = v
+                    elif v.pct > old.pct:
+                        old.pct = v.pct
                     continue
                 path = os.path.join(case_dir, f"v{len(violations):02d}_{frame:06d}.bmp")
                 sess.screenshot(path)
@@ -104,9 +112,21 @@ class CaseRunner:
                         case.extra.setdefault("throw_frame", frame)
 
         spec = case.spec()
-        run = D.battle(session, spec, case.plan, self.specs, uid, on_sample=on_sample,
-                       max_frames=case.max_frames, idle_limit=case.idle_limit, shot_dir=case_dir,
-                       max_turns=case.max_turns)
+        for attempt in range(2):
+            run = D.battle(session, spec, case.plan, self.specs, uid, on_sample=on_sample,
+                           max_frames=case.max_frames, idle_limit=case.idle_limit, shot_dir=case_dir,
+                           max_turns=case.max_turns)
+            started = any(e.get("type") == "battle_start" for e in run.events)
+            if run.outcome != "crash" or started or attempt:
+                break
+            # A crash before battle_start is start_battle on a field that is not ready
+            # (FieldBattleDTO_Init -> GetTileAttributes): note it and retry in a fresh process
+            case.extra["start_crash_retry"] = (run.stderr or run.detail)[-600:]
+            violations.clear()
+            case.shot_frames.clear()
+            if hasattr(case, "turn_moves"):
+                case.turn_moves = []
+            session.ensure()
         by_species = {}
         for sp, lv in run.levels:
             by_species.setdefault(sp, set()).add(lv)
@@ -303,6 +323,12 @@ def main(argv=None):
     ap.add_argument("--species-limit", type=int, default=0, help="every k-th species, N total (full tier)")
     ap.add_argument("--keep-bmp", action="store_true", help="keep capture BMPs under <out>/work/shots")
     ap.add_argument("--list", action="store_true", help="list the cases and exit")
+    ap.add_argument("--rerun-failed", action="store_true",
+                    help="with --update: rerun the cases that crashed, timed out or soft-locked")
+    ap.add_argument("--report-only", action="store_true",
+                    help="rewrite index.html from <out>/results.json (drops cases that no longer exist)")
+    ap.add_argument("--update", action="store_true",
+                    help="keep the report in --out and replace only the cases run now (rerun a subset)")
     args = ap.parse_args(argv)
 
     fx = not args.no_interactive_fx
@@ -312,6 +338,16 @@ def main(argv=None):
                     move_limit=args.move_limit or None, species_limit=args.species_limit or None)
     if args.filter:
         cases = [c for c in cases if args.filter in c.id]
+    if args.report_only:
+        import json
+        out = os.path.abspath(args.out)
+        with open(os.path.join(out, "results.json")) as f:
+            old = json.load(f)
+        valid = {c.id for c in K.build(old["meta"].get("tier", "full"), main_st, alt_st)} | {cid for cid, _, _ in K.SKIPPED_FLOWS}
+        results = [r for r in old["results"] if r["id"] in valid]
+        write_reports(out, old["meta"], results)
+        print(f"{len(results)} cases -> {os.path.join(out, 'index.html')}")
+        return 0
     if args.list:
         for c in cases:
             print(f"{c.layer:8s} {c.settings.label():10s} {c.id}")
@@ -321,9 +357,22 @@ def main(argv=None):
         print(f"no game binary at {args.game}", file=sys.stderr)
         return 2
     out = os.path.abspath(args.out)
-    if os.path.isdir(out):
+    previous = []
+    prev_wall = 0
+    if args.update and os.path.exists(os.path.join(out, "results.json")):
+        import json
+        with open(os.path.join(out, "results.json")) as f:
+            old = json.load(f)
+        previous = old.get("results") or []
+        prev_wall = (old.get("meta") or {}).get("wall", 0)
+        if args.rerun_failed:
+            bad = {(r["id"], r.get("settings")) for r in previous
+                   if r.get("outcome") in ("crash", "timeout", "softlock", "suite_error", "plan_error")}
+            cases = [c for c in cases if (c.id, c.settings.label()) in bad]
+            print(f"rerunning {len(cases)} crashed / stuck cases")
+    elif os.path.isdir(out):
         shutil.rmtree(out)
-    os.makedirs(out)
+    os.makedirs(out, exist_ok=True)
     runner = CaseRunner(args, out)
     t0 = time.time()
     # group by settings so a worker reboots its game only when the HUD changes
@@ -339,28 +388,28 @@ def main(argv=None):
     for t in threads:
         t.join()
     wall = time.time() - t0
-    if "flows" in args.layers and not args.filter:
+    if previous:
+        fresh = {(r["id"], r.get("settings")) for r in results}
+        re_skip = "flows" in args.layers and not args.filter
+        results.extend(r for r in previous if (r["id"], r.get("settings")) not in fresh
+                       and not (re_skip and r.get("status") == "skip"))
+        wall += prev_wall
+    if "flows" in args.layers and not any(r.get("status") == "skip" for r in results):
         for cid, title, reason in K.SKIPPED_FLOWS:
             results.append({"id": cid, "layer": "flows", "title": title, "settings": "-", "status": "skip",
                             "reason": reason, "findings": [], "wall": 0})
     order = {"flows": 0, "stats": 1, "moves": 2, "species": 3}
     results.sort(key=lambda r: (order.get(r["layer"], 9), r["id"], r.get("settings", "")))
-    timings = {"total wall": wall}
-    for layer in order:
-        timings[f"{layer} (sum of case wall)"] = sum(r.get("wall", 0) for r in results if r["layer"] == layer)
+    valid = {c.id for c in cases} | {c.id for c in K.build(args.tier, main_st, alt_st)}
+    results = [r for r in results if r["id"] in valid or r.get("status") == "skip"]
     try:
         git = subprocess.run(["git", "-C", REPO, "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
     except Exception:
         git = "?"
     meta = {"tier": args.tier, "when": REP.now(), "game": args.game, "git": git, "jobs": args.jobs, "wall": wall,
-            "settings": sorted({c.settings.label() for c in cases}), "layers": args.layers}
-    galleries = []
-    sp = [r for r in results if r["layer"] == "species" and r.get("thumb")]
-    galleries.append(("Species at rest (foe / player)", [(r["thumb"], r["title"], r["status"]) for r in sp]))
-    mv = [r for r in results if r["layer"] == "moves" and r.get("thumb")]
-    galleries.append(("Move animations (busiest effect frame)", [(r["thumb"], r["title"], r["status"]) for r in mv]))
-    REP.write_json(out, meta, results, timings)
-    page = REP.write_html(out, meta, results, timings, elevation_rows(results), galleries, layout_rows(results))
+            "settings": sorted({r.get("settings") for r in results if r.get("settings") not in (None, "-")}),
+            "layers": args.layers}
+    page = write_reports(out, meta, results)
     shutil.rmtree(os.path.join(out, "work", "shots"), ignore_errors=True)
     if not args.keep_bmp:
         shutil.rmtree(os.path.join(out, "work", "run"), ignore_errors=True)
@@ -369,6 +418,21 @@ def main(argv=None):
           f"{sum(r['status'] == 'warn' for r in results)} warn, {sum(r['status'] == 'skip' for r in results)} skip "
           f"in {wall:.0f}s\nreport: {page}")
     return 1 if n_fail else 0
+
+
+def write_reports(out, meta, results):
+    order = {"flows": 0, "stats": 1, "moves": 2, "species": 3}
+    results.sort(key=lambda r: (order.get(r["layer"], 9), r["id"], r.get("settings", "")))
+    timings = {"total wall": meta.get("wall", 0)}
+    for layer in order:
+        timings[f"{layer} (sum of case wall)"] = sum(r.get("wall", 0) for r in results if r["layer"] == layer)
+    galleries = []
+    sp = [r for r in results if r["layer"] == "species" and r.get("thumb")]
+    galleries.append(("Species at rest (foe / player)", [(r["thumb"], r["title"], r["status"]) for r in sp]))
+    mv = [r for r in results if r["layer"] == "moves" and r.get("thumb")]
+    galleries.append(("Move animations (busiest effect frame)", [(r["thumb"], r["title"], r["status"]) for r in mv]))
+    REP.write_json(out, meta, results, timings)
+    return REP.write_html(out, meta, results, timings, elevation_rows(results), galleries, layout_rows(results))
 
 
 if __name__ == "__main__":

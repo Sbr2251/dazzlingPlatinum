@@ -180,8 +180,17 @@ def _first_waiting_after(run, frame):
 
 
 def _stat_events(run):
-    # BattleEvents_Poll diffs against zeroed stages on its first poll: drop those 0 -> 6 jumps
-    return [e for e in run.events if e.get("type") == "stat_stage" and 0 < abs(e.get("delta", 0)) <= 3]
+    # BattleEvents_Poll's first poll of a battle diffs against the previous battle's stages (or
+    # zeros): it emits jumps to raw 0 or back to neutral 6 before anything happened. Drop them.
+    first_menu = run.menu_samples[0][0] if run.menu_samples else 10 ** 9
+    out = []
+    for e in run.events:
+        if e.get("type") != "stat_stage" or not 0 < abs(e.get("delta", 0)) <= 3:
+            continue
+        if e.get("stage") == 0 or (e.get("stage") == 6 and e.get("_frame", 0) < first_menu and e.get("turn", 0) == 0):
+            continue
+        out.append(e)
+    return out
 
 
 def _placement_findings(move, anim, pclass, attacker_slot, defender_slot):
@@ -324,9 +333,14 @@ def _group_key(move):
     return "plain"
 
 
+TRAPS_USER = ("MOVE_INGRAIN",)  # the user can no longer run: end that battle with Memento
+
+
 def move_batches(moves):
     """Pack player-direction test moves into battles of up to 4 move slots."""
     groups = {}
+    out_traps = [("plain", [m, "MOVE_MEMENTO"]) for m in moves if m in TRAPS_USER]
+    moves = [m for m in moves if m not in TRAPS_USER]
     for m in moves:
         groups.setdefault(_group_key(m), []).append(m)
     batches = []
@@ -355,7 +369,7 @@ def move_batches(moves):
         out.append((key, head + tail[:1]))
         for t in tail[1:]:
             out.append((key, [t]))
-    return out
+    return out + out_traps
 
 
 class MoveCase(Case):
@@ -491,7 +505,7 @@ STATUS = [("MOVE_WILL_O_WISP", "burn"), ("MOVE_POISON_POWDER", "poison"), ("MOVE
           ("MOVE_THUNDER_WAVE", "paralysis"), ("MOVE_SPORE", "sleep"), ("MOVE_CONFUSE_RAY", "confusion"),
           ("MOVE_BLIZZARD", "freeze")]
 WEATHER = ["MOVE_RAIN_DANCE", "MOVE_SUNNY_DAY", "MOVE_SANDSTORM", "MOVE_HAIL"]
-X_ITEMS = [("ITEM_X_ATTACK", 1), ("ITEM_X_DEFENSE", 2), ("ITEM_X_SPEED", 3), ("ITEM_X_SP_ATK", 4),
+X_ITEMS = [("ITEM_X_ATTACK", 1), ("ITEM_X_DEFENSE", 2), ("ITEM_X_SPEED", 3), ("ITEM_X_SPECIAL", 4),
            ("ITEM_X_SP_DEF", 5), ("ITEM_X_ACCURACY", 6)]
 
 
@@ -679,7 +693,8 @@ class StatusCase(Case):
             frac, n = _effect_on(a, a["attacker"])
             if n and frac < 0.5:
                 pts = _anim_points(a)
-                out.append(Finding("status_effect_off_battler", "fail",
+                # rising particles (sleep Zs, burn embers) leave the sprite on purpose: a warning
+                out.append(Finding("status_effect_off_battler", "warn",
                                    f"a condition animation for battler {a['attacker']} has only {frac:.0%} of {n} effect "
                                    f"samples on it", frame=pts[len(pts) // 2][0], gen5=pts[len(pts) // 2][4]))
                 break
@@ -926,9 +941,8 @@ def flow_cases(settings):
             out = []
             # battle_end's result is not reliable ("end"): a catch ends the battle on the turn of a
             # ball with no faint and no run
-            evs = [e for e in run.events if e.get("type") in ("item", "faint", "battle_end", "turn_start")]
-            caught = (case.extra.get("party_after") == 2 or
-                      (len(evs) >= 2 and evs[-1].get("type") == "battle_end" and evs[-2].get("type") == "item"))
+            evs = [e for e in run.events if e.get("type") in ("item", "faint", "turn_start")]
+            caught = case.extra.get("party_after") == 2 or (run.outcome == "ended" and bool(evs) and evs[-1].get("type") == "item")
             case.extra["caught"] = caught
             if run.outcome == "ended" and not caught:
                 sev = "fail" if ball == "ITEM_MASTER_BALL" else "info"
