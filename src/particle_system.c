@@ -37,6 +37,14 @@ static void *sEmitterCallbackParam;
 static ParticleSystem *sUploadingParticleSystem;
 static ParticleSystemProjectionHook sProjectionHook;
 
+// Read-only diagnostics (ParticleSystem_DebugGetEmitters): the matrices of each system's last draw
+typedef struct ParticleSystemDebugMatrices {
+    BOOL valid;
+    MtxFx44 projection;
+    MtxFx43 view;
+} ParticleSystemDebugMatrices;
+static ParticleSystemDebugMatrices sDebugMatrices[MAX_PARTICLE_SYSTEMS];
+
 static const VecFx32 sParticleSystemDefaultCameraPos = VEC_FX32(0, 0, 4);
 static const VecFx32 sParticleSystemDefaultCameraUp = VEC_FX32(0, 1, 0);
 static const VecFx32 sParticleSystemDefaultCameraTarget = VEC_FX32(0, 0, 0);
@@ -450,6 +458,13 @@ void ParticleSystem_Draw(ParticleSystem *particleSystem)
     NNS_G3dGlbFlush();
 
     const MtxFx43 *viewMatrix = NNS_G3dGlbGetCameraMtx();
+
+    if (particleSystem->id < MAX_PARTICLE_SYSTEMS) {
+        sDebugMatrices[particleSystem->id].valid = TRUE;
+        sDebugMatrices[particleSystem->id].projection = *NNS_G3dGlbGetProjectionMtx();
+        sDebugMatrices[particleSystem->id].view = *viewMatrix;
+    }
+
     SPLManager_Draw(particleSystem->manager, viewMatrix);
 
     if (particleSystem->camera != NULL) {
@@ -780,4 +795,81 @@ void ParticleSystem_GetEmitterConvergenceForce(SPLEmitter *emitter, fx16 *force)
     }
 
     *force = behavior->force;
+}
+
+static BOOL DebugProject(const ParticleSystemDebugMatrices *m, float x, float y, float z, float *outX, float *outY)
+{
+    const float k = 1.0f / FX32_ONE;
+    float vx, vy, vz, cx, cy, cw;
+
+    vx = x * m->view.m[0][0] * k + y * m->view.m[1][0] * k + z * m->view.m[2][0] * k + m->view.m[3][0] * k;
+    vy = x * m->view.m[0][1] * k + y * m->view.m[1][1] * k + z * m->view.m[2][1] * k + m->view.m[3][1] * k;
+    vz = x * m->view.m[0][2] * k + y * m->view.m[1][2] * k + z * m->view.m[2][2] * k + m->view.m[3][2] * k;
+    cx = (vx * m->projection.m[0][0] + vy * m->projection.m[1][0] + vz * m->projection.m[2][0] + m->projection.m[3][0]) * k;
+    cy = (vx * m->projection.m[0][1] + vy * m->projection.m[1][1] + vz * m->projection.m[2][1] + m->projection.m[3][1]) * k;
+    cw = (vx * m->projection.m[0][3] + vy * m->projection.m[1][3] + vz * m->projection.m[2][3] + m->projection.m[3][3]) * k;
+    if (cw <= 1e-5f) {
+        return FALSE;
+    }
+    *outX = cx / cw;
+    *outY = cy / cw;
+    return TRUE;
+}
+
+int ParticleSystem_DebugGetEmitters(ParticleSystemDebugEmitter *out, int max)
+{
+    int count = 0;
+
+    for (int i = 0; i < MAX_PARTICLE_SYSTEMS; i++) {
+        ParticleSystem *particleSystem = sParticleSystems[i];
+
+        if (particleSystem == NULL || particleSystem->manager == NULL) {
+            continue;
+        }
+
+        for (SPLEmitter *emtr = particleSystem->manager->activeEmitters.first; emtr != NULL && count < max; emtr = emtr->next) {
+            ParticleSystemDebugEmitter *e = &out[count++];
+            float ex = (float)emtr->position.x / FX32_ONE;
+            float ey = (float)emtr->position.y / FX32_ONE;
+            float ez = (float)emtr->position.z / FX32_ONE;
+            float sx = 0.0f, sy = 0.0f;
+            int n = 0;
+
+            memset(e, 0, sizeof(*e));
+            e->system = i;
+            e->particles = emtr->particles.count + emtr->childParticles.count;
+            e->hidden = emtr->state.renderingDisabled ? TRUE : FALSE;
+            e->drawn = sDebugMatrices[i].valid;
+            if (!sDebugMatrices[i].valid) {
+                continue;
+            }
+            e->emitterValid = DebugProject(&sDebugMatrices[i], ex, ey, ez, &e->emitterX, &e->emitterY);
+            for (SPLParticle *ptcl = emtr->particles.first; ptcl != NULL; ptcl = ptcl->next) {
+                float px, py;
+
+                if (DebugProject(&sDebugMatrices[i], ex + (float)ptcl->position.x / FX32_ONE, ey + (float)ptcl->position.y / FX32_ONE,
+                        ez + (float)ptcl->position.z / FX32_ONE, &px, &py)) {
+                    if (n == 0) {
+                        e->minX = e->maxX = px;
+                        e->minY = e->maxY = py;
+                    } else {
+                        e->minX = px < e->minX ? px : e->minX;
+                        e->maxX = px > e->maxX ? px : e->maxX;
+                        e->minY = py < e->minY ? py : e->minY;
+                        e->maxY = py > e->maxY ? py : e->maxY;
+                    }
+                    sx += px;
+                    sy += py;
+                    n++;
+                }
+            }
+            e->projectedParticles = n;
+            if (n > 0) {
+                e->centroidX = sx / n;
+                e->centroidY = sy / n;
+            }
+        }
+    }
+
+    return count;
 }

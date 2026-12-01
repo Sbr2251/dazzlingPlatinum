@@ -1917,3 +1917,43 @@ BOOL BattleGen5Cam_IsCameraAwayFromHome(void)
     // Stall guard: a camera that is not ticking can never get home
     return (sG5.awayFromHome && BattleGen5Cam_IsDriving()) ? TRUE : FALSE;
 }
+
+void BattleGen5Cam_GetDebug(BattleGen5CamDebug *out)
+{
+    int i;
+
+    if (out == NULL) {
+        return;
+    }
+    memset(out, 0, sizeof(*out));
+    out->initialized = sG5.initialized;
+    out->phase = (int)sG5.phase;
+    out->phaseTime = sG5.phaseTime;
+    out->totalTime = sG5.totalTime;
+    out->isDoubles = sG5.isDoubles;
+    out->isTrainerBattle = sG5.isTrainerBattle;
+    out->revealActive = sG5.revealActive;
+    out->moving = sG5.moving;
+    out->awayFromHome = sG5.awayFromHome;
+    out->homing = sG5.homing;
+    out->menuOpen = sG5.menuOpen;
+    out->moveCamOnTarget = sG5.moveCamOnTarget;
+    out->restZoom = sG5.restZoom;
+    Vec3Copy(out->eye, sG5.eye);
+    Vec3Copy(out->tgt, sG5.tgt);
+    out->fov = sG5.fov;
+    out->moveAttacker = sG5.moveAttacker;
+    out->moveDefender = sG5.moveDefender;
+    out->faintSlot = sG5.faintSlot;
+    out->remapValid = sG5.remapValid;
+    memcpy(out->remap, sG5.remap, sizeof(out->remap));
+    for (i = 0; i < SIM_BATTLE3D_MAX_BATTLERS; i++) {
+        out->copyMap[i] = sG5.copyMap[i];
+        out->spriteRefValid[i] = sG5.spriteRef[i].valid;
+        out->footRow[i] = sG5.spriteRef[i].footRow;
+        out->spriteScale[i] = sG5.spriteRef[i].spriteScale;
+        out->sendOutActive[i] = sG5.sendOut[i].active;
+        out->sendOutLanded[i] = sG5.sendOut[i].landed;
+        out->sendOutDone[i] = sG5.sendOut[i].done;
+    }
+}

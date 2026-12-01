@@ -229,3 +229,79 @@ python3 tools/dazzling/test/run.py --game build_macos/main -j 2 --compare-backen
 3D rasterization differs by a few pixels between Apple's OpenGL and Mesa llvmpipe, so golden images are per platform:
 Linux uses `references/<dir>/`, macOS uses `references/<dir>_mac/` (e.g. `references/visual_mac/`). Record the Mac set on a
 Mac with `run.py --update --filter visual_`; Linux CI keeps using the base set.
+
+## Gen 5 battle suite (`gen5_suite.py`)
+
+Edge-case suite for the Gen 5 (BW2-style) 3D battle mode: sprites covered by the HUD, move
+animations, stat changes / status / weather, every species and the battle flows. It drives spec
+battles (`start_battle` from `fixtures/fixture_field.sav`) in lockstep and reads the read-only
+`{"cmd":"inspect","what":"gen5"}` diagnostics every 4 frames.
+
+```sh
+python3 tools/dazzling/test/gen5_suite.py --tier smoke            # ~2 min at -j 3: 16 moves, 6 species pairs, stats, 4 flows x 2 HUDs
+python3 tools/dazzling/test/gen5_suite.py --tier full -j 4        # every move (both directions), species + forms, stats, all flows
+python3 tools/dazzling/test/gen5_suite.py --tier full --layers moves --filter thunder   # one layer / a substring of case ids
+python3 tools/dazzling/test/gen5_suite.py --tier full --list      # list the cases
+```
+
+Defaults are the owner's settings: `ScreenLayout=wide`, `SIM_RENDERER=gpu`, `SIM_FX_BATTLEHUD=1`,
+`InternalResolutionScale=4` (`--scale`) and interactive FX (`SIM_HEADLESS_INTERACTIVE_FX=1`,
+`--no-interactive-fx` to drop it). The move/stat/species layers run in the pixel HUD (`--hud hd`
+for the HD HUD, `SIM_FX_HUDHD=1`); the flows always run in both. The report goes to
+`--out` (default `/tmp/dz/gen5-suite-report/index.html`, plus `results.json`); capture BMPs are
+deleted at the end of each case (`--keep-bmp` keeps them), only report PNGs stay. Exit status
+is 1 when any case fails.
+
+Layers (`tools/dazzling/test/gen5/`: `driver.py` sessions and the battle loop, `checks.py`
+layout rules, `cases.py` cases and per-case checks, `report.py` evidence images and HTML,
+`img.py` stdlib BMP/PNG helpers):
+
+- **Layout / occlusion** (every sample of every case; `checks.layout_violations`): the foe sprite
+  covered by any HUD element (healthboxes, text strip, pixel command/move menu, HD buttons / move
+  cards / party strips, party trays) by more than 3%; the top half of the player's back sprite by
+  more than 3%; healthboxes overlapping; the text strip over the foe at all; sprites out of the
+  view at rest (the player's bottom crop is allowed). A violation at rest (camera home, resting
+  zoom, no animation) is a fail; during the intro, a send-out or a camera move it is a
+  `_transition` warning. The first sample of each (rule, pair) is screenshotted and drawn with the
+  rects. The driver holds every command menu 48 frames before deciding, so the menu, the HUD and
+  the resting camera are checked as a player sees them.
+- **Moves** (`MoveCase`): player -> foe packs up to 4 test moves into one wild battle (Mew vs a
+  Blissey that splashes; set-ups for Dream Eater, Snore, Spit Up...; a foe move for Counter,
+  Mirror Coat, Snatch, Feint...; held items for Fling, Thief...); foe -> player runs each move
+  from a weak foe against a splashing Blissey. Per move: the animation starts and ends (no crash,
+  no softlock); the effect samples (particle centroids from every active emitter, the centres of
+  the battler copies drawn on the billboards) sit near the user or the target as the move's range
+  says (`effect_misplaced` / `effect_misses_target` / `effect_not_on_user`; field moves skipped);
+  at the next command menu the camera is home, the healthboxes, the strip and the menu are back,
+  nothing from the animation is still drawn, and both battlers are drawn. A move that never plays
+  its animation (it failed) is listed as "not exercised", not judged.
+- **Stats / status / weather**: Growl, Leer, Tail Whip, Screech, Charm, String Shot, Sand-Attack,
+  Fake Tears, Scary Face, Sweet Scent, Harden, Swords Dance, Agility, Double Team, Tail Glow,
+  Amnesia, Growth, Minimize used 3-4 times in both directions (stages to +-3 and beyond),
+  Intimidate on both sides, the X items; burn, poison, toxic, paralysis, sleep, confusion and
+  freeze in both directions; Rain Dance, Sunny Day, Sandstorm, Hail and battle-start field rain.
+  Checks the `stat_stage` / `status` / `weather` events land on the right battler and the
+  stat-change / condition animations play on that battler's sprite.
+- **Species** (`SpeciesCase`): every species as the foe and as the player (pairs), plus a set of
+  forms. At the settled command menu: both sprites drawn and sized, the player's send-out landed,
+  the shadow centre on the pad, and floaters (Platinum `addl_y_offset` >= 8) actually off the
+  ground (`floater_grounded`: world elevation at the ground value 0.40 and less than half the
+  expected visible lift). The report has the per-species elevation table (for verifying the flying
+  elevation fix) and a gallery of every rest frame.
+- **Flows** (both HUDs): wild run, trainer battle with two KOs / foe switch-in / battle end /
+  level-up, double trainer battle (legacy path), catches with six ball types (a ball sprite must be
+  seen at the foe), faint and forced switch, Roar and Whirlwind, U-turn and Baton Pass. Safari Zone,
+  Pal Park and tag battles are listed as skipped: `start_battle` cannot reach them.
+
+`inspect gen5` (`src/port/headless_inspect_gen5.c`), all rects `[x, y, w, h]` in the 342x192 wide
+canvas: `battlers[]` (`visible`, `rect` = the opaque sprite pixels as the renderer drew them,
+`quad`, `shadow`, `pad`, `elev`, `foot_drop`, `send_out`), `hud` (`healthboxes[]` from the OAM
+pixels, `strip` with `alpha`, pixel `menu`, `trays[]`, the last HD HUD frame), `cam` (`phase`,
+`at_home`, `rest_zoom`, `close_up`, attacker/defender, the legacy remap) and `anim` (move id,
+attacker, defender, every active particle emitter projected through the remapped particle
+camera, the battler copies through `BattleGen5Cam_GetCopyMap`, the animation's effect sprites).
+`{"cmd":"inspect","what":"gen5oam"}` lists the visible main-screen OBJs. The renderer side is
+`SIM_Battle3D_GetGen5Debug` (libntr `fx_battle_gen5_debug.cpp`); the getters are
+`BattleGen5Cam_GetDebug`, `ParticleSystem_DebugGetEmitters`,
+`BattleAnimSystem_DebugGetPokemonSpriteCopies`, `BattleTextbox_GetStripDebug`,
+`BattleHud_GetWindowDebug` and `GameHudHD_GetLastFrame`. None of them change game state.

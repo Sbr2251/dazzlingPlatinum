@@ -81,6 +81,7 @@ pokeplatinum_c = files(
     'camera.c',
     'billboard.c',
     'port/headless_inspect.c',
+    'port/headless_inspect_gen5.c',
     'sprite.c',
     'touch_screen.c',
     'timer.c',

@@ -263,6 +263,11 @@ SpriteManager *BattleAnimSystem_GetPokemonSpriteManager(BattleAnimSystem *system
 // SpriteSystem_DrawSprites for the pokemon sprite manager: in Gen 5 singles its copies of the
 // battlers draw on the battlers' billboards (BattleStage_DrawAnimSpriteManager)
 void BattleAnimSystem_DrawPokemonSprites(SpriteManager *manager);
+// Read-only (headless "inspect gen5"): the running animation's OAM copies of battlers, as
+// BattleAnimSystem_DrawPokemonSprites passes them to BattleStage_DrawAnimSpriteManager. Fills up
+// to max entries (NULL sprite / battler -1 for an unused slot) and returns the slot count, or 0
+// when no move animation owns copies.
+int BattleAnimSystem_DebugGetPokemonSpriteCopies(ManagedSprite **sprites, s8 *battlers, s16 (*anchors)[2], int max);
 SpriteManager *BattleAnimSystem_GetPrimarySpriteManager(BattleAnimSystem *system);
 SpriteSystem *BattleAnimSystem_GetSpriteSystem(BattleAnimSystem *system);
 void BattleAnimSystem_SetDefaultAlphaBlending(void);

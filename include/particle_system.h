@@ -105,4 +105,20 @@ void ParticleSystem_GetEmitterConvergenceTarget(SPLEmitter *emitter, VecFx32 *ta
 void ParticleSystem_SetEmitterConvergenceForce(SPLEmitter *emitter, fx16 *force);
 void ParticleSystem_GetEmitterConvergenceForce(SPLEmitter *emitter, fx16 *force);
 
+// Read-only diagnostics (headless "inspect gen5", the Gen 5 battle test suite): every active
+// emitter of every live particle system, projected to NDC (-1..1, y up) with the projection
+// (after the projection hook) and view of its system's last draw
+typedef struct ParticleSystemDebugEmitter {
+    int system;
+    int particles;
+    BOOL hidden; // rendering disabled
+    BOOL drawn; // its system has drawn at least once
+    BOOL emitterValid;
+    float emitterX, emitterY;
+    int projectedParticles;
+    float centroidX, centroidY;
+    float minX, minY, maxX, maxY;
+} ParticleSystemDebugEmitter;
+int ParticleSystem_DebugGetEmitters(ParticleSystemDebugEmitter *out, int max);
+
 #endif // POKEPLATINUM_PARTICLE_SYSTEM_H

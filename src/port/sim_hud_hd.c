@@ -26,10 +26,38 @@ BOOL GameHudHD_IsSupported(void)
 #endif
 }
 
+#ifdef SDK_PORT
+extern unsigned long long SIM_Headless_FrameCount(void) __attribute__((weak));
+static SIM_HudHD_Frame sLastFrame;
+static unsigned long long sLastFrameNum;
+static BOOL sHaveLastFrame;
+#endif
+
+BOOL GameHudHD_GetLastFrame(SIM_HudHD_Frame *out, unsigned long long *frameNum)
+{
+#ifdef SDK_PORT
+    if (!sHaveLastFrame || out == NULL) {
+        return FALSE;
+    }
+    *out = sLastFrame;
+    if (frameNum != NULL) {
+        *frameNum = sLastFrameNum;
+    }
+    return TRUE;
+#else
+    (void)out;
+    (void)frameNum;
+    return FALSE;
+#endif
+}
+
 void GameHudHD_Submit(const SIM_HudHD_Frame *frame)
 {
 #ifdef SDK_PORT
     if (frame != NULL) {
+        sLastFrame = *frame;
+        sLastFrameNum = SIM_Headless_FrameCount != NULL ? SIM_Headless_FrameCount() : 0;
+        sHaveLastFrame = TRUE;
         SIM_HudHD_Submit(frame);
     }
 #else

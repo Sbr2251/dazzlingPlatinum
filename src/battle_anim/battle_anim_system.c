@@ -1267,6 +1267,25 @@ void BattleAnimSystem_DrawPokemonSprites(SpriteManager *manager)
     SpriteSystem_DrawSprites(manager);
 }
 
+int BattleAnimSystem_DebugGetPokemonSpriteCopies(ManagedSprite **sprites, s8 *battlers, s16 (*anchors)[2], int max)
+{
+    BattleAnimSystem *system = sCopySystem;
+    int i, n;
+
+    if (system == NULL || system->pokemonSpriteManager == NULL || BattleAnimSystem_IsContest(system)) {
+        return 0;
+    }
+
+    n = max < BATTLE_ANIM_SCRIPT_MAX_POKEMON_SPRITES ? max : BATTLE_ANIM_SCRIPT_MAX_POKEMON_SPRITES;
+    for (i = 0; i < n; i++) {
+        sprites[i] = system->pokemonSprites[i];
+        battlers[i] = sCopyBattlers[i];
+        anchors[i][0] = sCopyAnchors[i][0];
+        anchors[i][1] = sCopyAnchors[i][1];
+    }
+    return n;
+}
+
 SpriteManager *BattleAnimSystem_GetPrimarySpriteManager(BattleAnimSystem *system)
 {
     return system->spriteManagers[0];

@@ -74,5 +74,9 @@ BOOL BattleTextbox_IsStripVisible(void);
 // turns opaque while it is set (blending BG1 would wash the menu out)
 void BattleTextbox_SetMenuRect(u8 x, u8 y, u8 w, u8 h);
 void BattleTextbox_ClearMenuRect(void);
+// Read-only (headless "inspect gen5"): the strip's fade (0 hidden .. *fadeMax fully in), whether a
+// message is up, whether it is drawn opaque (a pixel menu is up) and its tile rows on BG1
+// (the strip covers the whole canvas width between rowTop and rowBottom, inclusive)
+void BattleTextbox_GetStripDebug(int *fade, int *fadeMax, BOOL *message, BOOL *menuRect, int *rowTop, int *rowBottom);
 
 #endif // POKEPLATINUM_BATTLE_BATTLE_TEXTBOX_H

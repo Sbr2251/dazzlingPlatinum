@@ -62,4 +62,37 @@ typedef struct BattleGen5CopyMap {
 } BattleGen5CopyMap;
 BOOL BattleGen5Cam_GetCopyMap(int battler, BattleGen5CopyMap *out);
 
+// Read-only snapshot of the timeline for the headless "inspect gen5" request (test suite)
+typedef struct BattleGen5CamDebug {
+    BOOL initialized;
+    int phase; // Gen5Phase: 0 idle, 1 trainer appear, 2 wild appear, 3 intro, 4 move attack, 5 faint
+    float phaseTime;
+    float totalTime;
+    BOOL isDoubles;
+    BOOL isTrainerBattle;
+    BOOL revealActive;
+    BOOL moving; // a camera ease is running
+    BOOL awayFromHome;
+    BOOL homing;
+    BOOL menuOpen;
+    BOOL moveCamOnTarget;
+    float restZoom;
+    float eye[3];
+    float tgt[3];
+    float fov;
+    int moveAttacker;
+    int moveDefender;
+    int faintSlot;
+    BOOL remapValid;
+    float remap[4];
+    BattleGen5CopyMap copyMap[SIM_BATTLE3D_MAX_BATTLERS];
+    BOOL spriteRefValid[SIM_BATTLE3D_MAX_BATTLERS];
+    float footRow[SIM_BATTLE3D_MAX_BATTLERS];
+    float spriteScale[SIM_BATTLE3D_MAX_BATTLERS];
+    BOOL sendOutActive[SIM_BATTLE3D_MAX_BATTLERS];
+    BOOL sendOutLanded[SIM_BATTLE3D_MAX_BATTLERS];
+    BOOL sendOutDone[SIM_BATTLE3D_MAX_BATTLERS];
+} BattleGen5CamDebug;
+void BattleGen5Cam_GetDebug(BattleGen5CamDebug *out);
+
 #endif // POKEPLATINUM_BATTLE_GEN5_CAM_H

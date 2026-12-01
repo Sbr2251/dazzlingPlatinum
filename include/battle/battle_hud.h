@@ -61,6 +61,9 @@ void BattleHud_SyncFrame(BattleSystem *battleSys);
 void BattleHud_Reset(void);
 // Gen 5: TRUE while a move animation has the healthboxes hidden (BattleHud_SyncFrame)
 BOOL BattleHud_IsGen5MoveAnimHidden(void);
+// Read-only (headless "inspect gen5"): the pixel-art HUD menu window on BG1 (tiles of the 342x192
+// canvas; FALSE when no window is up) and the active menu config index (-1 for none)
+BOOL BattleHud_GetWindowDebug(int *tileX, int *tileY, int *tileW, int *tileH, int *menu);
 
 #ifdef __cplusplus
 }

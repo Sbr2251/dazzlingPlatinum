@@ -3026,3 +3026,13 @@ int BattleHud_TopTouchButton(BattleSubscreen *btlSubscreen, int x, int y)
     }
     return HudTouchButtonIndex(btlSubscreen, x, y);
 }
+
+BOOL BattleHud_GetWindowDebug(int *tileX, int *tileY, int *tileW, int *tileH, int *menu)
+{
+    *tileX = sHud.winX;
+    *tileY = sHud.winY;
+    *tileW = sHud.winW;
+    *tileH = sHud.winH;
+    *menu = sHud.activeSubscreen != NULL ? sHud.activeSubscreen->activeMenuConfigIndex : -1;
+    return sHud.windowAdded;
+}
