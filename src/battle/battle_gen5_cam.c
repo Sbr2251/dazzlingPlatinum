@@ -285,6 +285,8 @@ typedef struct Gen5RestSprite {
     // union of their top halves (the suite's top half: the upper half of a frame's occupied rows)
     unsigned short shapes[REST_MAX_SHAPES][12];
     unsigned short tops[REST_MAX_SHAPES][12];
+    unsigned short firstTopRows[REST_MAX_SHAPES]; // the rows of the first frame's top half
+    BOOL animated[REST_MAX_SHAPES]; // a frame's top half took other rows (a bob, a squash)
     int shapeFootRow[REST_MAX_SHAPES];
     int numShapes;
     int texW, texH;
@@ -1952,12 +1954,15 @@ static BOOL RestSceneSetup(Gen5RestScene *sc, const SIM_Battle3DFrame *frame)
             RestGridSetup(&sh->all, rs->shapes[n]);
             {
                 // An idle animation moves the top half by a cell now and then (a bob, a squash, a wing
-                // beat) and the first such frame may come only at the command menu: keep a cell of
-                // room above and below
+                // beat) and its first such frame may come only at the command menu: for an animated
+                // sprite keep a cell of room above and below
                 unsigned short top[12];
                 int r;
                 for (r = 0; r < 12; ++r) {
-                    top[r] = rs->tops[n][r] | (r > 0 ? rs->tops[n][r - 1] : 0) | (r < 11 ? rs->tops[n][r + 1] : 0);
+                    top[r] = rs->tops[n][r];
+                    if (rs->animated[n]) {
+                        top[r] |= (r > 0 ? rs->tops[n][r - 1] : 0) | (r < 11 ? rs->tops[n][r + 1] : 0);
+                    }
                 }
                 RestGridSetup(&sh->top, top);
             }
@@ -2197,7 +2202,7 @@ static void RestTrackSprites(const SIM_Battle3DFrame *frame, BOOL settled)
 {
     SIM_Battle3DGen5Debug rd;
     BOOL haveRender;
-    unsigned short top[12];
+    unsigned short top[12], topRows;
     int i, r, n, rows, half;
 
     haveRender = SIM_Battle3D_GetGen5Debug(&rd) ? TRUE : FALSE;
@@ -2240,9 +2245,10 @@ static void RestTrackSprites(const SIM_Battle3DFrame *frame, BOOL settled)
         for (r = 0, rows = 0; r < 12; ++r) {
             rows += db->occ[r] ? 1 : 0;
         }
-        for (r = 0, half = (rows + 1) / 2; r < 12 && half > 0; ++r) {
+        for (r = 0, half = (rows + 1) / 2, topRows = 0; r < 12 && half > 0; ++r) {
             if (db->occ[r]) {
                 top[r] = db->occ[r];
+                topRows |= (unsigned short)(1u << r);
                 half--;
             }
         }
@@ -2251,6 +2257,7 @@ static void RestTrackSprites(const SIM_Battle3DFrame *frame, BOOL settled)
         }
         if (n == rs->numShapes) {
             if (rs->numShapes < REST_MAX_SHAPES) {
+                rs->firstTopRows[rs->numShapes] = topRows;
                 rs->shapeFootRow[rs->numShapes++] = db->footRow;
             } else {
                 int k, bestD = 1 << 30;
@@ -2262,6 +2269,9 @@ static void RestTrackSprites(const SIM_Battle3DFrame *frame, BOOL settled)
                     }
                 }
             }
+        }
+        if (rs->firstTopRows[n] != topRows) {
+            rs->animated[n] = TRUE;
         }
         for (r = 0; r < 12; ++r) {
             rs->shapes[n][r] |= db->occ[r];
@@ -2290,6 +2300,7 @@ static u32 RestSignature(const SIM_Battle3DFrame *frame)
         REST_HASH(rs->numShapes);
         for (n = 0; n < rs->numShapes; ++n) {
             REST_HASH(rs->shapeFootRow[n]);
+            REST_HASH(rs->animated[n]);
             for (r = 0; r < 12; ++r) {
                 REST_HASH(rs->shapes[n][r]);
                 REST_HASH(rs->tops[n][r]);
