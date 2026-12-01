@@ -82,6 +82,12 @@ static const float kTrainerEnemyPos[3] = { 0.00f, 0.40f, -12.00f };
 // (DEFAULT_SCALE_SINGLE[1]), the player's back sprite at 2 (BW2 back sprites are doubled), the
 // opponent trainer at 1.0 (GIF 200: the Youngster's 56-pixel figure is 56 DS pixels tall)
 #define SINGLE_PLAYER_MON_SCALE 1.28f
+// Resting view (command menu, idle drift, messages at home) zooms out 30%: the vertical field of view
+// grows so tan(fov/2) is 1.3x. Intro/send-out shots, the move close-up and move animations keep the
+// battle.gif framing (zoom 1) so their 2D effects stay aligned.
+#define GEN5_REST_ZOOM 1.3f
+#define GEN5_REST_ZOOM_TAU_IN 0.10f  // s, back to 1 when a move starts / the camera leaves home
+#define GEN5_REST_ZOOM_TAU_OUT 0.22f // s, out to GEN5_REST_ZOOM
 #define SINGLE_ENEMY_MON_SCALE 1.74f
 #define OPP_TRAINER_SCALE 1.19f
 // World units per pixel of the 80-pixel trainer layout (the renderer's 4.9 * scale / 80)
@@ -298,6 +304,10 @@ typedef struct Gen5CamState {
     int idleTrack;
     int idleSeg;
     float idleTimer;
+
+    // Resting-view zoom-out (owner choice 2026-11-30): widens the home/idle view so the
+    // top-right healthbox clears the foe. 1 = battle.gif framing.
+    float restZoom;
 
     // Move / faint camera: away from home until the ease back home has finished
     BOOL awayFromHome;
@@ -1431,6 +1441,29 @@ void BattleGen5Cam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame,
     frame->camTarget[1] = sG5.tgt[1] + shakeY;
     frame->camTarget[2] = sG5.tgt[2];
     frame->camFovDeg = sG5.fov;
+
+    {
+        BOOL introShot = (sG5.phase == GEN5_PHASE_TRAINER_APPEAR || sG5.phase == GEN5_PHASE_WILD_APPEAR
+                             || sG5.phase == GEN5_PHASE_INTRO)
+            ? TRUE
+            : FALSE;
+        BOOL rest = (!introShot && !sG5.awayFromHome && !frame->moveAnimActive && !sG5.isDoubles) ? TRUE : FALSE;
+        float goal = rest ? GEN5_REST_ZOOM : 1.0f;
+        float tau = (goal > sG5.restZoom) ? GEN5_REST_ZOOM_TAU_OUT : GEN5_REST_ZOOM_TAU_IN;
+        float a = 1.0f - expf(-sG5.dt / tau);
+
+        if (sG5.restZoom < 1.0f) {
+            sG5.restZoom = 1.0f;
+        }
+        sG5.restZoom += (goal - sG5.restZoom) * a;
+        if (fabsf(goal - sG5.restZoom) < 0.001f) {
+            sG5.restZoom = goal;
+        }
+        if (sG5.restZoom > 1.0f) {
+            float halfRad = sG5.fov * 0.5f * (3.14159265f / 180.0f);
+            frame->camFovDeg = 2.0f * atanf(tanf(halfRad) * sG5.restZoom) * (180.0f / 3.14159265f);
+        }
+    }
 }
 
 BOOL BattleGen5Cam_IsIntroActive(void)
