@@ -2301,8 +2301,14 @@ static void Task_ShowEncounter(SysTask *task, void *data)
             PokemonSprite_StartFade(monShowData->battlerData->monSprite, 16, 16, 0, sFadeColors[monShowData->capturedBall]);
             PokemonSprite_SetAttribute(monShowData->battlerData->monSprite, MON_SPRITE_HIDE, FALSE);
 
-            // Ball Capsule seals still play on the Gen 5 ball open (no-op without seals)
-            ov12_022363B4(monShowData->ballCapsuleSealEffect);
+            // Ball Capsule seals still play on the Gen 5 ball open. Without a capsule this call
+            // plays the legacy 2D ball-open burst instead, which would draw a second burst
+            // beside the Gen 5 one, so only call it for a mon that carries seals.
+            if (Pokemon_GetValue(BattleSystem_GetPartyPokemon(monShowData->battleSys, monShowData->battler, monShowData->selectedPartySlot),
+                    MON_DATA_BALL_CAPSULE_ID, NULL)
+                != 0) {
+                ov12_022363B4(monShowData->ballCapsuleSealEffect);
+            }
 
             if (monShowData->face == FACE_FRONT) {
                 Sound_PlayPannedEffect(SEQ_SE_DP_SLOT01_sseq_1, BATTLE_SOUND_PAN_RIGHT);
