@@ -586,6 +586,12 @@ static void BattleControllerPlayer_CommandSelectionInput(BattleSystem *battleSys
                     battleCtx->curCommandState[i] = COMMAND_SELECTION_RUN_SELECT_INIT;
                     break;
                 } else if (BattleSystem_CanUseMove(battleSys, battleCtx, i, battleCtx->ioBuffer[i][0] - 1, &msg) == FALSE) {
+#ifdef SDK_PORT
+                    // Headless: a queued move decision the menu rejects (an empty, disabled, Taunted,
+                    // Tormented or Choice-locked slot) was never consumed and was injected again
+                    // after the alert: the move menu looped forever on it. Drop it.
+                    { BattleDecision dec; if (BattleDecisions_PeekAction(i, BATTLE_DECISION_MOVE, &dec)) BattleDecisions_MarkDone(i, BATTLE_DECISION_MOVE); }
+#endif
                     if (BattleSystem_GetBattleStatusMask(battleSys) & BATTLE_STATUS_RECORDING) {
                         BattleSystem_SetStopRecording(battleSys, 1);
                         BattleSystem_IsRecordingStopped(battleSys, BattleSystem_GetBattleContext(battleSys));
@@ -2475,7 +2481,8 @@ static BOOL BattleControllerPlayer_DecrementPP(BattleSystem *battleSys, BattleCo
     if (ATTACKER_TURN_FLAGS.ppDecremented == FALSE && ATTACKER_TURN_FLAGS.struggling == FALSE) {
         ATTACKER_TURN_FLAGS.ppDecremented = 1;
 
-        if (ATTACKING_MON.ppCur[moveSlot] && moveSlot < LEARNED_MOVES_MAX) {
+        // moveSlot is LEARNED_MOVES_MAX for a move outside the moveset: test it before indexing
+        if (moveSlot < LEARNED_MOVES_MAX && ATTACKING_MON.ppCur[moveSlot]) {
             if (ATTACKING_MON.ppCur[moveSlot] > ppCost) {
                 ATTACKING_MON.ppCur[moveSlot] -= ppCost;
             } else {
@@ -2486,12 +2493,12 @@ static BOOL BattleControllerPlayer_DecrementPP(BattleSystem *battleSys, BattleCo
         } else {
             battleCtx->moveStatusFlags |= MOVE_STATUS_NO_PP;
         }
-    } else if (ATTACKING_MON.ppCur[moveSlot] == 0
+    } else if (moveSlot < LEARNED_MOVES_MAX
+        && ATTACKING_MON.ppCur[moveSlot] == 0
         && (battleCtx->battleStatusMask & SYSCTL_LAST_OF_MULTI_TURN) == FALSE
         && (ATTACKING_MON.statusVolatile & VOLATILE_CONDITION_MOVE_LOCKED) == FALSE
         && (ATTACKING_MON.statusVolatile & VOLATILE_CONDITION_THRASH) == FALSE
-        && MON_IS_UPROARING(battleCtx->attacker) == FALSE
-        && moveSlot < LEARNED_MOVES_MAX) {
+        && MON_IS_UPROARING(battleCtx->attacker) == FALSE) {
         battleCtx->moveStatusFlags |= MOVE_STATUS_NO_PP;
     }
 

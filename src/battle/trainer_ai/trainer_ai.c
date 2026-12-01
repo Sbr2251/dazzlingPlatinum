@@ -216,7 +216,7 @@ void TrainerAI_Init(BattleSystem *battleSys, BattleContext *battleCtx, u8 battle
 
     // explicit memset
     u8 *adrs = (u8 *)&AI_CONTEXT;
-    for (i = 0; i < XtOffset(AIContext *, battlerMoves); i++) {
+    for (i = 0; i < (int)offsetof(AIContext, battlerMoves); i++) {
         adrs[i] = 0;
     }
 

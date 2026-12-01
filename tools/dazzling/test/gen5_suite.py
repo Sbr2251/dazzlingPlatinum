@@ -82,6 +82,8 @@ class CaseRunner:
                 shot_files.append(path)
                 v.shot = path
                 violations[k] = [v, 1]
+            if hasattr(case, "on_sample"):
+                case.on_sample(run, frame, g, waiting, sess)
             if case.want_shot(run, frame, g, waiting):
                 path = os.path.join(case_dir, f"s{frame:06d}.bmp")
                 sess.screenshot(path)
@@ -337,11 +339,25 @@ def main(argv=None):
                     help="rewrite index.html from <out>/results.json (drops cases that no longer exist)")
     ap.add_argument("--update", action="store_true",
                     help="keep the report in --out and replace only the cases run now (rerun a subset)")
+    ap.add_argument("--text-speed", choices=("slow", "mid", "fast"), help="settings matrix: battle text speed")
+    ap.add_argument("--battle-scene", choices=("on", "off"), help="settings matrix: battle effects (animations)")
+    ap.add_argument("--battle-style", choices=("shift", "set"), help="settings matrix: battle style")
+    ap.add_argument("--prj", action="append", default=[], metavar="KEY=VAL",
+                    help="settings matrix: a sim_config_prj.ini [General] key, e.g. 60Fps=false (repeatable)")
+    ap.add_argument("--env", action="append", default=[], metavar="KEY=VAL",
+                    help="settings matrix: extra game env, e.g. SIM_DEBUG_FF_HOLD=1 (repeatable)")
     args = ap.parse_args(argv)
 
     fx = not args.no_interactive_fx
-    main_st = D.Settings("main", hud_hd=(args.hud == "hd"), scale=args.scale, interactive_fx=fx)
-    alt_st = D.Settings("alt", hud_hd=(args.hud != "hd"), scale=args.scale, interactive_fx=fx)
+    spec_extra = {k: v for k, v in (("text_speed", args.text_speed), ("battle_scene", args.battle_scene),
+                                    ("battle_style", args.battle_style)) if v}
+    prj = dict(kv.split("=", 1) for kv in args.prj)
+    env_extra = dict(kv.split("=", 1) for kv in args.env)
+    tag = "-".join([f"{k.split('_')[-1]}_{v}" for k, v in spec_extra.items()]
+                   + [kv.replace("=", "_") for kv in args.prj + args.env])
+    cell = dict(spec_extra=spec_extra, prj=prj, env_extra=env_extra, tag=tag)
+    main_st = D.Settings("main", hud_hd=(args.hud == "hd"), scale=args.scale, interactive_fx=fx, **cell)
+    alt_st = D.Settings("alt", hud_hd=(args.hud != "hd"), scale=args.scale, interactive_fx=fx, **cell)
     cases = K.build(args.tier, main_st, alt_st, layers=[l for l in args.layers.split(",") if l],
                     move_limit=args.move_limit or None, species_limit=args.species_limit or None)
     if args.filter:

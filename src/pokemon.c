@@ -416,7 +416,7 @@ static void sub_02073E18(BoxPokemon *boxMon, int monSpecies, int monLevel, int m
 
     if (monOTIDSource == OTID_NOT_SHINY) {
         do {
-            monOTID = (LCRNG_Next() | (LCRNG_Next() << 16));
+            monOTID = ((u32)LCRNG_Next() | ((u32)LCRNG_Next() << 16));
         } while (Pokemon_InlineIsPersonalityShiny(monOTID, monPersonality));
     } else if (monOTIDSource != OTID_SET) {
         monOTID = 0;
@@ -2338,6 +2338,11 @@ u8 Pokemon_GetPercentToNextLevel(Pokemon *mon)
     u32 monExp = Pokemon_GetValue(mon, MON_DATA_EXPERIENCE, NULL);
 
     Pokemon_ExitDecryptionContext(mon, recrypt);
+#ifdef SDK_PORT
+    if (monNextLevelExp <= monCurrentLevelExp) {
+        return 0; // level 100: no next level (Pokemon_GetExpRateBaseExpAt clamps level 101 to 100)
+    }
+#endif
     u8 monPercentToNextLevel = ((monExp - monCurrentLevelExp) * 100) / (monNextLevelExp - monCurrentLevelExp);
 
     return monPercentToNextLevel;
@@ -2377,6 +2382,15 @@ static u32 Pokemon_GetExpRateBaseExpAt(enum ExpRate monExpRate, int monLevel)
 {
     GF_ASSERT(monExpRate < EXP_RATE_COUNT);
     GF_ASSERT(monLevel <= MAX_POKEMON_LEVEL + 1);
+#ifdef SDK_PORT
+    // Callers ask for level + 1 to size the EXP bar, also at level 100 (the battle healthboxes
+    // at slide-in, the summary): the table has MAX_POKEMON_LEVEL + 1 entries, so index 101 read
+    // 4 bytes past the heap block (garbage: a level-100 healthbox got maxExp -781998, UBSan
+    // shift report in UpdateGauge). There is no level 101: its base is the level-100 one.
+    if (monLevel > MAX_POKEMON_LEVEL) {
+        monLevel = MAX_POKEMON_LEVEL;
+    }
+#endif
 
     u32 *expTable = Heap_Alloc(HEAP_ID_SYSTEM, (MAX_POKEMON_LEVEL + 1) * 4);
     Pokemon_LoadExperienceTableOf(monExpRate, expTable);

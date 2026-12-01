@@ -301,14 +301,60 @@ layout rules, `cases.py` cases and per-case checks, `report.py` evidence images 
   battle followed by another (`flow_lose_then_battle`: an Explosion loss, then the field must be
   back at the same spot, drawn and `field_ready`, and the next battle in the same process must run;
   a case's `run_pre` hook runs such earlier battles, and its battle is not retried in a fresh
-  process). Safari Zone,
+  process), the first A press of a wild and of a trainer battle (`flow_first_press_*`: pressed
+  while the first message prints at slow text speed, the rest of the page must print at full
+  speed; read from `inspect gen5` `text`), and START at a doubles command menu
+  (`flow_double_hp_toggle`: the HP-number toggle used to segfault), and more than 64 decisions in
+  one game process (`flow_decision_budget`: a 70-turn battle, then the next battle must still be
+  decided; the decision queue used to fill up and drop every later decision, so cases late in a
+  long-lived worker process timed out and passed when rerun alone), and a decision the move menu
+  rejects (`flow_rejected_decision`: an empty slot; it used to be injected again after the alert,
+  forever). Spec battles with a `seed`
+  build their mons and run the battle on an LCRNG sequence seeded from the spec, so the same spec
+  is the same battle in any process (the field's sequence is put back afterwards). Safari Zone,
   Pal Park and tag battles are listed as skipped: `start_battle` cannot reach them.
+
+**Settings matrix.** One suite run is one cell: `--text-speed slow|mid|fast`,
+`--battle-scene on|off` and `--battle-style shift|set` (per-battle Options: spec keys
+`text_speed`, `battle_scene`, `battle_style`; the save is untouched), `--prj KEY=VAL`
+(`sim_config_prj.ini` keys, e.g. `--prj 60Fps=false` for the 30 Hz loop), `--env KEY=VAL`
+(e.g. `SIM_DEBUG_FF_HOLD=1`; headless already runs uncapped, so it changes nothing) and
+`--scale 1`. The cell is appended to the settings label (`pixel-x4-speed_slow`).
+
+```sh
+python3 tools/dazzling/test/gen5_suite.py --tier full --layers flows,moves --move-limit 4 --battle-scene off
+python3 tools/dazzling/test/gen5_suite.py --tier full --layers flows --prj 60Fps=false --text-speed slow
+```
+
+**Battle soak** (`battle_soak.py`): random spec battles (wild / trainer / double, random species,
+moves, held items, bag, Options), mashed with random buttons and touches until each returns to
+the field. It records crashes (stderr kept), hangs (a `sample` of the process), softlocks (no
+battle event and no screen or state change for `--softlock-frames` frames) and stuck white or
+black screens in `<out>/events.jsonl`, each with a `replay.json` (spec plus every frame-advancing
+input) that `--replay <dir>` plays back in a fresh game.
+
+```sh
+python3 tools/dazzling/test/battle_soak.py --minutes 60 --seed 1 --hud hd --out /tmp/dz/soak1
+python3 tools/dazzling/test/battle_soak.py --replay /tmp/dz/soak1/crash_0003
+```
+
+**Determinism under load** (`gen5_determinism.py`): N identical `-j 1` suite runs at once; every
+case must end after exactly the same number of frames in every copy (lockstep must not depend on
+wall-clock time or thread scheduling). Frame budgets (`max_frames`, `idle_limit`) are
+load-independent; the wall-clock reply and scenario timeouts in `run.py` scale with the load
+average (`load_factor()`, up to 8x; `DZ_TEST_TIMEOUT_SCALE` overrides), and a really hung game
+is still caught by the game-side watchdog.
+
+```sh
+python3 tools/dazzling/test/gen5_determinism.py --copies 6 -- --tier full --layers species,moves --species-limit 16 --move-limit 8
+```
 
 `inspect gen5` (`src/port/headless_inspect_gen5.c`), all rects `[x, y, w, h]` in the 342x192 wide
 canvas: `battlers[]` (`visible`, `rect` = the opaque sprite pixels as the renderer drew them,
 `quad`, `occ` (16x12 opaque cells over the quad), `shadow`, `pad`, `elev`, `foot_drop`, `send_out`), `hud` (`healthboxes[]` with opaque `parts` from the OAM
 pixels, `strip` with `alpha`, pixel `menu`, `trays[]`, the last HD HUD frame), `cam` (`phase`,
-`at_home`, `rest_zoom`, `rest_blend` (0-1: how far the adaptive resting framing has eased in), `rest_fit` (its zoom, shift right / up, yaw and cost), `close_up`, attacker/defender, the legacy remap) and `anim` (move id,
+`at_home`, `rest_zoom`, `rest_blend` (0-1: how far the adaptive resting framing has eased in), `rest_fit` (its zoom, shift right / up, yaw and cost), `close_up`, attacker/defender, the legacy remap), `text` (active text
+printers `[id, chars printed, render state, waiting for a button]`) and `anim` (move id,
 attacker, defender, every active particle emitter projected through the remapped particle
 camera, the battler copies through `BattleGen5Cam_GetCopyMap`, the animation's effect sprites).
 `{"cmd":"inspect","what":"gen5oam"}` lists the visible main-screen OBJs. The renderer side is

@@ -11026,6 +11026,16 @@ static int BattleScript_CalcCatchShakes(BattleSystem *battleSys, BattleContext *
         return BALL_3_SHAKES_SUCCESS;
     }
 
+#ifdef SDK_PORT
+    // The Master Ball always catches (it is forced to 4 shakes below). Return before the ball
+    // modifier lookup: sBasicBallMod[ITEM_MASTER_BALL - ITEM_ULTRA_BALL] read index -1, and a zero
+    // rate from that byte divided by zero (UBSan). The battle ends on the catch, so skipping the
+    // shake rolls' RNG draws changes nothing that follows.
+    if (battleCtx->msgItemTemp == ITEM_MASTER_BALL) {
+        return BALL_3_SHAKES_SUCCESS;
+    }
+#endif
+
     u32 speciesMod;
     if (battleCtx->msgItemTemp == ITEM_SAFARI_BALL) {
         speciesMod = SpeciesData_GetSpeciesValue(battleCtx->battleMons[battleCtx->defender].species, SPECIES_DATA_CATCH_RATE);
@@ -11109,6 +11119,10 @@ static int BattleScript_CalcCatchShakes(BattleSystem *battleSys, BattleContext *
     int shakes;
     if (catchRate >= 255) {
         shakes = BALL_3_SHAKES_SUCCESS;
+#ifdef SDK_PORT
+    } else if (catchRate == 0) {
+        shakes = 0; // no chance (the sqrt path below would divide by zero)
+#endif
     } else {
         u32 sqrtRate = (0xFF << 16) / catchRate;
         CP_SetSqrt32(sqrtRate);
