@@ -17,7 +17,7 @@ typedef struct UISetupTaskData {
     u8 step;
     u8 frameCount;
     u8 fadeStep;
-    u8 unused;
+    u8 noParticles; // Gen 5: no 2D terrain-flash particles were created (nothing to wait on or free)
 } UISetupTaskData;
 
 typedef struct BallThrowFlashData {

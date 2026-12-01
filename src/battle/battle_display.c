@@ -5943,20 +5943,29 @@ static void SysTask_SetupUI(SysTask *task, void *data)
     case 0:
         ParticleEffectTemplate particleEffectTemplate;
 
-        uiSetupTaskData->animContext = ov12_02237EFC(HEAP_ID_BATTLE, NULL);
+        // Gen 5: no 2D terrain-flash particles (white radial streaks) over the scene reveal.
+        // Don't create them at all: an object that is never started has an uninitialised
+        // "running" flag, so waiting on it (step 2) could keep this task alive past the
+        // end of the battle and touch the freed BattleSystem.
+        uiSetupTaskData->noParticles = SIM_Battle3D_IsEnabled() ? TRUE : FALSE;
 
-        particleEffectTemplate.resourceID = sTerrainFlashAnimIDs[terrain];
-        particleEffectTemplate.cameraProjection = 1;
+        if (uiSetupTaskData->noParticles) {
+            uiSetupTaskData->animContext = NULL;
+            uiSetupTaskData->animObjects[0] = NULL;
+            uiSetupTaskData->animObjects[1] = NULL;
+        } else {
+            uiSetupTaskData->animContext = ov12_02237EFC(HEAP_ID_BATTLE, NULL);
 
-        uiSetupTaskData->animObjects[0] = ov12_02237F38(uiSetupTaskData->animContext, &particleEffectTemplate);
+            particleEffectTemplate.resourceID = sTerrainFlashAnimIDs[terrain];
+            particleEffectTemplate.cameraProjection = 1;
 
-        particleEffectTemplate.resourceID = sTerrainFlashAnimIDs[terrain] + 1;
-        particleEffectTemplate.cameraProjection = 1;
+            uiSetupTaskData->animObjects[0] = ov12_02237F38(uiSetupTaskData->animContext, &particleEffectTemplate);
 
-        uiSetupTaskData->animObjects[1] = ov12_02237F38(uiSetupTaskData->animContext, &particleEffectTemplate);
+            particleEffectTemplate.resourceID = sTerrainFlashAnimIDs[terrain] + 1;
+            particleEffectTemplate.cameraProjection = 1;
 
-        // Gen 5: no 2D terrain-flash particles (white radial streaks) over the scene reveal
-        if (!SIM_Battle3D_IsEnabled()) {
+            uiSetupTaskData->animObjects[1] = ov12_02237F38(uiSetupTaskData->animContext, &particleEffectTemplate);
+
             ov12_02238004(uiSetupTaskData->animObjects[0]);
         }
         Sound_PlayEffect(SEQ_SE_DP_PASA2_sseq);
@@ -5986,7 +5995,7 @@ static void SysTask_SetupUI(SysTask *task, void *data)
             }
         }
 
-        if (uiSetupTaskData->frameCount == 20 && !SIM_Battle3D_IsEnabled()) {
+        if (uiSetupTaskData->frameCount == 20 && !uiSetupTaskData->noParticles) {
             ov12_02238004(uiSetupTaskData->animObjects[1]);
         }
 
@@ -6014,7 +6023,8 @@ static void SysTask_SetupUI(SysTask *task, void *data)
 
         if (uiSetupTaskData->frameCount >= 50) {
             PaletteData_StartFade(paletteData, PLTTBUF_MAIN_BG_F, 0xC00, 0, 16, 0, 0);
-            uiSetupTaskData->step++;
+            // Gen 5 created no particles: skip the wait/free in step 2
+            uiSetupTaskData->step = uiSetupTaskData->noParticles ? 3 : uiSetupTaskData->step + 1;
         }
         break;
     case 2:

@@ -1,0 +1,113 @@
+{
+ "name": "parity_gen5_battle_to_field",
+ "start": {
+  "save": "~/dz-team.noindex/parity-hudgame/.parity-out/saves/A1-03_route201_to_sandgem.sav"
+ },
+ "config": {
+  "ScreenLayout": "wide"
+ },
+ "env": {
+  "SIM_RENDERER": "gpu",
+  "SIM_FX_BATTLEHUD": "1",
+  "SIM_GEN5_ASSETS_DIR": "~/dz-team/gen5-assets"
+ },
+ "steps": [
+  {
+   "step": 900
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 290
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 290
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 290
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 290
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 290
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 290
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 290
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 290
+  },
+  {
+   "step": 600
+  },
+  {
+   "warp": {
+    "map": "MAP_HEADER_ROUTE_202",
+    "x": 166,
+    "z": 817,
+    "dir": "DIR_NORTH"
+   }
+  },
+  {
+   "press_until": {
+    "app": "battle"
+   },
+   "keys": "A",
+   "press_frames": 10,
+   "interval_frames": 300,
+   "timeout_frames": 7200
+  },
+  {
+   "press_until": {
+    "app": "field"
+   },
+   "keys": "A",
+   "press_frames": 6,
+   "interval_frames": 45,
+   "timeout_frames": 20000
+  },
+  {
+   "step": 900
+  },
+  {
+   "assert": {
+    "app": "field"
+   }
+  }
+ ],
+ "_note": "Gen 5 trainer battle played to the end and back to the field (regression: SetupUI task outliving the battle)."
+}
