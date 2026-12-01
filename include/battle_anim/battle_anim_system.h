@@ -260,6 +260,9 @@ s32 BattleAnimSystem_GetScriptVar(BattleAnimSystem *system, int index);
 ManagedSprite *BattleAnimSystem_GetSprite(BattleAnimSystem *system, int index);
 ManagedSprite *BattleAnimSystem_GetPokemonSprite(BattleAnimSystem *system, int index);
 SpriteManager *BattleAnimSystem_GetPokemonSpriteManager(BattleAnimSystem *system);
+// SpriteSystem_DrawSprites for the pokemon sprite manager: in Gen 5 singles its copies of the
+// battlers draw on the battlers' billboards (BattleStage_DrawAnimSpriteManager)
+void BattleAnimSystem_DrawPokemonSprites(SpriteManager *manager);
 SpriteManager *BattleAnimSystem_GetPrimarySpriteManager(BattleAnimSystem *system);
 SpriteSystem *BattleAnimSystem_GetSpriteSystem(BattleAnimSystem *system);
 void BattleAnimSystem_SetDefaultAlphaBlending(void);

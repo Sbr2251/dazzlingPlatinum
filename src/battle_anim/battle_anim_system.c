@@ -178,6 +178,12 @@ static void BattleAnimScriptCmd_Nop2(BattleAnimSystem *);
 static void BattleAnimScriptCmd_Nop3(BattleAnimSystem *);
 static void BattleAnimScriptCmd_WaitForSoundEffects(BattleAnimSystem *system);
 static void BattleAnimScriptCmd_JumpIfEqual(BattleAnimSystem *system);
+// The battle anim system whose OAM copies of battlers BattleAnimSystem_DrawPokemonSprites draws
+// on the Gen 5 billboards (BattleStage_DrawAnimSpriteManager), and each copy's battler
+static BattleAnimSystem *sCopySystem;
+static s8 sCopyBattlers[BATTLE_ANIM_SCRIPT_MAX_POKEMON_SPRITES];
+static s16 sCopyAnchors[BATTLE_ANIM_SCRIPT_MAX_POKEMON_SPRITES][2]; // where each copy was made: over its battler
+
 static void BattleAnimScriptCmd_LoadPokemonSpriteIntoBg(BattleAnimSystem *system);
 static void BattleAnimScriptCmd_InitPokemonSpriteManager(BattleAnimSystem *system);
 static void BattleAnimScriptCmd_LoadPokemonSpriteDummyResources(BattleAnimSystem *system);
@@ -971,6 +977,10 @@ BOOL BattleAnimSystem_Delete(BattleAnimSystem *system)
         NARC_dtor(system->arcs[i]);
     }
 
+    if (sCopySystem == system) {
+        sCopySystem = NULL;
+    }
+
     Heap_Free(system->context);
     Heap_Free(system);
 
@@ -986,6 +996,9 @@ BOOL BattleAnimSystem_StartMove(BattleAnimSystem *system, MoveAnimation *moveAni
     if (BattleAnimSystem_IsActive(system) == FALSE) {
         return FALSE;
     }
+
+    sCopySystem = system;
+    memset(sCopyBattlers, -1, sizeof(sCopyBattlers));
 
     for (i = 0; i < MAX_PARTICLE_SYSTEMS; i++) {
         system->cameraProjections[i] = CAMERA_PROJECTION_ORTHOGRAPHIC;
@@ -1240,6 +1253,18 @@ SpriteManager *BattleAnimSystem_GetPokemonSpriteManager(BattleAnimSystem *system
 {
     GF_ASSERT(system != NULL);
     return system->pokemonSpriteManager;
+}
+
+void BattleAnimSystem_DrawPokemonSprites(SpriteManager *manager)
+{
+    BattleAnimSystem *system = sCopySystem;
+
+    if (system != NULL && manager != NULL && manager == system->pokemonSpriteManager && BattleAnimSystem_IsContest(system) == FALSE) {
+        BattleStage_DrawAnimSpriteManager(manager, system->pokemonSprites, sCopyBattlers, sCopyAnchors, BATTLE_ANIM_SCRIPT_MAX_POKEMON_SPRITES);
+        return;
+    }
+
+    SpriteSystem_DrawSprites(manager);
 }
 
 SpriteManager *BattleAnimSystem_GetPrimarySpriteManager(BattleAnimSystem *system)
@@ -2691,6 +2716,9 @@ static void BattleAnimScriptCmd_AddPokemonSprite(BattleAnimSystem *system)
 
     system->pokemonSprites[spriteID] = sprite;
     system->usedPokemonSprites[spriteID] = TRUE;
+    sCopyBattlers[spriteID] = (battlerSprite != NULL) ? (s8)battler : -1;
+    sCopyAnchors[spriteID][0] = template.x;
+    sCopyAnchors[spriteID][1] = template.y;
 
     if (trackBattler == TRUE) {
         if (BattleAnimSystem_GetBattlerSprite(system, battler) == NULL) {
@@ -2730,6 +2758,7 @@ static void BattleAnimScriptCmd_RemovePokemonSprite(BattleAnimSystem *system)
 
     system->usedPokemonSprites[spriteID] = FALSE;
     system->pokemonSprites[spriteID] = NULL;
+    sCopyBattlers[spriteID] = -1;
 }
 
 static void BattleAnimPokemonSprite_DrawTask(SysTask *task, void *param)
@@ -2742,7 +2771,7 @@ static void BattleAnimPokemonSprite_DrawTask(SysTask *task, void *param)
     }
 
     if (ctx->battleAnimSys->pokemonSpriteManager != NULL) {
-        SpriteSystem_DrawSprites(ctx->spriteManager);
+        BattleAnimSystem_DrawPokemonSprites(ctx->spriteManager);
     }
 }
 

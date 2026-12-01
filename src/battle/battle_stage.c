@@ -16,6 +16,7 @@
 #include "constants/overworld_weather.h"
 
 #include "battle/battle_context.h"
+#include "battle/pokemon_sprite_data.h"
 #include "battle/battle_stage_camera.h"
 #include "battle/battle_stage_format.h"
 #include "battle/battle_stage_sprites.h"
@@ -2171,6 +2172,11 @@ static void SubmitBdspFrame(void)
                     int k;
                     if (BattleStageStream_GetOpaqueBounds(sprIdx, &oTop, &oBot, &oH) && oBot > 8) {
                         bottomRow = oBot;
+                    }
+                    if (battleSys != NULL) {
+                        const PokemonSpriteData *psd = BattleSystem_GetPokemonSpriteData(battleSys);
+                        BattleGen5Cam_SetSpriteRef(bi, bottomRow, (sScale > 0) ? ((float)sScale / 8.0f) : 1.0f,
+                            psd != NULL ? psd[bi].yOffset : 0);
                     }
                     for (k = 0; k < 16; ++k) { h ^= pal[k]; h *= 16777619u; }
                     h ^= (u32)bottomRow; h *= 16777619u;

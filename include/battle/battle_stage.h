@@ -188,6 +188,14 @@ void BattleStage_NotifyGen5Attack(int attacker, int defender, u16 move);
 void BattleStage_NotifyGen5Hit(int battler);
 void BattleStage_NotifyGen5Faint(int battler);
 BOOL BattleStage_IsBattlerGen5Sprite(BattleSystem *battleSys, int battler);
+struct SpriteManager;
+struct ManagedSprite;
+// Draws a battle animation's sprite manager (SpriteSystem_DrawSprites). In Gen 5 singles, its
+// OAM copies of battlers (copies[i] of copyBattlers[i], NULL / -1 for none, made at
+// copyAnchors[i] over the battler's legacy sprite) draw moved and scaled onto the battlers'
+// Gen 5 billboards (BattleGen5Cam_GetCopyMap); the sprites keep their legacy positions for
+// the animation code.
+void BattleStage_DrawAnimSpriteManager(struct SpriteManager *manager, struct ManagedSprite *const *copies, const s8 *copyBattlers, const s16 (*copyAnchors)[2], int count);
 
 // Move compatibility (chunk 5; docs/living_battle_stage/compat.md). The critic reads these
 // from RAM at sBattleStage+96; they are zeroed per battle with the rest of sBattleStage.

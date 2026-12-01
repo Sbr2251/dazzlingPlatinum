@@ -14,6 +14,7 @@
 #include "generated/shadow_sizes.h"
 
 #include "battle/battle_context.h"
+#include "battle/battle_gen5_cam.h"
 #include "battle/battle_stage.h"
 #include "battle/battle_stage_camera.h"
 #include "battle/battle_display.h"
@@ -28,6 +29,8 @@
 #include "palette.h"
 #include "pokedex_heightweight.h"
 #include "pokemon_sprite.h"
+#include "sprite.h"
+#include "sprite_system.h"
 #include "port/sim_battle3d.h"
 #include "port/sim_config_prj.h"
 #include "unk_0208C098.h"
@@ -416,11 +419,91 @@ void BattleStage_NotifyHit(int battler)
 
 BOOL BattleStage_IsSpriteStreamed(int battler)
 {
+    // Gen 5: the battler is the renderer's billboard of its stream
+    if (battler >= 0 && battler < MAX_MON_SPRITES && BattleStage_IsBattlerGen5Sprite(NULL, battler)) {
+        return TRUE;
+    }
+
     if (!BATTLE_STAGE_3D || sStageSprites.fields == NULL || !sStageSprites.hooked || battler < 0 || battler >= MAX_MON_SPRITES) {
         return FALSE;
     }
 
     return ((sStageSprites.streamedMask | sStageSprites.lastStreamedMask) & (1 << battler)) != 0;
+}
+
+typedef struct AnimCopySave {
+    Sprite *sprite;
+    VecFx32 position;
+    VecFx32 affineTranslation;
+    VecFx32 affineScale;
+    u8 affineOverwriteMode;
+} AnimCopySave;
+
+#define ANIM_COPY_MAX_SCALE 2.0f // OAM double-size boxes clip beyond 2x
+
+void BattleStage_DrawAnimSpriteManager(SpriteManager *manager, ManagedSprite *const *copies, const s8 *copyBattlers, const s16 (*copyAnchors)[2], int count)
+{
+    AnimCopySave saved[8];
+    int numSaved = 0;
+    int i;
+
+    if (manager == NULL) {
+        return;
+    }
+
+    for (i = 0; i < count && numSaved < (int)NELEMS(saved); i++) {
+        BattleGen5CopyMap map;
+        Sprite *sprite;
+        float kx, ky, lx, ly;
+
+        if (copies[i] == NULL || copies[i]->sprite == NULL || copyBattlers[i] < 0
+            || !SIM_Battle3D_Gen5Enabled() || !BattleGen5Cam_GetCopyMap(copyBattlers[i], &map)) {
+            continue;
+        }
+
+        sprite = copies[i]->sprite;
+        saved[numSaved].sprite = sprite;
+        saved[numSaved].position = sprite->position;
+        saved[numSaved].affineTranslation = sprite->affineTranslation;
+        saved[numSaved].affineScale = sprite->affineScale;
+        saved[numSaved].affineOverwriteMode = sprite->affineOverwriteMode;
+        numSaved++;
+
+        kx = map.scaleX > ANIM_COPY_MAX_SCALE ? ANIM_COPY_MAX_SCALE : map.scaleX;
+        ky = map.scaleY > ANIM_COPY_MAX_SCALE ? ANIM_COPY_MAX_SCALE : map.scaleY;
+        lx = (float)sprite->position.x / FX32_ONE;
+        ly = (float)sprite->position.y / FX32_ONE;
+
+        if (sprite->affineOverwriteMode == NNS_G2D_RND_AFFINE_OVERWRITE_NONE) {
+            sprite->affineOverwriteMode = NNS_G2D_RND_AFFINE_OVERWRITE_DOUBLE;
+            sprite->affineTranslation.x = 0;
+            sprite->affineTranslation.y = 0;
+            sprite->affineTranslation.z = 0;
+            sprite->affineScale.x = (fx32)(kx * FX32_ONE);
+            sprite->affineScale.y = (fx32)(ky * FX32_ONE);
+            sprite->affineScale.z = FX32_ONE;
+        } else {
+            // Its own pivot and scale stay; the whole sprite scales about its position
+            lx += (kx - 1.0f) * (float)sprite->affineTranslation.x / FX32_ONE / kx;
+            ly += (ky - 1.0f) * (float)sprite->affineTranslation.y / FX32_ONE / ky;
+            sprite->affineScale.x = (fx32)(kx * sprite->affineScale.x);
+            sprite->affineScale.y = (fx32)(ky * sprite->affineScale.y);
+        }
+
+        sprite->position.x = (fx32)((map.x + kx * (lx - copyAnchors[i][0])) * FX32_ONE);
+        sprite->position.y = (fx32)((map.y + ky * (ly - copyAnchors[i][1])) * FX32_ONE);
+    }
+
+    SpriteSystem_DrawSprites(manager);
+
+    for (i = 0; i < numSaved; i++) {
+        Sprite *sprite = saved[i].sprite;
+
+        sprite->position = saved[i].position;
+        sprite->affineTranslation = saved[i].affineTranslation;
+        sprite->affineScale = saved[i].affineScale;
+        sprite->affineOverwriteMode = saved[i].affineOverwriteMode;
+    }
 }
 
 BOOL BattleStage_GetStreamFrameTiles(int battler, u8 *tiles)

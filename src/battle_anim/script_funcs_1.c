@@ -265,7 +265,7 @@ static void BattleAnimTask_ShadowPunch(SysTask *task, void *param)
     }
 
     ManagedSprite_TickFrame(ctx->spriteInfo.hwSprite);
-    SpriteSystem_DrawSprites(ctx->common.pokemonSpriteManager);
+    BattleAnimSystem_DrawPokemonSprites(ctx->common.pokemonSpriteManager);
 }
 
 void BattleAnimScriptFunc_ShadowPunch(BattleAnimSystem *system)
@@ -513,7 +513,7 @@ static void BattleAnimTask_RolePlay(SysTask *task, void *param)
     ManagedSprite_TickFrame(ctx->sprites[ROLE_PLAY_SPRITE_ATTACKER_0]);
     ManagedSprite_TickFrame(ctx->sprites[ROLE_PLAY_SPRITE_ATTACKER_1]);
     ManagedSprite_TickFrame(ctx->sprites[ROLE_PLAY_SPRITE_DEFENDER]);
-    SpriteSystem_DrawSprites(ctx->common.pokemonSpriteManager);
+    BattleAnimSystem_DrawPokemonSprites(ctx->common.pokemonSpriteManager);
 }
 
 void BattleAnimScriptFunc_RolePlay(BattleAnimSystem *system)

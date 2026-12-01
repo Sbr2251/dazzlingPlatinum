@@ -901,7 +901,7 @@ static void BattleAnimTask_Camouflage(SysTask *task, void *param)
 
     ManagedSprite_TickFrame(ctx->xluSprite);
     ManagedSprite_TickFrame(ctx->maskSprite);
-    SpriteSystem_DrawSprites(ctx->common.pokemonSpriteManager);
+    BattleAnimSystem_DrawPokemonSprites(ctx->common.pokemonSpriteManager);
 }
 
 void BattleAnimScriptFunc_Camouflage(BattleAnimSystem *system)

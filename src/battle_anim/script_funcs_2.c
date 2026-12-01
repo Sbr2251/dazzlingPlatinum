@@ -1277,7 +1277,7 @@ static void BattleAnimTask_QuickAttack(SysTask *task, void *param)
     transformsActive[1] = Afterimage_Update(&ctx->afterImageCtx);
     transformsActive[2] = FALSE;
 
-    SpriteSystem_DrawSprites(ctx->pokemonSpriteManager);
+    BattleAnimSystem_DrawPokemonSprites(ctx->pokemonSpriteManager);
 
     for (int i = 0; i < SNELEMS(transformsActive); i++) {
         if (transformsActive[i] == TRUE) {
@@ -1714,7 +1714,7 @@ static void BattleAnimTask_Confusion(SysTask *task, void *param)
         return;
     }
 
-    SpriteSystem_DrawSprites(ctx->pokemonSpriteManager);
+    BattleAnimSystem_DrawPokemonSprites(ctx->pokemonSpriteManager);
 }
 
 void BattleAnimScriptFunc_Confusion(BattleAnimSystem *system)
@@ -1967,7 +1967,7 @@ static void BattleAnimTask_NightShadeAttacker(SysTask *task, void *param)
         return;
     }
 
-    SpriteSystem_DrawSprites(ctx->pokemonSpriteManager);
+    BattleAnimSystem_DrawPokemonSprites(ctx->pokemonSpriteManager);
 }
 
 static void BattleAnimTask_NightShadeDefender(SysTask *task, void *param)
@@ -2786,7 +2786,7 @@ static void BattleAnimTask_FaintAttack(SysTask *task, void *param)
         return;
     }
 
-    SpriteSystem_DrawSprites(ctx->pokemonSpriteManager);
+    BattleAnimSystem_DrawPokemonSprites(ctx->pokemonSpriteManager);
 }
 
 void BattleAnimScriptFunc_FaintAttack(BattleAnimSystem *system)
@@ -2821,7 +2821,7 @@ void BattleAnimScriptFunc_FaintAttack(BattleAnimSystem *system)
     ctx->revs.data[XY_PARAM_REV_RADIUS_X] *= dir;
 
     BattleAnimSystem_StartAnimTask(ctx->battleAnimSys, BattleAnimTask_FaintAttack, ctx);
-    SpriteSystem_DrawSprites(ctx->pokemonSpriteManager);
+    BattleAnimSystem_DrawPokemonSprites(ctx->pokemonSpriteManager);
 }
 
 static BOOL ScaryFaceSprite_UpdateAttackerScale(ScaryFaceSpriteContext *ctx)
@@ -4477,7 +4477,7 @@ static void BattleAnimTask_Memento(SysTask *task, void *param)
         break;
     }
 
-    SpriteSystem_DrawSprites(ctx->pokemonSpriteManager);
+    BattleAnimSystem_DrawPokemonSprites(ctx->pokemonSpriteManager);
 }
 
 void BattleAnimScriptFunc_Memento(BattleAnimSystem *system)

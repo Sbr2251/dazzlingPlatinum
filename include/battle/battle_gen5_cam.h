@@ -45,4 +45,21 @@ void BattleGen5Cam_NotifyMenu(BOOL open);
 BOOL BattleGen5Cam_IsHitBlinking(int battler);
 void BattleGen5Cam_SetBlinkHidden(int battler, BOOL hidden);
 
+// Legacy 2D move effects on the Gen 5 billboards. The stage reports each battler's billboard
+// geometry (the renderer's footRow and spriteScale) and its species y offset; GetLegacyRemap
+// gives this frame's per-axis NDC map (sx, tx, sy, ty: ndc' = s * ndc + t) from the legacy DS
+// positions to the Gen 5 projection, or FALSE (doubles, not driving) for no remap.
+void BattleGen5Cam_SetSpriteRef(int battler, int footRow, float spriteScale, int yOffset);
+BOOL BattleGen5Cam_GetLegacyRemap(float out[4]);
+
+// A battle animation's OAM copy of a battler on its billboard: a copy made at legacy screen
+// pixel A over the battler's sprite, now at L, draws at (x, y) + scale * (L - A), in main-screen
+// 2D pixels (the wide 2D canvas when it is on), scaled by (scaleX, scaleY). Singles only.
+typedef struct BattleGen5CopyMap {
+    BOOL valid;
+    float x, y; // where the copy's frame centre goes
+    float scaleX, scaleY;
+} BattleGen5CopyMap;
+BOOL BattleGen5Cam_GetCopyMap(int battler, BattleGen5CopyMap *out);
+
 #endif // POKEPLATINUM_BATTLE_GEN5_CAM_H

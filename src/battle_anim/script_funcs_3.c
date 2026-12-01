@@ -913,7 +913,7 @@ static void BattleAnimTask_Shake(SysTask *task, void *param)
                     ManagedSprite_TickFrame(ctx->sprites[i].hwSprite);
                 }
 
-                SpriteSystem_DrawSprites(ctx->common.pokemonSpriteManager);
+                BattleAnimSystem_DrawPokemonSprites(ctx->common.pokemonSpriteManager);
             }
 
             if (BattleAnimUtil_IsMaskSet(ctx->shakeInfo.targets, BATTLE_ANIM_BACKGROUND) == TRUE) {
@@ -1843,7 +1843,7 @@ static void BattleAnimTask_ScalePokemonSprite(SysTask *task, void *param)
         return;
     }
 
-    SpriteSystem_DrawSprites(ctx->pokemonSpriteManager);
+    BattleAnimSystem_DrawPokemonSprites(ctx->pokemonSpriteManager);
 }
 
 void BattleAnimScriptFunc_ScalePokemonSprite(BattleAnimSystem *system)
@@ -2107,7 +2107,7 @@ static void BattleAnimTask_AlphaFadePokemonSprite(SysTask *task, void *param)
         Heap_Free(ctx);
         BattleAnimSystem_EndAnimTask(ctx->battleAnimSys, task);
     } else {
-        SpriteSystem_DrawSprites(ctx->pokemonSpriteManager);
+        BattleAnimSystem_DrawPokemonSprites(ctx->pokemonSpriteManager);
     }
 }
 
@@ -3369,7 +3369,7 @@ static void BattleAnimTask_PixelatePokemonSprite(SysTask *task, void *param)
 
     ManagedSprite_TickFrame(ctx->sprite);
     G2_SetOBJMosaicSize(ctx->scaleX, ctx->scaleY);
-    SpriteSystem_DrawSprites(ctx->common.pokemonSpriteManager);
+    BattleAnimSystem_DrawPokemonSprites(ctx->common.pokemonSpriteManager);
 }
 
 void BattleAnimScriptFunc_PixelatePokemonSprite(BattleAnimSystem *system)
@@ -4219,7 +4219,7 @@ static void BattleAnimTask_SetPokemonSpritePriority(SysTask *task, void *param)
         G2_SetWnd0Position(0, 0, 0, 0);
 
         ManagedSprite_SetDrawFlag(ctx->sprite, FALSE);
-        SpriteSystem_DrawSprites(ctx->common.pokemonSpriteManager);
+        BattleAnimSystem_DrawPokemonSprites(ctx->common.pokemonSpriteManager);
 
         BattleAnimSystem_EndAnimTask(ctx->common.battleAnimSys, task);
         Heap_Free(ctx);
@@ -4227,7 +4227,7 @@ static void BattleAnimTask_SetPokemonSpritePriority(SysTask *task, void *param)
     }
 
     ManagedSprite_TickFrame(ctx->sprite);
-    SpriteSystem_DrawSprites(ctx->common.pokemonSpriteManager);
+    BattleAnimSystem_DrawPokemonSprites(ctx->common.pokemonSpriteManager);
 }
 
 void BattleAnimScriptFunc_SetPokemonSpritePriority(BattleAnimSystem *system)
@@ -4361,7 +4361,7 @@ static void BattleAnimTask_RenderPokemonSprites(SysTask *task, void *param)
         ManagedSprite_TickFrame(ctx->sprites[i]);
     }
 
-    SpriteSystem_DrawSprites(ctx->common.pokemonSpriteManager);
+    BattleAnimSystem_DrawPokemonSprites(ctx->common.pokemonSpriteManager);
 }
 
 void BattleAnimScriptFunc_RenderPokemonSprites(BattleAnimSystem *system)

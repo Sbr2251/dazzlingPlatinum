@@ -8,6 +8,7 @@
 #include "constants/battle/battle_anim.h"
 
 #include "battle/battle_display.h"
+#include "battle/battle_gen5_cam.h"
 #include "battle/battle_stage.h"
 #include "battle/battle_stage_sprites.h"
 #include "battle/healthbox.h"
@@ -740,6 +741,9 @@ void BattleStageCamera_Init(BattleSystem *battleSys, BattleStageCameraFields *fi
     sStageCamera.atHome = TRUE;
     fields->camFlags = BATTLE_STAGE_CAMERA_AT_HOME;
 
+    // The Gen 5 remap needs no BDSP home
+    ParticleSystem_SetProjectionHook(ParticleProjectionHook);
+
     if (home == NULL) {
         return;
     }
@@ -754,14 +758,13 @@ void BattleStageCamera_Init(BattleSystem *battleSys, BattleStageCameraFields *fi
     sStageCamera.particleFocus = PARTICLE_FOCUS_CENTER;
     sStageCamera.drawProjection = home->projection;
     SnapHome();
-
-    ParticleSystem_SetProjectionHook(ParticleProjectionHook);
 }
 
 void BattleStageCamera_Free(void)
 {
+    ParticleSystem_SetProjectionHook(NULL);
+
     if (sStageCamera.hasHome) {
-        ParticleSystem_SetProjectionHook(NULL);
         SnapHome();
     }
 
@@ -948,6 +951,28 @@ static void ParticleProjectionHook(MtxFx44 *projection)
     const CameraAnchor *anchor = &sStageCamera.particle;
     fx32 s, tx, ty;
     int r;
+
+    // Gen 5: the legacy DS positions go to the Gen 5 billboards (battle_gen5_cam.c), a
+    // per-axis map in clip space, x' = sx * x + tx * w (and y)
+    if (SIM_Battle3D_Gen5Enabled()) {
+        float remap[4];
+        fx32 sx, sy;
+
+        if (!BattleGen5Cam_GetLegacyRemap(remap)) {
+            return;
+        }
+
+        sx = (fx32)(remap[0] * FX32_ONE);
+        tx = (fx32)(remap[1] * FX32_ONE);
+        sy = (fx32)(remap[2] * FX32_ONE);
+        ty = (fx32)(remap[3] * FX32_ONE);
+
+        for (r = 0; r < 4; r++) {
+            projection->m[r][0] = FX_Mul(projection->m[r][0], sx) + FX_Mul(projection->m[r][3], tx);
+            projection->m[r][1] = FX_Mul(projection->m[r][1], sy) + FX_Mul(projection->m[r][3], ty);
+        }
+        return;
+    }
 
     if (sStageCamera.atHome || !sStageCamera.hasHome || !anchor->valid) {
         return;

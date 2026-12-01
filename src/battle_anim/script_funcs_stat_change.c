@@ -207,7 +207,7 @@ static void BattleAnimTask_StatChange(SysTask *task, void *param)
     ManagedSprite_TickFrame(ctx->attackerSprite);
     ManagedSprite_TickFrame(ctx->attackerSprite2);
     ManagedSprite_TickFrame(ctx->attackerPartnerSprite);
-    SpriteSystem_DrawSprites(ctx->common.pokemonSpriteManager);
+    BattleAnimSystem_DrawPokemonSprites(ctx->common.pokemonSpriteManager);
 }
 
 static void StatChangeConfig_Init(BattleAnimSystem *system, StatChangeConfig *config)

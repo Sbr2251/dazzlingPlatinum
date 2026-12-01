@@ -67,7 +67,7 @@ static void BattleAnimTask_Mimic(SysTask *task, void *param)
     ManagedSprite_TickFrame(ctx->defenderSprite.hwSprite);
     ManagedSprite_TickFrame(ctx->opponentSprites[DEFENDER].hwSprite);
     ManagedSprite_TickFrame(ctx->opponentSprites[DEFENDER_PARTNER].hwSprite);
-    SpriteSystem_DrawSprites(ctx->common.pokemonSpriteManager);
+    BattleAnimSystem_DrawPokemonSprites(ctx->common.pokemonSpriteManager);
 }
 
 void BattleAnimScriptFunc_Mimic(BattleAnimSystem *system)

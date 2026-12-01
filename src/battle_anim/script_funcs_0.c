@@ -1139,7 +1139,7 @@ static void BattleAnimTask_DoubleTeam(SysTask *task, void *param)
         return;
     }
 
-    SpriteSystem_DrawSprites(ctx->pokemonSpriteManager);
+    BattleAnimSystem_DrawPokemonSprites(ctx->pokemonSpriteManager);
 }
 
 void BattleAnimScriptFunc_DoubleTeam(BattleAnimSystem *system)
@@ -1732,7 +1732,7 @@ static void BattleAnimTask_Harden(SysTask *task, void *param)
 
     ManagedSprite_TickFrame(ctx->attackerSprite1);
     ManagedSprite_TickFrame(ctx->attackerSprite2);
-    SpriteSystem_DrawSprites(ctx->pokemonSpriteManager);
+    BattleAnimSystem_DrawPokemonSprites(ctx->pokemonSpriteManager);
 }
 
 void BattleAnimScriptFunc_Harden(BattleAnimSystem *system)
@@ -1893,7 +1893,7 @@ static void BattleAnimTask_Minimize(SysTask *task, void *param)
         return;
     }
 
-    SpriteSystem_DrawSprites(ctx->pokemonSpriteManager);
+    BattleAnimSystem_DrawPokemonSprites(ctx->pokemonSpriteManager);
 }
 
 void BattleAnimScriptFunc_Minimize(BattleAnimSystem *system)
@@ -2070,7 +2070,7 @@ static void BattleAnimTask_Nightmare(SysTask *task, void *param)
 
         ManagedSprite_SetPositionXY(ctx->xluSprite, ctx->pos.x, ctx->pos.y);
         ManagedSprite_TickFrame(ctx->xluSprite);
-        SpriteSystem_DrawSprites(ctx->pokemonSpriteManager);
+        BattleAnimSystem_DrawPokemonSprites(ctx->pokemonSpriteManager);
         break;
     default:
         BattleAnimSystem_EndAnimTask(ctx->system, task);
@@ -2377,7 +2377,7 @@ static void BattleAnimTask_OdorSleuth(SysTask *task, void *param)
             ManagedSprite_TickFrame(ctx->monSprites[BATTLER_ROLE_DEFENDER]);
         }
 
-        SpriteSystem_DrawSprites(ctx->common.pokemonSpriteManager);
+        BattleAnimSystem_DrawPokemonSprites(ctx->common.pokemonSpriteManager);
         break;
     default:
         BattleAnimSystem_EndAnimTask(ctx->common.battleAnimSys, task);
