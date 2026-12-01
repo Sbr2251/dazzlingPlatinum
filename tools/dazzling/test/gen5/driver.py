@@ -330,8 +330,13 @@ def battle(session, spec, plan, spec_dir, tag, on_sample=None, max_frames=12000,
             if not waiting and idle >= press_after and idle % press_every < step_frames:
                 # text that waits for a button (trainer intro lines, level-up stats, nickname /
                 # Pokedex prompts after a catch): A, but B once something was caught
-                caught = any(e.get("type") == "battle_end" and e.get("result") == "caught" for e in run.events)
-                session.cmd({"cmd": "press", "keys": ["B" if caught else "A"], "frames": 10})
+                # after a thrown ball (the last item / turn event is an item), B: it advances the
+                # "Gotcha!" text too and answers No to the nickname prompt
+                # (the Pokedex page after a catch hides the strip and needs A)
+                last = next((e.get("type") for e in reversed(run.events) if e.get("type") in ("item", "turn_start")), None)
+                strip_up = ((gen5.get("hud") or {}).get("strip") or {}).get("visible")
+                key = "B" if last == "item" and strip_up else "A"
+                session.cmd({"cmd": "press", "keys": [key], "frames": 10})
                 frame += 10
             if idle > idle_limit:
                 run.outcome = "softlock"

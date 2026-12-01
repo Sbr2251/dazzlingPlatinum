@@ -932,7 +932,8 @@ def flow_cases(settings):
             case.extra["caught"] = caught
             if run.outcome == "ended" and not caught:
                 sev = "fail" if ball == "ITEM_MASTER_BALL" else "info"
-                out.append(Finding("not_caught", sev, f"the foe was not added to the party after {ball}"))
+                out.append(Finding("not_caught", sev, f"no catch after {ball} (events: "
+                                   f"{[e.get('type') for e in evs][-5:]}, party after {case.extra.get('party_after')})"))
             if not case.extra.get("ball_obj_frames"):
                 out.append(Finding("ball_not_visible", "fail", f"no ball sprite seen near the foe while throwing {ball}",
                                    frame=case.extra.get("throw_frame")))
@@ -1063,7 +1064,10 @@ def build(tier, settings_main, settings_alt, layers=None, move_limit=None, speci
             mv = stratified(mv, move_limit)
         for key, batch in move_batches(mv):
             cases.append(MoveCase(settings_main, "p2f", batch, key))
-        for m in mv:
+        # foe -> player is one battle per move: the full tier runs a stratified third of the
+        # moves (every class x range stratum), the all tier every move
+        f2p = mv if tier in ("smoke", "all") or move_limit else stratified(mv, max(1, len(mv) // 3))
+        for m in f2p:
             cases.append(MoveCase(settings_main, "f2p", [m]))
     if "stats" in layers:
         lower = LOWER if tier != "smoke" else LOWER[:2]

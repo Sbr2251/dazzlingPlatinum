@@ -239,7 +239,8 @@ battles (`start_battle` from `fixtures/fixture_field.sav`) in lockstep and reads
 
 ```sh
 python3 tools/dazzling/test/gen5_suite.py --tier smoke            # ~2 min at -j 3: 16 moves, 6 species pairs, stats, 4 flows x 2 HUDs
-python3 tools/dazzling/test/gen5_suite.py --tier full -j 4        # every move (both directions), species + forms, stats, all flows
+python3 tools/dazzling/test/gen5_suite.py --tier full -j 8        # every move player->foe, a stratified third foe->player, species + forms, stats, all flows
+python3 tools/dazzling/test/gen5_suite.py --tier all -j 8         # as full, with every move foe->player too
 python3 tools/dazzling/test/gen5_suite.py --tier full --layers moves --filter thunder   # one layer / a substring of case ids
 python3 tools/dazzling/test/gen5_suite.py --tier full --list      # list the cases
 ```
@@ -268,7 +269,8 @@ layout rules, `cases.py` cases and per-case checks, `report.py` evidence images 
 - **Moves** (`MoveCase`): player -> foe packs up to 4 test moves into one wild battle (Mew vs a
   Blissey that splashes; set-ups for Dream Eater, Snore, Spit Up...; a foe move for Counter,
   Mirror Coat, Snatch, Feint...; held items for Fling, Thief...); foe -> player runs each move
-  from a weak foe against a splashing Blissey. Per move: the animation starts and ends (no crash,
+  from a weak foe against a splashing Blissey (the full tier takes a stratified third of the moves,
+  one per class x range stratum first; `--tier all` takes every move). Per move: the animation starts and ends (no crash,
   no softlock); the effect samples (particle centroids from every active emitter, the centres of
   the battler copies drawn on the billboards) sit near the user or the target as the move's range
   says (`effect_misplaced` / `effect_misses_target` / `effect_not_on_user`; field moves skipped);

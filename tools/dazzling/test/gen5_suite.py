@@ -3,7 +3,8 @@
 species, and battle flows, on the headless lockstep protocol.
 
   python3 tools/dazzling/test/gen5_suite.py --tier smoke          # ~minutes
-  python3 tools/dazzling/test/gen5_suite.py --tier full -j 4      # every move, species and flow
+  python3 tools/dazzling/test/gen5_suite.py --tier full -j 6      # every move (foe->player: a stratified third), species, flows
+  python3 tools/dazzling/test/gen5_suite.py --tier all -j 6       # every move in both directions
   python3 tools/dazzling/test/gen5_suite.py --tier full --layers moves --filter thunder
 
 Writes an HTML report (summary, findings by rule, failing cases with evidence screenshots and
@@ -286,7 +287,9 @@ def layout_rows(results):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--tier", choices=("smoke", "full"), default="smoke")
+    ap.add_argument("--tier", choices=("smoke", "full", "all"), default="smoke",
+                    help="smoke ~2 min; full: every move player->foe, a stratified third foe->player, every species; "
+                         "all: every move in both directions")
     ap.add_argument("--game", default=default_game())
     ap.add_argument("--out", default="/tmp/dz/gen5-suite-report")
     ap.add_argument("-j", "--jobs", type=int, default=3)
