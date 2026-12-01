@@ -2334,10 +2334,10 @@ index 4c50209..fea3d68 100644
  
 diff --git a/include/simulator/sim_battle3d.h b/include/simulator/sim_battle3d.h
 new file mode 100644
-index 0000000..0202a93
+index 0000000..b1ba600
 --- /dev/null
 +++ b/include/simulator/sim_battle3d.h
-@@ -0,0 +1,191 @@
+@@ -0,0 +1,218 @@
 +#ifndef SIM_BATTLE3D_H
 +#define SIM_BATTLE3D_H
 +
@@ -2516,6 +2516,33 @@ index 0000000..0202a93
 +    float uv[2];
 +    float color[4];
 +} B3DVertex;
++
++// Read-only diagnostics of the last Gen 5 scene render (fx_battle_gen5_debug.cpp), for the
++// headless "inspect gen5" request and the Gen 5 battle test suite. Rects are bounding boxes in
++// the battle view's NDC (x right, y up, -1..1; the whole 16:9 game view in the wide layout).
++// x0 > x1 means empty / not drawn.
++typedef struct SIM_Battle3DGen5DebugBattler {
++    int drawn;          // the billboard was drawn this render
++    float quad[4];      // x0, y0, x1, y1: the whole billboard quad
++    float opaque[4];    // the opaque sprite pixels on that quad
++    float shadow[4];    // the ground shadow oval (shadowDrawn)
++    int shadowDrawn;
++    float worldY;       // the frame's worldY (elevation of the feet above the pad)
++    float footDrop;     // world units the quad is dropped so footRow sits on worldY
++    float quadH;        // world height of the quad
++    int texW, texH, footRow;
++    // Opaque-pixel occupancy of the sprite texture: 16 x 12 cells over the whole quad (bit c of
++    // occ[r] = some opaque pixel in column c, row r; row 0 at the top)
++    unsigned short occ[12];
++} SIM_Battle3DGen5DebugBattler;
++typedef struct SIM_Battle3DGen5Debug {
++    unsigned int renderCount; // increments every Gen 5 scene render
++    float viewProj[16];       // column-major, clip = viewProj * (x, y, z, 1)
++    float viewport[4];        // x, y, w, h in target pixels
++    SIM_Battle3DGen5DebugBattler battlers[SIM_BATTLE3D_MAX_BATTLERS];
++} SIM_Battle3DGen5Debug;
++// Copies the last render's diagnostics; returns 0 when no Gen 5 scene has rendered yet
++int SIM_Battle3D_GetGen5Debug(SIM_Battle3DGen5Debug *out);
 +
 +void SIM_Battle3D_SetFrame(const SIM_Battle3DFrame *frame);
 +void SIM_Battle3D_Clear(void);
@@ -16274,7 +16301,7 @@ index 0000000..f1c4cec
 +
 +#endif // #ifndef IMGUI_DISABLE
 diff --git a/libraries/sim/src/meson.build b/libraries/sim/src/meson.build
-index 2d852bf..dd07a46 100644
+index 2d852bf..69880d8 100644
 --- a/libraries/sim/src/meson.build
 +++ b/libraries/sim/src/meson.build
 @@ -8,7 +8,8 @@ libsim_srcs = files(
@@ -16287,7 +16314,7 @@ index 2d852bf..dd07a46 100644
      'imgui/imgui_tables.cpp',
      'imgui/imgui_widgets.cpp',
      'queue.c',
-@@ -18,12 +19,29 @@ libsim_srcs = files(
+@@ -18,12 +19,30 @@ libsim_srcs = files(
      'sim_debug.cpp',
      'sim_NitroMainThread.cpp',
      'sim_g2.cpp',
@@ -16312,13 +16339,14 @@ index 2d852bf..dd07a46 100644
 +    'render_gpu/fx_battle_gen5_gltf.cpp',
 +    'render_gpu/fx_battle_gen5_burst.cpp',
 +    'render_gpu/fx_battle_gen5_trainers.cpp',
++    'render_gpu/fx_battle_gen5_debug.cpp',
 +    'render_gpu/fx_hudhd.cpp',
 +    'render_gpu/fx_hudhd_dialogue.cpp',
 +    'render_gpu/fx_screen_fx.cpp',
      'sim_g3_Texture.cpp',
      'sim_g3_TextureCache.cpp',
      'sim_g3_Utilities.cpp',
-@@ -31,7 +49,17 @@ libsim_srcs = files(
+@@ -31,7 +50,17 @@ libsim_srcs = files(
      'sim_gui_config.cpp',
      'sim_gui_net.cpp',
      'sim_gui_pad.cpp',
@@ -16336,7 +16364,7 @@ index 2d852bf..dd07a46 100644
      'sim_net.cpp',
      'sim_RenderContextManager.cpp',
      'sim_RomExtractor.cpp',
-@@ -48,6 +76,25 @@ if(build_target == 'prospero')
+@@ -48,6 +77,25 @@ if(build_target == 'prospero')
  libsim_srcs += files('ps5_heap.cpp')
  endif
  
@@ -17990,12 +18018,13 @@ index 0000000..d9049a8
 +} // namespace SIM::Render
 diff --git a/libraries/sim/src/render_gpu/fx_battle_gen5.cpp b/libraries/sim/src/render_gpu/fx_battle_gen5.cpp
 new file mode 100644
-index 0000000..269883c
+index 0000000..4312f0f
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/fx_battle_gen5.cpp
-@@ -0,0 +1,1024 @@
+@@ -0,0 +1,1033 @@
 +#include "fx_battle_gen5.hpp"
 +#include "fx_battle_gen5_burst.hpp"
++#include "fx_battle_gen5_debug.hpp"
 +#include "fx_battle_gen5_trainers.hpp"
 +
 +#include "generated/battle_gen5_shaders.h"
@@ -18478,6 +18507,7 @@ index 0000000..269883c
 +        dst.h = src.h;
 +      }
 +      frame->UploadTexture(dst.tex, src.rgba.data());
++      Gen5DebugTexture(i, src.rgba.data(), src.w, src.h);
 +      {
 +        // Opaque bounds for the materialize halo (haloAmount): centre it on the visible mon,
 +        // not on the 128x96 canvas.
@@ -18546,6 +18576,7 @@ index 0000000..269883c
 +  // Exact pokebw2 near=1.0, far=512.0 mapped into [0.960, 0.992] for Scene3D compositing!
 +  Mat4PerspectiveRH_ZO_DepthRemap(fovDeg, aspect, 1.0f, 512.0f, 0.960f, 0.992f, proj);
 +  Mat4Mul(proj, view, viewProj);
++  Gen5DebugBegin(viewProj, viewport.x, viewport.y, viewport.w, viewport.h);
 +
 +  const SDL_GPUTextureFormat depthFormat =
 +      hasDepth ? device.DepthFormat() : SDL_GPU_TEXTUREFORMAT_INVALID;
@@ -18617,6 +18648,7 @@ index 0000000..269883c
 +    const float shrink = std::clamp(1.0f - lift * 0.20f, 0.45f, 1.0f);
 +    const float rad = (b.shadowRadius > 0.1f ? b.shadowRadius : 1.5f) * shrink * std::max(0.25f, b.modelScale);
 +    EmitGroundShadow(shadowVerts, sx, sz, rad * 1.15f, rad * 0.65f, 0.42f * b.alpha * alpha);
++    Gen5DebugShadow(i, sx, sz, rad * 1.15f, rad * 0.65f);
 +  }
 +  for (int i = 0; i < SIM_BATTLE3D_MAX_ACTORS; ++i) {
 +    const auto &a = f.actors[i];
@@ -18688,6 +18720,9 @@ index 0000000..269883c
 +    EmitCameraFacingBillboard(item.verts, pos, quadW, quadH, camRight, camUp,
 +                              0.0f, 0.0f, 1.0f, 1.0f, col, fx, true);
 +    items.push_back(std::move(item));
++    Gen5DebugBattler(i, pos, quadW, quadH, camRight, camUp, mMonTex[i].opaqueU0, mMonTex[i].opaqueV0,
++                     mMonTex[i].opaqueU1, mMonTex[i].opaqueV1, b.worldY, footDrop, mMonTex[i].w,
++                     mMonTex[i].h, mMonTex[i].footRow);
 +
 +    // haloAmount (materialize): soft gold additive glow ~1.4x the visible sprite, behind it
 +    // (GIF frames 294-312 and 418-432).
@@ -18718,6 +18753,8 @@ index 0000000..269883c
 +      items.push_back(std::move(hi));
 +    }
 +  }
++
++  Gen5DebugCommit();
 +
 +  // 3b. Animated Trainer Fronts, Dawn/Lucas 5-Frame Back-Throw, & Spinning Poké Ball
 +  for (int i = 0; i < SIM_BATTLE3D_MAX_ACTORS; ++i) {
@@ -19482,6 +19519,185 @@ index 0000000..b2b3041
 +void Gen5ApplyFxTest(SIM_Battle3DFrame &f);
 +
 +}  // namespace SIM::Render
+diff --git a/libraries/sim/src/render_gpu/fx_battle_gen5_debug.cpp b/libraries/sim/src/render_gpu/fx_battle_gen5_debug.cpp
+new file mode 100644
+index 0000000..9b05547
+--- /dev/null
++++ b/libraries/sim/src/render_gpu/fx_battle_gen5_debug.cpp
+@@ -0,0 +1,144 @@
++#include "fx_battle_gen5_debug.hpp"
++
++#include <simulator/sim_battle3d.h>
++
++#include <algorithm>
++#include <cmath>
++#include <cstring>
++#include <mutex>
++
++namespace SIM::Render {
++namespace {
++
++std::mutex gDebugMutex;
++SIM_Battle3DGen5Debug gPublished{};
++SIM_Battle3DGen5Debug gWorking{};
++bool gHavePublished = false;
++unsigned short gOcc[SIM_BATTLE3D_MAX_BATTLERS][12];
++
++void EmptyRect(float r[4]) {
++  r[0] = r[1] = 1.0f;
++  r[2] = r[3] = -1.0f;
++}
++
++// Grows r by the NDC projection of a world point; points behind the eye are skipped
++void AddPoint(float r[4], const float p[3]) {
++  const float *m = gWorking.viewProj;
++  const float cx = m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12];
++  const float cy = m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13];
++  const float cw = m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15];
++  if (cw <= 1e-4f) return;
++  const float x = cx / cw, y = cy / cw;
++  if (r[0] > r[2]) {
++    r[0] = r[2] = x;
++    r[1] = r[3] = y;
++    return;
++  }
++  r[0] = std::min(r[0], x);
++  r[1] = std::min(r[1], y);
++  r[2] = std::max(r[2], x);
++  r[3] = std::max(r[3], y);
++}
++
++} // namespace
++
++void Gen5DebugBegin(const float viewProj[16], float vx, float vy, float vw, float vh) {
++  const unsigned int count = gWorking.renderCount;
++  std::memset(&gWorking, 0, sizeof(gWorking));
++  gWorking.renderCount = count + 1;
++  std::memcpy(gWorking.viewProj, viewProj, sizeof(gWorking.viewProj));
++  gWorking.viewport[0] = vx;
++  gWorking.viewport[1] = vy;
++  gWorking.viewport[2] = vw;
++  gWorking.viewport[3] = vh;
++  for (auto &b : gWorking.battlers) {
++    EmptyRect(b.quad);
++    EmptyRect(b.opaque);
++    EmptyRect(b.shadow);
++  }
++}
++
++void Gen5DebugBattler(int slot, const float basePos[3], float quadW, float quadH,
++                      const float camRight[3], const float camUp[3],
++                      float u0, float v0, float u1, float v1,
++                      float worldY, float footDrop, int texW, int texH, int footRow) {
++  if (slot < 0 || slot >= SIM_BATTLE3D_MAX_BATTLERS) return;
++  auto &b = gWorking.battlers[slot];
++  // The cylindrical up of EmitCameraFacingBillboard: 85% world Y + 15% camera up
++  float up[3] = {camUp[0] * 0.15f, 0.85f + camUp[1] * 0.15f, camUp[2] * 0.15f};
++  const float ul = std::sqrt(up[0] * up[0] + up[1] * up[1] + up[2] * up[2]);
++  if (ul > 1e-4f) {
++    up[0] /= ul;
++    up[1] /= ul;
++    up[2] /= ul;
++  }
++  auto corner = [&](float u, float v, float out[3]) {
++    // u 0..1 left to right, v 0..1 top to bottom; the quad's base is its bottom edge
++    const float side = (u - 0.5f) * quadW;
++    const float height = (1.0f - v) * quadH;
++    for (int k = 0; k < 3; ++k) out[k] = basePos[k] + camRight[k] * side + up[k] * height;
++  };
++  const float us[2] = {0.0f, 1.0f};
++  float p[3];
++  for (float u : us) {
++    for (float v : us) {
++      corner(u, v, p);
++      AddPoint(b.quad, p);
++    }
++  }
++  const float ou[2] = {u0, u1}, ov[2] = {v0, v1};
++  for (float u : ou) {
++    for (float v : ov) {
++      corner(u, v, p);
++      AddPoint(b.opaque, p);
++    }
++  }
++  b.drawn = 1;
++  std::memcpy(b.occ, gOcc[slot], sizeof(b.occ));
++  b.worldY = worldY;
++  b.footDrop = footDrop;
++  b.quadH = quadH;
++  b.texW = texW;
++  b.texH = texH;
++  b.footRow = footRow;
++}
++
++void Gen5DebugShadow(int slot, float wx, float wz, float rx, float rz) {
++  if (slot < 0 || slot >= SIM_BATTLE3D_MAX_BATTLERS) return;
++  auto &b = gWorking.battlers[slot];
++  // The oval inscribed in EmitGroundShadow's quad (y = 0.045), sampled around its rim
++  for (int i = 0; i < 16; ++i) {
++    const float a = static_cast<float>(i) * (6.2831853f / 16.0f);
++    const float p[3] = {wx + rx * std::cos(a), 0.045f, wz + rz * std::sin(a)};
++    AddPoint(b.shadow, p);
++  }
++  b.shadowDrawn = 1;
++}
++
++void Gen5DebugTexture(int slot, const unsigned char *rgba, int w, int h) {
++  if (slot < 0 || slot >= SIM_BATTLE3D_MAX_BATTLERS || !rgba || w <= 0 || h <= 0) return;
++  unsigned short occ[12] = {};
++  for (int y = 0; y < h; ++y) {
++    const int r = std::min(11, y * 12 / h);
++    for (int x = 0; x < w; ++x) {
++      if (rgba[(static_cast<size_t>(y) * w + x) * 4 + 3] > 16) occ[r] |= static_cast<unsigned short>(1u << std::min(15, x * 16 / w));
++    }
++  }
++  std::lock_guard<std::mutex> lock(gDebugMutex);
++  std::memcpy(gOcc[slot], occ, sizeof(occ));
++}
++
++void Gen5DebugCommit() {
++  std::lock_guard<std::mutex> lock(gDebugMutex);
++  gPublished = gWorking;
++  gHavePublished = true;
++}
++
++} // namespace SIM::Render
++
++extern "C" int SIM_Battle3D_GetGen5Debug(SIM_Battle3DGen5Debug *out) {
++  std::lock_guard<std::mutex> lock(SIM::Render::gDebugMutex);
++  if (!out || !SIM::Render::gHavePublished) return 0;
++  *out = SIM::Render::gPublished;
++  return 1;
++}
+diff --git a/libraries/sim/src/render_gpu/fx_battle_gen5_debug.hpp b/libraries/sim/src/render_gpu/fx_battle_gen5_debug.hpp
+new file mode 100644
+index 0000000..c1dcdb6
+--- /dev/null
++++ b/libraries/sim/src/render_gpu/fx_battle_gen5_debug.hpp
+@@ -0,0 +1,23 @@
++#pragma once
++
++// Read-only diagnostics of the Gen 5 scene render (SIM_Battle3D_GetGen5Debug). RenderScene
++// records what it draws here; nothing in here changes rendering.
++
++namespace SIM::Render {
++
++// Start a render's record (viewProj column-major, as fx_battle_gen5.cpp's Mat4Mul)
++void Gen5DebugBegin(const float viewProj[16], float vx, float vy, float vw, float vh);
++// A battler billboard as EmitCameraFacingBillboard(.., cylindricalUp = true) builds it, and the
++// opaque sub-rect (u0, v0, u1, v1; v down) of its texture
++void Gen5DebugBattler(int slot, const float basePos[3], float quadW, float quadH,
++                      const float camRight[3], const float camUp[3],
++                      float u0, float v0, float u1, float v1,
++                      float worldY, float footDrop, int texW, int texH, int footRow);
++// A battler's ground shadow oval as EmitGroundShadow builds it
++void Gen5DebugShadow(int slot, float wx, float wz, float rx, float rz);
++// A battler texture upload: records its opaque-pixel occupancy grid (kept until the next upload)
++void Gen5DebugTexture(int slot, const unsigned char *rgba, int w, int h);
++// Publish the record for SIM_Battle3D_GetGen5Debug
++void Gen5DebugCommit();
++
++} // namespace SIM::Render
 diff --git a/libraries/sim/src/render_gpu/fx_battle_gen5_gltf.cpp b/libraries/sim/src/render_gpu/fx_battle_gen5_gltf.cpp
 new file mode 100644
 index 0000000..e4026eb

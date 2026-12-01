@@ -924,3 +924,13 @@ static void Gen5Strip_Update(void)
         16 - ((16 - STRIP_BLEND_EVB) * sStrip.fade) / STRIP_FADE_FRAMES);
     sStrip.blendOwned = TRUE;
 }
+
+void BattleTextbox_GetStripDebug(int *fade, int *fadeMax, BOOL *message, BOOL *menuRect, int *rowTop, int *rowBottom)
+{
+    *fade = BattleTextbox_IsGen5Strip() ? sStrip.fade : 0;
+    *fadeMax = STRIP_FADE_FRAMES;
+    *message = sStrip.message;
+    *menuRect = sStrip.hasMenuRect;
+    *rowTop = STRIP_ROW_TOP;
+    *rowBottom = STRIP_ROW_BOTTOM;
+}

@@ -19,6 +19,7 @@
 #include "player_avatar.h"
 #include "port/debug_field.h"
 #include "port/headless_game.h"
+#include "port/headless_inspect_gen5.h"
 #include "savedata.h"
 #include "script_manager.h"
 #include "string_gf.h"
@@ -334,6 +335,8 @@ int HeadlessInspect_Handle(const char *line, char *reply, size_t cap)
     else if (!strcmp(what, "ui")) InspectUI(&out, field);
     else if (!strcmp(what, "weather")) InspectWeather(&out, field);
     else if (!strcmp(what, "camera")) InspectCamera(&out, field);
+    else if (!strcmp(what, "gen5")) out.len += HeadlessInspectGen5_Write(out.buf + out.len, out.cap - out.len);
+    else if (!strcmp(what, "gen5oam")) out.len += HeadlessInspectGen5_WriteOam(out.buf + out.len, out.cap - out.len);
     else {
         snprintf(reply, cap, "{\"ok\":false,\"error\":\"unknown inspect target\"}");
         return 1;
