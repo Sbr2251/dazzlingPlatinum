@@ -349,6 +349,19 @@ python3 subprojects/meson-1.12.0/meson.py setup -Dbuild_target=linux -Dbuild_var
 ninja -C build_asan
 ASAN_OPTIONS=detect_leaks=0 ./main   # plus SIM_* as usual
 ```
+macOS (Apple silicon): `tools/macos/build.sh asan` configures `build_macos_asan`. The SDK marks
+`sprintf` deprecated under `-fsanitize=address` and the host tools build with `-Werror`, so the
+variant adds `-Wno-error=deprecated-declarations`. To skip the full asset build, copy an
+up-to-date `build_macos_release`, run `meson configure <dir> -Dbuild_variant=asan` and
+`ninja -C <dir> main`. Run the game tools with every report kept rather than the first one:
+```sh
+export ASAN_OPTIONS=detect_leaks=0:abort_on_error=0:log_path=/tmp/asan/log
+export UBSAN_OPTIONS=halt_on_error=0:print_stacktrace=1:suppressions=$PWD/tools/dazzling/test/ubsan_suppressions.txt:log_path=/tmp/asan/log
+python3 tools/dazzling/test/gen5_suite.py --game build_macos_asan/main --tier smoke -j 2
+```
+(`atos` cannot symbolize from the sandboxed runs, so the frames carry function names without
+lines; the UBSan header line still names the file and line.)
+
 On this devserver the GCC 15 toolset lacks the 64-bit sanitizer runtime;
 the build was linked against clang compiler-rt archives via `LIBRARY_PATH`
 (scratch only, not part of the repo build). On macOS / perf-game's toolchain

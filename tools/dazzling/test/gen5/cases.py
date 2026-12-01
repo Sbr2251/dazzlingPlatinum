@@ -932,6 +932,65 @@ def _lose_then_battle_check(case, run):
     return out
 
 
+class FirstPressCase(FlowCase):
+    """The first A press of a battle, made while the first message prints, must finish the
+    message's page at once (RenderControlFlags_SetPressFinishesPage, Gen 5 battles); with 60 Hz
+    logic it used to be dropped on the frame the character delay ran out. Runs at slow text
+    speed unless the settings cell picks another one. Reads the active text printers from
+    `inspect gen5` ("text": [id, chars printed, state, waiting for input])."""
+
+    def __init__(self, settings, name, title, spec, move=None):
+        spec = dict(spec)
+        spec.setdefault("text_speed", "slow")
+        plan = (lambda case, ctx: {"action": "move", "move": move}) if move else (lambda case, ctx: None)
+        super().__init__(settings, name, title, spec, plan, FirstPressCase.check)
+
+    def on_sample(self, run, frame, g, waiting, sess):
+        if "first_press" in self.extra:
+            return
+        printing = [t for t in g.get("text") or [] if not t[3]]
+        if not printing:
+            self._seen = None
+            return
+        pid, chars = printing[0][0], printing[0][1]
+        seen = getattr(self, "_seen", None)
+        if seen is None or seen[0] != pid or chars < seen[2]:
+            self._seen = (pid, frame, chars)  # the message's own print speed, before any press
+            return
+        if frame - seen[1] < 8:
+            return
+        base = (chars - seen[2]) / float(frame - seen[1])
+        if base >= 0.5:  # fast text: a press cannot be told from the normal speed
+            self.extra["first_press"] = {"frame": frame, "base_rate": round(base, 2), "skipped": "fast text"}
+            return
+        sess.cmd({"cmd": "press", "keys": ["A"], "frames": 2})
+        sess.cmd({"cmd": "step", "frames": 10})
+        g2 = sess.inspect("gen5")
+        after = next((t for t in g2.get("text") or [] if t[0] == pid), None)
+        rate = None if after is None else (after[1] - chars) / 12.0
+        # taken: the rest of the page prints at full speed (about a character per frame) or the
+        # page is already done and waits for the next press
+        taken = after is None or bool(after[3]) or (rate is not None and rate >= 0.6)
+        self.extra["first_press"] = {"frame": frame, "chars_before": chars, "base_rate": round(base, 3),
+                                     "after": after, "rate_after": rate, "taken": taken}
+
+    def check(case, run):
+        out = []
+        fp = case.extra.get("first_press")
+        if fp is None:
+            out.append(Finding("first_press_not_tested", "warn", "no message was seen printing"))
+        elif fp.get("skipped"):
+            out.append(Finding("first_press_not_tested", "info", f"not tested: {fp['skipped']} ({fp['base_rate']} chars/frame)"))
+        elif not fp["taken"]:
+            out.append(Finding("first_press_lost", "fail",
+                               f"A pressed at char {fp['chars_before']} of the first message did not fast-forward it "
+                               f"({fp['base_rate']} chars/frame before; printer 12 frames later: {fp['after']})",
+                               frame=fp["frame"]))
+        if not any(e.get("type") == "battle_end" for e in run.events):
+            out.append(Finding("no_battle_end", "fail", "no battle_end event"))
+        return out
+
+
 def _ended(run, results=None):
     out = []
     if run.outcome != "ended":
@@ -1004,6 +1063,36 @@ def flow_cases(settings):
                            "player": [_mon("SPECIES_GOLEM", 60, ["MOVE_ROCK_SLIDE"]), _mon("SPECIES_ONIX", 60, ["MOVE_ROCK_SLIDE"])],
                            "opponent": [_mon("SPECIES_STARLY", 5, ["MOVE_GROWL"]), _mon("SPECIES_BIDOOF", 5, ["MOVE_GROWL"])]},
                           plan_double, check_double))
+
+    cases.append(FirstPressCase(settings, "first_press_wild", "wild battle: the first A press finishes the printing message",
+                                {"battle_type": "wild", "player": [starter],
+                                 "opponent": [_mon("SPECIES_STARLY", 5, ["MOVE_GROWL"])]}))
+    cases.append(FirstPressCase(settings, "first_press_trainer", "trainer battle: the first A press finishes the printing message",
+                                {"battle_type": "trainer", "trainer_id": 1, "player": [_mon("SPECIES_GARCHOMP", 50, ["MOVE_DRAGON_RAGE"])],
+                                 "opponent": [_mon("SPECIES_STARLY", 5, ["MOVE_GROWL"])]}, move="MOVE_DRAGON_RAGE"))
+
+    def plan_hp_toggle(case, ctx):
+        # START at the doubles command menu toggles the player healthboxes' HP numbers
+        # (Healthbox_ToggleHPDisplayMode); press it twice (numbers on, then off), then fight
+        n = case.extra.get("start_presses", 0)
+        if n < 2:
+            case.extra["start_presses"] = n + 1
+            return {"press": "START"}
+        return {"action": "move", "move": "MOVE_ROCK_SLIDE"}
+
+    def check_hp_toggle(case, run):
+        out = check_double(case, run)
+        if case.extra.get("start_presses", 0) < 2:
+            out.append(Finding("hp_toggle_not_pressed", "fail", "START was not pressed at the command menu"))
+        return out
+
+    # The slash tile copy in Healthbox_ToggleHPDisplayMode truncated the OBJ VRAM pointer to u32
+    # on the port: START at a doubles command menu segfaulted (found by battle_soak.py).
+    cases.append(FlowCase(settings, "double_hp_toggle", "doubles: START toggles the HP numbers (no crash), battle ends",
+                          {"battle_type": "trainer", "double": True, "trainer_id": 1,
+                           "player": [_mon("SPECIES_GOLEM", 60, ["MOVE_ROCK_SLIDE"]), _mon("SPECIES_ONIX", 60, ["MOVE_ROCK_SLIDE"])],
+                           "opponent": [_mon("SPECIES_STARLY", 5, ["MOVE_GROWL"]), _mon("SPECIES_BIDOOF", 5, ["MOVE_GROWL"])]},
+                          plan_hp_toggle, check_hp_toggle))
 
     for ball in ("ITEM_POKE_BALL", "ITEM_GREAT_BALL", "ITEM_ULTRA_BALL", "ITEM_DUSK_BALL", "ITEM_QUICK_BALL", "ITEM_MASTER_BALL"):
         def plan_ball(case, ctx, ball=ball):
@@ -1199,6 +1288,6 @@ def build(tier, settings_main, settings_alt, layers=None, move_limit=None, speci
             fl = flow_cases(st)
             if tier == "smoke":
                 fl = [c for c in fl if c.id in ("flow_wild_run", "flow_trainer_ko_levelup", "flow_catch_poke_ball",
-                                                "flow_faint_switch", "flow_lose_then_battle")]
+                                                "flow_faint_switch", "flow_lose_then_battle", "flow_double_hp_toggle")]
             cases.extend(fl)
     return cases

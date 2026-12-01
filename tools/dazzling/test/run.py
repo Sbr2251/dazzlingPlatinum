@@ -13,6 +13,28 @@ state, and the last screenshot path.
 """
 import argparse, concurrent.futures, json, os, re, select, shutil, struct, subprocess, sys, tempfile, time, zlib
 
+def load_factor():
+    """Wall-clock timeout multiplier for the current machine load (>= 1, <= 8).
+
+    Lockstep runs are frame-deterministic, so every frame budget is load-independent; only the
+    wall-clock limits (reply timeouts, the scenario timeout) depend on how fast the machine
+    renders. Under -j 8 plus other builds the 1-minute load average reaches many times the core
+    count and healthy runs used to time out. A truly hung game is still caught by the game-side
+    watchdog (no frame completed for SIM_WATCHDOG_SEC, or a frozen screen while inputs are sent),
+    which does not scale. DZ_TEST_TIMEOUT_SCALE overrides the factor."""
+    env = os.environ.get("DZ_TEST_TIMEOUT_SCALE")
+    if env:
+        try:
+            return max(1.0, float(env))
+        except ValueError:
+            pass
+    try:
+        load = os.getloadavg()[0] / max(1, os.cpu_count() or 1)
+    except OSError:
+        return 1.0
+    return min(8.0, max(1.0, load))
+
+
 FIXED_RTC = "2026-01-01T12:00:00"
 FIXED_SEED = "12345"
 
@@ -314,9 +336,19 @@ class GameClient:
     def live_count(cls):
         return len([p for p in cls._live if p.poll() is None])
 
-    def __init__(self, game_path, work_root, name, record_env_extra=None, env_extra=None, config_extra=None):
+    def __init__(self, game_path, work_root, name, record_env_extra=None, env_extra=None, config_extra=None,
+                 prj_extra=None):
         self.name = name
         self.dir, argv = make_run_dir(game_path, work_root, name, config_extra=config_extra)
+        if prj_extra:
+            # The run dir's own sim_config_prj.ini (the game reads it from cwd; it would
+            # otherwise write the defaults there): only the given [General] keys, the rest
+            # keep their defaults.
+            prj = os.path.join(self.dir, "sim_config_prj.ini")
+            if os.path.lexists(prj):
+                os.unlink(prj)
+            with open(prj, "w") as f:
+                f.write("[General]\n" + "".join(f"{k}={v}\n" for k, v in prj_extra.items()))
         self.save_path = os.path.join(self.dir, "save.bin")
         self.coverage_path = os.path.join(self.dir, "coverage.txt")
         self.stderr_path = os.path.join(self.dir, "game.stderr.log")
@@ -400,6 +432,8 @@ class GameClient:
         count_at_command = self._boot_banner_count()
         self.proc.stdin.write(json.dumps(obj) + "\n")
         self.proc.stdin.flush()
+        if timeout > 10:  # not the short quit / probe timeouts
+            timeout *= load_factor()
         deadline = time.monotonic() + timeout
         ready = []
         while not ready:
@@ -628,7 +662,7 @@ def run_scenario(path, game_path, record=False, timeout=600, work_root=None, moc
         seen_events = []  # battle_events drains on read; accumulate for event-anchored steps
         # ---- steps
         for idx, step in enumerate(sc.get("steps") or []):
-            if time.time() - started > timeout:
+            if time.time() - started > timeout * load_factor():
                 raise ScenarioFailure(idx, step, f"scenario timeout ({timeout}s)", client.last_state, client.last_screenshot)
             try:
                 if "panel" in step:

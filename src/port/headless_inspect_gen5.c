@@ -33,6 +33,7 @@
 
 #include "particle_system.h"
 #include "sprite.h"
+#include "text.h"
 
 #define CANVAS_W 342.0f
 #define CANVAS_H 192.0f
@@ -645,7 +646,20 @@ size_t HeadlessInspectGen5_Write(char *buf, size_t cap)
     WriteHud(&out, battleSys, maxBattlers);
     Put(&out, ",");
     WriteAnim(&out, battleSys);
-    Put(&out, "}");
+    // Active text printers [id, chars printed, render state, waiting for a button]: the
+    // battle message printer, for the first-press check (a press while a message prints
+    // must finish its page)
+    Put(&out, ",\"text\":[");
+    {
+        int n = 0;
+        for (i = 0; i < MAX_TEXT_PRINTERS; i++) {
+            TextPrinterProgress p;
+            if (Text_GetPrinterProgress((u8)i, NULL, &p)) {
+                Put(&out, "%s[%d,%u,%d,%d]", n++ ? "," : "", i, (unsigned)p.charOffset, (int)p.state, (int)p.waitingInput);
+            }
+        }
+    }
+    Put(&out, "]}");
     return out.len;
 }
 #else

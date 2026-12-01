@@ -22,11 +22,19 @@ FIXTURE_SAVE = os.path.join(TEST_DIR, "fixtures", "fixture_field.sav")
 class Settings:
     """One rendering configuration (the owner plays at scale 4 with interactive FX)."""
 
-    def __init__(self, name, hud_hd=False, scale=4, interactive_fx=True):
+    def __init__(self, name, hud_hd=False, scale=4, interactive_fx=True, spec_extra=None, prj=None,
+                 env_extra=None, tag=""):
         self.name = name
         self.hud_hd = hud_hd
         self.scale = scale
         self.interactive_fx = interactive_fx
+        # Settings-matrix cell: per-battle Options merged into every spec (text_speed,
+        # battle_scene, battle_style), sim_config_prj.ini keys (60Fps=false) and extra env
+        # (SIM_DEBUG_FF_HOLD=1). `tag` names the cell in the label.
+        self.spec_extra = dict(spec_extra or {})
+        self.prj = dict(prj or {})
+        self.env_extra = dict(env_extra or {})
+        self.tag = tag
 
     def env(self):
         env = {
@@ -38,13 +46,14 @@ class Settings:
             env["SIM_HEADLESS_INTERACTIVE_FX"] = "1"
         if self.hud_hd:
             env["SIM_FX_HUDHD"] = "1"
+        env.update(self.env_extra)
         return env
 
     def config(self):
         return {"ScreenLayout": "wide", "InternalResolutionScale": str(self.scale)}
 
     def label(self):
-        return f"{'hd' if self.hud_hd else 'pixel'}-x{self.scale}"
+        return f"{'hd' if self.hud_hd else 'pixel'}-x{self.scale}" + (f"-{self.tag}" if self.tag else "")
 
 
 class SessionDead(Exception):
@@ -66,7 +75,8 @@ class Session:
         self.close()
         os.makedirs(self.work_root, exist_ok=True)
         self.client = R.GameClient(self.game, self.work_root, self.name,
-                                   env_extra=self.settings.env(), config_extra=self.settings.config())
+                                   env_extra=self.settings.env(), config_extra=self.settings.config(),
+                                   prj_extra=self.settings.prj or None)
         c = self.client
         c.cmd({"cmd": "import_save", "path": FIXTURE_SAVE})
         # Same title/continue sequence as smoke_self_contained_battle.json
@@ -206,6 +216,8 @@ def battle(session, spec, plan, spec_dir, tag, on_sample=None, max_frames=12000,
     """
     run = BattleRun()
     session.ensure()
+    if session.settings.spec_extra:
+        spec = dict(spec, **session.settings.spec_extra)
     spec_path = os.path.join(spec_dir, f"{tag}.json")
     with open(spec_path, "w") as f:
         json.dump(spec, f, indent=1)
@@ -313,6 +325,14 @@ def battle(session, spec, plan, spec_dir, tag, on_sample=None, max_frames=12000,
                     d = plan(ctx) if run.turns < max_turns else None
                     if d is None:
                         d = {"action": "run"}
+                    if isinstance(d, dict) and "press" in d:
+                        # the plan presses a button at the open command menu (e.g. START toggles the
+                        # healthbox HP numbers), then is asked again on a later sample
+                        session.cmd({"cmd": "press", "keys": [d["press"]], "frames": d.get("frames", 4)})
+                        frame += d.get("frames", 4)
+                        session.cmd({"cmd": "step", "frames": 8})
+                        frame += 8
+                        d = "wait"
                     if d != "wait":  # "wait": the plan wants more frames of this menu first
                         run.menu_samples.append((frame, gen5))
                         req = {"cmd": "battle_decide", "battler": 0}

@@ -510,7 +510,7 @@ static void SPLManager_SpawnBoostEmbers(SPLManager *mgr)
             continue;
         }
 
-        seed = (u32)(world.x ^ (world.y << 1) ^ (world.z >> 4) ^ ((u32)ptcl->age << 16) ^ (u32)(ptcl->position.x >> 8));
+        seed = (u32)world.x ^ ((u32)world.y << 1) ^ (u32)(world.z >> 4) ^ ((u32)ptcl->age << 16) ^ (u32)(ptcl->position.x >> 8);
         if ((int)(SPLBoost_Hash(seed ^ (u32)params.frame) % 8) >= budget) {
             continue;
         }

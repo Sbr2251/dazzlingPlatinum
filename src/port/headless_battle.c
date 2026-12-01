@@ -33,6 +33,7 @@
 #include "field_battle_data_transfer.h"
 #include "field_task.h"
 #include "field_transition.h"
+#include "game_options.h"
 #include "heap.h"
 #include "map_object.h"
 #include "party.h"
@@ -232,6 +233,21 @@ static BOOL FieldTask_HeadlessBattle(FieldTask *task) {
         if (isDouble) battleType |= BATTLE_TYPE_DOUBLES;
         FieldBattleDTO *dto = FieldBattleDTO_New(HEAP_ID_FIELD2, battleType);
         FieldBattleDTO_Init(dto, fsys);
+        // Settings-matrix overrides of the save's Options, for this battle only (the save is
+        // untouched): "text_speed" slow|mid|fast, "battle_scene" on|off (move animations),
+        // "battle_style" shift|set.
+        { char opt[16];
+          if (JsonStr(s, e, "text_speed", opt, sizeof(opt))) {
+              Options_SetTextSpeed(dto->options, strcmp(opt, "slow") == 0 ? OPTIONS_TEXT_SPEED_SLOW
+                  : strcmp(opt, "fast") == 0 ? OPTIONS_TEXT_SPEED_FAST : OPTIONS_TEXT_SPEED_NORMAL);
+          }
+          if (JsonStr(s, e, "battle_scene", opt, sizeof(opt))) {
+              Options_SetBattleScene(dto->options, strcmp(opt, "off") == 0 ? OPTIONS_BATTLE_SCENE_OFF : OPTIONS_BATTLE_SCENE_ON);
+          }
+          if (JsonStr(s, e, "battle_style", opt, sizeof(opt))) {
+              Options_SetBattleStyle(dto->options, strcmp(opt, "set") == 0 ? OPTIONS_BATTLE_STYLE_SET : OPTIONS_BATTLE_STYLE_SHIFT);
+          }
+        }
         // Lab overrides for the arena lane's goldens: "hour" (0-23) shifts
         // the battle's exact clock (and its time-of-day bucket);
         // "field_weather" is an OVERWORLD_WEATHER_* value (e.g. 2 rain,

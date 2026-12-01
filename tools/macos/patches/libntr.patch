@@ -1012,6 +1012,24 @@ index dfd081d..818b665 100644
      #else
  	*((REGType16 *)((u32)REG_TM0CNT_H_ADDR + id * 4)) = control;
      #endif
+diff --git a/include/nitro/snd/common/util.h b/include/nitro/snd/common/util.h
+index bed1a09..5fef106 100644
+--- a/include/nitro/snd/common/util.h
++++ b/include/nitro/snd/common/util.h
+@@ -54,6 +54,13 @@ s16 SND_CalcDecibel (int scale)
+ s16 SND_CalcDecibelSquare (int scale)
+ {
+ 	SDK_MINMAX_ASSERT(scale, 0, SND_CALC_DECIBEL_SCALE_MAX);
++#ifdef SDK_PORT
++	// Sequence data can carry a note velocity of 128 (ReadByte, unmasked): the DS read the
++	// next table's bytes; clamp instead of reading past the 128-entry table (ASan
++	// global-buffer-overflow in SND_ExChannelMain during the catch sequence).
++	if (scale > SND_CALC_DECIBEL_SCALE_MAX) scale = SND_CALC_DECIBEL_SCALE_MAX;
++	if (scale < 0) scale = 0;
++#endif
+ 	return SNDi_DecibelSquareTable[scale];
+ }
+ 
 diff --git a/include/nitro/types.h b/include/nitro/types.h
 index 7c77d5e..6a7a915 100644
 --- a/include/nitro/types.h
@@ -60448,10 +60466,10 @@ index 4b4d007..4e7444e 100644
                  || Event.jaxis.value < (sConfig->padSettings.joyAxisDeadzone*-1)) {
 diff --git a/libraries/sim/src/sim_headless.cpp b/libraries/sim/src/sim_headless.cpp
 new file mode 100644
-index 0000000..1e406bf
+index 0000000..36b6d5f
 --- /dev/null
 +++ b/libraries/sim/src/sim_headless.cpp
-@@ -0,0 +1,192 @@
+@@ -0,0 +1,194 @@
 +// Headless / deterministic mode for PC builds (docs/headless_protocol.md).
 +// Off unless SIM_HEADLESS / SIM_CONTROL / SIM_FIXED_RTC / SIM_SEED / SIM_SAVE_PATH is set.
 +#include "simulator/sim_headless.h"
@@ -60473,6 +60491,7 @@ index 0000000..1e406bf
 +extern "C" void SIM_Headless_WatchdogFrame(void);  // sim_headless_watchdog.cpp
 +extern "C" void SIM_Audio_LockstepFrame(void);     // sim_audio.cpp
 +extern "C" void SIM_OS_LockstepAlarmFrame(void);   // os_alarm.c
++extern "C" void SIM_Pxi_LockstepDrain(void) __attribute__((weak));   // sim7 pxi.c
 +
 +static int s_headless = 0;
 +static int s_control = 0;
@@ -60633,6 +60652,7 @@ index 0000000..1e406bf
 +    // Lockstep determinism: sound and OS alarms advance per rendered frame,
 +    // never per wall clock (the SDL audio/timer threads are inert in control
 +    // mode). No-ops unless SIM_CONTROL=stdio.
++    if (SIM_Control_Enabled() && SIM_Pxi_LockstepDrain) SIM_Pxi_LockstepDrain();   // sim7 pxi.c: PXI commands handled at the frame boundary
 +    SIM_Audio_LockstepFrame();
 +    SIM_OS_LockstepAlarmFrame();
 +    // SIM_HEADLESS_SHOT_AT=<render frame>:<path> - one screenshot at an exact render frame
@@ -66744,7 +66764,7 @@ index 0000000..80ac7fd
 +if __name__ == "__main__":
 +    main()
 diff --git a/libraries/sim7/src/pxi.c b/libraries/sim7/src/pxi.c
-index 263d1ed..c57cfee 100644
+index 263d1ed..ebb342a 100644
 --- a/libraries/sim7/src/pxi.c
 +++ b/libraries/sim7/src/pxi.c
 @@ -6,8 +6,8 @@
@@ -66815,7 +66835,7 @@ index 263d1ed..c57cfee 100644
  		data = SIM_queue_read( pxiQueuePtr );
  
  	}
-@@ -371,8 +377,7 @@ void SIM_procPXI7to9(void)
+@@ -371,17 +377,54 @@ void SIM_procPXI7to9(void)
  			myCallback(msg->e.tag, msg->e.data, msg->e.err);
  		}
  
@@ -66825,16 +66845,62 @@ index 263d1ed..c57cfee 100644
  		data = SIM_queue_read( pxi7to9QueuePtr );
  	}
  }
-@@ -381,7 +386,7 @@ int SIM_procPxiThread( void * arg )
+ 
++// Lockstep (SIM_CONTROL=stdio) determinism: the two PXI threads process the ARM9 -> ARM7
++// commands (sound: start / stop sequences, cries) and the ARM7 -> ARM9 replies
++// asynchronously, so under CPU load a command sent in frame N could be handled one or more
++// frames later, and the sound state the game polls (Sound_IsPokemonCryPlaying,
++// Sound_IsEffectPlaying) depended on thread scheduling. SIM_Pxi_LockstepDrain, called once
++// per frame before the lockstep sound tick, waits until both queues are empty and both
++// threads idle, so every command is handled at the same frame boundary whatever the load.
++static SDL_AtomicInt sPxiBusy;
++static SDL_AtomicInt sPxi7to9Busy;
++
++static int SIM_queue_isEmpty(SIM_queue_t *queue)
++{
++	return __atomic_load_n(&queue->head, __ATOMIC_ACQUIRE) == __atomic_load_n(&queue->tail, __ATOMIC_ACQUIRE);
++}
++
++void SIM_Pxi_LockstepDrain(void)
++{
++	if (pxiQueuePtr == NULL || pxi7to9QueuePtr == NULL) {
++		return;
++	}
++	// Two consecutive idle passes: a 9->7 command can post a 7->9 reply and a 7->9 callback
++	// can send a new 9->7 command. Bounded (about 2 s) so a wedged thread cannot hang a frame.
++	int idlePasses = 0;
++	for (int spins = 0; idlePasses < 2 && spins < 200000; spins++) {
++		int idle = !SDL_GetAtomicInt(&sPxiBusy) && SIM_queue_isEmpty(pxiQueuePtr);
++		idle = idle && !SDL_GetAtomicInt(&sPxi7to9Busy) && SIM_queue_isEmpty(pxi7to9QueuePtr);
++		if (idle) {
++			idlePasses++;
++		} else {
++			idlePasses = 0;
++			if (spins > 64) {
++				SDL_DelayNS(10000);
++			}
++		}
++	}
++}
++
+ int SIM_procPxiThread( void * arg )
  {
  	while(1)
  	{
 -		SDL_SemWait(pxiSemaphore);
 +		SDL_WaitSemaphore(pxiSemaphore);
++		SDL_SetAtomicInt(&sPxiBusy, 1);
  		#ifdef SDK_TRACY_ENABLE
  		TracyCZone(ctx, 1);
  		#endif
-@@ -395,14 +400,14 @@ int SIM_procPxiThread( void * arg )
+@@ -389,20 +432,22 @@ int SIM_procPxiThread( void * arg )
+ 		#ifdef SDK_TRACY_ENABLE
+ 		TracyCZoneEnd(ctx);
+ 		#endif
++		SDL_SetAtomicInt(&sPxiBusy, 0);
+ 	}
+ 	return 0;
+ }
  
  void SIM_PostPxiThread()
  {
@@ -66848,10 +66914,18 @@ index 263d1ed..c57cfee 100644
  	{
 -		SDL_SemWait(pxi7to9Semaphore);
 +		SDL_WaitSemaphore(pxi7to9Semaphore);
++		SDL_SetAtomicInt(&sPxi7to9Busy, 1);
  		#ifdef SDK_TRACY_ENABLE
  		TracyCZone(ctx, 1);
  		#endif
-@@ -416,7 +421,7 @@ int SIM_procPxi7to9Thread( void * arg )
+@@ -410,13 +455,14 @@ int SIM_procPxi7to9Thread( void * arg )
+ 		#ifdef SDK_TRACY_ENABLE
+ 		TracyCZoneEnd(ctx);
+ 		#endif
++		SDL_SetAtomicInt(&sPxi7to9Busy, 0);
+ 	}
+ 	return 0;
+ }
  
  void SIM_PostPxi7to9Thread()
  {

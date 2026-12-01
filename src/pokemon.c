@@ -416,7 +416,7 @@ static void sub_02073E18(BoxPokemon *boxMon, int monSpecies, int monLevel, int m
 
     if (monOTIDSource == OTID_NOT_SHINY) {
         do {
-            monOTID = (LCRNG_Next() | (LCRNG_Next() << 16));
+            monOTID = ((u32)LCRNG_Next() | ((u32)LCRNG_Next() << 16));
         } while (Pokemon_InlineIsPersonalityShiny(monOTID, monPersonality));
     } else if (monOTIDSource != OTID_SET) {
         monOTID = 0;
