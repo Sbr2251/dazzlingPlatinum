@@ -932,6 +932,43 @@ def _lose_then_battle_check(case, run):
     return out
 
 
+class DecisionBudgetCase(FlowCase):
+    """More than 64 battle_decide decisions in one game process. The queue only marked consumed
+    decisions done and never removed them, so from the 65th on every decision was dropped and the
+    command menu waited forever: suite cases late in a long-lived worker process timed out (and
+    passed when rerun alone), soak battles stuck at the menu. A 70-turn Splash battle (no
+    animations, fast text) runs first, then the case's own battle must still be decided and end."""
+
+    NOOP_MOVES = ["MOVE_SPLASH", "MOVE_GROWL", "MOVE_TAIL_WHIP", "MOVE_LEER"]  # 140 PP: no Struggle
+    PRE_SPEC = {"battle_type": "wild", "seed": 5150, "battle_scene": "off", "text_speed": "fast",
+                "player": [_mon("SPECIES_BLISSEY", 100, NOOP_MOVES, ability="ABILITY_RUN_AWAY")],
+                "opponent": [_mon("SPECIES_MAGIKARP", 100, NOOP_MOVES)]}
+    PRE_TURNS = 70
+
+    def run_pre(self, session, spec_dir, shot_dir):
+        pre = {}
+        self.extra["pre"] = pre
+        run = D.battle(session, dict(self.PRE_SPEC),
+                       lambda ctx: {"action": "move", "move": self.NOOP_MOVES[ctx.run.turns % 4]}
+                       if ctx.run.turns < self.PRE_TURNS else None,
+                       spec_dir, f"{self.id}@{self.settings.label()}_pre", max_frames=60000, idle_limit=2400,
+                       max_turns=self.PRE_TURNS + 1)
+        pre.update(outcome=run.outcome, detail=run.detail, decisions=run.turns,
+                   turns=max([e.get("turn", 0) for e in run.events if e.get("type") == "turn_start"] or [0]))
+
+    def check(case, run):
+        out = []
+        pre = case.extra.get("pre") or {}
+        if pre.get("outcome") != "ended":
+            out.append(Finding("decisions_dropped", "fail",
+                               f"the {case.PRE_TURNS}-turn battle did not end ({pre.get('outcome')}: {pre.get('detail')}; "
+                               f"{pre.get('decisions')} decisions sent)"))
+        if run.outcome != "ended" or not any(e.get("type") == "battle_end" for e in run.events):
+            out.append(Finding("decisions_dropped", "fail",
+                               f"the battle after {pre.get('decisions')} decisions did not end ({run.outcome}: {run.detail})"))
+        return out
+
+
 class FirstPressCase(FlowCase):
     """The first A press of a battle, made while the first message prints, must finish the
     message's page at once (RenderControlFlags_SetPressFinishesPage, Gen 5 battles); with 60 Hz
@@ -1070,6 +1107,11 @@ def flow_cases(settings):
     cases.append(FirstPressCase(settings, "first_press_trainer", "trainer battle: the first A press finishes the printing message",
                                 {"battle_type": "trainer", "trainer_id": 1, "player": [_mon("SPECIES_GARCHOMP", 50, ["MOVE_DRAGON_RAGE"])],
                                  "opponent": [_mon("SPECIES_STARLY", 5, ["MOVE_GROWL"])]}, move="MOVE_DRAGON_RAGE"))
+
+    cases.append(DecisionBudgetCase(settings, "decision_budget", "70+ decisions in one process: the next battle is still decided",
+                                    {"battle_type": "wild", "player": [starter],
+                                     "opponent": [_mon("SPECIES_STARLY", 5, ["MOVE_GROWL"])]},
+                                    lambda case, ctx: None, DecisionBudgetCase.check))
 
     def plan_hp_toggle(case, ctx):
         # START at the doubles command menu toggles the player healthboxes' HP numbers

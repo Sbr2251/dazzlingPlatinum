@@ -2475,7 +2475,8 @@ static BOOL BattleControllerPlayer_DecrementPP(BattleSystem *battleSys, BattleCo
     if (ATTACKER_TURN_FLAGS.ppDecremented == FALSE && ATTACKER_TURN_FLAGS.struggling == FALSE) {
         ATTACKER_TURN_FLAGS.ppDecremented = 1;
 
-        if (ATTACKING_MON.ppCur[moveSlot] && moveSlot < LEARNED_MOVES_MAX) {
+        // moveSlot is LEARNED_MOVES_MAX for a move outside the moveset: test it before indexing
+        if (moveSlot < LEARNED_MOVES_MAX && ATTACKING_MON.ppCur[moveSlot]) {
             if (ATTACKING_MON.ppCur[moveSlot] > ppCost) {
                 ATTACKING_MON.ppCur[moveSlot] -= ppCost;
             } else {
@@ -2486,12 +2487,12 @@ static BOOL BattleControllerPlayer_DecrementPP(BattleSystem *battleSys, BattleCo
         } else {
             battleCtx->moveStatusFlags |= MOVE_STATUS_NO_PP;
         }
-    } else if (ATTACKING_MON.ppCur[moveSlot] == 0
+    } else if (moveSlot < LEARNED_MOVES_MAX
+        && ATTACKING_MON.ppCur[moveSlot] == 0
         && (battleCtx->battleStatusMask & SYSCTL_LAST_OF_MULTI_TURN) == FALSE
         && (ATTACKING_MON.statusVolatile & VOLATILE_CONDITION_MOVE_LOCKED) == FALSE
         && (ATTACKING_MON.statusVolatile & VOLATILE_CONDITION_THRASH) == FALSE
-        && MON_IS_UPROARING(battleCtx->attacker) == FALSE
-        && moveSlot < LEARNED_MOVES_MAX) {
+        && MON_IS_UPROARING(battleCtx->attacker) == FALSE) {
         battleCtx->moveStatusFlags |= MOVE_STATUS_NO_PP;
     }
 

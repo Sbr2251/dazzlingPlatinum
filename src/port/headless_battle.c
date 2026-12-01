@@ -36,6 +36,7 @@
 #include "game_options.h"
 #include "heap.h"
 #include "map_object.h"
+#include "math_util.h"
 #include "party.h"
 #include "rtc.h"
 #include "pokemon.h"
@@ -183,6 +184,8 @@ typedef struct {
     char *spec;
     Party *savedParty; // the player's real party/bag, restored after the lab battle
     Bag *savedBag;
+    u32 fieldLcrng; // the game's LCRNG state, put back after the battle
+    BOOL seededLcrng;
 } HeadlessBattleTask;
 
 static BOOL FieldTask_HeadlessBattle(FieldTask *task) {
@@ -208,6 +211,12 @@ static BOOL FieldTask_HeadlessBattle(FieldTask *task) {
         env->savedBag = restore ? malloc((size_t)Bag_SaveSize()) : NULL;
         if (env->savedParty) Party_Copy(party, env->savedParty);
         if (env->savedBag) Bag_Copy(realBag, env->savedBag);
+        // Spec mons get random IVs and personality from the global LCRNG, whose state depends on
+        // everything the process did before (earlier battles, field frames): seed it from the
+        // spec while the parties are built, so a spec battle is the same battle in any process
+        // (soak replays, suite reruns), then put the game's own sequence back.
+        u32 savedLcrng = LCRNG_GetSeed();
+        { long seed = 0; if (JsonLong(s, e, "seed", &seed)) LCRNG_SetSeed((u32)seed * 2654435761u + 0x5eedu); }
         Party_Init(party);
         if (ForEachMon(s, e, "player", fsys, party) == 0) ForEachMon(s, e, "player_party", fsys, party);
         Bag *bag = SaveData_GetBag(fsys->saveData);
@@ -268,7 +277,7 @@ static BOOL FieldTask_HeadlessBattle(FieldTask *task) {
         int opp = ForEachMon(s, e, "opponent", fsys, dto->parties[BATTLER_ENEMY_1]);
         if (opp == 0) opp = ForEachMon(s, e, "opponent_party", fsys, dto->parties[BATTLER_ENEMY_1]);
         if (opp == 0) {
-            fprintf(stderr, "start_battle: no opponent mons\n"); FieldBattleDTO_Free(dto);
+            fprintf(stderr, "start_battle: no opponent mons\n"); FieldBattleDTO_Free(dto); LCRNG_SetSeed(savedLcrng);
             if (env->savedParty) { Party_Copy(env->savedParty, party); free(env->savedParty); }
             if (env->savedBag) { Bag_Copy(env->savedBag, bag); free(env->savedBag); }
             free(env->spec); Heap_Free(env); return TRUE;
@@ -277,6 +286,14 @@ static BOOL FieldTask_HeadlessBattle(FieldTask *task) {
             dto->battleStatusMask |= BATTLE_STATUS_LEGENDARY | BATTLE_STATUS_TOTEM | BATTLE_STATUS_NO_RUNNING;
             if (JsonBool(s, e, "totem_boosted", &b) && b) dto->battleStatusMask |= BATTLE_STATUS_TOTEM_BOOSTED;
         }
+        LCRNG_SetSeed(savedLcrng);
+        // The battle itself draws from the LCRNG too (move animation particles, the touch
+        // screen): with a spec seed, run it on its own seeded sequence so the battle replays
+        // frame for frame in any process, and put the field's sequence back afterwards.
+        { long seed = 0; if (JsonLong(s, e, "seed", &seed)) {
+            env->fieldLcrng = savedLcrng; env->seededLcrng = TRUE;
+            LCRNG_SetSeed((u32)seed * 2246822519u + 0xba77u);
+        } }
         env->dto = dto;
         Encounter_NewHeadlessBattle(task, dto, &env->result);
         env->state = 1;
@@ -284,6 +301,7 @@ static BOOL FieldTask_HeadlessBattle(FieldTask *task) {
     }
     case 1:
         env->state = 2;
+        if (env->seededLcrng) { LCRNG_SetSeed(env->fieldLcrng); env->seededLcrng = FALSE; }
         // Lab battle over: give back the player's real party and bag. No blackout on a
         // loss (the spec party was a loaner; the real one is untouched).
         if (env->savedParty) { Party_Copy(env->savedParty, SaveData_GetParty(fsys->saveData)); free(env->savedParty); env->savedParty = NULL; }

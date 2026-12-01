@@ -167,7 +167,7 @@ class Soak:
             spec = None
         with open(os.path.join(d, "replay.json"), "w") as f:
             json.dump({"hud": self.args.hud, "scale": self.args.scale, "spec": spec,
-                       "inputs": getattr(self, "inputs", [])}, f)
+                       "inputs": getattr(self, "inputs", []), "events": getattr(self, "n_events", None)}, f)
 
     def snapshot(self, d, sess):
         self.save_inputs(d)
@@ -216,12 +216,22 @@ class Soak:
         last_turn = None
         last_hash = None
         n_events = 0
+        bt_waiting = False
         while True:
             # one random input (or a plain step) per iteration
             r = rng.random()
-            if forced:
+            if forced and bt_waiting and r < 0.15:
+                act({"cmd": "press", "keys": ["A"], "frames": 4})
+                frame += 4
+            elif forced and (r < 0.6 or bt_waiting):
+                # finishing: decisions at the command menu; elsewhere (a forced-switch party
+                # screen, a yes/no prompt) keep pressing, mostly A and the cursor keys
                 act({"cmd": "step", "frames": 8})
                 frame += 8
+            elif forced:
+                key = rng.choice(["A", "A", "UP", "DOWN", "LEFT", "RIGHT", "B"])
+                act({"cmd": "press", "keys": [key], "frames": 6})
+                frame += 6
             elif r < 0.50:
                 key = rng.choice(KEYS)
                 n = rng.choice([2, 6, 10, 10, 20])
@@ -245,6 +255,7 @@ class Soak:
             evs = sess.cmd({"cmd": "battle_events"}).get("events") or []
             if evs:
                 n_events += len(evs)
+                self.n_events = n_events
                 last_progress = frame
             app = st.get("app")
             if app == "battle":
@@ -263,6 +274,7 @@ class Soak:
                     raise D.SessionDead("battle never started")
                 continue
             bt = st.get("battle") or {}
+            bt_waiting = bool(bt.get("waiting"))
             if forced and bt.get("waiting") and (bt.get("turn") != decided_turn or frame - decided_at > 400):
                 # (again every 400 frames on the same turn: a decision the menu rejected, e.g. a
                 # Choice-locked or PP-less move, or a submenu still open, is not consumed)
@@ -274,10 +286,16 @@ class Soak:
                 decided_turn, decided_at = bt.get("turn"), frame
                 k = forced_turns
                 forced_turns += 1
+
+                def n_moves(battler):
+                    # the battler's spec moveset size (a decision for an empty slot is not taken)
+                    sid = next((b.get("species") for b in bt.get("battlers") or [] if b.get("battler") == battler), None)
+                    mon = next((m for m in spec["player"] if m["species"] == sid), None)
+                    return max(1, len(mon["moves"])) if mon else 1
                 action = "run" if kind == "wild" and k % 2 == 0 else "move"
-                act({"cmd": "battle_decide", "battler": 0, "action": action, "move_index": k % 4})
+                act({"cmd": "battle_decide", "battler": 0, "action": action, "move_index": k % n_moves(0)})
                 if spec.get("double"):
-                    act({"cmd": "battle_decide", "battler": 2, "action": "move", "move_index": k % 4, "target": 1})
+                    act({"cmd": "battle_decide", "battler": 2, "action": "move", "move_index": k % n_moves(2), "target": 1})
             sig = (bt.get("turn"), bt.get("waiting"), tuple((b.get("battler"), b.get("hp"), b.get("species_id"))
                                                            for b in bt.get("battlers") or []))
             if sig != last_sig:
@@ -395,13 +413,23 @@ def replay(args):
     sess.cmd({"cmd": "battle_events"})
     n = 0
     try:
+        events = 0
+        ended_at = None
+        seen_battle = False
         for obj in rec["inputs"]:
             if obj.get("cmd") == "start_battle":
                 obj = dict(obj, spec_path=spec_path)
             sess.cmd(obj)
             n += 1
+            events += len(sess.cmd({"cmd": "battle_events"}).get("events") or [])
+            app = sess.state().get("app")
+            seen_battle = seen_battle or app == "battle"
+            if ended_at is None and seen_battle and app == "field":
+                ended_at = n
             if args.stop_at and n >= args.stop_at:
                 break
+        print(f"replay: {n} inputs, {events} battle events, back in the field after input {ended_at}"
+              f" (recorded: {len(rec['inputs'])} inputs, {rec.get('events')} events)")
         st_ = sess.state()
         print(json.dumps(st_.get("battle") or {"app": st_.get("app")})[:800])
         sess.screenshot(os.path.join(args.replay, "replay_end.bmp"))

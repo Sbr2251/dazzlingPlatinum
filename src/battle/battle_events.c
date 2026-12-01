@@ -52,6 +52,8 @@ int BattleEvents_FastEnabled(void) {
 #endif
     return 0;
 }
+#define MAX_DEC 64
+static BattleDecision sDec[MAX_DEC]; static int sDecHead, sDecCount;
 static void LoadReplay(void) {
     const char *p = getenv("SIM_BATTLE_REPLAY"); if (!p || !p[0]) return;
     snprintf(sReplayPath, sizeof(sReplayPath), "%s", p);
@@ -148,7 +150,7 @@ void BattleEvents_Poll(BattleSystem *sys) {
         sPrevHP[i] = m->curHP; sPrevSpecies[i] = m->species; sPrevForm[i] = m->formNum; sPrevStatus[i] = (int)m->status; sPrevFainted[i] = (m->species && m->curHP <= 0); sPrevMega[i] = ctx->megaEvolutionTriggered[i];
         for (int s = 0; s < NUM_BOOSTABLE_STATS; s++) sPrevStage[i][s] = m->statBoosts[s];
     }
-    if (!sEnded && ctx->battleEndFlag) { sEnded = 1; Emit(ctx, "\"type\":\"battle_end\",\"result\":\"end\",\"turns\":%d", ctx->totalTurns);
+    if (!sEnded && ctx->battleEndFlag) { sEnded = 1; sDecHead = sDecCount = 0; /* a decision this battle never used must not steer the next one */ Emit(ctx, "\"type\":\"battle_end\",\"result\":\"end\",\"turns\":%d", ctx->totalTurns);
         if (sReplayPath[0]) { int ok = (sActualCount == sExpectedCount);
             if (ok) for (int ei = 0; ei < sExpectedCount; ei++) { const char *tp = strstr(sExpected[ei], "\"type\":\""); char et[64] = ""; if (tp) { int ii = 0; tp += 8; while (tp[ii] && tp[ii] != '"' && ii < 63) { et[ii] = tp[ii]; ii++; } et[ii] = 0; } if (strcmp(et, sActualTypes[ei]) != 0) { ok = 0; break; } }
             // simple verdict: counts equal is the documented v1 check
@@ -180,9 +182,19 @@ int BattleEvents_TakePending(char *out, unsigned long cap) {
 }
 
 // --- Decision queue ---
-#define MAX_DEC 64
-static BattleDecision sDec[MAX_DEC]; static int sDecHead, sDecCount;
-void BattleDecisions_Push(const BattleDecision *d) { if (sDecCount < MAX_DEC) { sDec[(sDecHead + sDecCount) % MAX_DEC] = *d; sDecCount++; } }
+// Consumed decisions are only marked done (Peek skips them) and nothing removed them, so after
+// MAX_DEC decisions in one process every new one was dropped: the command menu waited forever
+// for a decision that never came (suite cases timing out late in a long-lived worker process and
+// passing when rerun alone, soak battles stuck at the menu). Push drops the done entries first.
+static void BattleDecisions_Compact(void) {
+    int n = 0;
+    for (int k = 0; k < sDecCount; k++) {
+        BattleDecision d = sDec[(sDecHead + k) % MAX_DEC];
+        if (!d.done) sDec[(sDecHead + n++) % MAX_DEC] = d;
+    }
+    sDecCount = n;
+}
+void BattleDecisions_Push(const BattleDecision *d) { BattleDecisions_Compact(); if (sDecCount < MAX_DEC) { sDec[(sDecHead + sDecCount) % MAX_DEC] = *d; sDecCount++; } }
 int BattleDecisions_Peek(int battler, BattleDecision *out) { for (int k = 0; k < sDecCount; k++) { BattleDecision *d = &sDec[(sDecHead + k) % MAX_DEC]; if (d->battler == battler && !d->done) { *out = *d; return 1; } } return 0; }
 int BattleDecisions_PeekAction(int battler, int action, BattleDecision *out) { for (int k = 0; k < sDecCount; k++) { BattleDecision *d = &sDec[(sDecHead + k) % MAX_DEC]; if (d->battler == battler && d->action == action && !d->done) { *out = *d; return 1; } } return 0; }
 void BattleDecisions_MarkDone(int battler, int action) { for (int k = 0; k < sDecCount; k++) { BattleDecision *d = &sDec[(sDecHead + k) % MAX_DEC]; if (d->battler == battler && !d->done && d->action == action) { d->done = 1; return; } } }
