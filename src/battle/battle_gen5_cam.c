@@ -299,6 +299,7 @@ typedef struct Gen5RestFraming {
     BOOL haveCur;
     BOOL solved;
     BOOL needFull; // a battler changed: search the whole box again (else refine the last fit)
+    float waitCells; // s at rest with a battler on screen whose cells have not come yet
     float fitCost;
     u32 sig; // inputs of the last solve
     Gen5RestSprite sprite[2];
@@ -1763,6 +1764,7 @@ BOOL BattleGen5Cam_GetLegacyRemap(float out[6])
 // Clearance kept around the HUD (canvas pixels): the healthboxes bob a pixel, the sprite cells
 // are coarse, and the idle drift moves the view a little
 #define REST_HUD_MARGIN 2.0f
+#define REST_CELLS_WAIT 0.25f // s, the longest a fit waits for a battler's first drawn cells
 #define REST_FIT_TAU 0.15f // s, the ease from one fit to the next (a new animation frame, a switch at rest)
 
 // The search box around the default rest
@@ -1949,12 +1951,13 @@ static BOOL RestSceneSetup(Gen5RestScene *sc, const SIM_Battle3DFrame *frame)
             sh->baseY = sc->base[i][1] - (1.0f - (float)footRow / (float)rs->texH) * sc->quadH[i];
             RestGridSetup(&sh->all, rs->shapes[n]);
             {
-                // An idle animation lowers the top half by a cell now and then (a bob, a squash) and
-                // the first such frame may come only at the command menu: keep a cell of room below
+                // An idle animation moves the top half by a cell now and then (a bob, a squash, a wing
+                // beat) and the first such frame may come only at the command menu: keep a cell of
+                // room above and below
                 unsigned short top[12];
                 int r;
                 for (r = 0; r < 12; ++r) {
-                    top[r] = rs->tops[n][r] | (r > 0 ? rs->tops[n][r - 1] : 0);
+                    top[r] = rs->tops[n][r] | (r > 0 ? rs->tops[n][r - 1] : 0) | (r < 11 ? rs->tops[n][r + 1] : 0);
                 }
                 RestGridSetup(&sh->top, top);
             }
@@ -2335,7 +2338,9 @@ static void StepRestFraming(SIM_Battle3DFrame *frame, BOOL rest)
     // The cells are gathered from the landing on (the intro's last shots show the idle animation
     // too), outside move animations
     RestTrackSprites(frame, !frame->moveAnimActive && sG5.phase != GEN5_PHASE_FAINT);
-    if (rest && RestSpritesReady(frame)) {
+    // A battler the renderer never draws (no sprite) must not hold the fit back for long
+    rf->waitCells = (rest && !RestSpritesReady(frame)) ? rf->waitCells + sG5.dt : 0.0f;
+    if (rest && (RestSpritesReady(frame) || rf->waitCells > REST_CELLS_WAIT)) {
         u32 sig = RestSignature(frame);
         if (!rf->solved || sig != rf->sig) {
             Gen5RestScene sc;
