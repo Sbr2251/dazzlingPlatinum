@@ -307,7 +307,9 @@ layout rules, `cases.py` cases and per-case checks, `report.py` evidence images 
   (`flow_double_hp_toggle`: the HP-number toggle used to segfault), and more than 64 decisions in
   one game process (`flow_decision_budget`: a 70-turn battle, then the next battle must still be
   decided; the decision queue used to fill up and drop every later decision, so cases late in a
-  long-lived worker process timed out and passed when rerun alone). Spec battles with a `seed`
+  long-lived worker process timed out and passed when rerun alone), and a decision the move menu
+  rejects (`flow_rejected_decision`: an empty slot; it used to be injected again after the alert,
+  forever). Spec battles with a `seed`
   build their mons and run the battle on an LCRNG sequence seeded from the spec, so the same spec
   is the same battle in any process (the field's sequence is put back afterwards). Safari Zone,
   Pal Park and tag battles are listed as skipped: `start_battle` cannot reach them.

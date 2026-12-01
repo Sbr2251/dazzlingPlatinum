@@ -586,6 +586,12 @@ static void BattleControllerPlayer_CommandSelectionInput(BattleSystem *battleSys
                     battleCtx->curCommandState[i] = COMMAND_SELECTION_RUN_SELECT_INIT;
                     break;
                 } else if (BattleSystem_CanUseMove(battleSys, battleCtx, i, battleCtx->ioBuffer[i][0] - 1, &msg) == FALSE) {
+#ifdef SDK_PORT
+                    // Headless: a queued move decision the menu rejects (an empty, disabled, Taunted,
+                    // Tormented or Choice-locked slot) was never consumed and was injected again
+                    // after the alert: the move menu looped forever on it. Drop it.
+                    { BattleDecision dec; if (BattleDecisions_PeekAction(i, BATTLE_DECISION_MOVE, &dec)) BattleDecisions_MarkDone(i, BATTLE_DECISION_MOVE); }
+#endif
                     if (BattleSystem_GetBattleStatusMask(battleSys) & BATTLE_STATUS_RECORDING) {
                         BattleSystem_SetStopRecording(battleSys, 1);
                         BattleSystem_IsRecordingStopped(battleSys, BattleSystem_GetBattleContext(battleSys));

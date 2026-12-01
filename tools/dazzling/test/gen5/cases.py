@@ -1113,6 +1113,26 @@ def flow_cases(settings):
                                      "opponent": [_mon("SPECIES_STARLY", 5, ["MOVE_GROWL"])]},
                                     lambda case, ctx: None, DecisionBudgetCase.check))
 
+    def plan_rejected(case, ctx):
+        # first an empty move slot (the menu rejects it with "<mon>'s - is disabled!"), then a real move
+        if not case.extra.get("bad_sent"):
+            case.extra["bad_sent"] = ctx.run.turns + 1
+            return {"action": "move", "move_index": 3}
+        return {"action": "move", "move": "MOVE_DRAGON_RAGE"}
+
+    def check_rejected(case, run):
+        out = []
+        if not any(e.get("type") == "faint" and e.get("battler") == 1 for e in run.events) or run.outcome != "ended":
+            out.append(Finding("rejected_decision_loops", "fail",
+                               f"after a rejected decision the battle did not go on ({run.outcome}: {run.detail})"))
+        return out
+
+    # A queued decision the move menu rejects used to be injected again after the alert, forever.
+    cases.append(FlowCase(settings, "rejected_decision", "a rejected (empty slot) decision is dropped; the next one is used",
+                          {"battle_type": "wild", "player": [_mon("SPECIES_GARCHOMP", 50, ["MOVE_DRAGON_RAGE"])],
+                           "opponent": [_mon("SPECIES_STARLY", 5, ["MOVE_GROWL"])]},
+                          plan_rejected, check_rejected))
+
     def plan_hp_toggle(case, ctx):
         # START at the doubles command menu toggles the player healthboxes' HP numbers
         # (Healthbox_ToggleHPDisplayMode); press it twice (numbers on, then off), then fight
