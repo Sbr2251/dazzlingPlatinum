@@ -124,12 +124,19 @@ class Session:
         while waited < budget:
             st = self.state()
             if st.get("app") == "field" and not st.get("script"):
-                # start_battle right after the battle -> field transition crashes in
-                # FieldBattleDTO_Init (the map's land data is not loaded yet): let it settle
-                if self.settle_needed:
-                    self.cmd({"cmd": "step", "frames": 240})
+                # field_ready: the map runs and no field task (the battle's return to the
+                # field) is active; start_battle is refused until then
+                if st.get("field_ready") is True:
                     self.settle_needed = False
-                return True
+                    return True
+                if st.get("field_ready") is None:  # a build without field_ready: let it settle
+                    if self.settle_needed:
+                        self.cmd({"cmd": "step", "frames": 240})
+                        self.settle_needed = False
+                    return True
+                self.cmd({"cmd": "step", "frames": 10})
+                waited += 10
+                continue
             self.cmd({"cmd": "press", "keys": ["B"], "frames": 10})
             self.cmd({"cmd": "step", "frames": 20})
             waited += 30
@@ -364,12 +371,9 @@ def battle(session, spec, plan, spec_dir, tag, on_sample=None, max_frames=12000,
         except SessionDead:
             pass
     session.settle_needed = True
-    # A lost spec battle leaves the field black and unloaded (no whiteout warp; known bug), and
-    # the next start_battle segfaults in FieldBattleDTO_Init: start the next battle from a fresh process
-    lost = len([e for e in run.events if e.get("type") == "faint" and e.get("battler") in (0, 2)]) >= len(spec.get("player") or [1])
-    run.lost = lost
-    if lost and session.alive():
-        session.close()
+    # A lost spec battle returns to the same spot in the field (no blackout: the spec party is
+    # a loaner), so the next battle runs in the same process
+    run.lost = len([e for e in run.events if e.get("type") == "faint" and e.get("battler") in (0, 2)]) >= len(spec.get("player") or [1])
     if run.outcome in ("softlock", "timeout", "plan_error"):
         session.close()  # the next battle starts from a fresh process
     return run

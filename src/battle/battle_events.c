@@ -93,6 +93,16 @@ static void Emit(BattleContext *ctx, const char *fmt, ...) {
     snprintf(line, sizeof(line), "{\"v\":1,\"seq\":%d,\"turn\":%d,%s}", sSeq++, ctx ? ctx->totalTurns : sTurn, body);
     EmitRaw(line);
 }
+// A new battle (BattleSys_New): forget the last battle's started/ended state and per-battler
+// snapshots, or a second battle in the same process emits no battle_start / battle_end and
+// diffs its stats against the last battle's. Pending events and seq numbers carry over.
+void BattleEvents_BeginBattle(void) {
+    sTurn = sStarted = sEnded = 0; sPrevWeather = 0; sExpectedCount = sActualCount = 0;
+    memset(sPrevHP, 0, sizeof(sPrevHP)); memset(sPrevSpecies, 0, sizeof(sPrevSpecies)); memset(sPrevForm, 0, sizeof(sPrevForm));
+    memset(sPrevStatus, 0, sizeof(sPrevStatus)); memset(sPrevStage, 0, sizeof(sPrevStage));
+    memset(sPrevFainted, 0, sizeof(sPrevFainted)); memset(sPrevMega, 0, sizeof(sPrevMega));
+    memset(sPendRecSet, 0, sizeof(sPendRecSet));
+}
 void BattleEvents_Reset(void) { sHead = sTail = sCount = sSeq = sTurn = sStarted = sEnded = 0; sPrevWeather = 0; sExpectedCount = sActualCount = 0; }
 
 static void StartIfNeeded(BattleSystem *sys, BattleContext *ctx) {

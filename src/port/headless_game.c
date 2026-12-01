@@ -17,6 +17,7 @@
 #include "port/sim_config_prj.h"
 
 #include "field/field_system.h"
+#include "field_task.h"
 #include "field/field_system_sub2_t.h"
 #include "overlay005/field_phenomena.h"
 #include "overlay005/follow_mon.h"
@@ -641,6 +642,9 @@ int HeadlessGame_State(const char *line, char *reply, size_t cap) {
         int header = fsys->location ? fsys->location->mapHeaderID : -1;
         const char *mapName = Headless_NameOf(kHeadlessMapHeaders, kHeadlessMapHeadersCount, header);
         OutFmt(&o, ",\"app\":\"field\",\"map\":\"%s\",\"map_id\":%d", mapName ? mapName : "MAP_HEADER_?", header);
+        // field_ready: the map is running and no field task (script, battle return,
+        // warp) is active, i.e. start_battle is accepted (headless_battle.c).
+        OutFmt(&o, ",\"field_ready\":%s", (fsys->task == NULL && FieldSystem_IsRunningFieldMap(fsys)) ? "true" : "false");
         if (fsys->playerAvatar) {
             const VecFx32 *pos = PlayerAvatar_GetPos(fsys->playerAvatar);
             OutFmt(&o, ",\"player\":{\"x\":%d,\"z\":%d,\"dir\":\"%s\",\"pos_fx\":[%d,%d,%d]}",

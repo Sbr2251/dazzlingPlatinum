@@ -227,7 +227,7 @@ hand-maintained.
 
 ### `start_battle` headless command
 
-From any field state (after a save is loaded):
+From the idle field (after a save is loaded; `state` reports `"field_ready":true`):
 
 ```json
 {"cmd":"start_battle","spec_path":"/abs/path/spec.json"}
@@ -239,8 +239,15 @@ throwaway save: `SIM_SAVE_PATH` in a private run dir), then a custom
 `FieldBattleDTO` runs through the normal encounter path
 (`Encounter_NewHeadlessBattle`). Reply is `{"ok":true}` once the battle
 task is queued; step frames and read `state` to observe the battle.
-Errors: not in the field, unreadable `spec_path`, or no opponent mons
+Errors: not in the field, `field busy` (a field task such as a script or
+the previous battle's return to the field is still running, or the map is
+not loaded; step and retry), unreadable `spec_path`, or no opponent mons
 (the last is reported on stderr when the queued task runs).
+
+The party and bag are restored when the battle ends, and the player stays
+where they were, win or lose: a lost spec battle does not black out (the
+spec party was a loaner). The task restarts the field map and fades in
+itself after a loss, because the encounter path only does that after a win.
 
 ## 5b. Battle spec coordination (engine-core notes)
 

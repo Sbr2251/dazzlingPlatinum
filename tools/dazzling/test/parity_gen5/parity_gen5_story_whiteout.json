@@ -1,0 +1,329 @@
+{
+ "name": "parity_gen5_story_whiteout",
+ "start": {
+  "save": "~/dz-team.noindex/parity-hudgame/.parity-out/saves/A1-03_route201_to_sandgem.sav"
+ },
+ "config": {
+  "ScreenLayout": "wide"
+ },
+ "env": {
+  "SIM_RENDERER": "gpu",
+  "SIM_FX_BATTLEHUD": "1",
+  "SIM_GEN5_ASSETS_DIR": "~/dz-team/gen5-assets"
+ },
+ "steps": [
+  {
+   "step": 900
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 290
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 290
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 290
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 290
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 290
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 290
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 290
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 290
+  },
+  {
+   "step": 600
+  },
+  {
+   "assert": {
+    "app": "field"
+   }
+  },
+  {
+   "set_party": {
+    "slot": 0,
+    "species": "SPECIES_MAGIKARP",
+    "level": 1
+   }
+  },
+  {
+   "assert": {
+    "party.0.species": "SPECIES_MAGIKARP"
+   }
+  },
+  {
+   "warp": {
+    "map": "MAP_HEADER_ROUTE_201",
+    "x": 125,
+    "z": 850,
+    "dir": "DIR_EAST"
+   }
+  },
+  {
+   "step": 300
+  },
+  {
+   "press": "DOWN",
+   "frames": 30
+  },
+  {
+   "step": 60
+  },
+  {
+   "press": "LEFT",
+   "frames": 40
+  },
+  {
+   "press": "RIGHT",
+   "frames": 40
+  },
+  {
+   "press": "LEFT",
+   "frames": 40
+  },
+  {
+   "press": "RIGHT",
+   "frames": 40
+  },
+  {
+   "press": "LEFT",
+   "frames": 40
+  },
+  {
+   "press": "RIGHT",
+   "frames": 40
+  },
+  {
+   "press": "LEFT",
+   "frames": 40
+  },
+  {
+   "press": "RIGHT",
+   "frames": 40
+  },
+  {
+   "press": "LEFT",
+   "frames": 40
+  },
+  {
+   "press": "RIGHT",
+   "frames": 40
+  },
+  {
+   "press": "LEFT",
+   "frames": 40
+  },
+  {
+   "press": "RIGHT",
+   "frames": 40
+  },
+  {
+   "press": "LEFT",
+   "frames": 40
+  },
+  {
+   "press": "RIGHT",
+   "frames": 40
+  },
+  {
+   "press": "LEFT",
+   "frames": 40
+  },
+  {
+   "press": "RIGHT",
+   "frames": 40
+  },
+  {
+   "press": "LEFT",
+   "frames": 40
+  },
+  {
+   "press": "RIGHT",
+   "frames": 40
+  },
+  {
+   "press": "LEFT",
+   "frames": 40
+  },
+  {
+   "press": "RIGHT",
+   "frames": 40
+  },
+  {
+   "press": "LEFT",
+   "frames": 40
+  },
+  {
+   "press": "RIGHT",
+   "frames": 40
+  },
+  {
+   "press": "LEFT",
+   "frames": 40
+  },
+  {
+   "press": "RIGHT",
+   "frames": 40
+  },
+  {
+   "press": "LEFT",
+   "frames": 40
+  },
+  {
+   "press": "RIGHT",
+   "frames": 40
+  },
+  {
+   "press": "LEFT",
+   "frames": 40
+  },
+  {
+   "press": "RIGHT",
+   "frames": 40
+  },
+  {
+   "press": "LEFT",
+   "frames": 40
+  },
+  {
+   "press": "RIGHT",
+   "frames": 40
+  },
+  {
+   "press": "LEFT",
+   "frames": 40
+  },
+  {
+   "press": "RIGHT",
+   "frames": 40
+  },
+  {
+   "press": "LEFT",
+   "frames": 40
+  },
+  {
+   "press": "RIGHT",
+   "frames": 40
+  },
+  {
+   "press": "LEFT",
+   "frames": 40
+  },
+  {
+   "press": "RIGHT",
+   "frames": 40
+  },
+  {
+   "press": "LEFT",
+   "frames": 40
+  },
+  {
+   "press": "RIGHT",
+   "frames": 40
+  },
+  {
+   "press": "LEFT",
+   "frames": 40
+  },
+  {
+   "press": "RIGHT",
+   "frames": 40
+  },
+  {
+   "wait_until": {
+    "app": "battle"
+   },
+   "timeout_frames": 1200
+  },
+  {
+   "press_until": {
+    "app": "field"
+   },
+   "keys": "A",
+   "press_frames": 6,
+   "interval_frames": 45,
+   "timeout_frames": 20000
+  },
+  {
+   "press_until": {
+    "field_ready": true
+   },
+   "keys": "A",
+   "press_frames": 6,
+   "interval_frames": 60,
+   "timeout_frames": 6000
+  },
+  {
+   "step": 120
+  },
+  {
+   "assert": {
+    "app": "field",
+    "field_ready": true
+   }
+  },
+  {
+   "assert": {
+    "map": "MAP_HEADER_TWINLEAF_TOWN_PLAYER_HOUSE_1F"
+   }
+  },
+  {
+   "assert": {
+    "path": "party.0.species",
+    "op": "eq",
+    "value": "SPECIES_MAGIKARP"
+   }
+  },
+  {
+   "assert": {
+    "path": "party.0.hp",
+    "op": "gt",
+    "value": 0
+   }
+  },
+  {
+   "screenshot": "after_whiteout"
+  }
+ ],
+ "_note": "Story whiteout after a lost wild battle (Gen 5 battle): the only party mon (a level 1 Magikarp that can only Splash) faints on Route 201, the blackout flow warps home (A1-03 has not visited a Pokemon Center yet: the player's house, Mom heals) and heals the party, and the field is running again (field_ready). Regression guard for the lost-battle return to the field; spec battles (start_battle) restore the field in place instead, see the gen5 suite case flow_lose_then_battle."
+}

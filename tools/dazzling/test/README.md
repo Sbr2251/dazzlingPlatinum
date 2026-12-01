@@ -84,7 +84,8 @@ runner, the fake game and the protocol all already speak JSON.
   optional `warp`/`vars`/`flags`/`items` applied after loading.
 - Steps: `press`/`hold` (key or list, held `frames`), `step` (frames),
   `touch`, `talk` (localid or `{"object": N}`), `warp`, `set_var`,
-  `set_flag`, `give_item`, `import_save`, `wait_until`, `screenshot`, `assert`,
+  `set_flag`, `give_item`, `set_party` (`{"slot": 0, "species": ..., "level": N}`),
+  `import_save`, `wait_until`, `screenshot`, `assert`,
   and `press_until` (press periodically while polling a state condition -
   use this to finish dialogue instead of fixed press counts, which race
   message timing). A scenario with `"known_issue": "..."` or
@@ -238,7 +239,7 @@ battles (`start_battle` from `fixtures/fixture_field.sav`) in lockstep and reads
 `{"cmd":"inspect","what":"gen5"}` diagnostics every 4 frames.
 
 ```sh
-python3 tools/dazzling/test/gen5_suite.py --tier smoke            # ~2 min at -j 3: 16 moves, 6 species pairs, stats, 4 flows x 2 HUDs
+python3 tools/dazzling/test/gen5_suite.py --tier smoke            # ~2 min at -j 3: 16 moves, 6 species pairs, stats, 5 flows x 2 HUDs
 python3 tools/dazzling/test/gen5_suite.py --tier full -j 8        # every move player->foe, a stratified third foe->player, species + forms, stats, all flows
 python3 tools/dazzling/test/gen5_suite.py --tier all -j 8         # as full, with every move foe->player too
 python3 tools/dazzling/test/gen5_suite.py --tier full --layers moves --filter thunder   # one layer / a substring of case ids
@@ -296,7 +297,11 @@ layout rules, `cases.py` cases and per-case checks, `report.py` evidence images 
   elevation fix) and a gallery of every rest frame.
 - **Flows** (both HUDs): wild run, trainer battle with two KOs / foe switch-in / battle end /
   level-up, double trainer battle (legacy path), catches with six ball types (a ball sprite must be
-  seen at the foe), faint and forced switch, Roar and Whirlwind, U-turn and Baton Pass. Safari Zone,
+  seen at the foe), faint and forced switch, Roar and Whirlwind, U-turn and Baton Pass, and a lost
+  battle followed by another (`flow_lose_then_battle`: an Explosion loss, then the field must be
+  back at the same spot, drawn and `field_ready`, and the next battle in the same process must run;
+  a case's `run_pre` hook runs such earlier battles, and its battle is not retried in a fresh
+  process). Safari Zone,
   Pal Park and tag battles are listed as skipped: `start_battle` cannot reach them.
 
 `inspect gen5` (`src/port/headless_inspect_gen5.c`), all rects `[x, y, w, h]` in the 342x192 wide

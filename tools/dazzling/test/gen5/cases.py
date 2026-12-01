@@ -11,6 +11,8 @@ import os
 import random
 
 from . import checks as C
+from . import driver as D
+from . import img as I
 from .driver import REPO
 
 STAT_NAMES = ["hp", "atk", "def", "spe", "spa", "spd", "acc", "eva"]
@@ -151,6 +153,11 @@ class Case:
 
     def evaluate(self, run):
         return []
+
+    # Battles run in the same game process before the case's own battle (not layout-checked):
+    # run_pre(session, spec_dir, shot_dir) or None. The runner does not retry the case's battle
+    # in a fresh process when a case has one, since the state they leave is what is tested.
+    run_pre = None
 
 
 def _mon(species, level, moves, **kw):
@@ -866,6 +873,65 @@ class FlowCase(Case):
         return self._check(self, run)
 
 
+class LoseThenBattleCase(FlowCase):
+    """A lost spec battle (Explosion: the player's only mon faints) must bring the field back at
+    the same spot, drawn and ready; the next start_battle in the same process must run normally.
+    It used to leave the field black with the map unloaded, and the next start_battle segfaulted
+    in FieldBattleDTO_Init -> GetTileAttributes."""
+
+    LOSE_SPEC = {"battle_type": "wild", "seed": 4242,
+                 "player": [_mon("SPECIES_GOLEM", 30, ["MOVE_EXPLOSION"])],
+                 "opponent": [_mon("SPECIES_BLISSEY", 100, ["MOVE_SPLASH"])]}
+
+    def run_pre(self, session, spec_dir, shot_dir):
+        pre = {}
+        self.extra["pre"] = pre
+        before = (session.state() if session.alive() else {}) or {}
+        run = D.battle(session, dict(self.LOSE_SPEC), lambda ctx: {"action": "move", "move": "MOVE_EXPLOSION"},
+                       spec_dir, f"{self.id}@{self.settings.label()}_lose", max_frames=6000, idle_limit=1500)
+        pre.update(outcome=run.outcome, detail=run.detail, lost=run.lost, result=run.result)
+        if run.outcome != "ended" or not session.alive():
+            pre["stderr"] = run.stderr[-600:]
+            return
+        pre["field_ready_in_time"] = session.wait_field(budget=600)
+        st = session.state()
+        pre["field_ready"] = st.get("field_ready")
+        pre["same_map"] = st.get("map_id") == before.get("map_id") and \
+            (st.get("player") or {}).get("x") == (before.get("player") or {}).get("x") and \
+            (st.get("player") or {}).get("z") == (before.get("player") or {}).get("z")
+        bmp = session.screenshot(os.path.join(shot_dir, "after_loss.bmp"))
+        w, h, rgb = I.load_bmp(bmp)
+        pre["field_brightness"] = round(sum(rgb[::97]) / max(1, len(rgb[::97])), 1)
+        self.shot_frames[-1] = (bmp, {})
+
+
+def _lose_then_battle_check(case, run):
+    out = []
+    pre = case.extra.get("pre") or {}
+    if pre.get("outcome") != "ended":
+        out.append(Finding("lost_battle_not_ended", "fail",
+                           f"the Explosion battle did not end normally: {pre.get('outcome')} {pre.get('detail', '')}"))
+        return out
+    if not pre.get("lost"):
+        out.append(Finding("battle_not_lost", "fail", "the Explosion battle was not lost (the case tests a loss)"))
+    if not pre.get("field_ready_in_time") or pre.get("field_ready") is not True:
+        out.append(Finding("field_not_restored", "fail",
+                           f"after the loss the field never became ready (field_ready={pre.get('field_ready')})"))
+    if pre.get("field_brightness", 0) < 16:
+        f = Finding("field_black_after_loss", "fail",
+                    f"the field is black after the loss (mean brightness {pre.get('field_brightness')})")
+        f.shot = (case.shot_frames.get(-1) or (None,))[0]
+        out.append(f)
+    if not pre.get("same_map"):
+        out.append(Finding("moved_after_loss", "warn", "the player is not where they were before the lost spec battle"))
+    if not any(e.get("type") == "battle_start" for e in run.events):
+        out.append(Finding("next_battle_not_started", "fail",
+                           f"the battle after the loss never started ({run.outcome}: {run.detail})"))
+    elif run.outcome == "ended" and not any(e.get("type") == "battle_end" for e in run.events):
+        out.append(Finding("no_battle_end", "fail", "the battle after the loss has no battle_end event"))
+    return out
+
+
 def _ended(run, results=None):
     out = []
     if run.outcome != "ended":
@@ -892,6 +958,12 @@ def flow_cases(settings):
     cases.append(FlowCase(settings, "wild_run", "wild single battle, run away",
                           {"battle_type": "wild", "player": [starter], "opponent": [_mon("SPECIES_STARLY", 5, ["MOVE_TACKLE"])]},
                           plan_run, check_run))
+
+    cases.append(LoseThenBattleCase(settings, "lose_then_battle",
+                                    "lose a battle (Explosion), field restored, then the next battle starts",
+                                    {"battle_type": "wild", "player": [starter],
+                                     "opponent": [_mon("SPECIES_STARLY", 5, ["MOVE_TACKLE"])]},
+                                    plan_run, _lose_then_battle_check))
 
     def plan_ko(case, ctx):
         return {"action": "move", "move": "MOVE_DRAGON_RAGE"}
@@ -1127,6 +1199,6 @@ def build(tier, settings_main, settings_alt, layers=None, move_limit=None, speci
             fl = flow_cases(st)
             if tier == "smoke":
                 fl = [c for c in fl if c.id in ("flow_wild_run", "flow_trainer_ko_levelup", "flow_catch_poke_ball",
-                                                "flow_faint_switch")]
+                                                "flow_faint_switch", "flow_lose_then_battle")]
             cases.extend(fl)
     return cases

@@ -21,6 +21,7 @@ int BattleEvents_SaveHistory(const char *path);
 int BattleEvents_SaveReplay(const char *path);
 int BattleEvents_TakePending(char *out, unsigned long cap);
 void BattleEvents_Reset(void);
+void BattleEvents_BeginBattle(void);
 void BattleEvents_SetSeedOverride(unsigned int seed);
 unsigned int BattleEvents_GetSeedOverride(void);
 enum BattleDecisionAction { BATTLE_DECISION_MOVE = 0, BATTLE_DECISION_SWITCH = 1, BATTLE_DECISION_ITEM = 2, BATTLE_DECISION_RUN = 3 };

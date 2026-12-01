@@ -192,7 +192,7 @@ hand-maintained. `LOCALID_*` ids are scoped to the current map.
 ```json
 {"ok":true,"frame":N,"overlay":<FS overlay id>,
  "app":"field"|"battle"|"other",
- "map":"MAP_HEADER_X","map_id":N,
+ "map":"MAP_HEADER_X","map_id":N,"field_ready":true|false,
  "player":{"x":X,"z":Z,"dir":"DIR_NORTH"},
  "script":{"id":N,"offset":N} | null,
  "message_waiting":true|false,
@@ -207,6 +207,9 @@ hand-maintained. `LOCALID_*` ids are scoped to the current map.
   (`waiting` = the action menu is waiting for input); `party` is always present
   once a save is loaded. `script.offset` is the byte offset of the running
   script's program counter in its script data, or -1.
+- `field_ready` (field only): the field map is running and no field task (a
+  script, the return from a battle, a warp) is active. `start_battle` is only
+  accepted then; otherwise it fails with `field busy ...` and can be retried.
 - `vars`, `flags`, `bag` appear only when requested:
   `{"cmd":"state","vars":["VAR_X"],"flags":["FLAG_X"],"bag":["ITEM_X"]}`.
   Unknown names report -1/false rather than failing the whole reply.

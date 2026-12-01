@@ -112,15 +112,23 @@ class CaseRunner:
                         case.extra.setdefault("throw_frame", frame)
 
         spec = case.spec()
+        pre_findings = []
+        if case.run_pre:
+            try:
+                case.run_pre(session, self.specs, case_dir)
+            except D.SessionDead as e:
+                pre_findings.append(K.Finding("crash", "fail", f"game crashed in the battles before the case's own: {e}"))
+                session.close()
         for attempt in range(2):
             run = D.battle(session, spec, case.plan, self.specs, uid, on_sample=on_sample,
                            max_frames=case.max_frames, idle_limit=case.idle_limit, shot_dir=case_dir,
                            max_turns=case.max_turns)
             started = any(e.get("type") == "battle_start" for e in run.events)
-            if run.outcome != "crash" or started or attempt:
+            if run.outcome != "crash" or started or attempt or case.run_pre:
                 break
-            # A crash before battle_start is start_battle on a field that is not ready
-            # (FieldBattleDTO_Init -> GetTileAttributes): note it and retry in a fresh process
+            # A crash before battle_start (it used to be start_battle on a field that was not
+            # ready, FieldBattleDTO_Init -> GetTileAttributes; the game now refuses that and the
+            # driver waits for field_ready): note it and retry in a fresh process
             case.extra["start_crash_retry"] = (run.stderr or run.detail)[-600:]
             violations.clear()
             case.shot_frames.clear()
@@ -135,7 +143,7 @@ class CaseRunner:
             case.extra["level_up"] = ups
         if run.final_state is not None:
             case.extra["party_after"] = len(run.final_state.get("party") or [])
-        findings = []
+        findings = list(pre_findings)
         if run.outcome == "crash":
             findings.append(K.Finding("crash", "fail", f"game crashed: {run.detail}"))
         elif run.outcome in ("softlock", "timeout"):

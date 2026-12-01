@@ -1136,6 +1136,8 @@ static void BattleSys_New(BattleSystem *battleSys, FieldBattleDTO *dto)
     BattlerInitData battlerInitData;
     Pokemon *mon;
 
+    // Headless battle events: battle_start, battle_end and the per-battler diffs are per battle
+    BattleEvents_BeginBattle();
     battleSys->battleType = dto->battleType;
 
     for (i = 0; i < MAX_BATTLERS; i++) {

@@ -4,6 +4,9 @@
 // restored when it ends (no blackout on a loss), then a custom FieldBattleDTO is
 // handed to Encounter_NewHeadlessBattle, i.e. the normal encounter/battle
 // code path used by wild/trainer battles.
+// That path (FieldTask_Encounter) only restarts the field map after a win: on a
+// loss a story trainer script blacks out and warps, which loads a map. A lost spec
+// battle has no such script, so this task restarts the map and fades in itself.
 #include <nitro.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -28,7 +31,10 @@
 #include "bag.h"
 #include "encounter.h"
 #include "field_battle_data_transfer.h"
+#include "field_task.h"
+#include "field_transition.h"
 #include "heap.h"
+#include "map_object.h"
 #include "party.h"
 #include "rtc.h"
 #include "pokemon.h"
@@ -266,6 +272,21 @@ static BOOL FieldTask_HeadlessBattle(FieldTask *task) {
         // loss (the spec party was a loaner; the real one is untouched).
         if (env->savedParty) { Party_Copy(env->savedParty, SaveData_GetParty(fsys->saveData)); free(env->savedParty); env->savedParty = NULL; }
         if (env->savedBag) { Bag_Copy(env->savedBag, SaveData_GetBag(fsys->saveData)); free(env->savedBag); env->savedBag = NULL; }
+        // A loss (or a draw: Explosion fainting both sides) returns from FieldTask_Encounter
+        // with the map torn down and the screen faded to black: nothing would draw, and the
+        // next start_battle would read the unloaded land data (FieldBattleDTO_Init ->
+        // GetTileAttributes). Bring the field back at the same spot, as after a win.
+        if (!FieldSystem_IsRunningFieldMap(fsys)) {
+            env->state = 3;
+            FieldTransition_StartMap(task);
+        }
+        return FALSE;
+    case 3:
+        // The field map is running again (FieldTask_Encounter paused the map objects
+        // before the battle and only unpauses them on a win).
+        MapObjectMan_UnpauseAllMovement(fsys->mapObjMan);
+        FieldTransition_FadeIn(task);
+        env->state = 2;
         return FALSE;
     default:
         free(env->spec); Heap_Free(env); return TRUE;
@@ -275,6 +296,13 @@ static BOOL FieldTask_HeadlessBattle(FieldTask *task) {
 int HeadlessBattle_Start(const char *line, char *reply, size_t cap) {
     FieldSystem *fsys = DEBUG_GetFieldSystem();
     if (!fsys) { snprintf(reply, cap, "{\"ok\":false,\"error\":\"not in the field\"}"); return 1; }
+    // Only from the idle, running field: while another field task runs (a script, the
+    // previous battle's return to the field) or the map is not loaded yet, building the
+    // DTO reads unloaded land data and a second task would trip FieldSystem_CreateTask.
+    if (fsys->task != NULL || !FieldSystem_IsRunningFieldMap(fsys)) {
+        snprintf(reply, cap, "{\"ok\":false,\"error\":\"field busy (a field task is running or the map is not loaded); retry\"}");
+        return 1;
+    }
     char path[512];
     char *spec = NULL;
     const char *lend = line + strlen(line);

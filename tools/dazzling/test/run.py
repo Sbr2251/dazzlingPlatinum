@@ -293,6 +293,20 @@ def make_run_dir(game_path, work_root, name, config_extra=None):
             f.writelines(config_lines)
     return run_dir, ["./main"]
 
+def start_battle_cmd(client, req, budget_frames=1200):
+    """start_battle, waiting while the game reports the field busy (a script or the
+    previous battle's return to the field still running; see docs/battle_engine.md)."""
+    waited = 0
+    while True:
+        reply = client.cmd(dict(req, _expect_error=True))
+        if reply.get("ok") is not False:
+            return reply
+        if "field busy" not in str(reply.get("error")) or waited >= budget_frames:
+            raise GameError(f"command {req} failed: {reply.get('error')}")
+        client.cmd({"cmd": "step", "frames": 10})
+        waited += 10
+
+
 class GameClient:
     _live = set()  # Popen objects not yet closed (self-test / leak guard)
 
@@ -609,7 +623,7 @@ def run_scenario(path, game_path, record=False, timeout=600, work_root=None, moc
                 req["spec_path"] = os.path.abspath(resolve(sb["spec_path"]))
             else:
                 req.update({k: v for k, v in sb.items() if k not in ("spec", "spec_path")})
-            client.cmd(req)
+            start_battle_cmd(client, req)
         state = client.state()
         seen_events = []  # battle_events drains on read; accumulate for event-anchored steps
         # ---- steps
@@ -877,7 +891,7 @@ def run_scenario(path, game_path, record=False, timeout=600, work_root=None, moc
                         req["spec_path"] = os.path.abspath(resolve(sb["spec_path"]))
                     else:
                         req.update({k: v for k, v in sb.items() if k not in ("spec", "spec_path")})
-                    client.cmd(req)
+                    start_battle_cmd(client, req)
                 elif "battle_decide" in step:
                     req = {"cmd": "battle_decide", "battler": 0, "action": "move"}
                     req.update(step["battle_decide"] if isinstance(step["battle_decide"], dict) else {})
@@ -929,6 +943,11 @@ def run_scenario(path, game_path, record=False, timeout=600, work_root=None, moc
                     client.cmd({"cmd": "set_flag", "name": step["set_flag"], "value": bool(step.get("value", True))})
                 elif "give_item" in step:
                     client.cmd({"cmd": "give_item", "item": step["give_item"], "qty": step.get("qty", 1)})
+                elif "set_party" in step:
+                    # {"set_party": {"slot": 0, "species": "SPECIES_X", "level": N, "item": "ITEM_X"}}
+                    req = {"cmd": "set_party"}
+                    req.update(step["set_party"])
+                    client.cmd(req)
                 elif "reload_config" in step:
                     # Mid-run config change. The headless protocol has no
                     # set-config command, so this rewrites sim_config.ini in
