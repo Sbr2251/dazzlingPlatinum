@@ -1230,7 +1230,6 @@ void BattleDisplay_InitTaskFlickerBattler(BattleSystem *battleSys, BattlerData *
     flickerBattlerData->battler = battlerData->battler;
     flickerBattlerData->delay = 0;
 
-    BattleStage_NotifyGen5Hit(battlerData->battler);
     SysTask_Start(Task_FlickerBattler, flickerBattlerData, 0);
 }
 
@@ -5477,6 +5476,15 @@ static void Task_FlickerBattler(SysTask *task, void *data)
 {
     FlickerBattlerData *flickerBattlerData = data;
     int hide;
+
+    if (flickerBattlerData->counter == 0 && flickerBattlerData->delay == 0) {
+        // Gen 5: battle.gif blinks the target once the move camera is back home (f693 -> f699),
+        // not on the close-up. IsCameraAwayFromHome turns FALSE when the camera stalls.
+        if (SIM_Battle3D_IsEnabled() && BattleGen5Cam_IsCameraAwayFromHome()) {
+            return;
+        }
+        BattleStage_NotifyGen5Hit(flickerBattlerData->battler);
+    }
 
     if (flickerBattlerData->counter < 6) {
         if (flickerBattlerData->delay == 0) {

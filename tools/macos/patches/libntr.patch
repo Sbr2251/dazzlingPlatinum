@@ -2334,10 +2334,10 @@ index 4c50209..fea3d68 100644
  
 diff --git a/include/simulator/sim_battle3d.h b/include/simulator/sim_battle3d.h
 new file mode 100644
-index 0000000..7b01d85
+index 0000000..0202a93
 --- /dev/null
 +++ b/include/simulator/sim_battle3d.h
-@@ -0,0 +1,184 @@
+@@ -0,0 +1,191 @@
 +#ifndef SIM_BATTLE3D_H
 +#define SIM_BATTLE3D_H
 +
@@ -2418,6 +2418,13 @@ index 0000000..7b01d85
 +    // Gen 5 parity contract (0 = previous behaviour)
 +    float whiteAmount;   // 0..1 lerp toward white (trainer fade-out ghost)
 +    int ballType;        // ITEM_*_BALL index for per-ball throw art (0 = Poke Ball)
++    // Gen 5 trainer strips (0 = the 80x80 still / legacy strip): 1 = opponent encounter intro
++    // (front_intro_NNN.png), 2 = opponent send-out pose (front_throw_NNN.png) / player full back
++    // throw (back_throw_player_*.png). Frame size and anchor from trainers/throw_schedule.json.
++    // Player trainers: worldX/worldY = the strip origin in DS screen pixels (256x192, 4:3
++    // centred), scale = DS pixels per sprite pixel. Poke Balls: scale = DS pixels per art pixel
++    // (constant screen size, as BW2's ortho MCSS / effect sprites).
++    int strip;
 +} SIM_Battle3DActor;
 +
 +typedef struct SIM_Battle3DBurst {
@@ -2425,7 +2432,7 @@ index 0000000..7b01d85
 +    float worldX;
 +    float worldY;
 +    float worldZ;
-+    float radius;
++    float radius;      // style 1: a fraction of the screen height (constant screen size)
 +    float progress;    // 0..1 starburst expansion
 +    float color[3];
 +    // Gen 5 parity contract (style 0 = previous single starburst)
@@ -16267,7 +16274,7 @@ index 0000000..f1c4cec
 +
 +#endif // #ifndef IMGUI_DISABLE
 diff --git a/libraries/sim/src/meson.build b/libraries/sim/src/meson.build
-index 2d852bf..e5b9c90 100644
+index 2d852bf..dd07a46 100644
 --- a/libraries/sim/src/meson.build
 +++ b/libraries/sim/src/meson.build
 @@ -8,7 +8,8 @@ libsim_srcs = files(
@@ -16280,7 +16287,7 @@ index 2d852bf..e5b9c90 100644
      'imgui/imgui_tables.cpp',
      'imgui/imgui_widgets.cpp',
      'queue.c',
-@@ -18,12 +19,28 @@ libsim_srcs = files(
+@@ -18,12 +19,29 @@ libsim_srcs = files(
      'sim_debug.cpp',
      'sim_NitroMainThread.cpp',
      'sim_g2.cpp',
@@ -16304,13 +16311,14 @@ index 2d852bf..e5b9c90 100644
 +    'render_gpu/fx_battle_gen5.cpp',
 +    'render_gpu/fx_battle_gen5_gltf.cpp',
 +    'render_gpu/fx_battle_gen5_burst.cpp',
++    'render_gpu/fx_battle_gen5_trainers.cpp',
 +    'render_gpu/fx_hudhd.cpp',
 +    'render_gpu/fx_hudhd_dialogue.cpp',
 +    'render_gpu/fx_screen_fx.cpp',
      'sim_g3_Texture.cpp',
      'sim_g3_TextureCache.cpp',
      'sim_g3_Utilities.cpp',
-@@ -31,7 +48,17 @@ libsim_srcs = files(
+@@ -31,7 +49,17 @@ libsim_srcs = files(
      'sim_gui_config.cpp',
      'sim_gui_net.cpp',
      'sim_gui_pad.cpp',
@@ -16328,7 +16336,7 @@ index 2d852bf..e5b9c90 100644
      'sim_net.cpp',
      'sim_RenderContextManager.cpp',
      'sim_RomExtractor.cpp',
-@@ -48,6 +75,25 @@ if(build_target == 'prospero')
+@@ -48,6 +76,25 @@ if(build_target == 'prospero')
  libsim_srcs += files('ps5_heap.cpp')
  endif
  
@@ -17982,12 +17990,13 @@ index 0000000..d9049a8
 +} // namespace SIM::Render
 diff --git a/libraries/sim/src/render_gpu/fx_battle_gen5.cpp b/libraries/sim/src/render_gpu/fx_battle_gen5.cpp
 new file mode 100644
-index 0000000..7e70679
+index 0000000..1c4bb26
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/fx_battle_gen5.cpp
-@@ -0,0 +1,932 @@
+@@ -0,0 +1,1018 @@
 +#include "fx_battle_gen5.hpp"
 +#include "fx_battle_gen5_burst.hpp"
++#include "fx_battle_gen5_trainers.hpp"
 +
 +#include "generated/battle_gen5_shaders.h"
 +#include "third_party/stb_image.h"
@@ -18004,6 +18013,9 @@ index 0000000..7e70679
 +
 +namespace SIM::Render {
 +namespace {
++
++// Burst orbs: the largest radius (fraction of the screen height) they are drawn at
++constexpr float kGen5OrbScreenRadius = 0.045f;
 +
 +using SIM::Gpu::Blend;
 +using SIM::Gpu::Device;
@@ -18316,6 +18328,8 @@ index 0000000..7e70679
 +  dst.gen++;
 +}
 +
++std::string Gen5ResolveAssetPath(const std::string &relPath) { return ResolveGen5Asset(relPath); }
++
 +bool Gen5AssetExists(const char *relPath) {
 +  if (!relPath || !relPath[0]) return false;
 +  static std::mutex sExistMu;
@@ -18412,11 +18426,19 @@ index 0000000..7e70679
 +  for (int i = 0; i < SIM_BATTLE3D_MAX_ACTORS; ++i) {
 +    const auto &a = f.actors[i];
 +    if (!a.visible) continue;
-+    if (a.kind == SIM_BATTLE3D_ACTOR_TRAINER_DAWN) {
-+      EnsureTextureSheet(device, frame, "trainers/back_player_f.png", 5);
-+    } else if (a.kind == SIM_BATTLE3D_ACTOR_TRAINER_LUCAS) {
-+      EnsureTextureSheet(device, frame, "trainers/back_player_m.png", 5);
++    if (a.kind == SIM_BATTLE3D_ACTOR_TRAINER_DAWN || a.kind == SIM_BATTLE3D_ACTOR_TRAINER_LUCAS) {
++      const bool female = (a.kind == SIM_BATTLE3D_ACTOR_TRAINER_DAWN);
++      Gen5StripGeom g;
++      if (!(Gen5LookupTrainerStrip(kGen5StripBackThrow, female ? 1 : 0, g) && EnsureTextureSheet(device, frame, g.file))) {
++        EnsureTextureSheet(device, frame, female ? "trainers/back_player_f.png" : "trainers/back_player_m.png", 5);
++      }
 +    } else if (a.kind == SIM_BATTLE3D_ACTOR_OPPONENT_TRAINER) {
++      Gen5StripGeom g;
++      if (a.strip == 1 || a.strip == 2) {
++        if (Gen5LookupTrainerStrip(a.strip == 1 ? kGen5StripFrontIntro : kGen5StripFrontThrow, a.trainerClass, g)) {
++          EnsureTextureSheet(device, frame, g.file);
++        }
++      }
 +      char rel[64];
 +      int cls = std::clamp(a.trainerClass, 0, 150);
 +      std::snprintf(rel, sizeof(rel), "trainers/front_%03d.png", cls);
@@ -18500,8 +18522,14 @@ index 0000000..7e70679
 +  if (alpha <= 0.001f) return;
 +
 +  frame->SetViewport(viewport);
-+  const float aspect = (viewport.h > 0.0f) ? (viewport.w / viewport.h) : (16.0f / 9.0f);
 +  const float fovDeg = (f.camFovDeg > 5.0f && f.camFovDeg < 90.0f) ? f.camFovDeg : 26.0f;
++  // The Scene3D target is DS-shaped and is stretched to the display (wide layout: 16:9), so
++  // project with the display aspect the game sends (SIM_Wide_AspectRatio), not the target's.
++  // Otherwise the whole arena and every sprite is drawn 4/3 too wide.
++  const float aspect = (f.camAspect > 0.5f && f.camAspect < 4.0f)
++                           ? f.camAspect
++                           : ((viewport.h > 0.0f) ? (viewport.w / viewport.h) : (16.0f / 9.0f));
++  const float tanHalfFov = std::tan(fovDeg * 0.5f * 3.14159265f / 180.0f);
 +
 +  float view[16], proj[16], viewProj[16];
 +  float camRight[3], camUp[3], camFwd[3];
@@ -18694,17 +18722,30 @@ index 0000000..7e70679
 +    float baseH = 4.6f;
 +    int frameIdx = std::max(0, a.frameIndex);
 +    bool cylindrical = true;
++    // Strip geometry (frame size, anchor pixel) for trainer strips that are not 80x80
++    Gen5StripGeom geom;
++    bool haveGeom = false;
++    bool ballCentred = false;  // worldX/Y/Z is the ball's centre, not its foot
 +
 +    if (a.kind == SIM_BATTLE3D_ACTOR_TRAINER_DAWN || a.kind == SIM_BATTLE3D_ACTOR_TRAINER_LUCAS) {
 +      // Drawn in orthographic bottom-left foreground below (exact pokebw2 SetTrainer -1, 8)
 +      // so Dawn/Lucas ALWAYS stands cleanly BEHIND the empty near circular mat!
 +      continue;
 +    } else if (a.kind == SIM_BATTLE3D_ACTOR_OPPONENT_TRAINER) {
-+      char rel[64];
-+      int cls = std::clamp(a.trainerClass, 0, 150);
-+      std::snprintf(rel, sizeof(rel), "trainers/front_%03d.png", cls);
-+      sh = EnsureTextureSheet(device, frame, rel);
-+      if (!sh) sh = EnsureTextureSheet(device, frame, "trainers/front_002.png");
++      if ((a.strip == 1 || a.strip == 2) &&
++          Gen5LookupTrainerStrip(a.strip == 1 ? kGen5StripFrontIntro : kGen5StripFrontThrow, a.trainerClass, geom)) {
++        sh = EnsureTextureSheet(device, frame, geom.file);
++        haveGeom = (sh != nullptr);
++      }
++      if (!sh) {
++        char rel[64];
++        int cls = std::clamp(a.trainerClass, 0, 150);
++        std::snprintf(rel, sizeof(rel), "trainers/front_%03d.png", cls);
++        sh = EnsureTextureSheet(device, frame, rel);
++        if (!sh) sh = EnsureTextureSheet(device, frame, "trainers/front_002.png");
++        frameIdx = 0;
++      }
++      // baseH = world height of the 80-pixel layout
 +      baseH = 4.9f * (a.scale > 0.01f ? a.scale : 1.0f);
 +    } else if (a.kind == SIM_BATTLE3D_ACTOR_POKEBALL) {
 +      // Per-ball throw art from Worker C (ui/balls/ball_NN.png, 8 x 24x24 frames), else the
@@ -18713,25 +18754,47 @@ index 0000000..7e70679
 +      std::snprintf(ballRel, sizeof(ballRel), "ui/balls/ball_%02d.png", std::clamp(a.ballType, 0, 99));
 +      sh = EnsureTextureSheet(device, frame, ballRel, 8);
 +      if (!sh) sh = EnsureTextureSheet(device, frame, "ui/pokeball_spin.png", 8);
-+      baseH = 1.05f * (a.scale > 0.01f ? a.scale : 1.0f);
++      // Constant screen size (BW2 draws the thrown ball as a 2D effect sprite): scale = DS pixels
++      // per art pixel of the 24-pixel frame, whatever the distance.
++      const float depth = std::max(1.0f, viewDepth(a.worldX, a.worldY, a.worldZ));
++      baseH = 24.0f * (a.scale > 0.01f ? a.scale : 1.0f) / 192.0f * (2.0f * depth * tanHalfFov);
 +      cylindrical = false;
++      ballCentred = true;
 +    }
 +
 +    if (!sh || !sh->valid || !sh->tex.Handle()) continue;
-+    const int nf = std::max(1, sh->frameCount);
-+    const int fi = std::clamp(frameIdx % nf, 0, nf - 1);
++    const int nf = haveGeom ? std::max(1, sh->texW / std::max(1, geom.frameW)) : std::max(1, sh->frameCount);
++    const int fi = haveGeom ? std::clamp(frameIdx, 0, nf - 1) : std::clamp(frameIdx % nf, 0, nf - 1);
 +    const float u0 = static_cast<float>(fi) / static_cast<float>(nf);
 +    const float u1 = static_cast<float>(fi + 1) / static_cast<float>(nf);
 +
 +    float pos[3] = {a.worldX, a.worldY, a.worldZ};
++    if (ballCentred) {
++      for (int c = 0; c < 3; ++c) pos[c] -= camUp[c] * baseH * 0.5f;
++    }
++    float quadW = baseH;
++    float quadH = baseH;
++    if (haveGeom) {
++      // Put the strip's origin pixel where the 80x80 layout puts its matching point (feet
++      // (40, 80) or centre (40, 40)); the anchor (worldX/Y/Z) is the layout's feet.
++      const float upx = baseH / 80.0f;
++      quadW = static_cast<float>(geom.frameW) * upx;
++      quadH = static_cast<float>(geom.frameH) * upx;
++      const float dxPx = static_cast<float>(geom.frameW) * 0.5f - static_cast<float>(geom.originX);
++      const float belowFeetPx = static_cast<float>(geom.layoutY - geom.originY + geom.frameH - 80);
++      float up[3] = {camUp[0] * 0.15f, 0.85f + camUp[1] * 0.15f, camUp[2] * 0.15f};
++      const float ul = std::sqrt(up[0] * up[0] + up[1] * up[1] + up[2] * up[2]);
++      if (ul > 1e-4f) { up[0] /= ul; up[1] /= ul; up[2] /= ul; }
++      for (int c = 0; c < 3; ++c) pos[c] += camRight[c] * dxPx * upx - up[c] * belowFeetPx * upx;
++    }
 +    const float col[4] = {bright, bright, bright, a.alpha * alpha};
 +    const float fx[4] = {std::clamp(a.silhouetteAmount, 0.0f, 1.0f),
 +                         std::clamp(a.whiteAmount, 0.0f, 1.0f), 0.0f, 0.0f};
 +    DrawItem item;
-+    item.depth = viewDepth(pos[0], pos[1] + baseH * 0.5f, pos[2]);
++    item.depth = viewDepth(a.worldX, a.worldY + baseH * 0.5f, a.worldZ);
 +    item.tex = sh->tex.Handle();
 +    item.additive = false;
-+    EmitCameraFacingBillboard(item.verts, pos, baseH, baseH, camRight, camUp,
++    EmitCameraFacingBillboard(item.verts, pos, quadW, quadH, camRight, camUp,
 +                              u0, 0.0f, u1, 1.0f, col, fx, cylindrical);
 +    items.push_back(std::move(item));
 +  }
@@ -18767,7 +18830,22 @@ index 0000000..7e70679
 +  if (f.burst.active && f.burst.style == 1) {
 +    std::vector<Gen5BboardVertex> fxVerts;
 +    fxVerts.reserve(64 * 6);
-+    Gen5EmitBurstStyle1(fxVerts, f.burst, camRight, camUp, alpha);
++    // burst.radius is a fraction of the screen height for style 1: the GIF's opponent and
++    // player bursts (and their orbs) are about the same size on screen at both distances.
++    SIM_Battle3DBurst bs = f.burst;
++    const float bdepth = std::max(1.0f, viewDepth(bs.worldX, bs.worldY, bs.worldZ));
++    const float screenH = 2.0f * bdepth * tanHalfFov;
++    bs.radius = f.burst.radius * screenH;
++    // Rays, glow and puff scale with the radius; the drifting orbs keep one screen size
++    // (GIF 280-300 vs 404-424), so they are emitted with a capped radius.
++    SIM_Battle3DBurst orbs = bs;
++    bs.orbProgress = 0.0f;
++    Gen5EmitBurstStyle1(fxVerts, bs, camRight, camUp, alpha);
++    orbs.radius = std::min(f.burst.radius, kGen5OrbScreenRadius) * screenH;
++    orbs.rayProgress = 0.0f;
++    orbs.puffProgress = 0.0f;
++    orbs.glowAmount = 0.0f;
++    Gen5EmitBurstStyle1(fxVerts, orbs, camRight, camUp, alpha);
 +    SDL_GPUGraphicsPipeline *fxPipe =
 +        device.Pipeline(MakeFxPipelineKey(colorFormat, depthFormat, false));
 +    if (fxPipe && !fxVerts.empty()) {
@@ -18819,29 +18897,45 @@ index 0000000..7e70679
 +    }
 +  }
 +
-+  // Orthographic bottom-left foreground pass for Dawn / Lucas back-throw
-+  // (exact pokebw2 MultiCellSpriteCameraMode 0 + SetTrainer -1, 8): screen-bottom-left foreground framing (matching pokebw2 SetTrainer -1, 8) with empty near mat visible in front!
++  // Orthographic foreground pass for the player's back sprite (Dawn / Lucas). battle.gif draws it
++  // as a flat 2D sprite at a fixed screen place and size, cut by the bottom edge. The actor
++  // gives the strip origin in DS screen pixels (256x192, the 4:3 picture centred on the wide
++  // display) and scale = DS pixels per sprite pixel. The full back throw (back_throw_player_*,
++  // 120x80 frames with the per-cell offsets) is used when present, else the legacy 5-frame strip.
 +  for (int i = 0; i < SIM_BATTLE3D_MAX_ACTORS; ++i) {
 +    const auto &a = f.actors[i];
 +    if (!a.visible || a.alpha <= 0.005f) continue;
 +    if (a.kind != SIM_BATTLE3D_ACTOR_TRAINER_DAWN && a.kind != SIM_BATTLE3D_ACTOR_TRAINER_LUCAS) continue;
-+    const char *rel = (a.kind == SIM_BATTLE3D_ACTOR_TRAINER_DAWN)
-+                          ? "trainers/back_player_f.png"
-+                          : "trainers/back_player_m.png";
-+    auto *sh = EnsureTextureSheet(device, frame, rel, 5);
++    const bool female = (a.kind == SIM_BATTLE3D_ACTOR_TRAINER_DAWN);
++    Gen5StripGeom g;
++    SpriteSheet *sh = nullptr;
++    int fi = std::max(0, a.frameIndex);
++    if (Gen5LookupTrainerStrip(kGen5StripBackThrow, female ? 1 : 0, g)) {
++      sh = EnsureTextureSheet(device, frame, g.file);
++    }
++    if (!sh) {
++      sh = EnsureTextureSheet(device, frame, female ? "trainers/back_player_f.png" : "trainers/back_player_m.png", 5);
++      g = Gen5StripGeom{};
++      g.frameW = g.frameH = 80;
++      g.originX = g.originY = 40;
++      g.layoutY = 40;
++      // full-strip frame index -> legacy 5 frames (8 = back to the first pose)
++      fi = (fi >= 8) ? 0 : std::min(fi, 4);
++    }
 +    if (!sh || !sh->valid || !sh->tex.Handle()) continue;
-+    const int nf = std::max(1, sh->frameCount);
-+    const int fi = std::clamp(a.frameIndex % nf, 0, nf - 1);
++    const int nf = std::max(1, sh->texW / std::max(1, g.frameW));
++    fi = std::clamp(fi, 0, nf - 1);
 +    const float u0 = static_cast<float>(fi) / static_cast<float>(nf);
 +    const float u1 = static_cast<float>(fi + 1) / static_cast<float>(nf);
 +    const float sc = (a.scale > 0.01f ? a.scale : 1.0f);
-+    // Exact bottom-left framing matching Screenshot 10.41.47 AM.png (~53% screen height, crisp square aspect!)
-+    const float hNdc = 1.06f * sc;
-+    const float wNdc = hNdc / std::max(1.0f, aspect);
-+    const float x0 = -1.04f + a.worldX;
-+    const float x1 = x0 + wNdc;
-+    const float y0 = -1.02f + a.worldY;
-+    const float y1 = y0 + hNdc;
++    // DS pixels -> NDC; x squeezed so a DS pixel stays square on the wide display
++    const float xk = (4.0f / 3.0f) / std::max(0.5f, aspect);
++    auto ndcX = [&](float px) { return (px / 128.0f - 1.0f) * xk; };
++    auto ndcY = [&](float py) { return 1.0f - py / 96.0f; };
++    const float x0 = ndcX(a.worldX - static_cast<float>(g.originX) * sc);
++    const float x1 = ndcX(a.worldX + static_cast<float>(g.frameW - g.originX) * sc);
++    const float y1 = ndcY(a.worldY - static_cast<float>(g.originY) * sc);
++    const float y0 = ndcY(a.worldY + static_cast<float>(g.frameH - g.originY) * sc);
 +
 +    static const float kIdentity[16] = {
 +        1,0,0,0,  0,1,0,0,  0,0,1,0,  0,0,0,1
@@ -20273,6 +20367,255 @@ index 0000000..2748553
 +void ReleaseGltfArena(SIM::Gpu::Device &device, GltfArena &arena);
 +
 +} // namespace SIM::Render
+diff --git a/libraries/sim/src/render_gpu/fx_battle_gen5_trainers.cpp b/libraries/sim/src/render_gpu/fx_battle_gen5_trainers.cpp
+new file mode 100644
+index 0000000..6d7219a
+--- /dev/null
++++ b/libraries/sim/src/render_gpu/fx_battle_gen5_trainers.cpp
+@@ -0,0 +1,199 @@
++#include "fx_battle_gen5_trainers.hpp"
++
++#include <algorithm>
++#include <cstdio>
++#include <cstdlib>
++#include <map>
++#include <memory>
++#include <mutex>
++#include <vector>
++
++namespace SIM::Render {
++namespace {
++
++// Minimal JSON reader (objects, arrays, strings, numbers, literals): enough for
++// throw_schedule.json, which the extractor writes with Python's json module.
++struct JVal {
++  enum Type { kNull, kBool, kNum, kStr, kArr, kObj } type = kNull;
++  double num = 0.0;
++  std::string str;
++  std::vector<JVal> arr;
++  std::map<std::string, JVal> obj;
++
++  const JVal *Get(const char *k) const {
++    if (type != kObj) return nullptr;
++    auto it = obj.find(k);
++    return it == obj.end() ? nullptr : &it->second;
++  }
++  int Int(int def) const { return type == kNum ? static_cast<int>(num) : def; }
++};
++
++class JParser {
++ public:
++  explicit JParser(const std::string &s) : mS(s) {}
++  bool Parse(JVal &out) {
++    if (!Value(out, 0)) return false;
++    Ws();
++    return mP == mS.size();
++  }
++
++ private:
++  void Ws() {
++    while (mP < mS.size() && (mS[mP] == ' ' || mS[mP] == '\n' || mS[mP] == '\r' || mS[mP] == '\t')) ++mP;
++  }
++  bool Lit(const char *w) {
++    std::size_t n = 0;
++    while (w[n]) ++n;
++    if (mS.compare(mP, n, w) != 0) return false;
++    mP += n;
++    return true;
++  }
++  bool Str(std::string &out) {
++    if (mP >= mS.size() || mS[mP] != '"') return false;
++    ++mP;
++    while (mP < mS.size() && mS[mP] != '"') {
++      char c = mS[mP++];
++      if (c == '\\' && mP < mS.size()) {
++        char e = mS[mP++];
++        switch (e) {
++          case 'n': out += '\n'; break;
++          case 't': out += '\t'; break;
++          case 'u': mP = std::min(mS.size(), mP + 4); out += '?'; break;
++          default: out += e; break;
++        }
++      } else {
++        out += c;
++      }
++    }
++    if (mP >= mS.size()) return false;
++    ++mP;
++    return true;
++  }
++  bool Value(JVal &v, int depth) {
++    if (depth > 32) return false;
++    Ws();
++    if (mP >= mS.size()) return false;
++    const char c = mS[mP];
++    if (c == '{') {
++      ++mP;
++      v.type = JVal::kObj;
++      Ws();
++      if (mP < mS.size() && mS[mP] == '}') { ++mP; return true; }
++      for (;;) {
++        Ws();
++        std::string k;
++        if (!Str(k)) return false;
++        Ws();
++        if (mP >= mS.size() || mS[mP] != ':') return false;
++        ++mP;
++        if (!Value(v.obj[k], depth + 1)) return false;
++        Ws();
++        if (mP < mS.size() && mS[mP] == ',') { ++mP; continue; }
++        if (mP < mS.size() && mS[mP] == '}') { ++mP; return true; }
++        return false;
++      }
++    }
++    if (c == '[') {
++      ++mP;
++      v.type = JVal::kArr;
++      Ws();
++      if (mP < mS.size() && mS[mP] == ']') { ++mP; return true; }
++      for (;;) {
++        v.arr.emplace_back();
++        if (!Value(v.arr.back(), depth + 1)) return false;
++        Ws();
++        if (mP < mS.size() && mS[mP] == ',') { ++mP; continue; }
++        if (mP < mS.size() && mS[mP] == ']') { ++mP; return true; }
++        return false;
++      }
++    }
++    if (c == '"') { v.type = JVal::kStr; return Str(v.str); }
++    if (Lit("true")) { v.type = JVal::kBool; v.num = 1; return true; }
++    if (Lit("false")) { v.type = JVal::kBool; return true; }
++    if (Lit("null")) { v.type = JVal::kNull; return true; }
++    const char *b = mS.c_str() + mP;
++    char *e = nullptr;
++    v.num = std::strtod(b, &e);
++    if (e == b) return false;
++    v.type = JVal::kNum;
++    mP += static_cast<std::size_t>(e - b);
++    return true;
++  }
++
++  const std::string &mS;
++  std::size_t mP = 0;
++};
++
++std::mutex gSchedMu;
++bool gSchedAttempted = false;
++std::unique_ptr<JVal> gSched;
++
++const JVal *Schedule() {
++  std::lock_guard<std::mutex> lk(gSchedMu);
++  if (!gSchedAttempted) {
++    gSchedAttempted = true;
++    const std::string path = Gen5ResolveAssetPath("trainers/throw_schedule.json");
++    if (!path.empty()) {
++      if (FILE *fp = std::fopen(path.c_str(), "rb")) {
++        std::string text;
++        char buf[8192];
++        std::size_t n;
++        while ((n = std::fread(buf, 1, sizeof(buf), fp)) > 0) text.append(buf, n);
++        std::fclose(fp);
++        auto root = std::make_unique<JVal>();
++        if (JParser(text).Parse(*root) && root->type == JVal::kObj) {
++          gSched = std::move(root);
++        } else {
++          std::fprintf(stderr, "[gen5] trainers/throw_schedule.json: parse error\n");
++        }
++      }
++    }
++  }
++  return gSched.get();
++}
++
++bool FillGeom(const JVal &e, Gen5StripGeom &out) {
++  const JVal *file = e.Get("file");
++  if (!file || file->type != JVal::kStr || file->str.empty()) return false;
++  out.file = "trainers/" + file->str;
++  out.frameW = std::max(1, e.Get("frame_w") ? e.Get("frame_w")->Int(80) : 80);
++  out.frameH = std::max(1, e.Get("frame_h") ? e.Get("frame_h")->Int(80) : 80);
++  const JVal *org = e.Get("origin");
++  const JVal *kind = e.Get("origin_kind");
++  const bool centre = kind && kind->type == JVal::kStr && kind->str == "centre";
++  out.layoutY = centre ? 40 : 80;
++  if (org && org->type == JVal::kArr && org->arr.size() >= 2) {
++    out.originX = org->arr[0].Int(40);
++    out.originY = org->arr[1].Int(out.layoutY);
++  } else {
++    out.originX = out.frameW / 2;
++    out.originY = out.layoutY;
++  }
++  // Intros of Platinum classes carry no origin_kind: their origin is the cell centre (40, 40 + margin)
++  if (!kind && out.originY < out.frameH - 8) out.layoutY = 40;
++  out.valid = true;
++  return true;
++}
++
++}  // namespace
++
++bool Gen5LookupTrainerStrip(int kind, int key, Gen5StripGeom &out) {
++  out = Gen5StripGeom{};
++  const JVal *s = Schedule();
++  if (!s) return false;
++  if (kind == kGen5StripBackThrow) {
++    const JVal *e = s->Get(key == 1 ? "back_player_f" : "back_player_m");
++    return e && FillGeom(*e, out);
++  }
++  char k[16];
++  std::snprintf(k, sizeof(k), "%03d", key);
++  const JVal *e = s->Get(k);
++  if (!e) return false;
++  if (kind == kGen5StripFrontIntro) {
++    const JVal *in = e->Get("intro");
++    return in && FillGeom(*in, out);
++  }
++  return FillGeom(*e, out);
++}
++
++}  // namespace SIM::Render
+diff --git a/libraries/sim/src/render_gpu/fx_battle_gen5_trainers.hpp b/libraries/sim/src/render_gpu/fx_battle_gen5_trainers.hpp
+new file mode 100644
+index 0000000..5cd46fe
+--- /dev/null
++++ b/libraries/sim/src/render_gpu/fx_battle_gen5_trainers.hpp
+@@ -0,0 +1,38 @@
++#pragma once
++
++// Gen 5 trainer strip geometry from the asset directory's trainers/throw_schedule.json
++// (tools/gen5_extract/README.md, "loader contract"). The game side only sends a strip id and a
++// frame index (SIM_Battle3DActor.strip / frameIndex); the frame size and the anchor pixel of
++// each strip come from here, so intro and back-throw frames that are not 80x80 line up with the
++// 80x80 front_NNN.png / back_*.png layout.
++
++#include <string>
++
++namespace SIM::Render {
++
++struct Gen5StripGeom {
++  bool valid = false;
++  std::string file;  // relative to the asset root ("trainers/...")
++  int frameW = 80;
++  int frameH = 80;
++  int originX = 40;  // the anchor pixel in a frame
++  int originY = 80;
++  // The 80x80 layout point the origin stands for: (40, 80) for "feet", (40, 40) for "centre"
++  int layoutY = 80;
++};
++
++enum Gen5StripKind {
++  kGen5StripFrontIntro = 1,  // "<NNN>".intro (front_intro_NNN.png)
++  kGen5StripFrontThrow = 2,  // "<NNN>" (front_throw_NNN.png, the send-out pose)
++  kGen5StripBackThrow = 3,   // "back_player_f" / "back_player_m" (back_throw_player_*.png)
++};
++
++// key: the trainer class (front strips) or 0 = male / 1 = female (back throw).
++// Returns false when the schedule or the entry is missing (the caller falls back to the
++// 80x80 stills).
++bool Gen5LookupTrainerStrip(int kind, int key, Gen5StripGeom &out);
++
++// Implemented in fx_battle_gen5.cpp: the absolute path of a Gen 5 asset, or "" if missing.
++std::string Gen5ResolveAssetPath(const std::string &relPath);
++
++}  // namespace SIM::Render
 diff --git a/libraries/sim/src/render_gpu/fx_hudhd.cpp b/libraries/sim/src/render_gpu/fx_hudhd.cpp
 new file mode 100644
 index 0000000..97c3bc3

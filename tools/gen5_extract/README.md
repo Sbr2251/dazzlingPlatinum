@@ -121,7 +121,8 @@ The mapping is the legacy one: `ov12_02235E94.c` maps `BallThrow.ballID` to the 
 `Gen5ThrowSchedule` table from `throw_schedule.json`: `sGen5FrontThrowDefault`, one `sGen5FrontThrowSchedules[]` row
 per class (`{ class_id, numFrames, release, { durations } }`), `sGen5BackThrowPlayer` (the legacy 5-frame
 `back_player_{f,m}.png`: `{ 8, 16, 6, 2, 4 }`, release 3) and `sGen5BackThrowPlayerFull` (the complete
-`back_throw_player_{f,m}.png`, frames 0-7, release 3).
+`back_throw_player_{f,m}.png`, frames 0-7, release 3) and `sGen5TrainerIntroSchedules[]` (per-frame durations of each
+`front_intro_NNN.png`; the renderer reads the frame size and origin from `throw_schedule.json` itself).
 
 ### `include/battle/battle_gen5_throw_data.h`
 

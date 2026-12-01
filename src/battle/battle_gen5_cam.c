@@ -8,6 +8,7 @@
 #include "constants/battle.h"
 
 #include "battle/battle_gen5_throw.h"
+#include "battle/battle_gen5_throw_data.h"
 #include "battle/battle_hud.h"
 
 #include "system.h"
@@ -34,37 +35,59 @@
 
 #define PI_F 3.14159265f
 
-// pokebw2 view_camera.c CAMERA_DEFAULT_POS / TARGET (FOV = 26.0 deg)
-static const float kCamDefaultPos[3] = { 8.60f, 5.05f, 19.20f };
-static const float kCamDefaultTgt[3] = { 1.35f, 1.85f, -1.50f };
+// Camera poses. FOV 26 deg vertical. battle.gif is 4:3; the wide layout keeps the vertical
+// framing and shows more at the sides. Every pose below was checked by projecting the stage's
+// mats (radius 5.48 at z = 5.45 / -12.72) and the battler anchors against the GIF frames.
+//
+// Home: pokebw2 view_camera.c CAMERA_DEFAULT_POS / TARGET (6.7, 6.7, 17.3) -> (0, 2.6, 0). It puts
+// the enemy mat at x 0.45-1.04, y 0.42-0.58 and the player mat's far edge at y 0.745: GIF 461-528
+// (and the whole opponent intro, GIF 158-326) within a pixel or two.
+static const float kCamDefaultPos[3] = { 6.70f, 6.70f, 17.30f };
+static const float kCamDefaultTgt[3] = { 0.00f, 2.60f, 0.00f };
+// Doubles keep the legacy Gen 5 home pose (their pads and scales were tuned for it)
+static const float kCamDoublesPos[3] = { 8.60f, 5.05f, 19.20f };
+static const float kCamDoublesTgt[3] = { 1.35f, 1.85f, -1.50f };
 
-// pokebw2 move_effect_battle_view_effect_vm.c sCameraPositionSingle / TargetSingle
+// pokebw2 move_effect_battle_view_effect_vm.c sCameraPositionSingle / TargetSingle: the move
+// camera on a battler. [1] (on the enemy) is the GIF's Scratch close-up on Starly (GIF 663-678).
 static const float kCamSinglePlayerPos[3] = { 5.7905f, 5.95f, 19.7976f };
 static const float kCamSinglePlayerTgt[3] = { -0.9094f, 1.85f, 2.4976f };
 static const float kCamSingleEnemyPos[3] = { 6.5986f, 6.95f, 6.9045f };
 static const float kCamSingleEnemyTgt[3] = { -0.1013f, 2.85f, -10.3955f };
 
-// Scene reveal (battle.gif f134-f158): a fast swoop from high-left with a rolled horizon
-// onto a close-up of the opponent trainer, then a pull-back to the wide opponent framing.
+// Scene reveal (battle.gif f134-f158): a fast swoop from high-left with a rolled horizon onto a
+// close-up of the opponent trainer (f148: feet at (0.37, 0.95), 2.4x his home size), then a
+// pull-back to home by f158.
 static const float kCamRevealStartPos[3] = { -7.50f, 8.60f, 6.50f };
 static const float kCamRevealStartTgt[3] = { 13.50f, 0.60f, -6.50f };
-static const float kCamTrainerCloseupPos[3] = { -2.60f, 3.60f, -2.50f };
-static const float kCamTrainerCloseupTgt[3] = { 0.00f, 2.00f, -13.00f };
-// The wide opponent framing the opponent's send-out plays in (f160-f326)
-static const float kCamOpponentWidePos[3] = { 8.60f, 5.05f, 19.20f };
-static const float kCamOpponentWideTgt[3] = { 1.35f, 1.85f, -1.50f };
+static const float kCamTrainerCloseupPos[3] = { 4.20f, 4.60f, -0.60f };
+static const float kCamTrainerCloseupTgt[3] = { -1.13f, 2.01f, -19.88f };
 
-// PLAYER_APPROACH (f326-f346): a low, wide shot from behind the player mat
-static const float kCamPlayerApproachPos[3] = { 12.40f, 3.90f, 25.20f };
-static const float kCamPlayerApproachTgt[3] = { -1.60f, 1.95f, -1.20f };
-// The throw shot (f366-f440, full1.png f376): a touch closer, the near mat centred
-static const float kCamPlayerThrowPos[3] = { 11.20f, 4.15f, 23.20f };
-static const float kCamPlayerThrowTgt[3] = { -2.10f, 1.95f, -0.40f };
+// The player's send-out (GIF 346-444): one low, wide shot from behind the player mat, held from
+// the end of the pan through the throw, the burst and the drop (enemy mat x 0.65-1.0,
+// y 0.47-0.54; player mat x 0.26-0.78, y 0.59-0.75).
+static const float kCamPlayerWidePos[3] = { 17.18f, 7.88f, 33.95f };
+static const float kCamPlayerWideTgt[3] = { 6.76f, 4.83f, 17.15f };
+// Sprite scale multipliers while the camera is on the wide shot: BW2 shrinks its ortho sprites
+// less than perspective does for the near mon (Chimchar fills ~0.27 of the screen height at GIF
+// 420) and more for the far one (Starly ~0.09)
+#define WIDE_PLAYER_SCALE_MUL 1.45f
+#define WIDE_ENEMY_SCALE_MUL 0.77f
 
-// pokebw2 view_multi_cell_sprite.c world coordinates
-static const float kSinglePlayerPos[3] = { 0.00f, 0.15f, 5.45f };
-static const float kSingleEnemyPos[3] = { 0.00f, 0.15f, -12.55f };
+// pokebw2 view_multi_cell_sprite.c DEFAULT_POSITION_SINGLE / DEFAULT_POSITION_TRAINER[1]
+static const float kSinglePlayerPos[3] = { 0.50f, 0.40f, 7.00f };
+static const float kSingleEnemyPos[3] = { 0.30f, 0.40f, -10.00f };
+static const float kTrainerEnemyPos[3] = { 0.00f, 0.40f, -12.00f };
+// Billboard scales giving the GIF's home sizes: the enemy mon at 1.1 DS pixels per sprite pixel
+// (DEFAULT_SCALE_SINGLE[1]), the player's back sprite at 2 (BW2 back sprites are doubled), the
+// opponent trainer at 1.0 (GIF 200: the Youngster's 56-pixel figure is 56 DS pixels tall)
+#define SINGLE_PLAYER_MON_SCALE 1.28f
+#define SINGLE_ENEMY_MON_SCALE 1.74f
+#define OPP_TRAINER_SCALE 1.19f
+// World units per pixel of the 80-pixel trainer layout (the renderer's 4.9 * scale / 80)
+#define OPP_TRAINER_UNITS_PER_PX (4.9f * OPP_TRAINER_SCALE / 80.0f)
 
+// Legacy Gen 5 singles positions (doubles keep their own table)
 static const float kDoublePos[4][3] = {
     { -1.6875f, 0.15f, 6.375f }, // Player Left
     { 2.4250f, 0.15f, -10.375f }, // Enemy Right
@@ -72,27 +95,39 @@ static const float kDoublePos[4][3] = {
     { -2.2000f, 0.15f, -11.5625f }, // Enemy Left
 };
 
-static const float kTrainerEnemyPos[3] = { 0.00f, 0.15f, -13.05f };
-
 // ---- Reference timeline (seconds; one GIF frame = 0.03 s) ----
 // Scene reveal, from the first Gen 5 frame (GIF f134)
-#define REVEAL_WHITE_DUR 0.35f // f134-f145 white dissolves (1.0 on the very first Gen 5 frame)
+#define REVEAL_WHITE_DUR 0.28f // f134-f143 white dissolves (1.0 on the very first Gen 5 frame)
 // Negative turns the image clockwise: the GIF horizon dips to the right
 #define REVEAL_ROLL_DEG (-12.0f)
-#define REVEAL_SWOOP_DUR 0.44f // f134-f148 swoop onto the silhouette (it enters from the left at f146)
-#define REVEAL_PULLBACK_AT 0.44f
-#define REVEAL_PULLBACK_DUR 0.36f // f149-f160 pull back to the wide shot
-#define SILHOUETTE_BLACK_END 0.70f // black until f157
-#define SILHOUETTE_COLOR_AT 0.92f // dark tint, then full colour by f164
+#define REVEAL_SWOOP_DELAY 0.12f // the camera drifts at the start pose while the white clears
+#define REVEAL_SWOOP_DUR 0.44f // f138-f152 swoop onto the silhouette (it enters from the left at f146)
+#define REVEAL_PULLBACK_AT 0.56f
+#define REVEAL_PULLBACK_DUR 0.30f // f152-f162 pull back home
+#define SILHOUETTE_BLACK_END 0.80f // black until f161
+#define SILHOUETTE_COLOR_AT 1.05f // dark tint, then full colour by f169
 
-// Send-out, from the throw start (opponent f250, player f360)
-#define OPP_BALL_FLIGHT 0.47f // release f257 -> open f273
-#define PLAYER_BALL_FLIGHT 0.87f // release f370 -> open f399
-#define OPP_TRAINER_FADE_DELAY 0.03f
-#define OPP_TRAINER_FADE_DUR 0.18f // f258-f264
-#define PLAYER_TRAINER_FADE_AT 0.42f // after release: f384
-#define PLAYER_TRAINER_FADE_DUR 0.24f // f384-f392
-#define PLAYER_THROW_CUT_LEAD 0.14f // the camera cuts to the throw shot just before release (f365)
+// Opponent trainer encounter animation (front_intro_NNN.png): starts as the silhouette tint
+// ends; the Youngster's arm comes up from GIF 168 (intro frame 1, 6 ticks in), so frame 0 at f165
+#define OPP_INTRO_AT 1.03f
+
+// Send-out, from the throw start (opponent f250; player: tick 0 of the back throw).
+// Opponent (GIF 250-274): no throw pose. The ball pops in over his cap (throw_schedule.json
+// ball_spawn) at f256, drifts to the open point above the mon's pad by ~f263 and hangs there;
+// the trainer alpha-fades in place f256-f264; the ball opens at f274.
+#define OPP_BALL_SPAWN 0.18f
+#define OPP_BALL_RISE 0.25f
+#define OPP_BALL_OPEN 0.72f
+#define OPP_TRAINER_FADE_AT 0.18f
+#define OPP_TRAINER_FADE_DUR 0.27f
+// Player (GIF 364-400): the ball leaves at the release frame (back_throw frame 3, tick 30), shows
+// above the trainer's head at f369, arcs over to (0.34, 0.27) by f376 and down to the open point
+// (0.48, 0.38) by f386, hangs, and opens at f402. The trainer fades out f384-f392.
+#define PLAYER_BALL_SHOW 0.13f // after release
+#define PLAYER_BALL_ARC 0.65f // after release: the arc ends at the open point
+#define PLAYER_BALL_OPEN 1.13f // after release
+#define PLAYER_TRAINER_FADE_AT 0.62f // after release
+#define PLAYER_TRAINER_FADE_DUR 0.27f
 
 // Burst and materialize, from the ball opening
 #define BURST_DUR 0.72f
@@ -102,9 +137,9 @@ static const float kTrainerEnemyPos[3] = { 0.00f, 0.15f, -13.05f };
 #define ORB_START 0.05f
 #define ORB_END 0.70f
 #define MAT_APPEAR 0.22f // the white silhouette shows through the rays (f280 / f408)
-#define MAT_WHITE_HOLD 0.42f
-#define MAT_WHITE_END 0.75f // white -> colour over ~0.33 s
-#define MAT_HALO_END 0.85f
+#define MAT_WHITE_HOLD 0.55f
+#define MAT_WHITE_END 0.80f // white -> colour by f300 / f427
+#define MAT_HALO_END 0.90f
 #define MAT_DROP_START 1.00f
 #define MAT_DROP_END 1.22f // lands f312 / f440
 #define MAT_SETTLE_END 1.34f
@@ -113,6 +148,8 @@ static const float kTrainerEnemyPos[3] = { 0.00f, 0.15f, -13.05f };
 #define OPP_HUD_DELAY 0.22f // HUD slides in f320-f324
 // The opponent drops a little sooner than the player (lands f312 = open + 1.17 s; player open + 1.23 s)
 #define OPP_MAT_SHIFT (-0.05f)
+// ... and the player lands f440 = open (f402) + 1.14 s
+#define PLAYER_MAT_SHIFT (-0.08f)
 #define OPP_DONE_DELAY 0.30f // wild / no approach: the next command may run
 #define APPROACH_DELAY 0.40f // PLAYER_APPROACH starts f326
 #define SETTLE_DELAY 0.18f // the wide shot holds f440-f446
@@ -122,22 +159,44 @@ static const float kTrainerEnemyPos[3] = { 0.00f, 0.15f, -13.05f };
 // PLAYER_APPROACH, from its start (f326)
 #define APPROACH_CAM_DUR 0.60f
 #define APPROACH_TRAY_AT 0.06f // player tray in from the right, f328
-#define APPROACH_TRAINER_IN 0.10f
+#define APPROACH_TRAINER_IN 0.25f
 #define APPROACH_TRAINER_DUR 0.30f // trainer in from the left, f332-f340
 #define APPROACH_DONE 0.72f // "Go! X!" may print (f350)
 #define APPROACH_HOLD_WILD 0.25f // wild: the approach is started by the throw itself
 
-// Open-point heights (ball open / burst centre) and the materialize lift of the mon's feet
-#define OPP_OPEN_Y 4.10f
-#define PLAYER_OPEN_Y 3.70f
-#define MON_CENTER_ABOVE_FEET 1.05f
+// Move camera (G18)
+#define MOVE_CAM_IN_DUR 0.28f // f651-f663 (faster: the Platinum effect starts with the move)
+#define MOVE_CAM_HOLD_TARGET 0.95f // the close-up holds at least until f680
+#define MOVE_CAM_HOLD_HOME 0.30f
+#define MOVE_CAM_OUT_DUR 0.36f // f681-f693
+// The hit flicker window (6 toggles of 3 frames, with margin)
+#define HIT_BLINK_DUR 0.90f
 
-// Player trainer overlay (NDC x offset of the bottom-left back sprite)
-#define PLAYER_TRAINER_OFF_X (-0.80f)
-#define PLAYER_TRAINER_APPROACH_X (-0.06f)
-#define PLAYER_TRAINER_APPROACH_SCALE 1.08f
-#define PLAYER_TRAINER_THROW_X 0.14f
-#define PLAYER_TRAINER_THROW_SCALE 1.14f
+// Open points (ball open / burst centre / materialize centre), world. GIF: the opponent's at
+// (0.73, 0.18) of the home shot, the player's at (0.48, 0.38) of the wide shot.
+static const float kOppOpenPos[3] = { 0.30f, 4.70f, -10.00f };
+static const float kPlayerOpenPos[3] = { 0.50f, 4.80f, 7.00f };
+// The player ball's arc in the wide shot (a quadratic Bezier from above the trainer's head)
+static const float kPlayerBallP0[3] = { 0.79f, 5.75f, 15.93f };
+static const float kPlayerBallP1[3] = { -0.62f, 7.82f, 11.54f };
+// Height of the visible mon's centre above its feet at the materialize point (world units at
+// the home scale; GIF 294 / 420 the white mon is centred on the open point)
+#define OPP_MON_CENTER_ABOVE_FEET 1.60f
+#define PLAYER_MON_CENTER_ABOVE_FEET 1.40f
+// Thrown ball sprite: DS pixels per art pixel (constant screen size; GIF ~9 px balls)
+#define BALL_SCREEN_SCALE 0.75f
+// Burst radius as a fraction of the screen height (the rays reach ~0.4 of it: down to the mat)
+#define OPP_BURST_SCREEN_RADIUS 0.058f
+// The player's is bigger on screen (GIF 404-416: the rays reach the bottom edge)
+#define PLAYER_BURST_SCREEN_RADIUS 0.10f
+
+// Player trainer overlay: the back strip's origin in DS screen pixels of the 4:3 picture and its
+// size. GIF 350 (frame 0) and GIF 376 (frame 7 of the full strip) both put the origin at
+// (43.5, 139) at 1.37 DS pixels per sprite pixel; it slides in from the left f332-f340.
+#define PLAYER_TRAINER_X 43.5f
+#define PLAYER_TRAINER_Y 139.0f
+#define PLAYER_TRAINER_OFF_X (-70.0f)
+#define PLAYER_TRAINER_SCALE 1.37f
 
 typedef enum Gen5Phase {
     GEN5_PHASE_IDLE = 0,
@@ -198,6 +257,10 @@ typedef struct Gen5CamState {
     float moveElapsed;
     Gen5Ease moveEase;
     BOOL moving;
+    // Sprite scale multipliers that travel with the camera pose ([0] player side, [1] enemy)
+    float scaleMul[2];
+    float fromMul[2];
+    float toMul[2];
 
     // Camera shake (moves only, never the intro)
     float shakeAmp;
@@ -217,7 +280,9 @@ typedef struct Gen5CamState {
     BOOL revealActive;
     float revealT;
     BOOL revealPullback;
+    BOOL revealSwoop;
     BOOL oppTrainerGone;
+    float oppIntroT; // < 0 until the encounter animation starts
 
     // Send-outs and the player approach
     Gen5SendOut sendOut[SIM_BATTLE3D_MAX_BATTLERS];
@@ -243,6 +308,8 @@ typedef struct Gen5CamState {
     int moveDefender;
     int faintSlot;
     float hitFlash[SIM_BATTLE3D_MAX_BATTLERS];
+    BOOL blinkHidden[SIM_BATTLE3D_MAX_BATTLERS]; // the legacy hit flicker hid it this frame
+    BOOL moveCamOnTarget; // the move camera went to the target close-up
     float faintProgress[SIM_BATTLE3D_MAX_BATTLERS];
 
     // Optional timing log (DZ_GEN5_TIMING=1): one stderr line per timeline event
@@ -296,8 +363,32 @@ static void TimingLog(const char *event, int battler)
     }
 }
 
+static void PoseMul(const float eye[3], float mul[2])
+{
+    if (eye == kCamPlayerWidePos) {
+        mul[0] = WIDE_PLAYER_SCALE_MUL;
+        mul[1] = WIDE_ENEMY_SCALE_MUL;
+    } else {
+        mul[0] = 1.0f;
+        mul[1] = 1.0f;
+    }
+}
+
+static const float *HomePos(void)
+{
+    return sG5.isDoubles ? kCamDoublesPos : kCamDefaultPos;
+}
+
+static const float *HomeTgt(void)
+{
+    return sG5.isDoubles ? kCamDoublesTgt : kCamDefaultTgt;
+}
+
 static void CamSetImmediate(const float eye[3], const float tgt[3])
 {
+    PoseMul(eye, sG5.scaleMul);
+    sG5.fromMul[0] = sG5.toMul[0] = sG5.scaleMul[0];
+    sG5.fromMul[1] = sG5.toMul[1] = sG5.scaleMul[1];
     Vec3Copy(sG5.eye, eye);
     Vec3Copy(sG5.tgt, tgt);
     Vec3Copy(sG5.fromEye, eye);
@@ -315,6 +406,9 @@ static void CamMoveToEase(const float eye[3], const float tgt[3], float duration
     Vec3Copy(sG5.fromTgt, sG5.tgt);
     Vec3Copy(sG5.toEye, eye);
     Vec3Copy(sG5.toTgt, tgt);
+    sG5.fromMul[0] = sG5.scaleMul[0];
+    sG5.fromMul[1] = sG5.scaleMul[1];
+    PoseMul(eye, sG5.toMul);
     sG5.moveDur = (durationSec > 0.016f) ? durationSec : 0.016f;
     sG5.moveElapsed = 0.0f;
     sG5.moveEase = ease;
@@ -348,13 +442,34 @@ void BattleGen5Cam_Reset(void)
 {
     memset(&sG5, 0, sizeof(sG5));
     sG5.fov = 26.0f;
-    CamSetImmediate(kCamDefaultPos, kCamDefaultTgt);
+    sG5.oppIntroT = -1.0f;
+    CamSetImmediate(HomePos(), HomeTgt());
     {
         const char *env = getenv("DZ_GEN5_TIMING");
         sG5.timingLog = (env != NULL && env[0] == '1') ? 1 : 0;
     }
 }
 
+static BOOL CamIsHome(void)
+{
+    const float *h = HomePos(), *ht = HomeTgt();
+    int k;
+    if (sG5.moving) {
+        return FALSE;
+    }
+    for (k = 0; k < 3; ++k) {
+        if (fabsf(sG5.eye[k] - h[k]) > 0.01f || fabsf(sG5.tgt[k] - ht[k]) > 0.01f) {
+            return FALSE;
+        }
+    }
+    return TRUE;
+}
+
+// G18 move camera (battle.gif 520-718). The player's Scratch on Starly: the camera eases onto
+// pokebw2's close-up of the target (sCameraPositionSingle[1]) as the textbox goes (f649-f663),
+// holds through the effect, and eases home (f681-f693) before the healthboxes come back. The
+// foe's Quick Attack on Chimchar: the camera stays home. So: the player attacking the foe goes to
+// the target close-up; anything else stays (or eases back) home.
 void BattleGen5Cam_NotifyAttack(int attacker, int defender, int moveId)
 {
     (void)moveId;
@@ -369,16 +484,36 @@ void BattleGen5Cam_NotifyAttack(int attacker, int defender, int moveId)
     sG5.menuClosePending = FALSE;
     sG5.phase = GEN5_PHASE_MOVE_ATTACK;
     sG5.phaseTime = 0.0f;
-    sG5.awayFromHome = TRUE;
     sG5.homing = FALSE;
-    // Frame the attacker cleanly just like pokebw2's move attack zoom
-    if (IsPlayerBattler(attacker)) {
-        CamMoveTo(kCamSinglePlayerPos, kCamSinglePlayerTgt, 0.22f);
+    sG5.moveCamOnTarget = FALSE;
+
+    if (sG5.isDoubles) {
+        // Doubles keep the legacy framing of the attacker
+        sG5.awayFromHome = TRUE;
+        if (IsPlayerBattler(attacker)) {
+            CamMoveTo(kCamSinglePlayerPos, kCamSinglePlayerTgt, 0.22f);
+        } else {
+            CamMoveTo(kCamSingleEnemyPos, kCamSingleEnemyTgt, 0.22f);
+        }
+        return;
+    }
+
+    if (IsPlayerBattler(attacker) && defender >= 0 && defender != attacker && !IsPlayerBattler(defender)) {
+        sG5.awayFromHome = TRUE;
+        sG5.moveCamOnTarget = TRUE;
+        CamMoveToEase(kCamSingleEnemyPos, kCamSingleEnemyTgt, MOVE_CAM_IN_DUR, GEN5_EASE_SMOOTH);
+        TimingLog("move_cam_target", defender);
+    } else if (!CamIsHome()) {
+        sG5.awayFromHome = TRUE;
+        sG5.homing = TRUE;
+        CamMoveToEase(HomePos(), HomeTgt(), 0.30f, GEN5_EASE_SMOOTH);
     } else {
-        CamMoveTo(kCamSingleEnemyPos, kCamSingleEnemyTgt, 0.22f);
+        sG5.awayFromHome = FALSE;
     }
 }
 
+// The hit flicker (Task_FlickerBattler, after the move animation, HP bar draining): battle.gif
+// blinks the target black in place with the camera already home (f699-f705). No camera move.
 void BattleGen5Cam_NotifyHit(int battler)
 {
     if (!sG5.initialized) {
@@ -387,20 +522,18 @@ void BattleGen5Cam_NotifyHit(int battler)
     if (battler >= 0 && battler < SIM_BATTLE3D_MAX_BATTLERS) {
         sG5.hitFlash[battler] = 1.0f;
     }
-    sG5.awayFromHome = TRUE;
-    sG5.homing = FALSE;
-    if (sG5.phase == GEN5_PHASE_IDLE) {
-        // A hit without a move camera (e.g. status damage) still returns home
-        sG5.phase = GEN5_PHASE_MOVE_ATTACK;
-        sG5.phaseTime = 0.0f;
+}
+
+BOOL BattleGen5Cam_IsHitBlinking(int battler)
+{
+    return (battler >= 0 && battler < SIM_BATTLE3D_MAX_BATTLERS && sG5.initialized && sG5.hitFlash[battler] > 0.0f) ? TRUE : FALSE;
+}
+
+void BattleGen5Cam_SetBlinkHidden(int battler, BOOL hidden)
+{
+    if (battler >= 0 && battler < SIM_BATTLE3D_MAX_BATTLERS) {
+        sG5.blinkHidden[battler] = hidden;
     }
-    // Pan quickly onto the defender and kick a crisp horizontal hit shake
-    if (!IsPlayerBattler(battler)) {
-        CamMoveTo(kCamSingleEnemyPos, kCamSingleEnemyTgt, 0.16f);
-    } else {
-        CamMoveTo(kCamSinglePlayerPos, kCamSinglePlayerTgt, 0.16f);
-    }
-    CamTriggerShake(1, 0.45f, 0.28f);
 }
 
 void BattleGen5Cam_NotifyFaint(int battler)
@@ -468,7 +601,7 @@ static void StepIdleCameraDrift(void)
             sG5.idleTimer = 0.0f;
             sG5.idleSeg = 0;
             // G17: an action was picked, ease home from wherever the drift was
-            CamMoveToEase(kCamDefaultPos, kCamDefaultTgt, 0.35f, GEN5_EASE_SMOOTH);
+            CamMoveToEase(HomePos(), HomeTgt(), 0.35f, GEN5_EASE_SMOOTH);
         }
     }
 
@@ -480,7 +613,19 @@ static void StepIdleCameraDrift(void)
     if (!sG5.moving && sG5.idleTimer >= 0.85f) {
         int tr = sG5.idleTrack & 3;
         int sg = sG5.idleSeg % 3;
-        CamMoveToEase(kIdleEyes[tr][sg], kIdleTgts[tr][sg], kIdleDurs[tr][sg], GEN5_EASE_SMOOTH);
+        // The tables are around the legacy home pose; singles shift them onto the BW2 home
+        float eye[3], tgt[3];
+        int k;
+        for (k = 0; k < 3; ++k) {
+            eye[k] = kIdleEyes[tr][sg][k] + (HomePos()[k] - kCamDoublesPos[k]);
+            tgt[k] = kIdleTgts[tr][sg][k] + (HomeTgt()[k] - kCamDoublesTgt[k]);
+        }
+        if (sg == 2) {
+            // the last segment of each track lands exactly home
+            Vec3Copy(eye, HomePos());
+            Vec3Copy(tgt, HomeTgt());
+        }
+        CamMoveToEase(eye, tgt, kIdleDurs[tr][sg], GEN5_EASE_SMOOTH);
         sG5.idleTimer = 0.0f;
         sG5.idleSeg++;
         if (sG5.idleSeg >= 3) {
@@ -491,6 +636,30 @@ static void StepIdleCameraDrift(void)
 }
 
 // ---- Send-out timeline ----
+
+// Frame index at time t of a tick schedule (1/60 s per tick); the last frame holds unless looping
+static int TickFrameAt(const unsigned char *ticks, int n, float t, BOOL loop)
+{
+    int i, total = 0;
+    float tk = t * 60.0f;
+
+    if (n <= 0 || tk < 0.0f) {
+        return 0;
+    }
+    for (i = 0; i < n; ++i) {
+        total += ticks[i];
+    }
+    if (loop && total > 0) {
+        tk = fmodf(tk, (float)total);
+    }
+    for (i = 0; i < n; ++i) {
+        if (tk < (float)ticks[i]) {
+            return i;
+        }
+        tk -= (float)ticks[i];
+    }
+    return n - 1;
+}
 
 static const Gen5ThrowSchedule *FrontThrowSchedule(int trainerClass)
 {
@@ -503,43 +672,53 @@ static const Gen5ThrowSchedule *FrontThrowSchedule(int trainerClass)
     return &sGen5FrontThrowDefault;
 }
 
-static float ScheduleReleaseTime(const Gen5ThrowSchedule *s)
+static BOOL TrainerAssetExists(const char *fmt, int trainerClass, int *cacheClass, BOOL *cacheExists)
 {
-    int i;
-    int ticks = 0;
-    for (i = 0; i < s->release && i < s->numFrames; ++i) {
-        ticks += s->durations[i];
+    if (trainerClass != *cacheClass) {
+        char rel[64];
+        snprintf(rel, sizeof(rel), fmt, trainerClass);
+        *cacheClass = trainerClass;
+        *cacheExists = SIM_Battle3D_Gen5AssetExists(rel) ? TRUE : FALSE;
     }
-    return (float)ticks / 60.0f;
-}
-
-static int ScheduleFrameAt(const Gen5ThrowSchedule *s, float t)
-{
-    int i;
-    float acc = 0.0f;
-    if (t < 0.0f) {
-        return 0;
-    }
-    for (i = 0; i < s->numFrames - 1; ++i) {
-        acc += (float)s->durations[i] / 60.0f;
-        if (t < acc) {
-            return i;
-        }
-    }
-    return s->numFrames > 0 ? s->numFrames - 1 : 0;
+    return *cacheExists;
 }
 
 static BOOL FrontThrowStripExists(int trainerClass)
 {
-    static int sCachedClass = -2;
-    static BOOL sCachedExists = FALSE;
-    if (trainerClass != sCachedClass) {
-        char rel[64];
-        snprintf(rel, sizeof(rel), "trainers/front_throw_%03d.png", trainerClass);
-        sCachedClass = trainerClass;
-        sCachedExists = SIM_Battle3D_Gen5AssetExists(rel) ? TRUE : FALSE;
+    static int sClass = -2;
+    static BOOL sExists = FALSE;
+    return TrainerAssetExists("trainers/front_throw_%03d.png", trainerClass, &sClass, &sExists);
+}
+
+// The encounter animation of this class (front_intro_NNN.png), or NULL
+static const Gen5IntroSchedule *IntroSchedule(int trainerClass)
+{
+    static int sClass = -2;
+    static BOOL sExists = FALSE;
+    int i;
+
+    if (!TrainerAssetExists("trainers/front_intro_%03d.png", trainerClass, &sClass, &sExists)) {
+        return NULL;
     }
-    return sCachedExists;
+    for (i = 0; sGen5TrainerIntroSchedules[i].trainerClass >= 0; ++i) {
+        if (sGen5TrainerIntroSchedules[i].trainerClass == trainerClass && sGen5TrainerIntroSchedules[i].numFrames > 0) {
+            return &sGen5TrainerIntroSchedules[i];
+        }
+    }
+    return NULL;
+}
+
+static float BackThrowReleaseTime(void)
+{
+    return (float)GEN5_BACK_THROW_RELEASE_TICKS / 60.0f;
+}
+
+static int BallSpinFrame(int ballType, float t)
+{
+    if (ballType < 0 || ballType >= GEN5_BALL_TYPE_COUNT) {
+        ballType = 4;
+    }
+    return TickFrameAt(sGen5BallSpinFrameTicks[ballType], 8, t, TRUE);
 }
 
 static void SendOutSetup(int battler, Gen5SendOut *so, int ballType, BOOL fromTrainer, BOOL scripted)
@@ -550,11 +729,11 @@ static void SendOutSetup(int battler, Gen5SendOut *so, int ballType, BOOL fromTr
     so->fromTrainer = fromTrainer;
     so->ballType = ballType;
     if (IsPlayerBattler(battler)) {
-        so->release = fromTrainer ? ScheduleReleaseTime(&sGen5BackThrowPlayer) : 0.0f;
-        so->open = so->release + PLAYER_BALL_FLIGHT;
+        so->release = fromTrainer ? BackThrowReleaseTime() : 0.0f;
+        so->open = so->release + PLAYER_BALL_OPEN;
     } else {
-        so->release = fromTrainer ? ScheduleReleaseTime(FrontThrowSchedule(sG5.enemyTrainerClass)) : 0.0f;
-        so->open = so->release + OPP_BALL_FLIGHT;
+        so->release = fromTrainer ? OPP_BALL_SPAWN : 0.0f;
+        so->open = so->release + (OPP_BALL_OPEN - OPP_BALL_SPAWN);
     }
 }
 
@@ -566,7 +745,7 @@ static void StartApproach(void)
     sG5.approach = GEN5_APPROACH_RUNNING;
     sG5.approachT = 0.0f;
     sG5.phase = GEN5_PHASE_INTRO;
-    CamMoveToEase(kCamPlayerApproachPos, kCamPlayerApproachTgt, APPROACH_CAM_DUR, GEN5_EASE_BRAKE);
+    CamMoveToEase(kCamPlayerWidePos, kCamPlayerWideTgt, APPROACH_CAM_DUR, GEN5_EASE_SMOOTH);
     TimingLog("approach_start", 0);
 }
 
@@ -579,6 +758,14 @@ static void BattlerBase(int battler, float out[3])
     }
 }
 
+// The ball open / burst / materialize point of this battler
+static void OpenPoint(int battler, float out[3])
+{
+    const float *ref = IsPlayerBattler(battler) ? kPlayerOpenPos : kOppOpenPos;
+    BattlerBase(battler, out);
+    out[1] = ref[1];
+}
+
 static int BallActorSlot(int battler)
 {
     // actors[0] = player trainer, [2] = opponent trainer, balls in 1, 3, 4, 5
@@ -586,16 +773,48 @@ static int BallActorSlot(int battler)
     return kSlots[battler & 3];
 }
 
+// The camera's horizontal right vector (for screen-relative offsets)
+static void CamRight(float out[3])
+{
+    float fx = sG5.tgt[0] - sG5.eye[0];
+    float fz = sG5.tgt[2] - sG5.eye[2];
+    float l = sqrtf(fx * fx + fz * fz);
+    if (l < 1e-4f) {
+        out[0] = 1.0f;
+        out[1] = 0.0f;
+        out[2] = 0.0f;
+        return;
+    }
+    out[0] = -fz / l;
+    out[1] = 0.0f;
+    out[2] = fx / l;
+}
+
+// Where the opponent's ball pops in: throw_schedule.json ball_spawn in the trainer's 80x80 frame
+static void OppBallSpawnPoint(float out[3])
+{
+    const int cls = sG5.enemyTrainerClass;
+    float spawnX = 24.0f, spawnY = 27.0f, r[3];
+    if (cls >= 0 && cls < GEN5_TRAINER_THROW_DATA_COUNT) {
+        spawnX = (float)sGen5TrainerThrowData[cls].ballSpawnX;
+        spawnY = (float)sGen5TrainerThrowData[cls].ballSpawnY;
+    }
+    CamRight(r);
+    out[0] = kTrainerEnemyPos[0] + r[0] * (spawnX - 40.0f) * OPP_TRAINER_UNITS_PER_PX;
+    out[1] = kTrainerEnemyPos[1] + (80.0f - spawnY) * OPP_TRAINER_UNITS_PER_PX;
+    out[2] = kTrainerEnemyPos[2] + r[2] * (spawnX - 40.0f) * OPP_TRAINER_UNITS_PER_PX;
+}
+
 // Advance one send-out and write its ball / battler / burst into the frame
 static void StepSendOut(int battler, Gen5SendOut *so, SIM_Battle3DFrame *frame)
 {
     SIM_Battle3DBattler *b = &frame->battlers[battler];
     const BOOL isPlayer = IsPlayerBattler(battler);
-    const float openY = isPlayer ? PLAYER_OPEN_Y : OPP_OPEN_Y;
-    float base[3];
+    float base[3], open[3];
     float t;
 
     BattlerBase(battler, base);
+    OpenPoint(battler, open);
 
     if (so->held) {
         b->alpha = 0.0f;
@@ -619,49 +838,44 @@ static void StepSendOut(int battler, Gen5SendOut *so, SIM_Battle3DFrame *frame)
     }
     t = so->t;
 
-    // The player's throw: the camera cuts to the throw shot just before the release
-    if (isPlayer && so->fromTrainer && !sG5.isDoubles) {
-        const float cut = so->release - PLAYER_THROW_CUT_LEAD;
-        if (t >= cut && t - sG5.dt < cut) {
-            CamMoveToEase(kCamPlayerThrowPos, kCamPlayerThrowTgt, 0.08f, GEN5_EASE_SMOOTH);
-        }
-    }
-
-    // The ball: from the hand, up above the head, to the open point
-    if (t >= so->release && t < so->open) {
+    // The ball
+    if (t >= so->release && t < so->open && so->fromTrainer) {
         SIM_Battle3DActor *ball = &frame->actors[BallActorSlot(battler)];
-        float u = Ramp(t, so->release, so->open);
-        float from[3], to[3];
+        BOOL show = TRUE;
+        float p[3];
 
-        if (isPlayer) {
-            // Out of the bottom-left foreground hand, a high arc to near the top of the screen
-            from[0] = base[0] - 3.80f;
-            from[1] = 1.65f;
-            from[2] = base[2] + 5.95f;
-            to[0] = base[0];
-            to[1] = openY;
-            to[2] = base[2];
-            ball->worldY = from[1] + (to[1] - from[1]) * u + sinf(u * PI_F) * 5.20f;
-            ball->scale = 1.15f - 0.25f * u;
+        if (isPlayer && !sG5.isDoubles) {
+            // Over the trainer's head, a short arc to the open point above the mat, then it hangs
+            const float u = Ramp(t, so->release + PLAYER_BALL_SHOW, so->release + PLAYER_BALL_ARC);
+            const float w0 = (1.0f - u) * (1.0f - u), w1 = 2.0f * u * (1.0f - u), w2 = u * u;
+            int k;
+            show = (t >= so->release + PLAYER_BALL_SHOW) ? TRUE : FALSE;
+            for (k = 0; k < 3; ++k) {
+                p[k] = w0 * kPlayerBallP0[k] + w1 * kPlayerBallP1[k] + w2 * open[k];
+            }
+        } else if (isPlayer) {
+            float from[3] = { base[0] - 1.5f, 2.0f, base[2] + 4.0f };
+            const float u = Ramp(t, so->release, so->release + PLAYER_BALL_ARC);
+            Vec3Lerp(p, from, open, BrakeEase(u));
+            p[1] += sinf(u * PI_F) * 1.5f;
         } else {
-            // Leaves the raised hand, rises over the trainer's head, settles at the open point
-            from[0] = base[0] - 0.55f;
-            from[1] = 3.70f;
-            from[2] = base[2] - 0.40f;
-            to[0] = base[0] - 0.30f;
-            to[1] = openY;
-            to[2] = base[2] + 0.20f;
-            ball->worldY = from[1] + (to[1] - from[1]) * u + sinf(u * PI_F) * 0.90f;
-            ball->scale = 1.05f;
+            // Pops in over the trainer's cap, drifts to the open point and hangs there
+            float from[3];
+            OppBallSpawnPoint(from);
+            Vec3Lerp(p, from, open, BrakeEase(Ramp(t, so->release, so->release + OPP_BALL_RISE)));
         }
-        ball->visible = 1;
-        ball->kind = SIM_BATTLE3D_ACTOR_POKEBALL;
-        ball->worldX = from[0] + (to[0] - from[0]) * u;
-        ball->worldZ = from[2] + (to[2] - from[2]) * u;
-        ball->alpha = 1.0f;
-        ball->ballType = so->ballType;
-        // 8-frame spin, two turns per second
-        ball->frameIndex = (int)((t - so->release) * 16.0f) & 7;
+        if (show) {
+            ball->visible = 1;
+            ball->kind = SIM_BATTLE3D_ACTOR_POKEBALL;
+            ball->worldX = p[0];
+            ball->worldY = p[1];
+            ball->worldZ = p[2];
+            ball->scale = BALL_SCREEN_SCALE;
+            ball->alpha = 1.0f;
+            ball->ballType = so->ballType;
+            // Platinum's ball-throw spin with its per-ball timings (ui/balls/index.json)
+            ball->frameIndex = BallSpinFrame(so->ballType, t - so->release);
+        }
     }
 
     if (t < so->open) {
@@ -677,16 +891,16 @@ static void StepSendOut(int battler, Gen5SendOut *so, SIM_Battle3DFrame *frame)
     {
         const float tb = t - so->open;
 
-        // Burst: puff, ray streaks white -> gold, glow core, drifting orbs
+        // Burst: puff, ray streaks white -> gold, glow core, drifting orbs (constant screen size)
         if (tb < BURST_DUR) {
             SIM_Battle3DBurst *bu = &frame->burst;
             bu->active = 1;
             bu->style = 1;
             bu->seed = battler * 7 + 3;
-            bu->worldX = base[0] + (isPlayer ? 0.0f : -0.30f);
-            bu->worldY = openY;
-            bu->worldZ = base[2];
-            bu->radius = isPlayer ? 1.30f : 1.15f;
+            bu->worldX = open[0];
+            bu->worldY = open[1];
+            bu->worldZ = open[2];
+            bu->radius = isPlayer ? PLAYER_BURST_SCREEN_RADIUS : OPP_BURST_SCREEN_RADIUS;
             bu->progress = Clamp01(tb / BURST_DUR);
             bu->puffProgress = Clamp01(tb / PUFF_END);
             bu->rayProgress = Ramp(tb, RAY_START, RAY_END);
@@ -707,8 +921,9 @@ static void StepSendOut(int battler, Gen5SendOut *so, SIM_Battle3DFrame *frame)
         }
 
         {
-            const float lift = openY - MON_CENTER_ABOVE_FEET - base[1];
-            const float dropShift = isPlayer ? 0.0f : OPP_MAT_SHIFT;
+            const float centre = isPlayer ? PLAYER_MON_CENTER_ABOVE_FEET * sG5.scaleMul[0] : OPP_MON_CENTER_ABOVE_FEET * sG5.scaleMul[1];
+            const float lift = open[1] - centre - base[1];
+            const float dropShift = isPlayer ? PLAYER_MAT_SHIFT : OPP_MAT_SHIFT;
             float y;
             if (tb < MAT_DROP_START + dropShift) {
                 y = lift;
@@ -727,7 +942,7 @@ static void StepSendOut(int battler, Gen5SendOut *so, SIM_Battle3DFrame *frame)
             b->alpha = 1.0f;
         }
 
-        if (tb >= MAT_DROP_END + (isPlayer ? 0.0f : OPP_MAT_SHIFT)) {
+        if (tb >= MAT_DROP_END + (isPlayer ? PLAYER_MAT_SHIFT : OPP_MAT_SHIFT)) {
             if (!so->landed) {
                 so->landed = TRUE;
                 so->sinceLanded = 0.0f;
@@ -745,8 +960,8 @@ static void StepSendOut(int battler, Gen5SendOut *so, SIM_Battle3DFrame *frame)
     if (isPlayer) {
         if (!sG5.settleStarted && so->sinceLanded >= SETTLE_DELAY) {
             sG5.settleStarted = TRUE;
-            // G15: a longer swoop from the wide shot home, no shake
-            CamMoveToEase(kCamDefaultPos, kCamDefaultTgt, SETTLE_DUR, GEN5_EASE_SMOOTH);
+            // G15: a swoop from the wide shot home, no shake
+            CamMoveToEase(HomePos(), HomeTgt(), SETTLE_DUR, GEN5_EASE_SMOOTH);
             TimingLog("settle_start", battler);
         }
         if (!so->done && so->sinceLanded >= SETTLE_DELAY + SETTLE_DUR) {
@@ -772,8 +987,8 @@ static void StepSendOut(int battler, Gen5SendOut *so, SIM_Battle3DFrame *frame)
     }
 }
 
-// The opponent trainer (silhouette intro, idle, throw, fade in place) and the player trainer
-// (slide in during the approach, hold, 5-frame throw, fade in place)
+// The opponent trainer (silhouette, encounter animation, idle send-out pose, fade in place) and
+// the player trainer (slides in during the approach, holds, full back throw, fades in place)
 static void StepTrainerActors(SIM_Battle3DFrame *frame)
 {
     int i;
@@ -795,24 +1010,42 @@ static void StepTrainerActors(SIM_Battle3DFrame *frame)
     // Opponent trainer
     if (sG5.isTrainerBattle && !sG5.oppTrainerGone && (sG5.revealActive || sG5.revealT > 0.0f)) {
         SIM_Battle3DActor *tr = &frame->actors[2];
+        const Gen5IntroSchedule *intro = IntroSchedule(sG5.enemyTrainerClass);
         tr->visible = 1;
         tr->kind = SIM_BATTLE3D_ACTOR_OPPONENT_TRAINER;
         tr->trainerClass = sG5.enemyTrainerClass;
         tr->worldX = kTrainerEnemyPos[0];
         tr->worldY = kTrainerEnemyPos[1];
         tr->worldZ = kTrainerEnemyPos[2];
-        tr->scale = 1.05f;
+        tr->scale = OPP_TRAINER_SCALE;
         tr->alpha = 1.0f;
         tr->frameIndex = 0;
+        tr->strip = 0;
         if (sG5.revealT < SILHOUETTE_COLOR_AT) {
             tr->silhouetteAmount = 1.0f - Ramp(sG5.revealT, SILHOUETTE_BLACK_END, SILHOUETTE_COLOR_AT);
         }
+        // Encounter animation: once, as the colour returns (GIF 165-201), then its last frame holds
+        if (sG5.oppIntroT < 0.0f) {
+            if (sG5.revealT >= OPP_INTRO_AT) {
+                sG5.oppIntroT = 0.0f;
+                TimingLog("opp_intro_start", 1);
+            }
+        } else {
+            sG5.oppIntroT += sG5.dt;
+        }
+        if (intro != NULL) {
+            tr->strip = 1;
+            tr->frameIndex = TickFrameAt(intro->durations, intro->numFrames, sG5.oppIntroT, FALSE);
+        }
         if (oppSo != NULL && oppSo->started) {
             const Gen5ThrowSchedule *s = FrontThrowSchedule(sG5.enemyTrainerClass);
-            const float fadeStart = oppSo->release + OPP_TRAINER_FADE_DELAY;
-            float fade = Ramp(oppSo->t, fadeStart, fadeStart + OPP_TRAINER_FADE_DUR);
-            tr->frameIndex = FrontThrowStripExists(sG5.enemyTrainerClass) ? ScheduleFrameAt(s, oppSo->t) : 0;
-            // G8 / G14: fade out in place as a whitish ghost, no slide
+            float fade = Ramp(oppSo->t, OPP_TRAINER_FADE_AT, OPP_TRAINER_FADE_AT + OPP_TRAINER_FADE_DUR);
+            // The send-out pose (front_throw_NNN.png: the idle frame today)
+            if (FrontThrowStripExists(sG5.enemyTrainerClass)) {
+                tr->strip = 2;
+                tr->frameIndex = TickFrameAt(s->durations, s->numFrames, oppSo->t, FALSE);
+            }
+            // Fades out in place as a whitish ghost, no slide
             tr->alpha = 1.0f - fade;
             tr->whiteAmount = (fade > 0.0f) ? 0.5f * Clamp01(fade * 3.0f) : 0.0f;
             if (fade >= 1.0f) {
@@ -828,20 +1061,19 @@ static void StepTrainerActors(SIM_Battle3DFrame *frame)
         float slide = BrakeEase(Ramp(sG5.approachT, APPROACH_TRAINER_IN, APPROACH_TRAINER_IN + APPROACH_TRAINER_DUR));
         pl->visible = 1;
         pl->kind = (sG5.playerGender == 1) ? SIM_BATTLE3D_ACTOR_TRAINER_DAWN : SIM_BATTLE3D_ACTOR_TRAINER_LUCAS;
-        pl->worldX = PLAYER_TRAINER_OFF_X + (PLAYER_TRAINER_APPROACH_X - PLAYER_TRAINER_OFF_X) * slide;
-        pl->worldY = 0.0f;
+        pl->worldX = PLAYER_TRAINER_OFF_X + (PLAYER_TRAINER_X - PLAYER_TRAINER_OFF_X) * slide;
+        pl->worldY = PLAYER_TRAINER_Y;
         pl->worldZ = 0.0f;
-        pl->scale = PLAYER_TRAINER_APPROACH_SCALE;
+        pl->scale = PLAYER_TRAINER_SCALE;
         pl->alpha = 1.0f;
         pl->frameIndex = 0;
+        pl->strip = 2;
         if (plSo != NULL && plSo->started && !plSo->waitApproach) {
-            const float cut = plSo->release - PLAYER_THROW_CUT_LEAD;
             const float fadeStart = plSo->release + PLAYER_TRAINER_FADE_AT;
-            float c = SmoothStep(Ramp(plSo->t, cut, cut + 0.08f));
             float fade = Ramp(plSo->t, fadeStart, fadeStart + PLAYER_TRAINER_FADE_DUR);
-            pl->frameIndex = ScheduleFrameAt(&sGen5BackThrowPlayer, plSo->t);
-            pl->worldX += (PLAYER_TRAINER_THROW_X - PLAYER_TRAINER_APPROACH_X) * c;
-            pl->scale = PLAYER_TRAINER_APPROACH_SCALE + (PLAYER_TRAINER_THROW_SCALE - PLAYER_TRAINER_APPROACH_SCALE) * c;
+            // Platinum's 9-step back throw (the renderer maps it onto the legacy 5-frame strip
+            // when back_throw_player_*.png is missing)
+            pl->frameIndex = TickFrameAt(sGen5BackThrowFrameTicks, GEN5_BACK_THROW_FRAME_COUNT, plSo->t, FALSE);
             // G14: fade out in place while the ball flies, no slide-out
             pl->alpha = 1.0f - fade;
             pl->whiteAmount = (fade > 0.0f) ? 0.5f * Clamp01(fade * 3.0f) : 0.0f;
@@ -865,10 +1097,14 @@ static void StepSceneReveal(SIM_Battle3DFrame *frame)
 
     frame->screenWhite = 1.0f - SmoothStep(t / REVEAL_WHITE_DUR);
     if (sG5.isTrainerBattle) {
-        frame->camRollDeg = REVEAL_ROLL_DEG * (1.0f - SmoothStep(t / REVEAL_SWOOP_DUR));
+        frame->camRollDeg = REVEAL_ROLL_DEG * (1.0f - SmoothStep((t - REVEAL_SWOOP_DELAY) / REVEAL_SWOOP_DUR));
+        if (!sG5.revealSwoop && t >= REVEAL_SWOOP_DELAY) {
+            sG5.revealSwoop = TRUE;
+            CamMoveToEase(kCamTrainerCloseupPos, kCamTrainerCloseupTgt, REVEAL_SWOOP_DUR, GEN5_EASE_SMOOTH);
+        }
         if (!sG5.revealPullback && t >= REVEAL_PULLBACK_AT) {
             sG5.revealPullback = TRUE;
-            CamMoveToEase(kCamOpponentWidePos, kCamOpponentWideTgt, REVEAL_PULLBACK_DUR, GEN5_EASE_BRAKE);
+            CamMoveToEase(HomePos(), HomeTgt(), REVEAL_PULLBACK_DUR, GEN5_EASE_BRAKE);
             TimingLog("reveal_pullback", 1);
         }
     }
@@ -878,7 +1114,7 @@ static void StepSceneReveal(SIM_Battle3DFrame *frame)
         frame->camRollDeg = 0.0f;
         if (!sG5.revealPullback && sG5.isTrainerBattle) {
             sG5.revealPullback = TRUE;
-            CamSetImmediate(kCamOpponentWidePos, kCamOpponentWideTgt);
+            CamSetImmediate(HomePos(), HomeTgt());
         }
         TimingLog("reveal_done", 1);
     }
@@ -888,11 +1124,12 @@ static void StartReveal(void)
 {
     sG5.revealActive = TRUE;
     sG5.revealT = 0.0f;
+    sG5.oppIntroT = -1.0f;
     sG5.revealPullback = FALSE;
     if (sG5.isTrainerBattle) {
         sG5.phase = GEN5_PHASE_TRAINER_APPEAR;
         CamSetImmediate(kCamRevealStartPos, kCamRevealStartTgt);
-        CamMoveToEase(kCamTrainerCloseupPos, kCamTrainerCloseupTgt, REVEAL_SWOOP_DUR, GEN5_EASE_SMOOTH);
+        sG5.revealSwoop = FALSE;
     }
     sG5.phaseTime = 0.0f;
     TimingLog("reveal_start", 1);
@@ -942,12 +1179,12 @@ void BattleGen5Cam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame,
                 b->worldX = kSinglePlayerPos[0];
                 b->worldY = kSinglePlayerPos[1];
                 b->worldZ = kSinglePlayerPos[2];
-                b->modelScale = 1.012f;
+                b->modelScale = SINGLE_PLAYER_MON_SCALE * sG5.scaleMul[0];
             } else {
                 b->worldX = kSingleEnemyPos[0];
                 b->worldY = kSingleEnemyPos[1];
                 b->worldZ = kSingleEnemyPos[2];
-                b->modelScale = 1.109f;
+                b->modelScale = SINGLE_ENEMY_MON_SCALE * sG5.scaleMul[1];
             }
         } else {
             b->worldX = kDoublePos[i][0];
@@ -959,6 +1196,10 @@ void BattleGen5Cam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame,
         b->flashAmount = 0.0f;
         b->whiteAmount = 0.0f;
         b->haloAmount = 0.0f;
+        // The hit flicker blinks the target black (the stage keeps it visible meanwhile)
+        if (sG5.blinkHidden[i]) {
+            b->silhouetteAmount = 1.0f;
+        }
 
         visible[i] = (b->visible && b->alpha > 0.05f) ? TRUE : FALSE;
         if (visible[i]) {
@@ -994,7 +1235,7 @@ void BattleGen5Cam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame,
             }
             sG5.enemySendOutDone = anyEnemyVis;
             sG5.playerThrowDone = anyPlayerVis;
-            CamSetImmediate(kCamDefaultPos, kCamDefaultTgt);
+            CamSetImmediate(HomePos(), HomeTgt());
         }
     }
 
@@ -1018,7 +1259,7 @@ void BattleGen5Cam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame,
                 }
                 if (IsPlayerBattler(i) && sG5.approach == GEN5_APPROACH_NONE) {
                     sG5.settleStarted = FALSE;
-                    CamMoveToEase(kCamPlayerThrowPos, kCamPlayerThrowTgt, 0.30f, GEN5_EASE_SMOOTH);
+                    CamMoveToEase(kCamPlayerWidePos, kCamPlayerWideTgt, 0.30f, GEN5_EASE_SMOOTH);
                 }
                 TimingLog("fallback_sendout", i);
             }
@@ -1094,7 +1335,7 @@ void BattleGen5Cam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame,
             }
         }
         if (sG5.phaseTime >= 0.45f && sG5.phaseTime - sG5.dt < 0.45f) {
-            CamMoveToEase(kCamDefaultPos, kCamDefaultTgt, 0.40f, GEN5_EASE_SMOOTH);
+            CamMoveToEase(HomePos(), HomeTgt(), 0.40f, GEN5_EASE_SMOOTH);
         }
         if (sG5.phaseTime >= 1.05f) {
             sG5.phase = GEN5_PHASE_INTRO;
@@ -1112,10 +1353,12 @@ void BattleGen5Cam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame,
         break;
 
     case GEN5_PHASE_MOVE_ATTACK:
-        // Hold attacker/defender framing during the move animation, then pull back to CAMERA_DEFAULT
-        if (!frame->moveAnimActive && sG5.phaseTime >= 0.45f) {
-            CamMoveTo(kCamDefaultPos, kCamDefaultTgt, 0.30f);
-            sG5.homing = TRUE;
+        // Hold the close-up during the move animation, then ease home (f681-f693)
+        if (!frame->moveAnimActive && sG5.phaseTime >= (sG5.moveCamOnTarget ? MOVE_CAM_HOLD_TARGET : MOVE_CAM_HOLD_HOME)) {
+            if (sG5.awayFromHome) {
+                CamMoveToEase(HomePos(), HomeTgt(), sG5.moveCamOnTarget ? MOVE_CAM_OUT_DUR : 0.30f, GEN5_EASE_SMOOTH);
+                sG5.homing = TRUE;
+            }
             sG5.phase = GEN5_PHASE_IDLE;
             sG5.phaseTime = 0.0f;
             sG5.idleTimer = 0.0f;
@@ -1124,7 +1367,7 @@ void BattleGen5Cam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame,
 
     case GEN5_PHASE_FAINT:
         if (sG5.phaseTime >= 0.65f) {
-            CamMoveTo(kCamDefaultPos, kCamDefaultTgt, 0.28f);
+            CamMoveTo(HomePos(), HomeTgt(), 0.28f);
             sG5.homing = TRUE;
             sG5.phase = GEN5_PHASE_IDLE;
             sG5.phaseTime = 0.0f;
@@ -1142,11 +1385,7 @@ void BattleGen5Cam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame,
     // 7. Hit-flash decay & faint drop/fade
     for (i = 0; i < SIM_BATTLE3D_MAX_BATTLERS; ++i) {
         if (sG5.hitFlash[i] > 0.0f) {
-            sG5.hitFlash[i] = Clamp01(sG5.hitFlash[i] - sG5.dt * 3.8f);
-            frame->battlers[i].hitFlash = sG5.hitFlash[i];
-            if (((int)(sG5.hitFlash[i] * 18.0f) & 1) != 0 && sG5.hitFlash[i] > 0.2f) {
-                frame->battlers[i].alpha *= 0.25f;
-            }
+            sG5.hitFlash[i] = Clamp01(sG5.hitFlash[i] - sG5.dt / HIT_BLINK_DUR);
         }
         if (sG5.faintProgress[i] > 0.0f) {
             sG5.faintProgress[i] = Clamp01(sG5.faintProgress[i] + sG5.dt * 1.9f);
@@ -1165,6 +1404,8 @@ void BattleGen5Cam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame,
         float e = (sG5.moveEase == GEN5_EASE_SMOOTH) ? SmoothStep(u) : BrakeEase(u);
         Vec3Lerp(sG5.eye, sG5.fromEye, sG5.toEye, e);
         Vec3Lerp(sG5.tgt, sG5.fromTgt, sG5.toTgt, e);
+        sG5.scaleMul[0] = sG5.fromMul[0] + (sG5.toMul[0] - sG5.fromMul[0]) * e;
+        sG5.scaleMul[1] = sG5.fromMul[1] + (sG5.toMul[1] - sG5.fromMul[1]) * e;
         if (u >= 1.0f) {
             sG5.moving = FALSE;
             if (sG5.homing) {

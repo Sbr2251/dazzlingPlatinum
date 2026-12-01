@@ -40,5 +40,9 @@ BOOL BattleGen5Cam_IsBallReleased(int battler);
 BOOL BattleGen5Cam_IsCameraAwayFromHome(void);
 // The command / move menu opened or closed (the idle drift eases home when it closes)
 void BattleGen5Cam_NotifyMenu(BOOL open);
+// The hit flicker of this battler is running (NotifyHit): the stage keeps the sprite and reports
+// the frames the legacy flicker hides it (drawn as a black blink, as battle.gif f699-f705)
+BOOL BattleGen5Cam_IsHitBlinking(int battler);
+void BattleGen5Cam_SetBlinkHidden(int battler, BOOL hidden);
 
 #endif // POKEPLATINUM_BATTLE_GEN5_CAM_H

@@ -7925,7 +7925,7 @@
  "env": {
   "SIM_RENDERER": "gpu",
   "SIM_FX_BATTLEHUD": "1",
-  "SIM_GEN5_ASSETS_DIR": "~/dz-team/gen5-assets"
+  "SIM_GEN5_ASSETS_DIR": "/tmp/dz/gen5-assets-parity"
  },
  "_note": "Gen 5 visual-parity capture: Route 202 Youngster Tristan (same battle as battle.gif). Screenshot every 2 frames (~30 fps, matching the GIF cadence). Driven by parity_gen5.py, not by the normal suite."
 }

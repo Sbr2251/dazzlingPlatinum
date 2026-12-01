@@ -12,6 +12,8 @@ Rows:
 - sGen5BackThrowPlayerFull: back_throw_player_{f,m}.png (frames 0-7 of the same animation, with the per-cell
   offsets the legacy strips drop; frame_w x frame_h / origin in throw_schedule.json). Its 9th step (cell 0 for 2
   ticks, after the trainer has faded) is dropped to fit GEN5_THROW_MAX_FRAMES.
+- sGen5TrainerIntroSchedules[]: the encounter animation (front_intro_NNN.png) of each class that has one:
+  per-frame durations, played once as the silhouette tint ends, then the last frame holds.
 """
 import argparse
 import json
@@ -19,6 +21,7 @@ import os
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 MAX_FRAMES = 8
+MAX_INTRO_FRAMES = 32
 
 
 def row(cls, frames, release, comment=""):
@@ -45,6 +48,14 @@ def main():
         e = s[k]
         cid = e.get("class_id", int(k))
         rows.append("    " + row(cid, e["frames"], e["release"]) + f",  // {e.get('class', k)} ({e.get('source', '')})")
+    intro_rows = []
+    for k in classes:
+        e = s[k]
+        it = e.get("intro")
+        if not it or not it.get("frames"):
+            continue
+        fr = [max(1, min(255, int(d))) for d in it["frames"]][:MAX_INTRO_FRAMES]
+        intro_rows.append(f"    {{ {e.get('class_id', int(k))}, {len(fr)}, {{ {', '.join(map(str, fr))} }} }},  // {e.get('class', k)}")
     back = s.get("back_player_f") or s.get("back_player_m")
     back_frames = back["frames"] if back else [8, 16, 6, 2, 4, 2, 2, 56]
     back_release = back["release"] if back else 3
@@ -88,12 +99,27 @@ def main():
         f"static const Gen5ThrowSchedule sGen5BackThrowPlayer = {row(-1, back_frames[:5], back_release)};",
         f"static const Gen5ThrowSchedule sGen5BackThrowPlayerFull = {row(-1, back_frames[:MAX_FRAMES], back_release)};",
         "",
+        "// Encounter animations (front_intro_NNN.png; frame size and anchor in throw_schedule.json, read by the",
+        "// renderer): durations in 1/60 s, played once, then the last frame holds",
+        f"#define GEN5_INTRO_MAX_FRAMES {MAX_INTRO_FRAMES}",
+        "",
+        "typedef struct Gen5IntroSchedule {",
+        "    short trainerClass;",
+        "    unsigned char numFrames;",
+        "    unsigned char durations[GEN5_INTRO_MAX_FRAMES];",
+        "} Gen5IntroSchedule;",
+        "",
+        "static const Gen5IntroSchedule sGen5TrainerIntroSchedules[] = {",
+        *intro_rows,
+        "    { -1, 0, { 0 } },",
+        "};",
+        "",
         "#endif // POKEPLATINUM_BATTLE_GEN5_THROW_H",
     ]
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     with open(args.out, "w") as f:
         f.write("\n".join(L) + "\n")
-    print(f"{args.out}: {len(rows)} front rows")
+    print(f"{args.out}: {len(rows)} front rows, {len(intro_rows)} intro rows")
 
 
 if __name__ == "__main__":

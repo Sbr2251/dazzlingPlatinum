@@ -1985,7 +1985,12 @@ static void SubmitBdspFrame(void)
     } else if (frame.camFovDeg > 56.0f) {
         frame.camFovDeg = 56.0f;
     }
-    frame.camAspect = 16.0f / 9.0f;
+    // The display aspect (the Scene3D target is stretched to it): 16:9 in the wide layout
+#ifdef SDK_PORT
+    frame.camAspect = (float)SIM_Wide_AspectRatio() / (float)FX32_ONE;
+#else
+    frame.camAspect = 4.0f / 3.0f;
+#endif
 
     monSpriteMan = BattleSystem_GetPokemonSpriteManager(battleSys);
     maxBattlers = BattleSystem_GetMaxBattlers(battleSys);
@@ -2060,7 +2065,15 @@ static void SubmitBdspFrame(void)
         if (monSpriteMan != NULL && i < MAX_MON_SPRITES) {
             const PokemonSprite *spr = &monSpriteMan->sprites[i];
             const PokemonSpriteTransforms *tr = &spr->transforms;
-            if (spr->active && !tr->hide && !tr->hide2 && tr->alpha > 0) {
+            // Gen 5: the hit flicker's hidden frames stay drawn (as a black blink, battle.gif f699)
+            BOOL blinkHidden = (SIM_Battle3D_Gen5Enabled() && spr->active && tr->hide && !tr->hide2 && tr->alpha > 0
+                                   && i < SIM_BATTLE3D_MAX_BATTLERS && BattleGen5Cam_IsHitBlinking(i))
+                ? TRUE
+                : FALSE;
+            if (i < SIM_BATTLE3D_MAX_BATTLERS) {
+                BattleGen5Cam_SetBlinkHidden(i, blinkHidden);
+            }
+            if (spr->active && (!tr->hide || blinkHidden) && !tr->hide2 && tr->alpha > 0) {
                 int dxPx = (tr->xCenter + tr->xOffset) - homeX;
                 int sc = tr->scaleX < 0 ? -tr->scaleX : tr->scaleX;
                 float elev = spr->shadow.height > 0 ? (float)spr->shadow.height * 0.04f : 0.0f;
