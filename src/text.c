@@ -16,6 +16,7 @@
 #include "string_gf.h"
 #include "sys_task.h"
 #include "sys_task_manager.h"
+#include "system.h"
 
 #include "res/fonts/pl_font.naix"
 
@@ -221,6 +222,9 @@ u8 Text_AddPrinter(const TextPrinterTemplate *template, u32 renderDelay, TextPri
     for (int i = 0; i < 7; i++) {
         printer->substruct[i] = 0;
     }
+#ifdef SDK_PORT
+    ((TextPrinterSubstruct *)printer->substruct)->pressAtStart = ((gSystem.pressedKeys & (PAD_BUTTON_A | PAD_BUTTON_B)) || gSystem.touchPressed) ? 1 : 0;
+#endif
 
     printer->template = *template;
     printer->template.toPrint.raw = String_GetData(printer->template.toPrint.string);

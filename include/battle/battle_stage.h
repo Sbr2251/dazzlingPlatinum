@@ -187,6 +187,9 @@ void BattleStage_FaintKick(int battler);
 void BattleStage_NotifyGen5Attack(int attacker, int defender, u16 move);
 void BattleStage_NotifyGen5Hit(int battler);
 void BattleStage_NotifyGen5Faint(int battler);
+// The species' sprite altitude (PokemonSprite_LoadYOffset): Platinum lifts only the foe by it
+// (MON_SPRITE_SHADOW_HEIGHT); the Gen 5 billboards lift both sides
+void BattleStage_SetMonAltitude(int battler, int altitude);
 BOOL BattleStage_IsBattlerGen5Sprite(BattleSystem *battleSys, int battler);
 struct SpriteManager;
 struct ManagedSprite;

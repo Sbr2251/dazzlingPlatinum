@@ -865,6 +865,9 @@ static void BattleMain_CopyBattleSysToDTOAndFree(ApplicationManager *appMan)
     RenderControlFlags_SetCanABSpeedUpPrint(FALSE);
     RenderControlFlags_SetAutoScrollFlags(AUTO_SCROLL_DISABLED);
     RenderControlFlags_SetSpeedUpOnTouch(FALSE);
+#ifdef SDK_PORT
+    RenderControlFlags_SetPressFinishesPage(FALSE);
+#endif
     Windows_Delete(battleSys->windows, 3);
     Heap_Free(battleSys->bgConfig);
     Heap_Free(battleSys->bgTileSnapshot);
@@ -2433,6 +2436,12 @@ static void BattleSys_SetRenderControlFlags(BattleSystem *battleSys)
         RenderControlFlags_SetAutoScrollFlags(AUTO_SCROLL_NO_WAIT);
         RenderControlFlags_SetCanABSpeedUpPrint(TRUE);
         RenderControlFlags_SetSpeedUpOnTouch(TRUE);
+#ifdef SDK_PORT
+        // Gen 5 battles: a tap while a message prints finishes the page (a tap
+        // otherwise sped up only the few characters drawn while A was down, so the
+        // first press of the battle looked like it did nothing)
+        RenderControlFlags_SetPressFinishesPage(BattleTextbox_IsGen5Strip());
+#endif
     }
 }
 

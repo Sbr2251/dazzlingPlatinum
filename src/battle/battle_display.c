@@ -7100,6 +7100,7 @@ static PokemonSprite *BattleDisplay_NewPokemonSprite(BattleSystem *battleSys, Po
     PokemonSpriteData_SetYOffset(BattleSystem_GetPokemonSpriteData(battleSys), battler, yOffset);
 
     monSprite = PokemonSpriteManager_CreateSpriteAtIndex(monSpriteMan, spriteTemplate, x, y + yOffset, z, battler, battler, animFrames, callback);
+    BattleStage_SetMonAltitude(battler, height);
 
     if (battlerType & BATTLER_THEM) {
         if (battlerType > BATTLER_TYPE_SOLO_ENEMY) {

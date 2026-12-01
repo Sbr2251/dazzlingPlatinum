@@ -345,6 +345,47 @@ typedef struct Gen5CamState {
 
 static Gen5CamState sG5;
 
+// ---- Species elevation (BattleGen5Cam_SetElevation) ----
+// Kept apart from sG5: the stage sets it every frame before BattleGen5Cam_Update.
+static int sG5ElevPx[SIM_BATTLE3D_MAX_BATTLERS];
+
+void BattleGen5Cam_SetElevation(int battler, int heightPx)
+{
+    if (battler < 0 || battler >= SIM_BATTLE3D_MAX_BATTLERS) {
+        return;
+    }
+    sG5ElevPx[battler] = heightPx > 0 ? heightPx : 0;
+}
+
+// The altitude in world units at the billboard's scale: the renderer's mon quad is quadH tall
+// for 96 canvas rows, one canvas row per sprite pixel (fx_battle_gen5.cpp pass 3a)
+static float ElevationWorld(int battler, BOOL isPlayer, float modelScale)
+{
+    const Gen5SpriteRef *ref;
+    float spriteScale, sc;
+
+    if (battler < 0 || battler >= SIM_BATTLE3D_MAX_BATTLERS || sG5ElevPx[battler] <= 0) {
+        return 0.0f;
+    }
+    ref = &sG5.spriteRef[battler];
+    spriteScale = ref->valid ? ref->spriteScale : (isPlayer ? 1.75f : 1.0f);
+    spriteScale = spriteScale < 0.75f ? 0.75f : (spriteScale > 1.25f ? 1.25f : spriteScale);
+    sc = modelScale * (isPlayer ? 1.06f : 0.94f);
+    return (float)sG5ElevPx[battler] * 4.45f * sc * spriteScale / 96.0f;
+}
+
+float BattleGen5Cam_GetElevation(int battler)
+{
+    if (battler < 0 || battler >= SIM_BATTLE3D_MAX_BATTLERS) {
+        return 0.0f;
+    }
+    if (sG5.isDoubles) {
+        return ElevationWorld(battler, ((battler & 1) == 0), (battler & 1) ? 1.04f : 0.96f);
+    }
+    return (battler & 1) ? ElevationWorld(battler, FALSE, SINGLE_ENEMY_MON_SCALE * sG5.scaleMul[1])
+                         : ElevationWorld(battler, TRUE, SINGLE_PLAYER_MON_SCALE * sG5.scaleMul[0]);
+}
+
 static float Clamp01(float x)
 {
     return x < 0.0f ? 0.0f : (x > 1.0f ? 1.0f : x);
@@ -949,7 +990,9 @@ static void StepSendOut(int battler, Gen5SendOut *so, SIM_Battle3DFrame *frame)
 
         {
             const float centre = isPlayer ? PLAYER_MON_CENTER_ABOVE_FEET * sG5.scaleMul[0] : OPP_MON_CENTER_ABOVE_FEET * sG5.scaleMul[1];
-            const float lift = open[1] - centre - base[1];
+            // b->worldY already holds the hover height: the drop lands there
+            const float elev = ElevationWorld(battler, isPlayer, b->modelScale);
+            const float lift = (open[1] - centre - base[1] - elev) > 0.0f ? (open[1] - centre - base[1] - elev) : 0.0f;
             const float dropShift = isPlayer ? PLAYER_MAT_SHIFT : OPP_MAT_SHIFT;
             float y;
             if (tb < MAT_DROP_START + dropShift) {
@@ -1517,6 +1560,8 @@ void BattleGen5Cam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame,
             b->worldZ = kDoublePos[i][2];
             b->modelScale = b->isPlayer ? 0.96f : 1.04f;
         }
+        // Flying and floating species hover above their pad (the shadow stays on it)
+        b->worldY += ElevationWorld(i, b->isPlayer ? TRUE : FALSE, b->modelScale);
         b->silhouetteAmount = 0.0f;
         b->flashAmount = 0.0f;
         b->whiteAmount = 0.0f;

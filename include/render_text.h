@@ -47,7 +47,9 @@ typedef BOOL (*TextPrinterCallback)(TextPrinterTemplate *, u16);
 typedef struct TextPrinterSubstruct {
     u8 fontID : 4;
     u8 speedUp : 1;
-    u8 dummy : 3;
+    u8 fastForward : 1; // port: RenderControlFlags_SetPressFinishesPage
+    u8 pressAtStart : 1; // port: A/B/touch was already down when the printer started
+    u8 dummy : 1;
     u8 scrollArrowDelay : 5;
     u8 scrollArrowYPosIdx : 2;
     u8 fontIDSet : 1;
@@ -93,6 +95,9 @@ BOOL TextPrinter_Wait(TextPrinter *printer);
 void RenderControlFlags_SetCanABSpeedUpPrint(BOOL val);
 void RenderControlFlags_SetAutoScrollFlags(int flags);
 void RenderControlFlags_SetSpeedUpOnTouch(BOOL val);
+// Port: a press while a message prints fast-forwards it to the end of the page,
+// instead of speeding it up only while the button is held
+void RenderControlFlags_SetPressFinishesPage(BOOL val);
 u8 RenderControlFlags_GetSpeedUpBattle(void);
 void RenderControlFlags_ZeroSpeedUpBattle(void);
 u8 RenderControlFlags_GetWaitBattle(void);

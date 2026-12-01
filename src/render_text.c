@@ -20,7 +20,7 @@
 
 typedef struct RenderControlFlags {
     u8 canABSpeedUpPrint : 1;
-    u8 : 1;
+    u8 pressFinishesPage : 1; // port: a press fast-forwards to the end of the page (battle)
     u8 autoScroll : 1;
     u8 : 1;
     u8 speedUpOnTouch : 1;
@@ -93,7 +93,30 @@ enum RenderResult RenderText(TextPrinter *printer)
 
     switch (printer->state) {
     case RENDER_STATE_HANDLE_CHAR:
-        if ((JOY_HELD(PAD_BUTTON_A | PAD_BUTTON_B) && substruct->speedUp) || SPEED_UP_ON_TOUCH_HOLD) {
+#ifdef SDK_PORT
+        // On the DS the print tasks run twice per 30 Hz logic frame, so a press always
+        // reached a call with a non-zero delay. With 60 Hz logic they run once per
+        // frame and a press on the frame the delay ran out was dropped: take it here.
+        // The press that started this message (it continued the last one) does not count.
+        if (!JOY_NEW(PAD_BUTTON_A | PAD_BUTTON_B) && !gSystem.touchPressed) {
+            substruct->pressAtStart = FALSE;
+        }
+        if (printer->textSpeedBottom != 0
+            && sRenderControlFlags.canABSpeedUpPrint
+            && !substruct->pressAtStart
+            && (JOY_NEW(PAD_BUTTON_A | PAD_BUTTON_B) || SPEED_UP_ON_TOUCH_PRESS)) {
+            substruct->speedUp = TRUE;
+            if (sRenderControlFlags.pressFinishesPage) {
+                substruct->fastForward = TRUE;
+            }
+        }
+#endif
+
+        if ((JOY_HELD(PAD_BUTTON_A | PAD_BUTTON_B) && substruct->speedUp) || SPEED_UP_ON_TOUCH_HOLD
+#ifdef SDK_PORT
+            || substruct->fastForward
+#endif
+        ) {
             printer->delayCounter = 0;
 
             if (printer->textSpeedBottom != 0) {
@@ -279,6 +302,7 @@ enum RenderResult RenderText(TextPrinter *printer)
 
     case RENDER_STATE_CLEAR:
         if (TextPrinter_WaitWithScrollArrow(printer)) {
+            substruct->fastForward = FALSE; // the next page prints at its own speed
             TextPrinter_ClearScrollArrow(printer);
             HiRes_ClearWindow(printer);
             Window_FillTilemap(printer->template.window, printer->template.bgColor);
@@ -292,6 +316,7 @@ enum RenderResult RenderText(TextPrinter *printer)
 
     case RENDER_STATE_START_SCROLL:
         if (TextPrinter_WaitWithScrollArrow(printer)) {
+            substruct->fastForward = FALSE;
             TextPrinter_ClearScrollArrow(printer);
 
             printer->scrollDistance = (Font_GetAttribute(printer->template.fontID, 1) + printer->template.lineSpacing);
@@ -522,6 +547,11 @@ void RenderControlFlags_SetAutoScrollFlags(int flags)
 void RenderControlFlags_SetSpeedUpOnTouch(BOOL val)
 {
     sRenderControlFlags.speedUpOnTouch = val;
+}
+
+void RenderControlFlags_SetPressFinishesPage(BOOL val)
+{
+    sRenderControlFlags.pressFinishesPage = val;
 }
 
 u8 RenderControlFlags_GetSpeedUpBattle()

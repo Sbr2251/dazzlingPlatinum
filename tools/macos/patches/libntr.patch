@@ -17990,10 +17990,10 @@ index 0000000..d9049a8
 +} // namespace SIM::Render
 diff --git a/libraries/sim/src/render_gpu/fx_battle_gen5.cpp b/libraries/sim/src/render_gpu/fx_battle_gen5.cpp
 new file mode 100644
-index 0000000..1c4bb26
+index 0000000..269883c
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/fx_battle_gen5.cpp
-@@ -0,0 +1,1018 @@
+@@ -0,0 +1,1024 @@
 +#include "fx_battle_gen5.hpp"
 +#include "fx_battle_gen5_burst.hpp"
 +#include "fx_battle_gen5_trainers.hpp"
@@ -18293,9 +18293,14 @@ index 0000000..1c4bb26
 +  PushQuad(out, p0, p1, p2, p3, u0, v0, u1, v1, col, fx);
 +}
 +
++constexpr float kGen5PadTopY = 0.40f;
++constexpr float kGen5ShadowY = kGen5PadTopY + 0.02f;
++
 +void EmitGroundShadow(std::vector<Gen5BboardVertex> &out,
 +                      float wx, float wz, float rx, float rz, float alpha) {
-+  const float y = 0.045f;
++  // On the pads' top (pokebw2 DEFAULT_POSITION y 0.4, where the mons' feet stand): at the
++  // ground plane the shadow lay under the pad mesh and never showed
++  const float y = kGen5ShadowY;
 +  float p0[3] = {wx - rx, y, wz + rz};
 +  float p1[3] = {wx + rx, y, wz + rz};
 +  float p2[3] = {wx + rx, y, wz - rz};
@@ -18607,8 +18612,9 @@ index 0000000..1c4bb26
 +    if (!b.visible || b.alpha <= 0.02f) continue;
 +    const float sx = b.worldX;
 +    const float sz = b.worldZ;
-+    const float lift = std::max(0.0f, b.worldY);
-+    const float shrink = std::clamp(1.0f - lift * 0.12f, 0.35f, 1.0f);
++    // A hovering mon (worldY above the pad: its species elevation) casts a smaller shadow
++    const float lift = std::max(0.0f, b.worldY - kGen5PadTopY);
++    const float shrink = std::clamp(1.0f - lift * 0.20f, 0.45f, 1.0f);
 +    const float rad = (b.shadowRadius > 0.1f ? b.shadowRadius : 1.5f) * shrink * std::max(0.25f, b.modelScale);
 +    EmitGroundShadow(shadowVerts, sx, sz, rad * 1.15f, rad * 0.65f, 0.42f * b.alpha * alpha);
 +  }

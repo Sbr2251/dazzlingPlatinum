@@ -44,6 +44,13 @@ python3 tools/dazzling/test/parity_gen5/parity_gen5.py sheets --ref <battle.gif>
   - A full-width BW2 translucent strip with the Platinum pixel font. The healthboxes stay authentic Platinum art
     (owner decision 2026-11-30).
   - Healthboxes, tray and strip hide during move animations and return when the camera is home.
+  - A tap while a message prints fast-forwards it to the end of the page (`RenderControlFlags_SetPressFinishesPage`,
+    Gen 5 battles only); the next tap continues it. With 60 Hz logic the print tasks run once per frame, so
+    `RenderText` also takes a press on the frame the character delay runs out (the DS's two runs per 30 Hz frame
+    never missed one).
+- **Elevation**: flying and floating species hover by Platinum's sprite altitude (`addl_y_offset`, the foe's
+  `MON_SPRITE_SHADOW_HEIGHT`), on both sides, at the billboard's scale (`BattleGen5Cam_SetElevation`). The
+  materialize drop lands at that height. The ground shadow lies on the pad top (y 0.42) and shrinks with height.
 
 ## Known differences
 

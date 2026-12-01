@@ -52,6 +52,12 @@ void BattleGen5Cam_SetBlinkHidden(int battler, BOOL hidden);
 void BattleGen5Cam_SetSpriteRef(int battler, int footRow, float spriteScale, int yOffset);
 BOOL BattleGen5Cam_GetLegacyRemap(float out[4]);
 
+// Flying / floating species hover (Platinum's per-species sprite altitude, PokemonSprite
+// MON_SPRITE_SHADOW_HEIGHT): the stage reports each battler's altitude in sprite pixels and
+// the billboard is raised by it, at the billboard's scale. The ground shadow stays on the pad.
+void BattleGen5Cam_SetElevation(int battler, int heightPx);
+float BattleGen5Cam_GetElevation(int battler);
+
 // A battle animation's OAM copy of a battler on its billboard: a copy made at legacy screen
 // pixel A over the battler's sprite, now at L, draws at (x, y) + scale * (L - A), in main-screen
 // 2D pixels (the wide 2D canvas when it is on), scaled by (scaleX, scaleY). Singles only.

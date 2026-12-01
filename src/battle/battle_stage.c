@@ -202,6 +202,7 @@ static BOOL sGen5PalFailed[SIM_BATTLE3D_MAX_BATTLERS];
 static BOOL sGen5SlotReady[SIM_BATTLE3D_MAX_BATTLERS];
 static ManagedSprite *sGen5HiddenTrainerSpr[SIM_BATTLE3D_MAX_BATTLERS];
 static ManagedSprite *sGen5HiddenBallSpr[SIM_BATTLE3D_MAX_BATTLERS];
+static s8 sGen5MonAltitude[SIM_BATTLE3D_MAX_BATTLERS]; // BattleStage_SetMonAltitude
 
 static BOOL Gen5ReadSafeNclr16(u16 narcId, u16 fileIdx, enum HeapID heapID, u16 outPal[16])
 {
@@ -251,6 +252,8 @@ static void Gen5ResetCaches(void)
         sGen5SlotReady[i] = FALSE;
         sGen5HiddenTrainerSpr[i] = NULL;
         sGen5HiddenBallSpr[i] = NULL;
+        sGen5MonAltitude[i] = 0;
+        BattleGen5Cam_SetElevation(i, 0);
         SIM_Battle3D_SubmitGen5Sprite(i, NULL, 0, 0, 0, 1.0f);
     }
     SIM_Battle3D_ResetGen5Sprites();
@@ -269,6 +272,26 @@ void BattleStage_NotifyGen5Hit(int battler)
 void BattleStage_NotifyGen5Faint(int battler)
 {
     BattleGen5Cam_NotifyFaint(battler);
+}
+
+void BattleStage_SetMonAltitude(int battler, int altitude)
+{
+    if (battler >= 0 && battler < SIM_BATTLE3D_MAX_BATTLERS) {
+        sGen5MonAltitude[battler] = (s8)altitude;
+    }
+}
+
+// A battler's hover in sprite pixels. The foe's sprite carries its altitude in the shadow
+// height (the 2D sprite is drawn that much higher, and move animations raise or lower it);
+// Platinum's back sprites have none, so the player side adds the species altitude to it.
+static int Gen5ElevationPx(int battler, const PokemonSprite *spr, int isPlayer)
+{
+    int px = spr->shadow.height;
+
+    if (isPlayer && battler >= 0 && battler < SIM_BATTLE3D_MAX_BATTLERS) {
+        px += sGen5MonAltitude[battler];
+    }
+    return px > 0 ? px : 0;
 }
 
 BOOL BattleStage_IsBattlerGen5Sprite(BattleSystem *battleSys, int battler)
@@ -2178,6 +2201,7 @@ static void SubmitBdspFrame(void)
                         BattleGen5Cam_SetSpriteRef(bi, bottomRow, (sScale > 0) ? ((float)sScale / 8.0f) : 1.0f,
                             psd != NULL ? psd[bi].yOffset : 0);
                     }
+                    BattleGen5Cam_SetElevation(bi, Gen5ElevationPx(bi, spr, frame.battlers[bi].isPlayer));
                     for (k = 0; k < 16; ++k) { h ^= pal[k]; h *= 16777619u; }
                     h ^= (u32)bottomRow; h *= 16777619u;
                     h ^= (u32)sScale; h *= 16777619u;
