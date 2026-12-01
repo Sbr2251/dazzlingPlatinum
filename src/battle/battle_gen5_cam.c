@@ -13,6 +13,7 @@
 
 #include "battle/battle_gen5_throw.h"
 #include "battle/battle_gen5_throw_data.h"
+#include "battle/battle_gen5_move_cam_table.h"
 #include "battle/battle_hud.h"
 
 #include "move_table.h"
@@ -602,13 +603,10 @@ static BOOL CamIsHome(void)
 // status move (Growl, Leer, Swords Dance, Harden, ...) and the moves that hit around the user or
 // the whole field (Earthquake, Explosion, Surf, ...). These keep the resting view: no close-up and
 // the resting zoom, with the legacy effect remapped onto the billboards there.
-static BOOL MoveStaysAtRest(int moveId)
+static BOOL MoveIsUserOrFieldCentred(int moveId)
 {
     u32 range;
 
-    if (moveId <= MOVE_NONE || moveId >= MAX_MOVES) {
-        return FALSE;
-    }
     if (MoveTable_LoadParam(moveId, MOVEATTRIBUTE_CLASS) == CLASS_STATUS) {
         return TRUE;
     }
@@ -616,19 +614,114 @@ static BOOL MoveStaysAtRest(int moveId)
     return (range & (RANGE_ALL_ADJACENT | RANGE_USER | RANGE_USER_SIDE | RANGE_FIELD | RANGE_OPPONENT_SIDE)) != 0 ? TRUE : FALSE;
 }
 
+// A damaging move whose strike puts an effect on the attacker or the field: an emitter on the
+// attacker or travelling from it (Energy Ball, Flamethrower, Hydro Pump...), a copy of it, or an
+// emitter placed on the field that crosses the screen (Air Cutter, Heat Wave, Silver Wind...)
+// (battle_gen5_move_cam_table.h, tools/battle_stage/gen5_move_cam.py). In the target close-up the
+// attacker is beside or behind the camera and the field is mostly out of view, so these keep the
+// resting view, where the effect crosses the field between the two billboards as on the DS.
+static BOOL MoveInList(const u16 *list, int count, int moveId)
+{
+    int i;
+
+    for (i = 0; i < count; i++) {
+        if (list[i] == moveId) {
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
+
+static BOOL MoveHasUserEffects(int moveId)
+{
+    return MoveInList(sGen5MovesWithUserEffects, (int)NELEMS(sGen5MovesWithUserEffects), moveId);
+}
+
+// A status move whose effects all play on its user (Growl's notes, Teeter Dance, Magic Coat...)
+static BOOL MoveIsUserOnlyStatus(int moveId)
+{
+    return MoveTable_LoadParam(moveId, MOVEATTRIBUTE_CLASS) == CLASS_STATUS
+        && MoveInList(sGen5MovesWithUserOnlyEffects, (int)NELEMS(sGen5MovesWithUserOnlyEffects), moveId);
+}
+
+// The first turn of a charge move (Solar Beam's gathering light, Skull Bash's tuck, Fly's take-off,
+// Dig's burrow, Focus Punch's focus, Bide's storing, Future Sight's foresight...): the animation
+// plays its even-effect-chance branch (JumpIfEffectChanceOdd), all of it on the attacker. The
+// strike sets the effect chance to 1 (subscript_charge_move_cleanup.s).
+static BOOL IsChargeTurn(int moveId, int effectChance)
+{
+    switch (moveId) {
+    case MOVE_SOLAR_BEAM:
+    case MOVE_SKULL_BASH:
+    case MOVE_SKY_ATTACK:
+    case MOVE_RAZOR_WIND:
+    case MOVE_FOCUS_PUNCH:
+    case MOVE_FLY:
+    case MOVE_DIG:
+    case MOVE_DIVE:
+    case MOVE_BOUNCE:
+    case MOVE_SHADOW_FORCE:
+    case MOVE_BIDE:
+    case MOVE_FUTURE_SIGHT:
+        return (effectChance & 1) == 0 ? TRUE : FALSE;
+    default:
+        return FALSE;
+    }
+}
+
+// The battler the legacy effect is remapped about at the resting view (UpdateLegacyRemap), or -1
+// for the similarity through both battlers. An effect on one battler keeps that battler's billboard
+// scale with no rotation; anything that involves both (a projectile, a beam, a field effect) takes
+// the similarity, exact at both battlers.
+static int MoveRemapAnchor(int attacker, int defender, int moveId, BOOL chargeTurn)
+{
+    u32 range;
+
+    if (chargeTurn) {
+        return attacker;
+    }
+    range = MoveTable_LoadParam(moveId, MOVEATTRIBUTE_RANGE);
+    if ((range & (RANGE_USER | RANGE_USER_SIDE)) || MoveIsUserOnlyStatus(moveId)) {
+        return attacker;
+    }
+    if (MoveHasUserEffects(moveId) || (range & RANGE_FIELD) || defender < 0 || defender == attacker) {
+        return -1;
+    }
+    return defender;
+}
+
+// Whether a move keeps the resting view (see above), and the remap anchor there
+static BOOL MoveStaysAtRest(int attacker, int defender, int moveId, int effectChance, int *anchor)
+{
+    BOOL chargeTurn;
+
+    *anchor = -1;
+    if (moveId <= MOVE_NONE || moveId >= MAX_MOVES) {
+        return FALSE;
+    }
+    chargeTurn = IsChargeTurn(moveId, effectChance);
+    *anchor = MoveRemapAnchor(attacker, defender, moveId, chargeTurn);
+    // Effects on the attacker or the field only matter for the player's close-up: the foe's
+    // damaging moves stay home at zoom 1 either way (battle.gif's Quick Attack)
+    return (chargeTurn || MoveIsUserOrFieldCentred(moveId) || (IsPlayerBattler(attacker) && MoveHasUserEffects(moveId))) ? TRUE : FALSE;
+}
+
 // G18 move camera (battle.gif 520-718). The player's Scratch on Starly: the camera eases onto
 // pokebw2's close-up of the target (sCameraPositionSingle[1]) as the textbox goes (f649-f663),
 // holds through the effect, and eases home (f681-f693) before the healthboxes come back. The
 // foe's Quick Attack on Chimchar: the camera stays home. So: the player's physical or special
 // move on the foe goes to the target close-up; anything else stays (or eases back) home, and a
-// status / user- or field-centred move (MoveStaysAtRest) also keeps the resting zoom.
-void BattleGen5Cam_NotifyAttack(int attacker, int defender, int moveId)
+// move that stays at rest (MoveStaysAtRest: status, user- or field-centred, effects on the
+// attacker, a charge turn) also keeps the resting zoom.
+void BattleGen5Cam_NotifyAttack(int attacker, int defender, int moveId, int effectChance)
 {
+    int anchor = -1;
+
     if (!sG5.initialized) {
         return;
     }
-    sG5.moveAtRest = (!sG5.isDoubles && MoveStaysAtRest(moveId)) ? TRUE : FALSE;
-    sG5.remapAnchor = sG5.moveAtRest ? attacker : -1;
+    sG5.moveAtRest = (!sG5.isDoubles && MoveStaysAtRest(attacker, defender, moveId, effectChance, &anchor)) ? TRUE : FALSE;
+    sG5.remapAnchor = sG5.isDoubles ? -1 : anchor;
     sG5.moveAttacker = attacker;
     sG5.moveDefender = defender;
     sG5.enemySendOutDone = TRUE;

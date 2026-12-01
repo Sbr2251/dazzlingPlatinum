@@ -1463,6 +1463,14 @@ static u32 DrawHook(PokemonSpriteManager *monSpriteMan, int index, const Pokemon
     sprite = &monSpriteMan->sprites[index];
     transforms = &sprite->transforms;
 
+    // Gen 5: a move's own backdrop faded the arena out, and the battlers stay on their billboards
+    if (bdsp3d && BattleStage_IsGen5SceneKept() && monSpriteMan->excludeIdentity != TRUE
+        && sStageSprites.battleSys != NULL && index < BattleSystem_GetMaxBattlers(sStageSprites.battleSys)
+        && BattleStage_IsBattlerGen5Sprite(sStageSprites.battleSys, index)) {
+        ResetBreath(index);
+        return MON_SPRITE_DRAW_HOOK_DREW | MON_SPRITE_DRAW_HOOK_NO_SHADOW;
+    }
+
     if (!sStageSprites.visible || !BattleStage_IsVisible() || (sStageSprites.fields->debugFlags & BATTLE_STAGE_DEBUG_CLASSIC_SPRITES)) {
         ResetBreath(index);
 
@@ -1478,8 +1486,9 @@ static u32 DrawHook(PokemonSpriteManager *monSpriteMan, int index, const Pokemon
         return result;
     }
 
-    // Gen 5 mode: skip the legacy 2D DS sprite once the GPU billboard sprite is live for this slot.
-    if (bdsp3d && monSpriteMan->excludeIdentity != TRUE && !IsSubstituteDoll(&sprite->template)
+    // Gen 5 mode: skip the legacy 2D DS sprite once the GPU billboard sprite is live for this slot
+    // (the Substitute doll too: battle_stage.c draws it on the billboard)
+    if (bdsp3d && monSpriteMan->excludeIdentity != TRUE
         && sStageSprites.battleSys != NULL && index < BattleSystem_GetMaxBattlers(sStageSprites.battleSys)) {
         if (BattleStage_IsBattlerGen5Sprite(sStageSprites.battleSys, index)) {
             ResetBreath(index);

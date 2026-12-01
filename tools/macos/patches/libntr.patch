@@ -2352,10 +2352,10 @@ index 4c50209..fea3d68 100644
  
 diff --git a/include/simulator/sim_battle3d.h b/include/simulator/sim_battle3d.h
 new file mode 100644
-index 0000000..b1ba600
+index 0000000..5102d87
 --- /dev/null
 +++ b/include/simulator/sim_battle3d.h
-@@ -0,0 +1,218 @@
+@@ -0,0 +1,220 @@
 +#ifndef SIM_BATTLE3D_H
 +#define SIM_BATTLE3D_H
 +
@@ -2484,6 +2484,8 @@ index 0000000..b1ba600
 +    // Gen 5 parity contract (0 = previous behaviour)
 +    float camRollDeg;    // camera roll around the view axis (scene-reveal swoop)
 +    float screenWhite;   // 0..1 full-scene fade toward white (scene reveal)
++    float stageHide;     // 0..1 fades the Gen 5 arena and ground shadows out, the battlers and
++                         // actors stay (a legacy 2D move background shows behind them)
 +} SIM_Battle3DFrame;
 +
 +// --- Compact binary 3D biome format (.b3d v1, little-endian, legacy fallback) ---
@@ -18036,10 +18038,10 @@ index 0000000..d9049a8
 +} // namespace SIM::Render
 diff --git a/libraries/sim/src/render_gpu/fx_battle_gen5.cpp b/libraries/sim/src/render_gpu/fx_battle_gen5.cpp
 new file mode 100644
-index 0000000..4312f0f
+index 0000000..fd8ba08
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/fx_battle_gen5.cpp
-@@ -0,0 +1,1033 @@
+@@ -0,0 +1,1035 @@
 +#include "fx_battle_gen5.hpp"
 +#include "fx_battle_gen5_burst.hpp"
 +#include "fx_battle_gen5_debug.hpp"
@@ -18573,6 +18575,8 @@ index 0000000..4312f0f
 +  if (!frame || !f.active || !f.gen5Mode) return;
 +  const float alpha = std::clamp(f.alpha, 0.0f, 1.0f);
 +  if (alpha <= 0.001f) return;
++  // frame.stageHide: the arena and the ground shadows fade out under a legacy 2D move background
++  const float stageAlpha = alpha * (1.0f - std::clamp(f.stageHide, 0.0f, 1.0f));
 +
 +  frame->SetViewport(viewport);
 +  const float fovDeg = (f.camFovDeg > 5.0f && f.camFovDeg < 90.0f) ? f.camFovDeg : 26.0f;
@@ -18602,7 +18606,7 @@ index 0000000..4312f0f
 +
 +  // ---- Pass 1: Real BW2 3D Arena (Field + Dual Circular Battle Pads) ----
 +  GltfArena *arena = EnsureArena(device, frame, f.gen5ArenaKind, f.biome);
-+  if (arena && arena->valid && arena->vertexBuffer && arena->indexBuffer) {
++  if (arena && arena->valid && arena->vertexBuffer && arena->indexBuffer && stageAlpha > 0.001f) {
 +    Gen5StageVertU vu{};
 +    std::memcpy(vu.viewProj, viewProj, sizeof(vu.viewProj));
 +    Mat4Identity(vu.model);
@@ -18642,7 +18646,7 @@ index 0000000..4312f0f
 +        fu.tintAndFlags[2] = 1.0f;
 +        fu.tintAndFlags[3] = hasTex;
 +        fu.fadeParams[0] = bright;
-+        fu.fadeParams[1] = alpha;
++        fu.fadeParams[1] = stageAlpha;
 +        fu.fadeParams[2] = (sm.alphaMode == GltfAlphaMode::Mask) ? 0.25f : 0.0f;
 +        fu.fadeParams[3] = 0.0f;
 +        frame->PushFragmentUniform(0, fu);
@@ -18665,7 +18669,7 @@ index 0000000..4312f0f
 +    const float lift = std::max(0.0f, b.worldY - kGen5PadTopY);
 +    const float shrink = std::clamp(1.0f - lift * 0.20f, 0.45f, 1.0f);
 +    const float rad = (b.shadowRadius > 0.1f ? b.shadowRadius : 1.5f) * shrink * std::max(0.25f, b.modelScale);
-+    EmitGroundShadow(shadowVerts, sx, sz, rad * 1.15f, rad * 0.65f, 0.42f * b.alpha * alpha);
++    EmitGroundShadow(shadowVerts, sx, sz, rad * 1.15f, rad * 0.65f, 0.42f * b.alpha * stageAlpha);
 +    Gen5DebugShadow(i, sx, sz, rad * 1.15f, rad * 0.65f);
 +  }
 +  for (int i = 0; i < SIM_BATTLE3D_MAX_ACTORS; ++i) {
@@ -18673,7 +18677,7 @@ index 0000000..4312f0f
 +    if (!a.visible || a.alpha <= 0.02f) continue;
 +    if (a.kind == SIM_BATTLE3D_ACTOR_OPPONENT_TRAINER) {
 +      const float r = 1.65f * std::max(0.3f, a.scale);
-+      EmitGroundShadow(shadowVerts, a.worldX, a.worldZ, r, r * 0.55f, 0.40f * a.alpha * alpha);
++      EmitGroundShadow(shadowVerts, a.worldX, a.worldZ, r, r * 0.55f, 0.40f * a.alpha * stageAlpha);
 +    }
 +  }
 +  if (!shadowVerts.empty()) {
