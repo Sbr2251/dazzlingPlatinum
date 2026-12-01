@@ -6827,6 +6827,3008 @@
   },
   "shiny_unmatched_colours": 0
  },
+ "forms": {
+  "arceus/base": {
+   "bytes": 62472,
+   "faces": {
+    "back": {
+     "bytes": 30668,
+     "canvas_top": 4,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 23,
+     "dropped": 0,
+     "frames": 84,
+     "loop_vblanks": 504,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 84,
+     "union": [
+      72,
+      84
+     ]
+    },
+    "front": {
+     "bytes": 31804,
+     "canvas_top": 7,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 23,
+     "dropped": 0,
+     "frames": 84,
+     "loop_vblanks": 504,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 84,
+     "union": [
+      70,
+      81
+     ]
+    }
+   },
+   "source": "res/pokemon/arceus"
+  },
+  "arceus/bug": {
+   "bytes": 62472,
+   "faces": {
+    "back": {
+     "bytes": 30668,
+     "canvas_top": 4,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 23,
+     "dropped": 0,
+     "frames": 84,
+     "loop_vblanks": 504,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 84,
+     "union": [
+      72,
+      84
+     ]
+    },
+    "front": {
+     "bytes": 31804,
+     "canvas_top": 7,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 23,
+     "dropped": 0,
+     "frames": 84,
+     "loop_vblanks": 504,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 84,
+     "union": [
+      70,
+      81
+     ]
+    }
+   },
+   "source": "res/pokemon/arceus/form_6"
+  },
+  "arceus/dark": {
+   "bytes": 62472,
+   "faces": {
+    "back": {
+     "bytes": 30668,
+     "canvas_top": 4,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 23,
+     "dropped": 0,
+     "frames": 84,
+     "loop_vblanks": 504,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 84,
+     "union": [
+      72,
+      84
+     ]
+    },
+    "front": {
+     "bytes": 31804,
+     "canvas_top": 7,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 23,
+     "dropped": 0,
+     "frames": 84,
+     "loop_vblanks": 504,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 84,
+     "union": [
+      70,
+      81
+     ]
+    }
+   },
+   "source": "res/pokemon/arceus/form_16"
+  },
+  "arceus/dragon": {
+   "bytes": 62472,
+   "faces": {
+    "back": {
+     "bytes": 30668,
+     "canvas_top": 4,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 23,
+     "dropped": 0,
+     "frames": 84,
+     "loop_vblanks": 504,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 84,
+     "union": [
+      72,
+      84
+     ]
+    },
+    "front": {
+     "bytes": 31804,
+     "canvas_top": 7,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 23,
+     "dropped": 0,
+     "frames": 84,
+     "loop_vblanks": 504,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 84,
+     "union": [
+      70,
+      81
+     ]
+    }
+   },
+   "source": "res/pokemon/arceus/form_15"
+  },
+  "arceus/electric": {
+   "bytes": 62472,
+   "faces": {
+    "back": {
+     "bytes": 30668,
+     "canvas_top": 4,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 23,
+     "dropped": 0,
+     "frames": 84,
+     "loop_vblanks": 504,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 84,
+     "union": [
+      72,
+      84
+     ]
+    },
+    "front": {
+     "bytes": 31804,
+     "canvas_top": 7,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 23,
+     "dropped": 0,
+     "frames": 84,
+     "loop_vblanks": 504,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 84,
+     "union": [
+      70,
+      81
+     ]
+    }
+   },
+   "source": "res/pokemon/arceus/form_12"
+  },
+  "arceus/fighting": {
+   "bytes": 62472,
+   "faces": {
+    "back": {
+     "bytes": 30668,
+     "canvas_top": 4,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 23,
+     "dropped": 0,
+     "frames": 84,
+     "loop_vblanks": 504,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 84,
+     "union": [
+      72,
+      84
+     ]
+    },
+    "front": {
+     "bytes": 31804,
+     "canvas_top": 7,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 23,
+     "dropped": 0,
+     "frames": 84,
+     "loop_vblanks": 504,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 84,
+     "union": [
+      70,
+      81
+     ]
+    }
+   },
+   "source": "res/pokemon/arceus/form_1"
+  },
+  "arceus/fire": {
+   "bytes": 62472,
+   "faces": {
+    "back": {
+     "bytes": 30668,
+     "canvas_top": 4,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 23,
+     "dropped": 0,
+     "frames": 84,
+     "loop_vblanks": 504,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 84,
+     "union": [
+      72,
+      84
+     ]
+    },
+    "front": {
+     "bytes": 31804,
+     "canvas_top": 7,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 23,
+     "dropped": 0,
+     "frames": 84,
+     "loop_vblanks": 504,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 84,
+     "union": [
+      70,
+      81
+     ]
+    }
+   },
+   "source": "res/pokemon/arceus/form_9"
+  },
+  "arceus/flying": {
+   "bytes": 62472,
+   "faces": {
+    "back": {
+     "bytes": 30668,
+     "canvas_top": 4,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 23,
+     "dropped": 0,
+     "frames": 84,
+     "loop_vblanks": 504,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 84,
+     "union": [
+      72,
+      84
+     ]
+    },
+    "front": {
+     "bytes": 31804,
+     "canvas_top": 7,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 23,
+     "dropped": 0,
+     "frames": 84,
+     "loop_vblanks": 504,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 84,
+     "union": [
+      70,
+      81
+     ]
+    }
+   },
+   "source": "res/pokemon/arceus/form_2"
+  },
+  "arceus/ghost": {
+   "bytes": 62472,
+   "faces": {
+    "back": {
+     "bytes": 30668,
+     "canvas_top": 4,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 23,
+     "dropped": 0,
+     "frames": 84,
+     "loop_vblanks": 504,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 84,
+     "union": [
+      72,
+      84
+     ]
+    },
+    "front": {
+     "bytes": 31804,
+     "canvas_top": 7,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 23,
+     "dropped": 0,
+     "frames": 84,
+     "loop_vblanks": 504,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 84,
+     "union": [
+      70,
+      81
+     ]
+    }
+   },
+   "source": "res/pokemon/arceus/form_7"
+  },
+  "arceus/grass": {
+   "bytes": 62472,
+   "faces": {
+    "back": {
+     "bytes": 30668,
+     "canvas_top": 4,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 23,
+     "dropped": 0,
+     "frames": 84,
+     "loop_vblanks": 504,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 84,
+     "union": [
+      72,
+      84
+     ]
+    },
+    "front": {
+     "bytes": 31804,
+     "canvas_top": 7,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 23,
+     "dropped": 0,
+     "frames": 84,
+     "loop_vblanks": 504,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 84,
+     "union": [
+      70,
+      81
+     ]
+    }
+   },
+   "source": "res/pokemon/arceus/form_11"
+  },
+  "arceus/ground": {
+   "bytes": 62472,
+   "faces": {
+    "back": {
+     "bytes": 30668,
+     "canvas_top": 4,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 23,
+     "dropped": 0,
+     "frames": 84,
+     "loop_vblanks": 504,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 84,
+     "union": [
+      72,
+      84
+     ]
+    },
+    "front": {
+     "bytes": 31804,
+     "canvas_top": 7,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 23,
+     "dropped": 0,
+     "frames": 84,
+     "loop_vblanks": 504,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 84,
+     "union": [
+      70,
+      81
+     ]
+    }
+   },
+   "source": "res/pokemon/arceus/form_4"
+  },
+  "arceus/ice": {
+   "bytes": 62472,
+   "faces": {
+    "back": {
+     "bytes": 30668,
+     "canvas_top": 4,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 23,
+     "dropped": 0,
+     "frames": 84,
+     "loop_vblanks": 504,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 84,
+     "union": [
+      72,
+      84
+     ]
+    },
+    "front": {
+     "bytes": 31804,
+     "canvas_top": 7,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 23,
+     "dropped": 0,
+     "frames": 84,
+     "loop_vblanks": 504,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 84,
+     "union": [
+      70,
+      81
+     ]
+    }
+   },
+   "source": "res/pokemon/arceus/form_14"
+  },
+  "arceus/poison": {
+   "bytes": 62472,
+   "faces": {
+    "back": {
+     "bytes": 30668,
+     "canvas_top": 4,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 23,
+     "dropped": 0,
+     "frames": 84,
+     "loop_vblanks": 504,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 84,
+     "union": [
+      72,
+      84
+     ]
+    },
+    "front": {
+     "bytes": 31804,
+     "canvas_top": 7,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 23,
+     "dropped": 0,
+     "frames": 84,
+     "loop_vblanks": 504,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 84,
+     "union": [
+      70,
+      81
+     ]
+    }
+   },
+   "source": "res/pokemon/arceus/form_3"
+  },
+  "arceus/psychic": {
+   "bytes": 62472,
+   "faces": {
+    "back": {
+     "bytes": 30668,
+     "canvas_top": 4,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 23,
+     "dropped": 0,
+     "frames": 84,
+     "loop_vblanks": 504,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 84,
+     "union": [
+      72,
+      84
+     ]
+    },
+    "front": {
+     "bytes": 31804,
+     "canvas_top": 7,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 23,
+     "dropped": 0,
+     "frames": 84,
+     "loop_vblanks": 504,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 84,
+     "union": [
+      70,
+      81
+     ]
+    }
+   },
+   "source": "res/pokemon/arceus/form_13"
+  },
+  "arceus/rock": {
+   "bytes": 62472,
+   "faces": {
+    "back": {
+     "bytes": 30668,
+     "canvas_top": 4,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 23,
+     "dropped": 0,
+     "frames": 84,
+     "loop_vblanks": 504,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 84,
+     "union": [
+      72,
+      84
+     ]
+    },
+    "front": {
+     "bytes": 31804,
+     "canvas_top": 7,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 23,
+     "dropped": 0,
+     "frames": 84,
+     "loop_vblanks": 504,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 84,
+     "union": [
+      70,
+      81
+     ]
+    }
+   },
+   "source": "res/pokemon/arceus/form_5"
+  },
+  "arceus/steel": {
+   "bytes": 62472,
+   "faces": {
+    "back": {
+     "bytes": 30668,
+     "canvas_top": 4,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 23,
+     "dropped": 0,
+     "frames": 84,
+     "loop_vblanks": 504,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 84,
+     "union": [
+      72,
+      84
+     ]
+    },
+    "front": {
+     "bytes": 31804,
+     "canvas_top": 7,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 23,
+     "dropped": 0,
+     "frames": 84,
+     "loop_vblanks": 504,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 84,
+     "union": [
+      70,
+      81
+     ]
+    }
+   },
+   "source": "res/pokemon/arceus/form_8"
+  },
+  "arceus/water": {
+   "bytes": 62472,
+   "faces": {
+    "back": {
+     "bytes": 30668,
+     "canvas_top": 4,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 23,
+     "dropped": 0,
+     "frames": 84,
+     "loop_vblanks": 504,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 84,
+     "union": [
+      72,
+      84
+     ]
+    },
+    "front": {
+     "bytes": 31804,
+     "canvas_top": 7,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 23,
+     "dropped": 0,
+     "frames": 84,
+     "loop_vblanks": 504,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 84,
+     "union": [
+      70,
+      81
+     ]
+    }
+   },
+   "source": "res/pokemon/arceus/form_10"
+  },
+  "burmy/base": {
+   "bytes": 29308,
+   "faces": {
+    "back": {
+     "bytes": 13916,
+     "canvas_top": 40,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 30,
+     "dropped": 0,
+     "frames": 82,
+     "loop_vblanks": 656,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 82,
+     "union": [
+      62,
+      48
+     ]
+    },
+    "front": {
+     "bytes": 15392,
+     "canvas_top": 41,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 31,
+     "dropped": 0,
+     "frames": 82,
+     "loop_vblanks": 656,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 82,
+     "union": [
+      62,
+      47
+     ]
+    }
+   },
+   "source": "res/pokemon/burmy"
+  },
+  "burmy/sandy": {
+   "bytes": 22628,
+   "faces": {
+    "back": {
+     "bytes": 10132,
+     "canvas_top": 44,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 30,
+     "dropped": 0,
+     "frames": 82,
+     "loop_vblanks": 656,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 82,
+     "union": [
+      55,
+      44
+     ]
+    },
+    "front": {
+     "bytes": 12496,
+     "canvas_top": 44,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 30,
+     "dropped": 0,
+     "frames": 82,
+     "loop_vblanks": 656,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 82,
+     "union": [
+      55,
+      44
+     ]
+    }
+   },
+   "source": "res/pokemon/burmy/form_1"
+  },
+  "burmy/trash": {
+   "bytes": 25896,
+   "faces": {
+    "back": {
+     "bytes": 11780,
+     "canvas_top": 40,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 30,
+     "dropped": 0,
+     "frames": 82,
+     "loop_vblanks": 656,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 82,
+     "union": [
+      61,
+      48
+     ]
+    },
+    "front": {
+     "bytes": 14116,
+     "canvas_top": 40,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 30,
+     "dropped": 0,
+     "frames": 82,
+     "loop_vblanks": 656,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 82,
+     "union": [
+      60,
+      48
+     ]
+    }
+   },
+   "source": "res/pokemon/burmy/form_2"
+  },
+  "castform/base": {
+   "bytes": 29372,
+   "faces": {
+    "back": {
+     "bytes": 12728,
+     "canvas_top": 39,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 45,
+     "dropped": 0,
+     "frames": 50,
+     "loop_vblanks": 254,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 50,
+     "union": [
+      47,
+      49
+     ]
+    },
+    "front": {
+     "bytes": 16644,
+     "canvas_top": 41,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 45,
+     "dropped": 0,
+     "frames": 51,
+     "loop_vblanks": 254,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 51,
+     "union": [
+      47,
+      47
+     ]
+    }
+   },
+   "source": "res/pokemon/castform"
+  },
+  "castform/rainy": {
+   "bytes": 50240,
+   "faces": {
+    "back": {
+     "bytes": 22840,
+     "canvas_top": 28,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 50,
+     "dropped": 0,
+     "frames": 54,
+     "loop_vblanks": 260,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 54,
+     "union": [
+      54,
+      60
+     ]
+    },
+    "front": {
+     "bytes": 27400,
+     "canvas_top": 27,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 49,
+     "dropped": 0,
+     "frames": 54,
+     "loop_vblanks": 260,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 54,
+     "union": [
+      55,
+      61
+     ]
+    }
+   },
+   "source": "res/pokemon/castform/form_2"
+  },
+  "castform/snowy": {
+   "bytes": 75472,
+   "faces": {
+    "back": {
+     "bytes": 36024,
+     "canvas_top": 21,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 51,
+     "dropped": 0,
+     "frames": 55,
+     "loop_vblanks": 260,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 55,
+     "union": [
+      63,
+      67
+     ]
+    },
+    "front": {
+     "bytes": 39448,
+     "canvas_top": 19,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 52,
+     "dropped": 0,
+     "frames": 55,
+     "loop_vblanks": 260,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 55,
+     "union": [
+      64,
+      69
+     ]
+    }
+   },
+   "source": "res/pokemon/castform/form_3"
+  },
+  "castform/sunny": {
+   "bytes": 61456,
+   "faces": {
+    "back": {
+     "bytes": 28660,
+     "canvas_top": 25,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 48,
+     "dropped": 0,
+     "frames": 73,
+     "loop_vblanks": 310,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 73,
+     "union": [
+      62,
+      63
+     ]
+    },
+    "front": {
+     "bytes": 32796,
+     "canvas_top": 28,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 48,
+     "dropped": 0,
+     "frames": 73,
+     "loop_vblanks": 310,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 73,
+     "union": [
+      62,
+      60
+     ]
+    }
+   },
+   "source": "res/pokemon/castform/form_1"
+  },
+  "cherrim/base": {
+   "bytes": 142132,
+   "faces": {
+    "back": {
+     "bytes": 65896,
+     "canvas_top": 37,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 154,
+     "dropped": 0,
+     "frames": 174,
+     "loop_vblanks": 290,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 174,
+     "union": [
+      41,
+      51
+     ]
+    },
+    "front": {
+     "bytes": 76236,
+     "canvas_top": 38,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 152,
+     "dropped": 0,
+     "frames": 172,
+     "loop_vblanks": 290,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 172,
+     "union": [
+      43,
+      50
+     ]
+    }
+   },
+   "source": "res/pokemon/cherrim"
+  },
+  "cherrim/sunny": {
+   "bytes": 40876,
+   "faces": {
+    "back": {
+     "bytes": 12512,
+     "canvas_top": 43,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 27,
+     "dropped": 0,
+     "frames": 54,
+     "loop_vblanks": 240,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 54,
+     "union": [
+      41,
+      45
+     ]
+    },
+    "front": {
+     "bytes": 28364,
+     "canvas_top": 43,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 54,
+     "dropped": 0,
+     "frames": 88,
+     "loop_vblanks": 240,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 88,
+     "union": [
+      44,
+      45
+     ]
+    }
+   },
+   "source": "res/pokemon/cherrim/form_1"
+  },
+  "deoxys/attack": {
+   "bytes": 120080,
+   "faces": {
+    "back": {
+     "bytes": 61204,
+     "canvas_top": 5,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 47,
+     "dropped": 0,
+     "frames": 118,
+     "loop_vblanks": 480,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 118,
+     "union": [
+      98,
+      83
+     ]
+    },
+    "front": {
+     "bytes": 58876,
+     "canvas_top": 3,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 47,
+     "dropped": 0,
+     "frames": 120,
+     "loop_vblanks": 480,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 120,
+     "union": [
+      79,
+      85
+     ]
+    }
+   },
+   "source": "res/pokemon/deoxys/form_1"
+  },
+  "deoxys/base": {
+   "bytes": 38356,
+   "faces": {
+    "back": {
+     "bytes": 20708,
+     "canvas_top": 11,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 19,
+     "dropped": 0,
+     "frames": 73,
+     "loop_vblanks": 310,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 73,
+     "union": [
+      69,
+      77
+     ]
+    },
+    "front": {
+     "bytes": 17648,
+     "canvas_top": 11,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 15,
+     "dropped": 0,
+     "frames": 73,
+     "loop_vblanks": 312,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 73,
+     "union": [
+      68,
+      77
+     ]
+    }
+   },
+   "source": "res/pokemon/deoxys"
+  },
+  "deoxys/defense": {
+   "bytes": 55992,
+   "faces": {
+    "back": {
+     "bytes": 22784,
+     "canvas_top": 11,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 24,
+     "dropped": 0,
+     "frames": 63,
+     "loop_vblanks": 450,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 63,
+     "union": [
+      76,
+      77
+     ]
+    },
+    "front": {
+     "bytes": 33208,
+     "canvas_top": 11,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 28,
+     "dropped": 0,
+     "frames": 75,
+     "loop_vblanks": 450,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 75,
+     "union": [
+      87,
+      77
+     ]
+    }
+   },
+   "source": "res/pokemon/deoxys/form_2"
+  },
+  "deoxys/speed": {
+   "bytes": 40468,
+   "faces": {
+    "back": {
+     "bytes": 20832,
+     "canvas_top": 11,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 19,
+     "dropped": 0,
+     "frames": 97,
+     "loop_vblanks": 540,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 97,
+     "union": [
+      88,
+      77
+     ]
+    },
+    "front": {
+     "bytes": 19636,
+     "canvas_top": 10,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 17,
+     "dropped": 0,
+     "frames": 97,
+     "loop_vblanks": 540,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 97,
+     "union": [
+      96,
+      78
+     ]
+    }
+   },
+   "source": "res/pokemon/deoxys/form_3"
+  },
+  "gastrodon/base": {
+   "bytes": 43180,
+   "faces": {
+    "back": {
+     "bytes": 26076,
+     "canvas_top": 26,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 42,
+     "dropped": 0,
+     "frames": 73,
+     "loop_vblanks": 432,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 73,
+     "union": [
+      55,
+      62
+     ]
+    },
+    "front": {
+     "bytes": 17104,
+     "canvas_top": 27,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 25,
+     "dropped": 0,
+     "frames": 55,
+     "loop_vblanks": 432,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 55,
+     "union": [
+      54,
+      61
+     ]
+    }
+   },
+   "source": "res/pokemon/gastrodon"
+  },
+  "gastrodon/east_sea": {
+   "bytes": 37636,
+   "faces": {
+    "back": {
+     "bytes": 24504,
+     "canvas_top": 26,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 36,
+     "dropped": 0,
+     "frames": 93,
+     "loop_vblanks": 432,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 93,
+     "union": [
+      53,
+      62
+     ]
+    },
+    "front": {
+     "bytes": 13132,
+     "canvas_top": 26,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 18,
+     "dropped": 0,
+     "frames": 57,
+     "loop_vblanks": 432,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 57,
+     "union": [
+      59,
+      62
+     ]
+    }
+   },
+   "source": "res/pokemon/gastrodon/form_1"
+  },
+  "giratina/base": {
+   "bytes": 131580,
+   "faces": {
+    "back": {
+     "bytes": 60928,
+     "canvas_top": 3,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 37,
+     "dropped": 0,
+     "frames": 79,
+     "loop_vblanks": 632,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 79,
+     "union": [
+      104,
+      85
+     ]
+    },
+    "front": {
+     "bytes": 70652,
+     "canvas_top": 0,
+     "cropped_cols": 0,
+     "cropped_rows": 1,
+     "distinct": 36,
+     "dropped": 0,
+     "frames": 79,
+     "loop_vblanks": 632,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 79,
+     "union": [
+      102,
+      88
+     ]
+    }
+   },
+   "source": "res/pokemon/giratina"
+  },
+  "giratina/origin": {
+   "bytes": 89856,
+   "faces": {
+    "back": {
+     "bytes": 46968,
+     "canvas_top": 0,
+     "cropped_cols": 0,
+     "cropped_rows": 1,
+     "distinct": 23,
+     "dropped": 0,
+     "frames": 24,
+     "loop_vblanks": 80,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 24,
+     "union": [
+      101,
+      88
+     ]
+    },
+    "front": {
+     "bytes": 42888,
+     "canvas_top": 0,
+     "cropped_cols": 0,
+     "cropped_rows": 1,
+     "distinct": 23,
+     "dropped": 0,
+     "frames": 24,
+     "loop_vblanks": 80,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 24,
+     "union": [
+      91,
+      88
+     ]
+    }
+   },
+   "source": "res/pokemon/giratina/form_1"
+  },
+  "rotom/base": {
+   "bytes": 87412,
+   "faces": {
+    "back": {
+     "bytes": 41784,
+     "canvas_top": 28,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 66,
+     "dropped": 0,
+     "frames": 252,
+     "loop_vblanks": 576,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 252,
+     "union": [
+      88,
+      60
+     ]
+    },
+    "front": {
+     "bytes": 45628,
+     "canvas_top": 26,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 66,
+     "dropped": 0,
+     "frames": 252,
+     "loop_vblanks": 576,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 252,
+     "union": [
+      90,
+      62
+     ]
+    }
+   },
+   "source": "res/pokemon/rotom"
+  },
+  "rotom/fan": {
+   "bytes": 195964,
+   "faces": {
+    "back": {
+     "bytes": 98164,
+     "canvas_top": 7,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 349,
+     "dropped": 260,
+     "frames": 366,
+     "loop_vblanks": 512,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 101,
+     "union": [
+      101,
+      81
+     ]
+    },
+    "front": {
+     "bytes": 97800,
+     "canvas_top": 8,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 296,
+     "dropped": 210,
+     "frames": 320,
+     "loop_vblanks": 512,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 98,
+     "union": [
+      101,
+      80
+     ]
+    }
+   },
+   "source": "res/pokemon/rotom/form_4"
+  },
+  "rotom/frost": {
+   "bytes": 107904,
+   "faces": {
+    "back": {
+     "bytes": 48636,
+     "canvas_top": 1,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 49,
+     "dropped": 0,
+     "frames": 209,
+     "loop_vblanks": 512,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 209,
+     "union": [
+      113,
+      87
+     ]
+    },
+    "front": {
+     "bytes": 59268,
+     "canvas_top": 1,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 49,
+     "dropped": 0,
+     "frames": 209,
+     "loop_vblanks": 512,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 209,
+     "union": [
+      113,
+      87
+     ]
+    }
+   },
+   "source": "res/pokemon/rotom/form_3"
+  },
+  "rotom/heat": {
+   "bytes": 195724,
+   "faces": {
+    "back": {
+     "bytes": 98004,
+     "canvas_top": 7,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 201,
+     "dropped": 73,
+     "frames": 255,
+     "loop_vblanks": 480,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 180,
+     "union": [
+      60,
+      81
+     ]
+    },
+    "front": {
+     "bytes": 97720,
+     "canvas_top": 7,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 201,
+     "dropped": 87,
+     "frames": 255,
+     "loop_vblanks": 480,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 166,
+     "union": [
+      60,
+      81
+     ]
+    }
+   },
+   "source": "res/pokemon/rotom/form_1"
+  },
+  "rotom/mow": {
+   "bytes": 195532,
+   "faces": {
+    "back": {
+     "bytes": 97796,
+     "canvas_top": 21,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 260,
+     "dropped": 112,
+     "frames": 274,
+     "loop_vblanks": 513,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 163,
+     "union": [
+      72,
+      67
+     ]
+    },
+    "front": {
+     "bytes": 97736,
+     "canvas_top": 11,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 267,
+     "dropped": 159,
+     "frames": 276,
+     "loop_vblanks": 512,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 116,
+     "union": [
+      73,
+      77
+     ]
+    }
+   },
+   "source": "res/pokemon/rotom/form_5"
+  },
+  "rotom/wash": {
+   "bytes": 188476,
+   "faces": {
+    "back": {
+     "bytes": 91248,
+     "canvas_top": 5,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 88,
+     "dropped": 0,
+     "frames": 277,
+     "loop_vblanks": 656,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 277,
+     "union": [
+      94,
+      83
+     ]
+    },
+    "front": {
+     "bytes": 97228,
+     "canvas_top": 4,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 88,
+     "dropped": 11,
+     "frames": 277,
+     "loop_vblanks": 656,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 254,
+     "union": [
+      101,
+      84
+     ]
+    }
+   },
+   "source": "res/pokemon/rotom/form_2"
+  },
+  "shaymin/base": {
+   "bytes": 20256,
+   "faces": {
+    "back": {
+     "bytes": 10088,
+     "canvas_top": 53,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 26,
+     "dropped": 0,
+     "frames": 61,
+     "loop_vblanks": 426,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 61,
+     "union": [
+      39,
+      35
+     ]
+    },
+    "front": {
+     "bytes": 10168,
+     "canvas_top": 53,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 25,
+     "dropped": 0,
+     "frames": 61,
+     "loop_vblanks": 426,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 61,
+     "union": [
+      36,
+      35
+     ]
+    }
+   },
+   "source": "res/pokemon/shaymin"
+  },
+  "shaymin/sky": {
+   "bytes": 65864,
+   "faces": {
+    "back": {
+     "bytes": 32640,
+     "canvas_top": 17,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 40,
+     "dropped": 0,
+     "frames": 99,
+     "loop_vblanks": 648,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 99,
+     "union": [
+      64,
+      71
+     ]
+    },
+    "front": {
+     "bytes": 33224,
+     "canvas_top": 19,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 40,
+     "dropped": 0,
+     "frames": 99,
+     "loop_vblanks": 648,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 99,
+     "union": [
+      62,
+      69
+     ]
+    }
+   },
+   "source": "res/pokemon/shaymin/form_1"
+  },
+  "shellos/base": {
+   "bytes": 22652,
+   "faces": {
+    "back": {
+     "bytes": 11340,
+     "canvas_top": 46,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 28,
+     "dropped": 0,
+     "frames": 74,
+     "loop_vblanks": 330,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 74,
+     "union": [
+      36,
+      42
+     ]
+    },
+    "front": {
+     "bytes": 11312,
+     "canvas_top": 48,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 28,
+     "dropped": 0,
+     "frames": 74,
+     "loop_vblanks": 330,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 74,
+     "union": [
+      34,
+      40
+     ]
+    }
+   },
+   "source": "res/pokemon/shellos"
+  },
+  "shellos/east_sea": {
+   "bytes": 35904,
+   "faces": {
+    "back": {
+     "bytes": 18164,
+     "canvas_top": 48,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 40,
+     "dropped": 0,
+     "frames": 90,
+     "loop_vblanks": 330,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 90,
+     "union": [
+      37,
+      40
+     ]
+    },
+    "front": {
+     "bytes": 17740,
+     "canvas_top": 49,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 40,
+     "dropped": 0,
+     "frames": 90,
+     "loop_vblanks": 330,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 90,
+     "union": [
+      34,
+      39
+     ]
+    }
+   },
+   "source": "res/pokemon/shellos/form_1"
+  },
+  "unown/b": {
+   "bytes": 28016,
+   "faces": {
+    "back": {
+     "bytes": 11864,
+     "canvas_top": 48,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 59,
+     "dropped": 0,
+     "frames": 88,
+     "loop_vblanks": 291,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 88,
+     "union": [
+      22,
+      40
+     ]
+    },
+    "front": {
+     "bytes": 16152,
+     "canvas_top": 44,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 59,
+     "dropped": 0,
+     "frames": 88,
+     "loop_vblanks": 291,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 88,
+     "union": [
+      24,
+      44
+     ]
+    }
+   },
+   "source": "res/pokemon/unown/form_1"
+  },
+  "unown/base": {
+   "bytes": 28864,
+   "faces": {
+    "back": {
+     "bytes": 12552,
+     "canvas_top": 45,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 59,
+     "dropped": 0,
+     "frames": 88,
+     "loop_vblanks": 291,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 88,
+     "union": [
+      24,
+      43
+     ]
+    },
+    "front": {
+     "bytes": 16312,
+     "canvas_top": 41,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 59,
+     "dropped": 0,
+     "frames": 88,
+     "loop_vblanks": 291,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 88,
+     "union": [
+      26,
+      47
+     ]
+    }
+   },
+   "source": "res/pokemon/unown"
+  },
+  "unown/c": {
+   "bytes": 16756,
+   "faces": {
+    "back": {
+     "bytes": 7228,
+     "canvas_top": 46,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 30,
+     "dropped": 0,
+     "frames": 90,
+     "loop_vblanks": 270,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 90,
+     "union": [
+      28,
+      42
+     ]
+    },
+    "front": {
+     "bytes": 9528,
+     "canvas_top": 41,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 30,
+     "dropped": 0,
+     "frames": 90,
+     "loop_vblanks": 270,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 90,
+     "union": [
+      28,
+      47
+     ]
+    }
+   },
+   "source": "res/pokemon/unown/form_2"
+  },
+  "unown/d": {
+   "bytes": 14840,
+   "faces": {
+    "back": {
+     "bytes": 6572,
+     "canvas_top": 48,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 29,
+     "dropped": 0,
+     "frames": 87,
+     "loop_vblanks": 294,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 87,
+     "union": [
+      29,
+      40
+     ]
+    },
+    "front": {
+     "bytes": 8268,
+     "canvas_top": 44,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 30,
+     "dropped": 0,
+     "frames": 90,
+     "loop_vblanks": 294,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 90,
+     "union": [
+      28,
+      44
+     ]
+    }
+   },
+   "source": "res/pokemon/unown/form_3"
+  },
+  "unown/e": {
+   "bytes": 27240,
+   "faces": {
+    "back": {
+     "bytes": 11856,
+     "canvas_top": 49,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 59,
+     "dropped": 0,
+     "frames": 88,
+     "loop_vblanks": 291,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 88,
+     "union": [
+      27,
+      39
+     ]
+    },
+    "front": {
+     "bytes": 15384,
+     "canvas_top": 44,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 59,
+     "dropped": 0,
+     "frames": 88,
+     "loop_vblanks": 291,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 88,
+     "union": [
+      28,
+      44
+     ]
+    }
+   },
+   "source": "res/pokemon/unown/form_4"
+  },
+  "unown/exc": {
+   "bytes": 23000,
+   "faces": {
+    "back": {
+     "bytes": 9096,
+     "canvas_top": 45,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 59,
+     "dropped": 0,
+     "frames": 88,
+     "loop_vblanks": 291,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 88,
+     "union": [
+      18,
+      43
+     ]
+    },
+    "front": {
+     "bytes": 13904,
+     "canvas_top": 41,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 59,
+     "dropped": 0,
+     "frames": 88,
+     "loop_vblanks": 291,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 88,
+     "union": [
+      32,
+      47
+     ]
+    }
+   },
+   "source": "res/pokemon/unown/form_26"
+  },
+  "unown/f": {
+   "bytes": 32428,
+   "faces": {
+    "back": {
+     "bytes": 13924,
+     "canvas_top": 49,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 59,
+     "dropped": 0,
+     "frames": 88,
+     "loop_vblanks": 291,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 88,
+     "union": [
+      29,
+      39
+     ]
+    },
+    "front": {
+     "bytes": 18504,
+     "canvas_top": 45,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 59,
+     "dropped": 0,
+     "frames": 88,
+     "loop_vblanks": 291,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 88,
+     "union": [
+      30,
+      43
+     ]
+    }
+   },
+   "source": "res/pokemon/unown/form_5"
+  },
+  "unown/g": {
+   "bytes": 30292,
+   "faces": {
+    "back": {
+     "bytes": 12904,
+     "canvas_top": 44,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 59,
+     "dropped": 0,
+     "frames": 88,
+     "loop_vblanks": 291,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 88,
+     "union": [
+      24,
+      44
+     ]
+    },
+    "front": {
+     "bytes": 17388,
+     "canvas_top": 38,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 59,
+     "dropped": 0,
+     "frames": 88,
+     "loop_vblanks": 291,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 88,
+     "union": [
+      22,
+      50
+     ]
+    }
+   },
+   "source": "res/pokemon/unown/form_6"
+  },
+  "unown/h": {
+   "bytes": 18244,
+   "faces": {
+    "back": {
+     "bytes": 7636,
+     "canvas_top": 49,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 28,
+     "dropped": 0,
+     "frames": 84,
+     "loop_vblanks": 288,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 84,
+     "union": [
+      32,
+      39
+     ]
+    },
+    "front": {
+     "bytes": 10608,
+     "canvas_top": 46,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 28,
+     "dropped": 0,
+     "frames": 84,
+     "loop_vblanks": 288,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 84,
+     "union": [
+      32,
+      42
+     ]
+    }
+   },
+   "source": "res/pokemon/unown/form_7"
+  },
+  "unown/i": {
+   "bytes": 20720,
+   "faces": {
+    "back": {
+     "bytes": 8600,
+     "canvas_top": 48,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 59,
+     "dropped": 0,
+     "frames": 88,
+     "loop_vblanks": 291,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 88,
+     "union": [
+      18,
+      40
+     ]
+    },
+    "front": {
+     "bytes": 12120,
+     "canvas_top": 44,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 59,
+     "dropped": 0,
+     "frames": 88,
+     "loop_vblanks": 291,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 88,
+     "union": [
+      18,
+      44
+     ]
+    }
+   },
+   "source": "res/pokemon/unown/form_8"
+  },
+  "unown/j": {
+   "bytes": 23140,
+   "faces": {
+    "back": {
+     "bytes": 7980,
+     "canvas_top": 49,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 44,
+     "dropped": 0,
+     "frames": 79,
+     "loop_vblanks": 291,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 79,
+     "union": [
+      22,
+      39
+     ]
+    },
+    "front": {
+     "bytes": 15160,
+     "canvas_top": 48,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 59,
+     "dropped": 0,
+     "frames": 88,
+     "loop_vblanks": 291,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 88,
+     "union": [
+      26,
+      40
+     ]
+    }
+   },
+   "source": "res/pokemon/unown/form_9"
+  },
+  "unown/k": {
+   "bytes": 28912,
+   "faces": {
+    "back": {
+     "bytes": 12124,
+     "canvas_top": 48,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 59,
+     "dropped": 0,
+     "frames": 88,
+     "loop_vblanks": 291,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 88,
+     "union": [
+      26,
+      40
+     ]
+    },
+    "front": {
+     "bytes": 16788,
+     "canvas_top": 44,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 59,
+     "dropped": 0,
+     "frames": 88,
+     "loop_vblanks": 291,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 88,
+     "union": [
+      27,
+      44
+     ]
+    }
+   },
+   "source": "res/pokemon/unown/form_10"
+  },
+  "unown/l": {
+   "bytes": 23320,
+   "faces": {
+    "back": {
+     "bytes": 8652,
+     "canvas_top": 52,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 52,
+     "dropped": 0,
+     "frames": 84,
+     "loop_vblanks": 291,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 84,
+     "union": [
+      22,
+      36
+     ]
+    },
+    "front": {
+     "bytes": 14668,
+     "canvas_top": 45,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 59,
+     "dropped": 0,
+     "frames": 88,
+     "loop_vblanks": 291,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 88,
+     "union": [
+      25,
+      43
+     ]
+    }
+   },
+   "source": "res/pokemon/unown/form_11"
+  },
+  "unown/m": {
+   "bytes": 18448,
+   "faces": {
+    "back": {
+     "bytes": 7652,
+     "canvas_top": 52,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 29,
+     "dropped": 0,
+     "frames": 87,
+     "loop_vblanks": 294,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 87,
+     "union": [
+      32,
+      36
+     ]
+    },
+    "front": {
+     "bytes": 10796,
+     "canvas_top": 49,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 30,
+     "dropped": 0,
+     "frames": 90,
+     "loop_vblanks": 294,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 90,
+     "union": [
+      32,
+      39
+     ]
+    }
+   },
+   "source": "res/pokemon/unown/form_12"
+  },
+  "unown/n": {
+   "bytes": 34064,
+   "faces": {
+    "back": {
+     "bytes": 14404,
+     "canvas_top": 51,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 59,
+     "dropped": 0,
+     "frames": 88,
+     "loop_vblanks": 291,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 88,
+     "union": [
+      35,
+      37
+     ]
+    },
+    "front": {
+     "bytes": 19660,
+     "canvas_top": 47,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 59,
+     "dropped": 0,
+     "frames": 88,
+     "loop_vblanks": 291,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 88,
+     "union": [
+      36,
+      41
+     ]
+    }
+   },
+   "source": "res/pokemon/unown/form_13"
+  },
+  "unown/o": {
+   "bytes": 43128,
+   "faces": {
+    "back": {
+     "bytes": 19144,
+     "canvas_top": 43,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 60,
+     "dropped": 0,
+     "frames": 66,
+     "loop_vblanks": 294,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 66,
+     "union": [
+      50,
+      45
+     ]
+    },
+    "front": {
+     "bytes": 23984,
+     "canvas_top": 43,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 60,
+     "dropped": 0,
+     "frames": 66,
+     "loop_vblanks": 294,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 66,
+     "union": [
+      50,
+      45
+     ]
+    }
+   },
+   "source": "res/pokemon/unown/form_14"
+  },
+  "unown/p": {
+   "bytes": 23056,
+   "faces": {
+    "back": {
+     "bytes": 9252,
+     "canvas_top": 52,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 59,
+     "dropped": 0,
+     "frames": 88,
+     "loop_vblanks": 291,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 88,
+     "union": [
+      21,
+      36
+     ]
+    },
+    "front": {
+     "bytes": 13804,
+     "canvas_top": 47,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 59,
+     "dropped": 0,
+     "frames": 88,
+     "loop_vblanks": 291,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 88,
+     "union": [
+      23,
+      41
+     ]
+    }
+   },
+   "source": "res/pokemon/unown/form_15"
+  },
+  "unown/q": {
+   "bytes": 18936,
+   "faces": {
+    "back": {
+     "bytes": 8604,
+     "canvas_top": 57,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 55,
+     "dropped": 0,
+     "frames": 88,
+     "loop_vblanks": 291,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 88,
+     "union": [
+      26,
+      31
+     ]
+    },
+    "front": {
+     "bytes": 10332,
+     "canvas_top": 53,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 43,
+     "dropped": 0,
+     "frames": 88,
+     "loop_vblanks": 291,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 88,
+     "union": [
+      27,
+      35
+     ]
+    }
+   },
+   "source": "res/pokemon/unown/form_16"
+  },
+  "unown/que": {
+   "bytes": 27416,
+   "faces": {
+    "back": {
+     "bytes": 11688,
+     "canvas_top": 44,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 59,
+     "dropped": 0,
+     "frames": 88,
+     "loop_vblanks": 291,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 88,
+     "union": [
+      22,
+      44
+     ]
+    },
+    "front": {
+     "bytes": 15728,
+     "canvas_top": 40,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 59,
+     "dropped": 0,
+     "frames": 88,
+     "loop_vblanks": 291,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 88,
+     "union": [
+      27,
+      48
+     ]
+    }
+   },
+   "source": "res/pokemon/unown/form_27"
+  },
+  "unown/r": {
+   "bytes": 22344,
+   "faces": {
+    "back": {
+     "bytes": 8788,
+     "canvas_top": 53,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 59,
+     "dropped": 0,
+     "frames": 88,
+     "loop_vblanks": 291,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 88,
+     "union": [
+      20,
+      35
+     ]
+    },
+    "front": {
+     "bytes": 13556,
+     "canvas_top": 50,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 59,
+     "dropped": 0,
+     "frames": 88,
+     "loop_vblanks": 291,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 88,
+     "union": [
+      23,
+      38
+     ]
+    }
+   },
+   "source": "res/pokemon/unown/form_17"
+  },
+  "unown/s": {
+   "bytes": 31860,
+   "faces": {
+    "back": {
+     "bytes": 13580,
+     "canvas_top": 40,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 59,
+     "dropped": 0,
+     "frames": 88,
+     "loop_vblanks": 291,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 88,
+     "union": [
+      28,
+      48
+     ]
+    },
+    "front": {
+     "bytes": 18280,
+     "canvas_top": 37,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 59,
+     "dropped": 0,
+     "frames": 88,
+     "loop_vblanks": 292,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 88,
+     "union": [
+      29,
+      51
+     ]
+    }
+   },
+   "source": "res/pokemon/unown/form_18"
+  },
+  "unown/t": {
+   "bytes": 24684,
+   "faces": {
+    "back": {
+     "bytes": 10004,
+     "canvas_top": 51,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 59,
+     "dropped": 0,
+     "frames": 88,
+     "loop_vblanks": 291,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 88,
+     "union": [
+      26,
+      37
+     ]
+    },
+    "front": {
+     "bytes": 14680,
+     "canvas_top": 46,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 59,
+     "dropped": 0,
+     "frames": 88,
+     "loop_vblanks": 291,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 88,
+     "union": [
+      30,
+      42
+     ]
+    }
+   },
+   "source": "res/pokemon/unown/form_19"
+  },
+  "unown/u": {
+   "bytes": 15948,
+   "faces": {
+    "back": {
+     "bytes": 6772,
+     "canvas_top": 53,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 29,
+     "dropped": 0,
+     "frames": 87,
+     "loop_vblanks": 291,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 87,
+     "union": [
+      39,
+      35
+     ]
+    },
+    "front": {
+     "bytes": 9176,
+     "canvas_top": 51,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 29,
+     "dropped": 0,
+     "frames": 87,
+     "loop_vblanks": 291,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 87,
+     "union": [
+      38,
+      37
+     ]
+    }
+   },
+   "source": "res/pokemon/unown/form_20"
+  },
+  "unown/v": {
+   "bytes": 31120,
+   "faces": {
+    "back": {
+     "bytes": 12552,
+     "canvas_top": 51,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 59,
+     "dropped": 0,
+     "frames": 88,
+     "loop_vblanks": 291,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 88,
+     "union": [
+      33,
+      37
+     ]
+    },
+    "front": {
+     "bytes": 18568,
+     "canvas_top": 46,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 61,
+     "dropped": 0,
+     "frames": 88,
+     "loop_vblanks": 291,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 88,
+     "union": [
+      33,
+      42
+     ]
+    }
+   },
+   "source": "res/pokemon/unown/form_21"
+  },
+  "unown/w": {
+   "bytes": 47216,
+   "faces": {
+    "back": {
+     "bytes": 20108,
+     "canvas_top": 54,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 96,
+     "dropped": 0,
+     "frames": 113,
+     "loop_vblanks": 291,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 113,
+     "union": [
+      35,
+      34
+     ]
+    },
+    "front": {
+     "bytes": 27108,
+     "canvas_top": 50,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 96,
+     "dropped": 0,
+     "frames": 113,
+     "loop_vblanks": 291,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 113,
+     "union": [
+      37,
+      38
+     ]
+    }
+   },
+   "source": "res/pokemon/unown/form_22"
+  },
+  "unown/x": {
+   "bytes": 26944,
+   "faces": {
+    "back": {
+     "bytes": 11080,
+     "canvas_top": 53,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 59,
+     "dropped": 0,
+     "frames": 88,
+     "loop_vblanks": 291,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 88,
+     "union": [
+      26,
+      35
+     ]
+    },
+    "front": {
+     "bytes": 15864,
+     "canvas_top": 49,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 59,
+     "dropped": 0,
+     "frames": 88,
+     "loop_vblanks": 291,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 88,
+     "union": [
+      28,
+      39
+     ]
+    }
+   },
+   "source": "res/pokemon/unown/form_23"
+  },
+  "unown/y": {
+   "bytes": 30080,
+   "faces": {
+    "back": {
+     "bytes": 12048,
+     "canvas_top": 48,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 59,
+     "dropped": 0,
+     "frames": 88,
+     "loop_vblanks": 291,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 88,
+     "union": [
+      26,
+      40
+     ]
+    },
+    "front": {
+     "bytes": 18032,
+     "canvas_top": 44,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 63,
+     "dropped": 0,
+     "frames": 88,
+     "loop_vblanks": 291,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 88,
+     "union": [
+      28,
+      44
+     ]
+    }
+   },
+   "source": "res/pokemon/unown/form_24"
+  },
+  "unown/z": {
+   "bytes": 25324,
+   "faces": {
+    "back": {
+     "bytes": 10648,
+     "canvas_top": 46,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 59,
+     "dropped": 0,
+     "frames": 88,
+     "loop_vblanks": 291,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 88,
+     "union": [
+      20,
+      42
+     ]
+    },
+    "front": {
+     "bytes": 14676,
+     "canvas_top": 40,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 59,
+     "dropped": 0,
+     "frames": 88,
+     "loop_vblanks": 291,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 88,
+     "union": [
+      20,
+      48
+     ]
+    }
+   },
+   "source": "res/pokemon/unown/form_25"
+  },
+  "wormadam/base": {
+   "bytes": 38376,
+   "faces": {
+    "back": {
+     "bytes": 17504,
+     "canvas_top": 25,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 33,
+     "dropped": 0,
+     "frames": 113,
+     "loop_vblanks": 791,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 113,
+     "union": [
+      56,
+      63
+     ]
+    },
+    "front": {
+     "bytes": 20872,
+     "canvas_top": 26,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 33,
+     "dropped": 0,
+     "frames": 113,
+     "loop_vblanks": 791,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 113,
+     "union": [
+      55,
+      62
+     ]
+    }
+   },
+   "source": "res/pokemon/wormadam"
+  },
+  "wormadam/sandy": {
+   "bytes": 48820,
+   "faces": {
+    "back": {
+     "bytes": 16964,
+     "canvas_top": 26,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 33,
+     "dropped": 0,
+     "frames": 113,
+     "loop_vblanks": 791,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 113,
+     "union": [
+      51,
+      62
+     ]
+    },
+    "front": {
+     "bytes": 31856,
+     "canvas_top": 26,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 50,
+     "dropped": 0,
+     "frames": 167,
+     "loop_vblanks": 791,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 167,
+     "union": [
+      54,
+      62
+     ]
+    }
+   },
+   "source": "res/pokemon/wormadam/form_1"
+  },
+  "wormadam/trash": {
+   "bytes": 36008,
+   "faces": {
+    "back": {
+     "bytes": 16544,
+     "canvas_top": 25,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 33,
+     "dropped": 0,
+     "frames": 113,
+     "loop_vblanks": 791,
+     "scale": 1.75,
+     "shrink": 1,
+     "steps": 113,
+     "union": [
+      53,
+      63
+     ]
+    },
+    "front": {
+     "bytes": 19464,
+     "canvas_top": 26,
+     "cropped_cols": 0,
+     "cropped_rows": 0,
+     "distinct": 33,
+     "dropped": 0,
+     "frames": 113,
+     "loop_vblanks": 791,
+     "scale": 1.0,
+     "shrink": 1,
+     "steps": 113,
+     "union": [
+      57,
+      62
+     ]
+    }
+   },
+   "source": "res/pokemon/wormadam/form_2"
+  }
+ },
  "forretress": {
   "bytes": 64032,
   "colours": 13,

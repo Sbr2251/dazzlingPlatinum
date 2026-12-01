@@ -190,8 +190,9 @@ static void DrawCurtain(int alpha);
 static BOOL Gen5IsSubstituteDoll(const PokemonSprite *spr)
 {
     if (spr == NULL) return FALSE;
+    // Character 0 is Deoxys's back; the doll sits just before the shadows
     return (spr->template.narcID == NARC_INDEX_POKETOOL__POKEGRA__PL_OTHERPOKE
-        && spr->template.character == 0) ? TRUE : FALSE;
+        && (spr->template.character == SUBSTITUTE_BACK_NCGR || spr->template.character == SUBSTITUTE_FRONT_NCGR)) ? TRUE : FALSE;
 }
 
 static u8 sGen5Rgba[128 * 96 * 4];
