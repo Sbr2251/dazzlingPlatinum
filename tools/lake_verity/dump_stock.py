@@ -26,8 +26,8 @@ import nsbtx  # noqa: E402
 import png  # noqa: E402
 
 ROOT = os.path.join(HERE, "..", "..")
-MAPS = os.path.join(ROOT, "res", "field", "maps", "data")
-TEXSET = os.path.join(ROOT, "res", "field", "maps", "texture_sets", "map_texture_set_061.nsbtx")
+MAPS = os.path.join(ROOT, "res", "field", "mapmodels", "data")
+TEXSET = os.path.join(ROOT, "res", "field", "mapmodels", "texture_sets", "map_texture_set_061.nsbtx")
 AREA_DATA = os.path.join(ROOT, "res", "prebuilt", "fielddata", "areadata", "area_data.narc")
 AREA_BUILD = os.path.join(ROOT, "res", "prebuilt", "fielddata", "areadata", "area_build_model", "area_build.narc")
 BUILD_MODEL = os.path.join(ROOT, "res", "prebuilt", "fielddata", "build_model", "build_model.narc")

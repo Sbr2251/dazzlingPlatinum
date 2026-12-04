@@ -29,7 +29,7 @@ import struct
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-MAP_DATA = os.path.join(HERE, "..", "..", "res", "field", "maps", "data")
+MAP_DATA = os.path.join(HERE, "..", "..", "res", "field", "mapmodels", "data")
 CHUNKS = {537: (0, 0), 538: (1, 0), 539: (2, 0), 540: (0, 1), 541: (1, 1), 542: (2, 1)}
 W, H = 96, 64
 

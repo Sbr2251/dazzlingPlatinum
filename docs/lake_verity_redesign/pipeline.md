@@ -198,6 +198,7 @@ It shows about 15 x 11 tiles around the player. `blender_preview.py --views game
 | `build_graybox.py` | Writes the graybox map_data 537/538/540/541 (section 4). |
 | `build_art.py` | Assembles the art agent's `assets/` into map_data, set 61 and fldtanime (section 5). Dry run unless `--write`. |
 | `roundtrip.py` | All round-trip and consistency checks (section 7). |
+| `portal_ring.py` | The launchpad ring prop (`assets/portal_ring.mesh.json`) from the Forma model `forma/portal_ring.forma` ("The launchpad ring" below). `--check` compares with the checked-in asset. |
 | `stock_portal.py` | Lake Verity's own area for the stock Spear Pillar portal: area_build / areabm_texset entry 71 and area_data entry 0x4D; checks the map header. Dry run unless `--write`; `--preview DIR` decodes the placed prop and its textures for `blender_preview.py`. |
 
 Stock dumps and renders are in `~/Documents/Lake Verity Update/pipeline_checks/`:
@@ -236,7 +237,11 @@ python3 tools/lake_verity/collision.py
 # Lake Verity's own area (props list 71 with the stock portal, area 0x4D); idempotent
 python3 tools/lake_verity/stock_portal.py --write
 
-# final chunks: stock terrain + the art's castle island, castle and bridge, plus the stock portal prop in 538.
+# the launchpad ring prop from its Forma model (runs `npx -y forma-3d@0.4.5`; --obj FILE uses an existing export)
+python3 tools/lake_verity/portal_ring.py
+
+# final chunks: stock terrain + the art's castle island, castle, bridge and launchpad ring, plus the stock portal
+# prop in 538.
 # Dry run first; --write writes map_data 537/538/540/541, set 61 and fldtanime.narc.
 # --art-terrain uses the art's full chunk terrain instead (the older look, commit 488d1159d)
 python3 tools/lake_verity/build_art.py --preview /tmp/lv/art
@@ -435,6 +440,36 @@ what is in the game, no new textures).
   - Re-running rewrites the same entries; `build_interior.py` rewrites only 0x4C.
 - **Why not the shared list 58:** Sendoff Spring, Lake Verity Low Water and both Lake Valor maps would each load the 15 KB model, its animation and 12.8 KB more prop texture VRAM for a prop none of them places.
 
+### The launchpad ring
+
+A low stone ring inlaid in the terrace around the portal, modelled in [Forma](https://github.com/wrong-nebula/forma)
+(a headless CAD modeller with a pipe language) and merged into the chunks like the castle.
+
+- **Model:** `tools/lake_verity/forma/portal_ring.forma`, in tiles (Z up, +Y north, origin at the portal prop's
+  centre on the terrace floor):
+  - `band`: a stone annulus, radius 3.55 to 4.15, 1/16 tile tall (`pipe`, 32 segments);
+  - `glow`: a 0.2-tile groove strip on top of the band;
+  - `pearls`: 8 hexagonal studs (radial array, r 3.85).
+- **Conversion:** `portal_ring.py` exports the model as OBJ through the pinned Forma release, then:
+  - places it at the portal prop's centre (32.5, 27.375), h 4;
+  - drops undersides and north-facing walls (and all of the glow but its top);
+  - fans the hexagon caps into quads;
+  - gives tops planar UVs at the paving's 16 texels per tile, walls UVs along the arc, and the glow the centre
+    line of lv_glow's blob across the groove;
+  - bakes vertex colours from the nearest terrace paving vertex of `castle.mesh.json`, shaded by sun angle (SW,
+    above) and tinted per part, snapped to 5-5-5.
+- **Materials:** `lv_stone` (band), `lv_pearl` (lv_stone, pink tint), `lv_ring_glow` (lv_glow, a3i5, violet,
+  `cull none`, polygon ID 4, distinct from the castle's glow 1, flame 2 and foam 3). No new textures, so set 61
+  and fldtanime are unchanged.
+- **Size:** 142 polygons (68 band, 32 glow, 42 pearls), split by face centroid: chunk 537 791 -> 850,
+  chunk 538 839 -> 922 (soft cap 1000). The zoomed-in camera's worst frame goes from 779 to 910 polygons (of 1800).
+- **Gameplay:** visual only. The ring's outer edge is just outside the portal footprint (`PORTAL_TILES`, x 29..35),
+  under the tiles the player stands on to use the portal. It is 1/16 tile tall, so the BDHC and permissions stay
+  as they were, and it stays when `FLAG_LAKE_VERITY_PORTAL_HIDDEN` hides the portal (the spot of the Arc 3 Palkia
+  scene).
+- **Why Forma:** the ring is hard-surface geometry (annuli, radial arrays), which a Forma script describes in three
+  lines, and its watertight output with semantic face tags (top, side, bore, bottom) makes the face culling simple.
+
 ## 6. A new texture set and area data entry
 
 Lake Verity already has its own area data entry, 0x4D (section 5, "The portal"), but it still uses the shared set 61. Appending to set 61 works without touching anything else, and set 61 is still below the largest stock set. A separate texture set is only needed if either of these happens:
@@ -472,6 +507,14 @@ fldtanime is keyed by texture name, not by set, so the animations work with eith
 In the mesh.json round trip, our strips send 3 to 4% more vertices than Nintendo's (chunk 541: 3394 vs 3314 vertices, 44548 vs 43704 B).
 
 ## 8. Known gaps and open problems
+
+- **Post-pret paths (2026-12):** pret moved `res/field/maps/{data,texture_sets}` to `res/field/mapmodels/` and
+  the map matrices into `res/field/maps/groups.json`, and replaced the area NARCs (`area_data.narc`,
+  `area_build.narc`, `areabm_texset.narc`, `build_model.narc`) with `res/field/area_data/*.json` and
+  `res/field/props/`. `assemble.py`, `build_art.py` (except `--new-set`), `layout.py`, `roundtrip.py` and
+  `collision.py` use the new paths, and `build_art.py --write` reproduces the checked-in files byte for byte.
+  `stock_portal.py`, `build_interior.py`, `dump_stock.py` (its props) and `build_art.py --new-set` still read or
+  write the old NARCs and fail until they are ported.
 
 - **Lighting vs PLAN.md:**
   - The art's coloured materials are unlit (baked), so they won't follow the area light or darken at night. Stock map materials are lit.

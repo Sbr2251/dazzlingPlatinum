@@ -45,7 +45,8 @@ stock_portal.py (area 62 is shared with Sendoff Spring and Lake Valor, which do 
 Lighting: materials whose meshes carry "colors" and do not set polygon_attr.lights are built unlit (lights 0),
 so the baked vertex colours are what the DS draws (stock map materials are lit and have no colours).
 The stock l_lake prop (animated water plane) is dropped when the result uses an "lv_water" texture (only
-possible with --art-terrain), unless --keep-lake is given. fldtanime always starts from the stock archive.
+possible with --art-terrain), unless --keep-lake is given. fldtanime starts from the checked-in archive (other
+maps' entries are kept); only Lake Verity's own lv_* entries are replaced or removed.
 """
 import json
 import os
@@ -66,7 +67,7 @@ import png  # noqa: E402
 
 FLDTANIME = os.path.join(assemble.ROOT, "res", "prebuilt", "data", "fldtanime.narc")
 AREA_DATA = os.path.join(assemble.ROOT, "res", "prebuilt", "fielddata", "areadata", "area_data.narc")
-TEXSETS = os.path.join(assemble.ROOT, "res", "field", "maps", "texture_sets")
+TEXSETS = os.path.join(assemble.ROOT, "res", "field", "mapmodels", "texture_sets")
 NEW_SET = 76                 # first free map texture set (074 Coronet lava, 075 castle interior)
 LV_AREA = 0x4D               # Lake Verity's own area data entry (stock_portal.py): props list 71, set 61, light 0
 # the stock Distortion World portal (Spear Pillar, map_data_379: model 581 at local (248, 56, 150), i.e. the centre
@@ -175,14 +176,21 @@ def frame_btx(name, frames, meta):
 
 def update_fldtanime(anims, metas, write):
     import narc
-    import tempfile
-    with tempfile.NamedTemporaryFile(suffix=".narc") as tmp:     # start from stock: dropped entries disappear
-        tmp.write(assemble.stock_file("res/prebuilt/data/fldtanime.narc"))
-        tmp.flush()
-        header, btnf, files = narc.read_files(tmp.name)
+    # Start from the checked-in archive, not stock: other maps append their own entries after Lake Verity's
+    # (Solaceon's sol_candle), and rebuilding from stock would drop them. Lake Verity's own entries (lv_*) that the
+    # art no longer animates are removed, so dropped animations still disappear. fldtanime matches entries by
+    # texture name, so removing one and shifting the later members is safe.
+    header, btnf, files = narc.read_files(FLDTANIME)
     table = bytearray(files[0])
     count = int.from_bytes(table[:4], "little")
     names = [bytes(table[4 + i * ANIME_ENTRY:20 + i * ANIME_ENTRY]).rstrip(b"\0") for i in range(count)]
+    for idx in reversed(range(count)):
+        if names[idx].startswith(b"lv_") and names[idx].decode() not in anims:
+            del table[4 + idx * ANIME_ENTRY:4 + (idx + 1) * ANIME_ENTRY]
+            del names[idx]
+            del files[idx + 1]
+            count -= 1
+    table[:4] = count.to_bytes(4, "little")
     report = []
     for name, (frames, ticks) in sorted(anims.items()):
         assert len(frames) < 18, f"{name}: at most 17 frames"

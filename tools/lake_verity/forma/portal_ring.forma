@@ -1,0 +1,4 @@
+# Lake Verity launchpad ring. Units: 1 = one map tile; Z up, +Y north. Origin = portal prop centre, terrace floor.
+band = pipe(4.15, 3.55, 0.0625, segs=32, z0=0) | mat("lv_stone")
+glow = pipe(3.95, 3.75, 0.004, segs=32, z0=0.0625) | mat("lv_glow")
+pearls = cyl(0.18, 0.12, segs=6, z0=0) | radial(8, r=3.85) | mat("lv_pearl")

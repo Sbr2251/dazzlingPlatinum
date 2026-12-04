@@ -26,10 +26,10 @@ import nsbmd  # noqa: E402
 import nsbtx  # noqa: E402
 
 ROOT = os.path.join(HERE, "..", "..")
-MAPS = os.path.join(ROOT, "res", "field", "maps", "data")
-MATRICES = os.path.join(ROOT, "res", "field", "maps", "matrices")
+MAPS = os.path.join(ROOT, "res", "field", "mapmodels", "data")
+GROUPS = os.path.join(ROOT, "res", "field", "maps", "groups.json")   # map matrices, indexed by matrix ID
 TEXSET_ID = 61
-TEXSET = os.path.join(ROOT, "res", "field", "maps", "texture_sets", f"map_texture_set_{TEXSET_ID:03d}.nsbtx")
+TEXSET = os.path.join(ROOT, "res", "field", "mapmodels", "texture_sets", f"map_texture_set_{TEXSET_ID:03d}.nsbtx")
 CHUNKS = (537, 538, 540, 541)
 AREA62_MATRICES = (60, 101, 102, 104, 105)     # map headers using area 62 (Sendoff Spring, Verity, Valor)
 STOCK_KINDS = ("forest", "water", "grass", "ground", "exit")
@@ -75,8 +75,9 @@ def area_texture_pairs():
     """{texture: palette} from every stock map model of the area-62 matrices (so set-61 textures that Lake Verity itself
     does not use still get their stock palette)."""
     chunks = set()
+    groups = json.load(open(GROUPS))
     for mid in AREA62_MATRICES:
-        m = json.load(open(os.path.join(MATRICES, f"map_matrix_{mid:03d}.json")))
+        m = groups[mid]
         for row in m["maps"]:
             for name in row:
                 if name.startswith("MAP_") and name[4:].isdigit():

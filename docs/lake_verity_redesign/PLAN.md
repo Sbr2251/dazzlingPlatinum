@@ -31,7 +31,8 @@ Push past stock Gen 4 toward Gen 5 / Pokemon Iridium quality (see `ArtRef_Iridiu
 - Real 3D silhouettes: round towers with conical roofs, crenellations, arched door frames, banners, torches /
   candles on pillars, iron chains on the drawbridge, lily pads and reeds at the island edge, a glowing
   launchpad ring and a swirling portal. (Superseded: the portal is now the stock Spear Pillar Distortion World
-  portal, map prop 581, and there is no ring; see pipeline.md section 5, "The portal".)
+  portal, map prop 581; see pipeline.md section 5, "The portal". The ring came back as a low inlaid stone ring
+  around it, modelled in Forma: `assets/portal_ring.mesh.json`, see pipeline.md "The launchpad ring".)
 - Baked lighting in vertex colours (map materials have lighting off): ambient occlusion in corners and under
   eaves, soft contact shadows, warm torch glow, water edge highlights.
 - Animated textures where the engine supports them: water (fldtanime `*_sea` pattern), portal swirl, torch flame.

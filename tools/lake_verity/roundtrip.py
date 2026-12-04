@@ -36,8 +36,8 @@ import nsbmd  # noqa: E402
 import nsbtx  # noqa: E402
 
 ROOT = os.path.join(HERE, "..", "..")
-MAPS = os.path.join(ROOT, "res", "field", "maps", "data")
-TEXSETS = os.path.join(ROOT, "res", "field", "maps", "texture_sets")
+MAPS = os.path.join(ROOT, "res", "field", "mapmodels", "data")
+TEXSETS = os.path.join(ROOT, "res", "field", "mapmodels", "texture_sets")
 CHUNKS = (537, 538, 540, 541)
 failures = []
 
