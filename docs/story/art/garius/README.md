@@ -21,7 +21,9 @@ green scarf), Darren (red beret, navy/white), Cyrus (blue spikes, grey), Eclipse
 - **Signature:** his late father Elias's tan leather field satchel, across the chest from his right
   shoulder, the bag on his left hip: the strap crosses the tee from the front and the back, and the bag
   is in full view side-on.
-- Slate trousers, brown shoes.
+- Slate trousers, cream-grey sneakers.
+- Proportions match the stock boys (School Kid M, Ace Trainer M): head at most 17 px wide with the ears
+  showing and an 11 px chin; one clustered highlight on the hair, a toothed dark band at the nape.
 
 ## How it is made
 

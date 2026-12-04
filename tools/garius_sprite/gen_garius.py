@@ -19,7 +19,8 @@ Design:
 - Signature: his late father Elias's tan leather field satchel, worn across the chest from his right
   shoulder, the bag on his left hip. Seen side-on (facing left shows his left side) the bag is in full
   view; from the front and back the strap crosses the body.
-- Slate trousers, brown shoes; warm skin, dark eyes with a highlight.
+- Slate trousers, cream-grey sneakers (kept off the bag's browns so bag and feet never merge); warm skin,
+  dark eyes with a highlight.
 
 How it is built: the stock Ace Trainer (male) walker supplies the slim teen body and the walk cycle
 (leg poses and the 1 px bob of the step frames). Its colours are remapped onto Garius's palette, the
@@ -58,9 +59,9 @@ def bgr555(c):
 PALETTE = [bgr555(c) for c in [
     (255, 0, 255),    # 0  transparent
     (24, 16, 24),     # 1  K outline
-    (52, 34, 34),     # 2  H hair dark
-    (108, 68, 50),    # 3  h hair mid
-    (170, 112, 74),   # 4  x hair light (sheen)
+    (88, 50, 44),     # 2  H hair dark
+    (144, 86, 60),    # 3  h hair mid
+    (200, 136, 92),   # 4  x hair light (sheen)
     (166, 100, 84),   # 5  s skin shadow
     (224, 158, 124),  # 6  n skin mid
     (255, 214, 182),  # 7  a skin light
@@ -81,68 +82,70 @@ LEGEND = {"K": 1, "H": 2, "h": 3, "x": 4, "s": 5, "n": 6, "a": 7, "J": 8, "j": 9
 # D shirt mauve, E shirt peach. Only rows from the cut down survive, i.e. the body.
 TORSO_MAP = {4: 1, 5: 1, 6: 7, 8: 6, 9: 5, 11: 8, 12: 9, 13: 12, 14: 11, 3: 14, 1: 8, 2: 9, 7: 12, 10: 11}
 TORSO_MAP_UP = {**TORSO_MAP, 13: 9, 14: 10}
-LEGS_MAP = {11: 15, 13: 15, 14: 15, 12: 15, 3: 14, 4: 1, 1: 15}
+LEGS_MAP = {11: 15, 13: 15, 14: 15, 12: 15, 3: 12, 4: 1, 1: 15}
 LEG_ROW = 27  # stand-frame row where the legs start (the stock jacket hem ends at row 26)
 CUT = 21      # stand-frame rows above this are the stock head; cleared and redrawn
 
 # ---- heads (x, y of the grid's top-left on the stand frame; the bob is added per frame) ----
-# Stock Platinum hair conventions kept: the top edge is outlined in the darkest hair shade (H) rather than
+# Proportions follow the stock boys (School Kid M, Ace Trainer M): the hair narrows to a crown, is at most 17 px
+# wide, the ears show at the temples and the jaw tapers to an 11 px chin at row 20. From the front the fringe
+# hides his left eye completely. Stock Platinum hair conventions kept: the top edge is outlined in the darkest hair shade (H) rather than
 # black, locks are light (x) strand lines on the crown, and the lower half of the hair mass is shaded dark
 # for volume; black (K) only down the sides and under the jaw. Eyes sit where every stock walker's do:
 # x 12-13 and 17-18, rows 17-18.
 
-HEAD_DOWN = (6, 6, """
-|......HHHhhxhHHH.....|
-|....HHhhxxxhhhhhHH...|
-|...HhhxxhhhhHhhhhhH..|
-|..KhxxhhhhHhhhhxxhhK.|
-|..KhxhhhhHhhhhxxhhhhK|
-|.KhhhhhhHhhhhxhhhhhhK|
-|.KhhhhhHhhhhhhhhhhhHK|
-|.KHhhhHhhhhhHhhhhhhHK|
-|.KHHhHHhhhhHhhhhhhHHK|
-|.KHHHaaHHhhHhhhhhHHHK|
-|.KHHaaaaHHHhhhHhhHHHK|
-|.KHnaaKKaaaHHHhHhHHK.|
-|.KHnaaKwaaaaaKwHHnHK.|
-|..KsnaaaaasaaannnsK..|
-|...KKssnnaannssKKK...|
+HEAD_DOWN = (7, 6, """
+|..........HH.....|
+|.....HHHHHhhH....|
+|...HHhhhhhhhhHH..|
+|..HhhxxxxhhhhhhH.|
+|.KhxxxxhhhhhhhhhK|
+|.KhxxhhhhhhhhhhhK|
+|KhhhhhhhhhhhhhhhK|
+|KhhhhhhhhHhhhHhhK|
+|KHhhhhhhhhHhhhHHK|
+|KHHaaHHhhhhHHhHHK|
+|KnHHaaaaaHHhhhHnK|
+|KsHaaKKaaaHHhhhsK|
+|.KsaaKwaaaaHHhhK.|
+|..KsnaaaaaanHHK..|
+|...KKsnnnnnsKK...|
 """)
 
-HEAD_UP = (6, 6, """
-|.....HHHhxhhHH.......|
-|...HHhhhhxxhhhHH.....|
-|..HhhhhxxhhxhhhhH....|
-|..KhhxxhhhhhxhhhhK...|
-|.KhhxhhhHhhhhxhhhhK..|
-|.KhhhhhHhhhhhhhhhhhK.|
-|.KhhhhHhhhhhhhHhhhhHK|
-|.KHhhHhhhhhhhhhHhhhHK|
-|.KHHhhhhhhhhhhhhHhHHK|
-|.KHHHhhhhhhhhhhhhHHHK|
-|.KHHHHHhhhhhhhhHHHHHK|
-|..KHHHHHHhhhhHHHHHHK.|
-|..KHHHHHHHHHHHHHHHHK.|
-|...KHHKHHHHHHHKHHHK..|
-|....KK.KHHKKHHK.KK...|
+HEAD_UP = (7, 6, """
+|......HH.........|
+|....HHhhHHHHH....|
+|..HHhhhhhhhhhHH..|
+|.HhhxxxxhhhhhhhH.|
+|.KhxxxxxhhhhhhhhK|
+|KhhxxxhhhhhhhhhhK|
+|KhhhxhhhhhhhhhhhK|
+|KhhhhhhhhhhhhhhhK|
+|KhhhhhhhhhhhhhhhK|
+|KHhhhhhHhhhhhHhHK|
+|KnHhHhHHhHhhHHHnK|
+|KsHHHhHHHHhHHHHsK|
+|.KHHHhhhhhHHHHHK.|
+|..KHHHHHHHHHHHK..|
+|...KHKKHHKKHKK...|
 """)
 
 HEAD_LEFT = (8, 6, """
-|......HHhhxhHHH...|
-|....HHhhxxhhhhhH..|
-|...HhxxhhhhhhhhhK.|
-|..KhxhhhhhhhhhhhHK|
-|.KhhhhhhhhhhhhhHHK|
-|.KhhhhhhhhhhhhhHHK|
-|KhhxxhhhhhhhhhHHHK|
-|KhhhhxhhhhhhhHHHHK|
-|KHhhhhHhhhhhHHHHHK|
-|.KHhhaHHhhhHHHHHK.|
-|..KHaaaHHhhHHHHHK.|
-|..KaaKKaHHnHHHHK..|
-|.KaaaKwaaasHHHHK..|
-|..KaaaaaannHHHK...|
-|...KKsnnnsKKKK....|
+|......HHH.......|
+|....HHhhhHHH....|
+|...HhhxhhhhhHH..|
+|..HhxxhhhhhhhhH.|
+|.KhxxhhhhhhhhhhK|
+|KhhxhhhhhhhhhhhK|
+|KhhhhhhhhhhhhhhK|
+|KhhhhhHhhhhhhhHK|
+|KHhhhhhHhhhhhHHK|
+|.KHhhaHHhhhhHHHK|
+|..KHaaaHHhhnHHHK|
+|..KaaKKaHhnsHHK.|
+|.KaaaKwaaasHHHK.|
+|..KaaaaaannHHK..|
+|...KKsnnnsKKK...|
 """)
 
 # ---- body overlays: (x, y, grid) on the stand frame; all follow the torso bob ----
@@ -157,11 +160,11 @@ OVERLAYS = {
         # (screen left) to his left hip; drawn over the stock shirt, whose boundary pixels read as noise
         (11, 21, """
 |.KrnnnrK.|
-|jrtwwwwrj|
-|KcbtwwwcK|
-|KcwbttwcK|
-|cwwwwbttJ|
-|KJcccccbt|
+|jrbwwwwrj|
+|Kcwbwwwcj|
+|Kcwwbbwcj|
+|Kcwwwwbcj|
+|KJcccccbK|
 """),
     ],
     UP: [
@@ -173,12 +176,12 @@ OVERLAYS = {
 |.KJJJJK.|
 """),
         (9, 22, """
-|..........tb|
-|........tb..|
-|......tb....|
-|.KKKtb......|
-|.Kttb.......|
-|.Kbbb.......|
+|..........tt|
+|........tt..|
+|......tt....|
+|KKKKtt......|
+|KtttK.......|
+|KbbbK.......|
 """),
     ],
     LEFT: [
