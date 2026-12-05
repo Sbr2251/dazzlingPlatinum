@@ -851,7 +851,10 @@ def run_scenario(path, game_path, record=False, timeout=600, work_root=None, moc
                 elif "inspect" in step:
                     ins = step["inspect"]
                     what = ins if isinstance(ins, str) else ins["what"]
-                    reply = client.cmd({"cmd": "inspect", "what": what})
+                    req = {"cmd": "inspect", "what": what}
+                    if isinstance(ins, dict):  # extra target arguments, e.g. route_dex "map"
+                        req.update({k: v for k, v in ins.items() if k not in ("what", "assert", "expect_present", "expect_absent")})
+                    reply = client.cmd(req)
                     data = reply.get("data") if isinstance(reply, dict) else {}
                     ins_assert = step.get("assert") if isinstance(ins, str) else ins.get("assert")
                     if ins_assert:
@@ -1004,6 +1007,14 @@ def run_scenario(path, game_path, record=False, timeout=600, work_root=None, moc
                     client.cmd({"cmd": "import_save", "path": os.path.abspath(resolve(start_save))})
                 elif "import_save" in step:
                     client.cmd({"cmd": "import_save", "path": os.path.abspath(resolve(step["import_save"]))})
+                elif "save" in step:
+                    # In-game save from the field (headless "save": position, objects, whole save)
+                    reply = client.cmd({"cmd": "save"})
+                    if not (isinstance(reply, dict) and reply.get("ok")):
+                        raise ScenarioFailure(idx, step, f"save failed: {reply}", client.last_state, client.last_screenshot)
+                elif "restart" in step:
+                    # Restart the game on its own save.bin (import_save of the scenario's save path)
+                    client.cmd({"cmd": "import_save", "path": client.save_path})
                 else:
                     raise ScenarioFailure(idx, step, f"unknown step: {step}", client.last_state, client.last_screenshot)
             except ScenarioFailure:

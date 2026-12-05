@@ -20,6 +20,7 @@
 #include "port/debug_field.h"
 #include "port/headless_game.h"
 #include "port/headless_inspect_gen5.h"
+#include "route_dex.h"
 #include "savedata.h"
 #include "script_manager.h"
 #include "string_gf.h"
@@ -318,6 +319,38 @@ static void InspectWeather(InspectOut *out, FieldSystem *field)
         systemActive ? "true" : "false", particleSystems, particleSystems == 0 ? 0 : -1);
 }
 
+// Route Dex card of the current map (or of "map": "MAP_HEADER_..."), plus the visited count
+static void InspectRouteDex(InspectOut *out, FieldSystem *field, const char *line)
+{
+    static const char *states[] = { "DARK", "HOLLOW", "FILLED" };
+    static const char *times[] = { "ANY", "DAY", "NIGHT" };
+    char mapName[64];
+    RouteDexCard card;
+    SaveData *save = field && field->saveData ? field->saveData : SaveData_Ptr();
+    int header = field && field->location ? field->location->mapHeaderID : -1;
+    if (GetString(line, "map", mapName, sizeof(mapName))) {
+        const HeadlessName *n = Headless_Lookup(kHeadlessMapHeaders, kHeadlessMapHeadersCount, mapName);
+        header = n ? n->id : -1;
+    }
+    if (save == NULL || header < 0) {
+        Put(out, "null");
+        return;
+    }
+    BOOL hasCard = RouteDex_FillCard(save, (u16)header, &card);
+    const char *name = Headless_NameOf(kHeadlessMapHeaders, kHeadlessMapHeadersCount, header);
+    Put(out, "{\"map\":%d,\"map_name\":\"%s\",\"has_card\":%s,\"route_index\":%d,\"num_routes\":%d,"
+        "\"visited_count\":%d,\"visited\":%s,\"should_show_on_entry\":%s,\"num_tiles\":%d,\"num_filled\":%d,\"tiles\":[",
+        header, name ? name : "", hasCard ? "true" : "false", RouteDex_RouteIndex((u16)header), RouteDex_NumRoutes(),
+        RouteDex_NumVisited(save), card.visited ? "true" : "false",
+        RouteDex_ShouldShowOnEntry(save, (u16)header) ? "true" : "false", card.numTiles, card.numFilled);
+    for (int i = 0; i < card.numTiles; i++) {
+        const char *sp = Headless_NameOf(kHeadlessSpecies, kHeadlessSpeciesCount, card.tiles[i].species);
+        Put(out, "%s{\"species\":%d,\"name\":\"%s\",\"state\":\"%s\",\"time\":\"%s\"}", i ? "," : "",
+            card.tiles[i].species, sp ? sp : "", states[card.tiles[i].state % 3], times[card.tiles[i].timeMark % 3]);
+    }
+    Put(out, "]}");
+}
+
 int HeadlessInspect_Handle(const char *line, char *reply, size_t cap)
 {
     char what[32];
@@ -335,6 +368,7 @@ int HeadlessInspect_Handle(const char *line, char *reply, size_t cap)
     else if (!strcmp(what, "ui")) InspectUI(&out, field);
     else if (!strcmp(what, "weather")) InspectWeather(&out, field);
     else if (!strcmp(what, "camera")) InspectCamera(&out, field);
+    else if (!strcmp(what, "route_dex")) InspectRouteDex(&out, field, line);
     else if (!strcmp(what, "gen5")) out.len += HeadlessInspectGen5_Write(out.buf + out.len, out.cap - out.len);
     else if (!strcmp(what, "gen5oam")) out.len += HeadlessInspectGen5_WriteOam(out.buf + out.len, out.cap - out.len);
     else {
