@@ -5,12 +5,15 @@
 // from res/field/maps/*/encounters.json (the species rules and the browse order are documented
 // there). static_checks.py flags the header when it is stale.
 //
-// Save storage. The progress does NOT live in a new SaveTableEntry: the normal block is 13 flash
-// sectors and the box block 19, together all SAVE_PAGE_MAX (32) sectors of a save half, with only
-// 212 bytes left in the normal block's last sector, and any growth of the normal block moves its
-// footer, so every existing save (and every save exported to an emulator or a cartridge) would
-// fail SaveBlockFooter_Validate. Like the rest of the hack (the Pokedex keeps species 505+ in
-// spare bits, story state in spare vars/flags) the vanilla layout is left untouched. The block
+// Save storage. The progress does NOT live in a new SaveTableEntry. The normal block (0xCF2C
+// bytes, 13 sectors' worth) and the box block (0x121E4, 19) fill all SAVE_PAGE_MAX (32) sectors of
+// a save half: SaveBlockInfo_Init asserts totalSectors <= 32, so the normal block can grow by at
+// most 212 bytes, and the progress needs far more. Worse, the box block is stored right after the
+// normal block (flash offset = body offset 0xCF2C, not sector aligned) and each block's footer
+// sits at its end, so any growth moves the normal footer and the whole box block: every existing
+// save, and every save exported to an emulator or a cartridge, would fail SaveBlockFooter_Validate
+// and load as "no save". Like the rest of the hack (the Pokedex keeps species 505+ in spare bits,
+// story state in spare vars/flags) the vanilla layout is left untouched. The block
 // lives in a page of the 512 KB flash that nothing uses: the extra-save area holds the Hall of
 // Fame (pages 32-34), the Battle Hall records (35) and the battle videos (36-43), mirrored at
 // +64 (96-107); pages 44-63 / 108-127 are free. Route Dex uses page 63 with a copy in page 127,
