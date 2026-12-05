@@ -1,0 +1,259 @@
+{
+    "base_stats": {
+        "hp": 67,
+        "attack": 82,
+        "defense": 62,
+        "speed": 43,
+        "special_attack": 46,
+        "special_defense": 48
+    },
+    "types": [
+        "TYPE_FIGHTING",
+        "TYPE_FIGHTING"
+    ],
+    "catch_rate": 220,
+    "base_exp_reward": 70,
+    "ev_yields": {
+        "hp": 0,
+        "attack": 1,
+        "defense": 0,
+        "speed": 0,
+        "special_attack": 0,
+        "special_defense": 0
+    },
+    "held_items": {
+        "common": "ITEM_NONE",
+        "rare": "ITEM_MENTAL_HERB"
+    },
+    "gender_ratio": "GENDER_RATIO_FEMALE_50",
+    "hatch_cycles": 25,
+    "base_friendship": 70,
+    "exp_rate": "EXP_RATE_MEDIUM_FAST",
+    "egg_groups": [
+        "EGG_GROUP_FIELD",
+        "EGG_GROUP_HUMAN_LIKE"
+    ],
+    "abilities": [
+        "ABILITY_IRON_FIST",
+        "ABILITY_MOLD_BREAKER"
+    ],
+    "safari_flee_rate": 0,
+    "body_color": "MON_COLOR_WHITE",
+    "flip_sprite": false,
+    "icon_palette": 1,
+    "learnset": {
+        "by_level": [
+            [
+                1,
+                "MOVE_TACKLE"
+            ],
+            [
+                1,
+                "MOVE_LEER"
+            ],
+            [
+                7,
+                "MOVE_ARM_THRUST"
+            ],
+            [
+                10,
+                "MOVE_HOWL"
+            ],
+            [
+                12,
+                "MOVE_KARATE_CHOP"
+            ],
+            [
+                15,
+                "MOVE_COMET_PUNCH"
+            ],
+            [
+                20,
+                "MOVE_SLASH"
+            ],
+            [
+                25,
+                "MOVE_VITAL_THROW"
+            ],
+            [
+                33,
+                "MOVE_BODY_SLAM"
+            ],
+            [
+                39,
+                "MOVE_CRUNCH"
+            ],
+            [
+                42,
+                "MOVE_WORRY_SEED"
+            ],
+            [
+                45,
+                "MOVE_MEMENTO"
+            ],
+            [
+                48,
+                "MOVE_SKY_UPPERCUT"
+            ]
+        ],
+        "by_tm": [
+            "TM01",
+            "TM05",
+            "TM06",
+            "TM08",
+            "TM10",
+            "TM11",
+            "TM12",
+            "TM17",
+            "TM18",
+            "TM21",
+            "TM27",
+            "TM28",
+            "TM31",
+            "TM32",
+            "TM36",
+            "TM39",
+            "TM40",
+            "TM41",
+            "TM42",
+            "TM43",
+            "TM44",
+            "TM45",
+            "TM49",
+            "TM54",
+            "TM56",
+            "TM58",
+            "TM60",
+            "TM65",
+            "TM66",
+            "TM71",
+            "TM75",
+            "TM78",
+            "TM79",
+            "TM80",
+            "TM82",
+            "TM83",
+            "TM86",
+            "TM87",
+            "TM90",
+            "HM01",
+            "HM03",
+            "HM04",
+            "HM06"
+        ],
+        "by_tutor": [
+            "MOVE_THUNDER_PUNCH",
+            "MOVE_FIRE_PUNCH",
+            "MOVE_SUPERPOWER",
+            "MOVE_ICE_PUNCH",
+            "MOVE_IRON_HEAD",
+            "MOVE_SNORE",
+            "MOVE_SPITE",
+            "MOVE_HELPING_HAND",
+            "MOVE_ENDEAVOR",
+            "MOVE_ZEN_HEADBUTT",
+            "MOVE_GUNK_SHOT",
+            "MOVE_KNOCK_OFF",
+            "MOVE_UPROAR"
+        ],
+        "egg_moves": [
+            "MOVE_ME_FIRST",
+            "MOVE_KARATE_CHOP",
+            "MOVE_DETECT"
+        ]
+    },
+    "evolutions": [
+        [
+            "EVO_LEVEL",
+            32,
+            "SPECIES_PANGORO"
+        ]
+    ],
+    "offspring": "SPECIES_PANCHAM",
+    "footprint": {
+        "has": true,
+        "size": "FOOTPRINT_MEDIUM",
+        "type": "FOOTPRINT_TYPE_CUTE"
+    },
+    "pokedex_data": {
+        "height_meters": 0.6,
+        "weight_kilograms": 8.0,
+        "body_shape": "SHAPE_BIPEDAL_TAILED",
+        "trainer_scale_f": 272,
+        "pokemon_scale_f": 350,
+        "trainer_scale_m": 256,
+        "pokemon_scale_m": 350,
+        "trainer_pos_f": 8,
+        "pokemon_pos_f": 23,
+        "trainer_pos_m": 9,
+        "pokemon_pos_m": 23,
+        "en": {
+            "name": "PANCHAM",
+            "category": "Playful Pokémon",
+            "entry_text": [
+                "It does its level best to glare and\n",
+                "pull a scary face, but it can't help\n",
+                "grinning if anyone pats its head."
+            ]
+        },
+        "fr": {
+            "name": "PANDESPIÈGLE",
+            "category": "Pokémon Garnement",
+            "entry_text": [
+                "Il fait de son mieux pour avoir un\n",
+                "air patibulaire, mais il sourit\n",
+                "béatement dès qu'on lui caresse la\n",
+                "tête."
+            ]
+        },
+        "de": {
+            "name": "PAM-PAM",
+            "category": "Verspielt-Pokémon",
+            "entry_text": [
+                "Es starrt den Gegner finster an,\n",
+                "um nicht unterschätzt zu werden,\n",
+                "hat aber nur wenig Erfolg damit.\n",
+                "Das Kauen auf einem Blatt ist sein\n",
+                "Markenzeichen."
+            ]
+        },
+        "it": {
+            "name": "PANCHAM",
+            "category": "Pokémon Briccone",
+            "entry_text": [
+                "Fa di tutto per farsi prendere sul\n",
+                "serio dai nemici, ma il suo sguardo\n",
+                "di sfida non è molto efficace. Ha il\n",
+                "vizio di masticare una foglia."
+            ]
+        },
+        "es": {
+            "name": "PANCHAM",
+            "category": "Pokémon Juguetón",
+            "entry_text": [
+                "Se esfuerza mucho para que el\n",
+                "enemigo no lo menosprecie, pero su\n",
+                "mirada no intimida demasiado. Se\n",
+                "caracteriza por mascar siempre una\n",
+                "hoja."
+            ]
+        },
+        "jp": {
+            "name": "ヤンチャム",
+            "category": "やんちゃポケモン",
+            "entry_text": [
+                "てきに　なめられないよう\n",
+                "がんばって　にらみつけるが\n",
+                "こうかは　うすい。　くわえた\n",
+                "はっぱが　トレ－ドマ－ク。"
+            ]
+        }
+    },
+    "catching_show": {
+        "pal_park_land_area": "PAL_PARK_AREA_LAND_NORTH_WEST",
+        "pal_park_water_area": "PAL_PARK_AREA_WATER_NONE",
+        "catching_points": 50,
+        "rarity": 30,
+        "unused": 1285
+    }
+}

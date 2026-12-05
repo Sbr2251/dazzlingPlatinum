@@ -15,3 +15,10 @@ otherpoke_index += {
 }
 
 pokefoot_files += files('footprint.png')
+
+otherpoke_index += {
+    '496': files('forms/mega_z/back.png'),
+    '497': files('forms/mega_z/front.png'),
+    '498': files('forms/mega_z/normal.pal'),
+    '499': files('forms/mega_z/shiny.pal'),
+}

@@ -1,0 +1,236 @@
+{
+    "base_stats": {
+        "hp": 95,
+        "attack": 65,
+        "defense": 65,
+        "speed": 60,
+        "special_attack": 110,
+        "special_defense": 130
+    },
+    "types": [
+        "TYPE_FAIRY",
+        "TYPE_FAIRY"
+    ],
+    "catch_rate": 45,
+    "base_exp_reward": 184,
+    "ev_yields": {
+        "hp": 0,
+        "attack": 0,
+        "defense": 0,
+        "speed": 0,
+        "special_attack": 0,
+        "special_defense": 2
+    },
+    "held_items": {
+        "common": "ITEM_NONE",
+        "rare": "ITEM_NONE"
+    },
+    "gender_ratio": "GENDER_RATIO_FEMALE_12_5",
+    "hatch_cycles": 35,
+    "base_friendship": 70,
+    "exp_rate": "EXP_RATE_MEDIUM_FAST",
+    "egg_groups": [
+        "EGG_GROUP_FIELD",
+        "EGG_GROUP_FIELD"
+    ],
+    "abilities": [
+        "ABILITY_CUTE_CHARM",
+        "ABILITY_PIXILATE"
+    ],
+    "safari_flee_rate": 0,
+    "body_color": "MON_COLOR_PINK",
+    "flip_sprite": false,
+    "icon_palette": 0,
+    "learnset": {
+        "by_level": [
+            [
+                1,
+                "MOVE_TACKLE"
+            ],
+            [
+                1,
+                "MOVE_TAIL_WHIP"
+            ],
+            [
+                1,
+                "MOVE_HELPING_HAND"
+            ],
+            [
+                1,
+                "MOVE_DISARMING_VOICE"
+            ],
+            [
+                5,
+                "MOVE_SAND_ATTACK"
+            ],
+            [
+                9,
+                "MOVE_FAIRY_WIND"
+            ],
+            [
+                13,
+                "MOVE_QUICK_ATTACK"
+            ],
+            [
+                17,
+                "MOVE_SWIFT"
+            ],
+            [
+                20,
+                "MOVE_DRAINING_KISS"
+            ],
+            [
+                25,
+                "MOVE_SKILL_SWAP"
+            ],
+            [
+                29,
+                "MOVE_MIST"
+            ],
+            [
+                33,
+                "MOVE_LIGHT_SCREEN"
+            ],
+            [
+                37,
+                "MOVE_MOONBLAST"
+            ],
+            [
+                41,
+                "MOVE_LAST_RESORT"
+            ],
+            [
+                45,
+                "MOVE_PSYCH_UP"
+            ]
+        ],
+        "by_tm": [
+            "TM04",
+            "TM05",
+            "TM06",
+            "TM10",
+            "TM11",
+            "TM12",
+            "TM15",
+            "TM16",
+            "TM17",
+            "TM18",
+            "TM20",
+            "TM21",
+            "TM23",
+            "TM27",
+            "TM28",
+            "TM29",
+            "TM30",
+            "TM32",
+            "TM33",
+            "TM42",
+            "TM43",
+            "TM44",
+            "TM45",
+            "TM48",
+            "TM58",
+            "TM68",
+            "TM70",
+            "TM77",
+            "TM78",
+            "TM82",
+            "TM83",
+            "TM87",
+            "TM90",
+            "HM01",
+            "HM06"
+        ],
+        "by_tutor": [
+            "MOVE_MUD_SLAP",
+            "MOVE_SNORE",
+            "MOVE_HELPING_HAND",
+            "MOVE_LAST_RESORT",
+            "MOVE_SWIFT"
+        ],
+        "egg_moves": []
+    },
+    "evolutions": [],
+    "offspring": "SPECIES_EEVEE",
+    "footprint": {
+        "has": true,
+        "size": "FOOTPRINT_MEDIUM",
+        "type": "FOOTPRINT_TYPE_TOUGH"
+    },
+    "pokedex_data": {
+        "height_meters": 1.0,
+        "weight_kilograms": 23.5,
+        "body_shape": "SHAPE_QUADRUPED",
+        "trainer_scale_f": 272,
+        "pokemon_scale_f": 276,
+        "trainer_scale_m": 256,
+        "pokemon_scale_m": 276,
+        "trainer_pos_f": 8,
+        "pokemon_pos_f": 15,
+        "trainer_pos_m": 9,
+        "pokemon_pos_m": 15,
+        "en": {
+            "name": "SYLVEON",
+            "category": "Intertwining Pokémon",
+            "entry_text": [
+                "It sends a soothing aura from its\n",
+                "ribbonlike feelers to calm fights."
+            ]
+        },
+        "fr": {
+            "name": "NYMPHALI",
+            "category": "Pokémon Attachant",
+            "entry_text": [
+                "Pour arrêter le combat, il émet des\n",
+                "ondes apaisantes avec ses rubans."
+            ]
+        },
+        "de": {
+            "name": "FEELINARA",
+            "category": "Bindungs-Pokémon",
+            "entry_text": [
+                "Seinen bandförmigen Fühlern lässt\n",
+                "es beruhigende Wellen entströmen,\n",
+                "die das Ende von Kämpfen\n",
+                "herbeiführen."
+            ]
+        },
+        "it": {
+            "name": "SYLVEON",
+            "category": "Pokémon Legame",
+            "entry_text": [
+                "Le sue antenne simili a fiocchetti\n",
+                "emettono onde dagli effetti\n",
+                "rilassanti, grazie alle quali fa\n",
+                "cessare le lotte."
+            ]
+        },
+        "es": {
+            "name": "SYLVEON",
+            "category": "Pokémon Vínculo",
+            "entry_text": [
+                "Enrolla sus apéndices sensoriales\n",
+                "con forma de cinta en los brazos de\n",
+                "su querido Entrenador cuando\n",
+                "caminan juntos."
+            ]
+        },
+        "jp": {
+            "name": "ニンフィア",
+            "category": "むすびつきポケモン",
+            "entry_text": [
+                "リボンのような　しょっかくから\n",
+                "きもちを　やわらげる　はどうを\n",
+                "おくりこみ　たたかいを\n",
+                "やめさせる。"
+            ]
+        }
+    },
+    "catching_show": {
+        "pal_park_land_area": "PAL_PARK_AREA_LAND_SOUTH_WEST",
+        "pal_park_water_area": "PAL_PARK_AREA_WATER_NONE",
+        "catching_points": 90,
+        "rarity": 3,
+        "unused": 2570
+    }
+}

@@ -88,6 +88,79 @@ SPECIES = [
     ("litwick", 607, "shuppet"),
     ("lampent", 608, "misdreavus"),
     ("chandelure", 609, "mismagius"),
+    # Gen 6 species (#537-608), in National Dex order
+    ("chespin", 650, "turtwig"),
+    ("quilladin", 651, "grotle"),
+    ("chesnaught", 652, "torterra"),
+    ("fennekin", 653, "vulpix"),
+    ("braixen", 654, "monferno"),
+    ("delphox", 655, "gardevoir"),
+    ("froakie", 656, "piplup"),
+    ("frogadier", 657, "prinplup"),
+    ("greninja", 658, "lucario"),
+    ("bunnelby", 659, "buneary"),
+    ("diggersby", 660, "lopunny"),
+    ("fletchling", 661, "starly"),
+    ("fletchinder", 662, "staravia"),
+    ("talonflame", 663, "staraptor"),
+    ("scatterbug", 664, "wurmple"),
+    ("spewpa", 665, "silcoon"),
+    ("vivillon", 666, "beautifly"),
+    ("litleo", 667, "shinx"),
+    ("pyroar", 668, "luxray"),
+    ("flabebe", 669, "budew"),
+    ("floette", 670, "roselia"),
+    ("florges", 671, "roserade"),
+    ("skiddo", 672, "ponyta"),
+    ("gogoat", 673, "rapidash"),
+    ("pancham", 674, "teddiursa"),
+    ("pangoro", 675, "ursaring"),
+    ("furfrou", 676, "houndoom"),
+    ("espurr", 677, "glameow"),
+    ("meowstic", 678, "purugly"),
+    ("honedge", 679, "bronzor"),
+    ("doublade", 680, "bronzong"),
+    ("aegislash", 681, "bronzong"),
+    ("spritzee", 682, "clefairy"),
+    ("aromatisse", 683, "clefable"),
+    ("swirlix", 684, "jigglypuff"),
+    ("slurpuff", 685, "wigglytuff"),
+    ("inkay", 686, "tentacool"),
+    ("malamar", 687, "tentacruel"),
+    ("binacle", 688, "geodude"),
+    ("barbaracle", 689, "golem"),
+    ("skrelp", 690, "horsea"),
+    ("dragalge", 691, "kingdra"),
+    ("clauncher", 692, "corphish"),
+    ("clawitzer", 693, "crawdaunt"),
+    ("helioptile", 694, "electrike"),
+    ("heliolisk", 695, "manectric"),
+    ("tyrunt", 696, "cranidos"),
+    ("tyrantrum", 697, "rampardos"),
+    ("amaura", 698, "shieldon"),
+    ("aurorus", 699, "bastiodon"),
+    ("sylveon", 700, "espeon"),
+    ("hawlucha", 701, "medicham"),
+    ("dedenne", 702, "pachirisu"),
+    ("carbink", 703, "nosepass"),
+    ("goomy", 704, "shellos"),
+    ("sliggoo", 705, "gastrodon"),
+    ("goodra", 706, "dragonite"),
+    ("klefki", 707, "chimecho"),
+    ("phantump", 708, "duskull"),
+    ("trevenant", 709, "dusknoir"),
+    ("pumpkaboo", 710, "drifloon"),
+    ("gourgeist", 711, "drifblim"),
+    ("bergmite", 712, "snorunt"),
+    ("avalugg", 713, "glalie"),
+    ("noibat", 714, "zubat"),
+    ("noivern", 715, "crobat"),
+    ("xerneas", 716, "dialga"),
+    ("yveltal", 717, "palkia"),
+    ("zygarde", 718, "giratina"),
+    ("diancie", 719, "mesprit"),
+    ("hoopa", 720, "darkrai"),
+    ("volcanion", 721, "heatran"),
 ]
 
 # Gen 5 moves the engine lacks. Value: the Gen 4 move that replaces it, or None (dropped).
@@ -122,6 +195,71 @@ MOVE_SUBS = {
     "MOVE_SYNCHRONOISE": ("MOVE_EXTRASENSORY", "Psychic special (70, only hits foes sharing a type -> 80, flinch)"),
     "MOVE_WONDER_ROOM": ("MOVE_TRICK_ROOM", "the five-turn Psychic room, priority -7"),
     "MOVE_STORED_POWER": ("MOVE_PSYBEAM", "Psychic special (20 + 20 a boost -> 65)"),
+    # Gen 6 moves
+    "MOVE_ACROBATICS": ("MOVE_AERIAL_ACE", "Flying physical attack (55/110 -> 60)"),
+    "MOVE_ALLY_SWITCH": ("MOVE_PROTECT", "defensive Psychic/positioning utility"),
+    "MOVE_AROMATIC_MIST": ("MOVE_LIGHT_SCREEN", "special defense support"),
+    "MOVE_BABY_DOLL_EYES": ("MOVE_CHARM", "Attack-lowering Fairy status move"),
+    "MOVE_BOOMBURST": ("MOVE_HYPER_VOICE", "high-power Normal sound attack (140 -> 90)"),
+    "MOVE_BULLDOZE": ("MOVE_MAGNITUDE", "Ground physical spread attack"),
+    "MOVE_CIRCLE_THROW": ("MOVE_VITAL_THROW", "Fighting physical throw (60 -> 70)"),
+    "MOVE_COIL": ("MOVE_BULK_UP", "raises Attack and Defense"),
+    "MOVE_CRAFTY_SHIELD": ("MOVE_SAFEGUARD", "team status protection"),
+    "MOVE_DIAMOND_STORM": ("MOVE_POWER_GEM", "signature crystalline Rock attack (100 -> 70)"),
+    "MOVE_DRAGON_TAIL": ("MOVE_DRAGON_CLAW", "Dragon physical attack (60 phaze -> 80)"),
+    "MOVE_ECHOED_VOICE": ("MOVE_UPROAR", "Normal sound attack"),
+    "MOVE_EERIE_IMPULSE": ("MOVE_METAL_SOUND", "harshly lowers target's Sp. Atk/Sp. Def"),
+    "MOVE_ELECTRIC_TERRAIN": ("MOVE_CHARGE", "Electric power boost"),
+    "MOVE_ELECTRIFY": ("MOVE_THUNDER_WAVE", "Electric status disruption"),
+    "MOVE_FAIRY_LOCK": ("MOVE_MEAN_LOOK", "traps battlers from escaping"),
+    "MOVE_FLAME_CHARGE": ("MOVE_FLAME_WHEEL", "Fire physical attack (50 +1 Spe -> 60)"),
+    "MOVE_FLOWER_SHIELD": ("MOVE_DEFENSE_CURL", "raises Defense"),
+    "MOVE_FLYING_PRESS": ("MOVE_HI_JUMP_KICK", "acrobatic Fighting attack (100 -> 100)"),
+    "MOVE_FORESTS_CURSE": ("MOVE_WORRY_SEED", "Grass status move altering target traits"),
+    "MOVE_FREEZE_DRY": ("MOVE_ICE_BEAM", "Ice special attack (70 -> 95)"),
+    "MOVE_GEOMANCY": ("MOVE_CALM_MIND", "raises Sp. Atk and Sp. Def"),
+    "MOVE_GRASSY_TERRAIN": ("MOVE_INGRAIN", "gradual Grass HP recovery"),
+    "MOVE_HEAL_PULSE": ("MOVE_WISH", "restores HP"),
+    "MOVE_HORN_LEECH": ("MOVE_GIGA_DRAIN", "HP-draining Grass attack (75 phys -> 60 spec)"),
+    "MOVE_HYPERSPACE_HOLE": ("MOVE_PSYCHIC", "signature Psychic special (80 -> 90)"),
+    "MOVE_INCINERATE": ("MOVE_EMBER", "low-power Fire special (60 -> 40)"),
+    "MOVE_KINGS_SHIELD": ("MOVE_PROTECT", "signature protective stance"),
+    "MOVE_LANDS_WRATH": ("MOVE_EARTHQUAKE", "signature Ground physical (90 -> 100)"),
+    "MOVE_LOW_SWEEP": ("MOVE_LOW_KICK", "Fighting physical attack"),
+    "MOVE_MAGIC_ROOM": ("MOVE_TRICK_ROOM", "five-turn Psychic room"),
+    "MOVE_MAT_BLOCK": ("MOVE_PROTECT", "defensive shield move"),
+    "MOVE_MISTY_TERRAIN": ("MOVE_MIST", "misty field protection"),
+    "MOVE_MYSTICAL_FIRE": ("MOVE_FLAMETHROWER", "Fire special attack (75 -> 95)"),
+    "MOVE_NOBLE_ROAR": ("MOVE_GROWL", "lowers target's Attack"),
+    "MOVE_NUZZLE": ("MOVE_THUNDER_WAVE", "Electric paralysis move"),
+    "MOVE_OBLIVION_WING": ("MOVE_AIR_SLASH", "signature Flying special (80 -> 75)"),
+    "MOVE_PARABOLIC_CHARGE": ("MOVE_SHOCK_WAVE", "Electric special attack (65 -> 60)"),
+    "MOVE_PARTING_SHOT": ("MOVE_MEMENTO", "stat-dropping Dark switch/exit move"),
+    "MOVE_PETAL_BLIZZARD": ("MOVE_PETAL_DANCE", "high-power Grass attack (90 -> 90)"),
+    "MOVE_PHANTOM_FORCE": ("MOVE_SHADOW_FORCE", "two-turn vanishing Ghost physical (90 -> 120)"),
+    "MOVE_PLAY_NICE": ("MOVE_GROWL", "lowers target's Attack"),
+    "MOVE_POWDER": ("MOVE_STUN_SPORE", "Bug/powder disruption"),
+    "MOVE_PSYSHOCK": ("MOVE_PSYCHIC", "Psychic special attack (80 -> 90)"),
+    "MOVE_QUASH": (None, "no turn-order delay move in Gen 4"),
+    "MOVE_QUICK_GUARD": ("MOVE_DETECT", "priority protective move"),
+    "MOVE_QUIVER_DANCE": ("MOVE_CALM_MIND", "raises Sp. Atk and Sp. Def"),
+    "MOVE_RAGE_POWDER": ("MOVE_FOLLOW_ME", "redirects opponent moves"),
+    "MOVE_RAZOR_SHELL": ("MOVE_CRABHAMMER", "Water physical attack (75 -> 90)"),
+    "MOVE_ROTOTILLER": ("MOVE_GROWTH", "raises offensive stat"),
+    "MOVE_ROUND": ("MOVE_UPROAR", "Normal sound attack (60 -> 50)"),
+    "MOVE_SACRED_SWORD": ("MOVE_BRICK_BREAK", "Fighting physical slashing attack (90 -> 75)"),
+    "MOVE_SCALD": ("MOVE_SURF", "Water special attack (80 -> 95)"),
+    "MOVE_SHELL_SMASH": ("MOVE_DRAGON_DANCE", "raises Attack and Speed"),
+    "MOVE_SKY_DROP": ("MOVE_FLY", "two-turn Flying physical attack"),
+    "MOVE_SNARL": ("MOVE_DARK_PULSE", "Dark special attack (55 -> 80)"),
+    "MOVE_SPIKY_SHIELD": ("MOVE_PROTECT", "signature protective shield"),
+    "MOVE_STEAM_ERUPTION": ("MOVE_HYDRO_PUMP", "signature high-power Water special (110 -> 120)"),
+    "MOVE_STORM_THROW": ("MOVE_KARATE_CHOP", "high-crit Fighting physical attack"),
+    "MOVE_TOPSY_TURVY": ("MOVE_HAZE", "disrupts target stat changes"),
+    "MOVE_TRICK_OR_TREAT": ("MOVE_CONFUSE_RAY", "Ghost status move"),
+    "MOVE_VENOM_DRENCH": (None, "no poisoned-foe stat drop move in Gen 4"),
+    "MOVE_VOLT_SWITCH": ("MOVE_THUNDERBOLT", "Electric special attack (70 -> 95)"),
+    "MOVE_WATER_SHURIKEN": ("MOVE_AQUA_JET", "priority Water attack"),
 }
 # Level-up only: these replace MOVE_SUBS for moves learnt by level (the egg-move rule stays).
 LEVEL_MOVE_SUBS = {
@@ -139,9 +277,10 @@ MOVE_RENAMES = {
     "soft-boiled": "MOVE_SOFTBOILED",
     "high-jump-kick": "MOVE_HI_JUMP_KICK",
     "vise-grip": "MOVE_VICE_GRIP",
+    "smokescreen": "MOVE_SMOKE_SCREEN",
 }
 
-# Gen 5 abilities the engine lacks -> closest Gen 4 ability.
+# Gen 5/6 abilities the engine lacks -> closest Gen 4 ability.
 ABILITY_SUBS = {
     "ABILITY_BIG_PECKS": ("ABILITY_KEEN_EYE", "blocks one stat drop (Defense -> accuracy)"),
     "ABILITY_SAND_RUSH": ("ABILITY_SAND_VEIL", "sandstorm ability with sandstorm immunity (Speed -> evasion)"),
@@ -153,13 +292,34 @@ ABILITY_SUBS = {
     "ABILITY_MUMMY": ("ABILITY_ROUGH_SKIN", "punishes every contact hit (ability becomes Mummy -> 1/8 HP)"),
     "ABILITY_CURSED_BODY": ("ABILITY_CUTE_CHARM", "30% chance the attacker can't use its move (disable -> infatuation)"),
     "ABILITY_TELEPATHY": ("ABILITY_FOREWARN", "psychic sense of the foe (dodges ally moves -> reveals the foe's strongest move)"),
+    # Gen 6 abilities
+    "ABILITY_AURA_BREAK": ("ABILITY_PRESSURE", "legendary aura-suppressing presence"),
+    "ABILITY_CHEEK_POUCH": ("ABILITY_GLUTTONY", "berry-eating ability"),
+    "ABILITY_DARK_AURA": ("ABILITY_PRESSURE", "legendary dark aura"),
+    "ABILITY_FAIRY_AURA": ("ABILITY_PIXILATE", "powers up Fairy offense"),
+    "ABILITY_FLOWER_VEIL": ("ABILITY_LEAF_GUARD", "protects Grass/flower Pokemon from status"),
+    "ABILITY_FUR_COAT": ("ABILITY_THICK_FAT", "damage-reducing thick coat"),
+    "ABILITY_HEALER": ("ABILITY_NATURAL_CURE", "cures status conditions"),
+    "ABILITY_MAGICIAN": ("ABILITY_PICKUP", "item-gathering utility"),
+    "ABILITY_MEGA_LAUNCHER": ("ABILITY_SNIPER", "boosts ranged/critical attacks"),
+    "ABILITY_POISON_TOUCH": ("ABILITY_POISON_POINT", "30% chance to poison on contact"),
+    "ABILITY_REFRIGERATE": ("ABILITY_ICE_BODY", "Ice-type signature ability"),
+    "ABILITY_SAP_SIPPER": ("ABILITY_CHLOROPHYLL", "Grass-themed ability"),
+    "ABILITY_STANCE_CHANGE": ("ABILITY_BATTLE_ARMOR", "armored sword-and-shield trait"),
+    "ABILITY_STRONG_JAW": ("ABILITY_HYPER_CUTTER", "strong physical biting/cutting offense"),
+    "ABILITY_SWEET_VEIL": ("ABILITY_INSOMNIA", "prevents sleep"),
+    "ABILITY_TOUGH_CLAWS": ("ABILITY_TECHNICIAN", "boosts direct physical strikes"),
+    "ABILITY_UNNERVE": ("ABILITY_INTIMIDATE", "unsettling presence against foes"),
 }
 
 # Item evolutions keep the item when the engine has it; otherwise they get this level.
 ITEM_EVO_FALLBACK_LEVEL = {"lampent": 41}
 
 # Trade evolutions get a level, like Graveler and Machoke (decision 4A, 2026-10-10).
-TRADE_EVO_LEVEL = {"boldore": 37, "gurdurr": 37}
+TRADE_EVO_LEVEL = {
+    "boldore": 37, "gurdurr": 37,
+    "spritzee": 32, "swirlix": 32, "phantump": 36, "pumpkaboo": 36,
+}
 
 # TMs/HMs from Gen 4 that no later game teaches as a TM, or that Gen 4 gave nearly everyone:
 # granted here so the Gen 5 species match their Sinnoh neighbours.
@@ -217,6 +377,44 @@ DEX_TEXT_OVERRIDES = {
     ("cottonee", "en"): "If attacked, it escapes by shooting cotton from its body as a decoy to distract the attacker.",
     ("yamask", "en"): "Each carries a mask that used to be its face when it was human. Sometimes they look at it and "
                       "cry.",
+    # Gen 6 entries lightly tightened to fit 3 lines (<= 192 px/line)
+    ("chespin", "en"): "The quills on its head are usually soft. When flexed, they turn hard enough to pierce rock.",
+    ("quilladin", "en"): "It relies on its sturdy shell to deflect attacks and strikes back with sharp quills.",
+    ("fennekin", "en"): "Eating a twig fills it with energy, and its ears vent hot air over 390 degrees Fahrenheit.",
+    ("braixen", "en"): "It keeps a twig in its tail. Friction from its tail fur sets the twig aflame in battle.",
+    ("delphox", "en"): "It gazes into the flame at the tip of its branch to focus its mind and see the future.",
+    ("froakie", "en"): "It secretes flexible bubbles from its chest and back to reduce the damage of attacks.",
+    ("greninja", "en"): "It creates throwing stars out of compressed water. Spun at high speed, they can split metal.",
+    ("diggersby", "en"): "With its powerful ears, it can heft boulders of over a ton. It helps at construction sites.",
+    ("fletchinder", "en"): "It expels embers from its beak to set tall grass ablaze, then pounces on startled prey.",
+    ("talonflame", "en"): "In the fever of battle, it showers embers from its feathers and takes to the air.",
+    ("vivillon", "en"): "VIVILLON with many different patterns live worldwide, shaped by their habitat's climate.",
+    ("litleo", "en"): "The stronger the foe it faces, the more heat surges from its mane and powers up its body.",
+    ("flabebe", "en"): "It draws out the hidden power of flowers. The flower it holds is likely part of its body.",
+    ("florges", "en"): "It claims flower gardens as its territory and gains power by basking in their energy.",
+    ("pangoro", "en"): "Though fierce, it won't tolerate bullying. It uses the leaf in its mouth to sense foes.",
+    ("espurr", "en"): "The organ emitting its intense psychic power is sheltered by its ears so it won't leak out.",
+    ("honedge", "en"): "Born when a spirit inhabits a sword, it attaches to people and drains their life force.",
+    ("doublade", "en"): "When HONEDGE evolves, it splits into two swords that cooperate by telepathy to slash foes.",
+    ("aegislash", "en"): "Generations of kings kept these Pokémon, using their spectral power to rule people.",
+    ("spritzee", "en"): "It emits a scent that enraptures all who smell it. The fragrance varies with what it eats.",
+    ("aromatisse", "en"): "It devises pleasant and foul scents alike, using odors foes dislike to gain an edge.",
+    ("slurpuff", "en"): "It can detect the faintest scents and uses its keen nose to assist pastry chefs at work.",
+    ("inkay", "en"): "Foes who stare at the flashing spots on its body grow dazed and lose their will to fight.",
+    ("malamar", "en"): "It wields the most compelling hypnotic powers of any Pokémon and bends others to its will.",
+    ("clauncher", "en"): "They knock down flying prey by firing compressed water from their massive claws like shots.",
+    ("helioptile", "en"): "Living in deserts, it generates energy by basking in sunlight and needs little food.",
+    ("heliolisk", "en"): "It flares its frills to generate power. One HELIOLISK can supply a whole skyscraper.",
+    ("tyrunt", "en"): "Restored from a fossil, this Pokémon throws a wild tantrum whenever it dislikes something.",
+    ("hawlucha", "en"): "Though small, its skilled fighting style lets it match big bruisers like MACHAMP.",
+    ("dedenne", "en"): "Its whiskers act as antennas, sending and receiving electric waves across vast distances.",
+    ("carbink", "en"): "Born under high heat and pressure deep underground, it fires beams from the stone on its head.",
+    ("sliggoo", "en"): "It drives foes away with slime that dissolves anything. Its devolved eyes cannot see.",
+    ("goodra", "en"): "This friendly Dragon-type Pokémon loves to hug its Trainer, leaving them covered in slime.",
+    ("phantump", "en"): "Born when spirits possess rotten tree stumps, these Pokémon prefer abandoned forests.",
+    ("bergmite", "en"): "It blocks attacks with the ice shielding its body and uses cold air to repair any cracks.",
+    ("noivern", "en"): "It flies on moonless nights to hunt careless prey. Nothing can beat it in the dark.",
+    ("yveltal", "en"): "When its wings and tail feathers spread wide and glow red, it absorbs nearby life force.",
 }
 GEN = {"generation-%s" % r: i for i, r in enumerate(["i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix"], 1)}
 
@@ -276,19 +474,19 @@ def map_move(species, const, where):
     return sub
 
 
-def gen5_stats(poke):
+def gen5_stats(poke, min_gen=5):
     stats = {STATS[s["stat"]["name"]]: s["base_stat"] for s in poke["stats"]}
     for past in sorted(poke.get("past_stats", []), key=lambda p: -GEN[p["generation"]["name"]]):
-        if GEN[past["generation"]["name"]] >= 5:
+        if GEN[past["generation"]["name"]] >= min_gen:
             for s in past["stats"]:
                 stats[STATS[s["stat"]["name"]]] = s["base_stat"]
     return stats
 
 
-def gen5_abilities(poke):
+def gen5_abilities(poke, min_gen=5):
     slots = {a["slot"]: a["ability"]["name"] for a in poke["abilities"]}
     for past in sorted(poke.get("past_abilities", []), key=lambda p: -GEN[p["generation"]["name"]]):
-        if GEN[past["generation"]["name"]] >= 5:
+        if GEN[past["generation"]["name"]] >= min_gen:
             for a in past["abilities"]:
                 if a["ability"] is None:
                     slots.pop(a["slot"], None)
@@ -421,11 +619,11 @@ def localized(species_json, field, lang, key):
     return None
 
 
-def held_items(poke):
+def held_items(poke, versions=("black-2", "white-2", "black", "white")):
     common = rare = "ITEM_NONE"
     for h in poke["held_items"]:
         for v in h["version_details"]:
-            if v["version"]["name"] in ("black-2", "white-2", "black", "white"):
+            if v["version"]["name"] in versions:
                 const = "ITEM_" + h["item"]["name"].upper().replace("-", "_")
                 if const not in ITEMS:
                     continue
@@ -445,7 +643,7 @@ def retyped_fairy(poke):
     return False
 
 
-def learnsets(name, poke):
+def learnsets(name, poke, target_vg="black-2-white-2"):
     by_level, egg = [], []
     teachable = set()  # Gen 4 moves the species can learn from a TM/tutor in any game
     level_moves = set()
@@ -461,7 +659,7 @@ def learnsets(name, poke):
                 by_level.append([v["level_learned_at"], const])
                 level_moves.add(const)
                 REPORT_DATA.setdefault("fairy_moves", {}).setdefault(name, []).append(f"{const} Lv{v['level_learned_at']} (X/Y)")
-            if vg != "black-2-white-2":
+            if vg != target_vg:
                 continue
             if method == "level-up":
                 sub = map_move(name, const, f"Lv{v['level_learned_at']}")
@@ -490,7 +688,8 @@ def learnsets(name, poke):
     tms = [tm for tm, mv in tm_moves if mv in teachable or mv in level_moves]
     tms = sorted(set(tms) | set(UNIVERSAL_TMS) | set(EXTRA_TMS.get(name, [])), key=lambda t: (t[:2] == "HM", int(t[2:])))
     with open(os.path.join(MON, "move_tutors.json")) as f:
-        tutor_moves = list(json.load(f)["moves"])
+        mt = json.load(f)
+        tutor_moves = [e["move"] for e in mt] if isinstance(mt, list) else list(mt["moves"])
     tutors = [mv for mv in tutor_moves if mv in teachable or mv in level_moves or mv in egg]
     if "MOVE_SNORE" not in tutors:
         tutors.append("MOVE_SNORE")
@@ -503,9 +702,13 @@ _TM = None
 def tm_table():
     global _TM
     if _TM is None:
-        import re
-        src = open(os.path.join(ROOT, "src", "item.c")).read()
-        _TM = re.findall(r"\[TMHM_ID\(((?:TM|HM)\d+)\)\] = (MOVE_\w+)", src)
+        import glob
+        _TM = []
+        for p in sorted(glob.glob(os.path.join(ROOT, "res", "items", "data", "[th]m*.json"))):
+            with open(p) as f:
+                d = json.load(f)
+            if d.get("teachesMove"):
+                _TM.append((d["name"], d["teachesMove"]))
     return _TM
 
 
@@ -522,7 +725,15 @@ def dex_scale_table():
             px = json.load(f).get("pokedex_data")
         if not px or px.get("trainer_scale_m") != 256:
             continue
-        by_h.setdefault(px["height"], []).append([px[k] - (65536 if px[k] > 32767 else 0) for k in fields])
+        if "height" in px:
+            h_dm = px["height"]
+        elif "height_meters" in px:
+            h_dm = round(px["height_meters"] * 10)
+        elif "height_inches" in px:
+            h_dm = round(px["height_inches"] * 0.254)
+        else:
+            continue
+        by_h.setdefault(h_dm, []).append([px[k] - (65536 if px[k] > 32767 else 0) for k in fields])
     return fields, by_h
 
 
@@ -576,7 +787,17 @@ def icon(name, outdir):
 
 def footprint(name, outdir, template):
     """16x16 footprint into the vanilla 32x16 layout (print in the left half, colour 4)."""
-    a = np.array(Image.open(expansion(name, f"graphics/pokemon/{name}/footprint.png")))
+    try:
+        a = np.array(Image.open(expansion(name, f"graphics/pokemon/{name}/footprint.png")))
+    except urllib.error.HTTPError:
+        # Gen 6+ Pokemon have no official footprints in pokeemerald-expansion; write a blank print
+        tpl = Image.open(template)
+        out = np.zeros((16, 32), np.uint8)
+        out[:, 16:] = 12
+        img = Image.fromarray(out, "P")
+        img.putpalette(tpl.getpalette())
+        img.save(os.path.join(outdir, "footprint.png"), bits=4)
+        return False
     tpl = Image.open(template)
     out = np.zeros((16, 32), np.uint8)
     out[:, 16:] = 12
@@ -594,12 +815,18 @@ def build(name, natdex, analog, table, species_names):
     outdir = os.path.join(MON, name)
     os.makedirs(outdir, exist_ok=True)
 
-    slots = gen5_abilities(poke)
+    is_gen6 = natdex >= 650
+    min_gen = 6 if is_gen6 else 5
+    slots = gen5_abilities(poke, min_gen=min_gen)
     regular = [slots[s] for s in (1, 2) if s in slots]
     hidden = slots.get(3)
-    abilities = [map_ability(name, a) for a in regular]
+    abilities = []
+    for a in regular:
+        ma = map_ability(name, a)
+        if ma not in abilities:
+            abilities.append(ma)
     if len(abilities) == 1:
-        if hidden and ability_const(hidden) in ABILITIES:
+        if hidden and ability_const(hidden) in ABILITIES and ability_const(hidden) not in abilities:
             abilities.append(ability_const(hidden))
             hidden = None
         else:
@@ -607,7 +834,7 @@ def build(name, natdex, analog, table, species_names):
     if hidden and ability_const(hidden) not in abilities:
         REPORT_DATA["dropped_hidden_abilities"][name] = ability_const(hidden)
 
-    by_level, tms, tutors, egg = learnsets(name, poke)
+    by_level, tms, tutors, egg = learnsets(name, poke, target_vg="x-y" if is_gen6 else "black-2-white-2")
 
     evolutions = []
     chain = fetch(spec["evolution_chain"]["url"], os.path.join(CACHE, "pokeapi", f"chain_{spec['evolution_chain']['url'].rstrip('/').split('/')[-1]}.json"))
@@ -656,7 +883,11 @@ def build(name, natdex, analog, table, species_names):
     has_print = footprint(name, outdir, os.path.join(MON, analog, "footprint.png"))
     icon_pal = icon(name, outdir)
 
-    pokedex = {"height": poke["height"], "weight": poke["weight"], "body_shape": SHAPES[spec["shape"]["name"]]}
+    pokedex = {
+        "height_meters": round(poke["height"] / 10.0, 1),
+        "weight_kilograms": round(poke["weight"] / 10.0, 1),
+        "body_shape": SHAPES[spec["shape"]["name"]],
+    }
     pokedex.update(dex_scales(poke["height"], table))
     for key, lang in LANGS.items():
         nm = localized(spec, "names", lang, "name")
@@ -670,12 +901,12 @@ def build(name, natdex, analog, table, species_names):
         check_chars(nm + genus + "".join(pokedex[key]["entry_text"]), f"{name} {key}")
 
     data = {
-        "base_stats": gen5_stats(poke),
+        "base_stats": gen5_stats(poke, min_gen=min_gen),
         "types": types,
         "catch_rate": spec["capture_rate"],
-        "base_exp_reward": poke["base_experience"],
+        "base_exp_reward": min(255, poke["base_experience"]),
         "ev_yields": {STATS[s["stat"]["name"]]: s["effort"] for s in poke["stats"]},
-        "held_items": held_items(poke),
+        "held_items": held_items(poke, versions=("x", "y", "omega-ruby", "alpha-sapphire") if is_gen6 else ("black-2", "white-2", "black", "white")),
         "gender_ratio": GENDER[spec["gender_rate"]],
         "hatch_cycles": spec["hatch_counter"],
         "base_friendship": spec["base_happiness"],
@@ -730,14 +961,40 @@ def build(name, natdex, analog, table, species_names):
                     key = f.read()
                 with open(k, "wb") as f:
                     f.write(key)
-    with open(os.path.join(outdir, "meson.build"), "w") as f:
-        f.write("species_data_files += files('data.json')\n\n"
+    mb_path = os.path.join(outdir, "meson.build")
+    extra_otherpoke = ""
+    if os.path.exists(mb_path):
+        old_mb = open(mb_path).read()
+        pos = old_mb.find("\notherpoke_index")
+        if pos >= 0:
+            extra_otherpoke = old_mb[pos:]
+    with open(mb_path, "w") as f:
+        f.write("species_data_files += files('data.json', 'sprite_data.json')\n\n"
                 "poke_icon_files += files('icon.png')\n\n"
                 "pokegra_files += files('female_back.png')\n"
                 "pokegra_files += files('male_back.png')\n"
                 "pokegra_files += files('female_front.png')\n"
                 "pokegra_files += files('male_front.png')\n\n"
-                "pokefoot_files += files('footprint.png')\n")
+                "pokefoot_files += files('footprint.png')\n" + extra_otherpoke)
+    cry_txt = os.path.join(outdir, "cry.txt")
+    if not os.path.exists(cry_txt):
+        with open(cry_txt, "wb") as f:
+            f.write(b"0, Single, 0, 0, 60, 127, 127, 127, 127, 64\r\n")
+    cry_wav = os.path.join(outdir, "cry.wav")
+    if not os.path.exists(cry_wav):
+        import wave
+        cry_aliases = {"zygarde": "zygarde_50", "hoopa": "hoopa_confined"}
+        src_wav = expansion(name, f"sound/direct_sound_samples/cries/{cry_aliases.get(name, name)}.wav")
+        with wave.open(src_wav, "rb") as w_in:
+            rate = w_in.getframerate()
+            raw8 = w_in.readframes(w_in.getnframes())
+        # Convert 8-bit unsigned PCM to 16-bit signed PCM matching chandelure/cry.wav
+        pcm16 = ((np.frombuffer(raw8, dtype=np.uint8).astype(np.int16) - 128) << 8).astype("<i2").tobytes()
+        with wave.open(cry_wav, "wb") as w_out:
+            w_out.setnchannels(1)
+            w_out.setsampwidth(2)
+            w_out.setframerate(rate)
+            w_out.writeframes(pcm16)
     print(f"{name}: {data['types']} {abilities} evo={evolutions} icon_pal={icon_pal} footprint={has_print}")
 
 

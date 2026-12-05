@@ -60,9 +60,9 @@ extern "C" {
 #define FOLLOW_MON_ARC_SWEET_SCENT_JOINT_ANIM    740
 #define FOLLOW_MON_ARC_HGSS_MEMBER_COUNT         741
 #define FOLLOW_MON_ARC_GEN5_SPRITES              741
-#define FOLLOW_MON_ARC_GEN5_SPRITE_COUNT         43
-#define FOLLOW_MON_ARC_TOTAL_SPRITE_COUNT        609
-#define FOLLOW_MON_ARC_MEMBER_COUNT              784
+#define FOLLOW_MON_ARC_GEN5_SPRITE_COUNT         115
+#define FOLLOW_MON_ARC_TOTAL_SPRITE_COUNT        681
+#define FOLLOW_MON_ARC_MEMBER_COUNT              856
 
 /* Palette index inside each follower BTX0 (normal = 0, shiny = 1). */
 #define FOLLOW_MON_ARC_PALETTE_NORMAL            0

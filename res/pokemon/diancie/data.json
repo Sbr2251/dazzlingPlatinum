@@ -1,0 +1,250 @@
+{
+    "base_stats": {
+        "hp": 50,
+        "attack": 100,
+        "defense": 150,
+        "speed": 50,
+        "special_attack": 100,
+        "special_defense": 150
+    },
+    "types": [
+        "TYPE_ROCK",
+        "TYPE_FAIRY"
+    ],
+    "catch_rate": 3,
+    "base_exp_reward": 255,
+    "ev_yields": {
+        "hp": 0,
+        "attack": 0,
+        "defense": 1,
+        "speed": 0,
+        "special_attack": 0,
+        "special_defense": 2
+    },
+    "held_items": {
+        "common": "ITEM_NONE",
+        "rare": "ITEM_NONE"
+    },
+    "gender_ratio": "GENDER_RATIO_NO_GENDER",
+    "hatch_cycles": 25,
+    "base_friendship": 70,
+    "exp_rate": "EXP_RATE_SLOW",
+    "egg_groups": [
+        "EGG_GROUP_UNDISCOVERED",
+        "EGG_GROUP_UNDISCOVERED"
+    ],
+    "abilities": [
+        "ABILITY_CLEAR_BODY",
+        "ABILITY_NONE"
+    ],
+    "safari_flee_rate": 0,
+    "body_color": "MON_COLOR_PINK",
+    "flip_sprite": false,
+    "icon_palette": 1,
+    "learnset": {
+        "by_level": [
+            [
+                1,
+                "MOVE_TACKLE"
+            ],
+            [
+                1,
+                "MOVE_HARDEN"
+            ],
+            [
+                5,
+                "MOVE_ROCK_THROW"
+            ],
+            [
+                8,
+                "MOVE_SHARPEN"
+            ],
+            [
+                18,
+                "MOVE_REFLECT"
+            ],
+            [
+                21,
+                "MOVE_STEALTH_ROCK"
+            ],
+            [
+                27,
+                "MOVE_GUARD_SWAP"
+            ],
+            [
+                31,
+                "MOVE_ANCIENT_POWER"
+            ],
+            [
+                35,
+                "MOVE_FLAIL"
+            ],
+            [
+                40,
+                "MOVE_SKILL_SWAP"
+            ],
+            [
+                46,
+                "MOVE_TRICK_ROOM"
+            ],
+            [
+                49,
+                "MOVE_STONE_EDGE"
+            ],
+            [
+                50,
+                "MOVE_MOONBLAST"
+            ],
+            [
+                50,
+                "MOVE_POWER_GEM"
+            ],
+            [
+                60,
+                "MOVE_LIGHT_SCREEN"
+            ],
+            [
+                70,
+                "MOVE_SAFEGUARD"
+            ]
+        ],
+        "by_tm": [
+            "TM04",
+            "TM06",
+            "TM07",
+            "TM10",
+            "TM11",
+            "TM15",
+            "TM16",
+            "TM17",
+            "TM18",
+            "TM20",
+            "TM21",
+            "TM27",
+            "TM29",
+            "TM32",
+            "TM33",
+            "TM37",
+            "TM39",
+            "TM42",
+            "TM43",
+            "TM44",
+            "TM48",
+            "TM58",
+            "TM62",
+            "TM64",
+            "TM68",
+            "TM69",
+            "TM70",
+            "TM71",
+            "TM74",
+            "TM76",
+            "TM77",
+            "TM78",
+            "TM80",
+            "TM82",
+            "TM83",
+            "TM87",
+            "TM90",
+            "TM91",
+            "TM92"
+        ],
+        "by_tutor": [
+            "MOVE_SNORE",
+            "MOVE_HELPING_HAND",
+            "MOVE_ENDEAVOR",
+            "MOVE_ANCIENT_POWER",
+            "MOVE_EARTH_POWER",
+            "MOVE_IRON_DEFENSE",
+            "MOVE_MAGNET_RISE",
+            "MOVE_LAST_RESORT",
+            "MOVE_SWIFT"
+        ],
+        "egg_moves": []
+    },
+    "evolutions": [],
+    "offspring": "SPECIES_DIANCIE",
+    "footprint": {
+        "has": false,
+        "size": "FOOTPRINT_SMALL",
+        "type": "FOOTPRINT_TYPE_CUTE"
+    },
+    "pokedex_data": {
+        "height_meters": 0.7,
+        "weight_kilograms": 8.8,
+        "body_shape": "SHAPE_HEAD_ARMS",
+        "trainer_scale_f": 272,
+        "pokemon_scale_f": 337,
+        "trainer_scale_m": 256,
+        "pokemon_scale_m": 337,
+        "trainer_pos_f": 8,
+        "pokemon_pos_f": 21,
+        "trainer_pos_m": 9,
+        "pokemon_pos_m": 21,
+        "en": {
+            "name": "DIANCIE",
+            "category": "Jewel Pokémon",
+            "entry_text": [
+                "It can instantly create many\n",
+                "diamonds by compressing the carbon\n",
+                "in the air between its hands."
+            ]
+        },
+        "fr": {
+            "name": "DIANCIE",
+            "category": "Pokémon Joyau",
+            "entry_text": [
+                "Ce Pokémon est une mutation\n",
+                "spontanée de Strassie. Son corps\n",
+                "rose et luisant est d'une beauté\n",
+                "incomparable."
+            ]
+        },
+        "de": {
+            "name": "DIANCIE",
+            "category": "Edelstein-Pokémon",
+            "entry_text": [
+                "Dieses Pokémon ist eine Mutation\n",
+                "von Rocara. Sein rosafarben\n",
+                "schimmernder Körper gilt als\n",
+                "schönster Anblick überhaupt."
+            ]
+        },
+        "it": {
+            "name": "DIANCIE",
+            "category": "Pokémon Gemma",
+            "entry_text": [
+                "È in grado di creare una grande\n",
+                "quantità di diamanti in un istante\n",
+                "comprimendo tra le mani il carbonio\n",
+                "presente nell'aria."
+            ]
+        },
+        "es": {
+            "name": "DIANCIE",
+            "category": "Pokémon Joya",
+            "entry_text": [
+                "Es una transformación súbita de\n",
+                "Carbink. Se dice que su cuerpo, que\n",
+                "irradia destellos rosados, es lo\n",
+                "más bonito de este mundo."
+            ]
+        },
+        "jp": {
+            "name": "ディアンシ－",
+            "category": "ほうせきポケモン",
+            "entry_text": [
+                "メレシ－の　とつぜんへんい。\n",
+                "ピンクいろに　かがやく　からだは\n",
+                "せかいいち　うつくしいと　いわれる。"
+            ]
+        }
+    },
+    "catching_show": {
+        "pal_park_land_area": "PAL_PARK_AREA_LAND_SOUTH_WEST",
+        "pal_park_water_area": "PAL_PARK_AREA_WATER_NONE",
+        "catching_points": 90,
+        "rarity": 3,
+        "unused": 1285
+    }
+}

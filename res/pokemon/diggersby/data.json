@@ -1,0 +1,278 @@
+{
+    "base_stats": {
+        "hp": 85,
+        "attack": 56,
+        "defense": 77,
+        "speed": 78,
+        "special_attack": 50,
+        "special_defense": 77
+    },
+    "types": [
+        "TYPE_NORMAL",
+        "TYPE_GROUND"
+    ],
+    "catch_rate": 127,
+    "base_exp_reward": 148,
+    "ev_yields": {
+        "hp": 2,
+        "attack": 0,
+        "defense": 0,
+        "speed": 0,
+        "special_attack": 0,
+        "special_defense": 0
+    },
+    "held_items": {
+        "common": "ITEM_NONE",
+        "rare": "ITEM_NONE"
+    },
+    "gender_ratio": "GENDER_RATIO_FEMALE_50",
+    "hatch_cycles": 15,
+    "base_friendship": 70,
+    "exp_rate": "EXP_RATE_MEDIUM_FAST",
+    "egg_groups": [
+        "EGG_GROUP_FIELD",
+        "EGG_GROUP_FIELD"
+    ],
+    "abilities": [
+        "ABILITY_PICKUP",
+        "ABILITY_GLUTTONY"
+    ],
+    "safari_flee_rate": 0,
+    "body_color": "MON_COLOR_BROWN",
+    "flip_sprite": false,
+    "icon_palette": 2,
+    "learnset": {
+        "by_level": [
+            [
+                1,
+                "MOVE_SWORDS_DANCE"
+            ],
+            [
+                1,
+                "MOVE_TACKLE"
+            ],
+            [
+                1,
+                "MOVE_LEER"
+            ],
+            [
+                1,
+                "MOVE_AGILITY"
+            ],
+            [
+                1,
+                "MOVE_HAMMER_ARM"
+            ],
+            [
+                1,
+                "MOVE_MAGNITUDE"
+            ],
+            [
+                1,
+                "MOVE_GROWTH"
+            ],
+            [
+                7,
+                "MOVE_QUICK_ATTACK"
+            ],
+            [
+                13,
+                "MOVE_MUD_SLAP"
+            ],
+            [
+                15,
+                "MOVE_TAKE_DOWN"
+            ],
+            [
+                18,
+                "MOVE_MUD_SHOT"
+            ],
+            [
+                20,
+                "MOVE_DOUBLE_KICK"
+            ],
+            [
+                26,
+                "MOVE_ODOR_SLEUTH"
+            ],
+            [
+                31,
+                "MOVE_FLAIL"
+            ],
+            [
+                37,
+                "MOVE_DIG"
+            ],
+            [
+                42,
+                "MOVE_BOUNCE"
+            ],
+            [
+                48,
+                "MOVE_SUPER_FANG"
+            ],
+            [
+                53,
+                "MOVE_FACADE"
+            ],
+            [
+                57,
+                "MOVE_EARTHQUAKE"
+            ],
+            [
+                60,
+                "MOVE_HAMMER_ARM"
+            ]
+        ],
+        "by_tm": [
+            "TM01",
+            "TM06",
+            "TM08",
+            "TM10",
+            "TM15",
+            "TM17",
+            "TM21",
+            "TM23",
+            "TM26",
+            "TM27",
+            "TM28",
+            "TM31",
+            "TM32",
+            "TM36",
+            "TM37",
+            "TM39",
+            "TM41",
+            "TM42",
+            "TM43",
+            "TM44",
+            "TM45",
+            "TM46",
+            "TM49",
+            "TM56",
+            "TM58",
+            "TM60",
+            "TM66",
+            "TM67",
+            "TM68",
+            "TM71",
+            "TM75",
+            "TM78",
+            "TM80",
+            "TM82",
+            "TM83",
+            "TM86",
+            "TM87",
+            "TM89",
+            "TM90",
+            "HM01",
+            "HM03",
+            "HM04",
+            "HM06"
+        ],
+        "by_tutor": [
+            "MOVE_MUD_SLAP",
+            "MOVE_THUNDER_PUNCH",
+            "MOVE_FIRE_PUNCH",
+            "MOVE_SUPERPOWER",
+            "MOVE_ICE_PUNCH",
+            "MOVE_IRON_HEAD",
+            "MOVE_GASTRO_ACID",
+            "MOVE_SNORE",
+            "MOVE_ENDEAVOR",
+            "MOVE_EARTH_POWER",
+            "MOVE_GUNK_SHOT",
+            "MOVE_LAST_RESORT",
+            "MOVE_BOUNCE",
+            "MOVE_KNOCK_OFF",
+            "MOVE_UPROAR"
+        ],
+        "egg_moves": []
+    },
+    "evolutions": [],
+    "offspring": "SPECIES_BUNNELBY",
+    "footprint": {
+        "has": true,
+        "size": "FOOTPRINT_MEDIUM",
+        "type": "FOOTPRINT_TYPE_CUTE"
+    },
+    "pokedex_data": {
+        "height_meters": 1.0,
+        "weight_kilograms": 42.4,
+        "body_shape": "SHAPE_BIPEDAL_TAILED",
+        "trainer_scale_f": 272,
+        "pokemon_scale_f": 276,
+        "trainer_scale_m": 256,
+        "pokemon_scale_m": 276,
+        "trainer_pos_f": 8,
+        "pokemon_pos_f": 15,
+        "trainer_pos_m": 9,
+        "pokemon_pos_m": 15,
+        "en": {
+            "name": "DIGGERSBY",
+            "category": "Digging Pokémon",
+            "entry_text": [
+                "With its powerful ears, it can heft\n",
+                "boulders of over a ton. It helps at\n",
+                "construction sites."
+            ]
+        },
+        "fr": {
+            "name": "EXCAVARENNE",
+            "category": "Pokémon Fouisseur",
+            "entry_text": [
+                "Ses grandes oreilles sont si\n",
+                "musclées qu'il peut soulever un\n",
+                "rocher d'une tonne sans broncher.\n",
+                "Ce Pokémon est souvent utilisé sur\n",
+                "les chantiers."
+            ]
+        },
+        "de": {
+            "name": "GREBBIT",
+            "category": "Baugräber-Pokémon",
+            "entry_text": [
+                "Mit Ohren so mächtig wie ein Bagger\n",
+                "kann es selbst das härteste\n",
+                "Gestein zertrümmern. Ist es fertig\n",
+                "mit Graben, lümmelt es herum."
+            ]
+        },
+        "it": {
+            "name": "DIGGERSBY",
+            "category": "Pokémon Scavabuche",
+            "entry_text": [
+                "Con le sue grandi orecchie può\n",
+                "sollevare facilmente massi da più di\n",
+                "una tonnellata. Può essere di\n",
+                "grande aiuto nei cantieri edili."
+            ]
+        },
+        "es": {
+            "name": "DIGGERSBY",
+            "category": "Pokémon Excavador",
+            "entry_text": [
+                "Sus grandes orejas tienen tal\n",
+                "fuerza que con ellas puede\n",
+                "levantar con facilidad rocas de más\n",
+                "de una tonelada. Es de una ayuda\n",
+                "inestimable en las obras."
+            ]
+        },
+        "jp": {
+            "name": "ホル－ド",
+            "category": "あなほりポケモン",
+            "entry_text": [
+                "おおきな　みみは　１トンを　こえる\n",
+                "いわを　らくに　もちあげる　パワ－。\n",
+                "こうじげんばで　だいかつやくする。"
+            ]
+        }
+    },
+    "catching_show": {
+        "pal_park_land_area": "PAL_PARK_AREA_LAND_SOUTH_WEST",
+        "pal_park_water_area": "PAL_PARK_AREA_WATER_NONE",
+        "catching_points": 70,
+        "rarity": 20,
+        "unused": 1285
+    }
+}

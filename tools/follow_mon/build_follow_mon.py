@@ -42,7 +42,7 @@ from pathlib import Path
 # ---------------------------------------------------------------------------
 
 HGSS_SPRITE_COUNT = 566
-GEN5_SPRITE_COUNT = 43
+GEN5_SPRITE_COUNT = 115
 
 # HGSS ROM internal archive paths
 HGSS_MMODEL = "a/0/8/1"
@@ -112,7 +112,7 @@ LAYOUT: list[tuple[str, int]] = [
 HGSS_MEMBER_COUNT = sum(count for name, count in LAYOUT if name != "GEN5_SPRITES")
 TOTAL_MEMBER_COUNT = sum(count for _, count in LAYOUT)
 assert HGSS_MEMBER_COUNT == 741
-assert TOTAL_MEMBER_COUNT == 784
+assert TOTAL_MEMBER_COUNT == HGSS_MEMBER_COUNT + GEN5_SPRITE_COUNT
 
 HEADER_REL_PATH = Path("include/overlay005/follow_mon_archive.h")
 

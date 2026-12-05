@@ -1,0 +1,255 @@
+{
+    "base_stats": {
+        "hp": 126,
+        "attack": 131,
+        "defense": 95,
+        "speed": 99,
+        "special_attack": 131,
+        "special_defense": 98
+    },
+    "types": [
+        "TYPE_FAIRY",
+        "TYPE_FAIRY"
+    ],
+    "catch_rate": 45,
+    "base_exp_reward": 255,
+    "ev_yields": {
+        "hp": 3,
+        "attack": 0,
+        "defense": 0,
+        "speed": 0,
+        "special_attack": 0,
+        "special_defense": 0
+    },
+    "held_items": {
+        "common": "ITEM_NONE",
+        "rare": "ITEM_NONE"
+    },
+    "gender_ratio": "GENDER_RATIO_NO_GENDER",
+    "hatch_cycles": 120,
+    "base_friendship": 0,
+    "exp_rate": "EXP_RATE_SLOW",
+    "egg_groups": [
+        "EGG_GROUP_UNDISCOVERED",
+        "EGG_GROUP_UNDISCOVERED"
+    ],
+    "abilities": [
+        "ABILITY_PIXILATE",
+        "ABILITY_NONE"
+    ],
+    "safari_flee_rate": 0,
+    "body_color": "MON_COLOR_BLUE",
+    "flip_sprite": false,
+    "icon_palette": 0,
+    "learnset": {
+        "by_level": [
+            [
+                1,
+                "MOVE_TAKE_DOWN"
+            ],
+            [
+                1,
+                "MOVE_INGRAIN"
+            ],
+            [
+                1,
+                "MOVE_AROMATHERAPY"
+            ],
+            [
+                1,
+                "MOVE_WISH"
+            ],
+            [
+                5,
+                "MOVE_LIGHT_SCREEN"
+            ],
+            [
+                10,
+                "MOVE_AURORA_BEAM"
+            ],
+            [
+                18,
+                "MOVE_GRAVITY"
+            ],
+            [
+                26,
+                "MOVE_CALM_MIND"
+            ],
+            [
+                35,
+                "MOVE_MOONBLAST"
+            ],
+            [
+                44,
+                "MOVE_MEGAHORN"
+            ],
+            [
+                51,
+                "MOVE_NIGHT_SLASH"
+            ],
+            [
+                55,
+                "MOVE_GIGA_DRAIN"
+            ],
+            [
+                59,
+                "MOVE_PSYCH_UP"
+            ],
+            [
+                63,
+                "MOVE_MIST"
+            ],
+            [
+                72,
+                "MOVE_NATURE_POWER"
+            ],
+            [
+                80,
+                "MOVE_CLOSE_COMBAT"
+            ],
+            [
+                88,
+                "MOVE_GIGA_IMPACT"
+            ],
+            [
+                93,
+                "MOVE_OUTRAGE"
+            ]
+        ],
+        "by_tm": [
+            "TM04",
+            "TM05",
+            "TM06",
+            "TM07",
+            "TM10",
+            "TM11",
+            "TM15",
+            "TM16",
+            "TM17",
+            "TM18",
+            "TM19",
+            "TM21",
+            "TM24",
+            "TM25",
+            "TM27",
+            "TM29",
+            "TM32",
+            "TM33",
+            "TM42",
+            "TM43",
+            "TM44",
+            "TM52",
+            "TM58",
+            "TM62",
+            "TM68",
+            "TM70",
+            "TM73",
+            "TM77",
+            "TM78",
+            "TM80",
+            "TM82",
+            "TM83",
+            "TM86",
+            "TM87",
+            "TM90",
+            "TM91",
+            "HM01",
+            "HM05"
+        ],
+        "by_tutor": [
+            "MOVE_SNORE",
+            "MOVE_ENDEAVOR",
+            "MOVE_OUTRAGE",
+            "MOVE_ZEN_HEADBUTT",
+            "MOVE_SEED_BOMB",
+            "MOVE_SWIFT"
+        ],
+        "egg_moves": []
+    },
+    "evolutions": [],
+    "offspring": "SPECIES_XERNEAS",
+    "footprint": {
+        "has": true,
+        "size": "FOOTPRINT_MEDIUM",
+        "type": "FOOTPRINT_TYPE_TOUGH"
+    },
+    "pokedex_data": {
+        "height_meters": 3.0,
+        "weight_kilograms": 215.0,
+        "body_shape": "SHAPE_QUADRUPED",
+        "trainer_scale_f": 272,
+        "pokemon_scale_f": 276,
+        "trainer_scale_m": 256,
+        "pokemon_scale_m": 276,
+        "trainer_pos_f": 8,
+        "pokemon_pos_f": 6,
+        "trainer_pos_m": 9,
+        "pokemon_pos_m": 6,
+        "en": {
+            "name": "XERNEAS",
+            "category": "Life Pokémon",
+            "entry_text": [
+                "When the horns on its head shine in\n",
+                "seven colors, it is said to be\n",
+                "sharing everlasting life."
+            ]
+        },
+        "fr": {
+            "name": "XERNEAS",
+            "category": "Pokémon Existence",
+            "entry_text": [
+                "On dit que ce Pokémon immortel peut\n",
+                "offrir ses forces vitales. Il a été\n",
+                "ranimé après avoir passé 1 000 ans\n",
+                "endormi sous la forme d'un arbre."
+            ]
+        },
+        "de": {
+            "name": "XERNEAS",
+            "category": "Lebens-Pokémon",
+            "entry_text": [
+                "Legenden nach kann dieses Pokémon\n",
+                "ewiges Leben spenden. In Gestalt\n",
+                "eines Baumes ist es aus seinem\n",
+                "tausendjährigen Schlaf erwacht."
+            ]
+        },
+        "it": {
+            "name": "XERNEAS",
+            "category": "Pokémon Creazione",
+            "entry_text": [
+                "Si dice che possieda l'immortalità e\n",
+                "possa farne dono agli altri. Torna\n",
+                "in vita dopo aver dormito per 1000\n",
+                "anni sotto forma di albero."
+            ]
+        },
+        "es": {
+            "name": "XERNEAS",
+            "category": "Pokémon Creación",
+            "entry_text": [
+                "Cuando los cuernos de su cabeza\n",
+                "brillan en siete colores, se dice\n",
+                "que comparte el don de la vida\n",
+                "eterna."
+            ]
+        },
+        "jp": {
+            "name": "ゼルネアス",
+            "category": "せいめいポケモン",
+            "entry_text": [
+                "えいえんの　いのちを\n",
+                "わけあたえると\n",
+                "いわれている。じゅもくの　すがたで\n",
+                "１０００ねん　ねむり　ふっかつする。"
+            ]
+        }
+    },
+    "catching_show": {
+        "pal_park_land_area": "PAL_PARK_AREA_LAND_NORTH_EAST",
+        "pal_park_water_area": "PAL_PARK_AREA_WATER_NONE",
+        "catching_points": 90,
+        "rarity": 3,
+        "unused": 3854
+    }
+}
