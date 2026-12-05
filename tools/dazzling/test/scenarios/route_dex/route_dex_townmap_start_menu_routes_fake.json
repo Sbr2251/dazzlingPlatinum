@@ -1,6 +1,6 @@
 {
  "name": "route_dex_townmap_start_menu_routes_fake",
- "_note": "R3: A1-03 on Route 202 with the Town Map and SIM_ROUTE_DEX_FAKE=1 (fake visited cards: 201, 202, Jubilife, 203, 204 S/N; 205 S unvisited). Start menu shows ROUTES (no Pokedex yet, so it is first); A opens the Town Map on Route 202 with its card on the bottom screen. R/L jump between visited routes in route order (wrapping), the touch arrows do the same; B returns to the start menu, B again to the field. Check the screenshots: card name per step as in the shot names.",
+ "_note": "R3: A1-03 on Route 202 with the Town Map and SIM_ROUTE_DEX_FAKE=1 (fake route list: 201, 202, Jubilife, 203, 204 S/N visited, 205 S unvisited, 206 visited with 20 filled tiles = worst case for VRAM/heap; Routes 201-203 use R2's fake cards). Start menu shows ROUTES (no Pokedex yet, so it is first); A opens the Town Map on Route 202 with its card on the bottom screen. R/L jump between visited routes in route order (wrapping, skipping unvisited 205 S), the touch arrows do the same; B returns to the start menu, B again to the field. Check the screenshots: the card per step is in the shot name.",
  "requires_exists": [
   "~/dz-team.noindex/parity-hudgame/.parity-out/saves/A1-03_route201_to_sandgem.sav"
  ],
@@ -134,7 +134,7 @@
    "step": 40
   },
   {
-   "screenshot": "routes_l_wrap_route204n"
+   "screenshot": "routes_l_wrap_route206_20_tiles"
   },
   {
    "touch": [
@@ -147,7 +147,7 @@
    "step": 40
   },
   {
-   "screenshot": "routes_touch_prev_route204s"
+   "screenshot": "routes_touch_prev_skips_205s_route204n"
   },
   {
    "touch": [
@@ -160,7 +160,7 @@
    "step": 40
   },
   {
-   "screenshot": "routes_touch_next_route204n"
+   "screenshot": "routes_touch_next_skips_205s_route206"
   },
   {
    "press": "B",

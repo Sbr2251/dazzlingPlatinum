@@ -229,7 +229,7 @@ typedef struct FakeRoute {
     u16 mapHeader;
     u8 visited;
     u8 numTiles;
-    FakeRouteTile tiles[8];
+    FakeRouteTile tiles[20];
 } FakeRoute;
 
 static const FakeRoute sFakeRoutes[] = {
@@ -279,6 +279,29 @@ static const FakeRoute sFakeRoutes[] = {
         { SPECIES_PACHIRISU, ROUTE_DEX_TILE_DARK, ROUTE_DEX_TIME_ANY },
         { SPECIES_SHELLOS, ROUTE_DEX_TILE_DARK, ROUTE_DEX_TIME_ANY },
         { SPECIES_HOOTHOOT, ROUTE_DEX_TILE_DARK, ROUTE_DEX_TIME_NIGHT },
+    } },
+    // Worst case for VRAM and heap: 20 tiles, all filled (20 different party icons), complete.
+    { MAP_HEADER_ROUTE_206, TRUE, 20, {
+        { SPECIES_GEODUDE, ROUTE_DEX_TILE_FILLED, ROUTE_DEX_TIME_ANY },
+        { SPECIES_ZUBAT, ROUTE_DEX_TILE_FILLED, ROUTE_DEX_TIME_ANY },
+        { SPECIES_MACHOP, ROUTE_DEX_TILE_FILLED, ROUTE_DEX_TIME_ANY },
+        { SPECIES_PONYTA, ROUTE_DEX_TILE_FILLED, ROUTE_DEX_TIME_ANY },
+        { SPECIES_BUDEW, ROUTE_DEX_TILE_FILLED, ROUTE_DEX_TIME_ANY },
+        { SPECIES_KRICKETUNE, ROUTE_DEX_TILE_FILLED, ROUTE_DEX_TIME_ANY },
+        { SPECIES_STARAVIA, ROUTE_DEX_TILE_FILLED, ROUTE_DEX_TIME_ANY },
+        { SPECIES_BIBAREL, ROUTE_DEX_TILE_FILLED, ROUTE_DEX_TIME_ANY },
+        { SPECIES_LUXIO, ROUTE_DEX_TILE_FILLED, ROUTE_DEX_TIME_ANY },
+        { SPECIES_PSYDUCK, ROUTE_DEX_TILE_FILLED, ROUTE_DEX_TIME_ANY },
+        { SPECIES_GOLDEEN, ROUTE_DEX_TILE_FILLED, ROUTE_DEX_TIME_ANY },
+        { SPECIES_MAGIKARP, ROUTE_DEX_TILE_FILLED, ROUTE_DEX_TIME_ANY },
+        { SPECIES_GYARADOS, ROUTE_DEX_TILE_FILLED, ROUTE_DEX_TIME_ANY },
+        { SPECIES_SEAKING, ROUTE_DEX_TILE_FILLED, ROUTE_DEX_TIME_ANY },
+        { SPECIES_TENTACOOL, ROUTE_DEX_TILE_FILLED, ROUTE_DEX_TIME_ANY },
+        { SPECIES_SHELLOS, ROUTE_DEX_TILE_FILLED, ROUTE_DEX_TIME_ANY },
+        { SPECIES_BUIZEL, ROUTE_DEX_TILE_FILLED, ROUTE_DEX_TIME_ANY },
+        { SPECIES_PACHIRISU, ROUTE_DEX_TILE_FILLED, ROUTE_DEX_TIME_ANY },
+        { SPECIES_HOOTHOOT, ROUTE_DEX_TILE_FILLED, ROUTE_DEX_TIME_NIGHT },
+        { SPECIES_DRIFLOON, ROUTE_DEX_TILE_FILLED, ROUTE_DEX_TIME_NIGHT },
     } },
 };
 
@@ -410,6 +433,11 @@ static void TownMap_DrawRouteCard(TownMapAppData *appData, TownMapRouteCards *rc
             rc->view = RouteDexCardView_New(&rc->viewTemplate, appData->bgConfig, card, rc->name);
             drawn = rc->view != NULL;
         } else {
+            // SetCard re-places the rebuilt window at the old position with the new size (and
+            // clears that rect): park it hidden at the top first, so a taller card cannot wipe
+            // the arrow buttons below the card area.
+            RouteDexCardView_SetVisible(rc->view, FALSE);
+            RouteDexCardView_SetPosition(rc->view, 0, 0);
             drawn = RouteDexCardView_SetCard(rc->view, card, rc->name);
         }
     }
