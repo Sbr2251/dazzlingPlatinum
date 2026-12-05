@@ -15,6 +15,7 @@ BOOL TownMap_RouteCard_IsEnabled(TownMapAppData *appData);
 void TownMap_RouteCard_DrawLayoutBackground(TownMapAppData *appData);
 void TownMap_RouteCard_DrawBottomScreen(TownMapAppData *appData);
 void TownMap_RouteCard_Hide(TownMapAppData *appData);
+void TownMap_RouteCard_Update(TownMapAppData *appData); // every frame, before the OAM transfer
 void TownMap_RouteCard_OnCursorMoved(TownMapAppData *appData);
 BOOL TownMap_RouteCard_HandleInput(TownMapAppData *appData);
 

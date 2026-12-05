@@ -13,12 +13,14 @@
 #include "applications/town_map/map_blocks.h"
 
 #include "bg_window.h"
+#include "char_transfer.h"
 #include "font.h"
 #include "heap.h"
 #include "map_header_util.h"
 #include "map_matrix.h"
 #include "render_window.h"
 #include "route_dex.h"
+#include "route_dex_card.h"
 #include "sound_playback.h"
 #include "string_gf.h"
 #include "system.h"
@@ -27,10 +29,14 @@
 
 // Bottom-screen layout (tiles) while the cards are enabled. The card sits above the zoom button,
 // which moves from the middle of the screen to the bottom; the L/R arrows flank the button.
-#define CARD_WINDOW_X      2
-#define CARD_WINDOW_Y      2
-#define CARD_WINDOW_WIDTH  28
-#define CARD_WINDOW_HEIGHT 11
+#define CARD_AREA_HEIGHT   112 // pixels above the zoom button panel; the card is centred in it
+#define CARD_COLUMNS       8 // tiles per row: up to 20 species -> 3 rows, 224 x 112 px
+#define CARD_MAX_TILES_W   32 // the card window can take the whole width...
+#define CARD_MAX_TILES_H   14 // ...and the whole card area
+#define NAME_WINDOW_X      2 // no card here: a frame with the location name
+#define NAME_WINDOW_Y      6
+#define NAME_WINDOW_WIDTH  28
+#define NAME_WINDOW_HEIGHT 2
 #define CLASSIC_ZOOM_BUTTON_X 13
 #define CLASSIC_ZOOM_BUTTON_Y 10
 #define ZOOM_BUTTON_X      13
@@ -44,10 +50,12 @@
 // Tiles on BG_LAYER_SUB_0, at the top of the range. The signpost/description windows of the
 // zoomed-in bottom screen use the same tiles, but the card is only shown on the zoom-button
 // screen and is redrawn whenever the bottom screen switches back to it.
-#define BASE_TILE_CARD    (1023 - CARD_WINDOW_WIDTH * CARD_WINDOW_HEIGHT)
-#define BASE_TILE_ARROW_L (BASE_TILE_CARD - ARROW_WINDOW_WIDTH * ARROW_WINDOW_HEIGHT)
+#define BASE_TILE_CARD    (1023 - CARD_MAX_TILES_W * CARD_MAX_TILES_H)
+#define BASE_TILE_NAME    (BASE_TILE_CARD - NAME_WINDOW_WIDTH * NAME_WINDOW_HEIGHT)
+#define BASE_TILE_ARROW_L (BASE_TILE_NAME - ARROW_WINDOW_WIDTH * ARROW_WINDOW_HEIGHT)
 #define BASE_TILE_ARROW_R (BASE_TILE_ARROW_L - ARROW_WINDOW_WIDTH * ARROW_WINDOW_HEIGHT)
 #define BASE_TILE_FRAME   (BASE_TILE_ARROW_R - STANDARD_WINDOW_TILE_COUNT)
+#define PLTT_CARD         12 // route dex card chrome (worker R2's renderer)
 #define PLTT_FRAME        13
 #define PLTT_TEXT         15
 
@@ -75,7 +83,11 @@ struct TownMapRouteCards {
     int overrideHeader; // card shown at the override cell instead of the cell's own map (caves, L/R)
     int overrideX;
     int overrideZ;
-    Window cardWindow;
+    RouteDexCardViewTemplate viewTemplate;
+    RouteDexCardView *view; // NULL until the first card is drawn (or when VRAM ran out)
+    CharTransferAllocation objVram; // icons and pips of the card (sub OBJ VRAM)
+    BOOL nameShown;
+    Window nameWindow;
     Window arrowWindows[NUM_ROUTE_ARROWS];
     RouteDexCard card;
     String *name;
@@ -322,7 +334,12 @@ static BOOL Cards_IsVisited(const TownMapRouteCards *rc, SaveData *saveData, u16
 static BOOL Cards_FillCard(const TownMapRouteCards *rc, SaveData *saveData, u16 mapHeader, RouteDexCard *out)
 {
     if (!rc->fake) {
-        return RouteDex_FillCard(saveData, mapHeader, out);
+        return RouteDexCard_Get(saveData, mapHeader, out);
+    }
+
+    // Routes 201-203: worker R2's fake cards (the mock's Route 202 4/9 card, ...); the others ours.
+    if ((mapHeader == MAP_HEADER_ROUTE_201 || mapHeader == MAP_HEADER_ROUTE_202 || mapHeader == MAP_HEADER_ROUTE_203) && RouteDexCard_Get(saveData, mapHeader, out)) {
+        return TRUE;
     }
 
     memset(out, 0, sizeof(*out));
@@ -356,63 +373,61 @@ static BOOL Cards_FillCard(const TownMapRouteCards *rc, SaveData *saveData, u16 
 
 static const TextColor sCardTextColor = TEXT_COLOR(1, 2, 15);
 
-// Placeholder card (route name, n/m and the tile states) until worker R2's renderer lands.
-// card == NULL: no route card here; the frame only shows the location name.
+static void ShowNameWindow(TownMapAppData *appData, TownMapRouteCards *rc, BOOL show)
+{
+    Window *window = &rc->nameWindow;
+
+    if (!show) {
+        if (rc->nameShown) {
+            Window_EraseStandardFrame(window, TRUE);
+            Window_ClearTilemap(window);
+            Bg_ScheduleTilemapTransfer(appData->bgConfig, BG_LAYER_SUB_0);
+            rc->nameShown = FALSE;
+        }
+
+        return;
+    }
+
+    Window_DrawStandardFrame(window, TRUE, BASE_TILE_FRAME, PLTT_FRAME);
+    Window_FillTilemap(window, 15);
+    Text_AddPrinterWithParamsAndColor(window, FONT_SYSTEM, appData->hoveredMapName, (NAME_WINDOW_WIDTH * TILE_WIDTH_PIXELS - Font_CalcStringWidth(FONT_SYSTEM, appData->hoveredMapName, 0)) / 2, 0, TEXT_SPEED_NO_TRANSFER, sCardTextColor, NULL);
+    Window_CopyToVRAM(window);
+    Window_PutToTilemap(window);
+    Bg_ScheduleTilemapTransfer(appData->bgConfig, BG_LAYER_SUB_0);
+    rc->nameShown = TRUE;
+}
+
+// The card of mapHeader (worker R2's renderer: Platinum window chrome, party icons), centred
+// above the zoom button. card == NULL: no route card here, a frame with the location name.
 static void TownMap_DrawRouteCard(TownMapAppData *appData, TownMapRouteCards *rc, int mapHeader, const RouteDexCard *card)
 {
-    static const charcode_t sUnknownChars[] = { 0x01AC, 0x01AC, 0x01AC, 0xFFFF }; // "???"
-    Window *window = &rc->cardWindow;
-    u32 windowWidth = CARD_WINDOW_WIDTH * TILE_WIDTH_PIXELS;
-
-    Window_FillTilemap(window, 15);
+    BOOL drawn = FALSE;
 
     if (card != NULL) {
         MapHeader_LoadName(mapHeader, appData->heapID, rc->name);
-    } else {
-        String_Copy(rc->name, appData->hoveredMapName);
-    }
 
-    Text_AddPrinterWithParamsAndColor(window, FONT_SYSTEM, rc->name, 4, 2, TEXT_SPEED_NO_TRANSFER, sCardTextColor, NULL);
-
-    if (card != NULL && !card->visited) {
-        String_CopyChars(rc->text, sUnknownChars);
-        Text_AddPrinterWithParamsAndColor(window, FONT_SYSTEM, rc->text, (windowWidth - Font_CalcStringWidth(FONT_SYSTEM, rc->text, 0)) / 2, 44, TEXT_SPEED_NO_TRANSFER, sCardTextColor, NULL);
-    } else if (card != NULL) {
-        String *number = String_Init(8, appData->heapID);
-
-        String_FormatInt(rc->text, card->numFilled, 2, PADDING_MODE_NONE, CHARSET_MODE_EN);
-        String_AppendChar(rc->text, 0x01B1); // '/'
-        String_FormatInt(number, card->numTiles, 2, PADDING_MODE_NONE, CHARSET_MODE_EN);
-        String_Concat(rc->text, number);
-        String_Free(number);
-
-        Text_AddPrinterWithParamsAndColor(window, FONT_SYSTEM, rc->text, windowWidth - 4 - Font_CalcStringWidth(FONT_SYSTEM, rc->text, 0), 2, TEXT_SPEED_NO_TRANSFER, sCardTextColor, NULL);
-
-        for (int t = 0; t < card->numTiles; t++) {
-            u16 x = 8 + (t % 8) * 26;
-            u16 y = 22 + (t / 8) * 24;
-
-            switch (card->tiles[t].state) {
-            case ROUTE_DEX_TILE_FILLED:
-                Window_FillRectWithColor(window, 1, x, y, 20, 20);
-                Window_FillRectWithColor(window, 5, x + 1, y + 1, 18, 18);
-                break;
-            case ROUTE_DEX_TILE_HOLLOW:
-                Window_FillRectWithColor(window, 1, x, y, 20, 20);
-                Window_FillRectWithColor(window, 15, x + 2, y + 2, 16, 16);
-                break;
-            default:
-                Window_FillRectWithColor(window, 1, x, y, 20, 20);
-                break;
-            }
-
-            if (card->tiles[t].timeMark != ROUTE_DEX_TIME_ANY) {
-                Window_FillRectWithColor(window, card->tiles[t].timeMark == ROUTE_DEX_TIME_DAY ? 3 : 2, x + 14, y, 6, 6);
-            }
+        if (rc->view == NULL) {
+            rc->view = RouteDexCardView_New(&rc->viewTemplate, appData->bgConfig, card, rc->name);
+            drawn = rc->view != NULL;
+        } else {
+            drawn = RouteDexCardView_SetCard(rc->view, card, rc->name);
         }
     }
 
-    Window_CopyToVRAM(window);
+    if (drawn) {
+        int width, height;
+
+        RouteDexCardView_GetSize(rc->view, &width, &height);
+        ShowNameWindow(appData, rc, FALSE);
+        RouteDexCardView_SetPosition(rc->view, (HW_LCD_WIDTH - width) / 2, height < CARD_AREA_HEIGHT ? (CARD_AREA_HEIGHT - height) / 2 : 0);
+        RouteDexCardView_SetVisible(rc->view, TRUE);
+    } else {
+        if (rc->view != NULL) {
+            RouteDexCardView_SetVisible(rc->view, FALSE);
+        }
+
+        ShowNameWindow(appData, rc, TRUE);
+    }
 }
 
 static void DrawArrowWindow(TownMapAppData *appData, TownMapRouteCards *rc, enum RouteArrow arrow)
@@ -641,9 +656,30 @@ void TownMap_RouteCard_Init(TownMapAppData *appData)
         rc->overrideZ = appData->initialCursorZ;
     }
 
-    Window_Add(appData->bgConfig, &rc->cardWindow, BG_LAYER_SUB_0, CARD_WINDOW_X, CARD_WINDOW_Y, CARD_WINDOW_WIDTH, CARD_WINDOW_HEIGHT, PLTT_TEXT, BASE_TILE_CARD);
+    Window_Add(appData->bgConfig, &rc->nameWindow, BG_LAYER_SUB_0, NAME_WINDOW_X, NAME_WINDOW_Y, NAME_WINDOW_WIDTH, NAME_WINDOW_HEIGHT, PLTT_TEXT, BASE_TILE_NAME);
     Window_Add(appData->bgConfig, &rc->arrowWindows[ROUTE_ARROW_PREV], BG_LAYER_SUB_0, ARROW_L_WINDOW_X, ARROW_WINDOW_Y, ARROW_WINDOW_WIDTH, ARROW_WINDOW_HEIGHT, PLTT_TEXT, BASE_TILE_ARROW_L);
     Window_Add(appData->bgConfig, &rc->arrowWindows[ROUTE_ARROW_NEXT], BG_LAYER_SUB_0, ARROW_R_WINDOW_X, ARROW_WINDOW_Y, ARROW_WINDOW_WIDTH, ARROW_WINDOW_HEIGHT, PLTT_TEXT, BASE_TILE_ARROW_R);
+
+    RouteDexCardViewTemplate *tmpl = &rc->viewTemplate;
+
+    tmpl->layout = ROUTE_DEX_CARD_LAYOUT_GRID;
+    tmpl->columns = CARD_COLUMNS;
+    tmpl->screen = DS_SCREEN_SUB;
+    tmpl->oamPriority = 0;
+    tmpl->chrome = ROUTE_DEX_CARD_CHROME_WINDOW;
+    tmpl->bgLayer = BG_LAYER_SUB_0;
+    tmpl->bgPalette = PLTT_CARD;
+    tmpl->bgBaseTile = BASE_TILE_CARD;
+    tmpl->objPlttSlot = -1;
+    tmpl->heapID = appData->heapID;
+
+    // A fixed OBJ VRAM range for the card's icons, reused by every card (sub OBJ VRAM, bank D).
+    if (CharTransfer_AllocRange(RouteDexCardView_CalcObjVramSize(tmpl), FALSE, NNS_G2D_VRAM_TYPE_2DSUB, &rc->objVram)) {
+        tmpl->objVramOffset = rc->objVram.offset;
+        tmpl->objVramSize = rc->objVram.size;
+    } else {
+        memset(&rc->objVram, 0, sizeof(rc->objVram));
+    }
 
     graphicsMan->zoomButtonX = ZOOM_BUTTON_X;
     graphicsMan->zoomButtonY = ZOOM_BUTTON_Y;
@@ -658,7 +694,13 @@ void TownMap_RouteCard_Free(TownMapAppData *appData)
         return;
     }
 
-    Window_Remove(&rc->cardWindow);
+    RouteDexCardView_Free(rc->view);
+
+    if (rc->objVram.size != 0) {
+        CharTransfer_ClearRange(&rc->objVram);
+    }
+
+    Window_Remove(&rc->nameWindow);
     Window_Remove(&rc->arrowWindows[ROUTE_ARROW_PREV]);
     Window_Remove(&rc->arrowWindows[ROUTE_ARROW_NEXT]);
     String_Free(rc->text);
@@ -683,15 +725,32 @@ void TownMap_RouteCard_DrawBottomScreen(TownMapAppData *appData)
     LoadStandardWindowGraphics(appData->bgConfig, BG_LAYER_SUB_0, BASE_TILE_FRAME, PLTT_FRAME, STANDARD_WINDOW_SYSTEM, appData->heapID);
     DrawArrowWindow(appData, rc, ROUTE_ARROW_PREV);
     DrawArrowWindow(appData, rc, ROUTE_ARROW_NEXT);
-    Window_DrawStandardFrame(&rc->cardWindow, TRUE, BASE_TILE_FRAME, PLTT_FRAME);
+    rc->nameShown = FALSE;
     UpdateCard(appData, rc, TRUE);
     Bg_ScheduleTilemapTransfer(appData->bgConfig, BG_LAYER_SUB_0);
 }
 
 void TownMap_RouteCard_Hide(TownMapAppData *appData)
 {
+    TownMapRouteCards *rc = appData->routeCards;
+
+    if (rc == NULL) {
+        return;
+    }
+
+    // The zoomed-in screen's windows take the card's tiles: everything is redrawn on return.
+    rc->shownKey = CARD_KEY_NONE;
+    rc->nameShown = FALSE;
+
+    if (rc->view != NULL) {
+        RouteDexCardView_SetVisible(rc->view, FALSE);
+    }
+}
+
+void TownMap_RouteCard_Update(TownMapAppData *appData)
+{
     if (appData->routeCards != NULL) {
-        appData->routeCards->shownKey = CARD_KEY_NONE;
+        RouteDexCardView_Update(appData->routeCards->view);
     }
 }
 

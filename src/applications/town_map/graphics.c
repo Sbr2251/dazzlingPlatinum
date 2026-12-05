@@ -291,6 +291,7 @@ BOOL TownMap_UpdateFlyLocationSprites(TownMapAppData *appData)
     TownMapGraphicsManager *graphicsMan = appData->graphicsMan;
 
     TownMap_BlinkHoveredFlyLocation(graphicsMan->flyLocations, appData->mode);
+    TownMap_RouteCard_Update(appData);
     return FALSE;
 }
 
