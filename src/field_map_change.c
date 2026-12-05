@@ -62,6 +62,7 @@
 #include "savedata.h"
 #include "savedata_misc.h"
 #include "screen_fade.h"
+#include "route_dex.h"
 #include "script_manager.h"
 #include "sound.h"
 #include "sound_playback.h"
@@ -317,6 +318,7 @@ void FieldMapChange_UpdateGameData(FieldSystem *fieldSystem, BOOL noWarp)
     }
 
     FieldSystem_RunInitScript(fieldSystem, INIT_SCRIPT_ON_TRANSITION);
+    RouteDex_MarkVisited(fieldSystem->saveData, mapHeaderID);
 
     fieldSystem->wildBattleMetadata.encounterAttempts = 0;
     fieldSystem->wildBattleMetadata.wildMonDefeated = 0;
@@ -686,6 +688,7 @@ static BOOL FieldTask_LoadSavedGameMap(FieldTask *task)
             FieldMapChange_InitTerrainCollisionManager(fieldSystem);
             sub_020559DC(fieldSystem);
             FieldMapChange_LoadObjects(fieldSystem);
+            RouteDex_MarkVisited(fieldSystem->saveData, fieldSystem->location->mapHeaderID);
         }
 
         sub_02053494(fieldSystem);

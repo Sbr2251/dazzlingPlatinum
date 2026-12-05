@@ -59,4 +59,21 @@ BOOL RouteDex_FillCard(SaveData *saveData, u16 mapHeaderID, RouteDexCard *out); 
 BOOL RouteDex_ShouldShowOnEntry(SaveData *saveData, u16 mapHeaderID);
 void RouteDex_MarkShownOnEntry(SaveData *saveData, u16 mapHeaderID);
 
+// Number of routes with a card that the player has visited
+int RouteDex_NumVisited(SaveData *saveData);
+
+// ---- Backend plumbing (R1): not for UI callers ----
+struct FieldBattleDTO;
+
+// Wild-encounter hook (encounter.c, at the start of every battle): records each wild battler
+// on the map's card. Trainer, link, frontier, Pal Park and catching-tutorial battles are ignored,
+// and so is any species the map's card does not list (scripted legendaries, swarms, radar...).
+void RouteDex_OnBattleStart(SaveData *saveData, u16 mapHeaderID, const struct FieldBattleDTO *dto);
+
+// Save block (savedata.c): kept outside the vanilla save blocks, see src/route_dex.c.
+// SaveData_Erase wipes all 128 flash pages, so it needs no hook of its own.
+void RouteDex_SaveData_Load(SaveData *saveData); // after the main save loaded
+void RouteDex_SaveData_Clear(void); // new game / no save
+BOOL RouteDex_SaveData_Write(SaveData *saveData); // with every save of the normal block
+
 #endif // POKEPLATINUM_ROUTE_DEX_H
