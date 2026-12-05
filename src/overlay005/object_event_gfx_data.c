@@ -828,7 +828,7 @@ const ObjectEventGfxFileEntry gObjectEventGfxTexturesTable[] = {
     OBJ_EVENT_TEXTURE(MIRA,                                 mira_nsbtx),
     OBJ_EVENT_TEXTURE(DUMMY_146,                            dummy_9_nsbtx),
     OBJ_EVENT_TEXTURE(DUMMY_147,                            dummy_10_nsbtx),
-    OBJ_EVENT_TEXTURE(BARRY,                                barry_nsbtx),
+    OBJ_EVENT_TEXTURE(BARRY,                                garius_nsbtx),
     OBJ_EVENT_TEXTURE(UNUSED_BIG_MAN_1,                     unused_big_man_0_nsbtx),
     OBJ_EVENT_TEXTURE(UNUSED_BIG_MAN_2,                     unused_big_man_1_nsbtx),
     OBJ_EVENT_TEXTURE(UXIE,                                 uxie_nsbtx),
