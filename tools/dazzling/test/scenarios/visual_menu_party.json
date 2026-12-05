@@ -37,6 +37,13 @@
    "step": 60
   },
   {
+   "press": "DOWN",
+   "frames": 10
+  },
+  {
+   "step": 60
+  },
+  {
    "press": "A",
    "frames": 10
   },
@@ -49,5 +56,5 @@
    "tolerance": 0.0
   }
  ],
- "_note": "Start menu (X), DOWN once, A: party menu (Choose a Pokemon). Full frame."
+ "_note": "Start menu (X), DOWN twice (past ROUTES), A: party menu (Choose a Pokemon). Full frame."
 }
