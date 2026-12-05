@@ -169,6 +169,7 @@ pokeplatinum_c = files(
     'spawn_locations.c',
     'field_overworld_weather.c',
     'start_menu.c',
+    'route_dex.c',
     'unk_0203C954.c',
     'field_system.c',
     'dw_puzzle_state.c',
