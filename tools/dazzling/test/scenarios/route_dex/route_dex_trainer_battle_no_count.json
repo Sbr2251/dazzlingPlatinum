@@ -1,0 +1,223 @@
+{
+  "name": "route_dex_trainer_battle_no_count",
+  "_note": "Route Dex: trainer battles never fill a tile. A trainer battle against a Shinx (listed on Route 202) leaves the card at 0 filled; the battle's Pokedex copy is written back when it ends, so Shinx is seen and its tile is HOLLOW (not FILLED). Then Youngster Tristan engages (in-game trainer path): still 0 filled.",
+  "requires_exists": [
+    "~/dz-team.noindex/parity-hudgame/.parity-out/saves/A1-03_route201_to_sandgem.sav"
+  ],
+  "start": {
+    "save": "~/dz-team.noindex/parity-hudgame/.parity-out/saves/A1-03_route201_to_sandgem.sav"
+  },
+  "steps": [
+    {
+      "step": 900
+    },
+    {
+      "press": "A",
+      "frames": 10
+    },
+    {
+      "step": 290
+    },
+    {
+      "press": "A",
+      "frames": 10
+    },
+    {
+      "step": 290
+    },
+    {
+      "press": "A",
+      "frames": 10
+    },
+    {
+      "step": 290
+    },
+    {
+      "press": "A",
+      "frames": 10
+    },
+    {
+      "step": 290
+    },
+    {
+      "press": "A",
+      "frames": 10
+    },
+    {
+      "step": 290
+    },
+    {
+      "press": "A",
+      "frames": 10
+    },
+    {
+      "step": 290
+    },
+    {
+      "press": "A",
+      "frames": 10
+    },
+    {
+      "step": 290
+    },
+    {
+      "press": "A",
+      "frames": 10
+    },
+    {
+      "step": 290
+    },
+    {
+      "step": 600
+    },
+    {
+      "warp": {
+        "map": "MAP_HEADER_ROUTE_202",
+        "x": 166,
+        "z": 822,
+        "dir": "DIR_SOUTH"
+      }
+    },
+    {
+      "wait_until": {
+        "player.map": "MAP_HEADER_ROUTE_202"
+      },
+      "timeout_frames": 1200
+    },
+    {
+      "step": 120
+    },
+    {
+      "inspect": {
+        "what": "route_dex",
+        "assert": {
+          "path": "num_filled",
+          "op": "eq",
+          "value": 0
+        }
+      }
+    },
+    {
+      "start_battle": {
+        "spec": "specs/route202_trainer_shinx.json"
+      }
+    },
+    {
+      "wait_until": {
+        "path": "battle.waiting",
+        "op": "eq",
+        "value": true
+      },
+      "timeout_frames": 7200
+    },
+    {
+      "inspect": {
+        "what": "route_dex",
+        "assert": {
+          "path": "num_filled",
+          "op": "eq",
+          "value": 0
+        }
+      }
+    },
+    {
+      "inspect": {
+        "what": "route_dex",
+        "assert": {
+          "path": "tiles.0.state",
+          "op": "ne",
+          "value": "FILLED"
+        }
+      }
+    },
+    {
+      "battle_decide": {
+        "battler": 0,
+        "action": "move",
+        "move_index": 0
+      }
+    },
+    {
+      "press_until": {
+        "app": "field"
+      },
+      "keys": "A",
+      "press_frames": 10,
+      "interval_frames": 240,
+      "timeout_frames": 9000
+    },
+    {
+      "step": 240
+    },
+    {
+      "inspect": {
+        "what": "route_dex",
+        "assert": {
+          "path": "num_filled",
+          "op": "eq",
+          "value": 0
+        }
+      }
+    },
+    {
+      "inspect": {
+        "what": "route_dex",
+        "assert": {
+          "path": "tiles.0.name",
+          "op": "eq",
+          "value": "SPECIES_SHINX"
+        }
+      }
+    },
+    {
+      "inspect": {
+        "what": "route_dex",
+        "assert": {
+          "path": "tiles.0.state",
+          "op": "eq",
+          "value": "HOLLOW"
+        }
+      }
+    },
+    {
+      "warp": {
+        "map": "MAP_HEADER_ROUTE_202",
+        "x": 166,
+        "z": 817,
+        "dir": "DIR_NORTH"
+      }
+    },
+    {
+      "press_until": {
+        "app": "battle"
+      },
+      "keys": "A",
+      "press_frames": 10,
+      "interval_frames": 300,
+      "timeout_frames": 7200
+    },
+    {
+      "wait_until": {
+        "path": "battle.waiting",
+        "op": "eq",
+        "value": true
+      },
+      "timeout_frames": 3600
+    },
+    {
+      "assert": {
+        "battle.battlers.1.species": "SPECIES_PATRAT"
+      }
+    },
+    {
+      "inspect": {
+        "what": "route_dex",
+        "assert": {
+          "path": "num_filled",
+          "op": "eq",
+          "value": 0
+        }
+      }
+    }
+  ]
+}

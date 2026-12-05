@@ -1,0 +1,257 @@
+{
+  "name": "route_dex_late_game_save",
+  "_note": "Route Dex: the late-game story save (A2-99, Route 209, saved before the Route Dex existed) loads unchanged with an empty block (only Route 209 visited, nothing filled), and an in-game save + restart keeps the map, the party and the Route Dex state.",
+  "requires_exists": [
+    "~/dz-team.noindex/parity-hudgame/.parity-out/saves/A2-99_end_of_arc2.sav"
+  ],
+  "start": {
+    "save": "~/dz-team.noindex/parity-hudgame/.parity-out/saves/A2-99_end_of_arc2.sav"
+  },
+  "steps": [
+    {
+      "step": 900
+    },
+    {
+      "press": "A",
+      "frames": 10
+    },
+    {
+      "step": 290
+    },
+    {
+      "press": "A",
+      "frames": 10
+    },
+    {
+      "step": 290
+    },
+    {
+      "press": "A",
+      "frames": 10
+    },
+    {
+      "step": 290
+    },
+    {
+      "press": "A",
+      "frames": 10
+    },
+    {
+      "step": 290
+    },
+    {
+      "press": "A",
+      "frames": 10
+    },
+    {
+      "step": 290
+    },
+    {
+      "press": "A",
+      "frames": 10
+    },
+    {
+      "step": 290
+    },
+    {
+      "press": "A",
+      "frames": 10
+    },
+    {
+      "step": 290
+    },
+    {
+      "press": "A",
+      "frames": 10
+    },
+    {
+      "step": 290
+    },
+    {
+      "step": 600
+    },
+    {
+      "assert": {
+        "player.map": "MAP_HEADER_ROUTE_209"
+      }
+    },
+    {
+      "assert": {
+        "party.0.species": "SPECIES_INFERNAPE"
+      }
+    },
+    {
+      "assert": {
+        "party.4.species": "SPECIES_WHIMSICOTT"
+      }
+    },
+    {
+      "assert": {
+        "party.4.level": 39
+      }
+    },
+    {
+      "inspect": {
+        "what": "route_dex",
+        "assert": {
+          "path": "has_card",
+          "op": "eq",
+          "value": true
+        }
+      }
+    },
+    {
+      "inspect": {
+        "what": "route_dex",
+        "assert": {
+          "path": "visited",
+          "op": "eq",
+          "value": true
+        }
+      }
+    },
+    {
+      "inspect": {
+        "what": "route_dex",
+        "assert": {
+          "path": "visited_count",
+          "op": "eq",
+          "value": 1
+        }
+      }
+    },
+    {
+      "inspect": {
+        "what": "route_dex",
+        "assert": {
+          "path": "num_filled",
+          "op": "eq",
+          "value": 0
+        }
+      }
+    },
+    {
+      "save": true
+    },
+    {
+      "restart": true
+    },
+    {
+      "step": 900
+    },
+    {
+      "press": "A",
+      "frames": 10
+    },
+    {
+      "step": 290
+    },
+    {
+      "press": "A",
+      "frames": 10
+    },
+    {
+      "step": 290
+    },
+    {
+      "press": "A",
+      "frames": 10
+    },
+    {
+      "step": 290
+    },
+    {
+      "press": "A",
+      "frames": 10
+    },
+    {
+      "step": 290
+    },
+    {
+      "press": "A",
+      "frames": 10
+    },
+    {
+      "step": 290
+    },
+    {
+      "press": "A",
+      "frames": 10
+    },
+    {
+      "step": 290
+    },
+    {
+      "press": "A",
+      "frames": 10
+    },
+    {
+      "step": 290
+    },
+    {
+      "press": "A",
+      "frames": 10
+    },
+    {
+      "step": 290
+    },
+    {
+      "step": 600
+    },
+    {
+      "assert": {
+        "player.map": "MAP_HEADER_ROUTE_209"
+      }
+    },
+    {
+      "assert": {
+        "party.0.species": "SPECIES_INFERNAPE"
+      }
+    },
+    {
+      "assert": {
+        "party.0.level": 42
+      }
+    },
+    {
+      "assert": {
+        "party.4.species": "SPECIES_WHIMSICOTT"
+      }
+    },
+    {
+      "assert": {
+        "party.4.level": 39
+      }
+    },
+    {
+      "inspect": {
+        "what": "route_dex",
+        "assert": {
+          "path": "visited",
+          "op": "eq",
+          "value": true
+        }
+      }
+    },
+    {
+      "inspect": {
+        "what": "route_dex",
+        "assert": {
+          "path": "visited_count",
+          "op": "eq",
+          "value": 1
+        }
+      }
+    },
+    {
+      "inspect": {
+        "what": "route_dex",
+        "assert": {
+          "path": "num_filled",
+          "op": "eq",
+          "value": 0
+        }
+      }
+    }
+  ]
+}

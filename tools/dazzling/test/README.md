@@ -85,7 +85,9 @@ runner, the fake game and the protocol all already speak JSON.
 - Steps: `press`/`hold` (key or list, held `frames`), `step` (frames),
   `touch`, `talk` (localid or `{"object": N}`), `warp`, `set_var`,
   `set_flag`, `give_item`, `set_party` (`{"slot": 0, "species": ..., "level": N}`),
-  `import_save`, `wait_until`, `screenshot`, `assert`,
+  `import_save`, `save` (in-game save from the field, as the start menu's SAVE),
+  `restart` (restart the game on its own save.bin), `inspect` (`{"what": ..., "assert": ...}`;
+  other keys are passed to the target, e.g. `route_dex`'s `"map"`), `wait_until`, `screenshot`, `assert`,
   and `press_until` (press periodically while polling a state condition -
   use this to finish dialogue instead of fixed press counts, which race
   message timing). A scenario with `"known_issue": "..."` or
@@ -362,3 +364,13 @@ camera, the battler copies through `BattleGen5Cam_GetCopyMap`, the animation's e
 `BattleGen5Cam_GetDebug`, `ParticleSystem_DebugGetEmitters`,
 `BattleAnimSystem_DebugGetPokemonSpriteCopies`, `BattleTextbox_GetStripDebug`,
 `BattleHud_GetWindowDebug` and `GameHudHD_GetLastFrame`. None of them change game state.
+
+## Route Dex
+
+`{"cmd":"inspect","what":"route_dex"}` (optionally `"map": "MAP_HEADER_..."`) returns the Route
+Dex card of the current map: `has_card`, `route_index`, `num_routes`, `visited_count`, `visited`,
+`should_show_on_entry`, `num_tiles`, `num_filled` and `tiles[]` (`name`, `state`
+DARK/HOLLOW/FILLED, `time` ANY/DAY/NIGHT). Scenarios: `scenarios/route_dex/` (run with
+`--scenarios-dir tools/dazzling/test/scenarios/route_dex`; they use the story saves in
+`~/dz-team.noindex/parity-hudgame/.parity-out/saves/` and skip without them). Generator self-test:
+`python3 tools/route_dex/gen_route_dex.py --test`.
