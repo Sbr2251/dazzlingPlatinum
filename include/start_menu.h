@@ -11,7 +11,7 @@
 #include "menu.h"
 #include "string_list.h"
 
-#define MAX_START_MENU_OPTIONS 7
+#define MAX_START_MENU_OPTIONS 8
 
 typedef struct StartMenu {
     Window primaryWindow;
@@ -22,6 +22,7 @@ typedef struct StartMenu {
     u16 state;
     menu_selection_t input;
     u8 options[MAX_START_MENU_OPTIONS];
+    u8 itemHeight; // pixels per option: 24, or 22 when 8 options must fit on the screen
     SpriteResourceManager spriteManager;
     ManagedSprite *sprites[MAX_START_MENU_OPTIONS + 1];
     u32 spriteCount;

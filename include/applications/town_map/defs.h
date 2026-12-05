@@ -123,9 +123,12 @@ typedef struct TownMapGraphicsManager {
     Sprite *cursorSprite;
     Sprite *playerSprite;
     SysTask *sysTask;
+    u8 zoomButtonX; // route dex: the card layout moves the zoom button to the bottom of the screen
+    u8 zoomButtonY;
 } TownMapGraphicsManager;
 
 typedef struct TownMapAppData TownMapAppData;
+typedef struct TownMapRouteCards TownMapRouteCards;
 
 typedef BOOL (*TownMapAppFunc)(TownMapAppData *);
 
@@ -175,6 +178,7 @@ struct TownMapAppData {
     SpriteSystem *spriteSystem;
     SpriteManager *spriteMan;
     ManagedSprite *unused_E0;
+    TownMapRouteCards *routeCards; // route dex cards (Town Map item / start menu ROUTES), NULL otherwise
 };
 
 #endif // POKEPLATINUM_APPLICATIONS_TOWN_MAP_DEFS_H

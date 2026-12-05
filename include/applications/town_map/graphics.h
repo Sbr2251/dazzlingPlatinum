@@ -16,5 +16,6 @@ BOOL TownMap_HandleInput_Fly(TownMapAppData *appData);
 BOOL TownMap_FadeInTopScreen(TownMapAppData *appData);
 BOOL TownMap_FadeOutTopScreen(TownMapAppData *appData);
 BOOL TownMap_HandleInput_WallMap(TownMapAppData *appData);
+void TownMap_JumpCursor(TownMapAppData *appData, int x, int z);
 
 #endif // POKEPLATINUM_APPLICATIONS_TOWN_MAP_GRAPHICS_H
