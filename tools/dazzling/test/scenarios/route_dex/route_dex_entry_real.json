@@ -1,0 +1,258 @@
+{
+ "name": "route_dex_entry_real",
+ "_note": "Route Dex entry strip with R1's backend (no fake). The first visit shows the real card (0/9 on this save) to the end; RouteDex_MarkShownOnEntry then clears should_show_on_entry, so re-entering shows no strip. A wild Pidove fills a tile (count changed), so the next entry shows the strip again with 1/9.",
+ "tags": [
+  "visual",
+  "route_dex"
+ ],
+ "requires_exists": [
+  "~/dz-team.noindex/parity-hudgame/.parity-out/saves/A1-03_route201_to_sandgem.sav"
+ ],
+ "start": {
+  "save": "~/dz-team.noindex/parity-hudgame/.parity-out/saves/A1-03_route201_to_sandgem.sav"
+ },
+ "config": {
+  "ScreenLayout": "wide",
+  "InternalResolutionScale": "4"
+ },
+ "env": {
+  "SIM_RENDERER": "gpu",
+  "SIM_ROUTE_DEX_BANNER": "1"
+ },
+ "steps": [
+  {
+   "step": 900
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 290
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 290
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 290
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 290
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 290
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 290
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 290
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 290
+  },
+  {
+   "step": 600
+  },
+  {
+   "assert": {
+    "player.map": "MAP_HEADER_ROUTE_201"
+   }
+  },
+  {
+   "inspect": {
+    "what": "route_dex",
+    "assert": {
+     "path": "should_show_on_entry",
+     "op": "eq",
+     "value": true
+    },
+    "map": "MAP_HEADER_ROUTE_202"
+   }
+  },
+  {
+   "warp": {
+    "map": "MAP_HEADER_ROUTE_202",
+    "x": 166,
+    "z": 822,
+    "dir": "DIR_SOUTH"
+   }
+  },
+  {
+   "step": 60
+  },
+  {
+   "screenshot": "route_dex_first_t060"
+  },
+  {
+   "step": 300
+  },
+  {
+   "inspect": {
+    "what": "route_dex",
+    "assert": {
+     "path": "should_show_on_entry",
+     "op": "eq",
+     "value": false
+    }
+   }
+  },
+  {
+   "warp": {
+    "map": "MAP_HEADER_ROUTE_201",
+    "x": 150,
+    "z": 845,
+    "dir": "DIR_EAST"
+   }
+  },
+  {
+   "step": 200
+  },
+  {
+   "warp": {
+    "map": "MAP_HEADER_ROUTE_202",
+    "x": 166,
+    "z": 822,
+    "dir": "DIR_SOUTH"
+   }
+  },
+  {
+   "step": 60
+  },
+  {
+   "screenshot": "route_dex_reentry_t060"
+  },
+  {
+   "inspect": {
+    "what": "route_dex",
+    "assert": {
+     "path": "should_show_on_entry",
+     "op": "eq",
+     "value": false
+    }
+   }
+  },
+  {
+   "step": 200
+  },
+  {
+   "start_battle": {
+    "spec": "specs/route202_wild_pidove.json"
+   }
+  },
+  {
+   "wait_until": {
+    "path": "battle.waiting",
+    "op": "eq",
+    "value": true
+   },
+   "timeout_frames": 7200
+  },
+  {
+   "battle_decide": {
+    "battler": 0,
+    "action": "move",
+    "move_index": 0
+   }
+  },
+  {
+   "press_until": {
+    "app": "field"
+   },
+   "keys": "A",
+   "press_frames": 10,
+   "interval_frames": 240,
+   "timeout_frames": 9000
+  },
+  {
+   "step": 240
+  },
+  {
+   "inspect": {
+    "what": "route_dex",
+    "assert": {
+     "path": "num_filled",
+     "op": "eq",
+     "value": 1
+    }
+   }
+  },
+  {
+   "inspect": {
+    "what": "route_dex",
+    "assert": {
+     "path": "should_show_on_entry",
+     "op": "eq",
+     "value": true
+    }
+   }
+  },
+  {
+   "warp": {
+    "map": "MAP_HEADER_ROUTE_201",
+    "x": 150,
+    "z": 845,
+    "dir": "DIR_EAST"
+   }
+  },
+  {
+   "step": 200
+  },
+  {
+   "warp": {
+    "map": "MAP_HEADER_ROUTE_202",
+    "x": 166,
+    "z": 822,
+    "dir": "DIR_SOUTH"
+   }
+  },
+  {
+   "step": 60
+  },
+  {
+   "screenshot": "route_dex_after_fill_t060"
+  },
+  {
+   "step": 300
+  },
+  {
+   "inspect": {
+    "what": "route_dex",
+    "assert": {
+     "path": "should_show_on_entry",
+     "op": "eq",
+     "value": false
+    }
+   }
+  }
+ ],
+ "timeout": 1500
+}

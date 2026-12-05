@@ -732,31 +732,26 @@ static const char *const sCrown[5] = {
 // Crown pentagon "100%" badge, pixel art in the chrome palette.
 static void DrawBadge(Canvas *c, int bx, int by)
 {
-    // pentagon: apex at the top centre, shoulders at y=7, flat bottom inset by 3
+    // pentagon, point up: widens 2 px per row to the shoulders (row 5), then the sides step in
+    // 1 px every 4 rows down to a flat bottom
     const int W = RDC_BADGE_W, H = RDC_BADGE_H;
     u8 mask[RDC_BADGE_H][RDC_BADGE_W];
 
     memset(mask, 0, sizeof(mask));
 
     for (int y = 0; y < H; y++) {
-        float half;
+        int x0, x1;
 
-        if (y < 7) {
-            half = 1.0f + (W / 2 - 1) * (y / 7.0f);
+        if (y <= 5) {
+            x0 = W / 2 - 1 - 2 * y;
+            x1 = W / 2 + 1 + 2 * y;
         } else {
-            half = W / 2 - 2.0f * ((y - 7) / (float)(H - 1 - 7));
+            x0 = (y - 5) / 4;
+            x1 = W - 1 - x0;
         }
 
-        for (int x = 0; x < W; x++) {
-            float dx = (x + 0.5f) - W / 2.0f;
-
-            if (dx < 0) {
-                dx = -dx;
-            }
-
-            if (dx <= half) {
-                mask[y][x] = 1;
-            }
+        for (int x = (x0 < 0 ? 0 : x0); x <= x1 && x < W; x++) {
+            mask[y][x] = 1;
         }
     }
 
@@ -774,7 +769,7 @@ static void DrawBadge(Canvas *c, int bx, int by)
 
     // crown
     int crownX = bx + (W - 9) / 2;
-    int crownY = by + 4;
+    int crownY = by + 3;
 
     for (int y = 0; y < 5; y++) {
         for (int x = 0; x < 9; x++) {
@@ -1166,7 +1161,7 @@ static BOOL Build(RouteDexCardView *view, const RouteDexCard *card, const String
     u8 *pieceChars = NULL;
 
     if (tmpl->chrome == ROUTE_DEX_CARD_CHROME_OAM) {
-        pieceChars = Heap_Alloc(heapID, RDC_MAX_PIECES * RDC_PIECE_BYTES);
+        pieceChars = Heap_Alloc(heapID, ((L.w + RDC_PIECE - 1) / RDC_PIECE) * ((L.h + RDC_PIECE - 1) / RDC_PIECE) * RDC_PIECE_BYTES);
 
         for (int py = 0; py < L.h; py += RDC_PIECE) {
             for (int px = 0; px < L.w; px += RDC_PIECE) {

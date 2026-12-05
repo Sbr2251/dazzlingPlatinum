@@ -84,7 +84,8 @@ void RouteDexCard_MarkShownOnEntry(SaveData *saveData, u16 mapHeaderID);
 // TRUE when SIM_ROUTE_DEX_FAKE is set (headless/dev override).
 BOOL RouteDexCard_IsFakeEnabled(void);
 
-// Box size in pixels (multiples of 8) the card takes for this template and card.
+// Box size in pixels (multiples of 8) the card takes for this template and card, with the default
+// title (the map's location name; a longer custom title can widen a GRID card).
 void RouteDexCardView_CalcSize(const RouteDexCardViewTemplate *tmpl, const RouteDexCard *card, int *width, int *height);
 // Worst-case OBJ char bytes for the template (any card up to ROUTE_DEX_MAX_SPECIES tiles).
 u32 RouteDexCardView_CalcObjVramSize(const RouteDexCardViewTemplate *tmpl);
