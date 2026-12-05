@@ -47,7 +47,8 @@ sys.path.insert(0, str(ROOT / "tools"))
 from integrate_mawile_overworld_sprite import read_indexed_png, write_indexed_png  # noqa: E402
 
 BASE = ROOT / "res/graphics/field_sprites/npc/ace_trainer_m.png"
-OUT = ROOT / "docs/story/art/garius/garius.png"  # not registered as a field sprite yet (see README)
+GAME_OUT = ROOT / "res/graphics/field_sprites/npc/garius.png"
+OUT = ROOT / "docs/story/art/garius/garius.png"
 CELL = 32
 UP, DOWN, LEFT, RIGHT = range(4)
 
@@ -286,17 +287,22 @@ def build():
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--out", type=Path, default=OUT)
+    ap.add_argument("--out", type=Path, default=None)
     ap.add_argument("--check", action="store_true")
     args = ap.parse_args()
+    targets = [args.out] if args.out is not None else [GAME_OUT, OUT]
     pixels = build()
     if args.check:
-        _, _, cur, pal = read_indexed_png(args.out)
-        ok = cur == pixels and list(pal[:16]) == PALETTE
-        print(f"[{'ok' if ok else 'FAIL'}] {args.out.relative_to(ROOT)}")
-        sys.exit(0 if ok else 1)
-    write_indexed_png(args.out, CELL, CELL * 16, pixels, PALETTE)
-    print(f"wrote {args.out}")
+        all_ok = True
+        for target in targets:
+            _, _, cur, pal = read_indexed_png(target)
+            ok = cur == pixels and list(pal[:16]) == PALETTE
+            print(f"[{'ok' if ok else 'FAIL'}] {target.relative_to(ROOT)}")
+            all_ok = all_ok and ok
+        sys.exit(0 if all_ok else 1)
+    for target in targets:
+        write_indexed_png(target, CELL, CELL * 16, pixels, PALETTE)
+        print(f"wrote {target}")
 
 
 if __name__ == "__main__":

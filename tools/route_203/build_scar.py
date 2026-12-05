@@ -644,7 +644,7 @@ def gameplay_checks(perm):
             stock[(CX * 32 + 32 + x, CZ * 32 + z)] = p20[z][x]
     ev = json.load(open(os.path.join(ROOT, "res/field/events/events_route_203.json")))
     objs = [(o["x"], o["z"]) for o in ev["object_events"] if o.get("hidden_flag") in ("0", 0)
-            and o["graphics_id"] not in ("OBJ_EVENT_GFX_BARRY",)]
+            and o["graphics_id"] not in ("OBJ_EVENT_GFX_BARRY", "OBJ_EVENT_GFX_GARIUS")]
     # perms already include the layout, so pass them through walkable_world unchanged
     walk = {k: not (v & 0x8000) for k, v in stock.items()}
     for o in objs:

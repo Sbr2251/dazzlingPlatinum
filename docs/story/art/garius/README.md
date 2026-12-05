@@ -38,8 +38,8 @@ python3 tools/garius_sprite/gen_garius.py --check    # fails if garius.png is st
 ~/.venvs/desmume/bin/python tools/garius_sprite/design_sheet.py   # garius_sheet.png (PIL)
 ```
 
-## Not done yet
+## In game & follow-ups
 
-- In game: register it as a field sprite (`OBJ_EVENT_GFX_GARIUS` in `res/graphics/field_sprites/`) and
-  point Garius's object events at it instead of the rival graphic.
-- Running frames, the trainer battle sprite, and the Arc 3 Eclipse variant.
+- Registered as `OBJ_EVENT_GFX_GARIUS` (`res/graphics/field_sprites/npc/garius.png`, `garius_nsbtx`) and
+  wired to Garius's map `events.json` entries and the Arc 1 Distortion World seams objects.
+- Follow-ups: the trainer battle sprite and the Arc 3 Eclipse variant.

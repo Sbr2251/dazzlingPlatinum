@@ -697,6 +697,7 @@ const ObjectEventGfxRendererEntry gObjectEventGfxRenderersTable[] = {
     OBJ_EVENT_RENDERER(SHARD_FRAME_DARK, &Unk_ov5_021FAF9C),
     OBJ_EVENT_RENDERER(VIOLET_CRYSTAL_DARK, &Unk_ov5_021FAF9C),
     OBJ_EVENT_RENDERER(DIG_ROPE, &Unk_ov5_021FAF9C),
+    OBJ_EVENT_RENDERER(GARIUS, &Unk_ov5_021FAFD8),
     OBJ_EVENT_RENDERER(SENTINEL_ID,                           NULL),
 };
 
@@ -1169,6 +1170,7 @@ const ObjectEventGfxFileEntry gObjectEventGfxTexturesTable[] = {
     OBJ_EVENT_TEXTURE(SHARD_FRAME_DARK, 0x1EF),
     OBJ_EVENT_TEXTURE(VIOLET_CRYSTAL_DARK, 0x1F0),
     OBJ_EVENT_TEXTURE(DIG_ROPE, 0x1F1),
+    OBJ_EVENT_TEXTURE(GARIUS, garius_nsbtx),
     OBJ_EVENT_TEXTURE(SENTINEL_ID,                          0),
 };
 
@@ -1858,6 +1860,7 @@ const ObjectEventGfxModelAnimEntry gObjectEventGfxModelAnimsTable[] = {
     OBJ_EVENT_MODEL_ANIM(SHARD_FRAME_DARK, GENERIC_32x32, ALTERNATING_FRAMES, sDialgaPalkiaBillboardAnims),
     OBJ_EVENT_MODEL_ANIM(VIOLET_CRYSTAL_DARK, GENERIC_32x32, ALTERNATING_FRAMES, sDialgaPalkiaBillboardAnims),
     OBJ_EVENT_MODEL_ANIM(DIG_ROPE, GENERIC_32x32, ALTERNATING_FRAMES, sDialgaPalkiaBillboardAnims),
+    OBJ_EVENT_MODEL_ANIM(GARIUS, GENERIC_32x32, GENERIC_WALK, sWalkBillboardAnims),
     OBJ_EVENT_MODEL_ANIM(SENTINEL_ID,                          SENTINEL_ID,                SENTINEL_ID,        NULL),
 };
 
@@ -2154,6 +2157,7 @@ const ObjectEventGfxRenderDetailsEntry gObjectEventGfxRenderDetailsTable[] = {
     OBJ_EVENT_DETAILS(SHARD_FRAME_DARK, BILLBOARD, .hasShadow = TRUE, .trackType = TRACK_TYPE_NONE, .hasReflection = FALSE),
     OBJ_EVENT_DETAILS(VIOLET_CRYSTAL_DARK, BILLBOARD, .hasShadow = TRUE, .trackType = TRACK_TYPE_NONE, .hasReflection = FALSE),
     OBJ_EVENT_DETAILS(DIG_ROPE, BILLBOARD, .hasShadow = TRUE, .trackType = TRACK_TYPE_NONE, .hasReflection = FALSE),
+    OBJ_EVENT_DETAILS(GARIUS, BILLBOARD, .hasShadow = TRUE, .trackType = TRACK_TYPE_FOOTSTEPS, .hasReflection = TRUE),
     OBJ_EVENT_DETAILS(SENTINEL_ID,                          NONE,       .hasShadow = FALSE, .trackType = TRACK_TYPE_NONE,      .hasReflection = FALSE ),
 };
 
@@ -2262,6 +2266,7 @@ const ObjectEventGfxFieldAnimsInitialPosEntry gObjectEventGfxOverworldAnimsIniti
     OBJ_EVENT_EFFECT_POS(SHARD_FRAME_DARK, 0, 0, 0),
     OBJ_EVENT_EFFECT_POS(VIOLET_CRYSTAL_DARK, 0, 0, 0),
     OBJ_EVENT_EFFECT_POS(DIG_ROPE, 0, 0, 0),
+    OBJ_EVENT_EFFECT_POS(GARIUS, 0, 0, 0),
 OBJ_EVENT_EFFECT_POS(SENTINEL_ID,                0,  0,   0),
 };
 // clang-format on
