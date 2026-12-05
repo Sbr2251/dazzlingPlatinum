@@ -505,6 +505,7 @@ static BOOL FieldMap_ChangeZone(FieldSystem *fieldSystem)
             mapLabelWindowID--;
         }
 
+        MapNamePopUp_SetRouteDexMap(fieldSystem->unk_04->mapPopup, fieldSystem->saveData, newMapHeaderID);
         MapNamePopUp_Show(fieldSystem->unk_04->mapPopup, newMapLabelTextID, mapLabelWindowID);
     }
 

@@ -19,6 +19,8 @@
 #include "sys_task_manager.h"
 #include "text.h"
 
+#define ROUTE_DEX_NO_MAP 0xFFFF
+
 #define POPUP_WIDTH_TILES  17
 #define POPUP_HEIGHT_TILES 5
 #define POPUP_SIZE_TILES   (POPUP_WIDTH_TILES * POPUP_HEIGHT_TILES)
@@ -38,6 +40,8 @@ static void SysTask_MapNamePopUpWindow(SysTask *task, void *data);
 static void MapNamePopUp_DrawWindowFrame(MapNamePopUp *mapPopUp, s32 strWidth);
 static void MapNamePopUp_StartSlideOut(MapNamePopUp *mapPopUp);
 static void MapNamePopUp_PrintMapName(MapNamePopUp *mapPopUp, const String *string);
+static void MapNamePopUp_StartRouteDex(MapNamePopUp *mapPopUp);
+static void MapNamePopUp_StopRouteDex(MapNamePopUp *mapPopUp);
 
 static void MapNamePopUp_LoadPalette(void *src, u16 size, u16 offset)
 {
@@ -109,6 +113,7 @@ static void MapNamePopUp_Reset(MapNamePopUp *mapPopUp)
     mapPopUp->shouldSlideIn = FALSE;
     mapPopUp->entryID = 0;
     mapPopUp->bgConfig = NULL;
+    mapPopUp->routeDex = NULL;
 }
 
 static void MapNamePopUp_SetBgConfig(MapNamePopUp *mapPopUp, BgConfig *bgConfig)
@@ -141,7 +146,7 @@ static void SysTask_MapNamePopUpWindow(SysTask *task, void *data)
     case MAP_NAME_POPUP_STATE_WAIT:
         mapPopUp->timer++;
 
-        if (mapPopUp->timer >= 60) {
+        if (mapPopUp->timer >= 60 && !RouteDexBanner_WantsHold(mapPopUp->routeDex)) {
             mapPopUp->timer = 0;
             mapPopUp->state = MAP_NAME_POPUP_STATE_SLIDE_OUT;
         }
@@ -165,6 +170,7 @@ static void SysTask_MapNamePopUpWindow(SysTask *task, void *data)
                 MapNamePopUp_DrawWindowFrame(mapPopUp, strWidth);
                 MapNamePopUp_PrintMapName(mapPopUp, mapPopUp->string);
                 mapPopUp->state = MAP_NAME_POPUP_STATE_SLIDE_IN;
+                MapNamePopUp_StartRouteDex(mapPopUp);
             } else {
                 MapNamePopUp_Hide(mapPopUp);
                 return;
@@ -176,6 +182,30 @@ static void SysTask_MapNamePopUpWindow(SysTask *task, void *data)
     default:
         break;
     }
+
+    RouteDexBanner_Tick(mapPopUp->routeDex, mapPopUp->yOffset, 38, mapPopUp->state == MAP_NAME_POPUP_STATE_WAIT);
+}
+
+static void MapNamePopUp_StartRouteDex(MapNamePopUp *mapPopUp)
+{
+    MapNamePopUp_StopRouteDex(mapPopUp);
+
+    if (mapPopUp->routeDexPendingMap != ROUTE_DEX_NO_MAP) {
+        mapPopUp->routeDex = RouteDexBanner_New(mapPopUp->bgConfig, mapPopUp->routeDexSaveData, mapPopUp->routeDexPendingMap, HEAP_ID_FIELD1);
+        mapPopUp->routeDexPendingMap = ROUTE_DEX_NO_MAP;
+    }
+}
+
+static void MapNamePopUp_StopRouteDex(MapNamePopUp *mapPopUp)
+{
+    RouteDexBanner_Free(mapPopUp->routeDex);
+    mapPopUp->routeDex = NULL;
+}
+
+void MapNamePopUp_SetRouteDexMap(MapNamePopUp *mapPopUp, SaveData *saveData, u16 mapHeaderID)
+{
+    mapPopUp->routeDexSaveData = saveData;
+    mapPopUp->routeDexPendingMap = mapHeaderID;
 }
 
 static void MapNamePopUp_PrintMapName(MapNamePopUp *mapPopUp, const String *string)
@@ -196,6 +226,8 @@ MapNamePopUp *MapNamePopUp_Create(BgConfig *bgConfig)
     mapPopUp->string = String_Init(22, HEAP_ID_FIELD1);
 
     MapNamePopUp_SetBgConfig(mapPopUp, bgConfig);
+    mapPopUp->routeDexSaveData = NULL;
+    mapPopUp->routeDexPendingMap = ROUTE_DEX_NO_MAP;
     MapNamePopUp_CreateWindow(mapPopUp);
 
     mapPopUp->msgLoader = MessageLoader_Init(MSG_LOADER_LOAD_ON_DEMAND, NARC_INDEX_MSGDATA__PL_MSG, TEXT_BANK_LOCATION_NAMES, HEAP_ID_FIELD1);
@@ -204,6 +236,7 @@ MapNamePopUp *MapNamePopUp_Create(BgConfig *bgConfig)
 
 void MapNamePopUp_Destroy(MapNamePopUp *mapPopUp)
 {
+    MapNamePopUp_StopRouteDex(mapPopUp);
     MessageLoader_Free(mapPopUp->msgLoader);
     Window_Remove(&mapPopUp->window);
     String_Free(mapPopUp->string);
@@ -232,6 +265,7 @@ void MapNamePopUp_Show(MapNamePopUp *mapPopUp, s32 mapLabelTextID, s32 mapLabelW
 
         MapNamePopUp_DrawWindowFrame(mapPopUp, strWidth);
         MapNamePopUp_PrintMapName(mapPopUp, mapPopUp->string);
+        MapNamePopUp_StartRouteDex(mapPopUp);
     } else {
         switch (mapPopUp->state) {
         case MAP_NAME_POPUP_STATE_SLIDE_IN:
@@ -254,6 +288,9 @@ void MapNamePopUp_Show(MapNamePopUp *mapPopUp, s32 mapLabelTextID, s32 mapLabelW
 
 void MapNamePopUp_Hide(MapNamePopUp *mapPopUp)
 {
+    MapNamePopUp_StopRouteDex(mapPopUp);
+    mapPopUp->routeDexPendingMap = ROUTE_DEX_NO_MAP;
+
     if (mapPopUp->task != NULL) {
         SysTask_Done(mapPopUp->task);
     }
@@ -279,6 +316,7 @@ void FieldSystem_RequestLocationName(FieldSystem *fieldSystem)
             mapLabelWindowID--;
         }
 
+        MapNamePopUp_SetRouteDexMap(fieldSystem->unk_04->mapPopup, fieldSystem->saveData, fieldSystem->location->mapHeaderID);
         MapNamePopUp_Show(fieldSystem->unk_04->mapPopup, mapLabelTextID, mapLabelWindowID);
     }
 }
