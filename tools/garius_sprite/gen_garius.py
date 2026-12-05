@@ -59,20 +59,20 @@ def bgr555(c):
 PALETTE = [bgr555(c) for c in [
     (255, 0, 255),    # 0  transparent
     (24, 16, 24),     # 1  K outline
-    (88, 50, 44),     # 2  H hair dark
-    (144, 86, 60),    # 3  h hair mid
-    (200, 136, 92),   # 4  x hair light (sheen)
-    (166, 100, 84),   # 5  s skin shadow
-    (224, 158, 124),  # 6  n skin mid
-    (255, 214, 182),  # 7  a skin light
-    (78, 22, 40),     # 8  J jacket dark
-    (138, 40, 58),    # 9  j jacket mid
-    (196, 74, 84),    # 10 r jacket light
-    (248, 240, 216),  # 11 w cream / eye white
-    (196, 178, 154),  # 12 c cream shadow
-    (176, 124, 68),   # 13 t satchel tan
-    (92, 58, 34),     # 14 b brown (bag shadow, shoes)
-    (58, 66, 84),     # 15 p trousers slate
+    (58, 41, 41),     # 2  H hair dark (cool espresso, distinct from jacket)
+    (107, 74, 58),    # 3  h hair mid (cool dark chestnut)
+    (156, 115, 90),   # 4  x hair light (ash-chestnut sheen)
+    (165, 99, 82),    # 5  s skin shadow
+    (222, 156, 123),  # 6  n skin mid
+    (255, 214, 189),  # 7  a skin light (stock Platinum match)
+    (66, 24, 49),     # 8  J jacket dark (deep wine-plum)
+    (123, 33, 66),    # 9  j jacket mid (rich cool crimson-maroon)
+    (173, 66, 99),    # 10 r jacket light (plum-rose highlight)
+    (247, 239, 222),  # 11 w cream / eye white
+    (189, 181, 165),  # 12 c cream shadow / sneakers
+    (197, 148, 82),   # 13 t satchel tan (pops against cool maroon)
+    (115, 74, 33),    # 14 b leather brown (bag shadow, strap)
+    (57, 74, 107),    # 15 p slate blue (trousers, cool iris)
 ]]
 LEGEND = {"K": 1, "H": 2, "h": 3, "x": 4, "s": 5, "n": 6, "a": 7, "J": 8, "j": 9, "r": 10, "w": 11, "c": 12,
           "t": 13, "b": 14, "p": 15}
@@ -87,113 +87,131 @@ LEG_ROW = 27  # stand-frame row where the legs start (the stock jacket hem ends 
 CUT = 21      # stand-frame rows above this are the stock head; cleared and redrawn
 
 # ---- heads (x, y of the grid's top-left on the stand frame; the bob is added per frame) ----
-# Proportions follow the stock boys (School Kid M, Ace Trainer M): the hair narrows to a crown, is at most 17 px
-# wide, the ears show at the temples and the jaw tapers to an 11 px chin at row 20. From the front the fringe
-# hides his left eye completely. Stock Platinum hair conventions kept: the top edge is outlined in the darkest hair shade (H) rather than
-# black, locks are light (x) strand lines on the crown, and the lower half of the hair mass is shaded dark
-# for volume; black (K) only down the sides and under the jaw. Eyes sit where every stock walker's do:
-# x 12-13 and 17-18, rows 17-18.
+# Proportions follow the stock boys (School Kid M, Ace Trainer M): head at most 17 px wide, crown broken by a
+# subtle cowlick and swept lock notches, ears at the temples, jaw tapering to an 11 px chin at row 20.
+# Stock Platinum conventions kept: dark hair (H) top outline, contoured crown highlight ribbon (x) split by a
+# swept part, stock outer-white / inner-pupil eye geometry (s/p over w/K from front, p/w over K/w in profile).
 
 HEAD_DOWN = (7, 6, """
-|..........HH.....|
-|.....HHHHHhhH....|
-|...HHhhhhhhhhHH..|
-|..HhhxxxxhhhhhhH.|
-|.KhxxxxhhhhhhhhhK|
-|.KhxxhhhhhhhhhhhK|
-|KhhhhhhhhhhhhhhhK|
-|KhhhhhhhhHhhhHhhK|
-|KHhhhhhhhhHhhhHHK|
-|KHHaaHHhhhhHHhHHK|
-|KnHHaaaaaHHhhhHnK|
-|KsHaaKKaaaHHhhhsK|
-|.KsaaKwaaaaHHhhK.|
-|..KsnaaaaaanHHK..|
+|.........HH......|
+|....HHHHHhhHH....|
+|..HHhhhxxhhhhHH..|
+|.HhhxxxHxxxhhhhH.|
+|KhhxxhHhhxxhhhhHK|
+|KhhhhhhHhhhhhhhhK|
+|.KhhHhhhhhHhhhhHK|
+|KhhhHhhhhhhHhhhHK|
+|KHhHHhhhHHhhHhhHK|
+|KHaaHhaaaHHhhHhHK|
+|KnHaannaaaHHhhHnK|
+|KsHawpaaaaHhhHhsK|
+|.KsawKaaaaHhhhHK.|
+|..KsnaaaaaasHHK..|
 |...KKsnnnnnsKK...|
 """)
 
 HEAD_UP = (7, 6, """
 |......HH.........|
 |....HHhhHHHHH....|
-|..HHhhhhhhhhhHH..|
-|.HhhxxxxhhhhhhhH.|
-|.KhxxxxxhhhhhhhhK|
-|KhhxxxhhhhhhhhhhK|
-|KhhhxhhhhhhhhhhhK|
-|KhhhhhhhhhhhhhhhK|
-|KhhhhhhhhhhhhhhhK|
-|KHhhhhhHhhhhhHhHK|
-|KnHhHhHHhHhhHHHnK|
-|KsHHHhHHHHhHHHHsK|
-|.KHHHhhhhhHHHHHK.|
+|..HHhhhhxxhhhHH..|
+|.HhhhhxxxHxxxhhH.|
+|KHhhhhxxhhHhxxhhK|
+|KhhhhhhhhHhhhhhhK|
+|KHhhhhHhhhhhHhhK.|
+|KHhhhHhhhhhhHhhhK|
+|KHhhHhhhhhhhhHhHK|
+|KHhHHhHhhhhHHhhHK|
+|KnHHHhhHHhHHhhHnK|
+|KsHHhHHHhHHHhHHsK|
+|.KHHHhHHHHHhHHHK.|
 |..KHHHHHHHHHHHK..|
-|...KHKKHHKKHKK...|
+|...KKHHKKKHHKK...|
 """)
 
 HEAD_LEFT = (8, 6, """
 |......HHH.......|
 |....HHhhhHHH....|
-|...HhhxhhhhhHH..|
-|..HhxxhhhhhhhhH.|
-|.KhxxhhhhhhhhhhK|
-|KhhxhhhhhhhhhhhK|
-|KhhhhhhhhhhhhhhK|
-|KhhhhhHhhhhhhhHK|
-|KHhhhhhHhhhhhHHK|
-|.KHhhaHHhhhhHHHK|
-|..KHaaaHHhhnHHHK|
-|..KaaKKaHhnsHHK.|
-|.KaaaKwaaasHHHK.|
-|..KaaaaaannHHK..|
+|...HhhxxhhhhHH..|
+|..HhhxxHxxhhhhH.|
+|.KhxxhHhhxxhhhHK|
+|KhhhhhhHhhhhhhhHK|
+|KhhhHhhhhhHhhhHK|
+|KhhHhhhhhhHhhhHK|
+|KHhHhhhhhHhhhHHK|
+|.KHHaHhhhHhhHHHK|
+|..KHaahHhhnHHHK.|
+|..KaapwaHhnsHHHK|
+|..KaaKwaaasHHHK.|
+|..KnaaaaannHHK..|
 |...KKsnnnsKKK...|
 """)
 
-# ---- body overlays: (x, y, grid) on the stand frame; all follow the torso bob ----
+# ---- body overlays: (x, y, grid, allow_src, avoid_src, cols) on the stand frame; all follow the torso bob ----
+# Masking against the stock Ace Trainer M source indices keeps swinging sleeves (12) and hands (6, 8, 9) crisp.
+HAND_SRC = frozenset({6, 8, 9})
+TORSO_SRC = frozenset({11, 13, 14})
 
 OVERLAYS = {
     DOWN: [
-        # jacket collar points either side of the neck (no hood rim in front: it read as a scarf)
-        (9, 21, """
-|..Kr.....rK..|
-"""),
-        # the open jacket over a plain cream tee, the satchel strap crossing it from his right shoulder
-        # (screen left) to his left hip; drawn over the stock shirt, whose boundary pixels read as noise
-        (11, 21, """
-|.KrnnnrK.|
-|jrbwwwwrj|
-|Kcwbwwwcj|
-|Kcwwbbwcj|
-|Kcwwwwbcj|
-|KJcccccbK|
-"""),
+        # collar points symmetrically framing the neck (x=12..18, centered on x=15)
+        (12, 21, """
+|rsnnnsr|
+""", None, HAND_SRC, None),
+        # open jacket tee + diagonal satchel strap, masked strictly to torso/shirt pixels so swinging sleeves overlap naturally
+        (12, 22, """
+|rbwwwwr|
+|cwbwwwc|
+|cwwbwwc|
+|cwwwbwc|
+|JccccbJ|
+""", TORSO_SRC, None, None),
     ],
     UP: [
-        # the hood lying down between the shoulders, strap across the back, bag corner at the screen-left hip
+        # hood lying down between the shoulders: dark-maroon (J) interior outline instead of heavy black (K)
         (12, 21, """
-|.KrrrrK.|
-|KrjjjjrK|
-|KJjjjjJK|
-|.KJJJJK.|
-"""),
-        (9, 22, """
-|..........tt|
-|........tt..|
-|......tt....|
-|KKKKtt......|
-|KtttK.......|
-|KbbbK.......|
-"""),
+|.JrrrJ.|
+|JrjjjrJ|
+|JJjjjJJ|
+|.JJJJJ.|
+""", frozenset({4, 5, 11, 13, 14}), HAND_SRC, None),
+        # back strap clipped strictly to jacket torso (never crosses extended swinging sleeves)
+        (12, 22, """
+|.....tt|
+|....tt.|
+|..tt...|
+|tt.....|
+""", TORSO_SRC, HAND_SRC, None),
+        # satchel at left hip; left hand draws over it when swinging down on step A
+        (10, 24, """
+|KKK.|
+|KttK|
+|KbbK|
+""", None, HAND_SRC, None),
     ],
     LEFT: [
-        # strap over the front shoulder down to the satchel on his left hip, the bag sticking out behind
+        # small hood fold behind the nape
+        (18, 21, """
+|rJ|
+|jJ|
+""", frozenset({0, 4, 11, 13, 14}), HAND_SRC, None),
+        # strap over the front shoulder down into the satchel top
         (14, 22, """
-|t......|
-|.tt....|
-|..KKKKK|
-|..KtttK|
-|..KbbbK|
-|...KKK.|
-"""),
+|tt.|
+|.tt|
+""", frozenset({4, 11, 12, 13, 14}), HAND_SRC, None),
+        # satchel on his left hip: unobstructed on stand & step A; on step B the back-swinging arm passes over it
+        (17, 24, """
+|KKKK|
+|KttK|
+|KbbK|
+|.KK.|
+""", None, HAND_SRC, frozenset({0, 1, 2})),
+        (17, 24, """
+|KKKK|
+|KttK|
+|KbbK|
+|.KK.|
+""", None, HAND_SRC | frozenset({12}), frozenset({3})),
     ],
 }
 
@@ -210,12 +228,18 @@ def parse(grid):
     return rows
 
 
-def paint(frame, rows, x0, y0):
+def paint(frame, rows, x0, y0, src=None, allow=None, avoid=None):
     for dy, row in enumerate(rows):
         for dx, ch in enumerate(row):
             x, y = x0 + dx, y0 + dy
             if ch in ". " or not (0 <= x < CELL and 0 <= y < CELL):
                 continue
+            if src is not None:
+                sv = src[y * CELL + x]
+                if allow is not None and sv not in allow:
+                    continue
+                if avoid is not None and sv in avoid:
+                    continue
             frame[y * CELL + x] = 0 if ch == "_" else LEGEND[ch]
 
 
@@ -246,8 +270,10 @@ def build():
                 f[y * CELL + x] = (LEGS_MAP if y >= LEG_ROW + bob else torso).get(v, v)
         hx, hy, hg = heads[d]
         paint(f, parse(hg), hx, hy + bob)
-        for ox, oy, og in OVERLAYS.get(d, []):
-            paint(f, parse(og), ox, oy + bob)
+        for ox, oy, og, allow, avoid, cols in OVERLAYS.get(d, []):
+            if cols is not None and col not in cols:
+                continue
+            paint(f, parse(og), ox, oy + bob, src=src, allow=allow, avoid=avoid)
         frames.append(f)
     for n in range(4):  # right = mirror of left
         src = frames[8 + n]
