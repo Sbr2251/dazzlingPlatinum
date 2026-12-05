@@ -239,7 +239,7 @@ battles (`start_battle` from `fixtures/fixture_field.sav`) in lockstep and reads
 `{"cmd":"inspect","what":"gen5"}` diagnostics every 4 frames.
 
 ```sh
-python3 tools/dazzling/test/gen5_suite.py --tier smoke            # ~2 min at -j 3: 16 moves, 6 species pairs, stats, 5 flows x 2 HUDs
+python3 tools/dazzling/test/gen5_suite.py --tier smoke            # ~2 min at -j 3: 16 moves, 6 species pairs + 5 occlusion pairs, stats, 5 flows x 2 HUDs
 python3 tools/dazzling/test/gen5_suite.py --tier full -j 8        # every move player->foe, a stratified third foe->player, species + forms, stats, all flows
 python3 tools/dazzling/test/gen5_suite.py --tier all -j 8         # as full, with every move foe->player too
 python3 tools/dazzling/test/gen5_suite.py --tier full --layers moves --filter thunder   # one layer / a substring of case ids
@@ -263,7 +263,8 @@ layout rules, `cases.py` cases and per-case checks, `report.py` evidence images 
 - **Layout / occlusion** (every sample of every case; `checks.layout_violations`): the foe sprite
   covered by any HUD element (healthboxes, text strip, pixel command/move menu, HD buttons / move
   cards / party strips, party trays) by more than 3%; the top half of the player's back sprite by
-  more than 3%; healthboxes overlapping; the text strip over the foe at all; sprites out of the
+  more than 3%; the foe's opaque sprite under the player's opaque back sprite by more than 10%
+  (`enemy_occluded_by_player`, `checks.enemy_occlusion`: cell grid against cell grid); healthboxes overlapping; the text strip over the foe at all; sprites out of the
   view at rest (the player's bottom crop is allowed). Coverage counts covered sprite pixels: the
   renderer's 16x12 opaque-cell grid of each sprite against the HUD element's opaque parts
   (healthboxes: opaque runs per 8x8 tile row read back from OBJ VRAM). A violation at rest (camera home, resting
@@ -290,7 +291,12 @@ layout rules, `cases.py` cases and per-case checks, `report.py` evidence images 
   Checks the `stat_stage` / `status` / `weather` events land on the right battler and the
   stat-change / condition animations play on that battler's sprite.
 - **Species** (`SpeciesCase`): every species as the foe and as the player (pairs), plus a set of
-  forms. At the settled command menu: both sprites drawn and sized, the player's send-out landed,
+  forms, plus big back sprites over small foes on the water background (`occlusion_*`: Infernape vs
+  Swinub, Onix vs Pichu, Wailord vs Budew, Lugia vs Zubat, Garchomp vs Shellos; spec key
+  `background`, a `BACKGROUND_*` value). Each case holds its first command menu through the idle
+  camera drift's whole cycle (`IDLE_CYCLE_FRAMES`, 2700 frames: 4 tracks), so the layout rules see
+  every drift pose; `extra.occlusion` has the worst player-over-foe share and the frames above 10%.
+  At the settled command menu: both sprites drawn and sized, the player's send-out landed,
   the shadow centre on the pad, and floaters (Platinum `addl_y_offset` >= 8) actually off the
   ground (`floater_grounded`: world elevation at the ground value 0.40 and less than half the
   expected visible lift). The report has the per-species elevation table (for verifying the flying
@@ -353,7 +359,7 @@ python3 tools/dazzling/test/gen5_determinism.py --copies 6 -- --tier full --laye
 canvas: `battlers[]` (`visible`, `rect` = the opaque sprite pixels as the renderer drew them,
 `quad`, `occ` (16x12 opaque cells over the quad), `shadow`, `pad`, `elev`, `foot_drop`, `send_out`), `hud` (`healthboxes[]` with opaque `parts` from the OAM
 pixels, `strip` with `alpha`, pixel `menu`, `trays[]`, the last HD HUD frame), `cam` (`phase`,
-`at_home`, `rest_zoom`, `rest_blend` (0-1: how far the adaptive resting framing has eased in), `rest_fit` (its zoom, shift right / up, yaw and cost), `close_up`, attacker/defender, the legacy remap), `text` (active text
+`at_home`, `rest_zoom`, `rest_blend` (0-1: how far the adaptive resting framing has eased in), `rest_fit` (its zoom, shift right / up, yaw and cost), `rest_pitch` and `rest_occ` (its raise of the eye and weighted player-over-foe occlusion), `idle` (the idle drift's track, next segment and the running segment's share of its offset), `close_up`, attacker/defender, the legacy remap), `text` (active text
 printers `[id, chars printed, render state, waiting for a button]`) and `anim` (move id,
 attacker, defender, every active particle emitter projected through the remapped particle
 camera, the battler copies through `BattleGen5Cam_GetCopyMap`, the animation's effect sprites).

@@ -136,6 +136,8 @@ class CaseRunner:
             case.shot_frames.clear()
             if hasattr(case, "turn_moves"):
                 case.turn_moves = []
+            if hasattr(case, "occ"):
+                case.occ = []
             session.ensure()
         by_species = {}
         for sp, lv in run.levels:

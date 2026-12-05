@@ -265,6 +265,16 @@ static BOOL FieldTask_HeadlessBattle(FieldTask *task) {
             dto->fieldHour = (int)hour; dto->fieldMinute = 0; dto->timeOfDay = TimeOfDayForHour((int)hour);
         } }
         { long weather = -1; if (JsonLong(s, e, "field_weather", &weather) && weather >= 0) { dto->fieldWeather = (int)weather; } }
+        // "background": a BACKGROUND_* value (1 water: the lake arena in the Gen 5 mode) instead of
+        // the field map's, with the water terrain on the water background; "terrain": a TERRAIN_*
+        // value
+        { long bg = -1; if (JsonLong(s, e, "background", &bg) && bg >= 0 && bg < BACKGROUND_MAX) {
+            dto->background = (enum BattleBackground)bg;
+            if (bg == BACKGROUND_WATER) FieldBattleDTO_SetWaterTerrain(dto);
+        } }
+        { long terrain = -1; if (JsonLong(s, e, "terrain", &terrain) && terrain >= 0 && terrain < TERRAIN_MAX) {
+            dto->terrain = (enum BattleTerrain)terrain;
+        } }
         // Seed the battle RNG from the spec, not from elapsed field frames:
         // the same spec+seed+decisions must be deterministic (see docs).
         { long seed = 0; if (JsonLong(s, e, "seed", &seed)) { dto->seed = (u32)seed; BattleEvents_SetSeedOverride((u32)seed); } }

@@ -11,6 +11,7 @@ ENEMY_HUD_MAX = 0.03  # fraction of the enemy sprite a HUD element may cover
 PLAYER_TOP_HUD_MAX = 0.03  # fraction of the player's top half a HUD element may cover
 STRIP_ENEMY_MAX = 0.0  # the text strip never covers the enemy
 HEALTHBOX_OVERLAP_MAX = 0.0
+ENEMY_OCCLUDED_MAX = 0.10  # fraction of the foe's opaque sprite the player's back sprite may cover
 VIEWPORT_TOL = 1.0  # px
 # Move-effect placement: a battler's rect grows by max(EFFECT_TOL_PX, EFFECT_TOL_FRAC * size)
 EFFECT_TOL_PX = 14.0
@@ -104,6 +105,28 @@ def sprite_overlap(b, rects, top_half=False):
     if total <= 1:
         return 0.0
     return sum(inter(c, x) for c in cells for x in rects) / total
+
+
+def enemy_occlusion(g):
+    """Fraction of the foe's opaque sprite covered by the player's opaque back sprite (drawn in
+    front of it), cell-accurate on both 16x12 grids (else the opaque bounding boxes); None when
+    either battler isn't drawn."""
+    enemy, player = battler(g, False), battler(g, True)
+    if not enemy or not player or not enemy.get("visible") or not player.get("visible"):
+        return None
+    er, pr = enemy.get("rect"), player.get("rect")
+    if not er or not pr or area(er) <= 1 or area(pr) <= 1:
+        return None
+    if inter(er, pr) <= 0:
+        return 0.0
+    ec, pc = opaque_cells(enemy), opaque_cells(player)
+    if ec is None or pc is None:
+        return inter(er, pr) / area(er)
+    total = sum(area(c) for c in ec)
+    if total <= 1:
+        return 0.0
+    pc = [c for c in pc if inter(c, er) > 0]
+    return sum(inter(a, b) for a in ec for b in pc) / total
 
 
 def battler(g, side_player):
@@ -210,6 +233,9 @@ def _layout_violations(g, frame, doubles_ok=False):
                 pct = sprite_overlap(player, parts, top_half=True)
                 if pct > PLAYER_TOP_HUD_MAX:
                     out.append(Violation("player_top_hud_overlap", frame, f"player_top/{name}", pct, ctx, g))
+    occl = enemy_occlusion(g)
+    if occl is not None and occl > ENEMY_OCCLUDED_MAX:
+        out.append(Violation("enemy_occluded_by_player", frame, "enemy/player", occl, ctx, g))
     hbs = [(n, p) for n, r, p in huds if n.startswith("healthbox")]
     for i in range(len(hbs)):
         for j in range(i + 1, len(hbs)):

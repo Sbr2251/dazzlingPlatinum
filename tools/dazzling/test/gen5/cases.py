@@ -750,18 +750,29 @@ class WeatherCase(Case):
 # ---------------------------------------------------------------------------- species
 
 
+# The command menu's idle camera drift (battle_gen5_cam.c StepIdleCameraDrift) plays 4 tracks of 3
+# segments, about 44.5 s from the menu opening: a species case holds its menu this long, so the
+# layout rules (the HUD and the player's back sprite over the foe) see every drift pose
+IDLE_CYCLE_FRAMES = 2700
+
+
 class SpeciesCase(Case):
     layer = "species"
-    max_frames = 4000
+    max_frames = 4000 + IDLE_CYCLE_FRAMES
 
-    def __init__(self, settings, foe, player, foe_form=0, player_form=0):
+    def __init__(self, settings, foe, player, foe_form=0, player_form=0, hold=IDLE_CYCLE_FRAMES, background=None,
+                 prefix="species"):
         self.foe, self.player, self.foe_form, self.player_form = foe, player, foe_form, player_form
         fl = foe[8:].lower() + (f"_f{foe_form}" if foe_form else "")
         pl = player[8:].lower() + (f"_f{player_form}" if player_form else "")
-        super().__init__(f"species_{fl}__{pl}", settings, f"foe {fl} / player {pl}")
+        super().__init__(f"{prefix}_{fl}__{pl}", settings, f"foe {fl} / player {pl}"
+                         + (f" (background {background})" if background is not None else ""))
+        self.hold = hold
+        self.background = background
         self.rest = None
         self.rest_frame = None
         self.waiting_since = None
+        self.occ = []  # (frame, player-over-foe fraction) at rest while the menu is held
 
     def spec(self):
         foe = _mon(self.foe, 40, ["MOVE_SPLASH"])
@@ -770,10 +781,24 @@ class SpeciesCase(Case):
             foe["form"] = self.foe_form
         if self.player_form:
             pl["form"] = self.player_form
-        return {"battle_type": "wild", "seed": _seed(self.id), "player": [pl], "opponent": [foe]}
+        spec = {"battle_type": "wild", "seed": _seed(self.id), "player": [pl], "opponent": [foe]}
+        if self.background is not None:
+            spec["background"] = self.background  # BACKGROUND_*: 1 is the water / lake arena
+        return spec
 
     def plan(self, ctx):
-        return None if self.rest is not None else "wait"
+        # the settled rest frame first, then the menu held through the idle drift's tracks
+        if self.rest is None:
+            return "wait"
+        if ctx.run.samples and self.waiting_since is not None and ctx.run.samples[-1][0] - self.waiting_since < self.hold:
+            return "wait"
+        return None
+
+    def on_sample(self, run, frame, g, waiting, sess):
+        if waiting and self.waiting_since is not None and C.at_rest(g):
+            o = C.enemy_occlusion(g)
+            if o is not None:
+                self.occ.append((frame, o))
 
     def want_shot(self, run, frame, gen5, waiting):
         if self.rest is not None or not waiting:
@@ -796,6 +821,12 @@ class SpeciesCase(Case):
     def evaluate(self, run):
         out = []
         g = self.rest
+        if self.occ:
+            # the player's back sprite over the foe through the held menu (the rule itself is
+            # checks.layout_violations' enemy_occluded_by_player)
+            above = [f for f, o in self.occ if o > C.ENEMY_OCCLUDED_MAX]
+            self.extra["occlusion"] = {"samples": len(self.occ), "worst": round(max(o for f, o in self.occ), 4),
+                                       "above_frames": len(above) * 4}
         if g is None:
             out.append(Finding("no_rest_frame", "fail", "never reached a settled command menu"))
             return out
@@ -1265,6 +1296,12 @@ SKIPPED_FLOWS = [
 SMOKE_MOVES = ["MOVE_TACKLE", "MOVE_EMBER", "MOVE_THUNDERBOLT", "MOVE_SURF", "MOVE_PSYCHIC", "MOVE_SHADOW_BALL",
                "MOVE_EARTHQUAKE", "MOVE_FLY", "MOVE_SWORDS_DANCE", "MOVE_RECOVER", "MOVE_SUBSTITUTE", "MOVE_RAIN_DANCE",
                "MOVE_HYPER_BEAM", "MOVE_SOLAR_BEAM", "MOVE_DOUBLE_TEAM", "MOVE_U_TURN"]
+# Big back sprites over small foes (owner report 2026-12-05: Infernape hid a wild Swinub on the lake
+# arena for whole idle-drift segments): (foe, player), on the water background
+OCCLUSION_PAIRS = [("SPECIES_SWINUB", "SPECIES_INFERNAPE"), ("SPECIES_PICHU", "SPECIES_ONIX"),
+                   ("SPECIES_BUDEW", "SPECIES_WAILORD"), ("SPECIES_ZUBAT", "SPECIES_LUGIA"),
+                   ("SPECIES_SHELLOS", "SPECIES_GARCHOMP")]
+
 SMOKE_SPECIES = [("SPECIES_ZUBAT", "SPECIES_INFERNAPE"), ("SPECIES_BIDOOF", "SPECIES_STARAPTOR"),
                  ("SPECIES_GYARADOS", "SPECIES_PIPLUP"), ("SPECIES_BRONZONG", "SPECIES_STEELIX"),
                  ("SPECIES_GASTLY", "SPECIES_WAILORD"), ("SPECIES_DIALGA", "SPECIES_DIGLETT")]
@@ -1345,6 +1382,8 @@ def build(tier, settings_main, settings_alt, layers=None, move_limit=None, speci
                 pairs.append((s, other[0], f, other[1]))
         for a, b, fa, fb in pairs:
             cases.append(SpeciesCase(settings_main, a, b, fa, fb))
+        for a, b in OCCLUSION_PAIRS:
+            cases.append(SpeciesCase(settings_main, a, b, background=1, prefix="occlusion"))
     if "flows" in layers:
         for st in (settings_main, settings_alt):
             fl = flow_cases(st)

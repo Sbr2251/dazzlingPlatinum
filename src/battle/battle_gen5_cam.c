@@ -266,13 +266,15 @@ typedef struct Gen5CopyFrame {
 } Gen5CopyFrame;
 
 // Adaptive resting framing (StepRestFraming). A resting pose is the home (or idle drift) pose with
-// a zoom, a target shift along the camera's right / up (world units) and a yaw of the eye about
-// the target (degrees), fitted to the battlers' opaque sprite cells and the fixed HUD.
+// a zoom, a target shift along the camera's right / up (world units), a yaw of the eye about the
+// target and a raise of the eye over it (pitch, degrees), fitted to the battlers' opaque sprite
+// cells and the fixed HUD.
 enum {
     REST_PRM_ZOOM = 0,
     REST_PRM_DX,
     REST_PRM_DY,
     REST_PRM_YAW,
+    REST_PRM_PITCH,
     REST_PRM_COUNT
 };
 
@@ -305,6 +307,7 @@ typedef struct Gen5RestFraming {
     float waitCells; // s at rest with a battler on screen whose cells have not come yet
     BOOL holdDefault; // a legacy 2D animation aimed at the default rest pose runs (the capture ball)
     float fitCost;
+    float fitOcc; // the fit's weighted player-over-foe occlusion (RestEvalPose)
     u32 sig; // inputs of the last solve
     Gen5RestSprite sprite[2];
 } Gen5RestFraming;
@@ -372,6 +375,10 @@ typedef struct Gen5CamState {
     int idleTrack;
     int idleSeg;
     float idleTimer;
+    float idleScale; // the running segment's share of its keyframe offset (IdleDriftScale)
+    BOOL idleSegDrift; // the running segment leaves home (else it lands home)
+    float idleKfEye[3], idleKfTgt[3]; // its keyframe, before the scale
+    BOOL idleReplan; // the resting fit changed: check the running segment again
 
     // Resting-view zoom-out (owner choice 2026-11-30): widens the home/idle view so the
     // top-right healthbox clears the foe. 1 = battle.gif framing. With the adaptive resting
@@ -409,6 +416,7 @@ typedef struct Gen5CamState {
 } Gen5CamState;
 
 static Gen5CamState sG5;
+static BOOL sRestSceneValid; // sRestScene holds the scene of the last resting fit (IdleDriftScale)
 
 // ---- Species elevation (BattleGen5Cam_SetElevation) ----
 // Kept apart from sG5: the stage sets it every frame before BattleGen5Cam_Update.
@@ -574,6 +582,7 @@ static BOOL IsIntroDone(void)
 void BattleGen5Cam_Reset(void)
 {
     memset(&sG5, 0, sizeof(sG5));
+    sRestSceneValid = FALSE;
     sG5.fov = 26.0f;
     sG5.remapAnchor = -1;
     sG5.oppIntroT = -1.0f;
@@ -835,7 +844,21 @@ void BattleGen5Cam_HoldDefaultRest(void)
     }
 }
 
-// pokebw2 idle_camera_1..6.s sweeping battle poses (only while the menu is open)
+static float IdleDriftScale(const float fromEye[3], const float fromTgt[3], const float kfEye[3], const float kfTgt[3], BOOL path);
+
+// The running drift segment's pose at share sc of its keyframe offset
+static void IdleDriftPose(float sc, float eye[3], float tgt[3])
+{
+    int k;
+    for (k = 0; k < 3; ++k) {
+        eye[k] = HomePos()[k] + (sG5.idleKfEye[k] - HomePos()[k]) * sc;
+        tgt[k] = HomeTgt()[k] + (sG5.idleKfTgt[k] - HomeTgt()[k]) * sc;
+    }
+}
+
+// pokebw2 idle_camera_1..6.s sweeping battle poses (only while the menu is open). In singles each
+// segment's offset from home is scaled down (IdleDriftScale) until the way there keeps the foe
+// clear of the player's back sprite and of the HUD under the resting framing.
 static void StepIdleCameraDrift(void)
 {
     // Track 0 (idle_camera_1): high right -> low behind the player mon -> default
@@ -868,6 +891,7 @@ static void StepIdleCameraDrift(void)
             sG5.menuOpen = FALSE;
             sG5.idleTimer = 0.0f;
             sG5.idleSeg = 0;
+            sG5.idleSegDrift = FALSE;
             // G17: an action was picked, ease home from wherever the drift was
             CamMoveToEase(HomePos(), HomeTgt(), 0.35f, GEN5_EASE_SMOOTH);
         }
@@ -875,6 +899,22 @@ static void StepIdleCameraDrift(void)
 
     if (!sG5.menuOpen) {
         return;
+    }
+
+    if (sG5.idleReplan) {
+        // A new resting fit (the sprites' idle frames grew it, mostly in the first seconds) under a
+        // segment planned with the old one: lower its share if the old one now hides the foe,
+        // easing there over what is left of the segment
+        sG5.idleReplan = FALSE;
+        if (sG5.idleSegDrift && sG5.idleScale > 0.0f) {
+            float sc = IdleDriftScale(sG5.eye, sG5.tgt, sG5.idleKfEye, sG5.idleKfTgt, FALSE);
+            if (sc < sG5.idleScale - 0.01f) {
+                float eye[3], tgt[3], left = sG5.moving ? sG5.moveDur - sG5.moveElapsed : 0.0f;
+                IdleDriftPose(sc, eye, tgt);
+                CamMoveToEase(eye, tgt, left > 0.6f ? left : 0.6f, GEN5_EASE_SMOOTH);
+                sG5.idleScale = sc;
+            }
+        }
     }
 
     sG5.idleTimer += sG5.dt;
@@ -892,6 +932,14 @@ static void StepIdleCameraDrift(void)
             // the last segment of each track lands exactly home
             Vec3Copy(eye, HomePos());
             Vec3Copy(tgt, HomeTgt());
+            sG5.idleScale = 1.0f;
+            sG5.idleSegDrift = FALSE;
+        } else {
+            Vec3Copy(sG5.idleKfEye, eye);
+            Vec3Copy(sG5.idleKfTgt, tgt);
+            sG5.idleScale = IdleDriftScale(sG5.eye, sG5.tgt, eye, tgt, TRUE);
+            sG5.idleSegDrift = TRUE;
+            IdleDriftPose(sG5.idleScale, eye, tgt);
         }
         CamMoveToEase(eye, tgt, kIdleDurs[tr][sg], GEN5_EASE_SMOOTH);
         sG5.idleTimer = 0.0f;
@@ -1853,17 +1901,20 @@ BOOL BattleGen5Cam_GetLegacyRemap(float out[6])
 //
 // The resting view (command menu, messages at home, the idle drift) is fitted to each matchup
 // once the battlers have settled (after the intro, a switch, a form change): a small search over
-// the zoom, a target shift along the camera's right / up and a yaw of the eye about the target
-// finds the pose closest to the default rest (CAMERA_DEFAULT at GEN5_REST_ZOOM) where
+// the zoom, a target shift along the camera's right / up, a yaw of the eye about the target and
+// (when the foe would stay behind the player) a raise of the eye finds the pose closest to the
+// default rest (CAMERA_DEFAULT at GEN5_REST_ZOOM) where
 //   - the foe is clear of every HUD element (the healthboxes, the HD buttons / party strip or the
 //     pixel command menu, and the text strip),
 //   - the top half of the player's back sprite is clear of them too,
-//   - neither sprite crosses the side edges (the player may leave through the bottom).
+//   - neither sprite crosses the side edges (the player may leave through the bottom),
+//   - the player's back sprite, drawn in front, leaves the foe in view (REST_OCC_*).
 // When nothing satisfies all of it (huge foes) the least covered pose wins, the foe's upper rows
 // weighted most. The sprites are the renderer's opaque cells (SIM_Battle3D_GetGen5Debug: 16 x 12
 // over the sprite canvas) placed with the renderer's own billboard and projection, as the test
 // suite measures them (src/port/headless_inspect_gen5.c). The fit eases in with the resting zoom
-// and rides on top of the idle drift; the intro / send-out shots and the move close-up keep the
+// and rides on top of the idle drift, whose segments are scaled down to poses that keep the foe in
+// view (IdleDriftScale); the intro / send-out shots and the move close-up keep the
 // battle.gif framing (blend 0).
 
 #define REST_CANVAS_H 192.0f
@@ -1878,7 +1929,24 @@ BOOL BattleGen5Cam_GetLegacyRemap(float out[6])
 #define REST_ZOOM_MIN 1.15f
 #define REST_ZOOM_MAX 1.80f
 #define REST_SHIFT_MAX 3.0f // world units at the target (~17 canvas px each at the default zoom)
-#define REST_YAW_MAX 10.0f // degrees
+#define REST_YAW_GRID 8.0f // degrees, the coarse search's yaw range
+#define REST_YAW_SOFT 10.0f // degrees: beyond, each degree costs more (only a huge back sprite over the foe goes there)
+#define REST_YAW_MAX 16.0f // degrees
+#define REST_PITCH_MAX 10.0f // degrees, the eye raised over the target (only up: it lifts the foe over the player)
+// Player-over-foe occlusion (RestCellOcclusion: the foe's cells under the player's, every frame's,
+// the foe's upper half weighted double): the resting fit pays REST_OCC_LOW_WEIGHT per unit above
+// REST_OCC_FREE, below the foe's HUD coverage (100 per unit: the suite fails 3% of the foe under
+// the HUD but only 10% behind the player), and REST_OCC_HIGH_WEIGHT more per unit above
+// REST_OCC_HIGH: a foe mostly hidden costs more than any HUD trade, a huge back sprite that only
+// brushes the foe isn't traded for a foe under the healthboxes. The idle drift keeps it under
+// REST_DRIFT_OCC_MAX (or the fit's own, when nothing clears it).
+#define REST_OCC_FREE 0.01f
+#define REST_OCC_HIGH 0.08f
+#define REST_OCC_LOW_WEIGHT 60.0f
+#define REST_OCC_HIGH_WEIGHT 600.0f
+#define REST_DRIFT_OCC_MAX 0.04f
+// The HUD / edge cost the idle drift may add to the fit's (RestEvalPose, ~1 per % covered)
+#define REST_DRIFT_HUD_SLACK 2.0f
 
 typedef struct Gen5HudRect {
     float x, y, w, h;
@@ -1935,6 +2003,9 @@ typedef struct Gen5RestScene {
     Gen5RestShape shape[2][REST_MAX_SHAPES];
 } Gen5RestScene;
 
+// The scene of the last fit (StepRestFraming), for the idle drift's checks (IdleDriftScale)
+static Gen5RestScene sRestScene;
+
 static float RestDefault(int k)
 {
     return k == REST_PRM_ZOOM ? GEN5_REST_ZOOM : 0.0f;
@@ -1964,6 +2035,16 @@ static void RestPose(const float baseEye[3], const float baseTgt[3], const float
     eye[0] = baseTgt[0] + ox * ca + oz * sa;
     eye[1] = baseEye[1];
     eye[2] = baseTgt[2] - ox * sa + oz * ca;
+    if (prm[REST_PRM_PITCH] != 0.0f) {
+        // the eye raised about the target at the same distance
+        float hx = eye[0] - baseTgt[0], hz = eye[2] - baseTgt[2], v = eye[1] - baseTgt[1];
+        float h = sqrtf(hx * hx + hz * hz), dist = sqrtf(h * h + v * v);
+        float el = atan2f(v, h) + prm[REST_PRM_PITCH] * blend * (PI_F / 180.0f);
+        float hs = h > 1e-4f ? dist * cosf(el) / h : 1.0f;
+        eye[0] = baseTgt[0] + hx * hs;
+        eye[1] = baseTgt[1] + dist * sinf(el);
+        eye[2] = baseTgt[2] + hz * hs;
+    }
     ProjectorSetup(&p, eye, baseTgt, 26.0f, 1.0f);
     for (k = 0; k < 3; ++k) {
         tgt[k] = baseTgt[k] + (p.right[k] * prm[REST_PRM_DX] + p.up[k] * prm[REST_PRM_DY]) * blend;
@@ -2167,62 +2248,137 @@ static float RestCoverage(const Gen5RestScene *sc, const Gen5RestGrid *sh, const
     return covered / total;
 }
 
-// The cost of a resting pose: HUD coverage of the foe and of the player's top half, the strip on
-// the foe and the sprites out at the sides, all far above the distance from the default rest
-static float RestCost(const Gen5RestScene *sc, const float prm[REST_PRM_COUNT])
+// The foe's opaque cells (q1, its grid) under the player's (q0): the covered share of the foe,
+// the upper half of its rows weighted double (the face reads first)
+static float RestCellOcclusion(const Gen5RestGrid *foe, const float q1[4], const Gen5RestGrid *pl, const float q0[4])
 {
-    float eye[3], tgt[3], zoom, q[4], strip, edge, cost = 0.0f;
-    float d[REST_PRM_COUNT];
-    Gen5Projector p;
-    int k, n;
+    float cw1 = (q1[2] - q1[0]) / 16.0f, ch1 = (q1[3] - q1[1]) / 12.0f;
+    float cw0 = (q0[2] - q0[0]) / 16.0f, ch0 = (q0[3] - q0[1]) / 12.0f;
+    float covered = 0.0f, total = 0.0f;
+    int ri, rj, a, b;
 
-    RestPose(HomePos(), HomeTgt(), prm, 1.0f, eye, tgt, &zoom);
+    for (ri = 0; ri < foe->numRows; ++ri) {
+        int r = foe->rows[ri];
+        float y0 = q1[1] + (float)r * ch1, y1 = y0 + ch1;
+        float wgt = (ri * 2 < foe->numRows) ? 2.0f : 1.0f;
+        float rowCover = 0.0f;
+        total += wgt * cw1 * ch1 * (float)PopCount16(foe->occ[r]);
+        for (rj = 0; rj < pl->numRows; ++rj) {
+            int r0 = pl->rows[rj];
+            float oy = Overlap1D(y0, y1, q0[1] + (float)r0 * ch0, q0[1] + (float)(r0 + 1) * ch0);
+            if (oy <= 0.0f) {
+                continue;
+            }
+            for (a = 0; a < foe->numRuns[r]; ++a) {
+                float x0 = q1[0] + (float)foe->runs[r][a][0] * cw1, x1 = q1[0] + (float)foe->runs[r][a][1] * cw1;
+                for (b = 0; b < pl->numRuns[r0]; ++b) {
+                    rowCover += oy * Overlap1D(x0, x1, q0[0] + (float)pl->runs[r0][b][0] * cw0, q0[0] + (float)pl->runs[r0][b][1] * cw0);
+                }
+            }
+        }
+        covered += wgt * rowCover;
+    }
+    return total > 1e-4f ? covered / total : 0.0f;
+}
+
+// A resting pose (base pose + prm) as the player sees it: the HUD / edge cost of the foe and of
+// the player's top half (each battler's worst foot row) and the worst player-over-foe occlusion.
+// FALSE when a sprite is behind the near plane.
+static BOOL RestEvalPose(const Gen5RestScene *sc, const float baseEye[3], const float baseTgt[3], const float prm[REST_PRM_COUNT],
+    float *outHud, float *outOcc)
+{
+    float eye[3], tgt[3], zoom, q[4], strip, edge, hud = 0.0f, occ = 0.0f;
+    float q0[REST_MAX_SHAPES][4], q1[REST_MAX_SHAPES][4];
+    Gen5Projector p;
+    int n, m;
+
+    RestPose(baseEye, baseTgt, prm, 1.0f, eye, tgt, &zoom);
     ProjectorSetup(&p, eye, tgt, FovForZoom(26.0f, zoom), sc->aspect);
 
-    // Each battler costs its worst foot row (the frames of its idle animation)
     if (sc->have[1]) {
         float worst = 0.0f;
         for (n = 0; n < sc->numShapes[1]; ++n) {
             const Gen5RestShape *sh = &sc->shape[1][n];
             float c;
-            if (!RestQuadRect(sc, &p, 1, sh->baseY, q)) {
-                return 1e9f;
+            if (!RestQuadRect(sc, &p, 1, sh->baseY, q1[n])) {
+                return FALSE;
             }
-            c = 100.0f * RestCoverage(sc, &sh->all, q, 2.0f, TRUE, &strip, &edge, FALSE);
+            c = 100.0f * RestCoverage(sc, &sh->all, q1[n], 2.0f, TRUE, &strip, &edge, FALSE);
             c += 200.0f * strip + 200.0f * edge;
             worst = c > worst ? c : worst;
         }
-        cost += worst;
+        hud += worst;
     }
     if (sc->have[0]) {
         float worst = 0.0f;
         for (n = 0; n < sc->numShapes[0]; ++n) {
             const Gen5RestShape *sh = &sc->shape[0][n];
             float edgeAll, c;
-            if (!RestQuadRect(sc, &p, 0, sh->baseY, q)) {
-                return 1e9f;
+            if (!RestQuadRect(sc, &p, 0, sh->baseY, q0[n])) {
+                return FALSE;
             }
-            c = 100.0f * RestCoverage(sc, &sh->top, q, 1.0f, TRUE, &strip, &edge, TRUE);
+            c = 100.0f * RestCoverage(sc, &sh->top, q0[n], 1.0f, TRUE, &strip, &edge, TRUE);
             // the whole back sprite stays inside the sides and the top (the bottom may crop it)
-            (void)RestCoverage(sc, &sh->all, q, 1.0f, FALSE, &strip, &edgeAll, TRUE);
+            (void)RestCoverage(sc, &sh->all, q0[n], 1.0f, FALSE, &strip, &edgeAll, TRUE);
             c += 200.0f * edgeAll;
             worst = c > worst ? c : worst;
         }
-        cost += worst;
+        hud += worst;
     }
+    if (sc->have[0] && sc->have[1]) {
+        // the player's back sprite is drawn in front of the foe: its cells hide the foe's
+        for (n = 0; n < sc->numShapes[1]; ++n) {
+            for (m = 0; m < sc->numShapes[0]; ++m) {
+                float o;
+                if (Overlap1D(q1[n][0], q1[n][2], q0[m][0], q0[m][2]) <= 0.0f
+                    || Overlap1D(q1[n][1], q1[n][3], q0[m][1], q0[m][3]) <= 0.0f) {
+                    continue;
+                }
+                o = RestCellOcclusion(&sc->shape[1][n].all, q1[n], &sc->shape[0][m].all, q0[m]);
+                occ = o > occ ? o : occ;
+            }
+        }
+    }
+    *outHud = hud;
+    *outOcc = occ;
+    return TRUE;
+}
 
+// The cost of a resting pose: HUD coverage of the foe and of the player's top half, the strip on
+// the foe, the sprites out at the sides and the player's back sprite over the foe, all far above
+// the distance from the default rest
+static float RestCostOcc(const Gen5RestScene *sc, const float prm[REST_PRM_COUNT], float *outOcc)
+{
+    float hud, occ, cost, d[REST_PRM_COUNT];
+    int k;
+
+    if (!RestEvalPose(sc, HomePos(), HomeTgt(), prm, &hud, &occ)) {
+        if (outOcc != NULL) {
+            *outOcc = 1.0f;
+        }
+        return 1e9f;
+    }
+    cost = hud + (occ > REST_OCC_FREE ? REST_OCC_LOW_WEIGHT * (occ - REST_OCC_FREE) : 0.0f)
+        + (occ > REST_OCC_HIGH ? REST_OCC_HIGH_WEIGHT * (occ - REST_OCC_HIGH) : 0.0f);
     for (k = 0; k < REST_PRM_COUNT; ++k) {
         d[k] = prm[k] - RestDefault(k);
     }
     cost += 4.0f * d[REST_PRM_ZOOM] * d[REST_PRM_ZOOM] + 0.25f * (d[REST_PRM_DX] * d[REST_PRM_DX] + d[REST_PRM_DY] * d[REST_PRM_DY])
-        + 0.004f * d[REST_PRM_YAW] * d[REST_PRM_YAW];
+        + 0.004f * d[REST_PRM_YAW] * d[REST_PRM_YAW] + 0.01f * d[REST_PRM_PITCH] * d[REST_PRM_PITCH];
+    if (fabsf(d[REST_PRM_YAW]) > REST_YAW_SOFT) {
+        float e = fabsf(d[REST_PRM_YAW]) - REST_YAW_SOFT;
+        cost += 0.5f * e * e;
+    }
+    if (outOcc != NULL) {
+        *outOcc = occ;
+    }
     return cost;
 }
 
 static void RestClampPrm(float prm[REST_PRM_COUNT])
 {
-    static const float lo[REST_PRM_COUNT] = { REST_ZOOM_MIN, -REST_SHIFT_MAX, -REST_SHIFT_MAX, -REST_YAW_MAX };
-    static const float hi[REST_PRM_COUNT] = { REST_ZOOM_MAX, REST_SHIFT_MAX, REST_SHIFT_MAX, REST_YAW_MAX };
+    static const float lo[REST_PRM_COUNT] = { REST_ZOOM_MIN, -REST_SHIFT_MAX, -REST_SHIFT_MAX, -REST_YAW_MAX, 0.0f };
+    static const float hi[REST_PRM_COUNT] = { REST_ZOOM_MAX, REST_SHIFT_MAX, REST_SHIFT_MAX, REST_YAW_MAX, REST_PITCH_MAX };
     int k;
     for (k = 0; k < REST_PRM_COUNT; ++k) {
         prm[k] = prm[k] < lo[k] ? lo[k] : (prm[k] > hi[k] ? hi[k] : prm[k]);
@@ -2230,40 +2386,51 @@ static void RestClampPrm(float prm[REST_PRM_COUNT])
 }
 
 // A coarse grid over the search box (full; else from the last fit), then a few rounds of local
-// refinement at halving steps
-static void RestSolve(const Gen5RestScene *sc, BOOL full, float out[REST_PRM_COUNT], float *outCost)
+// refinement at halving steps. The raised eye (pitch) is searched only when the unraised poses
+// leave the foe behind the player's back sprite.
+static void RestSolve(const Gen5RestScene *sc, BOOL full, float out[REST_PRM_COUNT], float *outCost, float *outOcc)
 {
-    static const int kSteps[REST_PRM_COUNT] = { 7, 7, 7, 3 };
-    static const float lo[REST_PRM_COUNT] = { REST_ZOOM_MIN, -REST_SHIFT_MAX, -REST_SHIFT_MAX, -REST_YAW_MAX * 0.8f };
-    static const float hi[REST_PRM_COUNT] = { REST_ZOOM_MAX, REST_SHIFT_MAX, REST_SHIFT_MAX, REST_YAW_MAX * 0.8f };
-    float best[REST_PRM_COUNT], bestCost, step[REST_PRM_COUNT];
-    int idx[REST_PRM_COUNT], k, round;
+    static const int kSteps[REST_PRM_COUNT] = { 7, 7, 7, 3, 5 };
+    static const float lo[REST_PRM_COUNT] = { REST_ZOOM_MIN, -REST_SHIFT_MAX, -REST_SHIFT_MAX, -REST_YAW_GRID, 0.0f };
+    static const float hi[REST_PRM_COUNT] = { REST_ZOOM_MAX, REST_SHIFT_MAX, REST_SHIFT_MAX, REST_YAW_GRID, REST_PITCH_MAX };
+    float best[REST_PRM_COUNT], bestCost, bestOcc, step[REST_PRM_COUNT];
+    int k, round, layer, dims;
 
     for (k = 0; k < REST_PRM_COUNT; ++k) {
         best[k] = RestDefault(k);
     }
-    bestCost = RestCost(sc, best);
+    bestCost = RestCostOcc(sc, best, &bestOcc);
     if (!full) {
         // Refine the last fit (out): a new frame of an idle animation rarely moves it far
-        float c = RestCost(sc, out);
+        float o, c = RestCostOcc(sc, out, &o);
         if (c < bestCost) {
             bestCost = c;
+            bestOcc = o;
             memcpy(best, out, sizeof(best));
         }
     }
 
-    for (idx[0] = 0; full && idx[0] < kSteps[0]; ++idx[0]) {
-        for (idx[1] = 0; idx[1] < kSteps[1]; ++idx[1]) {
-            for (idx[2] = 0; idx[2] < kSteps[2]; ++idx[2]) {
-                for (idx[3] = 0; idx[3] < kSteps[3]; ++idx[3]) {
-                    float prm[REST_PRM_COUNT], c;
-                    for (k = 0; k < REST_PRM_COUNT; ++k) {
-                        prm[k] = lo[k] + (hi[k] - lo[k]) * (float)idx[k] / (float)(kSteps[k] - 1);
-                    }
-                    c = RestCost(sc, prm);
-                    if (c < bestCost) {
-                        bestCost = c;
-                        memcpy(best, prm, sizeof(best));
+    for (layer = 0; full && layer < kSteps[REST_PRM_PITCH]; ++layer) {
+        int idx[REST_PRM_PITCH];
+        if (layer > 0 && bestOcc <= REST_OCC_FREE) {
+            break;
+        }
+        for (idx[0] = 0; idx[0] < kSteps[0]; ++idx[0]) {
+            for (idx[1] = 0; idx[1] < kSteps[1]; ++idx[1]) {
+                for (idx[2] = 0; idx[2] < kSteps[2]; ++idx[2]) {
+                    for (idx[3] = 0; idx[3] < kSteps[3]; ++idx[3]) {
+                        float prm[REST_PRM_COUNT], c, o;
+                        for (k = 0; k < REST_PRM_PITCH; ++k) {
+                            prm[k] = lo[k] + (hi[k] - lo[k]) * (float)idx[k] / (float)(kSteps[k] - 1);
+                        }
+                        prm[REST_PRM_PITCH] = lo[REST_PRM_PITCH]
+                            + (hi[REST_PRM_PITCH] - lo[REST_PRM_PITCH]) * (float)layer / (float)(kSteps[REST_PRM_PITCH] - 1);
+                        c = RestCostOcc(sc, prm, &o);
+                        if (c < bestCost) {
+                            bestCost = c;
+                            bestOcc = o;
+                            memcpy(best, prm, sizeof(best));
+                        }
                     }
                 }
             }
@@ -2273,21 +2440,28 @@ static void RestSolve(const Gen5RestScene *sc, BOOL full, float out[REST_PRM_COU
     for (k = 0; k < REST_PRM_COUNT; ++k) {
         step[k] = (hi[k] - lo[k]) / (float)(kSteps[k] - 1) * 0.5f;
     }
+    // Without occlusion and a raised eye the pitch stays where it is
+    dims = (best[REST_PRM_PITCH] > 0.0f || bestOcc > REST_OCC_FREE) ? REST_PRM_COUNT : REST_PRM_PITCH;
     for (round = 0; round < 5; ++round) {
         float centre[REST_PRM_COUNT];
-        int n;
+        int n, combos = 1;
+        for (k = 0; k < dims; ++k) {
+            combos *= 3;
+        }
         memcpy(centre, best, sizeof(centre));
-        for (n = 0; n < 81; ++n) {
-            float prm[REST_PRM_COUNT], c;
+        for (n = 0; n < combos; ++n) {
+            float prm[REST_PRM_COUNT], c, o;
             int m = n;
-            for (k = 0; k < REST_PRM_COUNT; ++k) {
+            memcpy(prm, centre, sizeof(prm));
+            for (k = 0; k < dims; ++k) {
                 prm[k] = centre[k] + (float)(m % 3 - 1) * step[k];
                 m /= 3;
             }
             RestClampPrm(prm);
-            c = RestCost(sc, prm);
+            c = RestCostOcc(sc, prm, &o);
             if (c < bestCost) {
                 bestCost = c;
+                bestOcc = o;
                 memcpy(best, prm, sizeof(best));
             }
         }
@@ -2298,6 +2472,7 @@ static void RestSolve(const Gen5RestScene *sc, BOOL full, float out[REST_PRM_COU
 
     memcpy(out, best, sizeof(best));
     *outCost = bestCost;
+    *outOcc = bestOcc;
 }
 
 // Keeps each battler's sprite cells while the view is settled: the union of the renderer's cells
@@ -2433,6 +2608,78 @@ static BOOL RestSpritesReady(const SIM_Battle3DFrame *frame)
     return TRUE;
 }
 
+// How much of an idle drift segment's offset from home (kfEye / kfTgt) to play, from the current
+// pose (fromEye / fromTgt): the largest share whose way there (path; else only the pose it
+// reaches), under the resting fit, keeps the
+// player's back sprite off the foe (REST_DRIFT_OCC_MAX, or no worse than the fit itself) and the
+// HUD / edge cost within REST_DRIFT_HUD_SLACK of the fit's. Doubles, and singles before their
+// first fit, play the full drift.
+static float IdleDriftScale(const float fromEye[3], const float fromTgt[3], const float kfEye[3], const float kfTgt[3], BOOL path)
+{
+    static const float kScales[] = { 1.0f, 0.8f, 0.65f, 0.5f, 0.35f, 0.2f, 0.1f };
+    static const float kPath[] = { 0.25f, 0.5f, 0.75f, 1.0f };
+    const Gen5RestFraming *rf = &sG5.rest;
+    float hud0, occ0, occMax, hudMax;
+    int i, j, k;
+
+    if (sG5.isDoubles || !sRestSceneValid || !rf->solved || rf->holdDefault) {
+        return 1.0f;
+    }
+    if (!RestEvalPose(&sRestScene, HomePos(), HomeTgt(), rf->fit, &hud0, &occ0)) {
+        return 1.0f;
+    }
+    occMax = occ0 > REST_DRIFT_OCC_MAX ? occ0 : REST_DRIFT_OCC_MAX;
+    hudMax = hud0 + REST_DRIFT_HUD_SLACK;
+    for (i = 0; i < (int)NELEMS(kScales); ++i) {
+        BOOL ok = TRUE;
+        float eye[3], tgt[3];
+        for (k = 0; k < 3; ++k) {
+            eye[k] = HomePos()[k] + (kfEye[k] - HomePos()[k]) * kScales[i];
+            tgt[k] = HomeTgt()[k] + (kfTgt[k] - HomeTgt()[k]) * kScales[i];
+        }
+        for (j = path ? 0 : (int)NELEMS(kPath) - 1; j < (int)NELEMS(kPath) && ok; ++j) {
+            float e[3], t[3], hud, occ;
+            Vec3Lerp(e, fromEye, eye, kPath[j]);
+            Vec3Lerp(t, fromTgt, tgt, kPath[j]);
+            ok = RestEvalPose(&sRestScene, e, t, rf->fit, &hud, &occ) && occ <= occMax && hud <= hudMax;
+        }
+        if (ok) {
+            return kScales[i];
+        }
+        if (sG5.timingLog) {
+            float hud, occ;
+            RestEvalPose(&sRestScene, eye, tgt, rf->fit, &hud, &occ);
+            fprintf(stderr, "[gen5-timing] idle tr=%d sg=%d scale %.2f rejected: end occ %.3f (max %.3f) hud %.2f (max %.2f)\n",
+                sG5.idleTrack, sG5.idleSeg, kScales[i], occ, occMax, hud, hudMax);
+        }
+    }
+    return 0.0f;
+}
+
+// Would the ease from the current resting pose (from) to a new fit (to), about this frame's
+// camera, put the foe behind the player's back sprite on the way (and not at its end)?
+static BOOL RestEaseHidesFoe(const Gen5RestScene *sc, const float baseEye[3], const float baseTgt[3],
+    const float from[REST_PRM_COUNT], const float to[REST_PRM_COUNT])
+{
+    float hud, occEnd, lim;
+    int j, k;
+
+    if (!RestEvalPose(sc, baseEye, baseTgt, to, &hud, &occEnd)) {
+        return FALSE;
+    }
+    lim = (occEnd > REST_OCC_HIGH ? occEnd : REST_OCC_HIGH) + 0.02f;
+    for (j = 1; j < 8; ++j) {
+        float prm[REST_PRM_COUNT], occ;
+        for (k = 0; k < REST_PRM_COUNT; ++k) {
+            prm[k] = from[k] + (to[k] - from[k]) * (float)j / 8.0f;
+        }
+        if (RestEvalPose(sc, baseEye, baseTgt, prm, &hud, &occ) && occ > lim) {
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
+
 // Eases the resting framing in (rest) or out, refits it when the settled sprites change, and
 // applies it to this frame's camera
 static void StepRestFraming(SIM_Battle3DFrame *frame, BOOL rest)
@@ -2459,23 +2706,44 @@ static void StepRestFraming(SIM_Battle3DFrame *frame, BOOL rest)
     if (rest && (RestSpritesReady(frame) || rf->waitCells > REST_CELLS_WAIT)) {
         u32 sig = RestSignature(frame);
         if (!rf->solved || sig != rf->sig) {
-            Gen5RestScene sc;
+            Gen5RestScene *sc = &sRestScene;
             rf->sig = sig;
-            if (RestSceneSetup(&sc, frame)) {
+            sRestSceneValid = RestSceneSetup(sc, frame);
+            sG5.idleReplan = TRUE;
+            if (sRestSceneValid) {
                 clock_t c0 = clock();
-                float c = rf->solved && !rf->needFull ? RestCost(&sc, rf->fit) : 1e9f;
+                float o = 1.0f, c = rf->solved && !rf->needFull ? RestCostOcc(sc, rf->fit, &o) : 1e9f;
                 if (c <= rf->fitCost + 0.01f) {
                     // a new frame of the idle animation that the fit already clears
                     rf->fitCost = c;
+                    rf->fitOcc = o;
                 } else {
-                    RestSolve(&sc, !rf->solved || rf->needFull, rf->fit, &rf->fitCost);
+                    BOOL full = !rf->solved || rf->needFull;
+                    float prevOcc = rf->fitOcc;
+                    RestSolve(sc, full, rf->fit, &rf->fitCost, &rf->fitOcc);
+                    if (!full && rf->fitOcc > REST_OCC_FREE && rf->fitOcc > prevOcc + 0.005f) {
+                        // the refined fit puts more of the foe behind the player (a new frame grew
+                        // one of them): search the whole box again, keep the cheaper
+                        float prm[REST_PRM_COUNT], pc, po;
+                        RestSolve(sc, TRUE, prm, &pc, &po);
+                        if (pc < rf->fitCost) {
+                            memcpy(rf->fit, prm, sizeof(prm));
+                            rf->fitCost = pc;
+                            rf->fitOcc = po;
+                        }
+                    }
                 }
                 rf->needFull = FALSE;
                 rf->solved = TRUE;
+                if (rf->blend > 0.5f && !rf->holdDefault && RestEaseHidesFoe(sc, frame->camEye, frame->camTarget, rf->cur, rf->fit)) {
+                    // the ease to the new fit would swing the foe behind the player's back sprite
+                    // (a yaw to the other side): cut to it
+                    memcpy(rf->cur, rf->fit, sizeof(rf->cur));
+                }
                 if (sG5.timingLog) {
-                    fprintf(stderr, "[gen5-timing] vb=%u rest_fit zoom=%.3f dx=%.2f dy=%.2f yaw=%.1f cost=%.3f (%.1f ms)\n",
-                        (unsigned)gSystem.vblankCounter, rf->fit[0], rf->fit[1], rf->fit[2], rf->fit[3], rf->fitCost,
-                        (double)(clock() - c0) * 1000.0 / CLOCKS_PER_SEC);
+                    fprintf(stderr, "[gen5-timing] vb=%u rest_fit zoom=%.3f dx=%.2f dy=%.2f yaw=%.1f pitch=%.1f occ=%.3f cost=%.3f (%.1f ms)\n",
+                        (unsigned)gSystem.vblankCounter, rf->fit[0], rf->fit[1], rf->fit[2], rf->fit[3], rf->fit[4], rf->fitOcc,
+                        rf->fitCost, (double)(clock() - c0) * 1000.0 / CLOCKS_PER_SEC);
                 }
             }
         }
@@ -2983,6 +3251,11 @@ void BattleGen5Cam_GetDebug(BattleGen5CamDebug *out)
     out->restBlend = sG5.rest.blend;
     memcpy(out->restFit, sG5.rest.fit, sizeof(out->restFit));
     out->restFitCost = sG5.rest.fitCost;
+    out->restFitPitch = sG5.rest.fit[REST_PRM_PITCH];
+    out->restFitOcc = sG5.rest.fitOcc;
+    out->idleTrack = sG5.idleTrack;
+    out->idleSeg = sG5.idleSeg;
+    out->idleScale = sG5.idleScale;
     Vec3Copy(out->eye, sG5.eye);
     Vec3Copy(out->tgt, sG5.tgt);
     out->fov = sG5.fov;

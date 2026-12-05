@@ -99,6 +99,11 @@ typedef struct BattleGen5CamDebug {
     float restBlend; // 0 = the shot as posed, 1 = the adaptive resting framing fully applied
     float restFit[4]; // the fitted resting pose: zoom, target shift right / up (world units), yaw (degrees)
     float restFitCost;
+    float restFitPitch; // the fit's raise of the eye (degrees)
+    float restFitOcc; // the fit's weighted player-over-foe occlusion (0-1)
+    int idleTrack; // the idle drift's track and next segment
+    int idleSeg;
+    float idleScale; // the running drift segment's share of its keyframe offset
     float eye[3];
     float tgt[3];
     float fov;

@@ -57,11 +57,18 @@ python3 tools/dazzling/test/parity_gen5/parity_gen5.py sheets --ref <battle.gif>
 - **Adaptive framing** (`StepRestFraming` in `battle_gen5_cam.c`): the resting view (command menu, messages at home,
   the idle drift) is fitted to each matchup once the battlers settle (after the intro, a switch or a form change).
   - A small search over the zoom (1.15-1.8, default `GEN5_REST_ZOOM` 1.3), a target shift along the camera's right
-    and up (up to 3 world units, ~50 px) and a yaw of the eye about the target (up to 10 degrees). The pose closest to
-    CAMERA_DEFAULT at zoom 1.3 wins among those that keep:
+    and up (up to 3 world units, ~50 px), a yaw of the eye about the target (searched over 8 degrees, refined up to 16,
+    each degree past 10 costing more) and, only when the unraised poses leave the foe behind the player, a raise of the
+    eye over the target (pitch, up to 10 degrees). The pose closest to CAMERA_DEFAULT at zoom 1.3 wins among those
+    that keep:
     - the foe clear of the healthboxes, the HD buttons and party strip (or the pixel command menu) and the text strip;
     - the top half of the player's back sprite clear of the same;
-    - both sprites inside the side edges (the player may leave through the bottom).
+    - both sprites inside the side edges (the player may leave through the bottom);
+    - the foe clear of the player's back sprite, which is drawn in front of it (owner report 2026-12-05: Infernape
+      hid a wild Swinub). The occlusion is the foe's cells under the player's, every frame's, the foe's upper half
+      weighted double. It costs less than the foe's HUD coverage up to 8% (the suite fails 3% under the HUD but 10%
+      behind the player) and far more above, so a big back sprite turns the view (Infernape vs Swinub: yaw 5) while a
+      huge one that only brushes the foe isn't traded for a foe under the healthboxes.
   - When nothing satisfies all of it (huge foes), the least covered pose wins, with the foe's upper rows weighted most.
   - The sprites are the renderer's opaque cells (`SIM_Battle3D_GetGen5Debug`, 16 x 12 over the sprite canvas), placed
     with the renderer's billboard and projection, as the test suite measures them. The HUD rects are fixed tables
@@ -75,7 +82,15 @@ python3 tools/dazzling/test/parity_gen5/parity_gen5.py sheets --ref <battle.gif>
     (`BattleGen5Cam_HoldDefaultRest`).
   - The suite counts a sample as at rest once `rest_blend` is 0.95 or more.
   - The fit eases in and out with the resting zoom (`rest_blend` in `inspect gen5`), and the idle drift moves around
-    it. The intro and send-out shots and the move close-up keep the battle.gif framing. Doubles keep their fixed pose.
+    it.
+  - **Idle drift** (`StepIdleCameraDrift`, `IdleDriftScale`): each segment of the 4 pokebw2 idle tracks (about 44.5 s in
+    all, several held ~6 s low behind the player mon) plays only the share of its offset from home (1, 0.8, ... 0.1,
+    else none) whose way there, under the fit, keeps the player's back sprite off the foe (4%, or no worse than the
+    fit itself) and the HUD / edge cost within 2 of the fit's. Big back sprites keep the high and right segments and
+    lose the low-behind ones; a tight fit (Wailord) barely drifts. A new fit (the sprites' idle frames
+    grow it, mostly in the first seconds at the menu) checks the running segment again and lowers its share if
+    needed, and a new fit whose ease would swing the foe behind the player (a yaw to the other side) is cut to. `inspect gen5` has `idle` (track, next segment,
+    share), `rest_pitch` and `rest_occ` (the fit's weighted occlusion). Doubles drift in full. The intro and send-out shots and the move close-up keep the battle.gif framing. Doubles keep their fixed pose.
 
 ## Move camera and legacy move effects (singles)
 
