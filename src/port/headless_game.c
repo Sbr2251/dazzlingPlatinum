@@ -23,6 +23,7 @@
 #include "overlay005/follow_mon.h"
 #include "overlay005/land_data.h"
 #include "overlay005/map_name_popup.h"
+#include "overlay005/save_info_window.h"
 #include "field_map_change.h"
 #include "field_overworld_state.h"
 #include "field_overworld_weather.h"
@@ -345,6 +346,16 @@ static void CmdTalk(const char *line, char *reply, size_t cap) {
 }
 
 // dbg-inspect hook: live setup commands intentionally mutate only loaded save/field state.
+// In-game save from the field (what the start menu's SAVE does, without the dialogue):
+// player position and map objects, then the whole save. Refused while a field task runs.
+static void CmdSave(char *reply, size_t cap) {
+    FieldSystem *fsys = DEBUG_GetFieldSystem();
+    if (!fsys) { ErrOut(reply, cap, "not in the field"); return; }
+    if (FieldSystem_IsRunningTask(fsys)) { ErrOut(reply, cap, "a field task is running; save deferred until it finishes"); return; }
+    BOOL ok = FieldSystem_Save(fsys);
+    snprintf(reply, cap, "{\"ok\":%s}", ok ? "true" : "false");
+}
+
 static void CmdHealParty(char *reply, size_t cap) {
     SaveData *save = SaveData_Ptr();
     if (!save) { ErrOut(reply, cap, "no save data"); return; }
@@ -573,6 +584,7 @@ int HeadlessGame_Command(const char *line, char *reply, size_t cap) {
     else if (strcmp(cmd, "warp") == 0) CmdWarp(line, reply, cap);
     else if (strcmp(cmd, "reload_scripts") == 0) CmdReloadScripts(line, reply, cap);
     else if (strcmp(cmd, "heal_party") == 0) CmdHealParty(reply, cap);
+    else if (strcmp(cmd, "save") == 0) CmdSave(reply, cap);
     else if (strcmp(cmd, "set_party") == 0) CmdSetParty(line, reply, cap);
     else if (strcmp(cmd, "set_weather") == 0) CmdSetWeather(line, reply, cap);
     else if (strcmp(cmd, "run_script") == 0) CmdRunScript(line, reply, cap);

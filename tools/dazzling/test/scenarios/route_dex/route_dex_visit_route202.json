@@ -1,0 +1,288 @@
+{
+  "name": "route_dex_visit_route202",
+  "_note": "Route Dex: an old save (A1-03 on Route 201, saved before the Route Dex existed) loads with an empty block: only the map it loads on is visited (load hook), nothing is filled. Warping to Route 202 marks it visited (map-change hook); its card lists the 9 generated species with Purrloin/Poochyena night-only.",
+  "requires_exists": [
+    "~/dz-team.noindex/parity-hudgame/.parity-out/saves/A1-03_route201_to_sandgem.sav"
+  ],
+  "start": {
+    "save": "~/dz-team.noindex/parity-hudgame/.parity-out/saves/A1-03_route201_to_sandgem.sav"
+  },
+  "steps": [
+    {
+      "step": 900
+    },
+    {
+      "press": "A",
+      "frames": 10
+    },
+    {
+      "step": 290
+    },
+    {
+      "press": "A",
+      "frames": 10
+    },
+    {
+      "step": 290
+    },
+    {
+      "press": "A",
+      "frames": 10
+    },
+    {
+      "step": 290
+    },
+    {
+      "press": "A",
+      "frames": 10
+    },
+    {
+      "step": 290
+    },
+    {
+      "press": "A",
+      "frames": 10
+    },
+    {
+      "step": 290
+    },
+    {
+      "press": "A",
+      "frames": 10
+    },
+    {
+      "step": 290
+    },
+    {
+      "press": "A",
+      "frames": 10
+    },
+    {
+      "step": 290
+    },
+    {
+      "press": "A",
+      "frames": 10
+    },
+    {
+      "step": 290
+    },
+    {
+      "step": 600
+    },
+    {
+      "assert": {
+        "player.map": "MAP_HEADER_ROUTE_201"
+      }
+    },
+    {
+      "inspect": {
+        "what": "route_dex",
+        "assert": {
+          "path": "map_name",
+          "op": "eq",
+          "value": "MAP_HEADER_ROUTE_201"
+        }
+      }
+    },
+    {
+      "inspect": {
+        "what": "route_dex",
+        "assert": {
+          "path": "visited",
+          "op": "eq",
+          "value": true
+        }
+      }
+    },
+    {
+      "inspect": {
+        "what": "route_dex",
+        "assert": {
+          "path": "visited_count",
+          "op": "eq",
+          "value": 1
+        }
+      }
+    },
+    {
+      "inspect": {
+        "what": "route_dex",
+        "assert": {
+          "path": "num_filled",
+          "op": "eq",
+          "value": 0
+        }
+      }
+    },
+    {
+      "inspect": {
+        "what": "route_dex",
+        "assert": {
+          "path": "should_show_on_entry",
+          "op": "eq",
+          "value": true
+        }
+      }
+    },
+    {
+      "inspect": {
+        "what": "route_dex",
+        "assert": {
+          "path": "visited",
+          "op": "eq",
+          "value": false
+        },
+        "map": "MAP_HEADER_ROUTE_202"
+      }
+    },
+    {
+      "inspect": {
+        "what": "route_dex",
+        "assert": {
+          "path": "has_card",
+          "op": "eq",
+          "value": false
+        },
+        "map": "MAP_HEADER_SANDGEM_TOWN"
+      }
+    },
+    {
+      "warp": {
+        "map": "MAP_HEADER_ROUTE_202",
+        "x": 166,
+        "z": 822,
+        "dir": "DIR_SOUTH"
+      }
+    },
+    {
+      "wait_until": {
+        "player.map": "MAP_HEADER_ROUTE_202"
+      },
+      "timeout_frames": 1200
+    },
+    {
+      "step": 120
+    },
+    {
+      "inspect": {
+        "what": "route_dex",
+        "assert": {
+          "path": "has_card",
+          "op": "eq",
+          "value": true
+        }
+      }
+    },
+    {
+      "inspect": {
+        "what": "route_dex",
+        "assert": {
+          "path": "visited",
+          "op": "eq",
+          "value": true
+        }
+      }
+    },
+    {
+      "inspect": {
+        "what": "route_dex",
+        "assert": {
+          "path": "visited_count",
+          "op": "eq",
+          "value": 2
+        }
+      }
+    },
+    {
+      "inspect": {
+        "what": "route_dex",
+        "assert": {
+          "path": "num_tiles",
+          "op": "eq",
+          "value": 9
+        }
+      }
+    },
+    {
+      "inspect": {
+        "what": "route_dex",
+        "assert": {
+          "path": "tiles.0.name",
+          "op": "eq",
+          "value": "SPECIES_SHINX"
+        }
+      }
+    },
+    {
+      "inspect": {
+        "what": "route_dex",
+        "assert": {
+          "path": "tiles.5.name",
+          "op": "eq",
+          "value": "SPECIES_PIDOVE"
+        }
+      }
+    },
+    {
+      "inspect": {
+        "what": "route_dex",
+        "assert": {
+          "path": "tiles.6.name",
+          "op": "eq",
+          "value": "SPECIES_PURRLOIN"
+        }
+      }
+    },
+    {
+      "inspect": {
+        "what": "route_dex",
+        "assert": {
+          "path": "tiles.6.time",
+          "op": "eq",
+          "value": "NIGHT"
+        }
+      }
+    },
+    {
+      "inspect": {
+        "what": "route_dex",
+        "assert": {
+          "path": "tiles.7.name",
+          "op": "eq",
+          "value": "SPECIES_POOCHYENA"
+        }
+      }
+    },
+    {
+      "inspect": {
+        "what": "route_dex",
+        "assert": {
+          "path": "tiles.7.time",
+          "op": "eq",
+          "value": "NIGHT"
+        }
+      }
+    },
+    {
+      "inspect": {
+        "what": "route_dex",
+        "assert": {
+          "path": "tiles.8.name",
+          "op": "eq",
+          "value": "SPECIES_GROWLITHE"
+        }
+      }
+    },
+    {
+      "inspect": {
+        "what": "route_dex",
+        "assert": {
+          "path": "tiles.8.time",
+          "op": "eq",
+          "value": "ANY"
+        }
+      }
+    }
+  ]
+}

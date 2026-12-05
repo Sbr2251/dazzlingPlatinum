@@ -1,0 +1,18 @@
+{
+ "battle_type": "wild",
+ "seed": 202,
+ "player": [
+  {
+   "species": "SPECIES_STARAPTOR",
+   "level": 50,
+   "moves": ["MOVE_CLOSE_COMBAT", "MOVE_QUICK_ATTACK", "MOVE_WING_ATTACK", "MOVE_GROWL"]
+  }
+ ],
+ "opponent": [
+  {
+   "species": "SPECIES_PIDOVE",
+   "level": 3,
+   "moves": ["MOVE_GUST"]
+  }
+ ]
+}
