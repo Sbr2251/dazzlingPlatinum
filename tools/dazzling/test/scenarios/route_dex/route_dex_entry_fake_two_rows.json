@@ -1,0 +1,107 @@
+{
+ "name": "route_dex_entry_fake_two_rows",
+ "_note": "Route Dex entry strip for a 14-tile card (SIM_ROUTE_DEX_FAKE=3): two balanced rows of 7.",
+ "tags": [
+  "visual",
+  "route_dex"
+ ],
+ "requires_exists": [
+  "~/dz-team.noindex/parity-hudgame/.parity-out/saves/A1-03_route201_to_sandgem.sav"
+ ],
+ "start": {
+  "save": "~/dz-team.noindex/parity-hudgame/.parity-out/saves/A1-03_route201_to_sandgem.sav"
+ },
+ "config": {
+  "ScreenLayout": "wide",
+  "InternalResolutionScale": "4"
+ },
+ "env": {
+  "SIM_RENDERER": "gpu",
+  "SIM_ROUTE_DEX_BANNER": "1",
+  "SIM_ROUTE_DEX_FAKE": "3"
+ },
+ "steps": [
+  {
+   "step": 900
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 290
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 290
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 290
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 290
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 290
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 290
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 290
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 290
+  },
+  {
+   "step": 600
+  },
+  {
+   "assert": {
+    "player.map": "MAP_HEADER_ROUTE_201"
+   }
+  },
+  {
+   "warp": {
+    "map": "MAP_HEADER_ROUTE_202",
+    "x": 166,
+    "z": 822,
+    "dir": "DIR_SOUTH"
+   }
+  },
+  {
+   "step": 60
+  },
+  {
+   "screenshot": "route_dex_t060"
+  }
+ ],
+ "timeout": 900
+}

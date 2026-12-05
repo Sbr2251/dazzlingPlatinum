@@ -15,7 +15,8 @@
 
 typedef struct RouteDexBanner RouteDexBanner;
 
-// NULL when the map has no card or RouteDex_ShouldShowOnEntry is FALSE (or VRAM ran out).
+// NULL when the map has no card, the banner is disabled (headless default: see SIM_ROUTE_DEX_BANNER
+// in route_dex_banner.c) or RouteDex_ShouldShowOnEntry is FALSE (or VRAM ran out).
 RouteDexBanner *RouteDexBanner_New(BgConfig *bgConfig, SaveData *saveData, u16 mapHeaderID, enum HeapID heapID);
 // Once per frame from the sign's task. signOffset: the sign's BG Y offset (0 = fully in,
 // signHiddenOffset = out of view); signResting: TRUE while the sign holds (fully in).

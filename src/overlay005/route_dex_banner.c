@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "constants/graphics.h"
 
@@ -43,6 +44,8 @@ enum RouteDexBannerPhase {
 
 struct RouteDexBanner {
     RouteDexCardView *view;
+    RouteDexCardView *debugGrid; // SIM_ROUTE_DEX_DEBUG_GRID=oam|win: a Town Map style card too
+    BOOL debugGridWindow;
     SaveData *saveData;
     u16 mapHeaderID;
     u8 phase;
@@ -70,11 +73,79 @@ static BOOL BannerDebug(void)
     return env != NULL && env[0] == '1';
 }
 
+// Dev aid for the Town Map integration: SIM_ROUTE_DEX_DEBUG_GRID=oam shows the same card as a
+// GRID view (5 columns) with OAM chrome at the bottom left; =win puts its chrome in a BG Window
+// on BG1 (raised to priority 0 while shown), exercising ROUTE_DEX_CARD_CHROME_WINDOW.
+static void BannerDebugGrid(RouteDexBanner *banner, BgConfig *bgConfig, const RouteDexCard *card, enum HeapID heapID)
+{
+    const char *env = getenv("SIM_ROUTE_DEX_DEBUG_GRID");
+
+    if (env == NULL || (strcmp(env, "oam") != 0 && strcmp(env, "win") != 0)) {
+        return;
+    }
+
+    RouteDexCardViewTemplate tmpl;
+    memset(&tmpl, 0, sizeof(tmpl));
+    tmpl.layout = ROUTE_DEX_CARD_LAYOUT_GRID;
+    tmpl.columns = 5;
+    tmpl.screen = DS_SCREEN_MAIN;
+    tmpl.oamPriority = 0;
+    tmpl.objPlttSlot = -1;
+    tmpl.heapID = heapID;
+
+    if (strcmp(env, "win") == 0) {
+        tmpl.chrome = ROUTE_DEX_CARD_CHROME_WINDOW;
+        tmpl.bgLayer = BG_LAYER_MAIN_1;
+        tmpl.bgPalette = 10;
+        tmpl.bgBaseTile = 32;
+        banner->debugGridWindow = TRUE;
+        Bg_SetPriority(BG_LAYER_MAIN_1, 0);
+        GXLayers_EngineAToggleLayers(GX_PLANEMASK_BG1, TRUE);
+    } else {
+        tmpl.chrome = ROUTE_DEX_CARD_CHROME_OAM;
+    }
+
+    banner->debugGrid = RouteDexCardView_New(&tmpl, bgConfig, card, NULL);
+
+    if (banner->debugGrid != NULL) {
+        int w, h;
+
+        RouteDexCardView_GetSize(banner->debugGrid, &w, &h);
+        RouteDexCardView_SetPosition(banner->debugGrid, 8, 184 - h);
+        RouteDexCardView_SetVisible(banner->debugGrid, TRUE);
+    }
+}
+
+// On by default. Headless/control runs keep it off unless SIM_ROUTE_DEX_BANNER=1 or a fake card
+// is requested (SIM_ROUTE_DEX_FAKE), so existing golden screenshots taken right after a map
+// load stay identical (same rule as the phenomena / wide camera). SIM_ROUTE_DEX_BANNER=0 turns
+// it off everywhere.
+static BOOL BannerEnabled(void)
+{
+    const char *env = getenv("SIM_ROUTE_DEX_BANNER");
+
+    if (env != NULL && env[0] != '\0') {
+        return env[0] != '0';
+    }
+
+    if (RouteDexCard_IsFakeEnabled()) {
+        return TRUE;
+    }
+
+    const char *headless = getenv("SIM_HEADLESS");
+
+    if ((headless != NULL && headless[0] != '\0' && headless[0] != '0') || getenv("SIM_CONTROL") != NULL) {
+        return FALSE;
+    }
+
+    return TRUE;
+}
+
 RouteDexBanner *RouteDexBanner_New(BgConfig *bgConfig, SaveData *saveData, u16 mapHeaderID, enum HeapID heapID)
 {
     RouteDexCard card;
 
-    if (saveData == NULL || !RouteDexCard_ShouldShowOnEntry(saveData, mapHeaderID) || !RouteDexCard_Get(saveData, mapHeaderID, &card) || card.numTiles == 0) {
+    if (saveData == NULL || !BannerEnabled() || !RouteDexCard_ShouldShowOnEntry(saveData, mapHeaderID) || !RouteDexCard_Get(saveData, mapHeaderID, &card) || card.numTiles == 0) {
         return NULL;
     }
 
@@ -89,7 +160,10 @@ RouteDexBanner *RouteDexBanner_New(BgConfig *bgConfig, SaveData *saveData, u16 m
     tmpl.objPlttSlot = -1;
     tmpl.heapID = heapID;
 
+    struct timespec t0, t1;
+    clock_gettime(CLOCK_MONOTONIC, &t0);
     RouteDexCardView *view = RouteDexCardView_New(&tmpl, bgConfig, &card, NULL);
+    clock_gettime(CLOCK_MONOTONIC, &t1);
 
     if (view == NULL) {
         if (BannerDebug()) {
@@ -110,11 +184,13 @@ RouteDexBanner *RouteDexBanner_New(BgConfig *bgConfig, SaveData *saveData, u16 m
     RouteDexCardView_GetSize(view, &w, &banner->height);
     RouteDexCardView_SetPosition(view, BANNER_X, -banner->height);
 
+    BannerDebugGrid(banner, bgConfig, &card, heapID);
+
     banner->objWasOn = (GXLayers_EngineAGetLayers() & GX_PLANEMASK_OBJ) != 0;
     GXLayers_EngineAToggleLayers(GX_PLANEMASK_OBJ, TRUE);
 
     if (BannerDebug()) {
-        fprintf(stderr, "[routedex] banner: map %d tiles %d filled %d box %dx%d\n", mapHeaderID, card.numTiles, card.numFilled, w, banner->height);
+        fprintf(stderr, "[routedex] banner: map %d tiles %d filled %d box %dx%d built in %.2f ms\n", mapHeaderID, card.numTiles, card.numFilled, w, banner->height, (t1.tv_sec - t0.tv_sec) * 1e3 + (t1.tv_nsec - t0.tv_nsec) / 1e6);
     }
 
     return banner;
@@ -189,6 +265,7 @@ void RouteDexBanner_Tick(RouteDexBanner *banner, int signOffset, int signHiddenO
     RouteDexCardView_SetPosition(banner->view, BANNER_X, y);
     RouteDexCardView_SetVisible(banner->view, y > hiddenY);
     RouteDexCardView_Update(banner->view);
+    RouteDexCardView_Update(banner->debugGrid);
 }
 
 BOOL RouteDexBanner_WantsHold(const RouteDexBanner *banner)
@@ -215,6 +292,11 @@ void RouteDexBanner_Free(RouteDexBanner *banner)
     }
 
     RouteDexCardView_Free(banner->view);
+    RouteDexCardView_Free(banner->debugGrid);
+
+    if (banner->debugGridWindow) {
+        Bg_SetPriority(BG_LAYER_MAIN_1, 3);
+    }
 
     if (!banner->objWasOn) {
         GXLayers_EngineAToggleLayers(GX_PLANEMASK_OBJ, FALSE);
