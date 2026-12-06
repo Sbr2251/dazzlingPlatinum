@@ -1,7 +1,13 @@
 #include "applications/naming_screen.h"
 
 #include <nitro.h>
+#include <stdlib.h>
 #include <string.h>
+
+#ifdef SDK_PORT
+#include <simulator/sim.h>
+#include "port/sim_wide.h"
+#endif
 
 #include "constants/charcode.h"
 #include "constants/graphics.h"
@@ -29,6 +35,7 @@
 #include "pokemon.h"
 #include "pokemon_icon.h"
 #include "render_oam.h"
+#include "render_view.h"
 #include "render_window.h"
 #include "screen_fade.h"
 #include "sound.h"
@@ -219,7 +226,68 @@ typedef struct NamingScreen {
     PaletteAnimator *touchscreenIconBlinker;
     BOOL isTouchInput;
     int delayUpdateCounter;
+#ifdef SDK_PORT
+    BOOL wideMode;
+    BOOL wideActive;
+#endif
 } NamingScreen;
+
+#ifdef SDK_PORT
+#define WIDE_NMS_WIDTH         342
+#define WIDE_NMS_OFFSET_X      43   // (342 - 256) / 2: symmetric 51px margins on left and right
+#define WIDE_NMS_COL_SHIFT     5    // 5 tiles = 40px; combined with BG2 scroll X = -3 -> +43px
+#define WIDE_NMS_BG2_SCROLL_X  (-3)
+#define WIDE_NMS_REST_X        (-11 - WIDE_NMS_OFFSET_X) // -54
+#define WIDE_NMS_SLIDE_START_X 162  // 162 - 9*24 = -54, and 512 - 162 = 350 > 342 (no right-edge wrap)
+
+static BOOL NamingScreen_IsWidePixelMode(void)
+{
+    if (!SIM_Wide_IsWideLayout()) {
+        return FALSE;
+    }
+
+    if (!SIM_Headless_Enabled()) {
+        return TRUE;
+    }
+
+    const char *wideNms = getenv("SIM_FX_WIDE_NAMING_SCREEN");
+    const char *wideIntro = getenv("SIM_FX_WIDE_ROWAN_INTRO");
+    const char *interactive = getenv("SIM_HEADLESS_INTERACTIVE_FX");
+    return (wideNms != NULL && wideNms[0] == '1')
+        || (wideIntro != NULL && wideIntro[0] == '1')
+        || (interactive != NULL && interactive[0] == '1');
+}
+
+static void NamingScreen_DrainMainTouch(void)
+{
+    int tx, ty;
+    while (SIM_Wide_PollMainTouch(&tx, &ty)) {
+        // discard stray clicks during fades
+    }
+}
+#endif
+
+static int NamingScreen_WideOffsetX(const NamingScreen *namingScreen)
+{
+#ifdef SDK_PORT
+    if (namingScreen->wideMode) {
+        return WIDE_NMS_OFFSET_X;
+    }
+#endif
+    (void)namingScreen;
+    return 0;
+}
+
+static int NamingScreen_WideColShift(const NamingScreen *namingScreen)
+{
+#ifdef SDK_PORT
+    if (namingScreen->wideMode) {
+        return WIDE_NMS_COL_SHIFT;
+    }
+#endif
+    (void)namingScreen;
+    return 0;
+}
 
 typedef struct SubspritePosControllerParameters {
     Sprite *parent;
@@ -260,10 +328,11 @@ static BOOL NamingScreen_Main(ApplicationManager *appMan, int *state);
 static BOOL NamingScreen_Exit(ApplicationManager *appMan, int *state);
 static void NamingScreen_VBlankCallback(void *unused);
 static void NamingScreen_InitGraphicsBanks(void);
-static void NamingScreen_InitBgs(BgConfig *bgConfig);
+static void NamingScreen_InitBgs(NamingScreen *namingScreen, BgConfig *bgConfig);
 static void NamingScreen_FreeBgs(BgConfig *bgConfig, Window *windows);
 static void NamingScreen_LoadGraphicsFromNarc(NamingScreen *namingScreen, NARC *narc);
 static void NamingScreen_AnimateChangeChars(
+    NamingScreen *namingScreen,
     BgConfig *bgConfig,
     Window *windows,
     enum ChangeCharsState *statePtr,
@@ -274,7 +343,7 @@ static void NamingScreen_AnimateChangeChars(
     void *rawCharData);
 static void NamingScreen_InitCursorsAndChars(NamingScreen *param0, ApplicationManager *appMan);
 static void NamingScreen_UpdateCharsPriorities(BgConfig *unused0, enum BgLayer oldBgLayer, VecFx32 unused1[]);
-static void NamingScreen_InitializeCharsPosition(VecFx32 charsPosition[], enum BgLayer freeBgLayer);
+static void NamingScreen_InitializeCharsPosition(const NamingScreen *namingScreen, VecFx32 charsPosition[], enum BgLayer freeBgLayer);
 static void NamingScreen_LoadObjectGfx(NamingScreen *namingScreen, NARC *narc);
 static void NamingScreen_InitSprites(NamingScreen *namingScreen);
 static void NamingScreen_TransferChars(void);
@@ -1081,6 +1150,16 @@ static BOOL NamingScreen_Init(ApplicationManager *appMan, int *state)
 
         namingScreen = ApplicationManager_NewData(appMan, sizeof(NamingScreen), HEAP_ID_NAMING_SCREEN_APP);
         memset(namingScreen, 0, sizeof(NamingScreen));
+#ifdef SDK_PORT
+        namingScreen->wideMode = NamingScreen_IsWidePixelMode();
+        if (namingScreen->wideMode) {
+            SIM_Wide_PushScene(SIM_WIDE_SCENE_MENU_SINGLE);
+            SIM_Wide_SetWide2DWidth(WIDE_NMS_WIDTH);
+            SIM_Wide_SetMainTouchEnabled(1);
+            namingScreen->wideActive = TRUE;
+            NamingScreen_DrainMainTouch();
+        }
+#endif
         namingScreen->bgConfig = BgConfig_New(HEAP_ID_NAMING_SCREEN_APP);
         narc = NARC_ctor(NARC_INDEX_DATA__NAMEIN, HEAP_ID_NAMING_SCREEN_APP);
 
@@ -1103,7 +1182,7 @@ static BOOL NamingScreen_Init(ApplicationManager *appMan, int *state)
 
         SetAutorepeat(4, 8);
         NamingScreen_InitGraphicsBanks();
-        NamingScreen_InitBgs(namingScreen->bgConfig);
+        NamingScreen_InitBgs(namingScreen, namingScreen->bgConfig);
         NamingScreen_CopyParamsFromArgs(namingScreen, (NamingScreenArgs *)ApplicationManager_Args(appMan));
         NamingScreen_LoadGraphicsFromNarc(namingScreen, narc);
         Font_InitManager(FONT_SUBSCREEN, HEAP_ID_NAMING_SCREEN_APP);
@@ -1131,9 +1210,16 @@ static BOOL NamingScreen_Init(ApplicationManager *appMan, int *state)
             1,
             HEAP_ID_NAMING_SCREEN_APP);
         NamingScreen_ToggleEngineLayers(TRUE);
-
-        gSystem.whichScreenIs3D = DS_SCREEN_SUB;
-        GXLayers_SwapDisplay();
+#ifdef SDK_PORT
+        if (namingScreen->wideMode) {
+            // Keep inactive keyboard BG off at rest so its offscreen rows never wrap on 342px.
+            GXLayers_EngineAToggleLayers(GX_BLEND_PLANEMASK_BG0, FALSE);
+        } else
+#endif
+        {
+            gSystem.whichScreenIs3D = DS_SCREEN_SUB;
+            GXLayers_SwapDisplay();
+        }
 
         NARC_dtor(narc);
         (*state)++;
@@ -1210,6 +1296,21 @@ static BOOL NamingScreen_Main(ApplicationManager *appMan, int *state)
             break;
         case NMS_STATE_PRINT_BATTLE_MESSAGE:
             NamingScreen_PrepareBattleMessage(namingScreen, appMan);
+#ifdef SDK_PORT
+            if (namingScreen->wideMode && namingScreen->battleMessageString != NULL) {
+                Window_FillTilemap(&namingScreen->windows[NMS_WINDOW_DUMMY], 0x01);
+                Text_AddPrinterWithParamsAndColor(
+                    &namingScreen->windows[NMS_WINDOW_DUMMY],
+                    FONT_SYSTEM,
+                    namingScreen->battleMessageString,
+                    0,
+                    1,
+                    TEXT_SPEED_INSTANT,
+                    TEXT_COLOR(14, 15, 1),
+                    NULL);
+                Window_CopyToVRAM(&namingScreen->windows[NMS_WINDOW_DUMMY]);
+            }
+#endif
             Window_FillTilemap(&namingScreen->windows[NMS_WINDOW_PROMPT], 0x0f);
             Window_DrawMessageBoxWithScrollCursor(&namingScreen->windows[NMS_WINDOW_PROMPT], 0, 32 * 8, 10);
             namingScreen->battleMessagePrinter = Text_AddPrinterWithParams(
@@ -1235,8 +1336,14 @@ static BOOL NamingScreen_Main(ApplicationManager *appMan, int *state)
             namingScreen->delayUpdateCounter++;
 
             if (namingScreen->delayUpdateCounter > 30) {
+                enum FadeMode fadeMode = FADE_SUB_THEN_MAIN;
+#ifdef SDK_PORT
+                if (namingScreen->wideMode) {
+                    fadeMode = FADE_BOTH_SCREENS;
+                }
+#endif
                 StartScreenFade(
-                    FADE_SUB_THEN_MAIN,
+                    fadeMode,
                     FADE_TYPE_BRIGHTNESS_OUT,
                     FADE_TYPE_BRIGHTNESS_OUT,
                     COLOR_BLACK,
@@ -1249,6 +1356,7 @@ static BOOL NamingScreen_Main(ApplicationManager *appMan, int *state)
         }
 
         NamingScreen_AnimateChangeChars(
+            namingScreen,
             namingScreen->bgConfig,
             &namingScreen->windows[NMS_WINDOW_KEYBOARD_0],
             &namingScreen->state.changeChars,
@@ -1459,12 +1567,26 @@ static BOOL NamingScreen_Exit(ApplicationManager *appMan, int *unusedState)
     MessageLoader_Free(namingScreen->genericNamesMsgLoader);
     MessageLoader_Free(namingScreen->namingScreenMsgLoader);
     StringTemplate_Free(namingScreen->strTemplate);
+#ifdef SDK_PORT
+    BOOL wideActive = namingScreen->wideActive;
+    BOOL wideMode = namingScreen->wideMode;
+#endif
     ApplicationManager_FreeData(appMan);
     SetVBlankCallback(NULL, NULL);
     Heap_Destroy(HEAP_ID_NAMING_SCREEN_APP);
 
-    gSystem.whichScreenIs3D = DS_SCREEN_MAIN;
-    GXLayers_SwapDisplay();
+#ifdef SDK_PORT
+    if (wideActive) {
+        SIM_Wide_SetMainTouchEnabled(0);
+        SIM_Wide_SetWide2DWidth(0);
+        SIM_Wide_PopScene();
+    }
+    if (!wideMode)
+#endif
+    {
+        gSystem.whichScreenIs3D = DS_SCREEN_MAIN;
+        GXLayers_SwapDisplay();
+    }
 
     return TRUE;
 }
@@ -1538,7 +1660,7 @@ static void NamingScreen_InitGraphicsBanks(void)
     GXLayers_SetBanks(&banks);
 }
 
-static void NamingScreen_InitBgs(BgConfig *bgConfig)
+static void NamingScreen_InitBgs(NamingScreen *namingScreen, BgConfig *bgConfig)
 {
     GraphicsModes graphicsModes = {
         .displayMode = GX_DISPMODE_GRAPHICS,
@@ -1599,6 +1721,12 @@ static void NamingScreen_InitBgs(BgConfig *bgConfig)
         .areaOver = 0,
         .mosaic = FALSE,
     };
+#ifdef SDK_PORT
+    if (namingScreen->wideMode) {
+        layerMain2Template.bufferSize = 0x1000;
+        layerMain2Template.screenSize = BG_SCREEN_SIZE_512x256;
+    }
+#endif
 
     Bg_InitFromTemplate(bgConfig, BG_LAYER_MAIN_2, &layerMain2Template, BG_TYPE_STATIC);
     Bg_ClearTilemap(bgConfig, BG_LAYER_MAIN_2);
@@ -1625,10 +1753,19 @@ static void NamingScreen_InitBgs(BgConfig *bgConfig)
     Bg_ClearTilesRange(BG_LAYER_MAIN_0, 32, 0, HEAP_ID_NAMING_SCREEN_APP);
     Bg_ClearTilesRange(BG_LAYER_SUB_0, 32, 0, HEAP_ID_NAMING_SCREEN_APP);
 
-    GX_SetVisibleWnd(GX_WNDMASK_W0);
-    G2_SetWnd0InsidePlane(GX_WND_PLANEMASK_BG2 | GX_WND_PLANEMASK_OBJ, TRUE);
-    G2_SetWndOutsidePlane(GX_WND_PLANEMASK_BG0 | GX_WND_PLANEMASK_BG1 | GX_WND_PLANEMASK_BG2 | GX_WND_PLANEMASK_BG3 | GX_WND_PLANEMASK_OBJ, TRUE);
-    G2_SetWnd0Position(0, 0, 255, 64);
+#ifdef SDK_PORT
+    if (namingScreen->wideMode) {
+        // WND0 horizontal bounds are 8-bit (0..255); in 342px wide mode we clear
+        // off-bottom rows of the exiting keyboard BG instead of masking with WND0.
+        GX_SetVisibleWnd(GX_WNDMASK_NONE);
+    } else
+#endif
+    {
+        GX_SetVisibleWnd(GX_WNDMASK_W0);
+        G2_SetWnd0InsidePlane(GX_WND_PLANEMASK_BG2 | GX_WND_PLANEMASK_OBJ, TRUE);
+        G2_SetWndOutsidePlane(GX_WND_PLANEMASK_BG0 | GX_WND_PLANEMASK_BG1 | GX_WND_PLANEMASK_BG2 | GX_WND_PLANEMASK_BG3 | GX_WND_PLANEMASK_OBJ, TRUE);
+        G2_SetWnd0Position(0, 0, 255, 64);
+    }
     G2S_BlendNone();
 }
 
@@ -1650,7 +1787,7 @@ static void NamingScreen_InitCursorsAndChars(NamingScreen *namingScreen, Applica
 
     namingScreen->state.main = NMS_STATE_PROCESS_INPUTS;
 
-    NamingScreen_InitializeCharsPosition(namingScreen->charsPosition, BG_LAYER_MAIN_0);
+    NamingScreen_InitializeCharsPosition(namingScreen, namingScreen->charsPosition, BG_LAYER_MAIN_0);
     Bg_SetOffset(
         namingScreen->bgConfig,
         namingScreen->freeCharsBgLayer,
@@ -1805,15 +1942,68 @@ static void NamingScreen_LoadGraphicsFromNarc(NamingScreen *namingScreen, NARC *
         (32 * 8) * 0x20,
         TRUE,
         HEAP_ID_NAMING_SCREEN_APP);
-    Graphics_LoadTilemapToBgLayerFromOpenNARC(
-        narc,
-        naming_screen_bg_NSCR_lz,
-        bgConfig,
-        BG_LAYER_MAIN_2,
-        0,
-        32 * 24 * 2,
-        TRUE,
-        HEAP_ID_NAMING_SCREEN_APP);
+#ifdef SDK_PORT
+    if (namingScreen->wideMode) {
+        NNSG2dScreenData *scrn = NULL;
+        void *buf = Graphics_GetScrnDataFromOpenNARC(
+            narc,
+            naming_screen_bg_NSCR_lz,
+            TRUE,
+            &scrn,
+            HEAP_ID_NAMING_SCREEN_APP);
+        if (buf != NULL) {
+            const u16 *raw = (const u16 *)scrn->rawData;
+            Bg_ClearTilemap(bgConfig, BG_LAYER_MAIN_2);
+            for (int y = 0; y < 24; y++) {
+                const u16 *row = raw + y * 32;
+                Bg_FillTilemapRect(
+                    bgConfig,
+                    BG_LAYER_MAIN_2,
+                    row[0],
+                    0,
+                    y,
+                    WIDE_NMS_COL_SHIFT,
+                    1,
+                    TILEMAP_FILL_VAL_INCLUDES_PALETTE);
+                Bg_CopyRectToTilemapRect(
+                    bgConfig,
+                    BG_LAYER_MAIN_2,
+                    WIDE_NMS_COL_SHIFT,
+                    y,
+                    32,
+                    1,
+                    scrn->rawData,
+                    0,
+                    y,
+                    32,
+                    24);
+                Bg_FillTilemapRect(
+                    bgConfig,
+                    BG_LAYER_MAIN_2,
+                    row[31],
+                    WIDE_NMS_COL_SHIFT + 32,
+                    y,
+                    64 - (WIDE_NMS_COL_SHIFT + 32),
+                    1,
+                    TILEMAP_FILL_VAL_INCLUDES_PALETTE);
+            }
+            Bg_CopyTilemapBufferToVRAM(bgConfig, BG_LAYER_MAIN_2);
+            Bg_SetOffset(bgConfig, BG_LAYER_MAIN_2, BG_OFFSET_UPDATE_SET_X, WIDE_NMS_BG2_SCROLL_X);
+            Heap_Free(buf);
+        }
+    } else
+#endif
+    {
+        Graphics_LoadTilemapToBgLayerFromOpenNARC(
+            narc,
+            naming_screen_bg_NSCR_lz,
+            bgConfig,
+            BG_LAYER_MAIN_2,
+            0,
+            32 * 24 * 2,
+            TRUE,
+            HEAP_ID_NAMING_SCREEN_APP);
+    }
     Graphics_LoadTilesToBgLayerFromOpenNARC(
         narc,
         naming_screen_main_tiles_NCGR_lz,
@@ -1883,6 +2073,17 @@ static void NamingScreen_LoadObjectGfx(NamingScreen *namingScreen, NARC *narc)
     RenderOam_Init(0, 128, 0, 32, 0, 128, 0, 32, HEAP_ID_NAMING_SCREEN_APP);
 
     namingScreen->spriteList = SpriteList_InitRendering(40 + 4, &namingScreen->g2dRenderer, HEAP_ID_NAMING_SCREEN_APP);
+
+#ifdef SDK_PORT
+    if (namingScreen->wideMode) {
+        NNSG2dViewRect viewRect;
+        viewRect.posTopLeft.x = 0;
+        viewRect.posTopLeft.y = 0;
+        viewRect.sizeView.x = (WIDE_NMS_WIDTH << FX32_SHIFT);
+        viewRect.sizeView.y = (192 << FX32_SHIFT);
+        SetRenderSurfaceViewRect(&namingScreen->g2dRenderer.mainScreen, &viewRect);
+    }
+#endif
 
     SetSubScreenViewRect(&namingScreen->g2dRenderer, 0, 256 * FX32_ONE);
 
@@ -2047,8 +2248,10 @@ static void NamingScreen_InitSprites(NamingScreen *namingScreen)
     spriteTemplate.vramType = NNS_G2D_VRAM_TYPE_2DMAIN;
     spriteTemplate.heapID = HEAP_ID_NAMING_SCREEN_APP;
 
+    int ox = NamingScreen_WideOffsetX(namingScreen);
+
     for (i = 0; i < NMS_SPRITE_COUNT; i++) {
-        spriteTemplate.position.x = FX32_ONE * sSpriteAnimations[i].x;
+        spriteTemplate.position.x = FX32_ONE * (sSpriteAnimations[i].x + ox);
         spriteTemplate.position.y = FX32_ONE * sSpriteAnimations[i].y;
 
         namingScreen->uiSprites[i] = SpriteList_AddAffine(&spriteTemplate);
@@ -2075,7 +2278,7 @@ static void NamingScreen_InitSprites(NamingScreen *namingScreen)
     }
 
     for (i = 0; i < namingScreen->maxChars; i++) {
-        spriteTemplate.position.x = FX32_ONE * ((10 * 8) + i * 12);
+        spriteTemplate.position.x = FX32_ONE * ((10 * 8) + ox + i * 12);
         spriteTemplate.position.y = FX32_ONE * (4 * 8 + 7);
 
         namingScreen->textCursorSprites[i] = SpriteList_AddAffine(&spriteTemplate);
@@ -2096,7 +2299,8 @@ static void NamingScreen_InitSprites(NamingScreen *namingScreen)
 
 static void NamingScreen_InitIconSprite(NamingScreen *namingScreen, AffineSpriteListTemplate *template)
 {
-    template->position.x = FX32_CONST(24);
+    int ox = NamingScreen_WideOffsetX(namingScreen);
+    template->position.x = FX32_ONE * (24 + ox);
     template->position.y = FX32_CONST(8);
     namingScreen->entitySprite[0] = SpriteList_AddAffine(template);
 
@@ -2130,7 +2334,7 @@ static void NamingScreen_InitIconSprite(NamingScreen *namingScreen, AffineSprite
         Sprite_SetAnim(namingScreen->entitySprite[0], 50);
 
         if (namingScreen->monGender != GENDER_NONE) {
-            template->position.x = FX32_ONE * ((10 * 8) + namingScreen->maxChars * 13);
+            template->position.x = FX32_ONE * ((10 * 8) + ox + namingScreen->maxChars * 13);
             template->position.y = FX32_CONST(27);
             namingScreen->entitySprite[1] = SpriteList_AddAffine(template);
 
@@ -2176,6 +2380,7 @@ static void NamingScreen_WiggleOverlayTask(SysTask *task, void *paramsPtr)
 }
 
 static void NamingScreen_AnimateChangeChars(
+    NamingScreen *namingScreen,
     BgConfig *bgConfig,
     Window *windows,
     enum ChangeCharsState *statePtr,
@@ -2187,11 +2392,20 @@ static void NamingScreen_AnimateChangeChars(
 {
     enum BgLayer bgLayer = *bgLayerPtr;
     enum BgLayer oldBgLayer = bgLayer ^ 1;
+    int restX = -11;
+    int startX = 238;
+#ifdef SDK_PORT
+    if (namingScreen->wideMode) {
+        restX = WIDE_NMS_REST_X;
+        startX = WIDE_NMS_SLIDE_START_X;
+    }
+#endif
 
     switch (*statePtr) {
     case CC_STATE_LOAD_GRAPHICS: {
         u16 bgColor = sCharsBgColor[currentCharsIdx] | (sCharsBgColor[currentCharsIdx] << 4);
 
+        Bg_ClearTilemap(bgConfig, bgLayer);
         Graphics_LoadTilemapToBgLayer(
             NARC_INDEX_DATA__NAMEIN,
             naming_screen_chars_bg_0_NSCR_lz + currentCharsIdx,
@@ -2201,7 +2415,7 @@ static void NamingScreen_AnimateChangeChars(
             32 * 14 * 2,
             TRUE,
             HEAP_ID_NAMING_SCREEN_APP);
-        NamingScreen_InitializeCharsPosition(charsPosition, bgLayer);
+        NamingScreen_InitializeCharsPosition(namingScreen, charsPosition, bgLayer);
         NamingScreen_InitializeCharsGraphics(
             &windows[bgLayer],
             bgColor,
@@ -2211,14 +2425,19 @@ static void NamingScreen_AnimateChangeChars(
         (*statePtr)++;
     } break;
     case CC_STATE_SET_INITIAL_POSITION:
-        Bg_SetOffset(bgConfig, bgLayer, BG_OFFSET_UPDATE_SET_X, 238);
+        Bg_SetOffset(bgConfig, bgLayer, BG_OFFSET_UPDATE_SET_X, startX);
         Bg_SetOffset(bgConfig, bgLayer, BG_OFFSET_UPDATE_SET_Y, -80);
+#ifdef SDK_PORT
+        if (namingScreen->wideMode) {
+            GXLayers_EngineAToggleLayers(bgLayer == BG_LAYER_MAIN_0 ? GX_BLEND_PLANEMASK_BG0 : GX_BLEND_PLANEMASK_BG1, TRUE);
+        }
+#endif
         (*statePtr)++;
         break;
     case CC_STATE_SLIDE_IN:
         charsPosition[bgLayer].x -= 24;
 
-        if (charsPosition[bgLayer].x < -11 + 10) {
+        if (charsPosition[bgLayer].x < restX + 10) {
             OverlayWiggleParameters *wiggleParam;
             SysTask *wiggleTask;
 
@@ -2233,7 +2452,7 @@ static void NamingScreen_AnimateChangeChars(
             wiggleParam->overlayXPosition = Sprite_GetPosition(sprites[NMS_SPRITE_OVERLAY])->x;
             wiggleParam->overlayYPosition = Sprite_GetPosition(sprites[NMS_SPRITE_OVERLAY])->y;
 
-            charsPosition[bgLayer].x = -11;
+            charsPosition[bgLayer].x = restX;
             (*statePtr)++;
         }
 
@@ -2242,6 +2461,17 @@ static void NamingScreen_AnimateChangeChars(
         if (charsPosition[oldBgLayer].y < -196) {
             charsPosition[oldBgLayer].y = -196;
         }
+
+#ifdef SDK_PORT
+        if (namingScreen->wideMode) {
+            int firstOffRow = (192 + charsPosition[oldBgLayer].y) / 8;
+            if (firstOffRow < 0) firstOffRow = 0;
+            if (firstOffRow < 14) {
+                Bg_FillTilemapRect(bgConfig, oldBgLayer, 0, 0, firstOffRow, 32, 14 - firstOffRow, 0);
+                Bg_CopyTilemapBufferToVRAM(bgConfig, oldBgLayer);
+            }
+        }
+#endif
 
         Bg_SetOffset(bgConfig, bgLayer, BG_OFFSET_UPDATE_SET_X, charsPosition[bgLayer].x);
         Bg_SetOffset(bgConfig, oldBgLayer, BG_OFFSET_UPDATE_SET_Y, charsPosition[oldBgLayer].y);
@@ -2253,10 +2483,26 @@ static void NamingScreen_AnimateChangeChars(
             charsPosition[oldBgLayer].y = -196;
         }
 
+#ifdef SDK_PORT
+        if (namingScreen->wideMode) {
+            int firstOffRow = (192 + charsPosition[oldBgLayer].y) / 8;
+            if (firstOffRow < 0) firstOffRow = 0;
+            if (firstOffRow < 14) {
+                Bg_FillTilemapRect(bgConfig, oldBgLayer, 0, 0, firstOffRow, 32, 14 - firstOffRow, 0);
+                Bg_CopyTilemapBufferToVRAM(bgConfig, oldBgLayer);
+            }
+        }
+#endif
+
         Bg_SetOffset(bgConfig, bgLayer, BG_OFFSET_UPDATE_SET_X, charsPosition[bgLayer].x);
         Bg_SetOffset(bgConfig, oldBgLayer, BG_OFFSET_UPDATE_SET_Y, charsPosition[oldBgLayer].y);
 
-        if ((charsPosition[bgLayer].x == -11) && (charsPosition[oldBgLayer].y == -196)) {
+        if ((charsPosition[bgLayer].x == restX) && (charsPosition[oldBgLayer].y == -196)) {
+#ifdef SDK_PORT
+            if (namingScreen->wideMode) {
+                GXLayers_EngineAToggleLayers(oldBgLayer == BG_LAYER_MAIN_0 ? GX_BLEND_PLANEMASK_BG0 : GX_BLEND_PLANEMASK_BG1, FALSE);
+            }
+#endif
             (*statePtr)++;
             (*bgLayerPtr) ^= 1;
             NamingScreen_UpdateCharsPriorities(bgConfig, *bgLayerPtr, charsPosition);
@@ -2349,16 +2595,61 @@ static void NamingScreen_InitWindows(NamingScreen *namingScreen, ApplicationMana
             namingScreen->charData->pRawData);
     }
 
-    Window_Add(
-        namingScreen->bgConfig,
-        &namingScreen->windows[NMS_WINDOW_DUMMY],
-        BG_LAYER_MAIN_2,
-        7,
-        2,
-        22,
-        2,
-        0,
-        ((32 * 8) + (26 * 12)) + (26 * 12));
+    int colShift = NamingScreen_WideColShift(namingScreen);
+
+#ifdef SDK_PORT
+    if (namingScreen->wideMode) {
+        // Place the prompt ("Your name?", "<Mon>'s nickname?", etc.) directly inside
+        // the top cream banner above the entry underscores, right beside the icon.
+        // Strip the trailing DS dual-screen indicator ({YESNO 0}, encoded as 0xFFFE ...)
+        // since the entire naming UI is on one single wide screen.
+        charcode_t promptChars[64];
+        String_ToChars(namingScreen->promptString, promptChars, NELEMS(promptChars));
+        for (int ci = 0; ci < (int)NELEMS(promptChars) && promptChars[ci] != CHAR_EOS; ci++) {
+            if (promptChars[ci] == CHAR_FORMAT_ARG) {
+                promptChars[ci] = CHAR_EOS;
+                break;
+            }
+        }
+        String *cleanPrompt = String_Init(NELEMS(promptChars), HEAP_ID_NAMING_SCREEN_APP);
+        String_CopyChars(cleanPrompt, promptChars);
+
+        Window_Add(
+            namingScreen->bgConfig,
+            &namingScreen->windows[NMS_WINDOW_DUMMY],
+            BG_LAYER_MAIN_2,
+            10 + colShift,
+            1,
+            19,
+            2,
+            0,
+            ((32 * 8) + (26 * 12)) + (26 * 12));
+        Window_FillTilemap(&namingScreen->windows[NMS_WINDOW_DUMMY], 0x01);
+        Text_AddPrinterWithParamsAndColor(
+            &namingScreen->windows[NMS_WINDOW_DUMMY],
+            FONT_SYSTEM,
+            cleanPrompt,
+            0,
+            1,
+            TEXT_SPEED_INSTANT,
+            TEXT_COLOR(14, 15, 1),
+            NULL);
+        Window_CopyToVRAM(&namingScreen->windows[NMS_WINDOW_DUMMY]);
+        String_Free(cleanPrompt);
+    } else
+#endif
+    {
+        Window_Add(
+            namingScreen->bgConfig,
+            &namingScreen->windows[NMS_WINDOW_DUMMY],
+            BG_LAYER_MAIN_2,
+            7,
+            2,
+            22,
+            2,
+            0,
+            ((32 * 8) + (26 * 12)) + (26 * 12));
+    }
 
     int width = ((namingScreen->maxChars * 12) / 8) + 1;
 
@@ -2366,7 +2657,7 @@ static void NamingScreen_InitWindows(NamingScreen *namingScreen, ApplicationMana
         namingScreen->bgConfig,
         &namingScreen->windows[NMS_WINDOW_ENTERED_TEXT],
         BG_LAYER_MAIN_2,
-        10,
+        10 + colShift,
         3,
         width,
         2,
@@ -2377,7 +2668,7 @@ static void NamingScreen_InitWindows(NamingScreen *namingScreen, ApplicationMana
         namingScreen->bgConfig,
         &namingScreen->windows[NMS_WINDOW_GROUP_TEXT],
         BG_LAYER_MAIN_2,
-        10 + width - 1,
+        10 + colShift + width - 1,
         3,
         7,
         2,
@@ -2457,11 +2748,19 @@ static void NamingScreen_UpdateCharsPriorities(BgConfig *unused0, enum BgLayer o
     Bg_SetPriority(oldBgLayer ^ 1, 2);
 }
 
-static void NamingScreen_InitializeCharsPosition(VecFx32 charsPosition[], enum BgLayer freeBgLayer)
+static void NamingScreen_InitializeCharsPosition(const NamingScreen *namingScreen, VecFx32 charsPosition[], enum BgLayer freeBgLayer)
 {
-    charsPosition[freeBgLayer].x = 238;
+    int startX = 238;
+    int restX = -11;
+#ifdef SDK_PORT
+    if (namingScreen->wideMode) {
+        startX = WIDE_NMS_SLIDE_START_X;
+        restX = WIDE_NMS_REST_X;
+    }
+#endif
+    charsPosition[freeBgLayer].x = startX;
     charsPosition[freeBgLayer].y = -80;
-    charsPosition[freeBgLayer ^ 1].x = -11;
+    charsPosition[freeBgLayer ^ 1].x = restX;
     charsPosition[freeBgLayer ^ 1].y = -80;
 }
 
@@ -2592,6 +2891,8 @@ static void NamingScreen_UpdateCursorSpritePosition(
     NamingScreen *namingScreen,
     enum NamingScreenDpadMovement dpadMovement)
 {
+    int ox = NamingScreen_WideOffsetX(namingScreen);
+
     if (namingScreen->keyboardCursor.y != 0) {
         if (namingScreen->keyboardCursor.prevY == 0
             && namingScreen->keyboardCursor.prevY != namingScreen->keyboardCursor.y) {
@@ -2599,7 +2900,7 @@ static void NamingScreen_UpdateCursorSpritePosition(
         }
 
         VecFx32 vec;
-        vec.x = FX32_ONE * (26 + namingScreen->keyboardCursor.x * 16);
+        vec.x = FX32_ONE * (26 + ox + namingScreen->keyboardCursor.x * 16);
         vec.y = FX32_ONE * ((111 - 20) + (namingScreen->keyboardCursor.y - 1) * 19);
         Sprite_SetPosition(namingScreen->uiSprites[NMS_SPRITE_CURSOR], &vec);
     } else {
@@ -2607,7 +2908,7 @@ static void NamingScreen_UpdateCursorSpritePosition(
             - NMS_BUTTON_PAGE_UPPER;
         VecFx32 vec;
 
-        vec.x = FX32_ONE * sHomeRowCursorXCoords[buttonID];
+        vec.x = FX32_ONE * (sHomeRowCursorXCoords[buttonID] + ox);
         vec.y = FX32_CONST(68);
 
         Sprite_SetAnim(namingScreen->uiSprites[NMS_SPRITE_CURSOR], sHomeRowCursorAnimIDs[buttonID]);
@@ -2851,7 +3152,7 @@ static int NamingScreen_ProcessCharacterInput(NamingScreen *namingScreen, charco
         }
     }
 
-    if (!Sprite_GetDrawFlag(namingScreen->uiSprites[NMS_SPRITE_CURSOR]) && !gSystem.touchPressed) {
+    if (!Sprite_GetDrawFlag(namingScreen->uiSprites[NMS_SPRITE_CURSOR]) && !gSystem.touchPressed && !namingScreen->isTouchInput) {
         Sprite_SetDrawFlag(namingScreen->uiSprites[NMS_SPRITE_CURSOR], TRUE);
         return NMS_APP_STATE_RUNNING;
     }
@@ -2976,10 +3277,16 @@ static int NamingScreen_ProcessCharacterInput(NamingScreen *namingScreen, charco
         Sprite_SetDrawFlag(namingScreen->uiSprites[NMS_SPRITE_CURSOR], isButtonInput);
 
         if (!namingScreen->printedFromBattleGMM) {
+            enum FadeMode fadeMode = FADE_SUB_THEN_MAIN;
+#ifdef SDK_PORT
+            if (namingScreen->wideMode) {
+                fadeMode = FADE_BOTH_SCREENS;
+            }
+#endif
             Sound_PlayEffect(SEQ_SE_DP_PIRORIRO_sseq);
             namingScreen->spritesToUpdate[NMS_SPRITE_OK_BUTTON]++;
             StartScreenFade(
-                FADE_SUB_THEN_MAIN,
+                fadeMode,
                 FADE_TYPE_BRIGHTNESS_OUT,
                 FADE_TYPE_BRIGHTNESS_OUT,
                 COLOR_BLACK,
@@ -3317,15 +3624,33 @@ static const NamingScreenTouchHitbox sTouchHitboxes[] = {
 static BOOL NamingScreen_ProcessTouchInputs(NamingScreen *namingScreen)
 {
     int i, start = 0;
+    int tx = -1, ty = -1;
+    BOOL hasTouch = FALSE;
     u8 x, y, x0, y0, dx, dy;
 
     if (namingScreen->type == NAMING_SCREEN_TYPE_UNK4) {
         start = 4;
     }
 
+#ifdef SDK_PORT
+    if (namingScreen->wideMode) {
+        if (SIM_Wide_PollMainTouch(&tx, &ty)) {
+            tx -= WIDE_NMS_OFFSET_X;
+            if (tx >= 0 && tx < 256 && ty >= 0 && ty < 192) {
+                hasTouch = TRUE;
+            }
+        }
+    } else
+#endif
     if (gSystem.touchPressed) {
-        x = gSystem.touchX;
-        y = gSystem.touchY;
+        tx = gSystem.touchX;
+        ty = gSystem.touchY;
+        hasTouch = TRUE;
+    }
+
+    if (hasTouch) {
+        x = (u8)tx;
+        y = (u8)ty;
 
         for (i = start; i < (NELEMS(sTouchHitboxes)); i++) {
             x0 = sTouchHitboxes[i].x;
