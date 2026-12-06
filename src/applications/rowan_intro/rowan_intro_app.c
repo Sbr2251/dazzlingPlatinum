@@ -1,5 +1,11 @@
 #include <nitro.h>
+#include <stdlib.h>
 #include <string.h>
+
+#ifdef SDK_PORT
+#include <simulator/sim.h>
+#include "port/sim_wide.h"
+#endif
 
 #include "constants/heap.h"
 #include "constants/string.h"
@@ -181,7 +187,71 @@ typedef struct RowanIntro {
     int delayUpdateCounter;
     int animProgressCounter;
     int animDelayUpdateCounter;
+#ifdef SDK_PORT
+    BOOL wideMode;
+    BOOL wideActive;
+#endif
 } RowanIntro;
+
+#ifdef SDK_PORT
+#define WIDE_ROWAN_INTRO_WIDTH        342
+#define WIDE_ROWAN_CENTER_SCROLL_X    (-4)  // tilemap cols 17..24 (x=136..200) -> screen x=140..204 (center 172 in 342px)
+#define WIDE_ROWAN_AVATAR_SPREAD_X    64    // Girl at x=76..140 (center 108), Boy at x=204..268 (center 236)
+#define WIDE_ROWAN_TILEMAP_COL_OFFSET 5     // shifts 32-col classic tilemap (cols 0..31) into cols 5..36 of 512x256 BG
+#define WIDE_ROWAN_MSG_LEFT           4
+#define WIDE_ROWAN_MSG_WIDTH          34    // 272px interior, outer frame cols 2..40 (16px left, 14px right margin)
+#define WIDE_ROWAN_MSG_BASE_TILE      ((0x400 - (18 + 12) - 9) - (WIDE_ROWAN_MSG_WIDTH * 4))
+#define WIDE_ROWAN_YESNO_LEFT         31
+#define WIDE_ROWAN_YESNO_TOP          12
+#define WIDE_ROWAN_YESNO_BASE_TILE    (WIDE_ROWAN_MSG_BASE_TILE - (6 * 4))
+#define WIDE_ROWAN_RIVAL_BASE_TILE    (WIDE_ROWAN_YESNO_BASE_TILE - (14 * 10))
+
+static BOOL RowanIntro_IsWidePixelMode(void)
+{
+    if (!SIM_Wide_IsWideLayout()) {
+        return FALSE;
+    }
+
+    if (!SIM_Headless_Enabled()) {
+        return TRUE;
+    }
+
+    const char *wideIntro = getenv("SIM_FX_WIDE_ROWAN_INTRO");
+    const char *interactive = getenv("SIM_HEADLESS_INTERACTIVE_FX");
+    return (wideIntro != NULL && wideIntro[0] == '1')
+        || (interactive != NULL && interactive[0] == '1');
+}
+
+static void RowanIntro_DrainMainTouch(void)
+{
+    int tx, ty;
+    while (SIM_Wide_PollMainTouch(&tx, &ty)) {
+        // discard stray clicks during fades and transitions
+    }
+}
+#endif
+
+static int RowanIntro_CenterScrollX(const RowanIntro *manager)
+{
+#ifdef SDK_PORT
+    if (manager->wideMode) {
+        return WIDE_ROWAN_CENTER_SCROLL_X;
+    }
+#endif
+    (void)manager;
+    return 0;
+}
+
+static int RowanIntro_AvatarSpreadX(const RowanIntro *manager)
+{
+#ifdef SDK_PORT
+    if (manager->wideMode) {
+        return WIDE_ROWAN_AVATAR_SPREAD_X;
+    }
+#endif
+    (void)manager;
+    return 8 * 6;
+}
 
 static void RowanIntro_VBlankCallback(void *manager);
 static void RowanIntro_InitGraphics(RowanIntro *manager);
@@ -364,6 +434,17 @@ static void RowanIntro_VBlankCallback(void *managerVoid)
 
 static void RowanIntro_InitGraphics(RowanIntro *manager)
 {
+#ifdef SDK_PORT
+    manager->wideMode = RowanIntro_IsWidePixelMode();
+    if (manager->wideMode && !manager->wideActive) {
+        SIM_Wide_PushScene(SIM_WIDE_SCENE_MENU_SINGLE);
+        SIM_Wide_SetWide2DWidth(WIDE_ROWAN_INTRO_WIDTH);
+        SIM_Wide_SetMainTouchEnabled(1);
+        manager->wideActive = TRUE;
+        RowanIntro_DrainMainTouch();
+    }
+#endif
+
     {
         GXBanks banks = {
             .unk_00 = GX_VRAM_BG_128_B,
@@ -408,8 +489,23 @@ static void RowanIntro_InitGraphics(RowanIntro *manager)
             .areaOver = 0,
             .mosaic = FALSE,
         };
+        int scrBase0 = GX_BG_SCRBASE_0x7800;
+        int scrBase1 = GX_BG_SCRBASE_0x7000;
+        int scrBase2 = GX_BG_SCRBASE_0x6800;
+        int scrBase3 = GX_BG_SCRBASE_0x6000;
 
-        bgConfig.screenBase = GX_BG_SCRBASE_0x7800;
+#ifdef SDK_PORT
+        if (manager->wideMode) {
+            bgConfig.bufferSize = 0x1000;
+            bgConfig.screenSize = BG_SCREEN_SIZE_512x256;
+            scrBase0 = GX_BG_SCRBASE_0x0000;
+            scrBase1 = GX_BG_SCRBASE_0x1000;
+            scrBase2 = GX_BG_SCRBASE_0x2000;
+            scrBase3 = GX_BG_SCRBASE_0x3000;
+        }
+#endif
+
+        bgConfig.screenBase = scrBase0;
         bgConfig.charBase = GX_BG_CHARBASE_0x18000;
         Bg_InitFromTemplate(
             manager->bgConfig,
@@ -418,7 +514,7 @@ static void RowanIntro_InitGraphics(RowanIntro *manager)
             BG_TYPE_STATIC);
         Bg_ClearTilemap(manager->bgConfig, BG_LAYER_MAIN_0);
 
-        bgConfig.screenBase = GX_BG_SCRBASE_0x7000;
+        bgConfig.screenBase = scrBase1;
         bgConfig.charBase = GX_BG_CHARBASE_0x14000;
         Bg_InitFromTemplate(
             manager->bgConfig,
@@ -427,7 +523,7 @@ static void RowanIntro_InitGraphics(RowanIntro *manager)
             BG_TYPE_STATIC);
         Bg_ClearTilemap(manager->bgConfig, BG_LAYER_MAIN_1);
 
-        bgConfig.screenBase = GX_BG_SCRBASE_0x6800;
+        bgConfig.screenBase = scrBase2;
         bgConfig.charBase = GX_BG_CHARBASE_0x10000;
         Bg_InitFromTemplate(
             manager->bgConfig,
@@ -436,7 +532,7 @@ static void RowanIntro_InitGraphics(RowanIntro *manager)
             BG_TYPE_STATIC);
         Bg_ClearTilemap(manager->bgConfig, BG_LAYER_MAIN_2);
 
-        bgConfig.screenBase = GX_BG_SCRBASE_0x6000;
+        bgConfig.screenBase = scrBase3;
         bgConfig.charBase = GX_BG_CHARBASE_0x0c000;
         Bg_InitFromTemplate(
             manager->bgConfig,
@@ -553,6 +649,15 @@ static void RowanIntro_FreeGraphics(RowanIntro *manager)
     Bg_FreeTilemapBuffer(manager->bgConfig, BG_LAYER_SUB_3);
 
     Heap_Free(manager->bgConfig);
+
+#ifdef SDK_PORT
+    if (manager->wideActive) {
+        SIM_Wide_SetMainTouchEnabled(0);
+        SIM_Wide_SetWide2DWidth(0);
+        SIM_Wide_PopScene();
+        manager->wideActive = FALSE;
+    }
+#endif
 }
 
 static void RowanIntro_InitMessageStructs(RowanIntro *manager)
@@ -722,12 +827,18 @@ static BOOL RowanIntro_Delay(RowanIntro *manager, int updateCount)
 
 static void RowanIntro_ChangePaletteAndCopyTilemap(RowanIntro *manager, enum BgLayer bgLayer, int palette)
 {
+    u8 width = 32;
+#ifdef SDK_PORT
+    if (manager->wideMode && bgLayer < BG_LAYER_SUB_0) {
+        width = 64;
+    }
+#endif
     Bg_ChangeTilemapRectPalette(
         manager->bgConfig,
         bgLayer,
         0,
         0,
-        32,
+        width,
         24,
         palette);
     Bg_CopyTilemapBufferToVRAM(manager->bgConfig, bgLayer);
@@ -765,6 +876,35 @@ static const WindowTemplate sRivalNamesChoiceBoxTemplate = {
     .palette = 5,
     .baseTile = 0x2E1,
 };
+#ifdef SDK_PORT
+static const WindowTemplate sWideDisplayMessageTemplate = {
+    .bgLayer = BG_LAYER_MAIN_0,
+    .tilemapLeft = WIDE_ROWAN_MSG_LEFT,
+    .tilemapTop = 0x13,
+    .width = WIDE_ROWAN_MSG_WIDTH,
+    .height = 4,
+    .palette = 6,
+    .baseTile = WIDE_ROWAN_MSG_BASE_TILE,
+};
+static const WindowTemplate sWideYesNoWindowTemplate = {
+    .bgLayer = BG_LAYER_MAIN_0,
+    .tilemapLeft = WIDE_ROWAN_YESNO_LEFT,
+    .tilemapTop = WIDE_ROWAN_YESNO_TOP,
+    .width = 6,
+    .height = 4,
+    .palette = 5,
+    .baseTile = WIDE_ROWAN_YESNO_BASE_TILE,
+};
+static const WindowTemplate sWideRivalNamesChoiceBoxTemplate = {
+    .bgLayer = BG_LAYER_MAIN_0,
+    .tilemapLeft = 4,
+    .tilemapTop = 3,
+    .width = 14,
+    .height = 10,
+    .palette = 5,
+    .baseTile = WIDE_ROWAN_RIVAL_BASE_TILE,
+};
+#endif
 static const ListMenuTemplate sChoiceBoxTemplate = {
     .choices = NULL,
     .cursorCallback = NULL,
@@ -811,14 +951,25 @@ static const ChoiceInfo sUnusedRivalNameChoiceInfos[] = {
 static BOOL RowanIntro_DisplayMessage(RowanIntro *manager, u32 textID, BOOL endEarly)
 {
     BOOL isFinished = FALSE;
+    const WindowTemplate *msgTmpl = &sDisplayMessageTemplate;
+#ifdef SDK_PORT
+    if (manager->wideMode) {
+        msgTmpl = &sWideDisplayMessageTemplate;
+    }
+#endif
 
     switch (manager->displayMessageState) {
     case DM_STATE_INIT:
+#ifdef SDK_PORT
+        if (manager->wideMode) {
+            RowanIntro_DrainMainTouch();
+        }
+#endif
         Window_AddFromTemplate(
             manager->bgConfig,
             &manager->textWindow,
-            &sDisplayMessageTemplate);
-        Window_FillRectWithColor(&manager->textWindow, 15, 0, 0, 27 * 8, 4 * 8);
+            msgTmpl);
+        Window_FillRectWithColor(&manager->textWindow, 15, 0, 0, msgTmpl->width * 8, msgTmpl->height * 8);
         Window_DrawMessageBoxWithScrollCursor(
             &manager->textWindow,
             FALSE,
@@ -865,17 +1016,35 @@ static BOOL RowanIntro_DisplayMessage(RowanIntro *manager, u32 textID, BOOL endE
         manager->displayMessageState = DM_STATE_PRINT;
         break;
     case DM_STATE_PRINT:
+#ifdef SDK_PORT
+        if (manager->wideMode) {
+            int tx, ty;
+            if (SIM_Wide_PollMainTouch(&tx, &ty)) {
+                gSystem.pressedKeys |= PAD_BUTTON_A;
+            }
+        }
+#endif
         if (!(Text_IsPrinterActive(manager->textPrinterID))) {
             String_Free(manager->string);
             manager->displayMessageState = DM_STATE_END;
         }
         break;
-    case DM_STATE_END:
-        if (endEarly || ((gSystem.pressedKeys & PAD_BUTTON_A) == PAD_BUTTON_A)) {
+    case DM_STATE_END: {
+        BOOL touched = FALSE;
+#ifdef SDK_PORT
+        if (manager->wideMode) {
+            int tx, ty;
+            if (SIM_Wide_PollMainTouch(&tx, &ty)) {
+                touched = TRUE;
+            }
+        }
+#endif
+        if (endEarly || touched || ((gSystem.pressedKeys & PAD_BUTTON_A) == PAD_BUTTON_A)) {
             Window_Remove(&manager->textWindow);
             manager->displayMessageState = DM_STATE_INIT;
             isFinished = TRUE;
         }
+    } break;
     }
 
     return isFinished;
@@ -903,15 +1072,30 @@ static BOOL RowanIntro_ChoiceBox(RowanIntro *manager, enum ChoicesCase choicesCa
     // case 0: starting up, case 1: waiting for choice
     switch (manager->choiceBoxState) {
     case 0:
+#ifdef SDK_PORT
+        if (manager->wideMode) {
+            RowanIntro_DrainMainTouch();
+        }
+#endif
         switch (choicesCase) {
         default:
         case CC_YESNO:
             windowTemplate = &sYesNoWindowTemplate;
+#ifdef SDK_PORT
+            if (manager->wideMode) {
+                windowTemplate = &sWideYesNoWindowTemplate;
+            }
+#endif
             choiceInfos = sYesNoChoiceInfos;
             choiceInfosLength = NELEMS(sYesNoChoiceInfos);
             break;
         case CC_RIVAL_NAMES:
             windowTemplate = &sRivalNamesChoiceBoxTemplate;
+#ifdef SDK_PORT
+            if (manager->wideMode) {
+                windowTemplate = &sWideRivalNamesChoiceBoxTemplate;
+            }
+#endif
 
             if ((gGameVersion == VERSION_DIAMOND) || (GAME_VERSION == VERSION_PLATINUM)) {
                 choiceInfos = sRivalNameChoiceInfos;
@@ -957,7 +1141,28 @@ static BOOL RowanIntro_ChoiceBox(RowanIntro *manager, enum ChoicesCase choicesCa
         manager->choiceBoxState = 1;
         break;
     case 1:
-        manager->playerChoice = ListMenu_ProcessInput(manager->listMenu);
+        manager->playerChoice = MENU_NOTHING_CHOSEN;
+#ifdef SDK_PORT
+        if (manager->wideMode) {
+            int tx, ty;
+            if (SIM_Wide_PollMainTouch(&tx, &ty)) {
+                int left = (Window_GetXPos(&manager->choiceBoxWindow) - 1) * 8;
+                int right = (Window_GetXPos(&manager->choiceBoxWindow) + Window_GetWidth(&manager->choiceBoxWindow) + 1) * 8;
+                int top = (Window_GetYPos(&manager->choiceBoxWindow) - 1) * 8;
+                int bottom = (Window_GetYPos(&manager->choiceBoxWindow) + Window_GetHeight(&manager->choiceBoxWindow) + 1) * 8;
+                if (tx >= left && tx < right && ty >= top && ty < bottom) {
+                    int row = (ty - Window_GetYPos(&manager->choiceBoxWindow) * 8) / 16;
+                    int maxRows = (choicesCase == CC_RIVAL_NAMES) ? NELEMS(sRivalNameChoiceInfos) : NELEMS(sYesNoChoiceInfos);
+                    if (row < 0) row = 0;
+                    if (row >= maxRows) row = maxRows - 1;
+                    manager->playerChoice = (u64)(row + 1);
+                }
+            }
+        }
+#endif
+        if (manager->playerChoice == MENU_NOTHING_CHOSEN) {
+            manager->playerChoice = ListMenu_ProcessInput(manager->listMenu);
+        }
 
         if (manager->playerChoice == MENU_NOTHING_CHOSEN) {
             break;
@@ -1049,6 +1254,58 @@ static void RowanIntro_LoadLayer3Tilemap(RowanIntro *manager)
         return;
     }
 
+#ifdef SDK_PORT
+    if (manager->wideMode) {
+        NNSG2dScreenData *scrn = NULL;
+        void *buf = Graphics_GetScrnData(
+            NARC_INDEX_DEMO__INTRO__INTRO,
+            tilemapNarcMemberIdx[manager->bgLayer3TilemapIndex],
+            FALSE,
+            &scrn,
+            manager->heapID);
+        if (buf != NULL) {
+            const u16 *raw = (const u16 *)scrn->rawData;
+            Bg_ClearTilemap(manager->bgConfig, BG_LAYER_MAIN_3);
+            for (int y = 0; y < 24; y++) {
+                const u16 *row = raw + y * 32;
+                Bg_FillTilemapRect(
+                    manager->bgConfig,
+                    BG_LAYER_MAIN_3,
+                    row[0],
+                    0,
+                    y,
+                    WIDE_ROWAN_TILEMAP_COL_OFFSET,
+                    1,
+                    TILEMAP_FILL_VAL_INCLUDES_PALETTE);
+                Bg_CopyRectToTilemapRect(
+                    manager->bgConfig,
+                    BG_LAYER_MAIN_3,
+                    WIDE_ROWAN_TILEMAP_COL_OFFSET,
+                    y,
+                    32,
+                    1,
+                    scrn->rawData,
+                    0,
+                    y,
+                    32,
+                    24);
+                Bg_FillTilemapRect(
+                    manager->bgConfig,
+                    BG_LAYER_MAIN_3,
+                    row[31],
+                    WIDE_ROWAN_TILEMAP_COL_OFFSET + 32,
+                    y,
+                    64 - (WIDE_ROWAN_TILEMAP_COL_OFFSET + 32),
+                    1,
+                    TILEMAP_FILL_VAL_INCLUDES_PALETTE);
+            }
+            Bg_CopyTilemapBufferToVRAM(manager->bgConfig, BG_LAYER_MAIN_3);
+            Heap_Free(buf);
+        }
+        return;
+    }
+#endif
+
     Graphics_LoadTilemapToBgLayer(
         NARC_INDEX_DEMO__INTRO__INTRO,
         tilemapNarcMemberIdx[manager->bgLayer3TilemapIndex],
@@ -1058,6 +1315,49 @@ static void RowanIntro_LoadLayer3Tilemap(RowanIntro *manager)
         0,
         FALSE,
         manager->heapID);
+}
+
+static void RowanIntro_LoadCharacterTilemap(RowanIntro *manager, enum BgLayer bgLayer, int palette)
+{
+#ifdef SDK_PORT
+    if (manager->wideMode) {
+        NNSG2dScreenData *scrn = NULL;
+        void *buf = Graphics_GetScrnData(
+            NARC_INDEX_DEMO__INTRO__INTRO,
+            23,
+            FALSE,
+            &scrn,
+            manager->heapID);
+        if (buf != NULL) {
+            Bg_ClearTilemap(manager->bgConfig, bgLayer);
+            Bg_CopyRectToTilemapRect(
+                manager->bgConfig,
+                bgLayer,
+                WIDE_ROWAN_TILEMAP_COL_OFFSET,
+                0,
+                32,
+                24,
+                scrn->rawData,
+                0,
+                0,
+                32,
+                24);
+            RowanIntro_ChangePaletteAndCopyTilemap(manager, bgLayer, palette);
+            Heap_Free(buf);
+        }
+        return;
+    }
+#endif
+    Graphics_LoadTilemapToBgLayer(
+        NARC_INDEX_DEMO__INTRO__INTRO,
+        23,
+        manager->bgConfig,
+        bgLayer,
+        0,
+        0,
+        FALSE,
+        manager->heapID);
+    RowanIntro_ChangePaletteAndCopyTilemap(manager, bgLayer, palette);
 }
 
 static void RowanIntro_LoadTilemap(RowanIntro *manager)
@@ -1093,16 +1393,7 @@ static void RowanIntro_LoadTilemap(RowanIntro *manager)
             7 * (2 * 16),
             2 * 16,
             manager->heapID);
-        Graphics_LoadTilemapToBgLayer(
-            NARC_INDEX_DEMO__INTRO__INTRO,
-            23,
-            manager->bgConfig,
-            BG_LAYER_MAIN_1,
-            0,
-            0,
-            FALSE,
-            manager->heapID);
-        RowanIntro_ChangePaletteAndCopyTilemap(manager, BG_LAYER_MAIN_1, 7);
+        RowanIntro_LoadCharacterTilemap(manager, BG_LAYER_MAIN_1, 7);
     }
 
     if ((manager->bgLayer2TilemapIndex != 0) && (manager->bgLayer2TilemapIndex < 12)) {
@@ -1122,16 +1413,7 @@ static void RowanIntro_LoadTilemap(RowanIntro *manager)
             8 * (2 * 16),
             2 * 16,
             manager->heapID);
-        Graphics_LoadTilemapToBgLayer(
-            NARC_INDEX_DEMO__INTRO__INTRO,
-            23,
-            manager->bgConfig,
-            BG_LAYER_MAIN_2,
-            0,
-            0,
-            FALSE,
-            manager->heapID);
-        RowanIntro_ChangePaletteAndCopyTilemap(manager, BG_LAYER_MAIN_2, 8);
+        RowanIntro_LoadCharacterTilemap(manager, BG_LAYER_MAIN_2, 8);
     }
 }
 
@@ -1163,13 +1445,14 @@ static void RowanIntro_LoadSubLayer3Tilemap(RowanIntro *manager)
 static BOOL RowanIntro_MoveBgLayer(RowanIntro *manager, enum BgLayer bgLayer, enum MoveBgLayerCases mBLCase)
 {
     BOOL isFinished = FALSE;
+    int centerX = RowanIntro_CenterScrollX(manager);
 
     if (mBLCase == MBL_CASE_CENTRE_AVATAR) {
         {
             int currentXOffset = Bg_GetXOffset(manager->bgConfig, bgLayer);
 
-            if (currentXOffset != 0) {
-                if (currentXOffset > 0) {
+            if (currentXOffset != centerX) {
+                if (currentXOffset > centerX) {
                     Bg_SetOffset(
                         manager->bgConfig,
                         bgLayer,
@@ -1187,13 +1470,13 @@ static BOOL RowanIntro_MoveBgLayer(RowanIntro *manager, enum BgLayer bgLayer, en
             }
         }
     } else if (mBLCase == MBL_CASE_MOVE_RIGHT) {
-        if (Bg_GetXOffset(manager->bgConfig, bgLayer) != -8 * 6) {
+        if (Bg_GetXOffset(manager->bgConfig, bgLayer) != centerX - 8 * 6) {
             Bg_SetOffset(manager->bgConfig, bgLayer, BG_OFFSET_UPDATE_SUB_X, 4);
         } else {
             isFinished = TRUE;
         }
     } else if (mBLCase == MBL_CASE_MOVE_LEFT) {
-        if (Bg_GetXOffset(manager->bgConfig, bgLayer) != 0) {
+        if (Bg_GetXOffset(manager->bgConfig, bgLayer) != centerX) {
             Bg_SetOffset(manager->bgConfig, bgLayer, BG_OFFSET_UPDATE_ADD_X, 4);
         } else {
             isFinished = TRUE;
@@ -1346,6 +1629,11 @@ static BOOL RowanIntro_Run(RowanIntro *manager)
         manager->bgLayer1TilemapIndex = 1;
         manager->bgLayer2TilemapIndex = 0;
         RowanIntro_LoadTilemap(manager);
+        Bg_SetOffset(
+            manager->bgConfig,
+            BG_LAYER_MAIN_1,
+            BG_OFFSET_UPDATE_SET_X,
+            RowanIntro_CenterScrollX(manager));
         Bg_ToggleLayer(BG_LAYER_MAIN_3, TRUE);
         Bg_ToggleLayer(BG_LAYER_MAIN_1, TRUE);
         StartScreenFade(
@@ -1375,7 +1663,9 @@ static BOOL RowanIntro_Run(RowanIntro *manager)
             manager->state = RI_STATE_GENDR_FADE_IN_AVATAR_PREP;
         }
         break;
-    case RI_STATE_GENDR_FADE_IN_AVATAR_PREP:
+    case RI_STATE_GENDR_FADE_IN_AVATAR_PREP: {
+        int centerX = RowanIntro_CenterScrollX(manager);
+        int spreadX = RowanIntro_AvatarSpreadX(manager);
         RowanIntro_ResetAvatarRunAnimation(manager);
         manager->bgLayer1TilemapIndex = 2;
         manager->bgLayer2TilemapIndex = 6;
@@ -1384,14 +1674,14 @@ static BOOL RowanIntro_Run(RowanIntro *manager)
             manager->bgConfig,
             BG_LAYER_MAIN_1,
             BG_OFFSET_UPDATE_SET_X,
-            -8 * 6);
+            centerX - spreadX);
         Bg_SetOffset(
             manager->bgConfig,
             BG_LAYER_MAIN_2,
             BG_OFFSET_UPDATE_SET_X,
-            8 * 6);
+            centerX + spreadX);
         manager->state = RI_STATE_GENDR_FADE_IN_AVATAR_MALE;
-        break;
+    } break;
     case RI_STATE_GENDR_FADE_IN_AVATAR_MALE:
         if (RowanIntro_FadeBgLayer(manager, BG_LAYER_MAIN_1, FADE_IN) == TRUE) {
             manager->state = RI_STATE_GENDR_FADE_IN_AVATAR_FEMALE;
@@ -1405,11 +1695,43 @@ static BOOL RowanIntro_Run(RowanIntro *manager)
     case RI_STATE_GENDR_DIALOGUE:
         if (RowanIntro_DisplayMessage(manager, RowanIntro_Text_GenderDialogue, TRUE) == TRUE) {
             manager->playerGender = GENDER_MALE;
+#ifdef SDK_PORT
+            if (manager->wideMode) {
+                RowanIntro_DrainMainTouch();
+            }
+#endif
             manager->state = RI_STATE_GENDR_CHOICE;
         }
         break;
-    case RI_STATE_GENDR_CHOICE:
-        if ((gSystem.pressedKeys & PAD_BUTTON_A) == PAD_BUTTON_A) {
+    case RI_STATE_GENDR_CHOICE: {
+        BOOL confirmGender = ((gSystem.pressedKeys & PAD_BUTTON_A) == PAD_BUTTON_A);
+#ifdef SDK_PORT
+        if (!confirmGender && manager->wideMode) {
+            int tx, ty;
+            if (SIM_Wide_PollMainTouch(&tx, &ty)) {
+                // Girl (BG2) sits at x=76..140, Boy (BG1) sits at x=204..268 (y=16..144).
+                // First click on the unselected avatar selects it; clicking the selected avatar confirms.
+                if (ty >= 12 && ty < 152) {
+                    if (tx >= 56 && tx < 164) {
+                        if (manager->playerGender == GENDER_FEMALE) {
+                            confirmGender = TRUE;
+                        } else {
+                            manager->playerGender = GENDER_FEMALE;
+                            Sound_PlayEffect(SE_CONFIRM_sseq_3);
+                        }
+                    } else if (tx >= 178 && tx < 286) {
+                        if (manager->playerGender == GENDER_MALE) {
+                            confirmGender = TRUE;
+                        } else {
+                            manager->playerGender = GENDER_MALE;
+                            Sound_PlayEffect(SE_CONFIRM_sseq_3);
+                        }
+                    }
+                }
+            }
+        }
+#endif
+        if (confirmGender) {
             manager->fadeBgLayerCurAlpha = 6;
             manager->fadeBgLayerCurAlphaInv = 10;
             manager->fadeBgLayerState = FBL_STATE_FADE_OUT;
@@ -1433,7 +1755,7 @@ static BOOL RowanIntro_Run(RowanIntro *manager)
         }
 
         RowanIntro_AnimateAvatarRun(manager);
-        break;
+    } break;
     case RI_STATE_GENDR_FADE_OUT_AVATAR_FEMALE:
         if (RowanIntro_FadeBgLayer(manager, BG_LAYER_MAIN_2, FADE_OUT) == TRUE) {
             manager->state = RI_STATE_GENDR_CENTRE_AVATAR_MALE;
@@ -1521,14 +1843,14 @@ static BOOL RowanIntro_Run(RowanIntro *manager)
                 manager->bgConfig,
                 BG_LAYER_MAIN_1,
                 BG_OFFSET_UPDATE_SET_X,
-                0);
+                RowanIntro_CenterScrollX(manager));
         } else {
             Bg_ToggleLayer(BG_LAYER_MAIN_2, TRUE);
             Bg_SetOffset(
                 manager->bgConfig,
                 BG_LAYER_MAIN_2,
                 BG_OFFSET_UPDATE_SET_X,
-                0);
+                RowanIntro_CenterScrollX(manager));
         }
 
         StartScreenFade(
@@ -1598,6 +1920,11 @@ static BOOL RowanIntro_Run(RowanIntro *manager)
         manager->bgLayer1TilemapIndex = 1;
         manager->bgLayer2TilemapIndex = 0;
         RowanIntro_LoadTilemap(manager);
+        Bg_SetOffset(
+            manager->bgConfig,
+            BG_LAYER_MAIN_1,
+            BG_OFFSET_UPDATE_SET_X,
+            RowanIntro_CenterScrollX(manager));
         manager->state = RI_STATE_FADE_IN_ROWAN_AFTER_NAME;
         break;
     case RI_STATE_FADE_IN_ROWAN_AFTER_NAME:
@@ -1687,7 +2014,7 @@ static BOOL RowanIntro_Run(RowanIntro *manager)
             manager->bgConfig,
             BG_LAYER_MAIN_1,
             BG_OFFSET_UPDATE_SET_X,
-            0);
+            RowanIntro_CenterScrollX(manager));
         StartScreenFade(
             FADE_BOTH_SCREENS,
             FADE_TYPE_BRIGHTNESS_IN,
@@ -1733,6 +2060,11 @@ static BOOL RowanIntro_Run(RowanIntro *manager)
         manager->bgLayer1TilemapIndex = 1;
         manager->bgLayer2TilemapIndex = 0;
         RowanIntro_LoadTilemap(manager);
+        Bg_SetOffset(
+            manager->bgConfig,
+            BG_LAYER_MAIN_1,
+            BG_OFFSET_UPDATE_SET_X,
+            RowanIntro_CenterScrollX(manager));
         manager->state = RI_STATE_FADE_IN_ROWAN_AFTER_RIVAL;
         break;
     case RI_STATE_FADE_IN_ROWAN_AFTER_RIVAL:
@@ -1774,6 +2106,11 @@ static BOOL RowanIntro_Run(RowanIntro *manager)
             manager->bgLayer2TilemapIndex = 0;
             RowanIntro_LoadTilemap(manager);
         }
+        Bg_SetOffset(
+            manager->bgConfig,
+            BG_LAYER_MAIN_1,
+            BG_OFFSET_UPDATE_SET_X,
+            RowanIntro_CenterScrollX(manager));
 
         manager->state = RI_STATE_FADE_IN_AVATAR_END;
         break;
