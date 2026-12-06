@@ -1,0 +1,172 @@
+{
+    "base_stats": {
+        "hp": 38,
+        "attack": 35,
+        "defense": 40,
+        "speed": 35,
+        "special_attack": 27,
+        "special_defense": 25
+    },
+    "types": [
+        "TYPE_BUG",
+        "TYPE_BUG"
+    ],
+    "catch_rate": 255,
+    "base_exp_reward": 40,
+    "ev_yields": {
+        "hp": 0,
+        "attack": 0,
+        "defense": 1,
+        "speed": 0,
+        "special_attack": 0,
+        "special_defense": 0
+    },
+    "held_items": {
+        "common": "ITEM_NONE",
+        "rare": "ITEM_NONE"
+    },
+    "gender_ratio": "GENDER_RATIO_FEMALE_50",
+    "hatch_cycles": 15,
+    "base_friendship": 70,
+    "exp_rate": "EXP_RATE_MEDIUM_FAST",
+    "egg_groups": [
+        "EGG_GROUP_BUG",
+        "EGG_GROUP_BUG"
+    ],
+    "abilities": [
+        "ABILITY_SHIELD_DUST",
+        "ABILITY_COMPOUND_EYES"
+    ],
+    "safari_flee_rate": 0,
+    "body_color": "MON_COLOR_BLACK",
+    "flip_sprite": false,
+    "icon_palette": 1,
+    "learnset": {
+        "by_level": [
+            [
+                1,
+                "MOVE_TACKLE"
+            ],
+            [
+                1,
+                "MOVE_STRING_SHOT"
+            ],
+            [
+                6,
+                "MOVE_STUN_SPORE"
+            ],
+            [
+                15,
+                "MOVE_BUG_BITE"
+            ]
+        ],
+        "by_tm": [
+            "TM17",
+            "TM42",
+            "TM43",
+            "TM58",
+            "TM78",
+            "TM82",
+            "TM83"
+        ],
+        "by_tutor": [
+            "MOVE_SNORE"
+        ],
+        "egg_moves": [
+            "MOVE_POISON_POWDER",
+            "MOVE_STUN_SPORE",
+            "MOVE_FOLLOW_ME"
+        ]
+    },
+    "evolutions": [
+        [
+            "EVO_LEVEL",
+            9,
+            "SPECIES_SPEWPA"
+        ]
+    ],
+    "offspring": "SPECIES_SCATTERBUG",
+    "footprint": {
+        "has": true,
+        "size": "FOOTPRINT_SMALL",
+        "type": "FOOTPRINT_TYPE_CUTE"
+    },
+    "pokedex_data": {
+        "height_meters": 0.3,
+        "weight_kilograms": 2.5,
+        "body_shape": "SHAPE_INSECTOID",
+        "trainer_scale_f": 272,
+        "pokemon_scale_f": 482,
+        "trainer_scale_m": 256,
+        "pokemon_scale_m": 482,
+        "trainer_pos_f": 8,
+        "pokemon_pos_f": 27,
+        "trainer_pos_m": 9,
+        "pokemon_pos_m": 27,
+        "en": {
+            "name": "SCATTERBUG",
+            "category": "Scatterdust Pokémon",
+            "entry_text": [
+                "The powder that covers its body\n",
+                "regulates its temperature, so it\n",
+                "can live in any region or climate."
+            ]
+        },
+        "fr": {
+            "name": "LÉPIDONILLE",
+            "category": "Pokémon Exhalécaille",
+            "entry_text": [
+                "La poudre qui recouvre son corps\n",
+                "l'aide à réguler sa température. Il\n",
+                "peut s'adapter à tous les climats."
+            ]
+        },
+        "de": {
+            "name": "PURMEL",
+            "category": "Puderinsekt",
+            "entry_text": [
+                "Wird es von einem fliegenden\n",
+                "Pokémon angegriffen, verstreut es\n",
+                "schwarzen Puder. Der giftige Puder\n",
+                "löst bei Berührung Paralyse aus."
+            ]
+        },
+        "it": {
+            "name": "SCATTERBUG",
+            "category": "Pokémon Tirascaglie",
+            "entry_text": [
+                "Se assalito da Pokémon uccello, si\n",
+                "difende emettendo velenose scaglie\n",
+                "nere che paralizzano al minimo\n",
+                "contatto."
+            ]
+        },
+        "es": {
+            "name": "SCATTERBUG",
+            "category": "Pokémon Tiraescamas",
+            "entry_text": [
+                "Cuando recibe el ataque de un\n",
+                "Pokémon pájaro, expulsa unas\n",
+                "escamas negras que provocan\n",
+                "parálisis si se entra en contacto\n",
+                "con ellas."
+            ]
+        },
+        "jp": {
+            "name": "コフキムシ",
+            "category": "こなふきポケモン",
+            "entry_text": [
+                "とりポケモンに　おそわれると\n",
+                "くろい　こなを　まきちらす。\n",
+                "ふれると　マヒする　どくのこなだ。"
+            ]
+        }
+    },
+    "catching_show": {
+        "pal_park_land_area": "PAL_PARK_AREA_LAND_NORTH_WEST",
+        "pal_park_water_area": "PAL_PARK_AREA_WATER_NONE",
+        "catching_points": 30,
+        "rarity": 50,
+        "unused": 1028
+    }
+}

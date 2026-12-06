@@ -2996,6 +2996,10 @@ void BuildPokemonSpriteTemplate(PokemonSpriteTemplate *spriteTemplate, u16 speci
 
 u8 Pokemon_SanitizeFormId(u16 monSpecies, u8 monForm)
 {
+    if (MegaEvolution_GetFormData(monSpecies, monForm) != NULL) {
+        return monForm;
+    }
+
     switch (monSpecies) {
     case SPECIES_BURMY:
         if (monForm > BURMY_FORM_COUNT - 1) {

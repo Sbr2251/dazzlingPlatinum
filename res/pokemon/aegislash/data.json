@@ -1,0 +1,237 @@
+{
+    "base_stats": {
+        "hp": 60,
+        "attack": 50,
+        "defense": 150,
+        "speed": 60,
+        "special_attack": 50,
+        "special_defense": 150
+    },
+    "types": [
+        "TYPE_STEEL",
+        "TYPE_GHOST"
+    ],
+    "catch_rate": 45,
+    "base_exp_reward": 234,
+    "ev_yields": {
+        "hp": 0,
+        "attack": 0,
+        "defense": 2,
+        "speed": 0,
+        "special_attack": 0,
+        "special_defense": 1
+    },
+    "held_items": {
+        "common": "ITEM_NONE",
+        "rare": "ITEM_NONE"
+    },
+    "gender_ratio": "GENDER_RATIO_FEMALE_50",
+    "hatch_cycles": 20,
+    "base_friendship": 70,
+    "exp_rate": "EXP_RATE_MEDIUM_FAST",
+    "egg_groups": [
+        "EGG_GROUP_MINERAL",
+        "EGG_GROUP_MINERAL"
+    ],
+    "abilities": [
+        "ABILITY_BATTLE_ARMOR",
+        "ABILITY_NONE"
+    ],
+    "safari_flee_rate": 0,
+    "body_color": "MON_COLOR_BROWN",
+    "flip_sprite": false,
+    "icon_palette": 2,
+    "learnset": {
+        "by_level": [
+            [
+                1,
+                "MOVE_SWORDS_DANCE"
+            ],
+            [
+                1,
+                "MOVE_SLASH"
+            ],
+            [
+                1,
+                "MOVE_FURY_CUTTER"
+            ],
+            [
+                1,
+                "MOVE_PURSUIT"
+            ],
+            [
+                1,
+                "MOVE_AERIAL_ACE"
+            ],
+            [
+                1,
+                "MOVE_IRON_DEFENSE"
+            ],
+            [
+                1,
+                "MOVE_POWER_TRICK"
+            ],
+            [
+                1,
+                "MOVE_NIGHT_SLASH"
+            ],
+            [
+                1,
+                "MOVE_SHADOW_SNEAK"
+            ],
+            [
+                1,
+                "MOVE_IRON_HEAD"
+            ],
+            [
+                1,
+                "MOVE_HEAD_SMASH"
+            ],
+            [
+                1,
+                "MOVE_ROCK_POLISH"
+            ],
+            [
+                1,
+                "MOVE_BRICK_BREAK"
+            ],
+            [
+                1,
+                "MOVE_PROTECT"
+            ]
+        ],
+        "by_tm": [
+            "TM06",
+            "TM10",
+            "TM11",
+            "TM15",
+            "TM17",
+            "TM18",
+            "TM21",
+            "TM27",
+            "TM30",
+            "TM31",
+            "TM32",
+            "TM33",
+            "TM34",
+            "TM40",
+            "TM42",
+            "TM43",
+            "TM44",
+            "TM45",
+            "TM54",
+            "TM58",
+            "TM65",
+            "TM68",
+            "TM69",
+            "TM74",
+            "TM75",
+            "TM78",
+            "TM80",
+            "TM82",
+            "TM83",
+            "TM87",
+            "TM90",
+            "TM91",
+            "HM01",
+            "HM06"
+        ],
+        "by_tutor": [
+            "MOVE_FURY_CUTTER",
+            "MOVE_IRON_HEAD",
+            "MOVE_OMINOUS_WIND",
+            "MOVE_SNORE",
+            "MOVE_SPITE",
+            "MOVE_ZEN_HEADBUTT",
+            "MOVE_IRON_DEFENSE",
+            "MOVE_MAGNET_RISE"
+        ],
+        "egg_moves": []
+    },
+    "evolutions": [],
+    "offspring": "SPECIES_HONEDGE",
+    "footprint": {
+        "has": false,
+        "size": "FOOTPRINT_LARGE",
+        "type": "FOOTPRINT_TYPE_SILENT"
+    },
+    "pokedex_data": {
+        "height_meters": 1.7,
+        "weight_kilograms": 53.0,
+        "body_shape": "SHAPE_HEAD_BASE",
+        "trainer_scale_f": 272,
+        "pokemon_scale_f": 235,
+        "trainer_scale_m": 256,
+        "pokemon_scale_m": 235,
+        "trainer_pos_f": 8,
+        "pokemon_pos_f": 2,
+        "trainer_pos_m": 9,
+        "pokemon_pos_m": 2,
+        "en": {
+            "name": "AEGISLASH",
+            "category": "Royal Sword Pokémon",
+            "entry_text": [
+                "Generations of kings kept these\n",
+                "Pokémon, using their spectral\n",
+                "power to rule people."
+            ]
+        },
+        "fr": {
+            "name": "EXAGIDE",
+            "category": "Pokémon Noble Lame",
+            "entry_text": [
+                "Ils ont fait le bonheur de\n",
+                "générations de rois. Leurs pouvoirs\n",
+                "psychiques leur permettent de\n",
+                "contrôler hommes et Pokémon."
+            ]
+        },
+        "de": {
+            "name": "DURENGARD",
+            "category": "Königsklingen-Pokémon",
+            "entry_text": [
+                "Generationen von Königen hatten\n",
+                "dieses Pokémon an ihrer Seite. Mit\n",
+                "seiner mysteriösen Kraft kann es\n",
+                "Menschen und Pokémon\n",
+                "gleichermaßen kontrollieren."
+            ]
+        },
+        "it": {
+            "name": "AEGISLASH",
+            "category": "Pokémon Spadareale",
+            "entry_text": [
+                "Ha accompagnato generazioni di re.\n",
+                "È in grado di controllare e\n",
+                "manipolare esseri umani e Pokémon\n",
+                "col suo potere spettrale."
+            ]
+        },
+        "es": {
+            "name": "AEGISLASH",
+            "category": "Pokémon Espada Real",
+            "entry_text": [
+                "Han permanecido junto a estirpes\n",
+                "de reyes durante generaciones.\n",
+                "Mediante su poder espectral pueden\n",
+                "controlar a humanos y a Pokémon."
+            ]
+        },
+        "jp": {
+            "name": "ギルガルド",
+            "category": "おうけんポケモン",
+            "entry_text": [
+                "れきだいの　おうが　つれていた。\n",
+                "れいりょくで　ひとや　ポケモンの\n",
+                "こころを　あやつり　したがわせる。"
+            ]
+        }
+    },
+    "catching_show": {
+        "pal_park_land_area": "PAL_PARK_AREA_LAND_NORTH_EAST",
+        "pal_park_water_area": "PAL_PARK_AREA_WATER_NONE",
+        "catching_points": 80,
+        "rarity": 10,
+        "unused": 2827
+    }
+}

@@ -1,0 +1,249 @@
+{
+    "base_stats": {
+        "hp": 58,
+        "attack": 89,
+        "defense": 77,
+        "speed": 48,
+        "special_attack": 45,
+        "special_defense": 45
+    },
+    "types": [
+        "TYPE_ROCK",
+        "TYPE_DRAGON"
+    ],
+    "catch_rate": 45,
+    "base_exp_reward": 72,
+    "ev_yields": {
+        "hp": 0,
+        "attack": 1,
+        "defense": 0,
+        "speed": 0,
+        "special_attack": 0,
+        "special_defense": 0
+    },
+    "held_items": {
+        "common": "ITEM_NONE",
+        "rare": "ITEM_NONE"
+    },
+    "gender_ratio": "GENDER_RATIO_FEMALE_12_5",
+    "hatch_cycles": 30,
+    "base_friendship": 70,
+    "exp_rate": "EXP_RATE_MEDIUM_FAST",
+    "egg_groups": [
+        "EGG_GROUP_MONSTER",
+        "EGG_GROUP_DRAGON"
+    ],
+    "abilities": [
+        "ABILITY_HYPER_CUTTER",
+        "ABILITY_STURDY"
+    ],
+    "safari_flee_rate": 0,
+    "body_color": "MON_COLOR_BROWN",
+    "flip_sprite": false,
+    "icon_palette": 2,
+    "learnset": {
+        "by_level": [
+            [
+                1,
+                "MOVE_TACKLE"
+            ],
+            [
+                1,
+                "MOVE_TAIL_WHIP"
+            ],
+            [
+                6,
+                "MOVE_ROAR"
+            ],
+            [
+                10,
+                "MOVE_STOMP"
+            ],
+            [
+                12,
+                "MOVE_BIDE"
+            ],
+            [
+                15,
+                "MOVE_STEALTH_ROCK"
+            ],
+            [
+                17,
+                "MOVE_BITE"
+            ],
+            [
+                20,
+                "MOVE_CHARM"
+            ],
+            [
+                26,
+                "MOVE_ANCIENT_POWER"
+            ],
+            [
+                30,
+                "MOVE_DRAGON_CLAW"
+            ],
+            [
+                34,
+                "MOVE_CRUNCH"
+            ],
+            [
+                40,
+                "MOVE_THRASH"
+            ],
+            [
+                44,
+                "MOVE_EARTHQUAKE"
+            ],
+            [
+                49,
+                "MOVE_HORN_DRILL"
+            ]
+        ],
+        "by_tm": [
+            "TM02",
+            "TM05",
+            "TM06",
+            "TM10",
+            "TM11",
+            "TM17",
+            "TM21",
+            "TM23",
+            "TM26",
+            "TM27",
+            "TM28",
+            "TM31",
+            "TM32",
+            "TM37",
+            "TM39",
+            "TM40",
+            "TM42",
+            "TM43",
+            "TM44",
+            "TM45",
+            "TM58",
+            "TM59",
+            "TM69",
+            "TM71",
+            "TM76",
+            "TM78",
+            "TM79",
+            "TM80",
+            "TM82",
+            "TM83",
+            "TM87",
+            "TM90",
+            "HM04",
+            "HM06"
+        ],
+        "by_tutor": [
+            "MOVE_SUPERPOWER",
+            "MOVE_IRON_HEAD",
+            "MOVE_SNORE",
+            "MOVE_OUTRAGE",
+            "MOVE_ANCIENT_POWER",
+            "MOVE_ZEN_HEADBUTT",
+            "MOVE_EARTH_POWER",
+            "MOVE_IRON_DEFENSE"
+        ],
+        "egg_moves": [
+            "MOVE_CURSE",
+            "MOVE_POISON_FANG",
+            "MOVE_DRAGON_DANCE",
+            "MOVE_ROCK_POLISH",
+            "MOVE_THUNDER_FANG",
+            "MOVE_ICE_FANG",
+            "MOVE_FIRE_FANG"
+        ]
+    },
+    "evolutions": [
+        [
+            "EVO_LEVEL",
+            39,
+            "SPECIES_TYRANTRUM"
+        ]
+    ],
+    "offspring": "SPECIES_TYRUNT",
+    "footprint": {
+        "has": true,
+        "size": "FOOTPRINT_MEDIUM",
+        "type": "FOOTPRINT_TYPE_TOUGH"
+    },
+    "pokedex_data": {
+        "height_meters": 0.8,
+        "weight_kilograms": 26.0,
+        "body_shape": "SHAPE_BIPEDAL_TAILED",
+        "trainer_scale_f": 272,
+        "pokemon_scale_f": 314,
+        "trainer_scale_m": 256,
+        "pokemon_scale_m": 314,
+        "trainer_pos_f": 8,
+        "pokemon_pos_f": 18,
+        "trainer_pos_m": 9,
+        "pokemon_pos_m": 18,
+        "en": {
+            "name": "TYRUNT",
+            "category": "Royal Heir Pokémon",
+            "entry_text": [
+                "Restored from a fossil, this\n",
+                "Pokémon throws a wild tantrum\n",
+                "whenever it dislikes something."
+            ]
+        },
+        "fr": {
+            "name": "PTYRANIDUR",
+            "category": "Pokémon Prince",
+            "entry_text": [
+                "Ramené à la vie à partir d'un\n",
+                "fossile, ce Pokémon très capricieux\n",
+                "devient violent à la moindre\n",
+                "contrariété."
+            ]
+        },
+        "de": {
+            "name": "BALGORAS",
+            "category": "Kronprinz-Pokémon",
+            "entry_text": [
+                "Dieses Pokémon wurde aus einem\n",
+                "Fossil neu belebt. Missfällt ihm\n",
+                "etwas, rastet es vollkommen aus."
+            ]
+        },
+        "it": {
+            "name": "TYRUNT",
+            "category": "Pokémon Principino",
+            "entry_text": [
+                "Pokémon risvegliatosi da un fossile.\n",
+                "Se viene disturbato, si infuria e\n",
+                "provoca disastri."
+            ]
+        },
+        "es": {
+            "name": "TYRUNT",
+            "category": "Pokémon Heredero",
+            "entry_text": [
+                "Pokémon recreado a partir de\n",
+                "fósiles. Cuando sucede algo que no\n",
+                "es de su agrado, se enfurece y se\n",
+                "vuelve violento."
+            ]
+        },
+        "jp": {
+            "name": "チゴラス",
+            "category": "ようくんポケモン",
+            "entry_text": [
+                "かせきから　ふっかつした\n",
+                "ポケモン。　きにいらない　ことが\n",
+                "あると　かんしゃくを　おこして\n",
+                "おおあばれ。"
+            ]
+        }
+    },
+    "catching_show": {
+        "pal_park_land_area": "PAL_PARK_AREA_LAND_NORTH_EAST",
+        "pal_park_water_area": "PAL_PARK_AREA_WATER_NONE",
+        "catching_points": 70,
+        "rarity": 20,
+        "unused": 3595
+    }
+}

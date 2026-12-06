@@ -8,3 +8,10 @@ pokegra_files += files('female_front.png')
 pokegra_files += files('male_front.png')
 
 pokefoot_files += files('footprint.png')
+
+otherpoke_index += {
+    '488': files('forms/mega/back.png'),
+    '489': files('forms/mega/front.png'),
+    '490': files('forms/mega/normal.pal'),
+    '491': files('forms/mega/shiny.pal'),
+}

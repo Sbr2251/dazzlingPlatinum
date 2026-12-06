@@ -1,0 +1,254 @@
+{
+    "base_stats": {
+        "hp": 41,
+        "attack": 56,
+        "defense": 40,
+        "speed": 71,
+        "special_attack": 62,
+        "special_defense": 44
+    },
+    "types": [
+        "TYPE_WATER",
+        "TYPE_WATER"
+    ],
+    "catch_rate": 45,
+    "base_exp_reward": 63,
+    "ev_yields": {
+        "hp": 0,
+        "attack": 0,
+        "defense": 0,
+        "speed": 1,
+        "special_attack": 0,
+        "special_defense": 0
+    },
+    "held_items": {
+        "common": "ITEM_NONE",
+        "rare": "ITEM_NONE"
+    },
+    "gender_ratio": "GENDER_RATIO_FEMALE_12_5",
+    "hatch_cycles": 20,
+    "base_friendship": 70,
+    "exp_rate": "EXP_RATE_MEDIUM_SLOW",
+    "egg_groups": [
+        "EGG_GROUP_WATER_1",
+        "EGG_GROUP_WATER_1"
+    ],
+    "abilities": [
+        "ABILITY_TORRENT",
+        "ABILITY_NONE"
+    ],
+    "safari_flee_rate": 0,
+    "body_color": "MON_COLOR_BLUE",
+    "flip_sprite": false,
+    "icon_palette": 0,
+    "learnset": {
+        "by_level": [
+            [
+                1,
+                "MOVE_POUND"
+            ],
+            [
+                1,
+                "MOVE_GROWL"
+            ],
+            [
+                5,
+                "MOVE_BUBBLE"
+            ],
+            [
+                8,
+                "MOVE_QUICK_ATTACK"
+            ],
+            [
+                10,
+                "MOVE_LICK"
+            ],
+            [
+                14,
+                "MOVE_WATER_PULSE"
+            ],
+            [
+                18,
+                "MOVE_SMOKE_SCREEN"
+            ],
+            [
+                21,
+                "MOVE_UPROAR"
+            ],
+            [
+                25,
+                "MOVE_FLING"
+            ],
+            [
+                29,
+                "MOVE_ROCK_THROW"
+            ],
+            [
+                35,
+                "MOVE_SUBSTITUTE"
+            ],
+            [
+                39,
+                "MOVE_BOUNCE"
+            ],
+            [
+                43,
+                "MOVE_DOUBLE_TEAM"
+            ],
+            [
+                48,
+                "MOVE_HYDRO_PUMP"
+            ]
+        ],
+        "by_tm": [
+            "TM03",
+            "TM06",
+            "TM10",
+            "TM12",
+            "TM13",
+            "TM14",
+            "TM17",
+            "TM18",
+            "TM21",
+            "TM27",
+            "TM28",
+            "TM32",
+            "TM39",
+            "TM40",
+            "TM42",
+            "TM43",
+            "TM44",
+            "TM45",
+            "TM46",
+            "TM49",
+            "TM54",
+            "TM56",
+            "TM58",
+            "TM78",
+            "TM80",
+            "TM82",
+            "TM83",
+            "TM86",
+            "TM87",
+            "TM89",
+            "TM90",
+            "HM01",
+            "HM03",
+            "HM04",
+            "HM06",
+            "HM07"
+        ],
+        "by_tutor": [
+            "MOVE_DIVE",
+            "MOVE_MUD_SLAP",
+            "MOVE_ICY_WIND",
+            "MOVE_SNORE",
+            "MOVE_SPITE",
+            "MOVE_HELPING_HAND",
+            "MOVE_BOUNCE",
+            "MOVE_SWIFT",
+            "MOVE_UPROAR"
+        ],
+        "egg_moves": [
+            "MOVE_MIND_READER",
+            "MOVE_CAMOUFLAGE",
+            "MOVE_MUD_SPORT",
+            "MOVE_WATER_SPORT",
+            "MOVE_TOXIC_SPIKES"
+        ]
+    },
+    "evolutions": [
+        [
+            "EVO_LEVEL",
+            16,
+            "SPECIES_FROGADIER"
+        ]
+    ],
+    "offspring": "SPECIES_FROAKIE",
+    "footprint": {
+        "has": true,
+        "size": "FOOTPRINT_MEDIUM",
+        "type": "FOOTPRINT_TYPE_CUTE"
+    },
+    "pokedex_data": {
+        "height_meters": 0.3,
+        "weight_kilograms": 7.0,
+        "body_shape": "SHAPE_QUADRUPED",
+        "trainer_scale_f": 272,
+        "pokemon_scale_f": 482,
+        "trainer_scale_m": 256,
+        "pokemon_scale_m": 482,
+        "trainer_pos_f": 8,
+        "pokemon_pos_f": 27,
+        "trainer_pos_m": 9,
+        "pokemon_pos_m": 27,
+        "en": {
+            "name": "FROAKIE",
+            "category": "Bubble Frog Pokémon",
+            "entry_text": [
+                "It secretes flexible bubbles from\n",
+                "its chest and back to reduce the\n",
+                "damage of attacks."
+            ]
+        },
+        "fr": {
+            "name": "GRENOUSSE",
+            "category": "Pokémon Crapobulle",
+            "entry_text": [
+                "Sa poitrine et son dos sécrètent\n",
+                "une mousse qui lui permet de subir\n",
+                "moins de dégâts en amortissant le\n",
+                "choc des attaques."
+            ]
+        },
+        "de": {
+            "name": "FROXY",
+            "category": "Blubbfrosch",
+            "entry_text": [
+                "Es stößt aus Brust und Rücken\n",
+                "elastische Blasen aus, mit denen es\n",
+                "gegnerische Angriffe abfängt und\n",
+                "so den erlittenen Schaden\n",
+                "verringert."
+            ]
+        },
+        "it": {
+            "name": "FROAKIE",
+            "category": "Pokémon Schiumorana",
+            "entry_text": [
+                "Dal petto e dalla schiena secerne\n",
+                "una schiuma che gli permette di\n",
+                "attutire i danni causati dagli\n",
+                "attacchi nemici."
+            ]
+        },
+        "es": {
+            "name": "FROAKIE",
+            "category": "Pokémon Burburrana",
+            "entry_text": [
+                "Secreta burbujas tanto por la\n",
+                "espalda como por el pecho. Gracias\n",
+                "a la elasticidad de estas, puede\n",
+                "parar ataques y reducir el daño\n",
+                "recibido."
+            ]
+        },
+        "jp": {
+            "name": "ケロマツ",
+            "category": "あわがえるポケモン",
+            "entry_text": [
+                "むねと　せなかから　あわを　だす。\n",
+                "だんりょくのある　あわで\n",
+                "こうげきを　うけとめて　ダメ－ジを\n",
+                "へらす。"
+            ]
+        }
+    },
+    "catching_show": {
+        "pal_park_land_area": "PAL_PARK_AREA_LAND_NONE",
+        "pal_park_water_area": "PAL_PARK_AREA_WATER_NORTH_EAST",
+        "catching_points": 50,
+        "rarity": 30,
+        "unused": 771
+    }
+}

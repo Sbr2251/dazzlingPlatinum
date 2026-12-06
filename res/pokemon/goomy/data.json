@@ -1,0 +1,224 @@
+{
+    "base_stats": {
+        "hp": 45,
+        "attack": 50,
+        "defense": 35,
+        "speed": 40,
+        "special_attack": 55,
+        "special_defense": 75
+    },
+    "types": [
+        "TYPE_DRAGON",
+        "TYPE_DRAGON"
+    ],
+    "catch_rate": 45,
+    "base_exp_reward": 60,
+    "ev_yields": {
+        "hp": 0,
+        "attack": 0,
+        "defense": 0,
+        "speed": 0,
+        "special_attack": 0,
+        "special_defense": 1
+    },
+    "held_items": {
+        "common": "ITEM_NONE",
+        "rare": "ITEM_NONE"
+    },
+    "gender_ratio": "GENDER_RATIO_FEMALE_50",
+    "hatch_cycles": 40,
+    "base_friendship": 35,
+    "exp_rate": "EXP_RATE_SLOW",
+    "egg_groups": [
+        "EGG_GROUP_DRAGON",
+        "EGG_GROUP_DRAGON"
+    ],
+    "abilities": [
+        "ABILITY_CHLOROPHYLL",
+        "ABILITY_HYDRATION"
+    ],
+    "safari_flee_rate": 0,
+    "body_color": "MON_COLOR_PURPLE",
+    "flip_sprite": false,
+    "icon_palette": 2,
+    "learnset": {
+        "by_level": [
+            [
+                1,
+                "MOVE_TACKLE"
+            ],
+            [
+                1,
+                "MOVE_BUBBLE"
+            ],
+            [
+                5,
+                "MOVE_ABSORB"
+            ],
+            [
+                9,
+                "MOVE_PROTECT"
+            ],
+            [
+                13,
+                "MOVE_BIDE"
+            ],
+            [
+                18,
+                "MOVE_DRAGON_BREATH"
+            ],
+            [
+                25,
+                "MOVE_RAIN_DANCE"
+            ],
+            [
+                28,
+                "MOVE_FLAIL"
+            ],
+            [
+                32,
+                "MOVE_BODY_SLAM"
+            ],
+            [
+                38,
+                "MOVE_MUDDY_WATER"
+            ],
+            [
+                42,
+                "MOVE_DRAGON_PULSE"
+            ]
+        ],
+        "by_tm": [
+            "TM03",
+            "TM06",
+            "TM10",
+            "TM11",
+            "TM17",
+            "TM18",
+            "TM21",
+            "TM23",
+            "TM24",
+            "TM27",
+            "TM32",
+            "TM34",
+            "TM36",
+            "TM42",
+            "TM43",
+            "TM44",
+            "TM45",
+            "TM58",
+            "TM59",
+            "TM78",
+            "TM80",
+            "TM82",
+            "TM83",
+            "TM87",
+            "TM90",
+            "HM03"
+        ],
+        "by_tutor": [
+            "MOVE_SNORE",
+            "MOVE_OUTRAGE"
+        ],
+        "egg_moves": [
+            "MOVE_COUNTER",
+            "MOVE_ACID_ARMOR",
+            "MOVE_CURSE",
+            "MOVE_ENDURE",
+            "MOVE_IRON_TAIL",
+            "MOVE_POISON_TAIL"
+        ]
+    },
+    "evolutions": [
+        [
+            "EVO_LEVEL",
+            40,
+            "SPECIES_SLIGGOO"
+        ]
+    ],
+    "offspring": "SPECIES_GOOMY",
+    "footprint": {
+        "has": false,
+        "size": "FOOTPRINT_SMALL",
+        "type": "FOOTPRINT_TYPE_CUTE"
+    },
+    "pokedex_data": {
+        "height_meters": 0.3,
+        "weight_kilograms": 2.8,
+        "body_shape": "SHAPE_SERPENTINE",
+        "trainer_scale_f": 272,
+        "pokemon_scale_f": 482,
+        "trainer_scale_m": 256,
+        "pokemon_scale_m": 482,
+        "trainer_pos_f": 8,
+        "pokemon_pos_f": 27,
+        "trainer_pos_m": 9,
+        "pokemon_pos_m": 27,
+        "en": {
+            "name": "GOOMY",
+            "category": "Soft Tissue Pokémon",
+            "entry_text": [
+                "The weakest Dragon-type Pokémon,\n",
+                "it lives in damp, shady places, so\n",
+                "its body doesn't dry out."
+            ]
+        },
+        "fr": {
+            "name": "MUCUSCULE",
+            "category": "Pokémon Mollusque",
+            "entry_text": [
+                "Son corps est recouvert d'une\n",
+                "membrane gluante, aussi les coups\n",
+                "des ennemis glissent sur lui sans lui\n",
+                "faire le moindre mal."
+            ]
+        },
+        "de": {
+            "name": "VISCORA",
+            "category": "Schneckedei-Pokémon",
+            "entry_text": [
+                "Dieses schwächste aller\n",
+                "Drachen-Pokémon lebt an feuchten\n",
+                "und schattigen Plätzen, um seinen\n",
+                "glitschigen Körper vor dem\n",
+                "Austrocknen zu bewahren."
+            ]
+        },
+        "it": {
+            "name": "GOOMY",
+            "category": "Pokémon Mollusco",
+            "entry_text": [
+                "Il suo corpo è coperto da una\n",
+                "membrana viscida che fa scivolare e\n",
+                "devia i colpi dei nemici."
+            ]
+        },
+        "es": {
+            "name": "GOOMY",
+            "category": "Pokémon Molusco",
+            "entry_text": [
+                "Es el Pokémon de tipo Dragón más\n",
+                "débil. Habita en zonas oscuras y\n",
+                "húmedas para evitar que su viscoso\n",
+                "cuerpo se seque."
+            ]
+        },
+        "jp": {
+            "name": "ヌメラ",
+            "category": "なんたいポケモン",
+            "entry_text": [
+                "いちばん　よわい\n",
+                "ドラゴンポケモン。　ヌメヌメの\n",
+                "からだが　かわかないよう\n",
+                "ジメジメした　ひかげで　くらす。"
+            ]
+        }
+    },
+    "catching_show": {
+        "pal_park_land_area": "PAL_PARK_AREA_LAND_NONE",
+        "pal_park_water_area": "PAL_PARK_AREA_WATER_SOUTH_EAST",
+        "catching_points": 50,
+        "rarity": 30,
+        "unused": 771
+    }
+}

@@ -1,0 +1,276 @@
+{
+    "base_stats": {
+        "hp": 95,
+        "attack": 124,
+        "defense": 78,
+        "speed": 58,
+        "special_attack": 69,
+        "special_defense": 71
+    },
+    "types": [
+        "TYPE_FIGHTING",
+        "TYPE_DARK"
+    ],
+    "catch_rate": 65,
+    "base_exp_reward": 173,
+    "ev_yields": {
+        "hp": 0,
+        "attack": 2,
+        "defense": 0,
+        "speed": 0,
+        "special_attack": 0,
+        "special_defense": 0
+    },
+    "held_items": {
+        "common": "ITEM_NONE",
+        "rare": "ITEM_MENTAL_HERB"
+    },
+    "gender_ratio": "GENDER_RATIO_FEMALE_50",
+    "hatch_cycles": 25,
+    "base_friendship": 70,
+    "exp_rate": "EXP_RATE_MEDIUM_FAST",
+    "egg_groups": [
+        "EGG_GROUP_FIELD",
+        "EGG_GROUP_HUMAN_LIKE"
+    ],
+    "abilities": [
+        "ABILITY_IRON_FIST",
+        "ABILITY_MOLD_BREAKER"
+    ],
+    "safari_flee_rate": 0,
+    "body_color": "MON_COLOR_WHITE",
+    "flip_sprite": false,
+    "icon_palette": 1,
+    "learnset": {
+        "by_level": [
+            [
+                1,
+                "MOVE_TACKLE"
+            ],
+            [
+                1,
+                "MOVE_LEER"
+            ],
+            [
+                1,
+                "MOVE_HAMMER_ARM"
+            ],
+            [
+                1,
+                "MOVE_WORRY_SEED"
+            ],
+            [
+                7,
+                "MOVE_ARM_THRUST"
+            ],
+            [
+                10,
+                "MOVE_HOWL"
+            ],
+            [
+                12,
+                "MOVE_KARATE_CHOP"
+            ],
+            [
+                15,
+                "MOVE_COMET_PUNCH"
+            ],
+            [
+                20,
+                "MOVE_SLASH"
+            ],
+            [
+                25,
+                "MOVE_VITAL_THROW"
+            ],
+            [
+                35,
+                "MOVE_BODY_SLAM"
+            ],
+            [
+                42,
+                "MOVE_CRUNCH"
+            ],
+            [
+                48,
+                "MOVE_MEMENTO"
+            ],
+            [
+                52,
+                "MOVE_SKY_UPPERCUT"
+            ],
+            [
+                57,
+                "MOVE_HAMMER_ARM"
+            ],
+            [
+                65,
+                "MOVE_TAUNT"
+            ],
+            [
+                70,
+                "MOVE_LOW_KICK"
+            ]
+        ],
+        "by_tm": [
+            "TM01",
+            "TM02",
+            "TM05",
+            "TM06",
+            "TM08",
+            "TM10",
+            "TM11",
+            "TM12",
+            "TM15",
+            "TM17",
+            "TM18",
+            "TM19",
+            "TM21",
+            "TM26",
+            "TM27",
+            "TM28",
+            "TM31",
+            "TM32",
+            "TM36",
+            "TM39",
+            "TM40",
+            "TM41",
+            "TM42",
+            "TM43",
+            "TM44",
+            "TM45",
+            "TM46",
+            "TM49",
+            "TM52",
+            "TM54",
+            "TM56",
+            "TM58",
+            "TM60",
+            "TM63",
+            "TM65",
+            "TM66",
+            "TM68",
+            "TM71",
+            "TM75",
+            "TM78",
+            "TM79",
+            "TM80",
+            "TM81",
+            "TM82",
+            "TM83",
+            "TM84",
+            "TM86",
+            "TM87",
+            "TM90",
+            "HM01",
+            "HM03",
+            "HM04",
+            "HM06"
+        ],
+        "by_tutor": [
+            "MOVE_THUNDER_PUNCH",
+            "MOVE_FIRE_PUNCH",
+            "MOVE_SUPERPOWER",
+            "MOVE_ICE_PUNCH",
+            "MOVE_IRON_HEAD",
+            "MOVE_SNORE",
+            "MOVE_SPITE",
+            "MOVE_HELPING_HAND",
+            "MOVE_ENDEAVOR",
+            "MOVE_OUTRAGE",
+            "MOVE_ZEN_HEADBUTT",
+            "MOVE_GUNK_SHOT",
+            "MOVE_KNOCK_OFF",
+            "MOVE_UPROAR"
+        ],
+        "egg_moves": []
+    },
+    "evolutions": [],
+    "offspring": "SPECIES_PANCHAM",
+    "footprint": {
+        "has": true,
+        "size": "FOOTPRINT_MEDIUM",
+        "type": "FOOTPRINT_TYPE_TOUGH"
+    },
+    "pokedex_data": {
+        "height_meters": 2.1,
+        "weight_kilograms": 136.0,
+        "body_shape": "SHAPE_BIPEDAL_TAILLESS",
+        "trainer_scale_f": 272,
+        "pokemon_scale_f": 256,
+        "trainer_scale_m": 256,
+        "pokemon_scale_m": 256,
+        "trainer_pos_f": 8,
+        "pokemon_pos_f": 1,
+        "trainer_pos_m": 9,
+        "pokemon_pos_m": 1,
+        "en": {
+            "name": "PANGORO",
+            "category": "Daunting Pokémon",
+            "entry_text": [
+                "Though fierce, it won't tolerate\n",
+                "bullying. It uses the leaf in its\n",
+                "mouth to sense foes."
+            ]
+        },
+        "fr": {
+            "name": "PANDARBARE",
+            "category": "Pokémon Patibulaire",
+            "entry_text": [
+                "D'un tempérament fougueux, il ne\n",
+                "supporte pas que l'on s'en prenne\n",
+                "aux faibles. Sa feuille lui permet de\n",
+                "deviner les actions de l'ennemi."
+            ]
+        },
+        "de": {
+            "name": "PANDAGRO",
+            "category": "Gaunerblick-Pokémon",
+            "entry_text": [
+                "Es ist sehr grob und streitlustig,\n",
+                "lässt es aber nicht zu, dass\n",
+                "Schwächere gemobbt werden. Mit\n",
+                "seinem Blatt erspürt es die\n",
+                "Bewegungen des Gegners."
+            ]
+        },
+        "it": {
+            "name": "PANGORO",
+            "category": "Pokémon Occhiotruce",
+            "entry_text": [
+                "Ha un carattere focoso e\n",
+                "attaccabrighe, ma non sopporta chi\n",
+                "maltratta i più deboli. Usa la foglia\n",
+                "che tiene in bocca per prevedere i\n",
+                "movimenti dei nemici."
+            ]
+        },
+        "es": {
+            "name": "PANGORO",
+            "category": "Pokémon Rostro Fiero",
+            "entry_text": [
+                "Es muy temperamental, pero no\n",
+                "permite que nadie se meta con los\n",
+                "débiles. Mediante su hoja, predice\n",
+                "los movimientos del enemigo."
+            ]
+        },
+        "jp": {
+            "name": "ゴロンダ",
+            "category": "こわもてポケモン",
+            "entry_text": [
+                "きしょうが　あらく\n",
+                "けんかっぱやいが\n",
+                "よわいものいじめは　ゆるさない。\n",
+                "はっぱで　てきの　うごきを　よむ。"
+            ]
+        }
+    },
+    "catching_show": {
+        "pal_park_land_area": "PAL_PARK_AREA_LAND_NORTH_WEST",
+        "pal_park_water_area": "PAL_PARK_AREA_WATER_NONE",
+        "catching_points": 70,
+        "rarity": 20,
+        "unused": 1285
+    }
+}

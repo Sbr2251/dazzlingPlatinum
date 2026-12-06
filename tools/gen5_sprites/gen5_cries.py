@@ -33,6 +33,7 @@ EXPANSION = "https://raw.githubusercontent.com/rh-hideout/pokeemerald-expansion/
 ARM7_CLOCK = 16756991
 BANK_TEXT = "0, Single, 0, 0, 60, 127, 127, 127, 127, 64\r\nUnused, 0, 0\r\n"  # CRLF, as .gitattributes checks res/**/*.txt out
 SUBSTITUTE_CRIES = {}  # species -> existing WAVE_ARC_* directory, when no B/W cry is available
+CRY_FILE_ALIASES = {"zygarde": "zygarde_50", "hoopa": "hoopa_confined"}
 # Species added before this tool, whose wave archives already sit at their species ID. Their
 # swavs held clipped square-wave noise (every sample at -128 or 127), so they get the B/W cry too.
 EXISTING_CRIES = {"deino": "WAVE_ARC_PV494", "zweilous": "WAVE_ARC_PV495", "hydreigon": "WAVE_ARC_PV496"}
@@ -57,7 +58,8 @@ def fetch_cry(name):
     path = os.path.join(CACHE, name, "cry.wav")
     if not os.path.exists(path):
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        url = f"{EXPANSION}/sound/direct_sound_samples/cries/{name}.wav"
+        fname = CRY_FILE_ALIASES.get(name, name)
+        url = f"{EXPANSION}/sound/direct_sound_samples/cries/{fname}.wav"
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=60) as r:
                 data = r.read()

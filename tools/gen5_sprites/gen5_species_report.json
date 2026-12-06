@@ -5,7 +5,8 @@
    "why": "Double Battle ally support",
    "where": [
     "patrat Lv23",
-    "watchog Lv25"
+    "watchog Lv25",
+    "swirlix egg"
    ]
   },
   "MOVE_WORK_UP": {
@@ -15,7 +16,12 @@
     "patrat Lv26",
     "lillipup Lv19",
     "herdier Lv20",
-    "stoutland Lv20"
+    "stoutland Lv20",
+    "litleo Lv8",
+    "pyroar Lv8",
+    "pancham Lv10",
+    "pangoro Lv10",
+    "furfrou egg"
    ]
   },
   "MOVE_RETALIATE": {
@@ -24,7 +30,10 @@
    "where": [
     "lillipup Lv29",
     "herdier Lv33",
-    "stoutland Lv36"
+    "stoutland Lv36",
+    "furfrou Lv33",
+    "honedge Lv26",
+    "doublade Lv26"
    ]
   },
   "MOVE_HONE_CLAWS": {
@@ -34,21 +43,28 @@
     "purrloin Lv24",
     "liepard Lv26",
     "drilbur Lv22",
-    "excadrill Lv22"
+    "excadrill Lv22",
+    "binacle Lv32",
+    "barbaracle Lv32",
+    "hawlucha Lv1"
    ]
   },
   "MOVE_FOUL_PLAY": {
    "to": null,
    "why": "no equivalent; Faint Attack is already an egg move",
    "where": [
-    "purrloin egg"
+    "purrloin egg",
+    "pancham egg"
    ]
   },
   "MOVE_BESTOW": {
    "to": null,
    "why": "no item-giving move in Gen 4",
    "where": [
-    "pidove egg"
+    "pidove egg",
+    "froakie egg",
+    "phantump egg",
+    "pumpkaboo egg"
    ]
   },
   "MOVE_AUTOTOMIZE": {
@@ -58,7 +74,10 @@
     "roggenrola egg",
     "klink Lv31",
     "klang Lv31",
-    "klinklang Lv31"
+    "klinklang Lv31",
+    "honedge Lv18",
+    "doublade Lv18",
+    "aegislash Lv1"
    ]
   },
   "MOVE_SMACK_DOWN": {
@@ -67,7 +86,13 @@
    "where": [
     "roggenrola Lv23",
     "boldore Lv23",
-    "gigalith Lv23"
+    "gigalith Lv23",
+    "froakie Lv29",
+    "frogadier Lv33",
+    "clauncher Lv39",
+    "clawitzer Lv42",
+    "carbink Lv12",
+    "diancie Lv12"
    ]
   },
   "MOVE_HEAVY_SLAM": {
@@ -89,7 +114,8 @@
    "to": null,
    "why": "Detect is already an egg move",
    "where": [
-    "timburr egg"
+    "timburr egg",
+    "honedge egg"
    ]
   },
   "MOVE_CHIP_AWAY": {
@@ -106,14 +132,22 @@
    "why": "special Bug move with a stat effect",
    "where": [
     "sewaddle Lv22",
-    "leavanny Lv22"
+    "leavanny Lv22",
+    "vivillon Lv12"
    ]
   },
   "MOVE_ENTRAINMENT": {
    "to": "MOVE_WORRY_SEED",
    "why": "replaces the target's ability (and is Grass)",
    "where": [
-    "leavanny Lv43"
+    "leavanny Lv43",
+    "litleo egg",
+    "pancham Lv42",
+    "pangoro Lv1",
+    "pangoro Lv45",
+    "clauncher egg",
+    "hawlucha egg",
+    "dedenne Lv39"
    ]
   },
   "MOVE_SYNCHRONOISE": {
@@ -144,14 +178,22 @@
    "to": "MOVE_BARRIER",
    "why": "Defense boost (+3 -> +2)",
    "where": [
-    "cottonee Lv37"
+    "cottonee Lv37",
+    "furfrou Lv48",
+    "swirlix Lv41",
+    "slurpuff Lv41"
    ]
   },
   "MOVE_HURRICANE": {
    "to": "MOVE_AIR_SLASH",
    "why": "special Flying attack (120/70% acc -> 75/95%)",
    "where": [
-    "whimsicott Lv46"
+    "whimsicott Lv46",
+    "vivillon Lv50",
+    "noibat Lv58",
+    "noivern Lv1",
+    "noivern Lv62",
+    "yveltal Lv1"
    ]
   },
   "MOVE_FOUL_PLAY (level-up)": {
@@ -160,7 +202,11 @@
    "where": [
     "sandile Lv37",
     "krokorok Lv40",
-    "krookodile Lv42"
+    "krookodile Lv42",
+    "inkay Lv8",
+    "malamar Lv8",
+    "klefki Lv27",
+    "yveltal Lv51"
    ]
   },
   "MOVE_GUARD_SPLIT": {
@@ -170,7 +216,10 @@
     "yamask Lv33",
     "cofagrigus Lv33",
     "elgyem Lv50",
-    "beheeyem Lv56"
+    "beheeyem Lv56",
+    "carbink Lv27",
+    "diancie Lv27",
+    "hoopa Lv35"
    ]
   },
   "MOVE_POWER_SPLIT": {
@@ -180,7 +229,9 @@
     "yamask Lv33",
     "cofagrigus Lv33",
     "elgyem Lv50",
-    "beheeyem Lv58"
+    "beheeyem Lv58",
+    "inkay egg",
+    "hoopa Lv29"
    ]
   },
   "MOVE_HEX": {
@@ -221,7 +272,8 @@
    "why": "the five-turn Psychic room, priority -7",
    "where": [
     "elgyem Lv56",
-    "beheeyem Lv68"
+    "beheeyem Lv68",
+    "hoopa Lv50"
    ]
   },
   "MOVE_SIMPLE_BEAM": {
@@ -229,7 +281,8 @@
    "why": "replaces the target's ability (as Entrainment)",
    "where": [
     "elgyem Lv29",
-    "beheeyem Lv29"
+    "beheeyem Lv29",
+    "inkay egg"
    ]
   },
   "MOVE_FLAME_BURST": {
@@ -255,6 +308,544 @@
     "litwick Lv38",
     "lampent Lv38"
    ]
+  },
+  "MOVE_QUICK_GUARD": {
+   "to": "MOVE_DETECT",
+   "why": "priority protective move",
+   "where": [
+    "chespin egg",
+    "fletchling egg",
+    "pancham egg",
+    "meowstic Lv1",
+    "meowstic Lv53",
+    "hawlucha egg"
+   ]
+  },
+  "MOVE_SPIKY_SHIELD": {
+   "to": "MOVE_PROTECT",
+   "why": "signature protective shield",
+   "where": [
+    "chesnaught Lv36",
+    "chesnaught Lv75"
+   ]
+  },
+  "MOVE_PSYSHOCK": {
+   "to": "MOVE_PSYCHIC",
+   "why": "Psychic special attack (80 -> 90)",
+   "where": [
+    "fennekin Lv31",
+    "braixen Lv34",
+    "delphox Lv34",
+    "espurr Lv25",
+    "meowstic Lv25"
+   ]
+  },
+  "MOVE_MAGIC_ROOM": {
+   "to": "MOVE_TRICK_ROOM",
+   "why": "five-turn Psychic room",
+   "where": [
+    "fennekin Lv46",
+    "braixen Lv53",
+    "delphox Lv58",
+    "klefki Lv44"
+   ]
+  },
+  "MOVE_FLAME_CHARGE": {
+   "to": "MOVE_FLAME_WHEEL",
+   "why": "Fire physical attack (50 +1 Spe -> 60)",
+   "where": [
+    "fennekin Lv14",
+    "braixen Lv14",
+    "delphox Lv14",
+    "fletchling Lv34",
+    "fletchinder Lv38",
+    "talonflame Lv39",
+    "volcanion Lv15"
+   ]
+  },
+  "MOVE_MYSTICAL_FIRE": {
+   "to": "MOVE_FLAMETHROWER",
+   "why": "Fire special attack (75 -> 95)",
+   "where": [
+    "delphox Lv36",
+    "delphox Lv75"
+   ]
+  },
+  "MOVE_ROUND": {
+   "to": "MOVE_UPROAR",
+   "why": "Normal sound attack (60 -> 50)",
+   "where": [
+    "froakie Lv21",
+    "frogadier Lv23",
+    "swirlix Lv13",
+    "slurpuff Lv13",
+    "amaura Lv30",
+    "aurorus Lv30"
+   ]
+  },
+  "MOVE_MAT_BLOCK": {
+   "to": "MOVE_PROTECT",
+   "why": "defensive shield move",
+   "where": [
+    "greninja Lv1"
+   ]
+  },
+  "MOVE_WATER_SHURIKEN": {
+   "to": "MOVE_AQUA_JET",
+   "why": "priority Water attack",
+   "where": [
+    "greninja Lv36",
+    "greninja Lv75"
+   ]
+  },
+  "MOVE_BULLDOZE": {
+   "to": "MOVE_MAGNITUDE",
+   "why": "Ground physical spread attack",
+   "where": [
+    "diggersby Lv1",
+    "skiddo Lv26",
+    "gogoat Lv26",
+    "helioptile Lv35",
+    "zygarde Lv1"
+   ]
+  },
+  "MOVE_ROTOTILLER": {
+   "to": "MOVE_GROWTH",
+   "why": "raises offensive stat",
+   "where": [
+    "diggersby Lv1"
+   ]
+  },
+  "MOVE_ACROBATICS": {
+   "to": "MOVE_AERIAL_ACE",
+   "why": "Flying physical attack (55/110 -> 60)",
+   "where": [
+    "fletchling Lv39",
+    "fletchinder Lv42",
+    "talonflame Lv44"
+   ]
+  },
+  "MOVE_RAGE_POWDER": {
+   "to": "MOVE_FOLLOW_ME",
+   "why": "redirects opponent moves",
+   "where": [
+    "scatterbug egg"
+   ]
+  },
+  "MOVE_QUIVER_DANCE": {
+   "to": "MOVE_CALM_MIND",
+   "why": "raises Sp. Atk and Sp. Def",
+   "where": [
+    "vivillon Lv45"
+   ]
+  },
+  "MOVE_POWDER": {
+   "to": "MOVE_STUN_SPORE",
+   "why": "Bug/powder disruption",
+   "where": [
+    "vivillon Lv1",
+    "vivillon Lv55"
+   ]
+  },
+  "MOVE_ECHOED_VOICE": {
+   "to": "MOVE_UPROAR",
+   "why": "Normal sound attack",
+   "where": [
+    "litleo Lv33",
+    "pyroar Lv33",
+    "spritzee Lv13",
+    "aromatisse Lv13"
+   ]
+  },
+  "MOVE_INCINERATE": {
+   "to": "MOVE_EMBER",
+   "why": "low-power Fire special (60 -> 40)",
+   "where": [
+    "litleo Lv46",
+    "pyroar Lv51"
+   ]
+  },
+  "MOVE_NOBLE_ROAR": {
+   "to": "MOVE_GROWL",
+   "why": "lowers target's Attack",
+   "where": [
+    "litleo Lv15",
+    "pyroar Lv15"
+   ]
+  },
+  "MOVE_PETAL_BLIZZARD": {
+   "to": "MOVE_PETAL_DANCE",
+   "why": "high-power Grass attack (90 -> 90)",
+   "where": [
+    "flabebe Lv28",
+    "floette Lv33",
+    "florges Lv1"
+   ]
+  },
+  "MOVE_GRASSY_TERRAIN": {
+   "to": "MOVE_INGRAIN",
+   "why": "gradual Grass HP recovery",
+   "where": [
+    "flabebe Lv24",
+    "floette Lv27",
+    "florges Lv1"
+   ]
+  },
+  "MOVE_MISTY_TERRAIN": {
+   "to": "MOVE_MIST",
+   "why": "misty field protection",
+   "where": [
+    "flabebe Lv37",
+    "floette Lv43",
+    "florges Lv1",
+    "meowstic Lv50",
+    "spritzee Lv42",
+    "aromatisse Lv42",
+    "sylveon Lv29",
+    "xerneas Lv63"
+   ]
+  },
+  "MOVE_FLOWER_SHIELD": {
+   "to": "MOVE_DEFENSE_CURL",
+   "why": "raises Defense",
+   "where": [
+    "florges Lv1"
+   ]
+  },
+  "MOVE_HORN_LEECH": {
+   "to": "MOVE_GIGA_DRAIN",
+   "why": "HP-draining Grass attack (75 phys -> 60 spec)",
+   "where": [
+    "skiddo Lv42",
+    "gogoat Lv47",
+    "phantump Lv54",
+    "trevenant Lv1",
+    "trevenant Lv62",
+    "xerneas Lv55"
+   ]
+  },
+  "MOVE_STORM_THROW": {
+   "to": "MOVE_KARATE_CHOP",
+   "why": "high-crit Fighting physical attack",
+   "where": [
+    "pancham egg"
+   ]
+  },
+  "MOVE_CIRCLE_THROW": {
+   "to": "MOVE_VITAL_THROW",
+   "why": "Fighting physical throw (60 -> 70)",
+   "where": [
+    "pancham Lv25",
+    "pangoro Lv25"
+   ]
+  },
+  "MOVE_QUASH": {
+   "to": null,
+   "why": "no turn-order delay move in Gen 4",
+   "where": [
+    "pancham egg"
+   ]
+  },
+  "MOVE_PARTING_SHOT": {
+   "to": "MOVE_MEMENTO",
+   "why": "stat-dropping Dark switch/exit move",
+   "where": [
+    "pancham Lv45",
+    "pangoro Lv48"
+   ]
+  },
+  "MOVE_LOW_SWEEP": {
+   "to": "MOVE_LOW_KICK",
+   "why": "Fighting physical attack",
+   "where": [
+    "pangoro Lv70"
+   ]
+  },
+  "MOVE_BABY_DOLL_EYES": {
+   "to": "MOVE_CHARM",
+   "why": "Attack-lowering Fairy status move",
+   "where": [
+    "furfrou Lv9"
+   ]
+  },
+  "MOVE_SACRED_SWORD": {
+   "to": "MOVE_BRICK_BREAK",
+   "why": "Fighting physical slashing attack (90 -> 75)",
+   "where": [
+    "honedge Lv47",
+    "doublade Lv51",
+    "aegislash Lv1"
+   ]
+  },
+  "MOVE_KINGS_SHIELD": {
+   "to": "MOVE_PROTECT",
+   "why": "signature protective stance",
+   "where": [
+    "aegislash Lv1"
+   ]
+  },
+  "MOVE_HEAL_PULSE": {
+   "to": "MOVE_WISH",
+   "why": "restores HP",
+   "where": [
+    "aromatisse Lv1",
+    "clawitzer Lv1",
+    "xerneas Lv1"
+   ]
+  },
+  "MOVE_AROMATIC_MIST": {
+   "to": "MOVE_LIGHT_SCREEN",
+   "why": "special defense support",
+   "where": [
+    "aromatisse Lv1"
+   ]
+  },
+  "MOVE_PLAY_NICE": {
+   "to": "MOVE_GROWL",
+   "why": "lowers target's Attack",
+   "where": [
+    "swirlix Lv8",
+    "slurpuff Lv8"
+   ]
+  },
+  "MOVE_TOPSY_TURVY": {
+   "to": "MOVE_HAZE",
+   "why": "disrupts target stat changes",
+   "where": [
+    "inkay Lv15",
+    "malamar Lv15"
+   ]
+  },
+  "MOVE_SHELL_SMASH": {
+   "to": "MOVE_DRAGON_DANCE",
+   "why": "raises Attack and Speed",
+   "where": [
+    "binacle Lv1",
+    "barbaracle Lv1"
+   ]
+  },
+  "MOVE_RAZOR_SHELL": {
+   "to": "MOVE_CRABHAMMER",
+   "why": "Water physical attack (75 -> 90)",
+   "where": [
+    "binacle Lv45",
+    "barbaracle Lv48"
+   ]
+  },
+  "MOVE_VENOM_DRENCH": {
+   "to": null,
+   "why": "no poisoned-foe stat drop move in Gen 4",
+   "where": [
+    "skrelp egg",
+    "phantump egg"
+   ]
+  },
+  "MOVE_DRAGON_TAIL": {
+   "to": "MOVE_DRAGON_CLAW",
+   "why": "Dragon physical attack (60 phaze -> 80)",
+   "where": [
+    "dragalge Lv1",
+    "dragalge Lv59",
+    "tyrunt Lv30",
+    "tyrantrum Lv30"
+   ]
+  },
+  "MOVE_VOLT_SWITCH": {
+   "to": "MOVE_THUNDERBOLT",
+   "why": "Electric special attack (70 -> 95)",
+   "where": [
+    "helioptile Lv40",
+    "dedenne Lv26"
+   ]
+  },
+  "MOVE_PARABOLIC_CHARGE": {
+   "to": "MOVE_SHOCK_WAVE",
+   "why": "Electric special attack (65 -> 60)",
+   "where": [
+    "helioptile Lv25",
+    "heliolisk Lv1",
+    "dedenne Lv17"
+   ]
+  },
+  "MOVE_ELECTRIFY": {
+   "to": "MOVE_THUNDER_WAVE",
+   "why": "Electric status disruption",
+   "where": [
+    "helioptile Lv45",
+    "heliolisk Lv1"
+   ]
+  },
+  "MOVE_ELECTRIC_TERRAIN": {
+   "to": "MOVE_CHARGE",
+   "why": "Electric power boost",
+   "where": [
+    "helioptile egg"
+   ]
+  },
+  "MOVE_EERIE_IMPULSE": {
+   "to": "MOVE_METAL_SOUND",
+   "why": "harshly lowers target's Sp. Atk/Sp. Def",
+   "where": [
+    "heliolisk Lv1",
+    "dedenne egg"
+   ]
+  },
+  "MOVE_FREEZE_DRY": {
+   "to": "MOVE_ICE_BEAM",
+   "why": "Ice special attack (70 -> 95)",
+   "where": [
+    "aurorus Lv1",
+    "aurorus Lv77"
+   ]
+  },
+  "MOVE_ALLY_SWITCH": {
+   "to": "MOVE_PROTECT",
+   "why": "defensive Psychic/positioning utility",
+   "where": [
+    "hawlucha egg",
+    "hoopa Lv1"
+   ]
+  },
+  "MOVE_SKY_DROP": {
+   "to": "MOVE_FLY",
+   "why": "two-turn Flying physical attack",
+   "where": [
+    "hawlucha Lv55"
+   ]
+  },
+  "MOVE_FLYING_PRESS": {
+   "to": "MOVE_HI_JUMP_KICK",
+   "why": "acrobatic Fighting attack (100 -> 100)",
+   "where": [
+    "hawlucha Lv28"
+   ]
+  },
+  "MOVE_NUZZLE": {
+   "to": "MOVE_THUNDER_WAVE",
+   "why": "Electric paralysis move",
+   "where": [
+    "dedenne Lv20"
+   ]
+  },
+  "MOVE_CRAFTY_SHIELD": {
+   "to": "MOVE_SAFEGUARD",
+   "why": "team status protection",
+   "where": [
+    "klefki Lv23"
+   ]
+  },
+  "MOVE_FAIRY_LOCK": {
+   "to": "MOVE_MEAN_LOOK",
+   "why": "traps battlers from escaping",
+   "where": [
+    "klefki Lv1"
+   ]
+  },
+  "MOVE_PHANTOM_FORCE": {
+   "to": "MOVE_SHADOW_FORCE",
+   "why": "two-turn vanishing Ghost physical (90 -> 120)",
+   "where": [
+    "phantump Lv45",
+    "trevenant Lv45",
+    "gourgeist Lv1",
+    "gourgeist Lv57",
+    "yveltal Lv55",
+    "hoopa Lv46"
+   ]
+  },
+  "MOVE_FORESTS_CURSE": {
+   "to": "MOVE_WORRY_SEED",
+   "why": "Grass status move altering target traits",
+   "where": [
+    "phantump Lv35",
+    "trevenant Lv35"
+   ]
+  },
+  "MOVE_TRICK_OR_TREAT": {
+   "to": "MOVE_CONFUSE_RAY",
+   "why": "Ghost status move",
+   "where": [
+    "pumpkaboo Lv6",
+    "pumpkaboo Lv23",
+    "pumpkaboo Lv40",
+    "gourgeist Lv6",
+    "gourgeist Lv23",
+    "gourgeist Lv40",
+    "gourgeist Lv63"
+   ]
+  },
+  "MOVE_BOOMBURST": {
+   "to": "MOVE_HYPER_VOICE",
+   "why": "high-power Normal sound attack (140 -> 90)",
+   "where": [
+    "noivern Lv1",
+    "noivern Lv75"
+   ]
+  },
+  "MOVE_GEOMANCY": {
+   "to": "MOVE_CALM_MIND",
+   "why": "raises Sp. Atk and Sp. Def",
+   "where": [
+    "xerneas Lv26"
+   ]
+  },
+  "MOVE_SNARL": {
+   "to": "MOVE_DARK_PULSE",
+   "why": "Dark special attack (55 -> 80)",
+   "where": [
+    "yveltal Lv18"
+   ]
+  },
+  "MOVE_OBLIVION_WING": {
+   "to": "MOVE_AIR_SLASH",
+   "why": "signature Flying special (80 -> 75)",
+   "where": [
+    "yveltal Lv26"
+   ]
+  },
+  "MOVE_COIL": {
+   "to": "MOVE_BULK_UP",
+   "why": "raises Attack and Defense",
+   "where": [
+    "zygarde Lv80"
+   ]
+  },
+  "MOVE_LANDS_WRATH": {
+   "to": "MOVE_EARTHQUAKE",
+   "why": "signature Ground physical (90 -> 100)",
+   "where": [
+    "zygarde Lv26"
+   ]
+  },
+  "MOVE_DIAMOND_STORM": {
+   "to": "MOVE_POWER_GEM",
+   "why": "signature crystalline Rock attack (100 -> 70)",
+   "where": [
+    "diancie Lv50"
+   ]
+  },
+  "MOVE_HYPERSPACE_HOLE": {
+   "to": "MOVE_PSYCHIC",
+   "why": "signature Psychic special (80 -> 90)",
+   "where": [
+    "hoopa Lv1",
+    "hoopa Lv85"
+   ]
+  },
+  "MOVE_SCALD": {
+   "to": "MOVE_SURF",
+   "why": "Water special attack (80 -> 95)",
+   "where": [
+    "volcanion Lv32"
+   ]
+  },
+  "MOVE_STEAM_ERUPTION": {
+   "to": "MOVE_HYDRO_PUMP",
+   "why": "signature high-power Water special (110 -> 120)",
+   "where": [
+    "volcanion Lv1",
+    "volcanion Lv85"
+   ]
   }
  },
  "abilities": {
@@ -274,7 +865,8 @@
    "species": [
     "pidove",
     "tranquill",
-    "unfezant"
+    "unfezant",
+    "fletchling"
    ]
   },
   "ABILITY_SHEER_FORCE": {
@@ -291,7 +883,8 @@
    "why": "lets it act first (status priority -> Speed in sun; its own hidden ability)",
    "species": [
     "cottonee",
-    "whimsicott"
+    "whimsicott",
+    "klefki"
    ]
   },
   "ABILITY_INFILTRATOR": {
@@ -299,7 +892,11 @@
    "why": "attacks get past the target's defences (screens/Substitute -> abilities)",
    "species": [
     "cottonee",
-    "whimsicott"
+    "whimsicott",
+    "espurr",
+    "meowstic",
+    "noibat",
+    "noivern"
    ]
   },
   "ABILITY_MOXIE": {
@@ -334,6 +931,141 @@
     "elgyem",
     "beheeyem"
    ]
+  },
+  "ABILITY_CHEEK_POUCH": {
+   "to": "ABILITY_GLUTTONY",
+   "why": "berry-eating ability",
+   "species": [
+    "bunnelby",
+    "diggersby",
+    "dedenne"
+   ]
+  },
+  "ABILITY_UNNERVE": {
+   "to": "ABILITY_INTIMIDATE",
+   "why": "unsettling presence against foes",
+   "species": [
+    "litleo",
+    "pyroar"
+   ]
+  },
+  "ABILITY_FLOWER_VEIL": {
+   "to": "ABILITY_LEAF_GUARD",
+   "why": "protects Grass/flower Pokemon from status",
+   "species": [
+    "flabebe",
+    "floette",
+    "florges"
+   ]
+  },
+  "ABILITY_SAP_SIPPER": {
+   "to": "ABILITY_CHLOROPHYLL",
+   "why": "Grass-themed ability",
+   "species": [
+    "skiddo",
+    "gogoat",
+    "goomy",
+    "sliggoo",
+    "goodra"
+   ]
+  },
+  "ABILITY_FUR_COAT": {
+   "to": "ABILITY_THICK_FAT",
+   "why": "damage-reducing thick coat",
+   "species": [
+    "furfrou"
+   ]
+  },
+  "ABILITY_STANCE_CHANGE": {
+   "to": "ABILITY_BATTLE_ARMOR",
+   "why": "armored sword-and-shield trait",
+   "species": [
+    "aegislash"
+   ]
+  },
+  "ABILITY_HEALER": {
+   "to": "ABILITY_NATURAL_CURE",
+   "why": "cures status conditions",
+   "species": [
+    "spritzee",
+    "aromatisse"
+   ]
+  },
+  "ABILITY_SWEET_VEIL": {
+   "to": "ABILITY_INSOMNIA",
+   "why": "prevents sleep",
+   "species": [
+    "swirlix",
+    "slurpuff"
+   ]
+  },
+  "ABILITY_TOUGH_CLAWS": {
+   "to": "ABILITY_TECHNICIAN",
+   "why": "boosts direct physical strikes",
+   "species": [
+    "binacle",
+    "barbaracle"
+   ]
+  },
+  "ABILITY_POISON_TOUCH": {
+   "to": "ABILITY_POISON_POINT",
+   "why": "30% chance to poison on contact",
+   "species": [
+    "skrelp",
+    "dragalge"
+   ]
+  },
+  "ABILITY_MEGA_LAUNCHER": {
+   "to": "ABILITY_SNIPER",
+   "why": "boosts ranged/critical attacks",
+   "species": [
+    "clauncher",
+    "clawitzer"
+   ]
+  },
+  "ABILITY_STRONG_JAW": {
+   "to": "ABILITY_HYPER_CUTTER",
+   "why": "strong physical biting/cutting offense",
+   "species": [
+    "tyrunt",
+    "tyrantrum"
+   ]
+  },
+  "ABILITY_REFRIGERATE": {
+   "to": "ABILITY_ICE_BODY",
+   "why": "Ice-type signature ability",
+   "species": [
+    "amaura",
+    "aurorus"
+   ]
+  },
+  "ABILITY_FAIRY_AURA": {
+   "to": "ABILITY_PIXILATE",
+   "why": "powers up Fairy offense",
+   "species": [
+    "xerneas"
+   ]
+  },
+  "ABILITY_DARK_AURA": {
+   "to": "ABILITY_PRESSURE",
+   "why": "legendary dark aura",
+   "species": [
+    "yveltal"
+   ]
+  },
+  "ABILITY_AURA_BREAK": {
+   "to": "ABILITY_PRESSURE",
+   "why": "legendary aura-suppressing presence",
+   "species": [
+    "zygarde"
+   ]
+  },
+  "ABILITY_MAGICIAN": {
+   "to": "ABILITY_PICKUP",
+   "why": "item-gathering utility",
+   "species": [
+    "hoopa"
+   ]
   }
  },
  "dropped_hidden_abilities": {
@@ -363,11 +1095,65 @@
   "beheeyem": "ABILITY_ANALYTIC",
   "litwick": "ABILITY_SHADOW_TAG",
   "lampent": "ABILITY_SHADOW_TAG",
-  "chandelure": "ABILITY_SHADOW_TAG"
+  "chandelure": "ABILITY_SHADOW_TAG",
+  "chespin": "ABILITY_BULLETPROOF",
+  "quilladin": "ABILITY_BULLETPROOF",
+  "chesnaught": "ABILITY_BULLETPROOF",
+  "fennekin": "ABILITY_MAGICIAN",
+  "braixen": "ABILITY_MAGICIAN",
+  "delphox": "ABILITY_MAGICIAN",
+  "froakie": "ABILITY_PROTEAN",
+  "frogadier": "ABILITY_PROTEAN",
+  "greninja": "ABILITY_PROTEAN",
+  "bunnelby": "ABILITY_HUGE_POWER",
+  "diggersby": "ABILITY_HUGE_POWER",
+  "fletchling": "ABILITY_GALE_WINGS",
+  "fletchinder": "ABILITY_GALE_WINGS",
+  "talonflame": "ABILITY_GALE_WINGS",
+  "scatterbug": "ABILITY_FRIEND_GUARD",
+  "spewpa": "ABILITY_FRIEND_GUARD",
+  "vivillon": "ABILITY_FRIEND_GUARD",
+  "litleo": "ABILITY_MOXIE",
+  "pyroar": "ABILITY_MOXIE",
+  "flabebe": "ABILITY_SYMBIOSIS",
+  "floette": "ABILITY_SYMBIOSIS",
+  "florges": "ABILITY_SYMBIOSIS",
+  "skiddo": "ABILITY_GRASS_PELT",
+  "gogoat": "ABILITY_GRASS_PELT",
+  "pancham": "ABILITY_SCRAPPY",
+  "pangoro": "ABILITY_SCRAPPY",
+  "espurr": "ABILITY_OWN_TEMPO",
+  "meowstic": "ABILITY_PRANKSTER",
+  "spritzee": "ABILITY_AROMA_VEIL",
+  "aromatisse": "ABILITY_AROMA_VEIL",
+  "inkay": "ABILITY_INFILTRATOR",
+  "malamar": "ABILITY_INFILTRATOR",
+  "binacle": "ABILITY_PICKPOCKET",
+  "barbaracle": "ABILITY_PICKPOCKET",
+  "helioptile": "ABILITY_SOLAR_POWER",
+  "heliolisk": "ABILITY_SOLAR_POWER",
+  "hawlucha": "ABILITY_MOLD_BREAKER",
+  "dedenne": "ABILITY_PLUS",
+  "goomy": "ABILITY_GOOEY",
+  "sliggoo": "ABILITY_GOOEY",
+  "klefki": "ABILITY_MAGICIAN",
+  "phantump": "ABILITY_HARVEST",
+  "trevenant": "ABILITY_HARVEST",
+  "pumpkaboo": "ABILITY_INSOMNIA",
+  "gourgeist": "ABILITY_INSOMNIA",
+  "bergmite": "ABILITY_STURDY",
+  "avalugg": "ABILITY_STURDY",
+  "noibat": "ABILITY_TELEPATHY",
+  "noivern": "ABILITY_TELEPATHY",
+  "goodra": "ABILITY_GOOEY"
  },
  "evolutions": {
   "boldore": "trade -> level 37 (gigalith)",
-  "gurdurr": "trade -> level 37 (conkeldurr)"
+  "gurdurr": "trade -> level 37 (conkeldurr)",
+  "spritzee": "trade -> level 32 (aromatisse)",
+  "swirlix": "trade -> level 32 (slurpuff)",
+  "phantump": "trade -> level 36 (trevenant)",
+  "pumpkaboo": "trade -> level 36 (gourgeist)"
  },
  "cries": {},
  "fairy_moves": {

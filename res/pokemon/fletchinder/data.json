@@ -1,0 +1,241 @@
+{
+    "base_stats": {
+        "hp": 62,
+        "attack": 73,
+        "defense": 55,
+        "speed": 84,
+        "special_attack": 56,
+        "special_defense": 52
+    },
+    "types": [
+        "TYPE_FIRE",
+        "TYPE_FLYING"
+    ],
+    "catch_rate": 120,
+    "base_exp_reward": 134,
+    "ev_yields": {
+        "hp": 0,
+        "attack": 0,
+        "defense": 0,
+        "speed": 2,
+        "special_attack": 0,
+        "special_defense": 0
+    },
+    "held_items": {
+        "common": "ITEM_NONE",
+        "rare": "ITEM_NONE"
+    },
+    "gender_ratio": "GENDER_RATIO_FEMALE_50",
+    "hatch_cycles": 15,
+    "base_friendship": 70,
+    "exp_rate": "EXP_RATE_MEDIUM_SLOW",
+    "egg_groups": [
+        "EGG_GROUP_FLYING",
+        "EGG_GROUP_FLYING"
+    ],
+    "abilities": [
+        "ABILITY_FLAME_BODY",
+        "ABILITY_NONE"
+    ],
+    "safari_flee_rate": 60,
+    "body_color": "MON_COLOR_RED",
+    "flip_sprite": false,
+    "icon_palette": 2,
+    "learnset": {
+        "by_level": [
+            [
+                1,
+                "MOVE_TACKLE"
+            ],
+            [
+                1,
+                "MOVE_GROWL"
+            ],
+            [
+                6,
+                "MOVE_QUICK_ATTACK"
+            ],
+            [
+                10,
+                "MOVE_PECK"
+            ],
+            [
+                13,
+                "MOVE_AGILITY"
+            ],
+            [
+                16,
+                "MOVE_FLAIL"
+            ],
+            [
+                17,
+                "MOVE_EMBER"
+            ],
+            [
+                25,
+                "MOVE_ROOST"
+            ],
+            [
+                27,
+                "MOVE_RAZOR_WIND"
+            ],
+            [
+                31,
+                "MOVE_NATURAL_GIFT"
+            ],
+            [
+                38,
+                "MOVE_FLAME_WHEEL"
+            ],
+            [
+                42,
+                "MOVE_AERIAL_ACE"
+            ],
+            [
+                46,
+                "MOVE_ME_FIRST"
+            ],
+            [
+                51,
+                "MOVE_TAILWIND"
+            ],
+            [
+                55,
+                "MOVE_STEEL_WING"
+            ]
+        ],
+        "by_tm": [
+            "TM06",
+            "TM10",
+            "TM11",
+            "TM12",
+            "TM17",
+            "TM18",
+            "TM21",
+            "TM27",
+            "TM32",
+            "TM35",
+            "TM38",
+            "TM40",
+            "TM42",
+            "TM43",
+            "TM44",
+            "TM45",
+            "TM46",
+            "TM47",
+            "TM49",
+            "TM50",
+            "TM51",
+            "TM58",
+            "TM61",
+            "TM75",
+            "TM78",
+            "TM82",
+            "TM83",
+            "TM87",
+            "TM89",
+            "TM90",
+            "HM02",
+            "HM05"
+        ],
+        "by_tutor": [
+            "MOVE_SNORE",
+            "MOVE_AIR_CUTTER",
+            "MOVE_VACUUM_WAVE",
+            "MOVE_HEAT_WAVE",
+            "MOVE_SWIFT"
+        ],
+        "egg_moves": []
+    },
+    "evolutions": [
+        [
+            "EVO_LEVEL",
+            35,
+            "SPECIES_TALONFLAME"
+        ]
+    ],
+    "offspring": "SPECIES_FLETCHLING",
+    "footprint": {
+        "has": true,
+        "size": "FOOTPRINT_MEDIUM",
+        "type": "FOOTPRINT_TYPE_CUTE"
+    },
+    "pokedex_data": {
+        "height_meters": 0.7,
+        "weight_kilograms": 16.0,
+        "body_shape": "SHAPE_WINGED",
+        "trainer_scale_f": 272,
+        "pokemon_scale_f": 337,
+        "trainer_scale_m": 256,
+        "pokemon_scale_m": 337,
+        "trainer_pos_f": 8,
+        "pokemon_pos_f": 21,
+        "trainer_pos_m": 9,
+        "pokemon_pos_m": 21,
+        "en": {
+            "name": "FLETCHINDER",
+            "category": "Ember Pokémon",
+            "entry_text": [
+                "It expels embers from its beak to\n",
+                "set tall grass ablaze, then\n",
+                "pounces on startled prey."
+            ]
+        },
+        "fr": {
+            "name": "BRAISILLON",
+            "category": "Pokémon Braise",
+            "entry_text": [
+                "Il crache des étincelles pour\n",
+                "brûler les hautes herbes et\n",
+                "attraper les proies surprises qui\n",
+                "tentent d'échapper à l'incendie."
+            ]
+        },
+        "de": {
+            "name": "DARTIGNIS",
+            "category": "Funkenregen-Pokémon",
+            "entry_text": [
+                "Es speit Funken aus seinem Schnabel\n",
+                "und fängt die Beute, die überrascht\n",
+                "aus dem angesengten Gras\n",
+                "hervorspringt."
+            ]
+        },
+        "it": {
+            "name": "FLETCHINDER",
+            "category": "Pokémon Sfavillante",
+            "entry_text": [
+                "Incendia i cespugli producendo\n",
+                "scintille con il becco e cattura le\n",
+                "prede che ne escono spaventate."
+            ]
+        },
+        "es": {
+            "name": "FLETCHINDER",
+            "category": "Pokémon Lumbre",
+            "entry_text": [
+                "Lanza chispas por su pico y prende\n",
+                "fuego a la hierba alta para así\n",
+                "sorprender a sus presas y\n",
+                "atraparlas cuando intentan\n",
+                "escapar."
+            ]
+        },
+        "jp": {
+            "name": "ヒノヤコマ",
+            "category": "ひのこポケモン",
+            "entry_text": [
+                "ひのこを　クチバシから　とばして\n",
+                "くさむらを　こがし　おどろいて\n",
+                "とびだした　えものを　つかまえる。"
+            ]
+        }
+    },
+    "catching_show": {
+        "pal_park_land_area": "PAL_PARK_AREA_LAND_SOUTH_WEST",
+        "pal_park_water_area": "PAL_PARK_AREA_WATER_NONE",
+        "catching_points": 50,
+        "rarity": 30,
+        "unused": 4357
+    }
+}

@@ -1,0 +1,254 @@
+{
+    "base_stats": {
+        "hp": 40,
+        "attack": 30,
+        "defense": 35,
+        "speed": 55,
+        "special_attack": 45,
+        "special_defense": 40
+    },
+    "types": [
+        "TYPE_FLYING",
+        "TYPE_DRAGON"
+    ],
+    "catch_rate": 190,
+    "base_exp_reward": 49,
+    "ev_yields": {
+        "hp": 0,
+        "attack": 0,
+        "defense": 0,
+        "speed": 1,
+        "special_attack": 0,
+        "special_defense": 0
+    },
+    "held_items": {
+        "common": "ITEM_NONE",
+        "rare": "ITEM_NONE"
+    },
+    "gender_ratio": "GENDER_RATIO_FEMALE_50",
+    "hatch_cycles": 20,
+    "base_friendship": 70,
+    "exp_rate": "EXP_RATE_MEDIUM_FAST",
+    "egg_groups": [
+        "EGG_GROUP_FLYING",
+        "EGG_GROUP_DRAGON"
+    ],
+    "abilities": [
+        "ABILITY_FRISK",
+        "ABILITY_MOLD_BREAKER"
+    ],
+    "safari_flee_rate": 0,
+    "body_color": "MON_COLOR_PURPLE",
+    "flip_sprite": false,
+    "icon_palette": 2,
+    "learnset": {
+        "by_level": [
+            [
+                1,
+                "MOVE_TACKLE"
+            ],
+            [
+                1,
+                "MOVE_SUPERSONIC"
+            ],
+            [
+                1,
+                "MOVE_SCREECH"
+            ],
+            [
+                5,
+                "MOVE_LEECH_LIFE"
+            ],
+            [
+                11,
+                "MOVE_GUST"
+            ],
+            [
+                13,
+                "MOVE_BITE"
+            ],
+            [
+                16,
+                "MOVE_WING_ATTACK"
+            ],
+            [
+                18,
+                "MOVE_AGILITY"
+            ],
+            [
+                23,
+                "MOVE_AIR_CUTTER"
+            ],
+            [
+                27,
+                "MOVE_ROOST"
+            ],
+            [
+                31,
+                "MOVE_RAZOR_WIND"
+            ],
+            [
+                35,
+                "MOVE_TAILWIND"
+            ],
+            [
+                40,
+                "MOVE_WHIRLWIND"
+            ],
+            [
+                43,
+                "MOVE_SUPER_FANG"
+            ],
+            [
+                48,
+                "MOVE_AIR_SLASH"
+            ]
+        ],
+        "by_tm": [
+            "TM02",
+            "TM03",
+            "TM06",
+            "TM10",
+            "TM11",
+            "TM12",
+            "TM17",
+            "TM21",
+            "TM22",
+            "TM23",
+            "TM27",
+            "TM29",
+            "TM30",
+            "TM31",
+            "TM32",
+            "TM40",
+            "TM41",
+            "TM42",
+            "TM43",
+            "TM44",
+            "TM45",
+            "TM46",
+            "TM47",
+            "TM49",
+            "TM51",
+            "TM58",
+            "TM59",
+            "TM65",
+            "TM78",
+            "TM79",
+            "TM81",
+            "TM82",
+            "TM83",
+            "TM85",
+            "TM87",
+            "TM89",
+            "TM90",
+            "HM01",
+            "HM02",
+            "HM05"
+        ],
+        "by_tutor": [
+            "MOVE_SNORE",
+            "MOVE_AIR_CUTTER",
+            "MOVE_OUTRAGE",
+            "MOVE_HEAT_WAVE",
+            "MOVE_SWIFT",
+            "MOVE_UPROAR"
+        ],
+        "egg_moves": [
+            "MOVE_OUTRAGE",
+            "MOVE_SNATCH",
+            "MOVE_TAILWIND",
+            "MOVE_SWITCHEROO"
+        ]
+    },
+    "evolutions": [
+        [
+            "EVO_LEVEL",
+            48,
+            "SPECIES_NOIVERN"
+        ]
+    ],
+    "offspring": "SPECIES_NOIBAT",
+    "footprint": {
+        "has": true,
+        "size": "FOOTPRINT_LARGE",
+        "type": "FOOTPRINT_TYPE_SCARY"
+    },
+    "pokedex_data": {
+        "height_meters": 0.5,
+        "weight_kilograms": 8.0,
+        "body_shape": "SHAPE_WINGED",
+        "trainer_scale_f": 272,
+        "pokemon_scale_f": 361,
+        "trainer_scale_m": 256,
+        "pokemon_scale_m": 361,
+        "trainer_pos_f": 8,
+        "pokemon_pos_f": 24,
+        "trainer_pos_m": 9,
+        "pokemon_pos_m": 24,
+        "en": {
+            "name": "NOIBAT",
+            "category": "Sound Wave Pokémon",
+            "entry_text": [
+                "They live in pitch-black caves.\n",
+                "Their enormous ears can emit\n",
+                "ultrasonic waves of 200,000 hertz."
+            ]
+        },
+        "fr": {
+            "name": "SONISTRELLE",
+            "category": "Pokémon Ondes",
+            "entry_text": [
+                "Les ultrasons à 200 000 Hz qu'il\n",
+                "émet suffiraient à rendre groggy le\n",
+                "plus chevronné des lutteurs."
+            ]
+        },
+        "de": {
+            "name": "EF-EM",
+            "category": "Schallwellen-Pokémon",
+            "entry_text": [
+                "Es lebt im Inneren pechschwarzer\n",
+                "Höhlen. Seine riesigen Ohren setzen\n",
+                "Ultraschallwellen von 200 000 Hz\n",
+                "frei."
+            ]
+        },
+        "it": {
+            "name": "NOIBAT",
+            "category": "Pokémon Ondasonora",
+            "entry_text": [
+                "Vive in caverne completamente buie.\n",
+                "Emette onde ultrasoniche alla\n",
+                "frequenza di 200.000 Hz dalle\n",
+                "grandi orecchie."
+            ]
+        },
+        "es": {
+            "name": "NOIBAT",
+            "category": "Pokémon Onda Sónica",
+            "entry_text": [
+                "Habita en cuevas donde reina la más\n",
+                "absoluta oscuridad y emite ondas\n",
+                "ultrasónicas de 200 000 Hz a\n",
+                "través de sus enormes orejas."
+            ]
+        },
+        "jp": {
+            "name": "オンバット",
+            "category": "おんぱポケモン",
+            "entry_text": [
+                "まっくらな　どうくつで　くらす。\n",
+                "２０まんヘルツの　ちょうおんぱを\n",
+                "おおきな　みみから　はっしゃする。"
+            ]
+        }
+    },
+    "catching_show": {
+        "pal_park_land_area": "PAL_PARK_AREA_LAND_NORTH_EAST",
+        "pal_park_water_area": "PAL_PARK_AREA_WATER_NONE",
+        "catching_points": 30,
+        "rarity": 50,
+        "unused": 4358
+    }
+}

@@ -1,0 +1,237 @@
+{
+    "base_stats": {
+        "hp": 45,
+        "attack": 50,
+        "defense": 43,
+        "speed": 62,
+        "special_attack": 40,
+        "special_defense": 38
+    },
+    "types": [
+        "TYPE_NORMAL",
+        "TYPE_FLYING"
+    ],
+    "catch_rate": 255,
+    "base_exp_reward": 56,
+    "ev_yields": {
+        "hp": 0,
+        "attack": 0,
+        "defense": 0,
+        "speed": 1,
+        "special_attack": 0,
+        "special_defense": 0
+    },
+    "held_items": {
+        "common": "ITEM_NONE",
+        "rare": "ITEM_NONE"
+    },
+    "gender_ratio": "GENDER_RATIO_FEMALE_50",
+    "hatch_cycles": 15,
+    "base_friendship": 70,
+    "exp_rate": "EXP_RATE_MEDIUM_SLOW",
+    "egg_groups": [
+        "EGG_GROUP_FLYING",
+        "EGG_GROUP_FLYING"
+    ],
+    "abilities": [
+        "ABILITY_KEEN_EYE",
+        "ABILITY_NONE"
+    ],
+    "safari_flee_rate": 90,
+    "body_color": "MON_COLOR_RED",
+    "flip_sprite": false,
+    "icon_palette": 2,
+    "learnset": {
+        "by_level": [
+            [
+                1,
+                "MOVE_TACKLE"
+            ],
+            [
+                1,
+                "MOVE_GROWL"
+            ],
+            [
+                6,
+                "MOVE_QUICK_ATTACK"
+            ],
+            [
+                10,
+                "MOVE_PECK"
+            ],
+            [
+                13,
+                "MOVE_AGILITY"
+            ],
+            [
+                16,
+                "MOVE_FLAIL"
+            ],
+            [
+                21,
+                "MOVE_ROOST"
+            ],
+            [
+                25,
+                "MOVE_RAZOR_WIND"
+            ],
+            [
+                29,
+                "MOVE_NATURAL_GIFT"
+            ],
+            [
+                34,
+                "MOVE_FLAME_WHEEL"
+            ],
+            [
+                39,
+                "MOVE_AERIAL_ACE"
+            ],
+            [
+                41,
+                "MOVE_ME_FIRST"
+            ],
+            [
+                45,
+                "MOVE_TAILWIND"
+            ],
+            [
+                48,
+                "MOVE_STEEL_WING"
+            ]
+        ],
+        "by_tm": [
+            "TM06",
+            "TM10",
+            "TM11",
+            "TM12",
+            "TM17",
+            "TM18",
+            "TM21",
+            "TM27",
+            "TM32",
+            "TM40",
+            "TM42",
+            "TM43",
+            "TM44",
+            "TM45",
+            "TM46",
+            "TM47",
+            "TM49",
+            "TM50",
+            "TM51",
+            "TM58",
+            "TM61",
+            "TM75",
+            "TM78",
+            "TM82",
+            "TM83",
+            "TM87",
+            "TM89",
+            "TM90",
+            "HM02",
+            "HM05"
+        ],
+        "by_tutor": [
+            "MOVE_SNORE",
+            "MOVE_AIR_CUTTER",
+            "MOVE_HEAT_WAVE",
+            "MOVE_SWIFT"
+        ],
+        "egg_moves": [
+            "MOVE_SNATCH",
+            "MOVE_TAILWIND",
+            "MOVE_DETECT"
+        ]
+    },
+    "evolutions": [
+        [
+            "EVO_LEVEL",
+            17,
+            "SPECIES_FLETCHINDER"
+        ]
+    ],
+    "offspring": "SPECIES_FLETCHLING",
+    "footprint": {
+        "has": true,
+        "size": "FOOTPRINT_MEDIUM",
+        "type": "FOOTPRINT_TYPE_CUTE"
+    },
+    "pokedex_data": {
+        "height_meters": 0.3,
+        "weight_kilograms": 1.7,
+        "body_shape": "SHAPE_WINGED",
+        "trainer_scale_f": 272,
+        "pokemon_scale_f": 482,
+        "trainer_scale_m": 256,
+        "pokemon_scale_m": 482,
+        "trainer_pos_f": 8,
+        "pokemon_pos_f": 27,
+        "trainer_pos_m": 9,
+        "pokemon_pos_m": 27,
+        "en": {
+            "name": "FLETCHLING",
+            "category": "Tiny Robin Pokémon",
+            "entry_text": [
+                "These friendly Pokémon send signals\n",
+                "to one another with beautiful\n",
+                "chirps and tail-feather movements."
+            ]
+        },
+        "fr": {
+            "name": "PASSEROUGE",
+            "category": "Pokémon Rougegorge",
+            "entry_text": [
+                "Peu farouche, il communique avec\n",
+                "ses congénères par un doux\n",
+                "gazouillis et par des signaux de la\n",
+                "queue."
+            ]
+        },
+        "de": {
+            "name": "DARTIRI",
+            "category": "Rotkehlchen-Pokémon",
+            "entry_text": [
+                "Sein Zwitschern ist wunderschön,\n",
+                "aber wenn Gegner sein Revier\n",
+                "betreten, kennt es keine Gnade."
+            ]
+        },
+        "it": {
+            "name": "FLETCHLING",
+            "category": "Pokémon Pettirosso",
+            "entry_text": [
+                "Cinguetta in modo meraviglioso, ma\n",
+                "diventa estremamente aggressivo se\n",
+                "un nemico invade il suo territorio."
+            ]
+        },
+        "es": {
+            "name": "FLETCHLING",
+            "category": "Pokémon Petirrojo",
+            "entry_text": [
+                "Es muy amigable y se comunica con\n",
+                "sus aliados mediante melodiosos\n",
+                "gorjeos y el movimiento de su cola y\n",
+                "sus gráciles alas."
+            ]
+        },
+        "jp": {
+            "name": "ヤヤコマ",
+            "category": "コマドリポケモン",
+            "entry_text": [
+                "ひとなつっこい\n",
+                "せいかく。うつくしい　さえずりと\n",
+                "おばねを　ふる　うごきで　なかまに\n",
+                "あいずを　おくる。"
+            ]
+        }
+    },
+    "catching_show": {
+        "pal_park_land_area": "PAL_PARK_AREA_LAND_SOUTH_WEST",
+        "pal_park_water_area": "PAL_PARK_AREA_WATER_NONE",
+        "catching_points": 30,
+        "rarity": 50,
+        "unused": 4357
+    }
+}

@@ -1,0 +1,247 @@
+{
+    "base_stats": {
+        "hp": 45,
+        "attack": 80,
+        "defense": 100,
+        "speed": 28,
+        "special_attack": 35,
+        "special_defense": 37
+    },
+    "types": [
+        "TYPE_STEEL",
+        "TYPE_GHOST"
+    ],
+    "catch_rate": 180,
+    "base_exp_reward": 65,
+    "ev_yields": {
+        "hp": 0,
+        "attack": 0,
+        "defense": 1,
+        "speed": 0,
+        "special_attack": 0,
+        "special_defense": 0
+    },
+    "held_items": {
+        "common": "ITEM_NONE",
+        "rare": "ITEM_NONE"
+    },
+    "gender_ratio": "GENDER_RATIO_FEMALE_50",
+    "hatch_cycles": 20,
+    "base_friendship": 70,
+    "exp_rate": "EXP_RATE_MEDIUM_FAST",
+    "egg_groups": [
+        "EGG_GROUP_MINERAL",
+        "EGG_GROUP_MINERAL"
+    ],
+    "abilities": [
+        "ABILITY_NO_GUARD",
+        "ABILITY_NONE"
+    ],
+    "safari_flee_rate": 0,
+    "body_color": "MON_COLOR_BROWN",
+    "flip_sprite": false,
+    "icon_palette": 2,
+    "learnset": {
+        "by_level": [
+            [
+                1,
+                "MOVE_SWORDS_DANCE"
+            ],
+            [
+                1,
+                "MOVE_TACKLE"
+            ],
+            [
+                5,
+                "MOVE_FURY_CUTTER"
+            ],
+            [
+                8,
+                "MOVE_METAL_SOUND"
+            ],
+            [
+                13,
+                "MOVE_PURSUIT"
+            ],
+            [
+                18,
+                "MOVE_ROCK_POLISH"
+            ],
+            [
+                20,
+                "MOVE_SHADOW_SNEAK"
+            ],
+            [
+                22,
+                "MOVE_AERIAL_ACE"
+            ],
+            [
+                26,
+                "MOVE_FACADE"
+            ],
+            [
+                29,
+                "MOVE_SLASH"
+            ],
+            [
+                32,
+                "MOVE_IRON_DEFENSE"
+            ],
+            [
+                35,
+                "MOVE_NIGHT_SLASH"
+            ],
+            [
+                39,
+                "MOVE_POWER_TRICK"
+            ],
+            [
+                42,
+                "MOVE_IRON_HEAD"
+            ],
+            [
+                47,
+                "MOVE_BRICK_BREAK"
+            ]
+        ],
+        "by_tm": [
+            "TM06",
+            "TM10",
+            "TM17",
+            "TM18",
+            "TM21",
+            "TM27",
+            "TM31",
+            "TM32",
+            "TM33",
+            "TM34",
+            "TM40",
+            "TM42",
+            "TM43",
+            "TM44",
+            "TM45",
+            "TM54",
+            "TM58",
+            "TM65",
+            "TM69",
+            "TM74",
+            "TM75",
+            "TM78",
+            "TM80",
+            "TM82",
+            "TM83",
+            "TM87",
+            "TM90",
+            "TM91",
+            "HM01",
+            "HM06"
+        ],
+        "by_tutor": [
+            "MOVE_FURY_CUTTER",
+            "MOVE_IRON_HEAD",
+            "MOVE_SNORE",
+            "MOVE_SPITE",
+            "MOVE_IRON_DEFENSE",
+            "MOVE_MAGNET_RISE"
+        ],
+        "egg_moves": [
+            "MOVE_DESTINY_BOND",
+            "MOVE_METAL_SOUND",
+            "MOVE_SHADOW_SNEAK"
+        ]
+    },
+    "evolutions": [
+        [
+            "EVO_LEVEL",
+            35,
+            "SPECIES_DOUBLADE"
+        ]
+    ],
+    "offspring": "SPECIES_HONEDGE",
+    "footprint": {
+        "has": false,
+        "size": "FOOTPRINT_LARGE",
+        "type": "FOOTPRINT_TYPE_SILENT"
+    },
+    "pokedex_data": {
+        "height_meters": 0.8,
+        "weight_kilograms": 2.0,
+        "body_shape": "SHAPE_HEAD_BASE",
+        "trainer_scale_f": 272,
+        "pokemon_scale_f": 314,
+        "trainer_scale_m": 256,
+        "pokemon_scale_m": 314,
+        "trainer_pos_f": 8,
+        "pokemon_pos_f": 18,
+        "trainer_pos_m": 9,
+        "pokemon_pos_m": 18,
+        "en": {
+            "name": "HONEDGE",
+            "category": "Sword Pokémon",
+            "entry_text": [
+                "Born when a spirit inhabits a sword,\n",
+                "it attaches to people and drains\n",
+                "their life force."
+            ]
+        },
+        "fr": {
+            "name": "MONORPALE",
+            "category": "Pokémon Glaive",
+            "entry_text": [
+                "Ce Pokémon naît quand l'âme d'un\n",
+                "défunt prend possession d'une épée\n",
+                "ancienne. Il s'accroche aux humains\n",
+                "pour absorber leur énergie vitale."
+            ]
+        },
+        "de": {
+            "name": "GRAMOKLES",
+            "category": "Klingenkraft-Pokémon",
+            "entry_text": [
+                "Dieses Pokémon wird geboren, wenn\n",
+                "die Seele eines Verstorbenen sich in\n",
+                "einem Schwert festsetzt. Es heftet\n",
+                "sich an Menschen und saugt deren\n",
+                "Lebenskraft aus."
+            ]
+        },
+        "it": {
+            "name": "HONEDGE",
+            "category": "Pokémon Armabianca",
+            "entry_text": [
+                "Sembra sia nato quando uno spirito\n",
+                "si impossessò di un'antica spada. Si\n",
+                "lega agli esseri umani per\n",
+                "assorbirne la forza vitale."
+            ]
+        },
+        "es": {
+            "name": "HONEDGE",
+            "category": "Pokémon Tizona",
+            "entry_text": [
+                "Cuentan que este Pokémon nace\n",
+                "cuando el espíritu de un difunto\n",
+                "toma posesión de una espada\n",
+                "antigua. Se aferra a las personas y\n",
+                "absorbe su energía."
+            ]
+        },
+        "jp": {
+            "name": "ヒトツキ",
+            "category": "とうけんポケモン",
+            "entry_text": [
+                "ししゃの　たましいが　こだいの\n",
+                "つるぎに　やどって\n",
+                "うまれたらしい。　ひとに　とりつき\n",
+                "いのちを　すう。"
+            ]
+        }
+    },
+    "catching_show": {
+        "pal_park_land_area": "PAL_PARK_AREA_LAND_NORTH_EAST",
+        "pal_park_water_area": "PAL_PARK_AREA_WATER_NONE",
+        "catching_points": 70,
+        "rarity": 20,
+        "unused": 2574
+    }
+}

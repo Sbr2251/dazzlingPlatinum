@@ -1,0 +1,271 @@
+{
+    "base_stats": {
+        "hp": 74,
+        "attack": 48,
+        "defense": 76,
+        "speed": 104,
+        "special_attack": 83,
+        "special_defense": 81
+    },
+    "types": [
+        "TYPE_PSYCHIC",
+        "TYPE_PSYCHIC"
+    ],
+    "catch_rate": 75,
+    "base_exp_reward": 163,
+    "ev_yields": {
+        "hp": 0,
+        "attack": 0,
+        "defense": 0,
+        "speed": 2,
+        "special_attack": 0,
+        "special_defense": 0
+    },
+    "held_items": {
+        "common": "ITEM_NONE",
+        "rare": "ITEM_NONE"
+    },
+    "gender_ratio": "GENDER_RATIO_FEMALE_50",
+    "hatch_cycles": 20,
+    "base_friendship": 70,
+    "exp_rate": "EXP_RATE_MEDIUM_FAST",
+    "egg_groups": [
+        "EGG_GROUP_FIELD",
+        "EGG_GROUP_FIELD"
+    ],
+    "abilities": [
+        "ABILITY_KEEN_EYE",
+        "ABILITY_MOLD_BREAKER"
+    ],
+    "safari_flee_rate": 0,
+    "body_color": "MON_COLOR_BLUE",
+    "flip_sprite": false,
+    "icon_palette": 0,
+    "learnset": {
+        "by_level": [
+            [
+                1,
+                "MOVE_SCRATCH"
+            ],
+            [
+                1,
+                "MOVE_LEER"
+            ],
+            [
+                1,
+                "MOVE_MEAN_LOOK"
+            ],
+            [
+                1,
+                "MOVE_HELPING_HAND"
+            ],
+            [
+                1,
+                "MOVE_DETECT"
+            ],
+            [
+                5,
+                "MOVE_COVET"
+            ],
+            [
+                9,
+                "MOVE_CONFUSION"
+            ],
+            [
+                13,
+                "MOVE_LIGHT_SCREEN"
+            ],
+            [
+                17,
+                "MOVE_PSYBEAM"
+            ],
+            [
+                19,
+                "MOVE_FAKE_OUT"
+            ],
+            [
+                22,
+                "MOVE_DISARMING_VOICE"
+            ],
+            [
+                25,
+                "MOVE_PSYCHIC"
+            ],
+            [
+                28,
+                "MOVE_CHARM"
+            ],
+            [
+                31,
+                "MOVE_MIRACLE_EYE"
+            ],
+            [
+                35,
+                "MOVE_REFLECT"
+            ],
+            [
+                43,
+                "MOVE_ROLE_PLAY"
+            ],
+            [
+                45,
+                "MOVE_IMPRISON"
+            ],
+            [
+                48,
+                "MOVE_SUCKER_PUNCH"
+            ],
+            [
+                50,
+                "MOVE_MIST"
+            ]
+        ],
+        "by_tm": [
+            "TM04",
+            "TM06",
+            "TM10",
+            "TM11",
+            "TM12",
+            "TM15",
+            "TM16",
+            "TM17",
+            "TM18",
+            "TM20",
+            "TM21",
+            "TM23",
+            "TM24",
+            "TM27",
+            "TM28",
+            "TM29",
+            "TM30",
+            "TM32",
+            "TM33",
+            "TM34",
+            "TM41",
+            "TM42",
+            "TM43",
+            "TM44",
+            "TM45",
+            "TM48",
+            "TM49",
+            "TM53",
+            "TM57",
+            "TM58",
+            "TM66",
+            "TM67",
+            "TM68",
+            "TM70",
+            "TM73",
+            "TM76",
+            "TM77",
+            "TM78",
+            "TM79",
+            "TM82",
+            "TM83",
+            "TM85",
+            "TM87",
+            "TM90",
+            "TM92",
+            "HM01"
+        ],
+        "by_tutor": [
+            "MOVE_OMINOUS_WIND",
+            "MOVE_SNORE",
+            "MOVE_HELPING_HAND",
+            "MOVE_SIGNAL_BEAM",
+            "MOVE_ZEN_HEADBUTT",
+            "MOVE_TRICK",
+            "MOVE_SUCKER_PUNCH",
+            "MOVE_SWIFT"
+        ],
+        "egg_moves": []
+    },
+    "evolutions": [],
+    "offspring": "SPECIES_ESPURR",
+    "footprint": {
+        "has": true,
+        "size": "FOOTPRINT_MEDIUM",
+        "type": "FOOTPRINT_TYPE_CUTE"
+    },
+    "pokedex_data": {
+        "height_meters": 0.6,
+        "weight_kilograms": 8.5,
+        "body_shape": "SHAPE_BIPEDAL_TAILED",
+        "trainer_scale_f": 272,
+        "pokemon_scale_f": 350,
+        "trainer_scale_m": 256,
+        "pokemon_scale_m": 350,
+        "trainer_pos_f": 8,
+        "pokemon_pos_f": 23,
+        "trainer_pos_m": 9,
+        "pokemon_pos_m": 23,
+        "en": {
+            "name": "MEOWSTIC",
+            "category": "Constraint Pokémon",
+            "entry_text": [
+                "When in danger, it raises its ears\n",
+                "and releases enough psychic power\n",
+                "to grind a 10-ton truck into dust."
+            ]
+        },
+        "fr": {
+            "name": "MISTIGRIX",
+            "category": "Pokémon SelfContrôle",
+            "entry_text": [
+                "S'il se sent menacé, il lève les\n",
+                "oreilles et déchaîne un pouvoir\n",
+                "psychique capable de réduire en\n",
+                "miettes un camion de 10 t."
+            ]
+        },
+        "de": {
+            "name": "PSIAUGON",
+            "category": "Fassungs-Pokémon",
+            "entry_text": [
+                "In Gefahrensituationen hebt es\n",
+                "seine Ohren an und setzt\n",
+                "Psycho-Kräfte frei, die einen 10 t\n",
+                "schweren LKW zu Schrott\n",
+                "verarbeiten können."
+            ]
+        },
+        "it": {
+            "name": "MEOWSTIC",
+            "category": "Pokémon Temperanza",
+            "entry_text": [
+                "Se si sente minacciato, drizza le\n",
+                "orecchie e libera un potere psichico\n",
+                "devastante, in grado di\n",
+                "accartocciare un camion da 10 t\n",
+                "come se fosse una lattina."
+            ]
+        },
+        "es": {
+            "name": "MEOWSTIC",
+            "category": "Pokémon Autocontrol",
+            "entry_text": [
+                "Cuando percibe peligro, yergue sus\n",
+                "orejas y desata un poder psíquico\n",
+                "capaz de levantar un camión de\n",
+                "unas 10 toneladas."
+            ]
+        },
+        "jp": {
+            "name": "ニャオニクス",
+            "category": "よくせいポケモン",
+            "entry_text": [
+                "きけんが　せまると　みみを\n",
+                "もちあげ　１０トン　トラックを\n",
+                "ひねりつぶす　サイコパワ－を\n",
+                "かいほうする。"
+            ]
+        }
+    },
+    "catching_show": {
+        "pal_park_land_area": "PAL_PARK_AREA_LAND_SOUTH_WEST",
+        "pal_park_water_area": "PAL_PARK_AREA_WATER_NONE",
+        "catching_points": 70,
+        "rarity": 20,
+        "unused": 4102
+    }
+}

@@ -1079,6 +1079,214 @@ def forms_only(args, names):
             print(f"  fit {name}: {'; '.join(n.strip() for n in notes)}")
 
 
+def build_b2st_unit(task):
+    """Encodes one Boundless Black 2 B2ST bundle (Gen 6 species or Mega form) into stream members,
+    classic 80x80 PNG sheets, and normal/shiny JASC-PAL files."""
+    name = task["name"]
+    bundle = task["bundle"]
+    max_member = task["max_member"]
+    palette = [TRANSPARENT] + list(bundle["normal_pal"])[1:16]
+    shiny_pal = [TRANSPARENT] + list(bundle["shiny_pal"])[1:16]
+    members, files, report = {}, {}, {"faces": {}}
+    for f in task["faces"]:
+        face = f["face"]
+        src_frames = bundle[face]["frames"]
+        src_steps = bundle[face]["steps"]
+        scale = BACK_SCALE if face == "back" else SCALE_ONE
+        rgba_like = [(np.dstack([c, c, c, np.where(c != 0, 255, 0)]).astype(np.uint8), 1) for c in src_frames]
+        ubox = union_bbox(rgba_like)
+        shrink = 1
+        w, h = ubox[2] - ubox[0], ubox[3] - ubox[1]
+        if scale == SCALE_ONE and (w > CANVAS_W or h > ROOM_H + CROP_MAX):
+            shrink = min(CANVAS_W / w, ROOM_H / h)
+            src_frames = [resize_indices(c, shrink) for c in src_frames]
+            rgba_like = [(np.dstack([c, c, c, np.where(c != 0, 255, 0)]).astype(np.uint8), 1) for c in src_frames]
+            ubox = union_bbox(rgba_like)
+        crop, dx, dy = place(ubox, CANVAS_W if scale == SCALE_ONE else BACK_MAX_W)
+        l, t, r, b = crop
+        placed = []
+        for c in src_frames:
+            canvas = np.zeros((CANVAS_H, CANVAS_W), dtype=np.uint8)
+            canvas[dy:dy + b - t, dx:dx + r - l] = c[t:b, l:r]
+            placed.append(canvas)
+        # Deduplicate placed frames and remap steps (already on 60 Hz clock)
+        keys, distinct, remap = {}, [], {}
+        for idx, canvas in enumerate(placed):
+            k = canvas.tobytes()
+            if k not in keys:
+                keys[k] = len(distinct)
+                distinct.append(canvas)
+            remap[idx] = keys[k]
+        steps = [[remap[fi], max(1, int(dur))] for fi, dur in src_steps if fi in remap]
+        if not steps:
+            steps = [[0, 255]]
+        w, h = r - l, b - t
+        box = (dx // 2, (w + 1) // 2, dy, h)
+        blobs = []
+        for canvas in distinct:
+            raw = box_bytes(canvas, box)
+            blobs.append(lz10(raw))
+            assert lz77_decompress(blobs[-1]) == raw
+        n_distinct = len(distinct)
+        distinct, blobs, steps, dropped = thin(distinct, blobs, steps, max_member)
+        members[f["key"]] = stream_member(blobs, steps, box, scale)
+        sheet = classic_sheet(distinct[steps[0][0]], distinct[steps[len(steps) // 2][0]], scale)
+        png = png_bytes(sheet, palette)
+        for p in f["pngs"]:
+            files[p] = png
+        report["faces"][f["label"]] = {
+            "scale": scale / SCALE_ONE, "frames": len(src_steps), "distinct": n_distinct, "dropped": dropped,
+            "steps": len(steps), "loop_vblanks": sum(d for _, d in steps), "bytes": len(members[f["key"]]),
+            "union": [w, h], "canvas_top": dy,
+            "cropped_rows": (ubox[3] - ubox[1]) - h, "cropped_cols": (ubox[2] - ubox[0]) - w,
+            "shrink": round(shrink, 3),
+        }
+    files[task["normal_pal"]] = pal_bytes(palette)
+    files[task["shiny_pal"]] = pal_bytes(shiny_pal)
+    report["source"] = f"boundless_b2st:{task['bundle_idx']}"
+    return name, (members, files, report)
+
+
+def boundless_only(args, names):
+    """--boundless: injects all 72 Gen 6 species + all 77 Boundless Black 2 Megas (front & back)
+    into the existing mon_stream.narc, keeping every existing Gen 1-5, Form, and custom Mega member."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import boundless_b2st as b2
+
+    rom = b2.BoundlessROM(args.boundless)
+    old = read_narc(OUT)
+    pokegra, otherpoke = read_index(old)
+    sid_by_name = {n: i for i, n in enumerate(names)}
+    if len(pokegra) < len(names) * POKEGRA_FILES:
+        pokegra.extend([0] * (len(names) * POKEGRA_FILES - len(pokegra)))
+
+    # Parse (species, form_id) -> spriteCharacter from src/pokemon_mega_data.c
+    with open(os.path.join(ROOT, "src/pokemon_mega_data.c")) as f:
+        mc_text = f.read()
+    with open(os.path.join(ROOT, "include/constants/forms.h")) as f:
+        fh_text = f.read()
+    form_macros = {m.group(1): int(m.group(2)) for m in re.finditer(r"#define\s+(MEGA_FORM_\w+)\s+(\d+)", fh_text)}
+    mega_chars_map = {}
+    for m in re.finditer(
+        r"\.baseSpecies = SPECIES_(\w+),.*?\.megaForm = (MEGA_FORM_\w+),.*?\.spriteCharacter = (\d+),",
+        mc_text, re.S,
+    ):
+        sp = m.group(1).lower()
+        fid = form_macros[m.group(2)]
+        mega_chars_map[(sp, fid)] = int(m.group(3))
+
+    tasks = []
+    replace_pokegra = set()
+    replace_otherpoke = set()
+
+    # 1. All 72 Gen 6 species
+    for sp_dir, natdex, rom_name, _ in b2.GEN6_SPECIES:
+        sid = sid_by_name[sp_dir]
+        bidx = rom.species_bundle_index(rom_name)
+        sdir = os.path.join(ROOT, "res/pokemon", sp_dir)
+        for off in range(4):
+            replace_pokegra.add(sid * POKEGRA_FILES + off)
+        tasks.append({
+            "kind": "gen6",
+            "name": sp_dir,
+            "dex": natdex,
+            "bundle_idx": bidx,
+            "bundle": rom.decode_bundle(bidx),
+            "max_member": args.max_member,
+            "normal_pal": os.path.join(sdir, "normal.pal"),
+            "shiny_pal": os.path.join(sdir, "shiny.pal"),
+            "sprite_data": os.path.join(sdir, "sprite_data.json"),
+            "faces": [
+                {"key": ("pokegra", sid * POKEGRA_FILES + 1), "label": "back", "face": "back",
+                 "pngs": [os.path.join(sdir, "male_back.png"), os.path.join(sdir, "female_back.png")]},
+                {"key": ("pokegra", sid * POKEGRA_FILES + 3), "label": "front", "face": "front",
+                 "pngs": [os.path.join(sdir, "male_front.png"), os.path.join(sdir, "female_front.png")]},
+            ],
+        })
+
+    # 2. All 77 Boundless Black 2 Megas (both back and front animated!)
+    for sp_dir, form_dir, bidx, pid, fid, *_ in b2.MEGA_BUNDLES:
+        char_back = mega_chars_map[(sp_dir, fid)]
+        char_front = char_back + 1
+        replace_otherpoke.update((char_back, char_front))
+        fdir = os.path.join(ROOT, "res/pokemon", sp_dir, "forms", form_dir)
+        key_name = sp_dir if form_dir == "mega" else f"{sp_dir}/{form_dir}"
+        tasks.append({
+            "kind": "mega",
+            "name": f"mega:{key_name}",
+            "mega_key": key_name,
+            "bundle_idx": bidx,
+            "bundle": rom.decode_bundle(bidx),
+            "max_member": args.max_member,
+            "normal_pal": os.path.join(fdir, "normal.pal"),
+            "shiny_pal": os.path.join(fdir, "shiny.pal"),
+            "faces": [
+                {"key": ("otherpoke", char_back), "label": "back", "face": "back",
+                 "pngs": [os.path.join(fdir, "back.png")]},
+                {"key": ("otherpoke", char_front), "label": "front", "face": "front",
+                 "pngs": [os.path.join(fdir, "front.png")]},
+            ],
+        })
+
+    # Preserve every member not being replaced
+    members, renum = [b""], {0: 0}
+    for i, m in enumerate(old):
+        if i == 0:
+            continue
+        keep = (
+            any(e == i for c, e in enumerate(pokegra) if c not in replace_pokegra)
+            or any(e == i for c, e in enumerate(otherpoke) if c not in replace_otherpoke)
+        )
+        if keep:
+            renum[i] = len(members)
+            members.append(m)
+    pokegra = [0 if c in replace_pokegra else renum.get(e, 0) for c, e in enumerate(pokegra)]
+    otherpoke = [0 if c in replace_otherpoke else renum.get(e, 0) for c, e in enumerate(otherpoke)]
+
+    print(f"Encoding {len(tasks)} Boundless B2ST sprites ({len(tasks) * 2} streams) across {args.jobs} workers...")
+    with Pool(args.jobs) as pool:
+        results = dict(pool.imap_unordered(build_b2st_unit, tasks))
+
+    changed = 0
+    gen6_reports, mega_reports = {}, {}
+    for task in tasks:
+        unit_members, files, r = results[task["name"]]
+        for f in task["faces"]:
+            kind, idx = f["key"]
+            table = pokegra if kind == "pokegra" else otherpoke
+            if len(table) <= idx:
+                table.extend([0] * (idx + 1 - len(table)))
+            table[idx] = len(members)
+            members.append(unit_members[f["key"]])
+        for path, data in files.items():
+            changed += write_if_changed(path, data)
+        if task.get("sprite_data"):
+            changed += zero_y_offsets(task["sprite_data"])
+        r["bytes"] = sum(len(m) for m in unit_members.values())
+        if task["kind"] == "gen6":
+            r["dex"] = task["dex"]
+            gen6_reports[task["name"]] = r
+        else:
+            mega_reports[task["mega_key"]] = r
+
+    narc, c = write_outputs(members, pokegra, otherpoke)
+    changed += c
+
+    with open(REPORT) as f:
+        report = json.load(f)
+    report.update(gen6_reports)
+    megas = report.get("megas", {})
+    megas.update(mega_reports)
+    report["megas"] = megas
+    with open(REPORT, "w") as f:
+        json.dump(report, f, indent=1, sort_keys=True)
+        f.write("\n")
+
+    print(f"Boundless inject: {len(gen6_reports)} Gen 6 species + {len(mega_reports)} animated Megas, "
+          f"{len(members) - 1} total streams in NARC")
+    print(f"{OUT}: {len(narc)} bytes ({len(narc)/1024/1024:.2f} MiB); {changed} files changed")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--species", nargs="+", help="only these species (names as in generated/species.txt)")
@@ -1087,11 +1295,15 @@ def main():
     ap.add_argument("--max-member", type=int, default=MAX_MEMBER, help="stream size cap in bytes")
     ap.add_argument("--forms", nargs="*", help="only the form species (all, or these) into the existing NARC")
     ap.add_argument("--bw2", default=BW2_DIR, help="the pokebw2 decomp, for the forms' B/W 2 sprites")
+    ap.add_argument("--boundless", help="inject all 72 Gen 6 species + 77 Megas from a patched Boundless Black 2 ROM")
     args = ap.parse_args()
     if args.seed:
         seed(args.seed)
 
     names = species_list()
+    if args.boundless:
+        boundless_only(args, names)
+        return
     if args.forms is not None:
         forms_only(args, names)
         return

@@ -1,0 +1,252 @@
+{
+    "base_stats": {
+        "hp": 85,
+        "attack": 110,
+        "defense": 76,
+        "speed": 56,
+        "special_attack": 65,
+        "special_defense": 82
+    },
+    "types": [
+        "TYPE_GHOST",
+        "TYPE_GRASS"
+    ],
+    "catch_rate": 60,
+    "base_exp_reward": 166,
+    "ev_yields": {
+        "hp": 0,
+        "attack": 2,
+        "defense": 0,
+        "speed": 0,
+        "special_attack": 0,
+        "special_defense": 0
+    },
+    "held_items": {
+        "common": "ITEM_NONE",
+        "rare": "ITEM_NONE"
+    },
+    "gender_ratio": "GENDER_RATIO_FEMALE_50",
+    "hatch_cycles": 20,
+    "base_friendship": 70,
+    "exp_rate": "EXP_RATE_MEDIUM_FAST",
+    "egg_groups": [
+        "EGG_GROUP_GRASS",
+        "EGG_GROUP_AMORPHOUS"
+    ],
+    "abilities": [
+        "ABILITY_NATURAL_CURE",
+        "ABILITY_FRISK"
+    ],
+    "safari_flee_rate": 0,
+    "body_color": "MON_COLOR_BROWN",
+    "flip_sprite": false,
+    "icon_palette": 1,
+    "learnset": {
+        "by_level": [
+            [
+                1,
+                "MOVE_TACKLE"
+            ],
+            [
+                1,
+                "MOVE_CONFUSE_RAY"
+            ],
+            [
+                1,
+                "MOVE_GIGA_DRAIN"
+            ],
+            [
+                5,
+                "MOVE_ASTONISH"
+            ],
+            [
+                8,
+                "MOVE_GROWTH"
+            ],
+            [
+                13,
+                "MOVE_INGRAIN"
+            ],
+            [
+                19,
+                "MOVE_FAINT_ATTACK"
+            ],
+            [
+                23,
+                "MOVE_LEECH_SEED"
+            ],
+            [
+                28,
+                "MOVE_CURSE"
+            ],
+            [
+                31,
+                "MOVE_WILL_O_WISP"
+            ],
+            [
+                35,
+                "MOVE_WORRY_SEED"
+            ],
+            [
+                39,
+                "MOVE_DESTINY_BOND"
+            ],
+            [
+                45,
+                "MOVE_SHADOW_FORCE"
+            ],
+            [
+                49,
+                "MOVE_WOOD_HAMMER"
+            ],
+            [
+                55,
+                "MOVE_SHADOW_CLAW"
+            ]
+        ],
+        "by_tm": [
+            "TM04",
+            "TM06",
+            "TM10",
+            "TM11",
+            "TM15",
+            "TM17",
+            "TM18",
+            "TM19",
+            "TM20",
+            "TM21",
+            "TM22",
+            "TM26",
+            "TM27",
+            "TM28",
+            "TM29",
+            "TM30",
+            "TM32",
+            "TM33",
+            "TM42",
+            "TM43",
+            "TM44",
+            "TM45",
+            "TM46",
+            "TM48",
+            "TM52",
+            "TM53",
+            "TM58",
+            "TM60",
+            "TM61",
+            "TM65",
+            "TM68",
+            "TM77",
+            "TM78",
+            "TM79",
+            "TM80",
+            "TM81",
+            "TM82",
+            "TM83",
+            "TM84",
+            "TM85",
+            "TM86",
+            "TM87",
+            "TM90",
+            "TM92",
+            "HM01",
+            "HM04",
+            "HM06"
+        ],
+        "by_tutor": [
+            "MOVE_SNORE",
+            "MOVE_SPITE",
+            "MOVE_SEED_BOMB",
+            "MOVE_TRICK",
+            "MOVE_KNOCK_OFF"
+        ],
+        "egg_moves": []
+    },
+    "evolutions": [],
+    "offspring": "SPECIES_PHANTUMP",
+    "footprint": {
+        "has": true,
+        "size": "FOOTPRINT_LARGE",
+        "type": "FOOTPRINT_TYPE_SCARY"
+    },
+    "pokedex_data": {
+        "height_meters": 1.5,
+        "weight_kilograms": 71.0,
+        "body_shape": "SHAPE_TENTACLES",
+        "trainer_scale_f": 272,
+        "pokemon_scale_f": 238,
+        "trainer_scale_m": 256,
+        "pokemon_scale_m": 238,
+        "trainer_pos_f": 8,
+        "pokemon_pos_f": 5,
+        "trainer_pos_m": 9,
+        "pokemon_pos_m": 5,
+        "en": {
+            "name": "TREVENANT",
+            "category": "Elder Tree Pokémon",
+            "entry_text": [
+                "It can control trees at will. It will\n",
+                "trap people who harm the forest,\n",
+                "so they can never leave."
+            ]
+        },
+        "fr": {
+            "name": "DESSÉLIANDE",
+            "category": "Pokémon Vieillarbre",
+            "entry_text": [
+                "Commande aux autres arbres. Il\n",
+                "emprisonne jusqu'à la fin de leurs\n",
+                "jours les humains qui abîment la\n",
+                "forêt."
+            ]
+        },
+        "de": {
+            "name": "TROMBORK",
+            "category": "Urgehölz-Pokémon",
+            "entry_text": [
+                "Die Bäume des Waldes folgen ihm\n",
+                "blind. Menschen, die dem Wald\n",
+                "Schaden zufügen, hält es bis an ihr\n",
+                "Lebensende darin gefangen."
+            ]
+        },
+        "it": {
+            "name": "TREVENANT",
+            "category": "Pokémon Alberantico",
+            "entry_text": [
+                "In grado di manovrare gli alberi a\n",
+                "piacimento, intrappola per sempre\n",
+                "nei boschi gli umani che danneggiano\n",
+                "la natura."
+            ]
+        },
+        "es": {
+            "name": "TREVENANT",
+            "category": "Pokémon Árbol Viejo",
+            "entry_text": [
+                "Puede controlar los árboles a su\n",
+                "voluntad. Retiene hasta el fin de\n",
+                "sus días a los humanos que se\n",
+                "adentran en el bosque y lo\n",
+                "mancillan."
+            ]
+        },
+        "jp": {
+            "name": "オ－ロット",
+            "category": "ろうぼくポケモン",
+            "entry_text": [
+                "ほかの　きぎを　じざいに　あやつる。\n",
+                "もりを　あらす　にんげんは\n",
+                "しぬまで　もりから\n",
+                "でられないようにするのだ。"
+            ]
+        }
+    },
+    "catching_show": {
+        "pal_park_land_area": "PAL_PARK_AREA_LAND_NORTH_WEST",
+        "pal_park_water_area": "PAL_PARK_AREA_WATER_NONE",
+        "catching_points": 80,
+        "rarity": 10,
+        "unused": 3084
+    }
+}

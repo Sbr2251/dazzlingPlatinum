@@ -1,0 +1,260 @@
+{
+    "base_stats": {
+        "hp": 95,
+        "attack": 117,
+        "defense": 184,
+        "speed": 28,
+        "special_attack": 44,
+        "special_defense": 46
+    },
+    "types": [
+        "TYPE_ICE",
+        "TYPE_ICE"
+    ],
+    "catch_rate": 55,
+    "base_exp_reward": 180,
+    "ev_yields": {
+        "hp": 0,
+        "attack": 0,
+        "defense": 2,
+        "speed": 0,
+        "special_attack": 0,
+        "special_defense": 0
+    },
+    "held_items": {
+        "common": "ITEM_NONE",
+        "rare": "ITEM_NONE"
+    },
+    "gender_ratio": "GENDER_RATIO_FEMALE_50",
+    "hatch_cycles": 20,
+    "base_friendship": 70,
+    "exp_rate": "EXP_RATE_MEDIUM_FAST",
+    "egg_groups": [
+        "EGG_GROUP_MONSTER",
+        "EGG_GROUP_MINERAL"
+    ],
+    "abilities": [
+        "ABILITY_OWN_TEMPO",
+        "ABILITY_ICE_BODY"
+    ],
+    "safari_flee_rate": 0,
+    "body_color": "MON_COLOR_BLUE",
+    "flip_sprite": false,
+    "icon_palette": 0,
+    "learnset": {
+        "by_level": [
+            [
+                1,
+                "MOVE_TACKLE"
+            ],
+            [
+                1,
+                "MOVE_BITE"
+            ],
+            [
+                1,
+                "MOVE_HARDEN"
+            ],
+            [
+                1,
+                "MOVE_SKULL_BASH"
+            ],
+            [
+                1,
+                "MOVE_CRUNCH"
+            ],
+            [
+                1,
+                "MOVE_IRON_DEFENSE"
+            ],
+            [
+                5,
+                "MOVE_POWDER_SNOW"
+            ],
+            [
+                10,
+                "MOVE_ICY_WIND"
+            ],
+            [
+                15,
+                "MOVE_TAKE_DOWN"
+            ],
+            [
+                20,
+                "MOVE_SHARPEN"
+            ],
+            [
+                22,
+                "MOVE_CURSE"
+            ],
+            [
+                26,
+                "MOVE_ICE_FANG"
+            ],
+            [
+                30,
+                "MOVE_ICE_BALL"
+            ],
+            [
+                35,
+                "MOVE_RAPID_SPIN"
+            ],
+            [
+                42,
+                "MOVE_AVALANCHE"
+            ],
+            [
+                46,
+                "MOVE_BLIZZARD"
+            ],
+            [
+                51,
+                "MOVE_RECOVER"
+            ],
+            [
+                56,
+                "MOVE_DOUBLE_EDGE"
+            ],
+            [
+                60,
+                "MOVE_SKULL_BASH"
+            ],
+            [
+                65,
+                "MOVE_CRUNCH"
+            ]
+        ],
+        "by_tm": [
+            "TM03",
+            "TM05",
+            "TM06",
+            "TM07",
+            "TM10",
+            "TM13",
+            "TM14",
+            "TM15",
+            "TM17",
+            "TM18",
+            "TM20",
+            "TM21",
+            "TM26",
+            "TM27",
+            "TM32",
+            "TM39",
+            "TM42",
+            "TM43",
+            "TM44",
+            "TM45",
+            "TM58",
+            "TM68",
+            "TM69",
+            "TM70",
+            "TM71",
+            "TM72",
+            "TM74",
+            "TM78",
+            "TM80",
+            "TM82",
+            "TM83",
+            "TM87",
+            "TM90",
+            "TM91",
+            "HM03",
+            "HM04",
+            "HM06"
+        ],
+        "by_tutor": [
+            "MOVE_ICY_WIND",
+            "MOVE_SUPERPOWER",
+            "MOVE_IRON_HEAD",
+            "MOVE_SNORE",
+            "MOVE_IRON_DEFENSE"
+        ],
+        "egg_moves": []
+    },
+    "evolutions": [],
+    "offspring": "SPECIES_BERGMITE",
+    "footprint": {
+        "has": true,
+        "size": "FOOTPRINT_LARGE",
+        "type": "FOOTPRINT_TYPE_TOUGH"
+    },
+    "pokedex_data": {
+        "height_meters": 2.0,
+        "weight_kilograms": 505.0,
+        "body_shape": "SHAPE_QUADRUPED",
+        "trainer_scale_f": 272,
+        "pokemon_scale_f": 256,
+        "trainer_scale_m": 256,
+        "pokemon_scale_m": 256,
+        "trainer_pos_f": 8,
+        "pokemon_pos_f": 1,
+        "trainer_pos_m": 9,
+        "pokemon_pos_m": 1,
+        "en": {
+            "name": "AVALUGG",
+            "category": "Iceberg Pokémon",
+            "entry_text": [
+                "The way several BERGMITE huddle on\n",
+                "its back makes it look like an\n",
+                "aircraft carrier made of ice."
+            ]
+        },
+        "fr": {
+            "name": "SÉRACRAWL",
+            "category": "Pokémon Iceberg",
+            "entry_text": [
+                "Son immense corps recouvert de\n",
+                "glace est aussi solide que de\n",
+                "l'acier. Quand il se déplace, il\n",
+                "écrase tout qui se trouve sur son\n",
+                "passage."
+            ]
+        },
+        "de": {
+            "name": "ARKTILAS",
+            "category": "Eisberg-Pokémon",
+            "entry_text": [
+                "Mit den zahlreichen Arktip auf\n",
+                "seinem Rücken sieht es aus wie ein\n",
+                "Flugzeugträger aus Eis."
+            ]
+        },
+        "it": {
+            "name": "AVALUGG",
+            "category": "Pokémon Iceberg",
+            "entry_text": [
+                "Ospita numerosi Bergmite sul suo\n",
+                "dorso, come una vera e propria\n",
+                "portaerei di ghiaccio."
+            ]
+        },
+        "es": {
+            "name": "AVALUGG",
+            "category": "Pokémon Iceberg",
+            "entry_text": [
+                "Parece un portaaviones de hielo,\n",
+                "por el aspecto que presenta al\n",
+                "llevar varios Bergmite en su\n",
+                "espalda."
+            ]
+        },
+        "jp": {
+            "name": "クレベ－ス",
+            "category": "ひょうざんポケモン",
+            "entry_text": [
+                "こおりついた　からだは　こうてつの\n",
+                "ように　かたい。たちふさがる\n",
+                "ものを　きょたいで　おしつぶし\n",
+                "いどうする。"
+            ]
+        }
+    },
+    "catching_show": {
+        "pal_park_land_area": "PAL_PARK_AREA_LAND_NORTH_EAST",
+        "pal_park_water_area": "PAL_PARK_AREA_WATER_NONE",
+        "catching_points": 70,
+        "rarity": 20,
+        "unused": 3341
+    }
+}
