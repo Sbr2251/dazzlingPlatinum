@@ -154,7 +154,7 @@ def write_html(out_dir, meta, results, timings, elevation_rows, galleries, layou
     if layout_rows:
         H.append("<h2>Layout and occlusion</h2><p>Rules: the foe sprite may be covered by a HUD element by at most 3%; "
                  "the top half of the player's back sprite by at most 3%; healthboxes never overlap; the text strip never "
-                 "covers the foe; sprites stay in the view at rest (the player's bottom crop excepted). <b>fail</b> = at rest "
+                 "covers the foe; sprites stay in the view at rest (the player's bottom crop and a left crop up to half of it excepted). <b>fail</b> = at rest "
                  "(camera home, resting zoom, no animation); <b>warn</b> (<code>_transition</code>) = intro, send-out or camera "
                  "move. Every sample of every case is checked.</p>")
         H.append("<table><tr><th>rule</th><th>pair</th><th>HUD</th><th>severity</th><th>cases</th><th>max overlap</th>"

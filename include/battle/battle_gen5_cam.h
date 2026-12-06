@@ -97,9 +97,12 @@ typedef struct BattleGen5CamDebug {
     BOOL moveCamOnTarget;
     float restZoom; // the resting zoom applied this frame (1 = the battle.gif framing)
     float restBlend; // 0 = the shot as posed, 1 = the adaptive resting framing fully applied
-    float restFit[4]; // the fitted resting pose: zoom, target shift right / up (world units), yaw (degrees)
+    float restFit[6]; // the fitted resting pose: zoom, the player's pad x / y and the foe's pad x / y (canvas px
+                      // from the default composition's base pose), the player's billboard scale
     float restFitCost;
-    float restFitPitch; // the fit's raise of the eye (degrees)
+    float restShift[2]; // the lens shift applied this frame (NDC)
+    float restPlayerScale; // the player's billboard scale applied this frame
+    BOOL restEasing; // the view is still easing to a new fit (a switch-in, a new idle frame)
     float restFitOcc; // the fit's weighted player-over-foe occlusion (0-1)
     int idleTrack; // the idle drift's track and next segment
     int idleSeg;

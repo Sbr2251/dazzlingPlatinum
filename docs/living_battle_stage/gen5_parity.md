@@ -54,43 +54,55 @@ python3 tools/dazzling/test/parity_gen5/parity_gen5.py sheets --ref <battle.gif>
 
 ## Resting view (singles)
 
-- **Adaptive framing** (`StepRestFraming` in `battle_gen5_cam.c`): the resting view (command menu, messages at home,
-  the idle drift) is fitted to each matchup once the battlers settle (after the intro, a switch or a form change).
-  - A small search over the zoom (1.15-1.8, default `GEN5_REST_ZOOM` 1.3), a target shift along the camera's right
-    and up (up to 3 world units, ~50 px), a yaw of the eye about the target (searched over 8 degrees, refined up to 16,
-    each degree past 10 costing more) and, only when the unraised poses leave the foe behind the player, a raise of the
-    eye over the target (pitch, up to 10 degrees). The pose closest to CAMERA_DEFAULT at zoom 1.3 wins among those
-    that keep:
-    - the foe clear of the healthboxes, the HD buttons and party strip (or the pixel command menu) and the text strip;
-    - the top half of the player's back sprite clear of the same;
-    - both sprites inside the side edges (the player may leave through the bottom);
-    - the foe clear of the player's back sprite, which is drawn in front of it (owner report 2026-12-05: Infernape
-      hid a wild Swinub). The occlusion is the foe's cells under the player's, every frame's, the foe's upper half
-      weighted double. It costs less than the foe's HUD coverage up to 8% (the suite fails 3% under the HUD but 10%
-      behind the player) and far more above, so a big back sprite turns the view (Infernape vs Swinub: yaw 5) while a
-      huge one that only brushes the foe isn't traded for a foe under the healthboxes.
-  - When nothing satisfies all of it (huge foes), the least covered pose wins, with the foe's upper rows weighted most.
+- **BW composition** (`StepRestFraming`, `RestPose` in `battle_gen5_cam.c`; owner request 2026-12-06, battle.gif
+  456-520): the resting view (command menu, messages, the idle drift, and every move animation that keeps the camera
+  home) keeps CAMERA_DEFAULT's view direction and field of view (no yaw, no pitch, zoom 1) and recomposes the shot
+  for the wide screen:
+  - The player's spot is further back and left on its mat (`kSinglePlayerPos` = pokebw2's (0.5, 0.4, 7.0) +
+    `PLAYER_SPOT_DX/DZ` (-3, -2.5): 2.7 from the mat's centre, radius 5.48). BW draws its back sprites above and
+    smaller than a perspective billboard at the pokebw2 spot; there the feet land just under the text strip's top and
+    the back sprite is the GIF's size (Chimchar 0.37 of the screen tall). Every player-side shot of the intro (the
+    wide send-out shot, the ball's arc, the open point) moves with the spot, so the send-out lands on the pad there.
+  - The resting pose puts the player's pad `REST_PLAYER_X` px left of where CAMERA_DEFAULT puts it (x ~45 of 342:
+    the bottom-left corner) and the foe's `REST_FOE_X` left (x ~200: clear of the player's healthbox and the HD
+    buttons). `RestPose` turns the two pads' screen moves into a camera translation along its right / up (the
+    parallax moves the near pad more) and a lens shift (`SIM_Battle3DFrame.camShift`, an off-centre projection in
+    `fx_battle_gen5.cpp`; the remap, the copy maps and the inspect rects use it too).
+  - The player's billboard is drawn at `REST_PLAYER_SCALE` (0.92) about its feet.
+- **Fit** (per matchup, once the battlers settle): a search over the two pads' screen positions (the player up to
+  110 px further into the corner, 60 up / 50 down; the foe 30 either way, 25 up / 30 down), the player's billboard
+  scale (0.6-1.0) and, only for a foe too big for the free space, a zoom up to 1.15. The pose closest to the
+  default composition wins among those that keep:
+  - the foe clear of the healthboxes, the HD buttons and party strip (or the pixel command menu) and the text strip;
+  - the top half of the player's back sprite clear of the same, except that the text strip may cover a third of it
+    (BW crops back sprites at the bottom);
+  - the foe inside the view; the player's back sprite inside the right and top edges (it may leave through the bottom,
+    and through the left up to 30% of it);
+  - the foe clear of the player's back sprite, which is drawn in front of it (owner report 2026-12-05: Infernape
+    hid a wild Swinub). The occlusion is the foe's cells under the player's, every frame's, the foe's upper half
+    weighted double. It costs less than the foe's HUD coverage up to 8% and far more above.
+  - Moving the player further into the corner costs least, then moving it down, then the foe's moves, then
+    shrinking the player, then the zoom. When nothing clears all of it (huge foes) the least covered pose wins.
   - The sprites are the renderer's opaque cells (`SIM_Battle3D_GetGen5Debug`, 16 x 12 over the sprite canvas), placed
     with the renderer's billboard and projection, as the test suite measures them. The HUD rects are fixed tables
     (`kRestHud*`, wide 342 x 192 canvas, two pixels of clearance).
   - Idle animations: the cells are gathered from the landing on, per foot row, as the union of every frame and the
-    union of every frame's top half. A sprite whose top half moves between frames keeps a cell of room above and
-    below it. A new frame that the fit doesn't clear refines the fit (about 1-2 ms; a full search runs only when a
-    battler changes) and the view eases to it in 0.15 s.
-  - The capture ball is a legacy 2D sprite aimed at the default pose, so a capture (`BattleScript_CatchMonTask`)
-    eases the view back to CAMERA_DEFAULT at zoom 1.3 until the next command menu
-    (`BattleGen5Cam_HoldDefaultRest`).
-  - The suite counts a sample as at rest once `rest_blend` is 0.95 or more.
-  - The fit eases in and out with the resting zoom (`rest_blend` in `inspect gen5`), and the idle drift moves around
-    it.
-  - **Idle drift** (`StepIdleCameraDrift`, `IdleDriftScale`): each segment of the 4 pokebw2 idle tracks (about 44.5 s in
-    all, several held ~6 s low behind the player mon) plays only the share of its offset from home (1, 0.8, ... 0.1,
-    else none) whose way there, under the fit, keeps the player's back sprite off the foe (4%, or no worse than the
-    fit itself) and the HUD / edge cost within 2 of the fit's. Big back sprites keep the high and right segments and
-    lose the low-behind ones; a tight fit (Wailord) barely drifts. A new fit (the sprites' idle frames
-    grow it, mostly in the first seconds at the menu) checks the running segment again and lowers its share if
-    needed, and a new fit whose ease would swing the foe behind the player (a yaw to the other side) is cut to. `inspect gen5` has `idle` (track, next segment,
-    share), `rest_pitch` and `rest_occ` (the fit's weighted occlusion). Doubles drift in full. The intro and send-out shots and the move close-up keep the battle.gif framing. Doubles keep their fixed pose.
+    union of every frame's top half. A new frame that the fit doesn't clear refines the fit (1-4 ms; a full search
+    runs only when a battler changes) and the view eases to it in 0.15 s. A send-out at home keeps the last fit until
+    its battler has landed.
+- **Transitions**: the composition is allowed once the first intro reaches the settle swoop. A camera move between a
+  shot and home carries it along its own ease (`restFollow*`): the settle swoop from the wide shot ends exactly on
+  the resting view, and the move close-up leaves and rejoins it in one motion. The intro's earlier shots (reveal,
+  wild appear, the opponent's send-out at home) keep the battle.gif framing.
+- The capture ball is a legacy 2D sprite aimed at the default pose, so a capture (`BattleScript_CatchMonTask`)
+  eases the view to CAMERA_DEFAULT at zoom 1.3 until the next command menu (`BattleGen5Cam_HoldDefaultRest`).
+- The suite counts a sample as at rest once `rest_blend` is 0.95 or more.
+- **Idle drift** (`StepIdleCameraDrift`, `IdleDriftScale`): the 4 pokebw2 idle tracks played at a quarter of their
+  offsets from home (`IDLE_DRIFT_AMPLITUDE`): gentle sways and pans around the resting view. Each segment plays only
+  the share of that (1, 0.8, ... 0.1, else none) whose way there, under the fit, keeps the player's back sprite off
+  the foe (4%, or no worse than the fit itself) and the HUD / edge cost within 1 of the fit's. `inspect gen5` has
+  `rest_fit` (zoom, the player's and the foe's pad offsets in px, the player's scale, cost), `rest_shift`,
+  `rest_scale`, `rest_occ` and `idle` (track, next segment, share). Doubles keep their fixed pose and drift in full.
 
 ## Move camera and legacy move effects (singles)
 
@@ -106,10 +118,10 @@ python3 tools/dazzling/test/parity_gen5/parity_gen5.py sheets --ref <battle.gif>
     `static_checks.py` (`gen5_move_cam`) flags a stale table;
   - the charge turn of a two-turn move (Solar Beam, Skull Bash, Sky Attack, Razor Wind, Fly, Dig, Dive, Bounce,
     Shadow Force, Focus Punch, Bide, Future Sight: an even effect chance).
-  Secondary animations (stat changes, status conditions) also play at home. The foe's damaging moves stay home at
-  zoom 1, as in the GIF.
+  Secondary animations (stat changes, status conditions) and the foe's damaging moves also play at the resting view.
 - **Particles** (`UpdateLegacyRemap`, applied by the particle projection hook in `battle_stage_camera.c`): a 2x3
-  map from legacy DS clip space to this frame's projection, with no stretch.
+  map from legacy DS clip space to this frame's projection (lens shift and the player's billboard scale included),
+  with no stretch.
   - Close-up: a uniform scale about the target, at its billboard scale.
   - At home, an effect on one battler: a uniform scale about that battler, exact at its particle position, at its
     billboard scale, with no rotation. That battler is:

@@ -9,6 +9,11 @@ CANVAS_W, CANVAS_H = 342.0, 192.0
 # Layout thresholds
 ENEMY_HUD_MAX = 0.03  # fraction of the enemy sprite a HUD element may cover
 PLAYER_TOP_HUD_MAX = 0.03  # fraction of the player's top half a HUD element may cover
+# ... except the text strip: the BW composition crops the back sprite at the bottom, under the strip
+PLAYER_TOP_STRIP_MAX = 0.5
+# The BW composition puts the player's back sprite in the bottom-left corner: it may leave the view
+# through the bottom, and through the left edge up to this share of its opaque width
+PLAYER_LEFT_CROP_MAX = 0.5
 STRIP_ENEMY_MAX = 0.0  # the text strip never covers the enemy
 HEALTHBOX_OVERLAP_MAX = 0.0
 ENEMY_OCCLUDED_MAX = 0.10  # fraction of the foe's opaque sprite the player's back sprite may cover
@@ -176,7 +181,8 @@ def rest_settled(cam):
     """The resting framing has eased in: rest_blend (the adaptive resting framing, its zoom varies
     per matchup) or, from builds without it, the fixed resting zoom."""
     if "rest_blend" in cam:
-        return cam.get("rest_blend", 0) >= REST_BLEND_MIN
+        # rest_easing: the view is still easing to a new fit (a switch-in, a new idle frame)
+        return cam.get("rest_blend", 0) >= REST_BLEND_MIN and not cam.get("rest_easing")
     return cam.get("rest_zoom", 0) >= REST_ZOOM_MIN
 
 
@@ -231,7 +237,7 @@ def _layout_violations(g, frame, doubles_ok=False):
                 if inter(th, r) <= 0:
                     continue
                 pct = sprite_overlap(player, parts, top_half=True)
-                if pct > PLAYER_TOP_HUD_MAX:
+                if pct > (PLAYER_TOP_STRIP_MAX if name == "text_strip" else PLAYER_TOP_HUD_MAX):
                     out.append(Violation("player_top_hud_overlap", frame, f"player_top/{name}", pct, ctx, g))
     occl = enemy_occlusion(g)
     if occl is not None and occl > ENEMY_OCCLUDED_MAX:
@@ -248,11 +254,14 @@ def _layout_violations(g, frame, doubles_ok=False):
             if not b or not b.get("visible") or not b.get("rect"):
                 continue
             r = b["rect"]
-            bad = r[0] < -VIEWPORT_TOL or r[1] < -VIEWPORT_TOL or r[0] + r[2] > CANVAS_W + VIEWPORT_TOL
+            # the player may be cropped by the bottom edge and partly by the left one
+            left_tol = VIEWPORT_TOL + (PLAYER_LEFT_CROP_MAX * r[2] if name == "player" else 0.0)
+            bad = r[0] < -left_tol or r[1] < -VIEWPORT_TOL or r[0] + r[2] > CANVAS_W + VIEWPORT_TOL
             if name == "enemy":
                 bad = bad or r[1] + r[3] > CANVAS_H + VIEWPORT_TOL
             if bad:
-                out_px = max(-r[0], -r[1], r[0] + r[2] - CANVAS_W, (r[1] + r[3] - CANVAS_H) if name == "enemy" else 0)
+                out_px = max(-r[0] - (left_tol - VIEWPORT_TOL), -r[1], r[0] + r[2] - CANVAS_W,
+                             (r[1] + r[3] - CANVAS_H) if name == "enemy" else 0)
                 out.append(Violation("sprite_out_of_view", frame, f"{name}/viewport", out_px / max(r[2], r[3], 1),
                                      f"{ctx} rect={[round(v, 1) for v in r]}", g))
     return out

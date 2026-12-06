@@ -2352,10 +2352,10 @@ index 4c50209..fea3d68 100644
  
 diff --git a/include/simulator/sim_battle3d.h b/include/simulator/sim_battle3d.h
 new file mode 100644
-index 0000000..5102d87
+index 0000000..d138d8e
 --- /dev/null
 +++ b/include/simulator/sim_battle3d.h
-@@ -0,0 +1,220 @@
+@@ -0,0 +1,222 @@
 +#ifndef SIM_BATTLE3D_H
 +#define SIM_BATTLE3D_H
 +
@@ -2486,6 +2486,8 @@ index 0000000..5102d87
 +    float screenWhite;   // 0..1 full-scene fade toward white (scene reveal)
 +    float stageHide;     // 0..1 fades the Gen 5 arena and ground shadows out, the battlers and
 +                         // actors stay (a legacy 2D move background shows behind them)
++    float camShift[2];   // off-centre (lens-shift) projection: added to the NDC x / y of every
++                         // projected point, the view direction unchanged (Gen 5 resting framing)
 +} SIM_Battle3DFrame;
 +
 +// --- Compact binary 3D biome format (.b3d v1, little-endian, legacy fallback) ---
@@ -18038,10 +18040,10 @@ index 0000000..d9049a8
 +} // namespace SIM::Render
 diff --git a/libraries/sim/src/render_gpu/fx_battle_gen5.cpp b/libraries/sim/src/render_gpu/fx_battle_gen5.cpp
 new file mode 100644
-index 0000000..fd8ba08
+index 0000000..2eaa2ac
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/fx_battle_gen5.cpp
-@@ -0,0 +1,1035 @@
+@@ -0,0 +1,1040 @@
 +#include "fx_battle_gen5.hpp"
 +#include "fx_battle_gen5_burst.hpp"
 +#include "fx_battle_gen5_debug.hpp"
@@ -18597,6 +18599,11 @@ index 0000000..fd8ba08
 +  Gen5ApplyCamRoll(view, f.camRollDeg);
 +  // Exact pokebw2 near=1.0, far=512.0 mapped into [0.960, 0.992] for Scene3D compositing!
 +  Mat4PerspectiveRH_ZO_DepthRemap(fovDeg, aspect, 1.0f, 512.0f, 0.960f, 0.992f, proj);
++  // Lens shift (frame.camShift): ndc += shift, i.e. clip.xy += shift * clip.w (clip.w = -z_view)
++  if (std::isfinite(f.camShift[0]) && std::isfinite(f.camShift[1])) {
++    proj[8] = -std::clamp(f.camShift[0], -2.0f, 2.0f);
++    proj[9] = -std::clamp(f.camShift[1], -2.0f, 2.0f);
++  }
 +  Mat4Mul(proj, view, viewProj);
 +  Gen5DebugBegin(viewProj, viewport.x, viewport.y, viewport.w, viewport.h);
 +

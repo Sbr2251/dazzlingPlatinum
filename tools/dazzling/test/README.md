@@ -265,7 +265,8 @@ layout rules, `cases.py` cases and per-case checks, `report.py` evidence images 
   cards / party strips, party trays) by more than 3%; the top half of the player's back sprite by
   more than 3%; the foe's opaque sprite under the player's opaque back sprite by more than 10%
   (`enemy_occluded_by_player`, `checks.enemy_occlusion`: cell grid against cell grid); healthboxes overlapping; the text strip over the foe at all; sprites out of the
-  view at rest (the player's bottom crop is allowed). Coverage counts covered sprite pixels: the
+  view at rest (the player's bottom crop, and a left crop up to half its width, are allowed: the BW
+  composition puts it in the bottom-left corner). The text strip may cover up to half of the player's top half. Coverage counts covered sprite pixels: the
   renderer's 16x12 opaque-cell grid of each sprite against the HUD element's opaque parts
   (healthboxes: opaque runs per 8x8 tile row read back from OBJ VRAM). A violation at rest (camera home, resting
   zoom, no animation) is a fail; during the intro, a send-out or a camera move it is a
@@ -359,7 +360,7 @@ python3 tools/dazzling/test/gen5_determinism.py --copies 6 -- --tier full --laye
 canvas: `battlers[]` (`visible`, `rect` = the opaque sprite pixels as the renderer drew them,
 `quad`, `occ` (16x12 opaque cells over the quad), `shadow`, `pad`, `elev`, `foot_drop`, `send_out`), `hud` (`healthboxes[]` with opaque `parts` from the OAM
 pixels, `strip` with `alpha`, pixel `menu`, `trays[]`, the last HD HUD frame), `cam` (`phase`,
-`at_home`, `rest_zoom`, `rest_blend` (0-1: how far the adaptive resting framing has eased in), `rest_fit` (its zoom, shift right / up, yaw and cost), `rest_pitch` and `rest_occ` (its raise of the eye and weighted player-over-foe occlusion), `idle` (the idle drift's track, next segment and the running segment's share of its offset), `close_up`, attacker/defender, the legacy remap), `text` (active text
+`at_home`, `rest_zoom`, `rest_blend` (0-1: how far the adaptive resting framing has eased in), `rest_fit` (its zoom, the player's and the foe's pad offsets on screen in px, the player's billboard scale and its cost), `rest_shift` and `rest_scale` (the lens shift and player scale applied this frame), `rest_occ` (the fit's weighted player-over-foe occlusion), `idle` (the idle drift's track, next segment and the running segment's share of its offset), `close_up`, attacker/defender, the legacy remap), `text` (active text
 printers `[id, chars printed, render state, waiting for a button]`) and `anim` (move id,
 attacker, defender, every active particle emitter projected through the remapped particle
 camera, the battler copies through `BattleGen5Cam_GetCopyMap`, the animation's effect sprites).
