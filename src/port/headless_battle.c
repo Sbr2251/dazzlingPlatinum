@@ -119,9 +119,36 @@ static Pokemon *BuildMon(const char *s, const char *e, FieldSystem *fsys) {
     const HeadlessName *sp = Lookup(kHeadlessSpecies, kHeadlessSpeciesCount, name, "SPECIES_");
     if (!sp) { fprintf(stderr, "start_battle: unknown species %s\n", name); return NULL; }
     long level = 50; JsonLong(s, e, "level", &level);
+    int isShiny = 0; JsonBool(s, e, "shiny", &isShiny);
+    int targetNature = -1;
+    if (JsonStr(s, e, "nature", name, sizeof(name))) {
+        const HeadlessName *nat = Lookup(kHeadlessNatures, kHeadlessNaturesCount, name, "NATURE_");
+        if (nat) targetNature = nat->id;
+    }
+    BOOL usePers = FALSE;
+    u32 pers = 0;
+    int otidSrc = OTID_NOT_SET;
+    u32 otid = 0;
+    if (isShiny) {
+        otid = TrainerInfo_ID(SaveData_GetTrainerInfo(fsys->saveData));
+        otidSrc = OTID_SET;
+        u16 tidXor = (u16)((otid & 0xFFFF) ^ (otid >> 16));
+        u16 pidLo = 0;
+        if (targetNature >= 0) {
+            for (u16 cand = 0; cand < 100; cand++) {
+                u32 p = ((u32)(tidXor ^ cand) << 16) | cand;
+                if ((int)(p % 25) == targetNature) { pidLo = cand; break; }
+            }
+        }
+        pers = ((u32)(tidXor ^ pidLo) << 16) | pidLo;
+        usePers = TRUE;
+    } else if (targetNature >= 0) {
+        pers = (u32)targetNature;
+        usePers = TRUE;
+    }
     Pokemon *mon = Pokemon_New(HEAP_ID_FIELD3);
     Pokemon_Init(mon);
-    Pokemon_InitWith(mon, sp->id, (int)level, INIT_IVS_RANDOM, FALSE, 0, OTID_NOT_SET, 0);
+    Pokemon_InitWith(mon, sp->id, (int)level, INIT_IVS_RANDOM, usePers, pers, otidSrc, otid);
     Pokemon_SetCatchData(mon, SaveData_GetTrainerInfo(fsys->saveData), ITEM_POKE_BALL, 0, TERRAIN_MAX, HEAP_ID_FIELD3);
     long v;
     // IVs / EVs as [hp,atk,def,speed,spatk,spdef]
@@ -130,10 +157,6 @@ static Pokemon *BuildMon(const char *s, const char *e, FieldSystem *fsys) {
     for (int i = 0; i < 6; i++) {
         if (JsonArrLong(s, e, "ivs", i, &v)) { u32 x = (u32)v; Pokemon_SetValue(mon, ivIds[i], &x); }
         if (JsonArrLong(s, e, "evs", i, &v)) { u32 x = (u32)v; Pokemon_SetValue(mon, evIds[i], &x); }
-    }
-    if (JsonStr(s, e, "nature", name, sizeof(name))) {
-        const HeadlessName *nat = Lookup(kHeadlessNatures, kHeadlessNaturesCount, name, "NATURE_");
-        if (nat) { u32 pers = Pokemon_GetValue(mon, MON_DATA_PERSONALITY, NULL); pers = pers - (pers % 25) + (u32)nat->id; Pokemon_SetValue(mon, MON_DATA_PERSONALITY, &pers); }
     }
     if (JsonStr(s, e, "ability", name, sizeof(name))) {
         const HeadlessName *ab = Lookup(kHeadlessAbilities, kHeadlessAbilitiesCount, name, "ABILITY_");
@@ -144,14 +167,16 @@ static Pokemon *BuildMon(const char *s, const char *e, FieldSystem *fsys) {
         if (it) { u32 x = (u32)it->id; Pokemon_SetValue(mon, MON_DATA_HELD_ITEM, &x); }
     }
     if (JsonLong(s, e, "form", &v)) { u32 x = (u32)v; Pokemon_SetValue(mon, MON_DATA_FORM, &x); }
-    for (int i = 0; i < 4; i++) {
-        if (JsonArrStr(s, e, "moves", i, name, sizeof(name))) {
-            const HeadlessName *mv = Lookup(kHeadlessMoves, kHeadlessMovesCount, name, "MOVE_");
-            if (mv) Pokemon_ResetMoveSlot(mon, (u16)mv->id, (u8)i);
-        } else {
-            // The spec's move list is the whole moveset: clear default
-            // learnset moves in unlisted slots or the AI uses them.
-            Pokemon_ResetMoveSlot(mon, MOVE_NONE, (u8)i);
+    if (FindKey(s, e, "moves")) {
+        for (int i = 0; i < 4; i++) {
+            if (JsonArrStr(s, e, "moves", i, name, sizeof(name))) {
+                const HeadlessName *mv = Lookup(kHeadlessMoves, kHeadlessMovesCount, name, "MOVE_");
+                if (mv) Pokemon_ResetMoveSlot(mon, (u16)mv->id, (u8)i);
+            } else {
+                // The spec's move list is the whole moveset: clear default
+                // learnset moves in unlisted slots or the AI uses them.
+                Pokemon_ResetMoveSlot(mon, MOVE_NONE, (u8)i);
+            }
         }
     }
     Pokemon_CalcLevelAndStats(mon);
