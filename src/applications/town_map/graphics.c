@@ -13,6 +13,7 @@
 #include "applications/town_map/fly_locations.h"
 #include "applications/town_map/main.h"
 #include "applications/town_map/map_blocks.h"
+#include "applications/town_map/route_card.h"
 
 #include "bg_window.h"
 #include "font.h"
@@ -119,6 +120,7 @@ BOOL TownMap_FreeGraphics(TownMapAppData *appData)
     }
 
     TownMap_FreeFlyLocations(graphicsMan->flyLocations);
+    TownMap_RouteCard_Free(appData);
     DeleteAppWindows(appData);
     Heap_Free(graphicsMan);
 
@@ -134,6 +136,9 @@ BOOL TownMap_LoadGraphics(TownMapAppData *appData)
         graphicsMan->cursorX = appData->initialCursorX;
         graphicsMan->cursorZ = appData->initialCursorZ;
         graphicsMan->hoveredLocationMapHeader = -1;
+        graphicsMan->zoomButtonX = 13;
+        graphicsMan->zoomButtonY = 10;
+        TownMap_RouteCard_Init(appData);
         graphicsMan->zoomedInMapCoords.x = (graphicsMan->cursorX * 16 + 8) - 112;
         graphicsMan->zoomedInMapCoords.y = (graphicsMan->cursorZ * 16) - 96;
 
@@ -150,6 +155,7 @@ BOOL TownMap_LoadGraphics(TownMapAppData *appData)
         graphicsMan->flyLocations = TownMap_LoadFlyLocations(appData->spriteSystem, appData->spriteMan, appData->context->unlockedFlyLocations, 20, appData->heapID);
         UpdateHoveredLocation(appData);
         UpdateBottomScreenText(appData);
+        TownMap_RouteCard_DrawBottomScreen(appData);
         graphicsMan->graphicsLoadStage = 0;
         return TRUE;
     }
@@ -212,6 +218,10 @@ BOOL TownMap_HandleInput_Item(TownMapAppData *appData)
     }
 
     if (graphicsMan->zoomedInMapTransitionStage > 1) {
+        return FALSE;
+    }
+
+    if (graphicsMan->queuedMovement == 0 && TownMap_RouteCard_HandleInput(appData)) {
         return FALSE;
     }
 
@@ -281,6 +291,7 @@ BOOL TownMap_UpdateFlyLocationSprites(TownMapAppData *appData)
     TownMapGraphicsManager *graphicsMan = appData->graphicsMan;
 
     TownMap_BlinkHoveredFlyLocation(graphicsMan->flyLocations, appData->mode);
+    TownMap_RouteCard_Update(appData);
     return FALSE;
 }
 
@@ -328,9 +339,11 @@ BOOL TownMap_UpdateDisplayedLocationInfo(TownMapAppData *appData)
 
 static int GetTouchedZone(TownMapAppData *appData, BOOL isShowingZoomedInMap)
 {
-    static const TouchScreenRect touchZones[] = {
+    TownMapGraphicsManager *graphicsMan = appData->graphicsMan;
+    // The zoom button rect follows the button (the route card layout moves it).
+    const TouchScreenRect touchZones[] = {
         { 0, HW_LCD_HEIGHT - 1, 0, HW_LCD_WIDTH - 1 },
-        { 10 * 8, (10 + 7) * 8, 13 * 8, (13 + 6) * 8 },
+        { graphicsMan->zoomButtonY * 8, (graphicsMan->zoomButtonY + 7) * 8, graphicsMan->zoomButtonX * 8, (graphicsMan->zoomButtonX + 6) * 8 },
         { TOUCHSCREEN_TABLE_TERMINATOR, 0, 0, 0 }
     };
 
@@ -603,6 +616,30 @@ static void DoZoomedMapMvt(TownMapAppData *appData)
     if (graphicsMan->prevLocationMapHeader != graphicsMan->hoveredLocationMapHeader) {
         TownMap_UpdateHoveredFlyLocation(graphicsMan->flyLocations, -1, 0, 0);
     }
+
+    TownMap_RouteCard_OnCursorMoved(appData);
+}
+
+void TownMap_JumpCursor(TownMapAppData *appData, int x, int z)
+{
+    TownMapGraphicsManager *graphicsMan = appData->graphicsMan;
+
+    graphicsMan->cursorX = x;
+    graphicsMan->cursorZ = z;
+    graphicsMan->zoomedInMapCoords.x = (graphicsMan->cursorX * 16 + 8) - 112;
+    graphicsMan->zoomedInMapCoords.y = (graphicsMan->cursorZ * 16) - 96;
+
+    MoveZoomedInMap(appData, graphicsMan->zoomedInMapCoords.x, graphicsMan->zoomedInMapCoords.y);
+    Sprite_SetPositionXY(graphicsMan->cursorSprite, TOWN_MAP_GRID_X(graphicsMan->cursorX), TOWN_MAP_GRID_Y(graphicsMan->cursorZ));
+    Sprite_UpdateAnim(graphicsMan->cursorSprite, FX32_ONE);
+
+    UpdateHoveredLocation(appData);
+
+    if (graphicsMan->prevLocationMapHeader != graphicsMan->hoveredLocationMapHeader) {
+        TownMap_UpdateHoveredFlyLocation(graphicsMan->flyLocations, -1, 0, 0);
+    }
+
+    UpdateBottomScreenText(appData);
 }
 
 static void SetHoveredLocation(TownMapAppData *appData, TownMapBlock *block, enum MapHeaderID header)
@@ -677,11 +714,17 @@ static void DeleteAppWindows(TownMapAppData *appData)
 
 static void DrawZoomButton(TownMapAppData *appData, u8 state, u8 drawEntireScreen)
 {
+    TownMapGraphicsManager *graphicsMan = appData->graphicsMan;
+
     if (drawEntireScreen) {
         Bg_CopyToTilemapRect(appData->bgConfig, BG_LAYER_SUB_1, 0, 0, HW_LCD_WIDTH / TILE_WIDTH_PIXELS, HW_LCD_HEIGHT / TILE_HEIGHT_PIXELS, appData->zoomButtonScreen->rawData, 0, 0, appData->zoomButtonScreen->screenWidth / TILE_WIDTH_PIXELS, appData->zoomButtonScreen->screenHeight / TILE_HEIGHT_PIXELS);
+
+        if (TownMap_RouteCard_IsEnabled(appData)) {
+            TownMap_RouteCard_DrawLayoutBackground(appData);
+        }
     }
 
-    Bg_CopyRectToTilemapRect(appData->bgConfig, BG_LAYER_SUB_1, 13, 10, 6, 7, appData->zoomButtonStates->rawData, state * 6, 0, appData->zoomButtonStates->screenWidth / TILE_WIDTH_PIXELS, appData->zoomButtonStates->screenHeight / TILE_HEIGHT_PIXELS);
+    Bg_CopyRectToTilemapRect(appData->bgConfig, BG_LAYER_SUB_1, graphicsMan->zoomButtonX, graphicsMan->zoomButtonY, 6, 7, appData->zoomButtonStates->rawData, state * 6, 0, appData->zoomButtonStates->screenWidth / TILE_WIDTH_PIXELS, appData->zoomButtonStates->screenHeight / TILE_HEIGHT_PIXELS);
 }
 
 static void ShowHiddenLocation(TownMapAppData *appData, enum HiddenLocation location)
@@ -844,7 +887,7 @@ static void CreateSprites(TownMapAppData *appData)
 
     Sprite_SetDrawFlag(graphicsMan->zoomBtnShockwave, FALSE);
     Sprite_SetAnimSpeed(graphicsMan->zoomBtnShockwave, FX32_ONE);
-    Sprite_SetPositionXY(graphicsMan->zoomBtnShockwave, 128, 108);
+    Sprite_SetPositionXY(graphicsMan->zoomBtnShockwave, graphicsMan->zoomButtonX * 8 + 24, graphicsMan->zoomButtonY * 8 + 28);
 
     graphicsMan->cursorSprite = SpriteSystem_NewSpriteFromResourceHeader(appData->spriteSystem, appData->spriteMan, &sTownMapSpriteTemplates[SPRITE_TEMPLATE_CURSOR]);
 
@@ -1056,6 +1099,7 @@ static void Task_SwitchBottomScreenToZoomedMap(SysTask *sysTask, void *_appData)
         Bg_FillTilemapRect(appData->bgConfig, BG_LAYER_SUB_0, 0x0, 0, 0, 32, 32, TILEMAP_FILL_VAL_INCLUDES_PALETTE);
         Bg_FillTilemapRect(appData->bgConfig, BG_LAYER_SUB_1, 0x0, 0, 0, 32, 32, TILEMAP_FILL_VAL_INCLUDES_PALETTE);
 
+        TownMap_RouteCard_Hide(appData);
         PrintBottomScreenHeader(appData, &(graphicsMan->windows[TOWN_MAP_WINDOW_BOTTOM_SCREEN_HEADER]));
         UpdateHoveredLocation(appData);
         UpdateBottomScreenText(appData);
@@ -1099,6 +1143,7 @@ static void Task_SwitchBottomScreenToZoomButton(SysTask *sysTask, void *_appData
 
         Bg_FillTilemapRect(appData->bgConfig, BG_LAYER_SUB_0, 0x0, 0, 0, 32, 32, TILEMAP_FILL_VAL_INCLUDES_PALETTE);
         DrawZoomButton(appData, 0, TRUE);
+        TownMap_RouteCard_DrawBottomScreen(appData);
         Bg_ScheduleTilemapTransfer(appData->bgConfig, BG_LAYER_SUB_0);
         Bg_ScheduleTilemapTransfer(appData->bgConfig, BG_LAYER_SUB_1);
         appData->dummy_14 = 0;

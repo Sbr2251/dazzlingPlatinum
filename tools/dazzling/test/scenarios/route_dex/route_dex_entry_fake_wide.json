@@ -1,0 +1,127 @@
+{
+ "name": "route_dex_entry_fake_wide",
+ "_note": "Route Dex entry strip, SIM_ROUTE_DEX_FAKE=1 (the mock card: Route 202 4/9, Purrloin hollow+night, Poochyena dark+night), wide layout at InternalResolutionScale 4: the strip slides down from under the Route 202 sign (t030), holds with it (t060, compared with the reference), slides out with it (t250) and is gone (t320).",
+ "tags": [
+  "visual",
+  "route_dex"
+ ],
+ "requires_exists": [
+  "~/dz-team.noindex/parity-hudgame/.parity-out/saves/A1-03_route201_to_sandgem.sav"
+ ],
+ "start": {
+  "save": "~/dz-team.noindex/parity-hudgame/.parity-out/saves/A1-03_route201_to_sandgem.sav"
+ },
+ "config": {
+  "ScreenLayout": "wide",
+  "InternalResolutionScale": "4"
+ },
+ "env": {
+  "SIM_RENDERER": "gpu",
+  "SIM_ROUTE_DEX_BANNER": "1",
+  "SIM_ROUTE_DEX_FAKE": "1"
+ },
+ "steps": [
+  {
+   "step": 900
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 290
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 290
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 290
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 290
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 290
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 290
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 290
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 290
+  },
+  {
+   "step": 600
+  },
+  {
+   "assert": {
+    "player.map": "MAP_HEADER_ROUTE_201"
+   }
+  },
+  {
+   "warp": {
+    "map": "MAP_HEADER_ROUTE_202",
+    "x": 166,
+    "z": 822,
+    "dir": "DIR_SOUTH"
+   }
+  },
+  {
+   "step": 30
+  },
+  {
+   "screenshot": "route_dex_t030"
+  },
+  {
+   "step": 30
+  },
+  {
+   "screenshot": "route_dex_t060",
+   "reference": "../../references/visual/route_dex_entry_fake_wide.bmp",
+   "tolerance": 0.02
+  },
+  {
+   "step": 190
+  },
+  {
+   "screenshot": "route_dex_t250"
+  },
+  {
+   "step": 70
+  },
+  {
+   "screenshot": "route_dex_t320"
+  }
+ ],
+ "timeout": 900
+}

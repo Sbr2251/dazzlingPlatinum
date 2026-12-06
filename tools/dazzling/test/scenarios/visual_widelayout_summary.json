@@ -10,6 +10,8 @@
   {"step": 120},
   {"press": "DOWN", "frames": 10},
   {"step": 60},
+  {"press": "DOWN", "frames": 10},
+  {"step": 60},
   {"press": "A", "frames": 10},
   {"step": 240},
   {"press": "A", "frames": 10},

@@ -7,6 +7,7 @@
 
 #include "overlay_manager.h"
 #include "overworld_map_history.h"
+#include "savedata.h"
 
 #define NUM_FLY_LOCATIONS       20
 #define TOWN_MAP_HISTORY_LENGTH (OVERWORLD_MAP_HISTORY_LENGTH - 1) // Skip the last entry
@@ -49,6 +50,8 @@ typedef struct TownMapContext {
     u8 numDescChecks;
     u8 padding_13B;
     u16 unlockedHiddenLocations;
+    u16 currentMapHeader; // route dex: the player's map, also when it is off the main matrix (caves)
+    SaveData *saveData; // route dex: card progress
 } TownMapContext;
 
 void TownMapContext_Init(FieldSystem *fieldSystem, TownMapContext *townMapCtx, enum TownMapMode townMapMode);

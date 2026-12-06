@@ -1,0 +1,198 @@
+{
+ "name": "route_dex_townmap_start_menu_routes_fake",
+ "_note": "R3: A1-03 on Route 202 with the Town Map and SIM_ROUTE_DEX_FAKE=1 (fake route list: 201, 202, Jubilife, 203, 204 S/N visited, 205 S unvisited, 206 visited with 20 filled tiles = worst case for VRAM/heap; Routes 201-203 use R2's fake cards). Start menu shows ROUTES (no Pokedex yet, so it is first); A opens the Town Map on Route 202 with its card on the bottom screen. R/L jump between visited routes in route order (wrapping, skipping unvisited 205 S), the touch arrows do the same; B returns to the start menu, B again to the field. Check the screenshots: the card per step is in the shot name.",
+ "requires_exists": [
+  "~/dz-team.noindex/parity-hudgame/.parity-out/saves/A1-03_route201_to_sandgem.sav"
+ ],
+ "start": {
+  "save": "~/dz-team.noindex/parity-hudgame/.parity-out/saves/A1-03_route201_to_sandgem.sav"
+ },
+ "config": {
+  "ScreenLayout": "wide",
+  "InternalResolutionScale": "4"
+ },
+ "env": {
+  "SIM_RENDERER": "gpu",
+  "SIM_ROUTE_DEX_FAKE": "1"
+ },
+ "steps": [
+  {
+   "step": 900
+  },
+  {
+   "press_until": {
+    "app": "field"
+   },
+   "keys": "A",
+   "press_frames": 10,
+   "interval_frames": 300,
+   "timeout_frames": 7200
+  },
+  {
+   "step": 300
+  },
+  {
+   "warp": {
+    "map": "MAP_HEADER_ROUTE_202",
+    "x": 183,
+    "z": 829,
+    "dir": "DIR_NORTH"
+   }
+  },
+  {
+   "wait_until": {
+    "player.map": "MAP_HEADER_ROUTE_202"
+   },
+   "timeout_frames": 1200
+  },
+  {
+   "step": 300
+  },
+  {
+   "give_item": "ITEM_TOWN_MAP",
+   "qty": 1
+  },
+  {
+   "step": 30
+  },
+  {
+   "press": "X",
+   "frames": 10
+  },
+  {
+   "step": 120
+  },
+  {
+   "screenshot": "routes_start_menu"
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 240
+  },
+  {
+   "assert": {
+    "path": "field_ready",
+    "op": "eq",
+    "value": false
+   }
+  },
+  {
+   "screenshot": "routes_route202"
+  },
+  {
+   "press": "R",
+   "frames": 10
+  },
+  {
+   "step": 40
+  },
+  {
+   "screenshot": "routes_r_jubilife"
+  },
+  {
+   "press": "R",
+   "frames": 10
+  },
+  {
+   "step": 40
+  },
+  {
+   "screenshot": "routes_r_route203"
+  },
+  {
+   "press": "L",
+   "frames": 10
+  },
+  {
+   "step": 40
+  },
+  {
+   "press": "L",
+   "frames": 10
+  },
+  {
+   "step": 40
+  },
+  {
+   "press": "L",
+   "frames": 10
+  },
+  {
+   "step": 40
+  },
+  {
+   "screenshot": "routes_lll_route201"
+  },
+  {
+   "press": "L",
+   "frames": 10
+  },
+  {
+   "step": 40
+  },
+  {
+   "screenshot": "routes_l_wrap_route206_20_tiles"
+  },
+  {
+   "touch": [
+    44,
+    145
+   ],
+   "frames": 5
+  },
+  {
+   "step": 40
+  },
+  {
+   "screenshot": "routes_touch_prev_skips_205s_route204n"
+  },
+  {
+   "touch": [
+    211,
+    145
+   ],
+   "frames": 5
+  },
+  {
+   "step": 40
+  },
+  {
+   "screenshot": "routes_touch_next_skips_205s_route206"
+  },
+  {
+   "press": "B",
+   "frames": 10
+  },
+  {
+   "step": 300
+  },
+  {
+   "screenshot": "routes_back_start_menu"
+  },
+  {
+   "press": "B",
+   "frames": 10
+  },
+  {
+   "step": 60
+  },
+  {
+   "assert": {
+    "player.map": "MAP_HEADER_ROUTE_202"
+   }
+  },
+  {
+   "wait_until": {
+    "field_ready": true
+   },
+   "timeout_frames": 600
+  },
+  {
+   "screenshot": "routes_back_field"
+  }
+ ],
+ "timeout": 900
+}

@@ -102,6 +102,8 @@ enum StartMenuOption {
     START_MENU_OPTION_EXIT,
     START_MENU_OPTION_CHAT,
     START_MENU_OPTION_RETIRE,
+    // 9 is the female Bag's icon; an option's icon is its value (StartMenu_InitSprites)
+    START_MENU_OPTION_ROUTES = 10, // route dex: opens the Town Map on the player's route
 };
 
 typedef struct MenuMailData {
@@ -139,7 +141,7 @@ static u32 StartMenu_GetColosseumHiddenOptions(FieldSystem *fieldSystem);
 static void StartMenu_InitSprites(StartMenu *menu, u8 *options, u32 optionCount, u8 gender);
 static void StartMenu_FreeSprites(StartMenu *menu);
 static void StartMenu_AnimateSprites(StartMenu *menu);
-static void StartMenu_SetCursorPos(Sprite *sprite, u32 pos);
+static void StartMenu_SetCursorPos(StartMenu *menu, u32 pos);
 static void StartMenu_SetIconAnimationAndPalette(Sprite *sprite, u16 anim, u16 palette);
 static void StartMenu_ChangeActiveMenuIcon(StartMenu *menu, u16 oldIndex, u16 index);
 static void StartMenu_TryTransitionIconAnimationToWiggle(Sprite *sprite);
@@ -156,6 +158,9 @@ static void StartMenu_ApplicationRun(FieldTask *fieldTask);
 static BOOL StartMenu_SelectPokedex(FieldTask *fieldTask);
 static BOOL StartMenu_OpenPokedex(FieldTask *fieldTask);
 static BOOL StartMenu_ExitPokedex(FieldTask *fieldTask);
+static BOOL StartMenu_SelectRoutes(FieldTask *fieldTask);
+static BOOL StartMenu_OpenRoutes(FieldTask *fieldTask);
+static BOOL StartMenu_ExitRoutes(FieldTask *fieldTask);
 static BOOL StartMenu_SelectTrainerCase(FieldTask *fieldTask);
 static BOOL StartMenu_TrainerCase(FieldTask *fieldTask);
 static BOOL StartMenu_ExitTrainerCase(FieldTask *fieldTask);
@@ -199,6 +204,7 @@ static const StartMenuAction sStartMenuActions[] = {
     [START_MENU_OPTION_EXIT]         = { .bankEntry = StartMenu_Text_Exit,           .callback = (void *)MENU_CANCEL         },
     [START_MENU_OPTION_CHAT]         = { .bankEntry = StartMenu_Text_Chat,           .callback = StartMenu_SelectChat        },
     [START_MENU_OPTION_RETIRE]       = { .bankEntry = StartMenu_Text_Retire,         .callback = StartMenu_SelectRetire      },
+    [START_MENU_OPTION_ROUTES]       = { .bankEntry = StartMenu_Text_Routes,         .callback = StartMenu_SelectRoutes      },
 };
 // clang-format on
 
@@ -273,6 +279,17 @@ BOOL FieldSystem_IsInValidLocation(FieldSystem *fieldSystem)
 #define HIDE_OPTION_EXIT         (1 << 6)
 #define HIDE_OPTION_CHAT         (1 << 7)
 #define HIDE_OPTION_RETIRE       (1 << 8)
+#define HIDE_OPTION_ROUTES       (1 << 9)
+
+// ROUTES opens the Town Map, so it appears once the player has the Town Map key item.
+static u32 StartMenu_GetRoutesHiddenOption(FieldSystem *fieldSystem)
+{
+    if (!Bag_CanRemoveItem(SaveData_GetBag(fieldSystem->saveData), ITEM_TOWN_MAP, 1, HEAP_ID_FIELD2)) {
+        return HIDE_OPTION_ROUTES;
+    }
+
+    return 0;
+}
 
 void StartMenu_Open(FieldSystem *fieldSystem)
 {
@@ -384,33 +401,34 @@ static u32 StartMenu_GetNormalHiddenOptions(FieldSystem *fieldSystem)
 
     hideFlags |= HIDE_OPTION_CHAT;
     hideFlags |= HIDE_OPTION_RETIRE;
+    hideFlags |= StartMenu_GetRoutesHiddenOption(fieldSystem);
 
     return hideFlags;
 }
 
 static u32 StartMenu_GetSafariHiddenOptions(FieldSystem *fieldSystem)
 {
-    return HIDE_OPTION_SAVE | HIDE_OPTION_CHAT;
+    return HIDE_OPTION_SAVE | HIDE_OPTION_CHAT | StartMenu_GetRoutesHiddenOption(fieldSystem);
 }
 
 static u32 StartMenu_GetPalParkHiddenOptions(FieldSystem *fieldSystem)
 {
-    return HIDE_OPTION_SAVE | HIDE_OPTION_CHAT | HIDE_OPTION_BAG;
+    return HIDE_OPTION_SAVE | HIDE_OPTION_CHAT | HIDE_OPTION_BAG | HIDE_OPTION_ROUTES;
 }
 
 static u32 StartMenu_GetBattleTowerSalonHiddenOptions(FieldSystem *fieldSystem)
 {
-    return HIDE_OPTION_POKEDEX | HIDE_OPTION_BAG | HIDE_OPTION_SAVE | HIDE_OPTION_CHAT | HIDE_OPTION_RETIRE;
+    return HIDE_OPTION_POKEDEX | HIDE_OPTION_BAG | HIDE_OPTION_SAVE | HIDE_OPTION_CHAT | HIDE_OPTION_RETIRE | HIDE_OPTION_ROUTES;
 }
 
 static u32 StartMenu_GetUnionRoomHiddenOptions(FieldSystem *fieldSystem)
 {
-    return HIDE_OPTION_SAVE | HIDE_OPTION_RETIRE;
+    return HIDE_OPTION_SAVE | HIDE_OPTION_RETIRE | HIDE_OPTION_ROUTES;
 }
 
 static u32 StartMenu_GetColosseumHiddenOptions(FieldSystem *fieldSystem)
 {
-    return HIDE_OPTION_SAVE | HIDE_OPTION_POKEDEX | HIDE_OPTION_CHAT | HIDE_OPTION_RETIRE;
+    return HIDE_OPTION_SAVE | HIDE_OPTION_POKEDEX | HIDE_OPTION_CHAT | HIDE_OPTION_RETIRE | HIDE_OPTION_ROUTES;
 }
 
 static BOOL StartMenu_Main(FieldTask *fieldTask)
@@ -525,7 +543,10 @@ static void StartMenu_InitMenu(FieldTask *fieldTask)
     StartMenu *menu = FieldTask_GetEnv(fieldTask);
     u32 optionCount = StartMenu_MakeOptionList(menu, menu->options);
 
-    Window_Add(fieldSystem->bgConfig, &menu->primaryWindow, BG_LAYER_MAIN_3, 20, 1, 11, optionCount * 3, 12, BASE_TILE_MESSAGE_WINDOW - 11 * 22);
+    // Eight options (with ROUTES) only fit between the frame edges at 22 pixels per option.
+    menu->itemHeight = optionCount * 24 > (HW_LCD_HEIGHT - 2 * TILE_HEIGHT_PIXELS) ? 22 : 24;
+
+    Window_Add(fieldSystem->bgConfig, &menu->primaryWindow, BG_LAYER_MAIN_3, 20, 1, 11, optionCount * menu->itemHeight / TILE_HEIGHT_PIXELS, 12, BASE_TILE_MESSAGE_WINDOW - 11 * 22);
     LoadStandardWindowGraphics(fieldSystem->bgConfig, BG_LAYER_MAIN_3, BASE_TILE_STANDARD_WINDOW_FRAME, 11, STANDARD_WINDOW_FIELD, HEAP_ID_FIELD2);
     Window_DrawStandardFrame(&menu->primaryWindow, TRUE, BASE_TILE_STANDARD_WINDOW_FRAME, 11);
 
@@ -565,7 +586,7 @@ static void StartMenu_InitMenu(FieldTask *fieldTask)
     template.fontID = FONT_MESSAGE;
     template.xSize = 1;
     template.ySize = optionCount;
-    template.lineSpacing = 8;
+    template.lineSpacing = menu->itemHeight - 16;
     template.suppressCursor = TRUE;
 
     if (optionCount >= 4) {
@@ -594,6 +615,7 @@ static u32 StartMenu_MakeOptionList(StartMenu *menu, u8 *listOut)
     ADD_OPTION_IF_NOT_HIDDEN(START_MENU_OPTION_RETIRE, HIDE_OPTION_RETIRE);
     ADD_OPTION_IF_NOT_HIDDEN(START_MENU_OPTION_CHAT, HIDE_OPTION_CHAT);
     ADD_OPTION_IF_NOT_HIDDEN(START_MENU_OPTION_POKEDEX, HIDE_OPTION_POKEDEX);
+    ADD_OPTION_IF_NOT_HIDDEN(START_MENU_OPTION_ROUTES, HIDE_OPTION_ROUTES);
     ADD_OPTION_IF_NOT_HIDDEN(START_MENU_OPTION_POKEMON, HIDE_OPTION_POKEMON);
     ADD_OPTION_IF_NOT_HIDDEN(START_MENU_OPTION_BAG, HIDE_OPTION_BAG);
     ADD_OPTION_IF_NOT_HIDDEN(START_MENU_OPTION_TRAINER_CASE, HIDE_OPTION_TRAINER_CASE);
@@ -692,7 +714,7 @@ static BOOL StartMenu_Select(FieldTask *fieldTask)
     menu->cursorPos = Menu_GetCursorPos(menu->menu);
 
     if (prevPos != menu->cursorPos) {
-        StartMenu_SetCursorPos(menu->sprites[CURSOR_SPRITE_INDEX]->sprite, menu->cursorPos);
+        StartMenu_SetCursorPos(menu, menu->cursorPos);
         StartMenu_ChangeActiveMenuIcon(menu, prevPos, menu->cursorPos);
         fieldSystem->menuCursorPos = menu->options[menu->cursorPos];
     }
@@ -753,7 +775,7 @@ static void StartMenu_InitSprites(StartMenu *menu, u8 *options, u32 optionCount,
 
     menu->sprites[CURSOR_SPRITE_INDEX] = SpriteResourceManager_CreateManagedSprite(&menu->spriteManager, &sSpriteTemplates[CURSOR_TEMPLATE]);
 
-    StartMenu_SetCursorPos(menu->sprites[CURSOR_SPRITE_INDEX]->sprite, menu->cursorPos);
+    StartMenu_SetCursorPos(menu, menu->cursorPos);
 
     SpriteResourceManager_LoadCell(&menu->spriteManager, narc, icons_cell_NCER, FALSE, 13529);
     SpriteResourceManager_LoadAnimation(&menu->spriteManager, narc, icons_anim_NANR, FALSE, 13529);
@@ -763,7 +785,7 @@ static void StartMenu_InitSprites(StartMenu *menu, u8 *options, u32 optionCount,
         SpriteTemplate template;
 
         template = sSpriteTemplates[ICON_TEMPLATE];
-        template.y += 24 * i;
+        template.y += menu->itemHeight * i;
 
         if (options[i] == START_MENU_OPTION_BAG && gender == GENDER_FEMALE) {
             template.animIdx = 9 * ICON_ANIM_COUNT;
@@ -800,10 +822,11 @@ static void StartMenu_AnimateSprites(StartMenu *menu)
     }
 }
 
-static void StartMenu_SetCursorPos(Sprite *sprite, u32 pos)
+static void StartMenu_SetCursorPos(StartMenu *menu, u32 pos)
 {
+    Sprite *sprite = menu->sprites[CURSOR_SPRITE_INDEX]->sprite;
     VecFx32 position = *(Sprite_GetPosition(sprite));
-    position.y = (20 + 24 * pos) * FX32_ONE;
+    position.y = (20 + menu->itemHeight * pos) * FX32_ONE;
 
     Sprite_SetPosition(sprite, &position);
 }
@@ -915,6 +938,48 @@ static BOOL StartMenu_ExitPokedex(FieldTask *fieldTask)
 
     if (menu->taskData != NULL) {
         Heap_FreeExplicit(HEAP_ID_FIELD2, menu->taskData);
+    }
+
+    menu->state = START_MENU_STATE_REINIT;
+
+    return FALSE;
+}
+
+static BOOL StartMenu_SelectRoutes(FieldTask *fieldTask)
+{
+    StartMenu *menu = FieldTask_GetEnv(fieldTask);
+
+    FieldMap_FadeScreen(FADE_TYPE_BRIGHTNESS_OUT);
+
+    menu->callback = StartMenu_OpenRoutes;
+    menu->state = START_MENU_STATE_APP_START;
+
+    return TRUE;
+}
+
+// Opens the Town Map the way the Bag's key item does (cursor on the player's location, route
+// cards on) and returns to the start menu like the Pokedex.
+static BOOL StartMenu_OpenRoutes(FieldTask *fieldTask)
+{
+    FieldSystem *fieldSystem = FieldTask_GetFieldSystem(fieldTask);
+    StartMenu *menu = FieldTask_GetEnv(fieldTask);
+
+    menu->taskData = FieldSystem_OpenTownMapItem(fieldSystem);
+    menu->callback = StartMenu_ExitRoutes;
+
+    return FALSE;
+}
+
+static BOOL StartMenu_ExitRoutes(FieldTask *fieldTask)
+{
+    FieldSystem *fieldSystem = FieldTask_GetFieldSystem(fieldTask);
+    StartMenu *menu = FieldTask_GetEnv(fieldTask);
+
+    FieldSystem_StartFieldMap(fieldSystem);
+
+    if (menu->taskData != NULL) {
+        Heap_FreeExplicit(HEAP_ID_FIELD2, menu->taskData);
+        menu->taskData = NULL;
     }
 
     menu->state = START_MENU_STATE_REINIT;

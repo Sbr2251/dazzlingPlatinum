@@ -1,0 +1,169 @@
+{
+ "name": "route_dex_townmap_bag_item",
+ "_note": "R3: A1-04 (Jubilife, Pokedex + Town Map): the start menu has 8 entries (POKEDEX, ROUTES, POKEMON, BAG, ...; 22 px rows). Bag -> Key Items (touch the wheel icon) -> Town Map -> USE: card layout on the bottom screen (Jubilife City has no card: frame with the name). Touch the moved zoom button (bottom centre): zoomed map with signpost/description; touch again: back to the card layout. B returns to the Bag, then the field.",
+ "requires_exists": [
+  "~/dz-team.noindex/parity-hudgame/.parity-out/saves/A1-04_jubilife_before_rally.sav"
+ ],
+ "start": {
+  "save": "~/dz-team.noindex/parity-hudgame/.parity-out/saves/A1-04_jubilife_before_rally.sav"
+ },
+ "config": {
+  "ScreenLayout": "wide",
+  "InternalResolutionScale": "4"
+ },
+ "env": {
+  "SIM_RENDERER": "gpu"
+ },
+ "steps": [
+  {
+   "step": 900
+  },
+  {
+   "press_until": {
+    "app": "field"
+   },
+   "keys": "A",
+   "press_frames": 10,
+   "interval_frames": 300,
+   "timeout_frames": 7200
+  },
+  {
+   "step": 300
+  },
+  {
+   "press": "X",
+   "frames": 10
+  },
+  {
+   "step": 120
+  },
+  {
+   "screenshot": "bag_start_menu_8_entries"
+  },
+  {
+   "press": "DOWN",
+   "frames": 10
+  },
+  {
+   "step": 60
+  },
+  {
+   "press": "DOWN",
+   "frames": 10
+  },
+  {
+   "step": 60
+  },
+  {
+   "press": "DOWN",
+   "frames": 10
+  },
+  {
+   "step": 60
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 240
+  },
+  {
+   "touch": [
+    222,
+    38
+   ],
+   "frames": 10
+  },
+  {
+   "step": 120
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 180
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 240
+  },
+  {
+   "assert": {
+    "path": "field_ready",
+    "op": "eq",
+    "value": false
+   }
+  },
+  {
+   "screenshot": "bag_town_map_jubilife"
+  },
+  {
+   "touch": [
+    128,
+    150
+   ],
+   "frames": 5
+  },
+  {
+   "step": 4
+  },
+  {
+   "screenshot": "bag_town_map_zoom_tap_shockwave"
+  },
+  {
+   "step": 200
+  },
+  {
+   "screenshot": "bag_town_map_zoomed"
+  },
+  {
+   "touch": [
+    128,
+    96
+   ],
+   "frames": 5
+  },
+  {
+   "step": 200
+  },
+  {
+   "screenshot": "bag_town_map_unzoomed"
+  },
+  {
+   "press": "B",
+   "frames": 10
+  },
+  {
+   "step": 300
+  },
+  {
+   "screenshot": "bag_town_map_back_in_bag"
+  },
+  {
+   "press": "B",
+   "frames": 10
+  },
+  {
+   "step": 300
+  },
+  {
+   "press": "B",
+   "frames": 10
+  },
+  {
+   "step": 60
+  },
+  {
+   "wait_until": {
+    "field_ready": true
+   },
+   "timeout_frames": 600
+  }
+ ],
+ "timeout": 900
+}

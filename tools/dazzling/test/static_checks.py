@@ -403,8 +403,21 @@ def check_gen5_move_cam(root):
     return [f"gen5_move_cam: {line}" for line in (r.stdout + r.stderr).splitlines() if line.strip()] if r.returncode else []
 
 
+def check_route_dex(root):
+    """include/generated/route_dex_table.h and tools/route_dex/route_dex_bits.json are generated
+    from res/field/maps/*/encounters.json by tools/route_dex/gen_route_dex.py: flag them when a
+    map's encounters changed without a rerun (or a map exceeds ROUTE_DEX_MAX_SPECIES)."""
+    import subprocess
+    tool = os.path.join(root, "tools", "route_dex", "gen_route_dex.py")
+    if not os.path.exists(tool):
+        return []
+    r = subprocess.run([sys.executable, tool, "--check"], capture_output=True, text=True)
+    return [f"route_dex: {line}" for line in (r.stdout + r.stderr).splitlines() if line.strip()] if r.returncode else []
+
+
 CHECKS = {
     "gen5_move_cam": check_gen5_move_cam,
+    "route_dex": check_route_dex,
     "script_targets": check_script_targets,
     "text_labels": check_text_labels,
     "event_scripts": check_event_scripts,

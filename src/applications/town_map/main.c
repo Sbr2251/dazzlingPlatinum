@@ -51,7 +51,7 @@ typedef struct TownMapAppFunctionSet {
 } TownMapAppFunctionSet;
 
 static void TownMapAppVBlankCB(void *appData);
-static void SetVRAMBanks(void);
+static void SetVRAMBanks(enum TownMapMode mode);
 static BOOL InitDefaultAppResources(TownMapAppData *appData);
 static void InitBGLayers(TownMapAppData *appData, BgConfig *bgConfig);
 static void LoadBGGraphics(TownMapAppData *appData);
@@ -185,7 +185,7 @@ static void TownMapAppVBlankCB(void *_appData)
     OS_SetIrqCheckFlag(OS_IE_V_BLANK);
 }
 
-static void SetVRAMBanks(void)
+static void SetVRAMBanks(enum TownMapMode mode)
 {
     GXBanks vramBanks = {
         GX_VRAM_BG_128_A,
@@ -199,6 +199,12 @@ static void SetVRAMBanks(void)
         GX_VRAM_TEX_NONE,
         GX_VRAM_TEXPLTT_NONE
     };
+
+    if (mode == TOWN_MAP_MODE_ITEM) {
+        // Route dex cards: room for the card's party icons on the bottom screen. Bank D is
+        // otherwise unused here; the 1D 32K mapping still addresses its first 32 KB.
+        vramBanks.unk_18 = GX_VRAM_SUB_OBJ_128_D;
+    }
 
     GXLayers_SetBanks(&vramBanks);
 }
@@ -232,7 +238,7 @@ static BOOL InitDefaultAppResources(TownMapAppData *appData)
         appData->mapBlockList = TownMap_ReadBlocks("data/tmap_block.dat", appData->heapID);
         break;
     case 1:
-        SetVRAMBanks();
+        SetVRAMBanks(appData->mode);
         appData->bgConfig = BgConfig_New(appData->heapID);
         InitBGLayers(appData, appData->bgConfig);
         LoadBGGraphics(appData);

@@ -1,0 +1,133 @@
+{
+ "name": "route_dex_townmap_start_menu_routes",
+ "_note": "R3: real backend. A1-03 warped to Route 202 (visited: 201 from the load, 202 from the warp). ROUTES opens the Town Map on Route 202 with its real card (9 tiles, all dark: no Pokedex yet); R jumps to Route 201 (the only other visited route); DOWN moves the cursor to Twinleaf Town, whose card is unvisited in this pre-Route-Dex save: frame with the name and ???. Returns to the field.",
+ "requires_exists": [
+  "~/dz-team.noindex/parity-hudgame/.parity-out/saves/A1-03_route201_to_sandgem.sav"
+ ],
+ "start": {
+  "save": "~/dz-team.noindex/parity-hudgame/.parity-out/saves/A1-03_route201_to_sandgem.sav"
+ },
+ "config": {
+  "ScreenLayout": "wide",
+  "InternalResolutionScale": "4"
+ },
+ "env": {
+  "SIM_RENDERER": "gpu"
+ },
+ "steps": [
+  {
+   "step": 900
+  },
+  {
+   "press_until": {
+    "app": "field"
+   },
+   "keys": "A",
+   "press_frames": 10,
+   "interval_frames": 300,
+   "timeout_frames": 7200
+  },
+  {
+   "step": 300
+  },
+  {
+   "warp": {
+    "map": "MAP_HEADER_ROUTE_202",
+    "x": 183,
+    "z": 829,
+    "dir": "DIR_NORTH"
+   }
+  },
+  {
+   "wait_until": {
+    "player.map": "MAP_HEADER_ROUTE_202"
+   },
+   "timeout_frames": 1200
+  },
+  {
+   "step": 300
+  },
+  {
+   "give_item": "ITEM_TOWN_MAP",
+   "qty": 1
+  },
+  {
+   "step": 30
+  },
+  {
+   "inspect": {
+    "what": "route_dex",
+    "assert": {
+     "path": "visited",
+     "op": "eq",
+     "value": true
+    }
+   }
+  },
+  {
+   "press": "X",
+   "frames": 10
+  },
+  {
+   "step": 120
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 240
+  },
+  {
+   "assert": {
+    "path": "field_ready",
+    "op": "eq",
+    "value": false
+   }
+  },
+  {
+   "screenshot": "routes_real_route202"
+  },
+  {
+   "press": "R",
+   "frames": 10
+  },
+  {
+   "step": 40
+  },
+  {
+   "screenshot": "routes_real_r_route201"
+  },
+  {
+   "press": "DOWN",
+   "frames": 2
+  },
+  {
+   "step": 40
+  },
+  {
+   "screenshot": "routes_real_down_twinleaf_unvisited"
+  },
+  {
+   "press": "B",
+   "frames": 10
+  },
+  {
+   "step": 300
+  },
+  {
+   "press": "B",
+   "frames": 10
+  },
+  {
+   "step": 60
+  },
+  {
+   "wait_until": {
+    "field_ready": true
+   },
+   "timeout_frames": 600
+  }
+ ],
+ "timeout": 900
+}

@@ -1,0 +1,143 @@
+{
+ "name": "route_dex_townmap_fly",
+ "_note": "R3 regression: A2-99 (end of arc 2, Route 209). Start menu (8 entries) -> POKEMON -> Infernape -> Fly: the classic fly map (no route card, R does nothing), two cells west is Hearthome City, A flies there. NOTE: Fly itself crashes intermittently after landing (SIGSEGV in SpriteList_Update/DrawCellToSurface2D_ ~frame 3090); this reproduces on main 09abf5f24 without any route dex change.",
+ "requires_exists": [
+  "~/dz-team.noindex/parity-hudgame/.parity-out/saves/A2-99_end_of_arc2.sav"
+ ],
+ "start": {
+  "save": "~/dz-team.noindex/parity-hudgame/.parity-out/saves/A2-99_end_of_arc2.sav"
+ },
+ "config": {
+  "ScreenLayout": "wide",
+  "InternalResolutionScale": "4"
+ },
+ "env": {
+  "SIM_RENDERER": "gpu"
+ },
+ "steps": [
+  {
+   "step": 900
+  },
+  {
+   "press_until": {
+    "app": "field"
+   },
+   "keys": "A",
+   "press_frames": 10,
+   "interval_frames": 300,
+   "timeout_frames": 7200
+  },
+  {
+   "step": 300
+  },
+  {
+   "press": "X",
+   "frames": 10
+  },
+  {
+   "step": 120
+  },
+  {
+   "press": "DOWN",
+   "frames": 10
+  },
+  {
+   "step": 30
+  },
+  {
+   "press": "DOWN",
+   "frames": 10
+  },
+  {
+   "step": 30
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 240
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 60
+  },
+  {
+   "press": "DOWN",
+   "frames": 10
+  },
+  {
+   "step": 30
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 300
+  },
+  {
+   "assert": {
+    "path": "field_ready",
+    "op": "eq",
+    "value": false
+   }
+  },
+  {
+   "screenshot": "fly_map_route209"
+  },
+  {
+   "press": "R",
+   "frames": 10
+  },
+  {
+   "step": 40
+  },
+  {
+   "press": "LEFT",
+   "frames": 2
+  },
+  {
+   "step": 20
+  },
+  {
+   "press": "LEFT",
+   "frames": 2
+  },
+  {
+   "step": 20
+  },
+  {
+   "screenshot": "fly_map_hearthome"
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 60
+  },
+  {
+   "wait_until": {
+    "app": "field"
+   },
+   "timeout_frames": 1800
+  },
+  {
+   "wait_until": {
+    "player.map": "MAP_HEADER_HEARTHOME_CITY"
+   },
+   "timeout_frames": 1800
+  },
+  {
+   "step": 200
+  },
+  {
+   "screenshot": "fly_landed_hearthome"
+  }
+ ],
+ "timeout": 900
+}

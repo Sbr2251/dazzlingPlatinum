@@ -94,6 +94,8 @@ void TownMapContext_Init(FieldSystem *fieldSystem, TownMapContext *ctx, enum Tow
     Location *playerLocation = FieldOverworldState_GetPlayerLocation(fieldState);
 
     currentMap = playerLocation->mapHeaderID;
+    ctx->currentMapHeader = currentMap;
+    ctx->saveData = fieldSystem->saveData;
 
     while (j >= 0) {
         if (currentMap == sDistWorldMapOffsets[j].mapHeader) {

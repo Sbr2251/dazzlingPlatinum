@@ -10,6 +10,7 @@
 #include "heap.h"
 #include "inlines.h"
 #include "math_util.h"
+#include "route_dex.h"
 #include "savedata_misc.h"
 #include "system.h"
 #include "unk_0209A74C.h"
@@ -80,6 +81,7 @@ SaveData *SaveData_Init(void)
         saveData->fullSaveRequired = FALSE;
     case LOAD_RESULT_CORRUPT:
         SaveDataState_Load(saveData);
+        RouteDex_SaveData_Load(saveData);
 
         saveData->dataExists = TRUE;
         saveData->isNewGameData = FALSE;
@@ -179,6 +181,7 @@ BOOL SaveData_Load(SaveData *saveData)
     if (loadSucceeded) {
         saveData->dataExists = TRUE;
         saveData->isNewGameData = FALSE;
+        RouteDex_SaveData_Load(saveData);
 
         int frontierResult, videoResult;
         SaveDataExtra_LoadCheck(saveData, &frontierResult, &videoResult);
@@ -247,6 +250,7 @@ void SaveData_Clear(SaveData *saveData)
     saveData->fullSaveRequired = TRUE;
 
     SaveTable_Clear(&saveData->body, saveData->pageInfo);
+    RouteDex_SaveData_Clear();
 }
 
 BOOL SaveData_BackupExists(const SaveData *saveData)
@@ -822,6 +826,11 @@ static int SaveDataState_Main(SaveData *saveData, SaveDataState *state)
 static void SaveDataState_End(SaveData *saveData, SaveDataState *state, int saveResult)
 {
     int i;
+
+    // Route Dex progress (outside the vanilla blocks, see route_dex.c) goes with the normal block
+    if (saveResult != SAVE_RESULT_CORRUPT && state->startBlock == SAVE_BLOCK_ID_NORMAL) {
+        RouteDex_SaveData_Write(saveData);
+    }
 
     if (saveResult == SAVE_RESULT_CORRUPT) {
         SAVE_TXN_ROLLBACK();

@@ -44,6 +44,13 @@
    "step": 60
   },
   {
+   "press": "DOWN",
+   "frames": 10
+  },
+  {
+   "step": 60
+  },
+  {
    "press": "A",
    "frames": 10
   },
@@ -56,7 +63,7 @@
    "tolerance": 0.0
   }
  ],
- "_note": "Start menu (X), DOWN twice, A: bag, Items pocket (Max Repel x99 on this save). Full frame.",
+ "_note": "Start menu (X), DOWN three times (POKEDEX, ROUTES, POKEMON, BAG), A: bag, Items pocket (Max Repel x99 on this save). Full frame.",
  "config": {
   "ScreenLayout": "wide"
  },

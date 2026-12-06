@@ -41,6 +41,7 @@
 #include "pc_boxes.h"
 #include "pokemon.h"
 #include "pokeradar.h"
+#include "route_dex.h"
 #include "save_player.h"
 #include "script_manager.h"
 #include "sound.h"
@@ -103,6 +104,9 @@ static BOOL FieldTask_RunBattle(FieldTask *task)
 
     switch (*state) {
     case 0:
+        // Every battle starts here (wild, honey tree, fishing, safari, scripted, trainer...):
+        // the Route Dex records the wild battlers on the current map's card.
+        RouteDex_OnBattleStart(fieldSystem->saveData, fieldSystem->location->mapHeaderID, dto);
         FieldSystem_StartBattleProcess(fieldSystem, dto);
         (*state)++;
         break;
