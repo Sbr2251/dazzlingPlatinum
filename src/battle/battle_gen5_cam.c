@@ -52,9 +52,13 @@
 // (and the whole opponent intro, GIF 158-326) within a pixel or two.
 static const float kCamDefaultPos[3] = { 6.70f, 6.70f, 17.30f };
 static const float kCamDefaultTgt[3] = { 0.00f, 2.60f, 0.00f };
-// Doubles keep the legacy Gen 5 home pose (their pads and scales were tuned for it)
-static const float kCamDoublesPos[3] = { 8.60f, 5.05f, 19.20f };
-static const float kCamDoublesTgt[3] = { 1.35f, 1.85f, -1.50f };
+// Doubles (legacy Gen 5 pads and scales) for layout A: a higher view from the right that, with the
+// lens shift, keeps the four battlers in SCENE around the doubles HUD. The foes stand at x 158 and
+// 210 with their feet at y 68-76, above the player box stack (y >= 79); the player's mons stand at
+// x 39 and 110 with their feet at y 145 and 173, left of the stack and their heads below the foe
+// box pair (y <= 75)
+static const float kCamDoublesPos[3] = { 9.00f, 7.50f, 21.00f };
+static const float kCamDoublesTgt[3] = { 0.00f, 1.00f, 0.00f };
 // pokebw2 command_zoom_single.s: the command-menu camera (battle.gif 470-520), eased in over 7
 // frames as the menu opens, sprites at scale 1. Lower and to the left of CAMERA_DEFAULT: the
 // player's back sprite grows and is cropped by the text strip, the foe sits top right.
