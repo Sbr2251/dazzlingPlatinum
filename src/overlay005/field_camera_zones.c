@@ -24,7 +24,7 @@
 // deltas from overshooting past horizon or flipping behind target).
 #define CAMERA_ZONE_MIN_PITCH_IDX (-F32_DEG_TO_IDX(75.0))
 #define CAMERA_ZONE_MAX_PITCH_IDX (-F32_DEG_TO_IDX(6.0))
-#define CAMERA_ZONE_MIN_DIST      FX32_CONST(130.0)
+#define CAMERA_ZONE_MIN_DIST      FX32_CONST(92.0)
 #define CAMERA_ZONE_MAX_DIST      FX32_CONST(1800.0)
 #define CAMERA_ZONE_MIN_FOV_IDX   F32_DEG_TO_IDX(4.0)
 #define CAMERA_ZONE_MAX_FOV_IDX   F32_DEG_TO_IDX(22.0)
@@ -102,25 +102,25 @@ static const CameraZone sCameraZones[] = {
     },
     {
         // Canalave City Zone A: North Harbor Overlook Plaza (Skyarrow-style hero view).
-        // Low -6 deg horizon pitch, wide half-FOV, closer distance, gentle +4 deg NNW yaw
+        // Low -10 deg horizon pitch, 17.5 deg half-FOV, 180 dist, gentle +3 deg NNW yaw
         // looking across the harbor bay toward Iron Island and the distant port skyline.
         .mapHeaderID = MAP_HEADER_CANALAVE_CITY,
         .axis = CAMERA_ZONE_AXIS_Z,
-        .fadeTiles = 3,
-        .x0 = 47,
-        .z0 = 700,
-        .x1 = 62,
-        .z1 = 708,
-        .progressStart = 711,
+        .fadeTiles = 2,
+        .x0 = 48,
+        .z0 = 701,
+        .x1 = 61,
+        .z1 = 707,
+        .progressStart = 709,
         .progressEnd = 704,
-        .pitchDelta = F32_DEG_TO_IDX(53.0),
-        .yawDelta = F32_DEG_TO_IDX(4.0),
-        .distanceDelta = FX32_CONST(-519.0),
-        .fovDelta = F32_DEG_TO_IDX(9.9),
-        .nearDelta = FX32_CONST(-118.0),
-        .farDelta = FX32_CONST(1900.0),
-        .targetOffsetY = FX32_CONST(22.0),
-        .targetOffsetZ = FX32_CONST(-8.0),
+        .pitchDelta = F32_DEG_TO_IDX(36.5),
+        .yawDelta = F32_DEG_TO_IDX(3.0),
+        .distanceDelta = FX32_CONST(-245.0),
+        .fovDelta = F32_DEG_TO_IDX(4.5),
+        .nearDelta = FX32_CONST(-20.0),
+        .farDelta = FX32_CONST(1100.0),
+        .targetOffsetY = FX32_CONST(20.0),
+        .targetOffsetZ = FX32_CONST(-10.0),
         .horizonWeight = FX32_ONE,
         .gen5Only = TRUE,
     },
@@ -131,44 +131,44 @@ static const CameraZone sCameraZones[] = {
         .mapHeaderID = MAP_HEADER_CANALAVE_CITY,
         .axis = CAMERA_ZONE_AXIS_Z,
         .fadeTiles = 3,
-        .x0 = 33,
-        .z0 = 687,
+        .x0 = 36,
+        .z0 = 688,
         .x1 = 62,
-        .z1 = 699,
-        .progressStart = 701,
-        .progressEnd = 695,
-        .pitchDelta = F32_DEG_TO_IDX(48.0),
-        .yawDelta = F32_DEG_TO_IDX(8.0),
-        .distanceDelta = FX32_CONST(-472.0),
-        .fovDelta = F32_DEG_TO_IDX(8.9),
-        .nearDelta = FX32_CONST(-118.0),
-        .farDelta = FX32_CONST(1900.0),
-        .targetOffsetY = FX32_CONST(22.0),
+        .z1 = 701,
+        .progressStart = 698,
+        .progressEnd = 692,
+        .pitchDelta = F32_DEG_TO_IDX(34.5),
+        .yawDelta = F32_DEG_TO_IDX(5.0),
+        .distanceDelta = FX32_CONST(-230.0),
+        .fovDelta = F32_DEG_TO_IDX(4.5),
+        .nearDelta = FX32_CONST(-20.0),
+        .farDelta = FX32_CONST(1100.0),
+        .targetOffsetY = FX32_CONST(20.0),
         .targetOffsetZ = FX32_CONST(-6.0),
         .horizonWeight = FX32_ONE,
         .gen5Only = TRUE,
     },
     {
-        // Canalave City Zone B2: West Library Bridge Approach (x=34..42, z=699..712).
+        // Canalave City Zone B2: West Library Bridge Approach (x=33..42, z=700..707).
         // Smoothly eases the camera back from the bridge span as the player descends
         // onto the West Library Terrace.
         .mapHeaderID = MAP_HEADER_CANALAVE_CITY,
         .axis = CAMERA_ZONE_AXIS_Z,
-        .fadeTiles = 3,
+        .fadeTiles = 2,
         .x0 = 33,
         .z0 = 700,
-        .x1 = 43,
-        .z1 = 710,
-        .progressStart = 712,
+        .x1 = 42,
+        .z1 = 707,
+        .progressStart = 709,
         .progressEnd = 703,
-        .pitchDelta = F32_DEG_TO_IDX(42.0),
-        .yawDelta = F32_DEG_TO_IDX(-6.0),
-        .distanceDelta = FX32_CONST(-425.0),
-        .fovDelta = F32_DEG_TO_IDX(8.5),
-        .nearDelta = FX32_CONST(-115.0),
-        .farDelta = FX32_CONST(1900.0),
-        .targetOffsetY = FX32_CONST(22.0),
-        .targetOffsetZ = FX32_CONST(-8.0),
+        .pitchDelta = F32_DEG_TO_IDX(30.0),
+        .yawDelta = F32_DEG_TO_IDX(-4.0),
+        .distanceDelta = FX32_CONST(-205.0),
+        .fovDelta = F32_DEG_TO_IDX(4.0),
+        .nearDelta = FX32_CONST(-20.0),
+        .farDelta = FX32_CONST(1100.0),
+        .targetOffsetY = FX32_CONST(18.0),
+        .targetOffsetZ = FX32_CONST(-6.0),
         .horizonWeight = FX32_ONE,
         .gen5Only = TRUE,
     },
@@ -185,15 +185,15 @@ static const CameraZone sCameraZones[] = {
         .z1 = 726,
         .progressStart = 50,
         .progressEnd = 44,
-        .pitchDelta = F32_DEG_TO_IDX(18.0),
-        .yawDelta = F32_DEG_TO_IDX(10.0),
-        .distanceDelta = FX32_CONST(-110.0),
-        .fovDelta = F32_DEG_TO_IDX(2.5),
-        .nearDelta = FX32_CONST(-40.0),
+        .pitchDelta = F32_DEG_TO_IDX(14.0),
+        .yawDelta = F32_DEG_TO_IDX(7.0),
+        .distanceDelta = FX32_CONST(-85.0),
+        .fovDelta = F32_DEG_TO_IDX(2.0),
+        .nearDelta = FX32_CONST(-12.0),
         .farDelta = FX32_CONST(500.0),
         .targetOffsetY = FX32_CONST(8.0),
         .targetOffsetZ = 0,
-        .horizonWeight = FX32_ONE / 2,
+        .horizonWeight = 0,
         .gen5Only = TRUE,
     },
     {
@@ -218,13 +218,13 @@ static const CameraZone sCameraZones[] = {
         .farDelta = FX32_CONST(700.0),
         .targetOffsetY = FX32_CONST(8.0),
         .targetOffsetZ = 0,
-        .horizonWeight = FX32_ONE / 2,
+        .horizonWeight = 0,
         .gen5Only = TRUE,
     },
     {
         // Snowpoint City: Grand Temple Avenue & Aurora Glacier Overlook.
         // Walking north from Snowpoint Gym plaza (z=216) up toward Snowpoint Temple
-        // (z=198) smoothly lowers the camera toward the horizon, revealing the
+        // (z=198) smoothly lowers the camera toward -8 deg, revealing the
         // mountain range and live Aurora Borealis across the Arctic night sky.
         .mapHeaderID = MAP_HEADER_SNOWPOINT_CITY,
         .axis = CAMERA_ZONE_AXIS_Z,
@@ -235,38 +235,40 @@ static const CameraZone sCameraZones[] = {
         .z1 = 216,
         .progressStart = 217,
         .progressEnd = 207,
-        .pitchDelta = F32_DEG_TO_IDX(56.5),
+        .pitchDelta = F32_DEG_TO_IDX(38.5),
         .yawDelta = 0,
-        .distanceDelta = FX32_CONST(-475.0),
-        .fovDelta = F32_DEG_TO_IDX(10.5),
-        .nearDelta = FX32_CONST(-118.0),
-        .farDelta = FX32_CONST(1900.0),
-        .targetOffsetY = FX32_CONST(25.0),
-        .targetOffsetZ = FX32_CONST(-10.0),
+        .distanceDelta = FX32_CONST(-245.0),
+        .fovDelta = F32_DEG_TO_IDX(5.0),
+        .nearDelta = FX32_CONST(-20.0),
+        .farDelta = FX32_CONST(1100.0),
+        .targetOffsetY = FX32_CONST(22.0),
+        .targetOffsetZ = FX32_CONST(-8.0),
         .horizonWeight = FX32_ONE,
         .gen5Only = TRUE,
     },
     {
         // Sunyshore City: Solar Observatory Pier & Pokemon League Falls Overlook.
-        // Walking north onto the pier (x=853..860, z=738..742) smoothly lowers pitch
-        // toward -7 deg, opening an ocean vista toward Route 223 and the live skybox.
+        // Walking north onto the pier (z=743 -> 740) lowers pitch to -8 deg and pulls
+        // distance to 135 (keeping the camera north of Sunyshore's elevated blue skywalk
+        // at z=748..751 so it never cuts across the foreground). Stepping south off the
+        // pier (z=741 -> 743) glides smoothly back up to the -46.5 deg town view.
         .mapHeaderID = MAP_HEADER_SUNYSHORE_CITY,
         .axis = CAMERA_ZONE_AXIS_Z,
-        .fadeTiles = 3,
+        .fadeTiles = 2,
         .x0 = 852,
         .z0 = 737,
-        .x1 = 862,
-        .z1 = 744,
-        .progressStart = 747,
+        .x1 = 861,
+        .z1 = 742,
+        .progressStart = 743,
         .progressEnd = 740,
-        .pitchDelta = F32_DEG_TO_IDX(50.8),
+        .pitchDelta = F32_DEG_TO_IDX(38.5),
         .yawDelta = 0,
-        .distanceDelta = FX32_CONST(-508.0),
-        .fovDelta = F32_DEG_TO_IDX(9.9),
-        .nearDelta = FX32_CONST(-195.0),
-        .farDelta = FX32_CONST(1670.0),
-        .targetOffsetY = FX32_CONST(24.0),
-        .targetOffsetZ = FX32_CONST(-10.0),
+        .distanceDelta = FX32_CONST(-325.0),
+        .fovDelta = F32_DEG_TO_IDX(5.0),
+        .nearDelta = FX32_CONST(-22.0),
+        .farDelta = FX32_CONST(1100.0),
+        .targetOffsetY = FX32_CONST(20.0),
+        .targetOffsetZ = FX32_CONST(-22.0),
         .horizonWeight = FX32_ONE,
         .gen5Only = TRUE,
     },
@@ -611,12 +613,15 @@ fx32 FieldCameraZones_GetHorizonBlend(void)
 
 BOOL FieldCameraZones_GetHorizonCullZ(fx32 *outCullZ)
 {
-    if (sZoneState.curHorizonBlend <= (FX32_ONE / 4) || !sZoneState.baseCaptured) {
+    if (!sZoneState.baseCaptured || sZoneState.curHorizonBlend < ((FX32_ONE * 3) / 4)) {
+        return FALSE;
+    }
+    if ((sZoneState.basePitch + sZoneState.appliedPitch) <= -F32_DEG_TO_IDX(20.0)) {
         return FALSE;
     }
     if (outCullZ != NULL) {
-        // Cull any chunk whose northernmost edge is within 1.5 tiles of (or behind) the camera plane.
-        *outCullZ = sZoneState.lastCamZ - FX32_CONST(24.0);
+        // Cull any chunk whose northernmost edge is at least 2 tiles south (behind) the camera plane.
+        *outCullZ = sZoneState.lastCamZ + FX32_CONST(32.0);
     }
     return TRUE;
 }

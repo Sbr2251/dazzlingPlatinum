@@ -197,6 +197,7 @@ void FieldCamera_Create(const VecFx32 *_target, FieldSystem *fieldSystem, enum C
         // full building facades, vertical trees, and distant horizons.
         switch (configID) {
         case CAMERA_TYPE_DEFAULT:
+        case CAMERA_TYPE_SLIGHTLY_ZOOMED_OUT:
             cameraAngle.x = (u16)(-F32_DEG_TO_IDX(46.5));
             distance = FX32_CONST(425.0);
             verticalFov = (u16)F32_DEG_TO_IDX(13.0);

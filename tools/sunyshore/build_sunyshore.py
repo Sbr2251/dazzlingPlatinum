@@ -128,6 +128,13 @@ def build_chunk_096() -> bytes:
     # 1. Sleek Photovoltaic Solar-Glass Observatory Pier Deck (x=853.4..860.6, z=737.4..742.8)
     mb.box("ss_solar", 853.4, y0 + 0.03, 737.4, 860.6, y0 + 0.03, 742.8, uv_scale=0.5, faces="top")
     mb.box("ss_metal", 853.2, -0.55, 737.2, 860.8, y0 + 0.03, 743.0, uv_scale=0.5, faces="north,west,east")
+    # Clean metallic stair-step transition lip along the south pier rim (z=742.8..743.2)
+    mb.box("ss_metal", 853.2, y0, 742.8, 860.8, y0 + 0.03, 743.0, uv_scale=0.5, faces="top,south")
+    mb.box("ss_metal", 853.3, y0 - 0.02, 743.0, 860.7, y0 + 0.015, 743.2, uv_scale=0.5, faces="top,south,west,east")
+    mb.quad("ss_glow",
+            (853.95, y0 + 0.036, 742.84), (853.95, y0 + 0.036, 742.94),
+            (860.05, y0 + 0.036, 742.94), (860.05, y0 + 0.036, 742.84),
+            [(0.05, 0.05), (0.05, 0.45), (0.95, 0.45), (0.95, 0.05)], color=(180, 250, 255))
     # Glowing solar-cyan edge light strip along the north pier rim
     mb.quad("ss_glow",
             (853.4, y0 + 0.05, 737.42), (853.4, y0 + 0.05, 737.62),
@@ -140,30 +147,30 @@ def build_chunk_096() -> bytes:
             (860.6, y0 + 0.78, 737.45), (853.4, y0 + 0.78, 737.45),
             [(0.0, 1.0), (3.6, 1.0), (3.6, 0.0), (0.0, 0.0)])
     mb.quad("ss_rail",
-            (853.45, y0 + 0.03, 737.45), (853.45, y0 + 0.03, 742.5),
-            (853.45, y0 + 0.78, 742.5), (853.45, y0 + 0.78, 737.45),
-            [(0.0, 1.0), (2.5, 1.0), (2.5, 0.0), (0.0, 0.0)])
+            (853.45, y0 + 0.03, 737.45), (853.45, y0 + 0.03, 742.8),
+            (853.45, y0 + 0.78, 742.8), (853.45, y0 + 0.78, 737.45),
+            [(0.0, 1.0), (2.65, 1.0), (2.65, 0.0), (0.0, 0.0)])
     mb.quad("ss_rail",
-            (860.55, y0 + 0.03, 742.5), (860.55, y0 + 0.03, 737.45),
-            (860.55, y0 + 0.78, 737.45), (860.55, y0 + 0.78, 742.5),
-            [(0.0, 1.0), (2.5, 1.0), (2.5, 0.0), (0.0, 0.0)])
+            (860.55, y0 + 0.03, 742.8), (860.55, y0 + 0.03, 737.45),
+            (860.55, y0 + 0.78, 737.45), (860.55, y0 + 0.78, 742.8),
+            [(0.0, 1.0), (2.65, 1.0), (2.65, 0.0), (0.0, 0.0)])
 
-    # 3. 4 Sleek Sunyshore Solar Energy Pylons at the Pier corners + overarching Solar Arch at z=742.5
+    # 3. 4 Sleek Sunyshore Solar Energy Pylons at the Pier corners + overarching Solar Arch at z=742.8
     add_solar_pylon(mb, 853.55, y0, 737.55, height=3.1)
     add_solar_pylon(mb, 860.45, y0, 737.55, height=3.1)
-    add_solar_pylon(mb, 853.55, y0, 742.5, height=3.8)
-    add_solar_pylon(mb, 860.45, y0, 742.5, height=3.8)
-    # Graceful curved titanium solar arch spanning over the pier entrance (z=742.5)
+    add_solar_pylon(mb, 853.55, y0, 742.8, height=4.1)
+    add_solar_pylon(mb, 860.45, y0, 742.8, height=4.1)
+    # Graceful curved titanium solar arch spanning over the pier entrance (z=742.8) with raised camera clearance
     arch_pts = []
     for i in range(9):
         t = i / 8.0
         ax = 853.55 + (860.45 - 853.55) * t
-        ay = 3.25 + 1.35 * math.sin(math.pi * t)
-        arch_pts.append((ax, ay, 742.5))
+        ay = 3.85 + 1.45 * math.sin(math.pi * t)
+        arch_pts.append((ax, ay, 742.8))
     for i in range(8):
         mb.beam("ss_metal", arch_pts[i], arch_pts[i + 1], 0.16, uv_scale=1.0)
-        mb.beam("ss_glow", (arch_pts[i][0], arch_pts[i][1] - 0.14, 742.5),
-                (arch_pts[i + 1][0], arch_pts[i + 1][1] - 0.14, 742.5), 0.06, uv_scale=1.0,
+        mb.beam("ss_glow", (arch_pts[i][0], arch_pts[i][1] - 0.14, 742.8),
+                (arch_pts[i + 1][0], arch_pts[i + 1][1] - 0.14, 742.8), 0.06, uv_scale=1.0,
                 color=(180, 250, 255))
 
     # 4. Distant 3D Victory Road Waterfall Cliffs & Pokemon League Grand Citadel on the Northern Sea Horizon!
