@@ -244,6 +244,106 @@ static const CameraZone sCameraZones[] = {
         .horizonWeight = FX32_ONE,
         .gen5Only = TRUE,
     },
+    {
+        // Jubilife City: Metropolitan Central Boulevard & Skyline Vista.
+        // Walking north past the South Intersection (z=780) toward Central Plaza
+        // and Jubilife TV (z=756..744) gently tilts the Gen 5 camera toward -30.5 deg
+        // so the overhead LED archways, glass skyline, and skybox frame the avenue.
+        .mapHeaderID = MAP_HEADER_JUBILIFE_CITY,
+        .axis = CAMERA_ZONE_AXIS_Z,
+        .fadeTiles = 3,
+        .x0 = 165,
+        .z0 = 743,
+        .x1 = 181,
+        .z1 = 782,
+        .progressStart = 782,
+        .progressEnd = 758,
+        .pitchDelta = F32_DEG_TO_IDX(16.0),
+        .yawDelta = 0,
+        .distanceDelta = FX32_CONST(-105.0),
+        .fovDelta = F32_DEG_TO_IDX(2.5),
+        .nearDelta = FX32_CONST(-20.0),
+        .farDelta = FX32_CONST(600.0),
+        .targetOffsetY = FX32_CONST(12.0),
+        .targetOffsetZ = FX32_CONST(-6.0),
+        .horizonWeight = FX32_ONE,
+        .gen5Only = TRUE,
+    },
+    {
+        // Hearthome City: Grand Contest Promenade & Cathedral-Parkland Skyline.
+        // Walking north from the Upper Boulevard (z=703) under the Contest Hall
+        // Triumphal Archway (z=696) lifts the view to reveal the wrought-iron
+        // floral pergola, Contest Hall facade, twin bell spires, and live skybox.
+        .mapHeaderID = MAP_HEADER_HEARTHOME_CITY,
+        .axis = CAMERA_ZONE_AXIS_Z,
+        .fadeTiles = 3,
+        .x0 = 473,
+        .z0 = 690,
+        .x1 = 486,
+        .z1 = 702,
+        .progressStart = 703,
+        .progressEnd = 694,
+        .pitchDelta = F32_DEG_TO_IDX(30.0),
+        .yawDelta = 0,
+        .distanceDelta = FX32_CONST(-115.0),
+        .fovDelta = F32_DEG_TO_IDX(4.5),
+        .nearDelta = FX32_CONST(-20.0),
+        .farDelta = FX32_CONST(1200.0),
+        .targetOffsetY = FX32_CONST(18.0),
+        .targetOffsetZ = FX32_CONST(-8.0),
+        .horizonWeight = FX32_ONE,
+        .gen5Only = TRUE,
+    },
+    {
+        // Veilstone City Zone A: Meteor Shrine Sanctuary (SE crater terrace).
+        // Walking east through the Basalt-and-Starlight Gateway Arch (x=720) into
+        // the Fallen Star sanctuary gently lowers pitch and pans slightly east,
+        // framing the glowing Mega Starlight monoliths, craters, and skybox.
+        .mapHeaderID = MAP_HEADER_VEILSTONE_CITY,
+        .axis = CAMERA_ZONE_AXIS_X,
+        .fadeTiles = 3,
+        .x0 = 721,
+        .z0 = 614,
+        .x1 = 734,
+        .z1 = 635,
+        .progressStart = 719,
+        .progressEnd = 726,
+        .pitchDelta = F32_DEG_TO_IDX(16.0),
+        .yawDelta = F32_DEG_TO_IDX(6.0),
+        .distanceDelta = FX32_CONST(-65.0),
+        .fovDelta = F32_DEG_TO_IDX(2.5),
+        .nearDelta = FX32_CONST(-20.0),
+        .farDelta = FX32_CONST(600.0),
+        .targetOffsetY = FX32_CONST(10.0),
+        .targetOffsetZ = FX32_CONST(-4.0),
+        .horizonWeight = FX32_ONE,
+        .gen5Only = TRUE,
+    },
+    {
+        // Veilstone City Zone B: Department Store & Galactic Quarry Overlook Terrace.
+        // Walking north onto the Department Store terrace (z=603..606) dips pitch
+        // to showcase the towering Galactic HQ mesa, carved basalt quarry buttresses,
+        // floodlight towers, and live skybox above the northern cliff skyline.
+        .mapHeaderID = MAP_HEADER_VEILSTONE_CITY,
+        .axis = CAMERA_ZONE_AXIS_Z,
+        .fadeTiles = 3,
+        .x0 = 696,
+        .z0 = 599,
+        .x1 = 720,
+        .z1 = 607,
+        .progressStart = 610,
+        .progressEnd = 603,
+        .pitchDelta = F32_DEG_TO_IDX(22.0),
+        .yawDelta = 0,
+        .distanceDelta = FX32_CONST(-80.0),
+        .fovDelta = F32_DEG_TO_IDX(3.2),
+        .nearDelta = FX32_CONST(-20.0),
+        .farDelta = FX32_CONST(800.0),
+        .targetOffsetY = FX32_CONST(14.0),
+        .targetOffsetZ = FX32_CONST(-8.0),
+        .horizonWeight = FX32_ONE,
+        .gen5Only = TRUE,
+    },
 };
 
 typedef struct CameraZoneTargets {
