@@ -896,9 +896,6 @@ def build_chunk_048() -> bytes:
         # Keep the animated sea water plane everywhere!
         if mat.startswith("sea_"):
             return True
-        # Strip any west-edge border tree/impediment faces inside Gateway 2 (x=32..35, z=731.8..734.8)
-        if mat.startswith(("tree01", "imped")) and cx < 35.5 and 731.8 <= cz <= 734.8:
-            return False
         # Strip half-chopped stock tree skirts & dark tree shadows on West Library Terrace (z < 715.2)
         if mat.startswith(("tree01", "tshadow")) and cx < 43.0 and cz < 715.2:
             return False
@@ -1021,26 +1018,26 @@ def build_chunk_048() -> bytes:
     add_wooden_railing(mb, 51.15, 709.0, 51.15, 714.8, 0.01)
     add_harbor_lamp(mb, 51.5, 0.01, 713.5, height=2.4)
 
-    # C. West Library Harbor Terrace (Dead-spot #2 fix + Gateway 1: x=32.0..42.5, z=704.0..715.8!)
+    # C. West Library Harbor Terrace (Dead-spot #2 fix: x=32.0..42.5, z=704.0..715.8!)
     mb.box("cn_brick", 32.0, -0.60, 704.0, 42.5, 0.01, 715.8, uv_scale=0.5, faces="top")
     mb.box("cn_stone", 32.0, -0.60, 704.0, 42.5, -0.02, 715.8, uv_scale=0.5, faces="top,north,east,west")
     # Center plaza accent pad where the West Bridge Ramp lands
     mb.box("cn_plaza", 35.2, 0.02, 704.0, 39.4, 0.02, 709.0, uv_scale=0.5, faces="top")
-    # Gateway 1 (West Boulevard Opening, x=32.0..35.2, z=708.0..712.0) crisp cn_plaza curb accents
-    mb.box("cn_plaza", 32.0, 0.02, 708.0, 35.2, 0.02, 708.4, uv_scale=0.5, faces="top")
-    mb.box("cn_plaza", 32.0, 0.02, 711.6, 35.2, 0.02, 712.0, uv_scale=0.5, faces="top")
-    # Railings on North & East terrace edges (NO railing on west edge x=32, z=708..711!)
+    # Railings on North, West & East terrace edges
     add_wooden_railing(mb, 39.0, 704.18, 42.35, 704.18, 0.01)
     add_wooden_railing(mb, 32.15, 704.18, 35.6, 704.18, 0.01)
+    add_wooden_railing(mb, 32.15, 704.18, 32.15, 714.5, 0.01)
     add_wooden_railing(mb, 42.35, 704.18, 42.35, 714.2, 0.01)
     add_harbor_lamp(mb, 41.6, 0.01, 705.2, height=2.5)
     add_harbor_bench(mb, 41.4, 0.01, 708.5, "west")
-    # Crisp NW & SW evergreen pine cluster framing the north terrace while keeping Gateway 1 (z=708..711) 100% open!
+    # Crisp evergreen pine border along west terrace edge blending seamlessly into MAP_173 forest
     for px, pz, sc in [
         (33.2, 705.0, 1.15),
-        (32.8, 706.5, 1.05),
         (34.5, 705.0, 1.10),
-        (33.0, 713.3, 1.08),
+        (32.8, 706.5, 1.08),
+        (32.8, 709.2, 1.10),
+        (32.8, 711.6, 1.08),
+        (33.0, 713.4, 1.12),
     ]:
         add_pine_tree(mb, px, 0.01, pz, scale=sc)
 
@@ -1048,14 +1045,6 @@ def build_chunk_048() -> bytes:
     for lx in (43.6, 51.4):
         for lz in (722.2, 726.8):
             add_harbor_lamp(mb, lx, 0.0, lz, height=2.1)
-
-    # E. Gateway 2 (South-West Gym Avenue, x=32..35, z=732..734 -> crisp brick boulevard + flanking lamps!)
-    mb.box("cn_plaza", 32.0, 0.02, 732.0, 36.0, 0.02, 732.35, uv_scale=0.5, faces="top")
-    mb.box("cn_brick", 32.0, 0.02, 732.35, 36.0, 0.02, 734.65, uv_scale=0.5, faces="top")
-    mb.box("cn_plaza", 32.0, 0.02, 734.65, 36.0, 0.02, 735.0, uv_scale=0.5, faces="top")
-    # Flanking harbor lanterns strictly inside blocked gateway-flank tiles (32,731) & (32,735)
-    add_harbor_lamp(mb, 32.55, 0.0, 731.50, height=2.45)
-    add_harbor_lamp(mb, 32.55, 0.0, 735.42, height=2.45)
 
     # Merge new materials + meshes onto stock MAP_048 mesh
     existing_mats = {m["name"] for m in stock_mesh["materials"]}
@@ -1096,31 +1085,19 @@ def build_chunk_048() -> bytes:
     for wz in range(704, 715):
         for wx in range(33, 42):
             perms[wz - 704][wx - 32] = 0x0000
-    # Open Gateway 1 (West Library Terrace Boulevard, wx=32..34, wz=708..711 -> connects to MAP_682!)
-    for wz in (708, 709, 710, 711):
-        for wx in (32, 33, 34):
-            perms[wz - 704][wx - 32] = 0x0000
-    # Block NW & SW terrace pine trees & Gateway 1 flanking scholar plinths/lamps so player never clips them
+    # Keep Library north wall/roof area (wx=35..39, wz=713..714) blocked so player walks neatly around Library!
+    for wz in range(704, 715):
+        perms[wz - 704][32 - 32] = 0x8000
     for wx, wz in [
         (33, 704), (34, 704),
         (33, 705), (34, 705),
-        (32, 706), (33, 706),
-        (32, 707), (33, 707),
-        (32, 712), (33, 712),
-        (32, 713), (33, 713),
+        (33, 706), (33, 707),
+        (33, 712), (33, 713),
     ]:
         perms[wz - 704][wx - 32] = 0x8000
-    # Keep Library north wall/roof area (wx=35..39, wz=713..714) blocked so player walks neatly around Library!
     for wz in (713, 714):
         for wx in range(35, 40):
             perms[wz - 704][wx - 32] = 0x8000
-    # Open Gateway 2 (South-West Gym Avenue, wx=32..35, wz=732..734 -> connects to MAP_682!)
-    for wz in (732, 733, 734):
-        for wx in range(32, 36):
-            perms[wz - 704][wx - 32] = 0x0000
-    # Block Gateway 2 flanking harbor lamp tiles (32,731) & (32,735)
-    perms[731 - 704][32 - 32] = 0x8000
-    perms[735 - 704][32 - 32] = 0x8000
     # Block bench tiles on Overlook so player doesn't clip through benches
     perms[706 - 704][50 - 32] = 0x8000
     perms[707 - 704][50 - 32] = 0x8000

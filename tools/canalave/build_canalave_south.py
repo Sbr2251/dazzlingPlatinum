@@ -852,19 +852,11 @@ def add_route218_arch_and_promenade(mb: MeshBuilder) -> None:
     # West cross-street brick tie-in at north border z=736..737 & mid-street z=742..744
     mb.flat_inlay("cn_brick", 38.00, 736.00, 42.00, 737.00, y=0.03, uv_scale=0.5)
     mb.flat_inlay("cn_plaza", 36.00, 742.00, 42.00, 744.00, y=0.03, uv_scale=0.5)
-    # Gateway 3 (South Waterfront Shipyard Avenue, x=32..36, z=743..745 -> connects to MAP_683!)
-    # Crisp brick street & stone curbs extending cleanly to x=32.0 (clears West House (38,740) & Eldritch House (39,748))
-    mb.flat_inlay("cn_plaza", 32.00, 743.00, 36.00, 743.40, y=0.03, uv_scale=0.5)
-    mb.flat_inlay("cn_brick", 32.00, 743.40, 36.00, 745.60, y=0.03, uv_scale=0.5)
-    mb.flat_inlay("cn_plaza", 32.00, 745.60, 36.00, 746.00, y=0.03, uv_scale=0.5)
-    mb.flat_inlay("cn_plaza", 36.00, 744.00, 37.90, 746.00, y=0.03, uv_scale=0.5)
 
     # 2C. Tall Cast-Iron Harbor Streetlamps & Canal-Edge Iron Railings (strictly on blocked curb tiles!)
     mb.set_group("promenade_lamps_and_railings")
     # Tall harbor streetlamps (avoiding stock c2_light on (43,743), (50,743), (50,751)!)
     for lx, y_base, lz, h in [
-        (32.55, 0.00, 742.50, 2.55),  # Gateway 3 North flank (blocked (32,742))
-        (32.55, 0.00, 746.50, 2.55),  # Gateway 3 South flank (blocked (32,746))
         (43.45, 0.00, 737.50, 2.75),
         (43.45, 0.00, 746.60, 2.75),
         (50.55, 0.00, 737.50, 2.75),
@@ -1166,16 +1158,11 @@ def audit_build(
         f"map_data_049.bin exceeds 200 KB budget: {len(built_bytes)} bytes"
     )
 
-    # 2. Round-trip unpack + NSBMD parse + exact preservation of props/bdhc + expected gateway perms
+    # 2. Round-trip unpack + NSBMD parse + exact preservation of permissions/props/bdhc
     u_rt = mapdata.unpack(built_bytes)
-    expected_perm_bytes = mapdata.write_permissions(perms)
-    assert u_rt["permissions"] == expected_perm_bytes, "Permissions mismatch!"
+    assert u_rt["permissions"] == stock_u["permissions"], "Permissions modified!"
     assert u_rt["props"] == stock_u["props"], "Props modified!"
     assert u_rt["bdhc"] == stock_u["bdhc"], "BDHC modified!"
-    # Verify Gateway 3 (wx=32..36, wz=743..745) is 100% open & walkable
-    for wz in (743, 744, 745):
-        for wx in range(32, 37):
-            assert perms[wz - CH_Z0][wx - CH_X0] == 0x0000, f"Gateway 3 tile ({wx},{wz}) not walkable!"
     bmd_rt = nsbmd.parse_bmd(u_rt["model"])
     assert len(bmd_rt["models"]) == 1, f"Expected 1 model, got {len(bmd_rt['models'])}"
 
@@ -1338,40 +1325,12 @@ def build_chunk_049() -> tuple[bytes, MeshBuilder, dict, list[list[int]]]:
     bmd_stock = nsbmd.parse_bmd(stock_u["model"])
     stock_mesh = nsbmd.model_to_mesh(bmd_stock["models"][0], list(CH049_ORIGIN))
 
-    # Strip any blocking west-edge border tree/impediment faces inside Gateway 3 (x=32..36, z=743..745)
-    def keep_stock_face(mat: str, pts: list[list[float]]) -> bool:
-        if mat.startswith(("tree01", "conttree", "imped")):
-            cx = sum(p[0] for p in pts) / len(pts)
-            cz = sum(p[2] for p in pts) / len(pts)
-            if cx < 36.5 and 742.8 <= cz <= 746.2:
-                return False
-        return True
-
-    filtered_stock_meshes = []
-    for me in stock_mesh["meshes"]:
-        pos = me["positions"]
-        new_tris = [t for t in me["tris"] if keep_stock_face(me["material"], [pos[i] for i in t])]
-        new_quads = [q for q in me["quads"] if keep_stock_face(me["material"], [pos[i] for i in q])]
-        if new_tris or new_quads:
-            me2 = dict(me)
-            me2["tris"] = new_tris
-            me2["quads"] = new_quads
-            filtered_stock_meshes.append(me2)
-
-    # Open Gateway 3 (South Waterfront Shipyard Avenue, wx=32..36, wz=743..745 -> connects to MAP_683!)
-    for wz in (743, 744, 745):
-        for wx in range(32, 37):
-            perms[wz - CH_Z0][wx - CH_X0] = 0x0000
-    # Block Gateway 3 flanking harbor streetlamp tiles (32,742) & (32,746) so player never clips them
-    perms[742 - CH_Z0][32 - CH_X0] = 0x8000
-    perms[746 - CH_Z0][32 - CH_X0] = 0x8000
-
     mb = MeshBuilder()
     add_ferry_terminal_and_crane(mb)
     add_route218_arch_and_promenade(mb)
     add_south_breakwater_beacons_and_boat(mb)
 
-    # Merge new materials (only those used) + meshes onto preserved stock mesh
+    # Merge new materials (only those used) + meshes onto 100% preserved stock mesh
     used_mats = set(mb.meshes.keys())
     existing_mats = {m["name"] for m in stock_mesh["materials"]}
     merged_mats = list(stock_mesh["materials"])
@@ -1379,7 +1338,7 @@ def build_chunk_049() -> tuple[bytes, MeshBuilder, dict, list[list[int]]]:
         if m["name"] in used_mats and m["name"] not in existing_mats:
             merged_mats.append(m)
 
-    merged_meshes = filtered_stock_meshes + list(mb.meshes.values())
+    merged_meshes = list(stock_mesh["meshes"]) + list(mb.meshes.values())
     merged_doc = {
         "name": "map_data_049",
         "origin_tile": list(CH049_ORIGIN),
@@ -1389,9 +1348,9 @@ def build_chunk_049() -> tuple[bytes, MeshBuilder, dict, list[list[int]]]:
     model = nsbmd.mesh_to_model(merged_doc, CH049_ORIGIN, name="map_data_049")
     bmd_bytes = nsbmd.build_bmd([model])
 
-    # Preserve props and BDHC byte-for-byte from stock; write updated Gateway 3 permissions!
+    # Preserve permissions, props, and BDHC byte-for-byte from stock!
     built = mapdata.pack(
-        mapdata.write_permissions(perms),
+        stock_u["permissions"],
         stock_u["props"],
         bmd_bytes,
         stock_u["bdhc"],
