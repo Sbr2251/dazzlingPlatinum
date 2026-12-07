@@ -1,6 +1,6 @@
 {
  "name": "route_dex_townmap_fly",
- "_note": "R3 regression: A2-99 (end of arc 2, Route 209). Start menu (8 entries) -> POKEMON -> Infernape -> Fly: the classic fly map (no route card, R does nothing), two cells west is Hearthome City, A flies there. NOTE: Fly itself crashes intermittently after landing (SIGSEGV in SpriteList_Update/DrawCellToSurface2D_ ~frame 3090); this reproduces on main 09abf5f24 without any route dex change.",
+ "_note": "R3 regression: A2-99 (end of arc 2, Route 209). Start menu (8 entries) -> POKEMON -> Infernape -> Fly: the classic fly map (no route card, R does nothing), two cells west is Hearthome City, A flies there. The landing used to crash (SIGSEGV in SpriteList_Update/DrawCellToSurface2D_ ~frame 3180, also on main 09abf5f24): the Fly cut-in drew the off-screen Pokemon sprite after freeing its cell bank (fixed in hm_cut_in.c HMCutIn_UnloadMonSprite). See also fly_party_menu_three_destinations / fly_town_map_first_three_destinations.",
  "requires_exists": [
   "~/dz-team.noindex/parity-hudgame/.parity-out/saves/A2-99_end_of_arc2.sav"
  ],

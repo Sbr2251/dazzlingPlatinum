@@ -1398,6 +1398,16 @@ static BOOL CutIn_InitSpritesFly(HMCutIn *cutIn)
 
 static BOOL HMCutIn_UnloadMonSprite(HMCutIn *cutIn)
 {
+    // The Pokemon has slid off screen, but its sprite is still in cutIn->spriteList and
+    // SpriteList_Update draws it every frame. Delete it before its cell bank is freed below.
+    // Vanilla kept drawing it from the freed cell data, which the DS heap left intact; this
+    // port unpacks each cell bank into its own allocation and frees it for real, so the next
+    // SpriteList_Update read freed memory and crashed in DrawCellToSurface2D_.
+    if (cutIn->pokemonSprite != NULL) {
+        Sprite_Delete(cutIn->pokemonSprite);
+        cutIn->pokemonSprite = NULL;
+    }
+
     CutIn_UnloadPokemonSpriteResources(cutIn);
     cutIn->state++;
     return FALSE;
