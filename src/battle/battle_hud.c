@@ -17,9 +17,14 @@
 // at y=19. In the wide layout the HUD stays inside the centred 4:3 2D
 // rect (the main engine cannot draw outside 256x192; the wide margin is
 // 3D-only in the composite) and the bottom panel is suppressed.
+//
+// Gen 5 battles (the 3D scene; layout A, battle_gen5_layout.h): the pixel and HD menus stack
+// in the command panel, the right 86 px of the 342 px canvas (PANEL_* below), and the touch /
+// click hit tests use the same rects.
 
 #include "battle/battle_gen5_cam.h"
 #include "battle/battle_gen5_dialogue.h"
+#include "battle/battle_gen5_layout.h"
 #include "battle/battle_hud.h"
 
 #include <nitro.h>
@@ -54,6 +59,7 @@
 #include "message.h"
 #include "message_util.h"
 #include "move_table.h"
+#include "overlay011/move_palettes.h"
 #include "palette.h"
 #include "party.h"
 #include "pokemon.h"
@@ -99,28 +105,21 @@
 #define WIDE_HUD_YESNO_X 32
 #define WIDE_HUD_YESNO_W 11
 
-// Option A BDSP corner-docked authentic Platinum pixel-art HUD coordinates (342x192).
-// All windows use BG1 char base 500 (max 21x14 = 294 tiles -> 500..793 < 1024)
-// and palette slot 15, leaving 100% of the 3D clearing unobstructed.
-#define BDSP_HUD_ACTION_X 31
-#define BDSP_HUD_ACTION_Y 11
-#define BDSP_HUD_ACTION_W 12
-#define BDSP_HUD_ACTION_H 13
-
-#define BDSP_HUD_MOVE_X 22
-#define BDSP_HUD_MOVE_Y 10
-#define BDSP_HUD_MOVE_W 21
-#define BDSP_HUD_MOVE_H 14
-
-#define BDSP_HUD_TARGET_X 18
-#define BDSP_HUD_TARGET_Y 17
-#define BDSP_HUD_TARGET_W 25
-#define BDSP_HUD_TARGET_H 7
-
-#define BDSP_HUD_YESNO_X 32
-#define BDSP_HUD_YESNO_Y 12
-#define BDSP_HUD_YESNO_W 11
-#define BDSP_HUD_YESNO_H 6
+// Legacy wide HD HUD (no 3D scene; sim_hud_hd.h): its menus stack in an 80 px column at the
+// canvas's right edge. Gen 5 / 3D battles use the compact corner HUD (CG_* below) in both HUD
+// styles, pixel and HD.
+#define PANEL_INNER_X 259
+#define PANEL_BW 80
+#define PANEL_CMD_PILL_Y 52
+#define PANEL_CMD_PILL_H 18
+#define PANEL_CMD_Y 74
+#define PANEL_CMD_H 21
+#define PANEL_CMD_STEP 23
+#define PANEL_TARGET_Y 72
+#define PANEL_TARGET_ROW_Y(row, col) (PANEL_TARGET_Y + 4 + (row) * 46 + (col) * 20)
+#define PANEL_TARGET_H 18
+#define PANEL_TARGET_CANCEL_Y (PANEL_TARGET_Y + 96)
+#define PANEL_YESNO_Y 96
 
 // Palette slot 15 indices (4bpp).
 #define WHUD_COL_TRANSPARENT 0
@@ -177,11 +176,17 @@ typedef struct BattleHudState {
     int lastMoveSlot;
     u16 lastMovePP[4];
     BattleSubscreen *activeSubscreen;
+    Window hintWindow; // compact corner HUD: the key hints above the strip
+    BOOL hintAdded;
     u32 lastDumpHash;
     BOOL hasDumped;
 } BattleHudState;
 
 static BattleHudState sHud;
+
+// Compact corner HUD (Gen 5 / 3D battles), below
+static void CgRemoveBand(BgConfig *bgConfig);
+static void CgRemoveHints(BgConfig *bgConfig);
 
 BOOL BattleHud_IsEnabled(void)
 {
@@ -364,20 +369,11 @@ static void HudHideInternal(BattleSubscreen *btlSubscreen)
     if (sHud.windowAdded && btlSubscreen != NULL) {
         BgConfig *bgConfig = BattleSystem_GetBgConfig(btlSubscreen->battleSys);
         if (sHud.bdspModeWindow) {
-            Window_FillRectWithColor(&sHud.window, 0, 0, 0, (u16)(sHud.winW * 8), (u16)(sHud.winH * 8));
-            Window_ScheduleCopyToVRAM(&sHud.window);
-            Bg_FillTilemapRect(bgConfig, BG_LAYER_MAIN_1,
-                0, sHud.winX, sHud.winY, sHud.winW, sHud.winH, WIDE_HUD_PALETTE);
-            BattleTextbox_ClearMenuRect();
-            if (sHud.lastMenu >= 13 && sHud.lastMenu <= 17 && !BattleTextbox_IsGen5Strip()) {
-                Bg_FillTilemapRect(bgConfig, BG_LAYER_MAIN_1,
-                    0, 0, 18, WIDE_HUD_FULL_W, 6, WIDE_HUD_PALETTE);
-            }
+            // compact corner HUD: the band window, the key hints, the strip's move info
+            BattleTextbox_ClearMenuInfo();
+            CgRemoveHints(bgConfig);
+            CgRemoveBand(bgConfig);
             Bg_ScheduleTilemapTransfer(bgConfig, BG_LAYER_MAIN_1);
-            Window_Remove(&sHud.window);
-            sHud.windowAdded = FALSE;
-            sHud.wideModeWindow = FALSE;
-            sHud.bdspModeWindow = FALSE;
         } else if (sHud.wideModeWindow) {
             Window_FillRectWithColor(&sHud.window, 0, 0, 0, (u16)(sHud.winW * 8), (u16)(sHud.winH * 8));
             Window_Remove(&sHud.window);
@@ -398,7 +394,13 @@ static void HudHideInternal(BattleSubscreen *btlSubscreen)
             sHud.windowAdded = FALSE;
         }
     }
+    if (sHud.hintAdded && btlSubscreen != NULL) {
+        BgConfig *bgConfig = BattleSystem_GetBgConfig(btlSubscreen->battleSys);
+        CgRemoveHints(bgConfig);
+        Bg_ScheduleTilemapTransfer(bgConfig, BG_LAYER_MAIN_1);
+    }
     if (btlSubscreen != NULL) {
+        BattleTextbox_ClearMenuInfo();
         HudLiftHealthboxes(btlSubscreen, FALSE);
     }
     sHud.lastMenu = -2;
@@ -1309,555 +1311,961 @@ static void BdspHudClearBg1Lower(BattleSystem *battleSys)
     Bg_FillTilemapRect(bgConfig, BG_LAYER_MAIN_1, 0, 0, 10, WIDE_HUD_FULL_W, 14, WIDE_HUD_PALETTE);
 }
 
-static void BdspHudEnsureWindow(BattleSubscreen *btlSubscreen, int menu)
+static int HdHudEffectiveness(BattleSystem *battleSys, BattleSubscreen *btlSubscreen, u16 moveID);
+
+// --- Compact corner HUD (Gen 5 / 3D battles; pixel and HD HUD styles alike) ---
+//
+// Owner request 2026-12-07 (reference /tmp/dz/keep/hud_reference_compact.png, used for the
+// layout only): one bottom band, the BW2 text strip on the left and a compact 2x2 command grid
+// in the bottom-right corner (FIGHT / BAG, POKeMON / RUN), the player's healthbox right above
+// it, small clickable key hints above the strip on the left. battle_gen5_layout.h has the
+// rects. The FIGHT menu puts its four moves in a wider 2x2 grid in the same corner and shows the
+// highlighted move's type / PP / effectiveness in the strip (battle_textbox.c, Gen 3/4 style).
+// The HD HUD's rounded buttons ("ugly", owner) are not used in these battles: both HUD styles
+// draw this pixel menu.
+//
+// Art: Platinum's own touch-screen battle menu (pl_batt_bg.narc tiles 28 / palette 242): the
+// buttons are drawn from the same 16-colour index layout as Platinum's button tiles (dark rim
+// 10, black outline 15, white highlight 1, the glossy cap 3/9/2/7, side shading 8/7/6, body 5),
+// compressed to 21 px tall, each button with its own authentic Platinum palette in a BG
+// palette slot (12..15): FIGHT red, BAG gold, POKeMON green, RUN blue (242 palettes 1-4), the
+// moves Platinum's per-type move-button palettes (GetMoveTypePalette). Labels use
+// FONT_SUBSCREEN, Platinum's touch-screen button font, in the label colours of Platinum's font
+// palette (pl_batt_obj.narc 72). The selection is Platinum's keypad cursor (pl_batt_obj 250:
+// red corner brackets with a white outline), scaled down.
+
+#define CG_PAL_FIRST 12 // BG palette slots 12..15, one per button
+#define CG_MAX_BUTTONS 4
+#define CG_MAX_HINTS 2
+#define CG_BAND_TY (GEN5_LAYOUT_BAND_Y / 8) // 18
+#define CG_BAND_TH 6
+#define CG_HINT_TX (GEN5_LAYOUT_HINT_X / 8)
+#define CG_HINT_TY (GEN5_LAYOUT_HINT_Y / 8) // 14
+#define CG_HINT_TW (GEN5_LAYOUT_HINT_W / 8) // 7
+#define CG_HINT_TH (GEN5_LAYOUT_HINT_H / 8) // 4
+#define CG_HINT_CHAR_BASE 700 // band window 500..655 at most (26 x 6), hints 700..727
+#define CG_HINT_ROW_H 14
+#define CG_HINT_ROW_Y(row) (GEN5_LAYOUT_HINT_Y + 17 - (row) * 15) // row 0 (lower) 129, row 1 114
+#define CG_HINT_CHIP_W 54
+#define CG_ROW_Y(row) ((row) == 0 ? GEN5_LAYOUT_PANEL_TOP : GEN5_LAYOUT_PANEL_ROW1_Y)
+#define CG_BTN_H GEN5_LAYOUT_PANEL_BTN_H
+#define CG_YESNO_MIN_W 108
+
+// Index layout shared by every button palette (Platinum's battle-menu button tiles), plus
+// the label / cursor / keycap colours this HUD puts in unused entries.
+#define CGI_WHITE 1
+#define CGI_PALE 2
+#define CGI_LIGHT 3
+#define CGI_LABEL1 4 // label: the glyphs' light stroke
+#define CGI_BODY 5
+#define CGI_STRIP_EDGE 6 // the strip's edge line (Platinum's shade 6 is folded into 7)
+#define CGI_SHADE2 7
+#define CGI_SHADE3 8
+#define CGI_LIGHT2 9
+#define CGI_RIM 10
+#define CGI_CURSOR 11 // keypad cursor red
+#define CGI_LABEL2 12
+#define CGI_LABEL3 13 // label: the glyphs' dark edge
+#define CGI_STRIP_FILL 14 // the strip's (opaque) fill: the band continues behind the grid
+#define CGI_BLACK 15
+
+enum CgColour {
+    CG_COL_RED = 0, // FIGHT / YES / foes
+    CG_COL_GOLD, // BAG
+    CG_COL_GREEN, // POKeMON
+    CG_COL_BLUE, // RUN / NO / allies
+    CG_COL_GREY, // empty slot
+    CG_COL_MOVE, // a move's type palette
+};
+
+enum CgKind {
+    CG_KIND_FIGHT = 0,
+    CG_KIND_BAG,
+    CG_KIND_POKEMON,
+    CG_KIND_RUN,
+    CG_KIND_PARK_BALL,
+    CG_KIND_MOVE,
+    CG_KIND_TARGET,
+    CG_KIND_YES,
+    CG_KIND_NO,
+};
+
+enum CgHint {
+    CG_HINT_BALL = 0,
+    CG_HINT_HP,
+    CG_HINT_BACK,
+    CG_HINT_MEGA,
+};
+
+#define CG_TOUCH_HP_TOGGLE (-2) // the HP hint: Healthbox_ToggleHPDisplayMode, like START
+
+typedef struct CgButton {
+    s16 x, y, w, h; // canvas px
+    u8 colour; // enum CgColour
+    s8 moveType; // CG_COL_MOVE: TYPE_*
+    u8 kind; // enum CgKind
+    u8 index; // move slot / target battler
+    s8 touchIdx;
+    BOOL selected;
+    BOOL empty; // empty move or target slot: dark, no label, not clickable
+} CgButton;
+
+typedef struct CgHintRow {
+    u8 hint; // enum CgHint
+    s8 touchIdx;
+    BOOL lit; // keypad selection (BACK) / armed (MEGA)
+} CgHintRow;
+
+typedef struct CgLayout {
+    u8 winTx, winTw; // band window columns (rows CG_BAND_TY .. +CG_BAND_TH)
+    int numButtons;
+    CgButton buttons[CG_MAX_BUTTONS];
+    int numHints;
+    CgHintRow hints[CG_MAX_HINTS]; // hints[0] on the lower row, right above the strip
+} CgLayout;
+
+// pl_batt_bg.narc member 242, palettes 1-4 (the action-menu buttons) and 6 (grey).
+static const u16 sCgPalettes[5][16] = {
+    { GX_RGB(13, 14, 29), GX_RGB(31, 31, 31), GX_RGB(31, 21, 22), GX_RGB(31, 17, 18), GX_RGB(30, 10, 11), GX_RGB(29, 7, 7), GX_RGB(24, 8, 8), GX_RGB(21, 8, 8),
+        GX_RGB(17, 8, 8), GX_RGB(31, 19, 21), GX_RGB(6, 6, 6), GX_RGB(11, 1, 31), GX_RGB(12, 12, 12), GX_RGB(17, 17, 17), GX_RGB(25, 25, 25), GX_RGB(0, 0, 0) },
+    { GX_RGB(13, 14, 29), GX_RGB(31, 31, 31), GX_RGB(31, 30, 25), GX_RGB(31, 24, 9), GX_RGB(31, 22, 5), GX_RGB(28, 19, 5), GX_RGB(25, 17, 5), GX_RGB(21, 15, 6),
+        GX_RGB(17, 13, 7), GX_RGB(31, 29, 17), GX_RGB(6, 6, 6), GX_RGB(11, 1, 31), GX_RGB(12, 12, 12), GX_RGB(17, 17, 17), GX_RGB(25, 25, 25), GX_RGB(0, 0, 0) },
+    { GX_RGB(13, 14, 29), GX_RGB(31, 31, 31), GX_RGB(24, 31, 24), GX_RGB(14, 31, 10), GX_RGB(10, 25, 5), GX_RGB(11, 22, 5), GX_RGB(9, 18, 5), GX_RGB(9, 16, 6),
+        GX_RGB(10, 14, 8), GX_RGB(22, 30, 19), GX_RGB(6, 6, 6), GX_RGB(11, 1, 31), GX_RGB(12, 12, 12), GX_RGB(17, 17, 17), GX_RGB(25, 25, 25), GX_RGB(0, 0, 0) },
+    { GX_RGB(13, 14, 29), GX_RGB(31, 31, 31), GX_RGB(24, 29, 31), GX_RGB(8, 25, 31), GX_RGB(5, 23, 30), GX_RGB(5, 18, 25), GX_RGB(6, 15, 21), GX_RGB(7, 13, 17),
+        GX_RGB(8, 11, 14), GX_RGB(22, 28, 31), GX_RGB(6, 6, 6), GX_RGB(11, 1, 31), GX_RGB(12, 12, 12), GX_RGB(17, 17, 17), GX_RGB(22, 22, 22), GX_RGB(0, 0, 0) },
+    { GX_RGB(13, 14, 29), GX_RGB(31, 31, 31), GX_RGB(29, 29, 31), GX_RGB(27, 27, 29), GX_RGB(25, 25, 27), GX_RGB(22, 22, 24), GX_RGB(19, 19, 22), GX_RGB(17, 16, 19),
+        GX_RGB(14, 13, 16), GX_RGB(28, 28, 29), GX_RGB(6, 6, 6), GX_RGB(11, 1, 31), GX_RGB(12, 12, 12), GX_RGB(17, 17, 17), GX_RGB(22, 22, 22), GX_RGB(0, 0, 0) },
+};
+
+// Label colours (light stroke, mid, dark edge) from Platinum's touch-screen font palette
+// (pl_batt_obj.narc 72): FIGHT TEXT_COLOR(1, 2, 3), BAG (4, 5, 6), POKeMON (7, 8, 9),
+// RUN (10, 11, 12) of row 2; the move names (7, 8, 9) of row 3 (dark text).
+static const u16 sCgLabelColours[6][3] = {
+    { GX_RGB(31, 31, 31), GX_RGB(29, 26, 26), GX_RGB(11, 4, 4) },
+    { GX_RGB(31, 31, 31), GX_RGB(29, 28, 23), GX_RGB(12, 8, 0) },
+    { GX_RGB(31, 31, 31), GX_RGB(26, 29, 26), GX_RGB(4, 9, 3) },
+    { GX_RGB(31, 31, 31), GX_RGB(25, 25, 28), GX_RGB(2, 4, 11) },
+    { GX_RGB(18, 18, 16), GX_RGB(14, 14, 13), GX_RGB(4, 4, 3) },
+    { GX_RGB(18, 18, 16), GX_RGB(14, 14, 13), GX_RGB(4, 4, 3) },
+};
+
+// The button, one row per string: the left cap (mirrored for the right), then the fill index
+// for the middle. Platinum's 47 px button (rim, outline, tab-shaped white highlight, glossy
+// cap, side shading, body, bottom shade) with the body cut to fit 21 px: rows 0-6 are the top,
+// CG_ART_BODY the body (repeated), the last four the bottom. '.' is transparent; digits and
+// A-F are palette indices.
+#define CG_ART_CAP 6
+static const char *const sCgArtTop[7] = {
+    "...AAAA",
+    ".AAAFFF",
+    "AAFF111",
+    "AF3333" "3",
+    "AF5999" "9",
+    "AF3222" "2",
+    "AF7777" "7",
+};
+static const char sCgArtBody[] = "AF8775" "5";
+static const char *const sCgArtBottom[4] = {
+    "AFF877" "7",
+    "AAFFFF" "F",
+    ".AAAAA" "A",
+    "...AAA" "A",
+};
+
+static int CgHexIndex(char c)
 {
-    u8 tx, ty, tw, th;
-    BgConfig *bgConfig = BattleSystem_GetBgConfig(btlSubscreen->battleSys);
-    PaletteData *paletteData = BattleSystem_GetPaletteData(btlSubscreen->battleSys);
-
-    if (menu == HUD_MENU_MOVE) {
-        tx = BDSP_HUD_MOVE_X;
-        ty = BDSP_HUD_MOVE_Y;
-        tw = BDSP_HUD_MOVE_W;
-        th = BDSP_HUD_MOVE_H;
-    } else if (menu == HUD_MENU_TARGET) {
-        tx = BDSP_HUD_TARGET_X;
-        ty = BDSP_HUD_TARGET_Y;
-        tw = BDSP_HUD_TARGET_W;
-        th = BDSP_HUD_TARGET_H;
-    } else if (menu >= 13 && menu <= 17) {
-        tx = BDSP_HUD_YESNO_X;
-        ty = BDSP_HUD_YESNO_Y;
-        tw = BDSP_HUD_YESNO_W;
-        th = BDSP_HUD_YESNO_H;
-    } else {
-        tx = BDSP_HUD_ACTION_X;
-        ty = BDSP_HUD_ACTION_Y;
-        tw = BDSP_HUD_ACTION_W;
-        th = BDSP_HUD_ACTION_H;
+    if (c >= '0' && c <= '9') {
+        return c - '0';
     }
-
-    if (sHud.windowAdded && (!sHud.bdspModeWindow || sHud.winX != tx || sHud.winY != ty
-            || sHud.winW != tw || sHud.winH != th)) {
-        Window_FillRectWithColor(&sHud.window, 0, 0, 0, (u16)(sHud.winW * 8), (u16)(sHud.winH * 8));
-        Window_ScheduleCopyToVRAM(&sHud.window);
-        Bg_FillTilemapRect(bgConfig, BG_LAYER_MAIN_1, 0, sHud.winX, sHud.winY, sHud.winW, sHud.winH, WIDE_HUD_PALETTE);
-        Window_Remove(&sHud.window);
-        sHud.windowAdded = FALSE;
-        sHud.wideModeWindow = FALSE;
-        sHud.bdspModeWindow = FALSE;
-        BattleTextbox_ClearMenuRect();
+    if (c >= 'A' && c <= 'F') {
+        return c - 'A' + 10;
     }
+    return -1;
+}
 
-    if (menu >= 13 && menu <= 17) {
-        // Yes/No prompts display a question in windows[0] below the Yes/No box.
-        // (On the Gen 5 strip the question is already on the strip: no frame.)
-        Window *msgWin = BattleSystem_GetWindow(btlSubscreen->battleSys, 0);
-        if (msgWin != NULL && msgWin->bgConfig != NULL && !BattleTextbox_IsGen5Strip()) {
-            Window_DrawMessageBox(msgWin, 1, 10);
-            Window_PutToTilemap(msgWin);
-            Bg_ScheduleTilemapTransfer(bgConfig, BG_LAYER_MAIN_1);
+static void CgPx(Window *win, int x, int y, int w, int h, int idx)
+{
+    if (w <= 0 || h <= 0 || idx < 0) {
+        return;
+    }
+    Window_FillRectWithColor(win, (u8)idx, (u16)x, (u16)y, (u16)w, (u16)h);
+}
+
+static void CgDrawArtRow(Window *win, const char *row, int x, int y, int w, BOOL emptySlot)
+{
+    int i, fill = CgHexIndex(row[CG_ART_CAP]);
+
+    if (emptySlot) {
+        // An empty move / target slot: Platinum's recessed dark slot (rim and outline only).
+        fill = (fill == CGI_RIM || fill == CGI_BLACK) ? fill : CGI_RIM;
+    }
+    CgPx(win, x + CG_ART_CAP, y, w - 2 * CG_ART_CAP, 1, fill);
+    for (i = 0; i < CG_ART_CAP; i++) {
+        int idx = CgHexIndex(row[i]);
+        if (emptySlot && idx >= 0 && idx != CGI_RIM && idx != CGI_BLACK) {
+            idx = CGI_RIM;
         }
-    } else {
-        BdspHudClearBg1Lower(btlSubscreen->battleSys);
-    }
-
-    if (!sHud.windowAdded) {
-        Window_Add(bgConfig, &sHud.window, BG_LAYER_MAIN_1,
-            tx, ty, tw, th, WIDE_HUD_PALETTE, WIDE_HUD_CHAR_BASE);
-        sHud.windowAdded = TRUE;
-        sHud.wideModeWindow = TRUE;
-        sHud.bdspModeWindow = TRUE;
-        sHud.winX = tx;
-        sHud.winY = ty;
-        sHud.winW = tw;
-        sHud.winH = th;
-        sHud.lastMenu = -2;
-    }
-
-    Window_PutToTilemap(&sHud.window);
-    BattleTextbox_SetMenuRect(tx, ty, tw, th);
-
-    if (paletteData != NULL) {
-        PaletteData_LoadBuffer(paletteData, sWideHudPalette, PLTTBUF_MAIN_BG,
-            WIDE_HUD_PALETTE * 16, sizeof(sWideHudPalette));
+        CgPx(win, x + i, y, 1, 1, idx);
+        CgPx(win, x + w - 1 - i, y, 1, 1, idx);
     }
 }
 
-static void BdspHudKeepTilemapIntact(BattleSubscreen *btlSubscreen, int menu)
+static void CgDrawButtonArt(Window *win, int x, int y, int w, int h, BOOL emptySlot)
 {
-    BgConfig *bgConfig;
-    u16 *tilemap;
-    u32 x, y, idx;
-    u16 expected;
-    BOOL needsRestore = FALSE;
+    int r, bodyRows = h - 7 - 4;
 
-    if (!sHud.windowAdded || !sHud.bdspModeWindow) {
-        return;
+    for (r = 0; r < 7; r++) {
+        CgDrawArtRow(win, sCgArtTop[r], x, y + r, w, emptySlot);
     }
-    bgConfig = BattleSystem_GetBgConfig(btlSubscreen->battleSys);
-    if (bgConfig == NULL) {
-        return;
+    for (r = 0; r < bodyRows; r++) {
+        CgDrawArtRow(win, sCgArtBody, x, y + 7 + r, w, emptySlot);
     }
-    tilemap = Bg_GetTilemapBuffer(bgConfig, BG_LAYER_MAIN_1);
+    for (r = 0; r < 4; r++) {
+        CgDrawArtRow(win, sCgArtBottom[r], x, y + 7 + bodyRows + r, w, emptySlot);
+    }
+}
+
+// Platinum's keypad cursor: a red L bracket with a white outline at each corner of the
+// selected button (pl_batt_obj 250: 4 px stroke, scaled to 2 px for the compact buttons).
+static void CgDrawCursor(Window *win, int x, int y, int w, int h)
+{
+    static const s8 sCorner[4][2] = { { 0, 0 }, { 1, 0 }, { 0, 1 }, { 1, 1 } };
+    const int arm = 7;
+    int i;
+
+    for (i = 0; i < 4; i++) {
+        int right = sCorner[i][0], bottom = sCorner[i][1];
+        int cx = right ? x + w - arm : x;
+        int cy = bottom ? y + h - arm : y;
+        int vx = right ? x + w - 4 : x;
+        int hy = bottom ? y + h - 4 : y;
+
+        // white outline: 4 px strokes
+        CgPx(win, cx, hy, arm, 4, CGI_WHITE);
+        CgPx(win, vx, cy, 4, arm, CGI_WHITE);
+        // red: 2 px strokes inset by 1
+        CgPx(win, cx + (right ? 0 : 1), hy + 1, arm - 1, 2, CGI_CURSOR);
+        CgPx(win, vx + 1, cy + (bottom ? 0 : 1), 2, arm - 1, CGI_CURSOR);
+    }
+}
+
+static int CgLabelPalette(const CgButton *b)
+{
+    switch (b->kind) {
+    case CG_KIND_FIGHT:
+    case CG_KIND_PARK_BALL:
+    case CG_KIND_YES:
+        return 0;
+    case CG_KIND_BAG:
+        return 1;
+    case CG_KIND_POKEMON:
+        return 2;
+    case CG_KIND_RUN:
+    case CG_KIND_NO:
+        return 3;
+    case CG_KIND_TARGET:
+        return b->colour == CG_COL_RED ? 0 : 3;
+    default:
+        return 4;
+    }
+}
+
+static void CgLoadButtonPalette(PaletteData *paletteData, int slot, const CgButton *b)
+{
+    u16 pal[16];
+    const u16 *label = sCgLabelColours[CgLabelPalette(b)];
+
+    if (b->colour == CG_COL_MOVE && !b->empty) {
+        MI_CpuCopy16(GetMoveTypePalette(b->moveType), pal, sizeof(pal));
+    } else {
+        int src = b->empty ? CG_COL_GREY : b->colour;
+        MI_CpuCopy16(sCgPalettes[src > CG_COL_GREY ? CG_COL_GREY : src], pal, sizeof(pal));
+    }
+    pal[CGI_LABEL1] = label[0];
+    pal[CGI_LABEL2] = label[1];
+    pal[CGI_LABEL3] = label[2];
+    pal[CGI_CURSOR] = GX_RGB(31, 0, 0);
+    // battle_textbox.c's opaque strip colours (the strip is opaque while a menu is up)
+    pal[CGI_STRIP_FILL] = GX_RGB(2, 6, 5);
+    pal[CGI_STRIP_EDGE] = GX_RGB(10, 14, 13);
+    pal[CGI_RIM] = GX_RGB(6, 6, 6);
+    pal[CGI_BLACK] = GX_RGB(0, 0, 0);
+    PaletteData_LoadBuffer(paletteData, pal, PLTTBUF_MAIN_BG, slot * 16, sizeof(pal));
+}
+
+static void CgCellRect(int col, int row, int gridX, int cellW, CgButton *b)
+{
+    b->x = (s16)(gridX + col * cellW + (col == 0 ? 1 : 0));
+    b->w = (s16)(col == 0 ? cellW - 3 : cellW - 3);
+    b->y = (s16)CG_ROW_Y(row);
+    b->h = CG_BTN_H;
+}
+
+static String *CgYesNoLabelRaw(BattleSubscreen *btlSubscreen, int menu, int row)
+{
+    static const u32 sIds[5][2] = {
+        { BattleStrings_Text_Yes, BattleStrings_Text_No },
+        { BattleStrings_Text_ForgetAMove, BattleStrings_Text_KeepOldMoves },
+        { BattleStrings_Text_GiveUpOnMove, BattleStrings_Text_DontGiveUpOnMove },
+        { BattleStrings_Text_UseNextPokemon, BattleStrings_Text_Flee },
+        { BattleStrings_Text_SwitchPokemon, BattleStrings_Text_KeepBattling },
+    };
+    MessageLoader *msgLoader = BattleSystem_GetMessageLoader(btlSubscreen->battleSys);
+    String *fmt = MessageLoader_GetNewString(msgLoader, sIds[menu - 13][row]);
+
+    if (menu >= 15) {
+        StringTemplate *template = BattleSystem_GetStringTemplate(btlSubscreen->battleSys);
+        String *out = String_Init(100, HEAP_ID_BATTLE);
+        StringTemplate_SetMoveName(template, 0, btlSubscreen->activeMenuData.giveUpMoveData.move);
+        StringTemplate_Format(template, out, fmt);
+        String_Free(fmt);
+        return out;
+    }
+    return fmt;
+}
+
+// The widest label that keeps the prompt buttons right of the strip's text (x >= 216 with the
+// 18 px of art and padding); FONT_SYSTEM counts if FONT_SUBSCREEN is too wide.
+#define CG_YESNO_MAX_LABEL_W (GEN5_LAYOUT_CANVAS_W - 2 - GEN5_LAYOUT_PANEL_X - 18)
+
+static int CgLabelFitWidth(const String *label)
+{
+    int w = Font_CalcStringWidth(FONT_SUBSCREEN, label, 0);
+    return w <= CG_YESNO_MAX_LABEL_W ? w : Font_CalcStringWidth(FONT_SYSTEM, label, 0);
+}
+
+// Platinum's own prompt labels (Forget a move! / Keep old moves!, ...) when both fit beside
+// the strip's question; otherwise Yes / No (the long Give up on <move>! pair), which answer the
+// question in the strip just as well.
+static String *CgYesNoLabel(BattleSubscreen *btlSubscreen, int menu, int row)
+{
+    String *labels[2];
+    BOOL fit;
+    int i;
+
+    for (i = 0; i < 2; i++) {
+        labels[i] = CgYesNoLabelRaw(btlSubscreen, menu, i);
+    }
+    fit = (CgLabelFitWidth(labels[0]) <= CG_YESNO_MAX_LABEL_W && CgLabelFitWidth(labels[1]) <= CG_YESNO_MAX_LABEL_W)
+        ? TRUE
+        : FALSE;
+    String_Free(labels[row ^ 1]);
+    if (fit) {
+        return labels[row];
+    }
+    String_Free(labels[row]);
+    return CgYesNoLabelRaw(btlSubscreen, 13, row);
+}
+
+static enum Font CgLabelFont(const String *label, int availW)
+{
+    return Font_CalcStringWidth(FONT_SUBSCREEN, label, 0) <= availW ? FONT_SUBSCREEN : FONT_SYSTEM;
+}
+
+static BOOL CgTargetMultiSelected(int targetingLayout, int row, int col);
+
+// The corner HUD's layout for the current menu: what CgDraw draws and CgTouch hit-tests.
+static BOOL CgBuildLayout(BattleSubscreen *btlSubscreen, CgLayout *L)
+{
+    int menu = btlSubscreen->activeMenuConfigIndex;
+    int cx = btlSubscreen->cursor.x;
+    int cy = btlSubscreen->cursor.y;
+    u32 battleType = BattleSystem_GetBattleType(btlSubscreen->battleSys);
+    int i;
+
+    memset(L, 0, sizeof(*L));
+
+    if (menu >= 1 && menu <= 10) {
+        L->winTx = GEN5_LAYOUT_PANEL_X / 8;
+        L->winTw = (u8)(WIDE_HUD_FULL_W - L->winTx);
+        if (menu == 5 || menu == 6) {
+            // First battle: FIGHT only, the whole grid
+            CgButton *b = &L->buttons[L->numButtons++];
+            CgCellRect(0, 0, GEN5_LAYOUT_PANEL_X, GEN5_LAYOUT_PANEL_CELL_W, b);
+            b->w = (s16)(2 * GEN5_LAYOUT_PANEL_CELL_W - 3);
+            b->h = (s16)(CG_ROW_Y(1) + CG_BTN_H - CG_ROW_Y(0));
+            b->colour = CG_COL_RED;
+            b->kind = CG_KIND_FIGHT;
+            b->touchIdx = 0;
+            b->selected = TRUE;
+            return TRUE;
+        }
+        if (menu == 9 || menu == 10) {
+            // Pal Park: BALL above RUN, full grid width
+            for (i = 0; i < 2; i++) {
+                CgButton *b = &L->buttons[L->numButtons++];
+                CgCellRect(0, i, GEN5_LAYOUT_PANEL_X, GEN5_LAYOUT_PANEL_CELL_W, b);
+                b->w = (s16)(2 * GEN5_LAYOUT_PANEL_CELL_W - 3);
+                b->colour = i == 0 ? CG_COL_RED : CG_COL_BLUE;
+                b->kind = i == 0 ? CG_KIND_PARK_BALL : CG_KIND_RUN;
+                b->touchIdx = (s8)i;
+                b->selected = (cy == i);
+            }
+            return TRUE;
+        }
+        {
+            // FIGHT (0,0) BAG (1,0) / POKeMON (0,1) RUN (1,1); the DS cursor values: FIGHT (0, 0),
+            // BAG (0, 1), RUN (1, 1), POKeMON (2, 1); touch indices FIGHT 0, BAG 1, POKeMON 2, RUN 3.
+            static const u8 sKinds[4] = { CG_KIND_FIGHT, CG_KIND_BAG, CG_KIND_POKEMON, CG_KIND_RUN };
+            static const u8 sColours[4] = { CG_COL_RED, CG_COL_GOLD, CG_COL_GREEN, CG_COL_BLUE };
+            static const s8 sCursorX[4] = { -1, 0, 2, 1 };
+            for (i = 0; i < 4; i++) {
+                CgButton *b = &L->buttons[L->numButtons++];
+                CgCellRect(i & 1, i >> 1, GEN5_LAYOUT_PANEL_X, GEN5_LAYOUT_PANEL_CELL_W, b);
+                b->colour = sColours[i];
+                b->kind = sKinds[i];
+                b->touchIdx = (s8)i;
+                b->selected = (i == 0) ? (cy == 0) : (cy == 1 && cx == sCursorX[i]);
+            }
+        }
+        if (BdspHudHasWildQuickBall(btlSubscreen, menu)) {
+            L->hints[L->numHints++] = (CgHintRow){ CG_HINT_BALL, 1, FALSE };
+        }
+        if (battleType & BATTLE_TYPE_DOUBLES) {
+            // START toggles the doubles player boxes' HP numbers (Healthbox_ToggleHPDisplayMode;
+            // the singles box always shows them)
+            L->hints[L->numHints++] = (CgHintRow){ CG_HINT_HP, CG_TOUCH_HP_TOGGLE, FALSE };
+        }
+        return TRUE;
+    }
+
+    if (menu == HUD_MENU_MOVE) {
+        MoveSelectData *moveData = &btlSubscreen->activeMenuData.moveData;
+        L->winTx = GEN5_LAYOUT_MOVE_GRID_X / 8;
+        L->winTw = (u8)(WIDE_HUD_FULL_W - L->winTx);
+        for (i = 0; i < 4; i++) {
+            CgButton *b = &L->buttons[L->numButtons++];
+            CgCellRect(i & 1, i >> 1, GEN5_LAYOUT_MOVE_GRID_X, GEN5_LAYOUT_MOVE_CELL_W, b);
+            b->colour = CG_COL_MOVE;
+            b->kind = CG_KIND_MOVE;
+            b->index = (u8)i;
+            if (moveData->moveIDs[i] == 0) {
+                b->empty = TRUE;
+                b->touchIdx = -1;
+                b->moveType = -1;
+                continue;
+            }
+            b->moveType = (s8)MoveTable_LoadParam(moveData->moveIDs[i], MOVEATTRIBUTE_TYPE);
+            b->touchIdx = (s8)(1 + i);
+            b->selected = (cx == (i & 1) && cy == (i >> 1));
+        }
+        L->hints[L->numHints++] = (CgHintRow){ CG_HINT_BACK, 0,
+            (cy == 2 && (cx == 1 || !moveData->megaEvolutionAvailable)) ? TRUE : FALSE };
+        if (moveData->megaEvolutionAvailable) {
+            BattleContext *ctx = BattleSystem_GetBattleContext(btlSubscreen->battleSys);
+            int battler = BattleSystem_GetBattlerOfType(btlSubscreen->battleSys, btlSubscreen->battlerType);
+            BOOL on = (ctx != NULL && ctx->megaEvolutionTriggered[battler]) ? TRUE : FALSE;
+            L->hints[L->numHints++] = (CgHintRow){ CG_HINT_MEGA, 5, (on || (cy == 2 && cx == 0)) ? TRUE : FALSE };
+        }
+        return TRUE;
+    }
+
+    if (menu == HUD_MENU_TARGET) {
+        TargetSelectData *data = &btlSubscreen->activeMenuData.targetSelectData;
+        int layout = btlSubscreen->targetingLayout;
+        BOOL isMultiTarget = (layout == 1 || layout == 2 || layout == 3 || layout == 5 || layout == 7);
+        BOOL cancelSel = isMultiTarget ? (cy > 0) : (cy == 2);
+        static const u8 sGridTypeIdx[2][2] = { { 5, 3 }, { 2, 4 } };
+        static const u8 sGridTouchIdx[2][2] = { { 3, 1 }, { 0, 2 } };
+        u8 battlersByType[6];
+        int row, col;
+
+        BattleSystem_SetBattlersByType(btlSubscreen->battleSys, battlersByType);
+        L->winTx = GEN5_LAYOUT_MOVE_GRID_X / 8;
+        L->winTw = (u8)(WIDE_HUD_FULL_W - L->winTx);
+        // The foes on top, the allies below, in the doubles pose's left-to-right order.
+        for (row = 0; row < 2; row++) {
+            for (col = 0; col < 2; col++) {
+                int battlerIndex = battlersByType[sGridTypeIdx[row][col]];
+                CgButton *b = &L->buttons[L->numButtons++];
+                CgCellRect(col, row, GEN5_LAYOUT_MOVE_GRID_X, GEN5_LAYOUT_MOVE_CELL_W, b);
+                b->colour = row == 0 ? CG_COL_RED : CG_COL_BLUE;
+                b->kind = CG_KIND_TARGET;
+                b->index = (u8)battlerIndex;
+                if (!data->targetMonData[battlerIndex].isPresent) {
+                    b->empty = TRUE;
+                    b->touchIdx = -1;
+                    continue;
+                }
+                b->touchIdx = (s8)sGridTouchIdx[row][col];
+                b->selected = isMultiTarget ? ((!cancelSel) && CgTargetMultiSelected(layout, row, col))
+                                            : ((!cancelSel) && cy == row && cx == col);
+            }
+        }
+        L->hints[L->numHints++] = (CgHintRow){ CG_HINT_BACK, 4, cancelSel };
+        return TRUE;
+    }
+
+    if (menu >= 13 && menu <= 17) {
+        int maxW = 0, w, tiles;
+        for (i = 0; i < 2; i++) {
+            String *label = CgYesNoLabel(btlSubscreen, menu, i);
+            int fw = CgLabelFitWidth(label);
+            if (fw > maxW) {
+                maxW = fw;
+            }
+            String_Free(label);
+        }
+        w = maxW + 18;
+        if (w < CG_YESNO_MIN_W) {
+            w = CG_YESNO_MIN_W;
+        }
+        tiles = (w + 2 + 7) / 8;
+        if (tiles < (WIDE_HUD_FULL_W - GEN5_LAYOUT_YESNO_X / 8)) {
+            tiles = WIDE_HUD_FULL_W - GEN5_LAYOUT_YESNO_X / 8;
+        }
+        if (tiles > 26) {
+            tiles = 26;
+        }
+        L->winTx = (u8)(WIDE_HUD_FULL_W - tiles);
+        L->winTw = (u8)tiles;
+        for (i = 0; i < 2; i++) {
+            CgButton *b = &L->buttons[L->numButtons++];
+            b->x = (s16)(L->winTx * 8 + 1);
+            b->w = (s16)(GEN5_LAYOUT_CANVAS_W - 1 - b->x);
+            b->y = (s16)CG_ROW_Y(i);
+            b->h = CG_BTN_H;
+            b->colour = i == 0 ? CG_COL_RED : CG_COL_BLUE;
+            b->kind = i == 0 ? CG_KIND_YES : CG_KIND_NO;
+            b->touchIdx = (s8)i;
+            b->selected = (cy == i);
+        }
+        return TRUE;
+    }
+
+    return FALSE;
+}
+
+static BOOL CgTargetMultiSelected(int targetingLayout, int row, int col)
+{
+    return WideHudTargetMultiSelected(targetingLayout, row, col);
+}
+
+static String *CgButtonLabel(BattleSubscreen *btlSubscreen, const CgButton *b)
+{
+    MessageLoader *msgLoader = BattleSystem_GetMessageLoader(btlSubscreen->battleSys);
+    u32 battleType = BattleSystem_GetBattleType(btlSubscreen->battleSys);
+    BOOL safari = (battleType & BATTLE_TYPE_SAFARI) ? TRUE : FALSE;
+
+    switch (b->kind) {
+    case CG_KIND_FIGHT:
+        return MessageLoader_GetNewString(msgLoader, safari ? BattleStrings_Text_Ball : BattleStrings_Text_Fight);
+    case CG_KIND_BAG:
+        return MessageLoader_GetNewString(msgLoader, safari ? BattleStrings_Text_Bait : BattleStrings_Text_Bag);
+    case CG_KIND_POKEMON:
+        return MessageLoader_GetNewString(msgLoader, safari ? BattleStrings_Text_Mud : BattleStrings_Text_Pokemon);
+    case CG_KIND_RUN:
+        return MessageLoader_GetNewString(msgLoader,
+            (btlSubscreen->activeMenuConfigIndex != 9 && btlSubscreen->activeMenuConfigIndex != 10
+                && btlSubscreen->activeMenuData.actionData.isWaitingForPartner)
+                ? BattleStrings_Text_Cancel
+                : BattleStrings_Text_Run);
+    case CG_KIND_PARK_BALL:
+        return MessageLoader_GetNewString(msgLoader, BattleStrings_Text_BallPalPark);
+    case CG_KIND_MOVE:
+        return MessageUtil_MoveName(btlSubscreen->activeMenuData.moveData.moveIDs[b->index], HEAP_ID_BATTLE);
+    case CG_KIND_TARGET: {
+        TargetSelectData *data = &btlSubscreen->activeMenuData.targetSelectData;
+        StringTemplate *template = BattleSystem_GetStringTemplate(btlSubscreen->battleSys);
+        String *fmt = MessageLoader_GetNewString(msgLoader, BattleStrings_Text_HealthBoxPokemonName);
+        String *out = String_Init(32, HEAP_ID_BATTLE);
+        Pokemon *mon = BattleSystem_GetPartyPokemon(btlSubscreen->battleSys, b->index, data->targetMonData[b->index].partySlot);
+        StringTemplate_SetNickname(template, 0, Pokemon_GetBoxPokemon(mon));
+        StringTemplate_Format(template, out, fmt);
+        String_Free(fmt);
+        return out;
+    }
+    case CG_KIND_YES:
+    case CG_KIND_NO:
+        return CgYesNoLabel(btlSubscreen, btlSubscreen->activeMenuConfigIndex, b->kind == CG_KIND_YES ? 0 : 1);
+    default:
+        return NULL;
+    }
+}
+
+static void CgDrawButton(BattleSubscreen *btlSubscreen, Window *win, const CgButton *b, int originX, int originY)
+{
+    int x = b->x - originX, y = b->y - originY;
+
+    CgDrawButtonArt(win, x, y, b->w, b->h, b->empty);
+    if (!b->empty) {
+        String *label = CgButtonLabel(btlSubscreen, b);
+        if (label != NULL) {
+            enum Font font = CgLabelFont(label, b->w - 10);
+            int tw = Font_CalcStringWidth(font, label, 0);
+            int tx = x + (b->w - tw) / 2;
+            // FONT_SUBSCREEN's strokes are rows 3..12 of the 16 px cell; centre them on the body
+            int ty = y + (b->h - 16) / 2 + 1;
+            TextColor col = (font == FONT_SUBSCREEN)
+                ? TEXT_COLOR(CGI_LABEL1, CGI_LABEL2, CGI_LABEL3)
+                : TEXT_COLOR(CGI_LABEL3, CGI_LABEL2, 0);
+            if (tx < x + 4) {
+                tx = x + 4;
+            }
+            Text_AddPrinterWithParamsAndColor(win, font, label, (u32)tx, (u32)ty, TEXT_SPEED_NO_TRANSFER, col, NULL);
+            String_Free(label);
+        }
+    }
+    if (b->selected) {
+        CgDrawCursor(win, x, y, b->w, b->h);
+    }
+}
+
+static const char *const sCgHintLabels[4] = { "BALL", "HP", "BACK", "MEGA" };
+static const char *const sCgHintKeys[4] = { "X", "START", "B", "L" };
+
+// Chip width: label, a gap, the keycap.
+static int CgHintChipW(const CgHintRow *hint, int *outKeyW)
+{
+    String *label = WideHudAsciiString(sCgHintLabels[hint->hint]);
+    String *key = WideHudAsciiString(sCgHintKeys[hint->hint]);
+    int kw = Font_CalcStringWidth(FONT_SYSTEM, key, 0) + 5;
+    int w = 4 + Font_CalcStringWidth(FONT_SYSTEM, label, 0) + 3 + kw + 2;
+
+    String_Free(label);
+    String_Free(key);
+    if (outKeyW != NULL) {
+        *outKeyW = kw;
+    }
+    return w > CG_HINT_CHIP_W ? CG_HINT_CHIP_W : w;
+}
+
+// Key hint chip: the label in white on a black chip (red while selected / armed), the DS
+// button in black on a white keycap.
+static void CgDrawHint(BattleSubscreen *btlSubscreen, Window *win, const CgHintRow *hint, int row)
+{
+    int y = CG_HINT_ROW_Y(row) - GEN5_LAYOUT_HINT_Y;
+    int kw;
+    int x = 1, w = CgHintChipW(hint, &kw), h = CG_HINT_ROW_H;
+    int chip = hint->lit ? CGI_CURSOR : CGI_BLACK;
+    String *label = WideHudAsciiString(sCgHintLabels[hint->hint]);
+    String *key = WideHudAsciiString(sCgHintKeys[hint->hint]);
+    int kx = x + w - 2 - kw;
+
+    (void)btlSubscreen;
+    // rounded chip with a dark rim
+    CgPx(win, x + 1, y, w - 2, h, CGI_RIM);
+    CgPx(win, x, y + 1, w, h - 2, CGI_RIM);
+    CgPx(win, x + 1, y + 1, w - 2, h - 2, chip);
+    // keycap
+    CgPx(win, kx + 1, y + 2, kw - 2, h - 4, CGI_WHITE);
+    CgPx(win, kx, y + 3, kw, h - 6, CGI_WHITE);
+    Text_AddPrinterWithParamsAndColor(win, FONT_SYSTEM, label, (u32)(x + 4), (u32)(y - 1), TEXT_SPEED_NO_TRANSFER,
+        TEXT_COLOR(CGI_WHITE, CGI_RIM, 0), NULL);
+    Text_AddPrinterWithParamsAndColor(win, FONT_SYSTEM, key, (u32)(kx + 3), (u32)(y - 1), TEXT_SPEED_NO_TRANSFER,
+        TEXT_COLOR(CGI_BLACK, CGI_WHITE, 0), NULL);
+    String_Free(label);
+    String_Free(key);
+}
+
+static u32 CgTilemapIndex(const Background *bg, u32 x, u32 y)
+{
+    if (bg->screenSize == BG_SCREEN_SIZE_256x256 || bg->screenSize == BG_SCREEN_SIZE_256x512) {
+        return (y * 32) + (x & 0x1F);
+    }
+    return ((y & 0x20) * 64) + ((x & 0x20) * 32) + ((y & 0x1F) * 32) + (x & 0x1F);
+}
+
+// Palette slot of a band-window tile: the button whose cell holds the tile's centre.
+static u8 CgTilePalette(const CgLayout *L, int tx, int ty)
+{
+    int px = tx * 8 + 4, py = ty * 8 + 4, i;
+
+    for (i = 0; i < L->numButtons; i++) {
+        const CgButton *b = &L->buttons[i];
+        int x0 = b->x - 2, x1 = b->x + b->w + 2;
+        int y0 = (b->y < CG_ROW_Y(1)) ? GEN5_LAYOUT_BAND_Y : CG_ROW_Y(1) - 1;
+        int y1 = b->y + b->h + 2;
+        if (px >= x0 && px < x1 && py >= y0 && py < y1) {
+            return (u8)(CG_PAL_FIRST + i);
+        }
+    }
+    return CG_PAL_FIRST;
+}
+
+static void CgPutBandTilemap(BgConfig *bgConfig, const CgLayout *L)
+{
+    u16 *tilemap = Bg_GetTilemapBuffer(bgConfig, BG_LAYER_MAIN_1);
+    const Background *bg = &bgConfig->bgs[BG_LAYER_MAIN_1];
+    int tx, ty;
+
+    Window_PutToTilemap(&sHud.window);
     if (tilemap == NULL) {
         return;
     }
+    for (ty = 0; ty < sHud.winH; ty++) {
+        for (tx = 0; tx < sHud.winW; tx++) {
+            u32 idx = CgTilemapIndex(bg, sHud.winX + tx, sHud.winY + ty);
+            u16 pal = CgTilePalette(L, sHud.winX + tx, sHud.winY + ty);
+            tilemap[idx] = (u16)((tilemap[idx] & 0x0FFF) | (pal << 12));
+        }
+    }
+}
 
-    x = sHud.winX;
-    y = sHud.winY + 1;
-    idx = ((y & 0x20) * 32) + ((x & 0x20) * 32) + ((y & 0x1F) * 32) + (x & 0x1F);
-    expected = (u16)((sHud.window.baseTile + sHud.winW) | (WIDE_HUD_PALETTE << 12));
-    if (tilemap[idx] != expected) {
-        needsRestore = TRUE;
+static BOOL CgBandTilemapIntact(BgConfig *bgConfig, const CgLayout *L)
+{
+    u16 *tilemap = Bg_GetTilemapBuffer(bgConfig, BG_LAYER_MAIN_1);
+    const Background *bg = &bgConfig->bgs[BG_LAYER_MAIN_1];
+    int ty;
+
+    if (tilemap == NULL) {
+        return TRUE;
+    }
+    // the first column of every row (the strip and window 0 sit just left of it)
+    for (ty = 0; ty < sHud.winH; ty++) {
+        u16 expected = (u16)((sHud.window.baseTile + ty * sHud.winW)
+            | (CgTilePalette(L, sHud.winX, sHud.winY + ty) << 12));
+        if (tilemap[CgTilemapIndex(bg, sHud.winX, sHud.winY + ty)] != expected) {
+            return FALSE;
+        }
+    }
+    return TRUE;
+}
+
+static void CgRemoveHints(BgConfig *bgConfig)
+{
+    if (!sHud.hintAdded) {
+        return;
+    }
+    Window_FillRectWithColor(&sHud.hintWindow, 0, 0, 0, CG_HINT_TW * 8, CG_HINT_TH * 8);
+    Window_ScheduleCopyToVRAM(&sHud.hintWindow);
+    Bg_FillTilemapRect(bgConfig, BG_LAYER_MAIN_1, 0, CG_HINT_TX, CG_HINT_TY, CG_HINT_TW, CG_HINT_TH, CG_PAL_FIRST);
+    Window_Remove(&sHud.hintWindow);
+    sHud.hintAdded = FALSE;
+}
+
+static void CgRemoveBand(BgConfig *bgConfig)
+{
+    if (!sHud.windowAdded) {
+        return;
+    }
+    Window_FillRectWithColor(&sHud.window, 0, 0, 0, (u16)(sHud.winW * 8), (u16)(sHud.winH * 8));
+    Window_ScheduleCopyToVRAM(&sHud.window);
+    Bg_FillTilemapRect(bgConfig, BG_LAYER_MAIN_1, 0, sHud.winX, sHud.winY, sHud.winW, sHud.winH, CG_PAL_FIRST);
+    Window_Remove(&sHud.window);
+    sHud.windowAdded = FALSE;
+    sHud.wideModeWindow = FALSE;
+    sHud.bdspModeWindow = FALSE;
+    BattleTextbox_ClearMenuRect();
+}
+
+// Type / PP / effectiveness of the highlighted move in the strip (Gen 3/4 style).
+static void CgShowMoveInfo(BattleSubscreen *btlSubscreen)
+{
+    MoveSelectData *moveData = &btlSubscreen->activeMenuData.moveData;
+    int slot = sHud.lastMoveSlot;
+    Window *win;
+    u16 moveID;
+
+    if (slot < 0 || slot >= 4 || moveData->moveIDs[slot] == 0) {
+        return;
+    }
+    win = BattleTextbox_BeginMenuInfo();
+    if (win == NULL) {
+        return;
+    }
+    moveID = moveData->moveIDs[slot];
+    {
+        MessageLoader *typeLoader = MessageLoader_Init(MSG_LOADER_LOAD_ON_DEMAND,
+            NARC_INDEX_MSGDATA__PL_MSG, TEXT_BANK_POKEMON_TYPE_NAMES, HEAP_ID_BATTLE);
+        int moveType = (int)MoveTable_LoadParam(moveID, MOVEATTRIBUTE_TYPE);
+        String *typeName = MessageLoader_GetNewString(typeLoader, (u32)moveType);
+        String *typeTag = WideHudAsciiString("TYPE/");
+        char ppBuf[24];
+        String *pp;
+        int cur = moveData->currPP[slot], max = moveData->maxPP[slot];
+        int ppRight = GEN5_LAYOUT_MOVE_GRID_X - 8 - 8; // window 0 starts at x 8
+        int eff = HdHudEffectiveness(btlSubscreen->battleSys, btlSubscreen, moveID);
+        TextColor ppCol = TEXT_COLOR(1, 2, 15);
+        int tagW = Font_CalcStringWidth(FONT_MESSAGE, typeTag, 0);
+
+        MessageLoader_Free(typeLoader);
+        snprintf(ppBuf, sizeof(ppBuf), "PP %d/%d", cur, max);
+        pp = WideHudAsciiString(ppBuf);
+        if (cur == 0 || cur * 4 <= max) {
+            ppCol = TEXT_COLOR(3, 4, 15); // Platinum: low PP in red
+        }
+
+        Text_AddPrinterWithParamsAndColor(win, FONT_MESSAGE, typeTag, 0, 0, TEXT_SPEED_NO_TRANSFER, TEXT_COLOR(9, 10, 15), NULL);
+        Text_AddPrinterWithParamsAndColor(win, FONT_MESSAGE, typeName, (u32)tagW, 0, TEXT_SPEED_NO_TRANSFER, TEXT_COLOR(1, 2, 15), NULL);
+        Text_AddPrinterWithParamsAndColor(win, FONT_MESSAGE, pp, (u32)(ppRight - Font_CalcStringWidth(FONT_MESSAGE, pp, 0)), 0,
+            TEXT_SPEED_NO_TRANSFER, ppCol, NULL);
+        if (eff == SIM_HUDHD_EFF_SUPER || eff == SIM_HUDHD_EFF_NOT_VERY || eff == SIM_HUDHD_EFF_NONE) {
+            static const char *const sEff[3] = { "Super effective", "Not very effective", "No effect" };
+            static const u8 sEffCol[3] = { 7, 5, 9 };
+            int e = eff == SIM_HUDHD_EFF_SUPER ? 0 : (eff == SIM_HUDHD_EFF_NOT_VERY ? 1 : 2);
+            String *effStr = WideHudAsciiString(sEff[e]);
+            Text_AddPrinterWithParamsAndColor(win, FONT_MESSAGE, effStr, 0, 16, TEXT_SPEED_NO_TRANSFER,
+                TEXT_COLOR(sEffCol[e], sEffCol[e] + 1, 15), NULL);
+            String_Free(effStr);
+        }
+        String_Free(typeName);
+        String_Free(typeTag);
+        String_Free(pp);
+    }
+    BattleTextbox_EndMenuInfo();
+}
+
+static void CgDraw(BattleSubscreen *btlSubscreen)
+{
+    BattleSystem *battleSys = btlSubscreen->battleSys;
+    BgConfig *bgConfig = BattleSystem_GetBgConfig(battleSys);
+    PaletteData *paletteData = BattleSystem_GetPaletteData(battleSys);
+    int menu = btlSubscreen->activeMenuConfigIndex;
+    CgLayout L;
+    int i;
+
+    if (!CgBuildLayout(btlSubscreen, &L)) {
+        return;
     }
 
-    // For Action, Move, and Target, ensure no message box tiles slipped back in.
-    // (The Gen 5 strip keeps window 0 up beside the menu on purpose.)
-    if (menu >= 1 && menu <= 12 && !BattleTextbox_IsGen5Strip() && tilemap[19 * 32 + 2] != 0) {
-        BdspHudClearBg1Lower(btlSubscreen->battleSys);
-        needsRestore = TRUE;
+    if (sHud.windowAdded && (!sHud.bdspModeWindow || sHud.winX != L.winTx || sHud.winY != CG_BAND_TY
+            || sHud.winW != L.winTw || sHud.winH != CG_BAND_TH)) {
+        CgRemoveBand(bgConfig);
+    }
+    BdspHudClearBg1Lower(battleSys);
+    if (!sHud.windowAdded) {
+        Window_Add(bgConfig, &sHud.window, BG_LAYER_MAIN_1, L.winTx, CG_BAND_TY, L.winTw, CG_BAND_TH, CG_PAL_FIRST, WIDE_HUD_CHAR_BASE);
+        sHud.windowAdded = TRUE;
+        sHud.wideModeWindow = TRUE;
+        sHud.bdspModeWindow = TRUE;
+        sHud.winX = L.winTx;
+        sHud.winY = CG_BAND_TY;
+        sHud.winW = L.winTw;
+        sHud.winH = CG_BAND_TH;
+    }
+    BattleTextbox_SetMenuRect(sHud.winX, sHud.winY, sHud.winW, sHud.winH);
+
+    if (paletteData != NULL) {
+        for (i = 0; i < L.numButtons; i++) {
+            CgLoadButtonPalette(paletteData, CG_PAL_FIRST + i, &L.buttons[i]);
+        }
     }
 
-    if (needsRestore) {
-        Window_PutToTilemap(&sHud.window);
+    // The strip continues behind the grid (one band): its fill y 147..188 and its edge lines
+    // y 148 / 187, as battle_textbox.c draws them.
+    WideHudFillPx(0, 0, sHud.winW * 8, sHud.winH * 8, 0);
+    WideHudFillPx(0, GEN5_LAYOUT_STRIP_Y - GEN5_LAYOUT_BAND_Y, sHud.winW * 8, GEN5_LAYOUT_STRIP_H, CGI_STRIP_FILL);
+    WideHudFillPx(0, GEN5_LAYOUT_STRIP_Y + 1 - GEN5_LAYOUT_BAND_Y, sHud.winW * 8, 1, CGI_STRIP_EDGE);
+    WideHudFillPx(0, GEN5_LAYOUT_STRIP_Y + GEN5_LAYOUT_STRIP_H - 2 - GEN5_LAYOUT_BAND_Y, sHud.winW * 8, 1, CGI_STRIP_EDGE);
+    for (i = 0; i < L.numButtons; i++) {
+        CgDrawButton(btlSubscreen, &sHud.window, &L.buttons[i], sHud.winX * 8, sHud.winY * 8);
+    }
+    CgPutBandTilemap(bgConfig, &L);
+    Window_ScheduleCopyToVRAM(&sHud.window);
+
+    if (L.numHints > 0) {
+        if (!sHud.hintAdded) {
+            Window_Add(bgConfig, &sHud.hintWindow, BG_LAYER_MAIN_1, CG_HINT_TX, CG_HINT_TY, CG_HINT_TW, CG_HINT_TH,
+                CG_PAL_FIRST, CG_HINT_CHAR_BASE);
+            sHud.hintAdded = TRUE;
+        }
+        Window_FillRectWithColor(&sHud.hintWindow, 0, 0, 0, CG_HINT_TW * 8, CG_HINT_TH * 8);
+        for (i = 0; i < L.numHints; i++) {
+            CgDrawHint(btlSubscreen, &sHud.hintWindow, &L.hints[i], i);
+        }
+        Window_PutToTilemap(&sHud.hintWindow);
+        Window_ScheduleCopyToVRAM(&sHud.hintWindow);
+    } else {
+        CgRemoveHints(bgConfig);
+    }
+
+    if (menu >= 13 && menu <= 17) {
+        // Platinum's "look at the touch screen" icon in the message box: one screen here
+        BattleTextbox_HideScreenIndicator();
+    }
+    if (menu == HUD_MENU_MOVE) {
+        MoveSelectData *moveData = &btlSubscreen->activeMenuData.moveData;
+        int cx = btlSubscreen->cursor.x, cy = btlSubscreen->cursor.y;
+        if (cy >= 0 && cy < 2 && cx >= 0 && cx < 2 && moveData->moveIDs[cy * 2 + cx] != 0) {
+            sHud.lastMoveSlot = cy * 2 + cx;
+        }
+        if (sHud.lastMoveSlot < 0 || sHud.lastMoveSlot >= 4 || moveData->moveIDs[sHud.lastMoveSlot] == 0) {
+            sHud.lastMoveSlot = 0;
+        }
+        for (i = 0; i < 4; i++) {
+            sHud.lastMovePP[i] = moveData->currPP[i];
+        }
+        {
+            BattleContext *ctx = BattleSystem_GetBattleContext(battleSys);
+            int battler = BattleSystem_GetBattlerOfType(battleSys, btlSubscreen->battlerType);
+            sHud.lastMega = moveData->megaEvolutionAvailable ? (ctx->megaEvolutionTriggered[battler] ? 1 : 0) : -1;
+        }
+        CgShowMoveInfo(btlSubscreen);
+    } else {
+        BattleTextbox_ClearMenuInfo();
+    }
+    Bg_ScheduleTilemapTransfer(bgConfig, BG_LAYER_MAIN_1);
+}
+
+static void CgKeepTilemapIntact(BattleSubscreen *btlSubscreen)
+{
+    BgConfig *bgConfig = BattleSystem_GetBgConfig(btlSubscreen->battleSys);
+    CgLayout L;
+    BOOL dirty = FALSE;
+
+    if (bgConfig == NULL || !sHud.windowAdded || !sHud.bdspModeWindow || !CgBuildLayout(btlSubscreen, &L)) {
+        return;
+    }
+    if (!CgBandTilemapIntact(bgConfig, &L)) {
+        CgPutBandTilemap(bgConfig, &L);
+        dirty = TRUE;
+    }
+    if (sHud.hintAdded) {
+        u16 *tilemap = Bg_GetTilemapBuffer(bgConfig, BG_LAYER_MAIN_1);
+        u32 idx = CgTilemapIndex(&bgConfig->bgs[BG_LAYER_MAIN_1], CG_HINT_TX, CG_HINT_TY + CG_HINT_TH - 1);
+        u16 expected = (u16)((sHud.hintWindow.baseTile + (CG_HINT_TH - 1) * CG_HINT_TW) | (CG_PAL_FIRST << 12));
+        if (tilemap != NULL && tilemap[idx] != expected) {
+            Window_PutToTilemap(&sHud.hintWindow);
+            dirty = TRUE;
+        }
+    }
+    if (dirty) {
         Bg_ScheduleTilemapTransfer(bgConfig, BG_LAYER_MAIN_1);
     }
 }
 
-static void BdspHudDrawQuickBallPill(int x, int y, int w, int h)
+static BOOL CgHit(int x, int y, int rx, int ry, int rw, int rh)
 {
-    String *xBadge = WideHudAsciiString("X");
-    String *ballLabel = WideHudAsciiString("BALL");
-    int bx = x + 6;
-    int by = y + 3;
-
-    // Compact slate/cerulean authentic Platinum beveled pill.
-    WideHudFillPx(x, y, w, h, WHUD_COL_BORDER);
-    WideHudFillPx(x + 1, y + 1, w - 2, h - 2, WHUD_COL_SLATE);
-    WideHudFillPx(x + 1, y + 1, w - 2, 1, WHUD_COL_CERULEAN);
-    WideHudFillPx(x + 1, y + 1, 1, h - 2, WHUD_COL_CERULEAN);
-    WideHudFillPx(x + 1, y + h - 2, w - 2, 1, WHUD_COL_PANEL_BG);
-    WideHudFillPx(x + w - 2, y + 1, 1, h - 2, WHUD_COL_PANEL_BG);
-    WideHudFillPx(x + 1, y + 1, 3, h - 2, WHUD_COL_CERULEAN);
-
-    // Miniature 9x9 pixel-art Poke Ball icon.
-    WideHudFillPx(bx + 2, by, 5, 1, WHUD_COL_BORDER);
-    WideHudFillPx(bx + 1, by + 1, 7, 1, WHUD_COL_BORDER);
-    WideHudFillPx(bx, by + 2, 9, 5, WHUD_COL_BORDER);
-    WideHudFillPx(bx + 1, by + 7, 7, 1, WHUD_COL_BORDER);
-    WideHudFillPx(bx + 2, by + 8, 5, 1, WHUD_COL_BORDER);
-    // Red upper dome + specular dot.
-    WideHudFillPx(bx + 2, by + 1, 5, 1, WHUD_COL_CRIMSON);
-    WideHudFillPx(bx + 1, by + 2, 7, 2, WHUD_COL_CRIMSON);
-    WideHudFillPx(bx + 2, by + 2, 1, 1, WHUD_COL_WHITE);
-    // White lower dome.
-    WideHudFillPx(bx + 1, by + 5, 7, 2, WHUD_COL_WHITE);
-    WideHudFillPx(bx + 2, by + 7, 5, 1, WHUD_COL_WHITE);
-    // Center band and white button.
-    WideHudFillPx(bx + 1, by + 4, 7, 1, WHUD_COL_BORDER);
-    WideHudFillPx(bx + 3, by + 3, 3, 3, WHUD_COL_BORDER);
-    WideHudFillPx(bx + 4, by + 4, 1, 1, WHUD_COL_WHITE);
-
-    // Gold "X" shortcut glyph + white "BALL" label.
-    Text_AddPrinterWithParamsAndColor(&sHud.window, FONT_SYSTEM, xBadge,
-        (u32)(x + 20), (u32)(y + 2), TEXT_SPEED_NO_TRANSFER,
-        TEXT_COLOR(WHUD_COL_MEGA_GOLD, WHUD_COL_BORDER, 0), NULL);
-    Text_AddPrinterWithParamsAndColor(&sHud.window, FONT_SYSTEM, ballLabel,
-        (u32)(x + 36), (u32)(y + 2), TEXT_SPEED_NO_TRANSFER,
-        TEXT_COLOR(WHUD_COL_WHITE, WHUD_COL_DARK_SHADOW, 0), NULL);
-
-    String_Free(xBadge);
-    String_Free(ballLabel);
+    return (x >= rx && x < rx + rw && y >= ry && y < ry + rh) ? TRUE : FALSE;
 }
 
-static void BdspHudDrawAction(BattleSubscreen *btlSubscreen)
+// Touch / click hit test (canvas pixels) on the rects CgDraw draws; the 2-3 px gaps between
+// buttons go to their neighbours.
+static int CgTouch(BattleSubscreen *btlSubscreen, int x, int y)
 {
-    MessageLoader *msgLoader = BattleSystem_GetMessageLoader(btlSubscreen->battleSys);
-    u32 battleType = BattleSystem_GetBattleType(btlSubscreen->battleSys);
-    int menu = btlSubscreen->activeMenuConfigIndex;
-    int cx = btlSubscreen->cursor.x;
-    int cy = btlSubscreen->cursor.y;
-
-    // Transparent backing so the 3D clearing shows right between the buttons.
-    WideHudFillPx(0, 0, sHud.winW * 8, sHud.winH * 8, WHUD_COL_TRANSPARENT);
-
-    if (menu == 5 || menu == 6) {
-        // First battle: FIGHT only (touch button 0).
-        String *fight = MessageLoader_GetNewString(msgLoader, BattleStrings_Text_Fight);
-        WideHudDrawButton(4, 76, 86, 26, WHUD_COL_CRIMSON, WHUD_COL_CRIMSON,
-            TRUE, TRUE, fight, TRUE, NULL);
-        String_Free(fight);
-        return;
-    }
-
-    if (menu == 9 || menu == 10) {
-        // Pal Park: BALL (cy==0, button 0) and RUN (cy==1, button 1).
-        String *ball = MessageLoader_GetNewString(msgLoader, BattleStrings_Text_BallPalPark);
-        String *run = MessageLoader_GetNewString(msgLoader, BattleStrings_Text_Run);
-        WideHudDrawButton(4, 62, 86, 19, WHUD_COL_CRIMSON, WHUD_COL_CRIMSON,
-            cy == 0, TRUE, ball, TRUE, NULL);
-        WideHudDrawButton(4, 83, 86, 19, WHUD_COL_CERULEAN, WHUD_COL_CERULEAN,
-            cy == 1, TRUE, run, TRUE, NULL);
-        String_Free(ball);
-        String_Free(run);
-        return;
-    }
-
-    if (BdspHudHasWildQuickBall(btlSubscreen, menu)) {
-        BdspHudDrawQuickBallPill(4, 2, 86, 16);
-    }
-
-    {
-        String *fight, *bag, *party, *run;
-
-        if (battleType & BATTLE_TYPE_SAFARI) {
-            fight = MessageLoader_GetNewString(msgLoader, BattleStrings_Text_Ball);
-            bag = MessageLoader_GetNewString(msgLoader, BattleStrings_Text_Bait);
-            party = MessageLoader_GetNewString(msgLoader, BattleStrings_Text_Mud);
-        } else {
-            fight = MessageLoader_GetNewString(msgLoader, BattleStrings_Text_Fight);
-            bag = MessageLoader_GetNewString(msgLoader, BattleStrings_Text_Bag);
-            party = MessageLoader_GetNewString(msgLoader, BattleStrings_Text_Pokemon);
-        }
-        run = MessageLoader_GetNewString(msgLoader,
-            btlSubscreen->activeMenuData.actionData.isWaitingForPartner
-                ? BattleStrings_Text_Cancel : BattleStrings_Text_Run);
-
-        // BDSP vertical 4-button stack: FIGHT, POKeMON, BAG, RUN/CANCEL.
-        WideHudDrawButton(4, 20, 86, 19, WHUD_COL_CRIMSON, WHUD_COL_CRIMSON,
-            cy == 0, TRUE, fight, TRUE, NULL);
-        WideHudDrawButton(4, 41, 86, 19, WHUD_COL_EMERALD, WHUD_COL_EMERALD,
-            cy == 1 && cx == 2, TRUE, party, TRUE, NULL);
-        WideHudDrawButton(4, 62, 86, 19, WHUD_COL_MEGA_GOLD, WHUD_COL_AMBER,
-            cy == 1 && cx == 0, TRUE, bag, TRUE, NULL);
-        WideHudDrawButton(4, 83, 86, 19, WHUD_COL_CERULEAN, WHUD_COL_CERULEAN,
-            cy == 1 && cx == 1, TRUE, run, TRUE, NULL);
-
-        String_Free(fight);
-        String_Free(bag);
-        String_Free(party);
-        String_Free(run);
-    }
-}
-
-static void BdspHudDrawMoves(BattleSubscreen *btlSubscreen)
-{
-    MoveSelectData *moveData = &btlSubscreen->activeMenuData.moveData;
-    MessageLoader *msgLoader = BattleSystem_GetMessageLoader(btlSubscreen->battleSys);
-    StringTemplate *template = BattleSystem_GetStringTemplate(btlSubscreen->battleSys);
-    int cx = btlSubscreen->cursor.x;
-    int cy = btlSubscreen->cursor.y;
-    int visW = WIDE_HUD_WIDTH_PX - BDSP_HUD_MOVE_X * 8; // 166px
-    int visH = BDSP_HUD_MOVE_H * 8; // 112px
+    CgLayout L;
     int i;
 
-    WideHudDrawPanelFrameEx(visW, visH);
-
-    if (cy >= 0 && cy < 2 && cx >= 0 && cx < 2) {
-        int focusIdx = cy * 2 + cx;
-        if (moveData->moveIDs[focusIdx] != 0) {
-            sHud.lastMoveSlot = focusIdx;
-        }
-    }
-    if (sHud.lastMoveSlot < 0 || sHud.lastMoveSlot >= 4 || moveData->moveIDs[sHud.lastMoveSlot] == 0) {
-        sHud.lastMoveSlot = 0;
-        for (i = 0; i < 4; i++) {
-            if (moveData->moveIDs[i] != 0) {
-                sHud.lastMoveSlot = i;
-                break;
-            }
-        }
-    }
-
-    // Stacked 4 move buttons: 158x19px each, 2px gaps (y = 4, 25, 46, 67).
-    for (i = 0; i < 4; i++) {
-        int col = i & 1;
-        int row = i >> 1;
-        int by = 4 + i * 21;
-        BOOL selected = (cx == col && cy == row);
-
-        sHud.lastMovePP[i] = moveData->currPP[i];
-
-        if (moveData->moveIDs[i] == 0) {
-            WideHudDrawRecessedPlaque(4, by, 158, 19, 0);
-            continue;
-        }
-        {
-            int moveType = (int)MoveTable_LoadParam(moveData->moveIDs[i], MOVEATTRIBUTE_TYPE);
-            u8 stripeCol = WideHudMoveTypeStripeColor(moveType);
-            u8 fillCol = WideHudMoveTypeFillColor(moveType);
-            String *name = MessageUtil_MoveName(moveData->moveIDs[i], HEAP_ID_BATTLE);
-            String *fmt = MessageLoader_GetNewString(msgLoader, BattleStrings_Text_CurPPOutOfMaxPP);
-            String *pp = String_Init(16, HEAP_ID_BATTLE);
-
-            StringTemplate_SetNumber(template, 0, moveData->currPP[i], 2, 1, 0);
-            StringTemplate_SetNumber(template, 1, moveData->maxPP[i], 2, 1, 0);
-            StringTemplate_Format(template, pp, fmt);
-
-            WideHudDrawButton(4, by, 158, 19, stripeCol, fillCol,
-                selected, TRUE, name, FALSE, pp);
-
-            String_Free(name);
-            String_Free(fmt);
-            String_Free(pp);
-        }
-    }
-
-    // Bottom row (y = 88, h = 19): left = MEGA toggle or Type + Power plaque (w = 96),
-    // right = CANCEL (x = 102, w = 60).
-    if (moveData->megaEvolutionAvailable) {
-        BattleContext *ctx = BattleSystem_GetBattleContext(btlSubscreen->battleSys);
-        int battler = BattleSystem_GetBattlerOfType(btlSubscreen->battleSys, btlSubscreen->battlerType);
-        int on = ctx->megaEvolutionTriggered[battler] ? 1 : 0;
-        BOOL megaSel = (cy == 2 && cx == 0);
-        String *mega = MessageLoader_GetNewString(msgLoader, 1272); // "MEGA"
-        String *stateStr = on ? WideHudAsciiString("ON") : NULL;
-
-        if (on) {
-            WideHudFillPx(4, 88, 96, 19, WHUD_COL_BORDER);
-            WideHudFillPx(5, 89, 94, 17, megaSel ? WHUD_COL_WHITE : WHUD_COL_MEGA_GOLD);
-            WideHudFillPx(6, 90, 92, 15, WHUD_COL_AMBER);
-            WideHudFillPx(6, 90, 3, 15, WHUD_COL_MEGA_GOLD);
-            Text_AddPrinterWithParamsAndColor(&sHud.window, FONT_SYSTEM, mega,
-                12, 91, TEXT_SPEED_NO_TRANSFER,
-                TEXT_COLOR(WHUD_COL_WHITE, WHUD_COL_BORDER, 0), NULL);
-            if (stateStr != NULL) {
-                int sw = Font_CalcStringWidth(FONT_SYSTEM, stateStr, 0);
-                Text_AddPrinterWithParamsAndColor(&sHud.window, FONT_SYSTEM, stateStr,
-                    (u32)(4 + 96 - 5 - sw), 91, TEXT_SPEED_NO_TRANSFER,
-                    TEXT_COLOR(WHUD_COL_MEGA_GOLD, WHUD_COL_BORDER, 0), NULL);
-            }
-        } else {
-            WideHudDrawButton(4, 88, 96, 19, WHUD_COL_MEGA_GOLD, WHUD_COL_VIOLET,
-                megaSel, TRUE, mega, TRUE, NULL);
-        }
-
-        if (stateStr != NULL) {
-            String_Free(stateStr);
-        }
-        String_Free(mega);
-        sHud.lastMega = on;
-    } else {
-        u16 selMoveId = moveData->moveIDs[sHud.lastMoveSlot];
-        int moveType = selMoveId ? (int)MoveTable_LoadParam(selMoveId, MOVEATTRIBUTE_TYPE) : TYPE_NORMAL;
-        int movePower = selMoveId ? (int)MoveTable_LoadParam(selMoveId, MOVEATTRIBUTE_POWER) : 0;
-        u8 stripeCol = WideHudMoveTypeStripeColor(moveType);
-        MessageLoader *typeLoader = MessageLoader_Init(MSG_LOADER_LOAD_ON_DEMAND,
-            NARC_INDEX_MSGDATA__PL_MSG, TEXT_BANK_POKEMON_TYPE_NAMES, HEAP_ID_BATTLE);
-        String *typeName = MessageLoader_GetNewString(typeLoader, (u32)moveType);
-        char pwrBuf[8];
-        String *pwrStr;
-        int pwrW;
-
-        MessageLoader_Free(typeLoader);
-        if (movePower > 0) {
-            snprintf(pwrBuf, sizeof(pwrBuf), "%d", movePower);
-        } else {
-            snprintf(pwrBuf, sizeof(pwrBuf), "--");
-        }
-        pwrStr = WideHudAsciiString(pwrBuf);
-        pwrW = Font_CalcStringWidth(FONT_SYSTEM, pwrStr, 0);
-
-        WideHudDrawRecessedPlaque(4, 88, 96, 19, stripeCol);
-        Text_AddPrinterWithParamsAndColor(&sHud.window, FONT_SYSTEM, typeName,
-            9, 91, TEXT_SPEED_NO_TRANSFER,
-            TEXT_COLOR(WHUD_COL_WHITE, WHUD_COL_BORDER, 0), NULL);
-        Text_AddPrinterWithParamsAndColor(&sHud.window, FONT_SYSTEM, pwrStr,
-            (u32)(4 + 96 - 4 - pwrW), 91, TEXT_SPEED_NO_TRANSFER,
-            TEXT_COLOR(WHUD_COL_MEGA_GOLD, WHUD_COL_BORDER, 0), NULL);
-
-        String_Free(typeName);
-        String_Free(pwrStr);
-        sHud.lastMega = -1;
-    }
-
-    {
-        BOOL cancelSel = (cy == 2 && (cx == 1 || !moveData->megaEvolutionAvailable));
-        String *cancel = MessageLoader_GetNewString(msgLoader, BattleStrings_Text_Cancel2);
-        WideHudDrawButton(102, 88, 60, 19, WHUD_COL_SLATE, WHUD_COL_SLATE,
-            cancelSel, TRUE, cancel, TRUE, NULL);
-        String_Free(cancel);
-    }
-}
-
-static void BdspHudDrawTarget(BattleSubscreen *btlSubscreen)
-{
-    TargetSelectData *data = &btlSubscreen->activeMenuData.targetSelectData;
-    MessageLoader *msgLoader = BattleSystem_GetMessageLoader(btlSubscreen->battleSys);
-    StringTemplate *template = BattleSystem_GetStringTemplate(btlSubscreen->battleSys);
-    int cx = btlSubscreen->cursor.x;
-    int cy = btlSubscreen->cursor.y;
-    int layout = btlSubscreen->targetingLayout;
-    BOOL isMultiTarget = (layout == 1 || layout == 2 || layout == 3 || layout == 5 || layout == 7);
-    BOOL cancelSel = isMultiTarget ? (cy > 0) : (cy == 2);
-    String *cancel = MessageLoader_GetNewString(msgLoader, BattleStrings_Text_Cancel3);
-    String *message = String_Init(32, HEAP_ID_BATTLE);
-    u8 battlersByType[6];
-    static const u8 sGridTypeIdx[2][2] = {
-        { 5, 3 },
-        { 2, 4 }
-    };
-    int visW = WIDE_HUD_WIDTH_PX - BDSP_HUD_TARGET_X * 8; // 198px
-    int visH = BDSP_HUD_TARGET_H * 8; // 56px
-    int row, col;
-
-    BattleSystem_SetBattlersByType(btlSubscreen->battleSys, battlersByType);
-
-    // Compact 3px authentic Platinum border framing 3 rows of 16px buttons.
-    WideHudFillPx(0, 0, sHud.winW * 8, visH, WHUD_COL_BORDER);
-    WideHudFillPx(1, 1, visW - 2, visH - 2, WHUD_COL_MINT_TRIM);
-    WideHudFillPx(2, 2, visW - 4, visH - 4, WHUD_COL_BORDER);
-    WideHudFillPx(3, 3, visW - 6, visH - 6, WHUD_COL_PANEL_BG);
-
-    // Spatial 2x2 grid: Row 0 (Enemies, y=3..18), Row 1 (Allies, y=20..35).
-    for (row = 0; row < 2; row++) {
-        for (col = 0; col < 2; col++) {
-            int battlerIndex = battlersByType[sGridTypeIdx[row][col]];
-            int bx = col ? 100 : 4;
-            int by = row ? 20 : 3;
-            u8 accent = (row == 0) ? WHUD_COL_CRIMSON : WHUD_COL_EMERALD;
-            BOOL selected;
-
-            if (isMultiTarget) {
-                selected = (!cancelSel) && WideHudTargetMultiSelected(layout, row, col);
-            } else {
-                selected = (!cancelSel) && (cy == row && cx == col);
-            }
-
-            if (!data->targetMonData[battlerIndex].isPresent) {
-                WideHudDrawRecessedPlaque(bx, by, 94, 16, 0);
-                continue;
-            }
-            {
-                String *formatMsg = MessageLoader_GetNewString(msgLoader, BattleStrings_Text_HealthBoxPokemonName);
-                Pokemon *partyMon = BattleSystem_GetPartyPokemon(btlSubscreen->battleSys,
-                    battlerIndex, data->targetMonData[battlerIndex].partySlot);
-                StringTemplate_SetNickname(template, 0, Pokemon_GetBoxPokemon(partyMon));
-                StringTemplate_Format(template, message, formatMsg);
-                WideHudDrawButton(bx, by, 94, 16, accent, accent,
-                    selected, TRUE, message, FALSE, NULL);
-                String_Free(formatMsg);
-            }
-        }
-    }
-
-    // Bottom CANCEL bar (y=37..52, button 4).
-    WideHudDrawButton(4, 37, 190, 16, WHUD_COL_SLATE, WHUD_COL_SLATE,
-        cancelSel, TRUE, cancel, TRUE, NULL);
-
-    String_Free(cancel);
-    String_Free(message);
-}
-
-static int BdspHudTouchButtonIndex(BattleSubscreen *btlSubscreen, int x, int y)
-{
-    int menu = btlSubscreen->activeMenuConfigIndex;
-
-    if (x < 0 || x >= WIDE_HUD_WIDTH_PX || y < 0 || y >= HW_LCD_HEIGHT) {
+    if (!CgBuildLayout(btlSubscreen, &L)) {
         return -1;
     }
-
-    if (menu >= 13 && menu <= 17) {
-        int wx = BDSP_HUD_YESNO_X * 8;
-        int wy = BDSP_HUD_YESNO_Y * 8;
-        if (x < wx || y < wy || y >= wy + BDSP_HUD_YESNO_H * 8) {
-            return -1;
+    for (i = 0; i < L.numButtons; i++) {
+        const CgButton *b = &L.buttons[i];
+        if (b->touchIdx >= 0 && CgHit(x, y, b->x - 1, b->y - 1, b->w + 2, b->h + 2)) {
+            return b->touchIdx;
         }
-        return (y - wy) < 24 ? 0 : 1; // YES=0, NO=1
     }
-
-    if (menu == HUD_MENU_MOVE) {
-        int wx = BDSP_HUD_MOVE_X * 8; // 176
-        int wy = BDSP_HUD_MOVE_Y * 8; // 80
-        int lx, ly;
-        if (x < wx || y < wy) {
-            return -1;
+    for (i = 0; i < L.numHints; i++) {
+        if (CgHit(x, y, GEN5_LAYOUT_HINT_X, CG_HINT_ROW_Y(i) - 1, CgHintChipW(&L.hints[i], NULL) + 3, CG_HINT_ROW_H + 1)) {
+            return L.hints[i].touchIdx;
         }
-        lx = x - wx; // 0..165
-        ly = y - wy; // 0..111
-        if (ly >= 87 && ly < 109) {
-            if (lx >= 101) {
-                return 0; // CANCEL
-            }
-            if (lx >= 4) {
-                return btlSubscreen->activeMenuData.moveData.megaEvolutionAvailable ? 5 : -1;
-            }
-            return -1;
-        }
-        if (lx >= 4 && lx < 162 && ly >= 4 && ly < 87) {
-            int moveIdx = (ly - 4) / 21;
-            if (moveIdx >= 0 && moveIdx < 4 && btlSubscreen->activeMenuData.moveData.moveIDs[moveIdx] != 0) {
-                return 1 + moveIdx; // moves 1..4 at touch indices 1..4
-            }
-        }
-        return -1;
     }
-
-    if (menu == HUD_MENU_TARGET) {
-        int wx = BDSP_HUD_TARGET_X * 8; // 144
-        int wy = BDSP_HUD_TARGET_Y * 8; // 136
-        int lx, ly;
-        if (x < wx || y < wy) {
-            return -1;
-        }
-        lx = x - wx; // 0..197
-        ly = y - wy; // 0..55
-        if (ly >= 37) {
-            return 4; // CANCEL
-        }
-        if (ly >= 3 && lx >= 4 && lx < 194) {
-            static const u8 layout[2][2] = { { 3, 1 }, { 0, 2 } };
-            int row = ly < 20 ? 0 : 1;
-            int col = lx < 99 ? 0 : 1;
-            return layout[row][col];
-        }
-        return -1;
-    }
-
-    if (menu >= 1 && menu <= 10) {
-        int wx = BDSP_HUD_ACTION_X * 8; // 248
-        int wy = BDSP_HUD_ACTION_Y * 8; // 88
-        int lx, ly;
-        if (x < wx || y < wy) {
-            return -1;
-        }
-        lx = x - wx; // 0..93
-        ly = y - wy; // 0..103
-        if (lx < 3 || lx >= 91) {
-            return -1;
-        }
-        if (menu == 5 || menu == 6) {
-            return (ly >= 74 && ly < 103) ? 0 : -1; // First battle: FIGHT only
-        }
-        if (menu == 9 || menu == 10) {
-            if (ly >= 61 && ly < 82) {
-                return 0; // Pal Park: BALL
-            }
-            if (ly >= 82 && ly < 103) {
-                return 1; // Pal Park: RUN
-            }
-            return -1;
-        }
-        if (BdspHudHasWildQuickBall(btlSubscreen, menu) && ly >= 1 && ly < 19) {
-            return 1; // [X] BALL quick-bag pill
-        }
-        if (ly >= 20 && ly < 40) {
-            return 0; // FIGHT / BALL
-        }
-        if (ly >= 40 && ly < 61) {
-            return 2; // POKeMON / MUD
-        }
-        if (ly >= 61 && ly < 82) {
-            return 1; // BAG / BAIT
-        }
-        if (ly >= 82 && ly < 103) {
-            return 3; // RUN / CANCEL
-        }
-        return -1;
-    }
-
     return -1;
+}
+
+static void CgToggleHpDisplay(BattleSystem *battleSys)
+{
+    int i;
+
+    for (i = 0; i < BattleSystem_GetMaxBattlers(battleSys); i++) {
+        BattlerData *bd = BattleSystem_GetBattlerData(battleSys, i);
+        HealthBox *hb = (bd != NULL) ? BattlerData_GetHealthBox(bd) : NULL;
+        if (hb != NULL) {
+            Healthbox_ToggleHPDisplayMode(hb);
+        }
+    }
 }
 
 // --- HD Battle HUD (BDSP parity, sim_hud_hd.h) ---
@@ -2002,6 +2410,24 @@ static int HdHudEffectiveness(BattleSystem *battleSys, BattleSubscreen *btlSubsc
     return SIM_HUDHD_EFF_NORMAL;
 }
 
+// HD HUD rects (layout A): the same panel rows as the pixel HUD. Without the Gen 5 scene (the
+// legacy wide HD HUD) the enemy card and party strip sit at the panel's top right, so the move
+// list starts below them.
+static SIM_HudHD_Rect HdPanelRect(float y, float h)
+{
+    return (SIM_HudHD_Rect){ (float)PANEL_INNER_X, y, (float)PANEL_BW, h };
+}
+
+static float HdMoveCardY(int i)
+{
+    return 46.0f + (float)(i * 25);
+}
+
+static float HdMoveCardH(void)
+{
+    return 23.0f;
+}
+
 static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudHD_Frame *frame,
     int *btnTouchIdx, int *moveTouchIdx)
 {
@@ -2033,7 +2459,7 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
         SIM_HudHD_Button *b0 = &frame->buttons[0];
         b0->visible = 1;
         b0->style = SIM_HUDHD_BUTTON_YES;
-        b0->rect = (SIM_HudHD_Rect){ 256.0f, 96.0f, 78.0f, 20.0f };
+        b0->rect = HdPanelRect((float)PANEL_YESNO_Y, 20.0f);
         HudStringToUtf8(yesStr, b0->label, sizeof(b0->label));
         b0->selected = (cy == 0) ? 1 : 0;
         b0->enabled = 1;
@@ -2042,7 +2468,7 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
         SIM_HudHD_Button *b1 = &frame->buttons[1];
         b1->visible = 1;
         b1->style = SIM_HUDHD_BUTTON_NO;
-        b1->rect = (SIM_HudHD_Rect){ 256.0f, 120.0f, 78.0f, 20.0f };
+        b1->rect = HdPanelRect((float)PANEL_YESNO_Y + 24.0f, 20.0f);
         HudStringToUtf8(noStr, b1->label, sizeof(b1->label));
         b1->selected = (cy == 1) ? 1 : 0;
         b1->enabled = 1;
@@ -2069,7 +2495,7 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
                 String *nameStr = MessageUtil_MoveName(moveData->moveIDs[i], HEAP_ID_BATTLE);
                 u32 moveClass = MoveTable_LoadParam(moveData->moveIDs[i], MOVEATTRIBUTE_CLASS);
                 mc->visible = 1;
-                mc->rect = (SIM_HudHD_Rect){ 178.0f, 74.0f + (float)(i * 23), 156.0f, 21.0f };
+                mc->rect = HdPanelRect(HdMoveCardY(i), HdMoveCardH());
                 HudStringToUtf8(nameStr, mc->name, sizeof(mc->name));
                 mc->type = (int)MoveTable_LoadParam(moveData->moveIDs[i], MOVEATTRIBUTE_TYPE);
                 if (moveClass == CLASS_PHYSICAL) {
@@ -2098,7 +2524,7 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
             SIM_HudHD_Button *mb = &frame->buttons[frame->numButtons];
             mb->visible = 1;
             mb->style = SIM_HUDHD_BUTTON_MEGA;
-            mb->rect = (SIM_HudHD_Rect){ 178.0f, 168.0f, 92.0f, 18.0f };
+            mb->rect = HdPanelRect(HdMoveCardY(4), 18.0f);
             HudStringToUtf8(megaStr, mb->label, sizeof(mb->label));
             mb->selected = (cy == 2 && cx == 0) ? 1 : 0;
             mb->enabled = 1;
@@ -2113,9 +2539,10 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
             SIM_HudHD_Button *cb = &frame->buttons[frame->numButtons];
             cb->visible = 1;
             cb->style = SIM_HUDHD_BUTTON_CANCEL;
+            // CANCEL under the MEGA toggle, or in its place
             cb->rect = moveData->megaEvolutionAvailable
-                ? (SIM_HudHD_Rect){ 274.0f, 168.0f, 60.0f, 18.0f }
-                : (SIM_HudHD_Rect){ 254.0f, 168.0f, 80.0f, 18.0f };
+                ? HdPanelRect(HdMoveCardY(4) + 21.0f, 18.0f)
+                : HdPanelRect(HdMoveCardY(4), 18.0f);
             snprintf(cb->label, sizeof(cb->label), "Back");
             cb->selected = (cy == 2 && (cx == 1 || !moveData->megaEvolutionAvailable)) ? 1 : 0;
             cb->enabled = 1;
@@ -2147,11 +2574,8 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
                     ? ((!cancelSel) && WideHudTargetMultiSelected(layout, row, col))
                     : ((!cancelSel) && (cy == row && cx == col));
 
-                tb->rect = (SIM_HudHD_Rect){
-                    col ? 242.0f : 146.0f,
-                    row ? 142.0f : 120.0f,
-                    92.0f, 18.0f
-                };
+                // One button per row: the foes on top, the allies below
+                tb->rect = HdPanelRect((float)PANEL_TARGET_ROW_Y(row, col), (float)PANEL_TARGET_H);
                 tb->style = SIM_HUDHD_BUTTON_GENERIC;
                 tb->selected = selected ? 1 : 0;
                 if (data->targetMonData[battlerIndex].isPresent) {
@@ -2175,7 +2599,7 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
             SIM_HudHD_Button *cb = &frame->buttons[frame->numButtons];
             cb->visible = 1;
             cb->style = SIM_HUDHD_BUTTON_CANCEL;
-            cb->rect = (SIM_HudHD_Rect){ 146.0f, 166.0f, 188.0f, 18.0f };
+            cb->rect = HdPanelRect((float)PANEL_TARGET_CANCEL_Y, (float)PANEL_TARGET_H);
             snprintf(cb->label, sizeof(cb->label), "Back");
             cb->selected = cancelSel ? 1 : 0;
             cb->enabled = 1;
@@ -2190,7 +2614,7 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
             SIM_HudHD_Button *b = &frame->buttons[0];
             b->visible = 1;
             b->style = SIM_HUDHD_BUTTON_FIGHT;
-            b->rect = (SIM_HudHD_Rect){ 248.0f, 162.0f, 86.0f, 24.0f };
+            b->rect = HdPanelRect((float)PANEL_CMD_Y, (float)(PANEL_CMD_H + 5));
             snprintf(b->label, sizeof(b->label), "Battle");
             b->selected = 1;
             b->enabled = 1;
@@ -2205,7 +2629,7 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
 
             b0->visible = 1;
             b0->style = SIM_HUDHD_BUTTON_FIGHT;
-            b0->rect = (SIM_HudHD_Rect){ 248.0f, 138.0f, 86.0f, 22.0f };
+            b0->rect = HdPanelRect((float)PANEL_CMD_Y, (float)PANEL_CMD_H);
             snprintf(b0->label, sizeof(b0->label), "Ball");
             b0->selected = (cy == 0) ? 1 : 0;
             b0->enabled = 1;
@@ -2213,7 +2637,7 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
 
             b1->visible = 1;
             b1->style = SIM_HUDHD_BUTTON_RUN;
-            b1->rect = (SIM_HudHD_Rect){ 248.0f, 164.0f, 86.0f, 22.0f };
+            b1->rect = HdPanelRect((float)(PANEL_CMD_Y + PANEL_CMD_STEP), (float)PANEL_CMD_H);
             snprintf(b1->label, sizeof(b1->label), "Run");
             b1->selected = (cy == 1) ? 1 : 0;
             b1->enabled = 1;
@@ -2227,7 +2651,7 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
             SIM_HudHD_Button *qb = &frame->buttons[frame->numButtons];
             qb->visible = 1;
             qb->style = SIM_HUDHD_BUTTON_QUICK_BALL;
-            qb->rect = (SIM_HudHD_Rect){ 248.0f, 74.0f, 86.0f, 18.0f };
+            qb->rect = HdPanelRect((float)PANEL_CMD_PILL_Y, (float)PANEL_CMD_PILL_H);
             snprintf(qb->label, sizeof(qb->label), "Ball");
             qb->selected = 0;
             qb->enabled = 1;
@@ -2245,7 +2669,7 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
             b = &frame->buttons[frame->numButtons];
             b->visible = 1;
             b->style = SIM_HUDHD_BUTTON_FIGHT;
-            b->rect = (SIM_HudHD_Rect){ 248.0f, 96.0f, 86.0f, 21.0f };
+            b->rect = HdPanelRect((float)PANEL_CMD_Y, (float)PANEL_CMD_H);
             snprintf(b->label, sizeof(b->label), "%s", fightLbl);
             b->selected = (cy == 0) ? 1 : 0;
             b->enabled = 1;
@@ -2254,7 +2678,7 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
             b = &frame->buttons[frame->numButtons];
             b->visible = 1;
             b->style = SIM_HUDHD_BUTTON_POKEMON;
-            b->rect = (SIM_HudHD_Rect){ 248.0f, 119.0f, 86.0f, 21.0f };
+            b->rect = HdPanelRect((float)(PANEL_CMD_Y + PANEL_CMD_STEP), (float)PANEL_CMD_H);
             snprintf(b->label, sizeof(b->label), "%s", partyLbl);
             b->selected = (cy == 1 && cx == 2) ? 1 : 0;
             b->enabled = 1;
@@ -2263,7 +2687,7 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
             b = &frame->buttons[frame->numButtons];
             b->visible = 1;
             b->style = SIM_HUDHD_BUTTON_BAG;
-            b->rect = (SIM_HudHD_Rect){ 248.0f, 142.0f, 86.0f, 21.0f };
+            b->rect = HdPanelRect((float)(PANEL_CMD_Y + 2 * PANEL_CMD_STEP), (float)PANEL_CMD_H);
             snprintf(b->label, sizeof(b->label), "%s", bagLbl);
             b->selected = (cy == 1 && cx == 0) ? 1 : 0;
             b->enabled = 1;
@@ -2272,7 +2696,7 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
             b = &frame->buttons[frame->numButtons];
             b->visible = 1;
             b->style = SIM_HUDHD_BUTTON_RUN;
-            b->rect = (SIM_HudHD_Rect){ 248.0f, 165.0f, 86.0f, 21.0f };
+            b->rect = HdPanelRect((float)(PANEL_CMD_Y + 3 * PANEL_CMD_STEP), (float)PANEL_CMD_H);
             snprintf(b->label, sizeof(b->label), "%s", runLbl);
             b->selected = (cy == 1 && cx == 1) ? 1 : 0;
             b->enabled = 1;
@@ -2730,7 +3154,7 @@ void BattleHud_SyncFrame(BattleSystem *battleSys)
             : (SIM_HudHD_Rect){ 234.0f, 32.0f, 100.0f, 11.0f },
         anyEnemyCard && (battleType & BATTLE_TYPE_TRAINER), &frame.partyStrips[1]);
 
-    if (sHud.activeSubscreen != NULL) {
+    if (sHud.activeSubscreen != NULL && !SIM_Battle3D_IsEnabled()) {
         HdHudPopulateButtonsAndMoves(sHud.activeSubscreen, &frame, btnTouchIdx, moveTouchIdx);
     }
 
@@ -2747,7 +3171,7 @@ void BattleHud_SyncFrame(BattleSystem *battleSys)
         for (bi = 0; bi < frame.numMoves && bi < SIM_HUDHD_MAX_MOVES; ++bi) {
             if (frame.moves[bi].visible && frame.moves[bi].rect.h > 0.5f) visMoves++;
         }
-        menuOpen = (visButtons > 0 || visMoves > 0) ? TRUE : FALSE;
+        menuOpen = (visButtons > 0 || visMoves > 0 || sHud.windowAdded) ? TRUE : FALSE;
 
         // Authentic Pokémon Platinum pixel-art HealthBoxes (healthbox.c) draw in Gen 5 mode;
         // hide duplicate HD cards and position party strips cleanly below them!
@@ -2759,9 +3183,14 @@ void BattleHud_SyncFrame(BattleSystem *battleSys)
             }
             frame.cards[ci].visible = 0;
         }
+        // Layout A: the foe's party strip hangs under its healthbox(es) in the scene's top
+        // left (battle.gif's foe tray zone); the player's sits in the command panel beside its
+        // healthbox, level with the box's lower half, and gives way to the menus.
         if (frame.partyStrips[1].visible) {
             frame.partyStrips[1].rect.x = 6.0f;
-            frame.partyStrips[1].rect.y = enemyCardVis ? (isDoubles ? 76.0f : 54.0f) : 15.0f;
+            frame.partyStrips[1].rect.y = enemyCardVis
+                ? (float)(GEN5_LAYOUT_FOE_BOX_Y + (isDoubles ? 52 : 35))
+                : (float)(GEN5_LAYOUT_FOE_BOX_Y + 8);
             frame.partyStrips[1].rect.w = 90.0f;
             frame.partyStrips[1].rect.h = 12.0f;
         }
@@ -2769,10 +3198,15 @@ void BattleHud_SyncFrame(BattleSystem *battleSys)
             if (menuOpen) {
                 frame.partyStrips[0].visible = 0;
             } else {
-                frame.partyStrips[0].rect.x = 244.0f;
-                frame.partyStrips[0].rect.y = playerCardVis ? (isDoubles ? 78.0f : 68.0f) : 108.0f;
-                frame.partyStrips[0].rect.w = 92.0f;
+                // 84 px: the renderer's minimum gen5 strip width (fx_hudhd.cpp). Just above the
+                // player's healthbox(es), right-aligned but clear of the simulator's drawer tab at
+                // the canvas edge.
+                frame.partyStrips[0].rect.x = (float)(GEN5_LAYOUT_CANVAS_W - 10 - 84);
+                frame.partyStrips[0].rect.y = (float)(isDoubles ? (GEN5_LAYOUT_PLAYER_BOX_Y + 42 - 33 - 14)
+                                                                : (GEN5_LAYOUT_PLAYER_BOX_Y - 14));
+                frame.partyStrips[0].rect.w = 84.0f;
                 frame.partyStrips[0].rect.h = 12.0f;
+                (void)playerCardVis;
             }
         }
     }
@@ -2805,12 +3239,12 @@ static int HudTouchButtonIndex(BattleSubscreen *btlSubscreen, int x, int y)
     int menu = btlSubscreen->activeMenuConfigIndex;
     int col, row;
 
-    if (BattleHud_IsHdMode()) {
-        return HdHudTouchButtonIndex(btlSubscreen, x, y);
+    if (SIM_Battle3D_IsEnabled()) {
+        return CgTouch(btlSubscreen, x, y); // the compact corner HUD, both HUD styles
     }
 
-    if (SIM_Battle3D_IsEnabled()) {
-        return BdspHudTouchButtonIndex(btlSubscreen, x, y);
+    if (BattleHud_IsHdMode()) {
+        return HdHudTouchButtonIndex(btlSubscreen, x, y);
     }
 
     if (BattleHud_IsWidePixelMode()) {
@@ -2846,6 +3280,44 @@ static int HudTouchButtonIndex(BattleSubscreen *btlSubscreen, int x, int y)
         return layout[row][col]; // FIGHT, POKEMON / BAG, RUN
     }
     return -1;
+}
+
+// Test hook (headless has no main-screen click): SIM_DEBUG_HUD_TAPS="menu:x,y;menu:x,y;..." feeds
+// canvas taps, in order, through the same path as a Mac click / iOS touch, each once its menu
+// has been up for 45 updates.
+static BOOL HudDebugTap(int menu, int *x, int *y)
+{
+    static const char *sPos = NULL;
+    static BOOL sInit = FALSE;
+    static int sWait = 0, sLastMenu = -1;
+    int m, tx, ty, n = 0;
+
+    if (!sInit) {
+        sInit = TRUE;
+        sPos = getenv("SIM_DEBUG_HUD_TAPS");
+    }
+    if (sPos == NULL || *sPos == '\0') {
+        return FALSE;
+    }
+    if (menu != sLastMenu) {
+        sLastMenu = menu;
+        sWait = 0;
+    }
+    if (sscanf(sPos, "%d:%d,%d%n", &m, &tx, &ty, &n) != 3) {
+        sPos = NULL;
+        return FALSE;
+    }
+    if (m != menu || ++sWait < 45) {
+        return FALSE;
+    }
+    sWait = 0;
+    sPos += n;
+    if (*sPos == ';') {
+        sPos++;
+    }
+    *x = tx;
+    *y = ty;
+    return TRUE;
 }
 
 int BattleHud_Update(BattleSubscreen *btlSubscreen)
@@ -2888,14 +3360,18 @@ int BattleHud_Update(BattleSubscreen *btlSubscreen)
     }
 
     // Main-screen click: confirm like a bottom-screen touch.
-    if (SIM_Wide_PollMainTouch(&touchX, &touchY)) {
+    if (SIM_Wide_PollMainTouch(&touchX, &touchY) || HudDebugTap(menu, &touchX, &touchY)) {
         int button = HudTouchButtonIndex(btlSubscreen, touchX, touchY);
         if (button >= 0) {
             return button;
         }
+        if (button == CG_TOUCH_HP_TOGGLE) {
+            CgToggleHpDisplay(btlSubscreen->battleSys); // the HP hint: as START
+        }
     }
 
-    if (hdMode) {
+    sHud.activeSubscreen = btlSubscreen;
+    if (hdMode && !bdsp3d) {
         sHud.activeSubscreen = btlSubscreen;
         if (sHud.windowAdded) {
             HudHideInternal(btlSubscreen);
@@ -2915,7 +3391,7 @@ int BattleHud_Update(BattleSubscreen *btlSubscreen)
         && menu == sHud.lastMenu && cx == sHud.lastCursorX && cy == sHud.lastCursorY
         && menu != HUD_MENU_MOVE) {
         if (bdsp3d) {
-            BdspHudKeepTilemapIntact(btlSubscreen, menu);
+            CgKeepTilemapIntact(btlSubscreen);
         } else if (widePixel) {
             WideHudKeepTilemapIntact(btlSubscreen);
         } else {
@@ -2938,7 +3414,7 @@ int BattleHud_Update(BattleSubscreen *btlSubscreen)
         }
         if (same) {
             if (bdsp3d) {
-                BdspHudKeepTilemapIntact(btlSubscreen, menu);
+                CgKeepTilemapIntact(btlSubscreen);
             } else if (widePixel) {
                 WideHudKeepTilemapIntact(btlSubscreen);
             } else {
@@ -2949,17 +3425,11 @@ int BattleHud_Update(BattleSubscreen *btlSubscreen)
     }
 
     if (bdsp3d) {
-        BdspHudEnsureWindow(btlSubscreen, menu);
-
-        if (menu == HUD_MENU_MOVE) {
-            BdspHudDrawMoves(btlSubscreen);
-        } else if (menu == HUD_MENU_TARGET) {
-            BdspHudDrawTarget(btlSubscreen);
-        } else if (menu >= 13 && menu <= 17) {
-            WideHudDrawYesNo(btlSubscreen);
-        } else {
-            BdspHudDrawAction(btlSubscreen);
-        }
+        CgDraw(btlSubscreen);
+        sHud.lastMenu = menu;
+        sHud.lastCursorX = cx;
+        sHud.lastCursorY = cy;
+        return -1;
     } else if (widePixel) {
         WideHudEnsureWindow(btlSubscreen, menu);
 
@@ -3001,7 +3471,7 @@ int BattleHud_Update(BattleSubscreen *btlSubscreen)
 
 BOOL BattleHud_IsWindowVisible(void)
 {
-    if (BattleHud_IsHdMode() && sHud.activeSubscreen != NULL) {
+    if (BattleHud_IsHdMode() && !SIM_Battle3D_IsEnabled() && sHud.activeSubscreen != NULL) {
         int menu = sHud.activeSubscreen->activeMenuConfigIndex;
         if (menu >= 1 && menu <= 12) {
             return TRUE;
@@ -3035,4 +3505,29 @@ BOOL BattleHud_GetWindowDebug(int *tileX, int *tileY, int *tileW, int *tileH, in
     *tileH = sHud.winH;
     *menu = sHud.activeSubscreen != NULL ? sHud.activeSubscreen->activeMenuConfigIndex : -1;
     return sHud.windowAdded;
+}
+
+BOOL BattleHud_GetHintDebug(int *x, int *y, int *w, int *h)
+{
+    CgLayout L;
+    int i, top = GEN5_LAYOUT_HINT_Y + GEN5_LAYOUT_HINT_H, right = 0;
+
+    *x = *y = *w = *h = 0;
+    if (!sHud.hintAdded || sHud.activeSubscreen == NULL || !CgBuildLayout(sHud.activeSubscreen, &L) || L.numHints == 0) {
+        return FALSE;
+    }
+    for (i = 0; i < L.numHints; i++) {
+        int cw = CgHintChipW(&L.hints[i], NULL) + 1;
+        if (CG_HINT_ROW_Y(i) < top) {
+            top = CG_HINT_ROW_Y(i);
+        }
+        if (cw > right) {
+            right = cw;
+        }
+    }
+    *x = GEN5_LAYOUT_HINT_X;
+    *y = top;
+    *w = right;
+    *h = CG_HINT_ROW_Y(0) + CG_HINT_ROW_H - top;
+    return TRUE;
 }

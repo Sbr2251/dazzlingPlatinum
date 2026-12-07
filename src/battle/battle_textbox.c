@@ -1,4 +1,5 @@
 #include "battle/battle_textbox.h"
+#include "battle/battle_gen5_layout.h"
 #include "battle/battle_hud.h"
 
 #include <nitro.h>
@@ -361,7 +362,12 @@ void BattleTextbox_DrawMessageWindow(Window *window)
 
 #define STRIP_ROW_TOP        18
 #define STRIP_ROW_BOTTOM     23
-#define STRIP_COLS           44 // 352 px: covers the 342 px wide canvas
+// Layout A (battle_gen5_layout.h): the strip runs along the whole bottom band (43 columns; the
+// last 2 px are past the 342 px canvas). While a menu is up it ends where the corner menu
+// starts (StripInMenu), so the band reads as message box | command grid.
+#define STRIP_COLS           ((GEN5_LAYOUT_CANVAS_W + 7) / 8)
+#define STRIP_TOP_BLANK_ROWS 3 // STRIP_TILE_TOP's transparent rows: the body starts at y 147
+#define STRIP_BOTTOM_BLANK_ROWS 3
 #define STRIP_TILE_FILL      139 // just past window 0's tiles (31-138)
 #define STRIP_TILE_TOP       140
 #define STRIP_TILE_BOTTOM    141
@@ -414,6 +420,17 @@ typedef struct Gen5Strip {
 } Gen5Strip;
 
 static Gen5Strip sStrip;
+
+// FIGHT menu info (battle_hud.c's compact corner HUD): the highlighted move's type / PP /
+// effectiveness printed in window 0 in place of "What will X do?" (Gen 3/4 style); the message
+// is put back when the menu closes, unless something else was printed in the meantime.
+#define MENU_INFO_BYTES (STRIP_WIN_W * STRIP_WIN_H * TILE_SIZE_4BPP)
+static struct {
+    BOOL saved; // window 0's message is in pixels[]
+    BOOL shown; // window 0 holds the info (shownHash)
+    u32 shownHash;
+    u8 pixels[MENU_INFO_BYTES];
+} sMenuInfo;
 
 // Text palette (slot 11) under the blend. out = min(31, c * 31/16 + scene * 7/16):
 // colours are about half their target so they land near it after the blend, white
@@ -762,6 +779,7 @@ static void Gen5Strip_Setup(BattleSystem *battleSys)
     // blend registers up before forgetting that we own them.
     StripReleaseBlend();
     memset(&sStrip, 0, sizeof(sStrip));
+    memset(&sMenuInfo, 0, sizeof(sMenuInfo));
     sStrip.printerID = MAX_TEXT_PRINTERS;
 
     if (battleSys == NULL || !BattleTextbox_IsGen5Strip()) {
@@ -933,4 +951,112 @@ void BattleTextbox_GetStripDebug(int *fade, int *fadeMax, BOOL *message, BOOL *m
     *menuRect = sStrip.hasMenuRect;
     *rowTop = STRIP_ROW_TOP;
     *rowBottom = STRIP_ROW_BOTTOM;
+}
+
+void BattleTextbox_GetStripRect(int *x, int *y, int *w, int *h)
+{
+    *x = 0;
+    *y = STRIP_ROW_TOP * 8 + STRIP_TOP_BLANK_ROWS;
+    *w = (STRIP_COLS * 8 > GEN5_LAYOUT_CANVAS_W) ? GEN5_LAYOUT_CANVAS_W : STRIP_COLS * 8;
+    *h = (STRIP_ROW_BOTTOM - STRIP_ROW_TOP + 1) * 8 - STRIP_TOP_BLANK_ROWS - STRIP_BOTTOM_BLANK_ROWS;
+}
+
+static u32 MenuInfoHash(const Window *window)
+{
+    const u8 *px = (const u8 *)window->pixels;
+    u32 h = 2166136261u, i;
+
+    for (i = 0; i < MENU_INFO_BYTES; i++) {
+        h = (h ^ px[i]) * 16777619u;
+    }
+    return h;
+}
+
+static Window *MenuInfoWindow(void)
+{
+    Window *window;
+
+    if (sTextboxBattleSys == NULL || !BattleTextbox_IsGen5Strip()) {
+        return NULL;
+    }
+    window = BattleSystem_GetWindow(sTextboxBattleSys, 0);
+    if (window == NULL || window->bgConfig == NULL || window->pixels == NULL
+        || (u32)window->width * window->height * TILE_SIZE_4BPP != MENU_INFO_BYTES) {
+        return NULL;
+    }
+    return window;
+}
+
+Window *BattleTextbox_BeginMenuInfo(void)
+{
+    Window *window = MenuInfoWindow();
+
+    if (window == NULL || (sStrip.printerID < MAX_TEXT_PRINTERS && Text_IsPrinterActive(sStrip.printerID))) {
+        return NULL;
+    }
+    if (sMenuInfo.shown && MenuInfoHash(window) != sMenuInfo.shownHash) {
+        // a message was printed over the info: that is the message to put back now
+        sMenuInfo.shown = FALSE;
+        sMenuInfo.saved = FALSE;
+    }
+    if (!sMenuInfo.saved) {
+        memcpy(sMenuInfo.pixels, window->pixels, MENU_INFO_BYTES);
+        sMenuInfo.saved = TRUE;
+    }
+    Window_FillTilemap(window, 0xFF);
+    return window;
+}
+
+void BattleTextbox_EndMenuInfo(void)
+{
+    Window *window = MenuInfoWindow();
+
+    if (window == NULL || !sMenuInfo.saved) {
+        return;
+    }
+    sMenuInfo.shown = TRUE;
+    sMenuInfo.shownHash = MenuInfoHash(window);
+    Window_ScheduleCopyToVRAM(window);
+}
+
+void BattleTextbox_ClearMenuInfo(void)
+{
+    Window *window = MenuInfoWindow();
+
+    if (window != NULL && sMenuInfo.shown && sMenuInfo.saved && MenuInfoHash(window) == sMenuInfo.shownHash) {
+        memcpy(window->pixels, sMenuInfo.pixels, MENU_INFO_BYTES);
+        Window_ScheduleCopyToVRAM(window);
+    }
+    sMenuInfo.shown = FALSE;
+    sMenuInfo.saved = FALSE;
+}
+
+// Text_RenderScreenIndicator draws Platinum's top/bottom screen icon into the last 3 tiles of
+// window 0 for the prompts answered on the touch screen; the Gen 5 HUD answers them in the
+// corner menu on the same screen, so the icon goes (the prompt texts keep clear of it).
+void BattleTextbox_HideScreenIndicator(void)
+{
+    Window *window = MenuInfoWindow();
+    const u8 *px;
+    u32 x0, y, x;
+    BOOL any = FALSE;
+
+    if (window == NULL || (sStrip.printerID < MAX_TEXT_PRINTERS && Text_IsPrinterActive(sStrip.printerID))) {
+        return;
+    }
+    px = (const u8 *)window->pixels;
+    x0 = (u32)(window->width - 3) * 8;
+    for (y = 0; y < (u32)window->height * 8 && !any; y++) {
+        for (x = x0; x < (u32)window->width * 8; x += 2) {
+            u32 tile = (y / 8) * window->width + x / 8;
+            if (px[tile * TILE_SIZE_4BPP + (y % 8) * 4 + (x % 8) / 2] != 0xFF) {
+                any = TRUE;
+                break;
+            }
+        }
+    }
+    if (any) {
+        Window_FillRectWithColor(window, 0xF, (u16)x0, 0, 24, (u16)(window->height * 8));
+        Window_ScheduleCopyToVRAM(window);
+    }
 }

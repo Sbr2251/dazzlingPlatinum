@@ -1,4 +1,5 @@
 #include "battle/healthbox.h"
+#include "battle/battle_gen5_layout.h"
 #include "battle/battle_hud.h"
 #include "battle/mega_evolution.h"
 #include "port/sim_battle3d.h"
@@ -623,34 +624,48 @@ static void HealthBox_BaseXY(u8 type, int *outX, int *outY)
     const SpriteTemplate *template = HealthBox_MainSpriteTemplate(type);
 
     if (SIM_Battle3D_Gen5Enabled()) {
+        // Layout A (battle_gen5_layout.h): the foe box at the top left (its HP tail meets the
+        // left edge), the player box right-aligned to the canvas edge directly above the
+        // command grid in the bottom-right corner. Sprite positions are the art's centre: every
+        // box is 128 wide; the foe and doubles boxes are 33 tall (centre 16 below the top), the
+        // singles player box 42 (centre 21 below the top). The doubles boxes keep Platinum's
+        // 6 px stagger.
+        const int foeCx = GEN5_LAYOUT_FOE_BOX_X + 64;
+        const int foeCy = GEN5_LAYOUT_FOE_BOX_Y + 16;
+        const int playerCx = GEN5_LAYOUT_PLAYER_BOX_RIGHT + 1 - 64;
+        const int playerCy = GEN5_LAYOUT_PLAYER_BOX_Y + 21;
+        // Doubles: the foe pair hangs from the top left, 34 px apart (Platinum's 6 px
+        // stagger). The player pair stands side by side in one row on the band, right-aligned:
+        // the doubles foes reach down to y ~101 at the home pose (x 192..241) and sit at
+        // x 258..303 at the first command pose, so a stacked pair would cover them.
+        const int playerBottom = GEN5_LAYOUT_PLAYER_BOX_Y + 42; // first row of the gap above the band
+
         switch (type) {
         case HEALTHBOX_TYPE_PLAYER_SOLO:
         case HEALTHBOX_TYPE_SAFARI_ZONE:
         case HEALTHBOX_TYPE_PAL_PARK:
-            // Top-right open sky: 0% overlap with Chimchar, Starly, Action Menu (y=96), 4-Move Picker (y=74), or dialogue!
-            *outX = 278;
-            *outY = 42;
+            *outX = playerCx;
+            *outY = playerCy;
             return;
         case HEALTHBOX_TYPE_ENEMY_SOLO:
-            // Top-left open sky, cleanly below top-left FF/MAX pill!
-            *outX = 64;
-            *outY = 34;
+            *outX = foeCx;
+            *outY = foeCy;
             return;
         case HEALTHBOX_TYPE_PLAYER_SLOT_1:
-            *outX = 278;
-            *outY = 30;
+            *outX = playerCx - 128;
+            *outY = playerBottom - 33 + 16;
             return;
         case HEALTHBOX_TYPE_PLAYER_SLOT_2:
-            *outX = 272;
-            *outY = 59;
+            *outX = playerCx;
+            *outY = playerBottom - 33 + 16;
             return;
         case HEALTHBOX_TYPE_ENEMY_SLOT_1:
-            *outX = 64;
-            *outY = 22;
+            *outX = foeCx + 6;
+            *outY = foeCy - 17;
             return;
         case HEALTHBOX_TYPE_ENEMY_SLOT_2:
-            *outX = 58;
-            *outY = 56;
+            *outX = foeCx;
+            *outY = foeCy - 17 + 34;
             return;
         default:
             break;
@@ -1190,10 +1205,31 @@ void HealthBox_OffsetPositionXY(HealthBox *healthbox, int x, int y)
     }
 }
 
+// How far a box slides in from / out to. Gen 5 layout A: the foe box slides in from the left
+// edge; the player box slides in from the canvas's right edge, across the command panel, and
+// leaves the canvas completely when it slides out (art left edge at the canvas edge).
+static int HealthBox_ScrollOutDistance(u8 type)
+{
+    if (SIM_Battle3D_Gen5Enabled()) {
+        switch (type) {
+        case HEALTHBOX_TYPE_PLAYER_SLOT_1: // the left box of the doubles pair
+            return GEN5_LAYOUT_CANVAS_W - (GEN5_LAYOUT_PLAYER_BOX_RIGHT + 1 - 256);
+        case HEALTHBOX_TYPE_PLAYER_SOLO:
+        case HEALTHBOX_TYPE_PLAYER_SLOT_2:
+        case HEALTHBOX_TYPE_SAFARI_ZONE:
+        case HEALTHBOX_TYPE_PAL_PARK:
+            return GEN5_LAYOUT_CANVAS_W - (GEN5_LAYOUT_PLAYER_BOX_RIGHT + 1 - 128);
+        default:
+            return 128;
+        }
+    }
+    return (SIM_Battle3D_IsEnabled() || BattleHud_IsWidePixelMode()) ? 128 : HEALTHBOX_SCROLL_OUT_OFFSET;
+}
+
 void HealthBox_Scroll(HealthBox *healthbox, enum HealthBoxScrollDirection direction)
 {
     BOOL bdsp3d = (SIM_Battle3D_IsEnabled() && !SIM_Battle3D_Gen5Enabled()) ? TRUE : FALSE;
-    int scrollOut = (SIM_Battle3D_IsEnabled() || BattleHud_IsWidePixelMode()) ? 128 : HEALTHBOX_SCROLL_OUT_OFFSET;
+    int scrollOut = HealthBox_ScrollOutDistance(healthbox->type);
 
     GF_ASSERT(healthbox != NULL);
     GF_ASSERT(healthbox->mainSprite != NULL);
@@ -1236,7 +1272,7 @@ static void Healthbox_Task_Scroll(SysTask *task, void *data)
     int done = 0;
     int baseX, baseY;
     BOOL bdsp3d = (SIM_Battle3D_IsEnabled() && !SIM_Battle3D_Gen5Enabled()) ? TRUE : FALSE;
-    int scrollOut = (SIM_Battle3D_IsEnabled() || BattleHud_IsWidePixelMode()) ? 128 : HEALTHBOX_SCROLL_OUT_OFFSET;
+    int scrollOut = HealthBox_ScrollOutDistance(healthbox->type);
 
     HealthBox_BaseXY(healthbox->type, &baseX, &baseY);
 

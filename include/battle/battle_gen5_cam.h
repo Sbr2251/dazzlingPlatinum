@@ -39,11 +39,20 @@ BOOL BattleGen5Cam_IsBallReleased(int battler);
 // TRUE from the move / hit / faint camera leaving home until its ease back home has finished
 // (Worker E keeps the healthboxes hidden meanwhile)
 BOOL BattleGen5Cam_IsCameraAwayFromHome(void);
-// The command / move menu opened or closed (the idle drift eases home when it closes)
+// The command / move menu opened or closed: the camera eases to the command pose (battle.gif
+// 470-520) as it opens and back to CAMERA_DEFAULT when it closes
 void BattleGen5Cam_NotifyMenu(BOOL open);
-// A legacy 2D animation aimed at the default resting pose starts (the capture ball): the adaptive
-// resting framing eases back to the default until the next command menu
+// A legacy 2D animation aimed at the default pose starts (the capture ball): the camera stays at
+// CAMERA_DEFAULT until the next command menu
 void BattleGen5Cam_HoldDefaultRest(void);
+// Layout A (battle_gen5_layout.h): the NDC x lens shift that puts battle.gif's 4:3 frame in
+// SCENE at this display aspect (SIM_Battle3DFrame.camShiftX); 0 on a 4:3 display
+float BattleGen5Cam_LayoutShiftX(float aspect);
+// Black 2's sprite origin in the battler's stream canvas (texels, gen5_anchor.py's table), set by
+// the stage every frame; v <= 0: none (the stream's own placement)
+void BattleGen5Cam_SetMcssAnchor(int battler, int u, int v);
+// The battler whose command menu opens (doubles: which command_zoom_double pose)
+void BattleGen5Cam_SetMenuBattler(int battler);
 // The hit flicker of this battler is running (NotifyHit): the stage keeps the sprite and reports
 // the frames the legacy flicker hides it (drawn as a black blink, as battle.gif f699-f705)
 BOOL BattleGen5Cam_IsHitBlinking(int battler);
@@ -95,10 +104,12 @@ typedef struct BattleGen5CamDebug {
     BOOL homing;
     BOOL menuOpen;
     BOOL moveCamOnTarget;
-    float restZoom; // the resting zoom applied this frame (1 = the battle.gif framing)
-    float restBlend; // 0 = the shot as posed, 1 = the adaptive resting framing fully applied
-    float restFit[4]; // the fitted resting pose: zoom, target shift right / up (world units), yaw (degrees)
+    float restZoom; // always 1 (layout A has no resting zoom; kept for the report format)
+    float restBlend; // 0 = an intro / move / faint shot, 1 = settled at a resting view
+    float restFit[4]; // always (1, 0, 0, 0): no per-matchup resting framing
     float restFitCost;
+    float swayWeight; // 0..1, the idle sway at the command pose
+    BOOL commandPose; // the camera is at the command-menu pose
     float eye[3];
     float tgt[3];
     float fov;
@@ -114,6 +125,11 @@ typedef struct BattleGen5CamDebug {
     BOOL sendOutActive[SIM_BATTLE3D_MAX_BATTLERS];
     BOOL sendOutLanded[SIM_BATTLE3D_MAX_BATTLERS];
     BOOL sendOutDone[SIM_BATTLE3D_MAX_BATTLERS];
+    // Black 2's MCSS model (UpdateMcss): flat DS px per texel (0: depth), depth world units per
+    // texel, the origin texel (0, 0: none, the stream's own placement)
+    float mcssFlatPx[SIM_BATTLE3D_MAX_BATTLERS];
+    float mcssTexelWorld[SIM_BATTLE3D_MAX_BATTLERS];
+    float mcssAnchor[SIM_BATTLE3D_MAX_BATTLERS][2];
 } BattleGen5CamDebug;
 void BattleGen5Cam_GetDebug(BattleGen5CamDebug *out);
 

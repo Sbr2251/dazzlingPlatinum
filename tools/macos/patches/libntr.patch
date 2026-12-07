@@ -2352,10 +2352,10 @@ index 4c50209..fea3d68 100644
  
 diff --git a/include/simulator/sim_battle3d.h b/include/simulator/sim_battle3d.h
 new file mode 100644
-index 0000000..5102d87
+index 0000000..fdcf70b
 --- /dev/null
 +++ b/include/simulator/sim_battle3d.h
-@@ -0,0 +1,220 @@
+@@ -0,0 +1,233 @@
 +#ifndef SIM_BATTLE3D_H
 +#define SIM_BATTLE3D_H
 +
@@ -2420,6 +2420,14 @@ index 0000000..5102d87
 +    // Gen 5 parity contract (0 = previous behaviour)
 +    float whiteAmount;   // 0..1 lerp of sprite colour toward pure white (ball materialize)
 +    float haloAmount;    // 0..1 gold glow halo billboard behind the sprite
++    // Black 2 MultiCellSprite placement (0 = previous behaviour):
++    float flatPx;        // > 0: drawn "flat" as Black 2's MCSS (MultiCellSpriteSystem_Draw, ortho):
++                         // flatPx DS pixels per canvas texel whatever its depth, in the image
++                         // plane, at the projection of its position (modelScale is not used)
++    float texelWorld;    // > 0 (and flatPx 0): Black 2's MCSS in perspective ("depth"): world units
++                         // per canvas texel, in the image plane
++    float anchorU;       // with anchorV > 0: the canvas point (texels) at the position, Black 2's
++    float anchorV;       // sprite origin (else the centre column on the footRow)
 +} SIM_Battle3DBattler;
 +
 +typedef struct SIM_Battle3DActor {
@@ -2486,6 +2494,11 @@ index 0000000..5102d87
 +    float screenWhite;   // 0..1 full-scene fade toward white (scene reveal)
 +    float stageHide;     // 0..1 fades the Gen 5 arena and ground shadows out, the battlers and
 +                         // actors stay (a legacy 2D move background shows behind them)
++    float camProjXScale; // 0 or 1 = square pixels; else scales the projection's x (Black 2
++                         // projects with aspect 1.35 on the 4:3 screen: (4/3) / 1.35)
++    float camShiftX;     // off-centre (lens-shift) projection: added to every projected NDC x.
++                         // 0 = centred. Gen 5 layout A puts battle.gif's 4:3 frame in the left
++                         // 256 px of the 342-px wide canvas with it (the wide part extends right)
 +} SIM_Battle3DFrame;
 +
 +// --- Compact binary 3D biome format (.b3d v1, little-endian, legacy fallback) ---
@@ -18038,10 +18051,10 @@ index 0000000..d9049a8
 +} // namespace SIM::Render
 diff --git a/libraries/sim/src/render_gpu/fx_battle_gen5.cpp b/libraries/sim/src/render_gpu/fx_battle_gen5.cpp
 new file mode 100644
-index 0000000..fd8ba08
+index 0000000..ea486f8
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/fx_battle_gen5.cpp
-@@ -0,0 +1,1035 @@
+@@ -0,0 +1,1070 @@
 +#include "fx_battle_gen5.hpp"
 +#include "fx_battle_gen5_burst.hpp"
 +#include "fx_battle_gen5_debug.hpp"
@@ -18597,6 +18610,12 @@ index 0000000..fd8ba08
 +  Gen5ApplyCamRoll(view, f.camRollDeg);
 +  // Exact pokebw2 near=1.0, far=512.0 mapped into [0.960, 0.992] for Scene3D compositing!
 +  Mat4PerspectiveRH_ZO_DepthRemap(fovDeg, aspect, 1.0f, 512.0f, 0.960f, 0.992f, proj);
++  // Black 2's horizontal squeeze (frame.camProjXScale: its projection's aspect 1.35 on a 4:3 screen)
++  const float projXScale = (f.camProjXScale > 0.5f && f.camProjXScale < 1.5f) ? f.camProjXScale : 1.0f;
++  proj[0] *= projXScale;
++  // Lens shift (frame.camShiftX): x_ndc += shift. clip.x gets shift * w, and w = -z_view.
++  const float shiftX = std::clamp(f.camShiftX, -1.0f, 1.0f);
++  proj[8] = -shiftX;
 +  Mat4Mul(proj, view, viewProj);
 +  Gen5DebugBegin(viewProj, viewport.x, viewport.y, viewport.w, viewport.h);
 +
@@ -18715,17 +18734,47 @@ index 0000000..fd8ba08
 +    // Anchor sprite feet precisely on the BW2 circular pad using footRow!
 +    const float sc = (b.modelScale > 0.01f ? b.modelScale : 1.0f) *
 +                     (b.isPlayer ? 1.06f : 0.94f);
++    const float texW = static_cast<float>(mMonTex[i].w);
++    const float texH = static_cast<float>(std::max(1, mMonTex[i].h));
 +    // 128x96 (4:3) animated Gen 5 sprite canvas tuned to exact battle.gif pad proportions!
-+    const float quadH = 4.45f * sc * std::clamp(mMonTex[i].spriteScale, 0.75f, 1.25f);
-+    const float quadW = quadH * (static_cast<float>(mMonTex[i].w) / static_cast<float>(std::max(1, mMonTex[i].h)));
-+    const float footFrac = static_cast<float>(std::clamp(mMonTex[i].footRow, 1, std::max(1, mMonTex[i].h))) /
-+                           static_cast<float>(mMonTex[i].h);
++    float quadH = 4.45f * sc * std::clamp(mMonTex[i].spriteScale, 0.75f, 1.25f);
++    float quadW = quadH * (texW / texH);
++    // Black 2's flat MCSS (frame.battlers[].flatPx): flatPx DS pixels per texel at the depth of
++    // its position (2 depth tan(fov / 2) world units span the 192 rows), in the image plane;
++    // the width undoes the projection's horizontal squeeze so the pixels stay square
++    // Black 2's depth MCSS (texelWorld): texelWorld world units per texel, in the image plane
++    const bool flat = b.flatPx > 0.01f || b.texelWorld > 1e-4f;
++    if (b.flatPx > 0.01f) {
++      const float d = std::max(1.0f, viewDepth(b.worldX, b.worldY, b.worldZ));
++      const float worldPerPx = 2.0f * d * tanHalfFov / 192.0f;
++      quadH = texH * b.flatPx * worldPerPx;
++      quadW = texW * b.flatPx * worldPerPx / projXScale;
++    } else if (b.texelWorld > 1e-4f) {
++      quadH = texH * b.texelWorld;
++      quadW = texW * b.texelWorld;
++    }
++    // The canvas point on the position: Black 2's sprite origin (anchorU / V), else the centre
++    // column on the footRow
++    const bool anchored = b.anchorV > 0.0f;
++    const float anchorV = anchored ? b.anchorV
++                                   : static_cast<float>(std::clamp(mMonTex[i].footRow, 1, std::max(1, mMonTex[i].h)));
++    const float anchorU = anchored ? b.anchorU : texW * 0.5f;
++    const float footFrac = anchorV / texH;
 +    const float footDrop = (1.0f - footFrac) * quadH;
++    const float sideShift = (anchorU / std::max(1.0f, texW) - 0.5f) * quadW;
++    float bbUp[3] = {0.0f, 1.0f, 0.0f};
++    if (flat) {
++      bbUp[0] = camUp[0]; bbUp[1] = camUp[1]; bbUp[2] = camUp[2];
++    } else {
++      bbUp[0] = camUp[0] * 0.15f; bbUp[1] = 0.85f + camUp[1] * 0.15f; bbUp[2] = camUp[2] * 0.15f;
++      const float bl = std::sqrt(bbUp[0] * bbUp[0] + bbUp[1] * bbUp[1] + bbUp[2] * bbUp[2]);
++      if (bl > 1e-4f) { bbUp[0] /= bl; bbUp[1] /= bl; bbUp[2] /= bl; }
++    }
 +
 +    float pos[3] = {
-+        b.worldX,
-+        b.worldY - footDrop,
-+        b.worldZ,
++        b.worldX - camRight[0] * sideShift - (flat ? bbUp[0] * footDrop : 0.0f),
++        b.worldY - camRight[1] * sideShift - (flat ? bbUp[1] * footDrop : footDrop),
++        b.worldZ - camRight[2] * sideShift - (flat ? bbUp[2] * footDrop : 0.0f),
 +    };
 +    const float col[4] = {bright, bright, bright, b.alpha * alpha};
 +    // whiteAmount (materialize): lerp RGB to pure white, alpha kept -> white silhouette.
@@ -18740,21 +18789,19 @@ index 0000000..fd8ba08
 +    item.tex = mMonTex[i].tex.Handle();
 +    item.additive = false;
 +    EmitCameraFacingBillboard(item.verts, pos, quadW, quadH, camRight, camUp,
-+                              0.0f, 0.0f, 1.0f, 1.0f, col, fx, true);
++                              0.0f, 0.0f, 1.0f, 1.0f, col, fx, !flat);
 +    items.push_back(std::move(item));
 +    Gen5DebugBattler(i, pos, quadW, quadH, camRight, camUp, mMonTex[i].opaqueU0, mMonTex[i].opaqueV0,
 +                     mMonTex[i].opaqueU1, mMonTex[i].opaqueV1, b.worldY, footDrop, mMonTex[i].w,
-+                     mMonTex[i].h, mMonTex[i].footRow);
++                     mMonTex[i].h, static_cast<int>(anchorV), !flat);
 +
 +    // haloAmount (materialize): soft gold additive glow ~1.4x the visible sprite, behind it
 +    // (GIF frames 294-312 and 418-432).
 +    const float halo = std::clamp(b.haloAmount, 0.0f, 1.0f) * alpha;
 +    if (halo > 0.01f) {
 +      const auto &mt = mMonTex[i];
-+      // Same cylindrical up as EmitCameraFacingBillboard(.., true).
-+      float up[3] = {camUp[0] * 0.15f, 0.85f + camUp[1] * 0.15f, camUp[2] * 0.15f};
-+      const float ul = std::sqrt(up[0] * up[0] + up[1] * up[1] + up[2] * up[2]);
-+      if (ul > 1e-4f) { up[0] /= ul; up[1] /= ul; up[2] /= ul; }
++      // The sprite's own up (cylindrical, or the camera up when flat)
++      const float up[3] = {bbUp[0], bbUp[1], bbUp[2]};
 +      const float cu = 0.5f * (mt.opaqueU0 + mt.opaqueU1) - 0.5f;
 +      const float cv = 1.0f - 0.5f * (mt.opaqueV0 + mt.opaqueV1);
 +      const float visW = (mt.opaqueU1 - mt.opaqueU0) * quadW;
@@ -18995,7 +19042,8 @@ index 0000000..fd8ba08
 +    const float sc = (a.scale > 0.01f ? a.scale : 1.0f);
 +    // DS pixels -> NDC; x squeezed so a DS pixel stays square on the wide display
 +    const float xk = (4.0f / 3.0f) / std::max(0.5f, aspect);
-+    auto ndcX = [&](float px) { return (px / 128.0f - 1.0f) * xk; };
++    // ... and lens-shifted with the scene (frame.camShiftX), so it stays on the 4:3 picture
++    auto ndcX = [&](float px) { return (px / 128.0f - 1.0f) * xk + shiftX; };
 +    auto ndcY = [&](float py) { return 1.0f - py / 96.0f; };
 +    const float x0 = ndcX(a.worldX - static_cast<float>(g.originX) * sc);
 +    const float x1 = ndcX(a.worldX + static_cast<float>(g.frameW - g.originX) * sc);
@@ -19543,10 +19591,10 @@ index 0000000..b2b3041
 +}  // namespace SIM::Render
 diff --git a/libraries/sim/src/render_gpu/fx_battle_gen5_debug.cpp b/libraries/sim/src/render_gpu/fx_battle_gen5_debug.cpp
 new file mode 100644
-index 0000000..9b05547
+index 0000000..5de934c
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/fx_battle_gen5_debug.cpp
-@@ -0,0 +1,144 @@
+@@ -0,0 +1,151 @@
 +#include "fx_battle_gen5_debug.hpp"
 +
 +#include <simulator/sim_battle3d.h>
@@ -19610,11 +19658,18 @@ index 0000000..9b05547
 +void Gen5DebugBattler(int slot, const float basePos[3], float quadW, float quadH,
 +                      const float camRight[3], const float camUp[3],
 +                      float u0, float v0, float u1, float v1,
-+                      float worldY, float footDrop, int texW, int texH, int footRow) {
++                      float worldY, float footDrop, int texW, int texH, int footRow,
++                      bool cylindricalUp) {
 +  if (slot < 0 || slot >= SIM_BATTLE3D_MAX_BATTLERS) return;
 +  auto &b = gWorking.battlers[slot];
-+  // The cylindrical up of EmitCameraFacingBillboard: 85% world Y + 15% camera up
++  // The cylindrical up of EmitCameraFacingBillboard: 85% world Y + 15% camera up (a flat MCSS
++  // sprite: the camera up)
 +  float up[3] = {camUp[0] * 0.15f, 0.85f + camUp[1] * 0.15f, camUp[2] * 0.15f};
++  if (!cylindricalUp) {
++    up[0] = camUp[0];
++    up[1] = camUp[1];
++    up[2] = camUp[2];
++  }
 +  const float ul = std::sqrt(up[0] * up[0] + up[1] * up[1] + up[2] * up[2]);
 +  if (ul > 1e-4f) {
 +    up[0] /= ul;
@@ -19693,10 +19748,10 @@ index 0000000..9b05547
 +}
 diff --git a/libraries/sim/src/render_gpu/fx_battle_gen5_debug.hpp b/libraries/sim/src/render_gpu/fx_battle_gen5_debug.hpp
 new file mode 100644
-index 0000000..c1dcdb6
+index 0000000..4a3bef0
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/fx_battle_gen5_debug.hpp
-@@ -0,0 +1,23 @@
+@@ -0,0 +1,24 @@
 +#pragma once
 +
 +// Read-only diagnostics of the Gen 5 scene render (SIM_Battle3D_GetGen5Debug). RenderScene
@@ -19711,7 +19766,8 @@ index 0000000..c1dcdb6
 +void Gen5DebugBattler(int slot, const float basePos[3], float quadW, float quadH,
 +                      const float camRight[3], const float camUp[3],
 +                      float u0, float v0, float u1, float v1,
-+                      float worldY, float footDrop, int texW, int texH, int footRow);
++                      float worldY, float footDrop, int texW, int texH, int footRow,
++                      bool cylindricalUp = true);
 +// A battler's ground shadow oval as EmitGroundShadow builds it
 +void Gen5DebugShadow(int slot, float wx, float wz, float rx, float rz);
 +// A battler texture upload: records its opaque-pixel occupancy grid (kept until the next upload)
@@ -20867,10 +20923,10 @@ index 0000000..5cd46fe
 +}  // namespace SIM::Render
 diff --git a/libraries/sim/src/render_gpu/fx_hudhd.cpp b/libraries/sim/src/render_gpu/fx_hudhd.cpp
 new file mode 100644
-index 0000000..97c3bc3
+index 0000000..735e350
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/fx_hudhd.cpp
-@@ -0,0 +1,1158 @@
+@@ -0,0 +1,1164 @@
 +#include "fx_hudhd.hpp"
 +#include "fx_hudhd_ext.hpp"
 +
@@ -21916,7 +21972,13 @@ index 0000000..97c3bc3
 +      effCol = C4(255, 175, 175, alpha);
 +    }
 +    if (effStr) {
-+      drawText(effStr, x + 14.5f, y + h - 8.2f, 5.2f, effCol, true);
++      // A narrow card (the Gen 5 command panel's 80 px column) has no room for the
++      // effectiveness beside the PP: it gets its own line under the name.
++      if (w < 120.0f && h >= 25.0f) {
++        drawText(effStr, x + 5.0f, y + 11.2f, 5.2f, effCol, true);
++      } else {
++        drawText(effStr, x + 14.5f, y + h - 8.2f, 5.2f, effCol, true);
++      }
 +    }
 +    if (m.selected) {
 +      db.DrawSelectionBrackets(x, y, w, h, pulse);
@@ -62473,7 +62535,7 @@ index 0000000..4b3f9e5
 +    return 1;
 +}
 diff --git a/libraries/sim/src/sim_main.cpp b/libraries/sim/src/sim_main.cpp
-index 910d7da..80a8263 100644
+index 910d7da..5953505 100644
 --- a/libraries/sim/src/sim_main.cpp
 +++ b/libraries/sim/src/sim_main.cpp
 @@ -1,14 +1,23 @@
@@ -64148,7 +64210,7 @@ index 910d7da..80a8263 100644
      }
  
      viewWidth = windowWidth;
-@@ -1019,10 +1548,126 @@ void *SIM_Render(void *arg) {
+@@ -1019,10 +1548,134 @@ void *SIM_Render(void *arg) {
        viewY = 0;
      }
  
@@ -64199,7 +64261,15 @@ index 910d7da..80a8263 100644
 +          windowHeight > 0 ? (float)sPanelRectPx[1] / (float)windowHeight : 0.0f,
 +          windowWidth > 0 ? (float)(sPanelRectPx[2] - sPanelRectPx[0]) / (float)windowWidth : 0.0f,
 +          windowHeight > 0 ? (float)(sPanelRectPx[3] - sPanelRectPx[1]) / (float)windowHeight : 0.0f);
-+      if (sPanelAnim <= 0.0f) {
++      // The battle HUD's command panel (the Gen 5 layout's right column) owns the right edge
++      // while its menus take main-screen clicks: no open tab over its buttons then.
++      bool hudOwnsEdge = SIM_Layout_GetScene() == SIM_LAYOUT_SCENE_BATTLE && SIM_Layout_MainTouchEnabled();
++      if (sPanelAnim <= 0.0f && hudOwnsEdge) {
++        sTabIconRect[0] = sTabIconRect[1] = sTabIconRect[2] = sTabIconRect[3] = 0;
++        SIM_Layout_SetTabIconRect(0, 0.0f, 0.0f, 0.0f, 0.0f);
++        sCloseIconRect[0] = sCloseIconRect[1] = sCloseIconRect[2] = sCloseIconRect[3] = 0;
++        SIM_Layout_SetCloseIconRect(0, 0.0f, 0.0f, 0.0f, 0.0f);
++      } else if (sPanelAnim <= 0.0f) {
 +        sTabIconRect[0] = viewX + viewWidth - 28;
 +        sTabIconRect[1] = viewY + (int)(0.44f * (float)viewHeight);
 +        sTabIconRect[2] = viewX + viewWidth;
@@ -64277,7 +64347,7 @@ index 910d7da..80a8263 100644
        switch (s_SIM_config.screenLayout) {
        default:
        case SIM_CONFIG_SCREEN_LAYOUT_VERTICAL:
-@@ -1068,24 +1713,81 @@ void *SIM_Render(void *arg) {
+@@ -1068,24 +1721,81 @@ void *SIM_Render(void *arg) {
        }
      }
  
@@ -64371,7 +64441,7 @@ index 910d7da..80a8263 100644
            // A Button
            s_reg_PAD_KEYINPUT = s_reg_PAD_KEYINPUT & 0b1111111111111110;
          } else if (keyRead == s_SIM_config.padSettings.bKey) {
-@@ -1136,15 +1838,15 @@ void *SIM_Render(void *arg) {
+@@ -1136,15 +1846,15 @@ void *SIM_Render(void *arg) {
              s_SIM_config.vsyncInterval = 1; // Every V-Blank
            }
  
@@ -64391,7 +64461,7 @@ index 910d7da..80a8263 100644
          if (keyRead == s_SIM_config.padSettings.aKey) {
            // A Button
            s_reg_PAD_KEYINPUT = s_reg_PAD_KEYINPUT | 0b0000000000000001;
-@@ -1185,16 +1887,16 @@ void *SIM_Render(void *arg) {
+@@ -1185,16 +1895,16 @@ void *SIM_Render(void *arg) {
            s_reg_PAD_KEYINPUT = s_reg_PAD_KEYINPUT | 0b0000000000000100;
          } else if(keyRead == s_SIM_config.padSettings.frameCapKey) {
            sFastForward = false;
@@ -64412,7 +64482,7 @@ index 910d7da..80a8263 100644
          if (Event.jhat.value == SDL_HAT_CENTERED) {
            // send keyUp event for all hats
            HandleJoystickKeyUp(SIM_CONFIG_JOY_HAT_MASK | SDL_HAT_UP);
-@@ -1224,7 +1926,7 @@ void *SIM_Render(void *arg) {
+@@ -1224,7 +1934,7 @@ void *SIM_Render(void *arg) {
            }
          }
        }
@@ -64421,7 +64491,7 @@ index 910d7da..80a8263 100644
          if (Event.jaxis.value > s_SIM_config.padSettings.joyAxisDeadzone ||
              Event.jaxis.value <
                  (s_SIM_config.padSettings.joyAxisDeadzone * -1)) {
-@@ -1245,23 +1947,132 @@ void *SIM_Render(void *arg) {
+@@ -1245,23 +1955,132 @@ void *SIM_Render(void *arg) {
                                SIM_CONFIG_JOY_AXIS_MINUS_MASK);
          }
        }
@@ -64558,7 +64628,7 @@ index 910d7da..80a8263 100644
          y >= s_TouchPanelCoords[1] && y <= s_TouchPanelCoords[3]) {
        s_tpData.x = (u16)map(x, s_TouchPanelCoords[0], s_TouchPanelCoords[2], 0,
                              SIM_NDS_SCREEN_WIDTH);
-@@ -1278,31 +2089,63 @@ void *SIM_Render(void *arg) {
+@@ -1278,31 +2097,63 @@ void *SIM_Render(void *arg) {
      SIM::GUI::Main();
      #endif
  
@@ -64644,7 +64714,7 @@ index 910d7da..80a8263 100644
      // Run HBlank Interrupt
      OS_IRQTable[OS_IE_H_BLANK - 1]();
  
-@@ -1327,23 +2170,51 @@ void *SIM_Render(void *arg) {
+@@ -1327,23 +2178,51 @@ void *SIM_Render(void *arg) {
  #ifdef SDK_TRACY_ENABLE
      TracyCZoneEnd(SimRenderZone);
  #endif
@@ -64707,7 +64777,7 @@ index 910d7da..80a8263 100644
      }
  
      //Calculate full frametime (after swap)
-@@ -1359,45 +2230,40 @@ void *SIM_Render(void *arg) {
+@@ -1359,45 +2238,40 @@ void *SIM_Render(void *arg) {
  #endif
  
      s_numG3CommandsThisFrame = 0;
@@ -64776,7 +64846,7 @@ index 910d7da..80a8263 100644
  u64 SIM_GetRenderFrameTime() {
    return sRenderFrameTime;
  }
-@@ -1407,17 +2273,15 @@ u64 SIM_GetFullFrameTime() {
+@@ -1407,17 +2281,15 @@ u64 SIM_GetFullFrameTime() {
    return sFullFrameTime;
  }
  
@@ -64796,7 +64866,7 @@ index 910d7da..80a8263 100644
  }
  
  const char * SIM_GetLibntrGitHash() {
-@@ -1465,6 +2329,8 @@ int main(int argc, char *argv[]) {
+@@ -1465,6 +2337,8 @@ int main(int argc, char *argv[]) {
    // TODO: This broke the linux AppImage build
    //chdir(SDL_GetBasePath());
  
@@ -64805,7 +64875,7 @@ index 910d7da..80a8263 100644
    // Start up debug system
    SIM_Dbg_Init();
  
-@@ -1477,12 +2343,18 @@ int main(int argc, char *argv[]) {
+@@ -1477,12 +2351,18 @@ int main(int argc, char *argv[]) {
      SIM_Config_SaveConfigFile(&s_SIM_config);
    }
  
@@ -64825,7 +64895,7 @@ index 910d7da..80a8263 100644
    #endif
  
    if (romFile != NULL) {
-@@ -1537,8 +2409,6 @@ int main(int argc, char *argv[]) {
+@@ -1537,8 +2417,6 @@ int main(int argc, char *argv[]) {
    SIM::G3::GetGlobalState().Init();
  
    SIM_RenderInit(NULL);

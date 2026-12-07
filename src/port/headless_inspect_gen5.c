@@ -360,7 +360,7 @@ static void PutHdRect(Gen5Out *out, const SIM_HudHD_Rect *r)
 
 static void WriteHud(Gen5Out *out, BattleSystem *battleSys, int maxBattlers)
 {
-    int i, fade, fadeMax, rowTop, rowBottom, tx, ty, tw, th, menu;
+    int i, fade, fadeMax, rowTop, rowBottom, tx, ty, tw, th, menu, sx, sy, sw, sh;
     BOOL message, menuRect, win;
     SIM_HudHD_Frame hd;
     unsigned long long hdFrame = 0;
@@ -387,12 +387,27 @@ static void WriteHud(Gen5Out *out, BattleSystem *battleSys, int maxBattlers)
     Put(out, "],");
 
     BattleTextbox_GetStripDebug(&fade, &fadeMax, &message, &menuRect, &rowTop, &rowBottom);
-    Put(out, "\"strip\":{\"gen5\":%s,\"visible\":%s,\"alpha\":%.2f,\"message\":%s,\"opaque\":%s,\"rect\":[0,%d,%d,%d]},",
+    // The strip's drawn body (layout A: SCENE only, y 147..188)
+    BattleTextbox_GetStripRect(&sx, &sy, &sw, &sh);
+    Put(out, "\"strip\":{\"gen5\":%s,\"visible\":%s,\"alpha\":%.2f,\"message\":%s,\"opaque\":%s,\"rect\":[%d,%d,%d,%d]},",
         Bool(BattleTextbox_IsGen5Strip()), Bool(fade > 0), fadeMax > 0 ? (float)fade / fadeMax : 0.0f, Bool(message), Bool(menuRect),
-        rowTop * 8, (int)CANVAS_W, (rowBottom - rowTop + 1) * 8);
+        sx, sy, sw, sh);
 
+    // The pixel menu window is tile-aligned and may run 2 px past the 342 px canvas: clip it
     win = BattleHud_GetWindowDebug(&tx, &ty, &tw, &th, &menu);
-    Put(out, "\"menu\":{\"visible\":%s,\"menu\":%d,\"rect\":[%d,%d,%d,%d]},", Bool(win), menu, tx * 8, ty * 8, tw * 8, th * 8);
+    {
+        int mx = tx * 8, mw = tw * 8;
+        if (mx + mw > (int)CANVAS_W) {
+            mw = (int)CANVAS_W - mx;
+        }
+        Put(out, "\"menu\":{\"visible\":%s,\"menu\":%d,\"rect\":[%d,%d,%d,%d]},", Bool(win), menu, mx, ty * 8, mw, th * 8);
+    }
+    // The compact corner HUD's key hints above the strip (BALL X, HP START; BACK B, MEGA L)
+    {
+        int hx, hy, hw, hh;
+        BOOL hints = BattleHud_GetHintDebug(&hx, &hy, &hw, &hh);
+        Put(out, "\"hints\":{\"visible\":%s,\"rect\":[%d,%d,%d,%d]},", Bool(hints), hx, hy, hw, hh);
+    }
 
     Put(out, "\"trays\":[");
     for (i = 0; i < PARTY_GAUGE_COUNT; i++) {
@@ -607,12 +622,12 @@ size_t HeadlessInspectGen5_Write(char *buf, size_t cap)
         Bool((BattleSystem_GetBattleType(battleSys) & BATTLE_TYPE_DOUBLES) != 0), (unsigned)BattleSystem_GetBattleType(battleSys));
 
     Put(&out, "\"cam\":{\"phase\":\"%s\",\"phase_t\":%.2f,\"t\":%.2f,\"at_home\":%s,\"away\":%s,\"homing\":%s,\"moving\":%s,"
-              "\"menu_open\":%s,\"reveal\":%s,\"rest_zoom\":%.3f,\"rest_blend\":%.3f,\"rest_fit\":[%.3f,%.2f,%.2f,%.1f,%.2f],\"close_up\":%s,\"attacker\":%d,\"defender\":%d,\"faint\":%d,"
+              "\"menu_open\":%s,\"reveal\":%s,\"rest_zoom\":%.3f,\"rest_blend\":%.3f,\"rest_fit\":[%.3f,%.2f,%.2f,%.1f,%.2f],\"command_pose\":%s,\"sway\":%.2f,\"close_up\":%s,\"attacker\":%d,\"defender\":%d,\"faint\":%d,"
               "\"fov\":%.2f,\"eye\":[%.2f,%.2f,%.2f],\"tgt\":[%.2f,%.2f,%.2f]",
         PhaseName(cam.phase), cam.phaseTime, cam.totalTime,
         Bool(cam.initialized && cam.phase == 0 && !cam.awayFromHome && !cam.homing), Bool(cam.awayFromHome), Bool(cam.homing),
         Bool(cam.moving), Bool(cam.menuOpen), Bool(cam.revealActive), cam.restZoom, cam.restBlend, cam.restFit[0],
-        cam.restFit[1], cam.restFit[2], cam.restFit[3], cam.restFitCost, Bool(cam.moveCamOnTarget), cam.moveAttacker,
+        cam.restFit[1], cam.restFit[2], cam.restFit[3], cam.restFitCost, Bool(cam.commandPose), cam.swayWeight, Bool(cam.moveCamOnTarget), cam.moveAttacker,
         cam.moveDefender, cam.faintSlot, cam.fov, cam.eye[0], cam.eye[1], cam.eye[2], cam.tgt[0], cam.tgt[1], cam.tgt[2]);
     if (cam.remapValid) {
         Put(&out, ",\"remap\":[%.4f,%.4f,%.4f,%.4f]", cam.remap[0], cam.remap[1], cam.remap[2], cam.remap[3]);
@@ -638,9 +653,11 @@ size_t HeadlessInspectGen5_Write(char *buf, size_t cap)
         Put(&out, ",\"occ\":[%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u]", b->occ[0], b->occ[1], b->occ[2], b->occ[3], b->occ[4],
             b->occ[5], b->occ[6], b->occ[7], b->occ[8], b->occ[9], b->occ[10], b->occ[11]);
         Put(&out, ",\"elev\":%.3f,\"foot_drop\":%.3f,\"quad_h\":%.3f,\"foot_row\":%d,\"tex\":[%d,%d],"
-                  "\"send_out\":{\"active\":%s,\"landed\":%s,\"done\":%s}}",
+                  "\"send_out\":{\"active\":%s,\"landed\":%s,\"done\":%s},"
+                  "\"mcss\":{\"flat_px\":%.3f,\"texel_world\":%.4f,\"anchor\":[%.0f,%.0f]}}",
             b->worldY, b->footDrop, b->quadH, b->footRow, b->texW, b->texH,
-            Bool(cam.sendOutActive[i]), Bool(cam.sendOutLanded[i]), Bool(cam.sendOutDone[i]));
+            Bool(cam.sendOutActive[i]), Bool(cam.sendOutLanded[i]), Bool(cam.sendOutDone[i]),
+            cam.mcssFlatPx[i], cam.mcssTexelWorld[i], cam.mcssAnchor[i][0], cam.mcssAnchor[i][1]);
     }
     Put(&out, "],");
 

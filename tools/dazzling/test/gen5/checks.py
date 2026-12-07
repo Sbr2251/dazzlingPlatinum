@@ -8,10 +8,25 @@ CANVAS_W, CANVAS_H = 342.0, 192.0
 
 # Layout thresholds
 ENEMY_HUD_MAX = 0.03  # fraction of the enemy sprite a HUD element may cover
-PLAYER_TOP_HUD_MAX = 0.03  # fraction of the player's top half a HUD element may cover
+PLAYER_TOP_HUD_MAX = 0.03  # fraction of the player's top half a HUD element (not the strip) may cover
+# Layout A (battle.gif / Black 2 framing, include/battle/battle_gen5_layout.h): the BW2 text strip
+# crops the player's back sprite from below, as in battle.gif 470-520 (Chimchar loses its legs),
+# and a big back sprite leaves through the bottom and the left edge. Only its head must stay clear
+# of the strip: the strip may cover at most this much of the sprite's top PLAYER_HEAD_FRAC.
+PLAYER_HEAD_FRAC = 0.25
+STRIP_PLAYER_HEAD_MAX = 0.03
 STRIP_ENEMY_MAX = 0.0  # the text strip never covers the enemy
 HEALTHBOX_OVERLAP_MAX = 0.0
 VIEWPORT_TOL = 1.0  # px
+# Layout A, compact HUD (include/battle/battle_gen5_layout.h, 2026-12-07): one bottom band
+# (y 144..192) holds the text strip and the corner menus (command grid, moves, targets, yes/no);
+# everything else (healthboxes, party trays, HD party strips, the key hints) stays above it, the
+# player's healthbox ending right above the command grid (GEN5_LAYOUT_PANEL_TOP 146).
+BAND_Y = 144.0
+GRID_TOP = 146.0
+REGION_TOL = 0.5  # px
+BAND_HUD = ("command_menu", "text_strip", "hd_button", "hd_move", "hd_dialogue")
+ABOVE_BAND_HUD = ("healthbox", "party_tray", "hd_party", "hd_card", "key_hints")
 # Move-effect placement: a battler's rect grows by max(EFFECT_TOL_PX, EFFECT_TOL_FRAC * size)
 EFFECT_TOL_PX = 14.0
 EFFECT_TOL_FRAC = 0.35
@@ -92,9 +107,24 @@ def opaque_cells(b, top_half=False):
     return [[q[0] + c * cw, q[1] + r * ch, cw, ch] for r in rows for c in range(16) if occ[r] >> c & 1]
 
 
-def sprite_overlap(b, rects, top_half=False):
+def sprite_overlap(b, rects, top_half=False, top_frac=None):
     """Fraction of the battler's opaque area under the HUD rects (cell-accurate when the occupancy
-    grid is there, else the opaque bounding box)."""
+    grid is there, else the opaque bounding box). top_frac: only the part of the sprite above
+    that fraction of its opaque rect's height (its head), the cells clipped to it."""
+    if top_frac is not None:
+        r = b["rect"]
+        band = [r[0], r[1], r[2], r[3] * top_frac]
+        cells = opaque_cells(b)
+        if cells is None:
+            a = area(band)
+            return sum(inter(band, x) for x in rects) / a if a > 1 else 0.0
+        clipped = []
+        for c in cells:
+            y0, y1 = max(c[1], band[1]), min(c[1] + c[3], band[1] + band[3])
+            if y1 > y0:
+                clipped.append([c[0], y0, c[2], y1 - y0])
+        total = sum(area(c) for c in clipped)
+        return sum(inter(c, x) for c in clipped for x in rects) / total if total > 1 else 0.0
     cells = opaque_cells(b, top_half)
     if cells is None:
         r = top_half_rect(b["rect"]) if top_half else b["rect"]
@@ -126,6 +156,9 @@ def hud_elements(g):
     menu = hud.get("menu") or {}
     if menu.get("visible") and menu.get("rect") and menu["rect"][2] > 0:
         out.append(("command_menu", menu["rect"], [menu["rect"]]))
+    hints = hud.get("hints") or {}
+    if hints.get("visible") and hints.get("rect") and hints["rect"][2] > 0:
+        out.append(("key_hints", hints["rect"], [hints["rect"]]))
     for t in hud.get("trays") or []:
         if t.get("visible") and t.get("rect"):
             out.append((f"party_tray{t['side']}", t["rect"], [t["rect"]]))
@@ -146,12 +179,12 @@ def hud_elements(g):
 
 
 REST_ZOOM_MIN = 1.25  # older builds: battle_gen5_cam.c GEN5_REST_ZOOM 1.3, the resting view has finished zooming out
-REST_BLEND_MIN = 0.95  # the adaptive resting framing (rest_blend) has eased in (its fit can shift the view ~50 px)
+REST_BLEND_MIN = 0.95  # the camera has settled into a resting view (rest_blend: 1 at rest, 0 in shots)
 
 
 def rest_settled(cam):
-    """The resting framing has eased in: rest_blend (the adaptive resting framing, its zoom varies
-    per matchup) or, from builds without it, the fixed resting zoom."""
+    """The camera has settled into a resting view (rest_blend: CAMERA_DEFAULT for messages, the
+    command pose at the menu) or, from builds without it, the fixed resting zoom."""
     if "rest_blend" in cam:
         return cam.get("rest_blend", 0) >= REST_BLEND_MIN
     return cam.get("rest_zoom", 0) >= REST_ZOOM_MIN
@@ -178,13 +211,40 @@ def layout_violations(g, frame, doubles_ok=False):
     return out
 
 
+def region_violations(g, frame, huds):
+    """Layout A (compact HUD): the strip and the menus in the bottom band, the healthboxes, party
+    trays, HD party strips and key hints above it (singles and doubles)."""
+    out = []
+    if not g.get("gen5"):
+        return out
+    for name, r, _ in huds:
+        # off-canvas parts (a box sliding in or out) are not a layout error
+        x0, x1 = max(r[0], 0.0), min(r[0] + r[2], CANVAS_W)
+        if x1 <= x0:
+            continue
+        if name.startswith(BAND_HUD):
+            over = max(0.0, BAND_Y - r[1])
+            rule, region = "hud_outside_band", f"y >= {BAND_Y:g}"
+        elif name.startswith(ABOVE_BAND_HUD):
+            over = max(0.0, r[1] + r[3] - GRID_TOP)
+            rule, region = "hud_in_band", f"y + h <= {GRID_TOP:g}"
+        else:
+            continue
+        if over > REGION_TOL:
+            sev = "warn" if name.startswith("healthbox") else "fail"
+            out.append(Violation(rule, frame, f"{name}/region", over / max(r[3], 1.0),
+                                 f"rect={[round(v, 1) for v in r]} region={region}", g, severity=sev))
+    return out
+
+
 def _layout_violations(g, frame, doubles_ok=False):
     out = []
+    huds = hud_elements(g)
+    out.extend(region_violations(g, frame, huds))
     if g.get("doubles") and not doubles_ok:
         return out
     enemy = battler(g, False)
     player = battler(g, True)
-    huds = hud_elements(g)
     phase = (g.get("cam") or {}).get("phase")
     ctx = f"cam={phase}{' rest' if at_rest(g) else ''}"
     if enemy and enemy.get("visible") and enemy.get("rect"):
@@ -207,9 +267,24 @@ def _layout_violations(g, frame, doubles_ok=False):
             for name, r, parts in huds:
                 if inter(th, r) <= 0:
                     continue
+                if name == "text_strip":
+                    # GIF style: the strip crops the back sprite from below; only its head counts
+                    pct = sprite_overlap(player, parts, top_frac=PLAYER_HEAD_FRAC)
+                    if pct > STRIP_PLAYER_HEAD_MAX:
+                        out.append(Violation("strip_covers_player_head", frame, f"player_head/{name}", pct, ctx, g))
+                    continue
+                if name == "key_hints":
+                    # the reference layout puts the small key hints over the player's back sprite
+                    continue
                 pct = sprite_overlap(player, parts, top_half=True)
                 if pct > PLAYER_TOP_HUD_MAX:
-                    out.append(Violation("player_top_hud_overlap", frame, f"player_top/{name}", pct, ctx, g))
+                    if name.startswith("healthbox"):
+                        # Owner (2026-12-07): a healthbox over a big back sprite is fine, as in
+                        # Black 2. Reported, not failed.
+                        out.append(Violation("player_top_healthbox", frame, f"player_top/{name}", pct, ctx, g,
+                                             severity="warn"))
+                    else:
+                        out.append(Violation("player_top_hud_overlap", frame, f"player_top/{name}", pct, ctx, g))
     hbs = [(n, p) for n, r, p in huds if n.startswith("healthbox")]
     for i in range(len(hbs)):
         for j in range(i + 1, len(hbs)):
@@ -222,11 +297,14 @@ def _layout_violations(g, frame, doubles_ok=False):
             if not b or not b.get("visible") or not b.get("rect"):
                 continue
             r = b["rect"]
-            bad = r[0] < -VIEWPORT_TOL or r[1] < -VIEWPORT_TOL or r[0] + r[2] > CANVAS_W + VIEWPORT_TOL
+            # the player's back sprite may leave through the bottom and (a big one) the left edge,
+            # as in battle.gif / Black 2
+            bad = r[1] < -VIEWPORT_TOL or r[0] + r[2] > CANVAS_W + VIEWPORT_TOL
             if name == "enemy":
-                bad = bad or r[1] + r[3] > CANVAS_H + VIEWPORT_TOL
+                bad = bad or r[0] < -VIEWPORT_TOL or r[1] + r[3] > CANVAS_H + VIEWPORT_TOL
             if bad:
-                out_px = max(-r[0], -r[1], r[0] + r[2] - CANVAS_W, (r[1] + r[3] - CANVAS_H) if name == "enemy" else 0)
+                out_px = max(-r[0] if name == "enemy" else 0, -r[1], r[0] + r[2] - CANVAS_W,
+                             (r[1] + r[3] - CANVAS_H) if name == "enemy" else 0)
                 out.append(Violation("sprite_out_of_view", frame, f"{name}/viewport", out_px / max(r[2], r[3], 1),
                                      f"{ctx} rect={[round(v, 1) for v in r]}", g))
     return out
