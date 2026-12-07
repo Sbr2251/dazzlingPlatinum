@@ -288,7 +288,11 @@ layout rules, `cases.py` cases and per-case checks, `report.py` evidence images 
   one per class x range stratum first; `--tier all` takes every move). Per move: the animation starts and ends (no crash,
   no softlock); the effect samples (particle centroids from every active emitter, the centres of
   the battler copies drawn on the billboards) sit near the user or the target as the move's range
-  says (`effect_misplaced` / `effect_misses_target` / `effect_not_on_user`; field moves skipped);
+  says (`effect_misplaced` / `effect_misses_target` / `effect_not_on_user`; field moves skipped).
+  Only samples on the screen are judged: sweeps such as Icy Wind leave the screen on the DS too.
+  An effect with no sample on the screen or near a battler fails (`effect_offscreen`). A battler
+  also covers its ground shadow: a hovering foe's DS particle position is on the ground under
+  its sprite;
   at the next command menu the camera is home, the healthboxes, the strip and the menu are back,
   nothing from the animation is still drawn, and both battlers are drawn. A move that never plays
   its animation (it failed) is listed as "not exercised", not judged.
