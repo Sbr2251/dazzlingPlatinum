@@ -83,8 +83,8 @@ Owner decision 2026-12-06 (`gen5_layout_a.md`, `include/battle/battle_gen5_layou
   camera has settled into a resting view), `rest_zoom` 1, `command_pose` and `sway`.
 - **Measured** (`parity_gen5.py capture-spec` + `sheets --scene`, Chimchar vs Starly): the pads match
   GIF 481, 466 and 441 to 1 px. At the command pose the foe matches to 0.5 px and the player to
-  about 1 px (plus or minus its idle animation). At the home pose both sprites sit about 3 px
-  higher than in the GIF. `gen5_layout_a.md` has the rects and the remaining deltas.
+  about 1 px (plus or minus its idle animation). At the home pose both sprites match to 0-1 px when
+  compared in the same animation pose. `gen5_layout_a.md` has the rects and the remaining deltas.
 - **Suite rules**: the strip crops the player's back sprite from below, as in the GIF; only the top
   25% of the sprite (its head) must stay clear of it. While messages print, battle.gif shows only
   the top 30% of Chimchar (`strip_covers_player_head`). The player may

@@ -96,8 +96,48 @@ Other matchups at the command pose:
 - Command pose: foe 0 px across, 0.5 px down over GIF 474-510. The player's back sprite is 1 px
   across on average (from -1 to +3); its vertical offset follows the two idle animations (from -4
   to +3).
-- Home pose (messages, GIF 458-469 and 556-570): both sprites sit 2.5-4.5 px higher than in the GIF,
-  and 1-2 px left, while the pads match. This is consistent with Black 2 drawing that pose in
-  depth mode, which offsets the multi-cell translation by `offsetScale`, rather than flat. Not
-  resolved.
+- Home pose (messages, GIF 458-469 and 556-570): 0-1 px for both sprites, compared frame by frame
+  in the same animation pose (2026-12-07). Black 2 draws this pose flat, like the command pose:
+  `recall_camera_default.s` and the end of `player_send_out.s` run `MultiCellSpriteCameraMode 0, 0`
+  (EFFECT_VM_MULTI_CELL_SPRITE_CAMERA_FLAT), and `CameraMovePreset` to the default sets
+  `cameraReset`, so `BattleViewEffectVM_WaitNative` calls `SetFlatAll` when the camera stops.
+  `offsetScale` stays FX32_ONE in battle (only the summary screen sets it), and depth mode would
+  change the foe by less than 0.3 px anyway. The 2.5-4.5 px measured before came from comparing
+  different poses:
+  - Starly hops briefly every ~0.8 s and rests between hops. GIF 458-467 is a rest, but our capture
+    was in a hop. In the rest frames, ours is (167, 60)-(202, 98) and the GIF is (166, 60)-(203, 98).
+    At GIF 540-564 both rest at (167, 59)-(201..203, 98) and hop at (166, 57)-(203, 95).
+  - Chimchar is still settling at GIF 458-468. Our swoop runs about 4 GIF frames ahead of the
+    capture's `settle` anchor. With that 4-frame shift, Chimchar's head box matches the GIF to
+    0-1 px, and exactly at GIF 468: (48, 120)-(82, 146).
 - Wide send-out shot (GIF 441): player 2.5 px left and 1.5 px up, foe 1 px.
+
+### Doubles (checked 2026-12-07)
+
+Our doubles framing is Black 2's own:
+- Home: CAMERA_DEFAULT.
+- Command menu: `command_zoom_double_first` for battler 0 (BW2 PLAYER_1, left) and `_second` for
+  battler 2.
+- Positions: DEFAULT_POSITION_DOUBLE. Platinum battler 0/1/2/3 is BW2 PLAYER_1 / ENEMY_1 / PLAYER_2 /
+  ENEMY_2.
+- Sprites: flat, 2 px per pixel for the player's side and 1 for the foe's, as
+  `GetDefaultScaleImpl` does for every position below 8. DEFAULT_SCALE_DOUBLE applies only in depth
+  mode.
+
+At the first command pose, Black 2 projects the right foe (ENEMY_1) at x 280 and PLAYER_2 at x 265,
+outside its own 256-px screen. In layout A they fall in PANEL, under the menus. The player's back
+sprites are about 150 px tall, because Black 2 doubles them too. Measured at the first pose
+(Infernape and Garchomp vs Bidoof and Starly): battler 0 [45, 31, 154, 136], battler 1
+[259, 41, 44, 40], battler 3 [194, 36, 34, 39]. At the second pose: battler 1 [180, 40, 43, 38],
+battler 2 [4, 39, 152, 148].
+
+### Move-effect remap: hovering foes (2026-12-07)
+
+A hovering foe's legacy sprite is drawn `shadow.height` px above its position
+(`pokemon_sprite.c`), but its particle position does not move. On the DS the particle point
+therefore sits that much lower in the sprite's frame. The legacy billboard got this right by
+leaving the foe's elevation out of its canvas points. The MCSS canvas is placed by the sprite
+itself, so `LegacyRefPoint` now adds `shadow.height` to the foe's frame row.
+
+Without it, the particles of a move on a hovering foe landed 13-14 px too high. With Mew (Bide),
+the clouds were 21 px above the sprite; on the DS they touch its head.

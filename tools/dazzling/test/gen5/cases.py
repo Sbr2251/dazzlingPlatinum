@@ -200,28 +200,60 @@ def _stat_events(run):
     return out
 
 
+def _battler_zone(b):
+    """A battler's sprite rect and its ground shadow (_placement_findings)."""
+    sh = b.get("shadow")
+    return (b["rect"], sh if sh and sh[2] > 0 and sh[3] > 0 else None)
+
+
+def _near_battler(zone, x, y):
+    """On the sprite (grown by the effect tolerance) or on the ground under it."""
+    if zone is None:
+        return False
+    rect, sh = zone
+    return (C.contains(C.grow(rect, C.EFFECT_TOL_PX, C.EFFECT_TOL_FRAC), x, y)
+            or (sh is not None and C.contains(C.grow(sh, C.EFFECT_TOL_PX, 0.0), x, y)))
+
+
 def _placement_findings(move, anim, pclass, attacker_slot, defender_slot):
-    """Checks that the effect sits on/near the attacker or the target, as the move's range says."""
+    """Checks that the effect sits on/near the attacker or the target, as the move's range says.
+
+    A sample off the canvas and away from both battlers is not judged. A sweep that leaves the
+    screen (Icy Wind's gusts, Whirlwind) leaves it on the DS too, past its battler, and the remap
+    carries it on along the same line. What is off the canvas can't be seen, so it can't look
+    misplaced. A sample just past the edge but on a battler (whose sprite the edge crops) still
+    counts. An effect whose every sample is off the screen and away from both battlers fails
+    (effect_offscreen).
+
+    A battler also covers its ground shadow. On the DS a battler's particle position is on the
+    ground, while a hovering foe's sprite is drawn shadow.height px higher. Effects built around
+    that point (Cosmic Power's swirl, Tailwind's gust) therefore play under a hovering foe. The
+    remap keeps the offset (LegacyRefPoint)."""
     out = []
     pts = _anim_points(anim)
     if not pts:
         return out, None
-    near_att = near_def = near_any = 0
+    near_att = near_def = near_any = off = 0
     worst = None
     last = {}
     for frame, g in anim.get("before", []) + anim["samples"]:
         for b in g.get("battlers") or []:
             if b.get("rect"):
-                last.setdefault(b["b"], b["rect"])
+                last.setdefault(b["b"], _battler_zone(b))
     for frame, kind, x, y, g in pts:
         # a battler hidden by its own animation (Double Team, Fly, Dig) keeps its last drawn rect
         for b in g.get("battlers") or []:
             if b.get("rect"):
-                last[b["b"]] = b["rect"]
-        ra = last.get(attacker_slot)
-        rd = last.get(defender_slot)
-        ina = ra is not None and C.contains(C.grow(ra, C.EFFECT_TOL_PX, C.EFFECT_TOL_FRAC), x, y)
-        ind = rd is not None and C.contains(C.grow(rd, C.EFFECT_TOL_PX, C.EFFECT_TOL_FRAC), x, y)
+                last[b["b"]] = _battler_zone(b)
+        za = last.get(attacker_slot)
+        zd = last.get(defender_slot)
+        ra = za[0] if za else None
+        rd = zd[0] if zd else None
+        ina = _near_battler(za, x, y)
+        ind = _near_battler(zd, x, y)
+        if not (ina or ind) and not (0.0 <= x <= C.CANVAS_W and 0.0 <= y <= C.CANVAS_H):
+            off += 1  # off the screen and away from both battlers: not seen, not judged
+            continue
         near_att += ina
         near_def += ind
         near_any += (ina or ind)
@@ -229,9 +261,14 @@ def _placement_findings(move, anim, pclass, attacker_slot, defender_slot):
             d = min(C.dist_to_rect(ra, x, y) if ra else 999, C.dist_to_rect(rd, x, y) if rd else 999)
             if worst is None or d > worst[0]:
                 worst = (d, frame, kind, x, y, g)
-    n = len(pts)
+    n = len(pts) - off
+    detail = (f"{len(pts)} effect samples: {near_att} near the user, {near_def} near the target, "
+              f"{n - near_any} near neither, {off} off the screen")
+    if n == 0:
+        out.append(Finding("effect_offscreen", "fail", f"{detail}: none is on the screen or near a battler", frame=pts[0][0],
+                           gen5=pts[0][4], points=[(pts[0][2], pts[0][3])]))
+        return out, detail
     frac = near_any / n
-    detail = f"{n} effect samples: {near_att} near the user, {near_def} near the target, {n - near_any} near neither"
     if worst is not None and frac < 0.6:
         out.append(Finding("effect_misplaced", "fail", f"{detail} (worst {worst[2]} at ({worst[3]:.0f},{worst[4]:.0f}), "
                            f"{worst[0]:.0f}px from both battlers)", frame=worst[1], gen5=worst[5],

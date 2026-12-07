@@ -1668,6 +1668,14 @@ static void LegacyRefPoint(const Gen5Projector *p, BOOL isPlayer, float modelSca
     } else {
         frameX = LEGACY_PARTICLE_ENEMY_X - BATTLER_POS_SOLO_ENEMY_X + 40.0f;
         frameY = LEGACY_PARTICLE_ENEMY_Y - (float)(BATTLER_POS_SOLO_ENEMY_Y + yOffset) + 40.0f;
+        // A hovering foe's legacy sprite is drawn shadow.height pixels higher than its position
+        // (pokemon_sprite.c), while its particle position stays put: on the DS the point sits
+        // that much lower in the sprite's frame. As an MCSS the canvas is placed by the sprite
+        // itself (Black 2's origin or the raised feet), so the point must carry the height.
+        // The legacy billboard got it by leaving the foe's elevation out of its canvas points.
+        if (sG5.mcss[1].valid) {
+            frameY += (float)sG5ElevPx[1];
+        }
     }
 
     BillboardPoint(p, isPlayer, modelScale, ref, frameX, frameY, out, NULL, NULL);
