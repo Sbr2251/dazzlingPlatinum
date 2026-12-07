@@ -412,6 +412,188 @@ def patch_texset(write: bool = True) -> None:
         print(f"wrote {TEXSET_PATH.relative_to(ROOT)}")
 
 
+def gen_cn_cargo():
+    """32x32 weathered maritime wooden cargo crate with diagonal bracing & steel corner straps."""
+    W, H = 32, 32
+    out = (48, 32, 24, 255)
+    plank_d = (104, 72, 40, 255)
+    plank_m = (144, 104, 56, 255)
+    plank_h = (176, 136, 80, 255)
+    band = (72, 80, 96, 255)
+    rivet = (144, 152, 168, 255)
+    px = make_rgba(W, H, plank_m)
+    for y in range(H):
+        for x in range(W):
+            border = x < 3 or x >= W - 3 or y < 3 or y >= H - 3
+            diag = abs(x - y) <= 2 or abs((W - 1 - x) - y) <= 2
+            if x == 0 or y == 0 or x == W - 1 or y == H - 1:
+                px[y][x] = out
+            elif (x < 5 or x >= W - 5) and (y < 5 or y >= H - 5):
+                px[y][x] = rivet if (x in (2, W - 3) and y in (2, H - 3)) else band
+            elif border:
+                px[y][x] = plank_h if (x == 1 or y == 1) else plank_d
+            elif diag:
+                px[y][x] = plank_h if (x + y) % 3 == 0 else plank_d
+            elif y % 6 == 0:
+                px[y][x] = out
+            elif (x * 13 + y * 29) % 11 == 0:
+                px[y][x] = plank_h
+            elif (x * 7 + y * 19) % 9 == 0:
+                px[y][x] = plank_d
+    save_tex("cn_cargo", px)
+
+
+def gen_cn_ferry():
+    """32x32 illuminated maritime ferry departure board (deep navy housing, glowing gold/cyan schedule)."""
+    W, H = 32, 32
+    frame = (32, 40, 56, 255)
+    trim = (88, 104, 128, 255)
+    bg = (16, 24, 48, 255)
+    gold = (248, 208, 72, 255)
+    cyan = (104, 224, 248, 255)
+    white = (240, 248, 255, 255)
+    px = make_rgba(W, H, bg)
+    for y in range(H):
+        for x in range(W):
+            if x < 2 or x >= W - 2 or y < 2 or y >= H - 2:
+                px[y][x] = frame
+            elif x == 2 or x == W - 3 or y == 2 or y == H - 3:
+                px[y][x] = trim
+            elif 5 <= y <= 8 and 4 <= x <= W - 5:
+                px[y][x] = gold if ((x + y) & 1 == 0 or y in (6, 7)) else bg
+            elif y in (12, 13) and 5 <= x <= 24 and (x % 3 != 0):
+                px[y][x] = white
+            elif y in (17, 18) and 5 <= x <= 26 and (x % 4 != 0):
+                px[y][x] = cyan
+            elif y in (22, 23) and 5 <= x <= 22 and (x % 3 != 1):
+                px[y][x] = gold
+            elif y in (12, 17, 22) and x in (27, 28):
+                px[y][x] = cyan if y == 17 else gold
+    save_tex("cn_ferry", px)
+
+
+def gen_cn_forge():
+    """32x32 glowing molten steel-forge furnace brazier (Byron's Gym emissive ember grate)."""
+    W, H = 32, 32
+    iron = (32, 32, 40, 255)
+    iron_h = (72, 72, 88, 255)
+    red = (184, 48, 24, 255)
+    org = (240, 120, 32, 255)
+    yel = (248, 216, 88, 255)
+    hot = (248, 248, 192, 255)
+    px = make_rgba(W, H, red)
+    for y in range(H):
+        for x in range(W):
+            if x < 3 or x >= W - 3 or y < 3 or y >= H - 3 or x in (10, 11, 20, 21):
+                px[y][x] = iron_h if (x in (2, 10, 20) or y == 2) else iron
+            else:
+                d = abs(x - 16) + abs(y - 18) * 1.1
+                if d < 5:
+                    px[y][x] = hot
+                elif d < 9:
+                    px[y][x] = yel
+                elif d < 14:
+                    px[y][x] = org
+                else:
+                    px[y][x] = red
+    save_tex("cn_forge", px)
+
+
+def gen_cn_bunting():
+    """32x32 nautical harbour signal pennant bunting strung on rope (c0 transparent)."""
+    W, H = 32, 32
+    tr = (0, 0, 0, 0)
+    rope = (56, 48, 40, 255)
+    colors = [
+        ((216, 48, 48, 255), (144, 24, 32, 255)),
+        ((240, 192, 48, 255), (176, 120, 24, 255)),
+        ((48, 120, 216, 255), (32, 72, 144, 255)),
+        ((240, 240, 248, 255), (160, 168, 184, 255)),
+    ]
+    px = make_rgba(W, H, tr)
+    for x in range(W):
+        sag = int(round(3.0 * (1.0 - ((x - 15.5) / 15.5) ** 2)))
+        ry = 4 + sag
+        px[ry][x] = rope
+        if ry + 1 < H:
+            px[ry + 1][x] = rope
+        idx = (x // 8) % 4
+        lx = x % 8
+        c_hi, c_sh = colors[idx]
+        # Triangular maritime pennant hanging from rope
+        depth = 16 - abs(lx - 3) * 4
+        for dy in range(2, max(2, depth)):
+            yy = ry + dy
+            if yy < H:
+                px[yy][x] = c_sh if (lx in (0, 7) or dy >= depth - 2) else c_hi
+    save_tex("cn_bunting", px, c0=1)
+
+
+def gen_cn_ivy():
+    """32x32 lush dark-emerald ivy vines & golden parchment accents for Library pergola."""
+    W, H = 32, 32
+    tr = (0, 0, 0, 0)
+    d0 = (24, 64, 32, 255)
+    m0 = (48, 112, 48, 255)
+    h0 = (88, 160, 72, 255)
+    fl = (232, 208, 120, 255)
+    px = make_rgba(W, H, tr)
+    for y in range(H):
+        for x in range(W):
+            wave = (x * 3 + y * 5) % 13
+            if y < 18 or (x % 8 in (1, 2, 3, 4) and y < 28):
+                if (x + y) % 7 == 0 and y < 22:
+                    px[y][x] = fl
+                elif wave < 3:
+                    px[y][x] = h0
+                elif wave < 8:
+                    px[y][x] = m0
+                elif wave < 11:
+                    px[y][x] = d0
+    save_tex("cn_ivy", px, c0=1)
+
+
+def gen_cn_darklamp():
+    """32x32 eerie pale-cyan / indigo twilight lantern glass for Canalave Harbor Inn (emissive)."""
+    W, H = 32, 32
+    frame = (32, 24, 48, 255)
+    indigo = (64, 56, 128, 255)
+    cyan = (104, 192, 232, 255)
+    pale = (200, 248, 248, 255)
+    px = make_rgba(W, H, indigo)
+    for y in range(H):
+        for x in range(W):
+            if x < 3 or x >= W - 3 or y < 3 or y >= H - 3 or x in (15, 16):
+                px[y][x] = frame
+            else:
+                d = abs(x - 16) + abs(y - 16)
+                if d < 5:
+                    px[y][x] = pale
+                elif d < 10:
+                    px[y][x] = cyan
+                else:
+                    px[y][x] = indigo
+    save_tex("cn_darklamp", px)
+
+
+def gen_cn_beacon():
+    """32x32 split port-red / starboard-emerald maritime channel beacon glass (emissive)."""
+    W, H = 32, 32
+    frame = (40, 48, 56, 255)
+    r_d, r_h = (184, 32, 40, 255), (248, 128, 128, 255)
+    g_d, g_h = (24, 160, 80, 255), (136, 248, 176, 255)
+    px = make_rgba(W, H, frame)
+    for y in range(H):
+        for x in range(W):
+            if x < 2 or x >= W - 2 or y < 2 or y >= H - 2 or x in (15, 16):
+                px[y][x] = frame
+            elif x < 15:
+                px[y][x] = r_h if (6 <= x <= 10 and 8 <= y <= 23) else r_d
+            else:
+                px[y][x] = g_h if (21 <= x <= 25 and 8 <= y <= 23) else g_d
+    save_tex("cn_beacon", px)
+
+
 def main() -> None:
     gen_cn_plaza()
     gen_cn_wood()
@@ -425,6 +607,13 @@ def main() -> None:
     gen_cn_lamp()
     gen_cn_skyline()
     gen_cn_lighthouse()
+    gen_cn_cargo()
+    gen_cn_ferry()
+    gen_cn_forge()
+    gen_cn_bunting()
+    gen_cn_ivy()
+    gen_cn_darklamp()
+    gen_cn_beacon()
     patch_texset(write=True)
 
 
