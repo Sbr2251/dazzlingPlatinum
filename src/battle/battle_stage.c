@@ -2259,6 +2259,7 @@ static void SubmitBdspFrame(void)
                         const PokemonSpriteData *psd = BattleSystem_GetPokemonSpriteData(battleSys);
                         BattleGen5Cam_SetSpriteRef(bi, bottomRow, (sScale > 0) ? ((float)sScale / 8.0f) : 1.0f,
                             psd != NULL ? psd[bi].yOffset : 0);
+                        BattleGen5Cam_SetSpriteBounds(bi, oTop, bottomRow);
                     }
                     BattleGen5Cam_SetElevation(bi, Gen5ElevationPx(bi, spr, frame.battlers[bi].isPlayer));
                     {

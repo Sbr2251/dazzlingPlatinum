@@ -297,6 +297,9 @@ typedef struct Gen5SpriteRef {
     float footRow; // canvas row standing on the pad (the renderer's footRow)
     float spriteScale; // the renderer's spriteScale (stream scale / 8)
     int yOffset; // the species y offset (the legacy sprite centre is this far below the position)
+    BOOL boundsValid;
+    int topRow; // topmost opaque canvas row (from BattleStageStream_GetOpaqueBounds)
+    int bottomRow; // bottommost opaque canvas row
 } Gen5SpriteRef;
 
 // The stream region an OAM copy of a battler holds (BattleGen5Cam_SetCopyFrame): its centre in
@@ -629,10 +632,13 @@ void BattleGen5Cam_Reset(void)
 // (battle_gen5_layout.h) at this display aspect; 0 on a 4:3 display
 float BattleGen5Cam_LayoutShiftX(float aspect)
 {
+    float sceneX;
+
     if (aspect < 1.34f) {
         return 0.0f;
     }
-    return 2.0f * ((float)GEN5_LAYOUT_SCENE_X + 0.5f * (float)GEN5_LAYOUT_SCENE_W) / (float)GEN5_LAYOUT_CANVAS_W - 1.0f;
+    sceneX = sG5.isDoubles ? (float)GEN5_LAYOUT_SCENE_X_DOUBLES : (float)GEN5_LAYOUT_SCENE_X;
+    return 2.0f * (sceneX + 0.5f * (float)GEN5_LAYOUT_SCENE_W) / (float)GEN5_LAYOUT_CANVAS_W - 1.0f;
 }
 
 static BOOL CamIsHome(void)
@@ -1886,6 +1892,23 @@ static void UpdateMcss(SIM_Battle3DFrame *frame)
         mc->anchored = sG5AnchorV[i] > 0.0f ? TRUE : FALSE;
         mc->anchorU = sG5AnchorU[i];
         mc->anchorV = sG5AnchorV[i];
+        // Tall custom/Mega back sprites (e.g. Mega Barbaracle filling 85+ of 96 canvas rows)
+        // blow up to 170+ px at 2x flatPx, clipping the top of the screen and colliding with
+        // the top-left foe healthbox. Keep normal BW2 back sprites (<= 59 texels tall) at
+        // full 2.0x and smoothly cap taller sprites so their full head fits cleanly below y ~48.
+        if (isPlayer && mc->flat && !sG5.isDoubles && sG5.spriteRef[i].boundsValid) {
+            float anchorV = mc->anchored ? mc->anchorV : sG5.spriteRef[i].footRow;
+            float aboveTexels = anchorV - (float)sG5.spriteRef[i].topRow;
+            if (aboveTexels > 59.0f) {
+                float capped = (118.0f / aboveTexels) * offset;
+                if (capped < 1.20f * offset) {
+                    capped = 1.20f * offset;
+                }
+                if (capped < mc->px) {
+                    mc->px = capped;
+                }
+            }
+        }
         mc->pos[0] = b->worldX;
         mc->pos[1] = b->worldY;
         mc->pos[2] = b->worldZ;
@@ -1991,6 +2014,21 @@ void BattleGen5Cam_SetSpriteRef(int battler, int footRow, float spriteScale, int
     ref->footRow = (float)(footRow > 0 ? footRow : 84);
     ref->spriteScale = scale;
     ref->yOffset = yOffset;
+}
+
+void BattleGen5Cam_SetSpriteBounds(int battler, int topRow, int bottomRow)
+{
+    Gen5SpriteRef *ref;
+
+    if (battler < 0 || battler >= SIM_BATTLE3D_MAX_BATTLERS) {
+        return;
+    }
+    ref = &sG5.spriteRef[battler];
+    if (bottomRow > topRow && topRow >= 0) {
+        ref->topRow = topRow;
+        ref->bottomRow = bottomRow;
+        ref->boundsValid = TRUE;
+    }
 }
 
 BOOL BattleGen5Cam_GetCopyMap(int battler, BattleGen5CopyMap *out)

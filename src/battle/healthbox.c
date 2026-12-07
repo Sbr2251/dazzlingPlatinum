@@ -661,11 +661,11 @@ static void HealthBox_BaseXY(u8 type, int *outX, int *outY)
             return;
         case HEALTHBOX_TYPE_ENEMY_SLOT_1:
             *outX = foeCx + 6;
-            *outY = foeCy - 17;
+            *outY = 8 + 16;
             return;
         case HEALTHBOX_TYPE_ENEMY_SLOT_2:
             *outX = foeCx;
-            *outY = foeCy - 17 + 34;
+            *outY = 42 + 16;
             return;
         default:
             break;
