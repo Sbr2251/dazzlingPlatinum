@@ -58,9 +58,8 @@ sys.path.insert(0, str(ROOT / "tools/canalave"))
 import mapdata  # noqa: E402
 import nsbmd  # noqa: E402
 import nsbtx  # noqa: E402
-from build_canalave import MeshBuilder, add_harbor_lamp  # noqa: E402
+from build_canalave import MeshBuilder, add_harbor_lamp, build_chunk_048  # noqa: E402
 
-BASELINE_COMMIT = "e177e84ad3"
 MAP048_REL = "res/field/mapmodels/data/map_data_048.bin"
 MAP048_PATH = ROOT / MAP048_REL
 TEXSET_PATH = ROOT / "res/field/mapmodels/texture_sets/map_texture_set_015.nsbtx"
@@ -361,10 +360,10 @@ def add_mooring_bollard(mb: MeshBuilder, cx: float, cz: float, y0: float = 0.0) 
 
 def build_canal_life(mb: MeshBuilder) -> None:
     """Deliverable 1: Working Canal Life (z=710..735)."""
-    # A. North canal stone quay aprons extending seawalls north of stock railing (z=710..714.2)
-    # West quay apron on blocked (43, 710..714) & east quay apron on blocked (50, 710..714)
-    mb.box("cn_stone", 42.55, -0.55, 710.0, 44.0, 0.0, 714.25, uv_scale=0.5, faces="top,north,east")
-    mb.box("cn_stone", 50.0, -0.55, 710.0, 51.0, 0.0, 714.25, uv_scale=0.5, faces="top,north,west")
+    # A. North canal stone quay aprons extending seawalls north of stock railing (z=709..714.3)
+    # West quay apron on blocked (42..43, 710..714) & east quay apron on blocked (50..51, 709..714)
+    mb.box("cn_stone", 42.45, -0.60, 710.0, 44.0, 0.0, 714.30, uv_scale=0.5, faces="top,north,east")
+    mb.box("cn_stone", 50.0, -0.60, 709.0, 51.05, 0.0, 714.30, uv_scale=0.5, faces="top,north,west")
 
     # B. Cast-iron quay railings (cn_truss) along blocked canal curb tiles without stock railings
     # North-west & north-east quay wall edges (z=710.1..714.1)
@@ -627,14 +626,15 @@ def build_library_courtyard(mb: MeshBuilder) -> None:
             [(0.0, 1.0), (4.0, 1.0), (4.0, 0.0), (0.0, 0.0)])
 
     # B. Carved Sandstone Scholar Plinths / Celestial Globes on blocked terrace & courtyard edges
-    # West Library Terrace west edge (blocked (32,707) & (32,711), clear of Skybridge west ramp)
-    add_scholar_globe_plinth(mb, 32.55, 707.50, y0=0.01)
-    add_scholar_globe_plinth(mb, 32.55, 711.50, y0=0.01)
+    # Moved off Gateway 1 (x=32, z=708..711) to flank the grand entrance on blocked (33,707) & (33,712)!
+    add_scholar_globe_plinth(mb, 33.48, 707.50, y0=0.01)
+    add_scholar_globe_plinth(mb, 33.48, 712.48, y0=0.01)
     # East Library Courtyard flank (blocked (42, 716))
     add_scholar_globe_plinth(mb, 42.50, 716.65, y0=0.0)
 
-    # C. Warm Amber Reading Streetlamps (cn_lamp) framing the West Library Plaza & Courtyard
-    add_harbor_lamp(mb, 32.55, 0.01, 709.50, height=2.55)  # West Library Terrace (blocked (32,709))
+    # C. Warm Amber Reading Streetlamps (cn_lamp) framing Gateway 1 & the Library Courtyard
+    add_harbor_lamp(mb, 32.50, 0.01, 707.55, height=2.55)  # Gateway 1 North flank (blocked (32,707))
+    add_harbor_lamp(mb, 32.50, 0.01, 712.45, height=2.55)  # Gateway 1 South flank (blocked (32,712))
     add_harbor_lamp(mb, 42.50, 0.00, 719.25, height=2.45)  # Library Courtyard East (blocked (42,719))
     add_harbor_lamp(mb, 33.42, 0.00, 722.62, height=2.45)  # Scholar's Pergola West (blocked (33,722))
 
@@ -838,11 +838,9 @@ def audit_geometry(
 
 
 def build_chunk_048_midtown() -> tuple[bytes, dict]:
-    # 1. Seed strictly from Phase 3a Skybridge baseline commit e177e84ad3
-    raw = subprocess.check_output(
-        ["git", "show", f"{BASELINE_COMMIT}:{MAP048_REL}"],
-        cwd=str(ROOT),
-    )
+    # 1. Seed directly in-memory from build_canalave.build_chunk_048() so midtown ALWAYS
+    #    stays in sync with dead-spot fixes, restored pines, and West Gateways 1 & 2!
+    raw = build_chunk_048()
     u = mapdata.unpack(raw)
     perms = mapdata.read_permissions(u["permissions"])
 
