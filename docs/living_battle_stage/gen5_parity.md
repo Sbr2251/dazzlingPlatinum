@@ -27,8 +27,9 @@ python3 tools/dazzling/test/parity_gen5/parity_gen5.py sheets --ref <battle.gif>
     `ThrowPokeball` -> `BattleGen5Cam_BeginSendOut`.
   - The legacy tasks in `battle_display.c` wait on `IsBallOpened`, `IsMonLanded` and `IsSendOutDone`.
   - In Gen 5 mode the legacy 2D ball, screen flash and particle bursts are gated off.
-  - Camera poses and positions are pokebw2's (`CAMERA_DEFAULT`, `DEFAULT_POSITION_SINGLE/TRAINER`). The projection
-    uses the display aspect (`SIM_Wide_AspectRatio`).
+  - Camera poses and positions are pokebw2's (`CAMERA_DEFAULT`, `command_zoom_single`,
+    `DEFAULT_POSITION_SINGLE/TRAINER`). The projection uses the display aspect (`SIM_Wide_AspectRatio`) with the
+    layout A lens shift.
 - **Renderer** (libntr `fx_battle_gen5*.cpp`):
   - Ball-open burst style 1: puff, ray streaks, glow and orbs at a constant screen size.
   - Materialize: `whiteAmount` and `haloAmount`.
@@ -52,36 +53,46 @@ python3 tools/dazzling/test/parity_gen5/parity_gen5.py sheets --ref <battle.gif>
   `MON_SPRITE_SHADOW_HEIGHT`), on both sides, at the billboard's scale (`BattleGen5Cam_SetElevation`). The
   materialize drop lands at that height. The ground shadow lies on the pad top (y 0.42) and shrinks with height.
 
-## Resting view (singles)
+## Resting view (singles): layout A
 
-- **Adaptive framing** (`StepRestFraming` in `battle_gen5_cam.c`): the resting view (command menu, messages at home,
-  the idle drift) is fitted to each matchup once the battlers settle (after the intro, a switch or a form change).
-  - A small search over the zoom (1.15-1.8, default `GEN5_REST_ZOOM` 1.3), a target shift along the camera's right
-    and up (up to 3 world units, ~50 px) and a yaw of the eye about the target (up to 10 degrees). The pose closest to
-    CAMERA_DEFAULT at zoom 1.3 wins among those that keep:
-    - the foe clear of the healthboxes, the HD buttons and party strip (or the pixel command menu) and the text strip;
-    - the top half of the player's back sprite clear of the same;
-    - both sprites inside the side edges (the player may leave through the bottom).
-  - When nothing satisfies all of it (huge foes), the least covered pose wins, with the foe's upper rows weighted most.
-  - The sprites are the renderer's opaque cells (`SIM_Battle3D_GetGen5Debug`, 16 x 12 over the sprite canvas), placed
-    with the renderer's billboard and projection, as the test suite measures them. The HUD rects are fixed tables
-    (`kRestHud*`, wide 342 x 192 canvas, two pixels of clearance).
-  - Idle animations: the cells are gathered from the landing on, per foot row, as the union of every frame and the
-    union of every frame's top half. A sprite whose top half moves between frames keeps a cell of room above and
-    below it. A new frame that the fit doesn't clear refines the fit (about 1-2 ms; a full search runs only when a
-    battler changes) and the view eases to it in 0.15 s.
-  - The capture ball is a legacy 2D sprite aimed at the default pose, so a capture (`BattleScript_CatchMonTask`)
-    eases the view back to CAMERA_DEFAULT at zoom 1.3 until the next command menu
-    (`BattleGen5Cam_HoldDefaultRest`).
-  - The suite counts a sample as at rest once `rest_blend` is 0.95 or more.
-  - The fit eases in and out with the resting zoom (`rest_blend` in `inspect gen5`), and the idle drift moves around
-    it. The intro and send-out shots and the move close-up keep the battle.gif framing. Doubles keep their fixed pose.
+Owner decision 2026-12-06 (`gen5_layout_a.md`, `include/battle/battle_gen5_layout.h`): battle.gif's
+4:3 composition is reproduced pixel for pixel in SCENE, the left 256 px of the 342-px canvas.
+
+- **Lens shift** (`SIM_Battle3DFrame.camShiftX`, `BattleGen5Cam_LayoutShiftX`): the renderer adds the
+  shift to every projected NDC x (`proj[8]`). The GIF's frustum (FOV 26 degrees vertical, 4:3) lands
+  at x [0, 256) and the wide part extends the arena to the right, under the command panel. Every shot
+  carries it, so nothing jumps between the intro, the swoop, the move camera and the resting views.
+  The game's projector (`ProjectorSetup`: the effect remap, the OAM copy maps, the legacy offsets) and
+  the trainer overlay's DS-pixel placement carry the same shift.
+- **Messages at home**: CAMERA_DEFAULT (GIF 458-469 and 560), the settle swoop's end.
+- **Command menu**: the camera eases in 7 frames (`COMMAND_CAM_IN_DUR`) to pokebw2's
+  `command_zoom_single` pose: eye (5.7, 5.2, 17.3), target (-1.0, 1.1, 0.0) (GIF 470-520). It eases
+  back to CAMERA_DEFAULT 0.2 s after the menu closes. The GIF holds the pose still (its arena does not
+  move between frames 473 and 529), so the idle drift is a gentle sway (`IdleSway`): about 1 DS px at
+  the foe and 2 at the player's back sprite, eased in once the pose is reached. The capture ball
+  (`BattleGen5Cam_HoldDefaultRest`) keeps CAMERA_DEFAULT until the next menu.
+- **Sprite scales**: BW2's `DEFAULT_SCALE_SINGLE`. The foe is drawn at 1.109 DS px per sprite pixel and
+  the player's back sprite at 2.02 at CAMERA_DEFAULT. Our billboards are perspective, but BW2 draws
+  them flat, so the command pose scales them by the view-depth ratio (`COMMAND_*_SCALE_MUL`) to keep
+  the same screen size. The wide send-out shot keeps its multipliers (`WIDE_*_SCALE_MUL`, measured on
+  GIF 441).
+- **No resting zoom and no per-matchup framing.** The old adaptive framing (`StepRestFraming`,
+  `RestSolve`, `GEN5_REST_ZOOM`) is gone. `inspect gen5` still reports `rest_blend` (1 once the
+  camera has settled into a resting view), `rest_zoom` 1, `command_pose` and `sway`.
+- **Measured** (`parity_gen5.py capture-spec` + `sheets --scene`, Chimchar vs Starly): the pad rims
+  match GIF 481 and 466 to 1 px, and the wide shot (GIF 441) to 1 px. The foe matches to 1.5 px. The
+  player's back sprite sits 2-9 px left of the GIF's at the home poses. The offset follows its idle
+  animation, and it is 0 in the wide shot. `gen5_layout_a.md` has the rects for the HUD.
+- **Suite rules**: the strip crops the player's back sprite from below, as in the GIF; only the top
+  25% of the sprite (its head) must stay clear of it. While messages print, battle.gif shows only
+  the top 30% of Chimchar (`strip_covers_player_head`). The player may
+  leave through the bottom and the left edge.
 
 ## Move camera and legacy move effects (singles)
 
 - **Camera** (`BattleGen5Cam_NotifyAttack`): the player's physical or special move on the foe cuts to the target
   close-up (G18) when all of its effect plays on the target (Scratch, Tackle, punches, Thunderbolt, Psychic...).
-  These stay at the resting view with the resting zoom (owner request 2026-11-30):
+  These stay at the resting view (owner request 2026-11-30):
   - status moves, and moves centred on the user or the field (range all-adjacent, user, user side, field,
     opponent side);
   - the player's moves whose strike puts an effect on the attacker or the field: an emitter on the attacker or
@@ -91,8 +102,8 @@ python3 tools/dazzling/test/parity_gen5/parity_gen5.py sheets --ref <battle.gif>
     `static_checks.py` (`gen5_move_cam`) flags a stale table;
   - the charge turn of a two-turn move (Solar Beam, Skull Bash, Sky Attack, Razor Wind, Fly, Dig, Dive, Bounce,
     Shadow Force, Focus Punch, Bide, Future Sight: an even effect chance).
-  Secondary animations (stat changes, status conditions) also play at home. The foe's damaging moves stay home at
-  zoom 1, as in the GIF.
+  Secondary animations (stat changes, status conditions) also play at home. The foe's damaging moves stay home,
+  as in the GIF.
 - **Particles** (`UpdateLegacyRemap`, applied by the particle projection hook in `battle_stage_camera.c`): a 2x3
   map from legacy DS clip space to this frame's projection, with no stretch.
   - Close-up: a uniform scale about the target, at its billboard scale.

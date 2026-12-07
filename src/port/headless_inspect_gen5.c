@@ -607,12 +607,12 @@ size_t HeadlessInspectGen5_Write(char *buf, size_t cap)
         Bool((BattleSystem_GetBattleType(battleSys) & BATTLE_TYPE_DOUBLES) != 0), (unsigned)BattleSystem_GetBattleType(battleSys));
 
     Put(&out, "\"cam\":{\"phase\":\"%s\",\"phase_t\":%.2f,\"t\":%.2f,\"at_home\":%s,\"away\":%s,\"homing\":%s,\"moving\":%s,"
-              "\"menu_open\":%s,\"reveal\":%s,\"rest_zoom\":%.3f,\"rest_blend\":%.3f,\"rest_fit\":[%.3f,%.2f,%.2f,%.1f,%.2f],\"close_up\":%s,\"attacker\":%d,\"defender\":%d,\"faint\":%d,"
+              "\"menu_open\":%s,\"reveal\":%s,\"rest_zoom\":%.3f,\"rest_blend\":%.3f,\"rest_fit\":[%.3f,%.2f,%.2f,%.1f,%.2f],\"command_pose\":%s,\"sway\":%.2f,\"close_up\":%s,\"attacker\":%d,\"defender\":%d,\"faint\":%d,"
               "\"fov\":%.2f,\"eye\":[%.2f,%.2f,%.2f],\"tgt\":[%.2f,%.2f,%.2f]",
         PhaseName(cam.phase), cam.phaseTime, cam.totalTime,
         Bool(cam.initialized && cam.phase == 0 && !cam.awayFromHome && !cam.homing), Bool(cam.awayFromHome), Bool(cam.homing),
         Bool(cam.moving), Bool(cam.menuOpen), Bool(cam.revealActive), cam.restZoom, cam.restBlend, cam.restFit[0],
-        cam.restFit[1], cam.restFit[2], cam.restFit[3], cam.restFitCost, Bool(cam.moveCamOnTarget), cam.moveAttacker,
+        cam.restFit[1], cam.restFit[2], cam.restFit[3], cam.restFitCost, Bool(cam.commandPose), cam.swayWeight, Bool(cam.moveCamOnTarget), cam.moveAttacker,
         cam.moveDefender, cam.faintSlot, cam.fov, cam.eye[0], cam.eye[1], cam.eye[2], cam.tgt[0], cam.tgt[1], cam.tgt[2]);
     if (cam.remapValid) {
         Put(&out, ",\"remap\":[%.4f,%.4f,%.4f,%.4f]", cam.remap[0], cam.remap[1], cam.remap[2], cam.remap[3]);

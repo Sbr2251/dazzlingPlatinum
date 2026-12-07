@@ -2352,10 +2352,10 @@ index 4c50209..fea3d68 100644
  
 diff --git a/include/simulator/sim_battle3d.h b/include/simulator/sim_battle3d.h
 new file mode 100644
-index 0000000..5102d87
+index 0000000..8c69d8e
 --- /dev/null
 +++ b/include/simulator/sim_battle3d.h
-@@ -0,0 +1,220 @@
+@@ -0,0 +1,223 @@
 +#ifndef SIM_BATTLE3D_H
 +#define SIM_BATTLE3D_H
 +
@@ -2486,6 +2486,9 @@ index 0000000..5102d87
 +    float screenWhite;   // 0..1 full-scene fade toward white (scene reveal)
 +    float stageHide;     // 0..1 fades the Gen 5 arena and ground shadows out, the battlers and
 +                         // actors stay (a legacy 2D move background shows behind them)
++    float camShiftX;     // off-centre (lens-shift) projection: added to every projected NDC x.
++                         // 0 = centred. Gen 5 layout A puts battle.gif's 4:3 frame in the left
++                         // 256 px of the 342-px wide canvas with it (the wide part extends right)
 +} SIM_Battle3DFrame;
 +
 +// --- Compact binary 3D biome format (.b3d v1, little-endian, legacy fallback) ---
@@ -18038,10 +18041,10 @@ index 0000000..d9049a8
 +} // namespace SIM::Render
 diff --git a/libraries/sim/src/render_gpu/fx_battle_gen5.cpp b/libraries/sim/src/render_gpu/fx_battle_gen5.cpp
 new file mode 100644
-index 0000000..fd8ba08
+index 0000000..8ec645b
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/fx_battle_gen5.cpp
-@@ -0,0 +1,1035 @@
+@@ -0,0 +1,1039 @@
 +#include "fx_battle_gen5.hpp"
 +#include "fx_battle_gen5_burst.hpp"
 +#include "fx_battle_gen5_debug.hpp"
@@ -18597,6 +18600,9 @@ index 0000000..fd8ba08
 +  Gen5ApplyCamRoll(view, f.camRollDeg);
 +  // Exact pokebw2 near=1.0, far=512.0 mapped into [0.960, 0.992] for Scene3D compositing!
 +  Mat4PerspectiveRH_ZO_DepthRemap(fovDeg, aspect, 1.0f, 512.0f, 0.960f, 0.992f, proj);
++  // Lens shift (frame.camShiftX): x_ndc += shift. clip.x gets shift * w, and w = -z_view.
++  const float shiftX = std::clamp(f.camShiftX, -1.0f, 1.0f);
++  proj[8] = -shiftX;
 +  Mat4Mul(proj, view, viewProj);
 +  Gen5DebugBegin(viewProj, viewport.x, viewport.y, viewport.w, viewport.h);
 +
@@ -18995,7 +19001,8 @@ index 0000000..fd8ba08
 +    const float sc = (a.scale > 0.01f ? a.scale : 1.0f);
 +    // DS pixels -> NDC; x squeezed so a DS pixel stays square on the wide display
 +    const float xk = (4.0f / 3.0f) / std::max(0.5f, aspect);
-+    auto ndcX = [&](float px) { return (px / 128.0f - 1.0f) * xk; };
++    // ... and lens-shifted with the scene (frame.camShiftX), so it stays on the 4:3 picture
++    auto ndcX = [&](float px) { return (px / 128.0f - 1.0f) * xk + shiftX; };
 +    auto ndcY = [&](float py) { return 1.0f - py / 96.0f; };
 +    const float x0 = ndcX(a.worldX - static_cast<float>(g.originX) * sc);
 +    const float x1 = ndcX(a.worldX + static_cast<float>(g.frameW - g.originX) * sc);

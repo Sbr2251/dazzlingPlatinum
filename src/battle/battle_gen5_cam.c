@@ -4,13 +4,13 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
 
 #include "constants/battle.h"
 #include "constants/battle/battle_anim.h"
 #include "constants/battle/moves.h"
 #include "constants/moves.h"
 
+#include "battle/battle_gen5_layout.h"
 #include "battle/battle_gen5_throw.h"
 #include "battle/battle_gen5_throw_data.h"
 #include "battle/battle_gen5_move_cam_table.h"
@@ -55,6 +55,15 @@ static const float kCamDefaultTgt[3] = { 0.00f, 2.60f, 0.00f };
 // Doubles keep the legacy Gen 5 home pose (their pads and scales were tuned for it)
 static const float kCamDoublesPos[3] = { 8.60f, 5.05f, 19.20f };
 static const float kCamDoublesTgt[3] = { 1.35f, 1.85f, -1.50f };
+// pokebw2 command_zoom_single.s: the command-menu camera (battle.gif 470-520), eased in over 7
+// frames as the menu opens, sprites at scale 1. Lower and to the left of CAMERA_DEFAULT: the
+// player's back sprite grows and is cropped by the text strip, the foe sits top right.
+static const float kCamCommandPos[3] = { 5.70f, 5.20f, 17.30f };
+static const float kCamCommandTgt[3] = { -1.00f, 1.10f, 0.00f };
+#define COMMAND_CAM_IN_DUR (7.0f / 60.0f)
+#define COMMAND_CAM_OUT_DUR 0.35f
+// Sway weight time constant once the command pose is reached (s)
+#define IDLE_SWAY_TAU 0.8f
 
 // pokebw2 move_effect_battle_view_effect_vm.c sCameraPositionSingle / TargetSingle: the move
 // camera on a battler. [1] (on the enemy) is the GIF's Scratch close-up on Starly (GIF 663-678).
@@ -79,24 +88,26 @@ static const float kCamPlayerWideTgt[3] = { 6.76f, 4.83f, 17.15f };
 // Sprite scale multipliers while the camera is on the wide shot: BW2 shrinks its ortho sprites
 // less than perspective does for the near mon (Chimchar fills ~0.27 of the screen height at GIF
 // 420) and more for the far one (Starly ~0.09)
-#define WIDE_PLAYER_SCALE_MUL 1.45f
-#define WIDE_ENEMY_SCALE_MUL 0.77f
+#define WIDE_PLAYER_SCALE_MUL 1.332f
+#define WIDE_ENEMY_SCALE_MUL 0.786f
+// ... and on the command pose: pokebw2 draws the battlers FLAT (MultiCellSpriteCameraMode 0), at
+// the same screen scale as at CAMERA_DEFAULT, while our billboards are in perspective. The
+// command pose is a little nearer to both: these undo the growth (the view depth ratios).
+#define COMMAND_PLAYER_SCALE_MUL 0.945f
+#define COMMAND_ENEMY_SCALE_MUL 0.976f
 
 // pokebw2 view_multi_cell_sprite.c DEFAULT_POSITION_SINGLE / DEFAULT_POSITION_TRAINER[1]
 static const float kSinglePlayerPos[3] = { 0.50f, 0.40f, 7.00f };
 static const float kSingleEnemyPos[3] = { 0.30f, 0.40f, -10.00f };
 static const float kTrainerEnemyPos[3] = { 0.00f, 0.40f, -12.00f };
-// Billboard scales giving the GIF's home sizes: the enemy mon at 1.1 DS pixels per sprite pixel
-// (DEFAULT_SCALE_SINGLE[1]), the player's back sprite at 2 (BW2 back sprites are doubled), the
-// opponent trainer at 1.0 (GIF 200: the Youngster's 56-pixel figure is 56 DS pixels tall)
-#define SINGLE_PLAYER_MON_SCALE 1.28f
-// Resting view (command menu, idle drift, messages at home) zooms out 30%: the vertical field of view
-// grows so tan(fov/2) is 1.3x. Intro/send-out shots, the move close-up and move animations keep the
-// battle.gif framing (zoom 1) so their 2D effects stay aligned.
-#define GEN5_REST_ZOOM 1.3f
-#define GEN5_REST_ZOOM_TAU_IN 0.10f  // s, back to 1 when a move starts / the camera leaves home
-#define GEN5_REST_ZOOM_TAU_OUT 0.22f // s, out to GEN5_REST_ZOOM
-#define SINGLE_ENEMY_MON_SCALE 1.74f
+// Billboard scales giving the GIF's home sizes at CAMERA_DEFAULT: the enemy mon at 1.109 DS pixels
+// per sprite pixel (DEFAULT_SCALE_SINGLE[1] 0x11bf), the player's back sprite at 2.02 (BW2 back
+// sprites are doubled, DEFAULT_SCALE_SINGLE[0] 0x1030; battle.gif 458-520 shows 2.0), the opponent
+// trainer at 1.0 (GIF 200: the Youngster's 56-pixel figure is 56 DS pixels tall). The stream
+// canvas texel is one BW2 sprite pixel; the renderer's quad is 4.45 * scale * (1.06 player, 0.94
+// foe) * clamp(spriteScale, 0.75, 1.25) world units for 96 texels.
+#define SINGLE_PLAYER_MON_SCALE 0.972f
+#define SINGLE_ENEMY_MON_SCALE 1.705f
 #define OPP_TRAINER_SCALE 1.19f
 // World units per pixel of the 80-pixel trainer layout (the renderer's 4.9 * scale / 80)
 #define OPP_TRAINER_UNITS_PER_PX (4.9f * OPP_TRAINER_SCALE / 80.0f)
@@ -195,8 +206,8 @@ static const float kPlayerBallP0[3] = { 0.79f, 5.75f, 15.93f };
 static const float kPlayerBallP1[3] = { -0.62f, 7.82f, 11.54f };
 // Height of the visible mon's centre above its feet at the materialize point (world units at
 // the home scale; GIF 294 / 420 the white mon is centred on the open point)
-#define OPP_MON_CENTER_ABOVE_FEET 1.60f
-#define PLAYER_MON_CENTER_ABOVE_FEET 1.40f
+#define OPP_MON_CENTER_ABOVE_FEET 1.57f
+#define PLAYER_MON_CENTER_ABOVE_FEET 1.064f
 // Thrown ball sprite: DS pixels per art pixel (constant screen size; GIF ~9 px balls)
 #define BALL_SCREEN_SCALE 0.75f
 // Burst radius as a fraction of the screen height (the rays reach ~0.4 of it: down to the mat)
@@ -265,50 +276,6 @@ typedef struct Gen5CopyFrame {
     float step;
 } Gen5CopyFrame;
 
-// Adaptive resting framing (StepRestFraming). A resting pose is the home (or idle drift) pose with
-// a zoom, a target shift along the camera's right / up (world units) and a yaw of the eye about
-// the target (degrees), fitted to the battlers' opaque sprite cells and the fixed HUD.
-enum {
-    REST_PRM_ZOOM = 0,
-    REST_PRM_DX,
-    REST_PRM_DY,
-    REST_PRM_YAW,
-    REST_PRM_COUNT
-};
-
-// Opaque-cell shapes kept per battler, one per foot row its idle animation stands it on
-#define REST_MAX_SHAPES 6
-
-typedef struct Gen5RestSprite {
-    BOOL valid;
-    // The renderer's 16 x 12 opaque cells over the sprite canvas while settled, per foot row (the
-    // canvas row on the pad: the frame's opaque bottom): the union of the frames' cells and the
-    // union of their top halves (the suite's top half: the upper half of a frame's occupied rows)
-    unsigned short shapes[REST_MAX_SHAPES][12];
-    unsigned short tops[REST_MAX_SHAPES][12];
-    unsigned short firstTopRows[REST_MAX_SHAPES]; // the rows of the first frame's top half
-    BOOL animated[REST_MAX_SHAPES]; // a frame's top half took other rows (a bob, a squash)
-    int shapeFootRow[REST_MAX_SHAPES];
-    int numShapes;
-    int texW, texH;
-    float spriteScale;
-    int elevPx;
-} Gen5RestSprite;
-
-typedef struct Gen5RestFraming {
-    float blend; // 0 = the shot as posed (intro, move camera), 1 = the fitted resting view
-    float cur[REST_PRM_COUNT]; // eased toward fit
-    float fit[REST_PRM_COUNT]; // the last solve
-    BOOL haveCur;
-    BOOL solved;
-    BOOL needFull; // a battler changed: search the whole box again (else refine the last fit)
-    float waitCells; // s at rest with a battler on screen whose cells have not come yet
-    BOOL holdDefault; // a legacy 2D animation aimed at the default rest pose runs (the capture ball)
-    float fitCost;
-    u32 sig; // inputs of the last solve
-    Gen5RestSprite sprite[2];
-} Gen5RestFraming;
-
 typedef struct Gen5CamState {
     BOOL initialized;
     Gen5Phase phase;
@@ -369,17 +336,14 @@ typedef struct Gen5CamState {
     BOOL menuOpen;
     BOOL menuClosePending;
     float menuCloseTimer;
-    int idleTrack;
-    int idleSeg;
     float idleTimer;
+    float swayTime;
+    float swayWeight; // 0..1, the idle sway eases in at the command pose
 
-    // Resting-view zoom-out (owner choice 2026-11-30): widens the home/idle view so the
-    // top-right healthbox clears the foe. 1 = battle.gif framing. With the adaptive resting
-    // framing (StepRestFraming) it is the zoom applied this frame.
-    float restZoom;
-
-    // Adaptive resting framing (StepRestFraming): the resting view fitted to this matchup
-    Gen5RestFraming rest;
+    // 0..1: how far the camera has settled into a resting view (StepRestBlend)
+    float restBlend;
+    // The capture ball (a legacy 2D sprite aimed at the default pose) is flying: no command pose
+    BOOL holdDefault;
 
     // Move / faint camera: away from home until the ease back home has finished
     BOOL awayFromHome;
@@ -501,6 +465,9 @@ static void PoseMul(const float eye[3], float mul[2])
     if (eye == kCamPlayerWidePos) {
         mul[0] = WIDE_PLAYER_SCALE_MUL;
         mul[1] = WIDE_ENEMY_SCALE_MUL;
+    } else if (eye == kCamCommandPos) {
+        mul[0] = COMMAND_PLAYER_SCALE_MUL;
+        mul[1] = COMMAND_ENEMY_SCALE_MUL;
     } else {
         mul[0] = 1.0f;
         mul[1] = 1.0f;
@@ -582,6 +549,16 @@ void BattleGen5Cam_Reset(void)
         const char *env = getenv("DZ_GEN5_TIMING");
         sG5.timingLog = (env != NULL && env[0] == '1') ? 1 : 0;
     }
+}
+
+// Layout A: the NDC x lens shift that centres battle.gif's 4:3 frame on SCENE
+// (battle_gen5_layout.h) at this display aspect; 0 on a 4:3 display
+float BattleGen5Cam_LayoutShiftX(float aspect)
+{
+    if (aspect < 1.34f) {
+        return 0.0f;
+    }
+    return 2.0f * ((float)GEN5_LAYOUT_SCENE_X + 0.5f * (float)GEN5_LAYOUT_SCENE_W) / (float)GEN5_LAYOUT_CANVAS_W - 1.0f;
 }
 
 static BOOL CamIsHome(void)
@@ -814,7 +791,7 @@ void BattleGen5Cam_NotifyFaint(int battler)
 void BattleGen5Cam_NotifyMenu(BOOL open)
 {
     if (open) {
-        sG5.rest.holdDefault = FALSE;
+        sG5.holdDefault = FALSE;
         sG5.menuOpen = TRUE;
         sG5.menuClosePending = FALSE;
         sG5.menuCloseTimer = 0.0f;
@@ -826,40 +803,39 @@ void BattleGen5Cam_NotifyMenu(BOOL open)
 }
 
 // The capture ball (BattleScript_CatchMonTask) flies to the foe's legacy 2D position, which the
-// default resting pose lines up with: the adaptive framing eases back to it until the next command
+// default pose lines up with: the camera stays there (no command pose) until the next command
 // menu (the mon broke free) or the end of the battle
 void BattleGen5Cam_HoldDefaultRest(void)
 {
-    if (sG5.initialized) {
-        sG5.rest.holdDefault = TRUE;
+    if (!sG5.initialized) {
+        return;
+    }
+    sG5.holdDefault = TRUE;
+    if (!sG5.isDoubles && sG5.phase == GEN5_PHASE_IDLE && !CamIsHome()) {
+        CamMoveToEase(HomePos(), HomeTgt(), 0.20f, GEN5_EASE_SMOOTH);
     }
 }
 
-// pokebw2 idle_camera_1..6.s sweeping battle poses (only while the menu is open)
+static BOOL CamIsAt(const float eye[3], const float tgt[3])
+{
+    int k;
+    for (k = 0; k < 3; ++k) {
+        if (fabsf(sG5.eye[k] - eye[k]) > 0.01f || fabsf(sG5.tgt[k] - tgt[k]) > 0.01f) {
+            return FALSE;
+        }
+    }
+    return TRUE;
+}
+
+// The command menu (battle.gif 470-520, pokebw2 command_zoom_single.s): the camera eases to the
+// command pose in 7 frames as the menu opens and holds it. The GIF holds it perfectly still (its
+// arena does not move between 473 and 529), so the idle "drift" is only a very gentle sway of a
+// pixel or so (sG5.swayWeight / IdleSway), not pokebw2's sweeping idle_camera_N tracks. When an
+// action is picked the camera eases back to CAMERA_DEFAULT for the messages (G17, GIF 560).
 static void StepIdleCameraDrift(void)
 {
-    // Track 0 (idle_camera_1): high right -> low behind the player mon -> default
-    // Track 1 (idle_camera_2): right pan -> wide left sweep -> default
-    // Track 2 (idle_camera_3): low left behind player -> sweeping right -> default
-    // Track 3 (idle_camera_4): high panoramic -> low forward push -> default
-    static const float kIdleEyes[4][3][3] = {
-        { { 10.20f, 5.55f, 18.60f }, { 6.90f, 4.75f, 20.20f }, { 8.60f, 5.05f, 19.20f } },
-        { { 9.80f, 5.35f, 18.40f }, { 7.10f, 4.65f, 19.80f }, { 8.60f, 5.05f, 19.20f } },
-        { { 7.20f, 4.65f, 19.60f }, { 10.00f, 5.10f, 18.50f }, { 8.60f, 5.05f, 19.20f } },
-        { { 9.10f, 5.85f, 18.80f }, { 8.20f, 4.60f, 19.70f }, { 8.60f, 5.05f, 19.20f } },
-    };
-    static const float kIdleTgts[4][3][3] = {
-        { { 2.20f, 1.95f, -1.50f }, { 0.85f, 1.70f, -0.80f }, { 1.35f, 1.85f, -1.50f } },
-        { { 2.10f, 1.90f, -1.50f }, { 0.75f, 1.65f, -1.50f }, { 1.35f, 1.85f, -1.50f } },
-        { { 0.80f, 1.65f, -1.50f }, { 2.10f, 1.75f, -1.50f }, { 1.35f, 1.85f, -1.50f } },
-        { { 1.60f, 2.15f, -1.50f }, { 1.25f, 1.70f, -1.10f }, { 1.35f, 1.85f, -1.50f } },
-    };
-    static const float kIdleDurs[4][3] = {
-        { 1.80f, 6.50f, 1.20f },
-        { 1.40f, 6.20f, 1.20f },
-        { 1.80f, 5.80f, 1.20f },
-        { 1.50f, 3.60f, 1.20f },
-    };
+    const float *cmdPos = sG5.isDoubles ? kCamDoublesPos : kCamCommandPos;
+    const float *cmdTgt = sG5.isDoubles ? kCamDoublesTgt : kCamCommandTgt;
 
     if (sG5.menuClosePending) {
         sG5.menuCloseTimer += sG5.dt;
@@ -867,40 +843,36 @@ static void StepIdleCameraDrift(void)
             sG5.menuClosePending = FALSE;
             sG5.menuOpen = FALSE;
             sG5.idleTimer = 0.0f;
-            sG5.idleSeg = 0;
-            // G17: an action was picked, ease home from wherever the drift was
-            CamMoveToEase(HomePos(), HomeTgt(), 0.35f, GEN5_EASE_SMOOTH);
+            if (!CamIsHome() || sG5.moving) {
+                CamMoveToEase(HomePos(), HomeTgt(), COMMAND_CAM_OUT_DUR, GEN5_EASE_SMOOTH);
+            }
         }
     }
 
-    if (!sG5.menuOpen) {
+    if (!sG5.menuOpen || sG5.holdDefault) {
         return;
     }
 
     sG5.idleTimer += sG5.dt;
-    if (!sG5.moving && sG5.idleTimer >= 0.85f) {
-        int tr = sG5.idleTrack & 3;
-        int sg = sG5.idleSeg % 3;
-        // The tables are around the legacy home pose; singles shift them onto the BW2 home
-        float eye[3], tgt[3];
-        int k;
-        for (k = 0; k < 3; ++k) {
-            eye[k] = kIdleEyes[tr][sg][k] + (HomePos()[k] - kCamDoublesPos[k]);
-            tgt[k] = kIdleTgts[tr][sg][k] + (HomeTgt()[k] - kCamDoublesTgt[k]);
-        }
-        if (sg == 2) {
-            // the last segment of each track lands exactly home
-            Vec3Copy(eye, HomePos());
-            Vec3Copy(tgt, HomeTgt());
-        }
-        CamMoveToEase(eye, tgt, kIdleDurs[tr][sg], GEN5_EASE_SMOOTH);
-        sG5.idleTimer = 0.0f;
-        sG5.idleSeg++;
-        if (sG5.idleSeg >= 3) {
-            sG5.idleSeg = 0;
-            sG5.idleTrack = (sG5.idleTrack + 1) & 3;
-        }
+    if (!CamIsAt(cmdPos, cmdTgt) && !(sG5.moving && sG5.toEye[0] == cmdPos[0] && sG5.toTgt[1] == cmdTgt[1])) {
+        CamMoveToEase(cmdPos, cmdTgt, COMMAND_CAM_IN_DUR, GEN5_EASE_SMOOTH);
     }
+}
+
+// The sway's offsets of the eye and the target (world units), weighted in once the camera sits
+// at the command pose: two slow incommensurate sines, about a DS pixel at the foe and two at the
+// player's back sprite
+static void IdleSway(float eyeOff[3], float tgtOff[3])
+{
+    float t = sG5.swayTime;
+    float w = sG5.swayWeight;
+
+    eyeOff[0] = w * 0.10f * sinf(t * (2.0f * PI_F / 9.0f));
+    eyeOff[1] = w * 0.05f * sinf(t * (2.0f * PI_F / 6.5f) + 1.3f);
+    eyeOff[2] = 0.0f;
+    tgtOff[0] = w * 0.04f * sinf(t * (2.0f * PI_F / 7.7f) + 0.6f);
+    tgtOff[1] = w * 0.02f * sinf(t * (2.0f * PI_F / 5.3f) + 2.1f);
+    tgtOff[2] = 0.0f;
 }
 
 // ---- Send-out timeline ----
@@ -1428,10 +1400,11 @@ typedef struct Gen5Projector {
     float fwd[3];
     float bbUp[3]; // the renderer's cylindrical billboard up
     float fx, fy; // NDC per unit of view-space x / y at depth 1
+    float shiftX; // the lens shift added to NDC x (SIM_Battle3DFrame.camShiftX)
 } Gen5Projector;
 
 // fx_battle_gen5.cpp Mat4LookAtRH + Mat4PerspectiveRH_ZO_DepthRemap (no roll)
-static void ProjectorSetup(Gen5Projector *p, const float eye[3], const float tgt[3], float fovDeg, float aspect)
+static void ProjectorSetup(Gen5Projector *p, const float eye[3], const float tgt[3], float fovDeg, float aspect, float shiftX)
 {
     float f[3] = { tgt[0] - eye[0], tgt[1] - eye[1], tgt[2] - eye[2] };
     float fl = sqrtf(f[0] * f[0] + f[1] * f[1] + f[2] * f[2]);
@@ -1479,6 +1452,7 @@ static void ProjectorSetup(Gen5Projector *p, const float eye[3], const float tgt
     t = tanf(fovDeg * 0.5f * (PI_F / 180.0f));
     p->fy = 1.0f / t;
     p->fx = p->fy / (aspect > 0.25f ? aspect : 0.25f);
+    p->shiftX = shiftX;
 }
 
 static BOOL ProjectorPoint(const Gen5Projector *p, const float w[3], float *nx, float *ny, float *depth)
@@ -1491,7 +1465,7 @@ static BOOL ProjectorPoint(const Gen5Projector *p, const float w[3], float *nx, 
     if (vz < 1.0f) { // the near plane
         return FALSE;
     }
-    *nx = vx * p->fx / vz;
+    *nx = vx * p->fx / vz + p->shiftX;
     *ny = vy * p->fy / vz;
     *depth = vz;
     return TRUE;
@@ -1671,7 +1645,7 @@ static void UpdateLegacyRemap(const SIM_Battle3DFrame *frame)
         return;
     }
 
-    ProjectorSetup(&now, frame->camEye, frame->camTarget, frame->camFovDeg, frame->camAspect);
+    ProjectorSetup(&now, frame->camEye, frame->camTarget, frame->camFovDeg, frame->camAspect, frame->camShiftX);
     {
         int i;
         for (i = 0; i < 2; ++i) {
@@ -1761,7 +1735,7 @@ static void ApplyLegacyOffsets(SIM_Battle3DFrame *frame)
         return;
     }
 
-    ProjectorSetup(&now, frame->camEye, frame->camTarget, frame->camFovDeg, frame->camAspect);
+    ProjectorSetup(&now, frame->camEye, frame->camTarget, frame->camFovDeg, frame->camAspect, frame->camShiftX);
 
     for (i = 0; i < 2; ++i) {
         SIM_Battle3DBattler *b = &frame->battlers[i];
@@ -1849,660 +1823,24 @@ BOOL BattleGen5Cam_GetLegacyRemap(float out[6])
     return TRUE;
 }
 
-// ---- Adaptive resting framing ----
+// ---- Resting view (layout A) ----
 //
-// The resting view (command menu, messages at home, the idle drift) is fitted to each matchup
-// once the battlers have settled (after the intro, a switch, a form change): a small search over
-// the zoom, a target shift along the camera's right / up and a yaw of the eye about the target
-// finds the pose closest to the default rest (CAMERA_DEFAULT at GEN5_REST_ZOOM) where
-//   - the foe is clear of every HUD element (the healthboxes, the HD buttons / party strip or the
-//     pixel command menu, and the text strip),
-//   - the top half of the player's back sprite is clear of them too,
-//   - neither sprite crosses the side edges (the player may leave through the bottom).
-// When nothing satisfies all of it (huge foes) the least covered pose wins, the foe's upper rows
-// weighted most. The sprites are the renderer's opaque cells (SIM_Battle3D_GetGen5Debug: 16 x 12
-// over the sprite canvas) placed with the renderer's own billboard and projection, as the test
-// suite measures them (src/port/headless_inspect_gen5.c). The fit eases in with the resting zoom
-// and rides on top of the idle drift; the intro / send-out shots and the move close-up keep the
-// battle.gif framing (blend 0).
+// battle.gif / Black 2 framing, reproduced pixel for pixel in SCENE (battle_gen5_layout.h): no
+// resting zoom and no per-matchup framing. Messages at home use CAMERA_DEFAULT (GIF 458-469,
+// 560); the command menu eases to pokebw2's command_zoom_single pose (GIF 470-520) with a very
+// gentle sway (StepIdleCameraDrift). The blend only reports how far the camera has settled at
+// rest (inspect gen5 rest_blend): 1 at the resting views, 0 in the intro, move and faint shots.
+#define GEN5_REST_TAU_IN 0.10f // s, out of the resting view (a move starts, the camera leaves home)
+#define GEN5_REST_TAU_OUT 0.22f // s, into it
 
-#define REST_CANVAS_H 192.0f
-#define REST_WIDE_W 342.0f
-// Clearance kept around the HUD (canvas pixels): the healthboxes bob a pixel, the sprite cells
-// are coarse, and the idle drift moves the view a little
-#define REST_HUD_MARGIN 2.0f
-#define REST_CELLS_WAIT 0.25f // s, the longest a fit waits for a battler's first drawn cells
-#define REST_FIT_TAU 0.15f // s, the ease from one fit to the next (a new animation frame, a switch at rest)
-
-// The search box around the default rest
-#define REST_ZOOM_MIN 1.15f
-#define REST_ZOOM_MAX 1.80f
-#define REST_SHIFT_MAX 3.0f // world units at the target (~17 canvas px each at the default zoom)
-#define REST_YAW_MAX 10.0f // degrees
-
-typedef struct Gen5HudRect {
-    float x, y, w, h;
-    int rightAnchored; // x is measured on the 342-wide canvas from its right edge
-} Gen5HudRect;
-
-// The HUD at the command menu, in the 342 x 192 wide canvas (inspect gen5 rects; the healthboxes
-// as their opaque parts). Platinum healthboxes: the player's top-right (it bobs 20-22), the
-// foe's top-left; the BW2 text strip rows 18-23.
-static const Gen5HudRect kRestHudCommon[] = {
-    { 231.0f, 20.0f, 111.0f, 44.0f, 1 }, // healthbox 0 (player), body
-    { 214.0f, 34.0f, 17.0f, 16.0f, 1 }, // healthbox 0, the pointer on its left
-    { 0.0f, 18.0f, 117.0f, 33.0f, 0 }, // healthbox 1 (foe), body
-    { 117.0f, 30.0f, 6.0f, 16.0f, 0 }, // healthbox 1, the pointer on its right
-    { 123.0f, 38.0f, 5.0f, 8.0f, 0 },
-};
-#define REST_HUD_STRIP_Y 144.0f
-// HD HUD (fx_hudhd): the party strip over the command buttons
-static const Gen5HudRect kRestHudHD[] = {
-    { 244.0f, 68.0f, 92.0f, 12.0f, 1 },
-    { 248.0f, 74.0f, 86.0f, 112.0f, 1 },
-};
-// Pixel HUD: the command menu window
-static const Gen5HudRect kRestHudPixel[] = {
-    { 248.0f, 88.0f, 94.0f, 104.0f, 1 },
-};
-
-#define REST_MAX_HUD 8
-
-typedef struct Gen5RestGrid {
-    unsigned short occ[12];
-    unsigned char runs[12][8][2]; // the occupied columns of each row as runs [first, last + 1)
-    int numRuns[12];
-    int rows[12], numRows;
-} Gen5RestGrid;
-
-typedef struct Gen5RestShape {
-    float baseY; // the billboard's bottom edge (world y) for this foot row
-    Gen5RestGrid all; // every frame's cells
-    Gen5RestGrid top; // every frame's top half
-} Gen5RestShape;
-
-typedef struct Gen5RestScene {
-    float canvasW;
-    float aspect;
-    int numHud;
-    float hud[REST_MAX_HUD][4]; // x0, y0, x1, y1 grown by the margin
-    float stripY;
-    // Per battler (0 player, 1 foe): billboard base and size at the resting scale
-    BOOL have[2];
-    float base[2][3];
-    float quadW[2], quadH[2];
-    int numShapes[2];
-    Gen5RestShape shape[2][REST_MAX_SHAPES];
-} Gen5RestScene;
-
-static float RestDefault(int k)
+static void StepRestBlend(BOOL rest)
 {
-    return k == REST_PRM_ZOOM ? GEN5_REST_ZOOM : 0.0f;
-}
-
-static int PopCount16(unsigned v)
-{
-    int n = 0;
-    while (v) {
-        v &= v - 1;
-        n++;
-    }
-    return n;
-}
-
-// The camera of a resting pose: the base pose's eye yawed about its target, the target shifted
-// along the yawed camera's right / up, and the zoom; each part scaled by blend
-static void RestPose(const float baseEye[3], const float baseTgt[3], const float prm[REST_PRM_COUNT], float blend,
-    float eye[3], float tgt[3], float *zoom)
-{
-    float a = prm[REST_PRM_YAW] * blend * (PI_F / 180.0f);
-    float ox = baseEye[0] - baseTgt[0], oz = baseEye[2] - baseTgt[2];
-    float ca = cosf(a), sa = sinf(a);
-    Gen5Projector p;
-    int k;
-
-    eye[0] = baseTgt[0] + ox * ca + oz * sa;
-    eye[1] = baseEye[1];
-    eye[2] = baseTgt[2] - ox * sa + oz * ca;
-    ProjectorSetup(&p, eye, baseTgt, 26.0f, 1.0f);
-    for (k = 0; k < 3; ++k) {
-        tgt[k] = baseTgt[k] + (p.right[k] * prm[REST_PRM_DX] + p.up[k] * prm[REST_PRM_DY]) * blend;
-    }
-    *zoom = 1.0f + (prm[REST_PRM_ZOOM] - 1.0f) * blend;
-}
-
-static float FovForZoom(float fovDeg, float zoom)
-{
-    float halfRad = fovDeg * 0.5f * (PI_F / 180.0f);
-    return 2.0f * atanf(tanf(halfRad) * zoom) * (180.0f / PI_F);
-}
-
-static void RestSceneHud(Gen5RestScene *sc, const Gen5HudRect *r, int n)
-{
-    int i;
-    for (i = 0; i < n && sc->numHud < REST_MAX_HUD; ++i) {
-        float x = r[i].rightAnchored ? r[i].x - (REST_WIDE_W - sc->canvasW) : r[i].x;
-        float *o = sc->hud[sc->numHud++];
-        o[0] = x - REST_HUD_MARGIN;
-        o[1] = r[i].y - REST_HUD_MARGIN;
-        o[2] = x + r[i].w + REST_HUD_MARGIN;
-        o[3] = r[i].y + r[i].h + REST_HUD_MARGIN;
-    }
-}
-
-static void RestGridSetup(Gen5RestGrid *g, const unsigned short occ[12])
-{
-    int r;
-
-    memset(g, 0, sizeof(*g));
-    memcpy(g->occ, occ, sizeof(g->occ));
-    for (r = 0; r < 12; ++r) {
-        int c = 0;
-        if (occ[r]) {
-            g->rows[g->numRows++] = r;
-        }
-        while (c < 16 && g->numRuns[r] < 8) {
-            int c0;
-            while (c < 16 && !(occ[r] >> c & 1)) {
-                c++;
-            }
-            if (c >= 16) {
-                break;
-            }
-            c0 = c;
-            while (c < 16 && (occ[r] >> c & 1)) {
-                c++;
-            }
-            g->runs[r][g->numRuns[r]][0] = (unsigned char)c0;
-            g->runs[r][g->numRuns[r]][1] = (unsigned char)c;
-            g->numRuns[r]++;
-        }
-    }
-}
-
-static BOOL RestSceneSetup(Gen5RestScene *sc, const SIM_Battle3DFrame *frame)
-{
-    int i;
-
-    memset(sc, 0, sizeof(*sc));
-    sc->aspect = (frame->camAspect > 0.25f) ? frame->camAspect : 0.25f;
-    sc->canvasW = REST_CANVAS_H * sc->aspect;
-    RestSceneHud(sc, kRestHudCommon, (int)NELEMS(kRestHudCommon));
-    if (BattleHud_IsHdMode()) {
-        RestSceneHud(sc, kRestHudHD, (int)NELEMS(kRestHudHD));
-    } else {
-        RestSceneHud(sc, kRestHudPixel, (int)NELEMS(kRestHudPixel));
-    }
-    sc->stripY = REST_HUD_STRIP_Y - REST_HUD_MARGIN;
-
-    for (i = 0; i < 2; ++i) {
-        const Gen5RestSprite *rs = &sG5.rest.sprite[i];
-        BOOL isPlayer = (i == 0) ? TRUE : FALSE;
-        const float *pad = isPlayer ? kSinglePlayerPos : kSingleEnemyPos;
-        float modelScale = isPlayer ? SINGLE_PLAYER_MON_SCALE : SINGLE_ENEMY_MON_SCALE;
-        float s = rs->spriteScale < 0.75f ? 0.75f : (rs->spriteScale > 1.25f ? 1.25f : rs->spriteScale);
-        int n, footRow;
-
-        if (!rs->valid || rs->texW <= 0 || rs->texH <= 0) {
-            continue;
-        }
-        // fx_battle_gen5.cpp's mon billboard at the resting scale (scaleMul 1)
-        sc->quadH[i] = 4.45f * modelScale * (isPlayer ? 1.06f : 0.94f) * s;
-        sc->quadW[i] = sc->quadH[i] * (float)rs->texW / (float)rs->texH;
-        sc->base[i][0] = pad[0];
-        sc->base[i][1] = pad[1] + ElevationWorld(i, isPlayer, modelScale);
-        sc->base[i][2] = pad[2];
-        for (n = 0; n < rs->numShapes; ++n) {
-            Gen5RestShape *sh = &sc->shape[i][sc->numShapes[i]];
-            footRow = rs->shapeFootRow[n] < 1 ? 1 : (rs->shapeFootRow[n] > rs->texH ? rs->texH : rs->shapeFootRow[n]);
-            sh->baseY = sc->base[i][1] - (1.0f - (float)footRow / (float)rs->texH) * sc->quadH[i];
-            RestGridSetup(&sh->all, rs->shapes[n]);
-            {
-                // An idle animation moves the top half by a cell now and then (a bob, a squash, a wing
-                // beat) and its first such frame may come only at the command menu: for an animated
-                // sprite keep a cell of room above and below
-                unsigned short top[12];
-                int r;
-                for (r = 0; r < 12; ++r) {
-                    top[r] = rs->tops[n][r];
-                    if (rs->animated[n]) {
-                        top[r] |= (r > 0 ? rs->tops[n][r - 1] : 0) | (r < 11 ? rs->tops[n][r + 1] : 0);
-                    }
-                }
-                RestGridSetup(&sh->top, top);
-            }
-            if (sh->all.numRows > 0) {
-                sc->numShapes[i]++;
-            }
-        }
-        if (sc->numShapes[i] == 0) {
-            continue;
-        }
-        sc->have[i] = TRUE;
-    }
-    return (sc->have[0] || sc->have[1]) ? TRUE : FALSE;
-}
-
-// The screen bounding box (canvas pixels) of a battler's billboard quad under a camera
-static BOOL RestQuadRect(const Gen5RestScene *sc, const Gen5Projector *p, int i, float baseY, float out[4])
-{
-    int u, v;
-    out[0] = out[1] = 1e9f;
-    out[2] = out[3] = -1e9f;
-    for (u = 0; u < 2; ++u) {
-        for (v = 0; v < 2; ++v) {
-            float side = ((float)u - 0.5f) * sc->quadW[i];
-            float hgt = (float)(1 - v) * sc->quadH[i];
-            float w[3], nx, ny, depth, x, y;
-            int k;
-            for (k = 0; k < 3; ++k) {
-                w[k] = (k == 1 ? baseY : sc->base[i][k]) + p->right[k] * side + p->bbUp[k] * hgt;
-            }
-            if (!ProjectorPoint(p, w, &nx, &ny, &depth)) {
-                return FALSE;
-            }
-            x = (nx + 1.0f) * 0.5f * sc->canvasW;
-            y = (1.0f - ny) * 0.5f * REST_CANVAS_H;
-            out[0] = x < out[0] ? x : out[0];
-            out[1] = y < out[1] ? y : out[1];
-            out[2] = x > out[2] ? x : out[2];
-            out[3] = y > out[3] ? y : out[3];
-        }
-    }
-    return TRUE;
-}
-
-static float Overlap1D(float a0, float a1, float b0, float b1)
-{
-    float lo = a0 > b0 ? a0 : b0, hi = a1 < b1 ? a1 : b1;
-    return hi > lo ? hi - lo : 0.0f;
-}
-
-// Covered fraction of a grid of a battler's cells by the HUD; rows in the upper third weigh
-// rowWeight
-static float RestCoverage(const Gen5RestScene *sc, const Gen5RestGrid *sh, const float q[4], float rowWeight,
-    BOOL withStrip, float *outStrip, float *outEdge, BOOL bottomFree)
-{
-    float cw = (q[2] - q[0]) / 16.0f, ch = (q[3] - q[1]) / 12.0f;
-    float covered = 0.0f, total = 0.0f, strip = 0.0f, edge = 0.0f;
-    int ri, k, c;
-
-    for (ri = 0; ri < sh->numRows; ++ri) {
-        int r = sh->rows[ri];
-        unsigned bits = sh->occ[r];
-        float y0 = q[1] + (float)r * ch, y1 = y0 + ch;
-        float wgt = (ri * 3 < sh->numRows) ? rowWeight : 1.0f;
-        float rowArea = cw * ch * (float)PopCount16(bits);
-        float rowCover = 0.0f, rowStrip = 0.0f, rowIn = 0.0f;
-        float vy = Overlap1D(y0, y1, 0.0f, bottomFree ? 1e9f : REST_CANVAS_H);
-
-        // A run of cells: its x overlap with a rect is the sum of its cells' overlaps
-        for (c = 0; c < sh->numRuns[r]; ++c) {
-            float x0 = q[0] + (float)sh->runs[r][c][0] * cw;
-            float x1 = q[0] + (float)sh->runs[r][c][1] * cw;
-            for (k = 0; k < sc->numHud; ++k) {
-                const float *h = sc->hud[k];
-                float oy = Overlap1D(y0, y1, h[1], h[3]);
-                if (oy > 0.0f) {
-                    rowCover += Overlap1D(x0, x1, h[0], h[2]) * oy;
-                }
-            }
-            rowIn += Overlap1D(x0, x1, 0.0f, sc->canvasW) * vy;
-        }
-        if (withStrip) {
-            rowStrip = rowArea / ch * Overlap1D(y0, y1, sc->stripY, 1e9f);
-        }
-        covered += wgt * (rowCover + rowStrip);
-        strip += wgt * rowStrip;
-        edge += wgt * (rowArea - rowIn);
-        total += wgt * rowArea;
-    }
-    if (total <= 1e-4f) {
-        *outStrip = 0.0f;
-        *outEdge = 0.0f;
-        return 0.0f;
-    }
-    *outStrip = strip / total;
-    *outEdge = edge / total;
-    return covered / total;
-}
-
-// The cost of a resting pose: HUD coverage of the foe and of the player's top half, the strip on
-// the foe and the sprites out at the sides, all far above the distance from the default rest
-static float RestCost(const Gen5RestScene *sc, const float prm[REST_PRM_COUNT])
-{
-    float eye[3], tgt[3], zoom, q[4], strip, edge, cost = 0.0f;
-    float d[REST_PRM_COUNT];
-    Gen5Projector p;
-    int k, n;
-
-    RestPose(HomePos(), HomeTgt(), prm, 1.0f, eye, tgt, &zoom);
-    ProjectorSetup(&p, eye, tgt, FovForZoom(26.0f, zoom), sc->aspect);
-
-    // Each battler costs its worst foot row (the frames of its idle animation)
-    if (sc->have[1]) {
-        float worst = 0.0f;
-        for (n = 0; n < sc->numShapes[1]; ++n) {
-            const Gen5RestShape *sh = &sc->shape[1][n];
-            float c;
-            if (!RestQuadRect(sc, &p, 1, sh->baseY, q)) {
-                return 1e9f;
-            }
-            c = 100.0f * RestCoverage(sc, &sh->all, q, 2.0f, TRUE, &strip, &edge, FALSE);
-            c += 200.0f * strip + 200.0f * edge;
-            worst = c > worst ? c : worst;
-        }
-        cost += worst;
-    }
-    if (sc->have[0]) {
-        float worst = 0.0f;
-        for (n = 0; n < sc->numShapes[0]; ++n) {
-            const Gen5RestShape *sh = &sc->shape[0][n];
-            float edgeAll, c;
-            if (!RestQuadRect(sc, &p, 0, sh->baseY, q)) {
-                return 1e9f;
-            }
-            c = 100.0f * RestCoverage(sc, &sh->top, q, 1.0f, TRUE, &strip, &edge, TRUE);
-            // the whole back sprite stays inside the sides and the top (the bottom may crop it)
-            (void)RestCoverage(sc, &sh->all, q, 1.0f, FALSE, &strip, &edgeAll, TRUE);
-            c += 200.0f * edgeAll;
-            worst = c > worst ? c : worst;
-        }
-        cost += worst;
-    }
-
-    for (k = 0; k < REST_PRM_COUNT; ++k) {
-        d[k] = prm[k] - RestDefault(k);
-    }
-    cost += 4.0f * d[REST_PRM_ZOOM] * d[REST_PRM_ZOOM] + 0.25f * (d[REST_PRM_DX] * d[REST_PRM_DX] + d[REST_PRM_DY] * d[REST_PRM_DY])
-        + 0.004f * d[REST_PRM_YAW] * d[REST_PRM_YAW];
-    return cost;
-}
-
-static void RestClampPrm(float prm[REST_PRM_COUNT])
-{
-    static const float lo[REST_PRM_COUNT] = { REST_ZOOM_MIN, -REST_SHIFT_MAX, -REST_SHIFT_MAX, -REST_YAW_MAX };
-    static const float hi[REST_PRM_COUNT] = { REST_ZOOM_MAX, REST_SHIFT_MAX, REST_SHIFT_MAX, REST_YAW_MAX };
-    int k;
-    for (k = 0; k < REST_PRM_COUNT; ++k) {
-        prm[k] = prm[k] < lo[k] ? lo[k] : (prm[k] > hi[k] ? hi[k] : prm[k]);
-    }
-}
-
-// A coarse grid over the search box (full; else from the last fit), then a few rounds of local
-// refinement at halving steps
-static void RestSolve(const Gen5RestScene *sc, BOOL full, float out[REST_PRM_COUNT], float *outCost)
-{
-    static const int kSteps[REST_PRM_COUNT] = { 7, 7, 7, 3 };
-    static const float lo[REST_PRM_COUNT] = { REST_ZOOM_MIN, -REST_SHIFT_MAX, -REST_SHIFT_MAX, -REST_YAW_MAX * 0.8f };
-    static const float hi[REST_PRM_COUNT] = { REST_ZOOM_MAX, REST_SHIFT_MAX, REST_SHIFT_MAX, REST_YAW_MAX * 0.8f };
-    float best[REST_PRM_COUNT], bestCost, step[REST_PRM_COUNT];
-    int idx[REST_PRM_COUNT], k, round;
-
-    for (k = 0; k < REST_PRM_COUNT; ++k) {
-        best[k] = RestDefault(k);
-    }
-    bestCost = RestCost(sc, best);
-    if (!full) {
-        // Refine the last fit (out): a new frame of an idle animation rarely moves it far
-        float c = RestCost(sc, out);
-        if (c < bestCost) {
-            bestCost = c;
-            memcpy(best, out, sizeof(best));
-        }
-    }
-
-    for (idx[0] = 0; full && idx[0] < kSteps[0]; ++idx[0]) {
-        for (idx[1] = 0; idx[1] < kSteps[1]; ++idx[1]) {
-            for (idx[2] = 0; idx[2] < kSteps[2]; ++idx[2]) {
-                for (idx[3] = 0; idx[3] < kSteps[3]; ++idx[3]) {
-                    float prm[REST_PRM_COUNT], c;
-                    for (k = 0; k < REST_PRM_COUNT; ++k) {
-                        prm[k] = lo[k] + (hi[k] - lo[k]) * (float)idx[k] / (float)(kSteps[k] - 1);
-                    }
-                    c = RestCost(sc, prm);
-                    if (c < bestCost) {
-                        bestCost = c;
-                        memcpy(best, prm, sizeof(best));
-                    }
-                }
-            }
-        }
-    }
-
-    for (k = 0; k < REST_PRM_COUNT; ++k) {
-        step[k] = (hi[k] - lo[k]) / (float)(kSteps[k] - 1) * 0.5f;
-    }
-    for (round = 0; round < 5; ++round) {
-        float centre[REST_PRM_COUNT];
-        int n;
-        memcpy(centre, best, sizeof(centre));
-        for (n = 0; n < 81; ++n) {
-            float prm[REST_PRM_COUNT], c;
-            int m = n;
-            for (k = 0; k < REST_PRM_COUNT; ++k) {
-                prm[k] = centre[k] + (float)(m % 3 - 1) * step[k];
-                m /= 3;
-            }
-            RestClampPrm(prm);
-            c = RestCost(sc, prm);
-            if (c < bestCost) {
-                bestCost = c;
-                memcpy(best, prm, sizeof(best));
-            }
-        }
-        for (k = 0; k < REST_PRM_COUNT; ++k) {
-            step[k] *= 0.5f;
-        }
-    }
-
-    memcpy(out, best, sizeof(best));
-    *outCost = bestCost;
-}
-
-// Keeps each battler's sprite cells while the view is settled: the union of the renderer's cells
-// (and of their top halves) per foot row since the battler last changed (a send-out, a faint,
-// another sprite size, scale or altitude)
-static void RestTrackSprites(const SIM_Battle3DFrame *frame, BOOL settled)
-{
-    SIM_Battle3DGen5Debug rd;
-    BOOL haveRender;
-    unsigned short top[12], topRows;
-    int i, r, n, rows, half;
-
-    haveRender = SIM_Battle3D_GetGen5Debug(&rd) ? TRUE : FALSE;
-    for (i = 0; i < 2; ++i) {
-        Gen5RestSprite *rs = &sG5.rest.sprite[i];
-        const SIM_Battle3DBattler *b = &frame->battlers[i];
-        const SIM_Battle3DGen5DebugBattler *db = &rd.battlers[i];
-        float spriteScale = sG5.spriteRef[i].valid ? sG5.spriteRef[i].spriteScale : ((i == 0) ? 1.75f : 1.0f);
-        BOOL any = FALSE;
-
-        // A send-out or a faint starts a new battler; a hidden one (Fly, Dig) keeps its cells
-        if ((sG5.sendOut[i].active && !sG5.sendOut[i].done) || sG5.faintProgress[i] > 0.0f) {
-            rs->valid = FALSE;
-            continue;
-        }
-        if (!b->visible || b->alpha <= 0.05f) {
-            continue;
-        }
-        if (!settled || !haveRender || !db->drawn || db->texW <= 0 || db->texH <= 0) {
-            continue;
-        }
-        for (r = 0; r < 12; ++r) {
-            any = any || db->occ[r] != 0;
-        }
-        if (!any) {
-            continue;
-        }
-        if (!rs->valid || rs->texW != db->texW || rs->texH != db->texH
-            || fabsf(rs->spriteScale - spriteScale) > 0.01f || rs->elevPx != sG5ElevPx[i]) {
-            memset(rs, 0, sizeof(*rs));
-            rs->valid = TRUE;
-            sG5.rest.needFull = TRUE;
-            rs->texW = db->texW;
-            rs->texH = db->texH;
-            rs->spriteScale = spriteScale;
-            rs->elevPx = sG5ElevPx[i];
-        }
-        // The frame's top half: the upper half of its occupied rows
-        memset(top, 0, sizeof(top));
-        for (r = 0, rows = 0; r < 12; ++r) {
-            rows += db->occ[r] ? 1 : 0;
-        }
-        for (r = 0, half = (rows + 1) / 2, topRows = 0; r < 12 && half > 0; ++r) {
-            if (db->occ[r]) {
-                top[r] = db->occ[r];
-                topRows |= (unsigned short)(1u << r);
-                half--;
-            }
-        }
-        // Its foot row's shape, else a new one, else the nearest foot row's
-        for (n = 0; n < rs->numShapes && rs->shapeFootRow[n] != db->footRow; ++n) {
-        }
-        if (n == rs->numShapes) {
-            if (rs->numShapes < REST_MAX_SHAPES) {
-                rs->firstTopRows[rs->numShapes] = topRows;
-                rs->shapeFootRow[rs->numShapes++] = db->footRow;
-            } else {
-                int k, bestD = 1 << 30;
-                for (k = 0; k < rs->numShapes; ++k) {
-                    int dd = abs(rs->shapeFootRow[k] - db->footRow);
-                    if (dd < bestD) {
-                        bestD = dd;
-                        n = k;
-                    }
-                }
-            }
-        }
-        if (rs->firstTopRows[n] != topRows) {
-            rs->animated[n] = TRUE;
-        }
-        for (r = 0; r < 12; ++r) {
-            rs->shapes[n][r] |= db->occ[r];
-            rs->tops[n][r] |= top[r];
-        }
-    }
-}
-
-static u32 RestSignature(const SIM_Battle3DFrame *frame)
-{
-    u32 h = 2166136261u;
-    int i, r, n;
-#define REST_HASH(v)              \
-    do {                          \
-        h ^= (u32)(v);            \
-        h *= 16777619u;           \
-    } while (0)
-    REST_HASH(BattleHud_IsHdMode());
-    REST_HASH((int)(frame->camAspect * 1000.0f));
-    for (i = 0; i < 2; ++i) {
-        const Gen5RestSprite *rs = &sG5.rest.sprite[i];
-        REST_HASH(rs->valid);
-        if (!rs->valid) {
-            continue;
-        }
-        REST_HASH(rs->numShapes);
-        for (n = 0; n < rs->numShapes; ++n) {
-            REST_HASH(rs->shapeFootRow[n]);
-            REST_HASH(rs->animated[n]);
-            for (r = 0; r < 12; ++r) {
-                REST_HASH(rs->shapes[n][r]);
-                REST_HASH(rs->tops[n][r]);
-            }
-        }
-        REST_HASH(rs->texW);
-        REST_HASH(rs->texH);
-        REST_HASH((int)(rs->spriteScale * 1000.0f));
-        REST_HASH(rs->elevPx);
-    }
-#undef REST_HASH
-    return h;
-}
-
-// Every battler on screen has its cells (a fit for one of them only would frame the other badly)
-static BOOL RestSpritesReady(const SIM_Battle3DFrame *frame)
-{
-    int i;
-    for (i = 0; i < 2; ++i) {
-        const SIM_Battle3DBattler *b = &frame->battlers[i];
-        if (b->visible && b->alpha > 0.05f && !sG5.rest.sprite[i].valid) {
-            return FALSE;
-        }
-    }
-    return TRUE;
-}
-
-// Eases the resting framing in (rest) or out, refits it when the settled sprites change, and
-// applies it to this frame's camera
-static void StepRestFraming(SIM_Battle3DFrame *frame, BOOL rest)
-{
-    Gen5RestFraming *rf = &sG5.rest;
     float goal = rest ? 1.0f : 0.0f;
-    float tau = rest ? GEN5_REST_ZOOM_TAU_OUT : GEN5_REST_ZOOM_TAU_IN;
-    float a = 1.0f - expf(-sG5.dt / tau);
-    float eye[3], tgt[3], zoom;
-    int k;
+    float a = 1.0f - expf(-sG5.dt / (rest ? GEN5_REST_TAU_OUT : GEN5_REST_TAU_IN));
 
-    if (!rf->haveCur) {
-        for (k = 0; k < REST_PRM_COUNT; ++k) {
-            rf->cur[k] = rf->fit[k] = RestDefault(k);
-        }
-        rf->haveCur = TRUE;
-    }
-
-    // The cells are gathered from the landing on (the intro's last shots show the idle animation
-    // too), outside move animations
-    RestTrackSprites(frame, !frame->moveAnimActive && sG5.phase != GEN5_PHASE_FAINT);
-    // A battler the renderer never draws (no sprite) must not hold the fit back for long
-    rf->waitCells = (rest && !RestSpritesReady(frame)) ? rf->waitCells + sG5.dt : 0.0f;
-    if (rest && (RestSpritesReady(frame) || rf->waitCells > REST_CELLS_WAIT)) {
-        u32 sig = RestSignature(frame);
-        if (!rf->solved || sig != rf->sig) {
-            Gen5RestScene sc;
-            rf->sig = sig;
-            if (RestSceneSetup(&sc, frame)) {
-                clock_t c0 = clock();
-                float c = rf->solved && !rf->needFull ? RestCost(&sc, rf->fit) : 1e9f;
-                if (c <= rf->fitCost + 0.01f) {
-                    // a new frame of the idle animation that the fit already clears
-                    rf->fitCost = c;
-                } else {
-                    RestSolve(&sc, !rf->solved || rf->needFull, rf->fit, &rf->fitCost);
-                }
-                rf->needFull = FALSE;
-                rf->solved = TRUE;
-                if (sG5.timingLog) {
-                    fprintf(stderr, "[gen5-timing] vb=%u rest_fit zoom=%.3f dx=%.2f dy=%.2f yaw=%.1f cost=%.3f (%.1f ms)\n",
-                        (unsigned)gSystem.vblankCounter, rf->fit[0], rf->fit[1], rf->fit[2], rf->fit[3], rf->fitCost,
-                        (double)(clock() - c0) * 1000.0 / CLOCKS_PER_SEC);
-                }
-            }
-        }
-    }
-
-    if (rf->blend <= 0.0f) {
-        // Out of the resting view: the next rest eases in straight to the fit
-        memcpy(rf->cur, rf->fit, sizeof(rf->cur));
-    }
-    rf->blend += (goal - rf->blend) * a;
-    if (fabsf(goal - rf->blend) < 0.001f) {
-        rf->blend = goal;
-    }
-    if (rf->blend > 0.0f) {
-        float b = 1.0f - expf(-sG5.dt / REST_FIT_TAU);
-        for (k = 0; k < REST_PRM_COUNT; ++k) {
-            float goalPrm = rf->holdDefault ? RestDefault(k) : rf->fit[k];
-            rf->cur[k] += (goalPrm - rf->cur[k]) * b;
-        }
-    }
-
-    RestPose(frame->camEye, frame->camTarget, rf->cur, rf->blend, eye, tgt, &zoom);
-    Vec3Copy(frame->camEye, eye);
-    Vec3Copy(frame->camTarget, tgt);
-    sG5.restZoom = zoom;
-    if (zoom != 1.0f) {
-        frame->camFovDeg = FovForZoom(sG5.fov, zoom);
+    sG5.restBlend += (goal - sG5.restBlend) * a;
+    if (fabsf(goal - sG5.restBlend) < 0.001f) {
+        sG5.restBlend = goal;
     }
 }
 
@@ -2798,13 +2136,38 @@ void BattleGen5Cam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame,
         else shakeY = osc;
     }
 
-    frame->camEye[0] = sG5.eye[0] + shakeX;
-    frame->camEye[1] = sG5.eye[1] + shakeY;
-    frame->camEye[2] = sG5.eye[2];
-    frame->camTarget[0] = sG5.tgt[0] + shakeX;
-    frame->camTarget[1] = sG5.tgt[1] + shakeY;
-    frame->camTarget[2] = sG5.tgt[2];
+    // The idle sway at the command pose (it eases in once the camera has arrived, and out as the
+    // camera leaves, so the 7-frame ease in and the ease home stay clean)
+    float swayEye[3], swayTgt[3];
+    {
+        BOOL swayOn = (sG5.menuOpen && !sG5.menuClosePending && !sG5.moving && !sG5.isDoubles && !sG5.holdDefault
+                          && sG5.phase == GEN5_PHASE_IDLE && CamIsAt(kCamCommandPos, kCamCommandTgt))
+            ? TRUE
+            : FALSE;
+        float goal = swayOn ? 1.0f : 0.0f;
+        float tau = swayOn ? IDLE_SWAY_TAU : 0.08f;
+        sG5.swayWeight += (goal - sG5.swayWeight) * (1.0f - expf(-sG5.dt / tau));
+        if (sG5.swayWeight < 0.001f) {
+            sG5.swayWeight = 0.0f;
+            sG5.swayTime = 0.0f;
+        } else {
+            sG5.swayTime += sG5.dt;
+        }
+        IdleSway(swayEye, swayTgt);
+    }
+
+    frame->camEye[0] = sG5.eye[0] + shakeX + swayEye[0];
+    frame->camEye[1] = sG5.eye[1] + shakeY + swayEye[1];
+    frame->camEye[2] = sG5.eye[2] + swayEye[2];
+    frame->camTarget[0] = sG5.tgt[0] + shakeX + swayTgt[0];
+    frame->camTarget[1] = sG5.tgt[1] + shakeY + swayTgt[1];
+    frame->camTarget[2] = sG5.tgt[2] + swayTgt[2];
     frame->camFovDeg = sG5.fov;
+    // Layout A (battle_gen5_layout.h): an off-centre projection puts battle.gif's 4:3 frame
+    // (this camera at the vertical FOV, 4:3 wide) in SCENE, x [0, 256) of the wide canvas; the
+    // extra width extends to the right under the command panel. Every shot carries it, so the
+    // intro, the swoop, the move camera and the resting views all compose in SCENE.
+    frame->camShiftX = BattleGen5Cam_LayoutShiftX(frame->camAspect);
 
     {
         BOOL introShot = (sG5.phase == GEN5_PHASE_TRAINER_APPEAR || sG5.phase == GEN5_PHASE_WILD_APPEAR
@@ -2817,7 +2180,7 @@ void BattleGen5Cam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame,
         BOOL restHold = (sG5.phase == GEN5_PHASE_MOVE_ATTACK) ? sG5.moveAtRest
                                                                : (!sG5.awayFromHome && sG5.phase == GEN5_PHASE_IDLE);
         BOOL rest = (!introShot && !sG5.isDoubles && (restHold || (!sG5.awayFromHome && !frame->moveAnimActive))) ? TRUE : FALSE;
-        StepRestFraming(frame, rest);
+        StepRestBlend(rest);
     }
 
     ApplyLegacyOffsets(frame);
@@ -2979,10 +2342,11 @@ void BattleGen5Cam_GetDebug(BattleGen5CamDebug *out)
     out->homing = sG5.homing;
     out->menuOpen = sG5.menuOpen;
     out->moveCamOnTarget = sG5.moveCamOnTarget;
-    out->restZoom = sG5.restZoom;
-    out->restBlend = sG5.rest.blend;
-    memcpy(out->restFit, sG5.rest.fit, sizeof(out->restFit));
-    out->restFitCost = sG5.rest.fitCost;
+    out->restZoom = 1.0f;
+    out->restBlend = sG5.restBlend;
+    out->restFit[0] = 1.0f;
+    out->swayWeight = sG5.swayWeight;
+    out->commandPose = (!sG5.isDoubles && CamIsAt(kCamCommandPos, kCamCommandTgt)) ? TRUE : FALSE;
     Vec3Copy(out->eye, sG5.eye);
     Vec3Copy(out->tgt, sG5.tgt);
     out->fov = sG5.fov;
