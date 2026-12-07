@@ -12,6 +12,15 @@ PLAYER_TOP_HUD_MAX = 0.03  # fraction of the player's top half a HUD element may
 STRIP_ENEMY_MAX = 0.0  # the text strip never covers the enemy
 HEALTHBOX_OVERLAP_MAX = 0.0
 VIEWPORT_TOL = 1.0  # px
+# Layout A (include/battle/battle_gen5_layout.h): battle.gif's 4:3 scene fills x [0, 256), the
+# command panel x [256, 342). The healthboxes, the text strip and the scene-side party trays stay
+# in SCENE; the command / move / target menus, the HD buttons and the player's HD party strip in
+# PANEL.
+SCENE_X, SCENE_W = 0.0, 256.0
+PANEL_X, PANEL_W = 256.0, CANVAS_W - 256.0
+REGION_TOL = 0.5  # px
+SCENE_HUD = ("healthbox", "text_strip", "party_tray", "hd_party1", "hd_card", "hd_dialogue")
+PANEL_HUD = ("command_menu", "hd_button", "hd_move", "hd_party0")
 # Move-effect placement: a battler's rect grows by max(EFFECT_TOL_PX, EFFECT_TOL_FRAC * size)
 EFFECT_TOL_PX = 14.0
 EFFECT_TOL_FRAC = 0.35
@@ -178,13 +187,41 @@ def layout_violations(g, frame, doubles_ok=False):
     return out
 
 
+def region_violations(g, frame, huds):
+    """Layout A: every HUD element inside its region (SCENE or PANEL), singles and doubles."""
+    out = []
+    if not g.get("gen5"):
+        return out
+    for name, r, _ in huds:
+        if name.startswith(SCENE_HUD):
+            lo, hi, rule = SCENE_X, SCENE_X + SCENE_W, "hud_outside_scene"
+        elif name.startswith(PANEL_HUD):
+            lo, hi, rule = PANEL_X, PANEL_X + PANEL_W, "hud_outside_panel"
+        else:
+            continue
+        # off-canvas parts (a box sliding in or out) are not a layout error
+        x0, x1 = max(r[0], 0.0), min(r[0] + r[2], CANVAS_W)
+        if x1 <= x0:
+            continue
+        over = max(0.0, lo - x0) + max(0.0, x1 - hi)
+        if over > REGION_TOL:
+            # A healthbox slides in from / out to the canvas edge across the panel (a switch-in
+            # happens with the camera at rest): its region is a warning; its resting place is
+            # fixed by the layout constants.
+            sev = "warn" if name.startswith("healthbox") else "fail"
+            out.append(Violation(rule, frame, f"{name}/region", over / max(r[2], 1.0),
+                                 f"rect={[round(v, 1) for v in r]} region=[{lo:g}, {hi:g})", g, severity=sev))
+    return out
+
+
 def _layout_violations(g, frame, doubles_ok=False):
     out = []
+    huds = hud_elements(g)
+    out.extend(region_violations(g, frame, huds))
     if g.get("doubles") and not doubles_ok:
         return out
     enemy = battler(g, False)
     player = battler(g, True)
-    huds = hud_elements(g)
     phase = (g.get("cam") or {}).get("phase")
     ctx = f"cam={phase}{' rest' if at_rest(g) else ''}"
     if enemy and enemy.get("visible") and enemy.get("rect"):

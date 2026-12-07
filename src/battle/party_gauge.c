@@ -1,4 +1,5 @@
 #include "battle/party_gauge.h"
+#include "battle/battle_gen5_layout.h"
 #include "battle/battle_hud.h"
 #include "battle/battle_textbox.h"
 #include "port/sim_battle3d.h"
@@ -97,7 +98,11 @@ static const SpriteTemplate sPokeballTemplate = {
 #define ARROW_TASK_PRIORITY    500
 #define POKEBALL_TASK_PRIORITY (ARROW_TASK_PRIORITY + 1)
 
-#define SCREEN_EDGE_RIGHT ((SIM_Battle3D_IsEnabled() || BattleHud_IsWidePixelMode()) ? 342 : 256)
+// Gen 5 layout A (battle_gen5_layout.h): the trays sit in SCENE (the left 256 px) as in
+// battle.gif, so the player's tray ends at the scene's right edge; it still slides in from and
+// out to the canvas's right edge (across the command panel).
+#define SCREEN_EDGE_RIGHT (SIM_Battle3D_IsEnabled() ? GEN5_LAYOUT_SCENE_W : (BattleHud_IsWidePixelMode() ? 342 : 256))
+#define SCREEN_EXIT_RIGHT (SIM_Battle3D_IsEnabled() ? GEN5_LAYOUT_CANVAS_W : 256)
 #define SCREEN_EDGE_LEFT  0
 
 #define ARROW_X_START_OURS   ((SIM_Battle3D_IsEnabled() || BattleHud_IsWidePixelMode()) ? 380 : (256 + 96)) // off-screen right without 9-bit OAM wrap
@@ -730,7 +735,7 @@ static void HidePokeballsStartOfBattleTask(SysTask *task, void *data)
         }
 
         // Need some more documentation on this one
-        if (pokeballs->xStart < -16 * 0x100 || pokeballs->xStart > ((SIM_Battle3D_IsEnabled() ? (SCREEN_EDGE_RIGHT + 16) : (256 + 16)) << 8)) {
+        if (pokeballs->xStart < -16 * 0x100 || pokeballs->xStart > ((SCREEN_EXIT_RIGHT + 16) << 8)) {
             pokeballs->state++;
         }
 

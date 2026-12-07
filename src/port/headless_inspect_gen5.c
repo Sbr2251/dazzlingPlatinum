@@ -360,7 +360,7 @@ static void PutHdRect(Gen5Out *out, const SIM_HudHD_Rect *r)
 
 static void WriteHud(Gen5Out *out, BattleSystem *battleSys, int maxBattlers)
 {
-    int i, fade, fadeMax, rowTop, rowBottom, tx, ty, tw, th, menu;
+    int i, fade, fadeMax, rowTop, rowBottom, tx, ty, tw, th, menu, sx, sy, sw, sh;
     BOOL message, menuRect, win;
     SIM_HudHD_Frame hd;
     unsigned long long hdFrame = 0;
@@ -387,12 +387,21 @@ static void WriteHud(Gen5Out *out, BattleSystem *battleSys, int maxBattlers)
     Put(out, "],");
 
     BattleTextbox_GetStripDebug(&fade, &fadeMax, &message, &menuRect, &rowTop, &rowBottom);
-    Put(out, "\"strip\":{\"gen5\":%s,\"visible\":%s,\"alpha\":%.2f,\"message\":%s,\"opaque\":%s,\"rect\":[0,%d,%d,%d]},",
+    // The strip's drawn body (layout A: SCENE only, y 147..188)
+    BattleTextbox_GetStripRect(&sx, &sy, &sw, &sh);
+    Put(out, "\"strip\":{\"gen5\":%s,\"visible\":%s,\"alpha\":%.2f,\"message\":%s,\"opaque\":%s,\"rect\":[%d,%d,%d,%d]},",
         Bool(BattleTextbox_IsGen5Strip()), Bool(fade > 0), fadeMax > 0 ? (float)fade / fadeMax : 0.0f, Bool(message), Bool(menuRect),
-        rowTop * 8, (int)CANVAS_W, (rowBottom - rowTop + 1) * 8);
+        sx, sy, sw, sh);
 
+    // The pixel menu window is tile-aligned and may run 2 px past the 342 px canvas: clip it
     win = BattleHud_GetWindowDebug(&tx, &ty, &tw, &th, &menu);
-    Put(out, "\"menu\":{\"visible\":%s,\"menu\":%d,\"rect\":[%d,%d,%d,%d]},", Bool(win), menu, tx * 8, ty * 8, tw * 8, th * 8);
+    {
+        int mx = tx * 8, mw = tw * 8;
+        if (mx + mw > (int)CANVAS_W) {
+            mw = (int)CANVAS_W - mx;
+        }
+        Put(out, "\"menu\":{\"visible\":%s,\"menu\":%d,\"rect\":[%d,%d,%d,%d]},", Bool(win), menu, mx, ty * 8, mw, th * 8);
+    }
 
     Put(out, "\"trays\":[");
     for (i = 0; i < PARTY_GAUGE_COUNT; i++) {

@@ -266,7 +266,10 @@ layout rules, `cases.py` cases and per-case checks, `report.py` evidence images 
   covered by any HUD element (healthboxes, text strip, pixel command/move menu, HD buttons / move
   cards / party strips, party trays) by more than 3%; the top half of the player's back sprite by
   more than 3%; healthboxes overlapping; the text strip over the foe at all; sprites out of the
-  view at rest (the player's bottom crop is allowed). Coverage counts covered sprite pixels: the
+  view at rest (the player's bottom crop is allowed); and (layout A, singles and doubles) every HUD
+  element in its region: healthboxes, the text strip, the party trays and the foe's HD party strip
+  inside SCENE (x 0..256), the menus, HD buttons / move cards and the player's HD party strip inside
+  PANEL (x 256..342) (`hud_outside_scene` / `hud_outside_panel`, `include/battle/battle_gen5_layout.h`). Coverage counts covered sprite pixels: the
   renderer's 16x12 opaque-cell grid of each sprite against the HUD element's opaque parts
   (healthboxes: opaque runs per 8x8 tile row read back from OBJ VRAM). A violation at rest (camera home, resting
   zoom, no animation) is a fail; during the intro, a send-out or a camera move it is a

@@ -20867,10 +20867,10 @@ index 0000000..5cd46fe
 +}  // namespace SIM::Render
 diff --git a/libraries/sim/src/render_gpu/fx_hudhd.cpp b/libraries/sim/src/render_gpu/fx_hudhd.cpp
 new file mode 100644
-index 0000000..97c3bc3
+index 0000000..735e350
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/fx_hudhd.cpp
-@@ -0,0 +1,1158 @@
+@@ -0,0 +1,1164 @@
 +#include "fx_hudhd.hpp"
 +#include "fx_hudhd_ext.hpp"
 +
@@ -21916,7 +21916,13 @@ index 0000000..97c3bc3
 +      effCol = C4(255, 175, 175, alpha);
 +    }
 +    if (effStr) {
-+      drawText(effStr, x + 14.5f, y + h - 8.2f, 5.2f, effCol, true);
++      // A narrow card (the Gen 5 command panel's 80 px column) has no room for the
++      // effectiveness beside the PP: it gets its own line under the name.
++      if (w < 120.0f && h >= 25.0f) {
++        drawText(effStr, x + 5.0f, y + 11.2f, 5.2f, effCol, true);
++      } else {
++        drawText(effStr, x + 14.5f, y + h - 8.2f, 5.2f, effCol, true);
++      }
 +    }
 +    if (m.selected) {
 +      db.DrawSelectionBrackets(x, y, w, h, pulse);
@@ -62356,7 +62362,7 @@ index 0000000..4b3f9e5
 +    return 1;
 +}
 diff --git a/libraries/sim/src/sim_main.cpp b/libraries/sim/src/sim_main.cpp
-index 910d7da..80a8263 100644
+index 910d7da..5953505 100644
 --- a/libraries/sim/src/sim_main.cpp
 +++ b/libraries/sim/src/sim_main.cpp
 @@ -1,14 +1,23 @@
@@ -64031,7 +64037,7 @@ index 910d7da..80a8263 100644
      }
  
      viewWidth = windowWidth;
-@@ -1019,10 +1548,126 @@ void *SIM_Render(void *arg) {
+@@ -1019,10 +1548,134 @@ void *SIM_Render(void *arg) {
        viewY = 0;
      }
  
@@ -64082,7 +64088,15 @@ index 910d7da..80a8263 100644
 +          windowHeight > 0 ? (float)sPanelRectPx[1] / (float)windowHeight : 0.0f,
 +          windowWidth > 0 ? (float)(sPanelRectPx[2] - sPanelRectPx[0]) / (float)windowWidth : 0.0f,
 +          windowHeight > 0 ? (float)(sPanelRectPx[3] - sPanelRectPx[1]) / (float)windowHeight : 0.0f);
-+      if (sPanelAnim <= 0.0f) {
++      // The battle HUD's command panel (the Gen 5 layout's right column) owns the right edge
++      // while its menus take main-screen clicks: no open tab over its buttons then.
++      bool hudOwnsEdge = SIM_Layout_GetScene() == SIM_LAYOUT_SCENE_BATTLE && SIM_Layout_MainTouchEnabled();
++      if (sPanelAnim <= 0.0f && hudOwnsEdge) {
++        sTabIconRect[0] = sTabIconRect[1] = sTabIconRect[2] = sTabIconRect[3] = 0;
++        SIM_Layout_SetTabIconRect(0, 0.0f, 0.0f, 0.0f, 0.0f);
++        sCloseIconRect[0] = sCloseIconRect[1] = sCloseIconRect[2] = sCloseIconRect[3] = 0;
++        SIM_Layout_SetCloseIconRect(0, 0.0f, 0.0f, 0.0f, 0.0f);
++      } else if (sPanelAnim <= 0.0f) {
 +        sTabIconRect[0] = viewX + viewWidth - 28;
 +        sTabIconRect[1] = viewY + (int)(0.44f * (float)viewHeight);
 +        sTabIconRect[2] = viewX + viewWidth;
@@ -64160,7 +64174,7 @@ index 910d7da..80a8263 100644
        switch (s_SIM_config.screenLayout) {
        default:
        case SIM_CONFIG_SCREEN_LAYOUT_VERTICAL:
-@@ -1068,24 +1713,81 @@ void *SIM_Render(void *arg) {
+@@ -1068,24 +1721,81 @@ void *SIM_Render(void *arg) {
        }
      }
  
@@ -64254,7 +64268,7 @@ index 910d7da..80a8263 100644
            // A Button
            s_reg_PAD_KEYINPUT = s_reg_PAD_KEYINPUT & 0b1111111111111110;
          } else if (keyRead == s_SIM_config.padSettings.bKey) {
-@@ -1136,15 +1838,15 @@ void *SIM_Render(void *arg) {
+@@ -1136,15 +1846,15 @@ void *SIM_Render(void *arg) {
              s_SIM_config.vsyncInterval = 1; // Every V-Blank
            }
  
@@ -64274,7 +64288,7 @@ index 910d7da..80a8263 100644
          if (keyRead == s_SIM_config.padSettings.aKey) {
            // A Button
            s_reg_PAD_KEYINPUT = s_reg_PAD_KEYINPUT | 0b0000000000000001;
-@@ -1185,16 +1887,16 @@ void *SIM_Render(void *arg) {
+@@ -1185,16 +1895,16 @@ void *SIM_Render(void *arg) {
            s_reg_PAD_KEYINPUT = s_reg_PAD_KEYINPUT | 0b0000000000000100;
          } else if(keyRead == s_SIM_config.padSettings.frameCapKey) {
            sFastForward = false;
@@ -64295,7 +64309,7 @@ index 910d7da..80a8263 100644
          if (Event.jhat.value == SDL_HAT_CENTERED) {
            // send keyUp event for all hats
            HandleJoystickKeyUp(SIM_CONFIG_JOY_HAT_MASK | SDL_HAT_UP);
-@@ -1224,7 +1926,7 @@ void *SIM_Render(void *arg) {
+@@ -1224,7 +1934,7 @@ void *SIM_Render(void *arg) {
            }
          }
        }
@@ -64304,7 +64318,7 @@ index 910d7da..80a8263 100644
          if (Event.jaxis.value > s_SIM_config.padSettings.joyAxisDeadzone ||
              Event.jaxis.value <
                  (s_SIM_config.padSettings.joyAxisDeadzone * -1)) {
-@@ -1245,23 +1947,132 @@ void *SIM_Render(void *arg) {
+@@ -1245,23 +1955,132 @@ void *SIM_Render(void *arg) {
                                SIM_CONFIG_JOY_AXIS_MINUS_MASK);
          }
        }
@@ -64441,7 +64455,7 @@ index 910d7da..80a8263 100644
          y >= s_TouchPanelCoords[1] && y <= s_TouchPanelCoords[3]) {
        s_tpData.x = (u16)map(x, s_TouchPanelCoords[0], s_TouchPanelCoords[2], 0,
                              SIM_NDS_SCREEN_WIDTH);
-@@ -1278,31 +2089,63 @@ void *SIM_Render(void *arg) {
+@@ -1278,31 +2097,63 @@ void *SIM_Render(void *arg) {
      SIM::GUI::Main();
      #endif
  
@@ -64527,7 +64541,7 @@ index 910d7da..80a8263 100644
      // Run HBlank Interrupt
      OS_IRQTable[OS_IE_H_BLANK - 1]();
  
-@@ -1327,23 +2170,51 @@ void *SIM_Render(void *arg) {
+@@ -1327,23 +2178,51 @@ void *SIM_Render(void *arg) {
  #ifdef SDK_TRACY_ENABLE
      TracyCZoneEnd(SimRenderZone);
  #endif
@@ -64590,7 +64604,7 @@ index 910d7da..80a8263 100644
      }
  
      //Calculate full frametime (after swap)
-@@ -1359,45 +2230,40 @@ void *SIM_Render(void *arg) {
+@@ -1359,45 +2238,40 @@ void *SIM_Render(void *arg) {
  #endif
  
      s_numG3CommandsThisFrame = 0;
@@ -64659,7 +64673,7 @@ index 910d7da..80a8263 100644
  u64 SIM_GetRenderFrameTime() {
    return sRenderFrameTime;
  }
-@@ -1407,17 +2273,15 @@ u64 SIM_GetFullFrameTime() {
+@@ -1407,17 +2281,15 @@ u64 SIM_GetFullFrameTime() {
    return sFullFrameTime;
  }
  
@@ -64679,7 +64693,7 @@ index 910d7da..80a8263 100644
  }
  
  const char * SIM_GetLibntrGitHash() {
-@@ -1465,6 +2329,8 @@ int main(int argc, char *argv[]) {
+@@ -1465,6 +2337,8 @@ int main(int argc, char *argv[]) {
    // TODO: This broke the linux AppImage build
    //chdir(SDL_GetBasePath());
  
@@ -64688,7 +64702,7 @@ index 910d7da..80a8263 100644
    // Start up debug system
    SIM_Dbg_Init();
  
-@@ -1477,12 +2343,18 @@ int main(int argc, char *argv[]) {
+@@ -1477,12 +2351,18 @@ int main(int argc, char *argv[]) {
      SIM_Config_SaveConfigFile(&s_SIM_config);
    }
  
@@ -64708,7 +64722,7 @@ index 910d7da..80a8263 100644
    #endif
  
    if (romFile != NULL) {
-@@ -1537,8 +2409,6 @@ int main(int argc, char *argv[]) {
+@@ -1537,8 +2417,6 @@ int main(int argc, char *argv[]) {
    SIM::G3::GetGlobalState().Init();
  
    SIM_RenderInit(NULL);
