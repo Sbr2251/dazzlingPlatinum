@@ -624,19 +624,21 @@ static void HealthBox_BaseXY(u8 type, int *outX, int *outY)
     const SpriteTemplate *template = HealthBox_MainSpriteTemplate(type);
 
     if (SIM_Battle3D_Gen5Enabled()) {
-        // Layout A (battle_gen5_layout.h): the boxes sit at battle.gif's positions inside SCENE
-        // (the left 256 px; the command panel is to its right). Sprite positions are the art's
-        // centre: every box is 128 wide; the foe and doubles boxes are 33 tall (centre 16 below
-        // the top), the singles player box 42 (centre 21 below the top). SCENE is the DS frame,
-        // so the player boxes keep Platinum's x (right-aligned to the edge) and the doubles
-        // boxes keep Platinum's 6 px stagger; the foe box's HP tail meets the left edge.
+        // Layout A (battle_gen5_layout.h): the foe box at the top left (its HP tail meets the
+        // left edge), the player box right-aligned to the canvas edge directly above the
+        // command grid in the bottom-right corner. Sprite positions are the art's centre: every
+        // box is 128 wide; the foe and doubles boxes are 33 tall (centre 16 below the top), the
+        // singles player box 42 (centre 21 below the top). The doubles boxes keep Platinum's
+        // 6 px stagger.
         const int foeCx = GEN5_LAYOUT_FOE_BOX_X + 64;
         const int foeCy = GEN5_LAYOUT_FOE_BOX_Y + 16;
         const int playerCx = GEN5_LAYOUT_PLAYER_BOX_RIGHT + 1 - 64;
         const int playerCy = GEN5_LAYOUT_PLAYER_BOX_Y + 21;
-        // Doubles: two 33 px boxes per side, 34 px apart. The foe pair hangs from the top
-        // (around the singles box's centre line), the player pair stands on the strip.
-        const int playerBottom = GEN5_LAYOUT_PLAYER_BOX_Y + 42; // first row of the gap above the strip
+        // Doubles: the foe pair hangs from the top left, 34 px apart (Platinum's 6 px
+        // stagger). The player pair stands side by side in one row on the band, right-aligned:
+        // the doubles foes reach down to y ~101 at the home pose (x 192..241) and sit at
+        // x 258..303 at the first command pose, so a stacked pair would cover them.
+        const int playerBottom = GEN5_LAYOUT_PLAYER_BOX_Y + 42; // first row of the gap above the band
 
         switch (type) {
         case HEALTHBOX_TYPE_PLAYER_SOLO:
@@ -650,8 +652,8 @@ static void HealthBox_BaseXY(u8 type, int *outX, int *outY)
             *outY = foeCy;
             return;
         case HEALTHBOX_TYPE_PLAYER_SLOT_1:
-            *outX = playerCx - 6;
-            *outY = playerBottom - 33 - 34 + 16;
+            *outX = playerCx - 128;
+            *outY = playerBottom - 33 + 16;
             return;
         case HEALTHBOX_TYPE_PLAYER_SLOT_2:
             *outX = playerCx;
@@ -1210,8 +1212,9 @@ static int HealthBox_ScrollOutDistance(u8 type)
 {
     if (SIM_Battle3D_Gen5Enabled()) {
         switch (type) {
+        case HEALTHBOX_TYPE_PLAYER_SLOT_1: // the left box of the doubles pair
+            return GEN5_LAYOUT_CANVAS_W - (GEN5_LAYOUT_PLAYER_BOX_RIGHT + 1 - 256);
         case HEALTHBOX_TYPE_PLAYER_SOLO:
-        case HEALTHBOX_TYPE_PLAYER_SLOT_1:
         case HEALTHBOX_TYPE_PLAYER_SLOT_2:
         case HEALTHBOX_TYPE_SAFARI_ZONE:
         case HEALTHBOX_TYPE_PAL_PARK:

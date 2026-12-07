@@ -3528,42 +3528,35 @@ static int BattleSystem_Cursor_Menu(BattleSubscreen *btlSubscreen, BOOL cursorHi
         break;
     default: // normal fight menu, with bag, run and pokemon
         if (BattleHud_IsBdspCornerHud()) {
-            // BDSP corner HUD draws a vertical stack (FIGHT, POKEMON, BAG,
-            // RUN from the top), so UP/DOWN step through that visual order
-            // while keeping the DS (x, y) values each button expects
-            // (FIGHT=(0,0), POKEMON=(2,1), BAG=(0,1), RUN=(1,1)).
-            // LEFT/RIGHT do nothing.
-            static const u8 sBdspActionOrderX[4] = { 0, 2, 0, 1 };
-            static const u8 sBdspActionOrderY[4] = { 0, 1, 1, 1 };
-            int cur = 0;
+            // Compact corner HUD (battle_hud.c): a 2x2 grid, FIGHT / BAG on top, POKEMON / RUN
+            // below. The arrows move in the grid; the DS (x, y) values each button expects
+            // are kept: FIGHT (0, 0), BAG (0, 1), RUN (1, 1), POKEMON (2, 1).
+            static const u8 sGridX[4] = { 0, 0, 2, 1 };
+            static const u8 sGridY[4] = { 0, 1, 1, 1 };
+            int cur = 0, next;
 
             for (int i = 0; i < 4; i++) {
-                if (cursor->x == sBdspActionOrderX[i] && cursor->y == sBdspActionOrderY[i]) {
+                if (cursor->x == sGridX[i] && cursor->y == sGridY[i]) {
                     cur = i;
                     break;
                 }
             }
-
-            if (gSystem.pressedKeys & PAD_KEY_UP) {
-                if (cur > 0) {
-                    cur--;
-                    cursor->x = sBdspActionOrderX[cur];
-                    cursor->y = sBdspActionOrderY[cur];
-                    Sound_PlayEffect(SE_CONFIRM_sseq_3);
-                    button = PAD_KEY_UP;
-                }
-            } else if (gSystem.pressedKeys & PAD_KEY_DOWN) {
-                if (cur < 3) {
-                    cur++;
-                    cursor->x = sBdspActionOrderX[cur];
-                    cursor->y = sBdspActionOrderY[cur];
-                    Sound_PlayEffect(SE_CONFIRM_sseq_3);
-                    button = PAD_KEY_DOWN;
-                }
+            next = cur;
+            if (gSystem.pressedKeys & (PAD_KEY_LEFT | PAD_KEY_RIGHT)) {
+                next = cur ^ 1;
+                button = (gSystem.pressedKeys & PAD_KEY_LEFT) ? PAD_KEY_LEFT : PAD_KEY_RIGHT;
+            } else if (gSystem.pressedKeys & (PAD_KEY_UP | PAD_KEY_DOWN)) {
+                next = cur ^ 2;
+                button = (gSystem.pressedKeys & PAD_KEY_UP) ? PAD_KEY_UP : PAD_KEY_DOWN;
             } else if (gSystem.pressedKeys & PAD_BUTTON_A) {
                 button = PAD_BUTTON_A;
             } else if (gSystem.pressedKeys & PAD_BUTTON_B) {
                 button = PAD_BUTTON_B;
+            }
+            if (next != cur) {
+                cursor->x = sGridX[next];
+                cursor->y = sGridY[next];
+                Sound_PlayEffect(SE_CONFIRM_sseq_3);
             }
             break;
         }
@@ -3719,78 +3712,35 @@ static int BattleSystem_Cursor_Moves(BattleSubscreen *btlSubscreen, BOOL cursorH
     }
 
     if (BattleHud_IsBdspCornerHud()) {
-        // BDSP corner HUD stacks the moves vertically (M1..M4, then the
-        // MEGA/CANCEL row), so UP/DOWN walk that visual order while keeping
-        // the DS (x, y) values. LEFT/RIGHT only move along the bottom
-        // MEGA/CANCEL row; empty move slots are skipped.
-        u8 orderX[6];
-        u8 orderY[6];
-        int count = 0;
-        int cur = -1;
+        // Compact corner HUD (battle_hud.c): the four moves are a 2x2 grid; the arrows move in
+        // it and skip empty slots. Back is B (or the BACK hint), Mega Evolution L (or the MEGA
+        // hint): the bottom MEGA / CANCEL row is not on screen, so the cursor leaves it.
+        int cur = (cursor->y < 2) ? (cursor->y * 2 + cursor->x) : 0;
+        int next = cur;
 
-        for (int i = 0; i < 4; i++) {
-            int mv = buttonLayout[i >> 1][i & 1];
-            if (mv < 1 || mv > 4 || moveData->moveIDs[mv - 1] == 0) {
-                continue;
-            }
-            if (cursor->x == (i & 1) && cursor->y == (i >> 1)) {
-                cur = count;
-            }
-            orderX[count] = (u8)(i & 1);
-            orderY[count] = (u8)(i >> 1);
-            count++;
-        }
-        if (moveData->megaEvolutionAvailable) {
-            if (cursor->x == 0 && cursor->y == 2) {
-                cur = count;
-            }
-            orderX[count] = 0;
-            orderY[count] = 2;
-            count++;
-        }
-        if (cursor->x == 1 && cursor->y == 2) {
-            cur = count;
-        }
-        orderX[count] = 1;
-        orderY[count] = 2;
-        count++;
-
-        if (cur < 0) {
+        if (cur < 0 || cur > 3 || moveData->moveIDs[cur] == 0) {
             cur = 0;
+            next = 0;
+            cursor->x = 0;
+            cursor->y = 0;
         }
-
-        if (gSystem.pressedKeys & PAD_KEY_UP) {
-            if (cur > 0) {
-                cur--;
-                cursor->x = orderX[cur];
-                cursor->y = orderY[cur];
-                Sound_PlayEffect(SE_CONFIRM_sseq_3);
-                button = PAD_KEY_UP;
-            }
-        } else if (gSystem.pressedKeys & PAD_KEY_DOWN) {
-            if (cur < count - 1) {
-                cur++;
-                cursor->x = orderX[cur];
-                cursor->y = orderY[cur];
-                Sound_PlayEffect(SE_CONFIRM_sseq_3);
-                button = PAD_KEY_DOWN;
-            }
-        } else if (gSystem.pressedKeys & PAD_KEY_LEFT) {
-            if (cursor->y == 2 && cursor->x == 1 && moveData->megaEvolutionAvailable) {
-                cursor->x = 0;
-                Sound_PlayEffect(SE_CONFIRM_sseq_3);
-                button = PAD_KEY_LEFT;
-            }
-        } else if (gSystem.pressedKeys & PAD_KEY_RIGHT) {
-            if (cursor->y == 2 && cursor->x == 0 && moveData->megaEvolutionAvailable) {
-                cursor->x = 1;
-                Sound_PlayEffect(SE_CONFIRM_sseq_3);
-                button = PAD_KEY_RIGHT;
-            }
+        if (gSystem.pressedKeys & (PAD_KEY_LEFT | PAD_KEY_RIGHT)) {
+            next = cur ^ 1;
+            button = (gSystem.pressedKeys & PAD_KEY_LEFT) ? PAD_KEY_LEFT : PAD_KEY_RIGHT;
+        } else if (gSystem.pressedKeys & (PAD_KEY_UP | PAD_KEY_DOWN)) {
+            next = cur ^ 2;
+            button = (gSystem.pressedKeys & PAD_KEY_UP) ? PAD_KEY_UP : PAD_KEY_DOWN;
         } else if (gSystem.pressedKeys & PAD_BUTTON_A) {
             button = PAD_BUTTON_A;
         } else if (gSystem.pressedKeys & PAD_BUTTON_B) {
             button = PAD_BUTTON_B;
+        }
+        if (next != cur && moveData->moveIDs[next] != 0) {
+            cursor->x = next & 1;
+            cursor->y = next >> 1;
+            Sound_PlayEffect(SE_CONFIRM_sseq_3);
+        } else if (button != PAD_BUTTON_A && button != PAD_BUTTON_B) {
+            button = 0;
         }
     } else {
         button = BattleSystem_MoveCursor(cursor, 2, 3, buttonLayout[0]);

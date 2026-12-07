@@ -64,6 +64,8 @@ BOOL BattleHud_IsGen5MoveAnimHidden(void);
 // Read-only (headless "inspect gen5"): the pixel-art HUD menu window on BG1 (tiles of the 342x192
 // canvas; FALSE when no window is up) and the active menu config index (-1 for none)
 BOOL BattleHud_GetWindowDebug(int *tileX, int *tileY, int *tileW, int *tileH, int *menu);
+// Gen 5 compact HUD: the key-hint chips' bounds (canvas px); FALSE when none are up
+BOOL BattleHud_GetHintDebug(int *x, int *y, int *w, int *h);
 
 #ifdef __cplusplus
 }

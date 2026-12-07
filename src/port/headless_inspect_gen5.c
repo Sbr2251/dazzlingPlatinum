@@ -402,6 +402,12 @@ static void WriteHud(Gen5Out *out, BattleSystem *battleSys, int maxBattlers)
         }
         Put(out, "\"menu\":{\"visible\":%s,\"menu\":%d,\"rect\":[%d,%d,%d,%d]},", Bool(win), menu, mx, ty * 8, mw, th * 8);
     }
+    // The compact corner HUD's key hints above the strip (BALL X, HP START; BACK B, MEGA L)
+    {
+        int hx, hy, hw, hh;
+        BOOL hints = BattleHud_GetHintDebug(&hx, &hy, &hw, &hh);
+        Put(out, "\"hints\":{\"visible\":%s,\"rect\":[%d,%d,%d,%d]},", Bool(hints), hx, hy, hw, hh);
+    }
 
     Put(out, "\"trays\":[");
     for (i = 0; i < PARTY_GAUGE_COUNT; i++) {

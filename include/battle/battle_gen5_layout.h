@@ -1,46 +1,65 @@
 #ifndef POKEPLATINUM_BATTLE_GEN5_LAYOUT_H
 #define POKEPLATINUM_BATTLE_GEN5_LAYOUT_H
 
-// Gen 5 battle screen layout, option A (owner decision 2026-12-06).
+// Gen 5 battle screen layout, option A (owner decisions 2026-12-06 / 2026-12-07).
 //
-// The 16:9 wide canvas is WIDE_HUD_WIDTH_PX (342) x 192 DS pixels. It is split into:
-//   SCENE   x [0, 256): reproduces battle.gif / Black 2's 4:3 battle composition pixel for
-//           pixel (camera, Pokemon positions and sizes). The foe and player healthboxes and the
-//           BW2 text strip are laid out inside it at battle.gif's positions.
-//   PANEL   x [256, 342): the command / move / target menus (HD buttons or pixel menu). The 3D
-//           scene keeps rendering underneath (the arena continues), but no Pokemon or effect
-//           is composed into it at rest.
-// The camera owner (battle_gen5_cam.c) frames the scene so battle.gif's 256x192 frame lands in
-// SCENE; the HUD owner positions every HUD element with the constants below.
-// The HUD button art itself will be redesigned later; for now only positions change.
+// The 16:9 wide canvas is WIDE_HUD_WIDTH_PX (342) x 192 DS pixels.
+//
+// Camera (battle_gen5_cam.c): battle.gif / Black 2's 4:3 composition is framed in SCENE
+// (x [0, 256)); the arena continues to the canvas's right edge.
+//
+// HUD (2026-12-07, "compact HUD in the bottom right corner", reference
+// /tmp/dz/keep/hud_reference_compact.png, layout only; the art is Platinum's):
+//   BAND    y [144, 192): one bottom band. The BW2 translucent text strip runs along it from
+//           the left edge; while a menu is up the strip ends where the menu starts.
+//   PANEL   the command grid in the band's right corner: a 2x2 grid of Platinum battle-menu
+//           buttons (FIGHT / BAG on top, POKeMON / RUN below), right-aligned to the canvas
+//           edge. The FIGHT menu's four moves (and the doubles target select) replace it as a
+//           wider 2x2 grid in the same corner (MOVE_GRID); Yes / No stack in the corner.
+//   HINTS   small key hints (BALL X, HP START; BACK B, MEGA L in the FIGHT menu) above the strip
+//           at the left edge, clickable.
+//   Healthboxes: the foe's top left; the player's right-aligned to the canvas edge directly
+//           above the command grid. Above the band the scene is free across the whole width.
+// The HUD owner positions every HUD element with the constants below.
 
 #define GEN5_LAYOUT_CANVAS_W 342
 #define GEN5_LAYOUT_CANVAS_H 192
 
+// The camera's 4:3 frame (battle.gif's 256 x 192 composition). Camera contract: unchanged.
 #define GEN5_LAYOUT_SCENE_X 0
 #define GEN5_LAYOUT_SCENE_W 256
-#define GEN5_LAYOUT_PANEL_X 256
+
+// Bottom band and the BW2 text strip (the strip body is y 147..188; tile rows 18..23).
+#define GEN5_LAYOUT_BAND_Y 144
+#define GEN5_LAYOUT_STRIP_Y 147
+#define GEN5_LAYOUT_STRIP_H 42
+
+// Command grid (the corner PANEL): 2 x 2 cells of 8 tiles, x 216..342, buttons 61 x 21.
+#define GEN5_LAYOUT_PANEL_X 216
 #define GEN5_LAYOUT_PANEL_W (GEN5_LAYOUT_CANVAS_W - GEN5_LAYOUT_PANEL_X)
+#define GEN5_LAYOUT_PANEL_CELL_W 64
+#define GEN5_LAYOUT_PANEL_TOP 146 // first button row's top (second row: GEN5_LAYOUT_PANEL_ROW1_Y)
+#define GEN5_LAYOUT_PANEL_ROW1_Y 169
+#define GEN5_LAYOUT_PANEL_BTN_H 21
+// FIGHT menu moves / doubles targets: 2 x 2 cells of 10 tiles, x 184..342, buttons 77 x 21.
+#define GEN5_LAYOUT_MOVE_GRID_X 184
+#define GEN5_LAYOUT_MOVE_CELL_W 80
+// Yes / No (and the learn-move / switch prompts): two stacked buttons, at least 108 wide, from
+// x 232 (the strip's text, x 8..223, stays readable beside them).
+#define GEN5_LAYOUT_YESNO_X 232
 
-// battle.gif reference positions in SCENE (DS pixels, measured on frame 480, 2x GIF / 2).
-// battle.gif's BW2 boxes: foe x 6..109, y 31..51 (name over the HP bar); player x 142..255,
-// y 112..138. The Platinum boxes are bigger (foe and doubles 128 x 33, player singles 128 x 42,
-// with the HP tail running off one edge), so the constants below are the Platinum art's own
-// rect (top-left / right edge), placed on the GIF box's centre line: the foe box flush with the
-// scene's left edge (its tail meets the edge, as on the DS), the player box flush with the
-// scene's right edge just above the text strip. The HUD owner refines these against the GIF and
-// keeps them inside SCENE.
-#define GEN5_LAYOUT_FOE_BOX_X 0        // foe healthbox art, top-left (singles; GIF centre y 41)
+// Key hints above the strip on the left: two 14 px rows, x 0..55, y 112..143.
+#define GEN5_LAYOUT_HINT_X 0
+#define GEN5_LAYOUT_HINT_Y 112
+#define GEN5_LAYOUT_HINT_W 56
+#define GEN5_LAYOUT_HINT_H 32
+
+// Healthboxes (Platinum art: foe and doubles boxes 128 x 33, the singles player box 128 x 42).
+#define GEN5_LAYOUT_FOE_BOX_X 0 // foe healthbox art, top-left (singles)
 #define GEN5_LAYOUT_FOE_BOX_Y 25
-#define GEN5_LAYOUT_PLAYER_BOX_RIGHT 255 // player healthbox art, last column (right-aligned)
-#define GEN5_LAYOUT_PLAYER_BOX_Y 104   // top of the singles player box (42 tall: bottom row 145)
-#define GEN5_LAYOUT_STRIP_Y 147        // BW2 text strip top (spans SCENE, x 0..255)
-#define GEN5_LAYOUT_STRIP_H 41
-
-// Command panel (HUD owner): menus sit at x [GEN5_LAYOUT_PANEL_INNER_X, +GEN5_LAYOUT_PANEL_INNER_W)
-// and below GEN5_LAYOUT_PANEL_TOP, clear of the fast-forward badge in the top-right corner.
-#define GEN5_LAYOUT_PANEL_INNER_X (GEN5_LAYOUT_PANEL_X + 3)
-#define GEN5_LAYOUT_PANEL_INNER_W (GEN5_LAYOUT_PANEL_W - 6)
-#define GEN5_LAYOUT_PANEL_TOP 24
+#define GEN5_LAYOUT_PLAYER_BOX_RIGHT 341 // player healthbox art, last column (the canvas edge)
+#define GEN5_LAYOUT_PLAYER_BOX_Y 103 // top of the singles player box (42 tall: bottom row 144)
+// Doubles: the foe pair at the top left (y 8 / 42, 6 px stagger); the player pair side by side
+// on the band, right-aligned (x 86..213 and 214..341, y 112..144), clear of the doubles foes.
 
 #endif // POKEPLATINUM_BATTLE_GEN5_LAYOUT_H

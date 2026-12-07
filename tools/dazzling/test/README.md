@@ -264,14 +264,16 @@ layout rules, `cases.py` cases and per-case checks, `report.py` evidence images 
 
 - **Layout / occlusion** (every sample of every case; `checks.layout_violations`): the foe sprite
   covered by any HUD element (healthboxes, text strip, pixel command/move menu, HD buttons / move
-  cards / party strips, party trays) by more than 3%; the top half of the player's back sprite by
-  more than 3% (any element but the text strip); the text strip over the top 25% of the player's
+  cards / party strips, party trays, key hints) by more than 3%; the top half of the player's back sprite by
+  more than 3% (any element but the text strip and the key hints, which the compact HUD's
+  reference puts over the player's back sprite; a healthbox over it is only a warning,
+  `player_top_healthbox`: the owner accepts a box over a big back sprite, as in Black 2); the text strip over the top 25% of the player's
   back sprite (its head) by more than 3% (layout A: the strip crops it from below, as in
   battle.gif); healthboxes overlapping; the text strip over the foe at all; sprites out of the
-  view at rest (the player may leave through the bottom and the left edge); and (layout A, singles
-  and doubles) every HUD element in its region: healthboxes, the text strip, the party trays and
-  the foe's HD party strip inside SCENE (x 0..256), the menus, HD buttons / move cards and the
-  player's HD party strip inside PANEL (x 256..342) (`hud_outside_scene` / `hud_outside_panel`,
+  view at rest (the player may leave through the bottom and the left edge); and (layout A's
+  compact HUD, singles and doubles) every HUD element in its region: the text strip and the corner
+  menus in the bottom band (y >= 144, `hud_outside_band`), the healthboxes, party trays, HD party
+  strips and key hints above it (bottom <= 146, the command grid's top; `hud_in_band`;
   `include/battle/battle_gen5_layout.h`). Coverage counts covered sprite pixels: the
   renderer's 16x12 opaque-cell grid of each sprite against the HUD element's opaque parts
   (healthboxes: opaque runs per 8x8 tile row read back from OBJ VRAM). A violation at rest (camera home, resting

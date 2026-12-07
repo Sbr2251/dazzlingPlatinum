@@ -4,7 +4,8 @@ Owner decisions:
 - 2026-12-06: copy battle.gif / Black 2 positioning exactly, with the HUD laid out around it.
   - Option A: the GIF's 4:3 composition fills the left 256 px; the command menus use the right
     86 px of the 16:9 canvas. Mock: https://pxl.cl/wg5bC
-- The HUD buttons will be redesigned later (they "look ugly"). This pass changes positions only.
+- ~~The HUD buttons will be redesigned later (they "look ugly"). This pass changes positions only.~~
+  Done 2026-12-07: the compact corner HUD below.
 - Keep the authentic Platinum pixel-art healthboxes, fonts and the BW2 translucent text strip.
 
 Replaces, for the resting view, the adaptive rest framing, the rest zoom, the occlusion solver
@@ -16,6 +17,61 @@ Reference: battle.gif frames in /tmp/dz/keep/ref/fNNNN.png (GIF frame k = f{k+1:
 - Settle swoop: frames 444-458.
 - Wide send-out shot: frames 346-444.
 Contract: include/battle/battle_gen5_layout.h.
+
+## HUD: compact corner layout (owner request 2026-12-07)
+
+"Update the Battle HUD so that it shows in the bottom right corner and is more compact like this
+image" (reference /tmp/dz/keep/hud_reference_compact.png, layout only; preview
+https://pxl.cl/wwfVb). The art rule stands: authentic Platinum pixel art.
+
+Decisions:
+- **The HD HUD's rounded buttons are gone from Gen 5 / 3D battles.** Both HUD styles (pixel and
+  HD) draw the same compact Platinum pixel-art menu (battle_hud.c `Cg*`); the HD renderer still
+  draws the HD party strips. The legacy wide HD HUD without the 3D scene is unchanged.
+- **One bottom band** (y 144..192): the BW2 strip runs the full canvas width during messages;
+  while a menu is up it ends where the corner menu starts and continues (opaque, same colours)
+  behind the buttons, so the band reads as message box | command grid.
+- **Command grid**: 2x2, FIGHT / BAG on top, POKeMON / RUN below, right-aligned (x 216..342), cells
+  64 px, buttons 61 x 21. Safari: BALL / BAIT / MUD / RUN in the same cells; Pal Park: BALL above
+  RUN, full grid width; the first battle: FIGHT over the whole grid.
+- **Button art**: Platinum's touch-screen battle-menu buttons (pl_batt_bg.narc tiles 28,
+  palette 242), the same index layout (dark rim, black outline, tab-shaped white highlight,
+  glossy cap, side shading, body) cut to 21 px; each button has its own Platinum palette in a BG
+  palette slot 12..15: FIGHT red, BAG gold, POKeMON green, RUN blue (242 palettes 1-4); moves use
+  Platinum's per-type move-button palettes (`GetMoveTypePalette`); YES / foes red, NO / allies
+  blue. Labels: FONT_SUBSCREEN (Platinum's button font) in Platinum's label colours
+  (pl_batt_obj.narc 72: white with a dark tinted edge on the action buttons, dark grey on the
+  moves); FONT_SYSTEM when a name is too long. Selection: Platinum's keypad cursor (red corner
+  brackets with a white outline, pl_batt_obj 250) at the selected button's corners.
+- **FIGHT menu**: the four moves as a 2x2 grid in the corner (x 184..342, cells 80 px, buttons
+  77 x 21). The highlighted move's TYPE/<type>, PP cur/max (red at a quarter or less) and the
+  effectiveness against the foe (singles: Super effective / Not very effective / No effect) are
+  printed in the strip in place of "What will X do?" (Gen 3/4 style); the message comes back when
+  the menu closes (battle_textbox.c `BattleTextbox_*MenuInfo`).
+- **Key hints** above the strip at the left edge (x 0..55, y 114..143), clickable: command menu
+  BALL X (wild battles: opens the Bag) and, in doubles, HP START (START toggles the doubles
+  player boxes' HP numbers; singles boxes always show them); FIGHT menu BACK B and MEGA L (when
+  Mega Evolution is available; red while armed); target select BACK B. They sit over the player's
+  back sprite like the reference's INFO / BALL.
+- **Target select (doubles)**: the 2x2 move grid's cells, foes on top (red), allies below (blue).
+- **Yes / No and the prompts** (learn move: Forget a move! / Keep old moves!, Give up on X! /
+  Don't give up on X!; Use next Pokemon / Flee; Switch Pokemon / Keep battling): two stacked
+  buttons in the corner with Platinum's own labels, at least 108 px wide from x 232 (wider for
+  long labels), so the strip's question stays readable. Platinum's "look at the touch screen"
+  icon in the message box is cleared while they are up.
+- **Healthboxes**: foe top-left (unchanged); the player's right-aligned to the canvas edge directly
+  above the grid (x 214..341, y 103..144). Doubles: foes top-left (y 8 / 42); the player pair side
+  by side on the band (x 86..213, 214..341, y 112..144): the doubles foes reach y ~101 at the home
+  pose (x 192..241) and sit at x 258..303 / y 38..83 at the first command pose, so a stacked pair
+  would cover them. The player's intro tray is right-aligned to the canvas edge.
+- **Input**: arrows move in the 2x2 grids (empty move slots skipped); A confirms, B backs out, L
+  toggles Mega, X opens the Bag (wild). Mac click / iOS touch hit-test the same rects (buttons
+  and hints; `SIM_DEBUG_HUD_TAPS` feeds test taps through that path headless).
+- The fast-forward MAX pill (canvas x ~300..338, y ~4..18) has nothing under it.
+
+Constants: include/battle/battle_gen5_layout.h (`BAND_*`, `STRIP_*`, `PANEL_*` = the command grid,
+`MOVE_GRID_X`, `MOVE_CELL_W`, `YESNO_X`, `HINT_*`, `PLAYER_BOX_*`). `SCENE_*` stays the camera's
+4:3 frame; the scene is free above the band across the whole width, which the camera may use.
 
 ## Camera (3D side): Black 2's positioning, verbatim
 

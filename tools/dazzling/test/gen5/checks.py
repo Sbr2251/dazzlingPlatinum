@@ -18,15 +18,15 @@ STRIP_PLAYER_HEAD_MAX = 0.03
 STRIP_ENEMY_MAX = 0.0  # the text strip never covers the enemy
 HEALTHBOX_OVERLAP_MAX = 0.0
 VIEWPORT_TOL = 1.0  # px
-# Layout A (include/battle/battle_gen5_layout.h): battle.gif's 4:3 scene fills x [0, 256), the
-# command panel x [256, 342). The healthboxes, the text strip and the scene-side party trays stay
-# in SCENE; the command / move / target menus, the HD buttons and the player's HD party strip in
-# PANEL.
-SCENE_X, SCENE_W = 0.0, 256.0
-PANEL_X, PANEL_W = 256.0, CANVAS_W - 256.0
+# Layout A, compact HUD (include/battle/battle_gen5_layout.h, 2026-12-07): one bottom band
+# (y 144..192) holds the text strip and the corner menus (command grid, moves, targets, yes/no);
+# everything else (healthboxes, party trays, HD party strips, the key hints) stays above it, the
+# player's healthbox ending right above the command grid (GEN5_LAYOUT_PANEL_TOP 146).
+BAND_Y = 144.0
+GRID_TOP = 146.0
 REGION_TOL = 0.5  # px
-SCENE_HUD = ("healthbox", "text_strip", "party_tray", "hd_party1", "hd_card", "hd_dialogue")
-PANEL_HUD = ("command_menu", "hd_button", "hd_move", "hd_party0")
+BAND_HUD = ("command_menu", "text_strip", "hd_button", "hd_move", "hd_dialogue")
+ABOVE_BAND_HUD = ("healthbox", "party_tray", "hd_party", "hd_card", "key_hints")
 # Move-effect placement: a battler's rect grows by max(EFFECT_TOL_PX, EFFECT_TOL_FRAC * size)
 EFFECT_TOL_PX = 14.0
 EFFECT_TOL_FRAC = 0.35
@@ -156,6 +156,9 @@ def hud_elements(g):
     menu = hud.get("menu") or {}
     if menu.get("visible") and menu.get("rect") and menu["rect"][2] > 0:
         out.append(("command_menu", menu["rect"], [menu["rect"]]))
+    hints = hud.get("hints") or {}
+    if hints.get("visible") and hints.get("rect") and hints["rect"][2] > 0:
+        out.append(("key_hints", hints["rect"], [hints["rect"]]))
     for t in hud.get("trays") or []:
         if t.get("visible") and t.get("rect"):
             out.append((f"party_tray{t['side']}", t["rect"], [t["rect"]]))
@@ -209,29 +212,28 @@ def layout_violations(g, frame, doubles_ok=False):
 
 
 def region_violations(g, frame, huds):
-    """Layout A: every HUD element inside its region (SCENE or PANEL), singles and doubles."""
+    """Layout A (compact HUD): the strip and the menus in the bottom band, the healthboxes, party
+    trays, HD party strips and key hints above it (singles and doubles)."""
     out = []
     if not g.get("gen5"):
         return out
     for name, r, _ in huds:
-        if name.startswith(SCENE_HUD):
-            lo, hi, rule = SCENE_X, SCENE_X + SCENE_W, "hud_outside_scene"
-        elif name.startswith(PANEL_HUD):
-            lo, hi, rule = PANEL_X, PANEL_X + PANEL_W, "hud_outside_panel"
-        else:
-            continue
         # off-canvas parts (a box sliding in or out) are not a layout error
         x0, x1 = max(r[0], 0.0), min(r[0] + r[2], CANVAS_W)
         if x1 <= x0:
             continue
-        over = max(0.0, lo - x0) + max(0.0, x1 - hi)
+        if name.startswith(BAND_HUD):
+            over = max(0.0, BAND_Y - r[1])
+            rule, region = "hud_outside_band", f"y >= {BAND_Y:g}"
+        elif name.startswith(ABOVE_BAND_HUD):
+            over = max(0.0, r[1] + r[3] - GRID_TOP)
+            rule, region = "hud_in_band", f"y + h <= {GRID_TOP:g}"
+        else:
+            continue
         if over > REGION_TOL:
-            # A healthbox slides in from / out to the canvas edge across the panel (a switch-in
-            # happens with the camera at rest): its region is a warning; its resting place is
-            # fixed by the layout constants.
             sev = "warn" if name.startswith("healthbox") else "fail"
-            out.append(Violation(rule, frame, f"{name}/region", over / max(r[2], 1.0),
-                                 f"rect={[round(v, 1) for v in r]} region=[{lo:g}, {hi:g})", g, severity=sev))
+            out.append(Violation(rule, frame, f"{name}/region", over / max(r[3], 1.0),
+                                 f"rect={[round(v, 1) for v in r]} region={region}", g, severity=sev))
     return out
 
 
@@ -271,9 +273,18 @@ def _layout_violations(g, frame, doubles_ok=False):
                     if pct > STRIP_PLAYER_HEAD_MAX:
                         out.append(Violation("strip_covers_player_head", frame, f"player_head/{name}", pct, ctx, g))
                     continue
+                if name == "key_hints":
+                    # the reference layout puts the small key hints over the player's back sprite
+                    continue
                 pct = sprite_overlap(player, parts, top_half=True)
                 if pct > PLAYER_TOP_HUD_MAX:
-                    out.append(Violation("player_top_hud_overlap", frame, f"player_top/{name}", pct, ctx, g))
+                    if name.startswith("healthbox"):
+                        # Owner (2026-12-07): a healthbox over a big back sprite is fine, as in
+                        # Black 2. Reported, not failed.
+                        out.append(Violation("player_top_healthbox", frame, f"player_top/{name}", pct, ctx, g,
+                                             severity="warn"))
+                    else:
+                        out.append(Violation("player_top_hud_overlap", frame, f"player_top/{name}", pct, ctx, g))
     hbs = [(n, p) for n, r, p in huds if n.startswith("healthbox")]
     for i in range(len(hbs)):
         for j in range(i + 1, len(hbs)):

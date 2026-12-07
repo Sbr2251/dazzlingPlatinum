@@ -98,10 +98,9 @@ static const SpriteTemplate sPokeballTemplate = {
 #define ARROW_TASK_PRIORITY    500
 #define POKEBALL_TASK_PRIORITY (ARROW_TASK_PRIORITY + 1)
 
-// Gen 5 layout A (battle_gen5_layout.h): the trays sit in SCENE (the left 256 px) as in
-// battle.gif, so the player's tray ends at the scene's right edge; it still slides in from and
-// out to the canvas's right edge (across the command panel).
-#define SCREEN_EDGE_RIGHT (SIM_Battle3D_IsEnabled() ? GEN5_LAYOUT_SCENE_W : (BattleHud_IsWidePixelMode() ? 342 : 256))
+// Gen 5 layout A (battle_gen5_layout.h): the player's tray is right-aligned to the canvas edge,
+// where its healthbox comes in (above the command grid); it slides in from and out to that edge.
+#define SCREEN_EDGE_RIGHT (SIM_Battle3D_IsEnabled() ? GEN5_LAYOUT_CANVAS_W : (BattleHud_IsWidePixelMode() ? 342 : 256))
 #define SCREEN_EXIT_RIGHT (SIM_Battle3D_IsEnabled() ? GEN5_LAYOUT_CANVAS_W : 256)
 #define SCREEN_EDGE_LEFT  0
 
