@@ -42,7 +42,8 @@ python3 tools/dazzling/test/parity_gen5/parity_gen5.py sheets --ref <battle.gif>
     `gen_throw_header.py`.
   - `ui/balls/ball_NN.png`, indexed by ball item ID.
 - **Text** (`battle_textbox.c`):
-  - A full-width BW2 translucent strip with the Platinum pixel font. The healthboxes stay authentic Platinum art
+  - A BW2 translucent strip with the Platinum pixel font, across SCENE (x 0..256, layout A; the command panel
+    to its right stays its own column). The healthboxes stay authentic Platinum art
     (owner decision 2026-11-30).
   - Healthboxes, tray and strip hide during move animations and return when the camera is home.
   - A tap while a message prints fast-forwards it to the end of the page (`RenderControlFlags_SetPressFinishesPage`,

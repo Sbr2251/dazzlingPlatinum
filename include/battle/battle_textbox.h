@@ -78,5 +78,7 @@ void BattleTextbox_ClearMenuRect(void);
 // message is up, whether it is drawn opaque (a pixel menu is up) and its tile rows on BG1
 // (the strip covers the whole canvas width between rowTop and rowBottom, inclusive)
 void BattleTextbox_GetStripDebug(int *fade, int *fadeMax, BOOL *message, BOOL *menuRect, int *rowTop, int *rowBottom);
+// Read-only: the strip's drawn body in the 342x192 canvas (pixels, [x, y, w, h])
+void BattleTextbox_GetStripRect(int *x, int *y, int *w, int *h);
 
 #endif // POKEPLATINUM_BATTLE_BATTLE_TEXTBOX_H

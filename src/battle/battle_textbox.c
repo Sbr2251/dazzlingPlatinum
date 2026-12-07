@@ -1,4 +1,5 @@
 #include "battle/battle_textbox.h"
+#include "battle/battle_gen5_layout.h"
 #include "battle/battle_hud.h"
 
 #include <nitro.h>
@@ -361,7 +362,11 @@ void BattleTextbox_DrawMessageWindow(Window *window)
 
 #define STRIP_ROW_TOP        18
 #define STRIP_ROW_BOTTOM     23
-#define STRIP_COLS           44 // 352 px: covers the 342 px wide canvas
+// Layout A (battle_gen5_layout.h): the strip spans SCENE only (32 columns, x 0..255), as in
+// battle.gif's 4:3 frame; the command panel to its right reads as its own column.
+#define STRIP_COLS           (GEN5_LAYOUT_SCENE_W / 8)
+#define STRIP_TOP_BLANK_ROWS 3 // STRIP_TILE_TOP's transparent rows: the body starts at y 147
+#define STRIP_BOTTOM_BLANK_ROWS 3
 #define STRIP_TILE_FILL      139 // just past window 0's tiles (31-138)
 #define STRIP_TILE_TOP       140
 #define STRIP_TILE_BOTTOM    141
@@ -933,4 +938,12 @@ void BattleTextbox_GetStripDebug(int *fade, int *fadeMax, BOOL *message, BOOL *m
     *menuRect = sStrip.hasMenuRect;
     *rowTop = STRIP_ROW_TOP;
     *rowBottom = STRIP_ROW_BOTTOM;
+}
+
+void BattleTextbox_GetStripRect(int *x, int *y, int *w, int *h)
+{
+    *x = 0;
+    *y = STRIP_ROW_TOP * 8 + STRIP_TOP_BLANK_ROWS;
+    *w = STRIP_COLS * 8;
+    *h = (STRIP_ROW_BOTTOM - STRIP_ROW_TOP + 1) * 8 - STRIP_TOP_BLANK_ROWS - STRIP_BOTTOM_BLANK_ROWS;
 }

@@ -17,9 +17,14 @@
 // at y=19. In the wide layout the HUD stays inside the centred 4:3 2D
 // rect (the main engine cannot draw outside 256x192; the wide margin is
 // 3D-only in the composite) and the bottom panel is suppressed.
+//
+// Gen 5 battles (the 3D scene; layout A, battle_gen5_layout.h): the pixel and HD menus stack
+// in the command panel, the right 86 px of the 342 px canvas (PANEL_* below), and the touch /
+// click hit tests use the same rects.
 
 #include "battle/battle_gen5_cam.h"
 #include "battle/battle_gen5_dialogue.h"
+#include "battle/battle_gen5_layout.h"
 #include "battle/battle_hud.h"
 
 #include <nitro.h>
@@ -99,27 +104,62 @@
 #define WIDE_HUD_YESNO_X 32
 #define WIDE_HUD_YESNO_W 11
 
-// Option A BDSP corner-docked authentic Platinum pixel-art HUD coordinates (342x192).
-// All windows use BG1 char base 500 (max 21x14 = 294 tiles -> 500..793 < 1024)
-// and palette slot 15, leaving 100% of the 3D clearing unobstructed.
-#define BDSP_HUD_ACTION_X 31
-#define BDSP_HUD_ACTION_Y 11
-#define BDSP_HUD_ACTION_W 12
-#define BDSP_HUD_ACTION_H 13
+// Gen 5 layout A (battle_gen5_layout.h): every menu sits in the command panel, the right
+// 86 px of the 342x192 canvas (x 256..342), clear of the fast-forward badge at the top right;
+// battle.gif's 4:3 scene (x 0..256) keeps the healthboxes and the text strip. Both HUDs share
+// these rows, so the pixel and HD menus line up. Canvas pixels unless noted.
+#define PANEL_TX (GEN5_LAYOUT_PANEL_X / 8) // 32: pixel windows start at the panel's first tile
+#define PANEL_TW 11 // 88 px; the last 2 px run past the 342 px canvas
+#define PANEL_VIS_W (WIDE_HUD_WIDTH_PX - PANEL_TX * 8) // 86
+#define PANEL_BX (GEN5_LAYOUT_PANEL_INNER_X - GEN5_LAYOUT_PANEL_X) // 3: button x in a window
+#define PANEL_BW GEN5_LAYOUT_PANEL_INNER_W // 80: button width (both HUDs)
 
-#define BDSP_HUD_MOVE_X 22
-#define BDSP_HUD_MOVE_Y 10
-#define BDSP_HUD_MOVE_W 21
-#define BDSP_HUD_MOVE_H 14
+// Command menu: the wild quick-Ball pill, then FIGHT / POKeMON / BAG / RUN (mock pxl.cl/wg5bC)
+#define PANEL_CMD_PILL_Y 52
+#define PANEL_CMD_PILL_H 18
+#define PANEL_CMD_Y 74
+#define PANEL_CMD_H 21
+#define PANEL_CMD_STEP 23
 
-#define BDSP_HUD_TARGET_X 18
-#define BDSP_HUD_TARGET_Y 17
-#define BDSP_HUD_TARGET_W 25
-#define BDSP_HUD_TARGET_H 7
+// Move menu: four two-line move cells (name, then PP / type and effectiveness), then the
+// MEGA toggle or the type / power plaque, then CANCEL at the bottom.
+#define PANEL_MOVE_Y GEN5_LAYOUT_PANEL_TOP // 24: the pixel window's top
+#define PANEL_MOVE_CELL_Y (PANEL_MOVE_Y + 2) // 26
+#define PANEL_MOVE_CELL_H 28
+#define PANEL_MOVE_CELL_STEP 30
+#define PANEL_MOVE_INFO_Y (PANEL_MOVE_CELL_Y + 4 * PANEL_MOVE_CELL_STEP + 1) // 147
+#define PANEL_MOVE_INFO_H 18
+#define PANEL_MOVE_CANCEL_Y (PANEL_MOVE_INFO_Y + PANEL_MOVE_INFO_H + 3) // 168
+#define PANEL_MOVE_CANCEL_H 20
 
-#define BDSP_HUD_YESNO_X 32
-#define BDSP_HUD_YESNO_Y 12
-#define BDSP_HUD_YESNO_W 11
+// Target select (doubles): the foes on top, the allies below, CANCEL at the bottom, one
+// button per row (the 2x2 grid's order: left then right).
+#define PANEL_TARGET_Y 72 // the pixel window's top
+#define PANEL_TARGET_ROW_Y(row, col) (PANEL_TARGET_Y + 4 + (row) * 46 + (col) * 20)
+#define PANEL_TARGET_H 18
+#define PANEL_TARGET_CANCEL_Y (PANEL_TARGET_Y + 96)
+
+// Yes / No
+#define PANEL_YESNO_Y 96
+
+#define BDSP_HUD_ACTION_X PANEL_TX
+#define BDSP_HUD_ACTION_Y 6 // y 48..168
+#define BDSP_HUD_ACTION_W PANEL_TW
+#define BDSP_HUD_ACTION_H 15
+
+#define BDSP_HUD_MOVE_X PANEL_TX
+#define BDSP_HUD_MOVE_Y (PANEL_MOVE_Y / 8) // y 24..192
+#define BDSP_HUD_MOVE_W PANEL_TW
+#define BDSP_HUD_MOVE_H 21
+
+#define BDSP_HUD_TARGET_X PANEL_TX
+#define BDSP_HUD_TARGET_Y (PANEL_TARGET_Y / 8) // y 72..192
+#define BDSP_HUD_TARGET_W PANEL_TW
+#define BDSP_HUD_TARGET_H 15
+
+#define BDSP_HUD_YESNO_X PANEL_TX
+#define BDSP_HUD_YESNO_Y (PANEL_YESNO_Y / 8) // y 96..144
+#define BDSP_HUD_YESNO_W PANEL_TW
 #define BDSP_HUD_YESNO_H 6
 
 // Palette slot 15 indices (4bpp).
@@ -1471,6 +1511,10 @@ static void BdspHudDrawQuickBallPill(int x, int y, int w, int h)
     String_Free(ballLabel);
 }
 
+// Pixel command menu (layout A): a vertical stack in the panel. Window rows are canvas rows
+// minus the window's top (BDSP_HUD_ACTION_Y tiles).
+#define PX_ACTION_TOP (BDSP_HUD_ACTION_Y * 8)
+
 static void BdspHudDrawAction(BattleSubscreen *btlSubscreen)
 {
     MessageLoader *msgLoader = BattleSystem_GetMessageLoader(btlSubscreen->battleSys);
@@ -1478,6 +1522,7 @@ static void BdspHudDrawAction(BattleSubscreen *btlSubscreen)
     int menu = btlSubscreen->activeMenuConfigIndex;
     int cx = btlSubscreen->cursor.x;
     int cy = btlSubscreen->cursor.y;
+    int y0 = PANEL_CMD_Y - PX_ACTION_TOP;
 
     // Transparent backing so the 3D clearing shows right between the buttons.
     WideHudFillPx(0, 0, sHud.winW * 8, sHud.winH * 8, WHUD_COL_TRANSPARENT);
@@ -1485,7 +1530,7 @@ static void BdspHudDrawAction(BattleSubscreen *btlSubscreen)
     if (menu == 5 || menu == 6) {
         // First battle: FIGHT only (touch button 0).
         String *fight = MessageLoader_GetNewString(msgLoader, BattleStrings_Text_Fight);
-        WideHudDrawButton(4, 76, 86, 26, WHUD_COL_CRIMSON, WHUD_COL_CRIMSON,
+        WideHudDrawButton(PANEL_BX, y0, PANEL_BW, PANEL_CMD_H + 5, WHUD_COL_CRIMSON, WHUD_COL_CRIMSON,
             TRUE, TRUE, fight, TRUE, NULL);
         String_Free(fight);
         return;
@@ -1495,9 +1540,9 @@ static void BdspHudDrawAction(BattleSubscreen *btlSubscreen)
         // Pal Park: BALL (cy==0, button 0) and RUN (cy==1, button 1).
         String *ball = MessageLoader_GetNewString(msgLoader, BattleStrings_Text_BallPalPark);
         String *run = MessageLoader_GetNewString(msgLoader, BattleStrings_Text_Run);
-        WideHudDrawButton(4, 62, 86, 19, WHUD_COL_CRIMSON, WHUD_COL_CRIMSON,
+        WideHudDrawButton(PANEL_BX, y0, PANEL_BW, PANEL_CMD_H, WHUD_COL_CRIMSON, WHUD_COL_CRIMSON,
             cy == 0, TRUE, ball, TRUE, NULL);
-        WideHudDrawButton(4, 83, 86, 19, WHUD_COL_CERULEAN, WHUD_COL_CERULEAN,
+        WideHudDrawButton(PANEL_BX, y0 + PANEL_CMD_STEP, PANEL_BW, PANEL_CMD_H, WHUD_COL_CERULEAN, WHUD_COL_CERULEAN,
             cy == 1, TRUE, run, TRUE, NULL);
         String_Free(ball);
         String_Free(run);
@@ -1505,7 +1550,7 @@ static void BdspHudDrawAction(BattleSubscreen *btlSubscreen)
     }
 
     if (BdspHudHasWildQuickBall(btlSubscreen, menu)) {
-        BdspHudDrawQuickBallPill(4, 2, 86, 16);
+        BdspHudDrawQuickBallPill(PANEL_BX, PANEL_CMD_PILL_Y - PX_ACTION_TOP, PANEL_BW, PANEL_CMD_PILL_H);
     }
 
     {
@@ -1524,14 +1569,14 @@ static void BdspHudDrawAction(BattleSubscreen *btlSubscreen)
             btlSubscreen->activeMenuData.actionData.isWaitingForPartner
                 ? BattleStrings_Text_Cancel : BattleStrings_Text_Run);
 
-        // BDSP vertical 4-button stack: FIGHT, POKeMON, BAG, RUN/CANCEL.
-        WideHudDrawButton(4, 20, 86, 19, WHUD_COL_CRIMSON, WHUD_COL_CRIMSON,
+        // Vertical 4-button stack: FIGHT, POKeMON, BAG, RUN/CANCEL.
+        WideHudDrawButton(PANEL_BX, y0, PANEL_BW, PANEL_CMD_H, WHUD_COL_CRIMSON, WHUD_COL_CRIMSON,
             cy == 0, TRUE, fight, TRUE, NULL);
-        WideHudDrawButton(4, 41, 86, 19, WHUD_COL_EMERALD, WHUD_COL_EMERALD,
+        WideHudDrawButton(PANEL_BX, y0 + PANEL_CMD_STEP, PANEL_BW, PANEL_CMD_H, WHUD_COL_EMERALD, WHUD_COL_EMERALD,
             cy == 1 && cx == 2, TRUE, party, TRUE, NULL);
-        WideHudDrawButton(4, 62, 86, 19, WHUD_COL_MEGA_GOLD, WHUD_COL_AMBER,
+        WideHudDrawButton(PANEL_BX, y0 + 2 * PANEL_CMD_STEP, PANEL_BW, PANEL_CMD_H, WHUD_COL_MEGA_GOLD, WHUD_COL_AMBER,
             cy == 1 && cx == 0, TRUE, bag, TRUE, NULL);
-        WideHudDrawButton(4, 83, 86, 19, WHUD_COL_CERULEAN, WHUD_COL_CERULEAN,
+        WideHudDrawButton(PANEL_BX, y0 + 3 * PANEL_CMD_STEP, PANEL_BW, PANEL_CMD_H, WHUD_COL_CERULEAN, WHUD_COL_CERULEAN,
             cy == 1 && cx == 1, TRUE, run, TRUE, NULL);
 
         String_Free(fight);
@@ -1541,6 +1586,26 @@ static void BdspHudDrawAction(BattleSubscreen *btlSubscreen)
     }
 }
 
+// Two-line move cell for the 80 px panel: the move name on the first line, PP right-aligned
+// on the second (the button art is WideHudDrawButton's).
+static void BdspHudDrawMoveCell(int x, int y, int w, int h, u8 stripeCol, u8 fillCol, BOOL selected,
+    const String *name, const String *pp)
+{
+    TextColor nameCol = selected
+        ? TEXT_COLOR(WHUD_COL_WHITE, WHUD_COL_DARK_SHADOW, 0)
+        : TEXT_COLOR(WHUD_COL_BORDER, WHUD_COL_TEXT_SHADOW, 0);
+    TextColor ppCol = selected
+        ? TEXT_COLOR(WHUD_COL_WHITE, WHUD_COL_DARK_SHADOW, 0)
+        : TEXT_COLOR(WHUD_COL_SLATE, WHUD_COL_TEXT_SHADOW, 0);
+    int ppW = Font_CalcStringWidth(FONT_SYSTEM, pp, 0);
+
+    WideHudDrawButton(x, y, w, h, stripeCol, fillCol, selected, TRUE, NULL, FALSE, NULL);
+    Text_AddPrinterWithParamsAndColor(&sHud.window, FONT_SYSTEM, name,
+        (u32)(x + 7), (u32)(y + 1), TEXT_SPEED_NO_TRANSFER, nameCol, NULL);
+    Text_AddPrinterWithParamsAndColor(&sHud.window, FONT_SYSTEM, pp,
+        (u32)(x + w - 4 - ppW), (u32)(y + h - 15), TEXT_SPEED_NO_TRANSFER, ppCol, NULL);
+}
+
 static void BdspHudDrawMoves(BattleSubscreen *btlSubscreen)
 {
     MoveSelectData *moveData = &btlSubscreen->activeMenuData.moveData;
@@ -1548,11 +1613,11 @@ static void BdspHudDrawMoves(BattleSubscreen *btlSubscreen)
     StringTemplate *template = BattleSystem_GetStringTemplate(btlSubscreen->battleSys);
     int cx = btlSubscreen->cursor.x;
     int cy = btlSubscreen->cursor.y;
-    int visW = WIDE_HUD_WIDTH_PX - BDSP_HUD_MOVE_X * 8; // 166px
-    int visH = BDSP_HUD_MOVE_H * 8; // 112px
+    int top = BDSP_HUD_MOVE_Y * 8;
+    int infoY = PANEL_MOVE_INFO_Y - top;
     int i;
 
-    WideHudDrawPanelFrameEx(visW, visH);
+    WideHudDrawPanelFrameEx(PANEL_VIS_W, BDSP_HUD_MOVE_H * 8);
 
     if (cy >= 0 && cy < 2 && cx >= 0 && cx < 2) {
         int focusIdx = cy * 2 + cx;
@@ -1570,17 +1635,17 @@ static void BdspHudDrawMoves(BattleSubscreen *btlSubscreen)
         }
     }
 
-    // Stacked 4 move buttons: 158x19px each, 2px gaps (y = 4, 25, 46, 67).
+    // Four stacked two-line move cells.
     for (i = 0; i < 4; i++) {
         int col = i & 1;
         int row = i >> 1;
-        int by = 4 + i * 21;
+        int by = PANEL_MOVE_CELL_Y - top + i * PANEL_MOVE_CELL_STEP;
         BOOL selected = (cx == col && cy == row);
 
         sHud.lastMovePP[i] = moveData->currPP[i];
 
         if (moveData->moveIDs[i] == 0) {
-            WideHudDrawRecessedPlaque(4, by, 158, 19, 0);
+            WideHudDrawRecessedPlaque(PANEL_BX, by, PANEL_BW, PANEL_MOVE_CELL_H, 0);
             continue;
         }
         {
@@ -1595,8 +1660,7 @@ static void BdspHudDrawMoves(BattleSubscreen *btlSubscreen)
             StringTemplate_SetNumber(template, 1, moveData->maxPP[i], 2, 1, 0);
             StringTemplate_Format(template, pp, fmt);
 
-            WideHudDrawButton(4, by, 158, 19, stripeCol, fillCol,
-                selected, TRUE, name, FALSE, pp);
+            BdspHudDrawMoveCell(PANEL_BX, by, PANEL_BW, PANEL_MOVE_CELL_H, stripeCol, fillCol, selected, name, pp);
 
             String_Free(name);
             String_Free(fmt);
@@ -1604,8 +1668,7 @@ static void BdspHudDrawMoves(BattleSubscreen *btlSubscreen)
         }
     }
 
-    // Bottom row (y = 88, h = 19): left = MEGA toggle or Type + Power plaque (w = 96),
-    // right = CANCEL (x = 102, w = 60).
+    // MEGA toggle or the focused move's Type + Power plaque, full width.
     if (moveData->megaEvolutionAvailable) {
         BattleContext *ctx = BattleSystem_GetBattleContext(btlSubscreen->battleSys);
         int battler = BattleSystem_GetBattlerOfType(btlSubscreen->battleSys, btlSubscreen->battlerType);
@@ -1613,23 +1676,24 @@ static void BdspHudDrawMoves(BattleSubscreen *btlSubscreen)
         BOOL megaSel = (cy == 2 && cx == 0);
         String *mega = MessageLoader_GetNewString(msgLoader, 1272); // "MEGA"
         String *stateStr = on ? WideHudAsciiString("ON") : NULL;
+        int x = PANEL_BX, w = PANEL_BW, h = PANEL_MOVE_INFO_H;
 
         if (on) {
-            WideHudFillPx(4, 88, 96, 19, WHUD_COL_BORDER);
-            WideHudFillPx(5, 89, 94, 17, megaSel ? WHUD_COL_WHITE : WHUD_COL_MEGA_GOLD);
-            WideHudFillPx(6, 90, 92, 15, WHUD_COL_AMBER);
-            WideHudFillPx(6, 90, 3, 15, WHUD_COL_MEGA_GOLD);
+            WideHudFillPx(x, infoY, w, h, WHUD_COL_BORDER);
+            WideHudFillPx(x + 1, infoY + 1, w - 2, h - 2, megaSel ? WHUD_COL_WHITE : WHUD_COL_MEGA_GOLD);
+            WideHudFillPx(x + 2, infoY + 2, w - 4, h - 4, WHUD_COL_AMBER);
+            WideHudFillPx(x + 2, infoY + 2, 3, h - 4, WHUD_COL_MEGA_GOLD);
             Text_AddPrinterWithParamsAndColor(&sHud.window, FONT_SYSTEM, mega,
-                12, 91, TEXT_SPEED_NO_TRANSFER,
+                (u32)(x + 8), (u32)(infoY + 2), TEXT_SPEED_NO_TRANSFER,
                 TEXT_COLOR(WHUD_COL_WHITE, WHUD_COL_BORDER, 0), NULL);
             if (stateStr != NULL) {
                 int sw = Font_CalcStringWidth(FONT_SYSTEM, stateStr, 0);
                 Text_AddPrinterWithParamsAndColor(&sHud.window, FONT_SYSTEM, stateStr,
-                    (u32)(4 + 96 - 5 - sw), 91, TEXT_SPEED_NO_TRANSFER,
+                    (u32)(x + w - 5 - sw), (u32)(infoY + 2), TEXT_SPEED_NO_TRANSFER,
                     TEXT_COLOR(WHUD_COL_MEGA_GOLD, WHUD_COL_BORDER, 0), NULL);
             }
         } else {
-            WideHudDrawButton(4, 88, 96, 19, WHUD_COL_MEGA_GOLD, WHUD_COL_VIOLET,
+            WideHudDrawButton(x, infoY, w, h, WHUD_COL_MEGA_GOLD, WHUD_COL_VIOLET,
                 megaSel, TRUE, mega, TRUE, NULL);
         }
 
@@ -1659,12 +1723,12 @@ static void BdspHudDrawMoves(BattleSubscreen *btlSubscreen)
         pwrStr = WideHudAsciiString(pwrBuf);
         pwrW = Font_CalcStringWidth(FONT_SYSTEM, pwrStr, 0);
 
-        WideHudDrawRecessedPlaque(4, 88, 96, 19, stripeCol);
+        WideHudDrawRecessedPlaque(PANEL_BX, infoY, PANEL_BW, PANEL_MOVE_INFO_H, stripeCol);
         Text_AddPrinterWithParamsAndColor(&sHud.window, FONT_SYSTEM, typeName,
-            9, 91, TEXT_SPEED_NO_TRANSFER,
+            (u32)(PANEL_BX + 5), (u32)(infoY + 2), TEXT_SPEED_NO_TRANSFER,
             TEXT_COLOR(WHUD_COL_WHITE, WHUD_COL_BORDER, 0), NULL);
         Text_AddPrinterWithParamsAndColor(&sHud.window, FONT_SYSTEM, pwrStr,
-            (u32)(4 + 96 - 4 - pwrW), 91, TEXT_SPEED_NO_TRANSFER,
+            (u32)(PANEL_BX + PANEL_BW - 4 - pwrW), (u32)(infoY + 2), TEXT_SPEED_NO_TRANSFER,
             TEXT_COLOR(WHUD_COL_MEGA_GOLD, WHUD_COL_BORDER, 0), NULL);
 
         String_Free(typeName);
@@ -1675,11 +1739,14 @@ static void BdspHudDrawMoves(BattleSubscreen *btlSubscreen)
     {
         BOOL cancelSel = (cy == 2 && (cx == 1 || !moveData->megaEvolutionAvailable));
         String *cancel = MessageLoader_GetNewString(msgLoader, BattleStrings_Text_Cancel2);
-        WideHudDrawButton(102, 88, 60, 19, WHUD_COL_SLATE, WHUD_COL_SLATE,
+        WideHudDrawButton(PANEL_BX, PANEL_MOVE_CANCEL_Y - top, PANEL_BW, PANEL_MOVE_CANCEL_H, WHUD_COL_SLATE, WHUD_COL_SLATE,
             cancelSel, TRUE, cancel, TRUE, NULL);
         String_Free(cancel);
     }
 }
+
+// Target grid cell (row 0: foes, row 1: allies) -> touch-array button index
+static const u8 sPanelTargetTouchIdx[2][2] = { { 3, 1 }, { 0, 2 } };
 
 static void BdspHudDrawTarget(BattleSubscreen *btlSubscreen)
 {
@@ -1698,24 +1765,20 @@ static void BdspHudDrawTarget(BattleSubscreen *btlSubscreen)
         { 5, 3 },
         { 2, 4 }
     };
-    int visW = WIDE_HUD_WIDTH_PX - BDSP_HUD_TARGET_X * 8; // 198px
-    int visH = BDSP_HUD_TARGET_H * 8; // 56px
+    int top = BDSP_HUD_TARGET_Y * 8;
+    int visH = PANEL_TARGET_CANCEL_Y + PANEL_TARGET_H + 3 - top;
     int row, col;
 
     BattleSystem_SetBattlersByType(btlSubscreen->battleSys, battlersByType);
 
-    // Compact 3px authentic Platinum border framing 3 rows of 16px buttons.
-    WideHudFillPx(0, 0, sHud.winW * 8, visH, WHUD_COL_BORDER);
-    WideHudFillPx(1, 1, visW - 2, visH - 2, WHUD_COL_MINT_TRIM);
-    WideHudFillPx(2, 2, visW - 4, visH - 4, WHUD_COL_BORDER);
-    WideHudFillPx(3, 3, visW - 6, visH - 6, WHUD_COL_PANEL_BG);
+    WideHudFillPx(0, 0, sHud.winW * 8, sHud.winH * 8, WHUD_COL_TRANSPARENT);
+    WideHudDrawPanelFrameEx(PANEL_VIS_W, visH);
 
-    // Spatial 2x2 grid: Row 0 (Enemies, y=3..18), Row 1 (Allies, y=20..35).
+    // One button per row: the foes (crimson) on top, the allies (emerald) below.
     for (row = 0; row < 2; row++) {
         for (col = 0; col < 2; col++) {
             int battlerIndex = battlersByType[sGridTypeIdx[row][col]];
-            int bx = col ? 100 : 4;
-            int by = row ? 20 : 3;
+            int by = PANEL_TARGET_ROW_Y(row, col) - top;
             u8 accent = (row == 0) ? WHUD_COL_CRIMSON : WHUD_COL_EMERALD;
             BOOL selected;
 
@@ -1726,7 +1789,7 @@ static void BdspHudDrawTarget(BattleSubscreen *btlSubscreen)
             }
 
             if (!data->targetMonData[battlerIndex].isPresent) {
-                WideHudDrawRecessedPlaque(bx, by, 94, 16, 0);
+                WideHudDrawRecessedPlaque(PANEL_BX, by, PANEL_BW, PANEL_TARGET_H, 0);
                 continue;
             }
             {
@@ -1735,124 +1798,101 @@ static void BdspHudDrawTarget(BattleSubscreen *btlSubscreen)
                     battlerIndex, data->targetMonData[battlerIndex].partySlot);
                 StringTemplate_SetNickname(template, 0, Pokemon_GetBoxPokemon(partyMon));
                 StringTemplate_Format(template, message, formatMsg);
-                WideHudDrawButton(bx, by, 94, 16, accent, accent,
+                WideHudDrawButton(PANEL_BX, by, PANEL_BW, PANEL_TARGET_H, accent, accent,
                     selected, TRUE, message, FALSE, NULL);
                 String_Free(formatMsg);
             }
         }
     }
 
-    // Bottom CANCEL bar (y=37..52, button 4).
-    WideHudDrawButton(4, 37, 190, 16, WHUD_COL_SLATE, WHUD_COL_SLATE,
+    WideHudDrawButton(PANEL_BX, PANEL_TARGET_CANCEL_Y - top, PANEL_BW, PANEL_TARGET_H, WHUD_COL_SLATE, WHUD_COL_SLATE,
         cancelSel, TRUE, cancel, TRUE, NULL);
 
     String_Free(cancel);
     String_Free(message);
 }
 
+static BOOL PanelHit(int x, int y, int rx, int ry, int rw, int rh)
+{
+    return (x >= rx && x < rx + rw && y >= ry && y < ry + rh) ? TRUE : FALSE;
+}
+
+// Pixel HUD hit test (canvas pixels): the rects BdspHudDraw* draw, with the 2 px gaps
+// between stacked buttons split between their neighbours.
 static int BdspHudTouchButtonIndex(BattleSubscreen *btlSubscreen, int x, int y)
 {
     int menu = btlSubscreen->activeMenuConfigIndex;
+    int bx = GEN5_LAYOUT_PANEL_INNER_X;
 
-    if (x < 0 || x >= WIDE_HUD_WIDTH_PX || y < 0 || y >= HW_LCD_HEIGHT) {
+    if (x < GEN5_LAYOUT_PANEL_X || x >= WIDE_HUD_WIDTH_PX || y < 0 || y >= HW_LCD_HEIGHT) {
         return -1;
     }
 
     if (menu >= 13 && menu <= 17) {
-        int wx = BDSP_HUD_YESNO_X * 8;
         int wy = BDSP_HUD_YESNO_Y * 8;
-        if (x < wx || y < wy || y >= wy + BDSP_HUD_YESNO_H * 8) {
+        if (y < wy || y >= wy + BDSP_HUD_YESNO_H * 8) {
             return -1;
         }
         return (y - wy) < 24 ? 0 : 1; // YES=0, NO=1
     }
 
     if (menu == HUD_MENU_MOVE) {
-        int wx = BDSP_HUD_MOVE_X * 8; // 176
-        int wy = BDSP_HUD_MOVE_Y * 8; // 80
-        int lx, ly;
-        if (x < wx || y < wy) {
-            return -1;
+        MoveSelectData *moveData = &btlSubscreen->activeMenuData.moveData;
+        int i;
+        if (PanelHit(x, y, bx, PANEL_MOVE_CANCEL_Y - 1, PANEL_BW, PANEL_MOVE_CANCEL_H + 2)) {
+            return 0; // CANCEL
         }
-        lx = x - wx; // 0..165
-        ly = y - wy; // 0..111
-        if (ly >= 87 && ly < 109) {
-            if (lx >= 101) {
-                return 0; // CANCEL
-            }
-            if (lx >= 4) {
-                return btlSubscreen->activeMenuData.moveData.megaEvolutionAvailable ? 5 : -1;
-            }
-            return -1;
+        if (PanelHit(x, y, bx, PANEL_MOVE_INFO_Y - 1, PANEL_BW, PANEL_MOVE_INFO_H + 2)) {
+            return moveData->megaEvolutionAvailable ? 5 : -1;
         }
-        if (lx >= 4 && lx < 162 && ly >= 4 && ly < 87) {
-            int moveIdx = (ly - 4) / 21;
-            if (moveIdx >= 0 && moveIdx < 4 && btlSubscreen->activeMenuData.moveData.moveIDs[moveIdx] != 0) {
-                return 1 + moveIdx; // moves 1..4 at touch indices 1..4
+        for (i = 0; i < 4; i++) {
+            int cy0 = PANEL_MOVE_CELL_Y + i * PANEL_MOVE_CELL_STEP;
+            if (PanelHit(x, y, bx, cy0 - 1, PANEL_BW, PANEL_MOVE_CELL_STEP) && moveData->moveIDs[i] != 0) {
+                return 1 + i; // moves 1..4 at touch indices 1..4
             }
         }
         return -1;
     }
 
     if (menu == HUD_MENU_TARGET) {
-        int wx = BDSP_HUD_TARGET_X * 8; // 144
-        int wy = BDSP_HUD_TARGET_Y * 8; // 136
-        int lx, ly;
-        if (x < wx || y < wy) {
-            return -1;
-        }
-        lx = x - wx; // 0..197
-        ly = y - wy; // 0..55
-        if (ly >= 37) {
+        int row, col;
+        if (PanelHit(x, y, bx, PANEL_TARGET_CANCEL_Y - 1, PANEL_BW, PANEL_TARGET_H + 2)) {
             return 4; // CANCEL
         }
-        if (ly >= 3 && lx >= 4 && lx < 194) {
-            static const u8 layout[2][2] = { { 3, 1 }, { 0, 2 } };
-            int row = ly < 20 ? 0 : 1;
-            int col = lx < 99 ? 0 : 1;
-            return layout[row][col];
+        for (row = 0; row < 2; row++) {
+            for (col = 0; col < 2; col++) {
+                if (PanelHit(x, y, bx, PANEL_TARGET_ROW_Y(row, col) - 1, PANEL_BW, PANEL_TARGET_H + 2)) {
+                    return sPanelTargetTouchIdx[row][col];
+                }
+            }
         }
         return -1;
     }
 
     if (menu >= 1 && menu <= 10) {
-        int wx = BDSP_HUD_ACTION_X * 8; // 248
-        int wy = BDSP_HUD_ACTION_Y * 8; // 88
-        int lx, ly;
-        if (x < wx || y < wy) {
-            return -1;
-        }
-        lx = x - wx; // 0..93
-        ly = y - wy; // 0..103
-        if (lx < 3 || lx >= 91) {
-            return -1;
-        }
+        int i;
         if (menu == 5 || menu == 6) {
-            return (ly >= 74 && ly < 103) ? 0 : -1; // First battle: FIGHT only
+            return PanelHit(x, y, bx, PANEL_CMD_Y, PANEL_BW, PANEL_CMD_H + 5) ? 0 : -1; // First battle: FIGHT only
         }
         if (menu == 9 || menu == 10) {
-            if (ly >= 61 && ly < 82) {
-                return 0; // Pal Park: BALL
-            }
-            if (ly >= 82 && ly < 103) {
-                return 1; // Pal Park: RUN
+            for (i = 0; i < 2; i++) {
+                if (PanelHit(x, y, bx, PANEL_CMD_Y + i * PANEL_CMD_STEP - 1, PANEL_BW, PANEL_CMD_STEP)) {
+                    return i; // Pal Park: BALL, RUN
+                }
             }
             return -1;
         }
-        if (BdspHudHasWildQuickBall(btlSubscreen, menu) && ly >= 1 && ly < 19) {
+        if (BdspHudHasWildQuickBall(btlSubscreen, menu)
+            && PanelHit(x, y, bx, PANEL_CMD_PILL_Y - 1, PANEL_BW, PANEL_CMD_PILL_H + 2)) {
             return 1; // [X] BALL quick-bag pill
         }
-        if (ly >= 20 && ly < 40) {
-            return 0; // FIGHT / BALL
-        }
-        if (ly >= 40 && ly < 61) {
-            return 2; // POKeMON / MUD
-        }
-        if (ly >= 61 && ly < 82) {
-            return 1; // BAG / BAIT
-        }
-        if (ly >= 82 && ly < 103) {
-            return 3; // RUN / CANCEL
+        {
+            static const u8 sStackTouchIdx[4] = { 0, 2, 1, 3 }; // FIGHT, POKeMON, BAG, RUN
+            for (i = 0; i < 4; i++) {
+                if (PanelHit(x, y, bx, PANEL_CMD_Y + i * PANEL_CMD_STEP - 1, PANEL_BW, PANEL_CMD_STEP)) {
+                    return sStackTouchIdx[i];
+                }
+            }
         }
         return -1;
     }
@@ -2002,6 +2042,24 @@ static int HdHudEffectiveness(BattleSystem *battleSys, BattleSubscreen *btlSubsc
     return SIM_HUDHD_EFF_NORMAL;
 }
 
+// HD HUD rects (layout A): the same panel rows as the pixel HUD. Without the Gen 5 scene (the
+// legacy wide HD HUD) the enemy card and party strip sit at the panel's top right, so the move
+// list starts below them.
+static SIM_HudHD_Rect HdPanelRect(float y, float h)
+{
+    return (SIM_HudHD_Rect){ (float)GEN5_LAYOUT_PANEL_INNER_X, y, (float)PANEL_BW, h };
+}
+
+static float HdMoveCardY(int i)
+{
+    return SIM_Battle3D_Gen5Enabled() ? (float)(PANEL_MOVE_CELL_Y + i * PANEL_MOVE_CELL_STEP) : 46.0f + (float)(i * 25);
+}
+
+static float HdMoveCardH(void)
+{
+    return SIM_Battle3D_Gen5Enabled() ? (float)PANEL_MOVE_CELL_H : 23.0f;
+}
+
 static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudHD_Frame *frame,
     int *btnTouchIdx, int *moveTouchIdx)
 {
@@ -2033,7 +2091,7 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
         SIM_HudHD_Button *b0 = &frame->buttons[0];
         b0->visible = 1;
         b0->style = SIM_HUDHD_BUTTON_YES;
-        b0->rect = (SIM_HudHD_Rect){ 256.0f, 96.0f, 78.0f, 20.0f };
+        b0->rect = HdPanelRect((float)PANEL_YESNO_Y, 20.0f);
         HudStringToUtf8(yesStr, b0->label, sizeof(b0->label));
         b0->selected = (cy == 0) ? 1 : 0;
         b0->enabled = 1;
@@ -2042,7 +2100,7 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
         SIM_HudHD_Button *b1 = &frame->buttons[1];
         b1->visible = 1;
         b1->style = SIM_HUDHD_BUTTON_NO;
-        b1->rect = (SIM_HudHD_Rect){ 256.0f, 120.0f, 78.0f, 20.0f };
+        b1->rect = HdPanelRect((float)PANEL_YESNO_Y + 24.0f, 20.0f);
         HudStringToUtf8(noStr, b1->label, sizeof(b1->label));
         b1->selected = (cy == 1) ? 1 : 0;
         b1->enabled = 1;
@@ -2069,7 +2127,7 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
                 String *nameStr = MessageUtil_MoveName(moveData->moveIDs[i], HEAP_ID_BATTLE);
                 u32 moveClass = MoveTable_LoadParam(moveData->moveIDs[i], MOVEATTRIBUTE_CLASS);
                 mc->visible = 1;
-                mc->rect = (SIM_HudHD_Rect){ 178.0f, 74.0f + (float)(i * 23), 156.0f, 21.0f };
+                mc->rect = HdPanelRect(HdMoveCardY(i), HdMoveCardH());
                 HudStringToUtf8(nameStr, mc->name, sizeof(mc->name));
                 mc->type = (int)MoveTable_LoadParam(moveData->moveIDs[i], MOVEATTRIBUTE_TYPE);
                 if (moveClass == CLASS_PHYSICAL) {
@@ -2098,7 +2156,7 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
             SIM_HudHD_Button *mb = &frame->buttons[frame->numButtons];
             mb->visible = 1;
             mb->style = SIM_HUDHD_BUTTON_MEGA;
-            mb->rect = (SIM_HudHD_Rect){ 178.0f, 168.0f, 92.0f, 18.0f };
+            mb->rect = HdPanelRect(HdMoveCardY(4), 18.0f);
             HudStringToUtf8(megaStr, mb->label, sizeof(mb->label));
             mb->selected = (cy == 2 && cx == 0) ? 1 : 0;
             mb->enabled = 1;
@@ -2113,9 +2171,10 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
             SIM_HudHD_Button *cb = &frame->buttons[frame->numButtons];
             cb->visible = 1;
             cb->style = SIM_HUDHD_BUTTON_CANCEL;
+            // CANCEL under the MEGA toggle, or in its place
             cb->rect = moveData->megaEvolutionAvailable
-                ? (SIM_HudHD_Rect){ 274.0f, 168.0f, 60.0f, 18.0f }
-                : (SIM_HudHD_Rect){ 254.0f, 168.0f, 80.0f, 18.0f };
+                ? HdPanelRect(HdMoveCardY(4) + 21.0f, 18.0f)
+                : HdPanelRect(HdMoveCardY(4), 18.0f);
             snprintf(cb->label, sizeof(cb->label), "Back");
             cb->selected = (cy == 2 && (cx == 1 || !moveData->megaEvolutionAvailable)) ? 1 : 0;
             cb->enabled = 1;
@@ -2147,11 +2206,8 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
                     ? ((!cancelSel) && WideHudTargetMultiSelected(layout, row, col))
                     : ((!cancelSel) && (cy == row && cx == col));
 
-                tb->rect = (SIM_HudHD_Rect){
-                    col ? 242.0f : 146.0f,
-                    row ? 142.0f : 120.0f,
-                    92.0f, 18.0f
-                };
+                // One button per row: the foes on top, the allies below
+                tb->rect = HdPanelRect((float)PANEL_TARGET_ROW_Y(row, col), (float)PANEL_TARGET_H);
                 tb->style = SIM_HUDHD_BUTTON_GENERIC;
                 tb->selected = selected ? 1 : 0;
                 if (data->targetMonData[battlerIndex].isPresent) {
@@ -2175,7 +2231,7 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
             SIM_HudHD_Button *cb = &frame->buttons[frame->numButtons];
             cb->visible = 1;
             cb->style = SIM_HUDHD_BUTTON_CANCEL;
-            cb->rect = (SIM_HudHD_Rect){ 146.0f, 166.0f, 188.0f, 18.0f };
+            cb->rect = HdPanelRect((float)PANEL_TARGET_CANCEL_Y, (float)PANEL_TARGET_H);
             snprintf(cb->label, sizeof(cb->label), "Back");
             cb->selected = cancelSel ? 1 : 0;
             cb->enabled = 1;
@@ -2190,7 +2246,7 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
             SIM_HudHD_Button *b = &frame->buttons[0];
             b->visible = 1;
             b->style = SIM_HUDHD_BUTTON_FIGHT;
-            b->rect = (SIM_HudHD_Rect){ 248.0f, 162.0f, 86.0f, 24.0f };
+            b->rect = HdPanelRect((float)PANEL_CMD_Y, (float)(PANEL_CMD_H + 5));
             snprintf(b->label, sizeof(b->label), "Battle");
             b->selected = 1;
             b->enabled = 1;
@@ -2205,7 +2261,7 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
 
             b0->visible = 1;
             b0->style = SIM_HUDHD_BUTTON_FIGHT;
-            b0->rect = (SIM_HudHD_Rect){ 248.0f, 138.0f, 86.0f, 22.0f };
+            b0->rect = HdPanelRect((float)PANEL_CMD_Y, (float)PANEL_CMD_H);
             snprintf(b0->label, sizeof(b0->label), "Ball");
             b0->selected = (cy == 0) ? 1 : 0;
             b0->enabled = 1;
@@ -2213,7 +2269,7 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
 
             b1->visible = 1;
             b1->style = SIM_HUDHD_BUTTON_RUN;
-            b1->rect = (SIM_HudHD_Rect){ 248.0f, 164.0f, 86.0f, 22.0f };
+            b1->rect = HdPanelRect((float)(PANEL_CMD_Y + PANEL_CMD_STEP), (float)PANEL_CMD_H);
             snprintf(b1->label, sizeof(b1->label), "Run");
             b1->selected = (cy == 1) ? 1 : 0;
             b1->enabled = 1;
@@ -2227,7 +2283,7 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
             SIM_HudHD_Button *qb = &frame->buttons[frame->numButtons];
             qb->visible = 1;
             qb->style = SIM_HUDHD_BUTTON_QUICK_BALL;
-            qb->rect = (SIM_HudHD_Rect){ 248.0f, 74.0f, 86.0f, 18.0f };
+            qb->rect = HdPanelRect((float)PANEL_CMD_PILL_Y, (float)PANEL_CMD_PILL_H);
             snprintf(qb->label, sizeof(qb->label), "Ball");
             qb->selected = 0;
             qb->enabled = 1;
@@ -2245,7 +2301,7 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
             b = &frame->buttons[frame->numButtons];
             b->visible = 1;
             b->style = SIM_HUDHD_BUTTON_FIGHT;
-            b->rect = (SIM_HudHD_Rect){ 248.0f, 96.0f, 86.0f, 21.0f };
+            b->rect = HdPanelRect((float)PANEL_CMD_Y, (float)PANEL_CMD_H);
             snprintf(b->label, sizeof(b->label), "%s", fightLbl);
             b->selected = (cy == 0) ? 1 : 0;
             b->enabled = 1;
@@ -2254,7 +2310,7 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
             b = &frame->buttons[frame->numButtons];
             b->visible = 1;
             b->style = SIM_HUDHD_BUTTON_POKEMON;
-            b->rect = (SIM_HudHD_Rect){ 248.0f, 119.0f, 86.0f, 21.0f };
+            b->rect = HdPanelRect((float)(PANEL_CMD_Y + PANEL_CMD_STEP), (float)PANEL_CMD_H);
             snprintf(b->label, sizeof(b->label), "%s", partyLbl);
             b->selected = (cy == 1 && cx == 2) ? 1 : 0;
             b->enabled = 1;
@@ -2263,7 +2319,7 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
             b = &frame->buttons[frame->numButtons];
             b->visible = 1;
             b->style = SIM_HUDHD_BUTTON_BAG;
-            b->rect = (SIM_HudHD_Rect){ 248.0f, 142.0f, 86.0f, 21.0f };
+            b->rect = HdPanelRect((float)(PANEL_CMD_Y + 2 * PANEL_CMD_STEP), (float)PANEL_CMD_H);
             snprintf(b->label, sizeof(b->label), "%s", bagLbl);
             b->selected = (cy == 1 && cx == 0) ? 1 : 0;
             b->enabled = 1;
@@ -2272,7 +2328,7 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
             b = &frame->buttons[frame->numButtons];
             b->visible = 1;
             b->style = SIM_HUDHD_BUTTON_RUN;
-            b->rect = (SIM_HudHD_Rect){ 248.0f, 165.0f, 86.0f, 21.0f };
+            b->rect = HdPanelRect((float)(PANEL_CMD_Y + 3 * PANEL_CMD_STEP), (float)PANEL_CMD_H);
             snprintf(b->label, sizeof(b->label), "%s", runLbl);
             b->selected = (cy == 1 && cx == 1) ? 1 : 0;
             b->enabled = 1;
@@ -2759,9 +2815,14 @@ void BattleHud_SyncFrame(BattleSystem *battleSys)
             }
             frame.cards[ci].visible = 0;
         }
+        // Layout A: the foe's party strip hangs under its healthbox(es) in the scene's top
+        // left (battle.gif's foe tray zone); the player's sits in the command panel beside its
+        // healthbox, level with the box's lower half, and gives way to the menus.
         if (frame.partyStrips[1].visible) {
             frame.partyStrips[1].rect.x = 6.0f;
-            frame.partyStrips[1].rect.y = enemyCardVis ? (isDoubles ? 76.0f : 54.0f) : 15.0f;
+            frame.partyStrips[1].rect.y = enemyCardVis
+                ? (float)(GEN5_LAYOUT_FOE_BOX_Y + (isDoubles ? 52 : 35))
+                : (float)(GEN5_LAYOUT_FOE_BOX_Y + 8);
             frame.partyStrips[1].rect.w = 90.0f;
             frame.partyStrips[1].rect.h = 12.0f;
         }
@@ -2769,10 +2830,12 @@ void BattleHud_SyncFrame(BattleSystem *battleSys)
             if (menuOpen) {
                 frame.partyStrips[0].visible = 0;
             } else {
-                frame.partyStrips[0].rect.x = 244.0f;
-                frame.partyStrips[0].rect.y = playerCardVis ? (isDoubles ? 78.0f : 68.0f) : 108.0f;
-                frame.partyStrips[0].rect.w = 92.0f;
+                // 84 px: the renderer's minimum gen5 strip width (fx_hudhd.cpp)
+                frame.partyStrips[0].rect.x = (float)(GEN5_LAYOUT_PANEL_X + 1);
+                frame.partyStrips[0].rect.y = (float)(GEN5_LAYOUT_PLAYER_BOX_Y + 42 - 14);
+                frame.partyStrips[0].rect.w = 84.0f;
                 frame.partyStrips[0].rect.h = 12.0f;
+                (void)playerCardVis;
             }
         }
     }
