@@ -174,7 +174,8 @@ static const CameraZone sCameraZones[] = {
     },
     {
         // Canalave City Zone C: Mid-town Garius Canal Bridge (x=44..50, z=722..726).
-        // Subtle cinematic dip while crossing the canal span.
+        // Driftveil/Skyarrow-style dynamic yaw sweep across the moored canal boats,
+        // Gym Forge, and towering Skybridge as the player crosses the drawbridge.
         .mapHeaderID = MAP_HEADER_CANALAVE_CITY,
         .axis = CAMERA_ZONE_AXIS_X,
         .fadeTiles = 2,
@@ -182,17 +183,42 @@ static const CameraZone sCameraZones[] = {
         .z0 = 722,
         .x1 = 50,
         .z1 = 726,
-        .progressStart = 44,
+        .progressStart = 50,
         .progressEnd = 44,
-        .pitchDelta = F32_DEG_TO_IDX(12.0),
-        .yawDelta = 0,
-        .distanceDelta = FX32_CONST(-95.0),
-        .fovDelta = F32_DEG_TO_IDX(1.8),
+        .pitchDelta = F32_DEG_TO_IDX(18.0),
+        .yawDelta = F32_DEG_TO_IDX(10.0),
+        .distanceDelta = FX32_CONST(-110.0),
+        .fovDelta = F32_DEG_TO_IDX(2.5),
         .nearDelta = FX32_CONST(-40.0),
         .farDelta = FX32_CONST(500.0),
-        .targetOffsetY = FX32_CONST(4.0),
+        .targetOffsetY = FX32_CONST(8.0),
         .targetOffsetZ = 0,
-        .horizonWeight = 0,
+        .horizonWeight = FX32_ONE / 2,
+        .gen5Only = TRUE,
+    },
+    {
+        // Canalave City Zone D: South-to-North "Harbor Reveal" (x=40..61, z=732..750).
+        // Walking north from South Canalave (z=749) toward the mid-town canal and
+        // Garius Drawbridge (z=733) gently tilts the camera upward so the Twin-Tower
+        // Skybridge rises above the town rooftops ahead.
+        .mapHeaderID = MAP_HEADER_CANALAVE_CITY,
+        .axis = CAMERA_ZONE_AXIS_Z,
+        .fadeTiles = 3,
+        .x0 = 40,
+        .z0 = 732,
+        .x1 = 61,
+        .z1 = 750,
+        .progressStart = 749,
+        .progressEnd = 733,
+        .pitchDelta = F32_DEG_TO_IDX(11.0),
+        .yawDelta = 0,
+        .distanceDelta = FX32_CONST(-45.0),
+        .fovDelta = F32_DEG_TO_IDX(1.8),
+        .nearDelta = 0,
+        .farDelta = FX32_CONST(700.0),
+        .targetOffsetY = FX32_CONST(8.0),
+        .targetOffsetZ = 0,
+        .horizonWeight = FX32_ONE / 2,
         .gen5Only = TRUE,
     },
     {

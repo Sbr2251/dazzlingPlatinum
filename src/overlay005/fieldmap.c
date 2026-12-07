@@ -26,6 +26,7 @@
 #include "overlay005/honey_tree.h"
 #include "overlay005/land_data.h"
 #include "overlay005/field_camera_zones.h"
+#include "overlay005/field_harbor_fx.h"
 #include "overlay005/field_skybox.h"
 #include "overlay005/field_cinematics.h"
 #include "overlay005/map_name_popup.h"
@@ -761,6 +762,7 @@ static void ov5_021D15F4(FieldSystem *fieldSystem)
 
     PokeRadar_ClearIfAllOutOfView(fieldSystem);
     LandDataManager_RenderLoadedMaps(fieldSystem->landDataMan, fieldSystem->areaModelAttrs);
+    FieldHarborFx_Draw(fieldSystem);
 
     if (FieldMap_InDistortionWorld(fieldSystem) == TRUE) {
         DistWorld_RenderInactiveFloor(fieldSystem);
