@@ -52,18 +52,23 @@
 // (and the whole opponent intro, GIF 158-326) within a pixel or two.
 static const float kCamDefaultPos[3] = { 6.70f, 6.70f, 17.30f };
 static const float kCamDefaultTgt[3] = { 0.00f, 2.60f, 0.00f };
-// Doubles (legacy Gen 5 pads and scales) for layout A: a higher view from the right that, with the
-// lens shift, keeps the four battlers in SCENE around the doubles HUD. The foes stand at x 158 and
-// 210 with their feet at y 68-76, above the player box stack (y >= 79); the player's mons stand at
-// x 39 and 110 with their feet at y 145 and 173, left of the stack and their heads below the foe
-// box pair (y <= 75)
-static const float kCamDoublesPos[3] = { 9.00f, 7.50f, 21.00f };
-static const float kCamDoublesTgt[3] = { 0.00f, 1.00f, 0.00f };
+// Doubles: Black 2 uses CAMERA_DEFAULT too (view_camera.c), and command_zoom_double_first /
+// _second at the command menu of the left / right battler
+static const float kCamDoublesPos[3] = { 6.70f, 6.70f, 17.30f };
+static const float kCamDoublesTgt[3] = { 0.00f, 2.60f, 0.00f };
+static const float kCamCommandDoublePos[2][3] = {
+    { 0x2b33 / 4096.0f, 0x5333 / 4096.0f, 0x114cd / 4096.0f },
+    { 0x7b33 / 4096.0f, 0x5333 / 4096.0f, 0x114cd / 4096.0f },
+};
+static const float kCamCommandDoubleTgt[2][3] = {
+    { -0x4000 / 4096.0f, 0x119a / 4096.0f, 0.0f },
+    { 0x1000 / 4096.0f, 0x119a / 4096.0f, 0.0f },
+};
 // pokebw2 command_zoom_single.s: the command-menu camera (battle.gif 470-520), eased in over 7
 // frames as the menu opens, sprites at scale 1. Lower and to the left of CAMERA_DEFAULT: the
 // player's back sprite grows and is cropped by the text strip, the foe sits top right.
-static const float kCamCommandPos[3] = { 5.70f, 5.20f, 17.30f };
-static const float kCamCommandTgt[3] = { -1.00f, 1.10f, 0.00f };
+static const float kCamCommandPos[3] = { 0x5b33 / 4096.0f, 0x5333 / 4096.0f, 0x114cd / 4096.0f };
+static const float kCamCommandTgt[3] = { -0x1000 / 4096.0f, 0x119a / 4096.0f, 0.0f };
 #define COMMAND_CAM_IN_DUR (7.0f / 60.0f)
 #define COMMAND_CAM_OUT_DUR 0.35f
 // Sway weight time constant once the command pose is reached (s)
@@ -87,41 +92,63 @@ static const float kCamTrainerCloseupTgt[3] = { -1.13f, 2.01f, -19.88f };
 // The player's send-out (GIF 346-444): one low, wide shot from behind the player mat, held from
 // the end of the pan through the throw, the burst and the drop (enemy mat x 0.65-1.0,
 // y 0.47-0.54; player mat x 0.26-0.78, y 0.59-0.75).
-static const float kCamPlayerWidePos[3] = { 17.18f, 7.88f, 33.95f };
-static const float kCamPlayerWideTgt[3] = { 6.76f, 4.83f, 17.15f };
+// pokebw2 player_trainer_appear.s: CameraMove 2 (by) eye (0xa000, 0x1000, 0x10000), target
+// (0x6000, 0x2000, 0x10000) from CAMERA_DEFAULT
+static const float kCamPlayerWidePos[3] = { 6.70f + 0xa000 / 4096.0f, 6.70f + 0x1000 / 4096.0f, 17.30f + 0x10000 / 4096.0f };
+static const float kCamPlayerWideTgt[3] = { 0.00f + 0x6000 / 4096.0f, 2.60f + 0x2000 / 4096.0f, 0.00f + 0x10000 / 4096.0f };
 // Sprite scale multipliers while the camera is on the wide shot: BW2 shrinks its ortho sprites
 // less than perspective does for the near mon (Chimchar fills ~0.27 of the screen height at GIF
 // 420) and more for the far one (Starly ~0.09)
-#define WIDE_PLAYER_SCALE_MUL 1.332f
-#define WIDE_ENEMY_SCALE_MUL 0.786f
-// ... and on the command pose: pokebw2 draws the battlers FLAT (MultiCellSpriteCameraMode 0), at
-// the same screen scale as at CAMERA_DEFAULT, while our billboards are in perspective. The
-// command pose is a little nearer to both: these undo the growth (the view depth ratios).
-#define COMMAND_PLAYER_SCALE_MUL 0.945f
-#define COMMAND_ENEMY_SCALE_MUL 0.976f
+// These are Black 2's MultiCellSprite scale offsets (MultiCellSpriteScale): player_send_out.s
+// leaves the player's mon at 0x800 and player_trainer_appear.s takes the foe's side to 0x800 as
+// the camera goes behind the player; command_zoom_single.s and the idle cameras put both back at
+// 0x1000. They travel with the camera pose (PoseMul).
+#define WIDE_PLAYER_SCALE_MUL 0.5f
+#define WIDE_ENEMY_SCALE_MUL 0.5f
+#define COMMAND_PLAYER_SCALE_MUL 1.0f
+#define COMMAND_ENEMY_SCALE_MUL 1.0f
+
+// ---- Black 2's MultiCellSprite (MCSS) model (pokebw2 src/pml/pml_multi_cell_sprite.c,
+// src/battle/view/view_multi_cell_sprite.c) ----
+// FLAT (the default, BattleViewMultiCellSprite_Create flat = TRUE; every camera script's
+// MultiCellSpriteCameraMode 0): the sprite's origin is projected and the sprite drawn
+// orthographically at GetDefaultScaleImpl's flat scale / 16 DS pixels per sprite pixel: 32 / 16
+// on the player's side, 16 / 16 on the foe's, times the scale offset.
+#define MCSS_FLAT_PX_PLAYER (32.0f / 16.0f)
+#define MCSS_FLAT_PX_ENEMY (16.0f / 16.0f)
+// DEPTH (CameraMovePreset to a pose other than the default: the move camera): a camera-facing
+// sprite in perspective, 1/16 world unit per sprite pixel (G3_Vtx 0x100 per cell pixel) times
+// DEFAULT_SCALE_SINGLE / DOUBLE
+#define MCSS_UNITS_PER_PIXEL (1.0f / 16.0f)
+static const float kMcssScaleSingle[2] = { 0x1030 / 4096.0f, 0x11bf / 4096.0f };
+static const float kMcssScaleDouble[4] = { 0x11b8 / 4096.0f, 0x118e / 4096.0f, 0xe6a / 4096.0f, 0x1320 / 4096.0f };
+// view_camera.c GFL_G3DCameraCreate: perspective, sin/cos 0x399 / 0xf97 (fov 26 degrees),
+// aspect FX32_CONST(1.35) on the 4:3 screen: x is squeezed by (4/3) / 1.35
+#define BW2_PROJ_ASPECT 1.35f
+#define BW2_PROJ_X_SCALE ((4.0f / 3.0f) / BW2_PROJ_ASPECT)
 
 // pokebw2 view_multi_cell_sprite.c DEFAULT_POSITION_SINGLE / DEFAULT_POSITION_TRAINER[1]
-static const float kSinglePlayerPos[3] = { 0.50f, 0.40f, 7.00f };
-static const float kSingleEnemyPos[3] = { 0.30f, 0.40f, -10.00f };
+static const float kSinglePlayerPos[3] = { 0x800 / 4096.0f, 0x666 / 4096.0f, 0x7000 / 4096.0f };
+static const float kSingleEnemyPos[3] = { 0x4cd / 4096.0f, 0x666 / 4096.0f, -0xa000 / 4096.0f };
 static const float kTrainerEnemyPos[3] = { 0.00f, 0.40f, -12.00f };
-// Billboard scales giving the GIF's home sizes at CAMERA_DEFAULT: the enemy mon at 1.109 DS pixels
-// per sprite pixel (DEFAULT_SCALE_SINGLE[1] 0x11bf), the player's back sprite at 2.02 (BW2 back
-// sprites are doubled, DEFAULT_SCALE_SINGLE[0] 0x1030; battle.gif 458-520 shows 2.0), the opponent
-// trainer at 1.0 (GIF 200: the Youngster's 56-pixel figure is 56 DS pixels tall). The stream
-// canvas texel is one BW2 sprite pixel; the renderer's quad is 4.45 * scale * (1.06 player, 0.94
-// foe) * clamp(spriteScale, 0.75, 1.25) world units for 96 texels.
-#define SINGLE_PLAYER_MON_SCALE 0.972f
-#define SINGLE_ENEMY_MON_SCALE 1.705f
+// modelScale for the renderer's perspective quad (4.45 * scale * (1.06 player, 0.94 foe) *
+// clamp(spriteScale, 0.75, 1.25) world units for the 96 canvas rows): Black 2's DEPTH size,
+// 96 * DEFAULT_SCALE_SINGLE / 16, so the ground shadows and a battler without the MCSS model keep
+// Black 2's size. The stream texel is one Black 2 sprite pixel (backs clamp to 1.25, fronts 1).
+// The opponent trainer is at 1.0 DS px per pixel (GIF 200).
+#define SINGLE_PLAYER_MON_SCALE (96.0f * (0x1030 / 4096.0f) / 16.0f / (4.45f * 1.06f * 1.25f))
+#define SINGLE_ENEMY_MON_SCALE (96.0f * (0x11bf / 4096.0f) / 16.0f / (4.45f * 0.94f * 1.0f))
 #define OPP_TRAINER_SCALE 1.19f
 // World units per pixel of the 80-pixel trainer layout (the renderer's 4.9 * scale / 80)
 #define OPP_TRAINER_UNITS_PER_PX (4.9f * OPP_TRAINER_SCALE / 80.0f)
 
 // Legacy Gen 5 singles positions (doubles keep their own table)
+// pokebw2 DEFAULT_POSITION_DOUBLE (PLAYER_1, ENEMY_1, PLAYER_2, ENEMY_2)
 static const float kDoublePos[4][3] = {
-    { -1.6875f, 0.15f, 6.375f }, // Player Left
-    { 2.4250f, 0.15f, -10.375f }, // Enemy Right
-    { 2.5000f, 0.15f, 7.625f }, // Player Right
-    { -2.2000f, 0.15f, -11.5625f }, // Enemy Left
+    { -0x1b00 / 4096.0f, 0x666 / 4096.0f, 0x6600 / 4096.0f }, // Player Left
+    { 0x26cd / 4096.0f, 0x666 / 4096.0f, -0xa600 / 4096.0f }, // Enemy Right
+    { 0x2800 / 4096.0f, 0x666 / 4096.0f, 0x7a00 / 4096.0f }, // Player Right
+    { -0x2333 / 4096.0f, 0x666 / 4096.0f, -0xb900 / 4096.0f }, // Enemy Left
 };
 
 // ---- Reference timeline (seconds; one GIF frame = 0.03 s) ----
@@ -280,6 +307,19 @@ typedef struct Gen5CopyFrame {
     float step;
 } Gen5CopyFrame;
 
+// A battler drawn as Black 2's MultiCellSprite (UpdateMcss): flat (screen pixels per texel) or
+// depth (world units per texel), with its origin texel on its position
+typedef struct Gen5Mcss {
+    BOOL valid;
+    BOOL flat;
+    float px; // flat: DS pixels per canvas texel
+    float texelWorld; // depth: world units per canvas texel
+    BOOL anchored; // Black 2's origin is known (gen5_anchor.py)
+    float anchorU, anchorV; // the canvas texel on the position (else the centre column, footRow)
+    float pos[3]; // the position: the pad (plus the Platinum elevation without an origin)
+    float lastTexelWorld; // world units per texel last frame (the elevation's unit)
+} Gen5Mcss;
+
 typedef struct Gen5CamState {
     BOOL initialized;
     Gen5Phase phase;
@@ -346,6 +386,9 @@ typedef struct Gen5CamState {
 
     // 0..1: how far the camera has settled into a resting view (StepRestBlend)
     float restBlend;
+    // Black 2's MCSS model this frame, per battler (UpdateMcss)
+    Gen5Mcss mcss[SIM_BATTLE3D_MAX_BATTLERS];
+    int menuBattler; // the battler whose command menu is open (doubles: which command pose)
     // The capture ball (a legacy 2D sprite aimed at the default pose) is flying: no command pose
     BOOL holdDefault;
 
@@ -392,6 +435,25 @@ void BattleGen5Cam_SetElevation(int battler, int heightPx)
 
 // The altitude in world units at the billboard's scale: the renderer's mon quad is quadH tall
 // for 96 canvas rows, one canvas row per sprite pixel (fx_battle_gen5.cpp pass 3a)
+// Black 2's sprite origin in the stream canvas (BattleGen5Cam_SetMcssAnchor), set by the stage
+// every frame before BattleGen5Cam_Update; v <= 0: none
+static float sG5AnchorU[SIM_BATTLE3D_MAX_BATTLERS];
+static float sG5AnchorV[SIM_BATTLE3D_MAX_BATTLERS];
+
+void BattleGen5Cam_SetMcssAnchor(int battler, int u, int v)
+{
+    if (battler < 0 || battler >= SIM_BATTLE3D_MAX_BATTLERS) {
+        return;
+    }
+    sG5AnchorU[battler] = (float)u;
+    sG5AnchorV[battler] = (float)v;
+}
+
+void BattleGen5Cam_SetMenuBattler(int battler)
+{
+    sG5.menuBattler = battler;
+}
+
 static float ElevationWorld(int battler, BOOL isPlayer, float modelScale)
 {
     const Gen5SpriteRef *ref;
@@ -399,6 +461,14 @@ static float ElevationWorld(int battler, BOOL isPlayer, float modelScale)
 
     if (battler < 0 || battler >= SIM_BATTLE3D_MAX_BATTLERS || sG5ElevPx[battler] <= 0) {
         return 0.0f;
+    }
+    // Black 2's origin already holds the hover (a flier's art stands above it)
+    if (sG5AnchorV[battler] > 0.0f) {
+        return 0.0f;
+    }
+    // Drawn as an MCSS: the elevation is in canvas texels of its size
+    if (sG5.mcss[battler].valid && sG5.mcss[battler].lastTexelWorld > 0.0f) {
+        return (float)sG5ElevPx[battler] * sG5.mcss[battler].lastTexelWorld;
     }
     ref = &sG5.spriteRef[battler];
     spriteScale = ref->valid ? ref->spriteScale : (isPlayer ? 1.75f : 1.0f);
@@ -838,8 +908,9 @@ static BOOL CamIsAt(const float eye[3], const float tgt[3])
 // action is picked the camera eases back to CAMERA_DEFAULT for the messages (G17, GIF 560).
 static void StepIdleCameraDrift(void)
 {
-    const float *cmdPos = sG5.isDoubles ? kCamDoublesPos : kCamCommandPos;
-    const float *cmdTgt = sG5.isDoubles ? kCamDoublesTgt : kCamCommandTgt;
+    const int side = (sG5.menuBattler == 2) ? 1 : 0; // doubles: the left (0) or right (2) battler
+    const float *cmdPos = sG5.isDoubles ? kCamCommandDoublePos[side] : kCamCommandPos;
+    const float *cmdTgt = sG5.isDoubles ? kCamCommandDoubleTgt[side] : kCamCommandTgt;
 
     if (sG5.menuClosePending) {
         sG5.menuCloseTimer += sG5.dt;
@@ -1206,8 +1277,9 @@ static void StepSendOut(int battler, Gen5SendOut *so, SIM_Battle3DFrame *frame)
     if (isPlayer) {
         if (!sG5.settleStarted && so->sinceLanded >= SETTLE_DELAY) {
             sG5.settleStarted = TRUE;
-            // G15: a swoop from the wide shot home, no shake
-            CamMoveToEase(HomePos(), HomeTgt(), SETTLE_DUR, GEN5_EASE_SMOOTH);
+            // G15: a swoop from the wide shot home, no shake. Black 2's CameraMove brakes into the
+            // pose (recall_camera_default.s: 20 frames, 18 of them braking): fast start, soft landing
+            CamMoveToEase(HomePos(), HomeTgt(), SETTLE_DUR, GEN5_EASE_BRAKE);
             TimingLog("settle_start", battler);
         }
         if (!so->done && so->sinceLanded >= SETTLE_DELAY + SETTLE_DUR) {
@@ -1405,10 +1477,13 @@ typedef struct Gen5Projector {
     float bbUp[3]; // the renderer's cylindrical billboard up
     float fx, fy; // NDC per unit of view-space x / y at depth 1
     float shiftX; // the lens shift added to NDC x (SIM_Battle3DFrame.camShiftX)
+    float xScale; // Black 2's horizontal squeeze (SIM_Battle3DFrame.camProjXScale), in fx
+    float tanHalf; // tan(fov / 2)
 } Gen5Projector;
 
 // fx_battle_gen5.cpp Mat4LookAtRH + Mat4PerspectiveRH_ZO_DepthRemap (no roll)
-static void ProjectorSetup(Gen5Projector *p, const float eye[3], const float tgt[3], float fovDeg, float aspect, float shiftX)
+static void ProjectorSetup(Gen5Projector *p, const float eye[3], const float tgt[3], float fovDeg, float aspect, float shiftX,
+    float xScale)
 {
     float f[3] = { tgt[0] - eye[0], tgt[1] - eye[1], tgt[2] - eye[2] };
     float fl = sqrtf(f[0] * f[0] + f[1] * f[1] + f[2] * f[2]);
@@ -1455,8 +1530,10 @@ static void ProjectorSetup(Gen5Projector *p, const float eye[3], const float tgt
 
     t = tanf(fovDeg * 0.5f * (PI_F / 180.0f));
     p->fy = 1.0f / t;
-    p->fx = p->fy / (aspect > 0.25f ? aspect : 0.25f);
+    p->xScale = (xScale > 0.5f && xScale < 1.5f) ? xScale : 1.0f;
+    p->fx = p->fy / (aspect > 0.25f ? aspect : 0.25f) * p->xScale;
     p->shiftX = shiftX;
+    p->tanHalf = t;
 }
 
 static BOOL ProjectorPoint(const Gen5Projector *p, const float w[3], float *nx, float *ny, float *depth)
@@ -1487,19 +1564,51 @@ static BOOL ProjectorPoint(const Gen5Projector *p, const float w[3], float *nx, 
 #define LEGACY_ENEMY_NDC_X (LEGACY_PARTICLE_ENEMY_X / 128.0f - 1.0f)
 #define LEGACY_ENEMY_NDC_Y (1.0f - LEGACY_PARTICLE_ENEMY_Y / 96.0f)
 
-// The world point of a battler's billboard (fx_battle_gen5.cpp's mon billboard: feet on the pad
-// at footRow, quadH tall) under the texel (col, row) of its 128x96 stream canvas. quadH and
-// spriteScale are returned for the copy and offset scales.
-static void BillboardCanvasPoint(const Gen5Projector *p, BOOL isPlayer, float modelScale, const Gen5SpriteRef *ref,
-    float col, float row, float out[3], float *outQuadH, float *outSpriteScale)
+// The world point of a battler's sprite under the texel (col, row) of its 128x96 stream canvas,
+// as fx_battle_gen5.cpp draws it. As Black 2's MCSS (UpdateMcss): in the image plane, its origin
+// texel on its position, flat (flatPx DS pixels per texel at the position's depth) or depth
+// (texelWorld per texel). Else the legacy billboard (feet on the pad at footRow, quadH tall,
+// cylindrical up). quadH (96 texels' height in world units) and spriteScale are returned for the
+// copy and offset scales; texelX is a texel's width in world units.
+static void BillboardCanvasPointX(const Gen5Projector *p, BOOL isPlayer, float modelScale, const Gen5SpriteRef *ref,
+    float col, float row, float out[3], float *outQuadH, float *outSpriteScale, float *outTexelX)
 {
     const float *pad = isPlayer ? kSinglePlayerPos : kSingleEnemyPos;
+    const Gen5Mcss *mc = &sG5.mcss[isPlayer ? 0 : 1];
     float footRow = 84.0f, spriteScale = isPlayer ? 1.75f : 1.0f;
     float sc, quadH, footDrop, above, side;
 
     if (ref != NULL && ref->valid) {
         footRow = ref->footRow;
         spriteScale = ref->spriteScale;
+    }
+
+    if (mc->valid) {
+        float tw = mc->texelWorld, tx;
+        float aU = mc->anchored ? mc->anchorU : 64.0f;
+        float aV = mc->anchored ? mc->anchorV : footRow;
+        if (mc->flat) {
+            const float d[3] = { mc->pos[0] - p->eye[0], mc->pos[1] - p->eye[1], mc->pos[2] - p->eye[2] };
+            float depth = d[0] * p->fwd[0] + d[1] * p->fwd[1] + d[2] * p->fwd[2];
+            depth = depth > 1.0f ? depth : 1.0f;
+            tw = mc->px * 2.0f * depth * p->tanHalf / 192.0f;
+            tx = tw / p->xScale;
+        } else {
+            tx = tw;
+        }
+        for (int k = 0; k < 3; ++k) {
+            out[k] = mc->pos[k] + p->right[k] * (col - aU) * tx + p->up[k] * (aV - row) * tw;
+        }
+        if (outQuadH != NULL) {
+            *outQuadH = tw * 96.0f;
+        }
+        if (outSpriteScale != NULL) {
+            *outSpriteScale = spriteScale;
+        }
+        if (outTexelX != NULL) {
+            *outTexelX = tx;
+        }
+        return;
     }
 
     sc = modelScale * (isPlayer ? 1.06f : 0.94f);
@@ -1523,6 +1632,15 @@ static void BillboardCanvasPoint(const Gen5Projector *p, BOOL isPlayer, float mo
     if (outSpriteScale != NULL) {
         *outSpriteScale = spriteScale;
     }
+    if (outTexelX != NULL) {
+        *outTexelX = quadH / 96.0f;
+    }
+}
+
+static void BillboardCanvasPoint(const Gen5Projector *p, BOOL isPlayer, float modelScale, const Gen5SpriteRef *ref,
+    float col, float row, float out[3], float *outQuadH, float *outSpriteScale)
+{
+    BillboardCanvasPointX(p, isPlayer, modelScale, ref, col, row, out, outQuadH, outSpriteScale, NULL);
 }
 
 // The same under the point (frameX, frameY) of its legacy 80x80 frame. The stream canvas holds
@@ -1569,15 +1687,17 @@ static void UpdateCopyMap(const Gen5Projector *p, int battler, BOOL isPlayer, fl
     BattleGen5CopyMap *map = &sG5.copyMap[battler];
     const Gen5SpriteRef *ref = &sG5.spriteRef[battler];
     const Gen5CopyFrame *cf = &sG5.copyFrame[battler];
-    float quadH, spriteScale, w[3], nx, ny, depth, qx, qy, step;
+    float quadH, spriteScale, texelX, w[3], nx, ny, depth, qx, qy, step;
 
     map->valid = FALSE;
 
     if (cf->valid) {
-        BillboardCanvasPoint(p, isPlayer, modelScale, ref, cf->centreU, cf->centreV, w, &quadH, &spriteScale);
+        BillboardCanvasPointX(p, isPlayer, modelScale, ref, cf->centreU, cf->centreV, w, &quadH, &spriteScale, &texelX);
         step = cf->step;
     } else {
-        BillboardPoint(p, isPlayer, modelScale, ref, 40.0f, 40.0f, w, &quadH, &spriteScale);
+        float spriteScale0 = (ref != NULL && ref->valid) ? ref->spriteScale : (isPlayer ? 1.75f : 1.0f);
+        BillboardCanvasPointX(p, isPlayer, modelScale, ref, (float)MON_STREAM_ANCHOR_U, (float)MON_STREAM_GROUND_V - 40.0f / spriteScale0,
+            w, &quadH, &spriteScale, &texelX);
         step = 1.0f / spriteScale;
     }
 
@@ -1585,9 +1705,9 @@ static void UpdateCopyMap(const Gen5Projector *p, int battler, BOOL isPlayer, fl
         return;
     }
 
-    // 2D pixels per canvas texel (quadH / 96 world units both ways)
+    // 2D pixels per canvas texel (quadH / 96 world units tall, texelX wide)
     qy = quadH * p->fy / depth;
-    qx = (quadH / 96.0f) * p->fx / depth * (width2D * 0.5f);
+    qx = texelX * p->fx / depth * (width2D * 0.5f);
 
     map->x = (nx + 1.0f) * 0.5f * width2D;
     map->y = (1.0f - ny) * 0.5f * 192.0f;
@@ -1649,7 +1769,8 @@ static void UpdateLegacyRemap(const SIM_Battle3DFrame *frame)
         return;
     }
 
-    ProjectorSetup(&now, frame->camEye, frame->camTarget, frame->camFovDeg, frame->camAspect, frame->camShiftX);
+    ProjectorSetup(&now, frame->camEye, frame->camTarget, frame->camFovDeg, frame->camAspect, frame->camShiftX,
+        frame->camProjXScale);
     {
         int i;
         for (i = 0; i < 2; ++i) {
@@ -1726,6 +1847,57 @@ static void UpdateLegacyRemap(const SIM_Battle3DFrame *frame)
     sG5.remapValid = TRUE;
 }
 
+// Black 2's MultiCellSprite model for this frame (pokebw2 view_multi_cell_sprite.c,
+// pml_multi_cell_sprite.c): every battler is flat (screen pixels per texel: 2 on the player's side,
+// 1 on the foe's, times the scale offset) except while a move camera holds a preset pose other
+// than the default (the target close-up), where Black 2 clears the flat flag: depth, 1/16 world
+// unit per pixel times DEFAULT_SCALE_*. The origin texel (gen5_anchor.py) stands on the position.
+static void UpdateMcss(SIM_Battle3DFrame *frame)
+{
+    Gen5Projector now;
+    BOOL depthMode = (sG5.awayFromHome
+                         && (sG5.moveCamOnTarget || (sG5.isDoubles && sG5.phase == GEN5_PHASE_MOVE_ATTACK)))
+        ? TRUE
+        : FALSE;
+    int i;
+
+    ProjectorSetup(&now, frame->camEye, frame->camTarget, frame->camFovDeg, frame->camAspect, frame->camShiftX,
+        frame->camProjXScale);
+
+    for (i = 0; i < SIM_BATTLE3D_MAX_BATTLERS; ++i) {
+        SIM_Battle3DBattler *b = &frame->battlers[i];
+        Gen5Mcss *mc = &sG5.mcss[i];
+        BOOL isPlayer = b->isPlayer ? TRUE : FALSE;
+        float offset = sG5.isDoubles ? 1.0f : sG5.scaleMul[isPlayer ? 0 : 1];
+        float scaleDepth = sG5.isDoubles ? kMcssScaleDouble[i & 3] : kMcssScaleSingle[isPlayer ? 0 : 1];
+
+        mc->valid = TRUE;
+        mc->flat = depthMode ? FALSE : TRUE;
+        mc->px = (isPlayer ? MCSS_FLAT_PX_PLAYER : MCSS_FLAT_PX_ENEMY) * offset;
+        mc->texelWorld = scaleDepth * MCSS_UNITS_PER_PIXEL * offset;
+        mc->anchored = sG5AnchorV[i] > 0.0f ? TRUE : FALSE;
+        mc->anchorU = sG5AnchorU[i];
+        mc->anchorV = sG5AnchorV[i];
+        mc->pos[0] = b->worldX;
+        mc->pos[1] = b->worldY;
+        mc->pos[2] = b->worldZ;
+        if (mc->flat) {
+            const float d[3] = { b->worldX - now.eye[0], b->worldY - now.eye[1], b->worldZ - now.eye[2] };
+            float depth = d[0] * now.fwd[0] + d[1] * now.fwd[1] + d[2] * now.fwd[2];
+            depth = depth > 1.0f ? depth : 1.0f;
+            mc->lastTexelWorld = mc->px * 2.0f * depth * now.tanHalf / 192.0f;
+            b->flatPx = mc->px;
+            b->texelWorld = 0.0f;
+        } else {
+            mc->lastTexelWorld = mc->texelWorld;
+            b->flatPx = 0.0f;
+            b->texelWorld = mc->texelWorld;
+        }
+        b->anchorU = mc->anchored ? mc->anchorU : 0.0f;
+        b->anchorV = mc->anchored ? mc->anchorV : 0.0f;
+    }
+}
+
 // Legacy move-animation offsets on the billboards (Func_MoveBattler lunges, recoils, shakes,
 // dodges): the legacy sprite's offset from its resting place, in legacy pixels, moves the
 // billboard by as many of its own legacy pixels (a frame pixel: quadH / 96 / spriteScale world
@@ -1739,7 +1911,8 @@ static void ApplyLegacyOffsets(SIM_Battle3DFrame *frame)
         return;
     }
 
-    ProjectorSetup(&now, frame->camEye, frame->camTarget, frame->camFovDeg, frame->camAspect, frame->camShiftX);
+    ProjectorSetup(&now, frame->camEye, frame->camTarget, frame->camFovDeg, frame->camAspect, frame->camShiftX,
+        frame->camProjXScale);
 
     for (i = 0; i < 2; ++i) {
         SIM_Battle3DBattler *b = &frame->battlers[i];
@@ -1754,9 +1927,14 @@ static void ApplyLegacyOffsets(SIM_Battle3DFrame *frame)
         BillboardPoint(&now, isPlayer, b->modelScale > 0.01f ? b->modelScale : 1.0f, &sG5.spriteRef[i], 40.0f, 40.0f, w,
             &quadH, &spriteScale);
         unit = quadH / 96.0f / spriteScale;
-        b->worldX += (now.right[0] * dx - now.bbUp[0] * dy) * unit;
-        b->worldY += (now.right[1] * dx - now.bbUp[1] * dy) * unit;
-        b->worldZ += (now.right[2] * dx - now.bbUp[2] * dy) * unit;
+        {
+            // an MCSS stands in the image plane: its up is the camera's
+            const float *up = sG5.mcss[i].valid ? now.up : now.bbUp;
+            float ux = (sG5.mcss[i].valid && sG5.mcss[i].flat) ? unit / now.xScale : unit;
+            b->worldX += now.right[0] * dx * ux - up[0] * dy * unit;
+            b->worldY += now.right[1] * dx * ux - up[1] * dy * unit;
+            b->worldZ += now.right[2] * dx * ux - up[2] * dy * unit;
+        }
     }
 }
 
@@ -2172,6 +2350,7 @@ void BattleGen5Cam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame,
     // extra width extends to the right under the command panel. Every shot carries it, so the
     // intro, the swoop, the move camera and the resting views all compose in SCENE.
     frame->camShiftX = BattleGen5Cam_LayoutShiftX(frame->camAspect);
+    frame->camProjXScale = BW2_PROJ_X_SCALE;
 
     {
         BOOL introShot = (sG5.phase == GEN5_PHASE_TRAINER_APPEAR || sG5.phase == GEN5_PHASE_WILD_APPEAR
@@ -2187,6 +2366,7 @@ void BattleGen5Cam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame,
         StepRestBlend(rest);
     }
 
+    UpdateMcss(frame);
     ApplyLegacyOffsets(frame);
     UpdateLegacyRemap(frame);
 }
@@ -2367,5 +2547,9 @@ void BattleGen5Cam_GetDebug(BattleGen5CamDebug *out)
         out->sendOutActive[i] = sG5.sendOut[i].active;
         out->sendOutLanded[i] = sG5.sendOut[i].landed;
         out->sendOutDone[i] = sG5.sendOut[i].done;
+        out->mcssFlatPx[i] = (sG5.mcss[i].valid && sG5.mcss[i].flat) ? sG5.mcss[i].px : 0.0f;
+        out->mcssTexelWorld[i] = (sG5.mcss[i].valid && !sG5.mcss[i].flat) ? sG5.mcss[i].texelWorld : 0.0f;
+        out->mcssAnchor[i][0] = sG5.mcss[i].anchored ? sG5.mcss[i].anchorU : 0.0f;
+        out->mcssAnchor[i][1] = sG5.mcss[i].anchored ? sG5.mcss[i].anchorV : 0.0f;
     }
 }

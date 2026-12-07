@@ -2261,6 +2261,15 @@ static void SubmitBdspFrame(void)
                             psd != NULL ? psd[bi].yOffset : 0);
                     }
                     BattleGen5Cam_SetElevation(bi, Gen5ElevationPx(bi, spr, frame.battlers[bi].isPlayer));
+                    {
+                        // Black 2's sprite origin stands on the pad (gen5_anchor.py), when known
+                        int au = 0, av = 0;
+                        if (!BattleStageStream_GetMcssAnchor(sprIdx, &au, &av)) {
+                            au = 0;
+                            av = 0;
+                        }
+                        BattleGen5Cam_SetMcssAnchor(bi, au, av);
+                    }
                     for (k = 0; k < 16; ++k) { h ^= pal[k]; h *= 16777619u; }
                     h ^= (u32)bottomRow; h *= 16777619u;
                     h ^= (u32)sScale; h *= 16777619u;

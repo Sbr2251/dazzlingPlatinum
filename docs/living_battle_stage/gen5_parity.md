@@ -72,18 +72,19 @@ Owner decision 2026-12-06 (`gen5_layout_a.md`, `include/battle/battle_gen5_layou
   move between frames 473 and 529), so the idle drift is a gentle sway (`IdleSway`): about 1 DS px at
   the foe and 2 at the player's back sprite, eased in once the pose is reached. The capture ball
   (`BattleGen5Cam_HoldDefaultRest`) keeps CAMERA_DEFAULT until the next menu.
-- **Sprite scales**: BW2's `DEFAULT_SCALE_SINGLE`. The foe is drawn at 1.109 DS px per sprite pixel and
-  the player's back sprite at 2.02 at CAMERA_DEFAULT. Our billboards are perspective, but BW2 draws
-  them flat, so the command pose scales them by the view-depth ratio (`COMMAND_*_SCALE_MUL`) to keep
-  the same screen size. The wide send-out shot keeps its multipliers (`WIDE_*_SCALE_MUL`, measured on
-  GIF 441).
+- **Sprites as Black 2's MCSS** (`UpdateMcss`, `gen5_layout_a.md` has every value and source): flat
+  everywhere (2 DS px per sprite pixel on the player's side, 1 on the foe's, times the scale offsets of
+  the intro scripts) except the move close-ups (depth: `DEFAULT_SCALE_SINGLE / 16` world units per
+  pixel). Each species' Black 2 sprite origin (`battle_gen5_mcss_anchor.h`, made by
+  `tools/gen5_sprites/gen5_anchor.py` from the decomp's MCSS data) stands on the position, so fliers
+  hover by Black 2's own data. Platinum's altitude remains only for faces without Black 2 data.
 - **No resting zoom and no per-matchup framing.** The old adaptive framing (`StepRestFraming`,
   `RestSolve`, `GEN5_REST_ZOOM`) is gone. `inspect gen5` still reports `rest_blend` (1 once the
   camera has settled into a resting view), `rest_zoom` 1, `command_pose` and `sway`.
-- **Measured** (`parity_gen5.py capture-spec` + `sheets --scene`, Chimchar vs Starly): the pad rims
-  match GIF 481 and 466 to 1 px, and the wide shot (GIF 441) to 1 px. The foe matches to 1.5 px. The
-  player's back sprite sits 2-9 px left of the GIF's at the home poses. The offset follows its idle
-  animation, and it is 0 in the wide shot. `gen5_layout_a.md` has the rects for the HUD.
+- **Measured** (`parity_gen5.py capture-spec` + `sheets --scene`, Chimchar vs Starly): the pads match
+  GIF 481, 466 and 441 to 1 px. At the command pose the foe matches to 0.5 px and the player to
+  about 1 px (plus or minus its idle animation). At the home pose both sprites sit about 3 px
+  higher than in the GIF. `gen5_layout_a.md` has the rects and the remaining deltas.
 - **Suite rules**: the strip crops the player's back sprite from below, as in the GIF; only the top
   25% of the sprite (its head) must stay clear of it. While messages print, battle.gif shows only
   the top 30% of Chimchar (`strip_covers_player_head`). The player may

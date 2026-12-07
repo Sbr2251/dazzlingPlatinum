@@ -93,5 +93,7 @@ const u8 *BattleStageStream_GetFrame(int index);
 int BattleStageStream_GetScale(int index);
 // Cached opaque vertical bounds [outTop..outBottom] inside [0..outTexHeight-1]
 BOOL BattleStageStream_GetOpaqueBounds(int index, int *outTop, int *outBottom, int *outTexHeight);
+// Black 2's MultiCellSprite origin in the battler's stream canvas (texels); FALSE: none
+BOOL BattleStageStream_GetMcssAnchor(int index, int *outU, int *outV);
 
 #endif // POKEPLATINUM_BATTLE_BATTLE_STAGE_STREAM_H

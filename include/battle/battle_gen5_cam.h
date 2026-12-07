@@ -48,6 +48,11 @@ void BattleGen5Cam_HoldDefaultRest(void);
 // Layout A (battle_gen5_layout.h): the NDC x lens shift that puts battle.gif's 4:3 frame in
 // SCENE at this display aspect (SIM_Battle3DFrame.camShiftX); 0 on a 4:3 display
 float BattleGen5Cam_LayoutShiftX(float aspect);
+// Black 2's sprite origin in the battler's stream canvas (texels, gen5_anchor.py's table), set by
+// the stage every frame; v <= 0: none (the stream's own placement)
+void BattleGen5Cam_SetMcssAnchor(int battler, int u, int v);
+// The battler whose command menu opens (doubles: which command_zoom_double pose)
+void BattleGen5Cam_SetMenuBattler(int battler);
 // The hit flicker of this battler is running (NotifyHit): the stage keeps the sprite and reports
 // the frames the legacy flicker hides it (drawn as a black blink, as battle.gif f699-f705)
 BOOL BattleGen5Cam_IsHitBlinking(int battler);
@@ -120,6 +125,11 @@ typedef struct BattleGen5CamDebug {
     BOOL sendOutActive[SIM_BATTLE3D_MAX_BATTLERS];
     BOOL sendOutLanded[SIM_BATTLE3D_MAX_BATTLERS];
     BOOL sendOutDone[SIM_BATTLE3D_MAX_BATTLERS];
+    // Black 2's MCSS model (UpdateMcss): flat DS px per texel (0: depth), depth world units per
+    // texel, the origin texel (0, 0: none, the stream's own placement)
+    float mcssFlatPx[SIM_BATTLE3D_MAX_BATTLERS];
+    float mcssTexelWorld[SIM_BATTLE3D_MAX_BATTLERS];
+    float mcssAnchor[SIM_BATTLE3D_MAX_BATTLERS][2];
 } BattleGen5CamDebug;
 void BattleGen5Cam_GetDebug(BattleGen5CamDebug *out);
 

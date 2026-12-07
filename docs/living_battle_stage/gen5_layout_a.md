@@ -17,49 +17,87 @@ Reference: battle.gif frames in /tmp/dz/keep/ref/fNNNN.png (GIF frame k = f{k+1:
 - Wide send-out shot: frames 346-444.
 Contract: include/battle/battle_gen5_layout.h.
 
-## Camera (3D side), measured positions
+## Camera (3D side): Black 2's positioning, verbatim
 
-The camera worker's resting views reproduce battle.gif in SCENE (branch `gen5-layoutA/cam`):
-- An off-centre (lens-shift) projection (`SIM_Battle3DFrame.camShiftX`,
-  `BattleGen5Cam_LayoutShiftX`) puts the GIF's 4:3 frustum (FOV 26 degrees vertical, 4:3 wide)
-  at canvas x [0, 256). The extra width extends the arena to the right, under the panel. Every
-  shot carries it: the intro, the settle swoop, the move camera and the resting views.
-- No resting zoom and no per-matchup framing.
-- Messages at home use CAMERA_DEFAULT (GIF 458-469 and 560).
-- The command menu eases in 7 frames to pokebw2's `command_zoom_single` pose: eye (5.7, 5.2, 17.3),
-  target (-1.0, 1.1, 0.0) (GIF 470-520). The GIF holds this pose still, so the idle drift is only
-  a sway of about a pixel.
-- Sprite scales follow BW2's `DEFAULT_SCALE_SINGLE`: the foe at 1.109 DS px per sprite pixel and
-  the player's back sprite at 2.02, the same at both poses (BW2 draws them flat).
+Owner decision (2026-12-07): copy Black 2's battle positioning code and data verbatim from the
+pokebw2 decomp (`~/dz-team.noindex/gen5-ref/pokebw2`); battle.gif is only the check. Platinum
+Reforged patches Black 2's compiled engine in, so the decomp is the source of truth.
 
-Measured on our frames (`inspect gen5`, DS px in the 342 x 192 canvas, so SCENE x == canvas x),
-for Chimchar (player) vs Starly (foe). Rects are `[x, y, w, h]` of the opaque sprite pixels. They
-move by about a pixel with the idle sway and the sprites' idle animation.
+### Values taken from pokebw2
+
+| what | pokebw2 source | value | where here |
+|---|---|---|---|
+| home camera | `src/battle/view/view_camera.c` `CAMERA_DEFAULT_POS` / `_TARGET` | eye (6.7, 6.7, 17.3), target (0, 2.6, 0) | `kCamDefaultPos/Tgt` (singles and doubles) |
+| FOV, aspect, clip | `view_camera.c` `GFL_G3DCameraCreate(PERSPECTIVE, 0x399, 0xf97, FX32_CONST(1.35), 0, 1, 512)` | fov 26 degrees (sin 0x399 / cos 0xf97), aspect 1.35, near 1, far 512 | `sG5.fov`; renderer near/far; `BW2_PROJ_X_SCALE` |
+| command camera | `res/battle/animations/effects/command_zoom_single.s` `CameraMove 1, 0x5b33, 0x5333, 0x114cd, -0x1000, 0x119a, 0, 7` | eye (5.7, 5.2, 17.3), target (-1, 1.1, 0), 7 frames | `kCamCommandPos/Tgt`, `COMMAND_CAM_IN_DUR` |
+| doubles command cameras | `command_zoom_double_first.s` / `_second.s` | eye (2.7, 5.2, 17.3) target (-4, 1.1, 0); eye (7.7, 5.2, 17.3) target (1, 1.1, 0) | `kCamCommandDoublePos/Tgt` |
+| wide send-out shot | `player_trainer_appear.s` `CameraMove 2, 0xa000, 0x1000, 0x10000, 0x6000, 0x2000, 0x10000, 32` (by, from CAMERA_DEFAULT) | eye (16.7, 7.7, 33.3), target (6, 4.6, 16) | `kCamPlayerWidePos/Tgt` |
+| move close-ups | `src/move_effect/move_effect_battle_view_effect_vm.c` `sCameraPositionSingle` / `sCameraTargetSingle` | (unchanged from before) | `kCamSingle*` |
+| settle swoop ease | `recall_camera_default.s` `CameraMove ..., 20, 0, 18` | 20 frames, braking | `SETTLE_DUR`, `GEN5_EASE_BRAKE` |
+| battler positions | `src/battle/view/view_multi_cell_sprite.c` `DEFAULT_POSITION_SINGLE` / `_DOUBLE` | singles (0x800, 0x666, 0x7000), (0x4cd, 0x666, -0xa000); doubles (-0x1b00, 0x666, 0x6600), (0x26cd, 0x666, -0xa600), (0x2800, 0x666, 0x7a00), (-0x2333, 0x666, -0xb900) | `kSinglePlayerPos`, `kSingleEnemyPos`, `kDoublePos` (doubles were at y 0.15) |
+| flat sprite scale | `view_multi_cell_sprite.c` `BattleViewMultiCellSprite_GetDefaultScaleImpl(flat)`: `FX32_CONST(32)` player side, `16` foe side; `pml_multi_cell_sprite.c` ortho draw `scale / 16` | 2 DS px per sprite pixel (player), 1 (foe) | `MCSS_FLAT_PX_*` |
+| depth sprite scale | `DEFAULT_SCALE_SINGLE` {0x1030, 0x11bf}, `DEFAULT_SCALE_DOUBLE` {0x11b8, 0x118e, 0xe6a, 0x1320}; cells 1/16 unit per pixel (`G3_Vtx 0x100`) | world units per pixel = scale / 16 | `kMcssScale*`, `MCSS_UNITS_PER_PIXEL` |
+| flat vs depth | `BattleViewMultiCellSprite_Create` (`flat = TRUE`); `BattleViewEffectVM_CommandCameraMovePreset` (a preset other than the default clears flat; the default sets it again after the camera stops) | flat everywhere but the move close-ups | `UpdateMcss` |
+| scale offsets | `player_send_out.s` (0x800), `player_trainer_appear.s` (foe side 0x800), `command_zoom_single.s` / idle cameras (0x1000) | wide shot 0.5 / 0.5, elsewhere 1 | `WIDE_*_SCALE_MUL`, `COMMAND_*_SCALE_MUL` |
+| sprite origin per species | `res/pokemon/<species>/{front,back}_multi_cells.nmcr`, `_animations.nanr.lz11`, `_info.bin`, drawn by `MultiCellSpriteSystem_Draw` | the art's offset from the origin (fliers hover by their own data, Gyarados' front is drawn off centre) | `include/battle/battle_gen5_mcss_anchor.h` (generated) |
+
+### Conversions (where our renderer differs from MCSS)
+
+- **Sprite origin.** Our streams (`gen5_stream.py`) hold the PokeAPI GIFs' union box, centred and
+  standing on canvas row 87; Black 2's origin is lost there. `tools/gen5_sprites/gen5_anchor.py`
+  renders each species' first idle frame from the decomp's MCSS data (`gen5_mcss.py`, origin
+  known), registers it on the stream's first frame (opaque-mask agreement 0.85 or more; Chimchar,
+  Starly and the matchups below register at 0.97-1.00), and writes the origin's canvas texel per
+  species and face. The renderer puts that texel on the battler's position (`anchorU/V`).
+  1016 of 1190 faces are anchored. 30 faces don't register (resized or cropped streams: Lugia,
+  Ho-Oh, Rayquaza fronts...). Species after Black 2 have no data. Forms (PL_OTHERPOKE) are not in
+  the table yet. Those keep the old placement (centre column, feet on the union bottom) and
+  Platinum's altitude. A female member takes the male anchor.
+- **Flat sprites.** MCSS projects the origin and draws the sprite orthographically. Our quad lies in
+  the image plane at the origin's view depth, sized so a texel covers exactly `flatPx` DS pixels
+  (`SIM_Battle3DBattler.flatPx`), with the width divided by the projection's x squeeze.
+- **Depth sprites** (move close-ups): an image-plane quad of `scale / 16` world units per texel
+  (`texelWorld`).
+- **Aspect 1.35.** Black 2 projects with aspect 1.35 on the 4:3 screen. `camProjXScale` = (4/3) /
+  1.35 scales the projection's x (the arena, the positions); the flat sprites stay square.
+- **Layout A.** The lens shift (`camShiftX`) puts the 4:3 frame at SCENE x [0, 256).
+- **Not converted.** Black 2's ground shadow is the sprite's own cells laid flat
+  (`MULTI_CELL_SPRITE_MTX_SHADOW`, `SPECIES_SHADOWS` offsets); ours stays the ellipse under the
+  position. Black 2's long idle camera tracks (`idle_camera_1..6.s`) and the move-menu zoom-out
+  (`move_select_zoom_out.s`) are not used: battle.gif holds the command pose still, so the idle
+  sway is about a pixel.
+
+### Measured positions (Chimchar vs Starly, `inspect gen5`, DS px, SCENE x == canvas x)
+
+Rects are `[x, y, w, h]` of the opaque sprite pixels. They move by a pixel or two with the idle sway
+and the sprites' idle animations.
 
 | | command menu (GIF 470-520) | messages at home (GIF 458-469, 560) |
 |---|---|---|
-| foe sprite (Starly) | [178, 32, 43, 42]: feet y 74, centre x 200 | [164, 57, 41, 41]: feet y 98, centre x 185 |
-| player sprite (Chimchar) | [51, 82, 59, 87]: crosses the strip top (y 147) and the bottom edge | [27, 124, 54, 86]: mostly under the strip, cropped by the bottom edge |
-| foe pad (ellipse bounds) | [129, 63, 154, 25]: centre (206, 76), its right end under the panel | [117, 80, 150, 31]: centre (192, 96) |
-| player pad (ellipse bounds) | [-88, 115, 357, 138]: top edge y 115, far right x 269 | [-107, 143, 338, 160]: top edge y 143 |
-| foe ground shadow | [161, 78, 81, 10] | [146, 98, 80, 12] |
+| foe sprite (Starly) | [181, 37, 38, 38] | [167, 60, 36, 38] |
+| player sprite (Chimchar) | [57, 79, 58, 92]: the strip (y 147) and the bottom edge crop it | [34, 120, 52, 92]: mostly under the strip |
+| foe pad (ellipse bounds) | [129, 63, 153, 25] | [117, 80, 148, 31] |
+| player pad (ellipse bounds) | [-85, 115, 352, 138] | [-104, 143, 334, 160] |
+| foe ground shadow | [161, 78, 78, 9] | [148, 98, 75, 11] |
 
-Against battle.gif frame 481 (the GIF's 512 x 384, halved): the pad rims match to 1 px at every
-column measured. The foe's eye and feet match to 1.5 px. The player's back sprite sits 2-9 px
-(mean about 6) left of the GIF's. The offset changes with the idle animation and is 0 in the
-wide send-out shot, so it comes from the sprite art's own sway and anchor, not from the camera.
-Other species scale the same way: a tall back sprite (Wailord, Steelix, Garchomp) reaches the
-foe's pad, as in Black 2.
-
-Other matchups at the command pose (the foe's feet stay on its pad, at y 74-76):
+Other matchups at the command pose:
 
 | matchup | player rect | foe rect |
 |---|---|---|
-| Pikachu vs Zubat (flying, raised) | [55, 82, 70, 89] | [170, 24, 60, 43] |
-| Budew vs Gyarados (tall foe) | [57, 90, 50, 76] | [147, -6, 107, 90] |
-| Steelix vs Budew (big back) | [3, 38, 154, 134] | [184, 31, 29, 44] |
-| Wailord vs Onix | [-12, 30, 192, 127] | [161, -4, 76, 80] |
-| Garchomp vs Skarmory | [7, 32, 155, 141] | [161, 21, 76, 57] |
+| Pikachu vs Zubat (Black 2's origin: Zubat hovers by its own data) | [51, 77, 70, 94] | [177, 12, 53, 39] |
+| Budew vs Gyarados | [63, 87, 50, 80] | [174, -4, 94, 81] |
+| Steelix vs Budew | [9, 19, 152, 140] | [187, 36, 25, 40] |
+| Wailord vs Onix | [-15, 25, 188, 130] | [159, 6, 66, 72] |
+| Garchomp vs Skarmory | [13, 27, 152, 146] | [162, 26, 68, 52] |
 
-A small foe sits at x 175-225, y 30-76, clear of the foe box (`GEN5_LAYOUT_FOE_BOX_*`, top left)
-and above the player box (y >= 112). A big foe can reach y -6 and x 147-254.
+### Remaining deltas against battle.gif (`parity_gen5.py capture-spec` + `sheets --scene`, mask registration)
+
+- Pads: 0-1 px at the command pose (GIF 481), the home pose (GIF 466) and the wide shot (GIF 441).
+- Command pose: foe 0 px across, 0.5 px down over GIF 474-510. The player's back sprite is 1 px
+  across on average (from -1 to +3); its vertical offset follows the two idle animations (from -4
+  to +3).
+- Home pose (messages, GIF 458-469 and 556-570): both sprites sit 2.5-4.5 px higher than in the GIF,
+  and 1-2 px left, while the pads match. This is consistent with Black 2 drawing that pose in
+  depth mode, which offsets the multi-cell translation by `offsetScale`, rather than flat. Not
+  resolved.
+- Wide send-out shot (GIF 441): player 2.5 px left and 1.5 px up, foe 1 px.

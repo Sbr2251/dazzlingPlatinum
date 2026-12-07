@@ -830,7 +830,11 @@ class SpeciesCase(Case):
             self.extra[role] = {"species": species, "rect": r, "elev": b.get("elev"), "lift_px": lift,
                                 "addl_y_offset": (sd.get("front") or {}).get("addl_y_offset", 0),
                                 "px_per_row": px_per_row}
-            if role == "foe" and addl >= C.FLOATER_MIN_ADDL_Y and lift is not None:
+            anchored = bool(((b.get("mcss") or {}).get("anchor") or [0, 0])[1])
+            self.extra[role]["bw2_anchor"] = anchored
+            # A sprite on Black 2's origin (gen5_anchor.py) hovers by Black 2's own data, not by
+            # Platinum's altitude: the Platinum expectation doesn't apply
+            if role == "foe" and addl >= C.FLOATER_MIN_ADDL_Y and lift is not None and not anchored:
                 expect = 0.5 * addl * px_per_row
                 self.extra[role]["expected_lift_px"] = expect
                 # grounded = neither a raised world position nor a visible gap over the shadow

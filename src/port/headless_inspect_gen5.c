@@ -647,9 +647,11 @@ size_t HeadlessInspectGen5_Write(char *buf, size_t cap)
         Put(&out, ",\"occ\":[%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u]", b->occ[0], b->occ[1], b->occ[2], b->occ[3], b->occ[4],
             b->occ[5], b->occ[6], b->occ[7], b->occ[8], b->occ[9], b->occ[10], b->occ[11]);
         Put(&out, ",\"elev\":%.3f,\"foot_drop\":%.3f,\"quad_h\":%.3f,\"foot_row\":%d,\"tex\":[%d,%d],"
-                  "\"send_out\":{\"active\":%s,\"landed\":%s,\"done\":%s}}",
+                  "\"send_out\":{\"active\":%s,\"landed\":%s,\"done\":%s},"
+                  "\"mcss\":{\"flat_px\":%.3f,\"texel_world\":%.4f,\"anchor\":[%.0f,%.0f]}}",
             b->worldY, b->footDrop, b->quadH, b->footRow, b->texW, b->texH,
-            Bool(cam.sendOutActive[i]), Bool(cam.sendOutLanded[i]), Bool(cam.sendOutDone[i]));
+            Bool(cam.sendOutActive[i]), Bool(cam.sendOutLanded[i]), Bool(cam.sendOutDone[i]),
+            cam.mcssFlatPx[i], cam.mcssTexelWorld[i], cam.mcssAnchor[i][0], cam.mcssAnchor[i][1]);
     }
     Put(&out, "],");
 

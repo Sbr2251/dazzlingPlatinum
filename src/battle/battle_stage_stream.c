@@ -8,6 +8,7 @@
 #include "constants/heap.h"
 #include "constants/narc.h"
 
+#include "battle/battle_gen5_mcss_anchor.h"
 #include "battle_anim/ov12_022380BC.h"
 
 #include "heap.h"
@@ -63,6 +64,7 @@ typedef struct BattlerStream {
     u8 opaqueScanned;
     u8 opaqueTop;
     u8 opaqueBottom;
+    u16 member; // the loaded stream member, 0 for the classic frame
 } BattlerStream;
 
 typedef struct StageStream {
@@ -252,6 +254,7 @@ static void FinishLoad(int index, u16 member)
     stream->step = 0;
     stream->left = stream->steps[1];
     stream->rateLeft = 0;
+    stream->member = member;
 
     sSpriteStreamStats.loads++;
     sSpriteStreamStats.member[index] = member;
@@ -689,6 +692,36 @@ BOOL BattleStageStream_GetOpaqueBounds(int index, int *outTop, int *outBottom, i
     *outTop = stream->opaqueTop;
     *outBottom = stream->opaqueBottom;
     *outTexHeight = STREAM_CANVAS_HEIGHT;
+    return TRUE;
+}
+
+// Black 2's sprite origin in this battler's stream canvas (battle_gen5_mcss_anchor.h, made by
+// tools/gen5_sprites/gen5_anchor.py from the pokebw2 decomp's MCSS data): FALSE for a classic frame,
+// a form (PL_OTHERPOKE) or a face without Black 2 data. A female member takes the male anchor.
+BOOL BattleStageStream_GetMcssAnchor(int index, int *outU, int *outV)
+{
+    const BattlerStream *stream;
+    int species, file;
+    const short *a;
+
+    if (index < 0 || index >= MAX_MON_SPRITES) {
+        return FALSE;
+    }
+    stream = &sStageStream.battlers[index];
+    if (stream->data == NULL || stream->member == 0 || stream->narcID != NARC_INDEX_POKETOOL__POKEGRA__PL_POKEGRA) {
+        return FALSE;
+    }
+    species = stream->character / 6;
+    file = stream->character % 6;
+    if (species >= GEN5_MCSS_ANCHOR_COUNT || file >= 4) {
+        return FALSE;
+    }
+    a = &sGen5McssAnchor[species][(file >= 2) ? 2 : 0];
+    if (a[0] == GEN5_MCSS_ANCHOR_NONE || a[1] == GEN5_MCSS_ANCHOR_NONE) {
+        return FALSE;
+    }
+    *outU = a[0];
+    *outV = a[1];
     return TRUE;
 }
 

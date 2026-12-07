@@ -3694,6 +3694,7 @@ static void Task_PlayerSetCommandSelection(SysTask *task, void *data)
     }
 
     if (commandSetData->state == 0) {
+        BattleGen5Cam_SetMenuBattler(commandSetData->battler);
         BattleGen5Cam_NotifyMenu(TRUE);
     }
 
