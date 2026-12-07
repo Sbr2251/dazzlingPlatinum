@@ -1,0 +1,640 @@
+{
+ "name": "fly_town_map_first_three_destinations",
+ "_note": "Fly regression, Town Map variant: before each Fly, open the Town Map (start menu ROUTES) and back out, so the Town Map app's sprite system is created and torn down right before the Fly map and the Fly cut-in. A2-99 (Route 209): Hearthome, Veilstone, Pastoria.",
+ "tags": [
+  "fly"
+ ],
+ "requires_exists": [
+  "~/dz-team.noindex/parity-hudgame/.parity-out/saves/A2-99_end_of_arc2.sav"
+ ],
+ "start": {
+  "save": "~/dz-team.noindex/parity-hudgame/.parity-out/saves/A2-99_end_of_arc2.sav"
+ },
+ "config": {
+  "ScreenLayout": "wide",
+  "InternalResolutionScale": "4"
+ },
+ "env": {
+  "SIM_RENDERER": "gpu"
+ },
+ "steps": [
+  {
+   "step": 900
+  },
+  {
+   "press_until": {
+    "app": "field"
+   },
+   "keys": "A",
+   "press_frames": 10,
+   "interval_frames": 300,
+   "timeout_frames": 7200
+  },
+  {
+   "step": 300
+  },
+  {
+   "assert": {
+    "path": "player.map",
+    "op": "eq",
+    "value": "MAP_HEADER_ROUTE_209"
+   }
+  },
+  {
+   "press": "X",
+   "frames": 10
+  },
+  {
+   "step": 120
+  },
+  {
+   "press": "DOWN",
+   "frames": 10
+  },
+  {
+   "step": 30
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 240
+  },
+  {
+   "assert": {
+    "path": "field_ready",
+    "op": "eq",
+    "value": false
+   }
+  },
+  {
+   "screenshot": "1_hearthome_town_map_open"
+  },
+  {
+   "press": "B",
+   "frames": 10
+  },
+  {
+   "step": 300
+  },
+  {
+   "press": "B",
+   "frames": 10
+  },
+  {
+   "step": 60
+  },
+  {
+   "wait_until": {
+    "field_ready": true
+   },
+   "timeout_frames": 600
+  },
+  {
+   "step": 60
+  },
+  {
+   "press": "X",
+   "frames": 10
+  },
+  {
+   "step": 120
+  },
+  {
+   "press": "DOWN",
+   "frames": 10
+  },
+  {
+   "step": 30
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 240
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 60
+  },
+  {
+   "press": "DOWN",
+   "frames": 10
+  },
+  {
+   "step": 30
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 300
+  },
+  {
+   "assert": {
+    "path": "field_ready",
+    "op": "eq",
+    "value": false
+   }
+  },
+  {
+   "screenshot": "1_hearthome_fly_map_start"
+  },
+  {
+   "press": "LEFT",
+   "frames": 2
+  },
+  {
+   "step": 20
+  },
+  {
+   "press": "LEFT",
+   "frames": 2
+  },
+  {
+   "step": 20
+  },
+  {
+   "screenshot": "1_hearthome_fly_map_target"
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 60
+  },
+  {
+   "wait_until": {
+    "app": "field"
+   },
+   "timeout_frames": 1800
+  },
+  {
+   "wait_until": {
+    "player.map": "MAP_HEADER_HEARTHOME_CITY"
+   },
+   "timeout_frames": 1800
+  },
+  {
+   "wait_until": {
+    "field_ready": true
+   },
+   "timeout_frames": 1800
+  },
+  {
+   "step": 200
+  },
+  {
+   "screenshot": "1_hearthome_landed"
+  },
+  {
+   "assert": {
+    "path": "player.map",
+    "op": "eq",
+    "value": "MAP_HEADER_HEARTHOME_CITY"
+   }
+  },
+  {
+   "press": "X",
+   "frames": 10
+  },
+  {
+   "step": 120
+  },
+  {
+   "press": "UP",
+   "frames": 10
+  },
+  {
+   "step": 30
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 240
+  },
+  {
+   "assert": {
+    "path": "field_ready",
+    "op": "eq",
+    "value": false
+   }
+  },
+  {
+   "screenshot": "2_veilstone_town_map_open"
+  },
+  {
+   "press": "B",
+   "frames": 10
+  },
+  {
+   "step": 300
+  },
+  {
+   "press": "B",
+   "frames": 10
+  },
+  {
+   "step": 60
+  },
+  {
+   "wait_until": {
+    "field_ready": true
+   },
+   "timeout_frames": 600
+  },
+  {
+   "step": 60
+  },
+  {
+   "press": "X",
+   "frames": 10
+  },
+  {
+   "step": 120
+  },
+  {
+   "press": "DOWN",
+   "frames": 10
+  },
+  {
+   "step": 30
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 240
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 60
+  },
+  {
+   "press": "DOWN",
+   "frames": 10
+  },
+  {
+   "step": 30
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 300
+  },
+  {
+   "assert": {
+    "path": "field_ready",
+    "op": "eq",
+    "value": false
+   }
+  },
+  {
+   "screenshot": "2_veilstone_fly_map_start"
+  },
+  {
+   "press": "RIGHT",
+   "frames": 2
+  },
+  {
+   "step": 20
+  },
+  {
+   "press": "RIGHT",
+   "frames": 2
+  },
+  {
+   "step": 20
+  },
+  {
+   "press": "RIGHT",
+   "frames": 2
+  },
+  {
+   "step": 20
+  },
+  {
+   "press": "RIGHT",
+   "frames": 2
+  },
+  {
+   "step": 20
+  },
+  {
+   "press": "RIGHT",
+   "frames": 2
+  },
+  {
+   "step": 20
+  },
+  {
+   "press": "RIGHT",
+   "frames": 2
+  },
+  {
+   "step": 20
+  },
+  {
+   "press": "RIGHT",
+   "frames": 2
+  },
+  {
+   "step": 20
+  },
+  {
+   "press": "UP",
+   "frames": 2
+  },
+  {
+   "step": 20
+  },
+  {
+   "press": "UP",
+   "frames": 2
+  },
+  {
+   "step": 20
+  },
+  {
+   "press": "UP",
+   "frames": 2
+  },
+  {
+   "step": 20
+  },
+  {
+   "screenshot": "2_veilstone_fly_map_target"
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 60
+  },
+  {
+   "wait_until": {
+    "app": "field"
+   },
+   "timeout_frames": 1800
+  },
+  {
+   "wait_until": {
+    "player.map": "MAP_HEADER_VEILSTONE_CITY"
+   },
+   "timeout_frames": 1800
+  },
+  {
+   "wait_until": {
+    "field_ready": true
+   },
+   "timeout_frames": 1800
+  },
+  {
+   "step": 200
+  },
+  {
+   "screenshot": "2_veilstone_landed"
+  },
+  {
+   "assert": {
+    "path": "player.map",
+    "op": "eq",
+    "value": "MAP_HEADER_VEILSTONE_CITY"
+   }
+  },
+  {
+   "press": "X",
+   "frames": 10
+  },
+  {
+   "step": 120
+  },
+  {
+   "press": "UP",
+   "frames": 10
+  },
+  {
+   "step": 30
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 240
+  },
+  {
+   "assert": {
+    "path": "field_ready",
+    "op": "eq",
+    "value": false
+   }
+  },
+  {
+   "screenshot": "3_pastoria_town_map_open"
+  },
+  {
+   "press": "B",
+   "frames": 10
+  },
+  {
+   "step": 300
+  },
+  {
+   "press": "B",
+   "frames": 10
+  },
+  {
+   "step": 60
+  },
+  {
+   "wait_until": {
+    "field_ready": true
+   },
+   "timeout_frames": 600
+  },
+  {
+   "step": 60
+  },
+  {
+   "press": "X",
+   "frames": 10
+  },
+  {
+   "step": 120
+  },
+  {
+   "press": "DOWN",
+   "frames": 10
+  },
+  {
+   "step": 30
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 240
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 60
+  },
+  {
+   "press": "DOWN",
+   "frames": 10
+  },
+  {
+   "step": 30
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 300
+  },
+  {
+   "assert": {
+    "path": "field_ready",
+    "op": "eq",
+    "value": false
+   }
+  },
+  {
+   "screenshot": "3_pastoria_fly_map_start"
+  },
+  {
+   "press": "LEFT",
+   "frames": 2
+  },
+  {
+   "step": 20
+  },
+  {
+   "press": "LEFT",
+   "frames": 2
+  },
+  {
+   "step": 20
+  },
+  {
+   "press": "LEFT",
+   "frames": 2
+  },
+  {
+   "step": 20
+  },
+  {
+   "press": "DOWN",
+   "frames": 2
+  },
+  {
+   "step": 20
+  },
+  {
+   "press": "DOWN",
+   "frames": 2
+  },
+  {
+   "step": 20
+  },
+  {
+   "press": "DOWN",
+   "frames": 2
+  },
+  {
+   "step": 20
+  },
+  {
+   "press": "DOWN",
+   "frames": 2
+  },
+  {
+   "step": 20
+  },
+  {
+   "press": "DOWN",
+   "frames": 2
+  },
+  {
+   "step": 20
+  },
+  {
+   "press": "DOWN",
+   "frames": 2
+  },
+  {
+   "step": 20
+  },
+  {
+   "press": "DOWN",
+   "frames": 2
+  },
+  {
+   "step": 20
+  },
+  {
+   "screenshot": "3_pastoria_fly_map_target"
+  },
+  {
+   "press": "A",
+   "frames": 10
+  },
+  {
+   "step": 60
+  },
+  {
+   "wait_until": {
+    "app": "field"
+   },
+   "timeout_frames": 1800
+  },
+  {
+   "wait_until": {
+    "player.map": "MAP_HEADER_PASTORIA_CITY"
+   },
+   "timeout_frames": 1800
+  },
+  {
+   "wait_until": {
+    "field_ready": true
+   },
+   "timeout_frames": 1800
+  },
+  {
+   "step": 200
+  },
+  {
+   "screenshot": "3_pastoria_landed"
+  },
+  {
+   "assert": {
+    "path": "player.map",
+    "op": "eq",
+    "value": "MAP_HEADER_PASTORIA_CITY"
+   }
+  }
+ ],
+ "timeout": 1800
+}
