@@ -1159,7 +1159,6 @@ void FollowMon_OnPlayerStep(FieldSystem *fieldSystem, int oldX, int oldZ, int ne
         sFollowMon.targetDir = dir;
         MapObject_GetPosPtr(obj, &sFollowMon.startPos);
         sFollowMon.endPos = sFollowMon.startPos;
-        Sound_PlayEffect(SEQ_SE_DP_BOWA_sseq);
         return;
     }
 
