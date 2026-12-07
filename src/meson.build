@@ -382,6 +382,8 @@ pokeplatinum_c = files(
     'overlay005/model_attributes.c',
     'overlay005/field_camera.c',
     'overlay005/field_camera_zones.c',
+    'overlay005/field_harbor_fx.c',
+    'overlay005/field_skybox.c',
     'overlay005/field_cinematics.c',
     'overlay005/ov5_021D5BC0.c',
     'overlay005/texture_resource_manager.c',

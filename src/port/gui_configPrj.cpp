@@ -26,6 +26,26 @@ void ConfigPrjMain(bool * openState) {
     ConfigCheckBox("DebugBreak on GF assertion fail", (bool*)&myConfig->breakDebuggerOnGfAssert, configChanged);
     ConfigCheckBox("Hi-res dialogue text (prototype)", (bool*)&myConfig->hiResText, configChanged);
 
+    {
+        bool gen5Camera = myConfig->gen5FieldCamera != FALSE;
+        if (ImGui::Checkbox("Gen 5 Depth Camera", &gen5Camera)) {
+            myConfig->gen5FieldCamera = gen5Camera ? TRUE : FALSE;
+            configChanged = true;
+        }
+
+        static const char *const kLoadRadiusLabels[] = {
+            "2x2 (Classic DS)",
+            "3x3 (Wide)",
+            "5x5 (Gen 5)",
+        };
+        static const int kLoadRadiusValues[] = { 2, 3, 5 };
+        int radiusIdx = (myConfig->fieldLoadRadius <= 2) ? 0 : (myConfig->fieldLoadRadius <= 3 ? 1 : 2);
+        if (ImGui::Combo("Field Load Radius", &radiusIdx, kLoadRadiusLabels, 3)) {
+            myConfig->fieldLoadRadius = kLoadRadiusValues[radiusIdx];
+            configChanged = true;
+        }
+    }
+
     if(configChanged) {
         SIM_Config_prj_SaveConfigFile(myConfig);
     }

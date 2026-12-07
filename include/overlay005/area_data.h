@@ -6,7 +6,11 @@
 #include "overlay005/map_prop_animation.h"
 #include "overlay005/map_prop_material_shape.h"
 
+#ifdef SDK_PORT
+#define MAX_MAP_PROP_MODEL_FILES 1024
+#else
 #define MAX_MAP_PROP_MODEL_FILES 768
+#endif
 
 typedef struct AreaDataManagerLoadData {
     int areaDataArchiveID;

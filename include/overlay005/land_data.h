@@ -19,9 +19,14 @@
 
 typedef void (*MapLoadedCallback)(void *, const int, MapPropManager *const);
 
-// fx-wide extra loaded maps (3x3 load radius) are indexed after the DS
-// quadrants and QUADRANT_INVALID, so existing quadrant checks stay valid.
+// fx-wide extra loaded maps (up to 5x5 load radius on SDK_PORT, 3x3 otherwise)
+// are indexed after the DS quadrants and QUADRANT_INVALID, so existing quadrant
+// checks stay valid.
+#ifdef SDK_PORT
+#define LAND_DATA_EXTRA_MAP_COUNT 21
+#else
 #define LAND_DATA_EXTRA_MAP_COUNT 5
+#endif
 #define LAND_DATA_FIRST_EXTRA_INDEX (QUADRANT_INVALID + 1)
 #define LAND_DATA_LOADED_MAP_COUNT (LAND_DATA_FIRST_EXTRA_INDEX + LAND_DATA_EXTRA_MAP_COUNT)
 

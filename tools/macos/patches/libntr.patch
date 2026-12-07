@@ -59411,7 +59411,7 @@ index 77300c2..0000000
 -}
 \ No newline at end of file
 diff --git a/libraries/sim/src/sim_g3_GlobalState.cpp b/libraries/sim/src/sim_g3_GlobalState.cpp
-index c6d82f5..05d99ee 100644
+index c6d82f5..fdebb8c 100644
 --- a/libraries/sim/src/sim_g3_GlobalState.cpp
 +++ b/libraries/sim/src/sim_g3_GlobalState.cpp
 @@ -1,19 +1,50 @@
@@ -59533,11 +59533,91 @@ index c6d82f5..05d99ee 100644
  
  void GlobalState::SubmitPolygon(int numVerts) {
 -    RenderVertex glVerts[6];
-+    RenderVertex verts[6];
++    RenderVertex verts[12];
      u8 addPolygon = TRUE;
      int numFinalVerts = numVerts;
  
-@@ -92,14 +170,14 @@ void GlobalState::SubmitPolygon(int numVerts) {
+@@ -73,8 +151,67 @@ void GlobalState::SubmitPolygon(int numVerts) {
+         return;
+     }
+ 
+-    for(int i=0; i < numVerts; i++) {
+-        FixedPointVertex * curVtx = &mPolygonVerts[i];
++    // Near-plane clipping in 4D clip space (z + w >= 0, w > 0).
++    // Fast path: when every vertex is already in front of the near plane,
++    // leave mPolygonVerts untouched so stock camera frames stay bit-identical.
++    int inFrontCount = 0;
++    for (int i = 0; i < numVerts; i++) {
++        s64 w64 = (s64)mPolygonVerts[i].w;
++        s64 z64 = (s64)mPolygonVerts[i].z;
++        if (w64 > 0 && (z64 + w64) >= 0) {
++            inFrontCount++;
++        }
++    }
++    if (inFrontCount == 0) {
++        return;
++    }
++
++    FixedPointVertex polyVerts[6];
++    int polyCount = numVerts;
++    if (inFrontCount < numVerts) {
++        // Sutherland-Hodgman clip against near plane d = z + w >= 0 (and w >= 1).
++        polyCount = 0;
++        for (int i = 0; i < numVerts; i++) {
++            const FixedPointVertex &a = mPolygonVerts[i];
++            const FixedPointVertex &b = mPolygonVerts[(i + 1) % numVerts];
++            s64 dA = (s64)a.z + (s64)a.w;
++            s64 dB = (s64)b.z + (s64)b.w;
++            bool inA = (a.w > 0 && dA >= 0);
++            bool inB = (b.w > 0 && dB >= 0);
++            if (inA && polyCount < 6) {
++                polyVerts[polyCount++] = a;
++            }
++            if (inA != inB && polyCount < 6) {
++                double denom = (double)(dA - dB);
++                double t = (denom != 0.0) ? ((double)dA / denom) : 0.5;
++                if (t < 0.0) t = 0.0;
++                if (t > 1.0) t = 1.0;
++                FixedPointVertex v;
++                v.x = (fx32)((double)a.x + t * ((double)b.x - (double)a.x));
++                v.y = (fx32)((double)a.y + t * ((double)b.y - (double)a.y));
++                v.z = (fx32)((double)a.z + t * ((double)b.z - (double)a.z));
++                v.w = (fx32)((double)a.w + t * ((double)b.w - (double)a.w));
++                if (v.w < 1) v.w = 1;
++                v.r = (float)(a.r + t * (b.r - a.r));
++                v.g = (float)(a.g + t * (b.g - a.g));
++                v.b = (float)(a.b + t * (b.b - a.b));
++                v.a = (float)(a.a + t * (b.a - a.a));
++                v.s = (float)(a.s + t * (b.s - a.s));
++                v.t = (float)(a.t + t * (b.t - a.t));
++                polyVerts[polyCount++] = v;
++            }
++        }
++        if (polyCount < 3) {
++            return;
++        }
++    } else {
++        for (int i = 0; i < numVerts; i++) {
++            polyVerts[i] = mPolygonVerts[i];
++        }
++    }
++
++    for(int i=0; i < polyCount; i++) {
++        FixedPointVertex * curVtx = &polyVerts[i];
+     
+         // Truncate W to 24 bits
+         curVtx->w &= 0x00FFFFFF;
+@@ -85,6 +222,9 @@ void GlobalState::SubmitPolygon(int numVerts) {
+         floatX = FX_FX32_TO_F32(curVtx->x);
+         floatY = FX_FX32_TO_F32(curVtx->y);
+         floatW = FX_FX32_TO_F32(curVtx->w);
++        if (floatW == 0.0f) {
++            return;
++        }
+     
+         screenX = (((floatX+floatW)*256.0f) / (2*floatW));
+         screenY = (((floatY+floatW)*192.0f) / (2*floatW));
+@@ -92,20 +232,20 @@ void GlobalState::SubmitPolygon(int numVerts) {
          screenX = (screenX / 128.0f) - 1.0f;
          screenY = (screenY / 96.0f) - 1.0f;
      
@@ -59560,7 +59640,26 @@ index c6d82f5..05d99ee 100644
      }
  
      // Get the W size and remove the polygon if W is 0
-@@ -147,18 +225,18 @@ void GlobalState::SubmitPolygon(int numVerts) {
+     u32 wsize = 0;
+-    for(int i=0; i < 4; i++) {
+-        FixedPointVertex * curVtx = &mPolygonVerts[i];
++    for(int i=0; i < polyCount; i++) {
++        FixedPointVertex * curVtx = &polyVerts[i];
+         u32 w = curVtx->w;
+         if(w == 0){
+             addPolygon = FALSE;
+@@ -116,8 +256,8 @@ void GlobalState::SubmitPolygon(int numVerts) {
+     }
+ 
+     // Normalize W
+-    for(int i=0; i < 4; i++) {
+-        FixedPointVertex * curVtx = &mPolygonVerts[i];
++    for(int i=0; i < polyCount; i++) {
++        FixedPointVertex * curVtx = &polyVerts[i];
+         
+         s32 w, wshifted;
+         
+@@ -147,75 +287,143 @@ void GlobalState::SubmitPolygon(int numVerts) {
          	z = 0xFFFFFF;
          }
          
@@ -59570,20 +59669,38 @@ index c6d82f5..05d99ee 100644
 +        verts[i].w = (((float)w / 16777215.0f) * 2.0f) - 1.0f;
      }
  
-     // If we have a quad, convert it into 2 triangles
-     if(numVerts == 4) {
-         //make a copy of the quad
-         RenderVertex quad[4];
+-    // If we have a quad, convert it into 2 triangles
+-    if(numVerts == 4) {
+-        //make a copy of the quad
+-        RenderVertex quad[4];
 -        memcpy(quad, glVerts, sizeof(RenderVertex) * 4);
-+        memcpy(quad, verts, sizeof(RenderVertex) * 4);
- 
-         //Convert to 2 triangles
+-
+-        //Convert to 2 triangles
 -        #define CopyVertex(srcIdx, destIdx) memcpy(&glVerts[destIdx], &quad[srcIdx], sizeof(RenderVertex))
-+        #define CopyVertex(srcIdx, destIdx) memcpy(&verts[destIdx], &quad[srcIdx], sizeof(RenderVertex))
-         CopyVertex(0, 0);
-         CopyVertex(1, 1);
-         CopyVertex(2, 2);
-@@ -173,49 +251,121 @@ void GlobalState::SubmitPolygon(int numVerts) {
+-        CopyVertex(0, 0);
+-        CopyVertex(1, 1);
+-        CopyVertex(2, 2);
+-        CopyVertex(2, 3);
+-        CopyVertex(3, 4);
+-        CopyVertex(0, 5);
+-        #undef CopyVertex
+-
+-        numFinalVerts = 6;
++    // Convert convex polygon (3..6 verts) into a triangle fan
++    if(polyCount > 3) {
++        RenderVertex poly[6];
++        memcpy(poly, verts, sizeof(RenderVertex) * polyCount);
++        int outIdx = 0;
++        for (int t = 1; t < polyCount - 1 && outIdx + 3 <= 12; t++) {
++            verts[outIdx++] = poly[0];
++            verts[outIdx++] = poly[t];
++            verts[outIdx++] = poly[t + 1];
++        }
++        numFinalVerts = outIdx;
++    } else {
++        numFinalVerts = 3;
+     }
+ 
      // Check if any of the verts are horribly out of bounds
      // TODO: This is a HACK and we should eventually remove it
      for(int i=0; i < numFinalVerts; i++) {
@@ -59725,7 +59842,7 @@ index c6d82f5..05d99ee 100644
  			// decode texture and create it in the cache
  			//Convert the DS texture data into a format opengl can understand
  			u8 * outTexBuf = new u8[4*texImageParam.textureSSize * texImageParam.textureTSize];
-@@ -247,10 +397,16 @@ void GlobalState::FlushDrawCall() {
+@@ -247,10 +455,16 @@ void GlobalState::FlushDrawCall() {
  					break;
  			}
  
@@ -59743,7 +59860,7 @@ index c6d82f5..05d99ee 100644
  
  			// Texture buffer can be freed now, it has been sent to the GPU
  			delete[] outTexBuf;
-@@ -284,10 +440,11 @@ void GlobalState::FlushDrawCall() {
+@@ -284,10 +498,11 @@ void GlobalState::FlushDrawCall() {
  
  		float fogDepthBoundary[32];
  		float fogDensity[32];
@@ -59757,7 +59874,7 @@ index c6d82f5..05d99ee 100644
  		}
  
          mCurrentDrawCall->SetFogDepthTable(fogDepthBoundary);
-@@ -302,13 +459,13 @@ void GlobalState::FlushDrawCall() {
+@@ -302,13 +517,13 @@ void GlobalState::FlushDrawCall() {
          return;
      }
  
@@ -59773,7 +59890,7 @@ index c6d82f5..05d99ee 100644
      }
  
      mTransparentDrawCalls.clear();
-@@ -454,7 +611,6 @@ MtxFx44 GlobalState::GetCurrentMatrix() {
+@@ -454,7 +669,6 @@ MtxFx44 GlobalState::GetCurrentMatrix() {
  }
  
  void * GlobalState::GetTexturePointer() {
@@ -59781,7 +59898,7 @@ index c6d82f5..05d99ee 100644
  	switch( mVramTex ){
  		case GX_VRAM_TEX_0_A:
  		case GX_VRAM_TEX_01_AB:
-@@ -464,48 +620,32 @@ void * GlobalState::GetTexturePointer() {
+@@ -464,48 +678,32 @@ void * GlobalState::GetTexturePointer() {
  		case GX_VRAM_TEX_01_AD:
  		case GX_VRAM_TEX_012_ABD:
  		case GX_VRAM_TEX_012_ACD:
@@ -59835,7 +59952,7 @@ index c6d82f5..05d99ee 100644
  }
  
  void GlobalState::SetCurrentMatrix(const MtxFx44& matrix) {
-@@ -546,7 +686,23 @@ void GlobalState::SetPositionMatrix(const MtxFx44& matrix) {
+@@ -546,7 +744,23 @@ void GlobalState::SetPositionMatrix(const MtxFx44& matrix) {
  void GlobalState::UpdateClipMatrix() {
      mCurrentClipMatrix = Util::MultiplyMtxFx44(mCurrentPositionMatrix, mCurrentProjectionMatrix);
  

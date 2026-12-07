@@ -1,4 +1,5 @@
 #include "overlay005/land_data.h"
+#include "overlay005/field_camera_zones.h"
 
 #include <nitro.h>
 #include <string.h>
@@ -35,16 +36,21 @@
 
 #define MAP_LAZY_LOADER_SLOT_COUNT            2
 
-// fx-wide: with FieldLoadRadius=3 the field keeps the 3x3 of land blocks
-// centred on the tracked target's block loaded. The DS 2x2 window stays in
-// loadedMaps[QUADRANT_COUNT] and keeps its quadrant/lazy-load behaviour; the
-// remaining blocks of the 3x3 live in extraMaps, are loaded synchronously
-// when the centre block changes, and only add rendering, map props and
-// terrain/BDHC lookups a block further out. At radius 2 no extra map is
-// allocated and every path below is the DS one.
-#define LAND_DATA_EXTRA_MAP_COUNT_LOCAL 5
-#define MAP_LAZY_LOADER_MANAGER_COUNT         2
+// fx-wide: with FieldLoadRadius=3 (3x3) or FieldLoadRadius=5 (5x5 on SDK_PORT),
+// the field keeps the surrounding square of land blocks centred on the tracked
+// target's block loaded. The DS 2x2 window stays in loadedMaps[QUADRANT_COUNT]
+// and keeps its quadrant/lazy-load behaviour; the remaining blocks live in
+// extraMaps, are loaded synchronously when the centre block changes, and only
+// add rendering, map props and terrain/BDHC lookups further out. At radius 2 no
+// extra map is allocated and every path below is the DS one.
+#ifdef SDK_PORT
+#define LAND_DATA_EXTRA_MAP_COUNT_LOCAL       21
+#define MAP_MODEL_LAZY_LOADER_DATA_CHUNK_SIZE 0x40000
+#else
+#define LAND_DATA_EXTRA_MAP_COUNT_LOCAL       5
 #define MAP_MODEL_LAZY_LOADER_DATA_CHUNK_SIZE 0xE000
+#endif
+#define MAP_LAZY_LOADER_MANAGER_COUNT         2
 
 // The map model section of a land data file is either a plain NSBMD file or,
 // in this hack, an LZ10 stream (see tools/scripts/compress_land_data.py).
@@ -260,6 +266,11 @@ static const MapLoadFunctions sMapLoadWithoutAttributesFns = {
     LandDataManager_InitAndLoadWithoutAttributes,
     LandDataManager_LazyLoadWithoutAttributes
 };
+
+#ifdef SDK_PORT
+static u8 sExtraMapModelFiles[LAND_DATA_EXTRA_MAP_COUNT_LOCAL][MAP_MODEL_FILE_SIZE];
+static u8 sExtraMapBdhcFiles[LAND_DATA_EXTRA_MAP_COUNT_LOCAL][BDHC_BUFFER_SIZE];
+#endif
 
 static BOOL LandData_AreMapsInSameColumn(const int lhsX, const int rhsX, const int mapMatrixWidth)
 {
@@ -716,8 +727,9 @@ static BOOL LandDataManager_SetMapsToLazyLoaderManager(LandDataManager *landData
 void LandDataManager_Tick(FieldSystem *fieldSystem, LandDataManager *landDataMan)
 {
     // mmap-backed positional NARC reads do not disturb the core loader cursor;
-    // admit one nearest pending radius block per frame to cap walking spikes.
-    LandDataManager_RefreshExtraMaps(landDataMan, (int)landDataMan->trackedTargetMapMatrixIndex, 1);
+    // admit up to two nearest pending radius blocks per frame to keep 5x5
+    // chunk-boundary crossings smooth at 60fps.
+    LandDataManager_RefreshExtraMaps(landDataMan, (int)landDataMan->trackedTargetMapMatrixIndex, 2);
 
     MapLazyLoader *activeLazyLoader = &landDataMan->mapLazyLoaderMan[landDataMan->activeLazyLoaderManIndex].loader;
     MapLazyLoaderTrackedTarget *trackedTarget = &landDataMan->lazyLoaderTrackedTarget;
@@ -1266,6 +1278,13 @@ static void LandDataManager_RenderLoadedMapPtr(const LoadedMap *loadedMap, const
     position.y += landDataMan->offset.y;
     position.z += landDataMan->offset.z;
 
+    {
+        fx32 cullZ;
+        if (FieldCameraZones_GetHorizonCullZ(&cullZ) && (position.z - FX32_CONST(256.0)) > cullZ) {
+            return;
+        }
+    }
+
     if (loadedMap->valid == TRUE) {
         VecFx32 scale = { FX32_ONE, FX32_ONE, FX32_ONE };
         MtxFx33 rotationMatrix = { FX32_ONE, 0, 0, 0, FX32_ONE, 0, 0, 0, FX32_ONE };
@@ -1581,10 +1600,19 @@ static void LandDataManager_NewExtraMaps(LandDataManager *landDataMan)
         LoadedMap *loadedMap = Heap_Alloc(HEAP_ID_FIELD1, sizeof(LoadedMap));
         landDataMan->extraMaps[i] = loadedMap;
         loadedMap->valid = FALSE;
+#ifdef SDK_PORT
+        // Back extra chunk buffers in static BSS so 5x5 streaming does not
+        // pressure the 32 MB emulated heap (HEAP_ID_FIELD1).
+        loadedMap->mapModelFile = (NNSG3dResFileHeader *)sExtraMapModelFiles[i];
+        loadedMap->bdhcFile = sExtraMapBdhcFiles[i];
+        MI_CpuClear8(loadedMap->mapModelFile, MAP_MODEL_FILE_SIZE);
+        MI_CpuClear8(loadedMap->bdhcFile, BDHC_BUFFER_SIZE);
+#else
         // The four static model buffers belong to the DS window; extras own
         // heap buffers (MAP_MODEL_FILE_SIZE / BDHC_BUFFER_SIZE each).
         loadedMap->mapModelFile = Heap_Alloc(HEAP_ID_FIELD1, MAP_MODEL_FILE_SIZE);
         loadedMap->bdhcFile = Heap_Alloc(HEAP_ID_FIELD1, BDHC_BUFFER_SIZE);
+#endif
         if (landDataMan->skipMapProps == FALSE) {
             loadedMap->mapPropManager = MapPropManager_New(HEAP_ID_FIELD1);
         } else {
@@ -1610,6 +1638,8 @@ static void LandDataManager_RefreshExtraMaps(LandDataManager *landDataMan, const
         return;
     }
 
+    int half = (landDataMan->loadRadius >= 5) ? 2 : 1;
+    int maxDist = half * 2;
     int centreX = centreMapMatrixIndex % landDataMan->mapMatrixWidth;
     int centreZ = centreMapMatrixIndex / landDataMan->mapMatrixWidth;
 
@@ -1624,62 +1654,62 @@ static void LandDataManager_RefreshExtraMaps(LandDataManager *landDataMan, const
         int x = index % landDataMan->mapMatrixWidth;
         int z = index / landDataMan->mapMatrixWidth;
 
-        if (x < centreX - 1 || x > centreX + 1 || z < centreZ - 1 || z > centreZ + 1 || LandDataManager_IsCoreMapMatrixIndex(landDataMan, index)) {
+        if (x < centreX - half || x > centreX + half || z < centreZ - half || z > centreZ + half || LandDataManager_IsCoreMapMatrixIndex(landDataMan, index)) {
             LandDataManager_ResetExtraMap(loadedMap, landDataMan);
         }
     }
 
-    for (int distance = 0; distance <= 2 && loadedThisTick < loadBudget; distance++) {
-        for (int dz = -1; dz <= 1 && loadedThisTick < loadBudget; dz++) {
-            for (int dx = -1; dx <= 1 && loadedThisTick < loadBudget; dx++) {
+    for (int distance = 0; distance <= maxDist && loadedThisTick < loadBudget; distance++) {
+        for (int dz = -half; dz <= half && loadedThisTick < loadBudget; dz++) {
+            for (int dx = -half; dx <= half && loadedThisTick < loadBudget; dx++) {
                 if (abs(dx) + abs(dz) != distance) {
                     continue;
                 }
-            int x = centreX + dx;
-            int z = centreZ + dz;
+                int x = centreX + dx;
+                int z = centreZ + dz;
 
-            if (x < 0 || x >= landDataMan->mapMatrixWidth || z < 0 || z >= landDataMan->mapMatrixHeight) {
-                continue;
-            }
-
-            int mapMatrixIndex = z * landDataMan->mapMatrixWidth + x;
-
-            if (LandDataManager_IsCoreMapMatrixIndex(landDataMan, mapMatrixIndex)) {
-                continue;
-            }
-
-            BOOL alreadyLoaded = FALSE;
-
-            for (u8 i = 0; i < LAND_DATA_EXTRA_MAP_COUNT_LOCAL; i++) {
-                if (landDataMan->extraMaps[i]->mapMatrixIndex == mapMatrixIndex) {
-                    alreadyLoaded = TRUE;
-                    break;
+                if (x < 0 || x >= landDataMan->mapMatrixWidth || z < 0 || z >= landDataMan->mapMatrixHeight) {
+                    continue;
                 }
-            }
 
-            if (alreadyLoaded) {
-                continue;
-            }
+                int mapMatrixIndex = z * landDataMan->mapMatrixWidth + x;
 
-            for (u8 i = 0; i < LAND_DATA_EXTRA_MAP_COUNT_LOCAL; i++) {
-                if (landDataMan->extraMaps[i]->mapMatrixIndex == INVALID_MAP_MATRIX_INDEX) {
-                    u32 coreLoaderCursor = NARC_GetCursor(landDataMan->landDataNARC);
-                    LandDataManager_LoadIntoMap(landDataMan->extraMaps[i], mapMatrixIndex, landDataMan->areaDataMan, landDataMan->mapMatrix, landDataMan->mapMatrixWidth, landDataMan->mapMatrixHeight, AreaDataManager_IsOutdoorsLighting(landDataMan->areaDataMan), landDataMan);
-                    NARC_SetCursor(landDataMan->landDataNARC, coreLoaderCursor);
-#ifdef SDK_PORT
-                    {
-                        const char *fxDebug = getenv("SIM_FX_WIDE_DEBUG");
-                        if (fxDebug != NULL && fxDebug[0] == '1') {
-                            fprintf(stderr, "[fx-wide] extra map loaded: centre=%d index=%d slot=%d\n", centreMapMatrixIndex, mapMatrixIndex, i);
-                        }
+                if (LandDataManager_IsCoreMapMatrixIndex(landDataMan, mapMatrixIndex)) {
+                    continue;
+                }
+
+                BOOL alreadyLoaded = FALSE;
+
+                for (u8 i = 0; i < LAND_DATA_EXTRA_MAP_COUNT_LOCAL; i++) {
+                    if (landDataMan->extraMaps[i]->mapMatrixIndex == mapMatrixIndex) {
+                        alreadyLoaded = TRUE;
+                        break;
                     }
+                }
+
+                if (alreadyLoaded) {
+                    continue;
+                }
+
+                for (u8 i = 0; i < LAND_DATA_EXTRA_MAP_COUNT_LOCAL; i++) {
+                    if (landDataMan->extraMaps[i]->mapMatrixIndex == INVALID_MAP_MATRIX_INDEX) {
+                        u32 coreLoaderCursor = NARC_GetCursor(landDataMan->landDataNARC);
+                        LandDataManager_LoadIntoMap(landDataMan->extraMaps[i], mapMatrixIndex, landDataMan->areaDataMan, landDataMan->mapMatrix, landDataMan->mapMatrixWidth, landDataMan->mapMatrixHeight, AreaDataManager_IsOutdoorsLighting(landDataMan->areaDataMan), landDataMan);
+                        NARC_SetCursor(landDataMan->landDataNARC, coreLoaderCursor);
+#ifdef SDK_PORT
+                        {
+                            const char *fxDebug = getenv("SIM_FX_WIDE_DEBUG");
+                            if (fxDebug != NULL && fxDebug[0] == '1') {
+                                fprintf(stderr, "[fx-wide] extra map loaded: centre=%d index=%d slot=%d\n", centreMapMatrixIndex, mapMatrixIndex, i);
+                            }
+                        }
 #endif
-                    loadedThisTick++;
-                    break;
+                        loadedThisTick++;
+                        break;
+                    }
                 }
             }
         }
-    }
     }
 }
 
@@ -1874,8 +1904,10 @@ void LandDataManager_End(LandDataManager *landDataMan)
                 MapPropManager_Free(landDataMan->extraMaps[i]->mapPropManager);
             }
 
+#ifndef SDK_PORT
             Heap_Free(landDataMan->extraMaps[i]->mapModelFile);
             Heap_Free(landDataMan->extraMaps[i]->bdhcFile);
+#endif
             Heap_Free(landDataMan->extraMaps[i]);
             landDataMan->extraMaps[i] = NULL;
         }

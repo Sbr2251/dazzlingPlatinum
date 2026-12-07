@@ -16,6 +16,9 @@ enum LoadedMapBuffersAllocType {
 static void LoadedMapBuffers_InitFileBuffers(const u8 index, const int mapModelFileSize, const int bdhcFileSize, LoadedMapBuffers *buffers);
 
 static u8 sGlobalMapModelFiles[LOADED_MAP_BUFFERS_FILE_COUNT][MAP_MODEL_FILE_SIZE];
+#ifdef SDK_PORT
+static u8 sGlobalBdhcFiles[LOADED_MAP_BUFFERS_FILE_COUNT][BDHC_BUFFER_SIZE];
+#endif
 
 LoadedMapBuffers *LoadedMapBuffers_New(const BOOL allocBDHCFiles)
 {
@@ -25,7 +28,11 @@ LoadedMapBuffers *LoadedMapBuffers_New(const BOOL allocBDHCFiles)
     buffers->mapModelAllocType = LOADED_MAP_BUFFERS_ALLOC_STATIC;
 
     if (allocBDHCFiles) {
+#ifdef SDK_PORT
+        buffers->bdhcAllocType = LOADED_MAP_BUFFERS_ALLOC_STATIC;
+#else
         buffers->bdhcAllocType = LOADED_MAP_BUFFERS_ALLOC_HEAP;
+#endif
     }
 
     for (u8 i = 0; i < LOADED_MAP_BUFFERS_FILE_COUNT; i++) {
@@ -38,7 +45,11 @@ LoadedMapBuffers *LoadedMapBuffers_New(const BOOL allocBDHCFiles)
         }
 
         if (allocBDHCFiles) {
+#ifdef SDK_PORT
+            buffers->bdhcFiles[i] = (void *)&sGlobalBdhcFiles[i];
+#else
             buffers->bdhcFiles[i] = Heap_Alloc(HEAP_ID_FIELD1, BDHC_BUFFER_SIZE);
+#endif
 
             if (buffers->bdhcFiles[i] == NULL) {
                 return NULL;

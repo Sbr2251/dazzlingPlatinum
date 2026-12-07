@@ -109,6 +109,9 @@ static int IniHandler(void* user, const char* section, const char* name,
     if(MATCH("General", "DebugWideCamera")) {
         config->debugWideCamera = StringToBool(value);
     }
+    if(MATCH("General", "Gen5FieldCamera")) {
+        config->gen5FieldCamera = StringToBool(value);
+    }
     if(MATCH("Cheats", "RunFromTrainerBattles")) {
         config->runFromTrainerBattles = StringToBool(value);
     }
@@ -160,8 +163,9 @@ void SIM_Config_prj_LoadDefaults(SIM_Config_prj_type * aConfig)
   aConfig->waterReflections = FALSE;
   aConfig->particleBoost = TRUE;
   aConfig->particleBoostDensity = 3;
-  aConfig->fieldLoadRadius = 3;
+  aConfig->fieldLoadRadius = 5;
   aConfig->debugWideCamera = FALSE;
+  aConfig->gen5FieldCamera = TRUE;
   aConfig->battleHud = TRUE;
   aConfig->battleHudStyleHd = TRUE;
   aConfig->battleSpriteSizingHeight = TRUE;
@@ -204,6 +208,7 @@ void SIM_Config_prj_SaveConfigFile(SIM_Config_prj_type * aConfig)
     fprintf(configFile, "ParticleBoostDensity=%d\n", aConfig->particleBoostDensity);
     fprintf(configFile, "FieldLoadRadius=%d\n", aConfig->fieldLoadRadius);
     fprintf(configFile, "DebugWideCamera=%s\n", BoolToString(aConfig->debugWideCamera));
+    fprintf(configFile, "Gen5FieldCamera=%s\n", BoolToString(aConfig->gen5FieldCamera));
     fprintf(configFile, "BattleHud=%s\n", BoolToString(aConfig->battleHud));
     fprintf(configFile, "BattleHudStyle=%s\n", aConfig->battleHudStyleHd ? "hd" : "pixel");
     fprintf(configFile, "BattleSpriteSizing=%s\n", aConfig->battleSpriteSizingHeight ? "height" : "classic");
@@ -261,19 +266,27 @@ int SIM_Config_prj_FieldLoadRadius(void)
 {
     int radius = s_SIM_config_prj.fieldLoadRadius;
 
-    if (radius < 2) {
-        radius = 2;
+    if (SIM_Config_prj_EnvIsSet("SIM_HEADLESS")) {
+        if (SIM_Config_prj_EnvIsSet("SIM_FX_GEN5_CAMERA")) {
+            return 5;
+        }
+        if (SIM_Config_prj_EnvIsSet("SIM_FX_WIDE")) {
+            return 3;
+        }
+        if (!SIM_Config_prj_EnvIsSet("SIM_HEADLESS_INTERACTIVE_FX")) {
+            return 2;
+        }
     }
 
-    if (radius > 3) {
-        radius = 3;
-    }
-
-    if (SIM_Config_prj_EnvIsSet("SIM_HEADLESS") && !SIM_Config_prj_EnvIsSet("SIM_FX_WIDE")) {
+    if (radius <= 2) {
         return 2;
     }
 
-    return radius;
+    if (radius <= 3) {
+        return 3;
+    }
+
+    return 5;
 }
 
 BOOL SIM_Config_prj_DebugWideCamera(void)
@@ -287,6 +300,25 @@ BOOL SIM_Config_prj_DebugWideCamera(void)
     }
 
     return s_SIM_config_prj.debugWideCamera;
+}
+
+BOOL SIM_Config_prj_Gen5FieldCamera(void)
+{
+    const char *env = getenv("SIM_FX_GEN5_CAMERA");
+    if (env != NULL && env[0] != '\0') {
+        if (env[0] == '0') {
+            return FALSE;
+        }
+        if (env[0] == '1') {
+            return TRUE;
+        }
+    }
+
+    if (SIM_Config_prj_EnvIsSet("SIM_HEADLESS") && !SIM_Config_prj_EnvIsSet("SIM_HEADLESS_INTERACTIVE_FX")) {
+        return FALSE;
+    }
+
+    return s_SIM_config_prj.gen5FieldCamera;
 }
 
 BOOL SIM_Config_prj_FollowerEnabled(void)

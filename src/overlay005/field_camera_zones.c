@@ -11,10 +11,23 @@
 #include "field_task.h"
 #include "player_avatar.h"
 
+#ifdef SDK_PORT
+#include "port/sim_config_prj.h"
+#endif
+
 #define F32_DEG_TO_IDX(__deg) FX_DEG_TO_IDX(FX32_CONST(__deg))
 
 // Each frame the current offset moves 1/EASE_DIVISOR of the way to the target.
 #define EASE_DIVISOR 6
+
+// Safe clamping bounds for zone-adjusted cameras (prevents Gen 5 base + zone
+// deltas from overshooting past horizon or flipping behind target).
+#define CAMERA_ZONE_MIN_PITCH_IDX (-F32_DEG_TO_IDX(75.0))
+#define CAMERA_ZONE_MAX_PITCH_IDX (-F32_DEG_TO_IDX(6.0))
+#define CAMERA_ZONE_MIN_DIST      FX32_CONST(92.0)
+#define CAMERA_ZONE_MAX_DIST      FX32_CONST(1800.0)
+#define CAMERA_ZONE_MIN_FOV_IDX   F32_DEG_TO_IDX(4.0)
+#define CAMERA_ZONE_MAX_FOV_IDX   F32_DEG_TO_IDX(22.0)
 
 enum CameraZoneAxis {
     CAMERA_ZONE_AXIS_X = 0,
@@ -27,8 +40,22 @@ enum CameraZoneAxis {
 // scaled by the player's progress along the given axis, from progressStart
 // (weight 0) to progressEnd (weight 1). Both may run in either direction.
 //
-// At full weight the camera pitch is changed by pitchDelta (angle index units,
-// positive = flatter / lower camera) and the distance by distanceDelta.
+// When multiple zones overlap and their weights sum above 1, they cross-fade
+// via weighted average so adjacent zones (e.g. Overlook -> Bridge) transition
+// smoothly without overshooting.
+//
+// At full weight the camera offsets are applied relative to the active base
+// camera and clamped to safe final pitch/distance/FOV bounds:
+//   pitchDelta     : angle index units (positive = flatter / lower horizon)
+//   yawDelta       : angle index units (positive = rotate camera east around target)
+//   distanceDelta  : fx32 world units (negative = closer)
+//   fovDelta       : angle index units (positive = wider vertical half-FOV)
+//   nearDelta      : fx32 world units (negative = closer near clip)
+//   farDelta       : fx32 world units (positive = farther far clip)
+//   targetOffsetY  : fx32 world units (positive = look higher above player feet)
+//   targetOffsetZ  : fx32 world units (negative = look further north ahead)
+//   horizonWeight  : 0 or FX32_ONE (enables skybox/horizon backdrop)
+//   gen5Only       : TRUE to gate behind SIM_Config_prj_Gen5FieldCamera()
 typedef struct CameraZone {
     u16 mapHeaderID;
     u8 axis;
@@ -37,19 +64,29 @@ typedef struct CameraZone {
     s16 progressStart;
     s16 progressEnd;
     s32 pitchDelta;
+    s32 yawDelta;
     fx32 distanceDelta;
+    s32 fovDelta;
+    fx32 nearDelta;
+    fx32 farDelta;
+    fx32 targetOffsetY;
+    fx32 targetOffsetZ;
+    fx32 horizonWeight;
+    BOOL gen5Only;
 } CameraZone;
 
-// Stock CAMERA_TYPE_ZOOMED_IN (field_camera.c): pitch -54.657 deg, distance 515.456.
-// Top of the Lake Verity open stair: pitch -44.0 deg, distance 460.0.
+// Stock CAMERA_TYPE_DEFAULT (field_camera.c):
+//   pitch -59.0515 deg, distance 666.922, fovY 8.0914 deg (half-FOV),
+//   nearClip 150, farClip 900.
+// Gen 5 CAMERA_TYPE_DEFAULT:
+//   pitch -46.5 deg, distance 425.0, fovY 13.0 deg (half-FOV),
+//   nearClip 40, farClip 1650.
+// Stock CAMERA_TYPE_ZOOMED_IN (Lake Verity):
+//   pitch -54.657 deg, distance 515.456.
 static const CameraZone sCameraZones[] = {
     {
         // Lake Verity castle open staircase, see tools/lake_verity/layout.py
-        // STAIR = (23,31)-(24,36), STAIR_LANDING = (23,29)-(24,30).
-        // The box starts at z=37 (the h0 approach tile at the stair foot);
-        // progress runs from z=37 (0) to z=30 (1, the landing) so the full
-        // tilt is held across the landing and fades out going east through
-        // STAIR_WALL_GAP onto the F1 terrace.
+        // Always active (classic + Gen 5) so Lake Verity golden tests stay identical.
         .mapHeaderID = MAP_HEADER_LAKE_VERITY,
         .axis = CAMERA_ZONE_AXIS_Z,
         .fadeTiles = 2,
@@ -61,14 +98,321 @@ static const CameraZone sCameraZones[] = {
         .progressEnd = 30,
         .pitchDelta = F32_DEG_TO_IDX(10.656982421875),
         .distanceDelta = FX32_CONST(-55.4560546875),
+        .gen5Only = FALSE,
+    },
+    {
+        // Canalave City Zone A: North Harbor Overlook Plaza (Skyarrow-style hero view).
+        // Low -10 deg horizon pitch, 17.5 deg half-FOV, 180 dist, gentle +3 deg NNW yaw
+        // looking across the harbor bay toward Iron Island and the distant port skyline.
+        .mapHeaderID = MAP_HEADER_CANALAVE_CITY,
+        .axis = CAMERA_ZONE_AXIS_Z,
+        .fadeTiles = 2,
+        .x0 = 48,
+        .z0 = 701,
+        .x1 = 61,
+        .z1 = 707,
+        .progressStart = 709,
+        .progressEnd = 704,
+        .pitchDelta = F32_DEG_TO_IDX(36.5),
+        .yawDelta = F32_DEG_TO_IDX(3.0),
+        .distanceDelta = FX32_CONST(-245.0),
+        .fovDelta = F32_DEG_TO_IDX(4.5),
+        .nearDelta = FX32_CONST(-20.0),
+        .farDelta = FX32_CONST(1100.0),
+        .targetOffsetY = FX32_CONST(20.0),
+        .targetOffsetZ = FX32_CONST(-10.0),
+        .horizonWeight = FX32_ONE,
+        .gen5Only = TRUE,
+    },
+    {
+        // Canalave City Zone B: Grand Canalave Bay Suspension Bridge (chunk (1,21)).
+        // Sweeping scenic bridge camera looking along the towers, cables,
+        // Iron Island lighthouse, and time-of-day skybox.
+        .mapHeaderID = MAP_HEADER_CANALAVE_CITY,
+        .axis = CAMERA_ZONE_AXIS_Z,
+        .fadeTiles = 3,
+        .x0 = 36,
+        .z0 = 688,
+        .x1 = 62,
+        .z1 = 701,
+        .progressStart = 698,
+        .progressEnd = 692,
+        .pitchDelta = F32_DEG_TO_IDX(34.5),
+        .yawDelta = F32_DEG_TO_IDX(5.0),
+        .distanceDelta = FX32_CONST(-230.0),
+        .fovDelta = F32_DEG_TO_IDX(4.5),
+        .nearDelta = FX32_CONST(-20.0),
+        .farDelta = FX32_CONST(1100.0),
+        .targetOffsetY = FX32_CONST(20.0),
+        .targetOffsetZ = FX32_CONST(-6.0),
+        .horizonWeight = FX32_ONE,
+        .gen5Only = TRUE,
+    },
+    {
+        // Canalave City Zone B2: West Library Bridge Approach (x=33..42, z=700..707).
+        // Smoothly eases the camera back from the bridge span as the player descends
+        // onto the West Library Terrace.
+        .mapHeaderID = MAP_HEADER_CANALAVE_CITY,
+        .axis = CAMERA_ZONE_AXIS_Z,
+        .fadeTiles = 2,
+        .x0 = 33,
+        .z0 = 700,
+        .x1 = 42,
+        .z1 = 707,
+        .progressStart = 709,
+        .progressEnd = 703,
+        .pitchDelta = F32_DEG_TO_IDX(30.0),
+        .yawDelta = F32_DEG_TO_IDX(-4.0),
+        .distanceDelta = FX32_CONST(-205.0),
+        .fovDelta = F32_DEG_TO_IDX(4.0),
+        .nearDelta = FX32_CONST(-20.0),
+        .farDelta = FX32_CONST(1100.0),
+        .targetOffsetY = FX32_CONST(18.0),
+        .targetOffsetZ = FX32_CONST(-6.0),
+        .horizonWeight = FX32_ONE,
+        .gen5Only = TRUE,
+    },
+    {
+        // Canalave City Zone C: Mid-town Garius Canal Bridge (x=44..50, z=722..726).
+        // Driftveil/Skyarrow-style dynamic yaw sweep across the moored canal boats,
+        // Gym Forge, and towering Skybridge as the player crosses the drawbridge.
+        .mapHeaderID = MAP_HEADER_CANALAVE_CITY,
+        .axis = CAMERA_ZONE_AXIS_X,
+        .fadeTiles = 2,
+        .x0 = 44,
+        .z0 = 722,
+        .x1 = 50,
+        .z1 = 726,
+        .progressStart = 50,
+        .progressEnd = 44,
+        .pitchDelta = F32_DEG_TO_IDX(14.0),
+        .yawDelta = F32_DEG_TO_IDX(7.0),
+        .distanceDelta = FX32_CONST(-85.0),
+        .fovDelta = F32_DEG_TO_IDX(2.0),
+        .nearDelta = FX32_CONST(-12.0),
+        .farDelta = FX32_CONST(500.0),
+        .targetOffsetY = FX32_CONST(8.0),
+        .targetOffsetZ = 0,
+        .horizonWeight = 0,
+        .gen5Only = TRUE,
+    },
+    {
+        // Canalave City Zone D: South-to-North "Harbor Reveal" (x=40..61, z=732..750).
+        // Walking north from South Canalave (z=749) toward the mid-town canal and
+        // Garius Drawbridge (z=733) gently tilts the camera upward so the Twin-Tower
+        // Skybridge rises above the town rooftops ahead.
+        .mapHeaderID = MAP_HEADER_CANALAVE_CITY,
+        .axis = CAMERA_ZONE_AXIS_Z,
+        .fadeTiles = 3,
+        .x0 = 40,
+        .z0 = 732,
+        .x1 = 61,
+        .z1 = 750,
+        .progressStart = 749,
+        .progressEnd = 733,
+        .pitchDelta = F32_DEG_TO_IDX(11.0),
+        .yawDelta = 0,
+        .distanceDelta = FX32_CONST(-45.0),
+        .fovDelta = F32_DEG_TO_IDX(1.8),
+        .nearDelta = 0,
+        .farDelta = FX32_CONST(700.0),
+        .targetOffsetY = FX32_CONST(8.0),
+        .targetOffsetZ = 0,
+        .horizonWeight = 0,
+        .gen5Only = TRUE,
+    },
+    {
+        // Snowpoint City: Grand Temple Avenue & Aurora Glacier Overlook.
+        // Walking north from Snowpoint Gym plaza (z=216) up toward Snowpoint Temple
+        // (z=198) smoothly lowers the camera toward -8 deg, revealing the
+        // mountain range and live Aurora Borealis across the Arctic night sky.
+        .mapHeaderID = MAP_HEADER_SNOWPOINT_CITY,
+        .axis = CAMERA_ZONE_AXIS_Z,
+        .fadeTiles = 3,
+        .x0 = 359,
+        .z0 = 197,
+        .x1 = 375,
+        .z1 = 216,
+        .progressStart = 217,
+        .progressEnd = 207,
+        .pitchDelta = F32_DEG_TO_IDX(38.5),
+        .yawDelta = 0,
+        .distanceDelta = FX32_CONST(-245.0),
+        .fovDelta = F32_DEG_TO_IDX(5.0),
+        .nearDelta = FX32_CONST(-20.0),
+        .farDelta = FX32_CONST(1100.0),
+        .targetOffsetY = FX32_CONST(22.0),
+        .targetOffsetZ = FX32_CONST(-8.0),
+        .horizonWeight = FX32_ONE,
+        .gen5Only = TRUE,
+    },
+    {
+        // Sunyshore City: Solar Observatory Pier & Pokemon League Falls Overlook.
+        // Walking north onto the pier (z=743 -> 740) lowers pitch to -8 deg and pulls
+        // distance to 135 (keeping the camera north of Sunyshore's elevated blue skywalk
+        // at z=748..751 so it never cuts across the foreground). Stepping south off the
+        // pier (z=741 -> 743) glides smoothly back up to the -46.5 deg town view.
+        .mapHeaderID = MAP_HEADER_SUNYSHORE_CITY,
+        .axis = CAMERA_ZONE_AXIS_Z,
+        .fadeTiles = 2,
+        .x0 = 852,
+        .z0 = 737,
+        .x1 = 861,
+        .z1 = 742,
+        .progressStart = 743,
+        .progressEnd = 740,
+        .pitchDelta = F32_DEG_TO_IDX(38.5),
+        .yawDelta = 0,
+        .distanceDelta = FX32_CONST(-325.0),
+        .fovDelta = F32_DEG_TO_IDX(5.0),
+        .nearDelta = FX32_CONST(-22.0),
+        .farDelta = FX32_CONST(1100.0),
+        .targetOffsetY = FX32_CONST(20.0),
+        .targetOffsetZ = FX32_CONST(-22.0),
+        .horizonWeight = FX32_ONE,
+        .gen5Only = TRUE,
+    },
+    {
+        // Jubilife City: Metropolitan Central Boulevard & Skyline Vista.
+        // Walking north past the South Intersection (z=780) toward Central Plaza
+        // and Jubilife TV (z=756..744) gently tilts the Gen 5 camera toward -30.5 deg
+        // so the overhead LED archways, glass skyline, and skybox frame the avenue.
+        .mapHeaderID = MAP_HEADER_JUBILIFE_CITY,
+        .axis = CAMERA_ZONE_AXIS_Z,
+        .fadeTiles = 3,
+        .x0 = 165,
+        .z0 = 743,
+        .x1 = 181,
+        .z1 = 782,
+        .progressStart = 782,
+        .progressEnd = 758,
+        .pitchDelta = F32_DEG_TO_IDX(16.0),
+        .yawDelta = 0,
+        .distanceDelta = FX32_CONST(-105.0),
+        .fovDelta = F32_DEG_TO_IDX(2.5),
+        .nearDelta = FX32_CONST(-20.0),
+        .farDelta = FX32_CONST(600.0),
+        .targetOffsetY = FX32_CONST(12.0),
+        .targetOffsetZ = FX32_CONST(-6.0),
+        .horizonWeight = FX32_ONE,
+        .gen5Only = TRUE,
+    },
+    {
+        // Hearthome City: Grand Contest Promenade & Cathedral-Parkland Skyline.
+        // Walking north from the Upper Boulevard (z=703) under the Contest Hall
+        // Triumphal Archway (z=696) lifts the view to reveal the wrought-iron
+        // floral pergola, Contest Hall facade, twin bell spires, and live skybox.
+        .mapHeaderID = MAP_HEADER_HEARTHOME_CITY,
+        .axis = CAMERA_ZONE_AXIS_Z,
+        .fadeTiles = 3,
+        .x0 = 473,
+        .z0 = 690,
+        .x1 = 486,
+        .z1 = 702,
+        .progressStart = 703,
+        .progressEnd = 694,
+        .pitchDelta = F32_DEG_TO_IDX(30.0),
+        .yawDelta = 0,
+        .distanceDelta = FX32_CONST(-115.0),
+        .fovDelta = F32_DEG_TO_IDX(4.5),
+        .nearDelta = FX32_CONST(-20.0),
+        .farDelta = FX32_CONST(1200.0),
+        .targetOffsetY = FX32_CONST(18.0),
+        .targetOffsetZ = FX32_CONST(-8.0),
+        .horizonWeight = FX32_ONE,
+        .gen5Only = TRUE,
+    },
+    {
+        // Veilstone City Zone A: Meteor Shrine Sanctuary (SE crater terrace).
+        // Walking east through the Basalt-and-Starlight Gateway Arch (x=720) into
+        // the Fallen Star sanctuary gently lowers pitch and pans slightly east,
+        // framing the glowing Mega Starlight monoliths, craters, and skybox.
+        .mapHeaderID = MAP_HEADER_VEILSTONE_CITY,
+        .axis = CAMERA_ZONE_AXIS_X,
+        .fadeTiles = 3,
+        .x0 = 721,
+        .z0 = 614,
+        .x1 = 734,
+        .z1 = 635,
+        .progressStart = 719,
+        .progressEnd = 726,
+        .pitchDelta = F32_DEG_TO_IDX(16.0),
+        .yawDelta = F32_DEG_TO_IDX(6.0),
+        .distanceDelta = FX32_CONST(-65.0),
+        .fovDelta = F32_DEG_TO_IDX(2.5),
+        .nearDelta = FX32_CONST(-20.0),
+        .farDelta = FX32_CONST(600.0),
+        .targetOffsetY = FX32_CONST(10.0),
+        .targetOffsetZ = FX32_CONST(-4.0),
+        .horizonWeight = FX32_ONE,
+        .gen5Only = TRUE,
+    },
+    {
+        // Veilstone City Zone B: Department Store & Galactic Quarry Overlook Terrace.
+        // Walking north onto the Department Store terrace (z=603..606) dips pitch
+        // to showcase the towering Galactic HQ mesa, carved basalt quarry buttresses,
+        // floodlight towers, and live skybox above the northern cliff skyline.
+        .mapHeaderID = MAP_HEADER_VEILSTONE_CITY,
+        .axis = CAMERA_ZONE_AXIS_Z,
+        .fadeTiles = 3,
+        .x0 = 696,
+        .z0 = 599,
+        .x1 = 720,
+        .z1 = 607,
+        .progressStart = 610,
+        .progressEnd = 603,
+        .pitchDelta = F32_DEG_TO_IDX(22.0),
+        .yawDelta = 0,
+        .distanceDelta = FX32_CONST(-80.0),
+        .fovDelta = F32_DEG_TO_IDX(3.2),
+        .nearDelta = FX32_CONST(-20.0),
+        .farDelta = FX32_CONST(800.0),
+        .targetOffsetY = FX32_CONST(14.0),
+        .targetOffsetZ = FX32_CONST(-8.0),
+        .horizonWeight = FX32_ONE,
+        .gen5Only = TRUE,
     },
 };
 
+typedef struct CameraZoneTargets {
+    s64 pitch;
+    s64 yaw;
+    fx32 distance;
+    s64 fov;
+    fx32 nearDelta;
+    fx32 farDelta;
+    fx32 targetY;
+    fx32 targetZ;
+    fx32 horizonBlend;
+} CameraZoneTargets;
+
 typedef struct CameraZoneState {
     s32 curPitch; // angle index * FX32_ONE
+    s32 curYaw; // angle index * FX32_ONE
     fx32 curDistance;
-    s32 appliedPitch; // angle index
+    s32 curFov; // angle index * FX32_ONE
+    fx32 curNearDelta;
+    fx32 curFarDelta;
+    fx32 curTargetY;
+    fx32 curTargetZ;
+    fx32 curHorizonBlend;
+
+    s32 appliedPitch;
+    s32 appliedYaw;
     fx32 appliedDistance;
+    s32 appliedFov;
+    fx32 appliedNearDelta;
+    fx32 appliedFarDelta;
+    fx32 appliedTargetY;
+    fx32 appliedTargetZ;
+
+    s32 basePitch; // signed angle index (-32768..32767)
+    fx32 baseDistance;
+    s32 baseFov;
+    fx32 baseNearClip;
+    fx32 baseFarClip;
+    fx32 lastCamZ;
+    BOOL baseCaptured;
     BOOL snap;
 } CameraZoneState;
 
@@ -121,31 +465,44 @@ static fx32 ZoneProgress(fx32 coord, s16 start, s16 end)
     return progress;
 }
 
-static void ComputeTarget(FieldSystem *fieldSystem, s32 *outPitch, fx32 *outDistance)
+static void ComputeTarget(FieldSystem *fieldSystem, CameraZoneTargets *out)
 {
     int i;
     const VecFx32 *pos;
     fx32 tileX, tileZ, weight;
+    s64 sumWeight = 0;
+    s64 sumPitch = 0, sumYaw = 0, sumDist = 0, sumFov = 0;
+    s64 sumNear = 0, sumFar = 0, sumTargetY = 0, sumTargetZ = 0, sumHorizon = 0;
+    BOOL gen5Enabled = FALSE;
 
-    *outPitch = 0;
-    *outDistance = 0;
+    memset(out, 0, sizeof(*out));
 
     if (fieldSystem->playerAvatar == NULL || fieldSystem->location == NULL) {
         return;
     }
 
+#ifdef SDK_PORT
+    gen5Enabled = SIM_Config_prj_Gen5FieldCamera();
+#endif
+
     pos = PlayerAvatar_GetPos(fieldSystem->playerAvatar);
     tileX = WorldPosToTileCoord(pos->x);
     tileZ = WorldPosToTileCoord(pos->z);
 
-    for (i = 0; i < NELEMS(sCameraZones); i++) {
+    for (i = 0; i < (int)NELEMS(sCameraZones); i++) {
         const CameraZone *zone = &sCameraZones[i];
+
+        if (zone->gen5Only && !gen5Enabled) {
+            continue;
+        }
 
         if (zone->mapHeaderID != fieldSystem->location->mapHeaderID) {
             continue;
         }
 
-        weight = FX_Mul(BoxAxisWeight(tileX, zone->x0, zone->x1, zone->fadeTiles), BoxAxisWeight(tileZ, zone->z0, zone->z1, zone->fadeTiles));
+        weight = FX_Mul(
+            BoxAxisWeight(tileX, zone->x0, zone->x1, zone->fadeTiles),
+            BoxAxisWeight(tileZ, zone->z0, zone->z1, zone->fadeTiles));
 
         if (weight == 0) {
             continue;
@@ -157,8 +514,78 @@ static void ComputeTarget(FieldSystem *fieldSystem, s32 *outPitch, fx32 *outDist
             weight = FX_Mul(weight, ZoneProgress(tileZ, zone->progressStart, zone->progressEnd));
         }
 
-        *outPitch += weight * zone->pitchDelta;
-        *outDistance += FX_Mul(weight, zone->distanceDelta);
+        if (weight == 0) {
+            continue;
+        }
+
+        sumWeight += weight;
+        sumPitch += (s64)weight * zone->pitchDelta;
+        sumYaw += (s64)weight * zone->yawDelta;
+        sumDist += ((s64)weight * zone->distanceDelta) >> FX32_SHIFT;
+        sumFov += (s64)weight * zone->fovDelta;
+        sumNear += ((s64)weight * zone->nearDelta) >> FX32_SHIFT;
+        sumFar += ((s64)weight * zone->farDelta) >> FX32_SHIFT;
+        sumTargetY += ((s64)weight * zone->targetOffsetY) >> FX32_SHIFT;
+        sumTargetZ += ((s64)weight * zone->targetOffsetZ) >> FX32_SHIFT;
+        sumHorizon += ((s64)weight * zone->horizonWeight) >> FX32_SHIFT;
+    }
+
+    if (sumWeight > FX32_ONE) {
+        // Normalize overlapping zones so adjacent boxes cross-fade cleanly without overshoot.
+        out->pitch = (sumPitch * FX32_ONE) / sumWeight;
+        out->yaw = (sumYaw * FX32_ONE) / sumWeight;
+        out->distance = (fx32)((sumDist * FX32_ONE) / sumWeight);
+        out->fov = (sumFov * FX32_ONE) / sumWeight;
+        out->nearDelta = (fx32)((sumNear * FX32_ONE) / sumWeight);
+        out->farDelta = (fx32)((sumFar * FX32_ONE) / sumWeight);
+        out->targetY = (fx32)((sumTargetY * FX32_ONE) / sumWeight);
+        out->targetZ = (fx32)((sumTargetZ * FX32_ONE) / sumWeight);
+        out->horizonBlend = (fx32)((sumHorizon * FX32_ONE) / sumWeight);
+    } else {
+        out->pitch = sumPitch;
+        out->yaw = sumYaw;
+        out->distance = (fx32)sumDist;
+        out->fov = sumFov;
+        out->nearDelta = (fx32)sumNear;
+        out->farDelta = (fx32)sumFar;
+        out->targetY = (fx32)sumTargetY;
+        out->targetZ = (fx32)sumTargetZ;
+        out->horizonBlend = (fx32)sumHorizon;
+    }
+
+    // Clamp zone-induced targets relative to the active base camera so that
+    // flatter/closer Gen 5 base presets never overshoot past -6 deg pitch or
+    // below 130 world units distance.
+    if (sZoneState.baseCaptured) {
+        if (out->pitch != 0) {
+            s64 minPitchDelta = (s64)(CAMERA_ZONE_MIN_PITCH_IDX - sZoneState.basePitch) * FX32_ONE;
+            s64 maxPitchDelta = (s64)(CAMERA_ZONE_MAX_PITCH_IDX - sZoneState.basePitch) * FX32_ONE;
+            if (out->pitch < minPitchDelta) {
+                out->pitch = minPitchDelta;
+            } else if (out->pitch > maxPitchDelta) {
+                out->pitch = maxPitchDelta;
+            }
+        }
+
+        if (out->distance != 0) {
+            fx32 minDistDelta = CAMERA_ZONE_MIN_DIST - sZoneState.baseDistance;
+            fx32 maxDistDelta = CAMERA_ZONE_MAX_DIST - sZoneState.baseDistance;
+            if (out->distance < minDistDelta) {
+                out->distance = minDistDelta;
+            } else if (out->distance > maxDistDelta) {
+                out->distance = maxDistDelta;
+            }
+        }
+
+        if (out->fov != 0) {
+            s64 minFovDelta = (s64)(CAMERA_ZONE_MIN_FOV_IDX - sZoneState.baseFov) * FX32_ONE;
+            s64 maxFovDelta = (s64)(CAMERA_ZONE_MAX_FOV_IDX - sZoneState.baseFov) * FX32_ONE;
+            if (out->fov < minFovDelta) {
+                out->fov = minFovDelta;
+            } else if (out->fov > maxFovDelta) {
+                out->fov = maxFovDelta;
+            }
+        }
     }
 }
 
@@ -175,53 +602,145 @@ static s32 EaseToward(s32 cur, s32 target)
 
 void FieldCameraZones_Reset(void)
 {
-    sZoneState.curPitch = 0;
-    sZoneState.curDistance = 0;
-    sZoneState.appliedPitch = 0;
-    sZoneState.appliedDistance = 0;
+    memset(&sZoneState, 0, sizeof(sZoneState));
     sZoneState.snap = TRUE;
+}
+
+fx32 FieldCameraZones_GetHorizonBlend(void)
+{
+    return sZoneState.curHorizonBlend;
+}
+
+BOOL FieldCameraZones_GetHorizonCullZ(fx32 *outCullZ)
+{
+    if (!sZoneState.baseCaptured || sZoneState.curHorizonBlend < ((FX32_ONE * 3) / 4)) {
+        return FALSE;
+    }
+    if ((sZoneState.basePitch + sZoneState.appliedPitch) <= -F32_DEG_TO_IDX(20.0)) {
+        return FALSE;
+    }
+    if (outCullZ != NULL) {
+        // Cull any chunk whose northernmost edge is at least 2 tiles south (behind) the camera plane.
+        *outCullZ = sZoneState.lastCamZ + FX32_CONST(32.0);
+    }
+    return TRUE;
 }
 
 void FieldCameraZones_Update(FieldSystem *fieldSystem)
 {
-    s32 targetPitch, newPitch;
-    fx32 targetDistance;
+    CameraZoneTargets target;
+    s32 newPitch, newYaw, newFov;
 
     if (fieldSystem->camera == NULL) {
         return;
     }
 
+    if (!sZoneState.baseCaptured) {
+        s32 rawPitch = (s32)fieldSystem->camera->angle.x;
+        if (rawPitch >= 32768) {
+            rawPitch -= 65536;
+        }
+        sZoneState.basePitch = rawPitch;
+        sZoneState.baseDistance = fieldSystem->camera->distance;
+        sZoneState.baseFov = (s32)fieldSystem->camera->fovY;
+        sZoneState.baseNearClip = fieldSystem->camera->perspective.nearClip;
+        sZoneState.baseFarClip = fieldSystem->camera->perspective.farClip;
+        sZoneState.baseCaptured = TRUE;
+    }
+
     // Hold the camera still while a script, menu or map change is running.
     // The first frame after a camera reset always snaps to the target so that
-    // returning from an app or save-load mid-stair does not visibly ease.
+    // returning from an app or save-load mid-zone does not visibly ease.
     if (sZoneState.snap == FALSE && FieldSystem_IsRunningTask(fieldSystem) == TRUE) {
         return;
     }
 
-    ComputeTarget(fieldSystem, &targetPitch, &targetDistance);
+    ComputeTarget(fieldSystem, &target);
 
     if (sZoneState.snap == TRUE) {
-        sZoneState.curPitch = targetPitch;
-        sZoneState.curDistance = targetDistance;
+        sZoneState.curPitch = (s32)target.pitch;
+        sZoneState.curYaw = (s32)target.yaw;
+        sZoneState.curDistance = target.distance;
+        sZoneState.curFov = (s32)target.fov;
+        sZoneState.curNearDelta = target.nearDelta;
+        sZoneState.curFarDelta = target.farDelta;
+        sZoneState.curTargetY = target.targetY;
+        sZoneState.curTargetZ = target.targetZ;
+        sZoneState.curHorizonBlend = target.horizonBlend;
         sZoneState.snap = FALSE;
     } else {
-        sZoneState.curPitch = EaseToward(sZoneState.curPitch, targetPitch);
-        sZoneState.curDistance = EaseToward(sZoneState.curDistance, targetDistance);
+        sZoneState.curPitch = EaseToward(sZoneState.curPitch, (s32)target.pitch);
+        sZoneState.curYaw = EaseToward(sZoneState.curYaw, (s32)target.yaw);
+        sZoneState.curDistance = EaseToward(sZoneState.curDistance, target.distance);
+        sZoneState.curFov = EaseToward(sZoneState.curFov, (s32)target.fov);
+        sZoneState.curNearDelta = EaseToward(sZoneState.curNearDelta, target.nearDelta);
+        sZoneState.curFarDelta = EaseToward(sZoneState.curFarDelta, target.farDelta);
+        sZoneState.curTargetY = EaseToward(sZoneState.curTargetY, target.targetY);
+        sZoneState.curTargetZ = EaseToward(sZoneState.curTargetZ, target.targetZ);
+        sZoneState.curHorizonBlend = EaseToward(sZoneState.curHorizonBlend, target.horizonBlend);
     }
 
     newPitch = sZoneState.curPitch / FX32_ONE;
+    newYaw = sZoneState.curYaw / FX32_ONE;
 
-    if (newPitch != sZoneState.appliedPitch) {
+    if (newPitch != sZoneState.appliedPitch || newYaw != sZoneState.appliedYaw) {
         CameraAngle delta;
 
         memset(&delta, 0, sizeof(delta));
         delta.x = (u16)(newPitch - sZoneState.appliedPitch);
+        delta.y = (u16)(newYaw - sZoneState.appliedYaw);
         Camera_AdjustAngleAroundTarget(&delta, fieldSystem->camera);
         sZoneState.appliedPitch = newPitch;
+        sZoneState.appliedYaw = newYaw;
     }
 
     if (sZoneState.curDistance != sZoneState.appliedDistance) {
         Camera_AdjustDistance(sZoneState.curDistance - sZoneState.appliedDistance, fieldSystem->camera);
         sZoneState.appliedDistance = sZoneState.curDistance;
     }
+
+    newFov = sZoneState.curFov / FX32_ONE;
+
+    if (newFov != sZoneState.appliedFov) {
+        Camera_AdjustFOV((u16)(newFov - sZoneState.appliedFov), fieldSystem->camera);
+        sZoneState.appliedFov = newFov;
+    }
+
+    if (sZoneState.curNearDelta != sZoneState.appliedNearDelta || sZoneState.curFarDelta != sZoneState.appliedFarDelta) {
+        fx32 newNear = sZoneState.baseNearClip + sZoneState.curNearDelta;
+        fx32 newFar = sZoneState.baseFarClip + sZoneState.curFarDelta;
+
+        if (newNear < FX32_CONST(16.0)) {
+            newNear = FX32_CONST(16.0);
+        }
+        if (newFar > FX32_CONST(2800.0)) {
+            newFar = FX32_CONST(2800.0);
+        }
+        if (newFar < newNear + FX32_CONST(100.0)) {
+            newFar = newNear + FX32_CONST(100.0);
+        }
+        // Keep 2 * near * far safely inside fx32 range for MTX_PerspectiveW.
+        if ((s64)(newNear >> FX32_SHIFT) * (s64)(newFar >> FX32_SHIFT) > 220000) {
+            newNear = FX32_ONE * (fx32)(220000 / (newFar >> FX32_SHIFT));
+            if (newNear < FX32_CONST(16.0)) {
+                newNear = FX32_CONST(16.0);
+            }
+        }
+
+        Camera_SetClipping(newNear, newFar, fieldSystem->camera);
+        sZoneState.appliedNearDelta = sZoneState.curNearDelta;
+        sZoneState.appliedFarDelta = sZoneState.curFarDelta;
+    }
+
+    if (sZoneState.curTargetY != sZoneState.appliedTargetY || sZoneState.curTargetZ != sZoneState.appliedTargetZ) {
+        VecFx32 moveDelta;
+        moveDelta.x = 0;
+        moveDelta.y = sZoneState.curTargetY - sZoneState.appliedTargetY;
+        moveDelta.z = sZoneState.curTargetZ - sZoneState.appliedTargetZ;
+        Camera_Move(&moveDelta, fieldSystem->camera);
+        sZoneState.appliedTargetY = sZoneState.curTargetY;
+        sZoneState.appliedTargetZ = sZoneState.curTargetZ;
+    }
+
+    sZoneState.lastCamZ = Camera_GetPosition(fieldSystem->camera).z;
 }

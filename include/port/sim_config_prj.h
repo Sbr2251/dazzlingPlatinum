@@ -29,8 +29,9 @@ typedef struct {
     BOOL weatherLightning; // Lane arena: lightning flashes in thunderstorm weather, field and battle
     BOOL sceneLights; // Lane lighting: per-pixel point lights in the G3 shader (move lights, ambient/key)
     BOOL spriteRimLight; // Lane lighting: thin bright edge on battle sprites from the key light
-    int fieldLoadRadius; // fx-wide: loaded land-block window width (2 = DS 2x2, 3 = 3x3); app default 3
+    int fieldLoadRadius; // loaded land-block window width (2 = DS 2x2, 3 = 3x3, 5 = Gen 5 5x5); app default 5
     BOOL debugWideCamera; // fx-wide: 16:9 aspect, zoomed-out field camera so the extra loaded blocks are visible
+    BOOL gen5FieldCamera; // Gen 5 depth field camera framing; app default TRUE, headless FALSE unless SIM_FX_GEN5_CAMERA=1
     BOOL battleHud; // battlehud: battle menus mirrored on the top screen; app default on, headless off unless SIM_FX_BATTLEHUD=1
     BOOL battleHudStyleHd; // bdsp-parity: BattleHudStyle=hd|pixel (TRUE = hd, FALSE = pixel); default hd when supported, headless pixel unless SIM_FX_HUDHD=1
     BOOL weatherFx; // Lane weather: fog/shafts/heat/rain/lightning post effects (GPU only)
@@ -46,11 +47,13 @@ typedef struct {
 // config flags are never re-checked ad-hoc at call sites.
 BOOL SIM_Config_prj_DoubleStep(void);
 BOOL SIM_Config_prj_BattleFastPacing(void); // perf-game-cache hook
-// fx-wide: effective values after the headless rule (under SIM_HEADLESS the
-// load radius stays 2 and the wide camera stays off unless SIM_FX_WIDE=1 /
+// fx-wide / Gen 5 camera: effective values after the headless rule (under
+// SIM_HEADLESS the load radius stays 2, the wide camera stays off, and the
+// Gen 5 depth camera stays off unless SIM_FX_GEN5_CAMERA=1 / SIM_FX_WIDE=1 /
 // SIM_FX_WIDE_CAMERA=1 is set, so existing golden screenshots stay identical).
 int SIM_Config_prj_FieldLoadRadius(void);
 BOOL SIM_Config_prj_DebugWideCamera(void);
+BOOL SIM_Config_prj_Gen5FieldCamera(void);
 BOOL SIM_Config_prj_FollowerEnabled(void);
 BOOL SIM_Config_prj_PhenomenaEnabled(void);
 void SIM_Config_prj_LoadDefaults(SIM_Config_prj_type * aConfig);
