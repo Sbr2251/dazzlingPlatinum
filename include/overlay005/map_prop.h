@@ -10,7 +10,11 @@
 
 #include "narc.h"
 
+#ifdef SDK_PORT
+#define MAX_LOADED_MAP_PROPS 128
+#else
 #define MAX_LOADED_MAP_PROPS 32
+#endif
 
 #define PROP_NONE -1
 

@@ -6,6 +6,9 @@
 
 #include "config/battle_stage.h"
 #include "inlines.h"
+#ifdef SDK_PORT
+#include <stdlib.h>
+#endif
 
 typedef struct {
     BOOL valid;
@@ -67,6 +70,17 @@ static void GetTimeCallback(RTCResult result, void *data)
 #if DEBUG_BATTLE_TOOLS
     if (sDebugClockHour < 24) {
         state->time.hour = sDebugClockHour;
+    }
+#endif
+#ifdef SDK_PORT
+    {
+        const char *envHour = getenv("SIM_DEBUG_HOUR");
+        if (envHour != NULL && envHour[0] != '\0') {
+            int h = atoi(envHour);
+            if (h >= 0 && h < 24) {
+                state->time.hour = h;
+            }
+        }
     }
 #endif
     state->readInProgress = 0;

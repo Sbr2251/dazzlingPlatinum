@@ -26,6 +26,7 @@
 #include "overlay005/honey_tree.h"
 #include "overlay005/land_data.h"
 #include "overlay005/field_camera_zones.h"
+#include "overlay005/field_skybox.h"
 #include "overlay005/field_cinematics.h"
 #include "overlay005/map_name_popup.h"
 #include "overlay005/map_prop.h"
@@ -792,6 +793,7 @@ static void ov5_021D15F4(FieldSystem *fieldSystem)
     }
 
     FieldPhenomena_Draw(fieldSystem);
+    FieldSkybox_Draw(fieldSystem);
     ov5_021D1B18(fieldSystem->unk_04->unk_04);
     G3_RequestSwapBuffers(GX_SORTMODE_AUTO, gBufferMode);
 }
