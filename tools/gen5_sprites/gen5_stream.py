@@ -1097,12 +1097,13 @@ def build_b2st_unit(task):
         ubox = union_bbox(rgba_like)
         shrink = 1
         w, h = ubox[2] - ubox[0], ubox[3] - ubox[1]
-        if scale == SCALE_ONE and (w > CANVAS_W or h > ROOM_H + CROP_MAX):
-            shrink = min(CANVAS_W / w, ROOM_H / h)
+        max_w = CANVAS_W if scale == SCALE_ONE else BACK_MAX_W
+        if w > max_w or h > ROOM_H:
+            shrink = min(max_w / w, ROOM_H / h)
             src_frames = [resize_indices(c, shrink) for c in src_frames]
             rgba_like = [(np.dstack([c, c, c, np.where(c != 0, 255, 0)]).astype(np.uint8), 1) for c in src_frames]
             ubox = union_bbox(rgba_like)
-        crop, dx, dy = place(ubox, CANVAS_W if scale == SCALE_ONE else BACK_MAX_W)
+        crop, dx, dy = place(ubox, max_w)
         l, t, r, b = crop
         placed = []
         for c in src_frames:

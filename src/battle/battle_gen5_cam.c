@@ -56,13 +56,16 @@ static const float kCamDefaultTgt[3] = { 0.00f, 2.60f, 0.00f };
 // _second at the command menu of the left / right battler
 static const float kCamDoublesPos[3] = { 6.70f, 6.70f, 17.30f };
 static const float kCamDoublesTgt[3] = { 0.00f, 2.60f, 0.00f };
+// Doubles command poses: gentle shift on the active left (0) or right (1) battler while keeping
+// both player sprites cleanly framed in the lower-left (x ~4..210, y ~68..150, clear of the
+// stacked right healthboxes at x=208..341) and both foes cleanly above y=78.
 static const float kCamCommandDoublePos[2][3] = {
-    { 0x2b33 / 4096.0f, 0x5333 / 4096.0f, 0x114cd / 4096.0f },
-    { 0x7b33 / 4096.0f, 0x5333 / 4096.0f, 0x114cd / 4096.0f },
+    { 6.30f, 5.40f, 17.30f },
+    { 7.30f, 5.40f, 17.30f },
 };
 static const float kCamCommandDoubleTgt[2][3] = {
-    { -0x4000 / 4096.0f, 0x119a / 4096.0f, 0.0f },
-    { 0x1000 / 4096.0f, 0x119a / 4096.0f, 0.0f },
+    { -0.35f, 1.15f, 0.0f },
+    { 0.65f, 1.15f, 0.0f },
 };
 // pokebw2 command_zoom_single.s: the command-menu camera (battle.gif 470-520), eased in over 7
 // frames as the menu opens, sprites at scale 1. Lower and to the left of CAMERA_DEFAULT: the
@@ -1887,7 +1890,7 @@ static void UpdateMcss(SIM_Battle3DFrame *frame)
 
         mc->valid = TRUE;
         mc->flat = depthMode ? FALSE : TRUE;
-        mc->px = (isPlayer ? MCSS_FLAT_PX_PLAYER : MCSS_FLAT_PX_ENEMY) * offset;
+        mc->px = (isPlayer ? (sG5.isDoubles ? 1.45f : MCSS_FLAT_PX_PLAYER) : MCSS_FLAT_PX_ENEMY) * offset;
         mc->texelWorld = scaleDepth * MCSS_UNITS_PER_PIXEL * offset;
         mc->anchored = sG5AnchorV[i] > 0.0f ? TRUE : FALSE;
         mc->anchorU = sG5AnchorU[i];

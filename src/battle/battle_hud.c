@@ -3207,7 +3207,7 @@ void BattleHud_SyncFrame(BattleSystem *battleSys)
                 // player's healthbox(es), right-aligned but clear of the simulator's drawer tab at
                 // the canvas edge.
                 frame.partyStrips[0].rect.x = (float)(GEN5_LAYOUT_CANVAS_W - 10 - 84);
-                frame.partyStrips[0].rect.y = (float)(isDoubles ? (GEN5_LAYOUT_PLAYER_BOX_Y + 42 - 33 - 14)
+                frame.partyStrips[0].rect.y = (float)(isDoubles ? (GEN5_LAYOUT_PLAYER_BOX_Y + 42 - 67 - 14)
                                                                 : (GEN5_LAYOUT_PLAYER_BOX_Y - 14));
                 frame.partyStrips[0].rect.w = 84.0f;
                 frame.partyStrips[0].rect.h = 12.0f;

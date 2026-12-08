@@ -652,8 +652,8 @@ static void HealthBox_BaseXY(u8 type, int *outX, int *outY)
             *outY = foeCy;
             return;
         case HEALTHBOX_TYPE_PLAYER_SLOT_1:
-            *outX = playerCx - 128;
-            *outY = playerBottom - 33 + 16;
+            *outX = playerCx - 6;
+            *outY = playerBottom - 67 + 16;
             return;
         case HEALTHBOX_TYPE_PLAYER_SLOT_2:
             *outX = playerCx;
@@ -1212,8 +1212,8 @@ static int HealthBox_ScrollOutDistance(u8 type)
 {
     if (SIM_Battle3D_Gen5Enabled()) {
         switch (type) {
-        case HEALTHBOX_TYPE_PLAYER_SLOT_1: // the left box of the doubles pair
-            return GEN5_LAYOUT_CANVAS_W - (GEN5_LAYOUT_PLAYER_BOX_RIGHT + 1 - 256);
+        case HEALTHBOX_TYPE_PLAYER_SLOT_1: // upper box of the stacked doubles pair (6 px stagger)
+            return GEN5_LAYOUT_CANVAS_W - (GEN5_LAYOUT_PLAYER_BOX_RIGHT + 1 - 128 - 6);
         case HEALTHBOX_TYPE_PLAYER_SOLO:
         case HEALTHBOX_TYPE_PLAYER_SLOT_2:
         case HEALTHBOX_TYPE_SAFARI_ZONE:
