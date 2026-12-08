@@ -56,13 +56,16 @@ static const float kCamDefaultTgt[3] = { 0.00f, 2.60f, 0.00f };
 // _second at the command menu of the left / right battler
 static const float kCamDoublesPos[3] = { 6.70f, 6.70f, 17.30f };
 static const float kCamDoublesTgt[3] = { 0.00f, 2.60f, 0.00f };
+// Doubles command poses: gentle shift on the active left (0) or right (1) battler while keeping
+// both player sprites cleanly framed in the lower-left (x ~4..210, y ~68..150, clear of the
+// stacked right healthboxes at x=208..341) and both foes cleanly above y=78.
 static const float kCamCommandDoublePos[2][3] = {
-    { 0x2b33 / 4096.0f, 0x5333 / 4096.0f, 0x114cd / 4096.0f },
-    { 0x7b33 / 4096.0f, 0x5333 / 4096.0f, 0x114cd / 4096.0f },
+    { 6.30f, 5.40f, 17.30f },
+    { 7.30f, 5.40f, 17.30f },
 };
 static const float kCamCommandDoubleTgt[2][3] = {
-    { -0x4000 / 4096.0f, 0x119a / 4096.0f, 0.0f },
-    { 0x1000 / 4096.0f, 0x119a / 4096.0f, 0.0f },
+    { -0.35f, 1.15f, 0.0f },
+    { 0.65f, 1.15f, 0.0f },
 };
 // pokebw2 command_zoom_single.s: the command-menu camera (battle.gif 470-520), eased in over 7
 // frames as the menu opens, sprites at scale 1. Lower and to the left of CAMERA_DEFAULT: the
@@ -297,6 +300,9 @@ typedef struct Gen5SpriteRef {
     float footRow; // canvas row standing on the pad (the renderer's footRow)
     float spriteScale; // the renderer's spriteScale (stream scale / 8)
     int yOffset; // the species y offset (the legacy sprite centre is this far below the position)
+    BOOL boundsValid;
+    int topRow; // topmost opaque canvas row (from BattleStageStream_GetOpaqueBounds)
+    int bottomRow; // bottommost opaque canvas row
 } Gen5SpriteRef;
 
 // The stream region an OAM copy of a battler holds (BattleGen5Cam_SetCopyFrame): its centre in
@@ -629,10 +635,13 @@ void BattleGen5Cam_Reset(void)
 // (battle_gen5_layout.h) at this display aspect; 0 on a 4:3 display
 float BattleGen5Cam_LayoutShiftX(float aspect)
 {
+    float sceneX;
+
     if (aspect < 1.34f) {
         return 0.0f;
     }
-    return 2.0f * ((float)GEN5_LAYOUT_SCENE_X + 0.5f * (float)GEN5_LAYOUT_SCENE_W) / (float)GEN5_LAYOUT_CANVAS_W - 1.0f;
+    sceneX = sG5.isDoubles ? (float)GEN5_LAYOUT_SCENE_X_DOUBLES : (float)GEN5_LAYOUT_SCENE_X;
+    return 2.0f * (sceneX + 0.5f * (float)GEN5_LAYOUT_SCENE_W) / (float)GEN5_LAYOUT_CANVAS_W - 1.0f;
 }
 
 static BOOL CamIsHome(void)
@@ -1881,7 +1890,7 @@ static void UpdateMcss(SIM_Battle3DFrame *frame)
 
         mc->valid = TRUE;
         mc->flat = depthMode ? FALSE : TRUE;
-        mc->px = (isPlayer ? MCSS_FLAT_PX_PLAYER : MCSS_FLAT_PX_ENEMY) * offset;
+        mc->px = (isPlayer ? (sG5.isDoubles ? 1.80f : MCSS_FLAT_PX_PLAYER) : MCSS_FLAT_PX_ENEMY) * offset;
         mc->texelWorld = scaleDepth * MCSS_UNITS_PER_PIXEL * offset;
         mc->anchored = sG5AnchorV[i] > 0.0f ? TRUE : FALSE;
         mc->anchorU = sG5AnchorU[i];
@@ -1894,6 +1903,33 @@ static void UpdateMcss(SIM_Battle3DFrame *frame)
             float depth = d[0] * now.fwd[0] + d[1] * now.fwd[1] + d[2] * now.fwd[2];
             depth = depth > 1.0f ? depth : 1.0f;
             mc->lastTexelWorld = mc->px * 2.0f * depth * now.tanHalf / 192.0f;
+            // For tall unshrunk singles sprites (e.g. 92-row Mega Barbaracle at full 2.0x or
+            // hovering 90-row Mega Dragonite), keep the sprite at full size with zero shrinking
+            // and simply lower its vertical anchor slightly so its head/wings never clip y < 2.
+            if (!sG5.isDoubles && sG5.spriteRef[i].boundsValid) {
+                float pX, pY, pD;
+                if (ProjectorPoint(&now, mc->pos, &pX, &pY, &pD) && pD > 1.0f) {
+                    float footScreenY = (1.0f - pY) * 96.0f;
+                    float anchorV = mc->anchored ? mc->anchorV : sG5.spriteRef[i].footRow;
+                    float abovePx = (anchorV - (float)sG5.spriteRef[i].topRow) * mc->px;
+                    float topScreenY = footScreenY - abovePx;
+                    if (topScreenY < 2.0f) {
+                        float sinkPx = 2.0f - topScreenY;
+                        if (sinkPx > 28.0f) {
+                            sinkPx = 28.0f;
+                        }
+                        {
+                            float worldPerPx = 2.0f * depth * now.tanHalf / 192.0f;
+                            b->worldX -= now.up[0] * sinkPx * worldPerPx;
+                            b->worldY -= now.up[1] * sinkPx * worldPerPx;
+                            b->worldZ -= now.up[2] * sinkPx * worldPerPx;
+                            mc->pos[0] = b->worldX;
+                            mc->pos[1] = b->worldY;
+                            mc->pos[2] = b->worldZ;
+                        }
+                    }
+                }
+            }
             b->flatPx = mc->px;
             b->texelWorld = 0.0f;
         } else {
@@ -1991,6 +2027,21 @@ void BattleGen5Cam_SetSpriteRef(int battler, int footRow, float spriteScale, int
     ref->footRow = (float)(footRow > 0 ? footRow : 84);
     ref->spriteScale = scale;
     ref->yOffset = yOffset;
+}
+
+void BattleGen5Cam_SetSpriteBounds(int battler, int topRow, int bottomRow)
+{
+    Gen5SpriteRef *ref;
+
+    if (battler < 0 || battler >= SIM_BATTLE3D_MAX_BATTLERS) {
+        return;
+    }
+    ref = &sG5.spriteRef[battler];
+    if (bottomRow > topRow && topRow >= 0) {
+        ref->topRow = topRow;
+        ref->bottomRow = bottomRow;
+        ref->boundsValid = TRUE;
+    }
 }
 
 BOOL BattleGen5Cam_GetCopyMap(int battler, BattleGen5CopyMap *out)

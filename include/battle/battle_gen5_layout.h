@@ -25,8 +25,13 @@
 #define GEN5_LAYOUT_CANVAS_W 342
 #define GEN5_LAYOUT_CANVAS_H 192
 
-// The camera's 4:3 frame (battle.gif's 256 x 192 composition). Camera contract: unchanged.
-#define GEN5_LAYOUT_SCENE_X 0
+// The camera's 4:3 frame (battle.gif's 256 x 192 composition) placed on the 342-px wide canvas.
+// Singles shifts right into the extra 86 px so the player back sprite clears the top-left foe
+// healthbox while the foe stays cleanly framed above the bottom-right player healthbox.
+// Doubles stays left-aligned (x=0..256) so both player sprites sit left of the stacked
+// bottom-right player healthboxes (x=208..341).
+#define GEN5_LAYOUT_SCENE_X 64
+#define GEN5_LAYOUT_SCENE_X_DOUBLES 28
 #define GEN5_LAYOUT_SCENE_W 256
 
 // Bottom band and the BW2 text strip (the strip body is y 147..188; tile rows 18..23).
@@ -56,7 +61,7 @@
 
 // Healthboxes (Platinum art: foe and doubles boxes 128 x 33, the singles player box 128 x 42).
 #define GEN5_LAYOUT_FOE_BOX_X 0 // foe healthbox art, top-left (singles)
-#define GEN5_LAYOUT_FOE_BOX_Y 25
+#define GEN5_LAYOUT_FOE_BOX_Y 12
 #define GEN5_LAYOUT_PLAYER_BOX_RIGHT 341 // player healthbox art, last column (the canvas edge)
 #define GEN5_LAYOUT_PLAYER_BOX_Y 103 // top of the singles player box (42 tall: bottom row 144)
 // Doubles: the foe pair at the top left (y 8 / 42, 6 px stagger); the player pair side by side

@@ -2012,11 +2012,14 @@ static BOOL CgBandTilemapIntact(BgConfig *bgConfig, const CgLayout *L)
     if (tilemap == NULL) {
         return TRUE;
     }
-    // the first column of every row (the strip and window 0 sit just left of it)
+    // check first and last columns of every row (both left and right button columns)
     for (ty = 0; ty < sHud.winH; ty++) {
-        u16 expected = (u16)((sHud.window.baseTile + ty * sHud.winW)
+        u16 expectedL = (u16)((sHud.window.baseTile + ty * sHud.winW)
             | (CgTilePalette(L, sHud.winX, sHud.winY + ty) << 12));
-        if (tilemap[CgTilemapIndex(bg, sHud.winX, sHud.winY + ty)] != expected) {
+        u16 expectedR = (u16)((sHud.window.baseTile + ty * sHud.winW + sHud.winW - 1)
+            | (CgTilePalette(L, sHud.winX + sHud.winW - 1, sHud.winY + ty) << 12));
+        if (tilemap[CgTilemapIndex(bg, sHud.winX, sHud.winY + ty)] != expectedL
+            || tilemap[CgTilemapIndex(bg, sHud.winX + sHud.winW - 1, sHud.winY + ty)] != expectedR) {
             return FALSE;
         }
     }
@@ -2029,7 +2032,7 @@ static void CgRemoveHints(BgConfig *bgConfig)
         return;
     }
     Window_FillRectWithColor(&sHud.hintWindow, 0, 0, 0, CG_HINT_TW * 8, CG_HINT_TH * 8);
-    Window_ScheduleCopyToVRAM(&sHud.hintWindow);
+    Window_LoadTiles(&sHud.hintWindow);
     Bg_FillTilemapRect(bgConfig, BG_LAYER_MAIN_1, 0, CG_HINT_TX, CG_HINT_TY, CG_HINT_TW, CG_HINT_TH, CG_PAL_FIRST);
     Window_Remove(&sHud.hintWindow);
     sHud.hintAdded = FALSE;
@@ -2041,7 +2044,7 @@ static void CgRemoveBand(BgConfig *bgConfig)
         return;
     }
     Window_FillRectWithColor(&sHud.window, 0, 0, 0, (u16)(sHud.winW * 8), (u16)(sHud.winH * 8));
-    Window_ScheduleCopyToVRAM(&sHud.window);
+    Window_LoadTiles(&sHud.window);
     Bg_FillTilemapRect(bgConfig, BG_LAYER_MAIN_1, 0, sHud.winX, sHud.winY, sHud.winW, sHud.winH, CG_PAL_FIRST);
     Window_Remove(&sHud.window);
     sHud.windowAdded = FALSE;
@@ -2124,8 +2127,8 @@ static void CgDraw(BattleSubscreen *btlSubscreen)
             || sHud.winW != L.winTw || sHud.winH != CG_BAND_TH)) {
         CgRemoveBand(bgConfig);
     }
-    BdspHudClearBg1Lower(battleSys);
     if (!sHud.windowAdded) {
+        BdspHudClearBg1Lower(battleSys);
         Window_Add(bgConfig, &sHud.window, BG_LAYER_MAIN_1, L.winTx, CG_BAND_TY, L.winTw, CG_BAND_TH, CG_PAL_FIRST, WIDE_HUD_CHAR_BASE);
         sHud.windowAdded = TRUE;
         sHud.wideModeWindow = TRUE;
@@ -2152,8 +2155,10 @@ static void CgDraw(BattleSubscreen *btlSubscreen)
     for (i = 0; i < L.numButtons; i++) {
         CgDrawButton(btlSubscreen, &sHud.window, &L.buttons[i], sHud.winX * 8, sHud.winY * 8);
     }
+    // Upload char tiles without calling Window_ScheduleCopyToVRAM, whose PutWindowToTilemapText
+    // would overwrite CgPutBandTilemap's per-button palette slots (12..15) back to slot 12 for 1 frame!
+    Window_LoadTiles(&sHud.window);
     CgPutBandTilemap(bgConfig, &L);
-    Window_ScheduleCopyToVRAM(&sHud.window);
 
     if (L.numHints > 0) {
         if (!sHud.hintAdded) {
@@ -2165,8 +2170,8 @@ static void CgDraw(BattleSubscreen *btlSubscreen)
         for (i = 0; i < L.numHints; i++) {
             CgDrawHint(btlSubscreen, &sHud.hintWindow, &L.hints[i], i);
         }
+        Window_LoadTiles(&sHud.hintWindow);
         Window_PutToTilemap(&sHud.hintWindow);
-        Window_ScheduleCopyToVRAM(&sHud.hintWindow);
     } else {
         CgRemoveHints(bgConfig);
     }
@@ -3189,7 +3194,7 @@ void BattleHud_SyncFrame(BattleSystem *battleSys)
         if (frame.partyStrips[1].visible) {
             frame.partyStrips[1].rect.x = 6.0f;
             frame.partyStrips[1].rect.y = enemyCardVis
-                ? (float)(GEN5_LAYOUT_FOE_BOX_Y + (isDoubles ? 52 : 35))
+                ? (float)(isDoubles ? 63 : (GEN5_LAYOUT_FOE_BOX_Y + 31))
                 : (float)(GEN5_LAYOUT_FOE_BOX_Y + 8);
             frame.partyStrips[1].rect.w = 90.0f;
             frame.partyStrips[1].rect.h = 12.0f;
@@ -3202,7 +3207,7 @@ void BattleHud_SyncFrame(BattleSystem *battleSys)
                 // player's healthbox(es), right-aligned but clear of the simulator's drawer tab at
                 // the canvas edge.
                 frame.partyStrips[0].rect.x = (float)(GEN5_LAYOUT_CANVAS_W - 10 - 84);
-                frame.partyStrips[0].rect.y = (float)(isDoubles ? (GEN5_LAYOUT_PLAYER_BOX_Y + 42 - 33 - 14)
+                frame.partyStrips[0].rect.y = (float)(isDoubles ? (GEN5_LAYOUT_PLAYER_BOX_Y + 42 - 67 - 14)
                                                                 : (GEN5_LAYOUT_PLAYER_BOX_Y - 14));
                 frame.partyStrips[0].rect.w = 84.0f;
                 frame.partyStrips[0].rect.h = 12.0f;

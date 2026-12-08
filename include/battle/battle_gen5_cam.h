@@ -64,6 +64,7 @@ void BattleGen5Cam_SetBlinkHidden(int battler, BOOL hidden);
 // matrix (a, b, tx, c, d, ty: x' = a x + b y + tx, y' = c x + d y + ty), or FALSE (doubles,
 // not driving) for no remap. With both battlers in view it is a similarity (no stretch).
 void BattleGen5Cam_SetSpriteRef(int battler, int footRow, float spriteScale, int yOffset);
+void BattleGen5Cam_SetSpriteBounds(int battler, int topRow, int bottomRow);
 BOOL BattleGen5Cam_GetLegacyRemap(float out[6]);
 
 // The legacy sprite's offset from its resting place (DS pixels), reported every frame: during

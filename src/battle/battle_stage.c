@@ -197,7 +197,7 @@ static BOOL Gen5IsSubstituteDoll(const PokemonSprite *spr)
         && (spr->template.character == SUBSTITUTE_BACK_NCGR || spr->template.character == SUBSTITUTE_FRONT_NCGR)) ? TRUE : FALSE;
 }
 
-static u8 sGen5Rgba[128 * 96 * 4];
+static u8 sGen5Rgba[128 * STREAM_CANVAS_HEIGHT * 4];
 static u32 sGen5LastHash[SIM_BATTLE3D_MAX_BATTLERS];
 static u16 sGen5PalCache[SIM_BATTLE3D_MAX_BATTLERS][16];
 static u16 sGen5PalNarc[SIM_BATTLE3D_MAX_BATTLERS] = { 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF };
@@ -2247,7 +2247,7 @@ static void SubmitBdspFrame(void)
                 const u8 *src4 = BattleStageStream_GetFrame(sprIdx);
                 if (src4 != NULL && !sGen5PalFailed[bi] && sGen5PalNarc[bi] != 0xFFFF) {
                     const u16 *pal = sGen5PalCache[bi];
-                    int oTop = 0, oBot = 84, oH = 96;
+                    int oTop = 0, oBot = 84, oH = STREAM_CANVAS_HEIGHT;
                     int bottomRow = 84;
                     int sScale = BattleStageStream_GetScale(sprIdx);
                     u32 h = 2166136261u;
@@ -2259,6 +2259,7 @@ static void SubmitBdspFrame(void)
                         const PokemonSpriteData *psd = BattleSystem_GetPokemonSpriteData(battleSys);
                         BattleGen5Cam_SetSpriteRef(bi, bottomRow, (sScale > 0) ? ((float)sScale / 8.0f) : 1.0f,
                             psd != NULL ? psd[bi].yOffset : 0);
+                        BattleGen5Cam_SetSpriteBounds(bi, oTop, bottomRow);
                     }
                     BattleGen5Cam_SetElevation(bi, Gen5ElevationPx(bi, spr, frame.battlers[bi].isPlayer));
                     {
@@ -2273,10 +2274,10 @@ static void SubmitBdspFrame(void)
                     for (k = 0; k < 16; ++k) { h ^= pal[k]; h *= 16777619u; }
                     h ^= (u32)bottomRow; h *= 16777619u;
                     h ^= (u32)sScale; h *= 16777619u;
-                    for (k = 0; k < 96 * 64; ++k) { h ^= src4[k]; h *= 16777619u; }
+                    for (k = 0; k < STREAM_CANVAS_HEIGHT * 64; ++k) { h ^= src4[k]; h *= 16777619u; }
                     if (h != sGen5LastHash[bi] || !sGen5SlotReady[bi]) {
                         int px, py;
-                        for (py = 0; py < 96; ++py) {
+                        for (py = 0; py < STREAM_CANVAS_HEIGHT; ++py) {
                             for (px = 0; px < 128; px += 2) {
                                 u8 byte = src4[py * 64 + (px >> 1)];
                                 int nb;
@@ -2297,7 +2298,7 @@ static void SubmitBdspFrame(void)
                         }
                         {
                             float fScale = (sScale > 0) ? ((float)sScale / 8.0f) : 1.0f;
-                            SIM_Battle3D_SubmitGen5Sprite(bi, sGen5Rgba, 128, 96, bottomRow, fScale);
+                            SIM_Battle3D_SubmitGen5Sprite(bi, sGen5Rgba, 128, STREAM_CANVAS_HEIGHT, bottomRow, fScale);
                         }
                         sGen5LastHash[bi] = h;
                         sGen5SlotReady[bi] = TRUE;

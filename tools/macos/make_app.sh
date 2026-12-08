@@ -63,8 +63,18 @@ data="$HOME/Library/Application Support/Dazzling Platinum"
 mkdir -p "$data"
 for f in "$game"/*; do
   n=$(basename "$f")
-  # point every game entry at this app's copy (a rebuilt app replaces the old links); the game's own files are left alone
-  ln -sfn "$f" "$data/$n"
+  if [ "$n" = "firmware.bin" ]; then
+    # firmware.bin is opened "rb+" by DWC/NVRAM; keep a writable local copy in Application Support
+    # rather than a symlink into the .app bundle (which macOS TCC blocks writing under ~/Documents).
+    if [ -L "$data/$n" ] || [ ! -f "$data/$n" ]; then
+      rm -f "$data/$n"
+      cp "$f" "$data/$n"
+      chmod u+w "$data/$n"
+    fi
+  else
+    # point every game entry at this app's copy (a rebuilt app replaces the old links); the game's own files are left alone
+    ln -sfn "$f" "$data/$n"
+  fi
 done
 cd "$data"
 export DYLD_FALLBACK_LIBRARY_PATH="$here/../Frameworks:${DYLD_FALLBACK_LIBRARY_PATH}"
