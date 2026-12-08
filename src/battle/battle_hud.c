@@ -2158,7 +2158,6 @@ static void CgDraw(BattleSubscreen *btlSubscreen)
     // Upload char tiles without calling Window_ScheduleCopyToVRAM, whose PutWindowToTilemapText
     // would overwrite CgPutBandTilemap's per-button palette slots (12..15) back to slot 12 for 1 frame!
     Window_LoadTiles(&sHud.window);
-    CgPutBandTilemap(bgConfig, &L);
 
     if (L.numHints > 0) {
         if (!sHud.hintAdded) {
@@ -2201,6 +2200,10 @@ static void CgDraw(BattleSubscreen *btlSubscreen)
     } else {
         BattleTextbox_ClearMenuInfo();
     }
+    // Put the band tilemap AFTER CgShowMoveInfo / BattleTextbox_ClearMenuInfo because
+    // BattleTextbox's 29-tile window overlaps the left column of the move grid (columns 24..29)
+    // and Window_ScheduleCopyToVRAM would otherwise clobber moves 0 & 2 for 1 frame!
+    CgPutBandTilemap(bgConfig, &L);
     Bg_ScheduleTilemapTransfer(bgConfig, BG_LAYER_MAIN_1);
 }
 
