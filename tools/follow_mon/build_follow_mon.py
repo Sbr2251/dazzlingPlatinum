@@ -639,7 +639,29 @@ def build_btx0_32x32(
 
 
 def synthesize_gen5_sprite(species_dir: Path) -> bytes:
-    """Synthesize a 32x32 8-frame 2-palette BTX0 follower sprite from icon.png + normal/shiny.pal."""
+    """Build a 32x32 8-frame 2-palette BTX0 follower sprite.
+    Prefers authentic 4-direction 256x32 overworld.png (8x 32x32 frames: N,N,S,S,W,W,E,E)
+    when present; falls back to icon.png + normal/shiny.pal."""
+    ow_path = species_dir / "overworld.png"
+    if ow_path.is_file():
+        w, h, plte, rows = read_indexed_png(ow_path)
+        if w != 256 or h != 32:
+            raise ValueError(f"Expected 256x32 overworld.png in {species_dir}, got {w}x{h}")
+        ow_pal = list(plte[:16]) + [(0, 0, 0)] * max(0, 16 - len(plte))
+        frames_8 = [
+            [row[fi * 32 : (fi + 1) * 32] for row in rows]
+            for fi in range(8)
+        ]
+        shiny_ow_pal_path = species_dir / "overworld_shiny.pal"
+        if shiny_ow_pal_path.is_file():
+            sp = read_jasc_pal(shiny_ow_pal_path)
+            pal_shiny = list(sp[:16]) + [(0, 0, 0)] * max(0, 16 - len(sp))
+        else:
+            normal_pal = read_jasc_pal(species_dir / "normal.pal")
+            shiny_pal = read_jasc_pal(species_dir / "shiny.pal")
+            pal_shiny = _derive_shiny_palette(ow_pal, normal_pal, shiny_pal)
+        return build_btx0_32x32(frames_8, ow_pal, pal_shiny)
+
     w, h, plte, rows = read_indexed_png(species_dir / "icon.png")
     if w != 32 or h != 64:
         raise ValueError(f"Expected 32x64 icon.png in {species_dir}, got {w}x{h}")
@@ -650,9 +672,9 @@ def synthesize_gen5_sprite(species_dir: Path) -> bytes:
     # Ensure palette has 16 entries
     icon_pal = list(plte[:16]) + [(0, 0, 0)] * max(0, 16 - len(plte))
 
-    # Detect transparent background index from corners (handles icons whose bg != 0, e.g. deino)
-    corners = {rows[0][0], rows[0][31], rows[31][0], rows[31][31]}
-    bg = rows[0][0] if len(corners) == 1 else 0
+    # Detect transparent background index from corners (majority vote handles sprites touching 1 corner)
+    corner_vals = [rows[0][0], rows[0][31], rows[31][0], rows[31][31]]
+    bg = max(set(corner_vals), key=corner_vals.count)
     if bg != 0:
         icon_pal[0], icon_pal[bg] = icon_pal[bg], icon_pal[0]
         swapped = []
