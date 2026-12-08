@@ -3485,17 +3485,26 @@ static int BattleSystem_MenuKeys(BattleSubscreen *btlSubscreen)
     }
 
     if (!cursor->isActive) { // Check if the cursor is inactive
-        if (btlSubscreen->suppressActivationSfx == TRUE || gSystem.pressedKeys & (PAD_BUTTON_A | PAD_BUTTON_B | PAD_BUTTON_X | PAD_BUTTON_Y | PAD_KEY_RIGHT | PAD_KEY_LEFT | PAD_KEY_UP | PAD_KEY_DOWN)) {
-            if (btlSubscreen->suppressActivationSfx == 0) { // If a key was pressed, play sfx
-                Sound_PlayEffect(SE_CONFIRM_sseq_3);
+        if (BattleHud_IsEnabled()) {
+            // In main-screen Battle HUD mode the active button/move highlight is already drawn
+            // from frame 0, so activate the cursor immediately and fall through so the very
+            // first A press (or D-pad / B press) acts instead of being swallowed.
+            cursor->isActive = TRUE;
+            btlSubscreen->suppressActivationSfx = 0;
+            battleMenuConfig->handleCursorInput(btlSubscreen, 1);
+        } else {
+            if (btlSubscreen->suppressActivationSfx == TRUE || gSystem.pressedKeys & (PAD_BUTTON_A | PAD_BUTTON_B | PAD_BUTTON_X | PAD_BUTTON_Y | PAD_KEY_RIGHT | PAD_KEY_LEFT | PAD_KEY_UP | PAD_KEY_DOWN)) {
+                if (btlSubscreen->suppressActivationSfx == 0) { // If a key was pressed, play sfx
+                    Sound_PlayEffect(SE_CONFIRM_sseq_3);
+                }
+
+                cursor->isActive = TRUE; // Activate the cursor
+                btlSubscreen->suppressActivationSfx = 0; // Unpress the key
+                battleMenuConfig->handleCursorInput(btlSubscreen, 1);
             }
 
-            cursor->isActive = TRUE; // Activate the cursor
-            btlSubscreen->suppressActivationSfx = 0; // Unpress the key
-            battleMenuConfig->handleCursorInput(btlSubscreen, 1);
+            return 0xffffffff;
         }
-
-        return 0xffffffff;
     }
 
     return battleMenuConfig->handleCursorInput(btlSubscreen, 0);

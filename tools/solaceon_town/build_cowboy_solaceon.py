@@ -1020,6 +1020,17 @@ def populate_072(mb: MeshBuilder, perms: list[list[int]]) -> None:
     # 8. SW Ranch Meadow Prairie Tall Grass
     add_prairie_tall_grass(mb, sw_grass)
 
+    # 9. NW under-skirt grass apron sealing the altitude-0 vs altitude-4/6 seam gap
+    #    under MAP_176 (west, alt 4) & MAP_175 (NW, alt 6) when viewed at Gen 5 low pitch
+    mb.quad(
+        "lgreen_lm47",
+        (538.0, G - 0.01, 646.0),
+        (545.0, G - 0.01, 646.0),
+        (545.0, G - 0.01, 634.0),
+        (538.0, G - 0.01, 634.0),
+        [(0.0, 12.0), (7.0, 12.0), (7.0, 0.0), (0.0, 0.0)],
+    )
+
 
 def populate_073(mb: MeshBuilder, perms: list[list[int]]) -> None:
     """Chunk (18, 20): x=576..607, z=640..671.

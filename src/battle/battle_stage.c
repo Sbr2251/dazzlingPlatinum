@@ -2271,13 +2271,22 @@ static void SubmitBdspFrame(void)
                         }
                         BattleGen5Cam_SetMcssAnchor(bi, au, av);
                     }
+                    const u8 *fxTex4 = NULL;
+                    const u16 *fxPal = NULL;
+                    int fxScrollY = 0, fxAlpha = 0;
+                    BOOL fxActive = BattleStage_GetGen5StatEffect(bi, &fxTex4, &fxPal, &fxScrollY, &fxAlpha);
                     for (k = 0; k < 16; ++k) { h ^= pal[k]; h *= 16777619u; }
                     h ^= (u32)bottomRow; h *= 16777619u;
                     h ^= (u32)sScale; h *= 16777619u;
+                    if (fxActive) {
+                        h ^= 0x5A7F0001u ^ (u32)fxScrollY ^ ((u32)fxAlpha << 8) ^ ((u32)fxPal[1] << 16);
+                        h *= 16777619u;
+                    }
                     for (k = 0; k < STREAM_CANVAS_HEIGHT * 64; ++k) { h ^= src4[k]; h *= 16777619u; }
                     if (h != sGen5LastHash[bi] || !sGen5SlotReady[bi]) {
                         int px, py;
                         for (py = 0; py < STREAM_CANVAS_HEIGHT; ++py) {
+                            int fxY = (py + fxScrollY) & 63;
                             for (px = 0; px < 128; px += 2) {
                                 u8 byte = src4[py * 64 + (px >> 1)];
                                 int nb;
@@ -2288,9 +2297,26 @@ static void SubmitBdspFrame(void)
                                         sGen5Rgba[oi] = sGen5Rgba[oi + 1] = sGen5Rgba[oi + 2] = sGen5Rgba[oi + 3] = 0;
                                     } else {
                                         u16 c15 = pal[ci];
-                                        sGen5Rgba[oi + 0] = (u8)((c15 & 31) * 255 / 31);
-                                        sGen5Rgba[oi + 1] = (u8)(((c15 >> 5) & 31) * 255 / 31);
-                                        sGen5Rgba[oi + 2] = (u8)(((c15 >> 10) & 31) * 255 / 31);
+                                        int r = (c15 & 31) * 255 / 31;
+                                        int g = ((c15 >> 5) & 31) * 255 / 31;
+                                        int b = ((c15 >> 10) & 31) * 255 / 31;
+                                        if (fxActive && fxAlpha > 0) {
+                                            int fxX = (px + nb) & 63;
+                                            u8 fxCi = (fxTex4[(fxY * 64 + fxX) >> 1] >> ((fxX & 1) * 4)) & 0xF;
+                                            if (fxCi != 0) {
+                                                u16 f15 = fxPal[fxCi];
+                                                int fr = (f15 & 31) * 255 / 31;
+                                                int fg = ((f15 >> 5) & 31) * 255 / 31;
+                                                int fb = ((f15 >> 10) & 31) * 255 / 31;
+                                                int inv = 31 - fxAlpha;
+                                                r = (r * inv + fr * fxAlpha) / 31;
+                                                g = (g * inv + fg * fxAlpha) / 31;
+                                                b = (b * inv + fb * fxAlpha) / 31;
+                                            }
+                                        }
+                                        sGen5Rgba[oi + 0] = (u8)r;
+                                        sGen5Rgba[oi + 1] = (u8)g;
+                                        sGen5Rgba[oi + 2] = (u8)b;
                                         sGen5Rgba[oi + 3] = 255;
                                     }
                                 }

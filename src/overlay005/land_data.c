@@ -957,6 +957,14 @@ static void LandDataManager_PrepareLoadingNextMapPair(const u8 firstResetLoadedM
 
     landDataMan->loadedMaps[firstKeptLoadedMap] = tmp[0];
     landDataMan->loadedMaps[secondKeptLoadedMap] = tmp[1];
+
+#ifdef SDK_PORT
+    // Synchronously repopulate the 2 just-dropped neighbour chunks into extraMaps on this
+    // same frame so walking across a chunk's midline never flickers the outer chunks to black.
+    if (landDataMan->extraMaps[0] != NULL) {
+        LandDataManager_RefreshExtraMaps(landDataMan, (int)landDataMan->trackedTargetMapMatrixIndex, LAND_DATA_EXTRA_MAP_COUNT_LOCAL);
+    }
+#endif
 }
 
 static void LandDataManager_QueueLazyLoadNextMapPair(const int trackedTargetMapMatrixIndex, const u8 trackedTargetDirection, LandDataManager *landDataMan)
@@ -1569,7 +1577,12 @@ static void LandDataManager_CancelMapQuadrantsToLazyLoad(const u8 trackedTargetD
 static BOOL LandDataManager_IsCoreMapMatrixIndex(const LandDataManager *landDataMan, const int mapMatrixIndex)
 {
     for (u8 i = 0; i < QUADRANT_COUNT; i++) {
-        if (landDataMan->loadedMaps[i] != NULL && landDataMan->loadedMaps[i]->mapMatrixIndex == mapMatrixIndex) {
+        // Only treat a core slot as covering mapMatrixIndex once it has finished loading
+        // (valid == TRUE). While a core quadrant is async lazy-loading, extraMaps keeps
+        // rendering the already-loaded copy seamlessly instead of flashing black.
+        if (landDataMan->loadedMaps[i] != NULL
+            && landDataMan->loadedMaps[i]->valid == TRUE
+            && landDataMan->loadedMaps[i]->mapMatrixIndex == mapMatrixIndex) {
             return TRUE;
         }
     }
@@ -1881,7 +1894,9 @@ void LandDataManager_RenderLoadedMaps(const LandDataManager *landDataMan, ModelA
     }
 
     for (u8 i = 0; i < LAND_DATA_EXTRA_MAP_COUNT_LOCAL; i++) {
-        if (landDataMan->extraMaps[i] != NULL && landDataMan->extraMaps[i]->mapMatrixIndex != INVALID_MAP_MATRIX_INDEX) {
+        if (landDataMan->extraMaps[i] != NULL
+            && landDataMan->extraMaps[i]->mapMatrixIndex != INVALID_MAP_MATRIX_INDEX
+            && !LandDataManager_IsCoreMapMatrixIndex(landDataMan, landDataMan->extraMaps[i]->mapMatrixIndex)) {
             LandDataManager_RenderLoadedMapPtr(landDataMan->extraMaps[i], landDataMan, modelAttrs);
         }
     }

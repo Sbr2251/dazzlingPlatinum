@@ -110,6 +110,7 @@ BOOL BattleStage_GetStreamCopyTiles(int battler, u8 *tiles);
 BOOL BattleStage_StartStatEffect(int battler, enum NarcID narcID, u32 tilesMember, u32 paletteMember, u32 tilemapMember, enum HeapID heapID);
 void BattleStage_SetStatEffect(int scrollY, int blendAlpha);
 void BattleStage_EndStatEffect(void);
+BOOL BattleStage_GetGen5StatEffect(int battler, const u8 **outTex4, const u16 **outPal, int *outScrollY, int *outAlpha);
 
 // The stage camera (chunk 4, battle_stage_camera.c; docs/living_battle_stage/camera.md). At
 // its home pose nothing changes; off home the arena, the stage sprites and the particles
