@@ -372,6 +372,63 @@ static const CameraZone sCameraZones[] = {
         .horizonWeight = FX32_ONE,
         .gen5Only = TRUE,
     },
+    {
+        // Solaceon Town Zone A: Frontier Main Street & Ranch Panorama.
+        // Gentle Black 2 Lentimas/Driftveil scenic tilt (-41 deg pitch, +35 dist,
+        // 14 deg half-FOV) so the Windmill, Water Tower, Welcome Archways, and
+        // Moomoo Saloon rooflines frame cleanly in 16:9 while keeping the player
+        // unobstructed under both arches. With fadeTiles=4, weight hits 0 cleanly
+        // at z=640 (Route 210 South seam), z=670..671 (Route 209 seam), and x=589
+        // (before Solaceon Ruins at x>=590, which stays 100% stock untouched).
+        .mapHeaderID = MAP_HEADER_SOLACEON_TOWN,
+        .axis = CAMERA_ZONE_AXIS_Z,
+        .fadeTiles = 4,
+        .x0 = 550,
+        .z0 = 644,
+        .x1 = 585,
+        .z1 = 666,
+        .progressStart = 0,
+        .progressEnd = 0,
+        .pitchDelta = F32_DEG_TO_IDX(5.5),
+        .yawDelta = 0,
+        .distanceDelta = FX32_CONST(35.0),
+        .fovDelta = F32_DEG_TO_IDX(1.0),
+        .nearDelta = 0,
+        .farDelta = FX32_CONST(450.0),
+        .targetOffsetY = FX32_CONST(10.0),
+        .targetOffsetZ = FX32_CONST(-12.0),
+        .horizonWeight = FX32_ONE,
+        .gen5Only = TRUE,
+    },
+    {
+        // Solaceon Town Zone B: Mustang Corral Overlook (west boardwalk).
+        // Nested strictly inside Zone A's full-weight core (fade support x=552..561,
+        // z=646..659). Because ComputeTarget normalizes overlapping zones via
+        // weighted average (wA*A + wB*B)/(wA + wB) with wA=1 throughout Zone B,
+        // matching Zone A's distance/FOV/clip/target/horizon prevents any zoom or
+        // horizon dip while pitchDelta=+9.5 and yawDelta=-8.0 blend smoothly to
+        // effective +7.5 deg pitch (-39 deg final) and -4.0 deg westward glance
+        // toward the Day-Care Barn, Spinning Windmill, and Mustang Corral.
+        .mapHeaderID = MAP_HEADER_SOLACEON_TOWN,
+        .axis = CAMERA_ZONE_AXIS_X,
+        .fadeTiles = 3,
+        .x0 = 555,
+        .z0 = 649,
+        .x1 = 558,
+        .z1 = 656,
+        .progressStart = 0,
+        .progressEnd = 0,
+        .pitchDelta = F32_DEG_TO_IDX(9.5),
+        .yawDelta = -F32_DEG_TO_IDX(8.0),
+        .distanceDelta = FX32_CONST(35.0),
+        .fovDelta = F32_DEG_TO_IDX(1.0),
+        .nearDelta = 0,
+        .farDelta = FX32_CONST(450.0),
+        .targetOffsetY = FX32_CONST(10.0),
+        .targetOffsetZ = FX32_CONST(-12.0),
+        .horizonWeight = FX32_ONE,
+        .gen5Only = TRUE,
+    },
 };
 
 typedef struct CameraZoneTargets {
