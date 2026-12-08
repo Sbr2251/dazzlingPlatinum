@@ -61,6 +61,9 @@
     ScriptEntry SolaceonTown_BannerPost
     ScriptEntry SolaceonTown_HallDoor
     ScriptEntry SolaceonTown_FenceTrigger
+    ScriptEntry SolaceonTown_SaloonCowgirl
+    ScriptEntry SolaceonTown_StagecoachHand
+    ScriptEntry SolaceonTown_CorralTroubadour
     ScriptEntryEnd
 
 // Arc 2 (s-celestic), 2.16a: the memorial wall (sign events on the wall x 556, z 652-656, read from x 557 facing
@@ -520,6 +523,18 @@ SolaceonTown_Movement_IndraLeaveAround:
 // ------------------------------------------------------------------------------------------- stock, kept as stock
 SolaceonTown_DaycareKid:
     NPCMessage SolaceonTown_Text_ImTooLittle
+    End
+
+SolaceonTown_SaloonCowgirl:
+    NPCMessage SolaceonTown_Text_SaloonCowgirl
+    End
+
+SolaceonTown_StagecoachHand:
+    NPCMessage SolaceonTown_Text_StagecoachHand
+    End
+
+SolaceonTown_CorralTroubadour:
+    NPCMessage SolaceonTown_Text_CorralTroubadour
     End
 
 // The stock Pokemon History app giver (was the wandering Ruin Maniac; now POKETCH_MAN, east of the Northeast House).

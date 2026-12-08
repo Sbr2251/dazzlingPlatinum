@@ -35,7 +35,7 @@
     "object_events": [
         {
             "id": "LOCALID_DAYCARE_KID",
-            "graphics_id": "OBJ_EVENT_GFX_TWIN",
+            "graphics_id": "OBJ_EVENT_GFX_COWGIRL",
             "movement_type": "MOVEMENT_TYPE_LOOK_EAST",
             "trainer_type": "TRAINER_TYPE_NONE",
             "hidden_flag": "0",
@@ -125,7 +125,7 @@
         },
         {
             "id": "LOCALID_SUNDAY_MAN",
-            "graphics_id": "OBJ_EVENT_GFX_GENTLEMAN",
+            "graphics_id": "OBJ_EVENT_GFX_RANCHER",
             "movement_type": "MOVEMENT_TYPE_LOOK_SOUTH",
             "trainer_type": "TRAINER_TYPE_NONE",
             "hidden_flag": "0",
@@ -140,7 +140,7 @@
         },
         {
             "id": "LOCALID_POKETCH_MAN",
-            "graphics_id": "OBJ_EVENT_GFX_EXPERT_M",
+            "graphics_id": "OBJ_EVENT_GFX_POKEMON_BREEDER_M",
             "movement_type": "MOVEMENT_TYPE_LOOK_SOUTH",
             "trainer_type": "TRAINER_TYPE_NONE",
             "hidden_flag": "0",
@@ -226,7 +226,7 @@
         },
         {
             "id": "LOCALID_LANTERN_MAN",
-            "graphics_id": "OBJ_EVENT_GFX_OLD_MAN",
+            "graphics_id": "OBJ_EVENT_GFX_RANCHER",
             "movement_type": "MOVEMENT_TYPE_LOOK_EAST",
             "trainer_type": "TRAINER_TYPE_NONE",
             "hidden_flag": "0",
@@ -237,6 +237,51 @@
             "movement_range_z": 0,
             "x": 562,
             "z": 650,
+            "y": 0
+        },
+        {
+            "id": "LOCALID_SALOON_COWGIRL",
+            "graphics_id": "OBJ_EVENT_GFX_COWGIRL",
+            "movement_type": "MOVEMENT_TYPE_LOOK_SOUTH",
+            "trainer_type": "TRAINER_TYPE_NONE",
+            "hidden_flag": "0",
+            "script": "SolaceonTown_SaloonCowgirl",
+            "initial_dir": "DIR_SOUTH",
+            "data": [],
+            "movement_range_x": 0,
+            "movement_range_z": 0,
+            "x": 580,
+            "z": 657,
+            "y": 0
+        },
+        {
+            "id": "LOCALID_STAGECOACH_HAND",
+            "graphics_id": "OBJ_EVENT_GFX_HIKER",
+            "movement_type": "MOVEMENT_TYPE_LOOK_SOUTH",
+            "trainer_type": "TRAINER_TYPE_NONE",
+            "hidden_flag": "0",
+            "script": "SolaceonTown_StagecoachHand",
+            "initial_dir": "DIR_SOUTH",
+            "data": [],
+            "movement_range_x": 0,
+            "movement_range_z": 0,
+            "x": 584,
+            "z": 655,
+            "y": 0
+        },
+        {
+            "id": "LOCALID_CORRAL_TROUBADOUR",
+            "graphics_id": "OBJ_EVENT_GFX_GUITARIST",
+            "movement_type": "MOVEMENT_TYPE_LOOK_WEST",
+            "trainer_type": "TRAINER_TYPE_NONE",
+            "hidden_flag": "0",
+            "script": "SolaceonTown_CorralTroubadour",
+            "initial_dir": "DIR_WEST",
+            "data": [],
+            "movement_range_x": 0,
+            "movement_range_z": 0,
+            "x": 564,
+            "z": 661,
             "y": 0
         },
         {

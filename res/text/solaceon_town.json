@@ -59,79 +59,79 @@
     {
       "id": "SolaceonTown_Text_ImTooLittle",
       "en_US": [
-        "I’m too little, so I don’t know\n",
-        "how to battle very good.\r",
-        "The nice Day-Care Lady is raising\n",
-        "my Pokémon for me."
+        "I'm still too small to wrangle a\n",
+        "Mudsdale on my own.\r",
+        "The Day-Care folks are helpin' me\n",
+        "raise my team 'til I'm ready!"
       ]
     },
     {
       "id": "SolaceonTown_Text_IVisitTheLostTower",
       "en_US": [
-        "Every Sunday, I visit the Lost\n",
-        "Tower..."
+        "Every Sunday, I ride south down the\n",
+        "dust trail to the Lost Tower..."
       ]
     },
     {
       "id": "SolaceonTown_Text_UsedToBeNothing",
       "en_US": [
-        "There used to be nothing here but\n",
-        "a road that went straight through.\r",
-        "Over time, Pokémon and people just\n",
-        "gathered, and the town came to be."
+        "Time was, this whole stretch was\n",
+        "nothin' but wagon ruts and grass.\r",
+        "Then ranchers drove their herds in,\n",
+        "laid the boardwalks, and Solaceon\n",
+        "Ranch took root."
       ]
     },
     {
       "id": "SolaceonTown_Text_IfCompetentMetFiftyPokemon",
       "en_US": [
-        "A traveling Trainer, huh?\r",
-        "Tell me, how many kinds of Pokémon\n",
-        "have you met so far?\r",
-        "If you’re a competent Trainer, I’d\n",
-        "think you’d’ve met at least fifty.\r",
-        "If you haven’t, go farther abroad and\n",
-        "search wider, youngster."
+        "Howdy, trailblazer! You look like\n",
+        "you've ridden a few routes.\r",
+        "Reckon you've crossed paths with\n",
+        "fifty kinds of Pokémon yet?\r",
+        "If not, keep ridin' wider across\n",
+        "Sinnoh and come back when you have!"
       ]
     },
     {
       "id": "SolaceonTown_Text_PoketchAppPokemonHistory",
       "en_US": [
-        "Your encounters with Pokémon can\n",
-        "be considered your shared history.\r",
-        "This here’s a Pokétch app called\n",
+        "Every partner you rope in along the\n",
+        "trail leaves a mark.\r",
+        "Here--take this Pokétch app called\n",
         "Pokémon History.\r",
-        "Use it to see your history of\n",
-        "Pokémon catches.\r"
+        "Use it to look back over all the\n",
+        "Pokémon you've ridden with.\r"
       ]
     },
     {
       "id": "SolaceonTown_Text_EachPokemonOwnHistory",
       "en_US": [
-        "You have your history, and each\n",
-        "Pokémon has its own history.\r",
-        "When the two collide, new drama\n",
-        "is born."
+        "Every Trainer has their own trail,\n",
+        "and every Pokémon has its own.\r",
+        "When two trails cross, a real\n",
+        "frontier story begins."
       ]
     },
     {
       "id": "SolaceonTown_Text_MapSign",
       "en_US": [
-        "Solaceon Town\n",
-        "Free of Worry!"
+        "Solaceon Ranch\n",
+        "Saddle Up & Stay a Spell!"
       ]
     },
     {
       "id": "SolaceonTown_Text_SignPokemonDayCare",
       "en_US": [
-        "Pokémon Day Care\n",
-        "Let Us Raise Your Pokémon"
+        "Solaceon Breeding Ranch\n",
+        "Stables & Pokémon Day Care"
       ]
     },
     {
       "id": "SolaceonTown_Text_SignPokemonNewsPress",
       "en_US": [
-        "Pokémon News Press\n",
-        "Wanted: Pro Pokémon Catcher!"
+        "Solaceon Gazette\n",
+        "Frontier Dispatch & Bounty Board!"
       ]
     },
     {
@@ -382,9 +382,11 @@
     {
       "id": "SolaceonTown_Text_SolRancherA",
       "en_US": [
-        "Busy season. Pilgrims all week.\r",
-        "They all stop and watch the\n",
-        "Buneary. I think it helps."
+        "Busy season out on the ranch.\n",
+        "Muckin' stalls since sunup.\r",
+        "Travelers love watchin' the Ponyta\n",
+        "and Bouffalant out in the corral.\n",
+        "Calms folks right down."
       ]
     },
     {
@@ -1476,6 +1478,35 @@
         "Byron will want to hear all this,\n",
         "and Iron Island has a rift of its\r",
         "own."
+      ]
+    },
+    {
+      "id": "SolaceonTown_Text_SaloonCowgirl",
+      "en_US": [
+        "Welcome to Moomoo Saloon, partner!\n",
+        "Cold Moomoo Milk's on tap inside.\r",
+        "Just mind your boots around the\n",
+        "Bouffalant if they get rowdy."
+      ]
+    },
+    {
+      "id": "SolaceonTown_Text_StagecoachHand",
+      "en_US": [
+        "Stagecoach just rolled in off the\n",
+        "Hearthome trail.\r",
+        "Dust's thick enough to chew, and\n",
+        "wild Bramblin keep tumblin' right\n",
+        "across the axles!"
+      ]
+    },
+    {
+      "id": "SolaceonTown_Text_CorralTroubadour",
+      "en_US": [
+        "Nothin' beats strummin' out on the\n",
+        "boardwalk at sundown.\r",
+        "Ponyta stampin' in the corral,\n",
+        "Blitzle sparkin' in the grass, and\n",
+        "the oil lanterns comin' on."
       ]
     }
   ]
