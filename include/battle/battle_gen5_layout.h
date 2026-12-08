@@ -31,7 +31,7 @@
 // Doubles stays left-aligned (x=0..256) so both player sprites sit left of the stacked
 // bottom-right player healthboxes (x=208..341).
 #define GEN5_LAYOUT_SCENE_X 64
-#define GEN5_LAYOUT_SCENE_X_DOUBLES 18
+#define GEN5_LAYOUT_SCENE_X_DOUBLES 28
 #define GEN5_LAYOUT_SCENE_W 256
 
 // Bottom band and the BW2 text strip (the strip body is y 147..188; tile rows 18..23).

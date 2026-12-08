@@ -1890,28 +1890,11 @@ static void UpdateMcss(SIM_Battle3DFrame *frame)
 
         mc->valid = TRUE;
         mc->flat = depthMode ? FALSE : TRUE;
-        mc->px = (isPlayer ? (sG5.isDoubles ? 1.45f : MCSS_FLAT_PX_PLAYER) : MCSS_FLAT_PX_ENEMY) * offset;
+        mc->px = (isPlayer ? (sG5.isDoubles ? 1.80f : MCSS_FLAT_PX_PLAYER) : MCSS_FLAT_PX_ENEMY) * offset;
         mc->texelWorld = scaleDepth * MCSS_UNITS_PER_PIXEL * offset;
         mc->anchored = sG5AnchorV[i] > 0.0f ? TRUE : FALSE;
         mc->anchorU = sG5AnchorU[i];
         mc->anchorV = sG5AnchorV[i];
-        // Tall custom/Mega back sprites (e.g. Mega Barbaracle filling 85+ of 96 canvas rows)
-        // blow up to 170+ px at 2x flatPx, clipping the top of the screen and colliding with
-        // the top-left foe healthbox. Keep normal BW2 back sprites (<= 59 texels tall) at
-        // full 2.0x and smoothly cap taller sprites so their full head fits cleanly below y ~48.
-        if (isPlayer && mc->flat && !sG5.isDoubles && sG5.spriteRef[i].boundsValid) {
-            float anchorV = mc->anchored ? mc->anchorV : sG5.spriteRef[i].footRow;
-            float aboveTexels = anchorV - (float)sG5.spriteRef[i].topRow;
-            if (aboveTexels > 59.0f) {
-                float capped = (118.0f / aboveTexels) * offset;
-                if (capped < 1.20f * offset) {
-                    capped = 1.20f * offset;
-                }
-                if (capped < mc->px) {
-                    mc->px = capped;
-                }
-            }
-        }
         mc->pos[0] = b->worldX;
         mc->pos[1] = b->worldY;
         mc->pos[2] = b->worldZ;
@@ -1920,6 +1903,33 @@ static void UpdateMcss(SIM_Battle3DFrame *frame)
             float depth = d[0] * now.fwd[0] + d[1] * now.fwd[1] + d[2] * now.fwd[2];
             depth = depth > 1.0f ? depth : 1.0f;
             mc->lastTexelWorld = mc->px * 2.0f * depth * now.tanHalf / 192.0f;
+            // For tall unshrunk singles sprites (e.g. 92-row Mega Barbaracle at full 2.0x or
+            // hovering 90-row Mega Dragonite), keep the sprite at full size with zero shrinking
+            // and simply lower its vertical anchor slightly so its head/wings never clip y < 2.
+            if (!sG5.isDoubles && sG5.spriteRef[i].boundsValid) {
+                float pX, pY, pD;
+                if (ProjectorPoint(&now, mc->pos, &pX, &pY, &pD) && pD > 1.0f) {
+                    float footScreenY = (1.0f - pY) * 96.0f;
+                    float anchorV = mc->anchored ? mc->anchorV : sG5.spriteRef[i].footRow;
+                    float abovePx = (anchorV - (float)sG5.spriteRef[i].topRow) * mc->px;
+                    float topScreenY = footScreenY - abovePx;
+                    if (topScreenY < 2.0f) {
+                        float sinkPx = 2.0f - topScreenY;
+                        if (sinkPx > 28.0f) {
+                            sinkPx = 28.0f;
+                        }
+                        {
+                            float worldPerPx = 2.0f * depth * now.tanHalf / 192.0f;
+                            b->worldX -= now.up[0] * sinkPx * worldPerPx;
+                            b->worldY -= now.up[1] * sinkPx * worldPerPx;
+                            b->worldZ -= now.up[2] * sinkPx * worldPerPx;
+                            mc->pos[0] = b->worldX;
+                            mc->pos[1] = b->worldY;
+                            mc->pos[2] = b->worldZ;
+                        }
+                    }
+                }
+            }
             b->flatPx = mc->px;
             b->texelWorld = 0.0f;
         } else {

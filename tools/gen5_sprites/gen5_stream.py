@@ -122,12 +122,12 @@ INDEX_VERSION = 2
 POKEGRA_FILES = 6  # per species: female back, male back, female front, male front, normal, shiny
 FILE_OF = {("female", "back"): 0, ("male", "back"): 1, ("female", "front"): 2, ("male", "front"): 3}
 
-CANVAS_W, CANVAS_H = 128, 96  # a whole texture row wide, room for any B/W frame (96x96)
+CANVAS_W, CANVAS_H = 128, 128  # full 128x128 canvas: Gen 1-5 stay on rows 0..87, tall Megas fit 1:1 unshrunk
 CLASSIC = 80
 CLASSIC_LEFT = (CANVAS_W - CLASSIC) // 2  # the classic frame is the canvas at [24, 104) x [8, 88)
-CLASSIC_TOP = (CANVAS_H - CLASSIC) // 2
-GROUND_ROW = CLASSIC_TOP + CLASSIC - 1  # the union bottom sits on the classic frame's last row
-ROOM_H = GROUND_ROW + 1  # rows above (and on) the ground row
+CLASSIC_TOP = 8
+GROUND_ROW = CLASSIC_TOP + CLASSIC - 1  # 87: keeps all existing Gen 1-5 streams & anchors identical
+ROOM_H = GROUND_ROW + 1  # 88 rows above (and on) the standard ground row
 CROP_MAX = 8  # art at most this much taller than ROOM_H loses its top rows, taller art shrinks
 ANCHOR_U = CANVAS_W // 2  # the canvas column on the classic frame's centre line
 FEET_Y = CLASSIC  # the classic frame row the feet stand on, at any scale
@@ -1097,13 +1097,20 @@ def build_b2st_unit(task):
         ubox = union_bbox(rgba_like)
         shrink = 1
         w, h = ubox[2] - ubox[0], ubox[3] - ubox[1]
-        max_w = CANVAS_W if scale == SCALE_ONE else BACK_MAX_W
-        if w > max_w or h > ROOM_H:
-            shrink = min(max_w / w, ROOM_H / h)
+        # Keep sprites 1:1 unshrunk & uncropped inside the full 128x128 canvas!
+        # Only shrink if a source frame literally exceeds 128x128.
+        if w > CANVAS_W or h > CANVAS_H:
+            shrink = min(CANVAS_W / w, CANVAS_H / h)
             src_frames = [resize_indices(c, shrink) for c in src_frames]
             rgba_like = [(np.dstack([c, c, c, np.where(c != 0, 255, 0)]).astype(np.uint8), 1) for c in src_frames]
             ubox = union_bbox(rgba_like)
-        crop, dx, dy = place(ubox, max_w)
+            w, h = ubox[2] - ubox[0], ubox[3] - ubox[1]
+        l, t, r, b = ubox
+        dx = (CANVAS_W - w) // 2 & ~1
+        # Sprites <= 88 tall stand on standard GROUND_ROW (87); taller sprites use full 128 height (0..127)
+        # so footRow (opaqueBottom) anchors their feet on the pad with 0 shrinking and 0 cropping!
+        dy = (ROOM_H - h) if h <= ROOM_H else (CANVAS_H - h)
+        crop = (l, t, l + w, t + h)
         l, t, r, b = crop
         placed = []
         for c in src_frames:

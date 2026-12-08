@@ -3194,7 +3194,7 @@ void BattleHud_SyncFrame(BattleSystem *battleSys)
         if (frame.partyStrips[1].visible) {
             frame.partyStrips[1].rect.x = 6.0f;
             frame.partyStrips[1].rect.y = enemyCardVis
-                ? (float)(isDoubles ? 77 : (GEN5_LAYOUT_FOE_BOX_Y + 35))
+                ? (float)(isDoubles ? 63 : (GEN5_LAYOUT_FOE_BOX_Y + 31))
                 : (float)(GEN5_LAYOUT_FOE_BOX_Y + 8);
             frame.partyStrips[1].rect.w = 90.0f;
             frame.partyStrips[1].rect.h = 12.0f;

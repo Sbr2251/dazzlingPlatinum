@@ -168,7 +168,7 @@
   "shiny_unmatched_colours": 0
  },
  "aegislash": {
-  "bytes": 26280,
+  "bytes": 26892,
   "dex": 681,
   "faces": {
    "back": {
@@ -189,8 +189,8 @@
     ]
    },
    "front": {
-    "bytes": 13332,
-    "canvas_top": 0,
+    "bytes": 13944,
+    "canvas_top": 36,
     "cropped_cols": 0,
     "cropped_rows": 0,
     "distinct": 10,
@@ -198,11 +198,11 @@
     "frames": 64,
     "loop_vblanks": 384,
     "scale": 1.0,
-    "shrink": 0.957,
+    "shrink": 1,
     "steps": 61,
     "union": [
-     67,
-     88
+     70,
+     92
     ]
    }
   },
@@ -1015,12 +1015,12 @@
   "shiny_unmatched_colours": 0
  },
  "aurorus": {
-  "bytes": 19172,
+  "bytes": 20016,
   "dex": 699,
   "faces": {
    "back": {
-    "bytes": 7224,
-    "canvas_top": 0,
+    "bytes": 7432,
+    "canvas_top": 37,
     "cropped_cols": 0,
     "cropped_rows": 0,
     "distinct": 6,
@@ -1028,16 +1028,16 @@
     "frames": 10,
     "loop_vblanks": 90,
     "scale": 1.75,
-    "shrink": 0.967,
+    "shrink": 1,
     "steps": 10,
     "union": [
-     85,
-     88
+     88,
+     91
     ]
    },
    "front": {
-    "bytes": 11948,
-    "canvas_top": 0,
+    "bytes": 12584,
+    "canvas_top": 37,
     "cropped_cols": 0,
     "cropped_rows": 0,
     "distinct": 10,
@@ -1045,11 +1045,11 @@
     "frames": 14,
     "loop_vblanks": 84,
     "scale": 1.0,
-    "shrink": 0.967,
+    "shrink": 1,
     "steps": 14,
     "union": [
-     80,
-     88
+     83,
+     91
     ]
    }
   },
@@ -3998,7 +3998,7 @@
   "source": "boundless_b2st:150"
  },
  "clawitzer": {
-  "bytes": 102884,
+  "bytes": 104716,
   "dex": 693,
   "faces": {
    "back": {
@@ -4019,8 +4019,8 @@
     ]
    },
    "front": {
-    "bytes": 52948,
-    "canvas_top": 0,
+    "bytes": 54780,
+    "canvas_top": 38,
     "cropped_cols": 0,
     "cropped_rows": 0,
     "distinct": 34,
@@ -4028,11 +4028,11 @@
     "frames": 99,
     "loop_vblanks": 594,
     "scale": 1.0,
-    "shrink": 0.978,
+    "shrink": 1,
     "steps": 99,
     "union": [
-     115,
-     88
+     118,
+     90
     ]
    }
   },
@@ -5868,12 +5868,12 @@
   "source": "boundless_b2st:192"
  },
  "dragalge": {
-  "bytes": 40152,
+  "bytes": 46988,
   "dex": 691,
   "faces": {
    "back": {
-    "bytes": 7724,
-    "canvas_top": 0,
+    "bytes": 8584,
+    "canvas_top": 34,
     "cropped_cols": 0,
     "cropped_rows": 0,
     "distinct": 6,
@@ -5881,16 +5881,16 @@
     "frames": 10,
     "loop_vblanks": 90,
     "scale": 1.75,
-    "shrink": 0.936,
+    "shrink": 1,
     "steps": 10,
     "union": [
-     93,
-     88
+     99,
+     94
     ]
    },
    "front": {
-    "bytes": 32428,
-    "canvas_top": 0,
+    "bytes": 38404,
+    "canvas_top": 30,
     "cropped_cols": 0,
     "cropped_rows": 0,
     "distinct": 26,
@@ -5898,11 +5898,11 @@
     "frames": 26,
     "loop_vblanks": 156,
     "scale": 1.0,
-    "shrink": 0.898,
+    "shrink": 1,
     "steps": 26,
     "union": [
-     88,
-     88
+     98,
+     98
     ]
    }
   },
@@ -15588,12 +15588,12 @@
   "shiny_unmatched_colours": 0
  },
  "klefki": {
-  "bytes": 155288,
+  "bytes": 180668,
   "dex": 707,
   "faces": {
    "back": {
-    "bytes": 75408,
-    "canvas_top": 0,
+    "bytes": 86292,
+    "canvas_top": 32,
     "cropped_cols": 0,
     "cropped_rows": 0,
     "distinct": 73,
@@ -15601,16 +15601,16 @@
     "frames": 129,
     "loop_vblanks": 774,
     "scale": 1.75,
-    "shrink": 0.917,
+    "shrink": 1,
     "steps": 129,
     "union": [
-     99,
-     88
+     108,
+     96
     ]
    },
    "front": {
-    "bytes": 79880,
-    "canvas_top": 0,
+    "bytes": 94376,
+    "canvas_top": 31,
     "cropped_cols": 0,
     "cropped_rows": 0,
     "distinct": 74,
@@ -15618,11 +15618,11 @@
     "frames": 129,
     "loop_vblanks": 774,
     "scale": 1.0,
-    "shrink": 0.907,
+    "shrink": 1,
     "steps": 129,
     "union": [
-     98,
-     88
+     108,
+     97
     ]
    }
   },
@@ -19164,11 +19164,11 @@
    "source": "boundless_b2st:490"
   },
   "absol/mega_z": {
-   "bytes": 107560,
+   "bytes": 108552,
    "faces": {
     "back": {
-     "bytes": 47112,
-     "canvas_top": 0,
+     "bytes": 48104,
+     "canvas_top": 39,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 34,
@@ -19176,11 +19176,11 @@
      "frames": 62,
      "loop_vblanks": 372,
      "scale": 1.75,
-     "shrink": 0.989,
+     "shrink": 1,
      "steps": 60,
      "union": [
-      89,
-      88
+      90,
+      89
      ]
     },
     "front": {
@@ -19204,11 +19204,11 @@
    "source": "boundless_b2st:491"
   },
   "aerodactyl": {
-   "bytes": 32304,
+   "bytes": 32984,
    "faces": {
     "back": {
-     "bytes": 10548,
-     "canvas_top": 0,
+     "bytes": 11228,
+     "canvas_top": 37,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 9,
@@ -19216,11 +19216,11 @@
      "frames": 9,
      "loop_vblanks": 54,
      "scale": 1.75,
-     "shrink": 0.967,
+     "shrink": 1,
      "steps": 9,
      "union": [
-      88,
-      88
+      91,
+      91
      ]
     },
     "front": {
@@ -19324,11 +19324,11 @@
    "source": "boundless_b2st:419"
   },
   "altaria": {
-   "bytes": 42664,
+   "bytes": 65200,
    "faces": {
     "back": {
-     "bytes": 8184,
-     "canvas_top": 0,
+     "bytes": 11052,
+     "canvas_top": 21,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 7,
@@ -19336,16 +19336,16 @@
      "frames": 12,
      "loop_vblanks": 72,
      "scale": 1.75,
-     "shrink": 0.822,
+     "shrink": 1,
      "steps": 12,
      "union": [
-      88,
-      88
+      107,
+      107
      ]
     },
     "front": {
-     "bytes": 34480,
-     "canvas_top": 0,
+     "bytes": 54148,
+     "canvas_top": 10,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 27,
@@ -19353,11 +19353,11 @@
      "frames": 27,
      "loop_vblanks": 162,
      "scale": 1.0,
-     "shrink": 0.746,
+     "shrink": 1,
      "steps": 27,
      "union": [
-      89,
-      88
+      119,
+      118
      ]
     }
    },
@@ -19444,11 +19444,11 @@
    "source": "boundless_b2st:488"
   },
   "barbaracle": {
-   "bytes": 43756,
+   "bytes": 44184,
    "faces": {
     "back": {
-     "bytes": 5248,
-     "canvas_top": 0,
+     "bytes": 5676,
+     "canvas_top": 36,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 4,
@@ -19456,11 +19456,11 @@
      "frames": 12,
      "loop_vblanks": 72,
      "scale": 1.75,
-     "shrink": 0.957,
+     "shrink": 1,
      "steps": 6,
      "union": [
-      73,
-      88
+      77,
+      92
      ]
     },
     "front": {
@@ -19564,11 +19564,11 @@
    "source": "boundless_b2st:381"
   },
   "blaziken": {
-   "bytes": 53420,
+   "bytes": 77044,
    "faces": {
     "back": {
-     "bytes": 12336,
-     "canvas_top": 0,
+     "bytes": 12704,
+     "canvas_top": 38,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 10,
@@ -19576,16 +19576,16 @@
      "frames": 10,
      "loop_vblanks": 60,
      "scale": 1.75,
-     "shrink": 0.978,
+     "shrink": 1,
      "steps": 10,
      "union": [
-      73,
-      88
+      74,
+      90
      ]
     },
     "front": {
-     "bytes": 41084,
-     "canvas_top": 0,
+     "bytes": 64340,
+     "canvas_top": 13,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 35,
@@ -19593,11 +19593,11 @@
      "frames": 90,
      "loop_vblanks": 540,
      "scale": 1.0,
-     "shrink": 0.765,
+     "shrink": 1,
      "steps": 90,
      "union": [
-      87,
-      88
+      114,
+      115
      ]
     }
    },
@@ -19644,11 +19644,11 @@
    "source": "boundless_b2st:486"
   },
   "chandelure": {
-   "bytes": 22932,
+   "bytes": 27912,
    "faces": {
     "back": {
-     "bytes": 7652,
-     "canvas_top": 0,
+     "bytes": 10836,
+     "canvas_top": 14,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 5,
@@ -19656,16 +19656,16 @@
      "frames": 18,
      "loop_vblanks": 108,
      "scale": 1.75,
-     "shrink": 0.772,
+     "shrink": 1,
      "steps": 9,
      "union": [
-      72,
-      88
+      94,
+      114
      ]
     },
     "front": {
-     "bytes": 15280,
-     "canvas_top": 0,
+     "bytes": 17076,
+     "canvas_top": 33,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 11,
@@ -19673,18 +19673,18 @@
      "frames": 26,
      "loop_vblanks": 156,
      "scale": 1.0,
-     "shrink": 0.926,
+     "shrink": 1,
      "steps": 14,
      "union": [
-      67,
-      88
+      72,
+      95
      ]
     }
    },
    "source": "boundless_b2st:530"
   },
   "charizard/mega_x": {
-   "bytes": 37292,
+   "bytes": 38268,
    "faces": {
     "back": {
      "bytes": 7560,
@@ -19704,8 +19704,8 @@
      ]
     },
     "front": {
-     "bytes": 29732,
-     "canvas_top": 0,
+     "bytes": 30708,
+     "canvas_top": 37,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 18,
@@ -19713,11 +19713,11 @@
      "frames": 18,
      "loop_vblanks": 108,
      "scale": 1.0,
-     "shrink": 0.967,
+     "shrink": 1,
      "steps": 18,
      "union": [
-      99,
-      88
+      102,
+      91
      ]
     }
    },
@@ -19764,23 +19764,23 @@
    "source": "boundless_b2st:379"
   },
   "chesnaught": {
-   "bytes": 57836,
+   "bytes": 74672,
    "faces": {
     "back": {
-     "bytes": 28492,
-     "canvas_top": 0,
+     "bytes": 45328,
+     "canvas_top": 14,
      "cropped_cols": 0,
      "cropped_rows": 0,
-     "distinct": 20,
+     "distinct": 22,
      "dropped": 0,
      "frames": 51,
      "loop_vblanks": 306,
      "scale": 1.75,
-     "shrink": 0.772,
+     "shrink": 1,
      "steps": 47,
      "union": [
-      91,
-      88
+      118,
+      114
      ]
     },
     "front": {
@@ -19804,11 +19804,11 @@
    "source": "boundless_b2st:562"
   },
   "chimecho": {
-   "bytes": 128492,
+   "bytes": 162432,
    "faces": {
     "back": {
-     "bytes": 64664,
-     "canvas_top": 0,
+     "bytes": 83384,
+     "canvas_top": 18,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 36,
@@ -19816,16 +19816,16 @@
      "frames": 36,
      "loop_vblanks": 216,
      "scale": 1.75,
-     "shrink": 0.8,
+     "shrink": 1,
      "steps": 36,
      "union": [
-      96,
-      88
+      120,
+      110
      ]
     },
     "front": {
-     "bytes": 63828,
-     "canvas_top": 0,
+     "bytes": 79048,
+     "canvas_top": 26,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 36,
@@ -19833,11 +19833,11 @@
      "frames": 36,
      "loop_vblanks": 216,
      "scale": 1.0,
-     "shrink": 0.863,
+     "shrink": 1,
      "steps": 36,
      "union": [
-      97,
-      88
+      113,
+      102
      ]
     }
    },
@@ -19884,11 +19884,11 @@
    "source": "boundless_b2st:408"
   },
   "darkrai": {
-   "bytes": 135592,
+   "bytes": 155300,
    "faces": {
     "back": {
-     "bytes": 65460,
-     "canvas_top": 0,
+     "bytes": 76448,
+     "canvas_top": 31,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 49,
@@ -19896,16 +19896,16 @@
      "frames": 58,
      "loop_vblanks": 348,
      "scale": 1.75,
-     "shrink": 0.8,
+     "shrink": 0.889,
      "steps": 58,
      "union": [
-      115,
-      88
+      128,
+      97
      ]
     },
     "front": {
-     "bytes": 70132,
-     "canvas_top": 0,
+     "bytes": 78852,
+     "canvas_top": 32,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 44,
@@ -19913,11 +19913,11 @@
      "frames": 58,
      "loop_vblanks": 348,
      "scale": 1.0,
-     "shrink": 0.815,
+     "shrink": 0.889,
      "steps": 58,
      "union": [
-      117,
-      88
+      128,
+      96
      ]
     }
    },
@@ -19964,11 +19964,11 @@
    "source": "boundless_b2st:563"
   },
   "diancie": {
-   "bytes": 67868,
+   "bytes": 71812,
    "faces": {
     "back": {
-     "bytes": 8448,
-     "canvas_top": 0,
+     "bytes": 9116,
+     "canvas_top": 35,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 6,
@@ -19976,16 +19976,16 @@
      "frames": 10,
      "loop_vblanks": 60,
      "scale": 1.75,
-     "shrink": 0.946,
+     "shrink": 1,
      "steps": 10,
      "union": [
-      83,
-      88
+      88,
+      93
      ]
     },
     "front": {
-     "bytes": 59420,
-     "canvas_top": 0,
+     "bytes": 62696,
+     "canvas_top": 37,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 37,
@@ -19993,22 +19993,22 @@
      "frames": 37,
      "loop_vblanks": 222,
      "scale": 1.0,
-     "shrink": 0.967,
+     "shrink": 1,
      "steps": 37,
      "union": [
-      89,
-      88
+      93,
+      91
      ]
     }
    },
    "source": "boundless_b2st:638"
   },
   "dragalge": {
-   "bytes": 59300,
+   "bytes": 62604,
    "faces": {
     "back": {
-     "bytes": 20648,
-     "canvas_top": 0,
+     "bytes": 22892,
+     "canvas_top": 34,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 12,
@@ -20016,16 +20016,16 @@
      "frames": 12,
      "loop_vblanks": 72,
      "scale": 1.75,
-     "shrink": 0.936,
+     "shrink": 1,
      "steps": 12,
      "union": [
-      98,
-      88
+      105,
+      94
      ]
     },
     "front": {
-     "bytes": 38652,
-     "canvas_top": 0,
+     "bytes": 39712,
+     "canvas_top": 39,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 22,
@@ -20033,22 +20033,22 @@
      "frames": 62,
      "loop_vblanks": 372,
      "scale": 1.0,
-     "shrink": 0.989,
+     "shrink": 1,
      "steps": 36,
      "union": [
-      93,
-      88
+      94,
+      89
      ]
     }
    },
    "source": "boundless_b2st:554"
   },
   "dragonite": {
-   "bytes": 43760,
+   "bytes": 67328,
    "faces": {
     "back": {
-     "bytes": 6848,
-     "canvas_top": 0,
+     "bytes": 7216,
+     "canvas_top": 37,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 5,
@@ -20056,16 +20056,16 @@
      "frames": 14,
      "loop_vblanks": 84,
      "scale": 1.75,
-     "shrink": 0.967,
+     "shrink": 1,
      "steps": 7,
      "union": [
-      100,
-      88
+      104,
+      91
      ]
     },
     "front": {
-     "bytes": 36912,
-     "canvas_top": 0,
+     "bytes": 60112,
+     "canvas_top": 6,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 32,
@@ -20073,11 +20073,11 @@
      "frames": 32,
      "loop_vblanks": 192,
      "scale": 1.0,
-     "shrink": 0.721,
+     "shrink": 1,
      "steps": 32,
      "union": [
-      62,
-      88
+      87,
+      122
      ]
     }
    },
@@ -20134,7 +20134,7 @@
    "source": "boundless_b2st:516"
   },
   "feraligatr": {
-   "bytes": 66136,
+   "bytes": 69596,
    "faces": {
     "back": {
      "bytes": 10084,
@@ -20154,20 +20154,20 @@
      ]
     },
     "front": {
-     "bytes": 56052,
-     "canvas_top": 0,
+     "bytes": 59512,
+     "canvas_top": 38,
      "cropped_cols": 0,
      "cropped_rows": 0,
-     "distinct": 39,
+     "distinct": 40,
      "dropped": 0,
      "frames": 148,
      "loop_vblanks": 888,
      "scale": 1.0,
-     "shrink": 0.978,
-     "steps": 86,
+     "shrink": 1,
+     "steps": 89,
      "union": [
-      83,
-      88
+      85,
+      90
      ]
     }
    },
@@ -20214,11 +20214,11 @@
    "source": "boundless_b2st:546"
   },
   "froslass": {
-   "bytes": 63820,
+   "bytes": 72792,
    "faces": {
     "back": {
-     "bytes": 25656,
-     "canvas_top": 0,
+     "bytes": 31476,
+     "canvas_top": 26,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 24,
@@ -20226,16 +20226,16 @@
      "frames": 24,
      "loop_vblanks": 144,
      "scale": 1.75,
-     "shrink": 0.863,
+     "shrink": 1,
      "steps": 24,
      "union": [
-      68,
-      88
+      79,
+      102
      ]
     },
     "front": {
-     "bytes": 38164,
-     "canvas_top": 0,
+     "bytes": 41316,
+     "canvas_top": 35,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 26,
@@ -20243,11 +20243,11 @@
      "frames": 105,
      "loop_vblanks": 630,
      "scale": 1.0,
-     "shrink": 0.946,
+     "shrink": 1,
      "steps": 53,
      "union": [
-      80,
-      88
+      85,
+      93
      ]
     }
    },
@@ -20334,11 +20334,11 @@
    "source": "boundless_b2st:502"
   },
   "garchomp/mega_z": {
-   "bytes": 80488,
+   "bytes": 97428,
    "faces": {
     "back": {
-     "bytes": 32724,
-     "canvas_top": 0,
+     "bytes": 37744,
+     "canvas_top": 31,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 21,
@@ -20346,16 +20346,16 @@
      "frames": 39,
      "loop_vblanks": 234,
      "scale": 1.75,
-     "shrink": 0.889,
+     "shrink": 0.985,
      "steps": 39,
      "union": [
-      115,
-      88
+      128,
+      97
      ]
     },
     "front": {
-     "bytes": 47764,
-     "canvas_top": 0,
+     "bytes": 59684,
+     "canvas_top": 24,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 30,
@@ -20363,11 +20363,11 @@
      "frames": 39,
      "loop_vblanks": 234,
      "scale": 1.0,
-     "shrink": 0.846,
+     "shrink": 1,
      "steps": 39,
      "union": [
-      95,
-      88
+      113,
+      104
      ]
     }
    },
@@ -20494,11 +20494,11 @@
    "source": "boundless_b2st:492"
   },
   "greninja": {
-   "bytes": 103252,
+   "bytes": 102776,
    "faces": {
     "back": {
-     "bytes": 5800,
-     "canvas_top": 0,
+     "bytes": 5896,
+     "canvas_top": 39,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 6,
@@ -20506,39 +20506,39 @@
      "frames": 7,
      "loop_vblanks": 42,
      "scale": 1.75,
-     "shrink": 0.989,
+     "shrink": 1,
      "steps": 7,
      "union": [
-      85,
-      88
+      86,
+      89
      ]
     },
     "front": {
-     "bytes": 97452,
-     "canvas_top": 0,
+     "bytes": 96880,
+     "canvas_top": 32,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 95,
-     "dropped": 15,
+     "dropped": 26,
      "frames": 100,
      "loop_vblanks": 600,
      "scale": 1.0,
-     "shrink": 0.917,
-     "steps": 85,
+     "shrink": 1,
+     "steps": 74,
      "union": [
-      88,
-      88
+      96,
+      96
      ]
     }
    },
    "source": "boundless_b2st:534"
   },
   "gyarados": {
-   "bytes": 18272,
+   "bytes": 20332,
    "faces": {
     "back": {
-     "bytes": 6464,
-     "canvas_top": 0,
+     "bytes": 7200,
+     "canvas_top": 32,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 4,
@@ -20546,16 +20546,16 @@
      "frames": 4,
      "loop_vblanks": 24,
      "scale": 1.75,
-     "shrink": 0.917,
+     "shrink": 1,
      "steps": 4,
      "union": [
-      88,
-      88
+      96,
+      96
      ]
     },
     "front": {
-     "bytes": 11808,
-     "canvas_top": 0,
+     "bytes": 13132,
+     "canvas_top": 32,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 7,
@@ -20563,11 +20563,11 @@
      "frames": 12,
      "loop_vblanks": 72,
      "scale": 1.0,
-     "shrink": 0.917,
+     "shrink": 1,
      "steps": 12,
      "union": [
-      88,
-      88
+      96,
+      96
      ]
     }
    },
@@ -20614,11 +20614,11 @@
    "source": "boundless_b2st:608"
   },
   "heatran": {
-   "bytes": 84588,
+   "bytes": 102324,
    "faces": {
     "back": {
-     "bytes": 50156,
-     "canvas_top": 0,
+     "bytes": 64840,
+     "canvas_top": 23,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 33,
@@ -20626,16 +20626,16 @@
      "frames": 33,
      "loop_vblanks": 198,
      "scale": 1.75,
-     "shrink": 0.8,
+     "shrink": 0.955,
      "steps": 33,
      "union": [
-      108,
-      88
+      128,
+      105
      ]
     },
     "front": {
-     "bytes": 34432,
-     "canvas_top": 0,
+     "bytes": 37484,
+     "canvas_top": 35,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 17,
@@ -20643,11 +20643,11 @@
      "frames": 17,
      "loop_vblanks": 204,
      "scale": 1.0,
-     "shrink": 0.793,
+     "shrink": 0.837,
      "steps": 17,
      "union": [
-      122,
-      88
+      128,
+      93
      ]
     }
    },
@@ -20784,7 +20784,7 @@
    "source": "boundless_b2st:441"
   },
   "latias": {
-   "bytes": 52388,
+   "bytes": 71252,
    "faces": {
     "back": {
      "bytes": 7944,
@@ -20804,8 +20804,8 @@
      ]
     },
     "front": {
-     "bytes": 44444,
-     "canvas_top": 0,
+     "bytes": 63308,
+     "canvas_top": 19,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 48,
@@ -20813,18 +20813,18 @@
      "frames": 95,
      "loop_vblanks": 570,
      "scale": 1.0,
-     "shrink": 0.807,
+     "shrink": 1,
      "steps": 95,
      "union": [
-      76,
-      88
+      94,
+      109
      ]
     }
    },
    "source": "boundless_b2st:495"
   },
   "latios": {
-   "bytes": 57044,
+   "bytes": 72304,
    "faces": {
     "back": {
      "bytes": 7944,
@@ -20844,8 +20844,8 @@
      ]
     },
     "front": {
-     "bytes": 49100,
-     "canvas_top": 0,
+     "bytes": 64360,
+     "canvas_top": 24,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 48,
@@ -20853,11 +20853,11 @@
      "frames": 95,
      "loop_vblanks": 570,
      "scale": 1.0,
-     "shrink": 0.846,
+     "shrink": 1,
      "steps": 95,
      "union": [
-      85,
-      88
+      100,
+      104
      ]
     }
    },
@@ -20984,11 +20984,11 @@
    "source": "boundless_b2st:505"
   },
   "malamar": {
-   "bytes": 81928,
+   "bytes": 94668,
    "faces": {
     "back": {
-     "bytes": 27596,
-     "canvas_top": 0,
+     "bytes": 30868,
+     "canvas_top": 33,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 25,
@@ -20996,16 +20996,16 @@
      "frames": 25,
      "loop_vblanks": 150,
      "scale": 1.75,
-     "shrink": 0.926,
+     "shrink": 1,
      "steps": 25,
      "union": [
-      78,
-      88
+      84,
+      95
      ]
     },
     "front": {
-     "bytes": 54332,
-     "canvas_top": 0,
+     "bytes": 63800,
+     "canvas_top": 30,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 35,
@@ -21013,11 +21013,11 @@
      "frames": 35,
      "loop_vblanks": 420,
      "scale": 1.0,
-     "shrink": 0.871,
+     "shrink": 0.97,
      "steps": 35,
      "union": [
-      115,
-      88
+      128,
+      98
      ]
     }
    },
@@ -21144,11 +21144,11 @@
    "source": "boundless_b2st:483"
   },
   "meganium": {
-   "bytes": 39140,
+   "bytes": 39364,
    "faces": {
     "back": {
-     "bytes": 7020,
-     "canvas_top": 0,
+     "bytes": 7244,
+     "canvas_top": 38,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 7,
@@ -21156,11 +21156,11 @@
      "frames": 38,
      "loop_vblanks": 228,
      "scale": 1.75,
-     "shrink": 0.978,
+     "shrink": 1,
      "steps": 18,
      "union": [
-      60,
-      88
+      62,
+      90
      ]
     },
     "front": {
@@ -21184,11 +21184,11 @@
    "source": "boundless_b2st:459"
   },
   "meowstic": {
-   "bytes": 39416,
+   "bytes": 45112,
    "faces": {
     "back": {
-     "bytes": 18076,
-     "canvas_top": 0,
+     "bytes": 19940,
+     "canvas_top": 32,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 23,
@@ -21196,16 +21196,16 @@
      "frames": 50,
      "loop_vblanks": 300,
      "scale": 1.75,
-     "shrink": 0.917,
+     "shrink": 1,
      "steps": 48,
      "union": [
-      55,
-      88
+      60,
+      96
      ]
     },
     "front": {
-     "bytes": 21340,
-     "canvas_top": 0,
+     "bytes": 25172,
+     "canvas_top": 29,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 24,
@@ -21213,18 +21213,18 @@
      "frames": 50,
      "loop_vblanks": 300,
      "scale": 1.0,
-     "shrink": 0.889,
+     "shrink": 1,
      "steps": 50,
      "union": [
-      48,
-      88
+      54,
+      99
      ]
     }
    },
    "source": "boundless_b2st:576"
   },
   "metagross": {
-   "bytes": 20508,
+   "bytes": 22532,
    "faces": {
     "back": {
      "bytes": 8756,
@@ -21244,8 +21244,8 @@
      ]
     },
     "front": {
-     "bytes": 11752,
-     "canvas_top": 0,
+     "bytes": 13776,
+     "canvas_top": 30,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 7,
@@ -21253,11 +21253,11 @@
      "frames": 12,
      "loop_vblanks": 72,
      "scale": 1.0,
-     "shrink": 0.898,
+     "shrink": 1,
      "steps": 12,
      "union": [
-      98,
-      88
+      109,
+      98
      ]
     }
    },
@@ -21344,11 +21344,11 @@
    "source": "boundless_b2st:458"
   },
   "pidgeot": {
-   "bytes": 42348,
+   "bytes": 50368,
    "faces": {
     "back": {
-     "bytes": 12928,
-     "canvas_top": 0,
+     "bytes": 16804,
+     "canvas_top": 21,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 11,
@@ -21356,16 +21356,16 @@
      "frames": 22,
      "loop_vblanks": 132,
      "scale": 1.75,
-     "shrink": 0.822,
+     "shrink": 1,
      "steps": 11,
      "union": [
-      62,
-      88
+      75,
+      107
      ]
     },
     "front": {
-     "bytes": 29420,
-     "canvas_top": 0,
+     "bytes": 33564,
+     "canvas_top": 32,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 19,
@@ -21373,11 +21373,11 @@
      "frames": 20,
      "loop_vblanks": 120,
      "scale": 1.0,
-     "shrink": 0.917,
+     "shrink": 1,
      "steps": 19,
      "union": [
-      86,
-      88
+      94,
+      96
      ]
     }
    },
@@ -21424,11 +21424,11 @@
    "source": "boundless_b2st:444"
   },
   "pyroar": {
-   "bytes": 64608,
+   "bytes": 66392,
    "faces": {
     "back": {
-     "bytes": 27100,
-     "canvas_top": 0,
+     "bytes": 28884,
+     "canvas_top": 37,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 24,
@@ -21436,11 +21436,11 @@
      "frames": 26,
      "loop_vblanks": 156,
      "scale": 1.75,
-     "shrink": 0.967,
+     "shrink": 1,
      "steps": 25,
      "union": [
-      82,
-      88
+      85,
+      91
      ]
     },
     "front": {
@@ -21544,11 +21544,11 @@
    "source": "boundless_b2st:405"
   },
   "rayquaza": {
-   "bytes": 37212,
+   "bytes": 44576,
    "faces": {
     "back": {
-     "bytes": 21984,
-     "canvas_top": 0,
+     "bytes": 25372,
+     "canvas_top": 30,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 11,
@@ -21556,16 +21556,16 @@
      "frames": 11,
      "loop_vblanks": 66,
      "scale": 1.75,
-     "shrink": 0.898,
+     "shrink": 1,
      "steps": 11,
      "union": [
-      89,
-      88
+      100,
+      98
      ]
     },
     "front": {
-     "bytes": 15228,
-     "canvas_top": 0,
+     "bytes": 19204,
+     "canvas_top": 25,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 8,
@@ -21573,11 +21573,11 @@
      "frames": 12,
      "loop_vblanks": 72,
      "scale": 1.0,
-     "shrink": 0.854,
+     "shrink": 1,
      "steps": 12,
      "union": [
-      89,
-      88
+      105,
+      103
      ]
     }
    },
@@ -21624,11 +21624,11 @@
    "source": "boundless_b2st:480"
   },
   "salamence": {
-   "bytes": 77760,
+   "bytes": 78232,
    "faces": {
     "back": {
-     "bytes": 12668,
-     "canvas_top": 0,
+     "bytes": 13140,
+     "canvas_top": 37,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 10,
@@ -21636,11 +21636,11 @@
      "frames": 15,
      "loop_vblanks": 90,
      "scale": 1.75,
-     "shrink": 0.967,
+     "shrink": 1,
      "steps": 15,
      "union": [
-      93,
-      88
+      96,
+      91
      ]
     },
     "front": {
@@ -21664,11 +21664,11 @@
    "source": "boundless_b2st:493"
   },
   "sceptile": {
-   "bytes": 32228,
+   "bytes": 34308,
    "faces": {
     "back": {
-     "bytes": 20952,
-     "canvas_top": 0,
+     "bytes": 21484,
+     "canvas_top": 38,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 13,
@@ -21676,16 +21676,16 @@
      "frames": 19,
      "loop_vblanks": 114,
      "scale": 1.75,
-     "shrink": 0.978,
+     "shrink": 1,
      "steps": 19,
      "union": [
-      94,
-      88
+      96,
+      90
      ]
     },
     "front": {
-     "bytes": 11276,
-     "canvas_top": 0,
+     "bytes": 12824,
+     "canvas_top": 32,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 7,
@@ -21693,11 +21693,11 @@
      "frames": 12,
      "loop_vblanks": 72,
      "scale": 1.0,
-     "shrink": 0.917,
+     "shrink": 1,
      "steps": 12,
      "union": [
-      93,
-      88
+      102,
+      96
      ]
     }
    },
@@ -21784,23 +21784,23 @@
    "source": "boundless_b2st:485"
   },
   "skarmory": {
-   "bytes": 65980,
+   "bytes": 73436,
    "faces": {
     "back": {
-     "bytes": 28052,
-     "canvas_top": 1,
+     "bytes": 35508,
+     "canvas_top": 28,
      "cropped_cols": 0,
      "cropped_rows": 0,
-     "distinct": 19,
+     "distinct": 20,
      "dropped": 0,
      "frames": 33,
      "loop_vblanks": 198,
      "scale": 1.75,
-     "shrink": 0.88,
+     "shrink": 1,
      "steps": 30,
      "union": [
-      98,
-      87
+      112,
+      100
      ]
     },
     "front": {
@@ -21864,11 +21864,11 @@
    "source": "boundless_b2st:429"
   },
   "staraptor": {
-   "bytes": 59524,
+   "bytes": 96692,
    "faces": {
     "back": {
-     "bytes": 29228,
-     "canvas_top": 0,
+     "bytes": 48740,
+     "canvas_top": 6,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 24,
@@ -21876,16 +21876,16 @@
      "frames": 24,
      "loop_vblanks": 144,
      "scale": 1.75,
-     "shrink": 0.688,
+     "shrink": 0.955,
      "steps": 24,
      "union": [
-      93,
-      88
+      128,
+      122
      ]
     },
     "front": {
-     "bytes": 30296,
-     "canvas_top": 0,
+     "bytes": 47952,
+     "canvas_top": 11,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 24,
@@ -21893,22 +21893,22 @@
      "frames": 24,
      "loop_vblanks": 144,
      "scale": 1.0,
-     "shrink": 0.688,
+     "shrink": 0.914,
      "steps": 24,
      "union": [
-      97,
-      88
+      128,
+      117
      ]
     }
    },
    "source": "boundless_b2st:500"
   },
   "starmie": {
-   "bytes": 45452,
+   "bytes": 49628,
    "faces": {
     "back": {
-     "bytes": 31508,
-     "canvas_top": 0,
+     "bytes": 35684,
+     "canvas_top": 32,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 32,
@@ -21916,11 +21916,11 @@
      "frames": 52,
      "loop_vblanks": 312,
      "scale": 1.75,
-     "shrink": 0.917,
+     "shrink": 1,
      "steps": 52,
      "union": [
-      71,
-      88
+      77,
+      96
      ]
     },
     "front": {
@@ -21944,11 +21944,11 @@
    "source": "boundless_b2st:442"
   },
   "steelix": {
-   "bytes": 41932,
+   "bytes": 46724,
    "faces": {
     "back": {
-     "bytes": 18564,
-     "canvas_top": 0,
+     "bytes": 22196,
+     "canvas_top": 29,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 12,
@@ -21956,16 +21956,16 @@
      "frames": 12,
      "loop_vblanks": 72,
      "scale": 1.75,
-     "shrink": 0.889,
+     "shrink": 1,
      "steps": 12,
      "union": [
-      87,
-      88
+      98,
+      99
      ]
     },
     "front": {
-     "bytes": 23368,
-     "canvas_top": 0,
+     "bytes": 24528,
+     "canvas_top": 37,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 12,
@@ -21973,18 +21973,18 @@
      "frames": 12,
      "loop_vblanks": 72,
      "scale": 1.0,
-     "shrink": 0.967,
+     "shrink": 1,
      "steps": 12,
      "union": [
-      99,
-      88
+      102,
+      91
      ]
     }
    },
    "source": "boundless_b2st:465"
   },
   "swampert": {
-   "bytes": 69912,
+   "bytes": 89612,
    "faces": {
     "back": {
      "bytes": 12520,
@@ -22004,8 +22004,8 @@
      ]
     },
     "front": {
-     "bytes": 57392,
-     "canvas_top": 0,
+     "bytes": 77092,
+     "canvas_top": 17,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 31,
@@ -22013,11 +22013,11 @@
      "frames": 31,
      "loop_vblanks": 558,
      "scale": 1.0,
-     "shrink": 0.793,
+     "shrink": 1,
      "steps": 31,
      "union": [
-      101,
-      88
+      128,
+      111
      ]
     }
    },
@@ -22034,11 +22034,11 @@
    ]
   },
   "tyranitar": {
-   "bytes": 129528,
+   "bytes": 141500,
    "faces": {
     "back": {
-     "bytes": 54084,
-     "canvas_top": 0,
+     "bytes": 66056,
+     "canvas_top": 27,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 44,
@@ -22046,11 +22046,11 @@
      "frames": 102,
      "loop_vblanks": 612,
      "scale": 1.75,
-     "shrink": 0.871,
+     "shrink": 1,
      "steps": 102,
      "union": [
-      77,
-      88
+      88,
+      101
      ]
     },
     "front": {
@@ -22114,11 +22114,11 @@
    "source": "boundless_b2st:376"
   },
   "victreebel": {
-   "bytes": 68644,
+   "bytes": 74708,
    "faces": {
     "back": {
-     "bytes": 42904,
-     "canvas_top": 0,
+     "bytes": 48968,
+     "canvas_top": 32,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 34,
@@ -22126,11 +22126,11 @@
      "frames": 34,
      "loop_vblanks": 204,
      "scale": 1.75,
-     "shrink": 0.917,
+     "shrink": 1,
      "steps": 34,
      "union": [
-      73,
-      88
+      79,
+      96
      ]
     },
     "front": {
@@ -22154,11 +22154,11 @@
    "source": "boundless_b2st:421"
   },
   "zygarde": {
-   "bytes": 49668,
+   "bytes": 65828,
    "faces": {
     "back": {
-     "bytes": 33692,
-     "canvas_top": 0,
+     "bytes": 48200,
+     "canvas_top": 15,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 28,
@@ -22166,16 +22166,16 @@
      "frames": 29,
      "loop_vblanks": 174,
      "scale": 1.75,
-     "shrink": 0.779,
+     "shrink": 1,
      "steps": 29,
      "union": [
-      64,
-      88
+      82,
+      113
      ]
     },
     "front": {
-     "bytes": 15976,
-     "canvas_top": 0,
+     "bytes": 17628,
+     "canvas_top": 33,
      "cropped_cols": 0,
      "cropped_rows": 0,
      "distinct": 10,
@@ -22183,11 +22183,11 @@
      "frames": 32,
      "loop_vblanks": 192,
      "scale": 1.0,
-     "shrink": 0.926,
+     "shrink": 1,
      "steps": 16,
      "union": [
-      80,
-      88
+      87,
+      95
      ]
     }
    },
@@ -23801,12 +23801,12 @@
   "source": "boundless_b2st:133"
  },
  "noivern": {
-  "bytes": 17972,
+  "bytes": 22244,
   "dex": 715,
   "faces": {
    "back": {
-    "bytes": 5464,
-    "canvas_top": 0,
+    "bytes": 6760,
+    "canvas_top": 27,
     "cropped_cols": 0,
     "cropped_rows": 0,
     "distinct": 5,
@@ -23814,16 +23814,16 @@
     "frames": 8,
     "loop_vblanks": 48,
     "scale": 1.75,
-    "shrink": 0.871,
+    "shrink": 1,
     "steps": 8,
     "union": [
-     83,
-     88
+     95,
+     101
     ]
    },
    "front": {
-    "bytes": 12508,
-    "canvas_top": 0,
+    "bytes": 15484,
+    "canvas_top": 27,
     "cropped_cols": 0,
     "cropped_rows": 0,
     "distinct": 10,
@@ -23831,11 +23831,11 @@
     "frames": 18,
     "loop_vblanks": 108,
     "scale": 1.0,
-    "shrink": 0.871,
+    "shrink": 1,
     "steps": 18,
     "union": [
-     84,
-     88
+     97,
+     101
     ]
    }
   },
@@ -31785,12 +31785,12 @@
   "shiny_unmatched_colours": 0
  },
  "talonflame": {
-  "bytes": 22652,
+  "bytes": 24812,
   "dex": 663,
   "faces": {
    "back": {
-    "bytes": 10920,
-    "canvas_top": 0,
+    "bytes": 11856,
+    "canvas_top": 35,
     "cropped_cols": 0,
     "cropped_rows": 0,
     "distinct": 9,
@@ -31798,16 +31798,16 @@
     "frames": 80,
     "loop_vblanks": 480,
     "scale": 1.75,
-    "shrink": 0.946,
+    "shrink": 1,
     "steps": 80,
     "union": [
-     109,
-     88
+     116,
+     93
     ]
    },
    "front": {
-    "bytes": 11732,
-    "canvas_top": 0,
+    "bytes": 12956,
+    "canvas_top": 35,
     "cropped_cols": 0,
     "cropped_rows": 0,
     "distinct": 9,
@@ -31815,11 +31815,11 @@
     "frames": 80,
     "loop_vblanks": 480,
     "scale": 1.0,
-    "shrink": 0.946,
+    "shrink": 1,
     "steps": 80,
     "union": [
-     114,
-     88
+     121,
+     93
     ]
    }
   },
@@ -33870,7 +33870,7 @@
   "shiny_unmatched_colours": 0
  },
  "volcanion": {
-  "bytes": 94888,
+  "bytes": 96952,
   "dex": 721,
   "faces": {
    "back": {
@@ -33891,8 +33891,8 @@
     ]
    },
    "front": {
-    "bytes": 86860,
-    "canvas_top": 0,
+    "bytes": 88924,
+    "canvas_top": 39,
     "cropped_cols": 0,
     "cropped_rows": 0,
     "distinct": 55,
@@ -33900,11 +33900,11 @@
     "frames": 119,
     "loop_vblanks": 714,
     "scale": 1.0,
-    "shrink": 0.989,
+    "shrink": 1,
     "steps": 119,
     "union": [
-     80,
-     88
+     81,
+     89
     ]
    }
   },
@@ -35023,12 +35023,12 @@
   "shiny_unmatched_colours": 0
  },
  "xerneas": {
-  "bytes": 42352,
+  "bytes": 48064,
   "dex": 716,
   "faces": {
    "back": {
-    "bytes": 7348,
-    "canvas_top": 0,
+    "bytes": 8532,
+    "canvas_top": 30,
     "cropped_cols": 0,
     "cropped_rows": 0,
     "distinct": 6,
@@ -35036,16 +35036,16 @@
     "frames": 10,
     "loop_vblanks": 60,
     "scale": 1.75,
-    "shrink": 0.898,
+    "shrink": 1,
     "steps": 10,
     "union": [
-     78,
-     88
+     87,
+     98
     ]
    },
    "front": {
-    "bytes": 35004,
-    "canvas_top": 0,
+    "bytes": 39532,
+    "canvas_top": 32,
     "cropped_cols": 0,
     "cropped_rows": 0,
     "distinct": 27,
@@ -35053,11 +35053,11 @@
     "frames": 48,
     "loop_vblanks": 288,
     "scale": 1.0,
-    "shrink": 0.917,
+    "shrink": 1,
     "steps": 47,
     "union": [
-     75,
-     88
+     81,
+     96
     ]
    }
   },
@@ -35196,12 +35196,12 @@
   "shiny_unmatched_colours": 0
  },
  "yveltal": {
-  "bytes": 19424,
+  "bytes": 22644,
   "dex": 717,
   "faces": {
    "back": {
-    "bytes": 6292,
-    "canvas_top": 0,
+    "bytes": 6440,
+    "canvas_top": 38,
     "cropped_cols": 0,
     "cropped_rows": 0,
     "distinct": 6,
@@ -35209,16 +35209,16 @@
     "frames": 10,
     "loop_vblanks": 60,
     "scale": 1.75,
-    "shrink": 0.978,
+    "shrink": 1,
     "steps": 10,
     "union": [
-     92,
-     88
+     94,
+     90
     ]
    },
    "front": {
-    "bytes": 13132,
-    "canvas_top": 0,
+    "bytes": 16204,
+    "canvas_top": 27,
     "cropped_cols": 0,
     "cropped_rows": 0,
     "distinct": 10,
@@ -35226,11 +35226,11 @@
     "frames": 10,
     "loop_vblanks": 60,
     "scale": 1.0,
-    "shrink": 0.871,
+    "shrink": 1,
     "steps": 10,
     "union": [
-     110,
-     88
+     126,
+     101
     ]
    }
   },
@@ -35493,12 +35493,12 @@
   "shiny_unmatched_colours": 0
  },
  "zygarde": {
-  "bytes": 103132,
+  "bytes": 111140,
   "dex": 718,
   "faces": {
    "back": {
-    "bytes": 43956,
-    "canvas_top": 0,
+    "bytes": 47884,
+    "canvas_top": 35,
     "cropped_cols": 0,
     "cropped_rows": 0,
     "distinct": 39,
@@ -35506,16 +35506,16 @@
     "frames": 88,
     "loop_vblanks": 528,
     "scale": 1.75,
-    "shrink": 0.946,
+    "shrink": 1,
     "steps": 88,
     "union": [
-     82,
-     88
+     87,
+     93
     ]
    },
    "front": {
-    "bytes": 59176,
-    "canvas_top": 0,
+    "bytes": 63256,
+    "canvas_top": 36,
     "cropped_cols": 0,
     "cropped_rows": 0,
     "distinct": 40,
@@ -35523,11 +35523,11 @@
     "frames": 88,
     "loop_vblanks": 528,
     "scale": 1.0,
-    "shrink": 0.957,
+    "shrink": 1,
     "steps": 88,
     "union": [
-     84,
-     88
+     88,
+     92
     ]
    }
   },

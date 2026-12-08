@@ -1,4 +1,5 @@
 #include "battle/healthbox.h"
+#include "battle/healthbox_gen5_art.h"
 #include "battle/battle_gen5_layout.h"
 #include "battle/battle_hud.h"
 #include "battle/mega_evolution.h"
@@ -619,6 +620,75 @@ static void HealthBox_LoadMainPalette(SpriteSystem *spriteSys, SpriteManager *ha
     }
 }
 
+static void HealthBox_ReplaceNibble(u8 *buf, int len, u8 from, u8 to)
+{
+    for (int i = 0; i < len; i++) {
+        u8 lo = buf[i] & 0xF;
+        u8 hi = buf[i] >> 4;
+        if (lo == from) lo = to;
+        if (hi == from) hi = to;
+        buf[i] = (u8)(lo | (hi << 4));
+    }
+}
+
+static void HealthBox_FillDiamondTiles(u8 *dst, int numTiles)
+{
+    for (int t = 0; t < numTiles; t++) {
+        for (int py = 0; py < 8; py++) {
+            for (int px = 0; px < 8; px += 2) {
+                u8 c0 = ((px + py) & 1) == 0 ? 15 : 2;
+                u8 c1 = ((px + 1 + py) & 1) == 0 ? 15 : 2;
+                dst[t * 32 + py * 4 + (px >> 1)] = (u8)(c0 | (c1 << 4));
+            }
+        }
+    }
+}
+
+static void HealthBox_ApplyGen5Skin(HealthBox *healthbox, PaletteData *paletteData)
+{
+    const u8 *skin = NULL;
+    NNSG2dImageProxy *imgProxy;
+    NNSG2dImagePaletteProxy *palProxy;
+    void *objCharPtr;
+
+    if (!SIM_Battle3D_Gen5Enabled() || healthbox->mainSprite == NULL) {
+        return;
+    }
+
+    switch (healthbox->type) {
+    case HEALTHBOX_TYPE_ENEMY_SOLO:
+    case HEALTHBOX_TYPE_ENEMY_SLOT_1:
+    case HEALTHBOX_TYPE_ENEMY_SLOT_2:
+        skin = sGen5HealthboxEnemyTiles;
+        break;
+    case HEALTHBOX_TYPE_PLAYER_SOLO:
+        skin = sGen5HealthboxPlayerSinglesTiles;
+        break;
+    case HEALTHBOX_TYPE_PLAYER_SLOT_1:
+    case HEALTHBOX_TYPE_PLAYER_SLOT_2:
+        skin = sGen5HealthboxPlayerDoublesTiles;
+        break;
+    default:
+        return;
+    }
+
+    objCharPtr = G2_GetOBJCharPtr();
+    imgProxy = Sprite_GetImageProxy(healthbox->mainSprite->sprite);
+    #ifdef SDK_PORT
+    MI_CpuCopy16(skin, (void *)((u64)objCharPtr + imgProxy->vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_2DMAIN]), 0x1000);
+    #else
+    MI_CpuCopy16(skin, (void *)((u32)objCharPtr + imgProxy->vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_2DMAIN]), 0x1000);
+    #endif
+
+    if (paletteData != NULL) {
+        palProxy = Sprite_GetPaletteProxy(healthbox->mainSprite->sprite);
+        if (palProxy != NULL) {
+            u32 palByteAddr = NNS_G2dGetImagePaletteLocation(palProxy, NNS_G2D_VRAM_TYPE_2DMAIN);
+            PaletteData_LoadBuffer(paletteData, sGen5HealthboxPalette, PLTTBUF_MAIN_OBJ, (u16)(palByteAddr / 2), PALETTE_SIZE_BYTES);
+        }
+    }
+}
+
 static void HealthBox_BaseXY(u8 type, int *outX, int *outY)
 {
     const SpriteTemplate *template = HealthBox_MainSpriteTemplate(type);
@@ -652,20 +722,20 @@ static void HealthBox_BaseXY(u8 type, int *outX, int *outY)
             *outY = foeCy;
             return;
         case HEALTHBOX_TYPE_PLAYER_SLOT_1:
-            *outX = playerCx - 6;
-            *outY = playerBottom - 67 + 16;
+            *outX = playerCx - 4;
+            *outY = playerBottom - 56 + 16;
             return;
         case HEALTHBOX_TYPE_PLAYER_SLOT_2:
             *outX = playerCx;
-            *outY = playerBottom - 33 + 16;
+            *outY = playerBottom - 28 + 16;
             return;
         case HEALTHBOX_TYPE_ENEMY_SLOT_1:
             *outX = foeCx + 6;
-            *outY = 8 + 16;
+            *outY = 4 + 16;
             return;
         case HEALTHBOX_TYPE_ENEMY_SLOT_2:
             *outX = foeCx;
-            *outY = 42 + 16;
+            *outY = 32 + 16;
             return;
         default:
             break;
@@ -752,6 +822,9 @@ ManagedSprite *HealthBox_DrawSprite(SpriteSystem *spriteSys, SpriteManager *hand
 
     HealthBox_BaseXY((u8)type, &baseX, &baseY);
     Sprite_SetPositionXY(managedSprite->sprite, baseX, baseY);
+    if (SIM_Battle3D_Gen5Enabled()) {
+        ManagedSprite_SetExplicitOamMode(managedSprite, GX_OAM_MODE_XLU);
+    }
     Sprite_TickFrame(managedSprite->sprite);
     return managedSprite;
 }
@@ -942,8 +1015,12 @@ void Healthbox_CreateMainSprite(HealthBox *healthbox)
 
     HealthBox_LoadResources(spriteSystem, spriteManager, narc, paletteData, healthbox->type);
     healthbox->mainSprite = HealthBox_DrawSprite(spriteSystem, spriteManager, healthbox->type);
+    HealthBox_ApplyGen5Skin(healthbox, paletteData);
 
     HealthBox_LoadMainPalette(spriteSystem, spriteManager, narc, paletteData, healthbox->type);
+    if (SIM_Battle3D_Gen5Enabled()) {
+        HealthBox_ApplyGen5Skin(healthbox, paletteData);
+    }
 
     if (healthbox->arrowSprite != NULL) {
         int baseX, baseY;
@@ -1441,12 +1518,16 @@ static void HealthBox_DrawBattlerName(HealthBox *healthbox)
     StringTemplate_SetNickname(strFormatter, 0, boxMon);
     StringTemplate_Format(strFormatter, nickname, template);
 
-    Window_AddToTopLeftCorner(bgl, &window, HEALTHBOX_NAME_BLOCK_COUNT_X, HEALTHBOX_NAME_BLOCK_COUNT_Y, HEALTHBOX_NAME_WINDOW_OFFSET, HEALTHBOX_NAME_BACKGROUND_COLOR);
+    BOOL gen5Skin = SIM_Battle3D_Gen5Enabled();
+    u8 bgCol = gen5Skin ? 0 : HEALTHBOX_NAME_BACKGROUND_COLOR;
+    TextColor txtCol = gen5Skin ? TEXT_COLOR(14, 5, 0) : HEALTHBOX_NAME_TEXT_COLOR;
+
+    Window_AddToTopLeftCorner(bgl, &window, HEALTHBOX_NAME_BLOCK_COUNT_X, HEALTHBOX_NAME_BLOCK_COUNT_Y, HEALTHBOX_NAME_WINDOW_OFFSET, bgCol);
 
     // A Mega-evolved Pokemon gets the Mega symbol in front of its name.
     BOOL isMega = Pokemon_IsMegaEvolved(mon);
 
-    Text_AddPrinterWithParamsColorAndSpacing(&window, FONT_SYSTEM, nickname, isMega ? HEALTHBOX_MEGA_NAME_X : 0, 0, TEXT_SPEED_NO_TRANSFER, HEALTHBOX_NAME_TEXT_COLOR, 0, 0, NULL);
+    Text_AddPrinterWithParamsColorAndSpacing(&window, FONT_SYSTEM, nickname, isMega ? HEALTHBOX_MEGA_NAME_X : 0, 0, TEXT_SPEED_NO_TRANSFER, txtCol, 0, 0, NULL);
     buf = window.pixels;
 
     if (isMega) {
@@ -1501,6 +1582,27 @@ static void HealthBox_DrawLevelText(HealthBox *healthbox)
     void *objCharPtr = G2_GetOBJCharPtr();
     imgProxy = Sprite_GetImageProxy(healthbox->mainSprite->sprite);
 
+    if (SIM_Battle3D_Gen5Enabled()) {
+        u8 tmpTop[0x40], tmpBot[0x40];
+        MI_CpuCopy8(tileNum2, tmpTop, sizeof(tmpTop));
+        MI_CpuCopy8(tileNum1, tmpBot, sizeof(tmpBot));
+        HealthBox_ReplaceNibble(tmpTop, sizeof(tmpTop), 0xF, 0x0);
+        HealthBox_ReplaceNibble(tmpBot, sizeof(tmpBot), 0xF, 0x0);
+        HealthBox_ReplaceNibble(tmpTop, sizeof(tmpTop), 0x2, 0x5);
+        HealthBox_ReplaceNibble(tmpBot, sizeof(tmpBot), 0x2, 0x5);
+        // Black 2 signature gold Lv. (white pixels -> gold index 8)
+        HealthBox_ReplaceNibble(tmpTop, sizeof(tmpTop), 0xE, 0x8);
+        HealthBox_ReplaceNibble(tmpBot, sizeof(tmpBot), 0xE, 0x8);
+        #ifdef SDK_PORT
+        MI_CpuCopy16(tmpTop, (void *)((u64)objCharPtr + sLevelIconVRAMTransfer[healthbox->type][0].pos + imgProxy->vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_2DMAIN]), sLevelIconVRAMTransfer[healthbox->type][0].size);
+        MI_CpuCopy16(tmpBot, (void *)((u64)objCharPtr + sLevelIconVRAMTransfer[healthbox->type][1].pos + imgProxy->vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_2DMAIN]), sLevelIconVRAMTransfer[healthbox->type][1].size);
+        #else
+        MI_CpuCopy16(tmpTop, (void *)((u32)objCharPtr + sLevelIconVRAMTransfer[healthbox->type][0].pos + imgProxy->vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_2DMAIN]), sLevelIconVRAMTransfer[healthbox->type][0].size);
+        MI_CpuCopy16(tmpBot, (void *)((u32)objCharPtr + sLevelIconVRAMTransfer[healthbox->type][1].pos + imgProxy->vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_2DMAIN]), sLevelIconVRAMTransfer[healthbox->type][1].size);
+        #endif
+        return;
+    }
+
     #ifdef SDK_PORT
     MI_CpuCopy16(tileNum2, (void *)((u64)objCharPtr + sLevelIconVRAMTransfer[healthbox->type][0].pos + imgProxy->vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_2DMAIN]), sLevelIconVRAMTransfer[healthbox->type][0].size);
     MI_CpuCopy16(tileNum1, (void *)((u64)objCharPtr + sLevelIconVRAMTransfer[healthbox->type][1].pos + imgProxy->vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_2DMAIN]), sLevelIconVRAMTransfer[healthbox->type][1].size);
@@ -1521,6 +1623,10 @@ static void HealthBox_DrawLevelNumber(HealthBox *healthbox)
 
     MI_CpuFill8(levelTextBuf, 0xf | (0xf << 4), size);
     FontSpecialChars_DrawBattleScreenText(BattleSystem_GetSpecialCharsLevel(healthbox->battleSys), healthbox->level, 3, PADDING_MODE_NONE, levelTextBuf);
+    if (SIM_Battle3D_Gen5Enabled()) {
+        HealthBox_ReplaceNibble(levelTextBuf, size, 0xF, 0x0);
+        HealthBox_ReplaceNibble(levelTextBuf, size, 0x2, 0x5);
+    }
 
     void *objCharPtr = G2_GetOBJCharPtr();
     u8 *bottomBlock;
@@ -1617,6 +1723,17 @@ static void HealthBox_DrawCaughtIcon(HealthBox *healthbox)
     void *objCharPtr = G2_GetOBJCharPtr();
     imgProxy = Sprite_GetImageProxy(healthbox->mainSprite->sprite);
 
+    if (SIM_Battle3D_Gen5Enabled() && healthbox->caughtSpecies != TRUE) {
+        u8 blankTile[32];
+        HealthBox_FillDiamondTiles(blankTile, 1);
+        #ifdef SDK_PORT
+        MI_CpuCopy16(blankTile, (void *)((u64)objCharPtr + sCaughtIconVRAMTransfer[healthbox->type].pos + imgProxy->vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_2DMAIN]), sCaughtIconVRAMTransfer[healthbox->type].size);
+        #else
+        MI_CpuCopy16(blankTile, (void *)((u32)objCharPtr + sCaughtIconVRAMTransfer[healthbox->type].pos + imgProxy->vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_2DMAIN]), sCaughtIconVRAMTransfer[healthbox->type].size);
+        #endif
+        return;
+    }
+
     #ifdef SDK_PORT
     MI_CpuCopy16(tileNum, (void *)((u64)objCharPtr + sCaughtIconVRAMTransfer[healthbox->type].pos + imgProxy->vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_2DMAIN]), sCaughtIconVRAMTransfer[healthbox->type].size);
     #else
@@ -1631,6 +1748,17 @@ static void HealthBox_DrawStatusIcon(HealthBox *healthbox, enum HealthBoxPart pa
 
     void *objCharPtr = G2_GetOBJCharPtr();
     imgProxy = Sprite_GetImageProxy(healthbox->mainSprite->sprite);
+
+    if (SIM_Battle3D_Gen5Enabled() && part == HEALTHBOX_PART_STATUS_HEALTHY_0) {
+        u8 blankTiles[0x60];
+        HealthBox_FillDiamondTiles(blankTiles, 3);
+        #ifdef SDK_PORT
+        MI_CpuCopy16(blankTiles, (void *)((u64)objCharPtr + sStatusIconVRAMTransfer[healthbox->type].pos + imgProxy->vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_2DMAIN]), sStatusIconVRAMTransfer[healthbox->type].size);
+        #else
+        MI_CpuCopy16(blankTiles, (void *)((u32)objCharPtr + sStatusIconVRAMTransfer[healthbox->type].pos + imgProxy->vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_2DMAIN]), sStatusIconVRAMTransfer[healthbox->type].size);
+        #endif
+        return;
+    }
 
     #ifdef SDK_PORT
     MI_CpuCopy16(tileNum, (void *)((u64)objCharPtr + sStatusIconVRAMTransfer[healthbox->type].pos + imgProxy->vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_2DMAIN]), sStatusIconVRAMTransfer[healthbox->type].size);
