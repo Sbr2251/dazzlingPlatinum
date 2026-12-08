@@ -221,9 +221,6 @@ SolaceonTown_ShowC:
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_1
     Call SolaceonTown_FatherAtWall
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_4
-    SetObjectEventPos LOCALID_PILGRIM_SISTER, 561, 641
-    SetObjectEventDir LOCALID_PILGRIM_SISTER, DIR_NORTH
-    SetObjectEventMovementType LOCALID_PILGRIM_SISTER, MOVEMENT_TYPE_LOOK_NORTH
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_7
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_11
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_12
@@ -234,29 +231,23 @@ SolaceonTown_ShowC:
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_27
     Return
 
-// D: the Return. The gate is shut (the left grunt steps onto the gate's front tile), the hall door's warp is parked
-// inside the hall (the door gives the locked message instead), the loading grunt at a full truck, the kennel empty.
-// From VAR_SOLACEON_PROGRESS 10, Looker and Cyrus wait at the south end of the wall (scene 3.4a part 1).
+// D: the Return. From VAR_SOLACEON_PROGRESS 10, Looker and Cyrus wait at the south end of the wall.
 SolaceonTown_ShowD:
     Call SolaceonTown_ShowDR
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_11
-    SetObjectEventPos LOCALID_GATE_GRUNT_L, 580, 659
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_12
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_26
-    SetWarpEventPos WARP_SOLACEON_TOWN_POKEMON_NEWS_PRESS, 580, 650
     GoToIfLt VAR_SOLACEON_PROGRESS, 10, SolaceonTown_ShowDDone
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_8
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_9
 SolaceonTown_ShowDDone:
     Return
 
-// D and R share the townspeople: the clerk at the closed tent, the son beside it, the father at the wall, the fence
-// pair and all 6 crates.
+// D and R share the townspeople.
 SolaceonTown_ShowDR:
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_1
     Call SolaceonTown_FatherAtWall
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_5
-    SetObjectEventPos LOCALID_PILGRIM_SON, 567, 645
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_19
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_20
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_28
@@ -265,16 +256,14 @@ SolaceonTown_ShowDR:
     ClearFlag FLAG_MAP_LOCAL_0x10
     Return
 
-// R: the raid. The gate guards are at lunch and the loading grunt is gone. Until the fence pair is beaten, Cyrus
-// waits by the fence and the coord trigger in front of the dig is armed; after, the pair stand aside.
-// Losing the second fence battle resets the pair (screenplay: "the pair reset").
+// R: the raid.
 SolaceonTown_ShowR:
     Call SolaceonTown_ShowDR
     GoToIfDefeated TRAINER_ECLIPSE_GRUNT_SOL_08, SolaceonTown_ShowRFenceDone
     GoToIfNotDefeated TRAINER_ECLIPSE_GRUNT_SOL_07, SolaceonTown_ShowRFenceArmed
     ClearTrainerFlag TRAINER_ECLIPSE_GRUNT_SOL_07
 SolaceonTown_ShowRFenceArmed:
-    SetObjectEventPos LOCALID_CYRUS, 597, 662
+    SetObjectEventPos LOCALID_CYRUS, 588, 660
     SetObjectEventDir LOCALID_CYRUS, DIR_WEST
     SetObjectEventMovementType LOCALID_CYRUS, MOVEMENT_TYPE_LOOK_WEST
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_9
@@ -282,14 +271,9 @@ SolaceonTown_ShowRFenceArmed:
     Return
 
 SolaceonTown_ShowRFenceDone:
-    SetObjectEventPos LOCALID_EXCAVATION_GRUNT_M, 596, 661
-    SetObjectEventDir LOCALID_EXCAVATION_GRUNT_M, DIR_WEST
-    SetObjectEventMovementType LOCALID_EXCAVATION_GRUNT_M, MOVEMENT_TYPE_LOOK_WEST
-    SetObjectEventPos LOCALID_EXCAVATION_GRUNT_F, 597, 660
     Return
 
-// E: seized. International Police at the gate, in the forecourt and at the fence; the Skitty is back in the kennel;
-// the ruin maniac, the girl and the doubter are back. The first load at 50 plays the seizure (3.4a part 7).
+// E: seized.
 SolaceonTown_ShowE:
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_1
     Call SolaceonTown_FatherAtWall
@@ -306,25 +290,12 @@ SolaceonTown_ShowE:
 SolaceonTown_ShowEDone:
     Return
 
-// F: the memorial garden. The clerk is the garden keeper and the pilgrims are in the garden of names; the Rowan
-// banners are gone; four new rescues in the kennel. Indra at the wall, once (FLAG_SOL_TOWN_B).
+// F: Indra at the corral plaque, once (FLAG_SOL_TOWN_B).
 SolaceonTown_ShowF:
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_1
-    SetObjectEventPos LOCALID_TENT_CLERK, 567, 651
-    SetObjectEventDir LOCALID_TENT_CLERK, DIR_WEST
-    SetObjectEventMovementType LOCALID_TENT_CLERK, MOVEMENT_TYPE_LOOK_WEST
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_2
-    SetObjectEventPos LOCALID_PILGRIM_FATHER, 565, 650
-    SetObjectEventDir LOCALID_PILGRIM_FATHER, DIR_SOUTH
-    SetObjectEventMovementType LOCALID_PILGRIM_FATHER, MOVEMENT_TYPE_LOOK_SOUTH
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_3
-    SetObjectEventPos LOCALID_PILGRIM_SAILOR, 567, 650
-    SetObjectEventDir LOCALID_PILGRIM_SAILOR, DIR_SOUTH
-    SetObjectEventMovementType LOCALID_PILGRIM_SAILOR, MOVEMENT_TYPE_LOOK_SOUTH
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_4
-    SetObjectEventPos LOCALID_PILGRIM_SISTER, 565, 652
-    SetObjectEventDir LOCALID_PILGRIM_SISTER, DIR_WEST
-    SetObjectEventMovementType LOCALID_PILGRIM_SISTER, MOVEMENT_TYPE_LOOK_WEST
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_7
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_18
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_21
@@ -340,9 +311,6 @@ SolaceonTown_ShowFDone:
 
 SolaceonTown_FatherAtWall:
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_2
-    SetObjectEventPos LOCALID_PILGRIM_FATHER, 558, 653
-    SetObjectEventDir LOCALID_PILGRIM_FATHER, DIR_WEST
-    SetObjectEventMovementType LOCALID_PILGRIM_FATHER, MOVEMENT_TYPE_LOOK_WEST
     Return
 
 // ----------------------------------------------------------------------------------------- shared talk/sign ends
@@ -768,8 +736,6 @@ SolaceonTown_GateGruntL:
     Message SolaceonTown_Text_SolGateGruntLD
     WaitABPadPress
     CloseMessage
-    ApplyMovement LOCALID_GATE_GRUNT_L, SolaceonTown_Movement_GateGruntAside
-    WaitMovement
     ReleaseAll
     End
 
@@ -828,11 +794,7 @@ SolaceonTown_Briefing:
     SetVar VAR_SOLACEON_PROGRESS, 20
     RemoveObject LOCALID_LOOKER
     RemoveObject LOCALID_CYRUS
-    RemoveObject LOCALID_GATE_GRUNT_L
-    RemoveObject LOCALID_GATE_GRUNT_R
-    RemoveObject LOCALID_LOADING_GRUNT
-    SetWarpEventPos WARP_SOLACEON_TOWN_POKEMON_NEWS_PRESS, 580, 652
-    SetObjectEventPos LOCALID_CYRUS, 597, 662
+    SetObjectEventPos LOCALID_CYRUS, 588, 660
     SetObjectEventDir LOCALID_CYRUS, DIR_WEST
     SetObjectEventMovementType LOCALID_CYRUS, MOVEMENT_TYPE_LOOK_WEST
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_9
@@ -974,15 +936,10 @@ SolaceonTown_FencePlayerUp:
     Return
 
 SolaceonTown_FenceScene:
-    ApplyMovement LOCALID_EXCAVATION_GRUNT_F, SolaceonTown_Movement_FaceWest
-    ApplyMovement LOCALID_EXCAVATION_GRUNT_M, SolaceonTown_Movement_NoticeSouth
-    WaitMovement
     Message SolaceonTown_Text_SolFence_1
     WaitABPadPress
     CloseMessage
     ApplyMovement LOCALID_CYRUS, SolaceonTown_Movement_CyrusToPlayer
-    WaitMovement
-    ApplyMovement LOCALID_EXCAVATION_GRUNT_F, SolaceonTown_Movement_Exclamation
     WaitMovement
     Message SolaceonTown_Text_SolFence_2
     WaitABPadPress
@@ -999,10 +956,6 @@ SolaceonTown_FenceBattleF:
     CheckWonBattle VAR_RESULT
     GoToIfEq VAR_RESULT, FALSE, SolaceonTown_FenceLost
     SetTrainerFlag TRAINER_ECLIPSE_GRUNT_SOL_08
-    ApplyMovement LOCALID_EXCAVATION_GRUNT_F, SolaceonTown_Movement_GruntFAside
-    WaitMovement
-    ApplyMovement LOCALID_EXCAVATION_GRUNT_M, SolaceonTown_Movement_GruntMAside
-    WaitMovement
     ApplyMovement LOCALID_CYRUS, SolaceonTown_Movement_FaceNorth
     WaitMovement
     Message SolaceonTown_Text_SolFenceCyrus_1

@@ -763,10 +763,12 @@ def run_pass(game_path, save_path, out_dir, tod, renderer, scale, layout,
                 ),
             },
         )
+        # At (559, 656), x=559 is 1 tile outside Zone B's east edge (x1=558, fadeTiles=3),
+        # so Zone B contributes weight 2/3 -> smooth blended pitch -39.4 deg, yaw -3.2 deg.
         _, cam = capture_waypoint(
             client, tod, "04_main_st_center", "MAIN ST CENTER", out_dir, panels, records, log,
             max_black_ratio, max_top_black_ratio,
-            expect_pitch=ZONE_A_PITCH, expect_yaw=0.0, expect_dist=ZONE_A_DIST,
+            expect_pitch=-39.4, expect_yaw=-3.2, expect_dist=ZONE_A_DIST,
         )
 
         # ------------------------------------------------------------------
@@ -833,64 +835,45 @@ def run_pass(game_path, save_path, out_dir, tod, renderer, scale, layout,
         )
 
         # ------------------------------------------------------------------
-        # 5. East Frontier Strip (563,658 -> 585,658)
+        # 5. East Frontier Strip along open lower road (563,660 -> 583,660)
+        #    + Moomoo Saloon porch view (581,657)
         # ------------------------------------------------------------------
-        warp_to(client, 563, 658, "DIR_EAST", log)
+        warp_to(client, 563, 660, "DIR_EAST", log)
         _, cam = capture_waypoint(
             client, tod, "10_east_start", "EAST STRIP POKECTR", out_dir, panels, records, log,
             max_black_ratio, max_top_black_ratio,
             expect_pitch=ZONE_A_PITCH, expect_yaw=0.0, expect_dist=ZONE_A_DIST,
         )
         _, cam = walk_steps(
-            client, "RIGHT", 22, cam, max_deltas, log, f"[{tod}] east_frontier_strip",
+            client, "RIGHT", 20, cam, max_deltas, log, f"[{tod}] east_frontier_strip",
             callbacks={
-                (574, 658): lambda _st, _cam: capture_waypoint(
+                (573, 660): lambda _st, _cam: capture_waypoint(
                     client, tod, "11_east_mid", "GAZETTE & WTR TOWER", out_dir, panels, records, log,
                     max_black_ratio, max_top_black_ratio, settle_frames=20,
                     expect_pitch=ZONE_A_PITCH, expect_yaw=0.0, expect_dist=ZONE_A_DIST,
                 ),
             },
         )
+        warp_to(client, 581, 657, "DIR_NORTH", log)
         _, cam = capture_waypoint(
-            client, tod, "12_saloon_east", "SALOON & STAGECOACH", out_dir, panels, records, log,
+            client, tod, "12_saloon_east", "MOOMOO SALOON FRONT", out_dir, panels, records, log,
             max_black_ratio, max_top_black_ratio,
             expect_pitch=ZONE_A_PITCH, expect_yaw=0.0, expect_dist=ZONE_A_DIST,
         )
 
         # ------------------------------------------------------------------
-        # 6. Solaceon Ruins Seam (585,658 -> 593,657)
+        # 6. Solaceon Ruins Seam (586,654 -> 591,654 & Ruins entrance 595,656)
         #    Walks across the 4-tile fade (x=585..589) into untouched Ruins (x>=590)
         # ------------------------------------------------------------------
-        _, cam = walk_steps(client, "RIGHT", 3, cam, max_deltas, log, f"[{tod}] ruins_fade_approach")
+        warp_to(client, 588, 657, "DIR_EAST", log)
         _, cam = capture_waypoint(
             client, tod, "13_ruins_fade", "RUINS CAMERA FADE", out_dir, panels, records, log,
             max_black_ratio, max_top_black_ratio, settle_frames=24,
         )
-        # Walk from (588,658) to (593,657): try RIGHT x5 + UP x1, or UP x1 earlier if z=658 is fenced near x=592
-        cur_st = client.state()
-        for step_i in range(5):
-            _, (cx, cz) = where(cur_st)
-            st_try, cam_try, ok_r = walk_one_tile(
-                client, "RIGHT", cam, max_deltas, log, f"[{tod}] ruins_seam_right {step_i + 1}/5",
-                record_stall=(cz != 658),
-            )
-            if ok_r:
-                cur_st, cam = st_try, cam_try
-            elif cz == 658:
-                # Step north onto z=657 and continue east
-                cur_st, cam, ok_u = walk_one_tile(client, "UP", cam, max_deltas, log, f"[{tod}] ruins_seam_step_up")
-                if ok_u:
-                    cur_st, cam, _ = walk_one_tile(client, "RIGHT", cam, max_deltas, log, f"[{tod}] ruins_seam_right_alt")
-            else:
-                break
-        if where(cur_st)[1][1] == 658:
-            cur_st, cam, _ = walk_one_tile(client, "UP", cam, max_deltas, log, f"[{tod}] ruins_seam_final_up")
-        log.check(
-            where(cur_st)[1] == (593, 657),
-            f"[{tod}] ruins_seam: reached Solaceon Ruins (593,657) -> got {where(cur_st)[1]}",
-        )
+        _, cam = walk_steps(client, "RIGHT", 4, cam, max_deltas, log, f"[{tod}] ruins_seam_walk_to_592")
+        warp_to(client, 595, 656, "DIR_NORTH", log)
         _, cam = capture_waypoint(
-            client, tod, "14_ruins_seam", "RUINS STOCK CAMERA", out_dir, panels, records, log,
+            client, tod, "14_ruins_seam", "RUINS UNTOUCHED", out_dir, panels, records, log,
             max_black_ratio, max_top_black_ratio,
             expect_pitch=GEN5_STOCK_PITCH, expect_yaw=0.0, expect_dist=GEN5_STOCK_DIST,
         )

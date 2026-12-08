@@ -1,0 +1,233 @@
+{
+    "base_stats": {
+        "hp": 70,
+        "attack": 100,
+        "defense": 70,
+        "speed": 45,
+        "special_attack": 45,
+        "special_defense": 55
+    },
+    "types": [
+        "TYPE_GROUND",
+        "TYPE_GROUND"
+    ],
+    "catch_rate": 190,
+    "base_exp_reward": 77,
+    "ev_yields": {
+        "hp": 0,
+        "attack": 1,
+        "defense": 0,
+        "speed": 0,
+        "special_attack": 0,
+        "special_defense": 0
+    },
+    "held_items": {
+        "common": "ITEM_NONE",
+        "rare": "ITEM_NONE"
+    },
+    "gender_ratio": "GENDER_RATIO_FEMALE_50",
+    "hatch_cycles": 20,
+    "base_friendship": 70,
+    "exp_rate": "EXP_RATE_MEDIUM_FAST",
+    "egg_groups": [
+        "EGG_GROUP_FIELD",
+        "EGG_GROUP_FIELD"
+    ],
+    "abilities": [
+        "ABILITY_OWN_TEMPO",
+        "ABILITY_BATTLE_ARMOR"
+    ],
+    "safari_flee_rate": 0,
+    "body_color": "MON_COLOR_BROWN",
+    "flip_sprite": false,
+    "icon_palette": 2,
+    "learnset": {
+        "by_level": [
+            [
+                1,
+                "MOVE_MUD_SLAP"
+            ],
+            [
+                3,
+                "MOVE_MUD_SPORT"
+            ],
+            [
+                8,
+                "MOVE_GROWTH"
+            ],
+            [
+                10,
+                "MOVE_MAGNITUDE"
+            ],
+            [
+                15,
+                "MOVE_DOUBLE_KICK"
+            ],
+            [
+                17,
+                "MOVE_STOMP"
+            ],
+            [
+                22,
+                "MOVE_BIDE"
+            ],
+            [
+                24,
+                "MOVE_EARTHQUAKE"
+            ],
+            [
+                29,
+                "MOVE_IRON_DEFENSE"
+            ],
+            [
+                31,
+                "MOVE_GYRO_BALL"
+            ],
+            [
+                36,
+                "MOVE_COUNTER"
+            ],
+            [
+                43,
+                "MOVE_MEGA_KICK"
+            ],
+            [
+                45,
+                "MOVE_SUPERPOWER"
+            ]
+        ],
+        "by_tm": [
+            "TM05",
+            "TM06",
+            "TM10",
+            "TM11",
+            "TM17",
+            "TM21",
+            "TM26",
+            "TM27",
+            "TM32",
+            "TM37",
+            "TM39",
+            "TM42",
+            "TM43",
+            "TM44",
+            "TM45",
+            "TM58",
+            "TM66",
+            "TM71",
+            "TM74",
+            "TM76",
+            "TM78",
+            "TM80",
+            "TM82",
+            "TM83",
+            "TM87",
+            "TM90"
+        ],
+        "by_tutor": [
+            "MOVE_MUD_SLAP",
+            "MOVE_SUPERPOWER",
+            "MOVE_IRON_HEAD",
+            "MOVE_SNORE",
+            "MOVE_ENDEAVOR",
+            "MOVE_EARTH_POWER",
+            "MOVE_IRON_DEFENSE"
+        ],
+        "egg_moves": [
+            "MOVE_BODY_SLAM",
+            "MOVE_DOUBLE_EDGE",
+            "MOVE_MAGNITUDE",
+            "MOVE_CLOSE_COMBAT",
+            "MOVE_MUD_BOMB"
+        ]
+    },
+    "evolutions": [
+        [
+            "EVO_LEVEL",
+            30,
+            "SPECIES_MUDSDALE"
+        ]
+    ],
+    "offspring": "SPECIES_MUDBRAY",
+    "footprint": {
+        "has": true,
+        "size": "FOOTPRINT_MEDIUM",
+        "type": "FOOTPRINT_TYPE_CUTE"
+    },
+    "pokedex_data": {
+        "height_meters": 1.0,
+        "weight_kilograms": 110.0,
+        "body_shape": "SHAPE_QUADRUPED",
+        "trainer_scale_f": 272,
+        "pokemon_scale_f": 276,
+        "trainer_scale_m": 256,
+        "pokemon_scale_m": 276,
+        "trainer_pos_f": 8,
+        "pokemon_pos_f": 15,
+        "trainer_pos_m": 9,
+        "pokemon_pos_m": 15,
+        "en": {
+            "name": "MUDBRAY",
+            "category": "Donkey Pokémon",
+            "entry_text": [
+                "The mud stuck to MUDBRAY's hooves\n",
+                "enhances its grip and its powerful\n",
+                "running gait."
+            ]
+        },
+        "fr": {
+            "name": "TIBOUDET",
+            "category": "Pokémon Âne",
+            "entry_text": [
+                "Ce Pokémon costaud n'a aucun mal à\n",
+                "porter des fardeaux pesant\n",
+                "cinquante fois son poids."
+            ]
+        },
+        "de": {
+            "name": "PAMPULI",
+            "category": "Packesel-Pokémon",
+            "entry_text": [
+                "Der ganze Schlamm an seinen Füßen\n",
+                "sorgt für die nötige Bodenhaftung,\n",
+                "die es für seinen kraftvollen Lauf\n",
+                "braucht."
+            ]
+        },
+        "it": {
+            "name": "MUDBRAY",
+            "category": "Pokémon Ciuconiglio",
+            "entry_text": [
+                "Il fango attaccato alle zampe gli dà\n",
+                "un'aderenza tale da permettergli di\n",
+                "lanciarsi in una potente corsa\n",
+                "senza rischio di scivolare."
+            ]
+        },
+        "es": {
+            "name": "MUDBRAY",
+            "category": "Pokémon Asno",
+            "entry_text": [
+                "Le encanta chapotear en el lodo. Si\n",
+                "no recibe su baño de lodo diario, se\n",
+                "vuelve desobediente por el estrés."
+            ]
+        },
+        "jp": {
+            "name": "ドロバンコ",
+            "category": "うさぎうまポケモン",
+            "entry_text": [
+                "あしに　まとわりついた　ドロが\n",
+                "グリップに　なり　ちからづよい\n",
+                "はしりを　じつげん　しているのだ。"
+            ]
+        }
+    },
+    "catching_show": {
+        "pal_park_land_area": "PAL_PARK_AREA_LAND_SOUTH_WEST",
+        "pal_park_water_area": "PAL_PARK_AREA_WATER_NONE",
+        "catching_points": 50,
+        "rarity": 30,
+        "unused": 514
+    }
+}

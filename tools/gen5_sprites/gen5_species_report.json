@@ -46,7 +46,9 @@
     "excadrill Lv22",
     "binacle Lv32",
     "barbaracle Lv32",
-    "hawlucha Lv1"
+    "hawlucha Lv1",
+    "rufflet Lv14",
+    "braviary Lv14"
    ]
   },
   "MOVE_FOUL_PLAY": {
@@ -99,7 +101,9 @@
    "to": "MOVE_GYRO_BALL",
    "why": "Steel physical with variable power",
    "where": [
-    "roggenrola egg"
+    "roggenrola egg",
+    "mudbray Lv31",
+    "mudsdale Lv34"
    ]
   },
   "MOVE_DRILL_RUN": {
@@ -244,7 +248,9 @@
     "jellicent Lv45",
     "litwick Lv28",
     "lampent Lv28",
-    "chandelure Lv1"
+    "chandelure Lv1",
+    "bramblin Lv21",
+    "brambleghast Lv21"
    ]
   },
   "MOVE_SHIFT_GEAR": {
@@ -360,7 +366,9 @@
     "fletchling Lv34",
     "fletchinder Lv38",
     "talonflame Lv39",
-    "volcanion Lv15"
+    "volcanion Lv15",
+    "blitzle Lv18",
+    "zebstrika Lv18"
    ]
   },
   "MOVE_MYSTICAL_FIRE": {
@@ -406,14 +414,20 @@
     "skiddo Lv26",
     "gogoat Lv26",
     "helioptile Lv35",
-    "zygarde Lv1"
+    "zygarde Lv1",
+    "mudbray Lv10",
+    "mudsdale Lv1",
+    "mudsdale Lv10"
    ]
   },
   "MOVE_ROTOTILLER": {
    "to": "MOVE_GROWTH",
    "why": "raises offensive stat",
    "where": [
-    "diggersby Lv1"
+    "diggersby Lv1",
+    "mudbray Lv8",
+    "mudsdale Lv1",
+    "mudsdale Lv8"
    ]
   },
   "MOVE_ACROBATICS": {
@@ -710,7 +724,9 @@
    "to": "MOVE_FLY",
    "why": "two-turn Flying physical attack",
    "where": [
-    "hawlucha Lv55"
+    "hawlucha Lv55",
+    "rufflet Lv50",
+    "braviary Lv50"
    ]
   },
   "MOVE_FLYING_PRESS": {
@@ -750,7 +766,9 @@
     "gourgeist Lv1",
     "gourgeist Lv57",
     "yveltal Lv55",
-    "hoopa Lv46"
+    "hoopa Lv46",
+    "bramblin Lv35",
+    "brambleghast Lv35"
    ]
   },
   "MOVE_FORESTS_CURSE": {
@@ -846,6 +864,44 @@
     "volcanion Lv1",
     "volcanion Lv85"
    ]
+  },
+  "MOVE_WILD_CHARGE": {
+   "to": "MOVE_VOLT_TACKLE",
+   "why": "Electric physical recoil charge",
+   "where": [
+    "blitzle Lv39",
+    "zebstrika Lv47"
+   ]
+  },
+  "MOVE_HEAD_CHARGE": {
+   "to": "MOVE_DOUBLE_EDGE",
+   "why": "Normal physical recoil charge",
+   "where": [
+    "bouffalant Lv31"
+   ]
+  },
+  "MOVE_HIGH_HORSEPOWER": {
+   "to": "MOVE_EARTHQUAKE",
+   "why": "high-power Ground stomp",
+   "where": [
+    "mudbray Lv24",
+    "mudsdale Lv24"
+   ]
+  },
+  "MOVE_INFESTATION": {
+   "to": "MOVE_WRAP",
+   "why": "trapping attack",
+   "where": [
+    "bramblin Lv17",
+    "brambleghast Lv17"
+   ]
+  },
+  "MOVE_STRENGTH_SAP": {
+   "to": "MOVE_SYNTHESIS",
+   "why": "Grass healing move",
+   "where": [
+    "bramblin egg"
+   ]
   }
  },
  "abilities": {
@@ -866,7 +922,9 @@
     "pidove",
     "tranquill",
     "unfezant",
-    "fletchling"
+    "fletchling",
+    "vullaby",
+    "mandibuzz"
    ]
   },
   "ABILITY_SHEER_FORCE": {
@@ -875,7 +933,9 @@
    "species": [
     "timburr",
     "gurdurr",
-    "conkeldurr"
+    "conkeldurr",
+    "rufflet",
+    "braviary"
    ]
   },
   "ABILITY_PRANKSTER": {
@@ -966,7 +1026,8 @@
     "gogoat",
     "goomy",
     "sliggoo",
-    "goodra"
+    "goodra",
+    "bouffalant"
    ]
   },
   "ABILITY_FUR_COAT": {
@@ -1066,6 +1127,30 @@
    "species": [
     "hoopa"
    ]
+  },
+  "ABILITY_OVERCOAT": {
+   "to": "ABILITY_SAND_VEIL",
+   "why": "weather protection",
+   "species": [
+    "vullaby",
+    "mandibuzz"
+   ]
+  },
+  "ABILITY_STAMINA": {
+   "to": "ABILITY_BATTLE_ARMOR",
+   "why": "toughened defensive hide",
+   "species": [
+    "mudbray",
+    "mudsdale"
+   ]
+  },
+  "ABILITY_WIND_RIDER": {
+   "to": "ABILITY_LEVITATE",
+   "why": "rides the prairie wind",
+   "species": [
+    "bramblin",
+    "brambleghast"
+   ]
   }
  },
  "dropped_hidden_abilities": {
@@ -1145,7 +1230,18 @@
   "avalugg": "ABILITY_STURDY",
   "noibat": "ABILITY_TELEPATHY",
   "noivern": "ABILITY_TELEPATHY",
-  "goodra": "ABILITY_GOOEY"
+  "goodra": "ABILITY_GOOEY",
+  "blitzle": "ABILITY_SAP_SIPPER",
+  "zebstrika": "ABILITY_SAP_SIPPER",
+  "bouffalant": "ABILITY_SOUNDPROOF",
+  "rufflet": "ABILITY_HUSTLE",
+  "braviary": "ABILITY_DEFIANT",
+  "vullaby": "ABILITY_WEAK_ARMOR",
+  "mandibuzz": "ABILITY_WEAK_ARMOR",
+  "mudbray": "ABILITY_INNER_FOCUS",
+  "mudsdale": "ABILITY_INNER_FOCUS",
+  "bramblin": "ABILITY_INFILTRATOR",
+  "brambleghast": "ABILITY_INFILTRATOR"
  },
  "evolutions": {
   "boldore": "trade -> level 37 (gigalith)",
