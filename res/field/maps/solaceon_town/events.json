@@ -240,45 +240,99 @@
             "y": 0
         },
         {
-            "id": "LOCALID_BUNEARY_1",
-            "graphics_id": "OBJ_EVENT_GFX_BUNEARY",
+            "id": "LOCALID_RANCH_PONYTA",
+            "graphics_id": "OBJ_EVENT_GFX_FOLLOW_MON",
             "movement_type": "MOVEMENT_TYPE_WALK_BACK_AND_FORTH",
             "trainer_type": "TRAINER_TYPE_NONE",
             "hidden_flag": "0",
-            "initial_dir": "DIR_NORTH",
-            "data": [],
-            "movement_range_x": 0,
-            "movement_range_z": 3,
-            "x": 549,
-            "z": 659,
-            "y": 0
-        },
-        {
-            "id": "LOCALID_BUNEARY_2",
-            "graphics_id": "OBJ_EVENT_GFX_BUNEARY",
-            "movement_type": "MOVEMENT_TYPE_WALK_BACK_AND_FORTH",
-            "trainer_type": "TRAINER_TYPE_NONE",
-            "hidden_flag": "0",
-            "initial_dir": "DIR_WEST",
-            "data": [],
-            "movement_range_x": 4,
+            "initial_dir": "DIR_EAST",
+            "data": [
+                77
+            ],
+            "movement_range_x": 3,
             "movement_range_z": 0,
-            "x": 552,
+            "x": 550,
             "z": 652,
             "y": 0
         },
         {
-            "id": "LOCALID_PACHIRISU",
-            "graphics_id": "OBJ_EVENT_GFX_PACHIRISU",
+            "id": "LOCALID_RANCH_MUDSDALE",
+            "graphics_id": "OBJ_EVENT_GFX_FOLLOW_MON",
+            "movement_type": "MOVEMENT_TYPE_LOOK_AROUND",
+            "trainer_type": "TRAINER_TYPE_NONE",
+            "hidden_flag": "0",
+            "initial_dir": "DIR_EAST",
+            "data": [
+                617
+            ],
+            "movement_range_x": 0,
+            "movement_range_z": 0,
+            "x": 549,
+            "z": 653,
+            "y": 0
+        },
+        {
+            "id": "LOCALID_RANCH_BOUFFALANT",
+            "graphics_id": "OBJ_EVENT_GFX_FOLLOW_MON",
             "movement_type": "MOVEMENT_TYPE_WANDER_AROUND",
             "trainer_type": "TRAINER_TYPE_NONE",
             "hidden_flag": "0",
-            "initial_dir": "DIR_NORTH",
-            "data": [],
+            "initial_dir": "DIR_WEST",
+            "data": [
+                611
+            ],
             "movement_range_x": 1,
             "movement_range_z": 1,
-            "x": 553,
+            "x": 554,
+            "z": 654,
+            "y": 0
+        },
+        {
+            "id": "LOCALID_RANCH_BLITZLE",
+            "graphics_id": "OBJ_EVENT_GFX_FOLLOW_MON",
+            "movement_type": "MOVEMENT_TYPE_WALK_BACK_AND_FORTH",
+            "trainer_type": "TRAINER_TYPE_NONE",
+            "hidden_flag": "0",
+            "initial_dir": "DIR_SOUTH",
+            "data": [
+                609
+            ],
+            "movement_range_x": 0,
+            "movement_range_z": 2,
+            "x": 549,
+            "z": 657,
+            "y": 0
+        },
+        {
+            "id": "LOCALID_RANCH_MUDBRAY",
+            "graphics_id": "OBJ_EVENT_GFX_FOLLOW_MON",
+            "movement_type": "MOVEMENT_TYPE_LOOK_AROUND",
+            "trainer_type": "TRAINER_TYPE_NONE",
+            "hidden_flag": "0",
+            "initial_dir": "DIR_WEST",
+            "data": [
+                616
+            ],
+            "movement_range_x": 0,
+            "movement_range_z": 0,
+            "x": 552,
             "z": 655,
+            "y": 0
+        },
+        {
+            "id": "LOCALID_RANCH_RAPIDASH",
+            "graphics_id": "OBJ_EVENT_GFX_FOLLOW_MON",
+            "movement_type": "MOVEMENT_TYPE_WANDER_AROUND",
+            "trainer_type": "TRAINER_TYPE_NONE",
+            "hidden_flag": "0",
+            "initial_dir": "DIR_SOUTH",
+            "data": [
+                78
+            ],
+            "movement_range_x": 1,
+            "movement_range_z": 1,
+            "x": 549,
+            "z": 648,
             "y": 0
         },
         {

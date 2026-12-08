@@ -14,7 +14,8 @@ extern "C" {
 // Dedicated virtual graphics ID and local ID for the following Pokemon object.
 // Note: LOCALID_FOLLOWER (0xF2) in constants/scrcmd.h is used for partner
 // trainers (Cheryl/Riley/etc.), so the following Pokemon uses 0xFE.
-#define OBJ_EVENT_GFX_FOLLOW_MON 0x7F00
+// OBJ_EVENT_GFX_FOLLOW_MON (= 0x7F00 / 32512) is declared in generated/object_events_gfx.txt.
+#include "generated/object_events_gfx.h"
 #define LOCALID_FOLLOW_MON       0xFE
 
 typedef struct Billboard Billboard;

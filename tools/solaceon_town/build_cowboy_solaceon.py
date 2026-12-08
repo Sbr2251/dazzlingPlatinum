@@ -475,6 +475,94 @@ def add_daycare_western_facade(mb: MeshBuilder) -> None:
         mb.box("cb_corral", px - 0.11, G, 645.76, px + 0.11, G + 2.22, 645.98, uv_scale=0.5)
 
 
+def add_ranch_horse_stable(mb: MeshBuilder) -> None:
+    """Open-front red-clapboard & cedar-shingle Cowboy Horse Stable on the west side of the
+    Mustang Corral (x=545.6..548.35, z=650.85..654.15), replacing the stock green play-tent."""
+    x0, x1 = 545.6, 548.35
+    z0, z1 = 650.85, 654.15
+    h_back = G + 2.30
+    h_front = G + 1.82
+
+    # Warm hay-strewn stall floor pad
+    mb.box("cb_boardwalk", x0, G, z0, x1, G + 0.08, z1, uv_scale=0.5)
+    mb.box("cb_hay", x0 + 0.35, G + 0.08, z0 + 0.30, x1 - 0.15, G + 0.18, z1 - 0.30, uv_scale=0.5)
+
+    # Solid weathered red clapboard back wall (west) and north/south end walls
+    mb.box("cb_clap_red", x0, G, z0, x0 + 0.32, h_back, z1, uv_scale=0.5)
+    mb.box("cb_clap_red", x0, G, z0, x1 - 0.10, h_front, z0 + 0.26, uv_scale=0.5)
+    mb.box("cb_clap_red", x0, G, z1 - 0.26, x1 - 0.10, h_front, z1, uv_scale=0.5)
+    # Sloped gable side fills on north & south walls
+    add_double_quad(
+        mb, "cb_clap_red",
+        (x0 + 0.30, h_front, z0 + 0.13), (x1 - 0.10, h_front, z0 + 0.13),
+        (x0 + 0.30, h_back, z0 + 0.13), (x0 + 0.30, h_back, z0 + 0.13),
+        [(0.0, 0.0), (1.0, 0.0), (0.0, 0.5), (0.0, 0.5)],
+    )
+    add_double_quad(
+        mb, "cb_clap_red",
+        (x0 + 0.30, h_front, z1 - 0.13), (x1 - 0.10, h_front, z1 - 0.13),
+        (x0 + 0.30, h_back, z1 - 0.13), (x0 + 0.30, h_back, z1 - 0.13),
+        [(0.0, 0.0), (1.0, 0.0), (0.0, 0.5), (0.0, 0.5)],
+    )
+
+    # Sturdy cedar timber stall posts along open east face + header beam + stall divider rail
+    for pz in (z0 + 0.14, 0.5 * (z0 + z1), z1 - 0.14):
+        mb.box("cb_corral", x1 - 0.22, G, pz - 0.12, x1 + 0.02, h_front + 0.08, pz + 0.12, uv_scale=0.5)
+    mb.box("cb_corral", x1 - 0.24, h_front - 0.14, z0 - 0.05, x1 + 0.04, h_front + 0.12, z1 + 0.05, uv_scale=0.5)
+    mid_z = 0.5 * (z0 + z1)
+    mb.box("cb_corral", x0 + 0.32, G + 0.58, mid_z - 0.06, x1 - 0.22, G + 0.74, mid_z + 0.06, uv_scale=0.5)
+
+    # Stacked golden hay bales & timber feed crib tucked inside the stall
+    mb.box("cb_hay", x0 + 0.38, G + 0.18, z0 + 0.32, x0 + 1.25, G + 0.76, z0 + 1.18, uv_scale=0.7)
+    mb.box("cb_hay", x0 + 0.44, G + 0.76, z0 + 0.38, x0 + 1.15, G + 1.22, z0 + 1.05, uv_scale=0.7)
+    mb.box("cb_corral", x0 + 0.38, G + 0.18, z1 - 1.15, x0 + 1.05, G + 0.62, z1 - 0.35, uv_scale=0.5)
+    mb.box("cb_hay", x0 + 0.44, G + 0.58, z1 - 1.08, x0 + 0.98, G + 0.74, z1 - 0.42, uv_scale=0.6)
+
+    # Slanted cedar-shingle overhang roof pitching west->east over the open stall
+    rx0, rx1 = x0 - 0.28, x1 + 0.42
+    rz0, rz1 = z0 - 0.26, z1 + 0.26
+    rh0, rh1 = h_back + 0.24, h_front + 0.06
+    mb.quad(
+        "cb_roof_wood",
+        (rx0, rh0, rz1), (rx1, rh1, rz1), (rx1, rh1, rz0), (rx0, rh0, rz0),
+        [(0.0, 2.2), (2.2, 2.2), (2.2, 0.0), (0.0, 0.0)],
+    )
+    mb.quad(
+        "cb_corral",
+        (rx0, rh0 - 0.16, rz1), (rx1, rh1 - 0.16, rz1), (rx1, rh1, rz1), (rx0, rh0, rz1),
+        [(0.0, 0.2), (2.0, 0.2), (2.0, 0.0), (0.0, 0.0)],
+    )
+    mb.quad(
+        "cb_corral",
+        (rx1, rh1 - 0.16, rz0), (rx0, rh0 - 0.16, rz0), (rx0, rh0, rz0), (rx1, rh1, rz0),
+        [(0.0, 0.2), (2.0, 0.2), (2.0, 0.0), (0.0, 0.0)],
+    )
+    mb.quad(
+        "cb_corral",
+        (rx1, rh1 - 0.16, rz1), (rx1, rh1 - 0.16, rz0), (rx1, rh1, rz0), (rx1, rh1, rz1),
+        [(0.0, 0.2), (2.2, 0.2), (2.2, 0.0), (0.0, 0.0)],
+    )
+
+
+def add_ranch_well(mb: MeshBuilder) -> None:
+    """Rustic stone-and-cedar ranch watering well & shingled wellhouse canopy in the NW ranch
+    yard (x=546.8..548.5, z=643.1..644.7), replacing the stock blue-roofed shelter."""
+    cx, cz = 547.65, 643.90
+    mb.box("cb_loststone", cx - 0.72, G, cz - 0.66, cx + 0.72, G + 0.68, cz + 0.66, uv_scale=0.6)
+    mb.quad(
+        "puddle_lm7",
+        (cx - 0.50, G + 0.70, cz + 0.44),
+        (cx + 0.50, G + 0.70, cz + 0.44),
+        (cx + 0.50, G + 0.70, cz - 0.44),
+        (cx - 0.50, G + 0.70, cz - 0.44),
+        [(0.0, 1.0), (1.0, 1.0), (1.0, 0.0), (0.0, 0.0)],
+    )
+    for sx in (-0.58, 0.58):
+        mb.box("cb_corral", cx + sx - 0.09, G + 0.66, cz - 0.09, cx + sx + 0.09, G + 1.88, cz + 0.09, uv_scale=0.5)
+    mb.box("cb_corral", cx - 0.60, G + 1.28, cz - 0.07, cx + 0.60, G + 1.44, cz + 0.07, uv_scale=0.5)
+    mb.pyramid("cb_roof_wood", cx, G + 1.86, cz, 0.96, 0.88, 0.64)
+
+
 def add_split_rail_run(
     mb: MeshBuilder,
     x0: float,
@@ -999,8 +1087,10 @@ def populate_072(mb: MeshBuilder, perms: list[list[int]]) -> None:
     add_frontier_archway(mb, 641)
     add_frontier_archway(mb, 669)
 
-    # 4. West Ranch & Mustang Corral
+    # 4. West Ranch, Open Horse Stable, Rustic Well & Mustang Corral
     add_ranch_windmill(mb, cx=548.0, cz=642.0)
+    add_ranch_horse_stable(mb)
+    add_ranch_well(mb)
     add_daycare_western_facade(mb)
     add_mustang_corral(mb)
 
