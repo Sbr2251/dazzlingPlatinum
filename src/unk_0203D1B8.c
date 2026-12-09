@@ -1818,3 +1818,19 @@ void FieldSystem_StartDWWarp(FieldSystem *fieldSystem)
 {
     FieldSystem_StartChildProcess(fieldSystem, &sDWWarpTemplate, fieldSystem->saveData);
 }
+
+BOOL RowanIntroTv_Init(ApplicationManager *appMan, int *state);
+BOOL RowanIntroTv_Main(ApplicationManager *appMan, int *state);
+BOOL RowanIntroTv_Exit(ApplicationManager *appMan, int *state);
+
+static const ApplicationManagerTemplate sLakeVerityTvBroadcastTemplate = {
+    RowanIntroTv_Init,
+    RowanIntroTv_Main,
+    RowanIntroTv_Exit,
+    FS_OVERLAY_ID_NONE
+};
+
+void FieldSystem_StartLakeVerityTvBroadcast(FieldSystem *fieldSystem)
+{
+    FieldSystem_StartChildProcess(fieldSystem, &sLakeVerityTvBroadcastTemplate, fieldSystem->saveData);
+}

@@ -12,6 +12,7 @@
 #include "heap.h"
 #include "narc.h"
 #include "overlay_manager.h"
+#include "port/sim_wide.h"
 #include "render_text.h"
 #include "screen_fade.h"
 #include "sound_playback.h"
@@ -57,6 +58,9 @@ static void DWWarp_CameraMove(DistortionWorldWarp *warp);
 
 BOOL DWWarp_Init(ApplicationManager *appMan, int *state)
 {
+#ifdef SDK_PORT
+    SIM_Wide_PushScene(SIM_WIDE_SCENE_FIELD);
+#endif
     SetVBlankCallback(NULL, NULL);
     DisableHBlank();
     GXLayers_DisableEngineALayers();
@@ -162,6 +166,10 @@ BOOL DWWarp_Exit(ApplicationManager *appMan, int *state)
     ApplicationManager_FreeData(appMan);
     Heap_Destroy(HEAP_ID_DISTORTION_WORLD_WARP);
 
+#ifdef SDK_PORT
+    SIM_Wide_PopScene();
+#endif
+
     return TRUE;
 }
 
@@ -225,6 +233,12 @@ static void DWWarp_InitCamera(DistortionWorldWarp *warp)
     angle.x = (0x10000 - 0x3fef);
 
     Camera_SetAngleAroundTarget(&angle, warp->camera);
+
+#ifdef SDK_PORT
+    if (SIM_Wide_IsWideLayout()) {
+        Camera_SetAspectRatio(SIM_Wide_AspectRatio(), warp->camera);
+    }
+#endif
 
     Camera_SetAsActive(warp->camera);
 }

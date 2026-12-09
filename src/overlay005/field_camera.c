@@ -219,6 +219,24 @@ void FieldCamera_Create(const VecFx32 *_target, FieldSystem *fieldSystem, enum C
             nearPlaneDist = FX32_ONE * 40;
             farPlaneDist = FX32_ONE * 1650;
             break;
+        case CAMERA_TYPE_INTERIOR_ORTHOGRAPHIC:
+            // Gentle Gen 5 interior depth perspective (-47.5 deg vs -50.09 deg)
+            // keeping distance & verticalFov identical so ortho scale is unchanged
+            // and small rooms (e.g. Player House 2F) never expose north-wall void.
+            cameraAngle.x = (u16)(-F32_DEG_TO_IDX(47.5));
+            farPlaneDist = FX32_ONE * 1850;
+            break;
+        case CAMERA_TYPE_CANALAVE_GYM:
+            cameraAngle.x = (u16)(-F32_DEG_TO_IDX(50.0));
+            distance = FX32_CONST(425.0);
+            verticalFov = (u16)F32_DEG_TO_IDX(12.8);
+            nearPlaneDist = FX32_ONE * 35;
+            farPlaneDist = FX32_ONE * 1700;
+            break;
+        case CAMERA_TYPE_VEILSTONE_GYM:
+            cameraAngle.x = (u16)(-F32_DEG_TO_IDX(52.0));
+            farPlaneDist = FX32_ONE * 1900;
+            break;
         default:
             break;
         }

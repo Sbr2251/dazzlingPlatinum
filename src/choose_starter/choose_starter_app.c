@@ -47,6 +47,10 @@
 #include "unk_0202419C.h"
 #include "vram_transfer.h"
 
+#ifdef SDK_PORT
+#include "port/sim_wide.h"
+#endif
+
 #define NUM_STARTER_OPTIONS 3
 #define STARTER_OPTION_0    SPECIES_TURTWIG
 #define STARTER_OPTION_1    SPECIES_CHIMCHAR
@@ -92,6 +96,13 @@
 #define POKEMON_SPRITE_POLYGON_ID 0
 
 #define CHOOSE_STARTER_3D_GRAPHICS_NUM 6
+
+#ifdef SDK_PORT
+#define CHOOSE_STARTER_WIDE_WIDTH      342
+#define CHOOSE_STARTER_WIDE_OFFSET_PX  43 // (342 - 256) / 2
+#define CHOOSE_STARTER_WIDE_TILE_X     5  // ~40px, aligns 3D/subplane labels
+#define CHOOSE_STARTER_WIDE_MSG_TILE_X 6  // centers 23-col msg box (10..32) in 43 cols
+#endif
 
 enum ChoiceStep {
     CHOICE_STEP_BLEND_BGS = 0,
@@ -231,6 +242,9 @@ typedef struct ChooseStarterApp {
     u32 textFrameDelay;
     u8 messagePrinterID;
     u8 unk_709[3];
+#ifdef SDK_PORT
+    BOOL wideMode;
+#endif
 } ChooseStarterApp;
 
 static void ChooseStarterAppMainCallback(void *data);
@@ -247,7 +261,7 @@ static void SetupVRAMBank(void);
 static void SetupOAM(enum HeapID heapID);
 static void Setup3D(ChooseStarterApp *app);
 static void ResetFrameVRAMStates(void);
-static void SetupBGs(BgConfig *bgConfig, enum HeapID heapID);
+static void SetupBGs(BgConfig *bgConfig, enum HeapID heapID, BOOL wideMode);
 static void DeleteBGs(BgConfig *bgConfig);
 static void MakeMessageWindow(ChooseStarterApp *app, enum HeapID heapID);
 static void DeleteMessageWindow(ChooseStarterApp *app);
@@ -330,6 +344,18 @@ BOOL ChooseStarter_Init(ApplicationManager *appMan, int *param1)
     GF_ASSERT(app);
     memset(app, 0, sizeof(ChooseStarterApp));
 
+#ifdef SDK_PORT
+    if (SIM_Wide_IsWideLayout()) {
+        app->wideMode = TRUE;
+        SIM_Wide_PushScene(SIM_WIDE_SCENE_MENU_SINGLE);
+        SIM_Wide_SetWide2DWidth(CHOOSE_STARTER_WIDE_WIDTH);
+        SIM_Wide_SetMainTouchEnabled(1);
+        int dummyX, dummyY;
+        while (SIM_Wide_PollMainTouch(&dummyX, &dummyY)) {
+        }
+    }
+#endif
+
     HeapExp_FndInitAllocator(&app->allocator, HEAP_ID_CHOOSE_STARTER_APP, 32);
 
     ChooseStarterData *data = ApplicationManager_Args(appMan);
@@ -359,7 +385,13 @@ BOOL ChooseStarter_Init(ApplicationManager *appMan, int *param1)
     bgHeader.bg0As2DOr3D = GX_BG0_AS_3D;
     SetAllGraphicsModes(&bgHeader);
 
-    SetupBGs(app->bgConfig, HEAP_ID_CHOOSE_STARTER_APP);
+    SetupBGs(app->bgConfig, HEAP_ID_CHOOSE_STARTER_APP,
+#ifdef SDK_PORT
+        app->wideMode
+#else
+        FALSE
+#endif
+    );
     GXLayers_EngineAToggleLayers(GX_PLANEMASK_BG0, TRUE);
     GXLayers_EngineAToggleLayers(GX_PLANEMASK_BG1, FALSE);
 
@@ -444,6 +476,9 @@ BOOL ChooseStarter_Exit(ApplicationManager *appMan, int *param1)
 {
     ChooseStarterApp *app = ApplicationManager_Data(appMan);
     ChooseStarterData *data = ApplicationManager_Args(appMan);
+#ifdef SDK_PORT
+    BOOL wideMode = app->wideMode;
+#endif
 
     SetVBlankCallback(NULL, NULL);
 
@@ -472,6 +507,14 @@ BOOL ChooseStarter_Exit(ApplicationManager *appMan, int *param1)
     VramTransfer_Free();
     ApplicationManager_FreeData(appMan);
     Heap_Destroy(HEAP_ID_CHOOSE_STARTER_APP);
+
+#ifdef SDK_PORT
+    if (wideMode) {
+        SIM_Wide_SetMainTouchEnabled(0);
+        SIM_Wide_SetWide2DWidth(0);
+        SIM_Wide_PopScene();
+    }
+#endif
 
     return TRUE;
 }
@@ -587,17 +630,19 @@ static void ResetFrameVRAMStates(void)
     NNS_GfdResetFrmPlttVramState();
 }
 
-static void SetupBGs(BgConfig *bgConfig, enum HeapID heapID)
+static void SetupBGs(BgConfig *bgConfig, enum HeapID heapID, BOOL wideMode)
 {
     G2_SetBG0Priority(1);
+    u32 bufferSize = wideMode ? 0x1000 : 0x800;
+    u8 screenSize = wideMode ? BG_SCREEN_SIZE_512x256 : BG_SCREEN_SIZE_256x256;
 
     {
         BgTemplate header = {
             .x = 0,
             .y = 0,
-            .bufferSize = 0x800,
+            .bufferSize = bufferSize,
             .baseTile = 0,
-            .screenSize = BG_SCREEN_SIZE_256x256,
+            .screenSize = screenSize,
             .colorMode = GX_BG_COLORMODE_16,
             .screenBase = GX_BG_SCRBASE_0x0000,
             .charBase = GX_BG_CHARBASE_0x04000,
@@ -616,11 +661,11 @@ static void SetupBGs(BgConfig *bgConfig, enum HeapID heapID)
         BgTemplate header = {
             .x = 0,
             .y = 0,
-            .bufferSize = 0x800,
+            .bufferSize = bufferSize,
             .baseTile = 0,
-            .screenSize = BG_SCREEN_SIZE_256x256,
+            .screenSize = screenSize,
             .colorMode = GX_BG_COLORMODE_16,
-            .screenBase = GX_BG_SCRBASE_0x0800,
+            .screenBase = wideMode ? GX_BG_SCRBASE_0x1000 : GX_BG_SCRBASE_0x0800,
             .charBase = GX_BG_CHARBASE_0x0c000,
             .bgExtPltt = GX_BG_EXTPLTT_01,
             .priority = 2,
@@ -637,11 +682,11 @@ static void SetupBGs(BgConfig *bgConfig, enum HeapID heapID)
         BgTemplate header = {
             .x = 0,
             .y = 0,
-            .bufferSize = 0x800,
+            .bufferSize = bufferSize,
             .baseTile = 0,
-            .screenSize = BG_SCREEN_SIZE_256x256,
+            .screenSize = screenSize,
             .colorMode = GX_BG_COLORMODE_16,
-            .screenBase = GX_BG_SCRBASE_0x1000,
+            .screenBase = wideMode ? GX_BG_SCRBASE_0x2000 : GX_BG_SCRBASE_0x1000,
             .charBase = GX_BG_CHARBASE_0x14000,
             .bgExtPltt = GX_BG_EXTPLTT_01,
             .priority = 0,
@@ -664,10 +709,17 @@ static void DeleteBGs(BgConfig *bgConfig)
 
 static void MakeMessageWindow(ChooseStarterApp *app, enum HeapID heapID)
 {
+    int textPosX = TEXT_POS_X;
+#ifdef SDK_PORT
+    if (app->wideMode) {
+        textPosX += CHOOSE_STARTER_WIDE_MSG_TILE_X;
+    }
+#endif
+
     app->messageWindow = Window_New(heapID, 1);
     Window_Init(app->messageWindow);
 
-    Window_Add(app->bgConfig, app->messageWindow, BG_LAYER_MAIN_1, TEXT_POS_X, TEXT_POS_Y, TEXT_COLUMNS, TEXT_ROWS, FRAME_PALETTE_INDEX, SCROLLING_MESSAGE_BOX_TILE_COUNT + 1);
+    Window_Add(app->bgConfig, app->messageWindow, BG_LAYER_MAIN_1, textPosX, TEXT_POS_Y, TEXT_COLUMNS, TEXT_ROWS, FRAME_PALETTE_INDEX, SCROLLING_MESSAGE_BOX_TILE_COUNT + 1);
 
     Window_FillTilemap(app->messageWindow, 15);
     LoadMessageBoxGraphics(app->bgConfig, BG_LAYER_MAIN_1, FRAME_TEXT_START, FRAME_TEXT_PALETTE_INDEX, app->messageFrame, heapID);
@@ -911,7 +963,13 @@ static void Make3DGraphics(ChooseStarterApp *app, enum HeapID heapID)
     Set3DGraphicsIsVisible(&app->starter3DGraphics[5], TRUE);
 
     Set3DGraphicsPosition(&app->starter3DGraphics[5], 0, -28 * FX32_ONE, 40 * FX32_ONE);
-    Set3DGraphicsScale(&app->starter3DGraphics[5], FX32_CONST(3.50f), FX32_ONE, FX32_CONST(3.50f));
+    fx32 bgScaleX = FX32_CONST(3.50f);
+#ifdef SDK_PORT
+    if (app->wideMode) {
+        bgScaleX = FX32_CONST(4.70f);
+    }
+#endif
+    Set3DGraphicsScale(&app->starter3DGraphics[5], bgScaleX, FX32_ONE, FX32_CONST(3.50f));
     Set3DGraphicsRotation(&app->starter3DGraphics[5], 0, (180 * 0xffff) / 360, 0);
 }
 
@@ -937,6 +995,13 @@ static void Draw3DGraphicsWithLightAndColor(ChooseStarterApp *app)
 static BOOL IsSelectionMade(ChooseStarterApp *app, enum HeapID heapID)
 {
     if (app->disableCursorMovement == TRUE) {
+#ifdef SDK_PORT
+        if (app->wideMode) {
+            int dummyX, dummyY;
+            while (SIM_Wide_PollMainTouch(&dummyX, &dummyY)) {
+            }
+        }
+#endif
         return FALSE;
     }
 
@@ -955,6 +1020,27 @@ static BOOL IsSelectionMade(ChooseStarterApp *app, enum HeapID heapID)
 
             Sound_PlayEffect(SE_CONFIRM_sseq_3);
         }
+#ifdef SDK_PORT
+        else if (app->wideMode) {
+            int tx = 0, ty = 0;
+            if (SIM_Wide_PollMainTouch(&tx, &ty)) {
+                for (int i = 0; i < NUM_STARTER_OPTIONS; i++) {
+                    int ballX = app->otherSelectionMatrix[i][0];
+                    int ballY = app->otherSelectionMatrix[i][1] + 48;
+                    if (tx >= ballX - 24 && tx <= ballX + 24 && ty >= ballY - 56 && ty <= ballY + 26) {
+                        if (app->cursorPosition != (enum CursorPosition)i) {
+                            app->cursorPosition = (enum CursorPosition)i;
+                            Sound_PlayEffect(SE_CONFIRM_sseq_3);
+                        } else {
+                            AdvanceChoiceStep(app, 1);
+                            Sound_PlayEffect(SE_CONFIRM_sseq_3);
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+#endif
         break;
     case CHOICE_STEP_CONFIRM_POKEBALL:
         break;
@@ -1019,6 +1105,18 @@ static void DrawScene(ChooseStarterApp *app)
         NNS_G3dGeFlushBuffer();
         NNS_G2dSetupSoftwareSpriteCamera();
 
+#ifdef SDK_PORT
+        if (app->wideMode) {
+            fx32 scaleX = FX_Div(FX32_ONE * 4 / 3, SIM_Wide_AspectRatio());
+            fx32 offsetX = 128 * (FX32_ONE - scaleX);
+
+            G3_MtxMode(GX_MTXMODE_PROJECTION);
+            G3_Translate(offsetX, 0, 0);
+            G3_Scale(scaleX, FX32_ONE, FX32_ONE);
+            G3_MtxMode(GX_MTXMODE_POSITION_VECTOR);
+        }
+#endif
+
         PokemonSpriteManager_DrawSprites(app->spriteManager);
         SoftwareSpriteManager_DrawVisible(app->spriteDisplay);
     }
@@ -1057,6 +1155,12 @@ static void SetupCamera(Camera *camera, VecFx32 *target)
     angle.z = 0;
 
     Camera_InitWithTarget(target, 300 << FX32_SHIFT, &angle, (22 * 0xffff) / 360, 0, 1, camera);
+
+#ifdef SDK_PORT
+    if (SIM_Wide_IsWideLayout()) {
+        Camera_SetAspectRatio(SIM_Wide_AspectRatio(), camera);
+    }
+#endif
 
     v1.x = 0;
     v1.y = FX32_ONE;
@@ -1108,6 +1212,11 @@ static void MakeSelectionMatrices(ChooseStarterApp *app)
             app->otherSelectionMatrix[i][1] = 50;
             break;
         }
+#ifdef SDK_PORT
+        if (app->wideMode) {
+            app->otherSelectionMatrix[i][0] += CHOOSE_STARTER_WIDE_OFFSET_PX;
+        }
+#endif
     }
 }
 
@@ -1255,13 +1364,34 @@ static void AdvancePokeballConfirmGraphics(ChooseStarterApp *app, enum HeapID he
         u64 menuResult = Menu_ProcessInputAndHandleExit(app->confirmationMenu, heapID);
         #endif
 
+#ifdef SDK_PORT
+        if (menuResult == MENU_NOTHING_CHOSEN && app->wideMode) {
+            int tx = 0, ty = 0;
+            if (SIM_Wide_PollMainTouch(&tx, &ty)) {
+                int leftPx = app->confirmationMenuWindowTemplate.tilemapLeft * 8;
+                int topPx = app->confirmationMenuWindowTemplate.tilemapTop * 8;
+                int widthPx = app->confirmationMenuWindowTemplate.width * 8;
+                int heightPx = app->confirmationMenuWindowTemplate.height * 8;
+                if (tx >= leftPx - 8 && tx <= leftPx + widthPx + 8
+                    && ty >= topPx - 8 && ty <= topPx + heightPx + 8) {
+                    menuResult = (ty < topPx + heightPx / 2) ? MENU_YES : MENU_CANCEL;
+                    Menu_DestroyForExit(app->confirmationMenu, heapID);
+                    app->confirmationMenu = NULL;
+                    Sound_PlayEffect(SEQ_SE_DP_DECIDE_sseq);
+                }
+            }
+        }
+#endif
+
         switch (menuResult) {
         case MENU_NOTHING_CHOSEN:
             break;
         case MENU_YES:
+            app->confirmationMenu = NULL;
             AdvanceChoiceStep(app, 1);
             break;
         case MENU_CANCEL:
+            app->confirmationMenu = NULL;
             app->chooseStarterStep++;
             StartOtherPreviewWindowAndGraphicsMovements(app);
             break;
@@ -1324,6 +1454,11 @@ static void MakeConfirmationWindow(ChooseStarterApp *app, enum HeapID heapID)
 {
     app->confirmationMenuWindowTemplate.bgLayer = 1;
     app->confirmationMenuWindowTemplate.tilemapLeft = 23;
+#ifdef SDK_PORT
+    if (app->wideMode) {
+        app->confirmationMenuWindowTemplate.tilemapLeft += CHOOSE_STARTER_WIDE_MSG_TILE_X;
+    }
+#endif
     app->confirmationMenuWindowTemplate.tilemapTop = 12;
     app->confirmationMenuWindowTemplate.width = 5;
     app->confirmationMenuWindowTemplate.height = 4;
@@ -1634,7 +1769,13 @@ static BOOL HasPreviewWindowMovementFinished(StarterPreviewWindow *previewWindow
 
 static void StartPreviewWindowAndGraphicsMovements(ChooseStarterApp *app)
 {
-    fx32 xStart = app->otherSelectionMatrix[app->cursorPosition][0] << FX32_SHIFT;
+    int baseX = app->otherSelectionMatrix[app->cursorPosition][0];
+#ifdef SDK_PORT
+    if (app->wideMode) {
+        baseX -= CHOOSE_STARTER_WIDE_OFFSET_PX;
+    }
+#endif
+    fx32 xStart = baseX << FX32_SHIFT;
     fx32 yStart = (app->otherSelectionMatrix[app->cursorPosition][1] + 48) << FX32_SHIFT;
 
     StartPreviewWindowMovement(&app->previewWindow, xStart, 128 << FX32_SHIFT, yStart, 96 << FX32_SHIFT, FX32_CONST(0.40f), FX32_CONST(1.0f), 6);
@@ -1727,6 +1868,12 @@ static void MakeSubplaneWindows(ChooseStarterApp *app, enum HeapID heapID)
             v2 = 13;
             break;
         }
+
+#ifdef SDK_PORT
+        if (app->wideMode) {
+            v1 += CHOOSE_STARTER_WIDE_TILE_X;
+        }
+#endif
 
         Window_Add(app->bgConfig, app->subplaneWindows[i], 3, v1, v2, 11, 4, 5, 1 + (64 * i));
         SetSubplaneWindowText(app->subplaneWindows[i], heapID, 360, 4 + i, TEXT_COLOR(1, 2, 10));

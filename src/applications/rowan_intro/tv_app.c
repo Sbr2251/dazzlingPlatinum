@@ -19,6 +19,17 @@
 #include "text.h"
 
 #include "res/text/bank/rowan_intro_tv_app.h"
+#include "res/text/bank/twinleaf_town_player_house_2f.h"
+
+#include "game_options.h"
+#include "render_text.h"
+#include "save_player.h"
+#include "sound_playback.h"
+#include "string_template.h"
+
+#ifdef SDK_PORT
+#include "port/sim_wide.h"
+#endif
 
 enum RowanIntroTvAppState {
     RIT_APP_STATE_INIT = 0,
@@ -26,6 +37,10 @@ enum RowanIntroTvAppState {
     RIT_APP_STATE_WAIT_AND_START_FADE_IN,
     RIT_APP_STATE_WAIT_SCREEN_FADE,
     RIT_APP_STATE_DISPLAY_TEXT_WAIT_INPUT,
+    RIT_APP_STATE_BROADCAST_PRINT_STAGE,
+    RIT_APP_STATE_BROADCAST_WAIT_PRINTER,
+    RIT_APP_STATE_BROADCAST_STATIC_GLITCH,
+    RIT_APP_STATE_BROADCAST_WAIT_FINAL_INPUT,
     RIT_APP_STATE_EXIT_AFTER_FADE,
 };
 
@@ -40,15 +55,20 @@ typedef struct {
     enum HeapID heapID;
     BgConfig *bgConfig;
     MessageLoader *msgLoader;
+    StringTemplate *strTemplate;
+    String *activeString;
+    SaveData *saveData;
     enum RowanIntroTvState state;
     Window window;
     int crtOverlayPosition;
     int delayUpdateCounter;
+    int broadcastStage;
+    u8 textPrinterID;
 } RowanIntroTv;
 
-BOOL RowanIntroTv_Init(ApplicationManager *appMan, enum RowanIntroTvAppState *state);
-BOOL RowanIntroTv_Main(ApplicationManager *appMan, enum RowanIntroTvAppState *state);
-BOOL RowanIntroTv_Exit(ApplicationManager *appMan, enum RowanIntroTvAppState *state);
+BOOL RowanIntroTv_Init(ApplicationManager *appMan, int *state);
+BOOL RowanIntroTv_Main(ApplicationManager *appMan, int *state);
+BOOL RowanIntroTv_Exit(ApplicationManager *appMan, int *state);
 static void RowanIntroTv_VBlankCallback(void *uncastTv);
 static void RowanIntroTv_InitGraphics(RowanIntroTv *tv);
 static void RowanIntroTv_FreeGraphics(RowanIntroTv *tv);
@@ -57,11 +77,25 @@ static void RowanIntroTv_FreeMessageStructs(RowanIntroTv *tv);
 static BOOL RowanIntroTv_Run(RowanIntroTv *tv, int msgEntryID, int unused0, int unused1);
 static void RowanIntroTv_ShiftCrtOverlay(RowanIntroTv *tv);
 
-BOOL RowanIntroTv_Init(ApplicationManager *appMan, enum RowanIntroTvAppState *unusedState)
+static const WindowTemplate sBroadcastWindowTemplate = {
+    .bgLayer = BG_LAYER_MAIN_2,
+    .tilemapLeft = 2,
+    .tilemapTop = 16,
+    .width = 28,
+    .height = 4,
+    .palette = 1,
+    .baseTile = 1,
+};
+
+BOOL RowanIntroTv_Init(ApplicationManager *appMan, int *unusedState)
 {
     RowanIntroTv *tv;
     // changing this to enum HeapID breaks the checksum.
     int heapID = HEAP_ID_ROWAN_INTRO_TV;
+
+#ifdef SDK_PORT
+    SIM_Wide_PushScene(SIM_WIDE_SCENE_MENU_SINGLE);
+#endif
 
     Heap_Create(HEAP_ID_APPLICATION, heapID, 0x40000);
 
@@ -69,12 +103,13 @@ BOOL RowanIntroTv_Init(ApplicationManager *appMan, enum RowanIntroTvAppState *un
     memset(tv, 0, sizeof(RowanIntroTv));
 
     tv->heapID = heapID;
+    tv->saveData = (SaveData *)ApplicationManager_Args(appMan);
     tv->delayUpdateCounter = 0;
 
     return TRUE;
 }
 
-BOOL RowanIntroTv_Main(ApplicationManager *appMan, enum RowanIntroTvAppState *state)
+BOOL RowanIntroTv_Main(ApplicationManager *appMan, int *state)
 {
     RowanIntroTv *tv = ApplicationManager_Data(appMan);
     BOOL isFinished = FALSE;
@@ -99,14 +134,14 @@ BOOL RowanIntroTv_Main(ApplicationManager *appMan, enum RowanIntroTvAppState *st
         SetVBlankCallback(RowanIntroTv_VBlankCallback, (void *)tv);
         GXLayers_TurnBothDispOn();
 
-        {
+        if (tv->saveData == NULL) {
             u16 *paletteAddress = (u16 *)GetHardwareMainBgPaletteAddress();
 
             BlendPalettes(paletteAddress, paletteAddress, 0xFFFC, 7, 0);
             GX_LoadBGPltt((const void *)paletteAddress, 0, 16 * 0x20);
         }
 
-        tv->delayUpdateCounter = 2 * 30;
+        tv->delayUpdateCounter = (tv->saveData != NULL) ? 10 : (2 * 30);
         *state = RIT_APP_STATE_WAIT_AND_START_BGM;
         break;
     case RIT_APP_STATE_WAIT_AND_START_BGM:
@@ -116,7 +151,7 @@ BOOL RowanIntroTv_Main(ApplicationManager *appMan, enum RowanIntroTvAppState *st
             Sound_SetFieldBGM(SEQ_TV_HOUSOU_sseq);
             Sound_SetSceneAndPlayBGM(SOUND_SCENE_FIELD, SEQ_TV_HOUSOU_sseq, 1);
 
-            tv->delayUpdateCounter = 3 * 30;
+            tv->delayUpdateCounter = (tv->saveData != NULL) ? 10 : (3 * 30);
             *state = RIT_APP_STATE_WAIT_AND_START_FADE_IN;
         }
         break;
@@ -140,13 +175,128 @@ BOOL RowanIntroTv_Main(ApplicationManager *appMan, enum RowanIntroTvAppState *st
         RowanIntroTv_ShiftCrtOverlay(tv);
 
         if (IsScreenFadeDone() == TRUE) {
-            *state = RIT_APP_STATE_DISPLAY_TEXT_WAIT_INPUT;
+            if (tv->saveData != NULL) {
+                Window_AddFromTemplate(tv->bgConfig, &tv->window, &sBroadcastWindowTemplate);
+                Window_FillRectWithColor(&tv->window, 15, 0, 0, 28 * 8, 4 * 8);
+                Window_CopyToVRAM(&tv->window);
+                Bg_ToggleLayer(BG_LAYER_MAIN_2, TRUE);
+                RenderControlFlags_SetCanABSpeedUpPrint(TRUE);
+                RenderControlFlags_SetAutoScrollFlags(AUTO_SCROLL_DISABLED);
+                tv->broadcastStage = 0;
+                *state = RIT_APP_STATE_BROADCAST_PRINT_STAGE;
+            } else {
+                *state = RIT_APP_STATE_DISPLAY_TEXT_WAIT_INPUT;
+            }
         }
         break;
     case RIT_APP_STATE_DISPLAY_TEXT_WAIT_INPUT:
         RowanIntroTv_ShiftCrtOverlay(tv);
 
         if (RowanIntroTv_Run(tv, RowanIntroTv_TextId, 5 * 8, 6 * 8) == TRUE) {
+            StartScreenFade(
+                FADE_BOTH_SCREENS,
+                FADE_TYPE_BRIGHTNESS_OUT,
+                FADE_TYPE_BRIGHTNESS_OUT,
+                COLOR_BLACK,
+                6,
+                1,
+                tv->heapID);
+            *state = RIT_APP_STATE_EXIT_AFTER_FADE;
+        }
+        break;
+    case RIT_APP_STATE_BROADCAST_PRINT_STAGE: {
+        int msgID;
+        u32 renderDelay;
+        String *rawString;
+
+        RowanIntroTv_ShiftCrtOverlay(tv);
+
+        if (tv->broadcastStage == 0) {
+            msgID = TwinleafTownPlayerHouse2F_Text_InterviewerTeamEclipse;
+        } else if (tv->broadcastStage == 1) {
+            msgID = TwinleafTownPlayerHouse2F_Text_ProfRowanTeamEclipse;
+        } else {
+            msgID = TwinleafTownPlayerHouse2F_Text_BreakingNews;
+        }
+
+        Window_FillRectWithColor(&tv->window, 15, 0, 0, 28 * 8, 4 * 8);
+        Window_CopyToVRAM(&tv->window);
+
+        if (tv->activeString != NULL) {
+            String_Free(tv->activeString);
+            tv->activeString = NULL;
+        }
+
+        rawString = String_Init(0x400, tv->heapID);
+        tv->activeString = String_Init(0x400, tv->heapID);
+        MessageLoader_GetString(tv->msgLoader, msgID, rawString);
+        StringTemplate_Format(tv->strTemplate, tv->activeString, rawString);
+        String_Free(rawString);
+
+        renderDelay = Options_TextFrameDelay(SaveData_GetOptions(tv->saveData));
+        if (renderDelay == TEXT_SPEED_INSTANT) {
+            renderDelay = 1;
+        }
+
+        tv->textPrinterID = Text_AddPrinterWithParamsAndColor(
+            &tv->window,
+            FONT_MESSAGE,
+            tv->activeString,
+            4,
+            0,
+            renderDelay,
+            TEXT_COLOR(1, 2, 15),
+            NULL);
+        *state = RIT_APP_STATE_BROADCAST_WAIT_PRINTER;
+        break;
+    }
+    case RIT_APP_STATE_BROADCAST_WAIT_PRINTER:
+        RowanIntroTv_ShiftCrtOverlay(tv);
+
+        if (!Text_IsPrinterActive(tv->textPrinterID)) {
+            if (tv->activeString != NULL) {
+                String_Free(tv->activeString);
+                tv->activeString = NULL;
+            }
+
+            if (tv->broadcastStage == 0) {
+                tv->broadcastStage = 1;
+                *state = RIT_APP_STATE_BROADCAST_PRINT_STAGE;
+            } else if (tv->broadcastStage == 1) {
+                Sound_StopBGM(SEQ_TV_HOUSOU_sseq, 0);
+                Sound_PlayEffect(SEQ_SE_DP_TV_NOISE_sseq);
+                Window_FillRectWithColor(&tv->window, 15, 0, 0, 28 * 8, 4 * 8);
+                Window_CopyToVRAM(&tv->window);
+                tv->delayUpdateCounter = 35;
+                *state = RIT_APP_STATE_BROADCAST_STATIC_GLITCH;
+            } else {
+                *state = RIT_APP_STATE_BROADCAST_WAIT_FINAL_INPUT;
+            }
+        }
+        break;
+    case RIT_APP_STATE_BROADCAST_STATIC_GLITCH:
+        tv->crtOverlayPosition += 32;
+        Bg_SetOffset(
+            tv->bgConfig,
+            BG_LAYER_MAIN_1,
+            BG_OFFSET_UPDATE_SET_Y,
+            tv->crtOverlayPosition >> 4);
+        SetScreenColorBrightness(DS_SCREEN_MAIN, (tv->delayUpdateCounter & 2) ? 6 : -6);
+
+        if (tv->delayUpdateCounter > 0) {
+            tv->delayUpdateCounter--;
+        } else {
+            SetScreenColorBrightness(DS_SCREEN_MAIN, 0);
+            tv->broadcastStage = 2;
+            *state = RIT_APP_STATE_BROADCAST_PRINT_STAGE;
+        }
+        break;
+    case RIT_APP_STATE_BROADCAST_WAIT_FINAL_INPUT:
+        RowanIntroTv_ShiftCrtOverlay(tv);
+
+        if (JOY_NEW(PAD_BUTTON_A) == PAD_BUTTON_A || JOY_NEW(PAD_BUTTON_B) == PAD_BUTTON_B) {
+            Window_Remove(&tv->window);
+            Bg_ClearTilemap(tv->bgConfig, BG_LAYER_MAIN_2);
             StartScreenFade(
                 FADE_BOTH_SCREENS,
                 FADE_TYPE_BRIGHTNESS_OUT,
@@ -174,13 +324,17 @@ BOOL RowanIntroTv_Main(ApplicationManager *appMan, enum RowanIntroTvAppState *st
     return isFinished;
 }
 
-BOOL RowanIntroTv_Exit(ApplicationManager *appMan, enum RowanIntroTvAppState *unusedState)
+BOOL RowanIntroTv_Exit(ApplicationManager *appMan, int *unusedState)
 {
     RowanIntroTv *tv = ApplicationManager_Data(appMan);
     enum HeapID heapID = tv->heapID;
 
     ApplicationManager_FreeData(appMan);
     Heap_Destroy(heapID);
+
+#ifdef SDK_PORT
+    SIM_Wide_PopScene();
+#endif
 
     return TRUE;
 }
@@ -411,8 +565,13 @@ static void RowanIntroTv_InitMessageStructs(RowanIntroTv *tv)
     tv->msgLoader = MessageLoader_Init(
         MSG_LOADER_LOAD_ON_DEMAND,
         NARC_INDEX_MSGDATA__PL_MSG,
-        TEXT_BANK_ROWAN_INTRO_TV_APP,
+        tv->saveData != NULL ? TEXT_BANK_TWINLEAF_TOWN_PLAYER_HOUSE_2F : TEXT_BANK_ROWAN_INTRO_TV_APP,
         tv->heapID);
+
+    if (tv->saveData != NULL) {
+        tv->strTemplate = StringTemplate_Default(tv->heapID);
+        StringTemplate_SetCounterpartName(tv->strTemplate, 0, tv->saveData);
+    }
 
     Text_ResetAllPrinters();
     tv->state = 0;
@@ -420,6 +579,14 @@ static void RowanIntroTv_InitMessageStructs(RowanIntroTv *tv)
 
 static void RowanIntroTv_FreeMessageStructs(RowanIntroTv *tv)
 {
+    if (tv->activeString != NULL) {
+        String_Free(tv->activeString);
+        tv->activeString = NULL;
+    }
+    if (tv->strTemplate != NULL) {
+        StringTemplate_Free(tv->strTemplate);
+        tv->strTemplate = NULL;
+    }
     MessageLoader_Free(tv->msgLoader);
 }
 

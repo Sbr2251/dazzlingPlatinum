@@ -119,9 +119,9 @@ DistortionWorldArc1Seams_SeamHintLocked:
     ReleaseAll
     End
 
-// Step hook at the fork on the wall (x=11, z=19, any row): Cyrus calls out, then GIRATINA's shadow (the stock DW
-// fly-by model, ov9 fly-by entry 3) passes once through the void below the briefcase platform. Only the player
-// notices it: the narration is theirs, and nobody comments. The Mawile stays hidden until it lunges at the case.
+// Step hook at the fork on the wall (x=11, z=19, any row): Cyrus calls out, then a hollowed-out dark Pokemon
+// shadow (Deino silhouette, ov9 fly-by entry 5) zips quickly east-to-west across the bottom area near the
+// briefcase platform. Only the player notices it: the narration is theirs, and nobody comments.
 DistortionWorldArc1Seams_Fork:
     GoToIfGe VAR_ARC1_DW_HINTS, 2, DistortionWorldArc1Seams_End
     LockAll
@@ -130,8 +130,8 @@ DistortionWorldArc1Seams_Fork:
     WaitButton
     CloseMessage
     WaitTime 10, VAR_RESULT
-    StartDistortionWorldGiratinaShadowEvent 3
-    WaitTime 42, VAR_RESULT
+    StartDistortionWorldGiratinaShadowEvent 5
+    WaitTime 34, VAR_RESULT
     FinishDistortionWorldGiratinaShadowEvent
     WaitTime 8, VAR_RESULT
     Message DistortionWorldArc1Seams_Text_SomethingMovedBelow
@@ -201,7 +201,7 @@ DistortionWorldArc1Seams_BriefcaseScene:
     WaitMovement
     ApplyMovement LOCALID_MAWILE, DistortionWorldArc1Seams_Movement_MawileChargeVault
     WaitMovement
-    PlayCry SPECIES_MAWILE
+    PlayCry SPECIES_DEINO
     WaitCry
     // Forced pick: Cyrus came with no Pokemon, so it has to be the player. Barry panics.
     Message DistortionWorldArc1Seams_Text_CyrusTakeOneFromTheCase
@@ -298,7 +298,7 @@ DistortionWorldArc1Seams_BriefcaseMawileOnly:
     WaitMovement
     ApplyMovement LOCALID_MAWILE, DistortionWorldArc1Seams_Movement_MawileChargeVault
     WaitMovement
-    PlayCry SPECIES_MAWILE
+    PlayCry SPECIES_DEINO
     WaitCry
     Message DistortionWorldArc1Seams_Text_CyrusItStillStands
     WaitButton
