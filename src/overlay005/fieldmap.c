@@ -795,13 +795,13 @@ static void ov5_021D15F4(FieldSystem *fieldSystem)
                        vz * ((float)proj->_21 / 4096.0f) + ((float)proj->_31 / 4096.0f);
             float cw = vx * ((float)proj->_03 / 4096.0f) + vy * ((float)proj->_13 / 4096.0f) +
                        vz * ((float)proj->_23 / 4096.0f) + ((float)proj->_33 / 4096.0f);
-            float vzBias = vz + 24.0f;
+            float vzBias = vz + 12.0f;
             float cz = vx * ((float)proj->_02 / 4096.0f) + vy * ((float)proj->_12 / 4096.0f) +
                        vzBias * ((float)proj->_22 / 4096.0f) + ((float)proj->_32 / 4096.0f);
             float cwBias = vx * ((float)proj->_03 / 4096.0f) + vy * ((float)proj->_13 / 4096.0f) +
                            vzBias * ((float)proj->_23 / 4096.0f) + ((float)proj->_33 / 4096.0f);
             if (cw > 0.01f && cwBias > 0.01f) {
-                SIM_Lights_SetPlayerOccl(cx / cw, cy / cw, cz / cwBias, 0.14f);
+                SIM_Lights_SetPlayerOccl(cx / cw, cy / cw, cz / cwBias, 0.125f);
             } else {
                 SIM_Lights_ClearPlayerOccl();
             }
@@ -811,6 +811,7 @@ static void ov5_021D15F4(FieldSystem *fieldSystem)
     } else {
         SIM_Lights_ClearPlayerOccl();
     }
+    SIM_Lights_SetOcclMask(1);
 #endif
 
     PokeRadar_ClearIfAllOutOfView(fieldSystem);
@@ -822,6 +823,10 @@ static void ov5_021D15F4(FieldSystem *fieldSystem)
     }
 
     MapPropManager_Render2(fieldSystem->mapPropManager, fieldSystem->areaDataManager);
+
+#ifdef SDK_PORT
+    SIM_Lights_SetOcclMask(0);
+#endif
 
     {
         const MtxFx44 *v2;
