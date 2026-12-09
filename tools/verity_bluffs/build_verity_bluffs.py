@@ -104,12 +104,12 @@ def make_vb_materials() -> list[dict]:
         mat("nhana",         "nhana",         "nhana",           [16, 16], cull="back", c0=True),
         mat("rhana",         "rhana",         "rhana",           [16, 16], cull="back", c0=False),
         mat("shana",         "shana",         "shana",           [16, 16], cull="back", c0=False),
-        mat("plant2",        "plant2",        "plant2",          [32, 32], cull="none", c0=True),
+        mat("nectgr",        "nectgr",        "nectgr",          [16, 16], cull="none", c0=True),
         mat("newstep",       "newstep",       "newstep",         [32, 32], cull="none", c0=False),
         mat("fenter",        "fenter",        "fenter",          [32, 32], cull="none", c0=False),
         mat("sea",           "sea",           "sea",             [16, 16], cull="back", c0=False),
         mat("tree01",        "tree01",        "tree01",          [64, 64], cull="none", c0=True),
-        mat("tshadow",       "tshadow",       "tshadow",         [32, 32], cull="back", c0=False),
+        mat("tshadow",       "tshadow",       "tshadow",         [32, 32], cull="back", c0=True),
         mat("r202_blossom",  "r202_blossom",  "r202_blossom_pl", [32, 64], cull="none", c0=True),
         mat("r202_suntree",  "r202_suntree",  "r202_suntree_pl", [32, 64], cull="none", c0=True),
         mat("r202_brook",    "r202_brook",    "r202_brook_pl",   [32, 32], cull="back", c0=False),
@@ -152,13 +152,18 @@ def add_tree(mb: MeshBuilder, mat: str, cx: float, y: float, cz: float, w: float
 
 
 def add_tall_grass_tuft(mb: MeshBuilder, wx: float, y: float, wz: float) -> None:
-    """Crisp crossed tall grass tuft on a tile."""
+    """Lush Gen 5 BW2 crossed tall grass tuft on a tile."""
     cx, cz = wx + 0.5, wz + 0.5
-    for dz in (-0.18, 0.18):
-        mb.quad("plant2",
-                (cx - 0.44, y, cz + dz), (cx + 0.44, y, cz + dz),
-                (cx + 0.44, y + 0.65, cz + dz - 0.08), (cx - 0.44, y + 0.65, cz + dz - 0.08),
+    for dz in (-0.22, 0.22):
+        mb.quad("nectgr",
+                (cx - 0.50, y, cz + dz), (cx + 0.50, y, cz + dz),
+                (cx + 0.50, y + 0.72, cz + dz - 0.08), (cx - 0.50, y + 0.72, cz + dz - 0.08),
                 [(0.0, 1.0), (1.0, 1.0), (1.0, 0.0), (0.0, 0.0)])
+    # Subtle lush ground base for interlocking Gen 5 tall-grass density
+    mb.quad("nectgr",
+            (wx, y + 0.02, wz), (wx, y + 0.02, wz + 1.0),
+            (wx + 1.0, y + 0.02, wz + 1.0), (wx + 1.0, y + 0.02, wz),
+            [(0.0, 0.0), (0.0, 1.0), (1.0, 1.0), (1.0, 0.0)])
 
 
 def add_lantern_post(mb: MeshBuilder, x: float, y: float, z: float, height: float = 1.6) -> None:
@@ -172,8 +177,8 @@ def add_lantern_post(mb: MeshBuilder, x: float, y: float, z: float, height: floa
 
 
 def add_rest_bench(mb: MeshBuilder, cx: float, y: float, cz: float) -> None:
-    """3D wooden & stone wayside rest bench facing East (+X)."""
-    mb.box("r202_bench", cx - 0.30, y + 0.30, cz - 0.85, cx + 0.30, y + 0.45, cz + 0.85, uv_scale=0.5)
+    """3D warm cedar wayside rest bench facing East (+X)."""
+    mb.box("r202_timber", cx - 0.30, y + 0.30, cz - 0.85, cx + 0.30, y + 0.45, cz + 0.85, uv_scale=0.5)
     mb.box("r202_timber", cx - 0.34, y + 0.45, cz - 0.85, cx - 0.20, y + 0.90, cz + 0.85, uv_scale=0.5)
     mb.box("r202_timber", cx - 0.25, y, cz - 0.75, cx + 0.25, y + 0.30, cz - 0.55, uv_scale=0.5)
     mb.box("r202_timber", cx - 0.25, y, cz + 0.55, cx + 0.25, y + 0.30, cz + 0.75, uv_scale=0.5)
@@ -515,9 +520,14 @@ def build_zone_1() -> tuple[bytes, list[list[int]]]:
     for lz in range(14, 18):
         for lx in range(11, 32):
             mat_grid[lz][lx] = "r202_cobble"
+    # Overlay delicate pink fallen petals on top of ngrass (never replacing ngrass!)
     for lz in range(12, 16):
         for lx in range(9, 12):
-            mat_grid[lz][lx] = "r202_petals"
+            wx, wz = ox + lx, oz + lz
+            mb.quad("r202_petals",
+                    (wx, 2.03, wz), (wx, 2.03, wz + 1.0),
+                    (wx + 1.0, 2.03, wz + 1.0), (wx + 1.0, 2.03, wz),
+                    [(0.0, 0.0), (0.0, 0.5), (0.5, 0.5), (0.5, 0.0)])
 
     # Overlook bench & lantern (block the bench tile itself (9,13)..(9,14))
     add_rest_bench(mb, ox + 9.5, 2.0, oz + 14.0)
@@ -748,9 +758,14 @@ def build_zone_3() -> tuple[bytes, list[list[int]]]:
             mat_grid[lz][lx] = "r202_cobble"
 
     # Petal flecks on upper terrace
+    # Overlay delicate pink fallen petals on top of upper terrace ngrass
     for lx in range(10, 18):
         for lz in (11, 12, 13):
-            mat_grid[lz][lx] = "r202_petals"
+            wx, wz = ox + lx, oz + lz
+            mb.quad("r202_petals",
+                    (wx, 2.53, wz), (wx, 2.53, wz + 1.0),
+                    (wx + 1.0, 2.53, wz + 1.0), (wx + 1.0, 2.53, wz),
+                    [(0.0, 0.0), (0.0, 0.5), (0.5, 0.5), (0.5, 0.0)])
 
     # Wayside Healer Cabin (lx=18..23, lz=6..10, y=2.5)
     cx0, cz0, cx1, cz1 = ox + 18.2, oz + 6.2, ox + 23.8, oz + 10.2
@@ -776,7 +791,7 @@ def build_zone_3() -> tuple[bytes, list[list[int]]]:
     # One-way jump ledges along south edge of upper terrace (lx=10..15, lz=18)
     for lx in range(10, 16):
         perms[18][lx] = TILE_LEDGE_SOUTH
-        mb.box("r202_bank", ox + lx, 2.0, oz + 18.85, ox + lx + 1.0, 2.55, oz + 19.05, uv_scale=0.5)
+        mb.box("vb_cliff", ox + lx, 2.0, oz + 18.85, ox + lx + 1.0, 2.55, oz + 19.05, uv_scale=0.5)
 
     # Tall-grass pockets (lx=3..6, lz=8..12 and lx=16..26, lz=22..27)
     for lz in range(8, 13):
