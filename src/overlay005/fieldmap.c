@@ -48,6 +48,11 @@
 #include "overlay005/texture_resource_manager.h"
 
 #include "port/sim_config_prj.h"
+#ifdef SDK_PORT
+#include "map_header.h"
+#include "player_avatar.h"
+#include <simulator/sim_lights.h>
+#endif
 #include "overlay009/ov9_02249960.h"
 
 #include "berry_patch_manager.h"
@@ -759,6 +764,54 @@ static void ov5_021D15F4(FieldSystem *fieldSystem)
     } else {
         Camera_ComputeViewMatrix();
     }
+
+#ifdef SDK_PORT
+    // Option A: project player torso into GL NDC for Metal GPU foreground
+    // occluder dither-cutout (active on outdoor maps so trees/roofs strictly
+    // in front of the player never obscure the player or footpath).
+    if (fieldSystem->playerAvatar != NULL && fieldSystem->location != NULL &&
+        MapHeader_IsOutdoors(fieldSystem->location->mapHeaderID)) {
+        const VecFx32 *pos = PlayerAvatar_GetPos(fieldSystem->playerAvatar);
+        const MtxFx43 *view = NNS_G3dGlbGetCameraMtx();
+        const MtxFx44 *proj = NNS_G3dGlbGetProjectionMtx();
+        if (pos != NULL && view != NULL && proj != NULL) {
+            float px = (float)pos->x / 4096.0f;
+            float py = (float)(pos->y + 10 * FX32_ONE) / 4096.0f;
+            float pz = (float)pos->z / 4096.0f;
+            float vx = px * ((float)view->_00 / 4096.0f) + py * ((float)view->_10 / 4096.0f) +
+                       pz * ((float)view->_20 / 4096.0f) + ((float)view->_30 / 4096.0f);
+            float vy = px * ((float)view->_01 / 4096.0f) + py * ((float)view->_11 / 4096.0f) +
+                       pz * ((float)view->_21 / 4096.0f) + ((float)view->_31 / 4096.0f);
+            float vz = px * ((float)view->_02 / 4096.0f) + py * ((float)view->_12 / 4096.0f) +
+                       pz * ((float)view->_22 / 4096.0f) + ((float)view->_32 / 4096.0f);
+            // Project actual torso (vz) for screen-space center (ndcX, ndcY), and
+            // project 24 world units strictly in front of torso (vzBias = vz + 24)
+            // for the depth threshold ndcZ so the tilted player billboard (+4 proj
+            // bias + ~12u tilt) and ground are never clipped while foreground
+            // trees/roofs at z+1..3 south cleanly dither-fade open.
+            float cx = vx * ((float)proj->_00 / 4096.0f) + vy * ((float)proj->_10 / 4096.0f) +
+                       vz * ((float)proj->_20 / 4096.0f) + ((float)proj->_30 / 4096.0f);
+            float cy = vx * ((float)proj->_01 / 4096.0f) + vy * ((float)proj->_11 / 4096.0f) +
+                       vz * ((float)proj->_21 / 4096.0f) + ((float)proj->_31 / 4096.0f);
+            float cw = vx * ((float)proj->_03 / 4096.0f) + vy * ((float)proj->_13 / 4096.0f) +
+                       vz * ((float)proj->_23 / 4096.0f) + ((float)proj->_33 / 4096.0f);
+            float vzBias = vz + 24.0f;
+            float cz = vx * ((float)proj->_02 / 4096.0f) + vy * ((float)proj->_12 / 4096.0f) +
+                       vzBias * ((float)proj->_22 / 4096.0f) + ((float)proj->_32 / 4096.0f);
+            float cwBias = vx * ((float)proj->_03 / 4096.0f) + vy * ((float)proj->_13 / 4096.0f) +
+                           vzBias * ((float)proj->_23 / 4096.0f) + ((float)proj->_33 / 4096.0f);
+            if (cw > 0.01f && cwBias > 0.01f) {
+                SIM_Lights_SetPlayerOccl(cx / cw, cy / cw, cz / cwBias, 0.14f);
+            } else {
+                SIM_Lights_ClearPlayerOccl();
+            }
+        } else {
+            SIM_Lights_ClearPlayerOccl();
+        }
+    } else {
+        SIM_Lights_ClearPlayerOccl();
+    }
+#endif
 
     PokeRadar_ClearIfAllOutOfView(fieldSystem);
     LandDataManager_RenderLoadedMaps(fieldSystem->landDataMan, fieldSystem->areaModelAttrs);

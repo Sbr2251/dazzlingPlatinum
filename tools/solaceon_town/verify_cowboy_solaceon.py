@@ -80,17 +80,17 @@ TITLE_STEPS = (
 )
 
 # Expected Gen 5 camera targets for Solaceon Town (src/overlay005/field_camera.c + field_camera_zones.c)
-GEN5_STOCK_PITCH = -44.0
-GEN5_STOCK_DIST = 385.0
-GEN5_STOCK_FOV = 14.3
+GEN5_STOCK_PITCH = -50.0
+GEN5_STOCK_DIST = 415.0
+GEN5_STOCK_FOV = 13.3
 
-ZONE_A_PITCH = -38.5     # base -44.0 + 5.5
-ZONE_A_DIST = 420.0      # base 385.0 + 35.0
-ZONE_A_FOV = 15.3        # base 14.3 + 1.0
+ZONE_A_PITCH = -44.5     # base -50.0 + 5.5
+ZONE_A_DIST = 450.0      # base 415.0 + 35.0
+ZONE_A_FOV = 14.3        # base 13.3 + 1.0
 
-ZONE_B_PITCH = -36.5     # weighted average of Zone A (+5.5) and Zone B (+9.5) -> +7.5
+ZONE_B_PITCH = -42.5     # weighted average of Zone A (+5.5) and Zone B (+9.5) -> +7.5
 ZONE_B_YAW = -4.0        # weighted average of Zone A (0.0) and Zone B (-8.0) -> -4.0
-ZONE_B_DIST = 420.0      # matches Zone A so crossing x=558 never dips distance
+ZONE_B_DIST = 450.0      # matches Zone A so crossing x=558 never dips distance
 
 # Smoothness caps per single walked tile (Zone A fades over 4 tiles = 1.375 deg/tile,
 # 8.75 dist/tile; Zone B fades over 3 tiles = max 2.0 deg/tile yaw, 1.0 deg/tile pitch).
@@ -764,11 +764,11 @@ def run_pass(game_path, save_path, out_dir, tod, renderer, scale, layout,
             },
         )
         # At (559, 656), x=559 is 1 tile outside Zone B's east edge (x1=558, fadeTiles=3),
-        # so Zone B contributes weight 2/3 -> smooth blended pitch -36.9 deg, yaw -3.2 deg.
+        # so Zone B contributes weight 2/3 -> smooth blended pitch -42.9 deg, yaw -3.2 deg.
         _, cam = capture_waypoint(
             client, tod, "04_main_st_center", "MAIN ST CENTER", out_dir, panels, records, log,
             max_black_ratio, max_top_black_ratio,
-            expect_pitch=-36.9, expect_yaw=-3.2, expect_dist=ZONE_A_DIST,
+            expect_pitch=-42.9, expect_yaw=-3.2, expect_dist=ZONE_A_DIST,
         )
 
         # ------------------------------------------------------------------

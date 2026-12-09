@@ -2389,7 +2389,7 @@ static void SubmitBdspFrame(void)
                 int bi;
                 for (bi = 0; bi < maxBattlers && bi < SIM_BATTLE3D_MAX_BATTLERS; ++bi) {
                     BattlerData *bd = BattleSystem_GetBattlerData(battleSys, bi);
-                    BOOL isEnemy = (bd != NULL && (bd->battlerType & BATTLER_THEM)) ? TRUE : ((bi & 1) != 0);
+                    BOOL isEnemy = (bd != NULL) ? ((bd->battlerType & 1) != 0) : ((bi & 1) != 0);
                     BOOL wantHideTr = isEnemy ? hideEnemyTrainer : hidePlayerTrainer;
                     ManagedSprite *trSpr = (bd != NULL) ? bd->managedSprite : NULL;
                     ManagedSprite *bSpr = (bd != NULL && bd->ballRotation != NULL) ? BallRotation_GetSprite(bd->ballRotation) : NULL;
