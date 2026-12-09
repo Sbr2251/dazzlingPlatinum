@@ -1320,17 +1320,22 @@ static void StepTrainerActors(SIM_Battle3DFrame *frame)
 {
     int i;
     const Gen5SendOut *oppSo = NULL;
+    const Gen5SendOut *oppFallbackSo = NULL;
     const Gen5SendOut *plSo = NULL;
 
     for (i = 0; i < SIM_BATTLE3D_MAX_BATTLERS; ++i) {
         const Gen5SendOut *so = &sG5.sendOut[i];
-        if (!so->active || !so->fromTrainer || !so->scripted) {
+        if (!so->active) {
             continue;
         }
         if (IsPlayerBattler(i)) {
-            if (plSo == NULL) plSo = so;
-        } else if (oppSo == NULL) {
-            oppSo = so;
+            if (so->fromTrainer && so->scripted && plSo == NULL) plSo = so;
+        } else {
+            if (so->fromTrainer && so->scripted && oppSo == NULL) {
+                oppSo = so;
+            } else if (so->started && oppFallbackSo == NULL) {
+                oppFallbackSo = so;
+            }
         }
     }
 
@@ -1338,6 +1343,7 @@ static void StepTrainerActors(SIM_Battle3DFrame *frame)
     if (sG5.isTrainerBattle && !sG5.oppTrainerGone && (sG5.revealActive || sG5.revealT > 0.0f)) {
         SIM_Battle3DActor *tr = &frame->actors[2];
         const Gen5IntroSchedule *intro = IntroSchedule(sG5.enemyTrainerClass);
+        const Gen5SendOut *fadeSo = (oppSo != NULL && oppSo->started) ? oppSo : oppFallbackSo;
         tr->visible = 1;
         tr->kind = SIM_BATTLE3D_ACTOR_OPPONENT_TRAINER;
         tr->trainerClass = sG5.enemyTrainerClass;
@@ -1364,13 +1370,14 @@ static void StepTrainerActors(SIM_Battle3DFrame *frame)
             tr->strip = 1;
             tr->frameIndex = TickFrameAt(intro->durations, intro->numFrames, sG5.oppIntroT, FALSE);
         }
-        if (oppSo != NULL && oppSo->started) {
-            const Gen5ThrowSchedule *s = FrontThrowSchedule(sG5.enemyTrainerClass);
-            float fade = Ramp(oppSo->t, OPP_TRAINER_FADE_AT, OPP_TRAINER_FADE_AT + OPP_TRAINER_FADE_DUR);
+        if (fadeSo != NULL) {
+            const float fadeStart = (fadeSo == oppSo) ? OPP_TRAINER_FADE_AT : 0.0f;
+            float fade = Ramp(fadeSo->t, fadeStart, fadeStart + OPP_TRAINER_FADE_DUR);
             // The send-out pose (front_throw_NNN.png: the idle frame today)
-            if (FrontThrowStripExists(sG5.enemyTrainerClass)) {
+            if (fadeSo == oppSo && FrontThrowStripExists(sG5.enemyTrainerClass)) {
+                const Gen5ThrowSchedule *s = FrontThrowSchedule(sG5.enemyTrainerClass);
                 tr->strip = 2;
-                tr->frameIndex = TickFrameAt(s->durations, s->numFrames, oppSo->t, FALSE);
+                tr->frameIndex = TickFrameAt(s->durations, s->numFrames, fadeSo->t, FALSE);
             }
             // Fades out in place as a whitish ghost, no slide
             tr->alpha = 1.0f - fade;
@@ -1379,6 +1386,9 @@ static void StepTrainerActors(SIM_Battle3DFrame *frame)
                 sG5.oppTrainerGone = TRUE;
                 tr->visible = 0;
             }
+        } else if (sG5.enemySendOutDone) {
+            sG5.oppTrainerGone = TRUE;
+            tr->visible = 0;
         }
     }
 
