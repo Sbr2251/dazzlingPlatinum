@@ -111,8 +111,25 @@ T4X4X12_TO_PLAT16 = [
     0, 7, 0, 8,    # Up:    idle, walk1, idle, walk2
     9, 10, 9, 11,  # Down:  idle, walk1, idle, walk2
     2, 1, 2, 3,    # Left:  idle, walk1, idle, walk2
-    5, 4, 5, 6,    # Right: idle, walk1, idle, walk2
+    4, 5, 4, 6,    # Right: idle, walk1, idle, walk2
 ]
+
+# Black 2 / Boundless Black 2 a/0/4/8 sequential 12-frame t4x4x12 layout:
+# 0..2 = Up (idle, walk1, walk2), 3..5 = Down, 6..8 = Left, 9..11 = Right.
+BW2_T4X4X12_TO_PLAT16 = [
+    0, 1, 0, 2,    # Up:    idle, walk1, idle, walk2
+    3, 4, 3, 5,    # Down:  idle, walk1, idle, walk2
+    6, 7, 6, 8,    # Left:  idle, walk1, idle, walk2
+    9, 10, 9, 11,  # Right: idle, walk1, idle, walk2
+]
+
+# Complete, visually verified Gen 5 Sinnoh NPCs from Black 2 / Boundless Black 2 (a/0/4/8).
+# Note: Barry (3489) has blank Up frames (0..2) in Boundless Black 2 and is excluded;
+# Roark/Gardenia/Maylene/Crasher Wake/Fantina/Byron/Candice have no overworld BTX0 in BW2 PWT.
+BW2_NPC_MAP: dict[int, str] = {
+    112: "looker.png",   # Official Black 2 Looker
+    3503: "cyrus.png",   # Boundless Black 2 Cyrus
+}
 
 
 def parse_nns_dict(data: bytes, dict_ofs: int) -> list[tuple[str, bytes]]:
@@ -134,7 +151,9 @@ def parse_nns_dict(data: bytes, dict_ofs: int) -> list[tuple[str, bytes]]:
 
 
 def decode_btx0_to_platinum_sheet(
-    btx_data: bytes, expected_frames: int
+    btx_data: bytes,
+    expected_frames: int,
+    t4x4x12_remap: list[int] | None = None,
 ) -> tuple[list[int], list[int]]:
     """Decode a 32x32 4bpp BTX0 into (flat_palette_48, flat_pixel_indices)."""
     if btx_data[:4] != b"BTX0":
@@ -182,7 +201,8 @@ def decode_btx0_to_platinum_sheet(
     if is_t4x4x12:
         if expected_frames != 16:
             raise ValueError(f"t4x4x12 cannot fill {expected_frames} frames")
-        for src_idx in T4X4X12_TO_PLAT16:
+        remap = t4x4x12_remap if t4x4x12_remap is not None else T4X4X12_TO_PLAT16
+        for src_idx in remap:
             pixels.extend(by_suffix[src_idx])
     else:
         if len(by_suffix) != expected_frames:
@@ -204,6 +224,12 @@ def main() -> int:
         help="Path to Pokemon Iridium Demo 0.3 NDS ROM",
     )
     parser.add_argument(
+        "--bw2-rom",
+        type=Path,
+        default=Path("/tmp/boundless_black2.nds"),
+        help="Optional path to Boundless Black 2 NDS ROM for Looker & Cyrus (a/0/4/8)",
+    )
+    parser.add_argument(
         "--dry-run",
         action="store_true",
         help="Decode and validate without writing files",
@@ -221,6 +247,7 @@ def main() -> int:
         narc = Narc(rom.file_by_path("a/0/8/1"))
 
     converted = 0
+    all_targets: list[str] = []
     for ir_idx, filename in sorted(IRIDIUM_NPC_MAP.items()):
         target_path = npc_dir / filename
         if not target_path.exists():
@@ -239,11 +266,33 @@ def main() -> int:
             out_im.putdata(pixels)
             out_im.save(target_path, bits=4, transparency=0)
         converted += 1
+        all_targets.append(filename)
 
     print(f"{'Validated' if args.dry_run else 'Converted'} {converted} NPC sprites from {args.rom}")
 
+    if args.bw2_rom.exists():
+        with args.bw2_rom.open("rb") as f:
+            bw2_narc = Narc(NdsRom(f).file_by_path("a/0/4/8"))
+        bw2_converted = 0
+        for b2_idx, filename in sorted(BW2_NPC_MAP.items()):
+            target_path = npc_dir / filename
+            with Image.open(target_path) as orig:
+                orig_size = orig.size
+                expected_frames = orig_size[1] // 32
+            flat_pal, pixels = decode_btx0_to_platinum_sheet(
+                bw2_narc.files[b2_idx], expected_frames, t4x4x12_remap=BW2_T4X4X12_TO_PLAT16
+            )
+            if not args.dry_run:
+                out_im = Image.new("P", orig_size)
+                out_im.putpalette(flat_pal)
+                out_im.putdata(pixels)
+                out_im.save(target_path, bits=4, transparency=0)
+            bw2_converted += 1
+            all_targets.append(filename)
+        print(f"{'Validated' if args.dry_run else 'Converted'} {bw2_converted} NPC sprites from {args.bw2_rom}")
+
     if args.verify and not args.dry_run:
-        for ir_idx, filename in sorted(IRIDIUM_NPC_MAP.items()):
+        for filename in all_targets:
             target_path = npc_dir / filename
             with Image.open(target_path) as im:
                 assert im.mode == "P", f"{filename}: mode {im.mode} != P"
@@ -251,7 +300,12 @@ def main() -> int:
                 assert im.info.get("transparency") == 0, f"{filename}: transparency != 0"
                 pal = im.getpalette()
                 assert pal is not None and len(pal) // 3 <= 16, f"{filename}: >16 colors"
-                assert any(px != 0 for px in im.getdata()), f"{filename}: empty image"
+                px_all = list(im.getdata())
+                assert any(px != 0 for px in px_all), f"{filename}: empty image"
+                # Verify every 32x32 frame has visible pixels (catches blank directions like Barry's Up!)
+                for fi in range(im.size[1] // 32):
+                    fr = px_all[fi * 1024 : (fi + 1) * 1024]
+                    assert any(px != 0 for px in fr), f"{filename}: frame {fi} is blank!"
             with target_path.open("rb") as f:
                 sig = f.read(8)
                 length, ctype = struct.unpack(">I4s", f.read(8))
@@ -259,7 +313,7 @@ def main() -> int:
                 assert bit_depth == 4 and color_type == 3, (
                     f"{filename}: bit_depth={bit_depth} color_type={color_type}"
                 )
-        print(f"Verified all {converted} converted NPC PNGs (4bpp indexed, <=16 colors, transparency=0)")
+        print(f"Verified all {len(all_targets)} converted NPC PNGs (4bpp indexed, <=16 colors, transparency=0, all frames non-blank)")
 
     return 0
 
