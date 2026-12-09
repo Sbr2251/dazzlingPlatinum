@@ -582,27 +582,28 @@ def generate_upgraded_images(
         bl_hd = blend_transition(st.resize((128, 128), Image.NEAREST), cob, grass_hd)
         put("blueglayp", bl_1x, bl_hd)
 
-    # 5. Cliffs
-    if "criff" in texs:
-        st_cr = stock_im("criff")
-        cr_top = tint_to_match(ir["dirt_bw2"], st_cr, strength=0.8)
-        put("criff", cr_top, cr_top)
-    if "criffp" in texs:
-        st_cp = stock_im("criffp")
-        cl = tint_to_match(ir["cliff_bw2"], st_cp, strength=0.65 if (is_snow or is_biome) else 0.35)
-        put("criffp", cl, make_hd_4x(cl, 32, 32))
-    if "criffp2" in texs:
-        st_cp2 = stock_im("criffp2")
-        cl2 = tint_to_match(ir["cliff_dark"], st_cp2, strength=0.65 if (is_snow or is_biome) else 0.35)
-        put("criffp2", cl2, make_hd_4x(cl2, 32, 32))
-    if "criffp3" in texs:
-        st_cp3 = stock_im("criffp3")
-        cl3 = tint_to_match(ir["cliff_bw2"], st_cp3, strength=0.55)
-        put("criffp3", cl3, make_hd_4x(cl3, 32, 32))
-    if "wcliff" in texs:
-        st_wc = stock_im("wcliff")
-        wc = tint_to_match(ir["cliff_bw2"], st_wc, strength=0.8)
-        put("wcliff", wc, make_hd_4x(wc, 16, 16))
+    # 5. Cliffs (preserve snow-capped cliffs on snowy routes/Snowpoint!)
+    if not is_snow:
+        if "criff" in texs:
+            st_cr = stock_im("criff")
+            cr_top = tint_to_match(ir["dirt_bw2"], st_cr, strength=0.8)
+            put("criff", cr_top, cr_top)
+        if "criffp" in texs:
+            st_cp = stock_im("criffp")
+            cl = tint_to_match(ir["cliff_bw2"], st_cp, strength=0.65 if is_biome else 0.35)
+            put("criffp", cl, make_hd_4x(cl, 32, 32))
+        if "criffp2" in texs:
+            st_cp2 = stock_im("criffp2")
+            cl2 = tint_to_match(ir["cliff_dark"], st_cp2, strength=0.65 if is_biome else 0.35)
+            put("criffp2", cl2, make_hd_4x(cl2, 32, 32))
+        if "criffp3" in texs:
+            st_cp3 = stock_im("criffp3")
+            cl3 = tint_to_match(ir["cliff_bw2"], st_cp3, strength=0.55)
+            put("criffp3", cl3, make_hd_4x(cl3, 32, 32))
+        if "wcliff" in texs:
+            st_wc = stock_im("wcliff")
+            wc = tint_to_match(ir["cliff_bw2"], st_wc, strength=0.8)
+            put("wcliff", wc, make_hd_4x(wc, 16, 16))
 
     # 6. Water & waterfall
     if "sea" in texs:
@@ -620,13 +621,15 @@ def generate_upgraded_images(
                 wf32.paste(wf, (xx, yy))
         put("taki", wf32, make_hd_4x(wf32, 32, 32))
 
-    # 7. Trees (64x64 atlases, preserving exact UV quadrant layout & alpha)
-    for tname in ("tree01", "tree04_2", "tree2_01"):
-        if tname in texs:
-            src_t = ir[tname] if tname != "tree04_2" else ir["tree01"]
-            if is_snow or is_biome:
-                src_t = tint_to_match(src_t, stock_im(tname), strength=0.85)
-            put(tname, src_t, make_hd_4x(src_t, 64, 64))
+    # 7. Trees (64x64 atlases, preserving exact UV quadrant layout & alpha;
+    #    preserve white snow-capped pine trees on snowy routes/Snowpoint!)
+    if not is_snow:
+        for tname in ("tree01", "tree04_2", "tree2_01"):
+            if tname in texs:
+                src_t = ir[tname] if tname != "tree04_2" else ir["tree01"]
+                if is_biome:
+                    src_t = tint_to_match(src_t, stock_im(tname), strength=0.85)
+                put(tname, src_t, make_hd_4x(src_t, 64, 64))
     for tname in ("conttree_b", "conttree_t", "conttree2_b", "conttree2_t"):
         if tname in texs:
             st_t = stock_im(tname)
