@@ -405,15 +405,14 @@ def build_iridium_sources(entries: list[bytes]) -> dict[str, Image.Image]:
     grass_bw2 = load_iridium_tex(entries, 3, "grassBW2")
     grass_snow = load_iridium_tex(entries, 108, "grass01ax_s")
     lgreen_bw2 = load_iridium_tex(entries, 40, "out25_kusa01 - C")
-    enc1_bw2 = load_iridium_tex(entries, 39, "kusa_ec1bw2")
-    enc2_bw2 = load_iridium_tex(entries, 39, "kusa_ec2bw2")
+    enc1_bw2 = load_iridium_tex(entries, 39, "kusa_ec2bw2")
+    enc2_bw2 = load_iridium_tex(entries, 116, "nectgr")
     flower_w = load_iridium_tex(entries, 39, "d01_flower")
     flower_y = load_iridium_tex(entries, 25, "hana01.1")
     flower_r = load_iridium_tex(entries, 108, "flower1g_em")
     dirt_bw2 = load_iridium_tex(entries, 3, "gake_michi")
+    criff_top_bw2 = load_iridium_tex(entries, 25, "gake_futa")
     sand_bw2 = load_iridium_tex(entries, 3, "sand_tex001")
-    cliff_bw2 = load_iridium_tex(entries, 25, "gake01a")
-    cliff_dark = load_iridium_tex(entries, 40, "gake01a_darker")
     cobble_bw2 = load_iridium_tex(entries, 3, "c8_michi02b")
     water_bw2 = load_iridium_tex(entries, 25, "kawa01b")
     waterfall_bw2 = load_iridium_tex(entries, 25, "kawa01a")
@@ -448,9 +447,8 @@ def build_iridium_sources(entries: list[bytes]) -> dict[str, Image.Image]:
         "flower_y": flower_y,
         "flower_r": flower_r,
         "dirt_bw2": dirt_bw2,
+        "criff_top_bw2": criff_top_bw2,
         "sand_bw2": sand_bw2,
-        "cliff_bw2": cliff_bw2,
-        "cliff_dark": cliff_dark,
         "cobble_bw2": cobble_bw2,
         "water_bw2": water_bw2,
         "waterfall_bw2": waterfall_bw2,
@@ -582,28 +580,23 @@ def generate_upgraded_images(
         bl_hd = blend_transition(st.resize((128, 128), Image.NEAREST), cob, grass_hd)
         put("blueglayp", bl_1x, bl_hd)
 
-    # 5. Cliffs (preserve snow-capped cliffs on snowy routes/Snowpoint!)
+    # 5. Cliffs (preserve snow-capped cliffs on snowy routes/Snowpoint;
+    #    preserve Platinum's 4-quadrant cliff-face atlas UVs on criffp/criffp2/criffp3/wcliff
+    #    with crisp Gen 5 contrast polish so zero corner notches or tiling seams ever appear!)
     if not is_snow:
         if "criff" in texs:
             st_cr = stock_im("criff")
-            cr_top = tint_to_match(ir["dirt_bw2"], st_cr, strength=0.8)
-            put("criff", cr_top, cr_top)
-        if "criffp" in texs:
-            st_cp = stock_im("criffp")
-            cl = tint_to_match(ir["cliff_bw2"], st_cp, strength=0.65 if is_biome else 0.35)
-            put("criffp", cl, make_hd_4x(cl, 32, 32))
-        if "criffp2" in texs:
-            st_cp2 = stock_im("criffp2")
-            cl2 = tint_to_match(ir["cliff_dark"], st_cp2, strength=0.65 if is_biome else 0.35)
-            put("criffp2", cl2, make_hd_4x(cl2, 32, 32))
-        if "criffp3" in texs:
-            st_cp3 = stock_im("criffp3")
-            cl3 = tint_to_match(ir["cliff_bw2"], st_cp3, strength=0.55)
-            put("criffp3", cl3, make_hd_4x(cl3, 32, 32))
-        if "wcliff" in texs:
-            st_wc = stock_im("wcliff")
-            wc = tint_to_match(ir["cliff_bw2"], st_wc, strength=0.8)
-            put("wcliff", wc, make_hd_4x(wc, 16, 16))
+            cr_top = tint_to_match(ir["criff_top_bw2"], st_cr, strength=0.80)
+            put("criff", cr_top, make_hd_4x(cr_top, 16, 16))
+        for cname in ("criffp", "criffp2", "criffp3", "wcliff"):
+            if cname in texs:
+                st_c = stock_im(cname)
+                rgb = ImageEnhance.Color(ImageEnhance.Contrast(st_c.convert("RGB")).enhance(1.12)).enhance(1.08)
+                r, g, b = rgb.split()
+                _, _, _, a = st_c.convert("RGBA").split()
+                polished = Image.merge("RGBA", (r, g, b, a))
+                t_c = texs[cname]
+                put(cname, polished, make_hd_4x(polished, t_c["w"], t_c["h"]))
 
     # 6. Water & waterfall
     if "sea" in texs:
