@@ -74,24 +74,26 @@ def draw_exclamation_bubble(canvas: Image.Image, cx: int, bottom_y: int) -> None
                     px[tx, ty] = colors[ch]
 
 
-def composite_cast(frame: Image.Image, breaking_news: bool) -> Image.Image:
+def composite_cast(frame: Image.Image, mode: str) -> Image.Image:
+    """mode: 'interview' | 'breaking_exclam' | 'breaking_steady'"""
     out = frame.convert("RGBA")
     shadow_layer = Image.new("RGBA", out.size, (0, 0, 0, 0))
     sdr = ImageDraw.Draw(shadow_layer)
 
-    if not breaking_news:
+    if mode == "interview":
         cast = [
-            ("res/graphics/field_sprites/npc/cameraman.png",   12,  74, 108, False),
-            ("res/graphics/field_sprites/npc/reporter.png",    12,  98, 110, False),
-            ("res/graphics/field_sprites/npc/prof_rowan.png",   8, 126, 110, False),
+            ("res/graphics/field_sprites/npc/cameraman.png",    12,  74, 108, False),
+            ("res/graphics/field_sprites/npc/reporter.png",     12,  98, 110, False),
+            ("res/graphics/field_sprites/npc/prof_rowan.png",    8, 126, 110, False),
             ("res/graphics/field_sprites/player/dp_player_f.png", 8, 148, 110, False),
         ]
     else:
+        show_exclam = (mode == "breaking_exclam")
         cast = [
-            ("res/graphics/field_sprites/npc/cameraman.png",   12,  74, 108, False),
-            ("res/graphics/field_sprites/npc/reporter.png",     4,  98, 110, False),  # faces camera (South)!
-            ("res/graphics/field_sprites/npc/prof_rowan.png",   0, 126, 110, True),   # looks UP (North) + [!]
-            ("res/graphics/field_sprites/player/dp_player_f.png", 0, 148, 110, True), # looks UP (North) + [!]
+            ("res/graphics/field_sprites/npc/cameraman.png",    12,  74, 108, False),
+            ("res/graphics/field_sprites/npc/reporter.png",      8,  98, 110, False),  # faces West directly into the camera!
+            ("res/graphics/field_sprites/npc/prof_rowan.png",    0, 126, 110, show_exclam),
+            ("res/graphics/field_sprites/player/dp_player_f.png", 0, 148, 110, show_exclam),
         ]
 
     for _, _, x, y, _ in cast:
@@ -136,33 +138,38 @@ def build_tv_backdrops(src_png: Path, narc_path: Path, preview_path: Path) -> No
     base = im.crop((x0, 0, x0 + crop_w, crop_h)).resize((256, 192), Image.Resampling.LANCZOS)
     base = ImageEnhance.Contrast(base).enhance(1.08)
 
-    frame_interview = composite_cast(base, breaking_news=False)
-    frame_breaking = composite_cast(base, breaking_news=True)
+    frame_interview = composite_cast(base, "interview")
+    frame_breaking_exclam = composite_cast(base, "breaking_exclam")
+    frame_breaking_steady = composite_cast(base, "breaking_steady")
 
-    # Jointly quantize both 256x192 frames onto ONE shared 224-color palette!
-    stacked = Image.new("RGB", (256, 384))
+    # Jointly quantize all three 256x192 frames onto ONE shared 224-color palette!
+    stacked = Image.new("RGB", (256, 576))
     stacked.paste(frame_interview, (0, 0))
-    stacked.paste(frame_breaking, (0, 192))
+    stacked.paste(frame_breaking_exclam, (0, 192))
+    stacked.paste(frame_breaking_steady, (0, 384))
     q_stack = stacked.quantize(colors=224, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.FLOYDSTEINBERG)
     raw_pal = q_stack.getpalette()[: 224 * 3]
     all_px = list(q_stack.get_flattened_data())
     px_interview = all_px[: 256 * 192]
-    px_breaking = all_px[256 * 192 :]
+    px_breaking_exclam = all_px[256 * 192 : 256 * 384]
+    px_breaking_steady = all_px[256 * 384 :]
 
-    # Save side-by-side preview of both frames
-    prev = Image.new("RGB", (512, 192))
+    # Save side-by-side preview of all three frames
+    prev = Image.new("RGB", (768, 192))
     q_rgb = q_stack.convert("RGB")
     prev.paste(q_rgb.crop((0, 0, 256, 192)), (0, 0))
     prev.paste(q_rgb.crop((0, 192, 256, 384)), (256, 0))
+    prev.paste(q_rgb.crop((0, 384, 256, 576)), (512, 0))
     prev.save(preview_path)
 
     orig_bytes = narc_path.read_bytes()
     narc = bfm.Narc(orig_bytes)
-    files = list(narc.files)
+    files = list(narc.files)[:10]  # idempotent on re-runs!
 
-    # Member 8 = Interview frame, Member 0 = Breaking News reaction frame!
+    # Member 8 = Interview, Member 0 = Breaking News + [!], Member 10 = Breaking News steady (no [!])
     files[8] = pack_rgcn_8bpp(files[8], px_interview)
-    files[0] = pack_rgcn_8bpp(files[0], px_breaking)
+    files[0] = pack_rgcn_8bpp(files[0], px_breaking_exclam)
+    files.append(pack_rgcn_8bpp(files[0], px_breaking_steady))
 
     # Member 9 = Shared 256-color palette (slots 32..255)
     d9 = bytearray(files[9])
@@ -197,9 +204,9 @@ def build_tv_backdrops(src_png: Path, narc_path: Path, preview_path: Path) -> No
     out_bytes = hdr + fatb + orig_fntb + fimg
 
     chk = bfm.Narc(out_bytes)
-    assert len(chk.files) == len(files) and len(chk.files[0]) == 49216 and len(chk.files[8]) == 49216
+    assert len(chk.files) == 11 and len(chk.files[0]) == 49216 and len(chk.files[8]) == 49216 and len(chk.files[10]) == 49216
     narc_path.write_bytes(out_bytes)
-    print(f"Updated {narc_path} ({len(out_bytes)} B) with Interview [8] + Breaking News Reaction [0]!")
+    print(f"Updated {narc_path} ({len(out_bytes)} B) with Interview [8] + Breaking [!] [0] + Breaking Steady [10]!")
 
 
 def main() -> int:

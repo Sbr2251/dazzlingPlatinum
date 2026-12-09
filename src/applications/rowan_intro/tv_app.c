@@ -63,6 +63,7 @@ typedef struct {
     int crtOverlayPosition;
     int delayUpdateCounter;
     int broadcastStage;
+    int exclamTimer;
     u8 textPrinterID;
 } RowanIntroTv;
 
@@ -252,6 +253,20 @@ BOOL RowanIntroTv_Main(ApplicationManager *appMan, int *state)
     }
     case RIT_APP_STATE_BROADCAST_WAIT_PRINTER:
         RowanIntroTv_ShiftCrtOverlay(tv);
+        if (tv->exclamTimer > 0) {
+            tv->exclamTimer--;
+            if (tv->exclamTimer == 0) {
+                Graphics_LoadTilesToBgLayer(
+                    NARC_INDEX_DEMO__INTRO__INTRO_TV,
+                    10,
+                    tv->bgConfig,
+                    BG_LAYER_MAIN_3,
+                    0,
+                    0,
+                    FALSE,
+                    tv->heapID);
+            }
+        }
 
         if (!Text_IsPrinterActive(tv->textPrinterID)) {
             if (tv->activeString != NULL) {
@@ -286,8 +301,8 @@ BOOL RowanIntroTv_Main(ApplicationManager *appMan, int *state)
         if (tv->delayUpdateCounter > 0) {
             tv->delayUpdateCounter--;
         } else {
-            // Swap Lake Verity TV backdrop to Breaking News reaction frame (member 0):
-            // Reporter faces the camera while Rowan & Ruth look up with [!] bubbles!
+            // Swap Lake Verity TV backdrop to Breaking News [!] frame (member 0):
+            // Reporter faces the camera while Rowan & Ruth look up with [!] bubbles for ~1s!
             Graphics_LoadTilesToBgLayer(
                 NARC_INDEX_DEMO__INTRO__INTRO_TV,
                 0,
@@ -297,6 +312,7 @@ BOOL RowanIntroTv_Main(ApplicationManager *appMan, int *state)
                 0,
                 FALSE,
                 tv->heapID);
+            tv->exclamTimer = 35;
             GX_SetMasterBrightness(0);
             tv->broadcastStage = 2;
             *state = RIT_APP_STATE_BROADCAST_PRINT_STAGE;
@@ -304,6 +320,20 @@ BOOL RowanIntroTv_Main(ApplicationManager *appMan, int *state)
         break;
     case RIT_APP_STATE_BROADCAST_WAIT_FINAL_INPUT:
         RowanIntroTv_ShiftCrtOverlay(tv);
+        if (tv->exclamTimer > 0) {
+            tv->exclamTimer--;
+            if (tv->exclamTimer == 0) {
+                Graphics_LoadTilesToBgLayer(
+                    NARC_INDEX_DEMO__INTRO__INTRO_TV,
+                    10,
+                    tv->bgConfig,
+                    BG_LAYER_MAIN_3,
+                    0,
+                    0,
+                    FALSE,
+                    tv->heapID);
+            }
+        }
 
         if (JOY_NEW(PAD_BUTTON_A) == PAD_BUTTON_A || JOY_NEW(PAD_BUTTON_B) == PAD_BUTTON_B) {
             Window_Remove(&tv->window);
