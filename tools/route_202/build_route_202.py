@@ -137,7 +137,7 @@ def make_r202_materials() -> list[dict]:
         lit("r202_suntree", [32, 64], cull="none", c0=True),
         lit("r202_brook",   [32, 32], cull="back", c0=False),
         lit("r202_bank",    [32, 32], cull="none", c0=False),
-        lit("r202_cobble",  [32, 32], cull="back", c0=False),
+        lit("r202_cobble",  [32, 32], cull="none", c0=False),
         lit("r202_bridge",  [32, 32], cull="none", c0=False),
         lit("r202_timber",  [32, 32], cull="back", c0=False),
         lit("r202_bench",   [32, 32], cull="back", c0=False),
@@ -391,6 +391,9 @@ def add_sunken_brook(mb: MeshBuilder) -> None:
 
     # Stone bank cap (9..13, 10) overlooking the side-pool
     add_ground_tile(mb, "r202_cobble", OX + 9.0, OZ + 10.0, OX + 13.0, OZ + 11.0, 0.02, uv_scale=0.5)
+    # Seal north approach & east bank strip (x=13..21, z=9..10) cleanly right up to the brook edge!
+    add_ground_tile(mb, "r202_cobble", OX + 13.0, OZ + 9.0, OX + 17.0, OZ + 10.0, 0.00, uv_scale=0.5)
+    add_ground_tile(mb, "ngrass_lm32", OX + 17.0, OZ + 9.0, OX + 21.0, OZ + 10.0, 0.00, uv_scale=0.5)
 
 
 def add_footbridge(mb: MeshBuilder) -> None:

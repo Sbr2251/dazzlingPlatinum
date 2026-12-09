@@ -80,9 +80,9 @@ static void RowanIntroTv_ShiftCrtOverlay(RowanIntroTv *tv);
 static const WindowTemplate sBroadcastWindowTemplate = {
     .bgLayer = BG_LAYER_MAIN_2,
     .tilemapLeft = 2,
-    .tilemapTop = 16,
+    .tilemapTop = 6,
     .width = 28,
-    .height = 4,
+    .height = 12,
     .palette = 1,
     .baseTile = 1,
 };
@@ -134,7 +134,7 @@ BOOL RowanIntroTv_Main(ApplicationManager *appMan, int *state)
         SetVBlankCallback(RowanIntroTv_VBlankCallback, (void *)tv);
         GXLayers_TurnBothDispOn();
 
-        if (tv->saveData == NULL) {
+        {
             u16 *paletteAddress = (u16 *)GetHardwareMainBgPaletteAddress();
 
             BlendPalettes(paletteAddress, paletteAddress, 0xFFFC, 7, 0);
@@ -177,7 +177,7 @@ BOOL RowanIntroTv_Main(ApplicationManager *appMan, int *state)
         if (IsScreenFadeDone() == TRUE) {
             if (tv->saveData != NULL) {
                 Window_AddFromTemplate(tv->bgConfig, &tv->window, &sBroadcastWindowTemplate);
-                Window_FillRectWithColor(&tv->window, 15, 0, 0, 28 * 8, 4 * 8);
+                Window_FillRectWithColor(&tv->window, 0, 0, 0, 28 * 8, 12 * 8);
                 Window_CopyToVRAM(&tv->window);
                 Bg_ToggleLayer(BG_LAYER_MAIN_2, TRUE);
                 RenderControlFlags_SetCanABSpeedUpPrint(TRUE);
@@ -219,7 +219,7 @@ BOOL RowanIntroTv_Main(ApplicationManager *appMan, int *state)
             msgID = TwinleafTownPlayerHouse2F_Text_BreakingNews;
         }
 
-        Window_FillRectWithColor(&tv->window, 15, 0, 0, 28 * 8, 4 * 8);
+        Window_FillRectWithColor(&tv->window, 0, 0, 0, 28 * 8, 12 * 8);
         Window_CopyToVRAM(&tv->window);
 
         if (tv->activeString != NULL) {
@@ -243,9 +243,9 @@ BOOL RowanIntroTv_Main(ApplicationManager *appMan, int *state)
             FONT_MESSAGE,
             tv->activeString,
             4,
-            0,
+            8,
             renderDelay,
-            TEXT_COLOR(1, 2, 15),
+            TEXT_COLOR(15, 2, 0),
             NULL);
         *state = RIT_APP_STATE_BROADCAST_WAIT_PRINTER;
         break;
@@ -265,7 +265,7 @@ BOOL RowanIntroTv_Main(ApplicationManager *appMan, int *state)
             } else if (tv->broadcastStage == 1) {
                 Sound_StopBGM(SEQ_TV_HOUSOU_sseq, 0);
                 Sound_PlayEffect(SEQ_SE_DP_TV_NOISE_sseq);
-                Window_FillRectWithColor(&tv->window, 15, 0, 0, 28 * 8, 4 * 8);
+                Window_FillRectWithColor(&tv->window, 0, 0, 0, 28 * 8, 12 * 8);
                 Window_CopyToVRAM(&tv->window);
                 tv->delayUpdateCounter = 35;
                 *state = RIT_APP_STATE_BROADCAST_STATIC_GLITCH;
