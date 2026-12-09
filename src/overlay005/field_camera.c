@@ -192,29 +192,30 @@ void FieldCamera_Create(const VecFx32 *_target, FieldSystem *fieldSystem, enum C
         nearPlaneDist = FX32_ONE * 100;
         farPlaneDist = FX32_ONE * 1700;
     } else if (SIM_Config_prj_Gen5FieldCamera()) {
-        // Unified Gen 5 Depth Camera: lower pitch + wider vertical half-FOV +
-        // closer distance preserves on-screen character scale while revealing
-        // full building facades, vertical trees, and distant horizons.
+        // Unified Gen 5 Depth Camera (Option C): tuned against Pokemon Iridium's
+        // outdoor default (-51.25 deg, ~98u vertical half-span) with -50.0 deg
+        // global pitch so narrow behind-tree corridors stay readable everywhere,
+        // while verified open town plazas use shallower FieldCameraZones.
         switch (configID) {
         case CAMERA_TYPE_DEFAULT:
         case CAMERA_TYPE_SLIGHTLY_ZOOMED_OUT:
-            cameraAngle.x = (u16)(-F32_DEG_TO_IDX(46.5));
-            distance = FX32_CONST(425.0);
-            verticalFov = (u16)F32_DEG_TO_IDX(13.0);
-            nearPlaneDist = FX32_ONE * 40;
-            farPlaneDist = FX32_ONE * 1650;
+            cameraAngle.x = (u16)(-F32_DEG_TO_IDX(50.0));
+            distance = FX32_CONST(415.0);
+            verticalFov = (u16)F32_DEG_TO_IDX(13.3);
+            nearPlaneDist = FX32_ONE * 35;
+            farPlaneDist = FX32_ONE * 1700;
             break;
         case CAMERA_TYPE_ZOOMED_IN:
-            cameraAngle.x = (u16)(-F32_DEG_TO_IDX(44.0));
-            distance = FX32_CONST(355.0);
-            verticalFov = (u16)F32_DEG_TO_IDX(14.5);
+            cameraAngle.x = (u16)(-F32_DEG_TO_IDX(48.0));
+            distance = FX32_CONST(385.0);
+            verticalFov = (u16)F32_DEG_TO_IDX(13.5);
             nearPlaneDist = FX32_ONE * 35;
             farPlaneDist = FX32_ONE * 1500;
             break;
         case CAMERA_TYPE_LAKE_ACUITY:
-            cameraAngle.x = (u16)(-F32_DEG_TO_IDX(44.0));
-            distance = FX32_CONST(420.0);
-            verticalFov = (u16)F32_DEG_TO_IDX(13.5);
+            cameraAngle.x = (u16)(-F32_DEG_TO_IDX(48.0));
+            distance = FX32_CONST(440.0);
+            verticalFov = (u16)F32_DEG_TO_IDX(13.0);
             nearPlaneDist = FX32_ONE * 40;
             farPlaneDist = FX32_ONE * 1650;
             break;
@@ -253,8 +254,15 @@ void FieldCamera_Create(const VecFx32 *_target, FieldSystem *fieldSystem, enum C
     FieldCinematics_Reset();
 }
 
+#ifdef SDK_PORT
+#include <simulator/sim_lights.h>
+#endif
+
 void FieldCamera_Delete(FieldSystem *fieldSystem)
 {
+#ifdef SDK_PORT
+    SIM_Lights_ClearPlayerOccl();
+#endif
     Camera_ClearActive();
     Camera_DeleteHistory(fieldSystem->camera);
     Camera_Delete(fieldSystem->camera);
