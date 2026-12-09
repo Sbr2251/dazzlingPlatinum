@@ -161,6 +161,11 @@ SPECIES = [
     ("diancie", 719, "mesprit"),
     ("hoopa", 720, "darkrai"),
     ("volcanion", 721, "heatran"),
+    ("blitzle", 522, "ponyta"), ("zebstrika", 523, "rapidash"), ("bouffalant", 626, "tauros"),
+    ("rufflet", 627, "starly"), ("braviary", 628, "staraptor"),
+    ("vullaby", 629, "murkrow"), ("mandibuzz", 630, "honchkrow"),
+    ("mudbray", 749, "ponyta"), ("mudsdale", 750, "rapidash"),
+    ("bramblin", 946, "duskull"), ("brambleghast", 947, "dusknoir"),
 ]
 
 # Gen 5 moves the engine lacks. Value: the Gen 4 move that replaces it, or None (dropped).
@@ -260,6 +265,20 @@ MOVE_SUBS = {
     "MOVE_VENOM_DRENCH": (None, "no poisoned-foe stat drop move in Gen 4"),
     "MOVE_VOLT_SWITCH": ("MOVE_THUNDERBOLT", "Electric special attack (70 -> 95)"),
     "MOVE_WATER_SHURIKEN": ("MOVE_AQUA_JET", "priority Water attack"),
+    "MOVE_WILD_CHARGE": ("MOVE_VOLT_TACKLE", "Electric physical recoil charge"),
+    "MOVE_ION_DELUGE": ("MOVE_CHARGE", "Electric utility boost"),
+    "MOVE_HEAD_CHARGE": ("MOVE_DOUBLE_EDGE", "Normal physical recoil charge"),
+    "MOVE_HIGH_HORSEPOWER": ("MOVE_EARTHQUAKE", "high-power Ground stomp"),
+    "MOVE_INFESTATION": ("MOVE_WRAP", "trapping attack"),
+    "MOVE_STOMPING_TANTRUM": ("MOVE_EARTH_POWER", "Ground attack"),
+    "MOVE_BODY_PRESS": ("MOVE_SUPERPOWER", "Fighting physical strike"),
+    "MOVE_STRENGTH_SAP": ("MOVE_SYNTHESIS", "Grass healing move"),
+    "MOVE_DUAL_WINGBEAT": ("MOVE_WING_ATTACK", "Flying wing strike"),
+    "MOVE_POLTERGEIST": ("MOVE_SHADOW_CLAW", "Ghost physical attack"),
+    "MOVE_TRAILBLAZE": ("MOVE_RAZOR_LEAF", "Grass physical strike"),
+    "MOVE_POUNCE": ("MOVE_BUG_BITE", "Bug physical strike"),
+    "MOVE_LEAFAGE": ("MOVE_ABSORB", "early Grass attack"),
+    "MOVE_BRUTAL_SWING": ("MOVE_NIGHT_SLASH", "Dark physical strike"),
 }
 # Level-up only: these replace MOVE_SUBS for moves learnt by level (the egg-move rule stays).
 LEVEL_MOVE_SUBS = {
@@ -310,6 +329,11 @@ ABILITY_SUBS = {
     "ABILITY_SWEET_VEIL": ("ABILITY_INSOMNIA", "prevents sleep"),
     "ABILITY_TOUGH_CLAWS": ("ABILITY_TECHNICIAN", "boosts direct physical strikes"),
     "ABILITY_UNNERVE": ("ABILITY_INTIMIDATE", "unsettling presence against foes"),
+    "ABILITY_DEFIANT": ("ABILITY_GUTS", "boosts Attack when hindered"),
+    "ABILITY_OVERCOAT": ("ABILITY_SAND_VEIL", "weather protection"),
+    "ABILITY_WEAK_ARMOR": ("ABILITY_TANGLED_FEET", "trades defense for evasion/speed"),
+    "ABILITY_STAMINA": ("ABILITY_BATTLE_ARMOR", "toughened defensive hide"),
+    "ABILITY_WIND_RIDER": ("ABILITY_LEVITATE", "rides the prairie wind"),
 }
 
 # Item evolutions keep the item when the engine has it; otherwise they get this level.
@@ -355,7 +379,7 @@ GENDER = {-1: "GENDER_RATIO_NO_GENDER", 0: "GENDER_RATIO_MALE_ONLY", 1: "GENDER_
 STATS = {"hp": "hp", "attack": "attack", "defense": "defense", "speed": "speed",
          "special-attack": "special_attack", "special-defense": "special_defense"}
 LANGS = {"en": "en", "fr": "fr", "de": "de", "it": "it", "es": "es", "jp": "ja-hrkt"}
-DEX_VERSIONS = ["black", "white", "black-2", "white-2", "x", "y", "omega-ruby", "alpha-sapphire"]
+DEX_VERSIONS = ["black", "white", "black-2", "white-2", "x", "y", "omega-ruby", "alpha-sapphire", "sun", "moon", "ultra-sun", "ultra-moon", "sword", "shield", "scarlet", "violet"]
 JP_LINE_PX = 168  # vanilla Japanese entries run up to about 14 full-width characters
 DEX_LINE_PX = 192  # pixel width of the widest vanilla Pokedex entry line (message font)
 # Entries no source version fits into 3 lines of the Pokedex box (lightly shortened B/W text).
@@ -415,6 +439,14 @@ DEX_TEXT_OVERRIDES = {
     ("bergmite", "en"): "It blocks attacks with the ice shielding its body and uses cold air to repair any cracks.",
     ("noivern", "en"): "It flies on moonless nights to hunt careless prey. Nothing can beat it in the dark.",
     ("yveltal", "en"): "When its wings and tail feathers spread wide and glow red, it absorbs nearby life force.",
+    ("blitzle", "en"): "Its mane shines when it discharges electricity. They flash their manes to signal one another.",
+    ("rufflet", "en"): "It crushes berries with its talons and bravely stands up to any foe, no matter how strong.",
+    ("vullaby", "en"): "Its wings are too tiny to let it fly. It guards its rear with bones found in the canyon.",
+    ("mandibuzz", "en"): "It circles in the sky watching for weak prey, then carries it back to its nest of bones.",
+    ("mudbray", "en"): "The mud stuck to MUDBRAY's hooves enhances its grip and its powerful running gait.",
+    ("mudsdale", "en"): "It spits mud that hardens like stone around its hooves, letting it haul heavy wagons.",
+    ("bramblin", "en"): "A drifting soul tangled in dry grass. It rolls wherever the prairie wind blows it.",
+    ("brambleghast", "en"): "It opens the branches of its head to engulf prey, then drains their energy in the wind.",
 }
 GEN = {"generation-%s" % r: i for i, r in enumerate(["i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix"], 1)}
 
@@ -562,6 +594,8 @@ def wrap(text, width=DEX_LINE_PX, sep=" "):
 
 def clean(text):
     return (text.replace("\u2019", "'").replace("\u2018", "'").replace("\u00ad", "").replace("\f", " ")
+            .replace("\u00ab", "'").replace("\u00bb", "'").replace("\u201c", "'").replace("\u201d", "'").replace("\"", "'")
+            .replace("\u2014", "-").replace("\u2013", "-").replace("\u2026", "...").replace("\u0153", "oe").replace("\u0152", "OE")
             .replace("\n", " ").replace("\u00a0", " ").replace("POKéMON", "Pokémon").replace("  ", " ").strip())
 
 
@@ -607,7 +641,9 @@ def dex_text(species_json, lang, name_upper):
                 return as_lines(lines)
             if best is None or len(lines) < len(best):
                 best = lines
-    if lang == "en" or best is None:
+    if best is None:
+        return as_lines(wrap(DEX_TEXT_OVERRIDES[(species_json["name"], "en")])) if (species_json["name"], "en") in DEX_TEXT_OVERRIDES else [""]
+    if lang == "en":
         raise SystemExit(f"{species_json['name']} ({lang}): no Pokedex entry fits 3 lines; add a DEX_TEXT_OVERRIDES entry")
     return as_lines(best)
 
@@ -834,7 +870,7 @@ def build(name, natdex, analog, table, species_names):
     if hidden and ability_const(hidden) not in abilities:
         REPORT_DATA["dropped_hidden_abilities"][name] = ability_const(hidden)
 
-    by_level, tms, tutors, egg = learnsets(name, poke, target_vg="x-y" if is_gen6 else "black-2-white-2")
+    by_level, tms, tutors, egg = learnsets(name, poke, target_vg=("scarlet-violet" if natdex >= 906 else ("sun-moon" if natdex >= 722 else ("x-y" if is_gen6 else "black-2-white-2"))))
 
     evolutions = []
     chain = fetch(spec["evolution_chain"]["url"], os.path.join(CACHE, "pokeapi", f"chain_{spec['evolution_chain']['url'].rstrip('/').split('/')[-1]}.json"))
@@ -858,7 +894,7 @@ def build(name, natdex, analog, table, species_names):
         if trig == "level-up" and d["min_happiness"]:
             evolutions.append(["EVO_LEVEL_HAPPINESS", target])
         elif trig == "level-up":
-            evolutions.append(["EVO_LEVEL", d["min_level"], target])
+            evolutions.append(["EVO_LEVEL", d["min_level"] or 32, target])
         elif trig == "trade":
             evolutions.append(["EVO_LEVEL", TRADE_EVO_LEVEL[name], target])
             REPORT_DATA["evolutions"][name] = f"trade -> level {TRADE_EVO_LEVEL[name]} ({nxt['species']['name']})"

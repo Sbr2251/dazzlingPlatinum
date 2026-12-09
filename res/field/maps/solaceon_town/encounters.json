@@ -2,52 +2,52 @@
     "land_rate": 25,
     "land_encounters": [
         {
-            "level": 26,
-            "species": "SPECIES_YAMASK"
-        },
-        {
-            "level": 26,
-            "species": "SPECIES_DUSKULL"
-        },
-        {
-            "level": 27,
-            "species": "SPECIES_YAMASK"
+            "level": 25,
+            "species": "SPECIES_PONYTA"
         },
         {
             "level": 25,
-            "species": "SPECIES_DUSKULL"
-        },
-        {
-            "level": 25,
-            "species": "SPECIES_YAMASK"
-        },
-        {
-            "level": 27,
-            "species": "SPECIES_DUSKULL"
-        },
-        {
-            "level": 28,
-            "species": "SPECIES_YAMASK"
-        },
-        {
-            "level": 28,
-            "species": "SPECIES_DUSKULL"
+            "species": "SPECIES_MUDBRAY"
         },
         {
             "level": 26,
-            "species": "SPECIES_YAMASK"
+            "species": "SPECIES_BLITZLE"
+        },
+        {
+            "level": 26,
+            "species": "SPECIES_BRAMBLIN"
+        },
+        {
+            "level": 26,
+            "species": "SPECIES_PONYTA"
+        },
+        {
+            "level": 26,
+            "species": "SPECIES_MUDBRAY"
         },
         {
             "level": 27,
-            "species": "SPECIES_DUSKULL"
+            "species": "SPECIES_BLITZLE"
+        },
+        {
+            "level": 27,
+            "species": "SPECIES_BRAMBLIN"
+        },
+        {
+            "level": 27,
+            "species": "SPECIES_BOUFFALANT"
+        },
+        {
+            "level": 27,
+            "species": "SPECIES_RUFFLET"
         },
         {
             "level": 28,
-            "species": "SPECIES_YAMASK"
+            "species": "SPECIES_VULLABY"
         },
         {
             "level": 28,
-            "species": "SPECIES_DUSKULL"
+            "species": "SPECIES_BOUFFALANT"
         }
     ],
     "swarms": [
@@ -55,12 +55,12 @@
         "SPECIES_YAMASK"
     ],
     "day": [
-        "SPECIES_YAMASK",
-        "SPECIES_YAMASK"
+        "SPECIES_RUFFLET",
+        "SPECIES_PONYTA"
     ],
     "night": [
-        "SPECIES_DUSKULL",
-        "SPECIES_DUSKULL"
+        "SPECIES_BRAMBLIN",
+        "SPECIES_VULLABY"
     ],
     "radar": [
         "SPECIES_YAMASK",

@@ -1,0 +1,245 @@
+{
+    "base_stats": {
+        "hp": 70,
+        "attack": 83,
+        "defense": 50,
+        "speed": 60,
+        "special_attack": 37,
+        "special_defense": 50
+    },
+    "types": [
+        "TYPE_NORMAL",
+        "TYPE_FLYING"
+    ],
+    "catch_rate": 190,
+    "base_exp_reward": 70,
+    "ev_yields": {
+        "hp": 0,
+        "attack": 1,
+        "defense": 0,
+        "speed": 0,
+        "special_attack": 0,
+        "special_defense": 0
+    },
+    "held_items": {
+        "common": "ITEM_NONE",
+        "rare": "ITEM_NONE"
+    },
+    "gender_ratio": "GENDER_RATIO_MALE_ONLY",
+    "hatch_cycles": 20,
+    "base_friendship": 70,
+    "exp_rate": "EXP_RATE_SLOW",
+    "egg_groups": [
+        "EGG_GROUP_FLYING",
+        "EGG_GROUP_FLYING"
+    ],
+    "abilities": [
+        "ABILITY_KEEN_EYE",
+        "ABILITY_IRON_FIST"
+    ],
+    "safari_flee_rate": 90,
+    "body_color": "MON_COLOR_WHITE",
+    "flip_sprite": false,
+    "icon_palette": 2,
+    "learnset": {
+        "by_level": [
+            [
+                1,
+                "MOVE_LEER"
+            ],
+            [
+                1,
+                "MOVE_PECK"
+            ],
+            [
+                5,
+                "MOVE_FURY_ATTACK"
+            ],
+            [
+                10,
+                "MOVE_WING_ATTACK"
+            ],
+            [
+                14,
+                "MOVE_SHARPEN"
+            ],
+            [
+                19,
+                "MOVE_SCARY_FACE"
+            ],
+            [
+                23,
+                "MOVE_AERIAL_ACE"
+            ],
+            [
+                28,
+                "MOVE_SLASH"
+            ],
+            [
+                32,
+                "MOVE_DEFOG"
+            ],
+            [
+                37,
+                "MOVE_TAILWIND"
+            ],
+            [
+                41,
+                "MOVE_AIR_SLASH"
+            ],
+            [
+                46,
+                "MOVE_CRUSH_CLAW"
+            ],
+            [
+                50,
+                "MOVE_FLY"
+            ],
+            [
+                55,
+                "MOVE_WHIRLWIND"
+            ],
+            [
+                59,
+                "MOVE_BRAVE_BIRD"
+            ],
+            [
+                64,
+                "MOVE_THRASH"
+            ]
+        ],
+        "by_tm": [
+            "TM06",
+            "TM08",
+            "TM10",
+            "TM11",
+            "TM17",
+            "TM18",
+            "TM21",
+            "TM27",
+            "TM32",
+            "TM39",
+            "TM40",
+            "TM42",
+            "TM43",
+            "TM44",
+            "TM45",
+            "TM47",
+            "TM51",
+            "TM58",
+            "TM65",
+            "TM78",
+            "TM80",
+            "TM82",
+            "TM83",
+            "TM87",
+            "TM88",
+            "TM89",
+            "TM90",
+            "HM01",
+            "HM02",
+            "HM04",
+            "HM05",
+            "HM06"
+        ],
+        "by_tutor": [
+            "MOVE_SUPERPOWER",
+            "MOVE_OMINOUS_WIND",
+            "MOVE_SNORE",
+            "MOVE_AIR_CUTTER",
+            "MOVE_HELPING_HAND",
+            "MOVE_ZEN_HEADBUTT",
+            "MOVE_HEAT_WAVE",
+            "MOVE_SWIFT"
+        ],
+        "egg_moves": []
+    },
+    "evolutions": [
+        [
+            "EVO_LEVEL",
+            54,
+            "SPECIES_BRAVIARY"
+        ]
+    ],
+    "offspring": "SPECIES_RUFFLET",
+    "footprint": {
+        "has": true,
+        "size": "FOOTPRINT_MEDIUM",
+        "type": "FOOTPRINT_TYPE_CUTE"
+    },
+    "pokedex_data": {
+        "height_meters": 0.5,
+        "weight_kilograms": 10.5,
+        "body_shape": "SHAPE_WINGED",
+        "trainer_scale_f": 272,
+        "pokemon_scale_f": 361,
+        "trainer_scale_m": 256,
+        "pokemon_scale_m": 361,
+        "trainer_pos_f": 8,
+        "pokemon_pos_f": 24,
+        "trainer_pos_m": 9,
+        "pokemon_pos_m": 24,
+        "en": {
+            "name": "RUFFLET",
+            "category": "Eaglet Pokémon",
+            "entry_text": [
+                "It crushes berries with its talons\n",
+                "and bravely stands up to any foe,\n",
+                "no matter how strong."
+            ]
+        },
+        "fr": {
+            "name": "FURAIGLON",
+            "category": "Pokémon Aiglon",
+            "entry_text": [
+                "Il casse les Baies avec ses serres.\n",
+                "Il combat courageusement, quelle\n",
+                "que soit la force de l'adversaire."
+            ]
+        },
+        "de": {
+            "name": "GERONIMATZ",
+            "category": "Adlerküken-Pokémon",
+            "entry_text": [
+                "Es zettelt willkürlich Kämpfe an und\n",
+                "gewinnt mit jeder Niederlage und\n",
+                "Blessur an Stärke."
+            ]
+        },
+        "it": {
+            "name": "RUFFLET",
+            "category": "Pokémon Aquilotto",
+            "entry_text": [
+                "Sfida indiscriminatamente avversari\n",
+                "anche più forti di lui. Si\n",
+                "irrobustisce a forza di lottare."
+            ]
+        },
+        "es": {
+            "name": "RUFFLET",
+            "category": "Pokémon Aguilucho",
+            "entry_text": [
+                "Desafía indiscriminadamente a\n",
+                "rivales poderosos. Librar\n",
+                "numerosas batallas lo hace fuerte."
+            ]
+        },
+        "jp": {
+            "name": "ワシボン",
+            "category": "ヒナわしポケモン",
+            "entry_text": [
+                "きゃくりょくで　きのみを\n",
+                "くだく。どんなに　つよい\n",
+                "あいてでもゆうかんに　たちむかう\n",
+                "しゅうせい。"
+            ]
+        }
+    },
+    "catching_show": {
+        "pal_park_land_area": "PAL_PARK_AREA_LAND_SOUTH_WEST",
+        "pal_park_water_area": "PAL_PARK_AREA_WATER_NONE",
+        "catching_points": 30,
+        "rarity": 50,
+        "unused": 4357
+    }
+}

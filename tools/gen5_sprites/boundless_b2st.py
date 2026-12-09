@@ -111,6 +111,10 @@ GEN6_SPECIES = [
     ("diancie",    719, "Diancie",    "cresselia"),
     ("hoopa",      720, "Hoopa",      "darkrai"),
     ("volcanion",  721, "Volcanion",  "heatran"),
+    ("mudbray",      749, "Mudbray",    "ponyta"),
+    ("mudsdale",     750, "Mudsdale",   "rapidash"),
+    ("bramblin",     946, "Bramblin",   "duskull"),
+    ("brambleghast", 947, "Bramblghst", "dusknoir"),
 ]
 
 # Visually verified Mega Evolution bundles in Boundless Black 2 (a/0/0/4 added bundle index + a/0/1/6 personal id)

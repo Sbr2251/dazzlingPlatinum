@@ -17,7 +17,7 @@
 // draws from must not opt in.
 
 #define MON_STREAM_CANVAS_WIDTH  128 // the stream frame, in pixels
-#define MON_STREAM_CANVAS_HEIGHT 96
+#define MON_STREAM_CANVAS_HEIGHT 128
 #define MON_STREAM_CLASSIC_LEFT  24 // where the classic 80x80 frame sits in it
 #define MON_STREAM_CLASSIC_TOP   8
 #define MON_STREAM_ANCHOR_U      64 // the canvas column on the classic frame's centre line

@@ -1,0 +1,222 @@
+{
+    "base_stats": {
+        "hp": 55,
+        "attack": 115,
+        "defense": 70,
+        "speed": 90,
+        "special_attack": 80,
+        "special_defense": 70
+    },
+    "types": [
+        "TYPE_GRASS",
+        "TYPE_GHOST"
+    ],
+    "catch_rate": 45,
+    "base_exp_reward": 168,
+    "ev_yields": {
+        "hp": 0,
+        "attack": 2,
+        "defense": 0,
+        "speed": 0,
+        "special_attack": 0,
+        "special_defense": 0
+    },
+    "held_items": {
+        "common": "ITEM_NONE",
+        "rare": "ITEM_NONE"
+    },
+    "gender_ratio": "GENDER_RATIO_FEMALE_50",
+    "hatch_cycles": 20,
+    "base_friendship": 50,
+    "exp_rate": "EXP_RATE_MEDIUM_FAST",
+    "egg_groups": [
+        "EGG_GROUP_GRASS",
+        "EGG_GROUP_GRASS"
+    ],
+    "abilities": [
+        "ABILITY_LEVITATE",
+        "ABILITY_NONE"
+    ],
+    "safari_flee_rate": 0,
+    "body_color": "MON_COLOR_BROWN",
+    "flip_sprite": false,
+    "icon_palette": 2,
+    "learnset": {
+        "by_level": [
+            [
+                1,
+                "MOVE_DEFENSE_CURL"
+            ],
+            [
+                1,
+                "MOVE_ROLLOUT"
+            ],
+            [
+                1,
+                "MOVE_ASTONISH"
+            ],
+            [
+                5,
+                "MOVE_ABSORB"
+            ],
+            [
+                9,
+                "MOVE_RAPID_SPIN"
+            ],
+            [
+                13,
+                "MOVE_BULLET_SEED"
+            ],
+            [
+                17,
+                "MOVE_WRAP"
+            ],
+            [
+                21,
+                "MOVE_OMINOUS_WIND"
+            ],
+            [
+                25,
+                "MOVE_MEGA_DRAIN"
+            ],
+            [
+                29,
+                "MOVE_DISABLE"
+            ],
+            [
+                35,
+                "MOVE_SHADOW_FORCE"
+            ],
+            [
+                40,
+                "MOVE_GIGA_DRAIN"
+            ],
+            [
+                45,
+                "MOVE_CURSE"
+            ],
+            [
+                50,
+                "MOVE_PAIN_SPLIT"
+            ],
+            [
+                55,
+                "MOVE_POWER_WHIP"
+            ]
+        ],
+        "by_tm": [
+            "TM09",
+            "TM15",
+            "TM17",
+            "TM19",
+            "TM22",
+            "TM30",
+            "TM42",
+            "TM43",
+            "TM44",
+            "TM46",
+            "TM53",
+            "TM58",
+            "TM68",
+            "TM78",
+            "TM82",
+            "TM83",
+            "TM86",
+            "TM90"
+        ],
+        "by_tutor": [
+            "MOVE_ROLLOUT",
+            "MOVE_OMINOUS_WIND",
+            "MOVE_SPITE",
+            "MOVE_SEED_BOMB",
+            "MOVE_SNORE"
+        ],
+        "egg_moves": []
+    },
+    "evolutions": [],
+    "offspring": "SPECIES_BRAMBLIN",
+    "footprint": {
+        "has": false,
+        "size": "FOOTPRINT_LARGE",
+        "type": "FOOTPRINT_TYPE_SCARY"
+    },
+    "pokedex_data": {
+        "height_meters": 1.2,
+        "weight_kilograms": 6.0,
+        "body_shape": "SHAPE_HEAD",
+        "trainer_scale_f": 272,
+        "pokemon_scale_f": 266,
+        "trainer_scale_m": 256,
+        "pokemon_scale_m": 266,
+        "trainer_pos_f": 8,
+        "pokemon_pos_f": 7,
+        "trainer_pos_m": 9,
+        "pokemon_pos_m": 7,
+        "en": {
+            "name": "BRAMBLGHST",
+            "category": "Tumbleweed Pokémon",
+            "entry_text": [
+                "It opens the branches of its head\n",
+                "to engulf prey, then drains their\n",
+                "energy in the wind."
+            ]
+        },
+        "fr": {
+            "name": "VIREVOREUR",
+            "category": "Virevoltant",
+            "entry_text": [
+                "Il déplie ses branches pour gober\n",
+                "ses proies. Une fois qu'il a absorbé\n",
+                "la quantité d'énergie vitale qu'il\n",
+                "souhaitait, il les recrache."
+            ]
+        },
+        "de": {
+            "name": "HORRERBA",
+            "category": "Rollgras",
+            "entry_text": [
+                "Es öffnet die Zweige auf dem Kopf,\n",
+                "um Beute zu verschlingen. Hat es\n",
+                "dieser genug Lebensenergie\n",
+                "entzogen, spuckt es sie aus und\n",
+                "entsorgt sie so."
+            ]
+        },
+        "it": {
+            "name": "BRAMBLGHST",
+            "category": "Pokémon Rotolerba",
+            "entry_text": [
+                "Apre i rami del volto per ingoiare la\n",
+                "preda. Dopo averne assorbito forza\n",
+                "vitale a sufficienza, la sputa fuori."
+            ]
+        },
+        "es": {
+            "name": "BRAMBLGHST",
+            "category": "Pokémon Estepicursor",
+            "entry_text": [
+                "Despliega las ramas para engullir a\n",
+                "sus presas. Cuando ha terminado de\n",
+                "absorber su energía vital, las\n",
+                "escupe."
+            ]
+        },
+        "jp": {
+            "name": "アノホラグサ",
+            "category": "ころがりぐさポケモン",
+            "entry_text": [
+                "あたまの　えだを　ひらいて\n",
+                "えものをのみこむ。　せいきを\n",
+                "ぞんぶんにすいとると　はきだして\n",
+                "すてるのだ。"
+            ]
+        }
+    },
+    "catching_show": {
+        "pal_park_land_area": "PAL_PARK_AREA_LAND_NORTH_WEST",
+        "pal_park_water_area": "PAL_PARK_AREA_WATER_NONE",
+        "catching_points": 80,
+        "rarity": 10,
+        "unused": 3084
+    }
+}

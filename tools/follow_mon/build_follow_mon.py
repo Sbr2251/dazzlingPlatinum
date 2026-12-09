@@ -42,7 +42,7 @@ from pathlib import Path
 # ---------------------------------------------------------------------------
 
 HGSS_SPRITE_COUNT = 566
-GEN5_SPRITE_COUNT = 115
+GEN5_SPRITE_COUNT = 126
 
 # HGSS ROM internal archive paths
 HGSS_MMODEL = "a/0/8/1"
@@ -639,7 +639,29 @@ def build_btx0_32x32(
 
 
 def synthesize_gen5_sprite(species_dir: Path) -> bytes:
-    """Synthesize a 32x32 8-frame 2-palette BTX0 follower sprite from icon.png + normal/shiny.pal."""
+    """Build a 32x32 8-frame 2-palette BTX0 follower sprite.
+    Prefers authentic 4-direction 256x32 overworld.png (8x 32x32 frames: N,N,S,S,W,W,E,E)
+    when present; falls back to icon.png + normal/shiny.pal."""
+    ow_path = species_dir / "overworld.png"
+    if ow_path.is_file():
+        w, h, plte, rows = read_indexed_png(ow_path)
+        if w != 256 or h != 32:
+            raise ValueError(f"Expected 256x32 overworld.png in {species_dir}, got {w}x{h}")
+        ow_pal = list(plte[:16]) + [(0, 0, 0)] * max(0, 16 - len(plte))
+        frames_8 = [
+            [row[fi * 32 : (fi + 1) * 32] for row in rows]
+            for fi in range(8)
+        ]
+        shiny_ow_pal_path = species_dir / "overworld_shiny.pal"
+        if shiny_ow_pal_path.is_file():
+            sp = read_jasc_pal(shiny_ow_pal_path)
+            pal_shiny = list(sp[:16]) + [(0, 0, 0)] * max(0, 16 - len(sp))
+        else:
+            normal_pal = read_jasc_pal(species_dir / "normal.pal")
+            shiny_pal = read_jasc_pal(species_dir / "shiny.pal")
+            pal_shiny = _derive_shiny_palette(ow_pal, normal_pal, shiny_pal)
+        return build_btx0_32x32(frames_8, ow_pal, pal_shiny)
+
     w, h, plte, rows = read_indexed_png(species_dir / "icon.png")
     if w != 32 or h != 64:
         raise ValueError(f"Expected 32x64 icon.png in {species_dir}, got {w}x{h}")
@@ -650,9 +672,9 @@ def synthesize_gen5_sprite(species_dir: Path) -> bytes:
     # Ensure palette has 16 entries
     icon_pal = list(plte[:16]) + [(0, 0, 0)] * max(0, 16 - len(plte))
 
-    # Detect transparent background index from corners (handles icons whose bg != 0, e.g. deino)
-    corners = {rows[0][0], rows[0][31], rows[31][0], rows[31][31]}
-    bg = rows[0][0] if len(corners) == 1 else 0
+    # Detect transparent background index from corners (majority vote handles sprites touching 1 corner)
+    corner_vals = [rows[0][0], rows[0][31], rows[31][0], rows[31][31]]
+    bg = max(set(corner_vals), key=corner_vals.count)
     if bg != 0:
         icon_pal[0], icon_pal[bg] = icon_pal[bg], icon_pal[0]
         swapped = []
@@ -967,9 +989,39 @@ def build_archive(rom_path: Path, repo_root: Path) -> bytes:
     return narc.save()
 
 
+def build_archive_from_base_narc(base_narc_path: Path, repo_root: Path) -> bytes:
+    """Rebuild follow_mon.narc preserving all 741 HGSS base members from an existing follow_mon.narc
+    and re-synthesizing all GEN5_SPRITE_COUNT Gen 5+ species BTX0 sprites."""
+    base_files = Narc(base_narc_path.read_bytes()).files
+    if len(base_files) < HGSS_MEMBER_COUNT:
+        raise ValueError(f"Base NARC {base_narc_path} has only {len(base_files)} members (need >= {HGSS_MEMBER_COUNT})")
+
+    tp_param_hgss = base_files[HGSS_SPRITE_COUNT][:4 * HGSS_SPRITE_COUNT]
+    assert len(tp_param_hgss) == 4 * HGSS_SPRITE_COUNT
+
+    gen5_sprites: list[bytes] = []
+    gen5_tp_entries = bytearray()
+    for _, sp_dir in gen5_species_dirs(repo_root):
+        gen5_sprites.append(synthesize_gen5_sprite(sp_dir))
+        gen5_tp_entries.extend(b"\x00\x00\x00\x00")
+
+    tp_param = tp_param_hgss + bytes(gen5_tp_entries)
+    assert len(tp_param) == 4 * (HGSS_SPRITE_COUNT + GEN5_SPRITE_COUNT)
+
+    members = list(base_files[:HGSS_MEMBER_COUNT])
+    members[HGSS_SPRITE_COUNT] = tp_param
+    members.extend(gen5_sprites)
+    assert len(members) == TOTAL_MEMBER_COUNT
+
+    narc = Narc()
+    narc.files = members
+    return narc.save()
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Build follow_mon.narc from an HGSS ROM + Gen 5 assets.")
     parser.add_argument("--rom", help="Path to clean USA HeartGold or SoulSilver .nds ROM")
+    parser.add_argument("--base-narc", help="Existing follow_mon.narc whose 741 HGSS base members are preserved while rebuilding Gen 5+ sprites")
     parser.add_argument("--out", help="Destination path for follow_mon.narc (default: <repo>/follow_mon.narc)")
     parser.add_argument("--repo", help="Dazzling Platinum repo root (default: auto-detected)")
     parser.add_argument("--optional", action="store_true", help="Exit 0 silently if no HGSS ROM is found")
@@ -980,6 +1032,19 @@ def main(argv: list[str] | None = None) -> int:
 
     repo_root = Path(args.repo).resolve() if args.repo else Path(__file__).resolve().parents[2]
     out_path = Path(args.out).expanduser() if args.out else repo_root / "follow_mon.narc"
+
+    if args.base_narc:
+        base_path = Path(args.base_narc).expanduser().resolve()
+        data = build_archive_from_base_narc(base_path, repo_root)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        tmp_path = out_path.with_suffix(out_path.suffix + ".tmp")
+        tmp_path.write_bytes(data)
+        tmp_path.replace(out_path)
+        if not args.quiet:
+            print(f"follow_mon: wrote {out_path} ({len(data):,} bytes, {TOTAL_MEMBER_COUNT} members) from base {base_path.name}")
+        if args.verify:
+            verify_archive(out_path, repo_root)
+        return 0
 
     rom_path = find_hgss_rom(args.rom, repo_root)
     if rom_path is None:

@@ -3015,6 +3015,80 @@ static BOOL BattleBgSwitch_ShouldBeReversed(BattleBgSwitch *bgSwitch, BattleAnim
     return FALSE;
 }
 
+// Gen 5 hides the battle textbox during move animations and renders in 16:9 widescreen (342x192),
+// whereas vanilla DS SwitchBg / SetBg tilemaps only author rows 0..17 (y 0..143) because rows 18..23
+// sat behind the opaque DS textbox (and some only author the left 32 columns). Extend empty right/bottom
+// regions from the authored border so full-screen move cut-ins (Close Combat, Hyper Beam, etc.) never
+// expose black bars.
+static void BattleAnimSystem_FillFullScreenSwitchBg(BgConfig *bgConfig, enum BgLayer bgLayer)
+{
+    if (!SIM_Battle3D_Gen5Enabled() || bgConfig == NULL) {
+        return;
+    }
+
+    u16 *tilemap = Bg_GetTilemapBuffer(bgConfig, bgLayer);
+    if (tilemap == NULL) {
+        return;
+    }
+
+    u32 bufBytes = bgConfig->bgs[bgLayer].bufferSize;
+    u32 screenSize = bgConfig->bgs[bgLayer].screenSize;
+    BOOL wideBlocks = (screenSize == BG_SCREEN_SIZE_512x256 || screenSize == BG_SCREEN_SIZE_512x512) && bufBytes >= 0x1000;
+    int blockCount = wideBlocks ? 2 : 1;
+
+    if (wideBlocks) {
+        BOOL leftNonZero = FALSE, rightNonZero = FALSE;
+        for (int i = 0; i < 32 * 24; i++) {
+            if ((tilemap[i] & 0x3FF) != 0) leftNonZero = TRUE;
+            if ((tilemap[1024 + i] & 0x3FF) != 0) rightNonZero = TRUE;
+        }
+        if (leftNonZero && !rightNonZero) {
+            memcpy(&tilemap[1024], &tilemap[0], 32 * 32 * sizeof(u16));
+        }
+    }
+
+    BOOL changed = FALSE;
+    for (int blk = 0; blk < blockCount; blk++) {
+        u16 *base = &tilemap[blk * 1024];
+        int lastFilledRow = -1;
+        for (int r = 17; r >= 0; r--) {
+            for (int c = 0; c < 32; c++) {
+                if ((base[r * 32 + c] & 0x3FF) != 0) {
+                    lastFilledRow = r;
+                    break;
+                }
+            }
+            if (lastFilledRow >= 0) {
+                break;
+            }
+        }
+        if (lastFilledRow < 0) {
+            continue;
+        }
+        BOOL lowerEmpty = TRUE;
+        for (int r = 18; r < 24 && lowerEmpty; r++) {
+            for (int c = 0; c < 32; c++) {
+                if ((base[r * 32 + c] & 0x3FF) != 0) {
+                    lowerEmpty = FALSE;
+                    break;
+                }
+            }
+        }
+        if (lowerEmpty) {
+            int altRow = lastFilledRow > 0 ? lastFilledRow - 1 : lastFilledRow;
+            for (int r = 18; r < 24; r++) {
+                int srcRow = ((r - 18) & 1) == 0 ? lastFilledRow : altRow;
+                memcpy(&base[r * 32], &base[srcRow * 32], 32 * sizeof(u16));
+            }
+            changed = TRUE;
+        }
+    }
+
+    if (changed) {
+        Bg_ScheduleTilemapTransfer(bgConfig, bgLayer);
+    }
+}
+
 static void BattleBgSwitch_SetBg(BattleBgSwitch *bgSwitch, BattleAnimSystem *system, enum BgLayer bgLayer, int bgID)
 {
     Graphics_LoadTilesToBgLayer(
@@ -3054,6 +3128,7 @@ static void BattleBgSwitch_SetBg(BattleBgSwitch *bgSwitch, BattleAnimSystem *sys
         0,
         TRUE,
         system->heapID);
+    BattleAnimSystem_FillFullScreenSwitchBg(system->bgConfig, bgLayer);
 }
 
 static BOOL BattleBgSwitch_IsFlagSet(int flags, int flag)
@@ -3310,7 +3385,13 @@ static BOOL BattleBgSwitch_Fade(SysTask *task, BattleBgSwitch *bgSwitch)
     switch (bgSwitch->state) {
     case 0:
         // Fade normal battle/contest palettes to black/white and
-        // set effect BG palette to black/white immediately
+        // set effect BG palette to black/white immediately.
+        // In Gen 5 mode, keep the 3D arena visible while it fades out instead of
+        // flashing the legacy 2D battle background (with gray oval pads & black bottom strip).
+        if (SIM_Battle3D_Gen5Enabled()) {
+            sBgRestoreShowsBase = TRUE;
+            BattleAnimSystem_UpdateStageSuppress(bgSwitch->battleAnimSystem);
+        }
         if (bgSwitch->fadeType == BATTLE_BG_FADE_TO_BLACK) {
             PaletteData_StartFade(bgSwitch->battleAnimSystem->paletteData, PLTTBUF_MAIN_BG_F, bgSwitch->battleAnimSystem->baseBgPalettes, 0, 0, 16, GX_RGBA(0, 0, 0, 0));
             PaletteData_BlendMulti(bgSwitch->battleAnimSystem->paletteData, PLTTBUF_MAIN_BG, BATTLE_BG_PALETTE_FLAG_EFFECT, 16, GX_RGBA(0, 0, 0, 0));
@@ -3329,6 +3410,8 @@ static BOOL BattleBgSwitch_Fade(SysTask *task, BattleBgSwitch *bgSwitch)
         }
 
         // Load new BG data into effect BG
+        sBgRestoreShowsBase = FALSE;
+        BattleAnimSystem_UpdateStageSuppress(bgSwitch->battleAnimSystem);
         Bg_SetControlParam(bgSwitch->battleAnimSystem->bgConfig, BATTLE_BG_EFFECT, BG_CONTROL_PARAM_COLOR_MODE, GX_BG_COLORMODE_16);
         BattleBgSwitch_SetBg(bgSwitch, bgSwitch->battleAnimSystem, BATTLE_BG_EFFECT, bgSwitch->bgID);
 
@@ -3786,6 +3869,7 @@ static void BattleAnimScriptCmd_SetBg(BattleAnimSystem *system)
         0,
         TRUE,
         system->heapID);
+    BattleAnimSystem_FillFullScreenSwitchBg(system->bgConfig, BG_LAYER_MAIN_3);
 }
 
 static void BattleAnimScriptCmd_SwitchBgEx(BattleAnimSystem *system)

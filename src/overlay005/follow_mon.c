@@ -105,7 +105,84 @@ typedef struct FollowMonState {
     BillboardAnim anims[5];
 } FollowMonState;
 
+#define MAX_AMBIENT_FOLLOW_MONS 8
+
+typedef struct AmbientFollowSlot {
+    BOOL inUse;
+    const MapObject *mapObj;
+    Billboard *billboard;
+    void *btxBuf;
+    void *seqBuf;
+    void *modelBuf;
+    BillboardGfxSequence gfxSequence;
+    BillboardAnim anims[5];
+} AmbientFollowSlot;
+
 static FollowMonState sFollowMon;
+static AmbientFollowSlot sAmbientMons[MAX_AMBIENT_FOLLOW_MONS];
+
+static BOOL FollowMon_IsPlayerFollower(const MapObject *mapObj)
+{
+    return mapObj != NULL && MapObject_GetLocalID(mapObj) == LOCALID_FOLLOW_MON;
+}
+
+static BOOL FollowMon_IsAmbientObject(const MapObject *mapObj)
+{
+    return mapObj != NULL
+        && MapObject_GetGraphicsID(mapObj) == OBJ_EVENT_GFX_FOLLOW_MON
+        && MapObject_GetLocalID(mapObj) != LOCALID_FOLLOW_MON;
+}
+
+static AmbientFollowSlot *AmbientFollow_FindSlot(const MapObject *mapObj, Billboard *bb)
+{
+    for (int i = 0; i < MAX_AMBIENT_FOLLOW_MONS; i++) {
+        if (!sAmbientMons[i].inUse) {
+            continue;
+        }
+        if ((mapObj != NULL && sAmbientMons[i].mapObj == mapObj)
+            || (bb != NULL && sAmbientMons[i].billboard == bb)) {
+            return &sAmbientMons[i];
+        }
+    }
+    return NULL;
+}
+
+static AmbientFollowSlot *AmbientFollow_AllocSlot(const MapObject *mapObj)
+{
+    AmbientFollowSlot *existing = AmbientFollow_FindSlot(mapObj, NULL);
+    if (existing != NULL) {
+        return existing;
+    }
+    for (int i = 0; i < MAX_AMBIENT_FOLLOW_MONS; i++) {
+        if (!sAmbientMons[i].inUse) {
+            memset(&sAmbientMons[i], 0, sizeof(sAmbientMons[i]));
+            sAmbientMons[i].inUse = TRUE;
+            sAmbientMons[i].mapObj = mapObj;
+            return &sAmbientMons[i];
+        }
+    }
+    return NULL;
+}
+
+static void AmbientFollow_FreeSlot(AmbientFollowSlot *slot)
+{
+    if (slot == NULL) {
+        return;
+    }
+    if (slot->btxBuf != NULL) {
+        Heap_Free(slot->btxBuf);
+        slot->btxBuf = NULL;
+    }
+    if (slot->seqBuf != NULL) {
+        Heap_Free(slot->seqBuf);
+        slot->seqBuf = NULL;
+    }
+    if (slot->modelBuf != NULL) {
+        Heap_Free(slot->modelBuf);
+        slot->modelBuf = NULL;
+    }
+    memset(slot, 0, sizeof(*slot));
+}
 
 // ---------------------------------------------------------------------------
 // Minimal NARC reader (supports FS_OpenFile and stdio fopen fallback)
@@ -478,7 +555,7 @@ static void FollowMon_FreeBillboardBuffers(void)
     memset(&sFollowMon.gfxSequence, 0, sizeof(sFollowMon.gfxSequence));
 }
 
-static BOOL FollowMon_BuildGfxSequence(const NNSG3dResTex *tex, BOOL isShiny)
+static BOOL FollowMon_BuildGfxSequenceInto(const NNSG3dResTex *tex, BOOL isShiny, void **outSeqBuf, BillboardGfxSequence *outSeq, BillboardAnim outAnims[5])
 {
     int texCount = (tex != NULL) ? (int)tex->dict.numEntry : 0;
     int plttCount = (tex != NULL && tex->plttInfo.ofsDict != 0) ? (int)((const NNSG3dResDict *)((const u8 *)tex + tex->plttInfo.ofsDict))->numEntry : 0;
@@ -504,12 +581,12 @@ static BOOL FollowMon_BuildGfxSequence(const NNSG3dResTex *tex, BOOL isShiny)
     }
 
     if (validLoaded) {
-        sFollowMon.seqBuf = loadedSeq;
-        BillboardGfxSequence_SetData(sFollowMon.seqBuf, &sFollowMon.gfxSequence);
+        *outSeqBuf = loadedSeq;
+        BillboardGfxSequence_SetData(*outSeqBuf, outSeq);
 
-        u8 *texIdxArr = (u8 *)sFollowMon.gfxSequence.textureIdx;
-        u8 *plttIdxArr = (u8 *)sFollowMon.gfxSequence.plttIdx;
-        const u16 *startArr = sFollowMon.gfxSequence.startFrame;
+        u8 *texIdxArr = (u8 *)outSeq->textureIdx;
+        u8 *plttIdxArr = (u8 *)outSeq->plttIdx;
+        const u16 *startArr = outSeq->startFrame;
 
         for (u32 i = 0; i < seqCount; i++) {
             if ((int)texIdxArr[i] >= texCount) {
@@ -533,13 +610,13 @@ static BOOL FollowMon_BuildGfxSequence(const NNSG3dResTex *tex, BOOL isShiny)
         }
 
         for (int d = 0; d < 4; d++) {
-            sFollowMon.anims[d].startFrame = d * dirSpan;
-            sFollowMon.anims[d].endFrame = (d + 1) * dirSpan - 1;
-            sFollowMon.anims[d].animType = BILLBOARD_ANIM_TYPE_LOOP;
+            outAnims[d].startFrame = d * dirSpan;
+            outAnims[d].endFrame = (d + 1) * dirSpan - 1;
+            outAnims[d].animType = BILLBOARD_ANIM_TYPE_LOOP;
         }
-        sFollowMon.anims[4].startFrame = 0;
-        sFollowMon.anims[4].endFrame = 0;
-        sFollowMon.anims[4].animType = BILLBOARD_ANIM_TYPE_TABLE_END;
+        outAnims[4].startFrame = 0;
+        outAnims[4].endFrame = 0;
+        outAnims[4].animType = BILLBOARD_ANIM_TYPE_TABLE_END;
         return TRUE;
     }
 
@@ -562,18 +639,125 @@ static BOOL FollowMon_BuildGfxSequence(const NNSG3dResTex *tex, BOOL isShiny)
         texIds[i] = (u8)(i % (u32)texCount);
         plttIds[i] = plttIdx;
     }
-    sFollowMon.seqBuf = synth;
-    BillboardGfxSequence_SetData(sFollowMon.seqBuf, &sFollowMon.gfxSequence);
+    *outSeqBuf = synth;
+    BillboardGfxSequence_SetData(*outSeqBuf, outSeq);
 
     for (int d = 0; d < 4; d++) {
-        sFollowMon.anims[d].startFrame = d * 16;
-        sFollowMon.anims[d].endFrame = (d + 1) * 16 - 1;
-        sFollowMon.anims[d].animType = BILLBOARD_ANIM_TYPE_LOOP;
+        outAnims[d].startFrame = d * 16;
+        outAnims[d].endFrame = (d + 1) * 16 - 1;
+        outAnims[d].animType = BILLBOARD_ANIM_TYPE_LOOP;
     }
-    sFollowMon.anims[4].startFrame = 0;
-    sFollowMon.anims[4].endFrame = 0;
-    sFollowMon.anims[4].animType = BILLBOARD_ANIM_TYPE_TABLE_END;
+    outAnims[4].startFrame = 0;
+    outAnims[4].endFrame = 0;
+    outAnims[4].animType = BILLBOARD_ANIM_TYPE_TABLE_END;
     return TRUE;
+}
+
+static BOOL FollowMon_BuildGfxSequence(const NNSG3dResTex *tex, BOOL isShiny)
+{
+    return FollowMon_BuildGfxSequenceInto(tex, isShiny, &sFollowMon.seqBuf, &sFollowMon.gfxSequence, sFollowMon.anims);
+}
+
+static Billboard *AmbientFollow_CreateBillboard(MapObject *mapObj, BillboardList *list)
+{
+    int species = MapObject_GetDataAt(mapObj, 0);
+    if (!FollowMon_EnsureArchiveLoaded() || species <= SPECIES_NONE) {
+        return NULL;
+    }
+
+    int memberIdx = FollowMonArchive_SpriteMemberIndex((u16)species, 0, 0, FALSE);
+    if (memberIdx < 0 || memberIdx >= (int)sFollowMon.archive.numFiles) {
+        return NULL;
+    }
+
+    AmbientFollowSlot *slot = AmbientFollow_AllocSlot(mapObj);
+    if (slot == NULL) {
+        return NULL;
+    }
+    if (slot->billboard != NULL || slot->btxBuf != NULL) {
+        VramTransfer_Process();
+        if (slot->billboard != NULL) {
+            Billboard_Delete(slot->billboard);
+            slot->billboard = NULL;
+        }
+        AmbientFollow_FreeSlot(slot);
+        slot->inUse = TRUE;
+        slot->mapObj = mapObj;
+    }
+
+    u32 btxSize = 0;
+    void *btxBuf = FollowMon_ReadArchiveMember(memberIdx, &btxSize);
+    if (btxBuf == NULL || btxSize < 32) {
+        if (btxBuf != NULL) {
+            Heap_Free(btxBuf);
+        }
+        AmbientFollow_FreeSlot(slot);
+        return NULL;
+    }
+
+    NNSG3dResTex *tex = NNS_G3dGetTex(btxBuf);
+    if (tex == NULL || tex->dict.numEntry == 0 || tex->plttInfo.ofsDict == 0
+        || ((const NNSG3dResDict *)((const u8 *)tex + tex->plttInfo.ofsDict))->numEntry == 0) {
+        Heap_Free(btxBuf);
+        AmbientFollow_FreeSlot(slot);
+        return NULL;
+    }
+    slot->btxBuf = btxBuf;
+
+    BOOL use64 = FollowMonArchive_IsLargeSpecies((u16)species, 0);
+    const NNSG3dResDictTexData *texData0 = NNS_G3dGetTexDataByIdx(tex, 0);
+    if (texData0 != NULL) {
+        u32 sShift = (texData0->texImageParam & NNS_G3D_TEXIMAGE_PARAM_S_SIZE_MASK) >> NNS_G3D_TEXIMAGE_PARAM_S_SIZE_SHIFT;
+        u32 tShift = (texData0->texImageParam & NNS_G3D_TEXIMAGE_PARAM_T_SIZE_MASK) >> NNS_G3D_TEXIMAGE_PARAM_T_SIZE_SHIFT;
+        use64 = ((8u << sShift) >= 64u || (8u << tShift) >= 64u) ? TRUE : FALSE;
+    }
+
+    int modelNarcIdx = FindModelNarcIdx(use64 ? BILLBOARD_MODEL_GENERIC_64x64 : BILLBOARD_MODEL_GENERIC_32x32);
+    if (modelNarcIdx < 0) {
+        AmbientFollow_FreeSlot(slot);
+        return NULL;
+    }
+
+    const MapObjectManager *mapObjMan = MapObject_MapObjectManager(mapObj);
+    slot->modelBuf = ov5_021ECD68(mapObjMan, (u32)modelNarcIdx, 0);
+    if (slot->modelBuf == NULL
+        || !FollowMon_BuildGfxSequenceInto(tex, FALSE, &slot->seqBuf, &slot->gfxSequence, slot->anims)) {
+        AmbientFollow_FreeSlot(slot);
+        return NULL;
+    }
+
+    BillboardResources res;
+    memset(&res, 0, sizeof(res));
+    BillboardResources_SetWithoutKeys(&res, slot->modelBuf, tex, slot->anims, &slot->gfxSequence);
+
+    BillboardTemplate tmpl;
+    memset(&tmpl, 0, sizeof(tmpl));
+    tmpl.list = list;
+    tmpl.resources = &res;
+    ov5_021ECDA0(mapObj, &tmpl.pos);
+    tmpl.pos.z += FX32_ONE * 6;
+    VEC_Set(&tmpl.scale, FX32_ONE, FX32_ONE, FX32_ONE);
+
+    Billboard *bb = BillboardList_Append(&tmpl);
+    if (bb == NULL) {
+        AmbientFollow_FreeSlot(slot);
+        return NULL;
+    }
+
+    int dir = MapObject_GetFacingDir(mapObj);
+    if (dir < DIR_NORTH || dir > DIR_EAST) {
+        dir = DIR_SOUTH;
+    }
+
+    Billboard_SetDrawFlag(bb, MapObject_IsHidden(mapObj) ? 0 : 1);
+    Billboard_SetAnimNum(bb, dir);
+    Billboard_SetAnimFrameNum(bb, 0);
+    NNS_G3dMdlSetMdlFogEnableFlagAll(Billboard_GetModel(bb), 1);
+    AreaLight_UseGlobalModelAttributes(Billboard_GetModel(bb));
+    Billboard_TryRequestVRAMTransfer(bb);
+
+    slot->billboard = bb;
+    return bb;
 }
 
 Billboard *FollowMon_CreateBillboard(MapObject *mapObj, BillboardList *list, ResourceHeap *modelHeap)
@@ -582,6 +766,10 @@ Billboard *FollowMon_CreateBillboard(MapObject *mapObj, BillboardList *list, Res
 
     if (mapObj == NULL || list == NULL) {
         return NULL;
+    }
+
+    if (FollowMon_IsAmbientObject(mapObj)) {
+        return AmbientFollow_CreateBillboard(mapObj, list);
     }
 
     // Drain any queued VBlank VRAM transfers before deleting the old billboard
@@ -696,9 +884,24 @@ Billboard *FollowMon_CreateBillboard(MapObject *mapObj, BillboardList *list, Res
 
 void FollowMon_DestroyBillboard(MapObject *mapObj, Billboard **billboard)
 {
-    (void)mapObj;
-
     VramTransfer_Process();
+
+    if (FollowMon_IsAmbientObject(mapObj)) {
+        Billboard *bbPtr = (billboard != NULL) ? *billboard : NULL;
+        AmbientFollowSlot *slot = AmbientFollow_FindSlot(mapObj, bbPtr);
+        Billboard *target = bbPtr != NULL ? bbPtr : (slot != NULL ? slot->billboard : NULL);
+        if (billboard != NULL) {
+            *billboard = NULL;
+        }
+        if (target != NULL) {
+            Billboard_Delete(target);
+        }
+        if (slot != NULL) {
+            slot->billboard = NULL;
+            AmbientFollow_FreeSlot(slot);
+        }
+        return;
+    }
 
     Billboard *target = NULL;
     if (billboard != NULL && *billboard != NULL) {
@@ -753,9 +956,14 @@ static void FollowMon_RenderDraw(MapObject *mapObj)
         data->lastDir = (s8)dir;
     }
 
+    BOOL isAmbient = FollowMon_IsAmbientObject(mapObj);
     if (ov5_021ECD38(mapObj) == 0) {
         fx32 animStep = FX32_ONE / 4; // gentle HGSS idle animation
-        if (sFollowMon.moving) {
+        if (isAmbient) {
+            if (MapObject_IsMoving(mapObj)) {
+                animStep = FX32_ONE;
+            }
+        } else if (sFollowMon.moving) {
             if (sFollowMon.moveSpeed >= PLAYER_ACTION_SPEED_FAST) {
                 animStep = FX32_ONE * 2;
             } else {
@@ -766,7 +974,11 @@ static void FollowMon_RenderDraw(MapObject *mapObj)
     }
 
     ov5_021EDEB4(mapObj, bb);
-    Billboard_SetDrawFlag(bb, (sFollowMon.hidden || MapObject_IsHidden(mapObj)) ? 0 : 1);
+    if (isAmbient) {
+        Billboard_SetDrawFlag(bb, MapObject_IsHidden(mapObj) ? 0 : 1);
+    } else {
+        Billboard_SetDrawFlag(bb, (sFollowMon.hidden || MapObject_IsHidden(mapObj)) ? 0 : 1);
+    }
 }
 
 static void FollowMon_RenderDelete(MapObject *mapObj)
@@ -790,7 +1002,11 @@ static void FollowMon_RenderResume(MapObject *mapObj)
     }
     if (data->billboard != NULL) {
         ov5_021EDEB4(mapObj, data->billboard);
-        Billboard_SetDrawFlag(data->billboard, (sFollowMon.hidden || MapObject_IsHidden(mapObj)) ? 0 : 1);
+        if (FollowMon_IsAmbientObject(mapObj)) {
+            Billboard_SetDrawFlag(data->billboard, MapObject_IsHidden(mapObj) ? 0 : 1);
+        } else {
+            Billboard_SetDrawFlag(data->billboard, (sFollowMon.hidden || MapObject_IsHidden(mapObj)) ? 0 : 1);
+        }
         MapObject_SetStatusFlagOff(mapObj, MAP_OBJ_STATUS_21);
     }
 }
@@ -1276,7 +1492,7 @@ void FollowMon_Update(FieldSystem *fieldSystem)
     }
 
     // Verify MapObject is still alive in MapObjectManager.
-    if (sFollowMon.mapObj == NULL || !FollowMon_IsFollowerObject(sFollowMon.mapObj)) {
+    if (sFollowMon.mapObj == NULL || !FollowMon_IsPlayerFollower(sFollowMon.mapObj)) {
         sFollowMon.mapObj = FollowMon_GetMapObject(fieldSystem);
         if (sFollowMon.mapObj == NULL) {
             sFollowMon.active = FALSE;
@@ -1432,7 +1648,7 @@ void FollowMon_GetPosition(int *outX, int *outZ, int *outDir)
 
 MapObject *FollowMon_GetMapObject(FieldSystem *fieldSystem)
 {
-    if (sFollowMon.mapObj != NULL && FollowMon_IsFollowerObject(sFollowMon.mapObj)) {
+    if (sFollowMon.mapObj != NULL && FollowMon_IsPlayerFollower(sFollowMon.mapObj)) {
         return sFollowMon.mapObj;
     }
     if (fieldSystem == NULL || fieldSystem->mapObjMan == NULL) {
@@ -1442,7 +1658,7 @@ MapObject *FollowMon_GetMapObject(FieldSystem *fieldSystem)
     int idx = 0;
     MapObject *obj = NULL;
     while (MapObjectMan_FindObjectWithStatus(fieldSystem->mapObjMan, &obj, &idx, MAP_OBJ_STATUS_0) == TRUE) {
-        if (FollowMon_IsFollowerObject(obj)) {
+        if (FollowMon_IsPlayerFollower(obj)) {
             return obj;
         }
     }

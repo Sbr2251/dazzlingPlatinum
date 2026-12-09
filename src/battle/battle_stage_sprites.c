@@ -21,6 +21,7 @@
 #include "battle/battle_stage_stream.h"
 #include "battle/battle_system.h"
 #include "battle_anim/ov12_022380BC.h"
+#include "port/sim_battle3d.h"
 
 #include "fx_lighting.h"
 #include "graphics.h"
@@ -768,6 +769,22 @@ BOOL BattleStage_StartStatEffect(int battler, enum NarcID narcID, u32 tilesMembe
 {
     sStatFx.active = FALSE;
 
+    // Gen 5 3D battle mode renders live animated sprites on GPU billboards (SubmitBdspFrame):
+    // build the 64x64 scrolling pattern in RAM and composite it directly onto opaque pixels
+    // of the live animated sprite so stat up/down/heal/metal shimmers track every frame cleanly.
+    if (SIM_Battle3D_Gen5Enabled()) {
+        if (battler < 0 || battler >= MAX_MON_SPRITES
+            || !BuildStatFxPattern(narcID, tilesMember, paletteMember, tilemapMember, heapID)) {
+            return FALSE;
+        }
+        sStatFx.active = TRUE;
+        sStatFx.battler = battler;
+        sStatFx.scrollY = 0;
+        sStatFx.alpha = 0;
+        sStatFx.starts++;
+        return TRUE;
+    }
+
     // Only for a battler the stage draws (as a mesh, or its stream flat); the classic quad is
     // what the 2D effect's copy matches
     if (!BATTLE_STAGE_3D
@@ -794,6 +811,27 @@ BOOL BattleStage_StartStatEffect(int battler, enum NarcID narcID, u32 tilesMembe
     sStatFx.scrollY = 0;
     sStatFx.alpha = 0;
     sStatFx.starts++;
+    return TRUE;
+}
+
+BOOL BattleStage_GetGen5StatEffect(int battler, const u8 **outTex4, const u16 **outPal, int *outScrollY, int *outAlpha)
+{
+    if (!sStatFx.active || sStatFx.battler != battler || sStatFx.alpha <= 0) {
+        return FALSE;
+    }
+    if (outTex4 != NULL) {
+        *outTex4 = sStatFxTexture;
+    }
+    if (outPal != NULL) {
+        *outPal = sStatFxPalette;
+    }
+    if (outScrollY != NULL) {
+        *outScrollY = sStatFx.scrollY;
+    }
+    if (outAlpha != NULL) {
+        *outAlpha = sStatFx.alpha;
+    }
+    sStatFx.drawnFrames++;
     return TRUE;
 }
 

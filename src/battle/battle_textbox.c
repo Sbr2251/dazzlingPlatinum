@@ -752,6 +752,16 @@ static BOOL StripCanBlend(void)
     return FALSE;
 }
 
+static void StripApplyHealthboxAlpha(void)
+{
+    // Keep 2nd target = BG0..BD + BLDALPHA(11, 5) with 1st target = NONE so GX_OAM_MODE_XLU
+    // Gen 5 healthboxes stay smoothly translucent (~69% opaque / 31% see-through) over the 3D
+    // battle scene even while BG1 (command menu buttons) stays 100% opaque.
+    if (SIM_Battle3D_Gen5Enabled() && StripCanBlend()) {
+        G2_SetBlendAlpha(GX_BLEND_PLANEMASK_NONE, STRIP_BLEND_SECOND, 11, 5);
+    }
+}
+
 static void StripReleaseBlend(void)
 {
     if (sStrip.blendOwned) {
@@ -761,6 +771,7 @@ static void StripReleaseBlend(void)
         }
         sStrip.blendOwned = FALSE;
     }
+    StripApplyHealthboxAlpha();
 }
 
 static BOOL StripAnimActive(void)
