@@ -136,7 +136,7 @@ def make_r202_materials() -> list[dict]:
         lit("r202_blossom", [32, 64], cull="none", c0=True),
         lit("r202_suntree", [32, 64], cull="none", c0=True),
         lit("r202_brook",   [32, 32], cull="back", c0=False),
-        lit("r202_bank",    [32, 32], cull="back", c0=False),
+        lit("r202_bank",    [32, 32], cull="none", c0=False),
         lit("r202_cobble",  [32, 32], cull="back", c0=False),
         lit("r202_bridge",  [32, 32], cull="none", c0=False),
         lit("r202_timber",  [32, 32], cull="back", c0=False),
@@ -354,41 +354,43 @@ def add_wooden_bench(mb: MeshBuilder, wx0: float, wz0: float) -> None:
     # Legs
     for lx in (x0 + 0.10, x1 - 0.22):
         mb.box("r202_timber", lx, 0.0, z0 + 0.04, lx + 0.12, 0.34, z1 - 0.04, uv_scale=0.5)
-    # Seat & backrest
-    mb.box("r202_bench", x0, 0.34, z0 + 0.02, x1, 0.46, z1, uv_scale=0.5)
-    mb.box("r202_bench", x0, 0.46, z0, x1, 0.86, z0 + 0.14, uv_scale=0.5)
+    # Seat & backrest (warm cedar timber planks)
+    mb.box("r202_timber", x0, 0.34, z0 + 0.02, x1, 0.46, z1, uv_scale=0.5)
+    mb.box("r202_timber", x0, 0.46, z0, x1, 0.86, z0 + 0.14, uv_scale=0.5)
     # Armrests
     for lx in (x0, x1 - 0.12):
         mb.box("r202_timber", lx, 0.46, z0 + 0.14, lx + 0.12, 0.62, z1 - 0.04, uv_scale=0.5)
 
 
 def add_sunken_brook(mb: MeshBuilder) -> None:
-    """Sunken Blossom Brook water surface (y=-0.75) + mossy stone retaining banks."""
+    """Sunken Blossom Brook water surface (y=-0.75) + sunlit sloped stone retaining banks."""
     y_water = -0.75
     add_ground_runs(mb, "r202_brook", ALL_WATER_TILES, y_water, uv_scale=0.5)
 
-    # Stone retaining walls around the carved water perimeter (y=-0.75..0.0)
+    # Sloped stone retaining walls around the carved water perimeter (y=-0.75..0.0).
+    # Tilting the north walls +0.18 in +Z gives a sunlit upward-south face normal
+    # so they catch full daylight instead of grazing dark under DS directional light!
     # 1. West wall of side-pool: lx=9, lz=11..13 (facing +X)
-    mb.quad("r202_bank", (OX + 9.0, y_water, OZ + 11.0), (OX + 9.0, y_water, OZ + 13.0),
-            (OX + 9.0, 0.0, OZ + 13.0), (OX + 9.0, 0.0, OZ + 11.0), [(0, 0.75), (2, 0.75), (2, 0), (0, 0)])
-    # 2. North wall of side-pool: lx=9..13, lz=11 (facing +Z)
-    mb.quad("r202_bank", (OX + 9.0, y_water, OZ + 11.0), (OX + 9.0, 0.0, OZ + 11.0),
-            (OX + 13.0, 0.0, OZ + 11.0), (OX + 13.0, y_water, OZ + 11.0), [(0, 0.75), (0, 0), (4, 0), (4, 0.75)])
+    mb.quad("r202_cobble", (OX + 9.0, 0.0, OZ + 11.0), (OX + 9.0, 0.0, OZ + 13.0),
+            (OX + 9.15, y_water, OZ + 13.0), (OX + 9.15, y_water, OZ + 11.0), [(0, 0), (2, 0), (2, 0.75), (0, 0.75)])
+    # 2. North wall of side-pool: lx=9..13, lz=11 (facing +Z/+Y, sunlit)
+    mb.quad("r202_cobble", (OX + 9.0, 0.0, OZ + 11.0), (OX + 9.0, y_water, OZ + 11.18),
+            (OX + 13.0, y_water, OZ + 11.18), (OX + 13.0, 0.0, OZ + 11.0), [(0, 0), (0, 0.75), (4, 0.75), (4, 0)])
     # 3. West wall of bridge channel north of pool: lx=13, lz=10..11 (facing +X)
-    mb.quad("r202_bank", (OX + 13.0, y_water, OZ + 10.0), (OX + 13.0, y_water, OZ + 11.0),
-            (OX + 13.0, 0.0, OZ + 11.0), (OX + 13.0, 0.0, OZ + 10.0), [(0, 0.75), (1, 0.75), (1, 0), (0, 0)])
-    # 4. North wall of main/east brook: lx=13..21, lz=10 (facing +Z)
-    mb.quad("r202_bank", (OX + 13.0, y_water, OZ + 10.0), (OX + 13.0, 0.0, OZ + 10.0),
-            (OX + 21.0, 0.0, OZ + 10.0), (OX + 21.0, y_water, OZ + 10.0), [(0, 0.75), (0, 0), (8, 0), (8, 0.75)])
+    mb.quad("r202_cobble", (OX + 13.0, 0.0, OZ + 10.0), (OX + 13.0, 0.0, OZ + 11.0),
+            (OX + 13.15, y_water, OZ + 11.0), (OX + 13.15, y_water, OZ + 10.0), [(0, 0), (1, 0), (1, 0.75), (0, 0.75)])
+    # 4. North wall of main/east brook: lx=13..21, lz=10 (facing +Z/+Y, sunlit)
+    mb.quad("r202_cobble", (OX + 13.0, 0.0, OZ + 10.0), (OX + 13.0, y_water, OZ + 10.18),
+            (OX + 21.0, y_water, OZ + 10.18), (OX + 21.0, 0.0, OZ + 10.0), [(0, 0), (0, 0.75), (8, 0.75), (8, 0)])
     # 5. East wall of east brook: lx=21, lz=10..13 (facing -X)
-    mb.quad("r202_bank", (OX + 21.0, y_water, OZ + 13.0), (OX + 21.0, y_water, OZ + 10.0),
-            (OX + 21.0, 0.0, OZ + 10.0), (OX + 21.0, 0.0, OZ + 13.0), [(0, 0.75), (3, 0.75), (3, 0), (0, 0)])
+    mb.quad("r202_cobble", (OX + 21.0, 0.0, OZ + 13.0), (OX + 21.0, 0.0, OZ + 10.0),
+            (OX + 20.85, y_water, OZ + 10.0), (OX + 20.85, y_water, OZ + 13.0), [(0, 0), (3, 0), (3, 0.75), (0, 0.75)])
     # 6. South wall of entire brook: lx=9..21, lz=13 (facing -Z)
-    mb.quad("r202_bank", (OX + 21.0, y_water, OZ + 13.0), (OX + 21.0, 0.0, OZ + 13.0),
-            (OX + 9.0, 0.0, OZ + 13.0), (OX + 9.0, y_water, OZ + 13.0), [(0, 0.75), (0, 0), (12, 0), (12, 0.75)])
+    mb.quad("r202_cobble", (OX + 21.0, 0.0, OZ + 13.0), (OX + 21.0, y_water, OZ + 12.85),
+            (OX + 9.0, y_water, OZ + 12.85), (OX + 9.0, 0.0, OZ + 13.0), [(0, 0), (0, 0.75), (12, 0.75), (12, 0)])
 
     # Stone bank cap (9..13, 10) overlooking the side-pool
-    add_ground_tile(mb, "r202_bank", OX + 9.0, OZ + 10.0, OX + 13.0, OZ + 11.0, 0.02, uv_scale=0.5)
+    add_ground_tile(mb, "r202_cobble", OX + 9.0, OZ + 10.0, OX + 13.0, OZ + 11.0, 0.02, uv_scale=0.5)
 
 
 def add_footbridge(mb: MeshBuilder) -> None:
