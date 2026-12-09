@@ -29,8 +29,6 @@ TwinleafTownPlayerHouse2F_SetVolumeForTV:
 TwinleafTownPlayerHouse2F_OnFrame_ConcludeSpecialProgram:
     LockAll
     SetVar VAR_PLAYER_HOUSE_SPECIAL_PROGRAM_STATE, 1
-    FadeScreenOut
-    WaitFadeScreen
     StartLakeVerityTvBroadcast
     ReturnToField
     PlayDefaultMusic

@@ -80,7 +80,7 @@ static void RowanIntroTv_ShiftCrtOverlay(RowanIntroTv *tv);
 static const WindowTemplate sBroadcastWindowTemplate = {
     .bgLayer = BG_LAYER_MAIN_2,
     .tilemapLeft = 2,
-    .tilemapTop = 6,
+    .tilemapTop = 3,
     .width = 28,
     .height = 12,
     .palette = 1,
@@ -281,12 +281,12 @@ BOOL RowanIntroTv_Main(ApplicationManager *appMan, int *state)
             BG_LAYER_MAIN_1,
             BG_OFFSET_UPDATE_SET_Y,
             tv->crtOverlayPosition >> 4);
-        SetScreenColorBrightness(DS_SCREEN_MAIN, (tv->delayUpdateCounter & 2) ? 6 : -6);
+        GX_SetMasterBrightness((tv->delayUpdateCounter & 2) ? 5 : -5);
 
         if (tv->delayUpdateCounter > 0) {
             tv->delayUpdateCounter--;
         } else {
-            SetScreenColorBrightness(DS_SCREEN_MAIN, 0);
+            GX_SetMasterBrightness(0);
             tv->broadcastStage = 2;
             *state = RIT_APP_STATE_BROADCAST_PRINT_STAGE;
         }

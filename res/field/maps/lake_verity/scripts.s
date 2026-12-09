@@ -450,8 +450,6 @@ LakeVerity_Arc1OnFrameRoofLanding:
     SetFlag FLAG_HIDE_LAKE_VERITY_LOW_WATER_RIVAL
     SetVar VAR_ARC1_PROGRESS, 2
     Warp MAP_HEADER_TWINLEAF_TOWN_PLAYER_HOUSE_2F, 4, 6, DIR_NORTH
-    FadeScreenIn
-    WaitFadeScreen
     ReleaseAll
     End
 

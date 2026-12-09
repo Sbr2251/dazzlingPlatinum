@@ -1157,6 +1157,7 @@ typedef struct DistWorldPlatformProp {
     s8 opacity;
     s8 soundEffectState;
     u16 inView;
+    int bobbingLocalID;
     fx32 animProgress;
     fx32 animDelta;
     fx32 yOffset;
@@ -5034,6 +5035,7 @@ static BOOL DistWorldPlatformProp_AnimInit(OverworldAnimManager *animMan, void *
     platformProp->initialPos.y += initialPosOffset->y;
     platformProp->initialPos.z += initialPosOffset->z;
 
+    platformProp->bobbingLocalID = -1;
     platformProp->animProgress = LCRNG_Next() % (FX32_ONE * 8);
     platformProp->animDelta = PLATFORM_PROP_ANIM_DELTA;
 
@@ -5044,10 +5046,30 @@ static BOOL DistWorldPlatformProp_AnimInit(OverworldAnimManager *animMan, void *
     return TRUE;
 }
 
+static void DistWorldPlatformProp_ClearBobbingObj(DistWorldPlatformProp *platformProp)
+{
+    if (platformProp->bobbingLocalID < 0) {
+        return;
+    }
+
+    const MapObjectManager *mapObjMan = platformProp->ghostProp.system->fieldSystem->mapObjMan;
+    MapObject *prevObj = MapObjMan_LocalMapObjByIndex(mapObjMan, platformProp->bobbingLocalID);
+    if (prevObj != NULL) {
+        VecFx32 spritePosOffset;
+        MapObject_GetSpritePosOffset(prevObj, &spritePosOffset);
+        spritePosOffset.y = 0;
+        MapObject_SetSpritePosOffset(prevObj, &spritePosOffset);
+    }
+
+    platformProp->bobbingLocalID = -1;
+}
+
 static void DistWorldPlatformProp_AnimExit(OverworldAnimManager *animMan, void *context)
 {
     DistWorldPlatformProp *platformProp = context;
     DistWorldGhostProp *ghostProp = &platformProp->ghostProp;
+
+    DistWorldPlatformProp_ClearBobbingObj(platformProp);
 
     if (DistWorldPropAnimInfo_IsAnimKindValid(ghostProp->template.propKind) == TRUE) {
         Simple3D_FreeAnimation(&platformProp->renderer->animation);
@@ -5073,6 +5095,7 @@ static void DistWorldPlatformProp_AnimTick(OverworldAnimManager *animMan, void *
     DistWorldGhostProp *ghostProp = &platformProp->ghostProp;
     DistWorldGhostPropTemplate *ghostPropTemplate = &ghostProp->template;
     BOOL slowDownAnimation = FALSE;
+    MapObject *standingObj = NULL;
     u32 mapHeaderID = DistWorldSystem_GetMapHeaderID(ghostProp->system);
 
     if (ghostProp->template.propKind == PROP_KIND_SMALL_PLATFORM && mapHeaderID == ghostProp->mapHeaderID) {
@@ -5084,7 +5107,10 @@ static void DistWorldPlatformProp_AnimTick(OverworldAnimManager *animMan, void *
         while (MapObjectMan_FindObjectWithStatus(mapObjMan, &mapObj, &startIdx, MAP_OBJ_STATUS_0) == TRUE) {
             if (MapObject_GetY(mapObj) == ghostPropTileY && MapObject_GetZ(mapObj) == ghostProp->template.tileZ && MapObject_GetX(mapObj) == ghostProp->template.tileX) {
                 slowDownAnimation = TRUE;
-                break;
+                if (!MapObject_IsHidden(mapObj)) {
+                    standingObj = mapObj;
+                    break;
+                }
             }
         }
     }
@@ -5093,6 +5119,23 @@ static void DistWorldPlatformProp_AnimTick(OverworldAnimManager *animMan, void *
 
     if (slowDownAnimation == TRUE) {
         platformProp->yOffset >>= 1;
+    }
+
+    if (ghostProp->template.propKind == PROP_KIND_SMALL_PLATFORM) {
+        if (standingObj != NULL) {
+            int localID = (int)MapObject_GetLocalID(standingObj);
+            if (platformProp->bobbingLocalID >= 0 && platformProp->bobbingLocalID != localID) {
+                DistWorldPlatformProp_ClearBobbingObj(platformProp);
+            }
+
+            VecFx32 spritePosOffset;
+            MapObject_GetSpritePosOffset(standingObj, &spritePosOffset);
+            spritePosOffset.y = platformProp->yOffset;
+            MapObject_SetSpritePosOffset(standingObj, &spritePosOffset);
+            platformProp->bobbingLocalID = localID;
+        } else if (platformProp->bobbingLocalID >= 0) {
+            DistWorldPlatformProp_ClearBobbingObj(platformProp);
+        }
     }
 
     platformProp->animProgress += platformProp->animDelta;

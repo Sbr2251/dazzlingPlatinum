@@ -47,27 +47,64 @@ def pack_narc(files: list[bytes]) -> bytes:
     return hdr + fatb + fntb + fimg
 
 
+def extract_npc_frame(npc_name: str, frame_idx: int) -> Image.Image:
+    im = Image.open(REPO_ROOT / "res/graphics/field_sprites/npc" / f"{npc_name}.png")
+    raw = im.convert("P")
+    rgba = im.convert("RGBA")
+    px = rgba.load()
+    pdata = raw.load()
+    for y in range(im.height):
+        for x in range(im.width):
+            if pdata[x, y] == 0:
+                px[x, y] = (0, 0, 0, 0)
+    return rgba.crop((0, frame_idx * 32, 32, (frame_idx + 1) * 32))
+
+
+def composite_interview_cast(frame: Image.Image) -> Image.Image:
+    """Place Cameraman, Reporter (holding mic), and Prof. Rowan in Lake Verity Castle's courtyard."""
+    from PIL import ImageDraw
+
+    out = frame.convert("RGBA")
+    # Subtle soft oval ground shadows under each actor's feet
+    shadow_layer = Image.new("RGBA", out.size, (0, 0, 0, 0))
+    sdr = ImageDraw.Draw(shadow_layer)
+    cast = [
+        ("cameraman", 12, 86, 108),   # facing East, shoulder camera aimed at Rowan
+        ("reporter",  12, 108, 110),  # facing East, holding mic toward Rowan
+        ("prof_rowan", 8, 134, 110),  # facing West, answering the interviewer
+    ]
+    for _, _, x, y in cast:
+        sdr.ellipse([x + 8, y + 25, x + 24, y + 31], fill=(16, 20, 28, 115))
+    out = Image.alpha_composite(out, shadow_layer)
+
+    for npc_name, fr_idx, x, y in cast:
+        spr = extract_npc_frame(npc_name, fr_idx)
+        out.paste(spr, (x, y), spr)
+    return out.convert("RGB")
+
+
 def build_tv_backdrop(src_png: Path, narc_path: Path, preview_path: Path) -> None:
     im = Image.open(src_png).convert("RGB")
     w, h = im.size  # 1024x576 wide capture of Lake Verity Castle & Lake
 
     # 1. Cleanly remove the centered player sprite from the stone courtyard using the
     #    identical repeating stone courtyard strip immediately to the left of the player!
-    #    In the 1024x576 shot of (31,36), Lucas sits roughly at x=470..555, y=215..305.
     patch_src = im.crop((342, 215, 427, 308))
     im.paste(patch_src, (470, 215))
 
     # 2. Crop to classic 4:3 centered on the Castle facade, red banners, glowing torches,
-    #    stone stairs, wildflowers & sparkling blue lake water (completely excluding
-    #    the top-right >> MAX HUD pill and right-edge tab arrow!).
+    #    stone stairs, wildflowers & sparkling blue lake water (excluding HUD pills).
     crop_h = h
     crop_w = int(round(crop_h * 4 / 3))  # 768x576
-    x0 = (w - crop_w) // 2 - 20  # slight shift left to showcase stone stairs + both banners!
+    x0 = (w - crop_w) // 2 - 20
     x0 = max(0, min(w - crop_w, x0))
     frame = im.crop((x0, 0, x0 + crop_w, crop_h)).resize((256, 192), Image.Resampling.LANCZOS)
 
-    # Slight crisp contrast boost so it still pops under tv_app.c's 7/16 darkening blend
+    # Slight crisp contrast boost so it pops under tv_app.c's 7/16 darkening blend
     frame = ImageEnhance.Contrast(frame).enhance(1.08)
+
+    # Composite Cameraman, Interviewer (with mic), and Prof. Rowan conducting the interview!
+    frame = composite_interview_cast(frame)
 
     # 3. Quantize to 224 colors mapped to palette indices 32..255 (slots 0..31 are
     #    reserved by tv_app.c for bezel & white broadcast text!).
