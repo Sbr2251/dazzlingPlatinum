@@ -24,8 +24,12 @@ Checks:
                    command (known macro), and a GoTo/Call there must not
                    target movement data or a constant. Regression guard for
                    the pret-merge damage repaired in 02a21151a8.
+  playfanfare_sfx  PlayFanfare called with SEQ_SE_* sound effect instead of PlaySE
+  map_integrity    Matrix 0 checks: unassigned chunk headers (Mystery Zone),
+                   walkable-seam altitude jumps, missing BMD0 material textures
+                   in areaData's texture set, and unswimmable interior water
 """
-import argparse, glob, json, os, re, sys
+import argparse, glob, json, os, re, struct, sys
 from collections import Counter
 
 LABEL_RE = re.compile(r'^([A-Za-z_][A-Za-z0-9_]*):\s*$')
@@ -415,6 +419,246 @@ def check_route_dex(root):
     return [f"route_dex: {line}" for line in (r.stdout + r.stderr).splitlines() if line.strip()] if r.returncode else []
 
 
+def _nns_dict_names(data, offset):
+    n = data[offset + 1]
+    dh = offset + struct.unpack_from("<H", data, offset + 6)[0]
+    _esz, name_off = struct.unpack_from("<HH", data, dh)
+    return [
+        data[dh + name_off + 16 * i : dh + name_off + 16 * (i + 1)].rstrip(b"\0").decode("latin1")
+        for i in range(n)
+    ]
+
+
+def _nsbtx_tex_names(path):
+    with open(path, "rb") as f:
+        data = f.read()
+    if len(data) < 16:
+        return set()
+    n = struct.unpack_from("<H", data, 14)[0]
+    offs = struct.unpack_from(f"<{n}I", data, 16)
+    t = next((o for o in offs if data[o : o + 4] == b"TEX0"), None)
+    if t is None:
+        return set()
+    tex_dict = struct.unpack_from("<H", data, t + 0x0E)[0]
+    return set(_nns_dict_names(data, t + tex_dict))
+
+
+def _bmd_tex_names(bmd):
+    if len(bmd) < 16 or bmd[:4] != b"BMD0":
+        return None
+    n = struct.unpack_from("<H", bmd, 14)[0]
+    offs = struct.unpack_from(f"<{n}I", bmd, 16)
+    mdl_o = next((o for o in offs if bmd[o : o + 4] == b"MDL0"), None)
+    if mdl_o is None:
+        return None
+    mn = bmd[mdl_o + 8 + 1]
+    mdh = (mdl_o + 8) + struct.unpack_from("<H", bmd, mdl_o + 8 + 6)[0]
+    mesz, _mno = struct.unpack_from("<HH", bmd, mdh)
+    tex_names = set()
+    for i in range(mn):
+        m_rel = struct.unpack_from("<I", bmd, mdh + 4 + mesz * i)[0]
+        mo = mdl_o + m_rel
+        ofs_mat = struct.unpack_from("<I", bmd, mo + 8)[0]
+        mat_o = mo + ofs_mat
+        ofs_tex = struct.unpack_from("<H", bmd, mat_o)[0]
+        tex_names.update(_nns_dict_names(bmd, mat_o + ofs_tex))
+    return tex_names
+
+
+def check_map_integrity(root):
+    """Catch custom-map regressions in Matrix 0:
+    1. Non-filler map chunks with MAP_HEADER_EVERYWHERE ('Mystery Zone' hazard)
+    2. Matrix altitude jumps >= 4 across walkable seams
+    3. BMD0 material textures missing from the chunk's areaData map_texture_set
+    4. Strictly-interior unswimmable water tiles (0x15 + 0x8000 surrounded by 0x15)
+    """
+    groups_path = os.path.join(root, "res/field/maps/groups.json")
+    if not os.path.exists(groups_path):
+        return []
+    with open(groups_path, encoding="utf-8") as f:
+        groups = json.load(f)
+    if not groups:
+        return []
+
+    m0 = groups[0]
+    maps_grid = m0.get("maps", [])
+    headers_grid = m0.get("headers", [])
+    alts_grid = m0.get("altitudes", [])
+    rows = len(maps_grid)
+    cols = len(maps_grid[0]) if rows else 0
+
+    # Vanilla Sinnoh border/filler chunks that legitimately carry MAP_HEADER_EVERYWHERE
+    filler_maps = {"MAP_NONE", "MAP_173", "MAP_174", "MAP_175", "MAP_176", "MAP_177", "MAP_178", "MAP_179"}
+    # Snow/mountain border fillers use MAP_HEADER_EVERYWHERE (area_data_000) in groups.json
+    # and are only rendered when an adjacent snow/mountain zone's areaData is active.
+    texset_exceptions = {
+        ("MAP_176", "MAP_HEADER_EVERYWHERE"),
+        ("MAP_177", "MAP_HEADER_EVERYWHERE"),
+        ("MAP_179", "MAP_HEADER_EVERYWHERE"),
+    }
+
+    map_cache = {}
+
+    def load_map_bin(mp):
+        if mp in map_cache:
+            return map_cache[mp]
+        if not mp or mp == "MAP_NONE" or "_" not in mp:
+            map_cache[mp] = None
+            return None
+        try:
+            num = int(mp.split("_", 1)[1])
+        except ValueError:
+            map_cache[mp] = None
+            return None
+        p = os.path.join(root, f"res/field/mapmodels/data/map_data_{num:03d}.bin")
+        if not os.path.exists(p):
+            map_cache[mp] = None
+            return None
+        with open(p, "rb") as f:
+            raw = f.read()
+        if len(raw) < 16:
+            map_cache[mp] = None
+            return None
+        per_len, bld_len, mdl_len, _bdg_len = struct.unpack_from("<4I", raw, 0)
+        terrain = struct.unpack_from("<1024H", raw, 16) if per_len >= 0x800 and len(raw) >= 16 + 0x800 else None
+        bmd = raw[16 + per_len + bld_len : 16 + per_len + bld_len + mdl_len] if mdl_len > 0 else b""
+        bmd_texs = _bmd_tex_names(bmd) if bmd else None
+        map_cache[mp] = (num, terrain, bmd_texs)
+        return map_cache[mp]
+
+    texset_cache = {}
+    header_texset_cache = {}
+
+    def get_texset_for_header(hd):
+        if hd in header_texset_cache:
+            return header_texset_cache[hd]
+        if not hd.startswith("MAP_HEADER_"):
+            header_texset_cache[hd] = None
+            return None
+        dname = hd[len("MAP_HEADER_") :].lower()
+        hp = os.path.join(root, f"res/field/maps/{dname}/header.json")
+        if not os.path.exists(hp):
+            header_texset_cache[hd] = None
+            return None
+        with open(hp, encoding="utf-8") as f:
+            area = json.load(f).get("areaData")
+        if not area:
+            header_texset_cache[hd] = None
+            return None
+        ap = os.path.join(root, f"res/field/area_data/{area}.json")
+        if not os.path.exists(ap):
+            header_texset_cache[hd] = None
+            return None
+        with open(ap, encoding="utf-8") as f:
+            ts = json.load(f).get("mapTextureSet")
+        if not ts:
+            header_texset_cache[hd] = None
+            return None
+        tp = os.path.join(root, f"res/field/mapmodels/texture_sets/{ts}.nsbtx")
+        if not os.path.exists(tp):
+            header_texset_cache[hd] = None
+            return None
+        if ts not in texset_cache:
+            texset_cache[ts] = _nsbtx_tex_names(tp)
+        header_texset_cache[hd] = (ts, texset_cache[ts])
+        return header_texset_cache[hd]
+
+    errs = []
+    seen_pairs = set()
+    seen_maps = set()
+
+    for r in range(rows):
+        for c in range(cols):
+            mp = maps_grid[r][c]
+            hd = headers_grid[r][c]
+
+            # 1. Unassigned custom chunk headers ("Mystery Zone" hazard)
+            if hd == "MAP_HEADER_EVERYWHERE" and mp not in filler_maps:
+                errs.append(
+                    f"map_integrity: res/field/maps/groups.json: Matrix 0 (col={c}, row={r}) "
+                    f"has non-filler map '{mp}' with header 'MAP_HEADER_EVERYWHERE' (Mystery Zone hazard)"
+                )
+
+            if mp == "MAP_NONE":
+                continue
+
+            info = load_map_bin(mp)
+            if not info:
+                continue
+            num, terrain, bmd_texs = info
+
+            # 2. Matrix altitude anomalies across walkable seams
+            if hd != "MAP_HEADER_EVERYWHERE" and terrain is not None:
+                aa = alts_grid[r][c]
+                if c + 1 < cols:
+                    hb = headers_grid[r][c + 1]
+                    mb = maps_grid[r][c + 1]
+                    if hb != "MAP_HEADER_EVERYWHERE" and mb != "MAP_NONE":
+                        ab = alts_grid[r][c + 1]
+                        if abs(aa - ab) >= 4:
+                            ib = load_map_bin(mb)
+                            if ib and ib[1] is not None:
+                                tb = ib[1]
+                                if any((terrain[z * 32 + 31] & 0x8000) == 0 and (tb[z * 32] & 0x8000) == 0 for z in range(32)):
+                                    errs.append(
+                                        f"map_integrity: res/field/maps/groups.json: Matrix 0 walkable seam "
+                                        f"({c},{r}) {mp} (alt={aa}) <-> ({c+1},{r}) {mb} (alt={ab}) has altitude jump {abs(aa - ab)}"
+                                    )
+                if r + 1 < rows:
+                    hb = headers_grid[r + 1][c]
+                    mb = maps_grid[r + 1][c]
+                    if hb != "MAP_HEADER_EVERYWHERE" and mb != "MAP_NONE":
+                        ab = alts_grid[r + 1][c]
+                        if abs(aa - ab) >= 4:
+                            ib = load_map_bin(mb)
+                            if ib and ib[1] is not None:
+                                tb = ib[1]
+                                if any((terrain[31 * 32 + x] & 0x8000) == 0 and (tb[x] & 0x8000) == 0 for x in range(32)):
+                                    errs.append(
+                                        f"map_integrity: res/field/maps/groups.json: Matrix 0 walkable seam "
+                                        f"({c},{r}) {mp} (alt={aa}) <-> ({c},{r+1}) {mb} (alt={ab}) has altitude jump {abs(aa - ab)}"
+                                    )
+
+            # 3. Missing ground/material textures in chunk's own areaData
+            pair = (mp, hd)
+            if pair not in seen_pairs:
+                seen_pairs.add(pair)
+                if pair not in texset_exceptions and bmd_texs:
+                    ts_info = get_texset_for_header(hd)
+                    if ts_info is not None:
+                        ts_name, ts_texs = ts_info
+                        miss = sorted(bmd_texs - ts_texs)
+                        if miss:
+                            errs.append(
+                                f"map_integrity: res/field/mapmodels/data/map_data_{num:03d}.bin: "
+                                f"material texture(s) missing in {ts_name}.nsbtx (via {hd}): {', '.join(miss)}"
+                            )
+
+            # 4. Unswimmable strictly-interior water tiles (0x15 + 0x8000)
+            if mp not in seen_maps:
+                seen_maps.add(mp)
+                if terrain is not None:
+                    bad_water = [
+                        (lx, lz)
+                        for lz in range(2, 30)
+                        for lx in range(2, 30)
+                        if (terrain[lz * 32 + lx] & 0xFF) == 0x15
+                        and (terrain[lz * 32 + lx] & 0x8000)
+                        and all(
+                            (terrain[(lz + dz) * 32 + (lx + dx)] & 0xFF) == 0x15
+                            for dx, dz in ((-1, 0), (1, 0), (0, -1), (0, 1))
+                        )
+                    ]
+                    if bad_water:
+                        errs.append(
+                            f"map_integrity: res/field/mapmodels/data/map_data_{num:03d}.bin: "
+                            f"{len(bad_water)} unswimmable strictly-interior water tile(s) (0x8015) "
+                            f"surrounded by water (e.g. {bad_water[0]})"
+                        )
+
+    return errs
+
+
 CHECKS = {
     "gen5_move_cam": check_gen5_move_cam,
     "route_dex": check_route_dex,
@@ -426,6 +670,7 @@ CHECKS = {
     "waitfanfare": check_waitfanfare,
     "self_loops": check_self_loops,
     "playfanfare_sfx": check_playfanfare_sfx,
+    "map_integrity": check_map_integrity,
 }
 
 def main(argv=None):
