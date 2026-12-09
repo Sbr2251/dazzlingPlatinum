@@ -18,5 +18,6 @@ void Easy3D_InitWithTexSize(const u8 heapID, enum TextureVramSize texVramSize);
 void Easy3D_Shutdown(void);
 BOOL Easy3D_BindTextureToResource(void *resource, NNSG3dResTex *texture);
 BOOL Easy3D_UploadTextureToVRAM(NNSG3dResTex *texture);
+void Easy3D_RegisterTexPackNames(const NNSG3dResTex *texture);
 
 #endif // POKEPLATINUM_EASY3D_H

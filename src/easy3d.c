@@ -9,6 +9,9 @@
 #include "g3d_pipeline.h"
 #include "gx_layers.h"
 #include "system.h"
+#ifdef SDK_PORT
+#include <simulator/sim_texpack.h>
+#endif
 
 static void Easy3D_SetupEngine(void);
 
@@ -200,7 +203,37 @@ BOOL Easy3D_UploadTextureToVRAM(NNSG3dResTex *texture)
 
         NNS_G3dTexLoad(texture, TRUE);
         NNS_G3dPlttLoad(texture, TRUE);
+        Easy3D_RegisterTexPackNames(texture);
     }
 
     return TRUE;
+}
+
+void Easy3D_RegisterTexPackNames(const NNSG3dResTex *texture)
+{
+#ifdef SDK_PORT
+    if (texture == NULL) {
+        return;
+    }
+
+    const NNSG3dResDict *dict = &texture->dict;
+    u32 texBase = NNS_GfdGetTexKeyAddr(texture->texInfo.vramKey);
+    u32 tex4x4Base = NNS_GfdGetTexKeyAddr(texture->tex4x4Info.vramKey);
+    for (u32 i = 0; i < dict->numEntry; i++) {
+        const NNSG3dResName *resName = NNS_G3dGetResNameByIdx(dict, i);
+        const NNSG3dResDictTexData *td = NNS_G3dGetTexDataByIdx(texture, i);
+        if (resName == NULL || td == NULL) {
+            continue;
+        }
+        u32 fmt = (td->texImageParam >> 26) & 7;
+        u32 baseAddr = (fmt == GX_TEXFMT_COMP4x4) ? tex4x4Base : texBase;
+        u32 vramAddr = baseAddr + ((td->texImageParam & 0xFFFF) << 3);
+        char nameBuf[17];
+        memcpy(nameBuf, resName->name, 16);
+        nameBuf[16] = '\0';
+        SIM_TexPack_RegisterVramName(vramAddr, nameBuf);
+    }
+#else
+    (void)texture;
+#endif
 }

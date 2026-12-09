@@ -1,4 +1,5 @@
 #include "resource_collection.h"
+#include "easy3d.h"
 
 #include <nitro.h>
 #include <string.h>
@@ -489,6 +490,7 @@ static void TexRes_UploadToVRam(NNSG3dResTex *texRes, TextureResource *texResour
     if ((NNS_G3dTexGetRequiredSize(texRes) == 0 || texResource->texKey != NNS_GFD_ALLOC_ERROR_TEXKEY)
         && (NNS_G3dTex4x4GetRequiredSize(texRes) == 0 || texResource->tex4x4Key != NNS_GFD_ALLOC_ERROR_TEXKEY)) {
         NNS_G3dTexLoad(texRes, TRUE);
+        Easy3D_RegisterTexPackNames(texRes);
     }
     if (NNS_G3dPlttGetRequiredSize(texRes) == 0 || texResource->paletteKey != NNS_GFD_ALLOC_ERROR_PLTTKEY) {
         NNS_G3dPlttLoad(texRes, TRUE);

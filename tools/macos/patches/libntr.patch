@@ -1110,10 +1110,10 @@ index 05e603b..5ab6675 100644
  }
 diff --git a/include/simulator/fx_texpack.hpp b/include/simulator/fx_texpack.hpp
 new file mode 100644
-index 0000000..f6bb456
+index 0000000..c5c21b5
 --- /dev/null
 +++ b/include/simulator/fx_texpack.hpp
-@@ -0,0 +1,46 @@
+@@ -0,0 +1,47 @@
 +// fx_texpack: hash-keyed texture replacement for the SDL GPU backend.
 +//
 +// Every G3 texture the game decodes gets a stable 64-bit hash. When a
@@ -1139,7 +1139,8 @@ index 0000000..f6bb456
 +// same replacement. Consumed by the next Resolve call.
 +void SetPendingSource(const std::uint8_t *texels, std::size_t texelBytes,
 +                      const std::uint8_t *palette, std::size_t paletteBytes,
-+                      int format, int width, int height);
++                      int format, int width, int height,
++                      std::uint32_t vramAddr = 0xFFFFFFFFu);
 +
 +bool Enabled();
 +bool DumpEnabled();
@@ -4262,6 +4263,27 @@ index 918fea4..e88b503 100644
  }
  
  
+diff --git a/include/simulator/sim_texpack.h b/include/simulator/sim_texpack.h
+new file mode 100644
+index 0000000..98f05cd
+--- /dev/null
++++ b/include/simulator/sim_texpack.h
+@@ -0,0 +1,15 @@
++// C-callable registration hook for name-based TexturePack overrides
++// (TexturePack/by_name/<name>.png). Implemented in render_gpu/fx_texpack.cpp.
++#pragma once
++
++#include <stdint.h>
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++void SIM_TexPack_RegisterVramName(uint32_t vramAddr, const char *name);
++
++#ifdef __cplusplus
++}
++#endif
 diff --git a/include/simulator/sim_weather.h b/include/simulator/sim_weather.h
 new file mode 100644
 index 0000000..1338cc1
@@ -22647,10 +22669,10 @@ index 0000000..18c94ad
 +} // namespace SIM::Render
 diff --git a/libraries/sim/src/render_gpu/fx_texpack.cpp b/libraries/sim/src/render_gpu/fx_texpack.cpp
 new file mode 100644
-index 0000000..1f94b72
+index 0000000..90f56b2
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/fx_texpack.cpp
-@@ -0,0 +1,289 @@
+@@ -0,0 +1,352 @@
 +// fx_texpack implementation. See include/simulator/fx_texpack.hpp.
 +#include <simulator/fx_texpack.hpp>
 +#include <simulator/sim_platform.h> // ios-platform hook
@@ -22804,8 +22826,27 @@ index 0000000..1f94b72
 +  std::uint64_t baseHash = 0;
 +  std::uint64_t paletteHash = 0;
 +  int format = 0;
++  std::string texName;
 +};
 +Pending gPending;
++
++std::unordered_map<std::uint32_t, std::string> gVramNames;
++
++std::string SanitizeName(const char *raw) {
++  if (!raw) return "";
++  std::string out;
++  for (int i = 0; i < 16 && raw[i] != '\0'; ++i) {
++    unsigned char ch = (unsigned char)raw[i];
++    if ((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') ||
++        (ch >= '0' && ch <= '9') || ch == '_' || ch == '-' || ch == '.') {
++      out.push_back((char)ch);
++    }
++  }
++  if (out.empty() || out == "." || out == ".." || out.find("..") != std::string::npos) {
++    return "";
++  }
++  return out;
++}
 +
 +std::string HashName(std::uint64_t h) {
 +  char buf[17];
@@ -22819,10 +22860,11 @@ index 0000000..1f94b72
 +  std::vector<std::uint8_t> pixels;
 +};
 +std::unordered_map<std::uint64_t, CacheEntry> gCache;
++std::unordered_map<std::string, CacheEntry> gNameCache;
 +std::unordered_set<std::uint64_t> gDumped;
 +
 +void DumpOne(std::uint64_t hash, int w, int h, const void *rgba8, int format,
-+             std::uint64_t paletteHash) {
++             std::uint64_t paletteHash, const std::string &texName) {
 +  const Config &c = Cfg();
 +  if (c.dir.empty() || !rgba8 || w <= 0 || h <= 0) return;
 +  if (!gDumped.insert(hash).second) return;
@@ -22836,26 +22878,25 @@ index 0000000..1f94b72
 +  }
 +  FILE *m = std::fopen(Join(c.dir, "manifest.csv").c_str(), "a");
 +  if (m) {
-+    std::fprintf(m, "%s,%d,%d,%d,%016llx,unknown\n", name.c_str(), w, h,
-+                 format, (unsigned long long)paletteHash);
++    const char *label = texName.empty() ? "unknown" : texName.c_str();
++    std::fprintf(m, "%s,%d,%d,%d,%016llx,%s\n", name.c_str(), w, h,
++                 format, (unsigned long long)paletteHash, label);
 +    std::fclose(m);
 +  }
 +}
 +
-+bool LoadReplacement(std::uint64_t hash, int origW, int origH,
-+                     CacheEntry &out) {
-+  const Config &c = Cfg();
-+  std::string path = Join(c.dir, HashName(hash) + ".png");
++bool LoadReplacementPath(const std::string &path, int origW, int origH,
++                         CacheEntry &out) {
 +  SDL_Surface *surf = SDL_LoadPNG(path.c_str());
 +  if (!surf) return false;
 +  SDL_Surface *rgba = SDL_ConvertSurface(surf, SDL_PIXELFORMAT_RGBA32);
 +  SDL_DestroySurface(surf);
 +  if (!rgba) return false;
 +  bool ok = false;
-+  // Any integer scale 1x-4x of the original, same aspect.
++  // Any integer scale 1x-8x of the original, same aspect.
 +  if (origW > 0 && origH > 0 && rgba->w % origW == 0 &&
 +      rgba->h % origH == 0 && rgba->w / origW == rgba->h / origH &&
-+      rgba->w / origW >= 1 && rgba->w / origW <= 4) {
++      rgba->w / origW >= 1 && rgba->w / origW <= 8) {
 +    out.found = true;
 +    out.width = rgba->w;
 +    out.height = rgba->h;
@@ -22864,18 +22905,32 @@ index 0000000..1f94b72
 +                          (std::size_t)rgba->w * rgba->h * 4);
 +    ok = true;
 +  } else {
-+    std::fprintf(stderr, "texpack: %s is %dx%d, need 1x-4x of %dx%d\n",
++    std::fprintf(stderr, "texpack: %s is %dx%d, need 1x-8x of %dx%d\n",
 +                 path.c_str(), rgba->w, rgba->h, origW, origH);
 +  }
 +  SDL_DestroySurface(rgba);
 +  return ok;
 +}
 +
++bool LoadReplacement(std::uint64_t hash, int origW, int origH,
++                     CacheEntry &out) {
++  const Config &c = Cfg();
++  return LoadReplacementPath(Join(c.dir, HashName(hash) + ".png"), origW, origH, out);
++}
++
++bool LoadReplacementByName(const std::string &texName, int origW, int origH,
++                           CacheEntry &out) {
++  const Config &c = Cfg();
++  if (texName.empty() || c.dir.empty()) return false;
++  return LoadReplacementPath(Join(Join(c.dir, "by_name"), texName + ".png"), origW, origH, out);
++}
++
 +} // namespace
 +
 +void SetPendingSource(const std::uint8_t *texels, std::size_t texelBytes,
 +                      const std::uint8_t *palette, std::size_t paletteBytes,
-+                      int format, int width, int height) {
++                      int format, int width, int height,
++                      std::uint32_t vramAddr) {
 +  const Config &c = Cfg();
 +  if (!c.enabled && !c.dump) return; // no hashing cost when the lane is off
 +  std::uint64_t h = kFnvOffset;
@@ -22888,6 +22943,8 @@ index 0000000..1f94b72
 +  if (palette) ph = FnvMix(ph, palette, paletteBytes);
 +  gPending.paletteHash = ph;
 +  gPending.format = format;
++  auto nit = (vramAddr != 0xFFFFFFFFu) ? gVramNames.find(vramAddr) : gVramNames.end();
++  gPending.texName = (nit != gVramNames.end()) ? nit->second : std::string();
 +  gPending.set = true;
 +}
 +
@@ -22899,6 +22956,7 @@ index 0000000..1f94b72
 +  const Config &c = Cfg();
 +  Pending pending = gPending;
 +  gPending.set = false;
++  gPending.texName.clear();
 +  if (!c.enabled && !c.dump) return out;
 +  if (width <= 0 || height <= 0 || !rgba8) return out;
 +
@@ -22921,9 +22979,29 @@ index 0000000..1f94b72
 +  }
 +  out.hash = hash;
 +
-+  if (c.dump) DumpOne(hash, width, height, rgba8, format, paletteHash);
++  if (c.dump) DumpOne(hash, width, height, rgba8, format, paletteHash, pending.texName);
 +  if (!c.enabled || c.dir.empty()) return out;
 +
++  // 1. Name-based override (TexturePack/by_name/<tex_name>.png) takes precedence:
++  //    survives 4bpp palette/pixel tweaks without recomputing FNV64 hashes!
++  if (!pending.texName.empty()) {
++    std::string cacheKey = pending.texName + ":" + std::to_string(width) + "x" + std::to_string(height);
++    auto nit = gNameCache.find(cacheKey);
++    if (nit == gNameCache.end()) {
++      CacheEntry entry;
++      LoadReplacementByName(pending.texName, width, height, entry);
++      nit = gNameCache.emplace(std::move(cacheKey), std::move(entry)).first;
++    }
++    if (nit->second.found) {
++      out.found = true;
++      out.width = nit->second.width;
++      out.height = nit->second.height;
++      out.pixels = nit->second.pixels;
++      return out;
++    }
++  }
++
++  // 2. Fallback to existing FNV64 hash-based override (TexturePack/<hash>.png).
 +  auto it = gCache.find(hash);
 +  if (it == gCache.end()) {
 +    CacheEntry entry;
@@ -22940,6 +23018,13 @@ index 0000000..1f94b72
 +}
 +
 +} // namespace SIM::Render::TexPack
++
++extern "C" void SIM_TexPack_RegisterVramName(std::uint32_t vramAddr, const char *name) {
++  std::string clean = SIM::Render::TexPack::SanitizeName(name);
++  if (!clean.empty()) {
++    SIM::Render::TexPack::gVramNames[vramAddr] = std::move(clean);
++  }
++}
 diff --git a/libraries/sim/src/render_gpu/fx_weather.cpp b/libraries/sim/src/render_gpu/fx_weather.cpp
 new file mode 100644
 index 0000000..4579a2c
@@ -59618,7 +59703,7 @@ index 77300c2..0000000
 -}
 \ No newline at end of file
 diff --git a/libraries/sim/src/sim_g3_GlobalState.cpp b/libraries/sim/src/sim_g3_GlobalState.cpp
-index c6d82f5..fdebb8c 100644
+index c6d82f5..cc9efd4 100644
 --- a/libraries/sim/src/sim_g3_GlobalState.cpp
 +++ b/libraries/sim/src/sim_g3_GlobalState.cpp
 @@ -1,19 +1,50 @@
@@ -60049,16 +60134,18 @@ index c6d82f5..fdebb8c 100644
  			// decode texture and create it in the cache
  			//Convert the DS texture data into a format opengl can understand
  			u8 * outTexBuf = new u8[4*texImageParam.textureSSize * texImageParam.textureTSize];
-@@ -247,10 +455,16 @@ void GlobalState::FlushDrawCall() {
+@@ -247,10 +455,18 @@ void GlobalState::FlushDrawCall() {
  					break;
  			}
  
 +			// fx_texpack hook: record the raw source (palette hashed
-+			// separately) so the GPU backend can name this texture.
++			// separately) and VRAM offset so the GPU backend can resolve
++			// by texture name (TexturePack/by_name/<name>.png) or hash.
 +			SIM::Render::TexPack::SetPendingSource(
 +			    vramTex, vramTexBufSize, (const u8 *)vramPltt,
 +			    texKey.usePalette ? plttHashLen : 0, (int)texImageParam.textureFormat,
-+			    (int)texImageParam.textureSSize, (int)texImageParam.textureTSize);
++			    (int)texImageParam.textureSSize, (int)texImageParam.textureTSize,
++			    (std::uint32_t)texOff);
  			// This creates a GL texture and uploads it to the GPU with glTexImage2D
  			texture = std::make_shared<SIM::G3::Texture>(texImageParam.textureTSize, texImageParam.textureSSize, outTexBuf);
  
@@ -60067,7 +60154,7 @@ index c6d82f5..fdebb8c 100644
  
  			// Texture buffer can be freed now, it has been sent to the GPU
  			delete[] outTexBuf;
-@@ -284,10 +498,11 @@ void GlobalState::FlushDrawCall() {
+@@ -284,10 +500,11 @@ void GlobalState::FlushDrawCall() {
  
  		float fogDepthBoundary[32];
  		float fogDensity[32];
@@ -60081,7 +60168,7 @@ index c6d82f5..fdebb8c 100644
  		}
  
          mCurrentDrawCall->SetFogDepthTable(fogDepthBoundary);
-@@ -302,13 +517,13 @@ void GlobalState::FlushDrawCall() {
+@@ -302,13 +519,13 @@ void GlobalState::FlushDrawCall() {
          return;
      }
  
@@ -60097,7 +60184,7 @@ index c6d82f5..fdebb8c 100644
      }
  
      mTransparentDrawCalls.clear();
-@@ -454,7 +669,6 @@ MtxFx44 GlobalState::GetCurrentMatrix() {
+@@ -454,7 +671,6 @@ MtxFx44 GlobalState::GetCurrentMatrix() {
  }
  
  void * GlobalState::GetTexturePointer() {
@@ -60105,7 +60192,7 @@ index c6d82f5..fdebb8c 100644
  	switch( mVramTex ){
  		case GX_VRAM_TEX_0_A:
  		case GX_VRAM_TEX_01_AB:
-@@ -464,48 +678,32 @@ void * GlobalState::GetTexturePointer() {
+@@ -464,48 +680,32 @@ void * GlobalState::GetTexturePointer() {
  		case GX_VRAM_TEX_01_AD:
  		case GX_VRAM_TEX_012_ABD:
  		case GX_VRAM_TEX_012_ACD:
@@ -60159,7 +60246,7 @@ index c6d82f5..fdebb8c 100644
  }
  
  void GlobalState::SetCurrentMatrix(const MtxFx44& matrix) {
-@@ -546,7 +744,23 @@ void GlobalState::SetPositionMatrix(const MtxFx44& matrix) {
+@@ -546,7 +746,23 @@ void GlobalState::SetPositionMatrix(const MtxFx44& matrix) {
  void GlobalState::UpdateClipMatrix() {
      mCurrentClipMatrix = Util::MultiplyMtxFx44(mCurrentPositionMatrix, mCurrentProjectionMatrix);
  
