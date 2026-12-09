@@ -4,8 +4,12 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "constants/charcode.h"
 #include "constants/fieldmap.h"
+#include "constants/graphics.h"
+#include "constants/narc.h"
 #include "constants/species.h"
+#include "constants/string.h"
 
 #include "applications/town_map/defs.h"
 #include "applications/town_map/graphics.h"
@@ -15,9 +19,15 @@
 #include "bg_window.h"
 #include "char_transfer.h"
 #include "font.h"
+#include "graphics.h"
 #include "heap.h"
 #include "map_header_util.h"
 #include "map_matrix.h"
+#include "message.h"
+#include "narc.h"
+#include "pltt_transfer.h"
+#include "pokemon_icon.h"
+#include "render_oam.h"
 #include "render_window.h"
 #include "route_dex.h"
 #include "route_dex_card.h"
@@ -26,6 +36,10 @@
 #include "system.h"
 #include "text.h"
 #include "touch_screen.h"
+
+#ifdef SDK_PORT
+#include "port/sim_config_prj.h"
+#endif
 
 // Bottom-screen layout (tiles) while the cards are enabled. The card sits above the zoom button,
 // which moves from the middle of the screen to the bottom; the L/R arrows flank the button.
@@ -74,8 +88,44 @@ enum RouteArrow {
     NUM_ROUTE_ARROWS,
 };
 
+// Wide 16:9 single-screen Right Route Dex Panel (x = 224..342, cols 28..42, rows 0..23)
+#define WIDE_PANEL_TILE_X 28
+#define WIDE_PANEL_X_PX   (WIDE_PANEL_TILE_X * TILE_WIDTH_PIXELS)
+#define WIDE_PANEL_TILES_W 15
+#define WIDE_PANEL_TILES_H 24
+#define WIDE_PANEL_CANVAS_W (WIDE_PANEL_TILES_W * TILE_WIDTH_PIXELS)
+#define WIDE_PANEL_CANVAS_H (WIDE_PANEL_TILES_H * TILE_HEIGHT_PIXELS)
+#define WIDE_CARD_W       116
+#define WIDE_CARD_COLS    4
+#define WIDE_RDC_TILE     24
+#define WIDE_RDC_GAP      2
+#define WIDE_RDC_FRAME    3
+#define WIDE_RDC_PAD      4
+#define WIDE_RDC_INSET    (WIDE_RDC_FRAME + WIDE_RDC_PAD)
+#define WIDE_RDC_HEADER_H 14
+#define WIDE_ICON_SIZE    32
+#define WIDE_ICON_BYTES   (WIDE_ICON_SIZE * WIDE_ICON_SIZE / 2)
+#define WIDE_PIP_SLOT     256
+#define WIDE_PIP_BYTES    (2 * WIDE_PIP_SLOT)
+
+typedef struct WideCardIcon {
+    s16 x;
+    s16 y;
+    u8 palette;
+    u8 *frames;
+    u32 vramOffset;
+    u16 charName;
+} WideCardIcon;
+
+typedef struct WideCardPip {
+    s16 x;
+    s16 y;
+    u8 moon;
+} WideCardPip;
+
 struct TownMapRouteCards {
     BOOL fake;
+    BOOL wideMode;
     int numRoutes;
     s8 *routeX; // Town Map cell of each route, -1 = not reachable on the map
     s8 *routeZ;
@@ -85,13 +135,28 @@ struct TownMapRouteCards {
     int overrideZ;
     RouteDexCardViewTemplate viewTemplate;
     RouteDexCardView *view; // NULL until the first card is drawn (or when VRAM ran out)
-    CharTransferAllocation objVram; // icons and pips of the card (sub OBJ VRAM)
+    CharTransferAllocation objVram; // icons and pips of the card (sub OBJ VRAM, or main OBJ VRAM in wideMode)
     BOOL nameShown;
     Window nameWindow;
     Window arrowWindows[NUM_ROUTE_ARROWS];
     RouteDexCard card;
     String *name;
     String *text;
+    // Wide 16:9 single-screen right panel state
+    Window wideWindow;
+    BOOL hasWideWindow;
+    BOOL ownsWidePltt;
+    u32 widePlttResourceID;
+    int widePlttSlot;
+    NNSG2dPaletteData widePlttData;
+    u16 widePltt[4 * 16];
+    u16 widePipCharName;
+    int numWideIcons;
+    WideCardIcon wideIcons[ROUTE_DEX_MAX_SPECIES];
+    int numWidePips;
+    WideCardPip widePips[ROUTE_DEX_MAX_SPECIES];
+    u16 wideAnimTimer;
+    u8 wideAnimFrame;
 };
 
 typedef struct TownMapRouteCell {
@@ -392,6 +457,503 @@ static BOOL Cards_FillCard(const TownMapRouteCards *rc, SaveData *saveData, u16 
     return TRUE;
 }
 
+// ---- Wide 16:9 single-screen Route Dex Panel (MAIN BG0 + MAIN OAM) ----
+
+enum {
+    WRDC_COL_NONE = 0,
+    WRDC_COL_WHITE,
+    WRDC_COL_MINT,
+    WRDC_COL_TEAL,
+    WRDC_COL_TEAL_DARK,
+    WRDC_COL_NAVY,
+    WRDC_COL_SLATE,
+    WRDC_COL_GREY,
+    WRDC_COL_DARK_TILE,
+    WRDC_COL_SILHOUETTE,
+    WRDC_COL_SUN,
+    WRDC_COL_YELLOW,
+    WRDC_COL_BADGE,
+    WRDC_COL_LIME,
+    WRDC_COL_GOLD,
+    WRDC_COL_GOLD_DARK,
+};
+
+#define WRDC_RGB8(r, g, b) GX_RGB((r) >> 3, (g) >> 3, (b) >> 3)
+
+static const u16 sWideChromePalette[16] = {
+    WRDC_RGB8(0, 197, 0),
+    WRDC_RGB8(255, 255, 255),
+    WRDC_RGB8(222, 246, 238),
+    WRDC_RGB8(164, 230, 222),
+    WRDC_RGB8(98, 156, 156),
+    WRDC_RGB8(49, 74, 98),
+    WRDC_RGB8(74, 98, 123),
+    WRDC_RGB8(172, 189, 197),
+    WRDC_RGB8(66, 82, 106),
+    WRDC_RGB8(24, 33, 49),
+    WRDC_RGB8(246, 156, 41),
+    WRDC_RGB8(255, 230, 115),
+    WRDC_RGB8(41, 49, 74),
+    WRDC_RGB8(189, 230, 90),
+    WRDC_RGB8(246, 197, 49),
+    WRDC_RGB8(189, 123, 24),
+};
+
+typedef struct WideCanvas {
+    u8 *px;
+    int w;
+    int h;
+} WideCanvas;
+
+static inline void WidePlot(WideCanvas *c, int x, int y, u8 col)
+{
+    if (x >= 0 && y >= 0 && x < c->w && y < c->h) {
+        c->px[y * c->w + x] = col;
+    }
+}
+
+static int WideCornerCut(int d, int radius)
+{
+    static const u8 sCut3[] = { 3, 1, 1 };
+    static const u8 sCut2[] = { 2, 1 };
+
+    if (radius >= 3) {
+        return d < 3 ? sCut3[d] : 0;
+    }
+    if (radius == 2) {
+        return d < 2 ? sCut2[d] : 0;
+    }
+    return d < radius ? 1 : 0;
+}
+
+static void WideRoundedRect(WideCanvas *c, int x, int y, int w, int h, int radius, const u8 *ring, int ringLen, u8 fill)
+{
+    for (int j = 0; j < h; j++) {
+        int dy = j < h - 1 - j ? j : h - 1 - j;
+        for (int i = 0; i < w; i++) {
+            int dx = i < w - 1 - i ? i : w - 1 - i;
+            if (dx < radius && dy < radius) {
+                int cut = WideCornerCut(dy, radius);
+                if (dx < cut) {
+                    continue;
+                }
+            }
+            int d = dx < dy ? dx : dy;
+            if (dx < radius && dy < radius) {
+                int ddx = dx - WideCornerCut(dy, radius);
+                int ddy = dy - WideCornerCut(dx, radius);
+                d = ddx < ddy ? ddx : ddy;
+            }
+            u8 col = d < ringLen ? ring[d] : fill;
+            WidePlot(c, x + i, y + j, col);
+        }
+    }
+}
+
+static void WideDrawFrame(WideCanvas *c, int x, int y, int w, int h)
+{
+    static const u8 sRing[] = { WRDC_COL_NAVY, WRDC_COL_TEAL, WRDC_COL_TEAL };
+    WideRoundedRect(c, x, y, w, h, 3, sRing, NELEMS(sRing), WRDC_COL_MINT);
+    WidePlot(c, x + 2, y + 2, WRDC_COL_TEAL_DARK);
+    WidePlot(c, x + w - 3, y + 2, WRDC_COL_TEAL_DARK);
+    WidePlot(c, x + 2, y + h - 3, WRDC_COL_TEAL_DARK);
+    WidePlot(c, x + w - 3, y + h - 3, WRDC_COL_TEAL_DARK);
+}
+
+static void WideDrawTileBg(WideCanvas *c, int x, int y, BOOL dark)
+{
+    u8 ring = dark ? WRDC_COL_NAVY : WRDC_COL_GREY;
+    WideRoundedRect(c, x, y, WIDE_RDC_TILE, WIDE_RDC_TILE, 2, &ring, 1, dark ? WRDC_COL_DARK_TILE : WRDC_COL_WHITE);
+}
+
+static inline u8 WideIconPixel(const u8 *chars, int x, int y)
+{
+    int tile = (y / 8) * 4 + (x / 8);
+    u8 b = chars[tile * TILE_SIZE_4BPP + (y % 8) * 4 + (x % 8) / 2];
+    return (x & 1) ? (b >> 4) : (b & 0xF);
+}
+
+static void WideDrawIconGlyph(WideCanvas *c, const u8 *chars, int tileX, int tileY, BOOL hollow)
+{
+    int ox = tileX - 4;
+    int oy = tileY - 8;
+
+    for (int y = 0; y < WIDE_ICON_SIZE; y++) {
+        for (int x = 0; x < WIDE_ICON_SIZE; x++) {
+            if (WideIconPixel(chars, x, y) == 0) {
+                continue;
+            }
+            int cx = ox + x;
+            int cy = oy + y;
+            if (cx <= tileX || cy <= tileY || cx >= tileX + WIDE_RDC_TILE - 1 || cy >= tileY + WIDE_RDC_TILE - 1) {
+                continue;
+            }
+            if (hollow) {
+                BOOL edge = x == 0 || y == 0 || x == WIDE_ICON_SIZE - 1 || y == WIDE_ICON_SIZE - 1
+                    || WideIconPixel(chars, x - 1, y) == 0 || WideIconPixel(chars, x + 1, y) == 0
+                    || WideIconPixel(chars, x, y - 1) == 0 || WideIconPixel(chars, x, y + 1) == 0;
+                if (edge) {
+                    WidePlot(c, cx, cy, WRDC_COL_SLATE);
+                }
+            } else {
+                WidePlot(c, cx, cy, WRDC_COL_SILHOUETTE);
+            }
+        }
+    }
+}
+
+static void WideDrawText(WideCanvas *c, BgConfig *bgConfig, const String *str, int x, int y, int maxW, int maxH)
+{
+    Window win;
+    int wTiles = (maxW + 7) / 8;
+    int hTiles = (maxH + 7) / 8;
+
+    if (wTiles <= 0 || hTiles <= 0) {
+        return;
+    }
+
+    Window_Init(&win);
+    Window_AddToTopLeftCorner(bgConfig, &win, wTiles, hTiles, 0, 0);
+    if (win.pixels == NULL) {
+        return;
+    }
+
+    Text_AddPrinterWithParamsColorAndSpacing(&win, FONT_SYSTEM, str, 0, 0, TEXT_SPEED_NO_TRANSFER, TEXT_COLOR(WRDC_COL_NAVY, WRDC_COL_GREY, WRDC_COL_NONE), 0, 0, NULL);
+
+    const u8 *pixels = win.pixels;
+    int drawW = maxW < wTiles * 8 ? maxW : wTiles * 8;
+    int drawH = maxH < hTiles * 8 ? maxH : hTiles * 8;
+
+    for (int j = 0; j < drawH; j++) {
+        for (int i = 0; i < drawW; i++) {
+            int tile = (j / 8) * wTiles + (i / 8);
+            u8 b = pixels[tile * TILE_SIZE_4BPP + (j % 8) * 4 + (i % 8) / 2];
+            u8 col = (i & 1) ? (b >> 4) : (b & 0xF);
+            if (col != 0) {
+                WidePlot(c, x + i, y + j, col);
+            }
+        }
+    }
+
+    Window_Remove(&win);
+}
+
+static void WidePack4bppTile(const u8 *src, int stride, u8 *dst)
+{
+    for (int y = 0; y < 8; y++) {
+        for (int x = 0; x < 8; x += 2) {
+            u8 p0 = src[y * stride + x] & 0xF;
+            u8 p1 = src[y * stride + x + 1] & 0xF;
+            dst[y * 4 + x / 2] = p0 | (p1 << 4);
+        }
+    }
+}
+
+static void WideBuildPips(u8 out[2][64])
+{
+    static const char *const sPipArt[2][8] = {
+        {
+            "...oo...",
+            ".oossoo.",
+            ".osyyso.",
+            "osyyysso",
+            "ossyssso",
+            ".osssso.",
+            ".oossoo.",
+            "...oo...",
+        },
+        {
+            "..oooo..",
+            ".oyyyo..",
+            "oyyoo...",
+            "oyyo....",
+            "oyyo....",
+            "oyyoo...",
+            ".oyyyo..",
+            "..oooo..",
+        },
+    };
+    for (int p = 0; p < 2; p++) {
+        for (int y = 0; y < 8; y++) {
+            for (int x = 0; x < 8; x++) {
+                char ch = sPipArt[p][y][x];
+                u8 col = WRDC_COL_NONE;
+                if (ch == 'o') {
+                    col = WRDC_COL_GOLD_DARK;
+                } else if (ch == 's') {
+                    col = WRDC_COL_SUN;
+                } else if (ch == 'y') {
+                    col = WRDC_COL_YELLOW;
+                }
+                out[p][y * 8 + x] = col;
+            }
+        }
+    }
+}
+
+static void WideFormatCount(String *dst, const RouteDexCard *card, enum HeapID heapID)
+{
+    String_Clear(dst);
+    if (!card->visited) {
+        String_AppendChar(dst, CHAR_QUESTION);
+        String_AppendChar(dst, CHAR_QUESTION);
+        String_AppendChar(dst, CHAR_QUESTION);
+        return;
+    }
+    String *num = String_Init(8, heapID);
+    String_FormatInt(num, card->numFilled, 2, PADDING_MODE_NONE, CHARSET_MODE_EN);
+    String_Concat(dst, num);
+    String_AppendChar(dst, CHAR_SLASH);
+    String_FormatInt(num, card->numTiles, 2, PADDING_MODE_NONE, CHARSET_MODE_EN);
+    String_Concat(dst, num);
+    String_Free(num);
+}
+
+static void WideDrawBadge(WideCanvas *c, int bx, int by)
+{
+    static const char *const sBadgeGlyphs[3][5] = {
+        { ".#.", "##.", ".#.", ".#.", "###" },
+        { "###", "#.#", "#.#", "#.#", "###" },
+        { "#.#", "..#", ".#.", "#..", "#.#" },
+    };
+    static const char *const sCrown[5] = {
+        "#...#...#",
+        "##.###.##",
+        "#########",
+        "#########",
+        "sssssssss",
+    };
+    const int W = 23, H = 22;
+    u8 mask[22][23];
+    memset(mask, 0, sizeof(mask));
+    for (int y = 0; y < H; y++) {
+        int x0, x1;
+        if (y <= 5) {
+            x0 = W / 2 - 1 - 2 * y;
+            x1 = W / 2 + 1 + 2 * y;
+        } else {
+            x0 = (y - 5) / 4;
+            x1 = W - 1 - x0;
+        }
+        for (int x = (x0 < 0 ? 0 : x0); x <= x1 && x < W; x++) {
+            mask[y][x] = 1;
+        }
+    }
+    for (int y = 0; y < H; y++) {
+        for (int x = 0; x < W; x++) {
+            if (!mask[y][x]) {
+                continue;
+            }
+            BOOL edge = x == 0 || y == 0 || x == W - 1 || y == H - 1 || !mask[y][x - 1] || !mask[y][x + 1] || !mask[y - 1][x] || !mask[y + 1][x];
+            WidePlot(c, bx + x, by + y, edge ? WRDC_COL_LIME : WRDC_COL_BADGE);
+        }
+    }
+    int crownX = bx + (W - 9) / 2;
+    int crownY = by + 3;
+    for (int y = 0; y < 5; y++) {
+        for (int x = 0; x < 9; x++) {
+            char ch = sCrown[y][x];
+            if (ch == '#') {
+                WidePlot(c, crownX + x, crownY + y, WRDC_COL_GOLD);
+            } else if (ch == 's') {
+                WidePlot(c, crownX + x, crownY + y, WRDC_COL_GOLD_DARK);
+            }
+        }
+    }
+    static const u8 sOrder[4] = { 0, 1, 1, 2 };
+    int textX = bx + (W - 15) / 2;
+    int textY = by + 11;
+    for (int g = 0; g < 4; g++) {
+        for (int y = 0; y < 5; y++) {
+            for (int x = 0; x < 3; x++) {
+                if (sBadgeGlyphs[sOrder[g]][y][x] == '#') {
+                    WidePlot(c, textX + g * 4 + x, textY + y, WRDC_COL_LIME);
+                }
+            }
+        }
+    }
+}
+
+static void WideLoadObj(u32 vramOffset, const void *src, u32 size)
+{
+    DC_FlushRange((void *)src, size);
+    GX_LoadOBJ(src, vramOffset, size);
+}
+
+static void WideFreeIcons(TownMapRouteCards *rc)
+{
+    for (int i = 0; i < rc->numWideIcons; i++) {
+        if (rc->wideIcons[i].frames != NULL) {
+            Heap_Free(rc->wideIcons[i].frames);
+            rc->wideIcons[i].frames = NULL;
+        }
+    }
+    rc->numWideIcons = 0;
+    rc->numWidePips = 0;
+}
+
+static void WideDrawDescription(WideCanvas *canvas, TownMapAppData *appData, int x, int y, int maxW, int maxH)
+{
+    TownMapBlock *mapBlock = appData->graphicsMan->hoveredBlock;
+    if (mapBlock == NULL || maxH < 16) {
+        return;
+    }
+
+    int curY = y;
+    if (mapBlock->areaDescString != 0xFFFF &&
+        (appData->context->descCheckResults[mapBlock->index].areaDescHasCheck == FALSE ||
+         appData->context->descCheckResults[mapBlock->index].areaDescCheckResult)) {
+        String *areaStr = MessageLoader_GetNewString(appData->townMapStrings, mapBlock->areaDescString);
+        WideDrawText(canvas, appData->bgConfig, areaStr, x, curY, maxW, maxH);
+        String_Free(areaStr);
+        curY += 36;
+    }
+
+    if (curY + 16 <= y + maxH &&
+        mapBlock->landmarkDescString != 0xFFFF &&
+        (appData->context->descCheckResults[mapBlock->index].landmarkDescHasCheck == FALSE ||
+         appData->context->descCheckResults[mapBlock->index].landmarkCheckResult)) {
+        String *landStr = MessageLoader_GetNewString(appData->townMapStrings, mapBlock->landmarkDescString);
+        WideDrawText(canvas, appData->bgConfig, landStr, x, curY, maxW, y + maxH - curY);
+        String_Free(landStr);
+    }
+}
+
+static void WideDrawRightPanel(TownMapAppData *appData, TownMapRouteCards *rc, int mapHeader, const RouteDexCard *card)
+{
+    WideFreeIcons(rc);
+    if (!rc->hasWideWindow) {
+        return;
+    }
+
+    WideCanvas canvas;
+    canvas.w = WIDE_PANEL_CANVAS_W;
+    canvas.h = WIDE_PANEL_CANVAS_H;
+    canvas.px = Heap_Alloc(appData->heapID, canvas.w * canvas.h);
+    memset(canvas.px, 0, canvas.w * canvas.h);
+
+    int cardBottom = 0;
+
+    if (card != NULL) {
+        int n = card->numTiles > 0 ? card->numTiles : 1;
+        if (n > ROUTE_DEX_MAX_SPECIES) {
+            n = ROUTE_DEX_MAX_SPECIES;
+        }
+        int rows = (n + WIDE_CARD_COLS - 1) / WIDE_CARD_COLS;
+        int tilesH = rows * WIDE_RDC_TILE + (rows - 1) * WIDE_RDC_GAP;
+        int panelH = 2 * WIDE_RDC_INSET + WIDE_RDC_HEADER_H + tilesH;
+        int cardY = (rows >= 5) ? 4 : 8;
+        BOOL badge = card->visited && card->numTiles > 0 && card->numFilled >= card->numTiles;
+
+        WideDrawFrame(&canvas, 0, cardY, WIDE_CARD_W, panelH);
+        cardBottom = cardY + panelH;
+
+        MapHeader_LoadName(mapHeader, appData->heapID, rc->name);
+        String *countStr = String_Init(16, appData->heapID);
+        WideFormatCount(countStr, card, appData->heapID);
+        int countW = Font_CalcStringWidth(FONT_SYSTEM, countStr, 0);
+        int rightEdge = badge ? (WIDE_CARD_W - 23 + 2) : (WIDE_CARD_W - WIDE_RDC_INSET);
+        int countX = rightEdge - countW;
+        int titleX = WIDE_RDC_INSET;
+        int titleMaxW = countX - 4 - titleX;
+
+        if (titleMaxW > 8) {
+            WideDrawText(&canvas, appData->bgConfig, rc->name, titleX, cardY + WIDE_RDC_FRAME + 1, titleMaxW, 16);
+        }
+        WideDrawText(&canvas, appData->bgConfig, countStr, countX, cardY + WIDE_RDC_FRAME + 1, countW + 2, 16);
+        String_Free(countStr);
+
+        if (badge) {
+            WideDrawBadge(&canvas, WIDE_CARD_W + 2 - 23, cardY > 4 ? cardY - 6 : 0);
+        }
+
+        NARC *narc = NARC_ctor(NARC_INDEX_POKETOOL__ICONGRA__PL_POKE_ICON, appData->heapID);
+        u32 unit = TILE_SIZE_4BPP * CharTransfer_GetBlockSize(GX_GetOBJVRamModeChar());
+        u32 vramCursor = rc->objVram.offset + WIDE_PIP_BYTES;
+        u32 vramEnd = rc->objVram.offset + rc->objVram.size;
+
+        for (int i = 0; i < n; i++) {
+            const RouteDexTile *tile = &card->tiles[i];
+            int row = i / WIDE_CARD_COLS;
+            int col = i % WIDE_CARD_COLS;
+            int tx = WIDE_RDC_INSET + col * (WIDE_RDC_TILE + WIDE_RDC_GAP);
+            int ty = cardY + WIDE_RDC_INSET + WIDE_RDC_HEADER_H + row * (WIDE_RDC_TILE + WIDE_RDC_GAP);
+            BOOL dark = !card->visited || tile->state == ROUTE_DEX_TILE_DARK;
+
+            WideDrawTileBg(&canvas, tx, ty, dark);
+
+            if (!card->visited) {
+                continue;
+            }
+
+            if (tile->timeMark == ROUTE_DEX_TIME_DAY || tile->timeMark == ROUTE_DEX_TIME_NIGHT) {
+                WideCardPip *pip = &rc->widePips[rc->numWidePips++];
+                pip->x = WIDE_PANEL_X_PX + tx + WIDE_RDC_TILE - 9;
+                pip->y = ty + 1;
+                pip->moon = (tile->timeMark == ROUTE_DEX_TIME_NIGHT) ? 1 : 0;
+            }
+
+            void *ncgr = LoadMemberFromOpenNARC(narc, PokeIconSpriteIndex(tile->species, FALSE, 0), FALSE, appData->heapID, TRUE);
+            NNSG2dCharacterData *charData = NULL;
+            if (ncgr != NULL) {
+                if (NNS_G2dGetUnpackedCharacterData(ncgr, &charData) && charData->szByte >= WIDE_ICON_BYTES) {
+                    const u8 *chars = charData->pRawData;
+                    if (tile->state == ROUTE_DEX_TILE_FILLED && vramCursor + WIDE_ICON_BYTES <= vramEnd) {
+                        WideCardIcon *icon = &rc->wideIcons[rc->numWideIcons++];
+                        u32 frameBytes = charData->szByte >= 2 * WIDE_ICON_BYTES ? 2 * WIDE_ICON_BYTES : WIDE_ICON_BYTES;
+                        icon->x = WIDE_PANEL_X_PX + tx - 4;
+                        icon->y = ty - 8;
+                        icon->palette = PokeIconPaletteIndex(tile->species, 0, FALSE);
+                        icon->frames = Heap_Alloc(appData->heapID, 2 * WIDE_ICON_BYTES);
+                        memcpy(icon->frames, chars, frameBytes);
+                        if (frameBytes < 2 * WIDE_ICON_BYTES) {
+                            memcpy(icon->frames + WIDE_ICON_BYTES, chars, WIDE_ICON_BYTES);
+                        }
+                        icon->vramOffset = vramCursor;
+                        icon->charName = vramCursor / unit;
+                        WideLoadObj(vramCursor, icon->frames + rc->wideAnimFrame * WIDE_ICON_BYTES, WIDE_ICON_BYTES);
+                        vramCursor += WIDE_ICON_BYTES;
+                    } else {
+                        WideDrawIconGlyph(&canvas, chars, tx, ty, tile->state == ROUTE_DEX_TILE_HOLLOW);
+                    }
+                }
+                Heap_Free(ncgr);
+            }
+        }
+        NARC_dtor(narc);
+
+        // If there's room below the Route Dex Card and the location has a description, show it.
+        TownMapBlock *blk = appData->graphicsMan->hoveredBlock;
+        if (blk != NULL && cardBottom + 48 <= 188 &&
+            (blk->areaDescString != 0xFFFF || blk->landmarkDescString != 0xFFFF)) {
+            int descY = cardBottom + 4;
+            int descH = 188 - descY;
+            WideDrawFrame(&canvas, 0, descY, WIDE_CARD_W, descH);
+            WideDrawDescription(&canvas, appData, WIDE_RDC_INSET, descY + WIDE_RDC_FRAME + 2, WIDE_CARD_W - 2 * WIDE_RDC_INSET, descH - 2 * WIDE_RDC_INSET);
+        }
+    } else if (appData->graphicsMan->hoveredBlock != NULL) {
+        int panelY = 8;
+        int panelH = 176;
+        WideDrawFrame(&canvas, 0, panelY, WIDE_CARD_W, panelH);
+        WideDrawText(&canvas, appData->bgConfig, appData->hoveredMapName, WIDE_RDC_INSET, panelY + WIDE_RDC_FRAME + 2, WIDE_CARD_W - 2 * WIDE_RDC_INSET, 16);
+        for (int i = WIDE_RDC_INSET; i < WIDE_CARD_W - WIDE_RDC_INSET; i++) {
+            WidePlot(&canvas, i, panelY + WIDE_RDC_FRAME + 19, WRDC_COL_TEAL_DARK);
+        }
+        WideDrawDescription(&canvas, appData, WIDE_RDC_INSET, panelY + WIDE_RDC_FRAME + 24, WIDE_CARD_W - 2 * WIDE_RDC_INSET, panelH - WIDE_RDC_FRAME - 28);
+    }
+
+    u8 *dst = rc->wideWindow.pixels;
+    for (int t = 0; t < WIDE_PANEL_TILES_W * WIDE_PANEL_TILES_H; t++) {
+        WidePack4bppTile(&canvas.px[(t / WIDE_PANEL_TILES_W) * 8 * canvas.w + (t % WIDE_PANEL_TILES_W) * 8], canvas.w, dst + t * TILE_SIZE_4BPP);
+    }
+
+    Heap_Free(canvas.px);
+
+    Window_LoadTiles(&rc->wideWindow);
+    Window_PutToTilemap(&rc->wideWindow);
+    Bg_ScheduleTilemapTransfer(appData->bgConfig, BG_LAYER_MAIN_0);
+}
+
 // ---- Card drawing ----
 
 static const TextColor sCardTextColor = TEXT_COLOR(1, 2, 15);
@@ -424,6 +986,11 @@ static void ShowNameWindow(TownMapAppData *appData, TownMapRouteCards *rc, BOOL 
 // above the zoom button. card == NULL: no route card here, a frame with the location name.
 static void TownMap_DrawRouteCard(TownMapAppData *appData, TownMapRouteCards *rc, int mapHeader, const RouteDexCard *card)
 {
+    if (rc->wideMode) {
+        WideDrawRightPanel(appData, rc, mapHeader, card);
+        return;
+    }
+
     BOOL drawn = FALSE;
 
     if (card != NULL) {
@@ -684,6 +1251,61 @@ void TownMap_RouteCard_Init(TownMapAppData *appData)
         rc->overrideZ = appData->initialCursorZ;
     }
 
+    rc->wideMode = appData->wideSingleScreen;
+
+    if (rc->wideMode) {
+        Window_Init(&rc->wideWindow);
+        Window_Add(appData->bgConfig, &rc->wideWindow, BG_LAYER_MAIN_0, WIDE_PANEL_TILE_X, 0, WIDE_PANEL_TILES_W, WIDE_PANEL_TILES_H, PLTT_CARD, 1);
+        rc->hasWideWindow = TRUE;
+        Bg_LoadPalette(BG_LAYER_MAIN_0, (void *)sWideChromePalette, sizeof(sWideChromePalette), PLTT_OFFSET(PLTT_CARD));
+
+        u32 vramNeed = WIDE_PIP_BYTES + ROUTE_DEX_MAX_SPECIES * WIDE_ICON_BYTES;
+        if (CharTransfer_AllocRange(vramNeed, FALSE, NNS_G2D_VRAM_TYPE_2DMAIN, &rc->objVram)) {
+            u8 pips8[2][64];
+            u8 pipChars[WIDE_PIP_BYTES];
+            memset(pipChars, 0, sizeof(pipChars));
+            WideBuildPips(pips8);
+            WidePack4bppTile(pips8[0], 8, pipChars);
+            WidePack4bppTile(pips8[1], 8, pipChars + WIDE_PIP_SLOT);
+            WideLoadObj(rc->objVram.offset, pipChars, WIDE_PIP_BYTES);
+            u32 unit = TILE_SIZE_4BPP * CharTransfer_GetBlockSize(GX_GetOBJVRamModeChar());
+            rc->widePipCharName = rc->objVram.offset / unit;
+        } else {
+            memset(&rc->objVram, 0, sizeof(rc->objVram));
+        }
+
+        memcpy(rc->widePltt, sWideChromePalette, sizeof(sWideChromePalette));
+        NARC *iconNarc = NARC_ctor(NARC_INDEX_POKETOOL__ICONGRA__PL_POKE_ICON, appData->heapID);
+        NNSG2dPaletteData *iconPltt = NULL;
+        void *nclr = LoadMemberFromOpenNARC(iconNarc, PokeIconPalettesFileIndex(), FALSE, appData->heapID, TRUE);
+        if (nclr != NULL && NNS_G2dGetUnpackedPaletteData(nclr, &iconPltt)) {
+            u32 sz = iconPltt->szByte < 3 * PALETTE_SIZE_BYTES ? iconPltt->szByte : 3 * PALETTE_SIZE_BYTES;
+            memcpy(&rc->widePltt[16], iconPltt->pRawData, sz);
+        }
+        if (nclr != NULL) {
+            Heap_Free(nclr);
+        }
+        NARC_dtor(iconNarc);
+
+        PlttTransferTaskTemplate ptmpl;
+        rc->widePlttData.fmt = GX_TEXFMT_PLTT16;
+        rc->widePlttData.bExtendedPlt = FALSE;
+        rc->widePlttData.szByte = sizeof(rc->widePltt);
+        rc->widePlttData.pRawData = rc->widePltt;
+        rc->widePlttResourceID = 0x52447700;
+        ptmpl.data = &rc->widePlttData;
+        ptmpl.vramType = NNS_G2D_VRAM_TYPE_2DMAIN;
+        ptmpl.plttIndex = 4;
+        ptmpl.resourceID = rc->widePlttResourceID;
+        if (PlttTransfer_RequestFreeSpace(&ptmpl)) {
+            rc->ownsWidePltt = TRUE;
+            rc->widePlttSlot = PlttTransfer_GetPlttOffset(PlttTransfer_GetPaletteProxy(rc->widePlttResourceID), NNS_G2D_VRAM_TYPE_2DMAIN);
+        }
+
+        appData->routeCards = rc;
+        return;
+    }
+
     Window_Add(appData->bgConfig, &rc->nameWindow, BG_LAYER_SUB_0, NAME_WINDOW_X, NAME_WINDOW_Y, NAME_WINDOW_WIDTH, NAME_WINDOW_HEIGHT, PLTT_TEXT, BASE_TILE_NAME);
     Window_Add(appData->bgConfig, &rc->arrowWindows[ROUTE_ARROW_PREV], BG_LAYER_SUB_0, ARROW_L_WINDOW_X, ARROW_WINDOW_Y, ARROW_WINDOW_WIDTH, ARROW_WINDOW_HEIGHT, PLTT_TEXT, BASE_TILE_ARROW_L);
     Window_Add(appData->bgConfig, &rc->arrowWindows[ROUTE_ARROW_NEXT], BG_LAYER_SUB_0, ARROW_R_WINDOW_X, ARROW_WINDOW_Y, ARROW_WINDOW_WIDTH, ARROW_WINDOW_HEIGHT, PLTT_TEXT, BASE_TILE_ARROW_R);
@@ -722,6 +1344,30 @@ void TownMap_RouteCard_Free(TownMapAppData *appData)
         return;
     }
 
+    if (rc->wideMode) {
+        WideFreeIcons(rc);
+        if (rc->hasWideWindow) {
+            Window_ClearTilemap(&rc->wideWindow);
+            Bg_ScheduleTilemapTransfer(appData->bgConfig, BG_LAYER_MAIN_0);
+            Window_Remove(&rc->wideWindow);
+            rc->hasWideWindow = FALSE;
+        }
+        if (rc->ownsWidePltt) {
+            PlttTransfer_ResetTask(rc->widePlttResourceID);
+            rc->ownsWidePltt = FALSE;
+        }
+        if (rc->objVram.size != 0) {
+            CharTransfer_ClearRange(&rc->objVram);
+        }
+        String_Free(rc->text);
+        String_Free(rc->name);
+        Heap_Free(rc->routeZ);
+        Heap_Free(rc->routeX);
+        Heap_Free(rc);
+        appData->routeCards = NULL;
+        return;
+    }
+
     RouteDexCardView_Free(rc->view);
 
     if (rc->objVram.size != 0) {
@@ -750,6 +1396,11 @@ void TownMap_RouteCard_DrawBottomScreen(TownMapAppData *appData)
     // Nothing of the zoomed-in screen may be printed over the card's tiles from now on.
     appData->locationChanged = FALSE;
 
+    if (rc->wideMode) {
+        UpdateCard(appData, rc, TRUE);
+        return;
+    }
+
     LoadStandardWindowGraphics(appData->bgConfig, BG_LAYER_SUB_0, BASE_TILE_FRAME, PLTT_FRAME, STANDARD_WINDOW_SYSTEM, appData->heapID);
     DrawArrowWindow(appData, rc, ROUTE_ARROW_PREV);
     DrawArrowWindow(appData, rc, ROUTE_ARROW_NEXT);
@@ -777,9 +1428,51 @@ void TownMap_RouteCard_Hide(TownMapAppData *appData)
 
 void TownMap_RouteCard_Update(TownMapAppData *appData)
 {
-    if (appData->routeCards != NULL) {
-        RouteDexCardView_Update(appData->routeCards->view);
+    TownMapRouteCards *rc = appData->routeCards;
+
+    if (rc == NULL) {
+        return;
     }
+
+    if (rc->wideMode) {
+#ifdef SDK_PORT
+        int period = SIM_Config_prj_DoubleStep() ? 16 : 8;
+#else
+        int period = 8;
+#endif
+        if (++rc->wideAnimTimer >= period) {
+            rc->wideAnimTimer = 0;
+            rc->wideAnimFrame ^= 1;
+            for (int i = 0; i < rc->numWideIcons; i++) {
+                WideLoadObj(rc->wideIcons[i].vramOffset, rc->wideIcons[i].frames + rc->wideAnimFrame * WIDE_ICON_BYTES, WIDE_ICON_BYTES);
+            }
+        }
+
+        if (!rc->ownsWidePltt) {
+            return;
+        }
+
+        NNSG2dOamManagerInstance *oamMan = RenderOam_GetScreenOam(DS_SCREEN_MAIN);
+        if (oamMan == NULL) {
+            return;
+        }
+
+        u32 unit = TILE_SIZE_4BPP * CharTransfer_GetBlockSize(GX_GetOBJVRamModeChar());
+        GXOamAttr oam;
+
+        for (int i = 0; i < rc->numWidePips; i++) {
+            G2_SetOBJAttr(&oam, rc->widePips[i].x & 0x1FF, rc->widePips[i].y & 0xFF, 0, GX_OAM_MODE_NORMAL, FALSE, GX_OAM_EFFECT_NONE, GX_OAM_SHAPE_8x8, GX_OAM_COLORMODE_16, rc->widePipCharName + rc->widePips[i].moon * (WIDE_PIP_SLOT / unit), rc->widePlttSlot, 0);
+            NNS_G2dEntryOamManagerOam(oamMan, &oam, 1);
+        }
+
+        for (int i = 0; i < rc->numWideIcons; i++) {
+            G2_SetOBJAttr(&oam, rc->wideIcons[i].x & 0x1FF, rc->wideIcons[i].y & 0xFF, 0, GX_OAM_MODE_NORMAL, FALSE, GX_OAM_EFFECT_NONE, GX_OAM_SHAPE_32x32, GX_OAM_COLORMODE_16, rc->wideIcons[i].charName, rc->widePlttSlot + 1 + rc->wideIcons[i].palette, 0);
+            NNS_G2dEntryOamManagerOam(oamMan, &oam, 1);
+        }
+        return;
+    }
+
+    RouteDexCardView_Update(rc->view);
 }
 
 void TownMap_RouteCard_OnCursorMoved(TownMapAppData *appData)
