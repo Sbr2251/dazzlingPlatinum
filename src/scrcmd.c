@@ -3540,9 +3540,8 @@ static BOOL ScrCmd_GetSelectedItem(ScriptContext *ctx)
 
 static BOOL ScrCmd_Unused_0BA(ScriptContext *ctx)
 {
-    FieldSystem *fieldSystem = ctx->fieldSystem;
-
-    sub_0203DFE8(ctx->task, NAMING_SCREEN_TYPE_PLAYER, 0, TRAINER_NAME_LEN, 0, NULL, ScriptContext_GetVarPointer(ctx));
+    FieldSystem_StartLakeVerityTvBroadcast(ctx->fieldSystem);
+    ScriptContext_Pause(ctx, ScriptContext_WaitForApplicationExit);
     return TRUE;
 }
 
