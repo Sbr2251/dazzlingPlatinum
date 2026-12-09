@@ -139,7 +139,8 @@
 #define PLATFORM_PROP_ANIM_TIMING_COUNT 8
 #define PLATFORM_PROP_ANIM_DELTA        0x800
 
-#define GIRATINA_SHADOW_EXTERNAL_COUNT 5
+#define GIRATINA_SHADOW_EXTERNAL_COUNT      5
+#define GIRATINA_SHADOW_EXTERNAL_ARC1_DEINO 5
 
 #define OBSTACLE_PROP_ANIM_DELTA 2
 
@@ -1143,6 +1144,7 @@ struct DistWorldSystem {
     DistWorldSkyBackground skyBg;
     DistWorldInactiveFloor inactiveFloor;
     DistWorldGiratinaShadowPropRenderer giratinaShadowPropRenderer;
+    OverworldAnimManager *arc1ShadowAnimMan;
     GXRgb edgeColorTable[G3X_EDGE_COLOR_TABLE_SIZE];
     u16 playingGiratinaArrival;
     u16 skyKind;
@@ -1671,6 +1673,7 @@ static void SetMapObjectPos(MapObject *mapObj, const VecFx32 *pos);
 static const OverworldAnimManagerFuncs sSkyCloudsAnimFuncs;
 static const OverworldAnimManagerFuncs sMovingPlatformPropAnimFuncs;
 static const OverworldAnimManagerFuncs sGiratinaShadowPropAnimFuncs;
+static const OverworldAnimManagerFuncs sArc1DeinoShadowAnimFuncs;
 static const OverworldAnimManagerFuncs sSimplePropAnimFuncs;
 static const fx32 sFloatingPlatformJumpOffsets[MAP_OBJECT_TILE_SIZE / FX32_ONE];
 static const FloatingPlatformJumpPointHandler sFloatingPlatformJumpPointHandlers[1];
@@ -8117,9 +8120,18 @@ static const DistWorldGiratinaShadowTemplate sGiratinaShadowExternal[GIRATINA_SH
 
 void DistWorld_StartGiratinaShadowEvent(FieldSystem *fieldSystem, u16 eventIndex)
 {
-    GF_ASSERT(eventIndex < GIRATINA_SHADOW_EXTERNAL_COUNT);
-
     DistWorldSystem *dwSystem = fieldSystem->unk_04->dynamicMapFeaturesData;
+
+    if (eventIndex == GIRATINA_SHADOW_EXTERNAL_ARC1_DEINO) {
+        if (dwSystem->arc1ShadowAnimMan != NULL) {
+            OverworldAnimManager_Finish(dwSystem->arc1ShadowAnimMan);
+            dwSystem->arc1ShadowAnimMan = NULL;
+        }
+        dwSystem->arc1ShadowAnimMan = FieldEffectManager_InitAnimManager(dwSystem->fieldSystem->fieldEffMan, &sArc1DeinoShadowAnimFuncs, NULL, 0, NULL, 0);
+        return;
+    }
+
+    GF_ASSERT(eventIndex < GIRATINA_SHADOW_EXTERNAL_COUNT);
     LoadGiratinaShadowPropAnimation(dwSystem, &sGiratinaShadowExternal[eventIndex]);
 }
 
@@ -8188,6 +8200,11 @@ static void Dummy0224E984(DistWorldSystem *system)
 static void FinishGiratinaShadowPropRenderer(DistWorldSystem *system)
 {
     DistWorldGiratinaShadowPropRenderer *giratinaRenderer = &system->giratinaShadowPropRenderer;
+
+    if (system->arc1ShadowAnimMan != NULL) {
+        OverworldAnimManager_Finish(system->arc1ShadowAnimMan);
+        system->arc1ShadowAnimMan = NULL;
+    }
 
     if (giratinaRenderer->animMan != NULL) {
         OverworldAnimManager_Finish(giratinaRenderer->animMan);
@@ -8326,6 +8343,256 @@ static const OverworldAnimManagerFuncs sGiratinaShadowPropAnimFuncs = {
     DistWorldGiratinaShadowProp_AnimExit,
     DistWorldGiratinaShadowProp_AnimTick,
     DistWorldGiratinaShadowProp_AnimRender
+};
+
+#define ARC1_DEINO_SHADOW_STEPS 32
+
+typedef struct Arc1DeinoShadow {
+    int step;
+    BOOL sfxPlayed;
+    BOOL finished;
+} Arc1DeinoShadow;
+
+static void Arc1DeinoShadow_DrawQuadXY(fx16 x0, fx16 y0, fx16 x1, fx16 y1, fx16 z0, fx16 z1)
+{
+    G3_Begin(GX_BEGIN_QUADS);
+    G3_Vtx(x0, y0, z0);
+    G3_Vtx(x1, y0, z0);
+    G3_Vtx(x1, y1, z1);
+    G3_Vtx(x0, y1, z1);
+    G3_End();
+}
+
+static void Arc1DeinoShadow_DrawTriXY(fx16 x0, fx16 y0, fx16 z0, fx16 x1, fx16 y1, fx16 z1, fx16 x2, fx16 y2, fx16 z2)
+{
+    G3_Begin(GX_BEGIN_TRIANGLES);
+    G3_Vtx(x0, y0, z0);
+    G3_Vtx(x1, y1, z1);
+    G3_Vtx(x2, y2, z2);
+    G3_End();
+}
+
+static void Arc1DeinoShadow_DrawRingSegment(fx16 cx, fx16 cy, fx16 outRx, fx16 outRy, fx16 inRx, fx16 inRy, fx16 tiltZ)
+{
+    // 8-segment hollowed-out ring in XY (tilted slightly toward the camera along Z)
+    static const s16 sCos8[9] = { 4096, 2896, 0, -2896, -4096, -2896, 0, 2896, 4096 };
+    static const s16 sSin8[9] = { 0, 2896, 4096, 2896, 0, -2896, -4096, -2896, 0 };
+
+    G3_Begin(GX_BEGIN_QUADS);
+    for (int i = 0; i < 8; i++) {
+        fx16 ox0 = (fx16)(cx + ((outRx * sCos8[i]) >> 12));
+        fx16 oy0 = (fx16)(cy + ((outRy * sSin8[i]) >> 12));
+        fx16 ix0 = (fx16)(cx + ((inRx * sCos8[i]) >> 12));
+        fx16 iy0 = (fx16)(cy + ((inRy * sSin8[i]) >> 12));
+        fx16 ox1 = (fx16)(cx + ((outRx * sCos8[i + 1]) >> 12));
+        fx16 oy1 = (fx16)(cy + ((outRy * sSin8[i + 1]) >> 12));
+        fx16 ix1 = (fx16)(cx + ((inRx * sCos8[i + 1]) >> 12));
+        fx16 iy1 = (fx16)(cy + ((inRy * sSin8[i + 1]) >> 12));
+
+        G3_Vtx(ox0, oy0, (fx16)(-(oy0 * tiltZ) >> 12));
+        G3_Vtx(ix0, iy0, (fx16)(-(iy0 * tiltZ) >> 12));
+        G3_Vtx(ix1, iy1, (fx16)(-(iy1 * tiltZ) >> 12));
+        G3_Vtx(ox1, oy1, (fx16)(-(oy1 * tiltZ) >> 12));
+    }
+    G3_End();
+}
+
+static void Arc1DeinoShadow_DrawDiscXY(fx16 cx, fx16 cy, fx16 rx, fx16 ry, fx16 tiltZ)
+{
+    static const s16 sCos8[9] = { 4096, 2896, 0, -2896, -4096, -2896, 0, 2896, 4096 };
+    static const s16 sSin8[9] = { 0, 2896, 4096, 2896, 0, -2896, -4096, -2896, 0 };
+
+    G3_Begin(GX_BEGIN_TRIANGLES);
+    for (int i = 0; i < 8; i++) {
+        fx16 x0 = (fx16)(cx + ((rx * sCos8[i]) >> 12));
+        fx16 y0 = (fx16)(cy + ((ry * sSin8[i]) >> 12));
+        fx16 x1 = (fx16)(cx + ((rx * sCos8[i + 1]) >> 12));
+        fx16 y1 = (fx16)(cy + ((ry * sSin8[i + 1]) >> 12));
+
+        G3_Vtx(cx, cy, (fx16)(-(cy * tiltZ) >> 12));
+        G3_Vtx(x0, y0, (fx16)(-(y0 * tiltZ) >> 12));
+        G3_Vtx(x1, y1, (fx16)(-(y1 * tiltZ) >> 12));
+    }
+    G3_End();
+}
+
+static BOOL Arc1DeinoShadow_AnimInit(OverworldAnimManager *animMan, void *context)
+{
+    Arc1DeinoShadow *shadow = context;
+    VecFx32 pos;
+
+    shadow->step = 0;
+    shadow->sfxPlayed = FALSE;
+    shadow->finished = FALSE;
+
+    // Start at the east side of the bottom area near the briefcase (x=20.5, y=1.0, z=24.5)
+    pos.x = (20 * 16 + 8) * FX32_ONE;
+    pos.y = 1 * 16 * FX32_ONE;
+    pos.z = (24 * 16 + 8) * FX32_ONE;
+    OverworldAnimManager_SetPosition(animMan, &pos);
+
+    return TRUE;
+}
+
+static void Arc1DeinoShadow_AnimExit(OverworldAnimManager *animMan, void *context)
+{
+    (void)animMan;
+    (void)context;
+}
+
+static void Arc1DeinoShadow_AnimTick(OverworldAnimManager *animMan, void *context)
+{
+    Arc1DeinoShadow *shadow = context;
+
+    if (!shadow->sfxPlayed) {
+        Sound_PlayEffect(SEQ_SE_DP_FW019_sseq);
+        shadow->sfxPlayed = TRUE;
+    }
+
+    if (shadow->finished) {
+        return;
+    }
+
+    VecFx32 pos;
+    OverworldAnimManager_GetPosition(animMan, &pos);
+
+    // Zip rapidly east-to-west across the bottom edge near the briefcase (9 tiles in 32 frames)
+    pos.x -= (FX32_ONE * 9) / 2;
+    shadow->step++;
+
+    if (shadow->step >= ARC1_DEINO_SHADOW_STEPS) {
+        shadow->finished = TRUE;
+    }
+
+    OverworldAnimManager_SetPosition(animMan, &pos);
+}
+
+static void Arc1DeinoShadow_AnimRender(OverworldAnimManager *animMan, void *context)
+{
+    Arc1DeinoShadow *shadow = context;
+
+    if (shadow->finished) {
+        return;
+    }
+
+    int alphaScale = 31;
+    if (shadow->step < 4) {
+        alphaScale = 8 + shadow->step * 6;
+    } else if (shadow->step > ARC1_DEINO_SHADOW_STEPS - 4) {
+        int rem = ARC1_DEINO_SHADOW_STEPS - shadow->step;
+        alphaScale = 6 + rem * 6;
+    }
+
+    int rimAlpha = (28 * alphaScale) / 31;
+    int coreAlpha = (6 * alphaScale) / 31;
+    if (rimAlpha < 1) {
+        rimAlpha = 1;
+    }
+    if (coreAlpha < 1) {
+        coreAlpha = 1;
+    }
+
+    u16 gaitAngle = (u16)((shadow->step * 7200) & 0xFFFF);
+    fx32 sinGait = FX_SinIdx(gaitAngle);
+    fx32 absSin = sinGait < 0 ? -sinGait : sinGait;
+    fx32 bounceY = (absSin * (FX32_ONE * 3)) >> FX32_SHIFT;
+    fx16 stride = (fx16)((sinGait * 900) >> FX32_SHIFT);
+    fx16 tiltZ = FX16_CONST(0.35f);
+
+    VecFx32 pos;
+    OverworldAnimManager_GetPosition(animMan, &pos);
+
+    G3_MtxMode(GX_MTXMODE_PROJECTION);
+    G3_LoadMtx44(NNS_G3dGlbGetProjectionMtx());
+
+    G3_MtxMode(GX_MTXMODE_POSITION_VECTOR);
+    G3_PushMtx();
+    G3_LoadMtx43(NNS_G3dGlbGetCameraMtx());
+    G3_Translate(pos.x, pos.y + bounceY, pos.z);
+    G3_Scale(FX32_ONE * 8, FX32_ONE * 8, FX32_ONE * 8);
+
+    G3_TexImageParam(GX_TEXFMT_NONE, GX_TEXGEN_NONE, GX_TEXSIZE_S8, GX_TEXSIZE_T8, GX_TEXREPEAT_NONE, GX_TEXFLIP_NONE, GX_TEXPLTTCOLOR0_USE, 0);
+    G3_MaterialColorDiffAmb(GX_RGB(31, 31, 31), GX_RGB(31, 31, 31), FALSE);
+    G3_MaterialColorSpecEmi(GX_RGB(0, 0, 0), GX_RGB(0, 0, 0), FALSE);
+
+    // 1. Hollowed-out translucent dark-violet inner core (background shows through)
+    G3_PolygonAttr(GX_LIGHTMASK_NONE, GX_POLYGONMODE_MODULATE, GX_CULL_NONE, 11, coreAlpha, 0);
+    G3_Color(GX_RGB(7, 2, 13));
+    Arc1DeinoShadow_DrawDiscXY(FX16_CONST(-0.32f), FX16_CONST(1.06f), FX16_CONST(0.27f), FX16_CONST(0.25f), tiltZ);
+    Arc1DeinoShadow_DrawDiscXY(FX16_CONST(0.45f), FX16_CONST(0.72f), FX16_CONST(0.31f), FX16_CONST(0.21f), tiltZ);
+
+    // 2. Pitch-dark void-indigo outer hollowed-out Deino silhouette rim
+    G3_PolygonAttr(GX_LIGHTMASK_NONE, GX_POLYGONMODE_MODULATE, GX_CULL_NONE, 10, rimAlpha, 0);
+    G3_Color(GX_RGB(1, 0, 3));
+
+    // Head ring (leaves hollow center)
+    Arc1DeinoShadow_DrawRingSegment(
+        FX16_CONST(-0.32f), FX16_CONST(1.06f),
+        FX16_CONST(0.50f), FX16_CONST(0.46f),
+        FX16_CONST(0.26f), FX16_CONST(0.23f),
+        tiltZ);
+
+    // Torso ring (leaves hollow center)
+    Arc1DeinoShadow_DrawRingSegment(
+        FX16_CONST(0.45f), FX16_CONST(0.72f),
+        FX16_CONST(0.56f), FX16_CONST(0.40f),
+        FX16_CONST(0.30f), FX16_CONST(0.20f),
+        tiltZ);
+
+    // Iconic Deino head crest/tuft
+    Arc1DeinoShadow_DrawTriXY(
+        FX16_CONST(-0.28f), FX16_CONST(1.46f), (fx16)(-(FX16_CONST(1.46f) * tiltZ) >> 12),
+        FX16_CONST(-0.04f), FX16_CONST(1.88f), (fx16)(-(FX16_CONST(1.88f) * tiltZ) >> 12),
+        FX16_CONST(0.10f), FX16_CONST(1.42f), (fx16)(-(FX16_CONST(1.42f) * tiltZ) >> 12));
+
+    // Forward snout
+    Arc1DeinoShadow_DrawTriXY(
+        FX16_CONST(-0.76f), FX16_CONST(1.02f), (fx16)(-(FX16_CONST(1.02f) * tiltZ) >> 12),
+        FX16_CONST(-1.04f), FX16_CONST(0.86f), (fx16)(-(FX16_CONST(0.86f) * tiltZ) >> 12),
+        FX16_CONST(-0.74f), FX16_CONST(0.76f), (fx16)(-(FX16_CONST(0.76f) * tiltZ) >> 12));
+
+    // Jagged neck ruff spikes
+    Arc1DeinoShadow_DrawTriXY(
+        FX16_CONST(-0.04f), FX16_CONST(1.18f), (fx16)(-(FX16_CONST(1.18f) * tiltZ) >> 12),
+        FX16_CONST(0.18f), FX16_CONST(1.30f), (fx16)(-(FX16_CONST(1.30f) * tiltZ) >> 12),
+        FX16_CONST(0.16f), FX16_CONST(0.98f), (fx16)(-(FX16_CONST(0.98f) * tiltZ) >> 12));
+
+    // Short tapered tail
+    Arc1DeinoShadow_DrawTriXY(
+        FX16_CONST(0.94f), FX16_CONST(0.84f), (fx16)(-(FX16_CONST(0.84f) * tiltZ) >> 12),
+        FX16_CONST(1.38f), FX16_CONST(1.02f), (fx16)(-(FX16_CONST(1.02f) * tiltZ) >> 12),
+        FX16_CONST(0.98f), FX16_CONST(0.60f), (fx16)(-(FX16_CONST(0.60f) * tiltZ) >> 12));
+
+    // 4 scurrying legs (animated stride)
+    Arc1DeinoShadow_DrawQuadXY((fx16)(FX16_CONST(-0.10f) + stride), FX16_CONST(0.02f), (fx16)(FX16_CONST(0.08f) + stride), FX16_CONST(0.42f), 0, (fx16)(-(FX16_CONST(0.42f) * tiltZ) >> 12));
+    Arc1DeinoShadow_DrawQuadXY((fx16)(FX16_CONST(0.06f) - stride), FX16_CONST(0.04f), (fx16)(FX16_CONST(0.22f) - stride), FX16_CONST(0.42f), 0, (fx16)(-(FX16_CONST(0.42f) * tiltZ) >> 12));
+    Arc1DeinoShadow_DrawQuadXY((fx16)(FX16_CONST(0.68f) - stride), FX16_CONST(0.02f), (fx16)(FX16_CONST(0.86f) - stride), FX16_CONST(0.42f), 0, (fx16)(-(FX16_CONST(0.42f) * tiltZ) >> 12));
+    Arc1DeinoShadow_DrawQuadXY((fx16)(FX16_CONST(0.84f) + stride), FX16_CONST(0.04f), (fx16)(FX16_CONST(1.00f) + stride), FX16_CONST(0.42f), 0, (fx16)(-(FX16_CONST(0.42f) * tiltZ) >> 12));
+
+    // 3. Trailing dark shadow wisps behind the zipping silhouette
+    int wispAlpha1 = (15 * alphaScale) / 31;
+    int wispAlpha2 = (9 * alphaScale) / 31;
+    if (wispAlpha1 > 0) {
+        G3_PolygonAttr(GX_LIGHTMASK_NONE, GX_POLYGONMODE_MODULATE, GX_CULL_NONE, 12, wispAlpha1, 0);
+        G3_Color(GX_RGB(3, 0, 7));
+        Arc1DeinoShadow_DrawDiscXY(FX16_CONST(1.62f), FX16_CONST(0.75f), FX16_CONST(0.22f), FX16_CONST(0.14f), tiltZ);
+    }
+    if (wispAlpha2 > 0) {
+        G3_PolygonAttr(GX_LIGHTMASK_NONE, GX_POLYGONMODE_MODULATE, GX_CULL_NONE, 13, wispAlpha2, 0);
+        G3_Color(GX_RGB(4, 1, 9));
+        Arc1DeinoShadow_DrawDiscXY(FX16_CONST(2.12f), FX16_CONST(0.68f), FX16_CONST(0.15f), FX16_CONST(0.10f), tiltZ);
+    }
+
+    G3_PopMtx(1);
+    G3_Color(GX_RGB(31, 31, 31));
+}
+
+static const OverworldAnimManagerFuncs sArc1DeinoShadowAnimFuncs = {
+    sizeof(Arc1DeinoShadow),
+    Arc1DeinoShadow_AnimInit,
+    Arc1DeinoShadow_AnimExit,
+    Arc1DeinoShadow_AnimTick,
+    Arc1DeinoShadow_AnimRender
 };
 
 static void InitSimplePropsForCurrentAndNextMaps(DistWorldSystem *system)
