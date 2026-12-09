@@ -7,6 +7,9 @@
 
 #include "applications/pokemon_summary_screen/main.h"
 #include "applications/pokemon_summary_screen/sprites.h"
+#ifdef SDK_PORT
+#include "port/sim_wide.h"
+#endif
 
 #include "camera.h"
 #include "gx_layers.h"
@@ -143,6 +146,12 @@ void PokemonSummaryScreen_Update3DGfx(PokemonSummaryScreen *summaryScreen)
 
         G3_MtxMode(GX_MTXMODE_PROJECTION);
         G3_Identity();
+#ifdef SDK_PORT
+        if (SIM_Wide_IsWideLayout()) {
+            fx32 scaleX = FX_Div(FX32_ONE * 4 / 3, SIM_Wide_AspectRatio());
+            G3_Scale(scaleX, FX32_ONE, FX32_ONE);
+        }
+#endif
         G3_MtxMode(GX_MTXMODE_POSITION_VECTOR);
         G3_Identity();
 
@@ -153,6 +162,21 @@ void PokemonSummaryScreen_Update3DGfx(PokemonSummaryScreen *summaryScreen)
     }
 
     NNS_G2dSetupSoftwareSpriteCamera();
+#ifdef SDK_PORT
+    if (SIM_Wide_IsWideLayout()) {
+        // In SIM_WIDE_SCENE_MENU_SINGLE with Wide2DWidth == 0, the compositor
+        // centers 2D layers in 4:3 while BG0 (3D) spans the full 16:9 viewport.
+        // Map the [0, 256] software-sprite X range into that centered 4:3 band
+        // so the 3D mon sprite aligns with the 2D portrait box and keeps 1:1 pixels.
+        fx32 scaleX = FX_Div(FX32_ONE * 4 / 3, SIM_Wide_AspectRatio());
+        fx32 offsetX = 128 * (FX32_ONE - scaleX);
+
+        G3_MtxMode(GX_MTXMODE_PROJECTION);
+        G3_Translate(offsetX, 0, 0);
+        G3_Scale(scaleX, FX32_ONE, FX32_ONE);
+        G3_MtxMode(GX_MTXMODE_POSITION_VECTOR);
+    }
+#endif
     PokemonSpriteManager_DrawSprites(summaryScreen->monSprite.spriteManager);
 
     G3_SwapBuffers(GX_SORTMODE_MANUAL, GX_BUFFERMODE_Z);
