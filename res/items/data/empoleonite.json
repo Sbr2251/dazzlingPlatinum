@@ -7,8 +7,8 @@
     "Mega Evolve during battle when held."
   ],
   "icon": {
-    "sprite": "mega_stone_NCGR",
-    "palette": "mega_stone_NCLR"
+    "sprite": "empoleonite_NCGR",
+    "palette": "empoleonite_NCLR"
   },
   "gbaID": "GBA_ITEM_NONE",
   "price": 0,

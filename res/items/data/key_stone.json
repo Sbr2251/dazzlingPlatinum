@@ -8,8 +8,8 @@
     "reacts to the bond with its owner."
   ],
   "icon": {
-    "sprite": "mega_stone_NCGR",
-    "palette": "mega_stone_NCLR"
+    "sprite": "key_stone_NCGR",
+    "palette": "key_stone_NCLR"
   },
   "gbaID": "GBA_ITEM_NONE",
   "price": 0,
