@@ -42,6 +42,7 @@
 #include "overlay009/camera_configuration.h"
 #include "overlay009/dw_puzzle.h"
 #include "overlay009/dw_puzzle_actors.h"
+#include "port/sim_wide.h"
 
 #include "bg_window.h"
 #include "billboard.h"
@@ -4418,17 +4419,30 @@ static void InitSkyBackground(DistWorldSystem *system)
 
     GXLayers_EngineAToggleLayers(GX_PLANEMASK_BG1, TRUE);
     GXLayers_EngineAToggleLayers(GX_PLANEMASK_OBJ, TRUE);
+
+    if (SIM_Wide_IsWideLayout()) {
+        SIM_Wide_SetWide2DWidth(342);
+        Bg_SetOffset(system->fieldSystem->bgConfig, BG_LAYER_MAIN_1, BG_OFFSET_UPDATE_SET_X, -43);
+        Bg_SetOffset(system->fieldSystem->bgConfig, BG_LAYER_MAIN_3, BG_OFFSET_UPDATE_SET_X, -43);
+    }
 }
 
 static void FinishSkyBackground(DistWorldSystem *system)
 {
+    if (SIM_Wide_IsWideLayout()) {
+        Bg_SetOffset(system->fieldSystem->bgConfig, BG_LAYER_MAIN_1, BG_OFFSET_UPDATE_SET_X, 0);
+        Bg_SetOffset(system->fieldSystem->bgConfig, BG_LAYER_MAIN_3, BG_OFFSET_UPDATE_SET_X, 0);
+        SIM_Wide_SetWide2DWidth(0);
+    }
+
     G2_BlendNone();
 }
 
 static void InitSkyClouds(DistWorldSystem *system, DistWorldSkyClouds *clouds, NARC *etcNARC)
 {
+    fx32 cloudViewX = SIM_Wide_IsWideLayout() ? (FX32_ONE * 43) : SKY_CLOUD_VIEW_RECT_X;
     clouds->spriteList = SpriteList_InitRendering(SKY_CLOUD_SPRITE_LIST_CAPACITY, &clouds->renderer, HEAP_ID_FIELD1);
-    SetMainScreenViewRect(&clouds->renderer, SKY_CLOUD_VIEW_RECT_X, SKY_CLOUD_VIEW_RECT_Y);
+    SetMainScreenViewRect(&clouds->renderer, cloudViewX, SKY_CLOUD_VIEW_RECT_Y);
     clouds->charResColl = SpriteResourceCollection_New(SKY_CLOUD_RESOURCE_COUNT, SPRITE_RESOURCE_CHAR, HEAP_ID_FIELD1);
     clouds->plttResColl = SpriteResourceCollection_New(1, SPRITE_RESOURCE_PLTT, HEAP_ID_FIELD1);
     clouds->cellResColl = SpriteResourceCollection_New(SKY_CLOUD_RESOURCE_COUNT, SPRITE_RESOURCE_CELL, HEAP_ID_FIELD1);
@@ -4620,7 +4634,8 @@ static void DistWorldSkyCloudAnimator_AnimTick(OverworldAnimManager *animMan, vo
     ApplyRotationToTargetFx32(&rotAngle, animator->userData.template.rotAngleOffset);
 
     VecFx32 pos = animator->userData.template.basePos;
-    pos.x += SKY_CLOUD_VIEW_RECT_X + CalcCosineDegrees(animator->rotAngle / FX32_ONE) * animator->userData.template.distToCenter;
+    fx32 cloudViewX = SIM_Wide_IsWideLayout() ? (FX32_ONE * 43) : SKY_CLOUD_VIEW_RECT_X;
+    pos.x += cloudViewX + CalcCosineDegrees(animator->rotAngle / FX32_ONE) * animator->userData.template.distToCenter;
     pos.y += SKY_CLOUD_VIEW_RECT_Y + CalcSineDegrees(animator->rotAngle / FX32_ONE) * animator->userData.template.distToCenter;
 
     OverworldAnimManager_SetPosition(animMan, &pos);
