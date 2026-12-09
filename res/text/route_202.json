@@ -323,6 +323,34 @@
         "This one's got half her thumb,\n",
         "though. Top corner. See?"
       ]
+    },
+    {
+      "id": "Route202_Text_Starly",
+      "en_US": [
+        "Starly: Cheep-cheep! It flutters its\n",
+        "wings in the blossom breeze."
+      ]
+    },
+    {
+      "id": "Route202_Text_Shinx",
+      "en_US": [
+        "Shinx: Rrrow! Sparks crackle softly\n",
+        "across its golden mane."
+      ]
+    },
+    {
+      "id": "Route202_Text_Bidoof",
+      "en_US": [
+        "Bidoof: Bidoof! It happily nibbles on\n",
+        "a twig by the brook."
+      ]
+    },
+    {
+      "id": "Route202_Text_Kricketot",
+      "en_US": [
+        "Kricketot: Chirp-chirp! Its antennae\n",
+        "chime like tiny bells."
+      ]
     }
   ]
 }

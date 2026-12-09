@@ -597,6 +597,25 @@ static const CameraZone sCameraZones[] = {
         .horizonWeight = FX32_ONE,
         .gen5Only = TRUE,
     },
+    {
+        // Route 202: Blossom Brook bridge & wayside scenic Gen 5 view.
+        // Fades to 0 at z <= 801 and z >= 828, well before Jubilife (z=800) and Sandgem (z=831).
+        .mapHeaderID = MAP_HEADER_ROUTE_202,
+        .axis = CAMERA_ZONE_AXIS_Z,
+        .fadeTiles = 4,
+        .x0 = 163,
+        .z0 = 805,
+        .x1 = 188,
+        .z1 = 824,
+        .progressStart = 0,
+        .progressEnd = 0,
+        .pitchDelta = F32_DEG_TO_IDX(6.5),
+        .yawDelta = 0,
+        .distanceDelta = FX32_CONST(15.0),
+        .fovDelta = F32_DEG_TO_IDX(0.8),
+        .horizonWeight = FX32_ONE,
+        .gen5Only = TRUE,
+    },
 };
 
 typedef struct CameraZoneTargets {

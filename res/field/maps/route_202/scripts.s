@@ -16,6 +16,10 @@
     ScriptEntry Route202_Arc1PilgrimSailor
     ScriptEntry Route202_Arc1PilgrimSister
     ScriptEntry Route202_Arc1PilgrimSon
+    ScriptEntry Route202_Starly
+    ScriptEntry Route202_Shinx
+    ScriptEntry Route202_Bidoof
+    ScriptEntry Route202_Kricketot
     ScriptEntryEnd
 
 Route202_OnTransition:
@@ -707,6 +711,54 @@ Route202_Arc1PilgrimSon:
     Message Route202_Text_Arc1PilgrimSon
 Route202_Arc1PilgrimEnd:
     WaitButton
+    CloseMessage
+    ReleaseAll
+    End
+
+Route202_Starly:
+    PlaySE SE_CONFIRM_sseq_3
+    LockAll
+    FacePlayer
+    PlayCry SPECIES_STARLY, 0
+    WaitCry
+    Message Route202_Text_Starly
+    WaitABPadPress
+    CloseMessage
+    ReleaseAll
+    End
+
+Route202_Shinx:
+    PlaySE SE_CONFIRM_sseq_3
+    LockAll
+    FacePlayer
+    PlayCry SPECIES_SHINX, 0
+    WaitCry
+    Message Route202_Text_Shinx
+    WaitABPadPress
+    CloseMessage
+    ReleaseAll
+    End
+
+Route202_Bidoof:
+    PlaySE SE_CONFIRM_sseq_3
+    LockAll
+    FacePlayer
+    PlayCry SPECIES_BIDOOF, 0
+    WaitCry
+    Message Route202_Text_Bidoof
+    WaitABPadPress
+    CloseMessage
+    ReleaseAll
+    End
+
+Route202_Kricketot:
+    PlaySE SE_CONFIRM_sseq_3
+    LockAll
+    FacePlayer
+    PlayCry SPECIES_KRICKETOT, 0
+    WaitCry
+    Message Route202_Text_Kricketot
+    WaitABPadPress
     CloseMessage
     ReleaseAll
     End
