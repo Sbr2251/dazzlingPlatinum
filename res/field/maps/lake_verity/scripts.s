@@ -440,7 +440,6 @@ LakeVerity_Arc1OnFrameRoofLanding:
     WaitMovement
     Message LakeVerity_Text_Arc1CyrusThereWasNeverACastle
     // He has stopped at the south parapet, in front of the inscription stone (LakeVerity_TerraceInscription)
-    Message LakeVerity_Text_Arc1CyrusTheyBuiltItAThrone
     Message LakeVerity_Text_Arc1CyrusTheFall
     Message LakeVerity_Text_Arc1CyrusWasIWrong
     WaitButton
