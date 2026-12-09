@@ -286,6 +286,17 @@ BOOL RowanIntroTv_Main(ApplicationManager *appMan, int *state)
         if (tv->delayUpdateCounter > 0) {
             tv->delayUpdateCounter--;
         } else {
+            // Swap Lake Verity TV backdrop to Breaking News reaction frame (member 0):
+            // Reporter faces the camera while Rowan & Ruth look up with [!] bubbles!
+            Graphics_LoadTilesToBgLayer(
+                NARC_INDEX_DEMO__INTRO__INTRO_TV,
+                0,
+                tv->bgConfig,
+                BG_LAYER_MAIN_3,
+                0,
+                0,
+                FALSE,
+                tv->heapID);
             GX_SetMasterBrightness(0);
             tv->broadcastStage = 2;
             *state = RIT_APP_STATE_BROADCAST_PRINT_STAGE;

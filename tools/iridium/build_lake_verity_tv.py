@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
-"""Replace the opening TV broadcast backdrop in res/prebuilt/demo/intro/intro_tv.narc
-with a crisp 256x192 224-color view of Lake Verity Castle & Lake (matching where
-Prof. Rowan's Team Eclipse interview takes place in Dazzling Platinum).
+"""Build both 256x192 224-color Lake Verity Castle TV broadcast frames inside
+res/prebuilt/demo/intro/intro_tv.narc, sharing one joint 224-color palette:
 
-intro_tv.narc layout (verified from src/applications/rowan_intro/tv_app.c):
-  [1, 4] BG_LAYER_MAIN_0: authentic Platinum dark-gray CRT TV bezel (untouched)
-  [2, 5] BG_LAYER_MAIN_1: scrolling CRT scanlines (untouched)
-  [6]    BG palette slots 0..1 (bezel + scanlines, untouched; slot 1 = font)
-  [7]    BG_LAYER_MAIN_3 tilemap (RCSN, 32x32 linear 0..767 for 256x192)
-  [8]    BG_LAYER_MAIN_3 8bpp tiles (RGCN, 32x24 tiles = 49,152 bytes pixel data)
-  [9]    BG_LAYER_MAIN_3 256-color palette (RLCN, tv_app.c loads slots 32..255 = 224 colors)
+  [8] Interview frame: Cameraman + Reporter (facing East) interviewing Prof. Rowan
+      & Ruth/Dawn (facing West) in front of Lake Verity Castle.
+  [0] Breaking News reaction frame: Reporter faces South directly toward the TV camera
+      while Prof. Rowan & Ruth/Dawn turn North (looking up at the castle) with
+      authentic pixel-art [!] exclamation bubbles above their heads!
+  [9] Joint 256-color palette (slots 32..255 = 224 colors shared by [8] & [0],
+      slots 0..31 preserved for bezel & broadcast text).
 """
 
 from __future__ import annotations
@@ -19,36 +18,15 @@ import struct
 import sys
 from pathlib import Path
 
-from PIL import Image, ImageEnhance
+from PIL import Image, ImageDraw, ImageEnhance
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools" / "follow_mon"))
 import build_follow_mon as bfm  # noqa: E402
 
 
-def pack_narc(files: list[bytes]) -> bytes:
-    """Pack a list of member byte blobs into a standard Nitro NARC archive."""
-    fatb_entries = bytearray()
-    fimg_data = bytearray()
-    for blob in files:
-        start = len(fimg_data)
-        fimg_data.extend(blob)
-        end = len(fimg_data)
-        while len(fimg_data) % 4 != 0:
-            fimg_data.append(0xFF)
-        fatb_entries.extend(struct.pack("<II", start, end))
-
-    fatb = struct.pack("<4sII", b"BTAF", 12 + len(fatb_entries), len(files)) + fatb_entries
-    fntb = struct.pack("<4sIIIHH", b"BTNF", 16, 4, 0, 1, 0)
-    # Wait: match original FNTB exact bytes! Let's copy FNTB from source NARC in main().
-    fimg = struct.pack("<4sI", b"GMIF", 8 + len(fimg_data)) + fimg_data
-    total = 16 + len(fatb) + len(fntb) + len(fimg)
-    hdr = struct.pack("<4sHHIHH", b"NARC", 0xFFFE, 0x0100, total, 16, 3)
-    return hdr + fatb + fntb + fimg
-
-
-def extract_npc_frame(npc_name: str, frame_idx: int) -> Image.Image:
-    im = Image.open(REPO_ROOT / "res/graphics/field_sprites/npc" / f"{npc_name}.png")
+def extract_sprite_frame(rel_path: str, frame_idx: int) -> Image.Image:
+    im = Image.open(REPO_ROOT / rel_path)
     raw = im.convert("P")
     rgba = im.convert("RGBA")
     px = rgba.load()
@@ -60,82 +38,133 @@ def extract_npc_frame(npc_name: str, frame_idx: int) -> Image.Image:
     return rgba.crop((0, frame_idx * 32, 32, (frame_idx + 1) * 32))
 
 
-def composite_interview_cast(frame: Image.Image) -> Image.Image:
-    """Place Cameraman, Reporter (holding mic), and Prof. Rowan in Lake Verity Castle's courtyard."""
-    from PIL import ImageDraw
+def draw_exclamation_bubble(canvas: Image.Image, cx: int, bottom_y: int) -> None:
+    """Draw a crisp Platinum-style 13x14 pixel-art [!] exclamation speech bubble."""
+    # Authentic Gen 4/5 white rounded speech bubble with dark outline & bold red-black '!'
+    art = [
+        "   .......   ",
+        " ..WWWWWWW.. ",
+        ".WWWWW!WWWWW.",
+        ".WWWW!!!WWWW.",
+        ".WWWW!!!WWWW.",
+        ".WWWW!!!WWWW.",
+        ".WWWWW!WWWWW.",
+        ".WWWWWWWWWWW.",
+        ".WWWWW!WWWWW.",
+        ".WWWW!!!WWWW.",
+        " ..WWWWW..   ",
+        "    .W.      ",
+        "     .       ",
+    ]
+    colors = {
+        ".": (28, 30, 38, 255),
+        "W": (248, 250, 252, 255),
+        "!": (232, 48, 48, 255),
+    }
+    w = len(art[0])
+    h = len(art)
+    x0 = cx - w // 2
+    y0 = bottom_y - h
+    px = canvas.load()
+    for dy, row in enumerate(art):
+        for dx, ch in enumerate(row):
+            if ch in colors:
+                tx, ty = x0 + dx, y0 + dy
+                if 0 <= tx < canvas.width and 0 <= ty < canvas.height:
+                    px[tx, ty] = colors[ch]
 
+
+def composite_cast(frame: Image.Image, breaking_news: bool) -> Image.Image:
     out = frame.convert("RGBA")
-    # Subtle soft oval ground shadows under each actor's feet
     shadow_layer = Image.new("RGBA", out.size, (0, 0, 0, 0))
     sdr = ImageDraw.Draw(shadow_layer)
-    cast = [
-        ("cameraman", 12, 86, 108),   # facing East, shoulder camera aimed at Rowan
-        ("reporter",  12, 108, 110),  # facing East, holding mic toward Rowan
-        ("prof_rowan", 8, 134, 110),  # facing West, answering the interviewer
-    ]
-    for _, _, x, y in cast:
+
+    if not breaking_news:
+        cast = [
+            ("res/graphics/field_sprites/npc/cameraman.png",   12,  74, 108, False),
+            ("res/graphics/field_sprites/npc/reporter.png",    12,  98, 110, False),
+            ("res/graphics/field_sprites/npc/prof_rowan.png",   8, 126, 110, False),
+            ("res/graphics/field_sprites/player/dp_player_f.png", 8, 148, 110, False),
+        ]
+    else:
+        cast = [
+            ("res/graphics/field_sprites/npc/cameraman.png",   12,  74, 108, False),
+            ("res/graphics/field_sprites/npc/reporter.png",     4,  98, 110, False),  # faces camera (South)!
+            ("res/graphics/field_sprites/npc/prof_rowan.png",   0, 126, 110, True),   # looks UP (North) + [!]
+            ("res/graphics/field_sprites/player/dp_player_f.png", 0, 148, 110, True), # looks UP (North) + [!]
+        ]
+
+    for _, _, x, y, _ in cast:
         sdr.ellipse([x + 8, y + 25, x + 24, y + 31], fill=(16, 20, 28, 115))
     out = Image.alpha_composite(out, shadow_layer)
 
-    for npc_name, fr_idx, x, y in cast:
-        spr = extract_npc_frame(npc_name, fr_idx)
+    for rel_path, fr_idx, x, y, has_exclam in cast:
+        spr = extract_sprite_frame(rel_path, fr_idx)
         out.paste(spr, (x, y), spr)
+        if has_exclam:
+            draw_exclamation_bubble(out, x + 16, y + 2)
     return out.convert("RGB")
 
 
-def build_tv_backdrop(src_png: Path, narc_path: Path, preview_path: Path) -> None:
-    im = Image.open(src_png).convert("RGB")
-    w, h = im.size  # 1024x576 wide capture of Lake Verity Castle & Lake
-
-    # 1. Cleanly remove the centered player sprite from the stone courtyard using the
-    #    identical repeating stone courtyard strip immediately to the left of the player!
-    patch_src = im.crop((342, 215, 427, 308))
-    im.paste(patch_src, (470, 215))
-
-    # 2. Crop to classic 4:3 centered on the Castle facade, red banners, glowing torches,
-    #    stone stairs, wildflowers & sparkling blue lake water (excluding HUD pills).
-    crop_h = h
-    crop_w = int(round(crop_h * 4 / 3))  # 768x576
-    x0 = (w - crop_w) // 2 - 20
-    x0 = max(0, min(w - crop_w, x0))
-    frame = im.crop((x0, 0, x0 + crop_w, crop_h)).resize((256, 192), Image.Resampling.LANCZOS)
-
-    # Slight crisp contrast boost so it pops under tv_app.c's 7/16 darkening blend
-    frame = ImageEnhance.Contrast(frame).enhance(1.08)
-
-    # Composite Cameraman, Interviewer (with mic), and Prof. Rowan conducting the interview!
-    frame = composite_interview_cast(frame)
-
-    # 3. Quantize to 224 colors mapped to palette indices 32..255 (slots 0..31 are
-    #    reserved by tv_app.c for bezel & white broadcast text!).
-    q = frame.quantize(colors=224, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.FLOYDSTEINBERG)
-    raw_pal = q.getpalette()[: 224 * 3]
-    q_px = list(q.getdata())  # 0..223
-
-    # Build preview image with tv_app.c's exact 7/16 black dimming + bezel check
-    q.convert("RGB").save(preview_path)
-
-    # 4. Read existing intro_tv.narc and preserve exact headers & other 7 members!
-    orig_bytes = narc_path.read_bytes()
-    narc = bfm.Narc(orig_bytes)
-    files = list(narc.files)
-
-    # Update member 8 (RGCN 8bpp 32x24 tiles = 49,152 bytes starting at RAHC + 8 + data_off)
-    d8 = bytearray(files[8])
-    co = d8.find(b"RAHC")
+def pack_rgcn_8bpp(template_rgcn: bytes, q_pixels: list[int]) -> bytes:
+    buf = bytearray(template_rgcn)
+    co = buf.find(b"RAHC")
     assert co >= 0
-    c_start = co + 8 + struct.unpack_from("<I", d8, co + 28)[0]
+    c_start = co + 8 + struct.unpack_from("<I", buf, co + 28)[0]
     pos = c_start
     for ty in range(24):
         for tx in range(32):
             for py in range(8):
                 row_off = (ty * 8 + py) * 256 + (tx * 8)
                 for px_i in range(8):
-                    d8[pos] = 32 + q_px[row_off + px_i]
+                    buf[pos] = 32 + q_pixels[row_off + px_i]
                     pos += 1
-    files[8] = bytes(d8)
+    return bytes(buf)
 
-    # Update member 9 (RLCN 256-color RGB555 palette: slots 32..255 = our 224 colors!)
+
+def build_tv_backdrops(src_png: Path, narc_path: Path, preview_path: Path) -> None:
+    im = Image.open(src_png).convert("RGB")
+    w, h = im.size
+
+    # Remove centered player from stone courtyard cleanly
+    patch_src = im.crop((342, 215, 427, 308))
+    im.paste(patch_src, (470, 215))
+
+    crop_h = h
+    crop_w = int(round(crop_h * 4 / 3))
+    x0 = max(0, min(w - crop_w, (w - crop_w) // 2 - 20))
+    base = im.crop((x0, 0, x0 + crop_w, crop_h)).resize((256, 192), Image.Resampling.LANCZOS)
+    base = ImageEnhance.Contrast(base).enhance(1.08)
+
+    frame_interview = composite_cast(base, breaking_news=False)
+    frame_breaking = composite_cast(base, breaking_news=True)
+
+    # Jointly quantize both 256x192 frames onto ONE shared 224-color palette!
+    stacked = Image.new("RGB", (256, 384))
+    stacked.paste(frame_interview, (0, 0))
+    stacked.paste(frame_breaking, (0, 192))
+    q_stack = stacked.quantize(colors=224, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.FLOYDSTEINBERG)
+    raw_pal = q_stack.getpalette()[: 224 * 3]
+    all_px = list(q_stack.get_flattened_data())
+    px_interview = all_px[: 256 * 192]
+    px_breaking = all_px[256 * 192 :]
+
+    # Save side-by-side preview of both frames
+    prev = Image.new("RGB", (512, 192))
+    q_rgb = q_stack.convert("RGB")
+    prev.paste(q_rgb.crop((0, 0, 256, 192)), (0, 0))
+    prev.paste(q_rgb.crop((0, 192, 256, 384)), (256, 0))
+    prev.save(preview_path)
+
+    orig_bytes = narc_path.read_bytes()
+    narc = bfm.Narc(orig_bytes)
+    files = list(narc.files)
+
+    # Member 8 = Interview frame, Member 0 = Breaking News reaction frame!
+    files[8] = pack_rgcn_8bpp(files[8], px_interview)
+    files[0] = pack_rgcn_8bpp(files[0], px_breaking)
+
+    # Member 9 = Shared 256-color palette (slots 32..255)
     d9 = bytearray(files[9])
     po = d9.find(b"TTLP")
     assert po >= 0
@@ -146,7 +175,7 @@ def build_tv_backdrop(src_png: Path, narc_path: Path, preview_path: Path) -> Non
         struct.pack_into("<H", d9, p_start + (32 + i) * 2, bgr555)
     files[9] = bytes(d9)
 
-    # Preserve exact original FNTB section from orig_bytes when repacking NARC
+    # Repack NARC preserving exact original FNTB section
     fntb_off = orig_bytes.find(b"BTNF")
     fntb_sz = struct.unpack_from("<I", orig_bytes, fntb_off + 4)[0]
     orig_fntb = orig_bytes[fntb_off : fntb_off + fntb_sz]
@@ -167,21 +196,19 @@ def build_tv_backdrop(src_png: Path, narc_path: Path, preview_path: Path) -> Non
     hdr = struct.pack("<4sHHIHH", b"NARC", 0xFFFE, 0x0100, total, 16, 3)
     out_bytes = hdr + fatb + orig_fntb + fimg
 
-    # Round-trip sanity check
     chk = bfm.Narc(out_bytes)
-    assert len(chk.files) == len(files) and len(chk.files[8]) == 49216 and len(chk.files[9]) == 552
+    assert len(chk.files) == len(files) and len(chk.files[0]) == 49216 and len(chk.files[8]) == 49216
     narc_path.write_bytes(out_bytes)
-    print(f"Updated {narc_path} ({len(out_bytes)} B) with 256x192 Lake Verity Castle TV backdrop!")
-    print(f"Saved preview: {preview_path}")
+    print(f"Updated {narc_path} ({len(out_bytes)} B) with Interview [8] + Breaking News Reaction [0]!")
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--src", type=Path, default=Path("/tmp/lv_castle_tv_src.png"))
     ap.add_argument("--narc", type=Path, default=REPO_ROOT / "res/prebuilt/demo/intro/intro_tv.narc")
-    ap.add_argument("--preview", type=Path, default=Path("/tmp/lv_tv_backdrop_preview.png"))
+    ap.add_argument("--preview", type=Path, default=Path("/tmp/lv_tv_2frames_preview.png"))
     args = ap.parse_args()
-    build_tv_backdrop(args.src, args.narc, args.preview)
+    build_tv_backdrops(args.src, args.narc, args.preview)
     return 0
 
 
