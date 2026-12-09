@@ -17,6 +17,12 @@
 - **Headless testing:** debug automation variables are listed in `README_macOS.md`, e.g. `SIM_DEBUG_FAST=1 SIM_DEBUG_IMPORT_SAVE=20:<save> SIM_DEBUG_KEYS=... SIM_DEBUG_SHOT_DIR=... SIM_DEBUG_EXIT_FRAME=...`.
 - When a change builds and passes checks, commit and push the branch so the owner can test it.
 
+## Modern Native-Port Architecture
+
+See `.claude/skills/modern-port-architecture/SKILL.md` whenever working on maps, textures, UI screens, cameras, sprites, audio, scripts, or engine features.
+Dazzling Platinum targets native macOS/iOS (SDL3 + Metal), not 2008 DS hardware: preserve authentic Platinum pixel art, but actively flag and shed artificial DS limits (VRAM caps, 4:3 dual-screen cramping, rigid cameras/lighting, fragile data formats).
+Prefer small, reversible `#ifdef SDK_PORT` / Metal-port upgrades and automated `tools/dazzling/test/static_checks.py` guardrails over engine rewrites (`LandDataManager`, `MapObject`, `BattleSystem`, `scrcmd` stay intact).
+
 ## Test suite (tools/dazzling/test/)
 
 - Static checks (no game build): `python3 tools/dazzling/test/static_checks.py`
