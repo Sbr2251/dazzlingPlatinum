@@ -3,6 +3,8 @@
 
 
     ScriptEntry VisibleItems_Route202_Potion
+    ScriptEntry VisibleItems_VerityBluffs_SuperPotion
+    ScriptEntry VisibleItems_VerityBluffs_GreatBall
     ScriptEntry VisibleItems_Route203_Repel
     ScriptEntry VisibleItems_Route203_PokeBall
     ScriptEntry VisibleItems_OreburghGateB1F_TM01
@@ -2441,5 +2443,17 @@ VisibleItems_VeilstoneCity_Staraptite:
     CanFitItem VAR_0x8008, VAR_0x8009, VAR_RESULT
     GoToIfEq VAR_RESULT, 0, VisibleItems_TryGiveItem
     SetFlag FLAG_OBTAINED_MT_CORONET_ICEBERG_RUINS_NEVERMELTICE
+    GoTo VisibleItems_TryGiveItem
+    End
+
+VisibleItems_VerityBluffs_SuperPotion:
+    SetVar VAR_0x8008, ITEM_SUPER_POTION
+    SetVar VAR_0x8009, 1
+    GoTo VisibleItems_TryGiveItem
+    End
+
+VisibleItems_VerityBluffs_GreatBall:
+    SetVar VAR_0x8008, ITEM_GREAT_BALL
+    SetVar VAR_0x8009, 1
     GoTo VisibleItems_TryGiveItem
     End

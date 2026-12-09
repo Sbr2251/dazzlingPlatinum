@@ -1,0 +1,71 @@
+{
+  "key": 41892,
+  "messages": [
+    {
+      "id": "VerityBluffs_Text_HealerWelcome",
+      "en_US": [
+        "Welcome to the Verity Bluffs\n",
+        "wayside cabin!\r",
+        "You look like you have come a long way\n",
+        "from Canalave Harbor.\r",
+        "Let me heal your Pokemon right up!\r"
+      ]
+    },
+    {
+      "id": "VerityBluffs_Text_HealerRestored",
+      "en_US": [
+        "Your Pokemon are full of energy!\n",
+        "Enjoy the blossoms on your way east!"
+      ]
+    },
+    {
+      "id": "VerityBluffs_Text_HikerOverlook",
+      "en_US": [
+        "From this cliff bench you can see\n",
+        "all the way down to Canalave's pier!\r",
+        "The sea breeze up here makes the climb\n",
+        "worth every step."
+      ]
+    },
+    {
+      "id": "VerityBluffs_Text_PicnickerBridge",
+      "en_US": [
+        "Listen to that waterfall roar!\r",
+        "Crossing this timber suspension bridge\n",
+        "is the best part of the coastal trail."
+      ]
+    },
+    {
+      "id": "VerityBluffs_Text_LassFloaroma",
+      "en_US": [
+        "Floaroma Town is just up ahead!\r",
+        "You can already smell the sweet\n",
+        "wildflowers drifting over the stairs."
+      ]
+    },
+    {
+      "id": "VerityBluffs_Text_SignCanalave",
+      "en_US": "Verity Bluffs\nSouth: Canalave City"
+    },
+    {
+      "id": "VerityBluffs_Text_SignFloaroma",
+      "en_US": "Verity Bluffs\nEast: Floaroma Town"
+    },
+    {
+      "id": "VerityBluffs_Text_Wingull",
+      "en_US": "Wingull: Peee-yah!"
+    },
+    {
+      "id": "VerityBluffs_Text_Buizel",
+      "en_US": "Buizel: Bui-bui!"
+    },
+    {
+      "id": "VerityBluffs_Text_Pachirisu",
+      "en_US": "Pachirisu: Pachi-pachi!"
+    },
+    {
+      "id": "VerityBluffs_Text_Combee",
+      "en_US": "Combee: Bzz-bzz!"
+    }
+  ]
+}

@@ -616,6 +616,43 @@ static const CameraZone sCameraZones[] = {
         .horizonWeight = FX32_ONE,
         .gen5Only = TRUE,
     },
+    {
+        // Verity Bluffs Zone 1: Sea Overlook panoramic sweep overlooking western ocean & Canalave Pier.
+        // Fades to 0 at z >= 672 (Canalave seam).
+        .mapHeaderID = MAP_HEADER_VERITY_BLUFFS,
+        .axis = CAMERA_ZONE_AXIS_Z,
+        .fadeTiles = 4,
+        .x0 = 39,
+        .z0 = 648,
+        .x1 = 61,
+        .z1 = 667,
+        .progressStart = 0,
+        .progressEnd = 0,
+        .pitchDelta = F32_DEG_TO_IDX(5.5),
+        .yawDelta = F32_DEG_TO_IDX(-5.5),
+        .distanceDelta = FX32_CONST(18.0),
+        .fovDelta = F32_DEG_TO_IDX(1.0),
+        .horizonWeight = FX32_ONE,
+        .gen5Only = TRUE,
+    },
+    {
+        // Verity Bluffs Zone 2: Waterfall Gorge & Timber Suspension Bridge crossing pullback.
+        .mapHeaderID = MAP_HEADER_VERITY_BLUFFS,
+        .axis = CAMERA_ZONE_AXIS_X,
+        .fadeTiles = 4,
+        .x0 = 68,
+        .z0 = 649,
+        .x1 = 91,
+        .z1 = 663,
+        .progressStart = 0,
+        .progressEnd = 0,
+        .pitchDelta = F32_DEG_TO_IDX(6.5),
+        .yawDelta = 0,
+        .distanceDelta = FX32_CONST(22.0),
+        .fovDelta = F32_DEG_TO_IDX(1.0),
+        .horizonWeight = FX32_ONE,
+        .gen5Only = TRUE,
+    },
 };
 
 typedef struct CameraZoneTargets {
