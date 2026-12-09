@@ -42,12 +42,16 @@ def update_top_nscr() -> dict[tuple[int, int], int]:
     assert (cols, rows) == (32, 24), f"Unexpected top NSCR size: {cols}x{rows}"
 
     stamps = {
-        (3, 14): 0x1198,  # Canalave North junction (replace top-cap 0x1196)
-        (3, 13): 0x1198,  # Canalave North Pier (x=1, z=21)
-        (3, 12): 0x19BF,  # Verity Bluffs S<->E corner (x=1, z=20; 0x11BF vf=1)
-        (4, 12): 0x11B1,  # Verity Bluffs horizontal road (x=2, z=20)
-        (5, 12): 0x11B1,  # Verity Bluffs horizontal road (x=3, z=20)
-        (6, 12): 0x11B1,  # Verity Bluffs horizontal road (x=4, z=20) -> Floaroma (7,12)
+        (3, 15): 0x15F8,  # Canalave North -> Route 218 / Verity Bluffs junction (hf=1 of 0x11F8)
+        (3, 14): 0x11FB,  # Canalave North Pier (thick vertical land route, same as Route 204)
+        (3, 13): 0x11FB,  # Canalave North Pier (x=1, z=21)
+        (3, 12): 0x11D8,  # Verity Bluffs S<->E thick corner (x=1, z=20)
+        (4, 12): 0x1215,  # Verity Bluffs thick horizontal road (x=2, z=20; same as Route 218)
+        (5, 12): 0x1215,  # Verity Bluffs thick horizontal road (x=3, z=20)
+        (6, 12): 0x1215,  # Verity Bluffs thick horizontal road (x=4, z=20) -> Floaroma (7,12)
+        (4, 13): 0x11A0,  # Verity Bluffs thick horizontal road bottom edge
+        (5, 13): 0x11A0,  # Verity Bluffs thick horizontal road bottom edge
+        (6, 13): 0x11A0,  # Verity Bluffs thick horizontal road bottom edge
     }
     for (c, r), val in stamps.items():
         entries[r * cols + c] = val

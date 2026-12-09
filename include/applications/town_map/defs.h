@@ -20,8 +20,13 @@
 #define TOWN_MAP_WIDE_WIDTH        342
 #define TOWN_MAP_WIDE_OFFSET_TILES 5
 #define TOWN_MAP_WIDE_OFFSET_PX    (TOWN_MAP_WIDE_OFFSET_TILES * 8)
+#define TOWN_MAP_WIDE_ITEM_OFFSET_TILES (-2)
+#define TOWN_MAP_WIDE_OFFSET_TILES_FOR(appData) \
+    (((appData)->wideSingleScreen) ? (((appData)->mode == TOWN_MAP_MODE_ITEM) ? TOWN_MAP_WIDE_ITEM_OFFSET_TILES : TOWN_MAP_WIDE_OFFSET_TILES) : 0)
+#define TOWN_MAP_WIDE_OFFSET_PX_FOR(appData) \
+    (TOWN_MAP_WIDE_OFFSET_TILES_FOR(appData) * 8)
 #define TOWN_MAP_SCREEN_X(appData, x) \
-    (TOWN_MAP_GRID_X(x) + ((appData)->wideSingleScreen ? TOWN_MAP_WIDE_OFFSET_PX : 0))
+    (TOWN_MAP_GRID_X(x) + TOWN_MAP_WIDE_OFFSET_PX_FOR(appData))
 
 enum TownMapWindow {
     TOWN_MAP_WINDOW_LOCATION_NAME,
