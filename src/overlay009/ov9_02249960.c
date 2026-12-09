@@ -15,6 +15,7 @@
 #include "constants/map_object.h"
 #include "constants/quadrant.h"
 #include "constants/scrcmd.h"
+#include "constants/species.h"
 #include "constants/types.h"
 #include "generated/movement_actions.h"
 #include "generated/movement_types.h"
@@ -15818,13 +15819,13 @@ static const DistWorldObjectEvent sArc1SeamsMawileLunge = {
     .rotationAngle = 0x0,
     .objEvent = {
         .localID = 0x83,
-        .graphicsID = OBJ_EVENT_GFX_MAWILE,
+        .graphicsID = OBJ_EVENT_GFX_FOLLOW_MON,
         .movementType = 0x0,
         .trainerType = 0x0,
         .hiddenFlag = 0x0,
         .script = 0x0,
         .dir = DIR_WEST,
-        .data = { 0x0, 0x0, 0x0 },
+        .data = { SPECIES_DEINO, 0x0, 0x0 },
         .movementRangeX = 0x0,
         .movementRangeZ = 0x0,
         .x = 18,

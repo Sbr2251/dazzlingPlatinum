@@ -201,7 +201,7 @@ DistortionWorldArc1Seams_BriefcaseScene:
     WaitMovement
     ApplyMovement LOCALID_MAWILE, DistortionWorldArc1Seams_Movement_MawileChargeVault
     WaitMovement
-    PlayCry SPECIES_MAWILE
+    PlayCry SPECIES_DEINO
     WaitCry
     // Forced pick: Cyrus came with no Pokemon, so it has to be the player. Barry panics.
     Message DistortionWorldArc1Seams_Text_CyrusTakeOneFromTheCase
@@ -298,7 +298,7 @@ DistortionWorldArc1Seams_BriefcaseMawileOnly:
     WaitMovement
     ApplyMovement LOCALID_MAWILE, DistortionWorldArc1Seams_Movement_MawileChargeVault
     WaitMovement
-    PlayCry SPECIES_MAWILE
+    PlayCry SPECIES_DEINO
     WaitCry
     Message DistortionWorldArc1Seams_Text_CyrusItStillStands
     WaitButton
