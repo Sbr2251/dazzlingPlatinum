@@ -17,6 +17,12 @@
 #define TOWN_MAP_GRID_X(x)     (TOWN_MAP_GRID_SPACING * (x) + TOWN_MAP_GRID_X_OFFSET)
 #define TOWN_MAP_GRID_Y(y)     (TOWN_MAP_GRID_SPACING * (y) + TOWN_MAP_GRID_Y_OFFSET)
 
+#define TOWN_MAP_WIDE_WIDTH        342
+#define TOWN_MAP_WIDE_OFFSET_TILES 5
+#define TOWN_MAP_WIDE_OFFSET_PX    (TOWN_MAP_WIDE_OFFSET_TILES * 8)
+#define TOWN_MAP_SCREEN_X(appData, x) \
+    (TOWN_MAP_GRID_X(x) + ((appData)->wideSingleScreen ? TOWN_MAP_WIDE_OFFSET_PX : 0))
+
 enum TownMapWindow {
     TOWN_MAP_WINDOW_LOCATION_NAME,
     TOWN_MAP_WINDOW_SIGNPOST_NAME_1,
@@ -179,6 +185,7 @@ struct TownMapAppData {
     SpriteManager *spriteMan;
     ManagedSprite *unused_E0;
     TownMapRouteCards *routeCards; // route dex cards (Town Map item / start menu ROUTES), NULL otherwise
+    BOOL wideSingleScreen; // 16:9 single-screen wide Fly / Wall Map layout (no bottom screen)
 };
 
 #endif // POKEPLATINUM_APPLICATIONS_TOWN_MAP_DEFS_H

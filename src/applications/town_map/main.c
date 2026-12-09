@@ -26,6 +26,10 @@
 
 #include "res/graphics/town_map/town_map_graphics.naix"
 
+#ifdef SDK_PORT
+#include "port/sim_wide.h"
+#endif
+
 enum TownMapAppState {
     TOWN_MAP_APP_STATE_INIT_RESOURCES,
     TOWN_MAP_APP_STATE_DISPLAY_GRAPHICS,
@@ -105,18 +109,29 @@ BOOL TownMap_Init(ApplicationManager *appMan, int *unused)
 {
     TownMapAppData *appData = NULL;
     TownMapContext *ctx = ApplicationManager_Args(appMan);
+    enum TownMapMode mode = (ctx->townMapMode < NUM_TOWN_MAP_MODES) ? ctx->townMapMode : TOWN_MAP_MODE_ITEM;
+    BOOL wideSingle = FALSE;
 
-    Heap_Create(HEAP_ID_APPLICATION, HEAP_ID_TOWN_MAP, HEAP_SIZE_TOWN_MAP);
+#ifdef SDK_PORT
+    if (SIM_Wide_IsWideLayout() &&
+        (mode == TOWN_MAP_MODE_FLY || mode == TOWN_MAP_MODE_WALL_MAP)) {
+        wideSingle = TRUE;
+        SIM_Wide_PushScene(SIM_WIDE_SCENE_MENU_SINGLE);
+        SIM_Wide_SetWide2DWidth(TOWN_MAP_WIDE_WIDTH);
+        SIM_Wide_SetMainTouchEnabled(1);
+        int dummyX, dummyY;
+        while (SIM_Wide_PollMainTouch(&dummyX, &dummyY)) {
+        }
+    }
+#endif
+
+    Heap_Create(HEAP_ID_APPLICATION, HEAP_ID_TOWN_MAP, wideSingle ? (HEAP_SIZE_TOWN_MAP + 0x4000) : HEAP_SIZE_TOWN_MAP);
 
     appData = ApplicationManager_NewData(appMan, sizeof(TownMapAppData), HEAP_ID_TOWN_MAP);
     memset(appData, 0, sizeof(TownMapAppData));
     appData->context = ctx;
-
-    if (ctx->townMapMode < NUM_TOWN_MAP_MODES) {
-        appData->mode = ctx->townMapMode;
-    } else {
-        appData->mode = TOWN_MAP_MODE_ITEM;
-    }
+    appData->mode = mode;
+    appData->wideSingleScreen = wideSingle;
 
     appData->unlockedHiddenLocations = ctx->unlockedHiddenLocations;
     appData->heapID = HEAP_ID_TOWN_MAP;
@@ -162,9 +177,20 @@ BOOL TownMap_Main(ApplicationManager *appMan, int *unused)
 BOOL TownMap_Exit(ApplicationManager *appMan, int *unused)
 {
     TownMapAppData *appData = ApplicationManager_Data(appMan);
+#ifdef SDK_PORT
+    BOOL wideSingle = appData->wideSingleScreen;
+#endif
 
     ApplicationManager_FreeData(appMan);
     Heap_Destroy(HEAP_ID_TOWN_MAP);
+
+#ifdef SDK_PORT
+    if (wideSingle) {
+        SIM_Wide_SetMainTouchEnabled(0);
+        SIM_Wide_SetWide2DWidth(0);
+        SIM_Wide_PopScene();
+    }
+#endif
 
     return TRUE;
 }
@@ -411,6 +437,20 @@ static void InitBGLayers(TownMapAppData *appData, BgConfig *bgConfig)
             .mosaic = FALSE,
         },
     };
+
+    if (appData->wideSingleScreen) {
+        bgTemplates[BG_LAYER_MAIN_1].bufferSize = 0x1000;
+        bgTemplates[BG_LAYER_MAIN_1].screenSize = BG_SCREEN_SIZE_512x256;
+        bgTemplates[BG_LAYER_MAIN_1].screenBase = GX_BG_SCRBASE_0xe800;
+
+        bgTemplates[BG_LAYER_MAIN_2].bufferSize = 0x1000;
+        bgTemplates[BG_LAYER_MAIN_2].screenSize = BG_SCREEN_SIZE_512x256;
+        bgTemplates[BG_LAYER_MAIN_2].screenBase = GX_BG_SCRBASE_0xd800;
+
+        bgTemplates[BG_LAYER_MAIN_3].bufferSize = 0x1000;
+        bgTemplates[BG_LAYER_MAIN_3].screenSize = BG_SCREEN_SIZE_512x256;
+        bgTemplates[BG_LAYER_MAIN_3].screenBase = GX_BG_SCRBASE_0xc800;
+    }
 
     int layer = BG_LAYER_MAIN_0;
 
