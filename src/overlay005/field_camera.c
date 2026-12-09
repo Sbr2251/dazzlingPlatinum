@@ -192,17 +192,18 @@ void FieldCamera_Create(const VecFx32 *_target, FieldSystem *fieldSystem, enum C
         nearPlaneDist = FX32_ONE * 100;
         farPlaneDist = FX32_ONE * 1700;
     } else if (SIM_Config_prj_Gen5FieldCamera()) {
-        // Unified Gen 5 Depth Camera: lower pitch + wider vertical half-FOV +
-        // closer distance preserves on-screen character scale while revealing
-        // full building facades, vertical trees, and distant horizons.
+        // Unified Gen 5 Depth Camera: tuned against Pokemon Iridium's outdoor
+        // perspective (wider FOV + closer distance preserving ~98u vertical
+        // half-span so character scale matches stock) with a -44.0 deg pitch
+        // that reveals building facades and horizons without 16:9 sky-voids.
         switch (configID) {
         case CAMERA_TYPE_DEFAULT:
         case CAMERA_TYPE_SLIGHTLY_ZOOMED_OUT:
-            cameraAngle.x = (u16)(-F32_DEG_TO_IDX(46.5));
-            distance = FX32_CONST(425.0);
-            verticalFov = (u16)F32_DEG_TO_IDX(13.0);
-            nearPlaneDist = FX32_ONE * 40;
-            farPlaneDist = FX32_ONE * 1650;
+            cameraAngle.x = (u16)(-F32_DEG_TO_IDX(44.0));
+            distance = FX32_CONST(385.0);
+            verticalFov = (u16)F32_DEG_TO_IDX(14.3);
+            nearPlaneDist = FX32_ONE * 35;
+            farPlaneDist = FX32_ONE * 1700;
             break;
         case CAMERA_TYPE_ZOOMED_IN:
             cameraAngle.x = (u16)(-F32_DEG_TO_IDX(44.0));
