@@ -48,6 +48,7 @@
 #include "overlay005/texture_resource_manager.h"
 
 #include "port/sim_config_prj.h"
+#include "port/sim_wide.h"
 #ifdef SDK_PORT
 #include "map_header.h"
 #include "player_avatar.h"
@@ -628,15 +629,17 @@ static void BgConfig_Init(BgConfig *bgl)
         SetAllGraphicsModes(&v0);
     }
 
+    BOOL wideLayout = SIM_Wide_IsWideLayout();
+
     {
         BgTemplate v1 = {
             .x = 0,
             .y = 0,
-            .bufferSize = 0x800,
+            .bufferSize = wideLayout ? 0x1000 : 0x800,
             .baseTile = 0,
-            .screenSize = BG_SCREEN_SIZE_256x256,
+            .screenSize = wideLayout ? BG_SCREEN_SIZE_512x256 : BG_SCREEN_SIZE_256x256,
             .colorMode = GX_BG_COLORMODE_16,
-            .screenBase = GX_BG_SCRBASE_0x0000,
+            .screenBase = wideLayout ? GX_BG_SCRBASE_0x2000 : GX_BG_SCRBASE_0x0000,
             .charBase = GX_BG_CHARBASE_0x10000,
             .bgExtPltt = GX_BG_EXTPLTT_01,
             .priority = 3,
@@ -673,9 +676,9 @@ static void BgConfig_Init(BgConfig *bgl)
         BgTemplate v3 = {
             .x = 0,
             .y = 0,
-            .bufferSize = 0x800,
+            .bufferSize = wideLayout ? 0x1000 : 0x800,
             .baseTile = 0,
-            .screenSize = BG_SCREEN_SIZE_256x256,
+            .screenSize = wideLayout ? BG_SCREEN_SIZE_512x256 : BG_SCREEN_SIZE_256x256,
             .colorMode = GX_BG_COLORMODE_16,
             .screenBase = GX_BG_SCRBASE_0x1000,
             .charBase = GX_BG_CHARBASE_0x08000,
