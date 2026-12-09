@@ -235,7 +235,13 @@ static BOOL FieldMap_Init(ApplicationManager *appMan, int *state)
 
         VramTransfer_New(128, HEAP_ID_FIELD1);
         BillboardLists_Create(4, HEAP_ID_FIELD1);
+#ifdef SDK_PORT
+        // Lift palette VRAM pool to PALETTE_VRAM_SIZE_96K (0xC000 = 48 KiB, within Bank E's 64 KiB)
+        // alongside the 512 KiB (0x80000) texImageParam ceiling so cached neighbor texture sets fit safely.
+        Easy3D_InitWithTexAndPlttSize(HEAP_ID_FIELD1, TEXTURE_VRAM_SIZE_512K, PALETTE_VRAM_SIZE_96K);
+#else
         Easy3D_InitWithTexSize(HEAP_ID_FIELD1, TEXTURE_VRAM_SIZE_512K);
+#endif
 
         ov5_021D15B4();
         ov5_021D154C();

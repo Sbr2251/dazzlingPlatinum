@@ -8,6 +8,15 @@
 
 #ifdef SDK_PORT
 #define MAX_MAP_PROP_MODEL_FILES 1024
+#define AREA_DATA_NEIGHBOR_TEX_CACHE_SIZE 4
+
+typedef struct NeighborMapTextureCacheEntry {
+    int areaDataArchiveID;
+    u16 mapTextureArchiveID;
+    void *mapTextureFile;
+    NNSG3dResTex *mapTexture;
+    u32 lastUsedTick;
+} NeighborMapTextureCacheEntry;
 #else
 #define MAX_MAP_PROP_MODEL_FILES 768
 #endif
@@ -39,6 +48,11 @@ typedef struct AreaDataManager {
     AreaDataManagerLoadData *loadData;
     // Note: the first element is the size of this array
     u16 *mapPropModelIDs;
+#ifdef SDK_PORT
+    int areaDataArchiveID;
+    u32 neighborTexCacheTick;
+    NeighborMapTextureCacheEntry neighborTexCache[AREA_DATA_NEIGHBOR_TEX_CACHE_SIZE];
+#endif
 } AreaDataManager;
 
 AreaDataManager *AreaDataManager_Alloc(int areaDataArchiveID, MapPropAnimationManager *mapPropAnimMan);
@@ -52,5 +66,8 @@ BOOL AreaDataManager_IsOutdoorsLighting(const AreaDataManager *areaDataManager);
 u8 AreaDataManager_GetAreaLightArchiveID(const AreaDataManager *areaDataManager);
 int AreaDataManager_GetMapPropModelID(const AreaDataManager *areaDataManager, const int index);
 BOOL AreaDataManager_HasMapPropModelFile(const AreaDataManager *areaDataManager, const int mapPropModelID);
+#ifdef SDK_PORT
+NNSG3dResTex *AreaDataManager_GetNeighborMapTexture(AreaDataManager *areaDataManager, int areaDataArchiveID);
+#endif
 
 #endif // POKEPLATINUM_OV5_AREA_DATA_H
