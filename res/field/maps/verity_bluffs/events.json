@@ -12,8 +12,8 @@
             "data": [],
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 42,
-            "z": 654,
+            "x": 55,
+            "z": 656,
             "y": 0
         },
         {
@@ -27,8 +27,8 @@
             "initial_dir": "DIR_NORTH",
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 56,
-            "z": 652,
+            "x": 57,
+            "z": 655,
             "y": 0
         },
         {
@@ -42,8 +42,8 @@
             "data": [],
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 74,
-            "z": 653,
+            "x": 78,
+            "z": 656,
             "y": 0
         },
         {
@@ -57,8 +57,8 @@
             "data": [],
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 89,
-            "z": 648,
+            "x": 86,
+            "z": 659,
             "y": 0
         },
         {
@@ -72,8 +72,8 @@
             "data": [],
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 116,
-            "z": 651,
+            "x": 103,
+            "z": 661,
             "y": 0
         },
         {
@@ -87,8 +87,8 @@
             "data": [],
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 102,
-            "z": 647,
+            "x": 118,
+            "z": 662,
             "y": 0
         },
         {
@@ -102,8 +102,8 @@
             "data": [],
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 149,
-            "z": 653,
+            "x": 142,
+            "z": 651,
             "y": 0
         },
         {
@@ -117,8 +117,8 @@
             "initial_dir": "DIR_NORTH",
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 155,
-            "z": 653,
+            "x": 154,
+            "z": 647,
             "y": 0
         },
         {
@@ -134,8 +134,8 @@
             ],
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 43,
-            "z": 652,
+            "x": 57,
+            "z": 665,
             "y": 0
         },
         {
@@ -168,8 +168,8 @@
             ],
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 110,
-            "z": 659,
+            "x": 135,
+            "z": 651,
             "y": 0
         },
         {
