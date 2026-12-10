@@ -158,12 +158,13 @@ BOOL TownMap_LoadGraphics(TownMapAppData *appData)
         CreateSprites(appData);
         graphicsMan->flyLocations = TownMap_LoadFlyLocations(appData->spriteSystem, appData->spriteMan, appData->context->unlockedFlyLocations, 20, appData->heapID);
         if (appData->wideSingleScreen && graphicsMan->flyLocations != NULL) {
+            int wideOffPx = TOWN_MAP_WIDE_OFFSET_PX_FOR(appData);
             for (short i = 0; i < graphicsMan->flyLocations->count; i++) {
                 TownMapAppFlyLocation *flyDest = &graphicsMan->flyLocations->flyLocationsList[i];
                 if (flyDest->sprite != NULL) {
                     Sprite_SetPositionXY(
                         flyDest->sprite,
-                        flyDest->descriptor.spriteX + TOWN_MAP_GRID_X_OFFSET + TOWN_MAP_WIDE_OFFSET_PX,
+                        flyDest->descriptor.spriteX + TOWN_MAP_GRID_X_OFFSET + wideOffPx,
                         flyDest->descriptor.spriteY + TOWN_MAP_GRID_Y_OFFSET);
                 }
             }
@@ -297,6 +298,7 @@ BOOL TownMap_HandleInput_Fly(TownMapAppData *appData)
             if (SIM_Wide_PollMainTouch(&tx, &ty)) {
                 // 1. Generous hit-test against all unlocked Fly destinations so clicking/tapping
                 //    a city marker selects it, and clicking the selected destination again flies.
+                int wideOffPx = TOWN_MAP_WIDE_OFFSET_PX_FOR(appData);
                 TownMapAppFlyLocation *bestDest = NULL;
                 int bestDistSq = 12 * 12;
                 if (graphicsMan->flyLocations != NULL) {
@@ -305,7 +307,7 @@ BOOL TownMap_HandleInput_Fly(TownMapAppData *appData)
                         if (!dest->isUnlocked) {
                             continue;
                         }
-                        int sx = (int)dest->descriptor.spriteX + TOWN_MAP_GRID_X_OFFSET + TOWN_MAP_WIDE_OFFSET_PX;
+                        int sx = (int)dest->descriptor.spriteX + TOWN_MAP_GRID_X_OFFSET + wideOffPx;
                         int sy = (int)dest->descriptor.spriteY + TOWN_MAP_GRID_Y_OFFSET;
                         int dx = tx - sx;
                         int dy = ty - sy;
@@ -332,7 +334,7 @@ BOOL TownMap_HandleInput_Fly(TownMapAppData *appData)
                         for (int dx = -2; dx <= 2 && !foundCell; dx++) {
                             int gx = approxX + dx;
                             int gz = approxZ + dz;
-                            if (gx < 2 || gx > 28 || gz < 6 || gz > 28) {
+                            if (gx < 1 || gx > 28 || gz < 6 || gz > 28) {
                                 continue;
                             }
                             enum MapHeaderID mh = MainMapMatrixData_GetMapHeaderIDAtCoords(appData->mainMapMatrixData, gx, gz);
@@ -343,7 +345,7 @@ BOOL TownMap_HandleInput_Fly(TownMapAppData *appData)
                             }
                         }
                     }
-                    if (targetX < 2) targetX = 2;
+                    if (targetX < 1) targetX = 1;
                     if (targetX > 28) targetX = 28;
                     if (targetZ < 6) targetZ = 6;
                     if (targetZ > 28) targetZ = 28;
@@ -353,12 +355,12 @@ BOOL TownMap_HandleInput_Fly(TownMapAppData *appData)
                 }
 
                 // 2. Clicking anywhere else inside the Sinnoh map jumps the cursor there to inspect.
-                int relX = tx - TOWN_MAP_WIDE_OFFSET_PX - TOWN_MAP_GRID_X_OFFSET;
+                int relX = tx - wideOffPx - TOWN_MAP_GRID_X_OFFSET;
                 int relY = ty - TOWN_MAP_GRID_Y_OFFSET;
                 if (relX >= 0 && relY >= 0 && ty < 168) {
                     int gx = (relX + TOWN_MAP_GRID_SPACING / 2) / TOWN_MAP_GRID_SPACING;
                     int gz = (relY + TOWN_MAP_GRID_SPACING / 2) / TOWN_MAP_GRID_SPACING;
-                    if (gx >= 2 && gx <= 28 && gz >= 6 && gz <= 28) {
+                    if (gx >= 1 && gx <= 28 && gz >= 6 && gz <= 28) {
                         TownMap_JumpCursor(appData, gx, gz);
                         Sound_PlayEffect(SEQ_SE_DP_SELECT5_sseq);
                         return FALSE;

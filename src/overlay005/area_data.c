@@ -269,6 +269,7 @@ static BOOL AreaData_TryUploadTextureToVRAM(NNSG3dResTex *texture)
 
     NNS_G3dTexLoad(texture, TRUE);
     NNS_G3dPlttLoad(texture, TRUE);
+    Easy3D_RegisterTexPackNames(texture);
 
     return TRUE;
 }

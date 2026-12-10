@@ -792,29 +792,96 @@ static void WideFreeIcons(TownMapRouteCards *rc)
     rc->numWidePips = 0;
 }
 
+static int WideDrawWrappedText(WideCanvas *canvas, BgConfig *bgConfig, const String *src, int x, int y, int maxW, int maxH, enum HeapID heapID)
+{
+    const charcode_t *data = String_GetData(src);
+    u32 len = String_Length(src);
+    if (data == NULL || len == 0 || maxH < 13) {
+        return y;
+    }
+
+    String *line = String_Init(len + 4, heapID);
+    String *word = String_Init(len + 4, heapID);
+    String *cand = String_Init(len + 4, heapID);
+
+    int curY = y;
+    const int lineStep = 13;
+    u32 pos = 0;
+
+    while (pos < len && curY + 12 <= y + maxH) {
+        while (pos < len && (data[pos] == CHAR_SPACE || data[pos] == CHAR_CR)) {
+            pos++;
+        }
+        if (pos >= len) {
+            break;
+        }
+        String_Clear(word);
+        while (pos < len && data[pos] != CHAR_SPACE && data[pos] != CHAR_CR) {
+            String_AppendChar(word, data[pos++]);
+        }
+
+        if (String_Length(line) == 0) {
+            String_Copy(line, word);
+        } else {
+            String_Copy(cand, line);
+            String_AppendChar(cand, CHAR_SPACE);
+            String_Concat(cand, word);
+            if (Font_CalcStringWidth(FONT_SYSTEM, cand, 0) <= maxW) {
+                String_Copy(line, cand);
+            } else {
+                WideDrawText(canvas, bgConfig, line, x, curY, maxW, 16);
+                curY += lineStep;
+                if (curY + 12 > y + maxH) {
+                    String_Clear(line);
+                    break;
+                }
+                String_Copy(line, word);
+            }
+        }
+    }
+
+    if (String_Length(line) > 0 && curY + 12 <= y + maxH) {
+        WideDrawText(canvas, bgConfig, line, x, curY, maxW, 16);
+        curY += lineStep;
+    }
+
+    String_Free(cand);
+    String_Free(word);
+    String_Free(line);
+    return curY;
+}
+
 static void WideDrawDescription(WideCanvas *canvas, TownMapAppData *appData, int x, int y, int maxW, int maxH)
 {
     TownMapBlock *mapBlock = appData->graphicsMan->hoveredBlock;
-    if (mapBlock == NULL || maxH < 16) {
+    if (mapBlock == NULL || maxH < 14) {
         return;
     }
 
     int curY = y;
+    BOOL drewArea = FALSE;
     if (mapBlock->areaDescString != 0xFFFF &&
         (appData->context->descCheckResults[mapBlock->index].areaDescHasCheck == FALSE ||
          appData->context->descCheckResults[mapBlock->index].areaDescCheckResult)) {
         String *areaStr = MessageLoader_GetNewString(appData->townMapStrings, mapBlock->areaDescString);
-        WideDrawText(canvas, appData->bgConfig, areaStr, x, curY, maxW, maxH);
+        curY = WideDrawWrappedText(canvas, appData->bgConfig, areaStr, x, curY, maxW, maxH, appData->heapID);
         String_Free(areaStr);
-        curY += 36;
+        drewArea = TRUE;
     }
 
-    if (curY + 16 <= y + maxH &&
+    if (curY + 18 <= y + maxH &&
         mapBlock->landmarkDescString != 0xFFFF &&
         (appData->context->descCheckResults[mapBlock->index].landmarkDescHasCheck == FALSE ||
          appData->context->descCheckResults[mapBlock->index].landmarkCheckResult)) {
+        if (drewArea) {
+            curY += 3;
+            for (int i = x; i < x + maxW; i++) {
+                WidePlot(canvas, i, curY, WRDC_COL_TEAL_DARK);
+            }
+            curY += 5;
+        }
         String *landStr = MessageLoader_GetNewString(appData->townMapStrings, mapBlock->landmarkDescString);
-        WideDrawText(canvas, appData->bgConfig, landStr, x, curY, maxW, y + maxH - curY);
+        WideDrawWrappedText(canvas, appData->bgConfig, landStr, x, curY, maxW, y + maxH - curY, appData->heapID);
         String_Free(landStr);
     }
 }
@@ -1251,7 +1318,7 @@ void TownMap_RouteCard_Init(TownMapAppData *appData)
         rc->overrideZ = appData->initialCursorZ;
     }
 
-    rc->wideMode = appData->wideSingleScreen;
+    rc->wideMode = (appData->wideSingleScreen && appData->mode == TOWN_MAP_MODE_ITEM);
 
     if (rc->wideMode) {
         Window_Init(&rc->wideWindow);
