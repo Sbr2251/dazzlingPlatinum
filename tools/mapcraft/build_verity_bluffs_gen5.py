@@ -153,7 +153,7 @@ class Gen5ChunkBuilder:
         tex_name: str,
         cull: str = "none",
         alpha: int = 31,
-        lights: int = 0,
+        lights: int = 1,
         repeat: tuple[bool, bool] = (True, True),
         flip: tuple[bool, bool] = (False, False),
         poly_id: int = 0,
@@ -203,7 +203,7 @@ class Gen5ChunkBuilder:
         normal=(0.0, 1.0, 0.0),
         cull: str = "none",
         alpha: int = 31,
-        lights: int = 0,
+        lights: int = 1,
         poly_id: int = 0,
         xlu_depth: bool = False,
         mat_key: str | None = None,
@@ -564,7 +564,7 @@ def main() -> None:
     # DESIGN ORIGINAL 128x32 UNIFIED VERITY BLUFFS WORLD GRID (x=0..127 -> world 32..159, z=0..31 -> world 640..671)
     # =========================================================================
     W, H = 128, 32
-    elev = [[0.0] * W for _ in range(H)]      # 0.0=ocean/river, 1.0=pier, 3.0=mid bluff, 5.0=main bluff, 7.5=north waterfall ridge
+    elev = [[-0.5] * W for _ in range(H)]      # -0.5=ocean matching MAP_048/681/174!, 1.0=pier, 3.0=mid bluff, 5.0=main bluff, 8.0=waterfall ridge
     surf = [["sea"] * W for _ in range(H)]    # sea, river, grass, road, leaf, pier_wood, pier_curb
     tgrass = [[False] * W for _ in range(H)]
     flower = [[None] * W for _ in range(H)]   # None, "g5_hana01", "t3_fl_y", "t3_fl_b", "t3_fl_p"
@@ -583,9 +583,9 @@ def main() -> None:
     # ZONE 1 (x=0..31 -> MAP_682): Canalave Sea-Stairs & Coastal Overlook
     # -------------------------------------------------------------------------
     # South/west bay stays ocean (elev=0.0, surf="sea")
-    # Seamless Canalave timber pier landing (x=24..30, z=24..32, elev=1.0)
-    rect(24, 24, 30, 32, e=1.0, s="pier_curb", sol=True)
-    rect(25, 24, 29, 32, e=1.0, s="pier_wood", sol=False)
+    # Seamless Canalave timber pier landing (x=24..30, z=24..32, elev=0.0 matching MAP_681 Skybridge North Pier flush!)
+    rect(24, 24, 30, 32, e=0.0, s="pier_curb", sol=True)
+    rect(25, 24, 29, 32, e=0.0, s="pier_wood", sol=False)
     # Mid coastal stair terrace (x=22..31, z=19..24, elev=3.0)
     rect(22, 19, 31, 24, e=3.0, s="grass", sol=False)
     rect(25, 19, 29, 24, e=3.0, s="road", sol=False)
@@ -672,8 +672,8 @@ def main() -> None:
 
     # Ramps / stairs specs
     ramps = [
-        # MAP_682 lower sea-stairs (z=22..24: 3.0 -> 1.0) & upper sea-stairs (z=18..20: 5.0 -> 3.0)
-        {"x": 25, "z": 22, "w": 4, "h": 2, "axis": "z", "h0": 3.0, "h1": 1.0},
+        # MAP_682 lower sea-stairs (z=22..24: 3.0 -> 0.0) & upper sea-stairs (z=18..20: 5.0 -> 3.0)
+        {"x": 25, "z": 22, "w": 4, "h": 2, "axis": "z", "h0": 3.0, "h1": 0.0},
         {"x": 25, "z": 18, "w": 4, "h": 2, "axis": "z", "h0": 5.0, "h1": 3.0},
     ]
     ramp_cells = set()
@@ -746,12 +746,12 @@ def main() -> None:
         if 0 <= gx < W and 0 <= gz < H:
             return elev[gz][gx]
         if gz >= H:
-            return 0.0 if gx < 24 or gx >= 30 else 1.0  # MAP_681 sea=0.0, pier=1.0
+            return -0.5 if gx < 24 or gx >= 30 else 0.0  # MAP_681 sea=-0.5, north pier=0.0
         if gx >= W:
             return 5.0  # Floaroma Town MAP_032 at y=5.0
         if gx < 0:
-            return 0.0  # West ocean MAP_174 at y=0.0
-        return 5.0 if gx >= 96 else 0.0  # North row 19: MAP_173=5.0, MAP_174=0.0
+            return -0.5  # West ocean MAP_174 at y=-0.5
+        return 5.0 if gx >= 96 else -0.5  # North row 19: MAP_173=5.0, MAP_174=-0.5
 
     # =========================================================================
     # COMPILE ALL 4 CHUNKS (MAP_682..685)
@@ -778,11 +778,11 @@ def main() -> None:
                 st = surf[lz][gx]
                 is_ramp = (gx, lz) in ramp_cells
 
-                # Map surface type -> authentic Gen 5 texture (michi01b = solid creamy-sandy path; 54ochiba01 = solid orange leaves!)
+                # Map surface type -> authentic Gen 5 texture; use Sinnoh's exact 'sea' for ocean so MAP_174 <-> MAP_681 <-> MAP_682 match 100% day & night!
                 if st == "sea":
-                    gtex = "g5_sea_mizu1"
+                    gtex = "sea"
                 elif st == "river":
-                    gtex = "g5_sea_mizu1"
+                    gtex = "sea"
                 elif st == "road":
                     gtex = "g5_michi01b"
                 elif st == "leaf":
@@ -852,44 +852,31 @@ def main() -> None:
                             (lx + 1.0, e + 0.03, lz + 0.1), (lx + 1.0, e + 0.03, lz - 0.5),
                             [(0, 0), (0, 1), (1, 1), (1, 0)])
 
-                # 3-BAND SCULPTED GEN 5 CLIFFS: solid opaque gake01a starts RIGHT at y=e behind gake1_1
-                # (ZERO transparent black dots along the cliff lip!) + yamagake01 strata + vertex AO!
+                # 3-BAND SCULPTED GEN 5 CLIFFS (lit with outward normals — clean grassy rim + weathered rock + dark strata, ZERO black dots!)
                 for dx, dz, pa, pb, nrm in (
-                    (0, -1, (lx + 1.0, lz),     (lx, lz),         (0, 0, -1)),
-                    (0,  1, (lx, lz + 1.0),     (lx + 1.0, lz + 1.0), (0, 0, 1)),
-                    (-1, 0, (lx, lz),           (lx, lz + 1.0),   (-1, 0, 0)),
-                    (1,  0, (lx + 1.0, lz + 1.0), (lx + 1.0, lz), (1, 0, 0)),
+                    (0, -1, (lx + 1.0, lz),     (lx, lz),         (0.0, 0.35, -0.94)),
+                    (0,  1, (lx, lz + 1.0),     (lx + 1.0, lz + 1.0), (0.0, 0.35, 0.94)),
+                    (-1, 0, (lx, lz),           (lx, lz + 1.0),   (-0.94, 0.35, 0.0)),
+                    (1,  0, (lx + 1.0, lz + 1.0), (lx + 1.0, lz), (0.94, 0.35, 0.0)),
                 ):
                     ny = neighbor_e(gx + dx, lz + dz)
                     if e > ny + 0.2:
                         y_bot = ny - 0.5
-                        lip_h = min(0.45, (e - ny) * 0.5)
-                        ox, oz = dx * 0.06, dz * 0.06
-                        # Solid opaque upper rock face right from y=e down to y_mid!
                         y_mid = max(y_bot, e - 1.35)
                         cb.quad("g5_gake01a",
                                 (pa[0], e, pa[1]), (pa[0], y_mid, pa[1]),
                                 (pb[0], y_mid, pb[1]), (pb[0], e, pb[1]),
-                                [(0, 0), (0, 1), (1, 1), (1, 0)],
-                                colors=[(248, 248, 250), (212, 216, 224), (212, 216, 224), (248, 248, 250)])
-                        # Beveled grassy overhang lip (gake1_1) floating slightly proud in front of gake01a!
-                        cb.quad("g5_gake1_1",
-                                (pa[0] + ox * 0.3, e + 0.01, pa[1] + oz * 0.3), (pa[0] + ox, e - lip_h, pa[1] + oz),
-                                (pb[0] + ox, e - lip_h, pb[1] + oz), (pb[0] + ox * 0.3, e + 0.01, pb[1] + oz * 0.3),
-                                [(0, 0), (0, 1), (1, 1), (1, 0)],
-                                colors=[(255, 255, 255), (235, 242, 235), (235, 242, 235), (255, 255, 255)])
-                        # Deep lower coastal rock strata down to y_bot with strong AO darkening at base!
+                                [(0, 0), (0, 1), (1, 1), (1, 0)], normal=nrm)
                         if y_mid > y_bot + 0.05:
                             v_rep = max(1.0, round((y_mid - y_bot) / 1.5))
                             cb.quad("g5_yamagake01",
                                     (pa[0], y_mid, pa[1]), (pa[0], y_bot, pa[1]),
                                     (pb[0], y_bot, pb[1]), (pb[0], y_mid, pb[1]),
-                                    [(0, 0), (0, v_rep), (1, v_rep), (1, 0)],
-                                    colors=[(215, 218, 226), (155, 162, 175), (155, 162, 175), (215, 218, 226)])
+                                    [(0, 0), (0, v_rep), (1, v_rep), (1, 0)], normal=nrm)
                         if st == "grass" and dz == 1 and not is_ramp:
                             cb.quad("g5_ue_grass00",
-                                    (lx, e + 0.03, lz + 0.7), (lx, e + 0.03, lz + 1.06),
-                                    (lx + 1.0, e + 0.03, lz + 1.06), (lx + 1.0, e + 0.03, lz + 0.7),
+                                    (lx, e + 0.03, lz + 0.65), (lx, e + 0.03, lz + 1.06),
+                                    (lx + 1.0, e + 0.03, lz + 1.06), (lx + 1.0, e + 0.03, lz + 0.65),
                                     [(0, 0), (0, 0.5), (1, 0.5), (1, 0)])
 
                 # 3-Tier Parallax Gen 5 Tall Grass!

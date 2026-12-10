@@ -804,7 +804,7 @@ static void ov5_021D15F4(FieldSystem *fieldSystem)
                        vz * ((float)proj->_21 / 4096.0f) + ((float)proj->_31 / 4096.0f);
             float cw = vx * ((float)proj->_03 / 4096.0f) + vy * ((float)proj->_13 / 4096.0f) +
                        vz * ((float)proj->_23 / 4096.0f) + ((float)proj->_33 / 4096.0f);
-            float vzBias = vz + 12.0f;
+            float vzBias = vz + 26.0f;
             float cz = vx * ((float)proj->_02 / 4096.0f) + vy * ((float)proj->_12 / 4096.0f) +
                        vzBias * ((float)proj->_22 / 4096.0f) + ((float)proj->_32 / 4096.0f);
             float cwBias = vx * ((float)proj->_03 / 4096.0f) + vy * ((float)proj->_13 / 4096.0f) +
