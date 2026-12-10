@@ -12,7 +12,7 @@
             "data": [],
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 55,
+            "x": 42,
             "z": 656,
             "y": 0
         },
@@ -28,7 +28,7 @@
             "movement_range_x": 0,
             "movement_range_z": 0,
             "x": 57,
-            "z": 655,
+            "z": 654,
             "y": 0
         },
         {
@@ -42,7 +42,7 @@
             "data": [],
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 78,
+            "x": 80,
             "z": 656,
             "y": 0
         },
@@ -57,7 +57,7 @@
             "data": [],
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 86,
+            "x": 68,
             "z": 659,
             "y": 0
         },
@@ -72,8 +72,8 @@
             "data": [],
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 103,
-            "z": 661,
+            "x": 111,
+            "z": 651,
             "y": 0
         },
         {
@@ -87,8 +87,8 @@
             "data": [],
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 118,
-            "z": 662,
+            "x": 104,
+            "z": 660,
             "y": 0
         },
         {
@@ -102,8 +102,8 @@
             "data": [],
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 142,
-            "z": 651,
+            "x": 140,
+            "z": 652,
             "y": 0
         },
         {
@@ -118,7 +118,7 @@
             "movement_range_x": 0,
             "movement_range_z": 0,
             "x": 154,
-            "z": 647,
+            "z": 651,
             "y": 0
         },
         {
@@ -134,8 +134,8 @@
             ],
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 57,
-            "z": 665,
+            "x": 40,
+            "z": 658,
             "y": 0
         },
         {
@@ -169,7 +169,7 @@
             "movement_range_x": 0,
             "movement_range_z": 0,
             "x": 135,
-            "z": 651,
+            "z": 654,
             "y": 0
         },
         {
