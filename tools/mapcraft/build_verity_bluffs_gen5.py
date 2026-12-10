@@ -329,9 +329,18 @@ class Gen5ChunkBuilder:
                       colors=[shade] * 4)
 
     def build_bmd(self, model_name: str) -> bytes:
+        # In Platinum nsbmd.mesh_to_model, world_Y = h + 1.0 (e.g. Floaroma BDHC=5.0 has h=4.0 -> world_Y=5.0,
+        # Canalave sea world_Y=0.50 has h=-0.5). Shift ALL authored world elevations uniformly by -1.0!
+        out_meshes = []
+        for sm in self.submeshes.values():
+            if not (sm["tris"] or sm["quads"]):
+                continue
+            sm_copy = dict(sm)
+            sm_copy["positions"] = [(x, y - 1.0, z) for (x, y, z) in sm["positions"]]
+            out_meshes.append(sm_copy)
         mesh = {
             "materials": list(self.mat_defs.values()),
-            "meshes": [sm for sm in self.submeshes.values() if sm["tris"] or sm["quads"]],
+            "meshes": out_meshes,
         }
         max_world = 16.0 * nsbmd.TILE
         for sm in mesh["meshes"]:
@@ -484,7 +493,7 @@ def main() -> None:
 
     # --- Carve & Register Real Intact Hero Prefabs (100% Original Geometry & Original Textures!) ---
     # 1. East Iridia Stone Balustrade Bridge from IR #799 (centered X=12.5, Y=15.0 -> 0.0, Z=18.2 -> 0.0)
-    BRIDGE_MATS = {"out9_hashi1", "out9_hashi1_3", "out9_hashi1_4", "out9_hashi2", "out09_hasi", "hashi02a", "rock_grass2"}
+    BRIDGE_MATS = {"out9_hashi1", "out9_hashi1_3", "out9_hashi1_4", "out9_hashi2", "out09_hasi", "hashi02a"}
     bridge_prefab = carve_prefab(
         ir_maps[799],
         mat_filter=lambda m, t: m in BRIDGE_MATS or t in BRIDGE_MATS,
@@ -552,19 +561,19 @@ def main() -> None:
         scale=1.0,
     )
 
-    # --- Add Sinnoh border textures + Canalave pier (006) + Floaroma flowers (008) ---
+    # --- Add Sinnoh border textures + Canalave pier (006) + Floaroma grass & flowers (008, exact palette match!) ---
     src06 = nsbtx.parse((ROOT / "res/field/mapmodels/texture_sets/map_texture_set_006.nsbtx").read_bytes())
-    for tn in ("sea", "ngrass", "tree01", "conttree_b", "conttree_t", "r202_timber", "r202_cobble"):
+    for tn in ("sea", "tree01", "conttree_b", "conttree_t", "r202_timber", "r202_cobble"):
         bank.add_from_nsbtx(src06, tn)
     src08 = nsbtx.parse((ROOT / "res/field/mapmodels/texture_sets/map_texture_set_008.nsbtx").read_bytes())
-    for tn in ("t3_fl_y.1", "t3_fl_b.1", "t3_fl_p.1", "t3_fl_r.1"):
+    for tn in ("ngrass", "t3_fl_g", "t3_fl_y.1", "t3_fl_b.1", "t3_fl_p.1", "t3_fl_r.1"):
         bank.add_from_nsbtx(src08, tn)
 
     # =========================================================================
     # DESIGN ORIGINAL 128x32 UNIFIED VERITY BLUFFS WORLD GRID (x=0..127 -> world 32..159, z=0..31 -> world 640..671)
     # =========================================================================
     W, H = 128, 32
-    elev = [[-0.5] * W for _ in range(H)]      # -0.5=ocean matching MAP_048/681/174!, 1.0=pier, 3.0=mid bluff, 5.0=main bluff, 8.0=waterfall ridge
+    elev = [[0.5] * W for _ in range(H)]      # 0.5 -> h=-0.5 -> world_Y=0.50 flush with Canalave/MAP_174 sea!; 5.0 -> world_Y=5.00 flush with Floaroma!
     surf = [["sea"] * W for _ in range(H)]    # sea, river, grass, road, leaf, pier_wood, pier_curb
     tgrass = [[False] * W for _ in range(H)]
     flower = [[None] * W for _ in range(H)]   # None, "g5_hana01", "t3_fl_y", "t3_fl_b", "t3_fl_p"
@@ -582,19 +591,19 @@ def main() -> None:
     # -------------------------------------------------------------------------
     # ZONE 1 (x=0..31 -> MAP_682): Verity Bluffs South Gatehouse & Coastal Overlook
     # -------------------------------------------------------------------------
-    # South/west bay stays clean open ocean (elev=-0.5, surf="sea") — zero bay pier!
-    # Sunlit South Gatehouse Headland (x=11..19, z=18..30, elev=5.0) supporting real prop_model_039 Gatehouse at (15, 26)!
-    rect(11, 18, 19, 30, e=5.0, s="grass", sol=False)
-    rect(13, 18, 17, 23, e=5.0, s="road", sol=False)   # sandy trail leading straight out of the Gatehouse north archway (z=22 -> open trail z=21)!
-    rect(12, 23, 18, 30, e=5.0, s="grass", sol=True)   # solid footprint under Gatehouse building (cz=26 spans z=22.2..29.6)
-    # Upper main coastal bluff plateau (x=5..32, z=5..19, elev=5.0)
-    rect(5, 5, 32, 19, e=5.0, s="grass", sol=False)
+    # Clean uniform sunlit coastal bluff plateau (x=5..32, z=5..21, elev=5.0) —
+    # EXACT same south cliff rim z=21 on BOTH west and east sides of the South Gatehouse!
+    # Clean SW cliff corner at (5, 21) (no stray lower ledge wedge!).
+    rect(5, 5, 32, 21, e=5.0, s="grass", sol=False)
+    # Sunlit South Gatehouse Headland 5 tiles wide (x=12..17 -> 12.0..17.0) cleanly tucked inside
+    # prop_model_039's 5.24-tile width (cx=14.50 -> X=[11.88..17.12]): ZERO grass notch on EITHER side!
+    rect(12, 21, 17, 30, e=5.0, s="grass", sol=True)
+    rect(13, 18, 17, 23, e=5.0, s="road", sol=False)   # sandy trail leading straight out of the Gatehouse north archway!
     # North evergreen framing ridge (z=0..5, elev=5.0, blocked by dense pine canopy wall)
-    rect(4, 0, 32, 5, e=5.0, s="grass", sol=True)
-    # Scenic Ocean Overlook Balcony jutting west (x=6..11, z=13..21, elev=5.0!)
-    rect(6, 13, 12, 21, e=5.0, s="grass", sol=False)
+    rect(5, 0, 32, 5, e=5.0, s="grass", sol=True)
+    # Scenic Ocean Overlook Balcony (x=8..13, z=15..19 road apron on the aligned western plateau)
     rect(8, 15, 13, 19, e=5.0, s="road", sol=False)
-    # Organic curving Gen 5 sandy-gravel trail: Gatehouse trailhead (13..17, 15..22) -> west to overlook (8..15, 15..18) & east to bridge (14..32, 15..18)
+    # Organic curving Gen 5 sandy-gravel trail: Gatehouse trailhead -> west overlook & east to bridge
     rect(13, 14, 28, 17, e=5.0, s="road", sol=False)
     rect(24, 15, 32, 19, e=5.0, s="road", sol=False)
     # 3-tier parallax tall grass pocket & wildflower clusters
@@ -612,8 +621,8 @@ def main() -> None:
     rect(55, 0, 64, 5, e=5.0, s="grass", sol=True)
     # High terraced north waterfall ridge behind the gorge (x=41..55, z=0..7, elev=8.0!)
     rect(41, 0, 55, 7, e=8.0, s="grass", sol=True)
-    # Deep turquoise coastal canyon river (x=41..55, z=7..32, elev=0.0!)
-    rect(41, 7, 55, 32, e=0.0, s="river", sol=True)
+    # Deep turquoise coastal canyon river (x=41..55, z=7..32, elev=0.5 matching ocean world_Y=0.50 seamlessly!)
+    rect(41, 7, 55, 32, e=0.5, s="river", sol=True)
     # Approach trails meeting East Iridia Stone Bridge (z=15..19, elev=5.0!)
     rect(32, 15, 41, 19, e=5.0, s="road", sol=False)
     rect(55, 15, 64, 19, e=5.0, s="road", sol=False)
@@ -650,17 +659,21 @@ def main() -> None:
     # -------------------------------------------------------------------------
     rect(96, 0, 128, 24, e=5.0, s="grass", sol=False)
     rect(96, 0, 128, 5, e=5.0, s="grass", sol=True)  # flush with row 19 MAP_173 (alt=10 -> y=5.0)!
-    # Scenic decorative north windmill terrace (x=100..118, z=6..11, elev=6.0 -> puts BOTH red windmills front & center!)
-    rect(100, 6, 118, 11, e=6.0, s="grass", sol=True)
-    # Organic curving path from brook (96..106, 13..16) winding gracefully right in front of BOTH Windmills into Floaroma Town (115..128, 13..16)!
-    rect(96, 13, 128, 16, e=5.0, s="road", sol=False)
-    # Tall grass meadow + lush Gen 5 & Floaroma flower beds feathered cleanly to x=128 seam!
+    # Transition easternmost meadow (x=118..128) cleanly to Floaroma Town's EXACT 'ngrass' (from set 008!)
+    # AND keep x=118..128 flat at e=5.0 all the way to z=32 so south cliff closes cleanly at x=118 (ZERO chopped cliff at border!)
+    rect(118, 0, 128, 32, e=5.0, s="flo_grass", sol=False)
+    rect(118, 0, 128, 5, e=5.0, s="flo_grass", sol=True)
+    rect(118, 24, 128, 32, e=5.0, s="flo_grass", sol=True)
+    # Scenic decorative north windmill terrace (x=100..117, z=6..11, elev=6.0 -> puts BOTH red windmills front & center!)
+    rect(100, 6, 117, 11, e=6.0, s="grass", sol=True)
+    # Organic curving path from brook (96..118, 13..16) curving gently southeast to join Floaroma's open ngrass corridor (118..128, 19..20)!
+    rect(96, 13, 118, 16, e=5.0, s="road", sol=False)
+    rect(114, 15, 119, 21, e=5.0, s="road", sol=False)
+    # Eastern entrance lane (x=119..128, z=18..21) stays lush Floaroma ngrass matching MAP_032 lz=19..20 100% seamlessly!
+    rect(119, 18, 128, 21, e=5.0, s="flo_grass", sol=False)
+    # Tall grass meadow + wildflowers; keep x=120..128 clean Floaroma ngrass (NO conflicting flat flower tiles under trees!)
     rect(98, 17, 105, 21, e=5.0, s="grass", tg=True, sol=False)
-    rect(107, 17, 114, 20, e=5.0, s="grass", fl="g5_hana01", sol=False)
-    rect(119, 8, 127, 12, e=5.0, s="grass", fl="g5_hana01", sol=False)
-    rect(122, 10, 128, 12, e=5.0, s="grass", fl="t3_fl_r", sol=False)
-    rect(116, 17, 128, 21, e=5.0, s="grass", fl="t3_fl_r", sol=False)
-    rect(120, 16, 128, 18, e=5.0, s="grass", fl="g5_hana01", sol=False)
+    rect(107, 17, 113, 20, e=5.0, s="grass", fl="g5_hana01", sol=False)
 
     # Mark water/south edge tiles non-walkable cleanly
     for z in range(H):
@@ -740,12 +753,12 @@ def main() -> None:
         if 0 <= gx < W and 0 <= gz < H:
             return elev[gz][gx]
         if gz >= H:
-            return -0.5  # Clean open Canalave Bay ocean to the south (y=-0.50 flush with MAP_681!)
+            return 0.5  # Clean open Canalave Bay ocean to the south (world_Y=0.50 flush with MAP_681!)
         if gx >= W:
-            return 5.0  # Floaroma Town MAP_032 at y=5.0
+            return 5.0  # Floaroma Town MAP_032 at world_Y=5.0
         if gx < 0:
-            return -0.5  # West ocean MAP_174 at y=-0.5
-        return 5.0 if gx >= 96 else -0.5  # North row 19: MAP_173=5.0, MAP_174=-0.5
+            return 0.5  # West ocean MAP_174 at world_Y=0.50
+        return 5.0 if gx >= 96 else 0.5  # North row 19: MAP_173=5.0, MAP_174=0.50
 
     # =========================================================================
     # COMPILE ALL 4 CHUNKS (MAP_682..685)
@@ -772,7 +785,7 @@ def main() -> None:
                 st = surf[lz][gx]
                 is_ramp = (gx, lz) in ramp_cells
 
-                # Map surface type -> authentic Gen 5 texture; use Sinnoh's exact 'sea' for ocean so MAP_174 <-> MAP_681 <-> MAP_682 match 100% day & night!
+                # Map surface type -> authentic Gen 5 texture; use Sinnoh's exact 'sea' & 'ngrass' at borders!
                 if st == "sea":
                     gtex = "sea"
                 elif st == "river":
@@ -781,6 +794,8 @@ def main() -> None:
                     gtex = "g5_michi01b"
                 elif st == "leaf":
                     gtex = "g5_54ochiba01"
+                elif st == "flo_grass":
+                    gtex = "ngrass"
                 elif st == "pier_wood":
                     gtex = "r202_timber"
                 elif st == "pier_curb":
@@ -790,16 +805,19 @@ def main() -> None:
 
                 # Subtle ambient-occlusion tint next to cliffs or trees for depth
                 ao = (255, 255, 255)
-                if st in ("grass", "road", "leaf"):
+                if st in ("grass", "flo_grass", "road", "leaf"):
                     higher_nb = any(neighbor_e(gx + dx, lz + dz) > e + 0.5 for dx, dz in ((0, -1), (-1, 0), (1, 0)))
                     if higher_nb:
                         ao = (210, 216, 222)
 
                 if (not is_ramp) or st in ("sea", "river"):
-                    x_hi = (lx + 1.05) if (mid == 685 and lx == 31) else (lx + 1.0)
+                    # Extend river/sea quads 0.45 tiles under adjacent cliff bases so ZERO riverbank black void can ever bleed through!
+                    x_lo = (lx - 0.45) if (st in ("river", "sea") and gx > 0 and elev[lz][gx - 1] > e + 0.5) else float(lx)
+                    x_hi = (lx + 1.45) if (st in ("river", "sea") and gx + 1 < W and elev[lz][gx + 1] > e + 0.5) else ((lx + 1.05) if (mid == 685 and lx == 31) else (lx + 1.0))
+                    z_lo = (lz - 0.45) if (st in ("river", "sea") and lz > 0 and elev[lz - 1][gx] > e + 0.5) else float(lz)
                     z_hi = (lz + 1.05) if (mid == 682 and lz == 31) else (lz + 1.0)
                     uv_rep = 1.0 if st in ("road", "leaf") else 0.5
-                    cb.quad(gtex, (lx, e, lz), (lx, e, z_hi), (x_hi, e, z_hi), (x_hi, e, lz),
+                    cb.quad(gtex, (x_lo, e, z_lo), (x_lo, e, z_hi), (x_hi, e, z_hi), (x_hi, e, z_lo),
                             [(0, 0), (0, uv_rep), (uv_rep, uv_rep), (uv_rep, 0)], colors=[ao] * 4)
 
                 # Soft white river riffles & shoreline foam on canyon river & brook!
@@ -855,18 +873,13 @@ def main() -> None:
                 ):
                     ny = neighbor_e(gx + dx, lz + dz)
                     if e > ny + 0.2:
-                        y_bot = ny - 0.5
-                        y_mid = max(y_bot, e - 1.35)
-                        cb.quad("g5_gake01a",
-                                (pa[0], e, pa[1]), (pa[0], y_mid, pa[1]),
-                                (pb[0], y_mid, pb[1]), (pb[0], e, pb[1]),
-                                [(0, 0), (0, 1), (1, 1), (1, 0)], normal=nrm)
-                        if y_mid > y_bot + 0.05:
-                            v_rep = max(1.0, round((y_mid - y_bot) / 1.5))
-                            cb.quad("g5_yamagake01",
-                                    (pa[0], y_mid, pa[1]), (pa[0], y_bot, pa[1]),
-                                    (pb[0], y_bot, pb[1]), (pb[0], y_mid, pb[1]),
-                                    [(0, 0), (0, v_rep), (1, v_rep), (1, 0)], normal=nrm)
+                        y_bot = ny - 1.2  # extend skirt well below river/sea plane -> ZERO riverbank black voids!
+                        v_rep = max(1.0, round((e - y_bot) / 1.5))
+                        # 100% opaque solid coastal rock strata (g5_yamagake01) from top rim e+0.03 to y_bot -> ZERO black cutout triangles!
+                        cb.quad("g5_yamagake01",
+                                (pa[0], e + 0.03, pa[1]), (pa[0], y_bot, pa[1]),
+                                (pb[0], y_bot, pb[1]), (pb[0], e + 0.03, pb[1]),
+                                [(0, 0), (0, v_rep), (1, v_rep), (1, 0)], normal=nrm)
 
                 # 3-Tier Parallax Gen 5 Tall Grass!
                 if tgrass[lz][gx]:
@@ -928,9 +941,9 @@ def main() -> None:
                         [(0, 0), (0, 3.5), (1.5, 3.5), (1.5, 0)])
                 cb.quad("g5_kawa01a", (wx0, 8.05, 6.2), (wx0, 8.05, 7.12), (wx1, 8.05, 7.12), (wx1, 8.05, 6.2),
                         [(0, 0), (0, 0.7), (1.5, 0.7), (1.5, 0)])
-                # Roaring white splash foam at waterfall crest & river base
-                cb.quad("g5_taki_shibu", (wx0 - 0.3, 0.16, 7.0), (wx0 - 0.3, 0.16, 8.8),
-                        (wx1 + 0.3, 0.16, 8.8), (wx1 + 0.3, 0.16, 7.0),
+                # Roaring white splash foam at waterfall river base (y=0.68 sits cleanly above river y=0.5!)
+                cb.quad("g5_taki_shibu", (wx0 - 0.3, 0.68, 6.9), (wx0 - 0.3, 0.68, 8.9),
+                        (wx1 + 0.3, 0.68, 8.9), (wx1 + 0.3, 0.68, 6.9),
                         [(0, 0), (0, 1), (1.5, 1), (1.5, 0)], alpha=28)
             # REAL INTACT EAST IRIDIA STONE BALUSTRADE BRIDGE PREFAB (carved from IR #799, spanning x=4..28 at y=4.94!)
             cb.stamp_prefab(bridge_prefab, 16.0, 4.94, 17.0, scale=0.92, tex_map=bridge_tex_map)
@@ -957,24 +970,29 @@ def main() -> None:
                 cb.stamp_prefab(fence_prefab, fx, 5.0, 12.2, tex_map={"saku2": "g5_saku2"})
 
         # 4. Dense Interlocking Gen 5 Multi-Plane Trees with Ground Shadows!
+        # Strictly skip any tree over ocean/river water (elev < 4.5) or crowding the South Gatehouse exit!
         for tx, tz, style in trees:
             lx_f = tx - cx0
             if -0.5 <= lx_f < 32.5:
                 gx_i = max(0, min(W - 1, int(round(tx))))
                 gz_i = max(0, min(H - 1, int(round(tz))))
+                if surf[gz_i][gx_i] in ("sea", "river") or elev[gz_i][gx_i] < 4.5:
+                    continue
+                if 11.5 <= tx <= 19.5 and 17.5 <= tz <= 30.0:
+                    continue
                 ty = elev[gz_i][gx_i]
                 cb.stamp_gen5_tree(lx_f, ty, tz, style=style)
 
         bmd_bytes = cb.build_bmd(mname)
         chunk_props = []
         if mid == 682:
-            # Matching Sinnoh North-South Route Gatehouse (prop_model_039, id=39) centered at (lx=15.0 -> wx=47.0, lz=26.0 -> wz=666.0, y=6.0)
-            # North doorway warp tiles at (lx=14,15, lz=22) = world (46,662) & (47,662) with TILE_BEHAVIOR_WARP_ENTRANCE_SOUTH (0x006F)!
+            # Matching Sinnoh North-South Route Gatehouse (prop_model_039, id=39) centered at (lx=14.50, lz=26.0, y=5.0)
+            # Footprint X=[11.88..17.12] overlaps headland X=[12.0..17.0] cleanly on BOTH sides -> ZERO grass notch!
             perm[22][14] = 0x006F
             perm[22][15] = 0x006F
             chunk_props.append({
                 "model": 39,
-                "pos": [int(round((15.0 - 16.0) * 65536)), int(round(6.0 * 65536)), int(round((26.0 - 16.0) * 65536))],
+                "pos": [int(round((14.50 - 16.0) * 65536)), int(round(5.0 * 65536)), int(round((26.0 - 16.0) * 65536))],
             })
         perm_bytes = pack_perms(perm)
         props_bytes = mapdata.write_props(chunk_props)
@@ -1000,7 +1018,7 @@ def main() -> None:
                 grid[z][ci * 32 + x] = (perm[z][x] & 0x8000) == 0
 
     start = (14, 22)  # world (46, 662) Verity Bluffs South Gatehouse north doorway!
-    goal = (127, 14)  # world (159, 654) entering Floaroma Town!
+    goal = (127, 19)  # world (159, 659) entering Floaroma Town's open ngrass corridor!
     assert grid[start[1]][start[0]], "Start not walkable!"
     assert grid[goal[1]][goal[0]], "Goal not walkable!"
     q = deque([start])
@@ -1035,10 +1053,10 @@ def main() -> None:
         },
     ]
     coords = {
-        "LOCALID_VB_HIKER":             (42, 656),  # Zone 1 Ocean Overlook Balcony
-        "LOCALID_VB_SIGN_CANALAVE":     (57, 654),  # Zone 1 top of sea-stairs
+        "LOCALID_VB_HIKER":             (42, 657),  # Zone 1 Ocean Overlook Balcony (clear of bench!)
+        "LOCALID_VB_SIGN_CANALAVE":     (57, 654),  # Zone 1 coastal trailhead
         "LOCALID_VB_WINGULL":           (40, 658),  # Zone 1 Ocean Overlook Balcony
-        "LOCALID_VB_PICNICKER":         (80, 656),  # Zone 2 East Iridia Stone Bridge
+        "LOCALID_VB_PICNICKER":         (72, 651),  # Zone 2 open grass west gorge overlook (clear of pillar & tall grass!)
         "LOCALID_VB_ITEM_SUPER_POTION": (68, 659),  # Zone 2 west gorge flower overlook
         "LOCALID_VB_HEALER":            (111, 651), # Zone 3 Healer Cottage porch
         "LOCALID_VB_ITEM_GREAT_BALL":   (104, 660), # Zone 3 south autumn tall-grass loop

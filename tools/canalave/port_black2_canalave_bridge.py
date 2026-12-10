@@ -243,7 +243,7 @@ class B2MeshAssembler:
                 flip=(tp.get("flip_s", False), tp.get("flip_t", False)),
                 poly_id=pa.get("polygon_id", 0),
                 xlu_depth=pa.get("translucent_depth", False),
-                mat_key=f"m_{dst_t[:8]}_{pa.get('alpha',31)}_n"[:16],
+                mat_key=f"{dst_t[:13]}_{pa.get('alpha',31)}"[:16],
             )
             dst = self.submeshes[mk]
             src_pts = sm_src["positions"]
@@ -313,80 +313,97 @@ def build_canalave_681_black2(b2_maps: list[bytes], tex_dims: dict[str, tuple[in
                 pal_name="sea",
             )
 
-    # 2. REAL BLACK 2 DRIFTVEIL DRAWBRIDGE (West Arch B2 #132 + East Arch B2 #137 + Straight Span B2 #135)!
-    # Centered symmetrically in Canalave Bay at X=46.5 (scale_x=0.48, scale_y=0.50, scale_z=0.56):
-    #   West sculpted Drawbridge Wheel sits cleanly at X=[38.2..44.5]
-    #   East sculpted Drawbridge Wheel sits cleanly at X=[48.5..54.8] -> 100% CLEAR of East Ramp & North Gatehouse (X=58..60)!
-    #   Deck Y=-1.0 maps cleanly to world Y=deck_y (1.60), Z=[689.9..694.4] centered at Z=692.15!
-    b2_skip = {"sea_mizu1", "f_kage"}
-    asm.stamp_b2_chunk_part(
-        b2_maps[132],
-        origin_src=(32.0, -1.0, 15.5),
-        dst_world=(46.5, deck_y, 692.15),
-        scale=(0.48, 0.50, 0.56),
-        skip_texs=b2_skip,
-        face_filter=lambda pts, tn: max(p[0] for p in pts) >= 13.0 and max(p[1] for p in pts) >= -14.0,
-        min_y_world=-0.65,
-    )
-    asm.stamp_b2_chunk_part(
-        b2_maps[137],
-        origin_src=(0.0, -1.0, 15.5),
-        dst_world=(46.5, deck_y, 692.15),
-        scale=(0.48, 0.50, 0.56),
-        skip_texs=b2_skip,
-        face_filter=lambda pts, tn: min(p[0] for p in pts) <= 19.0 and max(p[1] for p in pts) >= -14.0,
-        min_y_world=-0.65,
-    )
-    # Clean Driftveil straight bridge deck continuation to West Ramp (X=35.8..39.0) & East Bridgehead (X=54.0..57.8)
-    # Stops cleanly at X=57.8 so NO horizontal bar crosses the East Ramp or Canalave North Gatehouse doorway (X=58..60)!
-    asm.stamp_b2_chunk_part(
-        b2_maps[135],
-        origin_src=(0.0, -1.0, 15.5),
-        dst_world=(54.2, deck_y, 692.15),
-        scale=(0.11, 0.50, 0.56),
-        skip_texs=b2_skip | {"h02_stbg3", "h02_light"},
-        face_filter=lambda pts, tn: max(p[1] for p in pts) >= -14.0,
-        min_y_world=-0.65,
-    )
-    asm.stamp_b2_chunk_part(
-        b2_maps[135],
-        origin_src=(32.0, -1.0, 15.5),
-        dst_world=(38.8, deck_y, 692.15),
-        scale=(0.10, 0.50, 0.56),
-        skip_texs=b2_skip | {"h02_stbg3", "h02_light"},
-        face_filter=lambda pts, tn: max(p[1] for p in pts) >= -14.0,
-        min_y_world=-0.65,
-    )
-    # Solid opaque Castelia waterfront road surface right at y=deck_y across the full walkable bridge span
-    # (zero water peeking through drawbridge grating; seamless match to East & West approach ramps!)
+    # 2. CLEAN BLACK 2 CASTELIA / DRIFTVEIL HARBOR BRIDGE ARCHITECTURE (X=35.8..60.8, Z=690.3..694.0, Y=deck_y)!
+    # Zero sliced/floating red beams, zero diagonal rods crossing the player, zero dangling cables:
+    # - Solid Castelia waterfront paved bridge deck (b2_c3_bayroad) + continuous granite bridge fascia (b2_c3_sanbashi)
+    # - Twin submerged masonry piers at X=[40.8..43.2] & X=[49.8..52.2] grounded cleanly into Canalave Bay seabed (-0.65)
+    # - Twin authentic Black 2 metallic steel truss tower pylons (b2_h02_hasi5) rising cleanly on the NORTH & SOUTH
+    #   outside curbs of each pier (strictly outside the walkable roadway!) capped with warm bridge lanterns
+    # - Clean posted Castelia harbor railings (b2_c3_baysaku + solid posts every 3 tiles) along BOTH north & south edges!
     for seg_x in range(36, 61, 2):
         xn = min(60.8, float(seg_x + 2))
+        # Use pure concrete road slabs (v=0.0..0.60, zero pink curb!) across the East Ramp junction (x>=56)
+        v_max = 0.60 if seg_x >= 56 else 1.0
         asm.quad_world(
             "b2_c3_bayroad",
             (float(seg_x), deck_y, 690.3), (float(seg_x), deck_y, 694.0),
             (xn, deck_y, 694.0), (xn, deck_y, 690.3),
-            [(0.0, 0.0), (0.0, 1.0), ((xn - seg_x) * 0.5, 1.0), ((xn - seg_x) * 0.5, 0.0)],
+            [(0.0, 0.0), (0.0, v_max), ((xn - seg_x) * 0.5, v_max), ((xn - seg_x) * 0.5, 0.0)],
         )
+    # Continuous solid granite girder fascia along south (broken cleanly across East Ramp mouth x=57.8..60.8!) & north edges!
+    asm.quad_world(
+        "b2_c3_sanbashi",
+        (35.8, deck_y, 694.0), (57.8, deck_y, 694.0), (57.8, deck_y - 0.80, 694.0), (35.8, deck_y - 0.80, 694.0),
+        [(0.0, 0.0), (11.0, 0.0), (11.0, 0.80), (0.0, 0.80)], normal=(0.0, 0.0, 1.0),
+    )
+    asm.quad_world(
+        "b2_c3_sanbashi",
+        (60.8, deck_y, 690.3), (35.8, deck_y, 690.3), (35.8, deck_y - 0.80, 690.3), (60.8, deck_y - 0.80, 690.3),
+        [(0.0, 0.0), (12.0, 0.0), (12.0, 0.80), (0.0, 0.80)], normal=(0.0, 0.0, -1.0),
+    )
 
-    # Helper: authentic Black 2 Castelia 3D white-capped harbor railing (exact B2 #117 UVs: v=0.12..1.0 fence + v=0.0..0.12 top bar!)
+    def add_box(tex, x0, y0, z0, x1, y1, z1, u_rep=1.0, v_rep=1.0):
+        # Top
+        asm.quad_world(tex, (x0, y1, z0), (x0, y1, z1), (x1, y1, z1), (x1, y1, z0),
+                       [(0, 0), (0, v_rep), (u_rep, v_rep), (u_rep, 0)], normal=(0, 1, 0))
+        # South
+        asm.quad_world(tex, (x0, y1, z1), (x0, y0, z1), (x1, y0, z1), (x1, y1, z1),
+                       [(0, 0), (0, v_rep), (u_rep, v_rep), (u_rep, 0)], normal=(0, 0, 1))
+        # North
+        asm.quad_world(tex, (x1, y1, z0), (x1, y0, z0), (x0, y0, z0), (x0, y1, z0),
+                       [(0, 0), (0, v_rep), (u_rep, v_rep), (u_rep, 0)], normal=(0, 0, -1))
+        # West
+        asm.quad_world(tex, (x0, y1, z0), (x0, y0, z0), (x0, y0, z1), (x0, y1, z1),
+                       [(0, 0), (0, v_rep), (u_rep, v_rep), (u_rep, 0)], normal=(-1, 0, 0))
+        # East
+        asm.quad_world(tex, (x1, y1, z1), (x1, y0, z1), (x1, y0, z0), (x1, y1, z0),
+                       [(0, 0), (0, v_rep), (u_rep, v_rep), (u_rep, 0)], normal=(1, 0, 0))
+
+    # Twin submerged masonry piers seated cleanly BENEATH the continuous concrete bridge deck (top at deck_y - 0.08 -> ZERO deck break!)
+    # Plus matching symmetric metallic steel bridge pylons (b2_h02_hasi5, height 2.1 tiles) mounted strictly OUTSIDE
+    # the north (z=689.25..689.95) and south (z=694.35..695.05) railing lines -> ZERO railing/pylon intersection!
+    for px0, px1 in ((40.8, 43.2), (49.8, 52.2)):
+        add_box("b2_c3_sanbashi", px0, -0.65, 689.15, px1, deck_y - 0.08, 695.15, u_rep=1.5, v_rep=1.5)
+        pcx = 0.5 * (px0 + px1)
+        # North steel pylon (strictly outside north railing z=690.35!)
+        add_box("b2_h02_hasi5", pcx - 0.55, deck_y - 0.08, 689.25, pcx + 0.55, deck_y + 2.10, 689.95, u_rep=1.0, v_rep=1.5)
+        add_box("b2_c3_bayblock2", pcx - 0.65, deck_y + 2.10, 689.18, pcx + 0.65, deck_y + 2.32, 690.02, u_rep=1.0, v_rep=0.5)
+        # South matching steel pylon (identical height 2.10 tiles, strictly outside south railing z=693.95!)
+        add_box("b2_h02_hasi5", pcx - 0.55, deck_y - 0.08, 694.35, pcx + 0.55, deck_y + 2.10, 695.05, u_rep=1.0, v_rep=1.5)
+        add_box("b2_c3_bayblock2", pcx - 0.65, deck_y + 2.10, 694.28, pcx + 0.65, deck_y + 2.32, 695.12, u_rep=1.0, v_rep=0.5)
+
+    # Helper: solid grounded Castelia harbor railing (b2_c3_baysaku top & mid bars + solid steel posts every 2.5 tiles!)
     def add_castelia_rail(x0, z0, x1, z1, y0, y1, h=0.88):
         dist = math.hypot(x1 - x0, z1 - z0)
         u_rep = max(1.0, dist * 1.1)
-        # Main railing vertical face (v=0.12 top -> v=1.0 bottom, exact B2 #117 UV mapping!)
         asm.quad_world(
             "b2_c3_baysaku",
             (x0, y0, z0), (x0, y0 + h, z0), (x1, y1 + h, z1), (x1, y1, z1),
-            [(0.0, 1.0), (0.0, 0.12), (u_rep, 0.12), (u_rep, 1.0)],
+            [(0.0, 1.0), (0.0, 0.0), (u_rep, 0.0), (u_rep, 1.0)],
         )
-        # Crisp white handrail cap on top (v=0.0..0.12)
         dx, dz = (x1 - x0) / max(dist, 1e-4), (z1 - z0) / max(dist, 1e-4)
-        nx, nz = -dz * 0.10, dx * 0.10
+        nx, nz = -dz * 0.11, dx * 0.11
         asm.quad_world(
             "b2_c3_baysaku",
             (x0 - nx, y0 + h, z0 - nz), (x0 + nx, y0 + h, z0 + nz),
             (x1 + nx, y1 + h, z1 + nz), (x1 - nx, y1 + h, z1 - nz),
             [(0.0, 0.12), (0.0, 0.0), (u_rep, 0.0), (u_rep, 0.12)],
         )
+        n_posts = max(2, int(round(dist / 2.5)) + 1)
+        for pi in range(n_posts):
+            t = pi / max(1, n_posts - 1)
+            px = x0 + (x1 - x0) * t
+            pz = z0 + (z1 - z0) * t
+            py = y0 + (y1 - y0) * t
+            add_box("b2_c3_bayblock2", px - 0.10, py, pz - 0.10, px + 0.10, py + h, pz + 0.10, u_rep=0.25, v_rep=1.0)
+
+    # Clean posted Castelia railings:
+    # - North span stops cleanly at x=56.2 (well west of Gatehouse corner at x=56.6 -> ZERO wall clip!)
+    # - South span runs cleanly from West Ramp (38.8) to East Ramp west edge (57.7)
+    # - East landing edge guarded cleanly from East Ramp east rail (60.78, 694.0) north to Gatehouse apron (60.78, 690.35)!
+    add_castelia_rail(35.8, 690.35, 56.2, 690.35, deck_y, deck_y)
+    add_castelia_rail(38.8, 693.95, 57.7, 693.95, deck_y, deck_y)
+    add_castelia_rail(60.78, 694.0, 60.78, 690.35, deck_y, deck_y)
 
     # 3. East Bridge Approach Ramp (x=57.8..60.8, z=694.0..702.0, rising 0.0 -> deck_y)
     # Textured in real Black 2 Castelia Waterfront Road (b2_c3_bayroad), Seawall (b2_c3_sanbashi), & Castelia Railing!
@@ -439,20 +456,20 @@ def build_canalave_681_black2(b2_maps: list[bytes], tex_dims: dict[str, tuple[in
     add_castelia_rail(35.82, 694.0, 35.82, 704.0, deck_y, 0.0)
     add_castelia_rail(38.78, 694.0, 38.78, 704.0, deck_y, 0.0)
 
-    # 5. Clean Black 2 Castelia Granite North Gatehouse Bridgehead (x=57.2..62.4, z=683.4..694.0, y=deck_y)
-    # Supports Sinnoh's real North-South Route Gatehouse (prop_model_039, id=39) at (wx=59.0, wz=687.0)!
+    # 5. Solid Black 2 Castelia Granite North Gatehouse Pierhead (x=56.6..61.8, z=683.2..690.2, y=deck_y)
+    # Tucked cleanly north of the bridge fascia (z=690.2) so zero pierhead corner edge peeks below the south bridge fascia!
     asm.quad_world(
         "b2_c3bay_yuka1",
-        (57.2, deck_y + 0.01, 683.4), (57.2, deck_y + 0.01, 690.35), (62.4, deck_y + 0.01, 690.35), (62.4, deck_y + 0.01, 683.4),
-        [(0.0, 0.0), (0.0, 3.5), (2.6, 3.5), (2.6, 0.0)],
+        (56.6, deck_y + 0.01, 683.2), (56.6, deck_y + 0.01, 690.3), (61.8, deck_y + 0.01, 690.3), (61.8, deck_y + 0.01, 683.2),
+        [(0.0, 0.0), (0.0, 3.6), (2.6, 3.6), (2.6, 0.0)],
     )
     for p0, p1, p2, p3, nrm in [
-        ((57.2, deck_y, 683.4), (62.4, deck_y, 683.4), (62.4, -0.6, 683.4), (57.2, -0.6, 683.4), (0, 0, -1)),
-        ((57.2, deck_y, 690.35), (57.2, deck_y, 683.4), (57.2, -0.6, 683.4), (57.2, -0.6, 690.35), (-1, 0, 0)),
-        ((62.4, deck_y, 683.4), (62.4, deck_y, 694.0), (62.4, -0.6, 694.0), (62.4, -0.6, 683.4), (1, 0, 0)),
+        ((56.6, deck_y, 683.2), (61.8, deck_y, 683.2), (61.8, -0.65, 683.2), (56.6, -0.65, 683.2), (0, 0, -1)),
+        ((56.6, deck_y, 688.8), (56.6, deck_y, 683.2), (56.6, -0.65, 683.2), (56.6, -0.65, 688.8), (-1, 0, 0)),
+        ((61.8, deck_y, 683.2), (61.8, deck_y, 690.3), (61.8, -0.65, 690.3), (61.8, -0.65, 683.2), (1, 0, 0)),
+        ((60.8, deck_y, 690.3), (61.8, deck_y, 690.3), (61.8, -0.65, 690.3), (60.8, -0.65, 690.3), (0, 0, 1)),
     ]:
         asm.quad_world("b2_c3_sanbashi", p0, p1, p2, p3, [(0, 0), (3.5, 0), (3.5, 1.5), (0, 1.5)], normal=nrm)
-    add_castelia_rail(60.4, 689.9, 62.35, 689.9, deck_y, deck_y)
 
     # 6. REAL BLACK 2 CASTELIA BAY WATERFRONT OVERLOOK (north edge of Canalave Plaza: x=47..61, z=701.8..704.05, y=0.0)!
     asm.quad_world(
@@ -471,28 +488,20 @@ def build_canalave_681_black2(b2_maps: list[bytes], tex_dims: dict[str, tuple[in
         ((61.2, 0.0, 701.8), (61.2, 0.0, 704.08), (61.2, -0.6, 704.08), (61.2, -0.6, 701.8), (1, 0, 0)),
     ]:
         asm.quad_world("b2_c3_sanbashi", p0, p1, p2, p3, [(0, 0), (5.0, 0), (5.0, 0.6), (0, 0.6)], normal=nrm)
-    add_castelia_rail(47.1, 701.9, 57.7, 701.9, 0.0, 0.0)
-    add_castelia_rail(47.1, 704.0, 47.1, 701.9, 0.0, 0.0)
+    # Single crisp Castelia railing along north bay edge (NO overlapping bollards/double-rails!)
+    add_castelia_rail(47.1, 701.85, 57.7, 701.85, 0.0, 0.0)
+    add_castelia_rail(47.1, 704.0, 47.1, 701.85, 0.0, 0.0)
 
-    # Stamp REAL intact Black 2 Castelia Bay Benches (bench) tucked right against the north rail (z=702.05) — player walks freely at z=703..704!
+    # Stamp REAL intact Black 2 Castelia Bay Benches (bench) cleanly 0.60 tiles south of the railing (z=702.48 -> ZERO clipping!)
     for bx in (50.8, 55.2):
         asm.stamp_b2_chunk_part(
             b2_maps[117],
             origin_src=(10.55, -0.9, 11.4),
-            dst_world=(bx, 0.0, 702.05),
-            scale=(0.88, 0.88, 0.88),
+            dst_world=(bx, 0.0, 702.48),
+            scale=(0.86, 0.86, 0.86),
             rot_y_deg=90.0,
             only_texs={"bench"},
             face_filter=lambda pts, tn: all(10.0 <= p[2] <= 13.0 for p in pts),
-        )
-    for px in (48.0, 53.0, 57.2):
-        asm.stamp_b2_chunk_part(
-            b2_maps[117],
-            origin_src=(18.5, -0.9, 14.2),
-            dst_world=(px, 0.0, 702.15),
-            scale=(0.85, 0.85, 0.85),
-            only_texs={"c3_baypole"},
-            face_filter=lambda pts, tn: all(13.2 <= p[2] <= 15.2 for p in pts),
         )
 
     bmd_bytes = asm.build_bmd("map_data_681", (1, 21))
@@ -575,23 +584,26 @@ def upgrade_map048_overlook(tex_dims: dict[str, tuple[int, int]]) -> bytes:
     m = nsbmd.model_to_mesh(b)
     mat_by = {mt["name"]: mt for mt in m["materials"]}
 
-    # Remove ONLY the old procedural cn_gate / cn_steel / cn_plaza box shell sitting at local z <= 3.0, x >= 17.0 (wx >= 49, wz <= 707)
-    # so the clean Black 2 Castelia Overlook paving & ramp approach meets MAP_681 seamlessly!
+    # Remove ONLY the old procedural cn_gate / cn_steel box shell at local z <= 3.2, x >= 24.5 AND
+    # stray cn_wood fence segments clipping into the blue-and-white awning at local x in [23.0..29.5], z in [2.5..5.5]!
     kept_meshes = []
     for sm in m["meshes"]:
         tn = mat_by[sm["material"]].get("texture") or ""
-        if tn in ("cn_gate", "cn_steel") and sm["positions"]:
+        if tn in ("cn_gate", "cn_steel", "cn_wood") and sm["positions"]:
             new_q = []
             for q in sm["quads"]:
                 pts = [sm["positions"][i] for i in q]
-                # Drop the blocky steel gatehouse box at local x in [24.5..30.5], z in [-0.5..3.2]
-                if min(p[0] for p in pts) >= 24.5 and max(p[2] for p in pts) <= 3.2:
+                if tn in ("cn_gate", "cn_steel") and min(p[0] for p in pts) >= 24.5 and max(p[2] for p in pts) <= 3.2:
+                    continue
+                if tn == "cn_wood" and min(p[0] for p in pts) >= 22.8 and 2.5 <= min(p[2] for p in pts) <= 5.5 and max(p[2] for p in pts) <= 5.8:
                     continue
                 new_q.append(q)
             new_t = []
             for t in sm["tris"]:
                 pts = [sm["positions"][i] for i in t]
-                if min(p[0] for p in pts) >= 24.5 and max(p[2] for p in pts) <= 3.2:
+                if tn in ("cn_gate", "cn_steel") and min(p[0] for p in pts) >= 24.5 and max(p[2] for p in pts) <= 3.2:
+                    continue
+                if tn == "cn_wood" and min(p[0] for p in pts) >= 22.8 and 2.5 <= min(p[2] for p in pts) <= 5.5 and max(p[2] for p in pts) <= 5.8:
                     continue
                 new_t.append(t)
             sm["quads"] = new_q
