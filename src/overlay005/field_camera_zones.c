@@ -15,7 +15,7 @@
 #include "port/sim_config_prj.h"
 #endif
 
-#define F32_DEG_TO_IDX(__deg) FX_DEG_TO_IDX(FX32_CONST(__deg))
+#define F32_DEG_TO_IDX(__deg) ((s32)(s16)FX_DEG_TO_IDX(FX32_CONST(__deg)))
 
 // Each frame the current offset moves 1/EASE_DIVISOR of the way to the target.
 #define EASE_DIVISOR 6
