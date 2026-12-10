@@ -6782,5 +6782,16 @@
         "MAP_680"
       ]
     ]
+  },
+  {
+    "id": "CanalaveNorthSpiralTower",
+    "name": "m_canasp01_",
+    "headers": [],
+    "altitudes": [],
+    "maps": [
+      [
+        "MAP_686"
+      ]
+    ]
   }
 ]

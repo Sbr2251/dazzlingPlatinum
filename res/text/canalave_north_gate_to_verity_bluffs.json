@@ -4,19 +4,22 @@
     {
       "id": "CanalaveNorthGateToVerityBluffs_Text_Policeman",
       "en_US": [
-        "Just north of this gate lies\n",
-        "Verity Bluffs!\r",
-        "Follow the cliffside trail east across\n",
-        "the waterfall bridge to reach\f",
+        "This coastal spiral tower climbs right\n",
+        "up through the cliffs to Verity Bluffs!\r",
+        "Follow the curved stone stairs to the\n",
+        "summit to reach the trail east toward\f",
         "Floaroma Town."
       ]
     },
     {
       "id": "CanalaveNorthGateToVerityBluffs_Text_Sailor",
       "en_US": [
-        "If your Pokemon get worn out on the\n",
-        "bluffs, stop by the wayside cottage\f",
-        "in the autumn grove ahead!"
+        "Whew, what a view down the central\n",
+        "pillar! Keep climbing to the top\f",
+        "archway for Verity Bluffs!\r",
+        "If your Pokemon get worn out up there,\n",
+        "rest at the wayside cottage in the\f",
+        "autumn grove ahead."
       ]
     }
   ]

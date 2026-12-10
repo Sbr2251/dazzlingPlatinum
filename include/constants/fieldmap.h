@@ -1348,6 +1348,7 @@ enum MapFileID {
     MAP_683,
     MAP_684,
     MAP_685,
+    MAP_686,
 
     MAP_NONE = 0xFFFF,
 };
