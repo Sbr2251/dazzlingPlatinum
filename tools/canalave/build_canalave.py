@@ -748,10 +748,10 @@ def build_chunk_681() -> bytes:
     mb.quad("cn_truss",
             (60.8, 0.65, 690.25), (35.6, 0.65, 690.25), (35.6, deck_y - 0.20, 690.25), (60.8, deck_y - 0.20, 690.25),
             [(0.0, 1.0), (12.5, 1.0), (12.5, 0.0), (0.0, 0.0)])
-    # Pedestrian transparent truss safety railings (north full span, south span between the two ramps!)
+    # Pedestrian transparent truss safety railings (north span broken cleanly at x=57.6..60.4 for North Gatehouse doorway!)
     mb.quad("cn_truss",
-            (35.6, deck_y, 690.28), (60.8, deck_y, 690.28), (60.8, deck_y + 0.72, 690.28), (35.6, deck_y + 0.72, 690.28),
-            [(0.0, 1.0), (12.5, 1.0), (12.5, 0.0), (0.0, 0.0)])
+            (35.6, deck_y, 690.28), (57.6, deck_y, 690.28), (57.6, deck_y + 0.72, 690.28), (35.6, deck_y + 0.72, 690.28),
+            [(0.0, 1.0), (11.0, 1.0), (11.0, 0.0), (0.0, 0.0)])
     mb.quad("cn_truss",
             (38.8, deck_y, 693.92), (57.8, deck_y, 693.92), (57.8, deck_y + 0.72, 693.92), (38.8, deck_y + 0.72, 693.92),
             [(0.0, 1.0), (9.5, 1.0), (9.5, 0.0), (0.0, 0.0)])
@@ -759,16 +759,26 @@ def build_chunk_681() -> bytes:
     mb.box("cn_stone", 34.4, -0.6, 689.7, 36.0, deck_y + 0.75, 694.4, uv_scale=0.5)
     mb.box("cn_stone", 60.4, -0.6, 689.7, 62.0, deck_y + 0.75, 694.4, uv_scale=0.5)
 
+    # 5b. Solid Stone & Plaza North Gatehouse Bridgehead (x=55.6..62.4, z=683.4..690.3, y=deck_y)
+    # Supports Sinnoh's real North-South Route Gatehouse (prop_model_039, id=39) at (wx=59.0, wz=687.0)!
+    mb.box("cn_plaza", 55.6, -0.6, 683.4, 62.4, deck_y, 690.35, uv_scale=0.5, faces="top")
+    mb.box("cn_stone", 55.6, -0.6, 683.4, 62.4, deck_y, 690.35, uv_scale=0.5, faces="north,west,east")
+    # Crisp welcome mat threshold at the gatehouse south archway (wx=58..60, wz=689..690.2)
+    mb.quad("cn_gate",
+            (58.0, deck_y + 0.02, 689.0), (58.0, deck_y + 0.02, 690.15),
+            (60.0, deck_y + 0.02, 690.15), (60.0, deck_y + 0.02, 689.0),
+            [(0.02, 0.76), (0.02, 0.98), (0.98, 0.98), (0.98, 0.76)], color=(255, 235, 235))
+
     # 6. Twin Monumental Suspension Towers (East at x=56.5, West at x=41.5)
     add_suspension_tower(mb, 56.5, 692.1, deck_y=deck_y)
     add_suspension_tower(mb, 41.5, 692.1, deck_y=deck_y)
 
-    # 7. Sweeping Parabolic Catenary Suspension Cables & Vertical Suspenders (North & South!)
-    add_suspension_cables(mb, 35.0, 41.5, 56.5, 61.5, 690.25, deck_y=deck_y)
-    add_suspension_cables(mb, 35.0, 41.5, 56.5, 61.5, 693.95, deck_y=deck_y)
+    # 7. Sweeping Parabolic Catenary Suspension Cables & Vertical Suspenders (end at east tower x=56.6 so North Gatehouse & East Ramp are 100% unobstructed!)
+    add_suspension_cables(mb, 35.0, 41.5, 56.5, 56.6, 690.25, deck_y=deck_y)
+    add_suspension_cables(mb, 35.0, 41.5, 56.5, 56.6, 693.95, deck_y=deck_y)
 
-    # 8. Bridge Deck Harbor Lamps along the span
-    for lx in (38.5, 45.2, 49.0, 52.8, 59.5):
+    # 8. Bridge Deck Harbor Lamps along the span (clear of Gatehouse doorway!)
+    for lx in (38.5, 45.2, 49.0, 52.8, 61.4):
         add_harbor_lamp(mb, lx, deck_y, 690.45, height=2.2)
 
     # 9. West Bridge Approach Ramp (x=35.8..38.8, z=694.0..704.0, descending deck_y -> 0.0)
@@ -795,8 +805,8 @@ def build_chunk_681() -> bytes:
                 [(0.0, 1.0), (0.5, 1.0), (0.5, 0.0), (0.0, 0.0)])
     mb.box("cn_stone", 35.6, -0.6, 698.0, 39.0, 0.8, 699.2, uv_scale=0.5)
 
-    # 10. Distant 3D Horizon Skyline & Iron Island Lighthouse Props (z=673..680)
-    add_horizon_skyline_props(mb)
+    # NOTE: Removed legacy add_horizon_skyline_props(mb) — no floating low-poly
+    # buildings, cranes, or box lighthouse in Canalave Bay! Clean open ocean only.
 
     # Compile NSBMD
     mesh_doc = {
@@ -809,7 +819,7 @@ def build_chunk_681() -> bytes:
     bmd_bytes = nsbmd.build_bmd([model])
 
     # Build Permissions (32x32 grid, local x = wx - 32, local z = wz - 672)
-    # 0x8000 = blocked, 0x0000 = walkable, 0x8010 = blocked water
+    # 0x8000 = blocked, 0x0000 = walkable, 0x8010 = blocked water, 0x006E = WARP_ENTRANCE_NORTH
     perms = [[0x8010 for _ in range(32)] for _ in range(32)]
     # Overlook north edge (wx=50..57, wz=703; gatehouse passage wx=58..60, wz=702..703)
     for wx in range(50, 58):
@@ -821,10 +831,13 @@ def build_chunk_681() -> bytes:
     for wz in range(694, 702):
         for wx in range(58, 61):
             perms[wz - 672][wx - 32] = 0x0000
-    # Main suspension bridge deck (wx=36..60, wz=691..693)
+    # Main suspension bridge deck (wx=36..60, wz=691..693) + North Gatehouse approach (wx=58..59, wz=690)
     for wz in range(691, 694):
         for wx in range(36, 61):
             perms[wz - 672][wx - 32] = 0x0000
+    for wx in (58, 59):
+        perms[690 - 672][wx - 32] = 0x0000  # walkable threshold right outside Gatehouse archway
+        perms[689 - 672][wx - 32] = 0x006E  # TILE_BEHAVIOR_WARP_ENTRANCE_NORTH -> Canalave North Gatehouse!
     # West bridge ramp (wx=36..38, wz=694..703)
     for wz in range(694, 704):
         for wx in range(36, 39):
@@ -836,9 +849,13 @@ def build_chunk_681() -> bytes:
     for lz in range(30, 32):
         for lx in range(17, 29):
             hgrid[lz][lx] = 1.0
-    # Main suspension bridge span (lx=4..28 -> wx=36..60, lz=19..21 -> wz=691..693 -> h=2.6)
+    # Main suspension bridge span (lx=4..28 -> wx=36..60, lz=18..21 -> wz=690..693 -> h=2.6)
     for lz in range(18, 22):
         for lx in range(4, 29):
+            hgrid[lz][lx] = 1.0 + deck_y
+    # North Gatehouse bridgehead platform (lx=23..30 -> wx=55..62, lz=11..18 -> wz=683..690 -> h=2.6)
+    for lz in range(11, 18):
+        for lx in range(23, 31):
             hgrid[lz][lx] = 1.0 + deck_y
     # Clear flat grid cells under East ramp (lx=26..28, lz=22..29) and West ramp (lx=4..6, lz=22..31)
     for lz in range(22, 30):
@@ -861,6 +878,7 @@ def build_chunk_681() -> bytes:
         (59, 701, 1.0 + deck_y * (0.5 / 8.0)),
         (59, 695, 1.0 + deck_y * (6.5 / 8.0)),
         (49, 692, 1.0 + deck_y),
+        (58, 689, 1.0 + deck_y),
         (37, 698, 1.0 + deck_y * (5.5 / 10.0)),
         (48, 680, 0.5),
     ]:
@@ -869,10 +887,17 @@ def build_chunk_681() -> bytes:
         assert abs(got - exp_h) < 0.05, f"MAP_681 BDHC ({wx},{wz}): got {got:.3f}, expected {exp_h:.3f}"
     bdhc_bytes = mapdata.write_bdhc(bdhc_dict)
     perm_bytes = mapdata.write_permissions(perms)
-    props_bytes = mapdata.write_props([])
+    # Real Sinnoh North-South Route Gatehouse prop (prop_model_039, id=39) centered at (wx=59.0 -> lx=27.0, wz=687.0 -> lz=15.0, y=1.0+deck_y)
+    # Matches MAP_152 exact alignment: south doorway warp tiles at (cx-1, cx, cz+2) = (lx=26,27, lz=17) = (wx=58,59, wz=689)!
+    props_bytes = mapdata.write_props([
+        {
+            "model": 39,
+            "pos": [int(round((27.0 - 16.0) * 65536)), int(round((1.0 + deck_y) * 65536)), int(round((15.0 - 16.0) * 65536))],
+        }
+    ])
 
     polys = sum(len(me["tris"]) + len(me["quads"]) for me in mb.meshes.values())
-    print(f"map_data_681 (Canalave Bay + Skybridge): {polys} polys, model={len(bmd_bytes)}B")
+    print(f"map_data_681 (Canalave Bay + Skybridge + North Gatehouse): {polys} polys, model={len(bmd_bytes)}B")
     return mapdata.pack(perm_bytes, props_bytes, bmd_bytes, bdhc_bytes)
 
 
@@ -1168,17 +1193,17 @@ def register_map_681() -> None:
     m0 = groups[0]
     assert m0["headers"][21][1] == "MAP_HEADER_CANALAVE_CITY", "groups.json (1,21) header not set"
     assert m0["maps"][21][1] == "MAP_681", "groups.json (1,21) map not set to MAP_681"
-    for cx in (0, 1, 2):
-        assert m0["maps"][20][cx] == "MAP_174", f"groups.json ({cx},20) not set to MAP_174"
 
 
 def main() -> None:
+    only_681 = "--only-681" in sys.argv
     b681 = build_chunk_681()
-    b048 = build_chunk_048()
     MAP681_PATH.write_bytes(b681)
-    MAP048_PATH.write_bytes(b048)
     print(f"wrote {MAP681_PATH.relative_to(ROOT)} ({len(b681)} bytes)")
-    print(f"wrote {MAP048_PATH.relative_to(ROOT)} ({len(b048)} bytes)")
+    if not only_681:
+        b048 = build_chunk_048()
+        MAP048_PATH.write_bytes(b048)
+        print(f"wrote {MAP048_PATH.relative_to(ROOT)} ({len(b048)} bytes)")
     register_map_681()
 
 

@@ -580,29 +580,27 @@ def main() -> None:
                 if sol is not None: solid[z][x] = sol
 
     # -------------------------------------------------------------------------
-    # ZONE 1 (x=0..31 -> MAP_682): Canalave Sea-Stairs & Coastal Overlook
+    # ZONE 1 (x=0..31 -> MAP_682): Verity Bluffs South Gatehouse & Coastal Overlook
     # -------------------------------------------------------------------------
-    # South/west bay stays ocean (elev=0.0, surf="sea")
-    # Seamless Canalave timber pier landing (x=24..30, z=24..32, elev=0.0 matching MAP_681 Skybridge North Pier flush!)
-    rect(24, 24, 30, 32, e=0.0, s="pier_curb", sol=True)
-    rect(25, 24, 29, 32, e=0.0, s="pier_wood", sol=False)
-    # Mid coastal stair terrace (x=22..31, z=19..24, elev=3.0)
-    rect(22, 19, 31, 24, e=3.0, s="grass", sol=False)
-    rect(25, 19, 29, 24, e=3.0, s="road", sol=False)
+    # South/west bay stays clean open ocean (elev=-0.5, surf="sea") — zero bay pier!
+    # Sunlit South Gatehouse Headland (x=11..19, z=18..30, elev=5.0) supporting real prop_model_039 Gatehouse at (15, 26)!
+    rect(11, 18, 19, 30, e=5.0, s="grass", sol=False)
+    rect(13, 18, 17, 23, e=5.0, s="road", sol=False)   # sandy trail leading straight out of the Gatehouse north archway (z=22 -> open trail z=21)!
+    rect(12, 23, 18, 30, e=5.0, s="grass", sol=True)   # solid footprint under Gatehouse building (cz=26 spans z=22.2..29.6)
     # Upper main coastal bluff plateau (x=5..32, z=5..19, elev=5.0)
     rect(5, 5, 32, 19, e=5.0, s="grass", sol=False)
     # North evergreen framing ridge (z=0..5, elev=5.0, blocked by dense pine canopy wall)
     rect(4, 0, 32, 5, e=5.0, s="grass", sol=True)
-    # Scenic Ocean Overlook Balcony jutting southwest (x=6..15, z=13..21, elev=5.0!)
-    rect(6, 13, 15, 21, e=5.0, s="grass", sol=False)
-    rect(8, 15, 14, 19, e=5.0, s="road", sol=False)
-    # Organic curving Gen 5 sandy-gravel trail: stairs (25..28, 15..19) -> curves west to overlook (13..26, 14..17) & east to bridge (24..32, 15..18)
+    # Scenic Ocean Overlook Balcony jutting west (x=6..11, z=13..21, elev=5.0!)
+    rect(6, 13, 12, 21, e=5.0, s="grass", sol=False)
+    rect(8, 15, 13, 19, e=5.0, s="road", sol=False)
+    # Organic curving Gen 5 sandy-gravel trail: Gatehouse trailhead (13..17, 15..22) -> west to overlook (8..15, 15..18) & east to bridge (14..32, 15..18)
     rect(13, 14, 28, 17, e=5.0, s="road", sol=False)
     rect(24, 15, 32, 19, e=5.0, s="road", sol=False)
     # 3-tier parallax tall grass pocket & wildflower clusters
     rect(14, 8, 22, 12, e=5.0, s="grass", tg=True, sol=False)
     rect(8, 9, 13, 12, e=5.0, s="grass", fl="g5_hana01", sol=False)
-    rect(17, 17, 21, 19, e=5.0, s="grass", fl="g5_hana01", sol=False)
+    rect(20, 17, 24, 19, e=5.0, s="grass", fl="g5_hana01", sol=False)
 
     # -------------------------------------------------------------------------
     # ZONE 2 (x=32..63 -> MAP_683): Verity Twin-Waterfall Gorge & East Iridia Stone Bridge
@@ -670,12 +668,8 @@ def main() -> None:
             if surf[z][x] in ("sea", "river") and not (41 <= x < 55 and 15 <= z < 19) and not (87 <= x < 90 and 13 <= z < 16):
                 solid[z][x] = True
 
-    # Ramps / stairs specs
-    ramps = [
-        # MAP_682 lower sea-stairs (z=22..24: 3.0 -> 0.0) & upper sea-stairs (z=18..20: 5.0 -> 3.0)
-        {"x": 25, "z": 22, "w": 4, "h": 2, "axis": "z", "h0": 3.0, "h1": 0.0},
-        {"x": 25, "z": 18, "w": 4, "h": 2, "axis": "z", "h0": 5.0, "h1": 3.0},
-    ]
+    # No stairs needed — player enters Verity Bluffs cleanly at y=5.0 via South Gatehouse!
+    ramps = []
     ramp_cells = set()
     for rp in ramps:
         for rz in range(rp["z"], rp["z"] + rp["h"]):
@@ -746,7 +740,7 @@ def main() -> None:
         if 0 <= gx < W and 0 <= gz < H:
             return elev[gz][gx]
         if gz >= H:
-            return -0.5 if gx < 24 or gx >= 30 else 0.0  # MAP_681 sea=-0.5, north pier=0.0
+            return -0.5  # Clean open Canalave Bay ocean to the south (y=-0.50 flush with MAP_681!)
         if gx >= W:
             return 5.0  # Floaroma Town MAP_032 at y=5.0
         if gx < 0:
@@ -873,11 +867,6 @@ def main() -> None:
                                     (pa[0], y_mid, pa[1]), (pa[0], y_bot, pa[1]),
                                     (pb[0], y_bot, pb[1]), (pb[0], y_mid, pb[1]),
                                     [(0, 0), (0, v_rep), (1, v_rep), (1, 0)], normal=nrm)
-                        if st == "grass" and dz == 1 and not is_ramp:
-                            cb.quad("g5_ue_grass00",
-                                    (lx, e + 0.03, lz + 0.65), (lx, e + 0.03, lz + 1.06),
-                                    (lx + 1.0, e + 0.03, lz + 1.06), (lx + 1.0, e + 0.03, lz + 0.65),
-                                    [(0, 0), (0, 0.5), (1, 0.5), (1, 0)])
 
                 # 3-Tier Parallax Gen 5 Tall Grass!
                 if tgrass[lz][gx]:
@@ -977,12 +966,23 @@ def main() -> None:
                 cb.stamp_gen5_tree(lx_f, ty, tz, style=style)
 
         bmd_bytes = cb.build_bmd(mname)
+        chunk_props = []
+        if mid == 682:
+            # Matching Sinnoh North-South Route Gatehouse (prop_model_039, id=39) centered at (lx=15.0 -> wx=47.0, lz=26.0 -> wz=666.0, y=6.0)
+            # North doorway warp tiles at (lx=14,15, lz=22) = world (46,662) & (47,662) with TILE_BEHAVIOR_WARP_ENTRANCE_SOUTH (0x006F)!
+            perm[22][14] = 0x006F
+            perm[22][15] = 0x006F
+            chunk_props.append({
+                "model": 39,
+                "pos": [int(round((15.0 - 16.0) * 65536)), int(round(6.0 * 65536)), int(round((26.0 - 16.0) * 65536))],
+            })
         perm_bytes = pack_perms(perm)
+        props_bytes = mapdata.write_props(chunk_props)
         bdhc_bytes = build_bdhc_from_grid(th, slopes)
-        packed = mapdata.pack(perm_bytes, b"", bmd_bytes, bdhc_bytes)
+        packed = mapdata.pack(perm_bytes, props_bytes, bmd_bytes, bdhc_bytes)
         (OUT_MAPS_DIR / f"map_data_{mid:03d}.bin").write_bytes(packed)
         chunk_perms.append(perm)
-        print(f"  MAP_{mid}: bmd={len(bmd_bytes):6d} B, bdhc={len(bdhc_bytes):4d} B, total={len(packed):6d} B")
+        print(f"  MAP_{mid}: bmd={len(bmd_bytes):6d} B, props={len(props_bytes):3d} B, bdhc={len(bdhc_bytes):4d} B, total={len(packed):6d} B")
 
     # Write unified lossless map_texture_set_083.nsbtx!
     nsbtx_bytes = nsbtx.build(bank.textures, bank.palettes)
@@ -992,19 +992,14 @@ def main() -> None:
     print(f"Wrote {OUT_TEXSET.name}: {len(bank.textures)} texs, {len(bank.palettes)} pals, "
           f"VRAM={vram_b} B (<=524,288 B), PAL={pal_b} B (<=49,152 B)")
 
-    # Verify continuous BFS walkability from Canalave Pier (58,673) -> Floaroma (159,654)!
-    u681 = mapdata.unpack((OUT_MAPS_DIR / "map_data_681.bin").read_bytes())
-    p681 = u681["permissions"]
-    grid = [[False] * 128 for _ in range(64)]
-    for z in range(32):
-        for x in range(32):
-            grid[32 + z][x] = (p681[(z * 32 + x) * 2 + 1] & 0x80) == 0
+    # Verify continuous BFS walkability from Verity Bluffs South Gatehouse (58,667) -> Floaroma (159,654)!
+    grid = [[False] * 128 for _ in range(32)]
     for ci, perm in enumerate(chunk_perms):
         for z in range(32):
             for x in range(32):
                 grid[z][ci * 32 + x] = (perm[z][x] & 0x8000) == 0
 
-    start = (26, 33)  # world (58, 673) on Canalave Pier!
+    start = (14, 22)  # world (46, 662) Verity Bluffs South Gatehouse north doorway!
     goal = (127, 14)  # world (159, 654) entering Floaroma Town!
     assert grid[start[1]][start[0]], "Start not walkable!"
     assert grid[goal[1]][goal[0]], "Goal not walkable!"
@@ -1014,15 +1009,31 @@ def main() -> None:
         cx, cz = q.popleft()
         for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
             nx, nz = cx + dx, cz + dz
-            if 0 <= nx < 128 and 0 <= nz < 64 and grid[nz][nx] and (nx, nz) not in seen:
+            if 0 <= nx < 128 and 0 <= nz < 32 and grid[nz][nx] and (nx, nz) not in seen:
                 seen.add((nx, nz))
                 q.append((nx, nz))
-    assert goal in seen, f"BFS FAILED to reach Floaroma from Pier! Visited {len(seen)} tiles."
-    print(f"BFS WALKABILITY PASS: {len(seen)} connected walkable tiles from Canalave Pier (58,673) -> Floaroma (159,654)!")
+    assert goal in seen, f"BFS FAILED to reach Floaroma from South Gatehouse! Visited {len(seen)} tiles."
+    print(f"BFS WALKABILITY PASS: {len(seen)} connected walkable tiles from South Gatehouse (46,662) -> Floaroma (159,654)!")
 
-    # Place all events cleanly on verified walkable tiles inside our new Verity Bluffs!
+    # Place all events & South Gatehouse warps cleanly on verified walkable tiles inside Verity Bluffs!
     ev_path = ROOT / "res/field/maps/verity_bluffs/events.json"
     ev = json.loads(ev_path.read_text())
+    ev["warp_events"] = [
+        {
+            "id": "WARP_CANALAVE_NORTH_GATE_TO_VERITY_BLUFFS_1",
+            "x": 46,
+            "z": 662,
+            "dest_header_id": "MAP_HEADER_CANALAVE_NORTH_GATE_TO_VERITY_BLUFFS",
+            "dest_warp_id": "WARP_VERITY_BLUFFS",
+        },
+        {
+            "id": "WARP_CANALAVE_NORTH_GATE_TO_VERITY_BLUFFS_2",
+            "x": 47,
+            "z": 662,
+            "dest_header_id": "MAP_HEADER_CANALAVE_NORTH_GATE_TO_VERITY_BLUFFS",
+            "dest_warp_id": "WARP_VERITY_BLUFFS",
+        },
+    ]
     coords = {
         "LOCALID_VB_HIKER":             (42, 656),  # Zone 1 Ocean Overlook Balcony
         "LOCALID_VB_SIGN_CANALAVE":     (57, 654),  # Zone 1 top of sea-stairs

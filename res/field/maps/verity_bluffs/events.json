@@ -190,6 +190,21 @@
             "y": 0
         }
     ],
-    "warp_events": [],
+    "warp_events": [
+        {
+            "id": "WARP_CANALAVE_NORTH_GATE_TO_VERITY_BLUFFS_1",
+            "x": 46,
+            "z": 662,
+            "dest_header_id": "MAP_HEADER_CANALAVE_NORTH_GATE_TO_VERITY_BLUFFS",
+            "dest_warp_id": "WARP_VERITY_BLUFFS"
+        },
+        {
+            "id": "WARP_CANALAVE_NORTH_GATE_TO_VERITY_BLUFFS_2",
+            "x": 47,
+            "z": 662,
+            "dest_header_id": "MAP_HEADER_CANALAVE_NORTH_GATE_TO_VERITY_BLUFFS",
+            "dest_warp_id": "WARP_VERITY_BLUFFS"
+        }
+    ],
     "coord_events": []
 }

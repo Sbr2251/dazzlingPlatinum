@@ -1,0 +1,23 @@
+{
+  "key": 41893,
+  "messages": [
+    {
+      "id": "CanalaveNorthGateToVerityBluffs_Text_Policeman",
+      "en_US": [
+        "Just north of this gate lies\n",
+        "Verity Bluffs!\r",
+        "Follow the cliffside trail east across\n",
+        "the waterfall bridge to reach\f",
+        "Floaroma Town."
+      ]
+    },
+    {
+      "id": "CanalaveNorthGateToVerityBluffs_Text_Sailor",
+      "en_US": [
+        "If your Pokemon get worn out on the\n",
+        "bluffs, stop by the wayside cottage\f",
+        "in the autumn grove ahead!"
+      ]
+    }
+  ]
+}
