@@ -179,11 +179,20 @@ static void InspectCamera(InspectOut *out, FieldSystem *field)
     VecFx32 tgt = Camera_GetTarget(cam);
     CameraAngle ang = Camera_GetAngle(cam);
     const VecFx32 *ppos = field->playerAvatar != NULL ? PlayerAvatar_GetPos(field->playerAvatar) : NULL;
+    double pitchDeg = (double)(s16)cam->angle.x * 360.0 / 65536.0;
+    double yawDeg = (double)(s16)cam->angle.y * 360.0 / 65536.0;
+    double rollDeg = (double)(s16)cam->angle.z * 360.0 / 65536.0;
+    double distTiles = (double)cam->distance / 4096.0;
+    double fovDeg = (double)cam->fovY * 360.0 / 65536.0;
     Put(out, "{\"active\":true,\"position_fx\":[%d,%d,%d],\"target_fx\":[%d,%d,%d],"
-        "\"distance\":%d,\"angle\":[%u,%u,%u],\"fov_y\":%u,\"projection\":%u,"
+        "\"distance\":%d,\"distance_tiles\":%.4f,\"angle\":[%u,%u,%u],"
+        "\"pitch_deg\":%.4f,\"yaw_deg\":%.4f,\"roll_deg\":%.4f,"
+        "\"fov_y\":%u,\"fov_deg\":%.4f,\"projection\":%u,"
         "\"tracking_target\":%s",
         pos.x, pos.y, pos.z, tgt.x, tgt.y, tgt.z,
-        Camera_GetDistance(cam), ang.x, ang.y, ang.z, Camera_GetFOV(cam), (unsigned)cam->projection,
+        Camera_GetDistance(cam), distTiles, ang.x, ang.y, ang.z,
+        pitchDeg, yawDeg, rollDeg,
+        Camera_GetFOV(cam), fovDeg, (unsigned)cam->projection,
         cam->targetPos != NULL ? "true" : "false");
     if (ppos != NULL) {
         Put(out, ",\"player_pos_fx\":[%d,%d,%d]", ppos->x, ppos->y, ppos->z);
