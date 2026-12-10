@@ -203,8 +203,8 @@ def detect_black_void_strips(w, h, rgb):
     if y_max <= y_min:
         return []
 
-    hud_w = int(w * 0.35)
-    hud_h = int(h * 0.18)
+    hud_w = int(w * 0.54)
+    hud_h = int(h * 0.21)
 
     min_h_run = max(1, int(math.ceil(0.14 * w)))
     min_h_rows = 4

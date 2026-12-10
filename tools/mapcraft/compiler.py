@@ -255,7 +255,7 @@ def compile_tmj(tmj_path: Path, dry_run: bool = False, preview_path: Path | None
     prop_objs = [prop_dict(o) | {"x": o["x"] / 16.0, "z": o["y"] / 16.0}
                  for o in layers_by_name.get("props", {}).get("objects", [])]
 
-    # Global surface Y grid (water at 0.5, land at elev_grid[z][x])
+    # Global surface Y grid (water at 0.0 matching Canalave MAP_048 & ocean MAP_174, land at elev_grid[z][x])
     surf_y = [[0.0] * w for _ in range(h)]
     gtex_grid = [[""] * w for _ in range(h)]
     for gz in range(h):
@@ -263,7 +263,7 @@ def compile_tmj(tmj_path: Path, dry_run: bool = False, preview_path: Path | None
             gtex = ground_legend.get(str(ground_grid[gz][gx]), "ngrass")
             gtex_grid[gz][gx] = gtex
             if elev_grid[gz][gx] == 0 and gtex in ("sea", "asasea", "r202_brook"):
-                surf_y[gz][gx] = 0.5
+                surf_y[gz][gx] = 0.0
             else:
                 surf_y[gz][gx] = float(elev_grid[gz][gx])
 
@@ -323,14 +323,16 @@ def compile_tmj(tmj_path: Path, dry_run: bool = False, preview_path: Path | None
                 y_top = surf_y[gz][gx]
                 is_ramp_tile = (gx, gz) in ramp_tiles
 
-                # Top surface quad (skip if covered by a ramp/bridge deck)
-                if not is_ramp_tile:
+                # Top surface quad: ALWAYS emit water underneath bridges (never leave black void under bridge arches!)
+                # and pad east chunk edge on MAP_685 slightly (+0.05) to eliminate any 1px seam hairline into Floaroma.
+                if (not is_ramp_tile) or (gtex in ("sea", "asasea", "r202_brook")):
+                    x_hi = (lx + 1.05) if (map_id == 685 and lx == 31) else (lx + 1)
                     mb.quad(
                         gtex,
                         (lx, y_top, lz),
                         (lx, y_top, lz + 1),
-                        (lx + 1, y_top, lz + 1),
-                        (lx + 1, y_top, lz),
+                        (x_hi, y_top, lz + 1),
+                        (x_hi, y_top, lz),
                         [(0.0, 0.0), (0.0, 1.0), (1.0, 1.0), (1.0, 0.0)],
                     )
 
@@ -381,10 +383,12 @@ def compile_tmj(tmj_path: Path, dry_run: bool = False, preview_path: Path | None
                     mb.quad("nectgr", (lx + 0.5, y_top + 0.75, lz + 0.1), (lx + 0.5, y_top, lz + 0.1),
                             (lx + 0.5, y_top, lz + 0.9), (lx + 0.5, y_top + 0.75, lz + 0.9),
                             [(0.0, 0.0), (0.0, 1.0), (1.0, 1.0), (1.0, 0.0)])
-                elif fl in (2, 3, 4):
-                    ftex = {2: "nhana", 3: "rhana", 4: "shana"}[fl]
-                    mb.quad(ftex, (lx + 0.05, y_top + 0.04, lz + 0.05), (lx + 0.05, y_top + 0.04, lz + 0.95),
-                            (lx + 0.95, y_top + 0.04, lz + 0.95), (lx + 0.95, y_top + 0.04, lz + 0.05),
+                elif fl in (2, 3, 4, 5):
+                    ftex = {2: "t3_fl_y", 3: "t3_fl_b", 4: "t3_fl_p", 5: "t3_fl_r"}[fl]
+                    if ftex not in avail_texs:
+                        ftex = "nhana"
+                    mb.quad(ftex, (lx, y_top + 0.03, lz), (lx, y_top + 0.03, lz + 1.0),
+                            (lx + 1.0, y_top + 0.03, lz + 1.0), (lx + 1.0, y_top + 0.03, lz),
                             [(0.0, 0.0), (0.0, 1.0), (1.0, 1.0), (1.0, 0.0)])
 
                 # Permissions & flat BDHC plate
@@ -417,13 +421,19 @@ def compile_tmj(tmj_path: Path, dry_run: bool = False, preview_path: Path | None
             stex = rp.get("side_tex", "vb_cliff")
             y_bot = min(h0, h1) - 0.6
 
+            y_top_wall = max(h0, h1)
             if axis == "x":
                 mb.quad(rtex, (rx0, h0, rz0), (rx0, h0, rz1), (rx1, h1, rz1), (rx1, h1, rz0),
                         [(0.0, 0.0), (0.0, rp["h"]), (rp["w"], rp["h"]), (rp["w"], 0.0)])
-                mb.quad(stex, (rx0, h0, rz1), (rx0, y_bot, rz1), (rx1, y_bot, rz1), (rx1, h1, rz1),
-                        [(0.0, 0.0), (0.0, 1.0), (rp["w"], 1.0), (rp["w"], 0.0)])
-                mb.quad(stex, (rx1, h1, rz0), (rx1, y_bot, rz0), (rx0, y_bot, rz0), (rx0, h0, rz0),
-                        [(0.0, 0.0), (0.0, 1.0), (rp["w"], 1.0), (rp["w"], 0.0)])
+                # Full-height watertight retaining cheek-walls (from max(h0,h1) down to y_bot) on both sides
+                # — closes triangular cliff gaps between sloped stairs and adjacent upper terraces!
+                for flip in (False, True):
+                    p1, p2, p3, p4 = (rx0, y_top_wall, rz1), (rx0, y_bot, rz1), (rx1, y_bot, rz1), (rx1, y_top_wall, rz1)
+                    mb.quad(stex, *( (p4, p3, p2, p1) if flip else (p1, p2, p3, p4) ),
+                            [(0.0, 0.0), (0.0, 1.0), (rp["w"], 1.0), (rp["w"], 0.0)])
+                    q1, q2, q3, q4 = (rx1, y_top_wall, rz0), (rx1, y_bot, rz0), (rx0, y_bot, rz0), (rx0, y_top_wall, rz0)
+                    mb.quad(stex, *( (q4, q3, q2, q1) if flip else (q1, q2, q3, q4) ),
+                            [(0.0, 0.0), (0.0, 1.0), (rp["w"], 1.0), (rp["w"], 0.0)])
                 if abs(h1 - h0) < 1e-4:
                     bdhc_slopes.append(flat_plate(rx0, rz0, rx1, rz1, h0))
                 else:
@@ -431,10 +441,13 @@ def compile_tmj(tmj_path: Path, dry_run: bool = False, preview_path: Path | None
             else:
                 mb.quad(rtex, (rx0, h0, rz0), (rx0, h1, rz1), (rx1, h1, rz1), (rx1, h0, rz0),
                         [(0.0, 0.0), (0.0, rp["h"]), (rp["w"], rp["h"]), (rp["w"], 0.0)])
-                mb.quad(stex, (rx0, h0, rz0), (rx0, y_bot, rz0), (rx0, y_bot, rz1), (rx0, h1, rz1),
-                        [(0.0, 0.0), (0.0, 1.0), (rp["h"], 1.0), (rp["h"], 0.0)])
-                mb.quad(stex, (rx1, h1, rz1), (rx1, y_bot, rz1), (rx1, y_bot, rz0), (rx1, h0, rz0),
-                        [(0.0, 0.0), (0.0, 1.0), (rp["h"], 1.0), (rp["h"], 0.0)])
+                for flip in (False, True):
+                    p1, p2, p3, p4 = (rx0, y_top_wall, rz0), (rx0, y_bot, rz0), (rx0, y_bot, rz1), (rx0, y_top_wall, rz1)
+                    mb.quad(stex, *( (p4, p3, p2, p1) if flip else (p1, p2, p3, p4) ),
+                            [(0.0, 0.0), (0.0, 1.0), (rp["h"], 1.0), (rp["h"], 0.0)])
+                    q1, q2, q3, q4 = (rx1, y_top_wall, rz1), (rx1, y_bot, rz1), (rx1, y_bot, rz0), (rx1, y_top_wall, rz0)
+                    mb.quad(stex, *( (q4, q3, q2, q1) if flip else (q1, q2, q3, q4) ),
+                            [(0.0, 0.0), (0.0, 1.0), (rp["h"], 1.0), (rp["h"], 0.0)])
                 if abs(h1 - h0) < 1e-4:
                     bdhc_slopes.append(flat_plate(rx0, rz0, rx1, rz1, h0))
                 else:

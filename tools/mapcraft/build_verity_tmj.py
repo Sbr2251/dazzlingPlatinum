@@ -67,8 +67,8 @@ def main() -> None:
     # =========================================================================
     # MAP_682 (col=0, row=0 -> x=0..31, z=0..31) : Sea-Stairs & Overlook
     # =========================================================================
-    # Pier landing at z=24..31 (connects flush to MAP_681 pier at x=25..28, z=32)
-    fill_rect(23, 24, 30, 32, e=1, g="r202_cobble")
+    # Pier landing at z=24..31 (symmetric x=24..30 matching MAP_681 pier flush!)
+    fill_rect(24, 24, 30, 32, e=1, g="r202_cobble")
     fill_rect(25, 24, 29, 32, e=1, g="r202_timber")
     # Mid terrace at z=18..24
     fill_rect(22, 18, 31, 24, e=2, g="ngrass")
@@ -77,13 +77,13 @@ def main() -> None:
     fill_rect(6, 6, 32, 19, e=3, g="ngrass")
     # Sandy coastal overlook pocket (Hiker at (42,654)->(10,14), Wingull at (43,652)->(11,12))
     fill_rect(8, 10, 15, 17, e=3, g="nsand")
-    # Cobblestone main trail across MAP_682
+    # Organic cobblestone main trail across MAP_682 (scenic plaza widening at stairs & overlook!)
     fill_rect(15, 12, 32, 16, e=3, g="r202_cobble")
-    fill_rect(24, 15, 29, 19, e=3, g="r202_cobble")
-    # Tall grass & flowers
+    fill_rect(23, 11, 30, 19, e=3, g="r202_cobble")
+    # Tall grass & vibrant Gen 5 flowers (2=yellow, 3=blue, 4=pink)
     fill_rect(16, 8, 22, 11, e=3, g="lgreen", f=1)
     fill_rect(10, 8, 14, 10, e=3, g="lgreen", f=2)
-    fill_rect(18, 16, 23, 18, e=3, g="lgreen", f=3)
+    fill_rect(18, 16, 22, 18, e=3, g="lgreen", f=4)
 
     # =========================================================================
     # MAP_683 (col=1, row=0 -> x=32..63, z=0..31) : Twin-Waterfall Gorge & Bridge
@@ -119,6 +119,8 @@ def main() -> None:
     # =========================================================================
     # MAP_685 (col=3, row=0 -> x=96..127, z=0..31) : Floaroma Meadow Gate
     # =========================================================================
+    # Raised north forest rim (z=0..6, elev=5) meeting row 19 MAP_173 (alt=10 -> y=5.0) flush with ZERO black seam!
+    fill_rect(96, 0, 128, 6, e=5, g="ngrass", b=1)
     # West terrace (elev=3)
     fill_rect(96, 6, 104, 22, e=3, g="ngrass")
     fill_rect(96, 12, 104, 16, e=3, g="r202_cobble")
@@ -128,11 +130,13 @@ def main() -> None:
     # East Floaroma gate terrace (elev=5, matches MAP_032 Floaroma y=5.0 at x=128)
     fill_rect(114, 6, 128, 22, e=5, g="ngrass")
     fill_rect(118, 12, 128, 17, e=5, g="r202_cobble")
-    # Lush Floaroma flower beds & tall grass
+    # Lush Floaroma flower beds feathered organically up to x=127 seam + tall grass
     fill_rect(98, 7, 103, 11, e=3, g="lgreen", f=1)
     fill_rect(109, 7, 113, 11, e=4, g="lgreen", f=4)
-    fill_rect(119, 8, 125, 11, e=5, g="lgreen", f=2)
-    fill_rect(119, 18, 125, 21, e=5, g="lgreen", f=3)
+    fill_rect(119, 8, 128, 11, e=5, g="lgreen", f=2)
+    fill_rect(121, 11, 128, 12, e=5, g="lgreen", f=3)
+    fill_rect(119, 18, 128, 21, e=5, g="lgreen", f=3)
+    fill_rect(122, 17, 128, 18, e=5, g="lgreen", f=4)
 
     # =========================================================================
     # Ramps / Stairs / Bridge Deck
@@ -154,8 +158,8 @@ def main() -> None:
     # Twin Cascading Waterfalls on MAP_683
     # =========================================================================
     waterfalls = [
-        {"name": "twin_wfall_west", "x": 44, "z": 6.9, "w": 3, "h": 1, "y_top": 5.0, "y_bot": 0.5, "tex": "vb_waterfall", "foam_tex": "kemuri"},
-        {"name": "twin_wfall_east", "x": 50, "z": 6.9, "w": 3, "h": 1, "y_top": 5.0, "y_bot": 0.5, "tex": "vb_waterfall", "foam_tex": "kemuri"},
+        {"name": "twin_wfall_west", "x": 44, "z": 6.9, "w": 3, "h": 1, "y_top": 5.0, "y_bot": 0.0, "tex": "vb_waterfall", "foam_tex": "kemuri"},
+        {"name": "twin_wfall_east", "x": 50, "z": 6.9, "w": 3, "h": 1, "y_top": 5.0, "y_bot": 0.0, "tex": "vb_waterfall", "foam_tex": "kemuri"},
     ]
 
     # =========================================================================
@@ -184,35 +188,41 @@ def main() -> None:
     # --- MAP_683 East-Iridia Stone Balustrade Bridge (.bbmodel) ---
     add_prop("tools/mapcraft/models/verity_stone_bridge.bbmodel", 48.5, 14.5, elev_y=3.0)
 
-    # --- MAP_684 Healer Cottage (Gen 5 misaki_h01) ---
-    cabin_remap = {"msk_h01b": "vb_cabin_wall", "h_in": "vb_cabin_roof", "h_mado": "r202_lantern", "h_kage": "tshadow"}
-    add_prop("misaki_h01", 84.5, 8.5, elev_y=3.0, solid_w=4, solid_h=3, remap=cabin_remap)
+    # --- MAP_684 Healer Cottage (Blockbench verity_healer_cottage.bbmodel — crisp pixel-snapped UVs!) ---
+    add_prop("tools/mapcraft/models/verity_healer_cottage.bbmodel", 84.5, 8.2, elev_y=3.0, solid_w=5, solid_h=3)
 
     # --- Gen 5 3D Multi-Plane Trees (Oak, Autumn, Coastal) ---
     tree_remap = {"ki02dx": "ki02bx"}
     autumn_remap = {"ki02axbw2": "r202_blossom", "ki02bxbw2": "ki02bx", "ki02dxbw2": "ki02bx"}
-    # MAP_682 trees
-    for tx, tz in ((7.5, 7.5), (15.5, 7.5), (23.5, 7.5), (29.5, 7.5), (8.5, 17.5), (15.5, 17.5), (20.5, 17.5)):
+    # MAP_682 trees (lush framing groves along north/west/south bluff edges)
+    for tx, tz in ((7.5, 7.5), (11.5, 7.2), (15.5, 7.5), (23.5, 7.5), (26.5, 7.2), (29.5, 7.5),
+                   (7.5, 11.5), (7.5, 15.5), (8.5, 17.5), (15.5, 17.5), (20.5, 17.5)):
         add_prop("gen5_tree_oak", tx, tz, elev_y=3.0, solid_w=2, solid_h=2, remap=tree_remap)
-    # MAP_683 trees
-    for tx, tz in ((34.5, 7.5), (41.5, 7.5), (56.5, 19.5), (62.5, 7.5), (62.5, 19.5)):
+    # MAP_683 trees (framing the Twin-Waterfall Gorge!)
+    for tx, tz in ((34.5, 7.5), (38.5, 7.2), (41.5, 7.5), (34.5, 18.5), (39.5, 19.5),
+                   (55.5, 7.5), (56.5, 19.5), (62.5, 7.5), (62.5, 19.5)):
         add_prop("gen5_tree_oak", tx, tz, elev_y=3.0, solid_w=2, solid_h=2, remap=tree_remap)
-    # MAP_684 trees (autumn + oak grove)
-    for tx, tz in ((66.5, 19.5), (71.5, 19.5), (78.5, 7.5), (89.5, 7.5), (94.5, 7.5), (94.5, 19.5)):
+    # MAP_684 trees (rich autumn + oak grove around the Healer Cottage!)
+    for tx, tz in ((66.5, 19.5), (71.5, 19.5), (78.5, 7.5), (89.5, 7.5), (94.5, 7.5), (94.5, 19.5), (88.5, 19.5)):
         add_prop("gen5_tree_oak", tx, tz, elev_y=3.0, solid_w=2, solid_h=2, remap=tree_remap)
-    for tx, tz in ((65.5, 7.5), (73.5, 19.5), (82.5, 19.5), (91.5, 10.5)):
+    for tx, tz in ((65.5, 7.5), (73.5, 19.5), (82.5, 19.5), (91.5, 10.5), (79.5, 9.5)):
         add_prop("gen5_tree_autumn", tx, tz, elev_y=3.0, solid_w=2, solid_h=2, remap=autumn_remap)
-    # MAP_685 trees
+    # MAP_685 trees + dense north forest wall along z=1..4 (blending seamlessly into row 19 MAP_173!)
     for tx, tz in ((98.5, 19.5), (102.5, 19.5)):
         add_prop("gen5_tree_oak", tx, tz, elev_y=3.0, solid_w=2, solid_h=2, remap=tree_remap)
-    for tx, tz in ((106.5, 7.5), (112.5, 19.5)):
+    for tx, tz in ((106.5, 7.5), (112.5, 19.5), (109.5, 19.5)):
         add_prop("gen5_tree_oak", tx, tz, elev_y=4.0, solid_w=2, solid_h=2, remap=tree_remap)
-    for tx, tz in ((119.5, 7.5), (126.5, 7.5), (126.5, 19.5)):
+    for tx, tz in ((119.5, 7.5), (126.5, 7.5), (126.5, 19.5),
+                   (98.5, 3.0), (103.5, 3.0), (108.5, 3.0), (113.5, 3.0), (118.5, 3.0), (123.5, 3.0)):
         add_prop("gen5_tree_oak", tx, tz, elev_y=5.0, solid_w=2, solid_h=2, remap=tree_remap)
 
-    # Route lanterns & benches along Verity Bluffs
-    for lx, lz, ey in ((24.0, 11.5, 3.0), (41.5, 11.5, 3.0), (55.5, 11.5, 3.0), (81.5, 11.5, 3.0), (118.5, 11.5, 5.0)):
-        add_prop("r202_lantern", lx, lz, elev_y=ey, solid_w=1, solid_h=1) if False else None
+    # Gen 5 wooden overlook benches & coastal boulders
+    bench_remap = {"as_bench": "r202_timber"}
+    rock_remap = {"fu_rock": "vb_cliff"}
+    for bx, bz, ey in ((19.5, 11.2, 3.0), (76.5, 11.2, 3.0)):
+        add_prop("as_bench", bx, bz, elev_y=ey, solid_w=2, solid_h=1, remap=bench_remap)
+    for rx, rz, ey in ((12.5, 16.5, 3.0), (40.5, 17.5, 3.0), (54.5, 17.5, 3.0)):
+        add_prop("fu_rock", rx, rz, elev_y=ey, scale=0.8, solid_w=1, solid_h=1, remap=rock_remap)
 
     def make_tile_layer(name: str, grid: list[list[int]], lid: int) -> dict:
         return {
