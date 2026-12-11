@@ -1,0 +1,18 @@
+{
+  "areaData": "area_data_086",
+  "mapGroup": "CanalaveNorthSpiralTower",
+  "locationName": "LocationNames_Text_VerityBluffs",
+  "textBank": "TEXT_BANK_CANALAVE_NORTH_GATE_TO_VERITY_BLUFFS",
+  "popupStyle": "MAP_LABEL_WINDOW_WATER",
+  "weather": "OVERWORLD_WEATHER_CLEAR",
+  "cameraType": "CAMERA_TYPE_DEFAULT",
+  "battleBackground": "BACKGROUND_INDOORS_1",
+  "mapType": "MAP_TYPE_INDOORS",
+  "preloaded": 15,
+  "musicDay": "SEQ_ROAD_E_D_sseq",
+  "musicNight": "SEQ_ROAD_E_N_sseq",
+  "isBikeAllowed": true,
+  "isRunningAllowed": true,
+  "isEscapeRopeAllowed": false,
+  "isFlyAllowed": false
+}

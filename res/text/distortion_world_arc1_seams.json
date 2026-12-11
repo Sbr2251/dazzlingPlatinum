@@ -86,7 +86,7 @@
     {
       "id": "DistortionWorldArc1Seams_Text_MawileDroppedSomething",
       "en_US": [
-        "The Mawile dropped something\n",
+        "The Deino dropped something\n",
         "and fled into the dark!"
       ]
     },
@@ -185,7 +185,7 @@
     {
       "id": "DistortionWorldArc1Seams_Text_MawileFledIntoTheDark",
       "en_US": [
-        "The Mawile fled into the dark...\n",
+        "The Deino fled into the dark...\n",
         "Something glints where it stood."
       ]
     }

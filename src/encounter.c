@@ -768,16 +768,16 @@ void Encounter_NewArc1MawileBattle(FieldTask *task, int *resultMaskPtr)
     FieldBattleDTO *dto = FieldBattleDTO_New(HEAP_ID_FIELD2, BATTLE_TYPE_WILD_MON);
     FieldBattleDTO_Init(dto, fieldSystem);
 
-    CreateWildMon_Scripted(fieldSystem, SPECIES_MAWILE, 3, dto);
+    CreateWildMon_Scripted(fieldSystem, SPECIES_DEINO, 3, dto);
 
     Pokemon *wildMon = Party_GetPokemonBySlotIndex(dto->parties[BATTLER_ENEMY_1], 0);
-    u8 ability = ABILITY_HYPER_CUTTER;
+    u8 ability = ABILITY_HUSTLE;
     u16 heldItem = ITEM_NONE;
 
     Pokemon_SetValue(wildMon, MON_DATA_ABILITY, &ability);
     Pokemon_SetValue(wildMon, MON_DATA_HELD_ITEM, &heldItem);
-    Pokemon_SetMoveSlot(wildMon, MOVE_ASTONISH, 0);
-    Pokemon_SetMoveSlot(wildMon, MOVE_FAKE_TEARS, 1);
+    Pokemon_SetMoveSlot(wildMon, MOVE_TACKLE, 0);
+    Pokemon_SetMoveSlot(wildMon, MOVE_FOCUS_ENERGY, 1);
     Pokemon_SetMoveSlot(wildMon, MOVE_NONE, 2);
     Pokemon_SetMoveSlot(wildMon, MOVE_NONE, 3);
 

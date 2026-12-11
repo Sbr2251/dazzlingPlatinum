@@ -46,6 +46,10 @@ static void AreaData_StripTextureData(void *resourceFile, NNSG3dResTex *texture)
 AreaDataManager *AreaDataManager_Alloc(const int areaDataArchiveID, MapPropAnimationManager *mapPropAnimMan)
 {
     AreaDataManager *areaDataManager = Heap_Alloc(HEAP_ID_FIELD1, sizeof(AreaDataManager));
+#ifdef SDK_PORT
+    MI_CpuClear8(areaDataManager, sizeof(AreaDataManager));
+    areaDataManager->areaDataArchiveID = areaDataArchiveID;
+#endif
 
     areaDataManager->loadData = Heap_AllocAtEnd(HEAP_ID_FIELD1, sizeof(AreaDataManagerLoadData));
     areaDataManager->loadData->areaDataArchiveID = areaDataArchiveID;
@@ -161,8 +165,206 @@ NNSG3dResFileHeader **AreaDataManager_GetMapPropModelFile(const int mapPropModel
     return &areaDataManager->mapPropModelFiles[mapPropModelID];
 }
 
+#ifdef SDK_PORT
+static void AreaData_FreeNeighborCacheEntry(NeighborMapTextureCacheEntry *entry)
+{
+    if (entry->mapTexture != NULL) {
+        NNSG3dTexKey texKey = 0;
+        NNSG3dTexKey tex4x4Key = 0;
+        NNSG3dPlttKey plttKey;
+
+        NNS_G3dTexReleaseTexKey(entry->mapTexture, &texKey, &tex4x4Key);
+        if (texKey != 0 && texKey != NNS_GFD_ALLOC_ERROR_TEXKEY) {
+            NNS_GfdFreeTexVram(texKey);
+        }
+        if (tex4x4Key != 0 && tex4x4Key != NNS_GFD_ALLOC_ERROR_TEXKEY) {
+            NNS_GfdFreeTexVram(tex4x4Key);
+        }
+
+        plttKey = NNS_G3dPlttReleasePlttKey(entry->mapTexture);
+        if (plttKey != 0 && plttKey != NNS_GFD_ALLOC_ERROR_PLTTKEY) {
+            NNS_GfdFreePlttVram(plttKey);
+        }
+    }
+
+    if (entry->mapTextureFile != NULL) {
+        Heap_Free(entry->mapTextureFile);
+    }
+
+    MI_CpuClear8(entry, sizeof(*entry));
+}
+
+static BOOL AreaData_EvictLRUNeighborTexture(AreaDataManager *areaDataManager)
+{
+    int lruIndex = -1;
+    u32 oldestTick = 0;
+
+    for (int i = 0; i < AREA_DATA_NEIGHBOR_TEX_CACHE_SIZE; i++) {
+        if (areaDataManager->neighborTexCache[i].mapTextureFile != NULL) {
+            if (lruIndex < 0 || areaDataManager->neighborTexCache[i].lastUsedTick < oldestTick) {
+                lruIndex = i;
+                oldestTick = areaDataManager->neighborTexCache[i].lastUsedTick;
+            }
+        }
+    }
+
+    if (lruIndex < 0) {
+        return FALSE;
+    }
+
+    AreaData_FreeNeighborCacheEntry(&areaDataManager->neighborTexCache[lruIndex]);
+    return TRUE;
+}
+
+static BOOL AreaData_TryUploadTextureToVRAM(NNSG3dResTex *texture)
+{
+    if (texture == NULL) {
+        return FALSE;
+    }
+
+    texture->texInfo.vramKey = 0;
+
+    u32 texRequiredSize = NNS_G3dTexGetRequiredSize(texture);
+    u32 tex4x4RequiredSize = NNS_G3dTex4x4GetRequiredSize(texture);
+    u32 paletteRequiredSize = NNS_G3dPlttGetRequiredSize(texture);
+
+    NNSG3dTexKey texKey = 0;
+    NNSG3dTexKey tex4x4Key = 0;
+    NNSG3dPlttKey paletteKey = 0;
+
+    if (texRequiredSize > 0) {
+        texKey = NNS_GfdAllocTexVram(texRequiredSize, FALSE, 0);
+        if (texKey == NNS_GFD_ALLOC_ERROR_TEXKEY) {
+            return FALSE;
+        }
+    }
+
+    if (tex4x4RequiredSize > 0) {
+        tex4x4Key = NNS_GfdAllocTexVram(tex4x4RequiredSize, TRUE, 0);
+        if (tex4x4Key == NNS_GFD_ALLOC_ERROR_TEXKEY) {
+            if (texKey != 0) {
+                NNS_GfdFreeTexVram(texKey);
+            }
+            return FALSE;
+        }
+    }
+
+    if (paletteRequiredSize > 0) {
+        paletteKey = NNS_GfdAllocPlttVram(paletteRequiredSize, texture->tex4x4Info.flag & NNS_G3D_RESPLTT_USEPLTT4, 0);
+        if (paletteKey == NNS_GFD_ALLOC_ERROR_PLTTKEY) {
+            if (texKey != 0) {
+                NNS_GfdFreeTexVram(texKey);
+            }
+            if (tex4x4Key != 0) {
+                NNS_GfdFreeTexVram(tex4x4Key);
+            }
+            return FALSE;
+        }
+    }
+
+    NNS_G3dTexSetTexKey(texture, texKey, tex4x4Key);
+    NNS_G3dPlttSetPlttKey(texture, paletteKey);
+
+    DC_FlushRange(texture, texture->header.size);
+
+    NNS_G3dTexLoad(texture, TRUE);
+    NNS_G3dPlttLoad(texture, TRUE);
+    Easy3D_RegisterTexPackNames(texture);
+
+    return TRUE;
+}
+
+NNSG3dResTex *AreaDataManager_GetNeighborMapTexture(AreaDataManager *areaDataManager, int areaDataArchiveID)
+{
+    if (areaDataManager == NULL || areaDataArchiveID < 0 || areaDataArchiveID == areaDataManager->areaDataArchiveID) {
+        return NULL;
+    }
+
+    AreaDataFile neighborAreaData;
+    NARC_ReadWholeMemberByIndexPair(&neighborAreaData, NARC_INDEX_FIELDDATA__AREADATA__AREA_DATA, areaDataArchiveID);
+
+    if (neighborAreaData.mapTextureArchiveID == areaDataManager->areaData.mapTextureArchiveID) {
+        return NULL;
+    }
+
+    for (int i = 0; i < AREA_DATA_NEIGHBOR_TEX_CACHE_SIZE; i++) {
+        NeighborMapTextureCacheEntry *entry = &areaDataManager->neighborTexCache[i];
+        if (entry->mapTextureFile != NULL && entry->mapTextureArchiveID == neighborAreaData.mapTextureArchiveID) {
+            entry->lastUsedTick = ++areaDataManager->neighborTexCacheTick;
+            return entry->mapTexture;
+        }
+    }
+
+    void *texFile = NARC_AllocAndReadWholeMemberByIndexPair(NARC_INDEX_FIELDDATA__AREADATA__AREA_MAP_TEX__MAP_TEX_SET, neighborAreaData.mapTextureArchiveID, HEAP_ID_FIELD1);
+    if (texFile == NULL) {
+        return NULL;
+    }
+
+    NNSG3dResTex *tex = NNS_G3dGetTex((NNSG3dResFileHeader *)texFile);
+    if (tex == NULL) {
+        Heap_Free(texFile);
+        return NULL;
+    }
+
+    while (!AreaData_TryUploadTextureToVRAM(tex)) {
+        if (!AreaData_EvictLRUNeighborTexture(areaDataManager)) {
+            Heap_Free(texFile);
+            return NULL;
+        }
+    }
+
+    AreaData_StripTextureData(texFile, tex);
+
+    int slotIndex = -1;
+    for (int i = 0; i < AREA_DATA_NEIGHBOR_TEX_CACHE_SIZE; i++) {
+        if (areaDataManager->neighborTexCache[i].mapTextureFile == NULL) {
+            slotIndex = i;
+            break;
+        }
+    }
+
+    if (slotIndex < 0) {
+        AreaData_EvictLRUNeighborTexture(areaDataManager);
+        for (int i = 0; i < AREA_DATA_NEIGHBOR_TEX_CACHE_SIZE; i++) {
+            if (areaDataManager->neighborTexCache[i].mapTextureFile == NULL) {
+                slotIndex = i;
+                break;
+            }
+        }
+    }
+
+    if (slotIndex < 0) {
+        // Should never happen, but clean up safely if it does.
+        NeighborMapTextureCacheEntry temp = {
+            .areaDataArchiveID = areaDataArchiveID,
+            .mapTextureArchiveID = neighborAreaData.mapTextureArchiveID,
+            .mapTextureFile = texFile,
+            .mapTexture = tex,
+            .lastUsedTick = 0,
+        };
+        AreaData_FreeNeighborCacheEntry(&temp);
+        return NULL;
+    }
+
+    areaDataManager->neighborTexCache[slotIndex].areaDataArchiveID = areaDataArchiveID;
+    areaDataManager->neighborTexCache[slotIndex].mapTextureArchiveID = neighborAreaData.mapTextureArchiveID;
+    areaDataManager->neighborTexCache[slotIndex].mapTextureFile = texFile;
+    areaDataManager->neighborTexCache[slotIndex].mapTexture = tex;
+    areaDataManager->neighborTexCache[slotIndex].lastUsedTick = ++areaDataManager->neighborTexCacheTick;
+
+    return tex;
+}
+#endif
+
 void AreaDataManager_Free(AreaDataManager **areaDataManager)
 {
+#ifdef SDK_PORT
+    for (int i = 0; i < AREA_DATA_NEIGHBOR_TEX_CACHE_SIZE; i++) {
+        if ((*areaDataManager)->neighborTexCache[i].mapTextureFile != NULL) {
+            AreaData_FreeNeighborCacheEntry(&(*areaDataManager)->neighborTexCache[i]);
+        }
+    }
+#endif
     if ((*areaDataManager)->mapPropMatShp != NULL) {
         MapPropMaterialShape_Free((*areaDataManager)->mapPropMatShp);
     }

@@ -1,0 +1,224 @@
+{
+    "bg_events": [],
+    "object_events": [
+        {
+            "id": "LOCALID_VB_HIKER",
+            "graphics_id": "OBJ_EVENT_GFX_HIKER",
+            "movement_type": "MOVEMENT_TYPE_LOOK_WEST",
+            "trainer_type": "TRAINER_TYPE_NONE",
+            "hidden_flag": "0",
+            "script": "VerityBluffs_Hiker",
+            "initial_dir": "DIR_WEST",
+            "data": [],
+            "movement_range_x": 0,
+            "movement_range_z": 0,
+            "x": 42,
+            "z": 657,
+            "y": 0
+        },
+        {
+            "id": "LOCALID_VB_SIGN_CANALAVE",
+            "graphics_id": "OBJ_EVENT_GFX_ARROW_SIGNPOST",
+            "movement_type": "MOVEMENT_TYPE_NONE",
+            "trainer_type": "TRAINER_TYPE_NONE",
+            "hidden_flag": "0",
+            "script": "VerityBluffs_SignCanalave",
+            "signpost": "route_map_04_NCGR",
+            "initial_dir": "DIR_NORTH",
+            "movement_range_x": 0,
+            "movement_range_z": 0,
+            "x": 57,
+            "z": 654,
+            "y": 0
+        },
+        {
+            "id": "LOCALID_VB_PICNICKER",
+            "graphics_id": "OBJ_EVENT_GFX_PICNICKER",
+            "movement_type": "MOVEMENT_TYPE_LOOK_NORTH",
+            "trainer_type": "TRAINER_TYPE_NONE",
+            "hidden_flag": "0",
+            "script": "VerityBluffs_Picnicker",
+            "initial_dir": "DIR_NORTH",
+            "data": [],
+            "movement_range_x": 0,
+            "movement_range_z": 0,
+            "x": 72,
+            "z": 651,
+            "y": 0
+        },
+        {
+            "id": "LOCALID_VB_ITEM_SUPER_POTION",
+            "graphics_id": "OBJ_EVENT_GFX_POKEBALL",
+            "movement_type": "MOVEMENT_TYPE_NONE",
+            "trainer_type": "TRAINER_TYPE_NONE",
+            "hidden_flag": "FLAG_OBTAINED_VERITY_BLUFFS_SUPER_POTION",
+            "script": "VisibleItems_VerityBluffs_SuperPotion",
+            "initial_dir": "DIR_NORTH",
+            "data": [],
+            "movement_range_x": 0,
+            "movement_range_z": 0,
+            "x": 68,
+            "z": 659,
+            "y": 0
+        },
+        {
+            "id": "LOCALID_VB_HEALER",
+            "graphics_id": "OBJ_EVENT_GFX_POKECENTER_NURSE",
+            "movement_type": "MOVEMENT_TYPE_LOOK_SOUTH",
+            "trainer_type": "TRAINER_TYPE_NONE",
+            "hidden_flag": "0",
+            "script": "VerityBluffs_Healer",
+            "initial_dir": "DIR_SOUTH",
+            "data": [],
+            "movement_range_x": 0,
+            "movement_range_z": 0,
+            "x": 111,
+            "z": 651,
+            "y": 0
+        },
+        {
+            "id": "LOCALID_VB_ITEM_GREAT_BALL",
+            "graphics_id": "OBJ_EVENT_GFX_POKEBALL",
+            "movement_type": "MOVEMENT_TYPE_NONE",
+            "trainer_type": "TRAINER_TYPE_NONE",
+            "hidden_flag": "FLAG_OBTAINED_VERITY_BLUFFS_GREAT_BALL",
+            "script": "VisibleItems_VerityBluffs_GreatBall",
+            "initial_dir": "DIR_NORTH",
+            "data": [],
+            "movement_range_x": 0,
+            "movement_range_z": 0,
+            "x": 104,
+            "z": 660,
+            "y": 0
+        },
+        {
+            "id": "LOCALID_VB_LASS",
+            "graphics_id": "OBJ_EVENT_GFX_LASS",
+            "movement_type": "MOVEMENT_TYPE_LOOK_EAST",
+            "trainer_type": "TRAINER_TYPE_NONE",
+            "hidden_flag": "0",
+            "script": "VerityBluffs_Lass",
+            "initial_dir": "DIR_EAST",
+            "data": [],
+            "movement_range_x": 0,
+            "movement_range_z": 0,
+            "x": 140,
+            "z": 652,
+            "y": 0
+        },
+        {
+            "id": "LOCALID_VB_SIGN_FLOAROMA",
+            "graphics_id": "OBJ_EVENT_GFX_ARROW_SIGNPOST",
+            "movement_type": "MOVEMENT_TYPE_NONE",
+            "trainer_type": "TRAINER_TYPE_NONE",
+            "hidden_flag": "0",
+            "script": "VerityBluffs_SignFloaroma",
+            "signpost": "route_map_03_NCGR",
+            "initial_dir": "DIR_NORTH",
+            "movement_range_x": 0,
+            "movement_range_z": 0,
+            "x": 154,
+            "z": 651,
+            "y": 0
+        },
+        {
+            "id": "LOCALID_VB_WINGULL",
+            "graphics_id": "OBJ_EVENT_GFX_FOLLOW_MON",
+            "movement_type": "MOVEMENT_TYPE_LOOK_AROUND",
+            "trainer_type": "TRAINER_TYPE_NONE",
+            "hidden_flag": "0",
+            "script": "VerityBluffs_Wingull",
+            "initial_dir": "DIR_WEST",
+            "data": [
+                278
+            ],
+            "movement_range_x": 0,
+            "movement_range_z": 0,
+            "x": 40,
+            "z": 658,
+            "y": 0
+        },
+        {
+            "id": "LOCALID_VB_BUIZEL",
+            "graphics_id": "OBJ_EVENT_GFX_FOLLOW_MON",
+            "movement_type": "MOVEMENT_TYPE_LOOK_AROUND",
+            "trainer_type": "TRAINER_TYPE_NONE",
+            "hidden_flag": "0",
+            "script": "VerityBluffs_Buizel",
+            "initial_dir": "DIR_WEST",
+            "data": [
+                418
+            ],
+            "movement_range_x": 0,
+            "movement_range_z": 0,
+            "x": 88,
+            "z": 653,
+            "y": 0
+        },
+        {
+            "id": "LOCALID_VB_PACHIRISU",
+            "graphics_id": "OBJ_EVENT_GFX_FOLLOW_MON",
+            "movement_type": "MOVEMENT_TYPE_LOOK_AROUND",
+            "trainer_type": "TRAINER_TYPE_NONE",
+            "hidden_flag": "0",
+            "script": "VerityBluffs_Pachirisu",
+            "initial_dir": "DIR_SOUTH",
+            "data": [
+                417
+            ],
+            "movement_range_x": 0,
+            "movement_range_z": 0,
+            "x": 135,
+            "z": 654,
+            "y": 0
+        },
+        {
+            "id": "LOCALID_VB_COMBEE",
+            "graphics_id": "OBJ_EVENT_GFX_FOLLOW_MON",
+            "movement_type": "MOVEMENT_TYPE_LOOK_AROUND",
+            "trainer_type": "TRAINER_TYPE_NONE",
+            "hidden_flag": "0",
+            "script": "VerityBluffs_Combee",
+            "initial_dir": "DIR_SOUTH",
+            "data": [
+                415
+            ],
+            "movement_range_x": 0,
+            "movement_range_z": 0,
+            "x": 152,
+            "z": 652,
+            "y": 0
+        }
+    ],
+    "warp_events": [
+        {
+            "id": "WARP_CANALAVE_NORTH_GATE_TO_VERITY_BLUFFS_1",
+            "x": 46,
+            "z": 662,
+            "dest_header_id": "MAP_HEADER_CANALAVE_NORTH_GATE_TO_VERITY_BLUFFS",
+            "dest_warp_id": "WARP_VERITY_BLUFFS"
+        },
+        {
+            "id": "WARP_CANALAVE_NORTH_GATE_TO_VERITY_BLUFFS_2",
+            "x": 47,
+            "z": 662,
+            "dest_header_id": "MAP_HEADER_CANALAVE_NORTH_GATE_TO_VERITY_BLUFFS",
+            "dest_warp_id": "WARP_VERITY_BLUFFS"
+        },
+        {
+            "id": "WARP_VERITY_BLUFFS_EAST_GATE_TO_FLOAROMA_1",
+            "x": 152,
+            "z": 658,
+            "dest_header_id": "MAP_HEADER_VERITY_BLUFFS_EAST_GATE_TO_FLOAROMA",
+            "dest_warp_id": "WARP_VERITY_BLUFFS"
+        },
+        {
+            "id": "WARP_VERITY_BLUFFS_EAST_GATE_TO_FLOAROMA_2",
+            "x": 152,
+            "z": 659,
+            "dest_header_id": "MAP_HEADER_VERITY_BLUFFS_EAST_GATE_TO_FLOAROMA",
+            "dest_warp_id": "WARP_VERITY_BLUFFS"
+        }
+    ],
+    "coord_events": []
+}

@@ -158,12 +158,13 @@ BOOL TownMap_LoadGraphics(TownMapAppData *appData)
         CreateSprites(appData);
         graphicsMan->flyLocations = TownMap_LoadFlyLocations(appData->spriteSystem, appData->spriteMan, appData->context->unlockedFlyLocations, 20, appData->heapID);
         if (appData->wideSingleScreen && graphicsMan->flyLocations != NULL) {
+            int wideOffPx = TOWN_MAP_WIDE_OFFSET_PX_FOR(appData);
             for (short i = 0; i < graphicsMan->flyLocations->count; i++) {
                 TownMapAppFlyLocation *flyDest = &graphicsMan->flyLocations->flyLocationsList[i];
                 if (flyDest->sprite != NULL) {
                     Sprite_SetPositionXY(
                         flyDest->sprite,
-                        flyDest->descriptor.spriteX + TOWN_MAP_GRID_X_OFFSET + TOWN_MAP_WIDE_OFFSET_PX,
+                        flyDest->descriptor.spriteX + TOWN_MAP_GRID_X_OFFSET + wideOffPx,
                         flyDest->descriptor.spriteY + TOWN_MAP_GRID_Y_OFFSET);
                 }
             }
@@ -235,7 +236,8 @@ BOOL TownMap_HandleInput_Item(TownMapAppData *appData)
 {
     TownMapGraphicsManager *graphicsMan = appData->graphicsMan;
 
-    if (graphicsMan->zoomedInMapTransitionStage <= 1 && JOY_NEW(PAD_BUTTON_B)) {
+    if (graphicsMan->zoomedInMapTransitionStage <= 1 &&
+        (JOY_NEW(PAD_BUTTON_B) || (appData->wideSingleScreen && JOY_NEW(PAD_BUTTON_X)))) {
         Sound_PlayEffect(SEQ_SE_DP_DECIDE_sseq);
         return TRUE;
     }
@@ -244,7 +246,27 @@ BOOL TownMap_HandleInput_Item(TownMapAppData *appData)
         return FALSE;
     }
 
-    if (graphicsMan->queuedMovement == 0 && TownMap_RouteCard_HandleInput(appData)) {
+#ifdef SDK_PORT
+    if (appData->wideSingleScreen && graphicsMan->queuedMovement == 0) {
+        int tx = 0, ty = 0;
+        if (SIM_Wide_PollMainTouch(&tx, &ty)) {
+            int relX = tx - TOWN_MAP_SCREEN_X(appData, 0);
+            int relY = ty - TOWN_MAP_GRID_Y_OFFSET;
+            if (relX >= 0 && relY >= 0 && ty < 168) {
+                int gx = (relX + TOWN_MAP_GRID_SPACING / 2) / TOWN_MAP_GRID_SPACING;
+                int gz = (relY + TOWN_MAP_GRID_SPACING / 2) / TOWN_MAP_GRID_SPACING;
+                if (gx >= 2 && gx <= 28 && gz >= 6 && gz <= 28) {
+                    TownMap_JumpCursor(appData, gx, gz);
+                    TownMap_RouteCard_OnCursorMoved(appData);
+                    Sound_PlayEffect(SEQ_SE_DP_SELECT5_sseq);
+                    return FALSE;
+                }
+            }
+        }
+    }
+#endif
+
+    if (!appData->wideSingleScreen && graphicsMan->queuedMovement == 0 && TownMap_RouteCard_HandleInput(appData)) {
         return FALSE;
     }
 
@@ -276,6 +298,7 @@ BOOL TownMap_HandleInput_Fly(TownMapAppData *appData)
             if (SIM_Wide_PollMainTouch(&tx, &ty)) {
                 // 1. Generous hit-test against all unlocked Fly destinations so clicking/tapping
                 //    a city marker selects it, and clicking the selected destination again flies.
+                int wideOffPx = TOWN_MAP_WIDE_OFFSET_PX_FOR(appData);
                 TownMapAppFlyLocation *bestDest = NULL;
                 int bestDistSq = 12 * 12;
                 if (graphicsMan->flyLocations != NULL) {
@@ -284,7 +307,7 @@ BOOL TownMap_HandleInput_Fly(TownMapAppData *appData)
                         if (!dest->isUnlocked) {
                             continue;
                         }
-                        int sx = (int)dest->descriptor.spriteX + TOWN_MAP_GRID_X_OFFSET + TOWN_MAP_WIDE_OFFSET_PX;
+                        int sx = (int)dest->descriptor.spriteX + TOWN_MAP_GRID_X_OFFSET + wideOffPx;
                         int sy = (int)dest->descriptor.spriteY + TOWN_MAP_GRID_Y_OFFSET;
                         int dx = tx - sx;
                         int dy = ty - sy;
@@ -311,7 +334,7 @@ BOOL TownMap_HandleInput_Fly(TownMapAppData *appData)
                         for (int dx = -2; dx <= 2 && !foundCell; dx++) {
                             int gx = approxX + dx;
                             int gz = approxZ + dz;
-                            if (gx < 2 || gx > 28 || gz < 6 || gz > 28) {
+                            if (gx < 1 || gx > 28 || gz < 6 || gz > 28) {
                                 continue;
                             }
                             enum MapHeaderID mh = MainMapMatrixData_GetMapHeaderIDAtCoords(appData->mainMapMatrixData, gx, gz);
@@ -322,7 +345,7 @@ BOOL TownMap_HandleInput_Fly(TownMapAppData *appData)
                             }
                         }
                     }
-                    if (targetX < 2) targetX = 2;
+                    if (targetX < 1) targetX = 1;
                     if (targetX > 28) targetX = 28;
                     if (targetZ < 6) targetZ = 6;
                     if (targetZ > 28) targetZ = 28;
@@ -332,12 +355,12 @@ BOOL TownMap_HandleInput_Fly(TownMapAppData *appData)
                 }
 
                 // 2. Clicking anywhere else inside the Sinnoh map jumps the cursor there to inspect.
-                int relX = tx - TOWN_MAP_WIDE_OFFSET_PX - TOWN_MAP_GRID_X_OFFSET;
+                int relX = tx - wideOffPx - TOWN_MAP_GRID_X_OFFSET;
                 int relY = ty - TOWN_MAP_GRID_Y_OFFSET;
                 if (relX >= 0 && relY >= 0 && ty < 168) {
                     int gx = (relX + TOWN_MAP_GRID_SPACING / 2) / TOWN_MAP_GRID_SPACING;
                     int gz = (relY + TOWN_MAP_GRID_SPACING / 2) / TOWN_MAP_GRID_SPACING;
-                    if (gx >= 2 && gx <= 28 && gz >= 6 && gz <= 28) {
+                    if (gx >= 1 && gx <= 28 && gz >= 6 && gz <= 28) {
                         TownMap_JumpCursor(appData, gx, gz);
                         Sound_PlayEffect(SEQ_SE_DP_SELECT5_sseq);
                         return FALSE;
@@ -626,6 +649,9 @@ static void PrintLocationName(TownMapAppData *appData, Window *window, enum MapH
         if (appData->mode == TOWN_MAP_MODE_FLY) {
             // Left aligned, after the arrow graphics.
             xOffset = 15 * TILE_WIDTH_PIXELS + 2;
+        } else if (appData->wideSingleScreen && appData->mode == TOWN_MAP_MODE_ITEM) {
+            xOffset = 26 * TILE_WIDTH_PIXELS - Font_CalcStringWidth(FONT_SYSTEM, appData->hoveredMapName, 0);
+            xOffset /= 2;
         } else {
             // Centered.
             xOffset = HW_LCD_WIDTH - 6 * TILE_WIDTH_PIXELS - Font_CalcStringWidth(FONT_SYSTEM, appData->hoveredMapName, 0);
@@ -785,9 +811,14 @@ static void PrintBottomScreenHeader(TownMapAppData *appData, Window *window)
 static void MakeAppWindows(TownMapAppData *appData)
 {
     TownMapGraphicsManager *graphicsMan = appData->graphicsMan;
-    u8 locNameX = 3 + (appData->wideSingleScreen ? TOWN_MAP_WIDE_OFFSET_TILES : 0);
+    u8 locNameX = (appData->wideSingleScreen && appData->mode == TOWN_MAP_MODE_ITEM)
+        ? 1
+        : (u8)(3 + TOWN_MAP_WIDE_OFFSET_TILES_FOR(appData));
+    u8 locNameW = (appData->wideSingleScreen && appData->mode == TOWN_MAP_MODE_ITEM)
+        ? 26
+        : LOCATION_NAME_WINDOW_WIDTH;
 
-    Window_Add(appData->bgConfig, &graphicsMan->windows[TOWN_MAP_WINDOW_LOCATION_NAME], BG_LAYER_MAIN_1, locNameX, 21, LOCATION_NAME_WINDOW_WIDTH, LOCATION_NAME_WINDOW_HEIGHT, 15, BASE_TILE_LOCATION_NAME);
+    Window_Add(appData->bgConfig, &graphicsMan->windows[TOWN_MAP_WINDOW_LOCATION_NAME], BG_LAYER_MAIN_1, locNameX, 21, locNameW, LOCATION_NAME_WINDOW_HEIGHT, 15, BASE_TILE_LOCATION_NAME);
     Window_Add(appData->bgConfig, &graphicsMan->windows[TOWN_MAP_WINDOW_SIGNPOST_NAME_1], BG_LAYER_SUB_0, 9, 3, SIGNPOST_NAME_1_WINDOW_WIDTH, SIGNPOST_NAME_1_WINDOW_HEIGHT, 14, BASE_TILE_SIGNPOST_NAME_1);
     Window_Add(appData->bgConfig, &graphicsMan->windows[TOWN_MAP_WINDOW_SIGNPOST_NAME_2], BG_LAYER_SUB_0, 2, 3, SIGNPOST_NAME_2_WINDOW_WIDTH, SIGNPOST_NAME_2_WINDOW_HEIGHT, 14, BASE_TILE_SIGNPOST_NAME_2);
     Window_Add(appData->bgConfig, &graphicsMan->windows[TOWN_MAP_WINDOW_LOCATION_DESCRIPTION], BG_LAYER_SUB_0, 1, 8, LOCATION_DESC_WINDOW_WIDTH, LOCATION_DESC_WINDOW_HEIGHT, 14, BASE_TILE_LOCATION_DESCRIPTION);
@@ -864,7 +895,7 @@ static void ShowHiddenLocation(TownMapAppData *appData, enum HiddenLocation loca
     const TilemapRectCopyParams *zoomedInMapBG = &((TilemapRectCopyParams *)hiddenLocationGraphicsRects)[location * 4 + 2];
     const TilemapRectCopyParams *zoomedInMap = &((TilemapRectCopyParams *)hiddenLocationGraphicsRects)[location * 4 + 3];
 
-    u8 wideOff = appData->wideSingleScreen ? TOWN_MAP_WIDE_OFFSET_TILES : 0;
+    int wideOff = TOWN_MAP_WIDE_OFFSET_TILES_FOR(appData);
     Bg_CopyRectToTilemapRect(appData->bgConfig, BG_LAYER_MAIN_2, fullScreenMap->destX + wideOff, fullScreenMap->destY, fullScreenMap->width, fullScreenMap->height, appData->hiddenLocationsFullScreenMapGraphics->rawData, fullScreenMap->srcX, fullScreenMap->srcY, ((appData->hiddenLocationsFullScreenMapGraphics)->screenWidth / TILE_WIDTH_PIXELS), ((appData->hiddenLocationsFullScreenMapGraphics)->screenHeight / TILE_HEIGHT_PIXELS));
     Bg_CopyRectToTilemapRect(appData->bgConfig, BG_LAYER_SUB_2, zoomedInMap->destX, zoomedInMap->destY, zoomedInMap->width, zoomedInMap->height, appData->hiddenLocationsZoomedInMapGraphics->rawData, zoomedInMap->srcX, zoomedInMap->srcY, ((appData->hiddenLocationsZoomedInMapGraphics)->screenWidth / TILE_WIDTH_PIXELS), ((appData->hiddenLocationsZoomedInMapGraphics)->screenHeight / TILE_HEIGHT_PIXELS));
 
@@ -886,7 +917,17 @@ static void LoadMapGraphics(TownMapAppData *appData)
     u8 srcBgW = appData->fullScreenBG->screenWidth / TILE_WIDTH_PIXELS;
     u8 srcBgH = appData->fullScreenBG->screenHeight / TILE_HEIGHT_PIXELS;
 
-    if (appData->wideSingleScreen) {
+    if (appData->wideSingleScreen && appData->mode == TOWN_MAP_MODE_ITEM) {
+        // Left-align Sinnoh map (src cols 2..29 -> dest cols 0..27, 224 px) and fill
+        // the right panel area (cols 28..42, 118 px) with Platinum's outer green bezel.
+        Bg_CopyRectToTilemapRect(appData->bgConfig, BG_LAYER_MAIN_3, 0, 0, 28, mapH, appData->fullScreenBG->rawData, 2, 0, srcBgW, srcBgH);
+        for (u8 col = 28; col < 43; col++) {
+            Bg_CopyRectToTilemapRect(appData->bgConfig, BG_LAYER_MAIN_3, col, 0, 1, 21, appData->fullScreenBG->rawData, 0, 0, srcBgW, srcBgH);
+            Bg_CopyRectToTilemapRect(appData->bgConfig, BG_LAYER_MAIN_3, col, 21, 1, 3, appData->fullScreenBG->rawData, 0, 0, srcBgW, srcBgH);
+        }
+        Bg_CopyRectToTilemapRect(appData->bgConfig, BG_LAYER_MAIN_2, 0, 0, 28, mapH, appData->fullScreenMap->rawData, 2, 0, srcMapW, srcMapH);
+        Bg_CopyRectToTilemapRect(appData->bgConfig, BG_LAYER_MAIN_3, 14, 21, 2, 3, appData->fullScreenBG->rawData, 0, 21, srcBgW, srcBgH);
+    } else if (appData->wideSingleScreen) {
         u8 off = TOWN_MAP_WIDE_OFFSET_TILES;
         // Fill left & right widescreen margins (cols 0..4 and 37..42) seamlessly with
         // authentic Platinum outer bezel (rows 0..20) & bottom prompt bar (rows 21..23).
@@ -911,7 +952,9 @@ static void LoadMapGraphics(TownMapAppData *appData)
         }
     }
 
-    DrawZoomButton(appData, 0, TRUE);
+    if (!appData->wideSingleScreen) {
+        DrawZoomButton(appData, 0, TRUE);
+    }
 
     Bg_CopyRectToTilemapRect(appData->bgConfig, BG_LAYER_SUB_2, 0, 0, 512 / TILE_WIDTH_PIXELS, 512 / TILE_HEIGHT_PIXELS, appData->zoomedInMap->rawData, 0, 0, appData->zoomedInMap->screenWidth / TILE_WIDTH_PIXELS, appData->zoomedInMap->screenHeight / TILE_HEIGHT_PIXELS);
     Bg_CopyRectToTilemapRect(appData->bgConfig, BG_LAYER_SUB_3, 0, 0, 512 / TILE_WIDTH_PIXELS, 512 / TILE_HEIGHT_PIXELS, appData->zoomedInBG->rawData, 0, 0, appData->zoomedInBG->screenWidth / TILE_WIDTH_PIXELS, appData->zoomedInBG->screenHeight / TILE_HEIGHT_PIXELS);
@@ -947,7 +990,7 @@ static void ClearBGLayers(TownMapAppData *appData)
     Bg_SetOffset(appData->bgConfig, BG_LAYER_SUB_3, BG_OFFSET_UPDATE_SET_X, 0);
 
     u8 mainW = appData->wideSingleScreen ? 64 : 32;
-    Bg_FillTilemapRect(appData->bgConfig, BG_LAYER_MAIN_0, 0x0, 0, 0, 32, 32, TILEMAP_FILL_VAL_INCLUDES_PALETTE);
+    Bg_FillTilemapRect(appData->bgConfig, BG_LAYER_MAIN_0, 0x0, 0, 0, mainW, 32, TILEMAP_FILL_VAL_INCLUDES_PALETTE);
     Bg_FillTilemapRect(appData->bgConfig, BG_LAYER_MAIN_1, 0x0, 0, 0, mainW, 32, TILEMAP_FILL_VAL_INCLUDES_PALETTE);
     Bg_FillTilemapRect(appData->bgConfig, BG_LAYER_MAIN_2, 0x0, 0, 0, mainW, 32, TILEMAP_FILL_VAL_INCLUDES_PALETTE);
     Bg_FillTilemapRect(appData->bgConfig, BG_LAYER_MAIN_3, 0x0, 0, 0, mainW, 32, TILEMAP_FILL_VAL_INCLUDES_PALETTE);

@@ -301,13 +301,6 @@
       ]
     },
     {
-      "id": "LakeVerity_Text_Arc1CyrusTheyBuiltItAThrone",
-      "en_US": [
-        "Palkia... Even here, they built it\n",
-        "a throne.\r"
-      ]
-    },
-    {
       "id": "LakeVerity_Text_Arc1BarryUpThoseStairs",
       "en_US": [
         "{STRVAR_1 3, 0, 0}: Hear those voices?\n",
@@ -553,7 +546,7 @@
     {
       "id": "LakeVerity_Text_Arc1CyrusShowTheProfessor",
       "en_US": [
-        "This was inside that Mawile.\n",
+        "This was inside that Deino.\n",
         "Show it to the professor.\r",
         "Not me. Not yet.\r"
       ]

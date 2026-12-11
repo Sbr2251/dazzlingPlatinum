@@ -48,6 +48,7 @@
 #include "overlay005/texture_resource_manager.h"
 
 #include "port/sim_config_prj.h"
+#include "port/sim_wide.h"
 #ifdef SDK_PORT
 #include "map_header.h"
 #include "player_avatar.h"
@@ -234,7 +235,13 @@ static BOOL FieldMap_Init(ApplicationManager *appMan, int *state)
 
         VramTransfer_New(128, HEAP_ID_FIELD1);
         BillboardLists_Create(4, HEAP_ID_FIELD1);
+#ifdef SDK_PORT
+        // Lift palette VRAM pool to PALETTE_VRAM_SIZE_96K (0xC000 = 48 KiB, within Bank E's 64 KiB)
+        // alongside the 512 KiB (0x80000) texImageParam ceiling so cached neighbor texture sets fit safely.
+        Easy3D_InitWithTexAndPlttSize(HEAP_ID_FIELD1, TEXTURE_VRAM_SIZE_512K, PALETTE_VRAM_SIZE_96K);
+#else
         Easy3D_InitWithTexSize(HEAP_ID_FIELD1, TEXTURE_VRAM_SIZE_512K);
+#endif
 
         ov5_021D15B4();
         ov5_021D154C();
@@ -628,15 +635,17 @@ static void BgConfig_Init(BgConfig *bgl)
         SetAllGraphicsModes(&v0);
     }
 
+    BOOL wideLayout = SIM_Wide_IsWideLayout();
+
     {
         BgTemplate v1 = {
             .x = 0,
             .y = 0,
-            .bufferSize = 0x800,
+            .bufferSize = wideLayout ? 0x1000 : 0x800,
             .baseTile = 0,
-            .screenSize = BG_SCREEN_SIZE_256x256,
+            .screenSize = wideLayout ? BG_SCREEN_SIZE_512x256 : BG_SCREEN_SIZE_256x256,
             .colorMode = GX_BG_COLORMODE_16,
-            .screenBase = GX_BG_SCRBASE_0x0000,
+            .screenBase = wideLayout ? GX_BG_SCRBASE_0x2000 : GX_BG_SCRBASE_0x0000,
             .charBase = GX_BG_CHARBASE_0x10000,
             .bgExtPltt = GX_BG_EXTPLTT_01,
             .priority = 3,
@@ -673,9 +682,9 @@ static void BgConfig_Init(BgConfig *bgl)
         BgTemplate v3 = {
             .x = 0,
             .y = 0,
-            .bufferSize = 0x800,
+            .bufferSize = wideLayout ? 0x1000 : 0x800,
             .baseTile = 0,
-            .screenSize = BG_SCREEN_SIZE_256x256,
+            .screenSize = wideLayout ? BG_SCREEN_SIZE_512x256 : BG_SCREEN_SIZE_256x256,
             .colorMode = GX_BG_COLORMODE_16,
             .screenBase = GX_BG_SCRBASE_0x1000,
             .charBase = GX_BG_CHARBASE_0x08000,
@@ -795,7 +804,7 @@ static void ov5_021D15F4(FieldSystem *fieldSystem)
                        vz * ((float)proj->_21 / 4096.0f) + ((float)proj->_31 / 4096.0f);
             float cw = vx * ((float)proj->_03 / 4096.0f) + vy * ((float)proj->_13 / 4096.0f) +
                        vz * ((float)proj->_23 / 4096.0f) + ((float)proj->_33 / 4096.0f);
-            float vzBias = vz + 12.0f;
+            float vzBias = vz + 26.0f;
             float cz = vx * ((float)proj->_02 / 4096.0f) + vy * ((float)proj->_12 / 4096.0f) +
                        vzBias * ((float)proj->_22 / 4096.0f) + ((float)proj->_32 / 4096.0f);
             float cwBias = vx * ((float)proj->_03 / 4096.0f) + vy * ((float)proj->_13 / 4096.0f) +

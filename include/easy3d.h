@@ -15,8 +15,10 @@ void Easy3D_DrawRenderObj(NNSG3dRenderObj *renderObj, const VecFx32 *pos, const 
 void Easy3D_DrawRenderObjSimple(NNSG3dRenderObj *renderObj, const VecFx32 *pos, const MtxFx33 *rot, const VecFx32 *scale);
 void Easy3D_Init(const u8 heapID);
 void Easy3D_InitWithTexSize(const u8 heapID, enum TextureVramSize texVramSize);
+void Easy3D_InitWithTexAndPlttSize(const u8 heapID, enum TextureVramSize texVramSize, enum PaletteVramSize plttVramSize);
 void Easy3D_Shutdown(void);
 BOOL Easy3D_BindTextureToResource(void *resource, NNSG3dResTex *texture);
 BOOL Easy3D_UploadTextureToVRAM(NNSG3dResTex *texture);
+void Easy3D_RegisterTexPackNames(const NNSG3dResTex *texture);
 
 #endif // POKEPLATINUM_EASY3D_H

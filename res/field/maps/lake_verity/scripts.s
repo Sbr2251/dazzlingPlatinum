@@ -440,7 +440,6 @@ LakeVerity_Arc1OnFrameRoofLanding:
     WaitMovement
     Message LakeVerity_Text_Arc1CyrusThereWasNeverACastle
     // He has stopped at the south parapet, in front of the inscription stone (LakeVerity_TerraceInscription)
-    Message LakeVerity_Text_Arc1CyrusTheyBuiltItAThrone
     Message LakeVerity_Text_Arc1CyrusTheFall
     Message LakeVerity_Text_Arc1CyrusWasIWrong
     WaitButton
@@ -451,8 +450,6 @@ LakeVerity_Arc1OnFrameRoofLanding:
     SetFlag FLAG_HIDE_LAKE_VERITY_LOW_WATER_RIVAL
     SetVar VAR_ARC1_PROGRESS, 2
     Warp MAP_HEADER_TWINLEAF_TOWN_PLAYER_HOUSE_2F, 4, 6, DIR_NORTH
-    FadeScreenIn
-    WaitFadeScreen
     ReleaseAll
     End
 
@@ -1347,12 +1344,13 @@ LakeVerity_Movement_Arc1CyrusApproach:
     WalkOnSpotNormalWest
     EndMovement
 
-// (27,31) -> (29,31) -> (29,28), the portal's west edge
+// (27,31) -> (27,30) -> (32,30) -> (32,29), front-center mouth of the portal (past Rowan at 31,31 & Ruth at 33,30)
     .balign 4, 0
 LakeVerity_Movement_Arc1RivalRunIntoPortal:
-    WalkOnSpotFastEast
-    WalkFasterEast 2
-    WalkFasterNorth 3
+    WalkOnSpotFastNorth
+    WalkFasterNorth
+    WalkFasterEast 5
+    WalkFasterNorth
     EndMovement
 
     .balign 4, 0
@@ -1360,13 +1358,14 @@ LakeVerity_Movement_Arc1PlayerWatchRivalRunIn:
     Delay16
     WalkOnSpotFastEast
     Delay8
-    WalkOnSpotFastNorth
+    WalkOnSpotFastEast
     EndMovement
 
-// (28,29) -> (29,29) -> (29,28)
+// (28,29) -> (28,30) -> (32,30) -> (32,29), front-center mouth of the portal
     .balign 4, 0
 LakeVerity_Movement_Arc1CyrusWalkIntoPortal:
-    WalkNormalEast
+    WalkNormalSouth
+    WalkNormalEast 4
     WalkNormalNorth
     EndMovement
 

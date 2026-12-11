@@ -23,37 +23,24 @@
     },
     {
       "id": "TwinleafTownPlayerHouse2F_Text_MomBoughtTVAsGift",
-      "en_US": [
-        "We interrupt this program with\n",
-        "{COLOR 1}BREAKING NEWS{COLOR 0}!\r",
-        "A strange portal has opened above\n",
-        "the castle at Lake Verity!\r",
-        "Prof. Rowan and his assistant,\n",
-        "{STRVAR_1 3, 0, 0}, are on site investigating.\r",
-        "Residents are urged to stay away\n",
-        "from the lake until further notice."
-      ]
-    },
-    {
-      "id": "TwinleafTownPlayerHouse2F_Text_XButtonOpensMenu",
       "en_US": "Mom bought this TV as a gift."
     },
     {
-      "id": "TwinleafTownPlayerHouse2F_Text_ItsAWii",
+      "id": "TwinleafTownPlayerHouse2F_Text_XButtonOpensMenu",
       "en_US": [
         "The X Button\n",
         "opens the menu!"
       ]
     },
     {
-      "id": "TwinleafTownPlayerHouse2F_Text_PCPokemonBasics",
+      "id": "TwinleafTownPlayerHouse2F_Text_ItsAWii",
       "en_US": [
         "It's a Wii!\n",
         "It's controlled by a Wii Remote!"
       ]
     },
     {
-      "id": "TwinleafTownPlayerHouse2F_Text_ThereYouAre",
+      "id": "TwinleafTownPlayerHouse2F_Text_PCPokemonBasics",
       "en_US": [
         "{STRVAR_1 3, 0, 0} checked the PC.\r",
         "Pokémon Basics...\r",
@@ -64,11 +51,11 @@
       ]
     },
     {
-      "id": "TwinleafTownPlayerHouse2F_Text_ProfRowanWouldGivePokemon",
+      "id": "TwinleafTownPlayerHouse2F_Text_ThereYouAre",
       "en_US": "{STRVAR_1 3, 0, 0}: There you are!\r"
     },
     {
-      "id": "TwinleafTownPlayerHouse2F_Text_IsThisANewPC",
+      "id": "TwinleafTownPlayerHouse2F_Text_ProfRowanWouldGivePokemon",
       "en_US": [
         "Hey, {STRVAR_1 3, 1, 0}! Man, that Team\n",
         "Eclipse really is something.\r",
@@ -82,17 +69,27 @@
       ]
     },
     {
-      "id": "TwinleafTownPlayerHouse2F_Text_WhereWasI",
+      "id": "TwinleafTownPlayerHouse2F_Text_IsThisANewPC",
       "en_US": [
         "Oh, hey!\n",
         "Is this a new PC?!\r"
       ]
     },
     {
-      "id": "TwinleafTownPlayerHouse2F_Text_SeeProfRowanAndGetPokemon",
+      "id": "TwinleafTownPlayerHouse2F_Text_WhereWasI",
       "en_US": [
         "{STRVAR_1 3, 0, 0}: Uh...\n",
         "Where was I?\r"
+      ]
+    },
+    {
+      "id": "TwinleafTownPlayerHouse2F_Text_SeeProfRowanAndGetPokemon",
+      "en_US": [
+        "Oh, right, right! We're going to go\n",
+        "help Prof. Rowan at Lake Verity!\r",
+        "I'll be waiting outside.\r",
+        "OK, {STRVAR_1 3, 1, 0}? If you're late, I'm\n",
+        "fining you $10 million!\r"
       ]
     },
     {

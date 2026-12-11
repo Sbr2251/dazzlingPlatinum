@@ -114,7 +114,7 @@ BOOL TownMap_Init(ApplicationManager *appMan, int *unused)
 
 #ifdef SDK_PORT
     if (SIM_Wide_IsWideLayout() &&
-        (mode == TOWN_MAP_MODE_FLY || mode == TOWN_MAP_MODE_WALL_MAP)) {
+        (mode == TOWN_MAP_MODE_FLY || mode == TOWN_MAP_MODE_WALL_MAP || mode == TOWN_MAP_MODE_ITEM)) {
         wideSingle = TRUE;
         SIM_Wide_PushScene(SIM_WIDE_SCENE_MENU_SINGLE);
         SIM_Wide_SetWide2DWidth(TOWN_MAP_WIDE_WIDTH);
@@ -125,7 +125,7 @@ BOOL TownMap_Init(ApplicationManager *appMan, int *unused)
     }
 #endif
 
-    Heap_Create(HEAP_ID_APPLICATION, HEAP_ID_TOWN_MAP, wideSingle ? (HEAP_SIZE_TOWN_MAP + 0x4000) : HEAP_SIZE_TOWN_MAP);
+    Heap_Create(HEAP_ID_APPLICATION, HEAP_ID_TOWN_MAP, wideSingle ? (HEAP_SIZE_TOWN_MAP + 0x10000) : HEAP_SIZE_TOWN_MAP);
 
     appData = ApplicationManager_NewData(appMan, sizeof(TownMapAppData), HEAP_ID_TOWN_MAP);
     memset(appData, 0, sizeof(TownMapAppData));
@@ -439,17 +439,24 @@ static void InitBGLayers(TownMapAppData *appData, BgConfig *bgConfig)
     };
 
     if (appData->wideSingleScreen) {
+        bgTemplates[BG_LAYER_MAIN_0].bufferSize = 0x1000;
+        bgTemplates[BG_LAYER_MAIN_0].screenSize = BG_SCREEN_SIZE_512x256;
+        bgTemplates[BG_LAYER_MAIN_0].screenBase = GX_BG_SCRBASE_0xf000;
+        if (appData->mode == TOWN_MAP_MODE_ITEM) {
+            bgTemplates[BG_LAYER_MAIN_0].charBase = GX_BG_CHARBASE_0x08000;
+        }
+
         bgTemplates[BG_LAYER_MAIN_1].bufferSize = 0x1000;
         bgTemplates[BG_LAYER_MAIN_1].screenSize = BG_SCREEN_SIZE_512x256;
-        bgTemplates[BG_LAYER_MAIN_1].screenBase = GX_BG_SCRBASE_0xe800;
+        bgTemplates[BG_LAYER_MAIN_1].screenBase = GX_BG_SCRBASE_0xe000;
 
         bgTemplates[BG_LAYER_MAIN_2].bufferSize = 0x1000;
         bgTemplates[BG_LAYER_MAIN_2].screenSize = BG_SCREEN_SIZE_512x256;
-        bgTemplates[BG_LAYER_MAIN_2].screenBase = GX_BG_SCRBASE_0xd800;
+        bgTemplates[BG_LAYER_MAIN_2].screenBase = GX_BG_SCRBASE_0xd000;
 
         bgTemplates[BG_LAYER_MAIN_3].bufferSize = 0x1000;
         bgTemplates[BG_LAYER_MAIN_3].screenSize = BG_SCREEN_SIZE_512x256;
-        bgTemplates[BG_LAYER_MAIN_3].screenBase = GX_BG_SCRBASE_0xc800;
+        bgTemplates[BG_LAYER_MAIN_3].screenBase = GX_BG_SCRBASE_0xc000;
     }
 
     int layer = BG_LAYER_MAIN_0;

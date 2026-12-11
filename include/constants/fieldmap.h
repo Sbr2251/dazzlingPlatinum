@@ -651,6 +651,9 @@ enum MapHeaderID {
     MAP_HEADER_DW_ROUTE_213,
     MAP_HEADER_DW_LOST_TOWER,
     MAP_HEADER_SOLACEON_SANCTUARY,
+    MAP_HEADER_VERITY_BLUFFS,
+    MAP_HEADER_CANALAVE_NORTH_GATE_TO_VERITY_BLUFFS,
+    MAP_HEADER_VERITY_BLUFFS_EAST_GATE_TO_FLOAROMA,
 
     // Add any new headers here, before the following entries
     MAP_HEADER_INVALID,
@@ -1342,6 +1345,11 @@ enum MapFileID {
     MAP_679,
     MAP_680,
     MAP_681,
+    MAP_682,
+    MAP_683,
+    MAP_684,
+    MAP_685,
+    MAP_686,
 
     MAP_NONE = 0xFFFF,
 };

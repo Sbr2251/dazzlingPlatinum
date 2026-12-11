@@ -110,5 +110,6 @@ void *FieldSystem_OpenSummaryScreenTeachMove(int unused, FieldSystem *fieldSyste
 void sub_0203E6C0(FieldSystem *fieldSystem, int param1, int param2);
 void FieldSystem_StartLibraryTV(FieldSystem *fieldSystem);
 void FieldSystem_StartDWWarp(FieldSystem *fieldSystem);
+void FieldSystem_StartLakeVerityTvBroadcast(FieldSystem *fieldSystem);
 
 #endif // POKEPLATINUM_UNK_0203D1B8_H

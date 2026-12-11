@@ -1221,9 +1221,8 @@
     .short \destVar
     .endm
 
-    .macro ScrCmd_Unused_0BA arg0
+    .macro StartLakeVerityTvBroadcast
     .short SCRCMD_UNUSED_0BA
-    .short \arg0
     .endm
 
     .macro OpenPokemonNamingScreen slot, destVar

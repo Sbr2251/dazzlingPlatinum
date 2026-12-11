@@ -220,6 +220,16 @@
         ]
       }
     },
+    "verity_bluffs": {
+      "condition": null,
+      "description": {
+        "en_US": [
+          "A windswept coastal trail climbing\n",
+          "from Canalave Harbor past waterfall\n",
+          "bluffs into Floaroma Town."
+        ]
+      }
+    },
     "route_219": {
       "condition": null,
       "description": {
@@ -2037,6 +2047,42 @@
       "landmark": null
     },
     {
+      "x": 1,
+      "z": 20,
+      "signpost_type": "SIGNPOST_TYPE_ARROW",
+      "signpost_narc_member_idx": "route_map_03_NCGR",
+      "hidden_location": null,
+      "area": "verity_bluffs",
+      "landmark": null
+    },
+    {
+      "x": 2,
+      "z": 20,
+      "signpost_type": "SIGNPOST_TYPE_ARROW",
+      "signpost_narc_member_idx": "route_map_03_NCGR",
+      "hidden_location": null,
+      "area": "verity_bluffs",
+      "landmark": null
+    },
+    {
+      "x": 3,
+      "z": 20,
+      "signpost_type": "SIGNPOST_TYPE_ARROW",
+      "signpost_narc_member_idx": "route_map_03_NCGR",
+      "hidden_location": null,
+      "area": "verity_bluffs",
+      "landmark": null
+    },
+    {
+      "x": 4,
+      "z": 20,
+      "signpost_type": "SIGNPOST_TYPE_ARROW",
+      "signpost_narc_member_idx": "route_map_03_NCGR",
+      "hidden_location": null,
+      "area": "verity_bluffs",
+      "landmark": null
+    },
+    {
       "x": 5,
       "z": 27,
       "signpost_type": "SIGNPOST_TYPE_ARROW",
@@ -2521,6 +2567,15 @@
       "hidden_location": null,
       "area": "jubilife_city",
       "landmark": "trainers_school"
+    },
+    {
+      "x": 1,
+      "z": 21,
+      "signpost_type": "SIGNPOST_TYPE_MAP",
+      "signpost_narc_member_idx": "route_map_07_NCGR",
+      "hidden_location": null,
+      "area": "canalave_city",
+      "landmark": null
     },
     {
       "x": 1,

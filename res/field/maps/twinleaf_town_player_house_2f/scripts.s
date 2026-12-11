@@ -29,19 +29,11 @@ TwinleafTownPlayerHouse2F_SetVolumeForTV:
 TwinleafTownPlayerHouse2F_OnFrame_ConcludeSpecialProgram:
     LockAll
     SetVar VAR_PLAYER_HOUSE_SPECIAL_PROGRAM_STATE, 1
-    PlayMusic SEQ_TV_HOUSOU_sseq
-    SetInitialVolumeForSequence SEQ_TV_HOUSOU_sseq, 50
-    WaitTime 30, VAR_RESULT
-    Message TwinleafTownPlayerHouse2F_Text_InterviewerTeamEclipse
-    Message TwinleafTownPlayerHouse2F_Text_ProfRowanTeamEclipse
-    StopMusic
-    PlaySE SEQ_SE_DP_TV_NOISE_sseq
-    WaitSE SEQ_SE_DP_TV_NOISE_sseq
-    BufferCounterpartName 0
-    Message TwinleafTownPlayerHouse2F_Text_BreakingNews
-    WaitABPadPress
-    CloseMessage
+    StartLakeVerityTvBroadcast
+    ReturnToField
     PlayDefaultMusic
+    FadeScreenIn
+    WaitFadeScreen
     ReleaseAll
     End
 

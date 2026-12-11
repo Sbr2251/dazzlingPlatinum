@@ -182,10 +182,10 @@ def tiles():
         for x in range(X0, X1 + 1):
             # Northern lagoon & ocean backdrop
             if z <= 743 and 82 <= x <= 107:
-                put(x, z, "water_block")
+                put(x, z, "water")
             # Southern lagoon & ocean backdrop
             if z >= 764 and 80 <= x <= 107:
-                put(x, z, "water_block")
+                put(x, z, "water")
 
     # Sculpted crescent lagoon around center (94.5, 751.5)
     for z in range(741, 765):
@@ -194,21 +194,21 @@ def tiles():
             dz = (z + 0.5 - 752.0) / 11.2
             dist = math.hypot(dx, dz)
             if dist <= 1.0:
-                put(x, z, "water_block")
+                put(x, z, "water")
 
     # Explicit western inlet around the West Arched Moonbridge (x=83..87, z=744..763)
-    fill((83, 744, 87, 762), "water_block")
+    fill((83, 744, 87, 762), "water")
     # Explicit southern crescent bay separating West Spiral Meadow from East Grove
-    fill((87, 759, 108, 763), "water_block")
+    fill((87, 759, 108, 763), "water")
     # Explicit northern crescent bay
-    fill((83, 741, 106, 744), "water_block")
+    fill((83, 741, 106, 744), "water")
 
     # East Shimmering Lagoon Surf Crossing: x=102..106, z=746..759 (SURFABLE)
     fill(EAST_SURF_CHANNEL, "water")
     # Also allow surfing gently north/south inside the open East Lagoon pocket (x=102..106, z=745..760)
     fill((102, 745, 106, 760), "water")
     # Pier water under/beside East Lantern Overlook Pier (x=107..111)
-    fill((107, 750, 110, 759), "water_block")
+    fill((107, 750, 110, 759), "water")
 
     # 3. West Blossom Approach (x=70..82, z=751..756)
     fill((71, 751, 82, 756), "grass")
@@ -322,11 +322,11 @@ def tiles():
     put(119, 745, "tree")
     put(120, 745, "tree")
     put(120, 746, "tree")
-    # Keep x=107 north of pier as water/cliff so NE Glade never touches Central Island
+    # Keep x=107 north of pier as water so NE Glade never touches Central Island
     for z in range(744, 751):
-        put(107, z, "water_block")
+        put(107, z, "water")
     # Keep water directly below NE Glade overhang (x=108..110, z=750)
-    fill((108, 750, 110, 750), "water_block")
+    fill((108, 750, 110, 750), "water")
     # Blossom floor accents in NE Glade around Clefairy East (110, 748) & Item East (114, 745)
     for fx, fz in [(110, 748), (111, 748), (110, 747), (111, 747),
                    (114, 745), (113, 745), (114, 746), (115, 745)]:
@@ -384,11 +384,15 @@ def tiles():
     # 11. Ensure all 4 outer perimeter borders of the 64x32 block are strictly impassable
     for x in range(X0, X1 + 1):
         for z in (Z0, Z1):
-            if not (grid[(x, z)][0] & BLOCK):
+            if grid[(x, z)][2] in ("water", "water_block"):
+                put(x, z, "water_block")
+            elif not (grid[(x, z)][0] & BLOCK):
                 put(x, z, "tree")
     for z in range(Z0, Z1 + 1):
         for x in (X0, X1):
-            if not (grid[(x, z)][0] & BLOCK):
+            if grid[(x, z)][2] in ("water", "water_block"):
+                put(x, z, "water_block")
+            elif not (grid[(x, z)][0] & BLOCK):
                 put(x, z, "tree")
 
     _CACHE["tiles"] = grid

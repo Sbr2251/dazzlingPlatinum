@@ -528,6 +528,10 @@
     {
       "id": "LocationNames_Text_DWLostTower",
       "en_US": "Distortion World"
+    },
+    {
+      "id": "LocationNames_Text_VerityBluffs",
+      "en_US": "Verity Bluffs"
     }
   ]
 }
