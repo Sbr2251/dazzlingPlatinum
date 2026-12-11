@@ -8,7 +8,7 @@
   "cameraType": "CAMERA_TYPE_DEFAULT",
   "battleBackground": "BACKGROUND_PLAIN",
   "mapType": "MAP_TYPE_OUTDOORS",
-  "preloaded": 0,
+  "preloaded": 2,
   "musicDay": "SEQ_ROAD_A_D_sseq",
   "musicNight": "SEQ_ROAD_A_N_sseq",
   "isBikeAllowed": true,

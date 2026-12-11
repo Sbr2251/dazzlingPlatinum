@@ -124,6 +124,7 @@ class TextureBank:
         tx = next((t for t in src_nsbtx["textures"] if t["name"] == tn), None)
         if tx is None:
             return None
+        pal_objs = {p["name"]: p for p in src_nsbtx["palettes"]}
         pals = {p["name"]: p["colors"] for p in src_nsbtx["palettes"]}
         pn = pal_override or (f"{tn}_pl" if f"{tn}_pl" in pals else nsbtx.guess_palette(tn, pals, pt.TEX_PAL_OVERRIDES))
         if not pn and pals:
@@ -131,9 +132,11 @@ class TextureBank:
         self.textures.append(dict(tx))
         self._used_t.add(tn)
         self.tex_dims[tn] = (tx["w"], tx["h"])
-        if pn and pn in pals:
+        if pn and pn in pal_objs:
             if pn not in self._used_p:
-                self.palettes.append({"name": pn, "colors": list(pals[pn])})
+                p_copy = dict(pal_objs[pn])
+                p_copy["colors"] = list(p_copy["colors"])
+                self.palettes.append(p_copy)
                 self._used_p.add(pn)
             self.tex_pal[tn] = pn
         return tn
@@ -287,34 +290,113 @@ class Gen5ChunkBuilder:
 
     def stamp_gen5_tree(self, lx: float, y: float, lz: float, style: str = "pine"):
         """Stamp an authentic 4-plane Black 2 Gen 5 tree with built-in cast ground shadow!
-        Matches B2 #290 ki03 / 54ki02 exact proportions (2x2 footprint, 3.7 tiles tall)."""
+        Always uses centered symmetric ki03 trunk/canopy sheets (never asymmetric edge-sheets
+        54ki02ax/ay whose trunks sit off-center) with Gen 5 seasonal vertex colors."""
+        t_side, t_mid, t_top, t_sh = "g5_ki03ax", "g5_ki03bx", "g5_ki03dx", "g5_ki02c"
         if style == "autumn_red":
-            t_side, t_mid, t_top, t_sh = "g5_54ki02ay", "g5_54ki02by", "g5_54ki02dy", "g5_ki02c"
+            c_top, c_mid, c_bot = (255, 178, 138), (242, 165, 130), (218, 168, 145)
         elif style == "autumn_gold":
-            t_side, t_mid, t_top, t_sh = "g5_54ki02ax", "g5_54ki02bx", "g5_54ki02dx", "g5_ki02c"
+            c_top, c_mid, c_bot = (255, 224, 138), (245, 212, 135), (222, 200, 152)
         else:
-            t_side, t_mid, t_top, t_sh = "g5_ki03ax", "g5_ki03bx", "g5_ki03dx", "g5_ki02c"
+            c_top, c_mid, c_bot = (255, 255, 255), (248, 252, 245), (225, 228, 225)
 
         # 1. Ground shadow decal (grounds the tree richly into the grass!)
         self.quad(t_sh,
                   (lx - 1.05, y + 0.04, lz - 0.95), (lx - 1.05, y + 0.04, lz + 1.05),
                   (lx + 1.05, y + 0.04, lz + 1.05), (lx + 1.05, y + 0.04, lz - 0.95),
-                  colors=[(215, 220, 225)] * 4)
+                  colors=[(215, 220, 225)] * 4, lights=0)
         # 2. Tilted front canopy/trunk sheet (authentic Gen 5 -50° billboard angle!)
         self.quad(t_side,
                   (lx - 1.05, y + 3.65, lz - 0.35), (lx - 1.05, y + 0.15, lz + 0.45),
                   (lx + 1.05, y + 0.15, lz + 0.45), (lx + 1.05, y + 3.65, lz - 0.35),
-                  colors=[(255, 255, 255), (225, 228, 225), (225, 228, 225), (255, 255, 255)])
+                  colors=[c_top, c_bot, c_bot, c_top], lights=0)
         # 3. Mid overlapping horizontal canopy layer
         self.quad(t_mid,
                   (lx - 1.05, y + 1.65, lz - 1.05), (lx - 1.05, y + 1.65, lz + 0.95),
                   (lx + 1.05, y + 1.65, lz + 0.95), (lx + 1.05, y + 1.65, lz - 1.05),
-                  colors=[(248, 252, 245)] * 4)
+                  colors=[c_mid] * 4, lights=0)
         # 4. Upper lush sunlit crown layer
         self.quad(t_top,
                   (lx - 1.02, y + 3.05, lz - 1.02), (lx - 1.02, y + 3.05, lz + 0.98),
                   (lx + 1.02, y + 3.05, lz + 0.98), (lx + 1.02, y + 3.05, lz - 1.02),
-                  colors=[(255, 255, 255)] * 4)
+                  colors=[c_top] * 4, lights=0)
+
+    def stamp_boulder(self, lx: float, y: float, lz: float, rx: float = 0.85, ry: float = 0.90, rz: float = 0.78, water_foam: bool = True):
+        """Smooth 12-sided wet slate-grey river boulder (`sp_wall_a` planar-mapped — ZERO radial zebra striping!) + soft circular foam ring."""
+        n = 12
+        y_mid = y + ry * 0.58
+        y_top = y + ry
+        r_top = 0.58
+        c_bot = (122, 138, 155)   # dark wet waterline slate
+        c_mid = (165, 180, 196)   # smooth cool wet river rock
+        c_top = (210, 222, 232)   # sunlit grey stone dome
+        # Sample organic interior rock texels (u in 0.05..0.38, rotated per boulder -> ZERO centered vertical seam!)
+        ang_uv = lx * 0.9 + lz * 0.4
+        ca_u, sa_u = math.cos(ang_uv), math.sin(ang_uv)
+        def puv(px, pz):
+            dx_u, dz_u = (px - lx) * 0.16, (pz - lz) * 0.16
+            return (0.22 + dx_u * ca_u - dz_u * sa_u, 0.25 + dx_u * sa_u + dz_u * ca_u)
+        for i in range(n):
+            a0 = 2.0 * math.pi * i / n
+            a1 = 2.0 * math.pi * (i + 1) / n
+            s0 = 1.0 + 0.06 * math.sin(a0 * 3.0 + lx)
+            s1 = 1.0 + 0.06 * math.sin(a1 * 3.0 + lx)
+            bx0, bz0 = lx + rx * s0 * math.cos(a0), lz + rz * s0 * math.sin(a0)
+            bx1, bz1 = lx + rx * s1 * math.cos(a1), lz + rz * s1 * math.sin(a1)
+            tx0, tz0 = lx + rx * r_top * s0 * math.cos(a0), lz + rz * r_top * s0 * math.sin(a0)
+            tx1, tz1 = lx + rx * r_top * s1 * math.cos(a1), lz + rz * r_top * s1 * math.sin(a1)
+            self.quad("sp_wall_a",
+                      (tx1, y_mid, tz1), (bx1, y - 0.15, bz1), (bx0, y - 0.15, bz0), (tx0, y_mid, tz0),
+                      [puv(tx1, tz1), puv(bx1, bz1), puv(bx0, bz0), puv(tx0, tz0)],
+                      colors=[c_mid, c_bot, c_bot, c_mid], lights=0)
+            self.quad("sp_wall_a",
+                      (lx, y_top, lz), (tx1, y_mid, tz1), (tx0, y_mid, tz0), (lx, y_top, lz),
+                      [(0.5, 0.5), puv(tx1, tz1), puv(tx0, tz0), (0.5, 0.5)],
+                      colors=[c_top, c_mid, c_mid, c_top], lights=0)
+            if water_foam:
+                fx0, fz0 = lx + rx * 1.30 * s0 * math.cos(a0), lz + rz * 1.30 * s0 * math.sin(a0)
+                fx1, fz1 = lx + rx * 1.30 * s1 * math.cos(a1), lz + rz * 1.30 * s1 * math.sin(a1)
+                self.quad("g5_taki_shibu",
+                          (bx1, y + 0.07, bz1), (fx1, y + 0.07, fz1), (fx0, y + 0.07, fz0), (bx0, y + 0.07, bz0),
+                          [(0, 0), (0, 0.65), (0.35, 0.65), (0.35, 0)], alpha=16, normal=(0, 1, 0))
+
+    def stamp_stone_box(self, tex: str, x0: float, y0: float, z0: float, x1: float, y1: float, z1: float, u_rep: float = 1.0, v_rep: float = 1.0, col=(255, 255, 255)):
+        """Watertight outward-wound carved stone block for bridge abutments, rails, balusters, and fascia."""
+        self.quad(tex, (x0, y1, z0), (x0, y1, z1), (x1, y1, z1), (x1, y1, z0),
+                  [(0, 0), (0, v_rep), (u_rep, v_rep), (u_rep, 0)], colors=[col] * 4, lights=0)
+        c_side = (int(col[0] * 0.86), int(col[1] * 0.86), int(col[2] * 0.88))
+        self.quad(tex, (x0, y1, z1), (x0, y0, z1), (x1, y0, z1), (x1, y1, z1),
+                  [(0, 0), (0, v_rep), (u_rep, v_rep), (u_rep, 0)], colors=[c_side] * 4, lights=0)
+        self.quad(tex, (x1, y1, z0), (x1, y0, z0), (x0, y0, z0), (x0, y1, z0),
+                  [(0, 0), (0, v_rep), (u_rep, v_rep), (u_rep, 0)], colors=[c_side] * 4, lights=0)
+        self.quad(tex, (x0, y1, z0), (x0, y0, z0), (x0, y0, z1), (x0, y1, z1),
+                  [(0, 0), (0, v_rep), (u_rep, v_rep), (u_rep, 0)], colors=[c_side] * 4, lights=0)
+        self.quad(tex, (x1, y1, z1), (x1, y0, z1), (x1, y0, z0), (x1, y1, z0),
+                  [(0, 0), (0, v_rep), (u_rep, v_rep), (u_rep, 0)], colors=[c_side] * 4, lights=0)
+
+    def stamp_gorge_stone_bridge(self, x0: float, x1: float, z0: float, z1: float, y: float):
+        """Single continuous watertight carved limestone gorge bridge using seamless Black 2 masonry (`sp_yuka_c` & `sp_wall_a`)!
+        Wall-to-wall span, continuous solid north/south carved stone balustrades, EXACTLY 4 grounded corner abutment pillars
+        (ZERO center stubs, ZERO gaps, ZERO overhanging rail bars, ZERO corner shards, ZERO warped deck stripes!)."""
+        span = x1 - x0
+        # 1. Single continuous carved limestone paving deck (flush with both bank dirt paths at y=5.02)
+        self.quad("sp_yuka_c", (x0, y, z0), (x0, y, z1), (x1, y, z1), (x1, y, z0),
+                  [(0, 0), (0, 2.0), (span * 0.5, 2.0), (span * 0.5, 0)],
+                  colors=[(242, 238, 230)] * 4, lights=0)
+        # 2. Solid continuous dressed stone side fascia beams descending cleanly below deck (y-0.55..y)
+        self.stamp_stone_box("sp_wall_a", x0, y - 0.55, z0 - 0.14, x1, y, z0 + 0.24, u_rep=span * 0.45, v_rep=0.5, col=(218, 224, 230))
+        self.stamp_stone_box("sp_wall_a", x0, y - 0.55, z1 - 0.24, x1, y, z1 + 0.14, u_rep=span * 0.45, v_rep=0.5, col=(218, 224, 230))
+        # 3. Continuous solid carved stone balustrades along north & south edges (ZERO gaps or broken bars!)
+        for zr in (z0 + 0.05, z1 - 0.05):
+            # Continuous solid carved stone parapet wall (y..y+0.78)
+            self.stamp_stone_box("sp_wall_a", x0 + 0.2, y, zr - 0.16, x1 - 0.2, y + 0.78, zr + 0.16, u_rep=span * 0.5, v_rep=0.55, col=(226, 230, 236))
+            # Continuous warm limestone top coping rail (y+0.78..y+0.98)
+            self.stamp_stone_box("sp_yuka_c", x0 + 0.15, y + 0.78, zr - 0.22, x1 - 0.15, y + 0.98, zr + 0.22, u_rep=span * 0.5, v_rep=0.25, col=(248, 245, 238))
+            # EXACTLY 4 Grounded Bank Corner Abutment Pillars (west & east ends ONLY — ZERO center stubs!)
+            for px in (x0 + 0.22, x1 - 0.22):
+                pw = 0.36
+                self.stamp_stone_box("sp_wall_a", px - pw, y - 0.55, zr - pw, px + pw, y + 1.12, zr + pw, u_rep=0.5, v_rep=0.9, col=(220, 226, 234))
+                self.stamp_stone_box("sp_yuka_c", px - pw - 0.06, y + 1.12, zr - pw - 0.06, px + pw + 0.06, y + 1.26, zr + pw + 0.06, u_rep=0.5, v_rep=0.25, col=(250, 248, 242))
 
     def stamp_tall_grass(self, lx: int, y: float, lz: int):
         """Authentic 3-tier parallax Black 2 tall grass (kusa_ec3 / kusa_ec2 / kusa_ec1)."""
@@ -493,10 +575,14 @@ def main() -> None:
 
     # --- Carve & Register Real Intact Hero Prefabs (100% Original Geometry & Original Textures!) ---
     # 1. East Iridia Stone Balustrade Bridge from IR #799 (centered X=12.5, Y=15.0 -> 0.0, Z=18.2 -> 0.0)
-    BRIDGE_MATS = {"out9_hashi1", "out9_hashi1_3", "out9_hashi1_4", "out9_hashi2", "out09_hasi", "hashi02a"}
+    # Exclude center under-arch pier `out9_hashi1_3` (which clipped through mid-bridge!) and trim cleanly at
+    # bank abutments (2.5 <= X <= 22.5 -> 20 tiles * 0.82 = 16.4 tiles covering the 14-tile gorge wall-to-wall
+    # into BOTH dirt paths with balustrades ending cleanly at bank pillars, ZERO dangling rails over grass/flowers!).
+    BRIDGE_MATS = {"out9_hashi1", "out9_hashi1_4", "out9_hashi2", "out09_hasi", "hashi02a"}
     bridge_prefab = carve_prefab(
         ir_maps[799],
         mat_filter=lambda m, t: m in BRIDGE_MATS or t in BRIDGE_MATS,
+        bbox_filter=lambda pts: all(2.5 <= p[0] <= 22.5 for p in pts),
         origin=(12.5, 15.0, 18.25),
         scale=1.0,
     )
@@ -561,13 +647,31 @@ def main() -> None:
         scale=1.0,
     )
 
-    # --- Add Sinnoh border textures + Canalave pier (006) + Floaroma grass & flowers (008, exact palette match!) ---
+    # --- Add Sinnoh border textures + Canalave pier & crisp waterfall (006) + Floaroma grass & flowers (008, exact palette match!) ---
     src06 = nsbtx.parse((ROOT / "res/field/mapmodels/texture_sets/map_texture_set_006.nsbtx").read_bytes())
-    for tn in ("sea", "tree01", "conttree_b", "conttree_t", "r202_timber", "r202_cobble"):
+    for tn in ("sea", "taki", "tree01", "conttree_b", "conttree_t", "r202_timber", "r202_cobble"):
         bank.add_from_nsbtx(src06, tn)
     src08 = nsbtx.parse((ROOT / "res/field/mapmodels/texture_sets/map_texture_set_008.nsbtx").read_bytes())
-    for tn in ("ngrass", "t3_fl_g", "t3_fl_y.1", "t3_fl_b.1", "t3_fl_p.1", "t3_fl_r.1"):
-        bank.add_from_nsbtx(src08, tn)
+    # Copy EVERY Floaroma Town (MAP_032) texture & exact palette (with pltt4/flag preserved!) from set 008
+    # so walking seamlessly from Verity Bluffs into Floaroma Town renders Floaroma 100% identically to vanilla!
+    flo_tex_pairs = [
+        ("ngrass", "grass"), ("fenter", "fenter"), ("hage", "hage"), ("imped", "imped"),
+        ("nsand", "sandset"), ("nsandp", "nsandp"), ("plant2", "plant2"), ("t03_gate", "t03_gate_pl"),
+        ("tshadow", "tshadow"), ("tree01", "tree01"), ("conttree_b", "conttree"), ("conttree_t", "conttree"),
+        ("t3_fl_g", "t3_fl_g_pl"),
+        ("t3_fl_y.1", "t3_fl_y.1_pl"),
+        ("t3_fl_b.1", "t3_fl_b.1_pl"),
+        ("t3_fl_p.1", "t3_fl_p.1_pl"),
+        ("t3_fl_r.1", "t3_fl_r.1_pl"),
+    ]
+    src08_names = {t["name"] for t in src08["textures"]}
+    for tn, pn in flo_tex_pairs:
+        if tn in src08_names:
+            bank.add_from_nsbtx(src08, tn, pal_override=pn)
+    # Seamless Black 2 carved limestone paving & wet slate-grey stone masonry from set 084 for gorge bridge & boulders!
+    src84 = nsbtx.parse((ROOT / "res/field/mapmodels/texture_sets/map_texture_set_084.nsbtx").read_bytes())
+    for tn in ("sp_yuka_c", "sp_wall_a"):
+        bank.add_from_nsbtx(src84, tn)
 
     # =========================================================================
     # DESIGN ORIGINAL 128x32 UNIFIED VERITY BLUFFS WORLD GRID (x=0..127 -> world 32..159, z=0..31 -> world 640..671)
@@ -596,8 +700,11 @@ def main() -> None:
     # Clean SW cliff corner at (5, 21) (no stray lower ledge wedge!).
     rect(5, 5, 32, 21, e=5.0, s="grass", sol=False)
     # Sunlit South Gatehouse Headland 5 tiles wide (x=12..17 -> 12.0..17.0) cleanly tucked inside
-    # prop_model_039's 5.24-tile width (cx=14.50 -> X=[11.88..17.12]): ZERO grass notch on EITHER side!
-    rect(12, 21, 17, 30, e=5.0, s="grass", sol=True)
+    # prop_model_039's 5.24-tile width (cx=14.50 -> X=[11.88..17.12]) and extending cleanly to z=32 (wz=672)
+    # plus matching south-east cliff connection (x=17..32, z=27..32) so MAP_682 joins MAP_681's coastal cliff headland
+    # at wz=672 with ZERO water trench between the two maps!
+    rect(12, 21, 17, 32, e=5.0, s="grass", sol=True)
+    rect(17, 27, 32, 32, e=5.0, s="grass", sol=True)
     rect(13, 18, 17, 23, e=5.0, s="road", sol=False)   # sandy trail leading straight out of the Gatehouse north archway!
     # North evergreen framing ridge (z=0..5, elev=5.0, blocked by dense pine canopy wall)
     rect(5, 0, 32, 5, e=5.0, s="grass", sol=True)
@@ -619,8 +726,8 @@ def main() -> None:
     rect(55, 0, 64, 22, e=5.0, s="grass", sol=False)
     rect(32, 0, 41, 5, e=5.0, s="grass", sol=True)
     rect(55, 0, 64, 5, e=5.0, s="grass", sol=True)
-    # High terraced north waterfall ridge behind the gorge (x=41..55, z=0..7, elev=8.0!)
-    rect(41, 0, 55, 7, e=8.0, s="grass", sol=True)
+    # High terraced north waterfall ridge behind the gorge (x=41..55, z=0..7, elev=6.8 — crest visible right in frame!)
+    rect(41, 0, 55, 7, e=6.8, s="grass", sol=True)
     # Deep turquoise coastal canyon river (x=41..55, z=7..32, elev=0.5 matching ocean world_Y=0.50 seamlessly!)
     rect(41, 7, 55, 32, e=0.5, s="river", sol=True)
     # Approach trails meeting East Iridia Stone Bridge (z=15..19, elev=5.0!)
@@ -699,12 +806,13 @@ def main() -> None:
             x += step
 
     # Continuous interlocking north forest canopy wall across ALL 4 chunks!
-    add_tree_row(5, 39, 2.5, "pine", 2.2)
-    add_tree_row(6, 38, 4.3, "pine", 2.4)
-    add_tree_row(42, 54, 2.2, "pine", 2.2)   # behind twin waterfalls on y=8.0 ridge!
-    add_tree_row(43, 53, 4.2, "autumn_gold", 2.5)
-    add_tree_row(56, 63, 2.5, "pine", 2.2)
-    add_tree_row(57, 63, 4.3, "pine", 2.4)
+    # Keep Zone 2 trees strictly >= 3.5 tiles clear of the x=41 & x=55 sheer waterfall cliff walls -> ZERO half-sliced trees!
+    add_tree_row(5, 37.5, 2.5, "pine", 2.2)
+    add_tree_row(6, 36.0, 4.3, "pine", 2.4)
+    add_tree_row(43, 53, 2.2, "pine", 2.2)
+    add_tree_row(44, 52, 4.2, "autumn_gold", 2.5)
+    add_tree_row(58.5, 63, 2.5, "pine", 2.2)
+    add_tree_row(60.0, 63, 4.3, "pine", 2.4)
     # Zone 3 warm autumn/pine blended north wall (leaving cottage clearing x=75..84 open!)
     add_tree_row(65, 74, 2.5, "autumn_red", 2.2)
     add_tree_row(66, 73, 4.5, "autumn_gold", 2.4)
@@ -715,14 +823,14 @@ def main() -> None:
     add_tree_row(97, 126, 2.2, "pine", 2.2)
     add_tree_row(98, 126, 4.0, "pine", 2.5)
 
-    # Framing accent groves & south bluff clusters (strictly off the main road!)
+    # Framing accent groves & south bluff clusters (strictly off the main road AND >= 3.5 tiles from waterfall cliffs!)
     accent_trees = [
         # Zone 1
         (6.0, 7.0, "pine"), (6.0, 10.5, "pine"), (23.0, 7.2, "pine"), (29.5, 7.5, "pine"),
         (30.5, 11.0, "pine"), (16.0, 19.5, "pine"), (21.0, 21.0, "pine"),
-        # Zone 2
-        (33.5, 7.0, "pine"), (39.5, 7.0, "autumn_gold"), (33.5, 20.5, "pine"),
-        (56.5, 7.0, "autumn_gold"), (62.5, 7.0, "pine"), (62.5, 20.5, "pine"),
+        # Zone 2 (mirrored strictly symmetrically across gorge centerline x=48.0 -> ZERO asymmetry!)
+        (33.5, 6.5, "pine"), (36.5, 6.5, "autumn_gold"), (33.5, 20.5, "pine"),
+        (59.5, 6.5, "autumn_gold"), (62.5, 6.5, "pine"), (62.5, 20.5, "pine"),
         # Zone 3 (lush autumn grove framing the Healer Cottage!)
         (65.5, 8.0, "autumn_red"), (71.5, 7.5, "autumn_gold"), (73.5, 10.5, "autumn_red"),
         (84.5, 7.5, "autumn_gold"), (92.5, 7.0, "autumn_red"),
@@ -816,31 +924,39 @@ def main() -> None:
                     x_hi = (lx + 1.45) if (st in ("river", "sea") and gx + 1 < W and elev[lz][gx + 1] > e + 0.5) else ((lx + 1.05) if (mid == 685 and lx == 31) else (lx + 1.0))
                     z_lo = (lz - 0.45) if (st in ("river", "sea") and lz > 0 and elev[lz - 1][gx] > e + 0.5) else float(lz)
                     z_hi = (lz + 1.05) if (mid == 682 and lz == 31) else (lz + 1.0)
-                    uv_rep = 1.0 if st in ("road", "leaf") else 0.5
-                    cb.quad(gtex, (x_lo, e, z_lo), (x_lo, e, z_hi), (x_hi, e, z_hi), (x_hi, e, z_lo),
-                            [(0, 0), (0, uv_rep), (uv_rep, uv_rep), (uv_rep, 0)], colors=[ao] * 4)
+                    if st in ("river", "sea"):
+                        # Continuous world-space UVs across adjacent water tiles -> ZERO repeating tile-grid checkerboard!
+                        u0, u1 = x_lo * 0.5, x_hi * 0.5
+                        v0, v1 = z_lo * 0.5, z_hi * 0.5
+                        cb.quad(gtex, (x_lo, e, z_lo), (x_lo, e, z_hi), (x_hi, e, z_hi), (x_hi, e, z_lo),
+                                [(u0, v0), (u0, v1), (u1, v1), (u1, v0)], colors=[ao] * 4)
+                    else:
+                        uv_rep = 1.0 if st in ("road", "leaf") else 0.5
+                        cb.quad(gtex, (x_lo, e, z_lo), (x_lo, e, z_hi), (x_hi, e, z_hi), (x_hi, e, z_lo),
+                                [(0, 0), (0, uv_rep), (uv_rep, uv_rep), (uv_rep, 0)], colors=[ao] * 4)
 
-                # Soft white river riffles & shoreline foam on canyon river & brook!
+                # Subtle organic river riffles (strictly clear of emergent boulders -> ZERO boxy ripple overlap!)
                 if st == "river":
-                    if (lx + lz) % 4 == 0:
-                        cb.quad("g5_kawa_nose", (lx, e + 0.08, lz), (lx, e + 0.08, lz + 1.0),
-                                (lx + 1.0, e + 0.08, lz + 1.0), (lx + 1.0, e + 0.08, lz),
-                                [(0, 0), (0, 1), (1, 1), (1, 0)], alpha=22)
+                    near_boulder = (mid == 683 and lz >= 19 and any(math.hypot(lx + 0.5 - bx, lz + 0.5 - bz) < 2.2 for bx, bz in ((11.8, 20.0), (16.0, 20.0), (20.2, 20.0))))
+                    if ((lx * 7 + lz * 13) % 11) == 0 and not near_boulder:
+                        cb.quad("g5_kawa_nose", (lx + 0.1, e + 0.06, lz + 0.1), (lx + 0.1, e + 0.06, lz + 0.9),
+                                (lx + 0.9, e + 0.06, lz + 0.9), (lx + 0.9, e + 0.06, lz + 0.1),
+                                [(0, 0), (0, 1), (1, 1), (1, 0)], alpha=18)
 
-                # Soft ocean foam surf where sea meets land!
+                # Consistent subtle shoreline surf fringe hugging south land-facing sea edges (west coast & SW corner handled by welded cliff surf!)
                 if st == "sea":
-                    if any(0 <= gx + dx < W and 0 <= lz + dz < H and elev[lz + dz][gx + dx] >= 1.0 for dx, dz in ((0, -1), (0, 1), (-1, 0), (1, 0))):
-                        cb.quad("g5_sea_zanami", (lx, e + 0.06, lz), (lx, e + 0.06, lz + 1.0),
-                                (lx + 1.0, e + 0.06, lz + 1.0), (lx + 1.0, e + 0.06, lz),
-                                [(0, 0), (0, 1), (1, 1), (1, 0)], alpha=26)
+                    land_n = (lz > 0 and elev[lz - 1][gx] >= 1.0)
+                    if land_n and not (mid == 682 and lx < 5):
+                        cb.quad("g5_sea_zanami", (lx, e + 0.05, lz), (lx, e + 0.05, lz + 0.45),
+                                (lx + 1.0, e + 0.05, lz + 0.45), (lx + 1.0, e + 0.05, lz),
+                                [(0, 0), (0, 0.75), (0.8, 0.75), (0.8, 0)], alpha=22)
 
-                # Authentic Black 2 feathered grass-edge road transitions (g5_michi01a has feathered grass along v=0!)
-                # Applied ONLY where road touches grass on N/S/W/E edges — ZERO checkerboard!
+                # Authentic Black 2 feathered grass-edge road transitions (covers both grass & flo_grass!)
                 if st == "road" and not is_ramp:
-                    nb_n = (lz > 0 and surf[lz - 1][gx] == "grass" and abs(elev[lz - 1][gx] - e) < 0.2)
-                    nb_s = (lz + 1 < H and surf[lz + 1][gx] == "grass" and abs(elev[lz + 1][gx] - e) < 0.2)
-                    nb_w = (gx > 0 and surf[lz][gx - 1] == "grass" and abs(elev[lz][gx - 1] - e) < 0.2)
-                    nb_e = (gx + 1 < W and surf[lz][gx + 1] == "grass" and abs(elev[lz][gx + 1] - e) < 0.2)
+                    nb_n = (lz > 0 and surf[lz - 1][gx] in ("grass", "flo_grass") and abs(elev[lz - 1][gx] - e) < 0.2)
+                    nb_s = (lz + 1 < H and surf[lz + 1][gx] in ("grass", "flo_grass") and abs(elev[lz + 1][gx] - e) < 0.2)
+                    nb_w = (gx > 0 and surf[lz][gx - 1] in ("grass", "flo_grass") and abs(elev[lz][gx - 1] - e) < 0.2)
+                    nb_e = (gx + 1 < W and surf[lz][gx + 1] in ("grass", "flo_grass") and abs(elev[lz][gx + 1] - e) < 0.2)
                     if nb_n:
                         cb.quad("g5_michi01a", (lx, e + 0.02, lz), (lx, e + 0.02, lz + 0.45),
                                 (lx + 1.0, e + 0.02, lz + 0.45), (lx + 1.0, e + 0.02, lz),
@@ -875,11 +991,45 @@ def main() -> None:
                     if e > ny + 0.2:
                         y_bot = ny - 1.2  # extend skirt well below river/sea plane -> ZERO riverbank black voids!
                         v_rep = max(1.0, round((e - y_bot) / 1.5))
-                        # 100% opaque solid coastal rock strata (g5_yamagake01) from top rim e+0.03 to y_bot -> ZERO black cutout triangles!
-                        cb.quad("g5_yamagake01",
-                                (pa[0], e + 0.03, pa[1]), (pa[0], y_bot, pa[1]),
-                                (pb[0], y_bot, pb[1]), (pb[0], e + 0.03, pb[1]),
-                                [(0, 0), (0, v_rep), (1, v_rep), (1, 0)], normal=nrm)
+                        # For MAP_682's outer west coastline (lx==5, dx==-1): slope out to x=2.0 (clears the perspective ray by
+                        # >0.8 tiles so the brown west rocky bluff & welded west+SW+south shoreline foam are 100% VISIBLE!)
+                        if mid == 682 and lx == 5 and dx == -1 and ny < 1.0:
+                            # West sloped rocky cliff wall (x=5.0 at top -> x=2.0 at waterline y=0.50!)
+                            cb.quad("g5_yamagake01",
+                                    (5.0, e + 0.03, lz), (2.0, ny - 0.15, lz),
+                                    (2.0, ny - 0.15, lz + 1.0), (5.0, e + 0.03, lz + 1.0),
+                                    [(0, 0), (0, v_rep), (1, v_rep), (1, 0)], normal=(-0.78, 0.62, 0.0))
+                            # Continuous shoreline foam hugging strictly OUTSIDE the x=2.0 west sloped cliff foot (x=1.40..2.12)!
+                            cb.quad("g5_sea_zanami",
+                                    (1.40, ny + 0.05, lz), (1.40, ny + 0.05, lz + 1.0),
+                                    (2.12, ny + 0.05, lz + 1.0), (2.12, ny + 0.05, lz),
+                                    [(0, 0), (0.8, 0), (0.8, 0.75), (0, 0.75)], alpha=22, normal=(0, 1, 0))
+                            # At SW corner (lz==20), miter the SW rock wing outward from (5.0, 5.03, 21.0) -> (2.0, ny-0.15, 21.0)
+                            # and weld the SW corner foam cleanly from west (x=1.40) into south (z=21.0..21.45)!
+                            if lz == 20:
+                                cb.quad("g5_yamagake01",
+                                        (5.0, e + 0.03, 21.0), (2.0, ny - 0.15, 21.0),
+                                        (5.0, ny - 0.15, 21.0), (5.0, e + 0.03, 21.0),
+                                        [(1, 0), (0, v_rep), (1, v_rep), (1, 0)], normal=(-0.38, 0.35, 0.85))
+                                cb.quad("g5_sea_zanami",
+                                        (1.40, ny + 0.05, 21.0), (1.40, ny + 0.05, 21.45),
+                                        (5.0, ny + 0.05, 21.45), (5.0, ny + 0.05, 21.0),
+                                        [(0, 0), (0, 0.75), (2.2, 0.75), (2.2, 0)], alpha=22, normal=(0, 1, 0))
+                        else:
+                            cb.quad("g5_yamagake01",
+                                    (pa[0], e + 0.03, pa[1]), (pa[0], y_bot, pa[1]),
+                                    (pb[0], y_bot, pb[1]), (pb[0], e + 0.03, pb[1]),
+                                    [(0, 0), (0, v_rep), (1, v_rep), (1, 0)], normal=nrm)
+                        # Distinct shaded inner turf bevel rim (dedicated vertex-colored mat_key="rim_grass", lights=0 -> GUARANTEED visible!)
+                        in_wf_ch = (mid == 683 and lz == 6 and dz == 1 and (10 <= lx <= 13 or 18 <= lx <= 21))
+                        if st in ("grass", "flo_grass") and not in_wf_ch:
+                            ix, iz = -dx * 0.36, -dz * 0.36
+                            cb.quad(gtex,
+                                    (pa[0] + ix, e + 0.045, pa[1] + iz), (pa[0], e + 0.04, pa[1]),
+                                    (pb[0], e + 0.04, pb[1]), (pb[0] + ix, e + 0.045, pb[1] + iz),
+                                    [(0, 0), (0, 0.36), (0.5, 0.36), (0.5, 0)],
+                                    colors=[(230, 242, 224), (118, 158, 108), (118, 158, 108), (230, 242, 224)],
+                                    lights=0, mat_key=f"rim_{gtex}"[:16])
 
                 # 3-Tier Parallax Gen 5 Tall Grass!
                 if tgrass[lz][gx]:
@@ -935,21 +1085,38 @@ def main() -> None:
             cb.stamp_prefab(boulder_prefab, 18.5, 0.0, 23.5, scale=0.9, tex_map={"iwa01": "g5_iwa01"})
 
         elif mid == 683:
-            # Twin Roaring Gen 5 Cascading Waterfalls (g5_kawa01a continuous rushing water curtain + g5_taki_shibu foam!)
-            for wx0, wx1 in ((10.5, 14.0), (18.0, 21.5)):
-                cb.quad("g5_kawa01a", (wx0, 8.05, 7.12), (wx0, 0.0, 7.30), (wx1, 0.0, 7.30), (wx1, 8.05, 7.12),
-                        [(0, 0), (0, 3.5), (1.5, 3.5), (1.5, 0)])
-                cb.quad("g5_kawa01a", (wx0, 8.05, 6.2), (wx0, 8.05, 7.12), (wx1, 8.05, 7.12), (wx1, 8.05, 6.2),
-                        [(0, 0), (0, 0.7), (1.5, 0.7), (1.5, 0)])
-                # Roaring white splash foam at waterfall river base (y=0.68 sits cleanly above river y=0.5!)
-                cb.quad("g5_taki_shibu", (wx0 - 0.3, 0.68, 6.9), (wx0 - 0.3, 0.68, 8.9),
-                        (wx1 + 0.3, 0.68, 8.9), (wx1 + 0.3, 0.68, 6.9),
-                        [(0, 0), (0, 1), (1.5, 1), (1.5, 0)], alpha=28)
-            # REAL INTACT EAST IRIDIA STONE BALUSTRADE BRIDGE PREFAB (carved from IR #799, spanning x=4..28 at y=4.94!)
-            cb.stamp_prefab(bridge_prefab, 16.0, 4.94, 17.0, scale=0.92, tex_map=bridge_tex_map)
-            # Coastal boulders framing the waterfall riverbanks
-            cb.stamp_prefab(boulder_prefab, 9.5, 0.0, 23.5, scale=1.0, tex_map={"iwa01": "g5_iwa01"})
-            cb.stamp_prefab(boulder_prefab, 22.5, 0.0, 22.0, scale=1.0, tex_map={"iwa01": "g5_iwa01"})
+            # Twin Roaring Layered Waterfalls seated FLUSH with the actual top cliff lip (z=7.0, y=6.80)!
+            # Flat upper feeder rivers (g5_kawa01a) flow to z=7.0, curve smoothly over the 45° lip (z=7.0 -> 7.42),
+            # and cascade straight down (vertical-stream rotated `taki`) into a foaming boulder-strewn plunge pool!
+            for wx0, wx1 in ((10.6, 14.0), (18.0, 21.4)):
+                w_tiles = wx1 - wx0
+                u_rep = w_tiles * 0.90
+                # 1. Flat upper plateau feeder river running strictly up to the cliff lip (z=0.0 -> 7.00, y=6.84)
+                cb.quad("g5_kawa01a", (wx0, 6.84, 0.0), (wx0, 6.84, 7.00), (wx1, 6.84, 7.00), (wx1, 6.84, 0.0),
+                        [(0, 0), (0, 3.5), (w_tiles * 0.5, 3.5), (w_tiles * 0.5, 0)], normal=(0, 1, 0))
+                # 2. Curved 45-degree waterfall crest roll-over flush with the exact cliff edge (z=7.00 -> 7.42, y=6.84 -> 6.08)
+                cb.quad("taki", (wx0, 6.84, 7.00), (wx0, 6.08, 7.42), (wx1, 6.08, 7.42), (wx1, 6.84, 7.00),
+                        [(0.0, 0), (0.95, 0), (0.95, u_rep), (0.0, u_rep)], normal=(0, 0.65, 0.76))
+                # 3. Main shimmering vertical cascade (y=6.08 -> 0.45, z=7.42 -> 7.72) — strictly within wx0..wx1!
+                cb.quad("taki", (wx0, 6.08, 7.42), (wx0, 0.45, 7.72), (wx1, 0.45, 7.72), (wx1, 6.08, 7.42),
+                        [(0.95, 0), (5.85, 0), (5.85, u_rep), (0.95, u_rep)], normal=(0, 0.08, 1.0))
+                # 4. Soft plunge-pool splash mist ONLY at the waterfall base (alpha-blended, zero hard boxy tile borders!)
+                cb.quad("g5_taki_shibu", (wx0 - 0.15, 1.55, 7.82), (wx0 - 0.15, 0.55, 7.82),
+                        (wx1 + 0.15, 0.55, 7.82), (wx1 + 0.15, 1.55, 7.82),
+                        [(0, 0), (0, 1.0), (w_tiles * 0.85, 1.0), (w_tiles * 0.85, 0)], alpha=20, normal=(0, 0, 1))
+                # 5. Soft foaming plunge-pool surface apron spreading gently south (y=0.58, z=7.7 -> 9.6)
+                cb.quad("g5_taki_shibu", (wx0 - 0.20, 0.58, 7.70), (wx0 - 0.20, 0.58, 9.60),
+                        (wx1 + 0.20, 0.58, 9.60), (wx1 + 0.20, 0.58, 7.70),
+                        [(0, 0), (0, 1.0), (w_tiles * 0.85, 1.0), (w_tiles * 0.85, 0)], alpha=20, normal=(0, 1, 0))
+            # Watertight carved limestone balustrade gorge bridge (seamless Black 2 masonry, exact wall-to-wall x=8.8..23.2, 4 corner pillars ONLY!)
+            cb.stamp_gorge_stone_bridge(8.8, 23.2, 15.0, 19.0, 5.02)
+            # Smooth 12-sided wet slate-grey emergent river boulders with circular foam rings, ALL 100% INSIDE viewport (y < 555)!
+            cb.stamp_boulder(12.2, 0.50, 10.6, rx=0.78, ry=0.82, rz=0.68)
+            cb.stamp_boulder(16.0, 0.50, 10.9, rx=0.88, ry=0.92, rz=0.78)
+            cb.stamp_boulder(19.8, 0.50, 10.6, rx=0.78, ry=0.82, rz=0.68)
+            cb.stamp_boulder(11.8, 0.50, 20.0, rx=0.78, ry=0.84, rz=0.68)
+            cb.stamp_boulder(16.0, 0.50, 20.0, rx=0.74, ry=0.80, rz=0.66)
+            cb.stamp_boulder(20.2, 0.50, 20.0, rx=0.80, ry=0.86, rz=0.70)
 
         elif mid == 684:
             # REAL INTACT GEN 5 COASTAL HEALER COTTAGE (dock_house from IR a/0/4/0[508] with ALL 4 original textures!)
@@ -1057,6 +1224,7 @@ def main() -> None:
         "LOCALID_VB_SIGN_CANALAVE":     (57, 654),  # Zone 1 coastal trailhead
         "LOCALID_VB_WINGULL":           (40, 658),  # Zone 1 Ocean Overlook Balcony
         "LOCALID_VB_PICNICKER":         (72, 651),  # Zone 2 open grass west gorge overlook (clear of pillar & tall grass!)
+        "LOCALID_VB_BUIZEL":            (88, 653),  # Zone 2 solid east riverbank grass terrace (unclipped, clear of path & cliff!)
         "LOCALID_VB_ITEM_SUPER_POTION": (68, 659),  # Zone 2 west gorge flower overlook
         "LOCALID_VB_HEALER":            (111, 651), # Zone 3 Healer Cottage porch
         "LOCALID_VB_ITEM_GREAT_BALL":   (104, 660), # Zone 3 south autumn tall-grass loop

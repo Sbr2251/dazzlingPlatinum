@@ -18,7 +18,9 @@
     ScriptEntryEnd
 
 FloaromaTown_OnTransition:
+    GoToIfSet FLAG_CINE_VISITED_FLOAROMA, FloaromaTown_OnTransition_SkipCine
     SetVar VAR_CINE_CITY_PENDING, 1
+FloaromaTown_OnTransition_SkipCine:
     SetFlag FLAG_HIDE_FLOAROMA_TOWN_GRUNTS
     SetVar VAR_OBJ_GFX_ID_0, OBJ_EVENT_GFX_DP_PLAYER_F /* Ruth placeholder (D1) */
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_17

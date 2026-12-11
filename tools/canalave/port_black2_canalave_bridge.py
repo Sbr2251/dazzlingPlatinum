@@ -102,6 +102,20 @@ def inject_black2_textures_into_set006(b2_texs: list[bytes]) -> dict[str, tuple[
     add_group(btx_h02, H02_TEXS)
     add_group(btx_c3, C3_TEXS)
 
+    # Also copy Verity Bluffs cliff/grass (set 083) & Black 2 Spiral Tower blue-stone masonry (set 084)
+    # under b2_* names so Canalave North Gatehouse's cliff headland & exterior Spiral Tower drum match pixel-for-pixel!
+    btx83 = nsbtx.parse((ROOT / "res/field/mapmodels/texture_sets/map_texture_set_083.nsbtx").read_bytes())
+    btx84 = nsbtx.parse((ROOT / "res/field/mapmodels/texture_sets/map_texture_set_084.nsbtx").read_bytes())
+    add_group(btx83, [
+        ("g5_yamagake01", "b2_yamagake01"),
+        ("g5_grass01ax",  "b2_kusa01"),
+        ("g5_sea_zanami", "b2_sea_zanami"),
+    ])
+    add_group(btx84, [
+        ("sp_wall_a",  "b2_sp_wall_a"),
+        ("sp_yuka_c",  "b2_sp_yuka_c"),
+    ])
+
     out_bytes = nsbtx.build(textures, palettes)
     TEXSET06.write_bytes(out_bytes)
     vram_b = sum(len(t["data"]) for t in textures)
@@ -398,12 +412,15 @@ def build_canalave_681_black2(b2_maps: list[bytes], tex_dims: dict[str, tuple[in
             add_box("b2_c3_bayblock2", px - 0.10, py, pz - 0.10, px + 0.10, py + h, pz + 0.10, u_rep=0.25, v_rep=1.0)
 
     # Clean posted Castelia railings:
-    # - North span stops cleanly at x=56.2 (well west of Gatehouse corner at x=56.6 -> ZERO wall clip!)
+    # - North span terminates cleanly into a stone abutment post right at the Gatehouse quay corner (x=56.6, z=690.35)!
     # - South span runs cleanly from West Ramp (38.8) to East Ramp west edge (57.7)
-    # - East landing edge guarded cleanly from East Ramp east rail (60.78, 694.0) north to Gatehouse apron (60.78, 690.35)!
-    add_castelia_rail(35.8, 690.35, 56.2, 690.35, deck_y, deck_y)
+    # - East landing edge stops cleanly at a stone abutment post (60.78, 690.75) strictly clear of the Gatehouse corner!
+    add_castelia_rail(35.8, 690.35, 56.6, 690.35, deck_y, deck_y)
     add_castelia_rail(38.8, 693.95, 57.7, 693.95, deck_y, deck_y)
-    add_castelia_rail(60.78, 694.0, 60.78, 690.35, deck_y, deck_y)
+    add_castelia_rail(60.78, 694.0, 60.78, 690.75, deck_y, deck_y)
+    # Sturdy granite abutment corner piers anchoring both bridge handrails into the Gatehouse quay
+    add_box("b2_c3_bayblock2", 56.45, deck_y, 690.15, 56.85, deck_y + 1.02, 690.55, u_rep=0.5, v_rep=1.0)
+    add_box("b2_c3_bayblock2", 60.58, deck_y, 690.55, 60.98, deck_y + 1.02, 690.95, u_rep=0.5, v_rep=1.0)
 
     # 3. East Bridge Approach Ramp (x=57.8..60.8, z=694.0..702.0, rising 0.0 -> deck_y)
     # Textured in real Black 2 Castelia Waterfront Road (b2_c3_bayroad), Seawall (b2_c3_sanbashi), & Castelia Railing!
@@ -456,20 +473,173 @@ def build_canalave_681_black2(b2_maps: list[bytes], tex_dims: dict[str, tuple[in
     add_castelia_rail(35.82, 694.0, 35.82, 704.0, deck_y, 0.0)
     add_castelia_rail(38.78, 694.0, 38.78, 704.0, deck_y, 0.0)
 
-    # 5. Solid Black 2 Castelia Granite North Gatehouse Pierhead (x=56.6..61.8, z=683.2..690.2, y=deck_y)
-    # Tucked cleanly north of the bridge fascia (z=690.2) so zero pierhead corner edge peeks below the south bridge fascia!
+    # 5. Solid Black 2 Castelia Granite North Gatehouse Quay Foundation (x=55.0..63.0, z=683.2..690.35, y=-0.65..deck_y)
+    # Uses add_box() for 100% outward-facing CCW vertical retaining walls descending solidly into the sea!
+    add_box("b2_c3_sanbashi", 55.0, -0.65, 683.2, 63.0, deck_y, 690.35, u_rep=3.0, v_rep=1.6)
     asm.quad_world(
         "b2_c3bay_yuka1",
-        (56.6, deck_y + 0.01, 683.2), (56.6, deck_y + 0.01, 690.3), (61.8, deck_y + 0.01, 690.3), (61.8, deck_y + 0.01, 683.2),
-        [(0.0, 0.0), (0.0, 3.6), (2.6, 3.6), (2.6, 0.0)],
+        (55.0, deck_y + 0.015, 683.2), (55.0, deck_y + 0.015, 690.35),
+        (63.0, deck_y + 0.015, 690.35), (63.0, deck_y + 0.015, 683.2),
+        [(0.0, 0.0), (0.0, 3.6), (4.0, 3.6), (4.0, 0.0)],
     )
-    for p0, p1, p2, p3, nrm in [
-        ((56.6, deck_y, 683.2), (61.8, deck_y, 683.2), (61.8, -0.65, 683.2), (56.6, -0.65, 683.2), (0, 0, -1)),
-        ((56.6, deck_y, 688.8), (56.6, deck_y, 683.2), (56.6, -0.65, 683.2), (56.6, -0.65, 688.8), (-1, 0, 0)),
-        ((61.8, deck_y, 683.2), (61.8, deck_y, 690.3), (61.8, -0.65, 690.3), (61.8, -0.65, 683.2), (1, 0, 0)),
-        ((60.8, deck_y, 690.3), (61.8, deck_y, 690.3), (61.8, -0.65, 690.3), (60.8, -0.65, 690.3), (0, 0, 1)),
-    ]:
-        asm.quad_world("b2_c3_sanbashi", p0, p1, p2, p3, [(0, 0), (3.5, 0), (3.5, 1.5), (0, 1.5)], normal=nrm)
+    # Helper: single continuous welded perimeter foam ribbon along a polyline of world (x, z) points!
+    # Outward normal of each edge A->B in (+X right, +Z south) is (-dz, +dx)/len; consecutive edges share
+    # ONE exact mitered outer vertex -> ZERO overshoot fins, ZERO beaks, ZERO notches, ZERO overlapping seams!
+    def add_welded_foam_ribbon(pts, width=0.52, y=-0.42):
+        n_pts = len(pts)
+        # Edge unit outward normals
+        enrms = []
+        for i in range(n_pts - 1):
+            dx, dz = pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]
+            L = max(1e-4, math.hypot(dx, dz))
+            enrms.append((-dz / L, dx / L))
+        # Exact mitered outer vertices
+        outer = []
+        for i in range(n_pts):
+            px, pz = pts[i]
+            if i == 0:
+                nx, nz = enrms[0]
+                outer.append((px + nx * width, pz + nz * width))
+            elif i == n_pts - 1:
+                nx, nz = enrms[-1]
+                outer.append((px + nx * width, pz + nz * width))
+            else:
+                n0, n1 = enrms[i - 1], enrms[i]
+                mx, mz = n0[0] + n1[0], n0[1] + n1[1]
+                ml = math.hypot(mx, mz)
+                if ml < 1e-4:
+                    outer.append((px + n0[0] * width, pz + n0[1] * width))
+                else:
+                    mx, mz = mx / ml, mz / ml
+                    dot = max(0.55, mx * n0[0] + mz * n0[1])  # clamp miter length at sharp bends
+                    sc = min(width / dot, width * 1.45)
+                    outer.append((px + mx * sc, pz + mz * sc))
+        u_acc = 0.0
+        for i in range(n_pts - 1):
+            p0 = (pts[i][0], y, pts[i][1])
+            p1 = (outer[i][0], y, outer[i][1])
+            p2 = (outer[i + 1][0], y, outer[i + 1][1])
+            p3 = (pts[i + 1][0], y, pts[i + 1][1])
+            seg_len = math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1])
+            u0, u1 = u_acc * 0.55, (u_acc + seg_len) * 0.55
+            u_acc += seg_len
+            cy = (p1[2] - p0[2]) * (p2[0] - p0[0]) - (p1[0] - p0[0]) * (p2[2] - p0[2])
+            if cy < 0:
+                asm.quad_world("b2_sea_zanami", p0, p3, p2, p1,
+                               [(u0, 0.0), (u1, 0.0), (u1, 0.85), (u0, 0.85)], normal=(0.0, 1.0, 0.0))
+            else:
+                asm.quad_world("b2_sea_zanami", p0, p1, p2, p3,
+                               [(u0, 0.0), (u0, 0.85), (u1, 0.85), (u1, 0.0)], normal=(0.0, 1.0, 0.0))
+
+    # 5b. BEVELED VERITY BLUFFS COASTAL CLIFF HEADLAND & VISIBLE BLACK 2 SPIRAL TOWER BASTION!
+    cliff_y = 4.00  # mesh_Y=4.00 -> world_Y=5.00 == Verity Bluffs (MAP_682)!
+
+    def add_cliff_wall(ax, az, bx, bz, y_top):
+        """Beveled coastal rock face A->B (outward normal = (-dz, +dx) in +X/+Z!) + grass overhang lip."""
+        length = math.hypot(bx - ax, bz - az)
+        nx, nz = -(bz - az) / max(length, 1e-4), (bx - ax) / max(length, 1e-4)
+        dy = y_top - (-0.65)
+        asm.quad_world(
+            "b2_yamagake01",
+            (ax, y_top, az), (ax, -0.65, az), (bx, -0.65, bz), (bx, y_top, bz),
+            [(0.0, 0.0), (0.0, dy * 0.55), (length * 0.5, dy * 0.55), (length * 0.5, 0.0)],
+            normal=(nx, 0.15, nz),
+        )
+        ov = 0.24
+        asm.quad_world(
+            "b2_kusa01",
+            (ax, y_top + 0.02, az), (ax + nx * ov, y_top - 0.18, az + nz * ov),
+            (bx + nx * ov, y_top - 0.18, bz + nz * ov), (bx, y_top + 0.02, bz),
+            [(0.0, 0.0), (0.0, 0.25), (length * 0.5, 0.25), (length * 0.5, 0.0)],
+            normal=(nx * 0.5, 0.86, nz * 0.5),
+        )
+
+    # Top grass plateau of the beveled Verity Bluffs coastal headland (smooth 45° wings on BOTH west & east!)
+    asm.quad_world(
+        "b2_kusa01",
+        (42.5, cliff_y, 672.0), (42.5, cliff_y, 679.2), (65.5, cliff_y, 679.2), (65.5, cliff_y, 672.0),
+        [(0.0, 0.0), (0.0, 3.6), (11.5, 3.6), (11.5, 0.0)], normal=(0.0, 1.0, 0.0),
+    )
+    asm.quad_world(
+        "b2_kusa01",
+        (47.5, cliff_y, 679.2), (52.5, cliff_y, 684.6), (63.0, cliff_y, 684.6), (65.5, cliff_y, 679.2),
+        [(0.0, 0.0), (2.5, 2.7), (8.0, 2.7), (9.2, 0.0)], normal=(0.0, 1.0, 0.0),
+    )
+    add_cliff_wall(42.5, 672.0, 42.5, 679.2, cliff_y)  # West headland flank
+    add_cliff_wall(42.5, 679.2, 47.5, 679.2, cliff_y)  # NW south cliff face
+    add_cliff_wall(47.5, 679.2, 52.5, 684.6, cliff_y)  # Smooth 45° west coastal bluff wing
+    add_cliff_wall(52.5, 684.6, 63.0, 684.6, cliff_y)  # Main Gatehouse cliff face
+    add_cliff_wall(63.0, 684.6, 65.5, 679.2, cliff_y)  # Smooth beveled east coastal bluff wing
+    add_cliff_wall(65.5, 679.2, 65.5, 672.0, cliff_y)  # East cliff flank
+
+    # ONE single continuous welded perimeter foam ribbon hugging the ENTIRE cliff + granite quay waterline!
+    # Constant narrow width (0.50 tiles), shared mitered vertices at every corner -> ZERO fins, beaks, or notches!
+    add_welded_foam_ribbon([
+        (42.5, 672.0),
+        (42.5, 679.2),
+        (47.5, 679.2),
+        (52.5, 684.6),
+        (55.0, 684.6),
+        (55.0, 690.35),
+        (63.0, 690.35),
+        (63.0, 684.6),
+        (65.5, 679.2),
+        (65.5, 672.0),
+    ], width=0.50, y=-0.42)
+
+    # VISIBLE, UNCLIPPED 16-sided Black 2 Blue-Stone Cylindrical Spiral Tower Bastion (cx=53.5, cz=686.6, R=1.95, y=-0.65..4.45)
+    # 100% INSIDE the viewport on BOTH #1 & #2 (zero y=0 cropping!), solid full-radius parapet roof (ZERO grass bleed!),
+    # and clean clearance from the Gatehouse tan corner pillar & blue windows!
+    tw_cx, tw_cz, tw_r = 53.5, 686.6, 1.95
+    tw_n = 16
+    tw_y0, tw_y1 = -0.65, 4.45
+    roof_r = tw_r + 0.18
+    for i in range(tw_n):
+        a0 = 2.0 * math.pi * i / tw_n
+        a1 = 2.0 * math.pi * (i + 1) / tw_n
+        am = 0.5 * (a0 + a1)
+        x0t, z0t = tw_cx + tw_r * math.cos(a0), tw_cz + tw_r * math.sin(a0)
+        x1t, z1t = tw_cx + tw_r * math.cos(a1), tw_cz + tw_r * math.sin(a1)
+        nrm_out = (math.cos(am), 0.0, math.sin(am))
+        # Outward CCW cylindrical blue-stone masonry shaft
+        asm.quad_world(
+            "b2_sp_wall_a",
+            (x1t, tw_y1, z1t), (x1t, tw_y0, z1t),
+            (x0t, tw_y0, z0t), (x0t, tw_y1, z0t),
+            [(0.0, 0.0), (0.0, 2.0), (0.55, 2.0), (0.55, 0.0)],
+            normal=nrm_out,
+        )
+        # Carved limestone plinth (y=1.55..1.85), mid belt (y=2.95..3.22) & summit parapet cornice (y=4.18..4.50)
+        for ry0, ry1, rr in ((1.55, 1.85, tw_r + 0.14), (2.95, 3.22, tw_r + 0.12), (4.18, 4.50, roof_r)):
+            rx0, rz0 = tw_cx + rr * math.cos(a0), tw_cz + rr * math.sin(a0)
+            rx1, rz1 = tw_cx + rr * math.cos(a1), tw_cz + rr * math.sin(a1)
+            asm.quad_world(
+                "b2_sp_yuka_c",
+                (rx1, ry1, rz1), (rx1, ry0, rz1), (rx0, ry0, rz0), (rx0, ry1, rz0),
+                [(0.0, 0.0), (0.0, 0.30), (0.55, 0.30), (0.55, 0.0)],
+                normal=nrm_out,
+            )
+            asm.quad_world(
+                "b2_sp_yuka_c",
+                (x1t, ry1, z1t), (rx1, ry1, rz1), (rx0, ry1, rz0), (x0t, ry1, z0t),
+                [(0.0, 0.0), (0.0, 0.22), (0.55, 0.22), (0.55, 0.0)],
+                normal=(0.0, 1.0, 0.0),
+            )
+        # Watertight FULL-RADIUS stone parapet roof disc at y=4.44 (spans out to roof_r -> ZERO grass bleed through rim!)
+        rx0_top, rz0_top = tw_cx + roof_r * math.cos(a0), tw_cz + roof_r * math.sin(a0)
+        rx1_top, rz1_top = tw_cx + roof_r * math.cos(a1), tw_cz + roof_r * math.sin(a1)
+        asm.quad_world(
+            "b2_sp_yuka_c",
+            (tw_cx, 4.44, tw_cz), (rx1_top, 4.44, rz1_top), (rx0_top, 4.44, rz0_top), (tw_cx, 4.44, tw_cz),
+            [(0.5, 0.5), (0.0, 0.0), (1.0, 0.0), (0.5, 0.5)],
+            normal=(0.0, 1.0, 0.0),
+        )
+    # Welded circular waterline surf ring hugging strictly OUTSIDE the circular tower base!
+    tw_ring = [(tw_cx + tw_r * math.cos(2.0 * math.pi * k / tw_n), tw_cz + tw_r * math.sin(2.0 * math.pi * k / tw_n)) for k in range(tw_n, -1, -1)]
+    add_welded_foam_ribbon(tw_ring, width=0.45, y=-0.42)
+    # Compact blue-stone base buttress joining the Spiral Tower cleanly into the Gatehouse lower stone wall (strictly below windows!)
+    add_box("b2_sp_wall_a", 55.1, deck_y, 685.2, 56.5, 3.25, 687.4, u_rep=0.8, v_rep=0.9)
+    add_box("b2_sp_yuka_c", 55.05, 3.25, 685.15, 56.55, 3.45, 687.45, u_rep=0.9, v_rep=0.22)
 
     # 6. REAL BLACK 2 CASTELIA BAY WATERFRONT OVERLOOK (north edge of Canalave Plaza: x=47..61, z=701.8..704.05, y=0.0)!
     asm.quad_world(
