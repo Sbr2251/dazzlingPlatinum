@@ -1,0 +1,22 @@
+{
+  "key": 39184,
+  "messages": [
+    {
+      "id": "VerityBluffsEastGateToFloaroma_Text_Policeman",
+      "en_US": [
+        "West leads out across Verity Bluffs\n",
+        "toward the sea tower to Canalave City.\r",
+        "East opens straight into the flower\n",
+        "meadows of Floaroma Town!"
+      ]
+    },
+    {
+      "id": "VerityBluffsEastGateToFloaroma_Text_Traveler",
+      "en_US": [
+        "The sea breeze from Verity Bluffs\n",
+        "carries the scent of Floaroma's\f",
+        "flowers all the way up the ridge!"
+      ]
+    }
+  ]
+}

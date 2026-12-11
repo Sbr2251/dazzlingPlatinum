@@ -302,6 +302,20 @@
             "z": 641,
             "dest_header_id": "MAP_HEADER_FLOAROMA_MEADOW",
             "dest_warp_id": "WARP_FLOAROMA_TOWN_4"
+        },
+        {
+            "id": "WARP_VERITY_BLUFFS_EAST_GATE_TO_FLOAROMA_1",
+            "x": 160,
+            "z": 658,
+            "dest_header_id": "MAP_HEADER_VERITY_BLUFFS_EAST_GATE_TO_FLOAROMA",
+            "dest_warp_id": "WARP_FLOAROMA_TOWN"
+        },
+        {
+            "id": "WARP_VERITY_BLUFFS_EAST_GATE_TO_FLOAROMA_2",
+            "x": 160,
+            "z": 659,
+            "dest_header_id": "MAP_HEADER_VERITY_BLUFFS_EAST_GATE_TO_FLOAROMA",
+            "dest_warp_id": "WARP_FLOAROMA_TOWN"
         }
     ],
     "coord_events": [

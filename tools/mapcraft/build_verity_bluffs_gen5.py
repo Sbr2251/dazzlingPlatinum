@@ -374,6 +374,43 @@ class Gen5ChunkBuilder:
         self.quad(tex, (x1, y1, z1), (x1, y0, z1), (x1, y0, z0), (x1, y1, z0),
                   [(0, 0), (0, v_rep), (u_rep, v_rep), (u_rep, 0)], colors=[c_side] * 4, lights=0)
 
+    def stamp_spiral_tower_summit(self, cx: float, cz: float, y_base: float = 5.0, r: float = 2.75, h: float = 2.55):
+        """Sleek 16-sided Black 2 Blue-Stone Circular Spiral Tower Summit Turret on MAP_682!
+        Pure circular silhouette with ZERO overhanging square porch corners sticking out behind the rim."""
+        n = 16
+        y1 = y_base + h
+        roof_r = r + 0.16
+        for i in range(n):
+            a0 = 2.0 * math.pi * i / n
+            a1 = 2.0 * math.pi * (i + 1) / n
+            am = 0.5 * (a0 + a1)
+            x0t, z0t = cx + r * math.cos(a0), cz + r * math.sin(a0)
+            x1t, z1t = cx + r * math.cos(a1), cz + r * math.sin(a1)
+            nrm_out = (math.cos(am), 0.0, math.sin(am))
+            self.quad("sp_wall_a",
+                      (x1t, y1, z1t), (x1t, y_base - 0.15, z1t),
+                      (x0t, y_base - 0.15, z0t), (x0t, y1, z0t),
+                      [(0.0, 0.0), (0.0, 1.5), (0.6, 1.5), (0.6, 0.0)], normal=nrm_out)
+            for ry0, ry1, rr in ((y_base, y_base + 0.28, r + 0.12), (y1 - 0.26, y1 + 0.06, roof_r)):
+                rx0, rz0 = cx + rr * math.cos(a0), cz + rr * math.sin(a0)
+                rx1, rz1 = cx + rr * math.cos(a1), cz + rr * math.sin(a1)
+                self.quad("sp_yuka_c",
+                          (rx1, ry1, rz1), (rx1, ry0, rz1), (rx0, ry0, rz0), (rx0, ry1, rz0),
+                          [(0.0, 0.0), (0.0, 0.28), (0.6, 0.28), (0.6, 0.0)], normal=nrm_out)
+                self.quad("sp_yuka_c",
+                          (x1t, ry1, z1t), (rx1, ry1, rz1), (rx0, ry1, rz0), (x0t, ry1, z0t),
+                          [(0.0, 0.0), (0.0, 0.22), (0.6, 0.22), (0.6, 0.0)], normal=(0.0, 1.0, 0.0))
+            rx0_top, rz0_top = cx + roof_r * math.cos(a0), cz + roof_r * math.sin(a0)
+            rx1_top, rz1_top = cx + roof_r * math.cos(a1), cz + roof_r * math.sin(a1)
+            self.quad("sp_yuka_c",
+                      (cx, y1, cz), (rx1_top, y1, rz1_top), (rx0_top, y1, rz0_top), (cx, y1, cz),
+                      [(0.5, 0.5), (0.0, 0.0), (1.0, 0.0), (0.5, 0.5)], normal=(0.0, 1.0, 0.0))
+        # Flush stone threshold apron on the sandy north trailhead (strictly within the turret doorway width!)
+        self.quad("sp_yuka_c",
+                  (cx - 1.05, y_base + 0.03, cz - r - 0.55), (cx - 1.05, y_base + 0.03, cz - r + 0.30),
+                  (cx + 1.05, y_base + 0.03, cz - r + 0.30), (cx + 1.05, y_base + 0.03, cz - r - 0.55),
+                  [(0.1, 0.1), (0.1, 0.65), (0.85, 0.65), (0.85, 0.1)], colors=[(242, 238, 230)] * 4, lights=0)
+
     def stamp_gorge_stone_bridge(self, x0: float, x1: float, z0: float, z1: float, y: float):
         """Single continuous watertight carved limestone gorge bridge using seamless Black 2 masonry (`sp_yuka_c` & `sp_wall_a`)!
         Wall-to-wall span, continuous solid north/south carved stone balustrades, EXACTLY 4 grounded corner abutment pillars
@@ -699,13 +736,12 @@ def main() -> None:
     # EXACT same south cliff rim z=21 on BOTH west and east sides of the South Gatehouse!
     # Clean SW cliff corner at (5, 21) (no stray lower ledge wedge!).
     rect(5, 5, 32, 21, e=5.0, s="grass", sol=False)
-    # Sunlit South Gatehouse Headland 5 tiles wide (x=12..17 -> 12.0..17.0) cleanly tucked inside
-    # prop_model_039's 5.24-tile width (cx=14.50 -> X=[11.88..17.12]) and extending cleanly to z=32 (wz=672)
-    # plus matching south-east cliff connection (x=17..32, z=27..32) so MAP_682 joins MAP_681's coastal cliff headland
-    # at wz=672 with ZERO water trench between the two maps!
-    rect(12, 21, 17, 32, e=5.0, s="grass", sol=True)
-    rect(17, 27, 32, 32, e=5.0, s="grass", sol=True)
-    rect(13, 18, 17, 23, e=5.0, s="road", sol=False)   # sandy trail leading straight out of the Gatehouse north archway!
+    # Narrow Spiral Tower Headland Bridge (x=13..16 -> 3 tiles tucked 100% INSIDE the 5.5-tile circular turret width
+    # X=[11.75..17.25]!) so the brown south coastal cliff & shaded turf rim meet BOTH curved turret shoulders cleanly
+    # with ZERO grass or sand strip bleeding down over the cliff face!
+    rect(13, 21, 16, 32, e=5.0, s="grass", sol=True)
+    rect(16, 27, 32, 32, e=5.0, s="grass", sol=True)
+    rect(13, 18, 16, 23, e=5.0, s="road", sol=False)   # sandy trail leading straight out of the Spiral Tower north doorway!
     # North evergreen framing ridge (z=0..5, elev=5.0, blocked by dense pine canopy wall)
     rect(5, 0, 32, 5, e=5.0, s="grass", sol=True)
     # Scenic Ocean Overlook Balcony (x=8..13, z=15..19 road apron on the aligned western plateau)
@@ -762,22 +798,28 @@ def main() -> None:
     rect(91, 8, 95, 11, e=5.0, s="grass", fl="g5_hana01", sol=False)
 
     # -------------------------------------------------------------------------
-    # ZONE 4 (x=96..127 -> MAP_685): Windmill Ridge & Floaroma Meadow Pass
+    # ZONE 4 (x=96..127 -> MAP_685): Windmill Ridge & Floaroma Route Gatehouse
     # -------------------------------------------------------------------------
+    # Keep ALL of MAP_685 west of the East Route Gatehouse (x=96..126) in uniform sunlit Verity Bluffs grass
+    # AND continue the south coastal cliff (z=24) cleanly across the full width -> ZERO mid-route biome seam or sheared cliff!
     rect(96, 0, 128, 24, e=5.0, s="grass", sol=False)
     rect(96, 0, 128, 5, e=5.0, s="grass", sol=True)  # flush with row 19 MAP_173 (alt=10 -> y=5.0)!
-    # Transition easternmost meadow (x=118..128) cleanly to Floaroma Town's EXACT 'ngrass' (from set 008!)
-    # AND keep x=118..128 flat at e=5.0 all the way to z=32 so south cliff closes cleanly at x=118 (ZERO chopped cliff at border!)
-    rect(118, 0, 128, 32, e=5.0, s="flo_grass", sol=False)
-    rect(118, 0, 128, 5, e=5.0, s="flo_grass", sol=True)
-    rect(118, 24, 128, 32, e=5.0, s="flo_grass", sol=True)
+    # Only the hidden eastern strip under/east of prop_model_040 (x=125..128) transitions to Floaroma ngrass!
+    rect(125, 0, 128, 32, e=5.0, s="flo_grass", sol=True)
     # Scenic decorative north windmill terrace (x=100..117, z=6..11, elev=6.0 -> puts BOTH red windmills front & center!)
     rect(100, 6, 117, 11, e=6.0, s="grass", sol=True)
-    # Organic curving path from brook (96..118, 13..16) curving gently southeast to join Floaroma's open ngrass corridor (118..128, 19..20)!
+    # Smooth, continuous sandy trail from brook (96..118, 13..16) curving seamlessly into the East Route Gatehouse doorway (120, 18..19)!
     rect(96, 13, 118, 16, e=5.0, s="road", sol=False)
-    rect(114, 15, 119, 21, e=5.0, s="road", sol=False)
-    # Eastern entrance lane (x=119..128, z=18..21) stays lush Floaroma ngrass matching MAP_032 lz=19..20 100% seamlessly!
-    rect(119, 18, 128, 21, e=5.0, s="flo_grass", sol=False)
+    rect(114, 13, 118, 20, e=5.0, s="road", sol=False)
+    rect(114, 17, 121, 20, e=5.0, s="road", sol=False)
+    # East Route Gatehouse (prop_model_040 centered at lx=28 -> gx=124, lz=19; spans world x=152..160 so east exit x=160 is 100% OUTSIDE wall!)
+    rect(121, 16, 128, 22, e=5.0, s="grass", sol=True)
+    rect(125, 16, 128, 22, e=5.0, s="flo_grass", sol=True)
+    rect(120, 18, 121, 20, e=5.0, s="road", sol=False)   # West doorway threshold tiles (lx=24 -> world x=152, lz=18..19 -> 0x006C!)
+    rect(123, 0, 128, 16, e=5.0, s="grass", sol=True)
+    rect(123, 22, 128, 24, e=5.0, s="grass", sol=True)
+    rect(125, 0, 128, 16, e=5.0, s="flo_grass", sol=True)
+    rect(125, 22, 128, 32, e=5.0, s="flo_grass", sol=True)
     # Tall grass meadow + wildflowers; keep x=120..128 clean Floaroma ngrass (NO conflicting flat flower tiles under trees!)
     rect(98, 17, 105, 21, e=5.0, s="grass", tg=True, sol=False)
     rect(107, 17, 113, 20, e=5.0, s="grass", fl="g5_hana01", sol=False)
@@ -835,9 +877,12 @@ def main() -> None:
         (65.5, 8.0, "autumn_red"), (71.5, 7.5, "autumn_gold"), (73.5, 10.5, "autumn_red"),
         (84.5, 7.5, "autumn_gold"), (92.5, 7.0, "autumn_red"),
         (65.5, 21.5, "autumn_gold"), (75.5, 21.5, "autumn_red"), (84.5, 21.5, "pine"), (93.5, 19.5, "autumn_gold"),
-        # Zone 4 (framing the Windmills & Floaroma Meadow!)
+        # Zone 4 (framing the Windmills & East Route Gatehouse border cleanly!)
         (97.5, 7.5, "autumn_gold"), (97.5, 21.5, "pine"), (106.5, 21.5, "pine"),
-        (114.5, 21.5, "autumn_gold"), (125.5, 7.0, "pine"), (125.5, 21.5, "pine"),
+        (114.5, 21.5, "autumn_gold"),
+        # Lush border treeline flanking north & south of the East Route Gatehouse (prop_model_040 at gx=125, gz=19)
+        (125.0, 6.8, "pine"), (125.0, 9.5, "autumn_gold"), (125.0, 12.2, "pine"), (125.0, 14.5, "pine"),
+        (125.0, 23.0, "pine"), (125.0, 25.5, "autumn_gold"), (122.5, 23.0, "pine"),
     ]
     trees.extend(accent_trees)
 
@@ -1077,6 +1122,8 @@ def main() -> None:
 
         # 3. Zone-Specific Real Intact Gen 5 Hero Landmarks!
         if mid == 682:
+            # Matching 16-sided Black 2 Blue-Stone Circular Spiral Tower Summit Turret (pure circular silhouette!)
+            cb.stamp_spiral_tower_summit(14.50, 24.80, y_base=5.0, r=2.75, h=2.55)
             # Real carved 3D wooden fences along the Ocean Overlook Balcony (x=6..15, z=20.4) + bench + coastal rocks!
             for fx in (8.0, 12.0):
                 cb.stamp_prefab(fence_prefab, fx, 5.0, 20.4, tex_map={"saku2": "g5_saku2"})
@@ -1153,13 +1200,19 @@ def main() -> None:
         bmd_bytes = cb.build_bmd(mname)
         chunk_props = []
         if mid == 682:
-            # Matching Sinnoh North-South Route Gatehouse (prop_model_039, id=39) centered at (lx=14.50, lz=26.0, y=5.0)
-            # Footprint X=[11.88..17.12] overlaps headland X=[12.0..17.0] cleanly on BOTH sides -> ZERO grass notch!
+            # Direct Circular Spiral Tower Summit entrance doorway tiles (46,662) & (47,662) -> no prop_model_039!
             perm[22][14] = 0x006F
             perm[22][15] = 0x006F
+        elif mid == 685:
+            # Authentic Sinnoh East-West Route Gatehouse (prop_model_040, id=40) connecting Verity Bluffs <-> Floaroma Town!
+            # Centered at (lx=28.0, y=5.0, lz=19.0) -> world (156.0, 659.0), spanning X=[152.0..160.0]:
+            # - West doorway threshold: lx=24 (world x=152), lz=18 & 19 (world z=658 & 659) -> 0x006C (WARP_ENTRANCE_EAST)
+            # - East doorway threshold on MAP_032: lx=0 (world x=160), lz=18 & 19 -> 0x006D (strictly OUTSIDE east brick wall -> ZERO dither!)
+            perm[18][24] = 0x006C
+            perm[19][24] = 0x006C
             chunk_props.append({
-                "model": 39,
-                "pos": [int(round((14.50 - 16.0) * 65536)), int(round(5.0 * 65536)), int(round((26.0 - 16.0) * 65536))],
+                "model": 40,
+                "pos": [int(round((28.0 - 16.0) * 65536)), int(round(5.0 * 65536)), int(round((19.0 - 16.0) * 65536))],
             })
         perm_bytes = pack_perms(perm)
         props_bytes = mapdata.write_props(chunk_props)
@@ -1169,6 +1222,20 @@ def main() -> None:
         chunk_perms.append(perm)
         print(f"  MAP_{mid}: bmd={len(bmd_bytes):6d} B, props={len(props_bytes):3d} B, bdhc={len(bdhc_bytes):4d} B, total={len(packed):6d} B")
 
+    # Patch MAP_032 (Floaroma Town) western border permissions ONLY to connect cleanly to the East-West Route Gatehouse!
+    # Preserves 100% of Floaroma's BMD0 model, props, and BDHC untouched.
+    map032_path = OUT_MAPS_DIR / "map_data_032.bin"
+    u032 = mapdata.unpack(map032_path.read_bytes())
+    p032 = bytearray(u032["permissions"])
+    for lz in range(12, 25):
+        val = 0x006D if lz in (18, 19) else 0x8000
+        struct.pack_into("<H", p032, (lz * 32 + 0) * 2, val)
+    for lz in (18, 19):
+        for lx in (1, 2, 3):
+            struct.pack_into("<H", p032, (lz * 32 + lx) * 2, 0x0000)
+    map032_path.write_bytes(mapdata.pack(bytes(p032), u032["props"], u032["model"], u032["bdhc"]))
+    print("  Patched MAP_032 (Floaroma Town) west gatehouse doorway permissions (x=160, z=658..659 -> 0x006D).")
+
     # Write unified lossless map_texture_set_083.nsbtx!
     nsbtx_bytes = nsbtx.build(bank.textures, bank.palettes)
     OUT_TEXSET.write_bytes(nsbtx_bytes)
@@ -1177,15 +1244,15 @@ def main() -> None:
     print(f"Wrote {OUT_TEXSET.name}: {len(bank.textures)} texs, {len(bank.palettes)} pals, "
           f"VRAM={vram_b} B (<=524,288 B), PAL={pal_b} B (<=49,152 B)")
 
-    # Verify continuous BFS walkability from Verity Bluffs South Gatehouse (58,667) -> Floaroma (159,654)!
+    # Verify continuous BFS walkability from Verity Bluffs South Tower Summit (46,662) -> East Gatehouse Doorway (153,658)!
     grid = [[False] * 128 for _ in range(32)]
     for ci, perm in enumerate(chunk_perms):
         for z in range(32):
             for x in range(32):
                 grid[z][ci * 32 + x] = (perm[z][x] & 0x8000) == 0
 
-    start = (14, 22)  # world (46, 662) Verity Bluffs South Gatehouse north doorway!
-    goal = (127, 19)  # world (159, 659) entering Floaroma Town's open ngrass corridor!
+    start = (14, 22)  # world (46, 662) Verity Bluffs South Spiral Tower summit doorway!
+    goal = (120, 18)  # world (152, 658) Verity Bluffs East Route Gatehouse west doorway!
     assert grid[start[1]][start[0]], "Start not walkable!"
     assert grid[goal[1]][goal[0]], "Goal not walkable!"
     q = deque([start])
@@ -1197,10 +1264,10 @@ def main() -> None:
             if 0 <= nx < 128 and 0 <= nz < 32 and grid[nz][nx] and (nx, nz) not in seen:
                 seen.add((nx, nz))
                 q.append((nx, nz))
-    assert goal in seen, f"BFS FAILED to reach Floaroma from South Gatehouse! Visited {len(seen)} tiles."
-    print(f"BFS WALKABILITY PASS: {len(seen)} connected walkable tiles from South Gatehouse (46,662) -> Floaroma (159,654)!")
+    assert goal in seen, f"BFS FAILED to reach East Gatehouse from South Tower! Visited {len(seen)} tiles."
+    print(f"BFS WALKABILITY PASS: {len(seen)} connected walkable tiles from South Tower (46,662) -> East Gatehouse (152,658)!")
 
-    # Place all events & South Gatehouse warps cleanly on verified walkable tiles inside Verity Bluffs!
+    # Place all events & BOTH South Tower + East Floaroma Gatehouse warps cleanly on verified walkable tiles!
     ev_path = ROOT / "res/field/maps/verity_bluffs/events.json"
     ev = json.loads(ev_path.read_text())
     ev["warp_events"] = [
@@ -1216,6 +1283,20 @@ def main() -> None:
             "x": 47,
             "z": 662,
             "dest_header_id": "MAP_HEADER_CANALAVE_NORTH_GATE_TO_VERITY_BLUFFS",
+            "dest_warp_id": "WARP_VERITY_BLUFFS",
+        },
+        {
+            "id": "WARP_VERITY_BLUFFS_EAST_GATE_TO_FLOAROMA_1",
+            "x": 152,
+            "z": 658,
+            "dest_header_id": "MAP_HEADER_VERITY_BLUFFS_EAST_GATE_TO_FLOAROMA",
+            "dest_warp_id": "WARP_VERITY_BLUFFS",
+        },
+        {
+            "id": "WARP_VERITY_BLUFFS_EAST_GATE_TO_FLOAROMA_2",
+            "x": 152,
+            "z": 659,
+            "dest_header_id": "MAP_HEADER_VERITY_BLUFFS_EAST_GATE_TO_FLOAROMA",
             "dest_warp_id": "WARP_VERITY_BLUFFS",
         },
     ]

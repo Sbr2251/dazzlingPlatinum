@@ -115,6 +115,28 @@ def inject_black2_textures_into_set006(b2_texs: list[bytes]) -> dict[str, tuple[
         ("sp_wall_a",  "b2_sp_wall_a"),
         ("sp_yuka_c",  "b2_sp_yuka_c"),
     ])
+    # Solid pitch-dark recessed portal interior texture (16x16 fmt=3 4bpp, RGB 10..20) for the Circular Spiral Tower doorway!
+    dark_im = Image.new("RGBA", (16, 16), (12, 16, 22, 255))
+    px = dark_im.load()
+    pal_rgb = [
+        (8, 10, 14), (10, 13, 18), (13, 16, 22), (17, 21, 28),
+    ] + [(12, 15, 20)] * 12
+    idx_rows = bytearray()
+    for py in range(16):
+        row = []
+        for pxx in range(16):
+            edge = min(pxx, 15 - pxx, py)
+            ci = 0 if edge < 2 else min(3, 1 + py // 6)
+            row.append(ci)
+            r, g, b = pal_rgb[ci]
+            px[pxx, py] = (r, g, b, 255)
+        for pxx in range(0, 16, 2):
+            idx_rows.append(row[pxx] | (row[pxx + 1] << 4))
+    pal_bgr555 = [((r >> 3) | ((g >> 3) << 5) | ((b >> 3) << 10)) for (r, g, b) in pal_rgb]
+    textures.append({"name": "b2_tw_portal", "w": 16, "h": 16, "fmt": 3, "c0": 0, "data": bytes(idx_rows)})
+    palettes.append({"name": "b2_tw_portal_pl", "colors": pal_bgr555})
+    tex_dims["b2_tw_portal"] = (16, 16)
+    dark_im.resize((64, 64), Image.Resampling.NEAREST).save(OUT_BY_NAME / "b2_tw_portal.png")
 
     out_bytes = nsbtx.build(textures, palettes)
     TEXSET06.write_bytes(out_bytes)
@@ -197,8 +219,10 @@ class B2MeshAssembler:
         alpha=31,
         lights=1,
         pal_name=None,
+        colors=None,
+        mat_key=None,
     ):
-        mk = self.ensure_mat(tex_name, pal_name=pal_name, cull=cull, alpha=alpha, lights=lights)
+        mk = self.ensure_mat(tex_name, pal_name=pal_name, cull=cull, alpha=alpha, lights=lights, mat_key=mat_key)
         sm = self.submeshes[mk]
         b = len(sm["positions"])
         for x, y, z in (p0, p1, p2, p3):
@@ -209,7 +233,7 @@ class B2MeshAssembler:
         if sm["normals"] is not None:
             sm["normals"].extend([normal] * 4)
         if sm["colors"] is not None:
-            sm["colors"].extend([(255, 255, 255)] * 4)
+            sm["colors"].extend(list(colors) if colors is not None else [(255, 255, 255)] * 4)
         sm["quads"].append((b, b + 1, b + 2, b + 3))
 
     def stamp_b2_chunk_part(
@@ -587,13 +611,13 @@ def build_canalave_681_black2(b2_maps: list[bytes], tex_dims: dict[str, tuple[in
         (65.5, 672.0),
     ], width=0.50, y=-0.42)
 
-    # VISIBLE, UNCLIPPED 16-sided Black 2 Blue-Stone Cylindrical Spiral Tower Bastion (cx=53.5, cz=686.6, R=1.95, y=-0.65..4.45)
-    # 100% INSIDE the viewport on BOTH #1 & #2 (zero y=0 cropping!), solid full-radius parapet roof (ZERO grass bleed!),
-    # and clean clearance from the Gatehouse tan corner pillar & blue windows!
-    tw_cx, tw_cz, tw_r = 53.5, 686.6, 1.95
+    # GRAND 16-SIDED BLACK 2 BLUE-STONE CIRCULAR SPIRAL TOWER (cx=59.0, cz=685.95, R=2.75, y=deck_y..4.18)!
+    # Replaces prop_model_039 completely: roof at y=4.20 cleanly clears cliff_y=4.00 (+0.20 tiles -> ZERO grass bleed/Z-fighting!)
+    # AND stays completely below y=0 on BOTH #1 & #2!
+    tw_cx, tw_cz, tw_r = 59.0, 685.95, 2.75
     tw_n = 16
-    tw_y0, tw_y1 = -0.65, 4.45
-    roof_r = tw_r + 0.18
+    tw_y0, tw_y1 = deck_y, 4.18
+    roof_r = tw_r + 0.16
     for i in range(tw_n):
         a0 = 2.0 * math.pi * i / tw_n
         a1 = 2.0 * math.pi * (i + 1) / tw_n
@@ -601,45 +625,69 @@ def build_canalave_681_black2(b2_maps: list[bytes], tex_dims: dict[str, tuple[in
         x0t, z0t = tw_cx + tw_r * math.cos(a0), tw_cz + tw_r * math.sin(a0)
         x1t, z1t = tw_cx + tw_r * math.cos(a1), tw_cz + tw_r * math.sin(a1)
         nrm_out = (math.cos(am), 0.0, math.sin(am))
-        # Outward CCW cylindrical blue-stone masonry shaft
         asm.quad_world(
             "b2_sp_wall_a",
             (x1t, tw_y1, z1t), (x1t, tw_y0, z1t),
             (x0t, tw_y0, z0t), (x0t, tw_y1, z0t),
-            [(0.0, 0.0), (0.0, 2.0), (0.55, 2.0), (0.55, 0.0)],
+            [(0.0, 0.0), (0.0, 1.55), (0.60, 1.55), (0.60, 0.0)],
             normal=nrm_out,
         )
-        # Carved limestone plinth (y=1.55..1.85), mid belt (y=2.95..3.22) & summit parapet cornice (y=4.18..4.50)
-        for ry0, ry1, rr in ((1.55, 1.85, tw_r + 0.14), (2.95, 3.22, tw_r + 0.12), (4.18, 4.50, roof_r)):
+        for ry0, ry1, rr in ((deck_y, deck_y + 0.26, tw_r + 0.13), (2.88, 3.10, tw_r + 0.11), (3.96, 4.24, roof_r)):
             rx0, rz0 = tw_cx + rr * math.cos(a0), tw_cz + rr * math.sin(a0)
             rx1, rz1 = tw_cx + rr * math.cos(a1), tw_cz + rr * math.sin(a1)
             asm.quad_world(
                 "b2_sp_yuka_c",
                 (rx1, ry1, rz1), (rx1, ry0, rz1), (rx0, ry0, rz0), (rx0, ry1, rz0),
-                [(0.0, 0.0), (0.0, 0.30), (0.55, 0.30), (0.55, 0.0)],
+                [(0.0, 0.0), (0.0, 0.26), (0.60, 0.26), (0.60, 0.0)],
                 normal=nrm_out,
             )
             asm.quad_world(
                 "b2_sp_yuka_c",
                 (x1t, ry1, z1t), (rx1, ry1, rz1), (rx0, ry1, rz0), (x0t, ry1, z0t),
-                [(0.0, 0.0), (0.0, 0.22), (0.55, 0.22), (0.55, 0.0)],
+                [(0.0, 0.0), (0.0, 0.22), (0.60, 0.22), (0.60, 0.0)],
                 normal=(0.0, 1.0, 0.0),
             )
-        # Watertight FULL-RADIUS stone parapet roof disc at y=4.44 (spans out to roof_r -> ZERO grass bleed through rim!)
         rx0_top, rz0_top = tw_cx + roof_r * math.cos(a0), tw_cz + roof_r * math.sin(a0)
         rx1_top, rz1_top = tw_cx + roof_r * math.cos(a1), tw_cz + roof_r * math.sin(a1)
         asm.quad_world(
             "b2_sp_yuka_c",
-            (tw_cx, 4.44, tw_cz), (rx1_top, 4.44, rz1_top), (rx0_top, 4.44, rz0_top), (tw_cx, 4.44, tw_cz),
+            (tw_cx, 4.20, tw_cz), (rx1_top, 4.20, rz1_top), (rx0_top, 4.20, rz0_top), (tw_cx, 4.20, tw_cz),
             [(0.5, 0.5), (0.0, 0.0), (1.0, 0.0), (0.5, 0.5)],
             normal=(0.0, 1.0, 0.0),
         )
-    # Welded circular waterline surf ring hugging strictly OUTSIDE the circular tower base!
-    tw_ring = [(tw_cx + tw_r * math.cos(2.0 * math.pi * k / tw_n), tw_cz + tw_r * math.sin(2.0 * math.pi * k / tw_n)) for k in range(tw_n, -1, -1)]
-    add_welded_foam_ribbon(tw_ring, width=0.45, y=-0.42)
-    # Compact blue-stone base buttress joining the Spiral Tower cleanly into the Gatehouse lower stone wall (strictly below windows!)
-    add_box("b2_sp_wall_a", 55.1, deck_y, 685.2, 56.5, 3.25, 687.4, u_rep=0.8, v_rep=0.9)
-    add_box("b2_sp_yuka_c", 55.05, 3.25, 685.15, 56.55, 3.45, 687.45, u_rep=0.9, v_rep=0.22)
+
+    # Grand Carved Limestone South Entrance Porch protruding cleanly IN FRONT of the cylinder wall (z=688.60 -> 689.38)!
+    # Genuine pitch-dark recessed doorway portal (b2_tw_portal texture at z=688.96, strictly in front of cylinder wall z=688.60!)
+    add_box("b2_sp_yuka_c", 57.38, deck_y, 688.25, 58.04, 3.32, 689.26, u_rep=0.45, v_rep=1.05)
+    add_box("b2_sp_yuka_c", 59.96, deck_y, 688.25, 60.62, 3.32, 689.26, u_rep=0.45, v_rep=1.05)
+    add_box("b2_sp_yuka_c", 57.30, deck_y, 688.20, 58.10, deck_y + 0.28, 689.34, u_rep=0.45, v_rep=0.25)
+    add_box("b2_sp_yuka_c", 59.90, deck_y, 688.20, 60.70, deck_y + 0.28, 689.34, u_rep=0.45, v_rep=0.25)
+    # Unified seamless carved limestone arch lintel & cornice header (single continuous UV -> NO center seam!)
+    add_box("b2_sp_yuka_c", 57.28, 3.32, 688.20, 60.72, 3.66, 689.38, u_rep=0.75, v_rep=0.28)
+    # Dedicated pitch-dark recessed portal interior (b2_tw_portal, strictly in front of cylinder wall z=688.60 -> z=688.96!)
+    asm.quad_world(
+        "b2_tw_portal",
+        (58.02, 3.34, 688.96), (58.02, deck_y, 688.96),
+        (59.98, deck_y, 688.96), (59.98, 3.34, 688.96),
+        [(0.0, 0.0), (0.0, 1.0), (1.0, 1.0), (1.0, 0.0)],
+        normal=(0.0, 0.0, 1.0),
+    )
+    # Dark interior recess floor inside the doorway threshold (z=688.96..689.26)
+    asm.quad_world(
+        "b2_tw_portal",
+        (58.02, deck_y + 0.04, 688.96), (58.02, deck_y + 0.04, 689.26),
+        (59.98, deck_y + 0.04, 689.26), (59.98, deck_y + 0.04, 688.96),
+        [(0.0, 0.6), (0.0, 1.0), (1.0, 1.0), (1.0, 0.6)],
+        normal=(0.0, 1.0, 0.0),
+    )
+    # Single continuous seamless limestone entry step apron (z=689.26..689.95)
+    asm.quad_world(
+        "b2_sp_yuka_c",
+        (57.85, deck_y + 0.03, 689.26), (57.85, deck_y + 0.03, 689.95),
+        (60.15, deck_y + 0.03, 689.95), (60.15, deck_y + 0.03, 689.26),
+        [(0.10, 0.10), (0.10, 0.65), (0.85, 0.65), (0.85, 0.10)],
+        normal=(0.0, 1.0, 0.0),
+    )
 
     # 6. REAL BLACK 2 CASTELIA BAY WATERFRONT OVERLOOK (north edge of Canalave Plaza: x=47..61, z=701.8..704.05, y=0.0)!
     asm.quad_world(
@@ -733,14 +781,9 @@ def build_canalave_681_black2(b2_maps: list[bytes], tex_dims: dict[str, tuple[in
 
     bdhc_bytes = mapdata.write_bdhc(bdhc_dict)
     perm_bytes = mapdata.write_permissions(perms)
-    # Real Sinnoh North-South Route Gatehouse prop (prop_model_039, id=39) at (wx=59.0, wz=687.0, y=1.0+deck_y)
-    props_bytes = mapdata.write_props([
-        {
-            "model": 39,
-            "pos": [int(round((27.0 - 16.0) * 65536)), int(round((1.0 + deck_y) * 65536)), int(round((15.0 - 16.0) * 65536))],
-        }
-    ])
-    print(f"Built MAP_681 (Black 2 Driftveil Drawbridge + Castelia Overlook + Gatehouse): bmd={len(bmd_bytes)} B")
+    # Player enters the 16-sided Black 2 Circular Spiral Tower directly (no generic prop_model_039 gatehouse!)
+    props_bytes = mapdata.write_props([])
+    print(f"Built MAP_681 (Black 2 Harbor Bridge + Castelia Overlook + Direct Circular Spiral Tower Entrance): bmd={len(bmd_bytes)} B")
     return mapdata.pack(perm_bytes, props_bytes, bmd_bytes, bdhc_bytes)
 
 

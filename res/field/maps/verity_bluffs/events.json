@@ -204,6 +204,20 @@
             "z": 662,
             "dest_header_id": "MAP_HEADER_CANALAVE_NORTH_GATE_TO_VERITY_BLUFFS",
             "dest_warp_id": "WARP_VERITY_BLUFFS"
+        },
+        {
+            "id": "WARP_VERITY_BLUFFS_EAST_GATE_TO_FLOAROMA_1",
+            "x": 152,
+            "z": 658,
+            "dest_header_id": "MAP_HEADER_VERITY_BLUFFS_EAST_GATE_TO_FLOAROMA",
+            "dest_warp_id": "WARP_VERITY_BLUFFS"
+        },
+        {
+            "id": "WARP_VERITY_BLUFFS_EAST_GATE_TO_FLOAROMA_2",
+            "x": 152,
+            "z": 659,
+            "dest_header_id": "MAP_HEADER_VERITY_BLUFFS_EAST_GATE_TO_FLOAROMA",
+            "dest_warp_id": "WARP_VERITY_BLUFFS"
         }
     ],
     "coord_events": []
