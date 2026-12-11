@@ -436,14 +436,14 @@ def build_canalave_681_black2(b2_maps: list[bytes], tex_dims: dict[str, tuple[in
             add_box("b2_c3_bayblock2", px - 0.10, py, pz - 0.10, px + 0.10, py + h, pz + 0.10, u_rep=0.25, v_rep=1.0)
 
     # Clean posted Castelia railings:
-    # - North span terminates cleanly into a stone abutment post right at the Gatehouse quay corner (x=56.6, z=690.35)!
+    # - North span terminates cleanly into a stone abutment post right at the widened Tower quay corner (x=54.6, z=690.35)!
     # - South span runs cleanly from West Ramp (38.8) to East Ramp west edge (57.7)
-    # - East landing edge stops cleanly at a stone abutment post (60.78, 690.75) strictly clear of the Gatehouse corner!
-    add_castelia_rail(35.8, 690.35, 56.6, 690.35, deck_y, deck_y)
+    # - East landing edge stops cleanly at a stone abutment post (60.78, 690.75) strictly clear of the wide tower base!
+    add_castelia_rail(35.8, 690.35, 54.6, 690.35, deck_y, deck_y)
     add_castelia_rail(38.8, 693.95, 57.7, 693.95, deck_y, deck_y)
     add_castelia_rail(60.78, 694.0, 60.78, 690.75, deck_y, deck_y)
-    # Sturdy granite abutment corner piers anchoring both bridge handrails into the Gatehouse quay
-    add_box("b2_c3_bayblock2", 56.45, deck_y, 690.15, 56.85, deck_y + 1.02, 690.55, u_rep=0.5, v_rep=1.0)
+    # Sturdy granite abutment corner piers anchoring both bridge handrails into the Tower quay
+    add_box("b2_c3_bayblock2", 54.45, deck_y, 690.15, 54.85, deck_y + 1.02, 690.55, u_rep=0.5, v_rep=1.0)
     add_box("b2_c3_bayblock2", 60.58, deck_y, 690.55, 60.98, deck_y + 1.02, 690.95, u_rep=0.5, v_rep=1.0)
 
     # 3. East Bridge Approach Ramp (x=57.8..60.8, z=694.0..702.0, rising 0.0 -> deck_y)
@@ -497,14 +497,14 @@ def build_canalave_681_black2(b2_maps: list[bytes], tex_dims: dict[str, tuple[in
     add_castelia_rail(35.82, 694.0, 35.82, 704.0, deck_y, 0.0)
     add_castelia_rail(38.78, 694.0, 38.78, 704.0, deck_y, 0.0)
 
-    # 5. Solid Black 2 Castelia Granite North Gatehouse Quay Foundation (x=55.0..63.0, z=683.2..690.35, y=-0.65..deck_y)
-    # Lower timber/masonry retaining wall top by 0.06 tiles beneath granite cap -> ZERO 1px wood sliver along seam!
-    add_box("b2_c3_sanbashi", 55.0, -0.65, 683.2, 63.0, deck_y - 0.06, 690.35, u_rep=3.0, v_rep=1.6)
+    # 5. Solid Widened Black 2 Castelia Granite Tower Quay Foundation (x=54.0..64.0, z=683.2..690.35, y=-0.65..deck_y)
+    # Supports the wider 7.3-tile-diameter Circular Spiral Tower solidly on BOTH west & east flanks!
+    add_box("b2_c3_sanbashi", 54.0, -0.65, 683.2, 64.0, deck_y - 0.06, 690.35, u_rep=3.6, v_rep=1.6)
     asm.quad_world(
         "b2_c3bay_yuka1",
-        (55.0, deck_y + 0.015, 683.2), (55.0, deck_y + 0.015, 690.35),
-        (63.0, deck_y + 0.015, 690.35), (63.0, deck_y + 0.015, 683.2),
-        [(0.0, 0.0), (0.0, 3.6), (4.0, 3.6), (4.0, 0.0)],
+        (54.0, deck_y + 0.015, 683.2), (54.0, deck_y + 0.015, 690.35),
+        (64.0, deck_y + 0.015, 690.35), (64.0, deck_y + 0.015, 683.2),
+        [(0.0, 0.0), (0.0, 3.6), (5.0, 3.6), (5.0, 0.0)],
     )
     # Helper: single continuous welded perimeter foam ribbon along a polyline of world (x, z) points!
     # Outward normal of each edge A->B in (+X right, +Z south) is (-dz, +dx)/len; consecutive edges share
@@ -555,11 +555,13 @@ def build_canalave_681_black2(b2_maps: list[bytes], tex_dims: dict[str, tuple[in
                 asm.quad_world("b2_sea_zanami", p0, p1, p2, p3,
                                [(u0, 0.0), (u0, 0.85), (u1, 0.85), (u1, 0.0)], normal=(0.0, 1.0, 0.0))
 
-    # 5b. BEVELED VERITY BLUFFS COASTAL CLIFF HEADLAND & VISIBLE BLACK 2 SPIRAL TOWER BASTION!
-    cliff_y = 4.00  # mesh_Y=4.00 -> world_Y=5.00 == Verity Bluffs (MAP_682)!
+    # 5b. TOWERING SHEER VERITY BLUFFS COASTAL CLIFF WALL (cliff_y=12.50 -> rises far off-screen above the bridge!)
+    # Because Verity Bluffs sits high above Canalave Bay, NO flat green bluff-top grass is visible from bridge level —
+    # ONLY the monumental weathered coastal rock cliff wall curving around the bay & embedding the giant Spiral Tower!
+    cliff_y = 12.50  # sheer rocky cliff soaring high off the top of the camera viewport!
 
     def add_cliff_wall(ax, az, bx, bz, y_top):
-        """Beveled coastal rock face A->B (outward normal = (-dz, +dx) in +X/+Z!) + grass overhang lip."""
+        """Towering sheer coastal rock strata face A->B (outward normal = (-dz, +dx) in +X/+Z!)."""
         length = math.hypot(bx - ax, bz - az)
         nx, nz = -(bz - az) / max(length, 1e-4), (bx - ax) / max(length, 1e-4)
         dy = y_top - (-0.65)
@@ -567,57 +569,47 @@ def build_canalave_681_black2(b2_maps: list[bytes], tex_dims: dict[str, tuple[in
             "b2_yamagake01",
             (ax, y_top, az), (ax, -0.65, az), (bx, -0.65, bz), (bx, y_top, bz),
             [(0.0, 0.0), (0.0, dy * 0.55), (length * 0.5, dy * 0.55), (length * 0.5, 0.0)],
-            normal=(nx, 0.15, nz),
-        )
-        ov = 0.24
-        asm.quad_world(
-            "b2_kusa01",
-            (ax, y_top + 0.02, az), (ax + nx * ov, y_top - 0.18, az + nz * ov),
-            (bx + nx * ov, y_top - 0.18, bz + nz * ov), (bx, y_top + 0.02, bz),
-            [(0.0, 0.0), (0.0, 0.25), (length * 0.5, 0.25), (length * 0.5, 0.0)],
-            normal=(nx * 0.5, 0.86, nz * 0.5),
+            normal=(nx, 0.12, nz),
         )
 
-    # Top grass plateau of the beveled Verity Bluffs coastal headland (smooth 45° wings on BOTH west & east!)
-    asm.quad_world(
-        "b2_kusa01",
-        (42.5, cliff_y, 672.0), (42.5, cliff_y, 679.2), (65.5, cliff_y, 679.2), (65.5, cliff_y, 672.0),
-        [(0.0, 0.0), (0.0, 3.6), (11.5, 3.6), (11.5, 0.0)], normal=(0.0, 1.0, 0.0),
-    )
-    asm.quad_world(
-        "b2_kusa01",
-        (47.5, cliff_y, 679.2), (52.5, cliff_y, 684.6), (63.0, cliff_y, 684.6), (65.5, cliff_y, 679.2),
-        [(0.0, 0.0), (2.5, 2.7), (8.0, 2.7), (9.2, 0.0)], normal=(0.0, 1.0, 0.0),
-    )
-    add_cliff_wall(42.5, 672.0, 42.5, 679.2, cliff_y)  # West headland flank
-    add_cliff_wall(42.5, 679.2, 47.5, 679.2, cliff_y)  # NW south cliff face
-    add_cliff_wall(47.5, 679.2, 52.5, 684.6, cliff_y)  # Smooth 45° west coastal bluff wing
-    add_cliff_wall(52.5, 684.6, 63.0, 684.6, cliff_y)  # Main Gatehouse cliff face
-    add_cliff_wall(63.0, 684.6, 65.5, 679.2, cliff_y)  # Smooth beveled east coastal bluff wing
-    add_cliff_wall(65.5, 679.2, 65.5, 672.0, cliff_y)  # East cliff flank
-
-    # ONE single continuous welded perimeter foam ribbon hugging the ENTIRE cliff + granite quay waterline!
-    # Constant narrow width (0.50 tiles), shared mitered vertices at every corner -> ZERO fins, beaks, or notches!
-    add_welded_foam_ribbon([
-        (42.5, 672.0),
+    # Organic faceted sheer coastal bluff perimeter sweeping across the ENTIRE northern bay horizon (wx=32.0..73.0)
+    # seamlessly meeting MAP_683's west gorge edge (wx=73.0) -> ZERO exposed chunk-seam step or bluff-top grass!
+    cliff_pts = [
+        (32.0, 676.5),
+        (37.5, 676.5),
         (42.5, 679.2),
-        (47.5, 679.2),
-        (52.5, 684.6),
-        (55.0, 684.6),
-        (55.0, 690.35),
-        (63.0, 690.35),
-        (63.0, 684.6),
-        (65.5, 679.2),
-        (65.5, 672.0),
-    ], width=0.50, y=-0.42)
+        (47.5, 679.6),
+        (52.0, 684.4),
+        (64.2, 684.4),
+        (67.2, 679.2),
+        (73.0, 672.0),
+    ]
+    for ci in range(len(cliff_pts) - 1):
+        add_cliff_wall(cliff_pts[ci][0], cliff_pts[ci][1], cliff_pts[ci + 1][0], cliff_pts[ci + 1][1], cliff_y)
 
-    # TALL TWO-STORY 16-SIDED BLACK 2 BLUE-STONE CIRCULAR SPIRAL TOWER (cx=59.0, cz=685.95, R=2.75, y=deck_y..8.65)!
-    # Rises a dramatic +4.65 tiles (two full stories!) ABOVE the Verity Bluffs cliff ledge (y=4.00) to match
-    # the two-story circular stairway climb inside MAP_686, with 2 tiers of recessed arrow-slit windows,
-    # 4 carved limestone belt cornices, and crenellated stone battlements up to y=9.08!
-    tw_cx, tw_cz, tw_r = 59.0, 685.95, 2.75
+    # ONE single continuous welded perimeter foam ribbon hugging the ENTIRE sheer cliff + widened granite quay waterline!
+    add_welded_foam_ribbon([
+        (32.0, 676.5),
+        (37.5, 676.5),
+        (42.5, 679.2),
+        (47.5, 679.6),
+        (52.0, 684.4),
+        (54.0, 684.4),
+        (54.0, 690.35),
+        (64.0, 690.35),
+        (64.0, 684.4),
+        (64.2, 684.4),
+        (67.2, 679.2),
+        (73.0, 672.0),
+    ], width=0.52, y=-0.42)
+
+    # MONUMENTAL WIDER & TALLER 16-SIDED BLACK 2 BLUE-STONE CIRCULAR SPIRAL TOWER (cx=59.0, cz=685.2, R=3.65, y=deck_y..12.2)!
+    # Embedded solidly into the towering sheer Verity Bluffs coastal cliff wall behind it — 7.3 tiles wide and rising
+    # 3+ full stories skyward past the cliff face with 4 horizontal limestone belt cornices & 3 stacked tiers of crisp
+    # facet-aligned arrow-slit windows!
+    tw_cx, tw_cz, tw_r = 59.0, 685.20, 3.65
     tw_n = 16
-    tw_y0, tw_y1 = deck_y, 8.65
+    tw_y0, tw_y1 = deck_y, 12.20
     roof_r = tw_r + 0.18
     for i in range(tw_n):
         a0 = 2.0 * math.pi * i / tw_n
@@ -626,118 +618,96 @@ def build_canalave_681_black2(b2_maps: list[bytes], tex_dims: dict[str, tuple[in
         x0t, z0t = tw_cx + tw_r * math.cos(a0), tw_cz + tw_r * math.sin(a0)
         x1t, z1t = tw_cx + tw_r * math.cos(a1), tw_cz + tw_r * math.sin(a1)
         nrm_out = (math.cos(am), 0.0, math.sin(am))
-        # Tall two-story cylindrical blue-stone masonry shaft (y=1.60 -> 8.65)
+        # Monumental wide cylindrical blue-stone masonry shaft rising straight up into the sheer cliff (y=1.60 -> 12.20)
         asm.quad_world(
             "b2_sp_wall_a",
             (x1t, tw_y1, z1t), (x1t, tw_y0, z1t),
             (x0t, tw_y0, z0t), (x0t, tw_y1, z0t),
-            [(0.0, 0.0), (0.0, 3.60), (0.60, 3.60), (0.60, 0.0)],
+            [(0.0, 0.0), (0.0, 5.20), (0.80, 5.20), (0.80, 0.0)],
             normal=nrm_out,
         )
-        # 4 carved limestone horizontal rings: base plinth (1.60..1.88), cliff-ledge belt (3.92..4.18),
-        # mid-tower second-story belt (6.18..6.44), & upper crown parapet cornice (8.38..8.70)!
+        # 5 carved limestone horizontal story rings: base plinth (1.60..1.92), Story 1 belt (4.25..4.55),
+        # Story 2 belt (6.85..7.15), Story 3 belt (9.45..9.75), & summit parapet cornice (11.90..12.25)!
         for ry0, ry1, rr in (
-            (deck_y, deck_y + 0.28, tw_r + 0.13),
-            (3.92, 4.18, tw_r + 0.14),
-            (6.18, 6.44, tw_r + 0.14),
-            (8.38, 8.70, roof_r),
+            (deck_y, deck_y + 0.32, tw_r + 0.14),
+            (4.25, 4.55, tw_r + 0.15),
+            (6.85, 7.15, tw_r + 0.15),
+            (9.45, 9.75, tw_r + 0.15),
+            (11.90, 12.25, roof_r),
         ):
             rx0, rz0 = tw_cx + rr * math.cos(a0), tw_cz + rr * math.sin(a0)
             rx1, rz1 = tw_cx + rr * math.cos(a1), tw_cz + rr * math.sin(a1)
             asm.quad_world(
                 "b2_sp_yuka_c",
                 (rx1, ry1, rz1), (rx1, ry0, rz1), (rx0, ry0, rz0), (rx0, ry1, rz0),
-                [(0.0, 0.0), (0.0, 0.26), (0.60, 0.26), (0.60, 0.0)],
+                [(0.0, 0.0), (0.0, 0.28), (0.75, 0.28), (0.75, 0.0)],
                 normal=nrm_out,
             )
             asm.quad_world(
                 "b2_sp_yuka_c",
                 (x1t, ry1, z1t), (rx1, ry1, rz1), (rx0, ry1, rz0), (x0t, ry1, z0t),
-                [(0.0, 0.0), (0.0, 0.22), (0.60, 0.22), (0.60, 0.0)],
+                [(0.0, 0.0), (0.0, 0.24), (0.75, 0.24), (0.75, 0.0)],
                 normal=(0.0, 1.0, 0.0),
             )
-        # Watertight circular stone roof deck at y=8.64
+        # Watertight circular stone roof deck at y=12.20
         rx0_top, rz0_top = tw_cx + roof_r * math.cos(a0), tw_cz + roof_r * math.sin(a0)
         rx1_top, rz1_top = tw_cx + roof_r * math.cos(a1), tw_cz + roof_r * math.sin(a1)
         asm.quad_world(
             "b2_sp_yuka_c",
-            (tw_cx, 8.64, tw_cz), (rx1_top, 8.64, rz1_top), (rx0_top, 8.64, rz0_top), (tw_cx, 8.64, tw_cz),
+            (tw_cx, 12.20, tw_cz), (rx1_top, 12.20, rz1_top), (rx0_top, 12.20, rz0_top), (tw_cx, 12.20, tw_cz),
             [(0.5, 0.5), (0.0, 0.0), (1.0, 0.0), (0.5, 0.5)],
             normal=(0.0, 1.0, 0.0),
         )
-        # Alternating carved limestone crenellations / merlons crowning the summit rim (y=8.68..9.10)!
-        if i % 2 == 0:
-            r_in, r_out = tw_r - 0.10, roof_r
-            y_b, y_t = 8.68, 9.10
-            ma0, ma1 = a0 + 0.04, a1 - 0.04
-            o0 = (tw_cx + r_out * math.cos(ma0), tw_cz + r_out * math.sin(ma0))
-            o1 = (tw_cx + r_out * math.cos(ma1), tw_cz + r_out * math.sin(ma1))
-            n0 = (tw_cx + r_in * math.cos(ma0), tw_cz + r_in * math.sin(ma0))
-            n1 = (tw_cx + r_in * math.cos(ma1), tw_cz + r_in * math.sin(ma1))
-            asm.quad_world("b2_sp_yuka_c", (o1[0], y_t, o1[1]), (o1[0], y_b, o1[1]), (o0[0], y_b, o0[1]), (o0[0], y_t, o0[1]),
-                           [(0, 0), (0, 0.35), (0.5, 0.35), (0.5, 0)], normal=nrm_out)
-            asm.quad_world("b2_sp_yuka_c", (n0[0], y_t, n0[1]), (n0[0], y_b, n0[1]), (n1[0], y_b, n1[1]), (n1[0], y_t, n1[1]),
-                           [(0, 0), (0, 0.35), (0.5, 0.35), (0.5, 0)], normal=(-nrm_out[0], 0.0, -nrm_out[2]))
-            asm.quad_world("b2_sp_yuka_c", (n1[0], y_t, n1[1]), (o1[0], y_t, o1[1]), (o0[0], y_t, o0[1]), (n0[0], y_t, n0[1]),
-                           [(0, 0), (0, 0.3), (0.5, 0.3), (0.5, 0)], normal=(0.0, 1.0, 0.0))
-            asm.quad_world("b2_sp_yuka_c", (o0[0], y_t, o0[1]), (o0[0], y_b, o0[1]), (n0[0], y_b, n0[1]), (n0[0], y_t, n0[1]),
-                           [(0, 0), (0, 0.35), (0.3, 0.35), (0.3, 0)], normal=(-math.sin(ma0), 0.0, math.cos(ma0)))
-            asm.quad_world("b2_sp_yuka_c", (n1[0], y_t, n1[1]), (n1[0], y_b, n1[1]), (o1[0], y_b, o1[1]), (o1[0], y_t, o1[1]),
-                           [(0, 0), (0, 0.35), (0.3, 0.35), (0.3, 0)], normal=(math.sin(ma1), 0.0, -math.cos(ma1)))
-        # TWO stacked tiers of crisp recessed dark medieval arrow-slit windows strictly parallel to each flat cylinder
-        # facet at outward offset +0.14*nrm_out (ZERO cylinder chord intersection or depth z-fighting at any angle!)
+        # THREE stacked tiers of crisp facet-aligned recessed dark medieval arrow-slit windows on the 4 front south-facing
+        # facets (i in 2,3,4,5 -> ZERO grazing silhouette edge protrusion on the far-east curve!)
         if i in (2, 3, 4, 5):
-            # Interpolate strictly along the flat facet segment (x0t,z0t) -> (x1t,z1t) between t=0.26..0.74, pushed outward by +0.14*nrm_out!
             def facet_pt(t, off):
                 return (x0t + (x1t - x0t) * t + nrm_out[0] * off, z0t + (z1t - z0t) * t + nrm_out[2] * off)
-            wx0, wz0 = facet_pt(0.26, 0.14)
-            wx1, wz1 = facet_pt(0.74, 0.14)
-            s0 = facet_pt(0.18, 0.21)
-            s1 = facet_pt(0.82, 0.21)
-            si0 = facet_pt(0.18, 0.04)
-            si1 = facet_pt(0.82, 0.04)
-            for wy_b, wy_t in ((4.68, 5.60), (6.95, 7.86)):
-                # Crisp dark arrow-slit window face (parallel to flat cylinder wall, +0.14 tiles clear!)
+            wx0, wz0 = facet_pt(0.28, 0.15)
+            wx1, wz1 = facet_pt(0.72, 0.15)
+            s0 = facet_pt(0.20, 0.23)
+            s1 = facet_pt(0.80, 0.23)
+            si0 = facet_pt(0.20, 0.04)
+            si1 = facet_pt(0.80, 0.04)
+            for wy_b, wy_t in ((5.05, 6.15), (7.65, 8.75), (10.25, 11.35)):
                 asm.quad_world("b2_tw_portal",
                                (wx1, wy_t, wz1), (wx1, wy_b, wz1), (wx0, wy_b, wz0), (wx0, wy_t, wz0),
                                [(0.1, 0.0), (0.1, 1.0), (0.9, 1.0), (0.9, 0.0)], normal=nrm_out)
-                # Solid projecting limestone window sill (front + top cap so sill looks crisp & 3D!)
                 asm.quad_world("b2_sp_yuka_c",
-                               (s1[0], wy_b, s1[1]), (s1[0], wy_b - 0.15, s1[1]), (s0[0], wy_b - 0.15, s0[1]), (s0[0], wy_b, s0[1]),
-                               [(0, 0), (0, 0.25), (0.4, 0.25), (0.4, 0)], normal=nrm_out)
+                               (s1[0], wy_b, s1[1]), (s1[0], wy_b - 0.16, s1[1]), (s0[0], wy_b - 0.16, s0[1]), (s0[0], wy_b, s0[1]),
+                               [(0, 0), (0, 0.25), (0.45, 0.25), (0.45, 0)], normal=nrm_out)
                 asm.quad_world("b2_sp_yuka_c",
                                (si1[0], wy_b, si1[1]), (s1[0], wy_b, s1[1]), (s0[0], wy_b, s0[1]), (si0[0], wy_b, si0[1]),
-                               [(0, 0), (0, 0.25), (0.4, 0.25), (0.4, 0)], normal=(0.0, 1.0, 0.0))
+                               [(0, 0), (0, 0.25), (0.45, 0.25), (0.45, 0)], normal=(0.0, 1.0, 0.0))
 
-    # Grand Carved Limestone South Entrance Porch protruding cleanly IN FRONT of the cylinder wall (z=688.60 -> 689.38)!
-    # Genuine pitch-dark recessed doorway portal (b2_tw_portal texture at z=688.96, strictly in front of cylinder wall z=688.60!)
-    add_box("b2_sp_yuka_c", 57.38, deck_y, 688.25, 58.04, 3.32, 689.26, u_rep=0.45, v_rep=1.05)
-    add_box("b2_sp_yuka_c", 59.96, deck_y, 688.25, 60.62, 3.32, 689.26, u_rep=0.45, v_rep=1.05)
-    add_box("b2_sp_yuka_c", 57.30, deck_y, 688.20, 58.10, deck_y + 0.28, 689.34, u_rep=0.45, v_rep=0.25)
-    add_box("b2_sp_yuka_c", 59.90, deck_y, 688.20, 60.70, deck_y + 0.28, 689.34, u_rep=0.45, v_rep=0.25)
+    # Grand Carved Limestone South Entrance Porch protruding cleanly IN FRONT of the wider cylinder wall (z=688.85 -> 689.58)!
+    add_box("b2_sp_yuka_c", 57.28, deck_y, 688.25, 57.98, 3.56, 689.46, u_rep=0.50, v_rep=1.15)
+    add_box("b2_sp_yuka_c", 60.02, deck_y, 688.25, 60.72, 3.56, 689.46, u_rep=0.50, v_rep=1.15)
+    add_box("b2_sp_yuka_c", 57.18, deck_y, 688.20, 58.06, deck_y + 0.32, 689.54, u_rep=0.50, v_rep=0.25)
+    add_box("b2_sp_yuka_c", 59.94, deck_y, 688.20, 60.82, deck_y + 0.32, 689.54, u_rep=0.50, v_rep=0.25)
     # Unified seamless carved limestone arch lintel & cornice header (single continuous UV -> NO center seam!)
-    add_box("b2_sp_yuka_c", 57.28, 3.32, 688.20, 60.72, 3.66, 689.38, u_rep=0.75, v_rep=0.28)
-    # Dedicated pitch-dark recessed portal interior (b2_tw_portal, strictly in front of cylinder wall z=688.60 -> z=688.96!)
+    add_box("b2_sp_yuka_c", 57.16, 3.56, 688.20, 60.84, 3.94, 689.58, u_rep=0.75, v_rep=0.30)
+    # Dedicated pitch-dark recessed portal interior (z=689.18, strictly in front of cylinder wall z=688.85!)
     asm.quad_world(
         "b2_tw_portal",
-        (58.02, 3.34, 688.96), (58.02, deck_y, 688.96),
-        (59.98, deck_y, 688.96), (59.98, 3.34, 688.96),
+        (57.98, 3.58, 689.18), (57.98, deck_y, 689.18),
+        (60.02, deck_y, 689.18), (60.02, 3.58, 689.18),
         [(0.0, 0.0), (0.0, 1.0), (1.0, 1.0), (1.0, 0.0)],
         normal=(0.0, 0.0, 1.0),
     )
-    # Dark interior recess floor inside the doorway threshold (z=688.96..689.26)
+    # Dark interior recess floor inside the doorway threshold (z=689.18..689.46)
     asm.quad_world(
         "b2_tw_portal",
-        (58.02, deck_y + 0.04, 688.96), (58.02, deck_y + 0.04, 689.26),
-        (59.98, deck_y + 0.04, 689.26), (59.98, deck_y + 0.04, 688.96),
+        (57.98, deck_y + 0.04, 689.18), (57.98, deck_y + 0.04, 689.46),
+        (60.02, deck_y + 0.04, 689.46), (60.02, deck_y + 0.04, 689.18),
         [(0.0, 0.6), (0.0, 1.0), (1.0, 1.0), (1.0, 0.6)],
         normal=(0.0, 1.0, 0.0),
     )
-    # Single continuous seamless limestone entry step apron (z=689.26..689.95)
+    # Single continuous seamless limestone entry step apron (z=689.46..690.08)
     asm.quad_world(
         "b2_sp_yuka_c",
-        (57.85, deck_y + 0.03, 689.26), (57.85, deck_y + 0.03, 689.95),
-        (60.15, deck_y + 0.03, 689.95), (60.15, deck_y + 0.03, 689.26),
+        (57.78, deck_y + 0.03, 689.46), (57.78, deck_y + 0.03, 690.08),
+        (60.22, deck_y + 0.03, 690.08), (60.22, deck_y + 0.03, 689.46),
         [(0.10, 0.10), (0.10, 0.65), (0.85, 0.65), (0.85, 0.10)],
         normal=(0.0, 1.0, 0.0),
     )
