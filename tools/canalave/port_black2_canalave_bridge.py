@@ -498,8 +498,8 @@ def build_canalave_681_black2(b2_maps: list[bytes], tex_dims: dict[str, tuple[in
     add_castelia_rail(38.78, 694.0, 38.78, 704.0, deck_y, 0.0)
 
     # 5. Solid Black 2 Castelia Granite North Gatehouse Quay Foundation (x=55.0..63.0, z=683.2..690.35, y=-0.65..deck_y)
-    # Uses add_box() for 100% outward-facing CCW vertical retaining walls descending solidly into the sea!
-    add_box("b2_c3_sanbashi", 55.0, -0.65, 683.2, 63.0, deck_y, 690.35, u_rep=3.0, v_rep=1.6)
+    # Lower timber/masonry retaining wall top by 0.06 tiles beneath granite cap -> ZERO 1px wood sliver along seam!
+    add_box("b2_c3_sanbashi", 55.0, -0.65, 683.2, 63.0, deck_y - 0.06, 690.35, u_rep=3.0, v_rep=1.6)
     asm.quad_world(
         "b2_c3bay_yuka1",
         (55.0, deck_y + 0.015, 683.2), (55.0, deck_y + 0.015, 690.35),
@@ -611,13 +611,14 @@ def build_canalave_681_black2(b2_maps: list[bytes], tex_dims: dict[str, tuple[in
         (65.5, 672.0),
     ], width=0.50, y=-0.42)
 
-    # TALL 16-SIDED BLACK 2 BLUE-STONE CIRCULAR SPIRAL TOWER (cx=59.0, cz=685.95, R=2.75, y=deck_y..6.25)!
-    # Rises a dramatic +2.25 tiles ABOVE the Verity Bluffs cliff ledge (y=4.00) matching MAP_682's summit turret,
-    # with cliff-level belt cornice, upper-story recessed narrow tower windows, and crenellated stone battlements!
+    # TALL TWO-STORY 16-SIDED BLACK 2 BLUE-STONE CIRCULAR SPIRAL TOWER (cx=59.0, cz=685.95, R=2.75, y=deck_y..8.65)!
+    # Rises a dramatic +4.65 tiles (two full stories!) ABOVE the Verity Bluffs cliff ledge (y=4.00) to match
+    # the two-story circular stairway climb inside MAP_686, with 2 tiers of recessed arrow-slit windows,
+    # 4 carved limestone belt cornices, and crenellated stone battlements up to y=9.08!
     tw_cx, tw_cz, tw_r = 59.0, 685.95, 2.75
     tw_n = 16
-    tw_y0, tw_y1 = deck_y, 6.25
-    roof_r = tw_r + 0.16
+    tw_y0, tw_y1 = deck_y, 8.65
+    roof_r = tw_r + 0.18
     for i in range(tw_n):
         a0 = 2.0 * math.pi * i / tw_n
         a1 = 2.0 * math.pi * (i + 1) / tw_n
@@ -625,16 +626,22 @@ def build_canalave_681_black2(b2_maps: list[bytes], tex_dims: dict[str, tuple[in
         x0t, z0t = tw_cx + tw_r * math.cos(a0), tw_cz + tw_r * math.sin(a0)
         x1t, z1t = tw_cx + tw_r * math.cos(a1), tw_cz + tw_r * math.sin(a1)
         nrm_out = (math.cos(am), 0.0, math.sin(am))
-        # Tall cylindrical blue-stone masonry shaft rising from bridge quay (1.60) high above Verity Bluffs cliff (6.25)!
+        # Tall two-story cylindrical blue-stone masonry shaft (y=1.60 -> 8.65)
         asm.quad_world(
             "b2_sp_wall_a",
             (x1t, tw_y1, z1t), (x1t, tw_y0, z1t),
             (x0t, tw_y0, z0t), (x0t, tw_y1, z0t),
-            [(0.0, 0.0), (0.0, 2.40), (0.60, 2.40), (0.60, 0.0)],
+            [(0.0, 0.0), (0.0, 3.60), (0.60, 3.60), (0.60, 0.0)],
             normal=nrm_out,
         )
-        # 3 carved limestone horizontal rings: base plinth (1.60..1.88), cliff-ledge belt (3.92..4.18), & crown cornice (5.98..6.30)
-        for ry0, ry1, rr in ((deck_y, deck_y + 0.28, tw_r + 0.13), (3.92, 4.18, tw_r + 0.14), (5.98, 6.30, roof_r)):
+        # 4 carved limestone horizontal rings: base plinth (1.60..1.88), cliff-ledge belt (3.92..4.18),
+        # mid-tower second-story belt (6.18..6.44), & upper crown parapet cornice (8.38..8.70)!
+        for ry0, ry1, rr in (
+            (deck_y, deck_y + 0.28, tw_r + 0.13),
+            (3.92, 4.18, tw_r + 0.14),
+            (6.18, 6.44, tw_r + 0.14),
+            (8.38, 8.70, roof_r),
+        ):
             rx0, rz0 = tw_cx + rr * math.cos(a0), tw_cz + rr * math.sin(a0)
             rx1, rz1 = tw_cx + rr * math.cos(a1), tw_cz + rr * math.sin(a1)
             asm.quad_world(
@@ -649,26 +656,24 @@ def build_canalave_681_black2(b2_maps: list[bytes], tex_dims: dict[str, tuple[in
                 [(0.0, 0.0), (0.0, 0.22), (0.60, 0.22), (0.60, 0.0)],
                 normal=(0.0, 1.0, 0.0),
             )
-        # Watertight circular stone roof deck at y=6.24
+        # Watertight circular stone roof deck at y=8.64
         rx0_top, rz0_top = tw_cx + roof_r * math.cos(a0), tw_cz + roof_r * math.sin(a0)
         rx1_top, rz1_top = tw_cx + roof_r * math.cos(a1), tw_cz + roof_r * math.sin(a1)
         asm.quad_world(
             "b2_sp_yuka_c",
-            (tw_cx, 6.24, tw_cz), (rx1_top, 6.24, rz1_top), (rx0_top, 6.24, rz0_top), (tw_cx, 6.24, tw_cz),
+            (tw_cx, 8.64, tw_cz), (rx1_top, 8.64, rz1_top), (rx0_top, 8.64, rz0_top), (tw_cx, 8.64, tw_cz),
             [(0.5, 0.5), (0.0, 0.0), (1.0, 0.0), (0.5, 0.5)],
             normal=(0.0, 1.0, 0.0),
         )
-        # Alternating carved limestone crenellations / merlons around the circular summit rim (y=6.28..6.66)!
+        # Alternating carved limestone crenellations / merlons crowning the summit rim (y=8.68..9.10)!
         if i % 2 == 0:
             r_in, r_out = tw_r - 0.10, roof_r
-            y_b, y_t = 6.28, 6.66
-            # Slightly inset angular span so each merlon has crisp gaps between crenellations
+            y_b, y_t = 8.68, 9.10
             ma0, ma1 = a0 + 0.04, a1 - 0.04
             o0 = (tw_cx + r_out * math.cos(ma0), tw_cz + r_out * math.sin(ma0))
             o1 = (tw_cx + r_out * math.cos(ma1), tw_cz + r_out * math.sin(ma1))
             n0 = (tw_cx + r_in * math.cos(ma0), tw_cz + r_in * math.sin(ma0))
             n1 = (tw_cx + r_in * math.cos(ma1), tw_cz + r_in * math.sin(ma1))
-            # Outer face, inner face, top cap, left & right sides
             asm.quad_world("b2_sp_yuka_c", (o1[0], y_t, o1[1]), (o1[0], y_b, o1[1]), (o0[0], y_b, o0[1]), (o0[0], y_t, o0[1]),
                            [(0, 0), (0, 0.35), (0.5, 0.35), (0.5, 0)], normal=nrm_out)
             asm.quad_world("b2_sp_yuka_c", (n0[0], y_t, n0[1]), (n0[0], y_b, n0[1]), (n1[0], y_b, n1[1]), (n1[0], y_t, n1[1]),
@@ -679,22 +684,30 @@ def build_canalave_681_black2(b2_maps: list[bytes], tex_dims: dict[str, tuple[in
                            [(0, 0), (0, 0.35), (0.3, 0.35), (0.3, 0)], normal=(-math.sin(ma0), 0.0, math.cos(ma0)))
             asm.quad_world("b2_sp_yuka_c", (n1[0], y_t, n1[1]), (n1[0], y_b, n1[1]), (o1[0], y_b, o1[1]), (o1[0], y_t, o1[1]),
                            [(0, 0), (0, 0.35), (0.3, 0.35), (0.3, 0)], normal=(math.sin(ma1), 0.0, -math.cos(ma1)))
-        # Upper-story dark recessed arrow-slit tower windows on the 3 south-facing facets (y=4.58..5.52)!
+        # TWO stacked tiers of crisp recessed dark medieval arrow-slit windows strictly parallel to each flat cylinder
+        # facet at outward offset +0.14*nrm_out (ZERO cylinder chord intersection or depth z-fighting at any angle!)
         if i in (2, 3, 4, 5):
-            # Center narrow dark slit window on facet mid-angle slightly proud of cylinder face (r + 0.05)
-            wa0, wa1 = am - 0.075, am + 0.075
-            rw = tw_r + 0.05
-            wx0, wz0 = tw_cx + rw * math.cos(wa0), tw_cz + rw * math.sin(wa0)
-            wx1, wz1 = tw_cx + rw * math.cos(wa1), tw_cz + rw * math.sin(wa1)
-            asm.quad_world("b2_tw_portal",
-                           (wx1, 5.52, wz1), (wx1, 4.58, wz1), (wx0, 4.58, wz0), (wx0, 5.52, wz0),
-                           [(0.1, 0.0), (0.1, 1.0), (0.9, 1.0), (0.9, 0.0)], normal=nrm_out)
-            # Crisp stone window sill below each arrow-slit window
-            s0 = (tw_cx + (rw + 0.08) * math.cos(wa0 - 0.03), tw_cz + (rw + 0.08) * math.sin(wa0 - 0.03))
-            s1 = (tw_cx + (rw + 0.08) * math.cos(wa1 + 0.03), tw_cz + (rw + 0.08) * math.sin(wa1 + 0.03))
-            asm.quad_world("b2_sp_yuka_c",
-                           (s1[0], 4.58, s1[1]), (s1[0], 4.44, s1[1]), (s0[0], 4.44, s0[1]), (s0[0], 4.58, s0[1]),
-                           [(0, 0), (0, 0.25), (0.4, 0.25), (0.4, 0)], normal=nrm_out)
+            # Interpolate strictly along the flat facet segment (x0t,z0t) -> (x1t,z1t) between t=0.26..0.74, pushed outward by +0.14*nrm_out!
+            def facet_pt(t, off):
+                return (x0t + (x1t - x0t) * t + nrm_out[0] * off, z0t + (z1t - z0t) * t + nrm_out[2] * off)
+            wx0, wz0 = facet_pt(0.26, 0.14)
+            wx1, wz1 = facet_pt(0.74, 0.14)
+            s0 = facet_pt(0.18, 0.21)
+            s1 = facet_pt(0.82, 0.21)
+            si0 = facet_pt(0.18, 0.04)
+            si1 = facet_pt(0.82, 0.04)
+            for wy_b, wy_t in ((4.68, 5.60), (6.95, 7.86)):
+                # Crisp dark arrow-slit window face (parallel to flat cylinder wall, +0.14 tiles clear!)
+                asm.quad_world("b2_tw_portal",
+                               (wx1, wy_t, wz1), (wx1, wy_b, wz1), (wx0, wy_b, wz0), (wx0, wy_t, wz0),
+                               [(0.1, 0.0), (0.1, 1.0), (0.9, 1.0), (0.9, 0.0)], normal=nrm_out)
+                # Solid projecting limestone window sill (front + top cap so sill looks crisp & 3D!)
+                asm.quad_world("b2_sp_yuka_c",
+                               (s1[0], wy_b, s1[1]), (s1[0], wy_b - 0.15, s1[1]), (s0[0], wy_b - 0.15, s0[1]), (s0[0], wy_b, s0[1]),
+                               [(0, 0), (0, 0.25), (0.4, 0.25), (0.4, 0)], normal=nrm_out)
+                asm.quad_world("b2_sp_yuka_c",
+                               (si1[0], wy_b, si1[1]), (s1[0], wy_b, s1[1]), (s0[0], wy_b, s0[1]), (si0[0], wy_b, si0[1]),
+                               [(0, 0), (0, 0.25), (0.4, 0.25), (0.4, 0)], normal=(0.0, 1.0, 0.0))
 
     # Grand Carved Limestone South Entrance Porch protruding cleanly IN FRONT of the cylinder wall (z=688.60 -> 689.38)!
     # Genuine pitch-dark recessed doorway portal (b2_tw_portal texture at z=688.96, strictly in front of cylinder wall z=688.60!)

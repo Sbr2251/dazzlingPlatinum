@@ -387,9 +387,10 @@ class Gen5ChunkBuilder:
             x0t, z0t = cx + r * math.cos(a0), cz + r * math.sin(a0)
             x1t, z1t = cx + r * math.cos(a1), cz + r * math.sin(a1)
             nrm_out = (math.cos(am), 0.0, math.sin(am))
+            # Stop blue-stone wall 0.12 tiles below parapet cornice top -> ZERO teal 1px poke-through on bevel!
             self.quad("sp_wall_a",
-                      (x1t, y1, z1t), (x1t, y_base - 0.15, z1t),
-                      (x0t, y_base - 0.15, z0t), (x0t, y1, z0t),
+                      (x1t, y1 - 0.12, z1t), (x1t, y_base - 0.15, z1t),
+                      (x0t, y_base - 0.15, z0t), (x0t, y1 - 0.12, z0t),
                       [(0.0, 0.0), (0.0, 1.5), (0.6, 1.5), (0.6, 0.0)], normal=nrm_out)
             for ry0, ry1, rr in ((y_base, y_base + 0.28, r + 0.12), (y1 - 0.26, y1 + 0.06, roof_r)):
                 rx0, rz0 = cx + rr * math.cos(a0), cz + rr * math.sin(a0)
@@ -421,11 +422,14 @@ class Gen5ChunkBuilder:
                           [(0, 0), (0, 0.35), (0.5, 0.35), (0.5, 0)], normal=(-nrm_out[0], 0.0, -nrm_out[2]))
                 self.quad("sp_yuka_c", (n1[0], y_t, n1[1]), (o1[0], y_t, o1[1]), (o0[0], y_t, o0[1]), (n0[0], y_t, n0[1]),
                           [(0, 0), (0, 0.3), (0.5, 0.3), (0.5, 0)], normal=(0.0, 1.0, 0.0))
-        # Centered flush stone threshold apron transitioning the sandy north path cleanly into the turret entrance
-        self.quad("sp_yuka_c",
-                  (cx - 1.15, y_base + 0.04, cz - r - 0.65), (cx - 1.15, y_base + 0.04, cz - r + 0.25),
-                  (cx + 1.15, y_base + 0.04, cz - r + 0.25), (cx + 1.15, y_base + 0.04, cz - r - 0.65),
-                  [(0.1, 0.1), (0.1, 0.65), (0.85, 0.65), (0.85, 0.1)], colors=[(242, 238, 230)] * 4, lights=0)
+        # Prominent visible carved limestone Summit Tower Landing Apron & stepped stone curb extending clearly
+        # NORTH of the turret's perspective roof projection (z=19.85..23.0) so the sandy path steps cleanly onto stone!
+        self.stamp_stone_box("sp_yuka_c", cx - 1.48, y_base, 19.85, cx + 1.48, y_base + 0.10, cz - r + 0.35, u_rep=1.4, v_rep=1.4, col=(240, 236, 228))
+        # Flanking carved stone entry curb piers framing the north walkway approach (z=19.85..20.55)
+        self.stamp_stone_box("sp_wall_a", cx - 1.62, y_base, 19.85, cx - 1.24, y_base + 0.42, 20.55, u_rep=0.4, v_rep=0.4, col=(218, 226, 234))
+        self.stamp_stone_box("sp_wall_a", cx + 1.24, y_base, 19.85, cx + 1.62, y_base + 0.42, 20.55, u_rep=0.4, v_rep=0.4, col=(218, 226, 234))
+        self.stamp_stone_box("sp_yuka_c", cx - 1.66, y_base + 0.42, 19.82, cx - 1.20, y_base + 0.54, 20.58, u_rep=0.4, v_rep=0.25, col=(248, 245, 238))
+        self.stamp_stone_box("sp_yuka_c", cx + 1.20, y_base + 0.42, 19.82, cx + 1.66, y_base + 0.54, 20.58, u_rep=0.4, v_rep=0.25, col=(248, 245, 238))
 
     def stamp_gorge_stone_bridge(self, x0: float, x1: float, z0: float, z1: float, y: float):
         """Single continuous watertight carved limestone gorge bridge using seamless Black 2 masonry (`sp_yuka_c` & `sp_wall_a`)!
@@ -1139,7 +1143,7 @@ def main() -> None:
         # 3. Zone-Specific Real Intact Gen 5 Hero Landmarks!
         if mid == 682:
             # Matching 16-sided Black 2 Blue-Stone Circular Spiral Tower Summit Turret seated cleanly on the cliff edge!
-            cb.stamp_spiral_tower_summit(14.50, 25.35, y_base=5.0, r=2.75, h=2.55)
+            cb.stamp_spiral_tower_summit(14.50, 25.65, y_base=5.0, r=2.65, h=2.75)
             # Real carved 3D wooden fences along the Ocean Overlook Balcony (x=6..15, z=20.4) + bench + coastal rocks!
             for fx in (8.0, 12.0):
                 cb.stamp_prefab(fence_prefab, fx, 5.0, 20.4, tex_map={"saku2": "g5_saku2"})

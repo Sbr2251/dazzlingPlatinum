@@ -125,9 +125,9 @@ static const CameraZone sCameraZones[] = {
         .gen5Only = TRUE,
     },
     {
-        // Canalave City Zone B: Canalave Bay Harbor Bridge & Circular Spiral Tower Approach (chunk (1,21)).
-        // Grounded -35 deg scenic camera pulled back slightly so the tall Circular Spiral Tower rising
-        // above the Verity Bluffs coastal cliff fits cleanly in frame while keeping player boots planted.
+        // Canalave City Zone B: Canalave Bay Harbor Bridge & Two-Story Circular Spiral Tower Approach (chunk (1,21)).
+        // Grounded -33.5 deg scenic camera pulled back so the full two-story Circular Spiral Tower rising
+        // +4.65 tiles above the Verity Bluffs coastal cliff fits majestically in frame while player boots stay planted.
         .mapHeaderID = MAP_HEADER_CANALAVE_CITY,
         .axis = CAMERA_ZONE_AXIS_Z,
         .fadeTiles = 3,
@@ -137,14 +137,14 @@ static const CameraZone sCameraZones[] = {
         .z1 = 702,
         .progressStart = 702,
         .progressEnd = 695,
-        .pitchDelta = F32_DEG_TO_IDX(15.0),
+        .pitchDelta = F32_DEG_TO_IDX(16.5),
         .yawDelta = F32_DEG_TO_IDX(3.0),
-        .distanceDelta = FX32_CONST(-25.0),
-        .fovDelta = F32_DEG_TO_IDX(3.2),
+        .distanceDelta = FX32_CONST(35.0),
+        .fovDelta = F32_DEG_TO_IDX(4.2),
         .nearDelta = FX32_CONST(-12.0),
-        .farDelta = FX32_CONST(1100.0),
-        .targetOffsetY = FX32_CONST(16.0),
-        .targetOffsetZ = FX32_CONST(-10.0),
+        .farDelta = FX32_CONST(1200.0),
+        .targetOffsetY = FX32_CONST(30.0),
+        .targetOffsetZ = FX32_CONST(-12.0),
         .horizonWeight = FX32_ONE,
         .gen5Only = TRUE,
     },
