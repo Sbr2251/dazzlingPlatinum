@@ -686,6 +686,15 @@ static BOOL FieldTask_LoadSavedGameMap(FieldTask *task)
         } else {
             FieldMapChange_SetNewLocation(fieldSystem, NULL);
             FieldMapChange_InitTerrainCollisionManager(fieldSystem);
+            // Continue skips FieldMapChange_UpdateGameData. Retire the saved
+            // canopy overlay and white fog for the remodeled forest only.
+            if (fieldSystem->location->mapHeaderID == MAP_HEADER_ETERNA_FOREST) {
+                FieldOverworldState *fieldState = SaveData_GetFieldOverworldState(fieldSystem->saveData);
+                if (FieldOverworldState_GetWeather(fieldState) == OVERWORLD_WEATHER_23) {
+                    FieldOverworldState_SetWeather(fieldState, FieldSystem_GetWeather(fieldSystem, MAP_HEADER_ETERNA_FOREST));
+                }
+                FxWeather_OnMapChange(MAP_HEADER_ETERNA_FOREST, FieldOverworldState_GetWeather(fieldState));
+            }
             sub_020559DC(fieldSystem);
             FieldMapChange_LoadObjects(fieldSystem);
             RouteDex_MarkVisited(fieldSystem->saveData, fieldSystem->location->mapHeaderID);

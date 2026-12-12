@@ -24,11 +24,13 @@ the meshes, collision planes and checks. This targets the native port's
 256 KiB per-model buffer.
 
 The checks cover both crossings, Cut access, trainer sight lines, script
-lanes, warp coordinates, floor geometry, permissions, ramp heights and
-asset registration. `--check` also compares the generated files byte for
+lanes, warp coordinates, floor geometry, permissions, ramp heights,
+foreground tree clearance and asset registration. `--check` also compares the generated files byte for
 byte with the installed assets. Previews sample the exported models,
-including the Chateau, with approximated daylight. Character sprites,
-events, weather and engine effects are omitted.
+including the Chateau, with approximated daylight. Camera views include
+the forest light shafts at time zero. Check `crossing.png` for the wide
+view of the lower bridge approach. Character sprites, events and other
+engine effects are omitted.
 
 ## In-game review
 

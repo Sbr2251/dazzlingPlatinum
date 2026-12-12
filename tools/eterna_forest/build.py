@@ -101,6 +101,24 @@ def solid(m, x, z, h, profile, side, cap, n=8):
         )
 
 
+# The 48 degree Gen 5 camera looks north. The highest point in screen
+# space is the back edge of the upper card, including its backward tilt.
+SIGHT_SLOPE = math.tan(math.radians(48))
+CROWN_REACH = 2.38 + 0.82 * (0.44 + 0.95 * SIGHT_SLOPE)
+
+
+def canopy_limit(grid, x, z, h, size):
+    # Keep the view clear above the player's boots. Check across chunk
+    # boundaries and allow for raised terrain under the tree.
+    for distance in range(1, 7):
+        for dx in (-1, 0, 1):
+            kind, level = grid.get((x + dx, z - distance), ("forest", 0))
+            if kind in T.PERMS:
+                clearance = level - h + 0.28 + distance * SIGHT_SLOPE
+                size = min(size, clearance / CROWN_REACH)
+    return size
+
+
 def tree(m, x, z, h, size, sun):
     # Top-lit diamond crowns, with a dark skirt and visible flared roots.
     w = size
@@ -257,14 +275,14 @@ def model_for(grid, cell, defs):
                 if margin and rng.random() < 0.2:
                     mushrooms(m, x + 0.48, z + 0.48, h, 1.25)
                 else:
-                    # Leave enough headroom for a player on the tile north of a crown.
-                    w = 1.02 if margin else 1.37
-                    for distance in (1, 2, 3):
-                        for dx in (-1, 0, 1):
-                            k, level = grid.get((x + dx, z - distance), ("forest", 0))
-                            if k in T.PERMS:
-                                w = min(w, max(0.52, 0.45 + 0.21 * (distance + level - h)))
-                    tree(m, x + 0.52, z + 0.55, h, w * rng.uniform(0.92, 1.09), rng.random() < 0.6)
+                    size = (1.02 if margin else 1.37) * rng.uniform(0.92, 1.09)
+                    sun = rng.random() < 0.6
+                    size = canopy_limit(grid, x, z, h, size)
+                    if size < 0.32:
+                        # Raised shelves immediately south of the trail.
+                        mushrooms(m, x + 0.5, z + 0.65, h, 0.48)
+                    else:
+                        tree(m, x + 0.52, z + 0.55, h, size, sun)
         elif kind == "grass" and rng.random() < 0.14:
             flat(m, "ef_leaf", x, z, x + 1, z + 1, h + 0.018, (0, 0, 0.5, 0.5))
         elif kind == "brush":
@@ -310,6 +328,9 @@ def events_for(grid):
 def validate_registration():
     header = json.loads(EVENTS.with_name("header.json").read_text())
     assert header["mapGroup"] == "EternaForest" and header["areaData"] == "area_data_087"
+    assert header["weather"] == "OVERWORLD_WEATHER_CLEAR", (
+        "Legacy forest weather adds white fog and a canopy overlay"
+    )
     groups = json.loads((FIELD / "maps/groups.json").read_text())
     group = next(g for g in groups if g["id"] == header["mapGroup"])
     for cid, (x, z) in T.CHUNKS.items():
@@ -434,6 +455,17 @@ def validate_chunk(blob, cell, grid, defs):
     floors = {}
     for part in nsbmd.model_to_mesh(parsed[0], cell)["meshes"]:
         mat = part["material"]
+        if mat in ("ef_oak", "ef_crown", "ef_sun"):
+            # Check the exported crown bounds against camera rays from
+            # walkable tile centres, even if the trail is in another model.
+            for face in part["quads"]:
+                xs, ys, zs = zip(*(part["positions"][i] for i in face))
+                for x in range(math.ceil(min(xs) - 0.5), math.floor(max(xs) - 0.5) + 1):
+                    for z in range(math.floor(min(zs)) - 6, math.floor(min(zs)) + 1):
+                        kind, level = grid.get((x, z), ("forest", 0))
+                        if kind in T.PERMS:
+                            ray = level + 0.4 + (min(zs) - z - 0.5) * SIGHT_SLOPE
+                            assert max(ys) < ray, ("canopy hides player", x, z, mat)
         if mat not in ("ef_plank", "ef_brush", "ef_sod"):
             continue
         for face in part["quads"]:

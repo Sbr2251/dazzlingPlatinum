@@ -56,7 +56,11 @@ void FxWeather_OnMapChange(int mapHeaderID, u16 weather)
         // rift aura (kind 7), Routes 215/216 get light rain / snow motes
         // (kind 8), Route 217 keeps only its stock blizzard, Stark Mountain /
         // ashfall areas get heat haze.
-        if (mapHeaderID == MAP_HEADER_ETERNA_FOREST || mapHeaderID == MAP_HEADER_ETERNA_FOREST_OUTSIDE) {
+        if (mapHeaderID == MAP_HEADER_ETERNA_FOREST) {
+            // The forest now has a modeled canopy. Limit the additive shafts
+            // to 6% peak brightness over the path (shader multiplier 0.6).
+            kind = 4; intensity = 0.10f;
+        } else if (mapHeaderID == MAP_HEADER_ETERNA_FOREST_OUTSIDE) {
             kind = 4; intensity = 0.8f;
         } else if (mapHeaderID == MAP_HEADER_ROUTE_218) {
             kind = 6; intensity = 0.75f;

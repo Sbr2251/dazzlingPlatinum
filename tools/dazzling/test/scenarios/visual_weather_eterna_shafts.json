@@ -24,6 +24,13 @@
    "step": 240
   },
   {
+   "inspect": "weather",
+   "assert": {
+    "map_header_weather": 0,
+    "field_weather": 0
+   }
+  },
+  {
    "warp": {
     "map": "MAP_HEADER_ETERNA_FOREST",
     "x": 50,
@@ -33,6 +40,13 @@
   },
   {
    "step": 300
+  },
+  {
+   "inspect": "weather",
+   "assert": {
+    "map_header_weather": 0,
+    "field_weather": 0
+   }
   },
   {
    "screenshot": "visual_weather_eterna_shafts",
