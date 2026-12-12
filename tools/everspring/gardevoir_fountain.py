@@ -29,7 +29,7 @@ H_STEP, H_CAP0, H_CAP, H_WATER = 0.10, 0.40, 0.48, 0.36
 PED_R, PED_TOP = 0.30, 0.86
 BOWL_R, BOWL_IN, BOWL_TOP, BOWL_WATER = 0.86, 0.74, 1.12, 1.06
 HB = 1.16                        # statue base (top of the drum in the bowl)
-SR, SV = 1.22, 1.32               # statue scale: radial, vertical (reads at the field camera's 59-degree pitch)
+SR, SV = 1.43, 1.56               # statue scale: radial, vertical (reads at the field camera's 59-degree pitch)
 CAM = (0.0, 0.857, 0.515)        # direction to the field camera (CAMERA_TYPE_DEFAULT, pitch 59 degrees)
 
 # texel boxes in the 32x32 atlases (see textures_math.py)

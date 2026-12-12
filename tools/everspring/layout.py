@@ -9,6 +9,7 @@ Usage:
   python3 tools/everspring/layout.py --ascii --check
   python3 tools/everspring/layout.py --anchors
 """
+import json
 import math
 import os
 import struct
@@ -37,6 +38,7 @@ WARP_EAST = 0x006C           # TILE_BEHAVIOR_WARP_EAST (108, Jubilife Gate)
 
 # Tile kind -> (ascii char, permission u16, height h)
 KINDS = {
+    "stairs":       ("/", WALK,        GROUND_H),
     "grass":        (".", WALK,        GROUND_H),
     "cobble":       (",", WALK,        GROUND_H),
     "plaza":        (":", WALK,        GROUND_H),
@@ -78,6 +80,7 @@ CRYSTAL_STAND_TILES = [(98, 748), (99, 748)]
 
 # Major zone rectangles (inclusive x0, z0, x1, z1)
 WEST_BRIDGE_RECT = (83, 752, 87, 754)
+STAIRS = [(76, 749, 78, 751), (117, 749, 119, 751)]
 CENTRAL_ISLAND_RECT = (88, 745, 101, 758)
 EAST_SURF_LANDING = [(101, z) for z in range(751, 755)]
 EAST_SURF_CHANNEL = (102, 746, 106, 759)
@@ -381,6 +384,63 @@ def tiles():
     put(120, 758, "cobble")
     put(120, 759, "cobble")
 
+    # The north gardens are lookout terraces. Keep the item and Clefairy
+    # anchors on level land, with only the two stairways open at the lip.
+    fill((74, 749, 80, 751), "cliff")
+    fill((111, 749, 120, 751), "cliff")
+    for stair in STAIRS:
+        fill(stair, "stairs")
+        fill((stair[0], 752, stair[2], 752), "cobble")
+    fill((108, 749, 110, 749), "cliff")
+    put(111, 751, "lantern")
+    # Cut the upper east trail back into the grove and curve its lower edge.
+    fill((118, 752, 119, 756), "cobble")
+    fill((116, 757, 118, 757), "cobble")
+    fill((113, 756, 115, 756), "tallgrass")
+    put(116, 755, "grass")
+    put(117, 755, "grass")
+    for x, z in [(74, 756), (75, 756), (84, 758), (86, 759), (86, 760),
+                 (112, 752)]:
+        put(x, z, "spiral_flw")
+
+    # A scalloped headwall closes the upper lagoon. The spring pours
+    # through three clefts between the flowering promontories.
+    for x in range(82, 108):
+        lip = 741 + round(1.1 * math.cos((x - 95) * .61))
+        fill((x, Z0, x, lip), "cliff")
+    # Round the crown of the western garden with an open fairy ring.
+    for x, z in [(75, 746), (79, 746), (75, 748), (79, 748), (112, 745), (116, 745)]:
+        put(x, z, "mushroom")
+
+    # The diagonal coping cuts through the centres of these water tiles.
+    # Guard the actual corners, leaving the next row open to Surf.
+    for x in (88, 89, 100, 101):
+        for z in (745, 746, 757, 758):
+            if abs(x - 94.5) + abs(z - 751.5) == 12:
+                put(x, z, "water_block")
+    # Flower beds flanking the north walk. Leave both interaction lanes open.
+    for x, z in [(90, 745), (91, 745), (98, 745), (99, 745), (89, 750), (100, 750)]:
+        put(x, z, "tree")
+
+    for (x, z), (perm, h, kind) in grid.items():
+        if kind == "bridge":
+            h = (3 - abs(x - 85)) / 2
+        elif kind == "stairs":
+            h = (752 - z) / 2
+        elif kind == "cliff" and z <= 742:
+            h = 4.5 if z <= 738 else 2.5
+        elif kind == "cliff":
+            h = {749: 2, 750: 1, 751: .25}[z]
+        elif (x <= 81 or x >= 108) and z <= 748 and kind not in ("water", "water_block"):
+            h = 2
+        grid[x, z] = perm, h, kind
+
+    # No dismounts onto a raised bank. Keep the entire main Surf lane open.
+    for (x, z), (perm, h, kind) in grid.items():
+        if perm == WATER and any(is_land_walkable(grid, *p) and grid[p][1] > 0
+                                 for p in neighbours(x, z)):
+            put(x, z, "water_block")
+
     # 11. Ensure all 4 outer perimeter borders of the 64x32 block are strictly impassable
     for x in range(X0, X1 + 1):
         for z in (Z0, Z1):
@@ -421,6 +481,10 @@ def is_surf_traversable(grid, x, z):
     return not (perm & BLOCK)
 
 
+def neighbours(x, z):
+    return [(x + 1, z), (x - 1, z), (x, z + 1), (x, z - 1)]
+
+
 def bfs(grid, start, allow_surf=False):
     pred = is_surf_traversable if allow_surf else is_land_walkable
     if not pred(grid, *start):
@@ -429,9 +493,8 @@ def bfs(grid, start, allow_surf=False):
     queue = [start]
     while queue:
         x, z = queue.pop(0)
-        for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            n = (x + dx, z + dz)
-            if n not in seen and pred(grid, *n):
+        for n in neighbours(x, z):
+            if n not in seen and pred(grid, *n) and abs(grid[n][1] - grid[x, z][1]) <= 0.5:
                 seen.add(n)
                 queue.append(n)
     return seen
@@ -487,10 +550,10 @@ def checks():
                 all(is_land_walkable(grid, *p) for p in CRYSTAL_STAND_TILES)))
 
     # 4. West Moonbridge & East Pier & East Surf channel
-    wb_ok = all(is_land_walkable(grid, x, z) and grid[(x, z)][1] == 0.0
+    wb_ok = all(is_land_walkable(grid, x, z) and grid[(x, z)][1] == (3 - abs(x - 85)) / 2
                 for x in range(WEST_BRIDGE_RECT[0], WEST_BRIDGE_RECT[2] + 1)
                 for z in range(WEST_BRIDGE_RECT[1], WEST_BRIDGE_RECT[3] + 1))
-    res.append(("West Arched Moonbridge (83..87, 752..754) is walkable at h=0.0", wb_ok))
+    res.append(("West Arched Moonbridge (83..87, 752..754) rises and falls in half-tile steps", wb_ok))
 
     ep_ok = all(is_land_walkable(grid, x, z) and grid[(x, z)][1] == 0.0
                 for x in range(EAST_PIER_RECT[0], EAST_PIER_RECT[2] + 1)
@@ -553,6 +616,35 @@ def checks():
     unreachable_land = [p for p in grid if is_land_walkable(grid, *p) and p not in foot_west and p not in foot_east]
     res.append((f"Every walkable land tile is reachable from Canalave or Jubilife ({len(unreachable_land)} isolated: {unreachable_land[:5]})",
                 not unreachable_land))
+
+    # Simulate the initial visit with all NPCs and pickups occupying space.
+    with open(os.path.join(ROOT, "res/field/maps/route_218/events.json")) as stream:
+        events = json.load(stream)
+    objects = {e["id"]: (e["x"], e["z"]) for e in events["object_events"]}
+    res.append(("Object coordinates match the route", objects == ANCHORS))
+    occupied = grid.copy()
+    for p in objects.values():
+        occupied[p] = BLOCK, grid[p][1], "occupied"
+    west = bfs(occupied, GATE_WEST_WARPS[0])
+    east = bfs(occupied, GATE_EAST_WARPS[0])
+    res.append(("With objects present, Surf is required and sufficient",
+                not west.intersection(east) and GATE_WEST_WARPS[0] in bfs(occupied, GATE_EAST_WARPS[0], True)))
+    res.append(("Fountain and crystal still accessible with objects present",
+                west.issuperset(FOUNTAIN_STAND_TILES + CRYSTAL_STAND_TILES)))
+    for name, p in objects.items():
+        reachable = east if name in EAST_FOOT_ANCHORS else west
+        res.append((f"Level interaction tile for {name}",
+                    any(n in reachable and grid[n][1] == grid[p][1] for n in neighbours(*p))))
+    raised = [o for o in events["object_events"] if grid[o["x"], o["z"]][1] > 0]
+    res.append(("Raised objects start at terrain height",
+                all(o["y"] == 1 + grid[o["x"], o["z"]][1] for o in raised)))
+    water = {p: v for p, v in grid.items() if v[0] == WATER}
+    isolated = water.keys() - bfs(water, (104, 753), True)
+    res.append((f"Every Surf tile connects to the crossing ({len(isolated)} isolated)", not isolated))
+
+    res.append(("No exposed cliff or high Surf dismount",
+                all(abs(v[1] - grid[q][1]) <= .5 for p, v in grid.items() if not v[0] & BLOCK
+                    for q in neighbours(*p) if is_surf_traversable(grid, *q))))
 
     # 12. Perimeter is sealed
     edge_walk = [p for p in grid if (p[0] in (X0, X1) or p[1] in (Z0, Z1)) and not (grid[p][0] & BLOCK)]

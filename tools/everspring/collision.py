@@ -47,15 +47,46 @@ def _merge(cells, n):
     return out
 
 
+def ramps():
+    """Continuous bounds, gradient axis, start height and slope. Meet the
+    flat landings at tile centres, including the apex of the bridge."""
+    for x0, z0, x1, z1 in layout.STAIRS:
+        yield x0, z0-.5, x1+1, z1+1.5, "z", 2, -.5
+    x0, z0, x1, z1 = layout.WEST_BRIDGE_RECT
+    mid = (x0+x1+1)/2
+    yield x0-.5, z0, mid, z1+1, "x", 0, .5
+    yield mid, z0, x1+1.5, z1+1, "x", 1.5, -.5
+
+
 def plates(cid):
     cx, cz = layout.CHUNKS[cid]
+    ox, oz = cx*32, cz*32
     grid = layout.tiles()
-    cells = [[grid[(cx * 32 + lx, cz * 32 + lz)][1] for lx in range(32)] for lz in range(32)]
-    to_local = lambda k: (k * TILE - 256) * FX  # noqa: E731
-    return [
-        (to_local(x0), to_local(z0), to_local(x1), to_local(z1), (0, FX, 0), int(round(-world_y(h) * FX)))
-        for x0, z0, x1, z1, h in _merge(cells, 32)
-    ]
+    # Half-tile cells allow the ramp to replace just half of each landing.
+    cells = [[grid[ox + x//2, oz + z//2][1] for x in range(64)] for z in range(64)]
+    out = []
+
+    def local(half):
+        return (half * TILE//2 - 256) * FX
+
+    for left, top, right, bottom, axis, start, slope in ramps():
+        if not ox <= left < ox+32:
+            continue
+        x0, x1 = int(2*(left-ox)), int(2*(right-ox))
+        z0, z1 = int(2*(top-oz)), int(2*(bottom-oz))
+        assert x1 <= 64 and z1 <= 64
+        for z in range(z0, z1):
+            for x in range(x0, x1):
+                cells[z][x] = None
+        # Quantize the normal as an exact 2:1 pair to avoid height drift.
+        ny = 3664
+        tangent = int(-slope*ny)
+        nx, nz = (tangent, 0) if axis == "x" else (0, tangent)
+        d = -int(ny*world_y(start)) - (nx*local(x0) + nz*local(z0))//FX
+        out.append((local(x0), local(z0), local(x1), local(z1), (nx, ny, nz), d))
+    for x0, z0, x1, z1, h in _merge(cells, 64):
+        out.append((local(x0), local(z0), local(x1), local(z1), (0, FX, 0), round(-world_y(h)*FX)))
+    return out
 
 
 def permissions(cid):
@@ -71,7 +102,7 @@ def bdhc(cid):
 
 
 def check_bdhc(cid, raw, tol=0):
-    """Return [(x, z, want_h, got_h)] where BDHC height at tile centre differs from layout."""
+    """Return [(x, z, want_h, got_h)] where BDHC height at tile centre or along an incline differs from layout."""
     cx, cz = layout.CHUNKS[cid]
     grid = layout.tiles()
     b = mapdata.read_bdhc(raw)
@@ -84,6 +115,20 @@ def check_bdhc(cid, raw, tol=0):
             got = mapdata.height_at(b, *mapdata.tile_centre(lx, lz), current=want_fx)
             if got is None or abs(got - want_fx) > tol:
                 bad.append((wx, wz, want_h, None if got is None else (got / FX - 16.0) / TILE))
+    # Check every quarter-tile along all three lanes, including the joins.
+    for left, top, right, bottom, axis, start, slope in ramps():
+        if not cx*32 <= left < (cx+1)*32:
+            continue
+        width, length = (bottom-top, right-left) if axis == "x" else (right-left, bottom-top)
+        for lane in range(int(width)):
+            for step in range(round(length*4)+1):
+                along, across = step/4, lane+.5
+                dx, dz = (along, across) if axis == "x" else (across, along)
+                x, z = left+dx, top+dz
+                want = start + slope*along
+                got = mapdata.height_at(b, round((x-cx*32-16)*TILE*FX), round((z-cz*32-16)*TILE*FX))
+                if got is None or abs(got - world_y(want)*FX) > tol:
+                    bad.append((x, z, want, None if got is None else got/FX/TILE-1))
     return bad
 
 

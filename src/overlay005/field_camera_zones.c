@@ -101,6 +101,22 @@ static const CameraZone sCameraZones[] = {
         .gen5Only = FALSE,
     },
     {
+        // Route 218. Pull back across the moonbridge and pier to frame
+        // the crescent above the fountain. Ease out before the high gardens.
+        .mapHeaderID = MAP_HEADER_ROUTE_218,
+        .axis = CAMERA_ZONE_AXIS_X,
+        .fadeTiles = 5,
+        .x0 = 81,
+        .z0 = 751,
+        .x1 = 110,
+        .z1 = 756,
+        .pitchDelta = F32_DEG_TO_IDX(4.0),
+        .distanceDelta = FX32_CONST(24.0),
+        .targetOffsetY = FX32_CONST(4.0),
+        .targetOffsetZ = FX32_CONST(-14.0),
+        .gen5Only = TRUE,
+    },
+    {
         // Canalave City Zone A: North Harbor Overlook Plaza (Castelia-style scenic view).
         // Grounded -36 deg pitch so player boots stay 100% planted on the granite promenade
         // while framing the bay, Driftveil Drawbridge, and Verity Bluffs waterfalls beyond.

@@ -457,6 +457,16 @@ def tour(game, out_dir, run, results, shots, smoke_base=False, fx_enabled=False,
         game.cmd({"cmd": "step", "frames": 30})
         shoot(game, out_dir, f"{run}_12_bridge_crossed", shots, results)
 
+        # Walk up and back down each hillside, from the ground-level paths.
+        for x in (77, 118):
+            warp(game, x, 752, "DIR_NORTH", results)
+            for direction, rows in [("UP", range(751, 747, -1)), ("DOWN", range(749, 753))]:
+                for z in rows:
+                    m, pos = where(walk_one(game, direction))
+                    expect(m == ROUTE_218 and pos == (x, z), f"Lookout {direction} to {(x, z)}", results)
+                if direction == "UP":
+                    shoot(game, out_dir, f"{run}_lookout_{x}", shots, results)
+
     # 4. Gate warp checks: Canalave Gate (70, 754) and Jubilife Gate (121, 758)
     warp(game, 71, 754, "DIR_WEST", results)
     st = walk_until_map(game, "LEFT", GATE_CANALAVE)

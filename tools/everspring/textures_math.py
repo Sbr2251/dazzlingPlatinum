@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Everspring Sanctuary (Route 218) texture set: map_texture_set_077 = stock map_texture_set_015 + twelve
+"""Everspring Sanctuary (Route 218) texture set: map_texture_set_077 = stock map_texture_set_015 +
 procedurally generated fairy-glade textures. Pure math (NumPy): periodic value noise, rounded-box SDF cobbles,
 trigonometric caustics, Voronoi facets, sphere-lit blossom clusters, all quantised onto hand-tuned 16-colour
 BGR555 palettes with a 4x4 Bayer ordered dither, so every texel snaps to Platinum's 16 px per tile pixel-art grid.
@@ -13,7 +13,11 @@ Idempotent: the base is always stock set 015 read from git (BASE_REV:BASE_SET_RE
 never append twice. Stock textures and palettes keep their names, texels and colours (asserted); the Everspring
 textures are appended after them. build_art.py drives this module (build_set()) and binds the materials.
 
-Textures (all pltt16, opaque, 32x32 = 2 tiles per repeat = 16 texels per tile):
+Textures (pltt16, default 32x32, 16 texels per tile):
+  ev_window      256x256 rose window covering the central island
+  ev_rose/lilac  64x64 cutout canopies
+  ev_falls       waterfall curtains
+  ev_lily        floating lily cluster
   ev_grass       twilight emerald meadow: blade strokes, clover sprigs, tiny lavender/pink flowers
   ev_tgrass      fairy tall grass: overlapping fanned tufts with luminous pink / lavender petal tips
   ev_spiral_flw  glowing spiral-blossom meadow: pink / cyan / gold pixel blossoms with mint halos.
@@ -33,6 +37,8 @@ import subprocess
 import sys
 
 import numpy as np
+
+import moonrise
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
@@ -59,7 +65,7 @@ BARK = (26, 25, 32, 32)
 GV_UV = {"hair": (1, 1, 15, 15), "pearl": (17, 1, 31, 15), "rose": (1, 17, 15, 31), "fold": (17, 17, 31, 31)}
 MUSH_UV = {"cap": (0, 0, 16, 18), "gills": (0, 18, 16, 21), "stem": (2, 21, 14, 32), "glow": (17, 1, 31, 31)}
 PAL_NAMES = {"ev_spiral_flw": "ev_spiralf_pl", "ev_flw_decal": "ev_flwdec_pl", "ev_tuft_decal": "ev_tuft_pl"}
-TRANSPARENT_TEX = {"ev_flw_decal", "ev_tuft_decal"}
+TRANSPARENT_TEX = {"ev_lily", "ev_rose", "ev_lilac", "ev_flw_decal", "ev_tuft_decal"}
 
 # Sakura / Wisteria re-palette of stock Platinum tree01 / conttree_t (0 = transparent, 1 = spring grass base, 2..8 sakura, 9..14 bark)
 SAKURA_TREE_PAL = [
@@ -171,13 +177,14 @@ def tex_tgrass():
            (152, 232, 150), (182, 244, 172), (182, 136, 210), (218, 174, 238), (242, 214, 252), (214, 124, 174),
            (244, 168, 208), (255, 214, 234), (42, 110, 72)]
     img = ramp(0.32 + 0.48 * fbm(21), [1, 2, 3], 0.8)
+    rng = np.random.RandomState(218)
     for row in range(4):
         y0 = row * 8 + 7
         for col in range(4):
-            cx = col * 8 + (4 if row % 2 else 0) + 3.5
+            cx = col * 8 + (4 if row % 2 else 0) + rng.uniform(2, 5)
             for k in range(5):
                 lean = (k - 2.0) * 0.22
-                h = 7 - abs(k - 2.0) * 0.8
+                h = rng.uniform(5, 9) - abs(k - 2.0) * 0.8
                 for s in range(int(h) + 1):
                     f = s / h
                     x = cx + (k - 2.0) * 0.85 + lean * s * 0.5
@@ -559,7 +566,10 @@ def tex_mushroom():
     return img, pal
 
 
-TEXTURES = [("ev_grass", tex_grass), ("ev_tgrass", tex_tgrass), ("ev_spiral_flw", tex_spiral_flw),
+SIZES = {"ev_window": 256, "ev_rose": 64, "ev_lilac": 64}
+TEXTURES = [("ev_lily", moonrise.lilies), ("ev_window", moonrise.rose_window), ("ev_falls", moonrise.falls),
+            ("ev_rose", lambda: moonrise.crown(False)), ("ev_lilac", lambda: moonrise.crown(True)),
+            ("ev_grass", tex_grass), ("ev_shade", tex_grass), ("ev_tgrass", tex_tgrass), ("ev_spiral_flw", tex_spiral_flw),
             ("ev_flw_decal", tex_flw_decal), ("ev_tuft_decal", tex_tuft_decal),
             ("ev_cobble", tex_cobble), ("ev_water", tex_water), ("ev_bridge", tex_bridge), ("ev_cliff", tex_cliff),
             ("ev_blossom", tex_blossom), ("ev_marble", tex_marble), ("ev_gardevoir", tex_gardevoir),
@@ -583,12 +593,17 @@ def pal_name(tex):
 # ---------------------------------------------------------------------------------------------------------------
 
 def generate():
-    """-> [(name, index grid (np int 32x32), palette RGB list (snapped to BGR555))]."""
+    """-> [(name, index grid (np int), palette RGB list (snapped to BGR555))]."""
     out = []
+    # Keep the green ground planes below the value of the pink canopies.
+    tint = {"ev_shade": (.54, .49, .79), "ev_grass": (.79, .87, .99), "ev_spiral_flw": (.79, .87, .99),
+            "ev_cobble": (.95, .89, .96), "ev_bridge": (.83, .79, .85)}
     for name, fn in TEXTURES:
         idx, pal = fn()
+        if name in tint:
+            pal = [tuple(round(v*s) for v, s in zip(c, tint[name])) for c in pal]
         idx = np.asarray(idx, int)
-        assert idx.shape == (N, N) and idx.min() >= 0 and idx.max() < 16, name
+        assert idx.shape == (SIZES.get(name, N),) * 2 and idx.min() >= 0 and idx.max() < 16, name
         assert len(pal) == 16, name
         out.append((name, idx, [snap(c) for c in pal]))
     return out
@@ -598,7 +613,7 @@ def encode(name, idx, pal):
     flat = idx.reshape(-1).tolist()
     data = bytes(flat[i] | flat[i + 1] << 4 for i in range(0, len(flat), 2))
     c0 = 1 if name in TRANSPARENT_TEX else 0
-    tex = dict(name=name, fmt=3, w=N, h=N, c0=c0, data=data)
+    tex = dict(name=name, fmt=3, w=idx.shape[1], h=idx.shape[0], c0=c0, data=data)
     return tex, dict(name=pal_name(name), colors=[nsbtx.bgr555(c) for c in pal], pltt4=0)
 
 
@@ -624,7 +639,7 @@ def build_set():
                 fails.append(f"{a} is longer than {NAME_MAX} characters")
         new_t.append(t)
         new_p.append(p)
-        rows.append((name, p["name"], f"{N}x{N}", len(t["data"]), 32, int(len(set(idx.reshape(-1).tolist())))))
+        rows.append((name, p["name"], f"{idx.shape[1]}x{idx.shape[0]}", len(t["data"]), 32, int(len(set(idx.reshape(-1).tolist())))))
     # Extra 32-byte Sakura re-palette for stock Platinum tree01 / conttree_t / conttree_b
     new_p.append(dict(name="ev_tree_pl", colors=[nsbtx.bgr555(snap(c)) for c in SAKURA_TREE_PAL], pltt4=0))
     for t in base["textures"]:
@@ -651,7 +666,7 @@ def build_set():
             continue
         rgba, ind = nsbtx.decode(t2, p2["colors"])
         want_c0 = 1 if name in TRANSPARENT_TEX else 0
-        if (t2["fmt"], t2["w"], t2["h"], t2["c0"]) != (3, N, N, want_c0):
+        if (t2["fmt"], t2["w"], t2["h"], t2["c0"]) != (3, *idx.shape, want_c0):
             fails.append(f"{name}: format/size changed in the round trip")
         if [list(r) for r in ind] != idx.tolist():
             fails.append(f"{name}: texel indices differ after the round trip")
@@ -676,7 +691,7 @@ def build_set():
     table["conttree_t"] = ("ev_tree_pl", (64, 64))
     table["conttree_b"] = ("ev_tree_pl", (64, 64))
     for name, _, _ in gen:
-        table[name] = (pal_name(name), (N, N))
+        table[name] = (pal_name(name), (SIZES.get(name, N),) * 2)
     return dict(bytes=out, rows=rows, fails=fails, vram=(vb, vo), table=table, generated=gen, decoded=decoded,
                 stock_textures=len(sb["textures"]), stock_palettes=len(sb["palettes"]))
 
@@ -686,7 +701,7 @@ def write_preview(d, gen):
     os.makedirs(d, exist_ok=True)
     sheet = Image.new("RGB", (len(gen) * (N * 8 + 8), N * 8 * 2 + 8), (20, 18, 30))
     for k, (name, idx, pal) in enumerate(gen):
-        img = Image.new("RGB", (N, N))
+        img = Image.new("RGB", idx.shape[::-1])
         img.putdata([pal[i] for i in idx.reshape(-1).tolist()])
         img.save(os.path.join(d, name + ".png"))
         big = img.resize((N * 4, N * 4), Image.NEAREST)

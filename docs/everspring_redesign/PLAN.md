@@ -1,5 +1,35 @@
 # Route 218 — Everspring Sanctuary Redesign Contract
 
+## Moonrise revision
+
+The current route keeps the four gate warps and the story anchors below. The
+original flat bridge and grove heights in the earlier plan have changed.
+
+- The Moonbridge climbs 1.5 tiles from either side. Both garden staircases
+  climb two tiles. The ramps in `tools/everspring/collision.py` start and end
+  at tile centres. Item balls and the eastern Clefairy use world height 3.
+- The Black 2 Driftveil crossing and Castelia waterfront documented in
+  `tools/canalave/port_black2_canalave_bridge.py` informed the bridge silhouette
+  and brass rails. The Iridium sky-island reference in
+  `docs/lake_verity_redesign/PLAN.md` informed the stacked falls and pool edges.
+- The island's rose window spans both chunks, with one UV origin at (87, 743).
+  Keep the fountain, crescent and stars together in chunk 050. Gen 5 camera
+  mode eases back over the central crossing.
+
+Run from the repository root with Python 3, NumPy and Pillow.
+
+```sh
+python3 tools/everspring/build_art.py --write
+python3 tools/everspring/build_art.py --check-files --preview /tmp/route218
+```
+
+The preview decodes the packed meshes and textures. Lighting is approximate.
+Gatehouse props, NPCs and runtime effects require a game build. After rebuilding
+on macOS, run the gate, interaction, staircase and bridge tour with
+`python3 tools/everspring/verify_route218.py build_macos /tmp/route218-live --night --fx --wide`.
+
+## Original design contract
+
 Branch: `feat/everspring-redesign` (base: `origin/main` `f571ecb7eb`).
 Target: **Native macOS / iOS / Linux SDL3 port ONLY** (DS `.nds` ROM is deprecated).
 
