@@ -44,14 +44,14 @@ def texture_arrays(set_bytes):
     return get
 
 
-def collect(models, get_tex, light):
+def collect(models, get_tex, light, chunks=K.CHUNKS):
     """-> list of (P (n,3) world, UV (n,2), shade (n,3), tri list, texture array, flags) per mesh."""
     import numpy as np
     L = -np.array(light["dirv"])
     out = []
     for c, data in models.items():
         model = nsbmd.parse_bmd(data)["models"][0]
-        mesh = nsbmd.model_to_mesh(model, K.CHUNKS[c])
+        mesh = nsbmd.model_to_mesh(model, chunks[c])
         mats = {m["name"]: m for m in mesh["materials"]}
         for me in mesh["meshes"]:
             m = mats[me["material"]]

@@ -52,8 +52,8 @@
             "initial_dir": "DIR_EAST",
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 37,
-            "z": 67,
+            "x": 27,
+            "z": 74,
             "y": 0
         },
         {
@@ -69,9 +69,9 @@
             "initial_dir": "DIR_NORTH",
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 65,
-            "z": 87,
-            "y": 0
+            "x": 29,
+            "z": 57,
+            "y": 3
         },
         {
             "id": "LOCALID_PSYCHIC_KODY",
@@ -87,7 +87,7 @@
             "movement_range_x": 0,
             "movement_range_z": 0,
             "x": 74,
-            "z": 67,
+            "z": 56,
             "y": 0
         },
         {
@@ -103,9 +103,9 @@
             "initial_dir": "DIR_EAST",
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 50,
-            "z": 67,
-            "y": 0
+            "x": 57,
+            "z": 54,
+            "y": 3
         },
         {
             "id": "LOCALID_LASS_BRIANA",
@@ -120,8 +120,8 @@
             "initial_dir": "DIR_WEST",
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 40,
-            "z": 67,
+            "x": 31,
+            "z": 74,
             "y": 0
         },
         {
@@ -137,9 +137,9 @@
             "initial_dir": "DIR_SOUTH",
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 65,
-            "z": 83,
-            "y": 0
+            "x": 29,
+            "z": 53,
+            "y": 3
         },
         {
             "id": "LOCALID_ITEM_ANTIDOTE",
@@ -167,9 +167,9 @@
             "data": [],
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 41,
-            "z": 59,
-            "y": 0
+            "x": 14,
+            "z": 41,
+            "y": 5
         },
         {
             "id": "LOCALID_ITEM_NET_BALL",
@@ -182,8 +182,8 @@
             "data": [],
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 50,
-            "z": 85,
+            "x": 53,
+            "z": 84,
             "y": 0
         },
         {
@@ -197,9 +197,9 @@
             "data": [],
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 66,
-            "z": 42,
-            "y": 0
+            "x": 39,
+            "z": 55,
+            "y": 3
         },
         {
             "id": "LOCALID_SIGNBOARD",
@@ -227,8 +227,8 @@
             "data": [],
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 76,
-            "z": 72,
+            "x": 72,
+            "z": 68,
             "y": 0
         },
         {
@@ -244,9 +244,9 @@
             "initial_dir": "DIR_WEST",
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 55,
-            "z": 67,
-            "y": 0
+            "x": 62,
+            "z": 54,
+            "y": 3
         },
         {
             "id": "LOCALID_PSYCHIC_RACHAEL",
@@ -262,7 +262,7 @@
             "movement_range_x": 0,
             "movement_range_z": 0,
             "x": 77,
-            "z": 67,
+            "z": 56,
             "y": 0
         },
         {
@@ -306,8 +306,8 @@
             "data": [],
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 84,
-            "z": 82,
+            "x": 82,
+            "z": 79,
             "y": 0
         },
         {
@@ -366,8 +366,8 @@
             "data": [],
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 36,
-            "z": 64,
+            "x": 41,
+            "z": 80,
             "y": 0
         },
         {
@@ -381,8 +381,8 @@
             "data": [],
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 36,
-            "z": 65,
+            "x": 41,
+            "z": 81,
             "y": 0
         },
         {
