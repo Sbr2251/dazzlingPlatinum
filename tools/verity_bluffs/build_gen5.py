@@ -990,11 +990,15 @@ def build_verity_bluffs(write: bool = True, check: bool = True):
                     x_lo = (lx - 0.14) if (is_w and gx > 0 and elev[lz][gx - 1] > e + 0.4) else float(lx)
                 x_hi = (lx + 1.14) if (is_w and gx + 1 < W and elev[lz][gx + 1] > e + 0.4) else ((lx + 1.05) if (mid == 685 and lx == 31) else (lx + 1.0))
                 z_lo = (lz - 0.14) if (is_w and lz > 0 and elev[lz - 1][gx] > e + 0.4) else float(lz)
-                z_hi = (lz + 1.05) if (mid == 682 and lz == 31) else (lz + 1.0)
+                z_hi = (lz + 1.05) if (lz == 31 and st == "sea") else (lz + 1.0)
 
                 if is_w:
                     sc = 0.25
                     m.flat(gtex, x_lo, z_lo, x_hi, z_hi, e, (x_lo * sc, z_lo * sc, x_hi * sc, z_hi * sc))
+                    # Drop seamless water skirt along south chunk seam (lz == 31) down to y=-1.2 (eliminates black void gap above MAP_174 sea!)
+                    if lz == 31 and st == "sea":
+                        m.quad(gtex, (x_lo, e, z_hi), (x_lo, -1.20, z_hi), (x_hi, -1.20, z_hi), (x_hi, e, z_hi),
+                               [(x_lo * sc, 0.0), (x_lo * sc, 0.45), (x_hi * sc, 0.45), (x_hi * sc, 0.0)])
                 elif gtex in ("vb_brush", "vb_brush_aut"):
                     m.flat(gtex, lx, lz, lx + 1, lz + 1, e, (0, 0, 1, 1))
                     tips_mat = "vb_tips_aut" if gtex == "vb_brush_aut" else "vb_tips"

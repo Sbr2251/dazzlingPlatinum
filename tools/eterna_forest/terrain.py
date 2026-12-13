@@ -12,6 +12,7 @@ PERMS = {
     "brush": 2,
     "bridge": 0,
     "stairs": 0,
+    "log_tunnel": 0,
     "south": 0x6F,
     "east": 0x6C,
     "door": 0x8069,
@@ -24,7 +25,7 @@ FALLS = [(44, 33, 48), (44, 49, 48), (44, 58, 48)]
 WARPS = {(28, 86): "south", (29, 86): "south", (86, 36): "east", (86, 37): "east", (74, 15): "door"}
 ROCKS = [
     (21, 63),
-    (24, 65),
+    (22, 65),
     (32, 62),
     (38, 62),
     (42, 50),
@@ -57,7 +58,7 @@ STUMPS = [
     (35, 52, 2),
     (53, 52, 2),
 ]
-LOGS = [(24, 66), (27, 39), (63, 53), (75, 74), (77, 23), (33, 81)]
+LOGS = [(24, 66), (27, 39), (63, 51), (75, 74), (76, 23), (32, 79)]
 # Deliberately place paired trainers across the path, facing each other.
 MOVES = {
     "BUG_CATCHER_JACK": (27, 74),
@@ -293,6 +294,15 @@ def layout():
         if tiles.get((gx, 72), ("forest", 0))[0] == "brush":
             tiles[gx, 72] = "grass", tiles[gx, 72][1]
 
+    # Open bare-grass ledges directly west & east of the middle waterfall/surf pool (z=50..57) so ZERO invisible walls block the bank!
+    for gx in range(38, 44):
+        for gz in range(50, 58):
+            if tiles.get((gx, gz), ("forest", 0))[0] == "forest":
+                tiles[gx, gz] = "grass", 3
+    for gx in range(49, 51):
+        for gz in range(50, 58):
+            if tiles.get((gx, gz), ("forest", 0))[0] == "forest":
+                tiles[gx, gz] = "grass", 3
     for x, z, h in STAIRS:
         for i in range(7):
             rect(x, z + i, x + 2, z + i, h - i * 0.5, "stairs" if 0 < i < 6 else "trail")
@@ -306,8 +316,15 @@ def layout():
     for x, z, r in STUMPS:
         span = r if (x, z) == (53, 61) else r - 1
         rect(x, z, x + span, z + span, tiles[x, z][1], "stump")
+    # Walk-through hollow fallen logs: 3 tiles wide (solid left/right bark walls x & x+2, walkable center tunnel lane x+1!)
     for x, z in LOGS:
-        rect(x, z, x + 1, z + 3, tiles[x, z][1], "log")
+        lh = tiles[x + 1, z][1]
+        rect(x, z, x, z + 3, lh, "log")
+        rect(x + 1, z, x + 1, z + 3, lh, "log_tunnel")
+        rect(x + 2, z, x + 2, z + 3, lh, "log")
+        for ez in (z - 1, z + 4):
+            if tiles.get((x + 1, ez), ("forest", lh))[0] == "forest":
+                tiles[x + 1, ez] = "grass", lh
     rect(18, 51, 18, 51, 3, "forest")
     rect(15, 54, 15, 54, 3, "forest")
     # Keep ONLY clean natural upper cliff along z=56..57 + ENCLOSING EAST CANYON CLIFF (x=63..68, z=56..61, h=3)
@@ -327,8 +344,8 @@ def layout():
         for gz in range(63, 65):
             if tiles[gx, gz][0] == "forest":
                 tiles[gx, gz] = "grass", 0
-    # Ensure (49, 57) east bank of lower waterfall crest is solid h=3 cliff cheek (seals right corner gap in ef_pool!)
-    tiles[49, 57] = "forest", 3
+    # Ensure (49, 57) east bank of lower waterfall crest is solid h=3 grass cliff cheek (walkable bank & seals right corner!)
+    tiles[49, 57] = "grass", 3
     # Ensure mid bridge south water (43..49, 43) is cleanly open river so ALL bridge water pilings sit 100% inside water!
     for rx in range(43, 50):
         tiles[rx, 43] = "river", terrace(43) - 0.5

@@ -168,6 +168,12 @@ NNSG3dResFileHeader **AreaDataManager_GetMapPropModelFile(const int mapPropModel
 #ifdef SDK_PORT
 static void AreaData_FreeNeighborCacheEntry(NeighborMapTextureCacheEntry *entry)
 {
+    if (entry->texAnimMan != NULL) {
+        TextureResourceManager_FreeAllSlots(entry->texAnimMan);
+        TextureResourceManager_Destroy(entry->texAnimMan);
+        entry->texAnimMan = NULL;
+    }
+
     if (entry->mapTexture != NULL) {
         NNSG3dTexKey texKey = 0;
         NNSG3dTexKey tex4x4Key = 0;
@@ -346,13 +352,36 @@ NNSG3dResTex *AreaDataManager_GetNeighborMapTexture(AreaDataManager *areaDataMan
         return NULL;
     }
 
+    FieldTextureManager *texAnimMan = TextureResourceManager_Create();
+    if (texAnimMan != NULL) {
+        if (TextureResourceManager_LoadTexture(texAnimMan, tex) <= 0) {
+            TextureResourceManager_FreeAllSlots(texAnimMan);
+            TextureResourceManager_Destroy(texAnimMan);
+            texAnimMan = NULL;
+        }
+    }
+
     areaDataManager->neighborTexCache[slotIndex].areaDataArchiveID = areaDataArchiveID;
     areaDataManager->neighborTexCache[slotIndex].mapTextureArchiveID = neighborAreaData.mapTextureArchiveID;
     areaDataManager->neighborTexCache[slotIndex].mapTextureFile = texFile;
     areaDataManager->neighborTexCache[slotIndex].mapTexture = tex;
+    areaDataManager->neighborTexCache[slotIndex].texAnimMan = texAnimMan;
     areaDataManager->neighborTexCache[slotIndex].lastUsedTick = ++areaDataManager->neighborTexCacheTick;
 
     return tex;
+}
+
+void AreaDataManager_TickNeighborTextureAnimations(AreaDataManager *areaDataManager)
+{
+    if (areaDataManager == NULL) {
+        return;
+    }
+
+    for (int i = 0; i < AREA_DATA_NEIGHBOR_TEX_CACHE_SIZE; i++) {
+        if (areaDataManager->neighborTexCache[i].texAnimMan != NULL) {
+            TextureResourceManager_Free(areaDataManager->neighborTexCache[i].texAnimMan);
+        }
+    }
 }
 #endif
 

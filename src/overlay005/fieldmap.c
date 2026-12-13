@@ -561,6 +561,9 @@ static void ov5_021D134C(FieldSystem *fieldSystem, u8 param1)
 
     if ((param1 & 1) != 0) {
         TextureResourceManager_Free(fieldSystem->unk_04->unk_10);
+#ifdef SDK_PORT
+        AreaDataManager_TickNeighborTextureAnimations(fieldSystem->areaDataManager);
+#endif
     }
 
     if ((param1 & 8) != 0) {

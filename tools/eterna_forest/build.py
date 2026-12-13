@@ -238,37 +238,60 @@ def mushrooms(m, x, z, h, size):
 
 
 def hollow_log(m, x, z, h):
-    # Crisp DS pixel-art mossy dark-bark fallen log with strong left/south ground AO & shaded cut-wood rim!
-    # Full-length grounded contact shadow spanning the entire hollow fallen log (z..z+4 -> zero cutoff at mid-log!)
-    flat(m, "ef_root", x - 0.65, z - 0.15, x + 2.40, z + 2.45, h + 0.022)
-    flat(m, "ef_root", x - 0.65, z + 1.65, x + 2.40, z + 4.30, h + 0.022)
-    # Place tufts cleanly BESIDE the hollow fallen log (ZERO clipping under log bark!)
-    flat(m, "ef_leaf", x - 0.85, z + 0.6, x + 0.05, z + 1.5, h + 0.026)
-    flat(m, "ef_leaf", x + 2.15, z + 2.2, x + 3.05, z + 3.1, h + 0.026)
-    for i in range(8):
-        a, b = i * math.pi / 4, (i + 1) * math.pi / 4
-        ra = 0.98 + 0.05 * math.sin(a * 3)
-        rb = 0.98 + 0.05 * math.sin(b * 3)
+    """Grand 3-tile-wide walk-through hollow fallen log tunnel (solid bark walls x & x+2, walkable center arch x+1!)."""
+    cx, cy = x + 1.5, h + 0.58
+    r_out, r_in = 1.46, 1.06
+    # Full-length grounded outer AO + shaded tunnel interior floor shadow along walkable lane x+1!
+    flat(m, "ef_root", x - 0.55, z - 0.12, x + 3.55, z + 2.45, h + 0.022)
+    flat(m, "ef_root", x - 0.55, z + 1.65, x + 3.55, z + 4.22, h + 0.022)
+    # Place grass tufts cleanly OUTSIDE the 3-tile footprint (ZERO clipping under bark!)
+    flat(m, "ef_leaf", x - 0.90, z + 0.6, x + 0.00, z + 1.5, h + 0.026)
+    flat(m, "ef_leaf", x + 3.05, z + 2.2, x + 3.95, z + 3.1, h + 0.026)
 
-        def p(t, r, d):
-            taper = 1.0 - 0.06 * (1.0 - d / 4.0)
-            return (x + 1 + math.sin(t) * r * taper, h + 0.66 + math.cos(t) * r * taper, z + d)
+    # 10-segment open barrel arch from -112 deg (left turf base) over crown (0 deg) to +112 deg (right turf base)
+    n_seg = 10
+    ang0, ang1 = math.radians(-112.0), math.radians(112.0)
+    angles = [ang0 + (ang1 - ang0) * i / n_seg for i in range(n_seg + 1)]
 
-        # Match tile pixel density (1.0 repeat along length -> ZERO stretched noise!)
-        m.quad("ef_bark", p(a, ra, 4), p(b, rb, 4), p(b, rb, 0), p(a, ra, 0), [(0.0, 1.0), (0.35, 1.0), (0.35, 0.0), (0.0, 0.0)])
-        # Shaded cut-wood end rim (top sunlit -> bottom shaded!)
+    def pt(ang, rad, d):
+        taper = 1.0 - 0.04 * (1.0 - d / 4.0)
+        py = max(h - 0.06, cy + math.cos(ang) * rad * taper)
+        return (cx + math.sin(ang) * rad * taper, py, z + d)
+
+    for i in range(n_seg):
+        a, b = angles[i], angles[i + 1]
+        ra = r_out + 0.05 * math.sin(a * 3)
+        rb = r_out + 0.05 * math.sin(b * 3)
+        # Outer mossy dark-bark barrel arch (outward normal)
+        m.quad(
+            "ef_bark",
+            pt(a, ra, 4), pt(b, rb, 4), pt(b, rb, 0), pt(a, ra, 0),
+            [(0.0, 1.0), (0.35, 1.0), (0.35, 0.0), (0.0, 0.0)],
+        )
+        # Inner shadowed hollow tunnel ceiling & walls (INWARD normal so you see straight through the dark hollow arch!)
+        m.quad(
+            "ef_dark",
+            pt(a, r_in, 0), pt(b, r_in, 0), pt(b, r_in, 4), pt(a, r_in, 4),
+            [(0.15, 0.0), (0.85, 0.0), (0.85, 1.0), (0.15, 1.0)],
+        )
+        # Shaded cut-wood end-grain arch ring at SOUTH entrance (d=4, +Z normal)
         m.quad(
             "ef_rings",
-            p(a, ra, 4),
-            p(a, 0.66, 4),
-            p(b, 0.66, 4),
-            p(b, rb, 4),
-            [(0.5 + 0.45 * math.sin(a), 0.5 + 0.45 * math.cos(a)),
+            pt(a, ra, 4), pt(a, r_in, 4), pt(b, r_in, 4), pt(b, rb, 4),
+            [(0.5 + 0.46 * math.sin(a), 0.5 + 0.46 * math.cos(a)),
              (0.5 + 0.30 * math.sin(a), 0.5 + 0.30 * math.cos(a)),
              (0.5 + 0.30 * math.sin(b), 0.5 + 0.30 * math.cos(b)),
-             (0.5 + 0.45 * math.sin(b), 0.5 + 0.45 * math.cos(b))],
+             (0.5 + 0.46 * math.sin(b), 0.5 + 0.46 * math.cos(b))],
         )
-        m.tri("ef_dark", p(a, 0, 3.35), p(b, 0.66, 4), p(a, 0.66, 4), [(0.5, 0.5), (0.95, 0.5), (0.5, 0.95)])
+        # Shaded cut-wood end-grain arch ring at NORTH entrance (d=0, -Z normal)
+        m.quad(
+            "ef_rings",
+            pt(a, ra, 0), pt(b, rb, 0), pt(b, r_in, 0), pt(a, r_in, 0),
+            [(0.5 + 0.46 * math.sin(a), 0.5 + 0.46 * math.cos(a)),
+             (0.5 + 0.46 * math.sin(b), 0.5 + 0.46 * math.cos(b)),
+             (0.5 + 0.30 * math.sin(b), 0.5 + 0.30 * math.cos(b)),
+             (0.5 + 0.30 * math.sin(a), 0.5 + 0.30 * math.cos(a))],
+        )
 
 
 def bridge(m, x, z, u, v, h, grid):
@@ -685,7 +708,7 @@ def model_for(grid, cell, defs):
                 grid.get((x + dx, z + dz), ("forest",))[0] == "river"
                 for dx in (-2, -1, 0, 1, 2) for dz in (-1, 0, 1)
             )
-            near_log = any(lx - 1 <= x <= lx + 2 and lz - 1 <= z <= lz + 5 for lx, lz in T.LOGS)
+            near_log = any(lx - 1 <= x <= lx + 3 and lz - 1 <= z <= lz + 5 for lx, lz in T.LOGS)
             near_cliff_edge = any(grid.get(q, ("forest", h))[1] < h for q in T.adjacent((x, z)))
             # Keep trees at least 1 tile south of a taller north cliff wall so trunks never embed inside cliff faces!
             under_north_cliff = any(grid.get((x + dx, z - 1), ("forest", h))[1] > h for dx in (-1, 0, 1))
@@ -828,6 +851,14 @@ def validate_layout(grid, events):
     ]:
         assert all(open_at((i, j)) and grid[i, j][1] == 0 for i in range(x, u + 1) for j in range(z, v + 1))
     assert (50, 60) in normal
+    # Verify middle surf/waterfall pool west bank is 100% walkable & EVERY hollow log is walkable straight through!
+    for gx in range(38, 44):
+        for gz in range(51, 58):
+            if (gx, gz) not in obstacles:
+                assert (gx, gz) in normal, f"Bank tile {(gx, gz)} not reachable!"
+    for lx, lz in T.LOGS:
+        for ez in range(lz - 1, lz + 5):
+            assert (lx + 1, ez) in cleared, f"Hollow log tunnel tile {(lx + 1, ez)} not walkable!"
     for p in grid:
         if open_at(p):
             for q in T.adjacent(p):
@@ -930,6 +961,81 @@ def field_animations(animations):
     return narc.build(header, btnf, [table, *members])
 
 
+def open_bare_forest(grid):
+    """Convert bare tree-less 'forest' tiles bordering walkable terrain into walkable 'grass' (zero invisible walls!)."""
+    placed = set()
+    for _, cell in T.CHUNKS.items():
+        ox, oz = (32 * i for i in cell)
+        rng = random.Random(2181 + ox * 10 + oz)
+        for z in range(oz, oz + 32):
+            for x in range(ox, ox + 32):
+                kind, h = grid[x, z]
+                if kind not in ("forest", "grove"):
+                    continue
+                near_stump = any(sx - 2 <= x <= sx + sr + 3 and sz - 4 <= z <= sz + sr + 2 for sx, sz, sr in T.STUMPS)
+                near_stair = any(sx - 2 <= x <= sx + 4 and sz - 2 <= z <= sz + 8 for sx, sz, _ in T.STAIRS)
+                near_rock = any(abs(rx - x) <= 1 and abs(rz - z) <= 1 for rx, rz in T.ROCKS)
+                near_bridge = any(bx - 1 <= x <= bu + 1 and bz - 1 <= z <= bv + 3 for bx, bz, bu, bv, _ in T.BRIDGES)
+                near_river = any(
+                    grid.get((x + dx, z + dz), ("forest",))[0] == "river"
+                    for dx in (-2, -1, 0, 1, 2) for dz in (-1, 0, 1)
+                )
+                near_log = any(lx - 1 <= x <= lx + 3 and lz - 1 <= z <= lz + 5 for lx, lz in T.LOGS)
+                near_cliff_edge = any(grid.get(q, ("forest", h))[1] < h for q in T.adjacent((x, z)))
+                under_north_cliff = any(grid.get((x + dx, z - 1), ("forest", h))[1] > h for dx in (-1, 0, 1))
+                natural_gap = ((x * 7 + z * 13) % 7 == 0) or (near_cliff_edge and (x + z) % 4 == 0)
+                if (
+                    x % 2 == (z // 2) % 2
+                    and z % 2 == 0
+                    and not near_stump and not near_stair and not near_rock
+                    and not near_bridge and not near_river and not near_log
+                    and not under_north_cliff and not natural_gap
+                ):
+                    margin = any(grid.get(p, ("forest",))[0] not in ("forest", "grove") for p in T.adjacent((x, z)))
+                    if not margin or rng.random() >= 0.16:
+                        size = (0.98 if margin else 1.32) * rng.uniform(0.92, 1.08)
+                        _ = rng.random()
+                        size = canopy_limit(grid, x, z, h, size)
+                        if size >= 0.80:
+                            placed.add((x, z))
+
+    def is_protected(x, z):
+        if x <= 12 or x >= 85 or z <= 9 or z >= 86:
+            return True
+        # Protect Cut-tree chokes (Chateau gate, lower bridge Cut lane, east exit scripted lane)
+        if 67 <= x <= 82 and 27 <= z <= 35:
+            return True
+        if 38 <= x <= 43 and 78 <= z <= 83:
+            return True
+        if 79 <= x <= 86 and 33 <= z <= 40:
+            return True
+        # Protect bridge borders & stair cheeks
+        if any(bx <= x <= bu and z in (bz - 1, bv + 1) for bx, bz, bu, bv, _ in T.BRIDGES):
+            return True
+        if any(sx - 1 <= x <= sx + 3 and sz <= z <= sz + 6 for sx, sz, _ in T.STAIRS):
+            return True
+        # Protect tiles under any placed tree trunk or immediate canopy skirt
+        if any((x + dx, z + dz) in placed for dx in (-1, 0, 1) for dz in (-1, 0, 1)):
+            return True
+        return False
+
+    opened = 0
+    changed = True
+    while changed:
+        changed = False
+        for (x, z), (k, h) in list(grid.items()):
+            if k != "forest" or is_protected(x, z):
+                continue
+            adj = [grid[q] for q in T.adjacent((x, z)) if q in grid]
+            has_same_walk = any(ak in T.PERMS and abs(ah - h) <= 0.5 for ak, ah in adj)
+            has_diff_walk = any(ak in T.PERMS and abs(ah - h) > 0.5 for ak, ah in adj)
+            if has_same_walk and not has_diff_walk:
+                grid[x, z] = ("grass", h)
+                opened += 1
+                changed = True
+    print(f"Opened {opened} bare tree-less forest tiles into walkable grass (zero invisible walls)")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--write", action="store_true")
@@ -938,6 +1044,7 @@ def main():
     args = ap.parse_args()
     validate_registration()
     grid = T.layout()
+    open_bare_forest(grid)
     events = events_for(grid)
     validate_layout(grid, events)
     atlas, defs, animations = woodland.pack()

@@ -5,6 +5,7 @@
 
 #include "overlay005/map_prop_animation.h"
 #include "overlay005/map_prop_material_shape.h"
+#include "overlay005/texture_resource_manager.h"
 
 #ifdef SDK_PORT
 #define MAX_MAP_PROP_MODEL_FILES 1024
@@ -15,6 +16,7 @@ typedef struct NeighborMapTextureCacheEntry {
     u16 mapTextureArchiveID;
     void *mapTextureFile;
     NNSG3dResTex *mapTexture;
+    FieldTextureManager *texAnimMan;
     u32 lastUsedTick;
 } NeighborMapTextureCacheEntry;
 #else
@@ -68,6 +70,7 @@ int AreaDataManager_GetMapPropModelID(const AreaDataManager *areaDataManager, co
 BOOL AreaDataManager_HasMapPropModelFile(const AreaDataManager *areaDataManager, const int mapPropModelID);
 #ifdef SDK_PORT
 NNSG3dResTex *AreaDataManager_GetNeighborMapTexture(AreaDataManager *areaDataManager, int areaDataArchiveID);
+void AreaDataManager_TickNeighborTextureAnimations(AreaDataManager *areaDataManager);
 #endif
 
 #endif // POKEPLATINUM_OV5_AREA_DATA_H
