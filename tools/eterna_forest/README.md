@@ -19,9 +19,12 @@ Without `--write`, the builder only writes requested previews. It reads the
 Chateau and door placements from chunk 340 and retains event definitions
 from the forest's events.json. Edit `terrain.py` for the 96×96 layout,
 footprints and moved event coordinates. Heights are in tiles relative to
-the gates. Edit `woodland.py` for the local texture set and `build.py` for
-the meshes, collision planes and checks. This targets the native port's
-256 KiB per-model buffer.
+the gates. Edit `woodland.py` for the local texture set and water animation
+frames and `build.py` for the meshes, collision planes and checks. The builder
+replaces the forest's `ef_` entries in `res/prebuilt/data/fldtanime.narc`.
+Other maps share this archive. Keep it in sync with texture set 085, which
+contains the first frame and the palette for each loop. The models target
+the native port's 256 KiB buffer.
 
 The checks cover both crossings, Cut access, trainer sight lines, script
 lanes, warp coordinates, floor geometry, permissions, ramp heights,
@@ -33,6 +36,15 @@ view of the lower bridge approach. Character sprites, events and other
 engine effects are omitted.
 
 ## In-game review
+
+After rebuilding the game, run `python3 tools/eterna_forest/check_water.py`
+with the A2-29 test save installed as described in `tools/dazzling/test/README.md`.
+It uses the Mac build by default (`--game` overrides the executable) and a
+private save directory. It samples 16 frames over a 48-tick river loop
+at all three waterfalls and the lower bridge. Each row of each water crop
+must move, including the splash, outflow, shoreline and stump ripples.
+A dry bank crop controls for camera movement. The offline previews show
+frame zero.
 
 Enter from Route 205 south with a save made outside the forest. Check
 Cheryl's arrival and departure, paired battles, the stairs in both

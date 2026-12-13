@@ -21,7 +21,7 @@ def read_files(path):
     return d[:hdr_size], sections[b"BTNF"], files
 
 
-def write_files(path, header, btnf, files):
+def build(header, btnf, files):
     """Files are 4-byte aligned with 0xFF padding, matching the stock archives."""
     offsets, blob = [], b""
     for f in files:
@@ -35,5 +35,10 @@ def write_files(path, header, btnf, files):
     body = btaf + btnf + gmif
     header = bytearray(header)
     struct.pack_into("<I", header, 8, len(header) + len(body))
+    return bytes(header) + body
+
+
+def write_files(path, header, btnf, files):
+    data = build(header, btnf, files)
     with open(path, "wb") as f:
-        f.write(bytes(header) + body)
+        f.write(data)

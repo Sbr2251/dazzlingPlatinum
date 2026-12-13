@@ -100,6 +100,14 @@ static void RequestBillboardVRAMTransfer(BillboardVRAMTransfer *transfer, const 
     }
 }
 
+static u32 TexturePixelCount(u32 param)
+{
+    // GX stores log2(dimension / 8), so size code 3 is 64 texels, not 48.
+    u32 s = (param & NNS_G3D_TEXIMAGE_PARAM_S_SIZE_MASK) >> NNS_G3D_TEXIMAGE_PARAM_S_SIZE_SHIFT;
+    u32 t = (param & NNS_G3D_TEXIMAGE_PARAM_T_SIZE_MASK) >> NNS_G3D_TEXIMAGE_PARAM_T_SIZE_SHIFT;
+    return (8u << s) * (8u << t);
+}
+
 static u32 CalcTextureDataByteSize(const NNSG3dResTex *texture, u8 index)
 {
     if (texture == NULL) {
@@ -112,10 +120,8 @@ static u32 CalcTextureDataByteSize(const NNSG3dResTex *texture, u8 index)
     }
 
     u32 param = textureData->texImageParam;
-    u32 w = 8u << ((param >> 20) & 7u);
-    u32 h = 8u << ((param >> 23) & 7u);
     u32 fmt = (param >> 26) & 7u;
-    u32 pixels = w * h;
+    u32 pixels = TexturePixelCount(param);
     u32 byteSize = 0;
 
     switch (fmt) {
@@ -268,13 +274,7 @@ static int CalcTextureDataSize(NNSG3dResTex *texture, const NNSG3dResDictTexData
         return 0;
     }
 
-    u32 sSize = (textureData->texImageParam & NNS_G3D_TEXIMAGE_PARAM_S_SIZE_MASK) >> NNS_G3D_TEXIMAGE_PARAM_S_SIZE_SHIFT;
-    sSize <<= 4;
-
-    u32 tSize = (textureData->texImageParam & NNS_G3D_TEXIMAGE_PARAM_T_SIZE_MASK) >> NNS_G3D_TEXIMAGE_PARAM_T_SIZE_SHIFT;
-    tSize <<= 4;
-
-    return (sSize * tSize) / texelSize;
+    return TexturePixelCount(textureData->texImageParam) / texelSize;
 }
 
 int CalcTextureDataSizeFromResourceName(NNSG3dResTex *texture, const char *name)

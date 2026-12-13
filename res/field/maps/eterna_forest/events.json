@@ -71,7 +71,7 @@
             "movement_range_z": 0,
             "x": 29,
             "z": 57,
-            "y": 3
+            "y": 4
         },
         {
             "id": "LOCALID_PSYCHIC_KODY",
@@ -105,7 +105,7 @@
             "movement_range_z": 0,
             "x": 57,
             "z": 54,
-            "y": 3
+            "y": 4
         },
         {
             "id": "LOCALID_LASS_BRIANA",
@@ -139,7 +139,7 @@
             "movement_range_z": 0,
             "x": 29,
             "z": 53,
-            "y": 3
+            "y": 4
         },
         {
             "id": "LOCALID_ITEM_ANTIDOTE",
@@ -169,7 +169,7 @@
             "movement_range_z": 0,
             "x": 14,
             "z": 41,
-            "y": 5
+            "y": 7
         },
         {
             "id": "LOCALID_ITEM_NET_BALL",
@@ -199,7 +199,7 @@
             "movement_range_z": 0,
             "x": 39,
             "z": 55,
-            "y": 3
+            "y": 4
         },
         {
             "id": "LOCALID_SIGNBOARD",
@@ -246,7 +246,7 @@
             "movement_range_z": 0,
             "x": 62,
             "z": 54,
-            "y": 3
+            "y": 4
         },
         {
             "id": "LOCALID_PSYCHIC_RACHAEL",
