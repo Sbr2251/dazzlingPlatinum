@@ -61,6 +61,8 @@
     ScriptEntry JubilifeCity_QuestsOldMan
     ScriptEntry JubilifeCity_QuestsDuchess
     ScriptEntry JubilifeCity_CineCityEntry
+    ScriptEntry JubilifeCity_Arc1TriggerWestExit
+    ScriptEntry JubilifeCity_OreburghCordonWorker
     ScriptEntryEnd
 
 JubilifeCity_OnTransition:
@@ -75,6 +77,8 @@ JubilifeCity_OnTransition:
     CallIfGe VAR_ARC1_PROGRESS, 12, JubilifeCity_Arc1OnTransition
     Call JubilifeCity_Arc2OnTransition
     Call JubilifeCity_QuestsOnTransition
+    Call JubilifeCity_EastExitCordonOnTransition
+    CallIfSet FLAG_RECEIVED_POKETCH, JubilifeCity_HidePoketchCampaignClowns
     CallIfEq VAR_JUBILIFE_CITY_STATE, 0, JubilifeCity_SetLookerPositionFirstArrival
     CallIfGe VAR_JUBILIFE_CITY_STATE, 3, JubilifeCity_SetCounterpartPositionTeamGalactic
     GetPlayerGender VAR_MAP_LOCAL_0x00
@@ -1506,11 +1510,29 @@ JubilifeCity_RemovePoketchCoPresident:
     RemoveObject LOCALID_POKETCH_CO_PRESIDENT
     SetFlag FLAG_RECEIVED_POKETCH
     ClearFlag FLAG_HIDE_POKETCH_CO_1F_POKETCH_CO_PRESIDENT
+    CallIfUnset FLAG_HIDE_JUBILIFE_CITY_CLOWNS_1_AND_2, JubilifeCity_RemovePoketchClowns1And2
+    CallIfUnset FLAG_HIDE_JUBILIFE_CITY_CLOWN_3, JubilifeCity_RemovePoketchClown3
+    SetFlag FLAG_HIDE_JUBILIFE_CITY_CLOWNS_1_AND_2
+    SetFlag FLAG_HIDE_JUBILIFE_CITY_CLOWN_3
     // Arc 1 already hides Looker after the rally: only remove him if he's still here
     CallIfUnset FLAG_HIDE_JUBILIFE_CITY_LOOKER, JubilifeCity_Arc1RemoveLooker
     SetFlag FLAG_HIDE_JUBILIFE_CITY_LOOKER
     ReleaseAll
     End
+
+JubilifeCity_RemovePoketchClowns1And2:
+    RemoveObject LOCALID_CLOWN_1
+    RemoveObject LOCALID_CLOWN_2
+    Return
+
+JubilifeCity_RemovePoketchClown3:
+    RemoveObject LOCALID_CLOWN_3
+    Return
+
+JubilifeCity_HidePoketchCampaignClowns:
+    SetFlag FLAG_HIDE_JUBILIFE_CITY_CLOWNS_1_AND_2
+    SetFlag FLAG_HIDE_JUBILIFE_CITY_CLOWN_3
+    Return
 
     .balign 4, 0
 JubilifeCity_Movement_PoketchCoPresidentLeaveSouth:
@@ -1858,10 +1880,9 @@ JubilifeCity_Arc1AfterRally:
     ClearFlag FLAG_HIDE_ARC1_JUBILIFE_RALLY
     SetFlag FLAG_HIDE_ARC1_JUBILIFE_RALLY_CAST
     // Normally already done in-session by the rally (RestorePlaza, RemoveObject of Looker); kept as a guard
-    ClearFlag FLAG_HIDE_JUBILIFE_CITY_CLOWN_3
     SetFlag FLAG_HIDE_JUBILIFE_CITY_LOOKER
-    ClearFlag FLAG_HIDE_JUBILIFE_CITY_CLOWNS_1_AND_2
     CallIfUnset FLAG_RECEIVED_POKETCH, JubilifeCity_Arc1RestorePoketchCampaign
+    CallIfSet FLAG_RECEIVED_POKETCH, JubilifeCity_HidePoketchCampaignClowns
     Return
 
 // Only the Arc 1 rally objects are touched from 14 on. The stock flags SetUpRally changed at 12 (0x0238, 0x01F5,
@@ -1873,28 +1894,33 @@ JubilifeCity_Arc1RallyOver:
     SetFlag FLAG_HIDE_ARC1_JUBILIFE_RALLY_CAST
     Return
 
-// Until the Pokétch is obtained (FLAG_RECEIVED_POKETCH), the president is back after the rally
+// Until the Pokétch is obtained (FLAG_RECEIVED_POKETCH), the president and clowns are back after the rally
 JubilifeCity_Arc1RestorePoketchCampaign:
     ClearFlag FLAG_HIDE_JUBILIFE_CITY_CLOWNS_1_AND_2
+    ClearFlag FLAG_HIDE_JUBILIFE_CITY_CLOWN_3
     ClearFlag FLAG_HIDE_JUBILIFE_CITY_POKETCH_CO_PRESIDENT
     Return
 
-// End of the rally, while the camera is on Cyrus: undo SetUpRally's plaza changes in-session. Cyrus and
-// Looker are already removed, which leaves room for the clown gfx (all three clowns are off screen here).
+// End of the rally, while the camera is on Cyrus: undo SetUpRally's plaza changes in-session.
 JubilifeCity_Arc1RestorePlaza:
+    CallIfUnset FLAG_RECEIVED_POKETCH, JubilifeCity_Arc1AddPoketchCampaign
+    Return
+
+JubilifeCity_Arc1AddPoketchCampaign:
     ClearFlag FLAG_HIDE_JUBILIFE_CITY_CLOWN_3
     AddObject LOCALID_CLOWN_3
     ClearFlag FLAG_HIDE_JUBILIFE_CITY_CLOWNS_1_AND_2
     AddObject LOCALID_CLOWN_1
     AddObject LOCALID_CLOWN_2
-    // The Pokétch president (until he has handed out the Pokétch; stock JubilifeCity_RemovePoketchCoPresident removes him for good) is only
-    // un-hidden here and appears on the next Jubilife load. Adding him in-session draws a black square: his gfx
-    // does not fit in the field's dynamic object texture slots next to the grunts and the clowns.
-    CallIfUnset FLAG_RECEIVED_POKETCH, JubilifeCity_Arc1UnhidePresident
+    ClearFlag FLAG_HIDE_JUBILIFE_CITY_POKETCH_CO_PRESIDENT
+    AddObject LOCALID_POKETCH_CO_PRESIDENT
     Return
 
-JubilifeCity_Arc1UnhidePresident:
+JubilifeCity_Arc1EnsurePresidentVisible:
+    GoToIfUnset FLAG_HIDE_JUBILIFE_CITY_POKETCH_CO_PRESIDENT, JubilifeCity_Arc1EnsurePresidentVisibleEnd
     ClearFlag FLAG_HIDE_JUBILIFE_CITY_POKETCH_CO_PRESIDENT
+    AddObject LOCALID_POKETCH_CO_PRESIDENT
+JubilifeCity_Arc1EnsurePresidentVisibleEnd:
     Return
 
 JubilifeCity_Arc1RemoveLooker:
@@ -2036,14 +2062,66 @@ JubilifeCity_Arc1Rally:
     ReleaseAll
     End
 
-// Coord event at the east exit (x188, z757-760), state 12: the rally comes first
+// Coord event at the east exit (x188, z757-760): rally-first callout at state 12,
+// otherwise Oreburgh safety cordon until FLAG_UNK_0x0958 is set in Arc 3.
+JubilifeCity_EastExitCordonOnTransition:
+    SetVar VAR_MAP_LOCAL_0x0C, 0
+    GoToIfEq VAR_ARC1_PROGRESS, 12, JubilifeCity_EastExitCordonArm
+    GoToIfUnset FLAG_UNK_0x0958, JubilifeCity_EastExitCordonArm
+    Return
+
+JubilifeCity_EastExitCordonArm:
+    SetVar VAR_MAP_LOCAL_0x0C, 1
+    Return
+
 JubilifeCity_Arc1TriggerEastExit:
     LockAll
+    GoToIfEq VAR_ARC1_PROGRESS, 12, JubilifeCity_Arc1TriggerEastExitRallyFirst
+    GoToIfSet FLAG_UNK_0x0958, JubilifeCity_Arc1TriggerEastExitOpen
+    ApplyMovement LOCALID_OREBURGH_CORDON_WORKER, JubilifeCity_Arc1Movement_WorkerExclaimWest
+    WaitMovement
+    Message JubilifeCity_Text_OreburghCordonClosed
+    WaitButton
+    CloseMessage
+    ApplyMovement LOCALID_PLAYER, JubilifeCity_Arc1Movement_StepWest
+    WaitMovement
+    ReleaseAll
+    End
+
+JubilifeCity_Arc1TriggerEastExitRallyFirst:
     BufferRivalName 0
     Message JubilifeCity_Text_Arc1GariusOverHere
     WaitButton
     CloseMessage
     ApplyMovement LOCALID_PLAYER, JubilifeCity_Arc1Movement_StepWest
+    WaitMovement
+    ReleaseAll
+    End
+
+JubilifeCity_Arc1TriggerEastExitOpen:
+    SetVar VAR_MAP_LOCAL_0x0C, 0
+    ReleaseAll
+    End
+
+JubilifeCity_Arc1TriggerWestExit:
+    LockAll
+    BufferRivalName 0
+    Message JubilifeCity_Text_Arc1GariusOverHere
+    WaitButton
+    CloseMessage
+    ApplyMovement LOCALID_PLAYER, JubilifeCity_Arc1Movement_StepEast
+    WaitMovement
+    ReleaseAll
+    End
+
+JubilifeCity_OreburghCordonWorker:
+    PlaySE SE_CONFIRM_sseq_3
+    LockAll
+    FacePlayer
+    Message JubilifeCity_Text_OreburghCordonClosed
+    WaitButton
+    CloseMessage
+    ApplyMovement LOCALID_OREBURGH_CORDON_WORKER, JubilifeCity_Arc1Movement_TurnWest
     WaitMovement
     ReleaseAll
     End
@@ -2254,18 +2332,31 @@ JubilifeCity_Arc1Movement_CameraBackToPlayer:
 JubilifeCity_Arc1Movement_GariusRunToRoute203:
     WalkFastEast
     WalkFastSouth 5
-    WalkFastEast 15
+    WalkFastWest 15
     EndMovement
 
     .balign 4, 0
 JubilifeCity_Arc1Movement_PlayerWatchGariusLeave:
     Delay8 2
-    WalkOnSpotNormalEast
+    WalkOnSpotNormalSouth
+    Delay8 2
+    WalkOnSpotNormalWest
     EndMovement
 
     .balign 4, 0
 JubilifeCity_Arc1Movement_StepWest:
     WalkNormalWest
+    EndMovement
+
+    .balign 4, 0
+JubilifeCity_Arc1Movement_StepEast:
+    WalkNormalEast
+    EndMovement
+
+    .balign 4, 0
+JubilifeCity_Arc1Movement_WorkerExclaimWest:
+    FaceWest
+    EmoteExclamationMark
     EndMovement
 
     .balign 4, 0
@@ -2402,9 +2493,18 @@ JubilifeCity_Arc1CrateAccept:
     Message JubilifeCity_Text_Arc1CrateGo
     WaitButton
     CloseMessage
-    // He slips away into the alcove behind him, out of sight
+    // He slips away out of sight (west into Pokétch Co. courtyard, or east if player stands at x=147)
+    GetPlayerMapPos VAR_0x8004, VAR_0x8005
+    GoToIfEq VAR_0x8004, 147, JubilifeCity_Arc1CrateLookerSlipEast
     ApplyMovement LOCALID_ARC1_CRATE_LOOKER, JubilifeCity_Arc1CrateMovement_LookerSlipAway
     WaitMovement
+    GoTo JubilifeCity_Arc1CrateStartTail
+    End
+
+JubilifeCity_Arc1CrateLookerSlipEast:
+    ApplyMovement LOCALID_ARC1_CRATE_LOOKER, JubilifeCity_Arc1CrateMovement_LookerSlipAwayEast
+    WaitMovement
+JubilifeCity_Arc1CrateStartTail:
     RemoveObject LOCALID_ARC1_CRATE_LOOKER
     SetVar VAR_MAP_LOCAL_0x06, 1
     SetVar VAR_MAP_LOCAL_0x07, 0
@@ -2453,10 +2553,10 @@ JubilifeCity_Arc1CrateUseBackDir:
 JubilifeCity_Arc1CrateStopParams:
     GoToIfEq VAR_MAP_LOCAL_0x06, 2, JubilifeCity_Arc1CrateStopParams2
     GoToIfEq VAR_MAP_LOCAL_0x06, 3, JubilifeCity_Arc1CrateStopParams3
-    // Stop 1: the avenue crossing. He checks back east, the way the player comes from.
+    // Stop 1: the avenue crossing. He checks back west, the way the player comes from.
     SetVar VAR_0x8006, 175
     SetVar VAR_0x8007, 759
-    SetVar VAR_MAP_LOCAL_0x0A, DIR_EAST
+    SetVar VAR_MAP_LOCAL_0x0A, DIR_WEST
     SetVar VAR_0x800B, 3
     Return
 
@@ -2483,12 +2583,18 @@ JubilifeCity_Arc1CrateGlance:
 
 JubilifeCity_Arc1CrateLookBack:
     GoToIfEq VAR_MAP_LOCAL_0x0A, DIR_EAST, JubilifeCity_Arc1CrateLookBackEast
+    GoToIfEq VAR_MAP_LOCAL_0x0A, DIR_WEST, JubilifeCity_Arc1CrateLookBackWest
     ApplyMovement LOCALID_ARC1_CRATE_GRUNT, JubilifeCity_Arc1CrateMovement_FaceSouth
     WaitMovement
     Return
 
 JubilifeCity_Arc1CrateLookBackEast:
     ApplyMovement LOCALID_ARC1_CRATE_GRUNT, JubilifeCity_Arc1CrateMovement_FaceEast
+    WaitMovement
+    Return
+
+JubilifeCity_Arc1CrateLookBackWest:
+    ApplyMovement LOCALID_ARC1_CRATE_GRUNT, JubilifeCity_Arc1CrateMovement_FaceWest
     WaitMovement
     Return
 
@@ -2699,7 +2805,7 @@ JubilifeCity_Arc1CrateCaughtMessage:
     End
 
 JubilifeCity_Arc1CrateCheckpoint1:
-    SetPosition LOCALID_PLAYER, 183, 0, 758, DIR_WEST
+    SetPosition LOCALID_PLAYER, 167, 0, 758, DIR_EAST
     Return
 
 JubilifeCity_Arc1CrateCheckpoint2:
@@ -2818,6 +2924,7 @@ JubilifeCity_Arc1CrateHandoff:
     WaitMovement
     RemoveObject LOCALID_ARC1_CRATE_LOOKER
     SetFlag FLAG_UNK_0x091C
+    CallIfUnset FLAG_RECEIVED_POKETCH, JubilifeCity_Arc1EnsurePresidentVisible
     ReleaseAll
     End
 
@@ -2941,14 +3048,14 @@ JubilifeCity_Arc1CrateMovement_Notice:
 
     .balign 4, 0
 JubilifeCity_Arc1CrateMovement_CameraToCrossing:
-    WalkFastWest 11
+    WalkFastEast 27
     WalkFastSouth 4
     EndMovement
 
     .balign 4, 0
 JubilifeCity_Arc1CrateMovement_CameraBack:
     WalkFastNorth 4
-    WalkFastEast 11
+    WalkFastWest 27
     EndMovement
 
     .balign 4, 0
@@ -2965,7 +3072,13 @@ JubilifeCity_Arc1CrateMovement_GruntIntro:
 
     .balign 4, 0
 JubilifeCity_Arc1CrateMovement_LookerSlipAway:
-    WalkNormalNorth 3
+    WalkNormalWest
+    WalkNormalNorth 4
+    EndMovement
+
+    .balign 4, 0
+JubilifeCity_Arc1CrateMovement_LookerSlipAwayEast:
+    WalkNormalEast 9
     EndMovement
 
     .balign 4, 0
@@ -3085,15 +3198,14 @@ JubilifeCity_Arc1CrateMovement_LookerLeave:
 // 1 once s-cutaways (2.4 in the violet room) is merged; 0 skips the cutaway (stub)
 #define ARC2_CUTAWAY_2_4_WIRED 1
 
+// Canalave Library 3F + Canalave City now handle Arc 2 opening (VAR_ARC2_PROGRESS 0 -> 9),
+// so Jubilife's old Arc 2 plaza/school setup is disabled to prevent double-firing.
 JubilifeCity_Arc2OnTransition:
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_19
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_20
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_21
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_22
-    GoToIfLt VAR_ARC1_PROGRESS, 16, JubilifeCity_Arc2OnTransitionEnd
-    CallIfEq VAR_ARC2_PROGRESS, 0, JubilifeCity_Arc2SetUpFindCyrus
-    CallIfEq VAR_ARC2_PROGRESS, 3, JubilifeCity_Arc2SetUpOutsideSchool
-JubilifeCity_Arc2OnTransitionEnd:
+    SetVar VAR_MAP_LOCAL_0x02, 0
     Return
 
 // Cyrus stands alone in front of the dark Jubilife TV screen, his back to the plaza; Garius waits a few steps behind

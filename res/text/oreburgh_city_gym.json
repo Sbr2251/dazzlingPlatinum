@@ -18,16 +18,14 @@
     {
       "id": "OreburghGym_Text_BeatRoark",
       "en_US": [
-        "This is embarrassing...\r",
-        "I went and lost to a Trainer who\n",
-        "didn’t have a single Gym Badge...\r",
-        "But that’s tough. You were strong,\n",
-        "and I was weak. That’s all there is.\r",
-        "According to Pokémon League rules,\n",
-        "I have to give you our Gym Badge\f",
-        "since you’ve beaten me, the Leader.\r",
-        "Here’s your official Pokémon League\n",
-        "Coal Badge.\r"
+        "Whoa... You broke straight through\n",
+        "my sandstorm and Mega Tyranitar!\r",
+        "No wonder you made it all the way\n",
+        "here after Oreburgh Gate reopened.\r",
+        "You were strong, and I gave it\n",
+        "everything I had. That's all there is.\r",
+        "Here's your official Pokémon League\n",
+        "Coal Badge!\r"
       ]
     },
     {
@@ -63,10 +61,11 @@
     {
       "id": "OreburghGym_Text_RoarkGymBeaten",
       "en_US": [
-        "In this region of Sinnoh, there are\n",
-        "seven other Gym Leaders.\r",
-        "I should warn you--they’re a lot\n",
-        "tougher than I am!"
+        "With the Coal Badge in hand, only\n",
+        "Snowpoint and Sunyshore stand\f",
+        "between you and the Pokémon League!\r",
+        "My dad Byron is waiting up there in\n",
+        "the Elite Four--give him a good fight!"
       ]
     },
     {

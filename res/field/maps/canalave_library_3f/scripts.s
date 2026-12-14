@@ -19,19 +19,26 @@
     ScriptEntryEnd
 
 CanalaveLibrary3F_OnTransition:
-    GetPlayerGender VAR_MAP_LOCAL_0x00
-    GoToIfEq VAR_MAP_LOCAL_0x00, GENDER_MALE, CanalaveLibrary3F_SetCounterpartGraphicsDawn
-    GoToIfEq VAR_MAP_LOCAL_0x00, GENDER_FEMALE, CanalaveLibrary3F_SetCounterpartGraphicsLucas
+    SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_16
+    SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_17
+    SetVar VAR_OBJ_GFX_ID_0, OBJ_EVENT_GFX_DP_PLAYER_F /* Ruth placeholder */
+    CallIfEq VAR_CANALAVE_LIBRARY_STATE, 1, CanalaveLibrary3F_SetUpCombinedScene
+    GoToIfNe VAR_ARC1_PROGRESS, 15, CanalaveLibrary3F_OnTransitionDone
+    GoToIfGe VAR_CANALAVE_LIBRARY_STATE, 2, CanalaveLibrary3F_OnTransitionDone
+    Call CanalaveLibrary3F_SetUpCombinedScene
+CanalaveLibrary3F_OnTransitionDone:
     End
 
-CanalaveLibrary3F_SetCounterpartGraphicsDawn:
-    SetVar VAR_OBJ_GFX_ID_0, OBJ_EVENT_GFX_PLAYER_F
-    End
+CanalaveLibrary3F_SetUpCombinedScene:
+    SetVar VAR_CANALAVE_LIBRARY_STATE, 1
+    ClearFlag FLAG_HIDE_CANALAVE_LIBRARY_ROWAN
+    ClearFlag FLAG_HIDE_CANALAVE_LIBRARY_COUNTERPART
+    ClearFlag FLAG_HIDE_CANALAVE_LIBRARY_RIVAL
+    ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_16
+    ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_17
+    Return
 
-CanalaveLibrary3F_SetCounterpartGraphicsLucas:
-    SetVar VAR_OBJ_GFX_ID_0, OBJ_EVENT_GFX_PLAYER_M
-    End
-
+// Combined Scene 14 + Scene 2.2 (replaces stock Lake Valor explosion; NEVER sets FLAG_LAKE_VALOR_EXPLODED).
 CanalaveLibrary3F_OnFrame_Explosion:
     LockAll
     BufferRivalName 0
@@ -45,151 +52,109 @@ CanalaveLibrary3F_OnFrame_Explosion:
     AddFreeCamera VAR_0x8004, VAR_0x8005
     ApplyFreeCameraMovement CanalaveLibrary3F_Movement_CameraMoveEast
     WaitMovement
-    WaitTime 30, VAR_RESULT
-    BufferRivalName 0
-    BufferPlayerName 1
-    Message CanalaveLibrary3F_Text_IllBeOuttahere
+    WaitTime 20, VAR_RESULT
+    // Scene 14: Rowan explains the Violet Shard & Totems; Cheren vouches for the player
+    BufferPlayerName 0
+    Message CanalaveLibrary3F_Text_Arc1RowanShardAndTotems
+    WaitButton
     CloseMessage
-    ApplyMovement LOCALID_RIVAL, CanalaveLibrary3F_Movement_RivalWalkNorthOnSpotSouth
+    ApplyMovement LOCALID_CHEREN, CanalaveLibrary3F_Movement_CherenFaceSouth
     WaitMovement
     BufferPlayerName 0
-    Message CanalaveLibrary3F_Text_Ellipses
-    BufferRivalName 0
-    Message CanalaveLibrary3F_Text_OKIGetIt
+    Message CanalaveLibrary3F_Text_Arc1CherenVouches
+    WaitButton
     CloseMessage
-    ApplyMovement LOCALID_RIVAL, CanalaveLibrary3F_Movement_RivalWalkSouth
-    WaitMovement
-    WaitTime 10, VAR_RESULT
-    BufferPlayerName 0
-    Message CanalaveLibrary3F_Text_EveryonesHereFinally
-    CloseMessage
-    ApplyMovement LOCALID_PROF_ROWAN, CanalaveLibrary3F_Movement_ProfRowanWalkEastOnSpotSouth
-    WaitMovement
-    Message CanalaveLibrary3F_Text_MoreIStudyMoreMysteries
-    CloseMessage
-    ApplyMovement LOCALID_PROF_ROWAN, CanalaveLibrary3F_Movement_ProfRowanWalkWestOnSpotNorth
-    WaitMovement
-    Message CanalaveLibrary3F_Text_HelpMeFindLakePokemon
-    BufferRivalName 0
-    Message CanalaveLibrary3F_Text_IDidntGetPokedex
-    Message CanalaveLibrary3F_Text_BoltedFromLab
-    GetPlayerGender VAR_RESULT
-    GoToIfEq VAR_RESULT, GENDER_MALE, CanalaveLibrary3F_DawnCountOnMe
-    GoTo CanalaveLibrary3F_LucasYouBet
-    End
-
-CanalaveLibrary3F_DawnCountOnMe:
-    BufferPlayerName 0
-    Message CanalaveLibrary3F_Text_DawnCountOnMe
-    GoTo CanalaveLibrary3F_InvestigateLakesIndividually
-    End
-
-CanalaveLibrary3F_LucasYouBet:
-    BufferPlayerName 0
-    Message CanalaveLibrary3F_Text_LucasYouBet
-    GoTo CanalaveLibrary3F_InvestigateLakesIndividually
-    End
-
-CanalaveLibrary3F_InvestigateLakesIndividually:
-    Message CanalaveLibrary3F_Text_InvestigateLakesIndividually
-    CloseMessage
-    ApplyMovement LOCALID_PROF_ROWAN, CanalaveLibrary3F_Movement_ProfRowanWalkOnSpotWest
-    ApplyMovement LOCALID_COUNTERPART, CanalaveLibrary3F_Movement_CounterpartWalkOnSpotEast
-    WaitMovement
-    GetPlayerGender VAR_RESULT
-    GoToIfEq VAR_RESULT, GENDER_MALE, CanalaveLibrary3F_DawnToLakeVerity
-    GoTo CanalaveLibrary3F_LucasToLakeVerity
-    End
-
-CanalaveLibrary3F_DawnToLakeVerity:
-    Message CanalaveLibrary3F_Text_DawnToLakeVerity
-    BufferCounterpartName 0
-    Message CanalaveLibrary3F_Text_DawnWillDo
-    GoTo CanalaveLibrary3F_Explosion
-    End
-
-CanalaveLibrary3F_LucasToLakeVerity:
-    Message CanalaveLibrary3F_Text_LucasToLakeVerity
-    BufferCounterpartName 0
-    Message CanalaveLibrary3F_Text_LucasYesSir
-    GoTo CanalaveLibrary3F_Explosion
-    End
-
-CanalaveLibrary3F_Explosion:
-    CloseMessage
-    ApplyMovement LOCALID_PROF_ROWAN, CanalaveLibrary3F_Movement_ProfRowanWalkOnSpotNorth
     ApplyMovement LOCALID_COUNTERPART, CanalaveLibrary3F_Movement_CounterpartWalkOnSpotNorth
     WaitMovement
-    BufferRivalName 0
-    Message CanalaveLibrary3F_Text_RivalToLakeAcuity
+    Message CanalaveLibrary3F_Text_Arc2RuthNortheastSpikes
+    WaitButton
     CloseMessage
-    ApplyMovement LOCALID_RIVAL, CanalaveLibrary3F_Movement_RivalWalkOnSpotEast
+    ApplyMovement LOCALID_PROF_ROWAN, CanalaveLibrary3F_Movement_ProfRowanWalkOnSpotNorth
     WaitMovement
-    Message CanalaveLibrary3F_Text_YeahOfCourse
+    Message CanalaveLibrary3F_Text_Arc2RowanAskCyrus
+    WaitButton
     CloseMessage
-    ApplyMovement LOCALID_RIVAL, CanalaveLibrary3F_Movement_RivalWalkOnSpotSouth
+    // Scene 2.2: Cyrus confesses his past from another world
+    ApplyMovement LOCALID_CYRUS, CanalaveLibrary3F_Movement_CyrusFaceNorth
     WaitMovement
-    BufferPlayerName 0
-    Message CanalaveLibrary3F_Text_ThatLeavesLakeValor
-    WaitSE SE_CONFIRM_sseq_3
-    MessageInstant CanalaveLibrary3F_Text_BigExplosion
-    ScrCmd_29F 1
-    Message CanalaveLibrary3F_Text_AreYouUnharmed
-    BufferRivalName 0
-    Message CanalaveLibrary3F_Text_WhatWasThatAbout
+    Message CanalaveLibrary3F_Text_Arc2CyrusNotAsAStranger
+    Message CanalaveLibrary3F_Text_Arc2CyrusMyName
+    Message CanalaveLibrary3F_Text_Arc2CyrusSpirit
+    Message CanalaveLibrary3F_Text_Arc2CyrusChained
+    WaitButton
     CloseMessage
-    ApplyMovement LOCALID_RIVAL, CanalaveLibrary3F_Movement_RivalWalkToTV
-    ApplyMovement LOCALID_PLAYER, CanalaveLibrary3F_Movement_PlayerFaceTV
+    ApplyMovement LOCALID_COUNTERPART, CanalaveLibrary3F_Movement_CounterpartWalkOnSpotEast
     WaitMovement
-    FadeScreenOut
-    WaitFadeScreen
-    RestoreCamera
-    StartLibraryTV
-    ReturnToField
-    GetPlayerMapPos VAR_0x8004, VAR_0x8005
-    AddFreeCamera VAR_0x8004, VAR_0x8005
-    ApplyFreeCameraMovement CanalaveLibrary3F_Movement_CameraMoveEast
-    WaitMovement
-    FadeScreenIn
-    WaitFadeScreen
-    Message CanalaveLibrary3F_Text_NewsExplosion
+    Message CanalaveLibrary3F_Text_Arc2RuthLakeGuardians
+    WaitButton
     CloseMessage
-    WaitTime 15, VAR_RESULT
-    ApplyMovement LOCALID_RIVAL, CanalaveLibrary3F_Movement_RivalWalkOnSpotSouth2
+    Message CanalaveLibrary3F_Text_Arc2CyrusABoy
+    Message CanalaveLibrary3F_Text_Arc2CyrusHowLong
+    Message CanalaveLibrary3F_Text_Arc2RowanNobody
+    WaitButton
+    CloseMessage
+    // Garius snaps and storms out north toward Verity Bluffs
+    ApplyMovement LOCALID_RIVAL, CanalaveLibrary3F_Movement_RivalWalkNorthOnSpotSouth
     WaitMovement
     BufferRivalName 0
-    Message CanalaveLibrary3F_Text_TheySaidExplosion
-    ApplyMovement LOCALID_PLAYER, CanalaveLibrary3F_Movement_PlayerWalkOnSpotSouth
-    WaitMovement
-    Message CanalaveLibrary3F_Text_LetsGetOutside
+    Message CanalaveLibrary3F_Text_Arc2GariusChained
+    Message CanalaveLibrary3F_Text_Arc2GariusSomeOfUs
+    Message CanalaveLibrary3F_Text_Arc2GariusStormsOut
+    WaitButton
     CloseMessage
-    ApplyMovement LOCALID_COUNTERPART, CanalaveLibrary3F_Movement_CounterpartLeave
     ApplyMovement LOCALID_RIVAL, CanalaveLibrary3F_Movement_RivalLeave
-    ApplyMovement LOCALID_PROF_ROWAN, CanalaveLibrary3F_Movement_ProfRowanWalkToStairs
-    ApplyFreeCameraMovement CanalaveLibrary3F_Movement_CameraMoveWest
     WaitMovement
     RemoveObject LOCALID_RIVAL
-    RemoveObject LOCALID_COUNTERPART
-    RestoreCamera
-    ApplyMovement LOCALID_PLAYER, CanalaveLibrary3F_Movement_PlayerWalkOnSpotNorth
-    WaitMovement
-    Message CanalaveLibrary3F_Text_LeaveNowToo
+    BufferRivalName 0
+    Message CanalaveLibrary3F_Text_Arc2RuthWait
+    Message CanalaveLibrary3F_Text_Arc2RowanLetHimGo
+    WaitButton
     CloseMessage
-    StopSE SE_CONFIRM_sseq_3
-    ApplyMovement LOCALID_PROF_ROWAN, CanalaveLibrary3F_Movement_ProfRowanLeave
-    WaitMovement
-    PlaySE SEQ_SE_DP_KAIDAN2_sseq
+    // Rowan entrusts the third starter to Cyrus
+    Message CanalaveLibrary3F_Text_Arc2CyrusRightToBeAngry
+    Message CanalaveLibrary3F_Text_Arc2RowanThisOne
+    Message CanalaveLibrary3F_Text_Arc2CyrusNotHeld
+    WaitButton
+    CloseMessage
+    Message CanalaveLibrary3F_Text_Arc2CherenGoodLuck
+    Message CanalaveLibrary3F_Text_Arc2RowanMeetOutside
+    WaitButton
+    CloseMessage
+    FadeScreenOut
+    WaitFadeScreen
+    RemoveObject LOCALID_COUNTERPART
+    RemoveObject LOCALID_CYRUS
+    RemoveObject LOCALID_CHEREN
     RemoveObject LOCALID_PROF_ROWAN
-    StopSE SEQ_SE_DP_KAIDAN2_sseq
-    SetVar VAR_CANALAVE_CITY_STATE, 4
+    RestoreCamera
+    SetVar VAR_ARC1_PROGRESS, 16
+    SetVar VAR_ARC2_PROGRESS, 3
     SetVar VAR_CANALAVE_LIBRARY_STATE, 2
-    SetFlag FLAG_LAKE_VALOR_EXPLODED
-    SetFlag FLAG_HIDE_VALOR_LAKEFRONT_CAMERAMEN
+    SetVar VAR_CANALAVE_CITY_STATE, 4
+    SetFlag FLAG_HIDE_CANALAVE_LIBRARY_RIVAL
+    SetFlag FLAG_HIDE_CANALAVE_LIBRARY_COUNTERPART
+    SetFlag FLAG_HIDE_CANALAVE_LIBRARY_ROWAN
+    SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_16
+    SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_17
     ClearFlag FLAG_HIDE_CANALAVE_CITY_PROF_ROWAN
     ClearFlag FLAG_HIDE_CANALAVE_CITY_COUNTERPART
-    ClearFlag FLAG_HIDE_CANALAVE_CITY_RIVAL_BRIDGE
+    SetFlag FLAG_HIDE_CANALAVE_CITY_RIVAL_BRIDGE
+    SetFlag FLAG_HIDE_CANALAVE_CITY_RIVAL_LIBRARY
+    WaitTime 15, VAR_RESULT
+    FadeScreenIn
+    WaitFadeScreen
     ReleaseAll
     End
+
+    .balign 4, 0
+CanalaveLibrary3F_Movement_CherenFaceSouth:
+    WalkOnSpotNormalSouth
+    EndMovement
+
+    .balign 4, 0
+CanalaveLibrary3F_Movement_CyrusFaceNorth:
+    WalkOnSpotNormalNorth
+    EndMovement
 
     .balign 4, 0
 CanalaveLibrary3F_Movement_PlayerWalkOnSpotNorth:

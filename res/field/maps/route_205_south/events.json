@@ -578,8 +578,18 @@
             "y": 0,
             "width": 3,
             "length": 1,
-            "var": "VAR_ARC2_PROGRESS",
-            "value": 21
+            "var": "VAR_MAP_LOCAL_0x02",
+            "value": 1
+        },
+        {
+            "script": "Route205South_Arc2WindworksEastGate",
+            "x": 223,
+            "z": 662,
+            "y": 0,
+            "width": 1,
+            "length": 2,
+            "var": "VAR_MAP_LOCAL_0x03",
+            "value": 1
         },
         {
             "script": "Route205South_QuestsBuzz",

@@ -49,6 +49,8 @@ RavagedPath_OnTransition:
     GoToIfLt VAR_ARC2_PROGRESS, 9, RavagedPath_OnTransitionEnd
     ClearFlag FLAG_MAP_LOCAL_0x3F
     GoToIfGe VAR_ARC2_PROGRESS, 16, RavagedPath_OnTransitionEnd
+    SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_1
+    SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_2
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_28
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_29
     GoToIfEq VAR_ARC2_PROGRESS, 15, RavagedPath_OnTransitionBack
@@ -137,11 +139,21 @@ RavagedPath_Arc2SceneL0:
     LockAll
     SetVar VAR_ARC2_PROGRESS, 10
     GetPlayerMapPos VAR_0x8004, VAR_0x8005
+    GoToIfGe VAR_0x8004, 21, RavagedPath_Arc2SceneL0FromNorth
     GoToIfNe VAR_0x8005, 49, RavagedPath_Arc2SceneL0Placed
     GoToIfEq VAR_0x8004, 18, RavagedPath_Arc2SceneL0FromWest
     GoToIfEq VAR_0x8004, 20, RavagedPath_Arc2SceneL0FromEast
     ApplyMovement LOCALID_PLAYER, RavagedPath_Movement_PlayerWalkUp1
     WaitMovement
+    GoTo RavagedPath_Arc2SceneL0Placed
+    End
+
+RavagedPath_Arc2SceneL0FromNorth:
+    FadeScreenOut
+    WaitFadeScreen
+    SetPosition LOCALID_PLAYER, 19, 2, 48, DIR_NORTH
+    FadeScreenIn
+    WaitFadeScreen
     GoTo RavagedPath_Arc2SceneL0Placed
     End
 

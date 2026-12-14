@@ -6,42 +6,34 @@
       "en_US": [
         "{STRVAR_1 3, 0, 0}: Whoops!\n",
         "Hey, {STRVAR_1 3, 1, 0}!\r",
-        "You’re going to challenge the Gym\n",
-        "Leader up past here, eh?\r",
-        "Someone should check to see if you’re\n",
-        "ready for this challenge!\r",
-        "That someone is me!\n",
-        "With my brand-new Gym Badge!\r"
+        "You're going to challenge Canalave's\n",
+        "Gym Leader up past here, eh?\r",
+        "I caught more Pokémon on the way!\n",
+        "Let's see if you're ready for\f",
+        "Cheren--rematch, right now!\r"
       ]
     },
     {
       "id": "CanalaveCity_Text_TrainAtIronIsland",
       "en_US": [
-        "{STRVAR_1 3, 0, 0}: Yeah, yeah, you’re just\n",
-        "a bit better than me, as usual.\r",
-        "But listen up!\r",
-        "Let me tell you who’s going to take on\n",
-        "the Pokémon League and become the\f",
-        "Champion.\r",
-        "You guessed right!\n",
-        "It’s going to be me!\r",
-        "Anyway, you should go to Iron Island\n",
-        "and toughen up some more.\r",
-        "Yeah, train at Iron Island! That’s what\n",
-        "I did before going to the Gym!\r"
+        "{STRVAR_1 3, 0, 0}: Yeah, yeah, you're just\n",
+        "a bit ahead of me, as usual.\r",
+        "...Hey. That Eclipse guy on the\n",
+        "Jubilife TV screen.\r",
+        "You think they could really bring\n",
+        "people back?"
       ]
     },
     {
       "id": "CanalaveCity_Text_ComeToLibrary",
       "en_US": [
-        "{STRVAR_1 3, 0, 0}: Hey! That’s the Mine\n",
+        "{STRVAR_1 3, 0, 0}: Hey! That's the Basic\n",
         "Badge! Good going!\r",
-        "You’re tough enough to consider\n",
-        "becoming the Pokémon Champ.\r",
-        "Of course, I’m tougher, so it’s\n",
-        "not going to actually happen.\r",
-        "Anyway, {STRVAR_1 3, 1, 0}, come with\n",
-        "me to the library.\r"
+        "Cheren's no pushover, huh? Still,\n",
+        "I'm gonna be Champ before you!\r",
+        "Anyway, {STRVAR_1 3, 1, 0}, Professor Rowan\n",
+        "and Cheren want us at the library.\f",
+        "Come on, up to the third floor!\r"
       ]
     },
     {
@@ -325,8 +317,8 @@
       "id": "CanalaveCity_Text_SignPokemonGym",
       "en_US": [
         "Canalave City Pokémon Gym\n",
-        "Leader: Byron\f",
-        "The Man with the Steel Body!"
+        "Leader: Cheren\f",
+        "Visiting Unova Normal-Type Master!"
       ]
     },
     {
@@ -362,6 +354,86 @@
       "en_US": [
         "The door is tightly shut.\n",
         "It appears impossible to open."
+      ]
+    },
+    {
+      "id": "CanalaveCity_Text_Arc1EclipseYes",
+      "en_US": [
+        "{STRVAR_1 3, 0, 0}: ...Yeah.\n",
+        "Yeah, maybe.\r"
+      ]
+    },
+    {
+      "id": "CanalaveCity_Text_Arc1EclipseNo",
+      "en_US": [
+        "{STRVAR_1 3, 0, 0}: Yeah.\n",
+        "...Yeah, probably not.\r"
+      ]
+    },
+    {
+      "id": "CanalaveCity_Text_Arc1GoChallengeCheren",
+      "en_US": [
+        "{STRVAR_1 3, 0, 0}: Forget it!\n",
+        "Go challenge Cheren at Canalave Gym!\r",
+        "He's visiting from Unova while\n",
+        "Byron's serving in the Elite Four.\r",
+        "Win that Basic Badge and meet me\n",
+        "outside the Gym!"
+      ]
+    },
+    {
+      "id": "CanalaveCity_Text_Arc2CyrusLongTime",
+      "en_US": [
+        "Cyrus: It has been a long time since\n",
+        "a Pokémon chose to stand with me.\r",
+        "Show me how it's done."
+      ]
+    },
+    {
+      "id": "CanalaveCity_Text_Arc2CyrusItListened",
+      "en_US": [
+        "Cyrus: Hm. It listened to me.\n",
+        "I didn't expect that."
+      ]
+    },
+    {
+      "id": "CanalaveCity_Text_Arc2RuthSpikedNortheast",
+      "en_US": [
+        "Ruth: Wait--my Portal Reader just\n",
+        "spiked off the charts!\r",
+        "Northeast! Across Verity Bluffs\n",
+        "toward Floaroma and Ravaged Path!"
+      ]
+    },
+    {
+      "id": "CanalaveCity_Text_Arc2CyrusMeetAtRavagedPath",
+      "en_US": [
+        "Cyrus: Then the rift has opened\n",
+        "again. I'll go ahead to Ravaged\f",
+        "Path, south of Floaroma Town.\r",
+        "Meet me there."
+      ]
+    },
+    {
+      "id": "CanalaveCity_Text_Arc2RowanTakeSpiralTower",
+      "en_US": [
+        "Rowan: Ruth will go ahead and watch\n",
+        "the readings from outside the cave.\r",
+        "Take the north Spiral Tower up over\n",
+        "Verity Bluffs to Floaroma Town,\f",
+        "then head south to Ravaged Path.\r",
+        "Be careful, all of you."
+      ]
+    },
+    {
+      "id": "CanalaveCity_Text_RoughSwellsNeedFenBadge",
+      "en_US": [
+        "Eldritch: Hold fast, young mate!\n",
+        "Rough swells are pounding the bay\f",
+        "outside Canalave Harbor today.\r",
+        "I can't safely ferry anyone out to\n",
+        "Iron Island until you've earned\f",
+        "Pastoria's Fen Badge and sea legs!"
       ]
     }
   ]

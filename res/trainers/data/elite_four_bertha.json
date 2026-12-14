@@ -1,6 +1,6 @@
 {
-    "name": "Bertha",
-    "class": "TRAINER_CLASS_ELITE_FOUR_BERTHA",
+    "name": "Byron",
+    "class": "TRAINER_CLASS_LEADER_BYRON",
     "items": [
         "ITEM_FULL_RESTORE",
         "ITEM_FULL_RESTORE"
@@ -13,73 +13,73 @@
     "double_battle": false,
     "party": [
         {
-            "species": "SPECIES_WHISCASH",
-            "form": 0,
-            "level": 50,
-            "item": "ITEM_NONE",
-            "moves": [
-                "MOVE_EARTH_POWER",
-                "MOVE_AQUA_TAIL",
-                "MOVE_ZEN_HEADBUTT",
-                "MOVE_SANDSTORM"
-            ],
-            "iv_scale": 250,
-            "ball_seal": 0
-        },
-        {
-            "species": "SPECIES_GLISCOR",
-            "form": 0,
-            "level": 53,
-            "item": "ITEM_NONE",
-            "moves": [
-                "MOVE_EARTHQUAKE",
-                "MOVE_ICE_FANG",
-                "MOVE_FIRE_FANG",
-                "MOVE_THUNDER_FANG"
-            ],
-            "iv_scale": 250,
-            "ball_seal": 0
-        },
-        {
-            "species": "SPECIES_HIPPOWDON",
-            "form": 0,
-            "level": 52,
-            "item": "ITEM_NONE",
-            "moves": [
-                "MOVE_EARTHQUAKE",
-                "MOVE_STONE_EDGE",
-                "MOVE_CRUNCH",
-                "MOVE_YAWN"
-            ],
-            "iv_scale": 250,
-            "ball_seal": 0
-        },
-        {
-            "species": "SPECIES_GOLEM",
-            "form": 0,
-            "level": 52,
-            "item": "ITEM_NONE",
-            "moves": [
-                "MOVE_EARTHQUAKE",
-                "MOVE_FIRE_PUNCH",
-                "MOVE_THUNDER_PUNCH",
-                "MOVE_SANDSTORM"
-            ],
-            "iv_scale": 250,
-            "ball_seal": 0
-        },
-        {
-            "species": "SPECIES_RHYPERIOR",
+            "species": "SPECIES_SKARMORY",
             "form": 0,
             "level": 55,
-            "item": "ITEM_SITRUS_BERRY",
+            "item": "ITEM_LEFTOVERS",
+            "moves": [
+                "MOVE_SPIKES",
+                "MOVE_BRAVE_BIRD",
+                "MOVE_IRON_HEAD",
+                "MOVE_ROOST"
+            ],
+            "iv_scale": 230,
+            "ball_seal": 0
+        },
+        {
+            "species": "SPECIES_BRONZONG",
+            "form": 0,
+            "level": 56,
+            "item": "ITEM_NONE",
+            "moves": [
+                "MOVE_GYRO_BALL",
+                "MOVE_PSYCHIC",
+                "MOVE_EARTHQUAKE",
+                "MOVE_STEALTH_ROCK"
+            ],
+            "iv_scale": 230,
+            "ball_seal": 0
+        },
+        {
+            "species": "SPECIES_MAGNEZONE",
+            "form": 0,
+            "level": 57,
+            "item": "ITEM_NONE",
+            "moves": [
+                "MOVE_THUNDERBOLT",
+                "MOVE_FLASH_CANNON",
+                "MOVE_TRI_ATTACK",
+                "MOVE_SIGNAL_BEAM"
+            ],
+            "iv_scale": 230,
+            "ball_seal": 0
+        },
+        {
+            "species": "SPECIES_SCIZOR",
+            "form": 0,
+            "level": 57,
+            "item": "ITEM_NONE",
+            "moves": [
+                "MOVE_BULLET_PUNCH",
+                "MOVE_X_SCISSOR",
+                "MOVE_SUPERPOWER",
+                "MOVE_SWORDS_DANCE"
+            ],
+            "iv_scale": 230,
+            "ball_seal": 0
+        },
+        {
+            "species": "SPECIES_STEELIX",
+            "form": 0,
+            "level": 59,
+            "item": "ITEM_STEELIXITE",
             "moves": [
                 "MOVE_EARTHQUAKE",
-                "MOVE_ROCK_WRECKER",
-                "MOVE_MEGAHORN",
-                "MOVE_AVALANCHE"
+                "MOVE_IRON_TAIL",
+                "MOVE_STONE_EDGE",
+                "MOVE_CRUNCH"
             ],
-            "iv_scale": 250,
+            "iv_scale": 230,
             "ball_seal": 0
         }
     ],
@@ -87,19 +87,17 @@
         {
             "type": "TRMSG_LAST_BATTLER_HALF_HP",
             "en_US": [
-                "Dear child, don’t assume for an\n",
-                "instant that you’ve won.\n"
+                "Gwaaah! My steel defense doesn't\n",
+                "buckle that easily, kid!\n"
             ]
         },
         {
             "type": "TRMSG_DEFEAT",
             "en_US": [
-                "Well! Dear child, I must say, that\n",
-                "was most impressive.\r",
-                "Your Pokémon believed in you and did\n",
-                "their best to earn you the win.\r",
-                "Even though I’ve lost, I find myself\n",
-                "with this silly grin!\n"
+                "Gwahahaha! You cracked my iron\n",
+                "defense clean in two!\r",
+                "Roark wasn't exaggerating about\n",
+                "your grit, youngster!\n"
             ]
         }
     ]

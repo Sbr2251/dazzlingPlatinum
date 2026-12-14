@@ -993,7 +993,8 @@
       "en_US": [
         "{STRVAR_1 3, 0, 0}: ...What?\n",
         "It's just a flyer.\r",
-        "Come on, Oreburgh's this way."
+        "Come on, Canalave's west through\n",
+        "Everspring Sanctuary. Race you!"
       ]
     },
     {
@@ -1437,7 +1438,7 @@
         "Clown: Our prototypes vanished\n",
         "during the rally! No campaign today.\r",
         "A man in a trench coat was eyeing\n",
-        "the crowd. He's by the east exit!"
+        "the crowd. He's on the west avenue!"
       ]
     },
     {
@@ -1478,8 +1479,8 @@
       "en_US": [
         "Clown: Honk... Our prototype case\n",
         "got swiped in all that rally noise.\r",
-        "That trench-coat fellow at the east\n",
-        "exit saw something. Ask him!"
+        "That trench-coat fellow on the west\n",
+        "avenue saw something. Ask him!"
       ]
     },
     {
@@ -1514,8 +1515,8 @@
       "en_US": [
         "Clown: No quiz today! Someone took\n",
         "our prototypes during the rally.\r",
-        "Psst... the trench-coat man at the\n",
-        "east exit saw it all."
+        "Psst... the trench-coat man on the\n",
+        "west avenue saw it all."
       ]
     },
     {
@@ -1553,6 +1554,20 @@
       "en_US": [
         "Clown: Try every app on your\n",
         "Pokétch! Even the silly ones!"
+      ]
+    },
+    {
+      "id": "JubilifeCity_Text_OreburghCordonClosed",
+      "en_US": [
+        "Worker: Hold it, kid! Route 203\n",
+        "and Oreburgh Gate are sealed off.\r",
+        "A violet fissure split the tunnel\n",
+        "and brought down a rockslide.\r",
+        "Roark's crews are working day and\n",
+        "night to shore up the mountain.\r",
+        "If you're looking for a Gym, head\n",
+        "west through Everspring Sanctuary\f",
+        "to Canalave City!"
       ]
     }
   ]

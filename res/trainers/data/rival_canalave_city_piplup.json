@@ -10,88 +10,60 @@
     "double_battle": false,
     "party": [
         {
-            "species": "SPECIES_STARAPTOR",
+            "species": "SPECIES_STARLY",
             "form": 0,
-            "level": 36,
+            "level": 9,
             "item": null,
             "moves": [
-                "MOVE_AERIAL_ACE",
-                "MOVE_TAKE_DOWN",
+                "MOVE_TACKLE",
+                "MOVE_GROWL",
                 "MOVE_QUICK_ATTACK",
-                "MOVE_DOUBLE_TEAM"
+                "MOVE_WING_ATTACK"
             ],
-            "iv_scale": 100,
+            "iv_scale": 30,
             "ball_seal": 0
         },
         {
-            "species": "SPECIES_FLOATZEL",
+            "species": "SPECIES_BUIZEL",
             "form": 0,
-            "level": 35,
+            "level": 9,
             "item": null,
             "moves": [
-                "MOVE_AQUA_JET",
-                "MOVE_PURSUIT",
-                "MOVE_QUICK_ATTACK",
-                "MOVE_SWIFT"
+                "MOVE_SONIC_BOOM",
+                "MOVE_GROWL",
+                "MOVE_WATER_SPORT",
+                "MOVE_QUICK_ATTACK"
             ],
-            "iv_scale": 100,
+            "iv_scale": 30,
             "ball_seal": 0
         },
         {
-            "species": "SPECIES_HERACROSS",
+            "species": "SPECIES_TURTWIG",
             "form": 0,
-            "level": 37,
+            "level": 11,
             "item": null,
             "moves": [
-                "MOVE_BRICK_BREAK",
-                "MOVE_AERIAL_ACE",
-                "MOVE_NIGHT_SLASH",
-                "MOVE_HORN_ATTACK"
+                "MOVE_TACKLE",
+                "MOVE_WITHDRAW",
+                "MOVE_ABSORB",
+                "MOVE_RAZOR_LEAF"
             ],
-            "iv_scale": 100,
+            "iv_scale": 30,
             "ball_seal": 0
-        },
-        {
-            "species": "SPECIES_RAPIDASH",
-            "form": 0,
-            "level": 35,
-            "item": null,
-            "moves": [
-                "MOVE_FIRE_SPIN",
-                "MOVE_TAKE_DOWN",
-                "MOVE_STOMP",
-                "MOVE_TAIL_WHIP"
-            ],
-            "iv_scale": 100,
-            "ball_seal": 0
-        },
-        {
-            "species": "SPECIES_TORTERRA",
-            "form": 0,
-            "level": 38,
-            "item": null,
-            "moves": [
-                "MOVE_RAZOR_LEAF",
-                "MOVE_BITE",
-                "MOVE_MEGA_DRAIN",
-                "MOVE_LEECH_SEED"
-            ],
-            "iv_scale": 100,
-            "ball_seal": 10
         }
     ],
     "messages": [
         {
             "type": "TRMSG_LAST_BATTLER",
             "en_US": [
-                "We’ve gotten out of tighter spots\n",
-                "than this plenty of times before!\n"
+                "We've gotten out of tighter spots\n",
+                "than this before!\n"
             ]
         },
         {
             "type": "TRMSG_LAST_BATTLER_HALF_HP",
             "en_US": [
-                "We’re not done yet! Neither me nor\n",
+                "We're not done yet! Neither me nor\n",
                 "my Pokémon have given up!"
             ]
         },
@@ -99,7 +71,7 @@
             "type": "TRMSG_DEFEAT",
             "en_US": [
                 "What just happened?!\n",
-                "You’re telling me I lost?!\n"
+                "You're telling me I lost?!\n"
             ]
         }
     ]

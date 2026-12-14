@@ -46,7 +46,7 @@ KINDS = {
     "tallgrass":    ('"', TALL_GRASS,  GROUND_H),
     "spiral_grass": ("*", TALL_GRASS,  GROUND_H),  # Spiral Blossom Meadow tall grass
     "spiral_flw":   ("o", WALK,        GROUND_H),  # Glowing spiral blossom clearing
-    "bridge":       ("=", WALK,        GROUND_H),  # West Arched Moonbridge
+    "bridge":       ("=", WALK,        GROUND_H),  # West & East Arched Moonbridges
     "pier":         ("-", WALK,        GROUND_H),  # East Lantern Overlook Pier
     "water":        ("~", WATER,       WATER_H),   # Surfable lagoon water
     "water_block":  ("^", WATER_BLOCK, WATER_H),   # Decorative / railing-guarded water
@@ -80,10 +80,13 @@ CRYSTAL_STAND_TILES = [(98, 748), (99, 748)]
 
 # Major zone rectangles (inclusive x0, z0, x1, z1)
 WEST_BRIDGE_RECT = (83, 752, 87, 754)
+EAST_BRIDGE_RECT = (102, 752, 106, 754)
+BRIDGES = [WEST_BRIDGE_RECT, EAST_BRIDGE_RECT]
 STAIRS = [(76, 749, 78, 751), (117, 749, 119, 751)]
 CENTRAL_ISLAND_RECT = (88, 745, 101, 758)
-EAST_SURF_LANDING = [(101, z) for z in range(751, 755)]
-EAST_SURF_CHANNEL = (102, 746, 106, 759)
+EAST_SURF_LANDING = []
+EAST_SURF_CHANNEL_NORTH = (102, 746, 106, 750)
+EAST_SURF_CHANNEL_SOUTH = (102, 756, 106, 759)
 EAST_PIER_RECT = (107, 752, 111, 754)
 SPIRAL_MEADOW_CENTER = (81.0, 760.0)
 
@@ -206,9 +209,7 @@ def tiles():
     # Explicit northern crescent bay
     fill((83, 741, 106, 744), "water")
 
-    # East Shimmering Lagoon Surf Crossing: x=102..106, z=746..759 (SURFABLE)
-    fill(EAST_SURF_CHANNEL, "water")
-    # Also allow surfing gently north/south inside the open East Lagoon pocket (x=102..106, z=745..760)
+    # East Shimmering Lagoon pockets (north & south of East Moonbridge remain Surfable)
     fill((102, 745, 106, 760), "water")
     # Pier water under/beside East Lantern Overlook Pier (x=107..111)
     fill((107, 750, 110, 759), "water")
@@ -298,9 +299,12 @@ def tiles():
     put(92, 745, "mushroom")
     put(97, 745, "mushroom")
 
-    # East Surf Landing (x=101, z=751..754): moonstone steps into the East Lagoon
-    for sx, sz in EAST_SURF_LANDING:
-        put(sx, sz, "plaza_edge")
+    # 7b. East Arched Moonbridge (x=102..106, z=752..754, mirror of West Moonbridge)
+    fill(EAST_BRIDGE_RECT, "bridge")
+    # Water immediately north/south of East bridge stays water_block (railings guard edges)
+    for x in range(102, 107):
+        put(x, 751, "water_block")
+        put(x, 755, "water_block")
 
     # 8. East Lantern Overlook Pier (x=107..111, z=752..754)
     fill(EAST_PIER_RECT, "pier")
@@ -424,7 +428,8 @@ def tiles():
 
     for (x, z), (perm, h, kind) in grid.items():
         if kind == "bridge":
-            h = (3 - abs(x - 85)) / 2
+            mid = 85 if x < 96 else 104
+            h = (3 - abs(x - mid)) / 2
         elif kind == "stairs":
             h = (752 - z) / 2
         elif kind == "cliff" and z <= 742:
@@ -549,21 +554,34 @@ def checks():
     res.append(("Rift Conduit standing tiles (98,748) and (99,748) are walkable",
                 all(is_land_walkable(grid, *p) for p in CRYSTAL_STAND_TILES)))
 
-    # 4. West Moonbridge & East Pier & East Surf channel
+    # 4. West & East Moonbridges, East Pier & North/South Surf Lagoon pockets
     wb_ok = all(is_land_walkable(grid, x, z) and grid[(x, z)][1] == (3 - abs(x - 85)) / 2
                 for x in range(WEST_BRIDGE_RECT[0], WEST_BRIDGE_RECT[2] + 1)
                 for z in range(WEST_BRIDGE_RECT[1], WEST_BRIDGE_RECT[3] + 1))
     res.append(("West Arched Moonbridge (83..87, 752..754) rises and falls in half-tile steps", wb_ok))
+
+    eb_ok = all(is_land_walkable(grid, x, z) and grid[(x, z)][1] == (3 - abs(x - 104)) / 2
+                for x in range(EAST_BRIDGE_RECT[0], EAST_BRIDGE_RECT[2] + 1)
+                for z in range(EAST_BRIDGE_RECT[1], EAST_BRIDGE_RECT[3] + 1))
+    res.append(("East Arched Moonbridge (102..106, 752..754) rises and falls in half-tile steps", eb_ok))
+
+    eb_rails_ok = all(grid[(x, 751)][0] == WATER_BLOCK and grid[(x, 755)][0] == WATER_BLOCK
+                      for x in range(EAST_BRIDGE_RECT[0], EAST_BRIDGE_RECT[2] + 1))
+    res.append(("East Arched Moonbridge north/south railings (102..106, z=751/755) are water_block", eb_rails_ok))
 
     ep_ok = all(is_land_walkable(grid, x, z) and grid[(x, z)][1] == 0.0
                 for x in range(EAST_PIER_RECT[0], EAST_PIER_RECT[2] + 1)
                 for z in range(EAST_PIER_RECT[1], EAST_PIER_RECT[3] + 1))
     res.append(("East Lantern Overlook Pier (107..111, 752..754) is walkable at h=0.0", ep_ok))
 
-    surf_ok = all(grid[(x, z)][0] == WATER and grid[(x, z)][1] == WATER_H
-                  for x in range(EAST_SURF_CHANNEL[0], EAST_SURF_CHANNEL[2] + 1)
-                  for z in range(EAST_SURF_CHANNEL[1], EAST_SURF_CHANNEL[3] + 1))
-    res.append(("East Shimmering Lagoon Surf crossing (102..106, 746..759) is Surf water (0x15, h=-0.5)", surf_ok))
+    surf_n_ok = all(grid[(x, z)][0] == WATER and grid[(x, z)][1] == WATER_H
+                    for x in range(EAST_SURF_CHANNEL_NORTH[0], EAST_SURF_CHANNEL_NORTH[2] + 1)
+                    for z in range(EAST_SURF_CHANNEL_NORTH[1], EAST_SURF_CHANNEL_NORTH[3] + 1))
+    surf_s_ok = all(grid[(x, z)][0] == WATER and grid[(x, z)][1] == WATER_H
+                    for x in range(EAST_SURF_CHANNEL_SOUTH[0], EAST_SURF_CHANNEL_SOUTH[2] + 1)
+                    for z in range(EAST_SURF_CHANNEL_SOUTH[1], EAST_SURF_CHANNEL_SOUTH[3] + 1))
+    res.append(("North & South East Lagoon pockets (102..106, 746..750 & 756..759) remain Surf water (0x15, h=-0.5)",
+                surf_n_ok and surf_s_ok))
 
     # 5. Rival coord event rectangle walkable
     rc_ok = all(is_land_walkable(grid, x, z)
@@ -580,28 +598,26 @@ def checks():
         res.append((f"On-foot from Canalave reaches Fountain stand {p}", p in foot_west))
     for p in CRYSTAL_STAND_TILES:
         res.append((f"On-foot from Canalave reaches Rift Crystal stand {p}", p in foot_west))
-    for p in EAST_SURF_LANDING:
-        res.append((f"On-foot from Canalave reaches East Surf Landing {p}", p in foot_west))
 
     # Plaza loop around fountain (verify north, south, west, east sides of fountain are all reachable)
     ring_pts = [(94, 748), (95, 748), (92, 750), (97, 750), (94, 753), (95, 753)]
     res.append(("Walkable plaza ring encircles Gardevoir Fountain", all(p in foot_west for p in ring_pts)))
 
-    # 7. Surf gate integrity: NO land path bypasses the East Lagoon Surf crossing!
-    res.append(("NO land path bypasses Surf gate to East Pier (107, 753)", (107, 753) not in foot_west))
-    res.append(("NO land path bypasses Surf gate to Jubilife Gate (121, 758)", GATE_EAST_WARPS[0] not in foot_west))
+    # 7. No-Surf on-foot route connects Canalave Gate to East Pier and Jubilife Gate
+    res.append(("On-foot from Canalave reaches East Pier (107, 753) via East Moonbridge", (107, 753) in foot_west))
+    res.append(("On-foot from Canalave reaches Jubilife Gate (121, 758) without Surf", GATE_EAST_WARPS[0] in foot_west))
 
-    # 8. BFS on foot from Jubilife Gate (121, 758) reaches East Pier + East anchors
+    # 8. BFS on foot from Jubilife Gate (121, 758) reaches East Pier + all East anchors + Canalave Gate
     foot_east = bfs(grid, GATE_EAST_WARPS[0], allow_surf=False)
     res.append(("On-foot from Jubilife reaches East Pier overlook tip (107, 753)", (107, 753) in foot_east))
     for name in EAST_FOOT_ANCHORS:
         p = ANCHORS[name]
         res.append((f"On-foot from Jubilife reaches {name} at {p}", p in foot_east))
 
-    # 9. BFS with Surf from Canalave Gate reaches entire East side & Jubilife Gate
+    # 9. BFS with Surf from Canalave Gate reaches both north and south outer lagoon pockets
     surf_all = bfs(grid, GATE_WEST_WARPS[0], allow_surf=True)
-    res.append(("With Surf from Canalave reaches East Pier (107, 753)", (107, 753) in surf_all))
-    res.append(("With Surf from Canalave reaches Jubilife Gate (121, 758)", GATE_EAST_WARPS[0] in surf_all))
+    res.append(("With Surf from Canalave reaches North Lagoon pocket (104, 748)", (104, 748) in surf_all))
+    res.append(("With Surf from Canalave reaches South Lagoon pocket (104, 757)", (104, 757) in surf_all))
     for name in EAST_FOOT_ANCHORS:
         p = ANCHORS[name]
         res.append((f"With Surf from Canalave reaches {name} at {p}", p in surf_all))
@@ -627,8 +643,8 @@ def checks():
         occupied[p] = BLOCK, grid[p][1], "occupied"
     west = bfs(occupied, GATE_WEST_WARPS[0])
     east = bfs(occupied, GATE_EAST_WARPS[0])
-    res.append(("With objects present, Surf is required and sufficient",
-                not west.intersection(east) and GATE_WEST_WARPS[0] in bfs(occupied, GATE_EAST_WARPS[0], True)))
+    res.append(("With objects present, on-foot route connects Canalave and Jubilife Gates",
+                GATE_EAST_WARPS[0] in west and GATE_WEST_WARPS[0] in east))
     res.append(("Fountain and crystal still accessible with objects present",
                 west.issuperset(FOUNTAIN_STAND_TILES + CRYSTAL_STAND_TILES)))
     for name, p in objects.items():
@@ -639,8 +655,10 @@ def checks():
     res.append(("Raised objects start at terrain height",
                 all(o["y"] == 1 + grid[o["x"], o["z"]][1] for o in raised)))
     water = {p: v for p, v in grid.items() if v[0] == WATER}
-    isolated = water.keys() - bfs(water, (104, 753), True)
-    res.append((f"Every Surf tile connects to the crossing ({len(isolated)} isolated)", not isolated))
+    north_pocket = bfs(water, (104, 748), True)
+    south_pocket = bfs(water, (104, 757), True)
+    isolated = water.keys() - (north_pocket | south_pocket)
+    res.append((f"Every Surf tile connects to the north or south lagoon pocket ({len(isolated)} isolated)", not isolated))
 
     res.append(("No exposed cliff or high Surf dismount",
                 all(abs(v[1] - grid[q][1]) <= .5 for p, v in grid.items() if not v[0] & BLOCK

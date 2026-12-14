@@ -52,10 +52,10 @@ def ramps():
     flat landings at tile centres, including the apex of the bridge."""
     for x0, z0, x1, z1 in layout.STAIRS:
         yield x0, z0-.5, x1+1, z1+1.5, "z", 2, -.5
-    x0, z0, x1, z1 = layout.WEST_BRIDGE_RECT
-    mid = (x0+x1+1)/2
-    yield x0-.5, z0, mid, z1+1, "x", 0, .5
-    yield mid, z0, x1+1.5, z1+1, "x", 1.5, -.5
+    for x0, z0, x1, z1 in layout.BRIDGES:
+        mid = (x0+x1+1)/2
+        yield x0-.5, z0, mid, z1+1, "x", 0, .5
+        yield mid, z0, x1+1.5, z1+1, "x", 1.5, -.5
 
 
 def plates(cid):
