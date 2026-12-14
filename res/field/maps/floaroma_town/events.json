@@ -328,6 +328,16 @@
             "length": 1,
             "var": "VAR_ARC2_PROGRESS",
             "value": 19
+        },
+        {
+            "script": "FloaromaTown_Arc2WestGateCue",
+            "x": 162,
+            "z": 657,
+            "y": 0,
+            "width": 1,
+            "length": 4,
+            "var": "VAR_MAP_LOCAL_0x01",
+            "value": 1
         }
     ]
 }

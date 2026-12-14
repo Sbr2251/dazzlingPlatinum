@@ -548,6 +548,187 @@
         "books on the myths and legends of\f",
         "the Sinnoh region."
       ]
+    },
+    {
+      "id": "CanalaveLibrary3F_Text_Arc1RowanShardAndTotems",
+      "en_US": [
+        "Rowan: Good. Everyone is here.\r",
+        "I finished analyzing the Violet\n",
+        "Shard you brought me, {STRVAR_1 3, 0, 0}.\r",
+        "It matches Canalave's oldest myths:\n",
+        "spatial rifts held open by Totem\f",
+        "Pokémon surging with alien energy.\r",
+        "That same tremor collapsed Oreburgh\n",
+        "Gate. And the pulses are spreading."
+      ]
+    },
+    {
+      "id": "CanalaveLibrary3F_Text_Arc1CherenVouches",
+      "en_US": [
+        "Cheren: I came from Unova to study\n",
+        "these myths, and stepped in at the\f",
+        "Gym while Byron serves on the\f",
+        "Elite Four.\r",
+        "{STRVAR_1 3, 0, 0} just earned the Basic\n",
+        "Badge with remarkable composure.\r",
+        "Professor, if anyone can face those\n",
+        "Totems safely, it's this Trainer."
+      ]
+    },
+    {
+      "id": "CanalaveLibrary3F_Text_Arc2RuthNortheastSpikes",
+      "en_US": [
+        "Ruth: My readings place a fresh\n",
+        "rift northeast of here--past Verity\f",
+        "Bluffs and Floaroma, inside Ravaged\f",
+        "Path. A Totem is in there, too."
+      ]
+    },
+    {
+      "id": "CanalaveLibrary3F_Text_Arc2RowanAskCyrus",
+      "en_US": [
+        "Rowan: And you are the only one\n",
+        "here who has survived that world.\r",
+        "Will you guide them through the\n",
+        "rift?"
+      ]
+    },
+    {
+      "id": "CanalaveLibrary3F_Text_Arc2CyrusNotAsAStranger",
+      "en_US": [
+        "Cyrus: I will. But not as a\n",
+        "stranger.\r"
+      ]
+    },
+    {
+      "id": "CanalaveLibrary3F_Text_Arc2CyrusMyName",
+      "en_US": [
+        "Cyrus: My name is Cyrus.\r",
+        "In the world I came from, I led\n",
+        "an organization. Team Galactic.\r"
+      ]
+    },
+    {
+      "id": "CanalaveLibrary3F_Text_Arc2CyrusSpirit",
+      "en_US": [
+        "Cyrus: I believed spirit was a flaw.\n",
+        "Grief. Anger. Hope.\r",
+        "So I set out to make a new world\n",
+        "without them.\r"
+      ]
+    },
+    {
+      "id": "CanalaveLibrary3F_Text_Arc2CyrusChained",
+      "en_US": [
+        "Cyrus: To do it, I chained the\n",
+        "guardians of the lakes to summon\f",
+        "Dialga and Palkia."
+      ]
+    },
+    {
+      "id": "CanalaveLibrary3F_Text_Arc2RuthLakeGuardians",
+      "en_US": [
+        "Ruth: ...The lake guardians?\n",
+        "Uxie, Mesprit, and Azelf?"
+      ]
+    },
+    {
+      "id": "CanalaveLibrary3F_Text_Arc2CyrusABoy",
+      "en_US": [
+        "Cyrus: A boy and a Champion stopped\n",
+        "me. Then something rose from the\f",
+        "dark and pulled me into its world.\r"
+      ]
+    },
+    {
+      "id": "CanalaveLibrary3F_Text_Arc2CyrusHowLong",
+      "en_US": [
+        "Cyrus: I stayed there long enough\n",
+        "to stop counting the years.\r"
+      ]
+    },
+    {
+      "id": "CanalaveLibrary3F_Text_Arc2RowanNobody",
+      "en_US": [
+        "Rowan: I told these children nobody\n",
+        "comes back from that place.\r",
+        "...And yet here you stand."
+      ]
+    },
+    {
+      "id": "CanalaveLibrary3F_Text_Arc2GariusChained",
+      "en_US": [
+        "{STRVAR_1 3, 0, 0}: You're kidding me!\n",
+        "You CHAINED UP Pokémon?!\r",
+        "Legendary Pokémon?! And you want us\n",
+        "to follow you into a rift?!\r"
+      ]
+    },
+    {
+      "id": "CanalaveLibrary3F_Text_Arc2GariusSomeOfUs",
+      "en_US": [
+        "{STRVAR_1 3, 0, 0}: Some of us have actually\n",
+        "lost--\r",
+        "...Forget it!\r"
+      ]
+    },
+    {
+      "id": "CanalaveLibrary3F_Text_Arc2GariusStormsOut",
+      "en_US": [
+        "{STRVAR_1 3, 0, 0}: Unbelievable. Count me\n",
+        "out! I'm heading north through\f",
+        "Verity Bluffs on my own!"
+      ]
+    },
+    {
+      "id": "CanalaveLibrary3F_Text_Arc2RuthWait",
+      "en_US": "Ruth: {STRVAR_1 3, 0, 0}, wait--!\r"
+    },
+    {
+      "id": "CanalaveLibrary3F_Text_Arc2RowanLetHimGo",
+      "en_US": "Rowan: Let him go. He'll cool off."
+    },
+    {
+      "id": "CanalaveLibrary3F_Text_Arc2CyrusRightToBeAngry",
+      "en_US": [
+        "Cyrus: He's right to be angry.\n",
+        "I won't ask anyone to forgive me.\r"
+      ]
+    },
+    {
+      "id": "CanalaveLibrary3F_Text_Arc2RowanThisOne",
+      "en_US": [
+        "Rowan: I'm not asking you to ask.\r",
+        "I kept the third starter in my case\n",
+        "until I knew who it was meant for.\r",
+        "It came out of that world in this\n",
+        "case. In a way, so did you.\r",
+        "Take it. This can be a new start\n",
+        "for you.\r"
+      ]
+    },
+    {
+      "id": "CanalaveLibrary3F_Text_Arc2CyrusNotHeld",
+      "en_US": [
+        "Cyrus: ...I have not held one of\n",
+        "these since I lost everything."
+      ]
+    },
+    {
+      "id": "CanalaveLibrary3F_Text_Arc2CherenGoodLuck",
+      "en_US": [
+        "Cheren: I'll stay and keep Canalave\n",
+        "Gym standing ready. Stay sharp out\f",
+        "there, all of you.\r"
+      ]
+    },
+    {
+      "id": "CanalaveLibrary3F_Text_Arc2RowanMeetOutside",
+      "en_US": [
+        "Rowan: Let us step outside the\n",
+        "library. Cyrus should test his new\f",
+        "partner before we head north."
+      ]
     }
   ]
 }

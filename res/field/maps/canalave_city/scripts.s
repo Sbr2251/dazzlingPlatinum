@@ -36,6 +36,7 @@
 CanalaveCity_OnTransition:
     SetVar VAR_CINE_CITY_PENDING, 1
     SetFlag FLAG_HIDE_CELESTIC_TOWN_CYNTHIA
+    SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_16
     CallIfEq VAR_DARKRAI_EVENT_STATE, 2, CanalaveCity_ResetDarkraiEventState
     CallIfEq VAR_DARKRAI_EVENT_STATE, 3, CanalaveCity_SetSailorEldritchPositionAfterDarkrai
     Call CanalaveCity_CheckDoDarkraiEvent
@@ -43,7 +44,7 @@ CanalaveCity_OnTransition:
     CallIfEq VAR_MAP_LOCAL_0x00, TRUE, CanalaveCity_ShowNewmoonIslandForestDarkrai
     CallIfEq VAR_CANALAVE_CITY_STATE, 1, CanalaveCity_SetRivalPositionOutsideGym
     CallIfEq VAR_CANALAVE_CITY_STATE, 2, CanalaveCity_SetRivalPositionOutsideGym
-    CallIfEq VAR_CANALAVE_CITY_STATE, 4, CanalaveCity_SetRivalPositionOutsideLibrary
+    CallIfEq VAR_CANALAVE_CITY_STATE, 4, CanalaveCity_SetUpArc2CyrusOutsideLibrary
     CallIfEq VAR_CANALAVE_CITY_STATE, 5, CanalaveCity_HideProfRowanAndCounterpart
     GetPlayerGender VAR_MAP_LOCAL_0x00
     GoToIfEq VAR_MAP_LOCAL_0x00, GENDER_MALE, CanalaveCity_SetCounterpartGraphicsDawn
@@ -64,10 +65,21 @@ CanalaveCity_ShowNewmoonIslandForestDarkrai:
     ClearFlag FLAG_HIDE_NEWMOON_ISLAND_FOREST_DARKRAI
     Return
 
-CanalaveCity_SetRivalPositionOutsideLibrary:
-    SetObjectEventPos LOCALID_RIVAL_BRIDGE, 37, 721
-    SetObjectEventDir LOCALID_RIVAL_BRIDGE, DIR_SOUTH
-    SetObjectEventMovementType LOCALID_RIVAL_BRIDGE, MOVEMENT_TYPE_LOOK_SOUTH
+CanalaveCity_SetUpArc2CyrusOutsideLibrary:
+    ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_16
+    ClearFlag FLAG_HIDE_CANALAVE_CITY_PROF_ROWAN
+    ClearFlag FLAG_HIDE_CANALAVE_CITY_COUNTERPART
+    SetFlag FLAG_HIDE_CANALAVE_CITY_RIVAL_BRIDGE
+    SetFlag FLAG_HIDE_CANALAVE_CITY_RIVAL_LIBRARY
+    SetObjectEventPos LOCALID_ARC2_CYRUS, 37, 721
+    SetObjectEventDir LOCALID_ARC2_CYRUS, DIR_NORTH
+    SetObjectEventMovementType LOCALID_ARC2_CYRUS, MOVEMENT_TYPE_LOOK_NORTH
+    SetObjectEventPos LOCALID_PROF_ROWAN, 38, 720
+    SetObjectEventDir LOCALID_PROF_ROWAN, DIR_WEST
+    SetObjectEventMovementType LOCALID_PROF_ROWAN, MOVEMENT_TYPE_LOOK_WEST
+    SetObjectEventPos LOCALID_COUNTERPART, 39, 720
+    SetObjectEventDir LOCALID_COUNTERPART, DIR_WEST
+    SetObjectEventMovementType LOCALID_COUNTERPART, MOVEMENT_TYPE_LOOK_WEST
     Return
 
 CanalaveCity_SetRivalPositionOutsideGym:
@@ -77,11 +89,11 @@ CanalaveCity_SetRivalPositionOutsideGym:
     Return
 
 CanalaveCity_SetCounterpartGraphicsDawn:
-    SetVar VAR_OBJ_GFX_ID_0, OBJ_EVENT_GFX_PLAYER_F
+    SetVar VAR_OBJ_GFX_ID_0, OBJ_EVENT_GFX_DP_PLAYER_F /* Ruth placeholder */
     End
 
 CanalaveCity_SetCounterpartGraphicsLucas:
-    SetVar VAR_OBJ_GFX_ID_0, OBJ_EVENT_GFX_PLAYER_M
+    SetVar VAR_OBJ_GFX_ID_0, OBJ_EVENT_GFX_DP_PLAYER_F /* Ruth placeholder */
     End
 
 CanalaveCity_HideProfRowanAndCounterpart:
@@ -182,6 +194,20 @@ CanalaveCity_PostRivalBattle:
     GoToIfEq VAR_RESULT, FALSE, CanalaveCity_BlackOut
     BufferRivalName 0
     Message CanalaveCity_Text_TrainAtIronIsland
+    ShowYesNoMenu VAR_RESULT
+    GoToIfEq VAR_RESULT, MENU_YES, CanalaveCity_RivalEclipseYes
+    BufferRivalName 0
+    Message CanalaveCity_Text_Arc1EclipseNo
+    GoTo CanalaveCity_RivalBridgeWrapUp
+
+CanalaveCity_RivalEclipseYes:
+    BufferRivalName 0
+    Message CanalaveCity_Text_Arc1EclipseYes
+
+CanalaveCity_RivalBridgeWrapUp:
+    BufferRivalName 0
+    Message CanalaveCity_Text_Arc1GoChallengeCheren
+    WaitButton
     CloseMessage
     ApplyMovement LOCALID_RIVAL_BRIDGE, CanalaveCity_Movement_RivalBridgeLeave
     WaitMovement
@@ -246,61 +272,89 @@ CanalaveCity_Movement_PlayerWatchRivalWalkToLibrary:
     WalkOnSpotNormalWest
     EndMovement
 
+// Scene 2.3 (Cyrus Battle 1) outside Canalave Library when VAR_CANALAVE_CITY_STATE == 4 (VAR_ARC2_PROGRESS == 3).
 CanalaveCity_OnFrame_AfterExplosion:
     LockAll
-    ApplyMovement LOCALID_PROF_ROWAN, CanalaveCity_Movement_ProfRowanWalkOnSpotSouth
+    ApplyMovement LOCALID_PLAYER, CanalaveCity_Movement_PlayerFaceSouth
+    ApplyMovement LOCALID_ARC2_CYRUS, CanalaveCity_Movement_CyrusStepToPlayer
     WaitMovement
-    Message CanalaveCity_Text_ThatTremorUnnatural
+    Message CanalaveCity_Text_Arc2CyrusLongTime
+    WaitButton
     CloseMessage
-    ClearFlag FLAG_HIDE_CANALAVE_CITY_SAILOR
-    AddObject LOCALID_SAILOR
-    LockObject LOCALID_SAILOR
-    ApplyMovement LOCALID_SAILOR, CanalaveCity_Movement_SailorToWalkProfRowan
-    WaitMovement
-    Message CanalaveCity_Text_HugeExplosionAtLakeValor
-    CloseMessage
-    ApplyMovement LOCALID_SAILOR, CanalaveCity_Movement_SailorLeave
-    WaitMovement
-    RemoveObject LOCALID_SAILOR
-    ApplyMovement LOCALID_RIVAL_BRIDGE, CanalaveCity_Movement_RivalWalkOnSpotNorth
-    WaitMovement
-    BufferRivalName 0
-    Message CanalaveCity_Text_BadFeelingAboutThis
-    CloseMessage
-    ApplyMovement LOCALID_RIVAL_BRIDGE, CanalaveCity_Movement_RivalLeaveAfterExplosion
-    WaitMovement
-    RemoveObject LOCALID_RIVAL_BRIDGE
-    ApplyMovement LOCALID_PROF_ROWAN, CanalaveCity_Movement_ProfRowanWalkOnSpotNorth
-    WaitMovement
-    BufferRivalName 0
-    BufferPlayerName 1
-    Message CanalaveCity_Text_INeedYouAtLakeValor
+    GetPlayerStarterSpecies VAR_RESULT
+    GoToIfEq VAR_RESULT, SPECIES_TURTWIG, CanalaveCity_Arc2CyrusBattleTurtwig
+    GoToIfEq VAR_RESULT, SPECIES_CHIMCHAR, CanalaveCity_Arc2CyrusBattleChimchar
+    GoTo CanalaveCity_Arc2CyrusBattlePiplup
+    End
+
+CanalaveCity_Arc2CyrusBattleTurtwig:
+    StartFirstBattle TRAINER_CYRUS_ARC2_1_TURTWIG
+    GoTo CanalaveCity_Arc2CyrusBattleEnd
+    End
+
+CanalaveCity_Arc2CyrusBattleChimchar:
+    StartFirstBattle TRAINER_CYRUS_ARC2_1_CHIMCHAR
+    GoTo CanalaveCity_Arc2CyrusBattleEnd
+    End
+
+CanalaveCity_Arc2CyrusBattlePiplup:
+    StartFirstBattle TRAINER_CYRUS_ARC2_1_PIPLUP
+    GoTo CanalaveCity_Arc2CyrusBattleEnd
+    End
+
+CanalaveCity_Arc2CyrusBattleLost:
+    ReturnToField
+    FadeScreenIn
+    WaitFadeScreen
+    HealParty
+    Return
+
+CanalaveCity_Arc2CyrusBattleEnd:
+    CheckWonBattle VAR_RESULT
+    CallIfEq VAR_RESULT, FALSE, CanalaveCity_Arc2CyrusBattleLost
+    Message CanalaveCity_Text_Arc2CyrusItListened
+    WaitButton
     CloseMessage
     ApplyMovement LOCALID_COUNTERPART, CanalaveCity_Movement_CounterpartWalkOnSpotWest
     WaitMovement
-    WaitTime 15, VAR_RESULT
-    GetPlayerGender VAR_RESULT
-    GoToIfEq VAR_RESULT, GENDER_MALE, CanalaveCity_DawnYoullBeOKRight
-    GoTo CanalaveCity_LucasIWonderWhatHappened
-
-CanalaveCity_DawnYoullBeOKRight:
-    BufferPlayerName 0
-    Message CanalaveCity_Text_DawnYoullBeOKRight
-    GoTo CanalaveCity_ExplosionSceneEnd
-
-CanalaveCity_LucasIWonderWhatHappened:
-    Message CanalaveCity_Text_LucasIWonderWhatHappened
-    GoTo CanalaveCity_ExplosionSceneEnd
-
-CanalaveCity_ExplosionSceneEnd:
+    PlaySE SEQ_SE_DP_BEEP_sseq
+    Message CanalaveCity_Text_Arc2RuthSpikedNortheast
     WaitButton
     CloseMessage
-    SetVar VAR_CANALAVE_CITY_STATE, 5
-    ClearFlag FLAG_HIDE_LAKE_VERITY_LOW_WATER_COUNTERPART
-    ClearFlag FLAG_HIDE_LAKE_VERITY_LOW_WATER_PROF_ROWAN
-    ClearFlag FLAG_HIDE_LAKE_ACUITY_LOW_WATER_RIVAL
+    Message CanalaveCity_Text_Arc2CyrusMeetAtRavagedPath
+    WaitButton
+    CloseMessage
+    ApplyMovement LOCALID_PROF_ROWAN, CanalaveCity_Movement_ProfRowanWalkOnSpotSouth
+    WaitMovement
+    Message CanalaveCity_Text_Arc2RowanTakeSpiralTower
+    WaitButton
+    CloseMessage
+    FadeScreenOut
+    WaitFadeScreen
+    RemoveObject LOCALID_ARC2_CYRUS
+    RemoveObject LOCALID_PROF_ROWAN
+    RemoveObject LOCALID_COUNTERPART
+    SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_16
+    SetFlag FLAG_HIDE_CANALAVE_CITY_PROF_ROWAN
+    SetFlag FLAG_HIDE_CANALAVE_CITY_COUNTERPART
+    ClearFlag FLAG_HIDE_SANDGEM_TOWN_LAB_PROF_ROWAN
+    SetVar VAR_ARC2_PROGRESS, 9
+    SetVar VAR_CANALAVE_CITY_STATE, 6
+    WaitTime 15, VAR_RESULT
+    FadeScreenIn
+    WaitFadeScreen
     ReleaseAll
     End
+
+    .balign 4, 0
+CanalaveCity_Movement_PlayerFaceSouth:
+    FaceSouth
+    EndMovement
+
+    .balign 4, 0
+CanalaveCity_Movement_CyrusStepToPlayer:
+    WalkNormalNorth
+    EndMovement
 
     .balign 4, 0
 CanalaveCity_Movement_CounterpartWalkOnSpotWest:
@@ -389,7 +443,7 @@ CanalaveCity_PokemonBreederM:
     LockAll
     FacePlayer
     GoToIfSet FLAG_LAKE_VALOR_EXPLODED, CanalaveCity_WhatWasThatTremor
-    GoToIfBadgeAcquired BADGE_ID_MINE, CanalaveCity_ImpatientBoyAtLibrary
+    GoToIfBadgeAcquired BADGE_ID_COAL, CanalaveCity_ImpatientBoyAtLibrary
     GoTo CanalaveCity_WelcomeToCanalCity
     End
 
@@ -500,6 +554,14 @@ CanalaveCity_SailorEldritch:
     GetPlayerDir VAR_0x8004
     FacePlayer
     GoToIfEq VAR_LUNAR_WING_EVENT_STATE, 2, CanalaveCity_AskGoingToFullmoonIsland
+    GoToIfBadgeAcquired BADGE_ID_FEN, CanalaveCity_SailorEldritchMenu
+    Message CanalaveCity_Text_RoughSwellsNeedFenBadge
+    WaitButton
+    CloseMessage
+    ReleaseAll
+    End
+
+CanalaveCity_SailorEldritchMenu:
     Message CanalaveCity_Text_DoYouWannaSetSail
     InitGlobalTextMenu 1, 1, 0, VAR_RESULT
     AddMenuEntryImm MenuEntries_Text_CanalaveDock_IronIsland, 0
@@ -684,15 +746,7 @@ CanalaveCity_RivalLibrary:
     PlaySE SE_CONFIRM_sseq_3
     LockAll
     FacePlayer
-    CheckItem ITEM_HM04, 1, VAR_RESULT
-    GoToIfEq VAR_RESULT, TRUE, CanalaveCity_EnterLibrary
-    FindPartySlotWithMove VAR_RESULT, MOVE_STRENGTH
-    GoToIfNe VAR_RESULT, MAX_PARTY_SIZE, CanalaveCity_EnterLibrary
-    BufferRivalName 0
-    Message CanalaveCity_Text_DidntGetHMStrength
-    WaitButton
-    CloseMessage
-    ReleaseAll
+    GoTo CanalaveCity_EnterLibrary
     End
 
 CanalaveCity_EnterLibrary:

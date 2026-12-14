@@ -3,6 +3,7 @@
 #include "res/field/maps/locals/route_218.h"
 
 
+    ScriptEntry Route218_OnTransition
     ScriptEntry Route218_Researcher
     ScriptEntry Route218_ClefairyWest
     ScriptEntry Route218_ClefairyEast
@@ -12,6 +13,16 @@
     ScriptEntry Route218_SanctuarySign
     ScriptEntry Route218_GardevoirFountain
     ScriptEntryEnd
+
+Route218_OnTransition:
+    GoToIfGe VAR_EVERSPRING_RIVAL_SCENE_STATE, 1, Route218_HideRival
+    GoToIfLt VAR_ARC2_PROGRESS, 50, Route218_HideRival
+    ClearFlag FLAG_HIDE_EVERSPRING_RIVAL
+    End
+
+Route218_HideRival:
+    SetFlag FLAG_HIDE_EVERSPRING_RIVAL
+    End
 
 Route218_Researcher:
     PlaySE SE_CONFIRM_sseq_3
@@ -57,6 +68,7 @@ Route218_RiftShrine:
     End
 
 Route218_RivalScene:
+    GoToIfLt VAR_ARC2_PROGRESS, 50, Route218_RivalScene_Defer
     LockAll
     ApplyMovement LOCALID_EVERSPRING_RIVAL, Route218_Movement_RivalNoticesPlayer
     WaitMovement
@@ -80,6 +92,9 @@ Route218_RivalScene:
     SetFlag FLAG_HIDE_EVERSPRING_RIVAL
     SetVar VAR_EVERSPRING_RIVAL_SCENE_STATE, 1
     ReleaseAll
+    End
+
+Route218_RivalScene_Defer:
     End
 
 Route218_RivalTalk:

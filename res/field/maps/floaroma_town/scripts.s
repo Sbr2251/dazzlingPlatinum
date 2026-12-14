@@ -15,6 +15,7 @@
     ScriptEntry FloaromaTown_Beauty
     ScriptEntry FloaromaTown_Arc2EveningScene
     ScriptEntry FloaromaTown_CineCityEntry
+    ScriptEntry FloaromaTown_Arc2WestGateCue
     ScriptEntryEnd
 
 FloaromaTown_OnTransition:
@@ -25,10 +26,16 @@ FloaromaTown_OnTransition_SkipCine:
     SetVar VAR_OBJ_GFX_ID_0, OBJ_EVENT_GFX_DP_PLAYER_F /* Ruth placeholder (D1) */
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_17
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_18
+    SetVar VAR_MAP_LOCAL_0x01, 0
+    CallIfEq VAR_ARC2_PROGRESS, 9, FloaromaTown_ArmWestGateCue
     GoToIfNe VAR_ARC2_PROGRESS, 19, FloaromaTown_Arc2TransitionEnd
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_17
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_18
     End
+
+FloaromaTown_ArmWestGateCue:
+    SetVar VAR_MAP_LOCAL_0x01, 1
+    Return
 
 FloaromaTown_Grunts:
     PlaySE SE_CONFIRM_sseq_3
@@ -269,4 +276,14 @@ FloaromaTown_CineCityEntry:
     CineWaitCamera
     ReleaseAll
 FloaromaTown_CineCityEntryDone:
+    End
+
+FloaromaTown_Arc2WestGateCue:
+    LockAll
+    SetVar VAR_MAP_LOCAL_0x01, 0
+    PlaySE SEQ_SE_DP_BEEP_sseq
+    Message FloaromaTown_Text_Arc2WestGateCue
+    WaitButton
+    CloseMessage
+    ReleaseAll
     End

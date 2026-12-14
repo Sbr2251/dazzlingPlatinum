@@ -168,6 +168,15 @@
         "Ruth: ...Get some sleep. I'll knock\n",
         "when it's light."
       ]
+    },
+    {
+      "id": "FloaromaTown_Text_Arc2WestGateCue",
+      "en_US": [
+        "The Portal Reader hums softly!\r",
+        "The rift signal is pulling south\n",
+        "down Route 204--into Ravaged Path,\f",
+        "where Cyrus and Ruth are waiting."
+      ]
     }
   ]
 }

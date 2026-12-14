@@ -682,6 +682,26 @@
             "value": 10
         },
         {
+            "script": "RavagedPath_Arc2SceneL0",
+            "x": 24,
+            "z": 42,
+            "y": 0,
+            "width": 1,
+            "length": 4,
+            "var": "VAR_ARC2_PROGRESS",
+            "value": 9
+        },
+        {
+            "script": "RavagedPath_Arc2SceneL0",
+            "x": 24,
+            "z": 42,
+            "y": 0,
+            "width": 1,
+            "length": 4,
+            "var": "VAR_ARC2_PROGRESS",
+            "value": 10
+        },
+        {
             "script": "RavagedPath_Arc2Rift",
             "x": 19,
             "z": 45,

@@ -62,5 +62,16 @@
             "dest_warp_id": "WARP_CANALAVE_NORTH_GATE_TO_VERITY_BLUFFS_2"
         }
     ],
-    "coord_events": []
+    "coord_events": [
+        {
+            "script": "CanalaveNorthGateToVerityBluffs_GateBlock",
+            "x": 19,
+            "z": 26,
+            "y": 0,
+            "width": 1,
+            "length": 3,
+            "var": "VAR_MAP_LOCAL_0x00",
+            "value": 1
+        }
+    ]
 }

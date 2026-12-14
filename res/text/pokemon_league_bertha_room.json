@@ -4,37 +4,36 @@
     {
       "id": "PokemonLeagueBerthaRoom_Text_BerthaIntro",
       "en_US": [
-        "Well, well.\r",
-        "You’re quite the adorable Trainer,\n",
-        "but you’ve also got a spine.\r",
-        "Ahaha!\n",
-        "I’m Bertha.\r",
-        "I have a preference for Ground-type\n",
-        "Pokémon.\r",
-        "Well, would you show this old lady\n",
-        "how much you’ve learned?\r"
+        "Gwahahaha! Welcome, challenger!\r",
+        "I'm Byron of the Sinnoh Elite Four!\n",
+        "I left Canalave's Gym in good hands\f",
+        "with young Cheren to test the\f",
+        "region's finest right here!\r",
+        "You beat my son Roark back in\n",
+        "Oreburgh, didn't you?!\r",
+        "Then show me if your team can dent\n",
+        "my unbreakable Steel-type defense!\r"
       ]
     },
     {
       "id": "PokemonLeagueBerthaRoom_Text_BerthaDefeat",
       "en_US": [
-        "You’re quite something, youngster.\r",
-        "I like how you and your Pokémon\n",
-        "earned the win by working as one.\r",
-        "That’s what makes you so strong.\r",
-        "Ahahaha! I think that you can\n",
-        "go as far as you want."
+        "Gwahahaha! Magnificent!\r",
+        "Your bond with your Pokémon hammered\n",
+        "straight through my finest steel!\r",
+        "No wonder Cheren and Roark both\n",
+        "spoke so highly of you.\r",
+        "Step forward, challenger--the rest\n",
+        "of the Elite Four awaits!"
       ]
     },
     {
       "id": "PokemonLeagueBerthaRoom_Text_BerthaPostBattle",
       "en_US": [
-        "The Trainer in the next room is a\n",
-        "much more formidable opponent.\r",
-        "You really must have your wits\n",
-        "about you.\r",
-        "However, I think you can go as far\n",
-        "as you desire. Ahahaha!"
+        "Flint's waiting in the next room\n",
+        "with his blazing Fire-type team.\r",
+        "Stand tall and don't flinch!\n",
+        "Gwahahaha!"
       ]
     }
   ]

@@ -2,52 +2,52 @@
     "land_rate": 30,
     "land_encounters": [
         {
-            "level": 28,
-            "species": "SPECIES_CLEFAIRY"
+            "level": 5,
+            "species": "SPECIES_RALTS"
         },
         {
-            "level": 29,
-            "species": "SPECIES_KIRLIA"
+            "level": 5,
+            "species": "SPECIES_MARILL"
         },
         {
-            "level": 28,
-            "species": "SPECIES_MR_MIME"
-        },
-        {
-            "level": 29,
+            "level": 5,
             "species": "SPECIES_COTTONEE"
         },
         {
-            "level": 29,
-            "species": "SPECIES_TOGETIC"
+            "level": 5,
+            "species": "SPECIES_SNUBBULL"
         },
         {
-            "level": 30,
-            "species": "SPECIES_MAWILE"
-        },
-        {
-            "level": 30,
+            "level": 5,
             "species": "SPECIES_CLEFAIRY"
         },
         {
-            "level": 30,
-            "species": "SPECIES_KIRLIA"
-        },
-        {
-            "level": 31,
-            "species": "SPECIES_AZUMARILL"
-        },
-        {
-            "level": 30,
+            "level": 4,
             "species": "SPECIES_JIGGLYPUFF"
         },
         {
-            "level": 31,
-            "species": "SPECIES_TOGETIC"
+            "level": 6,
+            "species": "SPECIES_RALTS"
         },
         {
-            "level": 31,
-            "species": "SPECIES_KIRLIA"
+            "level": 6,
+            "species": "SPECIES_TOGEPI"
+        },
+        {
+            "level": 6,
+            "species": "SPECIES_MARILL"
+        },
+        {
+            "level": 6,
+            "species": "SPECIES_CLEFAIRY"
+        },
+        {
+            "level": 7,
+            "species": "SPECIES_TOGEPI"
+        },
+        {
+            "level": 7,
+            "species": "SPECIES_MAWILE"
         }
     ],
     "swarms": [
@@ -55,7 +55,7 @@
         "SPECIES_SNUBBULL"
     ],
     "day": [
-        "SPECIES_MR_MIME",
+        "SPECIES_TOGEPI",
         "SPECIES_COTTONEE"
     ],
     "night": [
@@ -63,10 +63,10 @@
         "SPECIES_JIGGLYPUFF"
     ],
     "radar": [
-        "SPECIES_KIRLIA",
-        "SPECIES_KIRLIA",
-        "SPECIES_TOGETIC",
-        "SPECIES_WHIMSICOTT"
+        "SPECIES_RALTS",
+        "SPECIES_RALTS",
+        "SPECIES_TOGEPI",
+        "SPECIES_MAWILE"
     ],
     "rate_form0": 0,
     "rate_form1": 0,
@@ -76,14 +76,14 @@
     "unown_table": 0,
     "ruby": [
         "SPECIES_MAWILE",
-        "SPECIES_KIRLIA"
+        "SPECIES_RALTS"
     ],
     "sapphire": [
         "SPECIES_MAWILE",
-        "SPECIES_AZUMARILL"
+        "SPECIES_MARILL"
     ],
     "emerald": [
-        "SPECIES_KIRLIA",
+        "SPECIES_RALTS",
         "SPECIES_CLEFAIRY"
     ],
     "firered": [

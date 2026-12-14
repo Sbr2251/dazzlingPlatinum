@@ -717,9 +717,13 @@
     {
       "id": "SandgemTownPokemonResearchLab_Text_Arc1RowanNowGo",
       "en_US": [
-        "Rowan: Now go.\r",
-        "Oreburgh City has a Gym, and you\n",
-        "two have Pokémon.\r",
+        "Rowan: Now go. Head north to\n",
+        "Jubilife, then west through\f",
+        "Everspring Sanctuary to Canalave.\r",
+        "Tremors sealed Roark's Oreburgh\n",
+        "road, and Byron joined the Elite\f",
+        "Four--so visiting Unova Leader\f",
+        "Cheren is running Canalave's Gym.\r",
         "Isn't that what you wanted?\r"
       ]
     },
@@ -822,7 +826,10 @@
       "id": "SandgemTownPokemonResearchLab_Text_Arc1RowanCallUs",
       "en_US": [
         "Rowan: If it ever starts buzzing,\n",
-        "you call us. At once.\r"
+        "you call us. At once.\r",
+        "Now head west past Jubilife and\n",
+        "Route 218's Everspring Sanctuary\f",
+        "to challenge Cheren in Canalave.\r"
       ]
     },
     {

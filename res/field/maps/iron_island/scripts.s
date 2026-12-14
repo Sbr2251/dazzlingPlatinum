@@ -95,12 +95,8 @@ IronIsland_Riley:
     FacePlayer
     BufferPlayerName 0
     Message IronIsland_Text_ImRileyHeresAGift
-    SetVar VAR_0x8004, ITEM_HM04
-    SetVar VAR_0x8005, 1
-    CallCommonScript CommonScript_AddItemQuantity
-    CheckBadgeAcquired BADGE_ID_MINE, VAR_RESULT
-    GoToIfEq VAR_RESULT, FALSE, IronIsland_YouNeedMineBadge
-    GoTo IronIsland_YouCanJoinMeInside
+    Message IronIsland_Text_YouCanJoinMeInside
+    GoTo IronIsland_RileyEnterIronIsland
     End
 
 IronIsland_YouCanJoinMeInside:

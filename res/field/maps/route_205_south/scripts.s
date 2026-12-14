@@ -33,12 +33,26 @@
     ScriptEntry Route205South_QuestsMinun
     ScriptEntry Route205South_QuestsCrate
     ScriptEntry Route205South_QuestsBuzz
+    ScriptEntry Route205South_Arc2WindworksEastGate
     ScriptEntryEnd
 
 Route205South_OnTransition:
     SetFlag FLAG_MAP_LOCAL_0x3E
+    SetVar VAR_MAP_LOCAL_0x02, 0
+    SetVar VAR_MAP_LOCAL_0x03, 0
+    CallIfLt VAR_ARC2_PROGRESS, 19, Route205South_ArmPreRavagedGates
+    CallIfEq VAR_ARC2_PROGRESS, 21, Route205South_ArmWindworksBridgeGate
     Call Route205South_QuestsOnTransition
     End
+
+Route205South_ArmPreRavagedGates:
+    SetVar VAR_MAP_LOCAL_0x02, 1
+    SetVar VAR_MAP_LOCAL_0x03, 1
+    Return
+
+Route205South_ArmWindworksBridgeGate:
+    SetVar VAR_MAP_LOCAL_0x02, 1
+    Return
 
 Route205South_Grunts:
     PlaySE SE_CONFIRM_sseq_3
@@ -258,6 +272,7 @@ Route205South_TrainerTipsSignpost:
 
 Route205South_Arc2WindworksGate:
     LockAll
+    GoToIfLt VAR_ARC2_PROGRESS, 19, Route205South_Arc2NeedRavagedPathNorth
     Message Route205South_Text_Arc2WaitingAtWindworks
     WaitABPadPress
     CloseMessage
@@ -266,9 +281,39 @@ Route205South_Arc2WindworksGate:
     ReleaseAll
     End
 
+Route205South_Arc2NeedRavagedPathNorth:
+    Message Route205South_Text_Arc2GoRavagedPathFirst
+    WaitABPadPress
+    CloseMessage
+    ApplyMovement LOCALID_PLAYER, Route205South_Movement_Arc2StepBack
+    WaitMovement
+    ReleaseAll
+    End
+
+Route205South_Arc2WindworksEastGate:
+    LockAll
+    GoToIfGe VAR_ARC2_PROGRESS, 19, Route205South_Arc2EastGateOpen
+    Message Route205South_Text_Arc2GoRavagedPathFirst
+    WaitABPadPress
+    CloseMessage
+    ApplyMovement LOCALID_PLAYER, Route205South_Movement_Arc2StepWest
+    WaitMovement
+    ReleaseAll
+    End
+
+Route205South_Arc2EastGateOpen:
+    SetVar VAR_MAP_LOCAL_0x03, 0
+    ReleaseAll
+    End
+
     .balign 4, 0
 Route205South_Movement_Arc2StepBack:
     WalkNormalSouth
+    EndMovement
+
+    .balign 4, 0
+Route205South_Movement_Arc2StepWest:
+    WalkNormalWest
     EndMovement
 
 Route205South_QuestsOnTransition:

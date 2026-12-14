@@ -267,13 +267,14 @@ def build_ground(F, t):
     # octagon chamfers: the plaza continues to the diagonal x+z = 835 / x-z = -645 / z-x = 669 / x+z = 859
     for p in chamfer_triangles():
         F.add("ev_window", p, [((q[0]-87)/16, (q[2]-743)/16) for q in p], facing=(0, 1, 0), group="ground", solid=False)
-    # Surf landing steps (x 101.6..102): two treads and their risers, ev_cliff risers
-    z0, z1 = layout.EAST_SURF_LANDING[0][1], layout.EAST_SURF_LANDING[-1][1] + 1
-    for (xa, xb, h) in ((STEP_X, 101.8, -0.17), (101.8, 102.0, -0.34)):
-        F.flat("ev_marble", xa, z0, xb, z1, h)
-        F.wall("ev_cliff", (xa, z1), (xa, z0), h, h + 0.17 if h > -0.2 else -0.17, ((z0 - OZ) * 0.5, 0.0, (z1 - OZ) * 0.5, 0.2),
-               group="curb", solid=False)
-    F.wall("ev_cliff", (102.0, z1), (102.0, z0), WH, -0.34, (0, 0.8, 2, 1.0), group="curb", solid=False)
+    # Surf landing steps (x 101.6..102) when EAST_SURF_LANDING is non-empty
+    if layout.EAST_SURF_LANDING:
+        z0, z1 = layout.EAST_SURF_LANDING[0][1], layout.EAST_SURF_LANDING[-1][1] + 1
+        for (xa, xb, h) in ((STEP_X, 101.8, -0.17), (101.8, 102.0, -0.34)):
+            F.flat("ev_marble", xa, z0, xb, z1, h)
+            F.wall("ev_cliff", (xa, z1), (xa, z0), h, h + 0.17 if h > -0.2 else -0.17, ((z0 - OZ) * 0.5, 0.0, (z1 - OZ) * 0.5, 0.2),
+                   group="curb", solid=False)
+        F.wall("ev_cliff", (102.0, z1), (102.0, z0), WH, -0.34, (0, 0.8, 2, 1.0), group="curb", solid=False)
 
 
 def chamfer_triangles():
@@ -570,35 +571,35 @@ def rail(F, xa, xb, z, h_of, segs, group, posts=(0, -1), mid=True):
 
 
 def build_bridge(F):
-    """Crowned crossing with sloping decking, a vaulted fascia and brass rails."""
-    x0, z0, x1, z1 = layout.WEST_BRIDGE_RECT
-    front = z1 + 1
+    """Crowned crossings (West & East Moonbridges) with sloping decking, vaulted fascias and brass rails."""
     # Use the exact BDHC planes down to the centre of each landing.
-    for left, _, right, _, axis, start, slope in collision.ramps():
+    for left, top, right, bottom, axis, start, slope in collision.ramps():
         if axis != "x":
             continue
         end = start + (right - left) * slope
-        F.add("ev_bridge", [(left, start, front), (right, end, front), (right, end, z0), (left, start, z0)],
+        F.add("ev_bridge", [(left, start, bottom), (right, end, bottom), (right, end, top), (left, start, top)],
               [(0, .74), (3, .74), (3, 0), (0, 0)], facing=(0, 1, 0), group="bridge", solid=False)
-        F.add("ev_bridge", [(left, start, front), (right, end, front),
-                            (right, end-.22, front), (left, start-.22, front)],
+        F.add("ev_bridge", [(left, start, bottom), (right, end, bottom),
+                            (right, end-.22, bottom), (left, start-.22, bottom)],
               [(0, TRIM[1]), (3, TRIM[1]), (3, TRIM[3]), (0, TRIM[3])],
               facing=(0, 0, 1), group="bridge", solid=False)
-    for z in (z0-.06, front+.06):
-        for i in range(11):
-            x = x0 + i*.5
-            y = 1 + 1.15*math.sin(math.pi*i/10)
-            F.box("ev_bridge", x-.06, z-.06, x+.06, z+.06, y-.95, y+.14, PLANK,
-                  group="bridge", solid=False)
-            if i:
-                for offset in (0, -.43, -1.17):
-                    a, b = prev + offset, y + offset
-                    F.add("ev_bridge", [(x-.5, a, z), (x, b, z), (x, b-.13, z), (x-.5, a-.13, z)],
-                          [(0, TRIM[1]), (.5, TRIM[1]), (.5, TRIM[3]), (0, TRIM[3])],
-                          facing=(0, 0, 1), group="bridge", solid=False)
-            prev = y
-        for x in (x0+.2, x1+.8):
-            lantern(F, x, z+(.22 if z > front else -.22), group="bridge")
+    for x0, z0, x1, z1 in layout.BRIDGES:
+        front = z1 + 1
+        for z in (z0-.06, front+.06):
+            for i in range(11):
+                x = x0 + i*.5
+                y = 1 + 1.15*math.sin(math.pi*i/10)
+                F.box("ev_bridge", x-.06, z-.06, x+.06, z+.06, y-.95, y+.14, PLANK,
+                      group="bridge", solid=False)
+                if i:
+                    for offset in (0, -.43, -1.17):
+                        a, b = prev + offset, y + offset
+                        F.add("ev_bridge", [(x-.5, a, z), (x, b, z), (x, b-.13, z), (x-.5, a-.13, z)],
+                              [(0, TRIM[1]), (.5, TRIM[1]), (.5, TRIM[3]), (0, TRIM[3])],
+                              facing=(0, 0, 1), group="bridge", solid=False)
+                prev = y
+            for x in (x0+.2, x1+.8):
+                lantern(F, x, z+(.22 if z > front else -.22), group="bridge")
 
 
 def build_pier(F):
@@ -1206,7 +1207,7 @@ def main():
               f"{len(o['model']['materials']):>4} {len(o['nsb']):>8} {len(o['bdhc']):>7} {len(o['data']):>10}")
     print(f"total {total} polygons")
     print("faces by group (before strip packing): " + ", ".join(f"{k} {v}" for k, v in sorted(F.groups.items())))
-    print(f"edge crowns {info['crowns']}, lanterns {info['lanterns']} (+4 bridge), mushroom tiles {info['mushrooms']}, "
+    print(f"edge crowns {info['crowns']}, lanterns {info['lanterns']} (+8 bridges), mushroom tiles {info['mushrooms']}, "
           f"spiral blossoms {info['spiral_blossoms']}")
     s, _ = GF.summary()
     print("Gardevoir Fountain (map_data_050):\n" + s)

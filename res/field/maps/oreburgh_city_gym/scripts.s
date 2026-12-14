@@ -24,7 +24,7 @@ OreburghGym_Roark:
     PlaySE SE_CONFIRM_sseq_3
     LockAll
     FacePlayer
-    GoToIfBadgeAcquired BADGE_ID_COAL, OreburghGym_AlreadyHaveCoalBadge
+    GoToIfBadgeAcquired BADGE_ID_MINE, OreburghGym_AlreadyHaveCoalBadge
     CreateJournalEvent LOCATION_EVENT_GYM_WAS_TOO_TOUGH, MAP_HEADER_OREBURGH_CITY_GYM
     Message OreburghGym_Text_RoarkIntro
     CloseMessage
@@ -38,19 +38,10 @@ OreburghGym_Roark:
     WaitFanfare
     SetTrainerFlag TRAINER_YOUNGSTER_JONATHON
     SetTrainerFlag TRAINER_YOUNGSTER_DARIUS
-    GiveBadge BADGE_ID_COAL
+    GiveBadge BADGE_ID_MINE
     IncrementTrainerScore2 TRAINER_SCORE_EVENT_BADGE_EARNED
-    SetTrainerFlag TRAINER_YOUNGSTER_JONATHON
-    SetTrainerFlag TRAINER_YOUNGSTER_DARIUS
-    SetFlag FLAG_HIDE_POKECENTER_BASEMENT_BLOCKADE
-    SetVar VAR_GTS_ACCESS_STATE, TRUE
     SetVar VAR_OREBURGH_CITY_STATE, 2
-    // Arc 1: 15 = Coal Badge won; the Oreburgh City frame script runs the mine rift scene on leaving.
-    // The stock Pal Pad Looker (VAR_JUBILIFE_LOOKER_PAL_PAD_STATE) and Jubilife Galactic tag battle
-    // (VAR_JUBILIFE_CITY_STATE 3 and the FLAG_HIDE_JUBILIFE_* clears) are gone in Arc 1.
-    SetVar VAR_ARC1_PROGRESS, 15
     CreateJournalEvent LOCATION_EVENT_BEAT_GYM_LEADER, MAP_HEADER_OREBURGH_CITY_GYM, TRAINER_LEADER_ROARK
-    SetFlag FLAG_HIDE_SANDGEM_TOWN_LAB_PROF_ROWAN
     // Puzzle: clear the rock chutes (off screen from the dais) so the way out is open.
     Call OreburghGym_ClearRubble
     Message OreburghGym_Text_RoarkExplainCoalBadge
@@ -94,7 +85,7 @@ OreburghGym_GymGuide:
     PlaySE SE_CONFIRM_sseq_3
     LockAll
     FacePlayer
-    GoToIfBadgeAcquired BADGE_ID_COAL, OreburghGym_GymGuideAfterBadge
+    GoToIfBadgeAcquired BADGE_ID_MINE, OreburghGym_GymGuideAfterBadge
     Message OreburghGym_Text_GymGuideBeforeBadge
     WaitButton
     CloseMessage
@@ -112,7 +103,7 @@ OreburghGym_GymGuideAfterBadge:
 OreburghGym_GymStatue:
     PlaySE SE_CONFIRM_sseq_3
     LockAll
-    GoToIfBadgeAcquired BADGE_ID_COAL, OreburghGym_GymStatueAfterBadge
+    GoToIfBadgeAcquired BADGE_ID_MINE, OreburghGym_GymStatueAfterBadge
     BufferRivalName 0
     BufferRivalName 1
     Message OreburghGym_Text_GymStatueBeforeBadge
@@ -135,7 +126,7 @@ OreburghGym_GymStatueAfterBadge:
 
 OreburghGym_Init:
     // a saved var, not VAR_RESULT: the special vars aren't safe on every map-load path
-    CheckBadgeAcquired BADGE_ID_COAL, VAR_MAP_LOCAL_0x02
+    CheckBadgeAcquired BADGE_ID_MINE, VAR_MAP_LOCAL_0x02
     GoToIfEq VAR_MAP_LOCAL_0x02, TRUE, OreburghGym_InitCleared
     // Darius stands past both winches: beating him means the puzzle was solved (e.g. re-entry after a blackout)
     GoToIfDefeated TRAINER_YOUNGSTER_DARIUS, OreburghGym_InitCleared
