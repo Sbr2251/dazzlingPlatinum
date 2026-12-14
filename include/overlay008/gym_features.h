@@ -9,7 +9,7 @@
 #include "message.h"
 #include "string_gf.h"
 
-#define CANALAVE_GYM_NUM_PLATFORMS 24
+#define CANALAVE_GYM_NUM_PLATFORMS 10
 
 #define SUNYSHORE_GYM_NUM_ROOMS 3
 

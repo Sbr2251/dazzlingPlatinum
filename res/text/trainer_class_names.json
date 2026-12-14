@@ -432,6 +432,10 @@
     {
       "id": "pl_msg_00000619_00107",
       "en_US": "Eclipse Leader"
+    },
+    {
+      "id": "pl_msg_00000619_00108",
+      "en_US": "Leader"
     }
   ]
 }

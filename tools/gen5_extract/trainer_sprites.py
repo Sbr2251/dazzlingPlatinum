@@ -47,6 +47,7 @@ B2_SAME_CHARACTER = {
     "leader_maylene": "maylene",
     "leader_wake": "wake",
     "leader_byron": "byron",
+    "leader_cheren": "leader_cheren",
     "leader_candice": "candice",
     "leader_volkner": "volkner",
     "champion_cynthia": "pkmn_trainer_cynthia",

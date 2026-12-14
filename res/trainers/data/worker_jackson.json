@@ -1,6 +1,6 @@
 {
-    "name": "Jackson",
-    "class": "TRAINER_CLASS_WORKER",
+    "name": "Marcus",
+    "class": "TRAINER_CLASS_SCHOOL_KID_MALE",
     "items": [],
     "ai_flags": [
         "AI_FLAG_BASIC"
@@ -8,42 +8,29 @@
     "double_battle": false,
     "party": [
         {
-            "species": "SPECIES_MAGNEMITE",
+            "species": "SPECIES_PATRAT",
             "form": 0,
-            "level": 34,
+            "level": 10,
             "item": null,
             "moves": [
-                "MOVE_MAGNET_BOMB",
-                "MOVE_SPARK",
-                "MOVE_THUNDER_WAVE"
+                "MOVE_TACKLE",
+                "MOVE_LEER",
+                "MOVE_BITE"
             ],
-            "iv_scale": 10,
+            "iv_scale": 30,
             "ball_seal": 0
         },
         {
-            "species": "SPECIES_MAGNEMITE",
+            "species": "SPECIES_LILLIPUP",
             "form": 0,
-            "level": 34,
+            "level": 11,
             "item": null,
             "moves": [
-                "MOVE_MAGNET_BOMB",
-                "MOVE_SPARK",
-                "MOVE_THUNDER_WAVE"
+                "MOVE_TACKLE",
+                "MOVE_LEER",
+                "MOVE_BITE"
             ],
-            "iv_scale": 10,
-            "ball_seal": 0
-        },
-        {
-            "species": "SPECIES_MAGNEMITE",
-            "form": 0,
-            "level": 34,
-            "item": null,
-            "moves": [
-                "MOVE_MAGNET_BOMB",
-                "MOVE_SPARK",
-                "MOVE_THUNDER_WAVE"
-            ],
-            "iv_scale": 10,
+            "iv_scale": 30,
             "ball_seal": 0
         }
     ],
@@ -51,19 +38,21 @@
         {
             "type": "TRMSG_PRE_BATTLE",
             "en_US": [
-                "Up and down you go on the lifts.\n",
-                "Me? I like to battle!\r"
+                "Welcome to the Lecture Bridge!\n",
+                "First lesson: never underestimate Normal types!\r"
             ]
         },
         {
             "type": "TRMSG_DEFEAT",
-            "en_US": "You’ve got me feeling down!\n"
+            "en_US": "Whoa! I'd better review my notes!\n"
         },
         {
             "type": "TRMSG_POST_BATTLE",
             "en_US": [
-                "I can’t keep this up!\n",
-                "I’ll go back to working on the lifts.\n"
+                "Cheren says Normal types rely on\n",
+                "solid fundamentals and steady setup.\r",
+                "Take the West or East pods up to\n",
+                "the seminar balconies next!\n"
             ]
         }
     ]

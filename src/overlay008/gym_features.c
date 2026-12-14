@@ -153,12 +153,13 @@ enum VeilstoneGymAnimationState {
 #define CANALAVE_XZ_OFFSET           FX32_CONST(8)
 #define CANALAVE_DIST_BETWEEN_FLOORS 10
 
-#define CANALAVE_PLATFORM_MOVE_UP    0
-#define CANALAVE_PLATFORM_MOVE_DOWN  1
-#define CANALAVE_PLATFORM_MOVE_NORTH 2
-#define CANALAVE_PLATFORM_MOVE_SOUTH 3
-#define CANALAVE_PLATFORM_MOVE_EAST  4
-#define CANALAVE_PLATFORM_MOVE_WEST  5
+#define CANALAVE_PLATFORM_MOVE_UP       0
+#define CANALAVE_PLATFORM_MOVE_DOWN     1
+#define CANALAVE_PLATFORM_MOVE_NORTH    2
+#define CANALAVE_PLATFORM_MOVE_SOUTH    3
+#define CANALAVE_PLATFORM_MOVE_EAST     4
+#define CANALAVE_PLATFORM_MOVE_WEST     5
+#define CANALAVE_PLATFORM_MOVE_DIAGONAL 6
 
 #define SUNYSHORE_PROP_OFFSET FX32_CONST(8)
 
@@ -188,8 +189,13 @@ typedef struct CanalaveGymSystem {
     CanalavePlatformPosition platformPositions[CANALAVE_GYM_NUM_PLATFORMS];
     int platformModelIDs[CANALAVE_GYM_NUM_PLATFORMS];
     u8 movingPlatform;
+    u8 glideTargetFloor;
+    u16 glideStep;
+    u16 glideTotalSteps;
     fx32 destination;
     int movementDir;
+    VecFx32 glideStartPos;
+    VecFx32 glideDestPos;
 } CanalaveGymSystem;
 
 typedef struct SunyshoreGymSystem {
@@ -404,9 +410,7 @@ static void HearthomeGym_InitTrainers(HearthomeGymSystem *gymSystem);
 static void HearthomeGym_FreeTrainers(HearthomeGymSystem *gymSystem);
 static void HearthomeGym_EmptyTrainerTask(SysTask *task, void *data);
 
-static BOOL FieldTask_CanalaveGym_MovePlatformUpDown(FieldTask *taskMan);
-static BOOL FieldTask_CanalaveGym_MovePlatformEastWest(FieldTask *taskMan);
-static BOOL FieldTask_CanalaveGym_MovePlatformNorthSouth(FieldTask *taskMan);
+static BOOL FieldTask_CanalaveGym_MovePlatformDiagonal(FieldTask *taskMan);
 
 static BOOL FieldTask_SunyshoreGym_RotateGears(FieldTask *task);
 
@@ -879,7 +883,7 @@ static BOOL HearthomeGymDP_LowerLift(FieldTask *taskMan)
 
 // clang-format off
 static const u8 sCanalaveGymCollisionMaps[4][MAP_TILES_COUNT_X * MAP_TILES_COUNT_Z] = {
-    {
+    { // Floor 0 (y = 0)
         1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
         1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
         1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
@@ -888,113 +892,108 @@ static const u8 sCanalaveGymCollisionMaps[4][MAP_TILES_COUNT_X * MAP_TILES_COUNT
         1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
         1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
         1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1
+    },
+    { // Floor 1 (y = 10)
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
         1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1,
         1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1,
-        1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1,
-        1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1,
-        1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 1,
-        1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1,
-        1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1,
-        1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1,
+        1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1
+    },
+    { // Floor 2 (y = 20)
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 1,
+        1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 1,
+        1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 1,
+        1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 1,
+        1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 1,
+        1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
         1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
         1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
         1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
         1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1
     },
-    {
+    { // Floor 3 (y = 30)
         1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
         1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1,
-        1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1,
-        1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1,
-        1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 0, 1, 1, 1, 1, 0, 0, 0, 1,
-        1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1,
-        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 0, 1, 1, 1, 0, 1, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1,
-        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 0, 1, 1, 1, 0, 1, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1,
-        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 0, 1, 1, 1, 0, 1, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1,
-        1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1,
-        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1,
-        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1,
-        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1,
-        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1,
-        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1,
-        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1,
-        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1,
-        1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 0, 0, 0, 1,
-        1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1,
-        1, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1,
-        1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1,
-        1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-        1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-        1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-        1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1
-    },
-    {
-        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-        1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1,
-        1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1,
-        1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1,
-        1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1,
-        1, 0, 0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1,
-        1, 0, 0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0, 0, 1, 1, 1, 1, 0, 1, 0, 1, 0, 0, 0, 1,
-        1, 0, 0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0, 0, 1, 1, 1, 1, 0, 1, 0, 1, 0, 0, 0, 1,
-        1, 0, 0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0, 0, 1, 1, 1, 1, 0, 1, 0, 1, 0, 0, 0, 1,
-        1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 0, 1, 0, 0, 0, 1,
-        1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 0, 1, 0, 0, 0, 1,
-        1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 0, 1, 0, 0, 0, 1,
-        1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 0, 1, 0, 0, 0, 1,
-        1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 0, 1, 1,
-        1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 0, 1, 1,
-        1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 0, 1, 1,
-        1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 0, 1, 1,
-        1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 1,
-        1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 1,
-        1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1,
-        1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 1,
-        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1
-    },
-    {
-        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1,
-        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1,
-        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1,
-        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1,
-        1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-        1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-        1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
         1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
         1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
         1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
@@ -1005,11 +1004,16 @@ static const u8 sCanalaveGymCollisionMaps[4][MAP_TILES_COUNT_X * MAP_TILES_COUNT
         1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
         1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
         1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1,
-        1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1,
-        1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1,
-        1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1,
-        1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
         1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
         1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
         1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
@@ -1026,195 +1030,83 @@ static const struct {
     u8 floorB;
     u16 startInPositionB;
 } sCanalavePlatformPaths[CANALAVE_GYM_NUM_PLATFORMS] = {
-    {
+    { // Pod 0: 1F Center -> 2F Bridge Center
+        .modelID = canalave_gym_platform_y_direction_nsbmd,
+        .positionA = { .x = 16, .y = 0, .z = 22 },
+        .positionB = { .x = 16, .y = 10, .z = 17 },
+        .floorA = 0,
+        .floorB = 1,
+        .startInPositionB = FALSE,
+    },
+    { // Pod 1: 1F West Bay -> 2F Bridge West
+        .modelID = canalave_gym_platform_y_direction_nsbmd,
+        .positionA = { .x = 8, .y = 0, .z = 21 },
+        .positionB = { .x = 8, .y = 10, .z = 17 },
+        .floorA = 0,
+        .floorB = 1,
+        .startInPositionB = FALSE,
+    },
+    { // Pod 2: 1F East Bay -> 2F Bridge East
+        .modelID = canalave_gym_platform_y_direction_nsbmd,
+        .positionA = { .x = 24, .y = 0, .z = 21 },
+        .positionB = { .x = 24, .y = 10, .z = 17 },
+        .floorA = 0,
+        .floorB = 1,
+        .startInPositionB = FALSE,
+    },
+    { // Pod 3: 2F West -> 3F West Theory Balcony
+        .modelID = canalave_gym_platform_y_direction_nsbmd,
+        .positionA = { .x = 9, .y = 10, .z = 15 },
+        .positionB = { .x = 6, .y = 20, .z = 11 },
+        .floorA = 1,
+        .floorB = 2,
+        .startInPositionB = FALSE,
+    },
+    { // Pod 4: 2F East -> 3F East Applied Balcony
+        .modelID = canalave_gym_platform_y_direction_nsbmd,
+        .positionA = { .x = 23, .y = 10, .z = 15 },
+        .positionB = { .x = 26, .y = 20, .z = 11 },
+        .floorA = 1,
+        .floorB = 2,
+        .startInPositionB = FALSE,
+    },
+    { // Pod 5: 3F West Decoy -> 1F West Bay
+        .modelID = canalave_gym_platform_y_direction_nsbmd,
+        .positionA = { .x = 6, .y = 0, .z = 23 },
+        .positionB = { .x = 8, .y = 20, .z = 8 },
+        .floorA = 0,
+        .floorB = 2,
+        .startInPositionB = TRUE,
+    },
+    { // Pod 6: 3F West Theory -> 3F East Inner Alcove (Cross-Transfer)
+        .modelID = canalave_gym_platform_x_direction_nsbmd,
+        .positionA = { .x = 13, .y = 20, .z = 10 },
+        .positionB = { .x = 19, .y = 20, .z = 10 },
+        .floorA = 2,
+        .floorB = 2,
+        .startInPositionB = FALSE,
+    },
+    { // Pod 7: 3F East Decoy -> 1F East Bay
+        .modelID = canalave_gym_platform_y_direction_nsbmd,
+        .positionA = { .x = 26, .y = 0, .z = 23 },
+        .positionB = { .x = 26, .y = 20, .z = 8 },
+        .floorA = 0,
+        .floorB = 2,
+        .startInPositionB = TRUE,
+    },
+    { // Pod 8: 3F East Inner Alcove -> 4F Cheren Summit Dais
         .modelID = canalave_gym_platform_red_nsbmd,
-        .positionA = { .x = 16, .y = 0, .z = 9 },
-        .positionB = { .x = 16, .y = 30, .z = 9 },
-        .floorA = 0,
+        .positionA = { .x = 20, .y = 20, .z = 8 },
+        .positionB = { .x = 18, .y = 30, .z = 6 },
+        .floorA = 2,
         .floorB = 3,
         .startInPositionB = FALSE,
     },
-    {
-        .modelID = canalave_gym_platform_y_direction_nsbmd,
-        .positionA = { .x = 11, .y = 0, .z = 13 },
-        .positionB = { .x = 11, .y = 10, .z = 13 },
-        .floorA = 0,
-        .floorB = 1,
-        .startInPositionB = FALSE,
-    },
-    {
-        .modelID = canalave_gym_platform_y_direction_nsbmd,
-        .positionA = { .x = 15, .y = 0, .z = 13 },
-        .positionB = { .x = 15, .y = 10, .z = 13 },
-        .floorA = 0,
-        .floorB = 1,
-        .startInPositionB = FALSE,
-    },
-    {
-        .modelID = canalave_gym_platform_y_direction_nsbmd,
-        .positionA = { .x = 19, .y = 0, .z = 13 },
-        .positionB = { .x = 19, .y = 10, .z = 13 },
-        .floorA = 0,
-        .floorB = 1,
-        .startInPositionB = FALSE,
-    },
-    {
-        .modelID = canalave_gym_platform_y_direction_nsbmd,
-        .positionA = { .x = 24, .y = 0, .z = 13 },
-        .positionB = { .x = 24, .y = 10, .z = 13 },
-        .floorA = 0,
-        .floorB = 1,
-        .startInPositionB = FALSE,
-    },
-    {
-        .modelID = canalave_gym_platform_y_direction_nsbmd,
-        .positionA = { .x = 21, .y = 0, .z = 22 },
-        .positionB = { .x = 21, .y = 10, .z = 22 },
-        .floorA = 0,
-        .floorB = 1,
-        .startInPositionB = FALSE,
-    },
-    {
-        .modelID = canalave_gym_platform_y_direction_nsbmd,
-        .positionA = { .x = 25, .y = 0, .z = 9 },
-        .positionB = { .x = 25, .y = 10, .z = 9 },
-        .floorA = 0,
-        .floorB = 1,
-        .startInPositionB = TRUE,
-    },
-    {
-        .modelID = canalave_gym_platform_y_direction_nsbmd,
-        .positionA = { .x = 25, .y = 0, .z = 22 },
-        .positionB = { .x = 25, .y = 10, .z = 22 },
-        .floorA = 0,
-        .floorB = 1,
-        .startInPositionB = TRUE,
-    },
-    {
-        .modelID = canalave_gym_platform_y_direction_nsbmd,
-        .positionA = { .x = 29, .y = 0, .z = 22 },
-        .positionB = { .x = 29, .y = 10, .z = 22 },
-        .floorA = 0,
-        .floorB = 1,
-        .startInPositionB = TRUE,
-    },
-    {
-        .modelID = canalave_gym_platform_y_direction_nsbmd,
-        .positionA = { .x = 5, .y = 10, .z = 26 },
-        .positionB = { .x = 5, .y = 20, .z = 26 },
-        .floorA = 1,
-        .floorB = 2,
-        .startInPositionB = FALSE,
-    },
-    {
-        .modelID = canalave_gym_platform_x_direction_nsbmd,
-        .positionA = { .x = 11, .y = 10, .z = 22 },
-        .positionB = { .x = 18, .y = 10, .z = 22 },
-        .floorA = 1,
-        .floorB = 1,
-        .startInPositionB = TRUE,
-    },
-    {
-        .modelID = canalave_gym_platform_y_direction_nsbmd,
-        .positionA = { .x = 29, .y = 10, .z = 9 },
-        .positionB = { .x = 29, .y = 20, .z = 9 },
-        .floorA = 1,
-        .floorB = 2,
-        .startInPositionB = TRUE,
-    },
-    {
-        .modelID = canalave_gym_platform_x_direction_nsbmd,
-        .positionA = { .x = 10, .y = 20, .z = 4 },
-        .positionB = { .x = 14, .y = 20, .z = 4 },
-        .floorA = 2,
-        .floorB = 2,
-        .startInPositionB = FALSE,
-    },
-    {
-        .modelID = canalave_gym_platform_x_direction_nsbmd,
-        .positionA = { .x = 19, .y = 20, .z = 4 },
-        .positionB = { .x = 22, .y = 20, .z = 4 },
-        .floorA = 2,
-        .floorB = 2,
-        .startInPositionB = FALSE,
-    },
-    {
-        .modelID = canalave_gym_platform_x_direction_nsbmd,
-        .positionA = { .x = 7, .y = 20, .z = 12 },
-        .positionB = { .x = 22, .y = 20, .z = 12 },
-        .floorA = 2,
-        .floorB = 2,
-        .startInPositionB = FALSE,
-    },
-    {
-        .modelID = canalave_gym_platform_x_direction_nsbmd,
-        .positionA = { .x = 9, .y = 20, .z = 26 },
-        .positionB = { .x = 21, .y = 20, .z = 26 },
-        .floorA = 2,
-        .floorB = 2,
-        .startInPositionB = FALSE,
-    },
-    {
-        .modelID = canalave_gym_platform_z_direction_nsbmd,
-        .positionA = { .x = 2, .y = 20, .z = 19 },
-        .positionB = { .x = 2, .y = 20, .z = 22 },
-        .floorA = 2,
-        .floorB = 2,
-        .startInPositionB = TRUE,
-    },
-    {
-        .modelID = canalave_gym_platform_z_direction_nsbmd,
-        .positionA = { .x = 26, .y = 20, .z = 16 },
-        .positionB = { .x = 26, .y = 20, .z = 22 },
-        .floorA = 2,
-        .floorB = 2,
-        .startInPositionB = FALSE,
-    },
-    {
-        .modelID = canalave_gym_platform_z_direction_nsbmd,
-        .positionA = { .x = 29, .y = 20, .z = 16 },
-        .positionB = { .x = 29, .y = 20, .z = 22 },
-        .floorA = 2,
-        .floorB = 2,
-        .startInPositionB = TRUE,
-    },
-    {
+    { // Pod 9: 4F Cheren Summit Dais -> 1F Entrance Lobby (Express Return)
         .modelID = canalave_gym_platform_red_nsbmd,
-        .positionA = { .x = 7, .y = 0, .z = 9 },
-        .positionB = { .x = 7, .y = 30, .z = 9 },
+        .positionA = { .x = 12, .y = 0, .z = 23 },
+        .positionB = { .x = 14, .y = 30, .z = 6 },
         .floorA = 0,
-        .floorB = 3,
-        .startInPositionB = TRUE,
-    },
-    {
-        .modelID = canalave_gym_platform_x_direction_nsbmd,
-        .positionA = { .x = 19, .y = 30, .z = 4 },
-        .positionB = { .x = 26, .y = 30, .z = 4 },
-        .floorA = 3,
-        .floorB = 3,
-        .startInPositionB = FALSE,
-    },
-    {
-        .modelID = canalave_gym_platform_x_direction_nsbmd,
-        .positionA = { .x = 5, .y = 30, .z = 26 },
-        .positionB = { .x = 26, .y = 30, .z = 26 },
-        .floorA = 3,
-        .floorB = 3,
-        .startInPositionB = TRUE,
-    },
-    {
-        .modelID = canalave_gym_platform_z_direction_nsbmd,
-        .positionA = { .x = 29, .y = 30, .z = 7 },
-        .positionB = { .x = 29, .y = 30, .z = 23 },
-        .floorA = 3,
-        .floorB = 3,
-        .startInPositionB = FALSE,
-    },
-    {
-        .modelID = canalave_gym_platform_z_direction_nsbmd,
-        .positionA = { .x = 2, .y = 30, .z = 12 },
-        .positionB = { .x = 2, .y = 30, .z = 23 },
-        .floorA = 3,
         .floorB = 3,
         .startInPositionB = TRUE,
     },
@@ -1259,87 +1151,98 @@ static void CanalaveGym_MovePlatform(CanalaveGymSystem *gymSystem, const u8 plat
     *state = 0;
     gymSystem->movingPlatform = platformIndex;
 
-    int modelID = gymSystem->platformModelIDs[platformIndex];
     u8 inPositionB = CanalaveGym_CheckIfPlatformInPositionB(platformIndex, feature->platformStates);
-
     CanalaveGym_TogglePlatformState(platformIndex, &feature->platformStates);
 
-    if (modelID == canalave_gym_platform_x_direction_nsbmd) {
-        if (inPositionB) {
-            gymSystem->movementDir = CANALAVE_PLATFORM_MOVE_WEST;
-            gymSystem->destination = sCanalavePlatformPaths[platformIndex].positionA.x * MAP_OBJECT_TILE_SIZE + CANALAVE_XZ_OFFSET;
-            gymSystem->platformPositions[platformIndex] = sCanalavePlatformPaths[platformIndex].positionA;
-        } else {
-            gymSystem->movementDir = CANALAVE_PLATFORM_MOVE_EAST;
-            gymSystem->destination = sCanalavePlatformPaths[platformIndex].positionB.x * MAP_OBJECT_TILE_SIZE + CANALAVE_XZ_OFFSET;
-            gymSystem->platformPositions[platformIndex] = sCanalavePlatformPaths[platformIndex].positionB;
-        }
+    CanalavePlatformPosition srcTile;
+    CanalavePlatformPosition dstTile;
+    u8 targetFloor;
 
-        FieldSystem_CreateTask(gymSystem->fieldSystem, FieldTask_CanalaveGym_MovePlatformEastWest, state);
-    } else if (modelID == canalave_gym_platform_z_direction_nsbmd) {
-        if (inPositionB) {
-            gymSystem->movementDir = CANALAVE_PLATFORM_MOVE_NORTH;
-            gymSystem->destination = sCanalavePlatformPaths[platformIndex].positionA.z * MAP_OBJECT_TILE_SIZE + CANALAVE_XZ_OFFSET;
-            gymSystem->platformPositions[platformIndex] = sCanalavePlatformPaths[platformIndex].positionA;
-        } else {
-            gymSystem->movementDir = CANALAVE_PLATFORM_MOVE_SOUTH;
-            gymSystem->destination = sCanalavePlatformPaths[platformIndex].positionB.z * MAP_OBJECT_TILE_SIZE + CANALAVE_XZ_OFFSET;
-            gymSystem->platformPositions[platformIndex] = sCanalavePlatformPaths[platformIndex].positionB;
-        }
-
-        FieldSystem_CreateTask(gymSystem->fieldSystem, FieldTask_CanalaveGym_MovePlatformNorthSouth, state);
+    if (inPositionB) {
+        srcTile = sCanalavePlatformPaths[platformIndex].positionB;
+        dstTile = sCanalavePlatformPaths[platformIndex].positionA;
+        targetFloor = sCanalavePlatformPaths[platformIndex].floorA;
     } else {
-        if (inPositionB) {
-            gymSystem->movementDir = CANALAVE_PLATFORM_MOVE_DOWN;
-            gymSystem->destination = sCanalavePlatformPaths[platformIndex].positionA.y * MAP_OBJECT_TILE_SIZE;
-            gymSystem->platformPositions[platformIndex] = sCanalavePlatformPaths[platformIndex].positionA;
-            gymSystem->platformCurrentFloors[platformIndex] = sCanalavePlatformPaths[platformIndex].floorA;
-        } else {
-            gymSystem->movementDir = CANALAVE_PLATFORM_MOVE_UP;
-            gymSystem->destination = sCanalavePlatformPaths[platformIndex].positionB.y * MAP_OBJECT_TILE_SIZE;
-            gymSystem->platformPositions[platformIndex] = sCanalavePlatformPaths[platformIndex].positionB;
-        }
-
-        FieldSystem_CreateTask(gymSystem->fieldSystem, FieldTask_CanalaveGym_MovePlatformUpDown, state);
+        srcTile = sCanalavePlatformPaths[platformIndex].positionA;
+        dstTile = sCanalavePlatformPaths[platformIndex].positionB;
+        targetFloor = sCanalavePlatformPaths[platformIndex].floorB;
     }
+
+    gymSystem->movementDir = CANALAVE_PLATFORM_MOVE_DIAGONAL;
+    gymSystem->platformPositions[platformIndex] = dstTile;
+    gymSystem->glideTargetFloor = targetFloor;
+
+    gymSystem->glideStartPos.x = srcTile.x * MAP_OBJECT_TILE_SIZE + CANALAVE_XZ_OFFSET;
+    gymSystem->glideStartPos.y = srcTile.y * MAP_OBJECT_TILE_SIZE;
+    gymSystem->glideStartPos.z = srcTile.z * MAP_OBJECT_TILE_SIZE + CANALAVE_XZ_OFFSET;
+
+    gymSystem->glideDestPos.x = dstTile.x * MAP_OBJECT_TILE_SIZE + CANALAVE_XZ_OFFSET;
+    gymSystem->glideDestPos.y = dstTile.y * MAP_OBJECT_TILE_SIZE;
+    gymSystem->glideDestPos.z = dstTile.z * MAP_OBJECT_TILE_SIZE + CANALAVE_XZ_OFFSET;
+    gymSystem->destination = gymSystem->glideDestPos.y;
+
+    int dx = (int)dstTile.x - (int)srcTile.x;
+    int dy = (int)dstTile.y - (int)srcTile.y;
+    int dz = (int)dstTile.z - (int)srcTile.z;
+    if (dx < 0) {
+        dx = -dx;
+    }
+    if (dy < 0) {
+        dy = -dy;
+    }
+    if (dz < 0) {
+        dz = -dz;
+    }
+    int span = dx;
+    if (dy > span) {
+        span = dy;
+    }
+    if (dz > span) {
+        span = dz;
+    }
+
+    int steps = span * 2;
+    if (steps < 18) {
+        steps = 18;
+    } else if (steps > 48) {
+        steps = 48;
+    }
+    gymSystem->glideStep = 0;
+    gymSystem->glideTotalSteps = (u16)steps;
+
+    FieldSystem_CreateTask(gymSystem->fieldSystem, FieldTask_CanalaveGym_MovePlatformDiagonal, state);
 }
 
 static void CanalaveGym_UpdateVisibleProps(CanalaveGymSystem *gymSystem, const fx32 platformY)
 {
-    MapProp *floor2 = MapPropManager_GetLoadedProp(gymSystem->fieldSystem->mapPropManager, gymSystem->floor2PropIndex);
-    MapProp *floor3 = MapPropManager_GetLoadedProp(gymSystem->fieldSystem->mapPropManager, gymSystem->floor3PropIndex);
-    MapProp *floor4 = MapPropManager_GetLoadedProp(gymSystem->fieldSystem->mapPropManager, gymSystem->floor4PropIndex);
+    (void)platformY;
 
-    if (platformY >= MAP_OBJECT_TILE_SIZE) {
+    // Keep all tiers and all 10 pods visible so the sunlit multi-tier atrium & diagonal cables
+    // read dramatically from every vantage point (Castelia-inspired Kinetic Study Atrium).
+    if (gymSystem->floor2PropIndex >= 0) {
+        MapProp *floor2 = MapPropManager_GetLoadedProp(gymSystem->fieldSystem->mapPropManager, gymSystem->floor2PropIndex);
         MapProp_SetHidden(floor2, FALSE);
-        CanalaveGym_UpdatePlatformsVisibility(gymSystem, FALSE, 1);
-    } else {
-        MapProp_SetHidden(floor2, TRUE);
-        CanalaveGym_UpdatePlatformsVisibility(gymSystem, TRUE, 1);
     }
-
-    if (platformY >= MAP_OBJECT_TILE_SIZE * (CANALAVE_DIST_BETWEEN_FLOORS + 1)) {
+    if (gymSystem->floor3PropIndex >= 0) {
+        MapProp *floor3 = MapPropManager_GetLoadedProp(gymSystem->fieldSystem->mapPropManager, gymSystem->floor3PropIndex);
         MapProp_SetHidden(floor3, FALSE);
-        CanalaveGym_UpdatePlatformsVisibility(gymSystem, FALSE, 2);
-    } else {
-        MapProp_SetHidden(floor3, TRUE);
-        CanalaveGym_UpdatePlatformsVisibility(gymSystem, TRUE, 2);
+    }
+    if (gymSystem->floor4PropIndex >= 0) {
+        MapProp *floor4 = MapPropManager_GetLoadedProp(gymSystem->fieldSystem->mapPropManager, gymSystem->floor4PropIndex);
+        MapProp_SetHidden(floor4, FALSE);
     }
 
-    if (platformY >= MAP_OBJECT_TILE_SIZE * (CANALAVE_DIST_BETWEEN_FLOORS * 2 + 1)) {
-        MapProp_SetHidden(floor4, FALSE);
-        CanalaveGym_UpdatePlatformsVisibility(gymSystem, FALSE, 3);
-    } else {
-        MapProp_SetHidden(floor4, TRUE);
-        CanalaveGym_UpdatePlatformsVisibility(gymSystem, TRUE, 3);
+    for (int floor = 0; floor < 4; floor++) {
+        CanalaveGym_UpdatePlatformsVisibility(gymSystem, FALSE, floor);
     }
 }
 
-static BOOL FieldTask_CanalaveGym_MovePlatformUpDown(FieldTask *taskMan)
+static BOOL FieldTask_CanalaveGym_MovePlatformDiagonal(FieldTask *taskMan)
 {
     FieldSystem *fieldSystem = FieldTask_GetFieldSystem(taskMan);
     int *state = FieldTask_GetEnv(taskMan);
     CanalaveGymSystem *gymSystem = fieldSystem->unk_04->dynamicMapFeaturesData;
+    MapObject *playerObj = PlayerAvatar_GetMapObject(fieldSystem->playerAvatar);
 
     switch (*state) {
     case 0:
@@ -1351,34 +1254,36 @@ static BOOL FieldTask_CanalaveGym_MovePlatformUpDown(FieldTask *taskMan)
         int platformPropID = gymSystem->platformsPropIndices[gymSystem->movingPlatform];
         MapProp *platformProp = MapPropManager_GetLoadedProp(fieldSystem->mapPropManager, platformPropID);
 
-        VecFx32 platformPos;
-        platformPos = MapProp_GetPosition(platformProp);
+        gymSystem->glideStep++;
+        s64 step = (s64)gymSystem->glideStep;
+        s64 total = (s64)gymSystem->glideTotalSteps;
+        VecFx32 curPos;
 
-        if (gymSystem->movementDir == CANALAVE_PLATFORM_MOVE_UP) {
-            platformPos.y += FX32_CONST(8);
-
-            if (platformPos.y >= gymSystem->destination) {
-                platformPos.y = gymSystem->destination;
-                gymSystem->platformCurrentFloors[gymSystem->movingPlatform] = sCanalavePlatformPaths[gymSystem->movingPlatform].floorB;
-                Sound_StopEffect(SEQ_SE_DP_ELEBETA_sseq, 0);
-                (*state)++;
-            }
-        } else if (gymSystem->movementDir == CANALAVE_PLATFORM_MOVE_DOWN) {
-            platformPos.y -= FX32_CONST(8);
-
-            if (platformPos.y <= gymSystem->destination) {
-                platformPos.y = gymSystem->destination;
-                Sound_StopEffect(SEQ_SE_DP_ELEBETA_sseq, 0);
-                (*state)++;
-            }
+        if (step >= total) {
+            curPos = gymSystem->glideDestPos;
+            gymSystem->platformCurrentFloors[gymSystem->movingPlatform] = gymSystem->glideTargetFloor;
+            MapProp_SetPosition(platformProp, &curPos);
+            PlayerAvatar_SetPosDirFromVec(
+                fieldSystem->playerAvatar,
+                &curPos,
+                PlayerAvatar_GetFacingDir(fieldSystem->playerAvatar));
+            Sound_StopEffect(SEQ_SE_DP_ELEBETA_sseq, 0);
+            (*state)++;
         } else {
-            GF_ASSERT(FALSE);
+            // Smoothstep ease-in-out interpolation along the 3D diagonal cable track:
+            // f(t) = 3t^2 - 2t^3 = (step^2 * (3 * total - 2 * step)) / total^3
+            s64 smoothNum = step * step * (3 * total - 2 * step);
+            s64 smoothDen = total * total * total;
+
+            curPos.x = gymSystem->glideStartPos.x + (fx32)(((s64)(gymSystem->glideDestPos.x - gymSystem->glideStartPos.x) * smoothNum) / smoothDen);
+            curPos.y = gymSystem->glideStartPos.y + (fx32)(((s64)(gymSystem->glideDestPos.y - gymSystem->glideStartPos.y) * smoothNum) / smoothDen);
+            curPos.z = gymSystem->glideStartPos.z + (fx32)(((s64)(gymSystem->glideDestPos.z - gymSystem->glideStartPos.z) * smoothNum) / smoothDen);
+
+            MapProp_SetPosition(platformProp, &curPos);
+            MapObject_SetPos(playerObj, &curPos);
         }
 
-        Player_SetYPos(fieldSystem->playerAvatar, platformPos.y);
-
-        MapProp_SetPosition(platformProp, &platformPos);
-        CanalaveGym_UpdateVisibleProps(gymSystem, platformPos.y);
+        CanalaveGym_UpdateVisibleProps(gymSystem, curPos.y);
     } break;
     case 2:
         PlayerAvatar_SetHeightCalculationEnabledAndUpdate(fieldSystem->playerAvatar, TRUE);
@@ -1386,155 +1291,6 @@ static BOOL FieldTask_CanalaveGym_MovePlatformUpDown(FieldTask *taskMan)
         (*state)++;
         break;
     case 3:
-        Heap_Free(state);
-        return TRUE;
-    }
-
-    return FALSE;
-}
-
-static BOOL FieldTask_CanalaveGym_MovePlatformEastWest(FieldTask *taskMan)
-{
-    FieldSystem *fieldSystem = FieldTask_GetFieldSystem(taskMan);
-    int *state = FieldTask_GetEnv(taskMan);
-    CanalaveGymSystem *gymSystem = fieldSystem->unk_04->dynamicMapFeaturesData;
-    MapObject *playerObj = PlayerAvatar_GetMapObject(fieldSystem->playerAvatar);
-
-    switch (*state) {
-    case 0:
-        if (LocalMapObj_IsAnimationSet(playerObj) == TRUE) {
-            LocalMapObj_SetAnimationCode(playerObj, MOVEMENT_ACTION_PAUSE_ANIMATION);
-
-            Sound_PlayEffect(SEQ_SE_DP_ELEBETA_sseq);
-            (*state)++;
-        }
-        break;
-    case 1: {
-        int platformPropID = gymSystem->platformsPropIndices[gymSystem->movingPlatform];
-        MapProp *platformProp = MapPropManager_GetLoadedProp(fieldSystem->mapPropManager, platformPropID);
-
-        VecFx32 platformPos, playerPos;
-        platformPos = MapProp_GetPosition(platformProp);
-        PlayerAvatar_GetPosPtr(fieldSystem->playerAvatar, &playerPos);
-        platformPos.x = playerPos.x;
-
-        if (gymSystem->movementDir == CANALAVE_PLATFORM_MOVE_EAST) {
-            if (platformPos.x >= gymSystem->destination) {
-                platformPos.x = gymSystem->destination;
-
-                Sound_StopEffect(SEQ_SE_DP_ELEBETA_sseq, 0);
-                (*state)++;
-            } else {
-                if (LocalMapObj_IsAnimationSet(playerObj) == TRUE) {
-                    LocalMapObj_SetAnimationCode(playerObj, MOVEMENT_ACTION_WALK_FASTER_EAST);
-                }
-            }
-        } else if (gymSystem->movementDir == CANALAVE_PLATFORM_MOVE_WEST) {
-            if (platformPos.x <= gymSystem->destination) {
-                platformPos.x = gymSystem->destination;
-
-                Sound_StopEffect(SEQ_SE_DP_ELEBETA_sseq, 0);
-                (*state)++;
-            } else {
-                if (LocalMapObj_IsAnimationSet(playerObj) == TRUE) {
-                    LocalMapObj_SetAnimationCode(playerObj, MOVEMENT_ACTION_WALK_FASTER_WEST);
-                }
-            }
-        } else {
-            GF_ASSERT(FALSE);
-        }
-
-        MapProp_SetPosition(platformProp, &platformPos);
-    } break;
-    case 2:
-        if (LocalMapObj_IsAnimationSet(playerObj) == TRUE) {
-            LocalMapObj_SetAnimationCode(playerObj, MOVEMENT_ACTION_RESUME_ANIMATION);
-            (*state)++;
-        }
-    case 3:
-        if (LocalMapObj_CheckAnimationFinished(playerObj) == TRUE) {
-            sub_020656AC(playerObj);
-            Sound_PlayEffect(SEQ_SE_DP_KI_GASYAN_sseq);
-            (*state)++;
-        }
-        break;
-    case 4:
-        Heap_Free(state);
-        return TRUE;
-    }
-
-    return FALSE;
-}
-
-static BOOL FieldTask_CanalaveGym_MovePlatformNorthSouth(FieldTask *taskMan)
-{
-    FieldSystem *fieldSystem = FieldTask_GetFieldSystem(taskMan);
-    int *state = FieldTask_GetEnv(taskMan);
-    CanalaveGymSystem *gymSystem = fieldSystem->unk_04->dynamicMapFeaturesData;
-    MapObject *playerObj = PlayerAvatar_GetMapObject(fieldSystem->playerAvatar);
-
-    switch (*state) {
-    case 0:
-        if (LocalMapObj_IsAnimationSet(playerObj) == TRUE) {
-            LocalMapObj_SetAnimationCode(playerObj, MOVEMENT_ACTION_PAUSE_ANIMATION);
-
-            Sound_PlayEffect(SEQ_SE_DP_ELEBETA_sseq);
-            (*state)++;
-        }
-        break;
-    case 1: {
-        int platformPropID = gymSystem->platformsPropIndices[gymSystem->movingPlatform];
-        MapProp *platformProp = MapPropManager_GetLoadedProp(fieldSystem->mapPropManager, platformPropID);
-
-        VecFx32 platformPos, playerPos;
-        platformPos = MapProp_GetPosition(platformProp);
-        PlayerAvatar_GetPosPtr(fieldSystem->playerAvatar, &playerPos);
-        platformPos.z = playerPos.z;
-
-        if (gymSystem->movementDir == CANALAVE_PLATFORM_MOVE_SOUTH) {
-            if (platformPos.z >= gymSystem->destination) {
-                platformPos.z = gymSystem->destination;
-
-                Sound_StopEffect(SEQ_SE_DP_ELEBETA_sseq, 0);
-                (*state)++;
-            } else {
-                if (LocalMapObj_IsAnimationSet(playerObj) == TRUE) {
-                    LocalMapObj_SetAnimationCode(playerObj, MOVEMENT_ACTION_WALK_FASTER_SOUTH);
-                }
-            }
-        } else if (gymSystem->movementDir == CANALAVE_PLATFORM_MOVE_NORTH) {
-            if (platformPos.z <= gymSystem->destination) {
-                platformPos.z = gymSystem->destination;
-
-                Sound_StopEffect(SEQ_SE_DP_ELEBETA_sseq, 0);
-                (*state)++;
-            } else {
-                if (LocalMapObj_IsAnimationSet(playerObj) == TRUE) {
-                    LocalMapObj_SetAnimationCode(playerObj, MOVEMENT_ACTION_WALK_FASTER_NORTH);
-                }
-            }
-        } else {
-            GF_ASSERT(FALSE);
-        }
-
-        MapProp_SetPosition(platformProp, &platformPos);
-    } break;
-    case 2:
-        if (LocalMapObj_IsAnimationSet(playerObj) == TRUE) {
-            LocalMapObj_SetAnimationCode(playerObj, MOVEMENT_ACTION_RESUME_ANIMATION);
-            (*state)++;
-        }
-        break;
-    case 3: {
-        MapObject *playerObj = PlayerAvatar_GetMapObject(fieldSystem->playerAvatar);
-
-        if (LocalMapObj_CheckAnimationFinished(playerObj) == TRUE) {
-            sub_020656AC(playerObj);
-            Sound_PlayEffect(SEQ_SE_DP_KI_GASYAN_sseq);
-            (*state)++;
-        }
-    } break;
-    case 4:
         Heap_Free(state);
         return TRUE;
     }
@@ -1553,16 +1309,11 @@ void CanalaveGym_DynamicMapFeaturesInit(FieldSystem *fieldSystem)
     gymSystem = fieldSystem->unk_04->dynamicMapFeaturesData;
     gymSystem->fieldSystem = fieldSystem;
 
-    VecFx32 floorPosition = { FX32_CONST(256), 0, FX32_CONST(256) };
-
-    floorPosition.y = MAP_OBJECT_TILE_SIZE * CANALAVE_DIST_BETWEEN_FLOORS;
-    gymSystem->floor2PropIndex = MapPropManager_LoadOne(fieldSystem->mapPropManager, fieldSystem->areaDataManager, canalave_gym_second_floor_nsbmd, &floorPosition, NULL, fieldSystem->mapPropAnimMan);
-
-    floorPosition.y = MAP_OBJECT_TILE_SIZE * CANALAVE_DIST_BETWEEN_FLOORS * 2;
-    gymSystem->floor3PropIndex = MapPropManager_LoadOne(fieldSystem->mapPropManager, fieldSystem->areaDataManager, canalave_gym_third_floor_nsbmd, &floorPosition, NULL, fieldSystem->mapPropAnimMan);
-
-    floorPosition.y = MAP_OBJECT_TILE_SIZE * CANALAVE_DIST_BETWEEN_FLOORS * 3;
-    gymSystem->floor4PropIndex = MapPropManager_LoadOne(fieldSystem->mapPropManager, fieldSystem->areaDataManager, canalave_gym_fourth_floor_nsbmd, &floorPosition, NULL, fieldSystem->mapPropAnimMan);
+    // All 4 white-marble & frosted-glass atrium tiers are compiled into map_data_225.bin;
+    // do not load Byron's legacy dark iron grate floor props on top.
+    gymSystem->floor2PropIndex = -1;
+    gymSystem->floor3PropIndex = -1;
+    gymSystem->floor4PropIndex = -1;
 
     VecFx32 platformPosition;
     for (int i = 0; i < CANALAVE_GYM_NUM_PLATFORMS; i++) {
@@ -1593,14 +1344,15 @@ void CanalaveGym_DynamicMapFeaturesInit(FieldSystem *fieldSystem)
     PlayerAvatar_GetPosPtr(fieldSystem->playerAvatar, &playerPos);
     CanalaveGym_UpdateVisibleProps(gymSystem, playerPos.y);
 
-    Camera_SetClipping(FX32_CONST(100), FX32_CONST(1700), fieldSystem->camera);
+    Camera_SetClipping(FX32_CONST(100), FX32_CONST(1900), fieldSystem->camera);
 
+    // Sunlit ivory daylight gallery haze (replaces Byron's pitch-black coal-mine fog)
     FogManager_ApplyParameters(fieldSystem->fogMan, 0xffffffff, TRUE, GX_FOGBLEND_COLOR_ALPHA, GX_FOGSLOPE_0x0200, 0x76a0);
-    FogManager_ApplyColor(fieldSystem->fogMan, 0xffffffff, COLOR_BLACK, 0);
+    FogManager_ApplyColor(fieldSystem->fogMan, 0xffffffff, RGB(29, 30, 31), 0);
 
     char fogTable[G3X_FOG_DENSITY_TABLE_SIZE];
     for (int i = 0; i < G3X_FOG_DENSITY_TABLE_SIZE; i++) {
-        fogTable[i] = i * 2;
+        fogTable[i] = i / 2;
     }
 
     FogManager_ApplyDensityTable(fieldSystem->fogMan, fogTable);
