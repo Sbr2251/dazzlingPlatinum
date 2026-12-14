@@ -503,9 +503,11 @@ def build_route_202() -> tuple[bytes, list[list[int]], list[list[int]], dict]:
     #    - Stone bank overlooking side-pool (9..12, 10): blocked (prevents ledge-into-water)
     for lx in range(9, 13):
         set_p(lx, 10, TILE_BLOCKED)
-    #    - Footbridge deck (lx=13..16, lz=10..12): walkable (0x0000)
+    #    - Footbridge deck (lx=13..16, lz=10..12) + north bridge mouth & removed-tree bank (lx=13..20, lz=9): walkable (0x0000)
     for lx, lz in UNDER_BRIDGE_TILES:
         set_p(lx, lz, TILE_WALKABLE)
+    for lx in range(13, 21):
+        set_p(lx, 9, TILE_WALKABLE)
     #    - Wayside Rest Bench (11..12, 15) & 2 Wayside Lanterns (10, 15), (17, 16): blocked
     set_p(11, 15, TILE_BLOCKED)
     set_p(12, 15, TILE_BLOCKED)

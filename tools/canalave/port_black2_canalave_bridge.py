@@ -102,15 +102,26 @@ def inject_black2_textures_into_set006(b2_texs: list[bytes]) -> dict[str, tuple[
     add_group(btx_h02, H02_TEXS)
     add_group(btx_c3, C3_TEXS)
 
-    # Also copy Verity Bluffs cliff/grass (set 083) & Black 2 Spiral Tower blue-stone masonry (set 084)
-    # under b2_* names so Canalave North Gatehouse's cliff headland & exterior Spiral Tower drum match pixel-for-pixel!
+    # Copy Verity Bluffs cliff/grass (set 083 or preserve already-packed b2_* copies) & Spiral Tower stone (set 084)
+    src06_t = {t["name"]: t for t in src06["textures"]}
+    src06_p = {p["name"]: p for p in src06["palettes"]}
     btx83 = nsbtx.parse((ROOT / "res/field/mapmodels/texture_sets/map_texture_set_083.nsbtx").read_bytes())
     btx84 = nsbtx.parse((ROOT / "res/field/mapmodels/texture_sets/map_texture_set_084.nsbtx").read_bytes())
-    add_group(btx83, [
+    t83 = {t["name"]: t for t in btx83["textures"]}
+    for orig, dst in [
         ("g5_yamagake01", "b2_yamagake01"),
         ("g5_grass01ax",  "b2_kusa01"),
         ("g5_sea_zanami", "b2_sea_zanami"),
-    ])
+    ]:
+        if orig in t83:
+            add_group(btx83, [(orig, dst)])
+        elif dst in src06_t:
+            tx = dict(src06_t[dst])
+            pname = dst + "_pl" if len(dst + "_pl") <= 16 else dst
+            pal = dict(src06_p.get(pname) or src06_p[dst])
+            textures.append(tx)
+            palettes.append(pal)
+            tex_dims[dst] = (tx["w"], tx["h"])
     add_group(btx84, [
         ("sp_wall_a",  "b2_sp_wall_a"),
         ("sp_yuka_c",  "b2_sp_yuka_c"),
@@ -760,8 +771,10 @@ def build_canalave_681_black2(b2_maps: list[bytes], tex_dims: dict[str, tuple[in
     for wz in range(691, 694):
         for wx in range(36, 61):
             perms[wz - 672][wx - 32] = 0x0000
-    for wx in (58, 59):
+    # Open full Spiral Tower south granite landing apron (x=55..60, z=690, strictly between bridge abutment posts & south of tower porch!)
+    for wx in range(55, 61):
         perms[690 - 672][wx - 32] = 0x0000
+    for wx in (58, 59):
         perms[689 - 672][wx - 32] = 0x006E  # TILE_BEHAVIOR_WARP_ENTRANCE_NORTH -> Canalave North Gatehouse!
     for wz in range(694, 704):
         for wx in range(36, 39):
@@ -847,42 +860,57 @@ def upgrade_map048_overlook(tex_dims: dict[str, tuple[int, int]]) -> bytes:
         if sm["quads"] or sm["tris"]:
             kept_meshes.append(sm)
 
-    # Add matching Black 2 Castelia Bay granite promenade overlay flush at y=0.03 across the north overlook (lx=17..29, lz=0..3.0)
+    # Add matching Black 2 Castelia Bay granite promenade overlay flush at y=0.03 (idempotent if already present!)
     w_yuka, h_yuka = tex_dims["b2_c3bay_yuka1"]
-    m["materials"].append({
-        "name": "b2_overlook_yuka",
-        "texture": "b2_c3bay_yuka1",
-        "palette": "b2_c3bay_yuka1",
-        "size": [w_yuka, h_yuka],
-        "alpha": 31,
-        "cull": "none",
-        "lights": 1,
-        "repeat_s": True,
-        "repeat_t": True,
-        "flip_s": False,
-        "flip_t": False,
-        "polygon_id": 0,
-        "translucent_depth": False,
-        "color0_transparent": True,
-        "diffuse": [31, 31, 31],
-        "ambient": [16, 16, 16],
-        "specular": [0, 0, 0],
-        "emission": [0, 0, 0],
-    })
-    kept_meshes.append({
-        "material": "b2_overlook_yuka",
-        "positions": [(17.0, 0.03, 0.0), (17.0, 0.03, 3.2), (29.2, 0.03, 3.2), (29.2, 0.03, 0.0)],
-        "uvs": [(0.0, 0.0), (0.0, 1.6), (6.0, 1.6), (6.0, 0.0)],
-        "normals": [(0.0, 1.0, 0.0)] * 4,
-        "colors": None,
-        "tris": [],
-        "quads": [(0, 1, 2, 3)],
-    })
+    if not any(mt["name"] == "b2_overlook_yuka" for mt in m["materials"]):
+        m["materials"].append({
+            "name": "b2_overlook_yuka",
+            "texture": "b2_c3bay_yuka1",
+            "palette": "b2_c3bay_yuka1",
+            "size": [w_yuka, h_yuka],
+            "alpha": 31,
+            "cull": "none",
+            "lights": 1,
+            "repeat_s": True,
+            "repeat_t": True,
+            "flip_s": False,
+            "flip_t": False,
+            "polygon_id": 0,
+            "translucent_depth": False,
+            "color0_transparent": True,
+            "diffuse": [31, 31, 31],
+            "ambient": [16, 16, 16],
+            "specular": [0, 0, 0],
+            "emission": [0, 0, 0],
+        })
+        kept_meshes.append({
+            "material": "b2_overlook_yuka",
+            "positions": [(17.0, 0.03, 0.0), (17.0, 0.03, 3.2), (29.2, 0.03, 3.2), (29.2, 0.03, 0.0)],
+            "uvs": [(0.0, 0.0), (0.0, 1.6), (6.0, 1.6), (6.0, 0.0)],
+            "normals": [(0.0, 1.0, 0.0)] * 4,
+            "colors": None,
+            "tris": [],
+            "quads": [(0, 1, 2, 3)],
+        })
     m["meshes"] = kept_meshes
     new_model = nsbmd.mesh_to_model(m, (0, 0), name="map_data_048")
     new_bmd = nsbmd.build_bmd([new_model])
+    # Unblock the open Black 2 Castelia Bay granite promenade where the old steel gatehouse box was removed
+    # (x=58..60, z=705..708, keeping (59..60, 707) blocked for the harbor bench at (59.35, 707.6) and x>=61 for railing/pines!)
+    perms048 = mapdata.read_permissions(u["permissions"])
+    for wz in range(705, 709):
+        for wx in range(58, 61):
+            if wz == 707 and wx in (59, 60):
+                continue
+            perms048[wz - 704][wx - 32] = 0x0000
+    bdhc048 = mapdata.read_bdhc(u["bdhc"])
+    for wx, wz in [(58, 705), (60, 706), (58, 708)]:
+        tx, tz = mapdata.tile_centre(wx - 32, wz - 704)
+        got = mapdata.height_at(bdhc048, tx, tz) / 65536.0
+        assert abs(got - 1.0) < 0.05, f"MAP_048 BDHC ({wx},{wz}): got {got:.3f}, expected 1.0"
+    new_perms = mapdata.write_permissions(perms048)
     print(f"Upgraded MAP_048 north Harbor Overlook: bmd={len(new_bmd)} B")
-    return mapdata.pack(u["permissions"], u["props"], new_bmd, u["bdhc"])
+    return mapdata.pack(new_perms, u["props"], new_bmd, u["bdhc"])
 
 
 def main():
