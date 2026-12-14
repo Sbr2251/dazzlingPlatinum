@@ -1210,6 +1210,7 @@ static void CanalaveGym_MovePlatform(CanalaveGymSystem *gymSystem, const u8 plat
     gymSystem->glideStep = 0;
     gymSystem->glideTotalSteps = (u16)steps;
 
+    LandDataManager_TrackTarget(&gymSystem->glideStartPos, gymSystem->fieldSystem->landDataMan);
     FieldSystem_CreateTask(gymSystem->fieldSystem, FieldTask_CanalaveGym_MovePlatformDiagonal, state);
 }
 

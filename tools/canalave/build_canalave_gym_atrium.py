@@ -726,6 +726,10 @@ def build_atrium_geometry() -> bytes:
         [(0, 0), (0, 1.2), (1.5, 1.2), (1.5, 0)],
         normal=(0, 1, 0),
     )
+    # Crisp architectural frosted-glass & navy partition along x=23 visually separating East Inner Alcove (18..22) from East Outer Balcony (24..28)
+    am.box("atr_navy", 23.25, y2_top, 6.85, 23.75, y2_top + 0.35, 13.15, u_scale=0.5, v_scale=0.5)
+    am.box("atr_glass", 23.38, y2_top + 0.35, 6.95, 23.62, y2_top + 1.85, 13.05, u_scale=0.5, v_scale=0.5, alpha=22, poly_id=3)
+    am.box("atr_cyan", 23.30, y2_top + 1.85, 6.90, 23.70, y2_top + 2.00, 13.10, u_scale=0.5, v_scale=0.5, emissive=True)
 
     # 5. Floor 3 (4F, world_y=30, mesh_y=29.0): Cheren's Summit Lecture Stage
     y3_top = 29.0
@@ -907,23 +911,36 @@ def verify_layout(coll_maps: list[list[int]]) -> None:
 
 
 def build_map_225(coll_maps: list[list[int]]) -> bytes:
-    # Preserve original static props (entrance mat + 2 Gym Statues) and 4-layer BDHC (y=0,10,20,30)
+    # Preserve original static props (entrance mat + 2 Gym Statues)
     orig = mapdata.unpack(MAP_225_PATH.read_bytes())
 
-    # Update 1F permissions to match Floor 0 collision + entrance warp (0x65 at 16,27)
-    perms = [[0x8000 for _ in range(32)] for _ in range(32)]
-    for z in range(32):
+    # Match stock Canalave Gym's exact permission contract:
+    # - Per-floor collision is enforced by CanalaveGym_DynamicMapFeaturesCheckCollision (sCanalaveGymCollisionMaps[0..3]).
+    # - Base map permissions MUST remain unblocked (0x0059 on any walkable tile across all 4 floors, 0x0000 on other z=0..27)
+    #   so Follower Pokemon, Trainer walk-ups (TerrainCollisionManager_WillMapObjectCollide), and Field_CheckMapTransition never hit invisible 0x8000 walls on 2F/3F/4F!
+    perms = [[0x0000 if z < 28 else 0x8000 for _ in range(32)] for z in range(32)]
+    for z in range(28):
         for x in range(32):
-            if coll_maps[0][z * 32 + x] == 0:
+            if any(coll_maps[fl][z * 32 + x] == 0 for fl in range(4)):
                 perms[z][x] = 0x0059
-            else:
-                perms[z][x] = 0x8000
     perms[27][16] = 0x0065  # South exit warp mat
+
+    # Expand the 4-layer BDHC (y = 0, 10, 20, 30) to full x=1..31, z=1..30 so z=2 on 4F Summit Dais is 100% covered!
+    bdhc_dict = {
+        "points": [[-983040, -983040], [983040, 917504]],
+        "normals": [[0, 4096, 0]],
+        "constants": [0, -655360, -1310720, -1966080],
+        "plates": [[0, 1, 0, 0], [0, 1, 0, 1], [0, 1, 0, 2], [0, 1, 0, 3]],
+        "strips": [[917504, 4, 0]],
+        "access": [0, 1, 2, 3],
+        "tail": b"",
+    }
+    bdhc_bytes = mapdata.write_bdhc(bdhc_dict)
 
     bmd_bytes = build_atrium_geometry()
     perm_bytes = mapdata.write_permissions(perms)
-    packed = mapdata.pack(perm_bytes, orig["props"], bmd_bytes, orig["bdhc"])
-    print(f"Built map_data_225.bin: {len(packed)} bytes (bmd={len(bmd_bytes)} B, props={len(orig['props'])} B, bdhc={len(orig['bdhc'])} B)")
+    packed = mapdata.pack(perm_bytes, orig["props"], bmd_bytes, bdhc_bytes)
+    print(f"Built map_data_225.bin: {len(packed)} bytes (bmd={len(bmd_bytes)} B, props={len(orig['props'])} B, bdhc={len(bdhc_bytes)} B)")
     return packed
 
 

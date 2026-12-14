@@ -2032,6 +2032,27 @@ void LandDataManager_TrackTarget(VecFx32 const *position, LandDataManager *landD
 {
     landDataMan->lazyLoaderTrackedTarget.prevPosition = *position;
     landDataMan->lazyLoaderTrackedTarget.position = position;
+    landDataMan->lazyLoaderTrackedTarget.moving = FALSE;
+    landDataMan->lazyLoaderTrackedTarget.higherMovementCoord = NULL;
+    landDataMan->lazyLoaderTrackedTarget.lowerMovementCoord = NULL;
+
+    if (landDataMan->mapMatrixWidth == 1 && landDataMan->mapMatrixHeight == 1
+        && landDataMan->inDistortionWorld == FALSE
+        && landDataMan->runningLazyLoaderManCount == 0) {
+        int tileX, tileZ;
+        LandData_ObjectPosToTilePos(position->x, position->z, &tileX, &tileZ);
+        u8 oldSlot = landDataMan->trackedTargetLoadedMapsQuadrant;
+        LandDataManager_UpdateTrackedTargetValues(tileX, tileZ, landDataMan->offsetTileX, landDataMan->offsetTileZ, landDataMan);
+        u8 newSlot = landDataMan->trackedTargetLoadedMapsQuadrant;
+        if (oldSlot != newSlot && oldSlot < QUADRANT_COUNT && newSlot < QUADRANT_COUNT
+            && landDataMan->loadedMaps[oldSlot] != NULL && landDataMan->loadedMaps[newSlot] != NULL
+            && landDataMan->loadedMaps[oldSlot]->mapMatrixIndex != INVALID_MAP_MATRIX_INDEX
+            && landDataMan->loadedMaps[newSlot]->mapMatrixIndex == INVALID_MAP_MATRIX_INDEX) {
+            LoadedMap *tmp = landDataMan->loadedMaps[newSlot];
+            landDataMan->loadedMaps[newSlot] = landDataMan->loadedMaps[oldSlot];
+            landDataMan->loadedMaps[oldSlot] = tmp;
+        }
+    }
 }
 
 void LandDataManager_ForgetTrackedTarget(LandDataManager *landDataMan)
