@@ -45,7 +45,7 @@ typedef struct Gen5TrainerThrowData {
     unsigned char source;
 } Gen5TrainerThrowData;
 
-#define GEN5_TRAINER_THROW_DATA_COUNT 108
+#define GEN5_TRAINER_THROW_DATA_COUNT 109
 static const Gen5TrainerThrowData sGen5TrainerThrowData[GEN5_TRAINER_THROW_DATA_COUNT] = {
     { 0, 0, 28, 16, 0 }, // 000 player_male
     { 0, 0, 26, 16, 0 }, // 001 player_female
@@ -155,6 +155,7 @@ static const Gen5TrainerThrowData sGen5TrainerThrowData[GEN5_TRAINER_THROW_DATA_
     { 0, 0, 23, 9, 0 }, // 105 eclipse_grunt_m
     { 0, 0, 15, 14, 0 }, // 106 eclipse_grunt_f
     { 0, 0, 22, 4, 0 }, // 107 eclipse_leader
+    { 20, 112, 25, 5, 1 }, // 108 leader_cheren
 };
 
 #endif // POKEPLATINUM_BATTLE_GEN5_THROW_DATA_H

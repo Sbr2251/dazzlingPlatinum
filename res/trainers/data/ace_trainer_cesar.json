@@ -1,26 +1,39 @@
 {
-    "name": "Cesar",
-    "class": "TRAINER_CLASS_ACE_TRAINER_MALE",
+    "name": "Claire",
+    "class": "TRAINER_CLASS_LASS",
     "items": [],
     "ai_flags": [
         "AI_FLAG_BASIC",
-        "AI_FLAG_EVAL_ATTACK",
-        "AI_FLAG_EXPERT"
+        "AI_FLAG_EVAL_ATTACK"
     ],
     "double_battle": false,
     "party": [
         {
-            "species": "SPECIES_SCIZOR",
+            "species": "SPECIES_ZIGZAGOON",
             "form": 0,
-            "level": 40,
+            "level": 11,
             "item": null,
             "moves": [
-                "MOVE_METAL_CLAW",
-                "MOVE_X_SCISSOR",
-                "MOVE_SLASH",
-                "MOVE_PURSUIT"
+                "MOVE_TACKLE",
+                "MOVE_GROWL",
+                "MOVE_TAIL_WHIP",
+                "MOVE_HEADBUTT"
             ],
-            "iv_scale": 60,
+            "iv_scale": 50,
+            "ball_seal": 0
+        },
+        {
+            "species": "SPECIES_WHISMUR",
+            "form": 0,
+            "level": 12,
+            "item": null,
+            "moves": [
+                "MOVE_POUND",
+                "MOVE_UPROAR",
+                "MOVE_ASTONISH",
+                "MOVE_HOWL"
+            ],
+            "iv_scale": 50,
             "ball_seal": 0
         }
     ],
@@ -28,26 +41,20 @@
         {
             "type": "TRMSG_PRE_BATTLE",
             "en_US": [
-                "An ace has the knowledge and\n",
-                "experience of battling at high levels.\r",
-                "I’ll demonstrate what that means to\n",
-                "a noob like you!\r"
+                "You found the cross-transfer cable!\n",
+                "One last seminar check before Cheren's stage!\r"
             ]
         },
         {
             "type": "TRMSG_DEFEAT",
-            "en_US": [
-                "Wow...\n",
-                "I’m in the mood to sing a lullaby...\n"
-            ]
+            "en_US": "You're definitely ready for the summit!\n"
         },
         {
             "type": "TRMSG_POST_BATTLE",
             "en_US": [
-                "Your earnest enthusiasm...\n",
-                "I guess that kinda makes you an ace.\r",
-                "Maybe you’re a Trainer who has the\n",
-                "potential to surpass aces!\n"
+                "The summit launch pod right behind me\n",
+                "glides straight up to Cheren's podium.\f",
+                "Good luck!\n"
             ]
         }
     ]

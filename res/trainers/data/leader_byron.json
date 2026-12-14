@@ -1,57 +1,75 @@
 {
-    "name": "Byron",
-    "class": "TRAINER_CLASS_LEADER_BYRON",
+    "name": "Cheren",
+    "class": "TRAINER_CLASS_LEADER_CHEREN",
     "items": [
-        "ITEM_HYPER_POTION",
-        "ITEM_FULL_RESTORE"
+        "ITEM_POTION"
     ],
     "ai_flags": [
         "AI_FLAG_BASIC",
         "AI_FLAG_EVAL_ATTACK",
-        "AI_FLAG_EXPERT"
+        "AI_FLAG_EXPERT",
+        "AI_FLAG_CHECK_HP"
     ],
     "double_battle": false,
     "party": [
         {
-            "species": "SPECIES_MAGNETON",
+            "species": "SPECIES_MILTANK",
             "form": 0,
-            "level": 37,
-            "item": "ITEM_NONE",
+            "level": 12,
+            "ability": "ABILITY_THICK_FAT",
+            "item": "ITEM_CHERI_BERRY",
             "moves": [
-                "MOVE_FLASH_CANNON",
-                "MOVE_THUNDERBOLT",
-                "MOVE_TRI_ATTACK",
-                "MOVE_METAL_SOUND"
+                "MOVE_DEFENSE_CURL",
+                "MOVE_TACKLE",
+                "MOVE_GROWL",
+                "MOVE_ROLLOUT"
             ],
-            "iv_scale": 200,
+            "iv_scale": 80,
             "ball_seal": 0
         },
         {
-            "species": "SPECIES_STEELIX",
+            "species": "SPECIES_PIDOVE",
             "form": 0,
-            "level": 38,
+            "level": 13,
+            "ability": "ABILITY_SUPER_LUCK",
             "item": "ITEM_NONE",
             "moves": [
-                "MOVE_FLASH_CANNON",
-                "MOVE_ICE_FANG",
-                "MOVE_EARTHQUAKE",
-                "MOVE_SANDSTORM"
+                "MOVE_WORK_UP",
+                "MOVE_GUST",
+                "MOVE_QUICK_ATTACK",
+                "MOVE_GROWL"
             ],
-            "iv_scale": 200,
+            "iv_scale": 120,
             "ball_seal": 0
         },
         {
-            "species": "SPECIES_BASTIODON",
+            "species": "SPECIES_BUNNELBY",
             "form": 0,
-            "level": 41,
-            "item": "ITEM_SITRUS_BERRY",
+            "level": 13,
+            "ability": "ABILITY_PICKUP",
+            "item": "ITEM_NONE",
             "moves": [
-                "MOVE_METAL_BURST",
-                "MOVE_STONE_EDGE",
-                "MOVE_IRON_DEFENSE",
-                "MOVE_TAUNT"
+                "MOVE_MUD_SHOT",
+                "MOVE_QUICK_ATTACK",
+                "MOVE_DOUBLE_SLAP",
+                "MOVE_LEER"
             ],
-            "iv_scale": 200,
+            "iv_scale": 120,
+            "ball_seal": 0
+        },
+        {
+            "species": "SPECIES_HERDIER",
+            "form": 0,
+            "level": 15,
+            "ability": "ABILITY_INTIMIDATE",
+            "item": "ITEM_ORAN_BERRY",
+            "moves": [
+                "MOVE_WORK_UP",
+                "MOVE_TAKE_DOWN",
+                "MOVE_BITE",
+                "MOVE_QUICK_ATTACK"
+            ],
+            "iv_scale": 150,
             "ball_seal": 0
         }
     ],
@@ -59,22 +77,22 @@
         {
             "type": "TRMSG_LAST_BATTLER",
             "en_US": [
-                "Oh, what’s this? My last one!\n",
-                "This is where we make our stand!\r"
+                "My final Pokemon... Herdier!\n",
+                "Let's see how you handle pure fundamentals!\r"
             ]
         },
         {
             "type": "TRMSG_LAST_BATTLER_HALF_HP",
             "en_US": [
-                "We’re not done yet!\n",
-                "There’s no giving up!\n"
+                "Good read! You're not letting up.\n",
+                "Then I won't hold back either!\n"
             ]
         },
         {
             "type": "TRMSG_DEFEAT",
             "en_US": [
-                "Hmm!\n",
-                "My sturdy Pokémon, defeated!\n"
+                "That battle really reminded me\n",
+                "how deep a true partnership can be.\n"
             ]
         }
     ]

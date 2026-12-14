@@ -1,51 +1,37 @@
 {
-    "name": "Breanna",
-    "class": "TRAINER_CLASS_ACE_TRAINER_FEMALE",
+    "name": "Elena",
+    "class": "TRAINER_CLASS_SCHOOL_KID_FEMALE",
     "items": [],
     "ai_flags": [
         "AI_FLAG_BASIC",
-        "AI_FLAG_EVAL_ATTACK",
-        "AI_FLAG_EXPERT"
+        "AI_FLAG_EVAL_ATTACK"
     ],
     "double_battle": false,
     "party": [
         {
-            "species": "SPECIES_BRONZOR",
+            "species": "SPECIES_PIDOVE",
             "form": 0,
-            "level": 35,
+            "level": 11,
             "item": null,
             "moves": [
-                "MOVE_GYRO_BALL",
-                "MOVE_EXTRASENSORY",
-                "MOVE_CONFUSE_RAY"
+                "MOVE_GUST",
+                "MOVE_GROWL",
+                "MOVE_QUICK_ATTACK"
             ],
-            "iv_scale": 60,
+            "iv_scale": 40,
             "ball_seal": 0
         },
         {
-            "species": "SPECIES_BRONZOR",
+            "species": "SPECIES_FLETCHLING",
             "form": 0,
-            "level": 36,
+            "level": 11,
             "item": null,
             "moves": [
-                "MOVE_GYRO_BALL",
-                "MOVE_EXTRASENSORY",
-                "MOVE_CONFUSE_RAY"
+                "MOVE_PECK",
+                "MOVE_GROWL",
+                "MOVE_QUICK_ATTACK"
             ],
-            "iv_scale": 60,
-            "ball_seal": 0
-        },
-        {
-            "species": "SPECIES_BRONZOR",
-            "form": 0,
-            "level": 38,
-            "item": null,
-            "moves": [
-                "MOVE_GYRO_BALL",
-                "MOVE_EXTRASENSORY",
-                "MOVE_CONFUSE_RAY"
-            ],
-            "iv_scale": 60,
+            "iv_scale": 40,
             "ball_seal": 0
         }
     ],
@@ -53,22 +39,20 @@
         {
             "type": "TRMSG_PRE_BATTLE",
             "en_US": [
-                "By focusing on only one type, you can\n",
-                "really see the strengths and\f",
-                "weaknesses of that Pokémon.\r"
+                "This is the West Theory Balcony.\n",
+                "Let's test your timing against fast flyers!\r"
             ]
         },
         {
             "type": "TRMSG_DEFEAT",
-            "en_US": "My focus was too narrow minded..."
+            "en_US": "Your spacing was spot-on!\n"
         },
         {
             "type": "TRMSG_POST_BATTLE",
             "en_US": [
-                "Start by becoming friendly with your\n",
-                "Pokémon. I mean really friendly.\r",
-                "If you do that, you’ll learn naturally\n",
-                "how you should battle with it.\n"
+                "Careful which pod you pick up here--\n",
+                "one glides across to the East Inner Alcove,\f",
+                "and the other loops back down!\n"
             ]
         }
     ]

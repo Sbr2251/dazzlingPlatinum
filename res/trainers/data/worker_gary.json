@@ -1,6 +1,6 @@
 {
-    "name": "Gary",
-    "class": "TRAINER_CLASS_WORKER",
+    "name": "Cole",
+    "class": "TRAINER_CLASS_YOUNGSTER",
     "items": [],
     "ai_flags": [
         "AI_FLAG_BASIC"
@@ -8,15 +8,30 @@
     "double_battle": false,
     "party": [
         {
-            "species": "SPECIES_MAGNEMITE",
+            "species": "SPECIES_BUNNELBY",
             "form": 0,
-            "level": 37,
+            "level": 11,
             "item": null,
             "moves": [
-                "MOVE_SPARK",
-                "MOVE_MAGNET_BOMB"
+                "MOVE_TACKLE",
+                "MOVE_LEER",
+                "MOVE_QUICK_ATTACK"
             ],
-            "iv_scale": 10,
+            "iv_scale": 40,
+            "ball_seal": 0
+        },
+        {
+            "species": "SPECIES_BIDOOF",
+            "form": 0,
+            "level": 12,
+            "item": null,
+            "moves": [
+                "MOVE_TACKLE",
+                "MOVE_GROWL",
+                "MOVE_DEFENSE_CURL",
+                "MOVE_ROLLOUT"
+            ],
+            "iv_scale": 40,
             "ball_seal": 0
         }
     ],
@@ -24,22 +39,21 @@
         {
             "type": "TRMSG_PRE_BATTLE",
             "en_US": [
-                "A Pokémon Gym isn’t only about seeing\n",
-                "how tough your Pokémon happen to be.\r",
-                "It’s so much deeper than just that.\n",
-                "It’s a test of you as a person.\r"
+                "Welcome to the East Applied Balcony!\n",
+                "Defense Curl into Rollout is no joke!\r"
             ]
         },
         {
             "type": "TRMSG_DEFEAT",
-            "en_US": "That move was devastating!\n"
+            "en_US": "Aw man, my Rollout stopped cold!\n"
         },
         {
             "type": "TRMSG_POST_BATTLE",
             "en_US": [
-                "I get to work all day with my\n",
-                "Pokémon, and even battle sometimes.\r",
-                "I get all the fun I need every day!"
+                "Wait--Cheren's Miltank runs that\n",
+                "exact combo, only way scarier.\r",
+                "If you're stuck on this outer balcony,\n",
+                "try crossing from the West balcony instead!\n"
             ]
         }
     ]

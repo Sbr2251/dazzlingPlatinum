@@ -111,5 +111,6 @@ static const u8 sTrainerClassGender[] = {
     [TRAINER_CLASS_ECLIPSE_GRUNT_M]         = GENDER_MALE,
     [TRAINER_CLASS_ECLIPSE_GRUNT_F]         = GENDER_FEMALE,
     [TRAINER_CLASS_ECLIPSE_LEADER]          = GENDER_FEMALE,
+    [TRAINER_CLASS_LEADER_CHEREN]           = GENDER_MALE,
 };
 // clang-format on

@@ -134,6 +134,7 @@ static const Gen5ThrowSchedule sGen5FrontThrowSchedules[] = {
     { 105, 1, 0, { 4 } },  // TRAINER_CLASS_ECLIPSE_GRUNT_M (platinum_still)
     { 106, 1, 0, { 4 } },  // TRAINER_CLASS_ECLIPSE_GRUNT_F (platinum_still)
     { 107, 1, 0, { 4 } },  // TRAINER_CLASS_ECLIPSE_LEADER (platinum_still)
+    { 108, 1, 0, { 20 } },  // TRAINER_CLASS_LEADER_CHEREN (bw2)
 };
 
 // Platinum's back animation (back_anim.json sequence 1) frames, re-timed to battle.gif f350-f372:
@@ -191,6 +192,7 @@ static const Gen5IntroSchedule sGen5TrainerIntroSchedules[] = {
     { 100, 5, { 20, 20, 2, 2, 40 } },  // TRAINER_CLASS_FACTORY_HEAD
     { 101, 13, { 20, 6, 4, 20, 6, 4, 28, 4, 6, 18, 4, 4, 80 } },  // TRAINER_CLASS_ARCADE_STAR
     { 102, 9, { 80, 4, 2, 80, 10, 4, 32, 10, 40 } },  // TRAINER_CLASS_CASTLE_VALET
+    { 108, 20, { 20, 4, 4, 8, 8, 4, 4, 4, 4, 4, 8, 8, 4, 4, 4, 4, 4, 4, 4, 4 } },  // TRAINER_CLASS_LEADER_CHEREN
     { -1, 0, { 0 } },
 };
 

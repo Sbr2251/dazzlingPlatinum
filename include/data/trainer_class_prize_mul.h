@@ -110,5 +110,6 @@ static u8 sTrainerClassPrizeMul[] = {
     [TRAINER_CLASS_ECLIPSE_GRUNT_M]         = 10,
     [TRAINER_CLASS_ECLIPSE_GRUNT_F]         = 10,
     [TRAINER_CLASS_ECLIPSE_LEADER]          = 20,
+    [TRAINER_CLASS_LEADER_CHEREN]           = 30,
 };
 // clang-format on

@@ -20,30 +20,16 @@
 static void SetCanalaveGymPlatformInitialState(const u8 index, const u8 startInPositionB, int *platformStates);
 
 static const u8 sCanalaveGymPlatformsStartInPositionB[CANALAVE_GYM_NUM_PLATFORMS] = {
-    FALSE,
-    FALSE,
-    FALSE,
-    FALSE,
-    FALSE,
-    FALSE,
-    TRUE,
-    TRUE,
-    TRUE,
-    FALSE,
-    TRUE,
-    TRUE,
-    FALSE,
-    FALSE,
-    FALSE,
-    FALSE,
-    TRUE,
-    FALSE,
-    TRUE,
-    TRUE,
-    FALSE,
-    TRUE,
-    FALSE,
-    TRUE
+    FALSE, // Pod 0: 1F Center -> 2F Bridge Center
+    FALSE, // Pod 1: 1F West Bay -> 2F Bridge West
+    FALSE, // Pod 2: 1F East Bay -> 2F Bridge East
+    FALSE, // Pod 3: 2F West -> 3F West Theory Balcony
+    FALSE, // Pod 4: 2F East -> 3F East Applied Balcony
+    TRUE,  // Pod 5: 3F West Decoy -> 1F West Bay (starts at 3F)
+    FALSE, // Pod 6: 3F West -> 3F East Inner Cross-Transfer
+    TRUE,  // Pod 7: 3F East Decoy -> 1F East Bay (starts at 3F)
+    FALSE, // Pod 8: 3F East Inner -> 4F Cheren Summit Dais
+    TRUE   // Pod 9: 4F Summit Express -> 1F Entrance Lobby (starts at 4F)
 };
 
 void PersistedMapFeatures_InitForPastoriaGym(FieldSystem *fieldSystem)
@@ -149,11 +135,11 @@ static void SetCanalaveGymPlatformInitialState(const u8 index, const u8 startInP
 {
     GF_ASSERT(startInPositionB <= 1);
 
-    int allUpperFlags = *platformStates & (0xFFFFFFFF << (index + 1));
-    int allLowerFlags = *platformStates & (0xFFFFFFFF >> (32 - index));
-    int indexedPlatformFlag = startInPositionB << index;
-
-    *platformStates = allUpperFlags | indexedPlatformFlag | allLowerFlags;
+    if (startInPositionB) {
+        *platformStates |= (1 << index);
+    } else {
+        *platformStates &= ~(1 << index);
+    }
 }
 
 BOOL PersistedMapFeatures_IsCurrentDynamicMap(FieldSystem *fieldSystem, int dynamicMapFeaturesID)

@@ -3,7 +3,7 @@
 
 
     ScriptEntry CanalaveGym_Init
-    ScriptEntry CanalaveGym_Byron
+    ScriptEntry CanalaveGym_Cheren
     ScriptEntry CanalaveGym_GymGuide
     ScriptEntry CanalaveGym_GymStatue
     ScriptEntryEnd
@@ -12,72 +12,67 @@ CanalaveGym_Init:
     InitPersistedMapFeaturesForCanalaveGym
     End
 
-CanalaveGym_Byron:
+CanalaveGym_Cheren:
     PlaySE SE_CONFIRM_sseq_3
     LockAll
     FacePlayer
-    GoToIfBadgeAcquired BADGE_ID_MINE, CanalaveGym_ByronAfterBadge
+    GoToIfBadgeAcquired BADGE_ID_COAL, CanalaveGym_CherenAfterBadge
     CreateJournalEvent LOCATION_EVENT_GYM_WAS_TOO_TOUGH, MAP_HEADER_CANALAVE_CITY_GYM
-    Message CanalaveGym_Text_ByronIntro
+    Message CanalaveGym_Text_CherenIntro
     CloseMessage
     StartTrainerBattle TRAINER_LEADER_BYRON
     CheckWonBattle VAR_RESULT
-    GoToIfEq VAR_RESULT, FALSE, CanalaveGym_Lostbattle
-    Message CanalaveGym_Text_BeatByron
+    GoToIfEq VAR_RESULT, FALSE, CanalaveGym_LostBattle
+    Message CanalaveGym_Text_BeatCheren
     BufferPlayerName 0
-    Message CanalaveGym_Text_ByronReceiveMineBadge
+    Message CanalaveGym_Text_CherenReceiveBasicBadge
     PlayFanfare SEQ_BADGE_sseq
     WaitFanfare
-    GiveBadge BADGE_ID_MINE
+    GiveBadge BADGE_ID_COAL
     IncrementTrainerScore2 TRAINER_SCORE_EVENT_BADGE_EARNED
-    SetTrainerFlag TRAINER_BLACK_BELT_DAVID
     SetTrainerFlag TRAINER_WORKER_JACKSON
+    SetTrainerFlag TRAINER_ACE_TRAINER_BREANNA
     SetTrainerFlag TRAINER_WORKER_GARY
     SetTrainerFlag TRAINER_ACE_TRAINER_CESAR
-    SetTrainerFlag TRAINER_ACE_TRAINER_BREANNA
-    SetTrainerFlag TRAINER_BLACK_BELT_RICKY
-    SetTrainerFlag TRAINER_WORKER_GERARDO
     CreateJournalEvent LOCATION_EVENT_BEAT_GYM_LEADER, MAP_HEADER_CANALAVE_CITY_GYM, TRAINER_LEADER_BYRON
-    ClearFlag FLAG_HIDE_CANALAVE_CITY_RIVAL_BRIDGE
-    ClearFlag FLAG_HIDE_CANALAVE_CITY_RIVAL_LIBRARY
-    ClearFlag FLAG_HIDE_CANALAVE_LIBRARY_RIVAL
-    ClearFlag FLAG_HIDE_CANALAVE_LIBRARY_COUNTERPART
-    ClearFlag FLAG_HIDE_CANALAVE_LIBRARY_ROWAN
+    SetFlag FLAG_HIDE_POKECENTER_BASEMENT_BLOCKADE
+    SetVar VAR_GTS_ACCESS_STATE, TRUE
+    SetVar VAR_ARC1_PROGRESS, 15
     SetVar VAR_CANALAVE_CITY_STATE, 2
-    SetFlag FLAG_HIDE_SANDGEM_TOWN_LAB_PROF_ROWAN
-    Message CanalaveGym_Text_ByronExplainMineBadge
-    GoTo CanalaveGym_ByronTryGiveTM91
+    SetVar VAR_CANALAVE_LIBRARY_STATE, 1
+    Message CanalaveGym_Text_CherenExplainBasicBadge
+    GoTo CanalaveGym_CherenTryGiveTM83
 
-CanalaveGym_ByronTryGiveTM91:
-    SetVar VAR_0x8004, ITEM_TM91
+CanalaveGym_CherenTryGiveTM83:
+    SetVar VAR_0x8004, ITEM_TM83
     SetVar VAR_0x8005, 1
-    GoToIfCannotFitItem VAR_0x8004, VAR_0x8005, VAR_RESULT, CanalaveGym_ByronCannotGiveTM91
+    GoToIfCannotFitItem VAR_0x8004, VAR_0x8005, VAR_RESULT, CanalaveGym_CherenCannotGiveTM83
     CallCommonScript CommonScript_AddItemQuantity
     SetFlag FLAG_RECEIVED_BYRON_TM91
     BufferItemName 0, VAR_0x8004
     BufferTMHMMoveName 1, VAR_0x8004
-    Message CanalaveGym_Text_ByronExplainTM91
+    Message CanalaveGym_Text_CherenExplainTM83
     WaitButton
     CloseMessage
     ReleaseAll
     End
 
-CanalaveGym_ByronCannotGiveTM91:
+CanalaveGym_CherenCannotGiveTM83:
     CallCommonScript CommonScript_BagIsFull
     CloseMessage
     ReleaseAll
     End
 
-CanalaveGym_ByronAfterBadge:
-    GoToIfUnset FLAG_RECEIVED_BYRON_TM91, CanalaveGym_ByronTryGiveTM91
+CanalaveGym_CherenAfterBadge:
+    GoToIfUnset FLAG_RECEIVED_BYRON_TM91, CanalaveGym_CherenTryGiveTM83
     BufferRivalName 1
-    Message CanalaveGym_Text_ByronAfterBadge
+    Message CanalaveGym_Text_CherenAfterBadge
     WaitButton
     CloseMessage
     ReleaseAll
     End
 
-CanalaveGym_Lostbattle:
+CanalaveGym_LostBattle:
     BlackOutFromBattle
     ReleaseAll
     End
@@ -86,7 +81,7 @@ CanalaveGym_GymGuide:
     PlaySE SE_CONFIRM_sseq_3
     LockAll
     FacePlayer
-    GoToIfBadgeAcquired BADGE_ID_MINE, CanalaveGym_GymGuideAfterBadge
+    GoToIfBadgeAcquired BADGE_ID_COAL, CanalaveGym_GymGuideAfterBadge
     Message CanalaveGym_Text_GymGuideBeforeBadge
     WaitButton
     CloseMessage
@@ -104,7 +99,7 @@ CanalaveGym_GymGuideAfterBadge:
 CanalaveGym_GymStatue:
     PlaySE SE_CONFIRM_sseq_3
     LockAll
-    GoToIfBadgeAcquired BADGE_ID_MINE, CanalaveGym_GymStatueAfterBadge
+    GoToIfBadgeAcquired BADGE_ID_COAL, CanalaveGym_GymStatueAfterBadge
     BufferRivalName 0
     BufferRivalName 1
     Message CanalaveGym_Text_GymStatueBeforeBadge

@@ -4563,6 +4563,7 @@ static BOOL BattleControllerPlayer_CheckBattleOver(BattleSystem *battleSys, Batt
         case TRAINER_CLASS_LEADER_FANTINA:
         case TRAINER_CLASS_LEADER_CANDICE:
         case TRAINER_CLASS_LEADER_BYRON:
+        case TRAINER_CLASS_LEADER_CHEREN:
         case TRAINER_CLASS_LEADER_VOLKNER:
             Sound_PlayBGM(VICTORY_GYM_LEADER_sseq);
             break;

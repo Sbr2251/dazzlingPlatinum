@@ -284,6 +284,7 @@ static const u16 sGen5MovesWithUserEffects[] = {
     MOVE_DISARMING_VOICE,
     MOVE_DRAINING_KISS,
     MOVE_DAZZLING_GLEAM,
+    MOVE_WORK_UP,
 };
 
 // Of those, the moves whose effects are all on the attacker (none on the field or the defender,
@@ -384,6 +385,7 @@ static const u16 sGen5MovesWithUserOnlyEffects[] = {
     MOVE_LUNAR_DANCE,
     MOVE_MAGMA_STORM,
     MOVE_SEED_FLARE,
+    MOVE_WORK_UP,
 };
 
 #endif // POKEPLATINUM_BATTLE_GEN5_MOVE_CAM_TABLE_H
