@@ -24,14 +24,33 @@ JubilifeCityCondominiums1F_Beauty:
     PlaySE SE_CONFIRM_sseq_3
     LockAll
     FacePlayer
-    GoToIfSet FLAG_RECEIVED_JUBILIFE_CITY_CONDOMINIUMS_1F_QUICK_CLAW, JubilifeCityCondominiums1F_ObtainedQuickClaw
-    BufferItemName 0, ITEM_QUICK_CLAW
-    Message JubilifeCityCondominiums1F_Text_MakePokemonHoldThis
-    SetVar VAR_0x8004, ITEM_QUICK_CLAW
-    SetVar VAR_0x8005, 1
+    GoToIfSet FLAG_SQ_JUBILIFE_BIDOOF_DONE, JubilifeCityCondominiums1F_BidoofQuestDone
+    GoToIfSet FLAG_SQ_JUBILIFE_BIDOOF_ACTIVE, JubilifeCityCondominiums1F_BidoofQuestCheck
+    SetFlag FLAG_SQ_JUBILIFE_BIDOOF_ACTIVE
+    Message JubilifeCityCondominiums1F_Text_BidoofQuestOffer
+    WaitButton
+    CloseMessage
+    ReleaseAll
+    End
+
+JubilifeCityCondominiums1F_BidoofQuestCheck:
+    GoToIfGe VAR_SQ_BIDOOF_DEFEATED, 3, JubilifeCityCondominiums1F_BidoofQuestComplete
+    BufferNumber 0, VAR_SQ_BIDOOF_DEFEATED
+    Message JubilifeCityCondominiums1F_Text_BidoofQuestProgress
+    WaitButton
+    CloseMessage
+    ReleaseAll
+    End
+
+JubilifeCityCondominiums1F_BidoofQuestComplete:
+    Message JubilifeCityCondominiums1F_Text_BidoofQuestComplete
+    SetVar VAR_0x8004, ITEM_GREAT_BALL
+    SetVar VAR_0x8005, 3
     GoToIfCannotFitItem VAR_0x8004, VAR_0x8005, VAR_RESULT, JubilifeCityCondominiums1F_BagIsFull
-    SetFlag FLAG_RECEIVED_JUBILIFE_CITY_CONDOMINIUMS_1F_QUICK_CLAW
-    CallCommonScript CommonScript_AddItemQuantityNoLineFeed
+    SetFlag FLAG_SQ_JUBILIFE_BIDOOF_DONE
+    CallCommonScript CommonScript_AddItemQuantity
+    Message JubilifeCityCondominiums1F_Text_BidoofQuestThanks
+    WaitButton
     CloseMessage
     ReleaseAll
     End
@@ -42,8 +61,8 @@ JubilifeCityCondominiums1F_BagIsFull:
     ReleaseAll
     End
 
-JubilifeCityCondominiums1F_ObtainedQuickClaw:
-    Message JubilifeCityCondominiums1F_Text_SometimesAttackFirst
+JubilifeCityCondominiums1F_BidoofQuestDone:
+    Message JubilifeCityCondominiums1F_Text_BidoofQuestThanks
     WaitButton
     CloseMessage
     ReleaseAll

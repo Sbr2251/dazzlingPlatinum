@@ -434,6 +434,75 @@
         "Rowan: We go to Ravaged Path in the\n",
         "morning. Get some rest, all of you."
       ]
+    },
+    {
+      "id": "TrainersSchool_Text_SQ_TutorialIntro",
+      "en_US": [
+        "Welcome, Trainer! Let me share a key\n",
+        "lesson about your Town Map.\r",
+        "Whenever you unlock a new city, open\n",
+        "the Town Map to spot hollowed-out\f",
+        "Side Quest markers on that city!\r",
+        "Hovering a city shows where each\n",
+        "Side Quest starts. Talk to the quest\f",
+        "giver to roll it and reveal its reward!\r"
+      ]
+    },
+    {
+      "id": "TrainersSchool_Text_SQ_TutorialTypes",
+      "en_US": [
+        "Across Sinnoh, you'll encounter five\n",
+        "kinds of Side Quests:\r",
+        "Showing a specific species, showing a\n",
+        "Pokemon that knows a certain move,\f",
+        "defeating 3 of a species in battle,\r",
+        "solving a dungeon puzzle, or helping\n",
+        "with a rescue or delivery!\r"
+      ]
+    },
+    {
+      "id": "TrainersSchool_Text_SQ_QuickClawOffer",
+      "en_US": [
+        "Let's try your very first Side Quest\n",
+        "right here: First Strike!\r",
+        "Show me any Pokemon in your party\n",
+        "that knows Quick Attack, and I'll\f",
+        "reward you with a Quick Claw!"
+      ]
+    },
+    {
+      "id": "TrainersSchool_Text_SQ_QuickClawReminder",
+      "en_US": [
+        "First Strike is active on your Town\n",
+        "Map! Show me a Pokemon in your party\f",
+        "that knows Quick Attack for a Quick Claw."
+      ]
+    },
+    {
+      "id": "TrainersSchool_Text_SQ_QuickClawSuccess",
+      "en_US": [
+        "Splendid! Your {STRVAR_1 1, 0, 0} knows\n",
+        "Quick Attack! That's the spirit!\r",
+        "You've completed your first Side Quest.\n",
+        "Please take this Quick Claw!\r"
+      ]
+    },
+    {
+      "id": "TrainersSchool_Text_SQ_QuickClawAfter",
+      "en_US": [
+        "A Pokemon holding the Quick Claw can\n",
+        "sometimes strike first in battle.\r",
+        "Open your Town Map to find more\n",
+        "Side Quests around Jubilife City!"
+      ]
+    },
+    {
+      "id": "TrainersSchool_Text_SQ_QuickClawDone",
+      "en_US": [
+        "Whenever you visit a new city, check\n",
+        "your Town Map for hollowed-out\f",
+        "Side Quest markers and rewards!"
+      ]
     }
   ]
 }

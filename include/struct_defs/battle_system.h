@@ -87,6 +87,7 @@ struct BattleSystem {
     PokemonSpriteData pokemonSpriteDataArray[4];
     BattleRecords unusedBattleRecords;
     GameRecords *records;
+    SaveData *saveData;
     u8 *bgTileSnapshot;
     u16 *bgPaletteSnapshot;
     u8 serverMessage[4096];

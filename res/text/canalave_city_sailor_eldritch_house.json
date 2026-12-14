@@ -105,6 +105,43 @@
         "Thank you! We can’t thank you\n",
         "enough, but thank you!"
       ]
+    },
+    {
+      "id": "CanalaveCitySailorEldritchHouse_Text_WingullQuestOffer",
+      "en_US": [
+        "Oh, Trainer! A cheeky flock of Wingull\n",
+        "has been raiding my husband's boat\f",
+        "down at Canalave Harbor!\r",
+        "Could you help with a Side Quest?\n",
+        "Defeat 3 Wingull in battle, then come\f",
+        "back and I'll give you a Shell Bell!"
+      ]
+    },
+    {
+      "id": "CanalaveCitySailorEldritchHouse_Text_WingullQuestProgress",
+      "en_US": [
+        "You've defeated {STRVAR_1 51, 0, 0} of 3 Wingull\n",
+        "so far!\r",
+        "Come back once you've defeated 3\n",
+        "Wingull and that Shell Bell is yours."
+      ]
+    },
+    {
+      "id": "CanalaveCitySailorEldritchHouse_Text_WingullQuestComplete",
+      "en_US": [
+        "Bless you! The harbor pier is peaceful\n",
+        "again now that those Wingull scattered!\r",
+        "Please take this Shell Bell we found\n",
+        "washed up on the shore!\r"
+      ]
+    },
+    {
+      "id": "CanalaveCitySailorEldritchHouse_Text_WingullQuestAfter",
+      "en_US": [
+        "A Pokemon holding the Shell Bell heals\n",
+        "a little HP every time it deals damage.\r",
+        "Fair winds on your voyage, Trainer!"
+      ]
     }
   ]
 }

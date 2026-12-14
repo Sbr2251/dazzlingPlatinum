@@ -171,6 +171,7 @@ pokeplatinum_c = files(
     'start_menu.c',
     'route_dex.c',
     'route_dex_card.c',
+    'side_quests.c',
     'unk_0203C954.c',
     'field_system.c',
     'dw_puzzle_state.c',

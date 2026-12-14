@@ -46,7 +46,51 @@ CanalaveCitySailorEldritchHouse_PokefanF:
     GoToIfEq VAR_0x8008, 1, CanalaveCitySailorEldritchHouse_WeFeelFrustrated
     GoToIfEq VAR_0x8008, 2, CanalaveCitySailorEldritchHouse_WeFeelFrustrated
     GoToIfEq VAR_0x8008, 3, CanalaveCitySailorEldritchHouse_CantThankYouEnough
-    NPCMessage CanalaveCitySailorEldritchHouse_Text_TooMuchEnergy
+    PlaySE SE_CONFIRM_sseq_3
+    LockAll
+    FacePlayer
+    GoToIfSet FLAG_SQ_CANALAVE_WINGULL_DONE, CanalaveCitySailorEldritchHouse_WingullQuestDone
+    GoToIfSet FLAG_SQ_CANALAVE_WINGULL_ACTIVE, CanalaveCitySailorEldritchHouse_WingullQuestCheck
+    SetFlag FLAG_SQ_CANALAVE_WINGULL_ACTIVE
+    Message CanalaveCitySailorEldritchHouse_Text_WingullQuestOffer
+    WaitButton
+    CloseMessage
+    ReleaseAll
+    End
+
+CanalaveCitySailorEldritchHouse_WingullQuestCheck:
+    GoToIfGe VAR_SQ_WINGULL_DEFEATED, 3, CanalaveCitySailorEldritchHouse_WingullQuestComplete
+    BufferNumber 0, VAR_SQ_WINGULL_DEFEATED
+    Message CanalaveCitySailorEldritchHouse_Text_WingullQuestProgress
+    WaitButton
+    CloseMessage
+    ReleaseAll
+    End
+
+CanalaveCitySailorEldritchHouse_WingullQuestComplete:
+    Message CanalaveCitySailorEldritchHouse_Text_WingullQuestComplete
+    SetVar VAR_0x8004, ITEM_SHELL_BELL
+    SetVar VAR_0x8005, 1
+    GoToIfCannotFitItem VAR_0x8004, VAR_0x8005, VAR_RESULT, CanalaveCitySailorEldritchHouse_BagIsFull
+    SetFlag FLAG_SQ_CANALAVE_WINGULL_DONE
+    CallCommonScript CommonScript_AddItemQuantity
+    Message CanalaveCitySailorEldritchHouse_Text_WingullQuestAfter
+    WaitButton
+    CloseMessage
+    ReleaseAll
+    End
+
+CanalaveCitySailorEldritchHouse_BagIsFull:
+    CallCommonScript CommonScript_BagIsFull
+    CloseMessage
+    ReleaseAll
+    End
+
+CanalaveCitySailorEldritchHouse_WingullQuestDone:
+    Message CanalaveCitySailorEldritchHouse_Text_TooMuchEnergy
+    WaitButton
+    CloseMessage
+    ReleaseAll
     End
 
 CanalaveCitySailorEldritchHouse_WeFeelFrustrated:

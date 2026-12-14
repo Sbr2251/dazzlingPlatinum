@@ -25,6 +25,9 @@ PoketchCo1F_PoketchCoPresident:
     PlaySE SE_CONFIRM_sseq_3
     LockAll
     FacePlayer
+    GoToIfSet FLAG_RECEIVED_POKETCH, PoketchCo1F_PresidentNormal
+    GoToIfSet FLAG_UNK_0x091C, PoketchCo1F_AwardPoketchFromCase
+PoketchCo1F_PresidentNormal:
     Message PoketchCo1F_Text_PresidentOfPoketchCompany
     CountBadgesAcquired VAR_0x8000
     GoToIfEq VAR_0x8000, 0, PoketchCo1F_NewAppWhenYouGetAGymBadge
@@ -143,11 +146,94 @@ PoketchCo1F_ShouldISolicitNewPoketchIdeas:
     End
 
 PoketchCo1F_ScientistM:
-    NPCMessage PoketchCo1F_Text_IWillKeepDeveloping
+    PlaySE SE_CONFIRM_sseq_3
+    LockAll
+    FacePlayer
+    GoToIfSet FLAG_SQ_JUBILIFE_SHINX_DONE, PoketchCo1F_ShinxQuestDone
+    GoToIfUnset FLAG_SQ_JUBILIFE_SHINX_ACTIVE, PoketchCo1F_ShinxQuestOffer
+    CheckPartyHasSpecies VAR_RESULT, SPECIES_SHINX
+    GoToIfEq VAR_RESULT, TRUE, PoketchCo1F_ShinxQuestComplete
+    Message PoketchCo1F_Text_ShinxQuestReminder
+    WaitButton
+    CloseMessage
+    ReleaseAll
+    End
+
+PoketchCo1F_ShinxQuestOffer:
+    SetFlag FLAG_SQ_JUBILIFE_SHINX_ACTIVE
+    Message PoketchCo1F_Text_ShinxQuestOffer
+    WaitButton
+    CheckPartyHasSpecies VAR_RESULT, SPECIES_SHINX
+    GoToIfEq VAR_RESULT, TRUE, PoketchCo1F_ShinxQuestComplete
+    CloseMessage
+    ReleaseAll
+    End
+
+PoketchCo1F_ShinxQuestComplete:
+    Message PoketchCo1F_Text_ShinxQuestComplete
+    SetVar VAR_0x8004, ITEM_SILK_SCARF
+    SetVar VAR_0x8005, 1
+    GoToIfCannotFitItem VAR_0x8004, VAR_0x8005, VAR_RESULT, PoketchCo1F_BagIsFull
+    SetFlag FLAG_SQ_JUBILIFE_SHINX_DONE
+    CallCommonScript CommonScript_AddItemQuantity
+    Message PoketchCo1F_Text_ShinxQuestAfter
+    WaitButton
+    CloseMessage
+    ReleaseAll
+    End
+
+PoketchCo1F_ShinxQuestDone:
+    Message PoketchCo1F_Text_IWillKeepDeveloping
+    WaitButton
+    CloseMessage
+    ReleaseAll
+    End
+
+PoketchCo1F_BagIsFull:
+    CallCommonScript CommonScript_BagIsFull
+    CloseMessage
+    ReleaseAll
     End
 
 PoketchCo1F_Receptionist:
-    NPCMessage PoketchCo1F_Text_WelcomeToThePoketchCompany
+    PlaySE SE_CONFIRM_sseq_3
+    LockAll
+    FacePlayer
+    GoToIfSet FLAG_RECEIVED_POKETCH, PoketchCo1F_ReceptionistNormal
+    GoToIfSet FLAG_UNK_0x091C, PoketchCo1F_AwardPoketchFromCase
+PoketchCo1F_ReceptionistNormal:
+    Message PoketchCo1F_Text_WelcomeToThePoketchCompany
+    WaitButton
+    CloseMessage
+    ReleaseAll
+    End
+
+PoketchCo1F_AwardPoketchFromCase:
+    Message PoketchCo1F_Text_RecoveredCaseIndoor
+    RemoveItem ITEM_COUPON_1, 1, VAR_RESULT
+    RemoveItem ITEM_COUPON_2, 1, VAR_RESULT
+    RemoveItem ITEM_COUPON_3, 1, VAR_RESULT
+    EnablePoketch
+    SetVar VAR_JUBILIFE_CITY_STATE, 2
+    RegisterPoketchApp POKETCH_APPID_DIGITALWATCH
+    RegisterPoketchApp POKETCH_APPID_CALCULATOR
+    RegisterPoketchApp POKETCH_APPID_PEDOMETER
+    RegisterPoketchApp POKETCH_APPID_PARTYSTATUS
+    BufferPlayerName 0
+    Message PoketchCo1F_Text_PlayerReceivedPoketch
+    PlayFanfare SEQ_FANFA4_sseq
+    WaitFanfare
+    Message PoketchCo1F_Text_GiveBonusCoinToss
+    SetVar VAR_0x8004, POKETCH_APPID_COINTOSS
+    CallCommonScript CommonScript_ObtainPoketchApp
+    SetFlag FLAG_RECEIVED_POKETCH
+    SetFlag FLAG_HIDE_JUBILIFE_CITY_POKETCH_CO_PRESIDENT
+    SetFlag FLAG_HIDE_JUBILIFE_CITY_LOOKER
+    ClearFlag FLAG_HIDE_POKETCH_CO_1F_POKETCH_CO_PRESIDENT
+    Message PoketchCo1F_Text_PoketchIndoorThanks
+    WaitButton
+    CloseMessage
+    ReleaseAll
     End
 
 PoketchCo1F_Lass:

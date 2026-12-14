@@ -20,7 +20,33 @@ JubilifeTV1F_Dummy1:
     End
 
 JubilifeTV1F_GymGuide:
-    NPCMessage JubilifeTV1F_Text_TryDressingUpPokemon
+    PlaySE SE_CONFIRM_sseq_3
+    LockAll
+    FacePlayer
+    GoToIfSet FLAG_RECEIVED_FASHION_CASE, JubilifeTV1F_GymGuideAfter
+    Message JubilifeTV1F_Text_ProducerGiveFashionCase
+    SetVar VAR_0x8004, ITEM_FASHION_CASE
+    SetVar VAR_0x8005, 1
+    GoToIfCannotFitItem VAR_0x8004, VAR_0x8005, VAR_RESULT, JubilifeTV1F_FashionCaseBagFull
+    SetFlag FLAG_RECEIVED_FASHION_CASE
+    CallCommonScript CommonScript_AddItemQuantity
+    Message JubilifeTV1F_Text_TryDressingUpPokemon
+    WaitButton
+    CloseMessage
+    ReleaseAll
+    End
+
+JubilifeTV1F_FashionCaseBagFull:
+    CallCommonScript CommonScript_BagIsFull
+    CloseMessage
+    ReleaseAll
+    End
+
+JubilifeTV1F_GymGuideAfter:
+    Message JubilifeTV1F_Text_TryDressingUpPokemon
+    WaitButton
+    CloseMessage
+    ReleaseAll
     End
 
 JubilifeTV1F_Dummy3:

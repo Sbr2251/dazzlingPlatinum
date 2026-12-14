@@ -1,6 +1,7 @@
 #include "applications/town_map/route_card.h"
 
 #include <nitro.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -31,6 +32,7 @@
 #include "render_window.h"
 #include "route_dex.h"
 #include "route_dex_card.h"
+#include "side_quests.h"
 #include "sound_playback.h"
 #include "string_gf.h"
 #include "system.h"
@@ -107,6 +109,7 @@ enum RouteArrow {
 #define WIDE_ICON_BYTES   (WIDE_ICON_SIZE * WIDE_ICON_SIZE / 2)
 #define WIDE_PIP_SLOT     256
 #define WIDE_PIP_BYTES    (2 * WIDE_PIP_SLOT)
+#define WIDE_QUEST_MARKER_BYTES (2 * WIDE_PIP_SLOT)
 
 typedef struct WideCardIcon {
     s16 x;
@@ -151,6 +154,7 @@ struct TownMapRouteCards {
     NNSG2dPaletteData widePlttData;
     u16 widePltt[4 * 16];
     u16 widePipCharName;
+    u16 wideQuestMarkerCharName;
     int numWideIcons;
     WideCardIcon wideIcons[ROUTE_DEX_MAX_SPECIES];
     int numWidePips;
@@ -602,7 +606,7 @@ static void WideDrawIconGlyph(WideCanvas *c, const u8 *chars, int tileX, int til
     }
 }
 
-static void WideDrawText(WideCanvas *c, BgConfig *bgConfig, const String *str, int x, int y, int maxW, int maxH)
+static void WideDrawTextColor(WideCanvas *c, BgConfig *bgConfig, const String *str, int x, int y, int maxW, int maxH, u8 fg, u8 shadow)
 {
     Window win;
     int wTiles = (maxW + 7) / 8;
@@ -618,7 +622,7 @@ static void WideDrawText(WideCanvas *c, BgConfig *bgConfig, const String *str, i
         return;
     }
 
-    Text_AddPrinterWithParamsColorAndSpacing(&win, FONT_SYSTEM, str, 0, 0, TEXT_SPEED_NO_TRANSFER, TEXT_COLOR(WRDC_COL_NAVY, WRDC_COL_GREY, WRDC_COL_NONE), 0, 0, NULL);
+    Text_AddPrinterWithParamsColorAndSpacing(&win, FONT_SYSTEM, str, 0, 0, TEXT_SPEED_NO_TRANSFER, TEXT_COLOR(fg, shadow, WRDC_COL_NONE), 0, 0, NULL);
 
     const u8 *pixels = win.pixels;
     int drawW = maxW < wTiles * 8 ? maxW : wTiles * 8;
@@ -636,6 +640,247 @@ static void WideDrawText(WideCanvas *c, BgConfig *bgConfig, const String *str, i
     }
 
     Window_Remove(&win);
+}
+
+static void WideDrawText(WideCanvas *c, BgConfig *bgConfig, const String *str, int x, int y, int maxW, int maxH)
+{
+    WideDrawTextColor(c, bgConfig, str, x, y, maxW, maxH, WRDC_COL_NAVY, WRDC_COL_GREY);
+}
+
+static void WideAsciiToString(String *dst, const char *ascii)
+{
+    String_Clear(dst);
+    if (ascii == NULL) {
+        return;
+    }
+
+    for (const char *p = ascii; *p != '\0'; p++) {
+        unsigned char ch = (unsigned char)*p;
+        charcode_t code = CHAR_SPACE;
+
+        if (ch >= 'A' && ch <= 'Z') {
+            code = (charcode_t)(CHAR_A + (ch - 'A'));
+        } else if (ch >= 'a' && ch <= 'z') {
+            code = (charcode_t)(CHAR_a + (ch - 'a'));
+        } else if (ch >= '0' && ch <= '9') {
+            code = (charcode_t)(CHAR_0 + (ch - '0'));
+        } else {
+            switch (ch) {
+            case ' ': code = CHAR_SPACE; break;
+            case '?': code = CHAR_QUESTION; break;
+            case '!': code = CHAR_EXCLAMATION; break;
+            case ':': code = CHAR_COLON; break;
+            case ';': code = CHAR_SEMICOLON; break;
+            case '/': code = CHAR_SLASH; break;
+            case '.': code = CHAR_PERIOD; break;
+            case ',': code = CHAR_COMMA; break;
+            case '\'': code = CHAR_SINGLE_QUOTE_CLOSE; break;
+            case '-': code = CHAR_MINUS; break;
+            case '+': code = CHAR_PLUS; break;
+            case '*': code = CHAR_ASTERISK; break;
+            case '(': code = CHAR_PAREN_OPEN; break;
+            case ')': code = CHAR_PAREN_CLOSE; break;
+            case '[': code = CHAR_DOUBLE_PAREN_OPEN; break;
+            case ']': code = CHAR_DOUBLE_PAREN_CLOSE; break;
+            case '|': code = CHAR_DOT; break;
+            case '&': code = CHAR_AMPERSAND; break;
+            case '#': code = CHAR_HASH; break;
+            case '=': code = CHAR_EQUALS; break;
+            case '%': code = CHAR_PERCENT; break;
+            default: code = CHAR_SPACE; break;
+            }
+        }
+
+        String_AppendChar(dst, code);
+    }
+}
+
+static void WideBuildQuestMarkers(u8 out[2][64])
+{
+    static const char *const sMarkerArt[2][8] = {
+        // 0: Hollow square marker (unlocked city with unenrolled side quests)
+        {
+            "nnnnnnnn",
+            "nwwwwwwn",
+            "nw....wn",
+            "nw....wn",
+            "nw....wn",
+            "nw....wn",
+            "nwwwwwwn",
+            "nnnnnnnn",
+        },
+        // 1: Filled gold marker (unlocked city with active enrolled side quests)
+        {
+            ".nnnnnn.",
+            "ngyyyygn",
+            "ngyggggn",
+            "nggggggn",
+            "nggggggn",
+            "ngggddgn",
+            "ngddddgn",
+            ".nnnnnn.",
+        },
+    };
+
+    for (int m = 0; m < 2; m++) {
+        for (int y = 0; y < 8; y++) {
+            for (int x = 0; x < 8; x++) {
+                char ch = sMarkerArt[m][y][x];
+                u8 col = WRDC_COL_NONE;
+                if (ch == 'n') {
+                    col = WRDC_COL_NAVY;
+                } else if (ch == 'w') {
+                    col = WRDC_COL_WHITE;
+                } else if (ch == 'g') {
+                    col = WRDC_COL_GOLD;
+                } else if (ch == 'y') {
+                    col = WRDC_COL_YELLOW;
+                } else if (ch == 'd') {
+                    col = WRDC_COL_GOLD_DARK;
+                }
+                out[m][y * 8 + x] = col;
+            }
+        }
+    }
+}
+
+static void WideDrawHollowQuestBox(WideCanvas *c, int x, int y, int w, int h)
+{
+    for (int j = 1; j < h - 1; j++) {
+        for (int i = 1; i < w - 1; i++) {
+            WidePlot(c, x + i, y + j, WRDC_COL_MINT);
+        }
+    }
+    for (int i = 0; i < w; i++) {
+        BOOL draw = (i < 2 || i >= w - 2 || ((i / 3) & 1) == 0);
+        if (draw) {
+            WidePlot(c, x + i, y, WRDC_COL_SLATE);
+            WidePlot(c, x + i, y + h - 1, WRDC_COL_SLATE);
+        }
+    }
+    for (int j = 0; j < h; j++) {
+        BOOL draw = (j < 2 || j >= h - 2 || ((j / 3) & 1) == 0);
+        if (draw) {
+            WidePlot(c, x, y + j, WRDC_COL_SLATE);
+            WidePlot(c, x + w - 1, y + j, WRDC_COL_SLATE);
+        }
+    }
+}
+
+static void WideDrawActiveQuestBox(WideCanvas *c, int x, int y, int w, int h)
+{
+    u8 ring = WRDC_COL_NAVY;
+    WideRoundedRect(c, x, y, w, h, 2, &ring, 1, WRDC_COL_WHITE);
+    for (int j = 2; j < h - 2; j++) {
+        WidePlot(c, x + 1, y + j, WRDC_COL_GOLD);
+        WidePlot(c, x + 2, y + j, WRDC_COL_GOLD);
+    }
+}
+
+static void WideDrawDoneQuestBox(WideCanvas *c, int x, int y, int w, int h)
+{
+    u8 ring = WRDC_COL_TEAL_DARK;
+    WideRoundedRect(c, x, y, w, h, 2, &ring, 1, WRDC_COL_MINT);
+    for (int j = 3; j < h - 3; j++) {
+        WidePlot(c, x + 2, y + j, WRDC_COL_GOLD);
+        WidePlot(c, x + 3, y + j, WRDC_COL_GOLD);
+    }
+}
+
+static void WideDrawSideQuests(WideCanvas *canvas, TownMapAppData *appData, const SideQuestStatus *quests, int numQuests, int x, int y, int w, int maxH)
+{
+    if (numQuests <= 0 || maxH < 18) {
+        return;
+    }
+
+    int fullHeight = 0;
+    for (int i = 0; i < numQuests; i++) {
+        if (quests[i].state == SIDE_QUEST_STATE_HOLLOW) {
+            fullHeight += 27;
+        } else if (quests[i].state == SIDE_QUEST_STATE_ACTIVE) {
+            fullHeight += 38;
+        } else {
+            fullHeight += 17;
+        }
+        if (i + 1 < numQuests) {
+            fullHeight += 2;
+        }
+    }
+
+    BOOL compact = (fullHeight > maxH);
+    String *str = String_Init(96, appData->heapID);
+    char buf[96];
+    int curY = y;
+    int endY = y + maxH;
+
+    for (int i = 0; i < numQuests; i++) {
+        const SideQuestStatus *q = &quests[i];
+        const SideQuestDef *def = q->def;
+        int cardH;
+
+        if (q->state == SIDE_QUEST_STATE_HOLLOW) {
+            cardH = compact ? 18 : 27;
+            if (curY + cardH > endY) {
+                break;
+            }
+            WideDrawHollowQuestBox(canvas, x, curY, w, cardH);
+            if (compact) {
+                snprintf(buf, sizeof(buf), "[?] %s", def->startLocation);
+                WideAsciiToString(str, buf);
+                WideDrawTextColor(canvas, appData->bgConfig, str, x + 4, curY + 2, w - 7, 14, WRDC_COL_SLATE, WRDC_COL_WHITE);
+            } else {
+                WideAsciiToString(str, "[?] Side Quest");
+                WideDrawTextColor(canvas, appData->bgConfig, str, x + 4, curY + 2, w - 7, 14, WRDC_COL_SLATE, WRDC_COL_WHITE);
+                snprintf(buf, sizeof(buf), "Start: %s", def->startLocation);
+                WideAsciiToString(str, buf);
+                WideDrawTextColor(canvas, appData->bgConfig, str, x + 4, curY + 13, w - 7, 14, WRDC_COL_NAVY, WRDC_COL_GREY);
+            }
+        } else if (q->state == SIDE_QUEST_STATE_ACTIVE) {
+            cardH = compact ? 25 : 38;
+            if (curY + cardH > endY) {
+                break;
+            }
+            WideDrawActiveQuestBox(canvas, x, curY, w, cardH);
+            if (compact) {
+                snprintf(buf, sizeof(buf), "%s | %s", def->title, def->rewardName);
+                WideAsciiToString(str, buf);
+                WideDrawTextColor(canvas, appData->bgConfig, str, x + 5, curY + 2, w - 7, 14, WRDC_COL_NAVY, WRDC_COL_GREY);
+                if (q->target > 0) {
+                    snprintf(buf, sizeof(buf), "%s (%u/%u)", def->objective, (unsigned)q->progress, (unsigned)q->target);
+                } else {
+                    snprintf(buf, sizeof(buf), "%s", def->objective);
+                }
+                WideAsciiToString(str, buf);
+                WideDrawTextColor(canvas, appData->bgConfig, str, x + 5, curY + 12, w - 7, 14, WRDC_COL_SLATE, WRDC_COL_GREY);
+            } else {
+                WideAsciiToString(str, def->title);
+                WideDrawTextColor(canvas, appData->bgConfig, str, x + 5, curY + 2, w - 7, 14, WRDC_COL_NAVY, WRDC_COL_GREY);
+                if (q->target > 0) {
+                    snprintf(buf, sizeof(buf), "%s (%u/%u)", def->objective, (unsigned)q->progress, (unsigned)q->target);
+                } else {
+                    snprintf(buf, sizeof(buf), "%s", def->objective);
+                }
+                WideAsciiToString(str, buf);
+                WideDrawTextColor(canvas, appData->bgConfig, str, x + 5, curY + 13, w - 7, 14, WRDC_COL_SLATE, WRDC_COL_GREY);
+                snprintf(buf, sizeof(buf), "Reward: %s", def->rewardName);
+                WideAsciiToString(str, buf);
+                WideDrawTextColor(canvas, appData->bgConfig, str, x + 5, curY + 24, w - 7, 14, WRDC_COL_GOLD_DARK, WRDC_COL_GREY);
+            }
+        } else {
+            cardH = compact ? 15 : 17;
+            if (curY + cardH > endY) {
+                break;
+            }
+            WideDrawDoneQuestBox(canvas, x, curY, w, cardH);
+            snprintf(buf, sizeof(buf), "[OK] %s | %s", def->title, def->rewardName);
+            WideAsciiToString(str, buf);
+            WideDrawTextColor(canvas, appData->bgConfig, str, x + 6, curY + (compact ? 1 : 2), w - 8, 14, WRDC_COL_TEAL_DARK, WRDC_COL_WHITE);
+        }
+
+        curY += cardH + (compact ? 1 : 2);
+    }
+
+    String_Free(str);
 }
 
 static void WidePack4bppTile(const u8 *src, int stride, u8 *dst)
@@ -900,6 +1145,9 @@ static void WideDrawRightPanel(TownMapAppData *appData, TownMapRouteCards *rc, i
     memset(canvas.px, 0, canvas.w * canvas.h);
 
     int cardBottom = 0;
+    int hoveredHeader = appData->graphicsMan->hoveredLocationMapHeader;
+    SideQuestStatus quests[8];
+    int numQuests = SideQuests_GetForMap(appData->context->saveData, hoveredHeader, quests, NELEMS(quests));
 
     if (card != NULL) {
         int n = card->numTiles > 0 ? card->numTiles : 1;
@@ -909,7 +1157,7 @@ static void WideDrawRightPanel(TownMapAppData *appData, TownMapRouteCards *rc, i
         int rows = (n + WIDE_CARD_COLS - 1) / WIDE_CARD_COLS;
         int tilesH = rows * WIDE_RDC_TILE + (rows - 1) * WIDE_RDC_GAP;
         int panelH = 2 * WIDE_RDC_INSET + WIDE_RDC_HEADER_H + tilesH;
-        int cardY = (rows >= 5) ? 4 : 8;
+        int cardY = (rows >= 5 || numQuests > 0) ? 2 : 8;
         BOOL badge = card->visited && card->numTiles > 0 && card->numFilled >= card->numTiles;
 
         WideDrawFrame(&canvas, 0, cardY, WIDE_CARD_W, panelH);
@@ -936,7 +1184,7 @@ static void WideDrawRightPanel(TownMapAppData *appData, TownMapRouteCards *rc, i
 
         NARC *narc = NARC_ctor(NARC_INDEX_POKETOOL__ICONGRA__PL_POKE_ICON, appData->heapID);
         u32 unit = TILE_SIZE_4BPP * CharTransfer_GetBlockSize(GX_GetOBJVRamModeChar());
-        u32 vramCursor = rc->objVram.offset + WIDE_PIP_BYTES;
+        u32 vramCursor = rc->objVram.offset + WIDE_PIP_BYTES + WIDE_QUEST_MARKER_BYTES;
         u32 vramEnd = rc->objVram.offset + rc->objVram.size;
 
         for (int i = 0; i < n; i++) {
@@ -989,9 +1237,15 @@ static void WideDrawRightPanel(TownMapAppData *appData, TownMapRouteCards *rc, i
         }
         NARC_dtor(narc);
 
-        // If there's room below the Route Dex Card and the location has a description, show it.
+        // If this location has side quests and there is room below the Route Dex Card, show them.
+        // Otherwise show the location description if present.
         TownMapBlock *blk = appData->graphicsMan->hoveredBlock;
-        if (blk != NULL && cardBottom + 48 <= 188 &&
+        if (numQuests > 0 && cardBottom + 30 <= 190) {
+            int qPanelY = cardBottom + 2;
+            int qPanelH = 190 - qPanelY;
+            WideDrawFrame(&canvas, 0, qPanelY, WIDE_CARD_W, qPanelH);
+            WideDrawSideQuests(&canvas, appData, quests, numQuests, 4, qPanelY + 4, WIDE_CARD_W - 8, qPanelH - 8);
+        } else if (blk != NULL && cardBottom + 48 <= 188 &&
             (blk->areaDescString != 0xFFFF || blk->landmarkDescString != 0xFFFF)) {
             int descY = cardBottom + 4;
             int descH = 188 - descY;
@@ -999,14 +1253,46 @@ static void WideDrawRightPanel(TownMapAppData *appData, TownMapRouteCards *rc, i
             WideDrawDescription(&canvas, appData, WIDE_RDC_INSET, descY + WIDE_RDC_FRAME + 2, WIDE_CARD_W - 2 * WIDE_RDC_INSET, descH - 2 * WIDE_RDC_INSET);
         }
     } else if (appData->graphicsMan->hoveredBlock != NULL) {
-        int panelY = 8;
-        int panelH = 176;
-        WideDrawFrame(&canvas, 0, panelY, WIDE_CARD_W, panelH);
-        WideDrawText(&canvas, appData->bgConfig, appData->hoveredMapName, WIDE_RDC_INSET, panelY + WIDE_RDC_FRAME + 2, WIDE_CARD_W - 2 * WIDE_RDC_INSET, 16);
-        for (int i = WIDE_RDC_INSET; i < WIDE_CARD_W - WIDE_RDC_INSET; i++) {
-            WidePlot(&canvas, i, panelY + WIDE_RDC_FRAME + 19, WRDC_COL_TEAL_DARK);
+        if (numQuests > 0) {
+            int panelY = 2;
+            int panelH = 188;
+            int doneCount = 0;
+            for (int i = 0; i < numQuests; i++) {
+                if (quests[i].state == SIDE_QUEST_STATE_DONE) {
+                    doneCount++;
+                }
+            }
+
+            WideDrawFrame(&canvas, 0, panelY, WIDE_CARD_W, panelH);
+
+            char countBuf[16];
+            snprintf(countBuf, sizeof(countBuf), "%d/%d", doneCount, numQuests);
+            String *countStr = String_Init(16, appData->heapID);
+            WideAsciiToString(countStr, countBuf);
+            int countW = Font_CalcStringWidth(FONT_SYSTEM, countStr, 0);
+            int countX = WIDE_CARD_W - WIDE_RDC_INSET - countW;
+            int titleMaxW = countX - 4 - WIDE_RDC_INSET;
+
+            if (titleMaxW > 8) {
+                WideDrawText(&canvas, appData->bgConfig, appData->hoveredMapName, WIDE_RDC_INSET, panelY + WIDE_RDC_FRAME + 1, titleMaxW, 16);
+            }
+            WideDrawTextColor(&canvas, appData->bgConfig, countStr, countX, panelY + WIDE_RDC_FRAME + 1, countW + 2, 16, WRDC_COL_GOLD_DARK, WRDC_COL_GREY);
+            String_Free(countStr);
+
+            for (int i = WIDE_RDC_INSET; i < WIDE_CARD_W - WIDE_RDC_INSET; i++) {
+                WidePlot(&canvas, i, panelY + WIDE_RDC_FRAME + 16, WRDC_COL_TEAL_DARK);
+            }
+            WideDrawSideQuests(&canvas, appData, quests, numQuests, 4, panelY + WIDE_RDC_FRAME + 19, WIDE_CARD_W - 8, panelH - WIDE_RDC_FRAME - 23);
+        } else {
+            int panelY = 8;
+            int panelH = 176;
+            WideDrawFrame(&canvas, 0, panelY, WIDE_CARD_W, panelH);
+            WideDrawText(&canvas, appData->bgConfig, appData->hoveredMapName, WIDE_RDC_INSET, panelY + WIDE_RDC_FRAME + 2, WIDE_CARD_W - 2 * WIDE_RDC_INSET, 16);
+            for (int i = WIDE_RDC_INSET; i < WIDE_CARD_W - WIDE_RDC_INSET; i++) {
+                WidePlot(&canvas, i, panelY + WIDE_RDC_FRAME + 19, WRDC_COL_TEAL_DARK);
+            }
+            WideDrawDescription(&canvas, appData, WIDE_RDC_INSET, panelY + WIDE_RDC_FRAME + 24, WIDE_CARD_W - 2 * WIDE_RDC_INSET, panelH - WIDE_RDC_FRAME - 28);
         }
-        WideDrawDescription(&canvas, appData, WIDE_RDC_INSET, panelY + WIDE_RDC_FRAME + 24, WIDE_CARD_W - 2 * WIDE_RDC_INSET, panelH - WIDE_RDC_FRAME - 28);
     }
 
     u8 *dst = rc->wideWindow.pixels;
@@ -1326,7 +1612,7 @@ void TownMap_RouteCard_Init(TownMapAppData *appData)
         rc->hasWideWindow = TRUE;
         Bg_LoadPalette(BG_LAYER_MAIN_0, (void *)sWideChromePalette, sizeof(sWideChromePalette), PLTT_OFFSET(PLTT_CARD));
 
-        u32 vramNeed = WIDE_PIP_BYTES + ROUTE_DEX_MAX_SPECIES * WIDE_ICON_BYTES;
+        u32 vramNeed = WIDE_PIP_BYTES + WIDE_QUEST_MARKER_BYTES + ROUTE_DEX_MAX_SPECIES * WIDE_ICON_BYTES;
         if (CharTransfer_AllocRange(vramNeed, FALSE, NNS_G2D_VRAM_TYPE_2DMAIN, &rc->objVram)) {
             u8 pips8[2][64];
             u8 pipChars[WIDE_PIP_BYTES];
@@ -1335,8 +1621,18 @@ void TownMap_RouteCard_Init(TownMapAppData *appData)
             WidePack4bppTile(pips8[0], 8, pipChars);
             WidePack4bppTile(pips8[1], 8, pipChars + WIDE_PIP_SLOT);
             WideLoadObj(rc->objVram.offset, pipChars, WIDE_PIP_BYTES);
+
+            u8 qm8[2][64];
+            u8 qmChars[WIDE_QUEST_MARKER_BYTES];
+            memset(qmChars, 0, sizeof(qmChars));
+            WideBuildQuestMarkers(qm8);
+            WidePack4bppTile(qm8[0], 8, qmChars);
+            WidePack4bppTile(qm8[1], 8, qmChars + WIDE_PIP_SLOT);
+            WideLoadObj(rc->objVram.offset + WIDE_PIP_BYTES, qmChars, WIDE_QUEST_MARKER_BYTES);
+
             u32 unit = TILE_SIZE_4BPP * CharTransfer_GetBlockSize(GX_GetOBJVRamModeChar());
             rc->widePipCharName = rc->objVram.offset / unit;
+            rc->wideQuestMarkerCharName = (rc->objVram.offset + WIDE_PIP_BYTES) / unit;
         } else {
             memset(&rc->objVram, 0, sizeof(rc->objVram));
         }
@@ -1535,6 +1831,25 @@ void TownMap_RouteCard_Update(TownMapAppData *appData)
         for (int i = 0; i < rc->numWideIcons; i++) {
             G2_SetOBJAttr(&oam, rc->wideIcons[i].x & 0x1FF, rc->wideIcons[i].y & 0xFF, 0, GX_OAM_MODE_NORMAL, FALSE, GX_OAM_EFFECT_NONE, GX_OAM_SHAPE_32x32, GX_OAM_COLORMODE_16, rc->wideIcons[i].charName, rc->widePlttSlot + 1 + rc->wideIcons[i].palette, 0);
             NNS_G2dEntryOamManagerOam(oamMan, &oam, 1);
+        }
+
+        if (appData->graphicsMan->flyLocations != NULL && appData->context->saveData != NULL && rc->objVram.size != 0) {
+            int wideOffPx = TOWN_MAP_WIDE_OFFSET_PX_FOR(appData);
+            for (short i = 0; i < appData->graphicsMan->flyLocations->count; i++) {
+                const TownMapAppFlyLocation *flyDest = &appData->graphicsMan->flyLocations->flyLocationsList[i];
+                int qStatus = SideQuests_HasOpenQuestAtMap(appData->context->saveData, flyDest->descriptor.mapHeader);
+                if (qStatus <= 0) {
+                    continue;
+                }
+                int mx = (int)flyDest->descriptor.spriteX + TOWN_MAP_GRID_X_OFFSET + wideOffPx + 1;
+                int my = (int)flyDest->descriptor.spriteY + TOWN_MAP_GRID_Y_OFFSET - 7;
+                if (my < 0) {
+                    my = 0;
+                }
+                int tileIdx = (qStatus == 2) ? 1 : 0;
+                G2_SetOBJAttr(&oam, mx & 0x1FF, my & 0xFF, 1, GX_OAM_MODE_NORMAL, FALSE, GX_OAM_EFFECT_NONE, GX_OAM_SHAPE_8x8, GX_OAM_COLORMODE_16, rc->wideQuestMarkerCharName + tileIdx * (WIDE_PIP_SLOT / unit), rc->widePlttSlot, 0);
+                NNS_G2dEntryOamManagerOam(oamMan, &oam, 1);
+            }
         }
         return;
     }

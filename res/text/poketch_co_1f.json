@@ -153,6 +153,71 @@
         "Seeing that program compels me to use\n",
         "my Pokétch more!"
       ]
+    },
+    {
+      "id": "PoketchCo1F_Text_ShinxQuestOffer",
+      "en_US": [
+        "Hello, Trainer! I'm calibrating a new\n",
+        "Static Sensor prototype for Poketch.\r",
+        "If you show me a Shinx in your party,\n",
+        "I can finish my readings and reward\f",
+        "you with a Silk Scarf!"
+      ]
+    },
+    {
+      "id": "PoketchCo1F_Text_ShinxQuestReminder",
+      "en_US": [
+        "Still looking for a Shinx? You can\n",
+        "catch one on the routes right outside\f",
+        "Jubilife City! Bring one for a Silk Scarf."
+      ]
+    },
+    {
+      "id": "PoketchCo1F_Text_ShinxQuestComplete",
+      "en_US": [
+        "Aha! That Shinx's electric charge is\n",
+        "perfect for my Static Sensor!\r",
+        "Thank you so much! Here is your\n",
+        "Silk Scarf as promised!\r"
+      ]
+    },
+    {
+      "id": "PoketchCo1F_Text_ShinxQuestAfter",
+      "en_US": [
+        "A Silk Scarf powers up Normal-type\n",
+        "moves. Thanks again for the help!"
+      ]
+    },
+    {
+      "id": "PoketchCo1F_Text_RecoveredCaseIndoor",
+      "en_US": [
+        "Oh! Is that the recovered Poketch\n",
+        "prototype case?! You brought it right\f",
+        "back to Poketch Company!\r",
+        "The President told us to present you\n",
+        "with a brand-new Poketch at once!\r"
+      ]
+    },
+    {
+      "id": "PoketchCo1F_Text_PlayerReceivedPoketch",
+      "en_US": [
+        "{STRVAR_1 3, 0, 0} received a Poketch!"
+      ]
+    },
+    {
+      "id": "PoketchCo1F_Text_GiveBonusCoinToss",
+      "en_US": [
+        "We've also loaded a bonus Coin Toss\n",
+        "app onto it as our special thanks!\r"
+      ]
+    },
+    {
+      "id": "PoketchCo1F_Text_PoketchIndoorThanks",
+      "en_US": [
+        "Enjoy your new Poketch! Feel free to\n",
+        "check back with the President once\f",
+        "you've earned Gym Badges for more apps."
+      ]
     }
   ]
 }

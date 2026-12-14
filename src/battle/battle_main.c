@@ -1183,6 +1183,7 @@ static void BattleSys_New(BattleSystem *battleSys, FieldBattleDTO *dto)
     battleSys->metBebe = dto->metBebe;
     battleSys->fieldWeather = dto->fieldWeather;
     battleSys->records = dto->records;
+    battleSys->saveData = dto->saveData;
 
     GF_ASSERT(dto->records != NULL);
 

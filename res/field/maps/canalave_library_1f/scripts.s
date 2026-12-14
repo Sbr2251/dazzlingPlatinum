@@ -8,6 +8,7 @@
     ScriptEntry CanalaveLibrary1F_Bookshelves
     ScriptEntry CanalaveLibrary1F_Shelves
     ScriptEntry CanalaveLibrary1F_Lucian
+    ScriptEntry CanalaveLibrary1F_Scholar
     ScriptEntryEnd
 
 CanalaveLibrary1F_Receptionist:
@@ -153,3 +154,53 @@ CanalaveLibrary1F_Movement_PlayerWatchLucianEast:
     Delay4
     WalkOnSpotNormalWest
     EndMovement
+
+CanalaveLibrary1F_Scholar:
+    PlaySE SE_CONFIRM_sseq_3
+    LockAll
+    FacePlayer
+    GoToIfSet FLAG_SQ_CANALAVE_RALTS_DONE, CanalaveLibrary1F_RaltsQuestDone
+    GoToIfUnset FLAG_SQ_CANALAVE_RALTS_ACTIVE, CanalaveLibrary1F_RaltsQuestOffer
+    CheckPartyHasSpecies VAR_RESULT, SPECIES_RALTS
+    GoToIfEq VAR_RESULT, TRUE, CanalaveLibrary1F_RaltsQuestComplete
+    Message CanalaveLibrary1F_Text_RaltsQuestReminder
+    WaitButton
+    CloseMessage
+    ReleaseAll
+    End
+
+CanalaveLibrary1F_RaltsQuestOffer:
+    SetFlag FLAG_SQ_CANALAVE_RALTS_ACTIVE
+    Message CanalaveLibrary1F_Text_RaltsQuestOffer
+    WaitButton
+    CheckPartyHasSpecies VAR_RESULT, SPECIES_RALTS
+    GoToIfEq VAR_RESULT, TRUE, CanalaveLibrary1F_RaltsQuestComplete
+    CloseMessage
+    ReleaseAll
+    End
+
+CanalaveLibrary1F_RaltsQuestComplete:
+    Message CanalaveLibrary1F_Text_RaltsQuestComplete
+    SetVar VAR_0x8004, ITEM_WISE_GLASSES
+    SetVar VAR_0x8005, 1
+    GoToIfCannotFitItem VAR_0x8004, VAR_0x8005, VAR_RESULT, CanalaveLibrary1F_BagIsFull
+    SetFlag FLAG_SQ_CANALAVE_RALTS_DONE
+    CallCommonScript CommonScript_AddItemQuantity
+    Message CanalaveLibrary1F_Text_RaltsQuestAfter
+    WaitButton
+    CloseMessage
+    ReleaseAll
+    End
+
+CanalaveLibrary1F_BagIsFull:
+    CallCommonScript CommonScript_BagIsFull
+    CloseMessage
+    ReleaseAll
+    End
+
+CanalaveLibrary1F_RaltsQuestDone:
+    Message CanalaveLibrary1F_Text_RaltsQuestAfter
+    WaitButton
+    CloseMessage
+    ReleaseAll
+    End

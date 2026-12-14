@@ -110,7 +110,52 @@ TrainersSchool_Movement_PlayerWatchRivalLeaveWestEast:
     EndMovement
 
 TrainersSchool_AceTrainerF:
-    NPCMessage TrainersSchool_Text_DevelopAtOwnPace
+    PlaySE SE_CONFIRM_sseq_3
+    LockAll
+    FacePlayer
+    GoToIfSet FLAG_SQ_JUBILIFE_QUICK_CLAW_DONE, TrainersSchool_QuickClawDone
+    GoToIfSet FLAG_SQ_JUBILIFE_TUTORIAL_SEEN, TrainersSchool_QuickClawCheck
+    SetFlag FLAG_SQ_JUBILIFE_TUTORIAL_SEEN
+    SetFlag FLAG_SQ_JUBILIFE_QUICK_CLAW_ACTIVE
+    Message TrainersSchool_Text_SQ_TutorialIntro
+    Message TrainersSchool_Text_SQ_TutorialTypes
+    Message TrainersSchool_Text_SQ_QuickClawOffer
+    WaitButton
+    FindPartySlotWithMove VAR_RESULT, MOVE_QUICK_ATTACK
+    GoToIfLt VAR_RESULT, 6, TrainersSchool_QuickClawComplete
+    CloseMessage
+    ReleaseAll
+    End
+
+TrainersSchool_QuickClawCheck:
+    SetFlag FLAG_SQ_JUBILIFE_QUICK_CLAW_ACTIVE
+    FindPartySlotWithMove VAR_RESULT, MOVE_QUICK_ATTACK
+    GoToIfLt VAR_RESULT, 6, TrainersSchool_QuickClawComplete
+    Message TrainersSchool_Text_SQ_QuickClawReminder
+    WaitButton
+    CloseMessage
+    ReleaseAll
+    End
+
+TrainersSchool_QuickClawComplete:
+    BufferPartyMonNickname 0, VAR_RESULT
+    Message TrainersSchool_Text_SQ_QuickClawSuccess
+    SetVar VAR_0x8004, ITEM_QUICK_CLAW
+    SetVar VAR_0x8005, 1
+    GoToIfCannotFitItem VAR_0x8004, VAR_0x8005, VAR_RESULT, TrainersSchool_BagIsFull
+    SetFlag FLAG_SQ_JUBILIFE_QUICK_CLAW_DONE
+    CallCommonScript CommonScript_AddItemQuantity
+    Message TrainersSchool_Text_SQ_QuickClawAfter
+    WaitButton
+    CloseMessage
+    ReleaseAll
+    End
+
+TrainersSchool_QuickClawDone:
+    Message TrainersSchool_Text_SQ_QuickClawDone
+    WaitButton
+    CloseMessage
+    ReleaseAll
     End
 
 TrainersSchool_Dummy3:

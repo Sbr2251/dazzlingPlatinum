@@ -58,6 +58,7 @@
 #include "pokemon.h"
 #include "pokemon_icon.h"
 #include "pokemon_sprite.h"
+#include "side_quests.h"
 #include "render_window.h"
 #include "screen_fade.h"
 #include "sound_chatot.h"
@@ -1834,6 +1835,12 @@ static BOOL BtlCmd_PlayFaintAnimation(BattleSystem *battleSys, BattleContext *ba
 
     BattleController_EmitPlayFaintingSequence(battleSys, battleCtx, battleCtx->faintedMon);
     battleCtx->battleStatusMask &= (FlagIndex(battleCtx->faintedMon) << SYSCTL_MON_FAINTED_SHIFT) ^ 0xFFFFFFFF;
+
+    if (battleSys->saveData != NULL
+        && !(battleSys->battleType & (BATTLE_TYPE_LINK | BATTLE_TYPE_FRONTIER | BATTLE_TYPE_CATCH_TUTORIAL))
+        && BattleSystem_GetBattlerSide(battleSys, battleCtx->faintedMon) == BATTLE_SIDE_ENEMY) {
+        SideQuests_OnEnemyFainted(battleSys->saveData, battleCtx->battleMons[battleCtx->faintedMon].species);
+    }
 
     // A Totem's summoned allies give no EXP
     if (TotemBattle_IsActive(battleSys) == FALSE || battleCtx->faintedMon != BATTLER_ENEMY_2) {
