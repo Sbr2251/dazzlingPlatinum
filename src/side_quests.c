@@ -23,7 +23,7 @@ static const SideQuestDef sSideQuests[SIDE_QUEST_COUNT] = {
         .progressVar = 0,
         .startLocation = "Trainers' School",
         .title = "First Strike",
-        .objective = "Show mon w/ Quick Attack",
+        .objective = "Knows Quick Attack",
         .rewardName = "Quick Claw",
     },
     [SIDE_QUEST_JUBILIFE_SHINX] = {
@@ -55,7 +55,7 @@ static const SideQuestDef sSideQuests[SIDE_QUEST_COUNT] = {
         .progressVar = VAR_SQ_BIDOOF_DEFEATED,
         .startLocation = "Condos 1F",
         .title = "Garden Pests",
-        .objective = "Defeat 3 Bidoof",
+        .objective = "KO 3 Bidoof",
         .rewardName = "3x Great Ball",
     },
     [SIDE_QUEST_JUBILIFE_DUCHESS] = {
@@ -71,7 +71,7 @@ static const SideQuestDef sSideQuests[SIDE_QUEST_COUNT] = {
         .progressVar = 0,
         .startLocation = "Jubilife Plaza",
         .title = "Duchess's Return",
-        .objective = "Rescue Clefairy (Haven)",
+        .objective = "Rescue Clefairy",
         .rewardName = "Moon Stone",
     },
     [SIDE_QUEST_CANALAVE_RALTS] = {
@@ -103,7 +103,7 @@ static const SideQuestDef sSideQuests[SIDE_QUEST_COUNT] = {
         .progressVar = VAR_SQ_WINGULL_DEFEATED,
         .startLocation = "Sailor's House",
         .title = "Harbor Raiders",
-        .objective = "Defeat 3 Wingull",
+        .objective = "KO 3 Wingull",
         .rewardName = "Shell Bell",
     },
     [SIDE_QUEST_CANALAVE_COMPASS] = {

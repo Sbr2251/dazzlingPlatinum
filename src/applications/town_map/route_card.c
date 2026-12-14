@@ -831,7 +831,7 @@ static void WideDrawSideQuests(WideCanvas *canvas, TownMapAppData *appData, cons
             } else {
                 WideAsciiToString(str, "[?] Side Quest");
                 WideDrawTextColor(canvas, appData->bgConfig, str, x + 4, curY + 2, w - 7, 14, WRDC_COL_SLATE, WRDC_COL_WHITE);
-                snprintf(buf, sizeof(buf), "Start: %s", def->startLocation);
+                snprintf(buf, sizeof(buf), "At: %s", def->startLocation);
                 WideAsciiToString(str, buf);
                 WideDrawTextColor(canvas, appData->bgConfig, str, x + 4, curY + 13, w - 7, 14, WRDC_COL_NAVY, WRDC_COL_GREY);
             }
@@ -862,7 +862,7 @@ static void WideDrawSideQuests(WideCanvas *canvas, TownMapAppData *appData, cons
                 }
                 WideAsciiToString(str, buf);
                 WideDrawTextColor(canvas, appData->bgConfig, str, x + 5, curY + 13, w - 7, 14, WRDC_COL_SLATE, WRDC_COL_GREY);
-                snprintf(buf, sizeof(buf), "Reward: %s", def->rewardName);
+                snprintf(buf, sizeof(buf), "Prize: %s", def->rewardName);
                 WideAsciiToString(str, buf);
                 WideDrawTextColor(canvas, appData->bgConfig, str, x + 5, curY + 24, w - 7, 14, WRDC_COL_GOLD_DARK, WRDC_COL_GREY);
             }

@@ -1246,6 +1246,7 @@ static BOOL FieldTask_CanalaveGym_MovePlatformDiagonal(FieldTask *taskMan)
 
     switch (*state) {
     case 0:
+        LandDataManager_TrackTarget(&gymSystem->glideStartPos, fieldSystem->landDataMan);
         PlayerAvatar_SetHeightCalculationEnabled(fieldSystem->playerAvatar, FALSE);
         Sound_PlayEffect(SEQ_SE_DP_ELEBETA_sseq);
         (*state)++;
@@ -1286,6 +1287,7 @@ static BOOL FieldTask_CanalaveGym_MovePlatformDiagonal(FieldTask *taskMan)
         CanalaveGym_UpdateVisibleProps(gymSystem, curPos.y);
     } break;
     case 2:
+        LandDataManager_TrackTarget(PlayerAvatar_GetPos(fieldSystem->playerAvatar), fieldSystem->landDataMan);
         PlayerAvatar_SetHeightCalculationEnabledAndUpdate(fieldSystem->playerAvatar, TRUE);
         Sound_PlayEffect(SEQ_SE_DP_KI_GASYAN_sseq);
         (*state)++;

@@ -1,7 +1,7 @@
 #include "macros/scrcmd.inc"
 
 
-    InitScriptOnTransition Route218_OnTransition
+    InitScriptEntry_OnTransition 1
     InitScriptEntryEnd
 
     InitScriptEnd
