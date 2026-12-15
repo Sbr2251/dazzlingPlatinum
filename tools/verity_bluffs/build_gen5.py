@@ -303,24 +303,124 @@ def stamp_firewood(m: MeshBuilder, x: float, z: float, h: float):
 
 
 def stamp_spiral_tower_crown(m: MeshBuilder, cx: float, cz: float, y: float):
-    """Flush Spiral Tower Crown: zero pier-to-plaza grass gap, zero parapet z-fighting & full cool-stone 8-point compass rose!"""
-    m.solid(cx, cz, 0.40, [(2.86, 0.0), (2.78, 2.2), (2.72, 4.60)], "sp_wall_a", "vb_cobble", n=16, cap_uv_scale=1.45)
+    """Spiral Tower Summit Stairwell Exit: circular crenellated turret rising from the ocean with a true 3D recessed
+    descending stone stairwell, twin carved stone gateway pillars crowned by warm emissive amber summit beacons,
+    and an inlaid compass rose threshold medallion (100% sightline-clean at 16:9 Day & Night!)."""
+    # 1. Sea-foam contact ring around the circular tower base at water level
     m.flat("vb_ripple", cx - 3.65, cz - 3.55, cx + 3.65, cz + 3.65, 0.54)
-    m.solid(cx, cz, y - 0.02, [(2.66, 0.0), (2.62, 0.08)], "sp_wall_a", "vb_cobble", n=16, cap_uv_scale=1.45)
-    m.solid(cx, cz, y + 0.075, [(1.46, 0.0), (1.42, 0.04)], "sp_wall_a", "vb_compass", n=16, cap_uv_scale=0.490)
+
+    # 2. Lower solid turret drum from ocean (y=0.40) up to the recessed stairwell shaft floor (y=3.65, dark vb_portal!)
+    well_y = y - 1.35  # 3.65 (deep shadowed shaft floor)
+    deck_y = y + 0.08  # 5.08 (flush with causeway deck)
+    m.solid(cx, cz, 0.40, [(2.86, 0.0), (2.80, 1.65), (2.74, well_y - 0.40)], "sp_wall_a", "vb_portal", n=16, cap_uv_scale=0.48)
+
+    # 3. True 3D hollow upper turret ring (y=4.05..5.08) with rectangular stairwell cutout [wx0, wx1] x [wz0, wz1]
+    wx0, wx1 = cx - 1.06, cx + 1.06  # 13.44..15.56 (2.12-wide staircase opening aligned with warp tiles 14..15!)
+    wz0, wz1 = cz - 2.30, cz + 1.25  # 23.35..26.90 (steps descend southward into dark tower interior)
+    n_seg = 16
+    r_bot, r_top = 2.74, 2.70
+    outer_bot, outer_top, inner_top = [], [], []
+    for i in range(n_seg + 1):
+        ang = 2.0 * math.pi * i / n_seg
+        sa, ca = math.sin(ang), math.cos(ang)
+        outer_bot.append((cx + r_bot * sa, well_y, cz + r_bot * ca))
+        outer_top.append((cx + r_top * sa, deck_y, cz + r_top * ca))
+        # Ray-box intersection from (cx, cz) along (sa, ca) to [wx0, wx1] x [wz0, wz1]
+        tx = ((wx1 - cx) / sa) if sa > 1e-6 else (((wx0 - cx) / sa) if sa < -1e-6 else 1e9)
+        tz = ((wz1 - cz) / ca) if ca > 1e-6 else (((wz0 - cz) / ca) if ca < -1e-6 else 1e9)
+        t_hit = min(tx, tz)
+        inner_top.append((cx + t_hit * sa, deck_y, cz + t_hit * ca))
+
+    for i in range(n_seg):
+        # Outer masonry drum wall (y=4.05..5.08)
+        m.quad("sp_wall_a", outer_top[i], outer_bot[i], outer_bot[i + 1], outer_top[i + 1],
+               [(0.0, 0.0), (0.0, 0.55), (0.45, 0.55), (0.45, 0.0)])
+        # Top stone turret deck ring around the recessed stairwell cutout
+        p0, p1 = outer_top[i], outer_top[i + 1]
+        q0, q1 = inner_top[i], inner_top[i + 1]
+        m.quad(
+            "vb_cobble",
+            q0, p0, p1, q1,
+            [
+                ((q0[0] - cx) * 0.45 + 0.5, (q0[2] - cz) * 0.45 + 0.5),
+                ((p0[0] - cx) * 0.45 + 0.5, (p0[2] - cz) * 0.45 + 0.5),
+                ((p1[0] - cx) * 0.45 + 0.5, (p1[2] - cz) * 0.45 + 0.5),
+                ((q1[0] - cx) * 0.45 + 0.5, (q1[2] - cz) * 0.45 + 0.5),
+            ],
+        )
+
+    # Inner recessed stairwell masonry walls (facing inward into the stairwell pit: west, east, south)
+    m.quad("sp_wall_a", (wx0, deck_y, wz1), (wx0, well_y, wz1), (wx0, well_y, wz0), (wx0, deck_y, wz0),
+           [(0.0, 0.0), (0.0, 0.65), (1.4, 0.65), (1.4, 0.0)])
+    m.quad("sp_wall_a", (wx1, deck_y, wz0), (wx1, well_y, wz0), (wx1, well_y, wz1), (wx1, deck_y, wz1),
+           [(0.0, 0.0), (0.0, 0.65), (1.4, 0.65), (1.4, 0.0)])
+    m.quad("sp_wall_a", (wx1, deck_y, wz1), (wx1, well_y, wz1), (wx0, well_y, wz1), (wx0, deck_y, wz1),
+           [(0.0, 0.0), (0.0, 0.65), (0.9, 0.65), (0.9, 0.0)])
+
+    # 4. Five descending carved stone steps going SOUTH down into the shadowed Spiral Tower interior!
+    #    Camera looks north-down, so every south-facing riser + horizontal tread reads crisply in 3D.
+    n_steps = 5
+    step_d = 0.40
+    step_h = 0.25
+    for s in range(n_steps):
+        sz0 = wz0 + s * step_d
+        sz1 = sz0 + step_d
+        sy_top = deck_y - (s + 1) * step_h
+        sy_bot = max(well_y, sy_top - step_h - 0.04)
+        # Step horizontal stone tread (darkening gently into the shaft: upper 3 vb_cobble, lower 2 sp_wall_a)
+        tread_mat = "vb_cobble" if s < 3 else "sp_wall_a"
+        m.flat(tread_mat, wx0 + 0.02, sz0, wx1 - 0.02, sz1, sy_top, (0.0, 0.0, 1.1, 0.30))
+        # Step south-facing vertical riser (crisp dark shadow step contrast!)
+        m.quad("vb_bark", (wx0 + 0.02, sy_top, sz1), (wx0 + 0.02, sy_bot, sz1),
+               (wx1 - 0.02, sy_bot, sz1), (wx1 - 0.02, sy_top, sz1),
+               [(0.0, 0.0), (0.0, 0.25), (1.1, 0.25), (1.1, 0.0)])
+    # Deep pitch-dark portal pit at the bottom of the descending steps into the Spiral Tower!
+    m.flat("vb_portal", wx0 + 0.02, wz0 + n_steps * step_d, wx1 - 0.02, wz1 - 0.02, well_y + 0.02, (0.0, 0.0, 1.0, 1.0))
+
+    # 5. Low carved stone stairwell parapet cheeks (kept low y<=5.52 so player at warp z=22.5 is 100% unobstructed!)
+    m.box("sp_wall_a", wx0 - 0.34, deck_y, wz0 + 0.30, wx0 + 0.02, deck_y + 0.36, wz1 + 0.34, 0.4, 0.3)
+    m.box("vb_cobble", wx0 - 0.38, deck_y + 0.36, wz0 + 0.26, wx0 + 0.04, deck_y + 0.46, wz1 + 0.38, 0.4, 0.2)
+    m.box("sp_wall_a", wx1 - 0.02, deck_y, wz0 + 0.30, wx1 + 0.34, deck_y + 0.36, wz1 + 0.34, 0.4, 0.3)
+    m.box("vb_cobble", wx1 - 0.04, deck_y + 0.36, wz0 + 0.26, wx1 + 0.38, deck_y + 0.46, wz1 + 0.38, 0.4, 0.2)
+    m.box("sp_wall_a", wx0 - 0.34, deck_y, wz1 - 0.02, wx1 + 0.34, deck_y + 0.38, wz1 + 0.34, 1.2, 0.3)
+    m.box("vb_cobble", wx0 - 0.38, deck_y + 0.38, wz1 - 0.04, wx1 + 0.38, deck_y + 0.48, wz1 + 0.38, 1.2, 0.2)
+
+    # 6. Twin carved stone summit gateway pillars + warm glowing emissive amber beacon lanterns flanking the stairwell!
+    #    Positioned at x = 12.68..13.44 (West) & x = 15.56..16.32 (East), z = 22.92..23.68 -> frames warp (14..15, 22) cleanly!
+    for px in (wx0 - 0.38, wx1 + 0.38):
+        pz = wz0 - 0.05
+        # Stepped masonry base plinth
+        m.box("sp_wall_a", px - 0.40, deck_y, pz - 0.38, px + 0.40, deck_y + 0.42, pz + 0.38, 0.45, 0.35)
+        # Main carved stone pillar shaft
+        m.box("sp_wall_a", px - 0.30, deck_y + 0.42, pz - 0.30, px + 0.30, deck_y + 1.24, pz + 0.30, 0.4, 0.65)
+        # Beveled stone cornice cap
+        m.box("vb_cobble", px - 0.36, deck_y + 1.24, pz - 0.36, px + 0.36, deck_y + 1.40, pz + 0.36, 0.4, 0.2)
+        # Warm glowing emissive amber summit beacon lantern (vb_lamp, lights=0 -> glows brightly at night!)
+        m.box("vb_lamp", px - 0.22, deck_y + 1.40, pz - 0.22, px + 0.22, deck_y + 1.88, pz + 0.22, 1.0, 1.0)
+        # Dark iron corner bars + peaked stone lantern roof cap
+        for ox in (-0.23, 0.23):
+            for oz in (-0.23, 0.23):
+                m.box("vb_bark", px + ox - 0.035, deck_y + 1.40, pz + oz - 0.035,
+                      px + ox + 0.035, deck_y + 1.90, pz + oz + 0.035, 0.15, 0.4)
+        m.box("vb_bark", px - 0.30, deck_y + 1.88, pz - 0.30, px + 0.30, deck_y + 1.98, pz + 0.30, 0.35, 0.15)
+        m.box("sp_wall_a", px - 0.20, deck_y + 1.98, pz - 0.20, px + 0.20, deck_y + 2.12, pz + 0.20, 0.25, 0.18)
+
+    # 7. Outer crenellated battlements around the curved south/west/east turret rim
     for i in range(12):
         ang = (i + 0.5) * 2.0 * math.pi / 12.0
         bx = cx + math.sin(ang) * 2.48
         bz = cz + math.cos(ang) * 2.48
-        if bz < cz - 1.65 and abs(bx - cx) < 1.85:
+        if bz < cz - 1.40 and abs(bx - cx) < 2.20:
             continue
-        m.box("sp_wall_a", bx - 0.34, y, bz - 0.34, bx + 0.34, y + 0.54, bz + 0.34, 0.4, 0.4)
-        m.box("vb_cobble", bx - 0.38, y + 0.54, bz - 0.38, bx + 0.38, y + 0.66, bz + 0.38, 0.35, 0.35)
-    # Causeway deck cleanly raised +0.085 (strictly above plaza y=5.0 -> ZERO coplanar z-fighting!) and spans flush to balustrade piers!
-    m.box("vb_cobble", cx - 2.05, y - 0.45, cz - 4.78, cx + 2.05, y + 0.085, cz - 2.15, 2.0, 1.3)
+        m.box("sp_wall_a", bx - 0.34, deck_y, bz - 0.34, bx + 0.34, deck_y + 0.48, bz + 0.34, 0.4, 0.4)
+        m.box("vb_cobble", bx - 0.38, deck_y + 0.48, bz - 0.38, bx + 0.38, deck_y + 0.58, bz + 0.38, 0.35, 0.35)
+
+    # 8. Flush stone causeway deck connecting turret stairwell north to the Sea Overlook balustrade + inlaid compass medallion!
+    m.box("vb_cobble", cx - 2.05, y - 0.45, cz - 4.78, cx + 2.05, deck_y, wz0 + 0.02, 2.0, 1.3)
+    m.solid(cx, cz - 3.65, deck_y + 0.006, [(0.86, 0.0), (0.83, 0.018)], "sp_wall_a", "vb_compass", n=16, cap_uv_scale=0.490)
     for sx in (cx - 1.72, cx + 1.72):
-        m.box("sp_wall_a", sx - 0.26, y - 4.50, cz - 4.76, sx + 0.26, y + 0.26, cz - 2.30, 0.4, 1.6)
-        m.box("vb_cobble", sx - 0.30, y + 0.26, cz - 4.80, sx + 0.30, y + 0.40, cz - 2.26, 0.4, 0.4)
+        m.box("sp_wall_a", sx - 0.26, y - 4.50, cz - 4.76, sx + 0.26, y + 0.26, wz0 - 0.05, 0.4, 1.6)
+        m.box("vb_cobble", sx - 0.30, y + 0.26, cz - 4.80, sx + 0.30, y + 0.40, wz0 - 0.02, 0.4, 0.4)
         m.box("sp_wall_a", sx - 0.34, y - 2.80, cz - 4.65, sx + 0.34, y - 0.15, cz - 3.45, 0.5, 1.2)
 
 
@@ -1098,8 +1198,10 @@ def build_verity_bluffs(write: bool = True, check: bool = True):
                     tips_mat = "vb_tips_aut" if gtex == "vb_brush_aut" else "vb_tips"
                     m.flat(tips_mat, lx, lz, lx + 1, lz + 1, e + 0.14, (0, 0, 1, 1))
                 else:
-                    sc = 0.50 if gtex in ("vb_cobble", "vb_sandstone", "vb_road") else 0.25
-                    m.flat(gtex, x_lo, z_lo, x_hi, z_hi, e, (lx * sc, lz * sc, (lx + (x_hi - lx)) * sc, (lz + (z_hi - lz)) * sc))
+                    # Skip flat terrain cobble plug over the recessed Spiral Tower summit stairwell (built cleanly by stamp_spiral_tower_crown)
+                    if not (mid == 682 and 13 <= lx < 16 and 23 <= lz < 27):
+                        sc = 0.50 if gtex in ("vb_cobble", "vb_sandstone", "vb_road") else 0.25
+                        m.flat(gtex, x_lo, z_lo, x_hi, z_hi, e, (lx * sc, lz * sc, (lx + (x_hi - lx)) * sc, (lz + (z_hi - lz)) * sc))
 
                 # Soft organic scalloped turf-biome feathering across aut_grass -> mix_grass -> grass (ZERO straight grid cut!)
                 if st in ("mix_grass", "grass") and not tgrass[lz][gx]:
@@ -1178,6 +1280,9 @@ def build_verity_bluffs(write: bool = True, check: bool = True):
                     if e <= ne + 0.05:
                         continue
                     if mid == 682 and dz > 0 and lz == 20 and 13 <= lx < 16:
+                        continue
+                    # Skip rectangular brown dirt cliff skirts around the circular Spiral Tower turret footprint (owned by stamp_spiral_tower_crown)
+                    if mid == 682 and 13 <= lx < 16 and 23 <= lz < 27:
                         continue
                     # Flush opening at top of Zone 4 Windmill Overlook 3-wide stairs (lx=11..13, lz=11 -> 12)
                     if mid == 685 and dz > 0 and lz == 11 and 11 <= lx < 14:
