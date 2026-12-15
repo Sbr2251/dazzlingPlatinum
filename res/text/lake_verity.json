@@ -306,7 +306,7 @@
         "{STRVAR_1 3, 0, 0}: Hear those voices?\n",
         "Somebody's up there, all right!\r",
         "Come on, up those stairs!\n",
-        "Last one up owes me 10 million!"
+        "Last one up owes me $10 million!"
       ]
     },
     {
@@ -338,7 +338,7 @@
         "Rowan: Hmm...\r",
         "When that portal tore open, people\n",
         "panicked. I helped them escape...\r",
-        "and in the rush, I dropped my\n",
+        "And in the rush, I dropped my\n",
         "briefcase. The portal swallowed it.\r",
         "There are three Pokémon inside.\n",
         "Starter Pokémon, for new Trainers."
@@ -488,10 +488,10 @@
     {
       "id": "LakeVerity_Text_Arc1RowanADealIsADeal",
       "en_US": [
-        "Rowan: All three are safe...\r",
+        "Rowan: All three Pokémon are safe...\r",
         "I made no promise... but you kept\n",
         "your end of it all the same.\r",
-        "Very well. A deal is a deal -\n",
+        "Very well. A deal is a deal--\n",
         "the starters are yours."
       ]
     },
@@ -546,7 +546,7 @@
     {
       "id": "LakeVerity_Text_Arc1CyrusShowTheProfessor",
       "en_US": [
-        "This was inside that Deino.\n",
+        "That Deino dropped this.\n",
         "Show it to the professor.\r",
         "Not me. Not yet.\r"
       ]
@@ -567,7 +567,7 @@
         "I'm still not sure what to make\n",
         "of that guy...\r",
         "And man, he is wearing some\n",
-        "weird clothing.\r",
+        "weird clothes.\r",
         "Whatever. I'm heading home to\n",
         "heal my Pokémon."
       ]

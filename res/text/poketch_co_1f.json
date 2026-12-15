@@ -158,7 +158,7 @@
       "id": "PoketchCo1F_Text_ShinxQuestOffer",
       "en_US": [
         "Hello, Trainer! I'm calibrating a new\n",
-        "Static Sensor prototype for Poketch.\r",
+        "Static Sensor prototype for Pokétch.\r",
         "If you show me a Shinx in your party,\n",
         "I can finish my readings and reward\f",
         "you with a Silk Scarf!"
@@ -191,17 +191,17 @@
     {
       "id": "PoketchCo1F_Text_RecoveredCaseIndoor",
       "en_US": [
-        "Oh! Is that the recovered Poketch\n",
+        "Oh! Is that the recovered Pokétch\n",
         "prototype case?! You brought it right\f",
-        "back to Poketch Company!\r",
+        "back to Pokétch Company!\r",
         "The President told us to present you\n",
-        "with a brand-new Poketch at once!\r"
+        "with a brand-new Pokétch at once!\r"
       ]
     },
     {
       "id": "PoketchCo1F_Text_PlayerReceivedPoketch",
       "en_US": [
-        "{STRVAR_1 3, 0, 0} received a Poketch!"
+        "{STRVAR_1 3, 0, 0} received a Pokétch!"
       ]
     },
     {
@@ -214,7 +214,7 @@
     {
       "id": "PoketchCo1F_Text_PoketchIndoorThanks",
       "en_US": [
-        "Enjoy your new Poketch! Feel free to\n",
+        "Enjoy your new Pokétch! Feel free to\n",
         "check back with the President once\f",
         "you've earned Gym Badges for more apps."
       ]
