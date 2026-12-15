@@ -85,6 +85,8 @@ sound_sequence_files = files([
     'SEQ_D_SAFARI.mid',
     'SEQ_D_SECRET.mid',
     'SEQ_DUMMY.mid',
+    'SEQ_EVERSPRING_DAY.mid',
+    'SEQ_EVERSPRING_NIGHT.mid',
     'SEQ_D_UNKNOWN.mid',
     'SEQ_EV_DENDO1.mid',
     'SEQ_EV_LEGEND.mid',

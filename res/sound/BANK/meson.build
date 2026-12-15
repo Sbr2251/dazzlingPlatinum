@@ -7,6 +7,8 @@ sound_bank_files = files([
     'BANK_BASIC.txt',
     'BANK_BGM_BATTLE.txt',
     'BANK_BGM_DEMO01.txt',
+    'BANK_BGM_EVERSPRING_D.txt',
+    'BANK_BGM_EVERSPRING_N.txt',
     'BANK_BGM_DUNGEON.txt',
     'BANK_BGM_FIELD.txt',
     'BANK_BGM_OPEND.txt',

@@ -54,23 +54,25 @@ RTC = {
     "night": "2026-01-02T22:00:00",
 }
 
-# 8 key viewpoints from docs/everspring_redesign/PLAN.md (world coords x=64..127, z=736..767)
+# 9 key viewpoints from docs/everspring_redesign/PLAN.md (Arc 1 East -> West progression, x=64..127, z=736..767)
 VIEWPOINTS = [
-    ("01_west_gate", 71, 754, "DIR_EAST"),
-    ("02_spiral_meadow", 81, 758, "DIR_SOUTH"),
-    ("03_west_bridge", 85, 753, "DIR_EAST"),
+    ("01_east_gate", 120, 758, "DIR_WEST"),
+    ("02_east_overlook", 109, 752, "DIR_WEST"),
+    ("03_east_bridge", 104, 752, "DIR_WEST"),
     ("04_gardevoir_fountain", 94, 753, "DIR_NORTH"),
-    ("05_fountain_plaza_wide", 95, 756, "DIR_NORTH"),
-    ("06_rift_crystal", 98, 748, "DIR_NORTH"),
-    ("07_east_pier", 108, 753, "DIR_WEST"),
-    ("08_east_grove", 119, 758, "DIR_WEST"),
+    ("05_fountain_plaza_wide", 94, 757, "DIR_NORTH"),
+    ("06_rift_crystal", 97, 748, "DIR_NORTH"),
+    ("07_west_bridge", 84, 752, "DIR_EAST"),
+    ("08_spiral_meadow", 79, 758, "DIR_SOUTH"),
+    ("09_west_gate", 71, 754, "DIR_EAST"),
 ]
 
 # Interactive story spots: (shot_name, label, stand_x, stand_z, facing, expect_signpost)
 REDESIGN_INTERACTIONS = [
-    ("09_dialogue_gardevoir_fountain", "Gardevoir Fountain (Route218_GardevoirFountain)", 94, 753, "DIR_NORTH", False),
-    ("10_dialogue_rift_shrine", "Rift Conduit Crystal (Route218_RiftShrine)", 98, 748, "DIR_NORTH", False),
-    ("11_dialogue_west_sign", "West Sanctuary Sign (EVERSPRING SANCTUARY)", 73, 754, "DIR_NORTH", True),
+    ("10_dialogue_gardevoir_fountain", "Gardevoir Fountain (Route218_GardevoirFountain)", 94, 753, "DIR_NORTH", False),
+    ("11_dialogue_rift_shrine", "Rift Conduit Crystal (Route218_RiftShrine)", 97, 748, "DIR_NORTH", False),
+    ("12_dialogue_east_sign", "East Sanctuary Sign (EVERSPRING SANCTUARY)", 119, 757, "DIR_NORTH", True),
+    ("13_dialogue_west_sign", "West Sanctuary Sign (EVERSPRING SANCTUARY)", 73, 753, "DIR_NORTH", True),
 ]
 
 # Pre-redesign base commit spots for --smoke-base validation
@@ -442,43 +444,64 @@ def tour(game, out_dir, run, results, shots, smoke_base=False, fx_enabled=False,
     for shot_name, label, x, z, facing, is_sign in interactions:
         check_interaction(game, out_dir, run, shot_name, label, x, z, facing, is_sign, results, shots)
 
-    # 3. Walkability check: West Arched Moonbridge (82, 753) -> (89, 753)
+    # 3. Walkability checks: both 3-wide staircases & both asymmetric Moonbridges (East -> West)
     if not smoke_base:
-        warp(game, 82, 753, "DIR_EAST", results)
-        for step_idx in range(1, 8):
-            st = walk_one(game, "RIGHT")
+        # Sweeping East Moonbridge: East Overlook (107, 752, h=2.0) -> Central Island (101, 752, h=1.0)
+        warp(game, 107, 752, "DIR_WEST", results)
+        for step_idx in range(1, 7):
+            st = walk_one(game, "LEFT")
             m, pos = where(st)
-            want_pos = (82 + step_idx, 753)
+            want_pos = (107 - step_idx, 752)
             expect(
                 m == ROUTE_218 and pos == want_pos,
-                f"West Arched Moonbridge step {step_idx}/7 reached {pos} (want {want_pos})",
+                f"Sweeping East Moonbridge step {step_idx}/6 reached {pos} (want {want_pos})",
                 results,
             )
         game.cmd({"cmd": "step", "frames": 30})
-        shoot(game, out_dir, f"{run}_12_bridge_crossed", shots, results)
+        shoot(game, out_dir, f"{run}_14_east_bridge_crossed", shots, results)
 
-        # Walk up and back down each hillside, from the ground-level paths.
-        for x in (77, 118):
-            warp(game, x, 752, "DIR_NORTH", results)
-            for direction, rows in [("UP", range(751, 747, -1)), ("DOWN", range(749, 753))]:
+        # West Arched Moonbridge: Central Island (87, 752, h=1.0) -> West Glade (81, 752, h=0.0)
+        warp(game, 87, 752, "DIR_WEST", results)
+        for step_idx in range(1, 7):
+            st = walk_one(game, "LEFT")
+            m, pos = where(st)
+            want_pos = (87 - step_idx, 752)
+            expect(
+                m == ROUTE_218 and pos == want_pos,
+                f"West Arched Moonbridge step {step_idx}/6 reached {pos} (want {want_pos})",
+                results,
+            )
+        game.cmd({"cmd": "step", "frames": 30})
+        shoot(game, out_dir, f"{run}_15_west_bridge_crossed", shots, results)
+
+        # Walk up and back down both 3-wide staircases from their h=0.0 landings to h=2.0 overlooks.
+        for label, x, z_bot, z_top in [
+            ("east_overlook", 116, 755, 751),
+            ("nw_terrace", 76, 752, 748),
+        ]:
+            warp(game, x, z_bot, "DIR_NORTH", results)
+            for direction, rows in [
+                ("UP", range(z_bot - 1, z_top - 1, -1)),
+                ("DOWN", range(z_top + 1, z_bot + 1)),
+            ]:
                 for z in rows:
                     m, pos = where(walk_one(game, direction))
-                    expect(m == ROUTE_218 and pos == (x, z), f"Lookout {direction} to {(x, z)}", results)
+                    expect(m == ROUTE_218 and pos == (x, z), f"{label} staircase {direction} to {(x, z)}", results)
                 if direction == "UP":
-                    shoot(game, out_dir, f"{run}_lookout_{x}", shots, results)
+                    shoot(game, out_dir, f"{run}_16_{label}_top", shots, results)
 
     # 4. Gate warp checks: Canalave Gate (70, 754) and Jubilife Gate (121, 758)
     warp(game, 71, 754, "DIR_WEST", results)
     st = walk_until_map(game, "LEFT", GATE_CANALAVE)
     m, pos = where(st)
     expect(m == GATE_CANALAVE, f"Canalave Gate (70, 754) warped to {m} at {pos}", results)
-    shoot(game, out_dir, f"{run}_13_gate_canalave", shots, results)
+    shoot(game, out_dir, f"{run}_17_gate_canalave", shots, results)
 
     warp(game, 120, 758, "DIR_EAST", results)
     st = walk_until_map(game, "RIGHT", GATE_JUBILIFE)
     m, pos = where(st)
     expect(m == GATE_JUBILIFE, f"Jubilife Gate (121, 758) warped to {m} at {pos}", results)
-    shoot(game, out_dir, f"{run}_14_gate_jubilife", shots, results)
+    shoot(game, out_dir, f"{run}_18_gate_jubilife", shots, results)
 
 
 def build_extra_env(run, fx_enabled, renderer, wide):

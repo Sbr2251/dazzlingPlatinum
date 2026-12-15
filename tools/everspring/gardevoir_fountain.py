@@ -21,15 +21,16 @@ Not runnable on its own: build_art.py calls build(F) with its face builder, then
 """
 import math
 
-CX, CZ = 95.0, 751.0            # fountain centre (absolute tiles); 4x4 blocked rect x 93..97, z 749..753
+CX, CZ = 94.5, 751.5            # fountain centre (absolute tiles); 3x3 blocked rect x 93..96, z 750..753
+BASE_H = 1.0                    # sits on the raised h=1.0 Central Sanctuary Island
 CHUNK = 50
 OCT = [math.radians(22.5 + 45 * k) for k in range(8)]      # octagon vertex angles (flats face the axes)
-A_STEP, A_WALL, A_CAP, A_IN = 1.95, 1.80, 1.86, 1.50       # apothems: base step, outer wall, cap molding, inner wall
+A_STEP, A_WALL, A_CAP, A_IN = 1.36, 1.24, 1.29, 1.04       # apothems: base step, outer wall, cap molding, inner wall
 H_STEP, H_CAP0, H_CAP, H_WATER = 0.10, 0.40, 0.48, 0.36
-PED_R, PED_TOP = 0.30, 0.86
-BOWL_R, BOWL_IN, BOWL_TOP, BOWL_WATER = 0.86, 0.74, 1.12, 1.06
+PED_R, PED_TOP = 0.26, 0.86
+BOWL_R, BOWL_IN, BOWL_TOP, BOWL_WATER = 0.72, 0.62, 1.12, 1.06
 HB = 1.16                        # statue base (top of the drum in the bowl)
-SR, SV = 1.43, 1.56               # statue scale: radial, vertical (reads at the field camera's 59-degree pitch)
+SR, SV = 1.28, 1.56              # statue scale: radial, vertical (reads crisply under Gen 5 hero camera)
 CAM = (0.0, 0.857, 0.515)        # direction to the field camera (CAMERA_TYPE_DEFAULT, pitch 59 degrees)
 
 # texel boxes in the 32x32 atlases (see textures_math.py)
@@ -192,10 +193,29 @@ def _count(name, F, before):
     STATS[name] = STATS.get(name, 0) + F.count(group="fountain") - before
 
 
-def build(F):
+class _Lift:
+    """Face-builder proxy translating all fountain geometry up by BASE_H onto the raised sanctuary island."""
+
+    def __init__(self, F, dh):
+        self.F = F
+        self.dh = dh
+
+    def add(self, mat, pts, uvs, **kw):
+        self.F.add(mat, [(p[0], p[1] + self.dh, p[2]) for p in pts], uvs, **kw)
+
+    def box(self, mat, x0, z0, x1, z1, h0, h1, *a, **kw):
+        self.F.box(mat, x0, z0, x1, z1, h0 + self.dh, h1 + self.dh, *a, **kw)
+
+    def count(self, group=None):
+        return self.F.count(group)
+
+
+def build(F, base_h=BASE_H):
     """Adds the Gardevoir Fountain to F (build_art.Art). Materials: u_marble (basin, pedestal, bowl, plaque),
     u_water (glowing water surfaces), u_jet (double-sided water jets), u_gv (statue), u_gv2 (statue blades)."""
     STATS.clear()
+    if base_h:
+        F = _Lift(F, base_h)
     C = (CX, CZ)
     grp = dict(chunk=CHUNK, group="fountain")
     marble = uvbox((0, 0, 32, 32))
@@ -268,19 +288,19 @@ def build(F):
         pts = []
         for s in range(segs + 1):
             t = s / segs
-            r = BOWL_R + 0.02 + 0.50 * t
-            h = BOWL_TOP + 0.02 + 0.30 * t - 1.08 * t * t
+            r = BOWL_R + 0.02 + 0.28 * t
+            h = BOWL_TOP + 0.02 + 0.26 * t - 1.04 * t * t
             pts.append((CX + rad[0] * r, h, CZ + rad[1] * r, t))
         for s in range(segs):
             (x0, h0, z0, t0), (x1, h1, z1, t1) = pts[s], pts[s + 1]
-            w0, w1 = 0.085 * (1 - 0.35 * t0), 0.085 * (1 - 0.35 * t1)
+            w0, w1 = 0.075 * (1 - 0.35 * t0), 0.075 * (1 - 0.35 * t1)
             quad = [(x0 - tan[0] * w0, h0, z0 - tan[1] * w0), (x0 + tan[0] * w0, h0, z0 + tan[1] * w0),
                     (x1 + tan[0] * w1, h1, z1 + tan[1] * w1), (x1 - tan[0] * w1, h1, z1 - tan[1] * w1)]
             c0 = (250, 255, 255) if s < 2 else (200, 244, 255)
             c1 = (230, 252, 255) if s < 1 else (150, 220, 250)
             F.add("u_jet", quad, [(0.1, t0), (0.4, t0), (0.4, t1), (0.1, t1)], colors=[c0, c0, c1, c1],
                   facing=(0, 1, 0), solid=False, **grp)
-        lx, lz = CX + rad[0] * (BOWL_R + 0.52), CZ + rad[1] * (BOWL_R + 0.52)
+        lx, lz = CX + rad[0] * (BOWL_R + 0.30), CZ + rad[1] * (BOWL_R + 0.30)
         star = [(lx + 0.16 * math.sin(math.radians(30 * q)) * (1 if q % 2 == 0 else 0.45), H_WATER + 0.015,
                  lz + 0.16 * math.cos(math.radians(30 * q)) * (1 if q % 2 == 0 else 0.45)) for q in range(12)]
         for q in range(0, 12, 2):
@@ -289,10 +309,10 @@ def build(F):
                   colors=[(235, 252, 255), (190, 236, 255), (255, 255, 255)], facing=(0, 1, 0), solid=False, **grp)
     _count("4 water jets + splashes", F, b)
 
-    # -- carved plaque slab on the south face, facing the reading tiles (94..95, 753)
+    # -- carved plaque slab on the south face, facing the reading tiles (93..95, 753)
     b = F.count(group="fountain")
-    zf = CZ + A_WALL + 0.09
-    px0, px1, ph0, ph1 = CX - 0.62, CX + 0.62, H_STEP + 0.02, H_CAP0 - 0.01
+    zf = CZ + A_WALL + 0.08
+    px0, px1, ph0, ph1 = CX - 0.50, CX + 0.50, H_STEP + 0.02, H_CAP0 - 0.01
     F.box("u_marble", px0, CZ + A_WALL - 0.02, px1, zf, ph0, ph1, (0, 0, 1, 0.3),
           color=lambda n, h: bake(n, h, 1.0, tint=(1.0, 0.99, 1.02)), sides="swet", **grp)
     F.add("u_marble", [(px0 + 0.08, ph1 - 0.06, zf + 0.004), (px0 + 0.08, ph0 + 0.05, zf + 0.004),

@@ -3834,9 +3834,21 @@
 			"playerPriority":	0,
 			"player":	"PLAYER_PV"
 		}, {
-			"name":	""
+			"name":	"SEQ_EVERSPRING_DAY",
+			"fileName":	"SEQ_EVERSPRING_DAY.sseq",
+			"bank":	"BANK_BGM_EVERSPRING_D",
+			"volume":	98,
+			"channelPriority":	30,
+			"playerPriority":	64,
+			"player":	"PLAYER_FIELD"
 		}, {
-			"name":	""
+			"name":	"SEQ_EVERSPRING_NIGHT",
+			"fileName":	"SEQ_EVERSPRING_NIGHT.sseq",
+			"bank":	"BANK_BGM_EVERSPRING_N",
+			"volume":	77,
+			"channelPriority":	30,
+			"playerPriority":	64,
+			"player":	"PLAYER_FIELD"
 		}, {
 			"name":	""
 		}, {
@@ -12758,9 +12770,13 @@
 			"fileName":	"BANK_BGM_DEMO01.sbnk",
 			"waves":	["WAVE_ARC_BASIC", "WAVE_ARC_BGM_DEMO01", "", ""]
 		}, {
-			"name":	""
+			"name":	"BANK_BGM_EVERSPRING_D",
+			"fileName":	"BANK_BGM_EVERSPRING_D.sbnk",
+			"waves":	["WAVE_ARC_BASIC", "WAVE_ARC_BGM_EVERSPRING_D", "", ""]
 		}, {
-			"name":	""
+			"name":	"BANK_BGM_EVERSPRING_N",
+			"fileName":	"BANK_BGM_EVERSPRING_N.sbnk",
+			"waves":	["WAVE_ARC_BASIC", "WAVE_ARC_BGM_EVERSPRING_N", "", ""]
 		}, {
 			"name":	""
 		}, {
@@ -14843,9 +14859,11 @@
 			"name":	"WAVE_ARC_BGM_DEMO01",
 			"fileName":	"WAVE_ARC_BGM_DEMO01.swar"
 		}, {
-			"name":	""
+			"name":	"WAVE_ARC_BGM_EVERSPRING_D",
+			"fileName":	"WAVE_ARC_BGM_EVERSPRING_D.swar"
 		}, {
-			"name":	""
+			"name":	"WAVE_ARC_BGM_EVERSPRING_N",
+			"fileName":	"WAVE_ARC_BGM_EVERSPRING_N.swar"
 		}, {
 			"name":	""
 		}, {

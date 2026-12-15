@@ -1,36 +1,44 @@
 #!/usr/bin/env python3
 """Everspring Sanctuary (Route 218) texture set: map_texture_set_077 = stock map_texture_set_015 +
-procedurally generated fairy-glade textures. Pure math (NumPy): periodic value noise, rounded-box SDF cobbles,
-trigonometric caustics, Voronoi facets, sphere-lit blossom clusters, all quantised onto hand-tuned 16-colour
-BGR555 palettes with a 4x4 Bayer ordered dither, so every texel snaps to Platinum's 16 px per tile pixel-art grid.
+Gen 5 mined pixel-art and hand-tuned fairy-glade textures + animated field textures for fldtanime.narc.
 
 Usage:
-  ~/.venvs/desmume/bin/python tools/everspring/textures_math.py                 dry run: table, VRAM, round-trip checks
-  ~/.venvs/desmume/bin/python tools/everspring/textures_math.py --preview DIR   also write DIR/<texture>.png (x8 sheet too)
+  ~/.venvs/desmume/bin/python tools/everspring/textures_math.py                 dry run: table, VRAM, anim & round-trip checks
+  ~/.venvs/desmume/bin/python tools/everspring/textures_math.py --preview DIR   also write DIR/<texture>.png + sheets
   ~/.venvs/desmume/bin/python tools/everspring/textures_math.py --write         write SET_REL (refuses if a check fails)
 
 Idempotent: the base is always stock set 015 read from git (BASE_REV:BASE_SET_REL), never the work tree, so reruns
 never append twice. Stock textures and palettes keep their names, texels and colours (asserted); the Everspring
-textures are appended after them. build_art.py drives this module (build_set()) and binds the materials.
+textures are appended after them. build_art.py drives this module (build_set() and build_animations()).
 
 Textures (pltt16, default 32x32, 16 texels per tile):
-  ev_window      256x256 rose window covering the central island
-  ev_rose/lilac  64x64 cutout canopies
-  ev_falls       waterfall curtains
-  ev_lily        floating lily cluster
-  ev_grass       twilight emerald meadow: blade strokes, clover sprigs, tiny lavender/pink flowers
-  ev_tgrass      fairy tall grass: overlapping fanned tufts with luminous pink / lavender petal tips
-  ev_spiral_flw  glowing spiral-blossom meadow: pink / cyan / gold pixel blossoms with mint halos.
-                 BLOSSOMS gives the exact texel boxes of three blossoms (build_art maps glow decals onto them)
-  ev_cobble      rounded-box SDF moonstone cobbles (running bond, bevel-lit) in mossy turquoise grout
-  ev_water       iridescent moonlit caustics: indigo depth, cyan/white caustic web, violet shimmer zones
-  ev_bridge      silver-lavender timber planks (rows 0..23) + rose-gold riveted trim band (rows 24..31)
-  ev_cliff       mossy moonstone courses with turquoise moss drips (terrace curbs, shore walls)
-  ev_blossom     sakura-pink and wisteria-lavender canopy clusters over plum shade; BARK = plum bark box
-  ev_marble      pale moonstone marble with soft veins and faint 1-tile flag seams (fountain, plaza)
-  ev_gardevoir   statue swatch atlas: emerald hair / pearl white / rose crystal / lavender-white folds (GV_UV)
-  ev_crystal     faceted violet-cyan Rift Conduit crystal (Voronoi facets with lit edges)
-  ev_mushroom    left: spotted magenta cap, gills and pale stem (MUSH_UV); right: warm lantern glow panel
+  ev_window      256x256 rose window covering the central 15x15 octagon
+  ev_cliff       256x64  8-tile non-repeating weathered moonlit sanctuary cliff + mossy brow + faceted stone footings
+  ev_rose/lilac  64x64   cutout Gen 5 mined (g5_54ki02bx + g5_54ki02dx) sakura & twilight-wisteria canopies
+  ev_falls       64x64   animated (16f/1t) silky vertical moonlit-aqua waterfall curtain + white side streams
+  ev_foam        64x16   cutout animated (16f/1t) Gen 5 mined (c2_taki_shibu_1, [:3,:]=0) billowing waterfall foam
+  ev_eddy        64x64   cutout animated (12f/2t) 2-band pixel-stepped concentric aqua/lavender plunge-pool ripples
+  ev_ripple      32x32   cutout animated (12f/3t) shimmering shoreline/piling water foam ring
+  ev_flame       16x16   cutout animated (8f/3t) neutral luminous flickering flame/wisp glow (vertex-color tintable)
+  ev_tgrass      16x16   Gen 5 mined (c1_kusa_ec2) scalloped tall-grass base; idx 0 = meadow-shadow green
+  ev_tgrass_tips 16x16   cutout Gen 5 mined (c1_kusa_ec1) lifted sunlit blade tips
+  ev_rock        32x32   top-lit weathered twilight-umber/slate sanctuary boulder with soft moss crown
+  ev_root        32x32   cutout linear-safe dark-teal/emerald AO shadow (horizontally uniform center u=0.48..0.52)
+  ev_petal       32x32   cutout fallen sakura & wisteria petal scatter decal for tree bases
+  ev_lily        32x32   cutout floating lily cluster with pink star blossom
+  ev_grass       32x32   twilight emerald meadow: blade strokes, clover sprigs, tiny lavender/pink petals
+  ev_shade       32x32   shaded twilight understory grass
+  ev_spiral_flw  32x32   glowing spiral-blossom meadow (BLOSSOMS gives exact texel boxes)
+  ev_flw_decal   32x32   cutout 4-quadrant pastel pixel blossom sheet
+  ev_tuft_decal  32x32   cutout standing grass tufts, path fringe, and shore foam (TUFT_UV)
+  ev_cobble      32x32   rounded-box SDF moonstone cobbles in sage-moss grout
+  ev_water       32x32   iridescent moonlit caustics
+  ev_bridge      32x32   silver-lavender timber planks + rose-gold riveted trim band
+  ev_blossom     32x32   sakura/wisteria cluster + plum bark box (BARK)
+  ev_marble      32x32   pale moonstone marble with soft veins and carved flag seams
+  ev_gardevoir   32x32   statue swatch atlas: jade hair / pearl white / rose crystal / fluted folds (GV_UV)
+  ev_crystal     32x32   faceted violet-cyan Rift Conduit crystal
+  ev_mushroom    32x32   spotted magenta cap, gills, stem + warm lantern glow panel (MUSH_UV)
 """
 import os
 import subprocess
@@ -64,8 +72,61 @@ TUFT_UV = {"tuft_a": (0, 0, 16, 16), "tuft_b": (16, 0, 32, 16), "edge": (0, 16, 
 BARK = (26, 25, 32, 32)
 GV_UV = {"hair": (1, 1, 15, 15), "pearl": (17, 1, 31, 15), "rose": (1, 17, 15, 31), "fold": (17, 17, 31, 31)}
 MUSH_UV = {"cap": (0, 0, 16, 18), "gills": (0, 18, 16, 21), "stem": (2, 21, 14, 32), "glow": (17, 1, 31, 31)}
-PAL_NAMES = {"ev_spiral_flw": "ev_spiralf_pl", "ev_flw_decal": "ev_flwdec_pl", "ev_tuft_decal": "ev_tuft_pl"}
-TRANSPARENT_TEX = {"ev_lily", "ev_rose", "ev_lilac", "ev_flw_decal", "ev_tuft_decal"}
+
+PAL_NAMES = {
+    "ev_spiral_flw": "ev_spiralf_pl",
+    "ev_flw_decal": "ev_flwdec_pl",
+    "ev_tuft_decal": "ev_tuft_pl",
+    "ev_tgrass_tips": "ev_tgtips_pl",
+}
+
+CUTOUT = {
+    "ev_lily",
+    "ev_rose",
+    "ev_lilac",
+    "ev_flw_decal",
+    "ev_tuft_decal",
+    "ev_tgrass_tips",
+    "ev_root",
+    "ev_petal",
+    "ev_foam",
+    "ev_eddy",
+    "ev_ripple",
+    "ev_flame",
+}
+TRANSPARENT_TEX = CUTOUT
+
+# Explicit (width, height) dimensions for every Everspring texture.
+SIZES = {
+    "ev_lily": (32, 32),
+    "ev_window": (256, 256),
+    "ev_falls": (64, 64),
+    "ev_foam": (64, 16),
+    "ev_eddy": (64, 64),
+    "ev_ripple": (32, 32),
+    "ev_flame": (16, 16),
+    "ev_rose": (64, 64),
+    "ev_lilac": (64, 64),
+    "ev_grass": (32, 32),
+    "ev_shade": (32, 32),
+    "ev_tgrass": (16, 16),
+    "ev_tgrass_tips": (16, 16),
+    "ev_spiral_flw": (32, 32),
+    "ev_flw_decal": (32, 32),
+    "ev_tuft_decal": (32, 32),
+    "ev_cobble": (32, 32),
+    "ev_water": (32, 32),
+    "ev_bridge": (32, 32),
+    "ev_cliff": (256, 64),
+    "ev_rock": (32, 32),
+    "ev_root": (32, 32),
+    "ev_petal": (32, 32),
+    "ev_blossom": (32, 32),
+    "ev_marble": (32, 32),
+    "ev_gardevoir": (32, 32),
+    "ev_crystal": (32, 32),
+    "ev_mushroom": (32, 32),
+}
 
 # Sakura / Wisteria re-palette of stock Platinum tree01 / conttree_t (0 = transparent, 1 = spring grass base, 2..8 sakura, 9..14 bark)
 SAKURA_TREE_PAL = [
@@ -86,6 +147,12 @@ SAKURA_TREE_PAL = [
     (128,  98,  92),  # 14 mid cherry-wood bark
     (240, 224, 236),  # 15 unused soft blush
 ]
+
+
+def tex_size(name):
+    """Return (width, height) for any Everspring texture."""
+    sz = SIZES.get(name, (N, N))
+    return (sz, sz) if isinstance(sz, int) else tuple(sz)
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -142,7 +209,18 @@ def put(img, x, y, v):
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# the twelve textures: each returns (index grid 32x32, 16 RGB colours)
+# cohesive Everspring spring-emerald tall-grass palette (harmonizes seamlessly with tinted ev_grass #34865B..#6DC68D)
+# index 0 = rich meadow-shadow green on opaque ev_tgrass (transparent on cutout ev_tgrass_tips)
+# ---------------------------------------------------------------------------------------------------------------
+
+TGRASS_PAL_HEX = (
+    "2e8456 184a36 226444 308052 429c62 58b872 76d286 9ae8a0 "
+    "c0f6c0 e0b0e8 f6b8da ffe6f2 246e48 38905c 66c67e b4eeac"
+)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# textures: each returns (index grid HxW, 16 RGB colours)
 # ---------------------------------------------------------------------------------------------------------------
 
 def tex_grass():
@@ -172,30 +250,15 @@ def tex_grass():
 
 
 def tex_tgrass():
-    # Authentic Platinum emerald tall-grass ground bed (3D standing tuft cards sit on top of this)
-    pal = [(26, 78, 52), (36, 98, 64), (48, 122, 74), (62, 146, 86), (78, 172, 98), (98, 194, 112), (124, 214, 130),
-           (152, 232, 150), (182, 244, 172), (182, 136, 210), (218, 174, 238), (242, 214, 252), (214, 124, 174),
-           (244, 168, 208), (255, 214, 234), (42, 110, 72)]
-    img = ramp(0.32 + 0.48 * fbm(21), [1, 2, 3], 0.8)
-    rng = np.random.RandomState(218)
-    for row in range(4):
-        y0 = row * 8 + 7
-        for col in range(4):
-            cx = col * 8 + (4 if row % 2 else 0) + rng.uniform(2, 5)
-            for k in range(5):
-                lean = (k - 2.0) * 0.22
-                h = rng.uniform(5, 9) - abs(k - 2.0) * 0.8
-                for s in range(int(h) + 1):
-                    f = s / h
-                    x = cx + (k - 2.0) * 0.85 + lean * s * 0.5
-                    y = y0 - s
-                    shade = 3 + int(4 * f)
-                    put(img, x, y, min(shade, 8))
-                    if k in (0, 4) and s < h - 1:
-                        put(img, x + (-1 if k == 0 else 1), y, 0)
-            for dx in range(-3, 4):
-                put(img, cx + dx, y0 + 1, 0)
-    return img, pal
+    """16x16 authentic Gen 5 scalloped tall-grass base mined from c1_kusa_ec2.png.
+    Index 0 stays a rich meadow-shadow green (#2e8456) so outer borders stay organically scalloped
+    while interior tiles knit cleanly with zero harsh checkerboard gutters."""
+    return moonrise.load_quantized("c1_kusa_ec2.png", (16, 16), TGRASS_PAL_HEX, cutout=True, lo=1, hi=5)
+
+
+def tex_tgrass_tips():
+    """16x16 cutout (c0=1) Gen 5 lifted sunlit tall-grass blade tips mined from c1_kusa_ec1.png."""
+    return moonrise.load_quantized("c1_kusa_ec1.png", (16, 16), TGRASS_PAL_HEX, cutout=True, lo=3, hi=7)
 
 
 def tex_spiral_flw():
@@ -252,7 +315,7 @@ def tex_cobble():
 
 def tex_flw_decal():
     """Color-0-transparent (c0=1) 32x32 pastel blossom decal sheet (four 16x16 quadrants: pink, lav, cream, mix).
-    Draws delicate Gen-4 style pixel flowers directly over tall grass with zero opaque square backdrop."""
+    Draws delicate Gen-4/5 style pixel flowers directly over tall grass with zero opaque square backdrop."""
     pal = [
         (0, 0, 0),        #  0 transparent (c0=1)
         (168,  84, 138),  #  1 sakura shadow
@@ -274,11 +337,9 @@ def tex_flw_decal():
     img = np.zeros((N, N), dtype=int)
 
     def draw_flower(cx, cy, sh, md, br, hi, core=15, big=True):
-        # Tiny green calyx leaves peeking diagonally under petals
         for dx, dy in ((-2, 2), (2, 2)):
             put(img, cx + dx, cy + dy, 13)
         put(img, cx - 1, cy + 2, 14)
-        # Soft 5-petal pixel blossom (organic cross + diagonal tips, no square box)
         for dx, dy in ((0, -2), (-2, 0), (2, 0), (0, 2)):
             put(img, cx + dx, cy + dy, sh if dy > 0 else md)
         if big:
@@ -289,16 +350,12 @@ def tex_flw_decal():
         put(img, cx - 1, cy - 1, hi)
         put(img, cx, cy, core)
 
-    # Quadrant 0 (0..16, 0..16): pink sakura cluster (main blossom + small bud)
     draw_flower(7, 8, 1, 2, 3, 4, core=15, big=True)
     draw_flower(12, 4, 1, 2, 3, 4, core=12, big=False)
-    # Quadrant 1 (16..32, 0..16): soft wisteria-lavender cluster
     draw_flower(23, 8, 5, 6, 7, 8, core=12, big=True)
     draw_flower(19, 12, 5, 6, 7, 8, core=15, big=False)
-    # Quadrant 2 (0..16, 16..32): warm starlight-cream cluster
     draw_flower(8, 24, 9, 10, 11, 12, core=15, big=True)
     draw_flower(4, 20, 1, 2, 3, 4, core=15, big=False)
-    # Quadrant 3 (16..32, 16..32): mixed pink + lavender pair
     draw_flower(21, 22, 1, 2, 3, 4, core=15, big=False)
     draw_flower(27, 26, 5, 6, 7, 8, core=12, big=False)
     return img, pal
@@ -345,24 +402,182 @@ def tex_bridge():
 
 
 def tex_cliff():
-    # Warm-cool weathered limestone courses with vibrant spring emerald overhanging grass lips (matches ev_grass!)
-    pal = [(54, 52, 66), (76, 74, 90), (98, 96, 114), (122, 120, 138), (144, 142, 160), (166, 164, 180),
-           (188, 186, 200), (208, 206, 218), (44, 112, 68), (62, 148, 86), (86, 182, 104), (118, 212, 126),
-           (146, 228, 148), (178, 242, 170), (112, 110, 136), (156, 152, 174)]
-    row = (Y // 8).astype(int)
-    off = (row % 2) * 8
-    bx = ((X + off) % 16)
-    by = Y % 8
-    edge = np.minimum(np.minimum(bx, 15 - bx), np.minimum(by, 7 - by))
-    t = 0.5 + 0.25 * (by < 2) - 0.25 * (by > 5) + 0.18 * (bx < 2) - 0.12 * (bx > 13) + 0.3 * (fbm(71) - 0.5)
-    alt = ((X + off) // 16 + row) % 3
-    img = np.where(alt == 0, ramp(t, [1, 2, 3, 4, 5, 6, 7]), np.where(alt == 1, ramp(t, [1, 14, 3, 4, 15, 6, 7]),
-                                                                       ramp(t, [1, 2, 14, 4, 5, 15, 7])))
-    img = np.where(edge == 0, np.where((by == 7) | (bx == 15), 0, 2), img)
-    moss = pnoise(8, 72) + 0.6 * pnoise(16, 73)
-    drip = (by <= (moss * 4.5).astype(int)) & (moss > 0.50)
-    img = np.where(drip, ramp(moss - 0.25 + 0.18 * (by == 0), [8, 9, 10, 11]), img)
-    img = np.where(drip & (by <= 1), np.where(by == 0, 13, 12), img)
+    """256x64 (8-tile wide) non-repeating sculpted moonlit coastal sanctuary cliff rock.
+    - Top rows (y <= 11, v <= 0.18): organic scalloped spring-emerald mossy grass overhang brow.
+    - Mid rock face (y = 12..51, v = 0.20..0.80): striated & weathered coastal limestone-slate facets
+      blended with b2_yamagake01.png strata rhythm (ZERO brick grid, ZERO low-freq column wave banding).
+    - Bottom rows (y = 52..63): sculpted faceted dark-slate footing stones grounding the cliff base."""
+    pal = moonrise.palette(
+        "242234 34324a 484662 5d5c7a 737290 8b8ba8 a4a5be bdbecf "
+        "d3d4e2 52646c 6a7e82 1e563a 2e7850 449c68 62be80 8cdca0"
+    )
+    rng = np.random.RandomState(2187)
+    y64, x256 = np.mgrid[:64, :256]
+
+    n64 = moonrise._periodic_noise(64, 256, 64, rng)
+    n32 = moonrise._periodic_noise(64, 256, 32, rng)
+    n16 = moonrise._periodic_noise(64, 256, 16, rng)
+    n8 = moonrise._periodic_noise(64, 256, 8, rng)
+    n4 = moonrise._periodic_noise(64, 256, 4, rng)
+
+    # Blend subtle hand-pixeled diagonal rock ledge rhythm from real Gen 5 b2_yamagake01.png
+    yama_idx, _ = moonrise.load_quantized("b2_yamagake01.png", (16, 32), pal, cutout=False, lo=0, hi=10)
+    yama_norm = (yama_idx / 10.0) - 0.5
+    # Offset every 2 tiles vertically so the mined rock strata never repeats identically across the 8-tile span
+    yama_256 = np.zeros((64, 256), dtype=float)
+    for k in range(16):
+        rolled = np.roll(yama_norm, (k * 7) % 32, axis=0)
+        tile_64 = np.vstack([rolled, np.roll(rolled, 13, axis=0)])
+        yama_256[:, k * 16:(k + 1) * 16] = tile_64
+
+    # High-frequency vertical rock fluting (avoiding noise(32)/noise(64) column banding!)
+    col_striate = (
+        np.mean(n16, axis=0, keepdims=True) * 1.10
+        + np.mean(n8, axis=0, keepdims=True) * 1.25
+        + np.mean(n4, axis=0, keepdims=True) * 0.72
+    )
+    fine_grain = n16 * 0.62 + n8 * 0.58 + n4 * 0.42 + yama_256 * 1.35
+
+    # Top-lit moonlit coastal slate face (brighter near upper ridge, grounding darker toward base)
+    cliff = np.clip(np.round(4.9 + col_striate + fine_grain - (y64 / 64.0) * 1.25), 2, 8).astype(int)
+
+    # Crisp dark vertical rock fissures & weathered cracks
+    crevice = (np.mean(n8, axis=0, keepdims=True) + n4 * 0.38) < -0.54
+    cliff = np.where(crevice, 1, cliff)
+    deep_crack = (np.mean(n8, axis=0, keepdims=True) + n4 * 0.45) < -0.78
+    cliff = np.where(deep_crack, 0, cliff)
+
+    # Subtle coastal mossy-slate weathering flecks along upper ledges (indices 9..10)
+    moss_stain = (y64 >= 12) & (y64 < 28) & ((n16 * 0.6 + n8 * 0.7) > 0.56) & (cliff >= 3) & (cliff <= 5)
+    cliff = np.where(moss_stain, np.where(y64 < 20, 10, 9), cliff)
+
+    # Sculpted faceted dark-slate footing stones along bottom 10..12 rows (organic stones, NOT a hard black horizontal bar!)
+    stone_top = 52 + (n16 * 2.8 + n8 * 2.0 + n4 * 1.1).astype(int)
+    stone_val = np.clip(np.round(2.9 + n16 * 1.3 + n8 * 0.95 - (y64 - 52) * 0.12), 1, 5).astype(int)
+    stone_seam = (y64 >= stone_top) & ((np.abs(n8 + n4 * 0.5) < 0.06) | ((y64 == stone_top) & (n8 < 0.25)))
+    cliff = np.where(y64 >= stone_top, np.where(stone_seam, 1, stone_val), cliff)
+
+    # Deeply scalloped organic spring-emerald grass overhang brow strictly within top 6..11 rows (v <= 0.18)
+    edge = np.clip(np.round(7.6 + n64 * 1.5 + n32 * 1.6 + n16 * 1.3 + n8 * 0.8), 5, 11).astype(int)
+    brow_tone = np.clip(np.round(14.8 - y64 * 0.34 + n8 * 0.55), 11, 15).astype(int)
+    cliff = np.where(y64 < edge, brow_tone, cliff)
+    # Crisp 1-2 px under-lip shadow right below the grass overhang
+    cliff = np.where((y64 >= edge) & (y64 <= edge + 1), 1, cliff)
+    return cliff, pal
+
+
+def tex_rock():
+    """32x32 sculpted top-lit twilight-umber/slate sanctuary boulder & coastal islet rock with soft moss crown.
+    Strictly top-lit (bright sunlit moss/stone crown -> dark grounded umber-slate base, NEVER inverted!)."""
+    pal = moonrise.palette(
+        "241e2a 372f40 4c4356 64596e 7c7186 958a9eaea4b6 c6becb "
+        "dcd6e0 eeebf0 5a5064 22583c 347c54 4ca26e 6ec28a 96deaa".replace("958a9eaea4b6", "958a9e aea4b6")
+    )
+    rng = np.random.RandomState(2189)
+    n16 = moonrise._periodic_noise(N, N, 16, rng)
+    n8 = moonrise._periodic_noise(N, N, 8, rng)
+    n4 = moonrise._periodic_noise(N, N, 4, rng)
+    n2 = moonrise._periodic_noise(N, N, 2, rng)
+
+    # Horizontally seamless 360-degree periodic top-lit stone shading (ZERO vertical wrap seam at X=0/31!)
+    horiz = np.cos(2.0 * np.pi * (X - 10.0) / float(N)) * 0.65
+    top_light = (1.0 - Y / 31.0) * 3.8 + horiz - np.clip((Y - 21.0) / 10.0, 0.0, 1.0) * 1.1
+    crag = n16 * 0.65 + n8 * 0.85 + n4 * 0.60 + n2 * 0.30
+    val = np.clip(np.round(3.3 + top_light + crag), 2, 8).astype(int)
+
+    # Subtle weathered stone facets (never pitch-black gashes, strictly periodic across X=0/31)
+    crack = (n8 + n4 * 0.55) < -0.82
+    val = np.where(crack, 2, val)
+    val = np.where(Y > 30, 1, val)
+
+    # Soft spring-emerald moss crown draping organically across the top facets (y <= 8)
+    moss_edge = np.clip(np.round(5.6 + n16 * 2.0 + n8 * 1.6 + n4 * 0.8), 2, 8).astype(int)
+    moss_val = np.clip(np.round(14.8 - Y * 0.30 + n4 * 0.50), 12, 15).astype(int)
+    val = np.where(Y < moss_edge, moss_val, val)
+    val = np.where(Y == moss_edge, 2, val)
+    return val, pal
+
+
+def tex_root():
+    """32x32 cutout (c0=1) linear-safe soft dark-teal/emerald ambient-occlusion contact shadow.
+    Horizontally uniform across the center band (u = 0.44..0.56, x = 14..17) so sampling u=0.48..0.52
+    for linear cliff-base edge_strip AO produces zero semicircular arch artifacts, while full-quad
+    sampling (0..1, 0..1) gives an organic radial contact shadow under trees, rocks, and props."""
+    pal = moonrise.palette(
+        "000000 12362a 1b4c3b 26654d 347e60 449674 163f32 205844 "
+        "2d7258 3c8a6a 0e2c22 184435 235d47 30765a 3e8f6e 4ea680"
+    )
+    rng = np.random.RandomState(2191)
+    n4 = moonrise._periodic_noise(N, N, 4, rng)
+    u = (X - 15.5) / 15.0
+    v = (Y - 15.5) / 15.0
+    r_radial = np.hypot(u, v) + n4 * 0.055
+    r_linear = np.abs(v)
+
+    # Smoothly flatten to purely vertical falloff in the center strip |x - 15.5| <= 2.2 (covers u=0.44..0.56)
+    center_blend = np.clip((np.abs(X - 15.5) - 2.0) / 3.0, 0.0, 1.0)
+    shadow = r_linear * (1.0 - center_blend) + r_radial * center_blend
+
+    # Darkest in core (index 1) stepping gently out to soft emerald-teal rim (index 4), transparent beyond 0.96
+    tone = np.clip(np.round(1.0 + shadow * 3.1), 1, 4).astype(int)
+    img = np.where(shadow < 0.96, tone, 0)
+    return img, pal
+
+
+def tex_petal():
+    """32x32 cutout (c0=1) crisp fallen sakura-pink & twilight-wisteria petal scatter decal for tree bases."""
+    pal = moonrise.palette(
+        "000000 9c3e78 cc5c9c ed8ec2 fcbcd8 ffe6f2 66489a 8e6cc8 "
+        "b698ea dac6fc f2e8ff 245a3e 3a7c58 d880b2 a886dc fff6fa"
+    )
+    img = np.zeros((N, N), dtype=int)
+    # Organic scattered fallen petals (sakura pink & wisteria lavender), ~16-20% coverage for delicate ground dressing
+    petals = [
+        # (cx, cy, kind, shape)  kind: 0 = sakura, 1 = wisteria
+        (4, 5, 0, "diag_r"),
+        (11, 3, 1, "horiz"),
+        (19, 6, 0, "oval"),
+        (27, 4, 1, "diag_l"),
+        (7, 13, 1, "oval"),
+        (15, 11, 0, "diag_l"),
+        (24, 14, 0, "horiz"),
+        (29, 10, 1, "speck"),
+        (3, 21, 0, "horiz"),
+        (10, 24, 0, "diag_r"),
+        (17, 19, 1, "diag_r"),
+        (22, 26, 0, "oval"),
+        (28, 22, 1, "horiz"),
+        (6, 29, 1, "diag_l"),
+        (14, 28, 0, "speck"),
+        (26, 29, 0, "diag_r"),
+    ]
+    for cx, cy, kind, shape in petals:
+        sh, md, br, hi = (1, 2, 3, 4) if kind == 0 else (6, 7, 8, 9)
+        if shape == "oval":
+            put(img, cx, cy - 1, hi)
+            put(img, cx + 1, cy - 1, br)
+            put(img, cx - 1, cy, br)
+            put(img, cx, cy, br)
+            put(img, cx + 1, cy, md)
+            put(img, cx, cy + 1, sh)
+        elif shape == "diag_r":
+            put(img, cx, cy, hi)
+            put(img, cx + 1, cy, br)
+            put(img, cx + 1, cy + 1, md)
+            put(img, cx + 2, cy + 1, sh)
+        elif shape == "diag_l":
+            put(img, cx + 1, cy, hi)
+            put(img, cx, cy, br)
+            put(img, cx, cy + 1, md)
+            put(img, cx - 1, cy + 1, sh)
+        elif shape == "horiz":
+            put(img, cx - 1, cy, br)
+            put(img, cx, cy, hi)
+            put(img, cx + 1, cy, md)
+            put(img, cx, cy + 1, sh)
+        else:
+            put(img, cx, cy, hi)
+            put(img, cx + 1, cy, md)
     return img, pal
 
 
@@ -426,12 +641,10 @@ def tex_gardevoir():
     img = np.zeros((N, N), int)
     q = (X >= 16).astype(int) + 2 * (Y >= 16).astype(int)
     lx, ly = X % 16, Y % 16
-    # Subtle carved pixel chisel grain + stone shadow lines so the statue reads as DS carved stone, not smooth N64 cones
     chisel = 0.14 * (pnoise(16, 107) - 0.5)
     hair = 0.52 + 0.28 * np.sin(TAU * (lx * 2 + ly) / 16.0) * 0.55 + chisel - 0.02 * ly
     pearl = 0.66 + 0.26 * (fbm(102) - 0.5) + chisel
     rose = np.where(lx + ly < 15, 0.78 - 0.03 * ly, 0.45 + 0.02 * lx) + 0.12 * (lx == ly)
-    # Crisp vertical fluted chisel lines on the marble gown swatch
     flute_line = (lx % 4 == 0)
     fold = np.where(flute_line, 0.18, 0.64 + 0.24 * (fbm(103) - 0.5) + chisel)
     img = np.where(q == 0, ramp(hair, [0, 1, 2, 3]), img)
@@ -469,7 +682,6 @@ def tex_tuft_decal():
     img = np.zeros((N, N), dtype=int)
 
     def draw_blade_tuft(ox, oy, with_petal=False):
-        # 5 lush upward-fanning DS tall-grass blades (base y=15, tips y=3..7) with dark outline
         blades = [(3, 9, -0.25), (6, 12, -0.10), (8, 13, 0.0), (10, 12, 0.12), (13, 9, 0.25)]
         for bx, bh, lean in blades:
             for s in range(bh):
@@ -494,7 +706,6 @@ def tex_tuft_decal():
     draw_blade_tuft(0, 0, with_petal=False)
     draw_blade_tuft(16, 0, with_petal=True)
 
-    # Bottom-left (0..16, 16..32): irregular tufted spring grass fringe along y=16..22 (hangs over path edge!)
     heights = [5, 7, 6, 4, 6, 8, 7, 5, 4, 7, 6, 5, 7, 8, 6, 4]
     for dx, hh in enumerate(heights):
         for dy in range(hh):
@@ -502,7 +713,6 @@ def tex_tuft_decal():
             col = 15 if dy < hh - 2 else (14 if dy == hh - 2 else 1)
             img[y, dx] = col
 
-    # Bottom-right (16..32, 16..32): soft dithered shoreline water foam along y=16..22
     foam_h = [4, 5, 6, 5, 4, 3, 5, 6, 5, 4, 5, 6, 5, 4, 3, 4]
     for dx, fh in enumerate(foam_h):
         for dy in range(fh):
@@ -534,8 +744,8 @@ def tex_crystal():
         d1 = np.where(closer, d, d1)
     img = np.where(kind == 0, ramp(val, [1, 2, 13, 3, 4, 5, 6]), ramp(val, [7, 8, 14, 9, 10, 11]))
     edge = d2 - d1
-    img = np.where(edge < 0.9, np.where((X + Y) % 2 == 0, 12, 15), img)  # bright facet edges
-    img = np.where((edge >= 0.9) & (edge < 1.6) & (val < 0.4), 0, img)   # dark facet shadows
+    img = np.where(edge < 0.9, np.where((X + Y) % 2 == 0, 12, 15), img)
+    img = np.where((edge >= 0.9) & (edge < 1.6) & (val < 0.4), 0, img)
     return img, pal
 
 
@@ -545,7 +755,6 @@ def tex_mushroom():
            (246, 170, 70), (255, 214, 120), (255, 240, 190), (255, 255, 236)]
     img = np.zeros((N, N), int)
     left = X < 16
-    # cap: dome-lit, cyan and white spots
     cx, cy = 7.5, 15.0
     d = np.hypot((X + 0.5 - 8) / 8.0, (Y + 0.5 - cy) / 15.0)
     lit = np.clip(1.15 - d - 0.25 * (X - 4) / 12.0, 0, 1)
@@ -554,10 +763,9 @@ def tex_mushroom():
         ds = np.hypot(X + 0.5 - sx, Y + 0.5 - sy)
         cap = np.where(ds < sr, np.where(ds < sr * 0.5, 6, 5), cap)
     img = np.where(left & (Y < 18), cap, img)
-    img = np.where(left & (Y >= 18) & (Y < 21), np.where(X % 2 == 0, 1, 0), img)       # gills
+    img = np.where(left & (Y >= 18) & (Y < 21), np.where(X % 2 == 0, 1, 0), img)
     stem = ramp(0.35 + 0.6 * (1 - np.abs(X + 0.5 - 8) / 8.0) + 0.08 * (fbm(121) - 0.5), [7, 8, 9])
     img = np.where(left & (Y >= 21), stem, img)
-    # lantern glow panel: radial warm glow inside a dark frame with a cross mullion
     g = np.hypot(X + 0.5 - 24, (Y + 0.5 - 16) * 0.55) / 9.0
     glow = ramp(1 - g, [11, 12, 13, 14, 15], 1.0)
     frame = (X == 16) | (X == 31) | (Y == 0) | (Y == 31) | ((X == 24) & (np.abs(Y - 16) > 3)) | \
@@ -566,14 +774,45 @@ def tex_mushroom():
     return img, pal
 
 
-SIZES = {"ev_window": 256, "ev_rose": 64, "ev_lilac": 64}
-TEXTURES = [("ev_lily", moonrise.lilies), ("ev_window", moonrise.rose_window), ("ev_falls", moonrise.falls),
-            ("ev_rose", lambda: moonrise.crown(False)), ("ev_lilac", lambda: moonrise.crown(True)),
-            ("ev_grass", tex_grass), ("ev_shade", tex_grass), ("ev_tgrass", tex_tgrass), ("ev_spiral_flw", tex_spiral_flw),
-            ("ev_flw_decal", tex_flw_decal), ("ev_tuft_decal", tex_tuft_decal),
-            ("ev_cobble", tex_cobble), ("ev_water", tex_water), ("ev_bridge", tex_bridge), ("ev_cliff", tex_cliff),
-            ("ev_blossom", tex_blossom), ("ev_marble", tex_marble), ("ev_gardevoir", tex_gardevoir),
-            ("ev_crystal", tex_crystal), ("ev_mushroom", tex_mushroom)]
+TEXTURES = [
+    ("ev_lily", moonrise.lilies),
+    ("ev_window", moonrise.rose_window),
+    ("ev_falls", moonrise.falls),
+    ("ev_foam", moonrise.foam),
+    ("ev_eddy", moonrise.eddy),
+    ("ev_ripple", moonrise.ripple),
+    ("ev_flame", moonrise.flame),
+    ("ev_rose", lambda: moonrise.crown(False)),
+    ("ev_lilac", lambda: moonrise.crown(True)),
+    ("ev_grass", tex_grass),
+    ("ev_shade", tex_grass),
+    ("ev_tgrass", tex_tgrass),
+    ("ev_tgrass_tips", tex_tgrass_tips),
+    ("ev_spiral_flw", tex_spiral_flw),
+    ("ev_flw_decal", tex_flw_decal),
+    ("ev_tuft_decal", tex_tuft_decal),
+    ("ev_cobble", tex_cobble),
+    ("ev_water", tex_water),
+    ("ev_bridge", tex_bridge),
+    ("ev_cliff", tex_cliff),
+    ("ev_rock", tex_rock),
+    ("ev_root", tex_root),
+    ("ev_petal", tex_petal),
+    ("ev_blossom", tex_blossom),
+    ("ev_marble", tex_marble),
+    ("ev_gardevoir", tex_gardevoir),
+    ("ev_crystal", tex_crystal),
+    ("ev_mushroom", tex_mushroom),
+]
+
+# Animated field texture specifications: (name, ticks_per_frame, frames_fn)
+ANIMATION_SPECS = [
+    ("ev_falls", 1, moonrise.falls_frames),
+    ("ev_foam", 1, moonrise.foam_frames),
+    ("ev_eddy", 2, moonrise.eddy_frames),
+    ("ev_ripple", 3, moonrise.ripple_frames),
+    ("ev_flame", 3, moonrise.flame_frames),
+]
 
 
 def pal_name(tex):
@@ -589,32 +828,76 @@ def pal_name(tex):
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# encode, append, verify
+# encode, animate, append, verify
 # ---------------------------------------------------------------------------------------------------------------
 
+def texels(idx):
+    idx = np.asarray(idx, dtype=int)
+    assert idx.min() >= 0 and idx.max() < 16
+    return (idx[:, ::2] | (idx[:, 1::2] << 4)).astype("uint8").tobytes()
+
+
 def generate():
-    """-> [(name, index grid (np int), palette RGB list (snapped to BGR555))]."""
+    """-> [(name, index grid (np int, HxW), palette RGB list (snapped to BGR555))]."""
     out = []
-    # Keep the green ground planes below the value of the pink canopies.
-    tint = {"ev_shade": (.54, .49, .79), "ev_grass": (.79, .87, .99), "ev_spiral_flw": (.79, .87, .99),
-            "ev_cobble": (.95, .89, .96), "ev_bridge": (.83, .79, .85)}
+    # Keep the green ground planes below the value of the pink/lavender canopies.
+    tint = {
+        "ev_shade": (0.54, 0.49, 0.79),
+        "ev_grass": (0.79, 0.87, 0.99),
+        "ev_spiral_flw": (0.79, 0.87, 0.99),
+        "ev_cobble": (0.95, 0.89, 0.96),
+        "ev_bridge": (0.83, 0.79, 0.85),
+    }
     for name, fn in TEXTURES:
         idx, pal = fn()
         if name in tint:
-            pal = [tuple(round(v*s) for v, s in zip(c, tint[name])) for c in pal]
+            pal = [tuple(round(v * s) for v, s in zip(c, tint[name])) for c in pal]
         idx = np.asarray(idx, int)
-        assert idx.shape == (SIZES.get(name, N),) * 2 and idx.min() >= 0 and idx.max() < 16, name
+        w, h = tex_size(name)
+        assert idx.shape == (h, w) and idx.min() >= 0 and idx.max() < 16, (name, idx.shape, (h, w))
         assert len(pal) == 16, name
         out.append((name, idx, [snap(c) for c in pal]))
     return out
 
 
 def encode(name, idx, pal):
-    flat = idx.reshape(-1).tolist()
-    data = bytes(flat[i] | flat[i + 1] << 4 for i in range(0, len(flat), 2))
-    c0 = 1 if name in TRANSPARENT_TEX else 0
-    tex = dict(name=name, fmt=3, w=idx.shape[1], h=idx.shape[0], c0=c0, data=data)
+    c0 = 1 if name in CUTOUT else 0
+    tex = dict(name=name, fmt=3, w=idx.shape[1], h=idx.shape[0], c0=c0, data=texels(idx))
     return tex, dict(name=pal_name(name), colors=[nsbtx.bgr555(c) for c in pal], pltt4=0)
+
+
+def build_animations():
+    """Build animated field texture NSBTX blobs for res/prebuilt/data/fldtanime.narc.
+    -> {name: (num_frames, ticks_per_frame, nsbtx_blob)} matching tools/eterna_forest/woodland.py format.
+    Asserts:
+      - name starts with 'ev_' and len(name) <= 16 (<= NAME_MAX)
+      - 1 < num_frames < 18
+      - every visible texel oscillates across the cycle (np.ptp(frames, axis=0) > 0)
+      - all frame blobs are unique and round-trip cleanly through nsbtx.parse()."""
+    packed = {}
+    for name, ticks, fn in ANIMATION_SPECS:
+        frames, _ = fn()
+        frames = np.asarray(frames, dtype=int)
+        n_frames = len(frames)
+        w, h = tex_size(name)
+        assert name.startswith("ev_") and len(name) <= NAME_MAX, name
+        assert 1 < n_frames < 18, (name, n_frames)
+        assert frames.shape == (n_frames, h, w), (name, frames.shape, (n_frames, h, w))
+        visible = frames.max(axis=0) > 0 if name in CUTOUT else np.ones((h, w), dtype=bool)
+        assert np.any(visible), f"{name}: no visible texels"
+        frozen = visible & (np.ptp(frames, axis=0) == 0)
+        assert not np.any(frozen), f"{name}: {int(frozen.sum())} visible texels do not oscillate"
+
+        c0 = 1 if name in CUTOUT else 0
+        base_tex = dict(name=name, fmt=3, w=w, h=h, c0=c0, data=texels(frames[0]))
+        sequence = [dict(base_tex, name=f"{name}.{i}", data=texels(f)) for i, f in enumerate(frames)]
+        blob = nsbtx.build(sequence, [])
+        decoded = nsbtx.parse(blob)["textures"]
+        assert len(decoded) == n_frames, name
+        assert decoded[0]["data"] == base_tex["data"], name
+        assert len({t["data"] for t in decoded}) == n_frames, f"{name}: duplicate animation frames"
+        packed[name] = (n_frames, ticks, blob)
+    return packed
 
 
 def git_bytes(rev, rel):
@@ -622,13 +905,15 @@ def git_bytes(rev, rel):
 
 
 def build_set():
-    """-> dict(bytes, rows, fails, vram=(base, out), table={tex: (palette, (w, h))}, generated)."""
+    """-> dict(bytes, rows, fails, vram=(base, out), table={tex: (palette, (w, h))},
+              generated, decoded, stock_textures, stock_palettes, animations)."""
     fails = []
     base_bytes = git_bytes(BASE_REV, BASE_SET_REL)
     base = nsbtx.parse(base_bytes)
     T = {t["name"] for t in base["textures"]}
     P = {p["name"] for p in base["palettes"]}
     gen = generate()
+    anims = build_animations()
     new_t, new_p, rows = [], [], []
     for name, idx, pal in gen:
         t, p = encode(name, idx, pal)
@@ -665,8 +950,9 @@ def build_set():
             fails.append(f"{name}: missing after build")
             continue
         rgba, ind = nsbtx.decode(t2, p2["colors"])
-        want_c0 = 1 if name in TRANSPARENT_TEX else 0
-        if (t2["fmt"], t2["w"], t2["h"], t2["c0"]) != (3, *idx.shape, want_c0):
+        want_c0 = 1 if name in CUTOUT else 0
+        w, h = idx.shape[1], idx.shape[0]
+        if (t2["fmt"], t2["w"], t2["h"], t2["c0"]) != (3, w, h, want_c0):
             fails.append(f"{name}: format/size changed in the round trip")
         if [list(r) for r in ind] != idx.tolist():
             fails.append(f"{name}: texel indices differ after the round trip")
@@ -676,6 +962,19 @@ def build_set():
         if got is not None and got != want:
             fails.append(f"{name}: decoded colours differ from the BGR555 palette")
         decoded[name] = (rgba, ind)
+    # Verify animation frame 0 is byte-identical to static texture in map_texture_set_077
+    for name, (n_frames, ticks, blob) in anims.items():
+        t2 = OT.get(name)
+        if not t2:
+            fails.append(f"animation {name}: missing from map_texture_set_077")
+            continue
+        a_tex = nsbtx.parse(blob)["textures"]
+        if len(a_tex) != n_frames:
+            fails.append(f"animation {name}: frame count mismatch ({len(a_tex)} != {n_frames})")
+        if a_tex[0]["data"] != t2["data"]:
+            fails.append(f"animation {name}: frame 0 data differs from static texture in set 077")
+        if (a_tex[0]["w"], a_tex[0]["h"], a_tex[0]["c0"]) != (t2["w"], t2["h"], t2["c0"]):
+            fails.append(f"animation {name}: frame 0 dims/c0 differ from static texture in set 077")
     if len(so["textures"]) != len(sb["textures"]) + len(new_t) or len(so["palettes"]) != len(sb["palettes"]) + len(new_p):
         fails.append("entry count mismatch")
     vb, vo = nsbtx.vram_usage(sb), nsbtx.vram_usage(so)
@@ -690,27 +989,50 @@ def build_set():
     table["tree01"] = ("ev_tree_pl", (64, 64))
     table["conttree_t"] = ("ev_tree_pl", (64, 64))
     table["conttree_b"] = ("ev_tree_pl", (64, 64))
-    for name, _, _ in gen:
-        table[name] = (pal_name(name), (SIZES.get(name, N),) * 2)
-    return dict(bytes=out, rows=rows, fails=fails, vram=(vb, vo), table=table, generated=gen, decoded=decoded,
-                stock_textures=len(sb["textures"]), stock_palettes=len(sb["palettes"]))
+    for name, idx, _ in gen:
+        table[name] = (pal_name(name), (idx.shape[1], idx.shape[0]))
+    return dict(
+        bytes=out,
+        rows=rows,
+        fails=fails,
+        vram=(vb, vo),
+        table=table,
+        generated=gen,
+        decoded=decoded,
+        stock_textures=len(sb["textures"]),
+        stock_palettes=len(sb["palettes"]),
+        animations=anims,
+    )
 
 
 def write_preview(d, gen):
-    from PIL import Image
+    from PIL import Image, ImageDraw
     os.makedirs(d, exist_ok=True)
-    sheet = Image.new("RGB", (len(gen) * (N * 8 + 8), N * 8 * 2 + 8), (20, 18, 30))
+    cols = 7
+    cell = 160
+    rows_n = (len(gen) + cols - 1) // cols
+    sheet = Image.new("RGB", (cols * cell, rows_n * (cell + 20)), (24, 20, 36))
+    draw = ImageDraw.Draw(sheet)
     for k, (name, idx, pal) in enumerate(gen):
-        img = Image.new("RGB", idx.shape[::-1])
-        img.putdata([pal[i] for i in idx.reshape(-1).tolist()])
-        img.save(os.path.join(d, name + ".png"))
-        big = img.resize((N * 4, N * 4), Image.NEAREST)
-        tiled = Image.new("RGB", (N * 8, N * 8))
-        for oy in (0, 1):
-            for ox in (0, 1):
-                tiled.paste(big, (ox * N * 4, oy * N * 4))
-        sheet.paste(img.resize((N * 8, N * 8), Image.NEAREST), (k * (N * 8 + 8), 0))
-        sheet.paste(tiled, (k * (N * 8 + 8), N * 8 + 8))
+        h, w = idx.shape
+        is_cut = name in CUTOUT
+        rgba = Image.new("RGBA", (w, h))
+        rgba.putdata([
+            (0, 0, 0, 0) if (is_cut and i == 0) else (*pal[i], 255)
+            for i in idx.reshape(-1).tolist()
+        ])
+        rgba.save(os.path.join(d, name + ".png"))
+
+        bg = Image.new("RGBA", (w, h), (42, 36, 58, 255))
+        comp = Image.alpha_composite(bg, rgba).convert("RGB")
+        scale = min((cell - 16) / w, (cell - 16) / h)
+        pw, ph = max(1, int(round(w * scale))), max(1, int(round(h * scale)))
+        thumb = comp.resize((pw, ph), Image.Resampling.NEAREST)
+        r, c = divmod(k, cols)
+        ox = c * cell + (cell - pw) // 2
+        oy = r * (cell + 20) + 18 + (cell - ph) // 2
+        sheet.paste(thumb, (ox, oy))
+        draw.text((c * cell + 6, r * (cell + 20) + 3), f"{name} ({w}x{h})", fill=(232, 232, 245))
     sheet.save(os.path.join(d, "ev_textures_sheet.png"))
 
 
@@ -718,11 +1040,18 @@ def report(res):
     vb, vo = res["vram"]
     print(f"map_texture_set_077 = git {BASE_REV}:{BASE_SET_REL} ({res['stock_textures']} textures, "
           f"{res['stock_palettes']} palettes) + {len(res['rows'])} Everspring textures")
-    print(f"{'texture':14s} {'palette':15s} {'size':6s} {'texel B':>7s} {'pal B':>5s} {'colours':>7s}")
+    print(f"{'texture':15s} {'palette':15s} {'size':7s} {'c0':>2s} {'texel B':>7s} {'pal B':>5s} {'colours':>7s}")
     for name, pn, size, tb, pb, nc in res["rows"]:
-        print(f"{name:14s} {pn:15s} {size:6s} {tb:7d} {pb:5d} {nc:7d}")
+        c0 = 1 if name in CUTOUT else 0
+        print(f"{name:15s} {pn:15s} {size:7s} {c0:2d} {tb:7d} {pb:5d} {nc:7d}")
     print(f"VRAM: {sum(vb)} -> {sum(vo)} B ({sum(vo) / 1024:.1f} KB; texels {vb[0]} -> {vo[0]}, palettes {vb[1]} -> "
           f"{vo[1]}); target {VRAM_TARGET // 1024} KB, budget {VRAM_BUDGET // 1024} KB")
+    anims = res.get("animations") or {}
+    if anims:
+        print(f"Animations ({len(anims)} entries for fldtanime.narc):")
+        for name, (nf, ticks, blob) in anims.items():
+            w, h = tex_size(name)
+            print(f"  {name:15s} {w:2d}x{h:<2d} c0={int(name in CUTOUT)} frames={nf:2d} ticks/frame={ticks} blob={len(blob)} B")
 
 
 def main():
@@ -736,8 +1065,8 @@ def main():
     for f in res["fails"]:
         print("FAIL", f)
     if not res["fails"]:
-        print("PASS every appended texture round-trips (texels + BGR555 colours); stock textures/palettes unchanged; "
-              "VRAM within target")
+        print("PASS every appended texture & animation round-trips (texels + BGR555 colours + frame 0 sync + "
+              "per-texel oscillation); stock textures/palettes unchanged; VRAM within target")
     if "--write" in args:
         if res["fails"]:
             print("refusing to write: checks failed")

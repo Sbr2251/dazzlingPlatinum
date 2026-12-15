@@ -101,19 +101,108 @@ static const CameraZone sCameraZones[] = {
         .gen5Only = FALSE,
     },
     {
-        // Route 218. Pull back across the moonbridge and pier to frame
-        // the crescent above the fountain. Ease out before the high gardens.
+        // Route 218 Zone A: East Overlook Grand Reveal (h = 2.0 terrace, x=107..115, z=745..754).
+        // Ascending the East Grand Staircase opens the live skybox horizon (-39 deg pitch,
+        // +24 dist, +1.2 deg FOV) and orbits the camera slightly east (+5 deg yaw) so it
+        // glances northwest across the moonlit lagoon toward the Gardevoir Fountain and
+        // northern waterfalls. With fadeTiles=4, weight hits 0 cleanly at x=119 and z=758,
+        // well before the East Jubilife Gate warps at (121, 758..759).
         .mapHeaderID = MAP_HEADER_ROUTE_218,
         .axis = CAMERA_ZONE_AXIS_X,
-        .fadeTiles = 5,
-        .x0 = 81,
-        .z0 = 751,
-        .x1 = 110,
-        .z1 = 756,
-        .pitchDelta = F32_DEG_TO_IDX(4.0),
+        .fadeTiles = 4,
+        .x0 = 107,
+        .z0 = 745,
+        .x1 = 115,
+        .z1 = 754,
+        .progressStart = 0,
+        .progressEnd = 0,
+        .pitchDelta = F32_DEG_TO_IDX(11.0),
+        .yawDelta = F32_DEG_TO_IDX(5.0),
         .distanceDelta = FX32_CONST(24.0),
-        .targetOffsetY = FX32_CONST(4.0),
+        .fovDelta = F32_DEG_TO_IDX(1.2),
+        .nearDelta = 0,
+        .farDelta = FX32_CONST(600.0),
+        .targetOffsetY = FX32_CONST(10.0),
+        .targetOffsetZ = FX32_CONST(-10.0),
+        .horizonWeight = FX32_ONE,
+        .gen5Only = TRUE,
+    },
+    {
+        // Route 218 Zone B1: East Sweeping Moonbridge Crossing (x=101..106, z=750..754).
+        // Smoothly cross-fades from the East Overlook into an arched-bridge sweep
+        // (-40 deg pitch, +6 deg yaw looking northwest toward the Sanctuary Island,
+        // +28 dist, +1.2 deg FOV) with continuous horizonWeight=FX32_ONE.
+        .mapHeaderID = MAP_HEADER_ROUTE_218,
+        .axis = CAMERA_ZONE_AXIS_X,
+        .fadeTiles = 3,
+        .x0 = 101,
+        .z0 = 750,
+        .x1 = 106,
+        .z1 = 754,
+        .progressStart = 0,
+        .progressEnd = 0,
+        .pitchDelta = F32_DEG_TO_IDX(10.0),
+        .yawDelta = F32_DEG_TO_IDX(6.0),
+        .distanceDelta = FX32_CONST(28.0),
+        .fovDelta = F32_DEG_TO_IDX(1.2),
+        .nearDelta = 0,
+        .farDelta = FX32_CONST(600.0),
+        .targetOffsetY = FX32_CONST(12.0),
+        .targetOffsetZ = FX32_CONST(-12.0),
+        .horizonWeight = FX32_ONE,
+        .gen5Only = TRUE,
+    },
+    {
+        // Route 218 Zone C: Central Gardevoir Fountain Sanctuary Hero Reveal (x=88..100, z=746..758).
+        // Stepping onto the raised octagonal plaza centers yaw (0 deg), glides gently in
+        // (-28 dist -> 387u), and flattens pitch (+13 deg -> -37 deg grounded hero angle)
+        // to frame the Gardevoir Fountain (93..95, 750..752), Rift Conduit Crystal, and
+        // northern waterfalls. Weighted cross-fade with Zones B1/B2 keeps sumWeight >= 1
+        // and horizonWeight locked at FX32_ONE across both moonbridge transitions.
+        .mapHeaderID = MAP_HEADER_ROUTE_218,
+        .axis = CAMERA_ZONE_AXIS_X,
+        .fadeTiles = 3,
+        .x0 = 88,
+        .z0 = 746,
+        .x1 = 100,
+        .z1 = 758,
+        .progressStart = 0,
+        .progressEnd = 0,
+        .pitchDelta = F32_DEG_TO_IDX(13.0),
+        .yawDelta = 0,
+        .distanceDelta = FX32_CONST(-28.0),
+        .fovDelta = F32_DEG_TO_IDX(1.6),
+        .nearDelta = 0,
+        .farDelta = FX32_CONST(700.0),
+        .targetOffsetY = FX32_CONST(16.0),
         .targetOffsetZ = FX32_CONST(-14.0),
+        .horizonWeight = FX32_ONE,
+        .gen5Only = TRUE,
+    },
+    {
+        // Route 218 Zone B2: West Arched Moonbridge Crossing (x=82..86, z=750..754).
+        // Symmetric return sweep across the west bridge (-41.5 deg pitch, -5 deg yaw
+        // orbiting camera west to look northeast back toward the Sanctuary Island while
+        // turning away from the x=64 western edge). With fadeTiles=3, weight hits 0
+        // cleanly at x=79, well before the West Canalave Gate warps at (70, 754..755).
+        .mapHeaderID = MAP_HEADER_ROUTE_218,
+        .axis = CAMERA_ZONE_AXIS_X,
+        .fadeTiles = 3,
+        .x0 = 82,
+        .z0 = 750,
+        .x1 = 86,
+        .z1 = 754,
+        .progressStart = 0,
+        .progressEnd = 0,
+        .pitchDelta = F32_DEG_TO_IDX(8.5),
+        .yawDelta = -F32_DEG_TO_IDX(5.0),
+        .distanceDelta = FX32_CONST(18.0),
+        .fovDelta = F32_DEG_TO_IDX(1.0),
+        .nearDelta = 0,
+        .farDelta = FX32_CONST(500.0),
+        .targetOffsetY = FX32_CONST(8.0),
+        .targetOffsetZ = FX32_CONST(-10.0),
+        .horizonWeight = FX32_ONE,
         .gen5Only = TRUE,
     },
     {

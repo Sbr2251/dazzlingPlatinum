@@ -100,8 +100,13 @@ void FxWeather_OnMapChange(int mapHeaderID, u16 weather)
     SIM_Weather_Set(kind, intensity);
     // Dry / snow routes get no water pass: under night-indigo lighting their
     // snow and grass satisfy the generic blue-dominant water mask and would
-    // reflect. Water routes (215, 218, 222, 223) and every other map keep it.
+    // reflect. Route 218 (Everspring) has tall north waterfalls behind a solid
+    // stone Sanctuary Island, so the generic vertical screen-flip reflection
+    // mirrors the waterfalls onto the southern lagoon in front of the island;
+    // disabling the flip keeps Platinum's animated sea + ev_* ripples crisp
+    // while kind 6 preserves the drifting bioluminescent fairy spores.
     BOOL dryRoute = mapHeaderID == MAP_HEADER_ROUTE_206 || mapHeaderID == MAP_HEADER_ROUTE_207
-        || mapHeaderID == MAP_HEADER_ROUTE_216 || mapHeaderID == MAP_HEADER_ROUTE_217;
+        || mapHeaderID == MAP_HEADER_ROUTE_216 || mapHeaderID == MAP_HEADER_ROUTE_217
+        || mapHeaderID == MAP_HEADER_ROUTE_218;
     SIM_Water_Set((FxWeather_WaterReflectionsEnabled() && !dryRoute) ? 1 : 0);
 }

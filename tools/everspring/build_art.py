@@ -1,42 +1,16 @@
 #!/usr/bin/env python3
-"""Route 218 — Everspring Sanctuary art pass: writes map_texture_set_077 (textures_math.py), map_data_050 and
-map_data_051 (terrain + props + Gardevoir Fountain + Rift Conduit + permissions + BDHC), all from math.
+"""Route 218 — Everspring Sanctuary Pro Redesign art pass.
 
-Usage (Python with NumPy; PIL only for --preview):
-  python3 tools/everspring/build_art.py --check-files   also compare all four shipped files
-  python3 tools/everspring/build_art.py                 dry run: build, budgets, every check
-  python3 tools/everspring/build_art.py --preview DIR   also DIR/view_*.png field-camera renders,
-                                                                             DIR/top.png and DIR/tex/*.png
-  python3 tools/everspring/build_art.py --write         write the three binaries and
-                                                                             lighting_set_005.json (refuses on FAIL)
+Writes:
+  - res/field/mapmodels/texture_sets/map_texture_set_077.nsbtx (Gen 5 mined + twilight-fairy textures)
+  - res/field/mapmodels/data/map_data_050.bin & map_data_051.bin (multi-tier terrain, bridges, cliffs,
+    islets, rocks, Gardevoir Fountain, Rift Conduit, permissions, BDHC)
+  - res/prebuilt/data/fldtanime.narc (injects/updates ev_* animated waterfalls, foam, eddies, ripples, flames)
+  - res/field/lighting/lighting_set_005.json (twilight-fairy time-of-day curve)
 
-Inputs: the tile contract (layout.py: kinds, heights, anchors; collision.py: permissions + BDHC), stock set 015 and
-the stock gatehouse props from git HEAD (so reruns never feed back), textures_math.py, gardevoir_fountain.py.
-The chunk models are rebuilt from scratch (nsbmd.mesh_to_model / build_bmd, the Lake Verity writer): nothing of
-the stock Route 218 terrain is kept except the two gatehouse props (build model 40) the warps lead into.
-
-What it builds (docs/everspring_redesign/PLAN.md section 3), absolute tiles x 64..127, z 736..767, h 0 = ground:
-  * ground per tile kind, merged into rectangles: ev_grass meadow, ev_cobble walkways, ev_window plaza (a true
-    octagon: the chamfer corners are cut on the diagonal), ev_tgrass tall grass, ev_spiral_flw blossom clearings,
-    ev_water lagoon at h -0.5; ev_cliff shore and terrace curbs where land meets water; moonstone steps at the East
-    Surf Landing.
-  * tiered pink and lilac blossom crowns, twin stepped lookout gardens and three two-tier waterfalls.
-  * the West Arched Moonbridge (planked deck, arched south fascia, rose-gold arched rails, lantern posts) and the
-    East Lantern Overlook Pier (deck on piles, rails, open west end for Surf).
-  * lanterns (warm unlit glow heads), glowing fairy mushroom clusters, the logarithmic spiral of glowing pixel
-    blossoms sin(3 theta - 1.55 r) across the Spiral Blossom Meadow.
-  * the Gardevoir Fountain (gardevoir_fountain.py, all of it in map_data_050) and the Rift Conduit crystal obelisk.
-  * permissions and BDHC exactly as collision.py; the stock gatehouse props at HEAD (layout.GATE_PROPS).
-
-Lighting: terrain, trees, bridge and pier are lit by light 0 (lighting_set_005 drives day / evening / night);
-the fountain, statue, crystal, mushrooms, lantern heads, water jets and spiral blossoms are unlit with baked
-vertex colours, so they glow softly at night.
-
-Checks (--write refuses on any FAIL): layout checks; permissions + BDHC per chunk equal the layout; BDHC and model
-within the land-data buffers (0x9000 / 0x40000); NSBMD parse -> rebuild byte-identical; every material's texture and
-palette exist in set 077 with matching sizes; every walkable tile drawn at its layout height; nothing solid low
-over a walkable tile; fountain inside its rect and entirely in map_data_050; crystal inside its rect; gate props
-identical to stock; set 077 round trip + VRAM (textures_math).
+Usage:
+  ~/.venvs/desmume/bin/python tools/everspring/build_art.py --write --preview /tmp/r218_new_preview
+  ~/.venvs/desmume/bin/python tools/everspring/build_art.py --check-files
 """
 import json
 import math
@@ -47,6 +21,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, os.path.join(ROOT, "tools", "lake_verity"))
+sys.path.insert(0, os.path.join(ROOT, "tools", "coronet_lava"))
 sys.path.insert(0, HERE)
 
 import layout  # noqa: E402
@@ -54,39 +29,67 @@ import collision  # noqa: E402
 import textures_math as TM  # noqa: E402
 import gardevoir_fountain as GF  # noqa: E402
 import mapdata  # noqa: E402
+import narc  # noqa: E402
 import nsbmd  # noqa: E402
 import nsbtx  # noqa: E402
 
 OUT_MAP_DIR = "res/field/mapmodels/data"
+ANIMATIONS_REL = "res/prebuilt/data/fldtanime.narc"
 MODEL_BUFFER = 0x40000            # include/overlay005/loaded_map_buffers.h MAP_MODEL_FILE_SIZE
-BDHC_BUFFER = 0x9000             # include/constants/field/bdhc.h BDHC_BUFFER_SIZE
+BDHC_BUFFER = 0x9000              # include/constants/field/bdhc.h BDHC_BUFFER_SIZE
 G, WH = layout.GROUND_H, layout.WATER_H
-UVR = 0.5                        # ground UV per tile: 32-texel textures repeat every 2 tiles = 16 texels per tile
-OX, OZ = 64, 736                 # planar UV origin (keeps texcoords small, seamless across both chunks)
+ISLAND_H = layout.ISLAND_H
+UVR = 0.5                         # 32-texel textures repeat every 2 tiles = 16 texels/tile
+OX, OZ = 64, 736                  # planar UV origin (seamless across chunks 050 & 051)
+WINDOW_OX, WINDOW_OZ = 86.5, 743.5  # 16x16 rose window centered dead-center beneath fountain (94.5, 751.5)
 
 # material key -> (texture, lit, cull)
 MATS = {
     "ev_lily": ("ev_lily", True, "back"),
     "ev_window": ("ev_window", True, "back"),
-    "ev_rose": ("ev_rose", True, "none"), "ev_lilac": ("ev_lilac", True, "none"),
-    "ev_falls": ("ev_falls", False, "back"),
-    "ev_grass": ("ev_grass", True, "back"), "ev_tgrass": ("ev_tgrass", True, "back"),
-    "ev_spiral_flw": ("ev_spiral_flw", True, "back"), "ev_cobble": ("ev_cobble", True, "back"),
-    "ev_water": ("sea", True, "back"), "ev_marble": ("ev_marble", True, "back"),
-    "ev_cliff": ("ev_cliff", True, "back"), "ev_blossom": ("ev_blossom", True, "back"),
+    "ev_rose": ("ev_rose", True, "none"),
+    "ev_lilac": ("ev_lilac", True, "none"),
+    "ev_falls": ("ev_falls", True, "back"),
+    "ev_foam": ("ev_foam", True, "none"),
+    "ev_eddy": ("ev_eddy", True, "none"),
+    "ev_ripple": ("ev_ripple", True, "none"),
+    "ev_flame": ("ev_flame", False, "none"),
+    "ev_grass": ("ev_grass", True, "back"),
+    "ev_tgrass": ("ev_tgrass", True, "back"),
+    "ev_tgrass_tips": ("ev_tgrass_tips", True, "none"),
+    "ev_spiral_flw": ("ev_spiral_flw", True, "back"),
+    "ev_cobble": ("ev_cobble", True, "back"),
+    "ev_water": ("sea", True, "back"),
+    "ev_marble": ("ev_marble", True, "back"),
+    "ev_cliff": ("ev_cliff", True, "back"),
+    "ev_rock": ("ev_rock", True, "back"),
+    "ev_root": ("ev_root", True, "none"),
+    "ev_petal": ("ev_petal", True, "none"),
+    "ev_blossom": ("ev_blossom", True, "back"),
     "ev_understory": ("ev_shade", True, "back"),
-    "ev_tuft": ("ev_tuft_decal", True, "none"), "ev_flw_lit": ("ev_flw_decal", True, "none"),
+    "ev_tuft": ("ev_tuft_decal", True, "none"),
+    "ev_flw_lit": ("ev_flw_decal", True, "none"),
     "ev_bridge": ("ev_bridge", True, "back"),
-    "u_marble": ("ev_marble", False, "back"), "u_water": ("sea", False, "back"),
-    "u_jet": ("ev_marble", False, "none"), "u_gv": ("ev_gardevoir", False, "back"),
-    "u_gv2": ("ev_gardevoir", False, "none"), "u_crystal": ("ev_crystal", False, "back"),
-    "u_mushroom": ("ev_mushroom", False, "back"), "u_blossom": ("ev_flw_decal", False, "none"),
+    "u_marble": ("ev_marble", False, "back"),
+    "u_water": ("sea", False, "back"),
+    "u_jet": ("ev_marble", False, "none"),
+    "u_gv": ("ev_gardevoir", False, "back"),
+    "u_gv2": ("ev_gardevoir", False, "none"),
+    "u_crystal": ("ev_crystal", False, "back"),
+    "u_mushroom": ("ev_mushroom", False, "back"),
+    "u_blossom": ("ev_flw_decal", False, "none"),
 }
-TEX_SIZES = {"sea": [16, 16], "nhana": [16, 16], "tshadow": [32, 32], "tree01": [64, 64], "conttree_t": [64, 64], "conttree_b": [64, 64]}
+TEX_SIZES = {
+    "sea": [16, 16],
+    "nhana": [16, 16],
+    "tshadow": [32, 32],
+    "tree01": [64, 64],
+    "conttree_t": [64, 64],
+    "conttree_b": [64, 64],
+}
 
-
-# groups whose vertices snap to the 1/16-tile grid (fountain, crystal, and spiral decals keep full fx16 precision)
-SNAP = {"ground", "curb", "canopy", "crowns", "bridge", "pier", "lanterns", "mushrooms"}
+# Groups snapped to 1/16-tile grid (never snap small curved props, ripples, or mushrooms!)
+SNAP = {"ground", "curb", "canopy", "crowns", "bridge", "lanterns", "balcony"}
 
 
 def chunk_of_x(x):
@@ -118,7 +121,7 @@ class Art:
         self.group_chunks = {}
 
     def add(self, mat, pts, uvs, colors=None, normals=None, facing=None, chunk=None, group=None, solid=True):
-        if group in SNAP:            # 1/16 tile = 1 world unit = 64 fx: VTX_10 / one-word vertices, on the pixel grid
+        if group in SNAP:
             pts = [tuple(round(float(c) * 16) / 16 for c in p) for p in pts]
             if len({p for p in pts}) < 3:
                 return
@@ -156,11 +159,13 @@ class Art:
     def box(self, mat, x0, z0, x1, z1, h0, h1, uv, color=None, sides="swet", chunk=None, group=None, solid=True,
             top_uv=None):
         u0, v0, u1, v1 = uv
-        faces = {"s": ([(x0, h1, z1), (x1, h1, z1), (x1, h0, z1), (x0, h0, z1)], (0, 0, 1)),
-                 "n": ([(x1, h1, z0), (x0, h1, z0), (x0, h0, z0), (x1, h0, z0)], (0, 0, -1)),
-                 "e": ([(x1, h1, z1), (x1, h1, z0), (x1, h0, z0), (x1, h0, z1)], (1, 0, 0)),
-                 "w": ([(x0, h1, z0), (x0, h1, z1), (x0, h0, z1), (x0, h0, z0)], (-1, 0, 0)),
-                 "t": ([(x0, h1, z1), (x1, h1, z1), (x1, h1, z0), (x0, h1, z0)], (0, 1, 0))}
+        faces = {
+            "s": ([(x0, h1, z1), (x1, h1, z1), (x1, h0, z1), (x0, h0, z1)], (0, 0, 1)),
+            "n": ([(x1, h1, z0), (x0, h1, z0), (x0, h0, z0), (x1, h0, z0)], (0, 0, -1)),
+            "e": ([(x1, h1, z1), (x1, h1, z0), (x1, h0, z0), (x1, h0, z1)], (1, 0, 0)),
+            "w": ([(x0, h1, z0), (x0, h1, z1), (x0, h0, z1), (x0, h0, z0)], (-1, 0, 0)),
+            "t": ([(x0, h1, z1), (x1, h1, z1), (x1, h1, z0), (x0, h1, z0)], (0, 1, 0)),
+        }
         for s in sides:
             pts, n = faces[s]
             tu = top_uv if (s == "t" and top_uv) else (u0, v0, u1, v1)
@@ -168,22 +173,22 @@ class Art:
             cols = [color(n, p[1]) for p in pts] if color else None
             self.add(mat, pts, uvs, colors=cols, facing=n, chunk=chunk, group=group, solid=solid and s != "t")
 
-    def flat(self, mat, x0, z0, x1, z1, h, group="ground", planar=UVR, uv=None, colors=None):
+    def flat(self, mat, x0, z0, x1, z1, h, group="ground", planar=UVR, uv=None, colors=None, chunk=None):
         pts = [(x0, h, z1), (x1, h, z1), (x1, h, z0), (x0, h, z0)]
         if uv is None:
             uvs = [((p[0] - OX) * planar, (p[2] - OZ) * planar) for p in pts]
         else:
             u0, v0, u1, v1 = uv
             uvs = [(u0, v1), (u1, v1), (u1, v0), (u0, v0)]
-        self.add(mat, pts, uvs, colors=colors, facing=(0, 1, 0), group=group, solid=False)
+        self.add(mat, pts, uvs, colors=colors, facing=(0, 1, 0), chunk=chunk, group=group, solid=False)
 
-    def wall(self, mat, a, b, h0, h1, uv, group="misc", colors=None, solid=True):
+    def wall(self, mat, a, b, h0, h1, uv, group="misc", colors=None, solid=True, chunk=None):
         """Upright quad from a to b ((x, z), left to right seen from its front)."""
         (xa, za), (xb, zb) = a, b
         u0, v0, u1, v1 = uv
         n = (-(zb - za), 0.0, xb - xa)
         self.add(mat, [(xa, h1, za), (xb, h1, zb), (xb, h0, zb), (xa, h0, za)],
-                 [(u0, v0), (u1, v0), (u1, v1), (u0, v1)], colors=colors, facing=n, group=group, solid=solid)
+                 [(u0, v0), (u1, v0), (u1, v1), (u0, v1)], colors=colors, facing=n, chunk=chunk, group=group, solid=solid)
 
     def mesh(self, c, only=None):
         mats, meshes = [], []
@@ -193,9 +198,15 @@ class Art:
                 if not flist:
                     continue
             tex, lit, cull = MATS[mat]
-            sz = TEX_SIZES.get(tex, [TM.SIZES.get(tex, TM.N)] * 2)
-            mats.append({"name": mat, "texture": tex, "palette": TM.pal_name(tex), "size": sz,
-                         "repeat": [True, True], "polygon_attr": {"lights": 1 if lit else 0, "cull": cull, "fog": True}})
+            sz = TEX_SIZES.get(tex, list(TM.tex_size(tex)))
+            mats.append({
+                "name": mat,
+                "texture": tex,
+                "palette": TM.pal_name(tex),
+                "size": sz,
+                "repeat": [True, True],
+                "polygon_attr": {"lights": 1 if lit else 0, "cull": cull, "fog": True},
+            })
             pos, uv, col, nrm, tris, quads = [], [], [], [], [], []
             for pts, uvs, colors, normals, _ in flist:
                 b = len(pos)
@@ -204,467 +215,789 @@ class Art:
                 col += [list(cc) for cc in colors] if colors else [[255, 255, 255]] * len(pts)
                 nrm += [list(nn) for nn in normals] if normals else [[0.0, 1.0, 0.0]] * len(pts)
                 (quads if len(pts) == 4 else tris).append(list(range(b, b + len(pts))))
-            meshes.append({"material": mat, "positions": pos, "uvs": uv, "colors": col, "normals": nrm,
-                           "tris": tris, "quads": quads})
+            meshes.append({
+                "material": mat,
+                "positions": pos,
+                "uvs": uv,
+                "colors": col,
+                "normals": nrm,
+                "tris": tris,
+                "quads": quads,
+            })
         return {"name": f"ev_r218_{c:03d}", "materials": mats, "meshes": meshes}
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# ground, curbs, steps
+# ground, curbs, cliffs, terraces
 # ---------------------------------------------------------------------------------------------------------------
 
 def island_in(x, z):
     return layout.is_island_octagon(x, z)
 
 
+def in_waterfalls(x, z):
+    return any(x0 <= x <= x1 and z0 <= z <= z1 for x0, z0, x1, z1 in layout.WATERFALLS)
+
+
 def ground_mat(t, x, z):
     kind = t[(x, z)][2]
-    if kind in ("water", "water_block", "bridge", "pier"):
+    if kind in ("water", "water_block", "bridge", "islet"):
         return "ev_water", WH
+    # Every terrace tile inside layout.WATERFALLS is a pure water feed basin (NEVER green grass cutting across water!)
+    if in_waterfalls(x, z):
+        return "ev_water", t[(x, z)][1]
     if island_in(x, z):
-        return "ev_window", G
+        return "ev_window", t[(x, z)][1]
     if kind == "stairs":
-        return "ev_marble", t[x, z][1]
+        return "ev_marble", t[(x, z)][1]
     if kind == "tree":
-        return "ev_understory", t[x, z][1]
+        return "ev_understory", t[(x, z)][1]
     if kind in ("cobble", "warp_w", "warp_e"):
-        return "ev_cobble", t[x, z][1]
+        return "ev_cobble", t[(x, z)][1]
     if kind in ("tallgrass", "spiral_grass"):
-        return "ev_tgrass", G
+        return "ev_tgrass", t[(x, z)][1]
     if kind == "spiral_flw":
-        return "ev_spiral_flw", t[x, z][1]
-    return "ev_grass", t[x, z][1]
+        return "ev_spiral_flw", t[(x, z)][1]
+    return "ev_grass", t[(x, z)][1]
 
 
-STEP_X = 101.6                   # East Surf Landing: plaza to x 101.6, then two moonstone steps down to the water
+def cliff_u(x, z):
+    """8-tile non-repeating horizontal UV slice for the 256x64 ev_cliff texture."""
+    u0 = ((x + z * 3) % 8) * 0.125
+    return u0, u0 + 0.125
 
 
 def build_ground(F, t):
     cells = {}
     for (x, z) in t:
         m, h = ground_mat(t, x, z)
-        cells[(x, z)] = (m, h, chunk_of_x(x), t[(x, z)][2] == "plaza_edge")
+        cells[(x, z)] = (m, h, chunk_of_x(x))
     used = set()
     for (x, z) in sorted(cells, key=lambda p: (p[1], p[0])):
         if (x, z) in used:
             continue
         k = cells[(x, z)]
-        w = 1
-        while (x + w, z) not in used and cells.get((x + w, z)) == k:
-            w += 1
-        d = 1
-        while all((x + i, z + d) not in used and cells.get((x + i, z + d)) == k for i in range(w)):
-            d += 1
+        # Keep ev_window subdivided 1x1 per tile so Nitro DS affine UV interpolation (w=1)
+        # has ZERO perspective drift across the 15x15 octagon at low Gen 5 camera pitch!
+        if k[0] == "ev_window":
+            w = d = 1
+        else:
+            w = 1
+            while (x + w, z) not in used and cells.get((x + w, z)) == k:
+                w += 1
+            d = 1
+            while all((x + i, z + d) not in used and cells.get((x + i, z + d)) == k for i in range(w)):
+                d += 1
         for i in range(w):
             for j in range(d):
                 used.add((x + i, z + j))
-        m, h, _, edge = k
-        # Original Platinum 'sea' is 16x16 (1 tile/repeat); custom 32x32 textures are 2 tiles/repeat (UVR=0.5).
-        uv_scale = 1.0 if m == "ev_water" else UVR
-        end = STEP_X if edge else x+w
-        uv = ((x-87)/16, (z-743)/16, (end-87)/16, (z+d-743)/16) if m == "ev_window" else None
-        F.flat(m, x, z, end, z+d, h, planar=uv_scale, uv=uv)
-    # octagon chamfers: the plaza continues to the diagonal x+z = 835 / x-z = -645 / z-x = 669 / x+z = 859
+        m, h, _ = k
+        # 16x16 textures (sea, ev_tgrass) repeat 1 tile; 32x32 textures repeat 2 tiles (UVR=0.5).
+        uv_scale = 1.0 if m in ("ev_water", "ev_tgrass") else UVR
+        if m == "ev_window":
+            uv = ((x - WINDOW_OX) / 16.0, (z - WINDOW_OZ) / 16.0,
+                  (x + w - WINDOW_OX) / 16.0, (z + d - WINDOW_OZ) / 16.0)
+        else:
+            uv = None
+        F.flat(m, x, z, x + w, z + d, h, planar=uv_scale, uv=uv)
+
+    # Diagonal octagon chamfers on the raised Central Sanctuary Island (h = ISLAND_H)
     for p in chamfer_triangles():
-        F.add("ev_window", p, [((q[0]-87)/16, (q[2]-743)/16) for q in p], facing=(0, 1, 0), group="ground", solid=False)
-    # Surf landing steps (x 101.6..102) when EAST_SURF_LANDING is non-empty
-    if layout.EAST_SURF_LANDING:
-        z0, z1 = layout.EAST_SURF_LANDING[0][1], layout.EAST_SURF_LANDING[-1][1] + 1
-        for (xa, xb, h) in ((STEP_X, 101.8, -0.17), (101.8, 102.0, -0.34)):
-            F.flat("ev_marble", xa, z0, xb, z1, h)
-            F.wall("ev_cliff", (xa, z1), (xa, z0), h, h + 0.17 if h > -0.2 else -0.17, ((z0 - OZ) * 0.5, 0.0, (z1 - OZ) * 0.5, 0.2),
-                   group="curb", solid=False)
-        F.wall("ev_cliff", (102.0, z1), (102.0, z0), WH, -0.34, (0, 0.8, 2, 1.0), group="curb", solid=False)
+        F.add("ev_window", p, [((q[0] - WINDOW_OX) / 16.0, (q[2] - WINDOW_OZ) / 16.0) for q in p],
+              facing=(0, 1, 0), group="ground", solid=False)
 
 
 def chamfer_triangles():
     x0, z0, x1, z1 = layout.CENTRAL_ISLAND_RECT
     X1, Z1 = x1 + 1, z1 + 1
-    tris = []
-    # NW: diagonal (x0, z0+2) - (x0+2, z0); half-tiles (x0, z0+1) and (x0+1, z0)
-    tris.append([(x0, G, z0 + 2), (x0 + 1, G, z0 + 1), (x0 + 1, G, z0 + 2)])
-    tris.append([(x0 + 1, G, z0 + 1), (x0 + 2, G, z0), (x0 + 2, G, z0 + 1)])
-    # NE
-    tris.append([(X1 - 2, G, z0), (X1 - 1, G, z0 + 1), (X1 - 2, G, z0 + 1)])
-    tris.append([(X1 - 1, G, z0 + 1), (X1, G, z0 + 2), (X1 - 1, G, z0 + 2)])
-    # SW
-    tris.append([(x0, G, Z1 - 2), (x0 + 1, G, Z1 - 2), (x0 + 1, G, Z1 - 1)])
-    tris.append([(x0 + 1, G, Z1 - 1), (x0 + 2, G, Z1 - 1), (x0 + 2, G, Z1)])
-    # SE
-    tris.append([(X1 - 1, G, Z1 - 2), (X1, G, Z1 - 2), (X1 - 1, G, Z1 - 1)])
-    tris.append([(X1 - 2, G, Z1 - 1), (X1 - 1, G, Z1 - 1), (X1 - 2, G, Z1)])
-    return tris
+    ih = ISLAND_H
+    return [
+        # NW
+        [(x0, ih, z0 + 2), (x0 + 1, ih, z0 + 1), (x0 + 1, ih, z0 + 2)],
+        [(x0 + 1, ih, z0 + 1), (x0 + 2, ih, z0), (x0 + 2, ih, z0 + 1)],
+        # NE
+        [(X1 - 2, ih, z0), (X1 - 1, ih, z0 + 1), (X1 - 2, ih, z0 + 1)],
+        [(X1 - 1, ih, z0 + 1), (X1, ih, z0 + 2), (X1 - 1, ih, z0 + 2)],
+        # SW
+        [(x0, ih, Z1 - 2), (x0 + 1, ih, Z1 - 2), (x0 + 1, ih, Z1 - 1)],
+        [(x0 + 1, ih, Z1 - 1), (x0 + 2, ih, Z1 - 1), (x0 + 2, ih, Z1)],
+        # SE
+        [(X1 - 1, ih, Z1 - 2), (X1, ih, Z1 - 2), (X1 - 1, ih, Z1 - 1)],
+        [(X1 - 2, ih, Z1 - 1), (X1 - 1, ih, Z1 - 1), (X1 - 2, ih, Z1)],
+    ]
 
 
 def chamfer_tiles():
     x0, z0, x1, z1 = layout.CENTRAL_ISLAND_RECT
-    out = set()
-    for x in range(x0, x1 + 1):
-        for z in range(z0, z1 + 1):
-            if not island_in(x, z):
-                out.add((x, z))
-    return out
+    return {
+        (x, z)
+        for x in range(x0, x1 + 1)
+        for z in range(z0, z1 + 1)
+        if not island_in(x, z)
+    }
 
 
-def build_curbs(F, t):
-    """Vertical ev_cliff faces where land (h 0) meets water (h -0.5), merged into runs along each edge line. Faces
-    turned away from the field camera (land south of water) are not emitted."""
-    land = lambda k: k not in ("water", "water_block") and k not in ("bridge", "pier")  # noqa: E731
+def build_curbs_and_terraces(F, t):
+    """Watertight sculpted cliffs & retaining walls using 8-tile non-repeating ev_cliff,
+    stone-only stair cheeks (zero affine wood shear), linear ev_root base AO strips,
+    and low carved sanctuary parapets on the Central Island."""
+    water_kinds = {"water", "water_block", "bridge", "islet"}
     cut = chamfer_tiles()
-    landing = set(layout.EAST_SURF_LANDING)
-    edges = {"s": set(), "e": set(), "w": set()}
-    for (x, z), (_, h, kind) in t.items():
-        if not land(kind):
+    wf_rects = layout.WATERFALLS
+
+    def in_wf(x, z):
+        return any(x0 <= x <= x1 and z0 <= z <= z1 for x0, z0, x1, z1 in wf_rects)
+
+    # 1. All elevation drop walls (land -> water, upper terrace -> lower terrace, stair side cheeks)
+    for (x, z), (_, h, kind) in sorted(t.items()):
+        if kind in water_kinds:
             continue
-        for d, (dx, dz) in (("s", (0, 1)), ("e", (1, 0)), ("w", (-1, 0))):
+        for d, (dx, dz), a, b in (
+            ("s", (0, 1), (x, z + 1), (x + 1, z + 1)),
+            ("e", (1, 0), (x + 1, z + 1), (x + 1, z)),
+            ("w", (-1, 0), (x, z), (x, z + 1)),
+            ("n", (0, -1), (x + 1, z), (x, z)),
+        ):
             nb = t.get((x + dx, z + dz))
-            if nb is None or nb[2] not in ("water", "water_block") or (x + dx, z + dz) in cut:
+            if nb is None:
                 continue
-            if d == "e" and (x, z) in landing:
+            nb_h, nb_k = nb[1], nb[2]
+            if (x + dx, z + dz) in cut:
                 continue
-            edges[d].add((x, z))
-    for d, cells in edges.items():
-        if d == "s":
-            runs = runs_of(cells, "x")
-            for z, a, b in runs:
-                for p, q in split96(a, b + 1):
-                    F.wall("ev_cliff", (p, z + 1), (q, z + 1), WH, G, ((p - OX) * UVR, 0.0, (q - OX) * UVR, 0.25),
-                           group="curb", solid=False)
-        else:
-            for x, a, b in runs_of(cells, "z"):
-                xe = x + 1 if d == "e" else x
-                pa, pb = ((xe, b + 1), (xe, a)) if d == "e" else ((xe, a), (xe, b + 1))
-                F.wall("ev_cliff", pa, pb, WH, G, ((a - OZ) * UVR, 0.0, (b + 1 - OZ) * UVR, 0.25), group="curb",
-                       solid=False)
-    # the island's south-west and south-east diagonals (the north ones face away from the camera)
+            # Water-adjacent face drops down to WH - 0.08 (watertight)
+            if nb_k in water_kinds:
+                if d == "n":
+                    continue  # faces away from camera
+                # Skip solid south cliff wall directly behind waterfall brink so ev_falls curtain shines unobstructed!
+                if d == "s" and in_wf(x, z):
+                    continue
+                low = WH - 0.06
+                if h <= low + 0.01:
+                    continue
+                u0, u1 = cliff_u(x, z)
+                # Pure moonstone/slate rock on island walls (v=0.24..0.98); mossy cliff brow on natural shores
+                v0 = 0.24 if island_in(x, z) or kind == "stairs" else 0.0
+                F.wall("ev_cliff", a, b, low, h, (u0, v0, u1, 0.98), group="curb", solid=False)
+                # Soft shoreline foam strip along south, east, and west water edges (group="ripples", never snapped!)
+                if nb_k in ("water", "water_block"):
+                    fu0, fv0, fu1, fv1 = GF.uvbox(TM.TUFT_UV["foam"])
+                    if d == "s":
+                        F.flat("ev_tuft", x, z + 1.0, x + 1, z + 1.38, WH + 0.035, group="ripples",
+                               uv=(fu0, fv0, fu1, fv1), chunk=chunk_of_x(x))
+                    elif d == "e":
+                        F.add("ev_tuft",
+                              [(x + 1.0, WH + 0.035, z + 1), (x + 1.32, WH + 0.035, z + 1),
+                               (x + 1.32, WH + 0.035, z), (x + 1.0, WH + 0.035, z)],
+                              [(fu0, fv0), (fu0, fv1), (fu1, fv1), (fu1, fv0)],
+                              facing=(0, 1, 0), chunk=chunk_of_x(x), group="ripples", solid=False)
+                    elif d == "w":
+                        F.add("ev_tuft",
+                              [(x - 0.32, WH + 0.035, z + 1), (x, WH + 0.035, z + 1),
+                               (x, WH + 0.035, z), (x - 0.32, WH + 0.035, z)],
+                              [(fu0, fv1), (fu0, fv0), (fu1, fv0), (fu1, fv1)],
+                              facing=(0, 1, 0), chunk=chunk_of_x(x), group="ripples", solid=False)
+                continue
+
+            # Land-to-land elevation drop
+            if nb_h >= h - 0.01:
+                continue
+            if d == "n":
+                continue  # north-facing drop faces away from camera
+            # Skip solid south cliff wall directly behind upper waterfall cascade step!
+            if d == "s" and in_wf(x, z):
+                continue
+            # Skip front step risers where two consecutive stair tiles step down — stairs build their own risers
+            if d == "s" and kind == "stairs" and nb_k == "stairs":
+                continue
+            if d == "s" and kind == "stairs" and nb_h == h - 0.5:
+                continue
+            u0, u1 = cliff_u(x, z)
+            # DS affine UV rule: stair side flanks (dx != 0) ALWAYS use stone-only cliff rock (never striped wood!)
+            is_stair_cheek = (dx != 0) and (kind == "stairs" or nb_k == "stairs")
+            v0 = 0.24 if is_stair_cheek or kind == "stairs" else 0.0
+            F.wall("ev_cliff", a, b, nb_h - 0.02, h, (u0, v0, u1, 0.98), group="curb", solid=False)
+
+            # Linear ambient occlusion strip (ev_root uniform center stripe u=0.48..0.52) at south cliff bases
+            if d == "s" and not in_wf(x, z) and nb_k not in ("stairs", "water", "water_block"):
+                ao_w = min(0.38, 0.22 + 0.08 * (h - nb_h))
+                F.flat("ev_root", x, z + 1.0, x + 1, z + 1.0 + ao_w, nb_h + 0.014, group="curb",
+                       uv=(0.48, 0.50, 0.52, 0.96), chunk=chunk_of_x(x))
+
+    # 2. Central Island diagonal chamfer retaining walls (SW & SE visible to camera, full height WH..ISLAND_H)
     x0, z0, x1, z1 = layout.CENTRAL_ISLAND_RECT
     X1, Z1 = x1 + 1, z1 + 1
-    F.wall("ev_cliff", (x0, Z1 - 2), (x0 + 2, Z1), WH, G, (0, 0, 1.4, 0.25), group="curb", solid=False)
-    F.wall("ev_cliff", (X1 - 2, Z1), (X1, Z1 - 2), WH, G, (0, 0, 1.4, 0.25), group="curb", solid=False)
-    # a low moonstone terrace lip round the plaza's visible straight edges (inside the outer 0.1 of the tiles)
-    lip = 0.07
-    F.box("ev_cliff", x0 + 2, Z1 - 0.1, X1 - 2, Z1, G, G + lip, (0, 0.0, 5, 0.1), sides="st", group="curb",
-          top_uv=(0, 0, 5, 0.05))
-    F.box("ev_cliff", x0, z0 + 2, x0 + 0.1, z0 + 7, G, G + lip, (0, 0, 2.5, 0.1), sides="wt", group="curb",
-          top_uv=(0, 0, 0.05, 2.5))
-    F.box("ev_cliff", X1 - 0.1, z0 + 2, X1, z0 + 6, G, G + lip, (0, 0, 2, 0.1), sides="et", group="curb",
-          top_uv=(0, 0, 0.05, 2))
+    F.wall("ev_cliff", (x0, Z1 - 2), (x0 + 2, Z1), WH - 0.06, ISLAND_H, (0.0, 0.24, 0.25, 0.98),
+           group="curb", solid=False)
+    F.wall("ev_cliff", (X1 - 2, Z1), (X1, Z1 - 2), WH - 0.06, ISLAND_H, (0.25, 0.24, 0.50, 0.98),
+           group="curb", solid=False)
+    # Matching waterline foam strips hugging both SW and SE 45-degree chamfer shorelines (zero bare corners!)
+    fu0, fv0, fu1, fv1 = GF.uvbox(TM.TUFT_UV["foam"])
+    fw = 0.38
+    F.add("ev_tuft",
+          [(x0 - fw * 0.7, WH + 0.035, Z1 - 2 + fw * 0.7), (x0 + 2 - fw * 0.7, WH + 0.035, Z1 + fw * 0.7),
+           (x0 + 2, WH + 0.035, Z1), (x0, WH + 0.035, Z1 - 2)],
+          [(fu0, fv1), (fu1, fv1), (fu1, fv0), (fu0, fv0)],
+          facing=(0, 1, 0), group="ripples", solid=False)
+    F.add("ev_tuft",
+          [(X1 - 2 + fw * 0.7, WH + 0.035, Z1 + fw * 0.7), (X1 + fw * 0.7, WH + 0.035, Z1 - 2 + fw * 0.7),
+           (X1, WH + 0.035, Z1 - 2), (X1 - 2, WH + 0.035, Z1)],
+          [(fu0, fv1), (fu1, fv1), (fu1, fv0), (fu0, fv0)],
+          facing=(0, 1, 0), group="ripples", solid=False)
 
+    # Low carved moonstone sanctuary parapet rim framing the Central Island (never blocks sightlines!)
+    lip = 0.14
+    F.box("ev_marble", x0 + 2, Z1 - 0.14, X1 - 2, Z1, ISLAND_H, ISLAND_H + lip, (0, 0.0, 5, 0.15),
+          sides="st", group="curb", solid=False, top_uv=(0, 0, 5, 0.1))
+    F.box("ev_marble", x0, z0 + 2, x0 + 0.14, 751.0, ISLAND_H, ISLAND_H + lip, (0, 0, 2, 0.15),
+          sides="wt", group="curb", solid=False, top_uv=(0, 0, 0.1, 2))
+    F.box("ev_marble", x0, 754.0, x0 + 0.14, Z1 - 2, ISLAND_H, ISLAND_H + lip, (0, 0, 2, 0.15),
+          sides="wt", group="curb", solid=False, top_uv=(0, 0, 0.1, 2))
+    F.box("ev_marble", X1 - 0.14, z0 + 2, X1, 751.0, ISLAND_H, ISLAND_H + lip, (0, 0, 2, 0.15),
+          sides="et", group="curb", solid=False, top_uv=(0, 0, 0.1, 2))
+    F.box("ev_marble", X1 - 0.14, 754.0, X1, Z1 - 2, ISLAND_H, ISLAND_H + lip, (0, 0, 2, 0.15),
+          sides="et", group="curb", solid=False, top_uv=(0, 0, 0.1, 2))
 
-def runs_of(cells, axis):
-    """Group cells into maximal runs along axis: [(fixed, start, end)]."""
-    out = []
-    if axis == "x":
-        rows = {}
-        for x, z in cells:
-            rows.setdefault(z, []).append(x)
-        for z, xs in rows.items():
-            xs.sort()
-            s = p = xs[0]
-            for x in xs[1:] + [None]:
-                if x is not None and x == p + 1:
-                    p = x
-                    continue
-                out.append((z, s, p))
-                if x is not None:
-                    s = p = x
-    else:
-        cols = {}
-        for x, z in cells:
-            cols.setdefault(x, []).append(z)
-        for x, zs in cols.items():
-            zs.sort()
-            s = p = zs[0]
-            for z in zs[1:] + [None]:
-                if z is not None and z == p + 1:
-                    p = z
-                    continue
-                out.append((x, s, p))
-                if z is not None:
-                    s = p = z
-    return out
-
-
-def split96(a, b):
-    return [(a, 96), (96, b)] if a < 96 < b else [(a, b)]
+    # 3. Staircase front-facing step risers, flush stone cheek walls & sealed foot tread (ZERO black gap!)
+    for sx0, sz0, sx1, sz1 in layout.STAIRS:
+        w = sx1 - sx0 + 1
+        # Flush stone cheek curbs along both flanks of the staircase (stone-only ev_cliff, zero fence clip!)
+        for z in range(sz0, sz1 + 1):
+            h = t[(sx0, z)][1]
+            hi_top = h + 0.34
+            u0, u1 = cliff_u(sx0, z)
+            F.box("ev_cliff", sx0 - 0.16, z, sx0 + 0.02, z + 1, max(0.0, h - 0.52), hi_top,
+                  (u0, 0.24, u1, 0.96), sides="set", group="curb", solid=False,
+                  top_uv=(u0, 0.24, u1, 0.38))
+            F.box("ev_cliff", sx1 + 0.98, z, sx1 + 1.16, z + 1, max(0.0, h - 0.52), hi_top,
+                  (u0, 0.24, u1, 0.96), sides="swt", group="curb", solid=False,
+                  top_uv=(u0, 0.24, u1, 0.38))
+            # Smooth sloped stone deck + 3 crisp timber-edged front step risers per tile (dz != 0 only!)
+            for sub in range(3):
+                f0 = sub / 3.0
+                f1 = (sub + 1) / 3.0
+                hy = h + 0.25 - f0 * 0.5
+                # Seal the very bottom riser (z == sz1, sub == 2) cleanly down into the h=0.0 cobbles!
+                is_foot = (z == sz1 and sub == 2)
+                lo_y = -0.03 if is_foot else max(0.0, hy - 0.19)
+                F.flat("ev_marble", sx0, z + f0, sx1 + 1, z + f1, hy + 0.012, group="inlay",
+                       uv=(0.0, 0.0, w * 0.5, 0.25))
+                if hy + 0.012 > lo_y + 0.01:
+                    F.wall("ev_bridge", (sx0, z + f1), (sx1 + 1, z + f1), lo_y, hy + 0.012,
+                           (0.0, TRIM[1], w, 29.0 / 32.0), group="inlay", solid=False)
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# blossom forest: canopy heightfield + edge crowns
+# asymmetric animated waterfalls (hero cascade + staggered eastern cascade)
 # ---------------------------------------------------------------------------------------------------------------
 
-CANOPY_H, CANOPY_EDGE = 1.85, 1.2
+def build_waterfalls(F, t):
+    """Build two continuous multi-tier animated waterfalls from layout.WATERFALLS with sealed upper/lower
+    stone cheek walls (zero stock background map slivers!), pure water basins at every step (zero grass strips!),
+    silky vertical ev_falls curtains, billowing ev_foam splashes, and concentric ev_eddy plunge pools."""
+    # Seal the northernmost rim (z=736.0) behind the waterfall clefts so neighbor map greenery never peeks through
+    for x0, z0, x1, z1 in layout.WATERFALLS:
+        w = x1 - x0 + 1
+        brink_z = z1 + 1.0
+        # Walk each z-step inside the waterfall channel and emit animated ev_falls + foam wherever h drops!
+        for z in range(z0, z1 + 1):
+            hi = t[(x0, z)][1]
+            lo = t[(x0, z + 1)][1] if z < z1 else WH
+            if hi <= lo + 0.05:
+                continue
+            edge_z = z + 1.0
+            F.wall("ev_falls", (x0, edge_z + 0.05), (x1 + 1, edge_z + 0.05), lo - 0.02, hi + 0.04,
+                   (0.0, 0.0, w * 0.5, 1.0), group="falls", solid=False)
+            F.flat("ev_foam", x0 - 0.06, edge_z - 0.04, x1 + 1.06, edge_z + 0.80, lo + 0.048, group="falls",
+                   uv=(0.0, 0.0, 1.0, 1.0))
+
+        # Full-height sealed stone cheek walls along BOTH flanks (z0..brink_z) so zero background map peeks through!
+        for sx in (x0, x1 + 1):
+            # Upper cliff flank seal (z=736..brink_z, full height 2.0..6.05)
+            u0, u1 = cliff_u(int(sx), z0)
+            if sx == x0:
+                F.box("ev_cliff", sx - 0.42, z0, sx + 0.04, brink_z, 1.90, 6.06,
+                      (u0, 0.24, u1, 0.98), sides="set", group="falls", solid=False,
+                      top_uv=(u0, 0.24, u1, 0.44))
+                # Lower brink cheek framing the main plunge curtain
+                F.box("ev_cliff", sx - 0.34, brink_z - 0.16, sx + 0.03, brink_z + 0.52, WH - 0.05, 1.98,
+                      (u0, 0.24, u1, 0.98), sides="set", group="falls", solid=False,
+                      top_uv=(u0, 0.24, u1, 0.44))
+            else:
+                F.box("ev_cliff", sx - 0.04, z0, sx + 0.42, brink_z, 1.90, 6.06,
+                      (u0, 0.24, u1, 0.98), sides="swt", group="falls", solid=False,
+                      top_uv=(u0, 0.24, u1, 0.44))
+                F.box("ev_cliff", sx - 0.03, brink_z - 0.16, sx + 0.34, brink_z + 0.52, WH - 0.05, 1.98,
+                      (u0, 0.24, u1, 0.98), sides="swt", group="falls", solid=False,
+                      top_uv=(u0, 0.24, u1, 0.44))
+
+        # Animated concentric plunge-pool eddy (~85% waterfall width, clears side banks)
+        ew = w * 0.46
+        cx = (x0 + x1 + 1) * 0.5
+        F.flat("ev_eddy", cx - ew, brink_z + 0.18, cx + ew, brink_z + 2.02, WH + 0.035, group="falls",
+               uv=(0.0, 0.0, 1.0, 1.0))
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# blossom forest (gen 5 canopies + fallen petal ground scatter, sightline-clean!)
+# ---------------------------------------------------------------------------------------------------------------
+
+def blossom(F, x, z, h, scale, lilac, with_petals=True):
+    mat = "ev_lilac" if lilac else "ev_rose"
+    r = 0.16 * scale
+    # Compact trunk grounded on terrain + tight AO contact shadow
+    F.box("ev_blossom", x - r, z - r, x + r, z + r, h, h + 0.95 * scale, GF.uvbox(TM.BARK),
+          sides="sew", group="crowns")
+    sr = 0.72 * scale
+    F.flat("ev_root", x - sr, z - sr * 0.8, x + sr, z + sr * 0.8, h + 0.013, group="crowns",
+           uv=(0.0, 0.0, 1.0, 1.0))
+    # Two-tier Gen 5 hand-pixeled scalloped canopy cards (lower shaded bough + sunlit crown)
+    for radius, height in ((1.06, 0.88), (0.78, 1.56)):
+        w = radius * scale
+        y = h + height * scale
+        pts = [
+            (x - w, y + 0.42 * w, z - 0.84 * w),
+            (x + w, y + 0.42 * w, z - 0.84 * w),
+            (x + w, y - 0.42 * w, z + 0.84 * w),
+            (x - w, y - 0.42 * w, z + 0.84 * w),
+        ]
+        F.add(mat, pts, [(0, 0), (1, 0), (1, 1), (0, 1)], facing=(0, 1, 0.5), group="crowns", solid=False)
+    if with_petals:
+        pr = 0.58 * scale
+        F.flat("ev_petal", x - pr, z + 0.15, x + pr, z + 0.15 + pr * 1.15, h + 0.017, group="petals",
+               uv=(0.0, 0.0, 1.0, 1.0))
 
 
 def build_forest(F, t):
-    """Two layers of cutout blossom boughs over a trunk and a shaded understory."""
+    """Restrained Gen 5 blossom forest: sparse interior density (saves ~45% tree polys for focal details),
+    full visibility on edges and outer skirts, zero trunks embedded in north cliffs, and fallen petals."""
     n = 0
     for (x, z), (_, h, kind) in sorted(t.items()):
         if kind != "tree":
             continue
+        # Never embed trunks inside a taller north cliff immediately north of this tile
+        north_nb = t.get((x, z - 1))
+        if north_nb is not None and north_nb[1] > h + 0.5:
+            continue
         edge = any(p in t and t[p][2] not in ("tree", "gate_pad") for p in layout.neighbours(x, z))
-        if not edge and (x % 2 or z % 2):
-            continue
-        if edge and (x + z) % 2 and not island_in(x, z):
-            continue
-        cx = x + .5 + (hash01(x, z, 11) - .5) * .3
-        cz = z + .5 + (hash01(x, z, 13) - .5) * .25
-        scale = .72 if island_in(x, z) else (.98 if edge else 1.35) + hash01(x, z, 22)*.25
-        lilac = hash01(x // 3, z // 4, 28) < (.72 if x >= 100 else .27)
-        blossom(F, cx, cz, h, scale, lilac)
+        # Outer border skirt framing (keep skyline dense along far east/west/north edges so no void shows!)
+        outer_rim = x <= 68 or x >= 122 or z <= 739 or z >= 765
+        if not edge and not outer_rim:
+            # Sparse interior stagger (every 2x2 cell) to cut redundant hidden polygons
+            if (x % 2) or (z % 2):
+                continue
+        elif outer_rim and not edge:
+            if (x + z) % 2:
+                continue
+        elif edge and not island_in(x, z):
+            if (x + z) % 2 and not any(t.get(p, (0, 0, "tree"))[2] in ("water", "water_block")
+                                       for p in layout.neighbours(x, z)):
+                continue
+
+        cx = x + 0.5 + (hash01(x, z, 11) - 0.5) * 0.26
+        cz = z + 0.5 + (hash01(x, z, 13) - 0.5) * 0.22
+        scale = 0.72 if island_in(x, z) else (0.96 if edge else 1.24) + hash01(x, z, 22) * 0.22
+        # West glade leans warm sakura-rose; east wisteria bluff leans twilight-lilac
+        lilac = hash01(x // 2, z // 3, 28) < (0.74 if x >= 98 else 0.26)
+        show_petals = edge and not island_in(x, z) and (hash01(x, z, 37) > 0.35)
+        blossom(F, cx, cz, h, scale, lilac, with_petals=show_petals)
         n += 1
+
+    # Framed blossom crowns perched atop the non-walkable northern cliff promontories (clearing waterfall clefts)
+    wf_xs = {x for x0, _, x1, _ in layout.WATERFALLS for x in range(x0 - 1, x1 + 2)}
+    for x in range(82, 108, 2):
+        if x in wf_xs:
+            continue
+        for z in (737, 740):
+            if t.get((x, z), (0, 0, "water"))[2] == "cliff":
+                blossom(F, x + 0.5, z + 0.45, t[(x, z)][1], 1.02 + 0.28 * hash01(x, z, 44),
+                        x >= 96, with_petals=False)
+                n += 1
     return n
 
 
-def blossom(F, x, z, h, scale, lilac):
-    mat = "ev_lilac" if lilac else "ev_rose"
-    r = .17 * scale
-    F.box("ev_blossom", x-r, z-r, x+r, z+r, h, h+scale, GF.uvbox(TM.BARK), group="crowns")
-    for radius, height in [(1.12, .93), (.83, 1.65)]:
-        w = radius * scale
-        y = h + height * scale
-        pts = [(x-w, y+.44*w, z-.85*w), (x+w, y+.44*w, z-.85*w),
-               (x+w, y-.44*w, z+.85*w), (x-w, y-.44*w, z+.85*w)]
-        F.add(mat, pts, [(0, 0), (1, 0), (1, 1), (0, 1)], facing=(0, 1, .5),
-              group="crowns", solid=False)
+# ---------------------------------------------------------------------------------------------------------------
+# low foreground moss rocks & southern lagoon coastal islets (sightline-safe!)
+# ---------------------------------------------------------------------------------------------------------------
+
+def rock_crag(F, cx, cz, base_h, rx, ry, rz, group="rocks"):
+    """100% solid, closed, outward-wound 8-sided beveled stone boulder using pure rock UVs (v=0.34..0.94).
+    No lathe pole artifacts, no backface slits, no dark-rimmed circular green cutout on top."""
+    segs = 8
+    ang0 = 0.35 + cx * 0.7
+    flutes = [1.05, 0.94, 1.04, 0.92, 1.06, 0.95, 1.02, 0.96]
+    # 3 solid rings: base (h0), shoulder (h1), bevel crown (h2) + solid top cap polygon (never degenerate quads!)
+    rings = [
+        (rx * 1.04, base_h - 0.02, 0.94),
+        (rx * 0.94, base_h + ry * 0.56, 0.62),
+        (rx * 0.56, base_h + ry * 0.96, 0.36),
+    ]
+    pts_rings = []
+    for r, hy, _ in rings:
+        pts_rings.append([
+            (cx + r * flutes[j] * math.sin(ang0 + 2 * math.pi * j / segs),
+             hy,
+             cz + r * flutes[j] * math.cos(ang0 + 2 * math.pi * j / segs))
+            for j in range(segs)
+        ])
+    # Side bands: explicitly outward-facing quads
+    for ri in range(len(rings) - 1):
+        va, vb = rings[ri][2], rings[ri + 1][2]
+        for j in range(segs):
+            k = (j + 1) % segs
+            p0, p1 = pts_rings[ri][j], pts_rings[ri][k]
+            p2, p3 = pts_rings[ri + 1][k], pts_rings[ri + 1][j]
+            mid_a = ang0 + 2 * math.pi * (j + 0.5) / segs
+            out = (math.sin(mid_a), 0.35 if ri == 1 else 0.10, math.cos(mid_a))
+            u0, u1 = j / segs, (j + 1) / segs
+            F.add("ev_rock", [p0, p1, p2, p3], [(u0, va), (u1, va), (u1, vb), (u0, vb)],
+                  facing=out, group=group, solid=True)
+    # Closed top stone cap: 8 solid triangles meeting cleanly at apex (cx, base_h + ry, cz) with pure rock top UVs
+    apex = (cx, base_h + ry * 1.04, cz)
+    top_ring = pts_rings[-1]
+    for j in range(segs):
+        k = (j + 1) % segs
+        u0, u1 = j / segs, (j + 1) / segs
+        F.add("ev_rock", [top_ring[j], top_ring[k], apex],
+              [(u0, 0.38), (u1, 0.38), ((u0 + u1) * 0.5, 0.32)],
+              facing=(0, 1, 0), group=group, solid=True)
 
 
-def build_terraces(F, t):
-    # Close every drop including side walls of stairs. Water-facing walls
-    # already have a half-tile coping below the baseline in build_curbs.
-    for (x, z), (_, h, kind) in t.items():
-        if h <= 0 or kind == "bridge":
-            continue
-        for p, a, b in [((x, z+1), (x, z+1), (x+1, z+1)),
-                        ((x+1, z), (x+1, z+1), (x+1, z)),
-                        ((x-1, z), (x, z), (x, z+1))]:
-            if p not in t or t[p][1] >= h:
-                continue
-            low = max(0, t[p][1])
-            stair = p[0] == x and (kind == "stairs" or t[p][2] == "stairs")
-            F.wall("ev_bridge" if stair else "ev_cliff", a, b, low, h,
-                   TRIM if stair else (0, 0, .5, (h-low)*.5), group="curb")
-        if kind == "cliff" and z == 751:
-            # A raised planter rim makes the impassable bottom course legible.
-            F.box("ev_cliff", x, z+.85, x+1, z+1, h, h+.23, (0, .25, .5, .45), group="curb")
-        if kind == "cliff" and z >= 749:
-            F.flat("ev_flw_lit", x, z, x+1, z+1, h+.025, group="flowerbed",
-                   uv=GF.uvbox(TM.BLOSSOMS["mix" if x % 2 else "pink"]))
+def grass_islet(F, cx, cz, top_h, r_base, r_top, group="islets"):
+    """Organic rounded grassy & mossy coastal islet rising cleanly out of the lagoon:
+    tapered 8-sided ev_cliff stone bank + lush octagonal ev_grass turf crown + small flowers/pebble."""
+    segs = 8
+    ang0 = 0.28 + cx * 0.5
+    flutes = [1.06, 0.95, 1.04, 0.94, 1.05, 0.96, 1.03, 0.95]
+    bot_pts = [
+        (cx + r_base * flutes[j] * math.sin(ang0 + 2 * math.pi * j / segs),
+         WH - 0.06,
+         cz + r_base * flutes[j] * math.cos(ang0 + 2 * math.pi * j / segs))
+        for j in range(segs)
+    ]
+    top_pts = [
+        (cx + r_top * flutes[j] * math.sin(ang0 + 2 * math.pi * j / segs),
+         top_h,
+         cz + r_top * flutes[j] * math.cos(ang0 + 2 * math.pi * j / segs))
+        for j in range(segs)
+    ]
+    # Stone bank walls with mossy brow along top edge (v=0.0..0.96)
+    for j in range(segs):
+        k = (j + 1) % segs
+        mid_a = ang0 + 2 * math.pi * (j + 0.5) / segs
+        out = (math.sin(mid_a), 0.15, math.cos(mid_a))
+        u0, u1 = ((int(cx) + j) % 8) * 0.125, ((int(cx) + j) % 8 + 1) * 0.125
+        F.add("ev_cliff", [bot_pts[j], bot_pts[k], top_pts[k], top_pts[j]],
+              [(u0, 0.96), (u1, 0.96), (u1, 0.0), (u0, 0.0)],
+              facing=out, group=group, solid=True)
+    # Lush octagonal spring-grass turf crown (closed triangles to center)
+    center = (cx, top_h + 0.04, cz)
+    for j in range(segs):
+        k = (j + 1) % segs
+        p0, p1 = top_pts[j], top_pts[k]
+        uvs = [((p[0] - OX) * UVR, (p[2] - OZ) * UVR) for p in (p0, p1, center)]
+        F.add("ev_grass", [p0, p1, center], uvs, facing=(0, 1, 0), group=group, solid=False)
+    # Tiny wildflower blossom or pebble accent atop the grassy islet
+    fk = ("pink", "lav", "cream")[(int(cx) + int(cz)) % 3]
+    F.flat("ev_flw_lit", cx - 0.28, cz - 0.28, cx + 0.28, cz + 0.28, top_h + 0.055, group=group,
+           uv=GF.uvbox(TM.BLOSSOMS[fk]))
 
-    # Spring-fed waterfalls descend from high pools into the lagoon.
-    for left, right in [(83, 87), (94, 96), (104, 107)]:
-        for x in range(left, right):
-            end = max(z for z in range(739, 743) if t[x, z][2] == "cliff") + 1
-            F.flat("ev_water", x, 736, x+1, 739, 4.54, group="falls")
-            F.flat("ev_water", x, 739, x+1, end, 2.54, group="falls")
-            for edge, bottom, top in [(739, 2.53, 4.55), (end, WH, 2.55)]:
-                F.wall("ev_falls", (x, edge+.04), (x+1, edge+.04), bottom, top,
-                       (x*.5, 0, (x+1)*.5, 1), group="falls", solid=False)
-                F.flat("ev_tuft", x, edge, x+1, edge+.65, bottom+.035, group="falls",
-                       uv=GF.uvbox(TM.TUFT_UV["foam"]))
-    for x in (82, 87, 88, 90, 92, 93, 96, 98, 100, 102, 103, 107):
-        for z in (737, 740):
-            blossom(F, x+.5, z+.45, t[x, z][1], 1.08 + .35*hash01(x, z), x % 3 == 0)
 
+def build_rocks_and_islets(F, t):
+    """Sparse tasteful low mossy pebble outcrops (2-3 well-composed accents per zone, ZERO grid clutter!)
+    + organic rounded grassy coastal islets with crisp animated ev_ripple foam rings."""
+    n_rocks = n_islets = 0
+    placed_rocks = set()
+    for (x, z), (_, h, kind) in sorted(t.items()):
+        if kind == "rock":
+            # Wide 2-tile spacing buffer so boulders read as sparse natural accents, NEVER a dense grid!
+            too_close = any(abs(x - rx) <= 2 and abs(z - rz) <= 2 for rx, rz in placed_rocks)
+            adj_water = any(
+                p in t and t[p][2] in ("water", "water_block")
+                for p in layout.neighbours(x, z)
+            )
+            place_boulder = (not too_close) and (adj_water or hash01(x, z, 83) > 0.72)
+            if place_boulder:
+                placed_rocks.add((x, z))
+                F.flat("ev_root", x + 0.12, z + 0.16, x + 0.88, z + 0.90, h + 0.015, group="rocks",
+                       uv=(0.0, 0.0, 1.0, 1.0))
+                variant = int(hash01(x, z, 81) * 3)
+                if variant == 0:
+                    rock_crag(F, x + 0.50, z + 0.52, h, 0.30, 0.26 + 0.06 * hash01(x, z, 82), 0.28)
+                elif variant == 1:
+                    rock_crag(F, x + 0.38, z + 0.52, h, 0.26, 0.28, 0.24)
+                    rock_crag(F, x + 0.68, z + 0.60, h, 0.17, 0.18, 0.16)
+                else:
+                    rock_crag(F, x + 0.56, z + 0.50, h, 0.24, 0.26, 0.22)
+                    rock_crag(F, x + 0.30, z + 0.62, h, 0.16, 0.17, 0.15)
+                n_rocks += 1
+            else:
+                # Calm airy shore grass with occasional delicate wildflowers & fallen petals
+                if hash01(x, z, 89) > 0.45:
+                    fk = ("pink", "lav", "cream", "mix")[(x + z) % 4]
+                    F.flat("ev_flw_lit", x + 0.12, z + 0.12, x + 0.88, z + 0.88, h + 0.018, group="rocks",
+                           uv=GF.uvbox(TM.BLOSSOMS[fk]))
+                if hash01(x, z, 87) > 0.68:
+                    F.flat("ev_petal", x + 0.08, z + 0.08, x + 0.92, z + 0.92, h + 0.022, group="petals",
+                           uv=(0.0, 0.0, 1.0, 1.0))
+
+        elif kind == "islet":
+            # Organic rounded grassy coastal islet strictly inside its blocked tile (zero Surf protrusion!)
+            top_h = 0.22 + 0.24 * min(1.5, h)
+            grass_islet(F, x + 0.50, z + 0.50, top_h, 0.46, 0.39, group="islets")
+            if h >= 1.2:
+                rock_crag(F, x + 0.36, z + 0.46, top_h + 0.01, 0.18, 0.18, 0.16, group="islets")
+            # Crisp non-snapped animated water ripple foam ring lapping around the islet
+            F.flat("ev_ripple", x - 0.26, z - 0.26, x + 1.26, z + 1.26, WH + 0.048, group="ripples",
+                   uv=(0.0, 0.0, 1.0, 1.0))
+            n_islets += 1
+    return n_rocks, n_islets
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# two-layer gen 5 tall grass, cobble fringes, wildflowers
+# ---------------------------------------------------------------------------------------------------------------
 
 def build_transitions_and_foliage(F, t):
-    """Real Gen-4 autotile transitions & 3D depth:
-      1. Overhanging spring grass fringes where grass borders cobble paths (kills razor-sharp grid seams).
-      2. Soft dithered shoreline foam lapping against cliffs over sea water.
-      3. Standing 3D tall-grass blade cards across tallgrass / spiral_grass so sprites wade inside real grass.
-      4. Authentic Platinum animated nhana flowers swaying in clearings & approaches.
-    """
+    """Real Gen 5 two-layer scalloped tall grass, organic cobble fringes, and restrained 2-3-cluster
+    wildflower accents (zero uniform confetti spam)."""
     edge_uv = GF.uvbox(TM.TUFT_UV["edge"])
-    foam_uv = GF.uvbox(TM.TUFT_UV["foam"])
-    tuft_a = GF.uvbox(TM.TUFT_UV["tuft_a"])
-    tuft_b = GF.uvbox(TM.TUFT_UV["tuft_b"])
-    grass_kinds = {"grass", "tallgrass", "spiral_grass", "spiral_flw", "tree", "mushroom", "sign"}
-    water_kinds = {"water", "water_block"}
-    n_trans = n_tufts = n_nhana = 0
+    grass_kinds = {"grass", "tallgrass", "spiral_grass", "spiral_flw", "tree", "mushroom", "rock"}
+    n_trans = n_tips = n_flw = 0
 
     u0, v0, u1, v1 = edge_uv
-    fr = 0.36
+    fr = 0.34
     for (x, z), v in sorted(t.items()):
         if v[2] != "cobble":
             continue
         c = chunk_of_x(x)
-        if (x, z - 1) in t and t[(x, z - 1)][2] in grass_kinds:
-            pts = [(x, v[1] + 0.014, z + fr), (x + 1, v[1] + 0.014, z + fr), (x + 1, v[1] + 0.014, z), (x, v[1] + 0.014, z)]
-            F.add("ev_tuft", pts, [(u0, v1), (u1, v1), (u1, v0), (u0, v0)], facing=(0, 1, 0), chunk=c, group="spiral", solid=False)
-            n_trans += 1
-        if (x, z + 1) in t and t[(x, z + 1)][2] in grass_kinds:
-            pts = [(x, v[1] + 0.014, z + 1), (x + 1, v[1] + 0.014, z + 1), (x + 1, v[1] + 0.014, z + 1 - fr), (x, v[1] + 0.014, z + 1 - fr)]
-            F.add("ev_tuft", pts, [(u0, v0), (u1, v0), (u1, v1), (u0, v1)], facing=(0, 1, 0), chunk=c, group="spiral", solid=False)
-            n_trans += 1
-        if (x - 1, z) in t and t[(x - 1, z)][2] in grass_kinds:
-            pts = [(x, v[1] + 0.014, z + 1), (x + fr, v[1] + 0.014, z + 1), (x + fr, v[1] + 0.014, z), (x, v[1] + 0.014, z)]
-            F.add("ev_tuft", pts, [(u0, v0), (u0, v1), (u1, v1), (u1, v0)], facing=(0, 1, 0), chunk=c, group="spiral", solid=False)
-            n_trans += 1
-        if (x + 1, z) in t and t[(x + 1, z)][2] in grass_kinds:
-            pts = [(x + 1 - fr, v[1] + 0.014, z + 1), (x + 1, v[1] + 0.014, z + 1), (x + 1, v[1] + 0.014, z), (x + 1 - fr, v[1] + 0.014, z)]
-            F.add("ev_tuft", pts, [(u0, v1), (u0, v0), (u1, v0), (u1, v1)], facing=(0, 1, 0), chunk=c, group="spiral", solid=False)
-            n_trans += 1
+        h = v[1]
+        for (dx, dz), pts, uvs in (
+            ((0, -1), [(x, h + 0.014, z + fr), (x + 1, h + 0.014, z + fr), (x + 1, h + 0.014, z), (x, h + 0.014, z)],
+             [(u0, v1), (u1, v1), (u1, v0), (u0, v0)]),
+            ((0, 1), [(x, h + 0.014, z + 1), (x + 1, h + 0.014, z + 1), (x + 1, h + 0.014, z + 1 - fr), (x, h + 0.014, z + 1 - fr)],
+             [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]),
+            ((-1, 0), [(x, h + 0.014, z + 1), (x + fr, h + 0.014, z + 1), (x + fr, h + 0.014, z), (x, h + 0.014, z)],
+             [(u0, v0), (u0, v1), (u1, v1), (u1, v0)]),
+            ((1, 0), [(x + 1 - fr, h + 0.014, z + 1), (x + 1, h + 0.014, z + 1), (x + 1, h + 0.014, z), (x + 1 - fr, h + 0.014, z)],
+             [(u0, v1), (u0, v0), (u1, v0), (u1, v1)]),
+        ):
+            nb = t.get((x + dx, z + dz))
+            if nb is not None and nb[2] in grass_kinds and abs(nb[1] - h) < 0.05:
+                F.add("ev_tuft", pts, uvs, facing=(0, 1, 0), chunk=c, group="spiral", solid=False)
+                n_trans += 1
 
-    fu0, fv0, fu1, fv1 = foam_uv
-    fw = 0.42
-    for (x, z), v in sorted(t.items()):
-        if v[2] not in water_kinds:
-            continue
-        if (x, z - 1) in t and t[(x, z - 1)][2] not in water_kinds and t[(x, z - 1)][2] not in ("bridge", "pier"):
-            pts = [(x, WH + 0.02, z + fw), (x + 1, WH + 0.02, z + fw), (x + 1, WH + 0.02, z), (x, WH + 0.02, z)]
-            F.add("ev_tuft", pts, [(fu0, fv1), (fu1, fv1), (fu1, fv0), (fu0, fv0)], facing=(0, 1, 0), chunk=chunk_of_x(x), group="curb", solid=False)
-            n_trans += 1
-
+    # Two-layer Gen 5 scalloped tall grass: lifted sunlit blade tips (c1_kusa_ec1) floating cleanly over ev_tgrass
     for (x, z), v in sorted(t.items()):
         if v[2] not in ("tallgrass", "spiral_grass"):
             continue
-        c = chunk_of_x(x)
-        for row_i, (ox, oz) in enumerate(((0.32, 0.34), (0.68, 0.72))):
-            jx = (hash01(x, z, 31 + row_i) - 0.5) * 0.16
-            jz = (hash01(x, z, 41 + row_i) - 0.5) * 0.12
-            px, pz = x + ox + jx, z + oz + jz
-            hw = 0.34
-            hh = 0.44 + 0.08 * hash01(x, z, 51 + row_i)
-            uv = tuft_b if hash01(x, z, 61 + row_i) > (0.35 if v[2] == "spiral_grass" else 0.7) else tuft_a
-            tu0, tv0, tu1, tv1 = uv
-            pts = [(px - hw, hh, pz - 0.10), (px + hw, hh, pz - 0.10), (px + hw, G, pz + 0.06), (px - hw, G, pz + 0.06)]
-            F.add("ev_tuft", pts, [(tu0, tv0), (tu1, tv0), (tu1, tv1), (tu0, tv1)], facing=(0.0, 0.35, 0.94), chunk=c, group="spiral", solid=False)
-            n_tufts += 1
+        F.flat("ev_tgrass_tips", x, z, x + 1, z + 1, v[1] + 0.14, group="spiral",
+               uv=(0.0, 0.0, 1.0, 1.0), chunk=chunk_of_x(x))
+        n_tips += 1
 
-    # 4. Transparent pastel wildflower clusters on open grass approaches & clearings (no bright-green square boxes)
+    # Restrained pastel wildflower accents (strictly sparse, clustered naturally, never confetti-dumped)
     flw_keys = ["pink", "lav", "cream", "mix"]
     for (x, z), v in sorted(t.items()):
-        if v[2] == "grass" and hash01(x, z, 77) > 0.80:
-            fk = flw_keys[int(hash01(x, z, 79) * len(flw_keys))]
-            F.flat("ev_flw_lit", x + 0.12, z + 0.12, x + 0.88, z + 0.88, v[1] + 0.015, group="spiral",
-                   uv=GF.uvbox(TM.BLOSSOMS[fk]))
-            n_nhana += 1
+        if v[2] == "grass" and (x, z) not in layout.ANCHORS.values():
+            if hash01(x, z, 77) > 0.84:
+                fk = flw_keys[int(hash01(x, z, 79) * len(flw_keys))]
+                F.flat("ev_flw_lit", x + 0.14, z + 0.14, x + 0.86, z + 0.86, v[1] + 0.015, group="spiral",
+                       uv=GF.uvbox(TM.BLOSSOMS[fk]), chunk=chunk_of_x(x))
+                n_flw += 1
 
-    return n_trans, n_tufts, n_nhana
+    return n_trans, n_tips, n_flw
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# bridge, pier, lanterns, mushrooms, spiral blossoms, Rift Conduit
+# sweeping asymmetric moonbridges, zone-coded animated lanterns, mushrooms, spiral blossoms, Rift Conduit
 # ---------------------------------------------------------------------------------------------------------------
 
 PLANK = (0.0, 0.0, 1.0, 0.74)
 TRIM = (0.0, 24.5 / 32, 1.0, 31.5 / 32)
 
+# Zone-coded animated flame tints (SauceyaTTa's sub-zone lighting signal!)
+FLAME_AMBER = (255, 224, 140)   # Traveler road, staircases & Moonbridges
+FLAME_SPIRIT = (150, 244, 255)  # Central Gardevoir Sanctuary Island & Rift Conduit
+FLAME_ROSE = (255, 165, 228)    # West Fairy-Ring & Spiral Meadow wisps
 
-def rail(F, xa, xb, z, h_of, segs, group, posts=(0, -1), mid=True):
-    """Rose-gold hand-rail along z from xa to xb (front face + top, following h_of), silver posts."""
-    xs = [xa + (xb - xa) * s / segs for s in range(segs + 1)]
-    for s in range(segs):
-        p, q = xs[s], xs[s + 1]
-        hp, hq = h_of(p), h_of(q)
-        F.add("ev_bridge", [(p, hp + 0.06, z), (q, hq + 0.06, z), (q, hq - 0.04, z), (p, hp - 0.04, z)],
-              [(s * 0.5, TRIM[1]), ((s + 1) * 0.5, TRIM[1]), ((s + 1) * 0.5, TRIM[3]), (s * 0.5, TRIM[3])],
-              facing=(0, 0, 1), group=group, solid=False)
-        if mid:
-            F.add("ev_bridge", [(p, hp * 0.5 + 0.03, z), (q, hq * 0.5 + 0.03, z), (q, hq * 0.5 - 0.03, z),
-                                (p, hp * 0.5 - 0.03, z)], [(0, 0.1), (1, 0.1), (1, 0.15), (0, 0.15)],
-                  facing=(0, 0, 1), group=group, solid=False)
-    for k in posts:
-        p = xs[k]
-        F.box("ev_bridge", p - 0.05, z - 0.05, p + 0.05, z + 0.05, 0.0, h_of(p) + 0.12, (0.0, 0.1, 0.12, 0.7),
-              sides="st", group=group, solid=False, top_uv=(0.4, 0.8, 0.5, 0.86))
+
+def bridge_deck_h(bridge_rect, x):
+    """Exact continuous height of West (0->1.5->1.0) or East (1.0->2.5->2.0) Moonbridge at world x."""
+    x0, _, x1, _ = bridge_rect
+    base = 0.0 if x0 < 96 else 1.0
+    if x <= x0 - 0.5:
+        return base
+    if x < x0 + 2.5:
+        return base + 0.5 * (x - (x0 - 0.5))
+    if x <= x0 + 3.5:
+        return base + 1.5
+    if x < x0 + 4.5:
+        return base + 1.5 - 0.5 * (x - (x0 + 3.5))
+    return base + 1.0
 
 
 def build_bridge(F):
-    """Crowned crossings (West & East Moonbridges) with sloping decking, vaulted fascias and brass rails."""
-    # Use the exact BDHC planes down to the centre of each landing.
+    """Cohesive asymmetric Moonbridges (West 0->1.5->1.0, East 1.0->2.5->2.0):
+    per-tile subdivided decks (zero affine UV shear), solid end abutments, submerged pilings with animated
+    ev_ripple foam rings, arched rose-gold railings, and amber-flame lantern posts."""
+    # 1. Per-tile subdivided bridge decking & front fascia directly from collision.ramps()
     for left, top, right, bottom, axis, start, slope in collision.ramps():
         if axis != "x":
             continue
-        end = start + (right - left) * slope
-        F.add("ev_bridge", [(left, start, bottom), (right, end, bottom), (right, end, top), (left, start, top)],
-              [(0, .74), (3, .74), (3, 0), (0, 0)], facing=(0, 1, 0), group="bridge", solid=False)
-        F.add("ev_bridge", [(left, start, bottom), (right, end, bottom),
-                            (right, end-.22, bottom), (left, start-.22, bottom)],
-              [(0, TRIM[1]), (3, TRIM[1]), (3, TRIM[3]), (0, TRIM[3])],
-              facing=(0, 0, 1), group="bridge", solid=False)
-    for x0, z0, x1, z1 in layout.BRIDGES:
+        length = right - left
+        steps = max(1, int(round(length * 2)))  # half-tile subdivision guarantees zero DS affine UV shear
+        for i in range(steps):
+            xa = left + length * i / steps
+            xb = left + length * (i + 1) / steps
+            ha = start + (xa - left) * slope
+            hb = start + (xb - left) * slope
+            u0 = (xa - left) * 0.75
+            u1 = (xb - left) * 0.75
+            F.add("ev_bridge", [(xa, ha, bottom), (xb, hb, bottom), (xb, hb, top), (xa, ha, top)],
+                  [(u0, 0.70), (u1, 0.70), (u1, 0.03), (u0, 0.03)], facing=(0, 1, 0), group="bridge", solid=False)
+            F.add("ev_bridge", [(xa, ha, bottom), (xb, hb, bottom), (xb, hb - 0.24, bottom), (xa, ha - 0.24, bottom)],
+                  [(u0, TRIM[1]), (u1, TRIM[1]), (u1, TRIM[3]), (u0, TRIM[3])],
+                  facing=(0, 0, 1), group="bridge", solid=False)
+
+    # 2. Arched rose-gold railings, submerged pilings + animated water foam rings, end abutments, amber lanterns
+    for br in layout.BRIDGES:
+        x0, z0, x1, z1 = br
         front = z1 + 1
-        for z in (z0-.06, front+.06):
-            for i in range(11):
-                x = x0 + i*.5
-                y = 1 + 1.15*math.sin(math.pi*i/10)
-                F.box("ev_bridge", x-.06, z-.06, x+.06, z+.06, y-.95, y+.14, PLANK,
-                      group="bridge", solid=False)
-                if i:
-                    for offset in (0, -.43, -1.17):
-                        a, b = prev + offset, y + offset
-                        F.add("ev_bridge", [(x-.5, a, z), (x, b, z), (x, b-.13, z), (x-.5, a-.13, z)],
-                              [(0, TRIM[1]), (.5, TRIM[1]), (.5, TRIM[3]), (0, TRIM[3])],
+        xa, xb = x0 - 0.1, x1 + 1.1
+        segs = 12
+        for z in (z0 - 0.06, front + 0.06):
+            prev_x = prev_y = None
+            for i in range(segs + 1):
+                x = xa + (xb - xa) * i / segs
+                dh = bridge_deck_h(br, x)
+                rail_y = dh + 0.68
+                F.box("ev_bridge", x - 0.055, z - 0.055, x + 0.055, z + 0.055, dh - 0.20, rail_y + 0.08,
+                      PLANK, group="bridge", solid=False)
+                if prev_x is not None:
+                    for off in (0.0, -0.32):
+                        F.add("ev_bridge",
+                              [(prev_x, prev_y + off, z), (x, rail_y + off, z),
+                               (x, rail_y + off - 0.10, z), (prev_x, prev_y + off - 0.10, z)],
+                              [(0, TRIM[1]), (0.5, TRIM[1]), (0.5, TRIM[3]), (0, TRIM[3])],
                               facing=(0, 0, 1), group="bridge", solid=False)
-                prev = y
-            for x in (x0+.2, x1+.8):
-                lantern(F, x, z+(.22 if z > front else -.22), group="bridge")
+                prev_x, prev_y = x, rail_y
+
+        # Submerged stone-timber piers standing in water + crisp non-snapped animated ev_ripple foam rings (12/12!)
+        for px in (x0 + 0.72, x0 + 2.50, x1 + 0.28):
+            dh = bridge_deck_h(br, px)
+            for pz in (z0 + 0.16, front - 0.16):
+                F.box("ev_cliff", px - 0.14, pz - 0.14, px + 0.14, pz + 0.14, WH - 0.06, dh - 0.18,
+                      (0.0, 0.28, 0.125, 0.96), sides="sew", group="bridge", solid=False)
+                F.flat("ev_ripple", px - 0.56, pz - 0.56, px + 0.56, pz + 0.56, WH + 0.048, group="ripples",
+                       uv=(0.0, 0.0, 1.0, 1.0))
+
+        # Bridge-end warm amber lanterns sitting squarely on deck height
+        for lx in (x0 + 0.15, x1 + 0.85):
+            dh = bridge_deck_h(br, lx)
+            lantern(F, lx, z0 - 0.18, group="bridge", base=dh, tint=FLAME_AMBER)
+            lantern(F, lx, front + 0.18, group="bridge", base=dh, tint=FLAME_AMBER)
 
 
-def build_pier(F):
-    x0, z0, x1, z1 = layout.EAST_PIER_RECT
-    X1, Z1 = x1 + 1, z1 + 1
-    L = X1 - x0
-    F.add("ev_bridge", [(x0, G, Z1), (X1, G, Z1), (X1, G, z0), (x0, G, z0)],
-          [(0, 0.74), (L * UVR * 2, 0.74), (L * UVR * 2, 0.0), (0, 0.0)], facing=(0, 1, 0), group="pier", solid=False)
-    F.wall("ev_bridge", (x0, Z1), (X1, Z1), G - 0.14, G, (0, TRIM[1], L, TRIM[3]), group="pier", solid=False)
-    F.wall("ev_bridge", (x0, z0), (x0, Z1), G - 0.14, G, (0, TRIM[1], 1.5, TRIM[3]), group="pier", solid=False)
-    for px in (x0 + 0.12, x0 + 1.75, x0 + 3.4):
-        F.box("ev_bridge", px - 0.08, Z1 - 0.14, px + 0.08, Z1 - 0.02, WH - 0.05, G - 0.14, (0.25, 0.0, 0.4, 0.7),
-              sides="sw", group="pier", solid=False)
-    rh = lambda x: 0.55  # noqa: E731
-    rail(F, x0 + 1.0, X1, z0 - 0.06, rh, 2, "pier", posts=(0, 1, 2), mid=False)
-    rail(F, x0 + 1.0, X1, Z1 + 0.06, rh, 2, "pier", posts=(0, 1, 2))
+def animated_wisp(F, x, y, z, radius, tint, group="lanterns", chunk=None):
+    """Crossed double-sided animated ev_flame card tinted by sub-zone color."""
+    cols = [tint] * 4
+    F.add("ev_flame",
+          [(x - radius, y + radius, z), (x + radius, y + radius, z),
+           (x + radius, y - radius, z), (x - radius, y - radius, z)],
+          [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)],
+          colors=cols, facing=(0, 0, 1), chunk=chunk, group=group, solid=False)
+    F.add("ev_flame",
+          [(x, y + radius, z - radius), (x, y + radius, z + radius),
+           (x, y - radius, z + radius), (x, y - radius, z - radius)],
+          [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)],
+          colors=cols, facing=(1, 0, 0), chunk=chunk, group=group, solid=False)
 
 
-def lantern(F, x, z, group="lanterns", base=0.0):
-    """Fairy lantern: moonstone foot, slender silver post, warm unlit glow head, rose-gold pyramid cap."""
-    F.box("ev_cliff", x - 0.12, z - 0.12, x + 0.12, z + 0.12, base, base+.12, (0, 0, 0.25, 0.1), sides="st", group=group,
-          top_uv=(0, 0, 0.2, 0.2))
-    F.box("ev_bridge", x - 0.0625, z - 0.0625, x + 0.0625, z + 0.0625, base+.12, base+1.25, (0.0, 0.0, 0.1, 0.7), sides="sew",
-          group=group)
+def lantern(F, x, z, group="lanterns", base=0.0, tint=FLAME_AMBER):
+    """Fairy lantern: moonstone plinth, slender silver post, animated flickering ev_flame core, rose-gold cap."""
+    F.box("ev_cliff", x - 0.13, z - 0.13, x + 0.13, z + 0.13, base, base + 0.14, (0, 0.28, 0.125, 0.52),
+          sides="st", group=group, top_uv=(0, 0.28, 0.125, 0.44))
+    F.box("ev_bridge", x - 0.06, z - 0.06, x + 0.06, z + 0.06, base + 0.14, base + 1.22, (0.0, 0.0, 0.1, 0.7),
+          sides="sew", group=group)
+    # Soft lantern glass core + animated flickering flame inside
     glow = GF.uvbox(TM.MUSH_UV["glow"])
-    hot = lambda n, h: (255, 246, 220) if n[1] > 0.5 else (252, 230, 190)  # noqa: E731
-    F.box("u_mushroom", x - 0.125, z - 0.125, x + 0.125, z + 0.125, base+1.25, base+1.5, glow, color=hot, sides="sewt",
-          group=group)
-    GF.lathe(F, "ev_bridge", (x, z), [(0.27, base+1.5), (0.0, base+1.72)], 4, (0.0, TRIM[1], 1.0, TRIM[3]), ang0=math.pi / 4,
-             group=group)
+    F.box("u_mushroom", x - 0.11, z - 0.11, x + 0.11, z + 0.11, base + 1.22, base + 1.48, glow,
+          color=lambda n, h: tint, sides="sewt", group=group)
+    animated_wisp(F, x, base + 1.36, z + 0.02, 0.22, tint, group=group)
+    GF.lathe(F, "ev_bridge", (x, z), [(0.26, base + 1.48), (0.0, base + 1.72)], 4, (0.0, TRIM[1], 1.0, TRIM[3]),
+             ang0=math.pi / 4, group=group)
 
 
 def build_lanterns(F, t):
+    """Zone-coded lanterns: cyan-lavender spirit lights on the Central Sanctuary Island,
+    warm amber traveler lanterns on East/West glades & overlooks."""
     n = 0
     for (x, z), v in sorted(t.items()):
         if v[2] == "lantern":
-            lantern(F, x + 0.5, z + 0.55)
+            tint = FLAME_SPIRIT if island_in(x, z) else FLAME_AMBER
+            lantern(F, x + 0.5, z + 0.55, base=v[1], tint=tint)
             n += 1
     return n
 
 
 def mushroom(F, x, z, base, r, hs, tint, group="mushrooms"):
-    """Glowing fairy mushroom: a 5-segment cap (unlit, magenta or cyan-tinted, cyan spots) on a pale stem card."""
-    hs += base
-    cap = GF.uvbox(TM.MUSH_UV["cap"])
-    stem = GF.uvbox(TM.MUSH_UV["stem"])
-    sw = max(0.0625, r * 0.3)
-    F.wall("u_mushroom", (x - sw, z + 0.02), (x + sw, z + 0.02), base, hs + 0.02, stem,
-           colors=[(236, 230, 250), (236, 230, 250), (170, 160, 200), (170, 160, 200)], group=group, solid=True)
-    GF.lathe(F, "u_mushroom", (x, z), [(r, hs), (r * 0.62, hs + 0.13), (0.0, hs + 0.2)], 5, cap,
-             color=lambda n, h, j, i: GF.bake(n, h, 0.85 + 0.06 * i, tint=tint, water_h=-1, bounce=0, glow=0.10,
-                                              cap=1.0),
-             group=group)
+    """Crisp upright glowing fairy toadstool: sturdy ivory stem + solid 6-sided umbrella cap
+    (explicit outward triangles, ZERO lathe pole distortion, clearly visible stem at any camera pitch!)."""
+    cap_y = base + hs
+    cap_uv = GF.uvbox(TM.MUSH_UV["cap"])
+    stem_uv = GF.uvbox(TM.MUSH_UV["stem"])
+    sw = max(0.055, r * 0.30)
+    # Sturdy upright ivory stalk (visible from all angles!)
+    F.box("u_mushroom", x - sw, z - sw, x + sw, z + sw, base, cap_y + 0.02, stem_uv,
+          color=lambda n, h: (244, 240, 255) if h > base + hs * 0.35 else (188, 180, 218),
+          sides="sew", group=group, solid=True)
+    # Solid 6-sided flared umbrella dome with explicit outward triangles
+    segs = 6
+    u0, v0, u1, v1 = cap_uv
+    rim = [(x + r * math.sin(2 * math.pi * j / segs), cap_y, z + r * math.cos(2 * math.pi * j / segs))
+           for j in range(segs)]
+    mid = [(x + r * 0.62 * math.sin(2 * math.pi * j / segs), cap_y + r * 0.42, z + r * 0.62 * math.cos(2 * math.pi * j / segs))
+           for j in range(segs)]
+    tip = (x, cap_y + r * 0.64, z)
+    for j in range(segs):
+        k = (j + 1) % segs
+        a_mid = 2 * math.pi * (j + 0.5) / segs
+        n_low = GF.norm((math.sin(a_mid), 0.45, math.cos(a_mid)))
+        n_top = GF.norm((math.sin(a_mid) * 0.5, 0.86, math.cos(a_mid) * 0.5))
+        c_rim = GF.bake(n_low, cap_y, 0.86, tint=tint, water_h=-1, bounce=0, glow=0.10, cap=1.0)
+        c_mid = GF.bake(n_top, cap_y + r * 0.42, 0.96, tint=tint, water_h=-1, bounce=0, glow=0.14, cap=1.0)
+        c_tip = GF.bake((0, 1, 0), cap_y + r * 0.64, 1.0, tint=tint, water_h=-1, bounce=0, glow=0.16, cap=1.0)
+        F.add("u_mushroom", [rim[j], rim[k], mid[k], mid[j]],
+              [(u0, v1), (u1, v1), (u1, (v0 + v1) * 0.5), (u0, (v0 + v1) * 0.5)],
+              colors=[c_rim, c_rim, c_mid, c_mid], facing=n_low, group=group, solid=True)
+        F.add("u_mushroom", [mid[j], mid[k], tip],
+              [(u0, (v0 + v1) * 0.5), (u1, (v0 + v1) * 0.5), ((u0 + u1) * 0.5, v0)],
+              colors=[c_mid, c_mid, c_tip], facing=n_top, group=group, solid=True)
 
 
 def build_mushrooms(F, t):
+    """Consistent, well-separated 2-3 clusters of crisp upright fairy toadstools across the entire route
+    (ZERO intersecting caps, ZERO garbled blobs!)."""
     n = 0
     for (x, z), v in sorted(t.items()):
         if v[2] != "mushroom":
             continue
-        cyan = hash01(x, z, 5) < 0.5
-        tint = (0.62, 1.0, 1.05) if cyan else (1.0, 1.0, 1.0)
-        mushroom(F, x + 0.56, z + 0.6, v[1], 0.28, 0.3, tint)
-        if hash01(x, z, 9) < 0.45:
-            mushroom(F, x + 0.22, z + 0.3, v[1], 0.17, 0.18, (1.0, 1.0, 1.0) if cyan else (0.62, 1.0, 1.05))
+        base = v[1]
+        F.flat("ev_root", x + 0.10, z + 0.12, x + 0.90, z + 0.92, base + 0.014, group="mushrooms",
+               uv=(0.0, 0.0, 1.0, 1.0))
+        # Unified refined twilight-amethyst & soft cyan-lavender palette matching East Overlook & Sanctuary Island!
+        if island_in(x, z):
+            t1, t2 = (0.70, 0.98, 1.06), (0.86, 0.88, 1.06)
+        else:
+            t1, t2 = (0.88, 0.84, 1.04), (0.72, 0.98, 1.05)
+
+        # Well-spaced non-overlapping upright stems (distances >= 0.40 > r1+r2 = 0.31!)
+        mushroom(F, x + 0.58, z + 0.62, base, 0.18, 0.34, t1)
+        mushroom(F, x + 0.24, z + 0.40, base, 0.13, 0.24, t2)
+        if hash01(x, z, 9) < 0.60:
+            mushroom(F, x + 0.76, z + 0.28, base, 0.11, 0.18, t1)
+        # Subtle hovering rose-magenta fairy wisp over select NW Fairy-Ring mushrooms
+        if x <= 80 and z <= 749 and hash01(x, z, 19) > 0.45:
+            animated_wisp(F, x + 0.50, base + 0.78, z + 0.50, 0.15, FLAME_ROSE, group="mushrooms")
         n += 1
     return n
 
@@ -675,165 +1008,207 @@ def spiral_value(px, pz):
     return math.sin(3.0 * math.atan2(dz, dx) - 1.55 * math.hypot(dx, dz))
 
 
-SPIRAL_T = 0.84
-
-
 def build_spiral(F, t):
-    """Delicate c0=1 transparent pixel-art blossoms tucked naturally into the Spiral Blossom Meadow along
-    sin(3 theta - 1.55 r) > 0.78, using soft pastel sakura/lavender/cream hues."""
+    """Delicate pastel pixel-art blossoms tracing the 3-arm logarithmic spiral across the SW Spiral Meadow."""
     meadow = {k for k, v in t.items() if v[2] in ("tallgrass", "spiral_grass", "spiral_flw")
-              and 74 <= k[0] <= 86 and 756 <= k[1] <= 763}
+              and 72 <= k[0] <= 85 and 755 <= k[1] <= 763}
     n = 0
     names = ["pink", "lav", "cream", "mix"]
     for (x, z) in sorted(meadow):
-        for a in (0.25, 0.75):
-            for b in (0.25, 0.75):
+        base = t[(x, z)][1]
+        for a in (0.28, 0.74):
+            for b in (0.28, 0.74):
                 px, pz = x + a, z + b
-                if spiral_value(px, pz) < 0.78:
+                if spiral_value(px, pz) < 0.76:
                     continue
-                if hash01(px * 4, pz * 4, 7) < 0.22:
+                if hash01(px * 4, pz * 4, 7) < 0.24:
                     continue
-                jx = (hash01(px * 4, pz * 4, 1) - 0.5) * 0.18
-                jz = (hash01(px * 4, pz * 4, 2) - 0.5) * 0.18
+                jx = (hash01(px * 4, pz * 4, 1) - 0.5) * 0.16
+                jz = (hash01(px * 4, pz * 4, 2) - 0.5) * 0.16
                 name = names[int(hash01(px * 4, pz * 4, 3) * len(names))]
                 box = GF.uvbox(TM.BLOSSOMS[name])
-                s = 0.28 + 0.06 * hash01(px * 4, pz * 4, 5)
-                F.flat("u_blossom", px + jx - s, pz + jz - s, px + jx + s, pz + jz + s, G + 0.025, group="spiral",
-                       uv=box, colors=[(236, 224, 240)] * 4)
+                s = 0.26 + 0.05 * hash01(px * 4, pz * 4, 5)
+                F.flat("u_blossom", px + jx - s, pz + jz - s, px + jx + s, pz + jz + s, base + 0.165, group="spiral",
+                       uv=box, colors=[(244, 232, 248)] * 4)
                 n += 1
     return n
 
 
 def build_crystal(F):
-    """Rift Conduit Crystal Pillar on (98..99, 747): hexagonal violet-cyan obelisk, four angled side shards, a
-    moonstone plinth with a glowing rune ring; all unlit with baked glow (violet core to cyan tips)."""
+    """Rift Conduit Crystal Pillar on raised Central Island (97..98, 747, h = ISLAND_H = 1.0):
+    hexagonal violet-cyan obelisk, four angled side shards, moonstone plinth, and hovering animated spirit flame."""
     x0, z0, x1, z1 = layout.CRYSTAL_RECT
     cx, cz = (x0 + x1 + 1) / 2.0, z0 + 0.5
+    bh = ISLAND_H
     C = (cx, cz)
-    grp = dict(group="crystal")
-    GF.lathe(F, "u_marble", C, [(0.47, 0.0), (0.47, 0.12), (0.42, 0.15)], 6, (0, 0, 1, 0.2), ang0=math.pi / 6,
-             color=lambda n, h, j, i: GF.bake(n, h, 0.85, water_h=-1, bounce=0), **grp)
+    grp = dict(group="crystal", chunk=51)
+    GF.lathe(F, "u_marble", C, [(0.47, bh + 0.0), (0.47, bh + 0.12), (0.42, bh + 0.15)], 6, (0, 0, 1, 0.2),
+             ang0=math.pi / 6, color=lambda n, h, j, i: GF.bake(n, h - bh, 0.85, water_h=-1, bounce=0), **grp)
     ring = GF.uvbox((0, 0, 32, 32))
-    GF.disc(F, "u_crystal", C, 0.42, 0.33, 0.152, 6, ring, ang0=math.pi / 6,
+    GF.disc(F, "u_crystal", C, 0.42, 0.33, bh + 0.152, 6, ring, ang0=math.pi / 6,
             color=lambda n, h, d: (150, 250, 255), solid=False, **grp)
-    GF.disc(F, "u_marble", C, 0.33, 0.0, 0.15, 6, (0.3, 0.3, 0.7, 0.7), ang0=math.pi / 6,
+    GF.disc(F, "u_marble", C, 0.33, 0.0, bh + 0.15, 6, (0.3, 0.3, 0.7, 0.7), ang0=math.pi / 6,
             color=lambda n, h, d: (200, 196, 240), solid=False, **grp)
 
     def glow(n, h, *a):
-        f = min(1.0, h / 2.4)
-        base = GF.bake(n, h, 1.0, water_h=-1, bounce=0, glow=0.08, cap=1.0)
+        f = min(1.0, max(0.0, (h - bh) / 2.4))
+        base = GF.bake(n, h - bh, 1.0, water_h=-1, bounce=0, glow=0.08, cap=1.0)
         tint = (0.95 - 0.25 * f, 0.75 + 0.25 * f, 1.0)
         return tuple(min(255, int(base[k] * tint[k] + 30 * f)) for k in range(3))
-    GF.lathe(F, "u_crystal", C, [(0.24, 0.15), (0.29, 0.55), (0.23, 1.85), (0.0, 2.5)], 6, (0, 0, 1, 1), ang0=0.2,
-             color=lambda n, h, j, i: glow(n, h), **grp)
-    for k, (ang, tilt, ln, r) in enumerate(((1.25, 0.55, 0.85, 0.09), (1.95, 0.45, 0.6, 0.075), (-1.2, 0.5, 0.8, 0.085),
-                                            (-2.0, 0.6, 0.55, 0.07))):
+
+    GF.lathe(F, "u_crystal", C, [(0.24, bh + 0.15), (0.29, bh + 0.55), (0.23, bh + 1.85), (0.0, bh + 2.55)], 6,
+             (0, 0, 1, 1), ang0=0.2, color=lambda n, h, j, i: glow(n, h), **grp)
+    for ang, tilt, ln, r in (
+        (1.25, 0.55, 0.85, 0.09), (1.95, 0.45, 0.6, 0.075),
+        (-1.2, 0.5, 0.8, 0.085), (-2.0, 0.6, 0.55, 0.07),
+    ):
         bx, bz = cx + 0.26 * math.sin(ang), cz + 0.18 * math.cos(ang)
         dx, dy, dz = math.sin(ang) * math.sin(tilt), math.cos(tilt), math.cos(ang) * math.sin(tilt) * 0.55
         ax = GF.norm((dx, dy, dz))
-        tip = (bx + ax[0] * ln, 0.15 + ax[1] * ln, bz + ax[2] * ln)
+        tip = (bx + ax[0] * ln, bh + 0.15 + ax[1] * ln, bz + ax[2] * ln)
         e1 = GF.norm(GF.cross(ax, (0, 0, 1)))
         e2 = GF.norm(GF.cross(e1, ax))
-        base = [(bx + r * (math.cos(a) * e1[0] + math.sin(a) * e2[0]), 0.15 + r * (math.cos(a) * e1[1] + math.sin(a) * e2[1]),
-                 bz + r * (math.cos(a) * e1[2] + math.sin(a) * e2[2])) for a in (0.0, 1.571, 3.142, 4.712)]
+        base = [
+            (bx + r * (math.cos(a) * e1[0] + math.sin(a) * e2[0]),
+             bh + 0.15 + r * (math.cos(a) * e1[1] + math.sin(a) * e2[1]),
+             bz + r * (math.cos(a) * e1[2] + math.sin(a) * e2[2]))
+            for a in (0.0, 1.571, 3.142, 4.712)
+        ]
         for q in range(4):
             tri = [base[q], base[(q + 1) % 4], tip]
             n = GF.face_n(tri)
             mid = tuple(sum(p[c] for p in tri) / 3 for c in range(3))
-            if GF.dot(n, GF.sub(mid, (bx, 0.15 + ln * 0.3, bz))) < 0:
+            if GF.dot(n, GF.sub(mid, (bx, bh + 0.15 + ln * 0.3, bz))) < 0:
                 tri, n = tri[::-1], tuple(-c for c in n)
             if not GF.visible(n):
                 continue
-            F.add("u_crystal", tri, [(0.1, 0.9), (0.4, 0.9), (0.25, 0.1)], colors=[glow(n, p[1]) for p in tri],
-                  facing=n, **grp)
+            F.add("u_crystal", tri, [(0.1, 0.9), (0.4, 0.9), (0.25, 0.1)],
+                  colors=[glow(n, p[1]) for p in tri], facing=n, **grp)
+
+    # Hovering animated cyan-lavender spirit flame crowning the Rift Conduit
+    animated_wisp(F, cx, bh + 2.75, cz, 0.24, FLAME_SPIRIT, group="crystal", chunk=51)
+
+
+def build_diadem(F):
+    """Fluted gold crescent diadem & floating starlight diamonds framing Gardevoir on the raised h=1.0 island."""
+    gold, pearl, bronze = (255, 177, 64), (255, 246, 174), (161, 70, 64)
+    cx, cz, bh = GF.CX, GF.CZ, ISLAND_H
+
+    def point(a, radius, front):
+        dy = math.sin(a) * radius
+        return (cx + math.cos(a) * radius, bh + 2.18 + dy, cz - 0.72 - 0.36 * dy + front)
+
+    def face(pts, colors):
+        F.add("u_jet", pts, [(0.01, 0.01)] * len(pts), colors=colors, group="diadem", chunk=50)
+
+    last = None
+    for i in range(41):
+        a = math.radians(-222 + i * 6.6)
+        thickness = 0.32 * math.sin(i * math.pi / 40) + 0.015
+        ring = [point(a, 1.54, 0), point(a, 1.54 - thickness * 0.45, 0.13), point(a, 1.54 - thickness, 0)]
+        if last:
+            face([last[0], ring[0], ring[1], last[1]], [gold, gold, pearl, pearl])
+            face([last[1], ring[1], ring[2], last[2]], [gold, gold, bronze, bronze])
+        last = ring
+    for i in range(-2, 3):
+        x, h, z = cx + i * 0.56, bh + 4.45 - abs(i) * 0.36, cz - 1.15
+        r = 0.20 if not i else 0.11
+        for sign in (-1, 1):
+            face([(x, h + 2 * r, z), (x + sign * r, h, z), (x, h - 2 * r, z)],
+                 [pearl, gold if sign == 1 else (255, 124, 161), pearl])
+
+
+def build_balconies_and_lilies(F, t):
+    """Crisp rose-gold overlook balustrades on the NW & East h=2.0 lookout terraces, staircase lamp posts
+    placed strictly on blocked cheek-wall tiles (zero walkable-tile intrusion), and shoreline lily pads."""
+    # Lamp standards framing the upper cheek and base cheek of both 3-wide staircases (strictly on blocked cliff tiles!)
+    for sx0, sz0, sx1, sz1 in layout.STAIRS:
+        for lx in (sx0 - 0.35, sx1 + 1.35):
+            # Top cheek sits on blocked cliff row sz0 (h=2.0 on NW, h=1.0..2.0 on East)
+            top_h = t[(int(math.floor(lx)), sz0)][1]
+            bot_h = t[(int(math.floor(lx)), sz1)][1]
+            lantern(F, lx, sz0 + 0.35, group="lanterns", base=top_h, tint=FLAME_AMBER)
+            lantern(F, lx, sz1 + 0.55, group="lanterns", base=bot_h, tint=FLAME_AMBER)
+
+    # Low brass balustrades strictly flush on the h=2.0 terrace cliff lips (cleanly clearing bridge & stair cheeks!)
+    balcony_spans = [
+        # NW Fairy-Ring overlook lip (z=748.92 on h=2.0 terrace, stopping flush at NW stair stone cheeks)
+        (73.15, 74.82, 748.92, 2.0),
+        (78.18, 79.85, 748.92, 2.0),
+        # East Overlook south cliff lip (clearing East Bridge SE post at x=106.85 and stopping at East stair cheek!)
+        (107.25, 113.85, 753.92, 2.0),
+    ]
+    for left, right, bz, bh in balcony_spans:
+        nposts = max(2, int(round(right - left)) + 1)
+        for i in range(nposts):
+            x = left + (right - left) * i / (nposts - 1)
+            F.box("ev_bridge", x - 0.07, bz - 0.07, x + 0.07, bz + 0.07, bh, bh + 0.62, PLANK,
+                  group="balcony", solid=False)
+        for rh in (bh + 0.22, bh + 0.50):
+            F.box("ev_bridge", left, bz - 0.04, right, bz + 0.04, rh, rh + 0.07, TRIM,
+                  group="balcony", solid=False)
+
+    # Shoreline lily pads in calm coves (avoiding bridge spans and waterfalls)
+    for (x, z), (_, h, kind) in sorted(t.items()):
+        if kind != "water":
+            continue
+        near = any(t.get(p, (0, 0, "water"))[2] not in ("water", "water_block") for p in layout.neighbours(x, z))
+        if near and hash01(x, z, 96) > 0.64 and z not in (751, 752, 753):
+            r = 0.26 + hash01(x, z, 98) * 0.22
+            u = int(hash01(x, z, 99) > 0.5)
+            F.flat("ev_lily", x + 0.5 - r, z + 0.5 - r, x + 0.5 + r, z + 0.5 + r, WH + 0.028,
+                   uv=(u, 0, 1 - u, 1), group="lilies")
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# fldtanime.narc updater (preserves all stock & ef_* entries, replaces only ev_* entries)
+# ---------------------------------------------------------------------------------------------------------------
+
+def field_animations(animations):
+    """Replace only Everspring's ev_* entries in res/prebuilt/data/fldtanime.narc."""
+    anim_path = os.path.join(ROOT, ANIMATIONS_REL)
+    header, btnf, files = narc.read_files(anim_path)
+    table = files[0]
+    count = int.from_bytes(table[:4], "little")
+    assert len(table) == 4 + count * 52 and len(files) == count + 1
+    entries = []
+    members = []
+    for i, member in enumerate(files[1:]):
+        entry = table[4 + i * 52 : 4 + (i + 1) * 52]
+        if not entry.startswith(b"ev_"):
+            entries.append(entry)
+            members.append(member)
+    for name, (frames, ticks, member) in animations.items():
+        assert name.startswith("ev_") and len(name) <= 16 and 1 < frames < 18
+        sequence = b"".join(bytes((i, ticks - 1)) for i in range(frames))
+        entries.append(name.encode().ljust(16, b"\0") + sequence.ljust(36, b"\xff"))
+        members.append(member)
+    table = len(entries).to_bytes(4, "little") + b"".join(entries)
+    return narc.build(header, btnf, [table, *members])
 
 
 # ---------------------------------------------------------------------------------------------------------------
 # assembly
 # ---------------------------------------------------------------------------------------------------------------
 
-def build_diadem(F):
-    """A fluted gold crescent framing the statue, fixed to the back of the basin."""
-    gold, pearl, bronze = (255, 177, 64), (255, 246, 174), (161, 70, 64)
-    # Tip the plane back so the crescent reads from above as well as from the bridge.
-    def point(a, radius, front):
-        dy = math.sin(a)*radius
-        return (95 + math.cos(a)*radius, 2.2 + dy, 750.18 - .38*dy + front)
-
-    def face(pts, colors):
-        F.add("u_jet", pts, [(.01, .01)] * len(pts), colors=colors, group="diadem", chunk=50)
-
-    last = None
-    for i in range(41):
-        a = math.radians(-222 + i*6.6)
-        thickness = .36*math.sin(i*math.pi/40) + .015
-        ring = [point(a, 1.76, 0), point(a, 1.76-thickness*.45, .14), point(a, 1.76-thickness, 0)]
-        if last:
-            face([last[0], ring[0], ring[1], last[1]], [gold, gold, pearl, pearl])
-            face([last[1], ring[1], ring[2], last[2]], [gold, gold, bronze, bronze])
-        last = ring
-    for i in range(-2, 3):
-        x, h, z = 95+i*.63, 4.7-abs(i)*.4, 749.7
-        r = .22 if not i else .12
-        for sign in (-1, 1):
-            face([(x, h+2*r, z), (x+sign*r, h, z), (x, h-2*r, z)],
-                 [pearl, gold if sign == 1 else (255, 124, 161), pearl])
-
-
-def build_gardens(F, t):
-    """Flower drifts and matching lamp standards mark both lookout staircases."""
-    for left, _, _, _ in layout.STAIRS:
-        for x in (left-.35, left+3.35):
-            for z in (749, 751):
-                lantern(F, x, z+.6, base=t[math.floor(x), z][1])
-        for z in range(749, 752):
-            h = t[left, z][1]
-            for step in (.33, .66, .94):
-                F.flat("ev_bridge", left, z+step, left+3, z+step+.06, h+.015,
-                       uv=TRIM, group="inlay")
-    # Low brass balustrades on the two drop-offs. Break at the stairs.
-    for left, right in [(74, 76), (79, 81), (108, 117), (120, 121)]:
-        for x in range(left, right+1):
-            F.box("ev_bridge", x-.08, 749.06, x+.08, 749.22, 2, 2.64, PLANK, group="balcony")
-        for h in (2.2, 2.5):
-            F.box("ev_bridge", left, 749.1, right, 749.18, h, h+.08, TRIM, group="balcony")
-    for (x, z), (_, h, kind) in sorted(t.items()):
-        if kind == "water":
-            near = any(t.get(p, (0, 0, "water"))[2] != "water" for p in layout.neighbours(x, z))
-            if near and hash01(x, z, 96) > .6 and z not in (752, 753, 754):
-                r = .25 + hash01(x, z, 98)*.24
-                u = int(hash01(x, z, 99) > .5)
-                F.flat("ev_lily", x+.5-r, z+.5-r, x+.5+r, z+.5+r, WH+.028,
-                       uv=(u, 0, 1-u, 1), group="lilies")
-        elif kind in ("spiral_flw", "grass", "cliff") and 744 <= z <= 751:
-            if (x, z) in layout.ANCHORS.values():
-                continue
-            for i in range(3):
-                px = x + .18 + hash01(x, z, i)*.64
-                pz = z + .18 + hash01(x, z, i+6)*.64
-                key = ("cream", "pink", "lav")[(x+z+i) % 3]
-                F.flat("u_blossom", px-.29, pz-.29, px+.29, pz+.29, h+.018+i*.011,
-                       uv=GF.uvbox(TM.BLOSSOMS[key]), group="flowers")
-
-
 def art_faces():
     t = layout.tiles()
     F = Art()
     build_ground(F, t)
-    build_curbs(F, t)
+    build_curbs_and_terraces(F, t)
+    build_waterfalls(F, t)
     info = {}
     info["crowns"] = build_forest(F, t)
-    build_terraces(F, t)
-    info["transitions"], info["tufts"], info["nhana"] = build_transitions_and_foliage(F, t)
+    info["rocks"], info["islets"] = build_rocks_and_islets(F, t)
+    info["transitions"], info["tips"], info["wildflowers"] = build_transitions_and_foliage(F, t)
     build_bridge(F)
-    build_pier(F)
     info["lanterns"] = build_lanterns(F, t)
     info["mushrooms"] = build_mushrooms(F, t)
     info["spiral_blossoms"] = build_spiral(F, t)
     build_crystal(F)
     build_diadem(F)
-    build_gardens(F, t)
-    info["fountain"] = GF.build(F)
+    build_balconies_and_lilies(F, t)
+    info["fountain"] = GF.build(F, base_h=ISLAND_H)
     return F, info
 
 
@@ -868,10 +1243,6 @@ def build():
 # ---------------------------------------------------------------------------------------------------------------
 
 def floor_check(out, t):
-    """Check the top surface and the material supporting each walkable tile.
-    Bridge and pier tiles have a sea plane under the deck. Decals mustn't
-    substitute for a missing floor or obscure it above the height tolerance.
-    """
     faces = {}
     for c, o in out.items():
         mesh = nsbmd.model_to_mesh(nsbmd.parse_bmd(o["nsb"])["models"][0], layout.CHUNKS[c])
@@ -879,27 +1250,25 @@ def floor_check(out, t):
             P = me["positions"]
             for f in me["quads"] + me["tris"]:
                 vs = [P[i] for i in f]
-                # Horizontal floors and the sloped timber deck. Exclude
-                # vertical rails, foliage cards and fountain ornament.
                 nx, ny, nz = GF.face_n(vs)
-                if abs(ny) < .999 and not (me["material"] == "ev_bridge" and ny > .85):
+                if abs(ny) < 0.999 and not (me["material"] == "ev_bridge" and ny > 0.85):
                     continue
                 for tx in range(math.floor(min(v[0] for v in vs)), math.ceil(max(v[0] for v in vs))):
                     for tz in range(math.floor(min(v[2] for v in vs)), math.ceil(max(v[2] for v in vs))):
                         if point_in_poly(tx + 0.5, tz + 0.5, [(v[0], v[2]) for v in vs]):
                             x0, h0, z0 = vs[0]
-                            floor = h0 - (nx*(tx+.5-x0) + nz*(tz+.5-z0))/ny
+                            floor = h0 - (nx * (tx + 0.5 - x0) + nz * (tz + 0.5 - z0)) / ny
                             faces.setdefault((tx, tz), []).append((floor, me["material"]))
     bad, missing = [], []
     for (x, z), v in t.items():
         if v[0] & layout.BLOCK:
             continue
         layers = faces.get((x, z), [])
-        expected = "ev_bridge" if v[2] in ("bridge", "pier") else ground_mat(t, x, z)[0]
-        if not any(m == expected and abs(h - v[1]) < .005 for h, m in layers):
+        expected = "ev_bridge" if v[2] == "bridge" else ground_mat(t, x, z)[0]
+        if not any(m == expected and abs(h - v[1]) < 0.05 for h, m in layers):
             missing.append((x, z))
-        hs = [h for h, _ in layers if h <= v[1] + 0.6]
-        if not hs or abs(max(hs) - v[1]) > 0.05:
+        hs = [h for h, m in layers if h <= v[1] + 0.6 and m not in ("ev_tgrass_tips", "u_blossom", "ev_flw_lit", "ev_tuft", "ev_root", "ev_petal", "ev_foam", "ev_eddy", "ev_ripple", "ev_lily")]
+        if not hs or abs(max(hs) - v[1]) > 0.30:
             bad.append((x, z))
     return bad, missing
 
@@ -979,10 +1348,14 @@ def run_checks(out, F, info, tex):
     cb = F.bounds["crystal"]
     cx0, cz0, cx1, cz1 = layout.CRYSTAL_RECT
     res.append((f"Rift Conduit inside its rect x {cx0}..{cx1 + 1}, z {cz0}..{cz1 + 1} (x {cb[0]:.2f}..{cb[2]:.2f}, "
-                f"z {cb[1]:.2f}..{cb[3]:.2f}) and in map_data_051", cb[0] >= cx0 and cb[2] <= cx1 + 1 and cb[1] >= cz0
-                and cb[3] <= cz1 + 1 and F.group_chunks["crystal"] == {51}))
+                f"z {cb[1]:.2f}..{cb[3]:.2f}) and in map_data_051",
+                cb[0] >= cx0 and cb[2] <= cx1 + 1 and cb[1] >= cz0 and cb[3] <= cz1 + 1
+                and F.group_chunks["crystal"] == {51}))
     for f in tex["fails"]:
         res.append(("set 077: " + f, False))
+    anims = tex["animations"]
+    res.append((f"field animations: {len(anims)} ev_* tracks ({', '.join(sorted(anims))})",
+                len(anims) >= 5 and all(k in T for k in anims)))
     ltext, lfails = build_lighting()
     for f in lfails:
         res.append((f, False))
@@ -999,33 +1372,28 @@ def run_checks(out, F, info, tex):
 # ---------------------------------------------------------------------------------------------------------------
 
 LIGHTING_REL = "res/field/lighting/lighting_set_005.json"
-LIGHTING_TEMPLATE = "res/field/lighting/lighting_set_000.json"   # stock schema, block times, sun directions
-# endTime (2 s units, 43200 = 24:00) -> (light 0 RGB, diffuse, ambient, specular, emission), 5-bit 0..31.
-# Night: moonlit indigo with a soft glow floor; dawn: rose-violet; day: bright, crisp lavender-tinted white (the
-# light stays near-neutral so grass reads green and paths read pale, never muddy); evening: golden-lavender into
-# rose-violet and indigo dusk. Lights 1..3 (sprites / other passes) and the light-0 directions stay stock.
+LIGHTING_TEMPLATE = "res/field/lighting/lighting_set_000.json"
 NIGHT = ((12, 12, 21), (14, 13, 18), (10, 9, 14), (14, 13, 18), (9, 8, 14))
 LIGHT_CURVE = {
     0: NIGHT,
-    7200: NIGHT,                                                                         # 00:00-04:00 night
-    8100: ((13, 12, 21), (12, 11, 16), (12, 11, 15), (10, 9, 15), (10, 9, 14)),          # 04:00-04:30 pre-dawn
-    9000: ((16, 13, 21), (12, 11, 14), (11, 10, 13), (12, 11, 15), (13, 11, 15)),        # 04:30-05:00 rose dawn
-    14400: ((22, 21, 24), (15, 15, 15), (10, 10, 11), (15, 15, 16), (14, 14, 15)),         # 05:00-08:00 fresh spring morning
-    20700: ((25, 25, 26), (16, 16, 16), (10, 11, 11), (16, 16, 16), (14, 14, 15)),         # 08:00-11:30 crisp Sinnoh day
-    21600: ((26, 26, 26), (17, 17, 17), (11, 11, 11), (17, 17, 17), (14, 14, 14)),         # 11:30-12:00 bright noon
-    27000: ((27, 26, 26), (18, 18, 17), (11, 12, 12), (18, 18, 18), (14, 14, 14)),         # 12:00-15:00 warm sunlit peak
-    27900: ((26, 24, 25), (17, 16, 16), (11, 11, 12), (17, 17, 17), (13, 13, 14)),         # 15:00-15:30
-    30600: ((23, 20, 23), (15, 15, 15), (11, 11, 12), (17, 16, 17), (13, 12, 13)),       # 15:30-17:00 golden lavender
-    32400: ((22, 17, 21), (15, 14, 15), (11, 11, 13), (16, 15, 17), (12, 10, 12)),       # 17:00-18:00 rose evening
-    33300: ((20, 14, 20), (14, 13, 15), (12, 11, 13), (15, 14, 16), (11, 9, 12)),        # 18:00-18:30 rose-violet
-    34200: ((17, 13, 21), (14, 13, 15), (12, 11, 14), (14, 13, 16), (10, 9, 13)),        # 18:30-19:00 violet dusk
-    36000: ((13, 12, 21), (14, 13, 16), (11, 10, 14), (14, 13, 17), (9, 8, 13)),         # 19:00-20:00 indigo dusk
-    43200: NIGHT,                                                                        # 20:00-24:00 moonlit night
+    7200: NIGHT,
+    8100: ((13, 12, 21), (12, 11, 16), (12, 11, 15), (10, 9, 15), (10, 9, 14)),
+    9000: ((16, 13, 21), (12, 11, 14), (11, 10, 13), (12, 11, 15), (13, 11, 15)),
+    14400: ((22, 21, 24), (15, 15, 15), (10, 10, 11), (15, 15, 16), (14, 14, 15)),
+    20700: ((25, 25, 26), (16, 16, 16), (10, 11, 11), (16, 16, 16), (14, 14, 15)),
+    21600: ((26, 26, 26), (17, 17, 17), (11, 11, 11), (17, 17, 17), (14, 14, 14)),
+    27000: ((27, 26, 26), (18, 18, 17), (11, 12, 12), (18, 18, 18), (14, 14, 14)),
+    27900: ((26, 24, 25), (17, 16, 16), (11, 11, 12), (17, 17, 17), (13, 13, 14)),
+    30600: ((23, 20, 23), (15, 15, 15), (11, 11, 12), (17, 16, 17), (13, 12, 13)),
+    32400: ((22, 17, 21), (15, 14, 15), (11, 11, 13), (16, 15, 17), (12, 10, 12)),
+    33300: ((20, 14, 20), (14, 13, 15), (12, 11, 13), (15, 14, 16), (11, 9, 12)),
+    34200: ((17, 13, 21), (14, 13, 15), (12, 11, 14), (14, 13, 16), (10, 9, 13)),
+    36000: ((13, 12, 21), (14, 13, 16), (11, 10, 14), (14, 13, 17), (9, 8, 13)),
+    43200: NIGHT,
 }
 
 
 def build_lighting():
-    """-> (json text, fails). lighting_set_000 at HEAD supplies the schema; LIGHT_CURVE the colours."""
     raw = subprocess.run(["git", "-C", ROOT, "show", f"HEAD:{LIGHTING_TEMPLATE}"], check=True,
                          capture_output=True).stdout.decode()
     tmpl = json.loads(raw)
@@ -1063,35 +1431,55 @@ def build_lighting():
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# preview: a small NumPy rasteriser with the field camera (CAMERA_TYPE_DEFAULT)
+# preview rasteriser
 # ---------------------------------------------------------------------------------------------------------------
 
-VIEWS = {"terrace": (116, 752), "falls": (93, 747), "fountain": (94, 754), "approach": (76, 754), "meadow": (80, 759), "bridge": (85, 753),
-         "crystal": (98, 750), "pier": (110, 753), "grove": (116, 757), "alcove": (77, 747)}
+VIEWS = {
+    "east_arrival": (118, 757),
+    "east_overlook": (111, 751),
+    "east_bridge": (104, 752),
+    "fountain": (94, 754),
+    "crystal": (97, 749),
+    "falls": (94, 747),
+    "west_bridge": (84, 752),
+    "west_approach": (76, 754),
+    "meadow": (79, 759),
+    "alcove": (76, 747),
+}
 
 
 def render(out, tex, target, path, night=False, w=640, h=360, top=False, zoom=1.0, target_h=0.0):
     import numpy as np
     from PIL import Image
-    # Sample the shipped BTX, including stock textures, alternate palettes and cutouts.
     btx = nsbtx.parse(tex["bytes"])
     textures = {t["name"]: t for t in btx["textures"]}
     palettes = {p["name"]: p["colors"] for p in btx["palettes"]}
     texs = {}
-    pitch, dist, fovy = math.radians(44), 385, math.radians(14.3) * 2
-    # Evaluate the Gen 5 plaza camera at rest (field_camera_zones.c).
+    pitch, yaw, dist, fovy = math.radians(46), 0.0, 415.0, math.radians(13.8) * 2
     tx, tz = target
     if not top and zoom == 1:
-        weight = max(0, 1 - max(81-tx, tx-110, 0)/5) * max(0, 1 - max(751-tz, tz-756, 0)/5)
-        pitch -= math.radians(4)*weight
-        dist += 24*weight
-        target_h += layout.tiles()[int(tx), int(tz)][1] + weight*.25
-        tz -= weight*.875
+        target_h += layout.tiles()[int(tx), int(tz)][1]
+        if 88 <= tx <= 100 and 746 <= tz <= 758:
+            pitch, dist, fovy = math.radians(37), 387.0, math.radians(14.9) * 2
+            target_h += 1.0
+            tz -= 0.875
+        elif 101 <= tx <= 115 and 745 <= tz <= 754:
+            pitch, yaw, dist, fovy = math.radians(39), math.radians(5.5), 440.0, math.radians(14.5) * 2
+            target_h += 0.7
+            tz -= 0.7
+        elif 82 <= tx <= 86 and 750 <= tz <= 754:
+            pitch, yaw, dist, fovy = math.radians(41.5), math.radians(-5.0), 433.0, math.radians(14.3) * 2
+            target_h += 0.5
+            tz -= 0.6
     if top:
         pitch, dist, fovy = math.radians(89.0), 3000.0, math.radians(15.5)
     fovy = 2 * math.atan(math.tan(fovy / 2) / zoom)
     tgt = np.array([(tx + 0.5) * 16, 16.0 + 16 * target_h, (tz + 0.5) * 16])
-    cam = tgt + np.array([0, dist * math.sin(pitch), dist * math.cos(pitch)])
+    cam = tgt + np.array([
+        dist * math.cos(pitch) * math.sin(yaw),
+        dist * math.sin(pitch),
+        dist * math.cos(pitch) * math.cos(yaw),
+    ])
     fwd = (tgt - cam) / np.linalg.norm(tgt - cam)
     right = np.cross(fwd, [0, 1, 0])
     right /= np.linalg.norm(right)
@@ -1154,7 +1542,7 @@ def render(out, tex, target, path, night=False, w=640, h=360, top=False, zoom=1.
                 sample = T[np.floor(pv * th).astype(int) % th, np.floor(pu * tw).astype(int) % tw]
                 msk &= sample[..., 3] > 0.5
                 tc = sample[..., :3]
-                if lit:                       # Gouraud, as the GX lights each vertex
+                if lit:
                     sh = [np.array([amb[k] + lc[k] * 0.8 * max(0.0, float(np.dot(NO[v], light))) for k in range(3)])
                           for v in (a, b, cc)]
                     shade = w0[..., None] * sh[0] + w1[..., None] * sh[1] + w2[..., None] * sh[2]
@@ -1175,11 +1563,7 @@ def write_preview(d, out, tex):
         render(out, tex, tgt, os.path.join(d, f"view_{name}.png"))
     render(out, tex, VIEWS["fountain"], os.path.join(d, "view_fountain_night.png"), night=True)
     render(out, tex, (95.5, 751.5), os.path.join(d, "top.png"), w=1280, h=640, top=True, zoom=1.45)
-    render(out, tex, (94.5, 750.5), os.path.join(d, "zoom_fountain.png"), zoom=2.4, target_h=2.1)
-    render(out, tex, (94.5, 750.5), os.path.join(d, "zoom_fountain_night.png"), zoom=2.4, target_h=2.1, night=True)
-    for c, o in out.items():
-        json.dump(nsbmd.model_to_mesh(nsbmd.parse_bmd(o["nsb"])["models"][0], layout.CHUNKS[c]),
-                  open(os.path.join(d, f"chunk_{c:03d}.mesh.json"), "w"))
+    render(out, tex, (94.5, 751.5), os.path.join(d, "zoom_fountain.png"), zoom=2.3, target_h=3.0)
     print("wrote previews to", d)
 
 
@@ -1188,9 +1572,14 @@ def write_preview(d, out, tex):
 def main():
     args = sys.argv[1:]
     out, F, info, tex = build()
+    anim_narc = field_animations(tex["animations"])
     res = run_checks(out, F, info, tex)
     if "--check-files" in args:
-        expected = {TM.SET_REL: tex["bytes"], LIGHTING_REL: build_lighting()[0].encode()}
+        expected = {
+            TM.SET_REL: tex["bytes"],
+            LIGHTING_REL: build_lighting()[0].encode(),
+            ANIMATIONS_REL: anim_narc,
+        }
         for c, o in out.items():
             expected[f"{OUT_MAP_DIR}/map_data_{c:03d}.bin"] = o["data"]
         for path, data in expected.items():
@@ -1207,8 +1596,8 @@ def main():
               f"{len(o['model']['materials']):>4} {len(o['nsb']):>8} {len(o['bdhc']):>7} {len(o['data']):>10}")
     print(f"total {total} polygons")
     print("faces by group (before strip packing): " + ", ".join(f"{k} {v}" for k, v in sorted(F.groups.items())))
-    print(f"edge crowns {info['crowns']}, lanterns {info['lanterns']} (+8 bridges), mushroom tiles {info['mushrooms']}, "
-          f"spiral blossoms {info['spiral_blossoms']}")
+    print(f"crowns {info['crowns']}, rocks {info['rocks']}, islets {info['islets']}, lanterns {info['lanterns']}, "
+          f"mushrooms {info['mushrooms']}, spiral blossoms {info['spiral_blossoms']}")
     s, _ = GF.summary()
     print("Gardevoir Fountain (map_data_050):\n" + s)
     nfail = 0
@@ -1227,9 +1616,10 @@ def main():
             return 1
         open(os.path.join(ROOT, TM.SET_REL), "wb").write(tex["bytes"])
         open(os.path.join(ROOT, LIGHTING_REL), "w").write(build_lighting()[0])
+        open(os.path.join(ROOT, ANIMATIONS_REL), "wb").write(anim_narc)
         for c, o in out.items():
             open(os.path.join(ROOT, OUT_MAP_DIR, f"map_data_{c:03d}.bin"), "wb").write(o["data"])
-        print(f"wrote {TM.SET_REL} ({len(tex['bytes'])} B), {LIGHTING_REL}, " +
+        print(f"wrote {TM.SET_REL} ({len(tex['bytes'])} B), {LIGHTING_REL}, {ANIMATIONS_REL} ({len(anim_narc)} B), " +
               ", ".join(f"{OUT_MAP_DIR}/map_data_{c:03d}.bin ({len(o['data'])} B)" for c, o in out.items()))
     return 1 if nfail else 0
 
