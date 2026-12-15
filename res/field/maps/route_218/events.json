@@ -45,14 +45,14 @@
         {
             "id": "LOCALID_EVERSPRING_RIVAL",
             "graphics_id": "OBJ_EVENT_GFX_GARIUS",
-            "movement_type": "MOVEMENT_TYPE_LOOK_SOUTH",
+            "movement_type": "MOVEMENT_TYPE_LOOK_NORTH",
             "trainer_type": "TRAINER_TYPE_NONE",
             "hidden_flag": "FLAG_HIDE_EVERSPRING_RIVAL",
-            "initial_dir": "DIR_SOUTH",
+            "initial_dir": "DIR_NORTH",
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 94,
-            "z": 755,
+            "x": 97,
+            "z": 749,
             "y": 2,
             "script": "Route218_RivalTalk",
             "data": []
@@ -196,11 +196,21 @@
     "coord_events": [
         {
             "script": "Route218_RivalScene",
-            "x": 89,
-            "z": 756,
+            "x": 100,
+            "z": 751,
             "y": 2,
-            "width": 11,
-            "length": 2,
+            "width": 1,
+            "length": 3,
+            "var": "VAR_EVERSPRING_RIVAL_SCENE_STATE",
+            "value": 0
+        },
+        {
+            "script": "Route218_RivalScene",
+            "x": 88,
+            "z": 751,
+            "y": 2,
+            "width": 1,
+            "length": 3,
             "var": "VAR_EVERSPRING_RIVAL_SCENE_STATE",
             "value": 0
         }

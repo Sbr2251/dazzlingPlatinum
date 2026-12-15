@@ -70,15 +70,99 @@ Route218_RiftShrine:
 Route218_RivalScene:
     GoToIfLt VAR_ARC2_PROGRESS, 50, Route218_RivalScene_Defer
     LockAll
-    ApplyMovement LOCALID_EVERSPRING_RIVAL, Route218_Movement_RivalNoticesPlayer
+    GetPlayerMapPos VAR_0x8004, VAR_0x8005
+    GoToIfEq VAR_0x8004, 88, Route218_RivalScene_FromWest
+    // Entered from East Moonbridge (x=100, z=751..753): Garius is right ahead at (97, 749) facing the Rift Conduit.
+    ApplyMovement LOCALID_PLAYER, Route218_Movement_FaceWest
     WaitMovement
-    CallCommonScript CommonScript_SetRivalBGM
     Message 0
     WaitABPadPress
     CloseMessage
     Message 1
     WaitABPadPress
     CloseMessage
+    ApplyMovement LOCALID_EVERSPRING_RIVAL, Route218_Movement_RivalNoticeEast
+    WaitMovement
+    CallCommonScript CommonScript_SetRivalBGM
+    GoToIfEq VAR_0x8005, 751, Route218_RivalApproachEastZ751
+    GoToIfEq VAR_0x8005, 752, Route218_RivalApproachEastZ752
+    GoTo Route218_RivalApproachEastZ753
+
+Route218_RivalApproachEastZ751:
+    ApplyMovement LOCALID_EVERSPRING_RIVAL, Route218_Movement_RivalApproachEastZ751
+    WaitMovement
+    Call Route218_RivalDialogueConfront
+    ApplyMovement LOCALID_EVERSPRING_RIVAL, Route218_Movement_RivalLeaveWestFromZ751
+    WaitMovement
+    GoTo Route218_RivalScene_Finish
+
+Route218_RivalApproachEastZ752:
+    ApplyMovement LOCALID_EVERSPRING_RIVAL, Route218_Movement_RivalApproachEastZ752
+    WaitMovement
+    Call Route218_RivalDialogueConfront
+    ApplyMovement LOCALID_EVERSPRING_RIVAL, Route218_Movement_RivalLeaveWestFromZ752
+    WaitMovement
+    GoTo Route218_RivalScene_Finish
+
+Route218_RivalApproachEastZ753:
+    ApplyMovement LOCALID_EVERSPRING_RIVAL, Route218_Movement_RivalApproachEastZ753
+    WaitMovement
+    Call Route218_RivalDialogueConfront
+    ApplyMovement LOCALID_EVERSPRING_RIVAL, Route218_Movement_RivalLeaveWestFromZ753
+    WaitMovement
+    GoTo Route218_RivalScene_Finish
+
+Route218_RivalScene_FromWest:
+    // Entered from West Moonbridge (x=88, z=751..753): pan camera over the Gardevoir Fountain to Garius at the Rift Conduit.
+    ApplyMovement LOCALID_PLAYER, Route218_Movement_FaceEast
+    WaitMovement
+    AddFreeCamera VAR_0x8004, VAR_0x8005
+    ApplyFreeCameraMovement Route218_Movement_CameraPanEast
+    WaitMovement
+    Message 0
+    WaitABPadPress
+    CloseMessage
+    Message 1
+    WaitABPadPress
+    CloseMessage
+    ApplyMovement LOCALID_EVERSPRING_RIVAL, Route218_Movement_RivalNoticeWest
+    WaitMovement
+    CallCommonScript CommonScript_SetRivalBGM
+    GoToIfEq VAR_0x8005, 751, Route218_RivalApproachWestZ751
+    GoToIfEq VAR_0x8005, 752, Route218_RivalApproachWestZ752
+    GoTo Route218_RivalApproachWestZ753
+
+Route218_RivalApproachWestZ751:
+    ApplyMovement LOCALID_EVERSPRING_RIVAL, Route218_Movement_RivalApproachWestZ751
+    ApplyFreeCameraMovement Route218_Movement_CameraPanWest
+    WaitMovement
+    RestoreCamera
+    Call Route218_RivalDialogueConfront
+    ApplyMovement LOCALID_EVERSPRING_RIVAL, Route218_Movement_RivalLeaveEastFromZ751
+    WaitMovement
+    GoTo Route218_RivalScene_Finish
+
+Route218_RivalApproachWestZ752:
+    ApplyMovement LOCALID_EVERSPRING_RIVAL, Route218_Movement_RivalApproachWestZ752
+    ApplyFreeCameraMovement Route218_Movement_CameraPanWest
+    WaitMovement
+    RestoreCamera
+    Call Route218_RivalDialogueConfront
+    ApplyMovement LOCALID_EVERSPRING_RIVAL, Route218_Movement_RivalLeaveEastFromZ752
+    WaitMovement
+    GoTo Route218_RivalScene_Finish
+
+Route218_RivalApproachWestZ753:
+    ApplyMovement LOCALID_EVERSPRING_RIVAL, Route218_Movement_RivalApproachWestZ753
+    ApplyFreeCameraMovement Route218_Movement_CameraPanWest
+    WaitMovement
+    RestoreCamera
+    Call Route218_RivalDialogueConfront
+    ApplyMovement LOCALID_EVERSPRING_RIVAL, Route218_Movement_RivalLeaveEastFromZ753
+    WaitMovement
+    GoTo Route218_RivalScene_Finish
+
+Route218_RivalDialogueConfront:
     Message 2
     WaitABPadPress
     CloseMessage
@@ -88,9 +172,13 @@ Route218_RivalScene:
     Message 4
     WaitABPadPress
     CloseMessage
+    Return
+
+Route218_RivalScene_Finish:
     RemoveObject LOCALID_EVERSPRING_RIVAL
     SetFlag FLAG_HIDE_EVERSPRING_RIVAL
     SetVar VAR_EVERSPRING_RIVAL_SCENE_STATE, 1
+    CallCommonScript CommonScript_FadeToDefaultMusic
     ReleaseAll
     End
 
@@ -100,12 +188,27 @@ Route218_RivalScene_Defer:
 Route218_RivalTalk:
     PlaySE SE_CONFIRM_sseq_3
     LockAll
-    FacePlayer
     Message 0
     WaitABPadPress
     CloseMessage
-    ReleaseAll
-    End
+    Message 1
+    WaitABPadPress
+    CloseMessage
+    ApplyMovement LOCALID_EVERSPRING_RIVAL, Route218_Movement_RivalExclaim
+    WaitMovement
+    FacePlayer
+    CallCommonScript CommonScript_SetRivalBGM
+    Call Route218_RivalDialogueConfront
+    GetPlayerMapPos VAR_0x8004, VAR_0x8005
+    GoToIfEq VAR_0x8005, 750, Route218_RivalTalk_LeaveAroundSouthPlayer
+    ApplyMovement LOCALID_EVERSPRING_RIVAL, Route218_Movement_RivalTalkLeaveWest
+    WaitMovement
+    GoTo Route218_RivalScene_Finish
+
+Route218_RivalTalk_LeaveAroundSouthPlayer:
+    ApplyMovement LOCALID_EVERSPRING_RIVAL, Route218_Movement_RivalTalkLeaveEast
+    WaitMovement
+    GoTo Route218_RivalScene_Finish
 
 Route218_SanctuarySign:
     ShowScrollingSign 6
@@ -128,8 +231,130 @@ Route218_GardevoirFountain:
     End
 
     .balign 4, 0
-Route218_Movement_RivalNoticesPlayer:
+Route218_Movement_FaceWest:
+    FaceWest
+    EndMovement
+
+    .balign 4, 0
+Route218_Movement_FaceEast:
+    FaceEast
+    EndMovement
+
+    .balign 4, 0
+Route218_Movement_RivalExclaim:
+    EmoteExclamationMark
+    Delay8
+    EndMovement
+
+    .balign 4, 0
+Route218_Movement_RivalNoticeEast:
+    EmoteExclamationMark
+    Delay8
+    FaceEast
+    EndMovement
+
+    .balign 4, 0
+Route218_Movement_RivalNoticeWest:
     EmoteExclamationMark
     Delay8
     FaceSouth
+    EndMovement
+
+    .balign 4, 0
+Route218_Movement_CameraPanEast:
+    WalkNormalEast 6
+    EndMovement
+
+    .balign 4, 0
+Route218_Movement_CameraPanWest:
+    Delay32
+    WalkNormalWest 6
+    EndMovement
+
+    .balign 4, 0
+Route218_Movement_RivalApproachEastZ751:
+    WalkNormalSouth 2
+    WalkNormalEast 2
+    EndMovement
+
+    .balign 4, 0
+Route218_Movement_RivalApproachEastZ752:
+    WalkNormalSouth 3
+    WalkNormalEast 2
+    EndMovement
+
+    .balign 4, 0
+Route218_Movement_RivalApproachEastZ753:
+    WalkNormalSouth 4
+    WalkNormalEast 2
+    EndMovement
+
+    .balign 4, 0
+Route218_Movement_RivalLeaveWestFromZ751:
+    WalkFastSouth 2
+    WalkFastWest 18
+    EndMovement
+
+    .balign 4, 0
+Route218_Movement_RivalLeaveWestFromZ752:
+    WalkFastSouth 1
+    WalkFastWest 18
+    EndMovement
+
+    .balign 4, 0
+Route218_Movement_RivalLeaveWestFromZ753:
+    WalkFastWest 18
+    EndMovement
+
+    .balign 4, 0
+Route218_Movement_RivalApproachWestZ751:
+    WalkNormalSouth 4
+    WalkNormalWest 8
+    WalkNormalNorth 2
+    FaceWest
+    EndMovement
+
+    .balign 4, 0
+Route218_Movement_RivalApproachWestZ752:
+    WalkNormalSouth 4
+    WalkNormalWest 8
+    WalkNormalNorth 1
+    FaceWest
+    EndMovement
+
+    .balign 4, 0
+Route218_Movement_RivalApproachWestZ753:
+    WalkNormalSouth 4
+    WalkNormalWest 8
+    FaceWest
+    EndMovement
+
+    .balign 4, 0
+Route218_Movement_RivalLeaveEastFromZ751:
+    WalkFastSouth 2
+    WalkFastEast 18
+    EndMovement
+
+    .balign 4, 0
+Route218_Movement_RivalLeaveEastFromZ752:
+    WalkFastSouth 1
+    WalkFastEast 18
+    EndMovement
+
+    .balign 4, 0
+Route218_Movement_RivalLeaveEastFromZ753:
+    WalkFastEast 18
+    EndMovement
+
+    .balign 4, 0
+Route218_Movement_RivalTalkLeaveWest:
+    WalkFastSouth 4
+    WalkFastWest 16
+    EndMovement
+
+    .balign 4, 0
+Route218_Movement_RivalTalkLeaveEast:
+    WalkFastEast 1
+    WalkFastSouth 4
+    WalkFastEast 15
     EndMovement

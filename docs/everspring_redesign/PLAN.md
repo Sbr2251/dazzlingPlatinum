@@ -91,8 +91,8 @@ Chunk boundary: `MAP_050` covers `x=64..95`, `MAP_051` covers `x=96..127`. Both 
 |---|---|---|---|---|---|
 | `Route218_GardevoirFountain` | `BG_EVENT_TYPE_FACING` | `(93, 752)`, `(94, 752)`, `(95, 752)` | `1.0` | `2` | `BG_EVENT_DIR_NORTH` (stand at `z=753`) |
 | `Route218_RiftShrine` | `BG_EVENT_TYPE_FACING` | `(97, 747)`, `(98, 747)` | `1.0` | `2` | `BG_EVENT_DIR_NORTH` (stand at `z=748`) |
-| `LOCALID_EVERSPRING_RIVAL` (Barry) | Object (`OBJ_EVENT_GFX_GARIUS`) | `(94, 755)` | `1.0` | `2` | `DIR_SOUTH`, `FLAG_HIDE_EVERSPRING_RIVAL` |
-| `Route218_RivalScene` | Coord Event | `x=89, z=756, w=11, l=2` | `1.0` | `2` | `VAR_EVERSPRING_RIVAL_SCENE_STATE == 0` |
+| `LOCALID_EVERSPRING_RIVAL` (Garius) | Object (`OBJ_EVENT_GFX_GARIUS`) | `(97, 749)` | `1.0` | `2` | `DIR_NORTH` (studying Rift Conduit), `FLAG_HIDE_EVERSPRING_RIVAL` |
+| `Route218_RivalScene` | Coord Events (x2) | East `x=100, z=751..753` & West `x=88, z=751..753` | `1.0` | `2` | `VAR_EVERSPRING_RIVAL_SCENE_STATE == 0` |
 | `LOCALID_RIFT_RESEARCHER` | Object (`OBJ_EVENT_GFX_SCIENTIST_F`) | `(89, 748)` | `1.0` | `2` | `DIR_SOUTH` |
 | `LOCALID_EVERSPRING_CLEFAIRY_WEST` | Object (`OBJ_EVENT_GFX_CLEFAIRY`) | `(79, 760)` | `0.0` | `0` | `DIR_NORTH` |
 | `LOCALID_EVERSPRING_CLEFAIRY_EAST` | Object (`OBJ_EVENT_GFX_CLEFAIRY`) | `(109, 747)` | `2.0` | `3` | `DIR_WEST` |

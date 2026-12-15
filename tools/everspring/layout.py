@@ -136,12 +136,16 @@ EAST_SURF_CHANNEL_SOUTH = (103, 755, 105, 760)
 EAST_PIER_RECT = None
 SPIRAL_MEADOW_CENTER = (79.0, 760.0)
 
-# Coord event: Route218_RivalScene (x=89, z=756, w=11, l=2 -> x=89..99, z=756..757, y=2)
-RIVAL_COORD_EVENT_RECT = (89, 756, 99, 757)
+# Coord events: Route218_RivalScene at East & West bridge landings (x=100, z=751..753 & x=88, z=751..753, y=2)
+RIVAL_COORD_EVENT_RECTS = [
+    (100, 751, 100, 753),
+    (88, 751, 88, 753),
+]
+RIVAL_COORD_EVENT_RECT = RIVAL_COORD_EVENT_RECTS[0]
 
 # Object events (all sit on walkable ground/terrace/island tiles)
 ANCHORS = {
-    "LOCALID_EVERSPRING_RIVAL":         (94, 755),
+    "LOCALID_EVERSPRING_RIVAL":         (97, 749),
     "LOCALID_RIFT_RESEARCHER":          (89, 748),
     "LOCALID_EVERSPRING_CLEFAIRY_WEST": (79, 760),
     "LOCALID_EVERSPRING_CLEFAIRY_EAST": (109, 747),
@@ -152,7 +156,6 @@ ANCHORS = {
 }
 
 WEST_FOOT_ANCHORS = [
-    "LOCALID_EVERSPRING_RIVAL",
     "LOCALID_RIFT_RESEARCHER",
     "LOCALID_EVERSPRING_CLEFAIRY_WEST",
     "LOCALID_EVERSPRING_ITEM_WEST",
@@ -160,6 +163,7 @@ WEST_FOOT_ANCHORS = [
 ]
 
 EAST_FOOT_ANCHORS = [
+    "LOCALID_EVERSPRING_RIVAL",
     "LOCALID_EVERSPRING_CLEFAIRY_EAST",
     "LOCALID_EVERSPRING_ITEM_EAST",
     "LOCALID_EVERSPRING_SIGN_EAST",
@@ -802,11 +806,12 @@ def checks():
     res.append(("North & South East Lagoon pockets (103..105) remain Surf water and East Surf Cove Landing is at h=0.0",
                 surf_n_ok and surf_s_ok and cove_ok))
 
-    # 6. Rival coord event rectangle walkable at h=1.0
+    # 6. Rival coord event rectangles (East & West bridge landings) walkable at h=1.0
     rc_ok = all(is_land_walkable(grid, x, z) and grid[(x, z)][1] == ISLAND_H
-                for x in range(RIVAL_COORD_EVENT_RECT[0], RIVAL_COORD_EVENT_RECT[2] + 1)
-                for z in range(RIVAL_COORD_EVENT_RECT[1], RIVAL_COORD_EVENT_RECT[3] + 1))
-    res.append(("Rival coord event rect (89..99, 756..757) is fully walkable at h=1.0", rc_ok))
+                for r in RIVAL_COORD_EVENT_RECTS
+                for x in range(r[0], r[2] + 1)
+                for z in range(r[1], r[3] + 1))
+    res.append(("Rival coord event rects (East 100,751..753 & West 88,751..753) are fully walkable at h=1.0", rc_ok))
 
     # 7. BFS on foot from East (Jubilife, Arc 1 progression) and West (Canalave)
     foot_east = bfs(grid, GATE_EAST_WARPS[0], allow_surf=False)
@@ -863,15 +868,13 @@ def checks():
     res.append(("BG events match Fountain (93..95, 752) & Crystal (97..98, 747) at y=2",
                 bg_fountain == FOUNTAIN_BG_EVENTS and bg_crystal == CRYSTAL_BG_EVENTS and bg_y_ok))
 
-    ce = events["coord_events"][0]
-    ce_ok = (
-        ce["x"] == RIVAL_COORD_EVENT_RECT[0]
-        and ce["z"] == RIVAL_COORD_EVENT_RECT[1]
-        and ce["x"] + ce["width"] - 1 == RIVAL_COORD_EVENT_RECT[2]
-        and ce["z"] + ce["length"] - 1 == RIVAL_COORD_EVENT_RECT[3]
-        and ce["y"] == int(1 + ISLAND_H)
-    )
-    res.append(("Rival coord_event rect and y=2 match Central Island", ce_ok))
+    ces = [
+        (ce["x"], ce["z"], ce["x"] + ce["width"] - 1, ce["z"] + ce["length"] - 1)
+        for ce in events["coord_events"]
+        if ce["script"] == "Route218_RivalScene" and ce["y"] == int(1 + ISLAND_H)
+    ]
+    ce_ok = ces == RIVAL_COORD_EVENT_RECTS
+    res.append(("Rival coord_events (East & West bridge landings) and y=2 match Central Island", ce_ok))
 
     # Connectivity with all objects occupying their tiles
     occupied = grid.copy()
