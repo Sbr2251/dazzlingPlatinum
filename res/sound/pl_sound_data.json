@@ -3850,9 +3850,21 @@
 			"playerPriority":	64,
 			"player":	"PLAYER_FIELD"
 		}, {
-			"name":	""
+			"name":	"SEQ_VERITY_BLUFFS_DAY",
+			"fileName":	"SEQ_VERITY_BLUFFS_DAY.sseq",
+			"bank":	"BANK_BGM_VERITY_BLUFFS_D",
+			"volume":	127,
+			"channelPriority":	30,
+			"playerPriority":	64,
+			"player":	"PLAYER_FIELD"
 		}, {
-			"name":	""
+			"name":	"SEQ_VERITY_BLUFFS_NIGHT",
+			"fileName":	"SEQ_VERITY_BLUFFS_NIGHT.sseq",
+			"bank":	"BANK_BGM_VERITY_BLUFFS_N",
+			"volume":	71,
+			"channelPriority":	30,
+			"playerPriority":	64,
+			"player":	"PLAYER_FIELD"
 		}, {
 			"name":	""
 		}, {
@@ -12778,9 +12790,13 @@
 			"fileName":	"BANK_BGM_EVERSPRING_N.sbnk",
 			"waves":	["WAVE_ARC_BASIC", "WAVE_ARC_BGM_EVERSPRING_N", "", ""]
 		}, {
-			"name":	""
+			"name":	"BANK_BGM_VERITY_BLUFFS_D",
+			"fileName":	"BANK_BGM_VERITY_BLUFFS_D.sbnk",
+			"waves":	["WAVE_ARC_BASIC", "WAVE_ARC_BGM_VERITY_BLUFFS_DAY_BW2", "", ""]
 		}, {
-			"name":	""
+			"name":	"BANK_BGM_VERITY_BLUFFS_N",
+			"fileName":	"BANK_BGM_VERITY_BLUFFS_N.sbnk",
+			"waves":	["WAVE_ARC_BASIC", "WAVE_ARC_BGM_VERITY_BLUFFS_NIGHT_BW2", "", ""]
 		}, {
 			"name":	""
 		}, {
@@ -14865,9 +14881,11 @@
 			"name":	"WAVE_ARC_BGM_EVERSPRING_N",
 			"fileName":	"WAVE_ARC_BGM_EVERSPRING_N.swar"
 		}, {
-			"name":	""
+			"name":	"WAVE_ARC_BGM_VERITY_BLUFFS_DAY_BW2",
+			"fileName":	"WAVE_ARC_BGM_VERITY_BLUFFS_D.swar"
 		}, {
-			"name":	""
+			"name":	"WAVE_ARC_BGM_VERITY_BLUFFS_NIGHT_BW2",
+			"fileName":	"WAVE_ARC_BGM_VERITY_BLUFFS_N.swar"
 		}, {
 			"name":	""
 		}, {

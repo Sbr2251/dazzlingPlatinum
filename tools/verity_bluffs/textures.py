@@ -29,6 +29,7 @@ CUTOUT = {
     "vb_maple_hi",
     "vb_root",
     "vb_turf",
+    "vb_turf_mix",
     "vb_turf_aut",
     "vb_fl_gold",
     "vb_fl_pink",
@@ -43,6 +44,10 @@ CUTOUT = {
     "vb_foam",
     "vb_surf",
     "vb_bank",
+}
+
+EMISSIVE = {
+    "vb_lamp",
 }
 
 
@@ -100,6 +105,13 @@ def textures():
         "d7df74 e6ec91 f1f5b0 f8facc fcfde0 fdffef fefff7 ffffff"
     )
     out["vb_sod_aut"] = pixels(grass, aut_leaf)
+
+    # Smooth warm chartreuse-emerald transition meadow (blends Zone 3 autumn olive seamlessly into Zone 4 Floaroma emerald!)
+    mix_leaf = (
+        "12250b 1f3f14 2c591d 3c7227 4c8b31 5ca33c 6eb949 82cc58 "
+        "99db6e b3e888 ccf2a4 e0f8c2 effcd8 f7fee9 fbfff4 ffffff"
+    )
+    out["vb_sod_mix"] = pixels(grass, mix_leaf)
 
     # 2. Richly Textured Pebbled Coastal Dirt Trail + Cobble + Sandstone + Cool-Trimmed 8-Point Compass Rose
     road_pal = (
@@ -292,14 +304,17 @@ def textures():
         (11, 14, 3, 10, 11, 12), (23, 19, 3, 7, 8, 9), (5, 23, 3, 4, 5, 6), (15, 26, 2, 13, 14, 9), (26, 27, 2, 4, 5, 6),
     ])
 
-    # 7. Seamless Soft Ground AO
-    shadow = radius + noise(4) * 0.06
-    out["vb_root"] = pixels(np.where(shadow < 1, np.clip(0.9 + shadow * 1.9 + noise(4) * 0.25, 1, 3), 0), leaf)
+    # 7. Seamless Soft Ground AO (linear-safe center band for cliff edge_strips + organic radial shadow for boulders/trees)
+    center_blend = np.clip((np.abs(x - 31.5) - 4.0) / 6.0, 0.0, 1.0)
+    r_radial = radius + noise(4) * 0.055
+    r_linear = np.abs(v)
+    shadow = r_linear * (1.0 - center_blend) + r_radial * center_blend
+    out["vb_root"] = pixels(np.where(shadow < 1.0, np.clip(0.9 + shadow * 1.9 + noise(4) * 0.22, 1, 3), 0), leaf)
 
-    # 8. 100% HORIZONTALLY SEAMLESS 256x64 FLUTED ROCK CLIFFS (ZERO dark vertical panel seams, ZERO stray horizontal dashes!)
+    # 8. 100% HORIZONTALLY SEAMLESS 256x64 STRATIFIED COASTAL ROCK CLIFFS (soft natural fissures, warm weathered ledges & scalloped brow!)
     soil = (
-        "1b1108 2c1d0f 402b17 563c22 6f4f30 886642 9f7c56 b4926c "
-        "c7a782 d8bc9a e6cfb2 094119 106127 188135 229d44 2fb652"
+        "21150b 342213 49311b 604226 785635 906c47 a6825c ba9771 "
+        "cca985 dcc09e ead3b6 094119 106127 188135 229d44 2fb652"
     )
     soil_pal = [tuple(bytes.fromhex(c)) for c in soil.split()]
     y64, x256 = np.mgrid[:64, :256]
@@ -319,24 +334,32 @@ def textures():
 
     n64, n32, n16, n8, n4 = noise256(64), noise256(32), noise256(16), noise256(8), noise256(4)
     col_profile = (
-        np.mean(n16, axis=0, keepdims=True) * 1.10
-        + np.mean(n8, axis=0, keepdims=True) * 1.35
-        + np.mean(n4, axis=0, keepdims=True) * 0.75
+        np.mean(n16, axis=0, keepdims=True) * 0.85
+        + np.mean(n8, axis=0, keepdims=True) * 1.15
+        + np.mean(n4, axis=0, keepdims=True) * 0.65
     )
     col_grad = np.roll(col_profile, -1, axis=1) - np.roll(col_profile, 1, axis=1)
-    fine_grain = n16 * 0.45 + n8 * 0.52 + n4 * 0.40
-    cliff_256 = np.clip(5.2 + col_profile * 0.90 + col_grad * 2.00 + fine_grain - (y64 / 64.0) * 1.05, 2, 8).astype(int)
-    # Keep fissures strictly interior (never a harsh dark vertical seam at x % 32 == 0 or 31!)
+    strata = np.sin(y64 * 0.36 + n16 * 1.9 + n8 * 0.9) * 0.48
+    fine_grain = n16 * 0.45 + n8 * 0.50 + n4 * 0.38
+    cliff_256 = np.clip(5.3 + col_profile * 0.78 + col_grad * 1.65 + strata + fine_grain - (y64 / 64.0) * 1.05, 2, 8).astype(int)
+    # Soft natural weathered rock crevices (strictly interior to avoid tile-edge vertical seams)
     not_panel_edge = (x256 % 32 >= 2) & (x256 % 32 <= 29)
-    fissure = not_panel_edge & ((col_profile < -0.82) | ((col_grad < -0.62) & (n4 < 0.15)))
-    cliff_256 = np.where(fissure, 1, cliff_256)
-    stone_top = 52 + (n32 * 2.4 + n16 * 2.0 + n8 * 1.2).astype(int)
-    stone_val = np.clip(2.8 + col_grad * 1.1 + n8 * 0.85, 1, 5).astype(int)
-    cliff_256 = np.where(y64 >= stone_top, stone_val, cliff_256)
-    # Clamp overhang edge strictly to y <= 14 (v <= 0.22) so lower bands starting at v=0.28 NEVER sample a stray dark horizontal dash!
-    edge_256 = np.clip((8.5 + n64 * 2.4 + n32 * 2.0 + n16 * 1.4 + n8 * 0.8).astype(int), 4, 14)
-    cliff_256 = np.where(y64 < edge_256, np.clip(14.8 - y64 * 0.34, 11, 15).astype(int), cliff_256)
-    cliff_256 = np.where((y64 >= edge_256) & (y64 <= edge_256 + 1), 1, cliff_256)
+    fissure = not_panel_edge & ((col_profile < -0.78) | ((col_grad < -0.58) & (n4 < 0.15)))
+    deep_fissure = not_panel_edge & (col_profile < -1.05) & (n4 < -0.10)
+    cliff_256 = np.where(fissure, 2, cliff_256)
+    cliff_256 = np.where(deep_fissure, 1, cliff_256)
+    # Subtle coastal moss flecks tucked under upper sandstone ledges
+    cliff_moss = (y64 >= 14) & (y64 <= 25) & ((n16 * 0.65 + n8 * 0.65) > 0.66) & (cliff_256 >= 3) & (cliff_256 <= 5)
+    cliff_256 = np.where(cliff_moss, 12, cliff_256)
+    # Organic faceted rock footing stones along bottom rows (y >= 50)
+    stone_top = 51 + (n32 * 2.4 + n16 * 2.2 + n8 * 1.3).astype(int)
+    stone_val = np.clip(3.2 + col_grad * 1.0 + n8 * 0.90 - (y64 - 51) * 0.08, 2, 6).astype(int)
+    stone_seam = (y64 >= stone_top) & ((np.abs(n8 + n4 * 0.5) < 0.06) | ((y64 == stone_top) & (n8 < 0.2)))
+    cliff_256 = np.where(y64 >= stone_top, np.where(stone_seam, 1, stone_val), cliff_256)
+    # Deeply scalloped grass overhang brow clamped strictly to y <= 14 (v <= 0.22) so lower bands stay 100% clean rock!
+    edge_256 = np.clip((8.4 + n64 * 2.4 + n32 * 2.1 + n16 * 1.5 + n8 * 0.9).astype(int), 4, 14)
+    cliff_256 = np.where(y64 < edge_256, np.clip(14.8 - y64 * 0.32 + n8 * 0.45, 11, 15).astype(int), cliff_256)
+    cliff_256 = np.where((y64 >= edge_256) & (y64 <= edge_256 + 1), 2, cliff_256)
     out["vb_cliff"] = (cliff_256, soil_pal)
 
     rough = noise(4) * 0.08 + noise(2) * 0.035
@@ -345,6 +368,7 @@ def textures():
     turf_8 = turf[:16:2, ::2].copy()
     turf_8[7, :] = 0
     out["vb_turf"] = pixels(turf_8, leaf)
+    out["vb_turf_mix"] = pixels(turf_8, mix_leaf)
     out["vb_turf_aut"] = pixels(turf_8, aut_leaf)
 
     # 9. Architecture & Props
@@ -383,30 +407,36 @@ def textures():
     sail[(rx <= 1) | (rx >= 30) | (ry <= 1) | (ry >= 30)] = 8
     out["vb_sail"] = pixels(sail, roof_pal)
 
-    # Crisp 2px cross-mullions on vb_lamp so cottage & gatehouse windows NEVER drop a mullion bar at any pixel offset!
+    # Crisp 2px cross-mullions on EMISSIVE vb_lamp (lit=False!) so all trail lamps, bridge lanterns & cottage/gatehouse windows glow warmly golden-amber at night!
     lamp_pal = (
         "181d24 262e3a 3a4658 526176 708096 92a2b6 b8c6d6 dce4ee "
-        "d67a12 f2a424 ffc848 ffdf78 ffeea8 fff6cb fffbe4 fffffa"
+        "d67a12 f29f20 ffbd38 ffd564 ffe690 fff2bc fff9dc fffff4"
     )
     lamp = np.full((32, 32), 1, dtype=int)
     glass = (ry >= 3) & (ry <= 28) & (rx >= 3) & (rx <= 28)
-    glow = 15.2 - np.hypot((rx - 15.5) / 13.0, (ry - 15.5) / 13.0) * 3.4
-    lamp = np.where(glass, np.clip(glow, 10, 15), lamp)
+    glow = 14.8 - np.hypot((rx - 15.5) / 13.0, (ry - 15.5) / 13.0) * 4.4
+    lamp = np.where(glass, np.clip(glow, 9, 14), lamp)
     lamp[(ry <= 3) | (ry >= 28) | (rx <= 3) | (rx >= 28) | (rx == 15) | (rx == 16) | (ry == 15) | (ry == 16)] = 0
     out["vb_lamp"] = pixels(lamp, lamp_pal)
 
+    # 360-degree horizontally seamless sculpted top-lit coastal boulders (ZERO vertical dark seam edge!)
     boulder_pal = (
-        "170d07 28160c 3e2314 57341f 72472d 8c5c3e a37252 b88868 "
-        "caa082 dab89d 1c4e18 2b6c24 408a34 5aa848 76c05e 94d478"
+        "281a10 3d2718 543723 6e4b31 876042 9f7655 b58d6b c9a382 "
+        "dab99c e8ceb4 1c4e18 2b6c24 408a34 5aa848 76c05e 94d478"
     )
-    top_light = (1.0 - y / 63.0) * 3.2 + np.where(x < 21, 2.2, np.where(x < 43, 0.0, -2.5))
-    rock_pat = noise(16) * 0.65 + noise(8) * 0.90 + noise(4) * 0.70 + noise(2) * 0.35
-    rock_val = np.clip(3.4 + top_light + rock_pat, 1, 8)
-    rock_val = np.where((y < 2) | (y > 59) | (x < 2) | (x > 61) | (x == 21) | (x == 43), 1, rock_val)
-    rock_val = np.where(y >= 54, np.clip(rock_val - 2, 1, 4), rock_val)
+    horiz_shade = np.cos(2.0 * math.pi * (x - 18.0) / 64.0) * 0.72
+    top_light = (1.0 - y / 63.0) * 3.5 + horiz_shade - np.clip((y - 44.0) / 19.0, 0.0, 1.0) * 1.15
+    rock_pat = noise(16) * 0.65 + noise(8) * 0.85 + noise(4) * 0.62 + noise(2) * 0.30
+    rock_val = np.clip(3.5 + top_light + rock_pat, 2, 8)
+    # Subtle periodic weathered facets (never dark vertical border stripes at x=0/63 or x=21/43!)
+    rock_crack = (noise(8) + noise(4) * 0.55) < -0.84
+    rock_val = np.where(rock_crack, 2, rock_val)
+    rock_val = np.where(y >= 59, np.clip(rock_val - 1.2, 1, 4), rock_val)
     out["vb_stone"] = pixels(rock_val[::2, ::2], boulder_pal)
-    # Moss strictly on top cap rows (y < 9 -> v <= 0.14) so moss ALWAYS sits upright on top of every boulder!
-    moss_cap = np.where(y < 9 + (noise(8) * 2).astype(int), np.clip(11.8 + noise(4) * 1.4, 10, 14), rock_val)
+    # Organic scalloped 360-degree periodic moss crown draping across top facets
+    moss_edge = np.clip(11.0 + noise(16) * 3.2 + noise(8) * 2.2 + noise(4) * 1.0, 5, 17).astype(int)
+    moss_tone = np.clip(14.6 - y * 0.22 + noise(4) * 0.85, 11, 15)
+    moss_cap = np.where(y < moss_edge, moss_tone, np.where(y == moss_edge, 2, rock_val))
     out["vb_stone_m"] = pixels(moss_cap[::2, ::2], boulder_pal)
 
     # Crisp nearest-neighbor pixel-art shadowed interior doorway texture (ZERO smooth bluish-grey gradient!)
@@ -642,6 +672,7 @@ def pack():
             assert len({d["data"] for d in decoded}) == len(frames)
             packed_anims[name] = (len(frames), ticks, blob)
         palettes.append({"name": name, "colors": [nsbtx.bgr555(c) for c in pal], "pltt4": 0})
+        is_emissive = name in EMISSIVE
         defs.append({
             "name": name,
             "texture": name,
@@ -649,9 +680,9 @@ def pack():
             "size": [w, h],
             "repeat": [True, True],
             "polygon_attr": {
-                "lights": 1,
-                "cull": "none" if name in CUTOUT else "back",
-                "fog": True,
+                "lights": 0 if is_emissive else 1,
+                "cull": "none" if (name in CUTOUT or is_emissive) else "back",
+                "fog": not is_emissive,
             },
         })
 

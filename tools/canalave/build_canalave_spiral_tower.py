@@ -1021,6 +1021,26 @@ def update_map_metadata() -> None:
     hdr["cameraType"] = "CAMERA_TYPE_DEFAULT"
     hp.write_text(json.dumps(hdr, indent=2) + "\n")
 
+    ep = ROOT / "res/field/maps/canalave_north_gate_to_verity_bluffs/events.json"
+    existing_coord_events = []
+    if ep.exists():
+        try:
+            existing_coord_events = json.loads(ep.read_text()).get("coord_events", [])
+        except Exception:
+            existing_coord_events = []
+    default_coord_events = [
+        {
+            "script": "CanalaveNorthGateToVerityBluffs_GateBlock",
+            "x": 19,
+            "z": 26,
+            "y": 0,
+            "width": 1,
+            "length": 3,
+            "var": "VAR_MAP_LOCAL_0x00",
+            "value": 1,
+        }
+    ]
+
     # Events: South Lobby Policeman (13, 27, y=0), Mid-Tower Sailor (28, 15, y=2),
     # bidirectional warps at South Door (15..16, 29) & North Summit Door (15..16, 2)!
     ev = {
@@ -1087,9 +1107,8 @@ def update_map_metadata() -> None:
                 "dest_warp_id": "WARP_CANALAVE_NORTH_GATE_TO_VERITY_BLUFFS_2",
             },
         ],
-        "coord_events": [],
+        "coord_events": existing_coord_events if existing_coord_events else default_coord_events,
     }
-    ep = ROOT / "res/field/maps/canalave_north_gate_to_verity_bluffs/events.json"
     ep.write_text(json.dumps(ev, indent=4) + "\n")
 
     # Update NPC text cleanly (straight ASCII apostrophes only!)

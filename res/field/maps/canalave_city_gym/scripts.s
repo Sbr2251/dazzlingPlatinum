@@ -39,6 +39,7 @@ CanalaveGym_Cheren:
     SetVar VAR_GTS_ACCESS_STATE, TRUE
     SetVar VAR_ARC1_PROGRESS, 15
     SetVar VAR_CANALAVE_CITY_STATE, 2
+    ClearFlag FLAG_HIDE_CANALAVE_CITY_RIVAL_BRIDGE
     SetVar VAR_CANALAVE_LIBRARY_STATE, 1
     Message CanalaveGym_Text_CherenExplainBasicBadge
     GoTo CanalaveGym_CherenTryGiveTM83

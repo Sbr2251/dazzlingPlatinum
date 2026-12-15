@@ -38,7 +38,7 @@ import mapdata  # noqa: E402
 import narc  # noqa: E402
 import nsbmd  # noqa: E402
 import textures as vb_tex  # noqa: E402
-from build_canalave import merge_non_overlapping_bdhc  # noqa: E402
+from build_canalave import merge_non_overlapping_bdhc, sloped_z_plate  # noqa: E402
 
 OUT_TEXSET = ROOT / "res/field/mapmodels/texture_sets/map_texture_set_083.nsbtx"
 OUT_MAPS = ROOT / "res/field/mapmodels/data"
@@ -114,7 +114,7 @@ class MeshBuilder:
             a, b = b, a
         if mat == "vb_root":
             uv = [(0.48, 0.96), (0.52, 0.96), (0.52, 0.50), (0.48, 0.50)]
-        elif mat in ("vb_turf", "vb_turf_aut"):
+        elif mat in ("vb_turf", "vb_turf_mix", "vb_turf_aut"):
             uv = [(0, 0.92), (0.5, 0.92), (0.5, 0.06), (0, 0.06)]
         elif mat == "vb_surf":
             uv = [(0, 0.96), (0.33, 0.96), (0.33, 0.04), (0, 0.04)]
@@ -130,14 +130,17 @@ class MeshBuilder:
                 continue
             d = dict(self.defs[mat_name])
             used_mats.append(d)
-            meshes.append({
+            me = {
                 "name": mat_name,
                 "material": mat_name,
                 "positions": p["positions"],
                 "uvs": p["uvs"],
                 "tris": p["tris"],
                 "quads": p["quads"],
-            })
+            }
+            if d.get("polygon_attr", {}).get("lights", 1) == 0:
+                me["colors"] = [[255, 240, 192]] * len(p["positions"])
+            meshes.append(me)
         mesh_doc = {"name": name, "materials": used_mats, "meshes": meshes}
         return nsbmd.build_bmd([nsbmd.mesh_to_model(mesh_doc, cell)])
 
@@ -181,23 +184,24 @@ def stamp_boulder(m: MeshBuilder, x: float, z: float, h: float, size: float, gx:
             m.flat("vb_bank", cx - rx * 1.24, cz - rx * 1.15, cx + rx * 1.24, cz + rx * 1.28, h + 0.024, (0, 0, 0.5, 0.5))
             m.flat("vb_ripple", cx - rx * 1.48, cz - rx * 1.42, cx + rx * 1.48, cz + rx * 1.46, h + 0.044)
         else:
-            m.flat("vb_root", cx - rx * 1.18, cz - rx * 1.12, cx + rx * 1.18, cz + rx * 1.15, h + 0.022)
+            m.flat("vb_root", cx - rx * 1.24, cz - rx * 1.16, cx + rx * 1.24, cz + rx * 1.20, h + 0.022)
         rim, mid, top_ring = [], [], []
-        angles = [rot + i * 2 * math.pi / n_sides + rng.uniform(-0.16, 0.16) for i in range(n_sides)]
+        angles = [rot + i * 2 * math.pi / n_sides + rng.uniform(-0.14, 0.14) for i in range(n_sides)]
         for a in angles:
             dx, dz = math.sin(a), math.cos(a)
-            r0 = rx * rng.uniform(0.86, 1.12)
+            r0 = rx * rng.uniform(0.88, 1.10)
             rim.append((cx + dx * r0, h - 0.14, cz + dz * r0))
             mid.append((cx + lean_x * 0.4 + dx * r0 * 0.90, h + ry * rng.uniform(0.52, 0.66), cz + dz * r0 * 0.90))
             top_ring.append((cx + lean_x + dx * r0 * 0.50, h + ry * rng.uniform(0.88, 1.00), cz + dz * r0 * 0.50))
-        cap = (cx + lean_x * 1.1, h + ry * 1.05, cz - 0.05 * rx)
+        cap = (cx + lean_x * 1.1, h + ry * 1.04, cz - 0.04 * rx)
         for i in range(n_sides):
             j = (i + 1) % n_sides
-            sx = math.sin(0.5 * (angles[i] + angles[j]))
-            u0, u1 = (0.04, 0.28) if sx < -0.20 else ((0.36, 0.62) if sx < 0.30 else (0.72, 0.96))
-            m.quad(mat, rim[i], rim[j], mid[j], mid[i], [(u0, 0.98), (u1, 0.98), (u1, 0.52), (u0, 0.52)])
-            m.quad(mat, mid[i], mid[j], top_ring[j], top_ring[i], [(u0, 0.52), (u1, 0.52), (u1, 0.14), (u0, 0.14)])
-            m.tri(mat, cap, top_ring[i], top_ring[j], [(0.14, 0.04), (u0, 0.14), (u1, 0.14)])
+            u0 = i / float(n_sides)
+            u1 = (i + 1) / float(n_sides)
+            um = 0.5 * (u0 + u1)
+            m.quad(mat, rim[i], rim[j], mid[j], mid[i], [(u0, 0.96), (u1, 0.96), (u1, 0.52), (u0, 0.52)])
+            m.quad(mat, mid[i], mid[j], top_ring[j], top_ring[i], [(u0, 0.52), (u1, 0.52), (u1, 0.16), (u0, 0.16)])
+            m.tri(mat, cap, top_ring[i], top_ring[j], [(um, 0.03), (u0, 0.16), (u1, 0.16)])
 
     rot = ((gx * 41 + gz * 23) % 13) * 0.48
     variant = (gx * 7 + gz * 13) % 4
@@ -546,20 +550,22 @@ def stamp_wood_bridge(m: MeshBuilder, x0: float, x1: float, z0: int, z1: int, y:
 
 
 def stamp_terrace_stairs(m: MeshBuilder, x0: float, x1: float, z0: float, z1: float, y_hi: float, y_lo: float):
-    """Chunky solid Eterna-Forest-grade stepped wooden stairs with tall wide retaining side cheeks masking cliff-lip grass cleanly!"""
+    """Chunky solid odd-width stepped wooden stairs aligned flush to BDHC slope (y_hi at z0 -> y_lo at z1) with stone/timber retaining cheeks!"""
     steps = 4
     for i in range(steps):
         t0, t1 = i / steps, (i + 1) / steps
-        za, zb = z0 + t0 * (z1 - z0), z0 + t1 * (z1 - z0) + 0.06
+        za, zb = z0 + t0 * (z1 - z0), z0 + t1 * (z1 - z0) + 0.02
         ys = y_hi - t0 * (y_hi - y_lo)
         yn = y_hi - t1 * (y_hi - y_lo) - 0.04
-        m.box("vb_plank", x0, yn, za - 0.04, x1, ys, zb, 0.45, 0.25)
-        m.quad("vb_bark", (x0, ys - 0.04, zb + 0.005), (x0, yn, zb + 0.005), (x1, yn, zb + 0.005), (x1, ys - 0.04, zb + 0.005),
+        m.box("vb_plank", x0, yn, za - 0.02, x1, ys, zb, 0.45, 0.25)
+        m.quad("vb_bark", (x0, ys - 0.03, zb + 0.005), (x0, yn, zb + 0.005), (x1, yn, zb + 0.005), (x1, ys - 0.03, zb + 0.005),
                [(0, 0), (0, 0.28), (1.0, 0.28), (1.0, 0)])
-    # Tall solid timber-and-stone side stringers masking 100% of cliff grass triangles on both sides!
+    # Flush stone threshold sill at foot of stairs sealing cleanly to lower road
+    m.box("vb_sandstone", x0 - 0.04, y_lo - 0.08, z1 - 0.02, x1 + 0.04, y_lo + 0.02, z1 + 0.16, 1.2, 0.2)
+    # Tall solid timber-and-stone side stringers masking 100% of cliff edges on both sides!
     for sx in (x0 - 0.34, x1):
-        m.box("vb_sandstone", sx, y_lo - 0.06, z0 - 0.10, sx + 0.34, y_hi + 0.14, z1 + 0.08, 0.3, 0.6)
-        m.box("vb_bark", sx - 0.03, y_hi + 0.14, z0 - 0.12, sx + 0.37, y_hi + 0.22, z1 + 0.10, 0.3, 0.2)
+        m.box("vb_sandstone", sx, y_lo - 0.08, z0 - 0.08, sx + 0.34, y_hi + 0.14, z1 + 0.10, 0.3, 0.6)
+        m.box("vb_bark", sx - 0.03, y_hi + 0.14, z0 - 0.10, sx + 0.37, y_hi + 0.22, z1 + 0.12, 0.3, 0.2)
 
 
 def stamp_waterfall(m: MeshBuilder, x0: float, x1: float, z: float, high: float, low: float, cliff_top: float, water_mat: str = "vb_stream"):
@@ -580,9 +586,9 @@ def stamp_waterfall(m: MeshBuilder, x0: float, x1: float, z: float, high: float,
             [(0, v), (0, v2), (1, v2), (1, v)],
         )
     for a, b in [(x0 - 0.04, left + 0.08), (right - 0.08, x1 + 0.04)]:
-        m.quad("vb_cliff", (a, cliff_top - 0.02, z + 0.02), (a, low + 0.12, z + 0.88),
-               (b, low + 0.12, z + 0.88), (b, cliff_top - 0.02, z + 0.02),
-               [(0.04, 0.28), (0.04, 0.90), (0.28, 0.90), (0.28, 0.28)])
+        m.quad("vb_cliff", (a, cliff_top - 0.02, z + 0.02), (a, low - 0.08, z + 0.94),
+               (b, low - 0.08, z + 0.94), (b, cliff_top - 0.02, z + 0.02),
+               [(0.04, 0.28), (0.04, 0.92), (0.28, 0.92), (0.28, 0.28)])
     m.quad(
         "vb_foam",
         (left - 0.08, low + 1.15, z + 1.12), (left - 0.08, low + 0.02, z + 1.74),
@@ -601,17 +607,29 @@ def field_animations(animations: dict) -> bytes:
     table = files[0]
     count = int.from_bytes(table[:4], "little")
     assert len(table) == 4 + count * 52 and len(files) == count + 1
-    entries, members = [], []
-    for i, member in enumerate(files[1:]):
-        entry = table[4 + i * 52 : 4 + (i + 1) * 52]
-        if not entry.startswith(b"vb_"):
-            entries.append(entry)
-            members.append(member)
+    built = {}
     for name, (frames, ticks, member) in animations.items():
         assert name.startswith("vb_") and len(name) <= 16 and 1 < frames < 18
         seq = b"".join(bytes((i, ticks - 1)) for i in range(frames))
-        entries.append(name.encode().ljust(16, b"\0") + seq.ljust(36, b"\xff"))
-        members.append(member)
+        built[name] = (name.encode().ljust(16, b"\0") + seq.ljust(36, b"\xff"), member)
+    entries, members = [], []
+    seen_vb = set()
+    for i, member in enumerate(files[1:]):
+        entry = table[4 + i * 52 : 4 + (i + 1) * 52]
+        name = entry[:16].rstrip(b"\0").decode("latin1")
+        if name.startswith("vb_"):
+            if name in built:
+                e_new, m_new = built[name]
+                entries.append(e_new)
+                members.append(m_new)
+                seen_vb.add(name)
+        else:
+            entries.append(entry)
+            members.append(member)
+    for name, (e_new, m_new) in built.items():
+        if name not in seen_vb:
+            entries.append(e_new)
+            members.append(m_new)
     table = len(entries).to_bytes(4, "little") + b"".join(entries)
     return narc.build(header, btnf, [table, *members])
 
@@ -624,8 +642,8 @@ def pack_perms(perm_grid) -> bytes:
     return bytes(buf)
 
 
-def build_bdhc_from_grid(th) -> bytes:
-    return mapdata.write_bdhc(mapdata.build_bdhc(merge_non_overlapping_bdhc(th, [])))
+def build_bdhc_from_grid(th, extra_slopes=None) -> bytes:
+    return mapdata.write_bdhc(mapdata.build_bdhc(merge_non_overlapping_bdhc(th, extra_slopes or [])))
 
 
 def build_verity_bluffs(write: bool = True, check: bool = True):
@@ -670,17 +688,19 @@ def build_verity_bluffs(write: bool = True, check: bool = True):
     rect(8, 15, 19, 20, e=5.0, s="cobble", sol=False)
     rect(19, 15, 26, 18, e=5.0, s="road", sol=False)
     rect(24, 16, 32, 19, e=5.0, s="road", sol=False)
+    # Organic scalloped Zone 1 tall-grass meadows (asymmetric curved lobes, zero rectangular boxes or singletons!)
     for gx, gz in [
-        (14, 8), (15, 8), (16, 8), (17, 8), (18, 8),
-        (12, 9), (13, 9), (14, 9), (15, 9), (16, 9), (17, 9), (18, 9), (19, 9),
-        (13, 10), (14, 10), (15, 10), (16, 10), (17, 10), (18, 10), (19, 10), (20, 10),
-        (15, 11), (16, 11), (17, 11), (18, 11),
-        (26, 9), (27, 9), (28, 9), (27, 10), (28, 10), (29, 10), (28, 11), (29, 11), (30, 11),
+        (14, 8), (15, 8), (16, 8),
+        (12, 9), (13, 9), (14, 9), (15, 9), (16, 9), (17, 9), (18, 9),
+        (13, 10), (14, 10), (15, 10), (17, 10), (18, 10), (19, 10),
+        (17, 11), (18, 11),
+        (27, 9), (28, 9), (26, 10), (27, 10), (28, 10), (29, 10), (27, 11), (28, 11),
     ]:
         tgrass[gz][gx] = True
     for gx, gz, fl in [
         (7, 10, "vb_fl_gold"), (8, 10, "vb_fl_mix"), (9, 10, "vb_fl_gold"),
         (8, 11, "vb_fl_blue"), (9, 11, "vb_fl_mix"),
+        (16, 10, "vb_fl_mix"), (16, 11, "vb_fl_gold"),
         (20, 18, "vb_fl_mix"), (21, 18, "vb_fl_pink"), (22, 18, "vb_fl_mix"),
         (20, 19, "vb_fl_gold"), (21, 19, "vb_fl_mix"), (22, 19, "vb_fl_gold"), (23, 19, "vb_fl_blue"),
         (27, 19, "vb_fl_mix"), (28, 19, "vb_fl_gold"),
@@ -707,13 +727,14 @@ def build_verity_bluffs(write: bool = True, check: bool = True):
     rect(55, 15, 58, 19, e=5.0, s="cobble", sol=False)
     rect(58, 15, 64, 18, e=5.0, s="road", sol=False)
     rect(41, 15, 55, 19, sol=False)
+    # Organic scalloped Zone 2 tall-grass patches tucked off-path
     for gx, gz in [
-        (33, 8), (34, 8), (35, 8), (36, 8),
-        (33, 9), (34, 9), (35, 9), (36, 9), (37, 9),
-        (34, 10), (35, 10), (36, 10),
+        (34, 8), (35, 8),
+        (33, 9), (34, 9), (35, 9), (36, 9),
+        (33, 10), (34, 10), (35, 10), (36, 10), (37, 10),
         (35, 11), (36, 11),
-        (57, 9), (58, 9), (59, 9), (60, 9),
-        (58, 10), (59, 10), (60, 10), (61, 10),
+        (58, 9), (59, 9),
+        (57, 10), (58, 10), (59, 10), (60, 10),
         (58, 11), (59, 11), (60, 11), (61, 11),
         (59, 12), (60, 12),
     ]:
@@ -730,6 +751,8 @@ def build_verity_bluffs(write: bool = True, check: bool = True):
     # ZONE 3 (x=64..95 -> MAP_684)
     # =========================================================================
     rect(64, 0, 96, 23, e=5.0, s="aut_grass", sol=False)
+    # Step eastern south bluff edge smoothly at x=93..96 so bluff rim aligns cleanly across chunk seam to Zone 4!
+    rect(93, 23, 96, 24, e=5.0, s="mix_grass", sol=False)
     rect(64, 0, 96, 6, e=8.0, s="aut_grass", sol=True)
     rect(86, 6, 89, 11, e=4.3, s="brook", sol=True)
     rect(85, 10, 88, 19, e=4.3, s="brook", sol=True)
@@ -738,7 +761,7 @@ def build_verity_bluffs(write: bool = True, check: bool = True):
     rect(72, 14, 85, 17, e=5.0, s="road", sol=False)
     rect(75, 12, 82, 16, e=5.0, s="sandstone", sol=False)
     rect(84, 14, 96, 17, e=5.0, s="road", sol=False)
-    # Alpha-feathered autumn leaf drifts drawn cleanly OVER aut_grass (ZERO hard sunken 90° bevel!)
+    # Alpha-feathered autumn leaf drifts drawn cleanly OVER turf (ZERO hard sunken 90° bevel!)
     leaf_core = {
         (66, 9), (67, 9), (68, 9), (66, 10), (67, 10), (68, 10),
         (73, 18), (74, 18), (75, 18), (73, 19), (74, 19), (75, 19),
@@ -746,32 +769,49 @@ def build_verity_bluffs(write: bool = True, check: bool = True):
     leaf_scatter = {
         (65, 9), (65, 10), (66, 8), (67, 8), (68, 8), (69, 9), (69, 10), (66, 11), (67, 11), (68, 11),
         (72, 18), (72, 19), (73, 17), (74, 17), (75, 17), (76, 18), (76, 19), (73, 20), (74, 20), (75, 20),
+        # Soft autumn-to-Floaroma transition leaf scatter straddling the biome curve
+        (91, 12), (92, 12), (93, 11), (94, 12), (92, 17), (93, 18), (94, 18), (95, 17), (96, 18), (97, 17),
     }
+    # Organic scalloped autumn tall-grass patches — keeping Great Ball clearing (71, 19) 100% open & visible!
     for gx, gz in [
-        (66, 18), (67, 18), (68, 18), (69, 18), (70, 18),
-        (67, 19), (68, 19), (69, 19), (70, 19), (71, 19),
-        (68, 20), (69, 20), (70, 20),
-        (78, 18), (79, 18), (80, 18), (81, 18),
-        (78, 19), (79, 19), (80, 19), (81, 19), (82, 19),
+        (66, 18), (67, 18), (68, 18),
+        (65, 19), (66, 19), (67, 19), (68, 19), (69, 19),
+        (66, 20), (67, 20), (68, 20),
+        (67, 21), (68, 21),
+        (78, 18), (79, 18), (80, 18),
+        (77, 19), (78, 19), (79, 19), (80, 19), (81, 19),
         (79, 20), (80, 20), (81, 20),
+        (79, 21), (80, 21),
     ]:
         tgrass[gz][gx] = True
-    for gx, gz in [
-        (82, 12), (83, 12), (83, 13),
-        (91, 8), (92, 8), (91, 9), (92, 9), (93, 9), (92, 10),
-        (89, 18), (90, 18), (90, 19),
+    for gx, gz, fl in [
+        (71, 19, "vb_fl_gold"), (70, 19, "vb_fl_gold"), (71, 20, "vb_fl_mix"),
+        (82, 12, "vb_fl_gold"), (83, 12, "vb_fl_gold"), (83, 13, "vb_fl_gold"),
+        (91, 8, "vb_fl_gold"), (92, 8, "vb_fl_gold"), (91, 9, "vb_fl_gold"), (92, 9, "vb_fl_mix"), (93, 9, "vb_fl_gold"), (92, 10, "vb_fl_gold"),
+        (89, 18, "vb_fl_gold"), (90, 18, "vb_fl_gold"), (90, 19, "vb_fl_mix"),
+        (93, 19, "vb_fl_mix"), (94, 19, "vb_fl_gold"), (94, 20, "vb_fl_mix"), (95, 19, "vb_fl_mix"), (95, 20, "vb_fl_pink"),
+        (96, 19, "vb_fl_mix"), (96, 20, "vb_fl_gold"), (97, 20, "vb_fl_mix"),
     ]:
-        flower[gz][gx] = "vb_fl_gold"
+        flower[gz][gx] = fl
 
     # =========================================================================
-    # ZONE 4 (x=96..127 -> MAP_685): Full-Frame Windmills & Full-Frame Exposed Arched Gatehouse
+    # ZONE 4 (x=96..127 -> MAP_685): Walkable Windmill Overlook Terrace & Exposed Arched Gatehouse
     # =========================================================================
     rect(96, 0, 128, 24, e=5.0, s="grass", sol=False)
     rect(96, 0, 128, 5, e=5.0, s="grass", sol=True)
-    # Continuous full-width Windmill Terrace cliff running cleanly across ALL of Zone 4 (x=96..128 -> ZERO open-ended Escher cliff cutouts!)
-    rect(96, 0, 128, 12, e=6.0, s="grass", sol=True)
-    # Extend dirt path north edge FLUSH across ALL 3 tiles of the staircase base (x=107..110 -> dogleg starts cleanly east of right cheek wall at x=111!)
-    rect(96, 13, 111, 16, e=5.0, s="road", sol=False)
+    # Staggered western corner on the Windmill Terrace cliff so it doesn't cut a ruler-straight seam at x=96!
+    rect(96, 0, 128, 10, e=6.0, s="grass", sol=True)
+    rect(97, 10, 128, 12, e=6.0, s="grass", sol=True)
+    # Real walkable 3-wide odd-width Scenic Windmill Overlook Terrace between the two turning windmills!
+    rect(107, 9, 110, 12, e=6.0, s="sandstone", sol=False)
+    rect(106, 9, 107, 11, e=6.0, s="grass", sol=False)
+    rect(110, 9, 111, 11, e=6.0, s="grass", sol=False)
+    # Block stair side-stringer flank tiles at lz=12 so player climbs strictly up the 3-wide stairs (lx=11..13)!
+    solid[12][106] = True
+    solid[12][110] = True
+    # Smooth curved road across the chunk seam (x=96..99 eases 1 tile north smoothly away from x=96!)
+    rect(96, 14, 100, 17, e=5.0, s="road", sol=False)
+    rect(98, 13, 111, 16, e=5.0, s="road", sol=False)
     rect(110, 14, 116, 17, e=5.0, s="road", sol=False)
     rect(114, 16, 118, 20, e=5.0, s="road", sol=False)
     # Continuous seamless sandstone plaza running uninterrupted right under the entire Gatehouse portico (ZERO green grass seam hole!)
@@ -781,11 +821,28 @@ def build_verity_bluffs(write: bool = True, check: bool = True):
     rect(121, 17, 122, 21, sol=True)
     rect(123, 0, 128, 15, e=5.0, s="grass", sol=True)
     rect(123, 23, 128, 24, e=5.0, s="grass", sol=True)
+
+    # Organic curved Autumn-to-Floaroma meadow biome transition straddling x=91..100 (ZERO straight vertical chunk cut!)
+    for gz in range(H):
+        curve = int(round(1.6 * math.sin(gz * 0.42 + 0.5)))
+        for gx in range(90, 101):
+            if surf[gz][gx] not in ("aut_grass", "grass", "mix_grass"):
+                continue
+            x_rel = gx + curve
+            if x_rel <= 92:
+                surf[gz][gx] = "aut_grass"
+            elif x_rel <= 97:
+                surf[gz][gx] = "mix_grass"
+            else:
+                surf[gz][gx] = "grass"
+
+    # Organic scalloped Zone 4 Floaroma tall-grass meadow (well east of biome seam, irregular curved lobes!)
     for gx, gz in [
-        (98, 17), (99, 17), (100, 17), (101, 17), (102, 17),
-        (97, 18), (98, 18), (99, 18), (100, 18), (101, 18), (102, 18), (103, 18),
-        (98, 19), (99, 19), (100, 19), (101, 19), (102, 19), (103, 19),
+        (100, 17), (101, 17),
+        (98, 18), (99, 18), (100, 18), (101, 18), (102, 18),
+        (99, 19), (100, 19), (101, 19), (102, 19), (103, 19),
         (99, 20), (100, 20), (101, 20), (102, 20),
+        (100, 21), (101, 21),
     ]:
         tgrass[gz][gx] = True
     for gx, gz, fl in [
@@ -793,11 +850,14 @@ def build_verity_bluffs(write: bool = True, check: bool = True):
         (106, 19, "vb_fl_pink"), (107, 19, "vb_fl_mix"), (108, 19, "vb_fl_gold"), (109, 19, "vb_fl_mix"),
         (110, 19, "vb_fl_blue"), (111, 19, "vb_fl_mix"), (112, 19, "vb_fl_pink"),
         (107, 20, "vb_fl_mix"), (108, 20, "vb_fl_blue"), (109, 20, "vb_fl_mix"), (110, 20, "vb_fl_gold"), (111, 20, "vb_fl_mix"),
-        (108, 21, "vb_fl_gold"), (109, 21, "vb_fl_mix"),
+        (108, 21, "vb_fl_gold"), (109, 21, "vb_fl_mix"), (110, 21, "vb_fl_pink"), (111, 21, "vb_fl_mix"),
+        (108, 22, "vb_fl_pink"), (109, 22, "vb_fl_blue"), (110, 22, "vb_fl_mix"),
         (117, 14, "vb_fl_mix"), (118, 14, "vb_fl_pink"), (117, 15, "vb_fl_blue"), (118, 15, "vb_fl_mix"),
         (114, 21, "vb_fl_pink"), (115, 21, "vb_fl_mix"), (116, 21, "vb_fl_gold"), (117, 21, "vb_fl_mix"),
         (115, 22, "vb_fl_mix"), (116, 22, "vb_fl_blue"),
-        (100, 10, "vb_fl_gold"), (108, 10, "vb_fl_mix"), (109, 10, "vb_fl_gold"), (117, 11, "vb_fl_pink"),
+        # Scenic Windmill Overlook Terrace wildflower wings
+        (100, 10, "vb_fl_gold"), (106, 9, "vb_fl_pink"), (106, 10, "vb_fl_mix"),
+        (110, 9, "vb_fl_gold"), (110, 10, "vb_fl_blue"), (117, 11, "vb_fl_pink"),
     ]:
         flower[gz][gx] = fl
 
@@ -811,34 +871,47 @@ def build_verity_bluffs(write: bool = True, check: bool = True):
     rect(112, 8, 117, 13, sol=True)
 
     # =========================================================================
-    # CURATED PROPS — ZERO COLLISIONS, ZERO DITHER, ZERO OVERLAPS!
+    # CURATED PROPS — SIGHTLINE-CLEAN FOREGROUND, ZERO COLLISIONS, ZERO OVERLAPS!
     # =========================================================================
     boulders = [
         (6, 13, 1.00), (9, 7, 0.94), (22, 7, 0.95), (29, 7, 0.90),
         (33, 13, 0.92), (38, 7, 0.90), (57, 7, 0.94), (62, 13, 0.95),
-        (65, 13, 0.92), (73, 7, 0.90), (83, 7, 0.92), (93, 19, 0.95),
-        (97, 12, 0.88), (120, 13, 0.86), (105, 21, 0.88),
+        # Low foreground coastal boulders replacing south sightline-blocking trees
+        (33, 20, 0.76), (62, 20, 0.78),
+        (65, 13, 0.92), (73, 7, 0.90), (83, 7, 0.92),
+        (71, 21, 0.78), (82, 21, 0.76), (92, 21, 0.80),
+        (95.25, 11.20, 0.86, 96, 11), (98, 22, 0.78), (120, 13, 0.86), (105, 21, 0.82), (111, 22, 0.78),
     ]
-    for bx, bz, _ in boulders:
-        solid[bz][bx] = True
+    for b in boulders:
+        bx, bz = b[0], b[1]
+        ix, iz = int(math.floor(bx)), int(math.floor(bz))
+        solid[iz][ix] = True
+        if bx != ix and ix + 1 < W:
+            solid[iz][ix + 1] = True
 
     lamps = [
         (8.4, 19.4, True, False), (12.3, 19.4, True, False), (16.7, 19.4, True, False), (24.5, 19.6, False, False),
         (74.4, 13.1, False, True), (82.6, 13.1, False, True),
-        (106.0, 11.4, False, True), (110.6, 11.4, False, True),
+        # Odd-width symmetric terrace lanterns flanking the 3-wide Windmill Overlook stairs!
+        (106.5, 11.45, False, True), (110.5, 11.45, False, True),
         # Zone 4 Gatehouse: generous 1.2-tile breathing room west of portico (ZERO cramped lantern!)
         (113.4, 16.4, False, True), (116.2, 16.2, False, True),
     ]
     for lx_g, lz_g, _, _ in lamps:
-        ix, iz = int(round(lx_g)), int(round(lz_g))
+        ix, iz = int(math.floor(lx_g)), int(round(lz_g))
         if 0 <= ix < W and 0 <= iz < H and surf[iz][ix] not in ("road", "cobble", "sandstone"):
             solid[iz][ix] = True
+    # Ensure both Windmill Terrace cliff-edge lantern tiles stay blocked so player descends strictly via stairs
+    solid[11][106] = True
+    solid[11][110] = True
 
     benches = [
         (9.6, 14.1),
         (21.5, 14.1),
         (71.6, 13.2),
         (103.6, 17.2),
+        # Scenic Windmill Overlook Terrace bench centered between both giant windmills!
+        (108.5, 8.35),
     ]
     for bx_g, bz_g in benches:
         for dx in (-1, 0, 1):
@@ -849,7 +922,11 @@ def build_verity_bluffs(write: bool = True, check: bool = True):
     mushrooms = [
         (10.5, 7.6, 0.95), (23.4, 7.6, 0.92),
         (37.2, 7.8, 0.94), (58.4, 7.8, 0.92),
+        (34.4, 20.6, 0.86), (61.2, 20.6, 0.86),
         (72.2, 7.8, 0.96), (82.8, 8.2, 0.92),
+        # Foreground mushroom clusters replacing south trees along Zones 3 & 4
+        (72.4, 21.4, 0.88), (83.2, 21.3, 0.86), (93.6, 21.4, 0.88),
+        (96.6, 12.2, 0.88), (99.4, 22.3, 0.86), (106.2, 21.6, 0.86), (112.4, 22.4, 0.88),
         (99.2, 12.6, 0.90), (118.4, 13.8, 0.90),
     ]
 
@@ -871,21 +948,22 @@ def build_verity_bluffs(write: bool = True, check: bool = True):
     add_row(65.5, 76.0, 2.2, autumn=True, step=2.2)
     add_row(66.5, 75.0, 4.2, autumn=True, step=2.4)
     add_row(77.0, 85.0, 2.0, autumn=True, step=2.3)
-    add_row(86.0, 95.0, 2.2, autumn=True, step=2.2)
-    add_row(87.0, 95.0, 4.2, autumn=True, step=2.4)
-    add_row(97.0, 127.5, 2.0, autumn=False, step=2.0)
-    add_row(98.0, 127.5, 3.8, autumn=False, step=2.0)
+    add_row(86.0, 93.5, 2.2, autumn=True, step=2.2)
+    add_row(87.0, 94.5, 4.2, autumn=True, step=2.4)
+    # Blended autumn+emerald north canopy transition across x=94..100
+    trees.extend([(95.2, 2.2, False, True), (96.2, 4.0, True, False), (97.2, 2.0, True, True)])
+    add_row(99.0, 127.5, 2.0, autumn=False, step=2.0)
+    add_row(98.4, 127.5, 3.8, autumn=False, step=2.0)
 
+    # Sightline-clean accent trees: STRICTLY north of walkable roads/plazas or backing the East Gatehouse (ZERO south foreground canopy clutter!)
     accent_trees = [
         (5.4, 7.8, False, True), (9.4, 7.6, False, False), (5.6, 11.2, False, False),
         (24.5, 8.2, False, True), (30.5, 8.2, False, False), (30.8, 12.2, False, True),
-        (33.2, 20.0, False, True), (36.2, 7.6, False, True),
-        (60.5, 7.8, False, True), (62.8, 19.8, False, False),
+        (36.2, 7.6, False, True),
+        (60.5, 7.8, False, True),
         (65.5, 8.8, True, True), (71.0, 8.6, True, False), (72.6, 10.6, True, True),
-        (83.6, 9.0, True, True), (92.8, 8.2, True, False), (94.2, 11.4, True, True),
-        (65.5, 21.2, True, True), (72.2, 21.4, True, False), (81.8, 21.2, True, True), (93.8, 20.8, True, True),
-        (97.2, 8.6, False, True), (97.2, 21.4, False, True), (103.4, 21.8, False, False),
-        (111.6, 22.0, False, True),
+        (83.6, 9.0, True, True), (92.4, 8.2, True, False), (94.4, 9.2, False, True),
+        (97.6, 8.2, True, True),
         # Dense emerald border forest cleanly framing & backing the full-frame Gatehouse (x=120..128)
         (120.8, 5.8, False, True), (123.0, 5.8, False, False), (125.2, 5.8, False, True), (127.4, 5.8, False, False),
         (120.8, 8.2, False, False), (123.0, 8.2, False, True), (125.2, 8.2, False, False), (127.4, 8.2, False, True),
@@ -935,11 +1013,18 @@ def build_verity_bluffs(write: bool = True, check: bool = True):
     chunk_perms = []
     out_files = {}
 
+    def turf_for(s: str) -> str:
+        if s == "aut_grass":
+            return "vb_turf_aut"
+        if s == "mix_grass":
+            return "vb_turf_mix"
+        return "vb_turf"
+
     for mid, cx0, mname in chunk_meta:
         m = MeshBuilder(mat_defs)
         perm = [[TILE_BLOCKED] * 32 for _ in range(32)]
         th: list[list[float | None]] = [[None] * 32 for _ in range(32)]
-        turf_mat = "vb_turf_aut" if mid == 684 else "vb_turf"
+        extra_slopes = []
 
         for lz in range(32):
             for lx in range(32):
@@ -976,9 +1061,11 @@ def build_verity_bluffs(write: bool = True, check: bool = True):
                 elif st == "sandstone":
                     gtex = "vb_sandstone"
                 elif tgrass[lz][gx]:
-                    gtex = "vb_brush_aut" if mid == 684 else "vb_brush"
+                    gtex = "vb_brush_aut" if st == "aut_grass" else "vb_brush"
                 elif st == "aut_grass":
                     gtex = "vb_sod_aut"
+                elif st == "mix_grass":
+                    gtex = "vb_sod_mix"
                 else:
                     gtex = "vb_sod"
 
@@ -995,6 +1082,13 @@ def build_verity_bluffs(write: bool = True, check: bool = True):
                 if is_w:
                     sc = 0.25
                     m.flat(gtex, x_lo, z_lo, x_hi, z_hi, e, (x_lo * sc, z_lo * sc, x_hi * sc, z_hi * sc))
+                    # Extend MAP_682 off-map western ocean skirt out to lx=-14.0 in clean subdivided strips (ZERO L-shaped neighbor seam!)
+                    if mid == 682 and lx == 0 and st == "sea":
+                        for xa, xb in ((-14.0, -10.5), (-10.5, -7.0), (-7.0, -3.5)):
+                            m.flat(gtex, xa, z_lo, xb, z_hi, e, (xa * sc, z_lo * sc, xb * sc, z_hi * sc))
+                            if lz == 31:
+                                m.quad(gtex, (xa, e, z_hi), (xa, -1.20, z_hi), (xb, -1.20, z_hi), (xb, e, z_hi),
+                                       [(xa * sc, 0.0), (xa * sc, 0.45), (xb * sc, 0.45), (xb * sc, 0.0)])
                     # Drop seamless water skirt along south chunk seam (lz == 31) down to y=-1.2 (eliminates black void gap above MAP_174 sea!)
                     if lz == 31 and st == "sea":
                         m.quad(gtex, (x_lo, e, z_hi), (x_lo, -1.20, z_hi), (x_hi, -1.20, z_hi), (x_hi, e, z_hi),
@@ -1007,12 +1101,27 @@ def build_verity_bluffs(write: bool = True, check: bool = True):
                     sc = 0.50 if gtex in ("vb_cobble", "vb_sandstone", "vb_road") else 0.25
                     m.flat(gtex, x_lo, z_lo, x_hi, z_hi, e, (lx * sc, lz * sc, (lx + (x_hi - lx)) * sc, (lz + (z_hi - lz)) * sc))
 
-                # Soft organic alpha-feathered autumn leaf drifts drawn ON TOP of aut_grass (ZERO hard 90° bevel!)
-                if (gx, lz) in leaf_core and st == "aut_grass":
+                # Soft organic scalloped turf-biome feathering across aut_grass -> mix_grass -> grass (ZERO straight grid cut!)
+                if st in ("mix_grass", "grass") and not tgrass[lz][gx]:
+                    for dx, dz, a, b in [
+                        (0, -1, (lx + 1, lz), (lx, lz)),
+                        (0, 1, (lx, lz + 1), (lx + 1, lz + 1)),
+                        (-1, 0, (lx, lz), (lx, lz + 1)),
+                        (1, 0, (lx + 1, lz + 1), (lx + 1, lz)),
+                    ]:
+                        ns = neighbor_s(gx + dx, lz + dz)
+                        if abs(neighbor_e(gx + dx, lz + dz) - e) < 0.1:
+                            if st == "mix_grass" and ns == "aut_grass":
+                                m.edge_strip("vb_turf_aut", a, b, e + 0.015, -0.36 * dx, -0.36 * dz)
+                            elif st == "grass" and ns in ("mix_grass", "aut_grass"):
+                                m.edge_strip(turf_for(ns), a, b, e + 0.015, -0.36 * dx, -0.36 * dz)
+
+                # Soft organic alpha-feathered autumn leaf drifts drawn ON TOP of turf (ZERO hard 90° bevel!)
+                if (gx, lz) in leaf_core and st in ("aut_grass", "mix_grass"):
                     rot_k = (gx * 5 + lz * 3) % 4
                     uvs_l = [(0, 0, 1, 1), (1, 0, 0, 1), (0, 1, 1, 0), (1, 1, 0, 0)][rot_k]
                     m.flat("vb_leaves", lx - 0.18, lz - 0.18, lx + 1.18, lz + 1.18, e + 0.022, uvs_l)
-                elif (gx, lz) in leaf_scatter and st == "aut_grass":
+                elif (gx, lz) in leaf_scatter and st in ("aut_grass", "mix_grass", "grass"):
                     rot_k = (gx * 3 + lz * 7) % 4
                     uvs_r = [(0, 0, 1, 1), (1, 0, 0, 1), (0, 1, 1, 0), (1, 1, 0, 0)][rot_k]
                     m.flat("vb_leaf_sc", lx, lz, lx + 1, lz + 1, e + 0.020, uvs_r)
@@ -1026,7 +1135,7 @@ def build_verity_bluffs(write: bool = True, check: bool = True):
                         (1, 0, (lx + 1, lz), (lx + 1, lz + 1)),
                     ]:
                         ns = neighbor_s(gx + dx, lz + dz)
-                        if ns in ("grass", "aut_grass", "road") and abs(neighbor_e(gx + dx, lz + dz) - e) < 0.1:
+                        if ns in ("grass", "mix_grass", "aut_grass", "road") and abs(neighbor_e(gx + dx, lz + dz) - e) < 0.1:
                             if dx == 0:
                                 m.box(curb_mat, a[0], e, a[1] - 0.11, b[0], e + 0.08, b[1] + 0.11, 0.5, 0.2)
                             else:
@@ -1039,8 +1148,8 @@ def build_verity_bluffs(write: bool = True, check: bool = True):
                         (1, 0, (lx + 1, lz + 1), (lx + 1, lz)),
                     ]:
                         ns = neighbor_s(gx + dx, lz + dz)
-                        if ns in ("grass", "aut_grass") and abs(neighbor_e(gx + dx, lz + dz) - e) < 0.1:
-                            m.edge_strip(turf_mat, a, b, e + 0.020, -0.24 * dx, -0.24 * dz)
+                        if ns in ("grass", "mix_grass", "aut_grass") and abs(neighbor_e(gx + dx, lz + dz) - e) < 0.1:
+                            m.edge_strip(turf_for(ns), a, b, e + 0.020, -0.24 * dx, -0.24 * dz)
 
                 if flower[lz][gx] is not None:
                     # 4-way rotated organic botanical clusters (ZERO diagonal `\ \` grid!)
@@ -1048,7 +1157,7 @@ def build_verity_bluffs(write: bool = True, check: bool = True):
                     uv_f = [(0, 0, 1, 1), (1, 0, 0, 1), (0, 1, 1, 0), (1, 1, 0, 0)][rot_f]
                     m.flat(flower[lz][gx], lx - 0.02, lz - 0.02, lx + 1.02, lz + 1.02, e + 0.024, uv_f)
 
-                if st in ("grass", "aut_grass") and not tgrass[lz][gx] and flower[lz][gx] is None and not solid[lz][gx]:
+                if st in ("grass", "mix_grass", "aut_grass") and not tgrass[lz][gx] and flower[lz][gx] is None and not solid[lz][gx]:
                     near_cl = any(neighbor_e(gx + dx, lz + dz) > e + 0.5 for dx, dz in ((0, -1), (-1, 0), (1, 0)))
                     if (near_cl and (gx * 5 + lz * 3) % 2 == 0) or ((gx * 11 + lz * 7) % 13 == 0):
                         sc_t = (0.76, 0.92, 1.06)[(gx * 3 + lz * 7) % 3]
@@ -1070,12 +1179,16 @@ def build_verity_bluffs(write: bool = True, check: bool = True):
                         continue
                     if mid == 682 and dz > 0 and lz == 20 and 13 <= lx < 16:
                         continue
+                    # Flush opening at top of Zone 4 Windmill Overlook 3-wide stairs (lx=11..13, lz=11 -> 12)
+                    if mid == 685 and dz > 0 and lz == 11 and 11 <= lx < 14:
+                        continue
                     if st == "river" and ns == "sea":
                         continue
                     span_h = e - ne
                     # Continuous consecutive horizontal U = (gx % 8) * 0.125 -> 100% seamless fluted rock across adjacent tiles!
                     u0 = (gx % 8) * 0.125
                     u1 = u0 + 0.125
+                    tile_turf = turf_for(st)
 
                     if ns in ("river", "sea", "brook") and span_h <= 1.2:
                         in_d = 0.24 if dx != 0 else 0.22
@@ -1111,8 +1224,9 @@ def build_verity_bluffs(write: bool = True, check: bool = True):
                                    (b[0], bot_y, b[1]), (b[0], e, b[1]),
                                    [(u0, 0.0), (u0, 0.98), (u1, 0.98), (u1, 0.0)])
                         if dz > 0:
-                            m.edge_strip(turf_mat, a, b, e + 0.026, 0.0, -0.32)
-                            if ns in ("grass", "aut_grass", "road", "cobble", "sandstone"):
+                            if st in ("grass", "mix_grass", "aut_grass"):
+                                m.edge_strip(tile_turf, a, b, e + 0.026, 0.0, -0.32)
+                            if ns in ("grass", "mix_grass", "aut_grass", "road", "cobble", "sandstone"):
                                 cb = (0.20, 0.28, 0.24, 0.30)[(gx * 3 + lz) % 4]
                                 ch = ne + min(span_h * 0.46, (0.46, 0.58, 0.50, 0.62)[(gx * 5 + lz) % 4])
                                 m.quad("vb_cliff", (a[0], ch, a[1]), (a[0], ch - 0.08, a[1] + cb),
@@ -1126,12 +1240,16 @@ def build_verity_bluffs(write: bool = True, check: bool = True):
                                 m.edge_strip("vb_bank", a, b, ne + 0.020, 0.0, 0.65)
                                 if ns == "sea":
                                     m.edge_strip("vb_surf", a, b, ne + 0.036, 0.0, 0.72)
-                        elif ns in ("grass", "aut_grass", "road", "cobble", "sandstone"):
-                            m.edge_strip("vb_root", a, b, ne + 0.022, 0.26 * dx, 0.26 * dz)
-                        elif ns in ("river", "sea", "brook"):
-                            m.edge_strip("vb_bank", a, b, ne + 0.020, 0.52 * dx, 0.52 * dz)
-                            if ns == "sea":
-                                m.edge_strip("vb_surf", a, b, ne + 0.036, 0.64 * dx, 0.64 * dz)
+                        else:
+                            # Soft scalloped turf lip on side cliffs (dx != 0) to eliminate razor-sharp brown edge drop-offs!
+                            if dx != 0 and st in ("grass", "mix_grass", "aut_grass"):
+                                m.edge_strip(tile_turf, a, b, e + 0.026, -0.24 * dx, 0.0)
+                            if ns in ("grass", "mix_grass", "aut_grass", "road", "cobble", "sandstone"):
+                                m.edge_strip("vb_root", a, b, ne + 0.022, 0.26 * dx, 0.26 * dz)
+                            elif ns in ("river", "sea", "brook"):
+                                m.edge_strip("vb_bank", a, b, ne + 0.020, 0.52 * dx, 0.52 * dz)
+                                if ns == "sea":
+                                    m.edge_strip("vb_surf", a, b, ne + 0.036, 0.64 * dx, 0.64 * dz)
 
                 if st in ("river", "brook") and e > 3.0:
                     for (d1x, d1z), (d2x, d2z), (cx, cz), (e1x, e1z), (e2x, e2z) in [
@@ -1152,6 +1270,11 @@ def build_verity_bluffs(write: bool = True, check: bool = True):
 
         # 2. Zone-Specific Hero Landmarks!
         if mid == 682:
+            # Extend MAP_682 off-map northern/NW ocean skirt to lz=-8.0 (seamlessly aligned at y=0.50 -> ZERO L-shaped neighbor seam!)
+            sc_w = 0.25
+            for za, zb in ((-8.0, -4.0), (-4.0, 0.0)):
+                for xa, xb in ((-14.0, -10.5), (-10.5, -7.0), (-7.0, -3.5), (-3.5, 1.0), (1.0, 2.0), (2.0, 3.0), (3.0, 4.14), (4.14, 5.5)):
+                    m.flat("vb_stream", xa, za, xb, zb, 0.50, (xa * sc_w, za * sc_w, xb * sc_w, zb * sc_w))
             stamp_spiral_tower_crown(m, 14.50, 25.65, 5.0)
             # Clean symmetric balustrade junctions (west post at 12.38 clears west causeway parapet cleanly, matching east 16.62!)
             stamp_coastal_rail(m, 7.2, 12.38, 20.80, 5.0)
@@ -1186,25 +1309,40 @@ def build_verity_bluffs(write: bool = True, check: bool = True):
             stamp_firewood(m, 11.2, 11.0, 5.0)
             stamp_wood_bridge(m, 20.6, 24.4, 14, 17, 5.02, 4.30)
             stamp_wood_fence(m, 0.5, 18.6, 22.65, 5.0)
-            stamp_wood_fence(m, 22.6, 31.5, 22.65, 5.0)
+            stamp_wood_fence(m, 22.6, 28.8, 22.65, 5.0)
+            stamp_wood_fence(m, 29.2, 31.8, 23.65, 5.0)
             for rx, rz in [(22.6, 9.8), (20.8, 19.6)]:
                 m.flat("vb_ripple", rx - 0.12, rz - 0.12, rx + 0.96, rz + 0.96, 4.33)
                 m.solid(rx + 0.42, rz + 0.42, 4.30, [(0.38, 0.0), (0.36, 0.22)], "vb_stone", "vb_rings")
 
         elif mid == 685:
-            # TWO TALL COHESIVE CREAM-PLASTER FORWARD-HUB HERO WINDMILLS seated on watertight y=6.0 terrace!
+            # TWO TALL COHESIVE CREAM-PLASTER FORWARD-HUB HERO WINDMILLS framing a real walkable 3-wide scenic overlook terrace!
             stamp_celestia_windmill(m, 7.4, 10.4, 6.00, tall_primary=True, sail_deg=34.0)
             stamp_celestia_windmill(m, 17.4, 10.5, 6.00, tall_primary=False, sail_deg=58.0)
+            # Scenic split-rail fences framing the walkable Windmill Overlook Terrace (zero cliff fall-offs!)
+            stamp_wood_fence(m, 9.6, 10.7, 11.75, 6.00)
+            stamp_wood_fence(m, 14.3, 15.4, 11.75, 6.00)
+            # Split north fence into two clean flanking wings >= 0.63 tiles clear of the centered bench (lx=12.5, lz=8.35)!
+            stamp_wood_fence(m, 9.5, 10.85, 8.00, 6.00)
+            stamp_wood_fence(m, 14.15, 15.5, 8.00, 6.00)
             stamp_wood_fence(m, 19.8, 21.8, 11.4, 6.00)
-            stamp_terrace_stairs(m, 11.0, 14.0, 11.75, 13.05, 6.00, 5.00)
-            stamp_coastal_rail(m, 0.5, 30.8, 23.65, 5.0)
+            stamp_terrace_stairs(m, 11.0, 14.0, 12.00, 13.00, 6.00, 5.00)
+            # Smooth BDHC slope plate matching the 3-wide stairs (lx=11..14, lz=12..13: h=6.0 -> 5.0)
+            for lx_s in (11, 12, 13):
+                th[12][lx_s] = None
+                perm[12][lx_s] = TILE_WALKABLE
+            extra_slopes.append(sloped_z_plate(11.0, 12.0, 14.0, 13.0, 6.0, 5.0))
+            stamp_coastal_rail(m, 0.2, 30.8, 23.65, 5.0)
             # Compact Full-Frame Gatehouse (x=22.4..26.8 -> entire east roof, corner quoins & 90+ px emerald border forest cleanly inside 1024x576!)
             stamp_floaroma_gatehouse(m, 22.4, 26.8, 15.6, 22.2, 5.0)
 
         # 3. Shared Chunk Props
-        for bx, bz, bs in boulders:
+        for b in boulders:
+            bx, bz, bs = b[0], b[1], b[2]
+            seed_x = b[3] if len(b) > 3 else int(bx)
+            seed_z = b[4] if len(b) > 4 else int(bz)
             if cx0 <= bx < cx0 + 32:
-                stamp_boulder(m, bx - cx0, bz, elev[bz][bx], bs, bx, bz, on_water=False)
+                stamp_boulder(m, bx - cx0, bz, elev[int(bz)][int(bx)], bs, seed_x, seed_z, on_water=False)
         for lx_g, lz_g, on_st, wb in lamps:
             if cx0 <= lx_g < cx0 + 32:
                 stamp_harbor_lamp(m, lx_g - cx0, lz_g, elev[int(round(lz_g))][int(round(lx_g))], on_stone=on_st, warm_base=wb)
@@ -1245,7 +1383,7 @@ def build_verity_bluffs(write: bool = True, check: bool = True):
 
         perm_bytes = pack_perms(perm)
         props_bytes = mapdata.write_props(chunk_props)
-        bdhc_bytes = build_bdhc_from_grid(th)
+        bdhc_bytes = build_bdhc_from_grid(th, extra_slopes)
         assert len(bdhc_bytes) <= 0x9000, f"MAP_{mid} BDHC overflow: {len(bdhc_bytes)} B"
         packed = mapdata.pack(perm_bytes, props_bytes, bmd_bytes, bdhc_bytes)
         out_files[OUT_MAPS / f"map_data_{mid:03d}.bin"] = packed
@@ -1253,8 +1391,16 @@ def build_verity_bluffs(write: bool = True, check: bool = True):
         print(f"  MAP_{mid}: bmd={len(bmd_bytes):6d} B, props={len(props_bytes):3d} B, bdhc={len(bdhc_bytes):4d} B")
 
     # =========================================================================
-    # VERIFY WALKABILITY + ALL 12 EVENTS.JSON POSITIONS
+    # VERIFY WALKABILITY + WINDMILL TERRACE + ORGANIC TALL GRASS + ALL 12 EVENTS
     # =========================================================================
+    # Verify zero isolated 0-neighbor singleton tall-grass squares!
+    for gz in range(H):
+        for gx in range(W):
+            if tgrass[gz][gx]:
+                nbrs = sum(1 for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1))
+                           if 0 <= gx + dx < W and 0 <= gz + dz < H and tgrass[gz + dz][gx + dx])
+                assert nbrs >= 1, f"Isolated singleton tall grass at ({gx},{gz})"
+
     walk = [[(chunk_perms[x // 32][z][x % 32] & 0x8000) == 0 for x in range(W)] for z in range(H)]
     start, goal = (14, 22), (120, 18)
     assert walk[start[1]][start[0]], "Start (46,662) not walkable!"
@@ -1269,30 +1415,37 @@ def build_verity_bluffs(write: bool = True, check: bool = True):
                 seen.add((nx, nz))
                 q.append((nx, nz))
     assert goal in seen, "No continuous walkable path from Spiral Tower Summit to Floaroma Gatehouse!"
-    print(f"  BFS walkability OK: {len(seen)} reachable tiles from (46,662) -> (152,658)")
+    assert (108, 10) in seen, "Zone 4 Windmill Overlook Terrace (140,650) not reachable up the 3-wide stairs!"
+    assert not tgrass[19][71], "Great Ball (103,659) must sit on open non-tall-grass clearing!"
+    assert not tgrass[19][36], "Super Potion (68,659) must sit on open non-tall-grass clearing!"
+    print(f"  BFS walkability OK: {len(seen)} reachable tiles (Spiral Tower -> Windmill Terrace -> Floaroma Gatehouse)")
 
     events = json.loads(EVENTS_PATH.read_text())
     placement = {
-        "LOCALID_VB_HIKER":             (42, 656),
-        "LOCALID_VB_WINGULL":           (40, 656),
-        "LOCALID_VB_SIGN_CANALAVE":     (50, 655),
-        "LOCALID_VB_PICNICKER":         (70, 656),
-        "LOCALID_VB_ITEM_SUPER_POTION": (68, 659),
-        "LOCALID_VB_BUIZEL":            (89, 656),
-        "LOCALID_VB_HEALER":            (110, 653),
-        "LOCALID_VB_ITEM_GREAT_BALL":   (103, 659),
-        "LOCALID_VB_PACHIRISU":         (135, 654),
-        "LOCALID_VB_LASS":              (141, 655),
-        "LOCALID_VB_COMBEE":            (144, 654),
-        "LOCALID_VB_SIGN_FLOAROMA":     (143, 657),  # Cleanly separated 3+ tiles from lamps & Combee!
+        "LOCALID_VB_HIKER":             (42, 656, "DIR_SOUTH", "MOVEMENT_TYPE_LOOK_SOUTH"),
+        "LOCALID_VB_WINGULL":           (40, 656, None, None),
+        "LOCALID_VB_SIGN_CANALAVE":     (50, 655, None, None),
+        "LOCALID_VB_PICNICKER":         (70, 656, "DIR_EAST",  "MOVEMENT_TYPE_LOOK_EAST"),
+        "LOCALID_VB_ITEM_SUPER_POTION": (68, 659, None, None),
+        "LOCALID_VB_BUIZEL":            (89, 656, None, None),
+        "LOCALID_VB_HEALER":            (110, 653, "DIR_SOUTH", "MOVEMENT_TYPE_LOOK_SOUTH"),
+        "LOCALID_VB_ITEM_GREAT_BALL":   (103, 659, None, None),
+        "LOCALID_VB_PACHIRISU":         (135, 654, None, None),
+        "LOCALID_VB_LASS":              (141, 655, "DIR_EAST",  "MOVEMENT_TYPE_LOOK_EAST"),
+        "LOCALID_VB_COMBEE":            (144, 654, None, None),
+        "LOCALID_VB_SIGN_FLOAROMA":     (143, 657, None, None),  # Cleanly separated 3+ tiles from lamps & Combee!
     }
     for obj in events["object_events"]:
         oid = obj["id"]
         if oid in placement:
-            wx, wz = placement[oid]
+            wx, wz, facing, mtype = placement[oid]
             gx, gz = wx - 32, wz - 640
             assert (gx, gz) in seen, f"{oid} at ({wx},{wz}) -> ({gx},{gz}) not reachable!"
             obj["x"], obj["z"], obj["y"] = wx, wz, 0
+            if facing is not None:
+                obj["initial_dir"] = facing
+            if mtype is not None:
+                obj["movement_type"] = mtype
     out_files[EVENTS_PATH] = (json.dumps(events, indent=4) + "\n").encode()
     out_files[OUT_TEXSET] = texset_blob
     out_files[ANIMATIONS] = field_animations(packed_anims)

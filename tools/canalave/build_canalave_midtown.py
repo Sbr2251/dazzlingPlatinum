@@ -372,8 +372,8 @@ def build_canal_life(mb: MeshBuilder) -> None:
     # Short north-cap returns
     add_quay_railing(mb, 42.65, 710.15, 43.82, 710.15, y0=0.0, height=0.76)
     add_quay_railing(mb, 50.18, 710.15, 50.95, 710.15, y0=0.0, height=0.76)
-    # Unrailed blocked south-east corner tile (51, 728) just south of Garius Drawbridge
-    add_quay_railing(mb, 50.62, 728.35, 51.82, 728.35, y0=0.0, height=0.74)
+    # Note: (51, 728) sits directly beneath the SE drawbridge diagonal steel brace;
+    # leave clear so ironwork never tangles with the bridge anchor.
 
     # C. Stone + Steel Mooring Bollards on blocked canal curb tiles (clear of stock railings/lamps)
     bollard_spots = [
@@ -385,7 +385,6 @@ def build_canal_life(mb: MeshBuilder) -> None:
         (50.55, 713.35),  # NE quay mid
         (50.55, 720.20),  # East quay north of bridge
         (43.45, 728.25),  # SW quay south of bridge (strictly inside blocked (43,728))
-        (50.55, 728.25),  # SE quay south of bridge (strictly inside blocked (50,728))
         (50.08, 730.60),  # East quay cleat for Skiff 2 stern/bow line (water-edge lip of blocked (50,730))
         (43.45, 734.78),  # SW quay south end
         (50.55, 734.78),  # SE quay south end
@@ -554,12 +553,13 @@ def build_library_courtyard(mb: MeshBuilder) -> None:
     """Deliverable 3: Canalave Library Scholar's Courtyard (around (37, 718) & West Terrace).
     Preserves full walkable clearance for Library warp (37,718), Skybridge west ramp (x=36..38,z=704),
     Fountain prop_model_244 (x=33.1..34.9, z=720.0..721.55), and all courtyard NPCs."""
-    # A. Wrought-Iron & Ivy Scholar's Reading Pergola spanning across the Library Courtyard entrance!
-    # 4 carved sandstone plinths & wrought-iron lattice columns strictly on ALREADY-BLOCKED tiles:
-    #   West: (34, 721) at (34.72, 721.78) [clear of fountain z<=721.55!] and (34, 722) at (34.72, 722.80)
-    #   East: (42, 721) at (42.38, 721.78) and (42, 722) at (42.38, 722.80)
-    px_w, px_e = 34.72, 42.38
-    pz_n, pz_s = 721.78, 722.80
+    # A. Wrought-Iron & Ivy Scholar's Reading Pergola cleanly framing ONLY the Library doorway walkway!
+    # 4 carved sandstone plinths & wrought-iron lattice columns strictly on blocked tiles (36, 721) & (40, 721):
+    #   West: px_w=36.25 (1.27 tiles EAST of fountain rim 34.98 & west planters 35.00; clear of signboard at x=35!)
+    #   East: px_e=40.55 (1.39 tiles WEST of drawbridge NW truss 41.94 & east planters 42.00; clear of bollard!)
+    #   North/South: pz_n=721.26, pz_s=721.78 (canopy z=[721.06,721.98] strictly north of drawbridge 722.25!)
+    px_w, px_e = 36.25, 40.55
+    pz_n, pz_s = 721.26, 721.78
     y_eave = 3.55
     y_top = 4.18
 
@@ -594,36 +594,36 @@ def build_library_courtyard(mb: MeshBuilder) -> None:
                 [(0.0, 1.0), (4.0, 1.0), (4.0, 0.0), (0.0, 0.0)])
 
     # 8 transverse wrought-iron pergola rafters spanning N-S across the canopy
-    n_rafters = 8
+    n_rafters = 7
     for i in range(n_rafters):
         rx = px_w + (px_e - px_w) * (i / (n_rafters - 1))
-        mb.box("cn_steel", rx - 0.055, y_top - 0.08, pz_n - 0.26,
-               rx + 0.055, y_top + 0.06, pz_s + 0.26, uv_scale=1.0)
+        mb.box("cn_steel", rx - 0.055, y_top - 0.08, pz_n - 0.22,
+               rx + 0.055, y_top + 0.06, pz_s + 0.22, uv_scale=1.0)
 
     # Lush draped emerald ivy overhead canopy (cn_ivy, double-sided cutout, strictly y >= 3.35!)
     # Top gabled ivy canopy mats resting over the rafters (y = 4.06 .. 4.30)
     z_mid = 0.5 * (pz_n + pz_s)
     mb.quad("cn_ivy",
-            (px_w - 0.18, y_top + 0.05, pz_n - 0.22),
+            (px_w - 0.18, y_top + 0.05, pz_n - 0.20),
             (px_w - 0.18, y_top + 0.22, z_mid),
             (px_e + 0.18, y_top + 0.22, z_mid),
-            (px_e + 0.18, y_top + 0.05, pz_n - 0.22),
-            [(0.0, 0.0), (0.0, 1.0), (4.0, 1.0), (4.0, 0.0)])
+            (px_e + 0.18, y_top + 0.05, pz_n - 0.20),
+            [(0.0, 0.0), (0.0, 1.0), (3.0, 1.0), (3.0, 0.0)])
     mb.quad("cn_ivy",
             (px_w - 0.18, y_top + 0.22, z_mid),
-            (px_w - 0.18, y_top + 0.05, pz_s + 0.22),
-            (px_e + 0.18, y_top + 0.05, pz_s + 0.22),
+            (px_w - 0.18, y_top + 0.05, pz_s + 0.20),
+            (px_e + 0.18, y_top + 0.05, pz_s + 0.20),
             (px_e + 0.18, y_top + 0.22, z_mid),
-            [(0.0, 0.0), (0.0, 1.0), (4.0, 1.0), (4.0, 0.0)])
+            [(0.0, 0.0), (0.0, 1.0), (3.0, 1.0), (3.0, 0.0)])
     # Draped hanging ivy valences along north & south eaves (bottom edge y = 3.38 >= 3.30!)
     mb.quad("cn_ivy",
-            (px_w - 0.12, 3.38, pz_s + 0.20), (px_e + 0.12, 3.38, pz_s + 0.20),
-            (px_e + 0.12, y_top + 0.08, pz_s + 0.20), (px_w - 0.12, y_top + 0.08, pz_s + 0.20),
-            [(0.0, 1.0), (4.0, 1.0), (4.0, 0.0), (0.0, 0.0)])
+            (px_w - 0.12, 3.38, pz_s + 0.18), (px_e + 0.12, 3.38, pz_s + 0.18),
+            (px_e + 0.12, y_top + 0.08, pz_s + 0.18), (px_w - 0.12, y_top + 0.08, pz_s + 0.18),
+            [(0.0, 1.0), (3.0, 1.0), (3.0, 0.0), (0.0, 0.0)])
     mb.quad("cn_ivy",
-            (px_e + 0.12, 3.38, pz_n - 0.20), (px_w - 0.12, 3.38, pz_n - 0.20),
-            (px_w - 0.12, y_top + 0.08, pz_n - 0.20), (px_e + 0.12, y_top + 0.08, pz_n - 0.20),
-            [(0.0, 1.0), (4.0, 1.0), (4.0, 0.0), (0.0, 0.0)])
+            (px_e + 0.12, 3.38, pz_n - 0.18), (px_w - 0.12, 3.38, pz_n - 0.18),
+            (px_w - 0.12, y_top + 0.08, pz_n - 0.18), (px_e + 0.12, y_top + 0.08, pz_n - 0.18),
+            [(0.0, 1.0), (3.0, 1.0), (3.0, 0.0), (0.0, 0.0)])
 
     # B. Carved Sandstone Scholar Plinths / Celestial Globes on blocked terrace & courtyard edges
     # Moved off Gateway 1 (x=32, z=708..711) to flank the grand entrance on blocked (33,707) & (33,712)!
@@ -635,8 +635,9 @@ def build_library_courtyard(mb: MeshBuilder) -> None:
     # C. Warm Amber Reading Streetlamps (cn_lamp) framing Gateway 1 & the Library Courtyard
     add_harbor_lamp(mb, 32.50, 0.01, 707.55, height=2.55)  # Gateway 1 North flank (blocked (32,707))
     add_harbor_lamp(mb, 32.50, 0.01, 712.45, height=2.55)  # Gateway 1 South flank (blocked (32,712))
-    add_harbor_lamp(mb, 42.50, 0.00, 719.25, height=2.45)  # Library Courtyard East (blocked (42,719))
-    add_harbor_lamp(mb, 33.42, 0.00, 722.62, height=2.45)  # Scholar's Pergola West (blocked (33,722))
+    # West courtyard lamp placed cleanly at open NW corner of fountain on blocked (33,720) — zero planter or fountain overlap!
+    # (East courtyard edge already has stock quay lamp at (43.5, 719.5), so no lamp inside the (42,719) shrub planter!)
+    add_harbor_lamp(mb, 33.28, 0.00, 720.28, height=2.45)
 
 
 # ---------------------------------------------------------------------------

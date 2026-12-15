@@ -24,6 +24,7 @@ VerityBluffs_Healer:
     LockAll
     FacePlayer
     Message VerityBluffs_Text_HealerWelcome
+    CloseMessage
     FadeScreenOut
     WaitFadeScreen
     PlayFanfare SEQ_ASA_sseq

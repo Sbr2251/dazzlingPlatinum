@@ -100,13 +100,14 @@ void FxWeather_OnMapChange(int mapHeaderID, u16 weather)
     SIM_Weather_Set(kind, intensity);
     // Dry / snow routes get no water pass: under night-indigo lighting their
     // snow and grass satisfy the generic blue-dominant water mask and would
-    // reflect. Route 218 (Everspring) has tall north waterfalls behind a solid
-    // stone Sanctuary Island, so the generic vertical screen-flip reflection
-    // mirrors the waterfalls onto the southern lagoon in front of the island;
-    // disabling the flip keeps Platinum's animated sea + ev_* ripples crisp
-    // while kind 6 preserves the drifting bioluminescent fairy spores.
+    // reflect. Route 218 (Everspring), Canalave City, and Verity Bluffs already
+    // have bespoke animated fldtanime.narc ocean/river/waterfall surfaces; under
+    // the generic screen-space blue-hue water pass, Canalave's blue roofs,
+    // doors, stone plazas, and Spiral Tower base ripple like water, and Verity
+    // Bluffs' sandstone road and stone bridge turn into liquid ocean at night.
     BOOL dryRoute = mapHeaderID == MAP_HEADER_ROUTE_206 || mapHeaderID == MAP_HEADER_ROUTE_207
         || mapHeaderID == MAP_HEADER_ROUTE_216 || mapHeaderID == MAP_HEADER_ROUTE_217
-        || mapHeaderID == MAP_HEADER_ROUTE_218;
+        || mapHeaderID == MAP_HEADER_ROUTE_218 || mapHeaderID == MAP_HEADER_CANALAVE_CITY
+        || mapHeaderID == MAP_HEADER_VERITY_BLUFFS;
     SIM_Water_Set((FxWeather_WaterReflectionsEnabled() && !dryRoute) ? 1 : 0);
 }

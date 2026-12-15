@@ -148,10 +148,11 @@
     {
       "id": "CanalaveCity_Text_YourClothesLookDamp",
       "en_US": [
-        "What’s up?\n",
-        "Your clothes look damp.\r",
-        "Maybe you took the boat to Iron Island\n",
-        "to get a Hidden Machine, right?"
+        "What's up?\n",
+        "Smell that salty harbor breeze?\r",
+        "Trainers from all over Sinnoh cross\n",
+        "the bridges to challenge Cheren,\f",
+        "our visiting Leader from Unova!"
       ]
     },
     {
@@ -180,10 +181,10 @@
     {
       "id": "CanalaveCity_Text_ImpatientBoyAtLibrary",
       "en_US": [
-        "There’s a really impatient-looking boy\n",
-        "hanging out in front of the library.\r",
-        "He’s so jittery, just seeing him makes\n",
-        "me feel twitchy."
+        "A really impatient-looking boy just\n",
+        "bolted into Canalave Library!\r",
+        "I think Professor Rowan and Cheren\n",
+        "are waiting up on the third floor."
       ]
     },
     {
@@ -229,10 +230,11 @@
     {
       "id": "CanalaveCity_Text_WorkOutAtIronIsland",
       "en_US": [
-        "The Gym Leader and Trainers of this Gym\n",
-        "often go out to Iron Island.\r",
-        "They not only train their Pokémon,\n",
-        "but they work out as well."
+        "Canalave's Gym Leader is Cheren,\n",
+        "visiting all the way from Unova!\r",
+        "With Byron in the Elite Four, Cheren\n",
+        "drills every Trainer here in sharp,\f",
+        "disciplined Normal-type battles."
       ]
     },
     {

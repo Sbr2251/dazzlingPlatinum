@@ -962,8 +962,7 @@ def build_chunk_048() -> bytes:
     add_wooden_railing(mb, 49.15, 708.85, 51.35, 708.85, 0.0)
     add_wooden_railing(mb, 56.65, 708.85, 60.85, 708.85, 0.0)
     add_wooden_railing(mb, 60.85, 705.25, 60.85, 708.85, 0.0)
-    # Harbor benches (left facing east, right facing north)
-    add_harbor_bench(mb, 49.85, 0.0, 706.5, "east")
+    # Harbor bench (right facing north; west colliding bench removed so north-rail Castelia benches stand cleanly!)
     add_harbor_bench(mb, 59.35, 0.0, 707.6, "north")
     # Iconic Vintage Cast-Iron Harbor Streetlamp on the left side of the Overlook!
     add_harbor_lamp(mb, 49.75, 0.0, 704.65, height=2.75)
@@ -1123,11 +1122,11 @@ def build_chunk_048() -> bytes:
     for wz in (713, 714):
         for wx in range(35, 40):
             perms[wz - 704][wx - 32] = 0x8000
-    # Block bench tiles on Overlook so player doesn't clip through benches
-    perms[706 - 704][50 - 32] = 0x8000
-    perms[707 - 704][50 - 32] = 0x8000
+    # Block right bench tiles on Overlook + Library pergola plinth tiles (36, 721) & (40, 721)
     perms[707 - 704][59 - 32] = 0x8000
     perms[707 - 704][60 - 32] = 0x8000
+    perms[721 - 704][36 - 32] = 0x8000
+    perms[721 - 704][40 - 32] = 0x8000
     perm_bytes = mapdata.write_permissions(perms)
 
     # 5. Update BDHC cleanly: rebuild chunk (1,22) BDHC on a non-overlapping 32x32 grid

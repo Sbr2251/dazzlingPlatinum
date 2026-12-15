@@ -420,6 +420,16 @@
             "length": 4,
             "var": "VAR_CANALAVE_CITY_STATE",
             "value": 0
+        },
+        {
+            "script": "CanalaveCity_CoordEvent_Rival",
+            "x": 48,
+            "z": 691,
+            "y": 3,
+            "width": 1,
+            "length": 3,
+            "var": "VAR_CANALAVE_CITY_STATE",
+            "value": 0
         }
     ]
 }

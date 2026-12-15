@@ -8,21 +8,22 @@
         "wayside cabin!\r",
         "You look like you have come a long way\n",
         "from Canalave Harbor.\r",
-        "Let me heal your Pokemon right up!\r"
+        "Let me heal your Pokémon right up!\r"
       ]
     },
     {
       "id": "VerityBluffs_Text_HealerRestored",
       "en_US": [
-        "Your Pokemon are full of energy!\n",
+        "Your Pokémon are full of energy!\n",
         "Enjoy the blossoms on your way east!"
       ]
     },
     {
       "id": "VerityBluffs_Text_HikerOverlook",
       "en_US": [
-        "From this cliff bench you can see\n",
-        "all the way down to Canalave's pier!\r",
+        "From this cliff overlook you can look\n",
+        "south down over Canalave's harbor and\f",
+        "the Spiral Tower below!\r",
         "The sea breeze up here makes the climb\n",
         "worth every step."
       ]
@@ -30,17 +31,20 @@
     {
       "id": "VerityBluffs_Text_PicnickerBridge",
       "en_US": [
-        "Listen to that waterfall roar!\r",
-        "Crossing this timber suspension bridge\n",
-        "is the best part of the coastal trail."
+        "Listen to those twin waterfalls roar!\r",
+        "Crossing this arched limestone bridge\n",
+        "overlooking the cascades is the best\f",
+        "part of the coastal trail."
       ]
     },
     {
       "id": "VerityBluffs_Text_LassFloaroma",
       "en_US": [
-        "Floaroma Town is just up ahead!\r",
-        "You can already smell the sweet\n",
-        "wildflowers drifting over the stairs."
+        "Floaroma Town is just past the gate\n",
+        "ahead!\r",
+        "From here you can already catch the\n",
+        "scent of its wildflower meadows and\f",
+        "the breeze turning its windmills."
       ]
     },
     {

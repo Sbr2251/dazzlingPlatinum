@@ -42,7 +42,7 @@ CanalaveCity_OnTransition:
     Call CanalaveCity_CheckDoDarkraiEvent
     CallIfEq VAR_MAP_LOCAL_0x00, FALSE, CanalaveCity_SetHarborInnDoorClosed
     CallIfEq VAR_MAP_LOCAL_0x00, TRUE, CanalaveCity_ShowNewmoonIslandForestDarkrai
-    CallIfEq VAR_CANALAVE_CITY_STATE, 1, CanalaveCity_SetRivalPositionOutsideGym
+    CallIfEq VAR_CANALAVE_CITY_STATE, 1, CanalaveCity_EnsureRivalBridgeHidden
     CallIfEq VAR_CANALAVE_CITY_STATE, 2, CanalaveCity_SetRivalPositionOutsideGym
     CallIfEq VAR_CANALAVE_CITY_STATE, 4, CanalaveCity_SetUpArc2CyrusOutsideLibrary
     CallIfEq VAR_CANALAVE_CITY_STATE, 5, CanalaveCity_HideProfRowanAndCounterpart
@@ -82,7 +82,12 @@ CanalaveCity_SetUpArc2CyrusOutsideLibrary:
     SetObjectEventMovementType LOCALID_COUNTERPART, MOVEMENT_TYPE_LOOK_WEST
     Return
 
+CanalaveCity_EnsureRivalBridgeHidden:
+    SetFlag FLAG_HIDE_CANALAVE_CITY_RIVAL_BRIDGE
+    Return
+
 CanalaveCity_SetRivalPositionOutsideGym:
+    ClearFlag FLAG_HIDE_CANALAVE_CITY_RIVAL_BRIDGE
     SetObjectEventPos LOCALID_RIVAL_BRIDGE, 39, 733
     SetObjectEventDir LOCALID_RIVAL_BRIDGE, DIR_NORTH
     SetObjectEventMovementType LOCALID_RIVAL_BRIDGE, MOVEMENT_TYPE_LOOK_NORTH
@@ -132,42 +137,136 @@ CanalaveCity_SetHarborInnDoorClosed:
 CanalaveCity_CoordEvent_Rival:
     LockAll
     GetPlayerMapPos VAR_0x8004, VAR_0x8005
-    GoToIfEq VAR_0x8005, 723, CanalaveCity_SetRivalBridgePositionZ707
-    GoToIfEq VAR_0x8005, 724, CanalaveCity_SetRivalBridgePositionZ708
-    GoToIfEq VAR_0x8005, 725, CanalaveCity_SetRivalBridgePositionZ709
-    GoToIfEq VAR_0x8005, 726, CanalaveCity_SetRivalBridgePositionZ710
-    GoToIfEq VAR_0x8005, 727, CanalaveCity_SetRivalBridgePositionZ711
-    End
-
-CanalaveCity_SetRivalBridgePositionZ707:
-    SetObjectEventPos LOCALID_RIVAL_BRIDGE, 38, 723
-    GoTo CanalaveCity_RivalBridgeEnter
-
-CanalaveCity_SetRivalBridgePositionZ708:
-    SetObjectEventPos LOCALID_RIVAL_BRIDGE, 38, 724
-    GoTo CanalaveCity_RivalBridgeEnter
-
-CanalaveCity_SetRivalBridgePositionZ709:
-    SetObjectEventPos LOCALID_RIVAL_BRIDGE, 38, 725
-    GoTo CanalaveCity_RivalBridgeEnter
-
-CanalaveCity_SetRivalBridgePositionZ710:
-    SetObjectEventPos LOCALID_RIVAL_BRIDGE, 38, 726
-    GoTo CanalaveCity_RivalBridgeEnter
-
-CanalaveCity_SetRivalBridgePositionZ711:
-    SetObjectEventPos LOCALID_RIVAL_BRIDGE, 38, 727
-    GoTo CanalaveCity_RivalBridgeEnter
-
-CanalaveCity_RivalBridgeEnter:
-    SetObjectEventMovementType LOCALID_RIVAL_BRIDGE, MOVEMENT_TYPE_LOOK_EAST
+    GetPlayerDir VAR_0x8006
+    GoToIfLe VAR_0x8005, 693, CanalaveCity_RivalNorthBridge
+    GoToIfEq VAR_0x8006, DIR_EAST, CanalaveCity_RivalSouthBridgeEast
+    ApplyMovement LOCALID_PLAYER, CanalaveCity_Movement_PlayerFaceWest
+    WaitMovement
+    SetObjectEventPos LOCALID_RIVAL_BRIDGE, 34, 736
+    SetObjectEventDir LOCALID_RIVAL_BRIDGE, DIR_NORTH
+    SetObjectEventMovementType LOCALID_RIVAL_BRIDGE, MOVEMENT_TYPE_LOOK_NORTH
     ClearFlag FLAG_HIDE_CANALAVE_CITY_RIVAL_BRIDGE
     AddObject LOCALID_RIVAL_BRIDGE
-    ApplyMovement LOCALID_RIVAL_BRIDGE, CanalaveCity_Movement_RivalNoticePlayer
+    GoToIfEq VAR_0x8005, 723, CanalaveCity_RivalSouthWestZ723
+    GoToIfEq VAR_0x8005, 724, CanalaveCity_RivalSouthWestZ724
+    GoToIfEq VAR_0x8005, 725, CanalaveCity_RivalSouthWestZ725
+    GoTo CanalaveCity_RivalSouthWestZ726
+
+CanalaveCity_RivalSouthWestZ723:
+    ApplyMovement LOCALID_RIVAL_BRIDGE, CanalaveCity_Movement_RivalSouthWestNoticeZ723
+    GoTo CanalaveCity_RivalApproachEast5
+
+CanalaveCity_RivalSouthWestZ724:
+    ApplyMovement LOCALID_RIVAL_BRIDGE, CanalaveCity_Movement_RivalSouthWestNoticeZ724
+    GoTo CanalaveCity_RivalApproachEast5
+
+CanalaveCity_RivalSouthWestZ725:
+    ApplyMovement LOCALID_RIVAL_BRIDGE, CanalaveCity_Movement_RivalSouthWestNoticeZ725
+    GoTo CanalaveCity_RivalApproachEast5
+
+CanalaveCity_RivalSouthWestZ726:
+    ApplyMovement LOCALID_RIVAL_BRIDGE, CanalaveCity_Movement_RivalSouthWestNoticeZ726
+    GoTo CanalaveCity_RivalApproachEast5
+
+CanalaveCity_RivalSouthBridgeEast:
+    ApplyMovement LOCALID_PLAYER, CanalaveCity_Movement_PlayerFaceEast
+    WaitMovement
+    SetObjectEventPos LOCALID_RIVAL_BRIDGE, 61, 714
+    SetObjectEventDir LOCALID_RIVAL_BRIDGE, DIR_SOUTH
+    SetObjectEventMovementType LOCALID_RIVAL_BRIDGE, MOVEMENT_TYPE_LOOK_SOUTH
+    ClearFlag FLAG_HIDE_CANALAVE_CITY_RIVAL_BRIDGE
+    AddObject LOCALID_RIVAL_BRIDGE
+    GoToIfEq VAR_0x8005, 723, CanalaveCity_RivalSouthEastZ723
+    GoToIfEq VAR_0x8005, 724, CanalaveCity_RivalSouthEastZ724
+    GoToIfEq VAR_0x8005, 725, CanalaveCity_RivalSouthEastZ725
+    GoTo CanalaveCity_RivalSouthEastZ726
+
+CanalaveCity_RivalSouthEastZ723:
+    ApplyMovement LOCALID_RIVAL_BRIDGE, CanalaveCity_Movement_RivalSouthEastNoticeZ723
+    GoTo CanalaveCity_RivalApproachWest4
+
+CanalaveCity_RivalSouthEastZ724:
+    ApplyMovement LOCALID_RIVAL_BRIDGE, CanalaveCity_Movement_RivalSouthEastNoticeZ724
+    GoTo CanalaveCity_RivalApproachWest4
+
+CanalaveCity_RivalSouthEastZ725:
+    ApplyMovement LOCALID_RIVAL_BRIDGE, CanalaveCity_Movement_RivalSouthEastNoticeZ725
+    GoTo CanalaveCity_RivalApproachWest4
+
+CanalaveCity_RivalSouthEastZ726:
+    ApplyMovement LOCALID_RIVAL_BRIDGE, CanalaveCity_Movement_RivalSouthEastNoticeZ726
+    GoTo CanalaveCity_RivalApproachWest4
+
+CanalaveCity_RivalNorthBridge:
+    GoToIfEq VAR_0x8006, DIR_EAST, CanalaveCity_RivalNorthBridgeEast
+    ApplyMovement LOCALID_PLAYER, CanalaveCity_Movement_PlayerFaceWest
+    WaitMovement
+    SetObjectEventPos LOCALID_RIVAL_BRIDGE, 36, 702
+    SetObjectEventDir LOCALID_RIVAL_BRIDGE, DIR_NORTH
+    SetObjectEventMovementType LOCALID_RIVAL_BRIDGE, MOVEMENT_TYPE_LOOK_NORTH
+    ClearFlag FLAG_HIDE_CANALAVE_CITY_RIVAL_BRIDGE
+    AddObject LOCALID_RIVAL_BRIDGE
+    GoToIfEq VAR_0x8005, 691, CanalaveCity_RivalNorthWestZ691
+    GoToIfEq VAR_0x8005, 692, CanalaveCity_RivalNorthWestZ692
+    GoTo CanalaveCity_RivalNorthWestZ693
+
+CanalaveCity_RivalNorthWestZ691:
+    ApplyMovement LOCALID_RIVAL_BRIDGE, CanalaveCity_Movement_RivalNorthWestNoticeZ691
+    GoTo CanalaveCity_RivalApproachEast5
+
+CanalaveCity_RivalNorthWestZ692:
+    ApplyMovement LOCALID_RIVAL_BRIDGE, CanalaveCity_Movement_RivalNorthWestNoticeZ692
+    GoTo CanalaveCity_RivalApproachEast5
+
+CanalaveCity_RivalNorthWestZ693:
+    ApplyMovement LOCALID_RIVAL_BRIDGE, CanalaveCity_Movement_RivalNorthWestNoticeZ693
+    GoTo CanalaveCity_RivalApproachEast5
+
+CanalaveCity_RivalNorthBridgeEast:
+    ApplyMovement LOCALID_PLAYER, CanalaveCity_Movement_PlayerFaceEast
+    WaitMovement
+    SetObjectEventPos LOCALID_RIVAL_BRIDGE, 60, 702
+    SetObjectEventDir LOCALID_RIVAL_BRIDGE, DIR_NORTH
+    SetObjectEventMovementType LOCALID_RIVAL_BRIDGE, MOVEMENT_TYPE_LOOK_NORTH
+    ClearFlag FLAG_HIDE_CANALAVE_CITY_RIVAL_BRIDGE
+    AddObject LOCALID_RIVAL_BRIDGE
+    GoToIfEq VAR_0x8005, 691, CanalaveCity_RivalNorthEastZ691
+    GoToIfEq VAR_0x8005, 692, CanalaveCity_RivalNorthEastZ692
+    GoTo CanalaveCity_RivalNorthEastZ693
+
+CanalaveCity_RivalNorthEastZ691:
+    ApplyMovement LOCALID_RIVAL_BRIDGE, CanalaveCity_Movement_RivalNorthEastNoticeZ691
+    GoTo CanalaveCity_RivalApproachWest5
+
+CanalaveCity_RivalNorthEastZ692:
+    ApplyMovement LOCALID_RIVAL_BRIDGE, CanalaveCity_Movement_RivalNorthEastNoticeZ692
+    GoTo CanalaveCity_RivalApproachWest5
+
+CanalaveCity_RivalNorthEastZ693:
+    ApplyMovement LOCALID_RIVAL_BRIDGE, CanalaveCity_Movement_RivalNorthEastNoticeZ693
+    GoTo CanalaveCity_RivalApproachWest5
+
+CanalaveCity_RivalApproachEast5:
     WaitMovement
     CallCommonScript CommonScript_SetRivalBGM
-    ApplyMovement LOCALID_RIVAL_BRIDGE, CanalaveCity_Movement_RivalWalkToPlayer
+    ApplyMovement LOCALID_RIVAL_BRIDGE, CanalaveCity_Movement_RivalWalkEast5
     WaitMovement
+    GoTo CanalaveCity_RivalBridgeEnter
+
+CanalaveCity_RivalApproachWest4:
+    WaitMovement
+    CallCommonScript CommonScript_SetRivalBGM
+    ApplyMovement LOCALID_RIVAL_BRIDGE, CanalaveCity_Movement_RivalWalkWest4
+    WaitMovement
+    GoTo CanalaveCity_RivalBridgeEnter
+
+CanalaveCity_RivalApproachWest5:
+    WaitMovement
+    CallCommonScript CommonScript_SetRivalBGM
+    ApplyMovement LOCALID_RIVAL_BRIDGE, CanalaveCity_Movement_RivalWalkWest5
+    WaitMovement
+
+CanalaveCity_RivalBridgeEnter:
     BufferRivalName 0
     BufferPlayerName 1
     Message CanalaveCity_Text_CheckIfYoureReady
@@ -209,7 +308,26 @@ CanalaveCity_RivalBridgeWrapUp:
     Message CanalaveCity_Text_Arc1GoChallengeCheren
     WaitButton
     CloseMessage
+    GetPlayerMapPos VAR_0x8004, VAR_0x8005
+    GetPlayerDir VAR_0x8006
+    GoToIfLe VAR_0x8005, 693, CanalaveCity_RivalNorthBridgeLeave
+    GoToIfEq VAR_0x8006, DIR_EAST, CanalaveCity_RivalSouthBridgeLeaveEast
     ApplyMovement LOCALID_RIVAL_BRIDGE, CanalaveCity_Movement_RivalBridgeLeave
+    GoTo CanalaveCity_RivalBridgeFinish
+
+CanalaveCity_RivalSouthBridgeLeaveEast:
+    ApplyMovement LOCALID_RIVAL_BRIDGE, CanalaveCity_Movement_RivalSouthBridgeLeaveEast
+    GoTo CanalaveCity_RivalBridgeFinish
+
+CanalaveCity_RivalNorthBridgeLeave:
+    GoToIfEq VAR_0x8006, DIR_EAST, CanalaveCity_RivalNorthBridgeLeaveEast
+    ApplyMovement LOCALID_RIVAL_BRIDGE, CanalaveCity_Movement_RivalNorthBridgeLeaveWest
+    GoTo CanalaveCity_RivalBridgeFinish
+
+CanalaveCity_RivalNorthBridgeLeaveEast:
+    ApplyMovement LOCALID_RIVAL_BRIDGE, CanalaveCity_Movement_RivalNorthBridgeLeaveEast
+
+CanalaveCity_RivalBridgeFinish:
     WaitMovement
     RemoveObject LOCALID_RIVAL_BRIDGE
     SetVar VAR_CANALAVE_CITY_STATE, 1
@@ -223,21 +341,178 @@ CanalaveCity_BlackOut:
     End
 
     .balign 4, 0
-CanalaveCity_Movement_RivalNoticePlayer:
-    WalkFastEast 4
+CanalaveCity_Movement_PlayerFaceWest:
+    FaceWest
+    EndMovement
+
+    .balign 4, 0
+CanalaveCity_Movement_PlayerFaceEast:
+    FaceEast
+    EndMovement
+
+    .balign 4, 0
+CanalaveCity_Movement_RivalSouthWestNoticeZ723:
+    WalkFastNorth 13
+    WalkFastEast 7
     Delay8
     EmoteExclamationMark
     Delay8
     EndMovement
 
     .balign 4, 0
-CanalaveCity_Movement_RivalWalkToPlayer:
-    WalkFastEast 4
+CanalaveCity_Movement_RivalSouthWestNoticeZ724:
+    WalkFastNorth 12
+    WalkFastEast 7
+    Delay8
+    EmoteExclamationMark
+    Delay8
+    EndMovement
+
+    .balign 4, 0
+CanalaveCity_Movement_RivalSouthWestNoticeZ725:
+    WalkFastNorth 11
+    WalkFastEast 7
+    Delay8
+    EmoteExclamationMark
+    Delay8
+    EndMovement
+
+    .balign 4, 0
+CanalaveCity_Movement_RivalSouthWestNoticeZ726:
+    WalkFastNorth 10
+    WalkFastEast 7
+    Delay8
+    EmoteExclamationMark
+    Delay8
+    EndMovement
+
+    .balign 4, 0
+CanalaveCity_Movement_RivalSouthEastNoticeZ723:
+    WalkFastSouth 9
+    WalkFastWest 9
+    Delay8
+    EmoteExclamationMark
+    Delay8
+    EndMovement
+
+    .balign 4, 0
+CanalaveCity_Movement_RivalSouthEastNoticeZ724:
+    WalkFastSouth 10
+    WalkFastWest 9
+    Delay8
+    EmoteExclamationMark
+    Delay8
+    EndMovement
+
+    .balign 4, 0
+CanalaveCity_Movement_RivalSouthEastNoticeZ725:
+    WalkFastSouth 11
+    WalkFastWest 9
+    Delay8
+    EmoteExclamationMark
+    Delay8
+    EndMovement
+
+    .balign 4, 0
+CanalaveCity_Movement_RivalSouthEastNoticeZ726:
+    WalkFastSouth 12
+    WalkFastWest 9
+    Delay8
+    EmoteExclamationMark
+    Delay8
+    EndMovement
+
+    .balign 4, 0
+CanalaveCity_Movement_RivalNorthWestNoticeZ691:
+    WalkFastNorth 11
+    WalkFastEast 6
+    Delay8
+    EmoteExclamationMark
+    Delay8
+    EndMovement
+
+    .balign 4, 0
+CanalaveCity_Movement_RivalNorthWestNoticeZ692:
+    WalkFastNorth 10
+    WalkFastEast 6
+    Delay8
+    EmoteExclamationMark
+    Delay8
+    EndMovement
+
+    .balign 4, 0
+CanalaveCity_Movement_RivalNorthWestNoticeZ693:
+    WalkFastNorth 9
+    WalkFastEast 6
+    Delay8
+    EmoteExclamationMark
+    Delay8
+    EndMovement
+
+    .balign 4, 0
+CanalaveCity_Movement_RivalNorthEastNoticeZ691:
+    WalkFastNorth 11
+    WalkFastWest 6
+    Delay8
+    EmoteExclamationMark
+    Delay8
+    EndMovement
+
+    .balign 4, 0
+CanalaveCity_Movement_RivalNorthEastNoticeZ692:
+    WalkFastNorth 10
+    WalkFastWest 6
+    Delay8
+    EmoteExclamationMark
+    Delay8
+    EndMovement
+
+    .balign 4, 0
+CanalaveCity_Movement_RivalNorthEastNoticeZ693:
+    WalkFastNorth 9
+    WalkFastWest 6
+    Delay8
+    EmoteExclamationMark
+    Delay8
+    EndMovement
+
+    .balign 4, 0
+CanalaveCity_Movement_RivalWalkEast5:
+    WalkFastEast 5
+    EndMovement
+
+    .balign 4, 0
+CanalaveCity_Movement_RivalWalkWest4:
+    WalkFastWest 4
+    EndMovement
+
+    .balign 4, 0
+CanalaveCity_Movement_RivalWalkWest5:
+    WalkFastWest 5
     EndMovement
 
     .balign 4, 0
 CanalaveCity_Movement_RivalBridgeLeave:
-    WalkFastWest 9
+    WalkFastWest 12
+    WalkFastSouth 13
+    EndMovement
+
+    .balign 4, 0
+CanalaveCity_Movement_RivalSouthBridgeLeaveEast:
+    WalkFastEast 13
+    WalkFastNorth 9
+    EndMovement
+
+    .balign 4, 0
+CanalaveCity_Movement_RivalNorthBridgeLeaveWest:
+    WalkFastWest 11
+    WalkFastSouth 11
+    EndMovement
+
+    .balign 4, 0
+CanalaveCity_Movement_RivalNorthBridgeLeaveEast:
+    WalkFastEast 11
+    WalkFastSouth 11
     EndMovement
 
 CanalaveCity_RivalBridge:
@@ -253,6 +528,14 @@ CanalaveCity_OnFrame_RivalOutsideGym:
     ApplyMovement LOCALID_RIVAL_BRIDGE, CanalaveCity_Movement_RivalWalkToLibrary
     ApplyMovement LOCALID_PLAYER, CanalaveCity_Movement_PlayerWatchRivalWalkToLibrary
     WaitMovement
+    LoadDoorAnimation 1, 22, 5, 14, ANIMATION_TAG_DOOR_1
+    PlayDoorOpenAnimation ANIMATION_TAG_DOOR_1
+    WaitForAnimation ANIMATION_TAG_DOOR_1
+    ApplyMovement LOCALID_RIVAL_BRIDGE, CanalaveCity_Movement_EnterDoor
+    WaitMovement
+    PlayDoorCloseAnimation ANIMATION_TAG_DOOR_1
+    WaitForAnimation ANIMATION_TAG_DOOR_1
+    UnloadAnimation ANIMATION_TAG_DOOR_1
     RemoveObject LOCALID_RIVAL_BRIDGE
     SetVar VAR_CANALAVE_CITY_STATE, 3
     SetVar VAR_CANALAVE_LIBRARY_STATE, 1
@@ -263,13 +546,17 @@ CanalaveCity_OnFrame_RivalOutsideGym:
 CanalaveCity_Movement_RivalWalkToLibrary:
     WalkFastSouth
     WalkFastWest 5
-    WalkFastNorth 10
+    WalkFastNorth 11
+    WalkFastEast 3
+    WalkFastNorth 4
     EndMovement
 
     .balign 4, 0
 CanalaveCity_Movement_PlayerWatchRivalWalkToLibrary:
-    Delay8
+    Delay8 2
     WalkOnSpotNormalWest
+    Delay8 4
+    WalkOnSpotNormalNorth
     EndMovement
 
 // Scene 2.3 (Cyrus Battle 1) outside Canalave Library when VAR_CANALAVE_CITY_STATE == 4 (VAR_ARC2_PROGRESS == 3).
@@ -324,7 +611,7 @@ CanalaveCity_Arc2CyrusBattleEnd:
     Message CanalaveCity_Text_Arc2CyrusMeetAtRavagedPath
     WaitButton
     CloseMessage
-    ApplyMovement LOCALID_PROF_ROWAN, CanalaveCity_Movement_ProfRowanWalkOnSpotSouth
+    ApplyMovement LOCALID_PROF_ROWAN, CanalaveCity_Movement_ProfRowanWalkOnSpotWest
     WaitMovement
     Message CanalaveCity_Text_Arc2RowanTakeSpiralTower
     WaitButton
@@ -358,6 +645,11 @@ CanalaveCity_Movement_CyrusStepToPlayer:
 
     .balign 4, 0
 CanalaveCity_Movement_CounterpartWalkOnSpotWest:
+    WalkOnSpotNormalWest
+    EndMovement
+
+    .balign 4, 0
+CanalaveCity_Movement_ProfRowanWalkOnSpotWest:
     WalkOnSpotNormalWest
     EndMovement
 
@@ -458,7 +750,7 @@ CanalaveCity_WhatWasThatTremor:
     End
 
 CanalaveCity_ImpatientBoyAtLibrary:
-    GoToIfGe VAR_CANALAVE_CITY_STATE, 5, CanalaveCity_WelcomeToCanalCity
+    GoToIfNe VAR_CANALAVE_CITY_STATE, 3, CanalaveCity_WelcomeToCanalCity
     Message CanalaveCity_Text_ImpatientBoyAtLibrary
     GoTo CanalaveCity_NPCEnd
     End
@@ -739,7 +1031,7 @@ CanalaveCity_Movement_SailorEldritchNoticeWalkToPlayer:
 CanalaveCity_Movement_SailorEldritchLeave:
     WalkNormalSouth
     WalkNormalWest 3
-    WalkNormalSouth 8
+    WalkNormalSouth 12
     EndMovement
 
 CanalaveCity_RivalLibrary:

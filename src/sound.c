@@ -392,7 +392,8 @@ static void Sound_Impl_ResumeAndSwitchFieldBGM(u16 bgmID, u16 unused)
     u16 currentBankID = Sound_GetBankIDFromSequenceID(*currentBGM);
 
     if (currentBankID != BANK_BGM_FIELD_sbnk && currentBankID != BANK_BGM_DUNGEON_sbnk
-        && currentBankID != BANK_BGM_EVERSPRING_D_sbnk && currentBankID != BANK_BGM_EVERSPRING_N_sbnk) {
+        && currentBankID != BANK_BGM_EVERSPRING_D_sbnk && currentBankID != BANK_BGM_EVERSPRING_N_sbnk
+        && currentBankID != BANK_BGM_VERITY_BLUFFS_D_sbnk && currentBankID != BANK_BGM_VERITY_BLUFFS_N_sbnk) {
         SoundSystem_LoadSequenceEx(bgmID, NNS_SND_ARC_LOAD_WAVE);
         GF_ASSERT(FALSE);
     } else {
@@ -420,7 +421,8 @@ void Sound_LoadSoundDataForFieldBGM(u16 seqID, u16 currentBankID)
 
         u16 newBankID = Sound_GetBankIDFromSequenceID(*newFieldBGM);
         if (newBankID != BANK_BGM_FIELD_sbnk && newBankID != BANK_BGM_DUNGEON_sbnk
-            && newBankID != BANK_BGM_EVERSPRING_D_sbnk && newBankID != BANK_BGM_EVERSPRING_N_sbnk) {
+            && newBankID != BANK_BGM_EVERSPRING_D_sbnk && newBankID != BANK_BGM_EVERSPRING_N_sbnk
+            && newBankID != BANK_BGM_VERITY_BLUFFS_D_sbnk && newBankID != BANK_BGM_VERITY_BLUFFS_N_sbnk) {
             SoundSystem_LoadSequenceEx(seqID, NNS_SND_ARC_LOAD_WAVE);
             GF_ASSERT(FALSE);
         } else {
