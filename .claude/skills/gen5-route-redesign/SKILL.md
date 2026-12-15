@@ -1,24 +1,34 @@
 ---
 name: gen5-route-redesign
-description: Step-by-step playbook for redesigning a Dazzling Platinum route, forest, or landmark to match a Pokémon Iridium or Pokémon Black 2 / White 2 reference screenshot, including real Gen 5 asset mining, 3D geometry & shader guardrails, fast Metal builds, and an independent visual critic QA loop until all 6 categories score >= 9/10.
+description: Step-by-step playbook for redesigning a Dazzling Platinum route, forest, or landmark with pro NDS mapcraft (sauceyaTTa's 7 principles), real Gen 5 asset mining, 3D geometry & shader guardrails, choreographed dynamic cameras, optional native Black 2 BGM import, mandatory live script/cutscene verification, and an independent visual critic QA loop until all 6 categories score >= 9/10.
 ---
 
-# Gen 5 / Pokémon Iridium Route Redesign Playbook
+# Gen 5 / Pro NDS Route Redesign Playbook
 
-Use this skill whenever porting a reference screenshot from **Pokémon Iridium** or **Pokémon Black 2 / White 2** into a Dazzling Platinum overworld route, forest, bluff, or dungeon.
+Use this skill whenever redesigning a Dazzling Platinum overworld route, forest, bluff, sanctuary, or dungeon — either matching a **Pokémon Iridium / Black 2 / White 2** reference screenshot or executing a ground-up pro NDS map overhaul.
 
 ---
 
-## Phase 0 — Reference Dissection & Gen 5 Asset Mining (Before Any Code)
+## Phase 0 — Reference Dissection, Pro Mapcraft Plan & Gen 5 Asset Mining (Before Any Code)
 
-1. **Crop & zoom the reference first.**
-   - Save a clean cropped reference image (`/tmp/<biome>_ref_crop.png`) and generate a 4× zoomed tile contact sheet isolating: cliffs & footings, ground turf & tall grass, water/waterfalls/shorelines, hero landmarks, and small props (boulders, mushrooms, tufts, logs, bridges).
+### 1. Apply Pro NDS Mapcraft Principles (sauceyaTTa Framework)
+Plan the route around these 7 pillars before editing a single tile:
+1. **Asymmetric Focal Progression (Break Mirror Symmetry):** Design the route along the player's true story direction (e.g., East → West from Jubilife to Canalave) with distinct pacing beats: *Entry → Scenic Overlook Reveal → Crossing → Hero Climax Landmark → Cooldown Meadow / Side Terrace → Exit*. Avoid mirrored halves or dead-end filler piers.
+2. **Multi-Tier Elevation & Non-Walkable Depth Framing:** Use deliberate foreground / midground / background height tiers (`h = 0.0 / 1.0 / 2.0 / 2.5`) plus non-walkable staggered 2–3-tier backdrop cliffs (`h = 2.0 / 4.0 / 6.0`), asymmetric waterfalls, raised outer edge skirts, and off-path coastal/scenic islets so the route feels nested inside a real world rather than floating on a flat mat.
+3. **Odd-Width Architecture & Organic Off-Path Nature:** Make main paths, staircases, bridges, and centerpieces **odd-width** (`3`-wide roads/stairs/bridges, `3×3` fountains, odd-centered `15×15` islands) so arches, plaques, and focal silhouettes center cleanly on tile centers without half-tile awkwardness. Keep tall grass and wildflowers organic, scalloped, and tucked off the main path rather than boxy rectangles.
+4. **Sightline-Clean Foreground Discipline:** Never place tall trees south of walkable roads, meadows, bridges, or focal plazas (`>= 2` tiles clearance south of every hero sightline). Frame foreground shorelines with low mossy boulders, 2–3 clustered upright mushrooms, wildflower patches, and fallen petals so the hero vista stays wide open.
+5. **Choreographed Gen 5 Dynamic Camera Zones (`src/overlay005/field_camera_zones.c`):** Replace flat static cameras with 2–4 overlapping weighted camera zones (overlook reveal, bridge yaw sweep, hero plaza framing) with smooth gate/exit fadeouts (`fadeTiles = 2..3`) and zero void leaks at 16:9 widescreen.
+6. **Smart Polygon & VRAM Allocation + Live Motion:** Spend polygon budget on hero silhouettes (sculpted statues, arched slatted bridges, multi-tier waterfalls, rounded rocks) while keeping VRAM `<= 160 KB` (well under the `384 KB` budget). Animate water, waterfall foam, plunge eddies, piling/shore ripples, and lantern flames via `fldtanime.narc`, and zone-code lantern/spirit flame colors by area mood.
+7. **Atmospheric BGM Alignment:** When stock route music clashes with the redesigned atmosphere, import fitting native DS Day/Night themes (e.g., Black 2 SSEQ/SBNK/SWAR via the `tools/everspring/import_bw2_bgm.py` pipeline) and register custom field banks in `src/sound.c` (`BANK_BGM_*` allow-lists) while keeping `BANK_BASIC` programs intact for Bike/Surf/PokéRadar.
+
+### 2. Crop Reference & Mine Real Gen 5 Pixel Art BEFORE Writing Procedural Noise
+1. **Crop & zoom the reference first (when working from a reference screenshot).**
+   - Save a clean cropped reference image (`/tmp/<biome>_ref_crop.png`) and generate a 4× zoomed tile contact sheet isolating: cliffs & footings, ground turf & tall grass, water/waterfalls/shorelines, hero landmarks, and small props.
    - Sample exact target hex ramps directly from the reference — never eyeball palettes from memory.
-
-2. **Mine real Game Freak Gen 5 pixel art BEFORE writing procedural noise.**
-   - Check `tools/texpack/demo/TexturePack/by_name/` first and build a quick Pillow contact sheet for candidate textures. Quantizing real hand-pixeled Gen 5 art into your target biome's 16-color palette (`_load_quantized()`) beats procedural noise every time on crispness and texel density:
+2. **Mine real Game Freak Gen 5 pixel art first:**
+   - Check `tools/texpack/demo/TexturePack/by_name/` and build a Pillow contact sheet for candidate textures. Quantizing hand-pixeled Gen 5 art into your target biome's 16-color palette (`_load_quantized()`) beats procedural noise every time on crispness and texel density:
      - **Two-layer tall grass:** `c1_kusa_ec2.png` (base rosette) + `c1_kusa_ec1.png` (lifted sunlit blade tips). Keep `index 0` set to a rich meadow-shadow green (just slightly deeper than `ef_sod`) so outer patch borders stay organically scalloped while interior tiles knit together without checkerboard gutters. Never overwrite perimeter `0` pixels into solid opaque squares.
-     - **Tree canopies:** `g5_54ki02bx.png` (lower/mid scalloped leaf tiers) + `g5_54ki02dx.png` (crown top) quantized at native `64×64` to the biome's woodland palette. Avoid blurry procedural blobs or bleached pale yellow-green crown spotlights.
+     - **Tree canopies:** `g5_54ki02bx.png` (lower/mid scalloped leaf tiers) + `g5_54ki02dx.png` (crown top) quantized at native `64×64` to the biome's palette. Avoid blurry procedural blobs or bleached crown spotlights.
      - **Waterfall splash foam:** `c2_taki_shibu_1.png` — **always zero the top 3 rows (`[:3, :] = 0`)** to eliminate its stray single-pixel floating white dot above the foam crest.
      - **Cliffs, boulders, water & bridges:** Inspect `*gake*`, `*iwa*`, `*Rock*`, `*taki_sakai*`, `*kawa*` before writing procedural rock. Always check lighting direction on extracted assets (top-lit crown → dark grounded base; e.g., raw `c2_Rock3_2.png` has inverted dark-top/light-bottom luminance and must not be mapped directly).
 
@@ -26,55 +36,60 @@ Use this skill whenever porting a reference screenshot from **Pokémon Iridium**
 
 ## Phase 1 — Layout, Elevation & 3D Geometry Rules
 
-### 1. Hero Vista Composition
-- Stage the reference's signature landmark combination (e.g., waterfall + plunge pool + floating river prop + boulder/mushrooms + tall-grass ribbon + hero landmark) inside **one single 16:9 hero camera frame** rather than pushing landmarks apart with a staircase or empty corridor in between.
-- Preserve all immutable gameplay entities in `res/field/maps/<map>/events.json` (Cut trees, Poké Ball pickups, trainers, story NPCs/tablets, warp/coord events) and verify every entity's `y` matches its terrace height (`y == h + 1 if h else 0` when required by `validate_layout`).
+### 1. Hero Vista Composition & Gameplay Events
+- Stage the route's signature landmark combination inside **one single 16:9 hero camera frame** rather than pushing landmarks apart with empty corridors.
+- Preserve all required gameplay entities in `res/field/maps/<map>/events.json` (Cut trees, Poké Ball pickups, trainers, story NPCs/tablets, warp/coord events) and verify every entity's `y` matches its terrace height (`y == h + 1 if h else 0`). **Do NOT blindly keep stale NPC/trigger coordinates or scripts** when the map geometry changes — audit every story script and trigger in Phase 3.5!
 
 ### 2. Terraces, Cliffs & Recessed Staircases
-- **Flush cliff/stair alignment:** Align terrace drop lines flush with stair heads so stairs never cut an excavated "cellar pit" into flat upper turf or project raw side walls onto flat lower turf.
-- **Chunk boundaries:** Keep multi-tile stair inclines strictly inside their 32×32 map chunk (`top + 2 * steps <= 64` for `0.5/tile` ramps).
-- **Avoid DS affine UV shear on stairs:** Never map striped wood (`ef_bark`) onto foreshortened stair side walls or non-rectangular trapezoids — Nitro/DS affine UV interpolation turns trapezoids into diagonal crosshatch/waffle moiré. Use solid cliff rock cheeks (`ef_cliff`) on stair side flanks (`dx != 0`) and `ef_bark` only on front-facing step risers (`dz != 0`). Do not add raised curb boxes or dark threshold bars that poke above the upper grass lip.
-- **No overhanging props:** Never let a multi-tile prop (such as a 4-tile hollow log) start near a cliff edge and overhang the drop at the upper terrace elevation (it renders as an orphaned cliff pillar).
+- **Flush cliff/stair alignment:** Align terrace drop lines flush with stair heads so stairs never cut an excavated "cellar pit" into flat upper turf or project raw side walls onto flat lower turf. Always seal staircase foot risers and cheek walls down to the lower terrace height so zero dark void slivers appear at the bottom step.
+- **Chunk boundaries:** Keep multi-tile stair inclines and hero statues strictly inside their 32×32 map chunk (`top + 2 * steps <= 64` for `0.5/tile` ramps; e.g., `x <= 95` for chunk 050).
+- **Avoid DS affine UV shear on stairs & ground medallions:**
+  - Never map striped wood onto foreshortened stair side walls or non-rectangular trapezoids — Nitro DS affine UV interpolation (`g3.vert` uses `w = 1.0`) turns trapezoids into diagonal crosshatch moiré. Use solid cliff rock cheeks on stair side flanks (`dx != 0`) and wood/tread textures only on front-facing step risers (`dz != 0`).
+  - **Subdivide large custom ground decals (`1×1` per tile):** Never merge a multi-tile ground medallion or rose window into a single large quad/octagon — at low Gen 5 camera pitch (`-37°`), DS affine interpolation visibly shifts the decal center ~1.5 tiles south. Subdividing `1×1` per tile eliminates affine UV drift completely.
+- **No overhanging props:** Never let a multi-tile prop start near a cliff edge and overhang the drop at the upper terrace elevation.
 
 ### 3. Watertight Riverbanks & 45° Corners
-- **Watertight bank seam:** Emit the vertical bank wall at exact tile edge down to `low - 0.10`, and place the top earth bevel strictly inside `[a, b]` above `ef_sod` (`high + 0.015..0.012`) with zero `±tx` corner extension barbs.
-- **Zero dark corner miter seams:** Map riverbank top lips and diagonal corners strictly to pure warm rock/earth UVs (e.g., `v = 0.28..0.46`) — **never** include a cliff texture's dark grass-brow shadow row (`v ≈ 0.14`) on riverbank rims.
-- **Safe 45° inside-corner chamfers:** Keep 45° diagonal bevels strictly `< 0.50` (`0.42–0.46`). Values `≥ 0.50` overlap adjacent corners (`0.54 + 0.54 > 1.0`) and z-fight into a crisscross lattice.
-- **Zero crenellated shoreline teeth:** Never inset `ef_bank` shoreline water-shadow quads per tile (`a + tx .. b - tx`); emit full tile edge `a..b` with a smooth periodic wave so straight shorelines render as one continuous dark-blue depth contour.
-- **Smooth outer bends:** Avoid 1-tile river pits, stray 1-tile grass teeth behind bridge railings, or rapid 3-step 1-tile zigzags; favor gentler 2-tile runs along diagonal outer banks.
+- **Watertight bank seam:** Emit vertical bank walls at exact tile edges down to `low - 0.10`, and place top earth bevels strictly inside `[a, b]` above turf (`high + 0.015..0.012`) with zero corner extension barbs.
+- **Zero dark corner miter seams:** Map riverbank top lips and diagonal corners strictly to pure warm rock/earth UVs (`v = 0.28..0.46`) — never include a cliff texture's dark grass-brow shadow row on riverbank rims.
+- **Safe 45° inside-corner chamfers:** Keep 45° diagonal bevels strictly `< 0.50` (`0.42–0.46`) so adjacent corners never overlap and z-fight.
+- **Zero crenellated shoreline teeth:** Emit full tile edge `a..b` with a smooth periodic wave so straight shorelines render as one continuous depth contour.
+- **Smooth outer bends:** Avoid 1-tile river pits, stray 1-tile grass teeth behind bridge railings, or rapid 1-tile zigzags.
 
 ### 4. Waterfalls, Plunge Pools & Bridges
-- **Flush cliff-matched waterfall cheeks:** Start the falling `ef_falls` curve right near the true cliff brink (`z - 0.28`, never `z - 0.96`!) so no flat horizontal cut line slices the upstream pool. Frame both sides with flush cliff-matched dark-rock cheeks (`<= cliff_top - 0.02`, stone-only UVs `v = 0.24..0.98`, never protruding knobs or green grass tabs) extending forward to `z + 1.32` to seal dark-blue corner water pockets behind the splash foam.
-- **Silky vertical curtains & crisp plunge pools:** Keep `ef_falls` strongly vertical (avoid strong `sin(y)` horizontal wave banding!) with sparkling white vertical side curtains extending all the way to `y = 0` to prevent upper-corner teal gaps. Render `ef_eddy` plunge pools as crisp 2-band pixel-stepped concentric aqua ripple arcs (~75% waterfall width so they clear side banks). **Never** use checkerboard `outer_dither` on horizontal water quads — at 48° camera pitch it aliases into dark vertical comb teeth.
-- **Bridges:** Subdivide bridge decks per tile (zero affine UV shear), use dark-water `ef_bank` (never green `ef_root`) for bridge water drop shadows, add solid timber end-sill abutments at both bank landings, and emit submerged pilings + white `ef_ripple` foam rings consistently around **every** pier that stands in water.
+- **Multi-tier waterfalls:** Every tile inside a waterfall footprint (including intermediate terrace steps!) must use water ground material (`ev_water`) and emit animated `ev_falls` + `ev_foam` at **every** height drop, flanked by full-height stone cheek walls up to the upper brink so neither green grass ledges nor neighbor-map slivers peek through.
+- **Flush cliff-matched waterfall cheeks:** Start falling water curves right near the true cliff brink (`z - 0.28`, never `z - 0.96`) framed by stone-only cheek walls (`<= cliff_top - 0.02`, never protruding knobs or green grass tabs).
+- **Silky vertical curtains & crisp plunge pools:** Keep waterfall textures strongly vertical (avoid horizontal wave banding) with sparkling vertical side curtains extending to `y = 0`. Render plunge pools as crisp 2-band pixel-stepped concentric aqua ripple arcs (~75% waterfall width). **Never** use checkerboard `outer_dither` on horizontal water quads.
+- **Bridges:** Subdivide bridge decks per tile (zero affine UV shear), use dark-water bank shadows (never green root decals), add solid timber end-sill abutments at both landings, and emit submerged pilings + white `ev_ripple` foam rings around **every** pier standing in water.
 
-### 5. Sculptural Landmarks, Props & Clearance Buffers
-- **Multi-tier stacked landmarks (e.g., giant stumps):**
-  - Spread horizontal XY offsets so every lower tier's outer corners stay strictly inside the upper tier's footprint (zero protruding "crescent horns" or triangular beaks) while leaving each tier's top center clearly visible.
-  - Double-check 2D polygon winding whenever writing custom clipped cast-shadow geometry (`_clip_poly_convex`): ensure clip vertices are true CCW so `dp >= 0` actually emits triangles, and verify Y-up triangle winding (`(sc, p1, p0)`) so GPU back-face culling does not drop them. Keep inter-tier AO warm and subtle (1 shade darker, never pitch-black).
-- **Anti-cloning prop variation:** Vary boulder clusters (1-rock crag, 2-rock asymmetric, 3-rock mirrored), mushroom stem counts (3–5 stems) and warm taupe tones, and ground grass-tuft sizes/horizontal UV flips.
-- **Mandatory clearance exclusions:** Enforce explicit tile-buffer checks around landmarks before placing trees, tall grass, or decals:
-  - `near_stair`, `near_stump`, `near_rock`, `near_bridge`, `near_river`, `near_log`, and `under_north_cliff` (keep trees ≥ 1 tile south of taller north cliffs so trunks never embed inside cliff faces).
-  - Keep grass tufts strictly outside hollow-log and stump radii, keep mushrooms ≥ 1 tile clear of boulders/waterfall foam/stumps, and eliminate 0-neighbor isolated singleton tall-grass squares.
+### 5. Sculptural Landmarks, Closed Small Props & `SNAP` Pitfalls
+- **Keep small curved props & low water ripples OUT of `SNAP`:** Never run small curved meshes (boulders, coastal islets, mushrooms) or low water-surface decals (`ev_ripple` at `WH + 0.026`) through `1/16`-tile `SNAP` vertex quantization. `SNAP` flattens `WH + 0.026` down to `WH` (causing z-fighting that erases piling ripples) and mangles small curved silhouettes.
+- **Explicit closed outward-wound geometry for boulders, islets & mushrooms:** Avoid generic `lathe()` calls on low-poly curved props (prone to pole/winding holes). Build explicit closed outward-wound rings + top cap triangles (`rock_crag`, `grass_islet`, upright separated 2–3 mushroom clusters), and keep `islet` radii strictly inside blocked tiles so nothing solid sits low over walkable water/land.
+- **360° seamless cylindrical textures:** Any texture wrapped around boulders or pillars (`tex_rock`) MUST use 360° horizontally periodic shading with **zero dark border edges (`X == 0` or `X == W-1`)** — otherwise a pitch-black vertical seam sliver appears on the boulder flank.
+- **Multi-tier stacked landmarks & anti-cloning:** Keep lower tiers' outer corners strictly inside upper footprints; verify CCW clip winding and Y-up triangle winding on custom cast shadows; vary boulder clusters, mushroom stem counts, and grass-tuft flips.
+- **Mandatory clearance exclusions:** Enforce explicit tile-buffer checks (`near_stair`, `near_fountain`/`near_stump`, `near_rock`, `near_bridge`, `near_river`, `under_north_cliff`) and eliminate 0-neighbor isolated singleton tall-grass squares.
 
 ---
 
-## Phase 2 — Texture, Lighting & Invariant Guardrails
+## Phase 2 — Texture, Lighting, Water FX & Invariant Guardrails
 
-1. **Non-repeating cliffs:** Use `256×64` (8-tile wide) textures mapped with `u0 = ((x + z * 3) % 8) * 0.125`. Avoid low-column `noise(32)` waves that accidentally alternate bright/dark every 2 tiles (`~96 px`). Anchor north cliff bases with a subtle sculpted 3D stepped stone footing collar across **all** lower-terrace neighbors (including `forest` tiles, so base shadows never stop abruptly mid-cliff).
-2. **Seamless linear ambient occlusion (`edge_strip`):** When mapping a radial shadow texture (`ef_root`) onto a linear cliff-base `edge_strip()`, sample **only the horizontally uniform center stripe (`u = 0.48..0.52`, `v = 0.50..0.96`)**. Sampling `u = 0..0.5` stamps repeating dark-green semicircular arches along every tile. Keep contact shadows tight (`0.26–0.42` tiles at cliff bases, `1.10×` radius under props) so the meadow stays crisp and sunlit.
-3. **Palette harmony:** Keep tall grass, ground turf, and tree crowns in one cohesive emerald family (avoid neon lime `#90E840` or washed-out pale yellow highlights); keep cliffs deep earthy walnut-umber; harmonize boulders with warm reddish-umber rather than bright peach/salmon; warm floating river logs (`ef_stone`/`ef_rings`) so they pop cleanly on cerulean water.
-4. **Engine & animation invariants:**
-   - Every visible texel of every animated water texture must oscillate across its cycle (`np.ptp(frames, axis=0) > 0` — keep oscillation amplitudes comfortably inside palette floor/ceiling bounds).
-   - Respect `validate_chunk()` invariants: horizontal-only `ef_plank`/`ef_brush`/`ef_sod` floors (never use `ef_plank` on vertical sides of props or stair curbs), 48° canopy sightline clearance, `<= 0x40000` chunk model buffer, `<= 128 KiB` NSBTX VRAM, and byte-exact `--check`.
+1. **Non-repeating cliffs:** Use `256×64` (8-tile wide) textures mapped with `u0 = ((x + z * 3) % 8) * 0.125`. Anchor north cliff bases with a subtle sculpted footing across all lower-terrace neighbors.
+2. **Seamless linear ambient occlusion (`edge_strip`):** When mapping a radial shadow texture onto a linear cliff-base `edge_strip()`, sample **only the horizontally uniform center stripe (`u = 0.48..0.52`, `v = 0.50..0.96`)** so repeating semicircular arches never appear.
+3. **Day/Night lighting harmony:**
+   - Set `lit=True` on waterfall, foam, and eddy materials so they darken naturally into twilight/night blue instead of glowing full-bright day-cyan at 22:00!
+   - Keep lanterns, crystal cores, and hero accents emissive (`lit=False`) so they glow warmly against nocturnal palettes.
+4. **Screen-flip water mirror guard (`src/fx_weather.c`):** The generic `fx_water.frag` reflection flips screen Y (`ruv.y = 1.0 - quv.y`) onto blue water pixels. On routes where a solid island or bluff sits south of tall northern waterfalls, this stamps fake upside-down cyan reflections south of the island — disable `SIM_Water_Set(0)` for that `MAP_HEADER_*` in `src/fx_weather.c` while keeping weather particles (`SIM_Weather_Set(...)`) active.
+5. **Engine & animation invariants:**
+   - Every visible texel of every animated water texture must oscillate across its cycle (`np.ptp(frames, axis=0) > 0`).
+   - Respect chunk invariants: `<= 0x40000` chunk model buffer, `<= 160 KB` target NSBTX VRAM (`<= 384 KB` hard budget), exact BDHC heights at tile centers and quarter steps, and byte-exact `--check-files`.
 
 ---
 
 ## Phase 3 — Fast Build, Automated Checks & Independent Critic QA Loop
 
-1. **Regenerate map assets & run fast incremental macOS build (~5–10s, no Meson reconfigure):**
+1. **Regenerate map assets & run fast incremental macOS build (~5–15s, no Meson reconfigure):**
    ```bash
-   ~/.venvs/desmume/bin/python tools/<route>/build.py --write --check
+   ~/.venvs/desmume/bin/python tools/<route>/build_art.py --write
+   ~/.venvs/desmume/bin/python tools/<route>/build_art.py --check-files
    DEPS="$(cd ../pokeplatinum-macos-deps && pwd)"
    env LIBRARY_PATH="/opt/homebrew/lib:$DEPS/prefix/lib" CPATH="/opt/homebrew/include:$DEPS/prefix/include" ninja -j8 -C build_macos
    ```
@@ -82,28 +97,50 @@ Use this skill whenever porting a reference screenshot from **Pokémon Iridium**
 2. **Run all automated guardrails before capturing screenshots:**
    ```bash
    python3 tools/dazzling/test/static_checks.py
-   # When the route has animated water:
-   ~/.venvs/desmume/bin/python tools/<route>/check_water.py
    ```
+   *(Includes `map_integrity`, `script_targets`, `event_scripts`, `bgm_restore`, etc.)*
 
-3. **Capture 5 live `1024×576` Metal GPU screenshots covering every key landmark:**
-   - Run headless Metal with `SIM_RENDERER=gpu SIM_FX_TEXPACK=1 SIM_FX_GEN5_CAMERA=1 SIM_HEADLESS_INTERACTIVE_FX=1` (`driver.Settings(..., hud_hd=True, scale=2)`), warping to 5 representative spots (e.g., hero vista, landmark close-up, multi-tier terrace/pool, crossing/props, bridge/basin) and stepping 30 frames before capturing.
-   - Always inspect all 5 PNGs yourself in parallel with the critic.
+3. **Capture live `1024×576` Metal GPU screenshots across BOTH Day & Night (when route has night lighting):**
+   - Run headless Metal with `SIM_RENDERER=gpu SIM_FX_TEXPACK=1 SIM_FX_GEN5_CAMERA=1 SIM_HEADLESS_INTERACTIVE_FX=1` (`ScreenLayout=wide`, `scale=2`), covering every key vista, bridge, landmark, and time-of-day pass.
+   - Always inspect all PNGs yourself in parallel with the critic.
 
-4. **Spawn a separate, independent visual critic sub-agent (`gemini-4-neon`) every round:**
-   - Have the critic read `/tmp/<biome>_ref_crop.png` plus all 5 live PNGs.
-   - Explicitly list immutable gameplay entities from `events.json` (Cut trees, Poké Balls, trainers, story NPCs/tablets) as exempt from defect penalties.
-   - Score strictly out of 10 across **6 categories** (as a real 3D Gen 4/5 tile-grid Metal engine rendition):
-     1. **Layout & Landmarks**
-     2. **Palette & Mood**
-     3. **Hero Landmarks** (e.g., Stacked Giant Stumps / Tower / Bridge)
-     4. **Cliffs & Boulders**
-     5. **Grass, Ground & Foliage**
-     6. **Water & Waterfalls** (or route-specific focal feature)
-   - Require `VERDICT: PASS` **only** when **every single category scores ≥ 9 / 10** with **zero visual bugs, clipping, or z-fighting**.
+4. **Spawn a separate, independent visual critic sub-agent every round:**
+   - Have the critic inspect all live Day & Night PNGs (plus reference crop if porting a reference) at 2× zoom for seams, grass bars, boulder seams, neighbor map leaks, affine UV drift, night waterfall brightness, and prop grounding.
+   - Score strictly out of 10 across **6 categories**:
+     1. **Composition & Focal Progression** (or Layout & Landmarks)
+     2. **Elevation, Cliffs & Waterfalls**
+     3. **Architecture, Bridges & Hero Landmarks**
+     4. **Props, Foliage & Ground Detail**
+     5. **Camera Choreography & Framing**
+     6. **Atmosphere, Lighting & Day/Night Harmony**
+   - Require `VERDICT: PASS` **only** when **every single category scores ≥ 9.0 / 10** with **zero distracting visual defects**.
    - On `REJECT`, fix every concrete defect by exact pixel region and repeat until `PASS`.
 
-5. **Deliver cleanly:**
-   - Commit and push to a dedicated feature branch (`git push -u origin HEAD:refs/heads/feat/<route>-redesign` — never merge/push to `main` without explicit owner authorization, and never touch upstream).
-   - Upload the final showcase PNGs via `meta artifacts.artifact create --file=file:///... --library-filing=skip` and embed them with `![alt](/api/attachments/view?file_id=<id>)`.
-   - Provide the exact `open "<repo>/build_macos/Dazzling Platinum.app"` command for local testing.
+---
+
+## Phase 3.5 — Mandatory Interactive Script & Cutscene Audit Gate (DO NOT SKIP)
+
+Visual screenshot tours often suppress story flags (`STATE = 1`) so viewpoints aren't hijacked — **which will completely hide broken triggers, awkward NPC facing, on-screen `RemoveObject` poofs, and leaked cutscene music!** Before declaring ANY map redesign done, audit every script in `res/field/maps/<map>/events.json` and `scripts.s`:
+
+1. **Trigger Coverage & Anti-Bypass Check:**
+   - Trace every walkable route past every `coord_event` on the redesigned layout. Can the player walk around the trigger behind a new fountain, cliff, or alternate bridge? If so, place triggers across **every** mandatory bottleneck (e.g., both East and West bridge landings) so the scene triggers reliably from every direction.
+2. **Spatial & Narrative Alignment Check:**
+   - Read the actual dialogue in `res/text/<map>.json`! Verify each NPC stands at a coordinate and `initial_dir` that matches what they are talking about (e.g., facing the shrine/statue they comment on, not staring away from it).
+   - Whenever an NPC speaks *to the player*, ensure **both the NPC and the player turn to face each other** (walking the NPC directly up face-to-face, and using `AddFreeCamera` + `RestoreCamera` when triggered across a wide vista). Account for a **follower Pokémon** standing 1 tile behind the player so NPC movement never collides with the follower!
+   - Also make direct interaction (`Route*_RivalTalk`, etc.) handle the full scene cleanly in case a player loads an existing save already inside the trigger zone.
+3. **Clean Exit & BGM Restoration Check:**
+   - **Never `RemoveObject` an NPC in plain sight on-screen.** Walk them briskly off-screen along verified unobstructed tiles — remember **16:9 widescreen shows ~11–12 tiles left/right of the player**, so walk at least 16–18 tiles past the player before `RemoveObject`!
+   - **Every non-battle BGM override** (`CommonScript_SetRivalBGM`, `CommonScript_SetLookerBGM`, `CommonScript_SetFollowMeBGM`, `SetBGM`, `PlayMusic`) **MUST restore the map BGM** via `CommonScript_FadeToDefaultMusic` (or `PlayDefaultMusic`) on every exit path. Verified automatically by `static_checks.py` (`bgm_restore`).
+4. **Mandatory Live Cutscene Smoke Test:**
+   - Never rely solely on a viewpoint tour that sets `SCENE_STATE = 1`. Run a live headless test with the story trigger **armed** (`SCENE_STATE = 0` + required arc progress var), walking onto **every** entry trigger direction, verifying:
+     - Garius / story NPC starts at the intended spot and walks face-to-face with the player,
+     - all dialogue pages advance cleanly,
+     - the NPC walks smoothly off-screen (capture a mid-walk-off screenshot!), and
+     - after exit, the NPC is removed, state vars/flags update, and the player returns to field idle cleanly.
+
+---
+
+## Phase 4 — Deliver Cleanly
+
+- Commit and push to a dedicated feature branch (`git push -u origin HEAD:refs/heads/feat/<route>-redesign` — never merge/push to `main` without explicit owner authorization, and never open PRs/issues against or push to upstream `cybervisi0n/pokeplatinum`).
+- Provide clickable absolute file links, embed final showcase PNGs, and include the exact `open "<repo>/build_macos/Dazzling Platinum.app"` command for local testing.

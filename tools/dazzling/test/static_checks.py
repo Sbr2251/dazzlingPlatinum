@@ -25,6 +25,9 @@ Checks:
                    target movement data or a constant. Regression guard for
                    the pret-merge damage repaired in 02a21151a8.
   playfanfare_sfx  PlayFanfare called with SEQ_SE_* sound effect instead of PlaySE
+  bgm_restore      map scripts calling CommonScript_SetRivalBGM / SetLookerBGM /
+                   SetFollowMeBGM without a matching FadeToDefaultMusic /
+                   PlayDefaultMusic / StartTrainerBattle / Warp / StopMusic
   map_integrity    Matrix 0 checks: unassigned chunk headers (Mystery Zone),
                    walkable-seam altitude jumps, missing BMD0 material textures
                    in areaData's texture set, and unswimmable interior water
@@ -659,6 +662,40 @@ def check_map_integrity(root):
     return errs
 
 
+SPECIAL_BGM_CALLS = (
+    "CommonScript_SetRivalBGM",
+    "CommonScript_SetLookerBGM",
+    "CommonScript_SetFollowMeBGM",
+)
+BGM_RESTORE_TOKENS = (
+    "FadeToDefaultMusic",
+    "PlayDefaultMusic",
+    "StartTrainerBattle",
+    "Warp",
+    "FadeScreenOut",
+    "StopMusic",
+)
+
+def check_bgm_restore(root):
+    """Flag map scripts that start a special cutscene BGM without restoring field music."""
+    errs = []
+    for path in sorted(glob.glob(os.path.join(root, "res/field/maps/*/scripts.s"))):
+        rel = os.path.relpath(path, root)
+        lines = read_lines(path)
+        stripped = [strip_comment(line) for line in lines]
+        body = "\n".join(stripped)
+        if any(tok in body for tok in BGM_RESTORE_TOKENS):
+            continue
+        for i, s in enumerate(stripped):
+            for bgm in SPECIAL_BGM_CALLS:
+                if bgm in s:
+                    errs.append(
+                        f"bgm_restore: {rel}:{i+1}: calls {bgm} with no "
+                        f"FadeToDefaultMusic/PlayDefaultMusic/StartTrainerBattle/Warp in file"
+                    )
+    return errs
+
+
 CHECKS = {
     "gen5_move_cam": check_gen5_move_cam,
     "route_dex": check_route_dex,
@@ -670,6 +707,7 @@ CHECKS = {
     "waitfanfare": check_waitfanfare,
     "self_loops": check_self_loops,
     "playfanfare_sfx": check_playfanfare_sfx,
+    "bgm_restore": check_bgm_restore,
     "map_integrity": check_map_integrity,
 }
 
