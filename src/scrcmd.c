@@ -94,6 +94,7 @@
 #include "underground/vendors.h"
 
 #include "appearance.h"
+#include "alpha_pokemon.h"
 #include "bag.h"
 #include "ball_seal_info.h"
 #include "battle_frontier.h"
@@ -447,6 +448,8 @@ static BOOL ScrCmd_LoadPokedexRating(ScriptContext *ctx);
 static BOOL ScrCmd_StartWildBattle(ScriptContext *ctx);
 static BOOL ScrCmd_StartLegendaryBattle(ScriptContext *ctx);
 static BOOL ScrCmd_StartTotemBattle(ScriptContext *ctx);
+static BOOL ScrCmd_RollAlphaSlot(ScriptContext *ctx);
+static BOOL ScrCmd_StartAlphaBattle(ScriptContext *ctx);
 static BOOL ScrCmd_StartFatefulEncounter(ScriptContext *ctx);
 static BOOL ScrCmd_StartFirstBattle(ScriptContext *ctx);
 static BOOL ScrCmd_StartCatchingTutorial(ScriptContext *ctx);
@@ -4109,6 +4112,29 @@ static BOOL ScrCmd_StartTotemBattle(ScriptContext *ctx)
     u8 encounterID = (u8)ScriptContext_GetVar(ctx);
 
     Encounter_NewTotemBattle(ctx->task, encounterID, battleResultMaskPtr);
+    return TRUE;
+}
+
+static BOOL ScrCmd_RollAlphaSlot(ScriptContext *ctx)
+{
+    u8 slotId = (u8)ScriptContext_GetVar(ctx);
+    u16 *destVar = ScriptContext_GetVarPointer(ctx);
+    const AlphaPokemonEntry *entry = AlphaPokemon_RollSlot(slotId);
+
+    *destVar = entry != NULL ? entry->species : SPECIES_NONE;
+    return FALSE;
+}
+
+static BOOL ScrCmd_StartAlphaBattle(ScriptContext *ctx)
+{
+    int *battleResultMaskPtr = FieldSystem_GetScriptMemberPtr(ctx->fieldSystem, SCRIPT_MANAGER_BATTLE_RESULT);
+    u8 slotId = (u8)ScriptContext_GetVar(ctx);
+
+    if (AlphaPokemon_GetSlot(slotId) == NULL) {
+        return FALSE; // no such slot: don't wait on a battle task that never started
+    }
+
+    Encounter_NewAlphaBattle(ctx->task, slotId, battleResultMaskPtr);
     return TRUE;
 }
 

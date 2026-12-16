@@ -9,11 +9,82 @@
     ScriptEntryEnd
 
 CanalaveYacht3F_Captain:
-    NPCMessage CanalaveYacht3F_Text_Captain
+    PlaySE SE_CONFIRM_sseq_3
+    LockAll
+    FacePlayer
+    GoToIfSet FLAG_SQ_CANALAVE_NOTES_DONE, CanalaveYacht3F_CaptainFlavor
+    GoToIfSet FLAG_SQ_CANALAVE_NOTES_REPLIED, CanalaveYacht3F_CaptainReplyReminder
+    GoToIfSet FLAG_SQ_CANALAVE_NOTES_ACTIVE, CanalaveYacht3F_CaptainReply
+    GoTo CanalaveYacht3F_CaptainFlavor
+    End
+
+CanalaveYacht3F_CaptainReply:
+    SetFlag FLAG_SQ_CANALAVE_NOTES_REPLIED
+    Message CanalaveYacht3F_Text_CaptainReply
+    WaitButton
+    CloseMessage
+    ReleaseAll
+    End
+
+CanalaveYacht3F_CaptainReplyReminder:
+    Message CanalaveYacht3F_Text_CaptainReplyReminder
+    WaitButton
+    CloseMessage
+    ReleaseAll
+    End
+
+CanalaveYacht3F_CaptainFlavor:
+    Message CanalaveYacht3F_Text_Captain
+    WaitButton
+    CloseMessage
+    ReleaseAll
     End
 
 CanalaveYacht3F_Navigator:
-    NPCMessage CanalaveYacht3F_Text_Navigator
+    PlaySE SE_CONFIRM_sseq_3
+    LockAll
+    FacePlayer
+    GoToIfSet FLAG_SQ_CANALAVE_COMPASS_DONE, CanalaveYacht3F_NavigatorDone
+    GoToIfSet FLAG_SQ_CANALAVE_COMPASS_FOUND, CanalaveYacht3F_NavigatorComplete
+    GoToIfSet FLAG_SQ_CANALAVE_COMPASS_ACTIVE, CanalaveYacht3F_NavigatorReminder
+    SetFlag FLAG_SQ_CANALAVE_COMPASS_ACTIVE
+    Message CanalaveYacht3F_Text_Navigator
+    WaitButton
+    CloseMessage
+    ReleaseAll
+    End
+
+CanalaveYacht3F_NavigatorReminder:
+    Message CanalaveYacht3F_Text_NavigatorReminder
+    WaitButton
+    CloseMessage
+    ReleaseAll
+    End
+
+CanalaveYacht3F_NavigatorComplete:
+    Message CanalaveYacht3F_Text_NavigatorComplete
+    SetVar VAR_0x8004, ITEM_SOOTHE_BELL
+    SetVar VAR_0x8005, 1
+    GoToIfCannotFitItem VAR_0x8004, VAR_0x8005, VAR_RESULT, CanalaveYacht3F_BagIsFull
+    SetFlag FLAG_SQ_CANALAVE_COMPASS_DONE
+    CallCommonScript CommonScript_AddItemQuantity
+    Message CanalaveYacht3F_Text_NavigatorAfter
+    WaitButton
+    CloseMessage
+    ReleaseAll
+    End
+
+CanalaveYacht3F_BagIsFull:
+    CallCommonScript CommonScript_BagIsFull
+    CloseMessage
+    ReleaseAll
+    End
+
+CanalaveYacht3F_NavigatorDone:
+    Message CanalaveYacht3F_Text_NavigatorAfter
+    WaitButton
+    CloseMessage
+    ReleaseAll
     End
 
 CanalaveYacht3F_Helm:

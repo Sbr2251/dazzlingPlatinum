@@ -6,19 +6,30 @@
       "en_US": [
         "Do, mi, sol! That's how we call\n",
         "our little tender back to the ship.\r",
-        "See that green sail? Our pilot\n",
-        "is going home to see her dad.\r",
-        "He used to stand by that railing\n",
-        "and whistle the tune for her."
+        "Cynthia sails the Mistral along\n",
+        "Sinnoh's coasts to study old ruins\r",
+        "and the myths they keep. While\n",
+        "she's inland, I let our pilot\r",
+        "borrow the green-sail tender\n",
+        "to visit home.\r",
+        "See that green sail? Her dad used\n",
+        "to stand by that railing and\r",
+        "whistle the tune for her."
       ]
     },
     {
       "id": "CanalaveYacht3F_Text_Navigator",
       "en_US": [
-        "When the sun sets, the tower\n",
-        "windows look like stars.\r",
-        "I once drew them on my chart\n",
-        "and sailed straight for the library!"
+        "You're just in time. I need an\n",
+        "updated coastal tide chart for\r",
+        "Champion Cynthia's next voyage.\n",
+        "Cynthia won't sail without exact\r",
+        "records--she says even a Champion\n",
+        "loses if she walks in blind.\r",
+        "Would you check the Red Roof\n",
+        "Chartmaker on the upper terrace\r",
+        "of North Canalave? Tell them the\n",
+        "Mistral is waiting on those tides."
       ]
     },
     {
@@ -34,7 +45,62 @@
         "A dotted line leads from the yacht\n",
         "to a blue roof in Canalave.\r",
         "Beside it, a child has written\n",
-        "“Home.”"
+        "'Home.'"
+      ]
+    },
+    {
+      "id": "CanalaveYacht3F_Text_NavigatorReminder",
+      "en_US": [
+        "The Red Roof Chartmaker is on\n",
+        "North Canalave's upper terrace.\r",
+        "If they're out, follow the brass\n",
+        "plate--they never leave a chart\r",
+        "without telling someone where\n",
+        "it went."
+      ]
+    },
+    {
+      "id": "CanalaveYacht3F_Text_NavigatorComplete",
+      "en_US": [
+        "The tide ledger! Every current,\n",
+        "every sandbar, exactly as Cynthia\r",
+        "likes her records. She'll be\n",
+        "delighted, and she isn't easy\r",
+        "to impress. Please take this on\n",
+        "Champion Cynthia's behalf."
+      ]
+    },
+    {
+      "id": "CanalaveYacht3F_Text_NavigatorAfter",
+      "en_US": [
+        "Once Cynthia returns from the\n",
+        "ruins, we'll chart the whole coast.\r",
+        "When the sun sets, the tower\n",
+        "windows look like stars, though.\r",
+        "I once drew them on my chart\n",
+        "and sailed straight for the library!"
+      ]
+    },
+    {
+      "id": "CanalaveYacht3F_Text_CaptainReply",
+      "en_US": [
+        "Ha! Her dad is still watching\n",
+        "from the lookout, is he?\r",
+        "Tell him she tied up safely at\n",
+        "the blue roof on the evening tide.\r",
+        "Cynthia herself insisted we give\n",
+        "his daughter the evening off.\r",
+        "Here, a signed note from me,\n",
+        "and her love with it. Do, mi, sol!"
+      ]
+    },
+    {
+      "id": "CanalaveYacht3F_Text_CaptainReplyReminder",
+      "en_US": [
+        "Take that note to her dad at\n",
+        "the North Canalave lookout.\r",
+        "He'll sleep better knowing his\n",
+        "pilot is home safe."
       ]
     }
   ]

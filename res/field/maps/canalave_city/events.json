@@ -354,6 +354,21 @@
             "x": 41,
             "z": 686,
             "y": 4
+        },
+        {
+            "id": "LOCALID_FLORIST",
+            "graphics_id": "OBJ_EVENT_GFX_BEAUTY",
+            "movement_type": "MOVEMENT_TYPE_LOOK_SOUTH",
+            "trainer_type": "TRAINER_TYPE_NONE",
+            "hidden_flag": "0",
+            "script": "CanalaveCity_Florist",
+            "initial_dir": "DIR_SOUTH",
+            "data": [],
+            "movement_range_x": 0,
+            "movement_range_z": 0,
+            "x": 59,
+            "z": 689,
+            "y": 3
         }
     ],
     "warp_events": [

@@ -4249,6 +4249,29 @@
     .short \encounterID
     .endm
 
+    @ Rolls a fresh species for an Alpha slot (ALPHA_SLOT_* in
+    @ constants/alpha_pokemon.h, which scripts include themselves) and puts the
+    @ species ID in destVarID. Call it from the route's OnTransition init script:
+    @ init scripts run before the map's objects are created, so a dynamic
+    @ OBJ_EVENT_GFX_FOLLOW_MON object (data [0, slot]) already draws the new
+    @ species, and the roll never repeats the species from the last visit when
+    @ the pool holds another one.
+    .macro RollAlphaSlot slotID, destVarID
+    .short SCRCMD_ROLLALPHASLOT
+    .short \slotID
+    .short \destVarID
+    .endm
+
+    @ Starts the uncatchable Alpha battle for the species that slot rolled for
+    @ this visit, and waits for the battle. The player can still run. Winning
+    @ outright sets the slot's first-clear flag (and pays 1.5x experience the
+    @ first time only); the script still decides what happens to the overworld
+    @ object, and CheckWonBattle is FALSE only on a loss or a draw.
+    .macro StartAlphaBattle slotID
+    .short SCRCMD_STARTALPHABATTLE
+    .short \slotID
+    .endm
+
     .macro PlayBattleMusic seqID
     .short 841
     .short \seqID

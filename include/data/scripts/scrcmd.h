@@ -857,6 +857,8 @@ ScriptCommand(SCRCMD_DWACTORSGRANTGRACE,                                   ScrCm
 ScriptCommand(SCRCMD_CINECAMTO,                                            ScrCmd_CineCamTo)
 ScriptCommand(SCRCMD_CINECAMRETURN,                                        ScrCmd_CineCamReturn)
 ScriptCommand(SCRCMD_CINEWAITCAMERA,                                       ScrCmd_CineWaitCamera)
+ScriptCommand(SCRCMD_ROLLALPHASLOT,                                        ScrCmd_RollAlphaSlot)
+ScriptCommand(SCRCMD_STARTALPHABATTLE,                                     ScrCmd_StartAlphaBattle)
 
 // clang-format on
 

@@ -110,17 +110,51 @@ static const SideQuestDef sSideQuests[SIDE_QUEST_COUNT] = {
         .id = SIDE_QUEST_CANALAVE_COMPASS,
         .mapHeader = MAP_HEADER_CANALAVE_CITY,
         .unlockFlag = FLAG_FIRST_ARRIVAL_CANALAVE_CITY,
-        .type = SIDE_QUEST_TYPE_DUNGEON_PUZZLE,
+        .type = SIDE_QUEST_TYPE_RESCUE_DELIVERY,
         .targetCount = 0,
         .targetSpecies = SPECIES_NONE,
         .targetMove = MOVE_NONE,
         .activeFlag = FLAG_SQ_CANALAVE_COMPASS_ACTIVE,
         .doneFlag = FLAG_SQ_CANALAVE_COMPASS_DONE,
         .progressVar = 0,
-        .startLocation = "Harbor Inn",
-        .title = "Lost Compass",
-        .objective = "Solve Ravaged Path puzzle",
+        .startLocation = "Mistral 3F",
+        .title = "The Champion's Chart",
+        .objective = "Chart for Cynthia",
         .rewardName = "Soothe Bell",
+    },
+    [SIDE_QUEST_CANALAVE_NOTES] = {
+        .id = SIDE_QUEST_CANALAVE_NOTES,
+        .mapHeader = MAP_HEADER_CANALAVE_CITY,
+        .unlockFlag = FLAG_FIRST_ARRIVAL_CANALAVE_CITY,
+        .type = SIDE_QUEST_TYPE_RESCUE_DELIVERY,
+        .targetCount = 0,
+        .targetSpecies = SPECIES_NONE,
+        .targetMove = MOVE_NONE,
+        .activeFlag = FLAG_SQ_CANALAVE_NOTES_ACTIVE,
+        .doneFlag = FLAG_SQ_CANALAVE_NOTES_DONE,
+        .progressVar = 0,
+        .startLocation = "North Canalave",
+        .title = "Three Notes Home",
+        .objective = "Deliver sailor's note",
+        .rewardName = "Metronome",
+    },
+    // RESCUE_DELIVERY, not DEFEAT_SPECIES: the Route 218 Alpha rotates species, so the florist's
+    // script drives active -> done (off FLAG_ALPHA_ROUTE_218_FIRST_DEFEATED) instead of a count.
+    [SIDE_QUEST_CANALAVE_ALPHA] = {
+        .id = SIDE_QUEST_CANALAVE_ALPHA,
+        .mapHeader = MAP_HEADER_CANALAVE_CITY,
+        .unlockFlag = FLAG_FIRST_ARRIVAL_CANALAVE_CITY,
+        .type = SIDE_QUEST_TYPE_RESCUE_DELIVERY,
+        .targetCount = 0,
+        .targetSpecies = SPECIES_NONE,
+        .targetMove = MOVE_NONE,
+        .activeFlag = FLAG_SQ_CANALAVE_ALPHA_ACTIVE,
+        .doneFlag = FLAG_SQ_CANALAVE_ALPHA_DONE,
+        .progressVar = 0,
+        .startLocation = "Flower Stall",
+        .title = "Alpha of the Glade",
+        .objective = "Defeat R218 Alpha",
+        .rewardName = "Miracle Seed",
     },
 };
 
@@ -181,6 +215,9 @@ int SideQuests_GetForMap(SaveData *saveData, int mapHeader, SideQuestStatus *out
         count++;
     }
 
+    if (outList != NULL && count > maxOut) {
+        return maxOut;
+    }
     return count;
 }
 

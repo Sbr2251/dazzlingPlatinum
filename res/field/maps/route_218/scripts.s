@@ -1,4 +1,5 @@
 #include "macros/scrcmd.inc"
+#include "constants/alpha_pokemon.h"
 #include "res/text/bank/route_218.h"
 #include "res/field/maps/locals/route_218.h"
 
@@ -12,9 +13,13 @@
     ScriptEntry Route218_RivalTalk
     ScriptEntry Route218_SanctuarySign
     ScriptEntry Route218_GardevoirFountain
+    ScriptEntry Route218_AlphaEncounter
     ScriptEntryEnd
 
 Route218_OnTransition:
+    // The sanctuary Alpha is back on every visit, and which species holds the spot rotates.
+    ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_1
+    RollAlphaSlot ALPHA_SLOT_ROUTE_218, VAR_0x8000
     GoToIfGe VAR_EVERSPRING_RIVAL_SCENE_STATE, 1, Route218_HideRival
     GoToIfLt VAR_ARC2_PROGRESS, 50, Route218_HideRival
     ClearFlag FLAG_HIDE_EVERSPRING_RIVAL
@@ -227,6 +232,37 @@ Route218_GardevoirFountain:
     Message Route218_Text_GardevoirFountainWarmth
     WaitABPadPress
     CloseMessage
+    ReleaseAll
+    End
+
+// The rotating Alpha on the East Overlook Terrace (112, 747). No PlayCry here: RollAlphaSlot
+// leaves the species in the VAR_0x8000 scratch var at transition time, and nothing guarantees
+// a later script hasn't reused it, so the cry could name the wrong Pokemon.
+Route218_AlphaEncounter:
+    PlaySE SE_CONFIRM_sseq_3
+    LockAll
+    FacePlayer
+    WaitSE SE_CONFIRM_sseq_3
+    PlaySE SEQ_SE_DP_DODON_sseq
+    ShakeCamera 12, 2
+    Message Route218_Text_AlphaGlares
+    WaitABPadPress
+    CloseMessage
+    StartAlphaBattle ALPHA_SLOT_ROUTE_218
+    CheckWonBattle VAR_RESULT
+    GoToIfEq VAR_RESULT, FALSE, Route218_AlphaBlackOut
+    // Won or fled (CheckWonBattle is FALSE only on a loss or a draw): it's gone until you
+    // leave and come back, when OnTransition clears the hide flag and rerolls the slot.
+    SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_1
+    RemoveObject LOCALID_EVERSPRING_ALPHA
+    Message Route218_Text_AlphaBackedOff
+    WaitABPadPress
+    CloseMessage
+    ReleaseAll
+    End
+
+Route218_AlphaBlackOut:
+    BlackOutFromBattle
     ReleaseAll
     End
 

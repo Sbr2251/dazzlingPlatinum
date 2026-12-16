@@ -19,6 +19,7 @@
 #include "overlay006/wild_encounters.h"
 #include "savedata/save_table.h"
 
+#include "alpha_pokemon.h"
 #include "battle_regulation.h"
 #include "catching_show.h"
 #include "communication_information.h"
@@ -191,6 +192,13 @@ static BOOL FieldTask_Encounter(FieldTask *task)
 
     case 3:
         UpdateFieldSystemFromDTO(encounter->dto, fieldSystem);
+
+        if (encounter->dto->battleStatusMask & BATTLE_STATUS_ALPHA) {
+            // Before the loss path below frees the encounter and returns: this either way
+            // clears the active Alpha battle, and it sets the slot's first-clear flag only
+            // on an outright win.
+            AlphaBattle_End(SaveData_GetVarsFlags(fieldSystem->saveData), encounter->dto->resultMask);
+        }
 
         if (encounter->dto->battleType == BATTLE_TYPE_WILD_MON
             || encounter->dto->battleType == BATTLE_TYPE_ROAMER
@@ -599,6 +607,53 @@ void Encounter_NewTotemBattle(FieldTask *task, u8 encounterID, int *resultMaskPt
     if (config->boosted) {
         dto->battleStatusMask |= BATTLE_STATUS_TOTEM_BOOSTED;
     }
+
+    GameRecords_IncrementRecordValue(SaveData_GetGameRecords(fieldSystem->saveData), RECORD_WILD_BATTLES_FOUGHT);
+    StartEncounter(task, dto, EncEffects_CutInEffect(dto), EncEffects_BGM(dto), resultMaskPtr);
+}
+
+void Encounter_NewAlphaBattle(FieldTask *task, u8 slotId, int *resultMaskPtr)
+{
+    FieldBattleDTO *dto;
+    FieldSystem *fieldSystem = FieldTask_GetFieldSystem(task);
+    const AlphaPokemonEntry *entry = AlphaBattle_Begin(SaveData_GetVarsFlags(fieldSystem->saveData), slotId);
+
+    GF_ASSERT(entry != NULL);
+    if (entry == NULL) {
+        return;
+    }
+
+    RadarChain_Clear(fieldSystem->chain);
+
+    dto = FieldBattleDTO_New(HEAP_ID_FIELD2, BATTLE_TYPE_WILD_MON);
+    FieldBattleDTO_Init(dto, fieldSystem);
+
+    // The species the slot rolled for this visit, which is also the one standing in the
+    // overworld. Built as an ordinary scripted wild mon first, so it gets its level-up
+    // moves, a personality and an ability the usual way.
+    CreateWildMon_Scripted(fieldSystem, entry->species, entry->level, dto);
+
+    Pokemon *wildMon = Party_GetPokemonBySlotIndex(dto->parties[BATTLER_ENEMY_1], 0);
+    u32 ivs = 24; // an Alpha is the strongest thing on the route, and it should feel like it
+
+    Pokemon_SetValue(wildMon, MON_DATA_HP_IV, &ivs);
+    Pokemon_SetValue(wildMon, MON_DATA_ATK_IV, &ivs);
+    Pokemon_SetValue(wildMon, MON_DATA_DEF_IV, &ivs);
+    Pokemon_SetValue(wildMon, MON_DATA_SPEED_IV, &ivs);
+    Pokemon_SetValue(wildMon, MON_DATA_SPATK_IV, &ivs);
+    Pokemon_SetValue(wildMon, MON_DATA_SPDEF_IV, &ivs);
+    Pokemon_CalcStats(wildMon); // also moves current HP by the change in max HP, so it starts full
+
+    if (entry->rogueMega) {
+        // It carries its own stone, replacing any wild held item. The controller reads this
+        // back through AlphaBattle_GetRogueMegaData and Mega Evolves it turn 1.
+        u16 megaStone = entry->megaStone;
+        Pokemon_SetValue(wildMon, MON_DATA_HELD_ITEM, &megaStone);
+    }
+
+    // No BATTLE_STATUS_NO_RUNNING, unlike a Totem: the player can back out of an Alpha,
+    // and fleeing just doesn't earn the first clear. The bag refuses Poke Balls.
+    dto->battleStatusMask |= BATTLE_STATUS_ALPHA;
 
     GameRecords_IncrementRecordValue(SaveData_GetGameRecords(fieldSystem->saveData), RECORD_WILD_BATTLES_FOUGHT);
     StartEncounter(task, dto, EncEffects_CutInEffect(dto), EncEffects_BGM(dto), resultMaskPtr);

@@ -175,6 +175,44 @@
         "{STRVAR_1 3, 0, 0} returned the book to its\n",
         "place."
       ]
+    },
+    {
+      "id": "CanalaveLibrary2F_Text_Researcher",
+      "en_US": [
+        "I study Sinnoh's old sea routes.\n",
+        "Half of them end at ruins Cynthia\r",
+        "reached first! The Champion reads\n",
+        "a coast the way we read a book."
+      ]
+    },
+    {
+      "id": "CanalaveLibrary2F_Text_ResearcherChart",
+      "en_US": [
+        "You're from the Mistral? Then\n",
+        "this is for you. The chartmaker\r",
+        "left Cynthia's tide ledger in my\n",
+        "care, with orders not to smudge it.\r",
+        "You received the Tide Chart!\n",
+        "It smells of salt and fresh ink."
+      ]
+    },
+    {
+      "id": "CanalaveLibrary2F_Text_ResearcherReminder",
+      "en_US": [
+        "Take the Tide Chart to the\n",
+        "Navigator on the Mistral's 3F.\r",
+        "Cynthia's next voyage is waiting\n",
+        "on those tides."
+      ]
+    },
+    {
+      "id": "CanalaveLibrary2F_Text_ResearcherAfter",
+      "en_US": [
+        "I hope Cynthia finds whatever\n",
+        "ruin she's chasing this time.\r",
+        "She always sends the library\n",
+        "the strangest, best notes."
+      ]
     }
   ]
 }
