@@ -38,41 +38,45 @@ def frame_tiles(pixels, frame):
     return bytes(tiles)
 
 
-def pack():
-    width, height, pixels, colors = read_indexed_png(SHEET)
+def pack(source=SHEET, frames=FRAMES, palette_id=PALETTE, movie_tiles=46, movie_palette=49):
+    width, height, pixels, colors = read_indexed_png(source)
     if (width, height) != (256, 256) or len(colors) != 16 or max(pixels) > 15:
         raise ValueError("Expected a 256x256 indexed sprite sheet with 16 colors")
     header, names, members = narc.read_files(ARCHIVE)
-    for frame, member in enumerate(FRAMES):
+    for frame, member in enumerate(frames):
         data = members[member]
         if data[:4] != b"RGCN" or len(data) != 4160:
             raise ValueError(f"Unexpected intro NCGR at member {member}")
         # Keep the NCGR header and trailing SOPC block.
         members[member] = data[:48] + frame_tiles(pixels, frame) + data[4144:]
-    palette = members[PALETTE]
+    palette = members[palette_id]
     if palette[:4] != b"RLCN" or len(palette) != 552:
         raise ValueError("Unexpected intro palette")
     bank = struct.pack("<16H", *(rgb_to_bgr555(c) for c in colors))
-    members[PALETTE] = palette[:40] + bank + palette[72:]
+    members[palette_id] = palette[:40] + bank + palette[72:]
     intro = narc.build(header, names, members)
 
     # The title movie's NCER swaps the last two poses relative to Rowan.
     header, names, members = narc.read_files(MOVIE)
-    sheet, palette = members[46], members[49]
+    sheet, palette = members[movie_tiles], members[movie_palette]
     if sheet[:4] != b"RGCN" or len(sheet) != 16432 or palette[:4] != b"RLCN" or len(palette) != 552:
         raise ValueError("Unexpected opening movie sprite layout")
-    members[46] = sheet[:48] + b"".join(frame_tiles(pixels, i) for i in (0, 1, 3, 2))
-    members[49] = palette[:40] + bank + palette[72:]
+    members[movie_tiles] = sheet[:48] + b"".join(frame_tiles(pixels, i) for i in (0, 1, 3, 2))
+    members[movie_palette] = palette[:40] + bank + palette[72:]
     return {ARCHIVE: intro, MOVIE: narc.build(header, names, members)}
 
 
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(source=SHEET, **layout):
+    parser = argparse.ArgumentParser(description=f"Pack {source.name} into Rowan's intro and the opening movie.")
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
-    for path, data in pack().items():
+    for path, data in pack(source, **layout).items():
         if data == path.read_bytes():
             continue
         if args.check:
-            raise SystemExit(f"{path} does not match boy_intro.png")
+            raise SystemExit(f"{path} does not match {source.name}")
         path.write_bytes(data)
+
+
+if __name__ == "__main__":
+    main()

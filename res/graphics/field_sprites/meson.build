@@ -199,6 +199,7 @@ field_sprites_textures_32_px_single_palette = [
     { 'file': 'npc/looker_newspaper.png', 'basename': 'looker_newspaper' },
     { 'file': 'npc/garius.png', 'basename': 'garius' },
     { 'file': 'npc/cheren.png', 'basename': 'cheren' },
+    { 'file': 'npc/lucas.png', 'basename': 'lucas' },
 ]
 
 field_sprites_textures_single_frame = [

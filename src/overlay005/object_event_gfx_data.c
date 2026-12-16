@@ -699,6 +699,7 @@ const ObjectEventGfxRendererEntry gObjectEventGfxRenderersTable[] = {
     OBJ_EVENT_RENDERER(DIG_ROPE, &Unk_ov5_021FAF9C),
     OBJ_EVENT_RENDERER(GARIUS, &Unk_ov5_021FAFD8),
     OBJ_EVENT_RENDERER(CHEREN, &Unk_ov5_021FAFD8),
+    OBJ_EVENT_RENDERER(LUCAS, &Unk_ov5_021FB0F0),
     OBJ_EVENT_RENDERER(SENTINEL_ID,                           NULL),
 };
 
@@ -1173,6 +1174,7 @@ const ObjectEventGfxFileEntry gObjectEventGfxTexturesTable[] = {
     OBJ_EVENT_TEXTURE(DIG_ROPE, 0x1F1),
     OBJ_EVENT_TEXTURE(GARIUS, garius_nsbtx),
     OBJ_EVENT_TEXTURE(CHEREN, cheren_nsbtx),
+    OBJ_EVENT_TEXTURE(LUCAS, lucas_nsbtx),
     OBJ_EVENT_TEXTURE(SENTINEL_ID,                          0),
 };
 
@@ -1864,6 +1866,7 @@ const ObjectEventGfxModelAnimEntry gObjectEventGfxModelAnimsTable[] = {
     OBJ_EVENT_MODEL_ANIM(DIG_ROPE, GENERIC_32x32, ALTERNATING_FRAMES, sDialgaPalkiaBillboardAnims),
     OBJ_EVENT_MODEL_ANIM(GARIUS, GENERIC_32x32, GENERIC_WALK, sWalkBillboardAnims),
     OBJ_EVENT_MODEL_ANIM(CHEREN, GENERIC_32x32, GENERIC_WALK, sWalkBillboardAnims),
+    OBJ_EVENT_MODEL_ANIM(LUCAS, GENERIC_32x32, WALK_AND_RUN, sWalkRunBillboardAnims),
     OBJ_EVENT_MODEL_ANIM(SENTINEL_ID,                          SENTINEL_ID,                SENTINEL_ID,        NULL),
 };
 
@@ -2162,6 +2165,7 @@ const ObjectEventGfxRenderDetailsEntry gObjectEventGfxRenderDetailsTable[] = {
     OBJ_EVENT_DETAILS(DIG_ROPE, BILLBOARD, .hasShadow = TRUE, .trackType = TRACK_TYPE_NONE, .hasReflection = FALSE),
     OBJ_EVENT_DETAILS(GARIUS, BILLBOARD, .hasShadow = TRUE, .trackType = TRACK_TYPE_FOOTSTEPS, .hasReflection = TRUE),
     OBJ_EVENT_DETAILS(CHEREN, BILLBOARD, .hasShadow = TRUE, .trackType = TRACK_TYPE_FOOTSTEPS, .hasReflection = TRUE),
+    OBJ_EVENT_DETAILS(LUCAS, BILLBOARD, .hasShadow = TRUE, .trackType = TRACK_TYPE_FOOTSTEPS, .hasReflection = TRUE),
     OBJ_EVENT_DETAILS(SENTINEL_ID,                          NONE,       .hasShadow = FALSE, .trackType = TRACK_TYPE_NONE,      .hasReflection = FALSE ),
 };
 
@@ -2272,6 +2276,7 @@ const ObjectEventGfxFieldAnimsInitialPosEntry gObjectEventGfxOverworldAnimsIniti
     OBJ_EVENT_EFFECT_POS(DIG_ROPE, 0, 0, 0),
     OBJ_EVENT_EFFECT_POS(GARIUS, 0, 0, 0),
     OBJ_EVENT_EFFECT_POS(CHEREN, 0, 0, 0),
+    OBJ_EVENT_EFFECT_POS(LUCAS, 0, 0, 0),
 OBJ_EVENT_EFFECT_POS(SENTINEL_ID,                0,  0,   0),
 };
 // clang-format on

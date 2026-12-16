@@ -105,6 +105,7 @@ Billboard *ov5_021EB1A0(MapObject *mapObj)
     int v0 = MapObject_GetGraphicsID(mapObj);
 
     switch (v0) {
+    case OBJ_EVENT_GFX_LUCAS:
     case OBJ_EVENT_GFX_PLAYER_M:
     case OBJ_EVENT_GFX_PLAYER_F:
     case OBJ_EVENT_GFX_PLAYER_M_BIKE:
