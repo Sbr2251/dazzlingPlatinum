@@ -25,13 +25,32 @@
     {
       "id": "CanalaveNorthGateToVerityBluffs_Text_PolicemanNeedClearance",
       "en_US": [
-        "Hold on, Trainer! The cliff trail\n",
-        "up to Verity Bluffs is steep and\f",
-        "wild Pokémon are restless up top.\r",
+        "Hold on, Trainer! Strange tremors\n",
+        "keep rolling down from the summit,\f",
+        "and violet light flickers up there.\r",
         "You'll need Canalave's Basic Badge\n",
         "from Cheren and clearance from\f",
         "Professor Rowan at Canalave Library\f",
         "before I can let you climb!"
+      ]
+    },
+    {
+      "id": "CanalaveNorthGateToVerityBluffs_Text_SailorRiftWarning",
+      "en_US": [
+        "Careful up there! Earlier, some\n",
+        "dark-coated strangers hauled a\f",
+        "heavy metal frame up these stairs.\r",
+        "Now eerie violet light is pouring\n",
+        "down from the turret crown!"
+      ]
+    },
+    {
+      "id": "CanalaveNorthGateToVerityBluffs_Text_SummitTremor",
+      "en_US": [
+        "A deep tremor runs through the\n",
+        "tower stones...\r",
+        "Violet light flickers from the\n",
+        "summit above."
       ]
     }
   ]

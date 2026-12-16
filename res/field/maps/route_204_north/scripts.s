@@ -50,8 +50,13 @@ Route204North_ArrowSignpostFloaromaTown:
     End
 
 // ================================================================================================================
-// Arc 2, workstream s-route204: the Route 204 North half of screenplay 2.8 (the Resonator, Garius back from the
-// north with the Poketch line, S3).
+// DISABLED: the morning Resonator scene moved to Verity Bluffs, under the Spiral Tower summit where the
+// first Totem now lives. OnTransition hides Ruth, Cyrus, Garius, the cracked rock and both boulders on
+// every load, events.json carries no coord event, init.s has no frame table, and each Arc 2 entry point
+// below is an End stub. The bodies stay under *Disabled labels, unreachable, and the ScriptEntry slots
+// don't move. The stock trainers and signpost above are untouched.
+//
+// Historical notes (workstream s-route204, the Route 204 North half of screenplay 2.8):
 //
 // Flags (s-route204 block 0x0936-0x0939): none needed on this map. Map-local temporaries, set every load in
 // Route204North_OnTransition (0x20 is the stock cut tree):
@@ -75,18 +80,13 @@ Route204North_OnTransition:
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_18
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_19
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_20
-    GoToIfLt VAR_ARC2_PROGRESS, 16, Route204North_OnTransitionEnd
-    ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_20
-    GoToIfGe VAR_ARC2_PROGRESS, 19, Route204North_OnTransitionEnd
-    ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_16
-    ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_17
-    GoToIfGe VAR_ARC2_PROGRESS, 18, Route204North_OnTransitionEnd
-    ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_19
-Route204North_OnTransitionEnd:
     End
 
 // 16: morning, at the rock. Ruth hands over the Resonator.
 Route204North_Arc2OnFrameResonator:
+    End
+
+Route204North_Arc2OnFrameResonatorDisabled:
     LockAll
     WaitTime 20, VAR_RESULT
     ApplyMovement LOCALID_PLAYER, Route204North_Movement_FaceWest
@@ -109,6 +109,9 @@ Route204North_Arc2OnFrameResonator:
     End
 
 Route204North_Arc2Ruth:
+    End
+
+Route204North_Arc2RuthDisabled:
     PlaySE SE_CONFIRM_sseq_3
     LockAll
     FacePlayer
@@ -119,6 +122,9 @@ Route204North_Arc2Ruth:
     End
 
 Route204North_Arc2Cyrus:
+    End
+
+Route204North_Arc2CyrusDisabled:
     PlaySE SE_CONFIRM_sseq_3
     LockAll
     FacePlayer
@@ -129,6 +135,9 @@ Route204North_Arc2Cyrus:
     End
 
 Route204North_Arc2Garius:
+    End
+
+Route204North_Arc2GariusDisabled:
     PlaySE SE_CONFIRM_sseq_3
     LockAll
     FacePlayer
@@ -140,6 +149,9 @@ Route204North_Arc2Garius:
     End
 
 Route204North_Arc2Boulder:
+    End
+
+Route204North_Arc2BoulderDisabled:
     PlaySE SE_CONFIRM_sseq_3
     LockAll
     Message Route204North_Text_Arc2Boulder
@@ -150,6 +162,9 @@ Route204North_Arc2Boulder:
 
 // 17, the player steps onto the smashed rock's tile (171,675).
 Route204North_Arc2RockSmashed:
+    End
+
+Route204North_Arc2RockSmashedDisabled:
     LockAll
     SetVar VAR_ARC2_PROGRESS, 18
     ApplyMovement LOCALID_ARC2_RUTH, Route204North_Movement_RuthStepUp

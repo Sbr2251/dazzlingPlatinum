@@ -27,15 +27,10 @@ FloaromaTown_OnTransition_SkipCine:
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_17
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_18
     SetVar VAR_MAP_LOCAL_0x01, 0
-    CallIfEq VAR_ARC2_PROGRESS, 9, FloaromaTown_ArmWestGateCue
     GoToIfNe VAR_ARC2_PROGRESS, 19, FloaromaTown_Arc2TransitionEnd
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_17
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_18
     End
-
-FloaromaTown_ArmWestGateCue:
-    SetVar VAR_MAP_LOCAL_0x01, 1
-    Return
 
 FloaromaTown_Grunts:
     PlaySE SE_CONFIRM_sseq_3
@@ -278,12 +273,10 @@ FloaromaTown_CineCityEntry:
 FloaromaTown_CineCityEntryDone:
     End
 
+// Disabled: the first Totem now lives at Canalave's Spiral Tower summit, so there's
+// no Ravaged Path detour to cue here. The coord event is gone and OnTransition no
+// longer arms VAR_MAP_LOCAL_0x01; the slot stays so script numbering doesn't shift.
+// The evening Windworks scene above (VAR_ARC2_PROGRESS 19) is untouched.
 FloaromaTown_Arc2WestGateCue:
-    LockAll
     SetVar VAR_MAP_LOCAL_0x01, 0
-    PlaySE SEQ_SE_DP_BEEP_sseq
-    Message FloaromaTown_Text_Arc2WestGateCue
-    WaitButton
-    CloseMessage
-    ReleaseAll
     End

@@ -4,8 +4,8 @@
 #include "constants/totem_battle.h"
 
 // Arc 2 rift: MAP_HEADER_DW_RAVAGED_PATH (rift-a; screenplay 2.6-2.7). Phase 0: the Arc 1 seams floor (a DW B1F clone).
-//   entry   the overworld (s-route204, at VAR_ARC2_PROGRESS 13 -> 14) warps here: Warp MAP_HEADER_DW_RAVAGED_PATH, 20, 12, DIR_WEST
-//   exit    Warp MAP_HEADER_RAVAGED_PATH, 19, 46, DIR_SOUTH (in front of the closed rift)
+//   entry   the Verity Bluffs summit rift (at VAR_ARC2_PROGRESS 13 -> 14) warps here: Warp MAP_HEADER_DW_RAVAGED_PATH, 20, 12, DIR_WEST
+//   exit    Warp MAP_HEADER_VERITY_BLUFFS, 46, 658, DIR_SOUTH (the Spiral Tower summit, in front of the closed rift)
 //   calm    the Hitmonlee totem calmed: FLAG_TOTEM_HITMONLEE_DEFEATED, FLAG_HIDE_TOTEM_HITMONLEE, VAR_ARC2_PROGRESS = 15
 //
 // Route: the entry walkway, the jump-on ledge (12,14), onto the west wall x=11 at z=13, along the bottom row under the
@@ -209,7 +209,7 @@ DWRavagedPath_Totem:
     WaitFadeScreen
     DoDWWarp
     ReturnToField
-    Warp MAP_HEADER_RAVAGED_PATH, 19, 46, DIR_SOUTH
+    Warp MAP_HEADER_VERITY_BLUFFS, 46, 658, DIR_SOUTH
     FadeScreenIn
     WaitFadeScreen
     ReleaseAll

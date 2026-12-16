@@ -1,22 +1,5 @@
 {
-    "bg_events": [
-        {
-            "script": "RavagedPath_Arc2Rift",
-            "type": "BG_EVENT_TYPE_FACING",
-            "x": 19,
-            "z": 45,
-            "y": 0,
-            "player_facing_dir": "BG_EVENT_DIR_NORTH"
-        },
-        {
-            "script": "RavagedPath_Arc2Frame",
-            "type": "BG_EVENT_TYPE_FACING",
-            "x": 20,
-            "z": 45,
-            "y": 0,
-            "player_facing_dir": "BG_EVENT_DIR_NORTH"
-        }
-    ],
+    "bg_events": [],
     "object_events": [
         {
             "id": "LOCALID_ROCK_SMASH_1",
@@ -660,66 +643,5 @@
             "dest_warp_id": "WARP_RAVAGED_PATH"
         }
     ],
-    "coord_events": [
-        {
-            "script": "RavagedPath_Arc2SceneL0",
-            "x": 18,
-            "z": 49,
-            "y": 0,
-            "width": 3,
-            "length": 1,
-            "var": "VAR_ARC2_PROGRESS",
-            "value": 9
-        },
-        {
-            "script": "RavagedPath_Arc2SceneL0",
-            "x": 18,
-            "z": 49,
-            "y": 0,
-            "width": 3,
-            "length": 1,
-            "var": "VAR_ARC2_PROGRESS",
-            "value": 10
-        },
-        {
-            "script": "RavagedPath_Arc2SceneL0",
-            "x": 24,
-            "z": 42,
-            "y": 0,
-            "width": 1,
-            "length": 4,
-            "var": "VAR_ARC2_PROGRESS",
-            "value": 9
-        },
-        {
-            "script": "RavagedPath_Arc2SceneL0",
-            "x": 24,
-            "z": 42,
-            "y": 0,
-            "width": 1,
-            "length": 4,
-            "var": "VAR_ARC2_PROGRESS",
-            "value": 10
-        },
-        {
-            "script": "RavagedPath_Arc2Rift",
-            "x": 19,
-            "z": 45,
-            "y": 0,
-            "width": 1,
-            "length": 1,
-            "var": "VAR_ARC2_PROGRESS",
-            "value": 13
-        },
-        {
-            "script": "RavagedPath_Arc2Rift",
-            "x": 19,
-            "z": 45,
-            "y": 0,
-            "width": 1,
-            "length": 1,
-            "var": "VAR_ARC2_PROGRESS",
-            "value": 14
-        }
-    ]
+    "coord_events": []
 }

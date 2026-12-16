@@ -72,6 +72,16 @@
             "length": 3,
             "var": "VAR_MAP_LOCAL_0x00",
             "value": 1
+        },
+        {
+            "script": "CanalaveNorthGateToVerityBluffs_SummitTremor",
+            "x": 25,
+            "z": 17,
+            "y": 0,
+            "width": 4,
+            "length": 1,
+            "var": "VAR_MAP_LOCAL_0x01",
+            "value": 1
         }
     ]
 }

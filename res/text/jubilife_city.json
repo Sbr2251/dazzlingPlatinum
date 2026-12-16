@@ -1196,7 +1196,8 @@
       "id": "JubilifeCity_Text_Arc1CrateAnotherOne",
       "en_US": [
         "Eclipse Grunt: Rally crowds. Here.\n",
-        "Another one for the Ravaged Path."
+        "Another one for Canalave's north\f",
+        "tower."
       ]
     },
     {
@@ -1223,11 +1224,11 @@
     {
       "id": "JubilifeCity_Text_Arc1CrateLookerEnd",
       "en_US": [
-        "Man in a Trench Coat: Ravaged Path.\r",
+        "Man in a Trench Coat: Canalave's\n",
+        "north tower.\r",
         "...Yes. That fits.\r",
-        "Pokémon go in. Crates come out.\r",
-        "And I do not yet know what\n",
-        "happens in between."
+        "Another shipment headed west.\n",
+        "Let us see what they are moving."
       ]
     },
     {
