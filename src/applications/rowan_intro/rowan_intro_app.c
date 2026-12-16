@@ -27,6 +27,7 @@
 #include "list_menu.h"
 #include "main.h"
 #include "message.h"
+#include "narc.h"
 #include "overlay_manager.h"
 #include "palette.h"
 #include "pokemon.h"
@@ -141,6 +142,22 @@ enum ChoicesCase {
     CC_RIVAL_NAMES,
 };
 
+// Kept across the naming keyboard, which tears down and recreates all BGs.
+enum RowanIntroArtwork {
+    RI_ART_NONE,
+    RI_ART_ROWAN,
+    RI_ART_RIVAL,
+    RI_ART_PICKER,
+    RI_ART_SHRINK_BOY,
+    RI_ART_SHRINK_GIRL,
+};
+
+#define PORTRAIT_WIDTH_TILES  14
+#define PORTRAIT_HEIGHT_TILES 18
+#define PORTRAIT_COLORS       64
+#define PORTRAIT_BOY_MEMBER   50
+#define PORTRAIT_GIRL_MEMBER  51
+
 typedef struct RowanIntro {
     enum HeapID heapID;
     SaveData *saveData;
@@ -175,15 +192,9 @@ typedef struct RowanIntro {
     enum Gender playerGender;
     // This is an index into the tilemapLocations structure in RowanIntro_LoadLayer3Tilemap
     u8 bgLayer3TilemapIndex;
-    // These are indices into the tilemapLocations structure in RowanIntro_LoadTilemap.
-    u8 bgLayer1TilemapIndex;
-    u8 bgLayer2TilemapIndex;
-    // This is an index into the tilemapLocations structure in RowanIntro_LoadSubLayer3Tilemap
+    enum RowanIntroArtwork artwork;
     u8 bgSubLayer3TilemapIndex;
-    u8 maleRunAnimSpriteIndex;
-    u8 maleRunAnimUpdateCounter;
-    u8 femaleRunAnimSpriteIndex;
-    u8 femaleRunAnimUpdateCounter;
+    u16 portraitColors[2][PORTRAIT_COLORS];
     int delayUpdateCounter;
     int animProgressCounter;
     int animDelayUpdateCounter;
@@ -196,7 +207,7 @@ typedef struct RowanIntro {
 #ifdef SDK_PORT
 #define WIDE_ROWAN_INTRO_WIDTH        342
 #define WIDE_ROWAN_CENTER_SCROLL_X    (-4)  // tilemap cols 17..24 (x=136..200) -> screen x=140..204 (center 172 in 342px)
-#define WIDE_ROWAN_AVATAR_SPREAD_X    64    // Girl at x=76..140 (center 108), Boy at x=204..268 (center 236)
+#define WIDE_ROWAN_AVATAR_SPREAD_X    72
 #define WIDE_ROWAN_TILEMAP_COL_OFFSET 5     // shifts 32-col classic tilemap (cols 0..31) into cols 5..36 of 512x256 BG
 #define WIDE_ROWAN_MSG_LEFT           4
 #define WIDE_ROWAN_MSG_WIDTH          34    // 272px interior, outer frame cols 2..40 (16px left, 14px right margin)
@@ -250,7 +261,7 @@ static int RowanIntro_AvatarSpreadX(const RowanIntro *manager)
     }
 #endif
     (void)manager;
-    return 8 * 6;
+    return 8 * 7;
 }
 
 static void RowanIntro_VBlankCallback(void *manager);
@@ -303,8 +314,7 @@ BOOL RowanIntro_Init(ApplicationManager *appMan, int *unusedState)
     manager->playerNamingScreenArgs = NamingScreenArgs_Init(HEAP_ID_ROWAN_INTRO, NAMING_SCREEN_TYPE_PLAYER, 0, TRAINER_NAME_LEN, manager->options);
     manager->rivalNamingScreenArgs = NamingScreenArgs_Init(HEAP_ID_ROWAN_INTRO, NAMING_SCREEN_TYPE_RIVAL, 0, TRAINER_NAME_LEN, manager->options);
     manager->bgLayer3TilemapIndex = 0;
-    manager->bgLayer1TilemapIndex = 0;
-    manager->bgLayer2TilemapIndex = 0;
+    manager->artwork = RI_ART_NONE;
     manager->bgSubLayer3TilemapIndex = 0;
     manager->delayUpdateCounter = 0;
 
@@ -1360,61 +1370,87 @@ static void RowanIntro_LoadCharacterTilemap(RowanIntro *manager, enum BgLayer bg
     RowanIntro_ChangePaletteAndCopyTilemap(manager, bgLayer, palette);
 }
 
+// Banks 0..6 belong to the backdrop, windows and text. Each 8bpp
+// portrait uses four consecutive banks, so it can be dimmed independently.
+static int RowanIntro_PortraitPaletteOffset(enum Gender gender)
+{
+    return gender == GENDER_MALE ? PLTT_OFFSET(7) : PLTT_OFFSET(11);
+}
+
+static void RowanIntro_LoadPortrait(RowanIntro *manager, enum Gender gender)
+{
+    enum BgLayer layer = gender == GENDER_MALE ? BG_LAYER_MAIN_1 : BG_LAYER_MAIN_2;
+    int member = gender == GENDER_MALE ? PORTRAIT_BOY_MEMBER : PORTRAIT_GIRL_MEMBER;
+    int left = (32 - PORTRAIT_WIDTH_TILES) / 2;
+    u16 tilemap[PORTRAIT_WIDTH_TILES * PORTRAIT_HEIGHT_TILES];
+    u32 size;
+    u8 *data = NARC_AllocAndReadWholeMemberWithSize(NARC_INDEX_DEMO__INTRO__INTRO, member, manager->heapID, TRUE, &size);
+    const u32 paletteBytes = sizeof(manager->portraitColors[gender]);
+    const u32 tileBytes = NELEMS(tilemap) * TILE_SIZE_8BPP;
+
+    GF_ASSERT(size == paletteBytes + tileBytes);
+    memcpy(manager->portraitColors[gender], data, paletteBytes);
+    Bg_LoadPalette(layer, data, paletteBytes, RowanIntro_PortraitPaletteOffset(gender));
+
+    // 252 tiles plus the blank tile fit in the layer's 16 KiB character block.
+    Bg_SetControlParam(manager->bgConfig, layer, BG_CONTROL_PARAM_COLOR_MODE, GX_BG_COLORMODE_256);
+    Bg_ClearTilesRange(layer, TILE_SIZE_8BPP, 0, manager->heapID);
+    Bg_LoadTiles(manager->bgConfig, layer, data + paletteBytes, tileBytes, 1);
+    Heap_Free(data);
+
+    for (int i = 0; i < NELEMS(tilemap); i++) {
+        tilemap[i] = i + 1;
+    }
+#ifdef SDK_PORT
+    if (manager->wideMode) {
+        left += WIDE_ROWAN_TILEMAP_COL_OFFSET;
+    }
+#endif
+    Bg_ClearTilemap(manager->bgConfig, layer);
+    Bg_CopyToTilemapRect(manager->bgConfig, layer, left, 0, PORTRAIT_WIDTH_TILES, PORTRAIT_HEIGHT_TILES,
+        tilemap, 0, 0, PORTRAIT_WIDTH_TILES, PORTRAIT_HEIGHT_TILES);
+    Bg_CopyTilemapBufferToVRAM(manager->bgConfig, layer);
+}
+
+static void RowanIntro_SelectPortrait(RowanIntro *manager, enum Gender selected)
+{
+    enum Gender other = selected == GENDER_MALE ? GENDER_FEMALE : GENDER_MALE;
+    u16 dimmed[PORTRAIT_COLORS];
+
+    manager->playerGender = selected;
+    BlendPalette(manager->portraitColors[other], dimmed, PORTRAIT_COLORS, 9, GX_RGB(2, 2, 4));
+    Bg_LoadPalette(BG_LAYER_MAIN_1, manager->portraitColors[selected], sizeof(dimmed), RowanIntro_PortraitPaletteOffset(selected));
+    Bg_LoadPalette(BG_LAYER_MAIN_1, dimmed, sizeof(dimmed), RowanIntro_PortraitPaletteOffset(other));
+}
+
 static void RowanIntro_LoadTilemap(RowanIntro *manager)
 {
-    int tilemapNarcMemberIdx[][2] = {
-        { 0, 0 },
-        { 19, 20 },
-        { 9, 13 },
-        { 10, 13 },
-        { 11, 13 },
-        { 12, 13 },
-        { 14, 18 },
-        { 15, 18 },
-        { 16, 18 },
-        { 17, 18 },
-        { 21, 22 }
+    static const struct {
+        u8 tiles;
+        u8 palette;
+    } sprites[] = {
+        [RI_ART_ROWAN] = { 19, 20 },
+        [RI_ART_RIVAL] = { 21, 22 },
+        [RI_ART_SHRINK_BOY] = { 9, 13 },
+        [RI_ART_SHRINK_GIRL] = { 14, 18 },
     };
 
-    if ((manager->bgLayer1TilemapIndex != 0) && (manager->bgLayer1TilemapIndex < 12)) {
-        Graphics_LoadTilesToBgLayer(
-            NARC_INDEX_DEMO__INTRO__INTRO,
-            tilemapNarcMemberIdx[manager->bgLayer1TilemapIndex][0],
-            manager->bgConfig,
-            BG_LAYER_MAIN_1,
-            0,
-            0,
-            FALSE,
-            manager->heapID);
-        Graphics_LoadPalette(
-            NARC_INDEX_DEMO__INTRO__INTRO,
-            tilemapNarcMemberIdx[manager->bgLayer1TilemapIndex][1],
-            PAL_LOAD_MAIN_BG,
-            7 * (2 * 16),
-            2 * 16,
-            manager->heapID);
-        RowanIntro_LoadCharacterTilemap(manager, BG_LAYER_MAIN_1, 7);
+    if (manager->artwork == RI_ART_NONE) {
+        return;
+    }
+    if (manager->artwork == RI_ART_PICKER) {
+        RowanIntro_LoadPortrait(manager, GENDER_MALE);
+        RowanIntro_LoadPortrait(manager, GENDER_FEMALE);
+        return;
     }
 
-    if ((manager->bgLayer2TilemapIndex != 0) && (manager->bgLayer2TilemapIndex < 12)) {
-        Graphics_LoadTilesToBgLayer(
-            NARC_INDEX_DEMO__INTRO__INTRO,
-            tilemapNarcMemberIdx[manager->bgLayer2TilemapIndex][0],
-            manager->bgConfig,
-            BG_LAYER_MAIN_2,
-            0,
-            0,
-            FALSE,
-            manager->heapID);
-        Graphics_LoadPalette(
-            NARC_INDEX_DEMO__INTRO__INTRO,
-            tilemapNarcMemberIdx[manager->bgLayer2TilemapIndex][1],
-            PAL_LOAD_MAIN_BG,
-            8 * (2 * 16),
-            2 * 16,
-            manager->heapID);
-        RowanIntro_LoadCharacterTilemap(manager, BG_LAYER_MAIN_2, 8);
-    }
+    // Rowan, Garius and the final full-body shrink animation use 4bpp.
+    Bg_SetControlParam(manager->bgConfig, BG_LAYER_MAIN_1, BG_CONTROL_PARAM_COLOR_MODE, GX_BG_COLORMODE_16);
+    Graphics_LoadTilesToBgLayer(NARC_INDEX_DEMO__INTRO__INTRO, sprites[manager->artwork].tiles,
+        manager->bgConfig, BG_LAYER_MAIN_1, 0, 0, FALSE, manager->heapID);
+    Graphics_LoadPalette(NARC_INDEX_DEMO__INTRO__INTRO, sprites[manager->artwork].palette,
+        PAL_LOAD_MAIN_BG, PLTT_OFFSET(7), PALETTE_SIZE_BYTES, manager->heapID);
+    RowanIntro_LoadCharacterTilemap(manager, BG_LAYER_MAIN_1, 7);
 }
 
 static void RowanIntro_LoadSubLayer3Tilemap(RowanIntro *manager)
@@ -1484,65 +1520,6 @@ static BOOL RowanIntro_MoveBgLayer(RowanIntro *manager, enum BgLayer bgLayer, en
     }
 
     return isFinished;
-}
-
-static void RowanIntro_ResetAvatarRunAnimation(RowanIntro *manager)
-{
-    manager->maleRunAnimSpriteIndex = 0;
-    manager->maleRunAnimUpdateCounter = 0;
-    manager->femaleRunAnimSpriteIndex = 0;
-    manager->femaleRunAnimUpdateCounter = 0;
-}
-
-static void RowanIntro_AnimateAvatarRun(RowanIntro *manager)
-{
-    if (manager->playerGender == GENDER_MALE) {
-        if (manager->maleRunAnimUpdateCounter) {
-            manager->maleRunAnimUpdateCounter--;
-        } else {
-            manager->maleRunAnimSpriteIndex++;
-            manager->maleRunAnimSpriteIndex &= 3;
-            manager->maleRunAnimUpdateCounter = 4;
-        }
-
-        G2_SetBlendAlpha(GX_BLEND_PLANEMASK_BG2, GX_BLEND_PLANEMASK_BG3, 6, 10);
-
-        {
-            int maleSpriteNARCIndices[] = { 9, 10, 11, 12 };
-            Graphics_LoadTilesToBgLayer(
-                NARC_INDEX_DEMO__INTRO__INTRO,
-                maleSpriteNARCIndices[manager->maleRunAnimSpriteIndex],
-                manager->bgConfig,
-                BG_LAYER_MAIN_1,
-                0,
-                0,
-                FALSE,
-                manager->heapID);
-        }
-    } else {
-        if (manager->femaleRunAnimUpdateCounter) {
-            manager->femaleRunAnimUpdateCounter--;
-        } else {
-            manager->femaleRunAnimSpriteIndex++;
-            manager->femaleRunAnimSpriteIndex &= 3;
-            manager->femaleRunAnimUpdateCounter = 4;
-        }
-
-        G2_SetBlendAlpha(GX_BLEND_PLANEMASK_BG1, GX_BLEND_PLANEMASK_BG3, 6, 10);
-
-        {
-            int femaleSpriteNARCIndices[] = { 14, 15, 16, 17 };
-            Graphics_LoadTilesToBgLayer(
-                NARC_INDEX_DEMO__INTRO__INTRO,
-                femaleSpriteNARCIndices[manager->femaleRunAnimSpriteIndex],
-                manager->bgConfig,
-                BG_LAYER_MAIN_2,
-                0,
-                0,
-                FALSE,
-                manager->heapID);
-        }
-    }
 }
 
 static void RowanIntro_ResetBlending(RowanIntro *manager)
@@ -1626,8 +1603,7 @@ static BOOL RowanIntro_Run(RowanIntro *manager)
         break;
     case RI_STATE_FADE_IN_ROWAN_START:
         Sound_PlayBGM(SEQ_OPENING_sseq);
-        manager->bgLayer1TilemapIndex = 1;
-        manager->bgLayer2TilemapIndex = 0;
+        manager->artwork = RI_ART_ROWAN;
         RowanIntro_LoadTilemap(manager);
         Bg_SetOffset(
             manager->bgConfig,
@@ -1666,9 +1642,7 @@ static BOOL RowanIntro_Run(RowanIntro *manager)
     case RI_STATE_GENDR_FADE_IN_AVATAR_PREP: {
         int centerX = RowanIntro_CenterScrollX(manager);
         int spreadX = RowanIntro_AvatarSpreadX(manager);
-        RowanIntro_ResetAvatarRunAnimation(manager);
-        manager->bgLayer1TilemapIndex = 2;
-        manager->bgLayer2TilemapIndex = 6;
+        manager->artwork = RI_ART_PICKER;
         RowanIntro_LoadTilemap(manager);
         Bg_SetOffset(
             manager->bgConfig,
@@ -1694,7 +1668,7 @@ static BOOL RowanIntro_Run(RowanIntro *manager)
         break;
     case RI_STATE_GENDR_DIALOGUE:
         if (RowanIntro_DisplayMessage(manager, RowanIntro_Text_GenderDialogue, TRUE) == TRUE) {
-            manager->playerGender = GENDER_MALE;
+            RowanIntro_SelectPortrait(manager, GENDER_MALE);
 #ifdef SDK_PORT
             if (manager->wideMode) {
                 RowanIntro_DrainMainTouch();
@@ -1709,21 +1683,22 @@ static BOOL RowanIntro_Run(RowanIntro *manager)
         if (!confirmGender && manager->wideMode) {
             int tx, ty;
             if (SIM_Wide_PollMainTouch(&tx, &ty)) {
-                // Girl (BG2) sits at x=76..140, Boy (BG1) sits at x=204..268 (y=16..144).
+                int center = (16 + WIDE_ROWAN_TILEMAP_COL_OFFSET) * 8 - WIDE_ROWAN_CENTER_SCROLL_X;
+                int halfWidth = PORTRAIT_WIDTH_TILES * 4;
                 // First click on the unselected avatar selects it; clicking the selected avatar confirms.
-                if (ty >= 12 && ty < 152) {
-                    if (tx >= 56 && tx < 164) {
+                if (ty >= 0 && ty < PORTRAIT_HEIGHT_TILES * 8) {
+                    if (abs(tx - (center - WIDE_ROWAN_AVATAR_SPREAD_X)) < halfWidth) {
                         if (manager->playerGender == GENDER_FEMALE) {
                             confirmGender = TRUE;
                         } else {
-                            manager->playerGender = GENDER_FEMALE;
+                            RowanIntro_SelectPortrait(manager, GENDER_FEMALE);
                             Sound_PlayEffect(SE_CONFIRM_sseq_3);
                         }
-                    } else if (tx >= 178 && tx < 286) {
+                    } else if (abs(tx - (center + WIDE_ROWAN_AVATAR_SPREAD_X)) < halfWidth) {
                         if (manager->playerGender == GENDER_MALE) {
                             confirmGender = TRUE;
                         } else {
-                            manager->playerGender = GENDER_MALE;
+                            RowanIntro_SelectPortrait(manager, GENDER_MALE);
                             Sound_PlayEffect(SE_CONFIRM_sseq_3);
                         }
                     }
@@ -1732,10 +1707,6 @@ static BOOL RowanIntro_Run(RowanIntro *manager)
         }
 #endif
         if (confirmGender) {
-            manager->fadeBgLayerCurAlpha = 6;
-            manager->fadeBgLayerCurAlphaInv = 10;
-            manager->fadeBgLayerState = FBL_STATE_FADE_OUT;
-
             if (manager->playerGender == GENDER_MALE) {
                 manager->state = RI_STATE_GENDR_FADE_OUT_AVATAR_FEMALE;
             } else {
@@ -1746,15 +1717,14 @@ static BOOL RowanIntro_Run(RowanIntro *manager)
 
         if ((gSystem.pressedKeys & PAD_KEY_LEFT) == PAD_KEY_LEFT || (gSystem.pressedKeys & PAD_KEY_RIGHT) == PAD_KEY_RIGHT) {
             if (manager->playerGender == GENDER_MALE) {
-                manager->playerGender = GENDER_FEMALE;
+                RowanIntro_SelectPortrait(manager, GENDER_FEMALE);
             } else {
-                manager->playerGender = GENDER_MALE;
+                RowanIntro_SelectPortrait(manager, GENDER_MALE);
             }
 
             Sound_PlayEffect(SE_CONFIRM_sseq_3);
         }
 
-        RowanIntro_AnimateAvatarRun(manager);
     } break;
     case RI_STATE_GENDR_FADE_OUT_AVATAR_FEMALE:
         if (RowanIntro_FadeBgLayer(manager, BG_LAYER_MAIN_2, FADE_OUT) == TRUE) {
@@ -1917,8 +1887,7 @@ static BOOL RowanIntro_Run(RowanIntro *manager)
         }
     } break;
     case RI_STATE_LOAD_ROWAN_TILEMAP_0:
-        manager->bgLayer1TilemapIndex = 1;
-        manager->bgLayer2TilemapIndex = 0;
+        manager->artwork = RI_ART_ROWAN;
         RowanIntro_LoadTilemap(manager);
         Bg_SetOffset(
             manager->bgConfig,
@@ -1943,8 +1912,7 @@ static BOOL RowanIntro_Run(RowanIntro *manager)
         }
         break;
     case RI_STATE_LOAD_RIVAL_TILEMAP:
-        manager->bgLayer1TilemapIndex = 10;
-        manager->bgLayer2TilemapIndex = 0;
+        manager->artwork = RI_ART_RIVAL;
         RowanIntro_LoadTilemap(manager);
         manager->state = RI_STATE_FADE_IN_RIVAL;
         break;
@@ -2057,8 +2025,7 @@ static BOOL RowanIntro_Run(RowanIntro *manager)
         }
         break;
     case RI_STATE_LOAD_ROWAN_TILEMAP_1:
-        manager->bgLayer1TilemapIndex = 1;
-        manager->bgLayer2TilemapIndex = 0;
+        manager->artwork = RI_ART_ROWAN;
         RowanIntro_LoadTilemap(manager);
         Bg_SetOffset(
             manager->bgConfig,
@@ -2097,15 +2064,8 @@ static BOOL RowanIntro_Run(RowanIntro *manager)
         }
         break;
     case RI_STATE_LOAD_MINI_AVATAR:
-        if (manager->playerGender == GENDER_MALE) {
-            manager->bgLayer1TilemapIndex = 2;
-            manager->bgLayer2TilemapIndex = 0;
-            RowanIntro_LoadTilemap(manager);
-        } else {
-            manager->bgLayer1TilemapIndex = 6;
-            manager->bgLayer2TilemapIndex = 0;
-            RowanIntro_LoadTilemap(manager);
-        }
+        manager->artwork = manager->playerGender == GENDER_MALE ? RI_ART_SHRINK_BOY : RI_ART_SHRINK_GIRL;
+        RowanIntro_LoadTilemap(manager);
         Bg_SetOffset(
             manager->bgConfig,
             BG_LAYER_MAIN_1,
