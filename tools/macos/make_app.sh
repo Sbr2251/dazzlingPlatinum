@@ -33,6 +33,9 @@ fi
 if [ -n "$GEN5_DIR" ] && [ -f "$GEN5_DIR/manifest.json" ] && [ -f "$GEN5_DIR/stages/plain_route.glb" ]; then
   mkdir -p "$C/Resources/game/gen5_assets"
   cp -RL "$GEN5_DIR/." "$C/Resources/game/gen5_assets/"
+  if [ -d "$C/Resources/game/gen5_assets/trainers" ]; then
+    python3 "$ROOT/tools/gen5_extract/pack_player.py" "$C/Resources/game/gen5_assets/trainers"
+  fi
 fi
 # BDSP HD battle HUD font assets (OFL)
 [ -d "$ROOT/res/hudhd" ] && cp -R "$ROOT/res/hudhd" "$C/Resources/game/hudhd"
