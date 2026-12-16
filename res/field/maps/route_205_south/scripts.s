@@ -15,9 +15,6 @@
 // Map-local: FLAG_MAP_LOCAL_HIDE_OBSTACLE_16 hides the Minun and the crate, FLAG_MAP_LOCAL_HIDE_OBSTACLE_17 the Plusle (shown only in the scene);
 // VAR_MAP_LOCAL_0x01 = 1 arms the buzz coord event.
 #define FLAG_QUESTS_PAIR_REUNITED FLAG_ARC2_LEAD_A
-#define LOCALID_QUESTS_MINUN  32
-#define LOCALID_QUESTS_CRATE  33
-#define LOCALID_QUESTS_PLUSLE 34
 
 
     ScriptEntry Route205South_OnTransition
