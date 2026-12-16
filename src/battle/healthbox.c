@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "constants/battle.h"
 #include "constants/graphics.h"
 #include "constants/heap.h"
 #include "constants/pokemon.h"
@@ -16,6 +17,7 @@
 
 #include "battle/battle_system.h"
 
+#include "alpha_pokemon.h"
 #include "assert.h"
 #include "bg_window.h"
 #include "font_special_chars.h"
@@ -1472,27 +1474,73 @@ static const u8 sHealthboxMegaIcon[HEALTHBOX_MEGA_ICON_HEIGHT][HEALTHBOX_MEGA_IC
     { 0x0, 0x0, 0x0, 0x0, 0x0, 0x2, 0x2, 0x0, 0x0, 0x0, 0x0 },
 };
 
-static void HealthBox_DrawMegaIcon(u8 *pixels)
+#define HEALTHBOX_ALPHA_ICON_WIDTH  11
+#define HEALTHBOX_ALPHA_ICON_HEIGHT 13
+#define HEALTHBOX_ALPHA_ICON_Y      1
+#define HEALTHBOX_ALPHA_NAME_X      (HEALTHBOX_ALPHA_ICON_WIDTH + 1)
+
+// The Alpha emblem of Legends: Arceus / Z-A, a horned crimson head with glowing slanted eyes,
+// in healthbox palette indices (sGen5HealthboxPalette): 0x0 keeps the name background, 0x5 is
+// the near-black outline, 0x9 the deep crimson face, 0xA the bright crimson of the horns and
+// brow, and 0xE the white of the eyes and fang. The eyes step down toward the nose, which is
+// what sells the glower at this size.
+static const u8 sHealthboxAlphaIcon[HEALTHBOX_ALPHA_ICON_HEIGHT][HEALTHBOX_ALPHA_ICON_WIDTH] = {
+    { 0x5, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x5 },
+    { 0x5, 0x5, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x5, 0x5 },
+    { 0x5, 0xA, 0x5, 0x0, 0x0, 0x0, 0x0, 0x0, 0x5, 0xA, 0x5 },
+    { 0x5, 0xA, 0xA, 0x5, 0x0, 0x0, 0x0, 0x5, 0xA, 0xA, 0x5 },
+    { 0x0, 0x5, 0xA, 0x9, 0x5, 0x5, 0x5, 0x9, 0xA, 0x5, 0x0 },
+    { 0x0, 0x0, 0x5, 0x9, 0x9, 0xA, 0x9, 0x9, 0x5, 0x0, 0x0 },
+    { 0x0, 0x5, 0x9, 0x9, 0x9, 0x9, 0x9, 0x9, 0x9, 0x5, 0x0 },
+    { 0x5, 0x9, 0xE, 0xE, 0x9, 0x5, 0x9, 0xE, 0xE, 0x9, 0x5 },
+    { 0x5, 0x9, 0x9, 0x9, 0xE, 0x5, 0xE, 0x9, 0x9, 0x9, 0x5 },
+    { 0x0, 0x5, 0x9, 0x9, 0x9, 0x9, 0x9, 0x9, 0x9, 0x5, 0x0 },
+    { 0x0, 0x0, 0x5, 0x9, 0x5, 0xE, 0x5, 0x9, 0x5, 0x0, 0x0 },
+    { 0x0, 0x0, 0x0, 0x5, 0x9, 0x9, 0x9, 0x5, 0x0, 0x0, 0x0 },
+    { 0x0, 0x0, 0x0, 0x0, 0x5, 0x5, 0x5, 0x0, 0x0, 0x0, 0x0 },
+};
+
+// Stamp a palette-index icon onto the 4bpp name window, skipping transparent pixels and
+// anything that would fall outside the window. xOffset lets the Alpha and Mega icons stack
+// in front of the name, which a rogue Mega Alpha wears both of.
+static void HealthBox_DrawNameIcon(u8 *pixels, const u8 *icon, int width, int height, int xOffset, int yOffset)
 {
-    for (int y = 0; y < HEALTHBOX_MEGA_ICON_HEIGHT; y++) {
-        int py = HEALTHBOX_MEGA_ICON_Y + y;
+    for (int y = 0; y < height; y++) {
+        int py = yOffset + y;
 
-        for (int x = 0; x < HEALTHBOX_MEGA_ICON_WIDTH; x++) {
-            u8 color = sHealthboxMegaIcon[y][x];
+        if (py < 0 || py >= HEALTHBOX_NAME_BLOCK_COUNT_Y * 8) {
+            continue;
+        }
 
-            if (color == 0) {
+        for (int x = 0; x < width; x++) {
+            int px = xOffset + x;
+            u8 color = icon[y * width + x];
+
+            if (color == 0 || px < 0 || px >= HEALTHBOX_NAME_BLOCK_COUNT_X * 8) {
                 continue;
             }
 
-            u8 *p = &pixels[((py / 8) * HEALTHBOX_NAME_BLOCK_COUNT_X + x / 8) * HEALTHBOX_WINDOW_BLOCK_SIZE + (py % 8) * 4 + (x % 8) / 2];
+            u8 *p = &pixels[((py / 8) * HEALTHBOX_NAME_BLOCK_COUNT_X + px / 8) * HEALTHBOX_WINDOW_BLOCK_SIZE + (py % 8) * 4 + (px % 8) / 2];
 
-            if (x & 1) {
+            if (px & 1) {
                 *p = (*p & 0x0F) | (color << 4);
             } else {
                 *p = (*p & 0xF0) | color;
             }
         }
     }
+}
+
+static void HealthBox_DrawMegaIcon(u8 *pixels, int xOffset)
+{
+    HealthBox_DrawNameIcon(pixels, &sHealthboxMegaIcon[0][0],
+        HEALTHBOX_MEGA_ICON_WIDTH, HEALTHBOX_MEGA_ICON_HEIGHT, xOffset, HEALTHBOX_MEGA_ICON_Y);
+}
+
+static void HealthBox_DrawAlphaIcon(u8 *pixels, int xOffset)
+{
+    HealthBox_DrawNameIcon(pixels, &sHealthboxAlphaIcon[0][0],
+        HEALTHBOX_ALPHA_ICON_WIDTH, HEALTHBOX_ALPHA_ICON_HEIGHT, xOffset, HEALTHBOX_ALPHA_ICON_Y);
 }
 
 /**
@@ -1524,14 +1572,33 @@ static void HealthBox_DrawBattlerName(HealthBox *healthbox)
 
     Window_AddToTopLeftCorner(bgl, &window, HEALTHBOX_NAME_BLOCK_COUNT_X, HEALTHBOX_NAME_BLOCK_COUNT_Y, HEALTHBOX_NAME_WINDOW_OFFSET, bgCol);
 
-    // A Mega-evolved Pokemon gets the Mega symbol in front of its name.
+    // An Alpha gets the crimson Alpha emblem in front of its name, a Mega-evolved Pokemon the
+    // Mega symbol, and a rogue Mega Alpha wears both, Alpha first. Only enemy slot 1 is the
+    // Alpha: the ally it summons into slot 2 is an ordinary Pokemon and keeps a plain name.
+    BOOL isAlpha = AlphaBattle_IsActive(healthbox->battleSys) && healthbox->battler == BATTLER_ENEMY_1;
     BOOL isMega = Pokemon_IsMegaEvolved(mon);
+    int nameX = 0;
+    int alphaX = 0;
+    int megaX = 0;
 
-    Text_AddPrinterWithParamsColorAndSpacing(&window, FONT_SYSTEM, nickname, isMega ? HEALTHBOX_MEGA_NAME_X : 0, 0, TEXT_SPEED_NO_TRANSFER, txtCol, 0, 0, NULL);
+    if (isAlpha) {
+        alphaX = nameX;
+        nameX += HEALTHBOX_ALPHA_NAME_X;
+    }
+    if (isMega) {
+        megaX = nameX;
+        nameX += HEALTHBOX_MEGA_NAME_X;
+    }
+
+    Text_AddPrinterWithParamsColorAndSpacing(&window, FONT_SYSTEM, nickname, nameX, 0, TEXT_SPEED_NO_TRANSFER, txtCol, 0, 0, NULL);
     buf = window.pixels;
 
+    // The icons land after the text printer has run, so it can't paint over them.
+    if (isAlpha) {
+        HealthBox_DrawAlphaIcon(buf, alphaX);
+    }
     if (isMega) {
-        HealthBox_DrawMegaIcon(buf);
+        HealthBox_DrawMegaIcon(buf, megaX);
     }
 
     // copy the window's data into VRAM over the painted healthbox

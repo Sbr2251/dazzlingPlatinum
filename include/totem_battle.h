@@ -22,11 +22,16 @@ typedef struct TotemEncounterConfig {
 
 const TotemEncounterConfig *TotemBattle_GetEncounterConfig(u8 encounterID);
 BOOL TotemBattle_IsActive(BattleSystem *battleSys);
+// TRUE for the shared 1v2 SOS layout (Totem or Alpha): one player battler against a boss that
+// summons an ally. Gate layout, summoning, win and EXP rules on this, and gate anything that is
+// really about Totems (the turn-1 aura and its stat boosts, Totem wording, no running) on
+// TotemBattle_IsActive instead, so Alphas never pick those up.
+BOOL TotemBattle_UsesSosLayout(BattleSystem *battleSys);
 BOOL TotemBattle_IsPermanentlyInactiveBattler(BattleSystem *battleSys, int battler);
 BOOL TotemBattle_IsInactiveBattler(BattleSystem *battleSys, BattleContext *battleCtx, int battler);
 
 // While the Totem is alone it stands centre stage, where a wild single stands, and steps right
-// to its doubles spot when it summons an ally. The offset is 0 outside Totem battles.
+// to its doubles spot when it summons an ally. The offset is 0 outside SOS battles.
 void TotemBattle_ResetLayout(BattleSystem *battleSys);
 int TotemBattle_HomeOffsetX(int battlerType);
 void TotemBattle_SetHomeOffsetX(int offset);

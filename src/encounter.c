@@ -7,6 +7,7 @@
 #include "constants/fieldmap.h"
 #include "constants/heap.h"
 #include "constants/pokemon.h"
+#include "constants/species.h"
 #include "generated/abilities.h"
 #include "generated/game_records.h"
 #include "generated/moves.h"
@@ -625,7 +626,9 @@ void Encounter_NewAlphaBattle(FieldTask *task, u8 slotId, int *resultMaskPtr)
 
     RadarChain_Clear(fieldSystem->chain);
 
-    dto = FieldBattleDTO_New(HEAP_ID_FIELD2, BATTLE_TYPE_WILD_MON);
+    // Doubles, exactly like Encounter_NewTotemBattle: the Alpha starts alone against the
+    // player's lead, and the second enemy slot is where a summoned ally lands (1v2).
+    dto = FieldBattleDTO_New(HEAP_ID_FIELD2, BATTLE_TYPE_WILD_MON | BATTLE_TYPE_DOUBLES);
     FieldBattleDTO_Init(dto, fieldSystem);
 
     // The species the slot rolled for this visit, which is also the one standing in the
@@ -651,8 +654,18 @@ void Encounter_NewAlphaBattle(FieldTask *task, u8 slotId, int *resultMaskPtr)
         Pokemon_SetValue(wildMon, MON_DATA_HELD_ITEM, &megaStone);
     }
 
-    // No BATTLE_STATUS_NO_RUNNING, unlike a Totem: the player can back out of an Alpha,
-    // and fleeing just doesn't earn the first clear. The bag refuses Poke Balls.
+    // Its summonable allies, in enemy party slots 1 and 2 behind the Alpha. Ordinary
+    // scripted wild mons -- no Alpha IVs and no stone, since the Alpha is the threat and
+    // these are just the route answering its call.
+    for (int i = 0; i < ALPHA_MAX_ALLY_SUMMONS; i++) {
+        if (entry->allies[i].species != SPECIES_NONE) {
+            CreateWildMon_Scripted(fieldSystem, entry->allies[i].species, entry->allies[i].level, dto);
+        }
+    }
+
+    // Neither BATTLE_STATUS_TOTEM nor BATTLE_STATUS_NO_RUNNING: an Alpha gets no Totem stat
+    // boosts, and the player can back out of one -- fleeing just doesn't earn the first
+    // clear. The bag refuses Poke Balls.
     dto->battleStatusMask |= BATTLE_STATUS_ALPHA;
 
     GameRecords_IncrementRecordValue(SaveData_GetGameRecords(fieldSystem->saveData), RECORD_WILD_BATTLES_FOUGHT);

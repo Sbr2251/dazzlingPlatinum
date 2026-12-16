@@ -19,11 +19,22 @@ struct VarsFlags;
 // An entry marked rogueMega Mega Evolves on its own at the start of the battle, with no
 // trainer and no Key Stone behind it.
 
+// Allies an Alpha can call in over the course of a battle, matching TOTEM_MAX_ALLY_SUMMONS:
+// encounter.c puts the Alpha in enemy party slot 0 and these in slots 1 and 2, and the battle
+// is built as doubles so the 1v2 SOS layout has somewhere to put them.
+#define ALPHA_MAX_ALLY_SUMMONS 2
+
+typedef struct AlphaAllySpec {
+    u16 species; // SPECIES_NONE: no ally in this slot
+    u8 level;
+} AlphaAllySpec;
+
 typedef struct AlphaPokemonEntry {
     u16 species;
     u8 level;
     BOOL rogueMega; // TRUE: this Alpha Mega Evolves by itself on turn 1
     u16 megaStone; // the stone it holds when rogueMega; must match an sMegaEvolutionTable entry
+    AlphaAllySpec allies[ALPHA_MAX_ALLY_SUMMONS]; // native route species it summons for help
 } AlphaPokemonEntry;
 
 typedef struct AlphaPokemonSlot {

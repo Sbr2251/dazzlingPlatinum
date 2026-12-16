@@ -4,6 +4,7 @@
 #include "constants/pokemon.h"
 #include "generated/species.h"
 
+#include "alpha_pokemon.h"
 #include "battle/battle_context.h"
 #include "battle/battle_system.h"
 
@@ -95,9 +96,14 @@ BOOL TotemBattle_IsActive(BattleSystem *battleSys)
     return (BattleSystem_GetBattleStatusMask(battleSys) & BATTLE_STATUS_TOTEM) != 0;
 }
 
+BOOL TotemBattle_UsesSosLayout(BattleSystem *battleSys)
+{
+    return TotemBattle_IsActive(battleSys) || AlphaBattle_IsActive(battleSys);
+}
+
 BOOL TotemBattle_IsPermanentlyInactiveBattler(BattleSystem *battleSys, int battler)
 {
-    return TotemBattle_IsActive(battleSys) && battler == BATTLER_PLAYER_2;
+    return TotemBattle_UsesSosLayout(battleSys) && battler == BATTLER_PLAYER_2;
 }
 
 BOOL TotemBattle_IsInactiveBattler(BattleSystem *battleSys, BattleContext *battleCtx, int battler)
@@ -106,14 +112,14 @@ BOOL TotemBattle_IsInactiveBattler(BattleSystem *battleSys, BattleContext *battl
         return TRUE;
     }
 
-    return TotemBattle_IsActive(battleSys)
+    return TotemBattle_UsesSosLayout(battleSys)
         && battler == BATTLER_ENEMY_2
         && battleCtx->selectedPartySlot[battler] == MAX_PARTY_SIZE;
 }
 
 void TotemBattle_ResetLayout(BattleSystem *battleSys)
 {
-    sTotemHomeOffsetX = (battleSys != NULL && TotemBattle_IsActive(battleSys)) ? TOTEM_ALONE_OFFSET_X : 0;
+    sTotemHomeOffsetX = (battleSys != NULL && TotemBattle_UsesSosLayout(battleSys)) ? TOTEM_ALONE_OFFSET_X : 0;
     sHealthbarsHidden = FALSE;
 }
 

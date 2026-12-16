@@ -1854,8 +1854,8 @@ static BOOL BtlCmd_PlayFaintAnimation(BattleSystem *battleSys, BattleContext *ba
         SideQuests_OnEnemyFainted(battleSys->saveData, battleCtx->battleMons[battleCtx->faintedMon].species);
     }
 
-    // A Totem's summoned allies give no EXP
-    if (TotemBattle_IsActive(battleSys) == FALSE || battleCtx->faintedMon != BATTLER_ENEMY_2) {
+    // A summoned SOS ally (Totem or Alpha) gives no EXP
+    if (TotemBattle_UsesSosLayout(battleSys) == FALSE || battleCtx->faintedMon != BATTLER_ENEMY_2) {
         battleCtx->battleStatusMask2 |= FlagIndex(battleCtx->faintedMon) << SYSCTL_PAYOUT_EXP_SHIFT;
     }
 

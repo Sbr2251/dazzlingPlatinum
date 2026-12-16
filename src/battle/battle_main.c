@@ -1446,8 +1446,8 @@ static void BattleSys_New(BattleSystem *battleSys, FieldBattleDTO *dto)
             BattleContext_Set(battleSys, battleSys->battleCtx, BATTLECTX_SELECTED_PARTY_SLOT, i, slot);
         }
 
-        if (battleSys->battleStatusMask & BATTLE_STATUS_TOTEM) {
-            // Totem battles are one player battler against the Totem + ally:
+        if (battleSys->battleStatusMask & (BATTLE_STATUS_TOTEM | BATTLE_STATUS_ALPHA)) {
+            // SOS battles (Totem or Alpha) are one player battler against the boss + ally:
             // the second player slot is permanently inactive (as
             // BattleControllerPlayer_InitBattleMons also sets). Use the
             // empty-slot sentinel from the start so a one-Pokemon party -

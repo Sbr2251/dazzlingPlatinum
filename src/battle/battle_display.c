@@ -2648,7 +2648,7 @@ static void Task_ShowPokemon(SysTask *task, void *data)
 
     switch (monShowData->state) {
     case 0:
-        if (TotemBattle_IsActive(monShowData->battleSys) && monShowData->battler == BATTLER_ENEMY_2) {
+        if (TotemBattle_UsesSosLayout(monShowData->battleSys) && monShowData->battler == BATTLER_ENEMY_2) {
             BattleDisplay_SummonTotemAlly(monShowData);
             break;
         }

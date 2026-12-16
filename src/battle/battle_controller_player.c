@@ -240,7 +240,7 @@ static void BattleControllerPlayer_InitBattleMons(BattleSystem *battleSys, Battl
 {
     int maxBattlers = BattleSystem_GetMaxBattlers(battleSys);
 
-    if (TotemBattle_IsActive(battleSys)) {
+    if (TotemBattle_UsesSosLayout(battleSys)) {
         battleCtx->selectedPartySlot[BATTLER_PLAYER_2] = MAX_PARTY_SIZE;
         battleCtx->selectedPartySlot[BATTLER_ENEMY_2] = MAX_PARTY_SIZE;
         battleCtx->battlersSwitchingMask |= FlagIndex(BATTLER_PLAYER_2) | FlagIndex(BATTLER_ENEMY_2);
@@ -4319,8 +4319,8 @@ static BOOL BattleControllerPlayer_ReplaceFainted(BattleSystem *battleSys, Battl
             continue;
         }
 
-        // Neither the Totem nor its ally is replaced; the Totem's other allies only come in by summon
-        if (TotemBattle_IsActive(battleSys)
+        // Neither the boss nor its ally is replaced; the boss's other allies only come in by summon
+        if (TotemBattle_UsesSosLayout(battleSys)
             && (i == BATTLER_ENEMY_1 || i == BATTLER_ENEMY_2)
             && battleCtx->battleMons[i].curHP == 0) {
             battleCtx->battlersSwitchingMask |= FlagIndex(i);
@@ -4431,11 +4431,28 @@ static BOOL BattleControllerPlayer_ReplaceFainted(BattleSystem *battleSys, Battl
  */
 static BOOL BattleControllerPlayer_TrySummonTotemAlly(BattleSystem *battleSys, BattleContext *battleCtx)
 {
-    if (TotemBattle_IsActive(battleSys) == FALSE
+    if (TotemBattle_UsesSosLayout(battleSys) == FALSE
         || battleCtx->battleMons[BATTLER_ENEMY_1].curHP == 0
         || battleCtx->totemSummonAttempted
         || battleCtx->totemSummonsUsed >= TOTEM_MAX_ALLY_SUMMONS
         || battleCtx->selectedPartySlot[BATTLER_ENEMY_2] != MAX_PARTY_SIZE) {
+        return FALSE;
+    }
+
+    // A Totem always fields the full party, but an Alpha may carry fewer than two allies, so
+    // never read past the end of its party, and never summon a slot with nothing living in it.
+    Party *enemyParty = BattleSystem_GetParty(battleSys, BATTLER_ENEMY_1);
+
+    if ((int)(battleCtx->totemSummonsUsed + 1) >= Party_GetCurrentCount(enemyParty)) {
+        return FALSE;
+    }
+
+    Pokemon *ally = Party_GetPokemonBySlotIndex(enemyParty, battleCtx->totemSummonsUsed + 1);
+
+    if (ally == NULL
+        || Pokemon_GetValue(ally, MON_DATA_SPECIES_OR_EGG, NULL) == SPECIES_NONE
+        || Pokemon_GetValue(ally, MON_DATA_SPECIES_OR_EGG, NULL) == SPECIES_EGG
+        || Pokemon_GetValue(ally, MON_DATA_HP, NULL) == 0) {
         return FALSE;
     }
 
@@ -4460,11 +4477,11 @@ static BOOL BattleControllerPlayer_CheckBattleOver(BattleSystem *battleSys, Batt
     u32 battleType = BattleSystem_GetBattleType(battleSys);
     u8 battleResult = BATTLE_IN_PROGRESS;
 
-    if (TotemBattle_IsActive(battleSys)) {
+    if (TotemBattle_UsesSosLayout(battleSys)) {
         int totalPartyHP = 0;
         Party *party = BattleSystem_GetParty(battleSys, BATTLER_PLAYER_1);
 
-        // The Totem's ally must be defeated too if it's still standing
+        // The boss's ally must be defeated too if it's still standing
         if (battleCtx->battleMons[BATTLER_ENEMY_1].curHP == 0
             && (battleCtx->selectedPartySlot[BATTLER_ENEMY_2] == MAX_PARTY_SIZE
                 || battleCtx->battleMons[BATTLER_ENEMY_2].curHP == 0)) {

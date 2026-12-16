@@ -13,11 +13,12 @@
 
 // Everspring Sanctuary, Route 218: the first Alpha the player can meet, just after Canalave.
 // None of them Mega Evolves here -- a rogue Mega belongs to a later route, and only needs
-// rogueMega = TRUE plus that species' stone in its entry.
+// rogueMega = TRUE plus that species' stone in its entry. Each one calls in two of the
+// route's own fairy-tale natives at Lv 15, three levels under the Alpha itself.
 static const AlphaPokemonEntry sAlphaPoolRoute218[] = {
-    { SPECIES_MAWILE, 18, FALSE, ITEM_NONE },
-    { SPECIES_CLEFABLE, 18, FALSE, ITEM_NONE },
-    { SPECIES_KIRLIA, 18, FALSE, ITEM_NONE },
+    { SPECIES_MAWILE, 18, FALSE, ITEM_NONE, { { SPECIES_SNUBBULL, 15 }, { SPECIES_CLEFAIRY, 15 } } },
+    { SPECIES_CLEFABLE, 18, FALSE, ITEM_NONE, { { SPECIES_CLEFAIRY, 15 }, { SPECIES_JIGGLYPUFF, 15 } } },
+    { SPECIES_KIRLIA, 18, FALSE, ITEM_NONE, { { SPECIES_RALTS, 15 }, { SPECIES_MARILL, 15 } } },
 };
 
 static const AlphaPokemonSlot sAlphaSlotTable[ALPHA_SLOT_COUNT] = {

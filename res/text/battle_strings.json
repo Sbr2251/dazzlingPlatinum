@@ -8573,6 +8573,10 @@
       "en_US": "Totem {STRVAR_1 1, 0, 0} appeared!"
     },
     {
+      "id": "BattleStrings_Text_AlphaAppeared",
+      "en_US": "Alpha {STRVAR_1 1, 0, 0} appeared!"
+    },
+    {
       "id": "BattleStrings_Text_TotemExertingAbility",
       "en_US": [
         "Totem {STRVAR_1 1, 0, 0} is exerting\n",

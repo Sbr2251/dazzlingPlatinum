@@ -1355,7 +1355,7 @@ void BattleStage_StartBattleSweep(void)
 
     sStageCamera.sweepDone = TRUE;
 
-    if (TotemBattle_IsActive(sStageCamera.battleSys) || sStageCamera.scriptActive || !OpponentsGoal(&goal)) {
+    if (TotemBattle_UsesSosLayout(sStageCamera.battleSys) || sStageCamera.scriptActive || !OpponentsGoal(&goal)) {
         return;
     }
 
@@ -1370,7 +1370,7 @@ void BattleStage_StartIntroFocus(void)
     CameraPose goal;
 
     if (sStageCamera.introOver || sStageCamera.sweepDone || !CanRunCamera()
-        || TotemBattle_IsActive(sStageCamera.battleSys) || sStageCamera.scriptActive || !OpponentsGoal(&goal)) {
+        || TotemBattle_UsesSosLayout(sStageCamera.battleSys) || sStageCamera.scriptActive || !OpponentsGoal(&goal)) {
         return;
     }
 

@@ -3,6 +3,7 @@
 
 _000:
     CompareVarToValue OPCODE_FLAG_SET, BTLVAR_BATTLE_SYS_STATUS, BATTLE_STATUS_TOTEM, TotemEncounter
+    CompareVarToValue OPCODE_FLAG_SET, BTLVAR_BATTLE_SYS_STATUS, BATTLE_STATUS_ALPHA, AlphaEncounter
     CompareVarToValue OPCODE_FLAG_SET, BTLVAR_BATTLE_TYPE, BATTLE_TYPE_TRAINER, _118
     CompareVarToValue OPCODE_FLAG_SET, BTLVAR_BATTLE_TYPE, BATTLE_TYPE_SAFARI, _215
     CompareVarToValue OPCODE_FLAG_SET, BTLVAR_BATTLE_TYPE, BATTLE_TYPE_PAL_PARK, _237
@@ -91,6 +92,32 @@ TotemEncounter:
     OAMToSprite BTLSCR_ENEMY_SLOT_1
     Wait
     Call BATTLE_SUBSCRIPT_TOTEM_AURA
+    GoTo _258
+
+AlphaEncounter:
+    SetPokemonEncounter BTLSCR_ENEMY_SLOT_1
+    SetTrainerEncounter BTLSCR_PLAYER_SLOT_1
+    PlayEncounterAnimation
+    WaitTime 122
+    HealthBoxSlideInDelay BTLSCR_ENEMY_SLOT_1
+    Wait
+    // Alpha {0} appeared! (not "A wild {0} appeared!": an Alpha is never just a wild Pokemon)
+    PrintGlobalMessage BattleStrings_Text_AlphaAppeared, TAG_NICKNAME, BTLSCR_ENEMY_SLOT_1
+    Wait
+    WaitButtonABTime 30
+    // Go! {0}!
+    PrintMessage BattleStrings_Text_GoPokemon, TAG_NICKNAME, BTLSCR_PLAYER_SLOT_1
+    SpriteToOAM BTLSCR_ENEMY_SLOT_1
+    Wait
+    ThrowPokeball BTLSCR_PLAYER_SLOT_1, BTLSCR_THROW_POKE_BALL
+    PokemonSlideIn BTLSCR_PLAYER_SLOT_1
+    WaitTime 96
+    HealthBoxSlideInDelay BTLSCR_PLAYER_SLOT_1
+    Wait
+    OAMToSprite BTLSCR_ENEMY_SLOT_1
+    Wait
+    // No BATTLE_SUBSCRIPT_TOTEM_AURA here: Alphas share the 1v2 SOS layout and the ally
+    // summons, but the aura and its turn-1 stat boosts belong to Totems alone.
     GoTo _258
 
 _118:

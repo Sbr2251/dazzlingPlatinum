@@ -16,6 +16,7 @@
 #include "battle/battle_gen5_move_cam_table.h"
 #include "battle/battle_hud.h"
 
+#include "alpha_pokemon.h"
 #include "move_table.h"
 #include "pokemon_sprite_stream.h"
 
@@ -142,6 +143,17 @@ static const float kTrainerEnemyPos[3] = { 0.00f, 0.40f, -12.00f };
 #define SINGLE_PLAYER_MON_SCALE (96.0f * (0x1030 / 4096.0f) / 16.0f / (4.45f * 1.06f * 1.25f))
 #define SINGLE_ENEMY_MON_SCALE (96.0f * (0x11bf / 4096.0f) / 16.0f / (4.45f * 0.94f * 1.0f))
 #define OPP_TRAINER_SCALE 1.19f
+// An Alpha is bigger than its species, as in Legends: it towers over the player's Pokemon and
+// over the ordinary ally it summons beside itself. Only enemy slot 1 is the Alpha.
+#define ALPHA_MON_SCALE 1.24f
+
+static float AlphaScaleMul(BattleSystem *battleSys, int battler)
+{
+    return (battleSys != NULL && AlphaBattle_IsActive(battleSys) && battler == BATTLER_ENEMY_1)
+        ? ALPHA_MON_SCALE
+        : 1.0f;
+}
+
 // World units per pixel of the 80-pixel trainer layout (the renderer's 4.9 * scale / 80)
 #define OPP_TRAINER_UNITS_PER_PX (4.9f * OPP_TRAINER_SCALE / 80.0f)
 
@@ -1879,7 +1891,7 @@ static void UpdateLegacyRemap(const SIM_Battle3DFrame *frame)
 // 1 on the foe's, times the scale offset) except while a move camera holds a preset pose other
 // than the default (the target close-up), where Black 2 clears the flat flag: depth, 1/16 world
 // unit per pixel times DEFAULT_SCALE_*. The origin texel (gen5_anchor.py) stands on the position.
-static void UpdateMcss(SIM_Battle3DFrame *frame)
+static void UpdateMcss(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
 {
     Gen5Projector now;
     BOOL depthMode = (sG5.awayFromHome
@@ -1895,7 +1907,12 @@ static void UpdateMcss(SIM_Battle3DFrame *frame)
         SIM_Battle3DBattler *b = &frame->battlers[i];
         Gen5Mcss *mc = &sG5.mcss[i];
         BOOL isPlayer = b->isPlayer ? TRUE : FALSE;
-        float offset = sG5.isDoubles ? 1.0f : sG5.scaleMul[isPlayer ? 0 : 1];
+        // The MCSS sizes the sprite the renderer actually draws (flatPx / texelWorld replace
+        // modelScale there), so the Alpha's bulk has to land here as well as on modelScale.
+        // Folding it into offset keeps the flat and depth sizes, lastTexelWorld (next frame's
+        // hover height), the tall-sprite sink below and every billboard point (move effects,
+        // lunges) in agreement, and the origin stays on the pad, so it grows upward.
+        float offset = (sG5.isDoubles ? 1.0f : sG5.scaleMul[isPlayer ? 0 : 1]) * AlphaScaleMul(battleSys, i);
         float scaleDepth = sG5.isDoubles ? kMcssScaleDouble[i & 3] : kMcssScaleSingle[isPlayer ? 0 : 1];
 
         mc->valid = TRUE;
@@ -2152,6 +2169,11 @@ void BattleGen5Cam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame,
             b->worldZ = kDoublePos[i][2];
             b->modelScale = b->isPlayer ? 0.96f : 1.04f;
         }
+        // The Alpha (enemy slot 1 alone, never the ally it summons) stands 1.24x its species'
+        // size. modelScale carries its shadow and the fallback quad, and UpdateMcss folds the
+        // same factor into the size the renderer draws. Scaling before the elevation means a
+        // flying Alpha hovers in proportion too, instead of sinking into its own pad.
+        b->modelScale *= AlphaScaleMul(battleSys, i);
         // Flying and floating species hover above their pad (the shadow stays on it)
         b->worldY += ElevationWorld(i, b->isPlayer ? TRUE : FALSE, b->modelScale);
         b->silhouetteAmount = 0.0f;
@@ -2435,7 +2457,7 @@ void BattleGen5Cam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame,
         StepRestBlend(rest);
     }
 
-    UpdateMcss(frame);
+    UpdateMcss(battleSys, frame);
     ApplyLegacyOffsets(frame);
     UpdateLegacyRemap(frame);
 }
