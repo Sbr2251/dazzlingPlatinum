@@ -295,6 +295,7 @@ CanalaveCity_StartRivalBattleChimchar:
 CanalaveCity_PostRivalBattle:
     CheckWonBattle VAR_RESULT
     GoToIfEq VAR_RESULT, FALSE, CanalaveCity_BlackOut
+    CallIfEq VAR_ARC1_PROGRESS, 13, CanalaveCity_Arc1AdvanceAfterRival
     BufferRivalName 0
     Message CanalaveCity_Text_TrainAtIronIsland
     ShowYesNoMenu VAR_RESULT
@@ -343,6 +344,10 @@ CanalaveCity_BlackOut:
     BlackOutFromBattle
     ReleaseAll
     End
+
+CanalaveCity_Arc1AdvanceAfterRival:
+    SetVar VAR_ARC1_PROGRESS, 14
+    Return
 
     .balign 4, 0
 CanalaveCity_Movement_PlayerFaceWest:

@@ -63,14 +63,15 @@
     ScriptEntry JubilifeCity_CineCityEntry
     ScriptEntry JubilifeCity_Arc1TriggerWestExit
     ScriptEntry JubilifeCity_OreburghCordonWorker
+    ScriptEntry JubilifeCity_Arc1Banner
     ScriptEntryEnd
 
 JubilifeCity_OnTransition:
     SetVar VAR_CINE_CITY_PENDING, 1
-    // Dazzling Platinum Arc 1: object LOCALID_ARC1_SAROS is never shown (Saros is only a voice on the TV,
-    // playtest bug 11). Its events slot is kept so the crowd's local IDs (and saves made in Jubilife) don't
-    // shift, and its hide flag is set at every load because a new game starts with it clear. The rally cast and
-    // crowd follow VAR_ARC1_PROGRESS. From 12 on, the stock state 0/1 chain is skipped before the stock checks.
+    // Dazzling Platinum Arc 1: object LOCALID_ARC1_SAROS stays hidden until he steps out of Jubilife TV
+    // during the rally cutscene (and is removed again as he walks back inside). Its hide flag is set at
+    // every load because a new game starts with it clear. The rally cast and crowd follow VAR_ARC1_PROGRESS.
+    // From 12 on, the stock state 0/1 chain is skipped before the stock checks.
     SetFlag FLAG_HIDE_ARC1_JUBILIFE_SAROS
     Call JubilifeCity_Arc1CrateOnTransition
     CallIfLt VAR_ARC1_PROGRESS, 12, JubilifeCity_Arc1HideRally
@@ -1350,7 +1351,7 @@ JubilifeCity_SignboardTrainersSchool:
     End
 
 JubilifeCity_SignboardJubilifeTV:
-    GoToIfInRange VAR_ARC1_PROGRESS, 12, 13, JubilifeCity_Arc1Banner
+    GoToIfEq VAR_ARC1_PROGRESS, 12, JubilifeCity_Arc1Banner
     ShowLandmarkSign JubilifeCity_Text_SignJubilifeTV
     End
 
@@ -1827,6 +1828,7 @@ JubilifeCity_PoketchClownEnd:
 JubilifeCity_Arc1HideRally:
     SetFlag FLAG_HIDE_ARC1_JUBILIFE_RALLY
     SetFlag FLAG_HIDE_ARC1_JUBILIFE_RALLY_CAST
+    SetFlag FLAG_HIDE_ARC1_JUBILIFE_SAROS
     Return
 
 JubilifeCity_Arc1OnTransition:
@@ -1877,8 +1879,9 @@ JubilifeCity_Arc1SetUpRally:
     Return
 
 JubilifeCity_Arc1AfterRally:
-    ClearFlag FLAG_HIDE_ARC1_JUBILIFE_RALLY
+    SetFlag FLAG_HIDE_ARC1_JUBILIFE_RALLY
     SetFlag FLAG_HIDE_ARC1_JUBILIFE_RALLY_CAST
+    SetFlag FLAG_HIDE_ARC1_JUBILIFE_SAROS
     // Normally already done in-session by the rally (RestorePlaza, RemoveObject of Looker); kept as a guard
     SetFlag FLAG_HIDE_JUBILIFE_CITY_LOOKER
     CallIfUnset FLAG_RECEIVED_POKETCH, JubilifeCity_Arc1RestorePoketchCampaign
@@ -1892,6 +1895,7 @@ JubilifeCity_Arc1AfterRally:
 JubilifeCity_Arc1RallyOver:
     SetFlag FLAG_HIDE_ARC1_JUBILIFE_RALLY
     SetFlag FLAG_HIDE_ARC1_JUBILIFE_RALLY_CAST
+    SetFlag FLAG_HIDE_ARC1_JUBILIFE_SAROS
     Return
 
 // Until the Pokétch is obtained (FLAG_RECEIVED_POKETCH), the president and clowns are back after the rally
@@ -1901,8 +1905,23 @@ JubilifeCity_Arc1RestorePoketchCampaign:
     ClearFlag FLAG_HIDE_JUBILIFE_CITY_POKETCH_CO_PRESIDENT
     Return
 
-// End of the rally, while the camera is on Cyrus: undo SetUpRally's plaza changes in-session.
+// End of the rally, while the camera is on Cyrus: disperse the rally crowd & grunts and undo SetUpRally's plaza changes in-session.
 JubilifeCity_Arc1RestorePlaza:
+    RemoveObject LOCALID_ARC1_GRUNT_FLYER
+    RemoveObject LOCALID_ARC1_GRUNT_F
+    RemoveObject LOCALID_ARC1_CROWD_0
+    RemoveObject LOCALID_ARC1_CROWD_1
+    RemoveObject LOCALID_ARC1_CROWD_2
+    RemoveObject LOCALID_ARC1_CROWD_3
+    RemoveObject LOCALID_ARC1_CROWD_4
+    RemoveObject LOCALID_ARC1_CROWD_5
+    RemoveObject LOCALID_ARC1_CROWD_6
+    RemoveObject LOCALID_ARC1_CROWD_7
+    RemoveObject LOCALID_ARC1_CROWD_8
+    RemoveObject LOCALID_ARC1_CROWD_9
+    RemoveObject LOCALID_ARC1_RALLY_BANNER_WEST
+    RemoveObject LOCALID_ARC1_RALLY_BANNER_EAST
+    SetFlag FLAG_HIDE_ARC1_JUBILIFE_RALLY
     CallIfUnset FLAG_RECEIVED_POKETCH, JubilifeCity_Arc1AddPoketchCampaign
     Return
 
@@ -1936,8 +1955,43 @@ JubilifeCity_Arc1Garius:
     GoTo JubilifeCity_Arc1Rally
     End
 
-// Talked to from the side or from the stage: put the player in the aisle behind Garius first
+// Talked to from the side or from the front: walk smoothly into the aisle behind Garius (164, 754)
 JubilifeCity_Arc1MovePlayerBehindGarius:
+    GoToIfEq VAR_0x8005, 753, JubilifeCity_Arc1MovePlayerFromSide
+    GoToIfEq VAR_0x8004, 164, JubilifeCity_Arc1MovePlayerFromNorthCheck
+    GoTo JubilifeCity_Arc1MovePlayerFallback
+    End
+
+JubilifeCity_Arc1MovePlayerFromSide:
+    GoToIfEq VAR_0x8004, 163, JubilifeCity_Arc1MovePlayerFromWest
+    GoToIfEq VAR_0x8004, 165, JubilifeCity_Arc1MovePlayerFromEast
+    GoTo JubilifeCity_Arc1MovePlayerFallback
+    End
+
+JubilifeCity_Arc1MovePlayerFromWest:
+    ApplyMovement LOCALID_PLAYER, JubilifeCity_Arc1Movement_PlayerFromWestToBehindGarius
+    WaitMovement
+    GoTo JubilifeCity_Arc1Rally
+    End
+
+JubilifeCity_Arc1MovePlayerFromEast:
+    ApplyMovement LOCALID_PLAYER, JubilifeCity_Arc1Movement_PlayerFromEastToBehindGarius
+    WaitMovement
+    GoTo JubilifeCity_Arc1Rally
+    End
+
+JubilifeCity_Arc1MovePlayerFromNorthCheck:
+    GoToIfEq VAR_0x8005, 752, JubilifeCity_Arc1MovePlayerFromNorth
+    GoTo JubilifeCity_Arc1MovePlayerFallback
+    End
+
+JubilifeCity_Arc1MovePlayerFromNorth:
+    ApplyMovement LOCALID_PLAYER, JubilifeCity_Arc1Movement_PlayerFromNorthToBehindGarius
+    WaitMovement
+    GoTo JubilifeCity_Arc1Rally
+    End
+
+JubilifeCity_Arc1MovePlayerFallback:
     FadeScreenOut
     WaitFadeScreen
     SetPosition LOCALID_PLAYER, 164, 0, 754, DIR_NORTH
@@ -1956,36 +2010,30 @@ JubilifeCity_Arc1Rally:
     ApplyMovement LOCALID_PLAYER, JubilifeCity_Arc1Movement_FaceNorth
     ApplyMovement LOCALID_ARC1_GARIUS, JubilifeCity_Arc1Movement_GariusNoticePlayer
     WaitMovement
-    // Tilt up to the Jubilife TV facade: the big screen switches on (D2). Saros is only a voice on the screen,
-    // "Saros (on screen):"; no overworld object stands in for him (playtest bug 11).
+    // Pan up to frame Saros, the two Eclipse grunts, and the Jubilife TV facade.
+    // Saros steps out in person from Jubilife TV (164, 751 -> 164, 752) between the two grunts.
     GetPlayerMapPos VAR_0x8004, VAR_0x8005
     AddFreeCamera VAR_0x8004, VAR_0x8005
+    FadeOutBGM 0, 20
     ApplyFreeCameraMovement JubilifeCity_Arc1Movement_CameraUpToScreen
     WaitMovement
-    StopMusic
-    PlaySE SEQ_SE_DP_TV_NOISE_sseq
-    WaitSE SEQ_SE_DP_TV_NOISE_sseq
-    FadeScreenOut FADE_SCREEN_SPEED_FAST, COLOR_WHITE
-    WaitFadeScreen
-    FadeScreenIn FADE_SCREEN_SPEED_FAST, COLOR_WHITE
-    WaitFadeScreen
     WaitTime 10, VAR_RESULT
-    PlayMusic SEQ_TV_HOUSOU_sseq
-    WaitTime 20, VAR_RESULT
+    PlayMusic SEQ_THE_EVENT04_sseq
+    ClearFlag FLAG_HIDE_ARC1_JUBILIFE_SAROS
+    AddObject LOCALID_ARC1_SAROS
+    ApplyMovement LOCALID_ARC1_SAROS, JubilifeCity_Arc1Movement_SarosEnter
+    WaitMovement
+    WaitTime 15, VAR_RESULT
     Message JubilifeCity_Text_Arc1SarosEveryoneHasLostSomeone
     Message JubilifeCity_Text_Arc1SarosTheyTellYouToAcceptIt
     Message JubilifeCity_Text_Arc1SarosWeWillBringThemBack
     WaitButton
     CloseMessage
-    // The broadcast cuts out
-    StopMusic
-    PlaySE SEQ_SE_DP_TV_NOISE_sseq
-    WaitTime 6, VAR_RESULT
-    FadeScreenOut FADE_SCREEN_SPEED_FAST, COLOR_WHITE
-    WaitFadeScreen
-    FadeScreenIn FADE_SCREEN_SPEED_FAST, COLOR_WHITE
-    WaitFadeScreen
-    WaitFanfare
+    WaitTime 15, VAR_RESULT
+    ApplyMovement LOCALID_ARC1_SAROS, JubilifeCity_Arc1Movement_SarosLeave
+    WaitMovement
+    RemoveObject LOCALID_ARC1_SAROS
+    WaitTime 10, VAR_RESULT
     ApplyFreeCameraMovement JubilifeCity_Arc1Movement_CameraDownToCrowd
     WaitMovement
     // The crowd murmurs
@@ -2234,6 +2282,40 @@ JubilifeCity_Arc1CrowdMomAskedMe:
     CloseMessage
     ReleaseAll
     End
+
+    .balign 4, 0
+JubilifeCity_Arc1Movement_PlayerFromWestToBehindGarius:
+    WalkNormalSouth
+    WalkNormalEast
+    FaceNorth
+    EndMovement
+
+    .balign 4, 0
+JubilifeCity_Arc1Movement_PlayerFromEastToBehindGarius:
+    WalkNormalSouth
+    WalkNormalWest
+    FaceNorth
+    EndMovement
+
+    .balign 4, 0
+JubilifeCity_Arc1Movement_PlayerFromNorthToBehindGarius:
+    WalkNormalEast
+    WalkNormalSouth 2
+    WalkNormalWest
+    FaceNorth
+    EndMovement
+
+    .balign 4, 0
+JubilifeCity_Arc1Movement_SarosEnter:
+    WalkSlowSouth
+    EndMovement
+
+    .balign 4, 0
+JubilifeCity_Arc1Movement_SarosLeave:
+    WalkOnSpotSlowNorth
+    Delay8
+    WalkSlowNorth
+    EndMovement
 
     .balign 4, 0
 JubilifeCity_Arc1Movement_FaceNorth:
