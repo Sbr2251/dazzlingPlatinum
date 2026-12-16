@@ -1,0 +1,1157 @@
+[
+    {
+        "endTime": 0,
+        "lights": [
+            {
+                "enabled": true,
+                "color": {
+                    "red": 30,
+                    "green": 29,
+                    "blue": 27
+                },
+                "direction": {
+                    "x": -0.498779296875,
+                    "y": -0.8662109375,
+                    "z": 0.02685546875
+                }
+            },
+            {
+                "enabled": true,
+                "color": {
+                    "red": 1,
+                    "green": 3,
+                    "blue": 19
+                },
+                "direction": {
+                    "x": 0.0,
+                    "y": -0.999755859375,
+                    "z": 0.0
+                }
+            },
+            {
+                "enabled": true,
+                "color": {
+                    "red": 7,
+                    "green": 6,
+                    "blue": 4
+                },
+                "direction": {
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 1.0
+                }
+            },
+            {
+                "enabled": false,
+                "color": {
+                    "red": 0,
+                    "green": 0,
+                    "blue": 0
+                },
+                "direction": {
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 0.0
+                }
+            }
+        ],
+        "diffuseColor": {
+            "red": 19,
+            "green": 19,
+            "blue": 19
+        },
+        "ambientColor": {
+            "red": 14,
+            "green": 14,
+            "blue": 14
+        },
+        "specularColor": {
+            "red": 20,
+            "green": 19,
+            "blue": 17
+        },
+        "emissionColor": {
+            "red": 6,
+            "green": 6,
+            "blue": 8
+        }
+    },
+    {
+        "endTime": 7200,
+        "lights": [
+            {
+                "enabled": true,
+                "color": {
+                    "red": 30,
+                    "green": 29,
+                    "blue": 27
+                },
+                "direction": {
+                    "x": -0.498779296875,
+                    "y": -0.8662109375,
+                    "z": 0.02685546875
+                }
+            },
+            {
+                "enabled": true,
+                "color": {
+                    "red": 1,
+                    "green": 3,
+                    "blue": 19
+                },
+                "direction": {
+                    "x": 0.0,
+                    "y": -0.999755859375,
+                    "z": 0.0
+                }
+            },
+            {
+                "enabled": true,
+                "color": {
+                    "red": 7,
+                    "green": 6,
+                    "blue": 4
+                },
+                "direction": {
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 1.0
+                }
+            },
+            {
+                "enabled": false,
+                "color": {
+                    "red": 0,
+                    "green": 0,
+                    "blue": 0
+                },
+                "direction": {
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 0.0
+                }
+            }
+        ],
+        "diffuseColor": {
+            "red": 19,
+            "green": 19,
+            "blue": 19
+        },
+        "ambientColor": {
+            "red": 14,
+            "green": 14,
+            "blue": 14
+        },
+        "specularColor": {
+            "red": 20,
+            "green": 19,
+            "blue": 17
+        },
+        "emissionColor": {
+            "red": 6,
+            "green": 6,
+            "blue": 8
+        }
+    },
+    {
+        "endTime": 8100,
+        "lights": [
+            {
+                "enabled": true,
+                "color": {
+                    "red": 30,
+                    "green": 29,
+                    "blue": 27
+                },
+                "direction": {
+                    "x": -0.498779296875,
+                    "y": -0.8662109375,
+                    "z": 0.02685546875
+                }
+            },
+            {
+                "enabled": true,
+                "color": {
+                    "red": 6,
+                    "green": 4,
+                    "blue": 19
+                },
+                "direction": {
+                    "x": 0.0,
+                    "y": -0.999755859375,
+                    "z": 0.0
+                }
+            },
+            {
+                "enabled": true,
+                "color": {
+                    "red": 7,
+                    "green": 6,
+                    "blue": 4
+                },
+                "direction": {
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 1.0
+                }
+            },
+            {
+                "enabled": false,
+                "color": {
+                    "red": 0,
+                    "green": 0,
+                    "blue": 0
+                },
+                "direction": {
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 0.0
+                }
+            }
+        ],
+        "diffuseColor": {
+            "red": 19,
+            "green": 19,
+            "blue": 19
+        },
+        "ambientColor": {
+            "red": 14,
+            "green": 14,
+            "blue": 14
+        },
+        "specularColor": {
+            "red": 20,
+            "green": 19,
+            "blue": 17
+        },
+        "emissionColor": {
+            "red": 6,
+            "green": 6,
+            "blue": 8
+        }
+    },
+    {
+        "endTime": 9000,
+        "lights": [
+            {
+                "enabled": true,
+                "color": {
+                    "red": 30,
+                    "green": 29,
+                    "blue": 27
+                },
+                "direction": {
+                    "x": -0.498779296875,
+                    "y": -0.8662109375,
+                    "z": 0.02685546875
+                }
+            },
+            {
+                "enabled": true,
+                "color": {
+                    "red": 14,
+                    "green": 11,
+                    "blue": 21
+                },
+                "direction": {
+                    "x": 0.0,
+                    "y": -0.999755859375,
+                    "z": 0.0
+                }
+            },
+            {
+                "enabled": true,
+                "color": {
+                    "red": 7,
+                    "green": 6,
+                    "blue": 4
+                },
+                "direction": {
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 1.0
+                }
+            },
+            {
+                "enabled": false,
+                "color": {
+                    "red": 0,
+                    "green": 0,
+                    "blue": 0
+                },
+                "direction": {
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 0.0
+                }
+            }
+        ],
+        "diffuseColor": {
+            "red": 19,
+            "green": 19,
+            "blue": 19
+        },
+        "ambientColor": {
+            "red": 14,
+            "green": 14,
+            "blue": 14
+        },
+        "specularColor": {
+            "red": 20,
+            "green": 19,
+            "blue": 17
+        },
+        "emissionColor": {
+            "red": 6,
+            "green": 6,
+            "blue": 8
+        }
+    },
+    {
+        "endTime": 14400,
+        "lights": [
+            {
+                "enabled": true,
+                "color": {
+                    "red": 30,
+                    "green": 29,
+                    "blue": 27
+                },
+                "direction": {
+                    "x": -0.498779296875,
+                    "y": -0.8662109375,
+                    "z": 0.02685546875
+                }
+            },
+            {
+                "enabled": true,
+                "color": {
+                    "red": 22,
+                    "green": 22,
+                    "blue": 25
+                },
+                "direction": {
+                    "x": 0.0,
+                    "y": -0.999755859375,
+                    "z": 0.0
+                }
+            },
+            {
+                "enabled": true,
+                "color": {
+                    "red": 7,
+                    "green": 6,
+                    "blue": 4
+                },
+                "direction": {
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 1.0
+                }
+            },
+            {
+                "enabled": false,
+                "color": {
+                    "red": 0,
+                    "green": 0,
+                    "blue": 0
+                },
+                "direction": {
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 0.0
+                }
+            }
+        ],
+        "diffuseColor": {
+            "red": 19,
+            "green": 19,
+            "blue": 19
+        },
+        "ambientColor": {
+            "red": 14,
+            "green": 14,
+            "blue": 14
+        },
+        "specularColor": {
+            "red": 20,
+            "green": 19,
+            "blue": 17
+        },
+        "emissionColor": {
+            "red": 6,
+            "green": 6,
+            "blue": 8
+        }
+    },
+    {
+        "endTime": 20700,
+        "lights": [
+            {
+                "enabled": true,
+                "color": {
+                    "red": 30,
+                    "green": 29,
+                    "blue": 27
+                },
+                "direction": {
+                    "x": -0.498779296875,
+                    "y": -0.8662109375,
+                    "z": 0.02685546875
+                }
+            },
+            {
+                "enabled": true,
+                "color": {
+                    "red": 27,
+                    "green": 27,
+                    "blue": 25
+                },
+                "direction": {
+                    "x": 0.0,
+                    "y": -0.999755859375,
+                    "z": 0.0
+                }
+            },
+            {
+                "enabled": true,
+                "color": {
+                    "red": 7,
+                    "green": 6,
+                    "blue": 4
+                },
+                "direction": {
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 1.0
+                }
+            },
+            {
+                "enabled": false,
+                "color": {
+                    "red": 0,
+                    "green": 0,
+                    "blue": 0
+                },
+                "direction": {
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 0.0
+                }
+            }
+        ],
+        "diffuseColor": {
+            "red": 19,
+            "green": 19,
+            "blue": 19
+        },
+        "ambientColor": {
+            "red": 14,
+            "green": 14,
+            "blue": 14
+        },
+        "specularColor": {
+            "red": 20,
+            "green": 19,
+            "blue": 17
+        },
+        "emissionColor": {
+            "red": 6,
+            "green": 6,
+            "blue": 8
+        }
+    },
+    {
+        "endTime": 21600,
+        "lights": [
+            {
+                "enabled": true,
+                "color": {
+                    "red": 30,
+                    "green": 29,
+                    "blue": 27
+                },
+                "direction": {
+                    "x": -0.498779296875,
+                    "y": -0.8662109375,
+                    "z": 0.02685546875
+                }
+            },
+            {
+                "enabled": true,
+                "color": {
+                    "red": 30,
+                    "green": 30,
+                    "blue": 29
+                },
+                "direction": {
+                    "x": 0.0,
+                    "y": -0.999755859375,
+                    "z": 0.0
+                }
+            },
+            {
+                "enabled": true,
+                "color": {
+                    "red": 7,
+                    "green": 6,
+                    "blue": 4
+                },
+                "direction": {
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 1.0
+                }
+            },
+            {
+                "enabled": false,
+                "color": {
+                    "red": 0,
+                    "green": 0,
+                    "blue": 0
+                },
+                "direction": {
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 0.0
+                }
+            }
+        ],
+        "diffuseColor": {
+            "red": 19,
+            "green": 19,
+            "blue": 19
+        },
+        "ambientColor": {
+            "red": 14,
+            "green": 14,
+            "blue": 14
+        },
+        "specularColor": {
+            "red": 20,
+            "green": 19,
+            "blue": 17
+        },
+        "emissionColor": {
+            "red": 6,
+            "green": 6,
+            "blue": 8
+        }
+    },
+    {
+        "endTime": 27000,
+        "lights": [
+            {
+                "enabled": true,
+                "color": {
+                    "red": 30,
+                    "green": 29,
+                    "blue": 27
+                },
+                "direction": {
+                    "x": -0.498779296875,
+                    "y": -0.8662109375,
+                    "z": 0.02685546875
+                }
+            },
+            {
+                "enabled": true,
+                "color": {
+                    "red": 30,
+                    "green": 29,
+                    "blue": 25
+                },
+                "direction": {
+                    "x": 0.0,
+                    "y": -0.999755859375,
+                    "z": 0.0
+                }
+            },
+            {
+                "enabled": true,
+                "color": {
+                    "red": 7,
+                    "green": 6,
+                    "blue": 4
+                },
+                "direction": {
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 1.0
+                }
+            },
+            {
+                "enabled": false,
+                "color": {
+                    "red": 0,
+                    "green": 0,
+                    "blue": 0
+                },
+                "direction": {
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 0.0
+                }
+            }
+        ],
+        "diffuseColor": {
+            "red": 19,
+            "green": 19,
+            "blue": 19
+        },
+        "ambientColor": {
+            "red": 14,
+            "green": 14,
+            "blue": 14
+        },
+        "specularColor": {
+            "red": 20,
+            "green": 19,
+            "blue": 17
+        },
+        "emissionColor": {
+            "red": 6,
+            "green": 6,
+            "blue": 8
+        }
+    },
+    {
+        "endTime": 27900,
+        "lights": [
+            {
+                "enabled": true,
+                "color": {
+                    "red": 30,
+                    "green": 29,
+                    "blue": 27
+                },
+                "direction": {
+                    "x": -0.498779296875,
+                    "y": -0.8662109375,
+                    "z": 0.02685546875
+                }
+            },
+            {
+                "enabled": true,
+                "color": {
+                    "red": 29,
+                    "green": 24,
+                    "blue": 16
+                },
+                "direction": {
+                    "x": 0.0,
+                    "y": -0.999755859375,
+                    "z": 0.0
+                }
+            },
+            {
+                "enabled": true,
+                "color": {
+                    "red": 7,
+                    "green": 6,
+                    "blue": 4
+                },
+                "direction": {
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 1.0
+                }
+            },
+            {
+                "enabled": false,
+                "color": {
+                    "red": 0,
+                    "green": 0,
+                    "blue": 0
+                },
+                "direction": {
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 0.0
+                }
+            }
+        ],
+        "diffuseColor": {
+            "red": 19,
+            "green": 19,
+            "blue": 19
+        },
+        "ambientColor": {
+            "red": 14,
+            "green": 14,
+            "blue": 14
+        },
+        "specularColor": {
+            "red": 20,
+            "green": 19,
+            "blue": 17
+        },
+        "emissionColor": {
+            "red": 6,
+            "green": 6,
+            "blue": 8
+        }
+    },
+    {
+        "endTime": 30600,
+        "lights": [
+            {
+                "enabled": true,
+                "color": {
+                    "red": 30,
+                    "green": 29,
+                    "blue": 27
+                },
+                "direction": {
+                    "x": -0.498779296875,
+                    "y": -0.8662109375,
+                    "z": 0.02685546875
+                }
+            },
+            {
+                "enabled": true,
+                "color": {
+                    "red": 29,
+                    "green": 17,
+                    "blue": 4
+                },
+                "direction": {
+                    "x": 0.0,
+                    "y": -0.999755859375,
+                    "z": 0.0
+                }
+            },
+            {
+                "enabled": true,
+                "color": {
+                    "red": 7,
+                    "green": 6,
+                    "blue": 4
+                },
+                "direction": {
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 1.0
+                }
+            },
+            {
+                "enabled": false,
+                "color": {
+                    "red": 0,
+                    "green": 0,
+                    "blue": 0
+                },
+                "direction": {
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 0.0
+                }
+            }
+        ],
+        "diffuseColor": {
+            "red": 19,
+            "green": 19,
+            "blue": 19
+        },
+        "ambientColor": {
+            "red": 14,
+            "green": 14,
+            "blue": 14
+        },
+        "specularColor": {
+            "red": 20,
+            "green": 19,
+            "blue": 17
+        },
+        "emissionColor": {
+            "red": 6,
+            "green": 6,
+            "blue": 8
+        }
+    },
+    {
+        "endTime": 32400,
+        "lights": [
+            {
+                "enabled": true,
+                "color": {
+                    "red": 30,
+                    "green": 29,
+                    "blue": 27
+                },
+                "direction": {
+                    "x": -0.498779296875,
+                    "y": -0.8662109375,
+                    "z": 0.02685546875
+                }
+            },
+            {
+                "enabled": true,
+                "color": {
+                    "red": 25,
+                    "green": 9,
+                    "blue": 0
+                },
+                "direction": {
+                    "x": 0.0,
+                    "y": -0.999755859375,
+                    "z": 0.0
+                }
+            },
+            {
+                "enabled": true,
+                "color": {
+                    "red": 7,
+                    "green": 6,
+                    "blue": 4
+                },
+                "direction": {
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 1.0
+                }
+            },
+            {
+                "enabled": false,
+                "color": {
+                    "red": 0,
+                    "green": 0,
+                    "blue": 0
+                },
+                "direction": {
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 0.0
+                }
+            }
+        ],
+        "diffuseColor": {
+            "red": 19,
+            "green": 19,
+            "blue": 19
+        },
+        "ambientColor": {
+            "red": 14,
+            "green": 14,
+            "blue": 14
+        },
+        "specularColor": {
+            "red": 20,
+            "green": 19,
+            "blue": 17
+        },
+        "emissionColor": {
+            "red": 6,
+            "green": 6,
+            "blue": 8
+        }
+    },
+    {
+        "endTime": 33300,
+        "lights": [
+            {
+                "enabled": true,
+                "color": {
+                    "red": 30,
+                    "green": 29,
+                    "blue": 27
+                },
+                "direction": {
+                    "x": -0.498779296875,
+                    "y": -0.8662109375,
+                    "z": 0.02685546875
+                }
+            },
+            {
+                "enabled": true,
+                "color": {
+                    "red": 17,
+                    "green": 4,
+                    "blue": 4
+                },
+                "direction": {
+                    "x": 0.0,
+                    "y": -0.999755859375,
+                    "z": 0.0
+                }
+            },
+            {
+                "enabled": true,
+                "color": {
+                    "red": 7,
+                    "green": 6,
+                    "blue": 4
+                },
+                "direction": {
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 1.0
+                }
+            },
+            {
+                "enabled": false,
+                "color": {
+                    "red": 0,
+                    "green": 0,
+                    "blue": 0
+                },
+                "direction": {
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 0.0
+                }
+            }
+        ],
+        "diffuseColor": {
+            "red": 19,
+            "green": 19,
+            "blue": 19
+        },
+        "ambientColor": {
+            "red": 14,
+            "green": 14,
+            "blue": 14
+        },
+        "specularColor": {
+            "red": 20,
+            "green": 19,
+            "blue": 17
+        },
+        "emissionColor": {
+            "red": 6,
+            "green": 6,
+            "blue": 8
+        }
+    },
+    {
+        "endTime": 34200,
+        "lights": [
+            {
+                "enabled": true,
+                "color": {
+                    "red": 30,
+                    "green": 29,
+                    "blue": 27
+                },
+                "direction": {
+                    "x": -0.498779296875,
+                    "y": -0.8662109375,
+                    "z": 0.02685546875
+                }
+            },
+            {
+                "enabled": true,
+                "color": {
+                    "red": 8,
+                    "green": 3,
+                    "blue": 12
+                },
+                "direction": {
+                    "x": 0.0,
+                    "y": -0.999755859375,
+                    "z": 0.0
+                }
+            },
+            {
+                "enabled": true,
+                "color": {
+                    "red": 7,
+                    "green": 6,
+                    "blue": 4
+                },
+                "direction": {
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 1.0
+                }
+            },
+            {
+                "enabled": false,
+                "color": {
+                    "red": 0,
+                    "green": 0,
+                    "blue": 0
+                },
+                "direction": {
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 0.0
+                }
+            }
+        ],
+        "diffuseColor": {
+            "red": 19,
+            "green": 19,
+            "blue": 19
+        },
+        "ambientColor": {
+            "red": 14,
+            "green": 14,
+            "blue": 14
+        },
+        "specularColor": {
+            "red": 20,
+            "green": 19,
+            "blue": 17
+        },
+        "emissionColor": {
+            "red": 6,
+            "green": 6,
+            "blue": 8
+        }
+    },
+    {
+        "endTime": 36000,
+        "lights": [
+            {
+                "enabled": true,
+                "color": {
+                    "red": 30,
+                    "green": 29,
+                    "blue": 27
+                },
+                "direction": {
+                    "x": -0.498779296875,
+                    "y": -0.8662109375,
+                    "z": 0.02685546875
+                }
+            },
+            {
+                "enabled": true,
+                "color": {
+                    "red": 3,
+                    "green": 3,
+                    "blue": 17
+                },
+                "direction": {
+                    "x": 0.0,
+                    "y": -0.999755859375,
+                    "z": 0.0
+                }
+            },
+            {
+                "enabled": true,
+                "color": {
+                    "red": 7,
+                    "green": 6,
+                    "blue": 4
+                },
+                "direction": {
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 1.0
+                }
+            },
+            {
+                "enabled": false,
+                "color": {
+                    "red": 0,
+                    "green": 0,
+                    "blue": 0
+                },
+                "direction": {
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 0.0
+                }
+            }
+        ],
+        "diffuseColor": {
+            "red": 19,
+            "green": 19,
+            "blue": 19
+        },
+        "ambientColor": {
+            "red": 14,
+            "green": 14,
+            "blue": 14
+        },
+        "specularColor": {
+            "red": 20,
+            "green": 19,
+            "blue": 17
+        },
+        "emissionColor": {
+            "red": 6,
+            "green": 6,
+            "blue": 8
+        }
+    },
+    {
+        "endTime": 43200,
+        "lights": [
+            {
+                "enabled": true,
+                "color": {
+                    "red": 30,
+                    "green": 29,
+                    "blue": 27
+                },
+                "direction": {
+                    "x": -0.498779296875,
+                    "y": -0.8662109375,
+                    "z": 0.02685546875
+                }
+            },
+            {
+                "enabled": true,
+                "color": {
+                    "red": 1,
+                    "green": 3,
+                    "blue": 19
+                },
+                "direction": {
+                    "x": 0.0,
+                    "y": -0.999755859375,
+                    "z": 0.0
+                }
+            },
+            {
+                "enabled": true,
+                "color": {
+                    "red": 7,
+                    "green": 6,
+                    "blue": 4
+                },
+                "direction": {
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 1.0
+                }
+            },
+            {
+                "enabled": false,
+                "color": {
+                    "red": 0,
+                    "green": 0,
+                    "blue": 0
+                },
+                "direction": {
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 0.0
+                }
+            }
+        ],
+        "diffuseColor": {
+            "red": 19,
+            "green": 19,
+            "blue": 19
+        },
+        "ambientColor": {
+            "red": 14,
+            "green": 14,
+            "blue": 14
+        },
+        "specularColor": {
+            "red": 20,
+            "green": 19,
+            "blue": 17
+        },
+        "emissionColor": {
+            "red": 6,
+            "green": 6,
+            "blue": 8
+        }
+    }
+]

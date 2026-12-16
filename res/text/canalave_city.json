@@ -437,6 +437,39 @@
         "Iron Island until you've earned\f",
         "Pastoria's Fen Badge and sea legs!"
       ]
+    },
+    {
+      "id": "CanalaveCity_Text_LookoutSailor",
+      "en_US": [
+        "I used to watch for the blue roof\n",
+        "on my way into port.\r",
+        "Now I stand here and watch for\n",
+        "my daughter's ship."
+      ]
+    },
+    {
+      "id": "CanalaveCity_Text_BlueRoof",
+      "en_US": [
+        "A note is pinned to the door.\r",
+        "Dad, look for the green sail!\n",
+        "I'll be home on the evening tide."
+      ]
+    },
+    {
+      "id": "CanalaveCity_Text_RedRoof",
+      "en_US": [
+        "A brass plate reads,\n",
+        "Canalave Chartmaker\r",
+        "Charts and tide tables are available\n",
+        "at Canalave Library."
+      ]
+    },
+    {
+      "id": "CanalaveCity_Text_FlowerStall",
+      "en_US": [
+        "Gone to water the flowers at the\n",
+        "tower. Back in a few minutes!"
+      ]
     }
   ]
 }

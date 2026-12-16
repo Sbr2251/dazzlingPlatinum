@@ -1,19 +1,8 @@
 #!/usr/bin/env python3
-"""Port real Game Freak Black 2 Driftveil Drawbridge (B2 #132/#137) &
-Castelia Bay Waterfront Overlook (B2 #117) into Canalave North Harbor (MAP_681 & MAP_048).
+"""Build Canalave's harbor bridge, heights and Spiral Tower approach.
 
-Zero hand-coded Python box towers or procedural steel trusses:
-- Extracts real Black 2 textures & exact palettes from black2.nds (a/0/1/4[30] & [186])
-  into res/field/mapmodels/texture_sets/map_texture_set_006.nsbtx (512 KiB SDK_PORT pool)
-  plus 4x HD TexturePack/by_name/b2_*.png overrides.
-- Carves the real intact Black 2 Driftveil Drawbridge West (B2 #132) & East (B2 #137)
-  arches, counterweights, road deck, railings, harbor lamps, and stone piers and stitches
-  them seamlessly across Canalave Bay (x=35.6..60.8, z=689.2..694.8, deck y=1.60).
-- Carves real Black 2 Castelia Bay Overlook benches (bench), mooring bollards (c3_baypole),
-  granite waterfront paving (c3_bayroad / c3bay_yuka1_2), seawalls (c3_sanbashi), and
-  sculpted iron railings (c3_baysaku) for Canalave's Harbor Overlook & Bridgehead.
-- Preserves Canalave's real North-South Route Gatehouse (prop_model_039, id=39) at
-  (wx=59.0, wz=687.0) with doorway warps at (58, 689) & (59, 689) -> Verity Bluffs.
+Run with --harbor-only to rebuild MAP_681 and its atlas from checked-in assets.
+The original full import also rebuilds the lower city from the local ROM.
 """
 from __future__ import annotations
 
@@ -32,6 +21,8 @@ import mapdata  # noqa: E402
 import nsbmd  # noqa: E402
 import nsbtx  # noqa: E402
 import port_textures as pt  # noqa: E402
+import harbor_heights as heights
+import mistral
 import build_canalave as bc  # noqa: E402
 
 B2_ROM = Path("/Users/sreddy9/Documents/dazzlingPlatinum/ignoreRoms/black2.nds")
@@ -756,17 +747,16 @@ class B2MeshAssembler:
         return nsbmd.build_bmd([model])
 
 
-def build_canalave_681_black2(b2_maps: list[bytes], tex_dims: dict[str, tuple[int, int]]) -> bytes:
-    """Build MAP_681 (Canalave Bay) using the REAL Black 2 Driftveil Drawbridge (B2 #132/#137)
-    & Castelia Bay Waterfront Overlook (B2 #117) + Sinnoh's North-South Gatehouse (prop_model_039)."""
+def build_canalave_681_black2(b2_maps: list[bytes] | None, tex_dims: dict[str, tuple[int, int]]) -> bytes:
+    """Preserve the harbor span and climb from the east landing to Spiral Tower."""
     deck_y = 1.60
     asm = B2MeshAssembler(tex_dims, (1, 21))
 
-    # 1. Extended Sinnoh lit sea plane (y = -0.50, x = 24..79.5, z = 672..704) covering MAP_681 AND
-    #    seamlessly bridging across BOTH the west headland (x=24..32) and east chunk edge (x=64..79.5)
+    # 1. Extended Sinnoh lit sea plane (y = -0.50, x = 16..79.5, z = 672..704) covering MAP_681 AND
+    #    seamlessly bridging across BOTH the west headland (x=16..32) and east chunk edge (x=64..79.5)
     #    so ZERO sea height seam or background artifact appears on either flank of the Spiral Tower bay!
     for iz in range(0, 32, 4):
-        for ix in range(-8, 48, 4):
+        for ix in range(-16, 48, 4):
             wx0, wz0 = 32.0 + ix, 672.0 + iz
             wx1, wz1 = min(79.5, wx0 + 4.0), wz0 + 4.0
             du = wx1 - wx0
@@ -943,28 +933,6 @@ def build_canalave_681_black2(b2_maps: list[bytes], tex_dims: dict[str, tuple[in
     add_castelia_rail(35.82, 694.0, 35.82, 704.0, deck_y, 0.0)
     add_castelia_rail(38.78, 694.0, 38.78, 704.0, deck_y, 0.0)
 
-    # 5. Solid Widened Weathered Granite Tower Quay Foundation (x=54.0..64.0, z=683.2..690.35, y=-0.65..deck_y)
-    # Supports the wider 7.3-tile-diameter Circular Spiral Tower solidly on BOTH west & east flanks with crisp ashlar paving & curbing!
-    add_box("b2_c3_sanbashi", 54.0, -0.65, 683.2, 64.0, deck_y - 0.06, 690.35, u_rep=3.6, v_rep=1.6)
-    asm.quad_world(
-        "b2_c3bay_yuka1",
-        (54.0, deck_y + 0.015, 683.2), (54.0, deck_y + 0.015, 690.35),
-        (64.0, deck_y + 0.015, 690.35), (64.0, deck_y + 0.015, 683.2),
-        [((54.0 - 48.0) * 0.25, (683.2 - 684.0) * 0.25), ((54.0 - 48.0) * 0.25, (690.35 - 684.0) * 0.25),
-         ((64.0 - 48.0) * 0.25, (690.35 - 684.0) * 0.25), ((64.0 - 48.0) * 0.25, (683.2 - 684.0) * 0.25)],
-    )
-    # Crisp granite edge stone curbing framing the Spiral Tower quay perimeter (west, east, and south edges)
-    for cx0, cz0, cx1, cz1, ur, vr in [
-        (54.0, 683.2, 54.62, 690.35, 0.35, 3.6),
-        (63.38, 683.2, 64.0, 690.35, 0.35, 3.6),
-        (54.62, 689.78, 63.38, 690.35, 4.4, 0.35),
-    ]:
-        asm.quad_world(
-            "b2_c3_bayblock2",
-            (cx0, deck_y + 0.028, cz0), (cx0, deck_y + 0.028, cz1),
-            (cx1, deck_y + 0.028, cz1), (cx1, deck_y + 0.028, cz0),
-            [(0.0, 0.0), (0.0, vr), (ur, vr), (ur, 0.0)],
-        )
     # Helper: single continuous welded perimeter foam ribbon along a polyline of world (x, z) points!
     # Outward normal of each edge A->B in (+X right, +Z south) is (-dz, +dx)/len; consecutive edges share
     # ONE exact mitered outer vertex -> ZERO overshoot fins, ZERO beaks, ZERO notches, ZERO overlapping seams!
@@ -1059,109 +1027,10 @@ def build_canalave_681_black2(b2_maps: list[bytes], tex_dims: dict[str, tuple[in
         (47.0, 704.0),
     ], width=0.44, y=-0.46)
 
-    # 5b. TOWERING 2-TIER STEPPED VERITY BLUFFS COASTAL CLIFF WALL (cliff_y=12.50 -> rises far off-screen!)
-    # Uses dedicated 256x64 organic layered coastal bluff rock texture (b2_cn_bluff) at crisp 16px/tile density
-    # (16.0 tiles/repeat U, 4.0 tiles/repeat V, with staggered U/V phase between Tier 1 & Tier 2!).
-    # Western headland curves smoothly to wx=24.0 sealing off MAP_682's vb_stream behind the west cliff edge!
-    cliff_y = 12.50
-    ledge_y0 = 3.10
-    ledge_y1 = 3.65
+    heights.draw(asm, add_castelia_rail, add_welded_foam_ribbon)
 
-    cliff_pts = [
-        (24.0, 675.2),
-        (28.0, 675.8),
-        (32.0, 676.5),
-        (37.5, 676.5),
-        (42.5, 679.2),
-        (47.5, 679.6),
-        (52.0, 684.4),
-        (64.2, 684.4),
-        (67.8, 680.8),
-        (72.8, 678.2),
-        (79.5, 676.2),
-    ]
-
-    # Compute smooth mitered setback polyline (0.55 tiles landward) for the upper cliff tier so the rock wall
-    # has a realistic 3D coastal strata bench instead of a flat cardboard sheet (clamped strictly wx in [24.0, 79.5]!)
-    cliff_upper_pts = []
-    n_cp = len(cliff_pts)
-    edge_n = []
-    for ci in range(n_cp - 1):
-        dx = cliff_pts[ci + 1][0] - cliff_pts[ci][0]
-        dz = cliff_pts[ci + 1][1] - cliff_pts[ci][1]
-        L = max(1e-4, math.hypot(dx, dz))
-        # Outward seaward normal = (-dz/L, +dx/L); landward inward normal = (+dz/L, -dx/L)
-        edge_n.append((dz / L, -dx / L))
-    for ci in range(n_cp):
-        px, pz = cliff_pts[ci]
-        if ci == 0:
-            ix, iz = edge_n[0]
-        elif ci == n_cp - 1:
-            ix, iz = edge_n[-1]
-        else:
-            ix = edge_n[ci - 1][0] + edge_n[ci][0]
-            iz = edge_n[ci - 1][1] + edge_n[ci][1]
-            il = max(1e-4, math.hypot(ix, iz))
-            ix, iz = ix / il, iz / il
-        ux = max(24.0, min(79.5, px + ix * 0.55))
-        uz = pz + iz * 0.55
-        cliff_upper_pts.append((ux, uz))
-
-    u_acc = 0.0
-    for ci in range(n_cp - 1):
-        ax, az = cliff_pts[ci]
-        bx, bz = cliff_pts[ci + 1]
-        uax, uaz = cliff_upper_pts[ci]
-        ubx, ubz = cliff_upper_pts[ci + 1]
-        length = math.hypot(bx - ax, bz - az)
-        nx, nz = -(bz - az) / max(length, 1e-4), (bx - ax) / max(length, 1e-4)
-        u0 = u_acc / 16.0
-        u1 = (u_acc + length) / 16.0
-        u_acc += length
-
-        # Tier 1: Lower wave-cut coastal rock cliff (-0.65 -> ledge_y0)
-        dy_lo = ledge_y0 - (-0.65)
-        asm.quad_world(
-            "b2_cn_bluff",
-            (ax, ledge_y0, az), (ax, -0.65, az), (bx, -0.65, bz), (bx, ledge_y0, bz),
-            [(u0, 0.0), (u0, dy_lo / 4.0), (u1, dy_lo / 4.0), (u1, 0.0)],
-            normal=(nx, 0.14, nz),
-        )
-        # Sloped strata rock shoulder connecting lower cliff to upper bluff (ledge_y0 -> ledge_y1)
-        asm.quad_world(
-            "b2_cn_bluff",
-            (uax, ledge_y1, uaz), (ax, ledge_y0, az), (bx, ledge_y0, bz), (ubx, ledge_y1, ubz),
-            [(u0 + 0.19, 0.68), (u0 + 0.19, 0.94), (u1 + 0.19, 0.94), (u1 + 0.19, 0.68)],
-            normal=(nx * 0.55, 0.84, nz * 0.55),
-        )
-        # Tier 2: Towering sheer coastal bluff wall (ledge_y1 -> cliff_y) with staggered U/V phase!
-        dy_hi = cliff_y - ledge_y1
-        asm.quad_world(
-            "b2_cn_bluff",
-            (uax, cliff_y, uaz), (uax, ledge_y1, uaz), (ubx, ledge_y1, ubz), (ubx, cliff_y, ubz),
-            [(u0 + 0.37, 0.23), (u0 + 0.37, 0.23 + dy_hi / 4.0), (u1 + 0.37, 0.23 + dy_hi / 4.0), (u1 + 0.37, 0.23)],
-            normal=(nx, 0.10, nz),
-        )
-
-    # ONE single continuous welded perimeter foam ribbon hugging the ENTIRE sheer cliff + widened granite quay waterline!
-    add_welded_foam_ribbon([
-        (24.0, 675.2),
-        (28.0, 675.8),
-        (32.0, 676.5),
-        (37.5, 676.5),
-        (42.5, 679.2),
-        (47.5, 679.6),
-        (52.0, 684.4),
-        (54.0, 684.4),
-        (54.0, 690.35),
-        (64.0, 690.35),
-        (64.0, 684.4),
-        (64.2, 684.4),
-        (67.8, 680.8),
-        (72.8, 678.2),
-        (79.2, 676.2),
-    ], width=0.52, y=-0.42)
-
+    # Move the original tower as one piece, including lights, sill and portal.
+    tower_start = {k: len(sm["positions"]) for k, sm in asm.submeshes.items()}
     # MONUMENTAL WIDER & TALLER 16-SIDED BLACK 2 BLUE-STONE CIRCULAR SPIRAL TOWER (cx=59.0, cz=685.2, R=3.65, y=deck_y..12.2)!
     # Embedded solidly into the towering sheer Verity Bluffs coastal cliff wall behind it — 7.3 tiles wide and rising
     # 3+ full stories skyward past the cliff face with 4 horizontal limestone belt cornices & 3 stacked tiers of crisp
@@ -1280,6 +1149,13 @@ def build_canalave_681_black2(b2_maps: list[bytes], tex_dims: dict[str, tuple[in
         normal=(0.0, 1.0, 0.0),
     )
 
+    for key, sm in asm.submeshes.items():
+        i = tower_start.get(key, 0)
+        sm["positions"][i:] = [
+            (x + heights.DOOR_X - 58, y + heights.SUMMIT - deck_y, z + heights.DOOR_Z - 689)
+            for x, y, z in sm["positions"][i:]
+        ]
+
     # 6. WEATHERED HARBOR GRANITE WATERFRONT OVERLOOK (north edge of Canalave Plaza: x=47..61.2, z=701.8..704.08, y=0.0)!
     # Uses world-aligned UVs (0.25/tile for 64x64 -> 16px/tile crisp ashlar flagstones) matching MAP_048 seamlessly at z=704.0!
     asm.quad_world(
@@ -1305,21 +1181,30 @@ def build_canalave_681_black2(b2_maps: list[bytes], tex_dims: dict[str, tuple[in
         ((61.2, 0.0, 701.8), (61.2, 0.0, 704.08), (61.2, -0.6, 704.08), (61.2, -0.6, 701.8), (1, 0, 0)),
     ]:
         asm.quad_world("b2_c3_sanbashi", p0, p1, p2, p3, [(0, 0), (5.0, 0), (5.0, 0.6), (0, 0.6)], normal=nrm)
-    # Single crisp Castelia railing along north bay edge (NO overlapping bollards/double-rails!)
-    add_castelia_rail(47.1, 701.85, 57.7, 701.85, 0.0, 0.0)
+    # Gate to Mistral between the two existing benches.
+    mistral.draw(asm, add_box, add_welded_foam_ribbon)
+    add_castelia_rail(47.1, 701.85, 52., 701.85, 0.0, 0.0)
+    add_castelia_rail(54., 701.85, 57.7, 701.85, 0.0, 0.0)
     add_castelia_rail(47.1, 704.0, 47.1, 701.85, 0.0, 0.0)
 
-    # Stamp REAL intact Black 2 Castelia Bay Benches (bench) cleanly 0.60 tiles south of the railing (z=702.48 -> ZERO clipping!)
-    for bx in (50.8, 55.2):
-        asm.stamp_b2_chunk_part(
-            b2_maps[117],
-            origin_src=(10.55, -0.9, 11.4),
-            dst_world=(bx, 0.0, 702.48),
-            scale=(0.86, 0.86, 0.86),
-            rot_y_deg=90.0,
-            only_texs={"bench"},
-            face_filter=lambda pts, tn: all(10.0 <= p[2] <= 13.0 for p in pts),
-        )
+    if b2_maps is None:
+        # The two existing benches are the only ROM-sourced geometry in this chunk.
+        model = nsbmd.parse_bmd(mapdata.unpack(MAP681_PATH.read_bytes())["model"])["models"][0]
+        bench = next(sm for sm in nsbmd.model_to_mesh(model)["meshes"] if sm["material"] == "b2_bench_31")
+        asm.ensure_mat("b2_bench", mat_key=bench["material"])
+        asm.submeshes[bench["material"]] = bench
+    else:
+        # Stamp REAL intact Black 2 Castelia Bay Benches (bench) cleanly 0.60 tiles south of the railing (z=702.48 -> ZERO clipping!)
+        for bx in (50.8, 55.2):
+            asm.stamp_b2_chunk_part(
+                b2_maps[117],
+                origin_src=(10.55, -0.9, 11.4),
+                dst_world=(bx, 0.0, 702.48),
+                scale=(0.86, 0.86, 0.86),
+                rot_y_deg=90.0,
+                only_texs={"bench"},
+                face_filter=lambda pts, tn: all(10.0 <= p[2] <= 13.0 for p in pts),
+            )
 
     bmd_bytes = asm.build_bmd("map_data_681", (1, 21))
 
@@ -1336,11 +1221,6 @@ def build_canalave_681_black2(b2_maps: list[bytes], tex_dims: dict[str, tuple[in
     for wz in range(691, 694):
         for wx in range(36, 61):
             perms[wz - 672][wx - 32] = 0x0000
-    # Open full Spiral Tower south granite landing apron (x=55..60, z=690, strictly between bridge abutment posts & south of tower porch!)
-    for wx in range(55, 61):
-        perms[690 - 672][wx - 32] = 0x0000
-    for wx in (58, 59):
-        perms[689 - 672][wx - 32] = 0x006E  # TILE_BEHAVIOR_WARP_ENTRANCE_NORTH -> Canalave North Gatehouse!
     for wz in range(694, 704):
         for wx in range(36, 39):
             perms[wz - 672][wx - 32] = 0x0000
@@ -1353,9 +1233,6 @@ def build_canalave_681_black2(b2_maps: list[bytes], tex_dims: dict[str, tuple[in
     for lz in range(18, 22):
         for lx in range(4, 29):
             hgrid[lz][lx] = 1.0 + deck_y
-    for lz in range(11, 18):
-        for lx in range(23, 31):
-            hgrid[lz][lx] = 1.0 + deck_y
     for lz in range(22, 30):
         for lx in range(26, 29):
             hgrid[lz][lx] = None
@@ -1366,10 +1243,13 @@ def build_canalave_681_black2(b2_maps: list[bytes], tex_dims: dict[str, tuple[in
         bc.sloped_z_plate(26.0, 22.0, 29.0, 30.0, 1.0 + deck_y, 1.0),
         bc.sloped_z_plate(4.0, 22.0, 7.0, 32.0, 1.0 + deck_y, 1.0),
     ]
+    heights.set_terrain(perms, hgrid, slope_plates)
+    mistral.set_terrain(perms, hgrid, slope_plates)
     plates = bc.merge_non_overlapping_bdhc(hgrid, slope_plates)
     bdhc_dict = mapdata.build_bdhc(plates)
     for wx, wz, exp_h in [
         (54, 703, 1.0),
+        (52, 701, 1.125), (53, 700, 1.375), (44, 699, 1.5), (52, 698, 1.5),
         (59, 701, 1.0 + deck_y * (0.5 / 8.0)),
         (59, 695, 1.0 + deck_y * (6.5 / 8.0)),
         (49, 692, 1.0 + deck_y),
@@ -1380,6 +1260,7 @@ def build_canalave_681_black2(b2_maps: list[bytes], tex_dims: dict[str, tuple[in
         got = mapdata.height_at(bdhc_dict, tx, tz) / 65536.0
         assert abs(got - exp_h) < 0.05, f"MAP_681 BDHC ({wx},{wz}): got {got:.3f}, expected {exp_h:.3f}"
 
+    heights.validate(perms, bdhc_dict)
     bdhc_bytes = mapdata.write_bdhc(bdhc_dict)
     perm_bytes = mapdata.write_permissions(perms)
     # Player enters the 16-sided Black 2 Circular Spiral Tower directly (no generic prop_model_039 gatehouse!)
@@ -1597,11 +1478,16 @@ def upgrade_map048_overlook(tex_dims: dict[str, tuple[int, int]]) -> bytes:
 
 
 def main():
+    if "--harbor-only" in sys.argv:
+        dims = heights.extend_atlas(TEXSET06)
+        MAP681_PATH.write_bytes(build_canalave_681_black2(None, dims))
+        return
     print("Loading Black 2 ROM for Driftveil Drawbridge & Castelia Bay Waterfront extraction...")
     b2_maps = pt.unpack_narc(pt.read_nds_file(str(B2_ROM), "a/0/0/8"))
     b2_texs = pt.unpack_narc(pt.read_nds_file(str(B2_ROM), "a/0/1/4"))
 
-    tex_dims = inject_black2_textures_into_set006(b2_texs)
+    inject_black2_textures_into_set006(b2_texs)
+    tex_dims = heights.extend_atlas(TEXSET06)
     b681 = build_canalave_681_black2(b2_maps, tex_dims)
     MAP681_PATH.write_bytes(b681)
     print(f"Wrote {MAP681_PATH.relative_to(ROOT)} ({len(b681)} B)")

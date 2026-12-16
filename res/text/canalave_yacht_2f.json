@@ -1,0 +1,39 @@
+{
+  "key": 41902,
+  "messages": [
+    {
+      "id": "CanalaveYacht2F_Text_Waitress",
+      "en_US": [
+        "Hear that? I tap these glasses\n",
+        "with my spoon. Do, mi, sol!\r",
+        "The captain taught us that tune.\n",
+        "Ask him about it upstairs."
+      ]
+    },
+    {
+      "id": "CanalaveYacht2F_Text_Guest",
+      "en_US": [
+        "They served the soup in a teacup.\n",
+        "I thought that was terribly fancy.\r",
+        "Then a wave hit, and I was glad\n",
+        "for the handle!"
+      ]
+    },
+    {
+      "id": "CanalaveYacht2F_Text_Menu",
+      "en_US": [
+        "Tonight's menu\n",
+        "Chilled Pecha Berry soup\r",
+        "Sea salt rolls with fresh butter\n",
+        "Citrus tart with a sugar sail"
+      ]
+    },
+    {
+      "id": "CanalaveYacht2F_Text_Place",
+      "en_US": [
+        "Someone has saved this seat\n",
+        "with a little green paper boat."
+      ]
+    }
+  ]
+}

@@ -532,6 +532,18 @@
     {
       "id": "LocationNames_Text_VerityBluffs",
       "en_US": "Verity Bluffs"
+    },
+    {
+      "id": "LocationNames_Text_Mistral1F",
+      "en_US": "Mistral 1F"
+    },
+    {
+      "id": "LocationNames_Text_Mistral2F",
+      "en_US": "Mistral 2F"
+    },
+    {
+      "id": "LocationNames_Text_Mistral3F",
+      "en_US": "Mistral 3F"
     }
   ]
 }

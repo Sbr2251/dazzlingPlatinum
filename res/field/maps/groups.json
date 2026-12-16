@@ -6793,5 +6793,38 @@
         "MAP_686"
       ]
     ]
+  },
+  {
+    "id": "CanalaveYacht1F",
+    "name": "m_yacht01_",
+    "headers": [],
+    "altitudes": [],
+    "maps": [
+      [
+        "MAP_687"
+      ]
+    ]
+  },
+  {
+    "id": "CanalaveYacht2F",
+    "name": "m_yacht02_",
+    "headers": [],
+    "altitudes": [],
+    "maps": [
+      [
+        "MAP_688"
+      ]
+    ]
+  },
+  {
+    "id": "CanalaveYacht3F",
+    "name": "m_yacht03_",
+    "headers": [],
+    "altitudes": [],
+    "maps": [
+      [
+        "MAP_689"
+      ]
+    ]
   }
 ]

@@ -31,6 +31,10 @@
     ScriptEntry CanalaveCity_OnLoad
     ScriptEntry CanalaveCity_RivalLibrary
     ScriptEntry CanalaveCity_CineCityEntry
+    ScriptEntry CanalaveCity_LookoutSailor
+    ScriptEntry CanalaveCity_BlueRoof
+    ScriptEntry CanalaveCity_RedRoof
+    ScriptEntry CanalaveCity_FlowerStall
     ScriptEntryEnd
 
 CanalaveCity_OnTransition:
@@ -1084,4 +1088,20 @@ CanalaveCity_CineCityEntry:
     CineWaitCamera
     ReleaseAll
 CanalaveCity_CineCityEntryDone:
+    End
+
+CanalaveCity_LookoutSailor:
+    NPCMessage CanalaveCity_Text_LookoutSailor
+    End
+
+CanalaveCity_BlueRoof:
+    EventMessage CanalaveCity_Text_BlueRoof
+    End
+
+CanalaveCity_RedRoof:
+    EventMessage CanalaveCity_Text_RedRoof
+    End
+
+CanalaveCity_FlowerStall:
+    EventMessage CanalaveCity_Text_FlowerStall
     End

@@ -1,0 +1,40 @@
+{
+  "key": 41901,
+  "messages": [
+    {
+      "id": "CanalaveYacht1F_Text_Steward",
+      "en_US": [
+        "Welcome aboard the Mistral!\n",
+        "The Supper Club is upstairs.\r",
+        "One more flight takes you up to\n",
+        "the wheelhouse."
+      ]
+    },
+    {
+      "id": "CanalaveYacht1F_Text_Guest",
+      "en_US": [
+        "Our pianist plays the same three\n",
+        "notes before every show.\r",
+        "I heard them upstairs, too,\n",
+        "coming from a silver spoon!"
+      ]
+    },
+    {
+      "id": "CanalaveYacht1F_Text_Piano",
+      "en_US": [
+        "Three keys have tiny gold stars\n",
+        "above them.\r",
+        "Do, mi, sol...\n",
+        "Someone drew a green sail."
+      ]
+    },
+    {
+      "id": "CanalaveYacht1F_Text_Register",
+      "en_US": [
+        "The open guest book smells faintly\n",
+        "of salt and orange peel.\r",
+        "A tiny paw print is signed in ink."
+      ]
+    }
+  ]
+}

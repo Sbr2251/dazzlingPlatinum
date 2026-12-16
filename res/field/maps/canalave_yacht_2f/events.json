@@ -1,0 +1,83 @@
+{
+    "bg_events": [
+        {
+            "type": "BG_EVENT_TYPE_FACING",
+            "player_facing_dir": "BG_EVENT_DIR_NORTH",
+            "script": "CanalaveYacht2F_Menu",
+            "x": 16,
+            "z": 13,
+            "y": 0
+        },
+        {
+            "type": "BG_EVENT_TYPE_FACING",
+            "player_facing_dir": "BG_EVENT_DIR_NORTH",
+            "script": "CanalaveYacht2F_Place",
+            "x": 10,
+            "z": 17,
+            "y": 0
+        }
+    ],
+    "object_events": [
+        {
+            "id": "LOCALID_WAITRESS",
+            "graphics_id": "OBJ_EVENT_GFX_WAITRESS",
+            "movement_type": "MOVEMENT_TYPE_LOOK_SOUTH",
+            "trainer_type": "TRAINER_TYPE_NONE",
+            "hidden_flag": "0",
+            "initial_dir": "DIR_SOUTH",
+            "data": [],
+            "movement_range_x": 0,
+            "movement_range_z": 0,
+            "script": "CanalaveYacht2F_Waitress",
+            "x": 13,
+            "z": 15,
+            "y": 0
+        },
+        {
+            "id": "LOCALID_GUEST",
+            "graphics_id": "OBJ_EVENT_GFX_GENTLEMAN",
+            "movement_type": "MOVEMENT_TYPE_LOOK_WEST",
+            "trainer_type": "TRAINER_TYPE_NONE",
+            "hidden_flag": "0",
+            "initial_dir": "DIR_WEST",
+            "data": [],
+            "movement_range_x": 0,
+            "movement_range_z": 0,
+            "script": "CanalaveYacht2F_Guest",
+            "x": 23,
+            "z": 17,
+            "y": 0
+        }
+    ],
+    "warp_events": [
+        {
+            "id": "WARP_CANALAVE_YACHT_1F",
+            "x": 24,
+            "z": 11,
+            "dest_header_id": "MAP_HEADER_CANALAVE_YACHT_1F",
+            "dest_warp_id": "WARP_CANALAVE_YACHT_2F"
+        },
+        {
+            "id": "WARP_CANALAVE_YACHT_1F_2",
+            "x": 24,
+            "z": 12,
+            "dest_header_id": "MAP_HEADER_CANALAVE_YACHT_1F",
+            "dest_warp_id": "WARP_CANALAVE_YACHT_2F_2"
+        },
+        {
+            "id": "WARP_CANALAVE_YACHT_3F",
+            "x": 7,
+            "z": 11,
+            "dest_header_id": "MAP_HEADER_CANALAVE_YACHT_3F",
+            "dest_warp_id": "WARP_CANALAVE_YACHT_2F"
+        },
+        {
+            "id": "WARP_CANALAVE_YACHT_3F_2",
+            "x": 7,
+            "z": 12,
+            "dest_header_id": "MAP_HEADER_CANALAVE_YACHT_3F",
+            "dest_warp_id": "WARP_CANALAVE_YACHT_2F_2"
+        }
+    ],
+    "coord_events": []
+}

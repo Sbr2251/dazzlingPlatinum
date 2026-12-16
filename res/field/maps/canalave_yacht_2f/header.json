@@ -1,0 +1,18 @@
+{
+  "areaData": "area_data_088",
+  "mapGroup": "CanalaveYacht2F",
+  "locationName": "LocationNames_Text_Mistral2F",
+  "textBank": "TEXT_BANK_CANALAVE_YACHT_2F",
+  "popupStyle": "MAP_LABEL_WINDOW_WATER",
+  "weather": "OVERWORLD_WEATHER_CLEAR",
+  "cameraType": "CAMERA_TYPE_INTERIOR_ORTHOGRAPHIC",
+  "battleBackground": "BACKGROUND_INDOORS_3",
+  "mapType": "MAP_TYPE_INDOORS",
+  "preloaded": 15,
+  "musicDay": "SEQ_EVERSPRING_NIGHT_sseq",
+  "musicNight": "SEQ_EVERSPRING_NIGHT_sseq",
+  "isBikeAllowed": false,
+  "isRunningAllowed": true,
+  "isEscapeRopeAllowed": false,
+  "isFlyAllowed": false
+}

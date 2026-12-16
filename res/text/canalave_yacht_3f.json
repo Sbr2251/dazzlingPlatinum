@@ -1,0 +1,41 @@
+{
+  "key": 41903,
+  "messages": [
+    {
+      "id": "CanalaveYacht3F_Text_Captain",
+      "en_US": [
+        "Do, mi, sol! That's how we call\n",
+        "our little tender back to the ship.\r",
+        "See that green sail? Our pilot\n",
+        "is going home to see her dad.\r",
+        "He used to stand by that railing\n",
+        "and whistle the tune for her."
+      ]
+    },
+    {
+      "id": "CanalaveYacht3F_Text_Navigator",
+      "en_US": [
+        "When the sun sets, the tower\n",
+        "windows look like stars.\r",
+        "I once drew them on my chart\n",
+        "and sailed straight for the library!"
+      ]
+    },
+    {
+      "id": "CanalaveYacht3F_Text_Helm",
+      "en_US": [
+        "A brass bell hangs by the wheel.\n",
+        "Its rim is worn smooth."
+      ]
+    },
+    {
+      "id": "CanalaveYacht3F_Text_Chart",
+      "en_US": [
+        "A dotted line leads from the yacht\n",
+        "to a blue roof in Canalave.\r",
+        "Beside it, a child has written\n",
+        "“Home.”"
+      ]
+    }
+  ]
+}

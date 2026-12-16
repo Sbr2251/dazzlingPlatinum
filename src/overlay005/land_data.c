@@ -1341,6 +1341,16 @@ static void LandDataManager_RenderLoadedMapPtr(const LoadedMap *loadedMap, const
 {
     VecFx32 position = { 0, 0, 0 };
 
+    // Spiral Tower connects two map heights by warp. The summit has its own
+    // turret and ocean. Drawing the harbor facade behind the player here
+    // would put the lower city's roof between the camera and the exit.
+    if (loadedMap->valid
+        && MapMatrix_GetLandDataIDByIndex(loadedMap->mapMatrixIndex, landDataMan->mapMatrix) == MAP_681
+        && landDataMan->trackedTargetMapMatrixIndex < landDataMan->mapMatrixWidth * landDataMan->mapMatrixHeight
+        && MapMatrix_GetMapHeaderIDAtIndex(landDataMan->mapMatrix, landDataMan->trackedTargetMapMatrixIndex) == MAP_HEADER_VERITY_BLUFFS) {
+        return;
+    }
+
     LandDataManager_CalculateRenderingPosition(loadedMap->mapMatrixIndex, landDataMan->mapMatrixWidth, landDataMan->mapMatrix, &position);
 
     position.x += landDataMan->offset.x;
