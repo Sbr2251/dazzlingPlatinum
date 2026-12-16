@@ -445,6 +445,7 @@ field_sprites_textures_two_frame_pokemon = [
     { 'file': 'objects/shard_frame_dark.png' ,'basename': 'sol_frame_dk' },
     { 'file': 'objects/violet_crystal_dark.png' ,'basename': 'sol_crystal_dk' },
     { 'file': 'objects/dig_rope.png' ,'basename': 'sol_dig_rope' },
+    { 'file': 'objects/eclipse_rally_banner.png', 'basename': 'eclipse_bnr' },
 ]
 
 field_sprites_nsbtxs += custom_target(

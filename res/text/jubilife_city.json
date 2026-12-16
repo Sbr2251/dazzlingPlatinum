@@ -951,7 +951,7 @@
     {
       "id": "JubilifeCity_Text_Arc1SarosEveryoneHasLostSomeone",
       "en_US": [
-        "Saros (on screen): Everyone here\n",
+        "Saros: Everyone here\n",
         "has lost someone.\r",
         "A parent. A child.\n",
         "A partner who never came home.\r",
@@ -962,7 +962,7 @@
     {
       "id": "JubilifeCity_Text_Arc1SarosTheyTellYouToAcceptIt",
       "en_US": [
-        "Saros (on screen): They tell you to\n",
+        "Saros: They tell you to\n",
         "accept it. To move on.\r",
         "Team Eclipse will not ask you to\n",
         "accept anything.\r"
@@ -971,7 +971,7 @@
     {
       "id": "JubilifeCity_Text_Arc1SarosWeWillBringThemBack",
       "en_US": [
-        "Saros (on screen): We are going to\n",
+        "Saros: We are going to\n",
         "bring them back."
       ]
     },
@@ -993,7 +993,8 @@
       "en_US": [
         "{STRVAR_1 3, 0, 0}: ...What?\n",
         "It's just a flyer.\r",
-        "Come on, Canalave's west through\n",
+        "...\r",
+        "Anyway--Canalave's west through\n",
         "Everspring Sanctuary. Race you!"
       ]
     },
