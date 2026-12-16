@@ -1,0 +1,598 @@
+#!/usr/bin/env python3
+"""Render the boy's alternate field poses using the walker's head, clothes and palette.
+
+Each list follows the original order in res/graphics/field_sprites/frame_sequences.
+Run after boy.py, or use --check to compare all sheets to their source art.
+"""
+import argparse
+
+import boy
+from boy import draw, mirror
+from integrate_mawile_overworld_sprite import read_indexed_png, write_indexed_png
+
+UP, DOWN, SIDE = boy.BACK, boy.FRONT, boy.LEFT
+BODIES = {UP: (6, boy.BACK_IDLE), DOWN: (6, boy.FRONT_IDLE), SIDE: (9, boy.SIDE_IDLE)}
+DRAW = boy.INDEX
+
+
+def pose(head, *, dx=0, dy=0, lean=0, nod=0, rows=13, arms=()):
+    """Keep the head and jacket aligned while leaning, ducking or extending an arm."""
+    frame = [0] * 1024
+    x, body = BODIES[head]
+    draw(frame, x + dx, 18 + dy, '\n'.join(body.strip().splitlines()[:rows]))
+    for arm in arms:
+        for y in range(20, 25):
+            index = (y + dy) * 32 + arm + dx
+            frame[index:index + 5] = [0] * 5
+    if nod == -1:
+        draw(frame, 11 + dx, 17 + dy, 'KJjtttjjK')
+    draw(frame, 5 + dx + lean, 1 + dy + nod, head)
+    return frame
+
+
+def save():
+    duck = pose(DOWN, nod=2, arms=(6,))
+    draw(duck, 7, 19, """
+..Kjtj
+.KGtjj
+KjjjJJ
+KjjbbaK
+.KJbbnK
+..KKKK
+""")
+    return [pose(DOWN), duck]
+
+
+def raised_item(ball):
+    # Wind up, raise at shoulder height, then extend above the ear.
+    wind = pose(DOWN, lean=-1, nod=2, arms=(6, 20))
+    draw(wind, 6, 19, """
+..Kjj..........jjK
+.Kjtj..........jtjK
+.KttjK........KjttK
+.KjjbbnaK..KanaJjjK
+..KJbbnnK..KnnbbjK
+...KKKKK....KKKKK
+""")
+    turn = pose(DOWN, lean=1, nod=2, arms=(6, 20))
+    draw(turn, 6, 19, """
+..Kjj.........KjjK
+.Kjtj.........jtjK
+KttjJ........KjjjK
+KjjjtjjK..KabbjjK
+.KJjjbbnaKnnbbjK
+..KKKKKKKKKKKKK
+""")
+    frames = [wind, turn]
+    for stage in range(2 if ball else 11):
+        frame = pose(DOWN, lean=-2, nod=1 if stage == 0 else 0, rows=7, arms=(6, 20))
+        draw(frame, 7, 25, """
+...KbbbHHHHbbK
+..KbbbKKKKbbbbK
+.KGGgbK....KbbK
+.KwwwK.....KgGGK
+..KKK......KwwwK
+............KKK
+""")
+        draw(frame, 3, 18 if stage else 19, """
+..KKKKKKK
+.KbbjjttjK
+KnaKjjGjjK
+KnbKJJJJJK
+.KKKKKKKK
+""")
+        draw(frame, 19, 17 if stage else 19, """
+......KnaK
+..KKKKjbbK
+.KtjtjtjK
+KjtGjjjK
+KJJJJJK
+.KKKKK
+""" if stage else """
+......KnaK
+KjtKKKjbbK
+KjtGjtjjK
+KjjtjjjK
+KJJJJJK
+.KKKKK
+""")
+        y = 10 if stage else 12
+        if ball:
+            draw(frame, 24, y, """
+..KKK
+.KsssK
+KswsssK
+KKKwKKK
+KwwpwwK
+.KwwwK
+..KKK
+""")
+        else:
+            screen = """
+..KKK
+.KwwwK
+KwtjtwK
+KwtbtwK
+.KwtwK
+.KwpwK
+..KpK
+"""
+            if stage and stage % 2 == 0:
+                screen = screen.replace('j', 'w').replace('b', 'w').replace('t', 'w')
+            draw(frame, 24, y, screen)
+        frames.append(frame)
+    return frames
+
+
+def heal():
+    # Look over the right shoulder, offer the balls, wait, then put them away.
+    over = pose(UP, arms=(20,))
+    over[:18 * 32] = mirror(pose(SIDE))[:18 * 32]
+    reach = over.copy()
+    draw(over, 20, 18, """
+.jjKKKK
+KtjKbaK
+KjjjbnK
+KJJJKK
+.KKK
+""")
+    draw(reach, 20, 17, """
+...KKKK
+KjKbaaK
+KtjjbnK
+KjjjKK
+KJKK
+""")
+
+    def offer(step):
+        frame = pose(UP, nod=-1 if step == 2 else 0, arms=(6, 20))
+        arm = ["""
+....Kjtj
+...Ktjjt
+.KKJjjjJ
+KnbbJJK
+KanbKK
+.KKK
+""", """
+.KKKKKKK
+Kanbjtjj
+KnbbjjjJ
+.KKKJJJJ
+....KKK
+""", """
+.KKK
+KanbK
+KnbbK
+.KjtjKK
+.Kjtjjjj
+..KjjJJJ
+...KKKKK
+"""][step]
+        for _ in range(2):
+            draw(frame, 3, [18, 18, 14][step], arm)
+            frame = mirror(frame)[1:] + [0]
+        return frame
+
+    return [over, reach, offer(1), offer(2), offer(1), offer(0), offer(1),
+            offer(2), offer(1), reach, over, pose(UP)]
+
+
+def spray():
+    frames = []
+    for height in [0, 1, 0, 1, 0, 2, 3]:
+        frame = pose(UP, nod=-(height % 2), arms=(6,))
+        draw(frame, 6, 18, """
+..Kjj
+.Ktjj
+KjtjJ
+KjjJK
+.KKK
+""")
+        draw(frame, 1, 21 - height, """
+.ppp.KKKKK
+KwttKanbjj
+.KwtKnbJJJ
+..KwwKKKK
+...KKK
+""")
+        frames.append(frame)
+    return frames
+
+
+def poketch():
+    frames = []
+    for head in (UP, DOWN, SIDE):
+        for step in range(3):
+            frame = pose(head, nod=[-1, 1, 2][step], arms=() if head == SIDE else (6, 20))
+            if head == UP:
+                if step == 0:
+                    draw(frame, 3, 15, """
+.KKK
+KanbK
+KnbbJK
+.KttjjKK
+..KjjjjJ
+...KJJJJ
+....KKKK
+""")
+                    draw(frame, 20, 18, """
+jjjK
+jtjjK
+JjtjK
+KjjJK
+KJbbK
+.KnaK
+.KKK
+""")
+                else:
+                    for _ in range(2):
+                        draw(frame, 7, 18, """
+.Kjj
+Ktjj
+KjjJ
+KJJJ
+.KKK
+""")
+                        frame = mirror(frame)[1:] + [0]
+            elif head == DOWN:
+                draw(frame, 7, 18 if step == 0 else 20, """
+.Kjtj.......jtjK
+KjtjjbanKKGwtjtjK
+KjjjJbnaKKGbjjjjK
+.KJJJKKKKKKJJJJK
+..KKK......KKKK
+""")
+            else:
+                draw(frame, 6, 17 if step == 0 else 20, """
+.KKKKKK.jjK
+KnaKwtGjtjjK
+KnbKbbGjjjtjK
+.KKKJJJJJjJK
+......KKKKK
+""")
+                draw(frame, 12, 23, """
+KjJJJK
+KbbbhK
+KbhhhK
+""")
+            frames.append(frame)
+    return frames + [mirror(f) for f in frames[6:]]
+
+
+def surf():
+    frames = []
+    for head in (UP, DOWN, SIDE):
+        frame = pose(head, dy=2, lean=-1 if head == SIDE else 0, rows=7)
+        if head == SIDE:
+            draw(frame, 8, 23, """
+....KjjGjK
+...KJjjJK
+..KbbJJKbK
+..KanKbbbK
+..KKKbbKKK
+..KGGgK
+..KwwwK
+...KKK
+""")
+        else:
+            draw(frame, 6, 26, """
+.KnbKbbHHHHHbbKbnK
+..KKKbbKKKKKbbKKK
+...KGggK...KggGK
+...KwwwK...KwwwK
+....KKK.....KKK
+""")
+        frames.append(frame)
+    return frames + [mirror(frames[-1])]
+
+
+def contest():
+    # Navy tailcoat, gold buttons, formal shoes and a turquoise bow tie.
+    frames = []
+    walker = boy.sheet()[2]
+    lapel_colors = {DRAW[c] for c in 'JjtbphgGw'}
+    for facing, offset in [(UP, 0), (DOWN, 4), (SIDE, 8)]:
+        for i in range(4):
+            y = 18 - i % 2
+            start = 1024 * (offset + i)
+            frame = walker[start:start + 1024]
+            for j in range(y * 32, 1024):
+                if frame[j] in lapel_colors:
+                    frame[j] = DRAW['b' if j < (y + 10) * 32 else 'H']
+            if facing == UP:
+                draw(frame, 11, y, """
+JjjtttjjJ
+ppppppppp
+bpppppppb
+bbbbbbbbb
+bHbbbbbHb
+bHbbbbbHb
+bbHHHHHbb
+bbbg.gbbb
+""")
+            elif facing == DOWN:
+                draw(frame, 11, y, """
+pptnnntpp
+bpjtttjpb
+bppwwwppb
+bbpwwwpbb
+bbbpwpbbb
+bbbpgpbbb
+bbbpGpbbb
+""")
+            else:
+                draw(frame, 10, y, """
+KpjjjpppbKK
+KtwpppbbbbK
+KwpbbbbbbbK
+KpbbbbbbbbK
+........HbK
+........HbK
+""")
+                for row in range(y, y + 6):
+                    frame[row * 32 + 21:row * 32 + 23] = [0, 0]
+            frames.append(frame)
+    return frames + [mirror(f) for f in frames[8:]]
+
+
+def rod_behind(frame, y, x):
+    """Only draw the visible shaft segments behind the trainer."""
+    for k, color in enumerate('pb'):
+        idx = 32 * y + x + k
+        if not frame[idx]:
+            frame[idx] = DRAW[color]
+
+
+def fishing():
+    frames = []
+    for head in (UP, DOWN, SIDE):
+        for step in range(4):
+            cast = step >= 2
+            frame = pose(head, dx=3 if head == SIDE and cast else 0,
+                         lean=-2 if head == SIDE and cast else 0, nod=[1, 2, -1, 0][step],
+                         arms={UP: (20,), DOWN: (6,), SIDE: ()}[head])
+            if head == SIDE:
+                if not cast:
+                    for y in range(9 + step, 19):
+                        rod_behind(frame, y, 29 - (y - 9 - step))
+                    draw(frame, 6, 19, """
+..KKK..jjjK
+.KanbKjtGjjK
+.KnbbKjjjtjK
+..KKJJJJJjJK
+.....KKKKKJK
+......KjjGjK
+""")
+                else:
+                    draw(frame, 9, 17, """
+..KKK
+.KanbKKKK
+.KnbbKjtGjjK
+.KanbKjjjtjK
+.KnbKJJJJJJK
+..KKKKKKjjJK
+.....KjjJJJK
+.....KjjJJJK
+.....KbbbbbK
+""")
+                    draw(frame, 1, 12 if step == 2 else 19, """
+pp
+bbp
+..bpp
+...bbp
+.....bpp
+......bbp
+........bpg
+.........bg
+""" if step == 2 else "pppppppppg\nbbbbbbbbbg")
+            elif head == UP:
+                draw(frame, 20, 17, """
+....KanK
+.KKKjbbK
+KjtjtjK
+KjGjjK
+KJJJK
+.KKK
+""")
+                if step < 2:
+                    draw(frame, 24, 13 + step, """
+.....pp
+...ppbb
+..pbb
+.pb
+pg
+""")
+                else:
+                    for y in range(1, 18):
+                        x = 28 - y // 4 if step == 2 else 13 + y * 2 // 3
+                        rod_behind(frame, y, x)
+            else:
+                draw(frame, 6, 18, """
+...Kjt
+..Kjtj
+.KjtjJ
+.KjjtbbanK
+..KJJbbnnK
+...KKKKKK
+""")
+                if step < 2:
+                    for y in range(1, 20):
+                        x = 5 + y // 4 if step == 0 else 13
+                        rod_behind(frame, y, x)
+                elif step == 2:
+                    draw(frame, 7, 22, """
+.....gb
+....pb
+...pb
+...pb
+..pb
+..pb
+.pb
+.pb
+pb
+""")
+                else:
+                    for y in range(22, 31):
+                        draw(frame, 14, y, 'gb' if y == 22 else 'pb')
+            frames.append(frame)
+    return frames + [mirror(f) for f in frames[8:]]
+
+
+# Bicycle. Wheels and pedals move independently for the wheelie and mounting keyframes.
+WHEEL = """
+..KKKK
+.KxxxxK
+Kxp..pxK
+Kx.px.xK
+Kx.xppxK
+Kxp..pxK
+.KxxxxK
+..KKKK
+"""
+
+
+def bike_side(step):
+    raised = step == 5
+    frame = pose(SIDE, lean=-2 if step < 4 else 0, nod=-1 if raised else 0, rows=6)
+    wheel = WHEEL if step % 2 == 0 else WHEEL.replace('p', '.')
+    draw(frame, 3, 20 if raised else 23, wheel)
+    draw(frame, 19, 23, wheel)
+    draw(frame, 6, 20, """
+..KKKKK
+..pppppK
+..gGbbbKbbKKKK
+.g.gGbbbKbgggg
+.g..gGbbKg..gg
+g....gGbg....gg
+g.....ggg.....ggg
+g......ggggggggggg
+""")
+    draw(frame, 6, 18 if raised else 19, """
+.KKKK..KjjK
+KanbKjjjGtjK
+KnbbJjjjjjK
+.KKKKJJJJK
+""")
+    if step == 2:
+        draw(frame, 12, 21, """
+.KbbbbK
+KbbbbK
+KbbKK
+KbbK
+KGGgK
+KwwwK
+.KKK
+""")
+    elif step == 6:
+        draw(frame, 14, 23, """
+KbbbbK
+KbbbbK
+.KbbK
+.KbbK
+.KbbK
+.KbbK
+KGGgK
+KwwwK
+.KKK
+""")
+    else:
+        x, y = [(13, 22), (12, 22), (0, 0), (14, 22), (12, 22), (12, 21)][step]
+        draw(frame, x, y, """
+.KbbbbK
+KbbbhK
+.KbbK
+..KbbK
+..KbbK
+.KGGgK
+.KwwwK
+..KKK
+""")
+    return frame
+
+
+def bike():
+    frames = []
+    for head in (UP, DOWN):
+        for i in range(4):
+            frame = pose(head, nod=i % 2, rows=6, arms=(6, 20))
+            draw(frame, 8, 24, """
+.KbbbbHHHbbbbK
+..KbbKgpggbbK
+..KbbKKpKKbbK
+...KKKKpKKKK
+......KpK
+......KbK
+......KKK
+""")
+            for x, dy in [(10, i), (17, (i + 2) % 4)]:
+                draw(frame, x, 24 + [1, 2, 1, 0][dy], "KbbK\nKggK\nKwwK\n.KK")
+            if head == DOWN:
+                draw(frame, 7, 18, """
+...tt.......tt
+..Ktj.......jtK
+.KGjj.......jjGK
+KjtjK.......KjtjK
+KanbKpppppppKbnaK
+KbbKwwwpwpwwwKbbK
+.KKKKKKgpGKKKKKK
+""")
+            else:
+                draw(frame, 7, 18, """
+...tt.......tt
+..Ktj.......jtK
+.KGjj.......jjGK
+KjtjK.......KjtjK
+KbbK.GGbbbGG.KbbK
+.KKK.bGGbGGb.KKK
+....KbbGGGbbK
+....KHbbgbbHK
+""")
+            frames.append(frame)
+    side = [bike_side(i) for i in range(7)]
+    frames.extend(side[:4] + [mirror(f) for f in side[:4]])
+    frames.extend(side[4:6] + [mirror(f) for f in side[4:6]])
+    for f in [0, 4]:
+        frame = frames[f].copy()
+        draw(frame, 8, 25, "KbbK\nKbbK\nKbbK\nKbbK\nKGGK\nKwwK\n.KK")
+        frames.append(frame)
+    return frames + [side[6], mirror(side[6])]
+
+
+def underground():
+    """Reorder the walk cycle for the Underground entrance and exit cells."""
+    width, _, pixels, colors = boy.sheet()
+    # The cell bank mirrors the left-facing poses for right-facing movement.
+    order = (4, 0, 8, 1, 3, 5, 7, 9, 11)
+    size = width * width
+    # The hole shares this palette and references only transparency and black.
+    # Trade the outline and strap slots to keep its black at index 13.
+    colors = colors.copy()
+    outline = boy.INDEX['K']
+    colors[outline], colors[13] = colors[13], (0, 0, 0)
+    remap = {outline: 13, 13: outline}
+    frames = [remap.get(c, c) for i in order for c in pixels[i * size:(i + 1) * size]]
+    return width, width * len(order), frames, colors
+
+
+def sheets():
+    for action, frames in [
+        ('bike', bike()), ('contest', contest()), ('fishing', fishing()),
+        ('holding_pokeball', raised_item(True)), ('pokecenter_heal', heal()),
+        ('poketch', poketch()), ('save', save()), ('sprayduck', spray()),
+        ('surf', surf()), ('vs_seeker', raised_item(False))
+    ]:
+        yield action, (32, 32 * len(frames), [c for frame in frames for c in frame], boy.PALETTE)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--check', action='store_true')
+    args = parser.parse_args()
+    outputs = {boy.OUTPUT.with_name(f'player_m_{action}.png'): sheet for action, sheet in sheets()}
+    outputs[boy.ROOT / 'res/graphics/underground_map_transition/lucas.png'] = underground()
+    for path, sheet in outputs.items():
+        if args.check:
+            if read_indexed_png(path) != sheet:
+                raise SystemExit(f'{path} differs from the action art')
+        else:
+            write_indexed_png(path, *sheet)
