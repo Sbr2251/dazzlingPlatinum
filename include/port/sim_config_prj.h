@@ -39,6 +39,7 @@ typedef struct {
     BOOL battleSpriteSizingHeight; // BDSP per-species sprite height sizing; app default TRUE (height), headless FALSE unless SIM_FX_BDSP_SIZING=1
     BOOL followerEnabled; // Following Pokemon (HGSS): lead party Pokemon walks behind the player; app default TRUE, headless FALSE unless SIM_FX_FOLLOWER=1
     BOOL phenomenaEnabled; // BW2 Phenomena: rustling grass, dust clouds, rippling water, flying shadows; app default TRUE, headless FALSE unless SIM_FX_PHENOMENA=1
+    BOOL hd2dRemaster; // HD-2D remaster renderer (fx_remaster): sun shadows/AO/bloom/DOF/haze/grade; app default TRUE, headless FALSE unless SIM_FX_REMASTER=1
 } SIM_Config_prj_type;
 
 // True when the game runs logic at 60 Hz AND time-based quantities must be
@@ -56,6 +57,7 @@ BOOL SIM_Config_prj_DebugWideCamera(void);
 BOOL SIM_Config_prj_Gen5FieldCamera(void);
 BOOL SIM_Config_prj_FollowerEnabled(void);
 BOOL SIM_Config_prj_PhenomenaEnabled(void);
+BOOL SIM_Config_prj_Hd2dRemasterEnabled(void);
 void SIM_Config_prj_LoadDefaults(SIM_Config_prj_type * aConfig);
 BOOL SIM_Config_prj_LoadConfigFile(SIM_Config_prj_type * aConfig);
 void SIM_Config_prj_SaveConfigFile(SIM_Config_prj_type * aConfig);

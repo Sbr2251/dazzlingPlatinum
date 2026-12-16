@@ -70,6 +70,8 @@
 #include "field_overworld_state.h"
 #include "field_system.h"
 #include "fx_arena.h"
+#include "fx_weather.h" // fx_remaster hook
+#include "rtc.h" // fx_remaster hook
 #include "field_task.h"
 #include "game_overlay.h"
 #include "graphics.h"
@@ -315,6 +317,9 @@ static BOOL FieldMap_Main(ApplicationManager *appMan, int *param1)
     }
 
     FieldPhenomena_Update(fieldSystem);
+    // fx_remaster: after FieldMap_ChangeZone above, so a zone crossing and a
+    // time-of-day rollover both reach the renderer on the frame they happen.
+    FxWeather_UpdateRemaster(fieldSystem->location->mapHeaderID, GetTimeOfDay());
     ov5_021D134C(fieldSystem, fieldSystem->unk_C0);
     FollowMon_Update(fieldSystem);
 

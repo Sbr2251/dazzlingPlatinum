@@ -58,6 +58,7 @@
 #include "player_avatar.h"
 #include "pokeradar.h"
 #include "render_window.h"
+#include "rtc.h" // fx_remaster hook
 #include "save_player.h"
 #include "savedata.h"
 #include "savedata_misc.h"
@@ -299,6 +300,7 @@ void FieldMapChange_UpdateGameData(FieldSystem *fieldSystem, BOOL noWarp)
 
     FieldOverworldState_SetWeather(fieldState, weather);
     FxWeather_OnMapChange(mapHeaderID, weather); // fx_weather hook
+    FxWeather_UpdateRemaster(mapHeaderID, GetTimeOfDay()); // fx_remaster hook
 
     if (noWarp) {
         int cam1 = FieldOverworldState_GetCameraType(fieldState);
@@ -695,6 +697,7 @@ static BOOL FieldTask_LoadSavedGameMap(FieldTask *task)
                 }
                 FxWeather_OnMapChange(MAP_HEADER_ETERNA_FOREST, FieldOverworldState_GetWeather(fieldState));
             }
+            FxWeather_UpdateRemaster(fieldSystem->location->mapHeaderID, GetTimeOfDay()); // fx_remaster hook: Continue skips UpdateGameData
             sub_020559DC(fieldSystem);
             FieldMapChange_LoadObjects(fieldSystem);
             RouteDex_MarkVisited(fieldSystem->saveData, fieldSystem->location->mapHeaderID);
