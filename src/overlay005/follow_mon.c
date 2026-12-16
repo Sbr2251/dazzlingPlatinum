@@ -1203,6 +1203,16 @@ static void FollowMon_RenderResume(MapObject *mapObj)
     }
 }
 
+Billboard *FollowMon_GetObjectBillboard(MapObject *mapObj)
+{
+    if (mapObj == NULL || !FollowMon_IsFollowerObject(mapObj)) {
+        return NULL;
+    }
+
+    FollowMonRenderData *data = sub_02062AF0(mapObj);
+    return data != NULL ? data->billboard : NULL;
+}
+
 void FollowMon_BindObjectRenderer(MapObject *mapObj)
 {
     sub_02062B4C(mapObj, FollowMon_RenderInit);

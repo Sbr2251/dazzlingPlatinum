@@ -60,6 +60,7 @@ int FollowMon_GetFishingBonus(FieldSystem *fieldSystem);
 BOOL FollowMon_IsFollowerObject(const MapObject *mapObj);
 BOOL FollowMon_IsPlayerFollowerObject(const MapObject *mapObj);
 void FollowMon_BindObjectRenderer(MapObject *mapObj);
+struct Billboard *FollowMon_GetObjectBillboard(MapObject *mapObj);
 Billboard *FollowMon_CreateBillboard(MapObject *mapObj, BillboardList *list, ResourceHeap *modelHeap);
 void FollowMon_DestroyBillboard(MapObject *mapObj, Billboard **billboard);
 

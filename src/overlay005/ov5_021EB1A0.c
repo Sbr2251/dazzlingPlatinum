@@ -8,6 +8,7 @@
 #include "struct_decls/map_object.h"
 
 #include "overlay005/field_effect_manager.h"
+#include "overlay005/follow_mon.h"
 #include "overlay005/object_event_gfx_data.h"
 #include "overlay005/ov5_021ECA70.h"
 #include "overlay005/ov5_021ECC20.h"
@@ -160,6 +161,9 @@ Billboard *ov5_021EB1A0(MapObject *mapObj)
         v3 = sub_02062AF0(mapObj);
         return v3->unk_04;
     }
+    case OBJ_EVENT_GFX_FOLLOW_MON: {
+        return FollowMon_GetObjectBillboard(mapObj);
+    }
     case OBJ_EVENT_GFX_BERRY_SOIL: {
         return NULL;
     }
@@ -168,11 +172,11 @@ Billboard *ov5_021EB1A0(MapObject *mapObj)
 
         v4 = ov5_021ECD04(mapObj);
 
-        if (v4->modelType == 1) {
+        if (v4 != NULL && v4->modelType == 1) {
             UnkStruct_ov5_021EB2EC *v5;
 
             v5 = sub_02062AF0(mapObj);
-            return v5->unk_04;
+            return v5 != NULL ? v5->unk_04 : NULL;
         }
     }
     }
