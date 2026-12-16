@@ -1146,9 +1146,12 @@ static void FollowMon_RenderDraw(MapObject *mapObj)
     }
 
     BOOL isAmbient = FollowMon_IsAmbientObject(mapObj);
+    BOOL isAlpha = isAmbient && MapObject_GetDataAt(mapObj, 0) == SPECIES_NONE;
     if (ov5_021ECD38(mapObj) == 0) {
         fx32 animStep = FX32_ONE / 4; // gentle HGSS idle animation
-        if (isAmbient) {
+        if (isAlpha) {
+            animStep = MapObject_IsMoving(mapObj) ? ((FX32_ONE * 3) / 2) : FX32_ONE;
+        } else if (isAmbient) {
             if (MapObject_IsMoving(mapObj)) {
                 animStep = FX32_ONE;
             }

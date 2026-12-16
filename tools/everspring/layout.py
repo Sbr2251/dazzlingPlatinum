@@ -147,8 +147,6 @@ RIVAL_COORD_EVENT_RECT = RIVAL_COORD_EVENT_RECTS[0]
 ANCHORS = {
     "LOCALID_EVERSPRING_RIVAL":         (97, 749),
     "LOCALID_RIFT_RESEARCHER":          (89, 748),
-    "LOCALID_EVERSPRING_CLEFAIRY_WEST": (79, 760),
-    "LOCALID_EVERSPRING_CLEFAIRY_EAST": (109, 747),
     "LOCALID_EVERSPRING_ITEM_WEST":     (76, 745),
     "LOCALID_EVERSPRING_ITEM_EAST":     (114, 746),
     "LOCALID_EVERSPRING_SIGN_WEST":     (73, 752),
@@ -158,14 +156,12 @@ ANCHORS = {
 
 WEST_FOOT_ANCHORS = [
     "LOCALID_RIFT_RESEARCHER",
-    "LOCALID_EVERSPRING_CLEFAIRY_WEST",
     "LOCALID_EVERSPRING_ITEM_WEST",
     "LOCALID_EVERSPRING_SIGN_WEST",
 ]
 
 EAST_FOOT_ANCHORS = [
     "LOCALID_EVERSPRING_RIVAL",
-    "LOCALID_EVERSPRING_CLEFAIRY_EAST",
     "LOCALID_EVERSPRING_ITEM_EAST",
     "LOCALID_EVERSPRING_SIGN_EAST",
     "LOCALID_EVERSPRING_ALPHA",
@@ -381,7 +377,7 @@ def tiles():
     for z, (rx0, rx1) in sw_rows.items():
         for x in range(rx0, rx1 + 1):
             val = spiral_field(x, z)
-            if val > 0.50 and (x, z) != ANCHORS["LOCALID_EVERSPRING_CLEFAIRY_WEST"]:
+            if val > 0.50 and (x, z) != (79, 760):
                 put(x, z, "spiral_grass", h=GROUND_H)
             else:
                 put(x, z, "tallgrass", h=GROUND_H)
@@ -916,8 +912,6 @@ def ascii_map(grid=None):
     labels = {
         "LOCALID_EVERSPRING_RIVAL": "B",
         "LOCALID_RIFT_RESEARCHER": "R",
-        "LOCALID_EVERSPRING_CLEFAIRY_WEST": "c",
-        "LOCALID_EVERSPRING_CLEFAIRY_EAST": "c",
         "LOCALID_EVERSPRING_ITEM_WEST": "I",
         "LOCALID_EVERSPRING_ITEM_EAST": "I",
         "LOCALID_EVERSPRING_SIGN_WEST": "S",
