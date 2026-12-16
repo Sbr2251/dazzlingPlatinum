@@ -1346,7 +1346,6 @@ static const u8 sWideTab1Rows[] = {
     WIDE_ROW_MEGA_CUTSCENE,
     WIDE_ROW_BATTLE_HUD,
     WIDE_ROW_FOLLOWER,
-    WIDE_ROW_PHENOMENA,
     WIDE_ROW_CLOSE,
 };
 

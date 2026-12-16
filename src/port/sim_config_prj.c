@@ -170,7 +170,7 @@ void SIM_Config_prj_LoadDefaults(SIM_Config_prj_type * aConfig)
   aConfig->battleHudStyleHd = TRUE;
   aConfig->battleSpriteSizingHeight = TRUE;
   aConfig->followerEnabled = TRUE;
-  aConfig->phenomenaEnabled = TRUE;
+  aConfig->phenomenaEnabled = FALSE;
 
   // Cheats section
   aConfig->walkThroughWalls = FALSE;
@@ -342,19 +342,7 @@ BOOL SIM_Config_prj_FollowerEnabled(void)
 
 BOOL SIM_Config_prj_PhenomenaEnabled(void)
 {
-    const char *env = getenv("SIM_FX_PHENOMENA");
-    if (env != NULL) {
-        if (env[0] == '0') {
-            return FALSE;
-        }
-        if (env[0] == '1') {
-            return s_SIM_config_prj.phenomenaEnabled;
-        }
-    }
-
-    if (SIM_Config_prj_EnvIsSet("SIM_HEADLESS") || getenv("SIM_CONTROL") != NULL) {
-        return FALSE;
-    }
-
-    return s_SIM_config_prj.phenomenaEnabled;
+    // Gen 5 route phenomena (rustling grass, rippling water, dust clouds, shadows)
+    // retired in favor of the Route Dex and static rotating Alpha Pokemon.
+    return FALSE;
 }
