@@ -10,6 +10,7 @@
 #include "global/utility.h"
 
 #include "heap.h"
+#include "port/sim_bgm_stream.h"
 #include "sound.h"
 #include "sound_chatot.h"
 #include "sound_system.h"
@@ -56,6 +57,9 @@ BOOL Sound_PlayBasicBGM(u16 seqID)
     BOOL result = NNS_SndArcPlayerStartSeq(SoundSystem_GetSoundHandle(handleType), seqID);
 
     Sound_Impl_HandleBGMChange(seqID, handleType);
+    if (SimBgmStream_TryPlay(seqID)) {
+        Sound_FadeVolumeForHandle(handleType, 0, 0);
+    }
     return result;
 }
 
@@ -78,6 +82,9 @@ BOOL Sound_PlayBGM(u16 bgmID)
     Sound_SetFieldBGMBankState(FIELD_BGM_BANK_STATE_IDLE);
 
     Sound_Impl_HandleBGMChange(bgmID, handleType);
+    if (SimBgmStream_TryPlay(bgmID)) {
+        Sound_FadeVolumeForHandle(handleType, 0, 0);
+    }
     return result;
 }
 
@@ -130,6 +137,9 @@ BOOL Sound_SetBGM(u8 scene, u16 seqID)
 
     Sound_SetCurrentBGM(seqID);
     SoundSystem_SetState(SOUND_SYSTEM_STATE_PLAY);
+    if (SimBgmStream_TryPlay(seqID)) {
+        Sound_FadeVolumeForHandle(SOUND_HANDLE_TYPE_BGM, 0, 0);
+    }
 
     return success;
 }
@@ -137,6 +147,7 @@ BOOL Sound_SetBGM(u8 scene, u16 seqID)
 void Sound_StopBGM(u16 bgmID, int fadeOutFrames)
 {
     NNS_SndPlayerStopSeqBySeqNo(bgmID, fadeOutFrames);
+    SimBgmStream_Stop(fadeOutFrames);
 
     u8 playerID = Sound_GetPlayerForSequence(bgmID);
 
@@ -165,11 +176,16 @@ void Sound_FadeInBGM(int targetVolume, int frames, enum BGMFadeInType fadeInType
 
     enum SoundHandleType handleType = SoundSystem_GetSoundHandleTypeFromPlayerID(playerID);
 
-    if (fadeInType == BGM_FADE_IN_TYPE_FROM_ZERO) {
+    if (SimBgmStream_IsActive() && SimBgmStream_GetActiveSeqID() == currentBGM) {
         Sound_FadeVolumeForHandle(handleType, 0, 0);
-    }
+        SimBgmStream_FadeIn(targetVolume, frames, fadeInType == BGM_FADE_IN_TYPE_FROM_ZERO);
+    } else {
+        if (fadeInType == BGM_FADE_IN_TYPE_FROM_ZERO) {
+            Sound_FadeVolumeForHandle(handleType, 0, 0);
+        }
 
-    Sound_FadeVolumeForHandle(handleType, targetVolume, frames);
+        Sound_FadeVolumeForHandle(handleType, targetVolume, frames);
+    }
     Sound_SetFadeCounter(frames);
     SoundSystem_SetState(SOUND_SYSTEM_STATE_FADE_IN);
 }
@@ -184,6 +200,9 @@ void Sound_FadeOutBGM(int targetVolume, int frames)
 
     if (Sound_IsFadeActive() == FALSE) {
         enum SoundHandleType handleType = SoundSystem_GetSoundHandleTypeFromPlayerID(playerID);
+        if (SimBgmStream_IsActive()) {
+            SimBgmStream_FadeTo(targetVolume, frames);
+        }
         Sound_FadeVolumeForHandle(handleType, targetVolume, frames);
         Sound_SetFadeCounter(frames);
     }
@@ -212,6 +231,7 @@ void Sound_StopWaveOutAndSequences(void)
     u8 *secondaryAllocated = SoundSystem_GetParam(SOUND_SYSTEM_PARAM_WAVE_OUT_SECONDARY_ALLOCATED);
 
     NNS_SndPlayerStopSeqAll(0);
+    SimBgmStream_Stop(0);
 
     if (*primaryAllocated == TRUE) {
         Sound_StopWaveOut(WAVE_OUT_CHANNEL_PRIMARY);
@@ -230,6 +250,7 @@ void Sound_StopAll(void)
     u8 *secondaryAllocated = SoundSystem_GetParam(SOUND_SYSTEM_PARAM_WAVE_OUT_SECONDARY_ALLOCATED);
 
     NNS_SndPlayerStopSeq(SoundSystem_GetSoundHandle(SOUND_HANDLE_TYPE_BGM), 0);
+    SimBgmStream_Stop(0);
     Sound_Impl_ResetBGM();
 
     for (int i = 0; i < NUM_SFX_HANDLES; i++) {
