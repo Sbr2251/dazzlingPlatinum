@@ -153,6 +153,7 @@ ANCHORS = {
     "LOCALID_EVERSPRING_ITEM_EAST":     (114, 746),
     "LOCALID_EVERSPRING_SIGN_WEST":     (73, 752),
     "LOCALID_EVERSPRING_SIGN_EAST":     (119, 756),
+    "LOCALID_EVERSPRING_ALPHA":         (112, 747),
 }
 
 WEST_FOOT_ANCHORS = [
@@ -167,6 +168,7 @@ EAST_FOOT_ANCHORS = [
     "LOCALID_EVERSPRING_CLEFAIRY_EAST",
     "LOCALID_EVERSPRING_ITEM_EAST",
     "LOCALID_EVERSPRING_SIGN_EAST",
+    "LOCALID_EVERSPRING_ALPHA",
 ]
 
 # Stock gatehouse props kept verbatim (model 40 = gate_b)
@@ -920,6 +922,7 @@ def ascii_map(grid=None):
         "LOCALID_EVERSPRING_ITEM_EAST": "I",
         "LOCALID_EVERSPRING_SIGN_WEST": "S",
         "LOCALID_EVERSPRING_SIGN_EAST": "S",
+        "LOCALID_EVERSPRING_ALPHA": "A",
     }
     for name, pos in ANCHORS.items():
         anchor_mark[pos] = labels[name]

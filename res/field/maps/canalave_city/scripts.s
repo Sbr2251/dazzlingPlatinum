@@ -35,6 +35,7 @@
     ScriptEntry CanalaveCity_BlueRoof
     ScriptEntry CanalaveCity_RedRoof
     ScriptEntry CanalaveCity_FlowerStall
+    ScriptEntry CanalaveCity_Florist
     ScriptEntryEnd
 
 CanalaveCity_OnTransition:
@@ -1096,7 +1097,44 @@ CanalaveCity_CineCityEntryDone:
     End
 
 CanalaveCity_LookoutSailor:
-    NPCMessage CanalaveCity_Text_LookoutSailor
+    PlaySE SE_CONFIRM_sseq_3
+    LockAll
+    FacePlayer
+    GoToIfSet FLAG_SQ_CANALAVE_NOTES_DONE, CanalaveCity_LookoutSailorDone
+    GoToIfSet FLAG_SQ_CANALAVE_NOTES_REPLIED, CanalaveCity_LookoutSailorComplete
+    GoToIfSet FLAG_SQ_CANALAVE_NOTES_ACTIVE, CanalaveCity_LookoutSailorReminder
+    SetFlag FLAG_SQ_CANALAVE_NOTES_ACTIVE
+    Message CanalaveCity_Text_LookoutSailor
+    WaitButton
+    CloseMessage
+    ReleaseAll
+    End
+
+CanalaveCity_LookoutSailorReminder:
+    Message CanalaveCity_Text_LookoutSailorReminder
+    WaitButton
+    CloseMessage
+    ReleaseAll
+    End
+
+CanalaveCity_LookoutSailorComplete:
+    Message CanalaveCity_Text_LookoutSailorComplete
+    SetVar VAR_0x8004, ITEM_METRONOME
+    SetVar VAR_0x8005, 1
+    GoToIfCannotFitItem VAR_0x8004, VAR_0x8005, VAR_RESULT, CanalaveCity_BagIsFull
+    SetFlag FLAG_SQ_CANALAVE_NOTES_DONE
+    CallCommonScript CommonScript_AddItemQuantity
+    Message CanalaveCity_Text_LookoutSailorAfter
+    WaitButton
+    CloseMessage
+    ReleaseAll
+    End
+
+CanalaveCity_LookoutSailorDone:
+    Message CanalaveCity_Text_LookoutSailorDone
+    WaitButton
+    CloseMessage
+    ReleaseAll
     End
 
 CanalaveCity_BlueRoof:
@@ -1104,9 +1142,71 @@ CanalaveCity_BlueRoof:
     End
 
 CanalaveCity_RedRoof:
-    EventMessage CanalaveCity_Text_RedRoof
+    PlaySE SE_CONFIRM_sseq_3
+    LockAll
+    GoToIfSet FLAG_SQ_CANALAVE_COMPASS_DONE, CanalaveCity_RedRoofFlavor
+    GoToIfSet FLAG_SQ_CANALAVE_COMPASS_FOUND, CanalaveCity_RedRoofFlavor
+    GoToIfUnset FLAG_SQ_CANALAVE_COMPASS_ACTIVE, CanalaveCity_RedRoofFlavor
+    Message CanalaveCity_Text_RedRoofChartCue
+    WaitButton
+    CloseMessage
+    ReleaseAll
+    End
+
+CanalaveCity_RedRoofFlavor:
+    Message CanalaveCity_Text_RedRoof
+    WaitButton
+    CloseMessage
+    ReleaseAll
     End
 
 CanalaveCity_FlowerStall:
     EventMessage CanalaveCity_Text_FlowerStall
+    End
+
+CanalaveCity_Florist:
+    PlaySE SE_CONFIRM_sseq_3
+    LockAll
+    FacePlayer
+    GoToIfSet FLAG_SQ_CANALAVE_ALPHA_DONE, CanalaveCity_FloristDone
+    GoToIfSet FLAG_ALPHA_ROUTE_218_FIRST_DEFEATED, CanalaveCity_FloristComplete
+    GoToIfSet FLAG_SQ_CANALAVE_ALPHA_ACTIVE, CanalaveCity_FloristReminder
+    SetFlag FLAG_SQ_CANALAVE_ALPHA_ACTIVE
+    Message CanalaveCity_Text_FloristOffer
+    WaitButton
+    CloseMessage
+    ReleaseAll
+    End
+
+CanalaveCity_FloristReminder:
+    Message CanalaveCity_Text_FloristReminder
+    WaitButton
+    CloseMessage
+    ReleaseAll
+    End
+
+CanalaveCity_FloristComplete:
+    Message CanalaveCity_Text_FloristComplete
+    SetVar VAR_0x8004, ITEM_MIRACLE_SEED
+    SetVar VAR_0x8005, 1
+    GoToIfCannotFitItem VAR_0x8004, VAR_0x8005, VAR_RESULT, CanalaveCity_BagIsFull
+    SetFlag FLAG_SQ_CANALAVE_ALPHA_DONE
+    CallCommonScript CommonScript_AddItemQuantity
+    Message CanalaveCity_Text_FloristAfter
+    WaitButton
+    CloseMessage
+    ReleaseAll
+    End
+
+CanalaveCity_FloristDone:
+    Message CanalaveCity_Text_FloristAfter
+    WaitButton
+    CloseMessage
+    ReleaseAll
+    End
+
+CanalaveCity_BagIsFull:
+    CallCommonScript CommonScript_BagIsFull
+    CloseMessage
+    ReleaseAll
     End

@@ -4,28 +4,37 @@
     {
       "id": "CanalaveYacht1F_Text_Steward",
       "en_US": [
-        "Welcome aboard the Mistral!\n",
-        "The Supper Club is upstairs.\r",
-        "One more flight takes you up to\n",
-        "the wheelhouse."
+        "Welcome aboard the Mistral,\n",
+        "Champion Cynthia's private yacht!\r",
+        "Cynthia opens the lounge to\n",
+        "Canalave locals while she's away\r",
+        "studying Sinnoh's ancient myths.\n",
+        "The Supper Club is upstairs; the\r",
+        "wheelhouse is one flight more."
       ]
     },
     {
       "id": "CanalaveYacht1F_Text_Guest",
       "en_US": [
-        "Our pianist plays the same three\n",
-        "notes before every show.\r",
-        "I heard them upstairs, too,\n",
-        "coming from a silver spoon!"
+        "I came hoping to glimpse Cynthia.\n",
+        "Alas, she's off chasing a myth!\r",
+        "Still, her three notes drift\n",
+        "through the ship before every show.\r",
+        "I even heard them upstairs,\n",
+        "tapped out on a silver spoon!"
       ]
     },
     {
       "id": "CanalaveYacht1F_Text_Piano",
       "en_US": [
         "Three keys have tiny gold stars\n",
-        "above them.\r",
-        "Do, mi, sol...\n",
-        "Someone drew a green sail."
+        "above them. Do, mi, sol...\r",
+        "A note in Cynthia's hand calls it\n",
+        "her piano motif: 'When three\r",
+        "notes fall into place, the rest\n",
+        "of the puzzle follows.'\r",
+        "Underneath, someone drew a\n",
+        "little green sail."
       ]
     },
     {
@@ -33,7 +42,12 @@
       "en_US": [
         "The open guest book smells faintly\n",
         "of salt and orange peel.\r",
-        "A tiny paw print is signed in ink."
+        "Champion Cynthia's elegant\n",
+        "signature fills the first line.\r",
+        "Beside it, a tiny paw print is\n",
+        "signed in ink. One playful\r",
+        "partner Pokémon clearly insisted\n",
+        "on equal billing."
       ]
     }
   ]

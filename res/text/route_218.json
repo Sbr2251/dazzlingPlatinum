@@ -107,6 +107,21 @@
         "The marble waters still shimmer\n",
         "with a gentle, protective warmth."
       ]
+    },
+    {
+      "id": "Route218_Text_AlphaGlares",
+      "en_US": [
+        "A towering Alpha Pokémon glares\n",
+        "down at you! It looks far too fierce\f",
+        "to catch!"
+      ]
+    },
+    {
+      "id": "Route218_Text_AlphaBackedOff",
+      "en_US": [
+        "The Alpha Pokémon backed off into\n",
+        "the sanctuary!"
+      ]
     }
   ]
 }

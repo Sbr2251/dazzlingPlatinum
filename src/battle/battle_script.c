@@ -43,6 +43,7 @@
 #include "battle_anim/ov12_02235E94.h"
 #include "battle_anim/struct_ov12_02237728.h"
 
+#include "alpha_pokemon.h"
 #include "bg_window.h"
 #include "char_transfer.h"
 #include "dexmode_checker.h"
@@ -1489,6 +1490,17 @@ static BOOL BtlCmd_PrintMessage(BattleSystem *battleSys, BattleContext *battleCt
 
     BattleMessageParams msgParams;
     BattleMessageParams_Make(battleCtx, &msgParams);
+
+    // A rogue Alpha has no trainer, so subscript_mega_evolution's setup beat ("...is
+    // reacting to {trainer}'s Key Stone!", TAG_NICKNAME_ITEM_TRNAME) would read a trainer
+    // name that isn't there. Skip just that line for the Alpha itself -- the animation and
+    // the side-conscious "The wild X has Mega Evolved into Mega X!" title still play, the
+    // Wait after it finds an empty queue and moves on, and the player's own Mega Evolution
+    // in the same battle keeps its line.
+    if (msgParams.id == BattleStrings_Text_MegaEvolutionReacting
+        && AlphaBattle_GetRogueMegaData(battleSys, battleCtx->msgBattlerTemp) != NULL) {
+        return FALSE;
+    }
 
     BattleMessage msg;
     BattleMessage_Make(battleSys, battleCtx, &msgParams, &msg);
@@ -9869,7 +9881,10 @@ static void BattleScript_GetExpTask(SysTask *task, void *inData)
                 totalExp = totalExp * 150 / 100;
             }
 
-            if (battleType & BATTLE_TYPE_TRAINER) {
+            // An Alpha pays trainer-equivalent experience the first time only. IsFirstClear
+            // was snapshotted when the battle started, before the flag gets set, so every
+            // respawn the player farms afterwards falls through to plain wild experience.
+            if ((battleType & BATTLE_TYPE_TRAINER) || AlphaBattle_IsFirstClear(data->battleSys)) {
                 totalExp = totalExp * 150 / 100;
             }
 

@@ -440,8 +440,12 @@
       "en_US": [
         "I used to watch for the blue roof\n",
         "on my way into port.\r",
-        "Now I stand here and watch for\n",
-        "my daughter's ship."
+        "Now I watch for my daughter's\n",
+        "green sail, but tonight I missed it.\r",
+        "She pilots Cynthia's yacht, the\n",
+        "Mistral. Would you ask the Captain\r",
+        "on 3F if her tender made\n",
+        "port safely?"
       ]
     },
     {
@@ -464,8 +468,103 @@
     {
       "id": "CanalaveCity_Text_FlowerStall",
       "en_US": [
-        "Gone to water the flowers at the\n",
-        "tower. Back in a few minutes!"
+        "Baskets of coastal blooms crowd\n",
+        "the stall. A ribbon reads,\r",
+        "'Reserved for the Mistral.'"
+      ]
+    },
+    {
+      "id": "CanalaveCity_Text_RedRoofChartCue",
+      "en_US": [
+        "A fresh note is pinned under the\n",
+        "Canalave Chartmaker plate.\r",
+        "Gone to check the harbor! I left\n",
+        "the Mistral's tide ledger with\r",
+        "a researcher on Canalave Library\n",
+        "2F. Cynthia's crew may collect it."
+      ]
+    },
+    {
+      "id": "CanalaveCity_Text_LookoutSailorReminder",
+      "en_US": [
+        "The Captain is aboard Cynthia's\n",
+        "yacht, the Mistral, up on 3F.\r",
+        "Ask him if my daughter's tender\n",
+        "made port safely, would you?"
+      ]
+    },
+    {
+      "id": "CanalaveCity_Text_LookoutSailorComplete",
+      "en_US": [
+        "A signed note? Let me see...\n",
+        "'Safe home, Dad. Do, mi, sol.'\r",
+        "Ha! She beat her old man home!\n",
+        "Thank you, truly.\r",
+        "Cynthia's Steward left this with\n",
+        "me after I mentioned our tune.\r",
+        "Take it, card and all."
+      ]
+    },
+    {
+      "id": "CanalaveCity_Text_LookoutSailorAfter",
+      "en_US": [
+        "The card reads, 'For keeping\n",
+        "three notes in time. --C.'\r",
+        "Now, if you'll excuse me,\n",
+        "a daughter is waiting at home!"
+      ]
+    },
+    {
+      "id": "CanalaveCity_Text_LookoutSailorDone",
+      "en_US": [
+        "She made me tea before I could\n",
+        "even take my coat off.\r",
+        "Do, mi, sol... That tune will\n",
+        "live in our house a while yet."
+      ]
+    },
+    {
+      "id": "CanalaveCity_Text_FloristOffer",
+      "en_US": [
+        "Fresh flowers! Well, fresher\n",
+        "once I can pick in Route 218's\r",
+        "Everspring Sanctuary again.\n",
+        "A towering, fierce Alpha Pokémon\r",
+        "took over the glade and drove me\n",
+        "straight back to Canalave!\r",
+        "You can't even catch Alphas--they\n",
+        "swat Poké Balls right away!\r",
+        "Would you defeat the Alpha in\n",
+        "Everspring Sanctuary for me?"
+      ]
+    },
+    {
+      "id": "CanalaveCity_Text_FloristReminder",
+      "en_US": [
+        "The Alpha is still roaming the\n",
+        "Everspring Sanctuary glade, east\r",
+        "of Canalave on Route 218.\n",
+        "Mind your step, and good luck!"
+      ]
+    },
+    {
+      "id": "CanalaveCity_Text_FloristComplete",
+      "en_US": [
+        "You defeated the Alpha? The whole\n",
+        "glade can breathe again. Thank you!\r",
+        "My freshest coastal blooms go\n",
+        "straight to Champion Cynthia's\r",
+        "table aboard the Mistral, you\n",
+        "know. This is for saving them!"
+      ]
+    },
+    {
+      "id": "CanalaveCity_Text_FloristAfter",
+      "en_US": [
+        "Everspring's flowers will be back\n",
+        "on Cynthia's table by supper.\r",
+        "Stop by the Mistral. The Steward\n",
+        "saves me the best vase."
       ]
     }
   ]

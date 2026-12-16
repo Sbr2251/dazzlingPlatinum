@@ -14,6 +14,7 @@
 #include "battle_sub_menus/battle_bag_utils.h"
 #include "battle_sub_menus/battle_sub_menu_cursor.h"
 
+#include "alpha_pokemon.h"
 #include "bag.h"
 #include "bg_window.h"
 #include "font.h"
@@ -454,7 +455,8 @@ static u8 TryUseItem(BattleBag *battleBag)
             UseBagItem(context->battleSys, context->selectedBattleBagItem, battleBag->currentBattlePocket, context->heapID);
             return TASK_STATE_EXIT;
         } else if (itemBattleUse == 3) {
-            if (!(BattleSystem_GetBattleType(context->battleSys) & BATTLE_TYPE_TRAINER) && !TotemBattle_IsActive(context->battleSys)) {
+            // Escaping items don't work on an Alpha either, same as a Totem; running still does
+            if (!(BattleSystem_GetBattleType(context->battleSys) & BATTLE_TYPE_TRAINER) && !TotemBattle_IsActive(context->battleSys) && !AlphaBattle_IsActive(context->battleSys)) {
                 UseBagItem(context->battleSys, context->selectedBattleBagItem, battleBag->currentBattlePocket, context->heapID);
                 return TASK_STATE_EXIT;
             } else {
@@ -475,6 +477,13 @@ static u8 TryUseItem(BattleBag *battleBag)
             return TASK_STATE_AWAITING_TEXT_FINISH;
         }
     } else if (battleBag->currentBattlePocket == ITEM_BATTLE_CATEGORY_POKE_BALLS) {
+        if (AlphaBattle_IsActive(context->battleSys)) {
+            MessageLoader_GetString(battleBag->messageLoader, BattleBag_Text_CantUseBallAlpha, battleBag->string);
+            BattleBagText_DisplayMessage(battleBag);
+            battleBag->queuedState = TASK_STATE_CLEAR_ERROR_MESSAGE;
+            return TASK_STATE_AWAITING_TEXT_FINISH;
+        }
+
         if (TotemBattle_IsActive(context->battleSys)) {
             MessageLoader_GetString(battleBag->messageLoader, BattleBag_Text_CantUseBallTotem, battleBag->string);
             BattleBagText_DisplayMessage(battleBag);

@@ -284,6 +284,7 @@ pokeplatinum_c = files(
     'pokemon.c',
     'pokemon_mega_data.c',
     'totem_battle.c',
+    'alpha_pokemon.c',
     'debug_quick_battle.c',
     'move_table.c',
     'trainer_data.c',

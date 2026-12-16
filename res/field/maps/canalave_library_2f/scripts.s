@@ -9,6 +9,7 @@
     ScriptEntry CanalaveLibrary2F_BgSign
     ScriptEntry CanalaveLibrary2F_OnTransition
     ScriptEntry CanalaveLibrary2F_OnFrame_Hiker
+    ScriptEntry CanalaveLibrary2F_Researcher
     ScriptEntryEnd
 
 CanalaveLibrary2F_OnTransition:
@@ -117,6 +118,41 @@ CanalaveLibrary2F_ThereWerePlates:
     WaitMovement
     RemoveObject LOCALID_HIKER
     SetVar VAR_ARCEUS_EVENT_STATE, 3
+    ReleaseAll
+    End
+
+CanalaveLibrary2F_Researcher:
+    PlaySE SE_CONFIRM_sseq_3
+    LockAll
+    FacePlayer
+    GoToIfSet FLAG_SQ_CANALAVE_COMPASS_DONE, CanalaveLibrary2F_ResearcherDone
+    GoToIfSet FLAG_SQ_CANALAVE_COMPASS_FOUND, CanalaveLibrary2F_ResearcherReminder
+    GoToIfSet FLAG_SQ_CANALAVE_COMPASS_ACTIVE, CanalaveLibrary2F_ResearcherChart
+    Message CanalaveLibrary2F_Text_Researcher
+    WaitButton
+    CloseMessage
+    ReleaseAll
+    End
+
+CanalaveLibrary2F_ResearcherChart:
+    SetFlag FLAG_SQ_CANALAVE_COMPASS_FOUND
+    Message CanalaveLibrary2F_Text_ResearcherChart
+    WaitButton
+    CloseMessage
+    ReleaseAll
+    End
+
+CanalaveLibrary2F_ResearcherReminder:
+    Message CanalaveLibrary2F_Text_ResearcherReminder
+    WaitButton
+    CloseMessage
+    ReleaseAll
+    End
+
+CanalaveLibrary2F_ResearcherDone:
+    Message CanalaveLibrary2F_Text_ResearcherAfter
+    WaitButton
+    CloseMessage
     ReleaseAll
     End
 

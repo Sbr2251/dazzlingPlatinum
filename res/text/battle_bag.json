@@ -236,6 +236,13 @@
         "It’s no good! A Totem Pokémon and\n",
         "its allies can’t be caught!"
       ]
+    },
+    {
+      "id": "BattleBag_Text_CantUseBallAlpha",
+      "en_US": [
+        "It's no good! An Alpha Pokémon\n",
+        "can't be caught!"
+      ]
     }
   ]
 }

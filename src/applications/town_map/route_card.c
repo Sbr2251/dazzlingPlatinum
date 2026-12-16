@@ -807,7 +807,22 @@ static void WideDrawSideQuests(WideCanvas *canvas, TownMapAppData *appData, cons
         }
     }
 
+    int compactHeight = 0;
+    for (int i = 0; i < numQuests; i++) {
+        if (quests[i].state == SIDE_QUEST_STATE_HOLLOW) {
+            compactHeight += 18;
+        } else if (quests[i].state == SIDE_QUEST_STATE_ACTIVE) {
+            compactHeight += 25;
+        } else {
+            compactHeight += 15;
+        }
+        if (i + 1 < numQuests) {
+            compactHeight += 1;
+        }
+    }
+
     BOOL compact = (fullHeight > maxH);
+    BOOL ultraCompact = (compactHeight > maxH);
     String *str = String_Init(96, appData->heapID);
     char buf[96];
     int curY = y;
@@ -819,7 +834,7 @@ static void WideDrawSideQuests(WideCanvas *canvas, TownMapAppData *appData, cons
         int cardH;
 
         if (q->state == SIDE_QUEST_STATE_HOLLOW) {
-            cardH = compact ? 18 : 27;
+            cardH = ultraCompact ? 14 : (compact ? 18 : 27);
             if (curY + cardH > endY) {
                 break;
             }
@@ -827,7 +842,7 @@ static void WideDrawSideQuests(WideCanvas *canvas, TownMapAppData *appData, cons
             if (compact) {
                 snprintf(buf, sizeof(buf), "[?] %s", def->startLocation);
                 WideAsciiToString(str, buf);
-                WideDrawTextColor(canvas, appData->bgConfig, str, x + 4, curY + 2, w - 7, 14, WRDC_COL_SLATE, WRDC_COL_WHITE);
+                WideDrawTextColor(canvas, appData->bgConfig, str, x + 4, curY + (ultraCompact ? 0 : 2), w - 7, 14, WRDC_COL_SLATE, WRDC_COL_WHITE);
             } else {
                 WideAsciiToString(str, "[?] Side Quest");
                 WideDrawTextColor(canvas, appData->bgConfig, str, x + 4, curY + 2, w - 7, 14, WRDC_COL_SLATE, WRDC_COL_WHITE);
@@ -836,12 +851,20 @@ static void WideDrawSideQuests(WideCanvas *canvas, TownMapAppData *appData, cons
                 WideDrawTextColor(canvas, appData->bgConfig, str, x + 4, curY + 13, w - 7, 14, WRDC_COL_NAVY, WRDC_COL_GREY);
             }
         } else if (q->state == SIDE_QUEST_STATE_ACTIVE) {
-            cardH = compact ? 25 : 38;
+            cardH = ultraCompact ? 14 : (compact ? 25 : 38);
             if (curY + cardH > endY) {
                 break;
             }
             WideDrawActiveQuestBox(canvas, x, curY, w, cardH);
-            if (compact) {
+            if (ultraCompact) {
+                if (q->target > 0) {
+                    snprintf(buf, sizeof(buf), "%s (%u/%u)", def->title, (unsigned)q->progress, (unsigned)q->target);
+                } else {
+                    snprintf(buf, sizeof(buf), "%s | %s", def->title, def->objective);
+                }
+                WideAsciiToString(str, buf);
+                WideDrawTextColor(canvas, appData->bgConfig, str, x + 5, curY, w - 7, 14, WRDC_COL_NAVY, WRDC_COL_GREY);
+            } else if (compact) {
                 snprintf(buf, sizeof(buf), "%s | %s", def->title, def->rewardName);
                 WideAsciiToString(str, buf);
                 WideDrawTextColor(canvas, appData->bgConfig, str, x + 5, curY + 2, w - 7, 14, WRDC_COL_NAVY, WRDC_COL_GREY);
@@ -867,7 +890,7 @@ static void WideDrawSideQuests(WideCanvas *canvas, TownMapAppData *appData, cons
                 WideDrawTextColor(canvas, appData->bgConfig, str, x + 5, curY + 24, w - 7, 14, WRDC_COL_GOLD_DARK, WRDC_COL_GREY);
             }
         } else {
-            cardH = compact ? 15 : 17;
+            cardH = ultraCompact ? 14 : (compact ? 15 : 17);
             if (curY + cardH > endY) {
                 break;
             }

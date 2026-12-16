@@ -38,6 +38,7 @@
 #include "battle/common.h"
 #include "battle/message_defs.h"
 
+#include "alpha_pokemon.h"
 #include "bag.h"
 #include "communication_system.h"
 #include "flags.h"
@@ -255,6 +256,14 @@ static void BattleControllerPlayer_InitBattleMons(BattleSystem *battleSys, Battl
 
     BattleContext_InitKeyStones(battleSys, battleCtx);
 
+    // A rogue Alpha Mega Evolves with nobody holding a Key Stone. InitKeyStones leaves every
+    // wild Pokemon without one, so give this Alpha the flag it stands for: the ordinary AI
+    // auto-trigger in command selection then picks the Mega Evolution up on turn 1, and
+    // Battler_CanMegaEvolve still refuses it if the stone it holds doesn't match its species.
+    if (AlphaBattle_GetRogueMegaData(battleSys, BATTLER_ENEMY_1) != NULL) {
+        battleCtx->hasKeyStone[BATTLER_ENEMY_1] = TRUE;
+    }
+
     battleCtx->hpTemp = battleCtx->battleMons[BATTLER_THEM].curHP;
     battleCtx->command = BATTLE_CONTROL_START_ENCOUNTER;
 }
@@ -410,7 +419,9 @@ static void BattleControllerPlayer_CommandSelectionInput(BattleSystem *battleSys
                 BattleController_EmitSetCommandSelection(battleSys, battleCtx, i, battleCtx->selectedPartySlot[i]);
                 battleCtx->curCommandState[i] = COMMAND_SELECTION_SELECT;
 
-                // Auto-trigger mega evolution for AI battlers
+                // Auto-trigger mega evolution for AI battlers. A rogue Alpha comes through
+                // here too: it's an AI battler, it holds its own stone, and InitBattleMons
+                // gave it the Key Stone flag, so it Mega Evolves on the first turn it fights.
                 if (BattlerData_GetBootState(BattleSystem_GetBattlerData(battleSys, i)) == BATTLER_BOOT_STATE_AI
                     && Battler_CanMegaEvolve(battleSys, battleCtx, i)) {
                     battleCtx->megaEvolutionTriggered[i] = TRUE;
@@ -940,7 +951,10 @@ static BOOL BattleControllerPlayer_HasMegaEvolutionMessage(BattleSystem *battleS
 {
     u32 battleType = BattleSystem_GetBattleType(battleSys);
 
-    if ((battleType & BATTLE_TYPE_TRAINER) == FALSE
+    // The non-trainer check already covers a rogue Alpha; naming it keeps a future
+    // trainer-typed Alpha battle from going looking for a trainer who isn't there.
+    if (AlphaBattle_GetRogueMegaData(battleSys, battler) != NULL
+        || (battleType & BATTLE_TYPE_TRAINER) == FALSE
         || (battleType & BATTLE_TYPE_NO_TRAINER_MESSAGES)
         || BattleSystem_GetBattlerSide(battleSys, battler) == 0) {
         return FALSE;
@@ -982,6 +996,12 @@ static void BattleControllerPlayer_CheckPreMoveActions(BattleSystem *battleSys, 
                 int species = battleCtx->battleMons[battler].species;
                 int heldItem = battleCtx->battleMons[battler].heldItem;
                 const MegaEvolutionData *megaData = GetMegaEvolutionData(species, heldItem);
+
+                if (megaData == NULL) {
+                    // The Alpha's own entry, in case its stone isn't in its hands by now.
+                    // Pokemon_MegaEvolve still refuses a party Pokemon of another species.
+                    megaData = AlphaBattle_GetRogueMegaData(battleSys, battler);
+                }
 
                 battleCtx->megaEvolutionTriggered[battler] = FALSE;
 

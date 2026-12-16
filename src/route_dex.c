@@ -38,6 +38,7 @@
 #include "constants/fieldmap.h"
 #include "generated/species.h"
 
+#include "alpha_pokemon.h"
 #include "field_battle_data_transfer.h"
 #include "math_util.h"
 #include "party.h"
@@ -261,6 +262,15 @@ void RouteDex_OnBattleStart(SaveData *saveData, u16 mapHeaderID, const struct Fi
     static const int enemies[] = { BATTLER_ENEMY_1, BATTLER_ENEMY_2 };
 
     if (dto == NULL || (dto->battleType & notWild) != 0 || FindRoute(mapHeaderID) == NULL) {
+        return;
+    }
+
+    // Alphas never show on a card and never fill one in. The card itself comes only from
+    // encounters.json (route_dex_table.h), so a pool species the route doesn't list was
+    // already safe -- but one it does list, like a Route 218 Mawile, would have filled its
+    // tile off the Alpha battle. This hook runs before the BattleSystem exists, so it reads
+    // BATTLE_STATUS_ALPHA off the DTO instead of calling AlphaBattle_IsActive.
+    if (dto->battleStatusMask & BATTLE_STATUS_ALPHA) {
         return;
     }
 

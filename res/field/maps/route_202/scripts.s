@@ -113,6 +113,9 @@ Route202_CheckStartCatchingTutorial:
     SetVar VAR_0x8004, ITEM_TOWN_MAP
     SetVar VAR_0x8005, 1
     CallCommonScript CommonScript_AddItemQuantity
+    // The one catching rule the game does teach: Alpha Pokemon can't be caught.
+    Message Route202_Text_Arc1RuthAlphaWarning
+    Message Route202_Text_Arc1RuthAlphaCantCatch
     Message Route202_Text_Arc1RuthPortalReader
     Message Route202_Text_Arc1RuthAnyway
     CloseMessage

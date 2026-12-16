@@ -351,6 +351,25 @@
         "Kricketot: Chirp-chirp! Its antennae\n",
         "chime like tiny bells."
       ]
+    },
+    {
+      "id": "Route202_Text_Arc1RuthAlphaWarning",
+      "en_US": [
+        "Ruth: Oh, one warning! Alpha Pokémon\n",
+        "stand out in the open on routes--\f",
+        "huge and far stronger than the rest.\f",
+        "Which species holds a spot keeps\f",
+        "changing over time, too.\r"
+      ]
+    },
+    {
+      "id": "Route202_Text_Arc1RuthAlphaCantCatch",
+      "en_US": [
+        "Ruth: Don't waste Poké Balls on one.\n",
+        "It'll bat every ball away--you can't\f",
+        "catch an Alpha. You'll have to beat\f",
+        "it in battle to calm it down.\r"
+      ]
     }
   ]
 }

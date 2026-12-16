@@ -25,6 +25,7 @@
 #include "overlay005/resource_heap.h"
 #include "port/sim_config_prj.h"
 
+#include "alpha_pokemon.h"
 #include "billboard.h"
 #include "billboard_gfx_sequence.h"
 #include "heap.h"
@@ -661,6 +662,18 @@ static BOOL FollowMon_BuildGfxSequence(const NNSG3dResTex *tex, BOOL isShiny)
 static Billboard *AmbientFollow_CreateBillboard(MapObject *mapObj, BillboardList *list)
 {
     int species = MapObject_GetDataAt(mapObj, 0);
+
+    if (species == SPECIES_NONE) {
+        // data [0, slot]: a dynamic Alpha. The route's OnTransition rolled the slot before
+        // this object existed, and GetCurrentSpecies rolls one itself when nothing has
+        // (continuing a save on the route skips OnTransition), so the sprite always shows
+        // the Alpha the battle will start with. Only ambient objects reach here -- the
+        // player's own follower also carries data[0] == 0, but FollowMon_CreateBillboard
+        // sends LOCALID_FOLLOW_MON down its own path -- and a fixed ambient mon names a
+        // real species in data[0], so neither can land in this branch by accident.
+        species = AlphaPokemon_GetCurrentSpecies((u8)MapObject_GetDataAt(mapObj, 1));
+    }
+
     if (!FollowMon_EnsureArchiveLoaded() || species <= SPECIES_NONE) {
         return NULL;
     }
