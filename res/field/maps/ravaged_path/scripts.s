@@ -29,6 +29,12 @@
     ScriptEntry RavagedPath_Arc2OnFrameBack
     ScriptEntryEnd
 
+// The first Totem moved to the Spiral Tower summit above Canalave (MAP_HEADER_VERITY_BLUFFS), leaving this a
+// clean stock cave between Route 204 South and Route 204 North. OnTransition hides every Arc 2 object on
+// every load, events.json carries no Arc 2 coord or bg events, init.s has no frame table, and each Arc 2
+// entry point below is an End stub. The scene bodies stay under *Disabled labels, unreachable, so the
+// summit version can still be checked against them; the ScriptEntry slots don't move either.
+
 RavagedPath_OnTransitionStock:
     SetFlag FLAG_FIRST_ARRIVAL_RAVAGED_PATH
     End
@@ -40,40 +46,21 @@ RavagedPath_Unused:
 
 RavagedPath_OnTransition:
     SetFlag FLAG_FIRST_ARRIVAL_RAVAGED_PATH
+    // Hide the echo ghosts, Ruth, Cyrus, both grunts, the rift and the frame, whatever
+    // the story state. The stock rock-smash rocks that the old scene hid stay put.
     SetFlag FLAG_MAP_LOCAL_0x18
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_28
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_29
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_30
     SetFlag FLAG_MAP_LOCAL_0x3E
     SetFlag FLAG_MAP_LOCAL_0x3F
-    GoToIfLt VAR_ARC2_PROGRESS, 9, RavagedPath_OnTransitionEnd
-    ClearFlag FLAG_MAP_LOCAL_0x3F
-    GoToIfGe VAR_ARC2_PROGRESS, 16, RavagedPath_OnTransitionEnd
-    SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_1
-    SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_2
-    ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_28
-    ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_29
-    GoToIfEq VAR_ARC2_PROGRESS, 15, RavagedPath_OnTransitionBack
-    ClearFlag FLAG_MAP_LOCAL_0x3E
-    GoToIfGe VAR_ARC2_PROGRESS, 11, RavagedPath_OnTransitionRiftOpen
-    ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_30
-    End
-
-RavagedPath_OnTransitionRiftOpen:
-    SetObjectEventPos RAVAGED_PATH_CYRUS, 20, 46
-    SetObjectEventDir RAVAGED_PATH_CYRUS, DIR_NORTH
-    SetObjectEventMovementType RAVAGED_PATH_CYRUS, MOVEMENT_TYPE_LOOK_NORTH
-    End
-
-RavagedPath_OnTransitionBack:
-    SetObjectEventPos RAVAGED_PATH_CYRUS, 18, 46
-    SetObjectEventDir RAVAGED_PATH_CYRUS, DIR_SOUTH
-    SetObjectEventMovementType RAVAGED_PATH_CYRUS, MOVEMENT_TYPE_LOOK_SOUTH
-RavagedPath_OnTransitionEnd:
     End
 
 // ------------------------------------------------------------------------------------------------ talk scripts
 RavagedPath_Arc2Ruth:
+    End
+
+RavagedPath_Arc2RuthDisabled:
     GoToIfLt VAR_ARC2_PROGRESS, 11, RavagedPath_Arc2SceneL0
     PlaySE SE_CONFIRM_sseq_3
     LockAll
@@ -85,6 +72,9 @@ RavagedPath_Arc2Ruth:
     End
 
 RavagedPath_Arc2Cyrus:
+    End
+
+RavagedPath_Arc2CyrusDisabled:
     GoToIfLt VAR_ARC2_PROGRESS, 11, RavagedPath_Arc2SceneL0
     PlaySE SE_CONFIRM_sseq_3
     LockAll
@@ -96,6 +86,9 @@ RavagedPath_Arc2Cyrus:
     End
 
 RavagedPath_Arc2Grunt:
+    End
+
+RavagedPath_Arc2GruntDisabled:
     GoTo RavagedPath_Arc2SceneL0
     End
 
@@ -103,6 +96,9 @@ RavagedPath_Arc2Grunt:
 // (height 3): object talk needs equal heights, so each also has a bg event on its tile (facing north) that runs
 // the same script. Both scripts check the state themselves.
 RavagedPath_Arc2Frame:
+    End
+
+RavagedPath_Arc2FrameDisabled:
     GoToIfLt VAR_ARC2_PROGRESS, 9, RavagedPath_End
     PlaySE SE_CONFIRM_sseq_3
     LockAll
@@ -115,6 +111,9 @@ RavagedPath_Arc2Frame:
 
 // Touching the open rift (13-14): into the Distortion World (rift-a's map). Contract: Warp ..., 0, 20, 12, DIR_WEST.
 RavagedPath_Arc2Rift:
+    End
+
+RavagedPath_Arc2RiftDisabled:
     GoToIfLt VAR_ARC2_PROGRESS, 13, RavagedPath_End
     GoToIfGe VAR_ARC2_PROGRESS, 15, RavagedPath_End
     LockAll
@@ -136,6 +135,9 @@ RavagedPath_End:
 // The coord events on row 49 (x 18-20, one step in from the entrance) start it; the player is first walked to
 // (19,48), between Ruth (18,48) and Cyrus (20,48).
 RavagedPath_Arc2SceneL0:
+    End
+
+RavagedPath_Arc2SceneL0Disabled:
     LockAll
     SetVar VAR_ARC2_PROGRESS, 10
     GetPlayerMapPos VAR_0x8004, VAR_0x8005
@@ -341,6 +343,9 @@ RavagedPath_LedgerL0Store:
 // ------------------------------------------------------------------------------------------------ 2.8 (first half)
 // Back from the DW at 15: the player at (19,46) facing south, Cyrus at (18,46), Ruth at her readings (18,48).
 RavagedPath_Arc2OnFrameBack:
+    End
+
+RavagedPath_Arc2OnFrameBackDisabled:
     LockAll
     WaitTime 20, VAR_RESULT
     ApplyMovement RAVAGED_PATH_RUTH, RavagedPath_Movement_ExclamationMark

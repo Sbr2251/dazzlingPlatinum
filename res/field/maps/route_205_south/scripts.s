@@ -5,7 +5,8 @@
 // Arc 2 (s-floaroma): the stock Galactic bridge guards (locals 12, 13) and the twin asking for her papa
 // (local 18) are hidden for good (FLAG_MAP_LOCAL_0x3E, map-local temp, set every load); their coord events are gone.
 // While Ruth and Cyrus wait inside the Windworks (VAR_ARC2_PROGRESS 21), the bridge north (x216-218, z653)
-// turns the player back.
+// turns the player back. Before 19 both gates instead point back west to the summit of
+// Canalave's Spiral Tower, where the first Totem scene now plays out.
 // Arc 2 quests (R3, S11): the Plusle/Minun reunion. The Minun that fled the Windworks (FLAG_ARC2_FLOAROMA_A)
 // waits by a crate that fell off an Eclipse truck at the Windworks turn-off (crate 221,658; Minun 220,658).
 // The first step into the junction (x213-223, z658-663) buzzes the Resonator once per map load.
@@ -40,12 +41,12 @@ Route205South_OnTransition:
     SetFlag FLAG_MAP_LOCAL_0x3E
     SetVar VAR_MAP_LOCAL_0x02, 0
     SetVar VAR_MAP_LOCAL_0x03, 0
-    CallIfLt VAR_ARC2_PROGRESS, 19, Route205South_ArmPreRavagedGates
+    CallIfLt VAR_ARC2_PROGRESS, 19, Route205South_ArmPreSummitGates
     CallIfEq VAR_ARC2_PROGRESS, 21, Route205South_ArmWindworksBridgeGate
     Call Route205South_QuestsOnTransition
     End
 
-Route205South_ArmPreRavagedGates:
+Route205South_ArmPreSummitGates:
     SetVar VAR_MAP_LOCAL_0x02, 1
     SetVar VAR_MAP_LOCAL_0x03, 1
     Return
@@ -272,7 +273,7 @@ Route205South_TrainerTipsSignpost:
 
 Route205South_Arc2WindworksGate:
     LockAll
-    GoToIfLt VAR_ARC2_PROGRESS, 19, Route205South_Arc2NeedRavagedPathNorth
+    GoToIfLt VAR_ARC2_PROGRESS, 19, Route205South_Arc2NeedSummitNorth
     Message Route205South_Text_Arc2WaitingAtWindworks
     WaitABPadPress
     CloseMessage
@@ -281,7 +282,7 @@ Route205South_Arc2WindworksGate:
     ReleaseAll
     End
 
-Route205South_Arc2NeedRavagedPathNorth:
+Route205South_Arc2NeedSummitNorth:
     Message Route205South_Text_Arc2GoRavagedPathFirst
     WaitABPadPress
     CloseMessage

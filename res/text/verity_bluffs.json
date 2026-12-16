@@ -70,6 +70,285 @@
     {
       "id": "VerityBluffs_Text_Combee",
       "en_US": "Combee: Bzz-bzz!"
+    },
+    {
+      "id": "VerityBluffs_Text_Arc2RuthReadings",
+      "en_US": [
+        "Ruth: The readings go wild up\n",
+        "here. Right where the rift is.\r",
+        "I'll stay here and watch. Shout if\n",
+        "anything... shouts back."
+      ]
+    },
+    {
+      "id": "VerityBluffs_Text_Arc2CyrusStayClose",
+      "en_US": "Cyrus: Stay close to me."
+    },
+    {
+      "id": "VerityBluffs_Text_Arc2GruntRightOnTime",
+      "en_US": [
+        "Eclipse Grunt: Right on time.\n",
+        "Just like we were told."
+      ]
+    },
+    {
+      "id": "VerityBluffs_Text_Arc2GruntWalkedOut",
+      "en_US": [
+        "Eclipse Grunt: So you're the one who\n",
+        "walked out. Huh.\r",
+        "Thought you'd be taller."
+      ]
+    },
+    {
+      "id": "VerityBluffs_Text_Arc2GruntDoesntMatter",
+      "en_US": [
+        "Eclipse Grunt: Doesn't matter.\r",
+        "This site's given us all it's\n",
+        "going to."
+      ]
+    },
+    {
+      "id": "VerityBluffs_Text_Arc2CyrusEllipsis",
+      "en_US": "Cyrus: ..."
+    },
+    {
+      "id": "VerityBluffs_Text_Arc2CyrusSeenMachine",
+      "en_US": [
+        "Cyrus: I have seen a machine like\n",
+        "this before."
+      ]
+    },
+    {
+      "id": "VerityBluffs_Text_Arc2RuthHowDidTheyKnow",
+      "en_US": [
+        "Ruth: How did they know we'd be\n",
+        "here? Only the five of us knew."
+      ]
+    },
+    {
+      "id": "VerityBluffs_Text_Arc2CyrusHowThatLooks",
+      "en_US": [
+        "Cyrus: ...Yes.\n",
+        "I know how that looks."
+      ]
+    },
+    {
+      "id": "VerityBluffs_Text_Arc2LedgerCyrus",
+      "en_US": "Cyrus"
+    },
+    {
+      "id": "VerityBluffs_Text_Arc2LedgerGarius",
+      "en_US": "{STRVAR_1 3, 1, 0}"
+    },
+    {
+      "id": "VerityBluffs_Text_Arc2LedgerRuth",
+      "en_US": "Ruth"
+    },
+    {
+      "id": "VerityBluffs_Text_Arc2LedgerBadLuck",
+      "en_US": "Bad luck"
+    },
+    {
+      "id": "VerityBluffs_Text_Arc2ReactCyrus",
+      "en_US": [
+        "Ruth: Cyrus? They knew his face.\r",
+        "...But he fought them beside you."
+      ]
+    },
+    {
+      "id": "VerityBluffs_Text_Arc2ReactGarius",
+      "en_US": [
+        "Ruth: {STRVAR_1 3, 1, 0}? He'd sooner eat his\n",
+        "badge than help a dark coat."
+      ]
+    },
+    {
+      "id": "VerityBluffs_Text_Arc2ReactRuth",
+      "en_US": [
+        "Ruth: Me?! I took apart the\n",
+        "Professor's Pokétch! That's IT!"
+      ]
+    },
+    {
+      "id": "VerityBluffs_Text_Arc2ReactBadLuck",
+      "en_US": [
+        "Ruth: Bad luck? Maybe they've been\n",
+        "camped out here for weeks."
+      ]
+    },
+    {
+      "id": "VerityBluffs_Text_Arc2RuthEyesOpen",
+      "en_US": [
+        "Ruth: ...Let's just keep our eyes\n",
+        "open. All of us."
+      ]
+    },
+    {
+      "id": "VerityBluffs_Text_Arc2CyrusGoThrough",
+      "en_US": [
+        "Cyrus: Ruth stays with the\n",
+        "readings. We go through together."
+      ]
+    },
+    {
+      "id": "VerityBluffs_Text_Arc2RuthWatch",
+      "en_US": [
+        "Ruth: I'll stay here and watch.\n",
+        "Shout if anything... shouts back."
+      ]
+    },
+    {
+      "id": "VerityBluffs_Text_Arc2Frame",
+      "en_US": [
+        "A cracked metal frame, scorched\n",
+        "violet, bolted to the summit stone.\r",
+        "Empty restraints hang from it."
+      ]
+    },
+    {
+      "id": "VerityBluffs_Text_Arc2RuthReadingsDropped",
+      "en_US": [
+        "Ruth: The readings just dropped to\n",
+        "nothing! You did it!\r",
+        "...Wait. What is THAT?"
+      ]
+    },
+    {
+      "id": "VerityBluffs_Text_Arc2RuthItsClear",
+      "en_US": [
+        "Ruth: It's clear. The Professor's\n",
+        "shard is violet. It pulses.\r",
+        "Like it hurts. This one's just...\n",
+        "warm."
+      ]
+    },
+    {
+      "id": "VerityBluffs_Text_Arc2RuthOneNight",
+      "en_US": [
+        "Ruth: Give me one night. And give me\n",
+        "your Portal Reader. I have an idea."
+      ]
+    },
+    {
+      "id": "VerityBluffs_Text_Arc2HandedReader",
+      "en_US": [
+        "{STRVAR_1 3, 0, 0} handed Ruth the\n",
+        "Portal Reader."
+      ]
+    },
+    {
+      "id": "VerityBluffs_Text_EchoHum",
+      "en_US": [
+        "The Resonator hums against the\n",
+        "frame. The air goes cold."
+      ]
+    },
+    {
+      "id": "VerityBluffs_Text_EchoCrate",
+      "en_US": "A crate. Its lid is pried open."
+    },
+    {
+      "id": "VerityBluffs_Text_EchoStrapped",
+      "en_US": [
+        "Something is dragged out of it\n",
+        "and strapped into the frame."
+      ]
+    },
+    {
+      "id": "VerityBluffs_Text_EchoHitmonlee",
+      "en_US": [
+        "A Hitmonlee. It kicks and kicks.\n",
+        "The straps hold."
+      ]
+    },
+    {
+      "id": "VerityBluffs_Text_EchoTear",
+      "en_US": "The air beside it tears open."
+    },
+    {
+      "id": "VerityBluffs_Text_EchoFade",
+      "en_US": [
+        "The hum fades.\n",
+        "The restraints hang empty again."
+      ]
+    },
+    {
+      "id": "VerityBluffs_Text_Arc2RuthResonator",
+      "en_US": [
+        "Ruth: I call it the Resonator!\r",
+        "I built that Reader out of junk.\r",
+        "I think it was always meant to\n",
+        "be this."
+      ]
+    },
+    {
+      "id": "VerityBluffs_Text_Arc2RuthHoldsShard",
+      "en_US": [
+        "Ruth: It holds your Calm Shard. And\n",
+        "it lets you borrow that Hitmonlee's\r",
+        "strength. Try it on that rock!"
+      ]
+    },
+    {
+      "id": "VerityBluffs_Text_Arc2RuthItWorks",
+      "en_US": [
+        "Ruth: It works!\r",
+        "Cheren said that badge means\n",
+        "Canalave vouches for you.\r",
+        "I think the totem knew that."
+      ]
+    },
+    {
+      "id": "VerityBluffs_Text_Arc2GariusMissedCalls",
+      "en_US": [
+        "{STRVAR_1 3, 1, 0}: Nine missed calls.\r",
+        "...My mom."
+      ]
+    },
+    {
+      "id": "VerityBluffs_Text_Arc2GariusCooledOff",
+      "en_US": [
+        "{STRVAR_1 3, 1, 0}: Hey. I went to cool off in\n",
+        "the flower fields.\r",
+        "So. You beat the giant Hitmonlee?"
+      ]
+    },
+    {
+      "id": "VerityBluffs_Text_Arc2GariusFineGood",
+      "en_US": [
+        "{STRVAR_1 3, 1, 0}: Fine. Good. Whatever.\r",
+        "I'm heading to Eterna for my next\n",
+        "badge. Don't bring him."
+      ]
+    },
+    {
+      "id": "VerityBluffs_Text_Arc2CyrusDistance",
+      "en_US": [
+        "Cyrus: He's not wrong to keep his\n",
+        "distance."
+      ]
+    },
+    {
+      "id": "VerityBluffs_Text_Arc2RuthFloaroma",
+      "en_US": [
+        "Ruth: I'll go ahead to Floaroma and\n",
+        "set up there. See you tonight!"
+      ]
+    },
+    {
+      "id": "VerityBluffs_Text_Arc2Boulder",
+      "en_US": [
+        "A heavy boulder.\n",
+        "It won't budge."
+      ]
+    },
+    {
+      "id": "VerityBluffs_Text_Arc2Crystal",
+      "en_US": [
+        "A violet crystal juts from the\n",
+        "summit stone, pulsing out of time\n",
+        "with the sea below."
+      ]
     }
   ]
 }

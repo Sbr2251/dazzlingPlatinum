@@ -288,16 +288,5 @@
             "dest_warp_id": "WARP_ROUTE_204_NORTH"
         }
     ],
-    "coord_events": [
-        {
-            "script": "Route204North_Arc2RockSmashed",
-            "x": 171,
-            "z": 675,
-            "y": 0,
-            "width": 1,
-            "length": 1,
-            "var": "VAR_ARC2_PROGRESS",
-            "value": 17
-        }
-    ]
+    "coord_events": []
 }

@@ -141,8 +141,8 @@
       "en_US": [
         "Ruth: There's something at Valley\n",
         "Windworks, east of here.\r",
-        "Faint. But it reads like Ravaged\n",
-        "Path did.\r",
+        "Faint. But it reads like the\n",
+        "Spiral Tower summit did.\r",
         "We'll check it first thing in the\n",
         "morning."
       ]
@@ -167,15 +167,6 @@
       "en_US": [
         "Ruth: ...Get some sleep. I'll knock\n",
         "when it's light."
-      ]
-    },
-    {
-      "id": "FloaromaTown_Text_Arc2WestGateCue",
-      "en_US": [
-        "The Portal Reader hums softly!\r",
-        "The rift signal is pulling south\n",
-        "down Route 204--into Ravaged Path,\f",
-        "where Cyrus and Ruth are waiting."
       ]
     }
   ]

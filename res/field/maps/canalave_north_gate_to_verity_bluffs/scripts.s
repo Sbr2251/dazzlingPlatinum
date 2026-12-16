@@ -7,12 +7,20 @@
     ScriptEntry CanalaveNorthGateToVerityBluffs_Policeman
     ScriptEntry CanalaveNorthGateToVerityBluffs_Sailor
     ScriptEntry CanalaveNorthGateToVerityBluffs_GateBlock
+    ScriptEntry CanalaveNorthGateToVerityBluffs_SummitTremor
     ScriptEntryEnd
 
 CanalaveNorthGateToVerityBluffs_OnTransition:
     SetVar VAR_MAP_LOCAL_0x00, 0
+    SetVar VAR_MAP_LOCAL_0x01, 0
+    CallIfEq VAR_ARC2_PROGRESS, 9, CanalaveNorthGateToVerityBluffs_ArmSummitTremor
     GoToIfLt VAR_ARC2_PROGRESS, 9, CanalaveNorthGateToVerityBluffs_ArmGateBlock
     End
+
+// The Hitmonlee rift is fresh at 9, so this map load gets one tremor on the climb.
+CanalaveNorthGateToVerityBluffs_ArmSummitTremor:
+    SetVar VAR_MAP_LOCAL_0x01, 1
+    Return
 
 CanalaveNorthGateToVerityBluffs_ArmGateBlock:
     SetVar VAR_MAP_LOCAL_0x00, 1
@@ -84,8 +92,35 @@ CanalaveNorthGateToVerityBluffs_GateOpen:
     ReleaseAll
     End
 
+// While the rift is active at the summit (9-14), the Sailor on the mid-tower landing
+// warns about the strangers who came through; otherwise he sticks to his normal line.
 CanalaveNorthGateToVerityBluffs_Sailor:
+    GoToIfLt VAR_ARC2_PROGRESS, 9, CanalaveNorthGateToVerityBluffs_SailorNormal
+    GoToIfGe VAR_ARC2_PROGRESS, 15, CanalaveNorthGateToVerityBluffs_SailorNormal
+    NPCMessage CanalaveNorthGateToVerityBluffs_Text_SailorRiftWarning
+    End
+
+CanalaveNorthGateToVerityBluffs_SailorNormal:
     NPCMessage CanalaveNorthGateToVerityBluffs_Text_Sailor
+    End
+
+// One-shot coord event at (25-28,17): the south edge of the east mid-tower landing
+// (x25-29, z14-17 in tools/canalave/build_canalave_spiral_tower.py), which is the
+// only way from the lower flight (x25-28, z18-22) up past the Sailor at (28,15).
+CanalaveNorthGateToVerityBluffs_SummitTremor:
+    LockAll
+    SetVar VAR_MAP_LOCAL_0x01, 0
+    PlaySE SEQ_SE_DP_WALL_HIT2_sseq
+    ShakeCamera 16, 2
+    PlaySE SEQ_SE_PL_SYUWA_sseq
+    FadeScreenOut FADE_SCREEN_SPEED_FAST, COLOR_WHITE
+    WaitFadeScreen
+    FadeScreenIn FADE_SCREEN_SPEED_FAST, COLOR_WHITE
+    WaitFadeScreen
+    Message CanalaveNorthGateToVerityBluffs_Text_SummitTremor
+    WaitButton
+    CloseMessage
+    ReleaseAll
     End
 
     .balign 4, 0

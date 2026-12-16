@@ -401,16 +401,16 @@
       "en_US": [
         "Ruth: Wait--my Portal Reader just\n",
         "spiked off the charts!\r",
-        "Northeast! Across Verity Bluffs\n",
-        "toward Floaroma and Ravaged Path!"
+        "Right above us! The summit of\n",
+        "Canalave's north Spiral Tower!"
       ]
     },
     {
       "id": "CanalaveCity_Text_Arc2CyrusMeetAtRavagedPath",
       "en_US": [
         "Cyrus: Then the rift has opened\n",
-        "again. I'll go ahead to Ravaged\f",
-        "Path, south of Floaroma Town.\r",
+        "again. I'll go ahead to the summit\f",
+        "of the north Spiral Tower.\r",
         "Meet me there."
       ]
     },
@@ -418,10 +418,9 @@
       "id": "CanalaveCity_Text_Arc2RowanTakeSpiralTower",
       "en_US": [
         "Rowan: Ruth will go ahead and watch\n",
-        "the readings from outside the cave.\r",
-        "Take the north Spiral Tower up over\n",
-        "Verity Bluffs to Floaroma Town,\f",
-        "then head south to Ravaged Path.\r",
+        "the readings on the way up.\r",
+        "Take Canalave's north Spiral Tower\n",
+        "straight up to its summit.\r",
         "Be careful, all of you."
       ]
     },
