@@ -54,12 +54,15 @@ BOOL Sound_PlayBasicBGM(u16 seqID)
     u8 playerID = Sound_GetPlayerForSequence(seqID);
     enum SoundHandleType handleType = SoundSystem_GetSoundHandleTypeFromPlayerID(playerID);
 
+    if (SimBgmStream_TryPlay(seqID)) {
+        NNS_SndPlayerStopSeq(SoundSystem_GetSoundHandle(handleType), 0);
+        Sound_Impl_HandleBGMChange(seqID, handleType);
+        return TRUE;
+    }
+
     BOOL result = NNS_SndArcPlayerStartSeq(SoundSystem_GetSoundHandle(handleType), seqID);
 
     Sound_Impl_HandleBGMChange(seqID, handleType);
-    if (SimBgmStream_TryPlay(seqID)) {
-        Sound_FadeVolumeForHandle(handleType, 0, 0);
-    }
     return result;
 }
 
@@ -69,22 +72,30 @@ BOOL Sound_PlayBGM(u16 bgmID)
     u8 player = Sound_GetPlayerForSequence(bgmID);
     enum SoundHandleType handleType = SoundSystem_GetSoundHandleTypeFromPlayerID(player);
 
-    if (player == PLAYER_BGM) {
-        result = Sound_Impl_PlayBGM(bgmID, player, handleType);
-    } else if (player == PLAYER_FIELD) {
-        result = Sound_Impl_PlayFieldBGM(bgmID, player, handleType);
-    } else {
+    if (player != PLAYER_BGM && player != PLAYER_FIELD) {
         GF_ASSERT(FALSE);
         return FALSE;
+    }
+
+    if (SimBgmStream_TryPlay(bgmID)) {
+        // Stop any previous DS BGM and skip starting the DS SSEQ completely so
+        // the old synth track can never bleed through over the native stream.
+        NNS_SndPlayerStopSeq(SoundSystem_GetSoundHandle(handleType), 0);
+        Sound_SetFieldBGMBankState(FIELD_BGM_BANK_STATE_IDLE);
+        Sound_Impl_HandleBGMChange(bgmID, handleType);
+        return TRUE;
+    }
+
+    if (player == PLAYER_BGM) {
+        result = Sound_Impl_PlayBGM(bgmID, player, handleType);
+    } else {
+        result = Sound_Impl_PlayFieldBGM(bgmID, player, handleType);
     }
 
     // Field BGM Bank may or may not have been switched, so set it to idle
     Sound_SetFieldBGMBankState(FIELD_BGM_BANK_STATE_IDLE);
 
     Sound_Impl_HandleBGMChange(bgmID, handleType);
-    if (SimBgmStream_TryPlay(bgmID)) {
-        Sound_FadeVolumeForHandle(handleType, 0, 0);
-    }
     return result;
 }
 
@@ -132,14 +143,18 @@ BOOL Sound_SetBGM(u8 scene, u16 seqID)
         return FALSE;
     }
 
+    if (SimBgmStream_TryPlay(seqID)) {
+        NNS_SndPlayerStopSeq(SoundSystem_GetSoundHandle(SOUND_HANDLE_TYPE_BGM), 0);
+        Sound_SetCurrentBGM(seqID);
+        SoundSystem_SetState(SOUND_SYSTEM_STATE_PLAY);
+        return TRUE;
+    }
+
     BOOL success = SoundSystem_LoadSequenceEx(seqID, NNS_SND_ARC_LOAD_SEQ);
     success = NNS_SndArcPlayerStartSeq(SoundSystem_GetSoundHandle(SOUND_HANDLE_TYPE_BGM), seqID);
 
     Sound_SetCurrentBGM(seqID);
     SoundSystem_SetState(SOUND_SYSTEM_STATE_PLAY);
-    if (SimBgmStream_TryPlay(seqID)) {
-        Sound_FadeVolumeForHandle(SOUND_HANDLE_TYPE_BGM, 0, 0);
-    }
 
     return success;
 }

@@ -44,7 +44,7 @@ static const SimBgmTrackDef sTracks[] = {
     // Marnie's Battle Theme (SwSh) for Garius rival battles:
     // res/sound/stream/battle_garius.m4a (44.1 kHz stereo, -16.5 LUFS,
     // sample-exact 72.002971s loop verified at 0.9841 waveform correlation).
-    { BATTLE_RIVAL_sseq, "battle_garius.m4a", 755448u, 3930779u, 0.82f },
+    { BATTLE_RIVAL_sseq, "battle_garius.m4a", 755448u, 3930779u, 0.95f },
 };
 
 #define BGM_TRACK_COUNT ((int)(sizeof(sTracks) / sizeof(sTracks[0])))
@@ -387,6 +387,11 @@ BOOL SimBgmStream_TryPlay(u16 seqID)
     }
 
     pthread_mutex_lock(&sMutex);
+    // Avoid restarting mid-intro if the battle transition triggers PlayBGM twice for the same track.
+    if (sPlaying && !sPaused && sActiveIndex == idx && sActiveSeqID == seqID && sPlayPos < (u32)(BGM_SAMPLE_RATE * 5)) {
+        pthread_mutex_unlock(&sMutex);
+        return TRUE;
+    }
     sActiveIndex = idx;
     sActiveSeqID = seqID;
     sPlayPos = 0;
@@ -402,6 +407,7 @@ BOOL SimBgmStream_TryPlay(u16 seqID)
         SDL_ClearAudioStream(sAudioStream);
         SDL_ResumeAudioStreamDevice(sAudioStream);
     }
+    fprintf(stderr, "SimBgmStream: started seq=%u (%s)\n", (unsigned)seqID, sTracks[idx].filename);
     return TRUE;
 }
 
