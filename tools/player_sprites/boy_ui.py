@@ -10,6 +10,8 @@ from pathlib import Path
 
 from PIL import Image
 
+import boy
+
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
 from battle_stage.nitro import lz77_decompress
@@ -48,6 +50,20 @@ def palette_bank(path, bank, source):
         rgb = colors[i * 3:i * 3 + 3]
         lines[3 + bank * 16 + i] = ('%d %d %d\r\n' % tuple(rgb)).encode()
     path.write_bytes(b''.join(lines))
+
+
+def name_entry(sheet, start_tile, palette, poses, x_offset=0):
+    """Three 32px field poses, tiled in the naming screen's existing OAM order."""
+    path = GRAPHICS / 'naming_screen/naming_screen_sprites.png'
+    icons = Image.open(path)
+    pos = start_tile * 8
+    for frame in poses:
+        for y in range(frame * 32, frame * 32 + 32, 8):
+            for x in range(-x_offset, 32 - x_offset, 8):
+                icons.paste(sheet.crop((x, y, x + 8, y + 8)), (0, pos))
+                pos += 8
+    icons.save(path, bits=4)
+    palette_bank(path.with_suffix('.pal'), palette, sheet)
 
 
 def trainer_card(front):
@@ -102,6 +118,16 @@ def dex(front, field):
     tiles.save(path)
 
 
+def map_head(field, front):
+    # The last row of the head overlaps the jacket on the assembled field sheet.
+    pixels = [0] * (boy.TILE ** 2)
+    boy.draw(pixels, 0, 0, front)
+    head = Image.new('P', (boy.TILE, boy.TILE))
+    head.putpalette(field.getpalette())
+    head.putdata(pixels)
+    return head.crop(head.getbbox()).resize((16, 15), Image.NEAREST)
+
+
 def town_map(field):
     folder = GRAPHICS / 'town_map'
     path = folder / 'player_icons.png'
@@ -110,7 +136,7 @@ def town_map(field):
     original = Image.open(path)
     icons = original.copy() if original.mode == 'P' else original.point([15 - v // 17 for v in range(256)], 'P')
     icons.putpalette(field.getpalette()[:48])
-    head = field.crop((5, 1, 26, 18)).resize((16, 15), Image.NEAREST)
+    head = map_head(field, boy.FRONT)
     icons.paste(0, (0, 0, 16, 16))
     icons.paste(head, (0, 0))
     icons.save(path, bits=4)
@@ -122,6 +148,7 @@ if __name__ == '__main__':
     battle = battle.crop(battle.getbbox())
     player = Image.open(GRAPHICS / 'field_sprites/player/player_m.png')
     gts(player)
+    name_entry(player, 606, 4, (7, 4, 5), x_offset=1)
     player = player.crop((0, 128, 32, 160))
     trainer_card(battle)
     dex(battle, player)

@@ -25,7 +25,6 @@ FRONT = """
 .....KKpppppppKK
 ....KppppwwpppppK
 ...KpppwwwwwwppppK
-..KxpppppppppppppxK
 ..KppwwppppppwwppxK
 .KxpwpppwppwppppJKxK
 .KxppxpppppppxpJjKxK
@@ -45,7 +44,6 @@ BACK = """
 ....KpppwwwwppppK
 ...KpppppppppppppK
 ..KxpppppppppppppxK
-..KppppppppppppppxK
 .KxppwwpppppppwwppxK
 .KxppppwwpppwwppppxK
 .KpxppppppwppppppxpK
@@ -63,7 +61,6 @@ LEFT = """
 .....KKpppppppKK
 ....KpppwwppppppK
 ...KppwwwwpppppppK
-..KppppppppppppppxK
 .KxppppppppppppppxK
 .KpwwpppwwppppwwppxK
 KxppppxppppwwpppppxK
@@ -154,31 +151,258 @@ KssKKsggK
 """]
 
 
-def scarf(frame, facing, y, phase, run=False):
+# Let the tips of the bob trail the change of shoulder. Keep the eye line,
+# hair clip and facial shading locked in place through the gust.
+FRONT_SWING = """
+.......KKKKKKK
+.....KKpppppppKK
+....KpppwwppppppK
+...KppwwwwwwpppppK
+..KpwwppppppwwpppxK
+.KxpwppwppwpppppJKxK
+.KxppxpppppppxpJjKxK
+.KpxpxppxppxphKjKpxK
+KxppxppxppxnhnJKxppxK
+KxpxxpxhxxnaannhxxpxK
+KxpxhnKKnaaaaKKnhxpxK
+KxpxKnwKnaaaaKwnKxpxK
+KxpxKawKaaaaaKwaKxxK
+KhxhKnaaaaaaaaanKhxK
+.KhKKKhnaaaaanhKKKK
+..K..KKsnnannsKK
+"""
+BACK_SWING = """
+.......KKKKKKK
+.....KKpppppppKK
+....KppppwwwwpppK
+...KpppppppppppppK
+..KxpppppppppppppxK
+.KxpppwwppppppwwppxK
+.KxpppppwwpppwwpppxK
+.KpxpppppppwpppppxpK
+KxpxpppppppppppppxpxK
+KxpxpppxpppppxpppxpxK
+KxpxpppxpppppxpppxpxK
+KxpxpxpxppxpppxxpppxK
+.KxxpxxxppxppxxxpxpxK
+..KhxxxhxxxxxxhxxxhxK
+...KhhhhxxhxxhhhxhKhK
+....KKKKhhhhhKKKK..K
+"""
+SIDE_SWING = """
+.......KKKKKKK
+.....KKpppppppKK
+....KppppwwpppppK
+...KpppwwwwppppppK
+.KxppppppppppppppxK
+.KpwwppppwwppppwwpxK
+KxppppxpppppwwppppxK
+KxpppxJjKpppppppppxK
+KxppxJjKxpppppppxppxK
+KxpxnhhxppxpppppxppxK
+.KhnKKKxppxpxppppxpxK
+.KnaKwxppxxpxppxxpxxK
+.KaaKwxpphxxppxxxpxxK
+..KnaaxpxhxxxxhxxxxhK
+...KnaKxhKhhxxhhKhKhK
+.....KsKKsssKKKK.K..K
+"""
+
+# The two passing poses exchange which cuff sits high, and which sole
+# clears the ground. The scarf and hair clip keep their own orientation.
+FRONT_PASS = """
+...KsgGGggggggsK
+..KjtKssgggssKtjK
+.KjjjwpjtwjjpwjjjK
+.KjjKKjjtwtjjKKwpK
+KjwpKKHHKpKHHKKnaK
+KanK.KjjjJjjjK.KK
+.KK..KjtjJjtjK
+.....KbbHKHggK
+.....KGgK.KppK
+.....KwwK..KK
+......KK
+"""
+FRONT_STRIDE = """
+...KsgGGggggggsK
+..KjtKgggggsKKKK
+.KjjjwpjtwjKaanK
+.KjjKKjjtwjKwpjK
+.KwpKKHHKpKHjjK
+.KnaKKjtjjjjKK
+..KK.KjjjJjjK
+.....KggKKbbK
+.....KppKKggK
+......KK.KGggK
+.........KwwK
+..........KK
+"""
+BACK_PASS = """
+....KggGGggggsK
+...KjKssgggssKjK
+..KjtKpwwwwwpKtjK
+.KjjjKwwwwwwwKjjK
+.KjjKKpppKpppKwpK
+KjwpKKwwKpKwwKnaK
+KanK.KpwwwwwpKKK
+.KK..KKbbHggKK
+.....KggKKppK
+.....KppK.KK
+......KK
+"""
+BACK_STRIDE = """
+.....KsgGGggggsK
+....KjjKssggssKKK
+....KjKpwwwwwpKnaK
+...KjjKwwwwwwwKpwK
+..KjtjKpppKpppKjK
+.KjjjKKwwKpKwwKK
+KwpKK.KpwwwwpKK
+KanK..KKpppKKK
+.KK...KbbHbbK
+......KggKbbK
+......KppKggK
+.......KKKGggK
+.........KwwwK
+..........KKK
+"""
+
+# The hand passes the belt between strides. Keep the satchel at the rear
+# shoulder and a muted sole on the lifted heel behind the support foot.
+SIDE_PASS_A = """
+.....KsgGGgggsK
+....KjjKssggsspK
+....KjwpKjttKwwK
+...KnaKKKJJjKwwK
+....KKKjjKjtKppK
+......KjjKwpKppKKK
+.......KjKanKKKKgpK
+........KbbKKbbgppK
+.........KggK.KKKK
+.........KwwK
+..........KK
+"""
+SIDE_PASS_B = """
+.....KsgGGgggsK
+....KjjKssggsspK
+....KjwpKjtjKwwK
+....KjjjtjtJKwwK
+....KKjtjKjjKppK
+...KwpjKKjjjKppK
+...KnaK.KjbbKK.KK
+....KK..KKbHbgKgpK
+........KgggK.KppK
+........KwwwK..KK
+.........KKK
+"""
+SIDE_STRIDE_A = """
+.....KsgGGgggsK
+....KjKssggssKK
+....KwpKjtjtjtttKKK
+....KanKjjJJtjjjwpKK
+.....KnKjjjJKwwpKnaK
+......KKKjtjJwwpKKK
+........KjjjKppK
+.......KKKbbbbK..KK
+......KbbbbKKbbKKgpK
+......KggKK.KbbgggpK
+.....KGGK...KKKKppK
+....KwwgK.......KK
+.....KKK
+"""
+SIDE_STRIDE_B = """
+.....KsgGGgggsK
+....KjKssggsspKKK
+.KKKKjwpjjjtKwpwpK
+KaanKKjtttjjKwwnaK
+KpwjjjjtjjjjKwwKK
+.KKjjjtJKjjjKppK
+...KKKKKKKjjjKK
+........KbbbbbK
+....KKKKbbKKKbbK
+...KgggbKK..KgggK
+...KwwgK.....KgpwK
+....KKK.......KppK
+...............KK
+"""
+
+# A travelling fold delays the scarf tip by a beat behind the shoulder.
+SIDE_TAIL = ("""
+......KKKK
+.KKKKKgggK
+KggGGggsK
+sgggssKK
+.KKK
+""", """
+..KKKK
+KKggggKKKK
+gGGgssgggK
+ssKK..KKsK
+........K
+""", """
+..KKKK
+.KggggKK
+KggGGggKKK
+.KKsssgggK
+...KKKKKK
+""", """
+....KKKK
+..KKggggKK
+KKgGGssggK
+ggssK..KK
+ssKK
+""")
+
+
+def run_layers(frame, facing, dy, phase):
+    if facing == LEFT:
+        draw(frame, 20, 16 + dy, SIDE_TAIL[phase])
+    else:
+        draw(frame, 19, 17 + dy, TAIL[(1, 0, 2, 0)[phase]])
+    if phase % 2 == 0:
+        return
+    # Draw the passes here, behind the head, so that the shared rig can
+    # use different limbs in each pass without reflecting the scarf.
+    y = boy.COLLAR_Y + dy
+    if facing == LEFT:
+        draw(frame, 5, y, SIDE_PASS_A if phase == 1 else SIDE_PASS_B)
+        if phase == 1:
+            draw(frame, 20, y - 4, 'KxxK\n.KhhK\n..KhK\n...K')
+    else:
+        body = [0] * 1024
+        draw(body, 6, y, FRONT_PASS if facing == FRONT else BACK_PASS)
+        if phase == 3:
+            body = mirror(body)[1:] + [0]
+        frame[:] = [c or behind for c, behind in zip(body, frame)]
+        if phase == 1:
+            draw(frame, 4, y - 3, 'KxhK\nKhK\n.KK')
+        else:
+            draw(frame, 23, y - 3, 'KhxK\n.KhK\n.KK')
+
+
+def scarf(frame, facing, y, phase):
     x = 19 if facing == LEFT else 18
-    draw(frame, x, y - int(run), TAIL[phase])
+    draw(frame, x, y, TAIL[phase])
 
 
-def walk(facing, step, run=False, contest=False):
+def walk(facing, step, contest=False):
     side = facing == LEFT
-    y = 18 + int(run) - int(bool(step))
+    dy = -int(bool(step))
+    y = boy.COLLAR_Y + dy
     frame = [0] * 1024
     if side:
-        if step or run:
-            pose = (boy.SIDE_RUN, boy.SIDE_STRIDE_A, boy.SIDE_STRIDE_B) if run else (
-                boy.SIDE_IDLE, boy.SIDE_STEP_A, boy.SIDE_STEP_B)
+        if step:
+            pose = (boy.SIDE_IDLE, boy.SIDE_STEP_A, boy.SIDE_STEP_B)
             legs = pose[step].strip().splitlines()[7:]
             draw(frame, 9, y + 7, '\n'.join(legs).replace('h', 'b').replace('p', 'w'))
         else:
             draw(frame, 9, y + 8, SIDE_FEET)
     else:
         feet = STEP if step else FEET
-        if run:
-            feet = '\n'.join(feet.strip().splitlines()[1:])
         draw(frame, 6, y + 8, feet)
         if step == 2:
             frame = mirror(frame)[1:] + [0]
-    scarf(frame, facing, y - 1, step, run)
+    scarf(frame, facing, y - 1, step)
     coat = {FRONT: FRONT_COAT, BACK: BACK_COAT, LEFT: SIDE_COAT}[facing]
     if contest:
         coat = coat.replace('w', 'G').replace('p', 'g').replace('t', 'w')
@@ -190,25 +414,27 @@ def walk(facing, step, run=False, contest=False):
     elif step:
         arm = [0] * 1024
         draw(arm, 7, y + 1,
-             '..KjjK\n.KtjK\nKjjjK\nKwpK\nKanK\n.KK' if not run else
-             '..KjjK\n.KtjanK\nKjjwpK\nKjjKK\n.KK')
+             '..KjjK\n.KtjK\nKjjjK\nKwpK\nKanK\n.KK')
         draw(arm, 20, y + 3, 'jtjK\njjjK\nKwpK\nKanK\n.KK')
         if step == 2:
             arm = mirror(arm)[1:] + [0]
         frame = [a or b for a, b in zip(arm, frame)]
-    draw(frame, 5 - 2 * int(side and run), y - 17, facing)
+    draw(frame, 5, boy.HEAD_Y + dy, facing)
     return frame
 
 
 def sheet(contest=False):
-    pixels = []
-    for run in ([False] if contest else [False, True]):
-        for facing in (BACK, FRONT, LEFT, LEFT):
-            for step in (0, 1, 0, 2):
-                frame = walk(facing, step, run, contest)
-                if len(pixels) // 1024 % 16 >= 12:
-                    frame = mirror(frame)
-                pixels.extend(frame)
+    cycles = [[walk(face, step, contest) for step in (0, 1, 0, 2)] for face in (BACK, FRONT, LEFT)]
+    cycles.append(list(map(mirror, cycles[-1])))
+    if not contest:
+        left = boy.run_cycle(LEFT, '', SIDE_STRIDE_A, SIDE_STRIDE_B,
+                             side=True, accessory=run_layers, swing=SIDE_SWING, x=5)
+        cycles.extend([
+            boy.run_cycle(BACK, '', BACK_STRIDE, accessory=run_layers, swing=BACK_SWING),
+            boy.run_cycle(FRONT, '', FRONT_STRIDE, front=True, accessory=run_layers, swing=FRONT_SWING),
+            left, map(mirror, left),
+        ])
+    pixels = [c for frames in cycles for frame in frames for c in frame]
     return 32, len(pixels) // 32, pixels, PALETTE
 
 
@@ -217,7 +443,7 @@ def dress(frame, facing, nod=0, lean=0, dy=0, dx=0, rows=13, arms=(), look=False
     base = boy_actions.pose(facing, nod=nod, lean=lean, dy=dy, dx=dx, rows=rows, arms=arms)
     face = {boy.FRONT: FRONT, boy.BACK: BACK, boy.LEFT: LEFT}[facing]
     girl = [0] * 1024
-    y = 18 + dy
+    y = boy.COLLAR_Y + dy
     side = face == LEFT
     scarf(girl, face, y - 1, wave)
     coat = {FRONT: FRONT_COAT, BACK: BACK_COAT, LEFT: SIDE_COAT}[face]
@@ -232,12 +458,13 @@ def dress(frame, facing, nod=0, lean=0, dy=0, dx=0, rows=13, arms=(), look=False
     if nod == -1:
         draw(girl, 11 + dx, 17 + dy, 'sgGGggggs')
     if look:
-        base[:576] = mirror(boy_actions.pose(boy.LEFT))[:576]
+        end = boy.HEAD_END * boy.TILE
+        base[:end] = mirror(boy_actions.pose(boy.LEFT))[:end]
         head = [0] * 1024
-        draw(head, 5, 1, LEFT)
-        girl[:576] = mirror(head)[:576]
+        draw(head, 5, boy.HEAD_Y, LEFT)
+        girl[:end] = mirror(head)[:end]
     else:
-        draw(girl, 5 + dx + lean, 1 + dy + nod, face)
+        draw(girl, 5 + dx + lean, boy.HEAD_Y + dy + nod, face)
     # The original rig draws tools and limbs after the torso. Preserve those
     # changes, including transparent cuts for the fishing rod and bicycle.
     return [new if src == old else src for src, old, new in zip(frame, base, girl)]

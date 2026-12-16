@@ -3,9 +3,7 @@
 
     ~/.venvs/desmume/bin/python tools/garius_sprite/design_sheet.py
 
-Shows every frame at 6x, Garius next to the characters he shares scenes with (Barry, whose sprite he
-used to borrow; Darren, the stock Lucas walker; Cyrus) at 4x, the walk cycle, the same lineup at the
-DS's real 1x and at 2x, and the palette.
+Shows the walk cycle, palette and a size comparison with the two protagonists and Barry.
 """
 
 from pathlib import Path
@@ -22,8 +20,8 @@ GRASS = (88, 152, 88)
 PAVING = (198, 186, 160)
 INK = (236, 236, 240)
 DIM = (160, 166, 178)
-LINEUP = [("Garius", GARIUS), ("Barry", SPRITES / "npc/barry.png"),
-          ("Darren (stock Lucas)", SPRITES / "player/player_m.png"), ("Cyrus", SPRITES / "npc/cyrus.png")]
+LINEUP = [("Garius", GARIUS), ("Boy", SPRITES / "player/player_m.png"),
+          ("Girl", SPRITES / "player/player_f.png"), ("Barry", SPRITES / "npc/barry.png")]
 DIRS = ["up", "down", "left", "right"]
 
 
@@ -41,10 +39,8 @@ def main():
     sheet = Image.new("RGBA", (W, H), BG)
     d = ImageDraw.Draw(sheet)
     d.text((24, 16), "Garius - overworld walker (Dazzling Platinum)", fill=INK)
-    d.text((24, 34), "Dark chestnut hair swept over his left eye; maroon zip jacket, hood down; cream tee; "
-                     "his late father's tan satchel across the chest; slate trousers.", fill=DIM)
-    d.text((24, 50), "Built on the stock Ace Trainer (M) walk cycle; head, torso, hood and satchel hand-drawn; "
-                     "16 colours, BGR555, index 0 transparent. tools/garius_sprite/gen_garius.py", fill=DIM)
+    d.text((24, 34), "Swept chestnut fringe, maroon hooded jacket and Elias's tan satchel on the left hip", fill=DIM)
+    d.text((24, 50), "28 pixels standing, 29 in stride   /   16 colours   /   tools/garius_sprite/gen_garius.py", fill=DIM)
 
     # every frame at 6x: rows up/down/left/right, columns stand/step A/stand/step B
     y0 = 80

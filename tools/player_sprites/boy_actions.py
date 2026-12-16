@@ -19,14 +19,14 @@ def pose(head, *, dx=0, dy=0, lean=0, nod=0, rows=13, arms=()):
     """Keep the head and jacket aligned while leaning, ducking or extending an arm."""
     frame = [0] * 1024
     x, body = BODIES[head]
-    draw(frame, x + dx, 18 + dy, '\n'.join(body.strip().splitlines()[:rows]))
+    draw(frame, x + dx, boy.COLLAR_Y + dy, '\n'.join(body.strip().splitlines()[:rows]))
     for arm in arms:
         for y in range(20, 25):
             index = (y + dy) * 32 + arm + dx
             frame[index:index + 5] = [0] * 5
     if nod == -1:
         draw(frame, 11 + dx, 17 + dy, 'KJjtttjjK')
-    draw(frame, 5 + dx + lean, 1 + dy + nod, head)
+    draw(frame, 5 + dx + lean, boy.HEAD_Y + dy + nod, head)
     return frame
 
 
@@ -127,7 +127,8 @@ KwtbtwK
 def heal():
     # Look over the right shoulder, offer the balls, wait, then put them away.
     over = pose(UP, arms=(20,))
-    over[:18 * 32] = mirror(pose(SIDE))[:18 * 32]
+    end = boy.HEAD_END * boy.TILE
+    over[:end] = mirror(pose(SIDE))[:end]
     reach = over.copy()
     draw(over, 20, 18, """
 .jjKKKK
@@ -293,7 +294,7 @@ def contest():
     lapel_colors = {DRAW[c] for c in 'JjtbphgGw'}
     for facing, offset in [(UP, 0), (DOWN, 4), (SIDE, 8)]:
         for i in range(4):
-            y = 18 - i % 2
+            y = boy.COLLAR_Y - i % 2
             start = 1024 * (offset + i)
             frame = walker[start:start + 1024]
             for j in range(y * 32, 1024):
