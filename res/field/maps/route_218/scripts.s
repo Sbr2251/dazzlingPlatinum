@@ -243,11 +243,12 @@ Route218_AlphaEncounter:
     LockAll
     FacePlayer
     WaitSE SE_CONFIRM_sseq_3
+    Message Route218_Text_AlphaGlares
+    ShowYesNoMenu VAR_RESULT
+    CloseMessage
+    GoToIfEq VAR_RESULT, MENU_NO, Route218_AlphaDecline
     PlaySE SEQ_SE_DP_DODON_sseq
     ShakeCamera 12, 2
-    Message Route218_Text_AlphaGlares
-    WaitABPadPress
-    CloseMessage
     StartAlphaBattle ALPHA_SLOT_ROUTE_218
     CheckWonBattle VAR_RESULT
     GoToIfEq VAR_RESULT, FALSE, Route218_AlphaBlackOut
@@ -258,6 +259,10 @@ Route218_AlphaEncounter:
     Message Route218_Text_AlphaBackedOff
     WaitABPadPress
     CloseMessage
+    ReleaseAll
+    End
+
+Route218_AlphaDecline:
     ReleaseAll
     End
 

@@ -659,11 +659,183 @@ static BOOL FollowMon_BuildGfxSequence(const NNSG3dResTex *tex, BOOL isShiny)
     return FollowMon_BuildGfxSequenceInto(tex, isShiny, &sFollowMon.seqBuf, &sFollowMon.gfxSequence, sFollowMon.anims);
 }
 
+
+static void AlphaFollow_SetPixel4bpp(u8 *texData, u32 w, u32 h, int x, int y, u8 colorIdx)
+{
+    if (x < 0 || y < 0 || (u32)x >= w || (u32)y >= h) {
+        return;
+    }
+    u32 idx = (u32)y * w + (u32)x;
+    u8 byte = texData[idx >> 1];
+    if ((idx & 1u) == 0u) {
+        texData[idx >> 1] = (u8)((byte & 0xF0u) | (colorIdx & 0x0Fu));
+    } else {
+        texData[idx >> 1] = (u8)((byte & 0x0Fu) | ((colorIdx & 0x0Fu) << 4));
+    }
+}
+
+static u8 AlphaFollow_GetPixel4bpp(const u8 *texData, u32 w, u32 h, int x, int y)
+{
+    if (x < 0 || y < 0 || (u32)x >= w || (u32)y >= h) {
+        return 0;
+    }
+    u32 idx = (u32)y * w + (u32)x;
+    u8 byte = texData[idx >> 1];
+    return (idx & 1u) == 0u ? (u8)(byte & 0x0Fu) : (u8)((byte >> 4) & 0x0Fu);
+}
+
+static void AlphaFollow_ApplyRedEyes(NNSG3dResTex *tex, u16 species)
+{
+    if (tex == NULL || tex->dict.numEntry < 8 || tex->plttInfo.ofsDict == 0) {
+        return;
+    }
+
+    u8 *base = (u8 *)tex;
+    u8 *texBase = base + tex->texInfo.ofsTex;
+    u16 *pal0 = (u16 *)(base + tex->plttInfo.ofsPlttData);
+
+    // Find up to 2 unused palette slots in Palette 0 (indices 1..15) so we never disturb
+    // existing sprite colors when painting Legends Z-A glowing crimson eyes.
+    BOOL used[16];
+    memset(used, 0, sizeof(used));
+    used[0] = TRUE;
+
+    for (u32 fi = 0; fi < tex->dict.numEntry && fi < 8; fi++) {
+        const NNSG3dResDictTexData *td = NNS_G3dGetTexDataByIdx(tex, fi);
+        if (td == NULL) {
+            continue;
+        }
+        u32 fmt = (td->texImageParam >> 26) & 7u;
+        if (fmt != 3u) { // GX_TEXFMT_PLTT16
+            return;
+        }
+        u32 w = 8u << ((td->texImageParam >> 20) & 7u);
+        u32 h = 8u << ((td->texImageParam >> 23) & 7u);
+        u32 ofs = (td->texImageParam & 0xFFFFu) * 8u;
+        const u8 *raw = texBase + ofs;
+        u32 nBytes = (w * h) >> 1;
+        for (u32 b = 0; b < nBytes; b++) {
+            used[raw[b] & 0x0Fu] = TRUE;
+            used[(raw[b] >> 4) & 0x0Fu] = TRUE;
+        }
+    }
+
+    u8 brightIdx = 0;
+    u8 glowIdx = 0;
+    for (u8 i = 1; i < 16; i++) {
+        if (!used[i]) {
+            if (brightIdx == 0) {
+                brightIdx = i;
+            } else if (glowIdx == 0) {
+                glowIdx = i;
+                break;
+            }
+        }
+    }
+    if (brightIdx == 0) {
+        brightIdx = 15;
+    }
+    if (glowIdx == 0) {
+        glowIdx = brightIdx;
+    }
+
+    // Vivid glowing red core (31, 3, 3) + deep crimson glow rim (22, 0, 2) in RGB555
+    pal0[brightIdx] = (u16)(31u | (3u << 5) | (3u << 10));
+    if (glowIdx != brightIdx) {
+        pal0[glowIdx] = (u16)(22u | (0u << 5) | (2u << 10));
+    }
+
+    for (u32 fi = 2; fi < 8 && fi < tex->dict.numEntry; fi++) {
+        const NNSG3dResDictTexData *td = NNS_G3dGetTexDataByIdx(tex, fi);
+        if (td == NULL) {
+            continue;
+        }
+        u32 w = 8u << ((td->texImageParam >> 20) & 7u);
+        u32 h = 8u << ((td->texImageParam >> 23) & 7u);
+        u32 ofs = (td->texImageParam & 0xFFFFu) * 8u;
+        u8 *raw = texBase + ofs;
+
+        if (species == SPECIES_MAWILE && w == 32 && h == 32) {
+            if (fi == 2 || fi == 3) { // South
+                AlphaFollow_SetPixel4bpp(raw, w, h, 12, 22, brightIdx);
+                AlphaFollow_SetPixel4bpp(raw, w, h, 13, 22, glowIdx);
+                AlphaFollow_SetPixel4bpp(raw, w, h, 13, 23, brightIdx);
+                AlphaFollow_SetPixel4bpp(raw, w, h, 19, 22, brightIdx);
+                AlphaFollow_SetPixel4bpp(raw, w, h, 18, 22, glowIdx);
+                AlphaFollow_SetPixel4bpp(raw, w, h, 18, 23, brightIdx);
+            } else if (fi == 4 || fi == 5) { // West
+                AlphaFollow_SetPixel4bpp(raw, w, h, 12, 22, brightIdx);
+                AlphaFollow_SetPixel4bpp(raw, w, h, 11, 22, glowIdx);
+                AlphaFollow_SetPixel4bpp(raw, w, h, 11, 23, brightIdx);
+                AlphaFollow_SetPixel4bpp(raw, w, h, 12, 23, glowIdx);
+            } else { // East (6, 7)
+                AlphaFollow_SetPixel4bpp(raw, w, h, 19, 22, brightIdx);
+                AlphaFollow_SetPixel4bpp(raw, w, h, 20, 22, glowIdx);
+                AlphaFollow_SetPixel4bpp(raw, w, h, 20, 23, brightIdx);
+                AlphaFollow_SetPixel4bpp(raw, w, h, 19, 23, glowIdx);
+            }
+        } else if (species == SPECIES_CLEFABLE && w == 32 && h == 32) {
+            if (fi == 2 || fi == 3) { // South
+                AlphaFollow_SetPixel4bpp(raw, w, h, 14, 19, brightIdx);
+                AlphaFollow_SetPixel4bpp(raw, w, h, 14, 20, glowIdx);
+                AlphaFollow_SetPixel4bpp(raw, w, h, 18, 19, brightIdx);
+                AlphaFollow_SetPixel4bpp(raw, w, h, 18, 20, glowIdx);
+            } else if (fi == 4 || fi == 5) { // West
+                AlphaFollow_SetPixel4bpp(raw, w, h, 13, 19, brightIdx);
+                AlphaFollow_SetPixel4bpp(raw, w, h, 13, 20, glowIdx);
+            } else { // East
+                AlphaFollow_SetPixel4bpp(raw, w, h, 18, 19, brightIdx);
+                AlphaFollow_SetPixel4bpp(raw, w, h, 18, 20, glowIdx);
+            }
+        } else if (species == SPECIES_KIRLIA && w == 32 && h == 32) {
+            if (fi == 2 || fi == 3) { // South
+                AlphaFollow_SetPixel4bpp(raw, w, h, 12, 21, brightIdx);
+                AlphaFollow_SetPixel4bpp(raw, w, h, 13, 21, glowIdx);
+                AlphaFollow_SetPixel4bpp(raw, w, h, 18, 21, brightIdx);
+                AlphaFollow_SetPixel4bpp(raw, w, h, 17, 21, glowIdx);
+            } else if (fi == 4 || fi == 5) { // West
+                AlphaFollow_SetPixel4bpp(raw, w, h, 13, 20, brightIdx);
+                AlphaFollow_SetPixel4bpp(raw, w, h, 12, 20, glowIdx);
+                AlphaFollow_SetPixel4bpp(raw, w, h, 13, 21, brightIdx);
+            } else { // East
+                AlphaFollow_SetPixel4bpp(raw, w, h, 18, 20, brightIdx);
+                AlphaFollow_SetPixel4bpp(raw, w, h, 19, 20, glowIdx);
+                AlphaFollow_SetPixel4bpp(raw, w, h, 18, 21, brightIdx);
+            }
+        } else {
+            int minY = (int)h, maxY = 0, minX = (int)w, maxX = 0;
+            for (int y = 0; y < (int)h; y++) {
+                for (int x = 0; x < (int)w; x++) {
+                    if (AlphaFollow_GetPixel4bpp(raw, w, h, x, y) != 0) {
+                        if (y < minY) minY = y;
+                        if (y > maxY) maxY = y;
+                        if (x < minX) minX = x;
+                        if (x > maxX) maxX = x;
+                    }
+                }
+            }
+            if (maxY > minY + 4 && maxX > minX + 4) {
+                int ey = minY + ((maxY - minY) * 2) / 5;
+                int cx = (minX + maxX) / 2;
+                if (fi == 2 || fi == 3) {
+                    AlphaFollow_SetPixel4bpp(raw, w, h, cx - 2, ey, brightIdx);
+                    AlphaFollow_SetPixel4bpp(raw, w, h, cx + 2, ey, brightIdx);
+                } else if (fi == 4 || fi == 5) {
+                    AlphaFollow_SetPixel4bpp(raw, w, h, minX + (maxX - minX) / 3, ey, brightIdx);
+                } else {
+                    AlphaFollow_SetPixel4bpp(raw, w, h, maxX - (maxX - minX) / 3, ey, brightIdx);
+                }
+            }
+        }
+    }
+}
+
 static Billboard *AmbientFollow_CreateBillboard(MapObject *mapObj, BillboardList *list)
 {
     int species = MapObject_GetDataAt(mapObj, 0);
+    BOOL isAlpha = (species == SPECIES_NONE);
 
-    if (species == SPECIES_NONE) {
+    if (isAlpha) {
         // data [0, slot]: a dynamic Alpha. The route's OnTransition rolled the slot before
         // this object existed, and GetCurrentSpecies rolls one itself when nothing has
         // (continuing a save on the route skips OnTransition), so the sprite always shows
@@ -716,6 +888,9 @@ static Billboard *AmbientFollow_CreateBillboard(MapObject *mapObj, BillboardList
         return NULL;
     }
     slot->btxBuf = btxBuf;
+    if (isAlpha) {
+        AlphaFollow_ApplyRedEyes(tex, (u16)species);
+    }
 
     BOOL use64 = FollowMonArchive_IsLargeSpecies((u16)species, 0);
     const NNSG3dResDictTexData *texData0 = NNS_G3dGetTexDataByIdx(tex, 0);
@@ -749,7 +924,8 @@ static Billboard *AmbientFollow_CreateBillboard(MapObject *mapObj, BillboardList
     tmpl.resources = &res;
     ov5_021ECDA0(mapObj, &tmpl.pos);
     tmpl.pos.z += FX32_ONE * 6;
-    VEC_Set(&tmpl.scale, FX32_ONE, FX32_ONE, FX32_ONE);
+    fx32 alphaScale = isAlpha ? ((FX32_ONE * 13) / 10) : FX32_ONE;
+    VEC_Set(&tmpl.scale, alphaScale, alphaScale, alphaScale);
 
     Billboard *bb = BillboardList_Append(&tmpl);
     if (bb == NULL) {
