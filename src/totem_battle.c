@@ -16,9 +16,9 @@ static BOOL sHealthbarsHidden;
 static const TotemEncounterConfig sTotemEncounterTable[TOTEM_ENCOUNTER_COUNT] = {
     [TOTEM_ENCOUNTER_HITMONLEE] = {
         .party = {
-            { SPECIES_HITMONLEE, 20, 0 },
-            { SPECIES_MEDITITE, 18, 0 },
-            { SPECIES_MACHOP, 18, 0 },
+            { SPECIES_HITMONLEE, 18, 0 },
+            { SPECIES_MEDITITE, 16, 0 },
+            { SPECIES_MACHOP, 16, 0 },
         },
     },
     [TOTEM_ENCOUNTER_VESPIQUEN] = {

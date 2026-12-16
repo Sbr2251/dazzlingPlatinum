@@ -91,23 +91,6 @@
             "y": 0
         },
         {
-            "id": "LOCALID_PSYCHIC_LINDSEY",
-            "graphics_id": "OBJ_EVENT_GFX_PSYCHIC",
-            "movement_type": "MOVEMENT_TYPE_LOOK_EAST",
-            "trainer_type": "TRAINER_TYPE_NORMAL",
-            "hidden_flag": "0",
-            "trainer": {
-                "id": "TRAINER_PSYCHIC_LINDSEY",
-                "sight_range": 4
-            },
-            "initial_dir": "DIR_EAST",
-            "movement_range_x": 0,
-            "movement_range_z": 0,
-            "x": 57,
-            "z": 54,
-            "y": 4
-        },
-        {
             "id": "LOCALID_LASS_BRIANA",
             "graphics_id": "OBJ_EVENT_GFX_LASS",
             "movement_type": "MOVEMENT_TYPE_LOOK_WEST",
@@ -230,23 +213,6 @@
             "x": 72,
             "z": 68,
             "y": 0
-        },
-        {
-            "id": "LOCALID_PSYCHIC_ELIJAH",
-            "graphics_id": "OBJ_EVENT_GFX_PSYCHIC",
-            "movement_type": "MOVEMENT_TYPE_LOOK_WEST",
-            "trainer_type": "TRAINER_TYPE_NORMAL",
-            "hidden_flag": "0",
-            "trainer": {
-                "id": "TRAINER_PSYCHIC_ELIJAH",
-                "sight_range": 4
-            },
-            "initial_dir": "DIR_WEST",
-            "movement_range_x": 0,
-            "movement_range_z": 0,
-            "x": 62,
-            "z": 54,
-            "y": 4
         },
         {
             "id": "LOCALID_PSYCHIC_RACHAEL",
