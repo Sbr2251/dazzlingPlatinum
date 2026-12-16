@@ -43,6 +43,7 @@ extern const DwPuzzleTable gDwPuzzleRoute214Table; // dwp:rift-214
 // dwp:rift-213
 extern const DwPuzzleTable gDwPuzzleRoute213Table;
 extern const DwActorTable gDwPuzzleRoute213ActorTable;
+extern const DwPuzzleTable gDwPuzzleArc1SeamsTable;
 
 static const DwPuzzleTable *const sPuzzleTables[] = {
     &gDwPuzzleTestTable,
@@ -54,6 +55,7 @@ static const DwPuzzleTable *const sPuzzleTables[] = {
     &gDwPuzzleRoute214Table, // dwp:rift-214
     // dwp:rift-213
     &gDwPuzzleRoute213Table,
+    &gDwPuzzleArc1SeamsTable,
 };
 
 // Rift actor tables (engine-b), one per puzzle table, NULL until the
@@ -69,6 +71,7 @@ static const DwActorTable *const sActorTables[] = {
     NULL, // DW Route 214: no actor table (currents + sigils only)
     // dwp:rift-213
     &gDwPuzzleRoute213ActorTable,
+    NULL, // Arc 1 Seams: no actor table
 };
 
 

@@ -1,6 +1,6 @@
 {
     "map": "MAP_HEADER_DW_LOST_TOWER",
-    "clone_from": "MAP_HEADER_DISTORTION_WORLD_ARC1_SEAMS",
+    "clone_from": "MAP_HEADER_DISTORTION_WORLD_B1F",
     "offset": [
         0,
         0,

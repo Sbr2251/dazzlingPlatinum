@@ -517,6 +517,7 @@ pokeplatinum_c = files(
     'overlay009/dw_puzzle_ravaged_path.c',
     'overlay009/dw_puzzle_route_214.c',
     'overlay009/dw_puzzle_route_213.c',
+    'overlay009/dw_puzzle_arc1_seams.c',
     'overlay010/ov10_0221F800.c',
     'overlay011/move_palettes.c',
     'overlay011/particle_helper.c',

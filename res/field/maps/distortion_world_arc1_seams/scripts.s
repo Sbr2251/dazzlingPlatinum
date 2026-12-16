@@ -39,6 +39,7 @@ DistortionWorldArc1Seams_OnTransition:
 // Coord events on the chasm lips (VAR_ARC1_PROGRESS 5): the player drops into the void and the world puts them
 // back at the entry. Cyrus's retry line plays once (the first fall); the seam hint follows if not given yet.
 DistortionWorldArc1Seams_Fall:
+    SetVar VAR_MAP_LOCAL_0x03, 0
     LockAll
     ApplyMovement LOCALID_PLAYER, DistortionWorldArc1Seams_Movement_PlayerFall
     WaitMovement

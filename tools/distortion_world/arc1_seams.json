@@ -9,15 +9,62 @@
     "attr_ids": [
         12
     ],
+    "notes": "Arc 1 opening DW puzzle (west wall x=11, z 13-22, y 5..2, top row first). Entry at (y2,z13..14), climb at z14 over boulder wall z15..16, upper ridge (y4,z14..17), descend at z17, fork at (y2,z19). Upper branch leads to SET sigil at (y4,z20) which activates bridge group 0 at (y2,z20..21) (ghost-prop group 2, default hidden; stock B1F group 0 stays visible via ghost_default_visible=1).",
     "platforms": [
         {
             "attr": 12,
             "rows": [
                 "##########",
-                "..####....",
-                "..####....",
-                ".........."
+                "#....#..##",
+                "..##.#.###",
+                "..##......"
             ]
+        }
+    ],
+    "extra_ghost_props": [
+        {
+            "group": 2,
+            "kind": 1,
+            "x": 12,
+            "y": 2,
+            "z": 20
+        },
+        {
+            "group": 2,
+            "kind": 1,
+            "x": 12,
+            "y": 2,
+            "z": 21
+        }
+    ],
+    "ghost_default_visible": 1,
+    "sigils": [
+        {
+            "sigil": 0,
+            "tile": [
+                4,
+                20
+            ],
+            "kind": "SET",
+            "target_group": 0,
+            "set_value": 1
+        }
+    ],
+    "bridges": [
+        {
+            "group": 0,
+            "tiles": [
+                [
+                    2,
+                    20
+                ],
+                [
+                    2,
+                    21
+                ]
+            ],
+            "ghost_prop_group": 2,
+            "initial_on": 0
         }
     ]
 }
