@@ -85,11 +85,11 @@
     {
       "id": "TwinleafTownPlayerHouse2F_Text_SeeProfRowanAndGetPokemon",
       "en_US": [
-        "Oh, right, right! We're going to go\n",
+        "Oh, right, right! We're going to\n",
         "help Prof. Rowan at Lake Verity!\r",
-        "I'll be waiting outside.\r",
-        "OK, {STRVAR_1 3, 1, 0}? If you're late, I'm\n",
-        "fining you $10 million!\r"
+        "I'll be waiting on Route 201!\r",
+        "OK, {STRVAR_1 3, 1, 0}? If you're late,\n",
+        "I'm fining you $10 million!\r"
       ]
     },
     {
@@ -106,17 +106,17 @@
       "id": "TwinleafTownPlayerHouse2F_Text_InterviewerTeamEclipse",
       "en_US": [
         "Interviewer: Team Eclipse has been\n",
-        "gaining followers at an unprecedented\r",
-        "rate. How do you feel about this\n",
+        "growing at an unprecedented rate.\r",
+        "How do you feel about this\n",
         "emerging organization?\r"
       ]
     },
     {
       "id": "TwinleafTownPlayerHouse2F_Text_ProfRowanTeamEclipse",
       "en_US": [
-        "Prof. Rowan: Any person or group that\n",
-        "promises to bring people back from\r",
-        "the dead is either a con artist or\n",
+        "Prof. Rowan: Anyone who promises to\n",
+        "bring people back from the dead...\r",
+        "...is either a con artist or\n",
         "lying to themselves.\r",
         "Either way, they don't have\n",
         "my support.\r"
@@ -149,15 +149,14 @@
     {
       "id": "TwinleafTownPlayerHouse2F_Text_ThatTeamEclipseReallyIsSomething",
       "en_US": [
-        "Hey, {STRVAR_1 3, 1, 0}! Man, that Team\n",
-        "Eclipse really is something.\r",
-        "Anyways, did you see the news?!\r",
+        "Hey, {STRVAR_1 3, 1, 0}! Did you see\n",
+        "the news?!\r",
         "There's a portal over the castle at\n",
         "Lake Verity!\r",
-        "Rowan's up there right now! Oh, we\n",
-        "should go help them out!\r",
-        "And then maybe Rowan would owe us\n",
-        "some starter Pokémon!\r"
+        "Prof. Rowan's up there right now!\n",
+        "Come on, we should go help him!\r",
+        "Maybe he'll even owe us some\n",
+        "starter Pokémon!\r"
       ]
     }
   ]

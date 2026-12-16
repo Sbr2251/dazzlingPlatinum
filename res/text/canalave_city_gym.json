@@ -9,7 +9,7 @@
         "Since Byron accepted his post in the\n",
         "Sinnoh Elite Four, I was asked to\f",
         "guide new challengers here.\r",
-        "Normal-type Pokemon may look plain,\n",
+        "Normal-type Pokémon may look plain,\n",
         "but solid fundamentals decide every\f",
         "battle.\r",
         "Show me what you and your partners\n",
@@ -35,11 +35,10 @@
     {
       "id": "CanalaveGym_Text_CherenExplainBasicBadge",
       "en_US": [
-        "With the Basic Badge, traded Pokemon\n",
-        "up to Lv. 20 will obey you, and you\f",
-        "can use Rock Smash outside of battle.\r",
+        "With the Basic Badge, traded Pokémon\n",
+        "up to Lv. 20 will obey you.\r",
         "You'll also unlock fresh stock at\n",
-        "Poke Marts across Sinnoh.\r",
+        "Poké Marts across Sinnoh.\r",
         "And take this TM as a memento of\n",
         "our match.\r"
       ]
@@ -74,7 +73,7 @@
         "Yo, Champ-in-the-making!\n",
         "Welcome to Cheren's study atrium!\r",
         "Cheren specializes in Normal-type\n",
-        "Pokemon--they only fear Fighting\f",
+        "Pokémon--they only fear Fighting\f",
         "moves, and they hit hard once set up!\r",
         "Watch out for his Miltank's Defense\n",
         "Curl and Rollout combo, and don't let\f",
@@ -100,7 +99,7 @@
     {
       "id": "CanalaveGym_Text_GymStatueBeforeBadge",
       "en_US": [
-        "Canalave City Pokemon Gym\n",
+        "Canalave City Pokémon Gym\n",
         "Leader: Cheren\r",
         "Certified Trainers:\n",
         "{STRVAR_1 3, 1, 0}"
@@ -109,7 +108,7 @@
     {
       "id": "CanalaveGym_Text_GymStatueAfterBadge",
       "en_US": [
-        "Canalave City Pokemon Gym\n",
+        "Canalave City Pokémon Gym\n",
         "Leader: Cheren\r",
         "Certified Trainers:\n",
         "{STRVAR_1 3, 0, 0}\f",

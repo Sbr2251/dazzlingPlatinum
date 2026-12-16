@@ -4,17 +4,19 @@
     {
       "id": "CanalaveCityPokecenter1F_Text_BoatToIronIsland",
       "en_US": [
-        "It’s easy to get to Iron Island.\n",
-        "It’s one boat trip from here."
+        "Normally it's one quick boat trip\n",
+        "from here out to Iron Island.\r",
+        "With these rough swells, though,\n",
+        "Eldritch won't let anyone aboard!"
       ]
     },
     {
       "id": "CanalaveCityPokecenter1F_Text_StrengthHMIronIsland",
       "en_US": [
-        "I was lucky enough to get a\n",
-        "Strength HM from Iron Island.\r",
-        "But I can’t use it for moving boulders\n",
-        "until I beat Byron, the Gym Leader.\r",
+        "I've been studying Normal-type\n",
+        "matchups for my Gym challenge.\r",
+        "Cheren's team hits hard if you let\n",
+        "them set up, so Fighting moves help!\r",
         "I should make a note of that on the\n",
         "Pokétch app Memo Pad."
       ]

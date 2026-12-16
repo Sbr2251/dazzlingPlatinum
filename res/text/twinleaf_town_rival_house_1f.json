@@ -62,18 +62,18 @@
       "id": "TwinleafTownRivalHouse1F_Text_Arc1GrabbedASandwich",
       "en_US": [
         "{STRVAR_1 3, 1, 0}'s mom: Oh, hello, dear.\r",
-        "{STRVAR_1 3, 1, 0} ran in, shouted\n",
-        "something about a portal,\f",
-        "grabbed a sandwich, and ran\f",
-        "right back out.\r"
+        "{STRVAR_1 3, 1, 0} ran in shouting\n",
+        "about a portal, grabbed a sandwich,\r",
+        "and bolted right back out.\r"
       ]
     },
     {
       "id": "TwinleafTownRivalHouse1F_Text_Arc1HisFathersHabit",
       "en_US": [
         "He's got his father's habit of\n",
-        "running off before anyone can\f",
-        "stop him.\r"
+        "running off before anyone can stop\f",
+        "him.\r",
+        "...Used to drive me crazy, too.\r"
       ]
     },
     {

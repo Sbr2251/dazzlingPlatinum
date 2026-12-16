@@ -18,10 +18,10 @@
       "en_US": [
         "{STRVAR_1 3, 0, 0}: Yeah, yeah, you're just\n",
         "a bit ahead of me, as usual.\r",
-        "...Hey. That Eclipse guy on the\n",
-        "Jubilife TV screen.\r",
-        "You think they could really bring\n",
-        "people back?"
+        "...Hey. That Eclipse broadcast on\n",
+        "the Jubilife TV screen.\r",
+        "You actually buy any of that big\n",
+        "talk of theirs?"
       ]
     },
     {
@@ -361,15 +361,15 @@
     {
       "id": "CanalaveCity_Text_Arc1EclipseYes",
       "en_US": [
-        "{STRVAR_1 3, 0, 0}: ...Yeah.\n",
-        "Yeah, maybe.\r"
+        "{STRVAR_1 3, 0, 0}: Huh. Really?\n",
+        "Sounds like a scam to me.\r"
       ]
     },
     {
       "id": "CanalaveCity_Text_Arc1EclipseNo",
       "en_US": [
-        "{STRVAR_1 3, 0, 0}: Yeah.\n",
-        "...Yeah, probably not.\r"
+        "{STRVAR_1 3, 0, 0}: Right? Thought so.\n",
+        "Way too shady.\r"
       ]
     },
     {
@@ -377,8 +377,6 @@
       "en_US": [
         "{STRVAR_1 3, 0, 0}: Forget it!\n",
         "Go challenge Cheren at Canalave Gym!\r",
-        "He's visiting from Unova while\n",
-        "Byron's serving in the Elite Four.\r",
         "Win that Basic Badge and meet me\n",
         "outside the Gym!"
       ]

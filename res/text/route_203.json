@@ -85,22 +85,22 @@
       "en_US": [
         "{STRVAR_1 3, 0, 0}: ...Hey.\n",
         "That Eclipse guy on the screen.\r",
-        "You think they could really do it?\n",
-        "Bring people back?"
+        "What's their deal, anyway?\n",
+        "Seem like trouble to you?"
       ]
     },
     {
       "id": "Route203_Text_Arc1YeahMaybe",
       "en_US": [
-        "{STRVAR_1 3, 0, 0}: ...Yeah.\n",
-        "Yeah, maybe.\r"
+        "{STRVAR_1 3, 0, 0}: Yeah, thought so.\n",
+        "Just noise, probably.\r"
       ]
     },
     {
       "id": "Route203_Text_Arc1YeahProbablyNot",
       "en_US": [
-        "{STRVAR_1 3, 0, 0}: Yeah.\n",
-        "...Yeah, probably not.\r"
+        "{STRVAR_1 3, 0, 0}: Huh.\n",
+        "Guess we'll see.\r"
       ]
     },
     {

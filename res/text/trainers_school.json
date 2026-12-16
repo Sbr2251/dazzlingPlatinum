@@ -454,7 +454,7 @@
         "Across Sinnoh, you'll encounter five\n",
         "kinds of Side Quests:\r",
         "Showing a specific species, showing a\n",
-        "Pokemon that knows a certain move,\f",
+        "Pokémon that knows a certain move,\f",
         "defeating 3 of a species in battle,\r",
         "solving a dungeon puzzle, or helping\n",
         "with a rescue or delivery!\r"
@@ -465,7 +465,7 @@
       "en_US": [
         "Let's try your very first Side Quest\n",
         "right here: First Strike!\r",
-        "Show me any Pokemon in your party\n",
+        "Show me any Pokémon in your party\n",
         "that knows Quick Attack, and I'll\f",
         "reward you with a Quick Claw!"
       ]
@@ -474,7 +474,7 @@
       "id": "TrainersSchool_Text_SQ_QuickClawReminder",
       "en_US": [
         "First Strike is active on your Town\n",
-        "Map! Show me a Pokemon in your party\f",
+        "Map! Show me a Pokémon in your party\f",
         "that knows Quick Attack for a Quick Claw."
       ]
     },
@@ -490,7 +490,7 @@
     {
       "id": "TrainersSchool_Text_SQ_QuickClawAfter",
       "en_US": [
-        "A Pokemon holding the Quick Claw can\n",
+        "A Pokémon holding the Quick Claw can\n",
         "sometimes strike first in battle.\r",
         "Open your Town Map to find more\n",
         "Side Quests around Jubilife City!"

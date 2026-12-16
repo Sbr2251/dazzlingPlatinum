@@ -582,11 +582,11 @@
     {
       "id": "Route201_Text_Arc1GariusToughestStarters",
       "en_US": [
-        "Our Pokémon came out of the\n",
-        "Distortion World, right?\r",
-        "That makes them the toughest\n",
-        "starters ever.\r",
-        "So let's find out whose is tougher!"
+        "Our Pokémon came straight out\n",
+        "of the Distortion World, right?\r",
+        "That's gotta make them the\n",
+        "strongest partners ever.\r",
+        "Come on--let's test them out!"
       ]
     },
     {
@@ -601,7 +601,7 @@
       "id": "Route201_Text_Arc1GariusToldYou",
       "en_US": [
         "{STRVAR_1 3, 0, 0}: Ha! Told you!\n",
-        "Toughest starter ever!\r"
+        "Strongest partner ever!\r"
       ]
     },
     {

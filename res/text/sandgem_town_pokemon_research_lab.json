@@ -636,9 +636,9 @@
       "id": "SandgemTownPokemonResearchLab_Text_Arc1RowanRecordEveryPokemon",
       "en_US": [
         "Rowan: I mean to record every\n",
-        "Pokémon in Sinnoh, and lately\f",
-        "this region has been... changing.\f",
-        "I can't keep up alone.\r",
+        "Pokémon in Sinnoh.\r",
+        "Lately, this region has been...\n",
+        "changing. I can't keep up alone.\r",
         "Take these.\r"
       ]
     },
@@ -700,8 +700,8 @@
       "en_US": [
         "{STRVAR_1 3, 0, 0}: No idea. Didn't even\n",
         "say his name.\r",
-        "Talks like a fortune cookie.\n",
-        "Dresses like he's going to space.\r"
+        "Talks in riddles, too. And he\n",
+        "dresses like he's going to space.\r"
       ]
     },
     {
@@ -718,12 +718,12 @@
       "id": "SandgemTownPokemonResearchLab_Text_Arc1RowanNowGo",
       "en_US": [
         "Rowan: Now go. Head north to\n",
-        "Jubilife, then west through\f",
-        "Everspring Sanctuary to Canalave.\r",
-        "Tremors sealed Roark's Oreburgh\n",
-        "road, and Byron joined the Elite\f",
-        "Four--so visiting Unova Leader\f",
-        "Cheren is running Canalave's Gym.\r",
+        "Jubilife, then west to Canalave.\r",
+        "Tremors sealed the road to\n",
+        "Oreburgh, and Byron joined the\f",
+        "Elite Four.\r",
+        "So Unova's Cheren is running\n",
+        "Canalave's Gym for now.\r",
         "Isn't that what you wanted?\r"
       ]
     },
@@ -737,8 +737,8 @@
     {
       "id": "SandgemTownPokemonResearchLab_Text_Arc1RuthComeWithMe",
       "en_US": [
-        "Ruth: Wait, do you even know how\n",
-        "to catch a Pokémon?\r",
+        "Ruth: Wait--before you head north,\n",
+        "do you even have Poké Balls?\r",
         "...Come with me.\r"
       ]
     },
@@ -826,10 +826,9 @@
       "id": "SandgemTownPokemonResearchLab_Text_Arc1RowanCallUs",
       "en_US": [
         "Rowan: If it ever starts buzzing,\n",
-        "you call us. At once.\r",
-        "Now head west past Jubilife and\n",
-        "Route 218's Everspring Sanctuary\f",
-        "to challenge Cheren in Canalave.\r"
+        "call us at once.\r",
+        "Now go catch up to Garius.\n",
+        "Canalave won't wait.\r"
       ]
     },
     {
