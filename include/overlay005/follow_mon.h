@@ -58,6 +58,7 @@ int FollowMon_GetFishingBonus(FieldSystem *fieldSystem);
 
 // MapObject & Billboard pipeline hooks (src/map_object.c, src/overlay005/ov5_021ECE40.c)
 BOOL FollowMon_IsFollowerObject(const MapObject *mapObj);
+BOOL FollowMon_IsPlayerFollowerObject(const MapObject *mapObj);
 void FollowMon_BindObjectRenderer(MapObject *mapObj);
 Billboard *FollowMon_CreateBillboard(MapObject *mapObj, BillboardList *list, ResourceHeap *modelHeap);
 void FollowMon_DestroyBillboard(MapObject *mapObj, Billboard **billboard);

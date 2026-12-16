@@ -1045,6 +1045,11 @@ BOOL FollowMon_IsFollowerObject(const MapObject *mapObj)
     return FALSE;
 }
 
+BOOL FollowMon_IsPlayerFollowerObject(const MapObject *mapObj)
+{
+    return FollowMon_IsPlayerFollower(mapObj);
+}
+
 // ---------------------------------------------------------------------------
 // Positioning & spawn / despawn helpers
 // ---------------------------------------------------------------------------

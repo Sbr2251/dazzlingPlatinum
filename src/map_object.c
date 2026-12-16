@@ -212,7 +212,7 @@ void sub_0206184C(MapObjectManager *mapObjMan, enum MapHeaderID oldMapHeaderID, 
 
     while (maxObjects) {
         if (sub_02062CF8(mapObj) == TRUE) {
-            if (FollowMon_IsFollowerObject(mapObj)) {
+            if (FollowMon_IsPlayerFollowerObject(mapObj)) {
                 mapObj++;
                 maxObjects--;
                 continue;
@@ -495,7 +495,7 @@ void MapObjectMan_SaveAll(FieldSystem *fieldSystem, const MapObjectManager *mapO
 
     while (MapObjectMan_FindObjectWithStatus(mapObjMan, &mapObj, &v0, MAP_OBJ_STATUS_0)) {
         if (MapObject_CheckStatusFlag(mapObj, MAP_OBJ_STATUS_AUTO_BORDER_CLONE)
-            || FollowMon_IsFollowerObject(mapObj)) {
+            || FollowMon_IsPlayerFollowerObject(mapObj)) {
             continue;
         }
         MapObject_Save(fieldSystem, mapObj, mapObjSave);
@@ -1099,7 +1099,7 @@ static void MapObjectTask_Move(SysTask *task, void *_mapObject)
     MapObject *mapObj = (MapObject *)_mapObject;
 
     if (MapObject_CheckStatusFlag(mapObj, MAP_OBJ_STATUS_AUTO_BORDER_CLONE)
-        && !FollowMon_IsFollowerObject(mapObj)
+        && !FollowMon_IsPlayerFollowerObject(mapObj)
         && MapObject_IsNearPlayer(mapObj, MapObject_FieldSystem(mapObj), AUTO_BORDER_CLONE_PRUNE_DX, AUTO_BORDER_CLONE_PRUNE_DZ) == FALSE) {
         MapObject_Delete(mapObj);
         return;
@@ -2495,7 +2495,7 @@ MapObject *sub_0206326C(const MapObjectManager *mapObjMan, int x, int z, int par
     MapObject *mapObj = MapObjectMan_GetMapObject(mapObjMan);
 
     do {
-        if (MapObject_CheckStatus(mapObj, MAP_OBJ_STATUS_0) && !FollowMon_IsFollowerObject(mapObj)) {
+        if (MapObject_CheckStatus(mapObj, MAP_OBJ_STATUS_0) && !FollowMon_IsPlayerFollowerObject(mapObj)) {
             if (param3 && MapObject_GetXPrev(mapObj) == x && MapObject_GetZPrev(mapObj) == z) {
                 return mapObj;
             }
