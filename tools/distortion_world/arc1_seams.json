@@ -9,7 +9,7 @@
     "attr_ids": [
         12
     ],
-    "notes": "Arc 1 opening DW puzzle (west wall x=11, z 13-22, y 5..2, top row first). Entry at (y2,z13..14), climb at z14 over boulder wall z15..16, upper ridge (y4,z14..17), descend at z17, fork at (y2,z19). Upper branch leads to SET sigil at (y4,z20) which activates bridge group 0 at (y2,z20..21) (ghost-prop group 2, default hidden; stock B1F group 0 stays visible via ghost_default_visible=1).",
+    "notes": "Arc 1 opening DW puzzle (west wall x=11, z 13-22, y 5..2, top row first). Entry at (y2,z13..14), climb at z14 over boulder wall z15..16, upper ridge (y4,z14..17), descend at z17, fork at (y2,z19). Two glowing land-rock barriers (puzzle group 0, ghost-prop group 2) start ON -- visible and BLOCKED -- physically plugging the lower path at (y2,z20..21); the wall face underneath is clean normal stone (no socket decal). The upper branch leads to the blue SET sigil at (y4,z20), which sets the group to 0: the barriers dissolve and (y2,z20..21) become walkable. Barrier prop placement: kind 23 (PROP_KIND_LAND_ROCK; kind 15 is ROTATED_PLATFORM_WEST) at (11,3,21) and (11,3,22) for wall tiles (y2,z20) and (y2,z21). The renderer puts a prop origin at (16*tileX+8, 16*tileY+8, 16*tileZ+8) plus sPropInitialPosOffsetByKind (0,-32,-6 for land rock), and the land-rock node/mesh then spans y +16..+32, so tileY=3 spans world y 40..56 -- exactly the y2 wall-face band (decal formula: 16+16*(gy-0.5)..16+16*(gy+0.5)). The wall draws column gz at world z 16*(gz+1)..16*(gz+2), so tileZ=gz+1 centres the rock 6 units (the stock -6 z offset) north of the face centre, the closest integer tile; tileX=11 centres it on the wall tile (world x 184, face at 176) with its back embedded in the wall instead of floating in the void. ghost_default_visible=5 = stock B1F group 0 (0x1) | barrier group 2 (1<<2), so the barriers load visible.",
     "platforms": [
         {
             "attr": 12,
@@ -24,20 +24,20 @@
     "extra_ghost_props": [
         {
             "group": 2,
-            "kind": 1,
-            "x": 12,
-            "y": 2,
-            "z": 20
+            "kind": 23,
+            "x": 11,
+            "y": 3,
+            "z": 21
         },
         {
             "group": 2,
-            "kind": 1,
-            "x": 12,
-            "y": 2,
-            "z": 21
+            "kind": 23,
+            "x": 11,
+            "y": 3,
+            "z": 22
         }
     ],
-    "ghost_default_visible": 1,
+    "ghost_default_visible": 5,
     "sigils": [
         {
             "sigil": 0,
@@ -47,7 +47,7 @@
             ],
             "kind": "SET",
             "target_group": 0,
-            "set_value": 1
+            "set_value": 0
         }
     ],
     "bridges": [
@@ -64,7 +64,7 @@
                 ]
             ],
             "ghost_prop_group": 2,
-            "initial_on": 0
+            "initial_on": 1
         }
     ]
 }

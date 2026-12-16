@@ -8,7 +8,8 @@
 // the wall, the way on goes along the bottom), drop off at (12,23) onto the briefcase platform. Falls: coord events on the chasm lips. Cyrus and Barry are DW overlay objects
 // (src/overlay009 sArc1SeamsObjects), spawned by VAR_ARC1_DW_HINTS:
 //   VAR_ARC1_DW_HINTS  0 nothing shown, 1 seam hint given, 2 fork reached, 3 briefcase reached (scene re-runs),
-//                      4 starter chosen (battle-only re-entry), 5 Mawile fought
+//                      4 starter chosen (battle-only re-entry), 5 Mawile fought (Cyrus and Garius have left
+//                      through the exit portal at (18,22), which stays open for the player)
 //   VAR_ARC1_DW_FALLS  0 entry scene (Barry's demo fall) not played yet, then 1 + the player's falls
 
 #define LOCALID_CYRUS_ENTRY     0x80
@@ -18,6 +19,7 @@
 #define LOCALID_BRIEFCASE       0x84
 #define LOCALID_CYRUS_CASE      0x85
 #define LOCALID_BARRY_CASE      0x86
+#define LOCALID_EXIT_PORTAL     0x87
 
 #define ENTRY_X 20
 #define ENTRY_Z 12
@@ -30,6 +32,7 @@
     ScriptEntry DistortionWorldArc1Seams_Briefcase
     ScriptEntry DistortionWorldArc1Seams_TalkCyrus
     ScriptEntry DistortionWorldArc1Seams_TalkBarry
+    ScriptEntry DistortionWorldArc1Seams_ExitPortal
     ScriptEntryEnd
 
 DistortionWorldArc1Seams_OnTransition:
@@ -262,17 +265,53 @@ DistortionWorldArc1Seams_AfterMawileBattle:
     CloseMessage
     SetVar VAR_ARC1_DW_HINTS, 5
     SetVar VAR_ARC1_PROGRESS, 6
-    // The exit rift opens beside the briefcase spot
+    // The exit portal opens at (18,22), east along the island's top row. HINTS is already 5, so the portal's
+    // overlay condition (HINTS >= 5) passes this AddDistortionWorldMapObject and re-spawns it on any later map
+    // load; Cyrus and Garius only auto-spawn at HINTS 3-4, so neither reappears after leaving below.
     PlaySE SEQ_SE_PL_SYUWA_sseq
     FadeScreenOut FADE_SCREEN_SPEED_FAST, COLOR_WHITE
     WaitFadeScreen
+    AddDistortionWorldMapObject LOCALID_EXIT_PORTAL
     FadeScreenIn FADE_SCREEN_SPEED_FAST, COLOR_WHITE
     WaitFadeScreen
+    // Cyrus stands at (16,22) after picking up the shard (he stepped east from his (15,22) spawn), with the
+    // player to his west on row 23. He says his line to the player, then walks straight east into the portal.
+    // Scripted walks don't test collision, so stepping onto the portal's own tile is fine.
     ApplyMovement LOCALID_CYRUS_CASE, DistortionWorldArc1Seams_Movement_FaceWest
     WaitMovement
     Message DistortionWorldArc1Seams_Text_CyrusTheWorldIsClosing
     WaitButton
     CloseMessage
+    ApplyMovement LOCALID_CYRUS_CASE, DistortionWorldArc1Seams_Movement_CyrusEnterPortal
+    WaitMovement
+    PlaySE SEQ_SE_PL_SYUWA_sseq
+    DeleteDistortionWorldMapObject LOCALID_CYRUS_CASE
+    WaitTime 20, VAR_RESULT
+    // Garius, still at (15,24), scrambles after him: east along row 24, north to the top row, east into the portal.
+    ApplyMovement LOCALID_BARRY_CASE, DistortionWorldArc1Seams_Movement_FaceWest
+    WaitMovement
+    BufferRivalName 0
+    Message DistortionWorldArc1Seams_Text_BarrySeeYouOnTheOtherSide
+    WaitButton
+    CloseMessage
+    ApplyMovement LOCALID_BARRY_CASE, DistortionWorldArc1Seams_Movement_BarryEnterPortal
+    WaitMovement
+    PlaySE SEQ_SE_PL_SYUWA_sseq
+    DeleteDistortionWorldMapObject LOCALID_BARRY_CASE
+    WaitTime 20, VAR_RESULT
+    // Free control: the player walks up to the portal and chooses when to leave (script 9 below).
+    ReleaseAll
+    End
+
+// The swirling portal at (18,22) (script entry 9, the overlay object's ARC1_SEAMS_SCRIPT_EXIT_PORTAL).
+// The warp home is the old cutscene tail, now in the player's hands.
+DistortionWorldArc1Seams_ExitPortal:
+    PlaySE SE_CONFIRM_sseq_3
+    LockAll
+    Message DistortionWorldArc1Seams_Text_ExitPortalPrompt
+    ShowYesNoMenu VAR_RESULT
+    CloseMessage
+    GoToIfEq VAR_RESULT, MENU_NO, DistortionWorldArc1Seams_ExitPortalStay
     PlaySE SEQ_SE_PL_SYUWA_sseq
     FadeScreenOut
     WaitFadeScreen
@@ -282,6 +321,10 @@ DistortionWorldArc1Seams_AfterMawileBattle:
     Warp MAP_HEADER_LAKE_VERITY, 32, 31, DIR_NORTH
     FadeScreenIn
     WaitFadeScreen
+    ReleaseAll
+    End
+
+DistortionWorldArc1Seams_ExitPortalStay:
     ReleaseAll
     End
 
@@ -475,4 +518,21 @@ DistortionWorldArc1Seams_Movement_CyrusPickUpShard:
 DistortionWorldArc1Seams_Movement_PlayerWatchCyrus:
     Delay16
     FaceEast
+    EndMovement
+
+// Cyrus from (16,22), where the shard pickup leaves him, east through (17,22) onto the portal at (18,22).
+// Both tiles are walkable floor at height 1 on map_data_667.
+    .balign 4, 0
+DistortionWorldArc1Seams_Movement_CyrusEnterPortal:
+    WalkNormalEast 2
+    EndMovement
+
+// Garius from (15,24): east to (17,24), north through (17,23) to (17,22), then east onto the portal at
+// (18,22). Every tile on the way is walkable floor at height 1, and the player (row 23, x 13-14 after the
+// knockback) is well clear of it.
+    .balign 4, 0
+DistortionWorldArc1Seams_Movement_BarryEnterPortal:
+    WalkFastEast 2
+    WalkFastNorth 2
+    WalkFastEast
     EndMovement

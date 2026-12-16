@@ -44,7 +44,10 @@ BLOCKED_TILES = [
     (2, 15), (2, 16),
 ]
 RUNE_TILE = (4, 20)
-BRIDGE_TILES = [(2, 20), (2, 21)]
+# The barrier tiles (2, 20) and (2, 21) deliberately get NO decal. Two kind-23
+# land-rock ghost props plug them at load (arc1_seams.json, ghost group 2), and
+# stepping on RUNE_TILE dissolves those rocks -- what the player then walks on
+# has to be clean, normal wall stone, not a black pit.
 WALL_X = 11.0
 DECAL_DX = 0.03
 
@@ -89,10 +92,9 @@ def add_decals(model_bytes, tiles, texture, suffix):
 
 
 def add_wall_decals(model_bytes):
-    """Appends boulder, rune, and socket decals to map_data_667."""
+    """Appends the boulder and rune decals to map_data_667 (no barrier-tile decal; see above)."""
     for tiles, texture, suffix in ((BLOCKED_TILES, "s_land4", "boulder"),
-                                   ([RUNE_TILE], "s_land3", "rune"),
-                                   (BRIDGE_TILES, "s_land2", "socket")):
+                                   ([RUNE_TILE], "s_land3", "rune")):
         model_bytes = add_decals(model_bytes, tiles, texture, suffix)
     return model_bytes
 

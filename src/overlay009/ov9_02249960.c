@@ -105,16 +105,18 @@
 // Arc 1 wall-walk puzzle (MAP_HEADER_DISTORTION_WORLD_ARC1_SEAMS, res/field/scripts/scripts_distortion_world_arc1_seams.s).
 // VAR_ARC1_DW_HINTS is a ladder: 0 nothing shown, 1 "walk the seam" hint given, 2 fork reached (fork line and Mawile
 // glimpse played), 3 briefcase reached (briefcase scene re-runs on re-entry), 4 starter chosen (battle-only
-// re-entry), 5 Mawile fought.
+// re-entry), 5 Mawile fought (Cyrus and Garius have left through the exit portal, which stays open for the player).
 #define ARC1_SEAMS_HINTS_HINT_GIVEN       1
 #define ARC1_SEAMS_HINTS_FORK             2
 #define ARC1_SEAMS_HINTS_BRIEFCASE        3
 #define ARC1_SEAMS_HINTS_STARTER          4
+#define ARC1_SEAMS_HINTS_EXIT_PORTAL      5
 #define ARC1_SEAMS_SCRIPT_HINT            4 // map script entries (1-based)
 #define ARC1_SEAMS_SCRIPT_FORK            5
 #define ARC1_SEAMS_SCRIPT_BRIEFCASE       6
 #define ARC1_SEAMS_SCRIPT_TALK_CYRUS      7
 #define ARC1_SEAMS_SCRIPT_TALK_BARRY      8
+#define ARC1_SEAMS_SCRIPT_EXIT_PORTAL     9
 #define ARC1_SEAMS_FORK_TILE_X            11 // on the wall, any row: the first column past the trees, where the
 #define ARC1_SEAMS_FORK_TILE_Z            19 // seam splits (dead-end corner up the wall, exit along the bottom)
 #define ARC1_SEAMS_FLOOR_TILE_Y           1
@@ -398,6 +400,7 @@ enum FlagCondition {
     FLAG_COND_ARC1_DW_HINTS_LT = 10,
     FLAG_COND_ARC1_DW_HINTS_GEQ = 11,
     FLAG_COND_ARC1_DW_HINTS_EQ = 12,
+    FLAG_COND_ARC1_DW_HINTS_RANGE_3_4 = 13, // briefcase reached through starter chosen; gone once the exit portal opens
     // Dazzling: Arc 2 rifts (rift-b), flag set / clear, VAR_ARC2_PROGRESS at least / below the value
     FLAG_COND_FLAG_SET = 20,
     FLAG_COND_FLAG_CLEAR = 21,
@@ -11518,6 +11521,16 @@ static BOOL CheckFlagCondition(DistWorldSystem *system, enum FlagCondition flagC
 
         break;
 
+    case FLAG_COND_ARC1_DW_HINTS_RANGE_3_4: {
+        u16 hints = *VarsFlags_GetVarAddress(varsFlags, VAR_ARC1_DW_HINTS);
+
+        if (hints >= ARC1_SEAMS_HINTS_BRIEFCASE && hints <= ARC1_SEAMS_HINTS_STARTER) {
+            return TRUE;
+        }
+
+        break;
+    }
+
     case FLAG_COND_FLAG_SET:
         if (VarsFlags_CheckFlag(varsFlags, val)) {
             return TRUE;
@@ -15788,7 +15801,7 @@ static const DistWorldObjectEvent *sMapObjectEventsTurnbackCaveRoom[] = {
     NULL
 };
 
-// --- sArc1SeamsObjects: 7 objects ---
+// --- sArc1SeamsObjects: 8 objects ---
 static const DistWorldObjectEvent sArc1SeamsCyrusAtEntry = {
     .flagCond = FLAG_COND_ARC1_DW_HINTS_LT,
     .flagCondVal = ARC1_SEAMS_HINTS_BRIEFCASE,
@@ -15840,13 +15853,13 @@ static const DistWorldObjectEvent sArc1SeamsMawileGlimpse = {
     .rotationAngle = 0x0,
     .objEvent = {
         .localID = 0x82,
-        .graphicsID = OBJ_EVENT_GFX_MAWILE,
+        .graphicsID = OBJ_EVENT_GFX_FOLLOW_MON,
         .movementType = 0x0,
         .trainerType = 0x0,
         .hiddenFlag = 0x0,
         .script = 0x0,
         .dir = DIR_NORTH,
-        .data = { 0x0, 0x0, 0x0 },
+        .data = { SPECIES_DEINO, 0x0, 0x0 },
         .movementRangeX = 0x0,
         .movementRangeZ = 0x0,
         .x = 16,
@@ -15900,8 +15913,8 @@ static const DistWorldObjectEvent sArc1SeamsBriefcase = {
 };
 
 static const DistWorldObjectEvent sArc1SeamsCyrusAtBriefcase = {
-    .flagCond = FLAG_COND_ARC1_DW_HINTS_GEQ,
-    .flagCondVal = ARC1_SEAMS_HINTS_BRIEFCASE,
+    .flagCond = FLAG_COND_ARC1_DW_HINTS_RANGE_3_4,
+    .flagCondVal = 0x0,
     .rotated = 0x0,
     .rotationAngle = 0x0,
     .objEvent = {
@@ -15922,8 +15935,8 @@ static const DistWorldObjectEvent sArc1SeamsCyrusAtBriefcase = {
 };
 
 static const DistWorldObjectEvent sArc1SeamsBarryAtBriefcase = {
-    .flagCond = FLAG_COND_ARC1_DW_HINTS_GEQ,
-    .flagCondVal = ARC1_SEAMS_HINTS_BRIEFCASE,
+    .flagCond = FLAG_COND_ARC1_DW_HINTS_RANGE_3_4,
+    .flagCondVal = 0x0,
     .rotated = 0x0,
     .rotationAngle = 0x0,
     .objEvent = {
@@ -15939,6 +15952,32 @@ static const DistWorldObjectEvent sArc1SeamsBarryAtBriefcase = {
         .movementRangeZ = 0x0,
         .x = 15,
         .z = 24,
+        .y = ((1 << 4) * FX32_ONE),
+    },
+};
+
+// The way home, opened by the post-battle cutscene at HINTS 5 and auto-spawned on any later map load at that
+// state, so saving after Cyrus and Garius leave can't strand the player. (18,22) is walkable floor at height 1
+// on map_data_667 (permissions 0x0000, no props), east along the briefcase island's top row and clear of the
+// chasm lips; the player reaches it from (17,22).
+static const DistWorldObjectEvent sArc1SeamsExitPortal = {
+    .flagCond = FLAG_COND_ARC1_DW_HINTS_GEQ,
+    .flagCondVal = ARC1_SEAMS_HINTS_EXIT_PORTAL,
+    .rotated = 0x0,
+    .rotationAngle = 0x0,
+    .objEvent = {
+        .localID = 0x87,
+        .graphicsID = OBJ_EVENT_GFX_RIFT_ARC2,
+        .movementType = 0x0,
+        .trainerType = 0x0,
+        .hiddenFlag = 0x0,
+        .script = ARC1_SEAMS_SCRIPT_EXIT_PORTAL,
+        .dir = DIR_SOUTH,
+        .data = { 0x0, 0x0, 0x0 },
+        .movementRangeX = 0x0,
+        .movementRangeZ = 0x0,
+        .x = 18,
+        .z = 22,
         .y = ((1 << 4) * FX32_ONE),
     },
 };
@@ -16726,6 +16765,7 @@ static const DistWorldObjectEvent *sMapObjectEventsArc1Seams[] = {
     &sArc1SeamsBriefcase,
     &sArc1SeamsCyrusAtBriefcase,
     &sArc1SeamsBarryAtBriefcase,
+    &sArc1SeamsExitPortal,
     NULL
 };
 

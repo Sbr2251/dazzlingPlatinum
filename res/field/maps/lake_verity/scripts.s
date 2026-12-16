@@ -984,7 +984,11 @@ LakeVerity_Arc1LaunchpadStepIn:
     End
 
 // State 7: back from the Distortion World at (32,31) facing north. Barry (31,31), Cyrus (34,31),
-// Rowan (30,32) and the assistant (36,30) were placed by LakeVerity_Arc1SetStateReturn.
+// Rowan (30,32) and the assistant (36,30) were placed by LakeVerity_Arc1SetStateReturn. The player has their
+// starter by now, and FollowMon_PickSpawnTile takes the tile behind the player first, so the follower stands on
+// (32,32) for the whole scene (the player never steps, only turns). Every route below therefore crosses the
+// player's column on z30, the clear lane between the portal footprint (z29 x30..34) and the cast on z31: z30 is
+// walkable from Ruth at x36 straight through the stair landing to x24, and the stairs are x23..24, z31..37.
 LakeVerity_Arc1OnFrameReturn:
     LockAll
     SetFlag FLAG_HIDE_LAKE_VERITY_LOW_WATER_PROF_ROWAN
@@ -993,9 +997,9 @@ LakeVerity_Arc1OnFrameReturn:
     // Rowan hurries over, the briefcase goes back to him
     ApplyMovement LOCALID_ARC1_PROF_ROWAN, LakeVerity_Movement_Arc1ExclamationMark
     WaitMovement
+    // Rowan comes around the west side to (32,30), in front of the player, who is already facing north
+    // with Barry; going behind the player would put him on the follower at (32,32).
     ApplyMovement LOCALID_ARC1_PROF_ROWAN, LakeVerity_Movement_Arc1RowanStepToPlayer
-    ApplyMovement LOCALID_PLAYER, LakeVerity_Movement_Arc1FaceSouthLate
-    ApplyMovement LOCALID_RIVAL, LakeVerity_Movement_Arc1FaceSouthLate
     WaitMovement
     Message LakeVerity_Text_Arc1RowanYoureBack
     WaitButton
@@ -1129,12 +1133,6 @@ LakeVerity_Movement_Arc1FaceEast:
     .balign 4, 0
 LakeVerity_Movement_Arc1FaceWest:
     WalkOnSpotNormalWest
-    EndMovement
-
-    .balign 4, 0
-LakeVerity_Movement_Arc1FaceSouthLate:
-    Delay16
-    WalkOnSpotNormalSouth
     EndMovement
 
     .balign 4, 0
@@ -1374,36 +1372,35 @@ LakeVerity_Movement_Arc1PlayerStepBackNorth:
     WalkNormalNorth
     EndMovement
 
-// (30,32) -> (32,32), behind the player
+// (30,32) -> (30,30) -> (32,30), in front of the player and facing them. (30,31) and (31,30) are empty: Barry is
+// at (31,31), the follower at (32,32).
     .balign 4, 0
 LakeVerity_Movement_Arc1RowanStepToPlayer:
+    WalkFastNorth 2
     WalkFastEast 2
-    WalkOnSpotNormalNorth
+    WalkOnSpotNormalSouth
     EndMovement
 
-// (32,32) -> along z32 -> landing -> down the stairs (24,37)
+// (32,30) -> west along z30, in front of Barry (31,31) and clear of the follower -> landing -> down the stairs
+// (24,37). Ruth starts four tiles behind him on the same lane at the same speed, so she never catches up.
     .balign 4, 0
 LakeVerity_Movement_Arc1RowanLeave:
-    WalkNormalWest 6
-    WalkNormalNorth 2
-    WalkNormalWest 2
+    WalkNormalWest 8
     WalkNormalSouth 7
     EndMovement
 
-// (36,30) -> (36,32) -> along z32 behind Rowan -> (24,36)
+// (36,30) -> west along z30 behind Rowan (Cyrus is a row south at (34,31)) -> landing -> down the stairs (24,36),
+// one tile behind Rowan
     .balign 4, 0
 LakeVerity_Movement_Arc1CounterpartLeave:
-    WalkNormalSouth 2
-    WalkNormalWest 10
-    WalkNormalNorth 2
-    WalkNormalWest 2
+    WalkNormalWest 12
     WalkNormalSouth 6
     EndMovement
 
     .balign 4, 0
 LakeVerity_Movement_Arc1PlayerWatchRowanLeave:
     Delay16
-    WalkOnSpotNormalSouth
+    WalkOnSpotNormalNorth
     Delay32
     WalkOnSpotNormalWest
     EndMovement
@@ -1414,26 +1411,25 @@ LakeVerity_Movement_Arc1CyrusStepToPlayer:
     WalkSlowWest
     EndMovement
 
-// (33,31) -> (33,32) -> along z32 -> landing -> down the stairs (24,37)
+// (33,31) -> (33,30) -> west along z30, in front of the player and Barry -> landing -> down the stairs (24,37)
     .balign 4, 0
 LakeVerity_Movement_Arc1CyrusLeave:
-    WalkNormalSouth
-    WalkNormalWest 7
-    WalkNormalNorth 2
-    WalkNormalWest 2
+    WalkNormalNorth
+    WalkNormalWest 9
     WalkNormalSouth 7
     EndMovement
 
     .balign 4, 0
 LakeVerity_Movement_Arc1PlayerWatchCyrusLeave:
     Delay8
-    WalkOnSpotNormalSouth
+    WalkOnSpotNormalNorth
     Delay32
     Delay16
     WalkOnSpotNormalWest
     EndMovement
 
-// (31,31) -> (31,32) -> along z32 -> landing -> down the stairs (24,37)
+// (31,31) -> (31,32) -> along z32 -> landing -> down the stairs (24,37). Barry can keep the south lane: he starts
+// west of the follower at (32,32) and only steps away from it.
     .balign 4, 0
 LakeVerity_Movement_Arc1RivalLeave:
     WalkFastSouth

@@ -5,9 +5,11 @@ Models the west wall (x = 11, z = 13..22, y = 5..2) of MAP_HEADER_DISTORTION_WOR
 * Entry on wall: (y=2, z=13) from floor ledge (12, 14).
 * Exit off wall: (y=2, z=22) to floor ledge (12, 23).
 * Fork trigger: (y > 1, z = 19) (Deino shadow cutscene).
-* Sigil S (SET group 0 ON): (y=4, z=20).
-* Bridge B (group 0, SOLID when ON, BLOCKED when OFF, initial OFF):
-  (y=2, z=20) and (y=2, z=21).
+* Sigil S (SET group 0 to 0, the blue rune): (y=4, z=20).
+* Barrier B (group 0, BLOCKED when ON, SOLID when OFF, initial ON):
+  two visible kind-23 land rocks plugging (y=2, z=20) and (y=2, z=21).
+  Stepping on S dissolves them; the wall stone underneath is clean (the
+  builder paints no socket decal there).
 
 Wall controls (facing west wall -x):
 * Left  = +z
@@ -52,7 +54,19 @@ ENTRY = (2, 13)
 EXIT = (2, 22)
 FORK_Z = 19
 SIGIL = (4, 20)
-BRIDGES = {(2, 20), (2, 21)}
+BARRIER = {(2, 20), (2, 21)}
+# Ghost props that draw the barrier, as (group, kind, x, y, z) tw_arc tiles.
+# The tile offset is the point: DistWorldObstacleProp_AnimInit puts a prop
+# origin at (16*x+8, 16*y+8, 16*z+8) + sPropInitialPosOffsetByKind (0,-32,-6
+# for kind 23), the land-rock node/mesh spans y +16..+32, and the wall draws
+# grid (gy, gz) at world y 16*gy+8..16*gy+24, z 16*(gz+1)..16*(gz+2). So
+# (11, 3, gz+1) is the integer tile that puts the mesh on wall tile (2, gz):
+# world y 40..56 exactly, z centred 6 units (the stock -6) off the face
+# centre, x centred on the wall tile with its back in the wall. Kind 23 is
+# PROP_KIND_LAND_ROCK (15 is ROTATED_PLATFORM_WEST); unlike the platform
+# kinds it doesn't bob, it has the obstacle dissolve animation, and its cap
+# uses s_land3, the rune's texture.
+BARRIER_PROPS = {(2, 23, 11, 3, 21), (2, 23, 11, 3, 22)}
 
 MOVES = (
     ("Left", 0, 1),   # +z
@@ -63,8 +77,8 @@ MOVES = (
 
 
 def transitions(state, sigil_enabled=True, y2_only=False, block_fork=False):
-    """Yield (next_state, move_label) from state = (y, z, bridge_on)."""
-    y, z, bridge_on = state
+    """Yield (next_state, move_label) from state = (y, z, barrier_on)."""
+    y, z, barrier_on = state
     if (y, z) == EXIT:
         return
     for label, dy, dz in MOVES:
@@ -75,14 +89,15 @@ def transitions(state, sigil_enabled=True, y2_only=False, block_fork=False):
             continue
         if block_fork and nz == FORK_Z and ny > 1:
             continue
-        if (ny, nz) in BRIDGES and not bridge_on:
+        if (ny, nz) in BARRIER and barrier_on:
             continue
-        nbridge = bridge_on or (sigil_enabled and (ny, nz) == SIGIL)
-        yield (ny, nz, nbridge), label
+        # SET 0: the rune dissolves the barrier and never raises it again.
+        nbarrier = barrier_on and not (sigil_enabled and (ny, nz) == SIGIL)
+        yield (ny, nz, nbarrier), label
 
 
 def bfs(start, sigil_enabled=True, y2_only=False, block_fork=False, want_edges=False):
-    """Uniform-cost BFS over wall states (y, z, bridge_on)."""
+    """Uniform-cost BFS over wall states (y, z, barrier_on)."""
     dist = {start: 0}
     parent = {start: None}
     edges = {}
@@ -119,28 +134,28 @@ def reconstruct(parent, goal_state):
 
 def self_check():
     """Verify basic transition semantics."""
-    # Bridges block movement when bridge_on is False, allow when True.
-    assert (2, 20, False) not in [
-        ns for ns, _ in transitions((2, 19, False))
-    ], "bridge must block when OFF"
-    assert (2, 20, True) in [
+    # The barrier blocks while it is up (initial state) and passes once down.
+    assert (2, 20, True) not in [
         ns for ns, _ in transitions((2, 19, True))
-    ], "bridge must be passable when ON"
-    # Sigil sets bridge_on True and never toggles it off.
-    assert (4, 20, True) in [
-        ns for ns, _ in transitions((4, 19, False))
-    ], "sigil must turn bridge ON"
-    assert (4, 20, True) in [
+    ], "barrier must block when ON"
+    assert (2, 20, False) in [
+        ns for ns, _ in transitions((2, 19, False))
+    ], "barrier tiles must be passable when OFF"
+    # Sigil sets barrier_on False and never toggles it back up.
+    assert (4, 20, False) in [
         ns for ns, _ in transitions((4, 19, True))
-    ], "SET sigil must keep bridge ON"
+    ], "sigil must dissolve the barrier"
+    assert (4, 20, False) in [
+        ns for ns, _ in transitions((4, 19, False))
+    ], "SET sigil must keep the barrier down"
     # Exit is absorbing.
-    assert list(transitions((2, 22, True))) == []
+    assert list(transitions((2, 22, False))) == []
 
 
 def verify_puzzle():
     """Run BFS and prove all required Arc 1 seams puzzle properties."""
     self_check()
-    start = (ENTRY[0], ENTRY[1], False)
+    start = (ENTRY[0], ENTRY[1], True)  # barrier starts up
     dist, parent, edges = bfs(start, want_edges=True)
 
     goal_states = [s for s in dist if (s[0], s[1]) == EXIT]
@@ -148,7 +163,7 @@ def verify_puzzle():
     goal = min(goal_states, key=lambda s: dist[s])
     path = reconstruct(parent, goal)
 
-    # 1. Unsolvable without pressing Sigil S (bridge_on=False cannot reach z=22).
+    # 1. Unsolvable without pressing Sigil S (barrier_on=True cannot reach z=22).
     dist_nosigil, _, _ = bfs(start, sigil_enabled=False)
     assert not any(s[1] == EXIT[1] for s in dist_nosigil), (
         "puzzle must be unsolvable without pressing Sigil S"
@@ -193,13 +208,13 @@ def verify_puzzle():
         if (b[0], b[1]) == (2, FORK_Z) or (a[1] < FORK_Z and b[1] == FORK_Z):
             tags.append("FORK (z=19)")
         if (b[0], b[1]) == SIGIL:
-            tags.append("SIGIL S (bridge ON)")
-        if (b[0], b[1]) in BRIDGES:
-            tags.append("BRIDGE B")
+            tags.append("SIGIL S (barrier dissolves)")
+        if (b[0], b[1]) in BARRIER:
+            tags.append("BARRIER B (cleared)")
         if (b[0], b[1]) == EXIT:
             tags.append("EXIT")
         tag_str = f"  <- {', '.join(tags)}" if tags else ""
-        print(f"  {i:2d}. {lab:5s} ({a[0]}, {a[1]}) -> ({b[0]}, {b[1]}) [bridge={b[2]}]{tag_str}")
+        print(f"  {i:2d}. {lab:5s} ({a[0]}, {a[1]}) -> ({b[0]}, {b[1]}) [barrier={b[2]}]{tag_str}")
     print("assertions: PASS (unsolvable without S, requires climb, "
           "fork z=19 precedes S on all paths, 0 softlocks)")
 
@@ -231,13 +246,32 @@ def _parse_json_spec(json_path):
     sigils = data.get("sigils", [])
     assert len(sigils) == 1, f"expected 1 sigil in {json_path}, got {len(sigils)}"
     json_sigil = tuple(sigils[0]["tile"])
+    assert sigils[0].get("set_value") == 0, (
+        f"JSON sigil must SET the barrier to 0, got {sigils[0].get('set_value')}"
+    )
+    assert sigils[0].get("target_group") == 0
 
-    # Bridges
+    # Barrier (the spec key is still "bridges": twarc.py's group metadata)
     bridges = data.get("bridges", [])
-    assert len(bridges) == 1, f"expected 1 bridge group in {json_path}, got {len(bridges)}"
-    json_bridges = {tuple(t) for t in bridges[0]["tiles"]}
+    assert len(bridges) == 1, f"expected 1 barrier group in {json_path}, got {len(bridges)}"
+    json_barrier = {tuple(t) for t in bridges[0]["tiles"]}
+    assert bridges[0].get("initial_on") == 1, (
+        f"JSON barrier must start ON, got {bridges[0].get('initial_on')}"
+    )
+    assert bridges[0].get("ghost_prop_group") == 2
 
-    return rows, json_sigil, json_bridges
+    # The rocks themselves, and their load-time visibility: 5 = stock B1F
+    # group 0 (0x1) | barrier group 2 (1<<2). Anything less and the player
+    # meets an invisible wall; that's the bug this layout replaced.
+    props = {(pr["group"], pr["kind"], pr["x"], pr["y"], pr["z"])
+             for pr in data.get("extra_ghost_props", [])}
+    assert props == BARRIER_PROPS, f"JSON barrier props {props} != {BARRIER_PROPS}"
+    assert data.get("ghost_default_visible") == 5, (
+        f"ghost_default_visible must be 5 (groups 0 and 2), "
+        f"got {data.get('ghost_default_visible')}"
+    )
+
+    return rows, json_sigil, json_barrier
 
 
 def _eval_builder_expr(node, env):
@@ -268,65 +302,47 @@ def _parse_builder_py(builder_path):
             f"builder WALL_ROWS mismatch: {env['WALL_ROWS']} != {WALL_ROWS}"
         )
 
-    # Collect decal tile sets from add_decals(...) calls and named constants.
-    sigil_tiles = set()
-    bridge_tiles = set()
-    wall_decal_tiles = set()
-
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "add_decals":
-            if len(node.args) >= 4:
-                tiles_val = _eval_builder_expr(node.args[1], env)
-                tex_val = _eval_builder_expr(node.args[2], env)
-                suf_val = _eval_builder_expr(node.args[3], env)
-                if tiles_val is not None:
-                    pairs = _extract_pairs(tiles_val)
-                    if tex_val == "s_land3" or suf_val in ("rune", "sigil"):
-                        sigil_tiles |= pairs
-                    elif tex_val == "s_land2" or suf_val in ("socket", "bridge"):
-                        bridge_tiles |= pairs
-                    else:
-                        wall_decal_tiles |= pairs
-
-    # Fallback / supplement from named constants.
-    for name, val in env.items():
-        lname = name.lower()
-        pairs = _extract_pairs(val)
-        if not pairs:
-            continue
-        if any(k in lname for k in ("rune", "sigil")):
-            sigil_tiles |= pairs
-        elif any(k in lname for k in ("bridge", "socket")):
-            bridge_tiles |= pairs
-        elif any(k in lname for k in ("wall", "rock", "block", "obstacle", "decal", "hash")):
-            wall_decal_tiles |= pairs
-
-    # Also support tuple-of-decal-specs pattern: ((TILES, "tex", "suffix"), ...)
+    # The decal specs the builder actually paints: (tiles, texture, suffix)
+    # triples. There must be exactly two -- s_land4 boulders and the s_land3
+    # rune. A third spec, an s_land2 texture, or any decal on a barrier tile
+    # would put the old black pit back under the rocks.
+    specs = []
     for node in ast.walk(tree):
         if isinstance(node, ast.Tuple) and len(node.elts) == 3:
-            tiles_val = _eval_builder_expr(node.elts[0], env)
             tex_val = _eval_builder_expr(node.elts[1], env)
             suf_val = _eval_builder_expr(node.elts[2], env)
-            if tiles_val is not None and isinstance(tex_val, str) and isinstance(suf_val, str):
-                pairs = _extract_pairs(tiles_val)
-                if tex_val == "s_land3" or suf_val in ("rune", "sigil"):
-                    sigil_tiles |= pairs
-                elif tex_val == "s_land2" or suf_val in ("socket", "bridge"):
-                    bridge_tiles |= pairs
-                else:
-                    wall_decal_tiles |= pairs
+            if not (isinstance(tex_val, str) and isinstance(suf_val, str)):
+                continue
+            tiles_node = node.elts[0]
+            if isinstance(tiles_node, ast.List):  # [RUNE_TILE]
+                tiles = set()
+                for elt in tiles_node.elts:
+                    tiles |= _extract_pairs(_eval_builder_expr(elt, env))
+            else:
+                tiles = _extract_pairs(_eval_builder_expr(tiles_node, env))
+            specs.append((tiles, tex_val, suf_val))
 
+    by_suffix = {suf: (tiles, tex) for tiles, tex, suf in specs}
+    assert len(specs) == 2 and set(by_suffix) == {"boulder", "rune"}, (
+        f"builder must paint only boulder + rune decals, got {sorted(by_suffix)}"
+    )
+    assert all(tex != "s_land2" for _, tex, _ in specs), "s_land2 socket decal is back"
+    wall_decal_tiles, boulder_tex = by_suffix["boulder"]
+    sigil_tiles, rune_tex = by_suffix["rune"]
+    assert boulder_tex == "s_land4" and rune_tex == "s_land3", specs
     assert len(sigil_tiles) == 1, f"expected 1 sigil decal in {builder_path}, got {sigil_tiles}"
-    assert bridge_tiles, f"no bridge decals found in {builder_path}"
-    assert wall_decal_tiles, f"no wall '#' decals found in {builder_path}"
+    painted = wall_decal_tiles | sigil_tiles
+    assert not (painted & BARRIER), (
+        f"barrier tiles must stay clean wall stone, but {sorted(painted & BARRIER)} have decals"
+    )
 
     missing_decals = sorted(HASH_TILES_Y2_TO_Y4 - wall_decal_tiles)
     assert not missing_decals, (
         f"invisible wall tiles ('#' in y2..y4 without decal in {builder_path}): {missing_decals}"
     )
+    assert len(wall_decal_tiles) == 12, f"expected 12 boulder decals, got {sorted(wall_decal_tiles)}"
 
-    return next(iter(sigil_tiles)), bridge_tiles, wall_decal_tiles
-
+    return next(iter(sigil_tiles)), wall_decal_tiles
 
 def _strip_c_comments(text):
     text = re.sub(r"/\*.*?\*/", "", text, flags=re.DOTALL)
@@ -338,22 +354,22 @@ def _parse_c_table(c_path):
     with open(c_path, "r", encoding="utf-8") as f:
         src = _strip_c_comments(f.read())
 
-    # Find bridge tiles array (DwPuzzleTile s...BridgeTiles[] = { ... };)
-    bridge_match = re.search(
-        r"DwPuzzleTile\s+\w*Bridge\w*\[\]\s*=\s*\{(.*?)\};",
+    # Find barrier tiles array (DwPuzzleTile s...BarrierTiles[] = { ... };)
+    barrier_match = re.search(
+        r"DwPuzzleTile\s+\w*Barrier\w*\[\]\s*=\s*\{(.*?)\};",
         src,
         flags=re.DOTALL,
     )
-    assert bridge_match, f"could not find Bridge DwPuzzleTile array in {c_path}"
-    c_bridges = set()
+    assert barrier_match, f"could not find Barrier DwPuzzleTile array in {c_path}"
+    c_barrier = set()
     for m in re.finditer(
         r"\{\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,[^}]*DW_PUZZLE_SURFACE_WEST_WALL",
-        bridge_match.group(1),
+        barrier_match.group(1),
     ):
         x, y, z = int(m.group(1)), int(m.group(2)), int(m.group(3))
-        assert x == 11, f"expected west wall x=11 for bridge tile, got x={x}"
-        c_bridges.add((y, z))
-    assert c_bridges, f"no bridge tiles parsed from {c_path}"
+        assert x == 11, f"expected west wall x=11 for barrier tile, got x={x}"
+        c_barrier.add((y, z))
+    assert c_barrier, f"no barrier tiles parsed from {c_path}"
 
     # Find sigils array (DwPuzzleSigil s...Sigils[] = { ... };)
     sigil_match = re.search(
@@ -364,15 +380,34 @@ def _parse_c_table(c_path):
     assert sigil_match, f"could not find DwPuzzleSigil array in {c_path}"
     c_sigils = set()
     for m in re.finditer(
-        r"\{\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*DW_PUZZLE_SIGIL_SET\s*,[^}]*DW_PUZZLE_SURFACE_WEST_WALL",
+        r"\{\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*DW_PUZZLE_SIGIL_SET\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*DW_PUZZLE_SURFACE_WEST_WALL",
         sigil_match.group(1),
     ):
-        x, y, z = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        x, y, z, target, set_value = (int(m.group(i)) for i in range(1, 6))
         assert x == 11, f"expected west wall x=11 for sigil tile, got x={x}"
+        assert (target, set_value) == (0, 0), (
+            f"C sigil must SET group 0 to 0 (dissolve), got target={target} setValue={set_value}"
+        )
         c_sigils.add((y, z))
     assert len(c_sigils) == 1, f"expected 1 SET sigil in {c_path}, got {c_sigils}"
 
-    return next(iter(c_sigils)), c_bridges
+    # Group 0, in DwPuzzleGroup field order: the inverted barrier semantics.
+    group_match = re.search(
+        r"DwPuzzleGroup\s+\w*Groups\w*\[\]\s*=\s*\{(.*?)\};", src, flags=re.DOTALL
+    )
+    assert group_match, f"could not find DwPuzzleGroup array in {c_path}"
+    rows = re.findall(
+        r"\{\s*\w+\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*"
+        r"(DW_PUZZLE_TILE_\w+)\s*,\s*(DW_PUZZLE_TILE_\w+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\}",
+        group_match.group(1),
+    )
+    assert rows == [("2", "2", "0", "0", "DW_PUZZLE_TILE_BLOCKED",
+                     "DW_PUZZLE_TILE_SOLID", "1", "0")], (
+        "C group 0 must be 2 tiles, ghost group 2, onState BLOCKED, "
+        f"offState SOLID, initialOn 1; got {rows}"
+    )
+
+    return next(iter(c_sigils)), c_barrier
 
 
 def verify_repo_parity():
@@ -384,22 +419,23 @@ def verify_repo_parity():
     for p in (json_path, builder_path, c_path):
         assert os.path.exists(p), f"required repo file missing: {p}"
 
-    _rows, json_sigil, json_bridges = _parse_json_spec(json_path)
-    b_sigil, b_bridges, b_walls = _parse_builder_py(builder_path)
-    c_sigil, c_bridges = _parse_c_table(c_path)
+    _rows, json_sigil, json_barrier = _parse_json_spec(json_path)
+    b_sigil, b_walls = _parse_builder_py(builder_path)
+    c_sigil, c_barrier = _parse_c_table(c_path)
 
     assert json_sigil == SIGIL, f"JSON sigil {json_sigil} != spec {SIGIL}"
     assert b_sigil == SIGIL, f"builder sigil decal {b_sigil} != spec {SIGIL}"
     assert c_sigil == SIGIL, f"C table sigil {c_sigil} != spec {SIGIL}"
 
-    assert json_bridges == BRIDGES, f"JSON bridges {json_bridges} != spec {BRIDGES}"
-    assert b_bridges == BRIDGES, f"builder bridge decals {b_bridges} != spec {BRIDGES}"
-    assert c_bridges == BRIDGES, f"C table bridges {c_bridges} != spec {BRIDGES}"
+    assert json_barrier == BARRIER, f"JSON barrier {json_barrier} != spec {BARRIER}"
+    assert c_barrier == BARRIER, f"C table barrier {c_barrier} != spec {BARRIER}"
 
     print(
         f"repo parity: PASS (wall rows match, {len(HASH_TILES_Y2_TO_Y4)}/{len(HASH_TILES_Y2_TO_Y4)} "
         f"y2..y4 '#' tiles have decals [total wall decals={len(b_walls)}], "
-        f"sigil={SIGIL}, bridges={sorted(BRIDGES)} match JSON/builder/C)"
+        f"sigil={SIGIL} SET 0, barrier={sorted(BARRIER)} initial ON/BLOCKED with "
+        f"kind-23 rocks {sorted(BARRIER_PROPS)} visible at load (ghost_default_visible=5), "
+        f"no s_land2 socket decal; JSON/builder/C match)"
     )
 
 
