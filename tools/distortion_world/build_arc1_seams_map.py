@@ -36,6 +36,66 @@ BLOCKS = [
     (32, 0, 63, 31),    # all of map_data_668 (invisible landing platforms)
 ]
 
+# West wall decals (grid y, grid z) matching tools/distortion_world/arc1_seams.json
+# and src/overlay009/dw_puzzle_arc1_seams.c.
+BLOCKED_TILES = [
+    (4, 13), (4, 18), (4, 21), (4, 22),
+    (3, 15), (3, 16), (3, 18), (3, 20), (3, 21), (3, 22),
+    (2, 15), (2, 16),
+]
+RUNE_TILE = (4, 20)
+BRIDGE_TILES = [(2, 20), (2, 21)]
+WALL_X = 11.0
+DECAL_DX = 0.03
+
+
+def add_decals(model_bytes, tiles, texture, suffix):
+    """Appends one material + shape (decals for `tiles`) to the chunk model; the rest of the model is unchanged."""
+    bmd = nsbmd.parse_bmd(model_bytes)
+    m = bmd["models"][0]
+    assert all(x["name"] != texture + "_" + suffix for x in m["materials"]), "decals already present"
+    pos, uvs, quads = [], [], []
+    for gy, gz in tiles:
+        x, z0, y0 = WALL_X + DECAL_DX, gz + 1, gy - 0.5
+        k = len(pos)
+        pos += [[x, y0 + 1, z0 + 1], [x, y0, z0 + 1], [x, y0, z0], [x, y0 + 1, z0]]
+        uvs += [[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]]
+        quads.append([k, k + 1, k + 2, k + 3])
+    mat = {"name": texture + "_" + suffix, "texture": texture, "palette": texture, "size": [16, 16],
+           "repeat": [True, True]}
+    mesh = {"name": suffix, "materials": [mat],
+            "meshes": [{"material": mat["name"], "positions": pos, "uvs": uvs, "normals": [[1.0, 0.0, 0.0]] * len(pos),
+                        "tris": [], "quads": quads}]}
+    dm = nsbmd.mesh_to_model(mesh, (0, 0), pos_scale=m["info"]["pos_scale"])
+    mi, si = len(m["materials"]), len(m["shapes"])
+    m["materials"].append(dm["materials"][0])
+    shape = dm["shapes"][0]
+    shape["name"] = "polygon%d" % si
+    m["shapes"].append(shape)
+    end = m["sbc"].index("2b")
+    m["sbc"][end:end] = ["04%02x" % mi, "05%02x" % si]
+    for key in ("tex_bind", "pltt_bind"):
+        existing = next((b for b in m[key] if b["name"] == texture), None)
+        if existing is None:
+            m[key].append({"name": texture, "mats": [mi], "flag": m[key][0].get("flag", 0)})
+        elif mi not in existing["mats"]:
+            existing["mats"].append(mi)
+        m[key].sort(key=lambda b: b["name"])
+    for k in ("num_vertex", "num_polygon", "num_triangle", "num_quad"):
+        m["info"][k] += dm["info"][k]
+    m["info"]["num_mat"] += 1
+    m["info"]["num_shp"] += 1
+    return nsbmd.build_bmd(bmd["models"], bmd["tex0"], bmd["version"])
+
+
+def add_wall_decals(model_bytes):
+    """Appends boulder, rune, and socket decals to map_data_667."""
+    for tiles, texture, suffix in ((BLOCKED_TILES, "s_land4", "boulder"),
+                                   ([RUNE_TILE], "s_land3", "rune"),
+                                   (BRIDGE_TILES, "s_land2", "socket")):
+        model_bytes = add_decals(model_bytes, tiles, texture, suffix)
+    return model_bytes
+
 
 def strip_wall_trees(model_bytes):
     """Remove the two sideways wall trees (x <= 16.5, h in [2.0, 5.0]) from tree_sbt01_lm2.
@@ -94,7 +154,7 @@ def build():
                         perm[z][x - x_base] = 0x0000
         parts["permissions"] = mapdata.write_permissions(perm)
         if dst == 667:
-            parts["model"] = strip_wall_trees(parts["model"])
+            parts["model"] = add_wall_decals(strip_wall_trees(parts["model"]))
         out[dst] = mapdata.pack(parts["permissions"], parts["props"], parts["model"], parts["bdhc"])
     return out
 
