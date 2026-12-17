@@ -11,6 +11,10 @@ from integrate_mawile_overworld_sprite import read_indexed_png, write_indexed_pn
 
 OUTPUT = ROOT / 'res/graphics/field_sprites/player/player_m.png'
 TILE = 32
+# Feet stay on row 30. The head covers the top of the jacket by one row.
+HEAD_Y = 3
+COLLAR_Y = 18
+HEAD_END = COLLAR_Y + 1
 
 # RGB5. Hair and gloves use the same navy shadows.
 # Gold and rust shade into each other on the tucked edge of the forelock.
@@ -32,8 +36,7 @@ FRONT = """
 .....KhxhKKxhKKK
 KKKKKKhhhhhHHhhxK
 .KhhhxxxhGGhhxxhhK
-..KhhxxhGGwghhxxhHK
-...KKhhGGGGGGhhhhHK
+..KKhhhGGwGGghhhhHK
 ..KKhhGGggGgHHhhhHHK
 KKhhxggHgGGgHHHhHhhKK
 ..KhhHHgGGgHHnnHHhhK
@@ -56,7 +59,6 @@ BACK = """
 .KHhhxhhhHHhhhxhhK
 .KhhhhhHHhhhhhxxhhKK
 .KhhHhhhhhHhhhhhxhhhK
-.KHhHHhhhhhhhhHhhHHK
 .KHHHhhHHhhHhhhHHHK
 KHHhhhHhhhhhHHHhhhHK
 KHnHHHhhhhHHhhhHHHsHK
@@ -71,8 +73,7 @@ LEFT = """
 .........KhhKKKxhK
 ......KKKhhhhhxhK
 ....KKhhHHhhhhhKKKKK
-...KhhGhxxhhhhhxxhhK
-..KhhGGGhhhhhxxhhK
+...KhhGGxxhhhhhxxhhK
 .KhhGGGGghHHhhhxhK
 .KhGGGGghhhhhhxxhhKK
 .KGGgHGgHhhHhhhhxhhhK
@@ -234,130 +235,167 @@ KwwwGK...KggK
 ..........KK
 """
 
-# Running adds a bent elbow, a forward lean, and a shorter contact pose.
+# The crown and the tips trail the shoulder rotation. The brow and face
+# stay fixed on the base head, which also serves as the passing pose.
+FRONT_SWING = """
+..KKKK...KK
+...KxxKKKHHhK
+....KhhxhKKxhKKK
+.KKKKKhhhhhHHhhxK
+..KhhxxxhGGhhxxhhK
+..KKhhhGGwGGghhhhHK
+..KKhhGGggGgHHhhhHHK
+.KhhxggHgGGgHHHhHhhKK
+"""
+BACK_SWING = """
+..........KK...KKKK
+........KhKKKKxxhK
+.....KKhxhKKhhhxK
+....KhhhHHhhhhhKKKK
+...KhhhxxhhhhxxhhK
+..KhhhxxhhhhxxhhK
+.KHhhxhhhHHhhhxhhK
+.KhhhhhHHhhhhhxxhhK
+.KhhHhhhhhHhhhhhxhhKK
+"""
+SIDE_SWING = """
+...........KK...KKKK
+.........KhhKKKKxhK
+......KKKhhhhhxxhK
+....KKhhHHhhhhhKKKK
+...KhhGGxxhhhhhxxhK
+.KhhGGGGghHHhhhxhK
+.KhGGGGghhhhhhxxhhKK
+.KGGgHGgHhhHhhhhxhhK
+KGgsHHgHHhhhhhHhhHHKK
+KgHHnHHhhhhHhhHHHHhK
+.KnnHHHHhHnnHHHhhhHHK
+"""
+
+
+# The runner leans into the step. In the south-facing view the head
+# overlaps the shoulders. From behind the pack rides high between the arms.
 FRONT_RUN = """
-...KttjJnnnJjttK
+....KttjnnnjttK
 ...KttwwJKJjttjK
-.KGtjJKpwwjJKjtGjK
-KjtjbKJjjwwjJKbjjtK
-KjbnaKKtjjwwKKanbjK
-.KKHbKKjjjJpKKbHKK
-...KKKGbbHbbGKKK
-.....KbbHHHbbK
-.....KbhKKKhbK
-....KGGgK.KgGGK
-....KwwwK.KwwwK
-.....KKK...KKK
+..KtjJKpwwjJKjtjK
+.KjjbKJjjwwjJKbjjK
+KanbKKKtjjwwKKKbnaK
+KHHK.KJjjjJpK..KHHK
+.KK..KHbbHbbHK..KK
+.....KbbHKHbbK
+.....KGgK.KgGK
+.....KwwK.KwwK
+......KK...KK
 """
 
 FRONT_STRIDE = """
-...KttjJnnnJjttK
-..KttjwwJKJjttjK
-.KGtKbanKwjJKjtGK
-.KjjKHbbKwwjJKjtjK
-..KjjKKtjjwwK.KjjjK
-...KK.KjjjJpK..KbbK
-.....KGbbHbbGK.KanK
-.....KghHHHbbK.KHbK
-.....KwgKKHbbK..KK
-......KK.KbbhK
-.........KgGGgK
-.........KwwwwK
-..........KKKK
+...KtjJnnnJjttjK
+..KtjwwJKJjtKKKK
+.KtjJKpwwjJKKaanK
+.KjjKJjjwwjKtbbHK
+.KbbKKtjjwwKjjjK
+.KnaKKjjjJpJKKK
+..KK.KbbHHHbK
+.....KggKKbbK
+.....KppKKbbK
+......KK.KgGGK
+.........KwwK
+..........KK
 """
 
 FRONT_STRIDE_B = """
-...KttjJnnnJjttK
-...KttwwJKJjttjjK
-..KGtJKpwwKanbKtGK
-.KjtjKJjjwKbbHKjjK
-KjjjK.KtjjwwKKjjK
-KbbK..KjjjJpK.KK
-KnaK.KGbbHbbGK
-KbHK.KbbHHHhgK
-.KK..KbbHKKgwK
-.....KhbbK.KK
-....KgGGgK
-....KwwwwK
-.....KKKK
+...KttjJnnnJjtjK
+...KKKKwwJKJjtjK
+..KnaaKKpwwjJKjtjK
+..KHbbtKjjwwjJKjjK
+...KjjjKtjjwwKKbbK
+....KKKJjjjjJKKanK
+......KbbHHHbK.KK
+......KbbKKggK
+......KbbKKppK
+.....KGGgK.KK
+......KwwK
+.......KK
 """
 
 BACK_RUN = """
 ....KjtttttttjK
 ...KttJJJJJJJttK
-.KGtjKpppppppKjtGK
-KjtjbKGbbbbbGKbjjtK
-KjbnaKGGbbbGGKanbjK
-.KKHbKbGGbGGbKbHKK
-...KKKbbGGGbbKKK
-.....KHbbgbbHK
-.....KbhKKKhbK
-....KgggK.KgggK
-....KwwwK.KwwwK
-.....KKK...KKK
+..KtjKpppppppKjtK
+.KjjbKGbbbbbGKbjjtK
+KnbbK.KGGbGGK.KbbnK
+KHHK..KbGGGbK..KHHK
+.KK...KbbgbbK...KK
+......KbHHHbK
+.....KggKKKggK
+.....KppK.KppK
+......KK...KK
 """
 
 BACK_STRIDE = """
-....KjtttttttjK
-..KtttJJJJJJJttK
-.KGttKpppppppKjtGK
-.KjjjKGbbbbbGKjtjK
-..KjjKGGbbbGGKKjjjK
-...KKKbGGbGGbK.KbbK
-.....KbbGGGbbK.KanK
-.....KHbbgbbHK.KHbK
-.....KbbHHHwgK..KK
-.....KbbHKKwwK
-....KggggK.KK
-....KwwwwK
-.....KKKK
+.....KttttttjtK
+....KttJJJJJtjtKK
+...KjtKpppppppKnaK
+...KjjKGbbbbbGKbbK
+..KjjjKGGbbbGGKjK
+.KjbKKKbGGbGGKKK
+KbbK..KbbGGGbK
+KanK..KbbbgbbK
+.KK...KHHHHHKK
+......KbbKggK
+......KbbKppK
+.....KgggKKK
+.....KpppK
+......KKK
 """
 
+# Profile. The lifted heel stays visible behind the planted foot. Keep
+# the forearm bent and the fist above the knee as the arm comes through.
 SIDE_RUN = """
-.KJttjJjtjppK
-.KwwJjttJKpppK
-.KpwjGtjjKGbbK
-KbbKJjjjJKgGbK
-KanKjKbbKJbbK
-.KHKKKanKHbK
-...KGKHbKHK
-...KbhKKbbK
-...KbbbKgK
-..KGGggKK
-.KwwGGgK
-..KKKKK
+.....KJttjJK
+....KjjwwtjJKK
+....KjpwJjtJppK
+.....KjjKjtjKGK
+......KjKjtjKbK
+.......KanbbJKK
+.......KnaHHHK.KK
+........KKKHbbKgpK
+.........KbGK.KppK
+.........KwwK
+..........KK
 """
 
 SIDE_STRIDE_A = """
-.KJttjJjtjppK
-.KwwJjttJKpppK
-KanaKjGtjKGbbK
-KHbbKttjjKgGbK
-.KjjttjJJKbbK
-..KJJjjJJHbK....KK
-...KGHbbbHK....KGwK
-..KHHhhbhhKKKKKGwK
-.KHHHKKbhbbbbbGGwK
-.KggKK.KKKKKKKwwK
-KppgK.........KK
-KppK
-.KK
+.....KttttjjK
+....KjwwtttjjKK
+....KbbpJjtjtjKKK
+....KanKjjJJtjjjbbK
+.....KnKjjjJKGKKnaK
+......KKKjtjJbK.KK
+........KGbbHbK
+.......KKKhhbbK..KK
+......KbhhhKKbbKKgpK
+......KbbKK.KbbbggpK
+.....KGGK...KKKKppK
+....KwwgK.......KK
+.....KKK
 """
 
 SIDE_STRIDE_B = """
-.KJttjJjtjppK
-.KwwJjttJKpppK
-KnnKJGtjjjtjjjK
-KHHKjJjjjtJjbbK
-.KJJjjjJJKbKanK
-..KKJjjJJHbKHbK
-...KGbbbHHK.KK..KK
-..KbbhhHHHKKKKKKgpK
-.KbbhKKHHHHHHHggpK
-.KGGKK.KKKKKKKppK
-KwwGK.........KK
-KwwK
-.KK
+.....KttttjjKK
+....KjwwtttjjjKKK
+.KKKKjppjjjpKJbbK
+KaanKKjttttjJKnnK
+KHbbjjjttjjJgbKK
+.KKjjjtJKjjJbbK
+...KKKKKKKGbbbK
+........KbhhhhbK
+....KKKKbbKKKhhK
+...KgggbKK..KbbGK
+...KwwgK.....KgwwK
+....KKK.......KwpK
+...............KK
 """
 
 
@@ -365,39 +403,60 @@ def mirror(frame):
     return [value for i in range(0, len(frame), TILE) for value in frame[i:i + TILE][::-1]]
 
 
-def pose(head, body, y, lean=0, reverse=False):
+def pose(head, body, dy, reverse=False):
     frame = [0] * (TILE * TILE)
-    draw(frame, 9 if head == LEFT else 6, y + 17, body)
+    draw(frame, 9 if head == LEFT else 6, COLLAR_Y + dy, body)
     if reverse:
         # The torso is centered at x=15, one half pixel left of tile center.
         frame = mirror(frame)[1:] + [0]
-    draw(frame, 5 + lean, y, head)
+    draw(frame, 5, HEAD_Y + dy, head)
     return frame
 
 
-def cycle(head, idle, step, other_step=None, run=False):
-    side = head == LEFT
-    y = 2 if run else 1
-    lean = -2 if side and run else 0
-    contact = pose(head, idle, y, lean)
-    first = pose(head, step, y - 1, lean if side else -int(run))
-    if other_step is not None:
-        last = pose(head, other_step, y - 1, lean if side else int(run))
-    else:
-        last = pose(head, step, y - 1, int(run), reverse=True)
+def cycle(head, idle, step, other_step=None):
+    contact = pose(head, idle, 0)
+    first = pose(head, step, -1)
+    last = pose(head, other_step or step, -1, reverse=other_step is None)
     return [contact, first, contact, last]
 
 
+def run_cycle(head, passing, stride, other_stride=None, *, side=False, front=False, accessory=None, swing=None, x=6):
+    """Four equal beats per direction, starting on the first extended leg."""
+    # Front: rise off the ground when the feet pass. Back: the head dips
+    # forward on push-off. Profile: move the head two pixels ahead of the hips.
+    rise, land = (-1, 1) if front else (2, 0) if side else (1, -1)
+    frames = []
+    for i, body in enumerate((stride, passing, other_stride or stride, passing)):
+        dy = rise if i % 2 else land
+        frame = [0] * (TILE * TILE)
+        if accessory:
+            accessory(frame, head, dy, i)
+        body_layer = [0] * (TILE * TILE)
+        draw(body_layer, x, COLLAR_Y + dy, body)
+        if i == 2 and other_stride is None:
+            body_layer = mirror(body_layer)[1:] + [0]
+        frame = [c or behind for c, behind in zip(body_layer, frame)]
+        pose_head = head
+        if swing and i == 2:
+            crest = swing.strip().splitlines()
+            pose_head = '\n'.join(crest + head.strip().splitlines()[len(crest):])
+        draw(frame, 3 if side else 5, HEAD_Y + dy, pose_head)
+        frames.append(frame)
+    return frames
+
+
 def sheet():
-    pixels = []
-    for run, back, front, side in [
-        (False, (BACK_IDLE, BACK_STEP), (FRONT_IDLE, FRONT_STEP, FRONT_STEP_B), (SIDE_IDLE, SIDE_STEP_A, SIDE_STEP_B)),
-        (True, (BACK_RUN, BACK_STRIDE), (FRONT_RUN, FRONT_STRIDE, FRONT_STRIDE_B), (SIDE_RUN, SIDE_STRIDE_A, SIDE_STRIDE_B)),
-    ]:
-        left = cycle(LEFT, *side, run=run)
-        for frames in [cycle(BACK, *back, run=run), cycle(FRONT, *front, run=run), left, map(mirror, left)]:
-            for frame in frames:
-                pixels.extend(frame)
+    left = cycle(LEFT, SIDE_IDLE, SIDE_STEP_A, SIDE_STEP_B)
+    run_left = run_cycle(LEFT, SIDE_RUN, SIDE_STRIDE_A, SIDE_STRIDE_B, side=True, swing=SIDE_SWING, x=5)
+    cycles = [
+        cycle(BACK, BACK_IDLE, BACK_STEP),
+        cycle(FRONT, FRONT_IDLE, FRONT_STEP, FRONT_STEP_B),
+        left, map(mirror, left),
+        run_cycle(BACK, BACK_RUN, BACK_STRIDE, swing=BACK_SWING),
+        run_cycle(FRONT, FRONT_RUN, FRONT_STRIDE, FRONT_STRIDE_B, front=True, swing=FRONT_SWING),
+        run_left, map(mirror, run_left),
+    ]
+    pixels = [c for frames in cycles for frame in frames for c in frame]
     return TILE, TILE * 32, pixels, PALETTE
 
 

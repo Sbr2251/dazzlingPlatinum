@@ -6,7 +6,8 @@ import struct
 
 from PIL import Image
 
-from boy_ui import GRAPHICS, ROOT, lz10_compress, lz77_decompress, narc, palette_bank
+import girl
+from boy_ui import GRAPHICS, ROOT, map_head, name_entry, lz10_compress, lz77_decompress, narc, palette_bank
 
 
 def tiles(image):
@@ -39,15 +40,7 @@ def avatars(sheet):
     path.write_bytes(narc.build(header, names, members))
 
     # Name entry sequence 49 cycles cells 48, 49, 50, 49.
-    path = GRAPHICS / 'naming_screen/naming_screen_sprites.png'
-    icons = Image.open(path)
-    pos = 654 * 8
-    for n in (5, 4, 7):
-        for tile in tiles(pose(sheet, n)):
-            icons.paste(tile, (0, pos))
-            pos += 8
-    icons.save(path, bits=4)
-    palette_bank(path.with_suffix('.pal'), 5, sheet)
+    name_entry(sheet, 654, 5, (5, 4, 7))
 
 
 def map_icon(field):
@@ -56,7 +49,7 @@ def map_icon(field):
     icons = Image.open(path)
     # The cursor shares entry 6 (white). Trade the girl's cream highlight
     # for pure white here, moving skin shadow from 6 to 8.
-    head = field.crop((5, 1, 26, 18)).resize((16, 15), Image.NEAREST)
+    head = map_head(field, girl.FRONT)
     indices = list(range(256))
     indices[6], indices[8] = 8, 6
     icons.paste(0, (0, 17, 16, 33))
