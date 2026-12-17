@@ -638,186 +638,10 @@ def build_btx0_32x32(
     return btx0
 
 
-# ---------------------------------------------------------------------------
-# Hand-authored Deino follower sprite (SPECIES_DEINO, member 741)
-# ---------------------------------------------------------------------------
-# Deino has no HGSS donor and no overworld.png, so the icon fallback below
-# repeated one sideways battle-icon pose for north, south and west, mirrored
-# it for east, and lost the magenta ruff to the icon's muddy palette. This
-# replacement is original 32x32 pixel art drawn for this port at HGSS chibi
-# scale: 16-20 px wide, 20 px tall, feet on y=29 (401 of the 535 32x32 HGSS
-# follower sprites in the built archive end on that row), 1 px outline, and
-# flat cel shading with no downscaling.
-#
-# Each direction is (x0, head, body, walk legs A, walk legs B), top at y=10.
-# Frame A plants one pair of paws and lifts the other; frame B swaps them and
-# bobs the head down 1 px over a body and baseline that stay put. East is
-# _mirror_frame_x of west, so west faces left and east faces right.
-#
-# Characters are palette indices: . transparent (0), K outline, x/H hair
-# shadow and base, L/G hair light and sheen, b/B/S/C body shadow, base, light
-# and sky highlight, p/P/M ruff shadow, base and light, m/R mouth and tongue.
-# Index 14 is unused by the drawing and held as a tooth white for future edits.
-
-_DEINO_PALETTE_NORMAL = (
-    "#000000", "#101420", "#14161C", "#2A2D38", "#434857", "#244C8A", "#3A73C2", "#5A97E0",
-    "#8FBBEC", "#6E224F", "#A83B7A", "#D15BA0", "#4A1F1A", "#B04A42", "#F2EEDC", "#5A6172",
-)
-# Shiny swaps only the four body blues (indices 5-8) for emerald greens, which
-# is what shiny Deino does; the charcoal hair and magenta ruff are unchanged.
-_DEINO_PALETTE_SHINY = (
-    "#000000", "#101420", "#14161C", "#2A2D38", "#434857", "#236B2C", "#3FA84A", "#66CC6E",
-    "#9AE6A0", "#6E224F", "#A83B7A", "#D15BA0", "#4A1F1A", "#B04A42", "#F2EEDC", "#5A6172",
-)
-_DEINO_PIXELS = {char: index for index, char in enumerate(".KxHLbBSCpPMmRWG")}
-_DEINO_TOP = 10
-
-_DEINO_DIRECTIONS = (
-    # North (away): shaggy bowl-cut back and tuft, magenta ruff, round blue back, stubby tail
-    (7,
-     (  # head
-        ".........KK.......",
-        "........KHLK......",
-        "......KKKLHHK.....",
-        "....KKLLLHHHHHxK..",
-        "...KGLLHHHHHHHxxK.",
-        "..KLLHHHHHHHHHxxK.",
-        "..KLHHHHHHHHHHxxK.",
-        "..KHHHHxHHxHHxxxK.",
-        "..KxKxKxKxKxKxxK..",
-        "..KKpKKpKKpKKpKK..",
-     ),
-     (  # body
-        "..KMPPMPPPPMPPpK..",
-        ".KPPpPPpPPpPPpppK.",
-        "..KpKKpKKpKKpKpK..",
-        "....KSSSBBBBbK....",
-        "...KSCSSSBBBBbbK..",
-        "...KSSBBKbbKBBbK..",
-        "...KbBBBKBBKbbbK..",
-     ),
-     (  # legs A
-        "....KBBK.KK.KbbK..",
-        "....KBBK....KKKK..",
-        "...KBBbK..........",
-     ),
-     (  # legs B
-        "....KBBK.KK.KbbK..",
-        "....KKKK....KbbK..",
-        "............KbbbK.",
-     ),
-    ),
-    # South (toward the player): bangs over the eyes, blue snout and mouth, magenta collar, plump chest
-    (7,
-     (  # head
-        ".........KK.......",
-        "........KHLK......",
-        "......KKKLHHK.....",
-        "....KKLLLHHHHHxK..",
-        "...KGLLHHHHHHHxxK.",
-        "..KLLHHHHHHHHHxxK.",
-        "..KLHHHHxHHxHHxxK.",
-        "..KxKxKKKKKKKxKxK.",
-        "..KxKKSSKSSKBBKxK.",
-        "..KK.KSCSSSSBBK.K.",
-        "......KBBmRRbK....",
-     ),
-     (  # body
-        "...KpKKKKKKKKpK...",
-        "..KMPPMPPPPMPPpK..",
-        ".KPPpPPpPPpPPpppK.",
-        "..KpKKpKKpKKpKpK..",
-        "....KBBKSSSBKBbK..",
-     ),
-     (  # legs A
-        "....KBBKKBbKKBbK..",
-        "....KBBK....KbbK..",
-        "....KBBK....KKKK..",
-        "...KBBbK..........",
-     ),
-     (  # legs B
-        "....KBBKKBbKKBbK..",
-        "....KBBK....KbbK..",
-        "....KKKK....KbbK..",
-        "............KbbbK.",
-     ),
-    ),
-    # West (facing left): head and ruff at the left, quadrupedal body and stubby tail to the right
-    (6,
-     (  # head
-        ".......KK...........",
-        "......KHLK..........",
-        "..KKKKKLHHK.........",
-        ".KKLLLHHHHHK........",
-        "KGLLHHHHHHHHxK......",
-        "KLLHHHHHHHHHxxK.....",
-        "KLHHHxHHxHHHxxK.....",
-        "KxKxKKKKKKKxKxK.....",
-        "KKSSKSSBK.KxK.......",
-        "KSCSSSBBKKKpK.....KK",
-        ".KBmRRbKMPPMPK...KSK",
-     ),
-     (  # body
-        "..KKKKKPPpPPpKKKKBBK",
-        "......KpKKpPKSBBBBbK",
-        "........KKKBBBBKBBbK",
-        "........KBBBBBBKBBbK",
-        "........KBBBBBBKbbK.",
-        ".........KKKKKKKKK..",
-     ),
-     (  # legs A
-        ".......KBBKb.KKBbK..",
-        ".......KBBK..bKbbK..",
-        "......KBBbK...KbbbK.",
-     ),
-     (  # legs B
-        ".........KBBKKKBbK..",
-        ".........KBBKbKbbK..",
-        ".........KBBbKKbbbK.",
-     ),
-    ),
-)
-
-
-def _deino_frame(direction, step: int) -> list[list[int]]:
-    """Compose one Deino frame: legs first, then body, then the head on top."""
-    x0, head, body, legs_a, legs_b = direction
-    grid = [[0] * 32 for _ in range(32)]
-    body_y = _DEINO_TOP + len(head)
-    layers = (
-        (body_y + len(body), legs_b if step else legs_a),
-        (body_y, body),
-        (_DEINO_TOP + step, head),  # the walk frame bobs the head down 1 px
-    )
-    width = len(head[0])
-    for y0, rows in layers:
-        for dy, row in enumerate(rows):
-            assert len(row) == width and 0 <= x0 and x0 + width <= 32 and 0 <= y0 + dy < 32, row
-            for dx, char in enumerate(row):
-                if char != ".":
-                    grid[y0 + dy][x0 + dx] = _DEINO_PIXELS[char]
-    return grid
-
-
-def _deino_sprite() -> bytes:
-    """Build Deino's BTX0 in HGSS frame order: N, N, S, S, W, W, E, E, with
-    palette 0 normal and palette 1 shiny."""
-    frames = [_deino_frame(direction, step) for direction in _DEINO_DIRECTIONS for step in (0, 1)]
-    frames += [_mirror_frame_x(frames[4]), _mirror_frame_x(frames[5])]
-    palettes = [
-        [tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)) for c in palette]
-        for palette in (_DEINO_PALETTE_NORMAL, _DEINO_PALETTE_SHINY)
-    ]
-    return build_btx0_32x32(frames, palettes[0], palettes[1])
-
-
-def synthesize_gen5_sprite(species_dir: Path, species: str | None = None) -> bytes:
+def synthesize_gen5_sprite(species_dir: Path) -> bytes:
     """Build a 32x32 8-frame 2-palette BTX0 follower sprite.
     Prefers authentic 4-direction 256x32 overworld.png (8x 32x32 frames: N,N,S,S,W,W,E,E)
-    when present; falls back to icon.png + normal/shiny.pal. SPECIES_DEINO
-    is hand-authored above and takes precedence over both."""
-    if species == "SPECIES_DEINO" or (species is None and species_dir.name == "deino"):
-        return _deino_sprite()
+    when present; falls back to icon.png + normal/shiny.pal."""
     ow_path = species_dir / "overworld.png"
     if ow_path.is_file():
         w, h, plte, rows = read_indexed_png(ow_path)
@@ -1137,8 +961,8 @@ def build_archive(rom_path: Path, repo_root: Path) -> bytes:
     # Synthesize 43 Gen 5 32x32 follower sprites and extend TP_PARAM (4 bytes per sprite)
     gen5_sprites: list[bytes] = []
     gen5_tp_entries = bytearray()
-    for sym, sp_dir in gen5_species_dirs(repo_root):
-        gen5_sprites.append(synthesize_gen5_sprite(sp_dir, sym))
+    for _, sp_dir in gen5_species_dirs(repo_root):
+        gen5_sprites.append(synthesize_gen5_sprite(sp_dir))
         gen5_tp_entries.extend(b"\x00\x00\x00\x00")  # standard 32x32 grounded sprite
 
     tp_param = tp_param_hgss + bytes(gen5_tp_entries)
@@ -1177,8 +1001,8 @@ def build_archive_from_base_narc(base_narc_path: Path, repo_root: Path) -> bytes
 
     gen5_sprites: list[bytes] = []
     gen5_tp_entries = bytearray()
-    for sym, sp_dir in gen5_species_dirs(repo_root):
-        gen5_sprites.append(synthesize_gen5_sprite(sp_dir, sym))
+    for _, sp_dir in gen5_species_dirs(repo_root):
+        gen5_sprites.append(synthesize_gen5_sprite(sp_dir))
         gen5_tp_entries.extend(b"\x00\x00\x00\x00")
 
     tp_param = tp_param_hgss + bytes(gen5_tp_entries)
