@@ -18,6 +18,7 @@ static BOOL StringToBool(const char * str);
 static BOOL SIM_Config_prj_EnvIsSet(const char *name); // perf-game-cache hook
 
 static SIM_Config_prj_type s_SIM_config_prj;
+static BOOL s_remasteredGraphicsKeySeen = FALSE;
 
 static int IniHandler(void* user, const char* section, const char* name,
                    const char* value)
@@ -106,6 +107,16 @@ static int IniHandler(void* user, const char* section, const char* name,
     if(MATCH("General", "PhenomenaEnabled")) {
         config->phenomenaEnabled = StringToBool(value);
     }
+    // HD-2D remaster renderer. RemasteredGraphics is the current key; the
+    // legacy Hd2dRemaster key (feat/hd2d-remaster-visuals) is still read, but
+    // never overrides an explicit RemasteredGraphics line in the same file.
+    if(MATCH("General", "RemasteredGraphics")) {
+        config->remasteredGraphics = StringToBool(value);
+        s_remasteredGraphicsKeySeen = TRUE;
+    }
+    if(MATCH("General", "Hd2dRemaster") && !s_remasteredGraphicsKeySeen) {
+        config->remasteredGraphics = StringToBool(value);
+    }
     if(MATCH("General", "DebugWideCamera")) {
         config->debugWideCamera = StringToBool(value);
     }
@@ -171,6 +182,7 @@ void SIM_Config_prj_LoadDefaults(SIM_Config_prj_type * aConfig)
   aConfig->battleSpriteSizingHeight = TRUE;
   aConfig->followerEnabled = TRUE;
   aConfig->phenomenaEnabled = FALSE;
+  aConfig->remasteredGraphics = TRUE;
 
   // Cheats section
   aConfig->walkThroughWalls = FALSE;
@@ -179,6 +191,7 @@ void SIM_Config_prj_LoadDefaults(SIM_Config_prj_type * aConfig)
 // Loads the configuration file. If it does not exist, return false
 BOOL SIM_Config_prj_LoadConfigFile(SIM_Config_prj_type * aConfig)
 {
+    s_remasteredGraphicsKeySeen = FALSE;
     return (ini_parse(SIM_CONFIG_PRJ_FILE_PATH, IniHandler, aConfig) >= 0);
 }
 
@@ -214,6 +227,7 @@ void SIM_Config_prj_SaveConfigFile(SIM_Config_prj_type * aConfig)
     fprintf(configFile, "BattleSpriteSizing=%s\n", aConfig->battleSpriteSizingHeight ? "height" : "classic");
     fprintf(configFile, "FollowerEnabled=%s\n", BoolToString(aConfig->followerEnabled));
     fprintf(configFile, "PhenomenaEnabled=%s\n", BoolToString(aConfig->phenomenaEnabled));
+    fprintf(configFile, "RemasteredGraphics=%s\n", BoolToString(aConfig->remasteredGraphics));
     fprintf(configFile, "\n");
 
     fprintf(configFile, "[Cheats]\n");
@@ -345,4 +359,26 @@ BOOL SIM_Config_prj_PhenomenaEnabled(void)
     // Gen 5 route phenomena (rustling grass, rippling water, dust clouds, shadows)
     // retired in favor of the Route Dex and static rotating Alpha Pokemon.
     return FALSE;
+}
+
+// HD-2D remaster renderer (fx_remaster). SIM_FX_REMASTER=0|1 always wins;
+// otherwise headless runs keep it off (goldens stay identical) unless
+// SIM_HEADLESS_INTERACTIVE_FX is set, and the app uses the ini value.
+BOOL SIM_Config_prj_RemasteredGraphicsEnabled(void)
+{
+    const char *env = getenv("SIM_FX_REMASTER");
+    if (env != NULL && env[0] != '\0') {
+        if (env[0] == '0') {
+            return FALSE;
+        }
+        if (env[0] == '1') {
+            return TRUE;
+        }
+    }
+
+    if (SIM_Config_prj_EnvIsSet("SIM_HEADLESS") && !SIM_Config_prj_EnvIsSet("SIM_HEADLESS_INTERACTIVE_FX")) {
+        return FALSE;
+    }
+
+    return s_SIM_config_prj.remasteredGraphics;
 }

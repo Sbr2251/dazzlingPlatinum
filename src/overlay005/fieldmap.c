@@ -53,6 +53,7 @@
 #include "map_header.h"
 #include "player_avatar.h"
 #include <simulator/sim_lights.h>
+#include <simulator/sim_remaster.h>
 #endif
 #include "overlay009/ov9_02249960.h"
 
@@ -70,6 +71,7 @@
 #include "field_overworld_state.h"
 #include "field_system.h"
 #include "fx_arena.h"
+#include "fx_remaster.h" // fx_remaster hook
 #include "field_task.h"
 #include "game_overlay.h"
 #include "graphics.h"
@@ -88,6 +90,7 @@
 #include "pltt_transfer.h"
 #include "pokeradar.h"
 #include "render_oam.h"
+#include "rtc.h" // fx_remaster hook
 #include "savedata_misc.h"
 #include "screen_fade.h"
 #include "script_manager.h"
@@ -315,6 +318,11 @@ static BOOL FieldMap_Main(ApplicationManager *appMan, int *param1)
     }
 
     FieldPhenomena_Update(fieldSystem);
+    // fx_remaster: after FieldMap_ChangeZone above, so a zone crossing, a
+    // weather change and a time-of-day rollover all reach the renderer on the
+    // frame they happen (a no-op when nothing changed).
+    FxRemaster_Update(fieldSystem->location->mapHeaderID, GetTimeOfDay(),
+        FieldOverworldState_GetWeather(SaveData_GetFieldOverworldState(fieldSystem->saveData)));
     ov5_021D134C(fieldSystem, fieldSystem->unk_C0);
     FollowMon_Update(fieldSystem);
 
@@ -759,11 +767,64 @@ void ov5_021D15E8(void)
     PlttTransfer_Free();
 }
 
+#ifdef SDK_PORT
+static void FieldMap_Fx44ToFloat(const MtxFx44 *m, float *out)
+{
+    for (int i = 0; i < 16; i++) {
+        out[i] = (float)m->a[i] / 4096.0f;
+    }
+}
+
+// fx_remaster: hand the renderer this frame's field camera (NNS camera
+// matrix, map/prop projection, billboard projection with the same +4 z bias
+// ov5_021D15F4 applies below) and the player position, all in world units.
+static void FieldMap_PushRemasterCamera(FieldSystem *fieldSystem)
+{
+    const MtxFx43 *view = NNS_G3dGlbGetCameraMtx();
+    const MtxFx44 *proj = NNS_G3dGlbGetProjectionMtx();
+    MtxFx44 projBillboard;
+    float view43[12];
+    float proj44[16];
+    float projBillboard44[16];
+    float playerWorld[3] = { 0.0f, 0.0f, 0.0f };
+
+    if (view == NULL || proj == NULL) {
+        return;
+    }
+
+    for (int i = 0; i < 12; i++) {
+        view43[i] = (float)view->a[i] / 4096.0f;
+    }
+
+    projBillboard = *proj;
+    projBillboard._32 += FX_Mul(projBillboard._22, 4 * FX32_ONE);
+    FieldMap_Fx44ToFloat(proj, proj44);
+    FieldMap_Fx44ToFloat(&projBillboard, projBillboard44);
+
+    if (fieldSystem->playerAvatar != NULL) {
+        const VecFx32 *pos = PlayerAvatar_GetPos(fieldSystem->playerAvatar);
+        if (pos != NULL) {
+            playerWorld[0] = (float)pos->x / 4096.0f;
+            playerWorld[1] = (float)pos->y / 4096.0f;
+            playerWorld[2] = (float)pos->z / 4096.0f;
+        }
+    }
+
+    SIM_Remaster_SetCamera(view43, proj44, projBillboard44, playerWorld);
+}
+#endif
+
 static void ov5_021D15F4(FieldSystem *fieldSystem)
 {
     MtxFx44 v0, v1;
 
     G3_ResetG3X();
+#ifdef SDK_PORT
+    // fx_remaster: this G3 frame is a field frame. The renderer clears the
+    // flag (SIM_Remaster_EndFrame) once it has consumed the swapped frame.
+    SIM_Remaster_SetFieldFrame(1);
+    SIM_Remaster_SetDrawClass(SIM_REMASTER_DRAW_OTHER);
+#endif
     FieldCinematics_Update(fieldSystem);
     FieldCameraZones_Update(fieldSystem);
 
@@ -778,6 +839,8 @@ static void ov5_021D15F4(FieldSystem *fieldSystem)
     }
 
 #ifdef SDK_PORT
+    FieldMap_PushRemasterCamera(fieldSystem);
+
     // Option A: project player torso into GL NDC for Metal GPU foreground
     // occluder dither-cutout (active on outdoor maps so trees/roofs strictly
     // in front of the player never obscure the player or footpath).
@@ -827,7 +890,13 @@ static void ov5_021D15F4(FieldSystem *fieldSystem)
 #endif
 
     PokeRadar_ClearIfAllOutOfView(fieldSystem);
+#ifdef SDK_PORT
+    SIM_Remaster_SetDrawClass(SIM_REMASTER_DRAW_MAP);
+#endif
     LandDataManager_RenderLoadedMaps(fieldSystem->landDataMan, fieldSystem->areaModelAttrs);
+#ifdef SDK_PORT
+    SIM_Remaster_SetDrawClass(SIM_REMASTER_DRAW_PROP);
+#endif
     FieldHarborFx_Draw(fieldSystem);
 
     if (FieldMap_InDistortionWorld(fieldSystem) == TRUE) {
@@ -838,6 +907,7 @@ static void ov5_021D15F4(FieldSystem *fieldSystem)
 
 #ifdef SDK_PORT
     SIM_Lights_SetOcclMask(0);
+    SIM_Remaster_SetDrawClass(SIM_REMASTER_DRAW_OTHER);
 #endif
 
     {
@@ -852,8 +922,17 @@ static void ov5_021D15F4(FieldSystem *fieldSystem)
         NNS_G3dGlbFlush();
     }
 
+#ifdef SDK_PORT
+    SIM_Remaster_SetDrawClass(SIM_REMASTER_DRAW_EFFECT);
+#endif
     FieldEffectManager_Render(fieldSystem->fieldEffMan);
+#ifdef SDK_PORT
+    SIM_Remaster_SetDrawClass(SIM_REMASTER_DRAW_ACTOR);
+#endif
     BillboardLists_Draw();
+#ifdef SDK_PORT
+    SIM_Remaster_SetDrawClass(SIM_REMASTER_DRAW_OTHER);
+#endif
 
     if (FieldMap_InDistortionWorld(fieldSystem) == TRUE) {
         DistWorld_ApplyGiratinaSpritePalette(fieldSystem);
@@ -864,8 +943,17 @@ static void ov5_021D15F4(FieldSystem *fieldSystem)
         NNS_G3dGlbFlush();
     }
 
+#ifdef SDK_PORT
+    SIM_Remaster_SetDrawClass(SIM_REMASTER_DRAW_EFFECT);
+#endif
     FieldPhenomena_Draw(fieldSystem);
+#ifdef SDK_PORT
+    SIM_Remaster_SetDrawClass(SIM_REMASTER_DRAW_SKY);
+#endif
     FieldSkybox_Draw(fieldSystem);
+#ifdef SDK_PORT
+    SIM_Remaster_SetDrawClass(SIM_REMASTER_DRAW_OTHER);
+#endif
     ov5_021D1B18(fieldSystem->unk_04->unk_04);
     G3_RequestSwapBuffers(GX_SORTMODE_AUTO, gBufferMode);
 }

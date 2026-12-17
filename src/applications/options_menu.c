@@ -129,6 +129,7 @@ enum OptionsWideRowID {
     WIDE_ROW_PARTICLES,
     WIDE_ROW_WATER_REFL,
     WIDE_ROW_CINEMATICS,
+    WIDE_ROW_REMASTER,
 
     WIDE_ROW_CLOSE,
 };
@@ -152,6 +153,7 @@ enum OptionsWideOptIdx {
     WIDE_OPT_PARTICLES,
     WIDE_OPT_WATER_REFL,
     WIDE_OPT_CINEMATICS,
+    WIDE_OPT_REMASTER,
     WIDE_OPT_COUNT,
 };
 #endif
@@ -1346,6 +1348,9 @@ static const u8 sWideTab1Rows[] = {
     WIDE_ROW_MEGA_CUTSCENE,
     WIDE_ROW_BATTLE_HUD,
     WIDE_ROW_FOLLOWER,
+    // Moved here from the FX tab (which holds WIDE_MAX_TAB_ROWS rows) to make
+    // room for REMASTERED; scripted overworld camera moves are a play setting.
+    WIDE_ROW_CINEMATICS,
     WIDE_ROW_CLOSE,
 };
 
@@ -1368,12 +1373,12 @@ static const u8 sWideTab2RowsIOS[] = {
 };
 
 static const u8 sWideTab3Rows[] = {
+    WIDE_ROW_REMASTER,
     WIDE_ROW_WEATHER_FX,
     WIDE_ROW_LIGHTING,
     WIDE_ROW_ARENA_TINT,
     WIDE_ROW_PARTICLES,
     WIDE_ROW_WATER_REFL,
-    WIDE_ROW_CINEMATICS,
     WIDE_ROW_CLOSE,
 };
 
@@ -1492,6 +1497,12 @@ static const WideOptMeta sWideOptMeta[WIDE_OPT_COUNT] = {
     [WIDE_OPT_CINEMATICS] = {
         "CINEMATICS",
         "Enable or disable scripted camera\nmoves during overworld events.",
+        2,
+        { "ON", "OFF", NULL, NULL, NULL },
+    },
+    [WIDE_OPT_REMASTER] = {
+        "REMASTERED",
+        "Remastered Graphics: HD-2D sun shadows,\nbloom, depth of field and night glow.",
         2,
         { "ON", "OFF", NULL, NULL, NULL },
     },
@@ -1695,6 +1706,7 @@ static void WideSnapshotConfig(OptionsMenuData *menuData)
     menuData->wideInitial[WIDE_OPT_FOLLOWER] = prj->followerEnabled ? 0 : 1;
     menuData->wideInitial[WIDE_OPT_PHENOMENA] = prj->phenomenaEnabled ? 0 : 1;
     menuData->wideInitial[WIDE_OPT_CINEMATICS] = prj->overworldCinematics ? 0 : 1;
+    menuData->wideInitial[WIDE_OPT_REMASTER] = prj->remasteredGraphics ? 0 : 1;
 
     menuData->wideInitial[WIDE_OPT_VOLUME] = WideVolumeToChoice(simCfg->masterVolume);
 
@@ -1845,6 +1857,10 @@ static void WideApplyAndSaveOrRevert(OptionsMenuData *menuData, BOOL *outLayoutC
         }
         if (menuData->wideSelected[WIDE_OPT_CINEMATICS] != menuData->wideInitial[WIDE_OPT_CINEMATICS]) {
             prj->overworldCinematics = (menuData->wideSelected[WIDE_OPT_CINEMATICS] == 0) ? TRUE : FALSE;
+            prjDirty = TRUE;
+        }
+        if (menuData->wideSelected[WIDE_OPT_REMASTER] != menuData->wideInitial[WIDE_OPT_REMASTER]) {
+            prj->remasteredGraphics = (menuData->wideSelected[WIDE_OPT_REMASTER] == 0) ? TRUE : FALSE;
             prjDirty = TRUE;
         }
         if (menuData->wideSelected[WIDE_OPT_WEATHER_FX] != menuData->wideInitial[WIDE_OPT_WEATHER_FX]) {

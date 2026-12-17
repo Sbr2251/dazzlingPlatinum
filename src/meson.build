@@ -71,6 +71,7 @@ pokeplatinum_c = files(
     'fx_util.c',
     'fx_arena.c',
     'fx_weather.c',
+    'fx_remaster.c',
     'fx_lighting.c',
     'fx_particles.c',
     'int_distance.c',

@@ -19,7 +19,10 @@
 Route218_OnTransition:
     // The sanctuary Alpha is back on every visit, and which species holds the spot rotates.
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_1
-    RollAlphaSlot ALPHA_SLOT_ROUTE_218, VAR_0x8000
+    // Map-local save var, not VAR_0x8000: init scripts run without a script
+    // manager, so the 0x8000 scratch vars do not exist here (headless asserts;
+    // the app would write into the map-change task's memory).
+    RollAlphaSlot ALPHA_SLOT_ROUTE_218, VAR_MAP_LOCAL_0x07
     GoToIfGe VAR_EVERSPRING_RIVAL_SCENE_STATE, 1, Route218_HideRival
     GoToIfLt VAR_ARC2_PROGRESS, 50, Route218_HideRival
     ClearFlag FLAG_HIDE_EVERSPRING_RIVAL
@@ -236,7 +239,7 @@ Route218_GardevoirFountain:
     End
 
 // The rotating Alpha on the East Overlook Terrace (112, 747). No PlayCry here: RollAlphaSlot
-// leaves the species in the VAR_0x8000 scratch var at transition time, and nothing guarantees
+// leaves the species in VAR_MAP_LOCAL_0x07 at transition time, and nothing guarantees
 // a later script hasn't reused it, so the cry could name the wrong Pokemon.
 Route218_AlphaEncounter:
     PlaySE SE_CONFIRM_sseq_3
