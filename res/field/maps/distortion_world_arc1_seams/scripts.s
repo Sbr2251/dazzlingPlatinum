@@ -485,7 +485,7 @@ DistortionWorldArc1Seams_Movement_MawileChargeApproach:
 
     .balign 4, 0
 DistortionWorldArc1Seams_Movement_MawileChargeVault:
-    JumpFarWest
+    JumpOnSpotFastWest
     FaceWest
     EndMovement
 
