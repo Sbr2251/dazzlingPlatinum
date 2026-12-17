@@ -79,8 +79,11 @@ world. He's the only person here who remembers the other Sinnoh, apart from the 
   Distortion World portal is. The third ancient palace: Verity (Palkia), Valor (Dialga), Umbral (Giratina).
 - **Shards** (also called crystals; same thing). Eclipse tortures Pokemon at hidden sites all over Sinnoh.
   Holding a Pokemon near the brink of death for a long time tears a portal into the Distortion World, and
-  shards form on the other side. Shards let Eclipse control Dialga and Palkia. Late in Arc 3, Indra uses them to force a path to Giratina's
-  palace while racing to stop the player.
+  shards form on the other side. Late in Arc 3, Indra uses them to force a path to Giratina's palace while
+  racing to stop the player.
+- **The Red Chain.** In this Sinnoh, Team Eclipse forms the Red Chain from Eclipse Shards, not from the
+  Lake Guardians. The shards give the chain its power to bind Dialga and Palkia. The Lustrous Orb calls
+  Palkia; it does not control it.
 - **The first Distortion World shard deposit:** late in Arc 2, Darren finds one while searching for Cyrus. It
   reaches Eclipse through Garius, and Eclipse starts harvesting the Distortion World, which powers the Arc 3
   captures. The player's own discovery fuels the villains' endgame.
@@ -144,7 +147,7 @@ screenplay name. No in-game line should assume the player's gender.
 - Thrown out of the Distortion World by Giratina. Lands on the castle at Lake Verity.
 - Guides the kids through the Distortion World puzzles and helps them fight the totems.
 - Sees Lucas in Darren and Garius ("You remind me of somebody I knew before").
-- In Platinum he tortured the lake trio with the Red Chain. Eclipse's shard method mirrors exactly what he did.
+- In Platinum he used the lake trio to make the Red Chain. Eclipse uses different victims to the same end.
 - He is living proof that someone can come back out of Giratina's world. Eclipse doesn't know this at first.
 - Recognizes himself in Garius: someone so sure a loss can be fixed by force that he'll do anything. **He's the
   one who reaches Garius at the end.**
@@ -291,7 +294,11 @@ Gym order (changed from stock): 1 Oreburgh, 2 Eterna, 3 Veilstone, 4 Pastoria, 5
      The stockpile is destroyed, but Kahn already left with enough for Palkia. Looker recovers the registry
      ledger, and the International Police seize the Sanctuary.
    - **Gym 6** (Canalave), then the chase across the new fairy route (Route 218) to Lake Verity: **Palkia
-     falls** at the castle.
+     falls** in the secret chamber beneath the castle (scene 3.6). This ancient shrine to Palkia resembles
+     Spear Pillar. Eclipse has made no alterations to it. Kahn summons Palkia with the Lustrous Orb.
+     Palkia powers up before the shards form the Red Chain. It nearly brings the chamber down trying to
+     break free. The chain holds. Its eyes and shoulder pearls glow crimson, red light runs through its
+     markings, and it bows its head. The cinematic ends there, with the chain still visible.
    - **It looks too late:** Eclipse holds Dialga and Palkia and has everything it needs. Cyrus tells the player
      there's one option left, from his own experience: Giratina, the one thing that ever stopped him. Instead
      of Eclipse hunting Giratina, the player goes after it to stop them.
