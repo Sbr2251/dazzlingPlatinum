@@ -103,6 +103,9 @@ void Billboard_Reset(Billboard *billboard);
 void BillboardLists_Create(int count, enum HeapID heapID);
 void BillboardLists_Delete(void);
 void BillboardLists_Draw(void);
+// As above, but fxList draws with the remaster FX tag and the rest as
+// characters. Pass NULL for plain character tagging.
+void BillboardLists_DrawTagged(const BillboardList *fxList);
 // dbg-inspect hook: borrowed read-only registry; valid until lists are deleted.
 const BillboardList *BillboardLists_Inspect(int *count);
 BillboardList *BillboardList_New(const BillboardListParams *params);

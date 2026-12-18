@@ -7,6 +7,7 @@
 
 #ifdef SDK_PORT
 #include "port/sim_config_prj.h"
+#include <simulator/sim_remaster.h>
 #endif
 
 enum BillboardAnimStatus {
@@ -140,7 +141,23 @@ const BillboardList *BillboardLists_Inspect(int *count)
 
 void BillboardLists_Draw(void)
 {
+    BillboardLists_DrawTagged(NULL);
+}
+
+void BillboardLists_DrawTagged(const BillboardList *fxList)
+{
     for (int i = 0; i < sBillboardListCount; i++) {
+#ifdef SDK_PORT
+        // The lists don't all hold characters: the field-effect manager
+        // keeps berry sparkles and its other effects in one of them, and
+        // tagging that list CHARACTER let translucent effects own the
+        // G-buffer and opaque ones cast. Draw order stays exactly as it
+        // was; only the tag changes, and SetDrawTag is a no-op whenever
+        // capture isn't armed.
+        SIM_Remaster_SetDrawTag(&sBillboardLists[i] == fxList
+                ? SIM_REMASTER_TAG_FX
+                : SIM_REMASTER_TAG_CHARACTER);
+#endif
         if (sBillboardLists[i].draw == TRUE) {
             BillboardList_Draw(&sBillboardLists[i]);
         }

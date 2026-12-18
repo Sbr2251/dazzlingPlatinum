@@ -402,6 +402,11 @@ static void ov5_021DF7C4(FieldEffectManager *fieldEffMan)
     }
 }
 
+BillboardList *FieldEffectManager_BillboardList(FieldEffectManager *fieldEffMan)
+{
+    return fieldEffMan != NULL && fieldEffMan->unk_20 != NULL ? fieldEffMan->unk_20->unk_0C : NULL;
+}
+
 Billboard *ov5_021DF7F8(FieldEffectManager *param0, const BillboardResources *param1, const VecFx32 *param2)
 {
     BillboardTemplate v0;

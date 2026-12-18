@@ -46,6 +46,12 @@ LandDataManager *LandDataManager_New(MapMatrix *mapMatrix, AreaDataManager *area
 void LandDataManager_InitialLoad(LandDataManager *landDataMan, const int playerTileX, const int playerTileZ);
 void LandDataManager_CheckLazyLoadNextMapPair(const u8 trackedTargetDirection, LandDataManager *landDataMan);
 void LandDataManager_RenderLoadedMaps(const LandDataManager *landDataMan, ModelAttributes *const modelAttrs);
+// Visits every visible chunk prop the renderer is about to draw, core
+// quadrants and the extra load-radius ring alike, with the world position
+// it draws at. LoadedMap stays private; this is the remaster's way to find
+// Pokemon Center and Mart entrances without reaching into it.
+typedef void (*LandDataLoadedPropCallback)(void *userData, int modelID, const VecFx32 *worldPosition);
+void LandDataManager_ForEachLoadedProp(const LandDataManager *landDataMan, LandDataLoadedPropCallback callback, void *userData);
 void LandData_ObjectPosToTilePos(fx32 objectPositionX, fx32 objectPositionZ, int *tileX, int *tileZ);
 void LandDataManager_End(LandDataManager *landDataMan);
 void LandDataManager_FreeNARCAndLoadedMapBuffers(LandDataManager *landDataMan);

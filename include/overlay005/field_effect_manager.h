@@ -38,6 +38,9 @@ void FieldEffectManager_InitRenderer(FieldEffectManager *fieldEffMan, u32 id);
 void FieldEffectManager_InitRenderers(FieldEffectManager *fieldEffMan, const u32 *idIter);
 int FieldEffectManager_HasRenderer(FieldEffectManager *fieldEffMan, u32 id);
 void FieldEffectManager_Render(FieldEffectManager *fieldEffMan);
+// The manager's own billboard list (sparkles and friends), or NULL
+// before it exists. The field draw tags it as effects, not characters.
+BillboardList *FieldEffectManager_BillboardList(FieldEffectManager *fieldEffMan);
 void FieldEffectManager_Free(FieldEffectManager *fieldEffMan);
 void *FieldEffectManager_HeapAlloc(const FieldEffectManager *fieldEffMan, u32 size, BOOL allocAtEnd);
 void *FieldEffectManager_HeapAllocInit(const FieldEffectManager *fieldEffMan, u32 size, BOOL allocAtEnd, u32 initValue);

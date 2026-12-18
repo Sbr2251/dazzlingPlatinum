@@ -35,6 +35,7 @@ typedef struct {
     BOOL battleHud; // battlehud: battle menus mirrored on the top screen; app default on, headless off unless SIM_FX_BATTLEHUD=1
     BOOL battleHudStyleHd; // bdsp-parity: BattleHudStyle=hd|pixel (TRUE = hd, FALSE = pixel); default hd when supported, headless pixel unless SIM_FX_HUDHD=1
     BOOL weatherFx; // Lane weather: fog/shafts/heat/rain/lightning post effects (GPU only)
+    BOOL remasteredGraphics; // HD-2D remaster: field sun shadows, material water, night lights, tilt-shift; app default TRUE, headless FALSE unless SIM_FX_REMASTER=1
     BOOL waterReflections; // Lane weather: pixelated water reflections + shoreline foam (GPU only)
     BOOL battleSpriteSizingHeight; // BDSP per-species sprite height sizing; app default TRUE (height), headless FALSE unless SIM_FX_BDSP_SIZING=1
     BOOL followerEnabled; // Following Pokemon (HGSS): lead party Pokemon walks behind the player; app default TRUE, headless FALSE unless SIM_FX_FOLLOWER=1
@@ -56,6 +57,13 @@ BOOL SIM_Config_prj_DebugWideCamera(void);
 BOOL SIM_Config_prj_Gen5FieldCamera(void);
 BOOL SIM_Config_prj_FollowerEnabled(void);
 BOOL SIM_Config_prj_PhenomenaEnabled(void);
+// HD-2D remaster gate, cheap enough to ask every field frame: the
+// environment is parsed once, while the config field itself stays live so
+// the Options toggle lands on the first frame back in the field.
+// SIM_FX_REMASTER=0 or =1 wins outright over the file and over headless.
+// Headless without that exact =1 is always off, SIM_HEADLESS_INTERACTIVE_FX
+// included, because the golden screenshots have to stay byte-identical.
+BOOL SIM_Config_prj_RemasteredGraphics(void);
 void SIM_Config_prj_LoadDefaults(SIM_Config_prj_type * aConfig);
 BOOL SIM_Config_prj_LoadConfigFile(SIM_Config_prj_type * aConfig);
 void SIM_Config_prj_SaveConfigFile(SIM_Config_prj_type * aConfig);

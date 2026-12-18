@@ -54,6 +54,9 @@ static int IniHandler(void* user, const char* section, const char* name,
     if(MATCH("General", "WaterReflections")) {
         config->waterReflections = StringToBool(value);
     }
+    if(MATCH("General", "RemasteredGraphics")) {
+        config->remasteredGraphics = StringToBool(value);
+    }
     if(MATCH("General", "SceneLights")) {
         config->sceneLights = StringToBool(value);
     }
@@ -133,7 +136,7 @@ static BOOL StringToBool(const char * str)
 
     if(strcmp(str, "false") == 0) {
         ret = FALSE;
-    } else if(strcmp(str, "true") == 0) {
+    } else if(strcmp(str, "true") == 0 || strcmp(str, "1") == 0) {
         ret = TRUE;
     }
     return ret;
@@ -161,6 +164,9 @@ void SIM_Config_prj_LoadDefaults(SIM_Config_prj_type * aConfig)
   // player/NPC blue outfits, and night-tinted fences; keep off by default until
   // replaced with a true terrain/material water mask (still opt-in via INI / SIM_FX_WATER=1).
   aConfig->waterReflections = FALSE;
+  // The material-masked replacement for that blue mask, on in the app.
+  // SIM_Config_prj_RemasteredGraphics keeps headless off unless asked.
+  aConfig->remasteredGraphics = TRUE;
   aConfig->particleBoost = TRUE;
   aConfig->particleBoostDensity = 3;
   aConfig->fieldLoadRadius = 5;
@@ -204,6 +210,7 @@ void SIM_Config_prj_SaveConfigFile(SIM_Config_prj_type * aConfig)
     fprintf(configFile, "OverworldCinematics=%s\n", BoolToString(aConfig->overworldCinematics));
     fprintf(configFile, "WeatherFx=%s\n", BoolToString(aConfig->weatherFx));
     fprintf(configFile, "WaterReflections=%s\n", BoolToString(aConfig->waterReflections));
+    fprintf(configFile, "RemasteredGraphics=%s\n", BoolToString(aConfig->remasteredGraphics));
     fprintf(configFile, "ParticleBoost=%s\n", BoolToString(aConfig->particleBoost));
     fprintf(configFile, "ParticleBoostDensity=%d\n", aConfig->particleBoostDensity);
     fprintf(configFile, "FieldLoadRadius=%d\n", aConfig->fieldLoadRadius);
@@ -345,4 +352,39 @@ BOOL SIM_Config_prj_PhenomenaEnabled(void)
     // Gen 5 route phenomena (rustling grass, rippling water, dust clouds, shadows)
     // retired in favor of the Route Dex and static rotating Alpha Pokemon.
     return FALSE;
+}
+
+BOOL SIM_Config_prj_RemasteredGraphics(void)
+{
+    // -2 = environment not parsed yet, -1 = it said nothing usable.
+    static int sEnvOverride = -2;
+    static BOOL sHeadless = FALSE;
+
+    if (sEnvOverride == -2) {
+        const char *env = getenv("SIM_FX_REMASTER");
+        const char *headless = getenv("SIM_HEADLESS");
+        const char *control = getenv("SIM_CONTROL");
+
+        sEnvOverride = -1;
+        if (env != NULL && strcmp(env, "1") == 0) {
+            sEnvOverride = 1;
+        } else if (env != NULL && strcmp(env, "0") == 0) {
+            sEnvOverride = 0;
+        }
+        // SIM_CONTROL=stdio implies headless in the engine
+        // (sim_headless.cpp), so a lockstep run that never set
+        // SIM_HEADLESS must not get the app default either.
+        sHeadless = ((headless != NULL && headless[0] != 0 && headless[0] != '0')
+                || (control != NULL && strcmp(control, "stdio") == 0))
+            ? TRUE
+            : FALSE;
+    }
+
+    if (sEnvOverride >= 0) {
+        return sEnvOverride ? TRUE : FALSE;
+    }
+    if (sHeadless) {
+        return FALSE;
+    }
+    return s_SIM_config_prj.remasteredGraphics;
 }

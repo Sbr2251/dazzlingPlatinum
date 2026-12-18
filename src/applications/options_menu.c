@@ -127,7 +127,7 @@ enum OptionsWideRowID {
     WIDE_ROW_LIGHTING,
     WIDE_ROW_ARENA_TINT,
     WIDE_ROW_PARTICLES,
-    WIDE_ROW_WATER_REFL,
+    WIDE_ROW_REMASTERED,
     WIDE_ROW_CINEMATICS,
 
     WIDE_ROW_CLOSE,
@@ -150,7 +150,7 @@ enum OptionsWideOptIdx {
     WIDE_OPT_LIGHTING,
     WIDE_OPT_ARENA_TINT,
     WIDE_OPT_PARTICLES,
-    WIDE_OPT_WATER_REFL,
+    WIDE_OPT_REMASTERED,
     WIDE_OPT_CINEMATICS,
     WIDE_OPT_COUNT,
 };
@@ -1367,12 +1367,20 @@ static const u8 sWideTab2RowsIOS[] = {
     WIDE_ROW_CLOSE,
 };
 
+// Six toggles and Close fill this tab, and scrolling one tab of four would
+// cost more than the row is worth. Remastered graphics took the water
+// reflections row because they supersede it: material-masked water replaces
+// the blue-colour mask, which was off by default for rippling blue roofs
+// and night streets. WaterReflections still works from the ini file and
+// SIM_FX_WATER for anyone comparing the two, as long as the remaster is off.
+// The row and option enums stay parallel, since the menu indexes options by
+// rowId - WIDE_ROW_60FPS.
 static const u8 sWideTab3Rows[] = {
+    WIDE_ROW_REMASTERED,
     WIDE_ROW_WEATHER_FX,
     WIDE_ROW_LIGHTING,
     WIDE_ROW_ARENA_TINT,
     WIDE_ROW_PARTICLES,
-    WIDE_ROW_WATER_REFL,
     WIDE_ROW_CINEMATICS,
     WIDE_ROW_CLOSE,
 };
@@ -1483,9 +1491,9 @@ static const WideOptMeta sWideOptMeta[WIDE_OPT_COUNT] = {
         2,
         { "ON", "OFF", NULL, NULL, NULL },
     },
-    [WIDE_OPT_WATER_REFL] = {
-        "WATER REFL",
-        "Enable pixelated water reflections\nand shoreline foam effects.",
+    [WIDE_OPT_REMASTERED] = {
+        "REMASTERED",
+        "Sun shadows, real water, night lights,\nand a soft diorama edge in the field.",
         2,
         { "ON", "OFF", NULL, NULL, NULL },
     },
@@ -1715,7 +1723,7 @@ static void WideSnapshotConfig(OptionsMenuData *menuData)
     menuData->wideInitial[WIDE_OPT_LIGHTING] = (prj->sceneLights || prj->spriteRimLight) ? 0 : 1;
     menuData->wideInitial[WIDE_OPT_ARENA_TINT] = prj->arenaContext ? 0 : 1;
     menuData->wideInitial[WIDE_OPT_PARTICLES] = prj->particleBoost ? 0 : 1;
-    menuData->wideInitial[WIDE_OPT_WATER_REFL] = prj->waterReflections ? 0 : 1;
+    menuData->wideInitial[WIDE_OPT_REMASTERED] = prj->remasteredGraphics ? 0 : 1;
 
     memcpy(menuData->wideSelected, menuData->wideInitial, sizeof(menuData->wideSelected));
 }
@@ -1865,8 +1873,11 @@ static void WideApplyAndSaveOrRevert(OptionsMenuData *menuData, BOOL *outLayoutC
             prj->particleBoost = (menuData->wideSelected[WIDE_OPT_PARTICLES] == 0) ? TRUE : FALSE;
             prjDirty = TRUE;
         }
-        if (menuData->wideSelected[WIDE_OPT_WATER_REFL] != menuData->wideInitial[WIDE_OPT_WATER_REFL]) {
-            prj->waterReflections = (menuData->wideSelected[WIDE_OPT_WATER_REFL] == 0) ? TRUE : FALSE;
+        if (menuData->wideSelected[WIDE_OPT_REMASTERED] != menuData->wideInitial[WIDE_OPT_REMASTERED]) {
+            // Nothing else to poke: the field reads this field every frame
+            // and reconciles the weather and water passes with it, so the
+            // change lands on the first frame back outside.
+            prj->remasteredGraphics = (menuData->wideSelected[WIDE_OPT_REMASTERED] == 0) ? TRUE : FALSE;
             prjDirty = TRUE;
         }
 

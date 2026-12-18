@@ -1,6 +1,7 @@
 #include "overlay005/map_prop.h"
 
 #include <nitro.h>
+#include <simulator/sim_remaster.h>
 #include <string.h>
 
 #include "constants/heap.h"
@@ -160,7 +161,16 @@ void MapPropManager_Render(const VecFx32 *positionOffset, const AreaDataManager 
             position.x += positionOffset->x;
             position.z += positionOffset->z;
 
-            if (GFXBoxTest_IsModelInView(loadedProp->model, &position, &rotationMatrix, &loadedProp->scale)) {
+            // Terrain chunks and dynamic props draw unculled, but this box
+            // test is why an offscreen building couldn't cast a shadow onto
+            // the street. Widening the camera frustum would admit most of
+            // the loaded ring at this field of view, so the remaster answers
+            // the narrower question instead: is this prop inside the shadow
+            // box? The position here is already world fx32, chunk offset
+            // included, and the renderer wants world units.
+            if ((SIM_Remaster_Active()
+                    && SIM_Remaster_PropInShadowRange((float)position.x / 4096.0f, (float)position.z / 4096.0f))
+                || GFXBoxTest_IsModelInView(loadedProp->model, &position, &rotationMatrix, &loadedProp->scale)) {
                 const MapPropMaterialShape *propMatShp = AreaDataManager_GetMapPropMaterialShape(areaDataManager);
                 u16 propMatShpIDsCount;
 

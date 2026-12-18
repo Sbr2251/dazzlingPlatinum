@@ -10,7 +10,10 @@
 #include "gx_layers.h"
 #include "system.h"
 #ifdef SDK_PORT
+#include <simulator/sim_remaster.h>
 #include <simulator/sim_texpack.h>
+
+#include "fx_remaster.h"
 #endif
 
 static void Easy3D_SetupEngine(void);
@@ -237,6 +240,10 @@ void Easy3D_RegisterTexPackNames(const NNSG3dResTex *texture)
         memcpy(nameBuf, resName->name, 16);
         nameBuf[16] = '\0';
         SIM_TexPack_RegisterVramName(vramAddr, nameBuf);
+        // Every texture, class 0 included: VRAM gets reused across areas,
+        // and a stale water class left at an address would ripple whatever
+        // roof moved in after it.
+        SIM_Remaster_RegisterTextureClass(vramAddr, FxRemaster_TextureClass(nameBuf));
     }
 #else
     (void)texture;

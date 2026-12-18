@@ -54,6 +54,7 @@
 #include "player_avatar.h"
 #include <simulator/sim_lights.h>
 #endif
+#include <simulator/sim_remaster.h>
 #include "overlay009/ov9_02249960.h"
 
 #include "berry_patch_manager.h"
@@ -70,6 +71,7 @@
 #include "field_overworld_state.h"
 #include "field_system.h"
 #include "fx_arena.h"
+#include "fx_remaster.h"
 #include "field_task.h"
 #include "game_overlay.h"
 #include "graphics.h"
@@ -338,6 +340,7 @@ static BOOL FieldMap_Exit(ApplicationManager *appMan, int *param1)
     int prevState = *param1;
     switch (*param1) {
     case 0:
+        FxRemaster_OnFieldExit();
         FieldPhenomena_OnFieldExit(fieldSystem);
         DynamicMapFeatures_Free(fieldSystem);
         LandDataManager_ForgetTrackedTarget(fieldSystem->landDataMan);
@@ -762,6 +765,7 @@ void ov5_021D15E8(void)
 static void ov5_021D15F4(FieldSystem *fieldSystem)
 {
     MtxFx44 v0, v1;
+    BOOL remaster = FALSE;
 
     G3_ResetG3X();
     FieldCinematics_Update(fieldSystem);
@@ -776,6 +780,14 @@ static void ov5_021D15F4(FieldSystem *fieldSystem)
     } else {
         Camera_ComputeViewMatrix();
     }
+
+#ifdef SDK_PORT
+    // The remaster reads the camera the field just computed, so it has to
+    // arm capture here rather than on a map change. When it answers FALSE
+    // -- the setting is off, or this is the Distortion World -- nothing
+    // below tags a draw and the backend takes the exact stock path.
+    remaster = FxRemaster_BeginFieldFrame(fieldSystem, FieldMap_InDistortionWorld(fieldSystem));
+#endif
 
 #ifdef SDK_PORT
     // Option A: project player torso into GL NDC for Metal GPU foreground
@@ -827,13 +839,27 @@ static void ov5_021D15F4(FieldSystem *fieldSystem)
 #endif
 
     PokeRadar_ClearIfAllOutOfView(fieldSystem);
+    // Draw tags are latched into each draw call at flush time, and setting
+    // one flushes whatever batch is pending. Without that, the last terrain
+    // batch would flush inside billboard code and inherit its tag.
+    if (remaster) {
+        SIM_Remaster_SetDrawTag(SIM_REMASTER_TAG_WORLD);
+    }
     LandDataManager_RenderLoadedMaps(fieldSystem->landDataMan, fieldSystem->areaModelAttrs);
+    if (remaster) {
+        // Harbor glows sit at real world positions, but they're translucent
+        // quads: they shouldn't own the ground's shadow or material mask.
+        SIM_Remaster_SetDrawTag(SIM_REMASTER_TAG_FX);
+    }
     FieldHarborFx_Draw(fieldSystem);
 
     if (FieldMap_InDistortionWorld(fieldSystem) == TRUE) {
         DistWorld_RenderInactiveFloor(fieldSystem);
     }
 
+    if (remaster) {
+        SIM_Remaster_SetDrawTag(SIM_REMASTER_TAG_WORLD);
+    }
     MapPropManager_Render2(fieldSystem->mapPropManager, fieldSystem->areaDataManager);
 
 #ifdef SDK_PORT
@@ -852,8 +878,17 @@ static void ov5_021D15F4(FieldSystem *fieldSystem)
         NNS_G3dGlbFlush();
     }
 
+    // Field effects and billboards share the depth-biased projection above,
+    // but they aren't the same kind of draw. The bias moves clip Z only, so
+    // captured positions stay true either way; the tag is what tells the
+    // renderer a character casts and an effect doesn't.
+    if (remaster) {
+        SIM_Remaster_SetDrawTag(SIM_REMASTER_TAG_FX);
+    }
     FieldEffectManager_Render(fieldSystem->fieldEffMan);
-    BillboardLists_Draw();
+    // The billboard lists include the effect manager's sparkles, so the
+    // draw tags each list rather than calling them all characters.
+    BillboardLists_DrawTagged(remaster ? FieldEffectManager_BillboardList(fieldSystem->fieldEffMan) : NULL);
 
     if (FieldMap_InDistortionWorld(fieldSystem) == TRUE) {
         DistWorld_ApplyGiratinaSpritePalette(fieldSystem);
@@ -864,9 +899,26 @@ static void ov5_021D15F4(FieldSystem *fieldSystem)
         NNS_G3dGlbFlush();
     }
 
+    if (remaster) {
+        SIM_Remaster_SetDrawTag(SIM_REMASTER_TAG_FX);
+    }
     FieldPhenomena_Draw(fieldSystem);
+    if (remaster) {
+        // The skybox zeroes its view translation, so its captured position
+        // is a rotation-only shell a thousand units out. It never casts,
+        // never receives, and never reaches the shadow frustum.
+        SIM_Remaster_SetDrawTag(SIM_REMASTER_TAG_SKY);
+    }
     FieldSkybox_Draw(fieldSystem);
+    if (remaster) {
+        // Tasks can draw with a camera of their own, so nothing they emit
+        // gets to claim it's field geometry.
+        SIM_Remaster_SetDrawTag(SIM_REMASTER_TAG_NONE);
+    }
     ov5_021D1B18(fieldSystem->unk_04->unk_04);
+    if (remaster) {
+        FxRemaster_EndFieldDraws();
+    }
     G3_RequestSwapBuffers(GX_SORTMODE_AUTO, gBufferMode);
 }
 

@@ -1337,9 +1337,13 @@ static void LandDataManager_QueueLazyLoadNextMapPair(const int trackedTargetMapM
     }
 }
 
-static void LandDataManager_RenderLoadedMapPtr(const LoadedMap *loadedMap, const LandDataManager *landDataMan, ModelAttributes *const modelAttrs)
+// Fills the position a loaded chunk draws at, or answers FALSE when the
+// chunk doesn't draw this frame. The remaster's prop scan shares this with
+// the renderer so a building the horizon cull dropped can't still leave its
+// entrance light hanging over the street.
+static BOOL LandDataManager_LoadedMapDrawPosition(const LoadedMap *loadedMap, const LandDataManager *landDataMan, VecFx32 *position)
 {
-    VecFx32 position = { 0, 0, 0 };
+    *position = (VecFx32) { 0, 0, 0 };
 
     // Spiral Tower connects two map heights by warp. The summit has its own
     // turret and ocean. Drawing the harbor facade behind the player here
@@ -1348,20 +1352,31 @@ static void LandDataManager_RenderLoadedMapPtr(const LoadedMap *loadedMap, const
         && MapMatrix_GetLandDataIDByIndex(loadedMap->mapMatrixIndex, landDataMan->mapMatrix) == MAP_681
         && landDataMan->trackedTargetMapMatrixIndex < landDataMan->mapMatrixWidth * landDataMan->mapMatrixHeight
         && MapMatrix_GetMapHeaderIDAtIndex(landDataMan->mapMatrix, landDataMan->trackedTargetMapMatrixIndex) == MAP_HEADER_VERITY_BLUFFS) {
-        return;
+        return FALSE;
     }
 
-    LandDataManager_CalculateRenderingPosition(loadedMap->mapMatrixIndex, landDataMan->mapMatrixWidth, landDataMan->mapMatrix, &position);
+    LandDataManager_CalculateRenderingPosition(loadedMap->mapMatrixIndex, landDataMan->mapMatrixWidth, landDataMan->mapMatrix, position);
 
-    position.x += landDataMan->offset.x;
-    position.y += landDataMan->offset.y;
-    position.z += landDataMan->offset.z;
+    position->x += landDataMan->offset.x;
+    position->y += landDataMan->offset.y;
+    position->z += landDataMan->offset.z;
 
     {
         fx32 cullZ;
-        if (FieldCameraZones_GetHorizonCullZ(&cullZ) && (position.z - FX32_CONST(256.0)) > cullZ) {
-            return;
+        if (FieldCameraZones_GetHorizonCullZ(&cullZ) && (position->z - FX32_CONST(256.0)) > cullZ) {
+            return FALSE;
         }
+    }
+
+    return TRUE;
+}
+
+static void LandDataManager_RenderLoadedMapPtr(const LoadedMap *loadedMap, const LandDataManager *landDataMan, ModelAttributes *const modelAttrs)
+{
+    VecFx32 position;
+
+    if (!LandDataManager_LoadedMapDrawPosition(loadedMap, landDataMan, &position)) {
+        return;
     }
 
     if (loadedMap->valid == TRUE) {
@@ -1969,6 +1984,49 @@ void LandDataManager_RenderLoadedMaps(const LandDataManager *landDataMan, ModelA
             && landDataMan->extraMaps[i]->mapMatrixIndex != INVALID_MAP_MATRIX_INDEX
             && !LandDataManager_IsCoreMapMatrixIndex(landDataMan, landDataMan->extraMaps[i]->mapMatrixIndex)) {
             LandDataManager_RenderLoadedMapPtr(landDataMan->extraMaps[i], landDataMan, modelAttrs);
+        }
+    }
+}
+
+static void LandDataManager_VisitLoadedMapProps(const LoadedMap *loadedMap, const LandDataManager *landDataMan, LandDataLoadedPropCallback callback, void *userData)
+{
+    VecFx32 position;
+
+    if (!loadedMap->valid || loadedMap->mapPropManager == NULL
+        || !LandDataManager_LoadedMapDrawPosition(loadedMap, landDataMan, &position)) {
+        return;
+    }
+
+    for (u8 i = 0; i < loadedMap->mapPropManager->activeCount; i++) {
+        const MapProp *prop = &loadedMap->mapPropManager->loadedProps[loadedMap->mapPropManager->activeIndices[i]];
+        VecFx32 worldPosition;
+
+        if (prop->hidden) {
+            continue;
+        }
+
+        // MapPropManager_Render offsets X and Z only; a prop's Y already
+        // carries its map's altitude, so mirror that exactly here.
+        worldPosition = prop->position;
+        worldPosition.x += position.x;
+        worldPosition.z += position.z;
+        callback(userData, prop->modelID, &worldPosition);
+    }
+}
+
+void LandDataManager_ForEachLoadedProp(const LandDataManager *landDataMan, LandDataLoadedPropCallback callback, void *userData)
+{
+    for (u8 i = 0; i < QUADRANT_COUNT; i++) {
+        if (landDataMan->loadedMaps[i]->mapMatrixIndex != INVALID_MAP_MATRIX_INDEX) {
+            LandDataManager_VisitLoadedMapProps(landDataMan->loadedMaps[i], landDataMan, callback, userData);
+        }
+    }
+
+    for (u8 i = 0; i < LAND_DATA_EXTRA_MAP_COUNT_LOCAL; i++) {
+        if (landDataMan->extraMaps[i] != NULL
+            && landDataMan->extraMaps[i]->mapMatrixIndex != INVALID_MAP_MATRIX_INDEX
+            && !LandDataManager_IsCoreMapMatrixIndex(landDataMan, landDataMan->extraMaps[i]->mapMatrixIndex)) {
+            LandDataManager_VisitLoadedMapProps(landDataMan->extraMaps[i], landDataMan, callback, userData);
         }
     }
 }
