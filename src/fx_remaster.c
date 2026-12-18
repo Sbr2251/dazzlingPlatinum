@@ -74,9 +74,11 @@ typedef struct RemasterPreset {
 // toward near-white after the shadow multiply, so holding its day share
 // into dusk made the shoreline the brightest thing on twilight water.
 // clang-format off
+static const RemasterPreset sPresetPreDawn  = {  16, 40, 6.0f, { 0.84f, 0.86f, 0.94f }, 0.28f, 0.18f, 0.04f, 0.25f, 0.35f, 0.55f, 0.45f, 0.62f, 0.50f, 0.68f, 0.12f, { 0.52f, 0.56f, 0.64f }, 0.30f, 0.40f, { 1.018f, 1.000f, 0.975f }, 0.99f, 1.00f };
 static const RemasterPreset sPresetMorning  = {  48, 36, 4.0f, { 0.70f, 0.75f, 0.88f }, 1.00f, 0.20f, 0.10f, 0.80f, 0.80f, 0.85f, 0.85f, 0.20f, 0.00f, 0.68f, 0.12f, { 0.88f, 0.90f, 0.88f }, 0.70f, 0.00f, { 1.015f, 1.000f, 0.990f }, 1.03f, 1.01f };
 static const RemasterPreset sPresetDay      = {  38, 47, 4.5f, { 0.64f, 0.70f, 0.85f }, 1.00f, 0.20f, 0.15f, 1.00f, 1.00f, 1.00f, 1.00f, 0.03f, 0.00f, 0.55f, 0.08f, { 0.78f, 0.88f, 0.96f }, 0.25f, 0.00f, { 1.010f, 1.000f, 0.995f }, 1.03f, 1.02f };
 static const RemasterPreset sPresetTwilight = { -42, 30, 4.5f, { 0.74f, 0.73f, 0.86f }, 0.95f, 0.19f, 0.05f, 0.45f, 0.55f, 1.00f, 0.45f, 0.80f, 0.75f, 0.74f, 0.20f, { 0.92f, 0.70f, 0.55f }, 0.35f, 0.25f, { 1.020f, 0.995f, 0.975f }, 1.02f, 1.01f };
+static const RemasterPreset sPresetPostDusk = { -30, 38, 6.0f, { 0.84f, 0.84f, 0.93f }, 0.28f, 0.17f, 0.02f, 0.15f, 0.22f, 0.58f, 0.30f, 0.92f, 0.90f, 0.70f, 0.16f, { 0.42f, 0.38f, 0.44f }, 0.12f, 0.70f, { 1.020f, 0.998f, 0.968f }, 0.98f, 1.00f };
 static const RemasterPreset sPresetNight    = { -18, 48, 4.0f, { 0.89f, 0.91f, 0.97f }, 0.85f, 0.16f, 0.00f, 0.00f, 0.08f, 0.35f, 0.22f, 1.00f, 1.00f, 0.68f, 0.12f, { 0.16f, 0.20f, 0.34f }, 0.00f, 1.00f, { 1.020f, 1.000f, 0.960f }, 0.96f, 1.00f };
 // No roof or cave shell can cast a sensible shadow, so interiors and caves
 // get no shadow map, clouds, dapples, fireflies, or tilt-shift at all. What
@@ -101,10 +103,12 @@ typedef struct RemasterAnchor {
 
 static const RemasterAnchor sAnchors[] = {
     { 4 * 60.0f, &sPresetNight },
+    { 5 * 60.0f, &sPresetPreDawn },
     { 6 * 60.0f, &sPresetMorning },
     { 9 * 60.0f + 30.0f, &sPresetDay },
     { 16 * 60.0f, &sPresetDay },
     { 17 * 60.0f + 45.0f, &sPresetTwilight },
+    { 18 * 60.0f + 45.0f, &sPresetPostDusk },
     { 19 * 60.0f + 30.0f, &sPresetNight },
 };
 
