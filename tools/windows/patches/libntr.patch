@@ -812,7 +812,7 @@ index 2f56b39..d2c2d2d 100644
 +#endif
  }
 diff --git a/libraries/sim/src/sim_helpers.cpp b/libraries/sim/src/sim_helpers.cpp
-index 74292d8..59c3b8b 100644
+index 74292d8..588747d 100644
 --- a/libraries/sim/src/sim_helpers.cpp
 +++ b/libraries/sim/src/sim_helpers.cpp
 @@ -34,6 +34,13 @@
@@ -944,7 +944,7 @@ index 74292d8..59c3b8b 100644
 +            "progress since your last in-game save is lost.";
 +        const SDL_MessageBoxButtonData buttons[] = {
 +            { SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, "Cancel" },
-+            { SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 1, "Import and Restart" },
++            { SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 1, "Import" },
 +        };
 +        SDL_MessageBoxData box{};
 +        box.flags = SDL_MESSAGEBOX_WARNING;
