@@ -21,12 +21,7 @@ cp "$BUILD/main.exe" "$OUT/Dazzling Platinum.exe"
 # The full generated game data: every filesys.csv target, exactly as
 # copy_pc_files.sh laid it out in the build dir (battle/, msgdata/, data/,
 # ... at the package root, mirroring the macOS bundle's Resources/game).
-grep -v '^#' platinum.us/filesys.csv | grep -v '^Source File' | grep -v '^[[:space:]]*$' | cut -d, -f2 | while read -r dest; do
-  dest=${dest%$'\r'}
-  [ -n "$dest" ] || continue
-  mkdir -p "$(dirname "$OUT$dest")"
-  cp "$BUILD$dest" "$OUT$dest"
-done
+python3 tools/windows/stage_data.py platinum.us/filesys.csv "$BUILD" "$OUT"
 for f in header.bin firmware.bin language.csv follow_mon.narc; do
   [ -f "$BUILD/$f" ] && cp "$BUILD/$f" "$OUT/$f"
 done

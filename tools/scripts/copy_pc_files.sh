@@ -6,15 +6,20 @@ BUILDDIR=$1
 OUTPUTDIR=$BUILDDIR
 mkdir -p "$OUTPUTDIR"
 
-cat "$2" | while read -r line; do
-  line=${line%$'\r'} # tolerate a CRLF checkout of filesys.csv on Windows
-  if [[ "$line" != "Source File,Target File" ]] && [[ -n "$line" ]]; then
-    SourceFile=$(echo "$line" | cut -d, -f1)
-    DestFile=$(echo "$line" | cut -d, -f2)
-    mkdir -p "$(dirname "$OUTPUTDIR$DestFile")"
-    cp_u "$BUILDDIR/$SourceFile" "$OUTPUTDIR$DestFile"
-  fi
-done
+if [[ "$4" == "-win64" ]]; then
+  set -e
+  python3 "$(dirname "$0")/../windows/stage_data.py" "$2" "$BUILDDIR" "$OUTPUTDIR"
+else
+  cat "$2" | while read -r line; do
+    line=${line%$'\r'} # tolerate a CRLF checkout of filesys.csv on Windows
+    if [[ "$line" != "Source File,Target File" ]] && [[ -n "$line" ]]; then
+      SourceFile=$(echo "$line" | cut -d, -f1)
+      DestFile=$(echo "$line" | cut -d, -f2)
+      mkdir -p "$(dirname "$OUTPUTDIR$DestFile")"
+      cp_u "$BUILDDIR/$SourceFile" "$OUTPUTDIR$DestFile"
+    fi
+  done
+fi
 cp_u "$BUILDDIR/../res/pc_port/header.bin" "$OUTPUTDIR/header.bin"
 cp_u "$BUILDDIR/../res/pc_port/dwc_nv.bin" "$OUTPUTDIR/firmware.bin"
 cp_u "$BUILDDIR/../language.csv" "$OUTPUTDIR/language.csv"
