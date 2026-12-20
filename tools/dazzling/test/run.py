@@ -1323,7 +1323,8 @@ def main(argv=None):
     results = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, args.jobs)) as ex:
         for name, ok, msg, details in (f.result() for f in concurrent.futures.as_completed([ex.submit(one, p) for p in paths])):
-            print(f"[{'PASS' if ok else 'FAIL'}] {name}: {msg}" if ok else f"[FAIL] {name}\n{msg}", flush=True)
+            status = "SKIP" if details["skipped"] else "PASS" if ok else "FAIL"
+            print(f"[{status}] {name}: {msg}" if ok else f"[FAIL] {name}\n{msg}", flush=True)
             results.append(details)
     failures = sum(not r["ok"] and not r["skipped"] for r in results)
     skipped = sum(r["skipped"] for r in results)
