@@ -1,0 +1,58 @@
+name: windows-test
+on:
+  push:
+    branches: [main, "codex/**"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows-test:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            git
+            make
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-sdl3
+            mingw-w64-ucrt-x86_64-enet
+            mingw-w64-ucrt-x86_64-libpng
+            mingw-w64-ucrt-x86_64-nasm
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-python
+            mingw-w64-ucrt-x86_64-arm-none-eabi-gcc
+      - name: Toolchain versions
+        run: |
+          gcc --version | head -1
+          python3 --version
+          ninja --version
+          pkg-config --modversion sdl3 || true
+      - name: Static checks (no game build)
+        run: python3 tools/dazzling/test/static_checks.py
+      - name: Runner unit tests (mock game)
+        run: python3 tools/dazzling/test/test_runner.py
+      - name: Build the Windows dev build
+        run: bash tools/windows/build.sh dev
+      - name: Smoke tier, both renderers (actual backend is in the log)
+        run: >-
+          python3 tools/dazzling/test/run.py
+          --game build_win64/main.exe --tier smoke --compare-backends
+          -j 2 --json-report windows-smoke.json
+      - name: Release build + package staging (not uploaded)
+        run: |
+          bash tools/windows/build.sh release
+          ls "build_win64_release/package"
+          test -f "build_win64_release/package/Dazzling Platinum.exe"
+          test -f "build_win64_release/package/SDL3.dll"
+          test -f "build_win64_release/package/header.bin"
