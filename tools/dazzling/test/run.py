@@ -1278,12 +1278,16 @@ def main(argv=None):
                             p, game, timeout=args.timeout, work_root=work_root,
                             env_extra=env, use_gpu_tolerance=(backend == "gpu"),
                             health_checks=not args.no_health_checks)
-                        msgs.append(f"{', '.join(labels)}: {'ok' if ok else msg}")
+                        # A SKIP must stay a skip in the summary counts,
+                        # not masquerade as a pass on both backends.
+                        msgs.append(f"{', '.join(labels)}: {msg if msg.startswith('SKIP') else 'ok' if ok else msg}")
                         ok_all = ok_all and ok
                         if client is not None:
                             last_workdir = client.dir
                             client.close(); client = None
                 msg = "; ".join(msgs)
+                if msgs and all("SKIP" in m for m in msgs):
+                    msg = "SKIP (" + msg + ")"
                 details = _result_details(name, ok_all, msg, time.monotonic() - began)
                 details["workdir"] = details["workdir"] or last_workdir
                 return name, ok_all, msg, details
