@@ -60,7 +60,7 @@ void Lookups_Load(const Lookup *lookups)
 
         dp_symbol *symbols = Zalloc(seq.size, sizeof(*symbols));
 
-        long next = 0;
+        int64_t next = 0;
         for (size_t i = 0; i < seq.size; i++) {
             symbols[i].name = seq.members[i].name;
             if (seq.members[i].expr == NULL) symbols[i].value = next;

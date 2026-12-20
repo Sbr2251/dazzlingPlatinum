@@ -44,11 +44,11 @@ struct dp_node {
     char         *path;
     enum dp_type  type;
     void         *node;   // for DP_SYMBOL, the string node that was looked up
-    long          mapped;
+    int64_t       mapped;
 };
 
 struct dp_symbol {
-    long        value;
+    int64_t     value;
     const char *name;
 };
 

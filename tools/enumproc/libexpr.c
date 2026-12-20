@@ -79,7 +79,7 @@ struct opt {
 
 typedef struct evalstack evalstack_t;
 struct evalstack {
-    long   nums[16];
+    int64_t nums[16];
     size_t n_nums;
 
     opt_t  opts[16];
@@ -115,7 +115,7 @@ struct evalstack {
         case OP_SUB: if (__builtin_sub_overflow(a, b, &r)) fail((o).pos); break;        \
         case OP_DIV:                                                                    \
         case OP_MOD:                                                                    \
-            if (b == 0 || (a == LONG_MIN && b == -1)) fail((o).pos);                    \
+            if (b == 0 || (a == INT64_MIN && b == -1)) fail((o).pos);                    \
             r = (o).op == OP_DIV ? a / b : a % b;                                       \
             break;                                                                      \
         case OP_LSH:                                                                    \
@@ -141,18 +141,17 @@ struct evalstack {
         default: assert(0 && "illegal op-type");                                        \
         }                                                                               \
                                                                                         \
-        if (r < LONG_MIN || r > LONG_MAX) fail((o).pos);                                \
-        push(stk, nums, (long)r);                                                       \
+        push(stk, nums, r);                                                             \
     } while (0)
 
 #define evalunary(o)                                                     \
     do {                                                                 \
         assert(stk.n_nums >= 1);                                         \
                                                                          \
-        long *r = &top(stk, nums);                                       \
+        int64_t *r = &top(stk, nums);                                       \
         switch ((o).op) {                                                \
         case OP_POS:                                              break; \
-        case OP_NEG: if (*r == LONG_MIN) fail((o).pos); *r = -*r; break; \
+        case OP_NEG: if (*r == INT64_MIN) fail((o).pos); *r = -*r; break; \
         case OP_NOT: *r = !*r;                                    break; \
         case OP_BNT: *r = ~*r;                                    break; \
                                                                          \
@@ -168,7 +167,7 @@ struct evalstack {
     } while (0)
 
 // ref: https://en.wikipedia.org/wiki/Shunting_yard_algorithm
-long libexpr_eval(const char *expr, char **endptr, scope_t *scope) {
+int64_t libexpr_eval(const char *expr, char **endptr, scope_t *scope) {
     enum op {
         OP_LPA,
         OP_RPA,
@@ -269,7 +268,7 @@ long libexpr_eval(const char *expr, char **endptr, scope_t *scope) {
             if (!n) goto early_exit;
 
             errno = 0;
-            push(stk, nums, strtol(p, &e, 0));
+            push(stk, nums, strtoll(p, &e, 0));
             if (errno == ERANGE) goto error; // literal is out of range
 
             p = e;

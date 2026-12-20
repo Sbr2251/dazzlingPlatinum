@@ -1,5 +1,6 @@
 #include <assert.h>
 #include <errno.h>
+#include <inttypes.h>
 #include <stdarg.h>
 #include <stdbool.h>
 #include <stddef.h>
@@ -306,7 +307,7 @@ int main(int argc, char **argv) {
                 exit(EXIT_FAILURE);
             }
 
-            long curr = 0;
+            int64_t curr = 0;
             for (size_t i = 0; i < parsed.size; i++) {
                 enum_member_t *member = &parsed.members[i];
 
@@ -335,7 +336,7 @@ int main(int argc, char **argv) {
                 var->value = curr++;
                 var->name  = member->name;
 
-                printf("#define %s %ld\n", var->name, var->value);
+                printf("#define %s %" PRId64 "\n", var->name, var->value);
             }
 
             free(parsed.members);

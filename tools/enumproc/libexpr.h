@@ -24,10 +24,11 @@ extern "C" {
 #endif
 
 #include <stddef.h>
+#include <stdint.h>
 
 typedef struct var var_t;
 struct var {
-    long        value;
+    int64_t     value;
     const char *name;
 };
 
@@ -52,7 +53,7 @@ struct scope {
  * (division by zero, signed overflow, an out-of-range shift or literal), then 0
  * is returned and `*endptr` points to the offending token.
  */
-long libexpr_eval(const char *expr, char **endptr, scope_t *scope);
+int64_t libexpr_eval(const char *expr, char **endptr, scope_t *scope);
 
 #ifdef __cplusplus
 }
