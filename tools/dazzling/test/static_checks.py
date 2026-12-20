@@ -286,7 +286,7 @@ def curly_counts(root):
                 continue
             n = sum(text.count(c) for c in CURLY)
             if n:
-                counts[os.path.relpath(path, root)] = n
+                counts[os.path.relpath(path, root).replace(os.sep, "/")] = n  # baseline keys use / even on Windows
     return counts
 
 def check_curly(root, args):
@@ -406,7 +406,7 @@ def check_gen5_move_cam(root):
     tool = os.path.join(root, "tools", "battle_stage", "gen5_move_cam.py")
     if not os.path.exists(tool):
         return []
-    r = subprocess.run([sys.executable, tool, "--check"], capture_output=True, text=True)
+    r = subprocess.run([sys.executable, tool, "--check"], capture_output=True, text=True, encoding="utf-8", errors="replace")
     return [f"gen5_move_cam: {line}" for line in (r.stdout + r.stderr).splitlines() if line.strip()] if r.returncode else []
 
 
@@ -418,7 +418,7 @@ def check_route_dex(root):
     tool = os.path.join(root, "tools", "route_dex", "gen_route_dex.py")
     if not os.path.exists(tool):
         return []
-    r = subprocess.run([sys.executable, tool, "--check"], capture_output=True, text=True)
+    r = subprocess.run([sys.executable, tool, "--check"], capture_output=True, text=True, encoding="utf-8", errors="replace")
     return [f"route_dex: {line}" for line in (r.stdout + r.stderr).splitlines() if line.strip()] if r.returncode else []
 
 

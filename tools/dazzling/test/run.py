@@ -11,7 +11,7 @@ Usage:
 Exit 1 if any scenario fails. On failure prints the step, the last game
 state, and the last screenshot path.
 """
-import argparse, concurrent.futures, json, os, re, select, shutil, struct, subprocess, sys, tempfile, time, zlib
+import argparse, concurrent.futures, json, os, queue, re, shutil, struct, subprocess, sys, tempfile, threading, time, zlib
 
 def load_factor():
     """Wall-clock timeout multiplier for the current machine load (>= 1, <= 8).
@@ -30,7 +30,7 @@ def load_factor():
             pass
     try:
         load = os.getloadavg()[0] / max(1, os.cpu_count() or 1)
-    except OSError:
+    except (OSError, AttributeError):  # no getloadavg on Windows
         return 1.0
     return min(8.0, max(1.0, load))
 
@@ -281,11 +281,18 @@ def make_run_dir(game_path, work_root, name, config_extra=None):
     if game_path.endswith(".py"):
         return run_dir, [sys.executable, os.path.abspath(game_path)]
     game_dir = os.path.dirname(os.path.abspath(game_path))
-    for entry in os.listdir(game_dir):
-        if entry in SKIP_ENTRIES or entry.startswith(("meson-", "save.bin")) or entry.endswith((".p", ".log")):
-            continue
-        src = os.path.join(game_dir, entry)
-        os.symlink(src, os.path.join(run_dir, entry))
+    if sys.platform == "win32":
+        # No symlinks (need Developer Mode/admin) and none needed: the
+        # Windows build resolves game data beside main.exe and writable
+        # files via SIM_WRITABLE_DIR (set by GameClient to this run dir).
+        # Only our own sim_config.ini is written here, below.
+        pass
+    else:
+        for entry in os.listdir(game_dir):
+            if entry in SKIP_ENTRIES or entry.startswith(("meson-", "save.bin")) or entry.endswith((".p", ".log")):
+                continue
+            src = os.path.join(game_dir, entry)
+            os.symlink(src, os.path.join(run_dir, entry))
     if config_extra:
         # Overrides replace same-named keys from a build-dir config, if any.
         # A build-dir sim_config.ini is a stale artifact of a direct game
@@ -313,7 +320,7 @@ def make_run_dir(game_path, work_root, name, config_extra=None):
             config_lines.append("InternalResolutionScale=2\n")
         with open(os.path.join(run_dir, "sim_config.ini"), "w") as f:
             f.writelines(config_lines)
-    return run_dir, ["./main"]
+    return run_dir, [os.path.abspath(game_path)] if sys.platform == "win32" else ["./main"]
 
 def start_battle_cmd(client, req, budget_frames=1200):
     """start_battle, waiting while the game reports the field busy (a script or the
@@ -383,14 +390,54 @@ class GameClient:
             env.update(record_env_extra)
         if env_extra:
             env.update(env_extra)
+        if sys.platform == "win32":
+            # Config/save/log/firmware go to the run dir, not %APPDATA%.
+            env["SIM_WRITABLE_DIR"] = self.dir
+        self._argv = argv
+        self._env = env
         self._stderr = open(self.stderr_path, "wb")
-        self.proc = subprocess.Popen(argv, cwd=self.dir,
-                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                     stderr=self._stderr, env=env, text=True, bufsize=1)
-        GameClient._live.add(self.proc)
+        self._lines = queue.Queue()
+        self._spawn()
         self.last_state = None
         self.last_screenshot = None
         self._reply_count = 0
+        self._respawns = 0
+
+    def _spawn(self):
+        # Reader thread + queue instead of select() on the stdout pipe:
+        # Windows select() only accepts sockets. Same protocol either way.
+        self.proc = subprocess.Popen(self._argv, cwd=self.dir,
+                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                     stderr=self._stderr, env=self._env, text=True,
+                                     encoding="utf-8", errors="replace", bufsize=1)
+        for pipe in (self.proc.stdin, self.proc.stdout):
+            try:
+                pipe.reconfigure(newline="\n")  # no CRLF translation on Windows
+            except Exception:
+                pass
+        GameClient._live.add(self.proc)
+        lines = self._lines
+        def reader(proc=self.proc):
+            try:
+                for line in proc.stdout:
+                    lines.put(line)
+            except Exception:
+                pass
+            lines.put(None)  # EOF sentinel
+        threading.Thread(target=reader, daemon=True).start()
+
+    def _respawn_after_restart(self):
+        """Windows import_save: the game exits 75 (no execv with live pipes);
+        respawn it with the same argv/env/run dir and keep going."""
+        GameClient._live.discard(self.proc)
+        for pipe in (self.proc.stdin, self.proc.stdout):
+            try:
+                pipe.close()
+            except Exception:
+                pass
+        self._lines = queue.Queue()
+        self._respawns += 1
+        self._spawn()
 
     def _boot_banner_count(self):
         try:
@@ -419,6 +466,8 @@ class GameClient:
             return f"<unable to read stderr: {e}>"
 
     def cmd(self, obj, timeout=120):
+        if self.proc.poll() == 75 and sys.platform == "win32":
+            self._respawn_after_restart()
         if self.proc.poll() is not None:
             raise GameError(f"game exited with {self.proc.returncode}; stderr: {self.stderr_path}")
         # A long step/press legitimately takes wall-clock time proportional
@@ -435,23 +484,34 @@ class GameClient:
         if timeout > 10:  # not the short quit / probe timeouts
             timeout *= load_factor()
         deadline = time.monotonic() + timeout
-        ready = []
-        while not ready:
-            if self.proc.poll() is not None:
-                raise GameError(f"game exited with {self.proc.returncode} waiting for {obj}; stderr: {self.stderr_path}")
+        line = None
+        while line is None:
             if self._boot_loop_detected(count_at_command):
                 raise GameError(f"boot soft-reset loop detected (3+ 'SIM headless=1' banners); stderr: {self.stderr_path}")
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 raise GameError(f"timeout ({timeout}s) waiting for reply to {obj}; stderr: {self.stderr_path}")
-            ready, _, _ = select.select([self.proc.stdout], [], [], min(0.5, remaining))
-        if self.proc.poll() is not None and not ready:
-            raise GameError(f"game exited with {self.proc.returncode} waiting for {obj}; stderr: {self.stderr_path}")
-        line = self.proc.stdout.readline()
+            try:
+                line = self._lines.get(timeout=min(0.5, remaining))
+            except queue.Empty:
+                if self.proc.poll() is not None:
+                    raise GameError(f"game exited with {self.proc.returncode} waiting for {obj}; stderr: {self.stderr_path}")
+                continue
         if not line:
             raise GameError(f"game closed stdout on {obj}; stderr: {self.stderr_path}")
         reply = json.loads(line)
         self._reply_count += 1
+        if sys.platform == "win32" and isinstance(reply, dict) and reply.get("restarting"):
+            # import_save: game exits 75 after its frame budget; wait for it
+            # and respawn so the next command talks to the new process.
+            try:
+                self.proc.wait(timeout=60 * load_factor())
+            except Exception:
+                raise GameError(f"game did not exit for restart after {obj}; stderr: {self.stderr_path}")
+            if self.proc.returncode == 75:
+                self._respawn_after_restart()
+            elif self.proc.returncode is not None:
+                raise GameError(f"game exited with {self.proc.returncode} on restart; stderr: {self.stderr_path}")
         if isinstance(reply, dict) and reply.get("ok") is False and not obj.pop("_expect_error", False):
             raise GameError(f"command {obj} failed: {reply.get('error')}")
         if isinstance(reply, dict) and "state" in reply:
@@ -549,9 +609,17 @@ def platform_reference(ref_path):
     # Only subdirectories of references/ (e.g. visual/) are per platform; the
     # legacy top-level references (title, dex entry) and ad-hoc test paths stay
     # as given.
-    if sys.platform != "darwin" or os.path.basename(os.path.dirname(d)) != "references":
+    if os.path.basename(os.path.dirname(d)) != "references":
         return ref_path
-    return os.path.join(d + "_mac", f)
+    if sys.platform == "darwin":
+        return os.path.join(d + "_mac", f)
+    if sys.platform == "win32":
+        win = os.path.join(d + "_win", f)
+        # Prefer a recorded Windows golden; fall back to the base reference
+        # (tolerance absorbs driver differences) until one is recorded.
+        # When neither exists, return the _win path so --record creates it.
+        return win if os.path.exists(win) or not os.path.exists(ref_path) else ref_path
+    return ref_path
 
 
 def check_health_guards(client, step_idx, final_state):
@@ -1147,7 +1215,8 @@ def _result_details(name, ok, msg, elapsed):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("scenarios", nargs="*")
-    default_game = "build_macos/main" if sys.platform == "darwin" else "build_linux/main"
+    default_game = ("build_macos/main" if sys.platform == "darwin"
+                    else "build_win64/main.exe" if sys.platform == "win32" else "build_linux/main")
     ap.add_argument("--game", default=default_game,
                     help=f"game executable (auto-detected default: {default_game})")
     ap.add_argument("--mock", action="store_true", help="use tools/dazzling/test/fake_game.py")

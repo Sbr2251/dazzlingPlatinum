@@ -459,5 +459,66 @@ class TestGateMapping(unittest.TestCase):
                     client.close()
 
 
+class TestTransport(unittest.TestCase):
+    """Protocol transport: normal replies, child exit, timeout, and the
+    Windows restart model (game exits 75 after import_save; runner respawns)."""
+    def write_game(self, tmp, body):
+        p = os.path.join(tmp, "game.py")
+        with open(p, "w") as f:
+            f.write(body)
+        return p
+
+    def test_child_exit_mid_command(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            game = self.write_game(tmp, "import sys\nsys.stdin.readline()\nsys.exit(3)\n")
+            client = runner.GameClient(game, tmp, "exit")
+            try:
+                with self.assertRaises(runner.GameError) as cm:
+                    client.cmd({"cmd": "state"}, timeout=10)
+                self.assertIn("exited", str(cm.exception))
+            finally:
+                client.close()
+
+    def test_reply_timeout(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            game = self.write_game(tmp, "import sys, time\nsys.stdin.readline()\ntime.sleep(30)\n")
+            client = runner.GameClient(game, tmp, "hang")
+            try:
+                with self.assertRaises(runner.GameError) as cm:
+                    client.cmd({"cmd": "state"}, timeout=1)
+                self.assertIn("timeout", str(cm.exception))
+            finally:
+                client.close()
+
+    def test_windows_restart_respawn(self):
+        body = (
+            "import json, os, sys\n"
+            "marker = os.environ['FAKE_MARKER']\n"
+            "for line in sys.stdin:\n"
+            "    req = json.loads(line)\n"
+            "    if req.get('cmd') == 'import_save' and not os.path.exists(marker):\n"
+            "        open(marker, 'w').close()\n"
+            "        print(json.dumps({'ok': True, 'restarting': True}), flush=True)\n"
+            "        sys.exit(75)\n"
+            "    print(json.dumps({'ok': True, 'frame': 1}), flush=True)\n"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            game = self.write_game(tmp, body)
+            marker = os.path.join(tmp, "restarted")
+            save = os.path.join(tmp, "save.bin")
+            open(save, "wb").close()
+            with mock.patch.object(runner.sys, "platform", "win32"):
+                client = runner.GameClient(game, tmp, "respawn",
+                                           env_extra={"FAKE_MARKER": marker})
+                try:
+                    reply = client.cmd({"cmd": "import_save", "path": save}, timeout=10)
+                    self.assertTrue(reply.get("restarting"))
+                    self.assertEqual(client._respawns, 1)
+                    reply = client.cmd({"cmd": "state"}, timeout=10)
+                    self.assertTrue(reply.get("ok"))
+                finally:
+                    client.close()
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
