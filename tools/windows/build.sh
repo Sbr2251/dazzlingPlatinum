@@ -21,6 +21,8 @@ if [ "${MSYSTEM:-}" != "UCRT64" ] && [ -z "${WIN64_CROSS:-}" ]; then
   exit 1
 fi
 # Prefer the UCRT64 python3 (meson must see a Windows build machine, not MSYS).
+# Asset JSON is UTF-8 on every Windows system locale.
+export PYTHONUTF8=1
 PYTHON=${PYTHON:-python3}
 MESON="$PYTHON $ROOT/subprojects/meson-1.12.0/meson.py"
 
