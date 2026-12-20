@@ -220,3 +220,17 @@ index 0bf1115..38cb8aa 100644
  
  ############################################################
  ###                    COMPILER FLAGS                    ###
+diff --git a/libraries/bm/src/dwc_backup.c b/libraries/bm/src/dwc_backup.c
+index 43ca65e..06bab94 100644
+--- a/libraries/bm/src/dwc_backup.c
++++ b/libraries/bm/src/dwc_backup.c
+@@ -62,6 +62,9 @@ enum NvramCommState{
+ static FILE * s_SIM_dwcbackup_fptr = NULL;
+ #ifdef SDK_BUILD_PROSPERO
+ static const char * s_SIM_DWCBACKUP_FILEPATH = "/app0/firmware.bin";
++#elif defined(_WIN32)
++extern const char *SIM_Platform_FirmwarePath(void);
++#define s_SIM_DWCBACKUP_FILEPATH SIM_Platform_FirmwarePath()
+ #else
+ static const char * s_SIM_DWCBACKUP_FILEPATH = "firmware.bin";
+ #endif

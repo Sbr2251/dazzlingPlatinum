@@ -1095,7 +1095,7 @@ index 74292d8..59c3b8b 100644
          }
      }
 diff --git a/libraries/sim/src/sim_main.cpp b/libraries/sim/src/sim_main.cpp
-index 5953505..0277cda 100644
+index 5953505..16baf6d 100644
 --- a/libraries/sim/src/sim_main.cpp
 +++ b/libraries/sim/src/sim_main.cpp
 @@ -27,6 +27,9 @@ extern "C" int NitroSpMain(void *arg);
@@ -1164,7 +1164,7 @@ index 5953505..0277cda 100644
        }
      } else {
        sPaceDeadlineValid = false;
-@@ -2338,6 +2361,14 @@ int main(int argc, char *argv[]) {
+@@ -2338,6 +2361,25 @@ int main(int argc, char *argv[]) {
    //chdir(SDL_GetBasePath());
  
    SIM_Headless_Init();   // SIM_HEADLESS / SIM_SAVE_PATH / SIM_FIXED_RTC / SIM_SEED / SIM_CONTROL
@@ -1175,11 +1175,22 @@ index 5953505..0277cda 100644
 +  // Writable paths stay absolute via the platform path API.
 +  SIM_Platform_EnsureWritableDirs();
 +  chdir(SIM_Platform_DataDir());
++  // DWC retries its NVRAM writes indefinitely if the backing file cannot open.
++  FILE *firmware = fopen(SIM_Platform_FirmwarePath(), "rb+");
++  if (!firmware) {
++    fprintf(stderr, "Cannot open writable firmware: %s\n", SIM_Platform_FirmwarePath());
++    if (!getenv("SIM_HEADLESS")) {
++      SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Dazzling Platinum",
++          "Cannot open firmware.bin. Check the game files and write access to your application data folder.", nullptr);
++    }
++    return 1;
++  }
++  fclose(firmware);
 +#endif
  
    // Start up debug system
    SIM_Dbg_Init();
-@@ -2362,7 +2393,7 @@ int main(int argc, char *argv[]) {
+@@ -2362,7 +2404,7 @@ int main(int argc, char *argv[]) {
    #ifdef SDK_BUILD_PROSPERO
    romFile = fopen("/app0/header.bin", "r");
    #else
