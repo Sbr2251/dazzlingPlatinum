@@ -238,8 +238,17 @@ FILE* TextFile_Stream(int id)
     CheckID("text file", id, numTextFiles);
 
     TextFileState *state = &textFileState[id];
-    if (!state->stream && !(state->stream = open_memstream(&state->buffer, &state->size))) {
-        abort();
+    if (!state->stream) {
+#ifdef _WIN32
+        // UCRT has no open_memstream. Use a binary stream removed on close.
+        state->stream = tmpfile();
+#else
+        state->stream = open_memstream(&state->buffer, &state->size);
+#endif
+        if (!state->stream) {
+            fprintf(stderr, "cannot open output stream: %s\n", strerror(errno));
+            abort();
+        }
     }
 
     return state->stream;
@@ -249,16 +258,31 @@ static bool FlushStream(const char *path, TextFileState *state)
 {
     if (state->stream == NULL) return true;
 
+#ifdef _WIN32
+    char block[8192];
+    bool ok = fseek(state->stream, 0, SEEK_SET) == 0;
+    if (ok) {
+        size_t n;
+        while ((n = fread(block, 1, sizeof(block), state->stream)) != 0) {
+            Buffer_Append(&state->body, block, n);
+        }
+        ok = !ferror(state->stream);
+    }
+    if (fclose(state->stream) != 0 || !ok) {
+#else
     if (fclose(state->stream) != 0) {
+#endif
         fprintf(stderr, "error writing stream for file '%s': %s\n", path, strerror(errno));
         state->stream = NULL;
         return false;
     }
 
+#ifndef _WIN32
     Buffer_Append(&state->body, state->buffer, state->size);
     free(state->buffer);
     state->buffer = NULL;
     state->size   = 0;
+#endif
     state->stream = NULL;
     return true;
 }

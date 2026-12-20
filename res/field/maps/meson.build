@@ -73,16 +73,19 @@ mapgen = custom_target('mapgen',
         '-N', nitroarc_exe,
         '-E', enumproc_exe,
         '-P', mapproc_exe,
-        '-S', make_script_bin_sh,
+        # Pass only filenames. On Windows Meson otherwise expands a script
+        # program into two arguments (interpreter and filename).
+        '-S', make_script_bin_sh.full_path(),
         '-s', scripts_order,
         '-C', encounterproc_exe,
         '-c', encounters_order,
-        '-Z', make_pokedex_enc_platinum_py,
-        '-L', labelscan_py,
+        '-Z', make_pokedex_enc_platinum_py.full_path(),
+        '-L', labelscan_py.full_path(),
         meson.project_source_root() / 'include/constants/fieldmap.h',
         meson.current_source_dir(),
     ],
 
+    depend_files: [make_script_bin_sh.full_path(), make_pokedex_enc_platinum_py.full_path(), labelscan_py.full_path()],
     depfile: 'mapgen.d',
 )
 

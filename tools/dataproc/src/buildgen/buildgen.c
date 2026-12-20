@@ -89,10 +89,16 @@ char* Build_QuoteValue(const char *s)
     char  *buf  = calloc((size * 4) + 3, sizeof(*buf));
     if (!buf) abort();
 
-    buf[0] = '\'';
+#ifdef _WIN32
+    // Ninja invokes CreateProcess directly. Single quotes are literal there.
+    const char quote = '"';
+#else
+    const char quote = '\'';
+#endif
+    buf[0] = quote;
     char *p = buf + 1;
     for (const char *c = s; *c; c++) {
-        if (*c == '\'') {
+        if (quote == '\'' && *c == '\'') {
             *p++ = '\'';
             *p++ = '\\';
             *p++ = '\'';
@@ -103,7 +109,7 @@ char* Build_QuoteValue(const char *s)
         if (*c == '$') *p++ = '$';
         *p++ = *c;
     }
-    *p = '\'';
+    *p = quote;
 
     return buf;
 }

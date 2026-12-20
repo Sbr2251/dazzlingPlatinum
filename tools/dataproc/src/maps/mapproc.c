@@ -1,5 +1,8 @@
 #include <assert.h>
 #include <errno.h>
+#ifdef _WIN32
+#include <direct.h>
+#endif
 #include <regex.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -164,7 +167,11 @@ static void SortScriptLabels(Buffer *labels, const char *source)
 
 static void EnsureDir(const char *path)
 {
+#ifdef _WIN32
+    if (_mkdir(path) && errno != EEXIST) {
+#else
     if (mkdir(path, S_IRWXU | S_IRWXG | S_IRWXO) && errno != EEXIST) {
+#endif
         Driver_Fail("failed to ensure directory '%s': %s", path, strerror(errno));
     }
 }
@@ -789,12 +796,20 @@ static void ScanLocalScriptLabels(const char *filename)
     FILE *f = fopen(filename, "r");
     if (!f) Driver_Fail("cannot open '%s': %s", filename, strerror(errno));
 
-    char  *line    = NULL;
-    size_t cap     = 0;
+    Buffer input = { 0 };
     size_t lineNum = 0;
     long   id      = 1;
 
-    while (getline(&line, &cap, f) != -1) {
+    // UCRT has no getline. Keep the same unbounded line length on every host.
+    for (;;) {
+        input.size = 0;
+        int ch;
+        while ((ch = fgetc(f)) != EOF && ch != '\n') {
+            Buffer_Push(&input, char, (char)ch);
+        }
+        if (ch == EOF && input.size == 0) break;
+        Buffer_Push(&input, char, '\0');
+        char *line = input.data;
         lineNum++;
         line[strcspn(line, "\r\n")] = '\0';
 
@@ -808,7 +823,8 @@ static void ScanLocalScriptLabels(const char *filename)
         }
     }
 
-    free(line);
+    if (ferror(f)) Driver_Fail("cannot read '%s': %s", filename, strerror(errno));
+    free(input.data);
     fclose(f);
 
     SortScriptLabels(&sLocalScriptLabels, filename);

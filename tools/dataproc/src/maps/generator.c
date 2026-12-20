@@ -1,5 +1,8 @@
 #include <dirent.h>
 #include <errno.h>
+#ifdef _WIN32
+#include <direct.h>
+#endif
 #include <stdarg.h>
 #include <stdbool.h>
 #include <stddef.h>
@@ -83,14 +86,27 @@ static const ScriptRange sGlobalScriptRanges[] = {
 
 static void EnsureDir(const char *path)
 {
+#ifdef _WIN32
+    if (_mkdir(path) && errno != EEXIST) {
+#else
     if (mkdir(path, S_IRWXU | S_IRWXG | S_IRWXO) && errno != EEXIST) {
+#endif
         Driver_Fail("failed to ensure directory '%s': %s", path, strerror(errno));
     }
 }
 
+// Windows Ninja cannot execute script shebangs itself.
+#ifdef _WIN32
+#define SCRIPT_SHELL "bash "
+#define PYTHON_CMD "python3 "
+#else
+#define SCRIPT_SHELL ""
+#define PYTHON_CMD ""
+#endif
+
 static const BuildRule rScriptMaker = {
     .name        = "script",
-    .command     = "$scriptmaker $makerflags --depfile $out.d $in -O $out",
+    .command     = SCRIPT_SHELL "$scriptmaker $makerflags --depfile $out.d $in -O $out",
     .description = "Assembling script $out...",
     .depfile     = "$out.d",
     .deps        = true,
@@ -121,7 +137,7 @@ static const BuildRule rEncounters = {
 
 static const BuildRule rLabelScanner = {
     .name        = "labels",
-    .command     = "$labelscanner $in $offset $out",
+    .command     = PYTHON_CMD "$labelscanner $in $offset $out",
     .description = "Generating script-labels $out...",
     .restat      = true,
 };
@@ -130,7 +146,7 @@ static const BuildRule rLabelScanner = {
 // is also where the inner build runs.
 static const BuildRule rZukan = {
     .name        = "zukan",
-    .command     = "env PYTHONPATH=. $zukan --narc $nitroarc --private-dir $zukandir"
+    .command     = "env PYTHONPATH=. " PYTHON_CMD "$zukan --narc $nitroarc --private-dir $zukandir"
                    " --output-dir $builddir --coronet-file $coronet --honey-file $honey"
                    " --trophy-file $trophy --marsh-file $marsh $in",
     .description = "Packing archive $out...",
