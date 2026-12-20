@@ -210,7 +210,9 @@ static const char *sNarcPaths[] = {
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
+#ifndef _WIN32
 #include <sys/mman.h>
+#endif
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -269,8 +271,16 @@ static NarcResidentIndex *NARC_LoadResident(enum NarcID narcID)
     fd = fileno(file);
     GF_ASSERT(fstat(fd, &st) == 0 && st.st_size >= 16);
     length = (size_t)st.st_size;
+#ifdef _WIN32
+    bytes = NULL;   // no mmap; the heap fallback below is the Windows path
+#else
     bytes = mmap(NULL, length, PROT_READ, MAP_PRIVATE, fd, 0);
-    if (bytes == MAP_FAILED) {
+#endif
+    if (bytes == NULL
+#ifndef _WIN32
+        || bytes == MAP_FAILED
+#endif
+    ) {
         fallback = malloc(length);
         GF_ASSERT(fallback != NULL);
         GF_ASSERT(fread(fallback, 1, length, file) == length);

@@ -1,0 +1,110 @@
+diff --git a/libraries/fnd/meson.build b/libraries/fnd/meson.build
+index 2493889..9db3b65 100644
+--- a/libraries/fnd/meson.build
++++ b/libraries/fnd/meson.build
+@@ -7,7 +7,7 @@ libnnsfnd = library('nnsfnd',
+     include_directories: [nitrosystem_includes, libnnsfnd_includes],
+     pic: build_target == 'nx',
+     sources: libnnsfnd_srcs,
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ 
+ nitrosystem_libs += libnnsfnd
+diff --git a/libraries/g2d/meson.build b/libraries/g2d/meson.build
+index 557cc07..da8ff15 100644
+--- a/libraries/g2d/meson.build
++++ b/libraries/g2d/meson.build
+@@ -7,7 +7,7 @@ libnnsg2d = library('nnsg2d',
+     include_directories: [nitrosystem_includes, libnnsg2d_includes],
+     pic: build_target == 'nx',
+     sources: libnnsg2d_srcs,
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ 
+ nitrosystem_libs += libnnsg2d
+diff --git a/libraries/g3d/meson.build b/libraries/g3d/meson.build
+index 0ebc082..43363b2 100644
+--- a/libraries/g3d/meson.build
++++ b/libraries/g3d/meson.build
+@@ -5,7 +5,7 @@ libnnsg3d = library('nnsg3d',
+     include_directories: nitrosystem_includes,
+     pic: build_target == 'nx',
+     sources: libnnsg3d_srcs,
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ 
+ nitrosystem_libs += libnnsg3d
+diff --git a/libraries/gfd/meson.build b/libraries/gfd/meson.build
+index 53d3236..f0e70d5 100644
+--- a/libraries/gfd/meson.build
++++ b/libraries/gfd/meson.build
+@@ -7,7 +7,7 @@ libnnsgfd = library('nnsgfd',
+     include_directories: [nitrosystem_includes, libnnsgfd_includes],
+     pic: build_target == 'nx',
+     sources: libnnsgfd_srcs,
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ 
+ nitrosystem_libs += libnnsgfd
+diff --git a/libraries/mcs/meson.build b/libraries/mcs/meson.build
+index 67edb0b..8f5dea8 100644
+--- a/libraries/mcs/meson.build
++++ b/libraries/mcs/meson.build
+@@ -7,7 +7,7 @@ libnnsmcs = library('nnsmcs',
+     include_directories: [nitrosystem_includes, libnnsmcs_includes],
+     pic: build_target == 'nx',
+     sources: libnnsmcs_srcs,
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ 
+ nitrosystem_libs += libnnsmcs
+diff --git a/libraries/snd/meson.build b/libraries/snd/meson.build
+index c240846..27577c1 100644
+--- a/libraries/snd/meson.build
++++ b/libraries/snd/meson.build
+@@ -5,7 +5,7 @@ libnnssnd = library('nnssnd',
+     include_directories: nitrosystem_includes,
+     pic: build_target == 'nx',
+     sources: libnnssnd_srcs,
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ 
+ nitrosystem_libs += libnnssnd
+diff --git a/meson.build b/meson.build
+index bd941c6..4d94bf5 100644
+--- a/meson.build
++++ b/meson.build
+@@ -9,6 +9,9 @@ project('libntrsystem', 'c', 'cpp',
+ 
+ buildtype = get_option('buildtype')
+ build_target = get_option('build_target')
++# Desktop targets build native on their own OS (macOS/Windows fake-cross);
++# cross-compiling (e.g. Linux -> Windows) makes them host targets instead.
++sdk_native = (build_target == 'linux' or build_target == 'win64') and build_machine.system() == host_machine.system()
+ 
+ ############################################################
+ ###                    COMPILER FLAGS                    ###
+@@ -46,7 +49,7 @@ endif
+ 
+ add_project_arguments(c_args,
+     language: 'c',
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ 
+ nitrosystem_args = [
+@@ -90,7 +93,7 @@ endif
+ 
+ add_project_arguments(nitrosystem_args,
+     language: 'c',
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ 
+ ############################################################

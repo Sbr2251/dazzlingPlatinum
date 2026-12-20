@@ -12,16 +12,16 @@ libcrypto_ov97_srcs = files(
 
 libcrypto_static = static_library('crypto_static',
     sources: libcrypto_static_srcs,
-    pic: not is_macos,
+    pic: not game_native,
     include_directories: libcrypto_public_includes,
     dependencies: nitrosdk_dep,
-    native: is_macos
+    native: game_native
 )
 
 libcrypto_ov97 = static_library('crypto_ov97',
     sources: libcrypto_ov97_srcs,
-    pic: not is_macos,
+    pic: not game_native,
     include_directories: libcrypto_public_includes,
     dependencies: nitrosdk_dep,
-    native: is_macos
+    native: game_native
 )

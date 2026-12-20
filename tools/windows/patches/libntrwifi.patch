@@ -1,0 +1,141 @@
+diff --git a/libraries/cps/meson.build b/libraries/cps/meson.build
+index e9f5403..525d943 100644
+--- a/libraries/cps/meson.build
++++ b/libraries/cps/meson.build
+@@ -7,7 +7,7 @@ else
+         include_directories: [nitrowifi_includes],
+         pic: build_target == 'nx',
+         sources: libcps_srcs,
+-        native: (build_target == 'linux' or build_target == 'win64')
++        native: sdk_native
+     )
+ 
+     nitrowifi_libs += libcps
+diff --git a/libraries/cps/src/network.c b/libraries/cps/src/network.c
+index 19c34a6..3fd48c0 100644
+--- a/libraries/cps/src/network.c
++++ b/libraries/cps/src/network.c
+@@ -36,6 +36,13 @@ static int CPS_SOCKET_NONBLOCK(int domain, int type, int protocol) {
+   if (s >= 0) fcntl(s, F_SETFL, fcntl(s, F_GETFL, 0) | O_NONBLOCK);
+   return s;
+ }
++#elif defined(SDK_BUILD_WIN64)
++// Winsock has no SOCK_NONBLOCK: set FIONBIO after creating the socket
++static int CPS_SOCKET_NONBLOCK(int domain, int type, int protocol) {
++  int s = (int)socket(domain, type, protocol);
++  if (s >= 0) { u_long nonblocking = 1; ioctlsocket((SOCKET)s, FIONBIO, &nonblocking); }
++  return s;
++}
+ #elif defined(SDK_BUILD_LINUX)
+ #define CPS_SOCKET_NONBLOCK(domain, type, protocol) socket(domain, (type) | SOCK_NONBLOCK, protocol)
+ #endif
+diff --git a/libraries/soc/meson.build b/libraries/soc/meson.build
+index 7ad81ef..fc80a56 100644
+--- a/libraries/soc/meson.build
++++ b/libraries/soc/meson.build
+@@ -5,7 +5,7 @@ libsoc = library('soc',
+     include_directories: nitrowifi_includes,
+     pic: build_target == 'nx',
+     sources: libsoc_srcs,
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ 
+ nitrowifi_libs += libsoc
+diff --git a/libraries/ssl/meson.build b/libraries/ssl/meson.build
+index 245ec7d..128a554 100644
+--- a/libraries/ssl/meson.build
++++ b/libraries/ssl/meson.build
+@@ -7,7 +7,7 @@ else
+         include_directories: [nitrowifi_includes],
+         pic: build_target == 'nx',
+         sources: libssl_srcs,
+-        native: (build_target == 'linux' or build_target == 'win64')
++        native: sdk_native
+     )
+ 
+     nitrowifi_libs += libssl
+diff --git a/libraries/stubs/md5/meson.build b/libraries/stubs/md5/meson.build
+index 62e0a74..6716b3f 100644
+--- a/libraries/stubs/md5/meson.build
++++ b/libraries/stubs/md5/meson.build
+@@ -5,7 +5,7 @@ libstubsmd5 = library('stubsmd5',
+     include_directories: nitrowifi_includes,
+     pic: build_target == 'nx',
+     sources: libstubsmd5_srcs,
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ 
+ nitrowifi_libs += libstubsmd5
+diff --git a/libraries/stubs/soc/meson.build b/libraries/stubs/soc/meson.build
+index 18fa63e..106b924 100644
+--- a/libraries/stubs/soc/meson.build
++++ b/libraries/stubs/soc/meson.build
+@@ -5,7 +5,7 @@ libstubsoc = library('stubsoc',
+     include_directories: nitrowifi_includes,
+     pic: build_target == 'nx',
+     sources: libstubsoc_srcs,
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ 
+ nitrowifi_libs += libstubsoc
+diff --git a/libraries/stubs/ssl/meson.build b/libraries/stubs/ssl/meson.build
+index 323eef5..935aeb3 100644
+--- a/libraries/stubs/ssl/meson.build
++++ b/libraries/stubs/ssl/meson.build
+@@ -6,7 +6,7 @@ libstubsssl = library('stubsssl',
+     include_directories: nitrowifi_includes,
+     pic: build_target == 'nx',
+     sources: libstubsssl_srcs,
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ 
+ nitrowifi_libs += libstubsssl
+diff --git a/libraries/wcm/meson.build b/libraries/wcm/meson.build
+index bb77cf6..087976e 100644
+--- a/libraries/wcm/meson.build
++++ b/libraries/wcm/meson.build
+@@ -7,7 +7,7 @@ libwcm = library('wcm',
+     include_directories: [nitrowifi_includes, libwcm_includes],
+     pic: build_target == 'nx',
+     sources: libwcm_srcs,
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ 
+ nitrowifi_libs += libwcm
+diff --git a/meson.build b/meson.build
+index 2df2c69..ff875a4 100644
+--- a/meson.build
++++ b/meson.build
+@@ -11,6 +11,9 @@ fs = import('fs')
+ 
+ buildtype = get_option('buildtype')
+ build_target = get_option('build_target')
++# Desktop targets build native on their own OS (macOS/Windows fake-cross);
++# cross-compiling (e.g. Linux -> Windows) makes them host targets instead.
++sdk_native = (build_target == 'linux' or build_target == 'win64') and build_machine.system() == host_machine.system()
+ cc = meson.get_compiler('c')
+ 
+ ############################################################
+@@ -53,7 +56,7 @@ endif
+ 
+ add_project_arguments(c_args,
+     language: 'c',
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ 
+ nitrowifi_args = [
+@@ -97,7 +100,7 @@ endif
+ 
+ add_project_arguments(nitrowifi_args,
+     language: 'c',
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ 
+ ############################################################

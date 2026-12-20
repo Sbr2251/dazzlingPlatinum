@@ -10,6 +10,17 @@ project('pokeplatinum', ['c', 'cpp', 'nasm'],
 fs = import('fs')
 build_target = get_option('build_target')
 is_macos = (build_target == 'linux')
+is_windows = (build_target == 'win64')
+# Desktop SDL3 targets (macOS via 'linux', Windows via 'win64') build the game
+# for the machine the player runs it on. On a native build that is meson's
+# build machine (the macOS/Windows fake-cross trick); when cross-compiling
+# (e.g. Linux -> Windows) the game is a host target and only the asset tools
+# stay native. iOS is always a real cross build.
+is_desktop = is_macos or is_windows
+game_native = is_desktop and build_machine.system() == host_machine.system()
+if is_windows and get_option('build_variant') == 'asan'
+    error('build_variant=asan is not supported on Windows (MinGW has no usable ASan); use dev or release')
+endif
 
 ############################################################
 ###                    INCLUDE PATHS                     ###
@@ -36,8 +47,8 @@ endif
 c_args = shared_args
 cpp_args = shared_args
 
-add_global_arguments(c_args, language: 'c', native: is_macos)
-add_global_arguments(cpp_args, language: 'cpp', native: is_macos)
+add_global_arguments(c_args, language: 'c', native: game_native)
+add_global_arguments(cpp_args, language: 'cpp', native: game_native)
 
 if get_option('build_variant') == 'asan'
     # build_variant=asan: ASan + UBSan for the whole build (game, simulator and host tools).
@@ -45,15 +56,15 @@ if get_option('build_variant') == 'asan'
     # macOS: the SDK marks sprintf deprecated under -fsanitize=address, and the host tools build with -Werror.
     add_global_arguments(['-fsanitize=address,undefined', '-fno-omit-frame-pointer', '-Wno-error=format-overflow',
         '-Wno-error=deprecated-declarations'],
-        language: ['c', 'cpp'], native: is_macos)
+        language: ['c', 'cpp'], native: game_native)
     add_global_link_arguments(['-fsanitize=address,undefined'],
-        language: ['c', 'cpp'], native: is_macos)
+        language: ['c', 'cpp'], native: game_native)
 endif
 
 # SDL3 headers for the whole build: libntr's OS/FS libraries and the game's port code include <SDL3/SDL.h>,
 # and only libntr's simulator library links SDL (see subprojects/libntr/libraries/sim/meson.build).
-if is_macos
-    sdl3_headers_dep = dependency('sdl3', native: true, required: false)
+if is_desktop
+    sdl3_headers_dep = dependency('sdl3', native: game_native, required: false)
     if sdl3_headers_dep.found()
         sdl3_include_arg = '-I' + sdl3_headers_dep.get_variable(pkgconfig: 'includedir')
         add_global_arguments(sdl3_include_arg, language: ['c', 'cpp'], native: true)
@@ -69,8 +80,11 @@ pokeplatinum_args = [
     # to prevent clang -O3 UB, and surface uninitialized-read diagnostics.
     '-ftrivial-auto-var-init=zero',
     '-Wuninitialized',
-    '-Wsometimes-uninitialized',
 ]
+# -Wsometimes-uninitialized is clang-only; MinGW GCC rejects it.
+if meson.get_compiler('c', native: game_native).get_id() == 'clang'
+    pokeplatinum_args += '-Wsometimes-uninitialized'
+endif
 
 # Build variant: see meson.options. PM_KEEP_ASSERTS is the assert switch:
 # defined in dev and asan, absent in release. GF_ASSERT still evaluates its
@@ -85,7 +99,7 @@ if build_variant == 'release'
     # Do not define NDEBUG: SDK/game assertions may contain side effects.
     # Apple ld64 -dead_strip triggers a boot soft-reset loop, so omit it on Darwin.
     pokeplatinum_args += ['-O3', '-g0', '-fno-strict-aliasing', '-ffunction-sections', '-fdata-sections', '-DPM_RELEASE_BUILD']
-    add_global_arguments(['-g0', '-DPM_RELEASE_BUILD'], language: ['c', 'cpp'], native: is_macos)
+    add_global_arguments(['-g0', '-DPM_RELEASE_BUILD'], language: ['c', 'cpp'], native: game_native)
 elif build_variant == 'asan'
     pokeplatinum_args += ['-O1']
 endif
@@ -110,6 +124,13 @@ if host_machine.system() == 'darwin'
             '-framework', 'Security', '-framework', 'SystemConfiguration', '-framework', 'CoreBluetooth',
             '-framework', 'OpenGLES']
     endif
+endif
+
+if is_windows
+    # Winsock (enet + DWC/WiFi), winmm (enet timers), OpenGL fallback backend.
+    # GNU ld keeps sim_vars in definition order, so no order file is needed;
+    # do not add --gc-sections without re-checking register adjacency.
+    link_args += ['-lws2_32', '-lwinmm', '-lopengl32', '-lpthread', '-mconsole']
 endif
 
 ############################################################
@@ -215,6 +236,24 @@ if build_target == 'ios'
             meson.global_build_root(),
         ],
     )
+elif is_windows
+    # Windows: same ELF bytes as macOS, wrapped in a COFF object (no leading
+    # underscore on x64); see tools/windows/trainer_ai_coff.sh
+    trainer_ai_o = custom_target(
+        'trainer_ai_script.o',
+        output: 'trainer_ai_script.o',
+        input: trainer_ai_ss,
+        command: [
+            meson.global_source_root() / 'tools' / 'windows' / 'trainer_ai_coff.sh',
+            '@INPUT@', '@OUTPUT@',
+            enumproc_exe,
+            '--',
+        ] + meson.get_compiler('c', native: game_native).cmd_array() + [
+            '--',
+            meson.global_source_root() / 'asm',
+            meson.global_build_root(),
+        ],
+    )
 else
     # macOS: Apple's assembler cannot fold the script's label arithmetic; see tools/macos/trainer_ai_macho.sh
     trainer_ai_o = custom_target(
@@ -286,6 +325,31 @@ if is_macos
     pokeplatinum_port_c += files('src/port/sim_icon.cpp')
 endif
 
+main_extra_sources = []
+if is_windows
+    # Explorer/taskbar icon for main.exe (restored from the pre-removal tree).
+    # The .ico is stored base64-encoded (win64_icon.ico.b64) so the branch can
+    # travel through text-only tooling; Meson materializes it in the build dir
+    # and windres picks it up via the build-dir include path.
+    windres_exe = find_program('windres', native: game_native, required: false)
+    if windres_exe.found()
+        win64_icon_ico = custom_target('win64_icon_ico',
+            output: 'win64_icon.ico',
+            input: files('tools/windows/win64_icon.ico.b64'),
+            command: [find_program('python3', native: true), '-c',
+                      'import base64, sys; open(sys.argv[2], "wb").write(base64.b64decode(open(sys.argv[1]).read()))',
+                      '@INPUT@', '@OUTPUT@'],
+        )
+        main_extra_sources += custom_target('win64_icon',
+            output: 'win64_icon.o',
+            input: files('tools/windows/win64_icon.rc'),
+            depends: win64_icon_ico,
+            command: [windres_exe, '-I', meson.global_source_root() / 'tools' / 'windows',
+                      '-I', meson.current_build_dir(), '@INPUT@', '@OUTPUT@'],
+        )
+    endif
+endif
+
 main = executable('main',
     sources: [
         pokeplatinum_c,
@@ -294,6 +358,7 @@ main = executable('main',
         naix_headers,
         h_headers,
         embed_headers,
+        main_extra_sources,
     ],
     objects: trainer_ai_o,
     c_args: pokeplatinum_args,
@@ -322,13 +387,17 @@ main = executable('main',
         libdwcilobby,
     ],
     link_args: link_args,
-    native: is_macos
+    native: game_native
 )
 
 ############################################################
 ###                  APP BUNDLE / DATA                   ###
 ############################################################
 copy_files_script = files('tools/scripts/copy_pc_files.sh')
+copy_files_mode = build_target == 'ios' ? '-ios' : ''
+if is_windows
+    copy_files_mode = '-win64'
+endif
 
 pokeplatinum_app = custom_target('pokeplatinum.us',
     output: 'pokeplatinum.us',
@@ -341,7 +410,7 @@ pokeplatinum_app = custom_target('pokeplatinum.us',
         meson.global_build_root(),
         filesys_csv,
         'pokeplatinum',
-        build_target == 'ios' ? '-ios' : '',
+        copy_files_mode,
     ],
     build_by_default: true
 )

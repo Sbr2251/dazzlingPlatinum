@@ -7,6 +7,7 @@ OUTPUTDIR=$BUILDDIR
 mkdir -p "$OUTPUTDIR"
 
 cat "$2" | while read -r line; do
+  line=${line%$'\r'} # tolerate a CRLF checkout of filesys.csv on Windows
   if [[ "$line" != "Source File,Target File" ]] && [[ -n "$line" ]]; then
     SourceFile=$(echo "$line" | cut -d, -f1)
     DestFile=$(echo "$line" | cut -d, -f2)
@@ -25,6 +26,11 @@ fi
 
 if [[ "$4" == "-ios" ]]; then
   : # iOS: files sit next to main in the build dir; tools/ios/make_app.sh packages the .app
+elif [[ "$4" == "-win64" ]]; then
+  # Windows: files sit next to main.exe in the build dir (runnable in place
+  # from the UCRT64 shell); tools/windows/package.sh stages the relocatable
+  # release folder with the runtime DLLs. Never run the macOS app bundler.
+  :
 else
   # macOS: wrap main, SDL3, and game files in "Dazzling Platinum.app"
   if [ -x "$BUILDDIR/../tools/macos/make_app.sh" ]; then

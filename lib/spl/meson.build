@@ -17,5 +17,5 @@ libspl = static_library('spl',
     include_directories: [public_includes, libspl_public_includes],
     dependencies: [nitrosdk_dep, nitrosystem_dep],
     pic: true,
-    native: is_macos
+    native: game_native
 )

@@ -1,0 +1,1462 @@
+diff --git a/include/nitro/types.h b/include/nitro/types.h
+index 6a7a915..671029e 100644
+--- a/include/nitro/types.h
++++ b/include/nitro/types.h
+@@ -24,7 +24,7 @@ extern "C" {
+ typedef unsigned char u8;
+ typedef unsigned short int u16;
+ 
+-#if defined(SDK_BUILD_LINUX) || defined(SDK_BUILD_NX) || defined(SDK_BUILD_PROSPERO) || defined(SDK_BUILD_IOS)
++#if defined(SDK_BUILD_LINUX) || defined(SDK_BUILD_NX) || defined(SDK_BUILD_PROSPERO) || defined(SDK_BUILD_IOS) || defined(SDK_BUILD_WIN64)
+ typedef unsigned int u32;
+ #else
+ typedef unsigned long u32;
+@@ -38,7 +38,7 @@ typedef unsigned long u32;
+ 
+ typedef signed char s8;
+ typedef signed short int s16;
+-#if defined(SDK_BUILD_LINUX) || defined(SDK_BUILD_NX) || defined(SDK_BUILD_PROSPERO) || defined(SDK_BUILD_IOS)
++#if defined(SDK_BUILD_LINUX) || defined(SDK_BUILD_NX) || defined(SDK_BUILD_PROSPERO) || defined(SDK_BUILD_IOS) || defined(SDK_BUILD_WIN64)
+ typedef signed int s32;
+ #else
+ typedef signed long s32;
+diff --git a/include/simulator/sim_platform.h b/include/simulator/sim_platform.h
+index f1bfb18..0627bcb 100644
+--- a/include/simulator/sim_platform.h
++++ b/include/simulator/sim_platform.h
+@@ -22,6 +22,11 @@ const char *SIM_Platform_LogPath(void);
+ const char *SIM_Platform_FirmwarePath(void); // writable firmware.bin (seeded from the bundle on iOS)
+ const char *SIM_Platform_JoinPath(const char *dir, const char *name);
+ void SIM_Platform_EnsureWritableDirs(void);
++// Atomically replace dst with tmp (POSIX rename; MoveFileEx REPLACE_EXISTING|
++// WRITE_THROUGH on Windows, where rename() refuses to overwrite). 1 on success.
++int SIM_Platform_AtomicReplace(const char *tmp, const char *dst);
++// fsync() / _commit() wrapper. 1 on success.
++int SIM_Platform_SyncFd(int fd);
+ // Insets the window rect by the safe area; 0 when not applicable (non-iOS).
+ int SIM_Platform_SafeArea(SDL_Window *window, SDL_Rect *out);
+ // Handles background/foreground + audio-interruption events; call per event.
+diff --git a/libraries/camera/meson.build b/libraries/camera/meson.build
+index 52b9e0e..d2d374b 100644
+--- a/libraries/camera/meson.build
++++ b/libraries/camera/meson.build
+@@ -7,7 +7,7 @@ libcamera = library('camera',
+     include_directories: [nitrosdk_includes, libcamera_includes],
+     pic: build_target == 'nx',
+     sources: [libcamera_srcs, fx_const_h],
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ 
+ nitrosdk_libs += libcamera
+diff --git a/libraries/card/meson.build b/libraries/card/meson.build
+index 1f1203d..c40e8d5 100644
+--- a/libraries/card/meson.build
++++ b/libraries/card/meson.build
+@@ -23,7 +23,7 @@ libcard = library('card',
+     include_directories: [nitrosdk_includes, libcard_includes],
+     pic: build_target == 'nx',
+     sources: [libcard_srcs, fx_const_h],
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ endif
+ 
+diff --git a/libraries/cp/meson.build b/libraries/cp/meson.build
+index b3b64a9..e18ded0 100644
+--- a/libraries/cp/meson.build
++++ b/libraries/cp/meson.build
+@@ -13,7 +13,7 @@ libcp = library('cp',
+     include_directories: nitrosdk_includes,
+     pic: build_target == 'nx',
+     sources: [libcp_srcs, fx_const_h],
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ endif
+ 
+diff --git a/libraries/ctrdg/meson.build b/libraries/ctrdg/meson.build
+index 0c83063..888b222 100644
+--- a/libraries/ctrdg/meson.build
++++ b/libraries/ctrdg/meson.build
+@@ -23,7 +23,7 @@ libctrdg = library('ctrdg',
+     include_directories: [nitrosdk_includes, libctrdg_includes],
+     pic: build_target == 'nx',
+     sources: [libctrdg_srcs, fx_const_h],
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ endif
+ 
+diff --git a/libraries/demo/meson.build b/libraries/demo/meson.build
+index 7ef3b45..fff70cf 100644
+--- a/libraries/demo/meson.build
++++ b/libraries/demo/meson.build
+@@ -13,7 +13,7 @@ libdemo = library('demo',
+     include_directories: nitrosdk_includes,
+     pic: build_target == 'nx',
+     sources: [libdemo_srcs, fx_const_h],
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ endif
+ 
+diff --git a/libraries/dgt/meson.build b/libraries/dgt/meson.build
+index 51b8443..39df3a5 100644
+--- a/libraries/dgt/meson.build
++++ b/libraries/dgt/meson.build
+@@ -7,7 +7,7 @@ else
+         include_directories: nitrosdk_includes,
+         pic: build_target == 'nx',
+         sources: [libdgt_srcs],
+-        native: (build_target == 'linux' or build_target == 'win64')
++        native: sdk_native
+     )
+ 
+     nitrosdk_libs += libdgt
+diff --git a/libraries/dsp/meson.build b/libraries/dsp/meson.build
+index 4e9db6f..4927fc7 100644
+--- a/libraries/dsp/meson.build
++++ b/libraries/dsp/meson.build
+@@ -7,7 +7,7 @@ libdsp = library('dsp',
+     include_directories: [nitrosdk_includes, libdsp_includes],
+     pic: build_target == 'nx',
+     sources: [libdsp_srcs, fx_const_h],
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ 
+ nitrosdk_libs += libdsp
+diff --git a/libraries/el/meson.build b/libraries/el/meson.build
+index d2a6d38..64def80 100644
+--- a/libraries/el/meson.build
++++ b/libraries/el/meson.build
+@@ -7,7 +7,7 @@ libel = library('el',
+     include_directories: [nitrosdk_includes, libel_includes],
+     pic: build_target == 'nx',
+     sources: [libel_srcs, fx_const_h],
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ 
+ nitrosdk_libs += libel
+diff --git a/libraries/env/meson.build b/libraries/env/meson.build
+index 10a9add..90c5b35 100644
+--- a/libraries/env/meson.build
++++ b/libraries/env/meson.build
+@@ -13,7 +13,7 @@ libenv = library('env',
+     include_directories: nitrosdk_includes,
+     pic: build_target == 'nx',
+     sources: [libenv_srcs, fx_const_h],
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ endif
+ 
+diff --git a/libraries/ext/meson.build b/libraries/ext/meson.build
+index 9c19bf0..e54d34d 100644
+--- a/libraries/ext/meson.build
++++ b/libraries/ext/meson.build
+@@ -13,7 +13,7 @@ libext = library('ext',
+     include_directories: nitrosdk_includes,
+     pic: build_target == 'nx',
+     sources: [libext_srcs, fx_const_h],
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ endif
+ 
+diff --git a/libraries/fs/meson.build b/libraries/fs/meson.build
+index 980aba9..c8a5fb5 100644
+--- a/libraries/fs/meson.build
++++ b/libraries/fs/meson.build
+@@ -23,7 +23,7 @@ libfs = library('fs',
+     include_directories: [nitrosdk_includes, libfs_includes],
+     pic: build_target == 'nx',
+     sources: [libfs_srcs, fx_const_h],
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ endif
+ 
+diff --git a/libraries/fs/src/fs_file.c b/libraries/fs/src/fs_file.c
+index 3fa3797..c4538ed 100644
+--- a/libraries/fs/src/fs_file.c
++++ b/libraries/fs/src/fs_file.c
+@@ -20,6 +20,9 @@
+ #include <ctype.h>
+ #include <string.h>
+ #include <sys/stat.h>
++#ifdef _WIN32
++#undef stat /* MinGW maps stat->_stat64, which would rename FSFile.stat uses */
++#endif
+ #include <SDL3/SDL.h>
+ #include <simulator/sim_RomExtractor.h>
+ #endif
+diff --git a/libraries/fx/meson.build b/libraries/fx/meson.build
+index 11d5dac..6cde89f 100644
+--- a/libraries/fx/meson.build
++++ b/libraries/fx/meson.build
+@@ -13,7 +13,7 @@ libfx = library('fx',
+     include_directories: nitrosdk_includes,
+     pic: build_target == 'nx',
+     sources: [libfx_srcs, fx_const_h],
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ endif
+ 
+diff --git a/libraries/gx/meson.build b/libraries/gx/meson.build
+index 8542007..f7ddf02 100644
+--- a/libraries/gx/meson.build
++++ b/libraries/gx/meson.build
+@@ -15,7 +15,7 @@ libgx = library('gx',
+     include_directories: [nitrosdk_includes, libgx_includes],
+     pic: build_target == 'nx',
+     sources: [libgx_srcs, fx_const_h],
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ endif
+ 
+diff --git a/libraries/init/meson.build b/libraries/init/meson.build
+index 81e8ae7..75bc3e7 100644
+--- a/libraries/init/meson.build
++++ b/libraries/init/meson.build
+@@ -21,7 +21,7 @@ libinit = library('init',
+     include_directories: nitrosdk_includes,
+     pic: build_target == 'nx',
+     sources: [libinit_srcs, fx_const_h],
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ 
+ libinit_arm7 = library('init_arm7',
+diff --git a/libraries/math/meson.build b/libraries/math/meson.build
+index e7e0a37..dfe73d1 100644
+--- a/libraries/math/meson.build
++++ b/libraries/math/meson.build
+@@ -21,7 +21,7 @@ libmath = library('math',
+     include_directories: nitrosdk_includes,
+     pic: build_target == 'nx',
+     sources: [libmath_srcs, fx_const_h],
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ endif
+ 
+diff --git a/libraries/mb/meson.build b/libraries/mb/meson.build
+index 397f93c..efe9d5c 100644
+--- a/libraries/mb/meson.build
++++ b/libraries/mb/meson.build
+@@ -15,7 +15,7 @@ libmb = library('mb',
+     include_directories: [nitrosdk_includes, libmb_includes],
+     pic: build_target == 'nx',
+     sources: [libmb_srcs, fx_const_h],
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ endif
+ 
+diff --git a/libraries/mi/meson.build b/libraries/mi/meson.build
+index d374431..16a8ef9 100644
+--- a/libraries/mi/meson.build
++++ b/libraries/mi/meson.build
+@@ -23,7 +23,7 @@ libmi = library('mi',
+     include_directories: [nitrosdk_includes, libmi_includes],
+     pic: build_target == 'nx',
+     sources: [libmi_srcs, fx_const_h],
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ endif
+ 
+diff --git a/libraries/os/meson.build b/libraries/os/meson.build
+index 2e8e9a7..e25f872 100644
+--- a/libraries/os/meson.build
++++ b/libraries/os/meson.build
+@@ -26,7 +26,7 @@ libos = library('os',
+     include_directories: [libos_includes, nitrosdk_includes],
+     pic: false,
+     sources: [libos_srcs, fx_const_h],
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ endif
+ 
+diff --git a/libraries/prc/meson.build b/libraries/prc/meson.build
+index a09e0bb..792b56e 100644
+--- a/libraries/prc/meson.build
++++ b/libraries/prc/meson.build
+@@ -13,7 +13,7 @@ libprc = library('prc',
+     include_directories: nitrosdk_includes,
+     pic: build_target == 'nx',
+     sources: [libprc_srcs, fx_const_h],
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ endif
+ 
+diff --git a/libraries/pxi/meson.build b/libraries/pxi/meson.build
+index 5ff540b..339c7b3 100644
+--- a/libraries/pxi/meson.build
++++ b/libraries/pxi/meson.build
+@@ -21,7 +21,7 @@ libpxi = library('pxi',
+     include_directories: nitrosdk_includes,
+     pic: build_target == 'nx',
+     sources: [libpxi_srcs, fx_const_h],
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ endif
+ 
+diff --git a/libraries/rtc/meson.build b/libraries/rtc/meson.build
+index 7bb4e2c..bd29d17 100644
+--- a/libraries/rtc/meson.build
++++ b/libraries/rtc/meson.build
+@@ -27,7 +27,7 @@ librtc = library('rtc',
+     include_directories: [librtc_includes, nitrosdk_includes],
+     pic: build_target == 'nx',
+     sources: [librtc_srcs, fx_const_h],
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ endif
+ 
+diff --git a/libraries/scfg/meson.build b/libraries/scfg/meson.build
+index 7954ee1..a9de672 100644
+--- a/libraries/scfg/meson.build
++++ b/libraries/scfg/meson.build
+@@ -5,7 +5,7 @@ libscfg = library('scfg',
+     include_directories: [nitrosdk_includes],
+     pic: build_target == 'nx',
+     sources: [libscfg_srcs, fx_const_h],
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ 
+ nitrosdk_libs += libscfg
+diff --git a/libraries/sim/include/nanotime.h b/libraries/sim/include/nanotime.h
+index d6a1b8f..8d59024 100644
+--- a/libraries/sim/include/nanotime.h
++++ b/libraries/sim/include/nanotime.h
+@@ -186,7 +186,7 @@ bool nanotime_step(nanotime_step_data* const stepper);
+ #ifndef NOMINMAX
+ #define NOMINMAX
+ #endif
+-#include <Windows.h>
++#include <windows.h>
+ 
+ #ifndef NANOTIME_NOW_IMPLEMENTED
+ uint64_t nanotime_now() {
+@@ -285,7 +285,7 @@ void nanotime_sleep(uint64_t nsec_count) {
+ #ifndef NOMINMAX
+ #define NOMINMAX
+ #endif
+-#include <Windows.h>
++#include <windows.h>
+ void nanotime_yield() {
+ 	YieldProcessor();
+ }
+diff --git a/libraries/sim/meson.build b/libraries/sim/meson.build
+index c5c0f38..c381060 100644
+--- a/libraries/sim/meson.build
++++ b/libraries/sim/meson.build
+@@ -10,7 +10,7 @@ endif
+ 
+ if(build_target == 'linux' or build_target == 'win64')
+ # pkg-config supplies include and link flags (native: the PC targets build everything for the build machine); fall back to a plain library search
+-sdl3_pkg_dep = dependency('sdl3', native: true, required: false)
++sdl3_pkg_dep = dependency('sdl3', native: sdk_native, required: false)
+ if(sdl3_pkg_dep.found())
+ sdl3_dep = sdl3_pkg_dep
+ else
+@@ -35,8 +35,13 @@ sdl3_dep = declare_dependency(dependencies: [sdl3_lib])
+ endif
+ 
+ if(build_target == 'linux' or build_target == 'win64')
+-enet_lib = meson.get_compiler('c').find_library('enet')
++enet_pkg_dep = dependency('libenet', native: sdk_native, required: false)
++if(enet_pkg_dep.found())
++enet_dep = enet_pkg_dep
++else
++enet_lib = meson.get_compiler('c', native: sdk_native).find_library('enet')
+ enet_dep = declare_dependency(dependencies: [enet_lib])
++endif
+ elif(build_target == 'nx')
+ enet_lib = meson.get_compiler('c').find_library('enet', dirs: '/opt/devkitpro/portlibs/switch/lib/')
+ enet_dep = declare_dependency(dependencies: [enet_lib])
+@@ -185,7 +190,7 @@ libsim = library('sim',
+     cpp_args: [libsim_args, '-O2', '-std=c++20'],
+     sources: [libsim_srcs, fx_const_h, git_info_h],
+     dependencies: libsim_dependencies,
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ 
+ nitrosdk_libs += libsim
+diff --git a/libraries/sim/src/imgui/imgui.cpp b/libraries/sim/src/imgui/imgui.cpp
+index 711a443..5e5ebc5 100644
+--- a/libraries/sim/src/imgui/imgui.cpp
++++ b/libraries/sim/src/imgui/imgui.cpp
+@@ -1283,7 +1283,7 @@ static tm* localtime_r(const time_t* timep, tm* result) { return localtime_s(res
+ #define NOMINMAX
+ #endif
+ #ifndef __MINGW32__
+-#include <Windows.h>        // _wfopen, OpenClipboard
++#include <windows.h>        // _wfopen, OpenClipboard
+ #else
+ #include <windows.h>
+ #endif
+diff --git a/libraries/sim/src/render_gl/sim_render_gl.cpp b/libraries/sim/src/render_gl/sim_render_gl.cpp
+index 5f952c6..ff9ae73 100644
+--- a/libraries/sim/src/render_gl/sim_render_gl.cpp
++++ b/libraries/sim/src/render_gl/sim_render_gl.cpp
+@@ -152,6 +152,13 @@ class GlBackend : public Backend {
+   bool Init(SDL_Window *window, const InitParams &params) override {
+     mWindow = window;
+     mContext = SDL_GL_CreateContext(window);
++    if (!mContext) {
++      // e.g. Windows' Microsoft Basic Render Driver (OpenGL 1.1 only):
++      // fail with a readable error instead of crashing in glad.
++      printf("Renderer: gl context creation failed: %s\n", SDL_GetError());
++      fflush(stdout);
++      return false;
++    }
+     SIM::InitRenderContextManager(window, mContext);
+ #ifndef SDK_BUILD_PROSPERO
+     gladLoadGLLoader((GLADloadproc)SDL_GL_GetProcAddress);
+diff --git a/libraries/sim/src/render_gpu/fx_texpack.cpp b/libraries/sim/src/render_gpu/fx_texpack.cpp
+index 90f56b2..e021b01 100644
+--- a/libraries/sim/src/render_gpu/fx_texpack.cpp
++++ b/libraries/sim/src/render_gpu/fx_texpack.cpp
+@@ -81,7 +81,7 @@ struct Config {
+ Config gCfg;
+ 
+ std::string Join(const std::string &a, const std::string &b) {
+-  if (a.empty() || a.back() == '/') return a + b;
++  if (a.empty() || a.back() == '/' || a.back() == '\\') return a + b;
+   return a + "/" + b;
+ }
+ 
+@@ -95,7 +95,14 @@ bool DirExists(const std::string &path) {
+ // runner launches through), or "" when it cannot be determined.
+ std::string ExeDir() {
+   char raw[PATH_MAX];
+-#ifdef __APPLE__
++#if defined(_WIN32)
++  const char *base = SDL_GetBasePath();
++  if (!base) return "";
++  std::string path = base;
++  while (path.size() > 1 && (path.back() == '/' || path.back() == '\\')) path.pop_back();
++  return path;
++#else
++#if defined(__APPLE__)
+   std::uint32_t size = sizeof(raw);
+   if (_NSGetExecutablePath(raw, &size) != 0) return "";
+ #else
+@@ -108,6 +115,7 @@ std::string ExeDir() {
+   std::string path = resolved;
+   std::size_t slash = path.find_last_of('/');
+   return slash == std::string::npos ? "" : path.substr(0, slash);
++#endif
+ }
+ 
+ std::string ProbeDir() {
+diff --git a/libraries/sim/src/sim_headless.cpp b/libraries/sim/src/sim_headless.cpp
+index 36b6d5f..39b7b3a 100644
+--- a/libraries/sim/src/sim_headless.cpp
++++ b/libraries/sim/src/sim_headless.cpp
+@@ -14,6 +14,14 @@
+ #include <vector>
+ 
+ #include <unistd.h>
++#if defined(_WIN32)
++#include <fcntl.h>
++#include <io.h>
++static int setenv(const char *name, const char *value, int overwrite) {
++    if (!overwrite && getenv(name)) return 0;
++    return _putenv_s(name, value);
++}
++#endif
+ 
+ extern "C" void SIM_Headless_ControlFrame(void);   // sim_headless_control.cpp
+ extern "C" void SIM_Headless_WatchdogFrame(void);  // sim_headless_watchdog.cpp
+@@ -92,6 +100,12 @@ extern "C" void SIM_Headless_Init(void) {
+ #endif
+     }
+     if (s_control) {
++#if defined(_WIN32)
++        // No CRLF translation or Ctrl-Z EOF on the protocol pipes.
++        _setmode(_fileno(stdin), _O_BINARY);
++        _setmode(_fileno(stdout), _O_BINARY);
++        _setmode(_fileno(stderr), _O_BINARY);
++#endif
+         // Protocol replies go to the real stdout; everything else (game printf) goes to stderr.
+         // The reply fd survives execv restarts (save import) via SIM_CONTROL_REPLY_FD.
+         const char *rfd = getenv("SIM_CONTROL_REPLY_FD");
+diff --git a/libraries/sim/src/sim_headless_control.cpp b/libraries/sim/src/sim_headless_control.cpp
+index 44b8fdc..1d394f5 100644
+--- a/libraries/sim/src/sim_headless_control.cpp
++++ b/libraries/sim/src/sim_headless_control.cpp
+@@ -22,7 +22,14 @@
+ #include <cstring>
+ #include <string>
+ 
++#if defined(_WIN32)
++#include <condition_variable>
++#include <mutex>
++#include <queue>
++#include <thread>
++#else
+ #include <sys/select.h>
++#endif
+ #include <unistd.h>
+ 
+ extern "C" void SIM_Headless_Reply(const char *line);
+@@ -98,10 +105,53 @@ static bool JsonString(const std::string &s, const char *key, std::string *out)
+     size_t p; if (!JsonFind(s, key, &p)) return false;
+     while (p < s.size() && (s[p] == ' ' || s[p] == '\t')) p++;
+     if (p >= s.size() || s[p] != '"') return false;
+-    size_t e = s.find('"', p + 1);
+-    if (e == std::string::npos) return false;
+-    *out = s.substr(p + 1, e - p - 1);
+-    return true;
++    // Decode JSON escapes: Windows paths arrive as C:\\Users\\... and
++    // non-ASCII profile names as \uXXXX; the raw substring is not a path.
++    std::string v;
++    for (size_t i = p + 1; i < s.size(); i++) {
++        char c = s[i];
++        if (c == '"') { *out = v; return true; }
++        if (c != '\\' || i + 1 >= s.size()) { v += c; continue; }
++        char e = s[++i];
++        switch (e) {
++            case 'n': v += '\n'; break;
++            case 't': v += '\t'; break;
++            case 'r': v += '\r'; break;
++            case 'b': v += '\b'; break;
++            case 'f': v += '\f'; break;
++            case 'u': {
++                auto hex4 = [&](size_t at, unsigned *cp) {
++                    if (at + 4 > s.size()) return false;
++                    *cp = 0;
++                    for (int k = 0; k < 4; k++) {
++                        char h = s[at + k]; *cp <<= 4;
++                        if (h >= '0' && h <= '9') *cp += (unsigned)(h - '0');
++                        else if (h >= 'a' && h <= 'f') *cp += (unsigned)(h - 'a' + 10);
++                        else if (h >= 'A' && h <= 'F') *cp += (unsigned)(h - 'A' + 10);
++                        else return false;
++                    }
++                    return true;
++                };
++                unsigned cp = 0;
++                if (!hex4(i + 1, &cp)) return false;
++                i += 4;
++                if (cp >= 0xD800 && cp <= 0xDBFF && i + 6 < s.size() && s[i + 1] == '\\' && s[i + 2] == 'u') {
++                    unsigned lo = 0;
++                    if (hex4(i + 3, &lo) && lo >= 0xDC00 && lo <= 0xDFFF) {
++                        cp = 0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00);
++                        i += 6;
++                    }
++                }
++                if (cp < 0x80) v += (char)cp;
++                else if (cp < 0x800) { v += (char)(0xC0 | (cp >> 6)); v += (char)(0x80 | (cp & 0x3F)); }
++                else if (cp < 0x10000) { v += (char)(0xE0 | (cp >> 12)); v += (char)(0x80 | ((cp >> 6) & 0x3F)); v += (char)(0x80 | (cp & 0x3F)); }
++                else { v += (char)(0xF0 | (cp >> 18)); v += (char)(0x80 | ((cp >> 12) & 0x3F)); v += (char)(0x80 | ((cp >> 6) & 0x3F)); v += (char)(0x80 | (cp & 0x3F)); }
++                break;
++            }
++            default: v += e; break;   // \\ \" \/ and anything else: literal
++        }
++    }
++    return false;
+ }
+ static bool JsonInt(const std::string &s, const char *key, long long *out) {
+     size_t p; if (!JsonFind(s, key, &p)) return false;
+@@ -163,6 +213,57 @@ static void ClearHeld(void) {
+ 
+ // Read one line from stdin, waiting in slices so a future watchdog can fire while blocked.
+ // Returns false on EOF.
++#if defined(_WIN32)
++// Windows select() only works on sockets, not pipes. A reader thread feeds
++// complete lines to a queue; the main thread waits in 100 ms slices so the
++// watchdog tick behaviour matches the POSIX path.
++static std::mutex s_inLock;
++static std::condition_variable s_inCv;
++static std::queue<std::string> s_inLines;
++static bool s_inEof = false;
++static void StdinReaderThread() {
++    std::string cur;
++    char buf[4096];
++    for (;;) {
++        ssize_t n = read(STDIN_FILENO, buf, sizeof buf);
++        if (n <= 0) break;
++        for (ssize_t i = 0; i < n; i++) {
++            if (buf[i] == '\n') {
++                std::lock_guard<std::mutex> lock(s_inLock);
++                s_inLines.push(cur);
++                cur.clear();
++                s_inCv.notify_all();
++            } else if (buf[i] != '\r') {
++                cur += buf[i];
++                if (cur.size() > 65536) {
++                    std::lock_guard<std::mutex> lock(s_inLock);
++                    s_inLines.push(cur);
++                    cur.clear();
++                    s_inCv.notify_all();
++                }
++            }
++        }
++    }
++    std::lock_guard<std::mutex> lock(s_inLock);
++    if (!cur.empty()) s_inLines.push(cur);
++    s_inEof = true;
++    s_inCv.notify_all();
++}
++static bool ReadLine(std::string *out) {
++    static bool started = [] { std::thread(StdinReaderThread).detach(); return true; }();
++    (void)started;
++    std::unique_lock<std::mutex> lock(s_inLock);
++    for (;;) {
++        if (!s_inLines.empty()) { *out = s_inLines.front(); s_inLines.pop(); return true; }
++        if (s_inEof) return false;
++        if (s_inCv.wait_for(lock, std::chrono::milliseconds(100)) == std::cv_status::timeout) {
++            lock.unlock();
++            SIM_Headless_WatchdogTick();
++            lock.lock();
++        }
++    }
++}
++#else
+ static bool ReadLine(std::string *out) {
+     out->clear();
+     for (;;) {
+@@ -179,6 +280,7 @@ static bool ReadLine(std::string *out) {
+         if (out->size() > 65536) return true;   // overlong line: process what we have
+     }
+ }
++#endif
+ 
+ static void PerfJson(char *out, size_t cap) {
+     SimPerfCounters f{}, t{}; SIM_Perf_Get(&f, &t);
+diff --git a/libraries/sim/src/sim_headless_watchdog.cpp b/libraries/sim/src/sim_headless_watchdog.cpp
+index 2f56b39..d2c2d2d 100644
+--- a/libraries/sim/src/sim_headless_watchdog.cpp
++++ b/libraries/sim/src/sim_headless_watchdog.cpp
+@@ -22,6 +22,9 @@
+ #include <execinfo.h>
+ #include <pthread.h>
+ #endif
++#if defined(_WIN32)
++#include <windows.h>
++#endif
+ 
+ // Weak definition lives in sim_headless_control.cpp; overridden by the game.
+ extern "C" int HeadlessGame_State(const char *line, char *reply, size_t cap);
+@@ -90,6 +93,11 @@ static void PrintBacktrace() {
+     void *frames[64];
+     int n = backtrace(frames, 64);
+     if (n > 0) backtrace_symbols_fd(frames, n, STDERR_FILENO);
++#elif defined(_WIN32)
++    void *frames[64];
++    USHORT n = CaptureStackBackTrace(0, 64, frames, nullptr);
++    for (USHORT i = 0; i < n; i++) fprintf(stderr, "  [%u] %p\n", (unsigned)i, frames[i]);
++    fflush(stderr);
+ #endif
+ }
+ extern "C" void SIM_Headless_DumpState(const char *reason) {
+@@ -192,7 +200,11 @@ extern "C" void SIM_Headless_WatchdogTick(void) {
+ // ---- signal handlers (best effort) ----
+ 
+ static void CrashHandler(int sig) {
++#if defined(_WIN32)
++    const char *name = sig == SIGSEGV ? "SIGSEGV" : sig == SIGABRT ? "SIGABRT" : sig == SIGFPE ? "SIGFPE" : sig == SIGILL ? "SIGILL" : "signal";
++#else
+     const char *name = sig == SIGSEGV ? "SIGSEGV" : sig == SIGBUS ? "SIGBUS" : sig == SIGABRT ? "SIGABRT" : sig == SIGFPE ? "SIGFPE" : sig == SIGILL ? "SIGILL" : "signal";
++#endif
+     char buf[128];
+     int n = snprintf(buf, sizeof buf, "SIM crash: %s (%d) at frame=%llu\n", name, sig, SIM_Headless_FrameCount());
+     if (n > 0) { ssize_t ignored = write(STDERR_FILENO, buf, (size_t)n); (void)ignored; }
+@@ -200,6 +212,8 @@ static void CrashHandler(int sig) {
+     void *frames[48];
+     int count = backtrace(frames, 48);
+     if (count > 0) backtrace_symbols_fd(frames, count, STDERR_FILENO);
++#elif defined(_WIN32)
++    PrintBacktrace();
+ #endif
+     if (SIM_Headless_Enabled() || SIM_Control_Enabled()) {
+         _exit(134);
+@@ -213,17 +227,26 @@ extern "C" void SIM_Headless_InstallCrashHandlers(void) {
+ #if defined(__SANITIZE_ADDRESS__)
+     if (!SIM_Headless_Enabled() && !SIM_Control_Enabled()) return;
+ #endif
++#if defined(_WIN32)
++    signal(SIGSEGV, CrashHandler);
++    signal(SIGABRT, CrashHandler);
++    signal(SIGILL, CrashHandler);
++    signal(SIGFPE, CrashHandler);
++#else
+     struct sigaction sa;
+     memset(&sa, 0, sizeof sa);
+     sa.sa_handler = CrashHandler;
+     sigemptyset(&sa.sa_mask);
+     sa.sa_flags = 0;
+     sigaction(SIGSEGV, &sa, nullptr);
++#ifndef _WIN32
+     sigaction(SIGBUS, &sa, nullptr);
++#endif
+     sigaction(SIGABRT, &sa, nullptr);
+     sigaction(SIGILL, &sa, nullptr);
+     // Integer division by zero (e.g. a particle anim curve with a zero
+     // interpolation span) kills x86 builds with SIGFPE but is silent on
+     // ARM; without a handler the headless process just vanishes.
+     sigaction(SIGFPE, &sa, nullptr);
++#endif
+ }
+diff --git a/libraries/sim/src/sim_helpers.cpp b/libraries/sim/src/sim_helpers.cpp
+index 74292d8..bc3d299 100644
+--- a/libraries/sim/src/sim_helpers.cpp
++++ b/libraries/sim/src/sim_helpers.cpp
+@@ -34,6 +34,13 @@
+ #include <crt_externs.h>
+ #include <mach-o/dyld.h>
+ #endif
++#if defined(_WIN32)
++#include <direct.h>
++#include <windows.h>
++#endif
++#include <SDL3/SDL.h>
++
++extern SDL_Window *SIM_GetSDLWindow(void);   // sim_main.cpp
+ 
+ namespace SIM::Helpers {
+ 
+@@ -43,9 +50,16 @@ static const char * kSaveFileFallback = "save.bin";
+ static std::string SaveFile() { return SIM_GetSaveBinPath(); }
+ static std::string BackupDir() {
+     std::string p = SaveFile();
+-    size_t slash = p.find_last_of('/');
++    size_t slash = p.find_last_of("/\\");
+     return (slash == std::string::npos ? std::string("save-backups") : p.substr(0, slash) + "/save-backups");
+ }
++static void Mkdir(const std::string &path) {
++#if defined(_WIN32)
++    _mkdir(path.c_str());
++#else
++    mkdir(path.c_str(), 0755);
++#endif
++}
+ static const size_t kFlashSize = 512 * 1024;
+ static const unsigned kSectorSignature = 0x20060623;   // Gen 4 save block footer signature
+ static const char kDsvCookie[] = "|-DESMUME SAVE-|";
+@@ -155,19 +169,23 @@ static bool WriteFile(const std::string & path, const std::vector<unsigned char>
+     if (!f) return false;
+     bool ok = fwrite(data.data(), 1, data.size(), f) == data.size();
+     ok = (fclose(f) == 0) && ok;
+-    if (!ok || rename(tmp.c_str(), path.c_str()) != 0) { unlink(tmp.c_str()); return false; }
++    if (!ok || !SIM_Platform_AtomicReplace(tmp.c_str(), path.c_str())) { unlink(tmp.c_str()); return false; }
+     return true;
+ }
+ 
+ static std::string BaseName(const std::string & path) {
+-    size_t slash = path.find_last_of('/');
++    size_t slash = path.find_last_of("/\\");
+     return slash == std::string::npos ? path : path.substr(slash + 1);
+ }
+ 
+ static std::string Timestamp() {
+     time_t t = time(nullptr);
+     struct tm tmv;
++#if defined(_WIN32)
++    localtime_s(&tmv, &t);
++#else
+     localtime_r(&t, &tmv);
++#endif
+     char buf[32];
+     strftime(buf, sizeof buf, "%Y%m%d-%H%M%S", &tmv);
+     return buf;
+@@ -258,8 +276,26 @@ static void DoExport(std::string path) {
+     else Toast("Could not write " + path + ": " + strerror(errno));
+ }
+ 
++#if defined(_WIN32)
++static void DoImport(std::string path);   // defined below
++static std::atomic<int> sPendingDialog{0};   // 1 = export, 2 = import (shown by Poll on the main thread)
++static void SDLCALL SaveDialogCallback(void *userdata, const char * const *filelist, int filter) {
++    (void)filter;
++    bool isImport = userdata != nullptr;
++    if (!filelist || !filelist[0]) { sBusy = false; return; }   // cancelled / error: nothing changes
++    std::string path = filelist[0];
++    std::thread([path, isImport] {
++        if (isImport) DoImport(path); else DoExport(path);
++        sBusy = false;
++    }).detach();
++}
++#endif
++
+ void ExportSave(const std::string & path) {
+     if (sBusy.exchange(true)) return;
++#if defined(_WIN32)
++    if (path.empty()) { sPendingDialog = 1; return; }
++#endif
+     std::thread([path] { DoExport(path); sBusy = false; }).detach();
+ }
+ 
+@@ -298,7 +334,25 @@ static void DoImport(std::string path) {
+         return;
+     }
+ 
+-#if defined(__APPLE__) && defined(TARGET_OS_OSX) && TARGET_OS_OSX // ios-platform hook
++#if defined(_WIN32)
++    if (interactive) {
++        std::string msg = "Replace the current save with " + BaseName(path) +
++            "?\n\nThe current save is kept in save-backups. The game restarts to load the imported save; "
++            "progress since your last in-game save is lost.";
++        const SDL_MessageBoxButtonData buttons[] = {
++            { SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, "Cancel" },
++            { SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 1, "Import and Restart" },
++        };
++        SDL_MessageBoxData box{};
++        box.flags = SDL_MESSAGEBOX_WARNING;
++        box.title = "Import save";
++        box.message = msg.c_str();
++        box.numbuttons = 2;
++        box.buttons = buttons;
++        int chosen = 0;
++        if (!SDL_ShowMessageBox(&box, &chosen) || chosen != 1) return;   // cancelled
++    }
++#elif defined(__APPLE__) && defined(TARGET_OS_OSX) && TARGET_OS_OSX // ios-platform hook
+     if (interactive) {
+         std::string script = "activate\ndisplay dialog " +
+                              AppleScriptString("Replace the current save with " + BaseName(path) +
+@@ -315,7 +369,7 @@ static void DoImport(std::string path) {
+     if (ReadFile(SaveFile(), current, 4 * kFlashSize))
+         for (unsigned char b : current) if (b != 0 && b != 0xFF) { blank = false; break; }
+     if (!blank) {
+-        mkdir(BackupDir().c_str(), 0755);
++        Mkdir(BackupDir());
+         std::string backup = BackupDir() + "/save-" + Timestamp() + ".sav";
+         if (!WriteFile(backup, current)) {
+             Toast("Could not back up the current save; nothing imported");
+@@ -338,14 +392,60 @@ void ImportSave(const std::string & path) {
+     // it lost the race, later commands were consumed by the pre-restart
+     // process. Synchronous import restarts at the very next rendered frame.
+     if (SIM_Control_Enabled()) { DoImport(path); sBusy = false; return; }
++#if defined(_WIN32)
++    if (path.empty()) { sPendingDialog = 2; return; }
++#endif
+     std::thread([path] { DoImport(path); sBusy = false; }).detach();
+ }
+ 
+ // ---------------------------------------------------------------------------------------------------------------- restart
+ 
+ void Poll() {
++#if defined(_WIN32)
++    if (int dlg = sPendingDialog.exchange(0)) {
++        static const SDL_DialogFileFilter kFilters[] = {
++            { "DS save (.sav, .dsv)", "sav;dsv" },
++            { "All files", "*" },
++        };
++        const char *docs = SDL_GetUserFolder(SDL_FOLDER_DOCUMENTS);
++        if (dlg == 2) {
++            SDL_ShowOpenFileDialog(SaveDialogCallback, (void *)1, ::SIM_GetSDLWindow(), kFilters, 2, docs, false);
++        } else {
++            std::string suggested = std::string(docs ? docs : "") + "Pokemon Platinum " + Timestamp() + ".sav";
++            SDL_ShowSaveFileDialog(SaveDialogCallback, nullptr, ::SIM_GetSDLWindow(), kFilters, 2, suggested.c_str());
++        }
++    }
++#endif
+     if (!sRestart) return;
+     sRestart = false;
++#if defined(_WIN32)
++    fflush(nullptr);
++    if (SIM_Control_Enabled()) {
++        // No execv-with-same-pipes on Windows: exit with a distinct code and
++        // let the test runner respawn us with the same argv/env/run dir.
++        _exit(75);
++    }
++    {
++        // Interactive: spawn a replacement process with the same command
++        // line, then exit. CREATE_NEW_CONSOLE so the new instance behaves
++        // like a fresh double-click launch.
++        char exe[MAX_PATH];
++        DWORD n = GetModuleFileNameA(nullptr, exe, sizeof exe);
++        if (n > 0 && n < sizeof exe) {
++            std::string cmd = GetCommandLineA();
++            STARTUPINFOA si{}; si.cb = sizeof si;
++            PROCESS_INFORMATION pi{};
++            if (CreateProcessA(exe, cmd.data(), nullptr, nullptr, FALSE,
++                               CREATE_NEW_CONSOLE, nullptr, nullptr, &si, &pi)) {
++                CloseHandle(pi.hThread);
++                CloseHandle(pi.hProcess);
++                _exit(0);
++            }
++        }
++    }
++    Toast("Imported; quit and reopen the game to load it", 8.0);
++    return;
++#else
+  #if defined(__APPLE__) && defined(TARGET_OS_OSX) && TARGET_OS_OSX // ios-platform hook
+     // Run this executable again with the same arguments, working directory and output
+     char exe[PATH_MAX];
+@@ -366,6 +466,7 @@ void Poll() {
+     }
+ #endif
+     Toast("Imported; quit and reopen the game to load it", 8.0);
++#endif
+ }
+ 
+ // ios-platform hook: iOS Files-app import/export for the controls lane.
+@@ -447,7 +548,7 @@ std::vector<SaveSlotEntry> ListSaveSlots() {
+     const char * ddir = SIM_Platform_DataDir();
+     if (wdir && wdir[0] != '\0') {
+         std::string savesDir = std::string(wdir) + "/Saves";
+-        mkdir(savesDir.c_str(), 0755);
++        Mkdir(savesDir);
+         ScanSavesDir(savesDir, true, out, seen);
+     }
+     if (ddir && ddir[0] != '\0') {
+@@ -465,7 +566,7 @@ bool QuickSaveSlot(const std::string & tag) {
+     const char * wdir = SIM_Platform_WritableDir();
+     if (!wdir || wdir[0] == '\0') return false;
+     std::string savesDir = std::string(wdir) + "/Saves";
+-    mkdir(savesDir.c_str(), 0755);
++    Mkdir(savesDir);
+     std::vector<uint8_t> current;
+     if (!ReadFile(SaveFile(), current, kFlashSize) || current.size() < kFlashSize) {
+         Toast("No active save to snapshot yet");
+@@ -504,7 +605,7 @@ bool SwapToSaveSlot(const std::string & path, const std::string & displayName) {
+         bool blank = true;
+         for (uint8_t b : current) { if (b != 0 && b != 0xFF) { blank = false; break; } }
+         if (!blank) {
+-            mkdir(BackupDir().c_str(), 0755);
++            Mkdir(BackupDir());
+             WriteFile(BackupDir() + "/save-" + Timestamp() + ".sav", current);
+         }
+     }
+diff --git a/libraries/sim/src/sim_main.cpp b/libraries/sim/src/sim_main.cpp
+index 5953505..987e442 100644
+--- a/libraries/sim/src/sim_main.cpp
++++ b/libraries/sim/src/sim_main.cpp
+@@ -27,6 +27,9 @@ extern "C" int NitroSpMain(void *arg);
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <unistd.h>
++#if defined(_WIN32)
++static int unsetenv(const char *name) { return _putenv_s(name, ""); }
++#endif
+ 
+ 
+ #include <nitro/gx/g3.h>
+@@ -624,7 +627,14 @@ void *SIM_RenderInit(void *arg) {
+     initParams.windowWidth = (int)windowWidth;
+     initParams.windowHeight = (int)windowHeight;
+     initParams.internalScale = s_SIM_config.internalResolutionScale;
+-    backend.Init(window, initParams);
++    if (!backend.Init(window, initParams)) {
++      fprintf(stderr, "Renderer init failed (backend=%s); see log above.\n", backend.Name());
++      if (!SIM_Headless_Enabled())
++        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Dazzling Platinum",
++            "Could not create a graphics context. Update your GPU drivers, "
++            "or try the other renderer (Renderer=gl / Renderer=gpu in sim_config.ini).", window);
++      _exit(1);
++    }
+     // perf-lifecycle hook: interval 2 records the 60 Hz policy on a 120 Hz
+     // ProMotion swapchain; SDL GPU itself remains in VSYNC present mode.
+     backend.SetSwapInterval(EffectiveSwapInterval());
+@@ -1782,8 +1792,14 @@ void *SIM_Render(void *arg) {
+         SIM::GUI::SetGameLogicPaused(!SIM::GUI::IsGameLogicPaused());
+         continue;
+       }
++#if defined(_WIN32)
++      if (Event.type == SDL_EVENT_KEY_DOWN && (Event.key.mod & SDL_KMOD_CTRL)) {
++        // Ctrl shortcuts (not passed to the game): Ctrl+E export, Ctrl+I import.
++        // (SDL_KMOD_GUI is the Windows key here; Win+E never reaches the app.)
++#else
+       if (Event.type == SDL_EVENT_KEY_DOWN && (Event.key.mod & SDL_KMOD_GUI)) {
+         // Cmd shortcuts (not passed to the game): Cmd+E export the save, Cmd+I import a save
++#endif
+         if (Event.key.key == SDLK_E && !Event.key.repeat) SIM::Helpers::ExportSave();
+         else if (Event.key.key == SDLK_I && !Event.key.repeat) SIM::Helpers::ImportSave();
+         continue;
+@@ -2208,8 +2224,9 @@ void *SIM_Render(void *arg) {
+       clock_gettime(CLOCK_MONOTONIC, &now);
+       s64 wait = (s64)(sPaceDeadline.tv_sec - now.tv_sec) * 1000000000 + (sPaceDeadline.tv_nsec - now.tv_nsec);
+       if (wait > 0) {
+-        struct timespec ts = {(time_t)(wait / 1000000000), (long)(wait % 1000000000)};
+-        nanosleep(&ts, NULL);
++        // SDL_DelayPrecise: high-resolution waitable timer on Windows, where
++        // nanosleep granularity (15.6 ms default) would wreck 60 Hz pacing.
++        SDL_DelayPrecise((Uint64)wait);
+       }
+     } else {
+       sPaceDeadlineValid = false;
+@@ -2338,6 +2355,14 @@ int main(int argc, char *argv[]) {
+   //chdir(SDL_GetBasePath());
+ 
+   SIM_Headless_Init();   // SIM_HEADLESS / SIM_SAVE_PATH / SIM_FIXED_RTC / SIM_SEED / SIM_CONTROL
++#if defined(_WIN32)
++  // Create %APPDATA%\Dazzling Platinum (and migrate a beside-the-exe save)
++  // before config load, then run from the data dir beside the .exe so
++  // cwd-relative game data resolves wherever the game was launched from.
++  // Writable paths stay absolute via the platform path API.
++  SIM_Platform_EnsureWritableDirs();
++  chdir(SIM_Platform_DataDir());
++#endif
+ 
+   // Start up debug system
+   SIM_Dbg_Init();
+@@ -2362,7 +2387,7 @@ int main(int argc, char *argv[]) {
+   #ifdef SDK_BUILD_PROSPERO
+   romFile = fopen("/app0/header.bin", "r");
+   #else
+-  romFile = fopen(SIM_Platform_JoinPath(SIM_Platform_DataDir(), "header.bin"), "r"); // ios-platform hook
++  romFile = fopen(SIM_Platform_JoinPath(SIM_Platform_DataDir(), "header.bin"), "rb"); // ios-platform hook; rb: no CRLF translation on Windows
+   #endif
+ 
+   if (romFile != NULL) {
+diff --git a/libraries/sim/src/sim_platform.cpp b/libraries/sim/src/sim_platform.cpp
+index 1f73a0c..0fa05b0 100644
+--- a/libraries/sim/src/sim_platform.cpp
++++ b/libraries/sim/src/sim_platform.cpp
+@@ -8,6 +8,13 @@
+ #include <cstring>
+ #include <string>
+ #include <sys/stat.h>
++#if defined(_WIN32)
++#include <direct.h>
++#include <io.h>
++#include <windows.h>
++#else
++#include <unistd.h>
++#endif
+ #if defined(__APPLE__)
+ #include <TargetConditionals.h>
+ #endif
+@@ -19,14 +26,62 @@ bool IsIOS() {
+   return false;
+ #endif
+ }
++bool IsWindows() {
++#if defined(_WIN32)
++  return true;
++#else
++  return false;
++#endif
++}
+ std::string JoinStr(const std::string &a, const std::string &b) {
+-  if (a.empty() || a.back() == '/') return a + b;
++  if (a.empty() || a.back() == '/' || a.back() == '\\') return a + b;
+   return a + "/" + b;
+ }
++std::string TrimTrailingSep(std::string r) {
++  while (r.size() > 1 && (r.back() == '/' || r.back() == '\\')) r.pop_back();
++  return r;
++}
++// mkdir -p for the writable tree (APPDATA parents may not exist on first run).
++void MkdirP(const std::string &path) {
++  std::string cur;
++  for (size_t i = 0; i < path.size(); i++) {
++    char c = path[i];
++    cur += c;
++    if (c == '/' || c == '\\') {
++      if (cur.size() > 1 && !(cur.size() == 3 && cur[1] == ':')) {
++#if defined(_WIN32)
++        _mkdir(TrimTrailingSep(cur).c_str());
++#else
++        mkdir(TrimTrailingSep(cur).c_str(), 0755);
++#endif
++      }
++    }
++  }
++#if defined(_WIN32)
++  _mkdir(path.c_str());
++#else
++  mkdir(path.c_str(), 0755);
++#endif
++}
++bool FileExists(const std::string &p) { struct stat st; return stat(p.c_str(), &st) == 0 && !S_ISDIR(st.st_mode); }
++void CopyFileIfMissing(const std::string &dst, const std::string &src) {
++  if (FileExists(dst) || !FileExists(src)) return;
++  FILE *in = fopen(src.c_str(), "rb");
++  FILE *out = in ? fopen(dst.c_str(), "wb") : nullptr;
++  if (in && out) { char buf[65536]; size_t n; while ((n = fread(buf, 1, sizeof buf, in)) > 0) fwrite(buf, 1, n, out); }
++  if (out) fclose(out);
++  if (in) fclose(in);
++}
+ bool DirExists(const std::string &p) { struct stat st; return stat(p.c_str(), &st) == 0 && S_ISDIR(st.st_mode); }
+ const std::string &DataDir() {
+   static std::string d = [] {
+     if (const char *e = getenv("SIM_DATA_DIR"); e && e[0]) return std::string(e);
++    if (IsWindows()) {
++      // Packaged data lives beside the .exe; resolve relative to it, not the
++      // caller's working directory (Explorer shortcut, other cwd, ...).
++      const char *base = SDL_GetBasePath();
++      return TrimTrailingSep(base ? base : ".");
++    }
+     if (!IsIOS()) return std::string(".");
+     const char *base = SDL_GetBasePath();
+     std::string b = base ? base : ".";
+@@ -40,6 +95,16 @@ const std::string &DataDir() {
+ const std::string &WritableDir() {
+   static std::string d = [] {
+     if (const char *e = getenv("SIM_WRITABLE_DIR"); e && e[0]) return std::string(e);
++    if (IsWindows()) {
++      // Per-user writable dir: %APPDATA%\Dazzling Platinum. The install
++      // folder may be read-only, so saves/config/logs never go beside the exe.
++      if (const char *app = getenv("APPDATA"); app && app[0])
++        return JoinStr(TrimTrailingSep(app), "Dazzling Platinum");
++      char *p = SDL_GetPrefPath("", "Dazzling Platinum");
++      std::string r = TrimTrailingSep(p ? p : ".");
++      SDL_free(p);
++      return r;
++    }
+     if (!IsIOS()) return std::string(".");
+     const char *docs = SDL_GetUserFolder(SDL_FOLDER_DOCUMENTS);
+     std::string r = docs ? docs : "";
+@@ -49,7 +114,7 @@ const std::string &WritableDir() {
+   }();
+   return d;
+ }
+-std::string Cached(const std::string &name) { return IsIOS() || getenv("SIM_WRITABLE_DIR") ? JoinStr(WritableDir(), name) : name; }
++std::string Cached(const std::string &name) { return IsIOS() || IsWindows() || getenv("SIM_WRITABLE_DIR") ? JoinStr(WritableDir(), name) : name; }
+ bool sAppSuspended = false;
+ bool sBackgroundSaveFlushed = false;
+ bool sWasPaused = false;
+@@ -87,14 +152,36 @@ const char *SIM_Platform_JoinPath(const char *dir, const char *name) {
+   return buf.c_str();
+ }
+ void SIM_Platform_EnsureWritableDirs(void) {
+-  if (!IsIOS() && !getenv("SIM_WRITABLE_DIR")) return;
++  if (!IsIOS() && !IsWindows() && !getenv("SIM_WRITABLE_DIR")) return;
+   const std::string &w = WritableDir();
+-  mkdir(w.c_str(), 0755);
+-  mkdir(JoinStr(w, "Import").c_str(), 0755);
+-  mkdir(JoinStr(w, "Export").c_str(), 0755);
+-  mkdir(JoinStr(w, "TexturePackDump").c_str(), 0755);
+-  mkdir(JoinStr(w, "Screenshots").c_str(), 0755);
+-  mkdir(JoinStr(w, "save-backups").c_str(), 0755);
++  MkdirP(w);
++  MkdirP(JoinStr(w, "Import"));
++  MkdirP(JoinStr(w, "Export"));
++  MkdirP(JoinStr(w, "TexturePackDump"));
++  MkdirP(JoinStr(w, "Screenshots"));
++  MkdirP(JoinStr(w, "save-backups"));
++  if (IsWindows() && !getenv("SIM_SAVE_PATH")) {
++    // One-time migration: a save/config left beside the exe (portable-style
++    // run or an older build) is copied into the per-user dir, never moved,
++    // and only when the per-user copy does not exist yet.
++    CopyFileIfMissing(JoinStr(w, "save.bin"), JoinStr(DataDir(), "save.bin"));
++    CopyFileIfMissing(JoinStr(w, "sim_config.ini"), JoinStr(DataDir(), "sim_config.ini"));
++    CopyFileIfMissing(JoinStr(w, "sim_config_prj.ini"), JoinStr(DataDir(), "sim_config_prj.ini"));
++  }
++}
++int SIM_Platform_AtomicReplace(const char *tmp, const char *dst) {
++#if defined(_WIN32)
++  return MoveFileExA(tmp, dst, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) ? 1 : 0;
++#else
++  return rename(tmp, dst) == 0 ? 1 : 0;
++#endif
++}
++int SIM_Platform_SyncFd(int fd) {
++#if defined(_WIN32)
++  return _commit(fd) == 0 ? 1 : 0;
++#else
++  return fsync(fd) == 0 ? 1 : 0;
++#endif
+ }
+ int SIM_Platform_SafeArea(SDL_Window *window, SDL_Rect *out) {
+   if (!IsIOS() || !window || !out) return 0;
+diff --git a/libraries/sim/src/sim_save_flash.cpp b/libraries/sim/src/sim_save_flash.cpp
+index de39189..61cceea 100644
+--- a/libraries/sim/src/sim_save_flash.cpp
++++ b/libraries/sim/src/sim_save_flash.cpp
+@@ -19,6 +19,7 @@
+ // bytes the old chunked writes produced (same offsets, same contents), so
+ // save files stay byte-identical and DeSmuME/melonDS compatible.
+ #include "simulator/sim_headless.h"
++#include "simulator/sim_platform.h"
+ 
+ #include <cerrno>
+ #include <cstdio>
+@@ -69,7 +70,11 @@ bool LoadImage() {
+ 
+ bool WriteFileAtomic(const std::string &path, const unsigned char *data, size_t size, bool rotateBackup) {
+     std::string tmp = path + ".tmp";
+-    int fd = open(tmp.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
++    int fd = open(tmp.c_str(), O_WRONLY | O_CREAT | O_TRUNC
++#ifdef _WIN32
++        | O_BINARY
++#endif
++        , 0644);
+     if (fd < 0) return false;
+     size_t off = 0;
+     while (off < size) {
+@@ -77,23 +82,38 @@ bool WriteFileAtomic(const std::string &path, const unsigned char *data, size_t
+         if (w <= 0) { close(fd); unlink(tmp.c_str()); return false; }
+         off += (size_t)w;
+     }
+-    if (fsync(fd) != 0) { close(fd); unlink(tmp.c_str()); return false; }
++    if (!SIM_Platform_SyncFd(fd)) { close(fd); unlink(tmp.c_str()); return false; }
+     if (close(fd) != 0) { unlink(tmp.c_str()); return false; }
++    bool rotated = false;
+     if (rotateBackup) {
+-        // rename() is metadata-only: retain the previous complete save without
+-        // reading or rewriting another 512 KiB image.
+-        if (rename(path.c_str(), (path + ".bak").c_str()) != 0 && errno != ENOENT) {
+-            unlink(tmp.c_str());
+-            return false;
++        // Metadata-only rotation: retain the previous complete save without
++        // reading or rewriting another 512 KiB image. AtomicReplace because
++        // Windows rename() will not overwrite an existing .bak.
++        struct stat st;
++        if (stat(path.c_str(), &st) == 0) {
++            if (!SIM_Platform_AtomicReplace(path.c_str(), (path + ".bak").c_str())) {
++                unlink(tmp.c_str());
++                return false;
++            }
++            rotated = true;
+         }
+     }
+-    if (rename(tmp.c_str(), path.c_str()) != 0) { unlink(tmp.c_str()); return false; }
+-    // One directory fsync persists both metadata rotations.
++    if (!SIM_Platform_AtomicReplace(tmp.c_str(), path.c_str())) {
++        unlink(tmp.c_str());
++        // Failed-write recovery: put the previous save back so the file the
++        // game will load next boot is the last complete one, not missing.
++        if (rotated) SIM_Platform_AtomicReplace((path + ".bak").c_str(), path.c_str());
++        return false;
++    }
++#ifndef _WIN32
++    // One directory fsync persists both metadata rotations. (Windows:
++    // MOVEFILE_WRITE_THROUGH above covers the metadata flush.)
+     std::string dir = ".";
+     size_t slash = path.find_last_of('/');
+     if (slash != std::string::npos) dir = (slash == 0) ? "/" : path.substr(0, slash);
+     int dfd = open(dir.c_str(), O_RDONLY);
+     if (dfd >= 0) { fsync(dfd); close(dfd); }
++#endif
+     return true;
+ }
+ 
+diff --git a/libraries/sim7/include/nanotime.h b/libraries/sim7/include/nanotime.h
+index d6a1b8f..8d59024 100644
+--- a/libraries/sim7/include/nanotime.h
++++ b/libraries/sim7/include/nanotime.h
+@@ -186,7 +186,7 @@ bool nanotime_step(nanotime_step_data* const stepper);
+ #ifndef NOMINMAX
+ #define NOMINMAX
+ #endif
+-#include <Windows.h>
++#include <windows.h>
+ 
+ #ifndef NANOTIME_NOW_IMPLEMENTED
+ uint64_t nanotime_now() {
+@@ -285,7 +285,7 @@ void nanotime_sleep(uint64_t nsec_count) {
+ #ifndef NOMINMAX
+ #define NOMINMAX
+ #endif
+-#include <Windows.h>
++#include <windows.h>
+ void nanotime_yield() {
+ 	YieldProcessor();
+ }
+diff --git a/libraries/sim7/meson.build b/libraries/sim7/meson.build
+index 5833dff..4ba2806 100644
+--- a/libraries/sim7/meson.build
++++ b/libraries/sim7/meson.build
+@@ -38,7 +38,7 @@ libsim7 = library('sim7',
+     pic: build_target == 'nx',
+     sources: [libsim7_srcs, fx_const_h],
+     dependencies: libsim7_dependencies,
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ 
+ nitrosdk_libs += libsim7
+diff --git a/libraries/snd/meson.build b/libraries/snd/meson.build
+index fa94f75..a10c236 100644
+--- a/libraries/snd/meson.build
++++ b/libraries/snd/meson.build
+@@ -21,7 +21,7 @@ libsnd = library('snd',
+     include_directories: nitrosdk_includes,
+     pic: build_target == 'nx',
+     sources: [libsnd_srcs, fx_const_h],
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ endif
+ 
+diff --git a/libraries/spi/meson.build b/libraries/spi/meson.build
+index 078d337..41e0d5f 100644
+--- a/libraries/spi/meson.build
++++ b/libraries/spi/meson.build
+@@ -23,7 +23,7 @@ libspi = library('spi',
+     include_directories: [nitrosdk_includes, libspi_includes],
+     pic: build_target == 'nx',
+     sources: [libspi_srcs, fx_const_h],
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ endif
+ 
+diff --git a/libraries/std/meson.build b/libraries/std/meson.build
+index 9aad1ec..40f852b 100644
+--- a/libraries/std/meson.build
++++ b/libraries/std/meson.build
+@@ -15,7 +15,7 @@ libstd = library('std',
+     include_directories: [nitrosdk_includes, libstd_includes],
+     pic: build_target == 'nx',
+     sources: [libstd_srcs, fx_const_h],
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ endif
+ 
+diff --git a/libraries/stubs/cw/meson.build b/libraries/stubs/cw/meson.build
+index c365401..8418ff6 100644
+--- a/libraries/stubs/cw/meson.build
++++ b/libraries/stubs/cw/meson.build
+@@ -13,7 +13,7 @@ libstubscw = library('stubscw',
+     include_directories: nitrosdk_includes,
+     pic: build_target == 'nx',
+     sources: [libstubscw_srcs, fx_const_h],
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ endif
+ 
+diff --git a/libraries/stubs/isd/meson.build b/libraries/stubs/isd/meson.build
+index c3dbe40..f8b23d9 100644
+--- a/libraries/stubs/isd/meson.build
++++ b/libraries/stubs/isd/meson.build
+@@ -13,7 +13,7 @@ libstubsisd = library('stubsisd',
+     include_directories: nitrosdk_includes,
+     pic: build_target == 'nx',
+     sources: [libstubsisd_srcs, fx_const_h],
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ endif
+ 
+diff --git a/libraries/utest/meson.build b/libraries/utest/meson.build
+index 64a1e0d..652d6be 100644
+--- a/libraries/utest/meson.build
++++ b/libraries/utest/meson.build
+@@ -13,7 +13,7 @@ libutest = library('utest',
+     include_directories: nitrosdk_includes,
+     pic: build_target == 'nx',
+     sources: [libutest_srcs, fx_const_h],
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ endif
+ 
+diff --git a/libraries/wbt/meson.build b/libraries/wbt/meson.build
+index a431861..f60dea1 100644
+--- a/libraries/wbt/meson.build
++++ b/libraries/wbt/meson.build
+@@ -13,7 +13,7 @@ libwbt = library('wbt',
+     include_directories: nitrosdk_includes,
+     pic: build_target == 'nx',
+     sources: [libwbt_srcs, fx_const_h],
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ endif
+ 
+diff --git a/libraries/wfs/meson.build b/libraries/wfs/meson.build
+index 8132ebf..e2f4983 100644
+--- a/libraries/wfs/meson.build
++++ b/libraries/wfs/meson.build
+@@ -13,7 +13,7 @@ libwfs = library('wfs',
+     include_directories: nitrosdk_includes,
+     pic: build_target == 'nx',
+     sources: [libwfs_srcs, fx_const_h],
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ endif
+ 
+diff --git a/libraries/wm/meson.build b/libraries/wm/meson.build
+index 7887ec6..bd0ece1 100644
+--- a/libraries/wm/meson.build
++++ b/libraries/wm/meson.build
+@@ -15,7 +15,7 @@ libwm = library('wm',
+     include_directories: [nitrosdk_includes, libwm_includes],
+     pic: build_target == 'nx',
+     sources: [libwm_srcs, fx_const_h],
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ endif
+ 
+diff --git a/libraries/wvr/meson.build b/libraries/wvr/meson.build
+index c0daf88..6dcd7b0 100644
+--- a/libraries/wvr/meson.build
++++ b/libraries/wvr/meson.build
+@@ -21,7 +21,7 @@ libwvr = library('wvr',
+     include_directories: nitrosdk_includes,
+     pic: build_target == 'nx',
+     sources: [libwvr_srcs, fx_const_h],
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ endif
+ 
+diff --git a/libraries/wxc/meson.build b/libraries/wxc/meson.build
+index 6eec632..2876d55 100644
+--- a/libraries/wxc/meson.build
++++ b/libraries/wxc/meson.build
+@@ -5,7 +5,7 @@ libwxc = library('wxc',
+     include_directories: [nitrosdk_includes],
+     pic: build_target == 'nx',
+     sources: [libwxc_srcs, fx_const_h],
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ 
+ nitrosdk_libs += libwxc
+diff --git a/meson.build b/meson.build
+index 3f43b82..ed3d182 100644
+--- a/meson.build
++++ b/meson.build
+@@ -12,6 +12,9 @@ fs = import('fs')
+ buildtype = get_option('buildtype')
+ cc = meson.get_compiler('c')
+ build_target = get_option('build_target')
++# Desktop targets build native on their own OS (macOS/Windows fake-cross);
++# cross-compiling (e.g. Linux -> Windows) makes them host targets instead.
++sdk_native = (build_target == 'linux' or build_target == 'win64') and build_machine.system() == host_machine.system()
+ sdk_version_major = get_option('sdk_version_major')
+ hardware_type = get_option('hardware_type')
+ 
+@@ -58,12 +61,12 @@ cpp_args = shared_args
+ 
+ add_project_arguments(c_args,
+     language: 'c',
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ 
+ add_project_arguments(cpp_args,
+     language: 'c',
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ 
+ nitrosdk_args = [
+@@ -199,12 +202,12 @@ nitrosdk_arm7_args_dep = declare_dependency(
+ 
+ add_project_arguments(nitrosdk_args,
+     language: 'c',
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ 
+ add_project_arguments(nitrosdk_args,
+     language: 'cpp',
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ 
+ ############################################################

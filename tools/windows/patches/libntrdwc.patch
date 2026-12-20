@@ -1,0 +1,222 @@
+diff --git a/libraries/ac/meson.build b/libraries/ac/meson.build
+index bc6da46..4bc6e52 100644
+--- a/libraries/ac/meson.build
++++ b/libraries/ac/meson.build
+@@ -8,7 +8,7 @@ else
+         include_directories: [nitrodwc_includes, libdwcac_includes],
+         pic: true,
+         sources: libdwcac_srcs,
+-        native: (build_target == 'linux' or build_target == 'win64')
++        native: sdk_native
+     )
+ 
+     nitrodwc_libs += libdwcac
+diff --git a/libraries/account/meson.build b/libraries/account/meson.build
+index af979cd..95b72af 100644
+--- a/libraries/account/meson.build
++++ b/libraries/account/meson.build
+@@ -5,7 +5,7 @@ libdwcaccount = library('dwcaccount',
+     include_directories: nitrodwc_includes,
+     pic: true,
+     sources: libdwcaccount_srcs,
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ 
+ nitrodwc_libs += libdwcaccount
+diff --git a/libraries/auth/meson.build b/libraries/auth/meson.build
+index d5456e4..618fc1a 100644
+--- a/libraries/auth/meson.build
++++ b/libraries/auth/meson.build
+@@ -8,7 +8,7 @@ else
+         include_directories: [nitrodwc_includes, libdwcauth_includes],
+         pic: true,
+         sources: libdwcauth_srcs,
+-        native: (build_target == 'linux' or build_target == 'win64')
++        native: sdk_native
+     )
+ 
+     nitrodwc_libs += libdwcauth
+diff --git a/libraries/base/meson.build b/libraries/base/meson.build
+index ddb1ac0..e0ac0f8 100644
+--- a/libraries/base/meson.build
++++ b/libraries/base/meson.build
+@@ -5,7 +5,7 @@ libdwcbase = library('dwcbase',
+     include_directories: nitrodwc_includes,
+     pic: true,
+     sources: libdwcbase_srcs,
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ 
+ nitrodwc_libs += libdwcbase
+diff --git a/libraries/bm/meson.build b/libraries/bm/meson.build
+index 596fa64..a49e087 100644
+--- a/libraries/bm/meson.build
++++ b/libraries/bm/meson.build
+@@ -8,7 +8,7 @@ else
+         include_directories: [nitrodwc_includes, libdwcbm_includes],
+         pic: true,
+         sources: libdwcbm_srcs,
+-        native: (build_target == 'linux' or build_target == 'win64')
++        native: sdk_native
+     )
+ 
+     nitrodwc_libs += libdwcbm
+diff --git a/libraries/gs/chat/meson.build b/libraries/gs/chat/meson.build
+index dc2a174..cd5384e 100644
+--- a/libraries/gs/chat/meson.build
++++ b/libraries/gs/chat/meson.build
+@@ -10,7 +10,7 @@ libdwcgschat = library('dwcgschat',
+         'chatMain.c',
+         'chatSocket.c'
+     ),
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ 
+ nitrodwc_libs += libdwcgschat
+diff --git a/libraries/gs/common/meson.build b/libraries/gs/common/meson.build
+index f9b627e..95a3ad5 100644
+--- a/libraries/gs/common/meson.build
++++ b/libraries/gs/common/meson.build
+@@ -10,7 +10,7 @@ libdwcgscommon = library('dwcgscommon',
+         '../nonport.c',
+         '../stringutil.c'
+     ),
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ 
+ nitrodwc_libs += libdwcgscommon
+diff --git a/libraries/gs/ghttp/meson.build b/libraries/gs/ghttp/meson.build
+index 5e63322..084221f 100644
+--- a/libraries/gs/ghttp/meson.build
++++ b/libraries/gs/ghttp/meson.build
+@@ -12,7 +12,7 @@ libdwcgsghttp = library('dwcgsghttp',
+         'ghttpPost.c',
+         'ghttpProcess.c'
+     ),
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ 
+ nitrodwc_libs += libdwcgsghttp
+diff --git a/libraries/gs/gp/meson.build b/libraries/gs/gp/meson.build
+index 641fdd1..0c8cafd 100644
+--- a/libraries/gs/gp/meson.build
++++ b/libraries/gs/gp/meson.build
+@@ -18,7 +18,7 @@ libdwcgsgp = library('dwcgsgp',
+         'gpiUnique.c',
+         'gpiUtility.c'
+     ),
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ 
+ nitrodwc_libs += libdwcgsgp
+diff --git a/libraries/gs/gstats/meson.build b/libraries/gs/gstats/meson.build
+index 07413e3..eb21151 100644
+--- a/libraries/gs/gstats/meson.build
++++ b/libraries/gs/gstats/meson.build
+@@ -6,7 +6,7 @@ libdwcgsgstats = library('dwcgsgstats',
+         'gbucket.c',
+         'gstats.c'
+     ),
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ 
+ nitrodwc_libs += libdwcgsgstats
+diff --git a/libraries/gs/gt2/meson.build b/libraries/gs/gt2/meson.build
+index 22ebf55..6a24475 100644
+--- a/libraries/gs/gt2/meson.build
++++ b/libraries/gs/gt2/meson.build
+@@ -14,7 +14,7 @@ libdwcgsgt2 = library('dwcgsgt2',
+         'gt2Socket.c',
+         'gt2Utility.c'
+     ),
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ 
+ nitrodwc_libs += libdwcgsgt2
+diff --git a/libraries/gs/natneg/meson.build b/libraries/gs/natneg/meson.build
+index 853f090..133c1f1 100644
+--- a/libraries/gs/natneg/meson.build
++++ b/libraries/gs/natneg/meson.build
+@@ -5,7 +5,7 @@ libdwcnatneg = library('dwcgsnatneg',
+     sources: files(
+         'natneg.c'
+     ),
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ 
+ nitrodwc_libs += libdwcnatneg
+diff --git a/libraries/gs/qr2/meson.build b/libraries/gs/qr2/meson.build
+index ec87674..3389237 100644
+--- a/libraries/gs/qr2/meson.build
++++ b/libraries/gs/qr2/meson.build
+@@ -6,7 +6,7 @@ libdwcgsqr2 = library('dwcgsqr2',
+         'qr2.c',
+         'qr2regkeys.c'
+     ),
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ 
+ nitrodwc_libs += libdwcgsqr2
+diff --git a/libraries/gs/serverbrowsing/meson.build b/libraries/gs/serverbrowsing/meson.build
+index de64063..024341d 100644
+--- a/libraries/gs/serverbrowsing/meson.build
++++ b/libraries/gs/serverbrowsing/meson.build
+@@ -9,7 +9,7 @@ libdwcgsserverbrowsing = library('dwcgsserverbrowsing',
+         'sb_serverbrowsing.c',
+         'sb_serverlist.c'
+     ),
+-    native: (build_target == 'linux' or build_target == 'win64')
++    native: sdk_native
+ )
+ 
+ nitrodwc_libs += libdwcgsserverbrowsing
+diff --git a/libraries/nd/meson.build b/libraries/nd/meson.build
+index 009e991..83e44de 100644
+--- a/libraries/nd/meson.build
++++ b/libraries/nd/meson.build
+@@ -7,7 +7,7 @@ else
+         include_directories: [nitrodwc_includes],
+         pic: build_target == 'nx',
+         sources: libdwcnd_srcs,
+-        native: (build_target == 'linux' or build_target == 'win64')
++        native: sdk_native
+     )
+ 
+     nitrodwc_libs += libdwcnd
+diff --git a/libraries/nhttp/meson.build b/libraries/nhttp/meson.build
+index 5573494..90441a7 100644
+--- a/libraries/nhttp/meson.build
++++ b/libraries/nhttp/meson.build
+@@ -7,7 +7,7 @@ else
+         include_directories: [nitrodwc_includes],
+         pic: build_target == 'nx',
+         sources: libdwcnhttp_srcs,
+-        native: (build_target == 'linux' or build_target == 'win64')
++        native: sdk_native
+     )
+ 
+     nitrodwc_libs += libdwcnhttp
+diff --git a/meson.build b/meson.build
+index 0bf1115..38cb8aa 100644
+--- a/meson.build
++++ b/meson.build
+@@ -12,6 +12,9 @@ fs = import('fs')
+ buildtype = get_option('buildtype')
+ cc = meson.get_compiler('c')
+ build_target = get_option('build_target')
++# Desktop targets build native on their own OS (macOS/Windows fake-cross);
++# cross-compiling (e.g. Linux -> Windows) makes them host targets instead.
++sdk_native = (build_target == 'linux' or build_target == 'win64') and build_machine.system() == host_machine.system()
+ 
+ ############################################################
+ ###                    COMPILER FLAGS                    ###

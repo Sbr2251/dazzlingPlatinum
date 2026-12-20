@@ -1,4 +1,6 @@
-# Build directories (macOS & iOS SDL3/Metal)
+# Build directories (macOS & iOS SDL3/Metal, Windows x64)
+/build_win64/
+/build_win64_release/
 /build_macos/
 /build_macos_release/
 /build_macos_asan/
@@ -61,6 +63,17 @@ __pycache__
 .python-version
 compile_commands.json
 diff.txt
+
+# Windows runtime leftovers (saves/config live in %APPDATA% for players)
+*.dll
+save.bin
+save.bin.bak
+save.bin.tmp
+sim_config.ini
+sim_config_prj.ini
+imgui.ini
+log.txt
+windows-smoke.json
 
 # Save files
 *.dsv
