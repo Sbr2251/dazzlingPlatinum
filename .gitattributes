@@ -5,6 +5,9 @@
 *.s text eol=lf
 *.inc text eol=lf
 *.sh text eol=lf
+/tools/macos/patches/REVISIONS text eol=lf
+/tools/macos/patches/*.patch text eol=lf
+/tools/windows/patches/*.patch text eol=lf
 *.py text eol=lf
 *.sha1 text eol=lf
 *.json text eol=lf
