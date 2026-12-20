@@ -1,6 +1,6 @@
-# Pokémon Dazzling Platinum (macOS & iOS)
+# Pokémon Dazzling Platinum (macOS, iOS & Windows)
 
-Native macOS (Apple Silicon) and iOS SDL3 + Metal port of Pokémon Dazzling Platinum, built directly from source.
+Native macOS (Apple Silicon), iOS, and Windows x64 SDL3 port of Pokémon Dazzling Platinum, built directly from source.
 
 ## Quick Start
 
@@ -22,6 +22,19 @@ tools/ios/build.sh device   # Device .app + unsigned .ipa for Sideloadly
 ```
 
 See [`docs/ios.md`](docs/ios.md) for full iOS build and sideload instructions.
+
+### Windows x64
+
+In the MSYS2 **UCRT64** shell:
+
+```sh
+tools/windows/setup_msys2.sh
+tools/windows/build.sh release
+# play: build_win64_release/package/Dazzling Platinum.exe
+```
+
+See [`README_windows.md`](README_windows.md) for controls, save locations
+(`%APPDATA%\Dazzling Platinum`), renderer fallback, and troubleshooting.
 
 ### Static Checks & Headless Scenario Suite
 

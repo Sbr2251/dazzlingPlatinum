@@ -1,6 +1,6 @@
-# Installation & Build Guide (macOS & iOS)
+# Installation & Build Guide (macOS, iOS & Windows)
 
-Dazzling Platinum builds natively as a macOS (Apple Silicon) app and an iOS (arm64) app using SDL3 + Metal. No external ROM is required — all game assets are compiled directly from this repository.
+Dazzling Platinum builds natively as a macOS (Apple Silicon) app, an iOS (arm64) app, and a Windows x64 executable using SDL3. No external ROM is required — all game assets are compiled directly from this repository.
 
 ## macOS (Apple Silicon)
 
@@ -74,6 +74,37 @@ The first iOS build automatically builds static dependencies (SDL3, zlib, libpng
 
 ---
 
+## Windows x64
+
+### 1. Prerequisites
+
+Install [MSYS2](https://www.msys2.org), open the **MSYS2 UCRT64** shell
+(not MSYS, not MINGW64), and install the build packages:
+
+```sh
+tools/windows/setup_msys2.sh
+```
+
+(`arm-none-eabi-gcc` is build-time only, as on macOS.)
+
+### 2. Build & Run
+
+```sh
+# Developer build -> build_win64/main.exe (DLLs staged beside it)
+tools/windows/build.sh dev
+
+# Release build + relocatable package folder (runs without MSYS2 on PATH)
+tools/windows/build.sh release
+# then double-click build_win64_release/package/Dazzling Platinum.exe
+```
+
+`make windows` / `make windows-release` do the same. Saves and config live
+in `%APPDATA%\Dazzling Platinum`; the package folder may be read-only.
+See [`README_windows.md`](README_windows.md) for controls, the
+Vulkan/OpenGL renderer fallback, and troubleshooting.
+
+---
+
 ## Verification
 
 ```sh
@@ -82,4 +113,8 @@ python3 tools/dazzling/test/static_checks.py
 
 # Headless lockstep scenario & visual regression suite
 python3 tools/dazzling/test/run.py -j 2
+
+# Windows smoke tier, both renderers
+python3 tools/dazzling/test/run.py --game build_win64/main.exe \
+    --tier smoke --compare-backends -j 2 --json-report windows-smoke.json
 ```
