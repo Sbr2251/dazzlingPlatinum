@@ -444,10 +444,18 @@ index 711a443..5e5ebc5 100644
  #include <windows.h>
  #endif
 diff --git a/libraries/sim/src/render_gl/sim_render_gl.cpp b/libraries/sim/src/render_gl/sim_render_gl.cpp
-index 5f952c6..ff9ae73 100644
+index 5f952c6..46d817a 100644
 --- a/libraries/sim/src/render_gl/sim_render_gl.cpp
 +++ b/libraries/sim/src/render_gl/sim_render_gl.cpp
-@@ -152,6 +152,13 @@ class GlBackend : public Backend {
+@@ -10,6 +10,7 @@
+ 
+ #include <SDL3/SDL.h>
+ #include <simulator/sim_opengl.h>
++#include <simulator/sim_debug.h>
+ #include <simulator/sim.h>
+ #include <simulator/sim_shaders.hpp>
+ #include <simulator/sim_g3_GlobalState.hpp>
+@@ -152,16 +153,29 @@ class GlBackend : public Backend {
    bool Init(SDL_Window *window, const InitParams &params) override {
      mWindow = window;
      mContext = SDL_GL_CreateContext(window);
@@ -460,7 +468,38 @@ index 5f952c6..ff9ae73 100644
 +    }
      SIM::InitRenderContextManager(window, mContext);
  #ifndef SDK_BUILD_PROSPERO
-     gladLoadGLLoader((GLADloadproc)SDL_GL_GetProcAddress);
+-    gladLoadGLLoader((GLADloadproc)SDL_GL_GetProcAddress);
++    if (!gladLoadGLLoader((GLADloadproc)SDL_GL_GetProcAddress) || !GLAD_GL_VERSION_4_2) {
++      fprintf(stderr, "Renderer: Windows requires OpenGL 4.2 or later. Update the graphics driver.\n");
++      return false;
++    }
++    SIM_Dbg_Printf("OpenGL: %s / %s\n", glGetString(GL_RENDERER), glGetString(GL_VERSION));
+ #endif
+     glViewport(0, 0, params.windowWidth, params.windowHeight);
+     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+     glClear(GL_DEPTH_BUFFER_BIT | GL_COLOR_BUFFER_BIT);
+ #ifndef SDK_BUILD_MACOS
+-    glEnable(GL_DEBUG_OUTPUT);
+-    glDebugMessageCallback(MessageCallback, nullptr);
++    if (glDebugMessageCallback) {
++      glEnable(GL_DEBUG_OUTPUT);
++      glDebugMessageCallback(MessageCallback, nullptr);
++    }
+ #endif
+     // 2D layer textures.
+     glGenTextures(4, mBgTex);
+@@ -912,8 +926,9 @@ class GlBackend : public Backend {
+ 
+   void DebugMarker(const char *message, int length) override {
+ #ifndef SDK_BUILD_MACOS
+-    glDebugMessageInsert(GL_DEBUG_SOURCE_APPLICATION, GL_DEBUG_TYPE_OTHER,
+-                         1337, GL_DEBUG_SEVERITY_NOTIFICATION, length, message);
++    if (glDebugMessageInsert)
++      glDebugMessageInsert(GL_DEBUG_SOURCE_APPLICATION, GL_DEBUG_TYPE_OTHER,
++                           1337, GL_DEBUG_SEVERITY_NOTIFICATION, length, message);
+ #else
+     (void)message;
+     (void)length;
 diff --git a/libraries/sim/src/render_gpu/fx_texpack.cpp b/libraries/sim/src/render_gpu/fx_texpack.cpp
 index 90f56b2..e021b01 100644
 --- a/libraries/sim/src/render_gpu/fx_texpack.cpp
