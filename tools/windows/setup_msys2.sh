@@ -10,7 +10,9 @@ if [ "${MSYSTEM:-}" != "UCRT64" ]; then
   exit 1
 fi
 pacman -S --needed --noconfirm \
-  git make \
+  git make flex bison \
+  mingw-w64-ucrt-x86_64-glslang \
+  mingw-w64-ucrt-x86_64-spirv-cross \
   mingw-w64-ucrt-x86_64-gcc \
   mingw-w64-ucrt-x86_64-sdl3 \
   mingw-w64-ucrt-x86_64-enet \

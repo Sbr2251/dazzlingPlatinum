@@ -68,8 +68,7 @@ Prerequisites: [MSYS2](https://www.msys2.org) with the **UCRT64** shell
 (not MSYS, not MINGW64). Then, in the UCRT64 shell:
 
 ```sh
-tools/windows/setup_msys2.sh   # pacman packages: gcc, sdl3, enet, libpng,
-                               # nasm, ninja, pkgconf, python, arm-none-eabi-gcc
+bash tools/windows/setup_msys2.sh  # compiler, SDL3, asset and shader tools
 tools/windows/build.sh dev     # -> build_win64/main.exe (+ DLLs beside it)
 tools/windows/build.sh release # -> build_win64_release/ + package/ folder
 ```
