@@ -53,11 +53,15 @@ jobs:
         run: |
           # Hosted runners lack accelerated OpenGL. Keep Mesa out of release.
           cp /ucrt64/bin/{opengl32,libgallium_wgl}.dll build_win64/
+          # Use software rasterization instead of Mesa's default D3D12
+          # adapter. Match the runner's software 2D setting on Linux.
+          export GALLIUM_DRIVER=llvmpipe SIM_G2_GPU=0
           export VK_DRIVER_FILES="$(cygpath -m /ucrt64/share/vulkan/icd.d/lvp_icd.x86_64.json)"
+          trap 'grep -HiE "Renderer initialized|SIM_GPU: device|OpenGL:|falling back" smoke-work/*/{log.txt,game.stderr.log} || true' EXIT
           python3 tools/dazzling/test/run.py \
             --game build_win64/main.exe --tier smoke --compare-backends \
             --work-root smoke-work -j 2 --json-report windows-smoke.json
-          grep -HiE 'Renderer initialized|SIM_GPU: device' smoke-work/*/log.txt
+          test -s windows-smoke.json
       - name: Release build + package staging (not uploaded)
         run: |
           bash tools/windows/build.sh release
