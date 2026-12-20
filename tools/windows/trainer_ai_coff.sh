@@ -21,6 +21,8 @@ arm-none-eabi-objcopy -O binary -j .text "$tmp/elf.o" "$tmp/script.bin"
 # .incbin needs a path the assembler can open; use forward slashes (MinGW
 # accepts them) and escape backslashes for the string literal.
 bin=$(printf '%s' "$tmp/script.bin" | sed 's/\\/\//g')
+# MSYS translates command-line arguments, but not paths inside assembly.
+if command -v cygpath >/dev/null 2>&1; then bin=$(cygpath -am "$tmp/script.bin"); fi
 cat > "$tmp/wrap.s" <<WRAP
     .section .rdata,"dr"
     .balign 4
