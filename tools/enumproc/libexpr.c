@@ -141,7 +141,8 @@ struct evalstack {
         default: assert(0 && "illegal op-type");                                        \
         }                                                                               \
                                                                                         \
-        push(stk, nums, r);                                                             \
+        if (r < LONG_MIN || r > LONG_MAX) fail((o).pos);                                \
+        push(stk, nums, (long)r);                                                       \
     } while (0)
 
 #define evalunary(o)                                                     \

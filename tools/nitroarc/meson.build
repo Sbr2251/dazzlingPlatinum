@@ -38,6 +38,7 @@ nitroarc_exe = executable(
     ),
     c_args: nitroarc_cflags,
     dependencies: nitroarc_dep,
+    link_args: build_machine.system() == 'windows' ? ['-lshlwapi'] : [],
     install: false,
     native: true,
 )

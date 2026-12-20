@@ -90,21 +90,22 @@ int load_file(const char *path, char **out_buf, size_t *out_size) {
         goto cleanup;
     }
 
-    if ((buf = calloc(fsize + 1, 1)) == NULL) {
+    const size_t size = (size_t)fsize;
+    if ((buf = calloc(size + 1, 1)) == NULL) {
         progerr("alloc failure for file '%s': %s", path, strerror(errno));
         errc = PROGRAM_EALLOC;
         goto cleanup;
     }
 
-    long nread = fread(buf, 1, fsize, f);
-    if (nread != fsize) {
+    size_t nread = fread(buf, 1, size, f);
+    if (nread != size) {
         progerr("I/O failure for file '%s': %s", path, strerror(errno));
         errc = PROGRAM_EFILEIO;
         goto cleanup;
     }
 
     *out_buf  = buf;
-    *out_size = fsize;
+    *out_size = size;
     fclose(f);
     return PROGRAM_ENONE;
 
