@@ -29,7 +29,9 @@ MESON="$PYTHON $ROOT/subprojects/meson-1.12.0/meson.py"
 # Subprojects at the patched revisions, patches applied once. The pin list is
 # the macOS one plus libvct (unpinned upstream; pinned here so the Windows
 # patch layer has a stable base). Windows patches apply after macOS patches.
-$MESON subprojects download >/dev/null
+# Windows msvcrt.locking times out if another checkout holds .wraplock for
+# more than ten seconds. Serialise downloads, not the build itself.
+$MESON subprojects download -j 1
 apply_patch() { # <dir> <patch>
   local d=$1 patch=$2
   [ -f "$patch" ] || return 0
@@ -52,8 +54,14 @@ while read -r name rev; do
   if [ "$(git -C "$d" rev-parse HEAD)" != "$rev" ] && ! git -C "$d" merge-base --is-ancestor "$rev" HEAD 2>/dev/null; then
     git -C "$d" fetch -q --depth 1 origin "$rev" && git -C "$d" checkout -q "$rev"
   fi
+  # The Windows layer modifies files created by the macOS layer. After
+  # both are applied, the lower layer alone can no longer reverse cleanly.
+  win_patch="$ROOT/tools/windows/patches/$name.patch"
+  if [ -f "$win_patch" ] && git -C "$d" apply --reverse --check "$win_patch" 2>/dev/null; then
+    continue
+  fi
   apply_patch "$d" "$ROOT/tools/macos/patches/$name.patch"
-  apply_patch "$d" "$ROOT/tools/windows/patches/$name.patch"
+  apply_patch "$d" "$win_patch"
 done <<EOF
 $(cat tools/macos/patches/REVISIONS)
 libvct a34ad47fc0d7d964483c287759b704b3b1f3b967
