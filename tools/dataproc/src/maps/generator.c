@@ -97,7 +97,7 @@ static void EnsureDir(const char *path)
 
 // Windows Ninja cannot execute script shebangs itself.
 #ifdef _WIN32
-#define SCRIPT_SHELL "bash "
+#define SCRIPT_SHELL "env bash "
 #define PYTHON_CMD "python3 "
 #else
 #define SCRIPT_SHELL ""

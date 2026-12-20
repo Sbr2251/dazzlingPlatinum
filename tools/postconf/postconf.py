@@ -2,6 +2,8 @@
 
 import os
 import re
+import shutil
+from pathlib import Path
 
 BUILD_DIRECTORY = os.environ["MESON_BUILD_ROOT"]
 
@@ -35,6 +37,14 @@ def main():
     with open(build_ninja, 'r') as f_in, open(compile_commands, 'r') as cc_in:
         build_ninja_str = f_in.read()
         compile_commands_str = cc_in.read()
+
+    if os.name == 'nt':
+        # CreateProcess searches System32 before PATH, so a bare bash can
+        # launch the WSL shim instead of the MSYS2 interpreter.
+        bash = shutil.which('bash.exe')
+        if not bash:
+            raise RuntimeError("Could not find MSYS2 bash.exe on PATH")
+        build_ninja_str = build_ninja_str.replace('COMMAND = "bash" ', f'COMMAND = "{Path(bash).as_posix()}" ')
 
     build_ninja_str = backslash_to_forward_slash(build_ninja_str)
     build_ninja_str = fix_static_libs(build_ninja_str)

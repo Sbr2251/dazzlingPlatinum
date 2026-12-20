@@ -394,6 +394,10 @@ main = executable('main',
 ###                  APP BUNDLE / DATA                   ###
 ############################################################
 copy_files_script = files('tools/scripts/copy_pc_files.sh')
+if build_machine.system() == 'windows'
+    # Windows CreateProcess cannot start a shell script via its shebang.
+    copy_files_script = [find_program('bash', native: true)] + copy_files_script
+endif
 copy_files_mode = build_target == 'ios' ? '-ios' : ''
 if is_windows
     copy_files_mode = '-win64'
