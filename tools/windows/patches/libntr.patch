@@ -20,6 +20,19 @@ index 6a7a915..671029e 100644
  typedef signed int s32;
  #else
  typedef signed long s32;
+diff --git a/include/simulator/sim_helpers.hpp b/include/simulator/sim_helpers.hpp
+index 28b3342..1cc27a0 100644
+--- a/include/simulator/sim_helpers.hpp
++++ b/include/simulator/sim_helpers.hpp
+@@ -19,7 +19,7 @@ void ExportSave(const std::string & path = "");
+ 
+ // Import a save (.sav raw or DeSmuME .dsv), keeping a backup of the current one, then restart the game so it loads.
+ // With an empty path a file dialog asks which, and the player confirms (macOS). A given path is imported without asking.
+-void ImportSave(const std::string & path = "");
++bool ImportSave(const std::string & path = "");   // false: busy, or (control mode) import failed, no restart
+ 
+ // ios-platform hook: iOS Documents/Import + Documents/Export (Files app). Controls lane binds these to buttons.
+ void ExportSaveToDocuments();
 diff --git a/include/simulator/sim_platform.h b/include/simulator/sim_platform.h
 index f1bfb18..0627bcb 100644
 --- a/include/simulator/sim_platform.h
@@ -496,7 +509,7 @@ index 36b6d5f..39b7b3a 100644
          // The reply fd survives execv restarts (save import) via SIM_CONTROL_REPLY_FD.
          const char *rfd = getenv("SIM_CONTROL_REPLY_FD");
 diff --git a/libraries/sim/src/sim_headless_control.cpp b/libraries/sim/src/sim_headless_control.cpp
-index 44b8fdc..1d394f5 100644
+index 44b8fdc..18c503c 100644
 --- a/libraries/sim/src/sim_headless_control.cpp
 +++ b/libraries/sim/src/sim_headless_control.cpp
 @@ -22,7 +22,14 @@
@@ -638,6 +651,22 @@ index 44b8fdc..1d394f5 100644
  
  static void PerfJson(char *out, size_t cap) {
      SimPerfCounters f{}, t{}; SIM_Perf_Get(&f, &t);
+@@ -360,8 +462,14 @@ static bool HandleCommand(const std::string &line) {
+     if (cmd == "import_save") {
+         std::string path;
+         if (!JsonString(line, "path", &path)) { ReplyError("import_save needs path"); return false; }
++        // Import first, reply second: a missing/invalid save must not claim
++        // a restart that will never happen (the Windows runner respawns on
++        // exit 75 and would wait forever; POSIX would silently continue).
++        if (!SIM::Helpers::ImportSave(path)) {
++            ReplyError("import_save failed (missing or invalid save)");
++            return false;
++        }
+         ReplyOk("\"restarting\":true");
+-        SIM::Helpers::ImportSave(path);   // restarts the process (fds survive execv)
+         s_budget = 30;                    // let Poll() perform the restart
+         return true;
+     }
 diff --git a/libraries/sim/src/sim_headless_watchdog.cpp b/libraries/sim/src/sim_headless_watchdog.cpp
 index 2f56b39..d2c2d2d 100644
 --- a/libraries/sim/src/sim_headless_watchdog.cpp
@@ -713,7 +742,7 @@ index 2f56b39..d2c2d2d 100644
 +#endif
  }
 diff --git a/libraries/sim/src/sim_helpers.cpp b/libraries/sim/src/sim_helpers.cpp
-index 74292d8..bc3d299 100644
+index 74292d8..59c3b8b 100644
 --- a/libraries/sim/src/sim_helpers.cpp
 +++ b/libraries/sim/src/sim_helpers.cpp
 @@ -34,6 +34,13 @@
@@ -774,12 +803,12 @@ index 74292d8..bc3d299 100644
      char buf[32];
      strftime(buf, sizeof buf, "%Y%m%d-%H%M%S", &tmv);
      return buf;
-@@ -258,8 +276,26 @@ static void DoExport(std::string path) {
+@@ -258,30 +276,50 @@ static void DoExport(std::string path) {
      else Toast("Could not write " + path + ": " + strerror(errno));
  }
  
 +#if defined(_WIN32)
-+static void DoImport(std::string path);   // defined below
++static bool DoImport(std::string path, bool confirm = false);   // defined below
 +static std::atomic<int> sPendingDialog{0};   // 1 = export, 2 = import (shown by Poll on the main thread)
 +static void SDLCALL SaveDialogCallback(void *userdata, const char * const *filelist, int filter) {
 +    (void)filter;
@@ -787,7 +816,7 @@ index 74292d8..bc3d299 100644
 +    if (!filelist || !filelist[0]) { sBusy = false; return; }   // cancelled / error: nothing changes
 +    std::string path = filelist[0];
 +    std::thread([path, isImport] {
-+        if (isImport) DoImport(path); else DoExport(path);
++        if (isImport) DoImport(path, true); else DoExport(path);
 +        sBusy = false;
 +    }).detach();
 +}
@@ -801,13 +830,45 @@ index 74292d8..bc3d299 100644
      std::thread([path] { DoExport(path); sBusy = false; }).detach();
  }
  
-@@ -298,7 +334,25 @@ static void DoImport(std::string path) {
-         return;
+ // ---------------------------------------------------------------------------------------------------------------- import
+ 
+-static void DoImport(std::string path) {
++// Returns true when the import succeeded and a restart is scheduled.
++static bool DoImport(std::string path, bool confirm) {
+     bool interactive = path.empty();
++    if (interactive) confirm = true;
+ #if defined(__APPLE__) && defined(TARGET_OS_OSX) && TARGET_OS_OSX // ios-platform hook
+     if (interactive) {
+         std::string script = "activate\nPOSIX path of (choose file with prompt " +
+                              AppleScriptString("Import a save (.sav, or a DeSmuME .dsv)") +
+                              " default location (POSIX file " + AppleScriptString(DefaultFolder(true)) + "))";
+-        if (!RunAppleScript(script, &path) || path.empty()) return;   // cancelled
++        if (!RunAppleScript(script, &path) || path.empty()) return false;   // cancelled
+     }
+ #else
+-    if (interactive) { Toast("Save import needs a path on this platform"); return; }
++    if (interactive) { Toast("Save import needs a path on this platform"); return false; }
+ #endif
+ 
+     std::vector<unsigned char> data;
+     if (!ReadFile(path, data, 4 * kFlashSize)) {
+         Toast("Could not read " + BaseName(path) + " (missing, or larger than a DS save)");
+-        return;
++        return false;
+     }
+     // DeSmuME .dsv: the raw image, then a footer ending in its cookie
+     if (data.size() >= kDsvFooterSize && memcmp(&data[data.size() - 16], kDsvCookie, 16) == 0) {
+@@ -295,17 +333,35 @@ static void DoImport(std::string path) {
+         bool empty = true;
+         for (unsigned char b : data) if (b != 0 && b != 0xFF) { empty = false; break; }
+         Toast(BaseName(path) + (empty ? " is empty (no game saved in it)" : " is not a Pokemon Platinum save"), 5.0);
+-        return;
++        return false;
      }
  
 -#if defined(__APPLE__) && defined(TARGET_OS_OSX) && TARGET_OS_OSX // ios-platform hook
 +#if defined(_WIN32)
-+    if (interactive) {
++    if (confirm) {
 +        std::string msg = "Replace the current save with " + BaseName(path) +
 +            "?\n\nThe current save is kept in save-backups. The game restarts to load the imported save; "
 +            "progress since your last in-game save is lost.";
@@ -822,13 +883,21 @@ index 74292d8..bc3d299 100644
 +        box.numbuttons = 2;
 +        box.buttons = buttons;
 +        int chosen = 0;
-+        if (!SDL_ShowMessageBox(&box, &chosen) || chosen != 1) return;   // cancelled
++        if (!SDL_ShowMessageBox(&box, &chosen) || chosen != 1) return false;   // cancelled
 +    }
 +#elif defined(__APPLE__) && defined(TARGET_OS_OSX) && TARGET_OS_OSX // ios-platform hook
      if (interactive) {
          std::string script = "activate\ndisplay dialog " +
                               AppleScriptString("Replace the current save with " + BaseName(path) +
-@@ -315,7 +369,7 @@ static void DoImport(std::string path) {
+                                                "?\n\nThe current save is kept in save-backups. The game restarts to load the imported save; "
+                                                "progress since your last in-game save is lost.") +
+                              " buttons {\"Cancel\", \"Import and Restart\"} default button 2 with icon caution";
+-        if (!RunAppleScript(script, nullptr)) return;   // cancelled
++        if (!RunAppleScript(script, nullptr)) return false;   // cancelled
+     }
+ #endif
+ 
+@@ -315,37 +371,85 @@ static void DoImport(std::string path) {
      if (ReadFile(SaveFile(), current, 4 * kFlashSize))
          for (unsigned char b : current) if (b != 0 && b != 0xFF) { blank = false; break; }
      if (!blank) {
@@ -837,14 +906,36 @@ index 74292d8..bc3d299 100644
          std::string backup = BackupDir() + "/save-" + Timestamp() + ".sav";
          if (!WriteFile(backup, current)) {
              Toast("Could not back up the current save; nothing imported");
-@@ -338,14 +392,60 @@ void ImportSave(const std::string & path) {
+-            return;
++            return false;
+         }
+     }
+     if (!WriteFile(SaveFile(), data)) {
+         Toast(std::string("Could not write the save: ") + strerror(errno));
+-        return;
++        return false;
+     }
+     Toast("Imported " + BaseName(path) + ", restarting");
+     sRestart = true;
++    return true;
+ }
+ 
+-void ImportSave(const std::string & path) {
+-    if (sBusy.exchange(true)) return;
++bool ImportSave(const std::string & path) {
++    if (sBusy.exchange(true)) return false;
+     // Lockstep: import synchronously on the game thread. A detached thread set
+     // sRestart whenever its file I/O happened to finish, so the execv restart
+     // consumed a wall-clock-dependent number of the 30 granted frames and, if
      // it lost the race, later commands were consumed by the pre-restart
      // process. Synchronous import restarts at the very next rendered frame.
-     if (SIM_Control_Enabled()) { DoImport(path); sBusy = false; return; }
+-    if (SIM_Control_Enabled()) { DoImport(path); sBusy = false; return; }
++    if (SIM_Control_Enabled()) { bool ok = DoImport(path); sBusy = false; return ok; }
 +#if defined(_WIN32)
-+    if (path.empty()) { sPendingDialog = 2; return; }
++    if (path.empty()) { sPendingDialog = 2; return true; }
 +#endif
      std::thread([path] { DoImport(path); sBusy = false; }).detach();
++    return true;
  }
  
  // ---------------------------------------------------------------------------------------------------------------- restart
@@ -898,7 +989,7 @@ index 74292d8..bc3d299 100644
   #if defined(__APPLE__) && defined(TARGET_OS_OSX) && TARGET_OS_OSX // ios-platform hook
      // Run this executable again with the same arguments, working directory and output
      char exe[PATH_MAX];
-@@ -366,6 +466,7 @@ void Poll() {
+@@ -366,6 +470,7 @@ void Poll() {
      }
  #endif
      Toast("Imported; quit and reopen the game to load it", 8.0);
@@ -906,7 +997,7 @@ index 74292d8..bc3d299 100644
  }
  
  // ios-platform hook: iOS Files-app import/export for the controls lane.
-@@ -447,7 +548,7 @@ std::vector<SaveSlotEntry> ListSaveSlots() {
+@@ -447,7 +552,7 @@ std::vector<SaveSlotEntry> ListSaveSlots() {
      const char * ddir = SIM_Platform_DataDir();
      if (wdir && wdir[0] != '\0') {
          std::string savesDir = std::string(wdir) + "/Saves";
@@ -915,7 +1006,7 @@ index 74292d8..bc3d299 100644
          ScanSavesDir(savesDir, true, out, seen);
      }
      if (ddir && ddir[0] != '\0') {
-@@ -465,7 +566,7 @@ bool QuickSaveSlot(const std::string & tag) {
+@@ -465,7 +570,7 @@ bool QuickSaveSlot(const std::string & tag) {
      const char * wdir = SIM_Platform_WritableDir();
      if (!wdir || wdir[0] == '\0') return false;
      std::string savesDir = std::string(wdir) + "/Saves";
@@ -924,7 +1015,7 @@ index 74292d8..bc3d299 100644
      std::vector<uint8_t> current;
      if (!ReadFile(SaveFile(), current, kFlashSize) || current.size() < kFlashSize) {
          Toast("No active save to snapshot yet");
-@@ -504,7 +605,7 @@ bool SwapToSaveSlot(const std::string & path, const std::string & displayName) {
+@@ -504,7 +609,7 @@ bool SwapToSaveSlot(const std::string & path, const std::string & displayName) {
          bool blank = true;
          for (uint8_t b : current) { if (b != 0 && b != 0xFF) { blank = false; break; } }
          if (!blank) {

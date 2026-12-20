@@ -2,6 +2,7 @@
  "name": "visual_widelayout_field_panel",
  "config": {"ScreenLayout": "wide"},
  "env": {"SIM_RENDERER": "gpu"},
+ "requires_exists": ["~/Downloads/dazzling_platinum_test_saves_v2/raw_sav/A1-01_lake_verity_arrival.sav"],
  "start": {"save": "~/Downloads/dazzling_platinum_test_saves_v2/raw_sav/A1-01_lake_verity_arrival.sav"},
  "steps": [
   {"step": 900},
