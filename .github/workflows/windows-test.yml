@@ -29,6 +29,7 @@ jobs:
             mingw-w64-ucrt-x86_64-spirv-cross
             mingw-w64-ucrt-x86_64-gcc
             mingw-w64-ucrt-x86_64-sdl3
+            mingw-w64-ucrt-x86_64-mesa
             mingw-w64-ucrt-x86_64-enet
             mingw-w64-ucrt-x86_64-libpng
             mingw-w64-ucrt-x86_64-nasm
@@ -49,10 +50,14 @@ jobs:
       - name: Build the Windows dev build
         run: bash tools/windows/build.sh dev
       - name: Smoke tier, both renderers (actual backend is in the log)
-        run: >-
-          python3 tools/dazzling/test/run.py
-          --game build_win64/main.exe --tier smoke --compare-backends
-          -j 2 --json-report windows-smoke.json
+        run: |
+          # Hosted runners lack accelerated OpenGL. Keep Mesa out of release.
+          cp /ucrt64/bin/{opengl32,libgallium_wgl}.dll build_win64/
+          export VK_DRIVER_FILES="$(cygpath -m /ucrt64/share/vulkan/icd.d/lvp_icd.x86_64.json)"
+          python3 tools/dazzling/test/run.py \
+            --game build_win64/main.exe --tier smoke --compare-backends \
+            --work-root smoke-work -j 2 --json-report windows-smoke.json
+          grep -HiE 'Renderer initialized|SIM_GPU: device' smoke-work/*/log.txt
       - name: Release build + package staging (not uploaded)
         run: |
           bash tools/windows/build.sh release
