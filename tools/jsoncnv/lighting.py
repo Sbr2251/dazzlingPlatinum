@@ -56,5 +56,7 @@ data = {}
 with open(input_path, "r", encoding="utf-8") as input_file:
     data = json.load(input_file)
 
-with open(output_path, "w") as output_file:
+# The area-light reader expects one CRLF per record. Text mode on Windows
+# would translate our explicit CRLF into CR CR LF and shift the color fields.
+with open(output_path, "w", encoding="ascii", newline="") as output_file:
     output_file.write(parse_lighting_file(data))

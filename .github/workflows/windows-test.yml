@@ -49,6 +49,16 @@ jobs:
         run: python3 tools/dazzling/test/test_runner.py
       - name: Build the Windows dev build
         run: bash tools/windows/build.sh dev
+      - name: Verify field lighting line endings
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          tables = list(Path("build_win64/res/field/lighting/lighting.narc.p").glob("lighting_set_*"))
+          assert tables, "No lighting tables found"
+          for table in tables:
+              data = table.read_bytes()
+              assert b"\r\n" in data and b"\r\r\n" not in data, table
+          PY
       - name: Smoke tier, both renderers (actual backend is in the log)
         run: |
           # Hosted runners lack accelerated OpenGL. Keep Mesa out of release.
