@@ -408,6 +408,28 @@ index c5c0f38..c381060 100644
  )
  
  nitrosdk_libs += libsim
+diff --git a/libraries/sim/src/gpu/gpu_device.cpp b/libraries/sim/src/gpu/gpu_device.cpp
+index c5d6f98..c522f34 100644
+--- a/libraries/sim/src/gpu/gpu_device.cpp
++++ b/libraries/sim/src/gpu/gpu_device.cpp
+@@ -1,4 +1,7 @@
+ #include <simulator/gpu/device.hpp>
++#ifdef _WIN32
++#include <simulator/sim_debug.h>
++#endif
+ 
+ #include <cstdarg>
+ #include <cstdio>
+@@ -32,6 +35,9 @@ void LogInfo(const char *fmt, ...) {
+     SDL_vsnprintf(buf, sizeof buf, fmt, ap);
+     va_end(ap);
+     SDL_LogInfo(SDL_LOG_CATEGORY_GPU, "SIM_GPU: %s", buf);
++#ifdef _WIN32
++    SIM_Dbg_Printf("SIM_GPU: %s\n", buf);
++#endif
+ }
+ 
+ Device::Device() = default;
 diff --git a/libraries/sim/src/imgui/imgui.cpp b/libraries/sim/src/imgui/imgui.cpp
 index 711a443..5e5ebc5 100644
 --- a/libraries/sim/src/imgui/imgui.cpp
@@ -476,6 +498,54 @@ index 90f56b2..e021b01 100644
  }
  
  std::string ProbeDir() {
+diff --git a/libraries/sim/src/sim_debug.cpp b/libraries/sim/src/sim_debug.cpp
+index 86486e8..3a3293d 100644
+--- a/libraries/sim/src/sim_debug.cpp
++++ b/libraries/sim/src/sim_debug.cpp
+@@ -8,7 +8,11 @@
+ #define NANO 1000000000L
+ #define MILLI_TO_NANO 1000000L
+ 
++#ifdef _WIN32
++#define DebugPrintFilePath SIM_Platform_LogPath()
++#else
+ static const char * DebugPrintFilePath = "DbgLog.txt"; // ios-platform: routed below
++#endif
+ static const char * s_profileStartFile = "";
+ static int s_profileStartLine;
+ 
+diff --git a/libraries/sim/src/sim_gui.cpp b/libraries/sim/src/sim_gui.cpp
+index d137f9e..26e3edd 100644
+--- a/libraries/sim/src/sim_gui.cpp
++++ b/libraries/sim/src/sim_gui.cpp
+@@ -3,6 +3,7 @@
+ #include "simulator/sim.h"
+ #include "simulator/sim_gui.hpp"
+ #include "simulator/sim_platform.h" // ios-platform hook
++#include <string>
+ #include "simulator/sim_layout.h"
+ #include <simulator/sim_render_backend.hpp>
+ #include "imgui_impl_sdl3.h"
+@@ -47,6 +48,12 @@ void Init(SDL_Window * window) {
+     sImguiContext = ImGui::CreateContext(NULL);
+ 
+     ImGuiIO & igIO = ImGui::GetIO();
++#ifdef _WIN32
++    static const std::string ini = std::string(SIM_Platform_WritableDir()) + "/imgui.ini";
++    static const std::string log = std::string(SIM_Platform_WritableDir()) + "/imgui_log.txt";
++    igIO.IniFilename = ini.c_str();
++    igIO.LogFilename = log.c_str();
++#endif
+ 	igIO.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;       // Enable Keyboard Controls
+ 	igIO.DisplaySize.x = (float)(SIM_NDS_SCREEN_WIDTH*SIM_NDS_WINDOW_SCALE_FACTOR);
+ 	igIO.DisplaySize.y = (float)(SIM_NDS_SCREEN_HEIGHT*2*SIM_NDS_WINDOW_SCALE_FACTOR);
+@@ -342,4 +349,4 @@ void AppButton(const char * label, bool * state, void (*initFunc)(void), void (*
+     }
+ }
+ 
+-}
+\ No newline at end of file
++}
 diff --git a/libraries/sim/src/sim_headless.cpp b/libraries/sim/src/sim_headless.cpp
 index 36b6d5f..39b7b3a 100644
 --- a/libraries/sim/src/sim_headless.cpp
@@ -1025,7 +1095,7 @@ index 74292d8..59c3b8b 100644
          }
      }
 diff --git a/libraries/sim/src/sim_main.cpp b/libraries/sim/src/sim_main.cpp
-index 5953505..987e442 100644
+index 5953505..0277cda 100644
 --- a/libraries/sim/src/sim_main.cpp
 +++ b/libraries/sim/src/sim_main.cpp
 @@ -27,6 +27,9 @@ extern "C" int NitroSpMain(void *arg);
@@ -1038,7 +1108,15 @@ index 5953505..987e442 100644
  
  
  #include <nitro/gx/g3.h>
-@@ -624,7 +627,14 @@ void *SIM_RenderInit(void *arg) {
+@@ -39,6 +42,7 @@ extern "C" int NitroSpMain(void *arg);
+ 
+ #include <simulator/config/sim_config.h>
+ #include "simulator/sim_platform.h" // ios-platform hook
++#include "simulator/sim_debug.h"
+ #include <simulator/sim_layout.h>
+ #include <simulator/drawmsg.h>
+ #include <simulator/queue.h>
+@@ -624,7 +628,19 @@ void *SIM_RenderInit(void *arg) {
      initParams.windowWidth = (int)windowWidth;
      initParams.windowHeight = (int)windowHeight;
      initParams.internalScale = s_SIM_config.internalResolutionScale;
@@ -1051,10 +1129,15 @@ index 5953505..987e442 100644
 +            "or try the other renderer (Renderer=gl / Renderer=gpu in sim_config.ini).", window);
 +      _exit(1);
 +    }
++#ifdef _WIN32
++    SIM_Dbg_Printf("Renderer initialized: %s (configured: %s)\n", backend.Name(),
++                   getenv("SIM_RENDERER") ? getenv("SIM_RENDERER") :
++                   (s_SIM_config.renderer == SIM_CONFIG_RENDERER_GPU ? "gpu" : "gl"));
++#endif
      // perf-lifecycle hook: interval 2 records the 60 Hz policy on a 120 Hz
      // ProMotion swapchain; SDL GPU itself remains in VSYNC present mode.
      backend.SetSwapInterval(EffectiveSwapInterval());
-@@ -1782,8 +1792,14 @@ void *SIM_Render(void *arg) {
+@@ -1782,8 +1798,14 @@ void *SIM_Render(void *arg) {
          SIM::GUI::SetGameLogicPaused(!SIM::GUI::IsGameLogicPaused());
          continue;
        }
@@ -1069,7 +1152,7 @@ index 5953505..987e442 100644
          if (Event.key.key == SDLK_E && !Event.key.repeat) SIM::Helpers::ExportSave();
          else if (Event.key.key == SDLK_I && !Event.key.repeat) SIM::Helpers::ImportSave();
          continue;
-@@ -2208,8 +2224,9 @@ void *SIM_Render(void *arg) {
+@@ -2208,8 +2230,9 @@ void *SIM_Render(void *arg) {
        clock_gettime(CLOCK_MONOTONIC, &now);
        s64 wait = (s64)(sPaceDeadline.tv_sec - now.tv_sec) * 1000000000 + (sPaceDeadline.tv_nsec - now.tv_nsec);
        if (wait > 0) {
@@ -1081,7 +1164,7 @@ index 5953505..987e442 100644
        }
      } else {
        sPaceDeadlineValid = false;
-@@ -2338,6 +2355,14 @@ int main(int argc, char *argv[]) {
+@@ -2338,6 +2361,14 @@ int main(int argc, char *argv[]) {
    //chdir(SDL_GetBasePath());
  
    SIM_Headless_Init();   // SIM_HEADLESS / SIM_SAVE_PATH / SIM_FIXED_RTC / SIM_SEED / SIM_CONTROL
@@ -1096,7 +1179,7 @@ index 5953505..987e442 100644
  
    // Start up debug system
    SIM_Dbg_Init();
-@@ -2362,7 +2387,7 @@ int main(int argc, char *argv[]) {
+@@ -2362,7 +2393,7 @@ int main(int argc, char *argv[]) {
    #ifdef SDK_BUILD_PROSPERO
    romFile = fopen("/app0/header.bin", "r");
    #else
