@@ -49,6 +49,11 @@ jobs:
         run: python3 tools/dazzling/test/test_runner.py
       - name: Build the Windows dev build
         run: bash tools/windows/build.sh dev
+      - name: Test Windows keyboard taps through the SDL event queue
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Isubprojects/libntr/libraries/sim/src \
+            tools/windows/test_keyboard.cpp -lSDL3 -o build_win64/test_keyboard.exe
+          build_win64/test_keyboard.exe
       - name: Verify field lighting line endings
         run: |
           python3 - <<'PY'

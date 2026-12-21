@@ -1,3 +1,26 @@
+diff --git a/include/nitro/pad/common/pad.h b/include/nitro/pad/common/pad.h
+index 7730da6..47657a6 100644
+--- a/include/nitro/pad/common/pad.h
++++ b/include/nitro/pad/common/pad.h
+@@ -44,11 +44,18 @@ extern "C" {
+ #define PAD_BUTTON_Y            0x0800
+ #define PAD_BUTTON_DEBUG        0x2000
+ 
++#if defined(SDK_PORT) && defined(_WIN32)
++u16 SIM_KeyboardPadRead(void);
++#endif
++
+ static inline u16 PAD_Read (void)
+ {
+ 	#ifdef SDK_PORT
+     u16 keys = (u16)(((reg_PAD_KEYINPUT | *(vu16 *)HW_BUTTON_XY_BUF) ^
+                   (PAD_PLUS_KEY_MASK | PAD_BUTTON_MASK)) & (PAD_PLUS_KEY_MASK | PAD_BUTTON_MASK));
++#ifdef _WIN32
++    keys |= SIM_KeyboardPadRead();
++#endif
+ 	return keys;
+ 	#else
+ 	return (u16)(((reg_PAD_KEYINPUT | *(vu16 *)HW_BUTTON_XY_BUF) ^
 diff --git a/include/nitro/types.h b/include/nitro/types.h
 index 6a7a915..671029e 100644
 --- a/include/nitro/types.h
@@ -1133,8 +1156,86 @@ index 74292d8..588747d 100644
              WriteFile(BackupDir() + "/save-" + Timestamp() + ".sav", current);
          }
      }
+diff --git a/libraries/sim/src/sim_keyboard_pad.hpp b/libraries/sim/src/sim_keyboard_pad.hpp
+new file mode 100644
+index 0000000..f1c68c4
+--- /dev/null
++++ b/libraries/sim/src/sim_keyboard_pad.hpp
+@@ -0,0 +1,72 @@
++#pragma once
++#include <cstdint>
++#include <SDL3/SDL_keycode.h>
++
++// The SDL event pump can run several times between two DS input samples.
++// Keep keyboard state separate so releasing a key never releases a gamepad.
++class KeyboardPad {
++    struct Button {
++        unsigned presses = 0;
++        unsigned held = 0; // bit 0: binding, bit 1: keypad alias
++    };
++    Button buttons[12]{};
++    uint16_t last = 0;
++    bool sampled = false;
++
++public:
++    // Key codes in DS bit order, including the X/Y extension bits.
++    template<class Settings>
++    bool event(const Settings &p, int key, bool down, bool repeat) {
++        const int bindings[] = {p.aKey, p.bKey, p.selectKey, p.startKey,
++            p.rightKey, p.leftKey, p.upKey, p.downKey, p.rKey, p.lKey, p.xKey, p.yKey};
++        auto find = [&](int code) -> Button * {
++            for (unsigned i = 0; i < 12; ++i)
++                if (bindings[i] == code) return &buttons[i];
++            return nullptr;
++        };
++        Button *button = find(key);
++        unsigned source = 1;
++        if (!button) {
++            // Windows automation can send arrows without the extended-key
++            // flag. SDL reports those as keypad keys. Explicit bindings win.
++            source = 2;
++            switch (key) {
++            case SDLK_KP_2: button = find(SDLK_DOWN); break;
++            case SDLK_KP_4: button = find(SDLK_LEFT); break;
++            case SDLK_KP_6: button = find(SDLK_RIGHT); break;
++            case SDLK_KP_8: button = find(SDLK_UP); break;
++            }
++        }
++        if (!button) return false;
++        if (!repeat) {
++            if (down && !button->held) ++button->presses;
++            if (down) button->held |= source;
++            else button->held &= ~source;
++        }
++        return true;
++    }
++
++    void nextFrame() { sampled = false; }
++
++    uint16_t read() {
++        // All PAD_Read calls in one game frame must see the same level.
++        if (sampled) return last;
++        sampled = true;
++        uint16_t mask = 0;
++        for (unsigned i = 0; i < 12; ++i) {
++            Button &b = buttons[i];
++            const uint16_t bit = 1u << i;
++            if (b.presses) {
++                // Separate adjacent taps with a release so pressedKeysRaw
++                // sees a fresh edge even after a burst in a single poll.
++                if (last & bit) continue;
++                --b.presses;
++                mask |= bit;
++            } else if (b.held) {
++                mask |= bit;
++            }
++        }
++        last = mask;
++        return mask;
++    }
++};
 diff --git a/libraries/sim/src/sim_main.cpp b/libraries/sim/src/sim_main.cpp
-index 5953505..16baf6d 100644
+index 5953505..ebfec2b 100644
 --- a/libraries/sim/src/sim_main.cpp
 +++ b/libraries/sim/src/sim_main.cpp
 @@ -27,6 +27,9 @@ extern "C" int NitroSpMain(void *arg);
@@ -1155,7 +1256,18 @@ index 5953505..16baf6d 100644
  #include <simulator/sim_layout.h>
  #include <simulator/drawmsg.h>
  #include <simulator/queue.h>
-@@ -624,7 +628,19 @@ void *SIM_RenderInit(void *arg) {
+@@ -87,6 +91,10 @@ typedef void *SEL;
+ 
+ #include "sim_g2.h"
+ #include "sim_touchpad.h" // ios-controls hook
++#include "sim_keyboard_pad.hpp"
++
++static KeyboardPad sKeyboardPad;
++extern "C" u16 SIM_KeyboardPadRead(void) { return sKeyboardPad.read(); }
+ #include "sim_g2_gpu.h"
+ #include "sim_hirestext.h"
+ #include "git_info.h"
+@@ -624,7 +632,19 @@ void *SIM_RenderInit(void *arg) {
      initParams.windowWidth = (int)windowWidth;
      initParams.windowHeight = (int)windowHeight;
      initParams.internalScale = s_SIM_config.internalResolutionScale;
@@ -1176,7 +1288,14 @@ index 5953505..16baf6d 100644
      // perf-lifecycle hook: interval 2 records the 60 Hz policy on a 120 Hz
      // ProMotion swapchain; SDL GPU itself remains in VSYNC present mode.
      backend.SetSwapInterval(EffectiveSwapInterval());
-@@ -1782,8 +1798,14 @@ void *SIM_Render(void *arg) {
+@@ -1776,14 +1796,21 @@ void *SIM_Render(void *arg) {
+         fflush(nullptr);
+         _exit(0);   // Cmd+Q / Quit / window close: skip static dtors racing live audio/PXI threads
+       }
++      if (Event.type == SDL_EVENT_WINDOW_FOCUS_LOST) sKeyboardPad = {};
+       if (Event.type == SDL_EVENT_KEY_DOWN && !Event.key.repeat &&
+           (Event.key.key == SDLK_F8 || Event.key.key == SDLK_MEDIA_PLAY)) {
+         // F8 (fn+F8 on a Mac keyboard, where F8 is play/pause) pauses / resumes the game
          SIM::GUI::SetGameLogicPaused(!SIM::GUI::IsGameLogicPaused());
          continue;
        }
@@ -1191,7 +1310,112 @@ index 5953505..16baf6d 100644
          if (Event.key.key == SDLK_E && !Event.key.repeat) SIM::Helpers::ExportSave();
          else if (Event.key.key == SDLK_I && !Event.key.repeat) SIM::Helpers::ImportSave();
          continue;
-@@ -2208,8 +2230,9 @@ void *SIM_Render(void *arg) {
+@@ -1795,44 +1822,8 @@ void *SIM_Render(void *arg) {
+         if (WideActive() && !Event.key.repeat && (keyRead == SDLK_TAB || keyRead == SDLK_P) &&
+             !WideSideBySideMenu()) {
+           SIM_Layout_SetPanelOpen(!SIM_Layout_IsPanelOpen());
+-        } else if (keyRead == s_SIM_config.padSettings.aKey) {
+-          // A Button
+-          s_reg_PAD_KEYINPUT = s_reg_PAD_KEYINPUT & 0b1111111111111110;
+-        } else if (keyRead == s_SIM_config.padSettings.bKey) {
+-          // B Button
+-          s_reg_PAD_KEYINPUT = s_reg_PAD_KEYINPUT & 0b1111111111111101;
+-        } else if (keyRead == s_SIM_config.padSettings.xKey) {
+-          // X Button
+-          *(vu16 *)HW_BUTTON_XY_BUF =
+-              *(vu16 *)HW_BUTTON_XY_BUF & 0b1111100000000000;
+-        } else if (keyRead == s_SIM_config.padSettings.yKey) {
+-          // y Button
+-          *(vu16 *)HW_BUTTON_XY_BUF =
+-              *(vu16 *)HW_BUTTON_XY_BUF & 0b1111010000000000;
+-        } else if (keyRead == s_SIM_config.padSettings.upKey) {
+-          // Dpad Up
+-          s_reg_PAD_KEYINPUT = s_reg_PAD_KEYINPUT & 0b1111111110111111;
+-        } else if (keyRead == s_SIM_config.padSettings.downKey) {
+-          // Dpad Down
+-          s_reg_PAD_KEYINPUT = s_reg_PAD_KEYINPUT & 0b1111111101111111;
+-        } else if (keyRead == s_SIM_config.padSettings.leftKey) {
+-          // Dpad Left
+-          s_reg_PAD_KEYINPUT = s_reg_PAD_KEYINPUT & 0b1111111111011111;
+-        } else if (keyRead == s_SIM_config.padSettings.rightKey) {
+-          // Dpad Right
+-          s_reg_PAD_KEYINPUT = s_reg_PAD_KEYINPUT & 0b1111111111101111;
+-        } else if (keyRead == s_SIM_config.padSettings.lKey) {
+-          // L
+-          s_reg_PAD_KEYINPUT = s_reg_PAD_KEYINPUT & 0b1111110111111111;
+-        } else if (keyRead == s_SIM_config.padSettings.rKey) {
+-          // R
+-          s_reg_PAD_KEYINPUT = s_reg_PAD_KEYINPUT & 0b1111111011111111;
+-        } else if (keyRead == s_SIM_config.padSettings.startKey) {
+-          // Start button
+-          s_reg_PAD_KEYINPUT = s_reg_PAD_KEYINPUT & 0b1111111111110111;
+-        } else if (keyRead == s_SIM_config.padSettings.selectKey) {
+-          // Select button
+-          s_reg_PAD_KEYINPUT = s_reg_PAD_KEYINPUT & 0b1111111111111011;
++        } else if (sKeyboardPad.event(s_SIM_config.padSettings, keyRead, true, Event.key.repeat)) {
++          continue;
+         } else if (keyRead == s_SIM_config.padSettings.guiKey) {
+           // Toggle Debug GUI
+           SIM::GUI::Toggle();
+@@ -1855,45 +1846,8 @@ void *SIM_Render(void *arg) {
+       }
+       if (Event.type == SDL_EVENT_KEY_UP) {
+         int keyRead = Event.key.key;
+-        if (keyRead == s_SIM_config.padSettings.aKey) {
+-          // A Button
+-          s_reg_PAD_KEYINPUT = s_reg_PAD_KEYINPUT | 0b0000000000000001;
+-        } else if (keyRead == s_SIM_config.padSettings.bKey) {
+-          // B Button
+-          s_reg_PAD_KEYINPUT = s_reg_PAD_KEYINPUT | 0b0000000000000010;
+-        } else if (keyRead == s_SIM_config.padSettings.xKey) {
+-          // X Button
+-          *(vu16 *)HW_BUTTON_XY_BUF =
+-              *(vu16 *)HW_BUTTON_XY_BUF | 0b0000010000000000;
+-        } else if (keyRead == s_SIM_config.padSettings.yKey) {
+-          // y Button
+-          *(vu16 *)HW_BUTTON_XY_BUF =
+-              *(vu16 *)HW_BUTTON_XY_BUF | 0b0000100000000000;
+-        } else if (keyRead == s_SIM_config.padSettings.upKey) {
+-          // Dpad Up
+-          s_reg_PAD_KEYINPUT = s_reg_PAD_KEYINPUT | 0b0000000001000000;
+-        } else if (keyRead == s_SIM_config.padSettings.downKey) {
+-          // Dpad Down
+-          s_reg_PAD_KEYINPUT = s_reg_PAD_KEYINPUT | 0b0000000010000000;
+-        } else if (keyRead == s_SIM_config.padSettings.leftKey) {
+-          // Dpad Left
+-          s_reg_PAD_KEYINPUT = s_reg_PAD_KEYINPUT | 0b0000000000100000;
+-        } else if (keyRead == s_SIM_config.padSettings.rightKey) {
+-          // Dpad Right
+-          s_reg_PAD_KEYINPUT = s_reg_PAD_KEYINPUT | 0b0000000000010000;
+-        } else if (keyRead == s_SIM_config.padSettings.lKey) {
+-          // L
+-          s_reg_PAD_KEYINPUT = s_reg_PAD_KEYINPUT | 0b0000001000000000;
+-        } else if (keyRead == s_SIM_config.padSettings.rKey) {
+-          // R
+-          s_reg_PAD_KEYINPUT = s_reg_PAD_KEYINPUT | 0b0000000100000000;
+-        } else if (keyRead == s_SIM_config.padSettings.startKey) {
+-          // Start button
+-          s_reg_PAD_KEYINPUT = s_reg_PAD_KEYINPUT | 0b0000000000001000;
+-        } else if (keyRead == s_SIM_config.padSettings.selectKey) {
+-          // Select button
+-          s_reg_PAD_KEYINPUT = s_reg_PAD_KEYINPUT | 0b0000000000000100;
+-        } else if(keyRead == s_SIM_config.padSettings.frameCapKey) {
++        if (sKeyboardPad.event(s_SIM_config.padSettings, keyRead, false, false)) continue;
++        if (keyRead == s_SIM_config.padSettings.frameCapKey) {
+           sFastForward = false;
+           SIM::Render::Get().SetSwapInterval(EffectiveSwapInterval());
+         }
+@@ -2040,7 +1994,8 @@ void *SIM_Render(void *arg) {
+         HandleFingerPixel(9999, iphase, (int)(inx * windowWidth), (int)(iny * windowHeight), windowWidth, windowHeight);
+     }
+     ApplyTouchpadState(); // ios-controls hook
+-    s_reg_PAD_KEYINPUT = s_reg_PAD_KEYINPUT;
++    if (SIM::GUI::IsGameLogicPaused()) sKeyboardPad = {};
++    sKeyboardPad.nextFrame();
+ 
+     {
+       float mouseX = 0.0f, mouseY = 0.0f;
+@@ -2208,8 +2163,9 @@ void *SIM_Render(void *arg) {
        clock_gettime(CLOCK_MONOTONIC, &now);
        s64 wait = (s64)(sPaceDeadline.tv_sec - now.tv_sec) * 1000000000 + (sPaceDeadline.tv_nsec - now.tv_nsec);
        if (wait > 0) {
@@ -1203,7 +1427,7 @@ index 5953505..16baf6d 100644
        }
      } else {
        sPaceDeadlineValid = false;
-@@ -2338,6 +2361,25 @@ int main(int argc, char *argv[]) {
+@@ -2338,6 +2294,25 @@ int main(int argc, char *argv[]) {
    //chdir(SDL_GetBasePath());
  
    SIM_Headless_Init();   // SIM_HEADLESS / SIM_SAVE_PATH / SIM_FIXED_RTC / SIM_SEED / SIM_CONTROL
@@ -1229,7 +1453,7 @@ index 5953505..16baf6d 100644
  
    // Start up debug system
    SIM_Dbg_Init();
-@@ -2362,7 +2404,7 @@ int main(int argc, char *argv[]) {
+@@ -2362,7 +2337,7 @@ int main(int argc, char *argv[]) {
    #ifdef SDK_BUILD_PROSPERO
    romFile = fopen("/app0/header.bin", "r");
    #else
