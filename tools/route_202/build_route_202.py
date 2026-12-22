@@ -15,7 +15,8 @@ Features:
     through the catching lesson grass, around the left side past Tristan and the
     Wayside Rest Bench, across the Footbridge and out to Jubilife. Cobble appears
     only as short thresholds at the two bridge mouths.
-  - Preserves 100% of North/South seams, all events, trainer sightlines, and 4 wildlife tiles.
+  - Five scalloped encounter meadows, flower clearings, and a quiet approach to Jubilife.
+  - Preserves the North/South seam permissions, events and trainer sightlines.
 
 Usage:
   /home/sreddy9/.venvs/desmume39/bin/python tools/route_202/build_route_202.py
@@ -26,7 +27,6 @@ from __future__ import annotations
 import argparse
 from collections import deque
 import json
-import math
 import subprocess
 import sys
 from pathlib import Path
@@ -39,10 +39,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mapdata  # noqa: E402
 import nsbmd  # noqa: E402
 from build_canalave import MeshBuilder, flat_plate, sloped_z_plate, merge_non_overlapping_bdhc  # noqa: E402
-from r202_trail import (  # noqa: E402,F401
+from blossom_brook import add_brook, brook_materials  # noqa: E402
+from meadow import add_meadow, shape_grass  # noqa: E402
+from r202_trail import (  # noqa: E402
     add_route_trail,
-    build_cobble_approach_tiles,
-    build_dirt_tiles,
     build_trail_tiles,
     strip_stock_trail_meshes,
 )
@@ -63,7 +63,7 @@ TILE_BLOCKED = 0x8000
 TILE_LEDGE_SOUTH = 0x803B
 
 # Sunken brook water tiles (local coords):
-#   - Side-pool: lx=9..12, lz=11..12 (blocked water; (8,11) Bidoof stays walkable grassy bank!)
+#   - Side-pool: lx=9..12, lz=11..12 (blocked water; (8,11) stays walkable grassy bank)
 #   - Under-bridge channel: lx=13..16, lz=10..12 (water at y=-0.75 underneath walkable bridge deck)
 #   - East brook channel: lx=17..20, lz=10..12 (blocked water)
 POOL_TILES = {(lx, lz) for lx in range(9, 13) for lz in range(11, 13)}
@@ -89,6 +89,8 @@ SUNTREE_CENTERS = {
 # Trees overlapping the bridge/brook channel to remove cleanly
 REMOVED_TREE_CENTERS = {
     (14.0, 9.6), (14.0, 11.6), (20.0, 9.6),
+    # Replace the first row on the near bank and the tree overlapping the wayside lamp.
+    (18.0, 13.6), (20.0, 13.6), (18.0, 15.6),
 }
 
 
@@ -144,8 +146,6 @@ def make_r202_materials() -> list[dict]:
     return [
         lit("r202_blossom", [32, 64], cull="none", c0=True),
         lit("r202_suntree", [32, 64], cull="none", c0=True),
-        lit("r202_brook",   [32, 32], cull="back", c0=False),
-        lit("r202_bank",    [32, 32], cull="none", c0=False),
         lit("r202_cobble",  [32, 32], cull="none", c0=False),
         lit("r202_bridge",  [32, 32], cull="none", c0=False),
         lit("r202_timber",  [32, 32], cull="back", c0=False),
@@ -176,6 +176,9 @@ def filter_stock_mesh_014(stock_mesh: dict) -> tuple[dict, list[tuple[str, float
         pos = me["positions"]
         uv = me["uvs"]
 
+        if mat in ("s_snow02_lm1", "s_snow03_lm1"):
+            # Isolated white winter decals on the entrance lawn and west bend.
+            continue
         if mat in ("tree01_lm41", "tree04_2_lm1"):
             kept_quads = []
             # Each tree is 4 consecutive quads (q0..q3)
@@ -302,48 +305,43 @@ def filter_stock_mesh_014(stock_mesh: dict) -> tuple[dict, list[tuple[str, float
 # 3D Geometry Builders
 # ---------------------------------------------------------------------------
 
-def add_ground_tile(mb: MeshBuilder, mat: str, x0: float, z0: float, x1: float, z1: float, y: float, uv_scale: float = 0.5) -> None:
-    u0, u1 = x0 * uv_scale, x1 * uv_scale
-    v0, v1 = z0 * uv_scale, z1 * uv_scale
-    du, dv = math.floor(min(u0, u1)), math.floor(min(v0, v1))
-    uvs = [(u0 - du, v0 - dv), (u0 - du, v1 - dv), (u1 - du, v1 - dv), (u1 - du, v0 - dv)]
-    mb.quad(mat, (x0, y, z0), (x0, y, z1), (x1, y, z1), (x1, y, z0), uvs)
-
-
-def add_ground_runs(mb: MeshBuilder, mat: str, tiles: set[tuple[int, int]], y: float, uv_scale: float = 0.5) -> None:
-    by_z: dict[int, list[int]] = {}
-    for lx, lz in tiles:
-        by_z.setdefault(lz, []).append(lx)
-    for lz, lxs in sorted(by_z.items()):
-        lxs.sort()
-        i = 0
-        while i < len(lxs):
-            j = i
-            while j + 1 < len(lxs) and lxs[j + 1] == lxs[j] + 1:
-                j += 1
-            add_ground_tile(mb, mat, float(OX + lxs[i]), float(OZ + lz), float(OX + lxs[j] + 1), float(OZ + lz + 1), y, uv_scale)
-            i = j + 1
-
-
 def add_iridium_tree(mb: MeshBuilder, mat: str, lx_c: float, lz_c: float) -> None:
-    """Gen 5 Iridium 32x64 tree card pitched at Sinnoh's 59-deg camera angle + subtle shadow."""
+    """Gen 5 Iridium 32x64 tree card pitched toward the field camera."""
     cx = OX + lx_c
     cz = OZ + lz_c
     w_half = 1.15
-    # Ground shadow quad
-    mb.quad(
-        "tshadow_lm5",
-        (cx - 0.95, 0.02, cz + 0.85), (cx + 0.95, 0.02, cz + 0.85),
-        (cx + 0.95, 0.02, cz - 0.85), (cx - 0.95, 0.02, cz - 0.85),
-        [(0.0, 1.0), (1.0, 1.0), (1.0, 0.0), (0.0, 0.0)],
-    )
-    # Main tilted Gen 5 tree card (cull="none" material)
+    # Retained tree beds and the brook mound already have ground.
     mb.quad(
         mat,
         (cx - w_half, 0.04, cz + 0.80), (cx + w_half, 0.04, cz + 0.80),
         (cx + w_half, 2.58, cz - 0.55), (cx - w_half, 2.58, cz - 0.55),
         [(0.0, 1.0), (1.0, 1.0), (1.0, 0.0), (0.0, 0.0)],
     )
+
+
+def add_bank_shrubs(mb: MeshBuilder) -> None:
+    """Keep the blocked near bank legible without masking the eastern channel.
+
+    The upper-left of the tree atlas holds the rounded middle crown. Plant it
+    low in two staggered rows, leaving room for the lamp on the left.
+    """
+    for x, z, radius in (
+        (9.43, 10.52, .48), (11.61, 10.51, .56), (12.43, 10.55, .43),
+        (17.62, 13.68, .56), (18.57, 13.50, .50), (19.40, 13.78, .63), (20.42, 13.61, .56),
+        (17.94, 14.57, .73), (19.01, 14.43, .58), (20.11, 14.56, .79),
+        (17.69, 15.40, .59), (18.55, 15.70, .72), (18.55, 16.53, .52),
+    ):
+        cx, cz = OX + x, OZ + z
+        # Seat the bright crown on a slightly wider, darker skirt from the
+        # lower right of the same atlas; keep it low enough to see the water.
+        mb.quad("tree01_lm41",
+                (cx - radius, .01, cz + .78 * radius), (cx + radius, .01, cz + .78 * radius),
+                (cx + radius, .65 * radius, cz - .49 * radius), (cx - radius, .65 * radius, cz - .49 * radius),
+                [(11/32, 1), (1, 1), (1, 14/32), (11/32, 14/32)])
+        mb.quad("tree01_lm41",
+                (cx - radius, .12 * radius, cz + .51 * radius), (cx + radius, .12 * radius, cz + .51 * radius),
+                (cx + radius, radius, cz - .75 * radius), (cx - radius, radius, cz - .75 * radius),
+                [(0, 15/32), (17/32, 15/32), (17/32, 0), (0, 0)])
 
 
 def add_lantern_post(mb: MeshBuilder, wx: float, wz: float, y_base: float = 0.0) -> None:
@@ -369,80 +367,6 @@ def add_wooden_bench(mb: MeshBuilder, wx0: float, wz0: float) -> None:
     # Armrests
     for lx in (x0, x1 - 0.12):
         mb.box("r202_timber", lx, 0.46, z0 + 0.14, lx + 0.12, 0.62, z1 - 0.04, uv_scale=0.5)
-
-
-def add_sunken_brook(mb: MeshBuilder) -> None:
-    """Sunken Blossom Brook water surface (y=-0.75) + sunlit sloped stone retaining banks."""
-    y_water = -0.75
-    add_ground_runs(mb, "r202_brook", ALL_WATER_TILES, y_water, uv_scale=0.5)
-
-    # Sloped stone retaining walls around the carved water perimeter (y=-0.75..0.0).
-    # Tilting the north walls +0.18 in +Z gives a sunlit upward-south face normal
-    # so they catch full daylight instead of grazing dark under DS directional light!
-    # 1. West wall of side-pool: lx=9, lz=11..13 (facing +X)
-    mb.quad("r202_cobble", (OX + 9.0, 0.0, OZ + 11.0), (OX + 9.0, 0.0, OZ + 13.0),
-            (OX + 9.15, y_water, OZ + 13.0), (OX + 9.15, y_water, OZ + 11.0), [(0, 0), (2, 0), (2, 0.75), (0, 0.75)])
-    # 2. North wall of side-pool: lx=9..13, lz=11 (facing +Z/+Y, sunlit)
-    mb.quad("r202_cobble", (OX + 9.0, 0.0, OZ + 11.0), (OX + 9.0, y_water, OZ + 11.18),
-            (OX + 13.0, y_water, OZ + 11.18), (OX + 13.0, 0.0, OZ + 11.0), [(0, 0), (0, 0.75), (4, 0.75), (4, 0)])
-    # 3. West wall of bridge channel north of pool: lx=13, lz=10..11 (facing +X)
-    mb.quad("r202_cobble", (OX + 13.0, 0.0, OZ + 10.0), (OX + 13.0, 0.0, OZ + 11.0),
-            (OX + 13.15, y_water, OZ + 11.0), (OX + 13.15, y_water, OZ + 10.0), [(0, 0), (1, 0), (1, 0.75), (0, 0.75)])
-    # 4. North wall of main/east brook: lx=13..21, lz=10 (facing +Z/+Y, sunlit)
-    mb.quad("r202_cobble", (OX + 13.0, 0.0, OZ + 10.0), (OX + 13.0, y_water, OZ + 10.18),
-            (OX + 21.0, y_water, OZ + 10.18), (OX + 21.0, 0.0, OZ + 10.0), [(0, 0), (0, 0.75), (8, 0.75), (8, 0)])
-    # 5. East wall of east brook: lx=21, lz=10..13 (facing -X)
-    mb.quad("r202_cobble", (OX + 21.0, 0.0, OZ + 13.0), (OX + 21.0, 0.0, OZ + 10.0),
-            (OX + 20.85, y_water, OZ + 10.0), (OX + 20.85, y_water, OZ + 13.0), [(0, 0), (3, 0), (3, 0.75), (0, 0.75)])
-    # 6. South wall of entire brook: lx=9..21, lz=13 (facing -Z)
-    mb.quad("r202_cobble", (OX + 21.0, 0.0, OZ + 13.0), (OX + 21.0, y_water, OZ + 12.85),
-            (OX + 9.0, y_water, OZ + 12.85), (OX + 9.0, 0.0, OZ + 13.0), [(0, 0), (0, 0.75), (12, 0.75), (12, 0)])
-
-    # Stone bank cap (9..13, 10) overlooking the side-pool
-    add_ground_tile(mb, "r202_cobble", OX + 9.0, OZ + 10.0, OX + 13.0, OZ + 11.0, 0.02, uv_scale=0.5)
-    # Seal north approach & east bank strip (x=13..21, z=9..10) cleanly right up to the brook edge!
-    add_ground_tile(mb, "r202_cobble", OX + 13.0, OZ + 9.0, OX + 17.0, OZ + 10.0, 0.00, uv_scale=0.5)
-    add_ground_tile(mb, "ngrass_lm32", OX + 17.0, OZ + 9.0, OX + 21.0, OZ + 10.0, 0.00, uv_scale=0.5)
-
-
-def add_footbridge(mb: MeshBuilder) -> None:
-    """Arched 4-tile-wide wooden footbridge at lx=13..16, lz=10..12 with railings & 4 lanterns."""
-    x0, x1 = float(OX + 13), float(OX + 17)
-    z10, z11, z12, z13 = float(OZ + 10), float(OZ + 11), float(OZ + 12), float(OZ + 13)
-    y_peak = 0.15
-
-    # Walkable timber deck (matches BDHC sloped/flat plates exactly!)
-    mb.quad("r202_bridge", (x0, 0.0, z10), (x0, y_peak, z11), (x1, y_peak, z11), (x1, 0.0, z10),
-            [(0, 0), (0, 1), (4, 1), (4, 0)])
-    mb.quad("r202_bridge", (x0, y_peak, z11), (x0, y_peak, z12), (x1, y_peak, z12), (x1, y_peak, z11),
-            [(0, 0), (0, 1), (4, 1), (4, 0)])
-    mb.quad("r202_bridge", (x0, y_peak, z12), (x0, 0.0, z13), (x1, 0.0, z13), (x1, y_peak, z12),
-            [(0, 0), (0, 1), (4, 1), (4, 0)])
-
-    # Support pilings into the sunken brook
-    for px in (x0 + 0.18, x1 - 0.18):
-        for pz in (z11, z12):
-            mb.box("r202_timber", px - 0.12, -0.78, pz - 0.12, px + 0.12, y_peak, pz + 0.12, uv_scale=0.5)
-
-    # Wooden railings along west & east edges (lx=12.90 and lx=17.10)
-    for rx in (x0 - 0.10, x1 + 0.10):
-        # Top handrail segments matching arch
-        mb.beam("r202_timber", (rx, 0.65, z10), (rx, 0.65 + y_peak, z11), 0.06)
-        mb.beam("r202_timber", (rx, 0.65 + y_peak, z11), (rx, 0.65 + y_peak, z12), 0.06)
-        mb.beam("r202_timber", (rx, 0.65 + y_peak, z12), (rx, 0.65, z13), 0.06)
-        # Mid rail
-        mb.beam("r202_timber", (rx, 0.35, z10), (rx, 0.35 + y_peak, z11), 0.04)
-        mb.beam("r202_timber", (rx, 0.35 + y_peak, z11), (rx, 0.35 + y_peak, z12), 0.04)
-        mb.beam("r202_timber", (rx, 0.35 + y_peak, z12), (rx, 0.35, z13), 0.04)
-        # Railing balusters
-        for pz, py in ((z11, y_peak), (z12, y_peak)):
-            mb.box("r202_timber", rx - 0.08, py, pz - 0.08, rx + 0.08, py + 0.68, pz + 0.08, uv_scale=0.5)
-
-    # 4 corner lantern posts
-    for lx in (x0 - 0.15, x1 + 0.15):
-        for lz in (z10 + 0.08, z13 - 0.08):
-            add_lantern_post(mb, lx, lz, y_base=0.0)
-
 
 
 # ---------------------------------------------------------------------------
@@ -488,21 +412,25 @@ def build_route_202() -> tuple[bytes, list[list[int]], list[list[int]], dict]:
     bmd = nsbmd.parse_bmd(u["model"])
     stock_mesh = nsbmd.model_to_mesh(bmd["models"][0], list(ORIGIN))
     filtered_stock, swapped_trees = filter_stock_mesh_014(stock_mesh)
+    shape_grass(filtered_stock, perms)
+
     # Every stock dirt path goes, dead ends included, so the new trail is the
     # only path on the route; the tiles they vacate get turf again below.
     trail_tiles = build_trail_tiles(perms)
     filtered_stock, trail_repair_tiles = strip_stock_trail_meshes(
-        filtered_stock, trail_tiles, (OX, OZ)
+        filtered_stock, (OX, OZ)
     )
 
     # 3. Populate Route 202 3D geometry
     mb = MeshBuilder()
-    add_sunken_brook(mb)
-    add_footbridge(mb)
+    add_brook(mb, sys.modules[__name__])
+    add_bank_shrubs(mb)
 
     # Dirt trail over the returfed stock paths. Cobble here means the two
     # short bridge thresholds and nothing else; the grey slabs are gone.
     add_route_trail(mb, perms, (OX, OZ), trail_repair_tiles)
+
+    add_meadow(mb, perms, trail_tiles)
 
     # Wayside Rest Bench & 2 Wayside Lanterns
     add_wooden_bench(mb, float(OX + 11), float(OZ + 15))
@@ -513,17 +441,10 @@ def build_route_202() -> tuple[bytes, list[list[int]], list[list[int]], dict]:
     for mat, cx, cz in swapped_trees:
         add_iridium_tree(mb, mat, cx, cz)
 
-    # Subtle fallen cherry-blossom petals around NW Blossom Grove & Brook Banks
-    petal_tiles = {
-        (2, 5), (3, 6), (4, 8), (5, 9), (8, 11), (8, 12),
-        (10, 14), (11, 14), (12, 14), (17, 13), (18, 9), (12, 5),
-    }
-    add_ground_runs(mb, "r202_petals", petal_tiles, 0.025, uv_scale=1.0)
-
     # 4. Merge materials & meshes
     stock_mat_names = {m["name"] for m in filtered_stock["materials"]}
     merged_mats = list(filtered_stock["materials"])
-    for m in make_r202_materials():
+    for m in make_r202_materials() + brook_materials():
         if m["name"] in mb.meshes and m["name"] not in stock_mat_names:
             merged_mats.append(m)
 
@@ -607,11 +528,7 @@ def verify_walkability_and_events(perms: list[list[int]], stock_perms: list[list
     for lz in range(25, 30):
         assert (perms[lz][20] & 0x8000) == 0, f"Tutorial trigger blocked at (20,{lz})"
 
-    # 4. 4 new ambient wildlife tiles
-    for name, (lx, lz) in [("Starly", (7, 5)), ("Shinx", (26, 16)), ("Bidoof", (8, 11)), ("Kricketot", (11, 18))]:
-        assert (perms[lz][lx] & 0x8000) == 0, f"Wildlife {name} at ({lx},{lz}) is BLOCKED!"
-
-    # 5. BFS reachability from South exit (22, 31)
+    # 4. BFS reachability from South exit (22, 31)
     start = (22, 31)
     seen = {start}
     q = deque([start])
@@ -633,10 +550,10 @@ def verify_walkability_and_events(perms: list[list[int]], stock_perms: list[list
     for o in events["object_events"]:
         pt = (o["x"] - OX, o["z"] - OZ)
         assert pt in seen, f"Event {o['id']} at {pt} unreachable!"
-    for name, pt in [("NorthGate", (14, 0)), ("Bridge", (14, 11)), ("BidoofBank", (8, 11)), ("BenchApproach", (11, 16))]:
+    for name, pt in [("NorthGate", (14, 0)), ("Bridge", (14, 11)), ("PoolBank", (8, 11)), ("BenchApproach", (11, 16))]:
         assert pt in seen, f"Landmark {name} at {pt} unreachable!"
 
-    print(f"  [PASS] Route 202 walkability: seams intact, {len(events['object_events'])} events + 4 wildlife + {len(seen)} walkable tiles reachable.")
+    print(f"  [PASS] Route 202 walkability: seams intact, {len(events['object_events'])} events + {len(seen)} walkable tiles reachable.")
 
 
 def main() -> None:

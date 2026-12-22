@@ -27,55 +27,9 @@ its own. Two of them already have to be in the merged material list:
 ``make_r202_materials()`` (which the builder includes whenever a mesh uses
 the name, and this module does).
 
-How the patches are shaped
---------------------------
-The stock route draws every patch as a rectangle with its long straight edge
-facing the player, which is exactly what the entry screenshot shows. Each
-patch here gets a different treatment rather than one rounding rule:
-
-* **Northwest (lx 2..8, lz 4..9).** Its exposed east edge becomes a gentle
-  convex arc, 6/7/8/8/7/6 tiles out by row, by cutting the two corners and
-  growing a two-row bulge into the lawn. The clear notch at (2, 6) stays --
-  the Potion sits there.
-* **Northeast (lx 19..23, lz 4..8).** Three corners come off and nothing is
-  added, because this patch borders the quiet northern clearing and the
-  clearing should win the argument. The bay cut into the big east patch at
-  (27..28, 11) lets that same clearing dip south a little further, between
-  the ledges and the treeline.
-* **East (lx 21..31, lz 10..21).** The biggest patch keeps its wooded west
-  wall and its eastern seam, but its southwestern mouth opens up around
-  Natalie's post, its diagonal eases into a concave arc with the toe grown
-  a tile west at lz 21, and a small flower glade opens inside it at
-  (26..27, 13..15). The
-  glade is deliberately off-centre and asymmetric, and it leaves at least
-  four tiles of grass on every side.
-* **West (lx 2..8, lz 18..29).** The north end tapers toward the central
-  meadow instead of ending in a flat wall, and the southern east edge bulges
-  into the corridor at lz 26..27.
-* **Southeast entry (lx 14..19, lz 25..29).** Only the west and east edges
-  of this patch are visible -- trees close the other two -- so the north end
-  rounds off over two rows on the west and the east edge takes a second bite
-  at lz 28, just above the treeline. Ruth's crossing row (lz 27) and the
-  southern seam row stay full width, which is why the seam's southeast
-  corner is the one grass tile with a single neighbour.
-
-What doesn't move
------------------
-The grass count goes from 252 tiles to 238, in the same five patches, with
-no orphaned tufts. More importantly, there's still no grass-free way north:
-a player who never steps in tall grass can't get past the southeast
-clearing, because the entry patch and the west patch cover the only two
-gaps in the ledge rows. The test in ``test_meadow.py`` proves that by search
-rather than by eyeballing the ASCII.
-
-Seam rows (lz 0..2 and 29..31), the hero bridge rectangle (lx 9..20,
-lz 9..13) and the eastern chunk edge (lx 31) are never touched, by grass or
-by flowers. No new grass lands on a trainer's sightline, on Ruth's trigger
-column, or on any tile that isn't plain lawn to begin with, which keeps it
-out from under the bridge, the bench and the sand paths. Flowers keep a
-wider berth still: they avoid every scripted tile (both sightlines, all five
-of Ruth's approach rows together with her exit walks, the signposts and the
-other events), the stock flower tiles, and whatever ``trail_tiles`` says.
+The five patches retain both mandatory grass crossings. The northwestern
+notch is the Potion tile. The eastern glade is staggered away from the
+later radar scene. Rows 0..2 and 29..31 keep their seam permissions.
 """
 from __future__ import annotations
 
@@ -115,7 +69,7 @@ GRASS_REMOVE: frozenset[Tile] = frozenset({
     (7, 4), (7, 9),                                  # northwest corners
     (23, 4), (19, 8), (23, 8),                       # northeast corners
     (27, 11), (28, 11),                              # bay below the northern clearing
-    (27, 13), (26, 14), (27, 14), (26, 15), (27, 15),  # the east glade
+    (27, 13), (26, 14), (27, 14), (28, 14), (26, 15),  # the east glade
     (21, 17), (23, 18), (23, 19),                    # east mouth and diagonal
     (2, 19), (7, 25),                                # west taper and shoulder
     (14, 25), (19, 25), (14, 26), (19, 28),          # entry patch edges
@@ -128,14 +82,14 @@ GRASS_REMOVE: frozenset[Tile] = frozenset({
 # Flower drifts, grouped by where they grow. The clusters are small and
 # uneven on purpose: they gather in the bites the grass shaping left behind
 # and along the two lawns the player lingers in, and they never carpet a
-# clearing. The southeast cluster walks diagonally down toward the stock
-# flowers at (29, 27) instead of joining them into one block.
+# clearing. Leave a break between the entrance clump and the treeline.
 FLOWER_DRIFTS: dict[str, tuple[Tile, ...]] = {
     "northwest_arc": ((7, 4), (8, 4), (7, 9)),
     "northern_clearing": ((24, 4), (23, 8), (24, 8), (25, 8), (25, 9), (28, 11)),
-    "east_glade_and_toe": ((26, 14), (27, 15), (23, 19), (27, 22), (26, 22)),
+    "east_glade_and_toe": ((27, 13), (23, 19), (27, 22), (26, 22)),
+    "bench": ((9, 15), (9, 14), (12, 14), (8, 20), (9, 21)),
     "west_taper": ((2, 19), (7, 25), (8, 25), (8, 28)),
-    "southeast_entry": ((13, 25), (14, 25), (14, 26), (26, 25), (27, 25), (28, 26)),
+    "southeast_entry": ((13, 25), (14, 25), (14, 26), (27, 24), (26, 25), (27, 25)),
 }
 FLOWER_TILES: frozenset[Tile] = frozenset(
     tile for drift in FLOWER_DRIFTS.values() for tile in drift
@@ -145,12 +99,14 @@ FLOWER_TILES: frozenset[Tile] = frozenset(
 # two northern lawns don't read as the same stamp twice. Each entry is
 # (tile, offset_x, offset_z, size_x, size_z) in local tiles.
 PETAL_FLECKS: tuple[tuple[Tile, float, float, float, float], ...] = (
+    ((27, 14), 0.10, 0.16, 0.78, 0.72),
     ((8, 8), 0.12, 0.30, 0.66, 0.58),
     ((8, 5), 0.34, 0.08, 0.54, 0.62),
     ((24, 9), 0.18, 0.22, 0.70, 0.60),
     ((26, 8), 0.28, 0.36, 0.58, 0.52),
     ((25, 25), 0.16, 0.28, 0.62, 0.56),
     ((29, 25), 0.30, 0.14, 0.54, 0.60),
+    ((11, 14), 0.14, 0.18, 0.77, 0.74),
 )
 
 # ---------------------------------------------------------------------------

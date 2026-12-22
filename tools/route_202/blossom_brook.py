@@ -1,17 +1,7 @@
 #!/usr/bin/env python3
 """Blossom Brook and its arched timber footbridge for Route 202 chunk 014.
 
-This module replaces both former builders in ``build_route_202.py``:
-
-    from blossom_brook import add_brook, brook_materials
-
-    materials = make_r202_materials() + brook_materials()
-    # ... where the builder formerly called add_sunken_brook/add_footbridge:
-    add_brook(mb)
-
-The lead only needs that materials extension; ``add_brook`` itself does not
-touch permissions, BDHC, events, trail tiles, or the camera.  The channel
-keeps the old local footprint (pool x=9..12/z=11..12, channel
+The channel keeps the old local footprint (pool x=9..12/z=11..12, channel
 x=13..20/z=10..12), the bridge stays four tiles wide at x=13..16, and the
 deck top follows the existing BDHC profile exactly: y=0 at z=10, y=0.15
 across z=11..12, then y=0 again at z=13.
@@ -37,7 +27,6 @@ foreground and the four-tile deck clear.
 from __future__ import annotations
 
 import math
-import sys
 
 
 # ---------------------------------------------------------------------------
@@ -82,20 +71,6 @@ def brook_materials() -> list[dict]:
         _lit("r202_cliff", "criffp2", "criff2", [32, 32]),
         _lit("r202_rock", "searock", "searock", [32, 32], cull="none"),
     ]
-
-
-def _host():
-    """Return build_route_202 without making the lead's import circular.
-
-    The lead may import this module at the top of build_route_202, and may
-    also run that file as ``__main__``.  Reuse the running host when it is
-    the one asking; otherwise import it normally, inside the call.
-    """
-    main = sys.modules.get("__main__")
-    if main is not None and hasattr(main, "ALL_WATER_TILES") and hasattr(main, "add_lantern_post"):
-        return main
-    import build_route_202
-    return build_route_202
 
 
 # ---------------------------------------------------------------------------
@@ -150,69 +125,90 @@ def _ground(mb, h, mat: str, x0: float, z0: float, x1: float, z1: float,
 # Water, banks and planting
 # ---------------------------------------------------------------------------
 
-# One perimeter for the whole carve.  (13, 11) is the concave corner where
-# the side pool meets the channel; offsetting every vertex by the sum of
-# its two inward edge normals miters convex and concave corners alike.
+# One perimeter for the whole carve, but the plan the player sees is not
+# this rectangle: every convex corner gets cut through a short arc below.
+# West and east ends lose nearly a tile each way, so the pool stops reading
+# as a tank while its blocked footprint stays exactly where it was.
 _PERIMETER = [(9.0, 11.0), (13.0, 11.0), (13.0, 10.0),
               (21.0, 10.0), (21.0, 13.0), (9.0, 13.0)]
+_CORNER_CUTS = (0.92, 0.0, 0.40, 1.02, 1.02, 0.92)  # (13,11) is concave
 
 # (inset from the tile edge, height, material of the band below, v0, v1,
 #  u repeats per tile).  The criffp2 bands and their V splits follow the
 # stock cliff profile; hamabe's lower half is its animated sand-to-foam
 # shoreline, exactly as the stock beaches sample it.
 _PROFILE = [
-    (0.00, 0.00, "r202_cliff", 0.000, 0.125, 1.0),   # grass brow
-    (0.13, -0.10, "r202_cliff", 0.125, 0.760, 1.0),  # warm rock face
-    (0.21, -0.58, "r202_foam", 0.530, 0.992, 0.5),   # sandy foam apron
-    (0.38, -0.86, None, 0.0, 0.0, 0.0),               # foot, below water
+    (-0.16, 0.006, "ngrass_lm32", 0.000, 0.180, 1.0),  # scalloped verge
+    (0.00, 0.00, "r202_cliff", 0.000, 0.125, 1.0),     # grass brow
+    (0.17, -0.07, "r202_cliff", 0.125, 0.760, 1.0),    # warm rock face
+    (0.25, -0.55, "r202_foam", 0.530, 0.992, 0.5),     # sandy foam apron
+    (0.41, -0.86, None, 0.0, 0.0, 0.0),                 # foot, below water
 ]
 _WATER_Y = -0.75
 
 
-def _perimeter_stations() -> list[tuple[float, float, float, float, float]]:
-    """(x, z, inward_x, inward_z, wobble) every half tile around the carve.
+def _unit(ax: float, az: float, bx: float, bz: float) -> tuple[float, float]:
+    length = math.hypot(bx - ax, bz - az)
+    return (bx - ax) / length, (bz - az) / length
 
-    The wobble is a gentle deterministic meander for the lower bank rings.
-    It fades to zero at every corner and across the bridge abutments
-    (x=13..17 on the z=10 and z=13 edges), so the miters stay watertight
-    and the stonework meets a straight bank.
+
+def _corner_arc(e: int) -> list[tuple[float, float]]:
+    """Quadratic arc replacing perimeter corner ``e``, or the corner itself."""
+    cx, cz = _PERIMETER[e]
+    cut = _CORNER_CUTS[e]
+    if not cut:
+        return [(cx, cz)]
+    into = _unit(*_PERIMETER[e - 1], cx, cz)
+    out = _unit(cx, cz, *_PERIMETER[(e + 1) % len(_PERIMETER)])
+    a = (cx - into[0] * cut, cz - into[1] * cut)
+    b = (cx + out[0] * cut, cz + out[1] * cut)
+    return [tuple((1 - t) ** 2 * a[i] + 2 * (1 - t) * t * (cx, cz)[i] + t * t * b[i]
+                  for i in (0, 1))
+            for t in (0.0, 0.25, 0.5, 0.75, 1.0)]
+
+
+def _perimeter_stations() -> list[tuple[float, float, float, float, float]]:
+    """(x, z, miter_x, miter_z, wobble) around the rounded carve.
+
+    Straights get a station about every half tile and corners get their arc
+    points.  The wobble meanders the verge, brow and lower rings together,
+    because softening only the foot still leaves a ruler-straight rim.  It
+    fades out at corners and across the bridge abutments (x=13..17 on the
+    z=10 and z=13 edges), where the stonework needs a straight bank.
     """
-    stations = []
+    points: list[tuple[float, float, float]] = []
     count = len(_PERIMETER)
     for e in range(count):
-        ax, az = _PERIMETER[e]
-        bx, bz = _PERIMETER[(e + 1) % count]
-        length = abs(bx - ax) + abs(bz - az)
-        steps = round(length * 2)
-        # Interior lies south/east/north/west of these edges in turn; the
-        # traversal keeps it on the same hand throughout.
-        inward = ((bz - az) / length, -(bx - ax) / length)
-        if _inside((ax + bx) / 2 + inward[0] * 0.1, (az + bz) / 2 + inward[1] * 0.1) is False:
-            inward = (-inward[0], -inward[1])
-        for s in range(steps):
-            t = s / steps
-            x, z = ax + (bx - ax) * t, az + (bz - az) * t
-            # Vertex stations take both edges' inward normals (the miter);
-            # edge stations take their own.
-            if s == 0:
-                px, pz = _PERIMETER[e - 1]
-                plen = abs(ax - px) + abs(az - pz)
-                prev = ((az - pz) / plen, -(ax - px) / plen)
-                if _inside((ax + px) / 2 + prev[0] * 0.1, (az + pz) / 2 + prev[1] * 0.1) is False:
-                    prev = (-prev[0], -prev[1])
-                ix, iz = inward[0] + prev[0], inward[1] + prev[1]
-            else:
-                ix, iz = inward
+        arc = _corner_arc(e)
+        points += [(x, z, 0.0) for x, z in arc]
+        start, end = arc[-1], _corner_arc((e + 1) % count)[0]
+        length = math.hypot(end[0] - start[0], end[1] - start[1])
+        steps = max(1, round(length * 2))
+        for step in range(1, steps):
+            t = step / steps
+            x = start[0] + (end[0] - start[0]) * t
+            z = start[1] + (end[1] - start[1]) * t
             fade = math.sin(math.pi * t)
             if z in (10.0, 13.0) and 12.5 <= x <= 17.5:
                 fade = 0.0
-            wobble = 0.045 * fade * math.sin(2.1 * (x + z) + 1.7 * e)
-            stations.append((x, z, ix, iz, wobble))
+            points.append((x, z, 0.075 * fade * math.sin(2.1 * (x + z) + 1.7 * e)))
+
+    stations = []
+    for i, (x, z, wobble) in enumerate(points):
+        normals = []
+        for a, b in ((points[i - 1], (x, z, 0.0)),
+                     ((x, z, 0.0), points[(i + 1) % len(points)])):
+            dx, dz = _unit(a[0], a[1], b[0], b[1])
+            # In this winding the inside is always left in (x,z). Testing
+            # against the old rectangle flips normals on the rounded cuts.
+            normals.append((-dz, dx))
+        # True offset miter: point + d*miter lands d inside both segments,
+        # for arc joints, straights and the concave corner alike.
+        denom = 1.0 + normals[0][0] * normals[1][0] + normals[0][1] * normals[1][1]
+        assert denom >= 0.99, "Folded bank miter"
+        stations.append((x, z, (normals[0][0] + normals[1][0]) / denom,
+                         (normals[0][1] + normals[1][1]) / denom, wobble))
     return stations
-
-
-def _inside(x: float, z: float) -> bool:
-    return (9 <= x <= 21 and 11 <= z <= 13) or (13 <= x <= 21 and 10 <= z <= 11)
 
 
 def _add_banks_and_water(mb, h) -> None:
@@ -221,14 +217,27 @@ def _add_banks_and_water(mb, h) -> None:
     for lx, lz in sorted(h.ALL_WATER_TILES):
         _ground(mb, h, "r202_sea", lx, lz, lx + 1, lz + 1, _WATER_Y)
 
+    # Grass back into the ground each rounded corner gives up.  Without
+    # these fans the cuts would open slivers into the water below.
+    for e, cut in enumerate(_CORNER_CUTS):
+        if not cut:
+            continue
+        cx, cz = _PERIMETER[e]
+        arc = _corner_arc(e)
+        for a, b in zip(arc, arc[1:]):
+            pts = [(h.OX + cx, 0.004, h.OZ + cz),
+                   (h.OX + a[0], 0.004, h.OZ + a[1]),
+                   (h.OX + b[0], 0.004, h.OZ + b[1])]
+            _facing(mb, "ngrass_lm32", pts,
+                    [((q[0] - h.OX) % 2, (q[2] - h.OZ) % 2) for q in pts], (0.0, 1.0, 0.0))
+
     stations = _perimeter_stations()
     rings = []
     for ring, (inset, y, *_rest) in enumerate(_PROFILE):
-        # The lip stays on the tile edge; lower rings pick up the meander.
-        sway = (0.0, 0.35, 0.8, 1.0)[ring]
+        sway = (0.55, 0.55, 0.85, 1.0, 1.0)[ring]
         rings.append([
             (h.OX + x + ix * (inset + wobble * sway),
-             y + (0.012 * math.sin(3.0 * (x - z)) if ring == 2 else 0.0),
+             y + (0.012 * math.sin(3.0 * (x - z)) if ring == 3 else 0.0),
              h.OZ + z + iz * (inset + wobble * sway))
             for x, z, ix, iz, wobble in stations
         ])
@@ -238,7 +247,7 @@ def _add_banks_and_water(mb, h) -> None:
     along = [0.0]
     for i in range(1, len(stations) + 1):
         a, b = stations[i - 1], stations[i % len(stations)]
-        along.append(along[-1] + abs(b[0] - a[0]) + abs(b[1] - a[1]))
+        along.append(along[-1] + math.hypot(b[0] - a[0], b[1] - a[1]))
 
     for band in range(len(_PROFILE) - 1):
         _inset, _y, mat, v0, v1, u_per_tile = _PROFILE[band]
@@ -276,30 +285,24 @@ def _add_boulder(mb, h, cx: float, cz: float, width: float) -> None:
 def _add_tree_mound(mb, h) -> None:
     """Ground the existing sun tree at (20, 11.6) instead of floating it.
 
-    That tree stands in the east channel, so the brook ends around a small
-    rooted mound: foam apron, rock shoulder, grass top sized under the
-    tree's own shadow card.  If the lead later drops the tree, this still
-    reads as the planted point where the brook turns out of sight.
+    A small rounded island fits inside the carve, with enough grass
+    to support the entire trunk and a rock face down to the foam.
     """
-    cx, cz = 20.0, 11.6
+    cx, cz = 19.88, 11.76
     segments = 14
     # (rx, rz, y, material below, v0, v1)
     profile = [
-        (1.08, 0.98, -0.01, "r202_cliff", 0.0, 0.76),
-        (1.18, 1.07, -0.56, "r202_foam", 0.530, 0.992),
-        (1.32, 1.18, -0.86, None, 0.0, 0.0),
+        (0.80, 0.91, -0.01, "r202_cliff", 0.0, 0.76),
+        (0.92, 1.01, -0.56, "r202_foam", 0.530, 0.992),
+        (1.00, 1.08, -0.86, None, 0.0, 0.0),
     ]
     rings = []
     for rx, rz, y, *_rest in profile:
         ring = []
         for s in range(segments):
             a = 2 * math.pi * s / segments
-            wobble = 1.0 + 0.045 * math.sin(3 * a + 0.8)
-            # A squarish rounded plan, so the tree's shadow card rests on
-            # grass at its corners too.
-            ca, sa = math.cos(a), math.sin(a)
-            px = math.copysign(abs(ca) ** 0.7, ca)
-            pz = math.copysign(abs(sa) ** 0.7, sa)
+            wobble = 1.0 + 0.085 * math.sin(3 * a + 0.8) + 0.04 * math.sin(5 * a)
+            px, pz = math.cos(a), math.sin(a)
             ring.append((h.OX + cx + rx * wobble * px, y,
                          h.OZ + cz + rz * wobble * pz))
         rings.append(ring)
@@ -336,15 +339,23 @@ def _add_blossom_frame(mb, h) -> None:
     _ground(mb, h, "ngrass_lm32", 9, 10, 13, 11, 0.0)
     _ground(mb, h, "ngrass_lm32", 13, 9, 21, 10, 0.0)
 
+    # The removed stock divider included the ground beneath the first
+    # two rows of trees downstream. Close the hole up to the surviving shadow.
+    _ground(mb, h, "ngrass_lm32", 17, 13, 21, 15, 0.0)
+
     cx, cz = 10.4, 9.9
     # Shallow earth patch under the trunk, kept inside the blocked cap and
     # the grass behind it.
-    centre = (h.OX + cx, 0.012, h.OZ + cz + 0.55)
+    centre = (h.OX + cx, 0.012, h.OZ + cz + 0.62)
     rim = []
     for s in range(12):
         a = 2 * math.pi * s / 12
-        rim.append((h.OX + cx + 1.05 * math.cos(a), 0.012,
-                    h.OZ + cz + 0.55 + 0.48 * math.sin(a)))
+        # Hand-scattered rather than stamped: no two reaches match, and the
+        # patch reaches a little further downhill toward the pool.
+        reach = 1.0 + 0.22 * math.sin(3 * a + 1.3) + 0.10 * math.sin(7 * a)
+        rim.append((h.OX + cx + 0.66 * reach * math.cos(a), 0.012,
+                    h.OZ + cz + 0.62 + 0.34 * reach * math.sin(a)
+                    + (0.07 if math.sin(a) > 0 else 0.0)))
     for s in range(12):
         pts = [centre, rim[s], rim[(s + 1) % 12]]
         _facing(mb, "nsand_lm45", pts,
@@ -386,13 +397,12 @@ def _deck_y(z: float) -> float:
 def _add_deck(mb, h) -> None:
     """Transverse planks on the exact walking surface.
 
-    Only the timber part of r202_bridge is sampled (its right quarter is a
-    grey strap that used to stripe every tile of deck), twice across the
+    Only the timber before the first strap at texel 9 is sampled once per tile across the
     four tiles and four planks per tile along the walk.  Short segments
     keep the sloped ends free of affine UV shear.
     """
-    wood_u = 23.0 / 32.0
-    for x0 in (13.0, 15.0):
+    wood_u = 8.9 / 32.0
+    for x0 in (13.0, 14.0, 15.0, 16.0):
         for s in range(12):
             z0, z1 = 10.0 + s * 0.25, 10.0 + (s + 1) * 0.25
             v0, v1 = z0 - 10.0, z1 - 10.0
@@ -400,8 +410,8 @@ def _add_deck(mb, h) -> None:
                 "r202_bridge",
                 (h.OX + x0, _deck_y(z0), h.OZ + z0),
                 (h.OX + x0, _deck_y(z1), h.OZ + z1),
-                (h.OX + x0 + 2.0, _deck_y(z1), h.OZ + z1),
-                (h.OX + x0 + 2.0, _deck_y(z0), h.OZ + z0),
+                (h.OX + x0 + 1.0, _deck_y(z1), h.OZ + z1),
+                (h.OX + x0 + 1.0, _deck_y(z0), h.OZ + z0),
                 [(0.0, v0), (0.0, v1), (wood_u, v1), (wood_u, v0)],
             )
     # Dark edge boards just inside the railings.  They give the wide deck
@@ -482,11 +492,14 @@ def _add_arch_ribs(mb, h) -> None:
 
 
 def _add_abutments(mb, h) -> None:
-    """Rock abutments and timber sills where the bridge meets the banks.
+    """Rock abutments the player can actually see at both mouths.
 
-    Tops sit just below the walking surface, so the crossing still reads
-    as one smooth path, while the lantern newels get something solid to
-    stand on instead of hovering over the old bank slope.
+    The buried sill alone didn't read at all in the hero view: the trail's
+    apron covered it and the deck seemed to start in mid-air.  Now brown
+    rock cheeks flank each mouth a little proud of the grass, with a timber
+    threshold across the deck end tying them together.  Cheeks stay inside
+    the channel rows, and the threshold rises only 0.04, so neither the
+    four-wide crossing nor its heights change in any way that matters.
     """
     for z0, z1 in ((9.84, 10.22), (12.78, 13.16)):
         mb.box("r202_cliff", h.OX + 12.78, _WATER_Y - 0.06, h.OZ + z0,
@@ -494,6 +507,20 @@ def _add_abutments(mb, h) -> None:
                uv_rect=(0.0, 0.14, 2.2, 0.78))
         mb.box("r202_timber", h.OX + 12.72, -0.12, h.OZ + z0 + 0.04,
                h.OX + 17.28, -0.015, h.OZ + z1 - 0.04, uv_scale=0.5)
+    for z0, z1 in ((10.0, 10.42), (12.58, 13.0)):
+        for x0, x1 in ((12.49, 13.0), (17.0, 17.51)):
+            mb.box("r202_cliff", h.OX + x0, _WATER_Y - 0.06, h.OZ + z0,
+                   h.OX + x1, 0.17, h.OZ + z1,
+                   uv_rect=(0.1, 0.10, 0.75, 0.80))
+            # Timber cap where the rib and railing land on the stone.
+            mb.box("r202_timber", h.OX + x0 + 0.09, 0.17, h.OZ + z0 + 0.07,
+                   h.OX + x1 - 0.09, 0.20, h.OZ + z1 - 0.07, uv_scale=0.5)
+        # Threshold sill across the mouth, its top following the deck ends.
+        edge = 10.0 if z0 == 10.0 else 13.0
+        near, far = (10.02, 10.20) if edge == 10.0 else (12.80, 12.98)
+        mb.box("r202_timber", h.OX + 12.96, -0.06, h.OZ + near,
+               h.OX + 17.04, _deck_y((near + far) / 2) + 0.04, h.OZ + far,
+               uv_scale=0.5)
 
 
 def _add_railings(mb, h) -> None:
@@ -520,26 +547,42 @@ def _add_railings(mb, h) -> None:
                    h.OX + x + 0.075, rail_y(z) + 0.05, h.OZ + z + 0.075, uv_scale=0.5)
             mb.box("r202_timber", h.OX + x - 0.11, rail_y(z) + 0.05, h.OZ + z - 0.11,
                    h.OX + x + 0.11, rail_y(z) + 0.12, h.OZ + z + 0.11, uv_scale=1.0)
+            # Timber shoe bolting the post to the rib.
+            mb.box("r202_timber", h.OX + x - 0.13, _deck_y(z) - 0.09, h.OZ + z - 0.13,
+                   h.OX + x + 0.13, _deck_y(z) + 0.03, h.OZ + z + 0.13, uv_scale=1.0)
         for z in (10.42, 11.12, 11.87, 12.58):
             mb.box("r202_timber", h.OX + x - 0.04, _deck_y(z) - 0.06, h.OZ + z - 0.04,
                    h.OX + x + 0.04, rail_y(z) - 0.04, h.OZ + z + 0.04, uv_scale=0.5)
-        # Lantern newels on the abutment sills, at both mouths.
-        for z in (10.10, 12.90):
-            h.add_lantern_post(mb, h.OX + x, h.OZ + z, y_base=-0.02)
+        # Lantern newels on small rock plinths over the cheeks.  The old
+        # posts started below the deck edge, which is why they looked
+        # planted in the deck itself from the approach.
+        for z in (10.16, 12.84):
+            mb.box("r202_cliff", h.OX + x - 0.20, -0.10, h.OZ + z - 0.20,
+                   h.OX + x + 0.20, 0.16, h.OZ + z + 0.20,
+                   uv_rect=(0.15, 0.12, 0.70, 0.78))
+            mb.box("r202_timber", h.OX + x - 0.15, 0.16, h.OZ + z - 0.15,
+                   h.OX + x + 0.15, 0.21, h.OZ + z + 0.15, uv_scale=1.0)
+            h.add_lantern_post(mb, h.OX + x, h.OZ + z, y_base=0.21)
 
 
-def add_brook(mb) -> None:
+def add_brook(mb, h) -> None:
     """Add the whole Blossom Brook centerpiece to the Route 202 mesh.
 
     Draw order matters only for the transparent petals and boulder foam,
     so they come after the water; the bridge stands over everything.
     """
-    h = _host()
     _add_banks_and_water(mb, h)
     _add_tree_mound(mb, h)
     _add_blossom_frame(mb, h)
-    for cx, cz, width in ((10.1, 12.05, 0.72), (12.35, 11.45, 0.55),
-                          (18.05, 11.15, 0.65)):
+    # Rock where a real bank would shed it: clusters in the pool's rounded
+    # corners and the concave joint, single stones breaking the north rim,
+    # and a low spit easing the water around the east mound.  Nothing sits
+    # south of the east reach, where low bushes are taking over.
+    for cx, cz, width in ((9.75, 11.55, 0.78), (10.25, 12.45, 0.55),
+                          (9.65, 12.55, 0.62), (11.35, 11.30, 0.46),
+                          (12.55, 11.35, 0.70), (12.15, 12.55, 0.42),
+                          (17.75, 10.55, 0.52), (18.45, 11.75, 0.66),
+                          (19.05, 12.35, 0.46), (18.15, 12.45, 0.40)):
         _add_boulder(mb, h, cx, cz, width)
     _add_petals(mb, h)
     _add_abutments(mb, h)

@@ -5,25 +5,25 @@ The trail is geometry, not a set of painted tiles. Each reach follows a
 filleted centreline in LOCAL chunk coordinates (world = local + (160, 800))
 and carries a solid dirt core with a scalloped dirt-to-turf strip down each
 side, so the bends curve at a constant width instead of stepping from tile to
-tile. The footprint is roughly three tiles across, tapering a little on the
-quiet north exit and easing wider where it meets the bridge.
+tile. The footprint is roughly three tiles across, opening up on the
+quiet north exit and where it meets the bridge.
 
 It follows the route the player can actually walk:
 
-  1. a rounded south entrance near (185, 831) that curves west to the
-     catching lesson at (180, 827) and stops flush with the mandatory grass;
-  2. the clearing on the far side of that grass, entered on the same
-     centreline, drifting gently north before it slips into the west grass;
-  3. out of the west grass at its north end (never through the south ledge),
-     north around the left side, east through Tristan's sightline at x=166,
-     down past the front of the wayside bench, then north to the bridge with
-     the Trainer Tips sign left standing on the trail's shoulder;
-  4. north of the bridge as a narrower, quieter path to a rounded exit.
+  1. a feathered south entrance right at the z=32 seam that curves west to
+     the catching lesson at (180, 827) and narrows into the mandatory grass;
+  2. one shallow bow through Ruth's clearing, with tapered tongues touching
+     the grass on both sides instead of a chopped rectangle between them;
+  3. a diagonal lead-in out of the west grass (never through the south
+     ledge), east through Tristan's sightline at x=166, past the front of
+     the wayside bench, then one broad bend north to the bridge;
+  4. north of the bridge as a wider path that straightens toward the city
+     and feathers to the stairs at local x=14.5, z=0.
 
-Tall grass is never paved. The dirt ends square to each grass boundary and
-resumes on the aligned centreline, so the grass reads as the path passing
-through it rather than as a gap in the design. Cobble survives only as a short
-chamfered threshold at each bridge mouth, inset inside the dirt.
+Tall grass is never paved. Each grass end tapers and finishes in a small
+rounded cap whose tip just reaches the boundary, so the route stays legible
+without putting dirt on an encounter tile. Cobble survives only as a thin
+stone sill across the full deck width at each bridge mouth.
 
 Materials are references to materials the chunk already uses -- ``nsand_lm45``
 for the dirt core, the scalloped lower half of ``nsandp_lm63`` for the edges,
@@ -36,9 +36,9 @@ Integration surface:
     surface touches, dirt and thresholds alike. This is the exclusion set
     meadow planting wants. ``build_dirt_tiles`` and
     ``build_cobble_approach_tiles`` split it if a caller needs the parts.
-  - ``strip_stock_trail_meshes(mesh, trail_tiles, origin)`` -- drops every
+  - ``strip_stock_trail_meshes(mesh, origin)`` -- drops every
     stock dirt path quad (including the dead-end branches, so none peek out
-    beside the new trail) plus the stray snow decals lying on the west exit,
+    beside the new trail),
     and returns the tiles that lost their ground.
   - ``add_route_trail(mb, perms, origin, repair_tiles)`` -- returfs those
     tiles at y=0 and lays the trail over them. It verifies the finished
@@ -62,87 +62,90 @@ EDGE_MAT = "nsandp_lm63"
 TURF_MAT = "ngrass_lm32"
 COBBLE_MAT = "r202_cobble"
 STOCK_PATH_MATS = (DIRT_MAT, EDGE_MAT)
-STOCK_SNOW_MATS = ("s_snow02_lm1", "s_snow03_lm1")
 
 TILE_TALL_GRASS = 0x0002
 
 DIRT_Y = 0.015
 COBBLE_Y = 0.020
 
-# The lower half of nsandp is a one-tile-deep edge: dirt at v=.5, scalloping
-# into turf by v=1. Insetting by 1/128 keeps neighbouring atlas rows from
-# bleeding in, which is how the stock map maps the same strip.
+# The lower half of nsandp is dirt at v=.5 scalloping into turf, but its turf
+# rows are a brighter green than the surrounding meadow. Mapping the whole
+# strip therefore framed the trail in a mint halo about a third of a tile
+# wide. Stopping at v=.883 keeps the scallops and leaves roughly 0.15 tiles
+# of turf, while the matching depth holds the strip's original texel density.
 EDGE_V_DIRT = 0.508
-EDGE_V_TURF = 0.992
-EDGE_DEPTH = 1.0  # the strip was drawn one tile deep; keep its texel density
+EDGE_V_TURF = 0.883
+EDGE_DEPTH = 0.78
 
-# Centreline waypoints as (lx, lz, half width, corner trim). Terminal reaches
-# that meet grass or the bridge run exactly along an axis -- a slanted end
-# would cut into the grass on one side and leave a turf notch on the other.
-# The last two fields of a reach name which end, if any, gets a rounded cap.
+# Centreline waypoints as (lx, lz, control half width, corner trim). A bend's
+# sampled width sits below an isolated control width, since the Bezier blends
+# it with both neighbours. The last two fields name which end, if any, gets a
+# rounded cap; seam and bridge ends stay open.
 _REACHES: tuple[tuple[str, tuple[tuple[float, float, float, float], ...], bool, bool], ...] = (
-    # South entrance (25.5, 30.5) west to the lesson, flush with grass at x=20.
+    # Southern seam at z=32, feathered narrow where it meets the next lawn,
+    # then one broad bend west to a worn tongue at the lesson grass (x=20).
     (
         "entrance",
         (
-            (25.5, 30.5, 1.40, 0.0),
-            (26.0, 27.5, 1.40, 2.0),
-            (20.0, 27.5, 1.40, 0.0),
+            (25.5, 32.0, 1.04, 0.0),
+            (25.5, 27.5, 1.42, 2.55),
+            (22.1, 27.5, 1.38, 0.2),
+            (20.9, 27.5, 0.88, 0.0),
+        ),
+        False,
+        True,
+    ),
+    # Ruth's clearing as one shallow bow between tapered grass tongues. The
+    # east tip reaches x=14 on the lesson centreline and the west tip x=9,
+    # without turning a short clearing into a chopped dirt rectangle.
+    (
+        "clearing",
+        (
+            (13.05, 27.5, 0.90, 0.0),
+            (11.5, 28.05, 1.72, 1.25),
+            (9.85, 27.1, 0.85, 0.0),
+        ),
+        True,
+        True,
+    ),
+    # A diagonal lead-in out of the west grass, east through Tristan's
+    # sightline (x=6, z=14..18), past the bench front, and one broad bend
+    # north to the bridge. Shallow angles and long trims keep every inner
+    # curve radius comfortably outside the trail's half width.
+    (
+        "bench",
+        (
+            (4.4, 17.05, 0.88, 0.0),
+            (6.6, 15.55, 1.42, 1.7),
+            (9.4, 17.8, 1.42, 1.5),
+            (12.2, 17.9, 1.43, 0.3),
+            (15.7, 17.7, 1.47, 2.9),
+            (15.0, 13.0, 1.55, 0.0),
         ),
         True,
         False,
     ),
-    # Ruth's clearing between the two grass patches, x=14 down to x=8.
-    (
-        "clearing",
-        (
-            (14.0, 27.5, 1.40, 0.0),
-            (12.7, 27.5, 1.40, 0.6),
-            (11.0, 27.8, 1.40, 0.8),
-            (9.4, 26.9, 1.36, 0.6),
-            (8.0, 26.9, 1.36, 0.0),
-        ),
-        False,
-        False,
-    ),
-    # West grass exit at z=19, around the left, through Tristan's sightline
-    # (x=6, z=14..18) near z=16, past the bench front, up to the bridge mouth.
-    (
-        "bench",
-        (
-            (4.4, 19.0, 1.38, 0.0),
-            (4.4, 16.6, 1.38, 1.1),
-            (6.4, 15.7, 1.40, 1.1),
-            (8.6, 17.2, 1.42, 1.0),
-            (10.5, 17.7, 1.45, 0.8),
-            (13.3, 17.7, 1.45, 0.8),
-            (15.4, 16.1, 1.45, 0.8),
-            (15.0, 14.2, 1.50, 0.7),
-            (15.0, 13.0, 1.55, 0.0),
-        ),
-        False,
-        False,
-    ),
-    # North of the bridge, narrowing as it leaves the brook behind.
+    # North of the bridge, straightening and widening toward the city, then
+    # feathering over the last stretch to meet the stairs at x=14.5, z=0.
     (
         "north",
         (
             (15.0, 10.0, 1.55, 0.0),
-            (15.0, 8.8, 1.48, 0.6),
-            (14.0, 6.8, 1.38, 1.0),
-            (13.6, 4.2, 1.30, 0.9),
-            (13.9, 1.9, 1.26, 0.0),
+            (14.9, 8.0, 1.62, 1.1),
+            (14.4, 5.2, 1.79, 1.25),
+            (14.5, 2.3, 1.85, 0.35),
+            (14.5, 0.0, 1.36, 0.0),
         ),
         False,
-        True,
+        False,
     ),
 )
 
-# Chamfered cobble thresholds: (z, half width) stations out from each bridge
-# mouth, centred on the deck at x=15. Under three quarters of a tile deep.
+# Stone sills rather than approach mats: the full four-tile deck width, but
+# only 0.28 tiles front to back, with a small chamfer on the outer corners.
 _COBBLE_PROFILES = (
-    ((13.0, 1.52), (13.24, 1.52), (13.52, 1.38), (13.70, 0.95)),
-    ((10.0, 1.52), (9.76, 1.52), (9.48, 1.38), (9.30, 0.95)),
+    ((13.0, 2.0), (13.16, 2.0), (13.28, 1.88)),
+    ((10.0, 2.0), (9.84, 2.0), (9.72, 1.88)),
 )
 _BRIDGE_CENTRE_X = 15.0
 
@@ -184,19 +187,39 @@ def _stations(waypoints) -> list[tuple[Point, Point, float, float]]:
     points = [(p[0], p[1]) for p in waypoints]
     widths = [p[2] for p in waypoints]
 
+    # Allocate trims per segment, not with one blanket fraction. A corner
+    # beside an endpoint may use 95% of its open side, and two internal
+    # corners share 92% of the segment between them in proportion to what
+    # they asked for. The old 46% cap starved endpoint bends until their
+    # radius fell inside the trail's half width and the inner edge folded
+    # into grass triangles.
+    segments = [
+        math.hypot(*_sub(points[i + 1], points[i])) for i in range(len(points) - 1)
+    ]
+    requested = [[waypoints[i][3], waypoints[i][3]] for i in range(1, len(points) - 1)]
+    for segment, length in enumerate(segments):
+        claims = []
+        if segment > 0:
+            claims.append((segment - 1, 1))
+        if segment < len(requested):
+            claims.append((segment, 0))
+        budget = (0.95 if len(claims) == 1 else 0.92) * length
+        total = sum(requested[corner][side] for corner, side in claims)
+        if total > budget:
+            for corner, side in claims:
+                requested[corner][side] *= budget / total
+
     trims = []
     for i in range(1, len(points) - 1):
-        before = math.hypot(*_sub(points[i], points[i - 1]))
-        after = math.hypot(*_sub(points[i + 1], points[i]))
-        # Never let two corners claim the same stretch of segment.
-        trim = min(waypoints[i][3], 0.46 * before, 0.46 * after)
-        start = _add(points[i], _mul(_norm(_sub(points[i - 1], points[i])), trim))
-        end = _add(points[i], _mul(_norm(_sub(points[i + 1], points[i])), trim))
+        before, after = segments[i - 1], segments[i]
+        trim_before, trim_after = requested[i - 1]
+        start = _add(points[i], _mul(_norm(_sub(points[i - 1], points[i])), trim_before))
+        end = _add(points[i], _mul(_norm(_sub(points[i + 1], points[i])), trim_after))
         trims.append((
             start,
             end,
-            _lerp(widths[i], widths[i - 1], trim / before),
-            _lerp(widths[i], widths[i + 1], trim / after),
+            _lerp(widths[i], widths[i - 1], trim_before / before),
+            _lerp(widths[i], widths[i + 1], trim_after / after),
         ))
 
     pieces = []
@@ -292,6 +315,12 @@ def _trail_polygons() -> tuple[Polygon, ...]:
 
     for _name, waypoints, cap_start, cap_end in _REACHES:
         stations = _stations(waypoints)
+        # Square the last cross-section to each sill, not to the tangent
+        # of the bend. Otherwise the outside edge pokes onto the sloped deck.
+        if _name in ("bench", "north"):
+            end = -1 if _name == "bench" else 0
+            centre, _, width, length = stations[end]
+            stations[end] = (centre, (0.0, -1.0), width, length)
         for a, b in zip(stations, stations[1:]):
             rows = []
             for centre, tangent, half, _s in (a, b):
@@ -345,38 +374,28 @@ def _trail_polygons() -> tuple[Polygon, ...]:
 # Footprint and permission checks
 # ---------------------------------------------------------------------------
 
-def _inside(point: Point, polygon: tuple[Point, ...]) -> bool:
-    """Convex polygons only, which is every quad and fan this module makes."""
-    sign = None
-    for a, b in zip(polygon, polygon[1:] + polygon[:1]):
-        cross = (b[0] - a[0]) * (point[1] - a[1]) - (b[1] - a[1]) * (point[0] - a[0])
-        if abs(cross) > 1e-9:
-            if sign is None:
-                sign = cross > 0
-            elif (cross > 0) != sign:
-                return False
-    return True
-
-
 @lru_cache(maxsize=1)
 def _covered_tiles() -> dict[tuple[int, int], set[str]]:
-    polygons = _trail_polygons()
-    """Tiles each polygon actually covers, sampled 32x32 per tile.
+    """Test convex trail faces against tile interiors, excluding mere contact.
 
-    Sample centres rather than vertices, so a reach that ends exactly on a
-    grass boundary doesn't claim the grass tile it only touches.
+    The bounding box handles the tile axes. For each remaining separating
+    axis (a polygon edge normal), project the unit square about its centre.
+    Even a subpixel sliver over encounter grass must fail the build.
     """
     covered: dict[tuple[int, int], set[str]] = {}
-    step = 32
-    for _mat, polygon, _uvs, _y, kind in polygons:
-        x0, x1 = min(p[0] for p in polygon), max(p[0] for p in polygon)
-        z0, z1 = min(p[1] for p in polygon), max(p[1] for p in polygon)
-        for iz in range(int(z0 * step), int(z1 * step) + 1):
-            for ix in range(int(x0 * step), int(x1 * step) + 1):
-                point = ((ix + 0.5) / step, (iz + 0.5) / step)
-                if _inside(point, polygon):
-                    tile = (math.floor(point[0]), math.floor(point[1]))
-                    covered.setdefault(tile, set()).add(kind)
+    for _, points, _, _, kind in _trail_polygons():
+        xs, zs = zip(*points)
+        axes = []
+        for a, b in zip(points, points[1:] + points[:1]):
+            nx, nz = b[1] - a[1], a[0] - b[0]
+            radius = 0.5 * (abs(nx) + abs(nz))
+            dots = [nx * x + nz * z for x, z in points]
+            axes.append((nx, nz, min(dots) - radius, max(dots) + radius))
+        for x in range(math.floor(min(xs)), math.ceil(max(xs))):
+            for z in range(math.floor(min(zs)), math.ceil(max(zs))):
+                if all(lo + 1e-9 < nx * (x + .5) + nz * (z + .5) < hi - 1e-9
+                       for nx, nz, lo, hi in axes):
+                    covered.setdefault((x, z), set()).add(kind)
     return covered
 
 
@@ -414,7 +433,7 @@ def _tiles_of_kind(perms: list[list[int]], kind: str | None) -> set[tuple[int, i
 
 
 def build_trail_tiles(perms: list[list[int]]) -> set[tuple[int, int]]:
-    """Local (lx, lz) tiles the trail surface touches, thresholds included.
+    """Local (lx, lz) tiles the trail surface touches, sills included.
 
     The edge strips count: their turf half is still trail, and planting a
     meadow over it would put flowers through the scalloping.
@@ -423,12 +442,12 @@ def build_trail_tiles(perms: list[list[int]]) -> set[tuple[int, int]]:
 
 
 def build_dirt_tiles(perms: list[list[int]]) -> set[tuple[int, int]]:
-    """Local tiles carrying dirt, without the cobble thresholds."""
+    """Local tiles carrying dirt, without the cobble sills."""
     return _tiles_of_kind(perms, "dirt")
 
 
 def build_cobble_approach_tiles(perms: list[list[int]]) -> set[tuple[int, int]]:
-    """Local tiles carrying the two bridge thresholds."""
+    """Local tiles carrying the two bridge sills."""
     return _tiles_of_kind(perms, "cobble")
 
 
@@ -438,7 +457,6 @@ def build_cobble_approach_tiles(perms: list[list[int]]) -> set[tuple[int, int]]:
 
 def strip_stock_trail_meshes(
     mesh: dict,
-    trail_tiles: set[tuple[int, int]],
     origin: tuple[int, int] = (160, 800),
 ) -> tuple[dict, set[tuple[int, int]]]:
     """Remove every stock dirt path, returning (mesh, tiles needing turf).
@@ -446,9 +464,7 @@ def strip_stock_trail_meshes(
     Stock Route 202 had a dead-end branch to the east grass, another into the
     north-east clearing and a stub pointing at the ledge. Leaving any of them
     would give the player two paths to read, so all of it goes and the new
-    trail is the only one. Snow decals lying on the trail go too; the pair
-    near the Sandgem signpost doesn't touch it and stays for the meadow pass
-    to judge.
+    trail is the only one.
     """
     ox, oz = origin
     repair: set[tuple[int, int]] = set()
@@ -465,23 +481,6 @@ def strip_stock_trail_meshes(
                 z1 = math.ceil(max(p[2] for p in points) - oz)
                 repair.update((x, z) for x in range(x0, x1) for z in range(z0, z1))
             continue
-        if material in STOCK_SNOW_MATS:
-            kept_quads = []
-            for quad in me["quads"]:
-                points = [me["positions"][i] for i in quad]
-                tiles = {
-                    (x, z)
-                    for x in range(math.floor(min(p[0] for p in points) - ox),
-                                   math.ceil(max(p[0] for p in points) - ox))
-                    for z in range(math.floor(min(p[2] for p in points) - oz),
-                                   math.ceil(max(p[2] for p in points) - oz))
-                }
-                if not tiles & trail_tiles:
-                    kept_quads.append(quad)
-            if not kept_quads and not me["tris"]:
-                continue
-            me = dict(me)
-            me["quads"] = kept_quads
         kept_meshes.append(me)
 
     out = dict(mesh)

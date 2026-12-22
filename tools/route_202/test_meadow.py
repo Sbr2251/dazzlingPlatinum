@@ -211,6 +211,54 @@ def main() -> int:
                 painted_flowers |= {(x, int(min(zs))) for x in range(int(min(xs)), int(max(xs)))}
     check("flower_geometry_matches", painted_flowers == flowers)
 
+    # Test the shipped chunk too: the stock-only shaping checks above can't
+    # catch a later trail, bank or permission edit undoing the result.
+    import blossom_brook
+    import r202_trail
+
+    packed, grid, _, _ = builder.build_route_202()
+    check("reproducible_map", packed == (ROOT / "res/field/mapmodels/data/map_data_014.bin").read_bytes())
+    sections = builder.mapdata.unpack(packed)
+    model = builder.nsbmd.parse_bmd(sections["model"])["models"][0]
+    built = builder.nsbmd.model_to_mesh(model, list(builder.ORIGIN))
+    check("shipped_grass", mesh_tiles(built, meadow.TALL_GRASS_MAT) == tiles_with(grid, meadow.TILE_TALL_GRASS) == grass)
+    check("clear_deck", not r202_trail.build_trail_tiles(grid) & builder.UNDER_BRIDGE_TILES)
+    check("stone_only_at_landings", r202_trail.build_cobble_approach_tiles(grid)
+          == {(x, z) for x in range(13, 17) for z in (9, 13)})
+    bdhc = builder.mapdata.read_bdhc(sections["bdhc"])
+    unit = builder.mapdata.FX * builder.mapdata.TILE
+    for x in range(13, 17):
+        for step in range(13):
+            z = 10 + step / 4
+            height = builder.mapdata.height_at(bdhc, int((x + .5 - 16) * unit), int((z - 16) * unit))
+            check(f"deck_height_{x}_{step}", height is not None and
+                  abs(height / unit - 1 - blossom_brook._deck_y(z)) < .001)
+
+    # After the lesson Ruth leaves; other actors and items still occupy
+    # their own tiles. Test each gate as an obstacle, including ledge jumps.
+    occupied = {(o["x"] - meadow.OX, o["z"] - meadow.OZ) for o in events["object_events"]
+                if o["id"] != "LOCALID_COUNTERPART"}
+    def walk_without(excluded):
+        test_grid = [row[:] for row in grid]
+        for x, z in occupied | excluded:
+            test_grid[z][x] = builder.TILE_BLOCKED
+        return reachable(test_grid, (25, 31))
+
+    gate = (14, 0)
+    walk = walk_without(set())
+    check("all_interactions", all(any((x + dx, z + dz) in walk for dx, dz in
+          ((1, 0), (-1, 0), (0, 1), (0, -1))) for x, z in occupied))
+    check("gate_via_bridge", gate in walk and builder.UNDER_BRIDGE_TILES <= walk)
+    check("no_lesson_bypass", gate not in walk_without(trigger))
+    check("no_grass_bypass", gate not in walk_without(grass))
+    for obj in events["object_events"]:
+        if "trainer" not in obj:
+            continue
+        sight = {(obj["x"] - meadow.OX, obj["z"] - meadow.OZ + dz)
+                 for dz in range(1, obj["trainer"]["sight_range"] + 1)}
+        check(obj["id"] + "_pacing", sight <= walk and
+              (gate in walk_without(sight)) == (obj["id"] == "LOCALID_LASS_NATALIE"))
+
     # A second shaping pass should refuse rather than shape the shaping.
     try:
         meadow.shape_grass(filtered, perms)
