@@ -45,12 +45,20 @@ def mirror_side(frame, head_shift=(0, 0), body_shift=(0, 0), satchel=True):
     """
     result = mirror(frame)
     hair = {DRAW[c] for c in 'HhxKGg'}
+    strand = set()
     for dy, row in enumerate(boy.RIGHT.strip().splitlines()):
         for dx, key in enumerate(row):
             if key in 'Ggw':
                 x, y = 5 - head_shift[0] + dx, boy.HEAD_Y + head_shift[1] + dy
+                strand.add((x, y))
                 if 0 <= x < 32 and 0 <= y < 32 and result[y * 32 + x] in hair:
                     result[y * 32 + x] = DRAW[key]
+    # The mirrored crown tip lands at the back of the head; the strand is
+    # the only gold in his hair, so clear any other gold up there.
+    for y in range(boy.HEAD_Y + head_shift[1], boy.HEAD_Y + head_shift[1] + 12):
+        for x in range(32):
+            if 0 <= y < 32 and (x, y) not in strand and result[y * 32 + x] in (DRAW['G'], DRAW['g']):
+                result[y * 32 + x] = DRAW['h']
     if satchel:
         bag = {DRAW[c] for c in 'bpGgKJj'}
         x0, y0 = 11 - body_shift[0], 19 + body_shift[1]

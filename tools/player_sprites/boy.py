@@ -99,8 +99,8 @@ RIGHT = """
 ....KhhhHHhhhgGGwGGK
 ...KKhxhhHHHhHHgGGGGK
 ...KhhhhhhhHHHHgGHgGK
-....KHhGGhhhhhHHgGHgGK
-....KHHHgGHHhhhHHggHgK
+....KHhhhhhhhHHgGHgGK
+....KHHHHHHHhhhHHggHgK
 ...KHHhhHHgnnnHHHnnnK
 ....KHHHHHHnanHnawKaK
 .....KKHHHHnanHaawKnK
@@ -355,7 +355,7 @@ SIDE_SWING_RIGHT = """
 ...KhhhhHHhhhgGGwGGK
 ....KhxhhHHHhHHgGGGGK
 ..KKhhhhhhhHHHHgGHgGK
-...KhHHGGhhhhhHHgGHgGK
+...KhHHhhhhhhHHgGHgGK
 ....KHHHgGHHhhhHHggHgK
 """
 
