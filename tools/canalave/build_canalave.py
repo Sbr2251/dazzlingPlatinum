@@ -325,13 +325,41 @@ def add_harbor_bench(mb: MeshBuilder, cx: float, y0: float, cz: float, facing: s
         mb.box("cn_steel", cx + 0.56, y0, cz - 0.24, cx + 0.72, y0 + 0.30, cz + 0.26, uv_scale=1.0)
 
 
-def add_pine_tree(mb: MeshBuilder, cx: float, y0: float, cz: float, scale: float = 1.0) -> None:
-    """Layered DS evergreen pine tree using stock tree01 + cn_wood trunk."""
-    mb.box("cn_wood", cx - 0.22 * scale, y0, cz - 0.22 * scale,
-           cx + 0.22 * scale, y0 + 0.75 * scale, cz + 0.22 * scale, uv_scale=1.0)
-    for tier, (ty, rad, th) in enumerate([(0.55, 1.05, 1.15), (1.35, 0.82, 1.05), (2.05, 0.55, 0.90)]):
-        mb.pyramid("tree01_cn", cx, y0 + ty * scale, cz, rad * scale, rad * scale, th * scale,
-                   uv_rect=(0.0, 0.0, 1.0, 1.0))
+# MAP_048 tree anchors (cx, ground y, cz). The east row continues the surviving
+# stock row in this chunk at x=63, z=715, 717, ... and meets MAP_173's x=65 row;
+# the old staggered second row put canopy planes over the Harbor Inn roof.
+HARBOR_PLANTER_TREES = [(47.8, 0.0, 705.0), (47.8, 0.0, 707.0)]
+HARBOR_EAST_TREES = [(63.0, 0.01, float(z)) for z in (705, 707, 709, 711, 713)]
+LIBRARY_TERRACE_TREES = [(33.0, 0.01, float(z)) for z in (705, 707, 709, 711, 713)]
+MAP048_TREES = HARBOR_PLANTER_TREES + HARBOR_EAST_TREES + LIBRARY_TERRACE_TREES
+
+
+def add_pine_tree(mb: MeshBuilder, cx: float, y0: float, cz: float) -> None:
+    """One stock tree01 tree, with the geometry its texture was painted for.
+
+    tree01 is not a tileable foliage texture. Its 64x64 image is an atlas of
+    four transparent cutouts -- crown, middle canopy, lower canopy/trunk and
+    the flat ground contact -- and each cutout belongs on one south-facing
+    quad with the matching sub-rectangle. These offsets and UVs are the intact
+    tree01_lm40 tree at (63, 715) in MAP_048, measured from its anchor.
+
+    Mapping the whole atlas onto pyramids, as this used to do, drew all four
+    cutouts and their transparent gaps on every pyramid face, doubled by the
+    double-sided material. That is the floating blobs either side of the
+    yacht. The cutouts already carry the trunk, so there is no trunk box.
+    """
+    # (half width, low y, low z, high y, high z, uv rect), in stock draw order
+    layers = [
+        (0.6875, 1.8555, 0.1260, 2.6445, -1.0010, (0.0, 0.65625, 0.34375, 1.0)),
+        (1.03125, 1.1494, 0.4551, 2.2256, -1.0801, (0.0, 0.0, 0.53125, 0.46875)),
+        (1.25, 0.4531, 0.6201, 1.6719, -1.1201, (0.34375, 0.4375, 1.0, 1.0)),
+        (1.0, 0.0566, 0.9375, 0.0566, -0.9375, (0.53125, 0.0, 1.0, 0.4375)),
+    ]
+    for half, y_lo, z_lo, y_hi, z_hi, (u0, v0, u1, v1) in layers:
+        mb.quad("tree01_cn",
+                (cx - half, y0 + y_lo, cz + z_lo), (cx + half, y0 + y_lo, cz + z_lo),
+                (cx + half, y0 + y_hi, cz + z_hi), (cx - half, y0 + y_hi, cz + z_hi),
+                [(u0, v1), (u1, v1), (u1, v0), (u0, v0)])
 
 
 def add_suspension_tower(mb: MeshBuilder, tx: float, tz_center: float, deck_y: float = 1.6) -> None:
@@ -568,7 +596,7 @@ def make_materials() -> list[dict]:
     return [
         lit_mat("sea_cn", "sea", [16, 16], pal="sea"),
         lit_mat("ngrass_cn", "ngrass", [16, 16], pal="grass"),
-        lit_mat("tree01_cn", "tree01", [64, 64], cull="none", pal="tree01", c0=True),
+        lit_mat("tree01_cn", "tree01", [64, 64], pal="tree01", c0=True),
         lit_mat("cn_plaza", "cn_plaza", [32, 32]),
         lit_mat("cn_wood", "cn_wood", [32, 32]),
         lit_mat("cn_stone", "cn_stone", [32, 32]),
@@ -691,7 +719,7 @@ def build_chunk_681() -> bytes:
             [(0.15, 0.70), (0.85, 0.70), (0.85, 0.30), (0.15, 0.30)], color=(255, 244, 200))
     # Framing evergreen pine on far-west edge of Overlook north planter (peeks behind left streetlamp!)
     mb.box("cn_stone", 46.6, -0.55, 702.0, 49.0, 0.0, 704.0, uv_scale=0.5, faces="top,north,west")
-    add_pine_tree(mb, 47.7, 0.0, 702.8, scale=1.22)
+    add_pine_tree(mb, 47.8, 0.0, 703.0)
     # Glowing cyan header light bar on the west face (facing the Overlook!)
     mb.quad("cn_gate",
             (57.56, 2.74, 702.1), (57.56, 2.74, 704.0), (57.56, 3.12, 704.0), (57.56, 3.12, 702.1),
@@ -993,8 +1021,8 @@ def build_chunk_048() -> bytes:
 
     # Framing Pine Trees on a solid stone planter terrace just west of the Overlook (matching approved mock!)
     mb.box("cn_stone", 46.6, -0.60, 704.0, 49.2, 0.0, 709.0, uv_scale=0.5, faces="top,north,west,south,east")
-    add_pine_tree(mb, 47.4, 0.0, 704.4, scale=1.20)
-    add_pine_tree(mb, 47.8, 0.0, 706.5, scale=1.05)
+    for tx, ty, tz in HARBOR_PLANTER_TREES:
+        add_pine_tree(mb, tx, ty, tz)
 
     # Dead-spot #3 fix: ensure animated sea_lm37 water covers x=42.5..51.2, z=704.0..715.0 cleanly
     # (stock sea_lm37 covers z=704..714 across x=39..55 and z=714..717 across x=44..50;
@@ -1021,20 +1049,9 @@ def build_chunk_048() -> bytes:
     mb.box("cn_stone", 60.5, -0.60, 704.0, 64.2, 0.00, 715.0, uv_scale=0.5, faces="north,south,west,east")
     mb.box("ngrass_cn", 61.4, -0.60, 704.0, 64.2, 0.01, 714.4, uv_scale=0.5, faces="top")
     mb.box("ngrass_cn", 61.4, -0.60, 714.4, 64.2, -0.01, 715.0, uv_scale=0.5, faces="top")
-    # Restore staggered two-row evergreen pine forest along blocked east border matching MAP_173 seamlessly!
-    east_pines = [
-        (61.8, 705.2, 1.15),
-        (63.2, 705.8, 1.22),
-        (62.0, 707.4, 1.10),
-        (63.3, 708.2, 1.24),
-        (61.8, 709.6, 1.14),
-        (63.2, 710.4, 1.20),
-        (62.2, 711.8, 1.12),
-        (63.3, 712.8, 1.22),
-        (62.3, 714.0, 1.15),
-    ]
-    for px, pz, sc in east_pines:
-        add_pine_tree(mb, px, 0.01, pz, scale=sc)
+    # Restore the east border on the surviving stock lattice (see HARBOR_EAST_TREES).
+    for tx, ty, tz in HARBOR_EAST_TREES:
+        add_pine_tree(mb, tx, ty, tz)
 
     # B. East Brick Harbor Promenade (x=51..56, z=709..715, connecting Harbor Inn street to Overlook!)
     mb.box("cn_brick", 51.0, -0.60, 709.0, 56.0, 0.01, 715.2, uv_scale=0.5, faces="top")
@@ -1054,16 +1071,11 @@ def build_chunk_048() -> bytes:
     add_wooden_railing(mb, 42.35, 704.18, 42.35, 714.2, 0.01)
     add_harbor_lamp(mb, 41.6, 0.01, 705.2, height=2.5)
     add_harbor_bench(mb, 41.4, 0.01, 708.5, "west")
-    # Crisp evergreen pine border along west terrace edge blending seamlessly into MAP_173 forest
-    for px, pz, sc in [
-        (33.2, 705.0, 1.15),
-        (34.5, 705.0, 1.10),
-        (32.8, 706.5, 1.08),
-        (32.8, 709.2, 1.10),
-        (32.8, 711.6, 1.08),
-        (33.0, 713.4, 1.12),
-    ]:
-        add_pine_tree(mb, px, 0.01, pz, scale=sc)
+    # Evergreen border along the west terrace edge, on the same two-tile lattice.
+    # The old cluster had two trees sharing a z, which would put stock canopy
+    # planes exactly coplanar where they overlap.
+    for tx, ty, tz in LIBRARY_TERRACE_TREES:
+        add_pine_tree(mb, tx, ty, tz)
 
     # D. Mid-Town Garius Canal Bridge: 4 warm harbor bridge lamps flanking the stock drawbridge piers cleanly
     for lx in (43.6, 51.4):

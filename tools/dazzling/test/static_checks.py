@@ -662,6 +662,54 @@ def check_map_integrity(root):
     return errs
 
 
+def check_canalave_harbor_trees(root):
+    """MAP_048's custom trees must use tree01 the way the stock trees do.
+
+    tree01 is an atlas of four transparent cutouts, not a tileable foliage
+    texture. Mapping the whole thing onto pyramids once drew all four
+    cutouts on every face, which is the floating blobs that used to flank
+    the yacht. Every tree01_cn face has to be a quad sampling one of the
+    sub-rectangles tree01_lm40 samples, with stock back-face culling.
+    """
+    path = os.path.join(root, "res/field/mapmodels/data/map_data_048.bin")
+    if not os.path.exists(path):
+        return []
+    sys.path.insert(0, os.path.join(root, "tools/lake_verity"))
+    import mapdata
+    import nsbmd
+
+    with open(path, "rb") as f:
+        model = nsbmd.parse_bmd(mapdata.unpack(f.read())["model"])["models"][0]
+    mesh = nsbmd.model_to_mesh(model, (1, 22))
+    mats = {m["name"]: m for m in mesh["materials"]}
+    meshes = {m["material"]: m for m in mesh["meshes"]}
+    if "tree01_cn" not in meshes or "tree01_lm40" not in meshes:
+        return ["canalave_harbor_trees: MAP_048 lost tree01_cn or the stock tree01_lm40"]
+
+    def uv_rects(me):
+        return {
+            tuple(round(c, 5) for c in (
+                min(me["uvs"][i][0] for i in f), min(me["uvs"][i][1] for i in f),
+                max(me["uvs"][i][0] for i in f), max(me["uvs"][i][1] for i in f)))
+            for f in me["tris"] + me["quads"]
+        }
+
+    errs = []
+    trees = meshes["tree01_cn"]
+    if trees["tris"]:
+        errs.append(
+            f"canalave_harbor_trees: tree01_cn has {len(trees['tris'])} triangles; "
+            "stock tree01 cutouts are quads (see tools/canalave/fix_harbor_trees.py)")
+    stray = uv_rects(trees) - uv_rects(meshes["tree01_lm40"])
+    if stray:
+        errs.append(
+            f"canalave_harbor_trees: tree01_cn samples UV rectangles the stock trees "
+            f"never use: {sorted(stray)}")
+    if mats["tree01_cn"]["polygon_attr"]["cull"] != "back":
+        errs.append("canalave_harbor_trees: tree01_cn must cull back faces like tree01_lm40")
+    return errs
+
+
 SPECIAL_BGM_CALLS = (
     "CommonScript_SetRivalBGM",
     "CommonScript_SetLookerBGM",
@@ -709,6 +757,7 @@ CHECKS = {
     "playfanfare_sfx": check_playfanfare_sfx,
     "bgm_restore": check_bgm_restore,
     "map_integrity": check_map_integrity,
+    "canalave_harbor_trees": check_canalave_harbor_trees,
 }
 
 def main(argv=None):
