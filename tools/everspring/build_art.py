@@ -360,6 +360,11 @@ def build_curbs_and_terraces(F, t):
         ):
             nb = t.get((x + dx, z + dz))
             if nb is None:
+                # The raised forest is visible from Canalave and Jubilife. Both
+                # cities meet the route at ground level outside this tile grid.
+                if dx and kind == "tree" and h > G:
+                    u0, u1 = cliff_u(x, z)
+                    F.wall("ev_cliff", a, b, G, h, (u0, 0.0, u1, 0.98), group="curb", solid=False)
                 continue
             nb_h, nb_k = nb[1], nb[2]
             if (x + dx, z + dz) in cut:
@@ -1333,6 +1338,11 @@ def run_checks(out, F, info, tex):
         props = mapdata.read_props(sec["props"])
         res.append((f"chunk {c}: gatehouse props identical to stock HEAD ({len(props)} x model 40)",
                     props == stock_gate_props()[c]))
+    for x, edge in ((layout.X0, layout.X0), (layout.X1, layout.X1 + 1)):
+        walls = {frozenset(pts) for pts, *_ in F.faces[chunk_of_x(x)]["ev_cliff"]}
+        missing = [z for (tx, z), (_, h, kind) in t.items() if tx == x and kind == "tree" and h > G
+                   and frozenset((edge, y, tz) for y in (G, h) for tz in (z, z + 1)) not in walls]
+        res.append((f"forest edge x={edge} reaches city ground (missing rows: {missing})", not missing))
     fl, off = floor_check(out, t)
     res.append((f"every walkable tile is drawn at its layout height ({len(fl)} off: {fl[:6]})", not fl))
     res.append((f"Walkable tile centres have the expected surface material and height ({len(off)} off: {off[:6]})", not off))
