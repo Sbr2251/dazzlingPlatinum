@@ -1737,9 +1737,11 @@ void FollowMon_Update(FieldSystem *fieldSystem)
         return;
     }
 
-    // Handle live config toggle OFF / ON.
+    // A carried transition only belongs to a live follower. Turning the
+    // feature off or losing the party lead ends that follower's session.
     BOOL enabled = SIM_Config_prj_FollowerEnabled();
     if (!enabled) {
+        sFollowMon.emerge = FOLLOW_MON_EMERGE_NONE;
         if (sFollowMon.active) {
             FollowMon_Despawn(fieldSystem);
         }
@@ -1752,6 +1754,7 @@ void FollowMon_Update(FieldSystem *fieldSystem)
 
     LeadMonInfo lead = FollowMon_FindLeadMon(fieldSystem);
     if (!lead.found) {
+        sFollowMon.emerge = FOLLOW_MON_EMERGE_NONE;
         if (sFollowMon.active) {
             FollowMon_Despawn(fieldSystem);
         }
