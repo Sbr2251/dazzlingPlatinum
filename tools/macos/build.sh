@@ -3,6 +3,7 @@
 # were made against, apply the patches, build enet, configure, compile, and wrap the result in "Dazzling Platinum.app".
 #   tools/macos/build.sh [dev|release|asan]   # dev (default) → build_macos, release → build_macos_release, asan → build_macos_asan
 # Needs: Xcode command line tools; Homebrew sdl3, nasm, ninja, arm-none-eabi-gcc, gcc@14, libpng, pkg-config, python3.
+# Optional: Homebrew ccache (auto-enabled when present; disable with NO_CCACHE=1).
 # The game's own files are built from this source tree (no ROM needed).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -15,7 +16,21 @@ case "$VARIANT" in
   *) echo "usage: $0 [dev|release|asan]" >&2; exit 2 ;;
 esac
 DEPS=${DEPS:-$ROOT/../pokeplatinum-macos-deps}
+JOBS=${JOBS:-$(sysctl -n hw.ncpu 2>/dev/null || echo 8)}
 MESON="python3 $ROOT/subprojects/meson-1.12.0/meson.py"
+
+# Auto-enable Homebrew ccache (cross-worktree hits via CCACHE_BASEDIR + CCACHE_NOHASHDIR)
+if [ "${NO_CCACHE:-0}" != "1" ]; then
+  for ccache_dir in /opt/homebrew/opt/ccache/libexec /usr/local/opt/ccache/libexec; do
+    if [ -d "$ccache_dir" ]; then
+      export PATH="$ccache_dir:$PATH"
+      export CCACHE_BASEDIR="$ROOT"
+      export CCACHE_NOHASHDIR=1
+      export CCACHE_SLOPPINESS=pch_defines,time_macros,include_file_mtime,include_file_ctime
+      break
+    fi
+  done
+fi
 
 [ -d subprojects/meson-1.12.0 ] || git clone -q --depth=1 -b 1.12.0 https://github.com/mesonbuild/meson subprojects/meson-1.12.0
 
@@ -29,8 +44,15 @@ if [ ! -f "$DEPS/prefix/lib/libenet.a" ]; then
   cp -R "$DEPS/enet/include/enet" "$DEPS/prefix/include/"
 fi
 
-# Subprojects at the patched revisions, patches applied once
-$MESON subprojects download >/dev/null
+# Subprojects at the patched revisions, patches applied once (skip download if already present)
+need_subproj=0
+while read -r name rev; do
+  [ -n "$name" ] || continue
+  [ -d "subprojects/$name/.git" ] || need_subproj=1
+done < tools/macos/patches/REVISIONS
+if [ "$need_subproj" = "1" ]; then
+  $MESON subprojects download >/dev/null
+fi
 while read -r name rev; do
   [ -n "$name" ] || continue
   d=subprojects/$name
@@ -48,8 +70,13 @@ while read -r name rev; do
   fi
 done < tools/macos/patches/REVISIONS
 
-# The native file names the deps prefix; regenerate it for this checkout
-sed -i '' "s|/[^']*/pokeplatinum-macos-deps/prefix|$DEPS/prefix|g" meson/native_macos_port.ini
+# Ensure packaging helper is executable (Windows commits may clear +x)
+[ -x tools/scripts/copy_pc_files.sh ] || chmod +x tools/scripts/copy_pc_files.sh
+
+# Only rewrite native_macos_port.ini when the deps prefix actually differs (avoids bumping mtime / forcing Meson reconfigure)
+if ! grep -Fq "$DEPS/prefix" meson/native_macos_port.ini; then
+  sed -i '' "s|/[^']*/pokeplatinum-macos-deps/prefix|$DEPS/prefix|g" meson/native_macos_port.ini
+fi
 
 export LIBRARY_PATH="/opt/homebrew/lib:$DEPS/prefix/lib" CPATH="/opt/homebrew/include:$DEPS/prefix/include"
 # A build dir configured before the 'ios' build_target choice existed crashes meson's regenerate
@@ -65,8 +92,11 @@ if [ ! -f "$BUILD/build.ninja" ]; then
     --native-file=meson/native_macos_port.ini --native-file="$BUILD/root.ini" \
     --cross-file=meson/cross_pcport_macos.ini --cross-file="$BUILD/root.ini" -- "$BUILD"
 else
-  # Keep an existing build dir on the requested variant
-  $MESON configure "$BUILD" -Dbuild_variant="$VARIANT"
+  # Only reconfigure when the requested build_variant actually changed
+  cur_variant=$(python3 -c 'import json,sys; opts=json.load(open(sys.argv[1])); print(next((o["value"] for o in opts if o["name"]=="build_variant"), ""))' "$BUILD/meson-info/intro-buildoptions.json" 2>/dev/null || true)
+  if [ "$cur_variant" != "$VARIANT" ]; then
+    $MESON configure "$BUILD" -Dbuild_variant="$VARIANT"
+  fi
 fi
-ninja -j8 -C "$BUILD"
+ninja -j"$JOBS" -C "$BUILD"
 ls -d "$BUILD/Dazzling Platinum.app"
