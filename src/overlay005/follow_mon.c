@@ -19,6 +19,7 @@
 #include "field/field_system.h"
 #include "overlay005/area_light.h"
 #include "overlay005/follow_mon_archive.h"
+#include "overlay005/follow_mon_transition.h"
 #include "overlay005/object_event_gfx_data.h"
 #include "overlay005/ov5_021ECC20.h"
 #include "overlay005/ov5_021ECE40.h"
@@ -66,8 +67,11 @@ typedef struct FollowMonState {
     BOOL fieldActive;
     BOOL active;
     BOOL hidden;
-    BOOL waitingForStepToEmerge;
-    BOOL retractOnNextInit;
+    // Pending re-emergence (FollowMonEmergeState). Deliberately survives a
+    // field exit: a transition tears the field down before the next map
+    // spawns the follower, and an arrival script may warp again before the
+    // player gets control. Only a voluntary step ends it.
+    int emerge;
     int partySlot;
     int species;
     int form;
@@ -1297,15 +1301,12 @@ static BOOL FollowMon_PickSpawnTile(FieldSystem *fieldSystem, int *outX, int *ou
         pdir = DIR_SOUTH;
     }
 
-    int behindDir = Direction_GetOpposite(pdir);
-    int dirs[4] = {
-        behindDir,
-        (behindDir + 1) % 4,
-        (behindDir + 2) % 4,
-        (behindDir + 3) % 4,
-    };
+    // Behind the player first, then the sides -- never in front. The DIR_*
+    // constants are not in rotational order, so this cannot be arithmetic.
+    int dirs[3];
+    int dirCount = FollowMonTransition_SpawnDirs(pdir, dirs);
 
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < dirCount; i++) {
         int candX = px + MapObject_GetDxFromDir(dirs[i]);
         int candZ = pz + MapObject_GetDzFromDir(dirs[i]);
         if (!TerrainCollisionManager_CheckCollision(fieldSystem, candX, candZ)
@@ -1322,6 +1323,23 @@ static BOOL FollowMon_PickSpawnTile(FieldSystem *fieldSystem, int *outX, int *ou
     *outZ = pz;
     *outDir = pdir;
     return FALSE;
+}
+
+// The player's own tile and facing, where a hidden follower waits. Returns
+// FALSE only when there is no player to stand with.
+static BOOL FollowMon_PlayerTile(FieldSystem *fieldSystem, int *outX, int *outZ, int *outDir)
+{
+    if (fieldSystem == NULL || fieldSystem->playerAvatar == NULL) {
+        return FALSE;
+    }
+
+    *outX = PlayerAvatar_GetXPos(fieldSystem->playerAvatar);
+    *outZ = PlayerAvatar_GetZPos(fieldSystem->playerAvatar);
+    *outDir = PlayerAvatar_GetFacingDir(fieldSystem->playerAvatar);
+    if (*outDir < DIR_NORTH || *outDir > DIR_EAST) {
+        *outDir = DIR_SOUTH;
+    }
+    return TRUE;
 }
 
 static void FollowMon_SetHiddenState(BOOL hidden)
@@ -1358,7 +1376,9 @@ static void FollowMon_Despawn(FieldSystem *fieldSystem)
     sFollowMon.hidden = TRUE;
     sFollowMon.moving = FALSE;
     sFollowMon.hopping = FALSE;
-    sFollowMon.waitingForStepToEmerge = FALSE;
+    // sFollowMon.emerge is left alone on purpose (see the field's comment):
+    // despawning is how every transition starts, so clearing it here is
+    // what put the follower back on a guessed tile on the far side.
 }
 
 static BOOL FollowMon_ReloadBillboardForCurrentMon(MapObject *obj)
@@ -1379,6 +1399,17 @@ static BOOL FollowMon_ReloadBillboardForCurrentMon(MapObject *obj)
         return TRUE;
     }
     return FALSE;
+}
+
+static void FollowMon_AdoptLead(const LeadMonInfo *lead)
+{
+    sFollowMon.emerge = FollowMonTransition_ForLead(sFollowMon.emerge, sFollowMon.species != lead->species);
+    sFollowMon.partySlot = lead->slot;
+    sFollowMon.species = lead->species;
+    sFollowMon.form = lead->form;
+    sFollowMon.gender = lead->gender;
+    sFollowMon.isShiny = lead->isShiny;
+    sFollowMon.isLarge = lead->isLarge;
 }
 
 static void FollowMon_TrySpawn(FieldSystem *fieldSystem)
@@ -1405,12 +1436,7 @@ static void FollowMon_TrySpawn(FieldSystem *fieldSystem)
         return;
     }
 
-    sFollowMon.partySlot = lead.slot;
-    sFollowMon.species = lead.species;
-    sFollowMon.form = lead.form;
-    sFollowMon.gender = lead.gender;
-    sFollowMon.isShiny = lead.isShiny;
-    sFollowMon.isLarge = lead.isLarge;
+    FollowMon_AdoptLead(&lead);
 
     BOOL restricted = FollowMon_ShouldRetract(fieldSystem, lead.isLarge);
     int spawnX = 0;
@@ -1418,10 +1444,18 @@ static void FollowMon_TrySpawn(FieldSystem *fieldSystem)
     int spawnDir = DIR_SOUTH;
     BOOL foundOpenTile = FollowMon_PickSpawnTile(fieldSystem, &spawnX, &spawnZ, &spawnDir);
 
-    BOOL startHidden = restricted || sFollowMon.retractOnNextInit || !foundOpenTile;
-    sFollowMon.retractOnNextInit = FALSE;
+    // A transition (or a suppression) carried a pending state across the
+    // field teardown, and a destination that disallows this follower
+    // suppresses it either way. Such a follower waits hidden on the
+    // player's own tile, not on a guessed one beside them: the forced
+    // arrival walk still has to run, and FollowMon_Update keeps the hidden
+    // follower with the player until a voluntary step places it behind.
+    sFollowMon.emerge = FollowMonTransition_AfterSpawn(sFollowMon.emerge, restricted, foundOpenTile);
+    BOOL startHidden = sFollowMon.emerge != FOLLOW_MON_EMERGE_NONE;
+    if (startHidden) {
+        FollowMon_PlayerTile(fieldSystem, &spawnX, &spawnZ, &spawnDir);
+    }
     sFollowMon.hidden = startHidden;
-    sFollowMon.waitingForStepToEmerge = startHidden;
 
     ObjectEvent ev;
     memset(&ev, 0, sizeof(ev));
@@ -1522,22 +1556,30 @@ void FollowMon_OnZoneChange(FieldSystem *fieldSystem)
 
         if (FollowMon_ShouldRetract(fieldSystem, sFollowMon.isLarge)) {
             FollowMon_SetHiddenState(TRUE);
-            sFollowMon.waitingForStepToEmerge = TRUE;
+            sFollowMon.emerge = FOLLOW_MON_EMERGE_RELEASE;
         }
     }
 }
 
 void FollowMon_OnPlayerWarp(FieldSystem *fieldSystem)
 {
-    (void)fieldSystem;
-    sFollowMon.retractOnNextInit = TRUE;
-    sFollowMon.waitingForStepToEmerge = TRUE;
-    if (sFollowMon.active) {
-        FollowMon_SetHiddenState(TRUE);
+    // An ordinary transition is starting: a door, a stair, an escalator, a
+    // warp entrance (see Field_CheckMapTransition and Field_CheckTransition).
+    // Warp panels, scripted warps, Fly and the debug warp have separate tasks.
+    //
+    // Whether the place being left disallowed this follower is the whole
+    // difference between the two ways it can come back, so sample it now,
+    // while the old map is still the current one.
+    if (!sFollowMon.fieldActive || !sFollowMon.active || fieldSystem == NULL) {
+        return;
     }
+
+    BOOL sourceSuppressed = FollowMon_ShouldRetract(fieldSystem, sFollowMon.isLarge);
+    sFollowMon.emerge = FollowMonTransition_AfterTransition(sFollowMon.emerge, sourceSuppressed);
+    FollowMon_SetHiddenState(TRUE);
 }
 
-void FollowMon_OnPlayerStep(FieldSystem *fieldSystem, int oldX, int oldZ, int newX, int newZ, int dir, int actionSpeed, BOOL isJump)
+void FollowMon_OnPlayerStep(FieldSystem *fieldSystem, int oldX, int oldZ, int newX, int newZ, int dir, int actionSpeed, BOOL isJump, BOOL isVoluntary)
 {
     if (!sFollowMon.fieldActive || !sFollowMon.active || sFollowMon.mapObj == NULL || fieldSystem == NULL) {
         return;
@@ -1547,11 +1589,12 @@ void FollowMon_OnPlayerStep(FieldSystem *fieldSystem, int oldX, int oldZ, int ne
         return;
     }
 
-    if (FollowMon_ShouldRetract(fieldSystem, sFollowMon.isLarge)) {
+    BOOL suppressed = FollowMon_ShouldRetract(fieldSystem, sFollowMon.isLarge);
+    if (suppressed) {
         if (!sFollowMon.hidden) {
             FollowMon_SetHiddenState(TRUE);
         }
-        sFollowMon.waitingForStepToEmerge = TRUE;
+        sFollowMon.emerge = FOLLOW_MON_EMERGE_RELEASE;
         return;
     }
 
@@ -1567,11 +1610,33 @@ void FollowMon_OnPlayerStep(FieldSystem *fieldSystem, int oldX, int oldZ, int ne
 
     MapObject *obj = sFollowMon.mapObj;
 
-    // Re-emerge from Poke Ball onto the tile the player just vacated.
     if (sFollowMon.hidden) {
+        // Only the player's first successful voluntary step brings a hidden
+        // follower back, and it does so as that step starts, onto the tile
+        // the player is leaving -- behind them by construction, whatever
+        // shape the doorway or stair was. The step hook already filters
+        // turns and blocked attempts, forced arrival walks never reach it,
+        // and a step the terrain forced (ice, a slope) leaves the follower
+        // waiting, co-located, for a step the player chose.
+        if (!FollowMonTransition_ShouldReveal(sFollowMon.emerge, suppressed, isVoluntary)) {
+            return;
+        }
+
+        BOOL release = sFollowMon.emerge == FOLLOW_MON_EMERGE_RELEASE;
+        sFollowMon.emerge = FOLLOW_MON_EMERGE_NONE;
         FollowMon_SnapToTile(fieldSystem, obj, oldX, oldZ, dir);
-        sFollowMon.waitingForStepToEmerge = FALSE;
         FollowMon_SetHiddenState(FALSE);
+
+        if (!release) {
+            // Permitted on both sides of an ordinary transition: the
+            // follower was never put away, so it simply falls in behind.
+            // The next step, chained or not, trails it normally from here.
+            return;
+        }
+
+        // Actually suppressed until now (an oversized follower indoors, a
+        // map that disallows it, the bike, ...), so it comes back out with
+        // the release hop and sound that already existed for this.
         sFollowMon.moving = TRUE;
         sFollowMon.hopping = TRUE;
         sFollowMon.moveFrame = 0;
@@ -1720,26 +1785,45 @@ void FollowMon_Update(FieldSystem *fieldSystem)
             (u8)lead.gender,
             lead.isShiny);
 
-        sFollowMon.partySlot = lead.slot;
-        sFollowMon.species = lead.species;
-        sFollowMon.form = lead.form;
-        sFollowMon.gender = lead.gender;
-        sFollowMon.isShiny = lead.isShiny;
-        sFollowMon.isLarge = lead.isLarge;
+        FollowMon_AdoptLead(&lead);
 
         if (memberIdx < 0 || memberIdx >= (int)sFollowMon.archive.numFiles) {
             FollowMon_SetHiddenState(TRUE);
+            sFollowMon.emerge = FOLLOW_MON_EMERGE_RELEASE;
         } else {
             FollowMon_ReloadBillboardForCurrentMon(sFollowMon.mapObj);
+            if (sFollowMon.hidden && sFollowMon.emerge == FOLLOW_MON_EMERGE_NONE) {
+                sFollowMon.emerge = FOLLOW_MON_EMERGE_RELEASE;
+            }
         }
     }
 
     // Check retraction restrictions live (bike/surf/partner/disabled map/large indoors).
+    // Becoming restricted while merely waiting to fall in behind still
+    // suppresses the follower, so the state upgrades even when it is
+    // already hidden.
     BOOL restricted = FollowMon_ShouldRetract(fieldSystem, sFollowMon.isLarge);
     if (restricted) {
         if (!sFollowMon.hidden) {
             FollowMon_SetHiddenState(TRUE);
-            sFollowMon.waitingForStepToEmerge = TRUE;
+        }
+        sFollowMon.emerge = FOLLOW_MON_EMERGE_RELEASE;
+    }
+
+    // A hidden follower waits on the player's tile, wherever the game puts
+    // the player next. The spawn happens before the forced arrival walk
+    // (out of a door, off a stair, along an escalator) and before any
+    // arrival script, so following the player here is what makes the
+    // follower co-located once control returns, instead of stranded on the
+    // warp tile it spawned on. It stays hidden throughout.
+    if (sFollowMon.hidden && sFollowMon.emerge != FOLLOW_MON_EMERGE_NONE) {
+        int px = 0;
+        int pz = 0;
+        int pdir = DIR_SOUTH;
+        if (FollowMon_PlayerTile(fieldSystem, &px, &pz, &pdir)
+            && (px != sFollowMon.tileX || pz != sFollowMon.tileZ || pdir != sFollowMon.dir || sFollowMon.moving)) {
+            FollowMon_SnapToTile(fieldSystem, sFollowMon.mapObj, px, pz, pdir);
+            FollowMon_SetHiddenState(TRUE);
         }
     }
 
@@ -1754,8 +1838,17 @@ void FollowMon_Update(FieldSystem *fieldSystem)
             int sx = 0;
             int sz = 0;
             int sdir = DIR_SOUTH;
-            FollowMon_PickSpawnTile(fieldSystem, &sx, &sz, &sdir);
-            FollowMon_SnapToTile(fieldSystem, sFollowMon.mapObj, sx, sz, sdir);
+            if (FollowMon_PickSpawnTile(fieldSystem, &sx, &sz, &sdir)) {
+                FollowMon_SnapToTile(fieldSystem, sFollowMon.mapObj, sx, sz, sdir);
+            } else {
+                // Boxed in on every side the follower may take: wait hidden
+                // with the player instead of overlapping them visibly, and
+                // let their next step place the follower behind.
+                FollowMon_PlayerTile(fieldSystem, &sx, &sz, &sdir);
+                FollowMon_SnapToTile(fieldSystem, sFollowMon.mapObj, sx, sz, sdir);
+                sFollowMon.emerge = FOLLOW_MON_EMERGE_PLAIN;
+                FollowMon_SetHiddenState(TRUE);
+            }
         }
     }
 
@@ -1823,6 +1916,16 @@ BOOL FollowMon_IsActive(void)
 BOOL FollowMon_IsHidden(void)
 {
     return sFollowMon.hidden;
+}
+
+BOOL FollowMon_IsWaitingToEmerge(void)
+{
+    return sFollowMon.emerge != FOLLOW_MON_EMERGE_NONE;
+}
+
+BOOL FollowMon_EmergeHasReleaseEffect(void)
+{
+    return sFollowMon.emerge == FOLLOW_MON_EMERGE_RELEASE;
 }
 
 int FollowMon_GetSpecies(void)

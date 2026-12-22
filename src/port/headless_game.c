@@ -535,7 +535,8 @@ static void CmdFollowerState(const char *line, char *reply, size_t cap) {
     const char *spName = sp > 0 ? Headless_NameOf(kHeadlessSpecies, kHeadlessSpeciesCount, sp) : "SPECIES_NONE";
     Out o = { reply, cap, 0 };
     OutFmt(&o, "{\"ok\":true,\"available\":%s,\"active\":%s,\"species\":%d,\"species_name\":\"%s\","
-               "\"shiny\":%s,\"large\":%s,\"x\":%d,\"z\":%d,\"dir\":\"%s\",\"mood\":%d,\"hidden\":%s}",
+               "\"shiny\":%s,\"large\":%s,\"x\":%d,\"z\":%d,\"dir\":\"%s\",\"mood\":%d,\"hidden\":%s,"
+               "\"waiting_to_emerge\":%s,\"release_effect\":%s}",
            FollowMon_IsAvailable() ? "true" : "false",
            FollowMon_IsActive() ? "true" : "false",
            sp,
@@ -545,7 +546,9 @@ static void CmdFollowerState(const char *line, char *reply, size_t cap) {
            fx, fz,
            DirName(fdir),
            FollowMon_GetMood(),
-           FollowMon_IsHidden() ? "true" : "false");
+           FollowMon_IsHidden() ? "true" : "false",
+           FollowMon_IsWaitingToEmerge() ? "true" : "false",
+           FollowMon_EmergeHasReleaseEffect() ? "true" : "false");
 }
 
 static void CmdFollowerTalk(const char *line, char *reply, size_t cap) {

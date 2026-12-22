@@ -44,8 +44,9 @@ void FollowMon_OnFieldExit(FieldSystem *fieldSystem);
 void FollowMon_Update(FieldSystem *fieldSystem);
 void FollowMon_OnZoneChange(FieldSystem *fieldSystem);
 
-// Player movement / warp hooks (src/player_move.c)
-void FollowMon_OnPlayerStep(FieldSystem *fieldSystem, int oldX, int oldZ, int newX, int newZ, int dir, int actionSpeed, BOOL isJump);
+// Player movement hook (src/player_move.c) and ordinary-transition hook
+// (src/overlay005/field_control.c: doors, stairs, escalators, warp entrances)
+void FollowMon_OnPlayerStep(FieldSystem *fieldSystem, int oldX, int oldZ, int newX, int newZ, int dir, int actionSpeed, BOOL isJump, BOOL isVoluntary);
 void FollowMon_OnPlayerWarp(FieldSystem *fieldSystem);
 
 // Talk trigger hook (src/overlay005/field_control.c)
@@ -68,6 +69,8 @@ void FollowMon_DestroyBillboard(MapObject *mapObj, Billboard **billboard);
 BOOL FollowMon_IsAvailable(void);
 BOOL FollowMon_IsActive(void);
 BOOL FollowMon_IsHidden(void);
+BOOL FollowMon_IsWaitingToEmerge(void);
+BOOL FollowMon_EmergeHasReleaseEffect(void);
 int FollowMon_GetSpecies(void);
 BOOL FollowMon_IsShiny(void);
 BOOL FollowMon_IsLarge(void);
