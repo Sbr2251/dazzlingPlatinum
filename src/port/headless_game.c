@@ -580,6 +580,19 @@ static void CmdSetFollower(const char *line, char *reply, size_t cap) {
     snprintf(reply, cap, "{\"ok\":true,\"enabled\":%s}", SIM_Config_prj_FollowerEnabled() ? "true" : "false");
 }
 
+static const char *AdminWinStatusName(enum BattleAdminWinStatus status) {
+    switch (status) {
+    case BATTLE_ADMIN_WIN_AVAILABLE: return "available";
+    case BATTLE_ADMIN_WIN_PENDING: return "pending";
+    case BATTLE_ADMIN_WIN_FINISHED: return "finished";
+    case BATTLE_ADMIN_WIN_LINK: return "link";
+    case BATTLE_ADMIN_WIN_PLAYBACK: return "playback";
+    case BATTLE_ADMIN_WIN_NO_WINNER: return "no_winner";
+    case BATTLE_ADMIN_WIN_NO_BATTLE:
+    default: return "no_battle";
+    }
+}
+
 int HeadlessGame_Command(const char *line, char *reply, size_t cap) {
     char cmd[64];
     if (!JsonStr(line, "cmd", cmd, sizeof(cmd))) return 0;
@@ -615,6 +628,13 @@ int HeadlessGame_Command(const char *line, char *reply, size_t cap) {
         BOOL mega = FALSE; if (JsonBoolVal(line, "mega", &mega)) d.mega = mega;
         BattleDecisions_Push(&d); snprintf(reply, cap, "{\"ok\":true,\"queued\":%d}", BattleDecisions_Count(d.battler));
     }
+    else if (strcmp(cmd, "win_current_battle") == 0) {
+        // The Application window's button, for tests: queues the win on the
+        // live battle and reports why when there is nothing to win.
+        enum BattleAdminWinStatus status = DEBUG_WinCurrentBattle();
+        snprintf(reply, cap, "{\"ok\":%s,\"status\":\"%s\"}",
+                 status == BATTLE_ADMIN_WIN_PENDING ? "true" : "false", AdminWinStatusName(status));
+    }
     else if (strcmp(cmd, "battle_events") == 0) { char ev[8192]; BattleEvents_TakePending(ev, sizeof(ev)); snprintf(reply, cap, "{\"ok\":true,\"events\":%s}", ev); }
     else if (strcmp(cmd, "memory") == 0) {
         Out o = { reply, cap, 0 };
@@ -638,9 +658,11 @@ int HeadlessGame_State(const char *line, char *reply, size_t cap) {
     OutFmt(&o, ",\"overlay\":%d", sOverlayId);
     if (sBattleSys) {
         BattleContext *ctx = BattleSystem_GetBattleContext(sBattleSys);
-        OutFmt(&o, ",\"app\":\"battle\",\"battle\":{\"turn\":%d,\"waiting\":%s,\"battlers\":[",
+        OutFmt(&o, ",\"app\":\"battle\",\"battle\":{\"turn\":%d,\"waiting\":%s,\"command\":%d,\"result_mask\":%d,\"admin_win\":\"%s\",\"battlers\":[",
           ctx ? ctx->totalTurns : 0,
-          (ctx && ctx->command == BATTLE_CONTROL_COMMAND_SELECTION_INPUT) ? "true" : "false");
+          (ctx && ctx->command == BATTLE_CONTROL_COMMAND_SELECTION_INPUT) ? "true" : "false",
+          ctx ? ctx->command : -1, BattleSystem_GetResultMask(sBattleSys),
+          AdminWinStatusName(DEBUG_WinCurrentBattleStatus()));
         int max = BattleSystem_GetMaxBattlers(sBattleSys);
         for (int i = 0; i < max; i++) {
             const BattleMon *mon = ctx ? &ctx->battleMons[i] : NULL;

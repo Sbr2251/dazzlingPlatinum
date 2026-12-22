@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "constants/battle.h"
+#include "constants/battle/battle_controller.h"
 #include "constants/game_options.h"
 #include "constants/heap.h"
 #include "constants/items.h"
@@ -22,6 +23,7 @@
 #include "struct_defs/trainer.h"
 
 #include "battle/ai_context.h"
+#include "battle/battle_admin_win.h"
 #include "battle/battle_context.h"
 #include "battle/battle_controller.h"
 #include "battle/battle_display.h"
@@ -126,6 +128,7 @@ static int BattleControllerPlayer_CheckMoveHitOverrides(BattleSystem *battleSys,
 static BOOL BattleControllerPlayer_MoveStolen(BattleSystem *battleSys, BattleContext *battleCtx);
 static BOOL BattleControllerPlayer_ReplaceFainted(BattleSystem *battleSys, BattleContext *battleCtx);
 static BOOL BattleControllerPlayer_CheckBattleOver(BattleSystem *battleSys, BattleContext *battleCtx);
+static void BattleControllerPlayer_PlayVictoryMusic(BattleSystem *battleSys);
 static BOOL BattleControllerPlayer_TrySummonTotemAlly(BattleSystem *battleSys, BattleContext *battleCtx);
 static BOOL BattleControllerPlayer_MustSelectTarget(BattleSystem *battleSys, BattleContext *battleCtx, u8 battler, u32 battleType, int *range, int moveSlot, u32 *target);
 static void BattleControllerPlayer_ClearFlags(BattleSystem *battleSys, BattleContext *battleCtx);
@@ -207,8 +210,177 @@ void *BattleContext_New(BattleSystem *battleSys)
     return battleContext;
 }
 
+// ---------------------------------------------------------------- admin win
+//
+// The Application window's "Win Current Battle" button queues a request on
+// the live BattleContext, and the server consumes it here. Setting the
+// result from the GUI instead would be a memory poke into a running state
+// machine: BattleContext_Main would jump to RESULT over whatever script,
+// script task or Bag/party sub-menu owned the screen, a script Call left on
+// the stack would resume after the victory script, and the trainer would
+// slide in over Pokemon that were never recalled.
+
+enum BattleAdminWinStatus BattleAdminWin_GetStatus(BattleSystem *battleSys)
+{
+    if (battleSys == NULL || BattleSystem_IsInitialized(battleSys) == FALSE
+        || BattleSystem_GetBattleContext(battleSys) == NULL
+        || BattleSystem_GetMaxBattlers(battleSys) < 2) {
+        return BATTLE_ADMIN_WIN_NO_BATTLE;
+    }
+
+    u32 battleType = BattleSystem_GetBattleType(battleSys);
+    BattleContext *battleCtx = BattleSystem_GetBattleContext(battleSys);
+
+    // A network battle belongs to the other players too, Frontier link
+    // included. There is no local-only way to win one, so don't offer it.
+    if (battleType & BATTLE_TYPE_LINK) {
+        return BATTLE_ADMIN_WIN_LINK;
+    }
+
+    if (BattleSystem_GetBattleStatusMask(battleSys) & BATTLE_STATUS_RECORDING) {
+        return BATTLE_ADMIN_WIN_PLAYBACK;
+    }
+
+    // Nobody wins a Safari or Pal Park encounter, and the catch tutorial is
+    // a scripted demonstration whose capture the field script is waiting for.
+    if (battleType & (BATTLE_TYPE_SAFARI | BATTLE_TYPE_PAL_PARK | BATTLE_TYPE_CATCH_TUTORIAL)) {
+        return BATTLE_ADMIN_WIN_NO_WINNER;
+    }
+
+    if (battleCtx->adminWinRequested
+        || (battleCtx->command == BATTLE_CONTROL_EXEC_SCRIPT && battleCtx->commandNext == BATTLE_CONTROL_RESULT)) {
+        return BATTLE_ADMIN_WIN_PENDING;
+    }
+
+    // Covers a fought result and the TRY_FLEE bits an escape or forfeit sets
+    // while its script is still fading the battle out.
+    if (battleCtx->battleEndFlag || BattleSystem_GetResultMask(battleSys) != BATTLE_IN_PROGRESS) {
+        return BATTLE_ADMIN_WIN_FINISHED;
+    }
+
+    return BATTLE_ADMIN_WIN_AVAILABLE;
+}
+
+enum BattleAdminWinStatus BattleAdminWin_Request(BattleSystem *battleSys)
+{
+    enum BattleAdminWinStatus status = BattleAdminWin_GetStatus(battleSys);
+
+    if (status != BATTLE_ADMIN_WIN_AVAILABLE) {
+        return status;
+    }
+
+    BattleSystem_GetBattleContext(battleSys)->adminWinRequested = TRUE;
+    return BATTLE_ADMIN_WIN_PENDING;
+}
+
+int BattleAdminWin_IsPending(BattleSystem *battleSys)
+{
+    return battleSys != NULL
+        && BattleSystem_GetBattleContext(battleSys) != NULL
+        && BattleSystem_GetBattleContext(battleSys)->adminWinRequested;
+}
+
+// True while a client command that waits for the player is outstanding.
+// The IO queue holds every command the server sent until its task clears it,
+// including one still sitting in the client ring buffer, so this sees a menu
+// the display hasn't opened yet as well as one on screen. Presentation
+// commands (a gauge stop, a message-box clear) don't count: the victory
+// script's Wait lets them finish in order, exactly as a fought win does.
+static BOOL BattleAdminWin_PlayerMenuOutstanding(BattleContext *battleCtx)
+{
+    for (int linkedPlayer = 0; linkedPlayer < MAX_LINK_BATTLERS; linkedPlayer++) {
+        for (int battler = 0; battler < MAX_BATTLERS; battler++) {
+            for (int i = 0; i < BATTLE_IO_QUEUE_SIZE; i++) {
+                switch (battleCtx->ioQueue[linkedPlayer][battler][i]) {
+                case BATTLE_COMMAND_SET_COMMAND_SELECTION:
+                case BATTLE_COMMAND_SHOW_MOVE_SELECT_MENU:
+                case BATTLE_COMMAND_SHOW_TARGET_SELECT_MENU:
+                case BATTLE_COMMAND_SHOW_BAG_MENU:
+                case BATTLE_COMMAND_SHOW_PARTY_MENU:
+                case BATTLE_COMMAND_SHOW_YES_NO_MENU:
+                case BATTLE_COMMAND_FORGET_MOVE:
+                    return TRUE;
+                default:
+                    break;
+                }
+            }
+        }
+    }
+
+    return FALSE;
+}
+
+// The server states a queued win may start from. Each one is entered with
+// the previous script finished and no menu open: before the command menus
+// open, after every battler has chosen, between two battlers' actions, and
+// between the end-of-turn condition checks. A request made during the
+// encounter, a move animation, residual damage or a forced switch therefore
+// waits for that sequence rather than cutting into it, and one made at a
+// menu arrives here once the menu tasks have closed themselves.
+static BOOL BattleAdminWin_AtSafeBoundary(BattleContext *battleCtx)
+{
+    switch (battleCtx->command) {
+    case BATTLE_CONTROL_INIT_COMMAND_SELECTION:
+    case BATTLE_CONTROL_CALC_TURN_ORDER:
+    case BATTLE_CONTROL_BRANCH_ACTIONS:
+    case BATTLE_CONTROL_CHECK_FIELD_CONDITIONS:
+    case BATTLE_CONTROL_CHECK_MON_CONDITIONS:
+    case BATTLE_CONTROL_CHECK_SIDE_CONDITIONS:
+    case BATTLE_CONTROL_TURN_END:
+        break;
+    default:
+        return FALSE;
+    }
+
+    // A faint or an EXP payout the finished script queued comes first. The
+    // state we're standing in runs it and comes back here, which keeps the
+    // faint animation, the EXP and any level-up decision the player still
+    // has to make. The script stack and task checks are the same guard for a
+    // capture or EXP task, should a future state reach here with one live.
+    return battleCtx->taskData == NULL
+        && battleCtx->scriptStackPointer == 0
+        && (battleCtx->battleStatusMask & SYSCTL_MON_FAINTED) == FALSE
+        && (battleCtx->battleStatusMask2 & SYSCTL_PAYOUT_EXP) == FALSE
+        && BattleAdminWin_PlayerMenuOutstanding(battleCtx) == FALSE;
+}
+
+static void BattleAdminWin_TryConsume(BattleSystem *battleSys, BattleContext *battleCtx)
+{
+    if (battleCtx->adminWinRequested == FALSE) {
+        return;
+    }
+
+    // The battle ended on its own while the request waited, a capture during
+    // its shakes say. That result stands; the request dies with the context.
+    if (battleCtx->battleEndFlag || BattleSystem_GetResultMask(battleSys) != BATTLE_IN_PROGRESS) {
+        battleCtx->adminWinRequested = FALSE;
+        return;
+    }
+
+    if (BattleAdminWin_AtSafeBoundary(battleCtx) == FALSE) {
+        return;
+    }
+
+    battleCtx->adminWinRequested = FALSE;
+    BattleControllerPlayer_PlayVictoryMusic(battleSys);
+    BattleController_EmitClearMessageBox(battleSys); // the command prompt may still be up
+
+    // subscript_admin_win recalls a trainer's standing Pokemon and takes the
+    // enemy healthboxes down, then records BATTLE_RESULT_WIN the way the
+    // escape scripts record theirs. BattleContext_Main sees the result on
+    // its next call and hands over to HandleResult, so the defeat message,
+    // prize money, Pay Day, pickup item, fade, mega reversion, evolution
+    // check and field return are all the ordinary ones. Nothing faints: the
+    // player gets no EXP for Pokemon nobody beat, and a roamer keeps its HP.
+    LOAD_SUBSEQ(subscript_admin_win);
+    battleCtx->commandNext = BATTLE_CONTROL_RESULT;
+    battleCtx->command = BATTLE_CONTROL_EXEC_SCRIPT;
+}
+
 BOOL BattleContext_Main(BattleSystem *battleSys, BattleContext *battleCtx)
 {
+    BattleAdminWin_TryConsume(battleSys, battleCtx);
+
     if (battleCtx->battleEndFlag == FALSE
         && BattleSystem_GetResultMask(battleSys)
         && (BattleSystem_GetResultMask(battleSys) & BATTLE_RESULT_TRY_FLEE_WAIT) == FALSE) {
@@ -690,7 +862,13 @@ static void BattleControllerPlayer_CommandSelectionInput(BattleSystem *battleSys
 
         case COMMAND_SELECTION_RUN_SELECT_INIT:
             BattleDecisions_MarkDone(i, BATTLE_DECISION_RUN);
-            if (battleType & BATTLE_TYPE_FRONTIER) {
+            if (battleCtx->adminWinRequested) {
+                // The command menu chose Run only to close itself for a
+                // queued admin win. Nobody is fleeing, so skip the Frontier
+                // forfeit prompt and every can't-escape alert: the turn order
+                // state is where the request gets consumed.
+                battleCtx->curCommandState[i] = COMMAND_SELECTION_RUN_SELECT;
+            } else if (battleType & BATTLE_TYPE_FRONTIER) {
                 // "Would you like to forfeit the match and quit now?"
                 BattleController_EmitShowYesNoMenu(battleSys, battleCtx, i, 955, 0, 0, 0);
                 battleCtx->curCommandState[i] = COMMAND_SELECTION_RUN_SELECT;
@@ -739,7 +917,9 @@ static void BattleControllerPlayer_CommandSelectionInput(BattleSystem *battleSys
             break;
 
         case COMMAND_SELECTION_RUN_SELECT:
-            if (battleType & BATTLE_TYPE_FRONTIER) {
+            if (battleCtx->adminWinRequested) {
+                battleCtx->curCommandState[i] = COMMAND_SELECTION_WAIT;
+            } else if (battleType & BATTLE_TYPE_FRONTIER) {
                 if (BattleContext_IOBufferVal(battleCtx, i)) {
                     if (BattleContext_IOBufferVal(battleCtx, i) == PLAYER_INPUT_CANCEL) {
                         battleCtx->curCommandState[i] = COMMAND_SELECTION_INIT;
@@ -4470,6 +4650,84 @@ static BOOL BattleControllerPlayer_TrySummonTotemAlly(BattleSystem *battleSys, B
     return TRUE;
 }
 
+// The victory theme for a won trainer or Frontier battle, by the defeated
+// trainer's class. CheckBattleOver calls this for a fought win and the admin
+// win calls it too, so the two endings sound the same.
+static void BattleControllerPlayer_PlayVictoryMusic(BattleSystem *battleSys)
+{
+    u32 battleType = BattleSystem_GetBattleType(battleSys);
+
+    if (((battleType & BATTLE_TYPE_TRAINER) == FALSE && (battleType & BATTLE_TYPE_FRONTIER) == FALSE)
+        || (battleType & BATTLE_TYPE_LINK)) {
+        return;
+    }
+
+    Trainer *trainer = BattleSystem_GetTrainer(battleSys, BATTLER_ENEMY_1);
+
+    switch (trainer->header.trainerType) {
+    case TRAINER_CLASS_LEADER_ROARK:
+    case TRAINER_CLASS_LEADER_GARDENIA:
+    case TRAINER_CLASS_LEADER_WAKE:
+    case TRAINER_CLASS_LEADER_MAYLENE:
+    case TRAINER_CLASS_LEADER_FANTINA:
+    case TRAINER_CLASS_LEADER_CANDICE:
+    case TRAINER_CLASS_LEADER_BYRON:
+    case TRAINER_CLASS_LEADER_CHEREN:
+    case TRAINER_CLASS_LEADER_VOLKNER:
+        Sound_PlayBGM(VICTORY_GYM_LEADER_sseq);
+        break;
+
+    case TRAINER_CLASS_TOWER_TYCOON:
+    case TRAINER_CLASS_HALL_MATRON:
+    case TRAINER_CLASS_FACTORY_HEAD:
+    case TRAINER_CLASS_ARCADE_STAR:
+    case TRAINER_CLASS_CASTLE_VALET:
+        Sound_PlayBGM(VICTORY_FRONTIER_BRAIN_sseq);
+        break;
+
+    case TRAINER_CLASS_CHAMPION_CYNTHIA:
+        Sound_PlayBGM(VICTORY_CHAMPION_sseq);
+        break;
+
+    case TRAINER_CLASS_COMMANDER_MARS:
+    case TRAINER_CLASS_COMMANDER_JUPITER:
+    case TRAINER_CLASS_COMMANDER_SATURN:
+    case TRAINER_CLASS_GALACTIC_GRUNT_MALE:
+    case TRAINER_CLASS_GALACTIC_GRUNT_FEMALE:
+    case TRAINER_CLASS_ECLIPSE_GRUNT_M:
+    case TRAINER_CLASS_ECLIPSE_GRUNT_F:
+    case TRAINER_CLASS_ECLIPSE_LEADER:
+        Sound_PlayBGM(VICTORY_GALACTIC_GRUNT_sseq);
+        break;
+
+    case TRAINER_CLASS_GALACTIC_BOSS: {
+        // Arc 2: Cyrus's battles as the player's guide use the Gym Leader theme (enc_effects.c), so the win
+        // jingle matches it. The stock Galactic boss battles keep his own.
+        u16 trainerID = Battler_GetTrainerID(battleSys, BATTLER_ENEMY_1);
+
+        if (trainerID >= TRAINER_CYRUS_ARC2_1_TURTWIG && trainerID <= TRAINER_CYRUS_ARC2_3_PIPLUP) {
+            Sound_PlayBGM(VICTORY_GYM_LEADER_sseq);
+        } else {
+            Sound_PlayBGM(VICTORY_CYRUS_sseq);
+        }
+        break;
+    }
+
+    case TRAINER_CLASS_ELITE_FOUR_AARON:
+    case TRAINER_CLASS_ELITE_FOUR_BERTHA:
+    case TRAINER_CLASS_ELITE_FOUR_FLINT:
+    case TRAINER_CLASS_ELITE_FOUR_LUCIAN:
+        Sound_PlayBGM(VICTORY_ELITE_FOUR_sseq);
+        break;
+
+    default:
+        Sound_PlayBGM(VICTORY_TRAINER_sseq);
+        break;
+    }
+
+    BattleSystem_SetRedHPSoundFlag(battleSys, 2);
+}
+
 static BOOL BattleControllerPlayer_CheckBattleOver(BattleSystem *battleSys, BattleContext *battleCtx)
 {
     int i;
@@ -4586,74 +4844,8 @@ static BOOL BattleControllerPlayer_CheckBattleOver(BattleSystem *battleSys, Batt
         }
     }
 
-    // Have to keep this ugly double-chain in order to match. Simplified: we win a trainer/frontier battle and it's not
-    // a link battle.
-    if ((battleResult == BATTLE_RESULT_WIN && (battleType & BATTLE_TYPE_TRAINER) && (battleType & BATTLE_TYPE_LINK) == FALSE)
-        || (battleResult == BATTLE_RESULT_WIN && (battleType & BATTLE_TYPE_FRONTIER) && (battleType & BATTLE_TYPE_LINK) == FALSE)) {
-        Trainer *trainer = BattleSystem_GetTrainer(battleSys, BATTLER_ENEMY_1);
-
-        switch (trainer->header.trainerType) {
-        case TRAINER_CLASS_LEADER_ROARK:
-        case TRAINER_CLASS_LEADER_GARDENIA:
-        case TRAINER_CLASS_LEADER_WAKE:
-        case TRAINER_CLASS_LEADER_MAYLENE:
-        case TRAINER_CLASS_LEADER_FANTINA:
-        case TRAINER_CLASS_LEADER_CANDICE:
-        case TRAINER_CLASS_LEADER_BYRON:
-        case TRAINER_CLASS_LEADER_CHEREN:
-        case TRAINER_CLASS_LEADER_VOLKNER:
-            Sound_PlayBGM(VICTORY_GYM_LEADER_sseq);
-            break;
-
-        case TRAINER_CLASS_TOWER_TYCOON:
-        case TRAINER_CLASS_HALL_MATRON:
-        case TRAINER_CLASS_FACTORY_HEAD:
-        case TRAINER_CLASS_ARCADE_STAR:
-        case TRAINER_CLASS_CASTLE_VALET:
-            Sound_PlayBGM(VICTORY_FRONTIER_BRAIN_sseq);
-            break;
-
-        case TRAINER_CLASS_CHAMPION_CYNTHIA:
-            Sound_PlayBGM(VICTORY_CHAMPION_sseq);
-            break;
-
-        case TRAINER_CLASS_COMMANDER_MARS:
-        case TRAINER_CLASS_COMMANDER_JUPITER:
-        case TRAINER_CLASS_COMMANDER_SATURN:
-        case TRAINER_CLASS_GALACTIC_GRUNT_MALE:
-        case TRAINER_CLASS_GALACTIC_GRUNT_FEMALE:
-        case TRAINER_CLASS_ECLIPSE_GRUNT_M:
-        case TRAINER_CLASS_ECLIPSE_GRUNT_F:
-        case TRAINER_CLASS_ECLIPSE_LEADER:
-            Sound_PlayBGM(VICTORY_GALACTIC_GRUNT_sseq);
-            break;
-
-        case TRAINER_CLASS_GALACTIC_BOSS: {
-            // Arc 2: Cyrus's battles as the player's guide use the Gym Leader theme (enc_effects.c), so the win
-            // jingle matches it. The stock Galactic boss battles keep his own.
-            u16 trainerID = Battler_GetTrainerID(battleSys, BATTLER_ENEMY_1);
-
-            if (trainerID >= TRAINER_CYRUS_ARC2_1_TURTWIG && trainerID <= TRAINER_CYRUS_ARC2_3_PIPLUP) {
-                Sound_PlayBGM(VICTORY_GYM_LEADER_sseq);
-            } else {
-                Sound_PlayBGM(VICTORY_CYRUS_sseq);
-            }
-            break;
-        }
-
-        case TRAINER_CLASS_ELITE_FOUR_AARON:
-        case TRAINER_CLASS_ELITE_FOUR_BERTHA:
-        case TRAINER_CLASS_ELITE_FOUR_FLINT:
-        case TRAINER_CLASS_ELITE_FOUR_LUCIAN:
-            Sound_PlayBGM(VICTORY_ELITE_FOUR_sseq);
-            break;
-
-        default:
-            Sound_PlayBGM(VICTORY_TRAINER_sseq);
-            break;
-        }
-
-        BattleSystem_SetRedHPSoundFlag(battleSys, 2);
+    if (battleResult == BATTLE_RESULT_WIN) {
+        BattleControllerPlayer_PlayVictoryMusic(battleSys);
     }
 
     if (battleResult) {

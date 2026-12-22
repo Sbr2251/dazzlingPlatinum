@@ -31,6 +31,42 @@ void PrjMain(bool * openState) {
 
     if(DEBUG_GetFieldSystem() != nullptr) {
         AppButton("Jump to Map", &sMapJumpOpen, MapJumpInit, MapJumpMain);
+    }
+
+    // Battles launched without a field still have a live battle context.
+    {
+        BattleAdminWinStatus winStatus = DEBUG_WinCurrentBattleStatus();
+        ImGui::BeginDisabled(winStatus != BATTLE_ADMIN_WIN_AVAILABLE);
+        if (ImGui::Button("Win Current Battle", ImVec2(150, 22))) {
+            winStatus = DEBUG_WinCurrentBattle();
+        }
+        ImGui::EndDisabled();
+        switch (winStatus) {
+        case BATTLE_ADMIN_WIN_AVAILABLE:
+            break;
+        case BATTLE_ADMIN_WIN_PENDING:
+            ImGui::TextWrapped("Win queued. It lands as soon as the current move, animation or menu finishes, so close this menu if the game is paused.");
+            break;
+        case BATTLE_ADMIN_WIN_FINISHED:
+            ImGui::TextDisabled("This battle already has a result.");
+            break;
+        case BATTLE_ADMIN_WIN_LINK:
+            ImGui::TextDisabled("Not available in a network battle.");
+            break;
+        case BATTLE_ADMIN_WIN_PLAYBACK:
+            ImGui::TextDisabled("Not available during a battle playback.");
+            break;
+        case BATTLE_ADMIN_WIN_NO_WINNER:
+            ImGui::TextDisabled("Nobody wins this kind of encounter.");
+            break;
+        case BATTLE_ADMIN_WIN_NO_BATTLE:
+        default:
+            ImGui::TextDisabled("Not in a battle.");
+            break;
+        }
+    }
+
+    if (DEBUG_GetFieldSystem() != nullptr) {
         AppButton("Battle Lab", &sBattleLabOpen, nullptr, BattleLabMain);
 
         // Script hot-reload: after rebuilding the script/text targets with

@@ -28,6 +28,9 @@ Checks:
   bgm_restore      map scripts calling CommonScript_SetRivalBGM / SetLookerBGM /
                    SetFollowMeBGM without a matching FadeToDefaultMusic /
                    PlayDefaultMusic / StartTrainerBattle / Warp / StopMusic
+  admin_win        the Application window's Win Current Battle stays a queued,
+                   per-battle request the battle server takes at a safe boundary,
+                   and the subscript registries agree (tools/battle/test_admin_win.py)
   map_integrity    Matrix 0 checks: unassigned chunk headers (Mystery Zone),
                    walkable-seam altitude jumps, missing BMD0 material textures
                    in areaData's texture set, and unswimmable interior water
@@ -744,7 +747,18 @@ def check_bgm_restore(root):
     return errs
 
 
+def check_admin_win(root):
+    """tools/battle/test_admin_win.py owns the invariants; its live half needs a build."""
+    import subprocess
+    tool = os.path.join(root, "tools", "battle", "test_admin_win.py")
+    if not os.path.exists(tool):
+        return []
+    r = subprocess.run([sys.executable, tool], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    return [line for line in (r.stdout + r.stderr).splitlines() if line.strip()] if r.returncode else []
+
+
 CHECKS = {
+    "admin_win": check_admin_win,
     "gen5_move_cam": check_gen5_move_cam,
     "route_dex": check_route_dex,
     "script_targets": check_script_targets,

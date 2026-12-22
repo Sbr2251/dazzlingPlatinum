@@ -4,6 +4,7 @@
 
 #include "struct_decls/battle_system.h"
 
+#include "battle/battle_admin_win.h"
 #include "battle/battle_lib.h"
 #include "battle/battle_system.h"
 #include "battle/battle_events.h"
@@ -254,7 +255,7 @@ static u8 BattleBagTask_MenuScreen(BattleBag *battleBag)
 
     // Decision queue: locate the queued item in the bag pockets and jump to
     // its Use screen (the same transition a pocket+item selection makes).
-    { BattleDecision dec; if (BattleDecisions_Peek(battleBag->context->battler, &dec) && dec.action == BATTLE_DECISION_ITEM && dec.itemId > 0) {
+    { BattleDecision dec; if (!BattleAdminWin_IsPending(battleBag->context->battleSys) && BattleDecisions_Peek(battleBag->context->battler, &dec) && dec.action == BATTLE_DECISION_ITEM && dec.itemId > 0) {
         for (int pk = 0; pk < BATTLE_POCKET_MAX; pk++) for (int ii = 0; ii < BATTLE_POCKET_SIZE; ii++) {
             if (battleBag->items[pk][ii].item == dec.itemId && battleBag->items[pk][ii].quantity != 0) {
                 battleBag->currentBattlePocket = (u8)pk;
@@ -277,6 +278,12 @@ static u8 BattleBagTask_MenuScreen(BattleBag *battleBag)
         }
     } else {
         BattleBagSprites_DisableCursor(battleBag);
+    }
+
+    // A queued admin win backs out of the Bag exactly as B does, so the
+    // sub-menu frees its own graphics and the command menu comes back.
+    if (BattleAdminWin_IsPending(battleBag->context->battleSys)) {
+        menuButtonPressed = BATTLE_BAG_MENU_SCREEN_BUTTON_CANCEL;
     }
 
     switch (menuButtonPressed) {
@@ -322,6 +329,10 @@ static u8 BattleBagTask_PocketMenuScreen(BattleBag *battleBag)
         }
     } else {
         BattleBagSprites_DisableCursor(battleBag);
+    }
+
+    if (BattleAdminWin_IsPending(battleBag->context->battleSys)) {
+        pocketMenuScreenButtonPressed = BATTLE_BAG_POCKET_MENU_SCREEN_BUTTON_CANCEL;
     }
 
     switch (pocketMenuScreenButtonPressed) {
@@ -393,7 +404,7 @@ static u8 BattleBagTask_ChangePocketPage(BattleBag *battleBag)
 static u8 BattleBagTask_UseItemScreen(BattleBag *battleBag)
 {
     // Decision queue: confirm Use for the queued item.
-    { BattleDecision dec; if (BattleDecisions_Peek(battleBag->context->battler, &dec) && dec.action == BATTLE_DECISION_ITEM && BattleBag_GetItem(battleBag, battleBag->context->pocketCurrentPagePositions[battleBag->currentBattlePocket]) == dec.itemId) {
+    { BattleDecision dec; if (!BattleAdminWin_IsPending(battleBag->context->battleSys) && BattleDecisions_Peek(battleBag->context->battler, &dec) && dec.action == BATTLE_DECISION_ITEM && BattleBag_GetItem(battleBag, battleBag->context->pocketCurrentPagePositions[battleBag->currentBattlePocket]) == dec.itemId) {
         battleBag->context->selectedBattleBagItem = (u16)dec.itemId;
         battleBag->context->selectedBattleBagPocket = battleBag->currentBattlePocket;
         return TryUseItem(battleBag);
@@ -409,6 +420,10 @@ static u8 BattleBagTask_UseItemScreen(BattleBag *battleBag)
         }
     } else {
         BattleBagSprites_DisableCursor(battleBag);
+    }
+
+    if (BattleAdminWin_IsPending(battleBag->context->battleSys)) {
+        useItemScreenButtonPressed = BATTLE_BAG_USE_ITEM_SCREEN_BUTTON_CANCEL;
     }
 
     switch (useItemScreenButtonPressed) {
@@ -561,7 +576,8 @@ static u8 BattleBagTask_AwaitingTextFinish(BattleBag *battleBag)
 
 static u8 BattleBagTask_AwaitingInput(BattleBag *battleBag)
 {
-    if (JOY_NEW(PAD_BUTTON_A | PAD_BUTTON_B) || TouchScreen_Tapped() == TRUE) {
+    if (BattleAdminWin_IsPending(battleBag->context->battleSys)
+        || JOY_NEW(PAD_BUTTON_A | PAD_BUTTON_B) || TouchScreen_Tapped() == TRUE) {
         return battleBag->queuedState;
     }
 

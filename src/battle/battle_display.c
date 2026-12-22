@@ -26,6 +26,7 @@
 #include "struct_defs/sprite_animation_frame.h"
 #include "struct_defs/trainer.h"
 
+#include "battle/battle_admin_win.h"
 #include "battle/btlcmd.h"
 #include "battle/battle_anim_battler_context.h"
 #include "battle/battle_context.h"
@@ -3845,6 +3846,15 @@ static void Task_PlayerSetCommandSelection(SysTask *task, void *data)
         }
 
         commandSetData->input = BattleSystem_MenuInput(btlSubscreen);
+        // A queued admin win closes this menu as Run, which is the choice
+        // that needs no target, item or party pick after it. The server
+        // skips the escape checks and wins at the turn-order boundary, so
+        // nobody actually flees. In doubles this battler's Run reads as
+        // Back when the partner is waiting, which reopens the partner's
+        // menu and closes that one the same way.
+        if (BattleAdminWin_IsPending(commandSetData->battleSys)) {
+            commandSetData->input = 4;
+        }
         { BattleDecision dec; if (commandSetData->input == 0xFFFFFFFF && BattleDecisions_Peek(commandSetData->battler, &dec)) commandSetData->input = dec.action == BATTLE_DECISION_MOVE ? 1 : dec.action == BATTLE_DECISION_ITEM ? 2 : dec.action == BATTLE_DECISION_SWITCH ? 3 : 4; }
 
         if (commandSetData->input != 0xFFFFFFFF) {
@@ -4081,6 +4091,9 @@ static void Task_PlayerShowMoveSelectMenu(SysTask *task, void *data)
         break;
     case 1:
         moveSelectMenuData->input = BattleSystem_MenuInput(btlSubscreen);
+        if (BattleAdminWin_IsPending(moveSelectMenuData->battleSys)) {
+            moveSelectMenuData->input = 0xFF; // admin win: back out to the command menu
+        }
         { BattleDecision dec; if (moveSelectMenuData->input == 0xFFFFFFFF && BattleDecisions_Peek(moveSelectMenuData->battler, &dec) && dec.action == BATTLE_DECISION_MOVE) {
             int slot = dec.moveSlot;
             if (slot < 0 && dec.moveId > 0) { slot = -1; for (int s2 = 0; s2 < LEARNED_MOVES_MAX; s2++) if (moveSelectMenuData->moves[s2] == dec.moveId) slot = s2; }
@@ -4238,6 +4251,9 @@ static void Task_PlayerShowTargetSelectMenu(SysTask *task, void *data)
         break;
     case 1:
         targetSelectMenuData->input = BattleSystem_MenuInput(btlSubscreen);
+        if (BattleAdminWin_IsPending(targetSelectMenuData->battleSys)) {
+            targetSelectMenuData->input = 0xFF; // admin win: back out to the move menu
+        }
         { BattleDecision dec; if (targetSelectMenuData->input == 0xFFFFFFFF && BattleDecisions_Peek(targetSelectMenuData->battler, &dec) && dec.target >= 0) targetSelectMenuData->input = dec.target + 1; }
 
         if (targetSelectMenuData->input != 0xFFFFFFFF) {
@@ -5268,6 +5284,19 @@ static void Task_PlayerShowYesNoMenu(SysTask *task, void *data)
         }
         break;
     case 2:
+        // A queued admin win answers only the prompts whose No costs the
+        // player nothing: the Frontier forfeit question, and "will you
+        // switch?" after the opponent's replacement. A forced replacement,
+        // a move to forget and a nickname stay the player's to choose, and
+        // the win waits for the boundary after them.
+        if (BattleAdminWin_IsPending(yesNoMenuData->battleSys)
+            && (yesNoMenuData->yesNoType == YES_NO_BASIC || yesNoMenuData->yesNoType == YES_NO_CHANGE_MON)) {
+            yesNoMenuData->input = 0xFF;
+            Sound_PlayEffect(SEQ_SE_DP_DECIDE_sseq);
+            yesNoMenuData->state = 3;
+            break;
+        }
+
         // Decision queue: the forced-switch prompts are served by this
         // Yes/No task, not by the party menu (subscript_replace_fainted:
         // "Use next Pokemon?" YES_NO_NEXT_MON, and "Will you switch your

@@ -8,6 +8,7 @@
 #include "struct_decls/battle_system.h"
 
 #include "applications/pokemon_summary_screen/main.h"
+#include "battle/battle_admin_win.h"
 #include "battle/battle_system.h"
 #include "battle/battle_events.h"
 #include "battle_sub_menus/battle_party.h"
@@ -793,6 +794,10 @@ static u8 BattlePartyTask_RestoreMovePPScreen(BattleParty *battleParty)
         BattlePartySprites_DisableCursor(battleParty);
     }
 
+    if (BattleAdminWin_IsPending(battleParty->context->battleSys)) {
+        restoreMovePPScreenButtonPressed = BATTLE_RESTORE_MOVE_PP_SCREEN_BUTTON_CANCEL;
+    }
+
     switch (restoreMovePPScreenButtonPressed) {
     case BATTLE_RESTORE_MOVE_PP_SCREEN_BUTTON_MOVE_1:
     case BATTLE_RESTORE_MOVE_PP_SCREEN_BUTTON_MOVE_2:
@@ -931,7 +936,8 @@ static u8 BattlePartyTask_AwaitingTextFinish(BattleParty *battleParty)
 
 static u8 BattlePartyTask_AwaitingInput(BattleParty *battleParty)
 {
-    if (JOY_NEW(PAD_BUTTON_A | PAD_BUTTON_B) || TouchScreen_Tapped() == TRUE) {
+    if (BattleAdminWin_IsPending(battleParty->context->battleSys)
+        || JOY_NEW(PAD_BUTTON_A | PAD_BUTTON_B) || TouchScreen_Tapped() == TRUE) {
         return battleParty->queuedState;
     }
 
@@ -1322,8 +1328,22 @@ static void InitialisePartyPokemon(BattleParty *battleParty)
     }
 }
 
+static BOOL ShouldCancelForAdminWin(BattleParty *battleParty)
+{
+    // Do not cancel the confirmation or summary screens reached *from* a
+    // mandatory choice either: the player must still be able to press Shift.
+    return BattleAdminWin_IsPending(battleParty->context->battleSys)
+        && battleParty->context->battlePartyMode != BATTLE_PARTY_MODE_SELECT_POKEMON_NO_CANCEL
+        && battleParty->context->battlePartyMode != BATTLE_PARTY_MODE_LEARN_MOVE;
+}
+
 static BOOL CheckPartyPokemonScreenButtonPressed(BattleParty *battleParty)
 {
+    if (ShouldCancelForAdminWin(battleParty)) {
+        battleParty->context->selectedPartyIndex = NO_SELECTION_PARTY_SLOT;
+        return TRUE;
+    }
+
     enum BattlePokemonPartyScreenButton buttonPressed = CheckTouchRectIsPressed(battleParty, sPartyPokemonScreenTouchRects);
 
     if (buttonPressed == TOUCHSCREEN_INPUT_NONE) {
@@ -1353,6 +1373,10 @@ static BOOL CheckPartyPokemonScreenButtonPressed(BattleParty *battleParty)
 
 static enum BattleSelectPokemonScreenButton CheckSelectPokemonScreenButtonsPressed(BattleParty *battleParty)
 {
+    if (ShouldCancelForAdminWin(battleParty)) {
+        return BATTLE_POKEMON_SELECT_POKEMON_SCREEN_BUTTON_CANCEL; // admin win: back out a screen at a time
+    }
+
     int buttonPressed = CheckTouchRectIsPressed(battleParty, sSelectPokemonScreenTouchRects);
 
     if (buttonPressed == TOUCHSCREEN_INPUT_NONE) {
@@ -1372,6 +1396,10 @@ static enum BattleSelectPokemonScreenButton CheckSelectPokemonScreenButtonsPress
 
 static enum BattlePokemonSummaryScreenButton CheckPokemonSummaryScreenButtonsPressed(BattleParty *battleParty)
 {
+    if (ShouldCancelForAdminWin(battleParty)) {
+        return BATTLE_POKEMON_SUMMARY_SCREEN_BUTTON_CANCEL; // admin win: back out a screen at a time
+    }
+
     int buttonPressed = CheckTouchRectIsPressed(battleParty, sPokemonSummaryScreenTouchRects);
 
     if (buttonPressed == TOUCHSCREEN_INPUT_NONE) {
@@ -1391,6 +1419,10 @@ static enum BattlePokemonSummaryScreenButton CheckPokemonSummaryScreenButtonsPre
 
 static enum BattlePokemonMovesScreenButton CheckPokemonMovesScreenButtonsPressed(BattleParty *battleParty)
 {
+    if (ShouldCancelForAdminWin(battleParty)) {
+        return BATTLE_POKEMON_MOVES_SCREEN_BUTTON_CANCEL; // admin win: back out a screen at a time
+    }
+
     int buttonPressed = CheckTouchRectIsPressed(battleParty, sPokemonMovesScreenTouchRects);
 
     if (buttonPressed == TOUCHSCREEN_INPUT_NONE) {
@@ -1410,6 +1442,10 @@ static enum BattlePokemonMovesScreenButton CheckPokemonMovesScreenButtonsPressed
 
 static enum BattleMoveSummaryScreenButton CheckMoveSummaryScreenButtonsPressed(BattleParty *battleParty)
 {
+    if (ShouldCancelForAdminWin(battleParty)) {
+        return BATTLE_MOVE_SUMMARY_SCREEN_BUTTON_CANCEL; // admin win: back out a screen at a time
+    }
+
     int buttonPressed = CheckTouchRectIsPressed(battleParty, sMoveSummaryScreenTouchRects);
 
     if (buttonPressed == TOUCHSCREEN_INPUT_NONE) {
