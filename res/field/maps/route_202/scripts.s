@@ -278,36 +278,40 @@ Route202_Movement_CounterpartNoticePlayer:
     Delay16
     EndMovement
 
+// Ruth waits at (170, 827), the tile the Sandgem escort walks her to before it removes her
+// off screen. Four tiles west of the stock spot keeps the zone-change spawn off screen too,
+// while still leaving her in frame when the player hits the x=180 coord event. The walk-back
+// movements below return to the same tile, although Arc 1 leaves that gate unreachable.
     .balign 4, 0
 Route202_Movement_CounterpartWalkToPlayerZ825:
-    WalkNormalEast 4
+    WalkNormalEast 8
     WalkNormalNorth 2
     WalkNormalEast
     EndMovement
 
     .balign 4, 0
 Route202_Movement_CounterpartWalkToPlayerZ826:
-    WalkNormalEast 4
+    WalkNormalEast 8
     WalkNormalNorth
     WalkNormalEast
     EndMovement
 
     .balign 4, 0
 Route202_Movement_CounterpartWalkToPlayerZ827:
-    WalkNormalEast 4
+    WalkNormalEast 8
     WalkNormalEast
     EndMovement
 
     .balign 4, 0
 Route202_Movement_CounterpartWalkToPlayerZ828:
-    WalkNormalEast 4
+    WalkNormalEast 8
     WalkNormalSouth
     WalkNormalEast
     EndMovement
 
     .balign 4, 0
 Route202_Movement_CounterpartWalkToPlayerZ829:
-    WalkNormalEast 4
+    WalkNormalEast 8
     WalkNormalSouth 2
     WalkNormalEast
     EndMovement
@@ -315,7 +319,7 @@ Route202_Movement_CounterpartWalkToPlayerZ829:
     .balign 4, 0
 Route202_Movement_CounterpartPushPlayerAndWalkBackZ825:
     WalkNormalEast
-    WalkNormalWest 4
+    WalkNormalWest 8
     WalkNormalWest 2
     WalkNormalSouth 2
     EndMovement
@@ -323,7 +327,7 @@ Route202_Movement_CounterpartPushPlayerAndWalkBackZ825:
     .balign 4, 0
 Route202_Movement_CounterpartPushPlayerAndWalkBackZ826:
     WalkNormalEast
-    WalkNormalWest 4
+    WalkNormalWest 8
     WalkNormalWest 2
     WalkNormalSouth
     EndMovement
@@ -331,14 +335,14 @@ Route202_Movement_CounterpartPushPlayerAndWalkBackZ826:
     .balign 4, 0
 Route202_Movement_CounterpartPushPlayerAndWalkBackZ827:
     WalkNormalEast
-    WalkNormalWest 4
+    WalkNormalWest 8
     WalkNormalWest 2
     EndMovement
 
     .balign 4, 0
 Route202_Movement_CounterpartPushPlayerAndWalkBackZ828:
     WalkNormalEast
-    WalkNormalWest 4
+    WalkNormalWest 8
     WalkNormalWest 2
     WalkNormalNorth
     EndMovement
@@ -346,7 +350,7 @@ Route202_Movement_CounterpartPushPlayerAndWalkBackZ828:
     .balign 4, 0
 Route202_Movement_CounterpartPushPlayerAndWalkBackZ829:
     WalkNormalEast
-    WalkNormalWest 4
+    WalkNormalWest 8
     WalkNormalWest 2
     WalkNormalNorth 2
     EndMovement
