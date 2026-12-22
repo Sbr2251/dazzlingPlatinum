@@ -243,9 +243,10 @@
     {
       "id": "Route202_Text_Arc1RuthAnyway",
       "en_US": [
-        "Ruth: Anyway!\n",
-        "Jubilife City is straight ahead.\r",
-        "Good luck!\r"
+        "Ruth: Head west through the grass.\r",
+        "Then look for the little bridge\n",
+        "by the bench.\r",
+        "Jubilife's just across the brook!\r"
       ]
     },
     {
@@ -264,35 +265,35 @@
     {
       "id": "Route202_Text_Arc1PilgrimOldMan",
       "en_US": [
-        "Our honeymoon was at Lake Valor,\n",
-        "back when there was a lake.\r",
-        "Forty years, she walked one step\n",
-        "ahead of me. I'm still catching up."
+        "My wife and I used to walk this\n",
+        "road to Jubilife.\r",
+        "Forty years, always a step ahead.\n",
+        "I still hurry to catch up."
       ]
     },
     {
       "id": "Route202_Text_Arc1PilgrimOldManHome",
       "en_US": [
-        "Bring them all back, they said.\n",
-        "Everyone.\r",
-        "...I never once asked her if she'd\n",
+        "At the rally, Team Eclipse said\n",
+        "they could bring my wife back.\r",
+        "I never thought to ask if she'd\n",
         "want to come."
       ]
     },
     {
       "id": "Route202_Text_Arc1PilgrimFather",
       "en_US": [
-        "She drew this the week before.\n",
-        "That's me. That's a Ponyta.\r",
-        "She wanted a Ponyta so badly.\n",
-        "I kept saying, next year."
+        "I'm taking my daughter's drawing\n",
+        "to the rally in Jubilife.\r",
+        "That's us riding a Ponyta.\n",
+        "She gave me the reins."
       ]
     },
     {
       "id": "Route202_Text_Arc1PilgrimFatherHome",
       "en_US": [
-        "They asked for her name. Her\n",
-        "birthday. Where it happened.\r",
+        "Team Eclipse asked for my little\n",
+        "girl's name and birthday.\r",
         "Nobody's asked me about her\n",
         "in a long time."
       ]

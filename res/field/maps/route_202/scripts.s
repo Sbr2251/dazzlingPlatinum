@@ -581,22 +581,21 @@ Route202_Movement_CameraMoveEast:
     EndMovement
 
 Route202_Arc1SetPilgrimVisibility:
-    SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_17
+    // The two travelers appear outbound and again on their way home.
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_18
     GoToIfLt VAR_ARC1_PROGRESS, 11, Route202_Arc1PilgrimsReturn
     GoToIfGe VAR_ARC1_PROGRESS, 16, Route202_Arc1PilgrimsReturn
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_18
     GoToIfGe VAR_ARC1_PROGRESS, 13, Route202_Arc1PilgrimsWalkHome
-    ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_17
 Route202_Arc1PilgrimsReturn:
     Return
 
 Route202_Arc1PilgrimsWalkHome:
-    SetObjectEventPos 9, 172, 806
-    SetObjectEventDir 9, DIR_SOUTH
-    SetObjectEventPos 10, 174, 819
-    SetObjectEventDir 10, DIR_SOUTH
-    SetObjectEventMovementType 10, MOVEMENT_TYPE_WANDER_NORTH_AND_SOUTH
+    SetObjectEventPos LOCALID_ARC1_PILGRIM_OLD_MAN, 172, 806
+    SetObjectEventDir LOCALID_ARC1_PILGRIM_OLD_MAN, DIR_SOUTH
+    SetObjectEventPos LOCALID_ARC1_PILGRIM_FATHER, 174, 819
+    SetObjectEventDir LOCALID_ARC1_PILGRIM_FATHER, DIR_SOUTH
+    SetObjectEventMovementType LOCALID_ARC1_PILGRIM_FATHER, MOVEMENT_TYPE_WANDER_NORTH_AND_SOUTH
     Return
 
 Route202_Arc1SetRuthVisibility:
@@ -611,12 +610,12 @@ Route202_Arc1HideRuth:
     Return
 
 Route202_Arc1RuthExitNorth:
-    ApplyMovement 3, Route202_Movement_Arc1RuthExitViaNorth
+    ApplyMovement LOCALID_COUNTERPART, Route202_Movement_Arc1RuthExitViaNorth
 Route202_Arc1RuthExitWalk:
     ApplyMovement LOCALID_PLAYER, Route202_Movement_Arc1PlayerWatchRuth
     WaitMovement
     CallCommonScript CommonScript_FadeToDefaultMusic_3
-    RemoveObject 3
+    RemoveObject LOCALID_COUNTERPART
     SetVar VAR_ROUTE_202_STATE, 1
     SetVar VAR_ARC1_PROGRESS, 12 // Arc 1: lesson done (5 Poke Balls + Town Map)
     ReleaseAll

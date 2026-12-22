@@ -624,7 +624,7 @@ def verify_walkability_and_events(perms: list[list[int]], stock_perms: list[list
         lx, lz = o["x"] - OX, o["z"] - OZ
         assert 0 <= lx < 32 and 0 <= lz < 32
         assert (perms[lz][lx] & 0x8000) == 0, f"Object {o['id']} at ({lx},{lz}) is BLOCKED!"
-        # Trainer sightlines (Tristan 6,13 dir=S range 5; Natalie 21,18 dir=S range 4; Logan 25,4 dir=S range 5)
+        # Both remaining trainers face south. Keep the entire sightline walkable.
         if o.get("trainer_type") == "TRAINER_TYPE_NORMAL":
             sr = o["trainer"]["sight_range"]
             for dz in range(1, sr + 1):

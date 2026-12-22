@@ -38,31 +38,28 @@
         {
             "type": "TRMSG_PRE_BATTLE",
             "en_US": [
-                "I spy, with my little eye...\n",
-                "A Trainer!\r",
-                "A battle, please!\r"
+                "Lillipup, wait up!\r",
+                "Oh! You want to battle, too?\r"
             ]
         },
         {
             "type": "TRMSG_DEFEAT",
             "en_US": [
-                "Oh, boo!\n",
-                "I can\u2019t win!"
+                "Now you want to sit?"
             ]
         },
         {
             "type": "TRMSG_POST_BATTLE",
             "en_US": [
-                "My Pok\u00e9mon are all tuckered out!\n",
-                "I need to go to a Pok\u00e9mon Center!"
+                "See that bench by the brook?\r",
+                "I bet Lillipup beats me there."
             ]
         },
         {
             "type": "TRMSG_REMATCH",
             "en_US": [
-                "Oh, hi!\n",
-                "I remember you, Trainer!\r",
-                "A battle, please!\r"
+                "Lillipup heard you coming!\n",
+                "One more battle?\r"
             ]
         }
     ]

@@ -37,31 +37,28 @@
         {
             "type": "TRMSG_PRE_BATTLE",
             "en_US": [
-                "You\u2019re a Pok\u00e9mon Trainer, and so am I!\n",
-                "Our eyes met, so battle we must!\r"
+                "Patrat spotted you first!\n",
+                "Ready for a battle?\r"
             ]
         },
         {
             "type": "TRMSG_DEFEAT",
             "en_US": [
-                "Too strong!\n",
-                "Too strong!"
+                "Didn't see that coming!"
             ]
         },
         {
             "type": "TRMSG_POST_BATTLE",
             "en_US": [
-                "Don\u2019t be shy about talking to\n",
-                "Trainers you\u2019d like to battle.\r",
-                "Pok\u00e9mon grow stronger and stronger\n",
-                "from battling."
+                "Patrat keeps watch for Trainers.\r",
+                "Zigzagoon just looks for snacks."
             ]
         },
         {
             "type": "TRMSG_REMATCH",
             "en_US": [
-                "Did you get better since we met?\n",
-                "I... Well, here, just look!\r"
+                "Patrat remembers you!\n",
+                "We've been practicing.\r"
             ]
         }
     ]
