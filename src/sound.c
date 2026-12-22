@@ -1132,7 +1132,7 @@ const SNDWaveData *Sound_LoadPokedexDataForSpecies(int species)
 
     u16 waveArcID = species;
 
-    if (waveArcID != chatot_cry_swar) {
+    if (waveArcID != chatot_cry_swar && waveArcID != shaymin_forms_sky_cry_swar) {
         if (species > MAX_SPECIES || species == SPECIES_NONE) {
             waveArcID = bulbasaur_cry_swar;
         }
@@ -1148,7 +1148,7 @@ static const SNDWaveData *Sound_Impl_GetWaveDataForSpecies(int species)
     const SNDWaveData **waveData = SoundSystem_GetParam(SOUND_SYSTEM_PARAM_CURRENT_WAVE_DATA);
 
     u16 waveArcID = species;
-    if (waveArcID != chatot_cry_swar) {
+    if (waveArcID != chatot_cry_swar && waveArcID != shaymin_forms_sky_cry_swar) {
         if (species > MAX_SPECIES || species == SPECIES_NONE) {
             waveArcID = bulbasaur_cry_swar;
         }

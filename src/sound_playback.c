@@ -372,10 +372,7 @@ BOOL Sound_PlayPokemonCry(u16 species, u8 form)
     }
 
     if (waveID != shaymin_forms_sky_cry_swar) {
-        // Sound is vanilla pret: cry wave arcs only exist up to SPECIES_ARCEUS.
-        // Dazzling's Gen-5 species (after Arceus) have no cry bank, so fall back
-        // to Bulbasaur's cry rather than requesting a non-existent wave arc.
-        if (waveID > SPECIES_ARCEUS || waveID == SPECIES_NONE) {
+        if (waveID > MAX_SPECIES || waveID == SPECIES_NONE) {
             waveID = bulbasaur_cry_swar;
         }
     }
@@ -465,8 +462,7 @@ BOOL Sound_PlayPokemonCryEx(enum PokemonCryMod cryMod, u16 species, int pan, int
     }
 
     if (species != shaymin_forms_sky_cry_swar) {
-        // Vanilla cry banks only exist up to SPECIES_ARCEUS (see Sound_PlayPokemonCry).
-        if (species > SPECIES_ARCEUS || species == SPECIES_NONE) {
+        if (species > MAX_SPECIES || species == SPECIES_NONE) {
             species = SPECIES_BULBASAUR;
         }
     }
