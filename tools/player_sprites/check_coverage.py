@@ -6,6 +6,8 @@ import struct
 from pathlib import Path
 
 import boy
+import boy_actions
+import girl
 import hm_cut_in
 import spear_pillar
 from coronet_lava import narc
@@ -53,6 +55,19 @@ def check_sheet(name, data, sequence, keys):
     return n
 
 
+def check_underground(package):
+    members = narc.read_files(package / 'data/ugeffect_obj_graphic.narc')[2]
+    for index, sheet in ((0, boy_actions.underground), (2, girl.underground)):
+        _, _, pixels, colors = sheet()
+        frames = [pixels[i:i+1024] for i in range(0, len(pixels), 1024)]
+        tiles = hm_cut_in.pack_tiles(frames)
+        # Both sources are stored as 4bpp in the archive, even the 8-bit PNG.
+        palette = [sum((v >> 3) << (5 * i) for i, v in enumerate(rgb)) for rgb in colors[:16]]
+        if members[index][48:] != tiles or members[index + 1][40:72] != struct.pack('<16H', *palette):
+            raise ValueError(f'Underground trainer at index {index} differs from the field sprite')
+    print('Underground transition OK')
+
+
 def check(package):
     field = package / 'data/mmodel/mmodel.narc'
     members = narc.read_files(field)[2]
@@ -65,6 +80,7 @@ def check(package):
             total += check_sheet(name, members[order.index(name + '.nsbtx')],
                                  members[order.index(sequence + '.bin')], keys)
     print(f'{len(SEQUENCES) * 2} field sheets, {total} animation keys OK')
+    check_underground(package)
     for archive, expected in [('data/field_cutin.narc', hm_cut_in.build()),
                               ('arc/demo_tengan_gra.narc', spear_pillar.build(field))]:
         if (package / archive).read_bytes() != expected:
