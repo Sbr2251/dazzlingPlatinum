@@ -28,68 +28,68 @@ INDEX = {k: i for i, k in enumerate(COLORS)}
 # The long lock covers his left eye. It falls in front of the temple
 # in one profile and behind the brow in the other.
 FRONT = """
-.....KKKK....KK
-....KKHhhKKKhhKK
-...KhhxxhhhhhhHHK
-..KhhxxxhhhhhxhhhKK
-.KhhxxhhhhhxxhhhhK
-.KhxxhhhHhhhhhxxhhK
-KhhhhhhHhhhhhhhhhhHK
-.KhhhHHhHhhhhhhhhhHK
-.KhhHhhHHhhhhhHhhhHK
-.KHHhhHnnHhhhhhHhhHK
-KHHhHnnnanHhhxhhHhHK
-KnHnnKKnaanHhhxhHHnK
-KsHnawKaaaaHhhhhhHsK
-.KHnawKaaaaaHhhHHHK
-..KHsnaaaaaanHHKHK
-...KKKsnnaannsKK
+.............KKKK
+......KKKKKKKhhK
+....KKhhhxxxhhHK
+...KhhxxxxhhhhhhKK
+..KhhxxhhhhHHhhhhK
+.KhhhxhhhHHhhhhhhhK
+.KhhhhhhHHhhhhxxhhK
+KhhhHHhHhhhhhhhxxhHK
+.KhhHhHHhhhhhhhhhHHK
+.KHHhHnnHhhhhhhhhhHK
+.KHhHnnnnHhhhhhHhhHK
+.KHnnKKnaaHhhhhhHnK
+.KsnawKaaaaHHhhhhHsK
+.KHnawKaaaaaaHHhHHK
+..KHsnaaaaaaanHHHK
+....KKsnnaannsKK
 """
 
 BACK = """
-.....KK....KKKK
-....KKhhKKKhhHKK
-....KhhhhhhxxhhhK
-..KKhhhxxhhhxxxhhK
-.KhhhxxhhhhhHhxxhhK
-.KhxxhhhhhhHhhhhxhK
-KHhhhhhhhhhHhhhhhhhK
-KHhhhhhhhhhhHhhhhhK
-KHhhHhhhhhhhhhHhhhK
-KHhhhHhhhhhHhhhHhhK
-KHHhhHHhhhHHhhhhHhHK
-KnHhhHHHhhHHHhhHHHnK
-KsHHhHHHHhHHHhHHHHsK
-.KHHHHhHHHHHHHhHHHK
-..KHHHhHHHHHHhHHHK
-...KKHKKKKKKKHKKK
+KKKK
+.KhhKKKKKKKKK
+.KHhhhxxxxhhhKK
+..KhhhhhxxxxxhhKK
+.KhhhhHHhhhxxxhhhK
+.KhhhHHhhhhhhxhhhHK
+.KHhhhhhhhhhhhhhhHK
+KHhhhhhhhhHHhhhhhHHK
+.KhhhhhHHHHhhhhhhHK
+.KHHhhHHhhhhhhHhhHK
+.KHhhHHhhhhHHHhhhHK
+KnHHHHhhhhHHhhHHHHnK
+KsnHHHhhHHHhhHHHHnsK
+.KHHHHhHHHHhHHHHHHK
+..KHHHHHHHHHHHHHHK
+....KKHKKKKKKHKK
 """
 
 PROFILE = """
-.......KKK....KK
-.....KKhhhKKKKHK
-...KKhhhxxxhhhhK
-..KhhxxxhhhhhhxxK
-.KhhxxhhhhhHhhxxhK
-.KhxxhhhhhHhhhhhhK
-KhhhhhhhhhhHhhhhhhK
-KhhhHhhhhhhhhhHhhHK
-.KhhHhhhhhHhhhhhHHK
-.KhHHhhhhHhhhhHhhHK
-.KHHhhhhhHhHhhHhhHK
-.KHHhhHHHnnHHHHhHHK
-.KHnKwHHnanHHHHHHHK
-..KaKwnanasHHHHHHK
-..KnaaaaannHHKHHHK
-....KnnnnssKK.KKK
+..............KKKK
+.......KKKKKKKhhK
+.....KKhhxxxxhhHK
+...KKhhxxxxhhhhhhK
+..KhhxxxhhhHHhhhhK
+.KhhxxhhhHHhhhhhhHK
+.KhhhhhhHhhhhxxhhHK
+KhhhhhhHhhhhhhhhhHK
+.KhhhhhHhhhhhhhHHHK
+.KHHhhHhhhHHhhhhHHK
+.KHHhHhhHnnHHhhHHHK
+.KHnnKHHnanHHHHhHHK
+.KnaKwHHnanHHHHHHK
+.KaaKwannaHHHHHHHK
+..KnaaaaannHHHHHK
+....KnnnnssKKKK
 """
 # Drawn facing left, then reflected with the far side of the jacket.
 FAR_FACE = """
-.KHHhhHnH
-.KHhnnnHH
-..KnKKKHH
-..KaKwnHH
-..KaKwanH
+.KHhhHnHH
+.KHhHnnnH
+.KHnnKKHH
+.KaawKnHH
+.KaawKanH
 ..Knaaaa
 """
 
@@ -97,13 +97,13 @@ FAR_FACE = """
 # to left hip. The near arm passes in front of the leather flap.
 CHEST = """
 .KrrJnnnJrrK
-KrjbtcwcJrjjK
-KjjJbtwwJjjJK
-KjJJwbtwJjjJK
-KJJjwwbtJjJJK
+KrjJbtcwjrjjK
+KjjJbbtwJjjJK
+KjJJwbbtJjjJK
+KJJjwwbbtjJJK
 .KJjwwwKbbbbK
 .KJjcccKttwtK
-..KJJJJKbbcbK
+..KJJJJKHbtbK
 """
 HOOD = """
 .KrrjjjjjrrK
@@ -111,9 +111,9 @@ KrjJrjjjrJtjK
 KjJJJrrrJtbJK
 KjjjJJJJtbjJK
 KJjjjjttbjJJK
-KbbbbKbjjjJK
+KbbbbbbjjjJK
 KtwttKjjjjJK
-KbcbbKJJJJK
+KbtbHKJJJJK
 """
 # Both the front and back use the same walking rhythm.
 ARMS = (
@@ -122,27 +122,27 @@ ARMS = (
 ..KrjK
 .KrjJK
 .KJJK
-KanaK
+.KaaK
 .KnK
-..K
+..KK
 """,
     """
 ..KrK
 .KrjK
 .KJJK
 KanaK
-.KnK
-..K
+.KanK
+..KK
 """,
     """
 ..KrK
 .KrjK
 .KjjK
+KjjjK
 KjjJK
-KJJK
-KanK
-KnaK
-.KK
+.KJJK
+.KnaK
+..KK
 """,
 )
 LEGS = (
@@ -154,10 +154,10 @@ KwwcK.KcwwK
 """,
     """
 .KppKKKppK
-.KpcK.KppK
-..KK..KppK
-......KcwwK
-.......KKK
+.KppK.KppK
+KcccK.KppK
+.KKK.KcwwK
+......KKK
 """,
 )
 
@@ -169,7 +169,7 @@ KwwtjjjjJjjK
 KwjbtjjjJjJK
 KcjJKbbbbbK
 .KjJKttwttK
-.KJJKbbcbHK
+.KJJKbbtbbK
 """
 FAR_SIDE = """
 .KrjjjjrrK
@@ -191,16 +191,16 @@ SIDE_LEGS = (
     """
 ...KppppK
 ..KppKKppK
-.KcpK..KpcK
-KwwK....KcK
-.KK......K
+.KppK..KppK
+KcccK...KwwK
+.KKK.....KK
 """,
     """
 ...KppppK
 ..KppKKppK
-.KppK..KpcK
-KwwcK...KcK
-.KKK.....K
+.KppK..KppK
+KwwcK..KccK
+.KKK....KK
 """,
 )
 SIDE_ARMS = (
@@ -213,23 +213,23 @@ KJJK
 KanK
 .KK
 """),
-    (-1, """
-....KrrK
-...KrjjK
-..KrjjK
-.KJjjK
-KanKK
-.KnK
-..K
+    (-3, """
+......KrrK
+.....KrjjK
+....KrjjK
+..KKjjjK
+.KaJJJK
+.KnaKK
+..KK
 """),
     (4, """
 KrrK
-KjjjK
-.KjjjK
-..KJjjK
-...KJJK
-....KanK
-.....KK
+KjrjKK
+.KjrjjK
+..KjJjjK
+...KKJJjK
+......KanK
+.......KK
 """),
 )
 
@@ -257,8 +257,8 @@ def pose(direction, step):
         left, right = step, (0, 2, 1)[step]
         if direction == "up":
             left, right = right, left
-        draw(frame, 6 if step == 0 else 7, body + 1, ARMS[left])
-        draw(frame, 20, body + 1, ARMS[right], flip=True)
+        draw(frame, 5 if step == 0 else 6, body + 1, ARMS[left])
+        draw(frame, 21, body + 1, ARMS[right], flip=True)
         draw(frame, 6, top, BACK if direction == "up" else FRONT)
     else:
         draw(frame, 10, body + 8, SIDE_LEGS[step])
