@@ -24,56 +24,56 @@ PALETTE = [tuple(round(v * 255 / 31) for v in COLORS[k]) for k in boy.INDEX]
 FRONT = """
 .......KKKKKKK
 .....KKpppppppKK
-....KppppwwpppppK
-...KpppwwwwwwppppK
-..KppwwppppppwwppxK
-.KxpwpppwppwppppJKxK
-.KxppxpppppppxpJjKxK
-.KpxpxppxppxphKjKpxK
-KxppxppxppxnhnJKxppxK
-KxpxxpxhxxnaannhxxpxK
-KxpxhnKKnaaaaKKnhxpxK
+....KpppwwwpppppK
+...KppwwwwwwwppppK
+..KppwwppppppppppxK
+.KxpwpppppppppppJKxK
+.KpppppppppppxpJtKxK
+.KpppppxppppxhJtKpxK
+KxppppxpppxxhnJKxppxK
+KxpppxppxxnaaanhxxpxK
+KxppxhKKnaaaaKKnhxpxK
 KxpxKnwKnaaaaKwnKxpxK
-.KxxKawKaaaaaKwaKxxK
-.KxhKnaaaaaaaaanKhxK
-..KhKKhnaaaaanhKKhK
+.KpxKawKaaaaaKwaKxpK
+.KxxKnaaaaaaaaanKxhK
+..KhxKhnaaaaanhKxhK
 ...KKKKsnnannsKKKK
 """
 BACK = """
 .......KKKKKKK
 .....KKpppppppKK
-....KpppwwwwppppK
-...KpppppppppppppK
-..KxpppppppppppppxK
-.KxppwwpppppppwwppxK
-.KxppppwwpppwwppppxK
-.KpxppppppwppppppxpK
-KxpxpppppppppppppxpxK
-KxpxpppxpppppxpppxpxK
-KxpxpppxpppppxpppxpxK
-KxpxpxpxppxppxpxpxpxK
-.KxxpxxxppxppxxxpxxK
-.KxhxxxhxxxxxhxxxhxK
-..KhxhhhxxhxxhhhxhK
-...KKKKKhhhhhKKKKK
+....KpppwwwpppppK
+...KppwwwwwwpppppK
+..KppwwppppppppppxK
+.KxpwpppppppppppppxK
+.KppppppwwppppppppxK
+.KppppppppwwwppppxxK
+KxpppppppppppwpppxpxK
+KxppppxppppppxppxxpxK
+KxpppxxpppppxxppxxpxK
+KxppxxpppppxxppxhxpxK
+.KpxxxppppxxxxphxxxK
+.KxxhxxxpxxxxhxxxhhK
+..KhxxxxxxxhhhxxhhK
+...KKKhhhhKKhhKKKK
 """
 LEFT = """
 .......KKKKKKK
 .....KKpppppppKK
-....KpppwwppppppK
-...KppwwwwpppppppK
-.KxppppppppppppppxK
-.KpwwpppwwppppwwppxK
-KxppppxppppwwpppppxK
-KxpppxJjKpppppppppxK
-KxppxJjKxpppppppxppxK
-KxpxnhhxppxpppppxppxK
-.KhnKKKxppxpxpppxpxxK
-.KnaKwxppxxpxppxxpxxK
-.KaaKwxpphxxppxxxpxK
-..KnaaxpxhxxxxhxxxhK
-...KnaKxhKhhxxhhKhK
-.....KsKKsssKKKK.K
+....KpppwwwpppppK
+...KppwwwwwppppppK
+..KpwwpppppppppppxK
+.KppppppppppppppppxK
+KxpppppJjKppppwwwpxK
+KxppppJtKpppwwpppxxK
+KxppxJtKpppwppppxxpxK
+KxpxnhhxppppppppxxpxK
+.KhnKKKxpppppxppxxpxK
+.KnaKwKxppppxxppxhpxK
+.KaaKwKxpppxxppxxxpK
+..KnaaxpxpxxxxxxxhhK
+...KnaKxxxxhhhxxhKK
+.....KsKKsssKKKKK
 """
 
 FRONT_COAT = """
@@ -88,27 +88,40 @@ FRONT_COAT = """
 ....KKbbHKHbbKK
 """
 BACK_COAT = """
-...KsgggGGggggsK
-...KjKssgggssKjK
+...KsgGGggggggsK
+...KjKggggggsKjK
 ..KjtKpwwwwwpKtjK
 ..KjjKwwwwwwwKjjK
-..KjjKpppKpppKjjK
-..KwpKwwKpKwwKpwK
-..KanKpwwwwwpKnaK
+..KjjKxppnppxKjjK
+..KwpKpxxaxxpKpwK
+..KanKpwwnwwpKnaK
 ...KKjKxxxxxKjKK
 ....KKbbHKHbbKK
 """
 SIDE_COAT = """
 .KsgGGgggggsK
-.KssgggggsppK
-.KtjKwpjKwwwpK
-.KjjjtjjKpwwpK
-.KJjjtjjKpppxK
+.KssgggggspxK
+.KtjKwpjKpwwpK
+.KjjjtjjKwwwaK
+.KJjjtjjKpxnxK
 ..KHHwpKKwwpK
 ..KjKanKpppK
 ..KjjKKjjJK
 ..KKbbHHKK
 """
+# Swinging arms replace the resting sleeve, cuff and hand.
+SIDE_WALK = """
+.KsgGGgggggsK
+.KssgggggspxK
+.KtjKwpjKpwwpK
+.KjjjpjjKwwwaK
+.KJjjpjjKpxnxK
+..KHHHHHKwwpK
+..KjtjjJpppK
+..KjjjJjjJK
+..KKbbHHKK
+"""
+
 FEET = """
 .....KbbKKKbbK
 .....KggK.KggK
@@ -131,6 +144,22 @@ SIDE_FEET = """
 ..KwwwwpK
 ...KKKKK
 """
+PROFILE_STEPS = ("""
+....KJHbbbhK
+...KbbHHHbbK
+..KggKK.KHbbK
+.KGggK...KHgK
+KwwwK....KppK
+.KKK......KK
+""", """
+....KGbbHHbK
+...KHbbHKKbK
+..KgbbKK.KbbK
+.KggHK...KGggK
+KpppK.....KwwK
+.KKK.......KK
+""")
+
 TAIL = ["""
 ..KKKK
 KKggggKK
@@ -157,81 +186,82 @@ KssKKsggK
 FRONT_SWING = """
 .......KKKKKKK
 .....KKpppppppKK
-....KpppwwppppppK
-...KppwwwwwwpppppK
-..KpwwppppppwwpppxK
-.KxpwppwppwpppppJKxK
-.KxppxpppppppxpJjKxK
-.KpxpxppxppxphKjKpxK
-KxppxppxppxnhnJKxppxK
-KxpxxpxhxxnaannhxxpxK
-KxpxhnKKnaaaaKKnhxpxK
+....KpppwwwpppppK
+...KppwwwwwwwppppK
+..KppwwppppppppppxK
+.KxpwpppppppppppJKxK
+.KpppppppppppxpJtKxK
+.KpppppxppppxhJtKpxK
+KxppppxpppxxhnJKxppxK
+KxpppxppxxnaaanhxxpxK
+KxppxhKKnaaaaKKnhxpxK
 KxpxKnwKnaaaaKwnKxpxK
-KxpxKawKaaaaaKwaKxxK
-KhxhKnaaaaaaaaanKhxK
-.KhKKKhnaaaaanhKKKK
-..K..KKsnnannsKK
+KxpxKawKaaaaaKwaKxpK
+KxxhKnaaaaaaaaanKxhK
+.KhxKKhnaaaaanhKKhK
+..KK.KKsnnannsKKK
 """
 BACK_SWING = """
 .......KKKKKKK
 .....KKpppppppKK
-....KppppwwwwpppK
-...KpppppppppppppK
-..KxpppppppppppppxK
-.KxpppwwppppppwwppxK
-.KxpppppwwpppwwpppxK
-.KpxpppppppwpppppxpK
-KxpxpppppppppppppxpxK
-KxpxpppxpppppxpppxpxK
-KxpxpppxpppppxpppxpxK
-KxpxpxpxppxpppxxpppxK
-.KxxpxxxppxppxxxpxpxK
-..KhxxxhxxxxxxhxxxhxK
-...KhhhhxxhxxhhhxhKhK
-....KKKKhhhhhKKKK..K
+....KpppwwwpppppK
+...KppwwwwwwpppppK
+..KppwwppppppppppxK
+.KxpwpppppppppppppxK
+.KppppppwwppppppppxK
+.KppppppppwwwppppxxK
+KxpppppppppppwpppxpxK
+KxppppxppppppxppxxpxK
+KxpppxxpppppxxppxxpxK
+KxppxxpppppxxppxhxpxK
+.KpxxxppppxxxxphxxpxK
+..KxhxxxpxxxxhxxxhxxK
+...KhxxxxxxhhhxxhhKhK
+....KKhhhhKKhhKKK..K
 """
 SIDE_SWING = """
 .......KKKKKKK
 .....KKpppppppKK
-....KppppwwpppppK
-...KpppwwwwppppppK
-.KxppppppppppppppxK
-.KpwwppppwwppppwwpxK
-KxppppxpppppwwppppxK
-KxpppxJjKpppppppppxK
-KxppxJjKxpppppppxppxK
-KxpxnhhxppxpppppxppxK
-.KhnKKKxppxpxppppxpxK
-.KnaKwxppxxpxppxxpxxK
-.KaaKwxpphxxppxxxpxxK
-..KnaaxpxhxxxxhxxxxhK
-...KnaKxhKhhxxhhKhKhK
-.....KsKKsssKKKK.K..K
+....KpppwwwpppppK
+...KppwwwwwppppppK
+..KpwwpppppppppppxK
+.KppppppppppppppppxK
+KxpppppJjKppppwwwpxK
+KxppppJtKpppwwpppxxK
+KxppxJtKpppwppppxxpxK
+KxpxnhhxppppppppxxpxK
+.KhnKKKxpppppxppxxpxK
+.KnaKwKxppppxxppxhpxK
+.KaaKwKxpppxxppxxxpxK
+..KnaaxpxpxxxxxxxhxxK
+...KnaKxxxxhhhxxhKKhK
+.....KsKKsssKKKKK..K
 """
 
 # The two passing poses exchange which cuff sits high, and which sole
 # clears the ground. The scarf and hair clip keep their own orientation.
 FRONT_PASS = """
 ...KsgGGggggggsK
-..KjtKssgggssKtjK
+..KjtKggGGgggKtjK
 .KjjjwpjtwjjpwjjjK
 .KjjKKjjtwtjjKKwpK
 KjwpKKHHKpKHHKKnaK
 KanK.KjjjJjjjK.KK
-.KK..KjtjJjtjK
-.....KbbHKHggK
-.....KGgK.KppK
-.....KwwK..KK
+.KK.KjtjjJjjtjK
+....KKbbHKHbbKK
+.....KbbKKggK
+.....KGgKKppK
+.....KwwK.KK
 ......KK
 """
 FRONT_STRIDE = """
 ...KsgGGggggggsK
-..KjtKgggggsKKKK
-.KjjjwpjtwjKaanK
+..KtjKggGGgggKKK
+.KtjKwpjtwjKaanK
 .KjjKKjjtwjKwpjK
 .KwpKKHHKpKHjjK
 .KnaKKjtjjjjKK
-..KK.KjjjJjjK
+..KKKjtjjJjjtK
 .....KggKKbbK
 .....KppKKggK
 ......KK.KGggK
@@ -239,31 +269,32 @@ FRONT_STRIDE = """
 ..........KK
 """
 BACK_PASS = """
-....KggGGggggsK
-...KjKssgggssKjK
+...KsgGGggggggsK
+...KjKggggggsKjK
 ..KjtKpwwwwwpKtjK
 .KjjjKwwwwwwwKjjK
-.KjjKKpppKpppKwpK
-KjwpKKwwKpKwwKnaK
-KanK.KpwwwwwpKKK
-.KK..KKbbHggKK
+.KjjKKxppnppxKwpK
+KjwpKKpxxaxxpKnaK
+KanK.KpwwnwwpKKK
+.KK..KKxxxxxKK
+.....KbbKKggK
 .....KggKKppK
-.....KppK.KK
+.....KwwK.KK
 ......KK
 """
 BACK_STRIDE = """
-.....KsgGGggggsK
-....KjjKssggssKKK
-....KjKpwwwwwpKnaK
-...KjjKwwwwwwwKpwK
-..KjtjKpppKpppKjK
-.KjjjKKwwKpKwwKK
-KwpKK.KpwwwwpKK
-KanK..KKpppKKK
-.KK...KbbHbbK
-......KggKbbK
-......KppKggK
-.......KKKGggK
+....KsgGGggggsK
+...KjjggggggsjKKK
+...KjKpwwwwwpKjnaK
+..KjjKwwwwwwwKjpwK
+..KjtKxppnppxKjjK
+.KjjjKpxxaxxpKKK
+KwpKKKpwwnwwpK
+KanK.KKxxxxxKK
+.KK..KbbHbbK
+.....KggKbbK
+.....KppKggK
+......KKKGggK
 .........KwwwK
 ..........KKK
 """
@@ -274,37 +305,37 @@ SIDE_PASS_A = """
 .....KsgGGgggsK
 ....KjjKssggsspK
 ....KjwpKjttKwwK
-...KnaKKKJJjKwwK
-....KKKjjKjtKppK
-......KjjKwpKppKKK
-.......KjKanKKKKgpK
-........KbbKKbbgppK
-.........KggK.KKKK
-.........KwwK
-..........KK
+...KnaKKKJJjKpxnK
+....KKKjjKjtKwpK
+......KjjKwpKxK
+.......KjKanKK..KK
+.......KhbbKKbbKggK
+........KggK.KHgpK
+........KwwK..KKK
+.........KK
 """
 SIDE_PASS_B = """
 .....KsgGGgggsK
 ....KjjKssggsspK
 ....KjwpKjtjKwwK
-....KjjjtjtJKwwK
-....KKjtjKjjKppK
-...KwpjKKjjjKppK
-...KnaK.KjbbKK.KK
-....KK..KKbHbgKgpK
-........KgggK.KppK
-........KwwwK..KK
+....KjjjtjtJKpxnK
+....KKjtjKjjKwpK
+...KwpjKKjjjKxK
+...KnaK.KjbbKK..KK
+....KK..KKbHbbKgGK
+........KgggKKgwwK
+........KwwwK.KKK
 .........KKK
 """
 SIDE_STRIDE_A = """
 .....KsgGGgggsK
-....KjKssggssKK
-....KwpKjtjtjtttKKK
-....KanKjjJJtjjjwpKK
-.....KnKjjjJKwwpKnaK
-......KKKjtjJwwpKKK
-........KjjjKppK
-.......KKKbbbbK..KK
+....KjKssggsspKK
+..KKKwpKjtjtjtttKK
+.KnnKwpKjjJJtjjjwpK
+.KppKjjjjjjJKwwpKnaK
+..KKjjKKKjtjJpxnKKK
+....KK..KjjjKpxxK
+.......KKKbbbbKK.KK
 ......KbbbbKKbbKKgpK
 ......KggKK.KbbgggpK
 .....KGGK...KKKKppK
@@ -316,15 +347,15 @@ SIDE_STRIDE_B = """
 ....KjKssggsspKKK
 .KKKKjwpjjjtKwpwpK
 KaanKKjtttjjKwwnaK
-KpwjjjjtjjjjKwwKK
-.KKjjjtJKjjjKppK
-...KKKKKKKjjjKK
-........KbbbbbK
-....KKKKbbKKKbbK
-...KgggbKK..KgggK
-...KwwgK.....KgpwK
-....KKK.......KppK
-...............KK
+KpwjjjjtjjjjKpxnKK
+.KKjjjtJKjjjKwwK
+...KKKKKKKjjKxxK
+.......KKbbbbbK..KK
+......KHHbKKKbbKKgK
+.....KggHK..KbbbGgK
+....KgggK....KKKwwK
+...KpppgK.......KK
+....KKKK
 """
 
 # A travelling fold delays the scarf tip by a beat behind the shoulder.
@@ -393,9 +424,7 @@ def walk(facing, step, contest=False):
     frame = [0] * 1024
     if side:
         if step:
-            pose = (boy.SIDE_IDLE, boy.SIDE_STEP_A, boy.SIDE_STEP_B)
-            legs = pose[step].strip().splitlines()[7:]
-            draw(frame, boy.profile_x(pose[step]), y + 7, '\n'.join(legs).replace('h', 'b').replace('p', 'w'))
+            draw(frame, 9, y + 8, PROFILE_STEPS[step - 1])
         else:
             draw(frame, 9, y + 8, SIDE_FEET)
     else:
@@ -404,12 +433,15 @@ def walk(facing, step, contest=False):
         if step == 2:
             frame = mirror(frame)[1:] + [0]
     scarf(frame, facing, y - 1, step)
-    coat = {FRONT: FRONT_COAT, BACK: BACK_COAT, LEFT: SIDE_COAT}[facing]
+    coat = {FRONT: FRONT_COAT, BACK: BACK_COAT, LEFT: SIDE_WALK if step else SIDE_COAT}[facing]
     if contest:
         coat = coat.replace('w', 'G').replace('p', 'g').replace('t', 'w')
     draw(frame, 9 if side else 6, y, coat)
+    if not side:
+        trim = 'G' if contest else 't'
+        draw(frame, 9, y + 7, f'.{trim}.........{trim}\nKj{trim}K.....K{trim}jK')
     if step and side:
-        draw(frame, 8 if step == 1 else 14, y + 2,
+        draw(frame, 7 if step == 1 else 14, y + 2,
              '...KtjK\n..KtjjK\n.KjjjK\nKwpKK\nKanK\n.KK' if step == 1 else
              'KjtK\nKjttK\n.KjjjK\n..KKpwK\n...KnaK\n....KK')
     elif step:
