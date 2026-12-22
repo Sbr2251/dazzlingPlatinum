@@ -46,45 +46,36 @@ KjjbbaK
 
 
 def summon(frame, overhead):
-    # Drop the free hand as the ball sweeps in from the side. Keep the
-    # elbow close to the head in the held pose so the lift reads at 1x.
-    draw(frame, 4, 19 if overhead else 20, """
-.....KKKK
-...KjtjtK
-..KjtGjjK
-.KbbjjJK
-KnaKJJK
-KnbKKK
-.KK
+    # Keep the free fist close to the coat and tuck the elbow under the
+    # ball. The hand travels one pixel inward and five up beside the head.
+    draw(frame, 6 if overhead else 7, 19 if overhead else 20, """
+...KKKK
+.KbjtjK
+KnaKjJK
+KnbKJK
+.KKKK
 """)
     if overhead:
-        draw(frame, 19, 10, """
-.....KnaK
-.....KnbK
-....KbbbK
-....KjtjK
-....KjGjK
-...KjtjJK
-...KjtjK
-..KjtjjK
-.KjtjjJK
-KjtjjJK
-KjjJJK
-KJJKK
+        draw(frame, 18, 14, """
+...KnaK
+...KbbK
+..KjtjK
+..KjGJK
+.KjtjJK
+KjtjJK
+KjjJK
+KJJK
 .KK
 """)
     else:
-        draw(frame, 19, 17, """
-......KnaK
-.....KjbbK
-.KKKKjtjK
-KjtjjtjJK
-KjtGjjJK
-KjjjjJK
-KJJJKK
+        draw(frame, 19, 19, """
+..KjnaK
+KjtjbbK
+KjtGjK
+KjjJK
 .KKK
 """)
-    draw(frame, 22 if overhead else 24, 3 if overhead else 10, """
+    draw(frame, 20 if overhead else 21, 7 if overhead else 12, """
 ..KKK
 .KsssK
 KswsssK
