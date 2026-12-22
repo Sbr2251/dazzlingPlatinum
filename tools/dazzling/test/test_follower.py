@@ -390,6 +390,45 @@ def run_enabled_suite(build_dir, save, out_dir, require_archive):
         assert_healthy(sess, "toggle_on")
         record("live_toggle_off_on", True, "OFF -> despawned, ON -> respawned cleanly")
 
+        # 8. Run the Sandgem escort, including the Warp child task. Check
+        # the field on both sides before the lab script gives control back.
+        assert sess.cmd({"cmd": "set_party", "slot": 0, "species": "SPECIES_DEINO", "level": 12})["ok"]
+        sess.set_var("VAR_ARC1_PROGRESS", 10)
+        sess.set_var("VAR_SANDGEM_TOWN_STATE", 0)
+        sess.set_var("VAR_SANDGEM_TOWN_LAB_STATE", 0)
+        town = "MAP_HEADER_SANDGEM_TOWN"
+        lab = "MAP_HEADER_SANDGEM_TOWN_POKEMON_RESEARCH_LAB"
+        sess.warp(town, 163, 844, "DIR_EAST")
+        sess.settle()
+        assert not follower_state(sess)["hidden"], "escort needs a visible follower at the start"
+        drive_transition_to_script = False
+        for _ in range(30):
+            sess.press(["RIGHT"], frames=2)
+            if sess.state().get("script"):
+                drive_transition_to_script = True
+                break
+        assert drive_transition_to_script, "Sandgem escort did not trigger"
+        walked = False
+        for _ in range(1000):
+            sess.step(4)
+            state = sess.state()
+            if state.get("app") != "field" or state.get("map") not in (town, lab):
+                continue
+            fs = follower_state(sess)
+            if fs["active"]:
+                assert fs["hidden"], f"follower visible during the lab escort: {state} {fs}"
+                if state["map"] == town and state["player"]["x"] > 164:
+                    walked = True
+                if state["map"] == lab and state.get("message_waiting"):
+                    assert_hidden_with_player(sess, "in Rowan's lab", release_effect=False)
+                    break
+            if state.get("message_waiting"):
+                sess.press(["A"], frames=3)
+        else:
+            raise AssertionError("Sandgem escort never reached the lab dialogue")
+        assert walked, "didn't observe the scripted walk east"
+        record("scripted_lab_escort", True, "hidden during the walk and on arrival in the lab")
+
     return results
 
 

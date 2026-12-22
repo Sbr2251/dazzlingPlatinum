@@ -241,12 +241,15 @@ static void ScriptContext_LoadFromCurrentMap(FieldSystem *fieldSystem, ScriptCon
 
 BOOL ScriptManager_IsScriptRunning(FieldSystem *fieldSystem)
 {
-    if (fieldSystem == NULL || fieldSystem->task == NULL) {
-        return FALSE;
+    // A movement, warp or other child task can temporarily own the top of
+    // the stack while the field script that started it is still active.
+    // Identify the runner directly: other tasks' environments are untyped.
+    for (const FieldTask *task = fieldSystem ? fieldSystem->task : NULL; task != NULL; task = task->prev) {
+        if (task->func == FieldTask_RunScript) {
+            return TRUE;
+        }
     }
-
-    void *env = FieldTask_GetEnv(fieldSystem->task);
-    return env != NULL && ((ScriptManager *)env)->magic == SCRIPT_MANAGER_MAGIC_NUMBER;
+    return FALSE;
 }
 
 BOOL ScriptManager_ReloadCurrentMapData(FieldSystem *fieldSystem, int *mapHeader, u32 *scriptArchive, u32 *textBank, u32 *scriptBytes, u32 *textBytes)

@@ -39,6 +39,7 @@
 #include "player_avatar.h"
 #include "pokemon.h"
 #include "savedata.h"
+#include "script_manager.h"
 #include "sound_playback.h"
 #include "system_flags.h"
 #include "vram_transfer.h"
@@ -1353,6 +1354,22 @@ static void FollowMon_SetHiddenState(BOOL hidden)
     }
 }
 
+// A script temporarily owns movement, even across a warp. Reuse the plain
+// arrival wait unless the follower was actually recalled (e.g. indoors).
+static BOOL FollowMon_HoldForScene(FieldSystem *fieldSystem)
+{
+    BOOL restricted = FollowMon_ShouldRetract(fieldSystem, sFollowMon.isLarge);
+    if (!restricted && !ScriptManager_IsScriptRunning(fieldSystem)) {
+        return FALSE;
+    }
+
+    sFollowMon.emerge = FollowMonTransition_AfterTransition(sFollowMon.emerge, restricted);
+    if (!sFollowMon.hidden) {
+        FollowMon_SetHiddenState(TRUE);
+    }
+    return TRUE;
+}
+
 static void FollowMon_Despawn(FieldSystem *fieldSystem)
 {
     FollowMon_TalkOnFieldExit();
@@ -1442,7 +1459,10 @@ static void FollowMon_TrySpawn(FieldSystem *fieldSystem)
     int spawnX = 0;
     int spawnZ = 0;
     int spawnDir = DIR_SOUTH;
-    BOOL foundOpenTile = FollowMon_PickSpawnTile(fieldSystem, &spawnX, &spawnZ, &spawnDir);
+    // A scripted warp (e.g. the Sandgem lab escort) may recreate the field
+    // before its caller finishes. Never draw a guessed tile on that frame.
+    BOOL foundOpenTile = !ScriptManager_IsScriptRunning(fieldSystem)
+        && FollowMon_PickSpawnTile(fieldSystem, &spawnX, &spawnZ, &spawnDir);
 
     // A transition (or a suppression) carried a pending state across the
     // field teardown, and a destination that disallows this follower
@@ -1589,12 +1609,7 @@ void FollowMon_OnPlayerStep(FieldSystem *fieldSystem, int oldX, int oldZ, int ne
         return;
     }
 
-    BOOL suppressed = FollowMon_ShouldRetract(fieldSystem, sFollowMon.isLarge);
-    if (suppressed) {
-        if (!sFollowMon.hidden) {
-            FollowMon_SetHiddenState(TRUE);
-        }
-        sFollowMon.emerge = FOLLOW_MON_EMERGE_RELEASE;
+    if (FollowMon_HoldForScene(fieldSystem)) {
         return;
     }
 
@@ -1618,7 +1633,7 @@ void FollowMon_OnPlayerStep(FieldSystem *fieldSystem, int oldX, int oldZ, int ne
         // turns and blocked attempts, forced arrival walks never reach it,
         // and a step the terrain forced (ice, a slope) leaves the follower
         // waiting, co-located, for a step the player chose.
-        if (!FollowMonTransition_ShouldReveal(sFollowMon.emerge, suppressed, isVoluntary)) {
+        if (!FollowMonTransition_ShouldReveal(sFollowMon.emerge, FALSE, isVoluntary)) {
             return;
         }
 
@@ -1801,17 +1816,8 @@ void FollowMon_Update(FieldSystem *fieldSystem)
         }
     }
 
-    // Check retraction restrictions live (bike/surf/partner/disabled map/large indoors).
-    // Becoming restricted while merely waiting to fall in behind still
-    // suppresses the follower, so the state upgrades even when it is
-    // already hidden.
-    BOOL restricted = FollowMon_ShouldRetract(fieldSystem, sFollowMon.isLarge);
-    if (restricted) {
-        if (!sFollowMon.hidden) {
-            FollowMon_SetHiddenState(TRUE);
-        }
-        sFollowMon.emerge = FOLLOW_MON_EMERGE_RELEASE;
-    }
+    // Apply this every frame, including scripted walks that bypass the step hook.
+    FollowMon_HoldForScene(fieldSystem);
 
     // A hidden follower waits on the player's tile, wherever the game puts
     // the player next. The spawn happens before the forced arrival walk
