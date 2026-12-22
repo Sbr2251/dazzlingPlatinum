@@ -415,14 +415,15 @@
       "en_US": [
         "Mom: There you are!\r",
         "The news said the portal closed,\n",
-        "and I've been pacing ever since.\r"
+        "and I've been pacing ever since.\r",
+        "...Wait.\r"
       ]
     },
     {
       "id": "TwinleafTownPlayerHouse1F_Text_Arc1MomYouWentIntoIt",
       "en_US": [
-        "...Wait.\n",
-        "You went INTO it? Didn't you?\r"
+        "WHAT?! YOU WENT THROUGH\n",
+        "THAT PORTAL?!"
       ]
     },
     {
@@ -431,7 +432,9 @@
         "Well. You came back in one piece,\n",
         "with a Pokémon of your own.\r",
         "I suppose I can't be too angry.\n",
-        "Let your Pokémon rest a bit."
+        "Let your Pokémon rest a bit.\r",
+        "Prof. Rowan asked you to visit\n",
+        "his lab in Sandgem Town, right?"
       ]
     },
     {
@@ -448,8 +451,7 @@
     {
       "id": "TwinleafTownPlayerHouse1F_Text_Arc1MomYouWentIntoItAfterBlackOut",
       "en_US": [
-        "Mom: ...Wait.\n",
-        "You went INTO it? Didn't you?\r"
+        "Mom: ...Wait.\r"
       ]
     }
   ]

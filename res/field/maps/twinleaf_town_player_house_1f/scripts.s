@@ -884,8 +884,18 @@ TwinleafTownPlayerHouse1F_Arc1SetAtBlackOut:
     SetVar VAR_0x8006, 3
     Return
 
+// The shout prints at once so the shake lands with it: both Message and ShakeCamera wait,
+// so in either order they would play one after the other instead of together.
+// The shout itself carries no \r prompt, so WaitABPress is what advances past it.
+TwinleafTownPlayerHouse1F_Arc1MomPortalShock:
+    MessageInstant TwinleafTownPlayerHouse1F_Text_Arc1MomYouWentIntoIt
+    ShakeCamera 8, 2
+    WaitABPress
+    Return
+
 TwinleafTownPlayerHouse1F_Arc1MomLinesAfterBlackOut:
     Message TwinleafTownPlayerHouse1F_Text_Arc1MomYouWentIntoItAfterBlackOut
+    Call TwinleafTownPlayerHouse1F_Arc1MomPortalShock
     Message TwinleafTownPlayerHouse1F_Text_Arc1MomLetItRest
     WaitABPadPress
     CloseMessage
@@ -908,7 +918,7 @@ TwinleafTownPlayerHouse1F_Arc1MomWalkToStairs:
 
 TwinleafTownPlayerHouse1F_Arc1MomLines:
     Message TwinleafTownPlayerHouse1F_Text_Arc1MomThereYouAre
-    Message TwinleafTownPlayerHouse1F_Text_Arc1MomYouWentIntoIt
+    Call TwinleafTownPlayerHouse1F_Arc1MomPortalShock
     Message TwinleafTownPlayerHouse1F_Text_Arc1MomLetItRest
     WaitABPadPress
     CloseMessage
