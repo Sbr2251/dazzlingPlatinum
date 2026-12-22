@@ -143,6 +143,10 @@ void SaveInfoWindow_Draw(SaveInfoWindow *saveInfoWin)
 {
     saveInfoWin->window = Heap_Alloc(saveInfoWin->heapID, sizeof(Window));
 
+    // Column 1 already puts the standard frame flush with the left edge,
+    // so this window needs no wide variant: inside the start menu's wide
+    // save the canvas origin is the real left edge, and outside it the
+    // compositor centres the classic field 2D as before.
     Window_Add(saveInfoWin->bgConfig, saveInfoWin->window, saveInfoWin->bgLayer, 1, 1, saveInfoWin->width, saveInfoWin->height, FIELD_MESSAGE_PALETTE_INDEX, SAVE_INFO_MESSAGE_BASE_TILE);
     LoadStandardWindowGraphics(saveInfoWin->bgConfig, saveInfoWin->bgLayer, SAVE_INFO_WINDOW_BASE_TILE, FIELD_WINDOW_PALETTE_INDEX, STANDARD_WINDOW_SYSTEM, saveInfoWin->heapID);
     Window_FillTilemap(saveInfoWin->window, Font_GetAttribute(FONT_SYSTEM, FONTATTR_BG_COLOR));

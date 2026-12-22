@@ -31,6 +31,9 @@ Checks:
   admin_win        the Application window's Win Current Battle stays a queued,
                    per-battle request the battle server takes at a safe boundary,
                    and the subscript registries agree (tools/battle/test_admin_win.py)
+  wide_save        the start menu's save windows keep their classic distance
+                   from the screen edges in the wide layout, without widening
+                   ordinary field dialogue (tools/dazzling/test/test_wide_save.py)
   map_integrity    Matrix 0 checks: unassigned chunk headers (Mystery Zone),
                    walkable-seam altitude jumps, missing BMD0 material textures
                    in areaData's texture set, and unswimmable interior water
@@ -757,8 +760,19 @@ def check_admin_win(root):
     return [line for line in (r.stdout + r.stderr).splitlines() if line.strip()] if r.returncode else []
 
 
+def check_wide_save(root):
+    """tools/dazzling/test/test_wide_save.py owns the geometry and invariants."""
+    import subprocess
+    tool = os.path.join(root, "tools", "dazzling", "test", "test_wide_save.py")
+    if not os.path.exists(tool):
+        return []
+    r = subprocess.run([sys.executable, tool], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    return [line for line in (r.stdout + r.stderr).splitlines() if line.strip()] if r.returncode else []
+
+
 CHECKS = {
     "admin_win": check_admin_win,
+    "wide_save": check_wide_save,
     "gen5_move_cam": check_gen5_move_cam,
     "route_dex": check_route_dex,
     "script_targets": check_script_targets,
