@@ -9,6 +9,7 @@
 
 #include "communication_system.h"
 #include "heap.h"
+#include "port/sim_bgm_stream.h"
 #include "sound_playback.h"
 #include "sound_system.h"
 
@@ -89,6 +90,9 @@ void Sound_SetScene(u8 scene)
     if (scene < SOUND_SCENE_MAX) {
         *mainScene = scene;
         *subScene = SOUND_SCENE_NONE;
+        if (scene == SOUND_SCENE_NONE) {
+            SimBgmStream_Stop(0);
+        }
     } else {
         *subScene = scene;
     }
@@ -565,6 +569,9 @@ void Sound_SetBGMPlayerPaused(u8 playerID, BOOL paused)
     }
 
     NNS_SndPlayerPause(SoundSystem_GetSoundHandle(handleType), paused);
+    if (playerID == PLAYER_BGM && SimBgmStream_IsActive()) {
+        SimBgmStream_SetPaused(paused);
+    }
     *playerPaused = paused;
 }
 

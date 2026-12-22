@@ -23,6 +23,10 @@ fi
 cp_u "$BUILDDIR/../res/pc_port/header.bin" "$OUTPUTDIR/header.bin"
 cp_u "$BUILDDIR/../res/pc_port/dwc_nv.bin" "$OUTPUTDIR/firmware.bin"
 cp_u "$BUILDDIR/../language.csv" "$OUTPUTDIR/language.csv"
+if [ -d "$BUILDDIR/../res/sound/stream" ]; then
+  rm -rf "$OUTPUTDIR/bgm_stream"
+  cp -R "$BUILDDIR/../res/sound/stream" "$OUTPUTDIR/bgm_stream"
+fi
 
 # Optional Following Pokemon archive (built from user HGSS ROM + Gen 5 icons if ROM found)
 if [ -f "$BUILDDIR/../tools/follow_mon/build_follow_mon.py" ]; then
