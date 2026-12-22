@@ -11,9 +11,10 @@ Features:
   - Multi-species Iridium Tree Canopy: pink cherry-blossom trees (r202_blossom) and
     sunlit golden-green trees (r202_suntree) in NW Blossom Grove, Brook Banks, and
     Jubilife North Approach, keeping southern border (lz=28..31) lush green.
-  - Cobblestone Pilgrim Road (r202_cobble) from Sandgem south exit through the Wayside
-    Rest Alcove (3D wooden rest bench, wildflower/petal accents, 2 wayside lanterns)
-    across the Footbridge to Jubilife's North Gate.
+  - One winding dirt trail (tools/route_202/r202_trail.py) from the Sandgem entrance
+    through the catching lesson grass, around the left side past Tristan and the
+    Wayside Rest Bench, across the Footbridge and out to Jubilife. Cobble appears
+    only as short thresholds at the two bridge mouths.
   - Preserves 100% of North/South seams, all events, trainer sightlines, and 4 wildlife tiles.
 
 Usage:
@@ -33,10 +34,18 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/lake_verity"))
 sys.path.insert(0, str(ROOT / "tools/canalave"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import mapdata  # noqa: E402
 import nsbmd  # noqa: E402
 from build_canalave import MeshBuilder, flat_plate, sloped_z_plate, merge_non_overlapping_bdhc  # noqa: E402
+from r202_trail import (  # noqa: E402,F401
+    add_route_trail,
+    build_cobble_approach_tiles,
+    build_dirt_tiles,
+    build_trail_tiles,
+    strip_stock_trail_meshes,
+)
 
 BASE_REV = "51dd1fdb2b"
 CHUNK_ID = "014"
@@ -435,45 +444,6 @@ def add_footbridge(mb: MeshBuilder) -> None:
             add_lantern_post(mb, lx, lz, y_base=0.0)
 
 
-def build_cobble_road_tiles() -> set[tuple[int, int]]:
-    """Curved cobblestone pilgrim road from Sandgem south exit to Jubilife north gate."""
-    tiles: set[tuple[int, int]] = set()
-    # South exit (lx=21..24, lz=29..31)
-    for lz in range(29, 32):
-        for lx in range(21, 25):
-            tiles.add((lx, lz))
-    # Past Ruth's clearing & Catching Tutorial (lx=20..24, lz=25..28)
-    for lz in range(25, 29):
-        for lx in range(20, 25):
-            tiles.add((lx, lz))
-    # Curve NW (lx=17..21, lz=21..24)
-    for lz in range(21, 25):
-        for lx in range(17, 22):
-            tiles.add((lx, lz))
-    # Approach Wayside Rest Alcove (lx=13..17, lz=17..20)
-    for lz in range(17, 21):
-        for lx in range(13, 18):
-            tiles.add((lx, lz))
-    # Wayside Rest Alcove plaza (lx=11..16, lz=14..17)
-    for lz in range(14, 18):
-        for lx in range(11, 17):
-            tiles.add((lx, lz))
-    # Bridge approach south (lx=13..16, lz=13)
-    for lx in range(13, 17):
-        tiles.add((lx, 13))
-    # North of bridge (lx=13..16, lz=6..9)
-    for lz in range(6, 10):
-        for lx in range(13, 17):
-            tiles.add((lx, lz))
-    # North approach to Jubilife Gate (lx=12..15, lz=3..5; lx=11..16, lz=0..2)
-    for lz in range(3, 6):
-        for lx in range(12, 16):
-            tiles.add((lx, lz))
-    for lz in range(0, 3):
-        for lx in range(11, 17):
-            tiles.add((lx, lz))
-    return tiles
-
 
 # ---------------------------------------------------------------------------
 # Build, Pack & Verification
@@ -518,18 +488,21 @@ def build_route_202() -> tuple[bytes, list[list[int]], list[list[int]], dict]:
     bmd = nsbmd.parse_bmd(u["model"])
     stock_mesh = nsbmd.model_to_mesh(bmd["models"][0], list(ORIGIN))
     filtered_stock, swapped_trees = filter_stock_mesh_014(stock_mesh)
+    # Every stock dirt path goes, dead ends included, so the new trail is the
+    # only path on the route; the tiles they vacate get turf again below.
+    trail_tiles = build_trail_tiles(perms)
+    filtered_stock, trail_repair_tiles = strip_stock_trail_meshes(
+        filtered_stock, trail_tiles, (OX, OZ)
+    )
 
     # 3. Populate Route 202 3D geometry
     mb = MeshBuilder()
     add_sunken_brook(mb)
     add_footbridge(mb)
 
-    # Cobblestone Pilgrim Road (only on walkable tiles, excluding bridge)
-    cobble_tiles = {
-        (lx, lz) for (lx, lz) in build_cobble_road_tiles()
-        if (perms[lz][lx] & 0x8000) == 0 and (lx, lz) not in UNDER_BRIDGE_TILES
-    }
-    add_ground_runs(mb, "r202_cobble", cobble_tiles, 0.02, uv_scale=0.5)
+    # Dirt trail over the returfed stock paths. Cobble here means the two
+    # short bridge thresholds and nothing else; the grey slabs are gone.
+    add_route_trail(mb, perms, (OX, OZ), trail_repair_tiles)
 
     # Wayside Rest Bench & 2 Wayside Lanterns
     add_wooden_bench(mb, float(OX + 11), float(OZ + 15))
