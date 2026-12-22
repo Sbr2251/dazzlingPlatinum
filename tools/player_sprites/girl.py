@@ -512,7 +512,10 @@ def dress(frame, facing, nod=0, lean=0, dy=0, dx=0, rows=13, arms=(), look=False
         draw(girl, 11 + dx, 17 + dy, 'sgGGggggs')
     if look:
         end = boy.HEAD_END * boy.TILE
-        base[:end] = mirror(pose(boy.LEFT))[:end]
+        # The boy looks over his right shoulder with his RIGHT head; match
+        # that base so his hair does not leak through the girl's.
+        base[:end] = [0] * end
+        draw(base, 5, boy.HEAD_Y, boy.RIGHT)
         head = [0] * 1024
         draw(head, 5, boy.HEAD_Y, LEFT)
         girl[:end] = mirror(head)[:end]
