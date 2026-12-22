@@ -246,11 +246,13 @@ def page_dots(img, active):
 
 
 def portrait_sprite(cls):
-    # The boy gets the larger bust portrait from the Mega Evolution
-    # animation sprite; it fills the card panel with his face readable,
+    # Both trainers get larger bust portraits from the Mega Evolution
+    # animation sprites; they fill the card panel with the face readable,
     # where the full-body battle sprite would shrink to a muddy thumbnail.
-    if cls == "player_male":
-        return Image.open(os.path.join(HERE, "assets", "boy_continue_portrait.png")).convert("RGBA")
+    portrait = {"player_male": "boy_continue_portrait.png",
+                "player_female": "girl_continue_portrait.png"}.get(cls)
+    if portrait:
+        return Image.open(os.path.join(HERE, "assets", portrait)).convert("RGBA")
     spr = Image.open(os.path.join(REPO, "res", "trainers", "classes", cls, "front.png"))
     rgba = spr.convert("RGBA")
     px, idx = rgba.load(), spr.load()
