@@ -45,6 +45,47 @@ KjjbbaK
     return [pose(DOWN), duck]
 
 
+def summon(frame, overhead):
+    # Keep the free fist close to the coat and tuck the elbow under the
+    # ball. The hand travels one pixel inward and five up beside the head.
+    draw(frame, 6 if overhead else 7, 19 if overhead else 20, """
+...KKKK
+.KbjtjK
+KnaKjJK
+KnbKJK
+.KKKK
+""")
+    if overhead:
+        draw(frame, 18, 14, """
+...KnaK
+...KbbK
+..KjtjK
+..KjGJK
+.KjtjJK
+KjtjJK
+KjjJK
+KJJK
+.KK
+""")
+    else:
+        draw(frame, 19, 19, """
+..KjnaK
+KjtjbbK
+KjtGjK
+KjjJK
+.KKK
+""")
+    draw(frame, 20 if overhead else 21, 7 if overhead else 12, """
+..KKK
+.KsssK
+KswsssK
+KKKwKKK
+KwwpwwK
+.KwwwK
+..KKK
+""")
+
+
 def raised_item(ball, pose=pose):
     # Wind up, raise at shoulder height, then extend above the ear.
     wind = pose(DOWN, lean=-1, nod=2, arms=(6, 20))
@@ -76,6 +117,11 @@ KjjjtjjK..KabbjjK
 ..KKK......KwwwK
 ............KKK
 """)
+        if ball:
+            summon(frame, overhead=stage == 1)
+            frames.append(frame)
+            continue
+
         draw(frame, 3, 18 if stage else 19, """
 ..KKKKKKK
 .KbbjjttjK
@@ -99,18 +145,7 @@ KJJJJJK
 .KKKKK
 """)
         y = 10 if stage else 12
-        if ball:
-            draw(frame, 24, y, """
-..KKK
-.KsssK
-KswsssK
-KKKwKKK
-KwwpwwK
-.KwwwK
-..KKK
-""")
-        else:
-            screen = """
+        screen = """
 ..KKK
 .KwwwK
 KwtjtwK
@@ -119,9 +154,9 @@ KwtbtwK
 .KwpwK
 ..KpK
 """
-            if stage and stage % 2 == 0:
-                screen = screen.replace('j', 'w').replace('b', 'w').replace('t', 'w')
-            draw(frame, 24, y, screen)
+        if stage and stage % 2 == 0:
+            screen = screen.replace('j', 'w').replace('b', 'w').replace('t', 'w')
+        draw(frame, 24, y, screen)
         frames.append(frame)
     return frames
 

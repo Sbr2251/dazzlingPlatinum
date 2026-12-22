@@ -555,6 +555,10 @@ def actions():
             elif name in ('holding_pokeball', 'vs_seeker'):
                 f = dress(f, down, lean=(-1, 1)[i] if i < 2 else -2,
                           nod=2 if i < 2 else int(i == 2), rows=13 if i < 2 else 7, arms=both)
+                if name == 'holding_pokeball' and i >= 2:
+                    # Reapply the foreground where the ball overlaps the bob.
+                    # A shared outline color can otherwise expose hair through it.
+                    boy_actions.summon(f, overhead=i == 3)
             elif name == 'pokecenter_heal':
                 look = i in (0, 1, 9, 10)
                 f = dress(f, up, look=look, nod=-int(i in (3, 7)),

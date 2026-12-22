@@ -258,7 +258,7 @@ static void CutIn_InitSpriteResources(HMCutIn *cutIn);
 static void CutIn_LoadSpriteResources(HMCutIn *cutIn, NARC *narc);
 static void CutIn_BuildPokemonSpriteTemplate(HMCutIn *cutIn, PokemonSpriteTemplate *spriteTemplate);
 static SpriteResource *CutIn_GetParticleCharResource(HMCutIn *cutIn, NARC *narc);
-static SpriteResource *CutIn_GetPlayerMalePlttResource(HMCutIn *cutIn, NARC *narc);
+static SpriteResource *CutIn_GetPokemonPlttResource(HMCutIn *cutIn, NARC *narc);
 static void *CutIn_GetPokemonSpriteSource(Pokemon *mon, PokemonSpriteTemplate *spriteTemplate, enum HeapID heapID);
 static void *CutIn_GetPokemonPaletteSource(PokemonSpriteTemplate *spriteTemplate, enum HeapID heapID);
 static Sprite *CutIn_InitPlayerSprite(HMCutIn *cutIn, const VecFx32 *position);
@@ -595,17 +595,17 @@ static Sprite *FlyLanding_InitBirdSprite(FlyResources *param0)
     return sprite;
 }
 
-static Sprite *FlyLanding_InitPlayerSprite(FlyResources *flyResources, int playerGender)
+// Palette 0 belongs to the bird and wind. Both protagonists now have a
+// separate palette in slot 1, including Darren (field_cutin member 19).
+static int CutIn_PlayerPaletteMember(int playerGender)
+{
+    return playerGender == 0 ? 19 : 4;
+}
+
+static Sprite *FlyLanding_InitPlayerSprite(FlyResources *flyResources)
 {
     VecFx32 initPosition = { 0, 0, 0 };
-    Sprite *playerSprite;
-    u32 paletteResourceId = 0;
-
-    if (playerGender == 1) {
-        paletteResourceId = 1;
-    }
-
-    playerSprite = FlyLanding_CreateSprite(flyResources, &initPosition, 2, paletteResourceId, 2, 1, 0, 131);
+    Sprite *playerSprite = FlyLanding_CreateSprite(flyResources, &initPosition, 2, 1, 2, 1, 0, 131);
 
     Sprite_SetDrawFlag(playerSprite, FALSE);
     Sprite_SetAnim(playerSprite, 6);
@@ -1770,15 +1770,10 @@ static void CutIn_LoadSpriteResources(HMCutIn *cutIn, NARC *narc)
         cutIn->paletteSource[i] = SpriteResourceCollection_AddPaletteFrom(cutIn->paletteLocation, narc, sCutInWindParticlePalette[i].memberIdx, FALSE, sCutInWindParticlePalette[i].resourceId, NNS_G2D_VRAM_TYPE_2DMAIN, 1, HEAP_ID_FIELD1);
     }
 
-    // Palette Index 1: Player Female
-    if (cutIn->playerGender == 0) {
-    } else {
-        cutIn->paletteSource[i] = SpriteResourceCollection_AddPaletteFrom(cutIn->paletteLocation, narc, 4, FALSE, 1, NNS_G2D_VRAM_TYPE_2DMAIN, 1, HEAP_ID_FIELD1);
-        i++;
-    }
-
-    // Palette Index 1 / 2: Player Male / Part of Clouds
-    cutIn->paletteSource[i] = CutIn_GetPlayerMalePlttResource(cutIn, narc);
+    // Player palette, followed by the slot overwritten with the Pokémon's palette.
+    cutIn->paletteSource[i] = SpriteResourceCollection_AddPaletteFrom(cutIn->paletteLocation, narc, CutIn_PlayerPaletteMember(cutIn->playerGender), FALSE, 1, NNS_G2D_VRAM_TYPE_2DMAIN, 1, HEAP_ID_FIELD1);
+    i++;
+    cutIn->paletteSource[i] = CutIn_GetPokemonPlttResource(cutIn, narc);
 
     // Cell Index 0: White Clouds
     for (i = 0; i < 1; i++) {
@@ -1920,14 +1915,7 @@ static Sprite *WindParticle_CreateSprite(HMCutIn *cutIn, const VecFx32 *position
 
 static Sprite *CutIn_InitPlayerSprite(HMCutIn *cutIn, const VecFx32 *position)
 {
-    Sprite *playerSprite;
-    u32 plttResourceID = 0;
-
-    if (cutIn->playerGender == 1) {
-        plttResourceID = 1;
-    }
-
-    playerSprite = CreateSprite(cutIn, position, 2, plttResourceID, 2, 1, 0, 131);
+    Sprite *playerSprite = CreateSprite(cutIn, position, 2, 1, 2, 1, 0, 131);
 
     Sprite_SetDrawFlag(playerSprite, FALSE);
     Sprite_SetAnim(playerSprite, 6); // Pull ball out of pocket animation
@@ -2137,7 +2125,7 @@ static void CutIn_LoadPokemonChar(HMCutIn *cutIn, void *pokemonSpriteSource)
     GX_LoadOBJ(pokemonSpriteSource, imageLocationInSource, (32 * 10) * 10);
 }
 
-static SpriteResource *CutIn_GetPlayerMalePlttResource(HMCutIn *cutIn, NARC *narc)
+static SpriteResource *CutIn_GetPokemonPlttResource(HMCutIn *cutIn, NARC *narc)
 {
     SpriteResource *spriteResource = SpriteResourceCollection_AddPaletteFrom(cutIn->paletteLocation, narc, 3, FALSE, 2, NNS_G2D_VRAM_TYPE_2DMAIN, 1, HEAP_ID_FIELD1);
     return spriteResource;
@@ -2974,24 +2962,16 @@ static BOOL FlyLanding_LoadResources(FlyLandingEnv *taskEnv)
         FlyLanding_ReleaseCharResources(&taskEnv->unk_18, 0);
         FlyLanding_ReleasePaletteResources(&taskEnv->unk_18, 0);
 
-        if (taskEnv->playerGender == 0) {
-            FlyLanding_LoadCharResources(&taskEnv->unk_18, narc, 13, 2);
-            FlyLanding_LoadCellResources(&taskEnv->unk_18, narc, 14, 2);
-            FlyLanding_LoadAnimResources(&taskEnv->unk_18, narc, 15, 1);
+        int playerTiles = taskEnv->playerGender == 0 ? 13 : 16;
+        FlyLanding_LoadCharResources(&taskEnv->unk_18, narc, playerTiles, 2);
+        FlyLanding_LoadPaletteResources(&taskEnv->unk_18, narc, CutIn_PlayerPaletteMember(taskEnv->playerGender), 1);
+        FlyLanding_LoadCellResources(&taskEnv->unk_18, narc, playerTiles + 1, 2);
+        FlyLanding_LoadAnimResources(&taskEnv->unk_18, narc, playerTiles + 2, 1);
 
-            FlyLanding_RequestCharResources(&taskEnv->unk_18, 2);
-            FlyLanding_ReleaseCharResources(&taskEnv->unk_18, 2);
-        } else {
-            FlyLanding_LoadCharResources(&taskEnv->unk_18, narc, 16, 2);
-            FlyLanding_LoadPaletteResources(&taskEnv->unk_18, narc, 4, 1);
-            FlyLanding_LoadCellResources(&taskEnv->unk_18, narc, 17, 2);
-            FlyLanding_LoadAnimResources(&taskEnv->unk_18, narc, 18, 1);
-
-            FlyLanding_RequestCharResources(&taskEnv->unk_18, 2);
-            FlyLanding_FreeSpaceForPaletteResources(&taskEnv->unk_18, 1);
-            FlyLanding_ReleaseCharResources(&taskEnv->unk_18, 2);
-            FlyLanding_ReleasePaletteResources(&taskEnv->unk_18, 1);
-        }
+        FlyLanding_RequestCharResources(&taskEnv->unk_18, 2);
+        FlyLanding_FreeSpaceForPaletteResources(&taskEnv->unk_18, 1);
+        FlyLanding_ReleaseCharResources(&taskEnv->unk_18, 2);
+        FlyLanding_ReleasePaletteResources(&taskEnv->unk_18, 1);
 
         NARC_dtor(narc);
     }
@@ -3002,7 +2982,7 @@ static BOOL FlyLanding_LoadResources(FlyLandingEnv *taskEnv)
 
 static BOOL FlyLanding_InitAnimTasks(FlyLandingEnv *env)
 {
-    env->playerSprite = FlyLanding_InitPlayerSprite(&env->unk_18, env->playerGender);
+    env->playerSprite = FlyLanding_InitPlayerSprite(&env->unk_18);
     Sprite_SetDrawFlag(env->playerSprite, TRUE);
 
     env->unk_1D8 = CreateFlyLandingAnimTasks(env->fieldSystem, env->unk_1D4, &env->unk_18, env->playerSprite);
