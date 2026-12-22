@@ -328,7 +328,11 @@ struct BattleContext {
     // Totem battle tracking
     u8 totemSummonsUsed;
     u8 totemSummonAttempted;
-    u8 totemPadding[2];
+    // Admin "Win Current Battle" (battle_admin_win.h). It lives here, on the
+    // context BattleContext_New clears and the battle teardown frees, so a
+    // request can never linger into the next battle.
+    u8 adminWinRequested;
+    u8 totemPadding[1];
 };
 
 #endif // POKEPLATINUM_BATTLE_BATTLE_CONTEXT_H

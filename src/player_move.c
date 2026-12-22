@@ -50,6 +50,12 @@ typedef struct {
 } DistortionWorldStepDirection;
 
 static BOOL PlayerAvatar_CheckStartMoveInternal(PlayerAvatar *playerAvatar, int dir);
+// TRUE only while a tile behavior is choosing the player's step for them
+// (ice, a slope, a ramp, Cycling Road). PlayerAvatar_SetMovement reads it
+// so the follower can tell a forced step from one the player chose; the
+// avatar's own AVATAR_MOVE_FORCED flag is set after the movement in half
+// of those functions, so it cannot answer the question in time.
+static BOOL sSettingTileForcedMovement;
 static void PlayerAvatar_StartMoveInit(PlayerAvatar *playerAvatar, int dir, u16 keyPad, u16 keyPress);
 static void PlayerAvatar_EnableTileBehaviorCheck(PlayerAvatar *playerAvatar);
 static void PlayerAvatar_PlayWalkSE(PlayerAvatar *playerAvatar);
@@ -168,7 +174,10 @@ void PlayerAvatar_MoveMain(PlayerAvatar *playerAvatar, const LandDataManager *la
     PlayerAvatar_StartMoveInit(playerAvatar, dir, keyPad, keyPress);
     PlayerAvatar_RequestChangeState(playerAvatar);
 
-    if (PlayerAvatar_TryMoveFromCurTileBehavior(playerAvatar, dir) == TRUE) {
+    sSettingTileForcedMovement = TRUE;
+    BOOL tileForcedMove = PlayerAvatar_TryMoveFromCurTileBehavior(playerAvatar, dir);
+    sSettingTileForcedMovement = FALSE;
+    if (tileForcedMove == TRUE) {
         ov5_021E0EEC(playerAvatar);
         return;
     }
@@ -1882,7 +1891,12 @@ static void PlayerAvatar_SetMovement(PlayerAvatar *playerAvatar, MapObject *mapO
             }
             int newX = oldX + MapObject_GetDxFromDir(moveDir) * stepTiles;
             int newZ = oldZ + MapObject_GetDzFromDir(moveDir) * stepTiles;
-            FollowMon_OnPlayerStep(MapObject_FieldSystem(mapObj), oldX, oldZ, newX, newZ, moveDir, speed, isJump);
+            // Reaching here means the player really is changing tiles:
+            // the speed and action checks above drop turns, facing and
+            // blocked walk-on-the-spot attempts. Scripted and forced
+            // arrival walks set an animation code directly and never
+            // arrive here at all.
+            FollowMon_OnPlayerStep(MapObject_FieldSystem(mapObj), oldX, oldZ, newX, newZ, moveDir, speed, isJump, !sSettingTileForcedMovement);
         }
     }
 }

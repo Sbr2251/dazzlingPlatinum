@@ -302,4 +302,5 @@ subscript_files = files(
     'subscript_totem_summon_ally.s',
     'subscript_totem_aura.s',
     'subscript_user_atk_and_spatk_up_1_stage.s',
+    'subscript_admin_win.s',
 )

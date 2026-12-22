@@ -1,6 +1,7 @@
 #include <nitro.h>
 
 #include "port/debug_field.h"
+#include "port/headless_game.h"
 
 #include "field/field_system.h"
 #include "field/field_system_sub2_t.h"
@@ -191,4 +192,12 @@ BOOL DEBUG_WarpToCoords(int mapHeaderID, int x, int z, int dir) {
     }
     FieldTask_StartMapChangeFly(fsys, (enum MapHeaderID)mapHeaderID, -1, x, z, dir);
     return TRUE;
+}
+
+enum BattleAdminWinStatus DEBUG_WinCurrentBattleStatus(void) {
+    return BattleAdminWin_GetStatus(Headless_GetBattleSystem());
+}
+
+enum BattleAdminWinStatus DEBUG_WinCurrentBattle(void) {
+    return BattleAdminWin_Request(Headless_GetBattleSystem());
 }

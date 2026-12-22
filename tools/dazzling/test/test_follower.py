@@ -10,7 +10,12 @@ Tests:
      facing the follower.
   5. Live party lead swap to a Gen 5 species (SPECIES_DEINO) and a large
      64x64 species (SPECIES_STEELIX), plus large-species indoor retraction.
-  6. Live FOLLOWER=OFF/ON toggle and clean boot with SIM_FX_FOLLOWER=0.
+  6. Ordinary transitions: a house stair and a building exit leave the
+     follower hidden on the player's tile after the forced arrival, a turn
+     doesn't reveal it, and the first voluntary step puts it plainly on
+     the vacated tile. An oversized follower put away indoors takes the
+     release path out of the same door instead.
+  7. Live FOLLOWER=OFF/ON toggle and clean boot with SIM_FX_FOLLOWER=0.
 
 Usage:
     python3 tools/dazzling/test/test_follower.py [--build build_macos_release] \
@@ -59,6 +64,87 @@ def walk_to_map(sess, direction, tiles, expected_map):
             f"expected map {expected_map} after walking {direction}, got {st.get('map')} at {st.get('player')}"
         )
     return st
+
+
+KEY_FOR_DIR = {"DIR_NORTH": "UP", "DIR_SOUTH": "DOWN", "DIR_WEST": "LEFT", "DIR_EAST": "RIGHT"}
+PERPENDICULAR_KEY = {"UP": "LEFT", "DOWN": "LEFT", "LEFT": "UP", "RIGHT": "UP"}
+
+
+def drive_transition(sess, key, from_map, to_map, label):
+    """Hold `key` in short presses until the transition changes the map.
+
+    Stopping as soon as the map changes matters: a key still held when the
+    transition task finishes would start a voluntary step, which is
+    exactly what these checks need to observe separately. The frames after
+    it carry no input, so the forced arrival walk runs on its own.
+    """
+    for _ in range(60):
+        sess.press([key], frames=8)
+        if sess.state().get("map") != from_map:
+            break
+    else:
+        raise AssertionError(f"{label}: holding {key} never left {from_map}: {sess.state()}")
+    sess.step(420)
+    st = sess.settle(frames=600)
+    assert st.get("map") == to_map, f"{label}: expected {to_map}, got {st.get('map')} at {st.get('player')}"
+    return st
+
+
+def assert_hidden_with_player(sess, label, release_effect):
+    st = sess.state()
+    fs = follower_state(sess)
+    p = st["player"]
+    assert fs["active"] and fs["hidden"], f"{label}: follower should be hidden after the forced arrival: {fs}"
+    assert fs["waiting_to_emerge"], f"{label}: follower isn't waiting for a voluntary step: {fs}"
+    assert fs["release_effect"] == release_effect, (
+        f"{label}: expected release_effect={release_effect}: {fs}"
+    )
+    assert (fs["x"], fs["z"]) == (p["x"], p["z"]), (
+        f"{label}: follower should wait on the player's tile, player={p} follower={fs}"
+    )
+    return st, fs
+
+
+def turn_then_step_behind(sess, label, release_effect):
+    """A turn must not reveal the follower; the first real step must.
+
+    The step goes in the direction the arrival left the player facing,
+    which is into the room or away from the door by construction, and it
+    stops pressing the moment the follower appears so the step can't chain
+    into a second one. The follower has to land on the tile the player
+    vacated: in front, beside or still co-located all fail here.
+    """
+    st, _ = assert_hidden_with_player(sess, label, release_effect)
+    arrival = (st["player"]["x"], st["player"]["z"])
+    key = KEY_FOR_DIR[st["player"]["dir"]]
+
+    sess.press([PERPENDICULAR_KEY[key]], frames=3)
+    sess.step(16)
+    st_turn, _ = assert_hidden_with_player(sess, f"{label} after turn", release_effect)
+    assert (st_turn["player"]["x"], st_turn["player"]["z"]) == arrival, (
+        f"{label}: the turn moved the player, so it wasn't a turn: {st_turn['player']}"
+    )
+
+    # Face the way out again (still just a turn), then start one step.
+    sess.press([key], frames=3)
+    sess.step(16)
+    assert_hidden_with_player(sess, f"{label} after turning back", release_effect)
+    for _ in range(30):
+        sess.press([key], frames=2)
+        if not follower_state(sess)["hidden"]:
+            break
+    else:
+        raise AssertionError(f"{label}: a voluntary step {key} never revealed the follower: {sess.state()}")
+    sess.step(60)
+    st = sess.settle(frames=300)
+    fs = follower_state(sess)
+    p = st["player"]
+    assert (p["x"], p["z"]) != arrival, f"{label}: the player didn't actually step: player={p} arrival={arrival}"
+    assert not fs["hidden"] and not fs["waiting_to_emerge"], f"{label}: follower still waiting: {fs}"
+    assert (fs["x"], fs["z"]) == arrival, (
+        f"{label}: follower should be behind on the vacated tile {arrival}, player={p} follower={fs}"
+    )
+    return st, fs
 
 
 def run_enabled_suite(build_dir, save, out_dir, require_archive):
@@ -226,7 +312,67 @@ def run_enabled_suite(build_dir, save, out_dir, require_archive):
         assert_healthy(sess, "large_steelix_indoors")
         record("lead_swap_large_and_indoor_retract", True, f"outdoors=visible indoors_hidden={fs_indoor['hidden']}")
 
-        # 6. Live FOLLOWER=OFF / ON toggle
+        # 6. Ordinary transitions, both ways back. The stair underfoot and
+        #    the building exit used to leave the next map guessing a tile,
+        #    and facing south or east that guess reached the tile in front
+        #    of the player second.
+        r_small = sess.cmd({"cmd": "set_party", "slot": 0, "species": "SPECIES_DEINO", "level": 50})
+        assert r_small.get("ok"), f"set_party DEINO failed: {r_small}"
+        sess.warp("MAP_HEADER_SANDGEM_TOWN_COUNTERPART_HOUSE_1F", 8, 3, "DIR_EAST")
+        sess.step(12)
+        drive_transition(
+            sess,
+            "RIGHT",
+            "MAP_HEADER_SANDGEM_TOWN_COUNTERPART_HOUSE_1F",
+            "MAP_HEADER_SANDGEM_TOWN_COUNTERPART_HOUSE_2F",
+            "house stair",
+        )
+        st_stair, fs_stair = turn_then_step_behind(sess, "house stair", release_effect=False)
+        assert_healthy(sess, "house_stair_transition")
+        if out_dir:
+            sess.screenshot("04_house_stair")
+
+        sess.warp("MAP_HEADER_SOLACEON_TOWN_EAST_HOUSE", 4, 7, "DIR_SOUTH")
+        sess.step(12)
+        drive_transition(
+            sess, "DOWN", "MAP_HEADER_SOLACEON_TOWN_EAST_HOUSE", "MAP_HEADER_SOLACEON_TOWN", "building exit"
+        )
+        st_exit, fs_exit = turn_then_step_behind(sess, "building exit", release_effect=False)
+        assert_healthy(sess, "building_exit_transition")
+        record(
+            "ordinary_transitions_plain",
+            True,
+            f"stair player=({st_stair['player']['x']},{st_stair['player']['z']}) "
+            f"follower=({fs_stair['x']},{fs_stair['z']}); exit player=({st_exit['player']['x']},"
+            f"{st_exit['player']['z']}) follower=({fs_exit['x']},{fs_exit['z']})",
+        )
+
+        # An oversized follower is put away indoors, so the same door
+        # releases it instead of revealing it plainly.
+        r_big = sess.cmd({"cmd": "set_party", "slot": 0, "species": "SPECIES_STEELIX", "level": 50})
+        assert r_big.get("ok"), f"set_party STEELIX failed: {r_big}"
+        sess.warp("MAP_HEADER_SOLACEON_TOWN_EAST_HOUSE", 4, 7, "DIR_SOUTH")
+        sess.step(12)
+        assert_hidden_with_player(sess, "oversized indoors", release_effect=True)
+        drive_transition(
+            sess,
+            "DOWN",
+            "MAP_HEADER_SOLACEON_TOWN_EAST_HOUSE",
+            "MAP_HEADER_SOLACEON_TOWN",
+            "oversized building exit",
+        )
+        st_big, fs_big = turn_then_step_behind(sess, "oversized building exit", release_effect=True)
+        assert fs_big["large"], f"STEELIX should still be large: {fs_big}"
+        assert_healthy(sess, "oversized_exit_transition")
+        if out_dir:
+            sess.screenshot("05_oversized_exit")
+        record(
+            "suppressed_transition_release",
+            True,
+            f"player=({st_big['player']['x']},{st_big['player']['z']}) follower=({fs_big['x']},{fs_big['z']})",
+        )
+
+        # 7. Live FOLLOWER=OFF / ON toggle
         sess.warp("MAP_HEADER_SOLACEON_TOWN", 560, 648, "DIR_NORTH")
         sess.step(10)
         r_off = sess.cmd({"cmd": "set_follower", "enabled": False})

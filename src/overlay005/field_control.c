@@ -702,7 +702,10 @@ static BOOL Field_CheckMapTransition(FieldSystem *fieldSystem, const FieldInput 
         return FALSE;
     }
 
-    // these statements are unreachable, but required for matching
+    // Reached by a door or a stair underfoot. The follower hook has to run
+    // here too: leaving it out is what let the next map guess a tile for
+    // the follower, in front of the player as often as not.
+    FollowMon_OnPlayerWarp(fieldSystem);
     sub_02056BDC(fieldSystem, nextMap.mapHeaderID, nextMap.warpId, 0, 0, input->transitionDir, transitionType);
 
     return TRUE;
@@ -856,6 +859,7 @@ static BOOL Field_CheckTransition(FieldSystem *fieldSystem, const int playerX, c
             return FALSE;
         }
 
+        FollowMon_OnPlayerWarp(fieldSystem);
         sub_02056BDC(fieldSystem, nextMap.mapHeaderID, nextMap.warpId, 0, 0, playerDir, 2);
         return TRUE;
     } else if (TileBehavior_IsEscalator(curTileBehavior) == TRUE) {
@@ -866,11 +870,13 @@ static BOOL Field_CheckTransition(FieldSystem *fieldSystem, const int playerX, c
             return FALSE;
         }
 
+        FollowMon_OnPlayerWarp(fieldSystem);
         sub_02056BDC(fieldSystem, nextMap.mapHeaderID, nextMap.warpId, 0, 0, playerDir, 2);
         return TRUE;
     }
 
     if (TileBehavior_IsWarpEntranceNorth(curTileBehavior) || TileBehavior_IsWarpNorth(curTileBehavior)) {
+        FollowMon_OnPlayerWarp(fieldSystem);
         sub_02056C18(fieldSystem, nextMap.mapHeaderID, nextMap.warpId, 0, 0, 0);
         return TRUE;
     }

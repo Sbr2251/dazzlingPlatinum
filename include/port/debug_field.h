@@ -1,6 +1,7 @@
 #ifndef DEBUG_FIELD_H
 #define DEBUG_FIELD_H
 #include <nitro.h>
+#include "battle/battle_admin_win.h"
 #include "field/field_system_decl.h"
 
 #ifdef __cplusplus
@@ -32,6 +33,13 @@ BOOL DEBUG_StorySetState(int arc2Progress, int solaceonProgress, int gameComplet
 // Warp to a map header and tile coordinates while in the field. Returns FALSE
 // if not in the field or if a field task (script/transition) is already running.
 BOOL DEBUG_WarpToCoords(int mapHeaderID, int x, int z, int dir);
+
+// The live battle, if one is running, through the registry battle_main.c
+// maintains for the headless protocol. DEBUG_WinCurrentBattle queues the
+// win on that battle's context and returns the status after the attempt;
+// see battle_admin_win.h for when it lands and when it is refused.
+enum BattleAdminWinStatus DEBUG_WinCurrentBattleStatus(void);
+enum BattleAdminWinStatus DEBUG_WinCurrentBattle(void);
 
 #ifdef __cplusplus
 }

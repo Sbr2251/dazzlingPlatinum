@@ -161,6 +161,7 @@ def main(argv=None):
     ok = True
     if not args.skip_static:
         ok = run_step("static", [sys.executable, os.path.join(HERE, "static_checks.py")], results) and ok
+        ok = run_step("follower-transition", [sys.executable, os.path.join(HERE, "test_follow_mon_transition.py")], results) and ok
     if not args.skip_patches:
         ok = patch_integrity(changed, results) and ok
     if mapping["battle"] and not args.skip_battle:
