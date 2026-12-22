@@ -31,72 +31,72 @@ INDEX = {key: i for i, key in enumerate(COLORS)}
 
 # Head, shoulders and boots share a center line at x=15.
 FRONT = """
-...KKKK..KK
-....KxxKKHHhK
-.....KhxhKKxhKKK
-KKKKKKhhhhhHHhhxK
-.KhhhxxxhGGhhxxhhK
-..KKhhhGGwGGghhhhHK
-..KKhhGGggGgHHhhhHHK
-KKhhxggHgGGgHHHhHhhKK
-..KhhHHgGGgHHnnHHhhK
-...KsgGgHGgHnnanHsK
-..KhgHnnHgnnaHHnnHhK
-KshnHnwKnaaanKwnHnhsK
-.KHnHawKaaaaaKwaHnHK
-..KKHnaaaaaaaaanHKK
-....KHnaaaaaaanHK
-......KKnnannKK
+....KKKK
+.....KxxKKKKKK
+.....KhxxxxhhhKK
+KKKKKKhhhhxhhhhHK
+.KhhxxhhGGGGhhhhhK
+..KhhhGGGwGghhhxhHK
+...KhGGGgGgHHhhhhhK
+.KKhGGgHGgHHHHhhHHHK
+..KhGgHGGgHHnnHHHhK
+...KgHGgHHHnnnaHsK
+..KHHgnnnHnaannnHHK
+..KnHawKnaaanKwaHnK
+..KsnawKaaaaaKwansK
+...KHnaaaaaaaaaHhK
+.....KnaaaaaaanKK
+.......KKnnnnK
 """
 
 BACK = """
-..........KK..KKKK
-.......KKHKKKxxK
-.....KKhxhKKhhxK
-....KhhhHHhhhhhKKKKK
-...KhhxxxhhhhhxxhhK
-..KhhxxxhhhhxxhhK
-.KHhhxhhhHHhhhxhhK
-.KhhhhhHHhhhhhxxhhKK
-.KhhHhhhhhHhhhhhxhhhK
-.KHHHhhHHhhHhhhHHHK
-KHHhhhHhhhhhHHHhhhHK
-KHnHHHhhhhHHhhhHHHsHK
-.KnnHHHhhHHHhhHHHnHK
-..KssHHHhHHHhHHHssK
-....KKHHKHHHHKHHK
-......KKKKKKKKKK
+............KKKK
+.......KKKKKxxK
+.....KKhhxxxxhK
+....KHhhhhhhhhKKKKKK
+...KhhxxxxhhhhhxxhK
+..KhhxxxhhhhHHhhhK
+..KhhhhhhHHHHhhGGK
+.KHHhhhHHHhhhgGGgKK
+..KHHHHHhhhhhGGghhK
+..KHHHhhhhHHGghhHK
+.KnHHhhHHHHghHHHHnK
+.KsnHHHHhHHHHHHHnsK
+..KHhHHHhhHHHhHHHK
+....KHHHHHHHHHHK
+.....KKHHKKHHKK
+.......KKKKKK
 """
 
 LEFT = """
-...........KK..KKKK
-.........KhhKKKxhK
-......KKKhhhhhxhK
-....KKhhHHhhhhhKKKKK
-...KhhGGxxhhhhhxxhhK
-.KhhGGGGghHHhhhxhK
-.KhGGGGghhhhhhxxhhKK
-.KGGgHGgHhhHhhhhxhhhK
-KGgsHHgHHhhhhhHhhHHK
-KgHHnHHhhhhHhhHHHHK
-.KnnHHHHhHnnHHHhhhHK
-.KnaKwHHHnanHHHHHsHK
-..KaKwanHnanHHHHHHK
-..KnaaaaannHHHHssK
-...KnaaaaaHHKHHK
-.....KnnnKK..KK
+.............KKKK
+.........KKKKxxK
+......KKKhhhxxhK
+....KKhhhxxxxhhKKKKK
+...KhGGGhhhhhhhhhxK
+..KGGwGGghhhHHhhhK
+.KGGGGgHHhHHHhhxhKK
+.KGgHGgHHHHhhhhhhhK
+KGgHGgHHhhhhhGGhHK
+KgHggHHhhhHHGgHHHK
+.KnnnHHHnnngHHhhHHK
+.KaKwanHnanHHHHHHK
+.KnKwaaHnanHHHHKK
+..KaaaaaannHHHK
+...KnaaaaaHKKK
+.....KnnnK
 """
 
 # Y=18 is the collar, y=30 the sole. Keep the white shoulder strap
 # on the viewer's left even as the two arm poses trade places.
 FRONT_IDLE = """
 ...KttjJnnnJjttK
-...KttwwJKJjttjK
-..KGtJKpwwjJKjtGK
-.KbbjKJjjwwjJKjbbK
-KnanK.KtjjwwK.KnanK
-KHHbK.KjjjJpK.KbHHK
-.KKK.KHJjjjJHK.KKK
+...KjtwwJJJttjjK
+..KGtJKwwwjJJjtGK
+.KjjJKJjpwwjJKJjjK
+KnaHK.KtjJwwK.KHanK
+KbbHK.KjjtGpK.KHbbK
+.KKK.KJJjjjJJK.KKK
 .....KGbbHbbGK
 ....KbbHHHHHbbK
 ....KbhKK.KKhbK
@@ -107,13 +107,13 @@ KHHbK.KjjjJpK.KbHHK
 
 BACK_IDLE = """
 ....KjtttttttjK
-...KttJJJJJJJttK
-..KGtKpppppppKtGK
-.KbbjKGbbbbbGKjbbK
-KnanKKGGbbbGGKKnanK
-KHHbKKbGGbGGbKKbHHK
-.KKK.KbbGGGbbK.KKK
-.....KHbbgbbHK
+...KttpppppppttK
+..KGtKbbbbbbbKtGK
+.KjjJKGgbbbgGKJjjK
+KnaHKKGGwbgGGKKHanK
+KbbHKKbGGgGGbKKHbbK
+.KKK.KHbGGGbHK.KKK
+.....KJbbgbbJK
 ....KbHHHHHHHbK
 ....KbhKK.KKhbK
 ....KgGgK.KgGgK
@@ -123,12 +123,12 @@ KHHbKKbGGbGGbKKbHHK
 
 SIDE_IDLE = """
 .KJttjJjtjjK
-.KwwJjtJKpppK
+.KwwpjtJKpppK
 ..KpwjGjKGbbK
-..KjjJjjKgGbK
-..KtjKbbKbgJK
-..KjjKanaKbbK
-..KJJKHHKKbK
+..KjjjtjKgGbK
+..KtjJjjKbgGK
+..KjJKnaKbbHK
+..KJJKbbKKbK
 ...KGbbHHHK
 ...KbhhhbK
 ...KbHKKK
@@ -152,11 +152,11 @@ def draw(frame, x, y, grid):
 # A second front pose keeps the strap fixed under the opposite arm.
 FRONT_STEP = """
 ...KttjJnnnJjttK
-...KttwwJKJjttjK
-..KGtJKpwwjJKjtGK
-.KjtjKJjjwwjJKjbbK
-.KjbKKKtjjwwK.KnaK
-.KnaK.KjjjJpK.KbHK
+...KjtwwJJJttjjK
+..KGtJKwwwjJJjtGK
+.KjtjKJjpwwjJKJjjK
+.KjbKKKtjJwwK.KnaK
+.KnaK.KjjtGpK.KbHK
 .KbHK.KJjjjJK..KK
 ..KK.KGbbHbbGK
 .....KbhHHHbbK
@@ -169,11 +169,11 @@ FRONT_STEP = """
 
 FRONT_STEP_B = """
 ...KttjJnnnJjttK
-...KttwwJKJjttjK
-..KGtJKpwwjJKjtGK
-.KbbjKJjjwwjJKjtjK
-.KanK.KtjjwwKKKbjK
-.KHbK.KjjjJpK.KanK
+...KjtwwJJJttjjK
+..KGtJKwwwjJJjtGK
+.KjjJKJjpwwjJKjtjK
+.KanK.KtjJwwKKKbjK
+.KHbK.KjjtGpK.KanK
 ..KK..KJjjjJK.KHbK
 .....KGbbHbbGK.KK
 .....KbbHHHhbK
@@ -186,13 +186,13 @@ FRONT_STEP_B = """
 
 BACK_STEP = """
 ....KjtttttttjK
-...KttJJJJJJJttK
-..KGtKpppppppKtGK
-.KjbJKGbbbbbGKjtjK
-.KnaKKGGbbbGGKKbjK
-.KbHKKbGGbGGbKKanK
-..KK.KbbGGGbbKKHbK
-.....KHbbgbbHK.KK
+...KttpppppppttK
+..KGtKbbbbbbbKtGK
+.KjbJKGgbbbgGKjtjK
+.KnaKKGGwbgGGKKbjK
+.KbHKKbGGgGGbKKanK
+..KK.KHbGGGbHKKHbK
+.....KJbbgbbJK.KK
 .....KbbHHHhbK
 .....KbbHKKbgK
 .....KhbK.KgwK
@@ -202,30 +202,30 @@ BACK_STEP = """
 """
 
 SIDE_STEP_A = """
-.KJttjJjtjjK
-.KwwJjtJKpppK
-.KpjGttjKGbbK
-.KtjtjjJKgGbK
-KbbjjjJJKbgJK
-KnaKJjjJKbbK
-KHbKKJJJHHK
-.KKKGHbbbhK
-...KHHHhbbK
-.KgKHHKKhbbK
-.KggHK..KHbGK
-.KppK....KGGK
-..KK.....KwwK
-..........KK
+..KJttjJjtjjK
+..KwwpjtJKpppK
+..KpjtGtJKGbbK
+KjtjjjtjJKgGbK
+KbbKKtjjJKbgGK
+KnaKKKjjJKbbHK
+KbbKKKJJJHHK
+..KKKGHbbbhK
+....KHHHhbbK
+..KgKHHKKhbbK
+..KggHK..KHbGK
+..KppK....KGGK
+...KK.....KwwK
+...........KK
 """
 
 SIDE_STEP_B = """
 .KJttjJjtjjK
-.KwwJjtJKpppK
+.KwwpjtJKpppK
 .KpwjGtjKGbbK
-KJJjjJtttjgGK
-KbJjjJjttjjJK
-KnnKjjJJbbbjK
-KHHKKJJJKanK
+KJJjjJtttKgGK
+KbJjjJjttjKbGK
+KnnKjjJJbbKbbK
+KHHKKJJJKanKK
 .KK.KGbbKHbK
 ...KhbbHKKK
 .KgKbbhKHHK
@@ -238,38 +238,37 @@ KwwwGK...KggK
 # The crown and the tips trail the shoulder rotation. The brow and face
 # stay fixed on the base head, which also serves as the passing pose.
 FRONT_SWING = """
-..KKKK...KK
-...KxxKKKHHhK
-....KhhxhKKxhKKK
-.KKKKKhhhhhHHhhxK
-..KhhxxxhGGhhxxhhK
-..KKhhhGGwGGghhhhHK
-..KKhhGGggGgHHhhhHHK
-.KhhxggHgGGgHHHhHhhKK
+...KKKK
+....KxxxKKKKKK
+.....KhxxxxhhhKK
+.KKKKKhhhhxhhhhHK
+..KhxxhhGGGGhhhhhK
+..KhhhGGGwGghhhxhHK
+..KhhGGGgGgHHhhhhhK
+KKhGGggHGgHHHHhhHHHK
 """
 BACK_SWING = """
-..........KK...KKKK
-........KhKKKKxxhK
-.....KKhxhKKhhhxK
-....KhhhHHhhhhhKKKK
-...KhhhxxhhhhxxhhK
-..KhhhxxhhhhxxhhK
-.KHhhxhhhHHhhhxhhK
-.KhhhhhHHhhhhhxxhhK
-.KhhHhhhhhHhhhhhxhhKK
+.............KKKK
+.......KKKKKxxxK
+.....KKhhxxxxhK
+....KHhhhhhhhhKKKKK
+...KhhxxxxhhhhhxxK
+..KhhxxxhhhhHHhhhK
+..KhhhhhhHHHHhhGGK
+.KHHhhhHHHhhhgGGgKK
+..KHHHHHhhhhhGGghhhK
 """
 SIDE_SWING = """
-...........KK...KKKK
-.........KhhKKKKxhK
-......KKKhhhhhxxhK
-....KKhhHHhhhhhKKKK
-...KhhGGxxhhhhhxxhK
-.KhhGGGGghHHhhhxhK
-.KhGGGGghhhhhhxxhhKK
-.KGGgHGgHhhHhhhhxhhK
-KGgsHHgHHhhhhhHhhHHKK
-KgHHnHHhhhhHhhHHHHhK
-.KnnHHHHhHnnHHHhhhHHK
+..............KKKK
+.........KKKKxxxK
+......KKKhhhxxxhK
+....KKhhhxxxxhhKKKKKK
+...KhGGGhhhhhhhhhhhK
+..KGGwGGghhhHHhhhhK
+.KGGGGgHHhHHHhhxhK
+.KGgHGgHHHHhhhhhhhKK
+KGgHGgHHhhhhhGGHHhK
+KgHggHHhhhHHGgHHHK
 """
 
 
@@ -277,25 +276,26 @@ KgHHnHHhhhhHhhHHHHhK
 # overlaps the shoulders. From behind the pack rides high between the arms.
 FRONT_RUN = """
 ....KttjnnnjttK
-...KttwwJKJjttjK
-..KtjJKpwwjJKjtjK
-.KjjbKJjjwwjJKbjjK
-KanbKKKtjjwwKKKbnaK
-KHHK.KJjjjJpK..KHHK
-.KK..KHbbHbbHK..KK
+...KjtwwJJJttjjK
+..KtjJKwwwjJJjtjK
+.KjjtKJjpwwjKKbbK
+.KbbKKKtjJwwKKnaK
+.KnaKKKjjtGpK.KK
+..KK.KHbbHbbHK
 .....KbbHKHbbK
-.....KGgK.KgGK
-.....KwwK.KwwK
-......KK...KK
+......KbbKKggK
+......KGGKKppK
+......KwwK.KK
+.......KK
 """
 
 FRONT_STRIDE = """
 ...KtjJnnnJjttjK
-..KtjwwJKJjtKKKK
-.KtjJKpwwjJKKaanK
-.KjjKJjjwwjKtbbHK
-.KbbKKtjjwwKjjjK
-.KnaKKjjjJpJKKK
+..KtjwwJJJjtKKKK
+.KtjJKwwwjJKKaanK
+.KjjKJjpwwjKtbbHK
+.KbbKKtjJwwKjjjK
+.KnaKKjjtGpJKKK
 ..KK.KbbHHHbK
 .....KggKKbbK
 .....KppKKbbK
@@ -306,11 +306,11 @@ FRONT_STRIDE = """
 
 FRONT_STRIDE_B = """
 ...KttjJnnnJjtjK
-...KKKKwwJKJjtjK
-..KnaaKKpwwjJKjtjK
-..KHbbtKjjwwjJKjjK
-...KjjjKtjjwwKKbbK
-....KKKJjjjjJKKanK
+...KKKKwwJJttjjK
+..KnaaKKwwwJJjtjK
+..KHbbtKjpwwjJKjjK
+...KjjjKtjJwwKKbbK
+....KKKJjjtGpKKanK
 ......KbbHHHbK.KK
 ......KbbKKggK
 ......KbbKKppK
@@ -319,83 +319,112 @@ FRONT_STRIDE_B = """
 .......KK
 """
 
+FRONT_RUN_B = """
+....KttjnnnjttK
+...KjtwwJJJttjjK
+..KtjJKwwwjJJjtjK
+..KbbKJjpwwjKJtjjK
+..KanKKtjJwwKKKbbK
+...KK.KjjtGpKKKanK
+.....KHbbHbbHK.KK
+.....KbbHKHbbK
+.....KggKKbbK
+.....KppKKGGK
+......KK.KwwK
+..........KK
+"""
+
 BACK_RUN = """
 ....KjtttttttjK
-...KttJJJJJJJttK
-..KtjKpppppppKjtK
-.KjjbKGbbbbbGKbjjtK
-KnbbK.KGGbGGK.KbbnK
-KHHK..KbGGGbK..KHHK
-.KK...KbbgbbK...KK
-......KbHHHbK
-.....KggKKKggK
-.....KppK.KppK
-......KK...KK
+...KttpppppppttK
+..KtjKbbbbbbbKjtK
+..KjjKGgbbbgGKjjjK
+..KbbKGGwbgGGKKbbK
+..KanKbGGgGGbKKanK
+...KKKHbGGGbHKKKK
+.....KbbHKHbbK
+.....KggKKbbK
+.....KppKKGGK
+......KK.KwwK
+..........KK
 """
 
 BACK_STRIDE = """
-.....KttttttjtK
-....KttJJJJJtjtKK
-...KjtKpppppppKnaK
-...KjjKGbbbbbGKbbK
-..KjjjKGGbbbGGKjK
-.KjbKKKbGGbGGKKK
-KbbK..KbbGGGbK
-KanK..KbbbgbbK
-.KK...KHHHHHKK
-......KbbKggK
-......KbbKppK
-.....KgggKKK
-.....KpppK
-......KKK
+....KjtttttttjK
+...KjtppppppptjKK
+...KjKbbbbbbbKjnaK
+...KjKGgbbbgGKjbbK
+..KjjKGGwbgGGKjjK
+.KjbKKbGGgGGbKKK
+KbbK.KHbGGGbHK
+KanK.KJbbgbbJK
+.KK..KHHHHHHK
+.....KbbbKggK
+.....KbbKKppK
+....KgggKKKK
+....KpppK
+.....KKK
 """
 
 # Profile. The lifted heel stays visible behind the planted foot. Keep
 # the forearm bent and the fist above the knee as the arm comes through.
 SIDE_RUN = """
 .....KJttjJK
-....KjjwwtjJKK
-....KjpwJjtJppK
-.....KjjKjtjKGK
-......KjKjtjKbK
-.......KanbbJKK
-.......KnaHHHK.KK
-........KKKHbbKgpK
-.........KbGK.KppK
-.........KwwK
-..........KK
+....KjwwwtjJKK
+....KjtJpjjKppK
+.....KjtKtjKGbK
+.....KnabjjKgGK
+......KHbKjKbbK
+.......KbbHHKK.KK
+.......KHHKbbbKgGK
+.......KggKKKKGwwK
+.......KppK...KKK
+........KK
 """
 
 SIDE_STRIDE_A = """
 .....KttttjjK
 ....KjwwtttjjKK
-....KbbpJjtjtjKKK
-....KanKjjJJtjjjbbK
-.....KnKjjjJKGKKnaK
-......KKKjtjJbK.KK
-........KGbbHbK
-.......KKKhhbbK..KK
-......KbhhhKKbbKKgpK
-......KbbKK.KbbbggpK
-.....KGGK...KKKKppK
-....KwwgK.......KK
-.....KKK
+..KKKjpJJjtjpKKKK
+.KnnnKjjjJJtjjjbbK
+.KHbbKjjtjjJKGKanK
+..KKjjKKKjtjJbKKK
+....KKKKKGbbHbK
+......KbbbhhbbK..KK
+.....KbbHHKKHbbKKgpK
+....KGgbKK..KHbbggpK
+...KwwGGK....KKKppK
+....KKKK........KK
 """
 
 SIDE_STRIDE_B = """
 .....KttttjjKK
-....KjwwtttjjjKKK
-.KKKKjppjjjpKJbbK
+....KjwwtttjjjKK
+.KKKKjppjjjpKpbbK
 KaanKKjttttjJKnnK
-KHbbjjjttjjJgbKK
+KHbbjjjttjjJgGKK
 .KKjjjtJKjjJbbK
-...KKKKKKKGbbbK
-........KbhhhhbK
-....KKKKbbKKKhhK
-...KgggbKK..KbbGK
-...KwwgK.....KgwwK
-....KKK.......KwpK
-...............KK
+...KKKKKKGbHbbK
+......KHHHbbbbK..KK
+.....KHHHKKKbbbKKgK
+....KggHK...KbbbGGK
+...KppggK....KKKwwK
+....KKKK........KK
+"""
+
+
+SIDE_RUN_B = """
+.....KJttjJK
+....KjwwwtjJKK
+....KjjJpttKppK
+.....KjtKttKGbK
+.....KjtKjbKggK
+......KjKanKbbK
+.......KbHHKKK.KK
+.......KbbKHHHKgpK
+.......KGgKKKKgppK
+.......KwwK...KKK
+........KK
 """
 
 
@@ -403,12 +432,25 @@ def mirror(frame):
     return [value for i in range(0, len(frame), TILE) for value in frame[i:i + TILE][::-1]]
 
 
+def mirror_torso(frame, head, dy):
+    # The body turns around x=15. Keep the pack's glint on its left.
+    result = mirror(frame)[1:] + [0]
+    if head == BACK:
+        draw(result, 12, COLLAR_Y + dy + 4, 'GGwbgGG')
+    return result
+
+
+def profile_x(body):
+    # Let the leading glove extend one pixel beyond the idle profile.
+    return 8 if body == SIDE_STEP_A else 9
+
+
 def pose(head, body, dy, reverse=False):
     frame = [0] * (TILE * TILE)
-    draw(frame, 9 if head == LEFT else 6, COLLAR_Y + dy, body)
+    x = profile_x(body) if head == LEFT else 6
+    draw(frame, x, COLLAR_Y + dy, body)
     if reverse:
-        # The torso is centered at x=15, one half pixel left of tile center.
-        frame = mirror(frame)[1:] + [0]
+        frame = mirror_torso(frame, head, dy)
     draw(frame, 5, HEAD_Y + dy, head)
     return frame
 
@@ -420,21 +462,22 @@ def cycle(head, idle, step, other_step=None):
     return [contact, first, contact, last]
 
 
-def run_cycle(head, passing, stride, other_stride=None, *, side=False, front=False, accessory=None, swing=None, x=6):
+def run_cycle(head, passing, stride, other_stride=None, *, other_pass=None,
+              side=False, front=False, accessory=None, swing=None, x=6):
     """Four equal beats per direction, starting on the first extended leg."""
     # Front: rise off the ground when the feet pass. Back: the head dips
     # forward on push-off. Profile: move the head two pixels ahead of the hips.
     rise, land = (-1, 1) if front else (2, 0) if side else (1, -1)
     frames = []
-    for i, body in enumerate((stride, passing, other_stride or stride, passing)):
+    for i, body in enumerate((stride, passing, other_stride or stride, other_pass or passing)):
         dy = rise if i % 2 else land
         frame = [0] * (TILE * TILE)
         if accessory:
             accessory(frame, head, dy, i)
         body_layer = [0] * (TILE * TILE)
         draw(body_layer, x, COLLAR_Y + dy, body)
-        if i == 2 and other_stride is None:
-            body_layer = mirror(body_layer)[1:] + [0]
+        if (i == 2 and other_stride is None) or (i == 3 and head == BACK):
+            body_layer = mirror_torso(body_layer, head, dy)
         frame = [c or behind for c, behind in zip(body_layer, frame)]
         pose_head = head
         if swing and i == 2:
@@ -447,13 +490,15 @@ def run_cycle(head, passing, stride, other_stride=None, *, side=False, front=Fal
 
 def sheet():
     left = cycle(LEFT, SIDE_IDLE, SIDE_STEP_A, SIDE_STEP_B)
-    run_left = run_cycle(LEFT, SIDE_RUN, SIDE_STRIDE_A, SIDE_STRIDE_B, side=True, swing=SIDE_SWING, x=5)
+    run_left = run_cycle(LEFT, SIDE_RUN, SIDE_STRIDE_A, SIDE_STRIDE_B,
+                         other_pass=SIDE_RUN_B, side=True, swing=SIDE_SWING, x=5)
     cycles = [
         cycle(BACK, BACK_IDLE, BACK_STEP),
         cycle(FRONT, FRONT_IDLE, FRONT_STEP, FRONT_STEP_B),
         left, map(mirror, left),
         run_cycle(BACK, BACK_RUN, BACK_STRIDE, swing=BACK_SWING),
-        run_cycle(FRONT, FRONT_RUN, FRONT_STRIDE, FRONT_STRIDE_B, front=True, swing=FRONT_SWING),
+        run_cycle(FRONT, FRONT_RUN, FRONT_STRIDE, FRONT_STRIDE_B,
+                  other_pass=FRONT_RUN_B, front=True, swing=FRONT_SWING),
         run_left, map(mirror, run_left),
     ]
     pixels = [c for frames in cycles for frame in frames for c in frame]

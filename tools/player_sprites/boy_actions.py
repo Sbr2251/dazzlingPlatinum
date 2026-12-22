@@ -15,10 +15,12 @@ BODIES = {UP: (6, boy.BACK_IDLE), DOWN: (6, boy.FRONT_IDLE), SIDE: (9, boy.SIDE_
 DRAW = boy.INDEX
 
 
-def pose(head, *, dx=0, dy=0, lean=0, nod=0, rows=13, arms=()):
+def pose(head, *, dx=0, dy=0, lean=0, nod=0, rows=13, arms=(), reference=None):
     """Keep the head and jacket aligned while leaning, ducking or extending an arm."""
     frame = [0] * 1024
     x, body = BODIES[head]
+    if reference is not None:
+        head, body = reference[head]
     draw(frame, x + dx, boy.COLLAR_Y + dy, '\n'.join(body.strip().splitlines()[:rows]))
     for arm in arms:
         for y in range(20, 25):
@@ -30,7 +32,7 @@ def pose(head, *, dx=0, dy=0, lean=0, nod=0, rows=13, arms=()):
     return frame
 
 
-def save():
+def save(pose=pose):
     duck = pose(DOWN, nod=2, arms=(6,))
     draw(duck, 7, 19, """
 ..Kjtj
@@ -43,7 +45,7 @@ KjjbbaK
     return [pose(DOWN), duck]
 
 
-def raised_item(ball):
+def raised_item(ball, pose=pose):
     # Wind up, raise at shoulder height, then extend above the ear.
     wind = pose(DOWN, lean=-1, nod=2, arms=(6, 20))
     draw(wind, 6, 19, """
@@ -124,7 +126,7 @@ KwtbtwK
     return frames
 
 
-def heal():
+def heal(pose=pose):
     # Look over the right shoulder, offer the balls, wait, then put them away.
     over = pose(UP, arms=(20,))
     end = boy.HEAD_END * boy.TILE
@@ -178,7 +180,7 @@ KnbbK
             offer(2), offer(1), reach, over, pose(UP)]
 
 
-def spray():
+def spray(pose=pose):
     frames = []
     for height in [0, 1, 0, 1, 0, 2, 3]:
         frame = pose(UP, nod=-(height % 2), arms=(6,))
@@ -200,7 +202,7 @@ KwttKanbjj
     return frames
 
 
-def poketch():
+def poketch(pose=pose):
     frames = []
     for head in (UP, DOWN, SIDE):
         for step in range(3):
@@ -260,7 +262,7 @@ KbhhhK
     return frames + [mirror(f) for f in frames[6:]]
 
 
-def surf():
+def surf(pose=pose):
     frames = []
     for head in (UP, DOWN, SIDE):
         frame = pose(head, dy=2, lean=-1 if head == SIDE else 0, rows=7)
@@ -344,7 +346,7 @@ def rod_behind(frame, y, x):
             frame[idx] = DRAW[color]
 
 
-def fishing():
+def fishing(pose=pose):
     frames = []
     for head in (UP, DOWN, SIDE):
         for step in range(4):
@@ -452,7 +454,7 @@ Kxp..pxK
 """
 
 
-def bike_side(step):
+def bike_side(step, pose=pose):
     raised = step == 5
     frame = pose(SIDE, lean=-2 if step < 4 else 0, nod=-1 if raised else 0, rows=6)
     wheel = WHEEL if step % 2 == 0 else WHEEL.replace('p', '.')
@@ -511,7 +513,7 @@ KbbbhK
     return frame
 
 
-def bike():
+def bike(pose=pose):
     frames = []
     for head in (UP, DOWN):
         for i in range(4):
@@ -549,7 +551,7 @@ KbbK.GGbbbGG.KbbK
 ....KHbbgbbHK
 """)
             frames.append(frame)
-    side = [bike_side(i) for i in range(7)]
+    side = [bike_side(i, pose) for i in range(7)]
     frames.extend(side[:4] + [mirror(f) for f in side[:4]])
     frames.extend(side[4:6] + [mirror(f) for f in side[4:6]])
     for f in [0, 4]:
@@ -575,12 +577,12 @@ def underground():
     return width, width * len(order), frames, colors
 
 
-def sheets():
+def sheets(draw_pose=pose):
     for action, frames in [
-        ('bike', bike()), ('contest', contest()), ('fishing', fishing()),
-        ('holding_pokeball', raised_item(True)), ('pokecenter_heal', heal()),
-        ('poketch', poketch()), ('save', save()), ('sprayduck', spray()),
-        ('surf', surf()), ('vs_seeker', raised_item(False))
+        ('bike', bike(draw_pose)), ('contest', contest()), ('fishing', fishing(draw_pose)),
+        ('holding_pokeball', raised_item(True, draw_pose)), ('pokecenter_heal', heal(draw_pose)),
+        ('poketch', poketch(draw_pose)), ('save', save(draw_pose)), ('sprayduck', spray(draw_pose)),
+        ('surf', surf(draw_pose)), ('vs_seeker', raised_item(False, draw_pose))
     ]:
         yield action, (32, 32 * len(frames), [c for frame in frames for c in frame], boy.PALETTE)
 

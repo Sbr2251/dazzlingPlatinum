@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build Design B's field sprites from 32 px layers in the game's frame order."""
 import argparse
+from functools import cache, partial
 from pathlib import Path
 import struct
 import zlib
@@ -394,7 +395,7 @@ def walk(facing, step, contest=False):
         if step:
             pose = (boy.SIDE_IDLE, boy.SIDE_STEP_A, boy.SIDE_STEP_B)
             legs = pose[step].strip().splitlines()[7:]
-            draw(frame, 9, y + 7, '\n'.join(legs).replace('h', 'b').replace('p', 'w'))
+            draw(frame, boy.profile_x(pose[step]), y + 7, '\n'.join(legs).replace('h', 'b').replace('p', 'w'))
         else:
             draw(frame, 9, y + 8, SIDE_FEET)
     else:
@@ -438,9 +439,29 @@ def sheet(contest=False):
     return 32, len(pixels) // 32, pixels, PALETTE
 
 
+@cache
+def action_pose():
+    """Keep the prop masks independent of changes to the male character.
+
+    The shared actions paint hands and tools over a base pose. The comparison
+    in dress() needs the original unpainted layers, including the hidden collar.
+    Each 32px cell stores head above body, in back/front/profile order.
+    """
+    path = Path(__file__).with_name('action_reference.png')
+    width, height, pixels, _ = read_indexed_png(path)
+    assert (width, height) == (32, 96)
+    keys = list(boy.INDEX)
+    rows = [''.join(keys[p] for p in pixels[i:i + width]).rstrip('.') for i in range(0, len(pixels), width)]
+    reference = {}
+    for facing, y in zip((boy.BACK, boy.FRONT, boy.LEFT), (0, 32, 64)):
+        reference[facing] = ('\n'.join(rows[y:y + 16]), '\n'.join(rows[y + 16:y + 32]))
+    return partial(boy_actions.pose, reference=reference)
+
+
 def dress(frame, facing, nod=0, lean=0, dy=0, dx=0, rows=13, arms=(), look=False, wave=0):
     """Retain the shared action's hand and prop layers over the new coat and hair."""
-    base = boy_actions.pose(facing, nod=nod, lean=lean, dy=dy, dx=dx, rows=rows, arms=arms)
+    pose = action_pose()
+    base = pose(facing, nod=nod, lean=lean, dy=dy, dx=dx, rows=rows, arms=arms)
     face = {boy.FRONT: FRONT, boy.BACK: BACK, boy.LEFT: LEFT}[facing]
     girl = [0] * 1024
     y = boy.COLLAR_Y + dy
@@ -459,7 +480,7 @@ def dress(frame, facing, nod=0, lean=0, dy=0, dx=0, rows=13, arms=(), look=False
         draw(girl, 11 + dx, 17 + dy, 'sgGGggggs')
     if look:
         end = boy.HEAD_END * boy.TILE
-        base[:end] = mirror(boy_actions.pose(boy.LEFT))[:end]
+        base[:end] = mirror(pose(boy.LEFT))[:end]
         head = [0] * 1024
         draw(head, 5, boy.HEAD_Y, LEFT)
         girl[:end] = mirror(head)[:end]
@@ -473,7 +494,7 @@ def dress(frame, facing, nod=0, lean=0, dy=0, dx=0, rows=13, arms=(), look=False
 def actions():
     up, down, side = boy.BACK, boy.FRONT, boy.LEFT
     both = (6, 20)
-    for name, (_, height, px, _) in boy_actions.sheets():
+    for name, (_, height, px, _) in boy_actions.sheets(action_pose()):
         if name == 'contest':
             yield name, sheet(contest=True)
             continue
