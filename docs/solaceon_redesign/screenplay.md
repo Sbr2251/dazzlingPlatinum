@@ -15,7 +15,7 @@ Same rules as `docs/arc2/screenplay_v2.md`:
   every line here was measured with `res/fonts/font_message.json` widths). Consecutive lines are one box (at most 2
   lines). A line `--` is a box break inside the same message (`\r`). A blank line starts a new message (a new
   `res/text` entry).
-- Named characters start with `Name: ` (Looker, Cyrus, Ruth, Indra, Eclipse Grunt in cutscenes). Townspeople,
+- Named characters start with `Name: ` (Looker, Cyrus, Alice, Indra, Eclipse Grunt in cutscenes). Townspeople,
   believers and trainers' TRMSG lines have no speaker, as in stock Platinum. Messages with no speaker that read like
   description are signs or narration.
 - `{PLAYER}` is the player's name (`BufferPlayerName 0`, then `{STRVAR_1 3, 0, 0}`).
@@ -1752,7 +1752,7 @@ It's slower. It's better.
 
 New scene between 3.4 (Hearthome, the morning after) and 3.5 (Canalave). Owners: **town-scripts** (parts 1, 2, 7:
 `solaceon_town`, the Sanctuary interior), **raid-scripts** (parts 3-6: `solaceon_ruins_*`). Party: Looker leads;
-Cyrus goes with Darren; Ruth is on the Poketch (message boxes, no phone UI, as in 2.25). Garius is with Kahn, not
+Cyrus goes with Darren; Alice is on the Poketch (message boxes, no phone UI, as in 2.25). Garius is with Kahn, not
 here.
 
 **Story job.** Looker has traced the vein's shards (the Lost Tower, 2.25-2.26) up Route 209 to a vault under the
@@ -1770,7 +1770,7 @@ drops. Generators can be done in any order.
 | `VAR_SOLACEON_PROGRESS` 10 | end of 3.4 (future Arc 3 work; test saves set it) | Looker and Cyrus appear at the plaza |
 | 20 | Looker's briefing ends (part 1) | band R; the dig pair turn into trainers |
 | 30 | first entry into Ruins Room 1 at 20 (part 3) | Cyrus's Room 1 lines once |
-| 31, 32, 33 | each generator switched off (`AddVar` 1) | Ruth's count line; 33 drops the barrier |
+| 31, 32, 33 | each generator switched off (`AddVar` 1) | Alice's count line; 33 drops the barrier |
 | `FLAG_SOL_RAID_A`, `_B`, `_C` | generator A, B, C switched off | the generator's own state (off look, "already off" text) |
 | `FLAG_SOL_RAID_D` | at 33 | hides the barrier object(s) |
 | 40 | first step into the vault past the barrier (part 5) | Indra's scene |
@@ -1811,7 +1811,7 @@ I am in disguise. A pilgrim.
 
 Cyrus: He bought a hat.
 
-Looker: Ruth followed the readings
+Looker: Alice followed the readings
 for me. From the Lost Tower,
 --
 up Route 209, to here. Every night
@@ -1849,7 +1849,7 @@ at lunch. A long lunch.
 --
 I arranged it.
 
-Looker: Ruth will listen on the
+Looker: Alice will listen on the
 Poketch. If it goes badly, run.
 --
 It is a good plan. I made it this
@@ -1927,7 +1927,7 @@ and read it. You find the lines.
 ```text
 The Poketch buzzes.
 
-Ruth: Can you hear me? I've got the
+Alice: Can you hear me? I've got the
 shard readings up!
 --
 Three strong sources, deeper in.
@@ -1973,19 +1973,19 @@ The shards on the rack go dim.
 [31]
 The Poketch buzzes.
 
-Ruth: One of the sources just
+Alice: One of the sources just
 dropped! Two to go.
 
 [32]
 The Poketch buzzes.
 
-Ruth: That's two! The big one at the
+Alice: That's two! The big one at the
 bottom is flickering now.
 
 [33]
 The Poketch buzzes.
 
-Ruth: All three are down! The
+Alice: All three are down! The
 reading on the vault door
 --
 just went flat!
@@ -2194,7 +2194,7 @@ They're grey now. Just stones.
 
 The Poketch buzzes.
 
-Ruth: The big reading's gone!
+Alice: The big reading's gone!
 It's gone!
 --
 ...But Lake Verity hasn't changed.
@@ -2280,7 +2280,7 @@ I would have.
 
 The Poketch buzzes.
 
-Ruth: The Professor says come back.
+Alice: The Professor says come back.
 Canalave's next.
 --
 Byron will want to hear all this,
@@ -2492,7 +2492,7 @@ the leftovers.
 
 # Appendix B: decisions made writing this
 
-1. **The split.** Looker takes the Sanctuary office (the ledger); Darren and Cyrus take the Ruins; Ruth reads the
+1. **The split.** Looker takes the Sanctuary office (the ledger); Darren and Cyrus take the Ruins; Alice reads the
    shards on the Poketch. The player does all three generators. Cyrus reads the barrier and waits at it, so he
    guides (his job since Act 1) without needing a follower or a tag-battle partner (no free trainer slot for an
    Arc 3 Cyrus partner team).
@@ -2503,7 +2503,7 @@ the leftovers.
 4. **Losing to Indra** replays the vault scene from 40; losing to a grunt is a stock whiteout.
 5. **The raid's result is mixed on purpose.** The vault breaks, but Lake Verity keeps climbing (3.4's "We have time,
    but not much" holds, and 3.6 happens). Looker: "We bought a little. Not enough."
-6. **3.4's last lines change** (see `arc3_screenplay.md`): Rowan sends the player to Solaceon, and Ruth's Canalave
+6. **3.4's last lines change** (see `arc3_screenplay.md`): Rowan sends the player to Solaceon, and Alice's Canalave
    line moves to the end of 3.4a.
 7. **The Ruins before the raid.** The excavation sign in band A says visitors are welcome in the first room. Whether
    the deeper rooms are roped off before 20 is raid-maps' and raid-scripts' call; if they are, use this rope sign:

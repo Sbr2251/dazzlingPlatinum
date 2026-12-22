@@ -392,7 +392,7 @@ def generator(t, x, expect_progress, done_flags, answer_no_first=False):
     if answer_no_first:
         t.interact(answer="B")
         t.expect(room, progress=expect_progress - 1, present=GEN_OBJS(x), label=f"generator {x}: answered No, still on")
-    t.interact(shots={2: f"gen{x}_3_prompt", 3: f"gen{x}_4_switched_off", 5: f"gen{x}_5_poketch", 6: f"gen{x}_5_ruth"})
+    t.interact(shots={2: f"gen{x}_3_prompt", 3: f"gen{x}_4_switched_off", 5: f"gen{x}_5_poketch", 6: f"gen{x}_5_alice"})
     st = t.expect(room, progress=expect_progress, flags=done_flags, present=GEN_OFF(x), absent=GEN_OBJS(x),
                   label=f"generator {x} switched off")
     t.shoot(f"gen{x}_6_off")
@@ -423,7 +423,7 @@ def scenario_run_abc(t):
     t.set(progress=20, flags="")
     enter_from_town(t)
     # Room 1: the entry scene plays at once (init frame table)
-    t.drive(shots={1: "r1_1_cyrus_hum", 3: "r1_2_cyrus_three_lines", 7: "r1_3_poketch", 8: "r1_4_ruth"})
+    t.drive(shots={1: "r1_1_cyrus_hum", 3: "r1_2_cyrus_three_lines", 7: "r1_3_poketch", 8: "r1_4_alice"})
     t.expect(R1, (5, 7), progress=30, flags="", present=R1_CREW, absent=["LOCALID_R1_CYRUS", "LOCALID_R1_ROPE"],
              label="Room 1 scene done: 30, Cyrus gone ahead, crew on the stair")
     t.shoot("r1_5_after_scene")
@@ -507,7 +507,7 @@ def scenario_run_abc(t):
     t.expect(R7, (5, 10), progress=45, label="at the main rack's switch")
     t.interact(answer="B", shots={2: "r7_21_switch_prompt", 3: "r7_22_switch_no"})
     t.expect(R7, (5, 10), progress=45, flags="ABCDG", present=R7_LIT, label="switch: No, nothing changes")
-    t.interact(shots={3: "r7_23_drained", 4: "r7_23b_grey", 6: "r7_24_ruth_gone", 10: "r7_25_ledger_elias",
+    t.interact(shots={3: "r7_23_drained", 4: "r7_23b_grey", 6: "r7_24_alice_gone", 10: "r7_25_ledger_elias",
                       12: "r7_26_ledger_teo", 14: "r7_27_looker_police"})
     t.step(240)
     t.drive()

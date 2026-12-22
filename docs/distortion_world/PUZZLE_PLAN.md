@@ -51,7 +51,7 @@ gap). The story beats stay; which pad and in what order is the puzzle. Keep it r
 trap.
 
 Difficulty bar per rift: hit the step range above, and include at least one non-obvious move from rift 3 on (a
-wrong-looking step that is right). No dead ends without a visible reset. Cyrus (or Ruth's voice in the Resonator) gives
+wrong-looking step that is right). No dead ends without a visible reset. Cyrus (or Alice's voice in the Resonator) gives
 a hint after two falls. Lower rifts must stay easy: if the solver's optimal length or branching is above the row's
 range, simplify.
 

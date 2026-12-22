@@ -8,7 +8,7 @@ appends to these registries. If a workstream needs another entry, it asks the or
 | Name | Value | Use |
 |---|---|---|
 | `VAR_ARC2_PROGRESS` | 0x4070 | the Arc 2 ladder (PLAN.md section 3) |
-| `VAR_ARC2_SUSPECT` | 0x4073 | ledger picks: 2 bits per leak (L0 bits 0-1 ... L3 bits 6-7; 0 Cyrus, 1 Garius, 2 Ruth, 3 bad luck); "answered" bits 8-11 |
+| `VAR_ARC2_SUSPECT` | 0x4073 | ledger picks: 2 bits per leak (L0 bits 0-1 ... L3 bits 6-7; 0 Cyrus, 1 Garius, 2 Alice, 3 bad luck); "answered" bits 8-11 |
 | `VAR_ARC2_CHOICES` | 0x4090 | bit 0 Looker trust, bit 1 Basin answer (Yes), bit 2 Skarmory boost pulled, bit 3 Cyrus crate seen, bit 4 chose to battle Cyrus on the beach (polish-a) |
 
 Flags, named by owner. Workstreams can rename their own flags to meaningful names; the lead applies the rename
@@ -60,7 +60,7 @@ at merge.
 - `ITEM_RESONATOR` reuses the `ITEM_UNUSED_127` slot (key item, data row 0x1CC). Its 4 text files are written.
   It uses the Portal Reader icon (`src/item.c`; the resonator workstream owns that line until art lands).
 - `TEXT_BANK_ARC2_COMMON` (`res/text/arc2_common.json`): the ledger prompt and its four choices
-  (`Arc2Common_Text_LedgerWhoKnew`, `_LedgerCyrus`, `_LedgerGarius`, `_LedgerRuth`, `_LedgerBadLuck`), plus
+  (`Arc2Common_Text_LedgerWhoKnew`, `_LedgerCyrus`, `_LedgerGarius`, `_LedgerAlice`, `_LedgerBadLuck`), plus
   `Arc2Common_Text_ResonatorMissing` and `Arc2Common_Text_ResonatorSurge` ({STRVAR_1 1, 0, 0} = the totem
   species). The resonator workstream owns the Resonator lines; append new messages at the end.
 

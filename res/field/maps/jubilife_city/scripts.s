@@ -82,9 +82,6 @@ JubilifeCity_OnTransition:
     CallIfSet FLAG_RECEIVED_POKETCH, JubilifeCity_HidePoketchCampaignClowns
     CallIfEq VAR_JUBILIFE_CITY_STATE, 0, JubilifeCity_SetLookerPositionFirstArrival
     CallIfGe VAR_JUBILIFE_CITY_STATE, 3, JubilifeCity_SetCounterpartPositionTeamGalactic
-    GetPlayerGender VAR_MAP_LOCAL_0x00
-    GoToIfEq VAR_MAP_LOCAL_0x00, GENDER_MALE, JubilifeCity_SetCounterpartGraphicsDawn
-    GoToIfEq VAR_MAP_LOCAL_0x00, GENDER_FEMALE, JubilifeCity_SetCounterpartGraphicsLucas
     End
 
 JubilifeCity_SetLookerPositionFirstArrival:
@@ -98,14 +95,6 @@ JubilifeCity_SetCounterpartPositionTeamGalactic:
     SetObjectEventDir LOCALID_COUNTERPART, DIR_WEST
     SetObjectEventMovementType LOCALID_COUNTERPART, MOVEMENT_TYPE_LOOK_WEST
     Return
-
-JubilifeCity_SetCounterpartGraphicsDawn:
-    SetVar VAR_OBJ_GFX_ID_0, OBJ_EVENT_GFX_DP_PLAYER_F /* Ruth placeholder (D1) */
-    End
-
-JubilifeCity_SetCounterpartGraphicsLucas:
-    SetVar VAR_OBJ_GFX_ID_0, OBJ_EVENT_GFX_DP_PLAYER_F /* Ruth placeholder (D1) */
-    End
 
 JubilifeCity_CoordEvent_FirstArrival:
     LockAll
@@ -3309,7 +3298,7 @@ JubilifeCity_Arc2SetUpFindCyrus:
     SetVar VAR_MAP_LOCAL_0x02, 1
     Return
 
-// Cyrus waits by the school door with his new Poke Ball; Rowan and Ruth stand on either side
+// Cyrus waits by the school door with his new Poke Ball; Rowan and Alice stand on either side
 JubilifeCity_Arc2SetUpOutsideSchool:
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_20
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_21
@@ -3320,9 +3309,9 @@ JubilifeCity_Arc2SetUpOutsideSchool:
     SetObjectEventPos LOCALID_ARC2_ROWAN, 166, 778
     SetObjectEventDir LOCALID_ARC2_ROWAN, DIR_EAST
     SetObjectEventMovementType LOCALID_ARC2_ROWAN, MOVEMENT_TYPE_LOOK_EAST
-    SetObjectEventPos LOCALID_ARC2_RUTH, 170, 778
-    SetObjectEventDir LOCALID_ARC2_RUTH, DIR_WEST
-    SetObjectEventMovementType LOCALID_ARC2_RUTH, MOVEMENT_TYPE_LOOK_WEST
+    SetObjectEventPos LOCALID_ARC2_ALICE, 170, 778
+    SetObjectEventDir LOCALID_ARC2_ALICE, DIR_WEST
+    SetObjectEventMovementType LOCALID_ARC2_ALICE, MOVEMENT_TYPE_LOOK_WEST
     SetVar VAR_MAP_LOCAL_0x02, 3
     Return
 
@@ -3469,9 +3458,10 @@ JubilifeCity_Arc2CyrusBattleEnd:
     WaitMovement
     RemoveObject LOCALID_ARC2_CYRUS
     ApplyMovement LOCALID_PLAYER, JubilifeCity_Arc2Movement_TurnWest
-    ApplyMovement LOCALID_ARC2_RUTH, JubilifeCity_Arc2Movement_TurnWest
+    ApplyMovement LOCALID_ARC2_ALICE, JubilifeCity_Arc2Movement_TurnWest
     WaitMovement
-    Message JubilifeCity_Text_Arc2RowanRuthWillGo
+    BufferCounterpartName 7
+    Message JubilifeCity_Text_Arc2RowanAliceWillGo
     WaitButton
     CloseMessage
     GoTo JubilifeCity_Arc2GoToCutaway
@@ -3499,7 +3489,7 @@ JubilifeCity_Arc2GoToCutaway:
     End
 #else
     RemoveObject LOCALID_ARC2_ROWAN
-    RemoveObject LOCALID_ARC2_RUTH
+    RemoveObject LOCALID_ARC2_ALICE
     SetVar VAR_ARC2_PROGRESS, 9
     SetPosition LOCALID_PLAYER, 168, 0, 777, DIR_SOUTH
     WaitTime 30, VAR_RESULT
@@ -3597,7 +3587,7 @@ JubilifeCity_Arc2Movement_WatchGariusLeavePlaza:
     FaceEast
     EndMovement
 
-    // From (168,779): east along row 779 (south of Ruth at 170,778) to the avenue, then north up it toward Route 204.
+    // From (168,779): east along row 779 (south of Alice at 170,778) to the avenue, then north up it toward Route 204.
     // Column 172 is open street all the way up; the old path went up column 171 and through the street lamp at the
     // school's corner (171,775, a blocked tile).
     .balign 4, 0

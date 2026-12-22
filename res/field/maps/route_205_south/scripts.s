@@ -4,7 +4,7 @@
 
 // Arc 2 (s-floaroma): the stock Galactic bridge guards (locals 12, 13) and the twin asking for her papa
 // (local 18) are hidden for good (FLAG_MAP_LOCAL_0x3E, map-local temp, set every load); their coord events are gone.
-// While Ruth and Cyrus wait inside the Windworks (VAR_ARC2_PROGRESS 21), the bridge north (x216-218, z653)
+// While Alice and Cyrus wait inside the Windworks (VAR_ARC2_PROGRESS 21), the bridge north (x216-218, z653)
 // turns the player back. Before 19 both gates instead point back west to the summit of
 // Canalave's Spiral Tower, where the first Totem scene now plays out.
 // Arc 2 quests (R3, S11): the Plusle/Minun reunion. The Minun that fled the Windworks (FLAG_ARC2_FLOAROMA_A)
@@ -271,6 +271,7 @@ Route205South_TrainerTipsSignpost:
 Route205South_Arc2WindworksGate:
     LockAll
     GoToIfLt VAR_ARC2_PROGRESS, 19, Route205South_Arc2NeedSummitNorth
+    BufferCounterpartName 7
     Message Route205South_Text_Arc2WaitingAtWindworks
     WaitABPadPress
     CloseMessage
@@ -280,6 +281,7 @@ Route205South_Arc2WindworksGate:
     End
 
 Route205South_Arc2NeedSummitNorth:
+    BufferCounterpartName 7
     Message Route205South_Text_Arc2GoRavagedPathFirst
     WaitABPadPress
     CloseMessage
@@ -291,6 +293,7 @@ Route205South_Arc2NeedSummitNorth:
 Route205South_Arc2WindworksEastGate:
     LockAll
     GoToIfGe VAR_ARC2_PROGRESS, 19, Route205South_Arc2EastGateOpen
+    BufferCounterpartName 7
     Message Route205South_Text_Arc2GoRavagedPathFirst
     WaitABPadPress
     CloseMessage

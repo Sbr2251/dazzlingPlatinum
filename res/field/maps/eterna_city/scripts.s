@@ -32,7 +32,7 @@
     ScriptEntry EternaCity_CoordEvent_CynthiaTryGiveEgg
     ScriptEntry EternaCity_CoordEvent_CynthiaBlockBikeShop
     ScriptEntry EternaCity_Cynthia
-    ScriptEntry EternaCity_Arc2RuthTalk
+    ScriptEntry EternaCity_Arc2AliceTalk
     ScriptEntry EternaCity_Arc2CyrusTalk
     ScriptEntry EternaCity_Arc2GariusScene
     ScriptEntry EternaCity_Arc2HavenArrival
@@ -1308,7 +1308,6 @@ EternaCity_HavenSignPlain:
     End
 
 EternaCity_Arc2SetObjects:
-    SetVar VAR_OBJ_GFX_ID_0, OBJ_EVENT_GFX_DP_PLAYER_F /* Ruth placeholder (Arc 1 D1) */
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_17
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_18
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_19
@@ -1319,7 +1318,7 @@ EternaCity_Arc2SetObjects:
     CallIfGe VAR_ARC2_PROGRESS, 34, EternaCity_Arc2KeepHavenTreeCut
     GoToIfGe VAR_ARC2_PROGRESS, 34, EternaCity_Arc2SetObjectsHaven
     GoToIfEq VAR_ARC2_PROGRESS, 33, EternaCity_Arc2SetObjectsTrees
-    // 29-32: Ruth and Cyrus wait by the Gym; Garius is there at 31
+    // 29-32: Alice and Cyrus wait by the Gym; Garius is there at 31
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_17
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_19
     CallIfEq VAR_ARC2_PROGRESS, 31, EternaCity_Arc2ShowGarius
@@ -1333,21 +1332,21 @@ EternaCity_Arc2ShowGarius:
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_20
     Return
 
-// 33: Gardenia and Ruth by the Haven trees, Cyrus a little apart. The arrival line runs from the frame table.
+// 33: Gardenia and Alice by the Haven trees, Cyrus a little apart. The arrival line runs from the frame table.
 EternaCity_Arc2SetObjectsTrees:
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_17
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_19
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_21
-    SetObjectEventPos LOCALID_RUTH, 306, 523
-    SetObjectEventDir LOCALID_RUTH, DIR_NORTH
-    SetObjectEventMovementType LOCALID_RUTH, MOVEMENT_TYPE_LOOK_NORTH
+    SetObjectEventPos LOCALID_ALICE, 306, 523
+    SetObjectEventDir LOCALID_ALICE, DIR_NORTH
+    SetObjectEventMovementType LOCALID_ALICE, MOVEMENT_TYPE_LOOK_NORTH
     SetObjectEventPos LOCALID_CYRUS, 308, 522
     SetObjectEventDir LOCALID_CYRUS, DIR_WEST
     SetObjectEventMovementType LOCALID_CYRUS, MOVEMENT_TYPE_LOOK_WEST
     SetVar VAR_MAP_LOCAL_0x02, 1
     Return
 
-// 34: Gardenia and Ruth are inside; Cyrus waits outside by the trees. 35+: the party has moved on.
+// 34: Gardenia and Alice are inside; Cyrus waits outside by the trees. 35+: the party has moved on.
 EternaCity_Arc2SetObjectsHaven:
     GoToIfGe VAR_ARC2_PROGRESS, 35, EternaCity_Arc2Return
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_19
@@ -1357,19 +1356,21 @@ EternaCity_Arc2SetObjectsHaven:
 EternaCity_Arc2Return:
     Return
 
-EternaCity_Arc2RuthTalk:
+EternaCity_Arc2AliceTalk:
     PlaySE SE_CONFIRM_sseq_3
     LockAll
     FacePlayer
-    GoToIfGe VAR_ARC2_PROGRESS, 33, EternaCity_Arc2RuthTalkHaven
-    Message EternaCity_Text_Arc2RuthBeforeGym
+    GoToIfGe VAR_ARC2_PROGRESS, 33, EternaCity_Arc2AliceTalkHaven
+    BufferCounterpartName 7
+    Message EternaCity_Text_Arc2AliceBeforeGym
     WaitButton
     CloseMessage
     ReleaseAll
     End
 
-EternaCity_Arc2RuthTalkHaven:
-    Message EternaCity_Text_Arc2RuthAtHaven
+EternaCity_Arc2AliceTalkHaven:
+    BufferCounterpartName 7
+    Message EternaCity_Text_Arc2AliceAtHaven
     WaitButton
     CloseMessage
     ReleaseAll

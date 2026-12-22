@@ -21,7 +21,6 @@
 CanalaveLibrary3F_OnTransition:
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_16
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_17
-    SetVar VAR_OBJ_GFX_ID_0, OBJ_EVENT_GFX_DP_PLAYER_F /* Ruth placeholder */
     CallIfEq VAR_CANALAVE_LIBRARY_STATE, 1, CanalaveLibrary3F_SetUpCombinedScene
     GoToIfNe VAR_ARC1_PROGRESS, 15, CanalaveLibrary3F_OnTransitionDone
     GoToIfGe VAR_CANALAVE_LIBRARY_STATE, 2, CanalaveLibrary3F_OnTransitionDone
@@ -66,7 +65,8 @@ CanalaveLibrary3F_OnFrame_Explosion:
     CloseMessage
     ApplyMovement LOCALID_COUNTERPART, CanalaveLibrary3F_Movement_CounterpartWalkOnSpotNorth
     WaitMovement
-    Message CanalaveLibrary3F_Text_Arc2RuthNortheastSpikes
+    BufferCounterpartName 7
+    Message CanalaveLibrary3F_Text_Arc2AliceNortheastSpikes
     WaitButton
     CloseMessage
     ApplyMovement LOCALID_PROF_ROWAN, CanalaveLibrary3F_Movement_ProfRowanWalkOnSpotNorth
@@ -85,7 +85,8 @@ CanalaveLibrary3F_OnFrame_Explosion:
     CloseMessage
     ApplyMovement LOCALID_COUNTERPART, CanalaveLibrary3F_Movement_CounterpartWalkOnSpotEast
     WaitMovement
-    Message CanalaveLibrary3F_Text_Arc2RuthLakeGuardians
+    BufferCounterpartName 7
+    Message CanalaveLibrary3F_Text_Arc2AliceLakeGuardians
     WaitButton
     CloseMessage
     Message CanalaveLibrary3F_Text_Arc2CyrusABoy
@@ -106,7 +107,8 @@ CanalaveLibrary3F_OnFrame_Explosion:
     WaitMovement
     RemoveObject LOCALID_RIVAL
     BufferRivalName 0
-    Message CanalaveLibrary3F_Text_Arc2RuthWait
+    BufferCounterpartName 7
+    Message CanalaveLibrary3F_Text_Arc2AliceWait
     Message CanalaveLibrary3F_Text_Arc2RowanLetHimGo
     WaitButton
     CloseMessage

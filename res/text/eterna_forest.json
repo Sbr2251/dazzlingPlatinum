@@ -151,9 +151,9 @@
       ]
     },
     {
-      "id": "EternaForest_Text_Arc2RuthSameSignature",
+      "id": "EternaForest_Text_Arc2AliceSameSignature",
       "en_US": [
-        "Ruth: It's the same signature as\n",
+        "{STRVAR_1 3, 7, 0}: It's the same signature as\n",
         "Ravaged Path. Not one Combee hums.\r",
         "Be careful in there."
       ]
@@ -170,17 +170,17 @@
       "en_US": "Cyrus: ..."
     },
     {
-      "id": "EternaForest_Text_Arc2RuthWontAnswer",
+      "id": "EternaForest_Text_Arc2AliceWontAnswer",
       "en_US": [
-        "Ruth: It's holding the new shard.\n",
+        "{STRVAR_1 3, 7, 0}: It's holding the new shard.\n",
         "But it won't answer.\r",
         "Like it's waiting for something."
       ]
     },
     {
-      "id": "EternaForest_Text_Arc2RuthGardenia",
+      "id": "EternaForest_Text_Arc2AliceGardenia",
       "en_US": [
-        "Ruth: ...Oh! Gardenia's the Gym\n",
+        "{STRVAR_1 3, 7, 0}: ...Oh! Gardenia's the Gym\n",
         "Leader in Eterna.\r",
         "Maybe it's waiting for her to vouch\n",
         "for you."

@@ -1583,8 +1583,9 @@ CommonScript_DontUseAzureFlute:
 
 CommonScript_SetCounterpartBGM:
     StopMusic
-    // Dazzling Platinum: the counterpart is always Ruth, whose theme is The Girl.
-    SetBGM SEQ_THE_GIRL_sseq
+    GetPlayerGender VAR_RESULT
+    CallIfEq VAR_RESULT, GENDER_MALE, CommonScript_SetTheGirlBGM
+    CallIfEq VAR_RESULT, GENDER_FEMALE, CommonScript_SetTheBoyBGM
     ReturnCommonScript
     End
 

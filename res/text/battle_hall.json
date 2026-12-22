@@ -832,7 +832,7 @@
     {
       "id": "BattleHall_Text_Dawn",
       "en_US": [
-        "Dawn: Hi, {STRVAR_1 3, 0, 0}.\n",
+        "Alice: Hi, {STRVAR_1 3, 0, 0}.\n",
         "Do you know what I’ve been doing?\r",
         "I go looking for the Pokémon that take\n",
         "the stage with you.\r",
@@ -845,8 +845,8 @@
     {
       "id": "BattleHall_Text_Lucas",
       "en_US": [
-        "Lucas: These stage battles are lots\n",
-        "of fun just to watch!\r",
+        "Darren: These stage battles are\n",
+        "lots of fun just to watch!\r",
         "You get to see so many different kinds\n",
         "of Pokémon. It’s cool."
       ]

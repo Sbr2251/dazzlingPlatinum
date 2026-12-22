@@ -16,7 +16,7 @@
     ScriptEntry VerityBluffs_Buizel
     ScriptEntry VerityBluffs_Pachirisu
     ScriptEntry VerityBluffs_Combee
-    ScriptEntry VerityBluffs_Arc2Ruth
+    ScriptEntry VerityBluffs_Arc2Alice
     ScriptEntry VerityBluffs_Arc2Cyrus
     ScriptEntry VerityBluffs_Arc2Grunt
     ScriptEntry VerityBluffs_Arc2Rift
@@ -31,7 +31,6 @@
     ScriptEntryEnd
 
 VerityBluffs_OnTransition:
-    SetVar VAR_OBJ_GFX_ID_0, OBJ_EVENT_GFX_DP_PLAYER_F
     SetVar VAR_MAP_LOCAL_0x01, 0
     SetVar VAR_MAP_LOCAL_0x02, 0
     SetVar VAR_MAP_LOCAL_0x05, 0
@@ -61,9 +60,9 @@ VerityBluffs_OnTransition:
     GoToIfGe VAR_ARC2_PROGRESS, 11, VerityBluffs_OnTransitionRiftOpen
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_3
     SetVar VAR_MAP_LOCAL_0x01, 1
-    SetObjectEventPos LOCALID_ARC2_RUTH, 45, 659
-    SetObjectEventDir LOCALID_ARC2_RUTH, DIR_EAST
-    SetObjectEventMovementType LOCALID_ARC2_RUTH, MOVEMENT_TYPE_LOOK_EAST
+    SetObjectEventPos LOCALID_ARC2_ALICE, 45, 659
+    SetObjectEventDir LOCALID_ARC2_ALICE, DIR_EAST
+    SetObjectEventMovementType LOCALID_ARC2_ALICE, MOVEMENT_TYPE_LOOK_EAST
     SetObjectEventPos LOCALID_ARC2_CYRUS, 47, 659
     SetObjectEventDir LOCALID_ARC2_CYRUS, DIR_WEST
     SetObjectEventMovementType LOCALID_ARC2_CYRUS, MOVEMENT_TYPE_LOOK_WEST
@@ -75,9 +74,9 @@ VerityBluffs_OnTransitionRiftOpen:
     SetObjectEventPos LOCALID_ARC2_CYRUS, 47, 658
     SetObjectEventDir LOCALID_ARC2_CYRUS, DIR_NORTH
     SetObjectEventMovementType LOCALID_ARC2_CYRUS, MOVEMENT_TYPE_LOOK_NORTH
-    SetObjectEventPos LOCALID_ARC2_RUTH, 45, 659
-    SetObjectEventDir LOCALID_ARC2_RUTH, DIR_EAST
-    SetObjectEventMovementType LOCALID_ARC2_RUTH, MOVEMENT_TYPE_LOOK_EAST
+    SetObjectEventPos LOCALID_ARC2_ALICE, 45, 659
+    SetObjectEventDir LOCALID_ARC2_ALICE, DIR_EAST
+    SetObjectEventMovementType LOCALID_ARC2_ALICE, MOVEMENT_TYPE_LOOK_EAST
     End
 
 // 15: Hitmonlee calmed, so 0x3E stays set and the summit is clean again the moment the DW exit lands
@@ -87,18 +86,18 @@ VerityBluffs_OnTransitionBack:
     SetObjectEventPos LOCALID_ARC2_CYRUS, 45, 658
     SetObjectEventDir LOCALID_ARC2_CYRUS, DIR_EAST
     SetObjectEventMovementType LOCALID_ARC2_CYRUS, MOVEMENT_TYPE_LOOK_EAST
-    SetObjectEventPos LOCALID_ARC2_RUTH, 45, 660
-    SetObjectEventDir LOCALID_ARC2_RUTH, DIR_EAST
-    SetObjectEventMovementType LOCALID_ARC2_RUTH, MOVEMENT_TYPE_LOOK_EAST
+    SetObjectEventPos LOCALID_ARC2_ALICE, 45, 660
+    SetObjectEventDir LOCALID_ARC2_ALICE, DIR_EAST
+    SetObjectEventMovementType LOCALID_ARC2_ALICE, MOVEMENT_TYPE_LOOK_EAST
     End
 
-// 16..18: Ruth and Cyrus wait west of the rockslide; Garius is staged east of it, hidden until the demo lands
+// 16..18: Alice and Cyrus wait west of the rockslide; Garius is staged east of it, hidden until the demo lands
 VerityBluffs_OnTransitionBridge:
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_1
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_2
-    SetObjectEventPos LOCALID_ARC2_RUTH, 77, 656
-    SetObjectEventDir LOCALID_ARC2_RUTH, DIR_EAST
-    SetObjectEventMovementType LOCALID_ARC2_RUTH, MOVEMENT_TYPE_LOOK_EAST
+    SetObjectEventPos LOCALID_ARC2_ALICE, 77, 656
+    SetObjectEventDir LOCALID_ARC2_ALICE, DIR_EAST
+    SetObjectEventMovementType LOCALID_ARC2_ALICE, MOVEMENT_TYPE_LOOK_EAST
     SetObjectEventPos LOCALID_ARC2_CYRUS, 77, 658
     SetObjectEventDir LOCALID_ARC2_CYRUS, DIR_EAST
     SetObjectEventMovementType LOCALID_ARC2_CYRUS, MOVEMENT_TYPE_LOOK_EAST
@@ -212,7 +211,7 @@ VerityBluffs_Combee:
 // solid at x=73..86 except z=655..658, so a rockslide at x=80 across those four rows seals the route outright.
 //
 // Map-local temporaries, set on every load in VerityBluffs_OnTransition:
-//   FLAG_MAP_LOCAL_HIDE_OBSTACLE_1  Ruth          _2 Cyrus      _3 both Eclipse grunts   _4 Garius
+//   FLAG_MAP_LOCAL_HIDE_OBSTACLE_1  Alice          _2 Cyrus      _3 both Eclipse grunts   _4 Garius
 //   FLAG_MAP_LOCAL_HIDE_OBSTACLE_5  cracked rock  _6 boulders   _10 ambient summit/bridge NPCs, hidden 9..18
 //   FLAG_MAP_LOCAL_0x3E  the rift and both violet crystals (9..14 only, so 15 restores the clean summit)
 //   FLAG_MAP_LOCAL_0x3F  the shard frame (>= 9, it stays for the S8 echo)   FLAG_MAP_LOCAL_0x18  echo ghosts
@@ -221,25 +220,27 @@ VerityBluffs_Combee:
 //
 //   <9     stock bluffs.  9      Scene 2.5 on the summit terrace -> 13 (12 mid-scene, battle won).
 //   13-14  the rift takes you to DW_RAVAGED_PATH.  15  back here, 2.8a, one night passes -> 16 at the bridge.
-//   16     Ruth hands over the Resonator -> 17.  17  smash the cracked rock and step through -> 18 -> 19, east open.
+//   16     Alice hands over the Resonator -> 17.  17  smash the cracked rock and step through -> 18 -> 19, east open.
 //   19+    the boulders and the frame stay; the cracked rock doesn't come back.
 
 VerityBluffs_End:
     End
 
 // ------------------------------------------------------------------------------------------------ talk scripts
-VerityBluffs_Arc2Ruth:
+VerityBluffs_Arc2Alice:
     GoToIfLt VAR_ARC2_PROGRESS, 11, VerityBluffs_Arc2SceneL0
     PlaySE SE_CONFIRM_sseq_3
     LockAll
     FacePlayer
-    GoToIfGe VAR_ARC2_PROGRESS, 16, VerityBluffs_Arc2RuthBridge
-    Message VerityBluffs_Text_Arc2RuthWatch
+    GoToIfGe VAR_ARC2_PROGRESS, 16, VerityBluffs_Arc2AliceBridge
+    BufferCounterpartName 7
+    Message VerityBluffs_Text_Arc2AliceWatch
     GoTo VerityBluffs_Arc2TalkEnd
     End
 
-VerityBluffs_Arc2RuthBridge:
-    Message VerityBluffs_Text_Arc2RuthHoldsShard
+VerityBluffs_Arc2AliceBridge:
+    BufferCounterpartName 7
+    Message VerityBluffs_Text_Arc2AliceHoldsShard
 VerityBluffs_Arc2TalkEnd:
     WaitButton
     CloseMessage
@@ -252,6 +253,7 @@ VerityBluffs_Arc2Cyrus:
     LockAll
     FacePlayer
     GoToIfGe VAR_ARC2_PROGRESS, 16, VerityBluffs_Arc2CyrusBridge
+    BufferCounterpartName 7
     Message VerityBluffs_Text_Arc2CyrusGoThrough
     GoTo VerityBluffs_Arc2TalkEnd
     End
@@ -318,7 +320,7 @@ VerityBluffs_Arc2Rift:
 
 // ------------------------------------------------------------------------------------------------ 2.5
 // The coord event across (45..47,660) starts it, one step off the causeway; the player is first walked to
-// (46,659), between Ruth (45,659) and Cyrus (47,659), with the rift and frame two rows north.
+// (46,659), between Alice (45,659) and Cyrus (47,659), with the rift and frame two rows north.
 VerityBluffs_Arc2SceneL0:
     LockAll
     SetVar VAR_MAP_LOCAL_0x01, 0
@@ -333,7 +335,7 @@ VerityBluffs_Arc2SceneL0:
     GoTo VerityBluffs_Arc2SceneL0Placed
     End
 
-// Talking to Ruth, Cyrus or a grunt first can start it from anywhere, so fade the player into place.
+// Talking to Alice, Cyrus or a grunt first can start it from anywhere, so fade the player into place.
 VerityBluffs_Arc2SceneL0Elsewhere:
     FadeScreenOut
     WaitFadeScreen
@@ -354,9 +356,10 @@ VerityBluffs_Arc2SceneL0FromEast:
     WaitMovement
 VerityBluffs_Arc2SceneL0Placed:
     ApplyMovement LOCALID_PLAYER, VerityBluffs_Movement_FaceWest
-    ApplyMovement LOCALID_ARC2_RUTH, VerityBluffs_Movement_FaceEast
+    ApplyMovement LOCALID_ARC2_ALICE, VerityBluffs_Movement_FaceEast
     WaitMovement
-    Message VerityBluffs_Text_Arc2RuthReadings
+    BufferCounterpartName 7
+    Message VerityBluffs_Text_Arc2AliceReadings
     WaitButton
     CloseMessage
     ApplyMovement LOCALID_PLAYER, VerityBluffs_Movement_FaceEast
@@ -405,12 +408,13 @@ VerityBluffs_Arc2TagBattle:
     Message VerityBluffs_Text_Arc2CyrusSeenMachine
     WaitButton
     CloseMessage
-    // Ruth runs up from her readings to (45,658)
-    ApplyMovement LOCALID_ARC2_RUTH, VerityBluffs_Movement_RuthRunIn
+    // Alice runs up from her readings to (45,658)
+    ApplyMovement LOCALID_ARC2_ALICE, VerityBluffs_Movement_AliceRunIn
     WaitMovement
     ApplyMovement LOCALID_PLAYER, VerityBluffs_Movement_FaceWest
     WaitMovement
-    Message VerityBluffs_Text_Arc2RuthHowDidTheyKnow
+    BufferCounterpartName 7
+    Message VerityBluffs_Text_Arc2AliceHowDidTheyKnow
     WaitButton
     CloseMessage
     ApplyMovement LOCALID_ARC2_CYRUS, VerityBluffs_Movement_FaceWest
@@ -419,14 +423,15 @@ VerityBluffs_Arc2TagBattle:
     WaitButton
     CloseMessage
     Call VerityBluffs_LedgerL0
-    Message VerityBluffs_Text_Arc2RuthEyesOpen
+    BufferCounterpartName 7
+    Message VerityBluffs_Text_Arc2AliceEyesOpen
     WaitButton
     CloseMessage
     // The rift wakes
     SetVar VAR_ARC2_PROGRESS, 13
     ApplyMovement LOCALID_PLAYER, VerityBluffs_Movement_FaceNorth
     ApplyMovement LOCALID_ARC2_CYRUS, VerityBluffs_Movement_FaceNorth
-    ApplyMovement LOCALID_ARC2_RUTH, VerityBluffs_Movement_FaceNorth
+    ApplyMovement LOCALID_ARC2_ALICE, VerityBluffs_Movement_FaceNorth
     WaitMovement
     PlaySE SEQ_SE_PL_SYUWA_sseq
     ShakeCamera 16, 2
@@ -437,16 +442,17 @@ VerityBluffs_Arc2TagBattle:
     WaitFanfare
     ApplyMovement LOCALID_ARC2_CYRUS, VerityBluffs_Movement_FaceWest
     WaitMovement
+    BufferCounterpartName 7
     Message VerityBluffs_Text_Arc2CyrusGoThrough
     WaitButton
     CloseMessage
-    // Ruth goes back to her readings at (45,659); Cyrus waits by the rift at (47,658)
-    ApplyMovement LOCALID_ARC2_RUTH, VerityBluffs_Movement_RuthBackToReadings
+    // Alice goes back to her readings at (45,659); Cyrus waits by the rift at (47,658)
+    ApplyMovement LOCALID_ARC2_ALICE, VerityBluffs_Movement_AliceBackToReadings
     WaitMovement
     ApplyMovement LOCALID_ARC2_CYRUS, VerityBluffs_Movement_FaceNorth
     WaitMovement
     SetObjectEventMovementType LOCALID_ARC2_CYRUS, MOVEMENT_TYPE_LOOK_NORTH
-    SetObjectEventMovementType LOCALID_ARC2_RUTH, MOVEMENT_TYPE_LOOK_EAST
+    SetObjectEventMovementType LOCALID_ARC2_ALICE, MOVEMENT_TYPE_LOOK_EAST
     ReleaseAll
     End
 
@@ -472,26 +478,29 @@ VerityBluffs_Return:
     Return
 
 // Ledger L0: prompt from arc2_common, 4-way menu, B = Bad luck. VAR_ARC2_SUSPECT += pick (0 Cyrus, 1 Garius,
-// 2 Ruth, 3 Bad luck) + 256 (L0 answered). Runs once, and there's one neutral reaction box per pick.
+// 2 Alice, 3 Bad luck) + 256 (L0 answered). Runs once, and there's one neutral reaction box per pick.
 VerityBluffs_LedgerL0:
     BufferRivalName 1
+    BufferCounterpartName 7
     MessageFromBank TEXT_BANK_ARC2_COMMON, Arc2Common_Text_LedgerWhoKnew
     InitLocalTextMenu 31, 9, 0, VAR_RESULT
     SetMenuXOriginToRight
     AddMenuEntryImm VerityBluffs_Text_Arc2LedgerCyrus, 0
     AddMenuEntryImm VerityBluffs_Text_Arc2LedgerGarius, 1
-    AddMenuEntryImm VerityBluffs_Text_Arc2LedgerRuth, 2
+    BufferCounterpartName 7
+    AddMenuEntryImm VerityBluffs_Text_Arc2LedgerAlice, 2
     AddMenuEntryImm VerityBluffs_Text_Arc2LedgerBadLuck, 3
     ShowMenu
     SetVar VAR_0x8008, VAR_RESULT
     GoToIfEq VAR_0x8008, 0, VerityBluffs_LedgerL0Cyrus
     GoToIfEq VAR_0x8008, 1, VerityBluffs_LedgerL0Garius
-    GoToIfEq VAR_0x8008, 2, VerityBluffs_LedgerL0Ruth
+    GoToIfEq VAR_0x8008, 2, VerityBluffs_LedgerL0Alice
     GoTo VerityBluffs_LedgerL0BadLuck
     End
 
 VerityBluffs_LedgerL0Cyrus:
     SetVar VAR_0x8009, 256
+    BufferCounterpartName 7
     Message VerityBluffs_Text_Arc2ReactCyrus
     GoTo VerityBluffs_LedgerL0Store
     End
@@ -499,18 +508,21 @@ VerityBluffs_LedgerL0Cyrus:
 VerityBluffs_LedgerL0Garius:
     SetVar VAR_0x8009, 257
     BufferRivalName 1
+    BufferCounterpartName 7
     Message VerityBluffs_Text_Arc2ReactGarius
     GoTo VerityBluffs_LedgerL0Store
     End
 
-VerityBluffs_LedgerL0Ruth:
+VerityBluffs_LedgerL0Alice:
     SetVar VAR_0x8009, 258
-    Message VerityBluffs_Text_Arc2ReactRuth
+    BufferCounterpartName 7
+    Message VerityBluffs_Text_Arc2ReactAlice
     GoTo VerityBluffs_LedgerL0Store
     End
 
 VerityBluffs_LedgerL0BadLuck:
     SetVar VAR_0x8009, 259
+    BufferCounterpartName 7
     Message VerityBluffs_Text_Arc2ReactBadLuck
     GoTo VerityBluffs_LedgerL0Store
     End
@@ -523,31 +535,35 @@ VerityBluffs_LedgerL0Store:
     Return
 
 // ------------------------------------------------------------------------------------------------ 2.8a
-// Back from the DW at 15, at (46,658) facing south with Cyrus at (45,658) and Ruth at (45,660). The rift and both
+// Back from the DW at 15, at (46,658) facing south with Cyrus at (45,658) and Alice at (45,660). The rift and both
 // crystals are gone, so the summit the player first sees here is the clean golden one again.
 VerityBluffs_Arc2OnFrameBack:
     LockAll
     WaitTime 20, VAR_RESULT
-    ApplyMovement LOCALID_ARC2_RUTH, VerityBluffs_Movement_ExclamationMark
+    ApplyMovement LOCALID_ARC2_ALICE, VerityBluffs_Movement_ExclamationMark
     WaitMovement
-    ApplyMovement LOCALID_ARC2_RUTH, VerityBluffs_Movement_RuthRunToPlayer
+    ApplyMovement LOCALID_ARC2_ALICE, VerityBluffs_Movement_AliceRunToPlayer
     WaitMovement
-    Message VerityBluffs_Text_Arc2RuthReadingsDropped
+    BufferCounterpartName 7
+    Message VerityBluffs_Text_Arc2AliceReadingsDropped
     WaitButton
     CloseMessage
     WaitTime 15, VAR_RESULT
-    Message VerityBluffs_Text_Arc2RuthItsClear
+    BufferCounterpartName 7
+    Message VerityBluffs_Text_Arc2AliceItsClear
     WaitButton
-    Message VerityBluffs_Text_Arc2RuthOneNight
+    BufferCounterpartName 7
+    Message VerityBluffs_Text_Arc2AliceOneNight
     WaitButton
     CloseMessage
     RemoveItem ITEM_PORTAL_READER, 1, VAR_RESULT
     BufferPlayerName 0
+    BufferCounterpartName 7
     Message VerityBluffs_Text_Arc2HandedReader
     WaitButton
     CloseMessage
     // One night passes. Morning: the arched bridge, west of the rockslide at x=80. This same-map warp reloads
-    // the map, so OnTransition restages Ruth and Cyrus at the bridge and the frame table picks up 16.
+    // the map, so OnTransition restages Alice and Cyrus at the bridge and the frame table picks up 16.
     FadeScreenOut FADE_SCREEN_SPEED_MEDIUM
     WaitFadeScreen
     HealParty
@@ -560,17 +576,19 @@ VerityBluffs_Arc2OnFrameBack:
     End
 
 // ------------------------------------------------------------------------------------------------ 2.8b
-// 16: morning at the rockslide, player (77,657), Ruth (77,656), Cyrus (77,658). Ruth hands over the Resonator,
+// 16: morning at the rockslide, player (77,657), Alice (77,656), Cyrus (77,658). Alice hands over the Resonator,
 // then the cracked rock at (80,657) is the stock field-move rock (FieldMoves_Rock, the Resonator path).
 VerityBluffs_Arc2OnFrameResonator:
     LockAll
     WaitTime 20, VAR_RESULT
     ApplyMovement LOCALID_PLAYER, VerityBluffs_Movement_FaceNorth
-    ApplyMovement LOCALID_ARC2_RUTH, VerityBluffs_Movement_FaceSouth
+    ApplyMovement LOCALID_ARC2_ALICE, VerityBluffs_Movement_FaceSouth
     WaitMovement
-    Message VerityBluffs_Text_Arc2RuthResonator
+    BufferCounterpartName 7
+    Message VerityBluffs_Text_Arc2AliceResonator
     WaitABPadPress
-    Message VerityBluffs_Text_Arc2RuthHoldsShard
+    BufferCounterpartName 7
+    Message VerityBluffs_Text_Arc2AliceHoldsShard
     WaitABPadPress
     CloseMessage
     SetVar VAR_0x8004, ITEM_RESONATOR
@@ -581,7 +599,7 @@ VerityBluffs_Arc2OnFrameResonator:
     SetVar VAR_ARC2_PROGRESS, 17
     SetVar VAR_MAP_LOCAL_0x02, 1
     ApplyMovement LOCALID_PLAYER, VerityBluffs_Movement_FaceEast
-    ApplyMovement LOCALID_ARC2_RUTH, VerityBluffs_Movement_FaceEast
+    ApplyMovement LOCALID_ARC2_ALICE, VerityBluffs_Movement_FaceEast
     WaitMovement
     ReleaseAll
     End
@@ -592,11 +610,12 @@ VerityBluffs_Arc2RockSmashed:
     LockAll
     SetVar VAR_MAP_LOCAL_0x02, 0
     SetVar VAR_ARC2_PROGRESS, 18
-    ApplyMovement LOCALID_ARC2_RUTH, VerityBluffs_Movement_RuthStepUp
+    ApplyMovement LOCALID_ARC2_ALICE, VerityBluffs_Movement_AliceStepUp
     ApplyMovement LOCALID_ARC2_CYRUS, VerityBluffs_Movement_CyrusStepUp
     ApplyMovement LOCALID_PLAYER, VerityBluffs_Movement_FaceWest
     WaitMovement
-    Message VerityBluffs_Text_Arc2RuthItWorks
+    BufferCounterpartName 7
+    Message VerityBluffs_Text_Arc2AliceItWorks
     WaitABPadPress
     CloseMessage
     // Garius walks back from the east, looking at his Pokétch
@@ -605,7 +624,7 @@ VerityBluffs_Arc2RockSmashed:
     ApplyMovement LOCALID_ARC2_GARIUS, VerityBluffs_Movement_GariusWalkIn
     WaitMovement
     ApplyMovement LOCALID_PLAYER, VerityBluffs_Movement_FaceEast
-    ApplyMovement LOCALID_ARC2_RUTH, VerityBluffs_Movement_FaceEast
+    ApplyMovement LOCALID_ARC2_ALICE, VerityBluffs_Movement_FaceEast
     ApplyMovement LOCALID_ARC2_CYRUS, VerityBluffs_Movement_FaceEast
     WaitMovement
     BufferRivalName 1
@@ -629,15 +648,16 @@ VerityBluffs_Arc2RockSmashed:
     Message VerityBluffs_Text_Arc2CyrusDistance
     WaitABPadPress
     CloseMessage
-    Message VerityBluffs_Text_Arc2RuthFloaroma
+    BufferCounterpartName 7
+    Message VerityBluffs_Text_Arc2AliceFloaroma
     WaitABPadPress
     CloseMessage
-    // The player steps aside to (81,656) so Ruth, then Cyrus, can go east through the gap
+    // The player steps aside to (81,656) so Alice, then Cyrus, can go east through the gap
     ApplyMovement LOCALID_PLAYER, VerityBluffs_Movement_PlayerStepAside
     WaitMovement
-    ApplyMovement LOCALID_ARC2_RUTH, VerityBluffs_Movement_RuthLeave
+    ApplyMovement LOCALID_ARC2_ALICE, VerityBluffs_Movement_AliceLeave
     WaitMovement
-    RemoveObject LOCALID_ARC2_RUTH
+    RemoveObject LOCALID_ARC2_ALICE
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_1
     ApplyMovement LOCALID_ARC2_CYRUS, VerityBluffs_Movement_CyrusLeave
     WaitMovement
@@ -810,13 +830,13 @@ VerityBluffs_Movement_CyrusToFrame:
     EndMovement
 
     .balign 4, 0
-VerityBluffs_Movement_RuthRunIn:
+VerityBluffs_Movement_AliceRunIn:
     WalkFastNorth
     FaceEast
     EndMovement
 
     .balign 4, 0
-VerityBluffs_Movement_RuthBackToReadings:
+VerityBluffs_Movement_AliceBackToReadings:
     WalkNormalSouth
     FaceEast
     EndMovement
@@ -827,14 +847,14 @@ VerityBluffs_Movement_ExclamationMark:
     EndMovement
 
     .balign 4, 0
-VerityBluffs_Movement_RuthRunToPlayer:
+VerityBluffs_Movement_AliceRunToPlayer:
     WalkFastEast
     WalkFastNorth
     FaceNorth
     EndMovement
 
     .balign 4, 0
-VerityBluffs_Movement_RuthStepUp:
+VerityBluffs_Movement_AliceStepUp:
     WalkNormalEast 2
     FaceEast
     EndMovement
@@ -871,7 +891,7 @@ VerityBluffs_Movement_PlayerStepAside:
     EndMovement
 
     .balign 4, 0
-VerityBluffs_Movement_RuthLeave:
+VerityBluffs_Movement_AliceLeave:
     WalkNormalSouth
     WalkNormalEast 10
     EndMovement

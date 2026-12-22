@@ -1,6 +1,6 @@
 {
-    "name": "Lucas",
-    "class": "TRAINER_CLASS_DP_PLAYER_MALE",
+    "name": "Darren",
+    "class": "TRAINER_CLASS_PLAYER_MALE",
     "items": [],
     "ai_flags": [
         "AI_FLAG_BASIC",

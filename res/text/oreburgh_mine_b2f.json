@@ -93,7 +93,7 @@
       ]
     },
     {
-      "id": "OreburghMineB2F_Text_Arc1RuthPullItOut",
+      "id": "OreburghMineB2F_Text_Arc1AlicePullItOut",
       "en_US": [
         "{STRVAR_1 3, 2, 0}: Can't we pull the energy\n",
         "back out?"
@@ -136,7 +136,7 @@
       ]
     },
     {
-      "id": "OreburghMineB2F_Text_Arc1RuthRoute204",
+      "id": "OreburghMineB2F_Text_Arc1AliceRoute204",
       "en_US": [
         "{STRVAR_1 3, 2, 0}: Professor, it's collapsing!\r",
         "...No, wait. The readings didn't\n",
@@ -191,7 +191,7 @@
       ]
     },
     {
-      "id": "OreburghMineB2F_Text_Arc1RuthJubilifeNext",
+      "id": "OreburghMineB2F_Text_Arc1AliceJubilifeNext",
       "en_US": [
         "{STRVAR_1 3, 2, 0}: ...Jubilife, then.\n",
         "That's where this goes next."

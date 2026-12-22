@@ -27,7 +27,7 @@ another trainer slot, a new map header), stop and report it in your final messag
 
 Raid outline (story workstream writes the real scene; these are the fixed beats):
 
-- 3.4 ends with Ruth/Looker's reading: the vein's shards are being stored at Solaceon. (3.4 is not built yet: the
+- 3.4 ends with Alice/Looker's reading: the vein's shards are being stored at Solaceon. (3.4 is not built yet: the
   future Arc 3 work sets `VAR_SOLACEON_PROGRESS` to 10. Until then, test saves set it.)
 - Looker meets Darren and Cyrus at Solaceon. The way in is through the Ruins (the "excavation").
 - The Ruins rooms are held by grunts; Eclipse equipment fills the rooms (crates, shard frames, violet crystals).

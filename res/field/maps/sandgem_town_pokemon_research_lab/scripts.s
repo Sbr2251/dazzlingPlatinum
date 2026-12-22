@@ -20,13 +20,12 @@
     ScriptEntry SandgemTownLab_Refrigerator
     ScriptEntry SandgemTownLab_OnFrame_ReturnedFromDistortionWorld
     ScriptEntry SandgemTownPokemonResearchLab_Arc1GariusTalk
-    ScriptEntry SandgemTownPokemonResearchLab_Arc1RuthTalk
+    ScriptEntry SandgemTownPokemonResearchLab_Arc1AliceTalk
     ScriptEntryEnd
 
 SandgemTownLab_OnTransition:
     CallIfEq VAR_SANDGEM_TOWN_LAB_STATE, 2, SandgemTownLab_SetProfRowanAndCounterpartPositions
     CallIfEq VAR_SANDGEM_TOWN_LAB_STATE, 3, SandgemTownLab_SetProfRowanAndCounterpartPositions
-    SetVar VAR_OBJ_GFX_ID_0, OBJ_EVENT_GFX_DP_PLAYER_F /* Ruth placeholder (D1) */
     // Arc 1: Garius (local 5) waits at the desk only during the lab scene (state 10).
     SetFlag FLAG_HIDE_ARC1_LAB_GARIUS
     CallIfEq VAR_ARC1_PROGRESS, 10, SandgemTownPokemonResearchLab_Arc1ShowGarius
@@ -204,7 +203,8 @@ SandgemTownLab_OnFrame_GetPokedex:
     CloseMessage
     ApplyMovement 3, SandgemTownPokemonResearchLab_Movement_Arc1FaceNorth
     WaitMovement
-    Message SandgemTownPokemonResearchLab_Text_Arc1RuthReadingsSpiked
+    BufferCounterpartName 7
+    Message SandgemTownPokemonResearchLab_Text_Arc1AliceReadingsSpiked
     Message SandgemTownPokemonResearchLab_Text_Arc1RowanCameFromThatWorld
     Message SandgemTownPokemonResearchLab_Text_Arc1RowanWorldBehindOurs
     Message SandgemTownPokemonResearchLab_Text_Arc1RowanWhoIsHe
@@ -213,9 +213,10 @@ SandgemTownLab_OnFrame_GetPokedex:
     WaitMovement
     BufferRivalName 0
     Message SandgemTownPokemonResearchLab_Text_Arc1GariusFortuneCookie
-    // Rowan invited him on the terrace; Ruth heard him say he came from that world (critic #2, lab half)
+    // Rowan invited him on the terrace; Alice heard him say he came from that world (critic #2, lab half)
     Message SandgemTownPokemonResearchLab_Text_Arc1RowanAskedHimHere
-    Message SandgemTownPokemonResearchLab_Text_Arc1RuthCameFromThere
+    BufferCounterpartName 7
+    Message SandgemTownPokemonResearchLab_Text_Arc1AliceCameFromThere
     Message SandgemTownPokemonResearchLab_Text_Arc1RowanNobody
     Message SandgemTownPokemonResearchLab_Text_Arc1RowanThankHim
     Message SandgemTownPokemonResearchLab_Text_Arc1RowanNowGo
@@ -231,25 +232,28 @@ SandgemTownLab_OnFrame_GetPokedex:
     PlaySE SEQ_SE_DP_KAIDAN2_sseq
     RemoveObject LOCALID_ARC1_GARIUS
     WaitTime 15, VAR_RESULT
-    // Arc 1 r3 (hum): Rowan gives the player a spare of Ruth's homemade Portal Reader
+    // Arc 1 r3 (hum): Rowan gives the player a spare of Alice's homemade Portal Reader
     ApplyMovement LOCALID_PLAYER, SandgemTownLab_Movement_PlayerFaceProfRowan
     WaitMovement
     Message SandgemTownPokemonResearchLab_Text_Arc1RowanOneMoreThing
     SetVar VAR_0x8004, ITEM_PORTAL_READER
     SetVar VAR_0x8005, 1
     CallCommonScript CommonScript_AddItemQuantity
-    Message SandgemTownPokemonResearchLab_Text_Arc1RowanRuthBuiltIt
+    BufferCounterpartName 7
+    Message SandgemTownPokemonResearchLab_Text_Arc1RowanAliceBuiltIt
     Message SandgemTownPokemonResearchLab_Text_Arc1RowanCallUs
     CloseMessage
     ApplyMovement 3, SandgemTownLab_Movement_CounterpartWalkOnSpotWest2
     ApplyMovement LOCALID_PLAYER, SandgemTownLab_Movement_PlayerFaceCounterpart
     WaitMovement
-    Message SandgemTownPokemonResearchLab_Text_Arc1RuthItsASpare
+    BufferCounterpartName 7
+    Message SandgemTownPokemonResearchLab_Text_Arc1AliceItsASpare
     CloseMessage
     ApplyMovement 3, SandgemTownLab_Movement_CounterpartWalkOnSpotWest2
     ApplyMovement LOCALID_PLAYER, SandgemTownLab_Movement_PlayerFaceCounterpart
     WaitMovement
-    Message SandgemTownPokemonResearchLab_Text_Arc1RuthComeWithMe
+    BufferCounterpartName 7
+    Message SandgemTownPokemonResearchLab_Text_Arc1AliceComeWithMe
     CloseMessage
     ApplyMovement LOCALID_PLAYER, SandgemTownLab_Movement_PlayerWatchCounterpartLeave
     ApplyMovement 3, SandgemTownLab_Movement_CounterpartLeave
@@ -850,18 +854,19 @@ SandgemTownPokemonResearchLab_Arc1GariusTalk:
     ReleaseAll
     End
 
-SandgemTownPokemonResearchLab_Arc1RuthTalk:
-    GoToIfGe VAR_ARC1_PROGRESS, 13, SandgemTownPokemonResearchLab_Arc1RuthTalkStock
+SandgemTownPokemonResearchLab_Arc1AliceTalk:
+    GoToIfGe VAR_ARC1_PROGRESS, 13, SandgemTownPokemonResearchLab_Arc1AliceTalkStock
     PlaySE SE_CONFIRM_sseq_3
     LockAll
     FacePlayer
-    Message SandgemTownPokemonResearchLab_Text_Arc1RuthTalk
+    BufferCounterpartName 7
+    Message SandgemTownPokemonResearchLab_Text_Arc1AliceTalk
     WaitABPadPress
     CloseMessage
     ReleaseAll
     End
 
-SandgemTownPokemonResearchLab_Arc1RuthTalkStock:
+SandgemTownPokemonResearchLab_Arc1AliceTalkStock:
     CallCommonScript 10300
     End
 

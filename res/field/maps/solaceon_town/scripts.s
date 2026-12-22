@@ -788,6 +788,7 @@ SolaceonTown_Briefing:
     WaitABPadPress
     Message SolaceonTown_Text_SolBriefing_2
     WaitABPadPress
+    BufferCounterpartName 7
     Message SolaceonTown_Text_SolBriefing_3
     WaitABPadPress
     Message SolaceonTown_Text_SolBriefing_4
@@ -800,6 +801,7 @@ SolaceonTown_Briefing:
     WaitABPadPress
     Message SolaceonTown_Text_SolBriefing_8
     WaitABPadPress
+    BufferCounterpartName 7
     Message SolaceonTown_Text_SolBriefing_9
     WaitABPadPress
     CloseMessage
@@ -1085,6 +1087,7 @@ SolaceonTown_SeizureNoRoom:
     WaitSE SEQ_SE_DP_BEEP_sseq
     Message SolaceonTown_Text_SolSeizure_5
     WaitABPadPress
+    BufferCounterpartName 7
     Message SolaceonTown_Text_SolSeizure_6
     WaitABPadPress
     CloseMessage

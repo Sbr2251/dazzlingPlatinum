@@ -4,7 +4,7 @@
     {
       "id": "Arc2Common_Text_LedgerWhoKnew",
       "en_US": [
-        "Ruth: So who told them?\n",
+        "{STRVAR_1 3, 7, 0}: So who told them?\n",
         "Who could have?"
       ]
     },
@@ -17,8 +17,8 @@
       "en_US": "Garius"
     },
     {
-      "id": "Arc2Common_Text_LedgerRuth",
-      "en_US": "Ruth"
+      "id": "Arc2Common_Text_LedgerAlice",
+      "en_US": "{STRVAR_1 3, 7, 0}"
     },
     {
       "id": "Arc2Common_Text_LedgerBadLuck",

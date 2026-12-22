@@ -54,23 +54,26 @@ SolaceonRuinsRoom6NorthwestDeadEnd_Generator:
     WaitSE SEQ_SE_DP_BEEP_sseq
     Message SolaceonRuinsRoom6NorthwestDeadEnd_Text_PoketchBuzzes
     WaitABPadPress
-    GoToIfEq VAR_SOLACEON_PROGRESS, 31, SolaceonRuinsRoom6NorthwestDeadEnd_Ruth31
-    GoToIfEq VAR_SOLACEON_PROGRESS, 32, SolaceonRuinsRoom6NorthwestDeadEnd_Ruth32
-    Message SolaceonRuinsRoom6NorthwestDeadEnd_Text_Ruth33
-    GoTo SolaceonRuinsRoom6NorthwestDeadEnd_RuthDone
+    GoToIfEq VAR_SOLACEON_PROGRESS, 31, SolaceonRuinsRoom6NorthwestDeadEnd_Alice31
+    GoToIfEq VAR_SOLACEON_PROGRESS, 32, SolaceonRuinsRoom6NorthwestDeadEnd_Alice32
+    BufferCounterpartName 7
+    Message SolaceonRuinsRoom6NorthwestDeadEnd_Text_Alice33
+    GoTo SolaceonRuinsRoom6NorthwestDeadEnd_AliceDone
     End
 
-SolaceonRuinsRoom6NorthwestDeadEnd_Ruth31:
-    Message SolaceonRuinsRoom6NorthwestDeadEnd_Text_Ruth31
-    GoTo SolaceonRuinsRoom6NorthwestDeadEnd_RuthDone
+SolaceonRuinsRoom6NorthwestDeadEnd_Alice31:
+    BufferCounterpartName 7
+    Message SolaceonRuinsRoom6NorthwestDeadEnd_Text_Alice31
+    GoTo SolaceonRuinsRoom6NorthwestDeadEnd_AliceDone
     End
 
-SolaceonRuinsRoom6NorthwestDeadEnd_Ruth32:
-    Message SolaceonRuinsRoom6NorthwestDeadEnd_Text_Ruth32
-    GoTo SolaceonRuinsRoom6NorthwestDeadEnd_RuthDone
+SolaceonRuinsRoom6NorthwestDeadEnd_Alice32:
+    BufferCounterpartName 7
+    Message SolaceonRuinsRoom6NorthwestDeadEnd_Text_Alice32
+    GoTo SolaceonRuinsRoom6NorthwestDeadEnd_AliceDone
     End
 
-SolaceonRuinsRoom6NorthwestDeadEnd_RuthDone:
+SolaceonRuinsRoom6NorthwestDeadEnd_AliceDone:
     WaitABPadPress
     CloseMessage
     ReleaseAll

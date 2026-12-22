@@ -838,7 +838,7 @@ def validate_layout(grid, events):
         (28, 86, 2, 1),
         (82, 34, 1, 6),
     ]
-    # Scripted movements. Preserve the return warp, including Ruth and Cyrus.
+    # Scripted movements. Preserve the return warp, including Alice and Cyrus.
     for x, z, u, v in [
         (28, 83, 29, 86),
         (81, 34, 82, 39),

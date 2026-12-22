@@ -47,26 +47,26 @@
       ]
     },
     {
-      "id": "Route204North_Text_Arc2RuthResonator",
+      "id": "Route204North_Text_Arc2AliceResonator",
       "en_US": [
-        "Ruth: I call it the Resonator!\r",
+        "{STRVAR_1 3, 7, 0}: I call it the Resonator!\r",
         "I built that Reader out of junk.\r",
         "I think it was always meant to\n",
         "be this."
       ]
     },
     {
-      "id": "Route204North_Text_Arc2RuthHoldsShard",
+      "id": "Route204North_Text_Arc2AliceHoldsShard",
       "en_US": [
-        "Ruth: It holds your Calm Shard. And\n",
+        "{STRVAR_1 3, 7, 0}: It stores a Calm Shard. And\n",
         "it lets you borrow that Hitmonlee's\r",
         "strength. Try it on that rock!"
       ]
     },
     {
-      "id": "Route204North_Text_Arc2RuthItWorks",
+      "id": "Route204North_Text_Arc2AliceItWorks",
       "en_US": [
-        "Ruth: It works!\r",
+        "{STRVAR_1 3, 7, 0}: It works!\r",
         "Roark said that badge means\n",
         "Oreburgh vouches for you.\r",
         "I think the totem knew that."
@@ -103,10 +103,10 @@
       ]
     },
     {
-      "id": "Route204North_Text_Arc2RuthFloaroma",
+      "id": "Route204North_Text_Arc2AliceFloaroma",
       "en_US": [
-        "Ruth: I'll go ahead to Floaroma and\n",
-        "set up there. See you tonight!"
+        "{STRVAR_1 3, 7, 0}: I'll go ahead to Floaroma\n",
+        "and set up there. See you tonight!"
       ]
     },
     {

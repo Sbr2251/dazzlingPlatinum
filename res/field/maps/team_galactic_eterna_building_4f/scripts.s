@@ -7,7 +7,7 @@
 // finds Pip in a crate (no Budew field sprite yet: the crate shakes and Budew cries), Looker calls it in and asks
 // Cyrus's name. Then VAR_ARC2_PROGRESS 35, the stock "building cleared" flags, and the warp to the 2.13 cutaway.
 // Stock Jupiter, the Clefairy/Buneary owner scene and the Galactic signs are removed.
-// Map-local: hide flags 0x30 Looker, 0x31 Gardenia, 0x32 Ruth, 0x34 crates (hidden at 35+);
+// Map-local: hide flags 0x30 Looker, 0x31 Gardenia, 0x32 Alice, 0x34 crates (hidden at 35+);
 // VAR_MAP_LOCAL_0x00 = 0 arms the coord.
 
     ScriptEntry TeamGalacticEternaBuilding4F_OnLoad
@@ -23,7 +23,6 @@ TeamGalacticEternaBuilding4F_OnLoad:
     End
 
 Haven4F_OnTransition:
-    SetVar VAR_OBJ_GFX_ID_0, OBJ_EVENT_GFX_DP_PLAYER_F /* Ruth placeholder (Arc 1 D1) */
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_16
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_17
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_18
@@ -78,15 +77,15 @@ Haven4F_LoadingBayScene:
     WaitCry
     Message Haven4F_Text_GardeniaAlreadySent
     CloseMessage
-    // Looker and Ruth come up behind the player
+    // Looker and Alice come up behind the player
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_16
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_18
     SetObjectEventPos LOCALID_HAVEN_4F_LOOKER, 13, 11
-    SetObjectEventPos LOCALID_HAVEN_4F_RUTH, 14, 11
+    SetObjectEventPos LOCALID_HAVEN_4F_ALICE, 14, 11
     AddObject LOCALID_HAVEN_4F_LOOKER
-    AddObject LOCALID_HAVEN_4F_RUTH
+    AddObject LOCALID_HAVEN_4F_ALICE
     ApplyMovement LOCALID_HAVEN_4F_LOOKER, Haven4F_Movement_LookerComeUp
-    ApplyMovement LOCALID_HAVEN_4F_RUTH, Haven4F_Movement_RuthComeUp
+    ApplyMovement LOCALID_HAVEN_4F_ALICE, Haven4F_Movement_AliceComeUp
     WaitMovement
     ApplyMovement LOCALID_PLAYER, Haven4F_Movement_FaceWest
     WaitMovement
@@ -99,7 +98,8 @@ Haven4F_LoadingBayScene:
     WaitMovement
     Message Haven4F_Text_LookerWhatIsHisName
     WaitABPadPress
-    Message Haven4F_Text_RuthCyrus
+    BufferCounterpartName 7
+    Message Haven4F_Text_AliceCyrus
     WaitABPadPress
     Message Haven4F_Text_LookerCyrusHm
     CloseMessage
@@ -187,7 +187,7 @@ Haven4F_Movement_LookerComeUp:
     EndMovement
 
     .balign 4, 0
-Haven4F_Movement_RuthComeUp:
+Haven4F_Movement_AliceComeUp:
     WalkNormalNorth 2
     WalkOnSpotNormalNorth
     EndMovement

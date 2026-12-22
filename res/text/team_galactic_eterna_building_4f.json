@@ -37,7 +37,7 @@
     },
     {
       "id": "TeamGalacticEternaBuilding4F_Text_BunearyCry",
-      "en_US": "Ruth: Cyrus."
+      "en_US": "{STRVAR_1 3, 7, 0}: Cyrus."
     },
     {
       "id": "TeamGalacticEternaBuilding4F_Text_WorkingForWorldPeace",
@@ -99,8 +99,8 @@
       ]
     },
     {
-      "id": "Haven4F_Text_RuthCyrus",
-      "en_US": "Ruth: Cyrus."
+      "id": "Haven4F_Text_AliceCyrus",
+      "en_US": "{STRVAR_1 3, 7, 0}: Cyrus."
     },
     {
       "id": "Haven4F_Text_LookerCyrusHm",

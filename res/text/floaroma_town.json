@@ -137,9 +137,9 @@
       ]
     },
     {
-      "id": "FloaromaTown_Text_Arc2RuthSomethingAtWindworks",
+      "id": "FloaromaTown_Text_Arc2AliceSomethingAtWindworks",
       "en_US": [
-        "Ruth: There's something at Valley\n",
+        "{STRVAR_1 3, 7, 0}: There's something at Valley\n",
         "Windworks, east of here.\r",
         "Faint. But it reads like the\n",
         "Spiral Tower summit did.\r",
@@ -163,10 +163,10 @@
       ]
     },
     {
-      "id": "FloaromaTown_Text_Arc2RuthGetSomeSleep",
+      "id": "FloaromaTown_Text_Arc2AliceGetSomeSleep",
       "en_US": [
-        "Ruth: ...Get some sleep. I'll knock\n",
-        "when it's light."
+        "{STRVAR_1 3, 7, 0}: ...Get some sleep. I'll\n",
+        "knock when it's light."
       ]
     }
   ]

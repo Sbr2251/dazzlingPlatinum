@@ -104,7 +104,7 @@ guest book stand (6,18), filing drawers = the shelves (20..22,7), (24..25,7) and
   `VAR_MAP_LOCAL_0x02`, and the frame table (before the city-entry cinematic) runs `SolaceonTown_Seizure`: if the
   player isn't on (580,660) it warps there (same map) and the reload plays it; then `FLAG_SOL_TOWN_A`, fade, Looker
   in front of the gate (580,659), Cyrus beside the player (579,660); Looker's lines; `ITEM_DUSK_STONE` x1 with the
-  stock item-get message (skipped if the bag is full); Looker, Cyrus; the Poketch beep and Ruth; Looker walks into
+  stock item-get message (skipped if the bag is full); Looker, Cyrus; the Poketch beep and Alice; Looker walks into
   the compound and Cyrus off west, both removed.
 - **Postgame Indra** (F, once): Indra (the 2.16a object) at (557,654); talking to her plays her three messages, she
   pins the card and leaves by the south road; `FLAG_SOL_TOWN_B`; the TEO sign reads her card from then on.

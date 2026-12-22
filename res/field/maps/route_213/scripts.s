@@ -17,7 +17,7 @@
     ScriptEntry Route213_Arc2RaidIntroTrigger
     ScriptEntry Route213_Arc2RaidStep
     ScriptEntry Route213_Arc2Looker
-    ScriptEntry Route213_Arc2Ruth
+    ScriptEntry Route213_Arc2Alice
     ScriptEntry Route213_Arc2Cyrus
     ScriptEntry Route213_Arc2Calm
     ScriptEntry Route213_Arc2BeachTriggerMouth
@@ -380,7 +380,7 @@ Route213_SignboardDrFootstepsHouse:
 // Flags: no persistent flags (FLAG_ARC2_RAID_A..D, 0x0951-0x0954, are unused and free for the lead).
 // Map-local hide flags (cleared on every load, recomputed in Route213_Arc2OnTransition):
 //   FLAG_MAP_LOCAL_HIDE_OBSTACLE_16 stock beach trainers (Tuber Jared, Tuber Chelsea) during 75-88
-//   FLAG_MAP_LOCAL_HIDE_OBSTACLE_17 Looker            FLAG_MAP_LOCAL_HIDE_OBSTACLE_18 Ruth             FLAG_MAP_LOCAL_HIDE_OBSTACLE_19 Cyrus
+//   FLAG_MAP_LOCAL_HIDE_OBSTACLE_17 Looker            FLAG_MAP_LOCAL_HIDE_OBSTACLE_18 Alice             FLAG_MAP_LOCAL_HIDE_OBSTACLE_19 Cyrus
 //   FLAG_MAP_LOCAL_HIDE_OBSTACLE_20 Garius            FLAG_MAP_LOCAL_HIDE_OBSTACLE_21 the two patrols  FLAG_MAP_LOCAL_HIDE_OBSTACLE_22 the empty frame
 //   FLAG_MAP_LOCAL_HIDE_OBSTACLE_23 Psyduck           FLAG_MAP_LOCAL_HIDE_OBSTACLE_24 the Lapras rift  FLAG_MAP_LOCAL_HIDE_OBSTACLE_25 Eclipse crates (705-707,823: block the stairs gap)
 // Map-local vars: _4 intro armed (coord), _5 raid on (step coord), _6 checkpoint, _7 beat, _8-_B sight scratch,
@@ -419,7 +419,7 @@ Route213_Arc2OnTransitionStockTrainers:
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_16
     Return
 
-// 75-81: Looker in the corridor, Ruth and Cyrus at the mouth, the patrols, the frame, Psyduck and the rift
+// 75-81: Looker in the corridor, Alice and Cyrus at the mouth, the patrols, the frame, Psyduck and the rift
 Route213_Arc2SetUpRaid:
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_17
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_18
@@ -430,9 +430,9 @@ Route213_Arc2SetUpRaid:
     SetObjectEventPos LOCALID_ARC2_LOOKER, 689, 832
     SetObjectEventDir LOCALID_ARC2_LOOKER, DIR_WEST
     SetObjectEventMovementType LOCALID_ARC2_LOOKER, MOVEMENT_TYPE_LOOK_WEST
-    SetObjectEventPos LOCALID_ARC2_RUTH, 684, 833
-    SetObjectEventDir LOCALID_ARC2_RUTH, DIR_EAST
-    SetObjectEventMovementType LOCALID_ARC2_RUTH, MOVEMENT_TYPE_LOOK_EAST
+    SetObjectEventPos LOCALID_ARC2_ALICE, 684, 833
+    SetObjectEventDir LOCALID_ARC2_ALICE, DIR_EAST
+    SetObjectEventMovementType LOCALID_ARC2_ALICE, MOVEMENT_TYPE_LOOK_EAST
     SetObjectEventPos LOCALID_ARC2_CYRUS, 685, 833
     SetObjectEventDir LOCALID_ARC2_CYRUS, DIR_EAST
     SetObjectEventMovementType LOCALID_ARC2_CYRUS, MOVEMENT_TYPE_LOOK_EAST
@@ -452,9 +452,9 @@ Route213_Arc2SetUpRiftOpen:
     SetObjectEventPos LOCALID_ARC2_LOOKER, 714, 827
     SetObjectEventDir LOCALID_ARC2_LOOKER, DIR_SOUTH
     SetObjectEventMovementType LOCALID_ARC2_LOOKER, MOVEMENT_TYPE_LOOK_SOUTH
-    SetObjectEventPos LOCALID_ARC2_RUTH, 712, 831
-    SetObjectEventDir LOCALID_ARC2_RUTH, DIR_EAST
-    SetObjectEventMovementType LOCALID_ARC2_RUTH, MOVEMENT_TYPE_LOOK_EAST
+    SetObjectEventPos LOCALID_ARC2_ALICE, 712, 831
+    SetObjectEventDir LOCALID_ARC2_ALICE, DIR_EAST
+    SetObjectEventMovementType LOCALID_ARC2_ALICE, MOVEMENT_TYPE_LOOK_EAST
     SetObjectEventPos LOCALID_ARC2_CYRUS, 711, 831
     SetObjectEventDir LOCALID_ARC2_CYRUS, DIR_EAST
     SetObjectEventMovementType LOCALID_ARC2_CYRUS, MOVEMENT_TYPE_LOOK_EAST
@@ -851,7 +851,7 @@ Route213_Arc2FacePlayerBNorth:
     WaitMovement
     Return
 
-// The frames: Psyduck hangs in one, the other is already a rift. Ruth and Cyrus run in; the patrols turn.
+// The frames: Psyduck hangs in one, the other is already a rift. Alice and Cyrus run in; the patrols turn.
 Route213_Arc2Frames:
     LockAll
     SetVar VAR_MAP_LOCAL_0x05, 0
@@ -863,11 +863,11 @@ Route213_Arc2Frames:
     SetObjectEventMovementType LOCALID_ARC2_LOOKER, MOVEMENT_TYPE_LOOK_EAST
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_17
     AddObject LOCALID_ARC2_LOOKER
-    // Ruth and Cyrus come from the mouth
-    RemoveObject LOCALID_ARC2_RUTH
+    // Alice and Cyrus come from the mouth
+    RemoveObject LOCALID_ARC2_ALICE
     RemoveObject LOCALID_ARC2_CYRUS
-    SetObjectEventPos LOCALID_ARC2_RUTH, 700, 832
-    SetObjectEventDir LOCALID_ARC2_RUTH, DIR_EAST
+    SetObjectEventPos LOCALID_ARC2_ALICE, 700, 832
+    SetObjectEventDir LOCALID_ARC2_ALICE, DIR_EAST
     SetObjectEventPos LOCALID_ARC2_CYRUS, 699, 832
     SetObjectEventDir LOCALID_ARC2_CYRUS, DIR_EAST
     SetVar VAR_MAP_LOCAL_0x10, DIR_WEST
@@ -886,11 +886,12 @@ Route213_Arc2Frames:
     WaitCry
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_18
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_19
-    AddObject LOCALID_ARC2_RUTH
+    AddObject LOCALID_ARC2_ALICE
     AddObject LOCALID_ARC2_CYRUS
-    ApplyMovement LOCALID_ARC2_RUTH, Route213_Arc2Movement_RuthRunIn
+    ApplyMovement LOCALID_ARC2_ALICE, Route213_Arc2Movement_AliceRunIn
     ApplyMovement LOCALID_ARC2_CYRUS, Route213_Arc2Movement_CyrusRunIn
     WaitMovement
+    BufferCounterpartName 7
     Message Route213_Text_Arc2RaidTearing
     WaitABPadPress
     CloseMessage
@@ -948,7 +949,7 @@ Route213_Arc2Frames:
     // Silence. Nobody looks at anybody.
     ApplyMovement LOCALID_PLAYER, Route213_Arc2Movement_FaceSouth
     ApplyMovement LOCALID_ARC2_LOOKER, Route213_Arc2Movement_FaceSouth
-    ApplyMovement LOCALID_ARC2_RUTH, Route213_Arc2Movement_FaceSouth
+    ApplyMovement LOCALID_ARC2_ALICE, Route213_Arc2Movement_FaceSouth
     ApplyMovement LOCALID_ARC2_CYRUS, Route213_Arc2Movement_FaceSouth
     WaitMovement
     WaitTime 60, VAR_RESULT
@@ -964,14 +965,15 @@ Route213_Arc2Frames:
     SetMenuXOriginToRight
     AddMenuEntryImm Route213_Text_Arc2MenuCyrus, 0
     AddMenuEntryImm Route213_Text_Arc2MenuGarius, 1
-    AddMenuEntryImm Route213_Text_Arc2MenuRuth, 2
+    BufferCounterpartName 7
+    AddMenuEntryImm Route213_Text_Arc2MenuAlice, 2
     AddMenuEntryImm Route213_Text_Arc2MenuBadLuck, 3
     ShowMenu
     CloseMessage
     AddVar VAR_ARC2_SUSPECT, 2048
     GoToIfEq VAR_RESULT, 0, Route213_Arc2LedgerCyrus
     GoToIfEq VAR_RESULT, 1, Route213_Arc2LedgerGarius
-    GoToIfEq VAR_RESULT, 2, Route213_Arc2LedgerRuth
+    GoToIfEq VAR_RESULT, 2, Route213_Arc2LedgerAlice
     // Bad luck, and B
     AddVar VAR_ARC2_SUSPECT, 192
     Message Route213_Text_Arc2RaidPickBadLuck
@@ -989,9 +991,9 @@ Route213_Arc2LedgerGarius:
     GoTo Route213_Arc2LedgerDone
     End
 
-Route213_Arc2LedgerRuth:
+Route213_Arc2LedgerAlice:
     AddVar VAR_ARC2_SUSPECT, 128
-    Message Route213_Text_Arc2RaidPickRuth
+    Message Route213_Text_Arc2RaidPickAlice
     GoTo Route213_Arc2LedgerDone
     End
 
@@ -1048,17 +1050,19 @@ Route213_Arc2Looker:
     ReleaseAll
     End
 
-Route213_Arc2Ruth:
+Route213_Arc2Alice:
     PlaySE SE_CONFIRM_sseq_3
     LockAll
     FacePlayer
-    GoToIfGe VAR_ARC2_PROGRESS, 82, Route213_Arc2RuthRift
-    Message Route213_Text_Arc2RaidMouthRuth
+    GoToIfGe VAR_ARC2_PROGRESS, 82, Route213_Arc2AliceRift
+    BufferCounterpartName 7
+    Message Route213_Text_Arc2RaidMouthAlice
     GoTo Route213_Arc2TalkEnd
     End
 
-Route213_Arc2RuthRift:
-    Message Route213_Text_Arc2RaidRuthWait
+Route213_Arc2AliceRift:
+    BufferCounterpartName 7
+    Message Route213_Text_Arc2RaidAliceWait
     GoTo Route213_Arc2TalkEnd
     End
 
@@ -1201,6 +1205,7 @@ Route213_Arc2BeachBattle:
     Message Route213_Text_Arc2BeachCyrusWait
     WaitABPadPress
     CloseMessage
+    BufferCounterpartName 7
     Message Route213_Text_Arc2BeachCyrusAlone
     WaitABPadPress
     CloseMessage
@@ -1209,21 +1214,22 @@ Route213_Arc2BeachBattle:
     ApplyMovement LOCALID_PLAYER, Route213_Arc2Movement_WatchSouthWest
     WaitMovement
     RemoveObject LOCALID_ARC2_CYRUS
-    // Ruth comes down the beach
-    SetObjectEventPos LOCALID_ARC2_RUTH, 695, 832
-    SetObjectEventDir LOCALID_ARC2_RUTH, DIR_EAST
+    // Alice comes down the beach
+    SetObjectEventPos LOCALID_ARC2_ALICE, 695, 832
+    SetObjectEventDir LOCALID_ARC2_ALICE, DIR_EAST
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_18
-    AddObject LOCALID_ARC2_RUTH
-    ApplyMovement LOCALID_ARC2_RUTH, Route213_Arc2Movement_RuthComeDown
+    AddObject LOCALID_ARC2_ALICE
+    ApplyMovement LOCALID_ARC2_ALICE, Route213_Arc2Movement_AliceComeDown
     WaitMovement
     ApplyMovement LOCALID_PLAYER, Route213_Arc2Movement_FaceWest
     WaitMovement
-    Message Route213_Text_Arc2BeachRuth
+    BufferCounterpartName 7
+    Message Route213_Text_Arc2BeachAlice
     WaitABPadPress
     CloseMessage
-    ApplyMovement LOCALID_ARC2_RUTH, Route213_Arc2Movement_RuthLeave
+    ApplyMovement LOCALID_ARC2_ALICE, Route213_Arc2Movement_AliceLeave
     WaitMovement
-    RemoveObject LOCALID_ARC2_RUTH
+    RemoveObject LOCALID_ARC2_ALICE
     // Garius leaves without a word
     ApplyMovement LOCALID_ARC2_GARIUS, Route213_Arc2Movement_GariusLeave
     WaitMovement
@@ -1248,7 +1254,7 @@ Route213_Arc2SetCyrusTeam:
 
 // The ledger decode (screenplay_v2 "Reading it"): VAR_ARC2_SUSPECT copied to VAR_0x8008, the answered bits peeled
 // off (recorded in VAR_MAP_LOCAL_0x12-15 for L3-L0), then each leak's pick peeled from the top. Picks are counted
-// into VAR_0x8004 Cyrus, 0x8005 Garius, 0x8006 Ruth, 0x8007 Bad luck; a leak that was never answered counts for
+// into VAR_0x8004 Cyrus, 0x8005 Garius, 0x8006 Alice, 0x8007 Bad luck; a leak that was never answered counts for
 // nobody. (Normal play answers all four.)
 Route213_Arc2CountLedger:
     SetVar VAR_0x8004, 0
@@ -1303,7 +1309,7 @@ Route213_Arc2Answered0:
     Return
 
 // In: VAR_MAP_LOCAL_0x16 = the leak's unit (64/16/4/1), VAR_MAP_LOCAL_0x17 = answered. Peels 3, 2 or 1 units off
-// VAR_0x8008 (Bad luck, Ruth, Garius; none = Cyrus) and counts the pick if the leak was answered.
+// VAR_0x8008 (Bad luck, Alice, Garius; none = Cyrus) and counts the pick if the leak was answered.
 Route213_Arc2PeelLeak:
     SetVar VAR_MAP_LOCAL_0x18, VAR_MAP_LOCAL_0x16
     AddVar VAR_MAP_LOCAL_0x18, VAR_MAP_LOCAL_0x16
@@ -1311,7 +1317,7 @@ Route213_Arc2PeelLeak:
     AddVar VAR_MAP_LOCAL_0x19, VAR_MAP_LOCAL_0x16
     // _16 = 1 unit, _18 = 2 units, _19 = 3 units
     GoToIfGe VAR_0x8008, VAR_MAP_LOCAL_0x19, Route213_Arc2PeelBadLuck
-    GoToIfGe VAR_0x8008, VAR_MAP_LOCAL_0x18, Route213_Arc2PeelRuth
+    GoToIfGe VAR_0x8008, VAR_MAP_LOCAL_0x18, Route213_Arc2PeelAlice
     GoToIfGe VAR_0x8008, VAR_MAP_LOCAL_0x16, Route213_Arc2PeelGarius
     GoToIfEq VAR_MAP_LOCAL_0x17, 0, Route213_Arc2Return
     AddVar VAR_0x8004, 1
@@ -1323,7 +1329,7 @@ Route213_Arc2PeelBadLuck:
     AddVar VAR_0x8007, 1
     Return
 
-Route213_Arc2PeelRuth:
+Route213_Arc2PeelAlice:
     SubVar VAR_0x8008, VAR_MAP_LOCAL_0x18
     GoToIfEq VAR_MAP_LOCAL_0x17, 0, Route213_Arc2Return
     AddVar VAR_0x8006, 1
@@ -1335,12 +1341,13 @@ Route213_Arc2PeelGarius:
     AddVar VAR_0x8005, 1
     Return
 
-// First match wins: Cyrus 3-4, Bad luck 3-4, Ruth 2+, Garius 2+, anything else
+// First match wins: Cyrus 3-4, Bad luck 3-4, Alice 2+, Garius 2+, anything else
 Route213_Arc2GariusOpening:
     GoToIfGe VAR_0x8004, 3, Route213_Arc2OpeningCyrus
     GoToIfGe VAR_0x8007, 3, Route213_Arc2OpeningBadLuck
-    GoToIfGe VAR_0x8006, 2, Route213_Arc2OpeningRuth
+    GoToIfGe VAR_0x8006, 2, Route213_Arc2OpeningAlice
     GoToIfGe VAR_0x8005, 2, Route213_Arc2OpeningGarius
+    BufferCounterpartName 7
     Message Route213_Text_Arc2BeachGariusMixed
     Return
 
@@ -1349,14 +1356,17 @@ Route213_Arc2OpeningCyrus:
     Return
 
 Route213_Arc2OpeningBadLuck:
+    BufferCounterpartName 7
     Message Route213_Text_Arc2BeachGariusBadLuck
     Return
 
-Route213_Arc2OpeningRuth:
-    Message Route213_Text_Arc2BeachGariusRuth
+Route213_Arc2OpeningAlice:
+    BufferCounterpartName 7
+    Message Route213_Text_Arc2BeachGariusAlice
     Return
 
 Route213_Arc2OpeningGarius:
+    BufferCounterpartName 7
     Message Route213_Text_Arc2BeachGariusGarius
     Return
 
@@ -1403,7 +1413,7 @@ Route213_Arc2Movement_LookerSlipAhead:
     EndMovement
 
     .balign 4, 0
-Route213_Arc2Movement_RuthRunIn:
+Route213_Arc2Movement_AliceRunIn:
     WalkFastEast 12
     WalkFastNorth
     FaceEast
@@ -1482,14 +1492,14 @@ Route213_Arc2Movement_WatchSouthWest:
     EndMovement
 
     .balign 4, 0
-Route213_Arc2Movement_RuthComeDown:
+Route213_Arc2Movement_AliceComeDown:
     WalkNormalEast 16
     WalkNormalNorth 3
     FaceEast
     EndMovement
 
     .balign 4, 0
-Route213_Arc2Movement_RuthLeave:
+Route213_Arc2Movement_AliceLeave:
     WalkNormalSouth 3
     WalkNormalWest 16
     EndMovement

@@ -34,9 +34,9 @@ SandgemTownCounterpartHouse1F_Twin:
     GoTo SandgemTownCounterpartHouse1F_SameAsMyBigSibling
 
 SandgemTownCounterpartHouse1F_SameAsMyBigSibling:
-    // Arc 1: this is Ruth's family home, so the kid always talks about a big sister.
-    GoTo SandgemTownCounterpartHouse1F_SameAsMyBigSister
-    End
+    GetPlayerGender VAR_RESULT
+    GoToIfEq VAR_RESULT, GENDER_MALE, SandgemTownCounterpartHouse1F_SameAsMyBigSister
+    GoTo SandgemTownCounterpartHouse1F_SameAsMyBigBrother
 
 SandgemTownCounterpartHouse1F_SameAsMyBigSister:
     BufferPlayerName 0

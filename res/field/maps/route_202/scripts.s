@@ -10,7 +10,7 @@
     ScriptEntry Route202_TrainerTipsSignpost
     ScriptEntry Route202_CoordEvent_CatchingTutorial
     ScriptEntry Route202_Counterpart
-    ScriptEntry Route202_Arc1RuthTalk
+    ScriptEntry Route202_Arc1AliceTalk
     ScriptEntry Route202_Arc1PilgrimOldMan
     ScriptEntry Route202_Arc1PilgrimFather
     ScriptEntry Route202_Arc1PilgrimSailor
@@ -24,19 +24,10 @@
 
 Route202_OnTransition:
     CallIfGe VAR_ROUTE_202_STATE, 2, Route202_SetCounterpartPokeRadarPosition
-    // Arc 1: Ruth (LOCALID_COUNTERPART) waits for the lesson only once the lab is done (state 11+).
-    CallIfEq VAR_ROUTE_202_STATE, 0, Route202_Arc1SetRuthVisibility
-    CallIfEq VAR_ROUTE_202_STATE, 1, Route202_Arc1HideRuth
+    // Arc 1: Alice (LOCALID_COUNTERPART) waits for the lesson only once the lab is done (state 11+).
+    CallIfEq VAR_ROUTE_202_STATE, 0, Route202_Arc1SetAliceVisibility
+    CallIfEq VAR_ROUTE_202_STATE, 1, Route202_Arc1HideAlice
     Call Route202_Arc1SetPilgrimVisibility
-    SetVar VAR_OBJ_GFX_ID_0, OBJ_EVENT_GFX_DP_PLAYER_F /* Ruth placeholder (D1) */
-    End
-
-Route202_SetCounterpartGraphicsDawn:
-    SetVar VAR_OBJ_GFX_ID_0, OBJ_EVENT_GFX_PLAYER_F
-    End
-
-Route202_SetCounterpartGraphicsLucas:
-    SetVar VAR_OBJ_GFX_ID_0, OBJ_EVENT_GFX_PLAYER_M
     End
 
 Route202_SetCounterpartPokeRadarPosition:
@@ -63,7 +54,7 @@ Route202_TrainerTipsSignpost:
 
 Route202_CoordEvent_CatchingTutorial:
     LockAll
-    // Arc 1: no lesson before the lab (Ruth isn't here yet); step the player back.
+    // Arc 1: no lesson before the lab (Alice isn't here yet); step the player back.
     GoToIfLt VAR_ARC1_PROGRESS, 11, Route202_Arc1PushBack
     ApplyMovement LOCALID_COUNTERPART, Route202_Movement_CounterpartNoticePlayer
     ApplyMovement LOCALID_PLAYER, Route202_Movement_PlayerDelay
@@ -102,11 +93,12 @@ Route202_CounterpartWalkToPlayerZ829:
     GoTo Route202_CheckStartCatchingTutorial
 
 Route202_CheckStartCatchingTutorial:
-    // Arc 1 scene 10: no catching tutorial (everyone has played Platinum). Ruth stops beside the
+    // Arc 1 scene 10: no catching tutorial (everyone has played Platinum). Alice stops beside the
     // player, hands over 5 Poke Balls and the Town Map, and leaves. No Parcel gate and no gender
     // branches; the stock text paths below are left in place, unreachable.
     CallCommonScript CommonScript_SetCounterpartBGM
-    Message Route202_Text_Arc1RuthTakeThese
+    BufferCounterpartName 7
+    Message Route202_Text_Arc1AliceTakeThese
     SetVar VAR_0x8004, ITEM_POKE_BALL
     SetVar VAR_0x8005, 5
     CallCommonScript CommonScript_AddItemQuantity
@@ -114,15 +106,19 @@ Route202_CheckStartCatchingTutorial:
     SetVar VAR_0x8005, 1
     CallCommonScript CommonScript_AddItemQuantity
     // The one catching rule the game does teach: Alpha Pokemon can't be caught.
-    Message Route202_Text_Arc1RuthAlphaWarning
-    Message Route202_Text_Arc1RuthAlphaCantCatch
-    Message Route202_Text_Arc1RuthPortalReader
-    Message Route202_Text_Arc1RuthAnyway
+    BufferCounterpartName 7
+    Message Route202_Text_Arc1AliceAlphaWarning
+    BufferCounterpartName 7
+    Message Route202_Text_Arc1AliceAlphaCantCatch
+    BufferCounterpartName 7
+    Message Route202_Text_Arc1AlicePortalReader
+    BufferCounterpartName 7
+    Message Route202_Text_Arc1AliceAnyway
     CloseMessage
     GetPlayerMapPos VAR_0x8004, VAR_0x8005
-    GoToIfEq VAR_0x8005, 829, Route202_Arc1RuthExitNorth
-    ApplyMovement LOCALID_COUNTERPART, Route202_Movement_Arc1RuthExitSouth
-    GoTo Route202_Arc1RuthExitWalk
+    GoToIfEq VAR_0x8005, 829, Route202_Arc1AliceExitNorth
+    ApplyMovement LOCALID_COUNTERPART, Route202_Movement_Arc1AliceExitSouth
+    GoTo Route202_Arc1AliceExitWalk
     End
 
 Route202_DawnIllDemonstrateHowToCatch:
@@ -595,21 +591,21 @@ Route202_Arc1PilgrimsWalkHome:
     SetObjectEventMovementType 10, MOVEMENT_TYPE_WANDER_NORTH_AND_SOUTH
     Return
 
-Route202_Arc1SetRuthVisibility:
+Route202_Arc1SetAliceVisibility:
     SetFlag FLAG_HIDE_ROUTE_202_COUNTERPART
     GoToIfLt VAR_ARC1_PROGRESS, 11, Route202_Arc1Return
     ClearFlag FLAG_HIDE_ROUTE_202_COUNTERPART
 Route202_Arc1Return:
     Return
 
-Route202_Arc1HideRuth:
+Route202_Arc1HideAlice:
     SetFlag FLAG_HIDE_ROUTE_202_COUNTERPART
     Return
 
-Route202_Arc1RuthExitNorth:
-    ApplyMovement 3, Route202_Movement_Arc1RuthExitViaNorth
-Route202_Arc1RuthExitWalk:
-    ApplyMovement LOCALID_PLAYER, Route202_Movement_Arc1PlayerWatchRuth
+Route202_Arc1AliceExitNorth:
+    ApplyMovement 3, Route202_Movement_Arc1AliceExitViaNorth
+Route202_Arc1AliceExitWalk:
+    ApplyMovement LOCALID_PLAYER, Route202_Movement_Arc1PlayerWatchAlice
     WaitMovement
     CallCommonScript CommonScript_FadeToDefaultMusic_3
     RemoveObject 3
@@ -633,36 +629,37 @@ Route202_Arc1PushBack:
     ReleaseAll
     End
 
-Route202_Arc1RuthTalk:
+Route202_Arc1AliceTalk:
     GoToIfGe VAR_ROUTE_202_STATE, 2, Route202_Counterpart
     PlaySE SE_CONFIRM_sseq_3
     LockAll
     FacePlayer
-    Message Route202_Text_Arc1RuthTalk
+    BufferCounterpartName 7
+    Message Route202_Text_Arc1AliceTalk
     WaitButton
     CloseMessage
     ReleaseAll
     End
 
     .balign 4, 0
-// Ruth is at (179,z), the player at (180,z) on the coord tile. Row 830 is solid west of x180 and
+// Alice is at (179,z), the player at (180,z) on the coord tile. Row 830 is solid west of x180 and
 // rows 832-833 are open only at x184-189, so she goes round the player and back south along x184
 // toward Sandgem.
-Route202_Movement_Arc1RuthExitSouth:
+Route202_Movement_Arc1AliceExitSouth:
     WalkNormalSouth
     WalkNormalEast 5
     WalkNormalSouth 9
     EndMovement
 
     .balign 4, 0
-Route202_Movement_Arc1RuthExitViaNorth:
+Route202_Movement_Arc1AliceExitViaNorth:
     WalkNormalNorth
     WalkNormalEast 5
     WalkNormalSouth 9
     EndMovement
 
     .balign 4, 0
-Route202_Movement_Arc1PlayerWatchRuth:
+Route202_Movement_Arc1PlayerWatchAlice:
     Delay8 6
     WalkOnSpotNormalEast
     Delay8 4

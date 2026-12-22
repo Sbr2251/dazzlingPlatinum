@@ -634,7 +634,7 @@ DWLostTower_FindCyrusV2:
     GoTo DWLostTower_FindCyrusBattle
     End
 
-// Cyrus's hint after two falls (Ruth's voice in the Resonator; the
+// Cyrus's hint after two falls (Alice's voice in the Resonator; the
 // frame hook arms VAR_MAP_LOCAL_0x09, the init frame table starts this).
 // Clear the pending flag first (the HoneyFall pattern): the fall
 // counter lives in the engine, this var is only the trigger.
@@ -643,6 +643,7 @@ DWLostTower_Hint:
     LockAll
     GoToIfEq VAR_MAP_LOCAL_0x08, 2, DWLostTower_HintRune
     GoToIfGe VAR_ARC2_PROGRESS, 94, DWLostTower_HintDeeper
+    BufferCounterpartName 7
     Message DWLostTower_Text_HintWall
     WaitButton
     CloseMessage
@@ -650,6 +651,7 @@ DWLostTower_Hint:
     End
 
 DWLostTower_HintDeeper:
+    BufferCounterpartName 7
     Message DWLostTower_Text_HintDeeper
     WaitButton
     CloseMessage
@@ -657,6 +659,7 @@ DWLostTower_HintDeeper:
     End
 
 DWLostTower_HintRune:
+    BufferCounterpartName 7
     Message DWLostTower_Text_HintRune
     WaitButton
     CloseMessage

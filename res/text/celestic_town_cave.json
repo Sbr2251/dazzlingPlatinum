@@ -451,9 +451,9 @@
       ]
     },
     {
-      "id": "CelesticTownCave_Text_Arc2RuthVeilstone",
+      "id": "CelesticTownCave_Text_Arc2AliceVeilstone",
       "en_US": [
-        "Ruth: I'll go on ahead to Veilstone,\n",
+        "{STRVAR_1 3, 7, 0}: I'll go to Veilstone,\n",
         "too. Maylene wants my readings.\r"
       ]
     },
@@ -480,9 +480,9 @@
       ]
     },
     {
-      "id": "CelesticTownCave_Text_Arc2RuthWhoWasThat",
+      "id": "CelesticTownCave_Text_Arc2AliceWhoWasThat",
       "en_US": [
-        "Ruth: Who WAS that?\r",
+        "{STRVAR_1 3, 7, 0}: Who WAS that?\r",
         "...How did he know we'd be here?\r"
       ]
     },

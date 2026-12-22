@@ -28,23 +28,23 @@
       "en_US": "The Poketch buzzes."
     },
     {
-      "id": "SolaceonRuinsRoom2NortheastDeadEnd_Text_Ruth31",
+      "id": "SolaceonRuinsRoom2NortheastDeadEnd_Text_Alice31",
       "en_US": [
-        "Ruth: One of the sources just\n",
+        "{STRVAR_1 3, 7, 0}: One of the sources just\n",
         "dropped! Two to go."
       ]
     },
     {
-      "id": "SolaceonRuinsRoom2NortheastDeadEnd_Text_Ruth32",
+      "id": "SolaceonRuinsRoom2NortheastDeadEnd_Text_Alice32",
       "en_US": [
-        "Ruth: That's two! The big one at the\n",
-        "bottom is flickering now."
+        "{STRVAR_1 3, 7, 0}: That's two! The big one at\n",
+        "the bottom is flickering now."
       ]
     },
     {
-      "id": "SolaceonRuinsRoom2NortheastDeadEnd_Text_Ruth33",
+      "id": "SolaceonRuinsRoom2NortheastDeadEnd_Text_Alice33",
       "en_US": [
-        "Ruth: All three are down! The\n",
+        "{STRVAR_1 3, 7, 0}: All three are down! The\n",
         "reading on the vault door\r",
         "just went flat!\r",
         "Go. Before somebody switches them\n",

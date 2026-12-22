@@ -576,7 +576,7 @@
     {
       "id": "HearthomeCity_Text_GariusStupidStone",
       "en_US": [
-        "{STRVAR_1 3, 0, 0}: Ruth gave me this stupid\n",
+        "{STRVAR_1 3, 0, 0}: {STRVAR_1 3, 7, 0} gave me this stupid\n",
         "stone. It won't do a thing for me.\r",
         "...Whatever. Battle me."
       ]

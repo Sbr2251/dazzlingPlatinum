@@ -4,9 +4,9 @@
 
 // Arc 2 (s-floaroma), scene 2.9 morning. Stock Galactic content is gone: the door guard (local 0) is hidden
 // for good by FLAG_MAP_LOCAL_0x3E (map-local temp, set every load), the door is never locked (no Works Key),
-// and the stock Looker scene (VAR_UNK_0x411E) is never armed. Ruth (local 8) and Cyrus (local 9) are shown at
+// and the stock Looker scene (VAR_UNK_0x411E) is never armed. Alice (local 8) and Cyrus (local 9) are shown at
 // progress 20 only (FLAG_MAP_LOCAL_HIDE_OBSTACLE_16, map-local temp): the frame script walks them in and sets 21.
-#define LOCALID_ARC2_RUTH  8
+#define LOCALID_ARC2_ALICE  8
 #define LOCALID_ARC2_CYRUS 9
 
 
@@ -268,7 +268,6 @@ ValleyWindworksOutside_Movement_LookerLeave:
     EndMovement
 
 ValleyWindworksOutside_Arc2SetObjects:
-    SetVar VAR_OBJ_GFX_ID_0, OBJ_EVENT_GFX_DP_PLAYER_F /* Ruth placeholder (D1) */
     SetFlag FLAG_MAP_LOCAL_0x3E
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_16
     GoToIfNe VAR_ARC2_PROGRESS, 20, ValleyWindworksOutside_Arc2SetObjectsEnd
@@ -276,24 +275,24 @@ ValleyWindworksOutside_Arc2SetObjects:
 ValleyWindworksOutside_Arc2SetObjectsEnd:
     Return
 
-// Progress 20 (frame table): morning. The player was warped to (245,658) facing north; Ruth (243,656) and
+// Progress 20 (frame table): morning. The player was warped to (245,658) facing north; Alice (243,656) and
 // Cyrus (244,656) stand at the gate, then walk into the building.
 ValleyWindworksOutside_Arc2Morning:
     LockAll
     Message ValleyWindworksOutside_Text_Arc2NextMorning
     WaitABPadPress
     CloseMessage
-    ApplyMovement LOCALID_ARC2_RUTH, ValleyWindworksOutside_Movement_Arc2RuthWalkIn
+    ApplyMovement LOCALID_ARC2_ALICE, ValleyWindworksOutside_Movement_Arc2AliceWalkIn
     ApplyMovement LOCALID_ARC2_CYRUS, ValleyWindworksOutside_Movement_Arc2CyrusWalkIn
     WaitMovement
-    RemoveObject LOCALID_ARC2_RUTH
+    RemoveObject LOCALID_ARC2_ALICE
     RemoveObject LOCALID_ARC2_CYRUS
     SetVar VAR_ARC2_PROGRESS, 21
     ReleaseAll
     End
 
     .balign 4, 0
-ValleyWindworksOutside_Movement_Arc2RuthWalkIn:
+ValleyWindworksOutside_Movement_Arc2AliceWalkIn:
     FaceSouth
     Delay8 2
     FaceNorth
