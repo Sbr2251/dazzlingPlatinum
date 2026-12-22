@@ -454,6 +454,400 @@ def preview(arr, pal, path):
     im.resize((W * 3, H * 3), Image.NEAREST).save(path)
 
 
+
+
+# --- 16:9 widescreen main menu (342x192 native 2D, stored as 344x192 / 43x24 tiles) ---
+
+WW = 344
+WVIS = 342
+WIDE_BADGE_FILL = 64
+WIDE_BADGE_RIM = 72
+WIDE_GENERAL = 80
+WIDE_BADGE_X = 84
+WIDE_BADGE_Y = 120
+WIDE_BADGE_STEP = 11
+
+
+def wide_background():
+    import math, random
+    rng = random.Random(2026)
+    im = Image.new("RGBA", (WW, H))
+    px = im.load()
+    for y in range(H):
+        c = ts.lerp(ts.SKY_TOP, ts.SKY_BOTTOM, (y / (H - 1)) ** 0.8)
+        for x in range(WW):
+            d = math.hypot((x - WVIS / 2.0) / 195.0, (y - 74) / 76.0)
+            g = max(0.0, 1.0 - d) ** 2
+            px[x, y] = ts.lerp(c, (64, 16, 76), g * 0.58) + (255,)
+    for _ in range(54):
+        x, y = rng.randrange(WVIS), rng.randrange(16, H - 24)
+        b = rng.choice([70, 95, 125, 175])
+        px[x, y] = (b, int(b * 0.75), b, 255)
+    for x, y in [(14, 38), (326, 48), (312, 146), (26, 144), (171, 18)]:
+        for dx, dy in [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)]:
+            if 0 <= x + dx < WW and 0 <= y + dy < H:
+                px[x + dx, y + dy] = (205, 175, 235, 255) if (dx, dy) == (0, 0) else (110, 80, 145, 255)
+    layer = Image.new("RGBA", (WW * SS, H * SS), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    for y_edge, down, seed in [(6, True, 21), (H - 5, False, 22)]:
+        r = random.Random(seed)
+        pts = []
+        x = 0
+        while x <= WW:
+            pts.append((x, y_edge + (r.uniform(0, 5) if down else -r.uniform(0, 5))))
+            x += r.uniform(8, 18)
+        pts.append((WW, pts[-1][1]))
+        edge = 0 if down else H
+        poly = [(0, edge)] + pts + [(WW, edge)]
+        d.polygon([(px0 * SS, py0 * SS) for px0, py0 in poly], fill=(4, 0, 6, 255))
+        d.line([(px0 * SS, py0 * SS) for px0, py0 in pts], fill=(120, 70, 170, 255), width=SS)
+        inner = [(px0, py0 + (2 if down else -2)) for px0, py0 in pts]
+        d.line([(px0 * SS, py0 * SS) for px0, py0 in inner], fill=(40, 12, 58, 255), width=SS)
+    im.alpha_composite(layer.resize((WW, H), Image.LANCZOS))
+    return im
+
+
+def wide_panel(img, box, fill=PANEL, alpha=225, edge=EDGE, glow=True, radius=5):
+    x0, y0, x1, y1 = box
+    lay = Image.new("RGBA", (WW * SS, H * SS), (0, 0, 0, 0))
+    d = ImageDraw.Draw(lay)
+    d.rounded_rectangle([x0 * SS, y0 * SS, x1 * SS, y1 * SS], radius * SS, fill=fill + (alpha,), outline=edge + (255,), width=SS)
+    d.line([((x0 + radius) * SS, (y0 + 2) * SS), ((x1 - radius) * SS, (y0 + 2) * SS)], fill=(90, 60, 140, 255), width=SS)
+    lay = lay.resize((WW, H), Image.LANCZOS)
+    if glow:
+        a = lay.split()[3].filter(ImageFilter.GaussianBlur(4)).point(lambda v: int(v * 0.52))
+        g = Image.new("RGBA", (WW, H), (150, 70, 255, 0))
+        g.putalpha(a)
+        img.alpha_composite(g)
+    img.alpha_composite(lay)
+
+
+def wide_chevron(img, cx, cy, left, bright):
+    lay = Image.new("RGBA", (WW * SS, H * SS), (0, 0, 0, 0))
+    d = ImageDraw.Draw(lay)
+    s = 5
+    if left:
+        pts = [(cx + s * 0.6, cy - s), (cx - s * 0.6, cy), (cx + s * 0.6, cy + s)]
+    else:
+        pts = [(cx - s * 0.6, cy - s), (cx + s * 0.6, cy), (cx - s * 0.6, cy + s)]
+    d.line([(x * SS, y * SS) for x, y in pts], fill=(WHITE if bright else LAV_DIM) + (255,), width=int(2.2 * SS), joint="curve")
+    lay = lay.resize((WW, H), Image.LANCZOS)
+    a = lay.split()[3].filter(ImageFilter.GaussianBlur(2.5))
+    g = Image.new("RGBA", (WW, H), (170, 90, 255, 0))
+    g.putalpha(a)
+    img.alpha_composite(g)
+    img.alpha_composite(lay)
+
+
+def wide_pokeball(img, cx, cy, r):
+    lay = Image.new("RGBA", (WW * SS, H * SS), (0, 0, 0, 0))
+    d = ImageDraw.Draw(lay)
+    R = r * SS
+    X, Y = cx * SS, cy * SS
+    d.pieslice([X - R, Y - R, X + R, Y + R], 180, 360, fill=(120, 60, 200, 255))
+    d.pieslice([X - R, Y - R, X + R, Y + R], 0, 180, fill=(230, 226, 240, 255))
+    d.rectangle([X - R, Y - SS * 1.2, X + R, Y + SS * 1.2], fill=(20, 8, 30, 255))
+    d.ellipse([X - R, Y - R, X + R, Y + R], outline=(20, 8, 30, 255), width=int(SS * 1.4))
+    d.ellipse([X - R * 0.32, Y - R * 0.32, X + R * 0.32, Y + R * 0.32], fill=(20, 8, 30, 255))
+    d.ellipse([X - R * 0.2, Y - R * 0.2, X + R * 0.2, Y + R * 0.2], fill=(250, 250, 255, 255))
+    d.arc([X - R * 0.75, Y - R * 0.75, X + R * 0.75, Y + R * 0.75], 200, 250, fill=(210, 170, 255, 255), width=SS)
+    img.alpha_composite(lay.resize((WW, H), Image.LANCZOS))
+
+
+def wide_trainer_portrait(img, fx0, fy0, cls):
+    spr = Image.open(os.path.join(REPO, "res", "trainers", "classes", cls, "front.png"))
+    rgba = spr.convert("RGBA")
+    px, idx = rgba.load(), spr.load()
+    for yy in range(spr.height):
+        for xx in range(spr.width):
+            if idx[xx, yy] == 0:
+                px[xx, yy] = (0, 0, 0, 0)
+    rgba = rgba.crop(rgba.getbbox())
+    sx = fx0 + 26 - rgba.width // 2
+    sy = fy0 + 74 - rgba.height
+    clip = Image.new("RGBA", (WW, H), (0, 0, 0, 0))
+    clip.alpha_composite(rgba, (sx, sy))
+    mask = Image.new("L", (WW, H), 0)
+    ImageDraw.Draw(mask).rounded_rectangle([fx0 + 1, fy0 + 1, fx0 + 51, fy0 + 75], 3, fill=255)
+    clip.putalpha(Image.composite(clip.split()[3], Image.new("L", (WW, H), 0), mask))
+    img.alpha_composite(clip)
+
+
+def wide_badge_masks():
+    fills, rims = [], []
+    for i in range(8):
+        cx = (WIDE_BADGE_X + i * WIDE_BADGE_STEP + 5) * SS
+        cy = (WIDE_BADGE_Y + 5) * SS
+        r = 4.3 * SS
+        outer = Image.new("L", (WW * SS, H * SS), 0)
+        ImageDraw.Draw(outer).regular_polygon((cx, cy, r), 6, rotation=30, fill=255)
+        inner = Image.new("L", (WW * SS, H * SS), 0)
+        ImageDraw.Draw(inner).regular_polygon((cx, cy, r - SS * 1.1), 6, rotation=30, fill=255)
+        outer = outer.resize((WW, H), Image.BOX).point(lambda v: 255 if v >= 128 else 0)
+        inner = inner.resize((WW, H), Image.BOX).point(lambda v: 255 if v >= 128 else 0)
+        fills.append({(x, y) for y in range(H) for x in range(WW) if inner.getpixel((x, y))})
+        rims.append({(x, y) for y in range(H) for x in range(WW) if outer.getpixel((x, y)) and not inner.getpixel((x, y))})
+    return fills, rims
+
+
+def wide_tabs(img, active):
+    labels = ["CONTINUE", "NEW GAME"]
+    gap = 28
+    widths = [font.width(s) for s in labels]
+    total = sum(widths) + gap
+    x = (WVIS - total) // 2
+    for i, s in enumerate(labels):
+        on = i == active
+        text(img, x, 9, s, WHITE if on else LAV_DIM)
+        if on:
+            red_rule(img, x + widths[i] // 2, 23, widths[i] // 2 + 5)
+            red_rule(img, x + widths[i] // 2, 24, widths[i] // 2 + 1)
+        x += widths[i] + gap
+    cx = (WVIS - total) // 2 + widths[0] + gap // 2
+    img.alpha_composite(Image.new("RGBA", (2, 2), LAV_DIM + (255,)), (cx - 1, 15))
+
+
+def wide_hint_bar(img, active):
+    wide_panel(img, (18, 161, 324, 183), alpha=205, glow=False, radius=6)
+    def hc(x, y):
+        lay = Image.new("RGBA", (WW * SS, H * SS), (0, 0, 0, 0))
+        d = ImageDraw.Draw(lay)
+        d.ellipse([x * SS, y * SS, (x + 13) * SS, (y + 13) * SS], fill=(60, 30, 100, 255), outline=EDGE + (255,), width=SS)
+        return lay, d
+    # D-Pad Select
+    lay, d = hc(34, 165)
+    c, m = (34 + 6.5) * SS, (165 + 6.5) * SS
+    d.rectangle([c - 4 * SS, m - 1.2 * SS, c + 4 * SS, m + 1.2 * SS], fill=WHITE + (255,))
+    d.rectangle([c - 1.2 * SS, m - 4 * SS, c + 1.2 * SS, m + 4 * SS], fill=(150, 130, 190, 255))
+    img.alpha_composite(lay.resize((WW, H), Image.LANCZOS))
+    x = text(img, 34 + 17, 164, "Select", LAV) + 22
+    # A Confirm
+    lay, _ = hc(x, 165)
+    img.alpha_composite(lay.resize((WW, H), Image.LANCZOS))
+    text(img, x + 7, 164, "A", WHITE, center=True)
+    x = text(img, x + 17, 164, "Confirm", LAV) + 22
+    # B Back
+    lay, _ = hc(x, 165)
+    img.alpha_composite(lay.resize((WW, H), Image.LANCZOS))
+    text(img, x + 7, 164, "B", WHITE, center=True)
+    text(img, x + 17, 164, "Back", LAV)
+    # Subtle page indicator dots on right of hint bar
+    lay = Image.new("RGBA", (WW * SS, H * SS), (0, 0, 0, 0))
+    d = ImageDraw.Draw(lay)
+    y = 172
+    for i in range(2):
+        cx = 296 + i * 14
+        if i == active:
+            d.rounded_rectangle([(cx - 5) * SS, (y - 2) * SS, (cx + 5) * SS, (y + 2) * SS], 2 * SS, fill=WHITE + (255,))
+        else:
+            d.ellipse([(cx - 2) * SS, (y - 2) * SS, (cx + 2) * SS, (y + 2) * SS], fill=LAV_DIM + (255,))
+    img.alpha_composite(lay.resize((WW, H), Image.LANCZOS))
+
+
+def wide_screen(bg, active, trainer="player_male"):
+    img = bg.copy()
+    wide_tabs(img, active)
+    if active == 0:
+        # Unified 2-column Continue Card
+        wide_panel(img, (18, 28, 324, 156), alpha=235, glow=True)
+        # Left column: Trainer & Adventure Info
+        text(img, 26, 34, "CONTINUE")
+        red_rule(img, 26 + 26, 48, 26)
+        fx0, fy0 = 26, 53
+        wide_panel(img, (fx0, fy0, fx0 + 52, fy0 + 76), fill=SLOT_FILL, alpha=255, edge=SLOT_EDGE, glow=False, radius=3)
+        wide_trainer_portrait(img, fx0, fy0, trainer)
+        y = 54
+        for label in ["PLAYER", "TIME", "POKéDEX"]:
+            text(img, 84, y, label, LAV)
+            y += 17
+        text(img, 84, 105, "BADGES", LAV)
+        text(img, 26, 138, "LOCATION", LAV)
+        # Subtle vertical divider between Left (Trainer) and Right (Party)
+        for dy in range(36, 148):
+            a = int(170 * min(1.0, min(dy - 35, 149 - dy) / 14.0))
+            img.alpha_composite(Image.new("RGBA", (1, 1), EDGE + (a,)), (176, dy))
+        # Right column: 6-slot Party grid (2 cols x 3 rows, 8px tile aligned)
+        text(img, 184, 34, "PARTY")
+        red_rule(img, 184 + 17, 48, 17)
+        for sy in (50, 82, 114):
+            for sx in (183, 255):
+                wide_panel(img, (sx, sy, sx + 64, sy + 28), fill=SLOT_FILL, alpha=255, edge=SLOT_EDGE, glow=False, radius=4)
+        wide_chevron(img, 10, 92, True, bright=False)
+        wide_chevron(img, 332, 92, False, bright=True)
+    else:
+        # Unified centered New Game Card
+        wide_panel(img, (34, 28, 308, 156), alpha=235, glow=True)
+        text(img, 46, 35, "NEW GAME")
+        red_rule(img, 46 + 26, 49, 26)
+        cx = WVIS // 2
+        halo = Image.new("RGBA", (WW, H), (0, 0, 0, 0))
+        ImageDraw.Draw(halo).ellipse([cx - 28, 50, cx + 28, 106], fill=(150, 70, 255, 120))
+        img.alpha_composite(halo.filter(ImageFilter.GaussianBlur(8)))
+        wide_pokeball(img, cx, 78, 19)
+        text(img, cx, 102, "Begin a new adventure in the Distortion World.", WHITE, center=True)
+        text(img, cx, 120, "Starting a new game won't erase your save file", LAV, center=True)
+        text(img, cx, 134, "until you choose to save over it.", LAV, center=True)
+        wide_chevron(img, 10, 92, True, bright=True)
+        wide_chevron(img, 332, 92, False, bright=False)
+    wide_hint_bar(img, active)
+    return img
+
+
+def quantize_wide(images, first, overrides=None):
+    ncolors = 256 - first
+    g5 = []
+    for img in images:
+        px = img.load()
+        g5.append([ts.to555(px[x, y][:3], x, y) for y in range(H) for x in range(WW)])
+    allc = [c for arr in g5 for c in arr]
+    uniq = sorted(set(allc))
+    if len(uniq) > ncolors:
+        tmp = Image.new("RGB", (len(allc), 1))
+        tmp.putdata([tuple(v * 8 for v in c) for c in allc])
+        q = tmp.quantize(ncolors, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+        qpal = q.getpalette()[: ncolors * 3]
+        general = [tuple(min(31, round(qpal[i * 3 + k] / 8)) for k in range(3)) for i in range(ncolors)]
+        qd = list(q.getdata())
+        n = WW * H
+        idx = [[first + v for v in qd[i * n:(i + 1) * n]] for i in range(len(images))]
+    else:
+        general = uniq + [(0, 0, 0)] * (ncolors - len(uniq))
+        lut = {c: first + i for i, c in enumerate(uniq)}
+        idx = [[lut[c] for c in arr] for arr in g5]
+    if overrides:
+        for arr, ov in zip(idx, overrides):
+            for (x, y), v in ov.items():
+                arr[y * WW + x] = v
+    pal = [ts.to555(images[0].getpixel((0, 0))[:3], 1, 1)] + [(0, 0, 0)] * (first - 1) + general
+    assert len(pal) == 256
+    return idx, pal, len(uniq)
+
+
+def pack_wide_tiles(arr, extra_arr=None):
+    """Deduplicate 8x8 tiles (with h/v flip matching) into <= 1024 unique tiles and 512x256 screenblock maps."""
+    cols = WW // 8  # 43
+    rows = H // 8   # 24
+
+    def get_tile(a, tx, ty):
+        return tuple(a[(ty * 8 + r) * WW + tx * 8 + c] for r in range(8) for c in range(8))
+
+    def flip_h(t):
+        return tuple(t[r * 8 + (7 - c)] for r in range(8) for c in range(8))
+
+    def flip_v(t):
+        return tuple(t[(7 - r) * 8 + c] for r in range(8) for c in range(8))
+
+    tiles = []
+    lut = {}  # tile_bytes -> (tile_id, flip_bits)
+
+    def intern(t):
+        hit = lut.get(t)
+        if hit is not None:
+            return hit
+        tid = len(tiles)
+        tiles.append(t)
+        fh = flip_h(t)
+        fv = flip_v(t)
+        fhv = flip_h(fv)
+        lut.setdefault(fhv, (tid, 0xC00))
+        lut.setdefault(fv, (tid, 0x800))
+        lut.setdefault(fh, (tid, 0x400))
+        lut[t] = (tid, 0)
+        return (tid, 0)
+
+    def build_map(a):
+        # 512x256 DS text BG = two 32x32 screenblocks (2048 entries total)
+        entries = [0] * 2048
+        for ty in range(32):
+            src_y = min(ty, rows - 1)
+            for tx in range(cols):
+                tid, fl = intern(get_tile(a, tx, src_y))
+                val = (tid & 0x3FF) | fl
+                if tx < 32:
+                    entries[ty * 32 + tx] = val
+                else:
+                    entries[1024 + ty * 32 + (tx - 32)] = val
+        return entries
+
+    map_main = build_map(arr)
+    map_extra = build_map(extra_arr) if extra_arr is not None else None
+    assert len(tiles) <= 1024, f"Wide tiles overflow 1024 limit: {len(tiles)}"
+    return tiles, map_main, map_extra
+
+
+def save_tiles_png(path, tiles, pal):
+    # Pack tiles in a 32-tile-wide (256px) indexed 8bpp PNG so ntrgfx emits 1D tileset cleanly
+    trows = (len(tiles) + 31) // 32
+    img = Image.new("P", (256, trows * 8), 0)
+    ip = img.load()
+    for k, t in enumerate(tiles):
+        tx, ty = k % 32, k // 32
+        for i, v in enumerate(t):
+            ip[tx * 8 + i % 8, ty * 8 + i // 8] = v
+    flat = []
+    for c in pal:
+        flat += [v * 255 // 31 for v in c]
+    img.putpalette(flat)
+    img.save(path, transparency=0)
+    return img
+
+
+def write_nscr_512x256(path, entries):
+    assert len(entries) == 2048
+    data = struct.pack("<2048H", *entries)
+    nrcs = b"NRCS" + struct.pack("<IHHHHI", 0x14 + len(data), 512, 256, 1, 0, len(data)) + data
+    hdr = b"RCSN" + struct.pack("<HHIHH", 0xFEFF, 0x0100, 0x10 + len(nrcs), 0x10, 1)
+    with open(path, "wb") as f:
+        f.write(hdr + nrcs)
+
+
+def preview_wide(arr, pal, path):
+    im = Image.new("RGB", (WVIS, H))
+    px = im.load()
+    for y in range(H):
+        for x in range(WVIS):
+            c = pal[arr[y * WW + x]]
+            px[x, y] = tuple(v * 255 // 31 for v in c)
+    im.resize((WVIS * 3, H * 3), Image.NEAREST).save(path)
+
+
+def generate_wide(preview_dir=None):
+    wbg = wide_background()
+    fills, rims = wide_badge_masks()
+    badge_ov = {}
+    for i in range(8):
+        for pt in fills[i]:
+            badge_ov[pt] = WIDE_BADGE_FILL + i
+        for pt in rims[i]:
+            badge_ov[pt] = WIDE_BADGE_RIM + i
+    screens = [
+        wide_screen(wbg, 0, "player_male"),
+        wide_screen(wbg, 0, "player_female"),
+        wide_screen(wbg, 1),
+    ]
+    (w_cont_m, w_cont_f, w_newg), w_pal, n = quantize_wide(screens, WIDE_GENERAL, [badge_ov, badge_ov, {}])
+    for i in range(8):
+        w_pal[WIDE_BADGE_FILL + i] = ts.to555((40, 22, 66), 1, 1)
+        w_pal[WIDE_BADGE_RIM + i] = ts.to555((90, 70, 130), 1, 1)
+    print(f"wide: {n} colours before reduction")
+
+    cont_tiles, cont_m_map, cont_f_map = pack_wide_tiles(w_cont_m, w_cont_f)
+    newg_tiles, newg_map, _ = pack_wide_tiles(w_newg)
+    print(f"wide: continue={len(cont_tiles)} unique tiles, new_game={len(newg_tiles)} unique tiles")
+
+    save_tiles_png(os.path.join(OUT_DIR, "menu_wide_continue.png"), cont_tiles, w_pal)
+    write_nscr_512x256(os.path.join(OUT_DIR, "menu_wide_continue.NSCR"), cont_m_map)
+    write_nscr_512x256(os.path.join(OUT_DIR, "menu_wide_continue_female.NSCR"), cont_f_map)
+    save_tiles_png(os.path.join(OUT_DIR, "menu_wide_new_game.png"), newg_tiles, w_pal)
+    write_nscr_512x256(os.path.join(OUT_DIR, "menu_wide_new_game.NSCR"), newg_map)
+
+    if preview_dir:
+        os.makedirs(preview_dir, exist_ok=True)
+        preview_wide(w_cont_m, w_pal, os.path.join(preview_dir, "wide_continue_male.png"))
+        preview_wide(w_cont_f, w_pal, os.path.join(preview_dir, "wide_continue_female.png"))
+        preview_wide(w_newg, w_pal, os.path.join(preview_dir, "wide_new_game.png"))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--preview-dir", help="write 3x RGB previews of the decoded results here")
@@ -498,6 +892,8 @@ def main():
     write_nscr(os.path.join(OUT_DIR, "menu_bottom_continue.NSCR"), identity_map())
     save_png(os.path.join(OUT_DIR, "menu_bottom_new_game.png"), bnew, bot_pal)
     write_nscr(os.path.join(OUT_DIR, "menu_bottom_new_game.NSCR"), identity_map())
+
+    generate_wide(args.preview_dir)
 
     if args.preview_dir:
         os.makedirs(args.preview_dir, exist_ok=True)

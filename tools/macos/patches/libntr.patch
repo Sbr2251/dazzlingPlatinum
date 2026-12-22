@@ -5254,6 +5254,43 @@ index ff250dd..59336f9 100644
          #else
  		MI_CpuFill32((void *)REG_DB_DISPCNT_ADDR, 0,
  		             REG_DB_MASTER_BRIGHT_ADDR - REG_DB_DISPCNT_ADDR + 4);
+diff --git a/libraries/gx/src/gx_bgcnt.c b/libraries/gx/src/gx_bgcnt.c
+index 3f6d01d..5480dbd 100644
+--- a/libraries/gx/src/gx_bgcnt.c
++++ b/libraries/gx/src/gx_bgcnt.c
+@@ -183,9 +183,7 @@ void * G2_GetBG0CharPtr (void)
+ {
+ 	int baseBlock = 0x4000 * ((reg_G2_BG0CNT & REG_G2_BG0CNT_CHARBASE_MASK) >> REG_G2_BG0CNT_CHARBASE_SHIFT);
+ 
+-	#ifndef SDK_BUILD_ARM
+-    baseBlock = baseBlock & 131071;
+-    #endif
++
+ 	return (void *)(HW_BG_VRAM + getBGCharOffset_() + baseBlock);
+ }
+ 
+@@ -198,9 +196,7 @@ void * G2S_GetBG0CharPtr (void)
+ void * G2_GetBG1CharPtr (void)
+ {
+ 	int baseBlock = 0x4000 * ((reg_G2_BG1CNT & REG_G2_BG1CNT_CHARBASE_MASK) >> REG_G2_BG1CNT_CHARBASE_SHIFT);
+-    #ifndef SDK_BUILD_ARM
+-    baseBlock = baseBlock & 131071;
+-    #endif
++
+ 	return (void *)(HW_BG_VRAM + getBGCharOffset_() + baseBlock);
+ }
+ 
+@@ -218,9 +214,7 @@ void * G2_GetBG2CharPtr (void)
+ 	if (bgMode < 5 || !(bg & REG_G2_BG2CNT_COLORMODE_MASK)) {
+ 		int offset = getBGCharOffset_();
+ 		u32 blockID = (bg & REG_G2_BG2CNT_CHARBASE_MASK) >> REG_G2_BG2CNT_CHARBASE_SHIFT;
+-        #ifndef SDK_BUILD_ARM
+-        blockID = blockID % 8;
+-        #endif
++
+ 		return (void *)(HW_BG_VRAM + offset + 0x4000 * blockID);
+ 	} else {
+ 		return NULL;
 diff --git a/libraries/gx/src/gx_load3d.c b/libraries/gx/src/gx_load3d.c
 index c866e53..e25ca15 100644
 --- a/libraries/gx/src/gx_load3d.c

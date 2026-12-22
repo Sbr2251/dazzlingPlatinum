@@ -144,6 +144,8 @@ main_menu_picker_pngs = files(
     'menu_top_new_game.png',
     'menu_bottom_continue.png',
     'menu_bottom_new_game.png',
+    'menu_wide_continue.png',
+    'menu_wide_new_game.png',
 )
 
 main_menu_picker_ncgr = ncgr_gen.process(main_menu_picker_pngs,
@@ -160,6 +162,9 @@ main_menu_picker_nscr = copy_gen.process(files(
     'menu_top_new_game.NSCR',
     'menu_bottom_continue.NSCR',
     'menu_bottom_new_game.NSCR',
+    'menu_wide_continue.NSCR',
+    'menu_wide_continue_female.NSCR',
+    'menu_wide_new_game.NSCR',
 ))
 
 main_menu_graphics_order = files('main_menu_graphics.order')

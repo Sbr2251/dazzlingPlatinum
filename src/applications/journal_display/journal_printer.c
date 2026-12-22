@@ -104,12 +104,20 @@ static const WindowTemplate Unk_ov81_021D3508[] = {
     { 0x1, 0x4, 0x4, 0x1B, 0x12, 0xF, 0x31 }
 };
 
+static const WindowTemplate sWideJournalWindows[] = {
+    { 0x0, 0x3, 0x2, 0x24, 0x2, 0xF, 0x1 },
+    { 0x0, 0x4, 0x4, 0x24, 0x12, 0xF, 0x49 },
+    { 0x1, 0x3, 0x2, 0x24, 0x2, 0xF, 0x1 },
+    { 0x1, 0x4, 0x4, 0x24, 0x12, 0xF, 0x49 }
+};
+
 void JournalPrinter_AddWindows(JournalManager *journalManager)
 {
+    const WindowTemplate *templates = journalManager->wideMode ? sWideJournalWindows : Unk_ov81_021D3508;
     u32 i;
 
     for (i = 0; i < 4; i++) {
-        Window_AddFromTemplate(journalManager->bgConfig, &journalManager->window[i], &Unk_ov81_021D3508[i]);
+        Window_AddFromTemplate(journalManager->bgConfig, &journalManager->window[i], &templates[i]);
     }
 }
 

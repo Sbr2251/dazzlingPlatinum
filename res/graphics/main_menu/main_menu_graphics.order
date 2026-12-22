@@ -57,3 +57,10 @@ menu_bottom_continue.NSCR
 menu_bottom_new_game.NCGR
 menu_bottom_new_game.NCLR
 menu_bottom_new_game.NSCR
+menu_wide_continue.NCGR
+menu_wide_continue.NCLR
+menu_wide_continue.NSCR
+menu_wide_continue_female.NSCR
+menu_wide_new_game.NCGR
+menu_wide_new_game.NCLR
+menu_wide_new_game.NSCR

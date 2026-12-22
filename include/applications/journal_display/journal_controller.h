@@ -27,8 +27,8 @@ typedef struct JournalManager {
     MessageLoader *loader;
     StringTemplate *template;
     String *string;
-    u16 tilemapBuffer_5C[1024];
-    u16 tilemapBuffer_85C[1024];
+    u16 tilemapBuffer_5C[2048];
+    u16 tilemapBuffer_85C[2048];
     s8 page;
     u8 padding_105D;
     s8 state;
@@ -38,7 +38,9 @@ typedef struct JournalManager {
     u8 bgLayer2;
     u8 bgLayer3;
     u8 bgLayer4;
-    u8 unused[3];
+    u8 wideMode;
+    u8 wideActive;
+    u8 unused[1];
 } JournalManager;
 
 int JournalController_Init(ApplicationManager *appMan, int *state);
