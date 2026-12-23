@@ -1,6 +1,9 @@
 #include "battle/battle_textbox.h"
 #include "battle/battle_debug.h"
 #include "battle/battle_display.h"
+#ifdef SDK_PORT
+#include "battle/battle_hud.h"
+#endif
 #include "battle/battle_gen5_cam.h"
 #include "battle/battle_gen5_dialogue.h"
 #include "battle/battle_stage.h"
@@ -3406,8 +3409,16 @@ static void Task_ThrowTrainerBall(SysTask *task, void *data)
             trainerThrowBallData->state = 2;
         }
         break;
-    case 2:
-        ManagedSprite_OffsetPositionXY(trainerThrowBallData->battlerData->managedSprite, -5, 0);
+    case 2: {
+        int slide = 5;
+#ifdef SDK_PORT
+        // Keep the ball hand inside the viewport through the wind-up. The
+        // trainer can finish sliding off once the ball is in flight.
+        if (!trainerThrowBallData->gen5 && !(battleType & BATTLE_TYPE_DOUBLES) && BattleHud_IsWidePixelMode()) {
+            slide = ManagedSprite_GetAnimationFrame(trainerThrowBallData->battlerData->managedSprite) < 3 ? 2 : 8;
+        }
+#endif
+        ManagedSprite_OffsetPositionXY(trainerThrowBallData->battlerData->managedSprite, -slide, 0);
         ManagedSprite_GetPositionXY(trainerThrowBallData->battlerData->managedSprite, &x, &y);
 
         if (trainerThrowBallData->battlerData->ballRotation && !trainerThrowBallData->gen5) {
@@ -3452,6 +3463,7 @@ static void Task_ThrowTrainerBall(SysTask *task, void *data)
             trainerThrowBallData->state = 6;
         }
         break;
+    }
     case 3:
         ManagedSprite_GetPositionXY(trainerThrowBallData->battlerData->managedSprite, &x, &y);
         animFrame = ManagedSprite_GetAnimationFrame(trainerThrowBallData->battlerData->managedSprite);

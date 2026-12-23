@@ -6,6 +6,10 @@
 #include "struct_defs/seal_case.h"
 
 #include "applications/capsule_menu/main.h"
+#ifdef SDK_PORT
+#include "battle/battle_hud.h"
+#include "constants/graphics.h"
+#endif
 #include "battle_anim/battle_anim_helpers.h"
 #include "battle_anim/battle_anim_system.h"
 #include "battle_anim/battle_anim_util.h"
@@ -1950,6 +1954,40 @@ static BOOL ov12_02237694(BallRotation *param0)
     return 1;
 }
 
+#ifdef SDK_PORT
+enum { WIDE_BALL_CANVAS_WIDTH = 342 };
+
+static BOOL IsWideCapture(const BallThrow *ball)
+{
+    return ball->mode == BALL_THROW_MODE_THROW && BattleHud_IsWidePixelMode();
+}
+#endif
+
+static void DrawBall(BallRotation *ball)
+{
+#ifdef SDK_PORT
+    // Capture particles and the target use 256-wide battle coordinates. Only
+    // the ball's OBJ is on the 342-wide HUD. Project it at draw time so that
+    // the shake, release and particle code can still read its logical position.
+    // Escapes use a new quick-send-out actor. Keep that actor and the
+    // opening send-out on the same coordinate system as the 3D burst.
+    const BallThrow *throwData = &ball->unk_90;
+    BOOL sendOut = (throwData->mode == BALL_THROW_MODE_SEND_OUT_QUICK || throwData->mode == BALL_THROW_MODE_SEND_OUT)
+        && throwData->heapID == HEAP_ID_BATTLE && throwData->type <= 8;
+    if (IsWideCapture(throwData) || (sendOut && BattleHud_IsWidePixelMode())) {
+        Sprite *sprite = ball->unk_30->sprite;
+        VecFx32 logical = *Sprite_GetPosition(sprite);
+        VecFx32 projected = logical;
+        projected.x = logical.x * WIDE_BALL_CANVAS_WIDTH / HW_LCD_WIDTH + FX32_HALF;
+        Sprite_SetPosition(sprite, &projected);
+        SpriteSystem_DrawSprites(ball->unk_2C);
+        Sprite_SetPosition(sprite, &logical);
+        return;
+    }
+#endif
+    SpriteSystem_DrawSprites(ball->unk_2C);
+}
+
 static void ov12_022376D0(SysTask *param0, void *param1)
 {
     BOOL v0;
@@ -1961,7 +1999,7 @@ static void ov12_022376D0(SysTask *param0, void *param1)
 
     if (v1->unk_DC > 0) {
         v1->unk_DC--;
-        SpriteSystem_DrawSprites(v1->unk_2C);
+        DrawBall(v1);
         return;
     }
 
@@ -1975,7 +2013,7 @@ static void ov12_022376D0(SysTask *param0, void *param1)
         ManagedSprite_TickFrame(v1->unk_30);
     }
 
-    SpriteSystem_DrawSprites(v1->unk_2C);
+    DrawBall(v1);
 }
 
 BallRotation *ov12_02237728(BallThrow *param0)
@@ -2020,6 +2058,16 @@ BallRotation *ov12_02237728(BallThrow *param0)
     ov12_02237D8C(v0);
     ov12_022378A0(v0);
 
+#ifdef SDK_PORT
+    // The original high arc crosses behind the wide enemy HP bar. Keep
+    // the same 16 ticks and impact point, passing below the bar on the rise.
+    if (IsWideCapture(param0)) {
+        v0->unk_B8.unk_10 = 44;
+    } else if (param0->heapID == HEAP_ID_BATTLE && param0->type >= 6 && param0->type <= 8 && BattleHud_IsWidePixelMode()) {
+        // Player send-outs used to open at y=144, inside the message band.
+        v0->unk_B8.unk_06 -= 16;
+    }
+#endif
     v0->unk_1C = 1;
     v0->unk_28 = 0;
     v0->unk_CC = SysTask_Start(ov12_022376D0, v0, 1000);
@@ -2070,6 +2118,15 @@ void ov12_0223786C(BallRotation *param0, int param1)
     param0->unk_1C = 1;
 
     ManagedSprite_GetPositionXY(param0->unk_30, &param0->unk_B8.unk_00, &param0->unk_B8.unk_02);
+#ifdef SDK_PORT
+    // The ball was attached to the trainer's hand in HUD coordinates.
+    // Convert the release point once before the battle-space trajectory.
+    if (param1 == BALL_THROW_MODE_SEND_OUT && param0->unk_90.type >= 6
+        && param0->unk_90.type <= 8 && BattleHud_IsWidePixelMode()) {
+        param0->unk_B8.unk_00 = (param0->unk_B8.unk_00 * HW_LCD_WIDTH + WIDE_BALL_CANVAS_WIDTH / 2) / WIDE_BALL_CANVAS_WIDTH;
+        ManagedSprite_SetPositionXY(param0->unk_30, param0->unk_B8.unk_00, param0->unk_B8.unk_02);
+    }
+#endif
 }
 
 int ov12_02237890(BallRotation *param0)
@@ -2230,6 +2287,14 @@ static void ov12_02237B14(BallRotation *param0, s16 *param1, s16 *param2)
     case 15:
     case 16:
     case 17:
+#ifdef SDK_PORT
+        if (IsWideCapture(&param0->unk_90)) {
+            // Start fully inside the viewport above the message band.
+            *param1 = 12;
+            *param2 = 128;
+            break;
+        }
+#endif
         *param1 = -30;
         *param2 = 160;
         break;
