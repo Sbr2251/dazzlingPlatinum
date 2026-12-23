@@ -1,6 +1,7 @@
 #include <nitro.h>
 #include <string.h>
 
+#include "generated/genders.h"
 #include "generated/text_banks.h"
 
 #include "bg_window.h"
@@ -26,6 +27,7 @@
 #include "save_player.h"
 #include "sound_playback.h"
 #include "string_template.h"
+#include "trainer_info.h"
 
 #ifdef SDK_PORT
 #include "port/sim_wide.h"
@@ -66,6 +68,24 @@ typedef struct {
     int exclamTimer;
     u8 textPrinterID;
 } RowanIntroTv;
+
+enum AssistantShot {
+    TV_INTERVIEW,
+    TV_REACTION,
+    TV_STEADY,
+};
+
+static int RowanIntroTv_AssistantShot(const RowanIntroTv *tv, enum AssistantShot shot)
+{
+    static const u8 alice[] = { 8, 0, 10 };
+    static const u8 darren[] = { 11, 12, 13 };
+
+    if (tv->saveData && TrainerInfo_Gender(SaveData_GetTrainerInfo(tv->saveData)) == GENDER_FEMALE) {
+        return darren[shot];
+    }
+
+    return alice[shot];
+}
 
 BOOL RowanIntroTv_Init(ApplicationManager *appMan, int *state);
 BOOL RowanIntroTv_Main(ApplicationManager *appMan, int *state);
@@ -258,7 +278,7 @@ BOOL RowanIntroTv_Main(ApplicationManager *appMan, int *state)
             if (tv->exclamTimer == 0) {
                 Graphics_LoadTilesToBgLayer(
                     NARC_INDEX_DEMO__INTRO__INTRO_TV,
-                    10,
+                    RowanIntroTv_AssistantShot(tv, TV_STEADY),
                     tv->bgConfig,
                     BG_LAYER_MAIN_3,
                     0,
@@ -301,11 +321,10 @@ BOOL RowanIntroTv_Main(ApplicationManager *appMan, int *state)
         if (tv->delayUpdateCounter > 0) {
             tv->delayUpdateCounter--;
         } else {
-            // Swap Lake Verity TV backdrop to Breaking News [!] frame (member 0):
-            // Reporter faces the camera while Rowan & Ruth look up with [!] bubbles for ~1s!
+            // Rowan and the assistant look up for the breaking news shot.
             Graphics_LoadTilesToBgLayer(
                 NARC_INDEX_DEMO__INTRO__INTRO_TV,
-                0,
+                RowanIntroTv_AssistantShot(tv, TV_REACTION),
                 tv->bgConfig,
                 BG_LAYER_MAIN_3,
                 0,
@@ -325,7 +344,7 @@ BOOL RowanIntroTv_Main(ApplicationManager *appMan, int *state)
             if (tv->exclamTimer == 0) {
                 Graphics_LoadTilesToBgLayer(
                     NARC_INDEX_DEMO__INTRO__INTRO_TV,
-                    10,
+                    RowanIntroTv_AssistantShot(tv, TV_STEADY),
                     tv->bgConfig,
                     BG_LAYER_MAIN_3,
                     0,
@@ -541,7 +560,7 @@ static void RowanIntroTv_InitGraphics(RowanIntroTv *tv)
             };
 
             bgLayer = BG_LAYER_MAIN_3;
-            tilesNarcMemberIdx = 8;
+            tilesNarcMemberIdx = RowanIntroTv_AssistantShot(tv, TV_INTERVIEW);
             tilemapNarcMemberIdx = 7;
 
             Bg_InitFromTemplate(tv->bgConfig, bgLayer, &layerMain3Template, BG_TYPE_STATIC);

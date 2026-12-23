@@ -1,6 +1,6 @@
 {
-    "name": "Dawn",
-    "class": "TRAINER_CLASS_DP_PLAYER_FEMALE",
+    "name": "Alice",
+    "class": "TRAINER_CLASS_PLAYER_FEMALE",
     "items": [
         "ITEM_POTION"
     ],

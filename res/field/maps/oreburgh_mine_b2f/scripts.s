@@ -116,7 +116,6 @@ OreburghMineB2F_Worker:
     End
 
 OreburghMineB2F_OnTransition:
-    SetVar VAR_OBJ_GFX_ID_0, OBJ_EVENT_GFX_DP_PLAYER_F /* Ruth placeholder (D1) */
     // Arc 1 r3 (hum): the Portal Reader buzz coords (VAR_MAP_LOCAL_0x00) are live while the Machop is missing
     SetVar VAR_MAP_LOCAL_0x00, 0
     CallIfSet FLAG_HUM_STARTED, OreburghMineB2F_HumArmBuzz
@@ -143,16 +142,16 @@ OreburghMineB2F_Arc1SetStateDone:
     End
 
 // Frame script at VAR_ARC1_PROGRESS 15. The player arrives at (12,17) facing west; Garius is at (9,16) facing
-// the rift at (9,15). Rowan (15,9) and Ruth (15,8) start off screen up the north shaft and come down it in single
+// the rift at (9,15). Rowan (15,9) and Alice (15,8) start off screen up the north shaft and come down it in single
 // file to (13,16) and (14,16).
-// Roark (local 0) follows later to (13,17), behind the player. Ends at 16 with Ruth's line toward Jubilife (fix2:
+// Roark (local 0) follows later to (13,17), behind the player. Ends at 16 with Alice's line toward Jubilife (fix2:
 // the END OF ARC 1 card is gone); the player stays at (12,17) and walks out normally.
 OreburghMineB2F_Arc1OnFrameRift:
     LockAll
     WaitTime 10, VAR_RESULT
-    // Rowan and Ruth arrive
+    // Rowan and Alice arrive
     ApplyMovement LOCALID_ARC1_PROF_ROWAN, OreburghMineB2F_Movement_Arc1RowanArrive
-    ApplyMovement LOCALID_ARC1_COUNTERPART, OreburghMineB2F_Movement_Arc1RuthArrive
+    ApplyMovement LOCALID_ARC1_COUNTERPART, OreburghMineB2F_Movement_Arc1AliceArrive
     WaitMovement
     ApplyMovement LOCALID_ARC1_RIVAL, OreburghMineB2F_Movement_Arc1FaceEast
     ApplyMovement LOCALID_PLAYER, OreburghMineB2F_Movement_Arc1FaceEast
@@ -199,7 +198,7 @@ OreburghMineB2F_Arc1OnFrameRift:
     WaitButton
     CloseMessage
     BufferCounterpartName 2
-    Message OreburghMineB2F_Text_Arc1RuthPullItOut
+    Message OreburghMineB2F_Text_Arc1AlicePullItOut
     WaitButton
     CloseMessage
     Message OreburghMineB2F_Text_Arc1RowanNotFromThisSide
@@ -232,7 +231,7 @@ OreburghMineB2F_Arc1OnFrameRift:
     ApplyMovement LOCALID_ARC1_COUNTERPART, OreburghMineB2F_Movement_Arc1ExclamationMark
     WaitMovement
     BufferCounterpartName 2
-    Message OreburghMineB2F_Text_Arc1RuthRoute204
+    Message OreburghMineB2F_Text_Arc1AliceRoute204
     WaitButton
     CloseMessage
     Message OreburghMineB2F_Text_Arc1RowanItsWaiting
@@ -282,10 +281,10 @@ OreburghMineB2F_Arc1OnFrameRift:
     Message OreburghMineB2F_Text_Arc1RowanFindHim
     WaitButton
     CloseMessage
-    // fix2: Arc 2 is in the game, so no END OF ARC 1 card. Ruth points the way (Arc 2's 2.1 starts on the walk
+    // fix2: Arc 2 is in the game, so no END OF ARC 1 card. Alice points the way (Arc 2's 2.1 starts on the walk
     // into Jubilife at VAR_ARC1_PROGRESS 16, VAR_ARC2_PROGRESS 0), the cast leaves, and the player has control.
     BufferCounterpartName 2
-    Message OreburghMineB2F_Text_Arc1RuthJubilifeNext
+    Message OreburghMineB2F_Text_Arc1AliceJubilifeNext
     WaitButton
     CloseMessage
     WaitTime 15, VAR_RESULT
@@ -310,7 +309,7 @@ OreburghMineB2F_Arc1SealedTunnel:
     LockAll
     Message OreburghMineB2F_Text_Arc1SealedTunnel
     WaitButton
-    // Arc 1 r3 (hum): Ruth's reader (from the lab) is louder here than anywhere in town
+    // Arc 1 r3 (hum): Alice's reader (from the lab) is louder here than anywhere in town
     CheckItem ITEM_PORTAL_READER, 1, VAR_RESULT
     GoToIfEq VAR_RESULT, FALSE, OreburghMineB2F_Arc1SealedTunnelEnd
     PlaySE SEQ_SE_DP_BEEP_sseq
@@ -419,7 +418,7 @@ OreburghMineB2F_Movement_Arc1RowanArrive:
     EndMovement
 
     .balign 4, 0
-OreburghMineB2F_Movement_Arc1RuthArrive:
+OreburghMineB2F_Movement_Arc1AliceArrive:
     WalkNormalSouth 8
     WalkNormalWest
     FaceWest

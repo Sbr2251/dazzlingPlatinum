@@ -4,7 +4,7 @@
 
 // Solaceon raid (screenplay.md scene 3.4a part 3; docs/solaceon_redesign/raid_maps.md). VAR_SOLACEON_PROGRESS:
 //   < 20  the rope blocks the stair to Room 2 (6,3); Room 1 and its two dead ends are open (stock)
-//   20    first entry: Cyrus at the wall, Ruth on the Poketch (init frame table), sets 30
+//   20    first entry: Cyrus at the wall, Alice on the Poketch (init frame table), sets 30
 //   20-49 the raid crew: grunt SOL_01 on the stair, two crates
 //   >= 50 open and empty (the excavation terrain stays)
 // Map-local hide flags (recomputed on every load in SolaceonRuinsRoom1_OnTransition):
@@ -60,7 +60,7 @@ SolaceonRuinsRoom1_RaidCyrus:
     ReleaseAll
     End
 
-// First entry at 20 (init frame table): the player walks up beside Cyrus (4,7), he reads the lines, Ruth calls,
+// First entry at 20 (init frame table): the player walks up beside Cyrus (4,7), he reads the lines, Alice calls,
 // he goes ahead. Sets 30.
 SolaceonRuinsRoom1_RaidEntry:
     LockAll
@@ -92,7 +92,8 @@ SolaceonRuinsRoom1_RaidBesideCyrus:
     WaitSE SEQ_SE_DP_BEEP_sseq
     Message SolaceonRuinsRoom1_Text_RaidPoketchBuzzes
     WaitABPadPress
-    Message SolaceonRuinsRoom1_Text_RaidRuthReadings
+    BufferCounterpartName 7
+    Message SolaceonRuinsRoom1_Text_RaidAliceReadings
     WaitABPadPress
     CloseMessage
     // Cyrus goes on ahead, past the stair (he waits at the barrier in Room 7)

@@ -28,16 +28,6 @@ Route201_OnTransition:
     CallIfEq VAR_ARC1_PROGRESS, 3, Route201_Arc1ShowRivalIfWaiting
     CallIfGe VAR_ARC1_PROGRESS, 4, Route201_Arc1HideRival
     CallIfEq VAR_ARC1_PROGRESS, 9, Route201_Arc1ShowRivalForBattle
-    // The counterpart is Ruth for both player genders.
-    SetVar VAR_OBJ_GFX_ID_0, OBJ_EVENT_GFX_DP_PLAYER_F /* Ruth placeholder (D1) */
-    End
-
-Route201_SetCounterpartGraphicsDawn:
-    SetVar VAR_OBJ_GFX_ID_0, OBJ_EVENT_GFX_PLAYER_F
-    End
-
-Route201_SetCounterpartGraphicsLucas:
-    SetVar VAR_OBJ_GFX_ID_0, OBJ_EVENT_GFX_PLAYER_M
     End
 
 Route201_CoordEvent_ChooseStarterScene:

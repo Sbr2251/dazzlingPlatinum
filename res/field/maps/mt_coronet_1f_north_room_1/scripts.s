@@ -68,9 +68,10 @@ MtCoronet1FNorthRoom1_Arc2Grate:
 MtCoronet1FNorthRoom1_Arc2Scene:
     LockAll
     ApplyMovement LOCALID_PLAYER, MtCoronet1FNorthRoom1_Arc2Movement_FaceEast
-    ApplyMovement LOCALID_ARC2_RUTH, MtCoronet1FNorthRoom1_Arc2Movement_FaceWest
+    ApplyMovement LOCALID_ARC2_ALICE, MtCoronet1FNorthRoom1_Arc2Movement_FaceWest
     WaitMovement
-    Message MtCoronet1FNorthRoom1_Text_Arc2RuthHot
+    BufferCounterpartName 7
+    Message MtCoronet1FNorthRoom1_Text_Arc2AliceHot
     ApplyMovement LOCALID_ARC2_GARIUS, MtCoronet1FNorthRoom1_Arc2Movement_FaceNorth
     WaitMovement
     BufferRivalName 0
@@ -79,14 +80,15 @@ MtCoronet1FNorthRoom1_Arc2Scene:
     ApplyMovement LOCALID_ARC2_CYRUS, MtCoronet1FNorthRoom1_Arc2Movement_FaceEast
     WaitMovement
     WaitTime 60, VAR_RESULT
-    ApplyMovement LOCALID_ARC2_RUTH, MtCoronet1FNorthRoom1_Arc2Movement_FaceEast
+    ApplyMovement LOCALID_ARC2_ALICE, MtCoronet1FNorthRoom1_Arc2Movement_FaceEast
     WaitMovement
-    Message MtCoronet1FNorthRoom1_Text_Arc2RuthCyrus
+    BufferCounterpartName 7
+    Message MtCoronet1FNorthRoom1_Text_Arc2AliceCyrus
     ApplyMovement LOCALID_ARC2_CYRUS, MtCoronet1FNorthRoom1_Arc2Movement_FaceWest
     WaitMovement
     Message MtCoronet1FNorthRoom1_Text_Arc2CyrusNothing
     CloseMessage
-    ApplyMovement LOCALID_ARC2_RUTH, MtCoronet1FNorthRoom1_Arc2Movement_WalkAway
+    ApplyMovement LOCALID_ARC2_ALICE, MtCoronet1FNorthRoom1_Arc2Movement_WalkAway
     ApplyMovement LOCALID_ARC2_CYRUS, MtCoronet1FNorthRoom1_Arc2Movement_WalkAway
     WaitMovement
     // Only the player sees it: something violet-black, deep under the grate, for a moment.
@@ -101,7 +103,7 @@ MtCoronet1FNorthRoom1_Arc2Scene:
     SetVar VAR_ARC2_PROGRESS, 40
     FadeScreenOut
     WaitFadeScreen
-    RemoveObject LOCALID_ARC2_RUTH
+    RemoveObject LOCALID_ARC2_ALICE
     RemoveObject LOCALID_ARC2_CYRUS
     RemoveObject LOCALID_ARC2_GARIUS
     FadeScreenIn

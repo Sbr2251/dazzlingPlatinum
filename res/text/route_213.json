@@ -134,8 +134,8 @@
       "en_US": "Garius"
     },
     {
-      "id": "Route213_Text_Arc2MenuRuth",
-      "en_US": "Ruth"
+      "id": "Route213_Text_Arc2MenuAlice",
+      "en_US": "{STRVAR_1 3, 7, 0}"
     },
     {
       "id": "Route213_Text_Arc2MenuBadLuck",
@@ -181,7 +181,7 @@
     {
       "id": "Route213_Text_Arc2RaidTearing",
       "en_US": [
-        "Ruth: No, no, no...\r",
+        "{STRVAR_1 3, 7, 0}: No, no, no...\r",
         "It's tearing! It's going to pull it\n",
         "through!"
       ]
@@ -236,7 +236,7 @@
       ]
     },
     {
-      "id": "Route213_Text_Arc2RaidPickRuth",
+      "id": "Route213_Text_Arc2RaidPickAlice",
       "en_US": [
         "Looker: The assistant. Hm. I will\n",
         "write that down. ...Do not cry."
@@ -261,9 +261,9 @@
       "en_US": "Looker: Go. I will watch the frames."
     },
     {
-      "id": "Route213_Text_Arc2RaidRuthWait",
+      "id": "Route213_Text_Arc2RaidAliceWait",
       "en_US": [
-        "Ruth: It's still in there...\n",
+        "{STRVAR_1 3, 7, 0}: It's still in there...\n",
         "Please hurry."
       ]
     },
@@ -277,9 +277,9 @@
       ]
     },
     {
-      "id": "Route213_Text_Arc2RaidMouthRuth",
+      "id": "Route213_Text_Arc2RaidMouthAlice",
       "en_US": [
-        "Ruth: Cyrus and I will wait here\n",
+        "{STRVAR_1 3, 7, 0}: Cyrus and I will wait here\n",
         "with the readings."
       ]
     },
@@ -298,28 +298,28 @@
     {
       "id": "Route213_Text_Arc2BeachGariusBadLuck",
       "en_US": [
-        "{STRVAR_1 3, 1, 0}: Ruth says you keep calling\n",
+        "{STRVAR_1 3, 1, 0}: {STRVAR_1 3, 7, 0} says you call\n",
         "it bad luck. Nobody's that unlucky."
       ]
     },
     {
-      "id": "Route213_Text_Arc2BeachGariusRuth",
+      "id": "Route213_Text_Arc2BeachGariusAlice",
       "en_US": [
-        "{STRVAR_1 3, 1, 0}: Ruth says you even wondered\n",
-        "about HER. Come on."
+        "{STRVAR_1 3, 1, 0}: You even suspected\n",
+        "{STRVAR_1 3, 7, 0}? Come on."
       ]
     },
     {
       "id": "Route213_Text_Arc2BeachGariusGarius",
       "en_US": [
-        "{STRVAR_1 3, 1, 0}: Ruth says you wondered\n",
+        "{STRVAR_1 3, 1, 0}: {STRVAR_1 3, 7, 0} says you wondered\n",
         "about me. Fine. Look all you want."
       ]
     },
     {
       "id": "Route213_Text_Arc2BeachGariusMixed",
       "en_US": [
-        "{STRVAR_1 3, 1, 0}: Ruth says you keep changing\n",
+        "{STRVAR_1 3, 1, 0}: {STRVAR_1 3, 7, 0} says you change\n",
         "your mind. I get it. Count it up."
       ]
     },
@@ -374,7 +374,7 @@
     {
       "id": "Route213_Text_Arc2BeachCyrusAlone",
       "en_US": [
-        "Cyrus: Ruth's readings show a rift\n",
+        "Cyrus: {STRVAR_1 3, 7, 0}'s readings show a rift\n",
         "in the Lost Tower, near Hearthome.\r",
         "I'll go in alone.\r",
         "If there's proof of who's doing\n",
@@ -383,9 +383,9 @@
       ]
     },
     {
-      "id": "Route213_Text_Arc2BeachRuth",
+      "id": "Route213_Text_Arc2BeachAlice",
       "en_US": [
-        "Ruth: I'm taking Looker's samples\n",
+        "{STRVAR_1 3, 7, 0}: I'm taking Looker's samples\n",
         "back to the lab.\r",
         "...Be careful. Both of you. All of\n",
         "you."

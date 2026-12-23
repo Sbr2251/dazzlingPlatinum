@@ -15,27 +15,26 @@
     ScriptEntry SandgemTown_SignboardCounterpartsHouse
     ScriptEntry SandgemTown_SignboardPokeMart
     ScriptEntry SandgemTown_SignboardPokemonCenter
-    ScriptEntry SandgemTown_Arc1RuthTalk
+    ScriptEntry SandgemTown_Arc1AliceTalk
     ScriptEntry SandgemTown_CineCityEntry
     ScriptEntryEnd
 
 SandgemTown_OnTransition:
     SetVar VAR_CINE_CITY_PENDING, 1
     CallIfEq VAR_SANDGEM_TOWN_STATE, 1, SandgemTown_SetCounterpartPositionExitLab
-    // Arc 1: Ruth (local 4) waits by the lab door at 10 until the arrival scene runs.
-    CallIfEq VAR_ARC1_PROGRESS, 10, SandgemTown_Arc1ShowRuthAtLab
-    CallIfEq VAR_SANDGEM_TOWN_STATE, 2, SandgemTown_Arc1HideRuthAfterTour
-    SetVar VAR_OBJ_GFX_ID_0, OBJ_EVENT_GFX_DP_PLAYER_F /* Ruth placeholder (D1) */
+    // Arc 1: Alice (local 4) waits by the lab door at 10 until the arrival scene runs.
+    CallIfEq VAR_ARC1_PROGRESS, 10, SandgemTown_Arc1ShowAliceAtLab
+    CallIfEq VAR_SANDGEM_TOWN_STATE, 2, SandgemTown_Arc1HideAliceAfterTour
     End
 
-SandgemTown_Arc1ShowRuthAtLab:
+SandgemTown_Arc1ShowAliceAtLab:
     GoToIfNe VAR_SANDGEM_TOWN_STATE, 0, SandgemTown_Arc1Return
     ClearFlag FLAG_HIDE_SANDGEM_TOWN_COUNTERPART
 SandgemTown_Arc1Return:
     Return
 
-// After the lead north (VAR_SANDGEM_TOWN_STATE == 2) Ruth is gone from Sandgem for the rest of Arc 1 (11-16).
-SandgemTown_Arc1HideRuthAfterTour:
+// After the lead north (VAR_SANDGEM_TOWN_STATE == 2) Alice is gone from Sandgem for the rest of Arc 1 (11-16).
+SandgemTown_Arc1HideAliceAfterTour:
     GoToIfLt VAR_ARC1_PROGRESS, 11, SandgemTown_Arc1Return
     GoToIfGe VAR_ARC1_PROGRESS, 17, SandgemTown_Arc1Return
     SetFlag FLAG_HIDE_SANDGEM_TOWN_COUNTERPART
@@ -46,14 +45,6 @@ SandgemTown_SetCounterpartPositionExitLab:
     SetObjectEventDir LOCALID_COUNTERPART, DIR_NORTH
     SetObjectEventMovementType LOCALID_COUNTERPART, MOVEMENT_TYPE_LOOK_NORTH
     Return
-
-SandgemTown_SetCounterpartGraphicsDawn:
-    SetVar VAR_OBJ_GFX_ID_0, OBJ_EVENT_GFX_PLAYER_F
-    End
-
-SandgemTown_SetCounterpartGraphicsLucas:
-    SetVar VAR_OBJ_GFX_ID_0, OBJ_EVENT_GFX_PLAYER_M
-    End
 
 SandgemTown_CoordEvent_CounterpartLeadToLab:
     LockAll
@@ -106,7 +97,8 @@ SandgemTown_CounterpartWalkToPlayerZ848:
     End
 
 SandgemTown_TheProfessorIsWaiting:
-    Message SandgemTown_Text_Arc1RuthOhItsYou
+    BufferCounterpartName 7
+    Message SandgemTown_Text_Arc1AliceOhItsYou
     GoTo SandgemTown_WalkToLab
     End
 
@@ -167,8 +159,9 @@ SandgemTown_WalkToLabZ848:
     GoTo SandgemTown_ThisIsOurPokemonResearchLab
 
 SandgemTown_ThisIsOurPokemonResearchLab:
-    // Arc 1: Ruth's line at the door, then straight in (no Barry burst-out; Garius is already inside).
-    Message SandgemTown_Text_Arc1RuthHisExactWords
+    // Arc 1: Alice's line at the door, then straight in (no Barry burst-out; Garius is already inside).
+    BufferCounterpartName 7
+    Message SandgemTown_Text_Arc1AliceHisExactWords
     LoadDoorAnimation 5, 26, 8, 10, ANIMATION_TAG_DOOR_1
     PlayDoorOpenAnimation ANIMATION_TAG_DOOR_1
     WaitForAnimation ANIMATION_TAG_DOOR_1
@@ -455,15 +448,16 @@ SandgemTown_Movement_RivalLeave:
     EndMovement
 
 SandgemTown_OnFrame_ExitLab:
-    // Arc 1: Ruth leads the player north toward Route 202. Replaces Rowan's TM27 and the
+    // Arc 1: Alice leads the player north toward Route 202. Replaces Rowan's TM27 and the
     // Pokemon Center / Mart tour (D8); the stock tour body below is left in place, unreachable.
     LockAll
-    ApplyMovement LOCALID_COUNTERPART, SandgemTown_Movement_Arc1RuthNotice
+    ApplyMovement LOCALID_COUNTERPART, SandgemTown_Movement_Arc1AliceNotice
     WaitMovement
-    Message SandgemTown_Text_Arc1RuthThisWay
+    BufferCounterpartName 7
+    Message SandgemTown_Text_Arc1AliceThisWay
     CloseMessage
     CallCommonScript CommonScript_SetCounterpartBGM
-    ApplyMovement LOCALID_COUNTERPART, SandgemTown_Movement_Arc1RuthLeadNorth
+    ApplyMovement LOCALID_COUNTERPART, SandgemTown_Movement_Arc1AliceLeadNorth
     ApplyMovement LOCALID_PLAYER, SandgemTown_Movement_Arc1PlayerFollowNorth
     WaitMovement
     CallCommonScript CommonScript_FadeToDefaultMusic_3
@@ -742,29 +736,30 @@ SandgemTown_Arc1ArrivalNotYet:
     ReleaseAll
     End
 
-SandgemTown_Arc1RuthTalk:
-    GoToIfGe VAR_ARC1_PROGRESS, 13, SandgemTown_Arc1RuthTalkStock
+SandgemTown_Arc1AliceTalk:
+    GoToIfGe VAR_ARC1_PROGRESS, 13, SandgemTown_Arc1AliceTalkStock
     PlaySE SE_CONFIRM_sseq_3
     LockAll
     FacePlayer
-    Message SandgemTown_Text_Arc1RuthTalk
+    BufferCounterpartName 7
+    Message SandgemTown_Text_Arc1AliceTalk
     WaitABPadPress
     CloseMessage
     ReleaseAll
     End
 
-SandgemTown_Arc1RuthTalkStock:
+SandgemTown_Arc1AliceTalkStock:
     CallCommonScript 10300
     End
 
     .balign 4, 0
-SandgemTown_Movement_Arc1RuthNotice:
+SandgemTown_Movement_Arc1AliceNotice:
     EmoteExclamationMark
     Delay8
     EndMovement
 
     .balign 4, 0
-SandgemTown_Movement_Arc1RuthLeadNorth:
+SandgemTown_Movement_Arc1AliceLeadNorth:
     WalkNormalEast 16
     WalkNormalNorth 18
     EndMovement

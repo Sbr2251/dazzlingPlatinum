@@ -95,7 +95,7 @@
     {
       "id": "Villa_Text_DawnMessageEntry",
       "en_US": [
-        "Dawn: Wow, {STRVAR_1 3, 1, 0}, this sofa is\n",
+        "Alice: Wow, {STRVAR_1 3, 1, 0}, this sofa is\n",
         "so sumptuous!\r",
         "You know, I think we have similar\n",
         "tastes, {STRVAR_1 3, 1, 0}.\r"
@@ -104,7 +104,7 @@
     {
       "id": "Villa_Text_LucasMessageEntry",
       "en_US": [
-        "Lucas: Is this sofa to your taste,\n",
+        "Darren: Is this sofa to your taste,\n",
         "{STRVAR_1 3, 1, 0}?\r",
         "I can’t get comfortable sitting on\n",
         "something this expensive looking.\r"
@@ -191,7 +191,7 @@
     {
       "id": "Villa_Text_DawnMessage0",
       "en_US": [
-        "Dawn: {STRVAR_1 3, 1, 0}, are you going to\n",
+        "Alice: {STRVAR_1 3, 1, 0}, are you going to\n",
         "collect furniture now?\r",
         "Are you maybe the type who can’t bear\n",
         "to use Technical Machines?\r",
@@ -202,7 +202,7 @@
     {
       "id": "Villa_Text_DawnMessage1",
       "en_US": [
-        "Dawn: I had no idea that you can get\n",
+        "Alice: I had no idea that you can get\n",
         "a Villa as a gift.\r",
         "Who knows what can happen in life?"
       ]
@@ -210,7 +210,7 @@
     {
       "id": "Villa_Text_DawnMessage2",
       "en_US": [
-        "Dawn: I’m envious of you having your\n",
+        "Alice: I’m envious of you having your\n",
         "own place.\r",
         "I have to share a bedroom with my\n",
         "little sister!"
@@ -219,7 +219,7 @@
     {
       "id": "Villa_Text_DawnMessage3",
       "en_US": [
-        "Dawn: Sigh...\r",
+        "Alice: Sigh...\r",
         "To be with that special someone in a\n",
         "wonderful Villa like this...\r",
         "I think it’s a nice dream to have."
@@ -228,8 +228,8 @@
     {
       "id": "Villa_Text_DawnMessage4",
       "en_US": [
-        "Dawn: You run into so many Pokémon in\n",
-        "the Battle Zone. It’s a bit much.\r",
+        "Alice: You run into so many Pokémon\n",
+        "in the Battle Zone. It’s a bit much.\r",
         "So, {STRVAR_1 3, 1, 0}, please let me catch\n",
         "a little rest."
       ]
@@ -237,7 +237,7 @@
     {
       "id": "Villa_Text_LucasMessage0",
       "en_US": [
-        "Lucas: {STRVAR_1 3, 1, 0}, are you collecting\n",
+        "Darren: {STRVAR_1 3, 1, 0}, are you collecting\n",
         "furniture, too, now?\r",
         "Are you one of those people who can’t\n",
         "stand to use Technical Machines?\r",
@@ -248,7 +248,7 @@
     {
       "id": "Villa_Text_LucasMessage1",
       "en_US": [
-        "Lucas: You could get a Villa as a\n",
+        "Darren: You could get a Villa as a\n",
         "gift? I did not know that.\r",
         "I wish someone’d give me a Villa.\r",
         "That way, I’d be able to assist the\n",
@@ -258,8 +258,8 @@
     {
       "id": "Villa_Text_LucasMessage2",
       "en_US": [
-        "Lucas: The Battle Zone’s intense and\n",
-        "fun, huh?\r",
+        "Darren: The Battle Zone’s intense\n",
+        "and fun, huh?\r",
         "So many different kinds of Pokémon,\n",
         "and Trainers of every variety...\r",
         "I’d like to go to even more places."
@@ -268,7 +268,7 @@
     {
       "id": "Villa_Text_LucasMessage3",
       "en_US": [
-        "Lucas: Having this Villa must be\n",
+        "Darren: Having this Villa must be\n",
         "convenient.\r",
         "It must be useful for checking up on\n",
         "the Pokémon in the Battle Zone."
@@ -277,7 +277,7 @@
     {
       "id": "Villa_Text_LucasMessage4",
       "en_US": [
-        "Lucas: You can find so many different\n",
+        "Darren: You can find so many\n",
         "kinds of Pokémon in the Battle Zone.\r",
         "{STRVAR_1 3, 1, 0}, you don’t mind if I rest\n",
         "for a bit, do you?"

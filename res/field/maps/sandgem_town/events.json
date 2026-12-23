@@ -62,11 +62,11 @@
         },
         {
             "id": "LOCALID_COUNTERPART",
-            "graphics_id": "OBJ_EVENT_GFX_VAR_0",
+            "graphics_id": "OBJ_EVENT_GFX_COUNTERPART",
             "movement_type": "MOVEMENT_TYPE_LOOK_WEST",
             "trainer_type": "TRAINER_TYPE_NONE",
             "hidden_flag": "FLAG_HIDE_SANDGEM_TOWN_COUNTERPART",
-            "script": "SandgemTown_Arc1RuthTalk",
+            "script": "SandgemTown_Arc1AliceTalk",
             "initial_dir": "DIR_WEST",
             "data": [],
             "movement_range_x": 0,

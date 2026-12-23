@@ -787,9 +787,10 @@ CelesticTownCave_Arc2Stories:
     RemoveObject LOCALID_ARC2_SAROS
     SetVar VAR_ARC2_PROGRESS, 42
     // Polish #5: the room reacts to Saros
-    ApplyMovement LOCALID_ARC2_RUTH, CelesticTownCave_Arc2Movement_FaceWest
+    ApplyMovement LOCALID_ARC2_ALICE, CelesticTownCave_Arc2Movement_FaceWest
     WaitMovement
-    Message CelesticTownCave_Text_Arc2RuthWhoWasThat
+    BufferCounterpartName 7
+    Message CelesticTownCave_Text_Arc2AliceWhoWasThat
     Message CelesticTownCave_Text_Arc2ElderYesterday
     ApplyMovement LOCALID_ARC2_ROWAN, CelesticTownCave_Arc2Movement_FaceEast
     WaitMovement
@@ -810,16 +811,17 @@ CelesticTownCave_Arc2Stories:
     ApplyMovement LOCALID_ARC2_GARIUS, CelesticTownCave_Arc2Movement_GariusLeave
     WaitMovement
     RemoveObject LOCALID_ARC2_GARIUS
-    ApplyMovement LOCALID_ARC2_RUTH, CelesticTownCave_Arc2Movement_FaceWest
+    ApplyMovement LOCALID_ARC2_ALICE, CelesticTownCave_Arc2Movement_FaceWest
     WaitMovement
-    Message CelesticTownCave_Text_Arc2RuthVeilstone
+    BufferCounterpartName 7
+    Message CelesticTownCave_Text_Arc2AliceVeilstone
     ApplyMovement LOCALID_ARC2_ROWAN, CelesticTownCave_Arc2Movement_FaceSouth
     WaitMovement
     Message CelesticTownCave_Text_Arc2RowanGoOn
     CloseMessage
-    ApplyMovement LOCALID_ARC2_RUTH, CelesticTownCave_Arc2Movement_RuthLeave
+    ApplyMovement LOCALID_ARC2_ALICE, CelesticTownCave_Arc2Movement_AliceLeave
     WaitMovement
-    RemoveObject LOCALID_ARC2_RUTH
+    RemoveObject LOCALID_ARC2_ALICE
     // Cyrus goes out without a word (he waits outside, 2.16).
     ApplyMovement LOCALID_ARC2_CYRUS, CelesticTownCave_Arc2Movement_CyrusLeave
     WaitMovement
@@ -882,7 +884,7 @@ CelesticTownCave_Arc2Movement_GariusLeave:
     EndMovement
 
     .balign 4, 0
-CelesticTownCave_Arc2Movement_RuthLeave:
+CelesticTownCave_Arc2Movement_AliceLeave:
     WalkNormalEast 2
     WalkNormalSouth 6
     EndMovement

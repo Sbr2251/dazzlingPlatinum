@@ -189,12 +189,12 @@
             "y": 0
         },
         {
-            "id": "LOCALID_ARC2_RUTH",
-            "graphics_id": "OBJ_EVENT_GFX_VAR_0",
+            "id": "LOCALID_ARC2_ALICE",
+            "graphics_id": "OBJ_EVENT_GFX_COUNTERPART",
             "movement_type": "MOVEMENT_TYPE_LOOK_EAST",
             "trainer_type": "TRAINER_TYPE_NONE",
             "hidden_flag": "FLAG_MAP_LOCAL_HIDE_OBSTACLE_16",
-            "script": "Route204North_Arc2Ruth",
+            "script": "Route204North_Arc2Alice",
             "initial_dir": "DIR_EAST",
             "data": [],
             "movement_range_x": 0,

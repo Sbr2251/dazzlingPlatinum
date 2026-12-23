@@ -41,7 +41,7 @@ world. He's the only person here who remembers the other Sinnoh, apart from the 
   **Story reason (approved):**
   - Calming a totem cleanses its shard: the pain drains out, it turns clear, and only the strength is left,
     given freely. A **Calm Shard**.
-  - **Ruth builds the Resonator** after the first totem (early Arc 2) to hold Calm Shards. Using it on an
+  - **Alice builds the Resonator** after the first totem (early Arc 2) to hold Calm Shards. Using it on an
     obstacle: "Hitmonlee's energy surges through the Resonator!", and a ghostly Hitmonlee clears it.
   - The badge is the region vouching for the player: a calmed totem only answers a trainer its Gym Leader has
     vouched for. Gym Leaders are the wardens who notice the rifts and send the player (Roark sets this up at
@@ -195,9 +195,11 @@ Cyrus asks in Act 1: "Did the shadow cast me out?" The late answer: no, **it sen
   Cyrus go through the Ruins. He recovers the registry ledger (every card on the wall was copied into it), and his
   office seizes the Sanctuary. "We came to buy time. We bought a little. Not enough."
 
-### Ruth (Rowan's assistant)
-A new character with a new sprite (not Dawn or Lucas). Runs the portal readings at the castle in Act 1. In the
-ROM this replaces the stock counterpart, so `BufferCounterpartName` lines need the fixed name "Ruth".
+### Rowan's assistant
+The protagonist the player leaves unchosen runs the portal readings at the castle in Act 1.
+When the player chooses Darren, Alice assists Rowan. When the player chooses Alice, Darren assists Rowan.
+The story notes use Alice for this role by default. In field events use `OBJ_EVENT_GFX_COUNTERPART`
+and insert `BufferCounterpartName 7` before a line with `{STRVAR_1 3, 7, 0}` to show the correct name.
 
 ### Garius's mom
 Gives optional dialogue hinting at the father's death (Act 1 onward).
@@ -221,7 +223,7 @@ Maylene: "It can't be forced. Ever. It only answers a bond."
 - **Key Stone:** Maylene's trial after Gym 3 (Arc 2, scene 2.17b), against her Mega Lucario. Cyrus: "In my
   world, these were only rocks."
 - **Starter stones:** dark in Maylene's family box for a hundred years, lit up the day the starters came out of
-  the Distortion World. Darren gets theirs; Ruth delivers the other two to Garius and Cyrus.
+  the Distortion World. Darren gets theirs; Alice delivers the other two to Garius and Cyrus.
 
 | Mega Stone | Where | When |
 |---|---|---|

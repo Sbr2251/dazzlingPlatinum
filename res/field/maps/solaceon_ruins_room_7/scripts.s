@@ -316,7 +316,8 @@ SolaceonRuinsRoom7_RaidSwitch:
     WaitSE SEQ_SE_DP_BEEP_sseq
     Message SolaceonRuinsRoom7_Text_RaidPoketchBuzzes
     WaitABPadPress
-    Message SolaceonRuinsRoom7_Text_RaidRuthGone
+    BufferCounterpartName 7
+    Message SolaceonRuinsRoom7_Text_RaidAliceGone
     WaitABPadPress
     Message SolaceonRuinsRoom7_Text_RaidLookerKahnHasEnough
     WaitABPadPress

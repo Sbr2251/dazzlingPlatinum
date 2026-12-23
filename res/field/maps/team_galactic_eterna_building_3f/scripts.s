@@ -7,7 +7,7 @@
 // (partner) against TRAINER_ECLIPSE_GRUNT_ARC2_03 + _04. Entering the office (coord, row 9) starts the scene,
 // so the 4F stairs can't be reached before it. A loss blacks out; the scene re-arms on the next visit.
 // Flags: FLAG_ARC2_ETERNA_A (0x093E) (caretakers beaten), FLAG_ARC2_ETERNA_C (0x0940) (manifests).
-// Map-local: hide flags 0x30 Looker, 0x31 Gardenia, 0x32 Ruth, 0x33 caretakers; VAR_MAP_LOCAL_0x00 = 0 arms the coord.
+// Map-local: hide flags 0x30 Looker, 0x31 Gardenia, 0x32 Alice, 0x33 caretakers; VAR_MAP_LOCAL_0x00 = 0 arms the coord.
 
     ScriptEntry Haven3F_Looker
     ScriptEntry Haven3F_FilingCabinet
@@ -17,7 +17,6 @@
     ScriptEntryEnd
 
 Haven3F_OnTransition:
-    SetVar VAR_OBJ_GFX_ID_0, OBJ_EVENT_GFX_DP_PLAYER_F /* Ruth placeholder (Arc 1 D1) */
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_16
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_17
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_18
@@ -71,7 +70,8 @@ Haven3F_OfficeScene:
     CallIfEq VAR_0x8004, 14, Haven3F_WalkToDeskFrom14
     Message Haven3F_Text_Manifests
     WaitABPadPress
-    Message Haven3F_Text_RuthRiftReadings
+    BufferCounterpartName 7
+    Message Haven3F_Text_AliceRiftReadings
     ApplyMovement LOCALID_HAVEN_3F_LOOKER, Haven3F_Movement_LookerTurn
     WaitMovement
     Message Haven3F_Text_LookerPokemonGoIn
@@ -86,7 +86,7 @@ Haven3F_OfficeScene:
     WaitMovement
     ApplyMovement LOCALID_PLAYER, Haven3F_Movement_FaceSouth
     ApplyMovement LOCALID_HAVEN_3F_GARDENIA, Haven3F_Movement_FaceSouth
-    ApplyMovement LOCALID_HAVEN_3F_RUTH, Haven3F_Movement_FaceSouth
+    ApplyMovement LOCALID_HAVEN_3F_ALICE, Haven3F_Movement_FaceSouth
     WaitMovement
     ApplyMovement LOCALID_HAVEN_3F_CARETAKER_1, Haven3F_Movement_Exclaim
     ApplyMovement LOCALID_HAVEN_3F_CARETAKER_2, Haven3F_Movement_Exclaim

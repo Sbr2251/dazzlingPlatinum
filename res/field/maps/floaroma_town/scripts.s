@@ -23,7 +23,6 @@ FloaromaTown_OnTransition:
     SetVar VAR_CINE_CITY_PENDING, 1
 FloaromaTown_OnTransition_SkipCine:
     SetFlag FLAG_HIDE_FLOAROMA_TOWN_GRUNTS
-    SetVar VAR_OBJ_GFX_ID_0, OBJ_EVENT_GFX_DP_PLAYER_F /* Ruth placeholder (D1) */
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_17
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_18
     SetVar VAR_MAP_LOCAL_0x01, 0
@@ -147,29 +146,30 @@ FloaromaTown_Arc2TransitionEnd:
 
 FloaromaTown_Arc2EveningScene:
     LockAll
-    // walk the player to (173,668), beside Ruth (the tree row at z670 hides anyone standing on z669)
+    // walk the player to (173,668), beside Alice (the tree row at z670 hides anyone standing on z669)
     ApplyMovement LOCALID_PLAYER, FloaromaTown_Movement_Arc2StepNorth
     WaitMovement
     GetPlayerMapPos VAR_0x8004, VAR_0x8005
 FloaromaTown_Arc2WalkEastLoop:
-    GoToIfGe VAR_0x8004, 173, FloaromaTown_Arc2AtRuth
+    GoToIfGe VAR_0x8004, 173, FloaromaTown_Arc2AtAlice
     ApplyMovement LOCALID_PLAYER, FloaromaTown_Movement_Arc2StepEast
     WaitMovement
     AddVar VAR_0x8004, 1
     GoTo FloaromaTown_Arc2WalkEastLoop
 
-FloaromaTown_Arc2AtRuth:
+FloaromaTown_Arc2AtAlice:
     ApplyMovement LOCALID_PLAYER, FloaromaTown_Movement_Arc2FaceEast
-    ApplyMovement LOCALID_ARC2_RUTH, FloaromaTown_Movement_Arc2FaceWest
+    ApplyMovement LOCALID_ARC2_ALICE, FloaromaTown_Movement_Arc2FaceWest
     WaitMovement
-    Message FloaromaTown_Text_Arc2RuthSomethingAtWindworks
+    BufferCounterpartName 7
+    Message FloaromaTown_Text_Arc2AliceSomethingAtWindworks
     WaitButton
     CloseMessage
     // Garius walks over from the shop, a jar of honey under his arm
     ApplyMovement LOCALID_ARC2_GARIUS, FloaromaTown_Movement_Arc2GariusWalkOver
     WaitMovement
     ApplyMovement LOCALID_PLAYER, FloaromaTown_Movement_Arc2FaceEast
-    ApplyMovement LOCALID_ARC2_RUTH, FloaromaTown_Movement_Arc2FaceEast
+    ApplyMovement LOCALID_ARC2_ALICE, FloaromaTown_Movement_Arc2FaceEast
     ApplyMovement LOCALID_ARC2_CYRUS, FloaromaTown_Movement_Arc2FaceEast
     WaitMovement
     BufferRivalName 0
@@ -181,20 +181,21 @@ FloaromaTown_Arc2AtRuth:
     WaitMovement
     RemoveObject LOCALID_ARC2_GARIUS
     ApplyMovement LOCALID_ARC2_CYRUS, FloaromaTown_Movement_Arc2FaceWest
-    ApplyMovement LOCALID_ARC2_RUTH, FloaromaTown_Movement_Arc2FaceEast
+    ApplyMovement LOCALID_ARC2_ALICE, FloaromaTown_Movement_Arc2FaceEast
     WaitMovement
     Message FloaromaTown_Text_Arc2CyrusScoutTheRoad
     WaitButton
     CloseMessage
-    // Cyrus walks off east into the dark; Ruth watches him go
+    // Cyrus walks off east into the dark; Alice watches him go
     ApplyMovement LOCALID_ARC2_CYRUS, FloaromaTown_Movement_Arc2CyrusLeave
-    ApplyMovement LOCALID_ARC2_RUTH, FloaromaTown_Movement_Arc2FaceEast
+    ApplyMovement LOCALID_ARC2_ALICE, FloaromaTown_Movement_Arc2FaceEast
     WaitMovement
     RemoveObject LOCALID_ARC2_CYRUS
     WaitTime 30, VAR_RESULT
-    ApplyMovement LOCALID_ARC2_RUTH, FloaromaTown_Movement_Arc2FaceWest
+    ApplyMovement LOCALID_ARC2_ALICE, FloaromaTown_Movement_Arc2FaceWest
     WaitMovement
-    Message FloaromaTown_Text_Arc2RuthGetSomeSleep
+    BufferCounterpartName 7
+    Message FloaromaTown_Text_Arc2AliceGetSomeSleep
     WaitButton
     CloseMessage
     // night passes: heal, then morning at the Windworks gate (valley_windworks_outside runs the 20 scene)

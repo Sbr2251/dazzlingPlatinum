@@ -56,6 +56,7 @@ VeilstoneGym_MayleneTryGiveTM60:
     Message VeilstoneGym_Text_MayleneExplainTM60
     WaitABPadPress
     // 2.17: Maylene on the Route 214 rift
+    BufferCounterpartName 7
     Message VeilstoneGym_Text_Arc2MayleneRift
     WaitABPadPress
     CloseMessage

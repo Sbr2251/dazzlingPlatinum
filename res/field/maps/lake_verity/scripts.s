@@ -42,16 +42,6 @@ LakeVerity_OnTransition:
     CallIfEq VAR_ARC1_PROGRESS, 3, LakeVerity_Arc1SetStateCastleTop
     CallIfEq VAR_ARC1_PROGRESS, 4, LakeVerity_Arc1SetStatePortalOpen
     CallIfEq VAR_ARC1_PROGRESS, 7, LakeVerity_Arc1SetStateReturn
-    // The counterpart is Ruth for both player genders.
-    SetVar VAR_OBJ_GFX_ID_0, OBJ_EVENT_GFX_DP_PLAYER_F /* Ruth placeholder (D1) */
-    End
-
-LakeVerity_SetCounterpartGraphicsDawn:
-    SetVar VAR_OBJ_GFX_ID_0, OBJ_EVENT_GFX_PLAYER_F
-    End
-
-LakeVerity_SetCounterpartGraphicsLucas:
-    SetVar VAR_OBJ_GFX_ID_0, OBJ_EVENT_GFX_PLAYER_M
     End
 
 LakeVerity_SetProfRowanStartPosition:
@@ -988,7 +978,7 @@ LakeVerity_Arc1LaunchpadStepIn:
 // starter by now, and FollowMon_PickSpawnTile takes the tile behind the player first, so the follower stands on
 // (32,32) for the whole scene (the player never steps, only turns). Every route below therefore crosses the
 // player's column on z30, the clear lane between the portal footprint (z29 x30..34) and the cast on z31: z30 is
-// walkable from Ruth at x36 straight through the stair landing to x24, and the stairs are x23..24, z31..37.
+// walkable from Alice at x36 straight through the stair landing to x24, and the stairs are x23..24, z31..37.
 LakeVerity_Arc1OnFrameReturn:
     LockAll
     SetFlag FLAG_HIDE_LAKE_VERITY_LOW_WATER_PROF_ROWAN
@@ -1048,7 +1038,7 @@ LakeVerity_Arc1OnFrameReturn:
     ApplyMovement LOCALID_ARC1_PROF_ROWAN, LakeVerity_Movement_Arc1FaceNorth
     WaitMovement
     BufferCounterpartName 2
-    Message LakeVerity_Text_Arc1RowanComeRuth
+    Message LakeVerity_Text_Arc1RowanComeAlice
     WaitButton
     CloseMessage
     ApplyMovement LOCALID_ARC1_PROF_ROWAN, LakeVerity_Movement_Arc1RowanLeave
@@ -1342,7 +1332,7 @@ LakeVerity_Movement_Arc1CyrusApproach:
     WalkOnSpotNormalWest
     EndMovement
 
-// (27,31) -> (27,30) -> (32,30) -> (32,29), front-center mouth of the portal (past Rowan at 31,31 & Ruth at 33,30)
+// (27,31) -> (27,30) -> (32,30) -> (32,29), front-center mouth of the portal (past Rowan at 31,31 & Alice at 33,30)
     .balign 4, 0
 LakeVerity_Movement_Arc1RivalRunIntoPortal:
     WalkOnSpotFastNorth
@@ -1382,7 +1372,7 @@ LakeVerity_Movement_Arc1RowanStepToPlayer:
     EndMovement
 
 // (32,30) -> west along z30, in front of Barry (31,31) and clear of the follower -> landing -> down the stairs
-// (24,37). Ruth starts four tiles behind him on the same lane at the same speed, so she never catches up.
+// (24,37). Alice starts four tiles behind him on the same lane at the same speed, so she never catches up.
     .balign 4, 0
 LakeVerity_Movement_Arc1RowanLeave:
     WalkNormalWest 8

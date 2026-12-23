@@ -476,9 +476,9 @@
       ]
     },
     {
-      "id": "EternaCity_Text_Arc2RuthBeforeGym",
+      "id": "EternaCity_Text_Arc2AliceBeforeGym",
       "en_US": [
-        "Ruth: The Resonator's still quiet.\n",
+        "{STRVAR_1 3, 7, 0}: The Resonator's still quiet.\n",
         "Let's see what Gardenia says."
       ]
     },
@@ -496,9 +496,9 @@
       ]
     },
     {
-      "id": "EternaCity_Text_Arc2RuthAtHaven",
+      "id": "EternaCity_Text_Arc2AliceAtHaven",
       "en_US": [
-        "Ruth: The readings in there are\n",
+        "{STRVAR_1 3, 7, 0}: The readings in there are\n",
         "all wrong. Stay close."
       ]
     }

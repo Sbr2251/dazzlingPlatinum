@@ -189,8 +189,8 @@ FieldMoves_WaitForRockSmashAnimFromField:
     GoTo FieldMoves_End
     End
 
-// 2.8 hand-off to s-route204: smashing Ruth's boulder on Route 204 North while VAR_ARC2_PROGRESS is 17 (Resonator
-// just given) sets 18, so the scene can go on to Ruth's "It works!".
+// 2.8 hand-off to s-route204: smashing Alice's boulder on Route 204 North while VAR_ARC2_PROGRESS is 17 (Resonator
+// just given) sets 18, so the scene can go on to Alice's "It works!".
 FieldMoves_Arc2FirstResonance:
     CallIfEq VAR_ARC2_PROGRESS, 17, FieldMoves_Arc2RockSmashed
     Return

@@ -98,7 +98,7 @@
     {
       "id": "Route205South_Text_Arc2WaitingAtWindworks",
       "en_US": [
-        "Ruth and Cyrus are waiting inside\n",
+        "{STRVAR_1 3, 7, 0} and Cyrus are waiting inside\n",
         "the Valley Windworks."
       ]
     },
@@ -184,7 +184,7 @@
     {
       "id": "Route205South_Text_Arc2GoRavagedPathFirst",
       "en_US": [
-        "Cyrus and Ruth are still waiting\n",
+        "Cyrus and {STRVAR_1 3, 7, 0} are still waiting\n",
         "at Canalave's Spiral Tower summit,\f",
         "above the city to the west.\r",
         "Better meet them there before\n",

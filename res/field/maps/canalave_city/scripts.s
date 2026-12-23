@@ -51,9 +51,6 @@ CanalaveCity_OnTransition:
     CallIfEq VAR_CANALAVE_CITY_STATE, 2, CanalaveCity_SetRivalPositionOutsideGym
     CallIfEq VAR_CANALAVE_CITY_STATE, 4, CanalaveCity_SetUpArc2CyrusOutsideLibrary
     CallIfEq VAR_CANALAVE_CITY_STATE, 5, CanalaveCity_HideProfRowanAndCounterpart
-    GetPlayerGender VAR_MAP_LOCAL_0x00
-    GoToIfEq VAR_MAP_LOCAL_0x00, GENDER_MALE, CanalaveCity_SetCounterpartGraphicsDawn
-    GoToIfEq VAR_MAP_LOCAL_0x00, GENDER_FEMALE, CanalaveCity_SetCounterpartGraphicsLucas
     End
 
 CanalaveCity_ResetDarkraiEventState:
@@ -97,14 +94,6 @@ CanalaveCity_SetRivalPositionOutsideGym:
     SetObjectEventDir LOCALID_RIVAL_BRIDGE, DIR_NORTH
     SetObjectEventMovementType LOCALID_RIVAL_BRIDGE, MOVEMENT_TYPE_LOOK_NORTH
     Return
-
-CanalaveCity_SetCounterpartGraphicsDawn:
-    SetVar VAR_OBJ_GFX_ID_0, OBJ_EVENT_GFX_DP_PLAYER_F /* Ruth placeholder */
-    End
-
-CanalaveCity_SetCounterpartGraphicsLucas:
-    SetVar VAR_OBJ_GFX_ID_0, OBJ_EVENT_GFX_DP_PLAYER_F /* Ruth placeholder */
-    End
 
 CanalaveCity_HideProfRowanAndCounterpart:
     SetFlag FLAG_HIDE_CANALAVE_CITY_PROF_ROWAN
@@ -615,7 +604,8 @@ CanalaveCity_Arc2CyrusBattleEnd:
     ApplyMovement LOCALID_COUNTERPART, CanalaveCity_Movement_CounterpartWalkOnSpotWest
     WaitMovement
     PlaySE SEQ_SE_DP_BEEP_sseq
-    Message CanalaveCity_Text_Arc2RuthSpikedNortheast
+    BufferCounterpartName 7
+    Message CanalaveCity_Text_Arc2AliceSpikedNortheast
     WaitButton
     CloseMessage
     Message CanalaveCity_Text_Arc2CyrusMeetAtRavagedPath
@@ -623,6 +613,7 @@ CanalaveCity_Arc2CyrusBattleEnd:
     CloseMessage
     ApplyMovement LOCALID_PROF_ROWAN, CanalaveCity_Movement_ProfRowanWalkOnSpotWest
     WaitMovement
+    BufferCounterpartName 7
     Message CanalaveCity_Text_Arc2RowanTakeSpiralTower
     WaitButton
     CloseMessage

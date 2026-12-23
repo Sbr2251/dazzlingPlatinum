@@ -3,6 +3,7 @@
 #include <nitro.h>
 #include <string.h>
 
+#include "generated/genders.h"
 #include "generated/movement_types.h"
 #include "generated/object_events_gfx.h"
 
@@ -25,9 +26,11 @@
 #include "map_header_data.h"
 #include "map_object_move.h"
 #include "narc.h"
+#include "save_player.h"
 #include "script_manager.h"
 #include "sys_task.h"
 #include "sys_task_manager.h"
+#include "trainer_info.h"
 #include "unk_020655F4.h"
 #include "unk_020EDBAC.h"
 
@@ -509,6 +512,23 @@ void MapObjectMan_SaveAll(FieldSystem *fieldSystem, const MapObjectManager *mapO
     }
 }
 
+// Saves cache the resolved sprite, including the old assistant placeholder.
+// Consult the current map's event role so linked players and cameos are untouched.
+static void MapObject_RefreshCounterpart(FieldSystem *fieldSystem, MapObject *mapObj)
+{
+    if (mapObj->mapHeaderID != fieldSystem->location->mapHeaderID) {
+        return;
+    }
+
+    const ObjectEvent *events = MapHeaderData_GetObjectEvents(fieldSystem);
+    for (u32 i = 0; i < MapHeaderData_GetNumObjectEvents(fieldSystem); i++) {
+        if (events[i].localID == mapObj->localID && events[i].graphicsID == OBJ_EVENT_GFX_COUNTERPART) {
+            MapObject_SetGraphicsID(mapObj, MapObject_GetFieldSystemGraphicsID(fieldSystem, OBJ_EVENT_GFX_COUNTERPART));
+            return;
+        }
+    }
+}
+
 void MapObjectMan_LoadAllObjects(const MapObjectManager *mapObjMan, MapObjectSave *mapObjSave, int size)
 {
     int v0 = 0;
@@ -520,6 +540,7 @@ void MapObjectMan_LoadAllObjects(const MapObjectManager *mapObjMan, MapObjectSav
             GF_ASSERT(mapObj != NULL);
 
             MapObject_LoadSave(mapObj, mapObjSave);
+            MapObject_RefreshCounterpart(MapObjectMan_FieldSystem(mapObjMan), mapObj);
             sub_02061FA8(mapObjMan, mapObj);
         }
 
@@ -977,6 +998,11 @@ static int MapObject_GetFieldSystemGraphicsID(FieldSystem *fieldSystem, int grap
     if (graphicsID >= OBJ_EVENT_GFX_VAR_0 && graphicsID <= OBJ_EVENT_GFX_VAR_F) {
         graphicsID -= OBJ_EVENT_GFX_VAR_0;
         graphicsID = FieldSystem_GetGraphicsID(fieldSystem, graphicsID);
+    }
+
+    if (graphicsID == OBJ_EVENT_GFX_COUNTERPART) {
+        int gender = TrainerInfo_Gender(SaveData_GetTrainerInfo(fieldSystem->saveData));
+        return gender == GENDER_MALE ? OBJ_EVENT_GFX_PLAYER_F : OBJ_EVENT_GFX_PLAYER_M;
     }
 
     return graphicsID;

@@ -414,11 +414,10 @@ TrainersSchool_Book:
 
 // ------------------------------------------------------------------------------------------------------------
 // Dazzling Platinum Arc 2 (s-jubilife): 2.2, the confession. Seats around the table: Rowan (2,8), the player
-// (2,9), Ruth (5,8), Garius (5,9); Cyrus stands at the front (4,6). The table's 3D model hides any object on its
+// (2,9), Alice (5,8), Garius (5,9); Cyrus stands at the front (4,6). The table's 3D model hides any object on its
 // tiles (3-4, 8-9), so Rowan's case opens at the foot of the table: the Poke Ball appears on the floor at (3,10).
 
 TrainersSchool_Arc2OnTransition:
-    SetVar VAR_OBJ_GFX_ID_0, OBJ_EVENT_GFX_DP_PLAYER_F /* Ruth placeholder (D1) */
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_17
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_18
     GoToIfNe VAR_ARC2_PROGRESS, 1, TrainersSchool_Arc2OnTransitionEnd
@@ -443,10 +442,12 @@ TrainersSchool_Arc2Confession:
     WaitMovement
 TrainersSchool_Arc2ConfessionSeated:
     WaitTime 30, VAR_RESULT
+    BufferCounterpartName 7
     Message TrainersSchool_Text_Arc2RowanReadings
     WaitABPadPress
     CloseMessage
-    Message TrainersSchool_Text_Arc2RuthTotem
+    BufferCounterpartName 7
+    Message TrainersSchool_Text_Arc2AliceTotem
     WaitABPadPress
     CloseMessage
     Message TrainersSchool_Text_Arc2CyrusNotAsAStranger
@@ -466,7 +467,7 @@ TrainersSchool_Arc2ConfessionSeated:
     // feet so fast his chair scrapes.
     PlaySE SEQ_SE_DP_WALL_HIT2_sseq
     ApplyMovement LOCALID_ARC2_GARIUS, TrainersSchool_Arc2Movement_Jump
-    ApplyMovement LOCALID_ARC2_RUTH, TrainersSchool_Arc2Movement_Exclaim
+    ApplyMovement LOCALID_ARC2_ALICE, TrainersSchool_Arc2Movement_Exclaim
     ApplyMovement LOCALID_PLAYER, TrainersSchool_Arc2Movement_FaceEast
     WaitMovement
     WaitSE SEQ_SE_DP_WALL_HIT2_sseq
@@ -474,7 +475,8 @@ TrainersSchool_Arc2ConfessionSeated:
     Message TrainersSchool_Text_Arc2GariusChained
     WaitABPadPress
     CloseMessage
-    Message TrainersSchool_Text_Arc2RuthLakeGuardians
+    BufferCounterpartName 7
+    Message TrainersSchool_Text_Arc2AliceLakeGuardians
     WaitABPadPress
     CloseMessage
     ApplyMovement LOCALID_PLAYER, TrainersSchool_Arc2Movement_FaceNorth
@@ -549,17 +551,18 @@ TrainersSchool_Arc2ConfessionSeated:
     Message TrainersSchool_Text_Arc2GariusCountMeOut
     WaitABPadPress
     CloseMessage
-    // Garius walks out; Ruth steps after him
+    // Garius walks out; Alice steps after him
     ApplyMovement LOCALID_ARC2_GARIUS, TrainersSchool_Arc2Movement_GariusLeave
     ApplyMovement LOCALID_PLAYER, TrainersSchool_Arc2Movement_PlayerWatchGarius
     WaitMovement
     PlaySE SEQ_SE_DP_KAIDAN2_sseq
     RemoveObject LOCALID_ARC2_GARIUS
     WaitSE SEQ_SE_DP_KAIDAN2_sseq
-    ApplyMovement LOCALID_ARC2_RUTH, TrainersSchool_Arc2Movement_RuthStep
+    ApplyMovement LOCALID_ARC2_ALICE, TrainersSchool_Arc2Movement_AliceStep
     WaitMovement
     BufferRivalName 0
-    Message TrainersSchool_Text_Arc2RuthWait
+    BufferCounterpartName 7
+    Message TrainersSchool_Text_Arc2AliceWait
     WaitABPadPress
     CloseMessage
     Message TrainersSchool_Text_Arc2RowanLetHimGo
@@ -575,12 +578,12 @@ TrainersSchool_Arc2ConfessionSeated:
     RemoveObject LOCALID_ARC2_CYRUS
     WaitSE SEQ_SE_DP_KAIDAN2_sseq
     WaitTime 20, VAR_RESULT
-    // Rowan and Ruth follow him out the door (no fade: the player watches them go, then walks out too)
-    ApplyMovement LOCALID_ARC2_RUTH, TrainersSchool_Arc2Movement_RuthLeave
+    // Rowan and Alice follow him out the door (no fade: the player watches them go, then walks out too)
+    ApplyMovement LOCALID_ARC2_ALICE, TrainersSchool_Arc2Movement_AliceLeave
     ApplyMovement LOCALID_PLAYER, TrainersSchool_Arc2Movement_FaceEast
     WaitMovement
     PlaySE SEQ_SE_DP_KAIDAN2_sseq
-    RemoveObject LOCALID_ARC2_RUTH
+    RemoveObject LOCALID_ARC2_ALICE
     WaitSE SEQ_SE_DP_KAIDAN2_sseq
     ApplyMovement LOCALID_ARC2_ROWAN, TrainersSchool_Arc2Movement_RowanLeave
     ApplyMovement LOCALID_PLAYER, TrainersSchool_Arc2Movement_PlayerWatchRowanLeave
@@ -656,7 +659,7 @@ TrainersSchool_Arc2Movement_PlayerWatchGarius:
     EndMovement
 
     .balign 4, 0
-TrainersSchool_Arc2Movement_RuthStep:
+TrainersSchool_Arc2Movement_AliceStep:
     WalkNormalSouth
     EndMovement
 
@@ -676,9 +679,9 @@ TrainersSchool_Arc2Movement_PlayerToSeat:
     FaceNorth
     EndMovement
 
-    // Ruth (5,9, after her step): south, east along row 10, out the door (7,11)
+    // Alice (5,9, after her step): south, east along row 10, out the door (7,11)
     .balign 4, 0
-TrainersSchool_Arc2Movement_RuthLeave:
+TrainersSchool_Arc2Movement_AliceLeave:
     WalkNormalSouth
     WalkNormalEast 2
     WalkNormalSouth

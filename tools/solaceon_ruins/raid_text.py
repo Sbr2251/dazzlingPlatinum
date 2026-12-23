@@ -40,14 +40,14 @@ The shards on the rack go dim."""),
 The machine is off. The shards on
 the rack are dim."""),
     ("PoketchBuzzes", POKETCH),
-    ("Ruth31", """
-Ruth: One of the sources just
+    ("Alice31", """
+{STRVAR_1 3, 7, 0}: One of the sources just
 dropped! Two to go."""),
-    ("Ruth32", """
-Ruth: That's two! The big one at the
-bottom is flickering now."""),
-    ("Ruth33", """
-Ruth: All three are down! The
+    ("Alice32", """
+{STRVAR_1 3, 7, 0}: That's two! The big one at
+the bottom is flickering now."""),
+    ("Alice33", """
+{STRVAR_1 3, 7, 0}: All three are down! The
 reading on the vault door
 --
 just went flat!
@@ -78,9 +78,9 @@ Cut all three, and it falls."""),
 Cyrus: I'll go ahead to the door
 and read it. You find the lines."""),
         ("RaidPoketchBuzzes", POKETCH),
-        ("RaidRuthReadings", """
-Ruth: Can you hear me? I've got the
-shard readings up!
+        ("RaidAliceReadings", """
+{STRVAR_1 3, 7, 0}: Can you hear me? I've got
+the shard readings up!
 --
 Three strong sources, deeper in.
 And one huge one at the bottom.
@@ -212,8 +212,8 @@ on the racks.
 --
 They're grey now. Just stones."""),
         ("RaidPoketchBuzzes", POKETCH),
-        ("RaidRuthGone", """
-Ruth: The big reading's gone!
+        ("RaidAliceGone", """
+{STRVAR_1 3, 7, 0}: The big reading's gone!
 It's gone!
 --
 ...But Lake Verity hasn't changed.

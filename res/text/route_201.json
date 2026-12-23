@@ -205,7 +205,7 @@
     {
       "id": "Route201_Text_DawnYouLeftYourBriefcase",
       "en_US": [
-        "Dawn: Professor Rowan.\r",
+        "Alice: Professor Rowan.\r",
         "You left your briefcase at the lake!\r"
       ]
     },
@@ -219,7 +219,7 @@
     {
       "id": "Route201_Text_LucasYouLeftYourBriefcase",
       "en_US": [
-        "Lucas: Professor Rowan!\r",
+        "Darren: Professor Rowan!\r",
         "You left your briefcase behind at\n",
         "the lake.\r"
       ]
@@ -232,7 +232,7 @@
       "id": "Route201_Text_NiceWorkDawn",
       "en_US": [
         "Rowan: Ah! There it is!\n",
-        "Dawn, nice work.\r",
+        "Alice, nice work.\r",
         "What I was about to do was to entrust\n",
         "these two with their own Pokémon.\r"
       ]
@@ -241,7 +241,7 @@
       "id": "Route201_Text_NiceWorkLucas",
       "en_US": [
         "Rowan: Ah! There it is!\n",
-        "Lucas, nice work.\r",
+        "Darren, nice work.\r",
         "What I was about to do was to entrust\n",
         "these two with their own Pokémon.\r"
       ]
@@ -249,7 +249,7 @@
     {
       "id": "Route201_Text_DawnPokemonHardToReplace",
       "en_US": [
-        "Dawn: Pardon?!\r",
+        "Alice: Pardon?!\r",
         "Those Pokémon are hard to replace.\n",
         "Are you sure about giving them away?\r"
       ]
@@ -257,7 +257,7 @@
     {
       "id": "Route201_Text_LucasThosePokemonAreCrucial",
       "en_US": [
-        "Lucas: Wha...?!\r",
+        "Darren: Wha...?!\r",
         "Those Pokémon are crucial.\n",
         "You’re giving them away?\r"
       ]
@@ -346,7 +346,7 @@
     {
       "id": "Route201_Text_DawnWaitForMe",
       "en_US": [
-        "Dawn: Professor!\n",
+        "Alice: Professor!\n",
         "Wait for me, please!\r"
       ]
     },
@@ -360,7 +360,7 @@
     {
       "id": "Route201_Text_LucasWaitForMe",
       "en_US": [
-        "Lucas: Professor!\n",
+        "Darren: Professor!\n",
         "Wait for me!\r"
       ]
     },

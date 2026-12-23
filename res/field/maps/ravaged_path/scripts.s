@@ -5,7 +5,7 @@
 #include "generated/text_banks.h"
 
 
-#define RAVAGED_PATH_RUTH    LOCALID_ARC2_RUTH
+#define RAVAGED_PATH_ALICE    LOCALID_ARC2_ALICE
 #define RAVAGED_PATH_CYRUS   LOCALID_ARC2_CYRUS
 #define RAVAGED_PATH_GRUNT_M LOCALID_ARC2_GRUNT_M
 #define RAVAGED_PATH_GRUNT_F LOCALID_ARC2_GRUNT_F
@@ -20,7 +20,7 @@
 
     ScriptEntry RavagedPath_OnTransitionStock
     ScriptEntry RavagedPath_OnTransition
-    ScriptEntry RavagedPath_Arc2Ruth
+    ScriptEntry RavagedPath_Arc2Alice
     ScriptEntry RavagedPath_Arc2Cyrus
     ScriptEntry RavagedPath_Arc2Grunt
     ScriptEntry RavagedPath_Arc2Rift
@@ -46,7 +46,7 @@ RavagedPath_Unused:
 
 RavagedPath_OnTransition:
     SetFlag FLAG_FIRST_ARRIVAL_RAVAGED_PATH
-    // Hide the echo ghosts, Ruth, Cyrus, both grunts, the rift and the frame, whatever
+    // Hide the echo ghosts, Alice, Cyrus, both grunts, the rift and the frame, whatever
     // the story state. The stock rock-smash rocks that the old scene hid stay put.
     SetFlag FLAG_MAP_LOCAL_0x18
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_28
@@ -57,15 +57,16 @@ RavagedPath_OnTransition:
     End
 
 // ------------------------------------------------------------------------------------------------ talk scripts
-RavagedPath_Arc2Ruth:
+RavagedPath_Arc2Alice:
     End
 
-RavagedPath_Arc2RuthDisabled:
+RavagedPath_Arc2AliceDisabled:
     GoToIfLt VAR_ARC2_PROGRESS, 11, RavagedPath_Arc2SceneL0
     PlaySE SE_CONFIRM_sseq_3
     LockAll
     FacePlayer
-    Message RavagedPath_Text_Arc2RuthWatch
+    BufferCounterpartName 7
+    Message RavagedPath_Text_Arc2AliceWatch
     WaitButton
     CloseMessage
     ReleaseAll
@@ -79,6 +80,7 @@ RavagedPath_Arc2CyrusDisabled:
     PlaySE SE_CONFIRM_sseq_3
     LockAll
     FacePlayer
+    BufferCounterpartName 7
     Message RavagedPath_Text_Arc2CyrusGoThrough
     WaitButton
     CloseMessage
@@ -133,7 +135,7 @@ RavagedPath_End:
 
 // ------------------------------------------------------------------------------------------------ 2.5
 // The coord events on row 49 (x 18-20, one step in from the entrance) start it; the player is first walked to
-// (19,48), between Ruth (18,48) and Cyrus (20,48).
+// (19,48), between Alice (18,48) and Cyrus (20,48).
 RavagedPath_Arc2SceneL0:
     End
 
@@ -170,9 +172,10 @@ RavagedPath_Arc2SceneL0FromEast:
     WaitMovement
 RavagedPath_Arc2SceneL0Placed:
     ApplyMovement LOCALID_PLAYER, RavagedPath_Movement_FaceWest
-    ApplyMovement RAVAGED_PATH_RUTH, RavagedPath_Movement_FaceEast
+    ApplyMovement RAVAGED_PATH_ALICE, RavagedPath_Movement_FaceEast
     WaitMovement
-    Message RavagedPath_Text_Arc2RuthReadings
+    BufferCounterpartName 7
+    Message RavagedPath_Text_Arc2AliceReadings
     WaitButton
     CloseMessage
     ApplyMovement LOCALID_PLAYER, RavagedPath_Movement_FaceEast
@@ -221,12 +224,13 @@ RavagedPath_Arc2TagBattle:
     Message RavagedPath_Text_Arc2CyrusSeenMachine
     WaitButton
     CloseMessage
-    // Ruth runs in from the entrance to (18,46)
-    ApplyMovement RAVAGED_PATH_RUTH, RavagedPath_Movement_RuthRunIn
+    // Alice runs in from the entrance to (18,46)
+    ApplyMovement RAVAGED_PATH_ALICE, RavagedPath_Movement_AliceRunIn
     WaitMovement
     ApplyMovement LOCALID_PLAYER, RavagedPath_Movement_FaceWest
     WaitMovement
-    Message RavagedPath_Text_Arc2RuthHowDidTheyKnow
+    BufferCounterpartName 7
+    Message RavagedPath_Text_Arc2AliceHowDidTheyKnow
     WaitButton
     CloseMessage
     ApplyMovement RAVAGED_PATH_CYRUS, RavagedPath_Movement_FaceWest
@@ -235,14 +239,15 @@ RavagedPath_Arc2TagBattle:
     WaitButton
     CloseMessage
     Call RavagedPath_LedgerL0
-    Message RavagedPath_Text_Arc2RuthEyesOpen
+    BufferCounterpartName 7
+    Message RavagedPath_Text_Arc2AliceEyesOpen
     WaitButton
     CloseMessage
     // The rift wakes
     SetVar VAR_ARC2_PROGRESS, 13
     ApplyMovement LOCALID_PLAYER, RavagedPath_Movement_FaceNorth
     ApplyMovement RAVAGED_PATH_CYRUS, RavagedPath_Movement_FaceNorth
-    ApplyMovement RAVAGED_PATH_RUTH, RavagedPath_Movement_FaceNorth
+    ApplyMovement RAVAGED_PATH_ALICE, RavagedPath_Movement_FaceNorth
     WaitMovement
     PlaySE SEQ_SE_PL_SYUWA_sseq
     ShakeCamera 16, 2
@@ -253,16 +258,17 @@ RavagedPath_Arc2TagBattle:
     WaitFanfare
     ApplyMovement RAVAGED_PATH_CYRUS, RavagedPath_Movement_FaceWest
     WaitMovement
+    BufferCounterpartName 7
     Message RavagedPath_Text_Arc2CyrusGoThrough
     WaitButton
     CloseMessage
-    // Ruth goes back to her readings at (18,48); Cyrus waits by the rift at (20,46)
-    ApplyMovement RAVAGED_PATH_RUTH, RavagedPath_Movement_RuthBackToReadings
+    // Alice goes back to her readings at (18,48); Cyrus waits by the rift at (20,46)
+    ApplyMovement RAVAGED_PATH_ALICE, RavagedPath_Movement_AliceBackToReadings
     WaitMovement
     ApplyMovement RAVAGED_PATH_CYRUS, RavagedPath_Movement_FaceNorth
     WaitMovement
     SetObjectEventMovementType RAVAGED_PATH_CYRUS, MOVEMENT_TYPE_LOOK_NORTH
-    SetObjectEventMovementType RAVAGED_PATH_RUTH, MOVEMENT_TYPE_LOOK_EAST
+    SetObjectEventMovementType RAVAGED_PATH_ALICE, MOVEMENT_TYPE_LOOK_EAST
     ReleaseAll
     End
 
@@ -289,27 +295,30 @@ RavagedPath_Return:
     Return
 
 // Ledger L0 (screenplay "The suspect ledger"): prompt from arc2_common, 4-way menu, B = Bad luck.
-// VAR_ARC2_SUSPECT += pick (0 Cyrus, 1 Garius, 2 Ruth, 3 Bad luck) + 256 (L0 answered). Runs once: skipped if the
+// VAR_ARC2_SUSPECT += pick (0 Cyrus, 1 Garius, 2 Alice, 3 Bad luck) + 256 (L0 answered). Runs once: skipped if the
 // L0 answered bit is already set. One neutral reaction box per pick.
 RavagedPath_LedgerL0:
     BufferRivalName 1
+    BufferCounterpartName 7
     MessageFromBank TEXT_BANK_ARC2_COMMON, Arc2Common_Text_LedgerWhoKnew
     InitLocalTextMenu 31, 9, 0, VAR_RESULT
     SetMenuXOriginToRight
     AddMenuEntryImm RavagedPath_Text_Arc2LedgerCyrus, 0
     AddMenuEntryImm RavagedPath_Text_Arc2LedgerGarius, 1
-    AddMenuEntryImm RavagedPath_Text_Arc2LedgerRuth, 2
+    BufferCounterpartName 7
+    AddMenuEntryImm RavagedPath_Text_Arc2LedgerAlice, 2
     AddMenuEntryImm RavagedPath_Text_Arc2LedgerBadLuck, 3
     ShowMenu
     SetVar VAR_0x8008, VAR_RESULT
     GoToIfEq VAR_0x8008, 0, RavagedPath_LedgerL0Cyrus
     GoToIfEq VAR_0x8008, 1, RavagedPath_LedgerL0Garius
-    GoToIfEq VAR_0x8008, 2, RavagedPath_LedgerL0Ruth
+    GoToIfEq VAR_0x8008, 2, RavagedPath_LedgerL0Alice
     GoTo RavagedPath_LedgerL0BadLuck
     End
 
 RavagedPath_LedgerL0Cyrus:
     SetVar VAR_0x8009, 256
+    BufferCounterpartName 7
     Message RavagedPath_Text_Arc2ReactCyrus
     GoTo RavagedPath_LedgerL0Store
     End
@@ -317,18 +326,21 @@ RavagedPath_LedgerL0Cyrus:
 RavagedPath_LedgerL0Garius:
     SetVar VAR_0x8009, 257
     BufferRivalName 1
+    BufferCounterpartName 7
     Message RavagedPath_Text_Arc2ReactGarius
     GoTo RavagedPath_LedgerL0Store
     End
 
-RavagedPath_LedgerL0Ruth:
+RavagedPath_LedgerL0Alice:
     SetVar VAR_0x8009, 258
-    Message RavagedPath_Text_Arc2ReactRuth
+    BufferCounterpartName 7
+    Message RavagedPath_Text_Arc2ReactAlice
     GoTo RavagedPath_LedgerL0Store
     End
 
 RavagedPath_LedgerL0BadLuck:
     SetVar VAR_0x8009, 259
+    BufferCounterpartName 7
     Message RavagedPath_Text_Arc2ReactBadLuck
     GoTo RavagedPath_LedgerL0Store
     End
@@ -341,28 +353,32 @@ RavagedPath_LedgerL0Store:
     Return
 
 // ------------------------------------------------------------------------------------------------ 2.8 (first half)
-// Back from the DW at 15: the player at (19,46) facing south, Cyrus at (18,46), Ruth at her readings (18,48).
+// Back from the DW at 15: the player at (19,46) facing south, Cyrus at (18,46), Alice at her readings (18,48).
 RavagedPath_Arc2OnFrameBack:
     End
 
 RavagedPath_Arc2OnFrameBackDisabled:
     LockAll
     WaitTime 20, VAR_RESULT
-    ApplyMovement RAVAGED_PATH_RUTH, RavagedPath_Movement_ExclamationMark
+    ApplyMovement RAVAGED_PATH_ALICE, RavagedPath_Movement_ExclamationMark
     WaitMovement
-    ApplyMovement RAVAGED_PATH_RUTH, RavagedPath_Movement_RuthRunToPlayer
+    ApplyMovement RAVAGED_PATH_ALICE, RavagedPath_Movement_AliceRunToPlayer
     WaitMovement
-    Message RavagedPath_Text_Arc2RuthReadingsDropped
+    BufferCounterpartName 7
+    Message RavagedPath_Text_Arc2AliceReadingsDropped
     WaitButton
     CloseMessage
     WaitTime 15, VAR_RESULT
-    Message RavagedPath_Text_Arc2RuthItsClear
+    BufferCounterpartName 7
+    Message RavagedPath_Text_Arc2AliceItsClear
     WaitButton
-    Message RavagedPath_Text_Arc2RuthOneNight
+    BufferCounterpartName 7
+    Message RavagedPath_Text_Arc2AliceOneNight
     WaitButton
     CloseMessage
     RemoveItem ITEM_PORTAL_READER, 1, VAR_RESULT
     BufferPlayerName 0
+    BufferCounterpartName 7
     Message RavagedPath_Text_Arc2HandedReader
     WaitButton
     CloseMessage
@@ -540,13 +556,13 @@ RavagedPath_Movement_CyrusToFrame:
     EndMovement
 
     .balign 4, 0
-RavagedPath_Movement_RuthRunIn:
+RavagedPath_Movement_AliceRunIn:
     WalkFastNorth 2
     FaceEast
     EndMovement
 
     .balign 4, 0
-RavagedPath_Movement_RuthBackToReadings:
+RavagedPath_Movement_AliceBackToReadings:
     WalkNormalSouth 2
     FaceEast
     EndMovement
@@ -557,7 +573,7 @@ RavagedPath_Movement_ExclamationMark:
     EndMovement
 
     .balign 4, 0
-RavagedPath_Movement_RuthRunToPlayer:
+RavagedPath_Movement_AliceRunToPlayer:
     WalkFastEast
     WalkFastNorth
     FaceNorth

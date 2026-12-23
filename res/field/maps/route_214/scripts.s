@@ -10,7 +10,7 @@
 // Flags (s-route214 block 0x094B-0x094C, FLAG_ARC2_ROUTE214_A/B): none needed. Map-local temporaries (the stock
 // rock smash rocks use 0x20/0x21), set every load in Route214_Arc2OnTransition:
 //   FLAG_MAP_LOCAL_HIDE_OBSTACLE_16 = hide the rift        FLAG_MAP_LOCAL_HIDE_OBSTACLE_17 = hide the grunts' machine
-//   FLAG_MAP_LOCAL_HIDE_OBSTACLE_18 = hide both grunts     FLAG_MAP_LOCAL_HIDE_OBSTACLE_19 = hide Ruth          FLAG_MAP_LOCAL_HIDE_OBSTACLE_20 = hide Cyrus
+//   FLAG_MAP_LOCAL_HIDE_OBSTACLE_18 = hide both grunts     FLAG_MAP_LOCAL_HIDE_OBSTACLE_19 = hide Alice          FLAG_MAP_LOCAL_HIDE_OBSTACLE_20 = hide Cyrus
 //
 // VAR_ARC2_PROGRESS on this map (block 60-69; rift-b sets 63):
 //   < 59   the rift at (726,664) only (closed: touching it shows one line).
@@ -18,7 +18,7 @@
 //          (coord events: row 660 x716-720 from the north, x716-731 z661-665) runs 2.18: sets 60, the player is
 //          walked to (724,664), two battles (TRAINER_ECLIPSE_GRUNT_ARC2_09 then _10), ledger L2, sets 61.
 //          Losing either battle puts it back to 59 (the scene replays from the start).
-//   61-62  rift open: touching it sets 62 and warps to DW_ROUTE_214 (20,12) west. Ruth (723,663), Cyrus (723,665).
+//   61-62  rift open: touching it sets 62 and warps to DW_ROUTE_214 (20,12) west. Alice (723,663), Cyrus (723,665).
 //   63     back from the DW at (726,665) facing south (rift-b's exit). The on-frame script (entry 11) fades to
 //          black and warps into the 2.19 cutaway (s-cutaways: Route 222 742,796 north, no fade in). The cutaway
 //          sets 69 and returns the player to (726,665) facing south.
@@ -35,7 +35,7 @@
 #define ROUTE214_MACHINE LOCALID_ARC2_MACHINE
 #define ROUTE214_GRUNT_M LOCALID_ARC2_GRUNT_M
 #define ROUTE214_GRUNT_F LOCALID_ARC2_GRUNT_F
-#define ROUTE214_RUTH    LOCALID_ARC2_RUTH
+#define ROUTE214_ALICE    LOCALID_ARC2_ALICE
 #define ROUTE214_CYRUS   LOCALID_ARC2_CYRUS
 
 // Arc 2, workstream echo (R3): the Resonator echo at the boost machine's site (S8 Echo stage). From 64 on (after the
@@ -64,7 +64,7 @@
     ScriptEntry Route214_Arc2Rift
     ScriptEntry Route214_Arc2Machine
     ScriptEntry Route214_Arc2Grunt
-    ScriptEntry Route214_Arc2Ruth
+    ScriptEntry Route214_Arc2Alice
     ScriptEntry Route214_Arc2Cyrus
     ScriptEntry Route214_Arc2SceneL2
     ScriptEntry Route214_Arc2AfterCalm
@@ -166,14 +166,15 @@ Route214_Arc2Grunt:
     GoTo Route214_Arc2SceneL2
     End
 
-Route214_Arc2Ruth:
+Route214_Arc2Alice:
     PlaySE SE_CONFIRM_sseq_3
     LockAll
     FacePlayer
-    Message Route214_Text_Arc2RuthGo
+    BufferCounterpartName 7
+    Message Route214_Text_Arc2AliceGo
     WaitABPadPress
     CloseMessage
-    ApplyMovement ROUTE214_RUTH, Route214_Movement_FaceEast
+    ApplyMovement ROUTE214_ALICE, Route214_Movement_FaceEast
     WaitMovement
     ReleaseAll
     End
@@ -198,14 +199,14 @@ Route214_Arc2SceneL2:
     ApplyMovement LOCALID_PLAYER, Route214_Movement_FaceEast
     WaitMovement
     WaitTime 15, VAR_RESULT
-    // Ruth and Cyrus come up behind the player: (716,663) -> (723,663), (716,665) -> (723,665)
-    SetObjectEventPos ROUTE214_RUTH, 716, 663
+    // Alice and Cyrus come up behind the player: (716,663) -> (723,663), (716,665) -> (723,665)
+    SetObjectEventPos ROUTE214_ALICE, 716, 663
     SetObjectEventPos ROUTE214_CYRUS, 716, 665
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_19
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_20
-    AddObject ROUTE214_RUTH
+    AddObject ROUTE214_ALICE
     AddObject ROUTE214_CYRUS
-    ApplyMovement ROUTE214_RUTH, Route214_Movement_CompanionWalkIn
+    ApplyMovement ROUTE214_ALICE, Route214_Movement_CompanionWalkIn
     ApplyMovement ROUTE214_CYRUS, Route214_Movement_CompanionWalkIn
     WaitMovement
     // The grunts turn from their machine
@@ -234,15 +235,17 @@ Route214_Arc2SceneL2:
     RemoveObject ROUTE214_GRUNT_F
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_18
     WaitTime 15, VAR_RESULT
-    // Ruth faces the rift, not Cyrus
-    ApplyMovement ROUTE214_RUTH, Route214_Movement_FaceEast
+    // Alice faces the rift, not Cyrus
+    ApplyMovement ROUTE214_ALICE, Route214_Movement_FaceEast
     ApplyMovement ROUTE214_CYRUS, Route214_Movement_FaceEast
     WaitMovement
-    Message Route214_Text_Arc2RuthKnewDawn
+    BufferCounterpartName 7
+    Message Route214_Text_Arc2AliceKnewDawn
     WaitABPadPress
     CloseMessage
     Call Route214_LedgerL2
-    Message Route214_Text_Arc2RuthGo
+    BufferCounterpartName 7
+    Message Route214_Text_Arc2AliceGo
     WaitABPadPress
     CloseMessage
     // The rift opens
@@ -256,7 +259,7 @@ Route214_Arc2SceneL2:
     FadeScreenIn FADE_SCREEN_SPEED_FAST, COLOR_WHITE
     WaitFadeScreen
     WaitSE SEQ_SE_PL_SYUWA_sseq
-    SetObjectEventMovementType ROUTE214_RUTH, MOVEMENT_TYPE_LOOK_EAST
+    SetObjectEventMovementType ROUTE214_ALICE, MOVEMENT_TYPE_LOOK_EAST
     SetObjectEventMovementType ROUTE214_CYRUS, MOVEMENT_TYPE_LOOK_EAST
     ReleaseAll
     End
@@ -324,27 +327,30 @@ Route214_AlignZSouth:
     End
 
 // Ledger L2 (screenplay "The suspect ledger"): prompt from arc2_common, 4-way menu, B = Bad luck.
-// VAR_ARC2_SUSPECT += pick (0 Cyrus, 16 Garius, 32 Ruth, 48 Bad luck) + 1024 (L2 answered). Runs once: the add is
+// VAR_ARC2_SUSPECT += pick (0 Cyrus, 16 Garius, 32 Alice, 48 Bad luck) + 1024 (L2 answered). Runs once: the add is
 // skipped if the L2 answered bit is already set (L3's 2048 can't be set yet at this point in the story).
 Route214_LedgerL2:
     BufferRivalName 1
+    BufferCounterpartName 7
     MessageFromBank TEXT_BANK_ARC2_COMMON, Arc2Common_Text_LedgerWhoKnew
     InitLocalTextMenu 31, 9, 0, VAR_RESULT
     SetMenuXOriginToRight
     AddMenuEntryImm Route214_Text_Arc2LedgerCyrus, 0
     AddMenuEntryImm Route214_Text_Arc2LedgerGarius, 1
-    AddMenuEntryImm Route214_Text_Arc2LedgerRuth, 2
+    BufferCounterpartName 7
+    AddMenuEntryImm Route214_Text_Arc2LedgerAlice, 2
     AddMenuEntryImm Route214_Text_Arc2LedgerBadLuck, 3
     ShowMenu
     SetVar VAR_0x8008, VAR_RESULT
     GoToIfEq VAR_0x8008, 0, Route214_LedgerL2Cyrus
     GoToIfEq VAR_0x8008, 1, Route214_LedgerL2Garius
-    GoToIfEq VAR_0x8008, 2, Route214_LedgerL2Ruth
+    GoToIfEq VAR_0x8008, 2, Route214_LedgerL2Alice
     GoTo Route214_LedgerL2BadLuck
     End
 
 Route214_LedgerL2Cyrus:
     SetVar VAR_0x8009, 1024
+    BufferCounterpartName 7
     Message Route214_Text_Arc2ReactCyrus
     GoTo Route214_LedgerL2Store
     End
@@ -352,18 +358,21 @@ Route214_LedgerL2Cyrus:
 Route214_LedgerL2Garius:
     SetVar VAR_0x8009, 1040
     BufferRivalName 1
+    BufferCounterpartName 7
     Message Route214_Text_Arc2ReactGarius
     GoTo Route214_LedgerL2Store
     End
 
-Route214_LedgerL2Ruth:
+Route214_LedgerL2Alice:
     SetVar VAR_0x8009, 1056
-    Message Route214_Text_Arc2ReactRuth
+    BufferCounterpartName 7
+    Message Route214_Text_Arc2ReactAlice
     GoTo Route214_LedgerL2Store
     End
 
 Route214_LedgerL2BadLuck:
     SetVar VAR_0x8009, 1072
+    BufferCounterpartName 7
     Message Route214_Text_Arc2ReactBadLuck
     GoTo Route214_LedgerL2Store
     End

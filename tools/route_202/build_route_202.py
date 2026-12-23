@@ -442,7 +442,7 @@ def build_cobble_road_tiles() -> set[tuple[int, int]]:
     for lz in range(29, 32):
         for lx in range(21, 25):
             tiles.add((lx, lz))
-    # Past Ruth's clearing & Catching Tutorial (lx=20..24, lz=25..28)
+    # Past Alice's clearing & Catching Tutorial (lx=20..24, lz=25..28)
     for lz in range(25, 29):
         for lx in range(20, 25):
             tiles.add((lx, lz))

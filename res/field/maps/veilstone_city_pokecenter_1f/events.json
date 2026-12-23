@@ -77,12 +77,12 @@
             "y": 0
         },
         {
-            "id": "LOCALID_ARC2_RUTH",
-            "graphics_id": "OBJ_EVENT_GFX_DP_PLAYER_F",
+            "id": "LOCALID_ARC2_ALICE",
+            "graphics_id": "OBJ_EVENT_GFX_COUNTERPART",
             "movement_type": "MOVEMENT_TYPE_NONE",
             "trainer_type": "TRAINER_TYPE_NONE",
             "hidden_flag": "FLAG_ARC2_VEILSTONE_C",
-            "script": "VeilstonePC_Arc2Ruth",
+            "script": "VeilstonePC_Arc2Alice",
             "initial_dir": "DIR_EAST",
             "data": [],
             "movement_range_x": 0,

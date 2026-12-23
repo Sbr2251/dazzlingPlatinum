@@ -270,7 +270,7 @@
         },
         {
             "id": "LOCALID_COUNTERPART",
-            "graphics_id": "OBJ_EVENT_GFX_VAR_0",
+            "graphics_id": "OBJ_EVENT_GFX_COUNTERPART",
             "movement_type": "MOVEMENT_TYPE_LOOK_EAST",
             "trainer_type": "TRAINER_TYPE_NONE",
             "hidden_flag": "FLAG_HIDE_LAKE_VERITY_COUNTERPART",
@@ -358,7 +358,7 @@
         },
         {
             "id": "LOCALID_COUNTERPART_EARLY",
-            "graphics_id": "OBJ_EVENT_GFX_VAR_0",
+            "graphics_id": "OBJ_EVENT_GFX_COUNTERPART",
             "movement_type": "MOVEMENT_TYPE_LOOK_NORTH",
             "trainer_type": "TRAINER_TYPE_NONE",
             "hidden_flag": "FLAG_HIDE_LAKE_VERITY_LOW_WATER_COUNTERPART",
@@ -388,7 +388,7 @@
         },
         {
             "id": "LOCALID_ARC1_COUNTERPART",
-            "graphics_id": "OBJ_EVENT_GFX_VAR_0",
+            "graphics_id": "OBJ_EVENT_GFX_COUNTERPART",
             "movement_type": "MOVEMENT_TYPE_LOOK_NORTH",
             "trainer_type": "TRAINER_TYPE_NONE",
             "hidden_flag": "FLAG_HIDE_LAKE_VERITY_LOW_WATER_CYRUS",

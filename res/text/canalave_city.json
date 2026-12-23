@@ -104,21 +104,21 @@
     {
       "id": "CanalaveCity_Text_DawnYoullBeOKRight",
       "en_US": [
-        "Dawn: ...{STRVAR_1 3, 0, 0}, you’ll be OK,\n",
+        "Alice: ...{STRVAR_1 3, 0, 0}, you’ll be OK,\n",
         "no matter what, right?"
       ]
     },
     {
       "id": "CanalaveCity_Text_LucasIWonderWhatHappened",
       "en_US": [
-        "Lucas: Lake Valor...\n",
+        "Darren: Lake Valor...\n",
         "I wonder what happened?"
       ]
     },
     {
       "id": "CanalaveCity_Text_DawnGoingToLakeVerity",
       "en_US": [
-        "Dawn: We’re going off to Lake Verity\n",
+        "Alice: We’re going off to Lake Verity\n",
         "first...\r",
         "Don’t do anything rash if something\n",
         "does happen."
@@ -127,7 +127,7 @@
     {
       "id": "CanalaveCity_Text_LucasGoingToLakeVerity",
       "en_US": [
-        "Lucas: We’re going to investigate\n",
+        "Darren: We’re going to investigate\n",
         "Lake Verity before we join you.\r",
         "Don’t try to be a hero if anything\n",
         "crazy happens."
@@ -397,9 +397,9 @@
       ]
     },
     {
-      "id": "CanalaveCity_Text_Arc2RuthSpikedNortheast",
+      "id": "CanalaveCity_Text_Arc2AliceSpikedNortheast",
       "en_US": [
-        "Ruth: Wait--my Portal Reader just\n",
+        "{STRVAR_1 3, 7, 0}: Wait--my Portal Reader just\n",
         "spiked off the charts!\r",
         "Right above us! The summit of\n",
         "Canalave's north Spiral Tower!"
@@ -417,8 +417,8 @@
     {
       "id": "CanalaveCity_Text_Arc2RowanTakeSpiralTower",
       "en_US": [
-        "Rowan: Ruth will go ahead and watch\n",
-        "the readings on the way up.\r",
+        "Rowan: {STRVAR_1 3, 7, 0} will go ahead and\n",
+        "watch the readings on the way up.\r",
         "Take Canalave's north Spiral Tower\n",
         "straight up to its summit.\r",
         "Be careful, all of you."

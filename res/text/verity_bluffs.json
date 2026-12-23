@@ -72,9 +72,9 @@
       "en_US": "Combee: Bzz-bzz!"
     },
     {
-      "id": "VerityBluffs_Text_Arc2RuthReadings",
+      "id": "VerityBluffs_Text_Arc2AliceReadings",
       "en_US": [
-        "Ruth: The readings go wild up\n",
+        "{STRVAR_1 3, 7, 0}: The readings go wild up\n",
         "here. Right where the rift is.\r",
         "I'll stay here and watch. Shout if\n",
         "anything... shouts back."
@@ -119,9 +119,9 @@
       ]
     },
     {
-      "id": "VerityBluffs_Text_Arc2RuthHowDidTheyKnow",
+      "id": "VerityBluffs_Text_Arc2AliceHowDidTheyKnow",
       "en_US": [
-        "Ruth: How did they know we'd be\n",
+        "{STRVAR_1 3, 7, 0}: How did they know we'd be\n",
         "here? Only the five of us knew."
       ]
     },
@@ -141,8 +141,8 @@
       "en_US": "{STRVAR_1 3, 1, 0}"
     },
     {
-      "id": "VerityBluffs_Text_Arc2LedgerRuth",
-      "en_US": "Ruth"
+      "id": "VerityBluffs_Text_Arc2LedgerAlice",
+      "en_US": "{STRVAR_1 3, 7, 0}"
     },
     {
       "id": "VerityBluffs_Text_Arc2LedgerBadLuck",
@@ -151,49 +151,49 @@
     {
       "id": "VerityBluffs_Text_Arc2ReactCyrus",
       "en_US": [
-        "Ruth: Cyrus? They knew his face.\r",
+        "{STRVAR_1 3, 7, 0}: Cyrus? They knew his face.\r",
         "...But he fought them beside you."
       ]
     },
     {
       "id": "VerityBluffs_Text_Arc2ReactGarius",
       "en_US": [
-        "Ruth: {STRVAR_1 3, 1, 0}? He'd sooner eat his\n",
-        "badge than help a dark coat."
+        "{STRVAR_1 3, 7, 0}: {STRVAR_1 3, 1, 0}? He'd sooner eat\n",
+        "his badge than help a dark coat."
       ]
     },
     {
-      "id": "VerityBluffs_Text_Arc2ReactRuth",
+      "id": "VerityBluffs_Text_Arc2ReactAlice",
       "en_US": [
-        "Ruth: Me?! I took apart the\n",
+        "{STRVAR_1 3, 7, 0}: Me?! I took apart the\n",
         "Professor's Pokétch! That's IT!"
       ]
     },
     {
       "id": "VerityBluffs_Text_Arc2ReactBadLuck",
       "en_US": [
-        "Ruth: Bad luck? Maybe they've been\n",
-        "camped out here for weeks."
+        "{STRVAR_1 3, 7, 0}: Bad luck? Maybe they've\n",
+        "been camped out here for weeks."
       ]
     },
     {
-      "id": "VerityBluffs_Text_Arc2RuthEyesOpen",
+      "id": "VerityBluffs_Text_Arc2AliceEyesOpen",
       "en_US": [
-        "Ruth: ...Let's just keep our eyes\n",
+        "{STRVAR_1 3, 7, 0}: ...Let's just keep our eyes\n",
         "open. All of us."
       ]
     },
     {
       "id": "VerityBluffs_Text_Arc2CyrusGoThrough",
       "en_US": [
-        "Cyrus: Ruth stays with the\n",
+        "Cyrus: {STRVAR_1 3, 7, 0} stays with the\n",
         "readings. We go through together."
       ]
     },
     {
-      "id": "VerityBluffs_Text_Arc2RuthWatch",
+      "id": "VerityBluffs_Text_Arc2AliceWatch",
       "en_US": [
-        "Ruth: I'll stay here and watch.\n",
+        "{STRVAR_1 3, 7, 0}: I'll stay here and watch.\n",
         "Shout if anything... shouts back."
       ]
     },
@@ -206,33 +206,33 @@
       ]
     },
     {
-      "id": "VerityBluffs_Text_Arc2RuthReadingsDropped",
+      "id": "VerityBluffs_Text_Arc2AliceReadingsDropped",
       "en_US": [
-        "Ruth: The readings just dropped to\n",
-        "nothing! You did it!\r",
+        "{STRVAR_1 3, 7, 0}: The readings just dropped\n",
+        "to nothing! You did it!\r",
         "...Wait. What is THAT?"
       ]
     },
     {
-      "id": "VerityBluffs_Text_Arc2RuthItsClear",
+      "id": "VerityBluffs_Text_Arc2AliceItsClear",
       "en_US": [
-        "Ruth: It's clear. The Professor's\n",
+        "{STRVAR_1 3, 7, 0}: It's clear. The Professor's\n",
         "shard is violet. It pulses.\r",
         "Like it hurts. This one's just...\n",
         "warm."
       ]
     },
     {
-      "id": "VerityBluffs_Text_Arc2RuthOneNight",
+      "id": "VerityBluffs_Text_Arc2AliceOneNight",
       "en_US": [
-        "Ruth: Give me one night. And give me\n",
+        "{STRVAR_1 3, 7, 0}: Give me a night. And give me\n",
         "your Portal Reader. I have an idea."
       ]
     },
     {
       "id": "VerityBluffs_Text_Arc2HandedReader",
       "en_US": [
-        "{STRVAR_1 3, 0, 0} handed Ruth the\n",
+        "{STRVAR_1 3, 0, 0} handed {STRVAR_1 3, 7, 0} the\n",
         "Portal Reader."
       ]
     },
@@ -273,26 +273,26 @@
       ]
     },
     {
-      "id": "VerityBluffs_Text_Arc2RuthResonator",
+      "id": "VerityBluffs_Text_Arc2AliceResonator",
       "en_US": [
-        "Ruth: I call it the Resonator!\r",
+        "{STRVAR_1 3, 7, 0}: I call it the Resonator!\r",
         "I built that Reader out of junk.\r",
         "I think it was always meant to\n",
         "be this."
       ]
     },
     {
-      "id": "VerityBluffs_Text_Arc2RuthHoldsShard",
+      "id": "VerityBluffs_Text_Arc2AliceHoldsShard",
       "en_US": [
-        "Ruth: It holds your Calm Shard. And\n",
+        "{STRVAR_1 3, 7, 0}: It stores a Calm Shard. And\n",
         "it lets you borrow that Hitmonlee's\r",
         "strength. Try it on that rock!"
       ]
     },
     {
-      "id": "VerityBluffs_Text_Arc2RuthItWorks",
+      "id": "VerityBluffs_Text_Arc2AliceItWorks",
       "en_US": [
-        "Ruth: It works!\r",
+        "{STRVAR_1 3, 7, 0}: It works!\r",
         "Cheren said that badge means\n",
         "Canalave vouches for you.\r",
         "I think the totem knew that."
@@ -329,10 +329,10 @@
       ]
     },
     {
-      "id": "VerityBluffs_Text_Arc2RuthFloaroma",
+      "id": "VerityBluffs_Text_Arc2AliceFloaroma",
       "en_US": [
-        "Ruth: I'll go ahead to Floaroma and\n",
-        "set up there. See you tonight!"
+        "{STRVAR_1 3, 7, 0}: I'll go ahead to Floaroma\n",
+        "and set up there. See you tonight!"
       ]
     },
     {

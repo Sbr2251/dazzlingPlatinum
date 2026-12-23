@@ -4,7 +4,7 @@
     {
       "id": "JubilifeCity_Text_DawnAreYouCatchingPokemon",
       "en_US": [
-        "Dawn: Hi, {STRVAR_1 3, 1, 0}!\n",
+        "Alice: Hi, {STRVAR_1 3, 1, 0}!\n",
         "Are you catching Pokémon?\r"
       ]
     },
@@ -41,7 +41,7 @@
     {
       "id": "JubilifeCity_Text_LucasHowManyPokemon",
       "en_US": [
-        "Lucas: Hey, {STRVAR_1 3, 1, 0}!\n",
+        "Darren: Hey, {STRVAR_1 3, 1, 0}!\n",
         "How many Pokémon have you caught?\r"
       ]
     },
@@ -77,24 +77,24 @@
     {
       "id": "JubilifeCity_Text_DawnWhatIsHeDoing",
       "en_US": [
-        "Dawn: That man...\n",
+        "Alice: That man...\n",
         "What is he doing?\r"
       ]
     },
     {
       "id": "JubilifeCity_Text_DawnUm",
-      "en_US": "Dawn: Um..."
+      "en_US": "Alice: Um..."
     },
     {
       "id": "JubilifeCity_Text_LucasWhatsHeDoing",
       "en_US": [
-        "Lucas: That guy...\n",
+        "Darren: That guy...\n",
         "What’s he doing?\r"
       ]
     },
     {
       "id": "JubilifeCity_Text_LucasUhExcuse",
-      "en_US": "Lucas: Uh, excuse..."
+      "en_US": "Darren: Uh, excuse..."
     },
     {
       "id": "JubilifeCity_Text_WHAAAT",
@@ -111,14 +111,14 @@
     {
       "id": "JubilifeCity_Text_DawnJustMakingConversation",
       "en_US": [
-        "Dawn: Huh? What? I beg your pardon?\n",
+        "Alice: Huh? I beg your pardon?\n",
         "I was just making conversation...\r"
       ]
     },
     {
       "id": "JubilifeCity_Text_LucasJustMakingSmallTalk",
       "en_US": [
-        "Lucas: Huh? What? Are you kidding?\n",
+        "Darren: Huh? What? Are you kidding?\n",
         "I was just making small talk...\r"
       ]
     },
@@ -210,8 +210,8 @@
     {
       "id": "JubilifeCity_Text_DawnInternationPoliceMustBeHard",
       "en_US": [
-        "Dawn: ...Working for the International\n",
-        "Police must be hard.\r"
+        "Alice: ...Working for the\n",
+        "International Police must be hard.\r"
       ]
     },
     {
@@ -234,8 +234,8 @@
     {
       "id": "JubilifeCity_Text_LucasInternationPoliceSoundsHard",
       "en_US": [
-        "Lucas: ...Working for the International\n",
-        "Police sounds hard.\r"
+        "Darren: ...Working for the\n",
+        "International Police sounds hard.\r"
       ]
     },
     {
@@ -654,14 +654,14 @@
     {
       "id": "JubilifeCity_Text_DawnPlayerLetsBattleTogether",
       "en_US": [
-        "Dawn: {STRVAR_1 3, 1, 0}!\n",
+        "Alice: {STRVAR_1 3, 1, 0}!\n",
         "Let’s battle together!\r"
       ]
     },
     {
       "id": "JubilifeCity_Text_LucasPlayerJoinMeAndBattleTheseGuys",
       "en_US": [
-        "Lucas: {STRVAR_1 3, 1, 0}!\n",
+        "Darren: {STRVAR_1 3, 1, 0}!\n",
         "Join me and battle these guys!\r"
       ]
     },
@@ -692,7 +692,7 @@
     {
       "id": "JubilifeCity_Text_DawnProfessorStudiesEvolutionOfPokemon",
       "en_US": [
-        "Dawn: {STRVAR_1 3, 1, 0}, did you know?\r",
+        "Alice: {STRVAR_1 3, 1, 0}, did you know?\r",
         "The professor studies the evolution\n",
         "of Pokémon, too.\r",
         "According to his research, 90% of all\n",
@@ -706,7 +706,7 @@
     {
       "id": "JubilifeCity_Text_LucasProfessorStudiesEvolutionOfPokemon",
       "en_US": [
-        "Lucas: {STRVAR_1 3, 1, 0}, did you know\n",
+        "Darren: {STRVAR_1 3, 1, 0}, did you know\n",
         "about this?\r",
         "The professor studies the\n",
         "evolution of Pokémon, too.\r",
@@ -1300,9 +1300,9 @@
       ]
     },
     {
-      "id": "JubilifeCity_Text_Arc2RowanRuthWillGo",
+      "id": "JubilifeCity_Text_Arc2RowanAliceWillGo",
       "en_US": [
-        "Rowan: Ruth will go with you and\n",
+        "Rowan: {STRVAR_1 3, 7, 0} will go with you and\n",
         "watch the readings from outside.\r",
         "Be careful. All of you."
       ]

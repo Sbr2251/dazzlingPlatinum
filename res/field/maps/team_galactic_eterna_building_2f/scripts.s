@@ -3,9 +3,9 @@
 #include "res/field/maps/locals/team_galactic_eterna_building_2f.h"
 
 // Dazzling Platinum Arc 2 (s-eterna, screenplay 2.12): Eclipse Haven 2F, the kennels. Every kennel is empty.
-// Gardenia and Ruth wait past the first three kennels at VAR_ARC2_PROGRESS 34 (until the 3F battle is won);
+// Gardenia and Alice wait past the first three kennels at VAR_ARC2_PROGRESS 34 (until the 3F battle is won);
 // walking past them runs Gardenia's line once (FLAG_ARC2_ETERNA_B (0x093F)).
-// Map-local: hide flags 0x30 Gardenia, 0x31 Ruth; VAR_MAP_LOCAL_0x00 = 0 arms the kennel coord.
+// Map-local: hide flags 0x30 Gardenia, 0x31 Alice; VAR_MAP_LOCAL_0x00 = 0 arms the kennel coord.
 // Arc 2 quests (R3, S11): Duchess. From VAR_ARC2_PROGRESS 35 (the Haven shut) a Clefairy, Duchess, sits in front
 // of her kennel (20,12) until the player takes her (FLAG_ARC2_LEAD_B = FLAG_ARC2_LEAD_B, lead's block); the old man
 // in Jubilife (scripts_jubilife_city.s) takes her home. Map-local hide flag: 0x32 Duchess.
@@ -13,7 +13,7 @@
 #define LOCALID_QUESTS_DUCHESS LOCALID_HAVEN_2F_QUESTS_DUCHESS
 
     ScriptEntry Haven2F_Gardenia
-    ScriptEntry Haven2F_Ruth
+    ScriptEntry Haven2F_Alice
     ScriptEntry Haven2F_Sign
     ScriptEntry Haven2F_KennelBramble
     ScriptEntry Haven2F_KennelPip
@@ -26,7 +26,6 @@
     ScriptEntryEnd
 
 Haven2F_OnTransition:
-    SetVar VAR_OBJ_GFX_ID_0, OBJ_EVENT_GFX_DP_PLAYER_F /* Ruth placeholder (Arc 1 D1) */
     Call Haven2F_QuestsOnTransition
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_16
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_17
@@ -50,11 +49,12 @@ Haven2F_Gardenia:
     ReleaseAll
     End
 
-Haven2F_Ruth:
+Haven2F_Alice:
     PlaySE SE_CONFIRM_sseq_3
     LockAll
     FacePlayer
-    Message Haven2F_Text_RuthTalk
+    BufferCounterpartName 7
+    Message Haven2F_Text_AliceTalk
     WaitABPadPress
     CloseMessage
     ReleaseAll

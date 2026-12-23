@@ -127,9 +127,9 @@
       ]
     },
     {
-      "id": "PastoriaPC_Text_Arc2BriefRuth",
+      "id": "PastoriaPC_Text_Arc2BriefAlice",
       "en_US": [
-        "Ruth: Cyrus and I will wait at the\n",
+        "{STRVAR_1 3, 7, 0}: Cyrus and I will wait at the\n",
         "cave mouth with the readings."
       ]
     },

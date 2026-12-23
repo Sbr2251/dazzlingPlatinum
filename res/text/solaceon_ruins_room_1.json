@@ -48,10 +48,10 @@
       "en_US": "The Poketch buzzes."
     },
     {
-      "id": "SolaceonRuinsRoom1_Text_RaidRuthReadings",
+      "id": "SolaceonRuinsRoom1_Text_RaidAliceReadings",
       "en_US": [
-        "Ruth: Can you hear me? I've got the\n",
-        "shard readings up!\r",
+        "{STRVAR_1 3, 7, 0}: Can you hear me? I've got\n",
+        "the shard readings up!\r",
         "Three strong sources, deeper in.\n",
         "And one huge one at the bottom.\r",
         "That has to be the vault.\r",

@@ -1,14 +1,7 @@
 #!/usr/bin/env python3
-"""Build both 256x192 224-color Lake Verity Castle TV broadcast frames inside
-res/prebuilt/demo/intro/intro_tv.narc, sharing one joint 224-color palette:
-
-  [8] Interview frame: Cameraman + Reporter (facing East) interviewing Prof. Rowan
-      & Ruth/Dawn (facing West) in front of Lake Verity Castle.
-  [0] Breaking News reaction frame: Reporter faces South directly toward the TV camera
-      while Prof. Rowan & Ruth/Dawn turn North (looking up at the castle) with
-      authentic pixel-art [!] exclamation bubbles above their heads!
-  [9] Joint 256-color palette (slots 32..255 = 224 colors shared by [8] & [0],
-      slots 0..31 preserved for bezel & broadcast text).
+"""Build the Lake Verity broadcast from the supplied castle capture.
+Interview, reaction and steady shots use members 8/0/10 for Alice and
+11/12/13 for Darren. They share palette 9 with slots 0..31 reserved.
 """
 
 from __future__ import annotations
@@ -74,7 +67,7 @@ def draw_exclamation_bubble(canvas: Image.Image, cx: int, bottom_y: int) -> None
                     px[tx, ty] = colors[ch]
 
 
-def composite_cast(frame: Image.Image, mode: str) -> Image.Image:
+def composite_cast(frame: Image.Image, mode: str, gender: str) -> Image.Image:
     """mode: 'interview' | 'breaking_exclam' | 'breaking_steady'"""
     out = frame.convert("RGBA")
     shadow_layer = Image.new("RGBA", out.size, (0, 0, 0, 0))
@@ -85,7 +78,7 @@ def composite_cast(frame: Image.Image, mode: str) -> Image.Image:
             ("res/graphics/field_sprites/npc/cameraman.png",    12,  74, 108, False),
             ("res/graphics/field_sprites/npc/reporter.png",     12,  98, 110, False),
             ("res/graphics/field_sprites/npc/prof_rowan.png",    8, 126, 110, False),
-            ("res/graphics/field_sprites/player/dp_player_f.png", 8, 148, 110, False),
+            (f"res/graphics/field_sprites/player/player_{gender}.png", 8, 148, 110, False),
         ]
     else:
         show_exclam = (mode == "breaking_exclam")
@@ -93,7 +86,7 @@ def composite_cast(frame: Image.Image, mode: str) -> Image.Image:
             ("res/graphics/field_sprites/npc/cameraman.png",    12,  74, 108, False),
             ("res/graphics/field_sprites/npc/reporter.png",      8,  98, 110, False),  # faces West directly into the camera!
             ("res/graphics/field_sprites/npc/prof_rowan.png",    0, 126, 110, show_exclam),
-            ("res/graphics/field_sprites/player/dp_player_f.png", 0, 148, 110, show_exclam),
+            (f"res/graphics/field_sprites/player/player_{gender}.png", 0, 148, 110, show_exclam),
         ]
 
     for _, _, x, y, _ in cast:
@@ -138,38 +131,30 @@ def build_tv_backdrops(src_png: Path, narc_path: Path, preview_path: Path) -> No
     base = im.crop((x0, 0, x0 + crop_w, crop_h)).resize((256, 192), Image.Resampling.LANCZOS)
     base = ImageEnhance.Contrast(base).enhance(1.08)
 
-    frame_interview = composite_cast(base, "interview")
-    frame_breaking_exclam = composite_cast(base, "breaking_exclam")
-    frame_breaking_steady = composite_cast(base, "breaking_steady")
+    modes = ("interview", "breaking_exclam", "breaking_steady")
+    frames = [composite_cast(base, mode, gender) for gender in "fm" for mode in modes]
+    pack_broadcast(frames, narc_path, preview_path)
 
-    # Jointly quantize all three 256x192 frames onto ONE shared 224-color palette!
-    stacked = Image.new("RGB", (256, 576))
-    stacked.paste(frame_interview, (0, 0))
-    stacked.paste(frame_breaking_exclam, (0, 192))
-    stacked.paste(frame_breaking_steady, (0, 384))
-    q_stack = stacked.quantize(colors=224, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.FLOYDSTEINBERG)
-    raw_pal = q_stack.getpalette()[: 224 * 3]
+
+def pack_broadcast(frames, narc_path, preview_path):
+    # Keep a single palette so switching poses cannot change the scenery.
+    stacked = Image.new("RGB", (256, 192 * len(frames)))
+    for i, frame in enumerate(frames):
+        stacked.paste(frame, (0, 192 * i))
+    q_stack = stacked.quantize(colors=224, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+    raw_pal = bytes(q_stack.getpalette()[:224 * 3]).ljust(224 * 3, b"\0")
     all_px = list(q_stack.get_flattened_data())
-    px_interview = all_px[: 256 * 192]
-    px_breaking_exclam = all_px[256 * 192 : 256 * 384]
-    px_breaking_steady = all_px[256 * 384 :]
-
-    # Save side-by-side preview of all three frames
-    prev = Image.new("RGB", (768, 192))
-    q_rgb = q_stack.convert("RGB")
-    prev.paste(q_rgb.crop((0, 0, 256, 192)), (0, 0))
-    prev.paste(q_rgb.crop((0, 192, 256, 384)), (256, 0))
-    prev.paste(q_rgb.crop((0, 384, 256, 576)), (512, 0))
-    prev.save(preview_path)
 
     orig_bytes = narc_path.read_bytes()
-    narc = bfm.Narc(orig_bytes)
-    files = list(narc.files)[:10]  # idempotent on re-runs!
-
-    # Member 8 = Interview, Member 0 = Breaking News + [!], Member 10 = Breaking News steady (no [!])
-    files[8] = pack_rgcn_8bpp(files[8], px_interview)
-    files[0] = pack_rgcn_8bpp(files[0], px_breaking_exclam)
-    files.append(pack_rgcn_8bpp(files[0], px_breaking_steady))
+    files = list(bfm.Narc(orig_bytes).files)[:10]
+    files.extend([files[0]] * 4)
+    prev = Image.new("RGB", (768, 384))
+    for i, member in enumerate((8, 0, 10, 11, 12, 13)):
+        start = i * 256 * 192
+        files[member] = pack_rgcn_8bpp(files[member], all_px[start:start + 256 * 192])
+        preview = q_stack.crop((0, 192 * i, 256, 192 * (i + 1)))
+        prev.paste(preview.convert("RGB"), (256 * (i % 3), 192 * (i // 3)))
+    prev.save(preview_path)
 
     # Member 9 = Shared 256-color palette (slots 32..255)
     d9 = bytearray(files[9])
@@ -204,9 +189,9 @@ def build_tv_backdrops(src_png: Path, narc_path: Path, preview_path: Path) -> No
     out_bytes = hdr + fatb + orig_fntb + fimg
 
     chk = bfm.Narc(out_bytes)
-    assert len(chk.files) == 11 and len(chk.files[0]) == 49216 and len(chk.files[8]) == 49216 and len(chk.files[10]) == 49216
+    assert len(chk.files) == 14 and all(len(chk.files[i]) == 49216 for i in (8, 0, 10, 11, 12, 13))
     narc_path.write_bytes(out_bytes)
-    print(f"Updated {narc_path} ({len(out_bytes)} B) with Interview [8] + Breaking [!] [0] + Breaking Steady [10]!")
+    print(f"Updated {narc_path} with both Lake Verity broadcast casts.")
 
 
 def main() -> int:

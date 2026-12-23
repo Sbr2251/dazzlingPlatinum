@@ -3634,7 +3634,7 @@ static void Arc2DwLostTower_HandleFrame(DistWorldSystem *system)
         LostTower_SetGroupShown(system, LOST_TOWER_GROUP_STONES, deeperActs >= 1);
     }
 
-    // dwp:rift-lt: Cyrus's hint after two falls (Ruth's voice in the
+    // dwp:rift-lt: Cyrus's hint after two falls (Alice's voice in the
     // Resonator). fallCount counts engine falls + shadow catches
     // (RequestCheckpointRespawn bumps it); the C hook only arms
     // VAR_MAP_LOCAL_0x09, and the init frame table starts the hint script

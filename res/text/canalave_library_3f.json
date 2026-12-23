@@ -97,7 +97,7 @@
     {
       "id": "CanalaveLibrary3F_Text_DawnCountOnMe",
       "en_US": [
-        "Dawn: You can count on me!\n",
+        "Alice: You can count on me!\n",
         "It will help with my Pokédex, too.\r",
         "{STRVAR_1 3, 0, 0}, you’ll go, too,\n",
         "won’t you?\r"
@@ -106,7 +106,7 @@
     {
       "id": "CanalaveLibrary3F_Text_LucasYouBet",
       "en_US": [
-        "Lucas: You bet, Professor!\r",
+        "Darren: You bet, Professor!\r",
         "This will add to the Pokédex\n",
         "database and help advance your\f",
         "research.\r"
@@ -125,19 +125,19 @@
     },
     {
       "id": "CanalaveLibrary3F_Text_DawnToLakeVerity",
-      "en_US": "Rowan: Dawn, you go to Lake Verity.\r"
+      "en_US": "Rowan: Alice, you go to Lake Verity.\r"
     },
     {
       "id": "CanalaveLibrary3F_Text_DawnWillDo",
-      "en_US": "Dawn: Will do!\r"
+      "en_US": "Alice: Will do!\r"
     },
     {
       "id": "CanalaveLibrary3F_Text_LucasToLakeVerity",
-      "en_US": "Rowan: Lucas, you go to Lake Verity.\r"
+      "en_US": "Rowan: Darren, you go to Lake\nVerity.\r"
     },
     {
       "id": "CanalaveLibrary3F_Text_LucasYesSir",
-      "en_US": "Lucas: Yes, sir!\r"
+      "en_US": "Darren: Yes, sir!\r"
     },
     {
       "id": "CanalaveLibrary3F_Text_RivalToLakeAcuity",
@@ -576,9 +576,9 @@
       ]
     },
     {
-      "id": "CanalaveLibrary3F_Text_Arc2RuthNortheastSpikes",
+      "id": "CanalaveLibrary3F_Text_Arc2AliceNortheastSpikes",
       "en_US": [
-        "Ruth: My readings place a fresh\n",
+        "{STRVAR_1 3, 7, 0}: My readings place a fresh\n",
         "rift right above Canalave, at the\f",
         "summit of the north Spiral Tower.\r",
         "A Totem is up there, too."
@@ -626,9 +626,9 @@
       ]
     },
     {
-      "id": "CanalaveLibrary3F_Text_Arc2RuthLakeGuardians",
+      "id": "CanalaveLibrary3F_Text_Arc2AliceLakeGuardians",
       "en_US": [
-        "Ruth: ...The lake guardians?\n",
+        "{STRVAR_1 3, 7, 0}: ...The lake guardians?\n",
         "Uxie, Mesprit, and Azelf?"
       ]
     },
@@ -681,8 +681,8 @@
       ]
     },
     {
-      "id": "CanalaveLibrary3F_Text_Arc2RuthWait",
-      "en_US": "Ruth: {STRVAR_1 3, 0, 0}, wait--!\r"
+      "id": "CanalaveLibrary3F_Text_Arc2AliceWait",
+      "en_US": "{STRVAR_1 3, 7, 0}: {STRVAR_1 3, 0, 0}, wait--!\r"
     },
     {
       "id": "CanalaveLibrary3F_Text_Arc2RowanLetHimGo",
