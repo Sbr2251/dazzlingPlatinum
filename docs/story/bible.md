@@ -27,12 +27,12 @@ world. He's the only person here who remembers the other Sinnoh, apart from the 
 
   | Gym | Totem | Site | Field power |
   |---|---|---|---|
-  | 1 Oreburgh (Roark) | Hitmonlee | Ravaged Path, Route 204 | Smash rocks (Rock Smash) |
+  | 1 Canalave (Cheren) | Hitmonlee | Spiral Tower Summit, North Canalave | Smash rocks (Rock Smash) |
   | 2 Eterna (Gardenia) | Vespiquen | Eterna Forest | Cut trees (Cut) |
   | 3 Veilstone (Maylene) | Skarmory | Route 214 | Fly |
   | 4 Pastoria (Crasher Wake) | Lapras | Route 213, beside the dry Valor Basin | Surf |
   | 5 Hearthome (Fantina) | Spiritomb | Lost Tower, Route 209 | Clear fog (Defog) |
-  | 6 Canalave (Byron) | Aggron | Iron Island | Push boulders (Strength) |
+  | 6 Oreburgh (Roark) | Aggron | Oreburgh Mine / Iron Island | Push boulders (Strength) |
   | 7 Snowpoint (Candice) | Mamoswine | Acuity Lakefront | Climb cliffs (Rock Climb) |
   | 8 Sunyshore (Volkner) | Kingdra | Route 223 | Climb waterfalls (Waterfall) |
 
@@ -44,8 +44,8 @@ world. He's the only person here who remembers the other Sinnoh, apart from the 
   - **Alice builds the Resonator** after the first totem (early Arc 2) to hold Calm Shards. Using it on an
     obstacle: "Hitmonlee's energy surges through the Resonator!", and a ghostly Hitmonlee clears it.
   - The badge is the region vouching for the player: a calmed totem only answers a trainer its Gym Leader has
-    vouched for. Gym Leaders are the wardens who notice the rifts and send the player (Roark sets this up at
-    the end of Act 1).
+    vouched for. Gym Leaders are the wardens who notice the rifts and send the player (Cheren sets this up at
+    the end of Act 1 in Canalave).
   - Theme: Eclipse rips shard power out through pain; Darren is lent it freely. A Calm Shard is what turns
     Rowan. Cyrus, seeing one: "I took. You were given."
   - Every calmed totem closes a torture site and costs Eclipse shards, which is why the first Distortion World
@@ -127,12 +127,12 @@ screenplay name. No in-game line should assume the player's gender.
 
 ### Cyrus (from mainline Platinum)
 - **A good guy in this story.**
-- **Arc 2, Jubilife City: confesses.** Right after Gym 1, passing back through Jubilife, he gathers Darren, Rowan
-  and Garius, has everyone sit down, and tells them he led an evil organization in his world. Rowan defends
-  him; Garius demands he leave.
+- **Arc 2, Canalave City: confesses.** Right after Gym 1 (Cheren), outside Canalave Library before heading north,
+  he gathers Darren, Rowan and Garius, has everyone sit down, and tells them he led an evil organization in his
+  world. Rowan defends him; Garius demands he leave.
 - **A second rival.** After the confession, Rowan gives him the third starter: "This can be a new start for
   you." (he came through the rift with no Pokemon.) His starter beats Garius's and loses to yours.
-- **Battles throughout :** (1) Jubilife, right after he gets his starter; (2) Celestic,
+- **Battles throughout :** (1) Canalave / Verity Bluffs, right after he gets his starter; (2) Celestic,
   after grandma's legend; (3) late Arc 2, the confrontation at the peak of suspicion ("Words prove nothing.
   Judge me the way trainers do."); (4) Arc 3 after he's cleared, before Gym 7; (5) before the Umbral Palace.
 - **The search:** after battle 3 he goes into the Distortion World alone. Darren searches for him and finds the
@@ -271,19 +271,24 @@ an uneasy alliance with no single boss.
 
 ## Story spine (3 arcs, then the League)
 
-Gym order (changed from stock): 1 Oreburgh, 2 Eterna, 3 Veilstone, 4 Pastoria, 5 Hearthome, 6 Canalave,
-7 Snowpoint, 8 Sunyshore.
+Gym order (changed from stock): **1 Canalave (Cheren)**, **2 Eterna (Gardenia)**, 3 Veilstone (Maylene), 4 Pastoria (Crasher Wake), 5 Hearthome (Fantina), **6 Oreburgh (Roark)**, 7 Snowpoint (Candice), 8 Sunyshore (Volkner).
 
-1. **Arc 1, buildup (start to Gym 1).** The drop-in at Lake Verity (written, built on `arc1-dropin-scene`),
-   then on to Oreburgh. Ends with Rowan studying the Violet Shard and explaining the totems.
-   Draft of the scenes from Twinleaf to Gym 1: `arc1_part2_screenplay.md`.
-2. **Arc 2 (Gyms 2 to 5).** Opens in **Jubilife** right after Gym 1 with Cyrus's confession. Gym 2 Eterna; through Mt. Coronet (first look at the sealed-off heat below, which
-   Cyrus can feel) to **Celestic Town** for grandma's warning; Gym 3 Veilstone; Gym 4 Pastoria; Gym 5
-   Hearthome (passing the Valor Basin near Pastoria). Eclipse recruits Garius after the confession. **Cyrus confesses**; Rowan defends him; Garius demands he
-   leave. Leaks escalate, and suspicion falls on Cyrus. Rowan gives Cyrus the third starter; Cyrus becomes a second rival.
-   Totem fights with Cyrus (the first: Hitmonlee at Ravaged Path, Route 204). Late in the arc the player confronts and battles
-   Cyrus; he leaves for the Distortion World alone. Searching for him, Darren finds the first shard deposit;
-   Eclipse learns of it while Cyrus is still missing, which clears him.
+1. **Arc 1, buildup (start to Gym 1 in Canalave).** The drop-in at Lake Verity (Distortion World prologue + Deino
+   encounter) → Sandgem → Route 202 (Alice hands over the Town Map) → **Jubilife City** (Alice introduces Town Map
+   Side Quests, Team Eclipse rally, Looker's Pokétch crate heist) → west through **Route 218 (Everspring
+   Sanctuary)** → **Canalave City** (Team Eclipse chart heist aboard Cynthia's yacht *The Mistral*, Bridge Rival
+   battle, **Gym 1 Cheren**, and the **Hitmonlee Totem at Spiral Tower Summit** in North Canalave). Ends with
+   Rowan studying the Violet Shard and explaining the totems.
+2. **Arc 2 (Canalave north through side routes → Eterna City → Gyms 2 to 5).** Opens right after Gym 1 in
+   **Canalave City** with **Cyrus's confession** outside Canalave Library (Rowan defends him, gives him the third
+   starter; Garius demands he leave and Eclipse recruits him soon after). From Canalave, the player heads **north
+   through Verity Bluffs** to **Floaroma Town** and the western side routes (**Valley Windworks**, **Route 204 /
+   Ravaged Path**, **Route 205**, and **Eterna Forest**), culminating at **Eterna City (Gym 2 Gardenia & the
+   Eclipse Haven)**. From Eterna, the player crosses Mt. Coronet (first look at the sealed-off heat below, which
+   Cyrus can feel) to **Celestic Town** for grandma's warning; Gym 3 Veilstone; Gym 4 Pastoria (passing the Valor
+   Basin); Gym 5 Hearthome. Leaks escalate, and suspicion falls on Cyrus. Late in the arc the player confronts and
+   battles Cyrus; he leaves for the Distortion World alone. Searching for him, Darren finds the first shard
+   deposit; Eclipse learns of it while Cyrus is still missing, which clears him.
 3. **Arc 3 (Gym 6 to the League).**
    - Opens with the reveal: "Darren, let's not play any more games. It was me all along."
    - **Dialga falls** at the Lake Valor clockwork palace: right after Gym 5, the chase runs from Hearthome onto
@@ -292,8 +297,8 @@ Gym order (changed from stock): 1 Oreburgh, 2 Eterna, 3 Veilstone, 4 Pastoria, 5
      Darren switches off the three generators that feed its barrier; Indra guards the vault, loses and escapes.
      The stockpile is destroyed, but Kahn already left with enough for Palkia. Looker recovers the registry
      ledger, and the International Police seize the Sanctuary.
-   - **Gym 6** (Canalave), then the chase across the new fairy route (Route 218) to Lake Verity: **Palkia
-     falls** at the castle.
+   - **Gym 6 (Oreburgh / Roark)**, then the return chase west through Jubilife and Route 218 to Lake Verity:
+     **Palkia falls** at the castle.
    - **It looks too late:** Eclipse holds Dialga and Palkia and has everything it needs. Cyrus tells the player
      there's one option left, from his own experience: Giratina, the one thing that ever stopped him. Instead
      of Eclipse hunting Giratina, the player goes after it to stop them.

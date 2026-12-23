@@ -1586,6 +1586,31 @@
         "Eclipse Grunt: Tch--too much heat!\n",
         "Forget the case, run!"
       ]
+    },
+    {
+      "id": "JubilifeCity_Text_AliceSideQuestIntro",
+      "en_US": [
+        "{STRVAR_1 3, 0, 0}: Welcome to Jubilife City,\n",
+        "{STRVAR_1 3, 1, 0}! Before you explore,\r",
+        "let me show you your Town Map under\n",
+        "ROUTES in the menu!\r",
+        "Every town you visit has Side Quests\n",
+        "marked with hollowed-out icons right\f",
+        "on the map--take a look!"
+      ]
+    },
+    {
+      "id": "JubilifeCity_Text_AliceSideQuestAfterMap",
+      "en_US": [
+        "{STRVAR_1 3, 0, 0}: See those hollowed-out\n",
+        "markers on Jubilife?\r",
+        "Hover any city on ROUTES to see who\n",
+        "needs help and what you'll earn.\r",
+        "Definitely do them when you can--the\n",
+        "rewards are really good items that'll\f",
+        "help a ton in future battles!\r",
+        "See you later!"
+      ]
     }
   ]
 }

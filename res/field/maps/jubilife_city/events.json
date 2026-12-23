@@ -1139,6 +1139,16 @@
             "length": 10,
             "var": "VAR_MAP_LOCAL_0x02",
             "value": 1
+        },
+        {
+            "script": "JubilifeCity_AliceSideQuestIntro",
+            "x": 173,
+            "z": 788,
+            "y": 0,
+            "width": 4,
+            "length": 1,
+            "var": "VAR_MAP_LOCAL_0x0D",
+            "value": 1
         }
     ]
 }

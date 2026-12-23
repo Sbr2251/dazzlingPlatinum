@@ -64,6 +64,7 @@
     ScriptEntry JubilifeCity_Arc1TriggerWestExit
     ScriptEntry JubilifeCity_OreburghCordonWorker
     ScriptEntry JubilifeCity_Arc1Banner
+    ScriptEntry JubilifeCity_AliceSideQuestIntro
     ScriptEntryEnd
 
 JubilifeCity_OnTransition:
@@ -76,6 +77,7 @@ JubilifeCity_OnTransition:
     Call JubilifeCity_Arc1CrateOnTransition
     CallIfLt VAR_ARC1_PROGRESS, 12, JubilifeCity_Arc1HideRally
     CallIfGe VAR_ARC1_PROGRESS, 12, JubilifeCity_Arc1OnTransition
+    Call JubilifeCity_SetUpAliceSideQuestIntro
     Call JubilifeCity_Arc2OnTransition
     Call JubilifeCity_QuestsOnTransition
     Call JubilifeCity_EastExitCordonOnTransition
@@ -95,6 +97,74 @@ JubilifeCity_SetCounterpartPositionTeamGalactic:
     SetObjectEventDir LOCALID_COUNTERPART, DIR_WEST
     SetObjectEventMovementType LOCALID_COUNTERPART, MOVEMENT_TYPE_LOOK_WEST
     Return
+
+JubilifeCity_SetUpAliceSideQuestIntro:
+    SetVar VAR_MAP_LOCAL_0x0D, 0
+    GoToIfSet FLAG_JUBILIFE_ALICE_SIDE_QUEST_INTRO, JubilifeCity_SetUpAliceSideQuestIntroDone
+    GoToIfNe VAR_ARC1_PROGRESS, 12, JubilifeCity_SetUpAliceSideQuestIntroDone
+    SetVar VAR_MAP_LOCAL_0x0D, 1
+JubilifeCity_SetUpAliceSideQuestIntroDone:
+    Return
+
+JubilifeCity_AliceSideQuestIntro:
+    LockAll
+    SetVar VAR_MAP_LOCAL_0x0D, 0
+    SetFlag FLAG_JUBILIFE_ALICE_SIDE_QUEST_INTRO
+    GetPlayerMapPos VAR_0x8004, VAR_0x8005
+    GoToIfEq VAR_0x8004, 173, JubilifeCity_AliceSideQuestX173
+    GoToIfEq VAR_0x8004, 174, JubilifeCity_AliceSideQuestX174
+    GoToIfEq VAR_0x8004, 175, JubilifeCity_AliceSideQuestX175
+    SetObjectEventPos LOCALID_COUNTERPART, 176, 780
+    GoTo JubilifeCity_AliceSideQuestApproach
+
+JubilifeCity_AliceSideQuestX173:
+    SetObjectEventPos LOCALID_COUNTERPART, 173, 780
+    GoTo JubilifeCity_AliceSideQuestApproach
+
+JubilifeCity_AliceSideQuestX174:
+    SetObjectEventPos LOCALID_COUNTERPART, 174, 780
+    GoTo JubilifeCity_AliceSideQuestApproach
+
+JubilifeCity_AliceSideQuestX175:
+    SetObjectEventPos LOCALID_COUNTERPART, 175, 780
+
+JubilifeCity_AliceSideQuestApproach:
+    SetObjectEventDir LOCALID_COUNTERPART, DIR_SOUTH
+    SetObjectEventMovementType LOCALID_COUNTERPART, MOVEMENT_TYPE_LOOK_SOUTH
+    ClearFlag FLAG_HIDE_JUBILIFE_CITY_COUNTERPART
+    AddObject LOCALID_COUNTERPART
+    LockObject LOCALID_COUNTERPART
+    ApplyMovement LOCALID_COUNTERPART, JubilifeCity_Movement_CounterpartNoticePlayer
+    WaitMovement
+    ApplyMovement LOCALID_COUNTERPART, JubilifeCity_Movement_CounterpartWalkToPlayerFirstArrival
+    WaitMovement
+    BufferCounterpartName 0
+    BufferPlayerName 1
+    Message JubilifeCity_Text_AliceSideQuestIntro
+    WaitButton
+    CloseMessage
+    SetFlag FLAG_FIRST_ARRIVAL_JUBILIFE_CITY
+    FadeScreenOut
+    WaitFadeScreen
+    OpenRegionMap
+    ReturnToField
+    FadeScreenIn
+    WaitFadeScreen
+    BufferCounterpartName 0
+    Message JubilifeCity_Text_AliceSideQuestAfterMap
+    WaitButton
+    CloseMessage
+    ApplyMovement LOCALID_COUNTERPART, JubilifeCity_Movement_AliceLeaveNorth
+    WaitMovement
+    RemoveObject LOCALID_COUNTERPART
+    SetFlag FLAG_HIDE_JUBILIFE_CITY_COUNTERPART
+    ReleaseAll
+    End
+
+    .balign 4, 0
+JubilifeCity_Movement_AliceLeaveNorth:
+    WalkNormalNorth 8
+    EndMovement
 
 JubilifeCity_CoordEvent_FirstArrival:
     LockAll

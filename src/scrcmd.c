@@ -3322,7 +3322,7 @@ static BOOL ScrCmd_OpenRegionMap(ScriptContext *ctx)
 
     *townMapCtx = Heap_Alloc(HEAP_ID_FIELD2, sizeof(TownMapContext));
 
-    TownMapContext_Init(ctx->fieldSystem, *townMapCtx, TOWN_MAP_MODE_WALL_MAP);
+    TownMapContext_Init(ctx->fieldSystem, *townMapCtx, TOWN_MAP_MODE_ITEM);
     FieldSystem_OpenTownMap(ctx->fieldSystem, *townMapCtx);
     ScriptContext_Pause(ctx, sub_02041CC8);
 
