@@ -52,9 +52,10 @@
         {
             "type": "TRMSG_POST_BATTLE",
             "en_US": [
-                "They say Canalave's Gym Leader Cheren\n",
-                "teaches real battle fundamentals.\r",
-                "I'll keep training here until I'm ready!"
+                "They say Canalave's Gym Leader\n",
+                "Cheren teaches real battle\r",
+                "fundamentals. I'll keep training\n",
+                "here until I'm ready!"
             ]
         }
     ]

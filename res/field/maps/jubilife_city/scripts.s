@@ -114,19 +114,19 @@ JubilifeCity_AliceSideQuestIntro:
     GoToIfEq VAR_0x8004, 173, JubilifeCity_AliceSideQuestX173
     GoToIfEq VAR_0x8004, 174, JubilifeCity_AliceSideQuestX174
     GoToIfEq VAR_0x8004, 175, JubilifeCity_AliceSideQuestX175
-    SetObjectEventPos LOCALID_COUNTERPART, 176, 780
+    SetObjectEventPos LOCALID_COUNTERPART, 176, 777
     GoTo JubilifeCity_AliceSideQuestApproach
 
 JubilifeCity_AliceSideQuestX173:
-    SetObjectEventPos LOCALID_COUNTERPART, 173, 780
+    SetObjectEventPos LOCALID_COUNTERPART, 173, 777
     GoTo JubilifeCity_AliceSideQuestApproach
 
 JubilifeCity_AliceSideQuestX174:
-    SetObjectEventPos LOCALID_COUNTERPART, 174, 780
+    SetObjectEventPos LOCALID_COUNTERPART, 174, 777
     GoTo JubilifeCity_AliceSideQuestApproach
 
 JubilifeCity_AliceSideQuestX175:
-    SetObjectEventPos LOCALID_COUNTERPART, 175, 780
+    SetObjectEventPos LOCALID_COUNTERPART, 175, 777
 
 JubilifeCity_AliceSideQuestApproach:
     SetObjectEventDir LOCALID_COUNTERPART, DIR_SOUTH
@@ -134,7 +134,7 @@ JubilifeCity_AliceSideQuestApproach:
     ClearFlag FLAG_HIDE_JUBILIFE_CITY_COUNTERPART
     AddObject LOCALID_COUNTERPART
     LockObject LOCALID_COUNTERPART
-    ApplyMovement LOCALID_COUNTERPART, JubilifeCity_Movement_CounterpartNoticePlayer
+    ApplyMovement LOCALID_COUNTERPART, JubilifeCity_Movement_AliceNoticePlayer
     WaitMovement
     ApplyMovement LOCALID_COUNTERPART, JubilifeCity_Movement_CounterpartWalkToPlayerFirstArrival
     WaitMovement
@@ -162,8 +162,15 @@ JubilifeCity_AliceSideQuestApproach:
     End
 
     .balign 4, 0
+JubilifeCity_Movement_AliceNoticePlayer:
+    WalkNormalSouth 7
+    EmoteExclamationMark
+    Delay16
+    EndMovement
+
+    .balign 4, 0
 JubilifeCity_Movement_AliceLeaveNorth:
-    WalkNormalNorth 8
+    WalkNormalNorth 11
     EndMovement
 
 JubilifeCity_CoordEvent_FirstArrival:
@@ -1932,6 +1939,7 @@ JubilifeCity_Arc1SetUpRally:
     SetObjectEventPos LOCALID_TWIN, 152, 759
     // Looker, the "Man in a Trench Coat", at the east end of the crowd, watching the screen (D4). The rally's
     // camera pan stops on him on its way to Cyrus (Arc 1 r2, critic #6).
+    ClearFlag FLAG_HIDE_JUBILIFE_CITY_LOOKER
     SetObjectEventPos LOCALID_LOOKER, 172, 756
     SetObjectEventDir LOCALID_LOOKER, DIR_NORTH
     SetObjectEventMovementType LOCALID_LOOKER, MOVEMENT_TYPE_LOOK_NORTH
@@ -2014,34 +2022,34 @@ JubilifeCity_Arc1Garius:
     GoTo JubilifeCity_Arc1Rally
     End
 
-// Talked to from the side or from the front: walk smoothly into the aisle behind Garius (164, 754)
+// Talked to from any adjacent tile around Garius (163, 753): walk smoothly into the center aisle (164, 754)
 JubilifeCity_Arc1MovePlayerBehindGarius:
-    GoToIfEq VAR_0x8005, 753, JubilifeCity_Arc1MovePlayerFromSide
-    GoToIfEq VAR_0x8004, 164, JubilifeCity_Arc1MovePlayerFromNorthCheck
+    GoToIfEq VAR_0x8004, 163, JubilifeCity_Arc1MovePlayerFromGariusCol
+    GoToIfEq VAR_0x8005, 753, JubilifeCity_Arc1MovePlayerFromEastCheck
     GoTo JubilifeCity_Arc1MovePlayerFallback
     End
 
-JubilifeCity_Arc1MovePlayerFromSide:
-    GoToIfEq VAR_0x8004, 163, JubilifeCity_Arc1MovePlayerFromWest
-    GoToIfEq VAR_0x8004, 165, JubilifeCity_Arc1MovePlayerFromEast
+JubilifeCity_Arc1MovePlayerFromGariusCol:
+    GoToIfEq VAR_0x8005, 754, JubilifeCity_Arc1MovePlayerFromSouth
+    GoToIfEq VAR_0x8005, 752, JubilifeCity_Arc1MovePlayerFromNorth
     GoTo JubilifeCity_Arc1MovePlayerFallback
     End
 
-JubilifeCity_Arc1MovePlayerFromWest:
-    ApplyMovement LOCALID_PLAYER, JubilifeCity_Arc1Movement_PlayerFromWestToBehindGarius
+JubilifeCity_Arc1MovePlayerFromSouth:
+    ApplyMovement LOCALID_PLAYER, JubilifeCity_Arc1Movement_PlayerFromSouthToBehindGarius
     WaitMovement
     GoTo JubilifeCity_Arc1Rally
+    End
+
+JubilifeCity_Arc1MovePlayerFromEastCheck:
+    GoToIfEq VAR_0x8004, 164, JubilifeCity_Arc1MovePlayerFromEast
+    GoTo JubilifeCity_Arc1MovePlayerFallback
     End
 
 JubilifeCity_Arc1MovePlayerFromEast:
     ApplyMovement LOCALID_PLAYER, JubilifeCity_Arc1Movement_PlayerFromEastToBehindGarius
     WaitMovement
     GoTo JubilifeCity_Arc1Rally
-    End
-
-JubilifeCity_Arc1MovePlayerFromNorthCheck:
-    GoToIfEq VAR_0x8005, 752, JubilifeCity_Arc1MovePlayerFromNorth
-    GoTo JubilifeCity_Arc1MovePlayerFallback
     End
 
 JubilifeCity_Arc1MovePlayerFromNorth:
@@ -2152,11 +2160,15 @@ JubilifeCity_Arc1Rally:
     WaitMovement
     RemoveObject LOCALID_ARC1_CYRUS
     WaitTime 15, VAR_RESULT
-    // Still off camera: the TV door clown and the two Pokétch campaign clowns come back for the rest of this visit
+    // Fade out before restoring the plaza and returning the camera so nothing pops in or out on 16:9 wide screens
+    FadeScreenOut
+    WaitFadeScreen
     Call JubilifeCity_Arc1RestorePlaza
     ApplyFreeCameraMovement JubilifeCity_Arc1Movement_CameraBackToPlayer
     WaitMovement
     RestoreCamera
+    FadeScreenIn
+    WaitFadeScreen
     // Garius heads for Route 203 (he waits there for scene 12)
     ApplyMovement LOCALID_ARC1_GARIUS, JubilifeCity_Arc1Movement_GariusRunToRoute203
     ApplyMovement LOCALID_PLAYER, JubilifeCity_Arc1Movement_PlayerWatchGariusLeave
@@ -2343,8 +2355,7 @@ JubilifeCity_Arc1CrowdMomAskedMe:
     End
 
     .balign 4, 0
-JubilifeCity_Arc1Movement_PlayerFromWestToBehindGarius:
-    WalkNormalSouth
+JubilifeCity_Arc1Movement_PlayerFromSouthToBehindGarius:
     WalkNormalEast
     FaceNorth
     EndMovement
@@ -2352,7 +2363,6 @@ JubilifeCity_Arc1Movement_PlayerFromWestToBehindGarius:
     .balign 4, 0
 JubilifeCity_Arc1Movement_PlayerFromEastToBehindGarius:
     WalkNormalSouth
-    WalkNormalWest
     FaceNorth
     EndMovement
 
@@ -2360,7 +2370,6 @@ JubilifeCity_Arc1Movement_PlayerFromEastToBehindGarius:
 JubilifeCity_Arc1Movement_PlayerFromNorthToBehindGarius:
     WalkNormalEast
     WalkNormalSouth 2
-    WalkNormalWest
     FaceNorth
     EndMovement
 
@@ -2423,13 +2432,13 @@ JubilifeCity_Arc1Movement_TurnNorthLater:
     .balign 4, 0
 JubilifeCity_Arc1Movement_GruntToGarius:
     Delay16
-    WalkNormalEast 2
+    WalkNormalEast
     WalkOnSpotNormalSouth
     EndMovement
 
     .balign 4, 0
 JubilifeCity_Arc1Movement_GruntBackToStage:
-    WalkNormalWest 2
+    WalkNormalWest
     WalkOnSpotNormalSouth
     EndMovement
 
@@ -2460,7 +2469,7 @@ JubilifeCity_Arc1Movement_LookerSlipAway:
 JubilifeCity_Arc1Movement_CyrusLeave:
     WalkOnSpotSlowEast
     Delay16
-    WalkNormalNorth 8
+    WalkNormalNorth 13
     EndMovement
 
     .balign 4, 0
@@ -2471,7 +2480,6 @@ JubilifeCity_Arc1Movement_CameraBackToPlayer:
 
     .balign 4, 0
 JubilifeCity_Arc1Movement_GariusRunToRoute203:
-    WalkFastEast
     WalkFastSouth 5
     WalkFastWest 15
     EndMovement
@@ -2634,7 +2642,7 @@ JubilifeCity_Arc1CrateAccept:
     Message JubilifeCity_Text_Arc1CrateGo
     WaitButton
     CloseMessage
-    // He slips away out of sight (west into Pokétch Co. courtyard, or east if player stands at x=147)
+    // He slips cleanly into the Pokétch Co. east doorway (145, 751), routing south around the player if they stand at x=147
     GetPlayerMapPos VAR_0x8004, VAR_0x8005
     GoToIfEq VAR_0x8004, 147, JubilifeCity_Arc1CrateLookerSlipEast
     ApplyMovement LOCALID_ARC1_CRATE_LOOKER, JubilifeCity_Arc1CrateMovement_LookerSlipAway
@@ -2646,7 +2654,15 @@ JubilifeCity_Arc1CrateLookerSlipEast:
     ApplyMovement LOCALID_ARC1_CRATE_LOOKER, JubilifeCity_Arc1CrateMovement_LookerSlipAwayEast
     WaitMovement
 JubilifeCity_Arc1CrateStartTail:
+    LoadDoorAnimation 4, 23, 17, 15, ANIMATION_TAG_DOOR_1
+    PlayDoorOpenAnimation ANIMATION_TAG_DOOR_1
+    WaitForAnimation ANIMATION_TAG_DOOR_1
+    ApplyMovement LOCALID_ARC1_CRATE_LOOKER, JubilifeCity_Arc1CrateMovement_WalkNorth
+    WaitMovement
     RemoveObject LOCALID_ARC1_CRATE_LOOKER
+    PlayDoorCloseAnimation ANIMATION_TAG_DOOR_1
+    WaitForAnimation ANIMATION_TAG_DOOR_1
+    UnloadAnimation ANIMATION_TAG_DOOR_1
     SetVar VAR_MAP_LOCAL_0x06, 1
     SetVar VAR_MAP_LOCAL_0x07, 0
     SetVar VAR_MAP_LOCAL_0x05, 1
@@ -3222,13 +3238,15 @@ JubilifeCity_Arc1CrateMovement_GruntIntro:
 
     .balign 4, 0
 JubilifeCity_Arc1CrateMovement_LookerSlipAway:
-    WalkNormalWest
+    WalkNormalWest 3
     WalkNormalNorth 4
     EndMovement
 
     .balign 4, 0
 JubilifeCity_Arc1CrateMovement_LookerSlipAwayEast:
-    WalkNormalEast 9
+    WalkNormalSouth
+    WalkNormalWest 3
+    WalkNormalNorth 5
     EndMovement
 
     .balign 4, 0

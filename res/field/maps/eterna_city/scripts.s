@@ -1662,11 +1662,12 @@ EternaCity_Arc1FinaleMovement_CynthiaSpotCyrus:
     WalkNormalEast
     Delay8 2
     EmoteExclamationMark
-    WalkNormalEast
-    WalkOnSpotNormalNorth
+    WalkNormalNorth
+    WalkOnSpotNormalEast
     EndMovement
 
     .balign 4, 0
 EternaCity_Arc1FinaleMovement_CynthiaLeave:
-    WalkNormalEast 2
+    WalkNormalSouth
+    WalkNormalEast 3
     EndMovement

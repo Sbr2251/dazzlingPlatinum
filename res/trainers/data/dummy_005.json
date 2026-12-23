@@ -39,8 +39,8 @@
         {
             "type": "TRMSG_DEFEAT",
             "en_US": [
-                "Ack! Back off, kid!\n",
-                "This crate isn't worth getting pinched!"
+                "Ack! Back off, kid! This crate\n",
+                "isn't worth getting pinched!"
             ]
         }
     ]

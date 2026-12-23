@@ -658,7 +658,13 @@ static void WideAsciiToString(String *dst, const char *ascii)
         unsigned char ch = (unsigned char)*p;
         charcode_t code = CHAR_SPACE;
 
-        if (ch >= 'A' && ch <= 'Z') {
+        if (ch == 0xC3 && (unsigned char)p[1] == 0xA9) {
+            code = CHAR_e_ACUTE;
+            p++;
+        } else if (ch == 0xC3 && (unsigned char)p[1] == 0x89) {
+            code = CHAR_E_ACUTE;
+            p++;
+        } else if (ch >= 'A' && ch <= 'Z') {
             code = (charcode_t)(CHAR_A + (ch - 'A'));
         } else if (ch >= 'a' && ch <= 'z') {
             code = (charcode_t)(CHAR_a + (ch - 'a'));
@@ -840,15 +846,14 @@ static void WideDrawSideQuests(WideCanvas *canvas, TownMapAppData *appData, cons
             }
             WideDrawHollowQuestBox(canvas, x, curY, w, cardH);
             if (compact) {
-                snprintf(buf, sizeof(buf), "[?] %s", def->startLocation);
+                snprintf(buf, sizeof(buf), "? %s", def->startLocation);
                 WideAsciiToString(str, buf);
-                WideDrawTextColor(canvas, appData->bgConfig, str, x + 4, curY + (ultraCompact ? 0 : 2), w - 7, 14, WRDC_COL_SLATE, WRDC_COL_WHITE);
+                WideDrawTextColor(canvas, appData->bgConfig, str, x + 3, curY + (ultraCompact ? 0 : 2), w - 5, 14, WRDC_COL_SLATE, WRDC_COL_WHITE);
             } else {
                 WideAsciiToString(str, "[?] Side Quest");
-                WideDrawTextColor(canvas, appData->bgConfig, str, x + 4, curY + 2, w - 7, 14, WRDC_COL_SLATE, WRDC_COL_WHITE);
-                snprintf(buf, sizeof(buf), "At: %s", def->startLocation);
-                WideAsciiToString(str, buf);
-                WideDrawTextColor(canvas, appData->bgConfig, str, x + 4, curY + 13, w - 7, 14, WRDC_COL_NAVY, WRDC_COL_GREY);
+                WideDrawTextColor(canvas, appData->bgConfig, str, x + 3, curY + 2, w - 5, 14, WRDC_COL_SLATE, WRDC_COL_WHITE);
+                WideAsciiToString(str, def->startLocation);
+                WideDrawTextColor(canvas, appData->bgConfig, str, x + 3, curY + 13, w - 5, 14, WRDC_COL_NAVY, WRDC_COL_GREY);
             }
         } else if (q->state == SIDE_QUEST_STATE_ACTIVE) {
             cardH = ultraCompact ? 14 : (compact ? 25 : 38);

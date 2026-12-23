@@ -60,23 +60,23 @@ Haven4F_Sign:
     ReleaseAll
     End
 
-// The player steps onto row 10 (x 13-15) below the loading bay. They walk up to (14,8).
+// The player steps onto row 10 (x 13-15) below the loading bay. They walk north through the doorway into the open bay at (14,6).
 Haven4F_LoadingBayScene:
     LockAll
     GetPlayerMapPos VAR_0x8004, VAR_0x8005
     CallIfEq VAR_0x8004, 13, Haven4F_WalkInFrom13
     CallIfEq VAR_0x8004, 14, Haven4F_WalkInFrom14
     CallIfEq VAR_0x8004, 15, Haven4F_WalkInFrom15
-    // Indra is already by the crates at (16,6), quietly checking the shipping ledger.
+    // Indra is already by the crates at (16,5), quietly checking the shipping ledger.
     WaitTime 15, VAR_RESULT
     ApplyMovement LOCALID_HAVEN_4F_INDRA, Haven4F_Movement_FaceSouth
     WaitMovement
     Message Haven4F_Text_IndraLedger
     WaitABPadPress
     CloseMessage
-    // Gardenia rushes in and confronts Indra at (16,7)
+    // Gardenia rushes through the doorway to (15,6), clear north of the partition wall, facing Indra at (16,5)
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_17
-    SetObjectEventPos LOCALID_HAVEN_4F_GARDENIA, 13, 11
+    SetObjectEventPos LOCALID_HAVEN_4F_GARDENIA, 15, 11
     AddObject LOCALID_HAVEN_4F_GARDENIA
     ApplyMovement LOCALID_HAVEN_4F_GARDENIA, Haven4F_Movement_GardeniaConfrontIndra
     WaitMovement
@@ -100,23 +100,26 @@ Haven4F_LoadingBayScene:
     SetFlag FLAG_HAVEN_4F_INDRA_SEEN
     FadeScreenIn
     WaitFadeScreen
-    // Gardenia rushes to the crate at (18,5)
+    // Gardenia rushes to the crate at (18,5), stopping at (18,6) facing north
     ApplyMovement LOCALID_HAVEN_4F_GARDENIA, Haven4F_Movement_GardeniaRunToCrate
     WaitMovement
     Message Haven4F_Text_GardeniaPip
+    WaitABPadPress
     CloseMessage
     ApplyMovement LOCALID_HAVEN_4F_PIP_CRATE, Haven4F_Movement_CrateShake
     WaitMovement
     PlayCry SPECIES_BUDEW
     Message Haven4F_Text_BudewCry
     WaitCry
+    WaitABPadPress
     Message Haven4F_Text_GardeniaAlreadySent
+    WaitABPadPress
     CloseMessage
-    // Looker and Alice come up behind the player
+    // Looker and Alice come into the open bay beside the player: Looker at (13,6), Alice at (15,6)
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_16
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_18
     SetObjectEventPos LOCALID_HAVEN_4F_LOOKER, 13, 11
-    SetObjectEventPos LOCALID_HAVEN_4F_ALICE, 14, 11
+    SetObjectEventPos LOCALID_HAVEN_4F_ALICE, 15, 11
     AddObject LOCALID_HAVEN_4F_LOOKER
     AddObject LOCALID_HAVEN_4F_ALICE
     ApplyMovement LOCALID_HAVEN_4F_LOOKER, Haven4F_Movement_LookerComeUp
@@ -128,6 +131,7 @@ Haven4F_LoadingBayScene:
     ApplyMovement LOCALID_HAVEN_4F_LOOKER, Haven4F_Movement_FaceNorth
     WaitMovement
     Message Haven4F_Text_LookerBiggerThanOneBuilding
+    WaitABPadPress
     CloseMessage
     ApplyMovement LOCALID_HAVEN_4F_LOOKER, Haven4F_Movement_FaceEast
     WaitMovement
@@ -137,6 +141,7 @@ Haven4F_LoadingBayScene:
     Message Haven4F_Text_AliceCyrus
     WaitABPadPress
     Message Haven4F_Text_LookerCyrusHm
+    WaitABPadPress
     CloseMessage
     // he writes it down
     ApplyMovement LOCALID_HAVEN_4F_LOOKER, Haven4F_Movement_FaceNorth
@@ -187,37 +192,37 @@ Haven4F_WalkInFrom15:
 Haven4F_Movement_InFrom13:
     WalkNormalNorth
     WalkNormalEast
-    WalkNormalNorth
+    WalkNormalNorth 3
     EndMovement
 
     .balign 4, 0
 Haven4F_Movement_InFrom14:
-    WalkNormalNorth 2
+    WalkNormalNorth 4
     EndMovement
 
     .balign 4, 0
 Haven4F_Movement_InFrom15:
     WalkNormalNorth
     WalkNormalWest
-    WalkNormalNorth
+    WalkNormalNorth 3
     EndMovement
 
     .balign 4, 0
 Haven4F_Movement_GardeniaConfrontIndra:
-    WalkFastNorth 4
-    WalkFastEast 3
-    WalkOnSpotNormalNorth
+    WalkFastNorth 5
+    WalkOnSpotNormalEast
     EndMovement
 
     .balign 4, 0
 Haven4F_Movement_IndraStepAway:
+    WalkSlowEast
     WalkSlowNorth
     EndMovement
 
     .balign 4, 0
 Haven4F_Movement_GardeniaRunToCrate:
-    WalkFastEast 2
-    WalkFastNorth
+    WalkFastEast 3
+    WalkOnSpotNormalNorth
     EndMovement
 
     .balign 4, 0
@@ -233,14 +238,14 @@ Haven4F_Movement_CrateShake:
 
     .balign 4, 0
 Haven4F_Movement_LookerComeUp:
-    WalkNormalNorth 3
+    WalkNormalNorth 5
     WalkOnSpotNormalEast
     EndMovement
 
     .balign 4, 0
 Haven4F_Movement_AliceComeUp:
-    WalkNormalNorth 2
-    WalkOnSpotNormalNorth
+    WalkNormalNorth 5
+    WalkOnSpotNormalWest
     EndMovement
 
     .balign 4, 0

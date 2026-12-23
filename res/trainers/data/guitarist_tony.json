@@ -54,8 +54,9 @@
         {
             "type": "TRMSG_POST_BATTLE",
             "en_US": [
-                "If you're heading into Canalave, swing\n",
-                "by the northeast pier to see the Mistral!"
+                "If you're heading into Canalave,\n",
+                "swing by the northeast pier\r",
+                "to see the Mistral!"
             ]
         }
     ]

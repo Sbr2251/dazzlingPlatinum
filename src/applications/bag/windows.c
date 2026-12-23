@@ -160,12 +160,13 @@ void BagUI_PrintPocketNames(BagController *controller)
 
     BagPocketSelector *pocketSelector = &controller->pocketSelector;
     String *currentPocketName = controller->pocketNames[controller->bagCtx->accessiblePockets[controller->bagCtx->currPocketIdx].pocketType];
+    String *nextPocketName = controller->pocketNames[controller->bagCtx->accessiblePockets[pocketSelector->nextPocket].pocketType];
     if (Bag_IsWidePixelMode()) {
-        PrintPocketNameCentered(controller, currentPocketName, 48);
+        String *label = pocketSelector->animFrame > 0 ? nextPocketName : currentPocketName;
+        PrintPocketNameCentered(controller, label, 48);
         Window_LoadTiles(&controller->windows[BAG_UI_WINDOW_POCKET_NAMES]);
         return;
     }
-    String *nextPocketName = controller->pocketNames[controller->bagCtx->accessiblePockets[pocketSelector->nextPocket].pocketType];
 
     u16 curPocketNamePos;
     if (pocketSelector->nextPocketDirection == 0) {

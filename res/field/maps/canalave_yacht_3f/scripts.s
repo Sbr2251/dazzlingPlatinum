@@ -48,14 +48,21 @@ CanalaveYacht3F_EclipseBlackOut:
     End
 
 CanalaveYacht3F_Captain:
-    GoToIfUnset FLAG_MISTRAL_ECLIPSE_CLEARED, CanalaveYacht3F_EclipseBoss
     PlaySE SE_CONFIRM_sseq_3
     LockAll
     FacePlayer
+    GoToIfUnset FLAG_MISTRAL_ECLIPSE_CLEARED, CanalaveYacht3F_CaptainEclipseUrgent
     GoToIfSet FLAG_SQ_CANALAVE_NOTES_DONE, CanalaveYacht3F_CaptainFlavor
     GoToIfSet FLAG_SQ_CANALAVE_NOTES_REPLIED, CanalaveYacht3F_CaptainReplyReminder
     GoToIfSet FLAG_SQ_CANALAVE_NOTES_ACTIVE, CanalaveYacht3F_CaptainReply
     GoTo CanalaveYacht3F_CaptainFlavor
+    End
+
+CanalaveYacht3F_CaptainEclipseUrgent:
+    Message CanalaveYacht3F_Text_CaptainEclipseUrgent
+    WaitButton
+    CloseMessage
+    ReleaseAll
     End
 
 CanalaveYacht3F_CaptainReply:
@@ -81,15 +88,22 @@ CanalaveYacht3F_CaptainFlavor:
     End
 
 CanalaveYacht3F_Navigator:
-    GoToIfUnset FLAG_MISTRAL_ECLIPSE_CLEARED, CanalaveYacht3F_EclipseBoss
     PlaySE SE_CONFIRM_sseq_3
     LockAll
     FacePlayer
+    GoToIfUnset FLAG_MISTRAL_ECLIPSE_CLEARED, CanalaveYacht3F_NavigatorEclipseUrgent
     GoToIfSet FLAG_SQ_CANALAVE_COMPASS_DONE, CanalaveYacht3F_NavigatorDone
     GoToIfSet FLAG_SQ_CANALAVE_COMPASS_FOUND, CanalaveYacht3F_NavigatorComplete
     GoToIfSet FLAG_SQ_CANALAVE_COMPASS_ACTIVE, CanalaveYacht3F_NavigatorReminder
     SetFlag FLAG_SQ_CANALAVE_COMPASS_ACTIVE
     Message CanalaveYacht3F_Text_Navigator
+    WaitButton
+    CloseMessage
+    ReleaseAll
+    End
+
+CanalaveYacht3F_NavigatorEclipseUrgent:
+    Message CanalaveYacht3F_Text_NavigatorEclipseUrgent
     WaitButton
     CloseMessage
     ReleaseAll

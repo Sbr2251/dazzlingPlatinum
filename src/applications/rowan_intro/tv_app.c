@@ -158,6 +158,10 @@ BOOL RowanIntroTv_Main(ApplicationManager *appMan, int *state)
         {
             u16 *paletteAddress = (u16 *)GetHardwareMainBgPaletteAddress();
 
+            // Palette 1 is the TV's white-on-dark text palette: map {COLOR 0}'s
+            // fg slot (index 1) to white (index 15) so inline {COLOR 1}...{COLOR 0}
+            // accents restore crisp white text instead of dark-grey dialogue ink.
+            paletteAddress[16 + 1] = paletteAddress[16 + 15];
             BlendPalettes(paletteAddress, paletteAddress, 0xFFFC, 7, 0);
             GX_LoadBGPltt((const void *)paletteAddress, 0, 16 * 0x20);
         }
