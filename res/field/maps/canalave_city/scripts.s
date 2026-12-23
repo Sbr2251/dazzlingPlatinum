@@ -128,7 +128,23 @@ CanalaveCity_SetHarborInnDoorClosed:
     SetWarpEventPos WARP_CANALAVE_CITY_HARBOR_INN, 59, 712
     Return
 
+CanalaveCity_DrawbridgeHeldForMistral:
+    LockAll
+    Message CanalaveCity_Text_MistralBridgeHold
+    WaitButton
+    CloseMessage
+    ApplyMovement LOCALID_PLAYER, CanalaveCity_Movement_StepEastOffBridge
+    WaitMovement
+    ReleaseAll
+    End
+
+    .balign 4, 0
+CanalaveCity_Movement_StepEastOffBridge:
+    WalkNormalEast
+    EndMovement
+
 CanalaveCity_CoordEvent_Rival:
+    GoToIfUnset FLAG_MISTRAL_ECLIPSE_CLEARED, CanalaveCity_DrawbridgeHeldForMistral
     LockAll
     GetPlayerMapPos VAR_0x8004, VAR_0x8005
     GetPlayerDir VAR_0x8006

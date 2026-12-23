@@ -1,21 +1,62 @@
 {
-    "name": "Angelica",
-    "class": "TRAINER_CLASS_PICNICKER",
+    "name": "Grunt",
+    "class": "TRAINER_CLASS_ECLIPSE_GRUNT_F",
     "items": [],
     "ai_flags": [
-        "AI_FLAG_BASIC"
+        "AI_FLAG_BASIC",
+        "AI_FLAG_EVAL_ATTACK"
     ],
     "double_battle": false,
     "party": [
         {
-            "species": "SPECIES_RATTATA",
+            "species": "SPECIES_LILLIPUP",
             "form": 0,
-            "level": 5,
+            "level": 9,
             "item": null,
-            "moves": null,
-            "iv_scale": 0,
+            "moves": [
+                "MOVE_TACKLE",
+                "MOVE_LEER",
+                "MOVE_BITE",
+                "MOVE_HELPING_HAND"
+            ],
+            "iv_scale": 15,
+            "ball_seal": 0
+        },
+        {
+            "species": "SPECIES_GLAMEOW",
+            "form": 0,
+            "level": 9,
+            "item": null,
+            "moves": [
+                "MOVE_FAKE_OUT",
+                "MOVE_SCRATCH",
+                "MOVE_GROWL",
+                "MOVE_HYPNOSIS"
+            ],
+            "iv_scale": 15,
             "ball_seal": 0
         }
     ],
-    "messages": []
+    "messages": [
+        {
+            "type": "TRMSG_PRE_BATTLE",
+            "en_US": [
+                "Not one step closer to the wheelhouse!\n",
+                "We need Champion Cynthia's rift charts!\r"
+            ]
+        },
+        {
+            "type": "TRMSG_DEFEAT",
+            "en_US": [
+                "No way! The Lead is gonna chew me out!"
+            ]
+        },
+        {
+            "type": "TRMSG_POST_BATTLE",
+            "en_US": [
+                "Hurry upstairs if you dare--the Scout\n",
+                "Lead already has the Navigator cornered!"
+            ]
+        }
+    ]
 }

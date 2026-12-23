@@ -1,21 +1,47 @@
 {
-    "name": "Mickey",
-    "class": "TRAINER_CLASS_CAMPER",
+    "name": "Grunt",
+    "class": "TRAINER_CLASS_ECLIPSE_GRUNT_M",
     "items": [],
     "ai_flags": [
-        "AI_FLAG_BASIC"
+        "AI_FLAG_BASIC",
+        "AI_FLAG_EVAL_ATTACK"
     ],
     "double_battle": false,
     "party": [
         {
-            "species": "SPECIES_RATTATA",
+            "species": "SPECIES_PURRLOIN",
             "form": 0,
-            "level": 5,
+            "level": 6,
             "item": null,
-            "moves": null,
-            "iv_scale": 0,
+            "moves": [
+                "MOVE_SCRATCH",
+                "MOVE_GROWL",
+                "MOVE_ASSIST"
+            ],
+            "iv_scale": 15,
+            "ball_seal": 0
+        },
+        {
+            "species": "SPECIES_ZUBAT",
+            "form": 0,
+            "level": 7,
+            "item": null,
+            "moves": [
+                "MOVE_LEECH_LIFE",
+                "MOVE_SUPERSONIC",
+                "MOVE_ASTONISH"
+            ],
+            "iv_scale": 15,
             "ball_seal": 0
         }
     ],
-    "messages": []
+    "messages": [
+        {
+            "type": "TRMSG_DEFEAT",
+            "en_US": [
+                "Ack! Back off, kid!\n",
+                "This crate isn't worth getting pinched!"
+            ]
+        }
+    ]
 }

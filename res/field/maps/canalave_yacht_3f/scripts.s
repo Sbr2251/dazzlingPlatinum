@@ -1,14 +1,54 @@
 #include "macros/scrcmd.inc"
 #include "res/text/bank/canalave_yacht_3f.h"
+#include "res/field/maps/locals/canalave_yacht_3f.h"
 
 
     ScriptEntry CanalaveYacht3F_Captain
     ScriptEntry CanalaveYacht3F_Navigator
     ScriptEntry CanalaveYacht3F_Helm
     ScriptEntry CanalaveYacht3F_Chart
+    ScriptEntry CanalaveYacht3F_EclipseBoss
     ScriptEntryEnd
 
+CanalaveYacht3F_EclipseBoss:
+    PlaySE SE_CONFIRM_sseq_3
+    LockAll
+    FacePlayer
+    Message CanalaveYacht3F_Text_EclipseBossIntro
+    WaitButton
+    CloseMessage
+    StartTrainerBattle TRAINER_DUMMY_008
+    CheckWonBattle VAR_RESULT
+    GoToIfEq VAR_RESULT, FALSE, CanalaveYacht3F_EclipseBlackOut
+    Message CanalaveYacht3F_Text_EclipseBossFlee
+    WaitButton
+    CloseMessage
+    FadeScreenOut
+    WaitFadeScreen
+    RemoveObject LOCALID_MISTRAL_3F_BOSS
+    SetFlag FLAG_MISTRAL_ECLIPSE_CLEARED
+    FadeScreenIn
+    WaitFadeScreen
+    Message CanalaveYacht3F_Text_CaptainEclipseCleared
+    WaitButton
+    SetVar VAR_0x8004, ITEM_SUPER_POTION
+    SetVar VAR_0x8005, 3
+    GoToIfCannotFitItem VAR_0x8004, VAR_0x8005, VAR_RESULT, CanalaveYacht3F_EclipseClearedSkipItem
+    CallCommonScript CommonScript_AddItemQuantity
+CanalaveYacht3F_EclipseClearedSkipItem:
+    Message CanalaveYacht3F_Text_CaptainBridgeOpen
+    WaitButton
+    CloseMessage
+    ReleaseAll
+    End
+
+CanalaveYacht3F_EclipseBlackOut:
+    BlackOutFromBattle
+    ReleaseAll
+    End
+
 CanalaveYacht3F_Captain:
+    GoToIfUnset FLAG_MISTRAL_ECLIPSE_CLEARED, CanalaveYacht3F_EclipseBoss
     PlaySE SE_CONFIRM_sseq_3
     LockAll
     FacePlayer
@@ -41,6 +81,7 @@ CanalaveYacht3F_CaptainFlavor:
     End
 
 CanalaveYacht3F_Navigator:
+    GoToIfUnset FLAG_MISTRAL_ECLIPSE_CLEARED, CanalaveYacht3F_EclipseBoss
     PlaySE SE_CONFIRM_sseq_3
     LockAll
     FacePlayer

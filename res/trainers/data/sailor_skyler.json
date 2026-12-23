@@ -1,28 +1,37 @@
 {
-    "name": "Skyler",
-    "class": "TRAINER_CLASS_SAILOR",
+    "name": "Grunt",
+    "class": "TRAINER_CLASS_ECLIPSE_GRUNT_M",
     "items": [],
     "ai_flags": [
-        "AI_FLAG_BASIC"
+        "AI_FLAG_BASIC",
+        "AI_FLAG_EVAL_ATTACK"
     ],
     "double_battle": false,
     "party": [
         {
-            "species": "SPECIES_MANTYKE",
+            "species": "SPECIES_PATRAT",
             "form": 0,
-            "level": 32,
+            "level": 8,
             "item": null,
-            "moves": null,
-            "iv_scale": 0,
+            "moves": [
+                "MOVE_TACKLE",
+                "MOVE_LEER",
+                "MOVE_BITE"
+            ],
+            "iv_scale": 15,
             "ball_seal": 0
         },
         {
-            "species": "SPECIES_MACHOKE",
+            "species": "SPECIES_PURRLOIN",
             "form": 0,
-            "level": 34,
+            "level": 8,
             "item": null,
-            "moves": null,
-            "iv_scale": 0,
+            "moves": [
+                "MOVE_SCRATCH",
+                "MOVE_GROWL",
+                "MOVE_FURY_SWIPES"
+            ],
+            "iv_scale": 15,
             "ball_seal": 0
         }
     ],
@@ -30,28 +39,21 @@
         {
             "type": "TRMSG_PRE_BATTLE",
             "en_US": [
-                "A man of the sea is also a man of\n",
-                "Pokémon!\r"
+                "Hey! The upper decks are closed for\n",
+                "Team Eclipse business! Turn around!\r"
             ]
         },
         {
             "type": "TRMSG_DEFEAT",
-            "en_US": "Anchors away!\n"
+            "en_US": [
+                "Wait--how'd a kid get past the pier?!"
+            ]
         },
         {
             "type": "TRMSG_POST_BATTLE",
             "en_US": [
-                "You’ve got what it takes to be\n",
-                "a Trainer among Trainers!\n"
-            ]
-        },
-        {
-            "type": "TRMSG_REMATCH",
-            "en_US": [
-                "Hard to starboard!\n",
-                "That’s a sharp turn to the right!\r",
-                "Hard to port!\n",
-                "And that’s a sharp turn to the left!\r"
+                "Doesn't matter! The crew upstairs\n",
+                "already has the coastal charts cornered!"
             ]
         }
     ]
