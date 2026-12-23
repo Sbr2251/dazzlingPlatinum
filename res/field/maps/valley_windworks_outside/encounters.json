@@ -2,20 +2,24 @@
     "land_rate": 30,
     "land_encounters": [
         {
-            "level": 16,
+            "level": 17,
+            "species": "SPECIES_HELIOPTILE"
+        },
+        {
+            "level": 17,
             "species": "SPECIES_SHELLOS"
         },
         {
             "level": 17,
-            "species": "SPECIES_SHINX"
+            "species": "SPECIES_BLITZLE"
         },
         {
-            "level": 16,
+            "level": 17,
             "species": "SPECIES_BUIZEL"
         },
         {
             "level": 17,
-            "species": "SPECIES_SHELLOS"
+            "species": "SPECIES_DEDENNE"
         },
         {
             "level": 17,
@@ -23,31 +27,27 @@
         },
         {
             "level": 18,
+            "species": "SPECIES_KLINK"
+        },
+        {
+            "level": 17,
+            "species": "SPECIES_SKIDDO"
+        },
+        {
+            "level": 17,
+            "species": "SPECIES_SHINX"
+        },
+        {
+            "level": 18,
             "species": "SPECIES_SHELLOS"
         },
         {
-            "level": 16,
-            "species": "SPECIES_PACHIRISU"
-        },
-        {
             "level": 18,
-            "species": "SPECIES_PACHIRISU"
-        },
-        {
-            "level": 18,
-            "species": "SPECIES_BUIZEL"
+            "species": "SPECIES_BINACLE"
         },
         {
             "level": 19,
-            "species": "SPECIES_SHELLOS"
-        },
-        {
-            "level": 18,
-            "species": "SPECIES_BUIZEL"
-        },
-        {
-            "level": 19,
-            "species": "SPECIES_SHELLOS"
+            "species": "SPECIES_HELIOPTILE"
         }
     ],
     "swarms": [
@@ -55,11 +55,11 @@
         "SPECIES_ELECTRIKE"
     ],
     "day": [
-        "SPECIES_BUIZEL",
-        "SPECIES_SHELLOS"
+        "SPECIES_BLITZLE",
+        "SPECIES_BUIZEL"
     ],
     "night": [
-        "SPECIES_BUIZEL",
+        "SPECIES_KLINK",
         "SPECIES_SHELLOS"
     ],
     "radar": [

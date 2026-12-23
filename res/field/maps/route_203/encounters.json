@@ -2,52 +2,52 @@
     "land_rate": 30,
     "land_encounters": [
         {
-            "level": 4,
-            "species": "SPECIES_STARLY"
+            "level": 5,
+            "species": "SPECIES_BLITZLE"
         },
         {
-            "level": 4,
+            "level": 5,
             "species": "SPECIES_SHINX"
         },
         {
             "level": 5,
+            "species": "SPECIES_SEWADDLE"
+        },
+        {
+            "level": 5,
             "species": "SPECIES_STARLY"
         },
         {
-            "level": 4,
-            "species": "SPECIES_KRICKETOT"
+            "level": 6,
+            "species": "SPECIES_BUNNELBY"
         },
         {
             "level": 5,
-            "species": "SPECIES_WHISMUR"
-        },
-        {
-            "level": 4,
             "species": "SPECIES_ABRA"
         },
         {
-            "level": 5,
-            "species": "SPECIES_SEWADDLE"
+            "level": 6,
+            "species": "SPECIES_LITLEO"
         },
         {
             "level": 6,
+            "species": "SPECIES_PANCHAM"
+        },
+        {
+            "level": 5,
             "species": "SPECIES_WHISMUR"
         },
         {
             "level": 6,
-            "species": "SPECIES_SEWADDLE"
+            "species": "SPECIES_STARLY"
         },
         {
             "level": 6,
-            "species": "SPECIES_RALTS"
+            "species": "SPECIES_FLETCHLING"
         },
         {
             "level": 7,
-            "species": "SPECIES_BIDOOF"
-        },
-        {
-            "level": 7,
-            "species": "SPECIES_RALTS"
+            "species": "SPECIES_BLITZLE"
         }
     ],
     "swarms": [
@@ -55,11 +55,11 @@
         "SPECIES_CUBONE"
     ],
     "day": [
-        "SPECIES_STARLY",
+        "SPECIES_SEWADDLE",
         "SPECIES_BIDOOF"
     ],
     "night": [
-        "SPECIES_KRICKETOT",
+        "SPECIES_PURRLOIN",
         "SPECIES_ZUBAT"
     ],
     "radar": [

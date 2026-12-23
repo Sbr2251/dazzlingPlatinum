@@ -3,51 +3,51 @@
     "land_encounters": [
         {
             "level": 15,
+            "species": "SPECIES_WOOBAT"
+        },
+        {
+            "level": 15,
             "species": "SPECIES_ZUBAT"
+        },
+        {
+            "level": 15,
+            "species": "SPECIES_DRILBUR"
         },
         {
             "level": 15,
             "species": "SPECIES_PSYDUCK"
         },
         {
+            "level": 15,
+            "species": "SPECIES_NOIBAT"
+        },
+        {
+            "level": 15,
+            "species": "SPECIES_WHISMUR"
+        },
+        {
             "level": 16,
-            "species": "SPECIES_WOOBAT"
+            "species": "SPECIES_ROGGENROLA"
+        },
+        {
+            "level": 16,
+            "species": "SPECIES_CARBINK"
+        },
+        {
+            "level": 15,
+            "species": "SPECIES_GEODUDE"
         },
         {
             "level": 16,
             "species": "SPECIES_PSYDUCK"
         },
         {
-            "level": 14,
-            "species": "SPECIES_WHISMUR"
-        },
-        {
-            "level": 14,
-            "species": "SPECIES_WHISMUR"
+            "level": 16,
+            "species": "SPECIES_HONEDGE"
         },
         {
             "level": 17,
-            "species": "SPECIES_PSYDUCK"
-        },
-        {
-            "level": 17,
-            "species": "SPECIES_WOOBAT"
-        },
-        {
-            "level": 17,
-            "species": "SPECIES_ZUBAT"
-        },
-        {
-            "level": 17,
-            "species": "SPECIES_ZUBAT"
-        },
-        {
-            "level": 17,
-            "species": "SPECIES_ZUBAT"
-        },
-        {
-            "level": 17,
-            "species": "SPECIES_ZUBAT"
+            "species": "SPECIES_NOIBAT"
         }
     ],
     "swarms": [
@@ -55,12 +55,12 @@
         "SPECIES_PSYDUCK"
     ],
     "day": [
-        "SPECIES_WOOBAT",
+        "SPECIES_DRILBUR",
         "SPECIES_PSYDUCK"
     ],
     "night": [
-        "SPECIES_WOOBAT",
-        "SPECIES_PSYDUCK"
+        "SPECIES_NOIBAT",
+        "SPECIES_ZUBAT"
     ],
     "radar": [
         "SPECIES_ZUBAT",
