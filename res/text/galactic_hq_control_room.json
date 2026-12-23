@@ -238,10 +238,10 @@
     {
       "id": "GalacticHQControlRoom_Text_Arc2KahnOurFriendWasntTold",
       "en_US": [
-        "Kahn: Our friend wasn't told.\r",
-        "Our friend says they're crossing\n",
-        "Mt. Coronet to Celestic next.\r",
-        "Rowan wants them to meet someone.\r"
+        "Kahn: Word came late. They're\n",
+        "crossing Mt. Coronet to Celestic\r",
+        "next. Rowan wants them to meet\n",
+        "someone.\r"
       ]
     },
     {
@@ -250,6 +250,17 @@
         "Saros: Celestic. The old woman.\r",
         "Then I'll go myself."
       ]
+    },
+    {
+      "id": "GalacticHQControlRoom_Text_Arc2IndraNoWarning",
+      "en_US": [
+        "Indra: No warning on this one.\n",
+        "Our source wasn't in the room.\r"
+      ]
+    },
+    {
+      "id": "GalacticHQControlRoom_Text_Arc2SarosSoonMira",
+      "en_US": "Saros: ...Soon, Mira."
     },
     {
       "id": "GalacticHQControlRoom_Text_Arc2KahnEverySiteThatChildCloses",

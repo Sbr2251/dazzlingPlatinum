@@ -92,6 +92,7 @@ CanalaveLibrary3F_OnFrame_Explosion:
     Message CanalaveLibrary3F_Text_Arc2CyrusABoy
     Message CanalaveLibrary3F_Text_Arc2CyrusHowLong
     Message CanalaveLibrary3F_Text_Arc2RowanNobody
+    Message CanalaveLibrary3F_Text_Arc2RowanFirstCrack
     WaitButton
     CloseMessage
     // Garius snaps and storms out north toward Verity Bluffs

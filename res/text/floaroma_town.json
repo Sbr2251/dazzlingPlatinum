@@ -168,6 +168,43 @@
         "{STRVAR_1 3, 7, 0}: ...Get some sleep. I'll\n",
         "knock when it's light."
       ]
+    },
+    {
+      "id": "FloaromaTown_Text_SubtleGariusGreeting",
+      "en_US": [
+        "{STRVAR_1 3, 0, 0}: Hey, slowpoke!\n",
+        "Still heading for Eterna, right?\r",
+        "This old timer was just telling me\n",
+        "some wild story about his wife's\r",
+        "old Pokémon--whatever, let's see\n",
+        "who beats Gardenia first!"
+      ]
+    },
+    {
+      "id": "FloaromaTown_Text_GrievingElderAfter",
+      "en_US": [
+        "That loud kid was awfully kind,\n",
+        "stopping to listen to an old man\r",
+        "talk about his late wife's Budew.\r",
+        "Folks say there's a gentle shelter\n",
+        "in Eterna City--the Eclipse Haven."
+      ]
+    },
+    {
+      "id": "FloaromaTown_Text_GrievingElderWithGarius",
+      "en_US": [
+        "Oh, a friend of yours? This young\n",
+        "man stopped to hear an old fellow\r",
+        "talk about his late wife's Budew."
+      ]
+    },
+    {
+      "id": "FloaromaTown_Text_GrievingElderQuiet",
+      "en_US": [
+        "My late wife loved these blue\n",
+        "flowers... Our Budew used to sleep\r",
+        "right among the petals."
+      ]
     }
   ]
 }

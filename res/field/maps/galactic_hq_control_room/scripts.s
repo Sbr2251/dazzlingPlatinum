@@ -396,7 +396,7 @@ GalacticHQControlRoom_Arc2OnTransition:
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_19
     GoToIfEq VAR_ARC2_PROGRESS, 5, GalacticHQControlRoom_Arc2SetUp24
     GoToIfEq VAR_ARC2_PROGRESS, 35, GalacticHQControlRoom_Arc2SetUp213
-    GoToIfEq VAR_ARC2_PROGRESS, 98, GalacticHQControlRoom_Arc2SetUp213
+    GoToIfEq VAR_ARC2_PROGRESS, 98, GalacticHQControlRoom_Arc2SetUpVein
     Return
 
 GalacticHQControlRoom_Arc2SetUp24:
@@ -406,6 +406,18 @@ GalacticHQControlRoom_Arc2SetUp24:
     Return
 
 GalacticHQControlRoom_Arc2SetUp213:
+    Call GalacticHQControlRoom_Arc2HideStock
+    ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_17
+    ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_18
+    ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_19
+    SetObjectEventPos LOCALID_ARC2_KAHN, 6, 6
+    SetObjectEventPos LOCALID_ARC2_SAROS, 8, 6
+    SetObjectEventMovementType LOCALID_ARC2_SAROS, MOVEMENT_TYPE_LOOK_NORTH
+    SetObjectEventDir LOCALID_ARC2_SAROS, DIR_NORTH
+    SetObjectEventPos LOCALID_ARC2_INDRA, 10, 6
+    Return
+
+GalacticHQControlRoom_Arc2SetUpVein:
     Call GalacticHQControlRoom_Arc2HideStock
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_17
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_19
@@ -501,7 +513,7 @@ GalacticHQControlRoom_Arc2Cutaway24:
     GoTo GalacticHQControlRoom_Arc2Returned
     End
 
-// 2.13 Cutaway: Team Eclipse (Saros, Kahn). Never show who the friend is.
+// 2.13 Cutaway: Team Eclipse (Saros, Kahn, Indra). Never name or show who the source is.
 GalacticHQControlRoom_Arc2Cutaway213:
     LockAll
     Call GalacticHQControlRoom_Arc2EnterScene
@@ -510,12 +522,17 @@ GalacticHQControlRoom_Arc2Cutaway213:
     Message GalacticHQControlRoom_Text_Arc2KahnEverySiteThatChildCloses
     Message GalacticHQControlRoom_Text_Arc2SarosAnotherSource
     Message GalacticHQControlRoom_Text_Arc2SarosWeDidntSeeItComing
+    Message GalacticHQControlRoom_Text_Arc2IndraNoWarning
     Message GalacticHQControlRoom_Text_Arc2KahnOurFriendWasntTold
     Message GalacticHQControlRoom_Text_Arc2SarosIllGoMyself
     WaitButton
     CloseMessage
     ApplyMovement LOCALID_ARC2_SAROS, GalacticHQControlRoom_Arc2Movement_TurnAway
     WaitMovement
+    WaitTime 30, VAR_RESULT
+    Message GalacticHQControlRoom_Text_Arc2SarosSoonMira
+    WaitButton
+    CloseMessage
     Call GalacticHQControlRoom_Arc2LeaveScene
     SetVar VAR_ARC2_PROGRESS, 39
     Warp MAP_HEADER_ETERNA_CITY, 305, 520, DIR_SOUTH

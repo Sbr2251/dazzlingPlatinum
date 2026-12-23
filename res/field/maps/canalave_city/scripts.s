@@ -36,12 +36,14 @@
     ScriptEntry CanalaveCity_RedRoof
     ScriptEntry CanalaveCity_FlowerStall
     ScriptEntry CanalaveCity_Florist
+    ScriptEntry CanalaveCity_PierCyrus
     ScriptEntryEnd
 
 CanalaveCity_OnTransition:
     SetVar VAR_CINE_CITY_PENDING, 1
     SetFlag FLAG_HIDE_CELESTIC_TOWN_CYNTHIA
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_16
+    SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_17
     CallIfEq VAR_DARKRAI_EVENT_STATE, 2, CanalaveCity_ResetDarkraiEventState
     CallIfEq VAR_DARKRAI_EVENT_STATE, 3, CanalaveCity_SetSailorEldritchPositionAfterDarkrai
     Call CanalaveCity_CheckDoDarkraiEvent
@@ -51,7 +53,16 @@ CanalaveCity_OnTransition:
     CallIfEq VAR_CANALAVE_CITY_STATE, 2, CanalaveCity_SetRivalPositionOutsideGym
     CallIfEq VAR_CANALAVE_CITY_STATE, 4, CanalaveCity_SetUpArc2CyrusOutsideLibrary
     CallIfEq VAR_CANALAVE_CITY_STATE, 5, CanalaveCity_HideProfRowanAndCounterpart
+    Call CanalaveCity_CheckShowPierCyrus
     End
+
+CanalaveCity_CheckShowPierCyrus:
+    GoToIfUnset FLAG_MISTRAL_ECLIPSE_CLEARED, CanalaveCity_CheckShowPierCyrusDone
+    GoToIfSet FLAG_CANALAVE_PIER_CYRUS_SEEN, CanalaveCity_CheckShowPierCyrusDone
+    GoToIfGe VAR_CANALAVE_CITY_STATE, 3, CanalaveCity_CheckShowPierCyrusDone
+    ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_17
+CanalaveCity_CheckShowPierCyrusDone:
+    Return
 
 CanalaveCity_ResetDarkraiEventState:
     SetVar VAR_DARKRAI_EVENT_STATE, 0
@@ -1215,5 +1226,26 @@ CanalaveCity_FloristDone:
 CanalaveCity_BagIsFull:
     CallCommonScript CommonScript_BagIsFull
     CloseMessage
+    ReleaseAll
+    End
+
+CanalaveCity_PierCyrus:
+    PlaySE SE_CONFIRM_sseq_3
+    LockAll
+    Message CanalaveCity_Text_PierCyrusTower
+    WaitButton
+    CloseMessage
+    FacePlayer
+    Message CanalaveCity_Text_PierCyrusGym
+    WaitButton
+    CloseMessage
+    SetFlag FLAG_CANALAVE_PIER_CYRUS_SEEN
+    FadeScreenOut
+    WaitFadeScreen
+    RemoveObject LOCALID_CANALAVE_PIER_CYRUS
+    SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_17
+    WaitTime 15, VAR_RESULT
+    FadeScreenIn
+    WaitFadeScreen
     ReleaseAll
     End

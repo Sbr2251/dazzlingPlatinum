@@ -3,11 +3,13 @@
 #include "res/field/maps/locals/team_galactic_eterna_building_4f.h"
 
 // Dazzling Platinum Arc 2 (s-eterna, screenplay 2.12): Eclipse Haven 4F, the loading bay. After the 3F battle
-// (FLAG_ARC2_ETERNA_A (0x093E)), stepping into the bay (coord, row 10) runs the end of the Haven: Gardenia
+// (FLAG_ARC2_ETERNA_A (0x093E)), stepping into the bay (coord, row 10) runs the end of the Haven: Indra is
+// quietly checking the shipping ledger before Gardenia confronts her about Bramble and Clover; Indra calmly
+// states Eclipse's conviction and slips out with the main ledger (FLAG_HAVEN_4F_INDRA_SEEN). Then Gardenia
 // finds Pip in a crate (no Budew field sprite yet: the crate shakes and Budew cries), Looker calls it in and asks
 // Cyrus's name. Then VAR_ARC2_PROGRESS 35, the stock "building cleared" flags, and the warp to the 2.13 cutaway.
 // Stock Jupiter, the Clefairy/Buneary owner scene and the Galactic signs are removed.
-// Map-local: hide flags 0x30 Looker, 0x31 Gardenia, 0x32 Alice, 0x34 crates (hidden at 35+);
+// Map-local: hide flags 16 Looker, 17 Gardenia, 18 Alice, 19 Indra, 20 crates (hidden at 35+);
 // VAR_MAP_LOCAL_0x00 = 0 arms the coord.
 
     ScriptEntry TeamGalacticEternaBuilding4F_OnLoad
@@ -26,6 +28,7 @@ Haven4F_OnTransition:
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_16
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_17
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_18
+    SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_19
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_20
     SetVar VAR_MAP_LOCAL_0x00, 1
     GoToIfGe VAR_ARC2_PROGRESS, 35, Haven4F_OnTransitionEnd
@@ -33,6 +36,8 @@ Haven4F_OnTransition:
     GoToIfNe VAR_ARC2_PROGRESS, 34, Haven4F_OnTransitionEnd
     GoToIfUnset FLAG_ARC2_ETERNA_A, Haven4F_OnTransitionEnd
     SetVar VAR_MAP_LOCAL_0x00, 0
+    GoToIfSet FLAG_HAVEN_4F_INDRA_SEEN, Haven4F_OnTransitionEnd
+    ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_19
 Haven4F_OnTransitionEnd:
     End
 
@@ -62,10 +67,40 @@ Haven4F_LoadingBayScene:
     CallIfEq VAR_0x8004, 13, Haven4F_WalkInFrom13
     CallIfEq VAR_0x8004, 14, Haven4F_WalkInFrom14
     CallIfEq VAR_0x8004, 15, Haven4F_WalkInFrom15
-    // Gardenia runs past to the crate at (18,5)
+    // Indra is already by the crates at (16,6), quietly checking the shipping ledger.
+    WaitTime 15, VAR_RESULT
+    ApplyMovement LOCALID_HAVEN_4F_INDRA, Haven4F_Movement_FaceSouth
+    WaitMovement
+    Message Haven4F_Text_IndraLedger
+    WaitABPadPress
+    CloseMessage
+    // Gardenia rushes in and confronts Indra at (16,7)
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_17
     SetObjectEventPos LOCALID_HAVEN_4F_GARDENIA, 13, 11
     AddObject LOCALID_HAVEN_4F_GARDENIA
+    ApplyMovement LOCALID_HAVEN_4F_GARDENIA, Haven4F_Movement_GardeniaConfrontIndra
+    WaitMovement
+    Message Haven4F_Text_GardeniaWhereAreThey
+    WaitABPadPress
+    CloseMessage
+    Message Haven4F_Text_IndraSameThing
+    WaitABPadPress
+    Message Haven4F_Text_IndraSeeThemAgain
+    WaitABPadPress
+    Message Haven4F_Text_IndraLedgerLeave
+    WaitABPadPress
+    CloseMessage
+    // Indra calmly steps back and slips out with the main ledger.
+    ApplyMovement LOCALID_HAVEN_4F_INDRA, Haven4F_Movement_IndraStepAway
+    WaitMovement
+    FadeScreenOut
+    WaitFadeScreen
+    RemoveObject LOCALID_HAVEN_4F_INDRA
+    SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_19
+    SetFlag FLAG_HAVEN_4F_INDRA_SEEN
+    FadeScreenIn
+    WaitFadeScreen
+    // Gardenia rushes to the crate at (18,5)
     ApplyMovement LOCALID_HAVEN_4F_GARDENIA, Haven4F_Movement_GardeniaRunToCrate
     WaitMovement
     Message Haven4F_Text_GardeniaPip
@@ -168,10 +203,26 @@ Haven4F_Movement_InFrom15:
     EndMovement
 
     .balign 4, 0
-Haven4F_Movement_GardeniaRunToCrate:
+Haven4F_Movement_GardeniaConfrontIndra:
     WalkFastNorth 4
-    WalkFastEast 5
+    WalkFastEast 3
+    WalkOnSpotNormalNorth
+    EndMovement
+
+    .balign 4, 0
+Haven4F_Movement_IndraStepAway:
+    WalkSlowNorth
+    EndMovement
+
+    .balign 4, 0
+Haven4F_Movement_GardeniaRunToCrate:
+    WalkFastEast 2
     WalkFastNorth
+    EndMovement
+
+    .balign 4, 0
+Haven4F_Movement_FaceSouth:
+    WalkOnSpotNormalSouth
     EndMovement
 
     .balign 4, 0

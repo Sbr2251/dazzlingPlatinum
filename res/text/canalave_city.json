@@ -384,16 +384,19 @@
     {
       "id": "CanalaveCity_Text_Arc2CyrusLongTime",
       "en_US": [
-        "Cyrus: It has been a long time since\n",
-        "a Pokémon chose to stand with me.\r",
-        "Show me how it's done."
+        "Cyrus: Enough talk. Step back and\n",
+        "give me a baseline.\r",
+        "If this Pokémon refuses my orders,\n",
+        "we settle the hypothesis here."
       ]
     },
     {
       "id": "CanalaveCity_Text_Arc2CyrusItListened",
       "en_US": [
-        "Cyrus: Hm. It listened to me.\n",
-        "I didn't expect that."
+        "Cyrus: Hm. It listened.\n",
+        "Irrational.\r",
+        "...An anomaly worth logging,\n",
+        "nothing more."
       ]
     },
     {
@@ -577,6 +580,25 @@
         "yacht, the Mistral, at the east pier!\n",
         "Could you check on her crew before\r",
         "crossing over to the Gym?"
+      ]
+    },
+    {
+      "id": "CanalaveCity_Text_PierCyrusTower",
+      "en_US": [
+        "Cyrus: So they wear black here,\n",
+        "and promise to undo death instead\f",
+        "of erasing spirit.\r",
+        "Same disease. Different lie."
+      ]
+    },
+    {
+      "id": "CanalaveCity_Text_PierCyrusGym",
+      "en_US": [
+        "Cyrus: I have no Pokémon, and this\n",
+        "world is not mine to fix.\r",
+        "Beat your Gym Leader if you want\n",
+        "the professor to listen--I am only\f",
+        "watching the tower."
       ]
     }
   ]
