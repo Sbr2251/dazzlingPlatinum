@@ -9,6 +9,10 @@
 #include "applications/pokedex/pokedex_main.h"
 #include "applications/pokedex/pokedex_text_manager.h"
 #include "applications/pokedex/struct_ov21_021E8E0C.h"
+#ifdef SDK_PORT
+#include "constants/graphics.h"
+#include "port/sim_wide.h"
+#endif
 
 #include "bg_window.h"
 #include "char_transfer.h"
@@ -742,12 +746,27 @@ static void ov21_021E998C(Window *param0, enum HeapID heapID)
     MessageLoader_Free(pokedexMessageBank);
 }
 
+#ifdef SDK_PORT
+static void AlignCaughtMonToEntryPanel(PokemonSprite *sprite, PokemonSpriteTransforms *transforms)
+{
+    // The battle 3D viewport spans the screen, but the entry panel is centered
+    // at 4:3. Keep xCenter in DS coordinates for the slide to the nickname prompt.
+    fx32 scale = FX_Div(FX32_ONE * 4 / 3, SIM_Wide_AspectRatio());
+    transforms->scaleX = (MON_AFFINE_SCALE(1) * scale) / FX32_ONE;
+    transforms->xOffset = ((HW_LCD_WIDTH / 2 - transforms->xCenter) * (FX32_ONE - scale)) / FX32_ONE;
+}
+#endif
+
 static PokemonSprite *ov21_021E99E0(PokemonSpriteManager *param0, Pokemon *param1, int param2, int param3, int param4)
 {
     PokemonSpriteTemplate v0;
+    PokemonSpriteCallback *callback = NULL;
 
+#ifdef SDK_PORT
+    callback = AlignCaughtMonToEntryPanel;
+#endif
     Pokemon_BuildSpriteTemplate(&v0, param1, 2);
-    return PokemonSpriteManager_CreateSprite(param0, &v0, param2, param3, 0, 0, NULL, NULL);
+    return PokemonSpriteManager_CreateSprite(param0, &v0, param2, param3, 0, 0, NULL, callback);
 }
 
 static void ov21_021E9A0C(int param0)
