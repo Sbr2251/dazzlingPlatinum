@@ -4,10 +4,11 @@
     {
       "id": "DistortionWorldArc1Seams_Text_CyrusStayClose",
       "en_US": [
-        "Cyrus: Stay close. This world does\n",
-        "not keep to our rules.\r",
-        "Up, down... Even the ground under\n",
-        "your feet is just a suggestion."
+        "Cyrus: Keep pace--I am not\n",
+        "circling back for you.\r",
+        "This world does not keep to our\n",
+        "rules. Up, down... Even the ground\f",
+        "under your feet is just a suggestion."
       ]
     },
     {
@@ -132,7 +133,7 @@
     {
       "id": "DistortionWorldArc1Seams_Text_CyrusStayNearMe",
       "en_US": [
-        "Cyrus: Stay near me.\n",
+        "Cyrus: Keep moving.\n",
         "The rift will not stay open long."
       ]
     },

@@ -386,11 +386,11 @@
     {
       "id": "LakeVerity_Text_Arc1CyrusIWillGuideThem",
       "en_US": [
-        "Cyrus: ...I came from that world.\r",
-        "It is confusing, but I know\n",
-        "its ways.\r",
-        "If someone must go, I will go.\n",
-        "I'll guide the way to the briefcase."
+        "Cyrus: ...That rift came from the\n",
+        "world that cast me out.\r",
+        "I know its seams--and I need to\n",
+        "see what opened it.\r",
+        "Follow if you can keep up."
       ]
     },
     {
@@ -416,8 +416,9 @@
     {
       "id": "LakeVerity_Text_Arc1CyrusNoTimeToLose",
       "en_US": [
-        "Cyrus: ...Then there is no time\n",
-        "to lose. I'll look after him."
+        "Cyrus: ...Reckless. If he gets\n",
+        "himself lost inside, that is his\f",
+        "problem. I am going in regardless."
       ]
     },
     {
@@ -536,11 +537,10 @@
         "Cyrus: You two...\r",
         "You remind me of somebody\n",
         "I knew before.\r",
-        "They had this fire within them.\r",
-        "I once called that fire a flaw.\n",
-        "Something to be purged.\r",
-        "...It is the reason I am still\n",
-        "standing.\r"
+        "They had that same stubborn fire.\r",
+        "I still believe spirit is a flaw.\n",
+        "And yet, twice now, it has\f",
+        "outlasted my calculations...\r"
       ]
     },
     {
@@ -554,9 +554,9 @@
     {
       "id": "LakeVerity_Text_Arc1CyrusINeedToUnderstand",
       "en_US": [
-        "Cyrus: I need to understand what\n",
-        "I am, here, before I stand in\f",
-        "front of anyone."
+        "Cyrus: I am only helping until I\n",
+        "understand why I was thrown here--\f",
+        "and what I am in this world."
       ]
     },
     {
