@@ -49,6 +49,24 @@
         "partner Pokémon clearly insisted\n",
         "on equal billing."
       ]
+    },
+    {
+      "id": "CanalaveYacht1F_Text_StewardEclipseAlert",
+      "en_US": [
+        "Thank goodness a Trainer is here!\n",
+        "Team Eclipse grunts pushed right past\r",
+        "the lounge toward the 3F wheelhouse\n",
+        "to steal Cynthia's coastal rift charts!\r",
+        "Let me heal your Pokémon first so\n",
+        "you're in top shape to drive them out."
+      ]
+    },
+    {
+      "id": "CanalaveYacht1F_Text_StewardHealed",
+      "en_US": [
+        "Your Pokémon are fully rested!\n",
+        "Please hurry upstairs to the wheelhouse!"
+      ]
     }
   ]
 }

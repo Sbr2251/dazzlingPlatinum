@@ -12,7 +12,7 @@
         {
             "species": "SPECIES_STARLY",
             "form": 0,
-            "level": 9,
+            "level": 10,
             "item": null,
             "moves": [
                 "MOVE_TACKLE",
@@ -26,7 +26,7 @@
         {
             "species": "SPECIES_BUIZEL",
             "form": 0,
-            "level": 9,
+            "level": 10,
             "item": null,
             "moves": [
                 "MOVE_SONIC_BOOM",
@@ -40,7 +40,7 @@
         {
             "species": "SPECIES_CHIMCHAR",
             "form": 0,
-            "level": 11,
+            "level": 12,
             "item": null,
             "moves": [
                 "MOVE_SCRATCH",

@@ -566,6 +566,18 @@
         "Stop by the Mistral. The Steward\n",
         "saves me the best vase."
       ]
+    },
+    {
+      "id": "CanalaveCity_Text_MistralBridgeHold",
+      "en_US": [
+        "Harbor Patrol: Hold on, Trainer!\n",
+        "Canalave's drawbridges are locked down\r",
+        "for a harbor sweep. Team Eclipse scouts\n",
+        "just slipped aboard Champion Cynthia's\r",
+        "yacht, the Mistral, at the east pier!\n",
+        "Could you check on her crew before\r",
+        "crossing over to the Gym?"
+      ]
     }
   ]
 }

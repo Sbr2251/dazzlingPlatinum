@@ -9,7 +9,31 @@
     ScriptEntryEnd
 
 CanalaveYacht1F_Steward:
-    NPCMessage CanalaveYacht1F_Text_Steward
+    PlaySE SE_CONFIRM_sseq_3
+    LockAll
+    FacePlayer
+    GoToIfSet FLAG_MISTRAL_ECLIPSE_CLEARED, CanalaveYacht1F_StewardNormal
+    Message CanalaveYacht1F_Text_StewardEclipseAlert
+    WaitButton
+    CloseMessage
+    FadeScreenOut
+    WaitFadeScreen
+    HealParty
+    PlayFanfare SEQ_ASA_sseq
+    WaitFanfare
+    FadeScreenIn
+    WaitFadeScreen
+    Message CanalaveYacht1F_Text_StewardHealed
+    WaitButton
+    CloseMessage
+    ReleaseAll
+    End
+
+CanalaveYacht1F_StewardNormal:
+    Message CanalaveYacht1F_Text_Steward
+    WaitButton
+    CloseMessage
+    ReleaseAll
     End
 
 CanalaveYacht1F_Guest:

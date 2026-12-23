@@ -1571,6 +1571,21 @@
         "west through Everspring Sanctuary\f",
         "to Canalave City!"
       ]
+    },
+    {
+      "id": "JubilifeCity_Text_Arc1CrateBattleIntro",
+      "en_US": [
+        "Eclipse Grunt: It's that snoop from\n",
+        "the rally--and some kid!\r",
+        "Hold 'em off while I grab the case!\r"
+      ]
+    },
+    {
+      "id": "JubilifeCity_Text_Arc1CrateBattleAfter",
+      "en_US": [
+        "Eclipse Grunt: Tch--too much heat!\n",
+        "Forget the case, run!"
+      ]
     }
   ]
 }

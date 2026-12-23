@@ -2960,7 +2960,14 @@ JubilifeCity_Arc1CrateHandoff:
     ApplyMovement LOCALID_ARC1_CRATE_GRUNT, JubilifeCity_Arc1CrateMovement_FaceSouthNotice
     ApplyMovement LOCALID_ARC1_CRATE_RECEIVER, JubilifeCity_Arc1CrateMovement_Notice
     WaitMovement
-    Message JubilifeCity_Text_Arc1CrateScram
+    Message JubilifeCity_Text_Arc1CrateBattleIntro
+    WaitButton
+    CloseMessage
+    RestoreCamera
+    StartTrainerBattle TRAINER_DUMMY_005
+    CheckWonBattle VAR_RESULT
+    GoToIfEq VAR_RESULT, FALSE, JubilifeCity_Arc1CrateBlackOut
+    Message JubilifeCity_Text_Arc1CrateBattleAfter
     WaitButton
     CloseMessage
     ApplyMovement LOCALID_ARC1_CRATE_RECEIVER, JubilifeCity_Arc1CrateMovement_Flee
@@ -2968,9 +2975,6 @@ JubilifeCity_Arc1CrateHandoff:
     WaitMovement
     RemoveObject LOCALID_ARC1_CRATE_RECEIVER
     RemoveObject LOCALID_ARC1_CRATE_GRUNT
-    ApplyFreeCameraMovement JubilifeCity_Arc1CrateMovement_CameraDown
-    WaitMovement
-    RestoreCamera
     // He opens the case
     ApplyMovement LOCALID_ARC1_CRATE_LOOKER, JubilifeCity_Arc1CrateMovement_Inspect
     WaitMovement
@@ -3007,6 +3011,11 @@ JubilifeCity_Arc1CrateHandoff:
     RemoveObject LOCALID_ARC1_CRATE_LOOKER
     SetFlag FLAG_UNK_0x091C
     CallIfUnset FLAG_RECEIVED_POKETCH, JubilifeCity_Arc1EnsurePresidentVisible
+    ReleaseAll
+    End
+
+JubilifeCity_Arc1CrateBlackOut:
+    BlackOutFromBattle
     ReleaseAll
     End
 

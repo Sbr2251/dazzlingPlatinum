@@ -1,6 +1,6 @@
 {
-    "name": "Miguel",
-    "class": "TRAINER_CLASS_FISHERMAN",
+    "name": "Milo",
+    "class": "TRAINER_CLASS_YOUNGSTER",
     "items": [],
     "ai_flags": [
         "AI_FLAG_BASIC"
@@ -8,21 +8,29 @@
     "double_battle": false,
     "party": [
         {
-            "species": "SPECIES_GYARADOS",
+            "species": "SPECIES_BUNNELBY",
             "form": 0,
-            "level": 33,
+            "level": 6,
             "item": null,
-            "moves": null,
-            "iv_scale": 0,
+            "moves": [
+                "MOVE_TACKLE",
+                "MOVE_LEER",
+                "MOVE_QUICK_ATTACK"
+            ],
+            "iv_scale": 15,
             "ball_seal": 0
         },
         {
-            "species": "SPECIES_GYARADOS",
+            "species": "SPECIES_SEWADDLE",
             "form": 0,
-            "level": 33,
+            "level": 7,
             "item": null,
-            "moves": null,
-            "iv_scale": 0,
+            "moves": [
+                "MOVE_TACKLE",
+                "MOVE_STRING_SHOT",
+                "MOVE_BUG_BITE"
+            ],
+            "iv_scale": 15,
             "ball_seal": 0
         }
     ],
@@ -30,30 +38,23 @@
         {
             "type": "TRMSG_PRE_BATTLE",
             "en_US": [
-                "Outdoor fishing for the win!\r",
-                "Shouting doesn’t help my fishing any,\n",
-                "but shout I must!\r"
+                "Everyone's rushing to Canalave to\n",
+                "challenge that Gym Leader from Unova!\r",
+                "Let's warm up right here on the path!\r"
             ]
         },
         {
             "type": "TRMSG_DEFEAT",
             "en_US": [
-                "Gwaaah!\n",
-                "This is hurting!\n"
+                "Whoa, you're already Gym-ready!"
             ]
         },
         {
             "type": "TRMSG_POST_BATTLE",
             "en_US": [
-                "Oh, right... My shouting is scaring\n",
-                "away the Pokémon.\n"
-            ]
-        },
-        {
-            "type": "TRMSG_REMATCH",
-            "en_US": [
-                "Super outdoor fishing!\n",
-                "Shouting still doesn’t help!\r"
+                "They say Canalave's Gym Leader Cheren\n",
+                "teaches real battle fundamentals.\r",
+                "I'll keep training here until I'm ready!"
             ]
         }
     ]
