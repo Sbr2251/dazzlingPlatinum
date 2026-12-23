@@ -749,11 +749,25 @@ static void ov21_021E998C(Window *param0, enum HeapID heapID)
 #ifdef SDK_PORT
 static void AlignCaughtMonToEntryPanel(PokemonSprite *sprite, PokemonSpriteTransforms *transforms)
 {
-    // The battle 3D viewport spans the screen, but the entry panel is centered
-    // at 4:3. Keep xCenter in DS coordinates for the slide to the nickname prompt.
+    if (!SIM_Wide_IsWideLayout()) {
+        return;
+    }
+
+    // The 3D viewport spans the screen while the panel stays at 4:3.
+    // Leave four pixels inside each edge of the 80px frame, even for art
+    // touching the tile boundary. Round up before the renderer truncates.
+    const int insetSize = 72;
     fx32 scale = FX_Div(FX32_ONE * 4 / 3, SIM_Wide_AspectRatio());
-    transforms->scaleX = (MON_AFFINE_SCALE(1) * scale) / FX32_ONE;
-    transforms->xOffset = ((HW_LCD_WIDTH / 2 - transforms->xCenter) * (FX32_ONE - scale)) / FX32_ONE;
+    int width = (insetSize * scale + FX32_ONE / 2) / FX32_ONE;
+    transforms->scaleX = (MON_AFFINE_SCALE(width) + MON_SPRITE_FRAME_WIDTH - 1) / MON_SPRITE_FRAME_WIDTH;
+    transforms->scaleY = (MON_AFFINE_SCALE(insetSize) + MON_SPRITE_FRAME_HEIGHT - 1) / MON_SPRITE_FRAME_HEIGHT;
+
+    // Center the visible artwork, not the transparent tile. Keep xCenter
+    // untouched so the slide to the nickname prompt still ends at 128.
+    int centerY = (sprite->opaqueTop + sprite->opaqueBottom + 1) / 2;
+    transforms->xOffset = ((HW_LCD_WIDTH / 2 - transforms->xCenter) * (FX32_ONE - scale)) / FX32_ONE
+        + (MON_SPRITE_FRAME_WIDTH / 2 - (int)sprite->opaqueCenterX) * width / MON_SPRITE_FRAME_WIDTH;
+    transforms->yOffset = (MON_SPRITE_FRAME_HEIGHT / 2 - centerY) * insetSize / MON_SPRITE_FRAME_HEIGHT;
 }
 #endif
 

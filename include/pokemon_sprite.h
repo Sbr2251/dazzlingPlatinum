@@ -124,7 +124,7 @@ struct PokemonSprite {
     u32 cut : 1; // frame 0 has pixels on its bottom row (set at each char load)
     u32 opaqueTop : 7;
     u32 opaqueBottom : 7;
-    u32 padding_00_10 : 8;
+    u32 opaqueCenterX : 8; // Center of the visible columns in frame 0.
     PokemonSpriteTemplate template;
     PokemonSpriteTemplate templateBackup;
     PokemonSpriteTransforms transforms;
