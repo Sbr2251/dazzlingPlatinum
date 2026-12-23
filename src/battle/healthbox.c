@@ -638,11 +638,55 @@ static void HealthBox_FillDiamondTiles(u8 *dst, int numTiles)
     for (int t = 0; t < numTiles; t++) {
         for (int py = 0; py < 8; py++) {
             for (int px = 0; px < 8; px += 2) {
-                u8 c0 = ((px + py) & 1) == 0 ? 15 : 2;
-                u8 c1 = ((px + 1 + py) & 1) == 0 ? 15 : 2;
+                u8 c0, c1;
+                if (py == 0) {
+                    // Preserve crisp black outer top border of the Gen 5 pill (y=32)
+                    c0 = c1 = 5;
+                } else if (py == 1) {
+                    // Preserve metallic silver top highlight bevel (y=33)
+                    c0 = c1 = 4;
+                } else {
+                    c0 = ((px + py) & 1) == 0 ? 15 : 2;
+                    c1 = ((px + 1 + py) & 1) == 0 ? 15 : 2;
+                }
                 dst[t * 32 + py * 4 + (px >> 1)] = (u8)(c0 | (c1 << 4));
             }
         }
+    }
+}
+
+static void HealthBox_StampGen5TopEdge(u8 *tiles, int numTiles)
+{
+    for (int t = 0; t < numTiles; t++) {
+        for (int b = 0; b < 4; b++) {
+            tiles[t * 32 + 0 * 4 + b] = 0x55; // y=32 black outer pill border
+            tiles[t * 32 + 1 * 4 + b] = 0x44; // y=33 metallic silver top bevel
+        }
+    }
+}
+
+static void HealthBox_FormatGen5ExpTile(u8 *dst, const u8 *src)
+{
+    // Restyle stock EXP gauge tile (y=48..55) to sit cleanly inside the Gen 5 dark pill (y=32..53):
+    //   row 0 (y=48): dark charcoal separator below HP numbers (index 15)
+    //   row 1 (y=49): black top border of EXP track (index 5)
+    //   row 2 (y=50): cyan EXP fill (index 12) where filled, dark recessed track (index 3) where empty
+    //   row 3 (y=51): black bottom border of EXP track (index 5)
+    //   row 4 (y=52): dark bottom inner bevel of pill (index 3)
+    //   row 5 (y=53): crisp black bottom outer border of pill (index 5)
+    //   rows 6..7 (y=54..55): transparent (index 0)
+    for (int b = 0; b < 4; b++) {
+        dst[0 * 4 + b] = 0xFF;
+        dst[1 * 4 + b] = 0x55;
+        u8 s = src[2 * 4 + b];
+        u8 lo = (s & 0xF) == 14 ? 3 : (s & 0xF);
+        u8 hi = (s >> 4) == 14 ? 3 : (s >> 4);
+        dst[2 * 4 + b] = (u8)(lo | (hi << 4));
+        dst[3 * 4 + b] = 0x55;
+        dst[4 * 4 + b] = 0x33;
+        dst[5 * 4 + b] = 0x55;
+        dst[6 * 4 + b] = 0x00;
+        dst[7 * 4 + b] = 0x00;
     }
 }
 
@@ -1790,13 +1834,18 @@ static void HealthBox_DrawCaughtIcon(HealthBox *healthbox)
     void *objCharPtr = G2_GetOBJCharPtr();
     imgProxy = Sprite_GetImageProxy(healthbox->mainSprite->sprite);
 
-    if (SIM_Battle3D_Gen5Enabled() && healthbox->caughtSpecies != TRUE) {
-        u8 blankTile[32];
-        HealthBox_FillDiamondTiles(blankTile, 1);
+    if (SIM_Battle3D_Gen5Enabled()) {
+        u8 tileBuf[32];
+        if (healthbox->caughtSpecies != TRUE) {
+            HealthBox_FillDiamondTiles(tileBuf, 1);
+        } else {
+            MI_CpuCopy8(tileNum, tileBuf, sizeof(tileBuf));
+            HealthBox_StampGen5TopEdge(tileBuf, 1);
+        }
         #ifdef SDK_PORT
-        MI_CpuCopy16(blankTile, (void *)((u64)objCharPtr + sCaughtIconVRAMTransfer[healthbox->type].pos + imgProxy->vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_2DMAIN]), sCaughtIconVRAMTransfer[healthbox->type].size);
+        MI_CpuCopy16(tileBuf, (void *)((u64)objCharPtr + sCaughtIconVRAMTransfer[healthbox->type].pos + imgProxy->vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_2DMAIN]), sCaughtIconVRAMTransfer[healthbox->type].size);
         #else
-        MI_CpuCopy16(blankTile, (void *)((u32)objCharPtr + sCaughtIconVRAMTransfer[healthbox->type].pos + imgProxy->vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_2DMAIN]), sCaughtIconVRAMTransfer[healthbox->type].size);
+        MI_CpuCopy16(tileBuf, (void *)((u32)objCharPtr + sCaughtIconVRAMTransfer[healthbox->type].pos + imgProxy->vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_2DMAIN]), sCaughtIconVRAMTransfer[healthbox->type].size);
         #endif
         return;
     }
@@ -1816,13 +1865,18 @@ static void HealthBox_DrawStatusIcon(HealthBox *healthbox, enum HealthBoxPart pa
     void *objCharPtr = G2_GetOBJCharPtr();
     imgProxy = Sprite_GetImageProxy(healthbox->mainSprite->sprite);
 
-    if (SIM_Battle3D_Gen5Enabled() && part == HEALTHBOX_PART_STATUS_HEALTHY_0) {
-        u8 blankTiles[0x60];
-        HealthBox_FillDiamondTiles(blankTiles, 3);
+    if (SIM_Battle3D_Gen5Enabled()) {
+        u8 statusTiles[0x60];
+        if (part == HEALTHBOX_PART_STATUS_HEALTHY_0) {
+            HealthBox_FillDiamondTiles(statusTiles, 3);
+        } else {
+            MI_CpuCopy8(tileNum, statusTiles, sizeof(statusTiles));
+            HealthBox_StampGen5TopEdge(statusTiles, 3);
+        }
         #ifdef SDK_PORT
-        MI_CpuCopy16(blankTiles, (void *)((u64)objCharPtr + sStatusIconVRAMTransfer[healthbox->type].pos + imgProxy->vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_2DMAIN]), sStatusIconVRAMTransfer[healthbox->type].size);
+        MI_CpuCopy16(statusTiles, (void *)((u64)objCharPtr + sStatusIconVRAMTransfer[healthbox->type].pos + imgProxy->vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_2DMAIN]), sStatusIconVRAMTransfer[healthbox->type].size);
         #else
-        MI_CpuCopy16(blankTiles, (void *)((u32)objCharPtr + sStatusIconVRAMTransfer[healthbox->type].pos + imgProxy->vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_2DMAIN]), sStatusIconVRAMTransfer[healthbox->type].size);
+        MI_CpuCopy16(statusTiles, (void *)((u32)objCharPtr + sStatusIconVRAMTransfer[healthbox->type].pos + imgProxy->vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_2DMAIN]), sStatusIconVRAMTransfer[healthbox->type].size);
         #endif
         return;
     }
@@ -1990,17 +2044,24 @@ static void DrawGauge(HealthBox *healthbox, u8 gaugeType)
         numBlocks = sHPGaugeVRAMTransfer[healthbox->type][0].size / HEALTHBOX_WINDOW_BLOCK_SIZE;
 
         for (i = 0; i < HEALTHBOX_HP_CELL_COUNT; i++) {
+            const u8 *srcTile = tileNum + (cells[i] << 5);
+            u8 gen5Tile[HEALTHBOX_WINDOW_BLOCK_SIZE];
+            if (SIM_Battle3D_Gen5Enabled()) {
+                MI_CpuCopy8(srcTile, gen5Tile, sizeof(gen5Tile));
+                HealthBox_StampGen5TopEdge(gen5Tile, 1);
+                srcTile = gen5Tile;
+            }
             if (i < numBlocks) {
                 #ifdef SDK_PORT
-                MI_CpuCopy16(tileNum + (cells[i] << 5), (void *)((u64)objCharPtr + sHPGaugeVRAMTransfer[healthbox->type][0].pos + (i * HEALTHBOX_WINDOW_BLOCK_SIZE) + imgProxy->vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_2DMAIN]), HEALTHBOX_WINDOW_BLOCK_SIZE);
+                MI_CpuCopy16(srcTile, (void *)((u64)objCharPtr + sHPGaugeVRAMTransfer[healthbox->type][0].pos + (i * HEALTHBOX_WINDOW_BLOCK_SIZE) + imgProxy->vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_2DMAIN]), HEALTHBOX_WINDOW_BLOCK_SIZE);
                 #else
-                MI_CpuCopy16(tileNum + (cells[i] << 5), (void *)((u32)objCharPtr + sHPGaugeVRAMTransfer[healthbox->type][0].pos + (i * HEALTHBOX_WINDOW_BLOCK_SIZE) + imgProxy->vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_2DMAIN]), HEALTHBOX_WINDOW_BLOCK_SIZE);
+                MI_CpuCopy16(srcTile, (void *)((u32)objCharPtr + sHPGaugeVRAMTransfer[healthbox->type][0].pos + (i * HEALTHBOX_WINDOW_BLOCK_SIZE) + imgProxy->vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_2DMAIN]), HEALTHBOX_WINDOW_BLOCK_SIZE);
                 #endif
             } else {
                 #ifdef SDK_PORT
-                MI_CpuCopy16(tileNum + (cells[i] << 5), (void *)((u64)objCharPtr + sHPGaugeVRAMTransfer[healthbox->type][1].pos + ((i - numBlocks) * HEALTHBOX_WINDOW_BLOCK_SIZE) + imgProxy->vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_2DMAIN]), HEALTHBOX_WINDOW_BLOCK_SIZE);
+                MI_CpuCopy16(srcTile, (void *)((u64)objCharPtr + sHPGaugeVRAMTransfer[healthbox->type][1].pos + ((i - numBlocks) * HEALTHBOX_WINDOW_BLOCK_SIZE) + imgProxy->vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_2DMAIN]), HEALTHBOX_WINDOW_BLOCK_SIZE);
                 #else
-                MI_CpuCopy16(tileNum + (cells[i] << 5), (void *)((u32)objCharPtr + sHPGaugeVRAMTransfer[healthbox->type][1].pos + ((i - numBlocks) * HEALTHBOX_WINDOW_BLOCK_SIZE) + imgProxy->vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_2DMAIN]), HEALTHBOX_WINDOW_BLOCK_SIZE);
+                MI_CpuCopy16(srcTile, (void *)((u32)objCharPtr + sHPGaugeVRAMTransfer[healthbox->type][1].pos + ((i - numBlocks) * HEALTHBOX_WINDOW_BLOCK_SIZE) + imgProxy->vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_2DMAIN]), HEALTHBOX_WINDOW_BLOCK_SIZE);
                 #endif
             }
         }
@@ -2018,17 +2079,23 @@ static void DrawGauge(HealthBox *healthbox, u8 gaugeType)
         tileNum = GetHealthBoxPartsTile(HEALTHBOX_PART_EXP_FILL_0);
 
         for (i = 0; i < HEALTHBOX_EXP_CELL_COUNT; i++) {
+            const u8 *srcTile = tileNum + (cells[i] << 5);
+            u8 gen5ExpTile[HEALTHBOX_WINDOW_BLOCK_SIZE];
+            if (SIM_Battle3D_Gen5Enabled()) {
+                HealthBox_FormatGen5ExpTile(gen5ExpTile, srcTile);
+                srcTile = gen5ExpTile;
+            }
             if (i < 5) {
                 #ifdef SDK_PORT
-                MI_CpuCopy16(tileNum + (cells[i] << 5), (void *)((u64)objCharPtr + 1632 + (i * HEALTHBOX_WINDOW_BLOCK_SIZE) + imgProxy->vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_2DMAIN]), HEALTHBOX_WINDOW_BLOCK_SIZE);
+                MI_CpuCopy16(srcTile, (void *)((u64)objCharPtr + 1632 + (i * HEALTHBOX_WINDOW_BLOCK_SIZE) + imgProxy->vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_2DMAIN]), HEALTHBOX_WINDOW_BLOCK_SIZE);
                 #else
-                MI_CpuCopy16(tileNum + (cells[i] << 5), (void *)((u32)objCharPtr + 1632 + (i * HEALTHBOX_WINDOW_BLOCK_SIZE) + imgProxy->vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_2DMAIN]), HEALTHBOX_WINDOW_BLOCK_SIZE);
+                MI_CpuCopy16(srcTile, (void *)((u32)objCharPtr + 1632 + (i * HEALTHBOX_WINDOW_BLOCK_SIZE) + imgProxy->vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_2DMAIN]), HEALTHBOX_WINDOW_BLOCK_SIZE);
                 #endif
             } else {
                 #ifdef SDK_PORT
-                MI_CpuCopy16(tileNum + (cells[i] << 5), (void *)((u64)objCharPtr + 3584 + ((i - 5) * HEALTHBOX_WINDOW_BLOCK_SIZE) + imgProxy->vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_2DMAIN]), HEALTHBOX_WINDOW_BLOCK_SIZE);
+                MI_CpuCopy16(srcTile, (void *)((u64)objCharPtr + 3584 + ((i - 5) * HEALTHBOX_WINDOW_BLOCK_SIZE) + imgProxy->vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_2DMAIN]), HEALTHBOX_WINDOW_BLOCK_SIZE);
                 #else
-                MI_CpuCopy16(tileNum + (cells[i] << 5), (void *)((u32)objCharPtr + 3584 + ((i - 5) * HEALTHBOX_WINDOW_BLOCK_SIZE) + imgProxy->vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_2DMAIN]), HEALTHBOX_WINDOW_BLOCK_SIZE);
+                MI_CpuCopy16(srcTile, (void *)((u32)objCharPtr + 3584 + ((i - 5) * HEALTHBOX_WINDOW_BLOCK_SIZE) + imgProxy->vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_2DMAIN]), HEALTHBOX_WINDOW_BLOCK_SIZE);
                 #endif
             }
         }
