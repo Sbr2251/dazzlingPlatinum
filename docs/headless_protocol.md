@@ -17,6 +17,7 @@ all platform-specific code is guarded so the same paths build on macOS.
 | `SIM_SEED=<n>` | Seeds the game's RNGs (`MTRNG`/`LCRNG` in `InitRNG`) with `n` instead of the RTC/vblank-derived seed. Together with `SIM_FIXED_RTC` and identical inputs, runs are deterministic. |
 | `SIM_CONTROL=stdio` | Lockstep protocol (step 2). Implies `SIM_HEADLESS=1`. |
 | `SIM_RENDERER=gl\|gpu` | Render backend: SDL3 GPU (Metal/Vulkan; the default) or OpenGL. Env wins over the `Renderer` key in `sim_config.ini` `[General]`; a `gpu` request with no creatable GPU device falls back to `gl` with a log line. |
+| `SIM_AUDIO_CAPTURE=<file.wav>` | Lockstep only: writes the mixed sound (32,728 Hz stereo) to a WAV file, one stereo sample per mix step. Same inputs give the same file, so two builds can be compared. |
 | `SIM_WATCHDOG_SEC=<n>` | Watchdog timeout in seconds (step 4). On by default in headless mode. |
 
 Existing `SIM_DEBUG_*` automation (keys, screenshots, exit frame, save import/export) keeps
