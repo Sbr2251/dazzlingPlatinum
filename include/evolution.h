@@ -65,6 +65,8 @@ typedef struct EvolutionData {
     u8 currentSpeciesCryDelay;
     u8 targetSpeciesCryDelay;
     u8 form;
+    u8 wideMode;
+    u8 wideActive;
 } EvolutionData;
 
 EvolutionData *Evolution_Begin(Party *party, Pokemon *mon, int targetSpecies, Options *options, int showContest, Pokedex *pokedex, Bag *bag, GameRecords *records, Poketch *poketch, int method, int flags, enum HeapID heapID);
