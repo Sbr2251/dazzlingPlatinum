@@ -804,8 +804,8 @@ void BattleDisplay_InitTaskSlideTrainerIn(BattleSystem *battleSys, BattlerData *
             startX = slideTrainerInData->x;
             startY = -40;
         } else {
-            // Leave room for the 19 pixels to the right of Garius's anchor.
-            slideTrainerInData->x = 234;
+            // The current rival's idle pose extends 24 pixels past its anchor.
+            slideTrainerInData->x = HW_LCD_WIDTH - 1 - 24;
         }
     }
 
