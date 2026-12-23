@@ -1,11 +1,9 @@
 #include "battle/battle_textbox.h"
 #include "battle/battle_debug.h"
 #include "battle/battle_display.h"
-#ifdef SDK_PORT
-#include "battle/battle_hud.h"
-#endif
 #include "battle/battle_gen5_cam.h"
 #include "battle/battle_gen5_dialogue.h"
+#include "battle/battle_hud.h"
 #include "battle/battle_stage.h"
 
 #include <nitro.h>
@@ -727,6 +725,15 @@ void BattleDisplay_InitTaskThrowTrainerBall(BattleSystem *battleSys, BattlerData
     SysTask_Start(Task_ThrowTrainerBall, trainerThrowBallData, 0);
 }
 
+// Only the mid-battle rival lines share the stage with a live opponent.
+// The opening entrance and the result screens keep their own positions.
+static BOOL IsRivalInterjection(BattleSystem *battleSys, BattlerData *battlerData)
+{
+    return battlerData->battlerType == BATTLER_TYPE_SOLO_ENEMY
+        && BattleSystem_GetResultMask(battleSys) == 0
+        && BattleSystem_GetTrainer(battleSys, battlerData->battler)->header.trainerType == TRAINER_CLASS_RIVAL;
+}
+
 typedef struct SlideTrainerOutData {
     BattleSystem *battleSys;
     BattlerData *battlerData;
@@ -734,7 +741,7 @@ typedef struct SlideTrainerOutData {
     u8 battler;
     u8 state;
     u8 face;
-    int unused;
+    BOOL vertical;
 } SlideTrainerOutData;
 
 void BattleDisplay_InitTaskSlideTrainerOut(BattleSystem *battleSys, BattlerData *battlerData)
@@ -746,6 +753,7 @@ void BattleDisplay_InitTaskSlideTrainerOut(BattleSystem *battleSys, BattlerData 
     slideTrainerOutData->command = battlerData->data[0];
     slideTrainerOutData->battler = battlerData->battler;
     slideTrainerOutData->battlerData = battlerData;
+    slideTrainerOutData->vertical = IsRivalInterjection(battleSys, battlerData) && BattleHud_IsWidePixelMode();
 
     if (battlerData->battlerType & BATTLER_THEM) {
         slideTrainerOutData->face = FACE_FRONT;
@@ -767,7 +775,7 @@ typedef struct SlideTrainerInData {
     u8 state;
     u8 face;
     s16 x;
-    u16 unused;
+    s16 y;
 } SlideTrainerInData;
 
 void BattleDisplay_InitTaskSlideTrainerIn(BattleSystem *battleSys, BattlerData *battlerData, TrainerSlideInMessage *message)
@@ -782,13 +790,31 @@ void BattleDisplay_InitTaskSlideTrainerIn(BattleSystem *battleSys, BattlerData *
         slideTrainerInData->face = FACE_BACK;
     }
 
+    int side = battlerData->battlerType & BATTLER_THEM;
+    int startX = gSlideTrainerInCoords[side][0];
+    int startY = gSlideTrainerInCoords[side][1];
+    slideTrainerInData->x = gBattlerEncounterX[side][message->posIn];
+    slideTrainerInData->y = startY;
+
+    if (IsRivalInterjection(battleSys, battlerData)) {
+        if (BattleHud_IsWidePixelMode()) {
+            // The wide opponent is further right than the sprite layer's
+            // horizontal range. Use the open left side of its platform.
+            slideTrainerInData->x = 202;
+            startX = slideTrainerInData->x;
+            startY = -40;
+        } else {
+            // Leave room for the 19 pixels to the right of Garius's anchor.
+            slideTrainerInData->x = 234;
+        }
+    }
+
     slideTrainerInData->managedSprite = battlerData->managedSprite = BattleDisplay_NewManagedSpriteTrainer(battleSys,
         battlerData->battlerType & BATTLER_THEM,
         message->trainerType,
         battlerData->battlerType,
-        gSlideTrainerInCoords[battlerData->battlerType & BATTLER_THEM][0],
-        gSlideTrainerInCoords[battlerData->battlerType & BATTLER_THEM][1]);
-    slideTrainerInData->x = gBattlerEncounterX[battlerData->battlerType & BATTLER_THEM][message->posIn];
+        startX,
+        startY);
     slideTrainerInData->battleSys = battleSys;
     slideTrainerInData->command = message->command;
     slideTrainerInData->battler = battlerData->battler;
@@ -3522,7 +3548,14 @@ static void Task_SlideTrainerOut(SysTask *task, void *data)
 
     switch (slideTrainerOutData->state) {
     case 0:
-        if (slideTrainerOutData->face == FACE_FRONT) {
+        if (slideTrainerOutData->vertical) {
+            ManagedSprite_OffsetPositionXY(slideTrainerOutData->battlerData->managedSprite, 0, -5);
+            ManagedSprite_GetPositionXY(slideTrainerOutData->battlerData->managedSprite, &x, &y);
+
+            if (y <= -40) {
+                slideTrainerOutData->state++;
+            }
+        } else if (slideTrainerOutData->face == FACE_FRONT) {
             ManagedSprite_OffsetPositionXY(slideTrainerOutData->battlerData->managedSprite, 5, 0);
             ManagedSprite_GetPositionXY(slideTrainerOutData->battlerData->managedSprite, &x, &y);
 
@@ -3563,7 +3596,14 @@ static void Task_SlideTrainerIn(SysTask *task, void *data)
     case 0:
         ManagedSprite_GetPositionXY(slideTrainerInData->managedSprite, &x, &y);
 
-        if (slideTrainerInData->face == FACE_BACK) {
+        if (y < slideTrainerInData->y) {
+            y += 5;
+
+            if (y >= slideTrainerInData->y) {
+                y = slideTrainerInData->y;
+                slideTrainerInData->state++;
+            }
+        } else if (slideTrainerInData->face == FACE_BACK) {
             x += 5;
 
             if (x >= slideTrainerInData->x) {
