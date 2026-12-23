@@ -273,22 +273,44 @@ an uneasy alliance with no single boss.
 
 Gym order (changed from stock): **1 Canalave (Cheren)**, **2 Eterna (Gardenia)**, 3 Veilstone (Maylene), 4 Pastoria (Crasher Wake), 5 Hearthome (Fantina), **6 Oreburgh (Roark)**, 7 Snowpoint (Candice), 8 Sunyshore (Volkner).
 
-1. **Arc 1, buildup (start to Gym 1 in Canalave).** The drop-in at Lake Verity (Distortion World prologue + Deino
-   encounter) → Sandgem → Route 202 (Alice hands over the Town Map) → **Jubilife City** (Alice introduces Town Map
-   Side Quests, Team Eclipse rally, Looker's Pokétch crate heist) → west through **Route 218 (Everspring
-   Sanctuary)** → **Canalave City** (Team Eclipse chart heist aboard Cynthia's yacht *The Mistral*, Bridge Rival
-   battle, **Gym 1 Cheren**, and the **Hitmonlee Totem at Spiral Tower Summit** in North Canalave). Ends with
-   Rowan studying the Violet Shard and explaining the totems.
-2. **Arc 2 (Canalave north through side routes → Eterna City → Gyms 2 to 5).** Opens right after Gym 1 in
-   **Canalave City** with **Cyrus's confession** outside Canalave Library (Rowan defends him, gives him the third
-   starter; Garius demands he leave and Eclipse recruits him soon after). From Canalave, the player heads **north
-   through Verity Bluffs** to **Floaroma Town** and the western side routes (**Valley Windworks**, **Route 204 /
-   Ravaged Path**, **Route 205**, and **Eterna Forest**), culminating at **Eterna City (Gym 2 Gardenia & the
-   Eclipse Haven)**. From Eterna, the player crosses Mt. Coronet (first look at the sealed-off heat below, which
-   Cyrus can feel) to **Celestic Town** for grandma's warning; Gym 3 Veilstone; Gym 4 Pastoria (passing the Valor
-   Basin); Gym 5 Hearthome. Leaks escalate, and suspicion falls on Cyrus. Late in the arc the player confronts and
-   battles Cyrus; he leaves for the Distortion World alone. Searching for him, Darren finds the first shard
-   deposit; Eclipse learns of it while Cyrus is still missing, which clears him.
+1. **Arc 1, Public Release Spine (Twinleaf through Eterna City — 2 Gyms, 2 Totems).**
+   - **Prologue & Early Road:** Lake Verity drop-in & Distortion World prologue (Cyrus stays stubborn, clinical, and
+     reluctant: *"I still believe spirit is a flaw"*) → Sandgem → Route 202 (Alice gives Town Map) → **Jubilife
+     City** (Alice greets at southern entrance & auto-opens Town Map Side Quests; Team Eclipse rally with Saros;
+     Looker Pokétch crate heist) → **Route 218 (Everspring Sanctuary)**.
+   - **Canalave City (Gym 1):** Team Eclipse coastal-chart heist aboard Cynthia's yacht *The Mistral* → **Cyrus at
+     Canalave Harbor Pier** staring across at Spiral Tower (*"Same disease. Different lie. This world is not mine to
+     fix."*) → Bridge Rival → **Gym 1 Cheren** → **Canalave Library 3F** (Rowan analyzes Violet Shard; his skepticism
+     first cracks seeing Cyrus walked out of the Distortion World alive; **Cyrus's unapologetic confession**; Garius
+     genuinely storms out; Rowan gives Cyrus the third starter) → **1st Cyrus Battle** outside Library → **Spiral
+     Tower Summit Hitmonlee Totem** & Alice inventing the **Resonator**.
+   - **North to Eterna City (Gym 2 & Demo Finale):** **Verity Bluffs** (1st leak + Cyrus recognizing Eclipse's
+     machine) → **Floaroma Town** (Garius casually chatting with an elderly local by the flowers—zero guilt or
+     defensiveness, just his normal impatient rival tone—planting his quiet curiosity for Playthrough 2) → Valley
+     Windworks & Route 205 → **Eterna Forest (Vespiquen Totem)** → **Eterna City (Gym 2 Gardenia)**.
+   - **Public Release Climax — *The Eclipse Haven* (replaces vanilla Team Galactic in Eterna):**
+     - Gardenia asks for help checking the "shelter" where grieving trainers' Pokémon never get adopted; undercover
+       janitor **Looker** unlocks the service door.
+     - **Cyrus refuses to go inside** (*"I built rooms with white floors and locked doors once. Go see what is on the
+       fourth floor yourself."*)—keeping him suspicious.
+     - **4F Shipping Floor:** **Indra** oversees the crates calmly (*"When we bring them back, every trainer gets
+       their partner back too"*). Double battle (**Player + Gardenia vs. Haven Wardens**) while Indra slips away with
+       the ledger, leaving Pip the Budew behind; Looker connects crates → rifts.
+     - **Outside Haven — Cynthia Meets Cyrus:** Cynthia thanks you for *The Mistral*'s charts & helping Gardenia,
+       points toward Mt. Coronet / Celestic Town, and pauses on Cyrus (*"...Have we met? For a second, I thought I
+       recognized your eyes"*). Cyrus freezes, deflects coldly, and turns away.
+     - **Looker's Hook:** *"The man who travels with you. In the unusual suit. What is his name?"* → *"Cyrus. Hm."*
+     - **Post-Scene Cutaway Stinger (Solaceon / Eclipse room, no player present):** Saros, Kahn, and Indra review the
+       Eterna raid. Indra notes flatly: *"No warning on this one. Our source wasn't in the room."* **No silhouette,
+       voice, or clue pointing to Garius**—keeping Playthrough 1 suspicion on Cyrus while paying off Garius's early
+       departure on Playthrough 2. Saros looks at a glowing Violet Shard: *"Soon, Mira."* → **End of Arc 1 Demo
+       (save carries into Arc 2).**
+2. **Arc 2 (Mt. Coronet → Celestic Town → Gyms 3 to 5).** From Eterna, the player crosses Mt. Coronet (first look
+   at the sealed-off heat below, which Cyrus can feel) to **Celestic Town** for Cynthia's grandmother's warning;
+   Gym 3 Veilstone (Maylene & Mega Evolution trial); Gym 4 Pastoria (passing the Valor Basin, Looker's Route 213
+   proof & Rowan's rejection beat); Gym 5 Hearthome. Leaks escalate, and suspicion falls on Cyrus. Late in the arc
+   the player confronts and battles Cyrus; he leaves for the Distortion World alone. Searching for him, Darren
+   finds the first shard deposit; Eclipse learns of it while Cyrus is still missing, which clears him.
 3. **Arc 3 (Gym 6 to the League).**
    - Opens with the reveal: "Darren, let's not play any more games. It was me all along."
    - **Dialga falls** at the Lake Valor clockwork palace: right after Gym 5, the chase runs from Hearthome onto

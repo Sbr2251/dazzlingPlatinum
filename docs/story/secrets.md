@@ -66,6 +66,11 @@ Rules for a fair twist:
 - Every leak must be explainable by **either** Cyrus or Garius: both were present, or both could have known.
 - Each leak should look more like Cyrus on the surface (he goes off alone, he's cryptic, he knows Eclipse's
   methods), while a careful player can notice Garius was always there too.
+- **Subtlety rule for Garius (owner decision, 2026-12-23):** NEVER make Garius act guilty, jump back defensively,
+  hide a flyer, or appear as a silhouette/tease in Eclipse cutaways. Play every Garius beat straight as normal,
+  impatient rival behavior (e.g., casually chatting with a grieving Floaroma elder without flinching when Darren
+  walks up). On Playthrough 1 a player should at most think "huh, slightly odd" while suspecting Cyrus; on
+  Playthrough 2 every piece clicks together.
 - Garius reveals himself ("Darren, let's not play any more games. It was me all along."), right after Darren and
   Rowan start trusting Cyrus again. Nobody catches him, so the clues have to be there in hindsight.
 - Leader scenes can show Eclipse receiving a tip, never who sent it.
