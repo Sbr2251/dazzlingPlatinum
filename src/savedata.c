@@ -285,7 +285,12 @@ static void SaveData_MiscSaveBlock_SetInitFlag(SaveData *saveData)
 
 BOOL SaveData_OverwriteCheck(const SaveData *saveData)
 {
+#ifdef SDK_PORT
+    (void)saveData;
+    return FALSE;
+#else
     return SaveData_IsNewGameData(saveData) && SaveData_DataExists(saveData);
+#endif
 }
 
 BOOL SaveData_FullSaveRequired(const SaveData *saveData)

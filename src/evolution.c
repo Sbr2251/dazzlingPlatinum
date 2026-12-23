@@ -53,9 +53,16 @@
 #include "unk_0207C63C.h"
 #include "vram_transfer.h"
 
+#ifdef SDK_PORT
+#include "port/sim_wide.h"
+#endif
+
 #include "constdata/const_020F410C.h"
 #include "res/graphics/diploma/diploma.naix"
 #include "res/text/bank/battle_strings.h"
+
+#define WIDE_EVOLUTION_WIDTH 342
+#define WIDE_EVOLUTION_COLS  43
 
 static void SysTask_Evolution(SysTask *task, void *data);
 BOOL Evolution_IsDone(EvolutionData *evolutionData);
@@ -73,6 +80,16 @@ static void Evolution_NewSummaryScreenApplicationManager(EvolutionData *evolutio
 static const WindowTemplate sYesNowWindowTemplate = {
     .bgLayer = BG_LAYER_MAIN_2,
     .tilemapLeft = 23,
+    .tilemapTop = 13,
+    .width = 7,
+    .height = 4,
+    .palette = 11,
+    .baseTile = 10,
+};
+
+static const WindowTemplate sWideYesNoWindowTemplate = {
+    .bgLayer = BG_LAYER_MAIN_2,
+    .tilemapLeft = 32,
     .tilemapTop = 13,
     .width = 7,
     .height = 4,
@@ -121,8 +138,20 @@ EvolutionData *Evolution_Begin(Party *party, Pokemon *mon, int targetSpecies, Op
     sub_0207C63C();
     sub_0207C664();
     sub_0207C730();
+#ifdef SDK_PORT
+    if (SIM_Wide_IsWideLayout()) {
+        evolutionData->wideMode = 1;
+        SIM_Wide_PushScene(SIM_WIDE_SCENE_MENU_SINGLE);
+        SIM_Wide_SetWide2DWidth(WIDE_EVOLUTION_WIDTH);
+        evolutionData->wideActive = 1;
+    }
+#endif
     Evolution_InitGraphics(evolutionData, evolutionData->bgConfig);
-    Window_Add(evolutionData->bgConfig, evolutionData->window, BG_LAYER_MAIN_1, 2, 19, 27, 4, 11, (18 + 12) + 1);
+    if (evolutionData->wideMode) {
+        Window_Add(evolutionData->bgConfig, evolutionData->window, BG_LAYER_MAIN_1, 4, 19, 34, 4, 11, (18 + 12) + 1);
+    } else {
+        Window_Add(evolutionData->bgConfig, evolutionData->window, BG_LAYER_MAIN_1, 2, 19, 27, 4, 11, (18 + 12) + 1);
+    }
     Window_FillTilemap(evolutionData->window, 0xFF);
     Window_DrawMessageBoxWithScrollCursor(evolutionData->window, 0, 1, 10);
 
@@ -164,6 +193,18 @@ static void SysTask_Evolution(SysTask *task, void *data)
     EvolutionData *evolutionData = (EvolutionData *)data;
 
     Evolution_Main(evolutionData);
+    NNS_G2dSetupSoftwareSpriteCamera();
+#ifdef SDK_PORT
+    if (evolutionData->wideMode) {
+        fx32 scaleX = FX_Div(FX32_ONE * 4 / 3, SIM_Wide_AspectRatio());
+        fx32 offsetX = 128 * (FX32_ONE - scaleX);
+
+        G3_MtxMode(GX_MTXMODE_PROJECTION);
+        G3_Translate(offsetX, 0, 0);
+        G3_Scale(scaleX, FX32_ONE, FX32_ONE);
+        G3_MtxMode(GX_MTXMODE_POSITION_VECTOR);
+    }
+#endif
     PokemonSpriteManager_DrawSprites(evolutionData->monSpriteMan);
     sub_0207C770();
     G3_RequestSwapBuffers(GX_SORTMODE_MANUAL, GX_BUFFERMODE_Z);
@@ -180,6 +221,8 @@ BOOL Evolution_IsDone(EvolutionData *evolutionData)
 
 void Evolution_Free(EvolutionData *evolutionData)
 {
+    u8 wideActive = evolutionData->wideActive;
+
     SetScreenColorBrightness(DS_SCREEN_MAIN, COLOR_BLACK);
     SetScreenColorBrightness(DS_SCREEN_SUB, COLOR_BLACK);
     SetVBlankCallback(NULL, NULL);
@@ -202,6 +245,15 @@ void Evolution_Free(EvolutionData *evolutionData)
     NARC_dtor(evolutionData->narc);
     Heap_Free(evolutionData);
     RenderControlFlags_SetCanABSpeedUpPrint(FALSE);
+
+#ifdef SDK_PORT
+    if (wideActive) {
+        SIM_Wide_SetWide2DWidth(0);
+        SIM_Wide_PopScene();
+    }
+#else
+    (void)wideActive;
+#endif
 }
 
 enum EvolutionState {
@@ -513,7 +565,7 @@ static void Evolution_Main(EvolutionData *evolutionData)
         }
         break;
     case EVOLUTION_STATE_PRINT_YES_NO_SHOULD_A_MOVE_BE_DELETED:
-        evolutionData->menu = Menu_MakeYesNoChoice(evolutionData->bgConfig, &sYesNowWindowTemplate, 1, 8, evolutionData->heapID);
+        evolutionData->menu = Menu_MakeYesNoChoice(evolutionData->bgConfig, evolutionData->wideMode ? &sWideYesNoWindowTemplate : &sYesNowWindowTemplate, 1, 8, evolutionData->heapID);
         evolutionData->state++;
         break;
     case EVOLUTION_STATE_PROCESS_INPUT_SHOULD_A_MOVE_BE_DELETED:
@@ -533,6 +585,11 @@ static void Evolution_Main(EvolutionData *evolutionData)
             SetScreenColorBrightness(DS_SCREEN_MAIN, COLOR_BLACK);
             SetScreenColorBrightness(DS_SCREEN_SUB, COLOR_BLACK);
             Evolution_FreeBgs(evolutionData->bgConfig);
+#ifdef SDK_PORT
+            if (evolutionData->wideMode) {
+                SIM_Wide_SetWide2DWidth(0);
+            }
+#endif
             PokemonSprite_SetAttribute(evolutionData->monSprites[0], MON_SPRITE_HIDE, 1);
             PokemonSprite_SetAttribute(evolutionData->monSprites[1], MON_SPRITE_HIDE, 1);
             evolutionData->monSummary->monData = evolutionData->mon;
@@ -551,6 +608,11 @@ static void Evolution_Main(EvolutionData *evolutionData)
     case EVOLUTION_STATE_CHOOSE_MOVE_TO_DELETE:
         if (ApplicationManager_Exec(evolutionData->summaryScreenAppMan)) {
             ApplicationManager_Free(evolutionData->summaryScreenAppMan);
+#ifdef SDK_PORT
+            if (evolutionData->wideMode) {
+                SIM_Wide_SetWide2DWidth(WIDE_EVOLUTION_WIDTH);
+            }
+#endif
             Evolution_InitGraphics(evolutionData, evolutionData->bgConfig);
             Window_DrawMessageBoxWithScrollCursor(evolutionData->window, 0, 1, 10);
             PokemonSprite_SetAttribute(evolutionData->monSprites[0], MON_SPRITE_HIDE, 0);
@@ -583,7 +645,7 @@ static void Evolution_Main(EvolutionData *evolutionData)
         evolutionData->state++;
         break;
     case EVOLUTION_STATE_PRINT_YES_NO_STOP_TRYING_TO_TEACH_MOVE:
-        evolutionData->menu = Menu_MakeYesNoChoice(evolutionData->bgConfig, &sYesNowWindowTemplate, 1, 8, evolutionData->heapID);
+        evolutionData->menu = Menu_MakeYesNoChoice(evolutionData->bgConfig, evolutionData->wideMode ? &sWideYesNoWindowTemplate : &sYesNowWindowTemplate, 1, 8, evolutionData->heapID);
         evolutionData->state++;
         break;
     case EVOLUTION_STATE_PROCESS_INPUT_STOP_TRYING_TO_TEACH_MOVE:
@@ -826,9 +888,9 @@ static void Evolution_InitGraphics(EvolutionData *evolutionData, BgConfig *bgCon
         {
             .x = 0,
             .y = 0,
-            .bufferSize = 0x800,
+            .bufferSize = evolutionData->wideMode ? 0x1000 : 0x800,
             .baseTile = 0,
-            .screenSize = BG_SCREEN_SIZE_256x256,
+            .screenSize = evolutionData->wideMode ? BG_SCREEN_SIZE_512x256 : BG_SCREEN_SIZE_256x256,
             .colorMode = GX_BG_COLORMODE_16,
             .screenBase = GX_BG_SCRBASE_0x0000,
             .charBase = GX_BG_CHARBASE_0x04000,
@@ -901,7 +963,36 @@ static void Evolution_InitGraphics(EvolutionData *evolutionData, BgConfig *bgCon
 
     ReplaceTransparentTiles(bgConfig, BG_LAYER_MAIN_1, 1, 10, frame, evolutionData->heapID);
     Graphics_LoadTilesToBgLayer(NARC_INDEX_DEMO__EGG__DATA__EGG_DATA, sinnoh_document_NCGR, bgConfig, BG_LAYER_MAIN_3, 0, 0, TRUE, evolutionData->heapID);
-    Graphics_LoadTilemapToBgLayer(NARC_INDEX_DEMO__EGG__DATA__EGG_DATA, national_dex_document_NCGR, bgConfig, BG_LAYER_MAIN_3, 0, 0, TRUE, evolutionData->heapID);
+    if (evolutionData->wideMode) {
+        NNSG2dScreenData *scrnData = NULL;
+        void *nscrBuf = Graphics_GetScrnData(NARC_INDEX_DEMO__EGG__DATA__EGG_DATA, national_dex_document_NCGR, TRUE, &scrnData, evolutionData->heapID);
+        const u16 *src = (const u16 *)scrnData->rawData;
+        u16 *dst = Bg_GetTilemapBuffer(bgConfig, BG_LAYER_MAIN_3);
+
+        // Expand the symmetric 32-column radial aura dome cleanly across all 43 wide columns
+        // (mirroring the left 21 columns onto the right 21 with center tile 15/16 at col 21) so
+        // one continuous dome fills the entire 16:9 screen with no double-arch seam.
+        memset(dst, 0, 0x1000);
+        for (int y = 0; y < 24; y++) {
+            for (int x = 0; x < WIDE_EVOLUTION_COLS; x++) {
+                int srcCol;
+                if (x < 21) {
+                    srcCol = (x * 16) / 21;
+                } else if (x == 21) {
+                    srcCol = 15;
+                } else {
+                    int rx = (WIDE_EVOLUTION_COLS - 1) - x;
+                    srcCol = 31 - ((rx * 16) / 21);
+                }
+                int dstIdx = (x < 32) ? (y * 32 + x) : (1024 + y * 32 + (x - 32));
+                dst[dstIdx] = src[y * 32 + srcCol];
+            }
+        }
+        Heap_Free(nscrBuf);
+        Bg_ScheduleTilemapTransfer(bgConfig, BG_LAYER_MAIN_3);
+    } else {
+        Graphics_LoadTilemapToBgLayer(NARC_INDEX_DEMO__EGG__DATA__EGG_DATA, national_dex_document_NCGR, bgConfig, BG_LAYER_MAIN_3, 0, 0, TRUE, evolutionData->heapID);
+    }
     PaletteData_LoadBufferFromFileStart(evolutionData->paletteData, NARC_INDEX_DEMO__EGG__DATA__EGG_DATA, sinnoh_document_NSCR, evolutionData->heapID, PLTTBUF_MAIN_BG, PALETTE_SIZE_BYTES * 2, PLTT_DEST(0));
     PaletteData_LoadBufferFromFileStart(evolutionData->paletteData, NARC_INDEX_GRAPHIC__PL_WINFRAME, GetMessageBoxPaletteNARCMember(frame), evolutionData->heapID, PLTTBUF_MAIN_BG, PALETTE_SIZE_BYTES, PLTT_DEST(10));
     PaletteData_LoadBufferFromFileStart(evolutionData->paletteData, NARC_INDEX_GRAPHIC__PL_FONT, national_dex_blank_NCLR, evolutionData->heapID, PLTTBUF_MAIN_BG, PALETTE_SIZE_BYTES, PLTT_DEST(11));

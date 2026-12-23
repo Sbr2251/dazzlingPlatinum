@@ -37,6 +37,7 @@
 #include "narc.h"
 #include "palette.h"
 #include "particle_system.h"
+#include "battle/battle_gen5_cam.h"
 #include "port/sim_battle3d.h"
 #include "pltt_transfer.h"
 #include "pokemon.h"
@@ -4294,6 +4295,13 @@ static void BattleAnimScriptCmd_AddSpriteWithFunc(BattleAnimSystem *system)
 
     template.x = BattleAnimUtil_GetBattlerPos(system, defender, BATTLE_ANIM_POSITION_MON_X);
     template.y = BattleAnimUtil_GetBattlerPos(system, defender, BATTLE_ANIM_POSITION_MON_Y);
+    if (!BattleAnimSystem_IsContest(system) && SIM_Battle3D_Gen5Enabled()) {
+        BattleGen5CopyMap map;
+        if (BattleGen5Cam_GetCopyMap(defender, &map)) {
+            template.x = (s16)map.x;
+            template.y = (s16)map.y;
+        }
+    }
     template.z = 0;
     template.animIdx = 0;
     template.priority = 100;
@@ -4343,6 +4351,13 @@ static void BattleAnimScriptCmd_AddSprite(BattleAnimSystem *system)
 
     template.x = BattleAnimUtil_GetBattlerPos(system, defender, BATTLE_ANIM_POSITION_MON_X);
     template.y = BattleAnimUtil_GetBattlerPos(system, defender, BATTLE_ANIM_POSITION_MON_Y);
+    if (!BattleAnimSystem_IsContest(system) && SIM_Battle3D_Gen5Enabled()) {
+        BattleGen5CopyMap map;
+        if (BattleGen5Cam_GetCopyMap(defender, &map)) {
+            template.x = (s16)map.x;
+            template.y = (s16)map.y;
+        }
+    }
     template.z = 0;
     template.animIdx = 0;
     template.priority = 100;
