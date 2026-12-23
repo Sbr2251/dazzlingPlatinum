@@ -3,19 +3,23 @@
     "land_encounters": [
         {
             "level": 19,
-            "species": "SPECIES_BUDEW"
+            "species": "SPECIES_SEWADDLE"
         },
         {
-            "level": 18,
+            "level": 19,
             "species": "SPECIES_SHROOMISH"
         },
         {
-            "level": 18,
-            "species": "SPECIES_WURMPLE"
+            "level": 20,
+            "species": "SPECIES_SEWADDLE"
+        },
+        {
+            "level": 19,
+            "species": "SPECIES_BUDEW"
         },
         {
             "level": 20,
-            "species": "SPECIES_KRICKETOT"
+            "species": "SPECIES_PUMPKABOO"
         },
         {
             "level": 19,
@@ -23,31 +27,27 @@
         },
         {
             "level": 20,
+            "species": "SPECIES_ESPURR"
+        },
+        {
+            "level": 20,
+            "species": "SPECIES_PANCHAM"
+        },
+        {
+            "level": 19,
+            "species": "SPECIES_SEEDOT"
+        },
+        {
+            "level": 20,
+            "species": "SPECIES_GASTLY"
+        },
+        {
+            "level": 21,
             "species": "SPECIES_SEWADDLE"
         },
         {
-            "level": 20,
-            "species": "SPECIES_SILCOON"
-        },
-        {
-            "level": 20,
-            "species": "SPECIES_CASCOON"
-        },
-        {
-            "level": 21,
-            "species": "SPECIES_NINCADA"
-        },
-        {
-            "level": 21,
-            "species": "SPECIES_BIDOOF"
-        },
-        {
             "level": 22,
-            "species": "SPECIES_BEAUTIFLY"
-        },
-        {
-            "level": 22,
-            "species": "SPECIES_DUSTOX"
+            "species": "SPECIES_SEWADDLE"
         }
     ],
     "swarms": [
@@ -55,12 +55,12 @@
         "SPECIES_SLAKOTH"
     ],
     "day": [
-        "SPECIES_WURMPLE",
+        "SPECIES_SCATTERBUG",
         "SPECIES_SEEDOT"
     ],
     "night": [
-        "SPECIES_GASTLY",
-        "SPECIES_HOOTHOOT"
+        "SPECIES_SEWADDLE",
+        "SPECIES_GASTLY"
     ],
     "radar": [
         "SPECIES_NINCADA",

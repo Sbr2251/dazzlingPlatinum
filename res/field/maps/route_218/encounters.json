@@ -7,7 +7,7 @@
         },
         {
             "level": 5,
-            "species": "SPECIES_MARILL"
+            "species": "SPECIES_FLABEBE"
         },
         {
             "level": 5,
@@ -15,39 +15,39 @@
         },
         {
             "level": 5,
-            "species": "SPECIES_SNUBBULL"
+            "species": "SPECIES_MARILL"
+        },
+        {
+            "level": 5,
+            "species": "SPECIES_SWIRLIX"
         },
         {
             "level": 5,
             "species": "SPECIES_CLEFAIRY"
         },
         {
-            "level": 4,
-            "species": "SPECIES_JIGGLYPUFF"
+            "level": 6,
+            "species": "SPECIES_SPRITZEE"
         },
         {
             "level": 6,
-            "species": "SPECIES_RALTS"
+            "species": "SPECIES_ESPURR"
         },
         {
             "level": 6,
             "species": "SPECIES_TOGEPI"
         },
         {
-            "level": 6,
-            "species": "SPECIES_MARILL"
+            "level": 5,
+            "species": "SPECIES_SNUBBULL"
         },
         {
             "level": 6,
-            "species": "SPECIES_CLEFAIRY"
+            "species": "SPECIES_DEDENNE"
         },
         {
             "level": 7,
-            "species": "SPECIES_TOGEPI"
-        },
-        {
-            "level": 7,
-            "species": "SPECIES_MAWILE"
+            "species": "SPECIES_COTTONEE"
         }
     ],
     "swarms": [
@@ -55,12 +55,12 @@
         "SPECIES_SNUBBULL"
     ],
     "day": [
-        "SPECIES_TOGEPI",
-        "SPECIES_COTTONEE"
+        "SPECIES_COTTONEE",
+        "SPECIES_TOGEPI"
     ],
     "night": [
-        "SPECIES_CLEFAIRY",
-        "SPECIES_JIGGLYPUFF"
+        "SPECIES_ESPURR",
+        "SPECIES_CLEFAIRY"
     ],
     "radar": [
         "SPECIES_RALTS",

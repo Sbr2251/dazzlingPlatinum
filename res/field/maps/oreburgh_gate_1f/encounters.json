@@ -2,24 +2,36 @@
     "land_rate": 10,
     "land_encounters": [
         {
+            "level": 6,
+            "species": "SPECIES_WOOBAT"
+        },
+        {
             "level": 5,
             "species": "SPECIES_ZUBAT"
         },
         {
-            "level": 5,
-            "species": "SPECIES_PSYDUCK"
-        },
-        {
             "level": 6,
-            "species": "SPECIES_ZUBAT"
+            "species": "SPECIES_ROGGENROLA"
         },
         {
             "level": 6,
             "species": "SPECIES_PSYDUCK"
         },
         {
-            "level": 5,
+            "level": 6,
+            "species": "SPECIES_TIMBURR"
+        },
+        {
+            "level": 6,
             "species": "SPECIES_GEODUDE"
+        },
+        {
+            "level": 6,
+            "species": "SPECIES_DRILBUR"
+        },
+        {
+            "level": 7,
+            "species": "SPECIES_NOIBAT"
         },
         {
             "level": 6,
@@ -27,27 +39,15 @@
         },
         {
             "level": 7,
-            "species": "SPECIES_TIMBURR"
+            "species": "SPECIES_PSYDUCK"
         },
         {
             "level": 7,
-            "species": "SPECIES_GEODUDE"
-        },
-        {
-            "level": 6,
-            "species": "SPECIES_ARON"
-        },
-        {
-            "level": 7,
-            "species": "SPECIES_NOSEPASS"
+            "species": "SPECIES_CARBINK"
         },
         {
             "level": 7,
             "species": "SPECIES_DRILBUR"
-        },
-        {
-            "level": 7,
-            "species": "SPECIES_ROGGENROLA"
         }
     ],
     "swarms": [
@@ -55,12 +55,12 @@
         "SPECIES_PSYDUCK"
     ],
     "day": [
-        "SPECIES_ZUBAT",
+        "SPECIES_ROGGENROLA",
         "SPECIES_PSYDUCK"
     ],
     "night": [
-        "SPECIES_ZUBAT",
-        "SPECIES_PSYDUCK"
+        "SPECIES_NOIBAT",
+        "SPECIES_ZUBAT"
     ],
     "radar": [
         "SPECIES_GEODUDE",
