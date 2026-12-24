@@ -993,7 +993,21 @@ LakeVerity_Arc1OnFrameReturnWaiting:
     End
 LakeVerity_Arc1OnFrameReturnStart:
     LockAll
-    SetPosition LOCALID_PLAYER, 32, 0, 31, DIR_NORTH
+    GetPlayerMapPos VAR_0x8004, VAR_0x8005
+    GoToIfNe VAR_0x8004, 32, LakeVerity_Arc1ReturnWarp
+    GoToIfNe VAR_0x8005, 31, LakeVerity_Arc1ReturnWarp
+    GoTo LakeVerity_Arc1ReturnScene
+LakeVerity_Arc1ReturnWarp:
+    // A real entrance isn't the portal landing. Reload the map there; progress is still 7,
+    // so entry arms the scene again and it runs once from the right place.
+    FadeScreenOut
+    WaitFadeScreen
+    Warp MAP_HEADER_LAKE_VERITY, 32, 31, DIR_NORTH
+    FadeScreenIn
+    WaitFadeScreen
+    ReleaseAll
+    End
+LakeVerity_Arc1ReturnScene:
     SetFlag FLAG_HIDE_LAKE_VERITY_LOW_WATER_PROF_ROWAN
     SetFlag FLAG_HIDE_LAKE_VERITY_LOW_WATER_COUNTERPART
     WaitTime 30, VAR_RESULT

@@ -11,7 +11,7 @@ the item is absent, gets control and no retroactive grant. The Worn Trainer Card
 because warping into DW Route 213 crashes in the map load, and Maylene's loss is not here
 because the headless driver cannot finish that battle's switch menus.
 """
-import sys,os,json,struct,shutil,time,argparse,concurrent.futures,traceback,tempfile
+import sys,os,json,struct,shutil,time,argparse,concurrent.futures,traceback,tempfile,hashlib
 ROOT=os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','..'))
 sys.path.insert(0,ROOT+'/tools/dazzling/test'); sys.path.insert(0,ROOT+'/tools/dazzling')
 import run as R, save_tool as S
@@ -71,8 +71,9 @@ def craft(out, fill=(), vars=(), flags=(), items=(), held=None, base=None, free=
         foot=baseoff+S.GENERAL_SIZE-20; struct.pack_into('<H',data,foot+18,S.crc16(data[baseoff:foot]))
     open(out,'wb').write(data); return fillers
 class G:
-    def __init__(self,name,save):
-        self.c=R.GameClient(GAME,WORK,name,env_extra={"SIM_BOOT_DIRECT_SAVE":"1"},config_extra={"InternalResolutionScale":"1"})
+    def __init__(self,name,save,game=None):
+        self.snaps=[]; self.name=name
+        self.c=R.GameClient(game or GAME,WORK,name,env_extra={"SIM_BOOT_DIRECT_SAVE":"1"},config_extra={"InternalResolutionScale":"1"})
         self.c.cmd({"cmd":"import_save","path":os.path.abspath(save)})
         for i in range(300):
             self.c.cmd({"cmd":"step","frames":10}); st=self.c.state()
@@ -95,17 +96,26 @@ class G:
             if st.get('message_waiting'):
                 ir=self.c.cmd({"cmd":"inspect","what":"text","_expect_error":True})
                 txt=((ir.get('data') or {}).get('text') or '').strip() if isinstance(ir,dict) else ''
-                if txt and (not transcript or transcript[-1]!=txt): transcript.append(txt)
+                if txt and (not transcript or transcript[-1]!=txt):
+                    transcript.append(txt)
+                    if getattr(self,'capture',False): self.snap(txt)
                 self.c.cmd({"cmd":"press","keys":[keys],"frames":8}); self.c.cmd({"cmd":"step","frames":12})
             else:
                 # menus may not set message_waiting
                 self.c.cmd({"cmd":"press","keys":[keys],"frames":4}); self.c.cmd({"cmd":"step","frames":16})
         raise RuntimeError(f"script did not finish {self.state()} {transcript[-5:]}")
+    def snap(self,label):
+        st=self.state()
+        objs=sorted((o['localid'],o['x'],o['z']) for o in self.cmd(cmd='objects')['objects'])
+        assert objs
+        shot=os.path.join(WORK,f"{self.name}-{len(self.snaps)}.bmp"); pic=None
+        self.c.cmd({"cmd":"screenshot","path":shot}); pic=hashlib.sha256(open(shot,'rb').read()).hexdigest()[:12]
+        self.snaps.append((label,st.get('map'),(st.get('player') or {}).get('x'),(st.get('player') or {}).get('z'),(st.get('player') or {}).get('dir'),tuple(objs),pic,tuple((st.get('player') or {}).get('pos_fx') or ())))
     def close(self): self.c.close()
 
 D=os.path.join(WORK,'gifts'); os.makedirs(D,exist_ok=True)
-def warp(g,m,x,z):
-    g.cmd(cmd='warp',map=m,x=x,z=z,dir='DIR_NORTH'); g.c.cmd({"cmd":"step","frames":240})
+def warp(g,m,x,z,d='DIR_NORTH'):
+    g.cmd(cmd='warp',map=m,x=x,z=z,dir=d); g.c.cmd({"cmd":"step","frames":240})
 def bag(g,*items): return g.state(bag=list(items))['bag']
 def vals(g,vars=(),flags=(),items=()):
     st=g.state(vars=list(vars),flags=list(flags),bag=list(items)); return st
@@ -364,6 +374,47 @@ def route202_walk(reload=False):
         return 'route202 walk ok'
     finally:g.close()
 
+def _to(g,axis,n):
+    for i in range(10):
+        p=g.state()['player'];dist=n-p[axis]
+        if not dist:return
+        d=('RIGHT' if dist>0 else 'LEFT') if axis=='x' else ('DOWN' if dist>0 else 'UP')
+        g.c.cmd({"cmd":"press","keys":[d],"frames":max(5,abs(dist)*15-3)});g.c.cmd({"cmd":"step","frames":40})
+        if g.state().get('in_battle'):g.run(win=True)
+def foot(name,still_full=False):
+    if name=='lake':
+        kw=dict(vars=[('VAR_ARC1_PROGRESS',7)],free=('ITEM_ECLIPSE_SHARD',),fill=('keyItems',)); item='ITEM_ECLIPSE_SHARD'; start=('MAP_HEADER_LAKE_VERITY',32,31)
+    else:
+        kw=dict(vars=[('VAR_ARC2_PROGRESS',16)],free=('ITEM_RESONATOR',),fill=('keyItems',)); item='ITEM_RESONATOR'; start=('MAP_HEADER_VERITY_BLUFFS',77,657)
+    p,f=make(f'foot-{name}-{still_full}',**kw);g=G(f'foot-{name}-{still_full}',p);g.capture=True
+    warp(g,*start,('DIR_EAST',) if name=='bluffs' else ());g.run()
+    _to(g,'z',29 if name=='lake' else 657)
+    if name=='bluffs':_to(g,'x',72)
+    if not still_full:g.cmd(cmd='remove_item',item=f['keyItems'],qty=1)
+    assert g.cmd(cmd='save')['ok'];shutil.copy(g.c.save_path,p+'.r');g.close();g=G(f'foot-{name}-r',p+'.r');g.capture=True
+    try:
+        g.run()
+        if name=='lake':
+            for i,v in enumerate([30,24,37,51,39,52,45,51,48,47]):_to(g,'xz'[1-i%2],v)
+            g.c.cmd({"cmd":"press","keys":["DOWN"],"frames":200});g.c.cmd({"cmd":"step","frames":60});assert 'LAKEFRONT' in g.state()['map'],g.state()
+            g.c.cmd({"cmd":"press","keys":["UP"],"frames":200});g.c.cmd({"cmd":"step","frames":60})
+        else:
+            _to(g,'z',658);_to(g,'x',46);g.c.cmd({"cmd":"press","keys":["DOWN"],"frames":130});g.c.cmd({"cmd":"step","frames":60});assert 'GATE' in g.state()['map'],g.state()
+            g.c.cmd({"cmd":"press","keys":["UP"],"frames":170});g.c.cmd({"cmd":"step","frames":60})
+        st,tr=g.run(win=True)
+        if still_full:
+            assert any('Bag' in t for t in tr) and bag(g,item)[item]==0 and st['field_ready'],(st,tr)
+            assert (st['player']['x'],st['player']['z'])!=(32,31) if name=='lake' else (st['player']['x'],st['player']['z'])!=(77,657)
+        else:
+            assert bag(g,item)[item]==1,(st,tr)
+            before=(g.state()['player']['x'],g.state()['player']['z'])
+            for k in ('LEFT','DOWN','RIGHT','UP'):
+                g.c.cmd({"cmd":"press","keys":[k],"frames":90});g.c.cmd({"cmd":"step","frames":60});g.run(win=True)
+                if (g.state()['player']['x'],g.state()['player']['z'])!=before:break
+            assert (g.state()['player']['x'],g.state()['player']['z'])!=before
+        return f'{name} foot {"full" if still_full else "retry"} ok {g.state()["player"]}'
+    finally:g.close()
+
 def jobs():
     J=[]
     for c in TALK:
@@ -375,6 +426,7 @@ def jobs():
     for c in FRAME:
         for mode in ('normal','full','old'): J.append((f"{c[0]}-{mode}",lambda c=c,mode=mode:frame_case(c,mode)))
     J.append(('pal-reload',pal_reload));J.append(('lab-door',lab_door));J += [(f'route202-walk-{r}',lambda r=r:route202_walk(r)) for r in (False,True)]
+    J += [(f'foot-{n}-{r}',lambda n=n,r=r:foot(n,r)) for n in ('lake','bluffs') for r in (False,True)]
     J += [(f'shard-{q}',lambda q=q:shard_qty(q)) for q in (0,1,2)]
     return J
 
@@ -473,6 +525,84 @@ def old():
         return 'old broken 57: control, no retroactive grant ok'
     finally:g.close()
 
+BASE=os.environ.get('DZ_BASE','/data/users/sreddy9/dp-modern/lanes/basemain/build_linux_dev/main')
+def _walk(g,k,n=600,keys='A'):
+    g.c.cmd({"cmd":"press","keys":[k],"frames":n});g.c.cmd({"cmd":"step","frames":120});return g.run(keys=keys,win=True)
+def _scene(name,game,full=False):
+    # Same save and input on both builds. Entries are the story's own: lab and Pal Pad by
+    # door/stairs, Route 202 by walking, Lake/Bluffs at their scripted warp landings, the
+    # rest by arriving on the map and talking or crossing the trigger.
+    scenes={
+     'lab':(dict(vars=[('VAR_SANDGEM_TOWN_LAB_STATE',0),('VAR_ARC1_PROGRESS',10),('VAR_SANDGEM_TOWN_STATE',0)],items=[('ITEM_ECLIPSE_SHARD',2 if full else 1)],flags=[('FLAG_HIDE_SANDGEM_TOWN_LAB_PROF_ROWAN',0),('FLAG_HIDE_SANDGEM_TOWN_LAB_COUNTERPART',0),('FLAG_HIDE_SANDGEM_TOWN_COUNTERPART',0)],free=('ITEM_PORTAL_READER',)),'keyItems',['VAR_ARC1_PROGRESS','VAR_SANDGEM_TOWN_STATE'],['ITEM_PORTAL_READER','ITEM_ECLIPSE_SHARD']),
+     'route202':(dict(vars=[('VAR_ARC1_PROGRESS',11),('VAR_ROUTE_202_STATE',0)],items=[('ITEM_POKE_BALL',999)] if full else [],free=('ITEM_TOWN_MAP',)),None,['VAR_ARC1_PROGRESS'],['ITEM_POKE_BALL','ITEM_TOWN_MAP']),
+     'eclipse':(dict(vars=[('VAR_ARC1_PROGRESS',7)],free=('ITEM_ECLIPSE_SHARD',)),'keyItems',['VAR_ARC1_PROGRESS'],['ITEM_ECLIPSE_SHARD']),
+     'resonator':(dict(vars=[('VAR_ARC2_PROGRESS',16)],free=('ITEM_RESONATOR',)),'keyItems',['VAR_ARC2_PROGRESS'],['ITEM_RESONATOR']),
+     'palpad':(dict(vars=[('VAR_VISITED_POKEMON_CENTER_B1F',0)],free=('ITEM_PAL_PAD',)),'keyItems',['VAR_VISITED_POKEMON_CENTER_B1F'],['ITEM_PAL_PAD']),
+    }
+    if name in scenes:
+        kw,pocket,vs,its=scenes[name]
+        if full and pocket: kw=dict(kw,fill=(pocket,))
+    else:
+        c=next((x for x in TALK if x[0]==name),None)
+        if c:
+            _,m,x,z,loc,item,pocket,flag,setup=c; kw=dict(setup,free=(item,)); vs=[]; its=[item]
+            if full: kw['fill']=(pocket,)
+        elif name=='maylene':
+            kw=dict(vars=[('VAR_ARC2_PROGRESS',54),('VAR_PLAYER_STARTER',SPECIES['SPECIES_TURTWIG'])],free=('ITEM_KEY_STONE','ITEM_TORTERRITE')); pocket='items'; vs=['VAR_ARC2_PROGRESS']; its=['ITEM_KEY_STONE','ITEM_TORTERRITE']
+            if full: kw['fill']=(pocket,)
+        else: raise KeyError(name)
+    p,f=make(f'cmp-{name}-{full}',**kw); g=G(f'cmp-{name}-{full}-{os.path.basename(os.path.dirname(os.path.dirname(game)))}',p,game=game); g.capture=True
+    try:
+        def free_slot():
+            if name=='route202': g.cmd(cmd='remove_item',item='ITEM_POKE_BALL',qty=999)
+            elif pocket: g.cmd(cmd='remove_item',item=f[pocket],qty=1)
+        if name=='lab':
+            warp(g,'MAP_HEADER_SANDGEM_TOWN',160,845);g.run();_walk(g,'RIGHT',800)
+            if full:
+                for _ in range(30):
+                    if g.state().get('map')!='MAP_HEADER_SANDGEM_TOWN_POKEMON_RESEARCH_LAB': break
+                    _walk(g,'DOWN',60)
+                free_slot();_walk(g,'UP',300)
+            for _ in range(30):
+                if g.state().get('map')!='MAP_HEADER_SANDGEM_TOWN_POKEMON_RESEARCH_LAB': break
+                _walk(g,'DOWN',60)
+            g.run()
+        elif name=='route202':
+            warp(g,'MAP_HEADER_ROUTE_202',184,826);g.run();_walk(g,'LEFT',500)
+            if full: free_slot();_walk(g,'LEFT',500)
+        elif name=='eclipse':
+            warp(g,'MAP_HEADER_LAKE_VERITY',32,31);g.run()
+            if full: free_slot();warp(g,'MAP_HEADER_JUBILIFE_CITY',170,750);g.run();warp(g,'MAP_HEADER_LAKE_VERITY',32,31);g.run()
+        elif name=='resonator':
+            warp(g,'MAP_HEADER_VERITY_BLUFFS',77,657,'DIR_EAST');g.run()
+            if full: free_slot();warp(g,'MAP_HEADER_JUBILIFE_CITY',170,750);g.run();warp(g,'MAP_HEADER_VERITY_BLUFFS',77,657,'DIR_EAST');g.run()
+        elif name=='palpad':
+            warp(g,'MAP_HEADER_SANDGEM_TOWN_POKECENTER_1F',12,10);g.run();_walk(g,'RIGHT',300,keys='B')
+            if full: free_slot();warp(g,'MAP_HEADER_SANDGEM_TOWN_POKECENTER_1F',12,10);g.run();_walk(g,'RIGHT',300,keys='B')
+        elif name=='maylene':
+            warp(g,'MAP_HEADER_VEILSTONE_CITY',727,625);g.run();g.cmd(cmd='talk',localid='LOCALID_ARC2_MAYLENE');g.run(win=True)
+            if full: free_slot();g.cmd(cmd='talk',localid='LOCALID_ARC2_MAYLENE');g.run(win=True)
+        else:
+            warp(g,m,x,z);g.run();g.cmd(cmd='talk',localid=loc);g.run()
+            if full: free_slot();g.cmd(cmd='talk',localid=loc);g.run()
+        g.snap('END')
+        # Pictures are recorded in snaps; positions/messages/state are the strict comparison,
+        # because integration rendering changes can move pixels without moving anyone.
+        return ([s[:6] for s in g.snaps],g.state(vars=vs,bag=its) if vs or its else {},[s[6] for s in g.snaps])
+    finally:g.close()
+def compare(name):
+    if not os.path.exists(BASE): return name+' compare skipped (no baseline)'
+    old=_scene(name,BASE); new=_scene(name,GAME); retry=_scene(name,GAME,full=True)
+    if name=='palpad': # integration rewrote the Wi-Fi text; positions still strict
+        old=([(x[1:],) for x in old[0]],old[1],old[2]);new=([(x[1:],) for x in new[0]],new[1],new[2]);retry=([(x[1:],) for x in retry[0]],retry[1],retry[2])
+        assert old[0]==new[0] and retry[0][-1][0][:4]==new[0][-1][0][:4],(name,old[0],new[0],retry[0][-1])
+        return 'palpad compare ok (integration text accepted)'
+    assert old[0]==new[0] and old[1].get('vars')==new[1].get('vars') and old[1].get('bag')==new[1].get('bag'),(name,'normal differs',[(a,b) for a,b in zip(old[0],new[0]) if a!=b][:3],old[1],new[1])
+    # Wandering NPCs move on their own clocks, so retry checks the player exactly and
+    # records everyone else in the snapshot.
+    assert retry[0][-1][1:5]==new[0][-1][1:5],(name,'retry end differs',retry[0][-1],new[0][-1])
+    return f"{name} compare ok (pictures {sum(a==b for a,b in zip(old[2],new[2]))}/{len(new[2])} identical)"
+
 def all_jobs():
     J=jobs()
     J.append(('pickup-shop',pickup_shop))
@@ -480,6 +610,7 @@ def all_jobs():
     J += [('maylene-full-items',lambda:full('items')),('maylene-full-key',lambda:full('keyItems')),
           ('maylene-pending',pending),('maylene-preowned',preowned),('maylene-oneslot',oneslot),
           ('maylene-cap',stackcap),('maylene-old',old)]
+    J += [(f'compare-{n}',lambda n=n:compare(n)) for n in ('lab','route202','eclipse','resonator','palpad','journal','oldrod','maylene','bicycle','explorer','superrod','goodrod','sealcase','hm06talk')]
     return J
 if __name__=='__main__':
     want=sys.argv[1:]

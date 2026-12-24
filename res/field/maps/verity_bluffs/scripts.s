@@ -596,7 +596,19 @@ VerityBluffs_Arc2OnFrameResonatorWaiting:
     End
 VerityBluffs_Arc2OnFrameResonatorStart:
     LockAll
-    SetPosition LOCALID_PLAYER, 77, 5, 657, DIR_NORTH
+    GetPlayerMapPos VAR_0x8004, VAR_0x8005
+    GoToIfNe VAR_0x8004, 77, VerityBluffs_Arc2ResonatorWarp
+    GoToIfNe VAR_0x8005, 657, VerityBluffs_Arc2ResonatorWarp
+    GoTo VerityBluffs_Arc2ResonatorScene
+VerityBluffs_Arc2ResonatorWarp:
+    FadeScreenOut
+    WaitFadeScreen
+    Warp MAP_HEADER_VERITY_BLUFFS, 77, 657, DIR_EAST
+    FadeScreenIn
+    WaitFadeScreen
+    ReleaseAll
+    End
+VerityBluffs_Arc2ResonatorScene:
     WaitTime 20, VAR_RESULT
     ApplyMovement LOCALID_PLAYER, VerityBluffs_Movement_FaceNorth
     ApplyMovement LOCALID_ARC2_ALICE, VerityBluffs_Movement_FaceSouth

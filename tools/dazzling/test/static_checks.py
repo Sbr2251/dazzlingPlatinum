@@ -1099,7 +1099,7 @@ def check_vars_flags(root):
 # window, so they are named here with the check that protects them; the rest of the audit is
 # classified rather than silently skipped.
 _GIFT_PREFLIGHTED = {
-    "LakeVerity_Arc1OnFrameReturnStart": "CanFitItem ITEM_ECLIPSE_SHARD",
+    "LakeVerity_Arc1ReturnScene": "CanFitItem ITEM_ECLIPSE_SHARD",
     "SandgemTownLab_OnFrame_GetPokedexStart": "CanFitItem ITEM_PORTAL_READER",
     "SandgemTownLab_EnableNationalDex": "GoToIfCannotFitItem ITEM_POKE_RADAR",
     "Route202_CheckStartCatchingTutorial": "GoToIfCannotFitItem ITEM_TOWN_MAP",
