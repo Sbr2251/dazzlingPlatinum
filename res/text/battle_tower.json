@@ -1133,6 +1133,16 @@
         "A Ribbon will be awarded to the\n",
         "participating Pokémon!"
       ]
+    },
+    {
+      "id": "BattleTower_Text_WiFiClosed",
+      "en_US": [
+        "I am sorry, but Nintendo Wi-Fi\n",
+        "Connection has closed.\r",
+        "I cannot send results, download\n",
+        "Battle Rooms, or check the leaders\f",
+        "for you."
+      ]
     }
   ]
 }

@@ -204,6 +204,28 @@
         "Sorry, we’re getting things ready.\n",
         "Please come back later."
       ]
+    },
+    {
+      "id": "PokemonCenterB1FCommon_Text_WiFiClubClosed",
+      "en_US": [
+        "Welcome to the Pokémon Wi-Fi Club!\r",
+        "I am sorry, but Nintendo Wi-Fi\n",
+        "Connection has closed, so the Club\f",
+        "can no longer be opened.\r",
+        "You can still meet people on the\n",
+        "second floor for trades and\f",
+        "Colosseum battles."
+      ]
+    },
+    {
+      "id": "PokemonCenterB1FCommon_Text_WiFiPlazaClosed",
+      "en_US": [
+        "Hello. I am sorry, but the Pokémon\n",
+        "Center Wi-Fi Plaza has closed.\r",
+        "Nintendo Wi-Fi Connection is no\n",
+        "longer available, so I cannot show\f",
+        "you in."
+      ]
     }
   ]
 }

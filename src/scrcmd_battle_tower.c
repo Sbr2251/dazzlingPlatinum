@@ -112,7 +112,16 @@ BOOL ScrCmd_CallBattleTowerFunction(ScriptContext *ctx)
         *destVar = BattleTower_CheckHaveWifiDownloadData(ctx->fieldSystem->saveData);
         break;
     case BT_FUNC_UNK_16:
+#ifdef SDK_PORT
+        // One is the request task's own failure result for the upload,
+        // download and leader requests alike. Each caller treats any
+        // nonzero result as a refusal and keeps its local Tower data.
+        (void)functionArgument;
+        (void)varID;
+        *destVar = 1;
+#else
         sub_0206BCE4(ctx->task, functionArgument, varID, *destVar);
+#endif
         return TRUE;
     case BT_FUNC_SELECT_POKEMON:
         partyMenu = FieldSystem_GetScriptMemberPtr(ctx->fieldSystem, SCRIPT_MANAGER_PARTY_MANAGEMENT_DATA);
