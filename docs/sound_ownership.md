@@ -119,33 +119,48 @@ scene loads.
 There's also a plain bug in the blocking flush retry: it casts the reserve
 list pointer to `u32`, while the first attempt sends it at full width.
 
-## The design this points to
+## What a future attempt must solve
 
-One ordered stream, one active writer, and explicit retirement:
+The game still runs the original transport described above. A single-owner
+queue was tried in December 2026 and dropped after review, because its tests
+passed while ThreadSanitizer and targeted probes found the guarantees
+underneath them missing. The shape still looks right -- one ordered stream,
+one active writer, explicit retirement, then a small allowlisted set of
+external controls -- but a future attempt has to close these holes first:
 
-1. The game keeps handles, faders, heaps and command production. PXI keeps
-   transporting, but it copies sound work into a bounded queue instead of
-   running it. Legacy timer and alarm work stays on PXI, since it spawns and
-   joins threads, and a barrier keeps it in order with the sequencer work
-   around it.
-2. The audio driver drains the queue between mixing blocks. The silent
-   fallback takes over only after the device driver has stopped, and lockstep
-   gives the job to the game thread at the existing frame boundary instead of
-   either. A token makes "one active writer" a checked fact rather than a
-   comment, and the callback never waits for it.
-3. Bank link changes and retirements travel in the same stream, after the
-   commands the game had already queued. A heap clear or rollback fences
-   before it frees anything, so reuse waits for the owner to detach voices
-   and cached references. Ranges are half-open and pointer-width, and a
-   retiring wave doesn't finish a paused player.
-4. A synchronous wait services the queue itself when no driver can, without
-   advancing ticks, samples or alarms. Queue emptiness isn't the signal;
-   sequence numbers and the finished tag are.
-
-External controls come after that, and only the small allowed set. The
-sequencer handlers write by byte offset with no checking at all, so the
-decoder has to allowlist the exact field, width, player and track mask before
-anything reaches them.
+1. **Slot ownership ends at publication.** A fence slot can't be touched by
+   the transport after the queue publishes its copy, because the owner may
+   acknowledge it and the game may reuse it in between. Take a local copy,
+   decide who frees the slot before publishing, and prove it with a forced
+   preemption between publication, acknowledgement and reuse.
+2. **Startup and status need real synchronization.** The device starts
+   before the game, and `SND_CommandInit` exposes shared work before
+   initializing it. Publish fully initialized state before any tick can run,
+   then use snapshots or matching atomic operations on every field the game
+   reads, read-modify-writes included. A release on the finished tag doesn't
+   synchronize later ticks.
+3. **A channel isn't a voice.** The logical voice and the physical mixer
+   address can belong to different generations, so retiring a wave by
+   address alone can silence a pending replacement note or a PSG note that
+   reused the channel. Detach only the voice that owns the retiring data,
+   clear an old physical source separately, and clear stale addresses on
+   stop and format changes.
+4. **Order spans lists, not just one list.** A leading timer or alarm
+   command must wait for outstanding sequencer work from earlier flushes and
+   link operations, and sequencer batches shouldn't become visible to a tick
+   one command at a time. Track outstanding work across messages or barrier
+   unconditionally before legacy work.
+5. **Pause and reopen are part of the handoff.** The fallback reads the pause
+   flag outside any token, and a successful reopen has to publish the actual
+   running and paused state before handing over. Otherwise synchronous waits
+   can drain on the game thread beside a live callback.
+6. **The tests have to reach the limits they claim.** Recycling 256 command
+   nodes never saturates a 4,096-entry ring, and milestone samples passed
+   while the fence raced. Force a small ring or controlled stalls, assert
+   owner identity rather than a nonzero token, compare per-frame traces,
+   fail on sanitizer diagnostics from the child, and add channel-reuse,
+   relocation and lifecycle regressions. Device loss, reopen and listening
+   on real Apple hardware still need their own evidence.
 
 ## What the offline test proves
 
@@ -153,9 +168,10 @@ anything reaches them.
 memory at 44.1 and 48 kHz. It shows the render doesn't depend on the caller's
 chunk size, that authored levels keep the ratios the decibel table promises,
 and that the player fader, track fader, pitch, pan, mute and tempo ratio
-handlers already do the right thing in the SDK's own units. It also shows a
-dense mix saturates rather than wrapping, with the peak and clipped count
-printed.
+handlers already do the right thing in the SDK's own units. It also checks a
+dense mix against the clipped share and RMS saturation produces for that
+fixed fixture, because a wrapped mix would peak at the same value.
 
-It doesn't prove anything about threads or lifetime, and it isn't meant to.
-Those need the queue first, then stress and lockstep traces.
+The render exists only in the test build, and the fixture calls the
+sequencer handlers directly. It doesn't prove anything about dispatch,
+threads or lifetime, and it isn't meant to.
