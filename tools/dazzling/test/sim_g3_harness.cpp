@@ -8,9 +8,12 @@
 // of drawing it, and the hardware registers the code touches are plain
 // globals.
 //
-//   sim_g3_harness stack    matrix stack bounds
-//   sim_g3_harness dump     prints the recorded draws and final state
-//                           for the command streams in RunStreams
+//   sim_g3_harness stack       matrix stack bounds
+//   sim_g3_harness boxtest     box visibility against an exact clipper
+//   sim_g3_harness dump        prints the recorded draws and final
+//                              state for the streams in RunStreams
+//   sim_g3_harness listbounds  truncated, unaligned and owned lists
+//   sim_g3_harness lighting    every normal and light lane
 //
 // The mode a run uses comes from the environment, exactly as it does in
 // the game: SIM_G3_FAST_DL, SIM_CORRECTED_LIGHTING and, for the harness
@@ -792,12 +795,6 @@ void DumpState(const char *stage) {
            at.alphaInt, at.polygonId, dc->GetRenderVertsCount());
 }
 
-void Immediate(draw_command_type_t type, u32 word = 0) {
-    draw_msg_t msg{};
-    msg.type = type;
-    msg.data.numU32 = word;
-    SIM_HandleG3Command(&msg);
-}
 
 int RunStreams() {
     ResetState();

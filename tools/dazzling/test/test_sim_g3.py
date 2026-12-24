@@ -122,7 +122,10 @@ def run(cmd, cwd=None, env=None, what=None):
 
 
 def harness(exe, *args, env=None):
-    full = dict(os.environ)
+    full = {k: v for k, v in os.environ.items()
+            if k not in ("SIM_G3_FAST_DL", "SIM_CORRECTED_LIGHTING",
+                         "SIM_G3_TEST_CAPTURE", "SIM_G3_TEST_CONFIG_LIGHTING",
+                         "SIM_G3_STATS")}
     full.update(env or {})
     # A test that leaks a display list should fail, and so should one
     # that frees a caller-owned list twice.
@@ -169,8 +172,6 @@ def main():
                 for fast in ("0", "1"):
                     env = {"SIM_G3_FAST_DL": fast, "SIM_G3_TEST_CAPTURE": capture,
                            "SIM_G3_STATS": "1"}
-                    if os.environ.get("SIM_G3_TEST_LIGHTING") is not None:
-                        env["SIM_CORRECTED_LIGHTING"] = os.environ["SIM_G3_TEST_LIGHTING"]
                     out = harness(exe, "dump", env=env).stdout
                     lines = out.splitlines()
                     stats = [l for l in lines if l.startswith("STATS ")]
@@ -224,7 +225,7 @@ def main():
                                     % (optimisation, lighting))
                 else:
                     print("lighting %s mode=%s: decoders identical" % (optimisation, lighting))
-    if case("boxtest") or case("stack"):
+    if case("boxtest") or case("stack") or case("decoder"):
         # MemorySanitizer where the compiler has one: this is the check
         # that would have caught the old box clipper reading vertices
         # it never wrote.
@@ -246,6 +247,10 @@ def main():
                 print(harness(exe, "stack").stdout.strip())
             if case("boxtest"):
                 print(harness(exe, "boxtest").stdout.strip())
+            if case("decoder"):
+                harness(exe, "dump", env={"SIM_G3_TEST_CAPTURE": "1"})
+                harness(exe, "dump", env={"SIM_G3_FAST_DL": "0"})
+                print(harness(exe, "listbounds").stdout.strip())
         else:
             print("MemorySanitizer unavailable with this compiler; skipped")
     if args.keep:
