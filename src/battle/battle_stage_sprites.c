@@ -509,6 +509,82 @@ void BattleStage_DrawAnimSpriteManager(SpriteManager *manager, ManagedSprite *co
     }
 }
 
+void BattleStage_DrawEffectSpriteManager(SpriteManager *manager)
+{
+    struct {
+        Sprite *sprite;
+        VecFx32 position;
+        VecFx32 affineTranslation;
+        VecFx32 affineScale;
+        u8 affineOverwriteMode;
+    } saved[64];
+    int numSaved = 0, i;
+    float m[6];
+
+    if (manager == NULL || manager->sprites == NULL) {
+        return;
+    }
+
+    if (SIM_Battle3D_Gen5Enabled() && BattleGen5Cam_GetSprite2DRemap(m)) {
+        Sprite *head = &manager->sprites->sentinelData;
+        Sprite *sprite;
+        float kx = m[0];
+        float ky = m[4];
+        float k = 0.5f * (kx + ky);
+
+        if (k < 0.5f) {
+            k = 0.5f;
+        } else if (k > ANIM_COPY_MAX_SCALE) {
+            k = ANIM_COPY_MAX_SCALE;
+        }
+        kx = k;
+        ky = k;
+
+        for (sprite = head->next; sprite != head && numSaved < (int)NELEMS(saved); sprite = sprite->next) {
+            float lx = (float)sprite->position.x / FX32_ONE;
+            float ly = (float)sprite->position.y / FX32_ONE;
+            float px = m[0] * lx + m[1] * ly + m[2];
+            float py = m[3] * lx + m[4] * ly + m[5];
+
+            saved[numSaved].sprite = sprite;
+            saved[numSaved].position = sprite->position;
+            saved[numSaved].affineTranslation = sprite->affineTranslation;
+            saved[numSaved].affineScale = sprite->affineScale;
+            saved[numSaved].affineOverwriteMode = sprite->affineOverwriteMode;
+            numSaved++;
+
+            if (sprite->affineOverwriteMode == NNS_G2D_RND_AFFINE_OVERWRITE_NONE) {
+                sprite->affineOverwriteMode = NNS_G2D_RND_AFFINE_OVERWRITE_DOUBLE;
+                sprite->affineTranslation.x = 0;
+                sprite->affineTranslation.y = 0;
+                sprite->affineTranslation.z = 0;
+                sprite->affineScale.x = (fx32)(kx * FX32_ONE);
+                sprite->affineScale.y = (fx32)(ky * FX32_ONE);
+                sprite->affineScale.z = FX32_ONE;
+            } else {
+                px += (kx - 1.0f) * (float)sprite->affineTranslation.x / FX32_ONE;
+                py += (ky - 1.0f) * (float)sprite->affineTranslation.y / FX32_ONE;
+                sprite->affineScale.x = (fx32)(kx * sprite->affineScale.x);
+                sprite->affineScale.y = (fx32)(ky * sprite->affineScale.y);
+            }
+
+            sprite->position.x = (fx32)(px * FX32_ONE);
+            sprite->position.y = (fx32)(py * FX32_ONE);
+        }
+    }
+
+    SpriteList_Update(manager->sprites);
+
+    for (i = 0; i < numSaved; i++) {
+        Sprite *sprite = saved[i].sprite;
+
+        sprite->position = saved[i].position;
+        sprite->affineTranslation = saved[i].affineTranslation;
+        sprite->affineScale = saved[i].affineScale;
+        sprite->affineOverwriteMode = saved[i].affineOverwriteMode;
+    }
+}
+
 BOOL BattleStage_GetStreamFrameTiles(int battler, u8 *tiles)
 {
     // The tile order of CharacterSprite_LoadPokemonSprite (SUB_REGION_ORDER): x, y, width,

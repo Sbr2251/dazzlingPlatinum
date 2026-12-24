@@ -1,3 +1,4 @@
+#include "battle_anim/battle_anim_system.h"
 #include "sprite_system.h"
 
 #include "nitro/fx/fx.h"
@@ -128,6 +129,9 @@ void Sprite_Delete2(Sprite *sprite)
 void SpriteSystem_DrawSprites(SpriteManager *spriteMan)
 {
     GF_ASSERT(spriteMan != NULL);
+    if (BattleAnimSystem_DrawEffectSprites(spriteMan)) {
+        return;
+    }
     SpriteList_Update(spriteMan->sprites);
 }
 

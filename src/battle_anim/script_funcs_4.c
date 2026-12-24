@@ -958,21 +958,6 @@ static void BattleAnimTask_MetalClawSprite(SysTask *task, void *param)
 {
     MetalClawSpriteContext *ctx = param;
 
-    if (!BattleAnimSystem_IsContest(ctx->common.battleAnimSys) && SIM_Battle3D_Gen5Enabled()) {
-        BattleGen5CopyMap map;
-        int defender = BattleAnimSystem_GetDefender(ctx->common.battleAnimSys);
-        if (BattleGen5Cam_GetCopyMap(defender, &map)) {
-            s16 cx = (s16)map.x;
-            s16 cy = (s16)map.y - 8;
-            const s16 offX = 20;
-            const s16 offY = 24;
-            ManagedSprite_SetPositionXY(ctx->sprites[METAL_CLAW_SPRITE_CLAW_L1], cx - offX, cy);
-            ManagedSprite_SetPositionXY(ctx->sprites[METAL_CLAW_SPRITE_CLAW_L2], cx - offX, cy + offY);
-            ManagedSprite_SetPositionXY(ctx->sprites[METAL_CLAW_SPRITE_CLAW_R1], cx + offX, cy);
-            ManagedSprite_SetPositionXY(ctx->sprites[METAL_CLAW_SPRITE_CLAW_R2], cx + offX, cy + offY);
-        }
-    }
-
     if (ctx->rightClawDelay <= 0) {
         BattleAnimUtil_TickSpriteIfVisible(ctx->sprites[METAL_CLAW_SPRITE_CLAW_R1]);
         BattleAnimUtil_TickSpriteIfVisible(ctx->sprites[METAL_CLAW_SPRITE_CLAW_R2]);
