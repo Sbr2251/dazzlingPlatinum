@@ -35,6 +35,7 @@ enum NarcID { NARC_INDEX_BATTLE__SKILL__WAZA_SEQ = 0, NARC_INDEX_BATTLE__SKILL__
               NARC_INDEX_BATTLE__SKILL__BE_SEQ = 29, NARC_OTHER = 7 };
 enum HeapID { HEAP_DUMMY };
 typedef struct NARC { int numFiles; } NARC;
+typedef struct BattleSystem BattleSystem;
 typedef struct BattleContext {
     enum NarcID scriptNarc;
     int scriptFile;
@@ -44,6 +45,7 @@ typedef struct BattleContext {
     enum NarcID scriptStackNarc[BATTLE_SCRIPT_STACK_MAX];
     int scriptStackFile[BATTLE_SCRIPT_STACK_MAX];
     int scriptStackCursor[BATTLE_SCRIPT_STACK_MAX];
+    int scriptTemp;
     int battleScript[BATTLE_SCRIPT_SIZE_MAX];
     int guardAfterScript; /* battleMons follows the buffer in the real context */
 } BattleContext;
@@ -81,6 +83,13 @@ static void NARC_ReadWholeMemberByIndexPair(void *dest, enum NarcID id, int file
 static jmp_buf sStop;
 static void TestAbort(void) { longjmp(sStop, 1); }
 #define abort TestAbort
+
+/* The real lookup returns NULL for a selector it doesn't know. */
+static void *BattleScript_VarAddress(BattleSystem *sys, BattleContext *ctx, int var)
+{
+    (void)sys;
+    return var == 1234 ? &ctx->scriptTemp : NULL;
+}
 
 __FUNCTIONS__
 
@@ -241,6 +250,20 @@ int main(void)
     c.scriptCursor = 2;
     Check(STOPS(BattleScript_FetchOpcode(&c, 224)), "a reload doesn't inherit the old length");
 
+    /* A dynamic call the checker can't resolve, through its command handler. */
+    Members(); c = Ctx();
+    BattleSystem_LoadScript(&c, NARC_INDEX_BATTLE__SKILL__SUB_SEQ, 0);
+    c.battleScript[0] = 0; c.battleScript[1] = 999999; /* no such variable */
+    copies = sCopies;
+    Check(STOPS(BtlCmd_CallFromVar(NULL, &c)), "an unknown CallFromVar selector stops with a diagnostic");
+    Check(c.scriptStackPointer == 0 && sCopies == copies, "unknown selector neither pushes nor copies");
+    c.scriptCursor = 0; c.battleScript[1] = 1234; c.scriptTemp = MEMBERS + 5;
+    Check(STOPS(BtlCmd_CallFromVar(NULL, &c)), "a valid selector holding a bad member stops");
+    Check(c.scriptStackPointer == 0 && sCopies == copies, "bad dynamic member neither pushes nor copies");
+    c.scriptCursor = 0; c.scriptTemp = 2;
+    Check(BtlCmd_CallFromVar(NULL, &c) == FALSE && c.scriptStackPointer == 1 && c.scriptFile == 2,
+          "a valid dynamic call still calls");
+
     printf(sFailures ? "%d failure(s)\n" : "battle script bounds: ok\n", sFailures);
     return sFailures != 0;
 }
@@ -292,6 +315,32 @@ def check_checker():
         if cycle.returncode == 0 or "without bound" not in cycle.stderr:
             problems.append("a call cycle should fail")
 
+        # The assembler takes a label and its command on one line, so the
+        # graph has to see through the label.
+        for i, name in enumerate(names):
+            body = f"_000: Call BATTLE_SUBSCRIPT_{i + 1}\n" if i < 5 else "_000:\n"
+            write(f"res/battle/scripts/subscripts/{name}.s", body + "    End\n")
+        inline = subprocess.run([sys.executable, checker, "--root", root, "--source-only"],
+                                capture_output=True, text=True)
+        if inline.returncode == 0 or "5 nested calls" not in inline.stderr:
+            problems.append(f"five calls after inline labels should fail: {inline.stdout}{inline.stderr}")
+        # Two labels, a local label, and a jump that mustn't count.
+        chain("Call", 4)
+        write("res/battle/scripts/subscripts/subscript_0.s",
+              "_000: _001: GoToSubscript BATTLE_SUBSCRIPT_1\n    End\n")
+        if subprocess.run([sys.executable, checker, "--root", root, "--source-only"],
+                          capture_output=True, text=True).returncode != 0:
+            problems.append("an inline jump shouldn't count against the stack")
+        # The shared move member is a compiled entry point like any move.
+        chain("Call", 4)
+        write("res/moves/.shared/script_0468_0500.s",
+              "_000: Call BATTLE_SUBSCRIPT_0\n    End\n")
+        shared = subprocess.run([sys.executable, checker, "--root", root, "--source-only"],
+                                capture_output=True, text=True)
+        if shared.returncode == 0 or "5 nested calls" not in shared.stderr:
+            problems.append(f"a fifth call from the shared move script should fail: {shared.stdout}{shared.stderr}")
+        os.remove(os.path.join(root, "res/moves/.shared/script_0468_0500.s"))
+
         chain("Call", 1)
         # A one-member archive in the shape src/narc.c reads.
         def narc(words, extra=0):
@@ -335,6 +384,8 @@ def main():
         extract(SCRIPT, "static int BattleScript_FetchOpcode("),
         extract(SCRIPT, "static void BattleScript_Iter("),
         extract(SCRIPT, "static void BattleScript_JumpBy("),
+        extract(SCRIPT, "static void BattleScript_Call("),
+        extract(SCRIPT, "static BOOL BtlCmd_CallFromVar("),
     ])
     source = (HARNESS.replace("__FUNCTIONS__", functions)
               .replace("__SIZE_MAX__", constant("BATTLE_SCRIPT_SIZE_MAX"))

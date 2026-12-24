@@ -102,6 +102,11 @@ def script_graph(root):
         sources[os.path.basename(path)[:-2]] = path
     for path in glob.glob(os.path.join(root, "res/moves/*/script.s")):
         sources["move_" + path.split(os.sep)[-2]] = path
+    # res/moves/meson.build also builds the shared member for the moves past
+    # the authored ones. It only jumps today, but it's an entry point all
+    # the same, so a call added there has to count.
+    for path in glob.glob(os.path.join(root, "res/moves/.shared/script_*.s")):
+        sources["move_shared_" + os.path.basename(path)[:-2]] = path
 
     edges, errs = defaultdict(list), []
     effects = [k for k in sources if k.startswith("effect_script_")]
@@ -109,6 +114,12 @@ def script_graph(root):
     for node, path in sources.items():
         for number, line in enumerate(open(path, encoding="utf-8"), 1):
             text = line.split("//")[0].strip()
+            # The assembler takes labels and a command on one line.
+            while True:
+                stripped = re.sub(r"^[A-Za-z_.$][\w.$]*:\s*", "", text)
+                if stripped == text:
+                    break
+                text = stripped
             m = re.match(r"(Call|GoToSubscript)\s+(\S+)", text)
             if m:
                 target = by_name.get(m.group(2))

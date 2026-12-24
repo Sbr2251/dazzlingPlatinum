@@ -3557,6 +3557,11 @@ static BOOL BtlCmd_CallFromVar(BattleSystem *battleSys, BattleContext *battleCtx
     int var = BattleScript_Read(battleCtx);
 
     int *subseq = BattleScript_VarAddress(battleSys, battleCtx, var);
+    if (subseq == NULL) {
+        BattleSystem_StopMalformedScript("script call names a variable that doesn't exist",
+            (int)battleCtx->scriptNarc, battleCtx->scriptFile, battleCtx->scriptCursor,
+            battleCtx->scriptWordCount * 4, battleCtx->scriptStackPointer);
+    }
     BattleScript_Call(battleCtx, NARC_INDEX_BATTLE__SKILL__SUB_SEQ, *subseq);
 
     return FALSE;
