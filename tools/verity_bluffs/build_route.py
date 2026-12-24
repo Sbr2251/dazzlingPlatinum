@@ -102,22 +102,13 @@ def smooth(p):
 
 
 def ramp(m, x0, z0, x1, z1, a, b):
-    """Ways that climb east or west are worn earth, like the rest of the trail, with a few half-buried logs to hold the slope."""
+    """Ways that climb east or west are worn earth, like the rest of the trail."""
     n = x1 - x0
     at = lambda x: a + (b - a) * (x - x0) / n  # noqa: E731
     for x in range(x0, x1):
         for z in range(z0, z1):
             m.up("vb_road", [(x, at(x), z), (x, at(x), z + 1), (x + 1, at(x + 1), z + 1), (x + 1, at(x + 1), z)],
                  [(x * .5, z * .5), (x * .5, z * .5 + .5), (x * .5 + .5, z * .5 + .5), (x * .5 + .5, z * .5)])
-    s = 1 if b > a else -1
-    for i in range(1, n):
-        x, w = x0 + i + .12 * (-1) ** i, .10
-        p, q = z0 + .34 + .10 * (i % 2), z1 - .30 - .08 * (i % 3)
-        h = at(x)
-        m.up("vb_bark", [(x - w, at(x - w) + .07, p), (x - w, at(x - w) + .07, q), (x + w, at(x + w) + .07, q), (x + w, at(x + w) + .07, p)], [(0, 0), (0, 1.2), (.2, 1.2), (.2, 0)])
-        m.face("vb_bark", [(x - w, at(x - w) + .07, q), (x - w, at(x - w), q), (x + w, at(x + w), q), (x + w, at(x + w) + .07, q)], [(0, 0), (0, .05), (.1, .05), (.1, 0)], (0, 0, 1))
-        d = -s * (w + .22)                                        # its shade, on the downhill side
-        m.up("vb_shade", [(x - s * w, h + .02, p), (x - s * w, h + .02, q), (x + d, at(x + d) + .02, q), (x + d, at(x + d) + .02, p)], [(0, 0), (0, 1), (1, 1), (1, 0)])
 
 
 def steps(m, L, cx0):

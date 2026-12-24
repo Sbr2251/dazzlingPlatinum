@@ -204,10 +204,16 @@ class Dresser:
             n = noise(x * .8, z * .8, 70)
             if n > .30 or rnd.random() < .07:
                 self.tufts.append((x + rnd.uniform(.3, .7), z + rnd.uniform(.3, .7), rnd.uniform(.7, 1.05), rnd.randrange(2)))
+        for x, z in sorted(L.trail):                      # the trail is worn, not paved: grass comes up along its edges
+            side = [(a, b) for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)) if (x + a, z + b) not in L.trail and 0 <= x + a < W and L.surf[z + b][x + a] in GRASSY and
+                    abs(L.level(x + a, z + b) - L.level(x, z)) < .05]
+            if side and L.kind[z][x] == "flat" and rnd.random() < .42:
+                a, b = side[0]
+                self.tufts.append((x + .5 + a * .22 + rnd.uniform(-.2, .2) * (a == 0), z + .5 + b * .22 + rnd.uniform(-.2, .2) * (b == 0), rnd.uniform(.5, .8), rnd.randrange(2)))
         for x, z, h, s, aut in self.trees:
             if aut and z > 0:
-                for _ in range(2):
-                    a, b = x + rnd.uniform(-1.1, 1.1), z + rnd.uniform(-.5, 1.2)
+                for _ in range(4):
+                    a, b = x + rnd.uniform(-1.9, 1.9), z + rnd.uniform(-.6, 2.6)
                     if 0 <= a < W and 0 <= b < H and abs(ground(L, a, b) - h) < .05 and self.level_around(a, b, .55):
                         self.leaves.append((a, b, h, rnd.uniform(.8, 1.15), rnd.randrange(4)))
         for x, z in ((31.4, 12.6), (6.3, 14.6), (33.3, 16.4), (56.6, 19.8), (72.7, 16.2), (107.2, 15.9), (100.5, 19.4)):
