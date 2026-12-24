@@ -89,7 +89,7 @@ def ground_class(P, x, z):
 
 
 def add_ground(F, P, trail_tiles):
-    skip = set(L.WATER) | set(L.SPRING)
+    skip = set(L.WATER) | set(L.SPRING) | {(0, 10), (0, 11), (1, 10), (1, 11)}      # the brook runs on under the forest edge
     flat: dict[tuple[str, float], set] = {}
     for (x, z), v in P.items():
         if (x, z) in skip or v == L.S or (x, z) in SPLIT or v == L.M and z in range(10, 13):
@@ -121,7 +121,6 @@ def add_ground(F, P, trail_tiles):
         ha, hb = L.height(n + .5, z), 1.0 if z == 6 else L.height(n + .5, z + 1) if z < 6 else 1.0
         F.poly(GRASS, [(la, hb, z + 1), (lb, hb, z + 1), (lb, ha, z), (la, ha, z)],
                [(la % 1, 1), (la % 1 + .5, 1), (la % 1 + .5, 0), (la % 1, 0)])
-    # The brook ends under the forest edge, not at the seam.
     F.flat(GRASS, 0, 10, .3, 12, 1.0)
     # Turf under the spring, which is a skin of water a finger above it.
     F.flat(GRASS, 18.5, 8, 21, 10, 2.0)
@@ -136,6 +135,7 @@ CLIFFS = {
     "hollow": [(6.0, 18.0), (8.0, 18.0), (8.0, 23.0), (13.0, 23.0), (13.0, 24.0), (21.0, 24.0), (21.0, 23.0), (25.0, 23.0),
                (25.0, 22.0), (32.0, 22.0)],
     "terrace": [(20.0, 2.0), (20.0, 4.0), (18.5, 4.0), (18.5, 10.0), (27.0, 10.0)],
+    "north_step": [(20.0, 0.0), (20.0, 2.0)],
     "terrace_east": [(30.0, 10.0), (32.0, 10.0)],
     "crest_west": [(9.5, 7.0), (9.5, 2.0)],
 }
@@ -245,10 +245,10 @@ def add_steps(F, x0, x1, z0, z1, top, bottom):
     for x, d in ((x0, 1), (x1, -1)):                          # the cut's own walls: rock from the turf above down to the treads
         for i in range(n):
             za, zb, h = z0 + i * dz, z0 + (i + 1) * dz, top - (i + .5) * dh - .05
-            lip = top if za < (z0 + z1) / 2 - 1e-6 else bottom + .02
-            hi, lo = max(lip, h), min(lip, h)
+            lip = L.height(x - d * .5, (za + zb) / 2)           # the ground just outside the steps
+            hi, lo = max(lip, h + dh + .05), min(lip, h) - .03
             F.poly(ROCK, [(x, hi, za), (x, hi, zb), (x, lo, zb), (x, lo, za)], [(za / 2, .2), (zb / 2, .2), (zb / 2, .2 + (hi - lo) / 2), (za / 2, .2 + (hi - lo) / 2)],
-                   (d if lip > h else -d, 0, 0))
+                   (d if lip > h + dh / 2 else -d, 0, 0))
     for side, x in ((-1, x0 - .26), (1, x1 + .26)):
         for k, (z, r, t) in enumerate(((z0 + .10, .30, .75), (z0 + .62, .36, .9), (z0 + 1.18, .34, .95), (z0 + 1.72, .30, .8))):
             h = max(bottom, top - max(0.0, z - z0) / (z1 - z0) * (top - bottom) - .12)
@@ -285,6 +285,22 @@ def soft_shadow(F, cx, h, cz, rx, rz, segs=10):
         F.poly(SHADE, [c, a, b], [(p[0] - bx, p[2] - bz) for p in (c, a, b)])
 
 
+PROMONTORY = (13, 21, 23.6, .5, 24.04)      # x range and row of the trees on the cliff, how far they step back, where their roots stop
+
+
+def cut_south(pts, uvs, nrm, z1):
+    """Trim a flat ground card at z1 so no root shelf hangs over a cliff."""
+    zs = [p[2] for p in pts]
+    if max(p[1] for p in pts) - min(p[1] for p in pts) > .01 or max(zs) <= z1:
+        return pts, uvs, nrm
+    lo, hi = min(zs), max(zs)
+    f = (z1 - lo) / (hi - lo)
+    far = {round(p[0], 3): u for p, u in zip(pts, uvs) if p[2] == lo}
+    out = [((p[0], p[1], z1), tuple(far[round(p[0], 3)][k] + (u[k] - far[round(p[0], 3)][k]) * f for k in (0, 1))) if p[2] == hi else (p, u)
+           for p, u in zip(pts, uvs)]
+    return [o[0] for o in out], [o[1] for o in out], nrm
+
+
 def tree_template(stock, mat):
     me = next(m for m in stock["meshes"] if m["material"] == mat)
     q = me["quads"][:4]
@@ -295,9 +311,12 @@ def tree_template(stock, mat):
             for f, idx in zip(pts, q)]
 
 
-def add_tree(F, tpl, mat, cx, h, cz, scale=1.0, lean=0.0):
+def add_tree(F, tpl, mat, cx, h, cz, scale=1.0, lean=0.0, stop=None):
     for pts, uvs, nrm in tpl:
-        F.poly(mat, [(cx + x * scale + lean * y * scale, h + y * scale, cz + z * scale) for x, y, z in pts], uvs, (0, 1, 1), nrm)
+        pts = [(cx + x * scale + lean * y * scale, h + y * scale, cz + z * scale) for x, y, z in pts]
+        if stop:
+            pts, uvs, nrm = cut_south(pts, uvs, nrm, stop)
+        F.poly(mat, pts, uvs, (0, 1, 1), nrm)
 
 
 def add_forest(F, stock):
@@ -312,7 +331,8 @@ def add_forest(F, stock):
                 if (mat, cx, cz) in REMOVED_TREES:
                     continue
                 m, t = ("r202_sakura", tpl["tree01_lm41"]) if (cx, cz) in BLOSSOM else (mat, tpl[mat])
-                add_tree(F, t, m, cx, tree_height(cx, cz), cz)
+                back, stop = (PROMONTORY[3], PROMONTORY[4]) if PROMONTORY[0] <= cx <= PROMONTORY[1] and cz == PROMONTORY[2] else (0, None)
+                add_tree(F, t, m, cx, tree_height(cx, cz), cz - back, stop=stop)
         elif mat.startswith("conttree"):
             for f in me["quads"]:
                 pts = [me["positions"][j] for j in f]
@@ -321,8 +341,10 @@ def add_forest(F, stock):
                 if any(abs(cx - a) < .3 and abs(row - b) < .3 for a, b in REMOVED_ROWS):
                     continue
                 h = tree_height(cx, row)
-                F.poly(mat, [(p[0] - OX, h + p[1], p[2] - OZ) for p in pts], [me["uvs"][j] for j in f], (0, 1, 1),
-                       [me["normals"][j] for j in f])
+                back = PROMONTORY[3] if row == PROMONTORY[2] else 0
+                card = [(p[0] - OX, h + p[1], p[2] - OZ - back) for p in pts], [me["uvs"][j] for j in f], [me["normals"][j] for j in f]
+                pts, uvs, nrm = cut_south(*card, PROMONTORY[4]) if back else card
+                F.poly(mat, pts, uvs, (0, 1, 1), nrm)
     for mat, cx, cz in NEW_TREES:
         add_tree(F, tpl[mat], mat, cx, tree_height(cx, cz), cz)
     # The destination: one larger blossom leaning out over the spring, and its smaller sibling across the brook.
