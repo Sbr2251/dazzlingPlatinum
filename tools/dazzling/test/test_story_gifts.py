@@ -106,18 +106,16 @@ class G:
         raise RuntimeError(f"script did not finish {self.state()} {transcript[-5:]}")
     def snap(self,label):
         st=self.state()
-        try: objs=sorted((o['localid'],o['x'],o['z']) for o in self.cmd(cmd='objects').get('objects',[]))
-        except Exception: objs=[]
+        objs=sorted((o['localid'],o['x'],o['z']) for o in self.cmd(cmd='objects')['objects'])
+        assert objs
         shot=os.path.join(WORK,f"{self.name}-{len(self.snaps)}.bmp"); pic=None
-        try:
-            self.c.cmd({"cmd":"screenshot","path":shot}); pic=hashlib.sha256(open(shot,'rb').read()).hexdigest()[:12]
-        except Exception: pass
-        self.snaps.append((label,st.get('map'),(st.get('player') or {}).get('x'),(st.get('player') or {}).get('z'),(st.get('player') or {}).get('dir'),tuple(objs),pic))
+        self.c.cmd({"cmd":"screenshot","path":shot}); pic=hashlib.sha256(open(shot,'rb').read()).hexdigest()[:12]
+        self.snaps.append((label,st.get('map'),(st.get('player') or {}).get('x'),(st.get('player') or {}).get('z'),(st.get('player') or {}).get('dir'),tuple(objs),pic,tuple((st.get('player') or {}).get('pos_fx') or ())))
     def close(self): self.c.close()
 
 D=os.path.join(WORK,'gifts'); os.makedirs(D,exist_ok=True)
-def warp(g,m,x,z):
-    g.cmd(cmd='warp',map=m,x=x,z=z,dir='DIR_NORTH'); g.c.cmd({"cmd":"step","frames":240})
+def warp(g,m,x,z,d='DIR_NORTH'):
+    g.cmd(cmd='warp',map=m,x=x,z=z,dir=d); g.c.cmd({"cmd":"step","frames":240})
 def bag(g,*items): return g.state(bag=list(items))['bag']
 def vals(g,vars=(),flags=(),items=()):
     st=g.state(vars=list(vars),flags=list(flags),bag=list(items)); return st
@@ -376,6 +374,47 @@ def route202_walk(reload=False):
         return 'route202 walk ok'
     finally:g.close()
 
+def _to(g,axis,n):
+    for i in range(10):
+        p=g.state()['player'];dist=n-p[axis]
+        if not dist:return
+        d=('RIGHT' if dist>0 else 'LEFT') if axis=='x' else ('DOWN' if dist>0 else 'UP')
+        g.c.cmd({"cmd":"press","keys":[d],"frames":max(5,abs(dist)*15-3)});g.c.cmd({"cmd":"step","frames":40})
+        if g.state().get('in_battle'):g.run(win=True)
+def foot(name,still_full=False):
+    if name=='lake':
+        kw=dict(vars=[('VAR_ARC1_PROGRESS',7)],free=('ITEM_ECLIPSE_SHARD',),fill=('keyItems',)); item='ITEM_ECLIPSE_SHARD'; start=('MAP_HEADER_LAKE_VERITY',32,31)
+    else:
+        kw=dict(vars=[('VAR_ARC2_PROGRESS',16)],free=('ITEM_RESONATOR',),fill=('keyItems',)); item='ITEM_RESONATOR'; start=('MAP_HEADER_VERITY_BLUFFS',77,657)
+    p,f=make(f'foot-{name}-{still_full}',**kw);g=G(f'foot-{name}-{still_full}',p);g.capture=True
+    warp(g,*start,('DIR_EAST',) if name=='bluffs' else ());g.run()
+    _to(g,'z',29 if name=='lake' else 657)
+    if name=='bluffs':_to(g,'x',72)
+    if not still_full:g.cmd(cmd='remove_item',item=f['keyItems'],qty=1)
+    assert g.cmd(cmd='save')['ok'];shutil.copy(g.c.save_path,p+'.r');g.close();g=G(f'foot-{name}-r',p+'.r');g.capture=True
+    try:
+        g.run()
+        if name=='lake':
+            for i,v in enumerate([30,24,37,51,39,52,45,51,48,47]):_to(g,'xz'[1-i%2],v)
+            g.c.cmd({"cmd":"press","keys":["DOWN"],"frames":200});g.c.cmd({"cmd":"step","frames":60});assert 'LAKEFRONT' in g.state()['map'],g.state()
+            g.c.cmd({"cmd":"press","keys":["UP"],"frames":200});g.c.cmd({"cmd":"step","frames":60})
+        else:
+            _to(g,'z',658);_to(g,'x',46);g.c.cmd({"cmd":"press","keys":["DOWN"],"frames":130});g.c.cmd({"cmd":"step","frames":60});assert 'GATE' in g.state()['map'],g.state()
+            g.c.cmd({"cmd":"press","keys":["UP"],"frames":170});g.c.cmd({"cmd":"step","frames":60})
+        st,tr=g.run(win=True)
+        if still_full:
+            assert any('Bag' in t for t in tr) and bag(g,item)[item]==0 and st['field_ready'],(st,tr)
+            assert (st['player']['x'],st['player']['z'])!=(32,31) if name=='lake' else (st['player']['x'],st['player']['z'])!=(77,657)
+        else:
+            assert bag(g,item)[item]==1,(st,tr)
+            before=(g.state()['player']['x'],g.state()['player']['z'])
+            for k in ('LEFT','DOWN','RIGHT','UP'):
+                g.c.cmd({"cmd":"press","keys":[k],"frames":90});g.c.cmd({"cmd":"step","frames":60});g.run(win=True)
+                if (g.state()['player']['x'],g.state()['player']['z'])!=before:break
+            assert (g.state()['player']['x'],g.state()['player']['z'])!=before
+        return f'{name} foot {"full" if still_full else "retry"} ok {g.state()["player"]}'
+    finally:g.close()
+
 def jobs():
     J=[]
     for c in TALK:
@@ -387,6 +426,7 @@ def jobs():
     for c in FRAME:
         for mode in ('normal','full','old'): J.append((f"{c[0]}-{mode}",lambda c=c,mode=mode:frame_case(c,mode)))
     J.append(('pal-reload',pal_reload));J.append(('lab-door',lab_door));J += [(f'route202-walk-{r}',lambda r=r:route202_walk(r)) for r in (False,True)]
+    J += [(f'foot-{n}-{r}',lambda n=n,r=r:foot(n,r)) for n in ('lake','bluffs') for r in (False,True)]
     J += [(f'shard-{q}',lambda q=q:shard_qty(q)) for q in (0,1,2)]
     return J
 
@@ -534,11 +574,11 @@ def _scene(name,game,full=False):
             warp(g,'MAP_HEADER_LAKE_VERITY',32,31);g.run()
             if full: free_slot();warp(g,'MAP_HEADER_JUBILIFE_CITY',170,750);g.run();warp(g,'MAP_HEADER_LAKE_VERITY',32,31);g.run()
         elif name=='resonator':
-            warp(g,'MAP_HEADER_VERITY_BLUFFS',77,657);g.run()
-            if full: free_slot();warp(g,'MAP_HEADER_JUBILIFE_CITY',170,750);g.run();warp(g,'MAP_HEADER_VERITY_BLUFFS',77,657);g.run()
+            warp(g,'MAP_HEADER_VERITY_BLUFFS',77,657,'DIR_EAST');g.run()
+            if full: free_slot();warp(g,'MAP_HEADER_JUBILIFE_CITY',170,750);g.run();warp(g,'MAP_HEADER_VERITY_BLUFFS',77,657,'DIR_EAST');g.run()
         elif name=='palpad':
-            warp(g,'MAP_HEADER_SANDGEM_TOWN_POKECENTER_B1F',8,9);g.run(keys='B')
-            if full: free_slot();warp(g,'MAP_HEADER_JUBILIFE_CITY',170,750);g.run();warp(g,'MAP_HEADER_SANDGEM_TOWN_POKECENTER_B1F',8,9);g.run(keys='B')
+            warp(g,'MAP_HEADER_SANDGEM_TOWN_POKECENTER_1F',12,10);g.run();_walk(g,'RIGHT',300,keys='B')
+            if full: free_slot();warp(g,'MAP_HEADER_SANDGEM_TOWN_POKECENTER_1F',12,10);g.run();_walk(g,'RIGHT',300,keys='B')
         elif name=='maylene':
             warp(g,'MAP_HEADER_VEILSTONE_CITY',727,625);g.run();g.cmd(cmd='talk',localid='LOCALID_ARC2_MAYLENE');g.run(win=True)
             if full: free_slot();g.cmd(cmd='talk',localid='LOCALID_ARC2_MAYLENE');g.run(win=True)
