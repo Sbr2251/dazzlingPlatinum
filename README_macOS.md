@@ -56,6 +56,7 @@ time, and the circle wipes around the Town Map and encounters open as
 circles, both at their original cadence. `RowEffects=false` under
 `[General]` in `sim_config.ini` (or `SIM_ROW_EFFECTS=0`) keeps the old
 one-line rendering for comparison.
+
 `CorrectedLighting=true` in `sim_config.ini` under `[General]` reads
 model normals and light directions with their sign, the way the DS
 packed them. The default keeps the older unsigned reading, because the
