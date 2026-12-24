@@ -71,7 +71,7 @@ def perms():
     for z in range(25,30):
         assert P[20,z]==W; P[20,z]=T
     return P
-EV={'Tristan':(6,13),'Natalie':(21,18),'Alice':(10,27),'SignSandgem':(25,25),'SignJubilife':(16,2),'SignTips':(16,15),'Potion':(2,6),'OldMan':(10,20),'Father':(17,8)}
+EV={'Tristan':(6,13),'Natalie':(21,18),'Logan':(12,8),'Alice':(10,27),'SignSandgem':(25,25),'SignJubilife':(16,2),'SignTips':(16,15),'Potion':(2,6),'OldMan':(10,20),'Father':(17,8)}
 def bfs(P,start,block=()):
     seen={start};q=deque(seen)
     while q:

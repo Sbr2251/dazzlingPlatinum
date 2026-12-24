@@ -225,6 +225,8 @@ def through(out):
         print("  battles:", g.battles, flush=True)
         if EARLY.exists() and not any(6 in (x, x + 1) and 13 < z < 18 for _, (x, z) in g.battles):
             g.fail.append("Tristan never challenged the player")
+        if EARLY.exists() and not any(z in (8, 9) and 13 <= x <= 15 for _, (x, z) in g.battles):
+            g.fail.append("Logan never challenged the player")
         return g.fail
     finally:
         g.close()

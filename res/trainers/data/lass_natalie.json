@@ -9,26 +9,25 @@
     "double_battle": false,
     "party": [
         {
-            "species": "SPECIES_WURMPLE",
+            "species": "SPECIES_ODDISH",
             "form": 0,
-            "level": 4,
+            "level": 5,
             "item": null,
             "moves": [
-                "MOVE_TACKLE",
-                "MOVE_STRING_SHOT"
+                "MOVE_ABSORB",
+                "MOVE_SWEET_SCENT"
             ],
             "iv_scale": 0,
             "ball_seal": 0
         },
         {
-            "species": "SPECIES_LILLIPUP",
+            "species": "SPECIES_VULPIX",
             "form": 0,
-            "level": 5,
+            "level": 6,
             "item": null,
             "moves": [
-                "MOVE_TACKLE",
-                "MOVE_LEER",
-                "MOVE_ODOR_SLEUTH"
+                "MOVE_EMBER",
+                "MOVE_TAIL_WHIP"
             ],
             "iv_scale": 0,
             "ball_seal": 0
@@ -38,7 +37,7 @@
         {
             "type": "TRMSG_PRE_BATTLE",
             "en_US": [
-                "Lillipup, wait up!\r",
+                "Vulpix, wait up!\r",
                 "Oh! You want to battle, too?\r"
             ]
         },
@@ -52,13 +51,13 @@
             "type": "TRMSG_POST_BATTLE",
             "en_US": [
                 "See that bench by the brook?\r",
-                "I bet Lillipup beats me there."
+                "I bet Vulpix beats me there."
             ]
         },
         {
             "type": "TRMSG_REMATCH",
             "en_US": [
-                "Lillipup heard you coming!\n",
+                "Vulpix heard you coming!\n",
                 "One more battle?\r"
             ]
         }

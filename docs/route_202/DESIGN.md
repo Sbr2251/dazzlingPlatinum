@@ -31,7 +31,7 @@ height in half tiles. Print it with `python3 tools/route_202/r202_layout.py`.
   5  ##"""""".#.......####""""""...##   h 22222222221111111144444444444444
   6  ##P""""""#.......####""""""...##   h 22222222222222222244444444444444
   7  ##""""""".........#...""""....##   h 22222222222222222244444444444444
-  8  ##"""""".##......F###.........##   h 22222222222222222244444444444444
+  8  ##"""""".##.L....F###.........##   h 22222222222222222244444444444444
   9  ##""""......#===######........##   h 22222222222222222244444444444444
  10  ##~~~~~~~~~~~===~~~~~#vvvv#SSS##   h 22222222222222222222222222244422
  11  ##~~~~~~~~~~~===~~~~~.."""#SSS##   h 22222222222222222222222222222222
@@ -59,7 +59,9 @@ height in half tiles. Print it with `python3 tools/route_202/r202_layout.py`.
 
 ## Rules the tests hold
 
-- Both grass bands and Alice's scene are mandatory. Tristan can't be walked around; Natalie and the terrace are optional.
+- Both grass bands and Alice's scene are mandatory. Tristan (top of the steps) and Logan (north end of the bridge) can't be walked
+  around; Natalie and the terrace are optional.
+- The three trainers field six different species, none of which live in the grass here or on a neighbouring route.
 - The trail never touches encounter grass, a hop, water or a blocked tile, here or in the neighbouring chunks.
 - Collision height matches the drawn ground at every walkable tile. Hop rows slope, so a hop glides down.
 - Sandgem's and Jubilife's chunks gain only the trail's last tiles. Area texture set 006 is append-only.

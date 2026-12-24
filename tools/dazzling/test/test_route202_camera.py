@@ -319,12 +319,12 @@ def main():
 
     # Trainers keep their sight tiles readable. Tristan looks south down
     # the west side from the brook cross-fade; Natalie sits in the east
-    # grass in Alice's quieter beat.
-    for local_id, rows in (("LOCALID_YOUNGSTER_TRISTAN", range(1, 6)),
-                           ("LOCALID_LASS_NATALIE", range(1, 3))):
+    # grass in Alice's quieter beat, and Logan looks across the bridge's north end.
+    for local_id, (dx, dz) in (("LOCALID_YOUNGSTER_TRISTAN", (0, 1)), ("LOCALID_LASS_NATALIE", (0, 1)),
+                               ("LOCALID_YOUNGSTER_LOGAN", (1, 0))):
         trainer = event(local_id)
-        for tiles_south in rows:
-            x, z = trainer["x"], trainer["z"] + tiles_south
+        for step in range(1, trainer["trainer"]["sight_range"] + 1):
+            x, z = trainer["x"] + dx * step, trainer["z"] + dz * step
             centre = ndc(trainer["x"] - x, trainer["z"] - z, target(x, z)[0])
             check(f"{local_id}_seen_from_{x}_{z}",
                   abs(centre[0]) < 0.9 and abs(centre[1]) < 0.6, f"centre at {centre}")

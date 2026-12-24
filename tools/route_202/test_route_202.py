@@ -92,9 +92,18 @@ def main() -> int:
         if "trainer" not in o:
             continue
         x, z = where[o["id"]]
-        sight = {(x, z + k) for k in range(1, o["trainer"]["sight_range"] + 1)}
+        dx, dz = {"DIR_SOUTH": (0, 1), "DIR_EAST": (1, 0)}[o["initial_dir"]]
+        sight = {(x + dx * k, z + dz * k) for k in range(1, o["trainer"]["sight_range"] + 1)}
         check(o["id"] + "_sees_clear_ground", all(P[t] == L.W for t in sight), str(sight))
         check(o["id"] + "_pacing", (gate in L.bfs(P, start, solid | sight)) == (o["id"] == "LOCALID_LASS_NATALIE"))
+    # Trainers bring something new: nobody fields a Pokemon that lives in the grass here or on a neighbouring route.
+    local = set()
+    for m in ("route_201", "route_202", "route_203", "route_204_south", "route_218", "route_219", "lake_verity"):
+        local |= set(re.findall(r"SPECIES_\w+", (ROOT / f"res/field/maps/{m}/encounters.json").read_text()))
+    fielded = [p["species"] for o in events["object_events"] if "trainer" in o
+               for p in json.loads((ROOT / f"res/trainers/data/{o['trainer']['id'][8:].lower()}.json").read_text())["party"]]
+    check("three_trainers_six_species", len(fielded) == len(set(fielded)) == 6, str(fielded))
+    check("trainers_bring_new_species", not local & set(fielded), str(local & set(fielded)))
     check("hops_only_go_down", all(L.height(x + .5, z - .5) - L.height(x + .5, z + 1.5) == 1 for (x, z), v in P.items() if v == L.L))
     check("bridge_on_the_city_axis", B.CENTRE == 14.5 and (B.X0 + B.X1) / 2 == B.CENTRE)
 
