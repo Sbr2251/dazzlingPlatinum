@@ -1,7 +1,12 @@
 #!/usr/bin/env python3
 """Story gifts in the real game: normal, a full bag then a retry, and an old broken save.
 
-    python3 tools/dazzling/test/test_story_gifts.py [case-substring ...]
+    python3 tools/dazzling/test/test_story_gifts.py [--baseline PATH] [case-substring ...]
+
+The compare cases run the same save and input on a baseline build, which the
+caller names with --baseline or DZ_BASE. With neither given they skip and say
+so, because a path under one machine's directories isn't a baseline anyone
+else has.
 
 Each case crafts a copy of fixture_field.sav (a pocket filled slot by slot, since key items
 have more slots than distinct items), boots it directly, and drives the real script. A full
@@ -338,7 +343,7 @@ def pal_reload():
     finally:g.close()
 
 def lab_door():
-    p,f=make('labdoor',vars=[('VAR_SANDGEM_TOWN_LAB_STATE',0),('VAR_ARC1_PROGRESS',10),('VAR_SANDGEM_TOWN_STATE',1)],items=[('ITEM_ECLIPSE_SHARD',2)],flags=[('FLAG_HIDE_SANDGEM_TOWN_LAB_PROF_ROWAN',0),('FLAG_HIDE_SANDGEM_TOWN_LAB_COUNTERPART',0),('FLAG_HIDE_SANDGEM_TOWN_COUNTERPART',0)],fill=('keyItems',),free=('ITEM_PORTAL_READER',));g=G('labdoor',p)
+    p,f=make('labdoor',vars=[('VAR_SANDGEM_TOWN_LAB_STATE',0),('VAR_ARC1_PROGRESS',10),('VAR_SANDGEM_TOWN_STATE',1),('VAR_ROUTE_202_STATE',0)],items=[('ITEM_ECLIPSE_SHARD',2)],flags=[('FLAG_HIDE_SANDGEM_TOWN_LAB_PROF_ROWAN',0),('FLAG_HIDE_SANDGEM_TOWN_LAB_COUNTERPART',0),('FLAG_HIDE_SANDGEM_TOWN_COUNTERPART',0)],fill=('keyItems',),free=('ITEM_PORTAL_READER',));g=G('labdoor',p)
     warp(g,'MAP_HEADER_SANDGEM_TOWN_POKEMON_RESEARCH_LAB',7,14);g.run()
     assert g.cmd(cmd='save')['ok'];shutil.copy(g.c.save_path,p+'.r');g.close();g=G('labdoor2',p+'.r')
     try:
@@ -351,17 +356,70 @@ def lab_door():
         assert bag(g,'ITEM_PORTAL_READER')['ITEM_PORTAL_READER']==1
         walk('DOWN',800);st,tr=g.run()
         assert any('This way' in t for t in tr) and g.state(vars=['VAR_SANDGEM_TOWN_STATE'])['vars']['VAR_SANDGEM_TOWN_STATE']==2,(st,tr)
+        # The escort leaves the player south of the seam and takes Alice all
+        # the way to her Route 202 tile before removing her, so crossing on
+        # foot finds the second Alice waiting there rather than spawning her
+        # somewhere the first one never went.
+        assert (st['player']['x'],st['player']['z'])==(185,832),st['player']
+        walk('UP',300);st,tr=g.run(win=True)
+        alice=[o for o in g.cmd(cmd='objects')['objects'] if o.get('name')=='LOCALID_COUNTERPART']
+        assert st['map']=='MAP_HEADER_ROUTE_202' and [(o['x'],o['z']) for o in alice]==[(170,827)],(st,alice)
         return 'lab door ok'
     finally:g.close()
 
+def _alice(g):
+    return [(o['x'],o['z']) for o in g.cmd(cmd='objects')['objects'] if o.get('name')=='LOCALID_COUNTERPART']
+def route202_normal():
+    # Alice waits at (170, 827) on the redesigned route and walks eight
+    # tiles east, then one north and one more east, to meet the player.
+    p,f=make('r202-normal-walk',vars=[('VAR_ARC1_PROGRESS',11),('VAR_ROUTE_202_STATE',0)]);g=G('r202-normal-walk',p)
+    try:
+        warp(g,'MAP_HEADER_ROUTE_202',184,826);g.run()
+        assert _alice(g)==[(170,827)],_alice(g)
+        def walk(k,n=500):
+            g.c.cmd({"cmd":"press","keys":[k],"frames":n});g.c.cmd({"cmd":"step","frames":60});return g.run(win=True)
+        st,tr=walk('LEFT')
+        assert bag(g,'ITEM_POKE_BALL','ITEM_TOWN_MAP')=={'ITEM_POKE_BALL':5,'ITEM_TOWN_MAP':1},tr
+        v=g.state(vars=['VAR_ARC1_PROGRESS','VAR_ROUTE_202_STATE'])['vars']
+        assert v=={'VAR_ARC1_PROGRESS':12,'VAR_ROUTE_202_STATE':1} and _alice(g)==[],(v,_alice(g))
+        # Crossing the trigger again gives nothing a second time.
+        _to(g,'x',182);_to(g,'x',179);g.run(win=True)
+        assert bag(g,'ITEM_POKE_BALL','ITEM_TOWN_MAP')=={'ITEM_POKE_BALL':5,'ITEM_TOWN_MAP':1}
+        return 'route202 normal walk ok'
+    finally:g.close()
 def route202_walk(reload=False):
     p,f=make(f'r202-{reload}',vars=[('VAR_ARC1_PROGRESS',11),('VAR_ROUTE_202_STATE',0)],items=[('ITEM_POKE_BALL',999)],free=('ITEM_TOWN_MAP',));g=G(f'r202-{reload}',p)
     warp(g,'MAP_HEADER_ROUTE_202',184,826);g.run()
+    assert _alice(g)==[(170,827)],_alice(g)
     def walk(k,n=500):
         g.c.cmd({"cmd":"press","keys":[k],"frames":n});g.c.cmd({"cmd":"step","frames":60});return g.run(win=True)
-    st,tr=walk('LEFT'); assert any('Bag' in t for t in tr) and g.state()['player']['x']==181,(g.state()['player'],tr)  # Sandgem side
+    st,tr=walk('LEFT')
+    # The warning comes before Alice moves, and the step back east lands on
+    # (181, 826): walkable ground on the new map, with the signpost clear
+    # of it and Alice still waiting where she was.
+    assert any('Bag' in t for t in tr) and (g.state()['player']['x'],g.state()['player']['z'])==(181,826),(g.state()['player'],tr)
+    assert _alice(g)==[(170,827)] and g.state()['field_ready']
+    v=g.state(vars=['VAR_ARC1_PROGRESS','VAR_ROUTE_202_STATE'])['vars']
+    assert v=={'VAR_ARC1_PROGRESS':11,'VAR_ROUTE_202_STATE':0},v
+    assert bag(g,'ITEM_POKE_BALL','ITEM_TOWN_MAP')=={'ITEM_POKE_BALL':999,'ITEM_TOWN_MAP':0}
+    if not reload:
+        # No way past on foot. North, the trail dead-ends at z=824 with
+        # trees west of it; south, the player can reach (180, 831) below
+        # the trigger, but the west tile is blocked and walking north from
+        # there runs straight into the trigger and its warning again.
+        walk('UP',300);walk('LEFT',300)
+        assert (g.state()['player']['x'],g.state()['player']['z'])==(181,824),g.state()['player']
+        walk('RIGHT',300);walk('UP',300);walk('LEFT',600)
+        assert g.state()['player']['x']>=181 and g.state()['map']=='MAP_HEADER_ROUTE_202',g.state()
+        walk('DOWN',100);_to(g,'x',181);walk('DOWN',400);walk('LEFT',300)
+        assert (g.state()['player']['x'],g.state()['player']['z'])==(180,831),g.state()['player']
+        st,tr=walk('UP',300)
+        assert any('Bag' in t for t in tr) and (g.state()['player']['x'],g.state()['player']['z'])==(181,829),(g.state()['player'],tr)
+        assert g.state(vars=['VAR_ARC1_PROGRESS'])['vars']['VAR_ARC1_PROGRESS']==11
+        _to(g,'z',826)
     if reload:
         assert g.cmd(cmd='save')['ok'];shutil.copy(g.c.save_path,p+'.r');g.close();g=G('r202-r',p+'.r');g.run()
+        assert _alice(g)==[(170,827)] and (g.state()['player']['x'],g.state()['player']['z'])==(181,826)
     try:
         g.c.cmd({"cmd":"press","keys":["X"],"frames":10});g.c.cmd({"cmd":"step","frames":120});assert not g.state()['field_ready']
         for k in ('DOWN','DOWN','DOWN','A'):
@@ -370,6 +428,11 @@ def route202_walk(reload=False):
             g.c.cmd({"cmd":"press","keys":["B"],"frames":10});g.c.cmd({"cmd":"step","frames":120})
         g.cmd(cmd='remove_item',item='ITEM_POKE_BALL',qty=999);walk('LEFT')
         assert bag(g,'ITEM_POKE_BALL','ITEM_TOWN_MAP')=={'ITEM_POKE_BALL':5,'ITEM_TOWN_MAP':1} and g.state(vars=['VAR_ARC1_PROGRESS'])['vars']['VAR_ARC1_PROGRESS']==12
+        assert g.state(vars=['VAR_ROUTE_202_STATE'])['vars']['VAR_ROUTE_202_STATE']==1 and _alice(g)==[]
+        # The retry lands once: crossing again changes nothing, and only
+        # now does the route west open.
+        _to(g,'x',182);_to(g,'x',179);g.run(win=True)
+        assert bag(g,'ITEM_POKE_BALL','ITEM_TOWN_MAP')=={'ITEM_POKE_BALL':5,'ITEM_TOWN_MAP':1}
         walk('LEFT',900); assert g.state()['player']['x']<180  # onward travel opens only now
         return 'route202 walk ok'
     finally:g.close()
@@ -425,7 +488,7 @@ def jobs():
         for mode in ('normal','full','old'): J.append((f"{c[0]}-{mode}",lambda c=c,mode=mode:coord_case(c,mode)))
     for c in FRAME:
         for mode in ('normal','full','old'): J.append((f"{c[0]}-{mode}",lambda c=c,mode=mode:frame_case(c,mode)))
-    J.append(('pal-reload',pal_reload));J.append(('lab-door',lab_door));J += [(f'route202-walk-{r}',lambda r=r:route202_walk(r)) for r in (False,True)]
+    J.append(('pal-reload',pal_reload));J.append(('lab-door',lab_door));J.append(('route202-normal-walk',route202_normal));J += [(f'route202-walk-{r}',lambda r=r:route202_walk(r)) for r in (False,True)]
     J += [(f'foot-{n}-{r}',lambda n=n,r=r:foot(n,r)) for n in ('lake','bluffs') for r in (False,True)]
     J += [(f'shard-{q}',lambda q=q:shard_qty(q)) for q in (0,1,2)]
     return J
@@ -436,7 +499,8 @@ def pickup_shop():
         if mode=='full':kw['fill']=('medicine',)
         p,f=make('pickup-'+mode,**kw);g=G('pickup-'+mode,p)
         try:
-            warp(g,'MAP_HEADER_ROUTE_202',162,808);g.run();g.cmd(cmd='talk',localid='LOCALID_ITEM_POTION');st,tr=g.run()
+            # South of the redesigned route's Potion at (162, 806).
+            warp(g,'MAP_HEADER_ROUTE_202',162,807);g.run();g.cmd(cmd='talk',localid='LOCALID_ITEM_POTION');st,tr=g.run()
             if mode=='full':
                 assert bag(g,'ITEM_POTION')['ITEM_POTION']==0
                 g.cmd(cmd='remove_item',item=f['medicine'],qty=1);g.cmd(cmd='talk',localid='LOCALID_ITEM_POTION');g.run()
@@ -525,7 +589,7 @@ def old():
         return 'old broken 57: control, no retroactive grant ok'
     finally:g.close()
 
-BASE=os.environ.get('DZ_BASE','/data/users/sreddy9/dp-modern/lanes/basemain/build_linux_dev/main')
+BASE=os.environ.get('DZ_BASE')
 def _walk(g,k,n=600,keys='A'):
     g.c.cmd({"cmd":"press","keys":[k],"frames":n});g.c.cmd({"cmd":"step","frames":120});return g.run(keys=keys,win=True)
 def _scene(name,game,full=False):
@@ -595,7 +659,8 @@ def _scene(name,game,full=False):
         return ([s[:6]+(s[7],) for s in g.snaps],g.state(vars=vs,bag=its) if vs or its else {},[s[6] for s in g.snaps])
     finally:g.close()
 def compare(name):
-    if not os.path.exists(BASE): return name+' compare skipped (no baseline)'
+    if not BASE: return name+' compare SKIPPED: no baseline given (pass --baseline PATH or set DZ_BASE)'
+    if not os.path.exists(BASE): raise FileNotFoundError(f'baseline build {BASE} does not exist')
     old=_scene(name,BASE); new=_scene(name,GAME); retry=_scene(name,GAME,full=True)
     if name=='palpad': # integration rewrote the Wi-Fi text; positions still strict
         old=([(x[1:],) for x in old[0]],old[1],old[2]);new=([(x[1:],) for x in new[0]],new[1],new[2]);retry=([(x[1:],) for x in retry[0]],retry[1],retry[2])
@@ -617,7 +682,12 @@ def all_jobs():
     J += [(f'compare-{n}',lambda n=n:compare(n)) for n in ('lab','route202','eclipse','resonator','palpad','journal','oldrod','maylene','bicycle','explorer','superrod','goodrod','sealcase','hm06talk')]
     return J
 if __name__=='__main__':
-    want=sys.argv[1:]
+    ap=argparse.ArgumentParser(description=__doc__)
+    ap.add_argument('--baseline',help="baseline game binary for the compare cases (default: $DZ_BASE; they skip without one)")
+    ap.add_argument('cases',nargs='*',help='case substrings to run')
+    args=ap.parse_args()
+    if args.baseline: BASE=args.baseline
+    want=args.cases
     J=[j for j in all_jobs() if not want or any(w in j[0] for w in want)]
     def run1(j):
         try:return j[0],j[1](),None

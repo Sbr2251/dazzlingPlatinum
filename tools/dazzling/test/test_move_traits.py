@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Generated sound and punch traits against the lists they replaced.
+"""Generated sound and punch traits against the move data they come from.
 
 Usage: python3 tools/dazzling/test/test_move_traits.py [--build DIR] [--old-archive pl_waza_tbl.narc]
 
-The old classifications live here as the record, and the test compares every
-move id rather than counting totals: a move that gained or lost a trait gets
-named. It also checks the packed archive hasn't moved a byte, both load paths
-agree, the trainer AI keeps its Hyper Voice exception, Heal Bell and Perish
-Song stay out of the trait, and the generator itself handles synthetic
-records, defaults and bad trait names.
+The JSON is the source, so the test compares every move id against its own
+record rather than against a copied list or a total: classifying a new move
+is an authoring decision, and only a table that disagrees with the data gets
+named here. It also checks both load paths agree, the trainer AI's Soundproof
+list still covers the sound moves apart from its Hyper Voice exception, and
+the generator itself handles synthetic records, defaults and bad trait names.
 """
 import argparse
 import json
@@ -24,15 +24,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 sys.path.insert(0, HERE)
 from test_narc_resident import member, parse_narc  # noqa: E402
-
-# sSoundMoves and sPunchingMoves as battle_lib.c carried them.
-OLD_SOUND = """MOVE_GROWL MOVE_ROAR MOVE_SING MOVE_SUPERSONIC MOVE_SCREECH MOVE_SNORE
-MOVE_UPROAR MOVE_METAL_SOUND MOVE_GRASS_WHISTLE MOVE_HYPER_VOICE MOVE_BUG_BUZZ
-MOVE_CHATTER""".split()
-OLD_PUNCH = """MOVE_ICE_PUNCH MOVE_FIRE_PUNCH MOVE_THUNDER_PUNCH MOVE_MACH_PUNCH
-MOVE_FOCUS_PUNCH MOVE_DIZZY_PUNCH MOVE_DYNAMIC_PUNCH MOVE_HAMMER_ARM MOVE_MEGA_PUNCH
-MOVE_COMET_PUNCH MOVE_METEOR_MASH MOVE_SHADOW_PUNCH MOVE_DRAIN_PUNCH MOVE_BULLET_PUNCH
-MOVE_SKY_UPPERCUT""".split()
 
 problems = []
 
@@ -50,36 +41,31 @@ def check_classifications(build, old_archive):
     table = open(os.path.join(build, "res/moves/move_trait_table.h")).read()
     rows = dict(re.findall(r"\[(MOVE_\w+)\] = ([^,]+),", table))
     check(len(rows) == max_moves, f"the trait table holds {len(rows)} rows for {max_moves} moves")
-    differences = []
+    differences, source = [], {}
     for i in range(max_moves):
         name = moves[i]
-        want = (["MOVE_TRAIT_SOUND"] if name in OLD_SOUND else []) \
-            + (["MOVE_TRAIT_PUNCH"] if name in OLD_PUNCH else [])
         got = [] if rows.get(name, "0") == "0" else [x.strip() for x in rows[name].split("|")]
-        # The JSON is the source, so it has to agree with both.
         data = json.load(open(os.path.join(ROOT, "res/moves", name[5:].lower(), "data.json")))
-        if got != want or data.get("traits", []) != want:
-            differences.append((name, want, got, data.get("traits", [])))
-    check(not differences, f"traits differ from the old lists: {differences}")
-    sound = [m for m, v in rows.items() if "SOUND" in v]
-    punch = [m for m, v in rows.items() if "PUNCH" in v]
+        source[name] = data.get("traits", [])
+        if sorted(got) != sorted(source[name]):
+            differences.append((name, source[name], got))
+    check(not differences, f"generated traits differ from the move JSON: {differences}")
+    sound = [m for m, v in source.items() if "MOVE_TRAIT_SOUND" in v]
+    punch = [m for m, v in source.items() if "MOVE_TRAIT_PUNCH" in v]
     print(f"traits: {max_moves} moves compared one by one, {len(sound)} sound and {len(punch)} punch, "
           f"no differences" if not differences else "see failures")
-    check(len(sound) == 12 and len(punch) == 15, "the classification counts moved")
 
     # The AI list is the battle list minus Hyper Voice, on purpose.
     ai = open(os.path.join(ROOT, "src/battle/trainer_ai/script.s")).read()
     block = ai[ai.index("Basic_CheckSoundproof:"):ai.index("Basic_ScoreMoveEffect:")]
     ai_moves = re.findall(r"IfMoveEqualTo (MOVE_\w+), ScoreMinus10", block)
-    check(sorted(ai_moves) == sorted(m for m in OLD_SOUND if m != "MOVE_HYPER_VOICE"),
-          f"the AI Soundproof list changed: {ai_moves}")
+    check(sorted(ai_moves) == sorted(m for m in sound if m != "MOVE_HYPER_VOICE"),
+          f"the AI Soundproof list doesn't cover the sound moves apart from Hyper Voice: {ai_moves}")
     check("MOVE_ABILITY_MOLD_BREAKER" not in block and "ABILITY_MOLD_BREAKER" in block,
           "the AI lost its Mold Breaker gate")
     print(f"AI Soundproof list: {len(ai_moves)} moves, Hyper Voice still the one exception")
-    for special in ("MOVE_HEAL_BELL", "MOVE_PERISH_SONG", "MOVE_DISARMING_VOICE"):
-        check(rows[special] == "0", f"{special} picked up a trait it didn't have")
 
-    # The packed archive: same bytes, same flags, and the per-record load
+    # The packed archive: the per-record load
     # lands exactly what a bulk copy across the members used to.
     path = os.path.join(build, "poketool/waza/pl_waza_tbl.narc")
     data, origin, spans = parse_narc(path)

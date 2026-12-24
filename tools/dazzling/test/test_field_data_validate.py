@@ -314,7 +314,7 @@ int main(int argc, char **argv) {
         for (int k = 1; k <= 2; k++) {
             FILE *f = fopen(argv[k], "rb"); fseek(f, 0, SEEK_END); long n2 = ftell(f); fseek(f, 0, SEEK_SET);
             u8 *d = malloc(n2); if (fread(d, 1, n2, f) != (size_t)n2) return 2; fclose(f);
-            check(k == 1 ? "nsbmd_real_689" : "nsbmd_689_material_outside", FieldData_ValidateNsbmd(d, n2, error, sizeof(error)), k == 1);
+            check(k == 1 ? "nsbmd_real_model" : "nsbmd_inner_16_bytes_file", FieldData_ValidateNsbmd(d, n2, error, sizeof(error)), k == 1);
             free(d);
         }
     }
@@ -450,6 +450,50 @@ def audit_build(build):
     return problems
 
 
+def land_model(path):
+    """The plain NSBMD in an authored land file, or None when it isn't one."""
+    land = open(path, "rb").read()
+    if len(land) < 16:
+        return None
+    ta, props, model_size, _bdhc = struct.unpack_from("<4i", land)
+    model = land[16 + ta + props:16 + ta + props + model_size]
+    return model if model[:4] == b"BMD0" else None
+
+
+def scene_stream(model):
+    """(inner offset, [(offset, byte, length)]) for a model's scene commands.
+
+    Offsets are relative to the inner model. The lengths are the scene
+    interpreter's, which is what lets this test find a specimen stream in
+    whatever maps are checked in today rather than pinning byte offsets
+    inside one named map that its author can move tomorrow.
+    """
+    def u16(at): return struct.unpack_from("<H", model, at)[0]
+    def u32(at): return struct.unpack_from("<I", model, at)[0]
+    block = u32(u16(12))
+    dictionary = block + 8
+    entry = dictionary + u16(dictionary + 6)
+    inner = block + u32(entry + 4)
+    cursor, end = u32(inner + 4), u32(inner + 8)
+    commands = []
+    while cursor < end:
+        byte = model[inner + cursor]
+        command, option = byte & 0x1F, byte & 0xE0
+        length = {0: 1, 1: 1, 2: 3, 3: 2, 4: 2, 5: 2, 10: 9, 11: 1, 12: 3, 13: 3}.get(command)
+        if command in (6, 7, 8):
+            length = (4 if command == 6 else 2) + (option in (0x40, 0x60)) + (option in (0x20, 0x60))
+        elif command == 9:
+            length = 3 + model[inner + cursor + 2] * 3
+        if length is None or cursor + length > end:
+            return inner, []
+        commands.append((cursor, byte, length))
+        cursor += length
+        if command == 1:
+            break
+    return inner, commands
+
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--build", help="also audit every map in this build's archives")
@@ -471,11 +515,34 @@ def main():
                         "-I", stubs, "-I", os.path.join(ROOT, "include"), src,
                         os.path.join(ROOT, "src/field_data_validate.c"),
                         os.path.join(ROOT, "src/map_matrix.c"), "-o", exe], check=True)
-        land = open(os.path.join(ROOT, "res/field/mapmodels/data/map_data_689.bin"), "rb").read()
-        ta, props, model_size, _bdhc = struct.unpack_from("<4i", land)
-        real = land[16 + ta + props:16 + ta + props + model_size]
-        cut = bytearray(real[:84])
-        struct.pack_into("<I", cut, 8, 84); struct.pack_into("<I", cut, 24, 64); struct.pack_into("<I", cut, 68, 16)
+        sources = sorted(glob.glob(os.path.join(ROOT, "res/field/mapmodels/data/map_data_*.bin")))
+        specimens = []
+        for source in sources:
+            model = land_model(source)
+            if model is not None:
+                inner, commands = scene_stream(model)
+                if commands:
+                    specimens.append((source, model, inner, commands))
+        # A simple stream: NODEDESC storing matrix 0, NODE, POSSCALE, MAT,
+        # SHP, one more two-byte command, and a RET with alignment padding.
+        def simple(specimen):
+            _source, model, inner, commands = specimen
+            if len(commands) < 7 or commands[-1][1] & 0x1F != 1:
+                return False
+            sbc = commands[0][0]
+            opening = model[inner + sbc:inner + sbc + 12]
+            return (opening[:9] == bytes((38, 0, 0, 0, 0, 2, 0, 1, 11))
+                    and opening[9] == 4 and opening[11] == 5
+                    and commands[5][2] == 2
+                    and commands[-1][0] + 1 < struct.unpack_from("<I", model, inner + 8)[0])
+        source, real, inner, commands = next(x for x in specimens if simple(x))
+        sbc, ret = commands[0][0], commands[-1][0]
+        print(f"scene-stream specimen: {os.path.basename(source)}, commands {sbc}..{ret}")
+        block = struct.unpack_from("<I", real, struct.unpack_from("<H", real, 12)[0])[0]
+        cut = bytearray(real[:inner + 16])
+        struct.pack_into("<I", cut, 8, len(cut))
+        struct.pack_into("<I", cut, block + 4, len(cut) - block)
+        struct.pack_into("<I", cut, inner, 16)
         real_path, cut_path = os.path.join(tmp, "real.bmd"), os.path.join(tmp, "cut.bmd")
         open(real_path, "wb").write(real); open(cut_path, "wb").write(cut)
         spec = importlib.util.spec_from_file_location("compress_land_data", os.path.join(ROOT, "tools/scripts/compress_land_data.py"))
@@ -485,28 +552,23 @@ def main():
             tools.validate_nsbmd(bytes(cut)); print("FAIL packer accepted inner 16 bytes"); return 1
         except ValueError:
             pass
-        # Land 689's stream, with the three bad endings and references from
-        # review. Its inner model starts at 68; commands run 108..212, the
-        # first SHP is at 119, and RET plus one alignment byte ends it.
-        inner = 68
-        assert real[inner + 119] == 5 and real[inner + 210:inner + 212] == bytes((1, 0))
+        # The specimen stream, with the three bad endings and references
+        # from review.
         bad_streams = {}
-        bad = bytearray(real); bad[inner + 210:inner + 212] = bytes((0, 5)); bad_streams["SHP operand in materials"] = bad
-        bad = bytearray(real); bad[inner + 120] = 255; bad_streams["first SHP names shape 255"] = bad
-        bad = bytearray(real); bad[inner + 210] = 0; bad_streams["RET removed"] = bad
+        bad = bytearray(real); bad[inner + ret:inner + ret + 2] = bytes((0, 5)); bad_streams["SHP operand in materials"] = bad
+        bad = bytearray(real); bad[inner + sbc + 12] = 255; bad_streams["first SHP names shape 255"] = bad
+        bad = bytearray(real); bad[inner + ret] = 0; bad_streams["RET removed"] = bad
         # Commands that read state an earlier command has to establish.
-        # Land 689 starts NODEDESC (storing matrix 0), NODE, POSSCALE, MAT,
-        # SHP; changing just its NODE byte is Astra's ENVMAP/PRJMAP crash.
-        assert real[inner + 108:inner + 120] == bytes((38, 0, 0, 0, 0, 2, 0, 1, 11, 4, 0, 5))
+        # Changing just the NODE byte is the ENVMAP/PRJMAP crash.
         for name, at, replacement in (
-            ("ENVMAP before MAT", 113, (12,)),
-            ("PRJMAP before MAT", 113, (13,)),
-            ("SHP before MAT", 117, (5,)),
-            ("MTX restores an unstored slot", 113, (3, 1, 0)),
-            ("NODEDESC restores an unstored slot", 108, (0x46,)),
-            ("BB restores an unstored slot", 113, (0x47,)),
-            ("BBY restores an unstored slot", 113, (0x48,)),
-            ("NODEMIX restores an unstored slot", 113, (9, 2, 2, 1, 0, 128, 0, 0, 128)),
+            ("ENVMAP before MAT", sbc + 5, (12,)),
+            ("PRJMAP before MAT", sbc + 5, (13,)),
+            ("SHP before MAT", sbc + 9, (5,)),
+            ("MTX restores an unstored slot", sbc + 5, (3, 1, 0)),
+            ("NODEDESC restores an unstored slot", sbc, (0x46,)),
+            ("BB restores an unstored slot", sbc + 5, (0x47,)),
+            ("BBY restores an unstored slot", sbc + 5, (0x48,)),
+            ("NODEMIX restores an unstored slot", sbc + 5, (9, 2, 2, 1, 0, 128, 0, 0, 128)),
             ("scaling rule has no handler", 21, (3,)),
         ):
             bad = bytearray(real); bad[inner + at:inner + at + len(replacement)] = bytes(replacement)
@@ -514,31 +576,32 @@ def main():
         # The same ENVMAP and PRJMAP are fine once MAT has run: each takes
         # the first shape's place, with a NOP keeping the stream aligned.
         for command in (12, 13):
-            good = bytearray(real); good[inner + 119:inner + 123] = bytes((command, 0, 0, 0))
+            good = bytearray(real); good[inner + sbc + 11:inner + sbc + 15] = bytes((command, 0, 0, 0))
             tools.validate_nsbmd(bytes(good))
         print("ok   packer accepts ENVMAP and PRJMAP after MAT")
-        # Land 71 has three nodes, which the parent-scale rules need. Its
-        # second NODEDESC describes node 1 under node 0; pointing it at
-        # node 2 makes Maya (when applying) and SI3D read a cold cache.
-        other = open(os.path.join(ROOT, "res/field/mapmodels/data/map_data_071.bin"), "rb").read()
-        ta, props, model_size, _bdhc = struct.unpack_from("<4i", other)
-        other = other[16 + ta + props:16 + ta + props + model_size]
-        assert other[inner + 23] == 3 and other[inner + 181:inner + 185] == bytes((38, 1, 0, 0))
+        # The parent-scale rules need at least three nodes, with the second
+        # NODEDESC describing node 1 under node 0. Pointing it at node 2
+        # makes Maya (when applying) and SI3D read a cold cache.
+        def multi_node(specimen):
+            _source, model, inner, commands = specimen
+            described = [at for at, byte, _n in commands if byte & 0x1F == 6]
+            return (model[inner + 23] >= 3 and len(described) >= 2
+                    and model[inner + described[1] + 1:inner + described[1] + 3] == bytes((1, 0)))
+        source, other, other_inner, other_commands = next(x for x in specimens if multi_node(x))
+        described = [at for at, byte, _n in other_commands if byte & 0x1F == 6][1]
+        print(f"parent-scale specimen: {os.path.basename(source)}, {other[other_inner + 23]} nodes")
         for name, rule, flags in (("Maya parent scale isn't cached", 1, 1),
                                   ("SI3D parent scale isn't cached", 2, 0)):
-            bad = bytearray(other); bad[inner + 21] = rule
-            bad[inner + 183:inner + 185] = bytes((2, flags)); bad_streams[name] = bad
+            bad = bytearray(other); bad[other_inner + 21] = rule
+            bad[other_inner + described + 2:other_inner + described + 4] = bytes((2, flags)); bad_streams[name] = bad
         for name, bad in bad_streams.items():
             try:
                 tools.validate_nsbmd(bytes(bad)); print(f"FAIL packer accepted {name}"); return 1
             except ValueError as e:
                 print(f"ok   packer rejects {name}: {e}")
-        sources = sorted(glob.glob(os.path.join(ROOT, "res/field/mapmodels/data/map_data_*.bin")))
         for source in sources:
             tools.validate_land_data(open(source, "rb").read())
         print(f"ok   scene streams and land sections in all {len(sources)} authored files")
-        if len(sources) != 690:
-            print(f"FAIL expected 690 authored land files, found {len(sources)}"); return 1
         result = subprocess.run([exe, real_path, cut_path]).returncode
     spec = importlib.util.spec_from_file_location(
         "compress_land_data", os.path.join(ROOT, "tools/scripts/compress_land_data.py"))

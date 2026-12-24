@@ -29,13 +29,22 @@ def main():
                           open(os.path.join(build, "res/field/maps/scr_seq.naix")).read()))
     headers = open(os.path.join(build, "res/field/maps/headers.h")).read()
     scripts = sorted({int(ids[n]) for n in re.findall(r"scriptsArchiveID = (\w+)", headers)})
+    # The icon members are the NCGRs in the generated index. The shared
+    # palettes, cells and animations before them aren't icons, and a new
+    # species moves the end of the range rather than breaking this test.
+    icon_ids = dict(re.findall(r"#define (icon_\d+_NCGR) (\d+)",
+                               open(os.path.join(build, "res/pokemon/pl_poke_icon.naix")).read()))
+    icons = sorted(int(v) for v in icon_ids.values())
+    if not icons or icons != list(range(icons[0], icons[-1] + 1)):
+        print(f"icon members aren't one generated range: {icons[:8]}")
+        return 1
     lines = [
         f"message {build}/msgdata/pl_msg.narc 0 -1",
-        f"icon {build}/poketool/icongra/pl_poke_icon.narc 7 672",
+        f"icon {build}/poketool/icongra/pl_poke_icon.narc {icons[0]} {icons[-1]}",
         f"item {build}/itemtool/itemdata/pl_item_data.narc 0 -1",
         f"learnset {build}/poketool/personal/wotbl2.narc 0 -1",
     ] + [f"script {build}/fielddata/script/scr_seq.narc {m} {m}" for m in scripts]
-    print(f"shipped members: all banks, {len(scripts)} map scripts, 666 icons x2, all items and learnsets")
+    print(f"shipped members: all banks, {len(scripts)} map scripts, {len(icons)} icons x2, all items and learnsets")
     with tempfile.TemporaryDirectory(prefix="archive-members-") as work:
         manifest = os.path.join(work, "manifest.txt")
         open(manifest, "w").write("\n".join(lines) + "\n")

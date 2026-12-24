@@ -126,16 +126,20 @@ def compare_build(build, old_path):
     print(f"wotbl2: {len(built)} species and forms match their JSON in order, "
           f"{sum(counts)} entries, longest {max(counts)}, empty {counts.count(0)}")
 
-    # The restored entries and Banette's out-of-order levels, by name.
-    by_name = {source[i][0]: built[i] for i in range(len(built))}
+    # Entries past the old 20-entry cap, and learnsets whose levels aren't
+    # in order, survive exactly as authored. Which species those are, and
+    # what they learn, stays the author's business, so both groups come
+    # from the JSON and only get printed by name.
     def named(entries):
         return [(level, move_names[move]) for level, move in entries]
-    check(named(by_name["SPECIES_MR_MIME"])[-2:] == [(50, "MOVE_SAFEGUARD"), (53, "MOVE_MOONBLAST")],
-          f"Mr. Mime's tail is {named(by_name['SPECIES_MR_MIME'])[-2:]}")
-    check(named(by_name["SPECIES_BEHEEYEM"])[-1] == (68, "MOVE_TRICK_ROOM"), "Beheeyem 68 is missing")
-    check(named(by_name["SPECIES_CHESNAUGHT"])[-1] == (70, "MOVE_GIGA_IMPACT"), "Chesnaught 70 is missing")
-    banette = [level for level, _ in by_name["SPECIES_BANETTE"]]
-    check(banette[:6] == [1, 1, 1, 1, 8, 5], f"Banette was resorted: {banette[:6]}")
+    long_sets = {source[i][0]: named(built[i][20:]) for i in range(len(built)) if len(source[i][1]) > 20}
+    check(all(built[i][20:] == source[i][1][20:] for i in range(len(built))),
+          "entries past the old cap don't match their JSON")
+    unordered = [source[i][0] for i in range(len(built))
+                 if [level for level, _ in source[i][1]] != sorted(level for level, _ in source[i][1])]
+    check(all(built[i] == source[i][1] for i in range(len(built)) if source[i][0] in unordered),
+          "an out-of-order learnset was resorted")
+    print(f"past the old cap: {long_sets}; out of level order: {unordered}")
 
     if not old_path:
         print("no old archive given, so the before/after reader proof didn't run")

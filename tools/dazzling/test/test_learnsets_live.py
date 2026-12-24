@@ -22,6 +22,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 sys.path.insert(0, HERE)
 from test_narc_resident import member, parse_narc  # noqa: E402
+import test_learnsets as authored  # noqa: E402
 import test_reload_scripts as live  # noqa: E402
 
 problems = live.problems
@@ -46,7 +47,8 @@ def script_member(cmd, var):
         struct.pack("<H", cmd["SCRCMD_END"]),
         wrapped(struct.pack("<2H", cmd["SCRCMD_OPENMOVEREMINDERMENU"], 0),
                 struct.pack("<2H", cmd["SCRCMD_CHECKLEARNEDREMINDERMOVE"], var)),
-        wrapped(struct.pack("<3H", cmd["SCRCMD_OPENMOVETUTORMENU"], 0, 33),  # Tackle
+        wrapped(struct.pack("<3H", cmd["SCRCMD_OPENMOVETUTORMENU"], 0,
+                                [x.strip() for x in open(os.path.join(ROOT, "generated/moves.txt")) if x.strip()].index("MOVE_TACKLE")),
                 struct.pack("<2H", cmd["SCRCMD_CHECKLEARNEDTUTORMOVE"], var)),
     ]
     header = 4 * len(bodies) + 2
@@ -110,34 +112,40 @@ def main():
         game.cmd({"cmd": "step", "frames": 600})
         live.wait_for(game, lambda s: s.get("field_ready"), "a ready field")
 
-        # Real default moves, restored tails included, plus a form.
-        cases = [
-            ("SPECIES_MR_MIME", 100, ["MOVE_ROLE_PLAY", "MOVE_BATON_PASS", "MOVE_SAFEGUARD", "MOVE_MOONBLAST"]),
-            ("SPECIES_MR_MIME", 49, None),
-            ("SPECIES_BEHEEYEM", 100, ["MOVE_GUARD_SWAP", "MOVE_POWER_SWAP", "MOVE_EXTRASENSORY", "MOVE_TRICK_ROOM"]),
-            ("SPECIES_CHESNAUGHT", 100, ["MOVE_PAIN_SPLIT", "MOVE_WOOD_HAMMER", "MOVE_HAMMER_ARM", "MOVE_GIGA_IMPACT"]),
-            ("SPECIES_BANETTE", 7, None),
-            ("SPECIES_ROTOM", 100, None),
-        ]
-        for species, level, want in cases:
+        # Real default moves, restored tails included, plus a form. Every
+        # expectation comes from the species JSON through the same reader
+        # rules test_learnsets.py models, so editing a learnset changes the
+        # expectation with it and only a reader that disagrees can fail.
+        source, move_names = authored.source_learnsets()
+        by_name = dict(source)
+        cases = [("SPECIES_MR_MIME", 100), ("SPECIES_MR_MIME", 49),
+                 ("SPECIES_BEHEEYEM", 100), ("SPECIES_CHESNAUGHT", 100),
+                 ("SPECIES_BANETTE", 7), ("SPECIES_ROTOM", 100)]
+        for species, level in cases:
             game.cmd({"cmd": "set_party", "slot": 0, "species": species, "level": level})
             moves = game.state()["party"][0]["moves"]
+            want = [move_names[m] for m in authored.default_moves(by_name[species], level)]
+            want += ["MOVE_NONE"] * (4 - len(want))
             print(f"default {species} {level}: {moves}")
-            if want:
-                check(moves == want, f"{species} at {level} knows {moves}, not {want}")
+            check(moves == want, f"{species} at {level} knows {moves}, not its JSON defaults {want}")
         # Production readers, through archive_probe: the compiled level-up
-        # cursor and reminder list, plus Fletchinder's name and its canary.
-        move_names = [line.strip() for line in open(os.path.join(ROOT, "generated/moves.txt")) if line.strip()]
+        # cursor and reminder list for every learnset past the old cap,
+        # plus Fletchinder's name and its canary.
         species_names = [line.strip() for line in open(os.path.join(ROOT, "generated/species.txt")) if line.strip()]
         def probe(**kw):
             return game.cmd({"cmd": "archive_probe", **kw})
-        for sp, lv, want in (("SPECIES_MR_MIME", 50, "MOVE_SAFEGUARD"), ("SPECIES_MR_MIME", 53, "MOVE_MOONBLAST"),
-                             ("SPECIES_BEHEEYEM", 68, "MOVE_TRICK_ROOM"), ("SPECIES_CHESNAUGHT", 70, "MOVE_GIGA_IMPACT")):
-            r = probe(action="levelup", species=species_names.index(sp), level=lv, form=0)
-            check(r["learned"] == [move_names.index(want)], f"production level-up {sp} {lv}: {r}")
+        for sp, learnset in source:
+            if not sp.startswith("SPECIES_") or len(learnset) <= 20:
+                continue
+            for lv in sorted({level for level, _move in learnset[20:]}):
+                r = probe(action="levelup", species=species_names.index(sp), level=lv, form=0)
+                check(r["learned"] == authored.level_up_moves(learnset, lv),
+                      f"production level-up {sp} {lv}: {r}")
             r = probe(action="reminder", species=species_names.index(sp), level=100, form=0)
-            check(move_names.index(want) in r["moves"], f"production reminder holds restored {want}")
-        r = probe(action="species_name", species=549)
+            check(r["moves"] == authored.reminder_moves(learnset, 100, []),
+                  f"production reminder for {sp} doesn't match its JSON: {r}")
+        print(f"production readers: {[sp for sp, x in source if sp.startswith('SPECIES_') and len(x) > 20]}")
+        r = probe(action="species_name", species=species_names.index("SPECIES_FLETCHINDER"))
         check(r["raw"][10] == 0xFFFF and r["raw"][11:] == [0xBEEF, 0xBEEF] and len(r["full"]) == 12,
               f"Fletchinder fits its canary and stays whole as a String: {r}")
         check(r["saved"] == r["raw"][:11] and r["saved"][10] == 0xFFFF and r["has_nickname"] == 0
@@ -166,7 +174,7 @@ def main():
                 species.index("SPECIES_MR_MIME"): learnset_member(entries),
                 species.index("SPECIES_BEHEEYEM"): learnset_member([(1, m) for m in range(1, 255)]),
                 species.index("SPECIES_CHESNAUGHT"): learnset_member([(1, m) for m in range(1, 61)]),
-                629: learnset_member([(7, 315)]),  # Rotom Heat, a nonzero form
+                [name for name, _x in source].index("ICON_ROTOM_HEAT"): learnset_member([(7, 315)]),  # Rotom Heat, a nonzero form
             }))
         game = live.Game(run)
         game.cmd({"cmd": "import_save", "path": os.path.join(HERE, "fixtures/fixture_field.sav")})

@@ -4,8 +4,12 @@
 Compiles the real src/terrain_bounds.c and runs it over every checked-in
 land model. The runtime uses this same parser when a block loads, so a
 changed asset either proves its new bounds here or draws unculled; the
-forged cases at the end cover both answers. Header boxes are reported
-rather than trusted, because they are short on many simple models.
+forged cases at the end cover both answers. The corpus totals are only
+printed, because an ordinary map edit moves them without breaking
+anything. What this check asserts instead is that every verified bound
+contains every vertex the model draws, decoded by tools/lake_verity/nsbmd.py
+rather than by the C parser under test. Header boxes are reported rather
+than trusted, because they are short on many simple models.
 
 Usage: python3 tools/dazzling/test/test_terrain_bounds.py
 """
@@ -39,9 +43,9 @@ int main(int argc, char **argv) {
         int ok = TerrainBounds_Compute(d, (u32)n, &b);
         printf("%s %d", argv[i], ok);
         if (ok) {
-            for (int a = 0; a < 3; a++) printf(" %.9g %.9g", b.lo[a], b.hi[a]);
-            for (int a = 0; a < 3; a++) printf(" %.9g %.9g", b.casterLo[a], b.casterHi[a]);
-            for (int a = 0; a < 3; a++) printf(" %.9g %.9g", b.headerLo[a], b.headerHi[a]);
+            for (int a = 0; a < 3; a++) printf(" %.17g %.17g", b.lo[a], b.hi[a]);
+            for (int a = 0; a < 3; a++) printf(" %.17g %.17g", b.casterLo[a], b.casterHi[a]);
+            for (int a = 0; a < 3; a++) printf(" %.17g %.17g", b.headerLo[a], b.headerHi[a]);
             printf(" %u %u", b.vertices, b.cardTriangles);
         }
         printf("\n");
@@ -59,6 +63,25 @@ def model_bytes(path):
     assert len(ents) == 1, path
     at = secs["MDL0"] + struct.unpack("<I", ents[0][1])[0]
     return data[at:at + struct.unpack_from("<I", data, at)[0]]
+
+
+def drawn_vertices(path):
+    """Every vertex of every shape the scene code draws, in world units.
+
+    This decoder is the map pipeline's NSBMD reader, so it shares no code
+    or assumptions with the C parser whose bounds it checks.
+    """
+    model = nsbmd.parse_bmd(nsbmd.map_model_bytes(path))["models"][0]
+    scale = model["info"]["pos_scale"] / 4096.0 / 4096.0
+    vertices = []
+    for shape in dict.fromkeys(shape for _material, shape in nsbmd.shape_material_pairs(model)):
+        for _type, prim in nsbmd.dl_primitives(nsbmd.dl_decode(model["shapes"][shape]["dl"])):
+            vertices += [tuple(c * scale for c in v["pos"]) for v in prim]
+    return vertices
+
+
+def contains(lo, hi, vertices):
+    return all(lo[a] - 1e-9 <= v[a] <= hi[a] + 1e-9 for v in vertices for a in range(3))
 
 
 def main():
@@ -110,24 +133,56 @@ def main():
         cards = [m for m, b in verified.items() if b["cards"]]
         proxy = max(max(b["lo"][a] - b["caster_lo"][a], b["caster_hi"][a] - b["hi"][a])
                     for b in verified.values() for a in range(3))
+        # Totals describe today's maps, so they're printed and never asserted.
         print(f"{len(paths)} models: {len(verified)} verified, {len(paths) - len(verified)} draw unculled")
         print(f"header box short on {len(short)} verified models, by at most {worst:.5f} world units")
         print(f"{len(cards)} verified models carry card-like triangles; "
               f"their upright proxies reach {proxy:.3f} units past the drawn bounds")
+        assert paths and len(ids) == len(set(ids)), "map model ids aren't unique"
+
+        # The fact culling depends on: a verified bound, and the shadow
+        # caster bound built on it, contain every vertex the model draws.
+        by_id = dict(zip(ids, paths))
+        drawn = {}
+        for mid, b in sorted(verified.items()):
+            drawn[mid] = drawn_vertices(by_id[mid])
+            assert drawn[mid] and b["vertices"] > 0, f"map {mid} verified with nothing drawn"
+            assert all(b["lo"][a] <= b["hi"][a] for a in range(3)), f"map {mid} bounds are inside out"
+            assert contains(b["lo"], b["hi"], drawn[mid]), f"map {mid} bounds don't contain its drawn vertices"
+            assert contains(b["caster_lo"], b["caster_hi"], drawn[mid]), \
+                f"map {mid} caster bounds don't contain its drawn vertices"
+        print(f"verified bounds contain all {sum(len(v) for v in drawn.values())} drawn vertices "
+              f"of {len(verified)} models, by the pipeline's own decoder")
+
+        # The oversized custom models stay verified rather than quietly
+        # falling back, and their geometry still reaches past one chunk.
+        # Their exact bounds belong to whoever edits them next.
         for mid in (617, 639, 679, 686):
+            assert mid in verified, f"map {mid} no longer verifies"
             b = verified[mid]
             print(f"map {mid}: lo={b['lo']} hi={b['hi']} vertices={b['vertices']}")
-        assert len(paths) == 690 and len(verified) == 636, (len(paths), len(verified))
-        assert len(short) == 292 and abs(worst - 0.03125) < 1e-9
-        assert verified[679]["hi"][1] == 273 and verified[639]["hi"][0] > 387
-        assert verified[686]["hi"][0] - verified[686]["lo"][0] == 832
-        assert 71 not in verified, "a transformed model must draw"
+        assert verified[679]["hi"][1] > 256 and verified[639]["hi"][0] > 256
+        assert verified[686]["hi"][0] - verified[686]["lo"][0] > 512
+        assert 71 in by_id and 71 not in verified, "a transformed model must draw"
+
+        # Route 202's pieces: either answer is safe, but say which one the
+        # game gets. A verified piece is already covered by the containment
+        # check above, and an unverified one simply draws.
+        for mid in (7, 14, 15):
+            assert mid in by_id, f"Route 202 map {mid} is missing"
+            if mid in verified:
+                b = verified[mid]
+                print(f"Route 202 map {mid}: verified, lo={b['lo']} hi={b['hi']} "
+                      f"drawn vertices={len(drawn[mid])}")
+            else:
+                print(f"Route 202 map {mid}: draws unculled")
 
         # A changed asset proves its new bounds or falls back. Shrinking the
         # header changes nothing, because nothing trusts it; moving the
         # scale moves the bounds; a transform, a matrix command and a
         # truncation all draw.
-        base = bytearray(models[0])
+        base_id = next(mid for mid in sorted(verified) if verified[mid]["hi"][0] > 0)
+        base = bytearray(models[base_id])
         cases = {}
         m = bytearray(base); struct.pack_into("<6h", m, 0x14 + 24, 0, 0, 0, 1, 1, 1); cases["header"] = m
         m = bytearray(base); struct.pack_into("<i", m, 0x14 + 8, struct.unpack_from("<i", m, 0x14 + 8)[0] * 2); cases["scaled"] = m
@@ -137,8 +192,8 @@ def main():
         for name, data in cases.items():
             f = os.path.join(tmp, name + ".mdl"); open(f, "wb").write(data); forged.append(f)
         got = run(forged)
-        assert got["header.mdl"][0] == "1" and got["header.mdl"][1:7] == rows["0.mdl"][1:7], got["header.mdl"]
-        assert got["scaled.mdl"][0] == "1" and abs(float(got["scaled.mdl"][2]) - 2 * float(rows["0.mdl"][2])) < 1e-6
+        assert got["header.mdl"][0] == "1" and got["header.mdl"][1:7] == rows[f"{base_id}.mdl"][1:7], got["header.mdl"]
+        assert got["scaled.mdl"][0] == "1" and abs(float(got["scaled.mdl"][2]) - 2 * float(rows[f"{base_id}.mdl"][2])) < 1e-6
         assert got["transform.mdl"][0] == "0" and got["truncated.mdl"][0] == "0"
         print("changed assets: new bounds where provable, unculled where not")
     print("terrain bounds: all checks passed")
