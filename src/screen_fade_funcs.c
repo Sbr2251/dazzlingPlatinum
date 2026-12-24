@@ -1,6 +1,8 @@
 #include "screen_fade_funcs.h"
 
 #include <nitro.h>
+#include <simulator/sim_layout.h>
+#include <simulator/sim_row_effects.h>
 #include <string.h>
 
 #include "constants/graphics.h"
@@ -73,6 +75,8 @@ typedef struct {
     UnkStruct_02010FC0 *unk_00;
     int unk_04;
     enum DSScreen screen;
+    u32 rowOwner;
+    BOOL rowWindow;
 } UnkStruct_02010588;
 
 typedef struct {
@@ -1569,8 +1573,28 @@ static BOOL sub_02010318(UnkStruct_02010318 *param0)
     return v0;
 }
 
+// Published circle spans stay signed and unclipped for the renderer,
+// which needs the ends past the edge. The 8-bit window registers do
+// not: their encoders shift the endpoints, so legacy writes get the
+// clipped coordinates the hardware could represent.
+static int LegacyWindowX(int x)
+{
+    if (x < 0) {
+        return 0;
+    }
+
+    if (x > 255) {
+        return 255;
+    }
+
+    return x;
+}
+
 static inline void inline_0201035C_sub(int param0, int param1, int param2, int param3, int param4, enum DSScreen screen)
 {
+    param0 = LegacyWindowX(param0);
+    param2 = LegacyWindowX(param2);
+
     if (param4 == 0) {
         if (screen == DS_SCREEN_MAIN) {
             if (GX_IsHBlank()) {
@@ -1628,6 +1652,9 @@ static void sub_0201035C(void *param0)
 
 static void sub_02010588(UnkStruct_02010588 *param0, int param1, enum DSScreen screen, enum HeapID heapID)
 {
+    param0->rowOwner = 0;
+    param0->rowWindow = FALSE;
+
     switch (param1) {
     case 0:
     case 1:
@@ -1652,6 +1679,39 @@ static void sub_02010588(UnkStruct_02010588 *param0, int param1, enum DSScreen s
     }
 }
 
+// Only the circle fades publish rows. The other shaped fades keep
+// their HBlank callback and their current rendering, because several of
+// them need per-row visibility and outside masks that a window span
+// cannot describe.
+static void PublishCircleRows(UnkStruct_02010588 *param0)
+{
+    UnkStruct_02010FC0 *v0;
+    s16 spans[192][2];
+    int v1;
+
+    if (!param0->rowWindow) {
+        return;
+    }
+
+    v0 = sub_02010604(param0, 0);
+
+    for (v1 = 0; v1 < 192; v1++) {
+        spans[v1][0] = v0->unk_00[0][v1];
+        spans[v1][1] = v0->unk_00[1][v1];
+    }
+
+    SIM_RowEffects_PublishWindow(param0->rowOwner, param0->screen == DS_SCREEN_SUB,
+        v0->unk_600, &spans[0][0]);
+}
+
+static void ClearCircleRows(UnkStruct_02010588 *param0)
+{
+    if (param0->rowWindow && param0->unk_00 != NULL) {
+        SIM_RowEffects_ClearWindow(param0->rowOwner, param0->screen == DS_SCREEN_SUB,
+            sub_02010604(param0, 0)->unk_600);
+    }
+}
+
 static void sub_020105EC(UnkStruct_02010588 *param0)
 {
     sub_020105F4(param0);
@@ -1659,6 +1719,7 @@ static void sub_020105EC(UnkStruct_02010588 *param0)
 
 static void sub_020105F4(UnkStruct_02010588 *param0)
 {
+    ClearCircleRows(param0);
     Heap_Free(param0->unk_00);
     param0->unk_00 = NULL;
 }
@@ -1669,18 +1730,36 @@ static UnkStruct_02010FC0 *sub_02010604(UnkStruct_02010588 *param0, int param1)
     return param0->unk_00 + param1;
 }
 
-static void sub_02010624(SysTask *param0, void *param1)
+static void CopyStagedWindowRows(UnkStruct_02010588 *param0)
 {
-    UnkStruct_02010588 *v0 = (UnkStruct_02010588 *)param1;
     UnkStruct_02010FC0 *v1;
     int v2;
 
-    for (v2 = 0; v2 < v0->unk_04; v2++) {
-        v1 = sub_02010604(v0, v2);
+    for (v2 = 0; v2 < param0->unk_04; v2++) {
+        v1 = sub_02010604(param0, v2);
         memcpy(v1->unk_00, v1->unk_300, sizeof(short) * 2 * 192);
     }
+}
 
+static void sub_02010624(SysTask *param0, void *param1)
+{
+    CopyStagedWindowRows((UnkStruct_02010588 *)param1);
     SysTask_Done(param0);
+}
+
+// A circle fade copies and publishes its rows where it stands.
+// Setup runs during logic and updates run after the render, so the
+// rows reach the next presentation exactly as the queued post-VBlank
+// copy had them, and no task carries a raw fade pointer that a forced
+// FinishScreenFade could free first. Other shaped fades keep the task.
+static void StageCircleRows(UnkStruct_02010588 *param0)
+{
+    if (param0->rowWindow) {
+        CopyStagedWindowRows(param0);
+        PublishCircleRows(param0);
+    } else {
+        SysTask_ExecuteAfterVBlank(sub_02010624, param0, 1023);
+    }
 }
 
 static void sub_02010658(int param0, HardwareWindowSettings *param1, enum DSScreen screen)
@@ -2041,11 +2120,18 @@ static void sub_02010FC0(UnkStruct_0201109C *param0, const UnkStruct_0200FB7C *p
     param0->heapID = heapID;
     param0->unk_2C = param1->unk_0B;
 
+    if (SIM_RowEffects_Enabled()) {
+        param0->unk_00.rowOwner = SIM_RowEffects_NewOwner();
+        param0->unk_00.rowWindow = TRUE;
+    }
+
     sub_02011180(param0);
-    SysTask_ExecuteAfterVBlank(sub_02010624, &param0->unk_00, 1023);
+    // The first table goes out with the window setup itself, so the
+    // opening frame does not flash the static line-zero rectangle.
+    StageCircleRows(&param0->unk_00);
 
     v1 = sub_02010604(&param0->unk_00, 0);
-    sub_020106A8(param5, param1->unk_09, param1->unk_0A, param1->unk_08, screen, v1->unk_300[0][0], 0, v1->unk_300[1][0], 192, param0->unk_2C);
+    sub_020106A8(param5, param1->unk_09, param1->unk_0A, param1->unk_08, screen, LegacyWindowX(v1->unk_300[0][0]), 0, LegacyWindowX(v1->unk_300[1][0]), 192, param0->unk_2C);
 
     if (param1->unk_08 == 0) {
         sub_02010710(param5, GX_WNDMASK_W0, screen, param0->unk_2C);
@@ -2067,9 +2153,10 @@ static BOOL sub_0201109C(UnkStruct_0201109C *param0)
             param0->unk_1C--;
             param0->unk_0C += param0->unk_18;
             sub_02011180(param0);
-            SysTask_ExecuteAfterVBlank(sub_02010624, &param0->unk_00, 1023);
+            StageCircleRows(&param0->unk_00);
         } else {
             RequestDisableScreenHBlank(param0->unk_34, param0->unk_00.screen, param0->heapID);
+            ClearCircleRows(&param0->unk_00);
             return 1;
         }
     }
@@ -2077,7 +2164,7 @@ static BOOL sub_0201109C(UnkStruct_0201109C *param0)
     return 0;
 }
 
-static void sub_020110EC(int param0, int param1, int param2, int param3, int *param4, int *param5)
+static void sub_020110EC(int param0, int param1, int param2, int param3, int *param4, int *param5, BOOL unclipped)
 {
     fx32 v0;
     fx32 v1;
@@ -2101,14 +2188,21 @@ static void sub_020110EC(int param0, int param1, int param2, int param3, int *pa
 
         *param4 = param1 - v2;
 
-        if (*param4 < 0) {
-            *param4 = 0;
-        }
+        if (unclipped) {
+            // Half-open spans for the current logical width: a full
+            // circle covers every corner, and an empty (0, 0) row above
+            // stays empty instead of reading as full.
+            *param5 = param1 + v2;
+        } else {
+            if (*param4 < 0) {
+                *param4 = 0;
+            }
 
-        *param5 = *param4 + (v2 * 2);
+            *param5 = *param4 + (v2 * 2);
 
-        if (*param5 > 255) {
-            *param5 = 255;
+            if (*param5 > 255) {
+                *param5 = 255;
+            }
         }
     }
 }
@@ -2121,16 +2215,25 @@ static void sub_02011180(UnkStruct_0201109C *param0)
     int v3;
     int v4;
     UnkStruct_02010FC0 *v5 = sub_02010604(v0, 0);
+    int centerX = param0->unk_10;
+
+    // A native-wide main screen centres the circle in its own width
+    // (171 of 342) and keeps the vertical centre, so pixels stay
+    // square and the art is not stretched. Classic, centred and sub
+    // screens keep 128.
+    if (v0->rowWindow && v0->screen == DS_SCREEN_MAIN && SIM_Layout_GetWide2DWidth() > 256) {
+        centerX = SIM_Layout_GetWide2DWidth() / 2;
+    }
 
     for (v1 = 0; v1 < 192; v1++) {
         if (v1 <= param0->unk_14) {
-            sub_020110EC(param0->unk_0C, param0->unk_10, param0->unk_14, v1, &v2, &v3);
+            sub_020110EC(param0->unk_0C, centerX, param0->unk_14, v1, &v2, &v3, v0->rowWindow);
         } else {
             if (v1 <= (param0->unk_14 * 2)) {
                 v2 = v5->unk_300[0][(param0->unk_14 * 2) - v1];
                 v3 = v5->unk_300[1][(param0->unk_14 * 2) - v1];
             } else {
-                sub_020110EC(param0->unk_0C, param0->unk_10, param0->unk_14, v1, &v2, &v3);
+                sub_020110EC(param0->unk_0C, centerX, param0->unk_14, v1, &v2, &v3, v0->rowWindow);
             }
         }
 

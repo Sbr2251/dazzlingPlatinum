@@ -1771,19 +1771,19 @@ static BOOL AcidArmorContext_UpdateBgScroll(AcidArmorContext *ctx)
 
     BOOL active = PosLerpContext_Update(&ctx->pos);
 
-    for (int y = ctx->scrollStartY; y <= ctx->scrollEndY; y++) {
+    // The renderer consumes entry y on destination row y, so the
+    // table carries no HBlank compensation, and the inclusive end
+    // never passes the last row of the 192-word buffer.
+    int endY = ctx->scrollEndY < HW_LCD_HEIGHT ? ctx->scrollEndY : HW_LCD_HEIGHT - 1;
+
+    for (int y = ctx->scrollStartY; y <= endY; y++) {
         s16 xOff = writeBuffer[y] & BG_OFFSET_X_MASK;
         s16 yOff = writeBuffer[y] >> BG_OFFSET_Y_SHIFT;
 
-        yOff -= ((ctx->scrollEndY - y) * ctx->pos.y) / 100;
+        yOff -= ((endY - y) * ctx->pos.y) / 100;
         xOff -= ((ctx->scrollStartY + MON_SPRITE_FRAME_HEIGHT / 2 - y) * ctx->pos.x) / 100;
 
-        int prevY = y - 1;
-        if (prevY < 0) {
-            prevY += HW_LCD_HEIGHT;
-        }
-
-        writeBuffer[prevY] = BattleAnimUtil_MakeBgOffsetValue(xOff, yOff);
+        writeBuffer[y] = BattleAnimUtil_MakeBgOffsetValue(xOff, yOff);
     }
 
     return active;
@@ -1895,8 +1895,8 @@ void BattleAnimScriptFunc_AcidArmor(BattleAnimSystem *system)
         ctx->scrollStartY = 0;
     }
 
-    if (ctx->scrollEndY > HW_LCD_HEIGHT) {
-        ctx->scrollEndY = HW_LCD_HEIGHT;
+    if (ctx->scrollEndY >= HW_LCD_HEIGHT) {
+        ctx->scrollEndY = HW_LCD_HEIGHT - 1;
     }
 
     ctx->bgScroll = BgScrollContext_New(
@@ -4952,12 +4952,9 @@ static void ExtrasensoryContext_UpdateScroll(ExtrasensoryContext *ctx)
         s16 initX = ctx->initValue & BG_OFFSET_X_MASK;
         s16 initY = ctx->initValue >> BG_OFFSET_Y_SHIFT;
 
-        int index = y - 1;
-        if (index < 0) {
-            index += HW_LCD_HEIGHT;
-        }
-
-        buffer[index] = BattleAnimUtil_MakeBgOffsetValue(initX + xOffset, initY);
+        // Entry y controls destination row y; the published table
+        // needs no HBlank compensation.
+        buffer[y] = BattleAnimUtil_MakeBgOffsetValue(initX + xOffset, initY);
     }
 }
 
