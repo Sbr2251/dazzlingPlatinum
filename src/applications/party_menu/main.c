@@ -270,6 +270,17 @@ static const u16 sFieldMoves[FIELD_MOVE_MAX] = {
     [FIELD_MOVE_SOFTBOILED] = MOVE_SOFTBOILED,
 };
 
+static BOOL PartyMenu_IsWideSingleScreen(void)
+{
+#ifdef SDK_PORT
+    // Init always pushes the single-screen scene, but that scene only takes
+    // effect while the wide layout is actually in use.
+    return SIM_Wide_IsWideLayout();
+#else
+    return FALSE;
+#endif
+}
+
 static BOOL PartyMenu_Init(ApplicationManager *appMan, int *state)
 {
 #ifdef SDK_PORT
@@ -294,7 +305,9 @@ static BOOL PartyMenu_Init(ApplicationManager *appMan, int *state)
     narc = NARC_ctor(NARC_INDEX_GRAPHIC__PL_PLIST_GRA, HEAP_ID_PARTY_MENU);
     application = NewPartyMenuApplication(appMan);
 
-    StartScreenFade(FADE_MAIN_THEN_SUB, FADE_TYPE_DOWNWARD_IN, FADE_TYPE_DOWNWARD_IN, COLOR_BLACK, 6, 1, HEAP_ID_PARTY_MENU);
+    // The wide list shows one screen, with the other only in the panel, so both
+    // engines wipe together. Input still waits for the fade to finish below.
+    StartScreenFade(PartyMenu_IsWideSingleScreen() ? FADE_BOTH_SCREENS : FADE_MAIN_THEN_SUB, FADE_TYPE_DOWNWARD_IN, FADE_TYPE_DOWNWARD_IN, COLOR_BLACK, 6, 1, HEAP_ID_PARTY_MENU);
     CheckCancellableMode(application);
     SetVRAMBanks();
     InitBgs(application->bgConfig);
