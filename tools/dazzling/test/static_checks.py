@@ -28,6 +28,9 @@ Checks:
   bgm_restore      map scripts calling CommonScript_SetRivalBGM / SetLookerBGM /
                    SetFollowMeBGM without a matching FadeToDefaultMusic /
                    PlayDefaultMusic / StartTrainerBattle / Warp / StopMusic
+  vars_flags       every resolved flag and variable reference has storage: flag 0, the
+                   saved flags and variables, the transient flags, script locals and the
+                   trainer and hidden-item ranges (unused declarations stay legal)
   admin_win        the Application window's Win Current Battle stays a queued,
                    per-battle request the battle server takes at a safe boundary,
                    and the subscript registries agree (tools/battle/test_admin_win.py)
@@ -747,6 +750,107 @@ def check_bgm_restore(root):
     return errs
 
 
+def _enum_values(path):
+    """A generated/*.txt enum: sequential values, with `NAME = ALIAS|number` overrides."""
+    values, nxt = {}, 0
+    if not os.path.exists(path):
+        return values
+    for raw in read_lines(path):
+        line = raw.split("#")[0].strip()
+        if not line:
+            continue
+        if "=" in line:
+            name, _, rhs = line.partition("=")
+            name, rhs = name.strip(), rhs.strip()
+            if rhs.lstrip("-").isdigit():
+                value = int(rhs, 0)
+            elif rhs in values:
+                value = values[rhs]
+            else:
+                continue
+        else:
+            name, value = line, nxt
+        values[name] = value
+        nxt = value + 1
+    return values
+
+
+def check_vars_flags(root):
+    """References have to land in storage, even though the declaration list runs past it.
+
+    generated/vars_flags.txt names flags up to 4095 while the save holds 2912, so this checks
+    uses and leaves the placeholder declarations alone. The namespaces stay distinct: flag 0
+    means no flag, 1..2911 are saved, 64 transient flags share the first variable numbers,
+    saved variables are [VARS_START, VARS_END), a field script's locals end at VAR_LAST_TALKED
+    and a frontier script gets a few more of its own. Numeric operands and the trainer and
+    hidden-item ranges that code derives flags from get the same treatment.
+    """
+    ids = _enum_values(os.path.join(root, "generated", "vars_flags.txt"))
+    trainers = _enum_values(os.path.join(root, "generated", "trainers.txt"))
+    if not ids:
+        return []
+    errs = []
+    starts, ends = ids["VARS_START"], ids["VARS_END"]
+
+    def flag_ok(v):
+        return v == 0 or 1 <= v < 2912 or starts <= v < starts + 64
+
+    def var_ok(v, frontier=False):
+        return starts <= v < ends or ids["SCRIPT_LOCAL_VARS_START"] <= v <= (ids["SCRIPT_LOCAL_VARS_START"] + 19 if frontier else ids["SCRIPT_LOCAL_VARS_END"])
+
+    # Ranges code derives flags from, checked before a script can ask for one of them.
+    if trainers and ids["TRAINER_DEFEATED_FLAGS_START"] + trainers["MAX_TRAINERS"] - 1 > ids["TRAINER_DEFEATED_FLAGS_END"]:
+        errs.append("vars_flags: generated/trainers.txt: MAX_TRAINERS runs past the defeated-trainer flags")
+    if not flag_ok(ids["HIDDEN_ITEM_FLAGS_END"]) or ids["HIDDEN_ITEM_FLAGS_END"] >= ids["TRAINER_DEFEATED_FLAGS_START"]:
+        errs.append("vars_flags: generated/vars_flags.txt: the hidden-item flags leave their range")
+
+    files = []
+    for pat in ("res/field/**/*.s", "res/**/*.json", "src/**/*.c", "include/**/*.h"):
+        files += glob.glob(os.path.join(root, pat), recursive=True)
+    flag_cmds = ("SetFlag", "ClearFlag", "CheckFlag", "GoToIfSet", "GoToIfUnset", "CallIfSet", "CallIfUnset")
+    var_cmds = ("SetVar", "AddVar", "SubVar", "SetVarFromValue", "SetVarFromVar")
+    trainer_cmds = ("SetTrainerFlag", "ClearTrainerFlag", "CheckTrainerFlag")
+    for path in sorted(files):
+        rel = os.path.relpath(path, root)
+        frontier = "frontier_scripts" in rel
+        lines = read_lines(path)
+        # `#define MINE FLAG_X` in this file, so a renamed slot is checked at every use.
+        local = dict(ids)
+        for line in lines:
+            m = re.match(r"\s*#define\s+([A-Za-z_]\w*)\s+((?:FLAG|VAR|FR_VAR)_\w+)\b", line)
+            if m and m.group(2) in ids:
+                local[m.group(1)] = ids[m.group(2)]
+                local[m.group(1) + "\0kind"] = m.group(2).split("_")[0]
+        body = re.sub(r"/\*.*?\*/", "", "\n".join(lines), flags=re.S)
+        for i, line in enumerate(body.splitlines(), 1):
+            s = strip_comment(line)
+            if not s or s.startswith("#define"):
+                continue
+            names = re.findall(r"\b(?:FLAG|VAR|FR_VAR|LOCAL_FLAG|LOCAL_VAR)_\w+\b", s)
+            names += [w for w in re.findall(r"\b[A-Za-z_]\w*\b", s) if w + "\0kind" in local and w not in names]
+            for name in names:
+                if name not in local:
+                    continue
+                kind = local.get(name + "\0kind", name.split("_")[0] if not name.startswith("LOCAL_") else name.split("_")[1])
+                value = local[name]
+                ok = flag_ok(value) if kind == "FLAG" else var_ok(value, frontier or name.startswith("FR_"))
+                if not ok:
+                    errs.append(f"vars_flags: {rel}:{i}: {name} is {value}, which has no storage")
+            m = re.match(r"(\w+)\s+(0x[0-9A-Fa-f]+|\d+|TRAINER_\w+)\b", s)
+            if not m or not path.endswith(".s"):
+                continue
+            cmd, arg = m.groups()
+            if cmd in trainer_cmds:
+                value = trainers.get(arg) if arg.startswith("TRAINER_") else int(arg, 0)
+                if value is not None and not 0 <= value < trainers.get("MAX_TRAINERS", 0):
+                    errs.append(f"vars_flags: {rel}:{i}: {cmd} {arg} has no defeated flag")
+            elif arg[0].isdigit() and cmd in flag_cmds and not flag_ok(int(arg, 0)):
+                errs.append(f"vars_flags: {rel}:{i}: {cmd} {arg} has no storage")
+            elif arg[0].isdigit() and cmd in var_cmds and not var_ok(int(arg, 0), frontier):
+                errs.append(f"vars_flags: {rel}:{i}: {cmd} {arg} is not a writable variable")
+    return errs
+
+
 def check_admin_win(root):
     """tools/battle/test_admin_win.py owns the invariants; its live half needs a build."""
     import subprocess
@@ -759,6 +863,7 @@ def check_admin_win(root):
 
 CHECKS = {
     "admin_win": check_admin_win,
+    "vars_flags": check_vars_flags,
     "gen5_move_cam": check_gen5_move_cam,
     "route_dex": check_route_dex,
     "script_targets": check_script_targets,

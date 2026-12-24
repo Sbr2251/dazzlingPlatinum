@@ -310,10 +310,11 @@ u16 *FrontierScriptContext_TryGetVarPointer(FrontierScriptContext *ctx)
     var = FrontierScriptContext_GetVarPointer(ctx, varID);
 
     if (var == NULL) {
-        (void)0;
+        // Reading keeps the literal and sentinel meanings below, but a destination has to be
+        // one of this script's locals, and commands write through it unchecked.
+        VarsFlags_InvalidID("frontier variable", varID);
     }
 
-    GF_ASSERT(var != NULL);
     return var;
 }
 
@@ -340,7 +341,6 @@ u16 *FrontierScriptContext_GetVarPointer(FrontierScriptContext *ctx, u16 varID)
         return NULL;
     }
 
-    GF_ASSERT(FALSE);
     return NULL;
 }
 

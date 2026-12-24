@@ -9,6 +9,7 @@
 #include "constants/fieldmap.h"
 #include "generated/bg_event_types.h"
 #include "generated/text_banks.h"
+#include "generated/trainers.h"
 
 #include "data/field/hidden_items.h"
 #include "field/field_system.h"
@@ -444,35 +445,35 @@ static u32 MapHeaderToMsgArchive(int headerID)
     return MapHeader_GetMsgArchiveID(headerID);
 }
 
+// A script operand below VARS_START is a literal, so only reading one can make sense of it.
+// Every destination has to be a saved variable or one of the running script's locals, and this
+// stops the game on anything else, since script commands write through the pointer unchecked.
 u16 *FieldSystem_GetVarPointer(FieldSystem *fieldSystem, u16 varID)
 {
-    VarsFlags *varsFlags = SaveData_GetVarsFlags(fieldSystem->saveData);
-
-    if (varID < VARS_START) {
-        return NULL;
+    if (VarsFlags_VarIDValid(varID)) {
+        return VarsFlags_GetVarAddress(SaveData_GetVarsFlags(fieldSystem->saveData), varID);
     }
-
-    if (varID < SCRIPT_LOCAL_VARS_START) {
-        return VarsFlags_GetVarAddress(varsFlags, varID);
+    if (varID >= SCRIPT_LOCAL_VARS_START && varID <= SCRIPT_LOCAL_VARS_END) {
+        return FieldSystem_GetScriptMemberPtr(fieldSystem, SCRIPT_DATA_START + varID - SCRIPT_LOCAL_VARS_START);
     }
-
-    return FieldSystem_GetScriptMemberPtr(fieldSystem, SCRIPT_DATA_START + varID - SCRIPT_LOCAL_VARS_START);
+    VarsFlags_InvalidID("variable", varID);
+    return NULL;
 }
 
 u16 FieldSystem_TryGetVar(FieldSystem *fieldSystem, u16 varID)
 {
-    u16 *var = FieldSystem_GetVarPointer(fieldSystem, varID);
-
-    if (var == NULL) {
+    if (varID < VARS_START) {
         return varID;
     }
 
-    return *var;
+    return *FieldSystem_GetVarPointer(fieldSystem, varID);
 }
 
 u16 FieldSystem_GetGraphicsID(FieldSystem *fieldSystem, u16 graphicsVarID)
 {
-    GF_ASSERT(graphicsVarID < 16);
+    if (graphicsVarID >= 16) {
+        VarsFlags_InvalidID("object graphics variable", graphicsVarID);
+    }
     return FieldSystem_TryGetVar(fieldSystem, OBJ_GFX_VARS_START + graphicsVarID);
 }
 
@@ -533,28 +534,48 @@ BOOL Script_IsTrainerDoubleBattle(u16 trainerID)
     return Trainer_LoadParam(trainerID, TRDATA_BATTLE_TYPE) != BATTLE_TYPE_SINGLES;
 }
 
+// Derived ids get checked in their own namespace, before the addition can wrap a u16 back
+// into a flag that belongs to something else. The defeated flags end exactly at the last
+// trainer, so a trainer appended past them has nowhere to record a win.
+static u16 Script_TrainerFlag(u16 trainerID)
+{
+    if (trainerID >= MAX_TRAINERS
+        || TRAINER_DEFEATED_FLAGS_START + trainerID > TRAINER_DEFEATED_FLAGS_END) {
+        VarsFlags_InvalidID("trainer", trainerID);
+    }
+    return TRAINER_DEFEATED_FLAGS_START + trainerID;
+}
+
 BOOL Script_IsTrainerDefeated(FieldSystem *fieldSystem, u16 trainerID)
 {
-    return VarsFlags_CheckFlag(SaveData_GetVarsFlags(fieldSystem->saveData), TRAINER_DEFEATED_FLAGS_START + trainerID);
+    return VarsFlags_CheckFlag(SaveData_GetVarsFlags(fieldSystem->saveData), Script_TrainerFlag(trainerID));
 }
 
 void Script_SetTrainerDefeated(FieldSystem *fieldSystem, u16 trainerID)
 {
-    VarsFlags_SetFlag(SaveData_GetVarsFlags(fieldSystem->saveData), TRAINER_DEFEATED_FLAGS_START + trainerID);
+    VarsFlags_SetFlag(SaveData_GetVarsFlags(fieldSystem->saveData), Script_TrainerFlag(trainerID));
 }
 
 void Script_ClearTrainerDefeated(FieldSystem *fieldSystem, u16 trainerID)
 {
-    VarsFlags_ClearFlag(SaveData_GetVarsFlags(fieldSystem->saveData), TRAINER_DEFEATED_FLAGS_START + trainerID);
+    VarsFlags_ClearFlag(SaveData_GetVarsFlags(fieldSystem->saveData), Script_TrainerFlag(trainerID));
 }
 
 u16 Script_GetHiddenItemFlag(u16 scriptID)
 {
+    if (scriptID < SCRIPT_ID_OFFSET_HIDDEN_ITEMS
+        || scriptID - SCRIPT_ID_OFFSET_HIDDEN_ITEMS > HIDDEN_ITEM_FLAGS_END - HIDDEN_ITEM_FLAGS_START) {
+        VarsFlags_InvalidID("hidden item script", scriptID);
+    }
     return scriptID - SCRIPT_ID_OFFSET_HIDDEN_ITEMS + HIDDEN_ITEM_FLAGS_START;
 }
 
 u16 Script_GetHiddenItemScript(u16 scriptID)
 {
+    if (scriptID < SCRIPT_ID_OFFSET_HIDDEN_ITEMS
+        || scriptID - SCRIPT_ID_OFFSET_HIDDEN_ITEMS > HIDDEN_ITEM_FLAGS_END - HIDDEN_ITEM_FLAGS_START) {
+        VarsFlags_InvalidID("hidden item script", scriptID);
+    }
     return scriptID - SCRIPT_ID_OFFSET_HIDDEN_ITEMS;
 }
 

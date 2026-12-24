@@ -247,6 +247,7 @@ static void CmdSetVar(const char *line, char *reply, size_t cap) {
     if (!JsonStr(line, "name", name, sizeof(name)) || !JsonLong(line, "value", &value)) { ErrOut(reply, cap, "set_var needs name and value"); return; }
     const HeadlessName *v = Headless_Lookup(kHeadlessVars, kHeadlessVarsCount, name);
     if (!v) { ErrOut(reply, cap, "unknown var"); return; }
+    if (!VarsFlags_VarIDValid((u16)v->id)) { ErrOut(reply, cap, "var has no saved storage"); return; }
     FieldSystem *fsys = DEBUG_GetFieldSystem();
     if (fsys) {
         u16 *ptr = FieldSystem_GetVarPointer(fsys, (u16)v->id);
@@ -266,6 +267,7 @@ static void CmdSetFlag(const char *line, char *reply, size_t cap) {
     JsonBoolVal(line, "value", &value);
     const HeadlessName *f = Headless_Lookup(kHeadlessFlags, kHeadlessFlagsCount, name);
     if (!f) { ErrOut(reply, cap, "unknown flag"); return; }
+    if (!f->id || !VarsFlags_FlagIDValid((u16)f->id)) { ErrOut(reply, cap, "flag has no storage"); return; }
     FieldSystem *fsys = DEBUG_GetFieldSystem();
     if (fsys) {
         if (value) FieldSystem_SetFlag(fsys, (u16)f->id); else FieldSystem_ClearFlag(fsys, (u16)f->id);
@@ -743,8 +745,8 @@ int HeadlessGame_State(const char *line, char *reply, size_t cap) {
         for (int i = 0; JsonStrArrayItem(line, "vars", i, name, sizeof(name)); i++) {
             const HeadlessName *v = Headless_Lookup(kHeadlessVars, kHeadlessVarsCount, name);
             long val = -1;
-            if (v && fsys) val = FieldSystem_TryGetVar(fsys, (u16)v->id);
-            else if (v && save) val = *VarsFlags_GetVarAddress(SaveData_GetVarsFlags(save), (u16)v->id);
+            if (v && VarsFlags_VarIDValid((u16)v->id) && fsys) val = FieldSystem_TryGetVar(fsys, (u16)v->id);
+            else if (v && VarsFlags_VarIDValid((u16)v->id) && save) val = *VarsFlags_GetVarAddress(SaveData_GetVarsFlags(save), (u16)v->id);
             OutFmt(&o, "%s\"%s\":%ld", first ? "" : ",", name, val);
             first = 0;
         }
@@ -756,8 +758,8 @@ int HeadlessGame_State(const char *line, char *reply, size_t cap) {
         for (int i = 0; JsonStrArrayItem(line, "flags", i, name, sizeof(name)); i++) {
             const HeadlessName *f = Headless_Lookup(kHeadlessFlags, kHeadlessFlagsCount, name);
             BOOL val = FALSE;
-            if (f && fsys) val = FieldSystem_CheckFlag(fsys, (u16)f->id);
-            else if (f && save) val = VarsFlags_CheckFlag(SaveData_GetVarsFlags(save), (u16)f->id);
+            if (f && VarsFlags_FlagIDValid((u16)f->id) && fsys) val = FieldSystem_CheckFlag(fsys, (u16)f->id);
+            else if (f && VarsFlags_FlagIDValid((u16)f->id) && save) val = VarsFlags_CheckFlag(SaveData_GetVarsFlags(save), (u16)f->id);
             OutFmt(&o, "%s\"%s\":%s", first ? "" : ",", name, val ? "true" : "false");
             first = 0;
         }

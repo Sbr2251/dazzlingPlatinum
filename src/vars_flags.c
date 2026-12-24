@@ -1,11 +1,17 @@
 #include "vars_flags.h"
 
 #include <nitro.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "constants/savedata/save_table.h"
 
 #include "savedata.h"
+
+#ifdef SDK_PORT
+#include <simulator/sim_headless.h>
+#endif
 
 #define GET_FLAG_BIT(flagID) (1 << (flagID % 8))
 
@@ -49,21 +55,55 @@ void VarsFlags_ClearFlag(VarsFlags *varsFlags, u16 flagID)
     }
 }
 
+BOOL VarsFlags_FlagIDValid(u16 flagID)
+{
+    return flagID < NUM_FLAGS
+        || (flagID >= VARS_START && flagID - VARS_START < NUM_UNKNOWN_FLAGS);
+}
+
+BOOL VarsFlags_VarIDValid(u16 varID)
+{
+    return varID >= VARS_START && varID < VARS_END;
+}
+
+void VarsFlags_InvalidID(const char *kind, unsigned long id)
+{
+    char message[224];
+    snprintf(message, sizeof(message),
+             "Invalid %s id %lu: it has no storage, so the game stopped before reading or writing it.",
+             kind, id);
+#ifdef SDK_PORT
+    SIM_Headless_AssertFail(__FILE__, __LINE__, message);
+#endif
+    fprintf(stderr, "%s\n", message);
+    fflush(stderr);
+    abort();
+}
+
+// Flag 0 means no flag and keeps its NULL chunk, which every caller here already handles.
+// The declaration list runs well past the saved array, and the transient flags share their
+// numbers with the first variables, so anything in the gaps stops the game instead of landing
+// in a neighbouring entry.
 u8 *VarsFlags_GetFlagChunk(VarsFlags *varsFlags, u16 flagID)
 {
     if (flagID == 0) {
         return NULL;
-    } else if (flagID < VARS_START) {
-        GF_ASSERT(flagID / 8 < NUM_FLAGS / 8);
+    } else if (flagID < NUM_FLAGS) {
         return &varsFlags->flags[flagID / 8];
-    } else {
-        GF_ASSERT((flagID - VARS_START) / 8 < NUM_UNKNOWN_FLAGS / 8);
+    } else if (flagID >= VARS_START && flagID - VARS_START < NUM_UNKNOWN_FLAGS) {
         return &(sUnknownFlags[(flagID - VARS_START) / 8]);
+    } else {
+        VarsFlags_InvalidID("flag", flagID);
+        return NULL;
     }
 }
 
+// Callers dereference this without checking, so an id outside the saved variables stops the
+// game here rather than becoming a NULL or a walk into the flags that follow the variables.
 u16 *VarsFlags_GetVarAddress(VarsFlags *varsFlags, u16 varID)
 {
-    GF_ASSERT(varID - VARS_START < NUM_VARS);
+    if (!VarsFlags_VarIDValid(varID)) {
+        VarsFlags_InvalidID("variable", varID);
+    }
     return &varsFlags->vars[varID - VARS_START];
 }
