@@ -29,6 +29,7 @@ typedef struct ScreenScrollManager {
     u32 initValue;
     s16 scrollPos;
     s16 scrollSpeed;
+    u32 rowOwner;
 } ScreenScrollManager;
 
 ScreenScrollManager *ScreenScrollManager_New(enum HeapID heapID);
@@ -44,6 +45,7 @@ void ScreenScrollManager_Delete(ScreenScrollManager *screenScrollMgr);
 void *ScreenScrollManager_GetWriteBuffer(ScreenScrollManager *screenScrollMgr);
 void ScreenScrollManager_SwapBuffers(ScreenScrollManager *screenScrollMgr);
 void ScreenScrollManager_RestartDMA(ScreenScrollManager *screenScrollMgr);
+void ScreenScrollManager_ClearPublishedRows(ScreenScrollManager *screenScrollMgr);
 void ScreenScrollManager_CreateSineTable(s16 *dest, u32 entryCount, u16 angleIncrement, fx32 amplitude);
 
 #endif // POKEPLATINUM_SCREEN_SCROLL_MANAGER_H

@@ -1,6 +1,7 @@
 #include "screen_scroll_manager.h"
 
 #include <nitro.h>
+#include <simulator/sim_row_effects.h>
 #include <string.h>
 
 #include "constants/heap.h"
@@ -85,6 +86,7 @@ ScreenScrollManager *ScreenScrollManager_New(enum HeapID heapID)
     ScreenScrollManager *screenScrollMgr = Heap_Alloc(heapID, sizeof(ScreenScrollManager));
     memset(screenScrollMgr, 0, sizeof(ScreenScrollManager));
     screenScrollMgr->bufferManager = BufferManager_New(heapID, screenScrollMgr->buffer1, screenScrollMgr->buffer2);
+    screenScrollMgr->rowOwner = SIM_RowEffects_NewOwner();
 
     return screenScrollMgr;
 }
@@ -153,6 +155,7 @@ void ScreenScrollManager_Stop(ScreenScrollManager *screenScrollMgr)
 void ScreenScrollManager_Delete(ScreenScrollManager *screenScrollMgr)
 {
     ScreenScrollManager_Stop(screenScrollMgr);
+    ScreenScrollManager_ClearPublishedRows(screenScrollMgr);
     ScreenScrollManager_StopDMA();
     BufferManager_Delete(screenScrollMgr->bufferManager);
     Heap_Free(screenScrollMgr);
@@ -258,4 +261,20 @@ void ScreenScrollManager_StartDMA(const ScreenScrollManager *screenScrollManager
     DC_FlushRange(readBuffer, sizeof(u32) * SCREEN_SCROLL_MANAGER_BUFFER_SIZE);
 
     BufferManager_StartDMA(readBuffer, (void *)screenScrollManager->offsetRegisterAddr, sizeof(u32), BUFFER_MANAGER_DMA_TYPE_32BIT);
+
+    // The DMA above moves one register entry, as it always has. The
+    // renderer gets the complete read buffer at the same moment, so the
+    // rows it draws are the ones this VBlank made current.
+    SIM_RowEffects_PublishScroll(screenScrollManager->rowOwner,
+        (const void *)(uPtr)screenScrollManager->offsetRegisterAddr, readBuffer);
+}
+
+void ScreenScrollManager_ClearPublishedRows(ScreenScrollManager *screenScrollMgr)
+{
+    if (screenScrollMgr == NULL) {
+        return;
+    }
+
+    SIM_RowEffects_ClearScroll(screenScrollMgr->rowOwner,
+        (const void *)(uPtr)screenScrollMgr->offsetRegisterAddr);
 }

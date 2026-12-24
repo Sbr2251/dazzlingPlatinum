@@ -118,6 +118,7 @@ typedef struct VBlankDMAController {
     BOOL swapBuffers;
     VBlankDMAFunc dmaFunc;
     VBlankDMAFunc swapBufferFunc;
+    VBlankDMAFunc stopFunc;
     void *param;
 } VBlankDMAController;
 
@@ -127,6 +128,7 @@ struct CustomBgScrollContext {
     u32 buffer1[HW_LCD_HEIGHT];
     u32 buffer2[HW_LCD_HEIGHT];
     uPtr offsetReg;
+    u32 rowOwner;
 };
 
 typedef struct BgScrollContext {

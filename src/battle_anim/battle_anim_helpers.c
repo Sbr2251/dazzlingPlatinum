@@ -3,6 +3,7 @@
 #include "nitro/hw/common/lcd.h"
 #include "nitro/types.h"
 #include <nitro.h>
+#include <simulator/sim_row_effects.h>
 #include <string.h>
 
 #include "constants/battle/battle_anim.h"
@@ -782,6 +783,13 @@ static void VBlankDMAController_PostVBlank(SysTask *task, void *param)
         dmaController->dmaFunc(dmaController->param);
     } else {
         BufferManager_StopDMA();
+
+        // A stopped context drops its published rows at the same VBlank
+        // boundary that stops its DMA, so the last waved frame still
+        // shows and no stale rows survive into the next one.
+        if (dmaController->stopFunc != NULL) {
+            dmaController->stopFunc(dmaController->param);
+        }
     }
 }
 
@@ -795,7 +803,7 @@ static void VBlankDMAController_OnVBlank(SysTask *task, void *param)
     }
 }
 
-static void VBlankDMAController_Init(VBlankDMAController *dmaController, void *param, VBlankDMAFunc dmaFunc, VBlankDMAFunc swapBuffersFunc)
+static void VBlankDMAController_Init(VBlankDMAController *dmaController, void *param, VBlankDMAFunc dmaFunc, VBlankDMAFunc swapBuffersFunc, VBlankDMAFunc stopFunc)
 {
     GF_ASSERT(dmaController);
 
@@ -804,6 +812,7 @@ static void VBlankDMAController_Init(VBlankDMAController *dmaController, void *p
     dmaController->param = param;
     dmaController->dmaFunc = dmaFunc;
     dmaController->swapBufferFunc = swapBuffersFunc;
+    dmaController->stopFunc = stopFunc;
     dmaController->postVBlankTask = SysTask_ExecuteAfterVBlank(VBlankDMAController_PostVBlank, dmaController, 0);
     dmaController->onVBlankTask = SysTask_ExecuteOnVBlank(VBlankDMAController_OnVBlank, dmaController, 0);
 }
@@ -883,6 +892,16 @@ static void CustomBgScrollContext_DoDMAImpl(CustomBgScrollContext *ctx)
 
     BufferManager_StopDMA();
     BufferManager_StartDMA(buffer, (void *)ctx->offsetReg, sizeof(u32), BUFFER_MANAGER_DMA_TYPE_32BIT);
+
+    // The renderer gets the complete read buffer at the moment the DMA
+    // would have started; it copies the rows and keeps no pointer here.
+    SIM_RowEffects_PublishScroll(ctx->rowOwner, (const void *)ctx->offsetReg, buffer);
+}
+
+static void CustomBgScrollContext_ClearRows(void *param)
+{
+    CustomBgScrollContext *ctx = param;
+    SIM_RowEffects_ClearScroll(ctx->rowOwner, (const void *)ctx->offsetReg);
 }
 
 static void CustomBgScrollContext_SwapBuffers(void *param)
@@ -909,11 +928,12 @@ CustomBgScrollContext *CustomBgScrollContext_New(uPtr offsetReg, u32 initValue, 
 
     GF_ASSERT(ctx->bufferManager);
     ctx->offsetReg = offsetReg;
+    ctx->rowOwner = SIM_RowEffects_NewOwner();
 
     MI_CpuFill32(ctx->buffer1, initValue, sizeof(u32) * HW_LCD_HEIGHT);
     MI_CpuFill32(ctx->buffer2, initValue, sizeof(u32) * HW_LCD_HEIGHT);
 
-    VBlankDMAController_Init(&ctx->dmaController, ctx, CustomBgScrollContext_SwapBuffers, CustomBgScrollContext_DoDMA);
+    VBlankDMAController_Init(&ctx->dmaController, ctx, CustomBgScrollContext_SwapBuffers, CustomBgScrollContext_DoDMA, CustomBgScrollContext_ClearRows);
 
     if (IsBg3OffsetRegister(offsetReg)) {
         AddBg3LineScroll(ctx);
@@ -928,6 +948,7 @@ void CustomBgScrollContext_Free(CustomBgScrollContext *ctx)
 
     RemoveBg3LineScroll(ctx);
     VBlankDMAController_Deinit(&ctx->dmaController);
+    CustomBgScrollContext_ClearRows(ctx);
 
     if (ctx->bufferManager != NULL) {
         BufferManager_Delete(ctx->bufferManager);
@@ -962,6 +983,12 @@ static void BgScrollContext_DoDMA(void *param)
     ScreenScrollManager_RestartDMA(ctx->screenScrollMgr);
 }
 
+static void BgScrollContext_ClearRows(void *param)
+{
+    BgScrollContext *ctx = param;
+    ScreenScrollManager_ClearPublishedRows(ctx->screenScrollMgr);
+}
+
 BgScrollContext *BgScrollContext_New(u8 startY, u8 endY, u16 angleIncrement, fx32 amplitude, s16 speed, u32 bgID, u32 priority, u32 initValue, enum HeapID heapID)
 {
     BgScrollContext *ctx = Heap_Alloc(heapID, sizeof(BgScrollContext));
@@ -977,7 +1004,7 @@ BgScrollContext *BgScrollContext_New(u8 startY, u8 endY, u16 angleIncrement, fx3
     ctx->screenScrollMgr = ScreenScrollManager_New(heapID);
 
     ScreenScrollManager_ScrollX(ctx->screenScrollMgr, startY, endY, angleIncrement, amplitude, speed, offsetReg, initValue, priority);
-    VBlankDMAController_Init(&ctx->dmaController, ctx, BgScrollContext_SwapBuffers, BgScrollContext_DoDMA);
+    VBlankDMAController_Init(&ctx->dmaController, ctx, BgScrollContext_SwapBuffers, BgScrollContext_DoDMA, BgScrollContext_ClearRows);
 
     if (IsBg3OffsetRegister(offsetReg)) {
         AddBg3LineScroll(ctx);
