@@ -50,6 +50,9 @@ Checks:
                    reserves each map can spawn, against the 64 the save holds
   terrain_bounds   every land model through the runtime bounds parser:
                    verified models keep their decoded bounds, the rest draw
+  wide_save        the start menu's save windows keep their classic distance
+                   from the screen edges in the wide layout, without widening
+                   ordinary field dialogue (tools/dazzling/test/test_wide_save.py)
   map_integrity    Matrix 0 checks: unassigned chunk headers (Mystery Zone),
                    walkable-seam altitude jumps, missing BMD0 material textures
                    in areaData's texture set, and unswimmable interior water
@@ -1282,11 +1285,22 @@ def check_terrain_bounds(root):
     return [line for line in (r.stdout + r.stderr).splitlines() if line.strip()] if r.returncode else []
 
 
+def check_wide_save(root):
+    """tools/dazzling/test/test_wide_save.py owns the geometry and invariants."""
+    import subprocess
+    tool = os.path.join(root, "tools", "dazzling", "test", "test_wide_save.py")
+    if not os.path.exists(tool):
+        return []
+    r = subprocess.run([sys.executable, tool], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    return [line for line in (r.stdout + r.stderr).splitlines() if line.strip()] if r.returncode else []
+
+
 CHECKS = {
     "admin_win": check_admin_win,
     "battle_scripts": check_battle_scripts,
     "vars_flags": check_vars_flags,
     "story_gifts": check_story_gifts,
+    "wide_save": check_wide_save,
     "gen5_move_cam": check_gen5_move_cam,
     "route_dex": check_route_dex,
     "script_targets": check_script_targets,

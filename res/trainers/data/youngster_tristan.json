@@ -8,26 +8,24 @@
     "double_battle": false,
     "party": [
         {
-            "species": "SPECIES_PATRAT",
+            "species": "SPECIES_LEDYBA",
             "form": 0,
-            "level": 4,
+            "level": 3,
             "item": null,
             "moves": [
-                "MOVE_TACKLE",
-                "MOVE_LEER"
+                "MOVE_TACKLE"
             ],
             "iv_scale": 0,
             "ball_seal": 0
         },
         {
-            "species": "SPECIES_ZIGZAGOON",
+            "species": "SPECIES_HOOTHOOT",
             "form": 0,
-            "level": 5,
+            "level": 4,
             "item": null,
             "moves": [
                 "MOVE_TACKLE",
-                "MOVE_GROWL",
-                "MOVE_TAIL_WHIP"
+                "MOVE_GROWL"
             ],
             "iv_scale": 0,
             "ball_seal": 0
@@ -37,31 +35,28 @@
         {
             "type": "TRMSG_PRE_BATTLE",
             "en_US": [
-                "You\u2019re a Pok\u00e9mon Trainer, and so am I!\n",
-                "Our eyes met, so battle we must!\r"
+                "Hoothoot spotted you first!\n",
+                "Ready for a battle?\r"
             ]
         },
         {
             "type": "TRMSG_DEFEAT",
             "en_US": [
-                "Too strong!\n",
-                "Too strong!"
+                "Didn't see that coming!"
             ]
         },
         {
             "type": "TRMSG_POST_BATTLE",
             "en_US": [
-                "Don\u2019t be shy about talking to\n",
-                "Trainers you\u2019d like to battle.\r",
-                "Pok\u00e9mon grow stronger and stronger\n",
-                "from battling."
+                "Hoothoot keeps watch for Trainers.\r",
+                "Ledyba just looks for flowers."
             ]
         },
         {
             "type": "TRMSG_REMATCH",
             "en_US": [
-                "Did you get better since we met?\n",
-                "I... Well, here, just look!\r"
+                "Hoothoot remembers you!\n",
+                "We've been practicing.\r"
             ]
         }
     ]

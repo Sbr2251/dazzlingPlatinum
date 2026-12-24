@@ -8,6 +8,16 @@
 
 void FieldMessage_LoadTextPalettes(enum PaletteLoadLocation palLocation, u32 resetPrinters);
 void FieldMessage_AddWindow(BgConfig *bgConfig, Window *window, u32 bgLayer);
+// The start menu's save flow, in the wide layout only. Begin puts the
+// field's main 2D on the native-wide canvas for the save script alone, so
+// the windows it opens can sit on the real screen edges instead of the
+// centred classic ones; End hands the canvas and BG3's scroll back as it
+// found them. Both are no-ops in the classic layout, and no other field
+// dialogue runs inside the pair, so ordinary messages keep their classic
+// geometry.
+void FieldMessage_BeginWideSave(BgConfig *bgConfig);
+void FieldMessage_EndWideSave(BgConfig *bgConfig);
+BOOL FieldMessage_IsWideSaveActive(void);
 void FieldMessage_DrawWindow(Window *window, const Options *options);
 void FieldMessage_ClearWindow(Window *window);
 u8 FieldMessage_Print(Window *window, String *string, const Options *options, u8 canSkipDelay);

@@ -73,7 +73,7 @@
     {
       "warp": {
         "map": "MAP_HEADER_ROUTE_202",
-        "x": 166,
+        "x": 165,
         "z": 822,
         "dir": "DIR_SOUTH"
       }
@@ -183,7 +183,7 @@
       "warp": {
         "map": "MAP_HEADER_ROUTE_202",
         "x": 166,
-        "z": 817,
+        "z": 816,
         "dir": "DIR_NORTH"
       }
     },
@@ -206,7 +206,7 @@
     },
     {
       "assert": {
-        "battle.battlers.1.species": "SPECIES_PATRAT"
+        "battle.battlers.1.species": "SPECIES_LEDYBA"
       }
     },
     {

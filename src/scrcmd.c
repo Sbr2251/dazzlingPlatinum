@@ -90,6 +90,7 @@
 #include "overlay009/ov9_02249960.h"
 #include "overlay098/struct_ov98_02247168.h"
 #include "overlay104/struct_ov104_02230BE4.h"
+#include "port/sim_wide.h"
 #include "savedata/save_table.h"
 #include "underground/vendors.h"
 
@@ -1785,7 +1786,16 @@ static BOOL ScrCmd_ShowYesNoMenu(ScriptContext *ctx)
 
     LoadStandardWindowGraphics(fieldSystem->bgConfig, BG_LAYER_MAIN_3, 1024 - (18 + 12) - 9, 11, STANDARD_WINDOW_SYSTEM, HEAP_ID_FIELD1);
 
-    *menu = Menu_MakeYesNoChoice(fieldSystem->bgConfig, &sYesNoWindowTemplate, 1024 - (18 + 12) - 9, 11, 4);
+    // The classic menu's frame is flush with the right edge, so inside the
+    // wide save it moves right by the canvas's extra columns and keeps
+    // that distance. Every other script question keeps the classic column.
+    WindowTemplate yesNoTemplate = sYesNoWindowTemplate;
+
+    if (FieldMessage_IsWideSaveActive()) {
+        yesNoTemplate.tilemapLeft += SIM_WIDE_2D_EXTRA_TILE_COLS;
+    }
+
+    *menu = Menu_MakeYesNoChoice(fieldSystem->bgConfig, &yesNoTemplate, 1024 - (18 + 12) - 9, 11, 4);
     ctx->data[0] = destVarID;
 
     ScriptContext_Pause(ctx, ScriptContext_WaitForYesNoResult);

@@ -1,6 +1,6 @@
 {
   "name": "core_trainer_battle",
-  "_note": "Warp into Youngster Tristan's sight line on Route 202 (he faces south, sight 5): he engages. Touch FIGHT then the first move (bottom screen is touch-first; A presses during the send-out are lost). Prove a played turn: opponent is his Patrat, turn advanced, Patrat HP below its 17 max.",
+  "_note": "Warp into Youngster Tristan's sight line on Route 202 (he faces south, sight 3): he engages. Touch FIGHT then the first move (bottom screen is touch-first; A presses during the send-out are lost). Prove a played turn: opponent is his Ledyba, turn advanced, Ledyba HP below its max.",
   "requires_exists": [
     "~/Downloads/dazzling_platinum_test_saves_v2/raw_sav/A1-03_route201_to_sandgem.sav"
   ],
@@ -74,7 +74,7 @@
       "warp": {
         "map": "MAP_HEADER_ROUTE_202",
         "x": 166,
-        "z": 817,
+        "z": 816,
         "dir": "DIR_NORTH"
       }
     },
@@ -127,7 +127,7 @@
       "app": "battle"
     },
     {
-      "battle.battlers.1.species": "SPECIES_PATRAT"
+      "battle.battlers.1.species": "SPECIES_LEDYBA"
     },
     {
       "path": "battle.turn",

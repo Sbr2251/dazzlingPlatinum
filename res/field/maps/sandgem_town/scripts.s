@@ -459,6 +459,10 @@ SandgemTown_OnFrame_ExitLab:
     SetVar VAR_MAP_LOCAL_0x0F, 0
     // Arc 1: Alice leads the player north toward Route 202. Replaces Rowan's TM27 and the
     // Pokemon Center / Mart tour (D8); the stock tour body below is left in place, unreachable.
+    // Alice keeps walking west to the tile where Route 202 places her, so neither the removal
+    // below nor the zone change at z=831 puts her on screen by fiat. The player stops at
+    // z=832: crossing the seam inside this script would load Route 202, turn Alice into a
+    // border clone, and spawn the second Alice while the first was still moving.
     LockAll
     ApplyMovement LOCALID_COUNTERPART, SandgemTown_Movement_Arc1AliceNotice
     WaitMovement
@@ -470,7 +474,7 @@ SandgemTown_OnFrame_ExitLab:
     ApplyMovement LOCALID_PLAYER, SandgemTown_Movement_Arc1PlayerFollowNorth
     WaitMovement
     CallCommonScript CommonScript_FadeToDefaultMusic_3
-    RemoveObject 4
+    RemoveObject LOCALID_COUNTERPART
     SetVar VAR_SANDGEM_TOWN_STATE, 2
     ReleaseAll
     End
@@ -767,19 +771,34 @@ SandgemTown_Movement_Arc1AliceNotice:
     Delay8
     EndMovement
 
+// Alice starts at (168, 845) and walks the whole way to her Route 202 waiting tile,
+// (170, 827): east along z=845, north through the x=184 corridor, then west along z=827.
+// The west leg matters. Stopping at (184, 827) put the removal nine tiles north of the
+// player, which the stock camera couldn't see but the Gen 5 Sandgem framing shows plainly,
+// and Route 202 then spawned her ten tiles west as the player crossed the seam.
     .balign 4, 0
 SandgemTown_Movement_Arc1AliceLeadNorth:
     WalkNormalEast 16
     WalkNormalNorth 18
+    WalkNormalWest 14
     EndMovement
 
+// The player leaves the lab door at (168, 843), drops in behind Alice, and follows without
+// a dead stop at the corner. Once past the Poke Mart signboard at (185, 842) the player
+// takes the corridor's east lane, so Alice stays ahead and in view rather than directly in
+// front. At (185, 832) the player watches her turn west, then faces north for the crossing
+// the script can't make itself.
     .balign 4, 0
 SandgemTown_Movement_Arc1PlayerFollowNorth:
-    WalkNormalSouth
-    WalkNormalEast 15
-    Delay8 2
+    WalkNormalSouth 2
+    WalkNormalEast 16
+    WalkNormalNorth 4
     WalkNormalEast
-    WalkNormalNorth 8
+    WalkNormalNorth 9
+    Delay8 2
+    WalkOnSpotNormalWest
+    Delay8 11
+    WalkOnSpotNormalNorth
     EndMovement
 
     .balign 4, 0

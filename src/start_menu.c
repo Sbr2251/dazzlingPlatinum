@@ -38,6 +38,7 @@
 #include "easy_chat_sentence.h"
 #include "evolution.h"
 #include "field_bgm.h"
+#include "field_message.h"
 #include "field_move_tasks.h"
 #include "field_overworld_state.h"
 #include "field_system.h"
@@ -1383,6 +1384,13 @@ static void StartMenu_Save(FieldTask *fieldTask)
     FieldSystem *fieldSystem = FieldTask_GetFieldSystem(fieldTask);
     SaveMenu *saveMenu;
 
+    // The start menu itself is already erased (StartMenu_SelectSave), so
+    // the save script is the only thing on BG3: run it on the wide canvas
+    // and let its summary, message and Yes/No windows take the real edges.
+    // StartMenu_SaveWait restores the field's classic 2D before the menu
+    // comes back or the field resumes.
+    FieldMessage_BeginWideSave(fieldSystem->bgConfig);
+
     if (SaveData_OverwriteCheck(fieldSystem->saveData)) {
         ScriptManager_Start(fieldTask, SCRIPT_ID(COMMON_SCRIPTS, 34), NULL, NULL);
     } else {
@@ -1401,6 +1409,10 @@ static void StartMenu_SaveWait(FieldTask *fieldTask)
     FieldSystem *fieldSystem = FieldTask_GetFieldSystem(fieldTask);
     StartMenu *menu = FieldTask_GetEnv(fieldTask);
     SaveMenu *saveMenu = menu->taskData;
+
+    // Both scripts close their message (and the summary) before ending,
+    // so nothing wide is still on BG3 here.
+    FieldMessage_EndWideSave(fieldSystem->bgConfig);
 
     if (SaveData_OverwriteCheck(fieldSystem->saveData)) {
         menu->state = START_MENU_STATE_INIT;

@@ -21,6 +21,23 @@
 // MENU=3); they are redeclared here under game-owned names so no game
 // file outside this facade includes the simulator header yet.
 
+// The native-wide main-engine 2D canvas every wide screen uses (the bag,
+// options, journal, trainer case and the rest all opt into 342 pixels).
+// New wide layouts should anchor to these instead of restating 342/43:
+// the canvas is 43 tile columns with the last one only 6 pixels wide, so
+// a window that was flush with a classic edge keeps its classic distance
+// from that edge by adding SIM_WIDE_2D_EXTRA_TILE_COLS to a right-anchored
+// column or to a full-width window's tile width, and by leaving a
+// left-anchored column alone. SIM_WIDE_2D_CENTER_OFFSET_PX is how far the
+// compositor shifts classic 256-pixel 2D right when no screen has opted
+// into the wide canvas.
+#define SIM_WIDE_2D_WIDTH             342
+#define SIM_WIDE_CLASSIC_2D_WIDTH     256
+#define SIM_WIDE_2D_CENTER_OFFSET_PX  ((SIM_WIDE_2D_WIDTH - SIM_WIDE_CLASSIC_2D_WIDTH) / 2)
+#define SIM_WIDE_2D_TILE_COLS         ((SIM_WIDE_2D_WIDTH + 7) / 8)
+#define SIM_WIDE_CLASSIC_2D_TILE_COLS (SIM_WIDE_CLASSIC_2D_WIDTH / 8)
+#define SIM_WIDE_2D_EXTRA_TILE_COLS   (SIM_WIDE_2D_TILE_COLS - SIM_WIDE_CLASSIC_2D_TILE_COLS)
+
 enum SIMWideScene {
     SIM_WIDE_SCENE_FIELD = 1, // overworld / field
     SIM_WIDE_SCENE_BATTLE = 2, // battle
@@ -55,6 +72,9 @@ int SIM_Wide_GetMainTouchHeld(int *x, int *y);
 BOOL SIM_Wide_IsPanelOpen(void);
 // Native-width main-engine 2D opt-in (0 restores classic 256 pixels).
 void SIM_Wide_SetWide2DWidth(int widthPx);
+// The width a screen currently opted into, so a temporary wide overlay
+// can hand the canvas back exactly as it found it.
+int SIM_Wide_GetWide2DWidth(void);
 
 // Aspect ratio for game cameras: the wide aspect (16/9) when the wide
 // layout is in effect, else the classic 4/3.

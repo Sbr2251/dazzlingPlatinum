@@ -285,36 +285,40 @@ Route202_Movement_CounterpartNoticePlayer:
     Delay16
     EndMovement
 
+// Alice waits at (170, 827), the tile the Sandgem escort walks her to before it removes her
+// off screen. Four tiles west of the stock spot keeps the zone-change spawn off screen too,
+// while still leaving her in frame when the player hits the x=180 coord event. The walk-back
+// movements below return to the same tile, although Arc 1 leaves that gate unreachable.
     .balign 4, 0
 Route202_Movement_CounterpartWalkToPlayerZ825:
-    WalkNormalEast 4
+    WalkNormalEast 8
     WalkNormalNorth 2
     WalkNormalEast
     EndMovement
 
     .balign 4, 0
 Route202_Movement_CounterpartWalkToPlayerZ826:
-    WalkNormalEast 4
+    WalkNormalEast 8
     WalkNormalNorth
     WalkNormalEast
     EndMovement
 
     .balign 4, 0
 Route202_Movement_CounterpartWalkToPlayerZ827:
-    WalkNormalEast 4
+    WalkNormalEast 8
     WalkNormalEast
     EndMovement
 
     .balign 4, 0
 Route202_Movement_CounterpartWalkToPlayerZ828:
-    WalkNormalEast 4
+    WalkNormalEast 8
     WalkNormalSouth
     WalkNormalEast
     EndMovement
 
     .balign 4, 0
 Route202_Movement_CounterpartWalkToPlayerZ829:
-    WalkNormalEast 4
+    WalkNormalEast 8
     WalkNormalSouth 2
     WalkNormalEast
     EndMovement
@@ -322,7 +326,7 @@ Route202_Movement_CounterpartWalkToPlayerZ829:
     .balign 4, 0
 Route202_Movement_CounterpartPushPlayerAndWalkBackZ825:
     WalkNormalEast
-    WalkNormalWest 4
+    WalkNormalWest 8
     WalkNormalWest 2
     WalkNormalSouth 2
     EndMovement
@@ -330,7 +334,7 @@ Route202_Movement_CounterpartPushPlayerAndWalkBackZ825:
     .balign 4, 0
 Route202_Movement_CounterpartPushPlayerAndWalkBackZ826:
     WalkNormalEast
-    WalkNormalWest 4
+    WalkNormalWest 8
     WalkNormalWest 2
     WalkNormalSouth
     EndMovement
@@ -338,14 +342,14 @@ Route202_Movement_CounterpartPushPlayerAndWalkBackZ826:
     .balign 4, 0
 Route202_Movement_CounterpartPushPlayerAndWalkBackZ827:
     WalkNormalEast
-    WalkNormalWest 4
+    WalkNormalWest 8
     WalkNormalWest 2
     EndMovement
 
     .balign 4, 0
 Route202_Movement_CounterpartPushPlayerAndWalkBackZ828:
     WalkNormalEast
-    WalkNormalWest 4
+    WalkNormalWest 8
     WalkNormalWest 2
     WalkNormalNorth
     EndMovement
@@ -353,7 +357,7 @@ Route202_Movement_CounterpartPushPlayerAndWalkBackZ828:
     .balign 4, 0
 Route202_Movement_CounterpartPushPlayerAndWalkBackZ829:
     WalkNormalEast
-    WalkNormalWest 4
+    WalkNormalWest 8
     WalkNormalWest 2
     WalkNormalNorth 2
     EndMovement
@@ -584,22 +588,21 @@ Route202_Movement_CameraMoveEast:
     EndMovement
 
 Route202_Arc1SetPilgrimVisibility:
-    SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_17
+    // The two travelers appear outbound and again on their way home.
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_18
     GoToIfLt VAR_ARC1_PROGRESS, 11, Route202_Arc1PilgrimsReturn
     GoToIfGe VAR_ARC1_PROGRESS, 16, Route202_Arc1PilgrimsReturn
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_18
     GoToIfGe VAR_ARC1_PROGRESS, 13, Route202_Arc1PilgrimsWalkHome
-    ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_17
 Route202_Arc1PilgrimsReturn:
     Return
 
 Route202_Arc1PilgrimsWalkHome:
-    SetObjectEventPos 9, 172, 806
-    SetObjectEventDir 9, DIR_SOUTH
-    SetObjectEventPos 10, 174, 819
-    SetObjectEventDir 10, DIR_SOUTH
-    SetObjectEventMovementType 10, MOVEMENT_TYPE_WANDER_NORTH_AND_SOUTH
+    SetObjectEventPos LOCALID_ARC1_PILGRIM_OLD_MAN, 171, 807
+    SetObjectEventDir LOCALID_ARC1_PILGRIM_OLD_MAN, DIR_SOUTH
+    SetObjectEventPos LOCALID_ARC1_PILGRIM_FATHER, 172, 820
+    SetObjectEventDir LOCALID_ARC1_PILGRIM_FATHER, DIR_SOUTH
+    SetObjectEventMovementType LOCALID_ARC1_PILGRIM_FATHER, MOVEMENT_TYPE_WANDER_NORTH_AND_SOUTH
     Return
 
 Route202_Arc1SetAliceVisibility:
@@ -614,12 +617,12 @@ Route202_Arc1HideAlice:
     Return
 
 Route202_Arc1AliceExitNorth:
-    ApplyMovement 3, Route202_Movement_Arc1AliceExitViaNorth
+    ApplyMovement LOCALID_COUNTERPART, Route202_Movement_Arc1AliceExitViaNorth
 Route202_Arc1AliceExitWalk:
     ApplyMovement LOCALID_PLAYER, Route202_Movement_Arc1PlayerWatchAlice
     WaitMovement
     CallCommonScript CommonScript_FadeToDefaultMusic_3
-    RemoveObject 3
+    RemoveObject LOCALID_COUNTERPART
     SetVar VAR_ROUTE_202_STATE, 1
     SetVar VAR_ARC1_PROGRESS, 12 // Arc 1: lesson done (5 Poke Balls + Town Map)
     ReleaseAll

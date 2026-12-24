@@ -766,21 +766,112 @@ static const CameraZone sCameraZones[] = {
         .gen5Only = TRUE,
     },
     {
-        // Route 202: Blossom Brook bridge & wayside scenic Gen 5 view.
-        // Fades to 0 at z <= 801 and z >= 828, well before Jubilife (z=800) and Sandgem (z=831).
+        // Route 202 Zone A: Alice's clearing and the southern trail.
+        //
+        // The three Route 202 zones share one x envelope (165..186, which
+        // covers the west corridor, bridge, trainers, and both exits while
+        // easing the far east and west grass back toward base) and use the
+        // same 5-tile fade. Their z cores meet exactly one fade apart, so
+        // each cross-fade is a partition of unity: the weights leaving one
+        // zone are the weights entering the next, their sum never passes
+        // the x envelope, and ComputeTarget therefore never normalizes or
+        // dips toward base between beats. All three keep yaw at 0, since
+        // the trail runs north-south and the brook is already symmetrical
+        // around the bridge; the reveal comes from pitch, distance, FOV,
+        // and a small target shift instead of a sideways swing.
+        //
+        // Zone A is deliberately the quietest beat, with no target shift.
+        // At the northernmost catching-lesson trigger (180, 825) it puts
+        // Alice's waiting tile almost exactly where the old single zone did,
+        // while the plain base camera would leave her at the very edge of
+        // a 16:9 frame. FieldCameraZones_Update then holds the camera for
+        // the whole scene, as it does for trainer approaches. Southward the zone
+        // reaches 0 at z=830, so the Sandgem seam (z=831/832) is pure base.
         .mapHeaderID = MAP_HEADER_ROUTE_202,
         .axis = CAMERA_ZONE_AXIS_Z,
-        .fadeTiles = 4,
-        .x0 = 163,
-        .z0 = 805,
-        .x1 = 188,
-        .z1 = 824,
+        .fadeTiles = 5,
+        .x0 = 165,
+        .z0 = 818,
+        .x1 = 186,
+        .z1 = 825,
         .progressStart = 0,
         .progressEnd = 0,
-        .pitchDelta = F32_DEG_TO_IDX(6.5),
+        .pitchDelta = F32_DEG_TO_IDX(4.5),
         .yawDelta = 0,
-        .distanceDelta = FX32_CONST(15.0),
-        .fovDelta = F32_DEG_TO_IDX(0.8),
+        .distanceDelta = FX32_CONST(12.0),
+        .fovDelta = F32_DEG_TO_IDX(0.6),
+        .nearDelta = 0,
+        .farDelta = 0,
+        .targetOffsetY = 0,
+        .targetOffsetZ = 0,
+        .horizonWeight = FX32_ONE,
+        .gen5Only = TRUE,
+    },
+    {
+        // Route 202 Zone B: Blossom Brook reveal (bridge x=173..176,
+        // z=810..812, centre near (175, 811)).
+        //
+        // The reveal builds over the full z=818..813 cross-fade on the way
+        // past the wayside and finishes at the south landing, so the
+        // camera is settled for the whole crossing rather than still moving
+        // on the bridge. Against the actual Gen 5 base in field_camera.c
+        // (-50 deg, 415 distance, 13.3 deg half-FOV) this is -42.5 deg,
+        // 441, and 14.4 deg, looking half a tile north. That opens up the
+        // side-pool, east channel, north blossoms, and the exit beyond
+        // them without going anywhere near the flat hero angles used on
+        // Route 218, which keeps foreground trees and the bridge lanterns
+        // from swallowing much more of the trail than they do today.
+        .mapHeaderID = MAP_HEADER_ROUTE_202,
+        .axis = CAMERA_ZONE_AXIS_Z,
+        .fadeTiles = 5,
+        .x0 = 165,
+        .z0 = 810,
+        .x1 = 186,
+        .z1 = 813,
+        .progressStart = 0,
+        .progressEnd = 0,
+        .pitchDelta = F32_DEG_TO_IDX(7.5),
+        .yawDelta = 0,
+        .distanceDelta = FX32_CONST(26.0),
+        .fovDelta = F32_DEG_TO_IDX(1.1),
+        .nearDelta = 0,
+        .farDelta = 0,
+        .targetOffsetY = FX32_CONST(8.0),
+        .targetOffsetZ = FX32_CONST(-8.0),
+        .horizonWeight = FX32_ONE,
+        .gen5Only = TRUE,
+    },
+    {
+        // Route 202 Zone C: the Jubilife exit at the north end.
+        //
+        // Slightly wider than Alice's beat but quieter than the brook: the
+        // extra width comes mostly from distance and FOV, not pitch, and
+        // the z=810..805 cross-fade lands on a short full-weight plateau
+        // around the Jubilife signpost (176, 804). fadeTiles alone can't
+        // do this, because its fade is symmetrical and a 5-tile fade north
+        // of z=803 would still be pulling on the camera inside Jubilife.
+        // The progress gate (801..804) only shapes that northern side --
+        // it is already 1 throughout the cross-fade and the plateau -- and
+        // brings the target to exactly 0 at z=801, a tile before the seam
+        // (z=800/799) and well before the city-entry cinematic snapshots
+        // the camera. Jubilife's own zone has no weight this far south.
+        .mapHeaderID = MAP_HEADER_ROUTE_202,
+        .axis = CAMERA_ZONE_AXIS_Z,
+        .fadeTiles = 5,
+        .x0 = 165,
+        .z0 = 803,
+        .x1 = 186,
+        .z1 = 805,
+        .progressStart = 801,
+        .progressEnd = 804,
+        .pitchDelta = F32_DEG_TO_IDX(5.0),
+        .yawDelta = 0,
+        .distanceDelta = FX32_CONST(20.0),
+        .fovDelta = F32_DEG_TO_IDX(1.0),
+        .nearDelta = 0,
+        .farDelta = 0,
+        .targetOffsetY = FX32_CONST(6.0),
+        .targetOffsetZ = FX32_CONST(-6.0),
         .horizonWeight = FX32_ONE,
         .gen5Only = TRUE,
     },

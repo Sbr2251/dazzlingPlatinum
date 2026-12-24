@@ -956,9 +956,10 @@ static void ParticleProjectionHook(MtxFx44 *projection)
     // map in clip space: x' = a x + b y + tx w, y' = c x + d y + ty w
     if (SIM_Battle3D_Gen5Enabled()) {
         float remap[6];
+        BOOL isPersp = (projection->m[3][3] == 0) ? TRUE : FALSE;
         fx32 a, b, c, d;
 
-        if (!BattleGen5Cam_GetLegacyRemap(remap)) {
+        if (!BattleGen5Cam_GetLegacyRemapForProjection(remap, isPersp)) {
             return;
         }
 
