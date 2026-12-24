@@ -3,7 +3,7 @@
 
 Usage: python3 tools/dazzling/test/worker_task_test.py [build-dir]
 
-The build directory supplies the compiled card and cartridge objects and the
+The build directory supplies the compiled card objects and the
 generated headers, and SDL3 comes from CPATH/LIBRARY_PATH the same way the
 build found it. The test runs the workers several times, because a lost
 wakeup is a race and one pass wouldn't say much.
@@ -32,7 +32,6 @@ INCLUDES = [
 OBJECTS = [
     f"{BUILD}/subprojects/libntr/libraries/card/libcard.a.p/src_card_common.c.o",
     f"{BUILD}/subprojects/libntr/libraries/card/libcard.a.p/src_card_request.c.o",
-    f"{BUILD}/subprojects/libntr/libraries/ctrdg/libctrdg.a.p/src_ctrdg_task.c.o",
 ]
 
 def main():
@@ -57,10 +56,7 @@ def main():
                 print(f"run {run + 1} failed")
                 return result.returncode
         print(f"worker_task_test: {RUNS} runs passed")
-        for mode, extra in (("race-init", {}), ("second-end", {}),
-                            ("distinct", {}), ("card-cancel", {}), ("cold-card", {}),
-                            ("cold-ctrdg", {}),
-                            ("teardown", {"WORKER_DELAY_TEARDOWN": "1"})):
+        for mode, extra in (("card-cancel", {}), ("cold-card", {})):
             for _ in range(3):
                 result = subprocess.run([exe, mode], capture_output=True, text=True,
                                         timeout=30, env=dict(os.environ, **extra))
@@ -71,14 +67,13 @@ def main():
         subprocess.run(["gcc", "-shared", "-fPIC", "-w",
                         "tools/dazzling/test/worker_faults.c", "-ldl", "-o", faults],
                        check=True)
-        # Wake-semaphore failure, over the first post, callback reposts,
-        # restarts and cold concurrent first use. A poll without a lock
+        # Wake-condition failure, over the first post, callback reposts
+        # and cold concurrent first use. A poll without a lock
         # passes these too; ThreadSanitizer is what catches that, and the
         # hand-in records that run.
         for fault in ("wake",):
             env = dict(os.environ, LD_PRELOAD=faults, WORKER_FAULT=fault)
-            for mode in ([], ["race-init"], ["second-end"], ["card-cancel"],
-                         ["cold-card"], ["cold-ctrdg"]):
+            for mode in ([], ["card-cancel"], ["cold-card"]):
                 result = subprocess.run([exe, *mode], capture_output=True,
                                         text=True, timeout=120, env=env)
                 print(f"{fault} failure {' '.join(mode) or 'ordinary'}:",

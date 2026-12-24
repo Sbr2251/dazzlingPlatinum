@@ -1,6 +1,6 @@
 /* LD_PRELOAD fault injection for worker_task_test.py. WORKER_FAULT=wake,
- * once the harness arms it, fails the wake condition the card and cartridge
- * workers ask for, which puts them on a locked poll;
+ * once the harness arms it, fails the wake condition the card worker
+ * asks for, which puts it on a locked poll;
  * WORKER_FAULT=net_thread fails the first NET thread creation, which a
  * host start has to roll back cleanly. */
 #define _GNU_SOURCE

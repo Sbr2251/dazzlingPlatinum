@@ -1,11 +1,12 @@
-/* Direct tests for the SDK 4 card and cartridge task workers.
+/* Direct tests for the SDK 4 card task worker.
  *
- * Normal port saves bypass the card worker, so a scenario can't prove these
- * paths. This program links the real worker objects from a build, gives them
+ * Normal port saves bypass the card worker, so a scenario can't prove this
+ * path. This program links the real worker objects from a build, gives them
  * thread stubs, and enqueues work itself: a first job racing the first wait,
- * repeated jobs, completion callbacks that post the next job, cartridge
- * shutdown and re-initialization (including from the end callback), and an
- * idle stretch that has to contain no OS_SleepThread polls at all.
+ * repeated jobs, completion callbacks that post the next job, cancellation
+ * against completion, cold concurrent first use, and an idle stretch that
+ * has to contain no OS_SleepThread polls at all. The cartridge worker isn't
+ * here, because the lane leaves it polling exactly as integration has it.
  * worker_task_test.py builds and runs it. */
 
 #include <nitro.h>
@@ -43,23 +44,9 @@ void OS_SleepThread(OSThreadQueue *queue)
     SDL_Delay(1);
 }
 void OS_WakeupThread(OSThreadQueue *queue) { (void)queue; }
-static OSThread *created_threads[16];
-static SDL_AtomicInt created_count, unstarted_wakes, reuse_in_teardown, exit_calls, tearing_down;
-void OS_WakeupThreadDirect(OSThread *thread)
-{
-    for (int i = 0; i < SDL_GetAtomicInt(&created_count); ++i)
-        if (created_threads[i] == thread) return;
-    SDL_AddAtomicInt(&unstarted_wakes, 1);   /* the real wake spins on this */
-}
+void OS_WakeupThreadDirect(OSThread *thread) { (void)thread; }
 BOOL OS_SetThreadPriority(OSThread *thread, u32 priority) { (void)thread; (void)priority; return TRUE; }
-void OS_ExitThread(void)
-{
-    SDL_AddAtomicInt(&exit_calls, 1);
-    if (getenv("WORKER_DELAY_TEARDOWN")) {
-        SDL_SetAtomicInt(&tearing_down, 1);
-        SDL_Delay(300);   /* the OS list removal the real exit still owes */
-    }
-}
+void OS_ExitThread(void) {}
 void OS_Terminate(void) { printf("FAIL OS_Terminate called\n"); exit(1); }
 BOOL OS_LockCard(u16 id) { (void)id; return TRUE; }
 BOOL OS_UnlockCard(u16 id) { (void)id; return TRUE; }
@@ -79,8 +66,6 @@ static int RunThread(void *data)
     ThreadStart *start = data;
     current_thread = start->thread;
     start->func(start->arg);
-    if (getenv("WORKER_DELAY_TEARDOWN")) SDL_Delay(100);
-    SDL_SetAtomicInt(&tearing_down, 0);   /* trampoline writes land last */
     free(start);
     return 0;
 }
@@ -89,11 +74,6 @@ void OS_CreateThreadDebug(OSThread *thread, void (*func)(void *), void *arg,
                           const char *filename, u32 line)
 {
     (void)stack; (void)stackSize; (void)prio; (void)filename; (void)line;
-    if (SDL_GetAtomicInt(&tearing_down)) SDL_AddAtomicInt(&reuse_in_teardown, 1);
-    { int seen = 0;
-      for (int i = 0; i < SDL_GetAtomicInt(&created_count); ++i)
-          seen |= created_threads[i] == thread;
-      if (!seen) created_threads[SDL_AddAtomicInt(&created_count, 1)] = thread; }
     ThreadStart *start = malloc(sizeof(*start));
     start->thread = thread; start->func = func; start->arg = arg;
     if (!SDL_CreateThread(RunThread, name, start)) { printf("FAIL thread create\n"); exit(1); }
@@ -134,81 +114,6 @@ static void CardChainDone(void *arg)
         SDL_SignalSemaphore(done);
 }
 
-/* ---- cartridge worker ---- */
-
-static CTRDGiTaskWork ctrdg_work;
-static SDL_AtomicInt ctrdg_runs, ctrdg_sum, ctrdg_chain_left;
-static u32 CtrdgTask(CTRDGTaskInfo *info)
-{
-    SDL_AddAtomicInt(&ctrdg_runs, 1);
-    SDL_AddAtomicInt(&ctrdg_sum, info->sec_num);
-    return info->sec_num * 2;
-}
-static u32 CtrdgDone(CTRDGTaskInfo *info)
-{
-    Eq("cartridge result reaches the callback", info->result, info->sec_num * 2);
-    SDL_SignalSemaphore(done);
-    return 0;
-}
-static void PostCtrdg(int value, CTRDG_TASK_FUNC callback)
-{
-    CTRDGTaskInfo info;
-    memset(&info, 0, sizeof(info));
-    info.sec_num = (u16)value;
-    CTRDGi_SetTask(&info, CtrdgTask, callback);
-}
-static u32 CtrdgChainDone(CTRDGTaskInfo *info)
-{
-    (void)info;
-    if (SDL_AddAtomicInt(&ctrdg_chain_left, -1) > 1)
-        PostCtrdg(1, CtrdgChainDone);
-    else
-        SDL_SignalSemaphore(done);
-    return 0;
-}
-static u32 EndDone(CTRDGTaskInfo *info) { (void)info; SDL_SignalSemaphore(done); return 0; }
-static u32 EndReinitDone(CTRDGTaskInfo *info)
-{
-    (void)info;
-    CTRDGi_InitTaskThread(&ctrdg_work);   /* reinit from the end callback */
-    PostCtrdg(7, CtrdgDone);
-    return 0;
-}
-
-static CTRDGiTaskWork ctrdg_work_b;
-static SDL_Semaphore *gate, *init_done_sem;
-static u32 EndSecondDone(CTRDGTaskInfo *info) { (void)info; SDL_SignalSemaphore(done); return 0; }
-static u32 EndReendDone(CTRDGTaskInfo *info)
-{
-    (void)info;
-    CTRDGi_InitTaskThread(&ctrdg_work);
-    CTRDGi_EndTaskThread(EndSecondDone);   /* a fresh end, not the old one */
-    return 0;
-}
-static u32 EndRaceDone(CTRDGTaskInfo *info)
-{
-    (void)info;
-    SDL_SignalSemaphore(gate);       /* release the competing initializer */
-    SDL_Delay(150);                  /* it is now waiting on the old worker */
-    CTRDGi_InitTaskThread(&ctrdg_work);
-    PostCtrdg(7, CtrdgDone);
-    return 0;
-}
-static int ExternalInit(void *arg)
-{
-    (void)arg;
-    SDL_WaitSemaphore(gate);
-    CTRDGi_InitTaskThread(&ctrdg_work_b);
-    SDL_SignalSemaphore(init_done_sem);
-    return 0;
-}
-static u32 EndReinitB(CTRDGTaskInfo *info)
-{
-    (void)info;
-    CTRDGi_InitTaskThread(&ctrdg_work_b);
-    PostCtrdg(9, CtrdgDone);
-    return 0;
-}
 static SDL_Semaphore *card_started, *card_gate;
 static SDL_AtomicInt cancel_taken, cancel_runs;
 static void CardCancelTask(CARDiCommon *p)
@@ -242,60 +147,30 @@ static int ColdCardQuery(void *arg)
     for (int i = 0; i < 20000; ++i) (void)CARD_IsAvailable();
     return 0;
 }
-static int ColdCtrdgInit(void *arg)
-{
-    (void)arg;
-    SDL_WaitSemaphore(start_gate);
-    CTRDGi_InitTaskThread(&ctrdg_work);
-    return 0;
-}
-static int ColdCtrdgQuery(void *arg)
-{
-    (void)arg;
-    SDL_WaitSemaphore(start_gate);
-    for (int i = 0; i < 20000; ++i) (void)CTRDGi_IsTaskAvailable();
-    return 0;
-}
 static void ArmWakeFault(void)
 {
     /* The harness's own semaphores exist by now, so the fault shim can
-     * fail every semaphore the workers ask for. */
+     * fail the wake condition the worker asks for. */
     if (getenv("WORKER_FAULT")) setenv("WORKER_FAULT_ARMED", "1", 1);
 }
 static int ModeMain(const char *mode)
 {
     done = SDL_CreateSemaphore(0);
-    gate = SDL_CreateSemaphore(0);
-    init_done_sem = SDL_CreateSemaphore(0);
     start_gate = SDL_CreateSemaphore(0);
     card_started = SDL_CreateSemaphore(0);
     card_gate = SDL_CreateSemaphore(0);
     ArmWakeFault();
-    if (!strcmp(mode, "cold-card") || !strcmp(mode, "cold-ctrdg")) {
-        int card = mode[5] == 'c' && mode[6] == 'a';
-        SDL_Thread *a = SDL_CreateThread(card ? ColdCardInit : ColdCtrdgInit,
-                                         "cold-init", NULL);
-        SDL_Thread *b = SDL_CreateThread(card ? ColdCardQuery : ColdCtrdgQuery,
-                                         "cold-query", NULL);
+    if (!strcmp(mode, "cold-card")) {
+        SDL_Thread *a = SDL_CreateThread(ColdCardInit, "cold-init", NULL);
+        SDL_Thread *b = SDL_CreateThread(ColdCardQuery, "cold-query", NULL);
         SDL_SignalSemaphore(start_gate);
         SDL_SignalSemaphore(start_gate);   /* both arrive cold, together */
         SDL_WaitThread(a, NULL);
         SDL_WaitThread(b, NULL);
-        if (card) {
-            SDL_SetAtomicInt(&card_chain_left, 20);
-            PostCard(1, CardChainDone);    /* first post, callback reposts */
-            Wait("cold card chain");
-            Eq("cold card jobs", SDL_GetAtomicInt(&card_runs), 20);
-        } else {
-            SDL_SetAtomicInt(&ctrdg_chain_left, 20);
-            PostCtrdg(1, CtrdgChainDone);
-            Wait("cold cartridge chain");
-            CTRDGi_EndTaskThread(EndDone);
-            Wait("cold cartridge end");
-            CTRDGi_InitTaskThread(&ctrdg_work_b);   /* restart, other block */
-            PostCtrdg(2, CtrdgDone);
-            Wait("job after cold restart");
-        }
+        SDL_SetAtomicInt(&card_chain_left, 20);
+        PostCard(1, CardChainDone);    /* first post, callback reposts */
+        Wait("cold card chain");
+        Eq("cold card jobs", SDL_GetAtomicInt(&card_runs), 20);
         printf("worker_task_test %s: %d checks, %d failures\n", mode, SDL_GetAtomicInt(&checks), SDL_GetAtomicInt(&failures));
         return SDL_GetAtomicInt(&failures) ? 1 : 0;
     }
@@ -318,45 +193,8 @@ static int ModeMain(const char *mode)
         printf("worker_task_test %s: %d checks, %d failures\n", mode, SDL_GetAtomicInt(&checks), SDL_GetAtomicInt(&failures));
         return SDL_GetAtomicInt(&failures) ? 1 : 0;
     }
-    CTRDGi_InitTaskThread(&ctrdg_work);
-    PostCtrdg(1, CtrdgDone);
-    Wait("mode first job");
-    if (!strcmp(mode, "race-init")) {
-        SDL_Thread *t = SDL_CreateThread(ExternalInit, "initializer", NULL);
-        CTRDGi_EndTaskThread(EndRaceDone);
-        Wait("job posted by the end callback");
-        Check(SDL_WaitSemaphoreTimeout(init_done_sem, 1500),
-              "competing initializer returned", 0, 1);
-        SDL_WaitThread(t, NULL);
-    } else if (!strcmp(mode, "second-end")) {
-        CTRDGi_EndTaskThread(EndReendDone);
-        Check(SDL_WaitSemaphoreTimeout(done, 1500), "second end callback fired", 0, 1);
-        Eq("unavailable after second end", CTRDGi_IsTaskAvailable(), 0);
-        CTRDGi_InitTaskThread(&ctrdg_work);
-        PostCtrdg(2, CtrdgDone);
-        Wait("job after second end");
-    } else if (!strcmp(mode, "distinct")) {
-        CTRDGi_EndTaskThread(EndReinitB);
-        Wait("job on the distinct block");
-        Eq("no wake of a never-started thread", SDL_GetAtomicInt(&unstarted_wakes), 0);
-        CTRDGi_EndTaskThread(EndDone);
-        Wait("distinct block end");
-        CTRDGi_InitTaskThread(&ctrdg_work);
-        PostCtrdg(2, CtrdgDone);
-        Wait("job back on the first block");
-    } else if (!strcmp(mode, "teardown")) {
-        CTRDGi_EndTaskThread(EndDone);
-        CTRDGi_InitTaskThread(&ctrdg_work);   /* races the old teardown */
-        PostCtrdg(2, CtrdgDone);
-        Wait("job after delayed teardown");
-        Eq("thread storage never reused in teardown", SDL_GetAtomicInt(&reuse_in_teardown), 0);
-        Eq("worker never exits", SDL_GetAtomicInt(&exit_calls), 0);
-    } else {
-        printf("unknown mode %s\n", mode);
-        return 2;
-    }
-    printf("worker_task_test %s: %d checks, %d failures\n", mode, SDL_GetAtomicInt(&checks), SDL_GetAtomicInt(&failures));
-    return SDL_GetAtomicInt(&failures) ? 1 : 0;
+    printf("unknown mode %s\n", mode);
+    return 2;
 }
 
 int main(int argc, char **argv)
@@ -386,33 +224,7 @@ int main(int argc, char **argv)
     CARDi_EndTask(&cardi_common, TRUE);
     Eq("card sync end", CARDi_TryWaitAsync(), 1);
 
-    /* Cartridge, the same shapes plus shutdown and re-initialization. */
-    CTRDGi_InitTaskThread(&ctrdg_work);
-    Eq("cartridge available", CTRDGi_IsTaskAvailable(), 1);
-    PostCtrdg(3, CtrdgDone);
-    Wait("cartridge first job");
-    for (int i = 0; i < 200; ++i) { PostCtrdg(1, CtrdgDone); Wait("cartridge repeated job"); }
-    SDL_SetAtomicInt(&ctrdg_chain_left, 50);
-    PostCtrdg(1, CtrdgChainDone);
-    Wait("cartridge callback chain");
-    Eq("cartridge jobs", SDL_GetAtomicInt(&ctrdg_runs), 251);
-
-    CTRDGi_EndTaskThread(EndDone);
-    Wait("cartridge end");
-    Eq("cartridge unavailable after end", CTRDGi_IsTaskAvailable(), 0);
-    CTRDGi_InitTaskThread(&ctrdg_work);   /* may have to wait the old worker out */
-    Eq("cartridge available after reinit", CTRDGi_IsTaskAvailable(), 1);
-    PostCtrdg(4, CtrdgDone);
-    Wait("cartridge job after reinit");
-
-    CTRDGi_EndTaskThread(EndReinitDone);
-    Wait("cartridge job posted from the end callback");
-    Eq("cartridge still available", CTRDGi_IsTaskAvailable(), 1);
-    PostCtrdg(2, CtrdgDone);
-    Wait("cartridge job after callback reinit");
-    Eq("cartridge jobs in all", SDL_GetAtomicInt(&ctrdg_runs), 254);
-
-    /* Both workers are parked, not polling. */
+    /* The worker parks; it doesn't poll. */
     const int polls = SDL_GetAtomicInt(&sleep_polls);
     SDL_Delay(300);
     if (getenv("WORKER_FAULT")) {
@@ -423,8 +235,6 @@ int main(int argc, char **argv)
         Eq("no polls ever happened", polls, 0);
     }
 
-    CTRDGi_EndTaskThread(EndDone);
-    Wait("cartridge final end");
     printf("worker_task_test: %d checks, %d failures\n", SDL_GetAtomicInt(&checks), SDL_GetAtomicInt(&failures));
     return SDL_GetAtomicInt(&failures) ? 1 : 0;
 }
