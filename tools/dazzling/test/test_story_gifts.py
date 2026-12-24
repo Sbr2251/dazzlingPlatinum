@@ -327,6 +327,23 @@ def pal_reload():
         return 'pal reload ok'
     finally:g.close()
 
+def lab_door():
+    p,f=make('labdoor',vars=[('VAR_SANDGEM_TOWN_LAB_STATE',0),('VAR_ARC1_PROGRESS',10),('VAR_SANDGEM_TOWN_STATE',1)],items=[('ITEM_ECLIPSE_SHARD',2)],flags=[('FLAG_HIDE_SANDGEM_TOWN_LAB_PROF_ROWAN',0),('FLAG_HIDE_SANDGEM_TOWN_LAB_COUNTERPART',0),('FLAG_HIDE_SANDGEM_TOWN_COUNTERPART',0)],fill=('keyItems',),free=('ITEM_PORTAL_READER',));g=G('labdoor',p)
+    warp(g,'MAP_HEADER_SANDGEM_TOWN_POKEMON_RESEARCH_LAB',7,14);g.run()
+    assert g.cmd(cmd='save')['ok'];shutil.copy(g.c.save_path,p+'.r');g.close();g=G('labdoor2',p+'.r')
+    try:
+        g.run()
+        def walk(k,n=600):
+            g.c.cmd({"cmd":"press","keys":[k],"frames":n});g.c.cmd({"cmd":"step","frames":120})
+        walk('DOWN');st,tr=g.run()
+        assert st['map']=='MAP_HEADER_SANDGEM_TOWN' and not tr and g.state(vars=['VAR_SANDGEM_TOWN_STATE'])['vars']['VAR_SANDGEM_TOWN_STATE']==1,(st,tr)  # no early escort
+        g.cmd(cmd='remove_item',item=f['keyItems'],qty=1);walk('UP');g.run()
+        assert bag(g,'ITEM_PORTAL_READER')['ITEM_PORTAL_READER']==1
+        walk('DOWN',800);st,tr=g.run()
+        assert any('This way' in t for t in tr) and g.state(vars=['VAR_SANDGEM_TOWN_STATE'])['vars']['VAR_SANDGEM_TOWN_STATE']==2,(st,tr)
+        return 'lab door ok'
+    finally:g.close()
+
 def jobs():
     J=[]
     for c in TALK:
@@ -337,7 +354,7 @@ def jobs():
         for mode in ('normal','full','old'): J.append((f"{c[0]}-{mode}",lambda c=c,mode=mode:coord_case(c,mode)))
     for c in FRAME:
         for mode in ('normal','full','old'): J.append((f"{c[0]}-{mode}",lambda c=c,mode=mode:frame_case(c,mode)))
-    J.append(('pal-reload',pal_reload))
+    J.append(('pal-reload',pal_reload));J.append(('lab-door',lab_door))
     J += [(f'shard-{q}',lambda q=q:shard_qty(q)) for q in (0,1,2)]
     return J
 

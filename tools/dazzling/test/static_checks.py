@@ -814,9 +814,9 @@ def check_vars_flags(root):
             m = re.match(r"\s*\.macro\s+(\w+)\s*(.*)", line)
             if not m: continue
             params = [x.strip().split("=")[0] for x in m.group(2).split(",") if x.strip()]
-            roles[(frontier, m.group(1))] = [(i, "flag" if p == "flagID" else "dest")
+            roles[(frontier, m.group(1))] = [(i, "flag" if p == "flagID" else "value" if p in ("valueOrVarID","lower","upper") else "dest")
                 for i, p in enumerate(params) if p == "flagID" or p.startswith("dest") or p in
-                ("countdownVarID", "selectedOptionVar", "successVar", "varID")]
+                ("countdownVarID", "selectedOptionVar", "successVar", "varID", "varID1", "varID2", "valueOrVarID", "lower", "upper")]
     # Indirect and saved-only roles the parameter names can't say.
     for fr in (False, True):
         roles[(fr,"SetVarFromVar")]=[(0,"dest"),(1,"dest")]
@@ -839,10 +839,11 @@ def check_vars_flags(root):
         frontier = "frontier_scripts" in rel
         lines = read_lines(path)
         local = dict(ids)
-        for line in lines:
-            m = re.match(r"\s*#define\s+([A-Za-z_]\w*)\s+((?:FLAG|VAR|FR_VAR)_\w+|0x[0-9A-Fa-f]+|\d+)\b", line)
-            if m:
-                local[m.group(1)] = ids.get(m.group(2), int(m.group(2), 0) if m.group(2)[0].isdigit() else local.get(m.group(1)))
+        for _ in range(8):  # follow constant chains
+            for line in lines:
+                m = re.match(r"\s*#define\s+([A-Za-z_]\w*)\s+([A-Za-z_]\w*|0x[0-9A-Fa-f]+|\d+)\b", line)
+                if m and (m.group(2) in local or m.group(2)[0].isdigit()):
+                    local[m.group(1)] = local.get(m.group(2), int(m.group(2), 0) if m.group(2)[0].isdigit() else None)
         def resolve(tok):
             tok = tok.strip().strip('"')
             return local.get(tok) if tok in local else int(tok, 0) if re.fullmatch(r"0x[0-9A-Fa-f]+|\d+", tok) else None
@@ -882,10 +883,13 @@ def check_vars_flags(root):
                 if pos >= len(args): continue
                 if cmd == "CallBattleTowerFunction" and args and args[0] in no_result: continue
                 # CompareVar varID is a read: literals below VARS_START are fine there.
-                if cmd.startswith("Compare") or cmd == "MessageVar": continue
+                if cmd == "MessageVar": continue
                 v = resolve(args[pos])
                 if v is None: continue
-                ok = flag_ok(v) if role == "flag" else starts <= v < ends if role == "saved" else v < starts or starts <= v < ends if role == "event" else dest_ok(v, frontier)
+                # After macro expansion: a value the macro treats as a variable needs storage,
+                # anything else stays a plain literal.
+                in_var_branch = v >= 0x8000 if frontier else starts <= v <= ends or ids["SCRIPT_LOCAL_VARS_START"] <= v <= ids["SCRIPT_LOCAL_VARS_END"]
+                ok = flag_ok(v) if role == "flag" else starts <= v < ends if role == "saved" else v < starts or starts <= v < ends if role == "event" else dest_ok(v, frontier) if in_var_branch else True if role == "value" else dest_ok(v, frontier)
                 if v is not None and not ok:
                     errs.append(f"vars_flags: {rel}:{i}: {cmd} operand {pos + 1} {args[pos]} is not valid {role} storage")
     return errs

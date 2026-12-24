@@ -41,6 +41,13 @@ def static_fixtures(work):
             ("    InitScriptGoToIfEqual 0x4120, 1, 1\n", "InitScriptGoToIfEqual operand 1"),
             ("    InitScriptGoToIfEqual VAR_RESULT, 0, 1\n", "InitScriptGoToIfEqual operand 1"),
             ("    InitScriptGoToIfEqual VAR_ARC1_PROGRESS, VAR_RESULT, 1\n", "InitScriptGoToIfEqual operand 2"),
+            ("X:\n    SetVar VAR_ARC1_PROGRESS, 0x4120\n", "SetVar operand 2"),
+            ("X:\n    CompareVarToVar VAR_RESULT, 0x4120\n", "CompareVarToVar operand 2"),
+            ("X:\n    CompareVarToValue 0x4120, 0\n", "CompareVarToValue operand 1"),
+            ("X:\n    GoToIfEq VAR_RESULT, VARS_END, Label\n", "GoToIfEq operand 2"),
+            ("X:\n    CallIfNe 0x4120, 1, Label\n", "CallIfNe operand 1"),
+            ("#define BAD 0x4120\n#define TIMER BAD\nX:\n    WaitTime 1, TIMER\n", "WaitTime operand 2"),
+            ("#define BAD 0x4120\n#define TIMER BAD\n    InitScriptGoToIfEqual TIMER, 0, 1\n", "InitScriptGoToIfEqual operand 1"),
             ("X:\n    SetTrainerFlag 928\n", "SetTrainerFlag 928"),
     ):
         open(script, "w").write(body)
@@ -59,7 +66,7 @@ def static_fixtures(work):
     open(c, "w").write("void f(void){ VarsFlags_SetFlag(vf, 2912); }"); assert static_checks.check_vars_flags(root)
     open(c, "w").write("void f(void){ VarsFlags_GetVarAddress(vf, VAR_RESULT); }"); assert static_checks.check_vars_flags(root)
     os.remove(c)
-    open(script, "w").write("X:\n    CheckFlagFromVar VAR_0x8004, VAR_RESULT\n    InitScriptGoToIfEqual VAR_ARC1_PROGRESS, 7, 1\n    InitScriptGoToIfEqual VAR_MAP_LOCAL_0x0F, VAR_ARC1_PROGRESS, 1\n"); assert static_checks.check_vars_flags(root) == []
+    open(script, "w").write("X:\n    CheckFlagFromVar VAR_0x8004, VAR_RESULT\n    InitScriptGoToIfEqual VAR_ARC1_PROGRESS, 7, 1\n    InitScriptGoToIfEqual VAR_MAP_LOCAL_0x0F, VAR_ARC1_PROGRESS, 1\n    SetVar VAR_ARC1_PROGRESS, 0xFFFF\n    GoToIfEq VAR_RESULT, 999, X\n    CompareVarToValue VAR_RESULT, 0x4120\n"); assert static_checks.check_vars_flags(root) == []
     open(fr, "w").write("X:\n    GetSystemVar 0x8000, VAR_RESULT\n"); assert static_checks.check_vars_flags(root); os.remove(fr)
     for body in ('{"var": "VAR_RESULT"}', '{"hidden_item": 2912}'):
         open(ev, "w").write(body); assert static_checks.check_vars_flags(root), body
