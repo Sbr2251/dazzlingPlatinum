@@ -1,0 +1,53 @@
+{
+ "name": "toxic_badly_poison",
+ "spec": {
+  "battle_type": "wild",
+  "seed": 42,
+  "player": [
+   {
+    "species": "SPECIES_CROBAT",
+    "level": 50,
+    "moves": [
+     "MOVE_TOXIC",
+     "MOVE_BRAVE_BIRD",
+     "MOVE_TACKLE"
+    ]
+   }
+  ],
+  "opponent": [
+   {
+    "species": "SPECIES_SNORLAX",
+    "level": 30,
+    "moves": [
+     "MOVE_TACKLE"
+    ]
+   }
+  ],
+  "decisions": [
+   {
+    "type": "move",
+    "index": 0
+   },
+   {
+    "type": "move",
+    "index": 2
+   },
+   {
+    "type": "move",
+    "index": 1
+   },
+   {
+    "type": "move",
+    "index": 1
+   },
+   {
+    "type": "move",
+    "index": 1
+   }
+  ]
+ },
+ "expect": {
+  "winner": "player",
+  "events_contain": "status"
+ }
+}
