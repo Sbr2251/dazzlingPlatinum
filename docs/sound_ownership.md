@@ -33,6 +33,10 @@ safe.
 
 ## Who writes what
 
+The table describes interactive play once start-up has finished. Two exceptions put the game thread
+in the sequencer as well: `RunNitroMain` calls `SND_ExChannelInit` and `SND_SeqInit` after the audio
+driver has started ticking, and under `SIM_CONTROL` the game thread runs the sound tick itself.
+
 | State | Writers today | Readers |
 | --- | --- | --- |
 | `SNDi_Work` players, tracks, channels | Audio driver, and PXI for prepare, start, stop and pause | The same two |
@@ -45,8 +49,9 @@ safe.
 | Sound heaps, file addresses, bank wave links | The game alone | The sequencer reads banks, waves and sequences |
 | Alarm and capture bookkeeping | PXI, plus the alarm threads' own flag | The capture handler |
 
-Two things stand out. The game never writes sequencer state, which is good
-news: it only produces commands and owns the memory those commands point at.
+Two things stand out. Outside start-up and lockstep the game never writes
+sequencer state, which is good news: it only produces commands and owns the
+memory those commands point at.
 PXI is the second sequencer writer, and it's the one that has to stop being
 one.
 
