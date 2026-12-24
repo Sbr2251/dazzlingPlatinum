@@ -22346,7 +22346,7 @@
 			"name": "PLAYER_PV",
 			"maxSequences": 2,
 			"channels": 49152,
-			"heapSize": 24200
+			"heapSize": 65536
 		},
 		{
 			"name": "PLAYER_FIELD",

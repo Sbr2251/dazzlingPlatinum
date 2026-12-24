@@ -299,6 +299,7 @@ pokeplatinum_port_c = files(
     'src/port/debug_field.c',
     'src/port/headless_game.c',
     'src/port/headless_battle.c',
+    'src/port/headless_sound.c',
     'src/port/savedata_upgrade.c',
     'src/port/sim_config_prj.c',
     'src/port/sim_wide.c',

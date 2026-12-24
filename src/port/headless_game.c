@@ -642,6 +642,7 @@ int HeadlessGame_Command(const char *line, char *reply, size_t cap) {
         OutMemory(&o);
         OutFmt(&o, "}");
     }
+    else if (strcmp(cmd, "sound") == 0) return HeadlessSound_Command(line, reply, cap);
     else if (strcmp(cmd, "start_battle") == 0) return HeadlessBattle_Start(line, reply, cap);
     else if (strcmp(cmd, "spawn_phenomenon") == 0) CmdSpawnPhenomenon(line, reply, cap);
     else if (strcmp(cmd, "phenomenon_state") == 0) CmdPhenomenonState(line, reply, cap);

@@ -56,3 +56,23 @@ pl_sound_data_sdat = custom_target('pl_sound_data.sdat',
 
 nitrofs_files += pl_sound_data_sdat
 naix_headers += pl_sound_data_sdat[1]
+
+# Every wired cry must fit one PLAYER_PV heap slot, checked against the
+# archive the build just packed. The check takes the SDAT as its input, so an
+# incremental rebuild that touches any cry, bank or sequence runs it again,
+# and a cry that would play as silence fails the build instead.
+cry_heap_check = custom_target('cry_heap_check',
+    build_by_default: true,
+    input: [
+        files(['pl_sound_data.json']),
+        pl_sound_data_sdat[0],
+    ],
+    output: ['cry_heap_check.stamp'],
+    command: [
+        find_program('python3', native: true),
+        files('../../tools/nitrosfx/check_cry_heap.py'),
+        '--json', '@INPUT0@',
+        '--sdat', '@INPUT1@',
+        '--stamp', '@OUTPUT@',
+    ]
+)
