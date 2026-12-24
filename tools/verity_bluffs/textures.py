@@ -640,7 +640,7 @@ def textures():
     return out, animations
 
 
-ROCK_PAL = "24170e 352316 48301e 5c4028 715033 87633f 9d774e b28c61 c6a279 d8b993 f4e0c2 fbf0dc 0b4a1c 137030 1f9a42 34c458"
+ROCK_PAL = "24170e 352316 48301e 5c4028 715033 87633f 9d774e b28c61 c6a279 d8b993 f4e0c2 fbf0dc 2c4a1e 3a5e28 517634 6d8c46"
 
 
 def boulders(rng, tile_noise, w, h, count, shift):
