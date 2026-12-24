@@ -562,52 +562,6 @@ void TestTogglesAndHitches() {
 }
 
 
-void TestPresentDeadline() {
-  // The fast-forward present throttle runs on this separate deadline. A
-  // capped multiplier produces ticks well inside a refresh, and only the
-  // tick that reaches the next display slot may present.
-  for (int32_t refresh : {60000, 90000, 120000, 59940, 144000}) {
-    for (double speed : {1.5, 4.0, 16.0}) {
-      SIM_Clock clock;
-      SIM_Clock_Init(&clock);
-      const int64_t tick = (int64_t)(1000000000.0 / (60.0 * speed));
-      long long presents = 0, ticks = 0;
-      for (int64_t t = 0; t < 10 * kSec; t += tick) {
-        ++ticks;
-        if (SIM_Clock_PresentDue(&clock, t, refresh)) ++presents;
-      }
-      const long long slots = refresh / 100;   // refreshes in ten seconds
-      // Never more presents than display slots, and never fewer than the
-      // ticks can fill: 1.5x on a 120 Hz display has a tick for most slots
-      // but not all of them.
-      Check(presents <= slots + 1, "presents never exceed display slots", presents, slots);
-      Check(presents >= (ticks < slots ? ticks * 9 / 10 : slots - 1),
-            "presents fill the slots the ticks reach", presents, slots);
-      std::printf("present %6.2f Hz at %4.1fx: %lld ticks, %lld presents\n",
-                  refresh / 1000.0, speed, ticks, presents);
-    }
-  }
-  SIM_Clock clock;
-  SIM_Clock_Init(&clock);
-  Eq("first frame always shows", SIM_Clock_PresentDue(&clock, 5 * kSec, 60000), 1);
-  Eq("inside the refresh doesn't", SIM_Clock_PresentDue(&clock, 5 * kSec + 4 * kMs, 60000), 0);
-  Eq("the next slot does", SIM_Clock_PresentDue(&clock, 5 * kSec + 17 * kMs, 60000), 1);
-  // Missed slots are skipped, not caught up as a burst of presents.
-  Eq("a hitch shows one frame", SIM_Clock_PresentDue(&clock, 5 * kSec + 60 * kMs, 60000), 1);
-  Eq("and the next tick waits again", SIM_Clock_PresentDue(&clock, 5 * kSec + 61 * kMs, 60000), 0);
-  // A stall rebases, so the lattice doesn't owe the display anything.
-  Eq("a stall shows", SIM_Clock_PresentDue(&clock, 6 * kSec, 60000), 1);
-  Eq("then paces from there", SIM_Clock_PresentDue(&clock, 6 * kSec + 4 * kMs, 60000), 0);
-  Eq("unspecified refresh shows everything", SIM_Clock_PresentDue(&clock, 6 * kSec, 0), 1);
-  // The rational period stays exact: 59.94 Hz slots don't drift over a minute.
-  SIM_Clock_Init(&clock);
-  long long presents = 0;
-  for (int64_t t = 0; t <= 60 * kSec; t += kMs)
-    presents += SIM_Clock_PresentDue(&clock, t, 59940);
-  Near("59.94 Hz slots in a minute", presents, 3597, 2);
-}
-
-
 }  // namespace
 
 int main() {
@@ -620,7 +574,6 @@ int main() {
   TestDisplaySpeeds();
   TestFailedVsync();
   TestTogglesAndHitches();
-  TestPresentDeadline();
   std::printf("sim_clock_test: %d checks, %d failures\n", gChecks, gFailures);
   return gFailures ? 1 : 0;
 }

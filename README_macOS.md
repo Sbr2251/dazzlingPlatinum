@@ -89,9 +89,6 @@ A game controller is supported by the port (not tested on macOS yet).
   DOWN LEFT RIGHT`, `T<x>;<y>` touches the bottom screen), `SIM_DEBUG_SHOT_DIR` + `SIM_DEBUG_SHOT_EVERY` (BMP screenshots),
   `SIM_DEBUG_EXIT_FRAME` (also prints the fps since frame 100), `SIM_DEBUG_FAST=1` (no frame cap), `SIM_DEBUG_FF_HOLD=1` (as if
   Space were held), `SIM_DEBUG_DUMP_FRAME=<n>` (2D display/blend registers and BG palette).
-- `SIM_FF_PRESENT_THROTTLE=1` (off by default, GPU backend only): fast-forward submits every frame in full but only sends
-  one to the swapchain per display refresh, which avoids swapchain waits where vsync is the fallback. It doesn't reduce GPU
-  shading, and normal speed, pause, captures, screenshots and headless runs present exactly as they did.
 
 ## Tested (M-series Mac, macOS 27)
 
