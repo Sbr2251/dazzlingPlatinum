@@ -57,6 +57,15 @@ def main():
                 print(f"run {run + 1} failed")
                 return result.returncode
         print(f"worker_task_test: {RUNS} runs passed")
+        for mode, extra in (("race-init", {}), ("second-end", {}),
+                            ("distinct", {}), ("card-cancel", {}),
+                            ("teardown", {"WORKER_DELAY_TEARDOWN": "1"})):
+            for _ in range(3):
+                result = subprocess.run([exe, mode], capture_output=True, text=True,
+                                        timeout=30, env=dict(os.environ, **extra))
+                print(result.stdout, end="")
+                if result.returncode:
+                    return result.returncode
         faults = os.path.join(tmp, "worker_faults.so")
         subprocess.run(["gcc", "-shared", "-fPIC", "-w",
                         "tools/dazzling/test/worker_faults.c", "-ldl", "-o", faults],
