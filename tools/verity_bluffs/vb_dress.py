@@ -211,7 +211,7 @@ class Dresser:
         for x, z in sorted(L.trail):                      # the trail is worn, not paved: grass comes up along its edges
             side = [(a, b) for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)) if (x + a, z + b) not in L.trail and 0 <= x + a < W and L.surf[z + b][x + a] in GRASSY and
                     abs(L.level(x + a, z + b) - L.level(x, z)) < .05]
-            if side and L.kind[z][x] == "flat" and rnd.random() < .42:
+            if side and L.kind[z][x] == "flat" and rnd.random() < .55:
                 a, b = side[0]
                 self.tufts.append((x + .5 + a * .22 + rnd.uniform(-.2, .2) * (a == 0), z + .5 + b * .22 + rnd.uniform(-.2, .2) * (b == 0), rnd.uniform(.5, .8), rnd.randrange(2)))
         for x, z, h, s, aut in self.trees:
@@ -341,7 +341,7 @@ def stack(m, x, z, r, h, turf, seed):
             o = [(x + (p[0] - x) * 1.12, p[1] - .38, z + (p[2] - z) * 1.12) for p in (top[i], top[i + 1])]
             m.up("vb_lip", [top[i], o[0], o[1], top[i + 1]], [(i * .09, .4), (i * .09, .98), (i * .09 + .09, .98), (i * .09 + .09, .4)])
         else:
-            m.tri("vb_rock", c, top[i], top[i + 1], [(.1, .1), (.1 + .03 * i, .2), (.13 + .03 * i, .2)])
+            m.tri("vb_rock", c, top[i], top[i + 1], [(q[0] * .25, q[2] * .5) for q in (c, top[i], top[i + 1])])
     m.flat("vb_ripple", x - r * 1.55, z - r * 1.35, x + r * 1.55, z + r * 1.5, SEA + .03)
     if turf and r > 1.3:
         G5.stamp_tree(m, x - .1, z - .1, SEA + h + .05, .82, sun=True)
