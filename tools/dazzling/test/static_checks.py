@@ -31,6 +31,9 @@ Checks:
   admin_win        the Application window's Win Current Battle stays a queued,
                    per-battle request the battle server takes at a safe boundary,
                    and the subscript registries agree (tools/battle/test_admin_win.py)
+  field_data       every matrix, land file, zone event set and init script fits
+                   the fixed buffers the field loads it into, with whole
+                   records and indices that stay inside their own arrays
   map_integrity    Matrix 0 checks: unassigned chunk headers (Mystery Zone),
                    walkable-seam altitude jumps, missing BMD0 material textures
                    in areaData's texture set, and unswimmable interior water
@@ -665,6 +668,96 @@ def check_map_integrity(root):
     return errs
 
 
+def check_field_data(root):
+    """Check authored field data against the destinations the runtime uses.
+
+    The packers repeat most of this while they build, and the runtime checks
+    the archive it actually loads. This pass is the one that runs without a
+    build, so a map edit that outgrows a buffer shows up in the same minute
+    as the script checks instead of at the next full build.
+    """
+    import importlib.util
+
+    def constant(rel, name):
+        text = open(os.path.join(root, rel), encoding="utf-8").read()
+        match = re.search(rf"^#define {name}\s+(\S+)", text, re.M)
+        return int(match.group(1), 0)
+
+    max_width = constant("include/constants/field/map_matrix.h", "MAP_MATRIX_MAX_WIDTH")
+    max_height = constant("include/constants/field/map_matrix.h", "MAP_MATRIX_MAX_HEIGHT")
+    max_name = constant("include/constants/field/map_matrix.h", "MAP_MATRIX_MAX_NAME_LENGTH")
+    events_capacity = constant("include/constants/field/field_data.h", "ZONE_EVENTS_BUFFER_SIZE")
+    init_capacity = constant("include/constants/field/field_data.h", "INIT_SCRIPTS_BUFFER_SIZE")
+    errs = []
+
+    groups_path = os.path.join(root, "res/field/maps/groups.json")
+    if os.path.exists(groups_path):
+        groups = json.load(open(groups_path, encoding="utf-8"))
+        for i, group in enumerate(groups):
+            maps = group.get("maps") or []
+            height = len(maps)
+            width = len(maps[0]) if height else 0
+            where = f"field_data: res/field/maps/groups.json: matrix {i} ({group.get('id')})"
+            if not width or not height or width > max_width or height > max_height or width * height > max_width * max_height:
+                errs.append(f"{where} is {width}x{height}, outside {max_width}x{max_height}")
+            if len(group.get("name") or "") > max_name:
+                errs.append(f"{where} has a {len(group['name'])}-byte model name prefix, past {max_name}")
+            for key in ("headers", "altitudes", "maps"):
+                grid = group.get(key) or []
+                if grid and (len(grid) != height or any(len(row) != width for row in grid)):
+                    errs.append(f"{where} {key} grid does not match its {width}x{height} maps")
+            if i == 0 and (width != max_width or height != max_height or not group.get("headers")):
+                errs.append(f"{where} must stay {max_width}x{max_height} with headers, because the town map copies that grid whole")
+
+    # Land files go through the packer's own validator, so the static pass
+    # and the build can never disagree about a section.
+    spec = importlib.util.spec_from_file_location(
+        "compress_land_data", os.path.join(root, "tools/scripts/compress_land_data.py"))
+    land = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(land)
+    for path in sorted(glob.glob(os.path.join(root, "res/field/mapmodels/data/*.bin"))):
+        try:
+            land.validate_land_data(open(path, "rb").read())
+        except ValueError as e:
+            errs.append(f"field_data: {os.path.relpath(path, root)}: {e}")
+
+    # Event records are a file format: BgEvent, ObjectEvent, WarpEvent and
+    # CoordEvent in include/struct_defs/events.h, each preceded by its count.
+    strides = {"bg_events": 20, "object_events": 32, "warp_events": 12, "coord_events": 16}
+    for path in sorted(glob.glob(os.path.join(root, "res/field/maps/*/events.json"))):
+        try:
+            data = json.load(open(path, encoding="utf-8"))
+        except Exception:
+            continue  # json_data already reports the parse failure
+        rel = os.path.relpath(path, root)
+        size = 16 + sum(len(data.get(key) or []) * stride for key, stride in strides.items())
+        if size > events_capacity:
+            errs.append(f"field_data: {rel}: zone events pack to {size} bytes, past the {events_capacity}-byte buffer")
+        if len(data.get("warp_events") or []) > 256:
+            errs.append(f"field_data: {rel}: {len(data['warp_events'])} warp events, past the 256 warp IDs")
+
+    entry_commands = ("InitScriptEntry_OnFrameTable", "InitScriptEntry_OnTransition",
+                      "InitScriptEntry_OnResume", "InitScriptEntry_OnLoad")
+    init_files = sorted(glob.glob(os.path.join(root, "res/field/maps/*/init.s")))
+    init_files += sorted(glob.glob(os.path.join(root, "res/field/scripts/init_*.s")))
+    for path in init_files:
+        commands = [strip_comment(line).split()[0] for line in read_lines(path) if strip_comment(line)]
+        if "InitScriptEnd" not in commands:
+            continue
+        size = sum(5 for c in commands if c in entry_commands)
+        size += commands.count("InitScriptEntryEnd")
+        size += 6 * commands.count("InitScriptGoToIfEqual")
+        size += 2 * commands.count("InitScriptFrameTableEnd")
+        size = (size + 3) & ~3
+        rel = os.path.relpath(path, root)
+        if commands.count("InitScriptEntryEnd") != 1:
+            errs.append(f"field_data: {rel}: init scripts need exactly one InitScriptEntryEnd")
+        if size > init_capacity:
+            errs.append(f"field_data: {rel}: init scripts pack to {size} bytes, past the {init_capacity}-byte buffer")
+
+    return errs
+
+
 def check_canalave_harbor_trees(root):
     """MAP_048's custom trees must use tree01 the way the stock trees do.
 
@@ -771,6 +864,7 @@ CHECKS = {
     "playfanfare_sfx": check_playfanfare_sfx,
     "bgm_restore": check_bgm_restore,
     "map_integrity": check_map_integrity,
+    "field_data": check_field_data,
     "canalave_harbor_trees": check_canalave_harbor_trees,
 }
 

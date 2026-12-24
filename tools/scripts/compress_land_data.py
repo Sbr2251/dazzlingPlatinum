@@ -33,6 +33,14 @@ MAP_MODEL_MAGIC = b"BMD0"
 # Must match MAP_MODEL_FILE_SIZE in include/overlay005/loaded_map_buffers.h.
 DEFAULT_MAP_MODEL_BUFFER_SIZE = 0x40000
 
+TERRAIN_ATTRIBUTES_SIZE = 0x800
+MAP_PROP_FILE_SIZE = 48
+MAX_LOADED_MAP_PROPS = 128
+BDHC_HEADER_SIZE = 16
+BDHC_BUFFER_SIZE = 0x10000
+BDHC_STRIDES = (8, 12, 4, 8, 8, 2)
+BDHC_NAMES = ("points", "normals", "constants", "plates", "strips", "access list entries")
+
 LZ10_MIN_MATCH = 3
 LZ10_MAX_MATCH = 18
 LZ10_WINDOW = 4096
@@ -166,13 +174,124 @@ def lz10_decompress_in_place_margin(src: bytes) -> tuple[bytes, int]:
     return bytes(out), margin
 
 
-def compress_land_data(data: bytes, buffer_size: int) -> tuple[bytes, bool]:
+def validate_lz10(src: bytes, buffer_size: int) -> int:
+    """Walk an LZ10 stream the way MI_UncompressLZ8 does, without trusting it.
+
+    Returns the output size. The source span, every back-reference, the
+    exact output length and the in-place margin all have to hold, because
+    the runtime decompressor checks none of them itself.
+    """
+    if len(src) < 4 or src[0] != 0x10:
+        raise ValueError("map model is neither BMD0 nor LZ10")
+    size = int.from_bytes(src[0:4], "little") >> 8
+    if not 4 <= size <= buffer_size:
+        raise ValueError(f"LZ10 map model expands to {size} bytes, outside 4..{buffer_size}")
+    if len(src) > buffer_size:
+        raise ValueError(f"map model section is {len(src)} bytes, past the {buffer_size}-byte model buffer")
+
+    source = 4
+    output = 0
+    margin = 0
+    while output < size:
+        if source >= len(src):
+            raise ValueError(f"LZ10 stream ends after {output} of {size} output bytes")
+        flags = src[source]
+        source += 1
+        for bit in range(8):
+            if output >= size:
+                break
+            if flags & (0x80 >> bit):
+                if len(src) - source < 2:
+                    raise ValueError(f"LZ10 back-reference at {source} is cut short")
+                length = (src[source] >> 4) + LZ10_MIN_MATCH
+                displacement = (((src[source] & 0xF) << 8) | src[source + 1]) + 1
+                source += 2
+                if displacement > output:
+                    raise ValueError(f"LZ10 back-reference reaches {displacement} bytes back after only {output} output bytes")
+                if length > size - output:
+                    raise ValueError(f"LZ10 back-reference writes past the {size}-byte output")
+                output += length
+            else:
+                if source >= len(src):
+                    raise ValueError(f"LZ10 stream ends after {output} of {size} output bytes")
+                source += 1
+                output += 1
+            margin = max(margin, output - source)
+
+    if len(src) - source >= 4 or any(src[source:]):
+        raise ValueError("LZ10 stream leaves more than zero alignment padding unread")
+    if buffer_size - len(src) < margin:
+        raise ValueError(f"LZ10 model needs a {margin}-byte in-place margin, but the buffer leaves {buffer_size - len(src)}")
+    return size
+
+
+def validate_land_data(data: bytes, buffer_size: int = DEFAULT_MAP_MODEL_BUFFER_SIZE) -> list[int]:
+    """Check a whole land member against every destination the field uses.
+
+    The runtime repeats these checks on the archive it actually loads, so
+    this half exists to fail the build next to the authored file instead.
+    Returns the four section sizes.
+    """
     if len(data) < LAND_DATA_HEADER_SIZE:
         raise ValueError("land data file is too small")
 
-    sizes = list(struct.unpack_from("<4I", data, 0))
+    sizes = list(struct.unpack_from("<4i", data, 0))
+    terrain, props, model_size, bdhc_size = sizes
+    if any(size < 0 for size in sizes):
+        raise ValueError(f"land section sizes are {sizes}, and one is negative")
     if LAND_DATA_HEADER_SIZE + sum(sizes) != len(data):
         raise ValueError(f"section sizes {sizes} do not add up to the file size {len(data)}")
+    if terrain != TERRAIN_ATTRIBUTES_SIZE:
+        raise ValueError(f"terrain attributes are {terrain} bytes, not {TERRAIN_ATTRIBUTES_SIZE}")
+    if props % MAP_PROP_FILE_SIZE:
+        raise ValueError(f"prop section is {props} bytes, not a whole number of {MAP_PROP_FILE_SIZE}-byte records")
+    if props // MAP_PROP_FILE_SIZE > MAX_LOADED_MAP_PROPS:
+        raise ValueError(f"prop section has {props // MAP_PROP_FILE_SIZE} records, past the {MAX_LOADED_MAP_PROPS} the field holds")
+    if model_size < 4:
+        raise ValueError(f"map model is {model_size} bytes, too small to say what it is")
+    if model_size > buffer_size:
+        raise ValueError(f"map model is {model_size:#x} bytes, larger than the {buffer_size:#x}-byte model buffer")
+    if bdhc_size < BDHC_HEADER_SIZE:
+        raise ValueError(f"BDHC section is {bdhc_size} bytes, too small for its header")
+
+    model_start = LAND_DATA_HEADER_SIZE + terrain + props
+    model = data[model_start:model_start + model_size]
+    if model[:4] != MAP_MODEL_MAGIC:
+        validate_lz10(model, buffer_size)
+
+    bdhc = data[model_start + model_size:]
+    if bdhc[:4] != b"BDHC":
+        raise ValueError("BDHC section does not start with BDHC")
+    counts = struct.unpack_from("<6H", bdhc, 4)
+    expanded = sum(count * stride for count, stride in zip(counts, BDHC_STRIDES))
+    if expanded > BDHC_BUFFER_SIZE:
+        raise ValueError(f"BDHC arrays expand to {expanded} bytes, past the {BDHC_BUFFER_SIZE}-byte buffer")
+    if BDHC_HEADER_SIZE + expanded != bdhc_size:
+        raise ValueError(f"BDHC counts {counts} need {BDHC_HEADER_SIZE + expanded} bytes, but the section is {bdhc_size}")
+
+    offsets = []
+    offset = BDHC_HEADER_SIZE
+    for count, stride in zip(counts, BDHC_STRIDES):
+        offsets.append(offset)
+        offset += count * stride
+    for i in range(counts[3]):
+        plate = struct.unpack_from("<4H", bdhc, offsets[3] + i * 8)
+        for index, target in zip(plate, (0, 0, 1, 2)):
+            if index >= counts[target]:
+                raise ValueError(f"BDHC plate {i} points at {BDHC_NAMES[target]} {index} of {counts[target]}")
+    for i in range(counts[4]):
+        _scanline, count, start = struct.unpack_from("<iHH", bdhc, offsets[4] + i * 8)
+        if start > counts[5] or count > counts[5] - start:
+            raise ValueError(f"BDHC strip {i} reads access entries {start}..{start + count} of {counts[5]}")
+    for i in range(counts[5]):
+        plate = struct.unpack_from("<H", bdhc, offsets[5] + i * 2)[0]
+        if plate >= counts[3]:
+            raise ValueError(f"BDHC access entry {i} points at plate {plate} of {counts[3]}")
+    return sizes
+
+
+def compress_land_data(data: bytes, buffer_size: int) -> tuple[bytes, bool]:
+    sizes = validate_land_data(data, buffer_size)
 
     model_start = LAND_DATA_HEADER_SIZE + sizes[0] + sizes[1]
     model_end = model_start + sizes[MAP_MODEL_SECTION]
@@ -180,9 +299,6 @@ def compress_land_data(data: bytes, buffer_size: int) -> tuple[bytes, bool]:
 
     if model[:4] != MAP_MODEL_MAGIC:
         raise ValueError(f"map model section does not start with {MAP_MODEL_MAGIC!r}")
-
-    if len(model) > buffer_size:
-        raise ValueError(f"map model is {len(model):#x} bytes, larger than the {buffer_size:#x}-byte model buffer")
 
     compressed = lz10_compress(model)
     decompressed, margin = lz10_decompress_in_place_margin(compressed)

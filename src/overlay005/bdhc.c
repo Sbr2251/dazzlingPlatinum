@@ -6,6 +6,8 @@
 #include "constants/field/bdhc.h"
 #include "constants/heap.h"
 
+#include "error_handling.h"
+#include "field_data_validate.h"
 #include "fx_util.h"
 #include "heap.h"
 #include "narc.h"
@@ -13,6 +15,8 @@
 #include "sys_task_manager.h"
 
 #define BDHC_NEW_OBJECT_HEIGHT_CANDIDATES_ARRAY_SIZE 10
+
+_Static_assert(sizeof(BDHCPoint) == 8 && sizeof(VecFx32) == 12 && sizeof(BDHCPlate) == 8 && sizeof(BDHCStrip) == 8, "BDHC file records keep their packed sizes");
 
 enum BDHCSubTask {
     BDHC_LOADER_SUBTASK_PREPARE_FILE_LOAD = 0,
@@ -40,7 +44,9 @@ typedef struct {
     BOOL killLoadTask;
     BOOL *loadTaskRunning;
     NARC *landDataNARC;
-    int dummyE4;
+    int bdhcSize;
+    int landDataID;
+    FieldDataBDHC validated;
     BOOL *mapModelLoadTaskRunning;
 } BDHCLoaderTaskContext;
 
@@ -236,19 +242,42 @@ BOOL CalculateObjectHeight(const fx32 objectHeight, const fx32 objectX, const fx
     return FALSE;
 }
 
-static void BDHC_LoadHeader(NARC *narc, BDHCHeader *bdhcHeader)
+static BOOL BDHC_LoadHeader(NARC *narc, const int landDataID, const int bdhcSize, BDHCHeader *bdhcHeader, FieldDataBDHC *validated)
 {
-    u16 magic[BDHC_MAGIC_LENGTH];
+    u8 header[BDHC_HEADER_SIZE];
+    char error[FIELD_DATA_ERROR_SIZE];
 
     MI_CpuClear32(bdhcHeader, sizeof(BDHCHeader));
+    if (bdhcSize < BDHC_HEADER_SIZE) {
+        ErrorHandling_ContentError("land_data", landDataID, "BDHC section is too small for its 16-byte header");
+        return FALSE;
+    }
 
-    NARC_ReadFile(narc, BDHC_MAGIC_LENGTH, magic);
-    NARC_ReadFile(narc, 2, &bdhcHeader->pointsCount);
-    NARC_ReadFile(narc, 2, &bdhcHeader->normalsCount);
-    NARC_ReadFile(narc, 2, &bdhcHeader->constantsCount);
-    NARC_ReadFile(narc, 2, &bdhcHeader->platesCount);
-    NARC_ReadFile(narc, 2, &bdhcHeader->stripsCount);
-    NARC_ReadFile(narc, 2, &bdhcHeader->accessListCount);
+    NARC_ReadFile(narc, sizeof(header), header);
+    if (!FieldData_ValidateBDHCHeader(header, bdhcSize, BDHC_BUFFER_SIZE, validated, error, sizeof(error))) {
+        ErrorHandling_ContentError("land_data", landDataID, error);
+        return FALSE;
+    }
+
+    bdhcHeader->pointsCount = validated->counts[0];
+    bdhcHeader->normalsCount = validated->counts[1];
+    bdhcHeader->constantsCount = validated->counts[2];
+    bdhcHeader->platesCount = validated->counts[3];
+    bdhcHeader->stripsCount = validated->counts[4];
+    bdhcHeader->accessListCount = validated->counts[5];
+    return TRUE;
+}
+
+static BOOL BDHC_CheckIndices(const int landDataID, const u8 *buffer, const FieldDataBDHC *validated)
+{
+    char error[FIELD_DATA_ERROR_SIZE];
+
+    if (!FieldData_ValidateBDHCIndices(buffer, validated, error, sizeof(error))) {
+        ErrorHandling_ContentError("land_data", landDataID, error);
+        return FALSE;
+    }
+
+    return TRUE;
 }
 
 static void BDHC_PrepareBuffers(const BDHCHeader *bdhcHeader, BDHC *bdhc, void **buffer)
@@ -279,7 +308,7 @@ static void BDHC_PrepareBuffers(const BDHCHeader *bdhcHeader, BDHC *bdhc, void *
     bdhc->accessList = ptr;
     offset += sizeof(u16) * bdhcHeader->accessListCount;
 
-    GF_ASSERT(offset <= BDHC_BUFFER_SIZE);
+    (void)offset; // BDHC_LoadHeader settles the expanded size before any pointer is derived
 }
 
 static void BDHC_LoadPoints(NARC *narc, BDHC *bdhc, const BDHCHeader *bdhcHeader)
@@ -328,7 +357,11 @@ static void BDHC_LazyLoadTask(SysTask *sysTask, void *sysTaskParam)
             break;
         }
 
-        BDHC_LoadHeader(ctx->landDataNARC, &ctx->bdhcHeader);
+        if (!BDHC_LoadHeader(ctx->landDataNARC, ctx->landDataID, ctx->bdhcSize, &ctx->bdhcHeader, &ctx->validated)) {
+            ctx->currentSubTask = BDHC_LOADER_SUBTASK_END_TASK;
+            subTaskCompleted = FALSE;
+            break;
+        }
         ctx->bdhc->stripsCount = ctx->bdhcHeader.stripsCount;
         BDHC_PrepareBuffers(&ctx->bdhcHeader, ctx->bdhc, (void **)&ctx->buffer);
 
@@ -342,6 +375,11 @@ static void BDHC_LazyLoadTask(SysTask *sysTask, void *sysTaskParam)
         BDHC_LoadPlates(ctx->landDataNARC, ctx->bdhc, &ctx->bdhcHeader);
         BDHC_LoadStrips(ctx->landDataNARC, ctx->bdhc, &ctx->bdhcHeader);
         BDHC_LoadAccessList(ctx->landDataNARC, ctx->bdhc, &ctx->bdhcHeader);
+        if (!BDHC_CheckIndices(ctx->landDataID, ctx->buffer, &ctx->validated)) {
+            ctx->currentSubTask = BDHC_LOADER_SUBTASK_END_TASK;
+            subTaskCompleted = FALSE;
+            break;
+        }
 
         subTaskCompleted = TRUE;
         break;
@@ -380,11 +418,15 @@ BDHC *BDHC_New(void)
     return bdhc;
 }
 
-void BDHC_Load(NARC *narc, const int bdhcSize, BDHC *bdhc, u8 *buffer)
+void BDHC_Load(NARC *narc, const int landDataID, const int bdhcSize, BDHC *bdhc, u8 *buffer)
 {
     BDHCHeader *bdhcHeader = Heap_AllocAtEnd(HEAP_ID_FIELD1, sizeof(BDHCHeader));
+    FieldDataBDHC validated;
 
-    BDHC_LoadHeader(narc, bdhcHeader);
+    if (!BDHC_LoadHeader(narc, landDataID, bdhcSize, bdhcHeader, &validated)) {
+        Heap_Free(bdhcHeader);
+        return;
+    }
     bdhc->stripsCount = bdhcHeader->stripsCount;
     BDHC_PrepareBuffers(bdhcHeader, bdhc, (void **)&buffer);
 
@@ -396,6 +438,9 @@ void BDHC_Load(NARC *narc, const int bdhcSize, BDHC *bdhc, u8 *buffer)
     BDHC_LoadAccessList(narc, bdhc, bdhcHeader);
 
     Heap_Free(bdhcHeader);
+    if (!BDHC_CheckIndices(landDataID, buffer, &validated)) {
+        return;
+    }
     bdhc->loaded = TRUE;
 }
 
@@ -423,13 +468,14 @@ void BDHC_Reset(BDHC *bdhc)
     bdhc->accessList = NULL;
 }
 
-SysTask *BDHC_LazyLoad(NARC *landDataNARC, const int unused1, BDHC *bdhc, BOOL *loadTaskRunning, u8 **buffer, BOOL *mapModelLoadTaskRunning)
+SysTask *BDHC_LazyLoad(NARC *landDataNARC, const int landDataID, const int bdhcSize, BDHC *bdhc, BOOL *loadTaskRunning, u8 **buffer, BOOL *mapModelLoadTaskRunning)
 {
     BDHCLoaderTaskContext *ctx = Heap_AllocAtEnd(HEAP_ID_FIELD1, sizeof(BDHCLoaderTaskContext));
 
     ctx->currentSubTask = BDHC_LOADER_SUBTASK_PREPARE_FILE_LOAD;
     ctx->landDataNARC = landDataNARC;
-    ctx->dummyE4 = unused1;
+    ctx->bdhcSize = bdhcSize;
+    ctx->landDataID = landDataID;
     ctx->bdhc = bdhc;
     ctx->loadTaskRunning = loadTaskRunning;
     ctx->killLoadTask = FALSE;

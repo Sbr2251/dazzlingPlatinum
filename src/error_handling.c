@@ -1,6 +1,7 @@
 #include "error_handling.h"
 
 #include <nitro.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -44,4 +45,21 @@ void ErrorHandling_AssertFail(const char *file, int line, const char *expr)
     if (CommManager_IsInitialized() && (OS_GetProcMode() != OS_PROCMODE_IRQ)) {
         ErrorMessageReset_PrintErrorAndReset();
     }
+}
+
+void ErrorHandling_ContentError(const char *asset, int id, const char *problem)
+{
+    char text[384];
+    snprintf(text, sizeof(text), "Invalid field data in %s %d: %s", asset, id, problem);
+
+#ifdef SDK_PORT
+    // A malformed map can't be half-published, and most of these loaders
+    // return void into a scene that's already being built. This prints and
+    // logs the asset, shows it in an interactive run, and exits without
+    // saving anything.
+    SIM_Headless_AssertFail("field data", 0, text);
+#else
+    (void)text;
+    OS_Terminate();
+#endif
 }

@@ -18,6 +18,9 @@
 
 #define PROP_NONE -1
 
+// One prop record in a land data file; map_prop.c holds its struct to this.
+#define MAP_PROP_FILE_SIZE 48
+
 typedef struct MapProp {
     int modelID;
     BOOL loaded;
@@ -40,7 +43,7 @@ MapPropManager *MapPropManager_New(const u8 heapID);
 void MapPropManager_Free(MapPropManager *mapPropManager);
 void MapPropManager_Init(MapPropManager *mapPropManager);
 void MapPropManager_ClearOne(int index, MapPropManager *mapPropManager);
-void MapPropManager_Load(NARC *landDataNARC, const int mapPropFilesSize, AreaDataManager *const areaDataManager, MapPropManager *mapPropManager, MapPropAnimationManager *mapPropAnimMan);
+void MapPropManager_Load(NARC *landDataNARC, const int landDataID, const int mapPropFilesSize, AreaDataManager *const areaDataManager, MapPropManager *mapPropManager, MapPropAnimationManager *mapPropAnimMan);
 void MapPropManager_Render(const VecFx32 *positionOffset, const AreaDataManager *areaDataManager, const BOOL applyAttrsToModel, ModelAttributes *const modelAttrs, MapPropManager *mapPropManager);
 VecFx32 *MapProp_GetRotation(MapProp *mapProp);
 VecFx32 MapProp_GetPosition(const MapProp *mapProp);

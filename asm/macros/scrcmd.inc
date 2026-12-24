@@ -42,6 +42,7 @@
 #include "constants/fade_screen.h"
 #include "constants/forms.h"
 #include "constants/honey_tree.h"
+#include "constants/field/field_data.h"
 #include "constants/init_script_types.h"
 #include "constants/items.h"
 #include "constants/map_object.h"
@@ -5240,9 +5241,11 @@
 
     .set F_INIT_SCRIPT_FRAME_TABLE_OPENED, FALSE
     .set F_INIT_SCRIPT_FRAME_TABLE_CLOSED, FALSE
+    .set F_INIT_SCRIPT_SIZE, 0
 
     .macro InitScriptEntry_Fixed type, scriptID
     .if F_ACCEPT_SCRIPT_ENTRIES == TRUE
+        .set F_INIT_SCRIPT_SIZE, F_INIT_SCRIPT_SIZE + 5
         .byte \type
         .short \scriptID, 0
     .else
@@ -5253,6 +5256,7 @@
     .macro InitScriptEntry_OnFrameTable checksLabel
     .if F_ACCEPT_SCRIPT_ENTRIES == TRUE
         .set F_INIT_SCRIPT_FRAME_TABLE_OPENED, TRUE
+        .set F_INIT_SCRIPT_SIZE, F_INIT_SCRIPT_SIZE + 5
         .byte INIT_SCRIPT_ON_FRAME_TABLE
         ScriptEntry \checksLabel
     .else
@@ -5274,12 +5278,14 @@
 
     .macro InitScriptEntryEnd
     .set F_ACCEPT_SCRIPT_ENTRIES, FALSE
+    .set F_INIT_SCRIPT_SIZE, F_INIT_SCRIPT_SIZE + 1
     .byte 0
     .endm
 
     .macro InitScriptGoToIfEqual var1, var2, scriptID
     .if F_INIT_SCRIPT_FRAME_TABLE_OPENED == TRUE
         .if F_INIT_SCRIPT_FRAME_TABLE_CLOSED == FALSE
+            .set F_INIT_SCRIPT_SIZE, F_INIT_SCRIPT_SIZE + 6
             .short \var1, \var2, \scriptID
         .else
             .error "cannot specify InitScriptGoToIfEqual after InitScriptFrameTableEnd"
@@ -5291,6 +5297,7 @@
 
     .macro InitScriptFrameTableEnd
     .set F_INIT_SCRIPT_FRAME_TABLE_CLOSED, TRUE
+    .set F_INIT_SCRIPT_SIZE, F_INIT_SCRIPT_SIZE + 2
     .short 0
     .endm
 
@@ -5304,6 +5311,9 @@
         .endif
     .endif
     .balign 4, 0
+    .if ((F_INIT_SCRIPT_SIZE + 3) & ~3) > INIT_SCRIPTS_BUFFER_SIZE
+        .error "init scripts are larger than INIT_SCRIPTS_BUFFER_SIZE, the buffer the field loads them into"
+    .endif
     .endm
 
     .macro GoToIfCannotFitItem item, count, destVarID, offset
