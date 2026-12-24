@@ -108,7 +108,7 @@ VerityBluffs_OnTransitionBridge:
     SetVar VAR_MAP_LOCAL_0x02, 1
     End
 
-// 19+: the three boulders and the frame stay as the scar of it; the cracked rock never returns, so the bridge is open
+// 19+: the two boulders and the frame stay as the scar of it; the cracked rock never returns, so the bridge is open
 VerityBluffs_OnTransitionDone:
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_6
 VerityBluffs_OnTransitionEnd:
@@ -208,7 +208,7 @@ VerityBluffs_Combee:
 //
 // Geometry (read from map_data_682/683.bin): the tower warps land at (46,662)/(47,662), the causeway runs north
 // through (45..47,661) and the summit terrace opens up from z=660. The bridge is the only way east: MAP_683 is
-// solid at x=73..86 except z=655..658, so a rockslide at x=80 across those four rows seals the route outright.
+// solid at x=73..86 except z=656..658, so a rockslide at x=80 across those three rows seals the route outright.
 //
 // Map-local temporaries, set on every load in VerityBluffs_OnTransition:
 //   FLAG_MAP_LOCAL_HIDE_OBSTACLE_1  Alice          _2 Cyrus      _3 both Eclipse grunts   _4 Garius

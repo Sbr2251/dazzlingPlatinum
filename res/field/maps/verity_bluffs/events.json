@@ -13,7 +13,7 @@
             "movement_range_x": 0,
             "movement_range_z": 0,
             "x": 42,
-            "z": 656,
+            "z": 657,
             "y": 0
         },
         {
@@ -42,8 +42,8 @@
             "data": [],
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 70,
-            "z": 656,
+            "x": 72,
+            "z": 654,
             "y": 0
         },
         {
@@ -57,8 +57,8 @@
             "data": [],
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 68,
-            "z": 659,
+            "x": 66,
+            "z": 660,
             "y": 0
         },
         {
@@ -73,7 +73,7 @@
             "movement_range_x": 0,
             "movement_range_z": 0,
             "x": 110,
-            "z": 653,
+            "z": 655,
             "y": 0
         },
         {
@@ -87,8 +87,8 @@
             "data": [],
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 103,
-            "z": 659,
+            "x": 93,
+            "z": 661,
             "y": 0
         },
         {
@@ -102,7 +102,7 @@
             "data": [],
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 141,
+            "x": 152,
             "z": 655,
             "y": 0
         },
@@ -117,8 +117,8 @@
             "initial_dir": "DIR_NORTH",
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 143,
-            "z": 657,
+            "x": 150,
+            "z": 655,
             "y": 0
         },
         {
@@ -269,21 +269,6 @@
             "movement_range_z": 0,
             "x": 80,
             "z": 657,
-            "y": 0
-        },
-        {
-            "id": "LOCALID_ARC2_BOULDER_N",
-            "graphics_id": "OBJ_EVENT_GFX_STRENGTH_BOULDER",
-            "movement_type": "MOVEMENT_TYPE_NONE",
-            "trainer_type": "TRAINER_TYPE_NONE",
-            "hidden_flag": "FLAG_MAP_LOCAL_HIDE_OBSTACLE_6",
-            "script": "VerityBluffs_Arc2Boulder",
-            "initial_dir": "DIR_SOUTH",
-            "data": [],
-            "movement_range_x": 0,
-            "movement_range_z": 0,
-            "x": 80,
-            "z": 655,
             "y": 0
         },
         {
