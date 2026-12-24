@@ -85,23 +85,27 @@ def compile_flags(build):
             continue
         if token in ("-c", "-MD", "-MMD", "-MP", "-w", "-g") or token.startswith("-O"):
             continue
+        if token.startswith(("-fsanitize", "-fno-sanitize")):
+            continue  # the harness picks its own sanitizers per variant
         if token.endswith(".cpp") or token.startswith("-fdiagnostics"):
             continue
         keep.append(token)
     return tokens[0], keep
 
 
-def build_harness(build, out, optimisation, extra=()):
+def build_harness(build, out, optimisation, extra=(), sanitizers=None):
     compiler, flags = compile_flags(build)
+    if sanitizers is None:
+        sanitizers = SANITIZERS
     objects = []
     for source in C_SOURCES:
         obj = out + "." + os.path.basename(source) + ".o"
         c_flags = [f for f in flags if f.startswith(("-I", "-D", "--gcc-install-dir"))]
         cmd = ([compiler.replace("clang++", "clang").replace("g++", "gcc")]
-               + c_flags + ["-c", source, "-o", obj, optimisation] + SANITIZERS)
+               + c_flags + ["-c", source, "-o", obj, optimisation] + sanitizers)
         run(cmd, build)
         objects.append(obj)
-    cmd = ([compiler] + flags + [optimisation, "-g", "-w"] + SANITIZERS
+    cmd = ([compiler] + flags + [optimisation, "-g", "-w"] + sanitizers
            + list(extra) + SOURCES + objects + ["-o", out])
     run(cmd, build)
     return out
@@ -151,6 +155,32 @@ def main():
         print("built %s" % optimisation)
         if case("stack"):
             print(harness(exe, "stack").stdout.strip())
+        if case("boxtest"):
+            print(harness(exe, "boxtest").stdout.strip())
+    if case("boxtest") or case("stack"):
+        # MemorySanitizer where the compiler has one: this is the check
+        # that would have caught the old box clipper reading vertices
+        # it never wrote.
+        compiler, flags = compile_flags(build)
+        probe = os.path.join(work, "msan-probe.cpp")
+        with open(probe, "w") as f:
+            f.write("int main() { return 0; }\n")
+        resource = [f for f in flags if f.startswith(("-resource-dir", "--gcc-install-dir"))]
+        ok = subprocess.run([compiler] + resource + ["-fsanitize=memory", probe,
+                                                      "-o", probe + ".out"],
+                            capture_output=True).returncode == 0
+        if ok:
+            exe = build_harness(build, os.path.join(work, "harness-msan"), "-O2",
+                                sanitizers=["-fsanitize=memory",
+                                            "-fno-sanitize-recover=all",
+                                            "-fsanitize-memory-track-origins=2"])
+            print("built MemorySanitizer")
+            if case("stack"):
+                print(harness(exe, "stack").stdout.strip())
+            if case("boxtest"):
+                print(harness(exe, "boxtest").stdout.strip())
+        else:
+            print("MemorySanitizer unavailable with this compiler; skipped")
     if args.keep:
         print("harnesses in " + work)
     if failures:

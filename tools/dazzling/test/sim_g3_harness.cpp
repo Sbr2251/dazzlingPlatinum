@@ -440,6 +440,207 @@ int RunStack() {
     return gFailures ? 1 : 0;
 }
 
+// ------------------------------------------------------------ box test
+
+bool RunBoxTest(s16 x, s16 y, s16 z, s16 w, s16 h, s16 d) {
+    // The other status bits aren't the box test's to touch.
+    s_reg_G3X_GXSTAT = 0x12345678;
+    BoxTest(x, y, z, w, h, d);
+    Check((s_reg_G3X_GXSTAT & ~2u) == (0x12345678u & ~2u), "box test leaves the other GXSTAT bits alone");
+    return (s_reg_G3X_GXSTAT & 2u) != 0;
+}
+
+void SetClipMatrix(const MtxFx44 &m) {
+    GlobalState &g = GetGlobalState();
+    g.SetPositionMatrix(MarkedMatrix(0));
+    g.SetProjectionMatrix(m);
+}
+
+MtxFx44 Identity() { return MarkedMatrix(0); }
+
+// w is -z, and the near plane sits at z = -4096, so boxes closer than
+// that, behind the camera, and crossing the plane all have somewhere
+// to go.
+MtxFx44 Perspective() {
+    MtxFx44 m = Identity();
+    m.m[2][2] = -FX32_ONE;
+    m.m[3][2] = -8192;
+    m.m[2][3] = -FX32_ONE;
+    m.m[3][3] = 0;
+    return m;
+}
+
+int RunBoxTests() {
+    ResetState();
+    SetClipMatrix(Identity()); // clip space is the box itself, w = 4096
+    Check(RunBoxTest(-100, -100, -100, 200, 200, 200), "box inside");
+    Check(RunBoxTest(0, 0, 0, 0, 0, 0), "zero-size box inside");
+    Check(RunBoxTest(-16000, -16000, -16000, 32000, 32000, 32000), "box enclosing the frustum");
+
+    const char *axes[] = {"x", "y", "z"};
+    for (int axis = 0; axis < 3; axis++) {
+        for (int side = -1; side <= 1; side += 2) {
+            const std::string n = std::string(axes[axis]) + (side < 0 ? " low " : " high ");
+            s16 lo[3] = {-100, -100, -100};
+            s16 size[3] = {200, 200, 200};
+            auto test = [&](int at, int extent) {
+                lo[axis] = (s16)at;
+                size[axis] = (s16)extent;
+                return RunBoxTest(lo[0], lo[1], lo[2], size[0], size[1], size[2]);
+            };
+            if (side > 0) {
+                Check(!test(5000, 200), n + "outside");
+                Check(test(4000, 200), n + "straddling the plane");
+                Check(test(4096, 200), n + "touching the plane from outside");
+                Check(!test(4097, 200), n + "one unit past the plane");
+                Check(test(4096, 0), n + "zero-size on the plane");
+            } else {
+                Check(!test(-5200, 200), n + "outside");
+                Check(test(-4200, 200), n + "straddling the plane");
+                Check(test(-4296, 200), n + "touching the plane from outside");
+                Check(!test(-4297, 200), n + "one unit past the plane");
+                Check(test(-4096, 0), n + "zero-size on the plane");
+            }
+        }
+    }
+    // One corner exactly on a frustum corner, the rest outside.
+    Check(RunBoxTest(4096, 4096, -100, 500, 500, 200), "corner touching a frustum corner");
+    Check(!RunBoxTest(4097, 4096, -100, 500, 500, 200), "corner one unit off in x");
+    Check(RunBoxTest(4096, 4096, 4096, 500, 500, 500), "corner touching in all three axes");
+    // Negative extents still describe the same eight corners.
+    Check(RunBoxTest(100, 100, 100, -200, -200, -200), "negative extents inside");
+    Check(!RunBoxTest(6000, 100, 100, -200, -200, -200), "negative extents outside");
+    // The s16 extremes, with the far corner wrapping as it always has.
+    Check(RunBoxTest(-32768, -100, -100, 100, 200, 200) == false, "s16 low extreme outside");
+    Check(RunBoxTest(32600, -100, -100, 100, 200, 200) == false, "s16 high extreme outside");
+
+    SetClipMatrix(Perspective());
+    Check(RunBoxTest(-100, -100, -8192, 200, 200, 200), "perspective box in front");
+    Check(!RunBoxTest(-100, -100, 4096, 200, 200, 200), "box behind the camera");
+    Check(!RunBoxTest(-100, -100, 100, 200, 200, 200), "box just behind the camera");
+    Check(!RunBoxTest(-100, -100, -2000, 200, 200, 200), "box closer than the near plane");
+    Check(RunBoxTest(-100, -100, -4096, 200, 200, 0), "box exactly on the near plane");
+    Check(RunBoxTest(-100, -100, -6000, 200, 200, 4000), "box crossing the near plane");
+    Check(RunBoxTest(-100, -100, -8192, 200, 200, 16000),
+          "box running from in front to behind the camera");
+    Check(!RunBoxTest(20000, -100, -8192, 200, 200, 200), "perspective box off to the side");
+    Check(RunBoxTest(-16000, -16000, -16000, 32000, 32000, 8000),
+          "perspective box enclosing the view");
+
+    // w at the ends of s32: negating it must not overflow.
+    MtxFx44 m = Identity();
+    m.m[3][3] = (fx32)0x80000000;
+    SetClipMatrix(m);
+    Check(!RunBoxTest(-100, -100, -100, 200, 200, 200), "w at s32 minimum");
+    m.m[3][3] = 0x7fffffff;
+    SetClipMatrix(m);
+    Check(RunBoxTest(-100, -100, -100, 200, 200, 200), "w at s32 maximum");
+    m.m[3][3] = 0;
+    SetClipMatrix(m);
+    Check(RunBoxTest(-100, -100, -100, 200, 200, 200), "w zero, box across the origin");
+    Check(!RunBoxTest(100, -100, -100, 200, 200, 200), "w zero, box to one side");
+    // A transform that collapses everything can't be judged, so the
+    // box draws.
+    SetClipMatrix(MtxFx44{});
+    Check(RunBoxTest(5000, 5000, 5000, 200, 200, 200), "degenerate transform counts as visible");
+
+    // Random boxes under sheared and perspective matrices, checked
+    // two ways: an independently written conservative test has to
+    // agree exactly, and an exact face clipper must never find a
+    // visible face on a box the real test rejected.
+    unsigned int rng = 12345;
+    auto next = [&]() {
+        rng = rng * 1664525u + 1013904223u;
+        return (int)(rng >> 16);
+    };
+    auto between = [&](int lo, int hi) { return lo + next() % (hi - lo + 1); };
+    int rejected = 0, accepted = 0, exactVisible = 0;
+    for (int iter = 0; iter < 4000; iter++) {
+        MtxFx44 mat = Identity();
+        mat.m[0][1] = between(-4, 4) * 512;
+        mat.m[1][0] = between(-4, 4) * 512;
+        mat.m[2][0] = between(-4, 4) * 512;
+        mat.m[2][1] = between(-4, 4) * 512;
+        mat.m[3][0] = between(-4000, 4000);
+        mat.m[3][1] = between(-4000, 4000);
+        if (iter % 2) { // half the runs get a perspective w
+            mat.m[2][2] = -FX32_ONE;
+            mat.m[3][2] = -8192;
+            mat.m[2][3] = -FX32_ONE;
+            mat.m[3][3] = 0;
+        }
+        SetClipMatrix(mat);
+        const s16 x = (s16)between(-14000, 8000), y = (s16)between(-14000, 8000);
+        const s16 z = (s16)(iter % 2 ? between(-16000, 6000) : between(-14000, 8000));
+        const s16 w = (s16)between(0, 9000), h = (s16)between(0, 9000), d = (s16)between(0, 9000);
+        const bool got = RunBoxTest(x, y, z, w, h, d);
+
+        // The same eight corners, transformed the same way.
+        const s16 xs[2] = {x, (s16)(x + w)}, ys[2] = {y, (s16)(y + h)}, zs[2] = {z, (s16)(z + d)};
+        double corner[8][4];
+        for (int i = 0; i < 8; i++) {
+            const fx32 in[4] = {xs[i & 1], ys[(i >> 1) & 1], zs[(i >> 2) & 1], FX32_ONE};
+            for (int j = 0; j < 4; j++) {
+                fx32 sum = 0;
+                for (int k = 0; k < 4; k++) sum = sum + FX_Mul(in[k], mat.m[k][j]);
+                corner[i][j] = sum;
+            }
+        }
+        bool conservative = true;
+        for (int comp = 0; comp < 3; comp++) {
+            int below = 0, above = 0;
+            for (int i = 0; i < 8; i++) {
+                below += corner[i][comp] < -corner[i][3];
+                above += corner[i][comp] > corner[i][3];
+            }
+            if (below == 8 || above == 8) conservative = false;
+        }
+        Check(got == conservative, "random box matches the conservative oracle");
+        got ? accepted++ : rejected++;
+
+        // Exact face clipping in double precision.
+        static const int faces[6][4] = {{0,1,3,2},{4,5,7,6},{0,1,5,4},
+                                        {2,3,7,6},{0,2,6,4},{1,3,7,5}};
+        bool faceVisible = false;
+        for (auto &face : faces) {
+            std::vector<std::vector<double>> poly;
+            for (int idx : face) poly.push_back({corner[idx][0], corner[idx][1],
+                                                corner[idx][2], corner[idx][3]});
+            for (int plane = 0; plane < 6 && !poly.empty(); plane++) {
+                const int comp = plane / 2;
+                const double sign = plane % 2 ? -1.0 : 1.0;
+                auto dist = [&](const std::vector<double> &v) {
+                    return v[3] + sign * v[comp];
+                };
+                std::vector<std::vector<double>> out;
+                for (size_t i = 0; i < poly.size(); i++) {
+                    const auto &a = poly[i];
+                    const auto &b = poly[(i + 1) % poly.size()];
+                    const double da = dist(a), db = dist(b);
+                    if (da >= 0) out.push_back(a);
+                    if ((da >= 0) != (db >= 0)) {
+                        const double t = da / (da - db);
+                        std::vector<double> v(4);
+                        for (int k = 0; k < 4; k++) v[k] = a[k] + t * (b[k] - a[k]);
+                        out.push_back(v);
+                    }
+                }
+                poly = out;
+            }
+            if (!poly.empty()) faceVisible = true;
+        }
+        if (faceVisible) {
+            exactVisible++;
+            Check(got, "a box with an exactly visible face is never rejected");
+        }
+    }
+    printf("boxtest random: %d accepted, %d rejected, %d with a visible face\n",
+           accepted, rejected, exactVisible);
+    Check(accepted > 200 && rejected > 200, "random boxes cover both answers");
+    printf("boxtest: %d checks, %d failures\n", gChecks, gFailures);
+    return gFailures ? 1 : 0;
+}
+
 } // namespace
 
 namespace SIM::Render::detail {
@@ -452,6 +653,7 @@ int main(int argc, char **argv) {
     GetGlobalState().Init();
     const std::string what = argc > 1 ? argv[1] : "stack";
     if (what == "stack") return RunStack();
+    if (what == "boxtest") return RunBoxTests();
     fprintf(stderr, "unknown test %s\n", what.c_str());
     return 2;
 }
