@@ -210,6 +210,11 @@ const SaveTableEntry gSaveTable[] = {
 
 const int gSaveTableSize = NELEMS(gSaveTable);
 
+// The tables and the arrays they fill have to agree before any code walks them: a row added
+// here alone would write past pageInfo during setup, long before a runtime count check.
+typedef char SaveLayoutCheck_TableCounts[(NELEMS(gSaveTable) == 38 && NELEMS(gSaveLayout) == 38
+    && SAVE_TABLE_ENTRY_MAX == 38 && NELEMS(gSaveTable) <= SAVE_TABLE_ENTRY_MAX) ? 1 : -1];
+
 TVBroadcast *SaveData_GetTVBroadcast(SaveData *saveData)
 {
     SaveData_Checksum(SAVE_TABLE_ENTRY_TV_BROADCAST);
@@ -242,6 +247,9 @@ const SaveTableEntry gExtraSaveTable[] = {
 };
 
 const int gExtraSaveTableSize = NELEMS(gExtraSaveTable);
+
+typedef char SaveLayoutCheck_ExtraCounts[(NELEMS(gExtraSaveTable) == 6 && NELEMS(gExtraSaveLayout) == 6
+    && EXTRA_SAVE_TABLE_ENTRY_MAX == 6 && NELEMS(gExtraSaveTable) <= EXTRA_SAVE_TABLE_ENTRY_MAX) ? 1 : -1];
 
 HallOfFame *SaveData_HallOfFame(SaveData *saveData, enum HeapID heapID, int *resultCode)
 {

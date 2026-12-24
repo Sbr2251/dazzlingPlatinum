@@ -70,76 +70,53 @@ static BOOL BlockFooterMatches(const u8 *savePtr, u32 offset, u32 size, u8 block
         && footer->checksum == CalcCRC16Checksum(savePtr + offset, size - sizeof(SaveBlockFooter));
 }
 
-static BOOL RecordingPresent(const u8 *savePtr, int index) {
-    static const int videoPages[] = {36, 38, 40, 42};
-    const SaveCheckFooter *footer = (const SaveCheckFooter *)(savePtr + videoPages[index] * SAVE_SECTOR_SIZE + sizeof(BattleRecording_v0));
-    return footer->signature == SECTOR_SIGNATURE;
+// Normal and boxes are independent blocks: a quick save writes only the normal one, so a valid
+// old save often holds two normal copies and one boxes copy. Each block therefore stands or
+// falls on its own footer, and an erased slot stays erased.
+#define OLD_BLOCK_ABSENT 0
+#define OLD_BLOCK_VALID 1
+#define OLD_BLOCK_BAD 2
+
+static int CheckOldBlock(const u8 *savePtr, u32 offset, u32 size, u8 blockID) {
+    const SaveBlockFooter *footer = (const SaveBlockFooter *)(savePtr + offset + size - sizeof(SaveBlockFooter));
+    if (footer->signature != SECTOR_SIGNATURE) {
+        return OLD_BLOCK_ABSENT;
+    }
+    return BlockFooterMatches(savePtr, offset, size, blockID) ? OLD_BLOCK_VALID : OLD_BLOCK_BAD;
 }
 
-// TRUE for a half this build can convert, FALSE for a half with no old save in it. A half that
-// claims to be an old save but does not check out sets *invalid, and the caller then writes
-// nothing at all rather than converting the other half over it.
-static BOOL CheckOldSaveRegion(const u8 *savePtr, BOOL *invalid) {
-    const SaveBlockFooter *normal = (const SaveBlockFooter *)(savePtr + OLD_NORMAL_FOOTER);
-    const SaveBlockFooter *boxes = (const SaveBlockFooter *)(savePtr + OLD_BOXES_FOOTER);
-    u32 oldOffset = 0;
-    u32 newOffset = 0;
+static BOOL OldLayoutChecksOut(void) {
+    u32 oldOffset = 0, newOffset = 0;
     int i;
-
-    *invalid = FALSE;
-    if (normal->signature != SECTOR_SIGNATURE && boxes->signature != SECTOR_SIGNATURE) {
-        return FALSE;
-    }
-    if (!BlockFooterMatches(savePtr, 0, OLD_NORMAL_SIZE, SAVE_BLOCK_ID_NORMAL)
-        || !BlockFooterMatches(savePtr, OLD_BOXES_OFFSET, OLD_BOXES_SIZE, SAVE_BLOCK_ID_BOXES)) {
-        *invalid = TRUE;
-        return FALSE;
-    }
-
     for (i = 0; i < 38; i++) {
         if (v1BlockSizes[i] != gSaveLayout[i].rawSize || EntrySpan(v1BlockSizes[i]) != gSaveLayout[i].span
             || !RangeFits(oldOffset, EntrySpan(v0BlockSizes[i]))
             || !RangeFits(newOffset, EntrySpan(v1BlockSizes[i]))) {
-            *invalid = TRUE;
             return FALSE;
         }
         oldOffset += EntrySpan(v0BlockSizes[i]);
         newOffset += EntrySpan(v1BlockSizes[i]);
         if (i == SAVE_TABLE_ENTRY_PC_BOXES - 1) {
             if (oldOffset != OLD_NORMAL_FOOTER || newOffset != SAVE_LAYOUT_NORMAL_FOOTER_OFFSET) {
-                *invalid = TRUE;
                 return FALSE;
             }
             oldOffset += sizeof(SaveBlockFooter);
             newOffset += sizeof(SaveBlockFooter);
         }
     }
-    if (oldOffset != OLD_BOXES_FOOTER || newOffset != SAVE_LAYOUT_BOXES_FOOTER_OFFSET) {
-        *invalid = TRUE;
-        return FALSE;
-    }
-
-    for (i = 0; i < 4; i++) {
-        static const int videoPages[] = {36, 38, 40, 42};
-        u32 offset = videoPages[i] * SAVE_SECTOR_SIZE;
-        const SaveCheckFooter *footer = (const SaveCheckFooter *)(savePtr + offset + sizeof(BattleRecording_v0));
-
-        if (!RangeFits(offset, sizeof(BattleRecording_v0) + sizeof(SaveCheckFooter))) {
-            *invalid = TRUE;
-            return FALSE;
-        }
-        if (footer->signature == SECTOR_SIGNATURE
-            && (footer->size != sizeof(BattleRecording_v0)
-                || footer->id != EXTRA_SAVE_TABLE_ENTRY_MY_RECORDINGS + i
-                || footer->checksum != CalcCRC16Checksum(savePtr + offset, sizeof(BattleRecording_v0) + sizeof(SaveCheckFooter) - 2))) {
-            *invalid = TRUE;
-            return FALSE;
-        }
-    }
-    return TRUE;
+    return oldOffset == OLD_BOXES_FOOTER && newOffset == SAVE_LAYOUT_BOXES_FOOTER_OFFSET;
 }
 
-static void UpgradeSaveFile(u8 * savePtr) {
+static BOOL RecordingChecksOut(const u8 *savePtr, int index) {
+    static const int videoPages[] = {36, 38, 40, 42};
+    u32 offset = videoPages[index] * SAVE_SECTOR_SIZE;
+    const SaveCheckFooter *footer = (const SaveCheckFooter *)(savePtr + offset + sizeof(BattleRecording_v0));
+    return footer->signature == SECTOR_SIGNATURE && footer->size == sizeof(BattleRecording_v0)
+        && footer->id == EXTRA_SAVE_TABLE_ENTRY_MY_RECORDINGS + index
+        && footer->checksum == CalcCRC16Checksum(savePtr + offset, sizeof(BattleRecording_v0) + sizeof(SaveCheckFooter) - 2);
+}
+
+static void UpgradeSaveFile(u8 * savePtr, BOOL convertNormal, BOOL convertBoxes) {
     u8 * oldSaveData = malloc(sizeof(u8) * SAVE_SECTOR_SIZE * BACKUP_SECTOR_START);
     memcpy(oldSaveData, savePtr, SAVE_SECTOR_SIZE * BACKUP_SECTOR_START);
 
@@ -148,9 +125,16 @@ static void UpgradeSaveFile(u8 * savePtr) {
 
     // Padding in the new layout has nothing to inherit from the old one, where the same bytes
     // held shifted entry data. Everything outside the two blocks stays as it is.
-    memset(savePtr, 0, SAVE_LAYOUT_BOXES_OFFSET + SAVE_LAYOUT_BOXES_SIZE);
+    if (convertNormal) {
+        memset(savePtr, 0, SAVE_LAYOUT_NORMAL_SIZE);
+    }
+    if (convertBoxes) {
+        memset(savePtr + SAVE_LAYOUT_BOXES_OFFSET, 0, SAVE_LAYOUT_BOXES_SIZE);
+    }
 
-    
+
+    SaveBlockFooter *newFooter, *oldFooter;
+    if (convertNormal) {
     for(int block = 0; block < SAVE_TABLE_ENTRY_PC_BOXES; block++) {
         if(v0BlockSizes[block] == v1BlockSizes[block]) {
             // Old save struct and new save struct are the same size, so the whole packed
@@ -206,8 +190,8 @@ static void UpgradeSaveFile(u8 * savePtr) {
     }
 
     // Add Footer for first 36 blocks
-    SaveBlockFooter *newFooter = (SaveBlockFooter*)(savePtr + 0xcf18);
-    SaveBlockFooter *oldFooter = (SaveBlockFooter*)(oldSaveData + 0xcf2c);
+    newFooter = (SaveBlockFooter*)(savePtr + 0xcf18);
+    oldFooter = (SaveBlockFooter*)(oldSaveData + 0xcf2c);
 
     newFooter->saveBlockID = oldFooter->saveBlockID;
     newFooter->saveCounter = oldFooter->saveCounter;
@@ -218,6 +202,9 @@ static void UpgradeSaveFile(u8 * savePtr) {
     // Get checksum
     newFooter->checksum = CalcCRC16Checksum(savePtr, 53016);
 
+    } // convertNormal
+
+    if (convertBoxes) {
     // Load Boxes block
     PCBoxes_v0 * oldBoxes = (PCBoxes_v0 *)(oldSaveData + 0xCF40);
     PCBoxes * newBoxes = (PCBoxes *)(savePtr + 0xCF2C);
@@ -239,13 +226,15 @@ static void UpgradeSaveFile(u8 * savePtr) {
     newFooter->signature = SECTOR_SIGNATURE;
     newFooter->checksum = CalcCRC16Checksum(savePtr + 0xCF2C, 74192);
 
+    } // convertBoxes
+
     // Convert Battle Videos
     const int NumVideoPages = 4;
     const int videoPages[] = {36, 38, 40, 42};
 
     for(int i=0; i < NumVideoPages; i++) {
         u32 offset = videoPages[i] * 0x1000;
-        if(!RecordingPresent(oldSaveData, i)) {
+        if(!RecordingChecksOut(oldSaveData, i)) {
             continue;
         }
         memset(savePtr + offset, 0, sizeof(BattleRecording_v0) + sizeof(SaveCheckFooter));
@@ -287,36 +276,34 @@ static void UpgradeSaveFile(u8 * savePtr) {
     free(oldSaveData);
 }
 
-static void ProcessSaveRegion(u8 * savePtr) {
-    UpgradeSaveFile(savePtr);
-}
+int PCPORT_ProcessSaveDataUpgrades() {
+    u8 *saveBuf = malloc(SAVE_FLASH_SIZE);
+    int blocks[2][2];
+    int half;
+    BOOL anyOld = FALSE, anyNormal = FALSE, anyBoxes = FALSE;
 
-
-
-BOOL PCPORT_ProcessSaveDataUpgrades() {
-    // Read entire save file from CARD
-    u8 * saveBuf = malloc(sizeof(u8) * SAVE_FLASH_SIZE);
     memset(saveBuf, 0, SAVE_FLASH_SIZE);
-
     CARD_ReadBackup(0, saveBuf, SAVE_FLASH_SIZE);
-
-    // Check both halves before anything is written, the backup included. An empty save must not
-    // overwrite the backup of a real one, and a half that does not check out stops the whole
-    // conversion.
-    BOOL mainInvalid, backupInvalid;
-    BOOL mainPresent = CheckOldSaveRegion(saveBuf + (SAVE_SECTOR_SIZE * PRIMARY_SECTOR_START), &mainInvalid);
-    BOOL backupPresent = CheckOldSaveRegion(saveBuf + (SAVE_SECTOR_SIZE * BACKUP_SECTOR_START), &backupInvalid);
-    if(mainInvalid || backupInvalid) {
-        printf("Old save data did not pass its layout and checksum checks, so it was left exactly as it is.\n");
-        free(saveBuf);
-        return FALSE;
+    for (half = 0; half < 2; half++) {
+        const u8 *ptr = saveBuf + half * SAVE_SECTOR_SIZE * BACKUP_SECTOR_START;
+        blocks[half][0] = CheckOldBlock(ptr, 0, OLD_NORMAL_SIZE, SAVE_BLOCK_ID_NORMAL);
+        blocks[half][1] = CheckOldBlock(ptr, OLD_BOXES_OFFSET, OLD_BOXES_SIZE, SAVE_BLOCK_ID_BOXES);
+        anyOld |= blocks[half][0] != OLD_BLOCK_ABSENT || blocks[half][1] != OLD_BLOCK_ABSENT;
+        anyNormal |= blocks[half][0] == OLD_BLOCK_VALID;
+        anyBoxes |= blocks[half][1] == OLD_BLOCK_VALID;
     }
-    if(!mainPresent && !backupPresent) {
+    if (!anyOld) {
         free(saveBuf);
-        return FALSE;
+        return PCPORT_SAVE_ABSENT;
+    }
+    // A recognized old save with no loadable pair must never fall through to an empty New Game
+    // that could save over it. Nothing is written here, the backup included.
+    if (!OldLayoutChecksOut() || !anyNormal || !anyBoxes) {
+        fprintf(stderr, "Old save data could not be upgraded safely, so it was left exactly as it is.\n");
+        free(saveBuf);
+        return PCPORT_SAVE_REFUSED;
     }
 
-    // Backup old save (next to the save file; SIM_SAVE_PATH-aware)
     #ifdef SDK_BUILD_PROSPERO
     const char * bakPath = "/app0/save.bin.bak";
     #else
@@ -324,26 +311,35 @@ BOOL PCPORT_ProcessSaveDataUpgrades() {
     snprintf(sBakPath, sizeof(sBakPath), "%s.bak", SIM_GetSaveBinPath());
     const char * bakPath = sBakPath;
     #endif
-
-    FILE * bakFile = fopen(bakPath, "wb");
-    if(bakFile) {
-        fwrite(saveBuf, 1, sizeof(u8) * SAVE_FLASH_SIZE, bakFile);
-        fclose(bakFile);
+    FILE *bakFile = fopen(bakPath, "wb");
+    if (!bakFile || fwrite(saveBuf, 1, SAVE_FLASH_SIZE, bakFile) != SAVE_FLASH_SIZE || fclose(bakFile) != 0) {
+        if (bakFile) {
+            fclose(bakFile);
+        }
+        fprintf(stderr, "The old save backup could not be written, so the save was left exactly as it is.\n");
+        free(saveBuf);
+        return PCPORT_SAVE_REFUSED;
     }
 
-    if(mainPresent) {
-        ProcessSaveRegion(saveBuf + (SAVE_SECTOR_SIZE * PRIMARY_SECTOR_START));
+    for (half = 0; half < 2; half++) {
+        u8 *ptr = saveBuf + half * SAVE_SECTOR_SIZE * BACKUP_SECTOR_START;
+        // A bad block becomes an erased slot so the loader picks its good peer; an erased slot
+        // keeps its bytes. Counters ride along in each converted footer, which is what lets
+        // the loader pair the newest compatible normal and boxes copies itself.
+        UpgradeSaveFile(ptr, blocks[half][0] == OLD_BLOCK_VALID, blocks[half][1] == OLD_BLOCK_VALID);
+        if (blocks[half][0] == OLD_BLOCK_BAD) {
+            memset(ptr, 0xFF, SAVE_LAYOUT_NORMAL_SIZE);
+        }
+        if (blocks[half][1] == OLD_BLOCK_BAD) {
+            memset(ptr + SAVE_LAYOUT_BOXES_OFFSET, 0xFF, SAVE_LAYOUT_BOXES_SIZE);
+        }
     }
-    if(backupPresent) {
-        ProcessSaveRegion(saveBuf + (SAVE_SECTOR_SIZE * BACKUP_SECTOR_START));
+    if (!CARD_WriteBackup(0, saveBuf, SAVE_FLASH_SIZE)) {
+        fprintf(stderr, "The upgraded save could not be written.\n");
+        free(saveBuf);
+        return PCPORT_SAVE_REFUSED;
     }
-
-    // Write new save to CARD
-    CARD_WriteBackup(0, saveBuf, SAVE_FLASH_SIZE);
-
     SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "pokeplatinum", "Save data has been upgraded to the new format. It is now fully compatible with emulators and real hardware. The game will now soft reset.", NULL);
-
     free(saveBuf);
-
-    return TRUE;
+    return PCPORT_SAVE_UPGRADED;
 }

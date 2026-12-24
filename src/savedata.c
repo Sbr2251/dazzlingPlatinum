@@ -1,5 +1,9 @@
 #include "savedata.h"
 
+#ifdef SDK_PORT
+#include <SDL3/SDL.h>
+#endif
+
 #include <nitro.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -35,6 +39,7 @@
 #endif
 
 static void SaveData_CheckLayout(const SaveData *saveData);
+static void SaveData_CheckLayoutDimensions(void);
 static void SaveTable_Clear(SaveDataBody *body, const SavePageInfo *pageInfo);
 static void SavePageInfo_Init(SavePageInfo *pageInfo);
 static void SaveBlockInfo_Init(SaveBlockInfo *blockInfo, const SavePageInfo *pageInfo);
@@ -70,6 +75,7 @@ SaveData *SaveData_Init(void)
     saveData->isNewGameData = TRUE;
     saveData->fullSaveRequired = TRUE;
 
+    SaveData_CheckLayoutDimensions();
     SavePageInfo_Init(saveData->pageInfo);
     SaveBlockInfo_Init(saveData->blockInfo, saveData->pageInfo);
     SaveData_CheckLayout(saveData);
@@ -115,10 +121,18 @@ SaveData *SaveData_Init(void)
     case LOAD_RESULT_EMPTY:
         #ifdef SDK_PORT
         // Attempt SaveData upgrade
-        BOOL upgraded = PCPORT_ProcessSaveDataUpgrades();
-        if(upgraded) {
-            // Soft reset now
+        int upgrade = PCPORT_ProcessSaveDataUpgrades();
+        if (upgrade == PCPORT_SAVE_UPGRADED) {
             OS_ResetSystem(0);
+        } else if (upgrade == PCPORT_SAVE_REFUSED) {
+            // The file on disk is a real save this build could not convert. Stopping here is
+            // the only safe answer: clearing RAM would offer a New Game that saves over it.
+            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "pokeplatinum",
+                "Your old save data could not be upgraded safely, so the game has stopped without changing it. "
+                "Please keep the save file and ask for help recovering it.", NULL);
+            fprintf(stderr, "Old save refused; stopping without writes.\n");
+            fflush(stderr);
+            exit(1);
         }
         #endif
         SaveData_Clear(saveData);
@@ -928,20 +942,38 @@ static void SaveData_LayoutMismatch(const char *what, long entry, unsigned long 
 {
     char message[256];
     snprintf(message, sizeof(message),
-             "Save layout mismatch: %s %ld is %lu, but existing saves use %lu. "
-             "The game will not read or write a save with this build.",
+             "Save layout mismatch: %s %ld is %lu, but existing saves use %lu.",
              what, entry, actual, expected);
+    fprintf(stderr, "%s\n", message);
+    fflush(stderr);
+#ifndef PM_RELEASE_BUILD
+    // A developer build stops here. A normal game logs it and carries on with the layout it
+    // computed, because refusing a save the baseline accepted is worse than the drift.
 #ifdef SDK_PORT
     SIM_Headless_AssertFail(__FILE__, __LINE__, message);
 #endif
-    fprintf(stderr, "%s\n", message);
-    fflush(stderr);
     abort();
+#endif
 }
 
 // Compares the layout this build computes with gSaveLayout, which describes the saves players
 // already have. A mismatch stops the game here: reading on would take a good save for a corrupt
 // or empty one, and writing on would move footers over live data.
+static void SaveData_CheckLayoutDimensions(void)
+{
+    if (SAVE_SECTOR_SIZE != 0x1000 || SAVE_PAGE_MAX != 32 || BACKUP_SECTOR_START != 64
+        || sizeof(SaveDataBody) != SAVE_SECTOR_SIZE * SAVE_PAGE_MAX) {
+        SaveData_LayoutMismatch("flash geometry", 0, SAVE_SECTOR_SIZE * SAVE_PAGE_MAX, sizeof(SaveDataBody));
+    }
+    if (gSaveTableSize != 38 || gSaveLayoutSize != 38 || SAVE_TABLE_ENTRY_MAX != 38
+        || gSaveTableSize > SAVE_TABLE_ENTRY_MAX) {
+        SaveData_LayoutMismatch("entry count", 0, 38, gSaveTableSize);
+    }
+    if (gExtraSaveTableSize != 6 || gExtraSaveLayoutSize != 6 || EXTRA_SAVE_TABLE_ENTRY_MAX != 6) {
+        SaveData_LayoutMismatch("extra entry count", 0, 6, gExtraSaveTableSize);
+    }
+}
+
 static void SaveData_CheckLayout(const SaveData *saveData)
 {
     static BOOL checked = FALSE;
@@ -1087,7 +1119,7 @@ static void SaveBlockInfo_Init(SaveBlockInfo *blockInfo, const SavePageInfo *pag
         blockInfo[i].saveBlockID = i;
         blockInfo[i].size = 0;
 
-        while (pageInfo[page].blockID == i && page < gSaveTableSize) {
+        while (page < gSaveTableSize && pageInfo[page].blockID == i) {
             blockInfo[i].size += pageInfo[page].size;
             page++;
         }

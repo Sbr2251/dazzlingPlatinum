@@ -312,6 +312,7 @@ def verify(data):
     """
     problems = layout_problems()
     present = 0
+    valid_blocks = {0: [], 1: []}
     for half, base in enumerate((0, REGION)):
         for block, (off, size) in enumerate(((0, GENERAL_SIZE), (BOXES_OFFSET, BOXES_SIZE))):
             foot = base + off + size - BLOCK_FOOTER
@@ -321,8 +322,10 @@ def verify(data):
             present += 1
             if got != size or data[foot + 16] != block:
                 problems.append(f'half {half} block {block}: footer says size {got:#x}, id {data[foot + 16]}')
-            if crc16(data[base + off:foot]) != struct.unpack_from('<H', data, foot + 18)[0]:
+            elif crc16(data[base + off:foot]) != struct.unpack_from('<H', data, foot + 18)[0]:
                 problems.append(f'half {half} block {block}: bad checksum')
+            else:
+                valid_blocks[block].append(half)
         for i, (name, page, raw, _pages) in enumerate(EXTRA_LAYOUT):
             start, foot = base + page * PAGE, base + page * PAGE + raw
             sig, _, got = struct.unpack_from('<III', data, foot)
@@ -342,6 +345,11 @@ def verify(data):
                 problems.append(f'half {half} Route Dex: version {version}, {slots} slots')
             if crc16(data[start:start + ROUTE_DEX_SIZE - 2]) != struct.unpack_from('<H', data, start + ROUTE_DEX_SIZE - 2)[0]:
                 problems.append(f'half {half} Route Dex: bad checksum')
+    if present and not (valid_blocks[0] and valid_blocks[1]):
+        # One copy of each block is enough, and extras may be absent, but a file with no
+        # usable normal or boxes block cannot load however clean its remaining pages are.
+        problems.append('no loadable pair: '
+                        + ', '.join(f"block {b} valid in {valid_blocks[b] or 'neither half'}" for b in (0, 1)))
     return present, problems
 
 

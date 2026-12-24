@@ -110,6 +110,19 @@ def main():
         problems = S.verify(broken)[1]
         assert any(needle in p for p in problems), (needle, problems)
 
+    # A destroyed sole boxes signature leaves clean pages but nothing loadable.
+    broken = bytearray(S.load(os.path.join(HERE, "fixtures", "fixture_field.sav")))
+    for base in (0, S.REGION):
+        foot = base + S.BOXES_OFFSET + S.BOXES_SIZE - S.BLOCK_FOOTER
+        struct.pack_into("<I", broken, foot + 12, 0)
+    assert any("no loadable pair" in p for p in S.verify(broken)[1])
+    # Table growth and shrinkage are compile-time failures where the tables live.
+    table = open(os.path.join(ROOT, "src", "savedata", "save_table.c")).read()
+    assert "NELEMS(gSaveTable) == 38" in table and "NELEMS(gExtraSaveTable) == 6" in table
+    savedata = open(os.path.join(ROOT, "src", "savedata.c")).read()
+    assert savedata.index("SaveData_CheckLayoutDimensions();") < savedata.index("SavePageInfo_Init(saveData->pageInfo);")
+    assert "while (page < gSaveTableSize && pageInfo[page].blockID == i)" in savedata
+
     # The saves in the tree, read only.
     fixtures = ["fixture_field.sav", "eterna_forest_grass.sav"]
     for name in fixtures:
