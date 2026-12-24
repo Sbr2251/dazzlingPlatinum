@@ -344,6 +344,26 @@ def lab_door():
         return 'lab door ok'
     finally:g.close()
 
+def route202_walk(reload=False):
+    p,f=make(f'r202-{reload}',vars=[('VAR_ARC1_PROGRESS',11),('VAR_ROUTE_202_STATE',0)],items=[('ITEM_POKE_BALL',999)],free=('ITEM_TOWN_MAP',));g=G(f'r202-{reload}',p)
+    warp(g,'MAP_HEADER_ROUTE_202',184,826);g.run()
+    def walk(k,n=500):
+        g.c.cmd({"cmd":"press","keys":[k],"frames":n});g.c.cmd({"cmd":"step","frames":60});return g.run(win=True)
+    st,tr=walk('LEFT'); assert any('Bag' in t for t in tr) and g.state()['player']['x']==181,(g.state()['player'],tr)  # Sandgem side
+    if reload:
+        assert g.cmd(cmd='save')['ok'];shutil.copy(g.c.save_path,p+'.r');g.close();g=G('r202-r',p+'.r');g.run()
+    try:
+        g.c.cmd({"cmd":"press","keys":["X"],"frames":10});g.c.cmd({"cmd":"step","frames":120});assert not g.state()['field_ready']
+        for k in ('DOWN','DOWN','DOWN','A'):
+            g.c.cmd({"cmd":"press","keys":[k],"frames":10});g.c.cmd({"cmd":"step","frames":120})
+        for _ in range(4):
+            g.c.cmd({"cmd":"press","keys":["B"],"frames":10});g.c.cmd({"cmd":"step","frames":120})
+        g.cmd(cmd='remove_item',item='ITEM_POKE_BALL',qty=999);walk('LEFT')
+        assert bag(g,'ITEM_POKE_BALL','ITEM_TOWN_MAP')=={'ITEM_POKE_BALL':5,'ITEM_TOWN_MAP':1} and g.state(vars=['VAR_ARC1_PROGRESS'])['vars']['VAR_ARC1_PROGRESS']==12
+        walk('LEFT',900); assert g.state()['player']['x']<180  # onward travel opens only now
+        return 'route202 walk ok'
+    finally:g.close()
+
 def jobs():
     J=[]
     for c in TALK:
@@ -354,7 +374,7 @@ def jobs():
         for mode in ('normal','full','old'): J.append((f"{c[0]}-{mode}",lambda c=c,mode=mode:coord_case(c,mode)))
     for c in FRAME:
         for mode in ('normal','full','old'): J.append((f"{c[0]}-{mode}",lambda c=c,mode=mode:frame_case(c,mode)))
-    J.append(('pal-reload',pal_reload));J.append(('lab-door',lab_door))
+    J.append(('pal-reload',pal_reload));J.append(('lab-door',lab_door));J += [(f'route202-walk-{r}',lambda r=r:route202_walk(r)) for r in (False,True)]
     J += [(f'shard-{q}',lambda q=q:shard_qty(q)) for q in (0,1,2)]
     return J
 

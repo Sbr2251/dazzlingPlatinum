@@ -97,6 +97,9 @@ Route202_CounterpartWalkToPlayerZ829:
 Route202_BagFull:
     CallCommonScript CommonScript_BagIsFull
     CloseMessage
+    // Stay on the Sandgem side until both gifts land, or Jubilife plays its stock arrival.
+    ApplyMovement LOCALID_PLAYER, Route202_Movement_PlayerStepBackEast
+    WaitMovement
     ReleaseAll
     End
 
