@@ -34,6 +34,8 @@ Checks:
   field_data       every matrix, land file, zone event set and init script fits
                    the fixed buffers the field loads it into, with whole
                    records and indices that stay inside their own arrays
+  saved_objects    authored map objects plus the player and the dynamic
+                   reserves each map can spawn, against the 64 the save holds
   map_integrity    Matrix 0 checks: unassigned chunk headers (Mystery Zone),
                    walkable-seam altitude jumps, missing BMD0 material textures
                    in areaData's texture set, and unswimmable interior water
@@ -758,6 +760,54 @@ def check_field_data(root):
     return errs
 
 
+def check_saved_objects(root):
+    """Check each map against the 64 map objects a save can hold.
+
+    Border clones and the follower never reach the save. The player always
+    does, a script or gym camera can, and a few maps spawn their own
+    objects on top of the authored ones. Those reserves are the caps the
+    spawning code itself enforces:
+
+      Veilstone Gym       20 tire stacks and punching bags
+      Distortion World    19 managed objects, 32 moving-platform animators
+                          and 6 puzzle actors (four stones, shadow, echo)
+
+    A map fails only when the objects that are certainly there together
+    already overflow, meaning the player plus authored events with no
+    hidden flag and the guaranteed dynamic objects. Counting every
+    authored event at once isn't proof of anything, because story casts
+    are routinely mutually exclusive, so that larger number is reported
+    for review instead of failing the check.
+    """
+    capacity = 64
+    errs = []
+    for path in sorted(glob.glob(os.path.join(root, "res/field/maps/*/events.json"))):
+        try:
+            data = json.load(open(path, encoding="utf-8"))
+        except Exception:
+            continue
+        name = os.path.basename(os.path.dirname(path))
+        events = data.get("object_events") or []
+        # The loader always adds a scriptless event, and it adds a scripted
+        # one unless its hidden flag is set. Flag 0 is never set.
+        certain = sum(1 for e in events
+                      if not e.get("script") or str(e.get("hidden_flag") or "0") == "0")
+        guaranteed = 20 if name == "veilstone_city_gym" else 0
+        reserve = guaranteed
+        if name.startswith(("distortion_world", "dw_")):
+            reserve = 19 + 32 + 6
+        proven = 1 + certain + guaranteed
+        conservative = 1 + 1 + len(events) + reserve  # player and a camera included
+        rel = os.path.relpath(path, root)
+        if proven > capacity:
+            errs.append(f"saved_objects: {rel}: {proven} map objects are certainly present "
+                        f"together, past the {capacity} a save holds")
+        elif conservative > capacity:
+            print(f"saved_objects: review {rel}: {conservative} if every authored event, a "
+                  f"camera and the full dynamic reserve coexisted ({proven} proven)")
+    return errs
+
+
 def check_canalave_harbor_trees(root):
     """MAP_048's custom trees must use tree01 the way the stock trees do.
 
@@ -865,6 +915,7 @@ CHECKS = {
     "bgm_restore": check_bgm_restore,
     "map_integrity": check_map_integrity,
     "field_data": check_field_data,
+    "saved_objects": check_saved_objects,
     "canalave_harbor_trees": check_canalave_harbor_trees,
 }
 

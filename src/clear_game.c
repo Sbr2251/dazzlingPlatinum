@@ -125,6 +125,10 @@ static BOOL FieldTask_DoClearGameSequence(FieldTask *task)
 
         Party_HealAllMembers(SaveData_GetParty(fieldSystem->saveData));
         SaveData_SetFullSaveRequired();
+        // This sequence writes the normal block directly, without a field
+        // snapshot first. The preflight still has to run, or an overfull map
+        // would publish whatever objects the last snapshot left behind.
+        (void)FieldSystem_SaveObjectsFit(fieldSystem);
         saveResult = SaveData_Save(fieldSystem->saveData);
         ClearGame_AddHallOfFameEntry(fieldSystem, clearGameStruct->gameCompleted);
         ClearGame_FreeStringDestroyDialClearWindow(clearGameStruct);

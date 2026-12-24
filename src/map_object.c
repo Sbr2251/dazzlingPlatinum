@@ -491,25 +491,59 @@ void sub_02061C48(MapObjectManager *mapObjMan)
     } while (i < maxObjects);
 }
 
-void MapObjectMan_SaveAll(FieldSystem *fieldSystem, const MapObjectManager *mapObjMan, MapObjectSave *mapObjSave, int param3)
+static BOOL MapObject_IsSaveEligible(const MapObject *mapObj)
 {
-    int v0 = 0;
+    return !MapObject_CheckStatusFlag(mapObj, MAP_OBJ_STATUS_AUTO_BORDER_CLONE)
+        && !FollowMon_IsPlayerFollowerObject(mapObj);
+}
+
+int MapObjectMan_CountSaveEligible(const MapObjectManager *mapObjMan)
+{
+    int index = 0;
+    int count = 0;
     MapObject *mapObj;
 
-    while (MapObjectMan_FindObjectWithStatus(mapObjMan, &mapObj, &v0, MAP_OBJ_STATUS_0)) {
-        if (MapObject_CheckStatusFlag(mapObj, MAP_OBJ_STATUS_AUTO_BORDER_CLONE)
-            || FollowMon_IsPlayerFollowerObject(mapObj)) {
-            continue;
+    while (MapObjectMan_FindObjectWithStatus(mapObjMan, &mapObj, &index, MAP_OBJ_STATUS_0)) {
+        if (MapObject_IsSaveEligible(mapObj)) {
+            count++;
         }
-        MapObject_Save(fieldSystem, mapObj, mapObjSave);
-        mapObjSave++;
-        param3--;
-        GF_ASSERT(param3 > 0);
     }
 
-    if (param3) {
-        memset(mapObjSave, 0, param3 * sizeof(MapObjectSave));
+    return count;
+}
+
+BOOL MapObjectMan_SaveAll(FieldSystem *fieldSystem, const MapObjectManager *mapObjMan, MapObjectSave *mapObjSave, int capacity, int *eligibleCount)
+{
+    // Count with the same predicate the write uses, and settle the whole
+    // question before touching the snapshot. The live manager holds twice
+    // what the save does, so writing first and checking afterwards runs
+    // into the next save entry and then clears a negative tail.
+    *eligibleCount = MapObjectMan_CountSaveEligible(mapObjMan);
+    if (*eligibleCount > capacity) {
+        return FALSE;
     }
+
+    int index = 0;
+    int written = 0;
+    MapObject *mapObj;
+
+    while (MapObjectMan_FindObjectWithStatus(mapObjMan, &mapObj, &index, MAP_OBJ_STATUS_0)) {
+        if (!MapObject_IsSaveEligible(mapObj)) {
+            continue;
+        }
+        GF_ASSERT(written < capacity);
+        if (written >= capacity) {
+            break;
+        }
+        MapObject_Save(fieldSystem, mapObj, &mapObjSave[written]);
+        written++;
+    }
+
+    if (written < capacity) {
+        memset(&mapObjSave[written], 0, (capacity - written) * sizeof(MapObjectSave));
+    }
+
+    return written == *eligibleCount;
 }
 
 // Saves cache the resolved sprite, including the old assistant placeholder.

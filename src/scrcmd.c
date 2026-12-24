@@ -3462,7 +3462,10 @@ static BOOL ScrCmd_TryStartGTSApp(ScriptContext *ctx)
     u16 connectToWiFi = ScriptContext_GetVar(ctx);
     u16 *destVar = ScriptContext_GetVarPointer(ctx);
 
-    if (WiFiList_HasValidLogin(ctx->fieldSystem->saveData)) {
+    // ScrCmd_2B2 snapshotted the field just before this, and the GTS app
+    // waits only for a successful save. A refused snapshot therefore keeps
+    // the player out of the app rather than stranding them in it.
+    if (!SaveData_FieldSaveRefused(ctx->fieldSystem->saveData) && WiFiList_HasValidLogin(ctx->fieldSystem->saveData)) {
         *destVar = TRUE;
         FieldSystem_LaunchGTSApp(ctx->fieldSystem, connectToWiFi);
         ScriptContext_Pause(ctx, ScriptContext_WaitForApplicationExit);
@@ -4349,7 +4352,12 @@ static BOOL ScrCmd_TrySaveGame(ScriptContext *ctx)
 
 static BOOL ScrCmd_SaveExtraData(ScriptContext *ctx)
 {
-    SaveDataExtra_Init(ctx->fieldSystem->saveData);
+    // The common save script initializes the extra pages before TrySaveGame,
+    // so the object preflight has to happen here as well. Otherwise a first
+    // save on an overfull map would change the file and only then refuse.
+    if (FieldSystem_SaveObjectsFit(ctx->fieldSystem)) {
+        SaveDataExtra_Init(ctx->fieldSystem->saveData);
+    }
     return FALSE;
 }
 

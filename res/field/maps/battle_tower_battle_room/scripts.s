@@ -119,8 +119,15 @@ BattleTowerBattleRoom_SaveAndQuit:
     ShowSavingIcon
     TrySaveGame VAR_RESULT
     HideSavingIcon
+    GoToIfEq VAR_RESULT, 0, BattleTowerBattleRoom_SaveAndQuitError
     PlaySE SEQ_SE_DP_SAVE_sseq
     WaitSE SEQ_SE_DP_SAVE_sseq
+    GoTo BattleTowerBattleRoom_SaveAndQuitReset
+
+BattleTowerBattleRoom_SaveAndQuitError:
+    CallCommonScript CommonScript_SaveErrorMessage
+
+BattleTowerBattleRoom_SaveAndQuitReset:
     FadeScreenOut
     WaitFadeScreen
     CloseMessage

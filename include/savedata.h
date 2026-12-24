@@ -44,6 +44,7 @@ typedef struct SaveDataState {
     u32 globalCounterBackup;
     u32 blockCounterBackup[SAVE_BLOCK_ID_MAX];
     volatile BOOL locked;
+    BOOL refused;
 } SaveDataState;
 
 typedef struct SaveData {
@@ -61,6 +62,7 @@ typedef struct SaveData {
     SaveDataState state;
     int sectorSwitch;
     u32 sectorCounter;
+    BOOL fieldSaveRefused; // RAM only: the field snapshot is stale, so no save write may use it
 } SaveData;
 
 typedef struct SaveCheckInfo {
@@ -83,6 +85,8 @@ void *SaveData_SaveTable(SaveData *saveData, int saveTableID);
 const void *SaveData_SaveTableConst(const SaveData *saveData, int saveTableID);
 BOOL SaveData_Erase(SaveData *saveData);
 BOOL SaveData_Load(SaveData *saveData);
+void SaveData_SetFieldSaveRefused(SaveData *saveData, BOOL refused);
+BOOL SaveData_FieldSaveRefused(const SaveData *saveData);
 int SaveData_Save(SaveData *saveData);
 int SaveData_SaveBlock(SaveData *saveData, int saveBlockID);
 void SaveData_Clear(SaveData *saveData);

@@ -438,8 +438,13 @@ BattleTower_TrySaveGame:
     ShowSavingIcon
     TrySaveGame VAR_RESULT
     HideSavingIcon
+    GoToIfEq VAR_RESULT, 0, BattleTower_TrySaveGame_Error
     PlaySE SEQ_SE_DP_SAVE_sseq
     WaitSE SEQ_SE_DP_SAVE_sseq
+    Return
+
+BattleTower_TrySaveGame_Error:
+    CallCommonScript CommonScript_SaveErrorMessage
     Return
 
 BattleTower_WarpToElevator:

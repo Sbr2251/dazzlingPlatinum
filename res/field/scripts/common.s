@@ -90,6 +90,7 @@
     ScriptEntry CommonScript_SetLookerBGM
     ScriptEntry CommonScript_FadeToDefaultMusic_4
     ScriptEntry CommonScript_GriseousOrbCouldNotBeRemoved
+    ScriptEntry CommonScript_SaveErrorMessage
     ScriptEntryEnd
 
 CommonScript_Dummy2010:
@@ -444,6 +445,13 @@ CommonScript_SaveError:
     WaitABPress
     CloseSaveInfo
     Return
+
+CommonScript_SaveErrorMessage:
+    Message CommonStrings_Text_SaveError
+    WaitABPress
+    CloseMessage
+    ReturnCommonScript
+    End
 
 CommonScript_QuickSaveStartFullStave:
     Message CommonStrings_Text_SavingALotOfData

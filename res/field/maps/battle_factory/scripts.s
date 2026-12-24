@@ -410,8 +410,13 @@ BattleFactory_SaveGame:
     ShowSavingIcon
     TrySaveGame VAR_RESULT
     HideSavingIcon
+    GoToIfEq VAR_RESULT, 0, BattleFactory_SaveGame_Error
     PlaySE SEQ_SE_DP_SAVE_sseq
     WaitSE SEQ_SE_DP_SAVE_sseq
+    Return
+
+BattleFactory_SaveGame_Error:
+    CallCommonScript CommonScript_SaveErrorMessage
     Return
 
 BattleFactory_OnFrame_DidntSaveBeforeQuit:

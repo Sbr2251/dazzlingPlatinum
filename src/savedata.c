@@ -179,6 +179,7 @@ BOOL SaveData_Load(SaveData *saveData)
     BOOL loadSucceeded = SaveDataState_Load(saveData);
 
     if (loadSucceeded) {
+        saveData->fieldSaveRefused = FALSE;
         saveData->dataExists = TRUE;
         saveData->isNewGameData = FALSE;
         RouteDex_SaveData_Load(saveData);
@@ -191,9 +192,23 @@ BOOL SaveData_Load(SaveData *saveData)
     return FALSE;
 }
 
+void SaveData_SetFieldSaveRefused(SaveData *saveData, BOOL refused)
+{
+    saveData->fieldSaveRefused = refused;
+}
+
+BOOL SaveData_FieldSaveRefused(const SaveData *saveData)
+{
+    return saveData->fieldSaveRefused;
+}
+
 int SaveData_Save(SaveData *saveData)
 {
-    if (!saveData->backupExists) {
+    // A refused field snapshot leaves the previous objects in RAM beside a
+    // newer everything else. No write may publish that mixture, however far
+    // after the snapshot it comes, until a snapshot succeeds or a load
+    // replaces the state.
+    if (saveData->fieldSaveRefused || !saveData->backupExists) {
         return SAVE_RESULT_CORRUPT;
     }
 
@@ -228,6 +243,10 @@ int SaveData_SaveBlock(SaveData *saveData, int saveBlockID)
     GF_ASSERT(saveData->isNewGameData == FALSE);
     GF_ASSERT(saveData->dataExists == TRUE);
 
+    if (saveData->fieldSaveRefused) {
+        return SAVE_RESULT_CORRUPT;
+    }
+
     SAVE_TXN_BEGIN();
     SaveData_SaveStateInit(saveData, saveBlockID);
 
@@ -246,6 +265,7 @@ int SaveData_SaveBlock(SaveData *saveData, int saveBlockID)
 
 void SaveData_Clear(SaveData *saveData)
 {
+    saveData->fieldSaveRefused = FALSE;
     saveData->isNewGameData = TRUE;
     saveData->fullSaveRequired = TRUE;
 
@@ -726,6 +746,11 @@ static s32 SaveDataState_InitFooter_Secondary(SaveData *saveData, int blockID, u
 
 static void SaveDataState_Init(SaveData *saveData, SaveDataState *state, int blockID)
 {
+    state->refused = saveData->fieldSaveRefused;
+    if (state->refused) {
+        return;
+    }
+
     SAVE_TXN_BEGIN();
     for (int i = 0; i < SAVE_BLOCK_ID_MAX; i++) {
         state->blockCounterBackup[i] = saveData->blockCounters[i];
@@ -762,6 +787,10 @@ static void SaveDataState_Init(SaveData *saveData, SaveDataState *state, int blo
 static int SaveDataState_Main(SaveData *saveData, SaveDataState *state)
 {
     BOOL saveResult;
+
+    if (state->refused) {
+        return SAVE_RESULT_CORRUPT;
+    }
 
     switch (state->mainSequence) {
     case 0:
@@ -831,6 +860,10 @@ static int SaveDataState_Main(SaveData *saveData, SaveDataState *state)
 static void SaveDataState_End(SaveData *saveData, SaveDataState *state, int saveResult)
 {
     int i;
+
+    if (state->refused) {
+        return;
+    }
 
     // Route Dex progress (outside the vanilla blocks, see route_dex.c) goes with the normal block
     if (saveResult != SAVE_RESULT_CORRUPT && state->startBlock == SAVE_BLOCK_ID_NORMAL) {
@@ -1003,6 +1036,10 @@ void SaveDataExtra_Init(SaveData *saveData)
 {
     const SaveTableEntry *extraTable = gExtraSaveTable;
 
+    if (saveData->fieldSaveRefused) {
+        return;
+    }
+
     if (SaveData_MiscSaveBlock_InitFlag(saveData) == TRUE) {
         return;
     }
@@ -1070,6 +1107,10 @@ static u32 SaveCheckFooter_SaveCounter(void *saveBody, u32 size)
 
 int SaveDataExtra_Save(const SaveData *saveData, int extraSaveID, void *data)
 {
+    if (saveData->fieldSaveRefused) {
+        return SAVE_RESULT_CORRUPT;
+    }
+
     SAVE_TXN_BEGIN();
     SleepLock(SLEEP_TYPE_SAVE_DATA);
     GF_ASSERT(extraSaveID < gExtraSaveTableSize);
@@ -1113,6 +1154,10 @@ int SaveDataExtra_Save(const SaveData *saveData, int extraSaveID, void *data)
 
 int SaveDataExtra_SaveMirror(SaveData *saveData, int extraSaveID, void *data)
 {
+    if (saveData->fieldSaveRefused) {
+        return SAVE_RESULT_CORRUPT;
+    }
+
     SAVE_TXN_BEGIN();
     SleepLock(SLEEP_TYPE_SAVE_DATA);
     GF_ASSERT(extraSaveID < gExtraSaveTableSize);
