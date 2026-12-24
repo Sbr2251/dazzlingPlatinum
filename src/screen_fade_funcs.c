@@ -1573,8 +1573,28 @@ static BOOL sub_02010318(UnkStruct_02010318 *param0)
     return v0;
 }
 
+// Published circle spans stay signed and unclipped for the renderer,
+// which needs the ends past the edge. The 8-bit window registers do
+// not: their encoders shift the endpoints, so legacy writes get the
+// clipped coordinates the hardware could represent.
+static int LegacyWindowX(int x)
+{
+    if (x < 0) {
+        return 0;
+    }
+
+    if (x > 255) {
+        return 255;
+    }
+
+    return x;
+}
+
 static inline void inline_0201035C_sub(int param0, int param1, int param2, int param3, int param4, enum DSScreen screen)
 {
+    param0 = LegacyWindowX(param0);
+    param2 = LegacyWindowX(param2);
+
     if (param4 == 0) {
         if (screen == DS_SCREEN_MAIN) {
             if (GX_IsHBlank()) {
@@ -1663,7 +1683,7 @@ static void sub_02010588(UnkStruct_02010588 *param0, int param1, enum DSScreen s
 // their HBlank callback and their current rendering, because several of
 // them need per-row visibility and outside masks that a window span
 // cannot describe.
-static void PublishCircleRows(UnkStruct_02010588 *param0, BOOL staged)
+static void PublishCircleRows(UnkStruct_02010588 *param0)
 {
     UnkStruct_02010FC0 *v0;
     s16 spans[192][2];
@@ -1676,8 +1696,8 @@ static void PublishCircleRows(UnkStruct_02010588 *param0, BOOL staged)
     v0 = sub_02010604(param0, 0);
 
     for (v1 = 0; v1 < 192; v1++) {
-        spans[v1][0] = staged ? v0->unk_300[0][v1] : v0->unk_00[0][v1];
-        spans[v1][1] = staged ? v0->unk_300[1][v1] : v0->unk_00[1][v1];
+        spans[v1][0] = v0->unk_00[0][v1];
+        spans[v1][1] = v0->unk_00[1][v1];
     }
 
     SIM_RowEffects_PublishWindow(param0->rowOwner, param0->screen == DS_SCREEN_SUB,
@@ -1710,22 +1730,36 @@ static UnkStruct_02010FC0 *sub_02010604(UnkStruct_02010588 *param0, int param1)
     return param0->unk_00 + param1;
 }
 
-static void sub_02010624(SysTask *param0, void *param1)
+static void CopyStagedWindowRows(UnkStruct_02010588 *param0)
 {
-    UnkStruct_02010588 *v0 = (UnkStruct_02010588 *)param1;
     UnkStruct_02010FC0 *v1;
     int v2;
 
-    for (v2 = 0; v2 < v0->unk_04; v2++) {
-        v1 = sub_02010604(v0, v2);
+    for (v2 = 0; v2 < param0->unk_04; v2++) {
+        v1 = sub_02010604(param0, v2);
         memcpy(v1->unk_00, v1->unk_300, sizeof(short) * 2 * 192);
     }
+}
 
-    // The copy task is the fade's existing VBlank boundary, so the
-    // renderer sees each step for exactly the frames the HBlank
-    // callback would have.
-    PublishCircleRows(v0, FALSE);
+static void sub_02010624(SysTask *param0, void *param1)
+{
+    CopyStagedWindowRows((UnkStruct_02010588 *)param1);
     SysTask_Done(param0);
+}
+
+// A circle fade copies and publishes its rows where it stands.
+// Setup runs during logic and updates run after the render, so the
+// rows reach the next presentation exactly as the queued post-VBlank
+// copy had them, and no task carries a raw fade pointer that a forced
+// FinishScreenFade could free first. Other shaped fades keep the task.
+static void StageCircleRows(UnkStruct_02010588 *param0)
+{
+    if (param0->rowWindow) {
+        CopyStagedWindowRows(param0);
+        PublishCircleRows(param0);
+    } else {
+        SysTask_ExecuteAfterVBlank(sub_02010624, param0, 1023);
+    }
 }
 
 static void sub_02010658(int param0, HardwareWindowSettings *param1, enum DSScreen screen)
@@ -2093,13 +2127,11 @@ static void sub_02010FC0(UnkStruct_0201109C *param0, const UnkStruct_0200FB7C *p
 
     sub_02011180(param0);
     // The first table goes out with the window setup itself, so the
-    // opening frame does not flash the static line-zero rectangle while
-    // the copy task waits for the VBlank.
-    PublishCircleRows(&param0->unk_00, TRUE);
-    SysTask_ExecuteAfterVBlank(sub_02010624, &param0->unk_00, 1023);
+    // opening frame does not flash the static line-zero rectangle.
+    StageCircleRows(&param0->unk_00);
 
     v1 = sub_02010604(&param0->unk_00, 0);
-    sub_020106A8(param5, param1->unk_09, param1->unk_0A, param1->unk_08, screen, v1->unk_300[0][0], 0, v1->unk_300[1][0], 192, param0->unk_2C);
+    sub_020106A8(param5, param1->unk_09, param1->unk_0A, param1->unk_08, screen, LegacyWindowX(v1->unk_300[0][0]), 0, LegacyWindowX(v1->unk_300[1][0]), 192, param0->unk_2C);
 
     if (param1->unk_08 == 0) {
         sub_02010710(param5, GX_WNDMASK_W0, screen, param0->unk_2C);
@@ -2121,7 +2153,7 @@ static BOOL sub_0201109C(UnkStruct_0201109C *param0)
             param0->unk_1C--;
             param0->unk_0C += param0->unk_18;
             sub_02011180(param0);
-            SysTask_ExecuteAfterVBlank(sub_02010624, &param0->unk_00, 1023);
+            StageCircleRows(&param0->unk_00);
         } else {
             RequestDisableScreenHBlank(param0->unk_34, param0->unk_00.screen, param0->heapID);
             ClearCircleRows(&param0->unk_00);

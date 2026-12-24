@@ -29,7 +29,9 @@ C_SOURCE = r"""
 /* Stub registers and config, matching simvariables.h / sim_config.h. */
 #include <nitro/types.h>
 REGType16v s_reg_G2_BG0HOFS, s_reg_G2_BG1HOFS, s_reg_G2_BG2HOFS, s_reg_G2_BG3HOFS;
+REGType16v s_reg_G2_BG0VOFS, s_reg_G2_BG1VOFS, s_reg_G2_BG2VOFS, s_reg_G2_BG3VOFS;
 REGType16v s_reg_G2S_DB_BG0HOFS, s_reg_G2S_DB_BG1HOFS, s_reg_G2S_DB_BG2HOFS, s_reg_G2S_DB_BG3HOFS;
+REGType16v s_reg_G2S_DB_BG0VOFS, s_reg_G2S_DB_BG1VOFS, s_reg_G2S_DB_BG2VOFS, s_reg_G2S_DB_BG3VOFS;
 static int sRowEffects;
 int SIM_Config_RowEffects(void) { return sRowEffects; }
 
@@ -129,11 +131,17 @@ int main(void)
     CHECK(left == -85 && right == 427, "packed window row %d %d", left, right);
     CHECK(packed[4 + 4 * 192 + 2] == 0, "packed empty row is not (0,0)");
 
-    /* The legacy override refuses new rows and leaves the rest alone. */
+    /* The legacy override publishes no rows. A known register still
+       gets the first row as two 16-bit halves (the safe form of the
+       old one-entry DMA), and unknown addresses stay untouched. */
     sRowEffects = 0;
     SIM_RowEffects_Reset();
+    later[0] = PackXY(0x1234, 0x5678);
     CHECK(!SIM_RowEffects_Enabled(), "config off still enabled");
-    CHECK(!SIM_RowEffects_PublishScroll(ownerA, &s_reg_G2_BG0HOFS, later), "off accepted scroll");
+    CHECK(SIM_RowEffects_PublishScroll(ownerA, &s_reg_G2_BG0HOFS, later), "off refused a known register");
+    CHECK(s_reg_G2_BG0HOFS == 0x1234 && s_reg_G2_BG0VOFS == 0x5678,
+          "off registers %04x %04x", s_reg_G2_BG0HOFS, s_reg_G2_BG0VOFS);
+    CHECK(!SIM_RowEffects_PublishScroll(ownerA, &unknown, later), "off accepted unknown DMA");
     CHECK(!SIM_RowEffects_PublishWindow(ownerA, 0, 0, &spans[0][0]), "off accepted window");
     SIM_RowEffects_Freeze();
     CHECK(SIM_RowEffects_Snapshot(0)->valid == 0 && SIM_RowEffects_Snapshot(1)->valid == 0,
