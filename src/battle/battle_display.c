@@ -5711,8 +5711,20 @@ static void Task_UpdateHPGauge(SysTask *task, void *data)
     case 0:
         HealthBox_CalcHP(healthbox, healthbox->damage);
         healthbox->state++;
-    case 1:
-        result = Healthbox_DrawHPBar(healthbox);
+    case 1: {
+        // Fast pacing alone bounds this command's bar. Classic, link and
+        // recorded battles keep their exact frames, Instant never starts the
+        // task, and bag items call the classic draw for themselves.
+        s32 step = 0;
+#ifdef SDK_PORT
+        if (SIM_Config_prj_BattleFastPacing()
+            && (BattleSystem_GetBattleType(healthbox->battleSys) & BATTLE_TYPE_LINK) == FALSE
+            && (BattleSystem_GetBattleStatusMask(healthbox->battleSys) & (BATTLE_STATUS_RECORDING | BATTLE_STATUS_RECORDED)) == FALSE) {
+            step = HealthBox_FastHPGaugeStep(healthbox->maxHP, healthbox->damage);
+        }
+#endif
+        result = Healthbox_DrawHPBarWithStep(healthbox, step);
+    }
 
         if (result == -1) {
             healthbox->state++;

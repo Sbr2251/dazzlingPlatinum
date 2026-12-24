@@ -22,6 +22,12 @@ SPEC = {"battle_type": "wild", "seed": 7,
         "player": [{"species": "SPECIES_SNORLAX", "level": 50,
                     "moves": ["MOVE_TACKLE", "MOVE_THUNDER_WAVE", "MOVE_SCRATCH", "MOVE_REST"]}],
         "opponent": [{"species": "SPECIES_SNORLAX", "level": 50, "moves": ["MOVE_TACKLE"]}]}
+# A level 100 Blissey taking a Seismic Toss: a bar Classic drains one point
+# at a time for hundreds of renders, and Fast bounds.
+HIGH_HP = {"battle_type": "wild", "seed": 11,
+           "player": [{"species": "SPECIES_BLISSEY", "level": 100,
+                       "moves": ["MOVE_SEISMIC_TOSS", "MOVE_TACKLE"]}],
+           "opponent": [{"species": "SPECIES_BLISSEY", "level": 100, "moves": ["MOVE_TACKLE"]}]}
 PARALYSED = 5          # BATTLE_ANIMATION_PARALYZED, what the box draws
 PARALYSIS = 1 << 6     # MON_CONDITION_PARALYSIS, what the rules hold
 HD_PAR = 4             # SIM_HUDHD_STATUS_PAR
@@ -126,11 +132,14 @@ def check_instant(result, hud_mode):
 
 
 def main():
+    sys.stdout.reconfigure(line_buffering=True)
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--build-dir", required=True)
     ap.add_argument("--mode", default="instant", choices=["instant", "fast", "classic", "all"])
     ap.add_argument("--hud", default="pixel", choices=["pixel", "hd", "both"])
     ap.add_argument("--out", help="directory for screenshots and the JSON result")
+    ap.add_argument("--high-hp", action="store_true",
+                    help="also run a level 100 Blissey in each mode")
     args = ap.parse_args()
     modes = ["instant", "fast", "classic"] if args.mode == "all" else [args.mode]
     huds = ["pixel", "hd"] if args.hud == "both" else [args.hud]
@@ -151,6 +160,31 @@ def main():
                     rules = battlers.get(box["b"])
                     if rules and (box.get("hp"), box.get("max_hp")) != (rules["hp"], rules["max_hp"]):
                         problems.append(f"{mode}/{hud_mode}: box {box['b']} disagrees with the rules")
+    if args.high_hp:
+        for mode in modes:
+            result = run(args.build_dir, mode, "pixel", args.out, spec=HIGH_HP,
+                         decisions=(0,), label=f"{mode}_high_hp")
+            result["high_hp"] = True
+            results.append(result)
+            battlers = {b["battler"]: b for b in result["battle"]["battlers"]}
+            print(f"{mode}/high-hp: frames {result['frames']}, rules "
+                  f"{[(b['hp'], b['max_hp']) for b in result['battle']['battlers']]}, boxes "
+                  f"{[(b.get('hp'), b.get('max_hp'), b.get('task')) for b in result['hud_data']['healthboxes']]}")
+            for box in result["hud_data"]["healthboxes"]:
+                rules = battlers.get(box["b"])
+                if rules and (box.get("hp"), box.get("max_hp")) != (rules["hp"], rules["max_hp"]):
+                    problems.append(f"{mode}/high-hp: box {box['b']} disagrees with the rules")
+                if box.get("task"):
+                    problems.append(f"{mode}/high-hp: box {box['b']} still has a gauge task at the menu")
+        high = {r["mode"]: r for r in results if r.get("high_hp")}
+        if "fast" in high and "classic" in high:
+            fast_turn = high["fast"]["frames"][1] - high["fast"]["frames"][0]
+            classic_turn = high["classic"]["frames"][1] - high["classic"]["frames"][0]
+            print(f"high-hp turn: classic {classic_turn} frames, fast {fast_turn}")
+            if fast_turn >= classic_turn:
+                problems.append("Fast didn't shorten a high-HP turn")
+            if high["fast"]["battle"]["battlers"] != high["classic"]["battle"]["battlers"]:
+                problems.append("Fast changed the high-HP rules outcome")
     # Instant mustn't change what the rules did, only how long the player waited.
     by_mode = {}
     for result in results:

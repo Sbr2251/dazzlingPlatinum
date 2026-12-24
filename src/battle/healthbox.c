@@ -172,8 +172,8 @@ enum HealthBoxPart {
     HEALTHBOX_PART_LEVEL_GENDERLESS_BOTTOM_1,
 };
 
-static s32 HealthBox_DrawGauge(HealthBox *healthbox, enum HealthBoxGaugeType gaugeType);
-static s32 UpdateGauge(s32 max, s32 cur, s32 diff, s32 *temp, u8 size, u16 fillOffset);
+static s32 HealthBox_DrawGaugeWithStep(HealthBox *healthbox, enum HealthBoxGaugeType gaugeType, s32 step);
+static s32 UpdateGauge(s32 max, s32 cur, s32 diff, s32 *temp, u8 size, u16 fillOffset, s32 step);
 static u8 FillCells(s32 max, s32 cur, s32 diff, s32 *temp, u8 *cells, u8 cellNum);
 static u32 CalcGaugeFill(s32 curVal, s32 diff, s32 maxVal, u8 gaugeSize);
 static const u8 *GetHealthBoxPartsTile(enum HealthBoxPart part);
@@ -930,7 +930,7 @@ void HealthBox_DrawInfo(HealthBox *healthbox, u32 hp, u32 flags)
 
     if (flags & HEALTHBOX_INFO_HP_GAUGE) {
         HealthBox_CalcHP(healthbox, 0);
-        HealthBox_DrawGauge(healthbox, HEALTHBOX_GAUGE_HP);
+        HealthBox_DrawGaugeWithStep(healthbox, HEALTHBOX_GAUGE_HP, 0);
     }
 
     if (flags & HEALTHBOX_INFO_CURRENT_HP) {
@@ -955,7 +955,7 @@ void HealthBox_DrawInfo(HealthBox *healthbox, u32 hp, u32 flags)
 
     if (flags & HEALTHBOX_INFO_EXP_GAUGE) {
         HealthBox_CalcExp(healthbox, 0);
-        HealthBox_DrawGauge(healthbox, HEALTHBOX_GAUGE_EXP);
+        HealthBox_DrawGaugeWithStep(healthbox, HEALTHBOX_GAUGE_EXP, 0);
     }
 
     if (flags & HEALTHBOX_INFO_CAUGHT_SPECIES) {
@@ -1176,9 +1176,37 @@ void HealthBox_CalcHP(HealthBox *healthbox, int damage) // CLEANUP: all calls pa
     }
 }
 
+// Fast pacing bounds a long HP bar at 36 advancing ticks. The step is a
+// ceiling division of the change the gauge already clamped, in whichever
+// units that gauge counts in: whole HP once the maximum reaches the bar's 48
+// pixels, and 8-bit fractions of a point below that, where the step also
+// never drops under the pixel rate the bar has always used. Small changes
+// therefore take exactly as long as they did.
+s32 HealthBox_FastHPGaugeStep(s32 maxHP, s32 clampedDamage)
+{
+    s64 change = clampedDamage < 0 ? -(s64)clampedDamage : (s64)clampedDamage;
+    s64 step;
+
+    if (maxHP < HEALTHBOX_HP_CELL_COUNT * HEALTHBOX_NAME_BLOCK_COUNT_X) {
+        s64 pixelStep = (s64)maxHP * 0x100 / (HEALTHBOX_HP_CELL_COUNT * HEALTHBOX_NAME_BLOCK_COUNT_X);
+        step = (change * 0x100 + 35) / 36;
+        if (step < pixelStep) {
+            step = pixelStep;
+        }
+    } else {
+        step = (change + 35) / 36;
+    }
+    return step < 1 ? 1 : (s32)step;
+}
+
 s32 Healthbox_DrawHPBar(HealthBox *healthbox)
 {
-    s32 result = HealthBox_DrawGauge(healthbox, HEALTHBOX_GAUGE_HP);
+    return Healthbox_DrawHPBarWithStep(healthbox, 0);
+}
+
+s32 Healthbox_DrawHPBarWithStep(HealthBox *healthbox, s32 step)
+{
+    s32 result = HealthBox_DrawGaugeWithStep(healthbox, HEALTHBOX_GAUGE_HP, step);
 
     if (result == -1) {
         healthbox->curHP -= healthbox->damage;
@@ -1215,7 +1243,7 @@ void HealthBox_CalcExp(HealthBox *healthbox, int expReward)
 
 s32 Healthbox_DrawExpBar(HealthBox *healthbox)
 {
-    s32 result = HealthBox_DrawGauge(healthbox, HEALTHBOX_GAUGE_EXP);
+    s32 result = HealthBox_DrawGaugeWithStep(healthbox, HEALTHBOX_GAUGE_EXP, 0);
 
     if (result == -1) {
         healthbox->curExp -= healthbox->expReward;
@@ -1976,13 +2004,13 @@ static void HealthBox_DrawBallsLeftMessage(HealthBox *healthbox, u32 flags)
     String_Free(templateString);
 }
 
-static s32 HealthBox_DrawGauge(HealthBox *healthbox, enum HealthBoxGaugeType gaugeType)
+static s32 HealthBox_DrawGaugeWithStep(HealthBox *healthbox, enum HealthBoxGaugeType gaugeType, s32 step)
 {
     s32 result;
     s32 fillOffset;
 
     if (gaugeType == HEALTHBOX_GAUGE_HP) {
-        result = UpdateGauge(healthbox->maxHP, healthbox->curHP, healthbox->damage, &healthbox->hpTemp, HEALTHBOX_HP_CELL_COUNT, 1);
+        result = UpdateGauge(healthbox->maxHP, healthbox->curHP, healthbox->damage, &healthbox->hpTemp, HEALTHBOX_HP_CELL_COUNT, 1, step);
     } else {
         fillOffset = CalcGaugeFill(healthbox->curExp, healthbox->expReward, healthbox->maxExp, HEALTHBOX_EXP_CELL_COUNT);
 
@@ -1991,7 +2019,7 @@ static s32 HealthBox_DrawGauge(HealthBox *healthbox, enum HealthBoxGaugeType gau
         }
 
         fillOffset = abs(healthbox->expReward / fillOffset);
-        result = UpdateGauge(healthbox->maxExp, healthbox->curExp, healthbox->expReward, &healthbox->expTemp, HEALTHBOX_EXP_CELL_COUNT, fillOffset);
+        result = UpdateGauge(healthbox->maxExp, healthbox->curExp, healthbox->expReward, &healthbox->expTemp, HEALTHBOX_EXP_CELL_COUNT, fillOffset, 0);
     }
 
     if (gaugeType != HEALTHBOX_GAUGE_HP || healthbox->numberMode != TRUE) {
@@ -2114,7 +2142,7 @@ static void DrawGauge(HealthBox *healthbox, u8 gaugeType)
  * @param temp      Temporary value stored in the gauge
  * @return          Number of pixels to be filled
  */
-static s32 UpdateGauge(s32 max, s32 cur, s32 diff, s32 *temp, u8 size, u16 fillOffset)
+static s32 UpdateGauge(s32 max, s32 cur, s32 diff, s32 *temp, u8 size, u16 fillOffset, s32 step)
 {
     s32 updated, final, ratio;
 
@@ -2147,7 +2175,7 @@ static s32 UpdateGauge(s32 max, s32 cur, s32 diff, s32 *temp, u8 size, u16 fillO
     }
 
     if (max < corrected) {
-        ratio = max * 0x100 / corrected;
+        ratio = step > 0 ? step : max * 0x100 / corrected;
 
         if (diff < 0) {
             *temp += ratio;
@@ -2172,13 +2200,13 @@ static s32 UpdateGauge(s32 max, s32 cur, s32 diff, s32 *temp, u8 size, u16 fillO
         }
     } else {
         if (diff < 0) {
-            *temp += fillOffset;
+            *temp += step > 0 ? step : fillOffset;
 
             if (*temp > updated) {
                 *temp = updated;
             }
         } else {
-            *temp -= fillOffset;
+            *temp -= step > 0 ? step : fillOffset;
 
             if (*temp < updated) {
                 *temp = updated;

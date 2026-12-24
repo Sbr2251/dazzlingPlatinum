@@ -254,6 +254,11 @@ BOOL SIM_Config_prj_DoubleStep(void)
 
 BOOL SIM_Config_prj_BattleFastPacing(void) // perf-game-cache hook
 {
+    // A test that means to exercise Fast says so out loud. SIM_BATTLE_FAST
+    // selects Instant, which skips the very tasks Fast pacing speeds up.
+    if (SIM_Config_prj_EnvIsSet("SIM_TEST_BATTLE_FAST_PACING")) {
+        return TRUE;
+    }
     // Automation and replay goldens retain the exact classic frame counts even
     // when a developer's interactive config enables fast pacing.
     if (SIM_Config_prj_EnvIsSet("SIM_HEADLESS") || SIM_Config_prj_EnvIsSet("SIM_CONTROL")) {
