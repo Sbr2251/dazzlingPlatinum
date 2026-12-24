@@ -196,19 +196,22 @@ def permissions(L, cx0):
     return grid
 
 
+STAND = 1.0                     # stock maps draw the ground one tile below the height people walk at; without it their feet sink in
+
+
 def plates(L, cx0):
     grid, slopes = [[None] * 32 for _ in range(32)], []
     for lx, z in tiles(0, 0, 32, 32):
         c = L.h[z][cx0 + lx]
         if L.kind[z][cx0 + lx] == "deck":
-            grid[z][lx] = L.deck
+            grid[z][lx] = L.deck + STAND
         elif len(set(c)) == 1 or L.kind[z][cx0 + lx] == "bank":
-            grid[z][lx] = max(c)
+            grid[z][lx] = max(c) + STAND
     slanted = STEPS + [(x0, z, x1, z + 1, "z", a, b) for x0, x1, z, a, b in HOPS] + [(x0, z0, x1, z1, "z", a, b) for x0, z0, x1, z1, a, b in BEACH]
     for x0, z0, x1, z1, axis, a, b in slanted:
         if cx0 <= x0 < cx0 + 32:
             assert x1 <= cx0 + 32, ("a slope crosses a chunk", x0)
-            slopes.append((sloped_x_plate if axis == "x" else sloped_z_plate)(float(x0 - cx0), float(z0), float(x1 - cx0), float(z1), a, b))
+            slopes.append((sloped_x_plate if axis == "x" else sloped_z_plate)(float(x0 - cx0), float(z0), float(x1 - cx0), float(z1), a + STAND, b + STAND))
     return G5.build_bdhc_from_grid(grid, slopes)
 
 
