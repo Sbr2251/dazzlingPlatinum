@@ -369,7 +369,7 @@ VerityBluffs_Arc2SceneL0Placed:
     WaitButton
     CloseMessage
     // Player to (46,658) in front of the rift, Cyrus to (47,658) in front of the frame
-    ApplyMovement LOCALID_PLAYER, VerityBluffs_Movement_PlayerWalkUp1
+    ApplyMovement LOCALID_PLAYER, VerityBluffs_Movement_PlayerStepToRift
     ApplyMovement LOCALID_ARC2_CYRUS, VerityBluffs_Movement_CyrusWalkUp1
     WaitMovement
     ApplyMovement LOCALID_ARC2_GRUNT_M, VerityBluffs_Movement_GruntNotice
@@ -793,6 +793,12 @@ VerityBluffs_Movement_PlayerWalkUp1:
     EndMovement
 
     .balign 4, 0
+VerityBluffs_Movement_PlayerStepToRift:
+    WalkNormalNorth
+    FaceNorth
+    EndMovement
+
+    .balign 4, 0
 VerityBluffs_Movement_PlayerInFromWest:
     WalkNormalEast
     WalkNormalNorth 2
@@ -881,6 +887,8 @@ VerityBluffs_Movement_GariusLookUp:
 VerityBluffs_Movement_GariusLeave:
     FaceEast
     WalkNormalEast 8
+    WalkNormalNorth 5
+    WalkNormalEast 9
     EndMovement
 
     .balign 4, 0
@@ -894,12 +902,16 @@ VerityBluffs_Movement_PlayerStepAside:
 VerityBluffs_Movement_AliceLeave:
     WalkNormalSouth
     WalkNormalEast 10
+    WalkNormalNorth 5
+    WalkNormalEast 9
     EndMovement
 
     .balign 4, 0
 VerityBluffs_Movement_CyrusLeave:
     WalkNormalNorth
     WalkNormalEast 10
+    WalkNormalNorth 5
+    WalkNormalEast 9
     EndMovement
 
     .balign 4, 0

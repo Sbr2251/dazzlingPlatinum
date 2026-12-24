@@ -10,7 +10,7 @@ from __future__ import annotations
 import math
 from collections import defaultdict
 
-from vb_land import GRASSY, H, SEA, W, WATER
+from vb_land import GRASSY, H, RIVER, SEA, W, WATER
 
 LOCKED = {"step", "deck"}
 LOCKED_SURF = {"cobble", "tower"}
@@ -149,6 +149,8 @@ class Surface:
                     amp = min(amp, j * 1.6)
             if self.edges[e][2] == "seam":
                 amp *= 1 + 1.1 * (1 - k)              # soft ground wanders more than rock
+            if any(self.L.surf[q[1]][q[0]] in WATER and self.L.level(*q) > RIVER + 1 for q in self.edges[e][:2]):
+                amp *= .25                            # a brink water pours over stays nearly straight
             both = self.corner_locked(*ends[0]) and self.corner_locked(*ends[1])
             if both:
                 amp = 0.0

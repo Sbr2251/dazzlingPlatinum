@@ -118,7 +118,7 @@ class Dresser:
             if z < -.6:
                 if -6.9 < z < -5.4:
                     continue
-                if not (3.6 < x) or 43.2 < x < 49.8 or z < (-12 if x > 86 else -4.6):
+                if not (3.6 < x) or 43.2 < x < 49.8 or z < (-15 if x > 84 else -4.6):
                     continue
                 self.trees.append((x, z, skirt(x) + (2.2 if z < -6.4 else 0), rnd.uniform(1.0, 1.22), False))
                 continue

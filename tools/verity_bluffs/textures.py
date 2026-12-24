@@ -95,8 +95,8 @@ def textures():
 
     # 1. Sunlit Coastal Bluff Emerald Meadow (Z1, Z2, Z4) + Warm Golden-Olive Black 2 Route 20 Autumn Meadow (Z3!)
     leaf = (
-        "021f0c 053b18 085422 0c6d2c 118536 169d40 1eb34a 2bc755 "
-        "44d665 65e37b 8aef97 b0f7b7 d1fcd4 e9fee9 f6fff6 ffffff"
+        "0c2410 153a1a 1e5224 28682c 317c35 3b8f3c 48a245 5ab552 "
+        "74c866 65e37b 8aef97 b0f7b7 d1fcd4 e9fee9 f6fff6 ffffff"
     )
     dapple = noise(32) * 1.15 + noise(16) * 0.90 + noise(8) * 0.55 + noise(4) * 0.30
     grass = np.clip(5.8 + dapple * 0.92, 4, 7).astype(int)
@@ -640,7 +640,7 @@ def textures():
     return out, animations
 
 
-ROCK_PAL = "2a1a10 40291a 583a24 6f4c2f 86603c 9d764c b48c5e c8a275 dab88e e9cda8 f4e0c2 fbf0dc 0b4a1c 137030 1f9a42 34c458"
+ROCK_PAL = "24170e 352316 48301e 5c4028 715033 87633f 9d774e b28c61 c6a279 d8b993 f4e0c2 fbf0dc 0b4a1c 137030 1f9a42 34c458"
 
 
 def shape_textures():
@@ -700,7 +700,7 @@ def shape_textures():
     wave = lambda *ps: sum(a * np.sin(2 * math.pi * (x * f / 64 + p)) for a, f, p in ps)  # noqa: E731
     edge = 20 + wave((2.2, 3, .1), (2.4, 7, .37), (1.6, 13, .71), (1.2, 21, .2))
     lips = {
-        "vb_lip": "052e16 0a4a20 0f6a2c 148a38 1ba745 27bf52 41d264 66e27e 92ef9c c0f8c0 e2fde0 ffffff ffffff ffffff ffffff ffffff",
+        "vb_lip": "0c2410 184220 225a2a 2e7234 3a8a3c 48a245 5cb452 78c866 9cdc84 c2eca8 e2f8d0 ffffff ffffff ffffff ffffff ffffff",
         "vb_lip_mix": "1c3a18 2a5420 38702a 468c34 56a63f 6abc4c 86d05e a4e076 c2ee94 dcf8b8 f0fdd8 ffffff ffffff ffffff ffffff ffffff",
         "vb_lip_aut": "3e3c10 57551a 746f24 918c30 aba63c c2bd48 d4d05a e4e076 f0ec98 f8f6bc fdfcdc ffffff ffffff ffffff ffffff ffffff",
     }
