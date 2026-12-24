@@ -1,6 +1,8 @@
 #include "screen_fade_funcs.h"
 
 #include <nitro.h>
+#include <simulator/sim_layout.h>
+#include <simulator/sim_row_effects.h>
 #include <string.h>
 
 #include "constants/graphics.h"
@@ -73,6 +75,8 @@ typedef struct {
     UnkStruct_02010FC0 *unk_00;
     int unk_04;
     enum DSScreen screen;
+    u32 rowOwner;
+    BOOL rowWindow;
 } UnkStruct_02010588;
 
 typedef struct {
@@ -1628,6 +1632,9 @@ static void sub_0201035C(void *param0)
 
 static void sub_02010588(UnkStruct_02010588 *param0, int param1, enum DSScreen screen, enum HeapID heapID)
 {
+    param0->rowOwner = 0;
+    param0->rowWindow = FALSE;
+
     switch (param1) {
     case 0:
     case 1:
@@ -1652,6 +1659,39 @@ static void sub_02010588(UnkStruct_02010588 *param0, int param1, enum DSScreen s
     }
 }
 
+// Only the circle fades publish rows. The other shaped fades keep
+// their HBlank callback and their current rendering, because several of
+// them need per-row visibility and outside masks that a window span
+// cannot describe.
+static void PublishCircleRows(UnkStruct_02010588 *param0, BOOL staged)
+{
+    UnkStruct_02010FC0 *v0;
+    s16 spans[192][2];
+    int v1;
+
+    if (!param0->rowWindow) {
+        return;
+    }
+
+    v0 = sub_02010604(param0, 0);
+
+    for (v1 = 0; v1 < 192; v1++) {
+        spans[v1][0] = staged ? v0->unk_300[0][v1] : v0->unk_00[0][v1];
+        spans[v1][1] = staged ? v0->unk_300[1][v1] : v0->unk_00[1][v1];
+    }
+
+    SIM_RowEffects_PublishWindow(param0->rowOwner, param0->screen == DS_SCREEN_SUB,
+        v0->unk_600, &spans[0][0]);
+}
+
+static void ClearCircleRows(UnkStruct_02010588 *param0)
+{
+    if (param0->rowWindow && param0->unk_00 != NULL) {
+        SIM_RowEffects_ClearWindow(param0->rowOwner, param0->screen == DS_SCREEN_SUB,
+            sub_02010604(param0, 0)->unk_600);
+    }
+}
+
 static void sub_020105EC(UnkStruct_02010588 *param0)
 {
     sub_020105F4(param0);
@@ -1659,6 +1699,7 @@ static void sub_020105EC(UnkStruct_02010588 *param0)
 
 static void sub_020105F4(UnkStruct_02010588 *param0)
 {
+    ClearCircleRows(param0);
     Heap_Free(param0->unk_00);
     param0->unk_00 = NULL;
 }
@@ -1680,6 +1721,10 @@ static void sub_02010624(SysTask *param0, void *param1)
         memcpy(v1->unk_00, v1->unk_300, sizeof(short) * 2 * 192);
     }
 
+    // The copy task is the fade's existing VBlank boundary, so the
+    // renderer sees each step for exactly the frames the HBlank
+    // callback would have.
+    PublishCircleRows(v0, FALSE);
     SysTask_Done(param0);
 }
 
@@ -2041,7 +2086,16 @@ static void sub_02010FC0(UnkStruct_0201109C *param0, const UnkStruct_0200FB7C *p
     param0->heapID = heapID;
     param0->unk_2C = param1->unk_0B;
 
+    if (SIM_RowEffects_Enabled()) {
+        param0->unk_00.rowOwner = SIM_RowEffects_NewOwner();
+        param0->unk_00.rowWindow = TRUE;
+    }
+
     sub_02011180(param0);
+    // The first table goes out with the window setup itself, so the
+    // opening frame does not flash the static line-zero rectangle while
+    // the copy task waits for the VBlank.
+    PublishCircleRows(&param0->unk_00, TRUE);
     SysTask_ExecuteAfterVBlank(sub_02010624, &param0->unk_00, 1023);
 
     v1 = sub_02010604(&param0->unk_00, 0);
@@ -2070,6 +2124,7 @@ static BOOL sub_0201109C(UnkStruct_0201109C *param0)
             SysTask_ExecuteAfterVBlank(sub_02010624, &param0->unk_00, 1023);
         } else {
             RequestDisableScreenHBlank(param0->unk_34, param0->unk_00.screen, param0->heapID);
+            ClearCircleRows(&param0->unk_00);
             return 1;
         }
     }
@@ -2077,7 +2132,7 @@ static BOOL sub_0201109C(UnkStruct_0201109C *param0)
     return 0;
 }
 
-static void sub_020110EC(int param0, int param1, int param2, int param3, int *param4, int *param5)
+static void sub_020110EC(int param0, int param1, int param2, int param3, int *param4, int *param5, BOOL unclipped)
 {
     fx32 v0;
     fx32 v1;
@@ -2101,14 +2156,21 @@ static void sub_020110EC(int param0, int param1, int param2, int param3, int *pa
 
         *param4 = param1 - v2;
 
-        if (*param4 < 0) {
-            *param4 = 0;
-        }
+        if (unclipped) {
+            // Half-open spans for the current logical width: a full
+            // circle covers every corner, and an empty (0, 0) row above
+            // stays empty instead of reading as full.
+            *param5 = param1 + v2;
+        } else {
+            if (*param4 < 0) {
+                *param4 = 0;
+            }
 
-        *param5 = *param4 + (v2 * 2);
+            *param5 = *param4 + (v2 * 2);
 
-        if (*param5 > 255) {
-            *param5 = 255;
+            if (*param5 > 255) {
+                *param5 = 255;
+            }
         }
     }
 }
@@ -2121,16 +2183,25 @@ static void sub_02011180(UnkStruct_0201109C *param0)
     int v3;
     int v4;
     UnkStruct_02010FC0 *v5 = sub_02010604(v0, 0);
+    int centerX = param0->unk_10;
+
+    // A native-wide main screen centres the circle in its own width
+    // (171 of 342) and keeps the vertical centre, so pixels stay
+    // square and the art is not stretched. Classic, centred and sub
+    // screens keep 128.
+    if (v0->rowWindow && v0->screen == DS_SCREEN_MAIN && SIM_Layout_GetWide2DWidth() > 256) {
+        centerX = SIM_Layout_GetWide2DWidth() / 2;
+    }
 
     for (v1 = 0; v1 < 192; v1++) {
         if (v1 <= param0->unk_14) {
-            sub_020110EC(param0->unk_0C, param0->unk_10, param0->unk_14, v1, &v2, &v3);
+            sub_020110EC(param0->unk_0C, centerX, param0->unk_14, v1, &v2, &v3, v0->rowWindow);
         } else {
             if (v1 <= (param0->unk_14 * 2)) {
                 v2 = v5->unk_300[0][(param0->unk_14 * 2) - v1];
                 v3 = v5->unk_300[1][(param0->unk_14 * 2) - v1];
             } else {
-                sub_020110EC(param0->unk_0C, param0->unk_10, param0->unk_14, v1, &v2, &v3);
+                sub_020110EC(param0->unk_0C, centerX, param0->unk_14, v1, &v2, &v3, v0->rowWindow);
             }
         }
 
