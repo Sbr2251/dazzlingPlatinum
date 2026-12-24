@@ -276,9 +276,19 @@ def constant(name):
 
 
 def check_checker():
-    """The build check has to fail on the things it claims to catch."""
+    """The build check has to fail on the things it claims to catch.
+
+    Fixtures are assembled archives, because that's what the checker reads.
+    The spelling cases use the exact words the game's assembler emitted for
+    them, which is the point: numeric labels, block comments and several
+    statements on a line can't change what the decoder sees.
+    """
     checker = os.path.join(ROOT, "tools", "battle", "check_battle_scripts.py")
     problems = []
+    table = open(os.path.join(ROOT, "include/data/scripts/btlcmd.h"), encoding="utf-8").read()
+    commands = re.findall(r"ScriptCommand\((\w+),", table)
+    op = lambda name: commands.index(name)
+    CALL, GOTO, END, WAIT = op("BTLCMD_CALL"), op("BTLCMD_GOTOSUBSCRIPT"), op("BTLCMD_END"), op("BTLCMD_WAIT")
     with tempfile.TemporaryDirectory() as root:
         def write(rel, text):
             path = os.path.join(root, rel)
@@ -288,85 +298,104 @@ def check_checker():
               "#define BATTLE_SCRIPT_SIZE_MAX  1024\n#define BATTLE_SCRIPT_STACK_MAX 4\n")
         names = [f"subscript_{i}" for i in range(7)]
         write("res/battle/scripts/subscripts/sub_seq.order", "\n".join(names) + "\n")
-        write("generated/battle_subscripts.txt",
-              "\n".join(f"BATTLE_SUBSCRIPT_{i}" for i in range(7)) + "\n")
-        os.makedirs(os.path.join(root, "res/battle/scripts/effects"), exist_ok=True)
-        os.makedirs(os.path.join(root, "res/moves"), exist_ok=True)
+        for rel in ("include/data/scripts/btlcmd.h", "asm/macros/btlcmd.inc",
+                    "generated/battle_message_tags.txt"):
+            write(rel, open(os.path.join(ROOT, rel), encoding="utf-8").read())
 
-        def chain(command, links):
-            for i, name in enumerate(names):
-                body = f"    {command} BATTLE_SUBSCRIPT_{i + 1}\n" if i < links else ""
-                write(f"res/battle/scripts/subscripts/{name}.s", "_000:\n" + body + "    End\n")
-            return subprocess.run([sys.executable, checker, "--root", root, "--source-only"],
-                                  capture_output=True, text=True)
+        def narc(path, members):
+            """An archive in the shape src/narc.c reads; members are word lists
+            or raw bytes."""
+            blobs = [m if isinstance(m, bytes) else struct.pack(f"<{len(m)}i", *m) for m in members]
+            fatb, fatb_size, btnf_size = 16, 12 + 8 * len(blobs), 8
+            fimg = fatb + fatb_size + btnf_size
+            data = bytearray(fimg + 8 + sum(len(b) for b in blobs))
+            struct.pack_into("<H", data, 12, fatb)
+            struct.pack_into("<I", data, fatb + 4, fatb_size)
+            struct.pack_into("<H", data, fatb + 8, len(blobs))
+            struct.pack_into("<I", data, fatb + fatb_size + 4, btnf_size)
+            at = 0
+            for i, blob in enumerate(blobs):
+                struct.pack_into("<II", data, fatb + 12 + i * 8, at, at + len(blob))
+                data[fimg + 8 + at:fimg + 8 + at + len(blob)] = blob
+                at += len(blob)
+            open(path, "wb").write(data)
+            return path
 
-        if chain("Call", 4).returncode != 0:
+        def run(subs, effects=None, moves=None):
+            args = [sys.executable, checker, "--root", root,
+                    "--narc", "sub_seq=" + narc(os.path.join(root, "sub.narc"), subs),
+                    "--narc", "be_seq=" + narc(os.path.join(root, "be.narc"), effects or [[END]])]
+            if moves is not None:
+                args += ["--narc", "waza_seq=" + narc(os.path.join(root, "waza.narc"), moves)]
+            return subprocess.run(args, capture_output=True, text=True)
+
+        def chain(opcode, links, first=None):
+            subs = [[opcode, i + 1, END] if i < links else [END] for i in range(7)]
+            if first is not None:
+                subs[0] = first
+            return subs
+
+        if run(chain(CALL, 4)).returncode != 0:
             problems.append("four nested calls should pass")
-        deep = chain("Call", 5)
+        deep = run(chain(CALL, 5))
         if deep.returncode == 0 or "5 nested calls" not in deep.stderr:
             problems.append(f"five nested calls should fail: {deep.stdout}{deep.stderr}")
-        if chain("GoToSubscript", 6).returncode != 0:
+        if run(chain(GOTO, 6)).returncode != 0:
             problems.append("jumps shouldn't count against the stack")
-        chain("Call", 2)
-        write("res/battle/scripts/subscripts/subscript_2.s",
-              "_000:\n    Call BATTLE_SUBSCRIPT_0\n    End\n")
-        cycle = subprocess.run([sys.executable, checker, "--root", root, "--source-only"],
-                               capture_output=True, text=True)
-        if cycle.returncode == 0 or "without bound" not in cycle.stderr:
+        cycle = chain(CALL, 2)
+        cycle[2] = [CALL, 0, END]
+        result = run(cycle)
+        if result.returncode == 0 or "without bound" not in result.stderr:
             problems.append("a call cycle should fail")
 
-        # The assembler takes a label and its command on one line, so the
-        # graph has to see through the label.
-        for i, name in enumerate(names):
-            body = f"_000: Call BATTLE_SUBSCRIPT_{i + 1}\n" if i < 5 else "_000:\n"
-            write(f"res/battle/scripts/subscripts/{name}.s", body + "    End\n")
-        inline = subprocess.run([sys.executable, checker, "--root", root, "--source-only"],
-                                capture_output=True, text=True)
-        if inline.returncode == 0 or "5 nested calls" not in inline.stderr:
-            problems.append(f"five calls after inline labels should fail: {inline.stdout}{inline.stderr}")
-        # Two labels, a local label, and a jump that mustn't count.
-        chain("Call", 4)
-        write("res/battle/scripts/subscripts/subscript_0.s",
-              "_000: _001: GoToSubscript BATTLE_SUBSCRIPT_1\n    End\n")
-        if subprocess.run([sys.executable, checker, "--root", root, "--source-only"],
-                          capture_output=True, text=True).returncode != 0:
-            problems.append("an inline jump shouldn't count against the stack")
-        # The shared move member is a compiled entry point like any move.
-        chain("Call", 4)
-        write("res/moves/.shared/script_0468_0500.s",
-              "_000: Call BATTLE_SUBSCRIPT_0\n    End\n")
-        shared = subprocess.run([sys.executable, checker, "--root", root, "--source-only"],
-                                capture_output=True, text=True)
-        if shared.returncode == 0 or "5 nested calls" not in shared.stderr:
-            problems.append(f"a fifth call from the shared move script should fail: {shared.stdout}{shared.stderr}")
-        os.remove(os.path.join(root, "res/moves/.shared/script_0468_0500.s"))
+        # What the assembler emitted for each spelling of the first call.
+        for spelling, words in [
+                ("a named inline label", [60, 1, 222]),
+                ("a numeric local label", [60, 1, 222]),
+                ("a leading block comment", [60, 1, 222]),
+                ("an earlier statement on the line", [14, 60, 1, 222])]:
+            result = run(chain(CALL, 5, first=words))
+            if result.returncode == 0 or "5 nested calls" not in result.stderr:
+                problems.append(f"five calls with {spelling} should fail: {result.stdout}{result.stderr}")
+        if run(chain(CALL, 4, first=[GOTO, 1, END])).returncode != 0:
+            problems.append("a jump into a four-call chain shouldn't count")
 
-        chain("Call", 1)
-        # A one-member archive in the shape src/narc.c reads.
-        def narc(words, extra=0):
-            fatb, size = 16, words * 4 + extra
-            data = bytearray(fatb + 12 + 8 + size)
-            struct.pack_into("<H", data, 12, fatb)
-            struct.pack_into("<H", data, fatb + 8, 1)
-            struct.pack_into("<II", data, fatb + 12, 0, size)
-            path = os.path.join(root, "test.narc")
-            open(path, "wb").write(data)
-            return subprocess.run([sys.executable, checker, "--root", root,
-                                   "--narc", f"test={path}"], capture_output=True, text=True)
-        if narc(1024).returncode != 0:
+        # The shared tail members are waza members like any other.
+        moves = [[END]] * 476 + [[CALL, 0, END]]
+        result = run(chain(CALL, 4), moves=moves)
+        if result.returncode == 0 or "5 nested calls" not in result.stderr:
+            problems.append(f"a fifth call from a shared move member should fail: {result.stdout}{result.stderr}")
+
+        # Message arguments aren't instructions. A long tag carries six of
+        # them, and these spell a call that mustn't become an edge, while a
+        # real call after the message still counts.
+        tags = [l.strip() for l in open(os.path.join(ROOT, "generated/battle_message_tags.txt"),
+                                        encoding="utf-8") if l.strip()]
+        message = [op("BTLCMD_PRINTMESSAGE"), 7, len(tags) - 1, CALL, 0, CALL, 1, 2, 3]
+        if run(chain(CALL, 4, first=message + [END])).returncode != 0:
+            problems.append("message arguments shouldn't decode as calls")
+        result = run(chain(CALL, 5, first=message + [CALL, 1, END]))
+        if result.returncode == 0 or "5 nested calls" not in result.stderr:
+            problems.append("a call after a long message should still count")
+        for label, member in [("an unknown opcode", [9999, END]),
+                              ("a truncated instruction", [CALL]),
+                              ("a call outside the archive", [CALL, 99, END])]:
+            if run(chain(CALL, 1, first=member)).returncode == 0:
+                problems.append(f"{label} should fail")
+
+        if run(chain(CALL, 1), effects=[[END] * 1024]).returncode != 0:
             problems.append("a member at capacity should pass")
-        if narc(1025).returncode == 0:
+        if run(chain(CALL, 1), effects=[[END] * 1025]).returncode == 0:
             problems.append("a member one word over should fail")
-        if narc(8, extra=2).returncode == 0:
+        if run(chain(CALL, 1), effects=[struct.pack("<2i", END, END) + b"xx"]).returncode == 0:
             problems.append("an unaligned member should fail")
-        if narc(0).returncode == 0:
+        if run(chain(CALL, 1), effects=[b""]).returncode == 0:
             problems.append("an empty member should fail")
     for problem in problems:
         print(f"FAIL build check: {problem}")
     if not problems:
         print("battle script build check: ok")
     return not problems
-
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)

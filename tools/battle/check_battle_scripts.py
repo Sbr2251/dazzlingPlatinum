@@ -1,25 +1,28 @@
 #!/usr/bin/env python3
 """Fail the build on battle scripts the runtime would have to refuse.
 
-Two halves, both reading their limits from include/constants/battle.h so the
-game and the check can't disagree:
+Both halves read their limits from include/constants/battle.h and work on
+the assembled archives the build passes with --narc, so the game and the
+check can't disagree and source spelling can't matter:
 
-  * compiled members: every move, effect and subscript member of the archives
-    passed with --narc must be a whole number of words, must not be empty,
-    and must fit the script buffer;
-  * call depth: the resolvable call graph of the script sources must not nest
-    calls deeper than the return stack. Jumps don't count, because they
-    replace the running script, and a call cycle counts as too deep however
-    its conditions read. CallFromVar isn't resolvable here, so the runtime
-    guard in battle_lib.c stays the authority for those paths.
+  * compiled members: every move, effect and subscript member must be a
+    whole number of words, must not be empty, and must fit the script buffer;
+  * call depth: the checker decodes each member's instructions from the
+    command table and the assembly macros' word layouts, then requires the
+    resolvable call graph to stay inside the return stack. Labels, comments
+    and several statements on a line all assemble to the same words, so none
+    of them can hide a call. Jumps don't count, because they replace the
+    running script, and a call cycle counts as too deep however its
+    conditions read. CallFromVar isn't resolvable here, so the runtime guard
+    in battle_lib.c stays the authority for those paths.
 
 Usage: check_battle_scripts.py [--root DIR] [--narc NAME=PATH ...] [--stamp PATH]
 """
-import argparse, glob, os, re, struct, sys
+import argparse, os, re, struct, sys
 from collections import defaultdict
 
-# Commands whose C handler calls a subscript itself. The script text doesn't
-# show these edges, so they're named here; a new one in battle_script.c has
+# Commands whose C handler calls a subscript itself. The assembled words
+# don't show these edges, so they're named here; a new one in battle_script.c has
 # to be added or the depth check will undercount it.
 IMPLICIT_CALLS = {
     "PlayMoveAnimation": ["subscript_wait_move_animation"],
@@ -65,82 +68,177 @@ def limits(root):
     return constant("BATTLE_SCRIPT_SIZE_MAX"), constant("BATTLE_SCRIPT_STACK_MAX")
 
 
-def check_narc(name, path, size_max):
-    """Member sizes straight out of the archive's FATB, as src/narc.c reads it."""
+def narc_members(path):
+    """Members straight out of the archive, in the shape src/narc.c reads."""
     data = open(path, "rb").read()
     if len(data) < 16:
-        return [f"battle_scripts: {name}: archive is too short to have a header"]
+        raise ValueError("archive is too short to have a header")
     fatb = struct.unpack_from("<H", data, 12)[0]
+    fatb_size = struct.unpack_from("<I", data, fatb + 4)[0]
     count = struct.unpack_from("<H", data, fatb + 8)[0]
-    errs, biggest = [], 0
+    btnf = fatb + fatb_size
+    fimg = btnf + struct.unpack_from("<I", data, btnf + 4)[0]
+    members = []
     for i in range(count):
         start, end = struct.unpack_from("<II", data, fatb + 12 + i * 8)
-        size = end - start
+        members.append(data[fimg + 8 + start:fimg + 8 + end])
+    return members
+
+
+def check_narc(name, members, size_max):
+    errs, biggest = [], 0
+    for i, member in enumerate(members):
+        size = len(member)
         biggest = max(biggest, size)
         if size == 0 or size % 4:
             errs.append(f"battle_scripts: {name} member {i} is {size} bytes, not a whole number of words")
         elif size // 4 > size_max:
             errs.append(f"battle_scripts: {name} member {i} is {size // 4} words, "
                         f"past the {size_max}-word script buffer")
-    print(f"battle_scripts: {name}: {count} members, largest {biggest // 4} of {size_max} words")
+    print(f"battle_scripts: {name}: {len(members)} members, largest {biggest // 4} of {size_max} words")
     return errs
 
 
-def script_graph(root):
+def instruction_layouts(root):
+    """Word length of every opcode, from the command table and the macros.
+
+    Most macros emit a fixed number of words. The four message macros emit
+    more arguments as the message tag grows, with nested `.if \\tag > TAG_...`
+    blocks; this reads those thresholds rather than copying them, so a new
+    command or a changed macro can't quietly desynchronise the decoder.
+    Returns {opcode: (macro name, length function)} plus any errors.
+    """
+    table = open(os.path.join(root, "include/data/scripts/btlcmd.h"), encoding="utf-8").read()
+    commands = re.findall(r"ScriptCommand\((\w+),", table)
+    tags = [l.strip() for l in open(os.path.join(root, "generated/battle_message_tags.txt"),
+                                    encoding="utf-8") if l.strip()]
+    macros, name, body = [], None, []
+    for line in open(os.path.join(root, "asm/macros/btlcmd.inc"), encoding="utf-8"):
+        m = re.match(r"\s*\.macro\s+(\w+)", line)
+        if m:
+            name, body = m.group(1), []
+        elif re.match(r"\s*\.endm\b", line) and name:
+            macros.append((name, body))
+            name = None
+        elif name:
+            body.append(line.strip())
+
+    layouts, errs = {}, []
+    for macro, body in macros:
+        words = [l[5:].strip() for l in body if l.startswith(".long ")]
+        if not words:
+            errs.append(f"battle_scripts: macro {macro} emits no words")
+            continue
+        if words[0].isdigit():
+            opcode = int(words[0])
+        elif words[0] in commands:
+            opcode = commands.index(words[0])
+        else:
+            errs.append(f"battle_scripts: macro {macro} starts with {words[0]}, which isn't a command")
+            continue
+        if opcode in layouts:
+            errs.append(f"battle_scripts: macros {layouts[opcode][0]} and {macro} both emit opcode {opcode}")
+            continue
+        conditions = [l for l in body if l.startswith((".if", ".else", ".rept", ".irp"))]
+        if not conditions:
+            layouts[opcode] = (macro, lambda words, at, n=len(words): n)
+            continue
+        # The message shape: fixed words, then nested tag thresholds that
+        # each add their own arguments.
+        thresholds = []
+        base, extra, current = 0, [], None
+        ok = True
+        for line in body:
+            m = re.match(r"\.if \\tag > (\w+)$", line)
+            if m and m.group(1) in tags:
+                current = 0
+                thresholds.append(tags.index(m.group(1)))
+                extra.append(0)
+            elif line.startswith(".long "):
+                if current is None:
+                    base += 1
+                else:
+                    extra[-1] += 1
+            elif line.startswith((".if", ".else", ".rept", ".irp")):
+                ok = False
+        if not ok or "\\tag" not in words:
+            errs.append(f"battle_scripts: macro {macro} has a conditional layout this checker can't decode")
+            continue
+        tag_at = words.index("\\tag")
+        def length(words, at, base=base, thresholds=tuple(thresholds),
+                   extra=tuple(extra), tag_at=tag_at):
+            if at + base > len(words):
+                return base + sum(extra)  # truncated; the caller reports it
+            tag, total = words[at + tag_at], base
+            for threshold, count in zip(thresholds, extra):
+                if tag > threshold:
+                    total += count
+                else:
+                    break
+            return total
+        layouts[opcode] = (macro, length)
+    missing = [commands[i] for i in range(len(commands)) if i not in layouts]
+    if missing:
+        errs.append(f"battle_scripts: no macro layout for {', '.join(missing)}")
+    return layouts, errs
+
+
+def script_graph(root, archives):
+    """Call and jump edges decoded from the assembled members."""
     order = [l.strip() for l in open(os.path.join(
         root, "res/battle/scripts/subscripts/sub_seq.order"), encoding="utf-8") if l.strip()]
-    names = [l.strip() for l in open(os.path.join(
-        root, "generated/battle_subscripts.txt"), encoding="utf-8") if l.strip()]
-    if len(order) != len(names):
+    layouts, errs = instruction_layouts(root)
+    if errs:
+        return None, errs
+    subscripts = archives.get("sub_seq", [])
+    if len(order) != len(subscripts):
         return None, [f"battle_scripts: sub_seq.order has {len(order)} scripts and "
-                      f"battle_subscripts.txt has {len(names)} names"]
-    by_name = dict(zip(names, order))
-    sources = {}
-    for name in order:
-        sources[name] = os.path.join(root, "res/battle/scripts/subscripts", name + ".s")
-    for path in glob.glob(os.path.join(root, "res/battle/scripts/effects/*.s")):
-        sources[os.path.basename(path)[:-2]] = path
-    for path in glob.glob(os.path.join(root, "res/moves/*/script.s")):
-        sources["move_" + path.split(os.sep)[-2]] = path
-    # res/moves/meson.build also builds the shared member for the moves past
-    # the authored ones. It only jumps today, but it's an entry point all
-    # the same, so a call added there has to count.
-    for path in glob.glob(os.path.join(root, "res/moves/.shared/script_*.s")):
-        sources["move_shared_" + os.path.basename(path)[:-2]] = path
+                      f"sub_seq.narc has {len(subscripts)} members"]
+    members = {}
+    members.update(zip(order, subscripts))
+    for i, member in enumerate(archives.get("be_seq", [])):
+        members[f"effect_script_{i:04d}"] = member
+    # Every waza member is an entry point, shared tail members included.
+    for i, member in enumerate(archives.get("waza_seq", [])):
+        members[f"move_script_{i:04d}"] = member
+    effects = [k for k in members if k.startswith("effect_script_")]
+    moves = [k for k in members if k.startswith("move_script_")]
+    if "waza_seq" not in archives:
+        print("battle_scripts: waza_seq wasn't built, so move scripts weren't checked")
 
-    edges, errs = defaultdict(list), []
-    effects = [k for k in sources if k.startswith("effect_script_")]
-    moves = [k for k in sources if k.startswith("move_")]
-    for node, path in sources.items():
-        for number, line in enumerate(open(path, encoding="utf-8"), 1):
-            text = line.split("//")[0].strip()
-            # The assembler takes labels and a command on one line.
-            while True:
-                stripped = re.sub(r"^[A-Za-z_.$][\w.$]*:\s*", "", text)
-                if stripped == text:
-                    break
-                text = stripped
-            m = re.match(r"(Call|GoToSubscript)\s+(\S+)", text)
-            if m:
-                target = by_name.get(m.group(2))
-                if target is None:
-                    errs.append(f"battle_scripts: {os.path.relpath(path, root)}:{number}: "
-                                f"{m.group(1)} {m.group(2)} isn't a subscript")
+    edges = defaultdict(list)
+    for node, member in members.items():
+        if len(member) % 4:
+            continue  # check_narc already reports it
+        words = list(struct.unpack(f"<{len(member) // 4}i", member))
+        at = 0
+        while at < len(words):
+            layout = layouts.get(words[at])
+            if layout is None:
+                errs.append(f"battle_scripts: {node} word {at} is {words[at]}, which isn't a battle command")
+                break
+            name, length = layout
+            size = length(words, at)
+            if at + size > len(words):
+                errs.append(f"battle_scripts: {node} word {at}: {name} runs past the end of its member")
+                break
+            if name in ("Call", "GoToSubscript"):
+                target = words[at + 1]
+                if not 0 <= target < len(order):
+                    errs.append(f"battle_scripts: {node} word {at}: {name} {target} isn't a subscript")
                 else:
-                    edges[node].append((target, m.group(1) == "Call"))
-            elif re.match(r"GoToEffectScript\b", text):
+                    edges[node].append((order[target], name == "Call"))
+            elif name == "GoToEffectScript":
                 edges[node] += [(e, False) for e in effects]
-            elif re.match(r"(GoToMoveScript|SetMirrorMove)\b", text):
+            elif name in ("GoToMoveScript", "SetMirrorMove"):
                 edges[node] += [(e, False) for e in moves]
-            else:
-                for command, targets in IMPLICIT_CALLS.items():
-                    if re.match(rf"{command}\b", text):
-                        edges[node] += [(t, True) for t in targets]
-    return (sources, edges), errs
+            elif name in IMPLICIT_CALLS:
+                edges[node] += [(t, True) for t in IMPLICIT_CALLS[name] if t in members]
+            at += size
+    return (members, edges), errs
 
-
-def check_depth(root, stack_max):
-    graph, errs = script_graph(root)
+def check_depth(root, stack_max, archives):
+    graph, errs = script_graph(root, archives)
     if graph is None:
         return errs
     sources, edges = graph
@@ -222,15 +320,32 @@ def main(argv=None):
     ap.add_argument("--root", default=".")
     ap.add_argument("--narc", action="append", default=[], metavar="NAME=PATH")
     ap.add_argument("--stamp", help="write this file when the check passes")
-    ap.add_argument("--source-only", action="store_true", help="skip the compiled archives")
+    ap.add_argument("--layouts-only", action="store_true",
+                    help="only verify that every opcode's word layout is decodable; "
+                         "call depth needs the assembled archives, so the build owns it")
     args = ap.parse_args(argv)
     root = os.path.abspath(args.root)
     size_max, stack_max = limits(root)
-    errs = check_depth(root, stack_max)
-    if not args.source_only:
+    if args.layouts_only:
+        layouts, errs = instruction_layouts(root)
+        if not errs:
+            print(f"battle_scripts: {len(layouts)} opcode layouts decodable")
+    else:
+        archives, errs = {}, []
         for entry in args.narc:
             name, _, path = entry.partition("=")
-            errs += check_narc(name, path, size_max)
+            try:
+                archives[name] = narc_members(path)
+            except (OSError, ValueError, struct.error) as problem:
+                errs.append(f"battle_scripts: {name}: {problem}")
+        for required in ("sub_seq", "be_seq"):
+            if required not in archives:
+                errs.append(f"battle_scripts: {required} wasn't passed with --narc, "
+                            f"so call depth can't be checked")
+        if not errs:
+            errs = check_depth(root, stack_max, archives)
+            for name, members in archives.items():
+                errs += check_narc(name, members, size_max)
     for err in errs:
         print(err, file=sys.stderr)
     if errs:
