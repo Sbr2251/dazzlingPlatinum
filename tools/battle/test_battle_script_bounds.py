@@ -296,7 +296,7 @@ def check_checker():
             open(path, "w", encoding="utf-8").write(text)
         write("include/constants/battle.h",
               "#define BATTLE_SCRIPT_SIZE_MAX  1024\n#define BATTLE_SCRIPT_STACK_MAX 4\n")
-        names = [f"subscript_{i}" for i in range(7)]
+        names = [f"subscript_{i}" for i in range(6)] + ["subscript_no_target"]
         write("res/battle/scripts/subscripts/sub_seq.order", "\n".join(names) + "\n")
         for rel in ("include/data/scripts/btlcmd.h", "asm/macros/btlcmd.inc",
                     "generated/battle_message_tags.txt"):
@@ -389,6 +389,60 @@ def check_checker():
             problems.append("a member one word over should fail")
         if run(chain(CALL, 1), effects=[struct.pack("<2i", END, END) + b"xx"]).returncode == 0:
             problems.append("an unaligned member should fail")
+        # Five handlers jump to subscript_no_target without popping, so a
+        # call there keeps the caller's depth.
+        for name, words in [("GoToMoveScript", [37, 1, END]), ("SetMirrorMove", [62, END]),
+                            ("Counter", [90, END]), ("MirrorCoat", [91, END]),
+                            ("TryMetalBurst", [147, 0, END])]:
+            subs = chain(CALL, 4)
+            subs[4], subs[6] = words, [CALL, 5, END]
+            result = run(subs, moves=[[END]])
+            if result.returncode == 0 or "5 nested calls" not in result.stderr:
+                problems.append(f"a fifth call through {name}'s no-target jump should fail: "
+                                f"{result.stdout}{result.stderr}")
+            subs = chain(CALL, 3)
+            subs[3], subs[6] = words, [CALL, 5, END]
+            if run(subs, moves=[[END]]).returncode != 0:
+                problems.append(f"four calls through {name}'s no-target jump should pass")
+
+        # A relative jump into an operand would execute a different
+        # instruction stream, so the check won't guess at it.
+        subs = chain(CALL, 4)
+        subs[4] = [59, 1, 50, 60, 5, 222]
+        result = run(subs)
+        if result.returncode == 0 or "isn't an instruction start" not in result.stderr:
+            problems.append(f"a jump into an operand should fail: {result.stdout}{result.stderr}")
+        subs = chain(CALL, 1)
+        subs[0] = [59, 1, WAIT, END]              # forward, onto the End
+        subs[1] = [WAIT, 59, -3, END]             # backward, onto the Wait
+        if run(subs).returncode != 0:
+            problems.append("valid forward and backward jumps should pass")
+        subs[0] = [59, 99, END]
+        if run(subs).returncode == 0:
+            problems.append("a jump outside the member should fail")
+
+        # An unknown message tag consumes no arguments at run time.
+        subs = chain(CALL, 4)
+        subs[4] = [21, 1, len(tags), CALL, 5, END, END, END, END, END]
+        result = run(subs)
+        if result.returncode == 0 or "isn't a declared tag" not in result.stderr:
+            problems.append(f"an unknown message tag should fail: {result.stdout}{result.stderr}")
+        subs[4] = [21, 1, len(tags) - 1, CALL, 5, END, END, END, END, END]
+        if run(subs).returncode != 0:
+            problems.append("the longest declared tag should still pass")
+
+        # Reviewed exceptions are pinned to the members that were reviewed.
+        # Same names, unconditional calls, no guards: that has to fail.
+        reviewed = ["subscript_replace_fainted", "subscript_switch_pokemon",
+                    "subscript_pursuit", "subscript_missed", "subscript_crash_on_miss",
+                    "subscript_update_hp", "subscript_type_resist_berry"]
+        write("res/battle/scripts/subscripts/sub_seq.order", "\n".join(reviewed) + "\n")
+        result = run([[CALL, i + 1, END] if i < 5 else [END] for i in range(7)])
+        if result.returncode == 0 or "review the guarded path again" not in result.stderr:
+            problems.append(f"an unguarded chain with reviewed names should fail: "
+                            f"{result.stdout}{result.stderr}")
+        write("res/battle/scripts/subscripts/sub_seq.order", "\n".join(names) + "\n")
+
         if run(chain(CALL, 1), effects=[b""]).returncode == 0:
             problems.append("an empty member should fail")
     for problem in problems:

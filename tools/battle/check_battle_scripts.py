@@ -18,7 +18,7 @@ check can't disagree and source spelling can't matter:
 
 Usage: check_battle_scripts.py [--root DIR] [--narc NAME=PATH ...] [--stamp PATH]
 """
-import argparse, os, re, struct, sys
+import argparse, hashlib, os, re, struct, sys
 from collections import defaultdict
 
 # Commands whose C handler calls a subscript itself. The assembled words
@@ -29,6 +29,10 @@ IMPLICIT_CALLS = {
     "PlayMoveAnimationOnMons": ["subscript_wait_move_animation"],
     "RapidSpin": ["subscript_break_bind_effect", "subscript_blow_away_hazards"],
 }
+# Fixed subscript jumps inside C handlers. These don't pop, so a call in the
+# no-target script keeps whatever depth the caller had.
+IMPLICIT_JUMPS = {name: ["subscript_no_target"] for name in
+                  ("GoToMoveScript", "SetMirrorMove", "Counter", "MirrorCoat", "TryMetalBurst")}
 
 # Chains the graph can draw that the battle can't actually run, each with the
 # reason it can't. They're matched as whole call paths, so new content that
@@ -57,6 +61,20 @@ UNREACHABLE = {
      "subscript_crash_on_miss", "subscript_update_hp", "subscript_type_resist_berry"),
 }
 
+# The exceptions above were reviewed against these exact assembled members.
+# Any edit to one fails the build until someone reviews the path again and
+# updates the hash, because a name alone doesn't prove a guard still exists.
+REVIEWED_MEMBERS = {
+    "subscript_attack_then_switch_out": "0d8465c7512e2bcb012f637806d145f7454338bc8dc2417a0d668602f3b910cf",
+    "subscript_crash_on_miss": "6b2b9185b5710c85a7c62d9361d9e8835a95ef31cf6ad7f7a12ab47d99bb1a00",
+    "subscript_faint_check_destiny_bond": "455834728fbf572cfdfe4cc2ebe53cbe5fca0a0e6b8375673e5933636a16f761",
+    "subscript_missed": "c0f450f21ff058e67c857126a22c878455468aa392add8c4e276764899c862dd",
+    "subscript_pursuit": "649b9203e97ea3d098e84bdb9ef0d17aa7f7c0ee5e90d72a299217e74a3c5acc",
+    "subscript_replace_fainted": "b9ab2f186643281a21f4caec29b1ded8db4f9a4c187ddea54880a241a6274f2d",
+    "subscript_switch_pokemon": "4a2fed206f4c1a9e583d12a8dac104c0ac650affea7c758afbc8053be5b1044a",
+    "subscript_type_resist_berry": "950ec77a3a6fa2c60f605f0ec0d9f7130f9f94436e5a33e06c3a5970a36c6760",
+    "subscript_update_hp": "9b8332b279bed300e206170c2f18cd13674fcba9a284e77c723561f9e4d0015d",
+}
 
 def limits(root):
     text = open(os.path.join(root, "include/constants/battle.h"), encoding="utf-8").read()
@@ -106,7 +124,9 @@ def instruction_layouts(root):
     more arguments as the message tag grows, with nested `.if \\tag > TAG_...`
     blocks; this reads those thresholds rather than copying them, so a new
     command or a changed macro can't quietly desynchronise the decoder.
-    Returns {opcode: (macro name, length function)} plus any errors.
+    Returns {opcode: (macro name, length function, relative-jump operand
+    positions, tag position or None, tag count)} plus any errors. A macro
+    marks a relative jump by emitting `(jump-.) / 4 - N`.
     """
     table = open(os.path.join(root, "include/data/scripts/btlcmd.h"), encoding="utf-8").read()
     commands = re.findall(r"ScriptCommand\((\w+),", table)
@@ -139,9 +159,10 @@ def instruction_layouts(root):
         if opcode in layouts:
             errs.append(f"battle_scripts: macros {layouts[opcode][0]} and {macro} both emit opcode {opcode}")
             continue
+        jumps = tuple(i for i, w in enumerate(words) if re.search(r"/ 4 - \d+$", w))
         conditions = [l for l in body if l.startswith((".if", ".else", ".rept", ".irp"))]
         if not conditions:
-            layouts[opcode] = (macro, lambda words, at, n=len(words): n)
+            layouts[opcode] = (macro, lambda words, at, n=len(words): n, jumps, None, len(tags))
             continue
         # The message shape: fixed words, then nested tag thresholds that
         # each add their own arguments.
@@ -176,7 +197,7 @@ def instruction_layouts(root):
                 else:
                     break
             return total
-        layouts[opcode] = (macro, length)
+        layouts[opcode] = (macro, length, jumps, tag_at, len(tags))
     missing = [commands[i] for i in range(len(commands)) if i not in layouts]
     if missing:
         errs.append(f"battle_scripts: no macro layout for {', '.join(missing)}")
@@ -211,30 +232,54 @@ def script_graph(root, archives):
         if len(member) % 4:
             continue  # check_narc already reports it
         words = list(struct.unpack(f"<{len(member) // 4}i", member))
-        at = 0
+        instructions, at = [], 0
         while at < len(words):
             layout = layouts.get(words[at])
             if layout is None:
                 errs.append(f"battle_scripts: {node} word {at} is {words[at]}, which isn't a battle command")
+                instructions = None
                 break
-            name, length = layout
+            name, length, jumps, tag_at, tag_count = layout
             size = length(words, at)
+            if tag_at is not None and at + tag_at < len(words) \
+                    and not 0 <= words[at + tag_at] < tag_count:
+                # The runtime consumes no arguments for an unknown tag, so
+                # guessing a length would put the decoder out of step.
+                errs.append(f"battle_scripts: {node} word {at}: {name} has message tag "
+                            f"{words[at + tag_at]}, which isn't a declared tag")
+                instructions = None
+                break
             if at + size > len(words):
                 errs.append(f"battle_scripts: {node} word {at}: {name} runs past the end of its member")
+                instructions = None
                 break
+            instructions.append((at, name, size, jumps))
+            at += size
+        if instructions is None:
+            continue
+        # The runtime checks that a relative jump lands in the script, not
+        # that it lands on an instruction. Rather than decode overlapping
+        # instructions, this check simply requires every target to be a
+        # decoded start, which all shipped scripts already satisfy.
+        starts = {at for at, _, _, _ in instructions}
+        for at, name, size, jumps in instructions:
+            for operand in jumps:
+                target = at + size + words[at + operand]
+                if target not in starts:
+                    errs.append(f"battle_scripts: {node} word {at}: {name} jumps to word "
+                                f"{target}, which isn't an instruction start")
             if name in ("Call", "GoToSubscript"):
                 target = words[at + 1]
                 if not 0 <= target < len(order):
                     errs.append(f"battle_scripts: {node} word {at}: {name} {target} isn't a subscript")
                 else:
                     edges[node].append((order[target], name == "Call"))
-            elif name == "GoToEffectScript":
+            if name == "GoToEffectScript":
                 edges[node] += [(e, False) for e in effects]
-            elif name in ("GoToMoveScript", "SetMirrorMove"):
+            if name in ("GoToMoveScript", "SetMirrorMove"):
                 edges[node] += [(e, False) for e in moves]
-            elif name in IMPLICIT_CALLS:
-                edges[node] += [(t, True) for t in IMPLICIT_CALLS[name] if t in members]
-            at += size
+            edges[node] += [(t, True) for t in IMPLICIT_CALLS.get(name, []) if t in members]
+            edges[node] += [(t, False) for t in IMPLICIT_JUMPS.get(name, []) if t in members]
     return (members, edges), errs
 
 def check_depth(root, stack_max, archives):
@@ -242,6 +287,10 @@ def check_depth(root, stack_max, archives):
     if graph is None:
         return errs
     sources, edges = graph
+    for name, digest in REVIEWED_MEMBERS.items():
+        if name in sources and hashlib.sha256(sources[name]).hexdigest() != digest:
+            errs.append(f"battle_scripts: {name} changed since its call-depth exception "
+                        f"was reviewed; review the guarded path again and update REVIEWED_MEMBERS")
     sys.setrecursionlimit(20000)
 
     # Collapse strongly connected scripts first. Move and effect scripts jump
