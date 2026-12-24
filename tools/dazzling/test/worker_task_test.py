@@ -70,12 +70,19 @@ def main():
         subprocess.run(["gcc", "-shared", "-fPIC", "-w",
                         "tools/dazzling/test/worker_faults.c", "-ldl", "-o", faults],
                        check=True)
-        env = dict(os.environ, LD_PRELOAD=faults, WORKER_FAULT="condition")
-        result = subprocess.run([exe], capture_output=True, text=True,
-                                timeout=120, env=env)
-        print("condition failure:", result.stdout, end="")
-        if result.returncode:
-            return result.returncode
+        # Both allocation failures, over the first post, callback reposts
+        # and restarts each mode already covers. A poll without a lock
+        # passes these too; ThreadSanitizer is what catches that, and the
+        # hand-in records that run.
+        for fault in ("condition", "mutex"):
+            env = dict(os.environ, LD_PRELOAD=faults, WORKER_FAULT=fault)
+            for mode in ([], ["race-init"], ["second-end"], ["card-cancel"]):
+                result = subprocess.run([exe, *mode], capture_output=True,
+                                        text=True, timeout=120, env=env)
+                print(f"{fault} failure {' '.join(mode) or 'ordinary'}:",
+                      result.stdout, end="")
+                if result.returncode:
+                    return result.returncode
         return run_net(tmp, faults)
 
 def run_net(tmp, faults):
