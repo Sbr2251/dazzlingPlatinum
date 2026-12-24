@@ -485,6 +485,26 @@ def main():
             tools.validate_nsbmd(bytes(cut)); print("FAIL packer accepted inner 16 bytes"); return 1
         except ValueError:
             pass
+        # Land 689's stream, with the three bad endings and references from
+        # review. Its inner model starts at 68; commands run 108..212, the
+        # first SHP is at 119, and RET plus one alignment byte ends it.
+        inner = 68
+        assert real[inner + 119] == 5 and real[inner + 210:inner + 212] == bytes((1, 0))
+        bad_streams = {}
+        bad = bytearray(real); bad[inner + 210:inner + 212] = bytes((0, 5)); bad_streams["SHP operand in materials"] = bad
+        bad = bytearray(real); bad[inner + 120] = 255; bad_streams["first SHP names shape 255"] = bad
+        bad = bytearray(real); bad[inner + 210] = 0; bad_streams["RET removed"] = bad
+        for name, bad in bad_streams.items():
+            try:
+                tools.validate_nsbmd(bytes(bad)); print(f"FAIL packer accepted {name}"); return 1
+            except ValueError as e:
+                print(f"ok   packer rejects {name}: {e}")
+        sources = sorted(glob.glob(os.path.join(ROOT, "res/field/mapmodels/data/map_data_*.bin")))
+        for source in sources:
+            tools.validate_land_data(open(source, "rb").read())
+        print(f"ok   scene streams and land sections in all {len(sources)} authored files")
+        if len(sources) != 690:
+            print(f"FAIL expected 690 authored land files, found {len(sources)}"); return 1
         result = subprocess.run([exe, real_path, cut_path]).returncode
     spec = importlib.util.spec_from_file_location(
         "compress_land_data", os.path.join(ROOT, "tools/scripts/compress_land_data.py"))

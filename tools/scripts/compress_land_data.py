@@ -229,8 +229,10 @@ def validate_nsbmd(model: bytes) -> None:
     """The container check in FieldData_ValidateNsbmd, against the real span.
 
     Texture binding follows headerSize and the first block offset on sight,
-    so magic alone was never enough. The host test runs forged models
-    through both halves and requires the same answer.
+    so magic alone was never enough. The C loader repeats the container and
+    section checks. This build-time half also walks the scene command
+    stream, which means shipped models don't need that walk repeated while
+    the game runs.
     """
     def span(offset, length):
         return 0 <= offset <= len(model) and length <= len(model) - offset
@@ -306,12 +308,79 @@ def validate_nsbmd(model: bytes) -> None:
         if a + 16 > evp or a + x32(a + 8) + x32(a + 12) > evp:
             raise ValueError("inner shape data is outside its section")
 
+    # Walk the stream with the lengths in NNS_G3dFuncSbcTable. That table
+    # defines commands 0..13 and leaves the rest null, while its handlers
+    # read operands without checking the section end. Optional matrix
+    # operands appear only for the exact flag values those handlers test,
+    # so this doesn't narrow the transforms the interpreter accepts.
+    cursor = sbc
+    while True:
+        if cursor >= mat:
+            raise ValueError("inner scene commands reach the material section without RET")
+        command, option = x[cursor] & 0x1F, x[cursor] & 0xE0
+        if command > 13:
+            raise ValueError(f"inner scene command {command} at {cursor} has no interpreter handler")
+        length = {0: 1, 1: 1, 2: 3, 3: 2, 4: 2, 5: 2,
+                  10: 9, 11: 1, 12: 3, 13: 3}.get(command)
+        if command in (6, 7, 8):  # NODEDESC, BB, BBY
+            length = (4 if command == 6 else 2) + (option in (0x40, 0x60)) + (option in (0x20, 0x60))
+        elif command == 9:  # NODEMIX needs its count before its length exists
+            if cursor + 3 > mat:
+                raise ValueError(f"inner scene command 9 at {cursor} runs past its section")
+            if x[cursor + 2] < 2:
+                raise ValueError(f"inner NODEMIX at {cursor} mixes {x[cursor + 2]} nodes, not at least 2")
+            length = 3 + x[cursor + 2] * 3
+        if cursor + length > mat:
+            raise ValueError(f"inner scene command {command} at {cursor} runs past its section")
+
+        def reference(kind, index, count):
+            if index >= count:
+                raise ValueError(f"inner scene command at {cursor} names {kind} {index} of {count}")
+        def matrix(index):
+            if index >= 31:
+                raise ValueError(f"inner scene command at {cursor} names matrix slot {index} of 31")
+
+        if command == 2:  # NODE
+            reference("node", x[cursor + 1], x[23])
+        elif command == 3:  # MTX
+            matrix(x[cursor + 1])
+        elif command in (4, 12, 13):  # MAT, ENVMAP, PRJMAP
+            reference("material", x[cursor + 1], x[24])
+        elif command == 5:  # SHP
+            reference("shape", x[cursor + 1], x[25])
+        elif command == 6:
+            reference("node", x[cursor + 1], x[23])
+            reference("node", x[cursor + 2], x[23])  # parent, read by joint scaling
+            for operand in x[cursor + 4:cursor + length]:
+                matrix(operand)
+        elif command in (7, 8):
+            reference("node", x[cursor + 1], x[23])
+            for operand in x[cursor + 2:cursor + length]:
+                matrix(operand)
+        elif command == 9:
+            matrix(x[cursor + 1])
+            for entry in range(cursor + 3, cursor + length, 3):
+                matrix(x[entry])
+                reference("node", x[entry + 1], x[23])
+                if evp + (x[entry + 1] + 1) * 84 > len(x):
+                    raise ValueError(f"inner NODEMIX at {cursor} has no envelope matrix for node {x[entry + 1]}")
+        elif command == 10:  # CALLDL sends bytes relative to this command
+            offset, size = struct.unpack_from("<II", x, cursor + 1)
+            if size < 4 or offset > len(x) - cursor or size > len(x) - cursor - offset:
+                raise ValueError(f"inner CALLDL at {cursor} sends {size} bytes from {offset}, outside the model")
+        cursor += length
+        if command == 1:  # RET, apart from zero alignment to the next section
+            if mat - cursor >= 4 or any(x[cursor:mat]):
+                raise ValueError("inner scene commands leave more than zero alignment padding after RET")
+            break
+
 
 def validate_land_data(data: bytes, buffer_size: int = DEFAULT_MAP_MODEL_BUFFER_SIZE) -> list[int]:
     """Check a whole land member against every destination the field uses.
 
-    The runtime repeats these checks on the archive it actually loads, so
-    this half exists to fail the build next to the authored file instead.
+    The runtime repeats the section checks on the archive it actually
+    loads. This half fails the build next to the authored file instead,
+    and it's also where the scene command stream gets its full walk.
     Returns the four section sizes.
     """
     if len(data) < LAND_DATA_HEADER_SIZE:

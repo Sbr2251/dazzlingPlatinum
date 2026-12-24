@@ -358,8 +358,10 @@ static void CmdSave(char *reply, size_t cap) {
     FieldSystem *fsys = DEBUG_GetFieldSystem();
     if (!fsys) { ErrOut(reply, cap, "not in the field"); return; }
     if (FieldSystem_IsRunningTask(fsys)) { ErrOut(reply, cap, "a field task is running; save deferred until it finishes"); return; }
+    BOOL tooMany = fsys->mapObjMan
+        && MapObjectMan_CountSaveEligible(fsys->mapObjMan) > FIELD_SAVED_MAP_OBJECT_COUNT;
     BOOL ok = FieldSystem_Save(fsys);
-    if (!ok) {
+    if (!ok && tooMany) {
         snprintf(reply, cap, "{\"ok\":false,\"error\":\"save refused: too many map objects on this map\"}");
         return;
     }
@@ -740,18 +742,6 @@ int HeadlessGame_Command(const char *line, char *reply, size_t cap) {
         if (!fsys) ErrOut(reply, cap, "not in the field");
         else if (!FieldSystem_SaveStateIfCommunicationOff(fsys)) ErrOut(reply, cap, "save refused: too many map objects on this map");
         else CmdSaveObjectsState(reply, cap);
-    }
-    else if (strcmp(cmd, "clear_extra_save_initialized") == 0) {
-        FieldSystem *fsys = DEBUG_GetFieldSystem();
-        if (!fsys) ErrOut(reply, cap, "not in the field");
-        else { SaveData_MiscSaveBlock(fsys->saveData)->extraSaveInitalized = 0; CmdSaveObjectsState(reply, cap); }
-    }
-    else if (strcmp(cmd, "write_save") == 0) {
-        // The late write alone, without a fresh snapshot: the path a Bag or
-        // recorder save takes after snapshot-first setup.
-        FieldSystem *fsys = DEBUG_GetFieldSystem();
-        if (!fsys) ErrOut(reply, cap, "not in the field");
-        else snprintf(reply, cap, "{\"ok\":%s}", SaveData_Save(fsys->saveData) == SAVE_RESULT_OK ? "true" : "false");
     }
     else if (strcmp(cmd, "spawn_phenomenon") == 0) CmdSpawnPhenomenon(line, reply, cap);
     else if (strcmp(cmd, "phenomenon_state") == 0) CmdPhenomenonState(line, reply, cap);

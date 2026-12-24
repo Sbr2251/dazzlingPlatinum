@@ -7,8 +7,8 @@ carry the real status flag and an invisible object carries the
 follower local id (the follower archive is not in every build), so the
 predicate under test is the production one. A refused save has to leave the object
 snapshot, the Underground entry behind it and the file itself exactly as
-they were, and the late write that a snapshot-first path would make has to
-refuse too. Finally the test saves in Jubilife City, the densest authored map,
+they were. The snapshot on its own has to refuse too, because that's the
+preflight the ordinary save relies on. Finally the test saves in Jubilife City, the densest authored map,
 when that story save is available.
 
 Usage:
@@ -119,7 +119,7 @@ def main():
             after = state(s)
             check(r.get("ok") is True, f"save with {target} eligible objects succeeds: {r}")
             check(after["snapshot_occupied"] == target and not after["refused"],
-                  f"snapshot holds {target} objects and the latch is clear: {after}")
+                  f"snapshot holds {target} objects, within capacity: {after}")
 
         before = state(s)
         before_file = file_hash(save_path)
@@ -145,7 +145,7 @@ def main():
         spawn_to(s, 64)
         r = s.cmd({"cmd": "save"})
         check(r.get("ok") is True and not state(s)["refused"],
-              f"retry at exactly 64 succeeds and clears the latch: {r}")
+              f"retry at exactly 64 succeeds, with no refusal carried over: {r}")
         retried_file = file_hash(save_path)
         st = reboot(s)
         after = state(s)
