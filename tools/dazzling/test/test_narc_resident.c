@@ -618,7 +618,7 @@ static void TestTornAndMembers(void) {
     CHECK(!MessageMember_Validate(&oneByte,1,error,sizeof(error)), "one-byte bank passed");
     uint8_t emptyScript[]={0x13,0xFD};
     uint8_t endScript[]={2,0,0,0,0x13,0xFD,2,0};
-    uint8_t noMarker[]={4,0,0,0,2,0,0,0,2,0};
+    uint8_t noMarker[]={4,0,0,0,0,0,0,0,2,0};
     uint8_t badTarget[]={0xFF,0xFF,0,0,0x13,0xFD};
     CHECK(ScriptMember_Validate(emptyScript,2,error,sizeof(error)), "empty marker refused");
     CHECK(ScriptMember_Validate(endScript,8,error,sizeof(error)), "End script refused");
@@ -626,7 +626,7 @@ static void TestTornAndMembers(void) {
     CHECK(!ScriptMember_Validate(badTarget,6,error,sizeof(error)), "bad script target passed");
     /* Icons: real layout, prefix and full, plus truncations. */
     uint8_t icon[1072]; memset(icon,0,sizeof(icon));
-    memcpy(icon,"RGCN",4); Put16(icon+4,0xFFFE); Put16(icon+12,16); Put16(icon+14,1);
+    memcpy(icon,"RGCN",4); Put16(icon+4,0xFEFF); Put16(icon+12,16); Put16(icon+14,1);
     memcpy(icon+16,"RAHC",4); Put32(icon+20,1056); Put32(icon+40,1024); Put32(icon+44,24);
     CHECK(NcgrIcon_Validate(icon,1072,1024), "full icon refused");
     CHECK(NcgrIcon_Validate(icon,640,512), "icon prefix refused");

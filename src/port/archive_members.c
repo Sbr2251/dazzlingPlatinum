@@ -29,8 +29,9 @@ int MessageMember_Entry(const uint8_t *bytes, uint32_t size, uint32_t entryID,
     key |= key << 16;
     off = LE32(bytes + 4 + entryID * 8) ^ key;
     len = LE32(bytes + 8 + entryID * 8) ^ key;
-    // Length counts charcodes. Check it before anyone multiplies it.
-    if (len == 0 || off < 4 + count * 8 || off > size || len > (size - off) / 2) return 0;
+    // Length counts charcodes, and a game String counts them in a u16.
+    // Check both before anyone multiplies or allocates anything.
+    if (len == 0 || len > 65535 || off < 4 + count * 8 || off > size || len > (size - off) / 2) return 0;
     *offset = off;
     *length = len;
     return 1;
@@ -65,10 +66,12 @@ int ScriptMember_Validate(const uint8_t *bytes, uint32_t size, char *error, size
         int32_t relative;
         long long target;
         if (pos + 2 <= size && LE16(bytes + pos) == 0xFD13) return pos > 0;
-        if (pos > size || size - pos < 4) break;
+        if (pos > size || size - pos < 4) return Fail(error, errorSize, "a script entry leaves the member", size);
         relative = (int32_t)LE32(bytes + pos);
         target = (long long)pos + 4 + relative;
-        if (target < (long long)pos + 4 || target > (long long)size - 2) break;
+        if (target < (long long)pos + 4 || target > (long long)size - 2) {
+            return Fail(error, errorSize, "a script entry target leaves the member", size);
+        }
         if ((uint32_t)target < firstCode) firstCode = (uint32_t)target;
         pos += 4;
     }
@@ -78,10 +81,11 @@ int ScriptMember_Validate(const uint8_t *bytes, uint32_t size, char *error, size
     return 1;
 }
 
+/* NCGR byte order is 0xFEFF read little-endian, unlike NARC. */
 int NcgrIcon_Validate(const uint8_t *bytes, uint32_t size, uint32_t payload)
 {
     uint32_t pos, blocks;
-    if (bytes == NULL || size < 16 || memcmp(bytes, "RGCN", 4) != 0 || LE16(bytes + 4) != 0xFFFE) return 0;
+    if (bytes == NULL || size < 16 || memcmp(bytes, "RGCN", 4) != 0 || LE16(bytes + 4) != 0xFEFF) return 0;
     pos = LE16(bytes + 12);
     blocks = LE16(bytes + 14);
     if (pos < 16 || blocks == 0) return 0;

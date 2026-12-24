@@ -362,7 +362,13 @@ def main():
         # and a real on-demand MessageLoader keeps its generation across swaps.
         game.cmd({"cmd": "archive_probe", "action": "message_open", "bank": bank})
         held = game.cmd({"cmd": "archive_probe", "action": "message_read", "entry": 0})
-        for what, kwargs in (("one-byte bank", {"text": b"\x01"}), ("one-byte script", {"script": b"\x01"})):
+        bad_second = bytearray(make_script(cmd, var, script_size, value=333))
+        struct.pack_into("<i", bad_second, 4, script_size)  # entry 1 jumps outside
+        huge = bytearray(12 + 65536 * 2)
+        struct.pack_into("<HHII", huge, 0, 1, 0, 12, 65536)
+        for what, kwargs in (("one-byte bank", {"text": b"\x01"}), ("one-byte script", {"script": b"\x01"}),
+                             ("bad second script target", {"script": bytes(bad_second)}),
+                             ("65536-charcode bank", {"text": bytes(huge)})):
             install(make_script(cmd, var, script_size, value=333), make_bank(original_bank, "TEXT ONLY", codes))
             install(**kwargs)
             check(reload(what).get("ok") is False, f"a {what} fails the reload")

@@ -116,7 +116,7 @@ unsigned int NarcResidentCache_LiveGenerations(NarcResidentCache *cache)
 
 static NarcFileIdentity IdentityOf(const struct stat *st)
 {
-    NarcFileIdentity identity;
+    NarcFileIdentity identity = { 0 };
     identity.device = (long long)st->st_dev;
     identity.inode = (long long)st->st_ino;
     identity.size = (long long)st->st_size;

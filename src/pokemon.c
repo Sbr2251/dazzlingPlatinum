@@ -1819,10 +1819,10 @@ static void BoxPokemon_SetDataInternal(BoxPokemon *boxMon, enum PokemonDataParam
         break;
 
     case MON_DATA_SPECIES_NAME: {
-        String *string = MessageUtil_SpeciesName(monDataBlockA->species, HEAP_ID_SYSTEM);
-
-        String_ToChars(string, monDataBlockC->nickname, NELEMS(monDataBlockC->nickname));
-        String_Free(string);
+        // The longest correct prefix, properly ended. A name that doesn't
+        // fit the save field shouldn't save as eleven zeroes.
+        MessageLoader_GetSpeciesName(monDataBlockA->species, HEAP_ID_SYSTEM,
+            monDataBlockC->nickname, NELEMS(monDataBlockC->nickname));
 
         break;
     }

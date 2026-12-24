@@ -58,6 +58,7 @@ static void FillString(const u8 *bytes, u32 size, u32 entryID, u32 heapID, Strin
     }
     CopyEntry(bytes, size, entryID, cstr, length);
     u32 fitted = length <= string->maxSize ? length : string->maxSize;
+    if (fitted == 0) { Heap_Free(cstr); String_Clear(string); return; }
     if (fitted < length && fitted != 0) cstr[fitted - 1] = CHAR_EOS;
     String_CopyNumChars(string, cstr, fitted);
     Heap_Free(cstr);

@@ -140,6 +140,9 @@ def main():
         r = probe(action="species_name", species=549)
         check(r["raw"][10] == 0xFFFF and r["raw"][11:] == [0xBEEF, 0xBEEF] and len(r["full"]) == 12,
               f"Fletchinder fits its canary and stays whole as a String: {r}")
+        check(r["saved"] == r["raw"][:11] and r["saved"][10] == 0xFFFF and r["has_nickname"] == 0
+              and r["prefix_is_nickname"] != 0,
+              f"the saved default is the longest correct prefix, and typing it counts as a nickname: {r}")
 
         # Synthetic learnset and scripts, installed before either archive is
         # touched again: the script archive through a reload, the learnset by

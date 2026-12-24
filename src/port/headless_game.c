@@ -45,6 +45,7 @@
 #include "message.h"
 #include "move_reminder_data.h"
 #include "overlay005/daycare.h"
+#include "poketch.h"
 #include "savedata.h"
 #include "vars_flags.h"
 
@@ -477,6 +478,15 @@ static void CmdArchiveProbe(const char *line, char *reply, size_t cap) {
     JsonLong(line, "form", &form); JsonLong(line, "move", &move);
     JsonLong(line, "bank", &bank); JsonLong(line, "entry", &entry);
     Out o = { reply, cap, 0 };
+    if (strcmp(action, "poketch_history") == 0) {
+        SaveData *save = SaveData_Ptr(); Poketch *poketch = SaveData_GetPoketch(save);
+        Poketch_Enable(poketch); Poketch_RegisterApp(poketch, POKETCH_APPID_POKEMONHISTORY);
+        poketch->appIndex = POKETCH_APPID_POKEMONHISTORY;
+        Party *party = SaveData_GetParty(save);
+        for (int i = 0; i < Party_GetCurrentCount(party); i++)
+            Poketch_PokemonHistoryEnqueue(poketch, &Party_GetPokemonBySlotIndex(party, i)->box);
+        OutFmt(&o, "{\"ok\":true,\"history\":%d}", Poketch_PokemonHistorySize(poketch)); return;
+    }
     if (strcmp(action, "heap_poison") == 0) {
         static void *held[256]; int n = 0;
         for (int size = 8; size <= 1024 && n < 256; size += 8) {
@@ -493,7 +503,15 @@ static void CmdArchiveProbe(const char *line, char *reply, size_t cap) {
         for (int i = 0; i < 13; i++) OutFmt(&o, "%s%u", i ? "," : "", buf[i]);
         OutFmt(&o, "],\"full\":[");
         for (int i = 0; i <= full->size; i++) OutFmt(&o, "%s%u", i ? "," : "", full->data[i]);
-        OutFmt(&o, "]}"); String_Free(full); return;
+        Pokemon *mon = ProbeMon(species, 25, 0);
+        charcode_t saved[11] = { 0 };
+        Pokemon_GetValue(mon, MON_DATA_NICKNAME, saved);
+        OutFmt(&o, "],\"saved\":[");
+        for (int i = 0; i < 11; i++) OutFmt(&o, "%s%u", i ? "," : "", saved[i]);
+        OutFmt(&o, "],\"has_nickname\":%u", Pokemon_GetValue(mon, MON_DATA_HAS_NICKNAME, NULL));
+        Pokemon_SetValue(mon, MON_DATA_NICKNAME_AND_FLAG, buf);
+        OutFmt(&o, ",\"prefix_is_nickname\":%u}", Pokemon_GetValue(mon, MON_DATA_HAS_NICKNAME, NULL));
+        Heap_Free(mon); String_Free(full); return;
     }
     if (strncmp(action, "message_", 8) == 0) {
         if (strcmp(action, "message_open") == 0) {
