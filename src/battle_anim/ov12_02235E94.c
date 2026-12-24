@@ -2103,9 +2103,11 @@ void ov12_0223783C(BallRotation *param0)
 
     GF_ASSERT(param0 != NULL);
 
-    SpriteSystem_FreeResourcesAndManager(param0->unk_90.cellActorSys, param0->unk_2C);
-    Sprite_DeleteAndFreeResources(param0->unk_30);
+    // The manager owns the pool the ball sprite lives in, so the task stops
+    // and the sprite goes while that pool is still live.
     SysTask_Done(param0->unk_CC);
+    Sprite_DeleteAndFreeResources(param0->unk_30);
+    SpriteSystem_FreeResourcesAndManager(param0->unk_90.cellActorSys, param0->unk_2C);
     Heap_Free(param0);
 }
 
