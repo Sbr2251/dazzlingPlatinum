@@ -232,9 +232,12 @@ class Session:
     def choose_menu(self, needle, downs=0, budget=7200):
         """Advance dialogue to a named menu prompt, then pick a row.
 
-        Menus keep the message box open, so the prompt's own text is the only
-        reliable sign that the choice is on screen. The settle lets the menu
-        finish opening before the cursor moves.
+        The prompt reaches the text buffer well before the menu accepts
+        input, so a fixed settle isn't enough: Down presses sent then are
+        dropped, and the caller confirms the first row while believing it
+        picked another. The script program counter is the real signal. It
+        sits on the Message command while the prompt prints, then moves to
+        ShowMenu and stops there, so this waits for it to move and settle.
         """
         transcript = []
         waited = 0
@@ -243,7 +246,8 @@ class Session:
             text = (self.inspect("text").get("text") or "").strip()
             if text and (not transcript or transcript[-1] != text):
                 transcript.append(text)
-            if needle in text:
+            if needle in text and st.get("script"):
+                prompt_offset = st["script"].get("offset")
                 break
             if not st.get("script") or waited >= budget:
                 raise SessionError(f"{self.name}: menu {needle!r} never appeared: {st}; "
@@ -251,7 +255,22 @@ class Session:
             self.press("A", 6)
             self.step(30)
             waited += 36
-        self.step(180)
+        stable = 0
+        last = prompt_offset
+        for _ in range(200):
+            self.step(30)
+            st = self.state()
+            offset = (st.get("script") or {}).get("offset")
+            if offset is None:
+                raise SessionError(f"{self.name}: script ended before menu {needle!r}")
+            if offset == prompt_offset and st.get("message_waiting"):
+                self.press("A", 6)  # the prompt itself may have page waits
+            stable = stable + 1 if offset == last and offset != prompt_offset else 0
+            last = offset
+            if stable >= 3:
+                break
+        else:
+            raise SessionError(f"{self.name}: menu {needle!r} never became interactive")
         for _ in range(int(downs)):
             self.press("DOWN", 10)
             self.step(30)

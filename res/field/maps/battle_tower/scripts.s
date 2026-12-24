@@ -531,7 +531,7 @@ BattleTower_InitMenuWiFiChallenge:
     Return
 
 BattleTower_ExplainWiFiBattleRoom:
-    Message BattleTower_Text_ExplainWiFiBattleRoom
+    Message BattleTower_Text_WiFiBattleRoomInfoClosed
     GoTo BattleTower_CheckWhichWiFiChallengeMenu
     End
 

@@ -129,8 +129,13 @@ class Walk:
         self.s.screenshot(os.path.join(self.shots, name + ".bmp"))
 
     def drive(self, name):
-        """Finish the script, capturing the first message it shows."""
-        transcript, captured = [], False
+        """Finish the script, capturing every page it waits on.
+
+        The first open message box is usually a greeting, so capturing
+        only that one proves nothing about the refusal. Each page wait
+        gets its own numbered shot, taken after the text has printed.
+        """
+        transcript, captured, page = [], False, 0
         for _ in range(600):
             st = self.s.state()
             if not st.get("script") and not st.get("message_waiting") \
@@ -146,10 +151,10 @@ class Walk:
                 text = (self.s.inspect("text").get("text") or "").strip()
                 if text and (not transcript or transcript[-1] != text):
                     transcript.append(text)
-                    if not captured:
-                        self.s.step(150)
-                        self.shot(name)
-                        captured = True
+                self.s.step(120)
+                page += 1
+                self.shot(f"{name}-{page}")
+                captured = True
                 self.s.press("A", 6)
                 self.s.step(14)
             else:
@@ -173,39 +178,112 @@ class Walk:
         return transcript
 
     def talk(self, name, localid, needle):
+        self.shot(name + "-before")
         reply = self.s.talk(localid)
         start = self.s.state()
         check(reply.get("ok") is not False, f"{name}: {reply}")
         return self.closed(name, needle, start)
 
-    def tower_menu(self, name, downs, needle):
-        """Talk to the Wi-Fi attendant and pick one menu row."""
-        before = digest(self.s.save_path)
-        self.s.talk("LOCALID_WIFI_ATTENDANT")
-        seen = self.s.choose_menu("Would you like to take")
-        self.shot(name + "-menu")
-        for _ in range(downs):
-            self.s.press("DOWN", 4)
+    def menu_row(self, name, prompt, row):
+        """Pick a menu row and prove the script recorded that row.
+
+        The result variables get a sentinel first, because a value left
+        over from an earlier menu would look exactly like a fresh choice.
+        They're read while the script is still alive, which is also the
+        only time the headless inspector can reach script locals safely.
+        """
+        for _ in range(100):  # script locals only exist during a script
+            if self.s.state().get("script"):
+                break
             self.s.step(30)
+        check(self.s.state().get("script"), f"{name}: no script running")
+        for var in ("VAR_RESULT", "VAR_0x8008"):
+            self.s.cmd({"cmd": "set_var", "name": var, "value": 99})
+        seen = self.s.choose_menu(prompt)
+        self.shot(name + "-menu")
+        for _ in range(row):
+            self.s.press("DOWN", 4)
+            self.s.step(40)
+        self.shot(name + "-selected")
         self.s.press("A", 10)
-        self.s.step(30)
-        transcript = seen + self.drive(name)
+        chosen = None
+        for _ in range(60):
+            self.s.step(30)
+            if not self.s.state().get("script"):
+                break
+            chosen = (self.s.state(vars=["VAR_0x8008"]).get("vars") or {}).get("VAR_0x8008")
+            if chosen != 99:
+                break
+        check(chosen == row, f"{name}: script recorded row {chosen}, expected {row}")
+        return seen
+
+    def tower_menu(self, name, row, needle, forbid=()):
+        """Talk to the Wi-Fi attendant and pick one menu row.
+
+        Text from before the choice can't satisfy the assertion. A pending
+        upload is refused before the menu opens, so checking the whole
+        transcript would let that refusal stand in for a row that never
+        refused anything.
+        """
+        before = digest(self.s.save_path)
+        self.shot(name + "-before")
+        self.s.talk("LOCALID_WIFI_ATTENDANT")
+        seen = self.menu_row(name, "Would you like to take", row)
+        after = self.drive(name)
+        joined = "\n".join(after)
         if needle:
-            check(needle in "\n".join(transcript), f"{name}: {transcript}")
+            check(needle in joined, f"{name}: after row {row}: {after}")
+        for bad in forbid:
+            check(bad not in joined, f"{name}: row {row} reached {bad!r}: {after}")
+        for bad in ("save the game", "Saving"):
+            check(bad not in joined, f"{name}: row {row} reached {bad!r}: {after}")
         check(digest(self.s.save_path) == before, f"{name}: save file changed")
         check(self.s.state().get("map") == "MAP_HEADER_BATTLE_TOWER", f"{name} warped")
         self.s.walk_away()
-        return transcript
+        return seen, after
+
+    def tower_info(self, name, info_row, exit_row):
+        """Info describes a closed service, then Exit leaves cleanly."""
+        before = digest(self.s.save_path)
+        self.s.talk("LOCALID_WIFI_ATTENDANT")
+        self.menu_row(name, "Would you like to take", info_row)
+        # The menu comes back after Info, so the next prompt is where the
+        # Info text ends and the exit begins.
+        seen = self.menu_row(name + "-exit", "Would you like to take", exit_row)
+        check("that service has" in "\n".join(seen), f"{name}: Info said {seen}")
+        check("around the world" not in "\n".join(seen), f"{name}: Info still promises live battles")
+        after = self.drive(name + "-exit")
+        joined = "\n".join(after)
+        check("hope to see you again" in joined, f"{name}: exit said {after}")
+        check("has closed" not in joined and "once held" not in joined,
+              f"{name}: Exit repeated Info or a refusal: {after}")
+        check(digest(self.s.save_path) == before, f"{name}: save file changed")
+        self.s.walk_away()
 
 
 def walkthrough(game, work, label, save):
     with open_session(game, work, label, direct=True) as s:
         s.boot(save, direct=True)
         w = Walk(s, work, label)
-        s.cmd({"cmd": "set_var", "name": "VAR_VISITED_POKEMON_CENTER_B1F", "value": 1})
-
-        s.warp("MAP_HEADER_JUBILIFE_CITY_POKECENTER_B1F", 8, 8)
-        w.shot("b1f-before")
+        # A real first visit: Teala walks over, gives the Pal Pad and
+        # offers the registration help. Choosing that help and then
+        # Understood proves both menus, and neither may promise WFC.
+        s.cmd({"cmd": "set_var", "name": "VAR_VISITED_POKEMON_CENTER_B1F", "value": 0})
+        s.cmd({"cmd": "warp", "map": "MAP_HEADER_JUBILIFE_CITY_POKECENTER_B1F",
+               "x": 13, "z": 9, "dir": "DIR_NORTH"})
+        s.step(60)
+        seen = w.menu_row("first-visit", "Would you like to know more?", 0)
+        check("closed" in "\n".join(seen), f"first visit: {seen}")
+        seen = w.menu_row("first-visit-help", "repeat that?", 1)
+        check("second" in "\n".join(seen), f"registration help: {seen}")
+        after = w.drive("first-visit-end")
+        joined = "\n".join(seen + after)
+        check("enjoy using Nintendo" not in joined and "over Nintendo WFC to" not in joined,
+              f"first visit still promises WFC: {joined}")
+        st = s.state(vars=["VAR_VISITED_POKEMON_CENTER_B1F"], bag=["ITEM_PAL_PAD"])
+        check((st.get("vars") or {}).get("VAR_VISITED_POKEMON_CENTER_B1F") == 1, f"{st}")
+        check((st.get("bag") or {}).get("ITEM_PAL_PAD"), f"no Pal Pad: {st}")
+        s.walk_away()
         for localid, name, needle in (
                 ("LOCALID_TEALA_MIDDLE", "wifi-club", CLOSED["club"]),
                 ("LOCALID_TEALA_EAST", "wifi-club-info", CLOSED["club"]),
@@ -221,13 +299,21 @@ def walkthrough(game, work, label, save):
               "GTS set its talked-to flag before refusing")
         check((st.get("vars") or {}).get("VAR_COMMUNICATION_LOAD_ACTION") == 0, f"{st}")
         for name, map_name, x, z, direction in MACHINES:
-            start = s.interact_bg(map_name, x, z, direction)
+            s.warp(map_name, x, z, direction)
+            w.shot("machine-" + name + "-before")
+            s.press("A", 10)
+            s.step(30)
+            start = s.state()
+            check(start.get("script") or start.get("message_waiting"),
+                  f"{name} machine did not start: {start}")
             w.closed("machine-" + name, CLOSED["machine"], start)
 
         s.warp("MAP_HEADER_BATTLE_TOWER", 15, 12)
         w.tower_menu("tower-download", 0, "has closed")
         s.warp("MAP_HEADER_BATTLE_TOWER", 15, 12)
         w.tower_menu("tower-leaders", 1, "has closed")
+        s.warp("MAP_HEADER_BATTLE_TOWER", 15, 12)
+        w.tower_info("tower-info", 2, 3)
     return f"{label}: Club, Plaza, GTS, five machines and both Tower requests refused safely"
 
 
@@ -242,15 +328,20 @@ def tower_data(game, work):
         # Pending results: the attendant refuses the upload, then still
         # offers the menu, where Exit (the fifth row, because downloaded
         # data adds the earlier room) returns the player to the lobby.
-        transcript = w.tower_menu("tower-pending-exit", 4, None)
-        check("has closed" in "\n".join(transcript), f"pending upload: {transcript}")
+        seen, after = w.tower_menu("tower-pending-exit", 4, "hope to see you again",
+                                   forbid=("has closed", "once held"))
+        check("has closed" in "\n".join(seen), f"pending upload wasn't refused first: {seen}")
         s.warp("MAP_HEADER_BATTLE_TOWER", 15, 12)
         w.tower_menu("tower-pending-download", 0, "has closed")
+        s.warp("MAP_HEADER_BATTLE_TOWER", 15, 12)
+        w.tower_info("tower-pending-info", 3, 4)
         # The local displays next to her still open.
         for name, x in (("wifi-results", 17), ("frontier-records", 13)):
             s.interact_bg("MAP_HEADER_BATTLE_TOWER", x, 6, "DIR_NORTH")
             s.step(240)
-            check(s.state().get("script"), f"{name} display did not open")
+            st = s.state()
+            check(st.get("script") and not st.get("field_ready"),
+                  f"{name} display did not open: {st}")
             w.shot(name)
             for _ in range(20):
                 if s.state().get("field_ready"):
@@ -260,7 +351,8 @@ def tower_data(game, work):
             check(s.state().get("field_ready"), f"{name} display would not close")
             s.walk_away()
         s.interact_bg("MAP_HEADER_BATTLE_TOWER", 21, 6, "DIR_NORTH")
-        w.drive("wifi-leaders-display")
+        leaders = w.drive("wifi-leaders-display")
+        check(leaders, "leaders display showed nothing")
         s.walk_away()
         # Nothing cleared the imported Tower data.
         data = open(s.save_path, "rb").read()
@@ -447,6 +539,8 @@ def local_items(game, work):
         # The Geonet globe is a local display, not a download.
         s.interact_bg("MAP_HEADER_GLOBAL_TERMINAL_1F", 9, 11, "DIR_NORTH")
         s.step(300)
+        check(s.state().get("script") and not s.state().get("field_ready"),
+              f"Geonet did not open: {s.state()}")
         w.shot("geonet")
         for _ in range(20):
             if s.state().get("field_ready"):
@@ -477,11 +571,16 @@ def local_rooms(game, work):
         w = Walk(s, work, "local")
         s.warp("MAP_HEADER_BATTLE_TOWER", 15, 12)
         s.talk("LOCALID_SINGLE_ATTENDANT")
-        for i in range(40):  # through the menus into party selection
-            if i > 3 and not s.state().get("script"):
+        w.menu_row("tower-single-challenge", "Battle Room challenge?", 0)
+        w.menu_row("tower-single-mode", "Which Battle Room", 0)
+        for i in range(100):  # into party selection; an extra A here
+            st = s.state()     # opens a Pokemon's summary instead
+            if not st.get("script") and i > 3:
                 break
-            s.press("A", 6)
+            if st.get("message_waiting"):
+                s.press("A", 6)
             s.step(60)
+        check(not s.state().get("script"), f"party selection never opened: {s.state()}")
         s.step(180)
         w.shot("tower-single-select")
         # Chimchar, then Shinx below it, then Starly beside Chimchar.
@@ -498,8 +597,8 @@ def local_rooms(game, work):
             s.step(90)
         st = s.state()
         w.shot("tower-single-room")
-        check(st.get("map") != "MAP_HEADER_BATTLE_TOWER" or st.get("in_battle"),
-              f"single challenge never left the lobby: {st}")
+        check(st.get("map") == "MAP_HEADER_BATTLE_TOWER_ELEVATOR",
+              f"single challenge didn't reach the elevator: {st}")
     return "local rooms: Union Room entry and an ordinary Tower single challenge work"
 
 
@@ -510,7 +609,7 @@ def main():
     parser.add_argument("--work-root", default=None)
     parser.add_argument("--case", default="")
     args = parser.parse_args()
-    game, work = os.path.abspath(args.game), args.work_root or tempfile.mkdtemp(prefix="dz-offline-")
+    game, work = os.path.abspath(args.game), (os.path.abspath(args.work_root) if args.work_root else None) or tempfile.mkdtemp(prefix="dz-offline-")
     os.makedirs(work, exist_ok=True)
     profile = edited_save(work, "profile", profile_edits)
     cases = [

@@ -226,6 +226,27 @@
         "longer available, so I cannot show\f",
         "you in."
       ]
+    },
+    {
+      "id": "PokemonCenterB1FCommon_Text_ExplainPalPadClosed",
+      "en_US": [
+        "That's your Pal Pad. You may register\n",
+        "your friends in it.\r",
+        "Nintendo Wi-Fi Connection has\n",
+        "closed, so the Club here can no\f",
+        "longer be opened.\r",
+        "You can still meet people on the\n",
+        "second floor for trades or\f",
+        "Colosseum battles.\r",
+        "Would you like to know more?"
+      ]
+    },
+    {
+      "id": "PokemonCenterB1FCommon_Text_PalPadEndClosed",
+      "en_US": [
+        "Please make good use of your\n",
+        "Pal Pad!"
+      ]
     }
   ]
 }

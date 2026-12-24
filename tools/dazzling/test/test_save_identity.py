@@ -263,9 +263,21 @@ def round_trip(game, work, template):
     wrapped = load_case(game, work, "roundtrip-dsv", dsv, direct=True, mac="98e255aabbcc")
     check(wrapped["system"]["mac"] == OTHER_MAC and wrapped["system"]["penalty"] == 0,
           f".dsv {wrapped['system']}")
-    counters = {f"{h}/{n}": (f["save_counter"], f["block_counter"], f["valid"])
-                for (h, n), f in footers.items()}
-    return f"round trip: 512 KiB export, counters {counters}, second config and .dsv reload clean"
+    # Each in-game save writes the inactive half one past the highest
+    # block counter and leaves the other half alone. Asserting that
+    # progression, rather than printing it, is what stops a stale export
+    # from passing as a fresh one.
+    def general_counters(blob):
+        f = block_footers(blob)
+        return {h: f[(h, "general")]["block_counter"] for h in ("primary", "backup")}
+    steps = [general_counters(open(path, "rb").read()), general_counters(data),
+             general_counters(open(again["saved"], "rb").read())]
+    for before, after in zip(steps, steps[1:]):
+        changed = [h for h in before if before[h] != after[h]]
+        check(len(changed) == 1, f"save rewrote {changed}: {before} -> {after}")
+        check(after[changed[0]] == max(before.values()) + 1,
+              f"counter progression {before} -> {after}")
+    return f"round trip: 512 KiB export, counters {steps}, second config and .dsv reload clean"
 
 
 def stage(game, work):
@@ -288,7 +300,7 @@ def main():
     parser.add_argument("--case", default="", help="run only cases whose name contains this")
     args = parser.parse_args()
     game = os.path.abspath(args.game)
-    work = args.work_root or tempfile.mkdtemp(prefix="dz-save-identity-")
+    work = os.path.abspath(args.work_root) if args.work_root else tempfile.mkdtemp(prefix="dz-save-identity-")
     os.makedirs(work, exist_ok=True)
     template = stage(game, work)
 
