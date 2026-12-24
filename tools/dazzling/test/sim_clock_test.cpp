@@ -17,6 +17,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <initializer_list>
+#include <vector>
 
 namespace {
 
@@ -220,6 +221,307 @@ void TestModes() {
   Eq("30 Hz logic ticks per update", SIM_Clock_VblankTicksPerGameUpdate(0), 2);
 }
 
+void Near(const char *what, long long got, long long want, long long slack) {
+  Check(got >= want - slack && got <= want + slack, what, got, want);
+}
+
+// One simulated display and the pacer loop sim_main.cpp runs against it:
+// game work, the policy and deadline, then a present. A blocking present
+// lands on the first refresh at or after the request, and OpenGL's real swap
+// interval also holds it to that many refreshes after the previous swap,
+// while SDL GPU treats any non-zero interval as vsync on. The reported rate
+// is what the platform sample says and can differ from the actual one,
+// which is how an unspecified mode gets tested.
+struct Sim {
+  SIM_Clock clock;
+  SIM_Clock_PacingState state;
+  int64_t t = 0;
+  int32_t actualMilliHz = 60000;
+  int32_t reportedMilliHz = 60000;
+  uint32_t displayId = 1;
+  int32_t width = 1920, height = 1080;
+  bool gl = false, blocking = true, cap = true, vsync = true;
+  bool ff = false, uncapped = false, paused = false, headless = false;
+  double ffSpeed = 4.0;
+  int64_t work = 4 * kMs;         // comfortably under budget
+  int64_t refreshPhase = 3 * kMs; // deliberately off the deadline lattice
+  int64_t lastRefresh = -1;
+  long long sleeps = 0, resets = 0;
+  int lastSwapInterval = -1;
+  std::vector<int64_t> presents;
+
+  Sim() { SIM_Clock_Init(&clock); state = SIM_Clock_PacingState(); }
+
+  int64_t RefreshTime(int64_t k) const {
+    return refreshPhase + k * 1000000000000LL / actualMilliHz;
+  }
+  void MoveToDisplay(uint32_t id, int32_t milliHz) {
+    displayId = id;
+    actualMilliHz = reportedMilliHz = milliHz;
+    refreshPhase = t + 5 * kMs;
+    lastRefresh = -1;
+  }
+  void Step() { Step(work); }
+  void Step(int64_t workNs) {
+    t += workNs;
+    SIM_Clock_Display display{ displayId, width, height, 1, 1000, reportedMilliHz };
+    const SIM_Clock_Display *sample = nullptr;
+    int32_t refresh = 0;
+    if (!ff && vsync && !headless) { sample = &display; refresh = reportedMilliHz; }
+    const SIM_Clock_PacingPolicy policy =
+        SIM_Clock_PolicyForRefresh(refresh, vsync, ff, headless);
+    lastSwapInterval = policy.swap_interval;
+    if (SIM_Clock_NotePacingState(&state, ff, paused, sample)) {
+      SIM_Clock_ResetPhase(&clock);
+      ++resets;
+    }
+    if (SIM_Clock_ShouldUseDeadline(policy.deadline_paced, cap, ff, uncapped)) {
+      const int64_t deadline =
+          SIM_Clock_AdvanceVblankTick(&clock, t, ff, paused, ffSpeed);
+      const int64_t wait = SIM_Clock_WaitNs(deadline, t);
+      if (wait > 0) { ++sleeps; t += wait; }
+    } else {
+      SIM_Clock_ResetPhase(&clock);
+    }
+    if (blocking && policy.swap_interval > 0 && actualMilliHz > 0) {
+      const int interval = gl ? policy.swap_interval : 1;
+      int64_t k = t <= refreshPhase
+                      ? 0
+                      : (t - refreshPhase) * actualMilliHz / 1000000000000LL;
+      while (RefreshTime(k) < t) ++k;
+      while (k > 0 && RefreshTime(k - 1) >= t) --k;
+      if (lastRefresh >= 0 && k < lastRefresh + interval) k = lastRefresh + interval;
+      t = RefreshTime(k);
+      lastRefresh = k;
+    }
+    presents.push_back(t);
+  }
+  void RunUntil(int64_t until) { while (t < until) Step(); }
+  long long PresentsIn(int64_t from, int64_t to) const {
+    long long n = 0;
+    for (int64_t p : presents) if (p > from && p <= to) ++n;
+    return n;
+  }
+  // Ticks in a settled ten-second window, which is the game speed a player
+  // would feel (one update per tick at 60 Hz logic, one per two at 30).
+  long long Speed() {
+    RunUntil(13 * kSec);
+    return PresentsIn(2 * kSec, 12 * kSec);
+  }
+};
+
+Sim At(int32_t milliHz, bool gl, bool blocking) {
+  Sim sim;
+  sim.actualMilliHz = sim.reportedMilliHz = milliHz;
+  sim.gl = gl;
+  sim.blocking = blocking;
+  return sim;
+}
+
+void TestPolicy() {
+  struct Row { int32_t milliHz; int swap; int deadline; };
+  const Row rows[] = {
+      {0, 1, 0},      // unspecified: no guess
+      {50000, 1, 0},  // below the band, a sleep can't supply presents
+      {59940, 1, 0}, {60000, 1, 0}, {61000, 1, 0},  // the near-60 band
+      {61001, 1, 1},  {62000, 1, 1}, {75000, 1, 1},
+      {90000, 1, 1},  {99000, 1, 1}, {99999, 1, 1},
+      {100000, 2, 1}, {120000, 2, 1}, {144000, 2, 1},  // existing policy
+  };
+  for (const Row &r : rows) {
+    const SIM_Clock_PacingPolicy p = SIM_Clock_PolicyForRefresh(r.milliHz, 1, 0, 0);
+    Eq("policy swap interval", p.swap_interval, r.swap);
+    Eq("policy deadline", p.deadline_paced, r.deadline);
+  }
+  SIM_Clock_PacingPolicy p = SIM_Clock_PolicyForRefresh(75000, 0, 0, 0);
+  Eq("vsync off interval", p.swap_interval, 0);
+  Eq("vsync off keeps the capped deadline", p.deadline_paced, 1);
+  p = SIM_Clock_PolicyForRefresh(75000, 1, 1, 0);
+  Eq("fast-forward interval", p.swap_interval, 0);
+  Eq("fast-forward deadline", p.deadline_paced, 1);
+  p = SIM_Clock_PolicyForRefresh(144000, 1, 0, 1);
+  Eq("headless interval", p.swap_interval, 0);
+  Eq("headless has no deadline", p.deadline_paced, 0);
+}
+
+void TestPacingStateChanges() {
+  SIM_Clock_PacingState st = SIM_Clock_PacingState();
+  SIM_Clock_Display d{1, 1920, 1080, 1, 1000, 75000};
+  Eq("first frame sets no reset", SIM_Clock_NotePacingState(&st, 0, 0, &d), 0);
+  Eq("steady state", SIM_Clock_NotePacingState(&st, 0, 0, &d), 0);
+  Eq("pause", SIM_Clock_NotePacingState(&st, 0, 1, &d), 1);
+  Eq("still paused", SIM_Clock_NotePacingState(&st, 0, 1, &d), 0);
+  Eq("resume", SIM_Clock_NotePacingState(&st, 0, 0, &d), 1);
+  Eq("fast-forward starts, no sample", SIM_Clock_NotePacingState(&st, 1, 0, nullptr), 1);
+  Eq("fast-forward holds", SIM_Clock_NotePacingState(&st, 1, 0, nullptr), 0);
+  // A display move made while nothing sampled it still counts afterwards.
+  d.display_id = 2;
+  Eq("fast-forward ends on another display", SIM_Clock_NotePacingState(&st, 0, 0, &d), 1);
+  Eq("settled there", SIM_Clock_NotePacingState(&st, 0, 0, &d), 0);
+  SIM_Clock_Display mode = d; mode.height = 1440;
+  Eq("mode change", SIM_Clock_NotePacingState(&st, 0, 0, &mode), 1);
+  SIM_Clock_Display rate = mode; rate.refresh_milli_hz = 90000;
+  Eq("rate change", SIM_Clock_NotePacingState(&st, 0, 0, &rate), 1);
+  SIM_Clock_Display density = rate; density.pixel_density_milli = 2000;
+  Eq("density change", SIM_Clock_NotePacingState(&st, 0, 0, &density), 1);
+}
+
+void TestDisplaySpeeds() {
+  // Every rate against both backends and both present behaviours. The
+  // counts get printed because they're the evidence: there's no 75 or
+  // 90 Hz display on the test machine, so the arithmetic is what's checked.
+  const int32_t rates[] = {50000, 59940, 60000, 62000, 75000,
+                           90000, 99000, 100000, 120000, 144000};
+  std::printf("ticks in 10 s (4 ms of work a frame):\n");
+  std::printf("  refresh  gpu/block  gpu/free  gl/block  gl/free\n");
+  for (int32_t rate : rates) {
+    long long counts[4];
+    int i = 0;
+    for (bool gl : {false, true})
+      for (bool blocking : {true, false}) {
+        Sim sim = At(rate, gl, blocking);
+        counts[i++] = sim.Speed();
+        if (rate > 61000 && rate < 100000)
+          Eq("62-99 Hz keeps swap interval 1", sim.lastSwapInterval, 1);
+      }
+    std::printf("  %6.2f  %9lld %9lld %9lld %8lld\n", rate / 1000.0,
+                counts[0], counts[1], counts[2], counts[3]);
+    if (rate == 50000) {
+      // A blocking 50 Hz swapchain can't present 60 times a second, and no
+      // deadline changes that. Free presents aren't paced at all here,
+      // exactly as before this change.
+      Eq("50 Hz blocking stays 50", counts[0], 500);
+      Eq("50 Hz blocking stays 50 on GL", counts[2], 500);
+      Eq("50 Hz free runs at work rate", counts[1], 2500);
+    } else if (rate == 59940 || rate == 60000) {
+      Near("near-60 blocking is vsync paced", counts[0], 600, 1);
+      Near("near-60 blocking is vsync paced on GL", counts[2], 600, 1);
+      Eq("near-60 free is unchanged", counts[1], 2500);
+    } else if (rate == 100000) {
+      // The >=100 Hz policy stays as it was. SDL GPU reads interval 2 as
+      // vsync on, so the deadline gives 60; OpenGL really waits two
+      // refreshes, so a 100 Hz GL display was and remains under speed.
+      Near("100 Hz GPU", counts[0], 600, 1);
+      Near("100 Hz free", counts[1], 600, 1);
+      Near("100 Hz GL keeps the old interval-2 speed", counts[2], 481, 12);
+    } else {
+      // 62/75/90/99 are the fix, and 120/144 must not regress. No 37.5 or
+      // 45 Hz interval-2 behaviour anywhere in the new band.
+      for (long long c : counts) Near("deadline holds 60", c, 600, 1);
+    }
+  }
+  // Refresh phase doesn't matter, because the deadline is absolute: a
+  // blocking present that ran long shortens the next wait instead of adding
+  // a second full one.
+  for (int64_t phase : {0 * kMs, 1 * kMs, 7 * kMs, 13 * kMs})
+    for (int32_t rate : {62000, 75000, 90000, 99000}) {
+      Sim sim = At(rate, false, true);
+      sim.refreshPhase = phase;
+      Near("any refresh phase holds 60", sim.Speed(), 600, 1);
+    }
+  // An unspecified mode gets no guess, whatever the display really does.
+  Sim unknown = At(75000, false, true);
+  unknown.reportedMilliHz = 0;
+  Eq("unknown rate stays vsync only", unknown.Speed(), 750);
+  Eq("unknown rate never sleeps", unknown.sleeps, 0);
+  Sim unknown60 = At(60000, false, true);
+  unknown60.reportedMilliHz = 0;
+  Eq("unknown 60 Hz", unknown60.Speed(), 600);
+}
+
+void TestTogglesAndHitches() {
+  Sim capOff = At(75000, false, true);
+  capOff.cap = false;
+  Eq("cap off honours the player's choice", capOff.Speed(), 750);
+  Sim vsyncOff = At(75000, false, true);
+  vsyncOff.vsync = false;
+  Near("capped vsync off", vsyncOff.Speed(), 600, 1);
+  Sim ff = At(75000, false, true);
+  ff.ff = true;
+  Near("fast-forward 4x", ff.Speed(), 2400, 2);
+  Sim headless = At(144000, false, true);
+  headless.headless = true;
+  headless.Speed();
+  Eq("lockstep and headless never sleep on the wall clock", headless.sleeps, 0);
+  Sim uncapped = At(144000, false, true);
+  uncapped.ff = uncapped.uncapped = true;
+  uncapped.Speed();
+  Eq("uncapped automation never sleeps", uncapped.sleeps, 0);
+
+  // Work that misses deadlines: the game slows by the work, with no
+  // catch-up logic ticks and no burst afterwards.
+  Sim heavy = At(75000, false, true);
+  heavy.work = 20 * kMs;
+  Check(heavy.Speed() < 600, "over-budget work slows the game", heavy.PresentsIn(2 * kSec, 12 * kSec), 600);
+  Sim hitching = At(75000, false, true);
+  for (int i = 0; hitching.t < 13 * kSec; ++i)
+    hitching.Step(i % 60 == 59 ? 40 * kMs : 4 * kMs);
+  Near("a 40 ms hitch every second absorbs into the lattice",
+       hitching.PresentsIn(2 * kSec, 12 * kSec), 600, 1);
+  Sim stalled = At(90000, false, true);
+  for (int i = 0; stalled.t < 13 * kSec; ++i)
+    stalled.Step(i == 300 ? 500 * kMs : 4 * kMs);
+  Near("the rate is exact again after a stall",
+       stalled.PresentsIn(8 * kSec, 12 * kSec), 240, 1);
+
+  // Moving the window to a faster display mid-run resets the phase and the
+  // new display still gets 60, in both directions.
+  Sim moved = At(60000, false, true);
+  moved.RunUntil(5 * kSec);
+  moved.MoveToDisplay(2, 75000);
+  moved.RunUntil(13 * kSec);
+  Near("60 to 75 Hz display move", moved.PresentsIn(6 * kSec, 12 * kSec), 360, 1);
+  Check(moved.resets >= 1, "display move resets the phase", moved.resets, 1);
+  Sim movedBack = At(90000, true, true);
+  movedBack.RunUntil(5 * kSec);
+  movedBack.MoveToDisplay(2, 60000);
+  movedBack.RunUntil(13 * kSec);
+  Near("90 to 60 Hz display move on GL", movedBack.PresentsIn(6 * kSec, 12 * kSec), 360, 1);
+  Sim modeChange = At(75000, false, true);
+  modeChange.RunUntil(5 * kSec);
+  modeChange.height = 1440;
+  modeChange.actualMilliHz = modeChange.reportedMilliHz = 99000;
+  modeChange.lastRefresh = -1;
+  modeChange.RunUntil(13 * kSec);
+  Near("mode change to 99 Hz", modeChange.PresentsIn(6 * kSec, 12 * kSec), 360, 1);
+
+  // Pause ticks stay at 60 on a 75 Hz display (no game update runs in them),
+  // and resuming doesn't carry a stale phase into play.
+  Sim paused = At(75000, false, true);
+  paused.RunUntil(3 * kSec);
+  paused.paused = true;
+  paused.RunUntil(5 * kSec);
+  Near("paused rendering is still paced", paused.PresentsIn(3 * kSec, 5 * kSec), 120, 1);
+  paused.paused = false;
+  paused.RunUntil(13 * kSec);
+  Near("resume holds 60", paused.PresentsIn(6 * kSec, 12 * kSec), 360, 1);
+  Check(paused.resets >= 2, "pause and resume reset the phase", paused.resets, 2);
+
+  // Fast-forward and cap toggles in one run.
+  Sim toggles = At(90000, false, true);
+  toggles.RunUntil(3 * kSec);
+  toggles.ff = true;
+  toggles.RunUntil(5 * kSec);
+  Near("fast-forward stretch", toggles.PresentsIn(4 * kSec, 5 * kSec), 240, 1);
+  toggles.ff = false;
+  toggles.RunUntil(7 * kSec);
+  Near("back to normal speed", toggles.PresentsIn(5 * kSec, 7 * kSec), 120, 1);
+  toggles.cap = false;
+  toggles.RunUntil(9 * kSec);
+  Near("cap off stretch", toggles.PresentsIn(7 * kSec, 9 * kSec), 180, 1);
+  toggles.cap = true;
+  toggles.RunUntil(13 * kSec);
+  Near("cap back on", toggles.PresentsIn(10 * kSec, 12 * kSec), 120, 1);
+  Check(toggles.resets >= 2, "fast-forward transitions reset", toggles.resets, 2);
+
+  // Legacy 30 Hz logic waits twice per update, so a 75 Hz display gives 30
+  // updates a second rather than 37.5.
+  Sim legacy = At(75000, false, true);
+  const long long ticks = legacy.Speed();
+  Near("30 Hz logic updates", ticks / SIM_Clock_VblankTicksPerGameUpdate(0), 300, 1);
+}
+
+
 }  // namespace
 
 int main() {
@@ -227,6 +529,10 @@ int main() {
   TestHitchBoundaries();
   TestTrace();
   TestModes();
+  TestPolicy();
+  TestPacingStateChanges();
+  TestDisplaySpeeds();
+  TestTogglesAndHitches();
   std::printf("sim_clock_test: %d checks, %d failures\n", gChecks, gFailures);
   return gFailures ? 1 : 0;
 }
