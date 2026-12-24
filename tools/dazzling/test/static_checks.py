@@ -31,6 +31,9 @@ Checks:
   admin_win        the Application window's Win Current Battle stays a queued,
                    per-battle request the battle server takes at a safe boundary,
                    and the subscript registries agree (tools/battle/test_admin_win.py)
+  battle_scripts   the battle script call graph stays inside the return stack
+                   (tools/battle/check_battle_scripts.py, which the build also
+                   runs over the compiled archives)
   map_integrity    Matrix 0 checks: unassigned chunk headers (Mystery Zone),
                    walkable-seam altitude jumps, missing BMD0 material textures
                    in areaData's texture set, and unswimmable interior water
@@ -757,8 +760,20 @@ def check_admin_win(root):
     return [line for line in (r.stdout + r.stderr).splitlines() if line.strip()] if r.returncode else []
 
 
+def check_battle_scripts(root):
+    """tools/battle/check_battle_scripts.py owns the limits; here it gets the sources."""
+    import subprocess
+    tool = os.path.join(root, "tools", "battle", "check_battle_scripts.py")
+    if not os.path.exists(tool):
+        return []
+    r = subprocess.run([sys.executable, tool, "--root", root, "--source-only"],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    return [line for line in r.stderr.splitlines() if line.strip()] if r.returncode else []
+
+
 CHECKS = {
     "admin_win": check_admin_win,
+    "battle_scripts": check_battle_scripts,
     "gen5_move_cam": check_gen5_move_cam,
     "route_dex": check_route_dex,
     "script_targets": check_script_targets,

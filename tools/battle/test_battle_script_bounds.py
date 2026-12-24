@@ -1,0 +1,372 @@
+#!/usr/bin/env python3
+"""Exercise the real battle-script loader, stack and cursor on bad scripts.
+
+Shipped content can't hold a malformed script, so this lifts the loader and
+the interpreter's cursor helpers out of battle_lib.c and battle_script.c
+verbatim, gives them in-memory archives, and turns the controlled stop into
+a longjmp the test can inspect. That makes the important half checkable: a
+bad script stops before anything copies, dispatches or changes the stack.
+
+Usage: python3 tools/battle/test_battle_script_bounds.py [--cc 'clang ...'] [-O3]
+"""
+import argparse, os, re, shlex, struct, subprocess, sys, tempfile
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from test_battler_teardown import extract  # noqa: E402
+
+LIB = os.path.join(ROOT, "src", "battle", "battle_lib.c")
+SCRIPT = os.path.join(ROOT, "src", "battle", "battle_script.c")
+
+HARNESS = r'''
+#include <limits.h>
+#include <setjmp.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+typedef unsigned int u32;
+typedef int BOOL;
+#define TRUE 1
+#define FALSE 0
+#define BATTLE_SCRIPT_SIZE_MAX __SIZE_MAX__
+#define BATTLE_SCRIPT_STACK_MAX __STACK_MAX__
+#define HEAP_ID_BATTLE 0
+enum NarcID { NARC_INDEX_BATTLE__SKILL__WAZA_SEQ = 0, NARC_INDEX_BATTLE__SKILL__SUB_SEQ = 1,
+              NARC_INDEX_BATTLE__SKILL__BE_SEQ = 29, NARC_OTHER = 7 };
+enum HeapID { HEAP_DUMMY };
+typedef struct NARC { int numFiles; } NARC;
+typedef struct BattleContext {
+    enum NarcID scriptNarc;
+    int scriptFile;
+    int scriptCursor;
+    int scriptWordCount;
+    int scriptStackPointer;
+    enum NarcID scriptStackNarc[BATTLE_SCRIPT_STACK_MAX];
+    int scriptStackFile[BATTLE_SCRIPT_STACK_MAX];
+    int scriptStackCursor[BATTLE_SCRIPT_STACK_MAX];
+    int battleScript[BATTLE_SCRIPT_SIZE_MAX];
+    int guardAfterScript; /* battleMons follows the buffer in the real context */
+} BattleContext;
+
+#include "__BOUNDS_HEADER__"
+
+/* Three archives of members the test can resize between cases. */
+#define ARCHIVES 30
+#define MEMBERS 8
+static int sMemberWords[ARCHIVES][MEMBERS];
+static int sMemberBytes[ARCHIVES][MEMBERS]; /* nonzero overrides the word count */
+static int sMemberBase[ARCHIVES][MEMBERS];
+static int sCounts[ARCHIVES];
+static int sCopies;
+static NARC *NARC_ctor(enum NarcID id, enum HeapID heap)
+{
+    (void)heap;
+    NARC *n = malloc(sizeof(*n));
+    n->numFiles = (id >= 0 && id < ARCHIVES) ? sCounts[id] : 0;
+    return n;
+}
+static void NARC_dtor(NARC *n) { free(n); }
+static u32 NARC_GetMemberSizeByIndexPair(enum NarcID id, int file)
+{
+    return sMemberBytes[id][file] ? (u32)sMemberBytes[id][file]
+                                  : (u32)sMemberWords[id][file] * 4;
+}
+static void NARC_ReadWholeMemberByIndexPair(void *dest, enum NarcID id, int file)
+{
+    int *words = dest;
+    sCopies++;
+    for (int i = 0; i < sMemberWords[id][file]; i++) words[i] = sMemberBase[id][file] + i;
+}
+
+static jmp_buf sStop;
+static void TestAbort(void) { longjmp(sStop, 1); }
+#define abort TestAbort
+
+__FUNCTIONS__
+
+static int sFailures;
+static void Check(int ok, const char *what)
+{
+    if (!ok) { printf("FAIL %s\n", what); sFailures++; }
+}
+/* Run a statement that must stop; the diagnostic goes to stderr, which the
+   driver checks. Returns 1 when it stopped. */
+#define STOPS(statement) (setjmp(sStop) == 0 ? ((statement), 0) : 1)
+
+static BattleContext Ctx(void)
+{
+    BattleContext c;
+    memset(&c, 0, sizeof(c));
+    c.guardAfterScript = 0x5eed;
+    return c;
+}
+static void Members(void)
+{
+    memset(sMemberWords, 0, sizeof(sMemberWords));
+    memset(sMemberBytes, 0, sizeof(sMemberBytes));
+    memset(sCounts, 0, sizeof(sCounts));
+    sCopies = 0;
+    int ids[3] = {0, 1, 29};
+    for (int a = 0; a < 3; a++) {
+        sCounts[ids[a]] = MEMBERS;
+        for (int i = 0; i < MEMBERS; i++) {
+            sMemberWords[ids[a]][i] = 8;
+            sMemberBase[ids[a]][i] = ids[a] * 1000 + i * 100;
+        }
+    }
+}
+
+int main(void)
+{
+    /* Capacity, on both entry points. 400 and 401 are the old ceiling and
+       one past it; the buffer now holds four figures' worth of words. */
+    int sizes[] = {1, 400, 401, BATTLE_SCRIPT_SIZE_MAX};
+    for (int i = 0; i < 4; i++) {
+        Members(); BattleContext c = Ctx();
+        sMemberWords[1][0] = sizes[i];
+        BattleSystem_LoadScript(&c, NARC_INDEX_BATTLE__SKILL__SUB_SEQ, 0);
+        Check(c.scriptWordCount == sizes[i] && c.guardAfterScript == 0x5eed, "load at or under capacity");
+        Check(c.battleScript[sizes[i] - 1] == 1000 + sizes[i] - 1, "load copies the whole member");
+
+        Members(); c = Ctx();
+        BattleSystem_LoadScript(&c, NARC_INDEX_BATTLE__SKILL__SUB_SEQ, 1);
+        c.scriptCursor = 2;
+        sMemberWords[1][0] = sizes[i];
+        BattleSystem_CallScript(&c, NARC_INDEX_BATTLE__SKILL__SUB_SEQ, 0);
+        Check(c.scriptWordCount == sizes[i] && c.scriptStackPointer == 1 && c.guardAfterScript == 0x5eed,
+              "call at or under capacity");
+    }
+    int bad[] = {BATTLE_SCRIPT_SIZE_MAX + 1, BATTLE_SCRIPT_SIZE_MAX + 500};
+    for (int i = 0; i < 2; i++) {
+        Members(); BattleContext c = Ctx();
+        BattleSystem_LoadScript(&c, NARC_INDEX_BATTLE__SKILL__SUB_SEQ, 1);
+        int copies = sCopies, first = c.battleScript[0];
+        sMemberWords[1][0] = bad[i];
+        Check(STOPS(BattleSystem_LoadScript(&c, NARC_INDEX_BATTLE__SKILL__SUB_SEQ, 0)), "oversized load stops");
+        Check(sCopies == copies && c.battleScript[0] == first && c.scriptFile == 1 && c.guardAfterScript == 0x5eed,
+              "oversized load copies nothing");
+        c.scriptCursor = 2;
+        Check(STOPS(BattleSystem_CallScript(&c, NARC_INDEX_BATTLE__SKILL__SUB_SEQ, 0)), "oversized call stops");
+        Check(sCopies == copies && c.scriptStackPointer == 0, "oversized call leaves the stack alone");
+    }
+
+    /* Empty, unaligned, and members that aren't there. */
+    Members(); BattleContext c = Ctx();
+    sMemberWords[1][0] = 0;
+    Check(STOPS(BattleSystem_LoadScript(&c, NARC_INDEX_BATTLE__SKILL__SUB_SEQ, 0)), "empty script stops");
+    Members(); c = Ctx(); sMemberBytes[1][0] = 33;
+    Check(STOPS(BattleSystem_LoadScript(&c, NARC_INDEX_BATTLE__SKILL__SUB_SEQ, 0)), "unaligned script stops");
+    Members(); c = Ctx(); sMemberBytes[1][0] = 2;
+    Check(STOPS(BattleSystem_LoadScript(&c, NARC_INDEX_BATTLE__SKILL__SUB_SEQ, 0)), "truncated script stops");
+    Members(); c = Ctx();
+    Check(STOPS(BattleSystem_LoadScript(&c, NARC_INDEX_BATTLE__SKILL__SUB_SEQ, MEMBERS)), "member past the archive stops");
+    Check(STOPS(BattleSystem_LoadScript(&c, NARC_INDEX_BATTLE__SKILL__SUB_SEQ, -1)), "negative member stops");
+    Check(STOPS(BattleSystem_LoadScript(&c, NARC_OTHER, 0)), "a non-script archive stops");
+    Check(sCopies == 0, "nothing invalid was ever copied");
+
+    /* Four nested calls are the contract; the fifth stops before pushing. */
+    Members(); c = Ctx();
+    BattleSystem_LoadScript(&c, NARC_INDEX_BATTLE__SKILL__WAZA_SEQ, 0);
+    for (int depth = 1; depth <= BATTLE_SCRIPT_STACK_MAX; depth++) {
+        c.scriptCursor = depth; /* a distinct resume point per frame */
+        BattleSystem_CallScript(&c, NARC_INDEX_BATTLE__SKILL__SUB_SEQ, depth);
+        Check(c.scriptStackPointer == depth, "nested call within the stack");
+    }
+    c.scriptCursor = 3;
+    int copies = sCopies;
+    Check(STOPS(BattleSystem_CallScript(&c, NARC_INDEX_BATTLE__SKILL__SUB_SEQ, 5)), "fifth nested call stops");
+    Check(c.scriptStackPointer == BATTLE_SCRIPT_STACK_MAX && sCopies == copies,
+          "fifth call neither pushes nor copies");
+    /* And every frame comes back to its own script and cursor. */
+    for (int depth = BATTLE_SCRIPT_STACK_MAX; depth >= 1; depth--) {
+        Check(BattleSystem_PopScript(&c) == FALSE, "return reloads the caller");
+        Check(c.scriptCursor == depth && c.scriptWordCount == 8, "resume cursor is the caller's");
+    }
+    Check(BattleSystem_PopScript(&c) == TRUE, "a top-level return is normal");
+    Check(BattleSystem_PopScript(&c) == TRUE, "and stays normal");
+
+    /* A caller that no longer fits, or whose cursor no longer lands in it. */
+    Members(); c = Ctx();
+    BattleSystem_LoadScript(&c, NARC_INDEX_BATTLE__SKILL__SUB_SEQ, 0);
+    c.scriptCursor = 7;
+    BattleSystem_CallScript(&c, NARC_INDEX_BATTLE__SKILL__SUB_SEQ, 1);
+    sMemberWords[1][0] = 4; /* the caller shrank under its resume cursor */
+    copies = sCopies;
+    Check(STOPS(BattleSystem_PopScript(&c)), "resume past the reloaded script stops");
+    Check(c.scriptStackPointer == 1 && sCopies == copies, "bad return keeps its frame");
+    sMemberWords[1][0] = BATTLE_SCRIPT_SIZE_MAX + 1;
+    Check(STOPS(BattleSystem_PopScript(&c)), "an oversized caller stops the return");
+    c.scriptStackPointer = -1;
+    Check(STOPS(BattleSystem_PopScript(&c)), "a negative depth stops");
+    c.scriptStackPointer = BATTLE_SCRIPT_STACK_MAX + 1;
+    Check(STOPS(BattleSystem_PopScript(&c)), "a depth past the stack stops");
+
+    /* Fetch, operands and jumps judge the loaded words, not the buffer. */
+    Members(); c = Ctx();
+    sMemberWords[1][0] = 4;
+    BattleSystem_LoadScript(&c, NARC_INDEX_BATTLE__SKILL__SUB_SEQ, 0);
+    c.battleScript[0] = 5; c.battleScript[1] = 6; c.battleScript[2] = 7; c.battleScript[3] = 8;
+    c.battleScript[4] = 9; /* spare capacity, and a perfectly good opcode */
+    Check(BattleScript_FetchOpcode(&c, 224) == 5, "fetch inside the script");
+    BattleScript_Iter(&c, 1);
+    Check(BattleScript_Read(&c) == 6, "operand inside the script");
+    BattleScript_JumpBy(&c, 1);
+    Check(c.scriptCursor == 3, "jump inside the script");
+    Check(STOPS(BattleScript_JumpBy(&c, 1)), "a jump to one past the end stops");
+    Check(c.scriptCursor == 3, "a refused jump doesn't move the cursor");
+    Check(STOPS(BattleScript_JumpBy(&c, -4)), "a jump before the start stops");
+    Check(STOPS(BattleScript_JumpBy(&c, INT_MAX)), "an extreme jump stops without overflowing");
+    Check(STOPS(BattleScript_JumpBy(&c, INT_MIN)), "and so does the other direction");
+    BattleScript_Iter(&c, 1); /* stepping over the last opcode is allowed */
+    Check(c.scriptCursor == 4, "step to the end");
+    Check(STOPS(BattleScript_FetchOpcode(&c, 224)), "fetch from spare capacity stops");
+    Check(STOPS(BattleScript_Read(&c)), "an operand in spare capacity stops");
+    Check(STOPS(BattleScript_Iter(&c, 1)), "stepping further stops");
+
+    c.scriptCursor = 0; c.battleScript[0] = 224;
+    Check(STOPS(BattleScript_FetchOpcode(&c, 224)), "an opcode past the table stops");
+    c.battleScript[0] = -1;
+    Check(STOPS(BattleScript_FetchOpcode(&c, 224)), "a negative opcode stops");
+    c.battleScript[0] = INT_MAX;
+    Check(STOPS(BattleScript_FetchOpcode(&c, 224)), "an extreme opcode stops");
+    c.scriptCursor = -1;
+    Check(STOPS(BattleScript_FetchOpcode(&c, 224)), "a negative cursor stops");
+
+    /* Reloading a shorter script shrinks what's legal straight away. */
+    Members(); c = Ctx();
+    sMemberWords[1][0] = BATTLE_SCRIPT_SIZE_MAX;
+    BattleSystem_LoadScript(&c, NARC_INDEX_BATTLE__SKILL__SUB_SEQ, 0);
+    sMemberWords[1][1] = 2;
+    BattleSystem_LoadScript(&c, NARC_INDEX_BATTLE__SKILL__SUB_SEQ, 1);
+    c.scriptCursor = 2;
+    Check(STOPS(BattleScript_FetchOpcode(&c, 224)), "a reload doesn't inherit the old length");
+
+    printf(sFailures ? "%d failure(s)\n" : "battle script bounds: ok\n", sFailures);
+    return sFailures != 0;
+}
+'''
+
+
+def constant(name):
+    text = open(os.path.join(ROOT, "include", "constants", "battle.h"), encoding="utf-8").read()
+    return re.search(rf"#define {name}\s+(\d+)", text).group(1)
+
+
+def check_checker():
+    """The build check has to fail on the things it claims to catch."""
+    checker = os.path.join(ROOT, "tools", "battle", "check_battle_scripts.py")
+    problems = []
+    with tempfile.TemporaryDirectory() as root:
+        def write(rel, text):
+            path = os.path.join(root, rel)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            open(path, "w", encoding="utf-8").write(text)
+        write("include/constants/battle.h",
+              "#define BATTLE_SCRIPT_SIZE_MAX  1024\n#define BATTLE_SCRIPT_STACK_MAX 4\n")
+        names = [f"subscript_{i}" for i in range(7)]
+        write("res/battle/scripts/subscripts/sub_seq.order", "\n".join(names) + "\n")
+        write("generated/battle_subscripts.txt",
+              "\n".join(f"BATTLE_SUBSCRIPT_{i}" for i in range(7)) + "\n")
+        os.makedirs(os.path.join(root, "res/battle/scripts/effects"), exist_ok=True)
+        os.makedirs(os.path.join(root, "res/moves"), exist_ok=True)
+
+        def chain(command, links):
+            for i, name in enumerate(names):
+                body = f"    {command} BATTLE_SUBSCRIPT_{i + 1}\n" if i < links else ""
+                write(f"res/battle/scripts/subscripts/{name}.s", "_000:\n" + body + "    End\n")
+            return subprocess.run([sys.executable, checker, "--root", root, "--source-only"],
+                                  capture_output=True, text=True)
+
+        if chain("Call", 4).returncode != 0:
+            problems.append("four nested calls should pass")
+        deep = chain("Call", 5)
+        if deep.returncode == 0 or "5 nested calls" not in deep.stderr:
+            problems.append(f"five nested calls should fail: {deep.stdout}{deep.stderr}")
+        if chain("GoToSubscript", 6).returncode != 0:
+            problems.append("jumps shouldn't count against the stack")
+        chain("Call", 2)
+        write("res/battle/scripts/subscripts/subscript_2.s",
+              "_000:\n    Call BATTLE_SUBSCRIPT_0\n    End\n")
+        cycle = subprocess.run([sys.executable, checker, "--root", root, "--source-only"],
+                               capture_output=True, text=True)
+        if cycle.returncode == 0 or "without bound" not in cycle.stderr:
+            problems.append("a call cycle should fail")
+
+        chain("Call", 1)
+        # A one-member archive in the shape src/narc.c reads.
+        def narc(words, extra=0):
+            fatb, size = 16, words * 4 + extra
+            data = bytearray(fatb + 12 + 8 + size)
+            struct.pack_into("<H", data, 12, fatb)
+            struct.pack_into("<H", data, fatb + 8, 1)
+            struct.pack_into("<II", data, fatb + 12, 0, size)
+            path = os.path.join(root, "test.narc")
+            open(path, "wb").write(data)
+            return subprocess.run([sys.executable, checker, "--root", root,
+                                   "--narc", f"test={path}"], capture_output=True, text=True)
+        if narc(1024).returncode != 0:
+            problems.append("a member at capacity should pass")
+        if narc(1025).returncode == 0:
+            problems.append("a member one word over should fail")
+        if narc(8, extra=2).returncode == 0:
+            problems.append("an unaligned member should fail")
+        if narc(0).returncode == 0:
+            problems.append("an empty member should fail")
+    for problem in problems:
+        print(f"FAIL build check: {problem}")
+    if not problems:
+        print("battle script build check: ok")
+    return not problems
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--cc", default=os.environ.get("CC", "clang"))
+    ap.add_argument("--no-sanitize", action="store_true")
+    ap.add_argument("-O", dest="opt", default="1")
+    args = ap.parse_args()
+    functions = "\n\n".join([
+        extract(LIB, "void BattleSystem_StopMalformedScript("),
+        extract(LIB, "static int BattleScript_ValidateMember("),
+        extract(LIB, "void BattleSystem_LoadScript("),
+        extract(LIB, "void BattleSystem_CallScript("),
+        extract(LIB, "BOOL BattleSystem_PopScript("),
+        extract(SCRIPT, "static int BattleScript_Read("),
+        extract(SCRIPT, "static int BattleScript_FetchOpcode("),
+        extract(SCRIPT, "static void BattleScript_Iter("),
+        extract(SCRIPT, "static void BattleScript_JumpBy("),
+    ])
+    source = (HARNESS.replace("__FUNCTIONS__", functions)
+              .replace("__SIZE_MAX__", constant("BATTLE_SCRIPT_SIZE_MAX"))
+              .replace("__STACK_MAX__", constant("BATTLE_SCRIPT_STACK_MAX"))
+              .replace("__BOUNDS_HEADER__",
+                       os.path.join(ROOT, "include", "battle", "battle_script_bounds.h")))
+    with tempfile.TemporaryDirectory() as work:
+        src, exe = os.path.join(work, "bounds.c"), os.path.join(work, "bounds")
+        open(src, "w", encoding="utf-8").write(source)
+        cmd = shlex.split(args.cc) + ["-std=c99", "-g", f"-O{args.opt}", "-Wall", "-Wextra",
+                                      "-fno-omit-frame-pointer"]
+        if not args.no_sanitize:
+            cmd.append("-fsanitize=address,undefined")
+        build = subprocess.run(cmd + [src, "-o", exe], capture_output=True, text=True)
+        if build.returncode:
+            sys.stderr.write(build.stdout + build.stderr)
+            return build.returncode
+        env = dict(os.environ, ASAN_OPTIONS="detect_leaks=0:abort_on_error=1",
+                   UBSAN_OPTIONS="halt_on_error=1:print_stacktrace=1")
+        run = subprocess.run([exe], capture_output=True, text=True, env=env)
+        sys.stdout.write(run.stdout)
+        # Every stop has to name the archive, member, cursor, size and depth.
+        diagnostics = [l for l in run.stderr.splitlines() if l.startswith("battle script:")]
+        pattern = re.compile(r"\(archive -?\d+, member -?\d+, cursor -?\d+, size -?\d+ bytes, depth -?\d+\)$")
+        bad = [l for l in diagnostics if not pattern.search(l)]
+        print(f"{len(diagnostics)} diagnostics, all with archive/member/cursor/size/depth"
+              if diagnostics and not bad else f"FAIL diagnostics: {bad or 'none printed'}")
+        if run.returncode or bad or not diagnostics:
+            sys.stderr.write(run.stderr)
+            return 1
+        return 0 if check_checker() else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -82,3 +82,34 @@ nitrofs_files += waza_seq_narc
 endif
 
 naix_headers += sub_seq_narc[1]
+
+# The runtime refuses a script that doesn't fit its buffer or its return
+# stack, which is a poor way to learn about it. Check the compiled members
+# and the call graph here instead, so oversized or over-nested content fails
+# the build that produced it.
+battle_script_narcs = [
+    '--narc', 'be_seq=' + be_seq_narc.full_path(),
+    '--narc', 'sub_seq=' + sub_seq_narc[0].full_path(),
+]
+battle_script_archives = [be_seq_narc, sub_seq_narc[0]]
+if(get_option('skip_anim_scripts') == false)
+battle_script_narcs += ['--narc', 'waza_seq=' + waza_seq_narc.full_path()]
+battle_script_archives += waza_seq_narc
+endif
+
+custom_target('battle_script_check',
+    output: 'battle_script_check.stamp',
+    input: [
+        meson.global_source_root() / 'tools/battle/check_battle_scripts.py',
+        meson.global_source_root() / 'include/constants/battle.h',
+    ],
+    depends: battle_script_archives,
+    build_by_default: true,
+    command: [
+        find_program('python3', native: true),
+        '@INPUT0@',
+        '--root', meson.global_source_root(),
+        battle_script_narcs,
+        '--stamp', '@OUTPUT@',
+    ],
+)

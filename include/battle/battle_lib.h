@@ -88,6 +88,15 @@ void BattleSystem_CallScript(BattleContext *battleCtx, enum NarcID narcID, int f
 BOOL BattleSystem_PopScript(BattleContext *battleCtx);
 
 /**
+ * @brief Stop on a malformed battle script, naming where it went wrong.
+ *
+ * Script content is checked in every build, because release drops GF_ASSERT
+ * and there is no safe way to carry on with a cursor or a stack that the
+ * script has already invalidated. Nothing is saved on the way out.
+ */
+void BattleSystem_StopMalformedScript(const char *reason, int narcID, int file, int cursor, int sizeBytes, int depth);
+
+/**
  * @brief Enqueue a value onto the given IO queue for the battler.
  *
  * @param battleCtx
