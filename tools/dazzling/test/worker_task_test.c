@@ -16,11 +16,12 @@
 
 #include "card_common.h"
 
-static int failures, checks;
+static SDL_AtomicInt failures, checks;   /* callbacks check from the worker */
 static void Check(int ok, const char *what, long long got, long long want)
 {
-    ++checks;
-    if (!ok) { ++failures; printf("FAIL %s: got %lld, want %lld\n", what, got, want); }
+    SDL_AddAtomicInt(&checks, 1);
+    if (!ok) { SDL_AddAtomicInt(&failures, 1);
+               printf("FAIL %s: got %lld, want %lld\n", what, got, want); }
 }
 static void Eq(const char *what, long long got, long long want) { Check(got == want, what, got, want); }
 
@@ -248,19 +249,19 @@ static int ModeMain(const char *mode)
         Eq("no task ran twice", SDL_GetAtomicInt(&cancel_runs), 50);
         Eq("every repost ran", SDL_GetAtomicInt(&card_runs), 50);
         Eq("card idle", CARDi_TryWaitAsync(), 1);
-        printf("worker_task_test %s: %d checks, %d failures\n", mode, checks, failures);
-        return failures ? 1 : 0;
+        printf("worker_task_test %s: %d checks, %d failures\n", mode, SDL_GetAtomicInt(&checks), SDL_GetAtomicInt(&failures));
+        return SDL_GetAtomicInt(&failures) ? 1 : 0;
     }
     CTRDGi_InitTaskThread(&ctrdg_work);
     PostCtrdg(1, CtrdgDone);
     Wait("mode first job");
     if (!strcmp(mode, "race-init")) {
         SDL_Thread *t = SDL_CreateThread(ExternalInit, "initializer", NULL);
-        (void)t;
         CTRDGi_EndTaskThread(EndRaceDone);
         Wait("job posted by the end callback");
         Check(SDL_WaitSemaphoreTimeout(init_done_sem, 1500),
               "competing initializer returned", 0, 1);
+        SDL_WaitThread(t, NULL);
     } else if (!strcmp(mode, "second-end")) {
         CTRDGi_EndTaskThread(EndReendDone);
         Check(SDL_WaitSemaphoreTimeout(done, 1500), "second end callback fired", 0, 1);
@@ -288,8 +289,8 @@ static int ModeMain(const char *mode)
         printf("unknown mode %s\n", mode);
         return 2;
     }
-    printf("worker_task_test %s: %d checks, %d failures\n", mode, checks, failures);
-    return failures ? 1 : 0;
+    printf("worker_task_test %s: %d checks, %d failures\n", mode, SDL_GetAtomicInt(&checks), SDL_GetAtomicInt(&failures));
+    return SDL_GetAtomicInt(&failures) ? 1 : 0;
 }
 
 int main(int argc, char **argv)
@@ -357,6 +358,6 @@ int main(int argc, char **argv)
 
     CTRDGi_EndTaskThread(EndDone);
     Wait("cartridge final end");
-    printf("worker_task_test: %d checks, %d failures\n", checks, failures);
-    return failures ? 1 : 0;
+    printf("worker_task_test: %d checks, %d failures\n", SDL_GetAtomicInt(&checks), SDL_GetAtomicInt(&failures));
+    return SDL_GetAtomicInt(&failures) ? 1 : 0;
 }
