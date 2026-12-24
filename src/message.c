@@ -68,23 +68,28 @@ void MessageBank_Get(const MessageBank *bank, u32 entryID, charcode_t *dst)
     GF_ASSERT(FALSE);
 }
 
+static void MessageBank_GetFromHandle(NARC *narc, u32 bankID, u32 entryID, charcode_t *dst)
+{
+    MessageBank bank;
+    NARC_ReadFromMember(narc, bankID, 0, sizeof(MessageBank), &bank);
+
+    MessageBankEntry entry;
+    NARC_ReadFromMember(narc, bankID, EntryOffset(entryID), sizeof(MessageBankEntry), &entry);
+
+    DecodeEntry(&entry, entryID, bank.seed);
+
+    u32 size = entry.length * sizeof(charcode_t);
+    NARC_ReadFromMember(narc, bankID, entry.offset, size, dst);
+
+    DecodeString(dst, entry.length, entryID, bank.seed);
+}
+
 void MessageBank_GetFromNARC(enum NarcID narcID, u32 bankID, u32 entryID, u32 heapID, charcode_t *dst)
 {
     NARC *narc = NARC_ctor(narcID, heapID);
 
     if (narc) {
-        MessageBank bank;
-        NARC_ReadFromMember(narc, bankID, 0, sizeof(MessageBank), &bank);
-
-        MessageBankEntry entry;
-        NARC_ReadFromMember(narc, bankID, EntryOffset(entryID), sizeof(MessageBankEntry), &entry);
-
-        DecodeEntry(&entry, entryID, bank.seed);
-
-        u32 size = entry.length * sizeof(charcode_t);
-        NARC_ReadFromMember(narc, bankID, entry.offset, size, dst);
-
-        DecodeString(dst, entry.length, entryID, bank.seed);
+        MessageBank_GetFromHandle(narc, bankID, entryID, dst);
         NARC_dtor(narc);
     }
 }
@@ -244,6 +249,14 @@ u32 MessageBank_NARCEntryCount(enum NarcID narcID, u32 bankID)
     return bank.count;
 }
 
+static u32 MessageBank_HandleEntryCount(NARC *narc, u32 bankID)
+{
+    MessageBank bank;
+    NARC_ReadFromMember(narc, bankID, 0, sizeof(MessageBank), &bank);
+
+    return bank.count;
+}
+
 MessageLoader *MessageLoader_Init(enum MessageLoaderMode mode, enum NarcID narcID, u32 bankID, u32 heapID)
 {
     MessageLoader *loader = Heap_AllocAtEnd(heapID, sizeof(MessageLoader));
@@ -315,7 +328,7 @@ u32 MessageLoader_MessageCount(const MessageLoader *loader)
     case MSG_LOADER_PRELOAD_ENTIRE_BANK:
         return MessageBank_EntryCount(loader->bank);
     case MSG_LOADER_LOAD_ON_DEMAND:
-        return MessageBank_NARCEntryCount(loader->narcID, loader->bankID);
+        return MessageBank_HandleEntryCount(loader->narc, loader->bankID);
     }
 
     return 0;
@@ -328,7 +341,9 @@ void MessageLoader_Get(const MessageLoader *loader, u32 entryID, charcode_t *dst
         MessageBank_Get(loader->bank, entryID, dst);
         break;
     case MSG_LOADER_LOAD_ON_DEMAND:
-        MessageBank_GetFromNARC(loader->narcID, loader->bankID, entryID, loader->heapID, dst);
+        // Through the loader's own handle, so a loader that outlives a debug
+        // reload keeps reading the generation it opened.
+        MessageBank_GetFromHandle(loader->narc, loader->bankID, entryID, dst);
         break;
     }
 }

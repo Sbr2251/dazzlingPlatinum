@@ -495,3 +495,77 @@ void NarcResidentCache_Clear(NarcResidentCache *cache)
         NarcResident_Release(index);
     }
 }
+
+static int StillOnDisk(const NarcResidentIndex *index)
+{
+    struct stat st;
+    NarcFileIdentity now;
+
+    if (stat(index->path, &st) != 0) {
+        return 0;
+    }
+    now = IdentityOf(&st);
+    return SameIdentity(&index->identity, &now);
+}
+
+int NarcResidentCache_ReloadPair(NarcResidentCache *cache, int idA, long long memberA,
+    int idB, long long memberB, uint32_t *sizeA, uint32_t *sizeB, char *error, size_t errorSize)
+{
+    NarcResidentIndex *freshA = NULL, *freshB = NULL, *oldA, *oldB;
+    uint32_t bytesA, bytesB;
+
+    if (idA == idB) {
+        return Fail(error, errorSize, "archive %d cannot reload as both halves of a pair", idA);
+    }
+    // Stage and validate both candidates before anything moves. The fresh
+    // copies are always owned bytes, and each one must still be the file on
+    // disk once its partner has been read, so the pair can't splice the two
+    // sides of a rebuild that is still running.
+    freshA = NarcResidentCache_Stage(cache, idA, 1, error, errorSize);
+    if (freshA != NULL) {
+        freshB = NarcResidentCache_Stage(cache, idB, 1, error, errorSize);
+    }
+    if (freshA == NULL || freshB == NULL
+        || !NarcResident_MemberSize(freshA, memberA, &bytesA, error, errorSize)
+        || !NarcResident_MemberSize(freshB, memberB, &bytesB, error, errorSize)) {
+        NarcResident_Release(freshA);
+        NarcResident_Release(freshB);
+        return 0;
+    }
+    if (bytesA == 0 || bytesB == 0) {
+        Fail(error, errorSize,
+            "archive %d (%s) member %lld holds %u bytes and archive %d (%s) member %lld holds %u; both must have content",
+            idA, freshA->path, memberA, bytesA, idB, freshB->path, memberB, bytesB);
+        NarcResident_Release(freshA);
+        NarcResident_Release(freshB);
+        return 0;
+    }
+    if (!StillOnDisk(freshA) || !StillOnDisk(freshB)) {
+        Fail(error, errorSize,
+            "archive %d (%s) and archive %d (%s) changed while the pair was being read; try again once the build finishes",
+            idA, freshA->path, idB, freshB->path);
+        NarcResident_Release(freshA);
+        NarcResident_Release(freshB);
+        return 0;
+    }
+
+    // One lock hold publishes both, so no reader can see half a generation.
+    // The retired generations lose only the cache reference here; handles
+    // that pinned them free them, through the allocator that made them, when
+    // they let go.
+    pthread_mutex_lock(&cache->lock);
+    oldA = cache->entries[idA];
+    oldB = cache->entries[idB];
+    cache->entries[idA] = freshA;
+    cache->entries[idB] = freshB;
+    pthread_mutex_unlock(&cache->lock);
+    NarcResident_Release(oldA);
+    NarcResident_Release(oldB);
+    if (sizeA != NULL) {
+        *sizeA = bytesA;
+    }
+    if (sizeB != NULL) {
+        *sizeB = bytesB;
+    }
+    return 1;
+}

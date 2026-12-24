@@ -76,6 +76,12 @@ NarcResidentIndex *NarcResidentCache_Stage(NarcResidentCache *cache, int id, int
 
 void NarcResident_Release(NarcResidentIndex *index);
 void NarcResidentCache_Clear(NarcResidentCache *cache);
+
+// Stage fresh owned copies of two archives, validate them and the named
+// members, then publish both in one lock hold. Any failure keeps both old
+// entries exactly as they were and reports why.
+int NarcResidentCache_ReloadPair(NarcResidentCache *cache, int idA, long long memberA,
+    int idB, long long memberB, uint32_t *sizeA, uint32_t *sizeB, char *error, size_t errorSize);
 unsigned int NarcResidentCache_LiveGenerations(NarcResidentCache *cache);
 
 // Range checks never touch the destination. capacity is a byte count, or -1

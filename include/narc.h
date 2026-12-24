@@ -186,4 +186,15 @@ void NARC_SetCursor(NARC *narc, u32 offset);
  */
 u16 NARC_GetFileCount(NARC *narc);
 
+/*
+ * Reloads the script and message archives as one generation for the debug
+ * hot-reload path. Fresh copies of scr_seq and pl_msg are validated together
+ * and published together, while handles opened earlier keep reading the
+ * generation they pinned. A failure leaves both archives as they were.
+ *
+ * @returns: TRUE with the fresh current-map member sizes, even when a size
+ *           hasn't changed; FALSE when neither archive moved.
+ */
+BOOL NARC_ReloadDebugScriptArchives(u32 scriptMember, u32 textBank, u32 *scriptBytes, u32 *textBytes);
+
 #endif // POKEPLATINUM_NARC_H

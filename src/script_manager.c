@@ -241,12 +241,20 @@ static void ScriptContext_LoadFromCurrentMap(FieldSystem *fieldSystem, ScriptCon
 
 BOOL ScriptManager_IsScriptRunning(FieldSystem *fieldSystem)
 {
-    if (fieldSystem == NULL || fieldSystem->task == NULL) {
+    if (fieldSystem == NULL) {
         return FALSE;
     }
 
-    void *env = FieldTask_GetEnv(fieldSystem->task);
-    return env != NULL && ((ScriptManager *)env)->magic == SCRIPT_MANAGER_MAGIC_NUMBER;
+    // A script can sit below the child it called, such as an application or
+    // a movement task, so the whole prev chain counts. Matching the task
+    // function says that directly; casting another task's environment to a
+    // ScriptManager and hoping its first word isn't the magic doesn't.
+    for (FieldTask *task = fieldSystem->task; task != NULL; task = task->prev) {
+        if (task->func == FieldTask_RunScript) {
+            return TRUE;
+        }
+    }
+    return FALSE;
 }
 
 BOOL ScriptManager_ReloadCurrentMapData(FieldSystem *fieldSystem, int *mapHeader, u32 *scriptArchive, u32 *textBank, u32 *scriptBytes, u32 *textBytes)
@@ -262,20 +270,13 @@ BOOL ScriptManager_ReloadCurrentMapData(FieldSystem *fieldSystem, int *mapHeader
     int header = fieldSystem->location->mapHeaderID;
     u32 archive = MapHeader_GetScriptsArchiveID(header);
     u32 bank = MapHeaderToMsgArchive(header);
+    u32 sBytes, tBytes;
 
-    // Re-read the whole script member from disk (the same load a new script
-    // context performs), then drop it: no script is running, so nothing
-    // holds the old copy, and the next script start reads the rebuilt file.
-    void *scripts = ScriptContext_LoadScripts(header);
-    if (scripts == NULL) {
-        return FALSE;
-    }
-
-    u32 sBytes = NARC_GetMemberSizeByIndexPair(NARC_INDEX_FIELDDATA__SCRIPT__SCR_SEQ, (int)archive);
-    u32 tBytes = NARC_GetMemberSizeByIndexPair(NARC_INDEX_MSGDATA__PL_MSG, (int)bank);
-    Heap_Free(scripts);
-
-    if (sBytes == 0 || tBytes == 0) {
+    // The two archives move together or not at all. Handles opened before
+    // the reload keep their pinned generation, and the next script context
+    // and message loader read the fresh one. Object events still load with
+    // the map, so a new label needs a warp away and back.
+    if (NARC_ReloadDebugScriptArchives(archive, bank, &sBytes, &tBytes) == FALSE) {
         return FALSE;
     }
 

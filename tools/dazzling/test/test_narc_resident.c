@@ -360,6 +360,220 @@ static void TestConcurrentFirstLoad(void)
     NarcResidentCache_Clear(&sShared.cache);
 }
 
+
+static void WritePair(OneCache *one, const char *a, const char *b)
+{
+    uint8_t bytes[4096];
+    const char *ma[] = { a, "other" };
+    const char *mb[] = { b, "other" };
+    size_t sa[] = { strlen(a), 5 };
+    size_t sb[] = { strlen(b), 5 };
+    WriteFile(one->path, bytes, BuildArchive(bytes, ma, sa, 2));
+    WriteFile(one->path2, bytes, BuildArchive(bytes, mb, sb, 2));
+}
+
+static int MemberIs(NarcResidentIndex *index, const char *want)
+{
+    uint8_t dest[128];
+    uint32_t size = 0;
+    char error[NARC_RESIDENT_ERROR_SIZE];
+    return index != NULL
+        && NarcResident_ReadMember(index, 0, 0, 0, 1, dest, sizeof(dest), &size, NULL, error, sizeof(error))
+        && size == strlen(want) && memcmp(dest, want, size) == 0;
+}
+
+static OneCache sReload;
+static volatile int sStopReaders;
+static volatile int sReaderFailures;
+
+static void *ReaderThread(void *arg)
+{
+    (void)arg;
+    while (!sStopReaders) {
+        char error[NARC_RESIDENT_ERROR_SIZE];
+        for (int id = 0; id < 2; id++) {
+            NarcResidentIndex *index = NarcResidentCache_Acquire(&sReload.cache, id, error, sizeof(error));
+            uint8_t dest[64];
+            uint32_t size = 0;
+            if (index == NULL
+                || !NarcResident_ReadMember(index, 0, 0, 0, 1, dest, sizeof(dest), &size, NULL, error, sizeof(error))
+                || size != 32) {
+                sReaderFailures++;
+            } else {
+                /* Each generation fills the member with one letter, so a torn
+                   or stale-partial read shows up as a mix. */
+                for (uint32_t i = 1; i < size; i++) {
+                    if (dest[i] != dest[0]) {
+                        sReaderFailures++;
+                        break;
+                    }
+                }
+            }
+            NarcResident_Release(index);
+        }
+    }
+    return NULL;
+}
+
+static void TestReload(void)
+{
+    char error[NARC_RESIDENT_ERROR_SIZE];
+    uint32_t sizeA = 0, sizeB = 0;
+    OneCache one;
+
+    MakeCache(&one, "reload", 1, 0);
+    WritePair(&one, "script-one", "text-one");
+    NarcResidentIndex *oldA = NarcResidentCache_Acquire(&one.cache, 0, error, sizeof(error));
+    NarcResidentIndex *oldB = NarcResidentCache_Acquire(&one.cache, 1, error, sizeof(error));
+    CHECK(oldA != NULL && !oldA->mapped && oldB != NULL && !oldB->mapped,
+        "reloadable archives did not read owned copies from the first load");
+
+    /* Truncating a snapshot in place can't fault the pinned copy. */
+    WriteFile(one.path, (const uint8_t *)"NA", 2);
+    CHECK(MemberIs(oldA, "script-one"), "an in-place truncation reached the owned copy");
+    CHECK(!NarcResidentCache_ReloadPair(&one.cache, 0, 0, 1, 0, &sizeA, &sizeB, error, sizeof(error)),
+        "a truncated candidate reloaded");
+
+    /* Same sizes, new content: the reload reports the fresh sizes anyway. */
+    WritePair(&one, "script-two", "text-two");
+    CHECK(NarcResidentCache_ReloadPair(&one.cache, 0, 0, 1, 0, &sizeA, &sizeB, error, sizeof(error))
+        && sizeA == 10 && sizeB == 8, "the same-size reload failed: %s", error);
+    CHECK(MemberIs(oldA, "script-one") && MemberIs(oldB, "text-one"),
+        "handles opened before the reload lost their generation");
+    NarcResidentIndex *freshA = NarcResidentCache_Acquire(&one.cache, 0, error, sizeof(error));
+    NarcResidentIndex *freshB = NarcResidentCache_Acquire(&one.cache, 1, error, sizeof(error));
+    CHECK(MemberIs(freshA, "script-two") && MemberIs(freshB, "text-two"), "the fresh generation is stale");
+    NarcResident_Release(freshA);
+    NarcResident_Release(freshB);
+    NarcResident_Release(oldA);
+    NarcResident_Release(oldB);
+    CHECK(NarcResidentCache_LiveGenerations(&one.cache) == 2,
+        "retired generations outlived their handles: %u", NarcResidentCache_LiveGenerations(&one.cache));
+
+    /* Changed sizes, then each side on its own. */
+    WritePair(&one, "a much longer script", "t");
+    CHECK(NarcResidentCache_ReloadPair(&one.cache, 0, 0, 1, 0, &sizeA, &sizeB, error, sizeof(error))
+        && sizeA == 20 && sizeB == 1, "the resized reload failed: %s", error);
+    WritePair(&one, "script only", "t");
+    CHECK(NarcResidentCache_ReloadPair(&one.cache, 0, 0, 1, 0, &sizeA, &sizeB, error, sizeof(error)),
+        "the script-only reload failed: %s", error);
+    WritePair(&one, "script only", "text only now");
+    CHECK(NarcResidentCache_ReloadPair(&one.cache, 0, 0, 1, 0, &sizeA, &sizeB, error, sizeof(error)),
+        "the text-only reload failed: %s", error);
+    freshA = NarcResidentCache_Acquire(&one.cache, 0, error, sizeof(error));
+    freshB = NarcResidentCache_Acquire(&one.cache, 1, error, sizeof(error));
+    CHECK(MemberIs(freshA, "script only") && MemberIs(freshB, "text only now"),
+        "a one-sided edit moved the other archive's content");
+
+    /* Every failure leaves both entries on the generation they had. */
+    uint8_t bytes[4096];
+    const char *good[] = { "must not land", "other" };
+    size_t goodSizes[] = { 13, 5 };
+    size_t goodSize = BuildArchive(bytes, good, goodSizes, 2);
+    for (int kind = 0; kind < 5; kind++) {
+        WriteFile(one.path, bytes, goodSize);
+        if (kind == 0) {
+            remove(one.path2);
+        } else if (kind == 1) {
+            WriteFile(one.path2, bytes, 10);
+        } else if (kind == 2) {
+            uint8_t bad[4096];
+            memcpy(bad, bytes, sizeof(bad));
+            Put32(bad + 16 + 16, 0xFFFFFFF0u); /* first member past the data */
+            WriteFile(one.path2, bad, goodSize);
+        } else if (kind == 3) {
+            const char *empty[] = { "", "other" };
+            size_t emptySizes[] = { 0, 5 };
+            WriteFile(one.path2, bytes, BuildArchive(bytes, empty, emptySizes, 2));
+            goodSize = BuildArchive(bytes, good, goodSizes, 2);
+        } else {
+            WriteFile(one.path2, bytes, goodSize); /* valid pair, bad member below */
+        }
+        long long member = kind == 4 ? 9 : 0;
+        CHECK(!NarcResidentCache_ReloadPair(&one.cache, 0, 0, 1, member, &sizeA, &sizeB, error, sizeof(error)),
+            "bad candidate %d reloaded", kind);
+        NarcResidentIndex *stillA = NarcResidentCache_Acquire(&one.cache, 0, error, sizeof(error));
+        NarcResidentIndex *stillB = NarcResidentCache_Acquire(&one.cache, 1, error, sizeof(error));
+        CHECK(stillA == freshA && stillB == freshB, "bad candidate %d advanced an archive", kind);
+        NarcResident_Release(stillA);
+        NarcResident_Release(stillB);
+        CHECK(NarcResidentCache_LiveGenerations(&one.cache) == 2,
+            "bad candidate %d leaked: %u", kind, NarcResidentCache_LiveGenerations(&one.cache));
+    }
+    NarcResident_Release(freshA);
+    NarcResident_Release(freshB);
+
+    /* Repeated reloads keep a stable number of generations. */
+    for (int i = 0; i < 50; i++) {
+        char a[32], b[32];
+        snprintf(a, sizeof(a), "script %d", i);
+        snprintf(b, sizeof(b), "text %d", i);
+        WritePair(&one, a, b);
+        if (!NarcResidentCache_ReloadPair(&one.cache, 0, 0, 1, 0, &sizeA, &sizeB, error, sizeof(error))) {
+            CHECK(0, "reload %d failed: %s", i, error);
+            break;
+        }
+    }
+    CHECK(NarcResidentCache_LiveGenerations(&one.cache) == 2,
+        "50 reloads left %u generations", NarcResidentCache_LiveGenerations(&one.cache));
+    NarcResidentCache_Clear(&one.cache);
+
+    /* A mapped generation retires through munmap, a heap one through free. */
+    for (int heap = 0; heap < 2; heap++) {
+        OneCache other;
+        MakeCache(&other, heap ? "reload-heap" : "reload-mapped", 0, heap);
+        WritePair(&other, "before", "before");
+        NarcResidentIndex *pinned = NarcResidentCache_Acquire(&other.cache, 0, error, sizeof(error));
+        NarcResidentIndex *pinnedB = NarcResidentCache_Acquire(&other.cache, 1, error, sizeof(error));
+        CHECK(pinned != NULL && pinned->mapped != heap, "heap=%d took the wrong backing", heap);
+        WritePair(&other, "after!", "after!");
+        CHECK(NarcResidentCache_ReloadPair(&other.cache, 0, 0, 1, 0, &sizeA, &sizeB, error, sizeof(error)),
+            "heap=%d reload failed: %s", heap, error);
+        /* Only the owned copy keeps its bytes through an in-place rewrite,
+           which is why the reloadable archives snapshot from the first load.
+           The mapped case still has to retire through munmap, not free. */
+        CHECK(!heap || MemberIs(pinned, "before"), "the heap pinned generation changed");
+        CHECK(NarcResidentCache_LiveGenerations(&other.cache) == 4,
+            "heap=%d retired a pinned generation early", heap);
+        NarcResident_Release(pinned);
+        NarcResident_Release(pinnedB);
+        CHECK(NarcResidentCache_LiveGenerations(&other.cache) == 2, "heap=%d leaked", heap);
+        NarcResidentCache_Clear(&other.cache);
+    }
+
+    /* Readers run straight through repeated replacements. */
+    MakeCache(&sReload, "reload-concurrent", 1, 0);
+    char fillA[33], fillB[33];
+    memset(fillA, 'A', 32); fillA[32] = 0;
+    memset(fillB, 'B', 32); fillB[32] = 0;
+    WritePair(&sReload, fillA, fillA);
+    NarcResidentIndex *primeA = NarcResidentCache_Acquire(&sReload.cache, 0, error, sizeof(error));
+    NarcResidentIndex *primeB = NarcResidentCache_Acquire(&sReload.cache, 1, error, sizeof(error));
+    NarcResident_Release(primeA);
+    NarcResident_Release(primeB);
+    pthread_t threads[4];
+    sStopReaders = 0;
+    sReaderFailures = 0;
+    for (size_t i = 0; i < 4; i++) {
+        pthread_create(&threads[i], NULL, ReaderThread, NULL);
+    }
+    for (int i = 0; i < 40; i++) {
+        WritePair(&sReload, i % 2 ? fillA : fillB, i % 2 ? fillA : fillB);
+        if (!NarcResidentCache_ReloadPair(&sReload.cache, 0, 0, 1, 0, &sizeA, &sizeB, error, sizeof(error))) {
+            CHECK(0, "concurrent reload %d failed: %s", i, error);
+            break;
+        }
+    }
+    sStopReaders = 1;
+    for (size_t i = 0; i < 4; i++) {
+        pthread_join(threads[i], NULL);
+    }
+    CHECK(sReaderFailures == 0, "%d concurrent reads saw a torn or missing generation", sReaderFailures);
+    CHECK(NarcResidentCache_LiveGenerations(&sReload.cache) == 2,
+        "concurrent reloads left %u generations", NarcResidentCache_LiveGenerations(&sReload.cache));
+    NarcResidentCache_Clear(&sReload.cache);
+}
+
 /* Real built archives: every one parses, mapped and as an owned copy. */
 static void TestRealArchives(int count, char **paths)
 {
@@ -409,6 +623,7 @@ int main(int argc, char **argv)
     TestRanges();
     TestFailures();
     TestConcurrentFirstLoad();
+    TestReload();
     TestRealArchives(argc - 2, argv + 2);
     printf("narc resident: %d checks, %d failure(s)\n", sChecks, sFailures);
     return sFailures ? 1 : 0;

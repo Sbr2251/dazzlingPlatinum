@@ -228,13 +228,22 @@ static const char *sNarcPaths[] = {
  */
 
 static NarcResidentIndex *sResidentEntries[sizeof(sNarcPaths) / sizeof(sNarcPaths[0])];
+
+// The debug reload archives read an owned copy from their first load on every
+// platform. A rebuild that truncates one of them in place would otherwise
+// fault the next touch of a mapping, well before anyone presses reload.
+// Every other archive keeps the mapping fast path where the platform has one.
+static const unsigned char sResidentSnapshots[sizeof(sNarcPaths) / sizeof(sNarcPaths[0])] = {
+    [NARC_INDEX_FIELDDATA__SCRIPT__SCR_SEQ] = 1,
+    [NARC_INDEX_MSGDATA__PL_MSG] = 1,
+};
 static NarcResidentCache sResidentCache;
 static pthread_once_t sResidentCacheOnce = PTHREAD_ONCE_INIT;
 
 static void InitResidentCache(void)
 {
     const char *forceHeap = getenv("SIM_NARC_FORCE_HEAP");
-    NarcResidentCache_Init(&sResidentCache, sNarcPaths, NULL, sResidentEntries,
+    NarcResidentCache_Init(&sResidentCache, sNarcPaths, sResidentSnapshots, sResidentEntries,
         sizeof(sResidentEntries) / sizeof(sResidentEntries[0]),
         forceHeap != NULL && forceHeap[0] == '1');
 }
@@ -659,6 +668,19 @@ u16 NARC_GetFileCount(NARC *narc)
 {
     return narc->numFiles;
 }
+
+BOOL NARC_ReloadDebugScriptArchives(u32 scriptMember, u32 textBank, u32 *scriptBytes, u32 *textBytes)
+{
+    char error[NARC_RESIDENT_ERROR_SIZE];
+
+    if (!NarcResidentCache_ReloadPair(ResidentCache(),
+            NARC_INDEX_FIELDDATA__SCRIPT__SCR_SEQ, scriptMember,
+            NARC_INDEX_MSGDATA__PL_MSG, textBank,
+            scriptBytes, textBytes, error, sizeof(error))) {
+        return NARC_LogFailure(error);
+    }
+    return TRUE;
+}
 #else
 static void ReadFromNarcMemberByPathAndIndex(void *dest, const char *path, int memberIndex, int offset, int bytesToRead);
 
@@ -964,6 +986,19 @@ void NARC_SetCursor(NARC *narc, u32 offset)
 u16 NARC_GetFileCount(NARC *narc)
 {
     return narc->numFiles;
+}
+
+BOOL NARC_ReloadDebugScriptArchives(u32 scriptMember, u32 textBank, u32 *scriptBytes, u32 *textBytes)
+{
+    char error[NARC_RESIDENT_ERROR_SIZE];
+
+    if (!NarcResidentCache_ReloadPair(ResidentCache(),
+            NARC_INDEX_FIELDDATA__SCRIPT__SCR_SEQ, scriptMember,
+            NARC_INDEX_MSGDATA__PL_MSG, textBank,
+            scriptBytes, textBytes, error, sizeof(error))) {
+        return NARC_LogFailure(error);
+    }
+    return TRUE;
 }
 
 #endif // SDK_PORT
