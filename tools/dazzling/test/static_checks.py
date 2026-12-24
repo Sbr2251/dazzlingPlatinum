@@ -851,6 +851,62 @@ def check_vars_flags(root):
     return errs
 
 
+# A gift call is safe when the script checked room nearby, or branches on the helper's answer
+# before it sets a flag. Scenes that check at their trigger sit too far from the call for that
+# window, so they are named here with the check that protects them; the rest of the audit is
+# classified rather than silently skipped.
+_GIFT_PREFLIGHTED = {
+    "LakeVerity_Arc1OnFrameReturnStart": "CanFitItem ITEM_ECLIPSE_SHARD",
+    "SandgemTownLab_OnFrame_GetPokedexStart": "CanFitItem ITEM_PORTAL_READER",
+    "SandgemTownLab_EnableNationalDex": "GoToIfCannotFitItem ITEM_POKE_RADAR",
+    "Route202_CheckStartCatchingTutorial": "GoToIfCannotFitItem ITEM_TOWN_MAP",
+    "Route207_GiveVsSeeker": "GoToIfCannotFitItem ITEM_VS_SEEKER",
+    "Route210South_AcceptOldCharm": "GoToIfCannotFitItem ITEM_OLD_CHARM",
+    "SunyshoreCity_GiveWaterfall": "GoToIfCannotFitItem ITEM_HM07",
+    "SolaceonTownPokemonNewsPress_GiveRewardHelpAgainTomorrow": "GoToIfCannotFitItem VAR_0x8004, 3",
+    "SolaceonTownPokemonNewsPress_GiveReward": "GoToIfCannotFitItem VAR_0x8004, 3",
+}
+_GIFT_CLASSIFIED = {
+    # Stock scenes the story removed, kept so script numbering doesn't move
+    "EternaCity_CynthiaGiveCut", "FloaromaMeadow_DefeatedGrunts", "FloaromaMeadow_ItemWorksKey",
+    "JubilifeCity_LookerGiveVSRecorderAndLeave", "JubilifeCity_GiveFashionCaseAndAccessories",
+    "Route202_GivePokeballs", "Route204North_Arc2OnFrameResonatorDisabled",
+    "SandgemTown_Unused_Arc1StockTour", "TrainersSchool_Rival",
+    "TwinleafTownPlayerHouse1F_ReceiveParcel", "ValorLakefront_UseMedicineOnPsyduck",
+    # Not story gifts: a shard trade, and the Gracidea, which is offered again until it's held
+    "FuegoIronworksBuilding_Trade1StarPiece", "FuegoIronworksBuilding_Trade10StarPieces",
+    "FloaromaTown_Beauty",
+}
+
+
+def check_story_gifts(root):
+    """No reachable one-time gift may claim success after a full bag refused it."""
+    errs = []
+    for path in sorted(glob.glob(os.path.join(root, "res/field/**/*.s"), recursive=True)):
+        lines = read_lines(path)
+        rel = os.path.relpath(path, root)
+        label = "?"
+        for i, line in enumerate(lines):
+            m = re.match(r"^([A-Za-z0-9_]+):", line)
+            if m:
+                label = m.group(1)
+            if not re.search(r"\b(AddItem|CommonScript_AddItemQuantity\w*)\b", line):
+                continue
+            if "ScriptEntry" in line or "Internal" in line or line.strip().endswith(":"):
+                continue
+            if "CommonScript_Internal" in label or label in _GIFT_CLASSIFIED:
+                continue
+            nxt = next((x.strip() for x in lines[i + 1:i + 4] if x.strip()), "")
+            if nxt.startswith("GoToIfEq VAR_RESULT, FALSE"):
+                continue
+            if any("CannotFitItem" in x or "CanFitItem" in x for x in lines[max(0, i - 45):i]):
+                continue
+            if label in _GIFT_PREFLIGHTED and any(_GIFT_PREFLIGHTED[label] in x for x in lines):
+                continue
+            errs.append(f"story_gifts: {rel}:{i + 1}: {label} gives an item without room or a failure branch")
+    return errs
+
+
 def check_admin_win(root):
     """tools/battle/test_admin_win.py owns the invariants; its live half needs a build."""
     import subprocess
@@ -864,6 +920,7 @@ def check_admin_win(root):
 CHECKS = {
     "admin_win": check_admin_win,
     "vars_flags": check_vars_flags,
+    "story_gifts": check_story_gifts,
     "gen5_move_cam": check_gen5_move_cam,
     "route_dex": check_route_dex,
     "script_targets": check_script_targets,

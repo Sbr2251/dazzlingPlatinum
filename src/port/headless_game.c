@@ -291,6 +291,18 @@ static void CmdGiveItem(const char *line, char *reply, size_t cap) {
     snprintf(reply, cap, "{\"ok\":true}");
 }
 
+static void CmdRemoveItem(const char *line, char *reply, size_t cap) {
+    char name[128]; long qty = 1;
+    if (!JsonStr(line, "item", name, sizeof(name))) { ErrOut(reply, cap, "remove_item needs item"); return; }
+    JsonLong(line, "qty", &qty);
+    const HeadlessName *it = Headless_Lookup(kHeadlessItems, kHeadlessItemsCount, name);
+    if (!it || qty < 1 || qty > 0xffff) { ErrOut(reply, cap, "unknown item or qty"); return; }
+    SaveData *save = SaveData_Ptr();
+    if (!save) { ErrOut(reply, cap, "no save data"); return; }
+    BOOL ok = Bag_TryRemoveItem(SaveData_GetBag(save), (u16)it->id, (u16)qty, HEAP_ID_SYSTEM);
+    snprintf(reply, cap, "{\"ok\":%s}", ok ? "true" : "false");
+}
+
 static void CmdTalk(const char *line, char *reply, size_t cap) {
     FieldSystem *fsys = DEBUG_GetFieldSystem();
     if (!fsys || !fsys->playerAvatar) { ErrOut(reply, cap, "not in the field"); return; }
@@ -609,6 +621,7 @@ int HeadlessGame_Command(const char *line, char *reply, size_t cap) {
     else if (strcmp(cmd, "set_var") == 0) CmdSetVar(line, reply, cap);
     else if (strcmp(cmd, "set_flag") == 0) CmdSetFlag(line, reply, cap);
     else if (strcmp(cmd, "give_item") == 0) CmdGiveItem(line, reply, cap);
+    else if (strcmp(cmd, "remove_item") == 0) CmdRemoveItem(line, reply, cap);
     else if (strcmp(cmd, "talk") == 0) CmdTalk(line, reply, cap);
     else if (strcmp(cmd, "objects") == 0) CmdObjects(line, reply, cap);
     else if (strcmp(cmd, "spawn_phenomenon") == 0) CmdSpawnPhenomenon(line, reply, cap);

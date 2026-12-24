@@ -1438,7 +1438,7 @@ VeilstoneCity_BattleGirl3:
 //   FLAG_ARC2_VEILSTONE_B (0x0947) Route 215 crate seen (2.17c; guards the bit-3 add)
 //   FLAG_ARC2_VEILSTONE_C (0x0948) Pokemon Center: Alice + Cyrus hidden (clear only at 57)
 //   FLAG_ARC2_VEILSTONE_D (0x0949) Pokemon Center: Garius hidden (shown only in the 2.17d scene)
-//   FLAG_ARC2_VEILSTONE_E (0x094A) spare
+//   FLAG_ARC2_VEILSTONE_E (0x094A) Maylene trial won, stones still owed (a full bag retries here)
 // Map-local hide flags (cleared on every map load, recomputed in VeilstoneCity_Arc2OnTransition):
 //   0x0030 Looker (newspaper), 0x0031 Maylene, 0x0032 Cyrus, 0x0033 stone box, 0x0034 depot front guards,
 //   0x0035 stock objects that never show in Arc 2 (Dawn, the 'HM02 in the warehouse' grunt)
@@ -1596,6 +1596,12 @@ VeilstoneCity_Arc2Maylene:
     PlaySE SE_CONFIRM_sseq_3
     LockAll
     FacePlayer
+    // Both stones together or neither: a won trial whose bag was full is paid here, with no
+    // second battle, and a fresh trial doesn't start until the pair would fit.
+    GoToIfSet FLAG_ARC2_VEILSTONE_E, VeilstoneCity_Arc2MaylenePay
+    Call VeilstoneCity_Arc2ResolveStone
+    CanFitUniqueItemPair ITEM_KEY_STONE, VAR_0x8004, VAR_RESULT
+    GoToIfEq VAR_RESULT, FALSE, VeilstoneCity_Arc2MayleneBagFull
     Message VeilstoneCity_Text_Arc2MayleneBond
     WaitABPadPress
     Message VeilstoneCity_Text_Arc2MayleneStar
@@ -1618,9 +1624,14 @@ VeilstoneCity_Arc2Maylene:
     StartTrainerBattle TRAINER_LEADER_MAYLENE_METEOR_TRIAL
     CheckWonBattle VAR_RESULT
     GoToIfEq VAR_RESULT, FALSE, VeilstoneCity_Arc2MayleneLost
+    SetFlag FLAG_ARC2_VEILSTONE_E
+VeilstoneCity_Arc2MaylenePay:
+    Call VeilstoneCity_Arc2ResolveStone
+    AddUniqueItemPair ITEM_KEY_STONE, VAR_0x8004, VAR_RESULT
+    GoToIfEq VAR_RESULT, FALSE, VeilstoneCity_Arc2MayleneBagFull
+    ClearFlag FLAG_ARC2_VEILSTONE_E
     Message VeilstoneCity_Text_Arc2MayleneThatsIt
     WaitABPadPress
-    AddItem ITEM_KEY_STONE, 1, VAR_RESULT
     BufferPlayerName 0
     PlayFanfare SEQ_FANFA3_sseq
     Message VeilstoneCity_Text_Arc2GotKeyStone
@@ -1641,12 +1652,7 @@ VeilstoneCity_Arc2Maylene:
     BufferCounterpartName 7
     Message VeilstoneCity_Text_Arc2MayleneYours
     WaitABPadPress
-    // The Mega Stone for the player's starter line
-    GetPlayerStarterSpecies VAR_RESULT
-    SetVar VAR_0x8004, ITEM_TORTERRITE
-    CallIfEq VAR_RESULT, SPECIES_CHIMCHAR, VeilstoneCity_Arc2StoneInfernapite
-    CallIfEq VAR_RESULT, SPECIES_PIPLUP, VeilstoneCity_Arc2StoneEmpoleonite
-    AddItem VAR_0x8004, 1, VAR_RESULT
+    // The Mega Stone for the player's starter line went in with the Key Stone, above
     BufferPlayerName 0
     BufferItemName 1, VAR_0x8004
     PlayFanfare SEQ_FANFA4_sseq
@@ -1667,6 +1673,19 @@ VeilstoneCity_Arc2Maylene:
     WaitFadeScreen
     ReleaseAll
     End
+
+VeilstoneCity_Arc2MayleneBagFull:
+    CallCommonScript CommonScript_BagIsFull
+    CloseMessage
+    ReleaseAll
+    End
+
+VeilstoneCity_Arc2ResolveStone:
+    GetPlayerStarterSpecies VAR_RESULT
+    SetVar VAR_0x8004, ITEM_TORTERRITE
+    CallIfEq VAR_RESULT, SPECIES_CHIMCHAR, VeilstoneCity_Arc2StoneInfernapite
+    CallIfEq VAR_RESULT, SPECIES_PIPLUP, VeilstoneCity_Arc2StoneEmpoleonite
+    Return
 
 VeilstoneCity_Arc2StoneInfernapite:
     SetVar VAR_0x8004, ITEM_INFERNAPITE

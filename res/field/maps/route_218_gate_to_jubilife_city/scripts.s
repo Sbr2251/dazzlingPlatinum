@@ -57,7 +57,13 @@ Route218GateToJubilifeCity_AcceptOldRod:
     Message Route218GateToJubilifeCity_Text_HereYouGo
     SetVar VAR_0x8005, 1
     CallCommonScript CommonScript_AddItemQuantity
+    GoToIfEq VAR_RESULT, FALSE, Route218GateToJubilifeCity_BagFull
     SetFlag FLAG_RECEIVED_OLD_ROD
     GoTo Route218GateToJubilifeCity_DidYouNeedTips
+
+Route218GateToJubilifeCity_BagFull:
+    CloseMessage
+    ReleaseAll
+    End
 
     .balign 4, 0

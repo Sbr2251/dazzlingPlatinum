@@ -980,6 +980,17 @@ LakeVerity_Arc1LaunchpadStepIn:
 // player's column on z30, the clear lane between the portal footprint (z29 x30..34) and the cast on z31: z30 is
 // walkable from Alice at x36 straight through the stair landing to x24, and the stairs are x23..24, z31..37.
 LakeVerity_Arc1OnFrameReturn:
+    CanFitItem ITEM_ECLIPSE_SHARD, 1, VAR_RESULT
+    GoToIfEq VAR_RESULT, TRUE, LakeVerity_Arc1OnFrameReturnStart
+    GoToIfSet FLAG_MAP_LOCAL_0x3F, LakeVerity_Arc1OnFrameReturnWaiting
+    SetFlag FLAG_MAP_LOCAL_0x3F
+    LockAll
+    CallCommonScript CommonScript_BagIsFull
+    CloseMessage
+    ReleaseAll
+LakeVerity_Arc1OnFrameReturnWaiting:
+    End
+LakeVerity_Arc1OnFrameReturnStart:
     LockAll
     SetFlag FLAG_HIDE_LAKE_VERITY_LOW_WATER_PROF_ROWAN
     SetFlag FLAG_HIDE_LAKE_VERITY_LOW_WATER_COUNTERPART

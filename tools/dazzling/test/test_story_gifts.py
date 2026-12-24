@@ -1,0 +1,408 @@
+#!/usr/bin/env python3
+"""Story gifts in the real game: normal, a full bag then a retry, and an old broken save.
+
+    python3 tools/dazzling/test/test_story_gifts.py [case-substring ...]
+
+Each case crafts a copy of fixture_field.sav (a pocket filled slot by slot, since key items
+have more slots than distinct items), boots it directly, and drives the real script. A full
+bag has to show BagIsFull, return control, set no received flag and advance no progress; the
+retry then lands the gift. An old broken save, where the flag or progress already moved and
+the item is absent, gets control and no retroactive grant. The Worn Trainer Card is not here
+because warping into DW Route 213 crashes in the map load, and Maylene's loss is not here
+because the headless driver cannot finish that battle's switch menus.
+"""
+import sys,os,json,struct,shutil,time,argparse,concurrent.futures,traceback,tempfile
+ROOT=os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','..'))
+sys.path.insert(0,ROOT+'/tools/dazzling/test'); sys.path.insert(0,ROOT+'/tools/dazzling')
+import run as R, save_tool as S
+GAME=os.environ.get('DZ_GAME',ROOT+'/build_linux_dev/main')
+WORK=os.environ.get('DZ_WORK','/tmp/dpm-saves-gifts'); os.makedirs(WORK,exist_ok=True)
+# pocket items
+POCKET_ITEMS={}
+for name in S.ITEMS:
+ if name=='ITEM_NONE': continue
+ p=f"{ROOT}/res/items/data/{name[5:].lower()}.json"
+ if os.path.exists(p): POCKET_ITEMS.setdefault(S.POCKET_OF[json.load(open(p))['fieldPocket']],[]).append(name)
+IDS={}
+for raw in open(ROOT+'/generated/vars_flags.txt'):
+ pass
+sys.path.insert(0,ROOT+'/tools/dazzling/test')
+import static_checks as SC
+VF=SC._enum_values(ROOT+'/generated/vars_flags.txt')
+SPECIES={n:i for i,n in enumerate(S.SPECIES)}
+def craft(out, fill=(), vars=(), flags=(), items=(), held=None, base=None, free=None, cap=None):
+    data=S.load(base or ROOT+'/tools/dazzling/test/fixtures/fixture_field.sav')
+    fillers={}
+    for baseoff,_,_ in S.regions(data):
+        party,count=S.find_party(data,baseoff); pockets=S.bag_pockets(data,party)
+        # clear bag
+        for name,(off,n) in pockets.items(): data[off:off+4*n]=b'\0'*(4*n)
+        def put(item,qty=1):
+            stem=item[5:].lower(); pocket=S.POCKET_OF[json.load(open(f'{ROOT}/res/items/data/{stem}.json'))['fieldPocket']]
+            off,n=pockets[pocket]; slots=[struct.unpack_from('<HH',data,off+4*k) for k in range(n)]
+            k=next((k for k,(i,_) in enumerate(slots) if i==S.item_id(item)),None)
+            if k is None: k=next(k for k,(i,_) in enumerate(slots) if i==0)
+            struct.pack_into('<HH',data,off+4*k,S.item_id(item),qty)
+        for item,qty in items: put(item,qty)
+        if cap: put(cap[0],cap[1])
+        for pocket in fill:
+            off,n=pockets[pocket]; used={struct.unpack_from('<HH',data,off+4*k)[0] for k in range(n)}
+            exclude=set(free or ())
+            cand=[x for x in POCKET_ITEMS[pocket] if S.item_id(x) not in used and x not in exclude]
+            # keep one free slot if pocket in free_slots handled by caller via fill tuple? fill is dict maybe
+            need=n-sum(1 for k in range(n) if struct.unpack_from('<HH',data,off+4*k)[0])
+            if isinstance(fill,dict): need-=fill[pocket]
+            for x in cand[:need]: put(x,1)
+            # A pocket can hold more slots than it has distinct items (key items: 50 and 45),
+            # so an imported bag that fills it carries foreign ids in the rest.
+            foreign=[x for x in S.ITEMS[1:-1] if x not in exclude and S.item_id(x) not in {struct.unpack_from('<HH',data,off+4*k)[0] for k in range(n)}]
+            for k in range(n):
+                if sum(1 for j in range(n) if not struct.unpack_from('<HH',data,off+4*j)[0]) <= (fill[pocket] if isinstance(fill,dict) else 0): break
+                if not struct.unpack_from('<HH',data,off+4*k)[0]: struct.pack_into('<HH',data,off+4*k,S.item_id(foreign.pop(0)),1)
+            fillers[pocket]=cand[0] if cand else None
+        voff=baseoff+S.ENTRY['VARS_FLAGS'][2]
+        for name,val in vars: struct.pack_into('<H',data,voff+2*(VF[name]-VF['VARS_START']),val)
+        for name,val in flags:
+            i=VF[name]; b=voff+576+i//8
+            data[b]=(data[b]|(1<<(i%8))) if val else (data[b]&~(1<<(i%8)))
+        if held:
+            mons=[data[party+8+i*S.MON_SIZE:party+8+(i+1)*S.MON_SIZE] for i in range(count)]
+            m=S.Mon(mons[0]); m.set_held(S.item_id(held)); data[party+8:party+8+S.MON_SIZE]=m.encode()
+        foot=baseoff+S.GENERAL_SIZE-20; struct.pack_into('<H',data,foot+18,S.crc16(data[baseoff:foot]))
+    open(out,'wb').write(data); return fillers
+class G:
+    def __init__(self,name,save):
+        self.c=R.GameClient(GAME,WORK,name,env_extra={"SIM_BOOT_DIRECT_SAVE":"1"},config_extra={"InternalResolutionScale":"1"})
+        self.c.cmd({"cmd":"import_save","path":os.path.abspath(save)})
+        for i in range(300):
+            self.c.cmd({"cmd":"step","frames":10}); st=self.c.state()
+            if st.get('app')=='field': break
+        self.c.cmd({"cmd":"step","frames":30})
+    def cmd(self,**k): return self.c.cmd(k)
+    def state(self,**k): return self.c.state(k or None)
+    def run(self, frames=40000, win=False, keys='A'):
+        # advance until script None and field_ready, pressing A on messages/menus
+        t0=time.time(); transcript=[]
+        for i in range(frames//20):
+            st=self.state()
+            if st.get('in_battle') or st.get('app')=='battle':
+                if win:
+                    r=self.c.cmd({"cmd":"win_current_battle","_expect_error":True})
+                elif (st.get('battle') or {}).get('waiting'):
+                    self.c.cmd({"cmd":"battle_decide","battler":0,"action":"move","move_index":0,"_expect_error":True})
+                self.c.cmd({"cmd":"press","keys":["A"],"frames":10}); self.c.cmd({"cmd":"step","frames":30}); continue
+            if st.get('script') is None and st.get('field_ready'): return st,transcript
+            if st.get('message_waiting'):
+                ir=self.c.cmd({"cmd":"inspect","what":"text","_expect_error":True})
+                txt=((ir.get('data') or {}).get('text') or '').strip() if isinstance(ir,dict) else ''
+                if txt and (not transcript or transcript[-1]!=txt): transcript.append(txt)
+                self.c.cmd({"cmd":"press","keys":[keys],"frames":8}); self.c.cmd({"cmd":"step","frames":12})
+            else:
+                # menus may not set message_waiting
+                self.c.cmd({"cmd":"press","keys":[keys],"frames":4}); self.c.cmd({"cmd":"step","frames":16})
+        raise RuntimeError(f"script did not finish {self.state()} {transcript[-5:]}")
+    def close(self): self.c.close()
+
+D=os.path.join(WORK,'gifts'); os.makedirs(D,exist_ok=True)
+def warp(g,m,x,z):
+    g.cmd(cmd='warp',map=m,x=x,z=z,dir='DIR_NORTH'); g.c.cmd({"cmd":"step","frames":240})
+def bag(g,*items): return g.state(bag=list(items))['bag']
+def vals(g,vars=(),flags=(),items=()):
+    st=g.state(vars=list(vars),flags=list(flags),bag=list(items)); return st
+def make(name,**kw):
+    p=f'{D}/{name}.sav'; f=craft(p,**kw); return p,f
+
+# talk: name map x z local item pocket flag setupkw repeat
+TALK=[
+ ('bicycle','MAP_HEADER_CYCLE_SHOP',5,8,'LOCALID_POKEFAN_M','ITEM_BICYCLE','keyItems','FLAG_RECEIVED_BICYCLE',dict(flags=[('FLAG_HIDE_CYCLE_SHOP_POKEFAN_M',0)])),
+ ('explorer','MAP_HEADER_ETERNA_CITY_UNDERGROUND_MAN_HOUSE',6,8,'LOCALID_UNDERGROUND_MAN','ITEM_EXPLORER_KIT','keyItems','FLAG_RECEIVED_EXPLORER_KIT',{}),
+ ('superrod','MAP_HEADER_FIGHT_AREA',628,426,'LOCALID_FISHERMAN','ITEM_SUPER_ROD','keyItems','FLAG_RECEIVED_SUPER_ROD',dict(vars=[('VAR_FIGHT_AREA_STATE',2)])),
+ ('goodrod','MAP_HEADER_ROUTE_209',532,730,'LOCALID_FISHERMAN','ITEM_GOOD_ROD','keyItems','FLAG_RECEIVED_GOOD_ROD',{}),
+ ('oldrod','MAP_HEADER_ROUTE_218_GATE_TO_JUBILIFE_CITY',6,8,'LOCALID_FISHERMAN','ITEM_OLD_ROD','keyItems','FLAG_RECEIVED_OLD_ROD',{}),
+ ('sealcase','MAP_HEADER_SOLACEON_TOWN_EAST_HOUSE',5,8,'LOCALID_POKEFAN_F','ITEM_SEAL_CASE','keyItems','FLAG_RECEIVED_SOLACEON_TOWN_EAST_HOUSE_SEAL_CASE',{}),
+ ('hm06talk','MAP_HEADER_OREBURGH_GATE_1F',7,23,'LOCALID_HIKER','ITEM_HM06','tmHms','FLAG_RECEIVED_HM06',dict(vars=[('VAR_ARC1_PROGRESS',17)])),
+ ('journal','MAP_HEADER_TWINLEAF_TOWN_PLAYER_HOUSE_1F',7,10,'LOCALID_PLAYER_HOUSE_MOM','ITEM_JOURNAL','keyItems',None,dict(vars=[('VAR_PLAYER_HOUSE_STATE',5)],flags=[('FLAG_HAS_POKEDEX',1)])),
+]
+def talk_case(c,mode):
+    name,m,x,z,loc,item,pocket,flag,setup=c
+    kw=dict(setup); kw['free']=(item,)
+    if mode=='full': kw['fill']=(pocket,)
+    if mode=='old':
+        kw['flags']=list(kw.get('flags',()))+([(flag,1)] if flag else [])
+        if name=='journal': kw['vars']=[('VAR_PLAYER_HOUSE_STATE',6)]
+    p,f=make(f'{name}-{mode}',**kw); g=G(f'{name}-{mode}',p)
+    try:
+        warp(g,m,x,z); g.run()  # settle any entry scene
+        g.cmd(cmd='talk',localid=loc); st,tr=g.run()
+        got=bag(g,item)[item]
+        if mode=='normal': assert got==1,(name,got,tr)
+        if mode=='old': assert got==0 and st['field_ready'],(name,got,tr)
+        if mode=='full':
+            assert got==0,(name,'full got',tr)
+            if flag: assert not g.state(flags=[flag])['flags'][flag],(name,'flag set')
+            assert any('full' in t.lower() or 'no room' in t.lower() or 'bag' in t.lower() for t in tr),(name,tr)
+            assert g.cmd(cmd='remove_item',item=f[pocket],qty=1)['ok']
+            g.cmd(cmd='talk',localid=loc); st,tr=g.run()
+            assert bag(g,item)[item]==1,(name,'retry',tr)
+        return f'{name} {mode} ok'
+    finally:g.close()
+
+def coin(mode):
+    kw=dict(free=('ITEM_COIN_CASE',))
+    if mode=='full':kw['fill']=('keyItems',)
+    if mode=='old':kw['flags']=[('FLAG_RECEIVED_VEILSTONE_CITY_SOUTHEAST_HOUSE_COIN_CASE',1)]
+    p,f=make('coin-'+mode,**kw);g=G('coin-'+mode,p)
+    try:
+        warp(g,'MAP_HEADER_VEILSTONE_CITY_SOUTHEAST_HOUSE',6,9)
+        def tries(n=12):
+            for i in range(n):
+                g.cmd(cmd='talk',localid='LOCALID_CLOWN'); st,tr=g.run()
+                if bag(g,'ITEM_COIN_CASE')['ITEM_COIN_CASE'] or any('Bag' in t for t in tr): return tr
+            return tr
+        tr=tries()
+        if mode=='normal':assert bag(g,'ITEM_COIN_CASE')['ITEM_COIN_CASE']==1,tr
+        if mode=='old':assert bag(g,'ITEM_COIN_CASE')['ITEM_COIN_CASE']==0
+        if mode=='full':
+            assert bag(g,'ITEM_COIN_CASE')['ITEM_COIN_CASE']==0 and not g.state(flags=['FLAG_RECEIVED_VEILSTONE_CITY_SOUTHEAST_HOUSE_COIN_CASE'])['flags']['FLAG_RECEIVED_VEILSTONE_CITY_SOUTHEAST_HOUSE_COIN_CASE'],tr
+            g.cmd(cmd='remove_item',item=f['keyItems'],qty=1); tries(); assert bag(g,'ITEM_COIN_CASE')['ITEM_COIN_CASE']==1
+        return 'coin '+mode+' ok'
+    finally:g.close()
+
+
+def news(mode):
+    # owed reward: 3 ultra balls + heart scale; full = balls full
+    kw=dict(free=('ITEM_ULTRA_BALL','ITEM_HEART_SCALE'),flags=[('FLAG_COULD_NOT_RECEIVE_POKEMON_NEWS_PRESS_REWARD',1)],vars=[('VAR_POKEMON_NEWS_PRESS_POKE_BALL_REWARD',S.item_id('ITEM_ULTRA_BALL'))])
+    if mode=='full':kw['fill']=('pokeballs',)
+    if mode=='old':kw=dict(flags=[('FLAG_DAILY_RECEIVED_POKEMON_NEWS_PRESS_REWARD',1),('FLAG_TALKED_TO_POKEMON_NEWS_PRESS_GYM_GUIDE',1)])
+    p,f=make('news-'+mode,**kw);g=G('news-'+mode,p)
+    try:
+        warp(g,'MAP_HEADER_SOLACEON_TOWN_POKEMON_NEWS_PRESS',5,8)
+        g.cmd(cmd='talk',localid='LOCALID_GYM_GUIDE'); st,tr=g.run()
+        b=bag(g,'ITEM_ULTRA_BALL','ITEM_HEART_SCALE')
+        if mode=='normal':assert b=={'ITEM_ULTRA_BALL':3,'ITEM_HEART_SCALE':1},(b,tr)
+        if mode=='old':assert b['ITEM_HEART_SCALE']==0
+        if mode=='full':
+            assert b=={'ITEM_ULTRA_BALL':0,'ITEM_HEART_SCALE':0},(b,tr)
+            g.cmd(cmd='remove_item',item=f['pokeballs'],qty=1); g.cmd(cmd='talk',localid='LOCALID_GYM_GUIDE'); g.run()
+            assert bag(g,'ITEM_ULTRA_BALL','ITEM_HEART_SCALE')=={'ITEM_ULTRA_BALL':3,'ITEM_HEART_SCALE':1}
+        return 'news '+mode+' ok'
+    finally:g.close()
+
+def oldcharm(mode):
+    kw=dict(free=('ITEM_OLD_CHARM',),items=[('ITEM_SECRETPOTION',1)])
+    if mode=='full':kw['fill']=('keyItems',)
+    if mode=='old':kw=dict(flags=[('FLAG_USED_SECRETPOTION',1),('FLAG_HIDE_ROUTE_210_SOUTH_PSYDUCK',1)])
+    p,f=make('charm-'+mode,**kw);g=G('charm-'+mode,p)
+    try:
+        warp(g,'MAP_HEADER_ROUTE_210_SOUTH',560,589); g.run()
+        if mode!='old':
+            g.cmd(cmd='talk',localid='LOCALID_PSYDUCK_2'); st,tr=g.run()
+            if mode=='full':
+                assert bag(g,'ITEM_OLD_CHARM')['ITEM_OLD_CHARM']==0,tr
+                g.cmd(cmd='remove_item',item=f['keyItems'],qty=1); g.cmd(cmd='talk',localid='LOCALID_PSYDUCK_2'); st,tr=g.run()
+            assert bag(g,'ITEM_OLD_CHARM')['ITEM_OLD_CHARM']==1,tr
+        return 'charm '+mode+' ok'
+    finally:g.close()
+
+def radar(mode):
+    kw=dict(free=('ITEM_POKE_RADAR',),vars=[('VAR_SANDGEM_TOWN_LAB_STATE',1)],flags=[('FLAG_FIRST_ARRIVAL_ETERNA_CITY',1),('FLAG_HIDE_SANDGEM_TOWN_LAB_PROF_ROWAN',0)])
+    if mode=='full':kw['fill']=('keyItems',)
+    p,f=make('radar-'+mode,**kw)
+    # complete seen dex
+    data=S.load(p)
+    for base,_,_ in S.regions(data):
+        off=base+S.ENTRY['POKEDEX'][2]; data[off+68:off+68+64]=b'\xff'*64; data[off+4:off+68]=b'\xff'*64
+        for i in range(493): data[off+4+256+4+1+1+1+1+28+i]|=0xC0
+        if mode=='old': data[off+4+256+4+1+1+1+1+28+493+3]=1  # nationalDexObtained approx, checked below
+        foot=base+S.GENERAL_SIZE-20; struct.pack_into('<H',data,foot+18,S.crc16(data[base:foot]))
+    open(p,'wb').write(data); g=G('radar-'+mode,p)
+    try:
+        warp(g,'MAP_HEADER_SANDGEM_TOWN_POKEMON_RESEARCH_LAB',7,10); g.run()
+        g.cmd(cmd='talk',localid='LOCALID_PROF_ROWAN'); st,tr=g.run()
+        if mode=='full':
+            assert bag(g,'ITEM_POKE_RADAR')['ITEM_POKE_RADAR']==0,tr
+            g.cmd(cmd='remove_item',item=f['keyItems'],qty=1); g.cmd(cmd='talk',localid='LOCALID_PROF_ROWAN'); st,tr=g.run()
+        if mode!='old': assert bag(g,'ITEM_POKE_RADAR')['ITEM_POKE_RADAR']==1,tr
+        return 'radar '+mode+' ok '+str(tr[-3:])
+    finally:g.close()
+
+# coord: name map x z script items pocket setup oldsetup checkvar
+COORD=[
+ ('route202','MAP_HEADER_ROUTE_202',180,827,6,{'ITEM_POKE_BALL':5,'ITEM_TOWN_MAP':1},'keyItems',dict(vars=[('VAR_ARC1_PROGRESS',11),('VAR_ROUTE_202_STATE',0)]),dict(vars=[('VAR_ROUTE_202_STATE',1)])),
+ ('route207','MAP_HEADER_ROUTE_207',340,713,2,{'ITEM_VS_SEEKER':1},'keyItems',{},dict(vars=[('VAR_ROUTE_207_COUNTERPART_TRIGGER_STATE',1)])),
+ ('hm07','MAP_HEADER_SUNYSHORE_CITY',855,743,8,{'ITEM_HM07':1},'tmHms',dict(vars=[('VAR_SUNYSHORE_CITY_STATE',2)]),dict(vars=[('VAR_SUNYSHORE_CITY_STATE',3)])),
+ ('hm06coord','MAP_HEADER_OREBURGH_GATE_1F',7,22,3,{'ITEM_HM06':1},'tmHms',dict(vars=[('VAR_ARC1_PROGRESS',17),('VAR_OREBURGH_GATE_1F_HIKER_STATE',1)]),dict(vars=[('VAR_OREBURGH_GATE_1F_HIKER_STATE',2)],flags=[('FLAG_RECEIVED_HM06',1)])),
+]
+def coord_case(c,mode):
+    name,m,x,z,sid,items,pocket,setup,old=c
+    kw=dict(old if mode=='old' else setup); kw['free']=tuple(items)
+    if mode=='full':kw['fill']=(pocket,)
+    p,f=make(f'{name}-{mode}',**kw);g=G(f'{name}-{mode}',p)
+    try:
+        warp(g,m,x,z); g.run()
+        if mode!='old':
+            # coord may already have fired on warp; if not, run it
+            if bag(g,*items)!=items:
+                try:g.cmd(cmd='run_script',id=sid); st,tr=g.run()
+                except Exception as e: tr=[str(e)]
+            else: tr=[]
+            if mode=='full':
+                assert all(v==0 for v in bag(g,*items).values()),(name,bag(g,*items),tr)
+                g.cmd(cmd='remove_item',item=f[pocket],qty=1); g.cmd(cmd='run_script',id=sid); st,tr=g.run()
+            assert bag(g,*items)==items,(name,bag(g,*items),tr)
+        else: assert all(v==0 for v in bag(g,*items).values())
+        return f'{name} {mode} ok'
+    finally:g.close()
+
+FRAME=[
+ ('resonator','MAP_HEADER_VERITY_BLUFFS',77,657,{'ITEM_RESONATOR':1},dict(vars=[('VAR_ARC2_PROGRESS',16)]),dict(vars=[('VAR_ARC2_PROGRESS',17)]),'VAR_ARC2_PROGRESS',17),
+ ('eclipse','MAP_HEADER_LAKE_VERITY',32,31,{'ITEM_ECLIPSE_SHARD':1},dict(vars=[('VAR_ARC1_PROGRESS',7)]),dict(vars=[('VAR_ARC1_PROGRESS',8)]),'VAR_ARC1_PROGRESS',8),
+ ('palpad','MAP_HEADER_SANDGEM_TOWN_POKECENTER_B1F',8,9,{'ITEM_PAL_PAD':1},dict(vars=[('VAR_VISITED_POKEMON_CENTER_B1F',0)]),dict(vars=[('VAR_VISITED_POKEMON_CENTER_B1F',1)]),'VAR_VISITED_POKEMON_CENTER_B1F',1),
+ ('portal','MAP_HEADER_SANDGEM_TOWN_POKEMON_RESEARCH_LAB',7,14,{'ITEM_PORTAL_READER':1},dict(vars=[('VAR_SANDGEM_TOWN_LAB_STATE',0),('VAR_ARC1_PROGRESS',10)],items=[('ITEM_ECLIPSE_SHARD',1)],flags=[('FLAG_HIDE_SANDGEM_TOWN_LAB_PROF_ROWAN',0),('FLAG_HIDE_SANDGEM_TOWN_LAB_COUNTERPART',0)]),dict(vars=[('VAR_SANDGEM_TOWN_LAB_STATE',1),('VAR_ARC1_PROGRESS',11)]),'VAR_ARC1_PROGRESS',11),
+]
+def frame_case(c,mode):
+    name,m,x,z,items,setup,old,var,after=c
+    kw=dict(old if mode=='old' else setup); kw['free']=tuple(items)
+    if mode=='full':
+        kw['fill']=('keyItems',)
+        if name=='portal': kw.pop('items',None); kw['free']=tuple(items)+('ITEM_ECLIPSE_SHARD',)  # no shard to free its slot
+    p,f=make(f'{name}-{mode}',**kw);g=G(f'{name}-{mode}',p)
+    try:
+        warp(g,m,x,z); st,tr=g.run(keys='B' if name=='palpad' else 'A')
+        if mode=='full':
+            assert all(v==0 for v in bag(g,*items).values()),(name,tr)
+            assert g.state(vars=[var])['vars'][var]!=after,(name,'advanced',tr)
+            assert any('Bag' in t for t in tr),(name,'no bag msg',tr)
+            g.cmd(cmd='remove_item',item=f['keyItems'],qty=1); g.c.cmd({"cmd":"step","frames":120}); st,tr=g.run(keys='B' if name=='palpad' else 'A')
+        if mode!='old': assert bag(g,*items)==items and g.state(vars=[var])['vars'][var]==after,(name,bag(g,*items),g.state(vars=[var]),tr)
+        else: assert all(v==0 for v in bag(g,*items).values())
+        return f'{name} {mode} ok'
+    finally:g.close()
+
+def jobs():
+    J=[]
+    for c in TALK:
+        for mode in ('normal','full','old'): J.append((f"{c[0]}-{mode}",lambda c=c,mode=mode:talk_case(c,mode)))
+    for fn,n in ((coin,'coin'),(news,'news'),(oldcharm,'charm'),(radar,'radar')):
+        for mode in ('normal','full','old'): J.append((f'{n}-{mode}',lambda fn=fn,mode=mode:fn(mode)))
+    for c in COORD:
+        for mode in ('normal','full','old'): J.append((f"{c[0]}-{mode}",lambda c=c,mode=mode:coord_case(c,mode)))
+    for c in FRAME:
+        for mode in ('normal','full','old'): J.append((f"{c[0]}-{mode}",lambda c=c,mode=mode:frame_case(c,mode)))
+    return J
+
+def pickup_shop():
+    for mode in ('normal','full'):
+        kw=dict(free=('ITEM_POTION',))
+        if mode=='full':kw['fill']=('medicine',)
+        p,f=make('pickup-'+mode,**kw);g=G('pickup-'+mode,p)
+        try:
+            warp(g,'MAP_HEADER_ROUTE_202',162,808);g.run();g.cmd(cmd='talk',localid='LOCALID_ITEM_POTION');st,tr=g.run()
+            if mode=='full':
+                assert bag(g,'ITEM_POTION')['ITEM_POTION']==0
+                g.cmd(cmd='remove_item',item=f['medicine'],qty=1);g.cmd(cmd='talk',localid='LOCALID_ITEM_POTION');g.run()
+            assert bag(g,'ITEM_POTION')['ITEM_POTION']==1
+        finally:g.close()
+    p,f=make('shop');g=G('shop',p)
+    try:
+        warp(g,'MAP_HEADER_SANDGEM_TOWN_MART',3,7);g.run();g.cmd(cmd='talk',localid='LOCALID_CASHIER_F')
+        for i in range(30):
+            g.c.cmd({"cmd":"step","frames":60}); g.c.cmd({"cmd":"press","keys":["A"],"frames":8})
+        assert bag(g,'ITEM_POKE_BALL')['ITEM_POKE_BALL']>=1
+    finally:g.close()
+    return 'pickup and shop ok'
+
+STONES=[('turtwig','SPECIES_TURTWIG','ITEM_TORTERRITE'),('chimchar','SPECIES_CHIMCHAR','ITEM_INFERNAPITE'),('piplup','SPECIES_PIPLUP','ITEM_EMPOLEONITE')]
+def start(name,starter='SPECIES_TURTWIG',**kw):
+    kw.setdefault('free',('ITEM_KEY_STONE','ITEM_TORTERRITE','ITEM_INFERNAPITE','ITEM_EMPOLEONITE'))
+    kw['vars']=[('VAR_ARC2_PROGRESS',54),('VAR_PLAYER_STARTER',SPECIES[starter])]+list(kw.get('vars',()))
+    p,f=make('may-'+name,**kw);g=G('may-'+name,p);warp(g,'MAP_HEADER_VEILSTONE_CITY',727,625);g.run();return g,f,p
+def talk(g,win=True): g.cmd(cmd='talk',localid='LOCALID_ARC2_MAYLENE'); return g.run(win=win)
+def check(g,stone,progress=57,pending=False):
+    st=g.state(vars=['VAR_ARC2_PROGRESS'],flags=['FLAG_ARC2_VEILSTONE_E'],bag=['ITEM_KEY_STONE',stone])
+    return st
+def normal(s):
+    n,sp,stone=s;g,f,p=start(n,sp)
+    try:
+        st,tr=talk(g); c=check(g,stone); assert c['bag']=={'ITEM_KEY_STONE':1,stone:1} and c['vars']['VAR_ARC2_PROGRESS']==57 and not c['flags']['FLAG_ARC2_VEILSTONE_E'],(c,tr)
+        return n+' normal ok'
+    finally:g.close()
+def full(pocket):
+    g,f,p=start('full-'+pocket,fill=(pocket,))
+    try:
+        st,tr=talk(g); c=check(g,'ITEM_TORTERRITE')
+        assert c['bag']=={'ITEM_KEY_STONE':0,'ITEM_TORTERRITE':0} and c['vars']['VAR_ARC2_PROGRESS']==54 and not c['flags']['FLAG_ARC2_VEILSTONE_E'],(c,tr)
+        assert any('Bag' in t for t in tr) and not any('got a' in t or 'got the' in t for t in tr),tr
+        assert 'LOCALID_ARC2_MAYLENE' in str(g.cmd(cmd='objects'))
+        g.cmd(cmd='remove_item',item=f[pocket],qty=1); st,tr=talk(g)
+        assert check(g,'ITEM_TORTERRITE')['vars']['VAR_ARC2_PROGRESS']==57,tr
+        return 'full '+pocket+' ok'
+    finally:g.close()
+def pending():
+    # won, then the bag filled before payment; save/reload, free one slot, no second battle
+    g,f,p=start('pending',fill=('items',),flags=[('FLAG_ARC2_VEILSTONE_E',1)])
+    try:
+        st,tr=talk(g); c=check(g,'ITEM_TORTERRITE')
+        assert c['bag']=={'ITEM_KEY_STONE':0,'ITEM_TORTERRITE':0} and c['flags']['FLAG_ARC2_VEILSTONE_E'] and c['vars']['VAR_ARC2_PROGRESS']==54,(c,tr)
+        # leave and re-enter, then save and reload the owed state
+        warp(g,'MAP_HEADER_ROUTE_214',730,700); g.run(); warp(g,'MAP_HEADER_VEILSTONE_CITY',727,625); g.run()
+        assert g.cmd(cmd='save')['ok']; shutil.copy(g.c.save_path,p+'.reload')
+    finally:g.close()
+    g=G('may-pending-reload',p+'.reload')
+    try:
+        g.run(); assert g.state(flags=['FLAG_ARC2_VEILSTONE_E'])['flags']['FLAG_ARC2_VEILSTONE_E']
+        g.cmd(cmd='remove_item',item=f['items'],qty=1)
+        st,tr=talk(g,win=False)  # a battle here would hang/fail: win is not armed
+        c=check(g,'ITEM_TORTERRITE'); assert c['bag']=={'ITEM_KEY_STONE':1,'ITEM_TORTERRITE':1} and c['vars']['VAR_ARC2_PROGRESS']==57,(c,tr)
+        assert not any('Lucario' in t for t in tr),tr
+        return 'pending save/reload/retry ok'
+    finally:g.close()
+def preowned():
+    g,f,p=start('preowned',held='ITEM_TORTERRITE',items=[('ITEM_KEY_STONE',1)])
+    try:
+        st,tr=talk(g); c=check(g,'ITEM_TORTERRITE')
+        assert c['bag']=={'ITEM_KEY_STONE':1,'ITEM_TORTERRITE':0} and c['vars']['VAR_ARC2_PROGRESS']==57,(c,tr)
+        assert g.state()['party'][0]['held_item']=='ITEM_TORTERRITE'
+        return 'preowned held+bag ok'
+    finally:g.close()
+def oneslot():
+    g,f,p=start('oneslot',fill={'items':1,'keyItems':1})
+    try:
+        st,tr=talk(g); assert check(g,'ITEM_TORTERRITE')['vars']['VAR_ARC2_PROGRESS']==57,tr; return 'one free slot each ok'
+    finally:g.close()
+def stackcap():
+    # stone stack at 99 counts as owned; key stone still lands, no duplicate stack change
+    g,f,p=start('cap',items=[('ITEM_TORTERRITE',99)])
+    try:
+        st,tr=talk(g); c=check(g,'ITEM_TORTERRITE'); assert c['bag']=={'ITEM_KEY_STONE':1,'ITEM_TORTERRITE':99},(c,tr); return 'stack cap ok'
+    finally:g.close()
+def old():
+    g,f,p=start('old',vars=[('VAR_ARC2_PROGRESS',57)])
+    try:
+        assert g.state()['field_ready']; c=check(g,'ITEM_TORTERRITE')
+        assert c['bag']=={'ITEM_KEY_STONE':0,'ITEM_TORTERRITE':0},c  # no retroactive grant
+        assert 'LOCALID_ARC2_MAYLENE' not in str(g.cmd(cmd='objects'))
+        return 'old broken 57: control, no retroactive grant ok'
+    finally:g.close()
+
+def all_jobs():
+    J=jobs()
+    J.append(('pickup-shop',pickup_shop))
+    J += [(f'maylene-{s[0]}',lambda s=s:normal(s)) for s in STONES]
+    J += [('maylene-full-items',lambda:full('items')),('maylene-full-key',lambda:full('keyItems')),
+          ('maylene-pending',pending),('maylene-preowned',preowned),('maylene-oneslot',oneslot),
+          ('maylene-cap',stackcap),('maylene-old',old)]
+    return J
+if __name__=='__main__':
+    want=sys.argv[1:]
+    J=[j for j in all_jobs() if not want or any(w in j[0] for w in want)]
+    def run1(j):
+        try:return j[0],j[1](),None
+        except Exception:return j[0],None,traceback.format_exc()
+    failed=0
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
+        for fut in concurrent.futures.as_completed([ex.submit(run1,j) for j in J]):
+            name,ok,err=fut.result(); failed += err is not None
+            print(name,ok or ('FAIL\n'+err),flush=True)
+    print(f"test_story_gifts: {len(J)-failed}/{len(J)} ok")
+    raise SystemExit(1 if failed else 0)

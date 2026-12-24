@@ -45,6 +45,7 @@ SunyshoreCity_SetFlintPositionAtGate:
 
 SunyshoreCity_CoordEvent_RivalAndJasmine:
     LockAll
+    GoToIfCannotFitItem ITEM_HM07, 1, VAR_RESULT, SunyshoreCity_BagFull
     ApplyMovement LOCALID_JASMINE, SunyshoreCity_Movement_JasmineNoticePlayer
     WaitMovement
     ClearFlag FLAG_HIDE_SUNYSHORE_CITY_RIVAL
@@ -56,6 +57,12 @@ SunyshoreCity_CoordEvent_RivalAndJasmine:
     GoToIfEq VAR_0x8004, 855, SunyshoreCity_RivalEnterX855
     GoToIfEq VAR_0x8004, 856, SunyshoreCity_RivalEnterX856
     GoToIfEq VAR_0x8004, 857, SunyshoreCity_RivalEnterX857
+    End
+
+SunyshoreCity_BagFull:
+    CallCommonScript CommonScript_BagIsFull
+    CloseMessage
+    ReleaseAll
     End
 
 SunyshoreCity_RivalEnterX853:

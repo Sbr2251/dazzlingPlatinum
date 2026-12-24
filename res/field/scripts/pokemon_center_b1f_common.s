@@ -13,6 +13,17 @@
     ScriptEntryEnd
 
 PokemonCenterB1FCommon_OnFrame_ReceivePalPad:
+    CanFitItem ITEM_PAL_PAD, 1, VAR_RESULT
+    GoToIfEq VAR_RESULT, TRUE, PokemonCenterB1FCommon_OnFrame_ReceivePalPadStart
+    GoToIfSet FLAG_MAP_LOCAL_0x3F, PokemonCenterB1FCommon_OnFrame_ReceivePalPadWaiting
+    SetFlag FLAG_MAP_LOCAL_0x3F
+    LockAll
+    CallCommonScript CommonScript_BagIsFull
+    CloseMessage
+    ReleaseAll
+PokemonCenterB1FCommon_OnFrame_ReceivePalPadWaiting:
+    End
+PokemonCenterB1FCommon_OnFrame_ReceivePalPadStart:
     LockAll
     Message PokemonCenterB1FCommon_Text_HelloRightThisWay
     CloseMessage

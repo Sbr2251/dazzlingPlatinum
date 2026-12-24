@@ -579,6 +579,17 @@ VerityBluffs_Arc2OnFrameBack:
 // 16: morning at the rockslide, player (77,657), Alice (77,656), Cyrus (77,658). Alice hands over the Resonator,
 // then the cracked rock at (80,657) is the stock field-move rock (FieldMoves_Rock, the Resonator path).
 VerityBluffs_Arc2OnFrameResonator:
+    CanFitItem ITEM_RESONATOR, 1, VAR_RESULT
+    GoToIfEq VAR_RESULT, TRUE, VerityBluffs_Arc2OnFrameResonatorStart
+    GoToIfSet FLAG_MAP_LOCAL_0x1E, VerityBluffs_Arc2OnFrameResonatorWaiting
+    SetFlag FLAG_MAP_LOCAL_0x1E
+    LockAll
+    CallCommonScript CommonScript_BagIsFull
+    CloseMessage
+    ReleaseAll
+VerityBluffs_Arc2OnFrameResonatorWaiting:
+    End
+VerityBluffs_Arc2OnFrameResonatorStart:
     LockAll
     WaitTime 20, VAR_RESULT
     ApplyMovement LOCALID_PLAYER, VerityBluffs_Movement_FaceNorth

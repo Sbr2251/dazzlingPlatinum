@@ -83,6 +83,7 @@ SolaceonTownEastHouse_PokefanF:
     SetVar VAR_0x8004, ITEM_SEAL_CASE
     SetVar VAR_0x8005, 1
     CallCommonScript CommonScript_AddItemQuantity
+    GoToIfEq VAR_RESULT, FALSE, SolaceonTownEastHouse_BagFull
     SetFlag FLAG_RECEIVED_SOLACEON_TOWN_EAST_HOUSE_SEAL_CASE
     Call SolaceonTownEastHouse_GiveRandomSeals
     Message SolaceonTownEastHouse_Text_IllExplainHowSealsWork
@@ -116,5 +117,10 @@ SolaceonTownEastHouse_GiveRandomSeals:
     AddVar VAR_0x8007, 43
     GiveOrTakeSeal VAR_0x8007, 1
     Return
+
+SolaceonTownEastHouse_BagFull:
+    CloseMessage
+    ReleaseAll
+    End
 
     .balign 4, 0

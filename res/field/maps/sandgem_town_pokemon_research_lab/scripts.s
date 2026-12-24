@@ -139,6 +139,19 @@ SandgemTownLab_Dummy4:
 SandgemTownLab_OnFrame_GetPokedex:
     // Arc 1 scene 9: Rowan's lab. Garius is already at the desk; Pokedexes, then the Eclipse Shard
     // changes hands. The stock intro below (SandgemTownPokemonResearchLab_Unused_StockIntro) is unreachable.
+    CanFitItem ITEM_PORTAL_READER, 1, VAR_RESULT
+    GoToIfEq VAR_RESULT, TRUE, SandgemTownLab_OnFrame_GetPokedexStart
+    CheckItem ITEM_ECLIPSE_SHARD, 1, VAR_RESULT
+    GoToIfEq VAR_RESULT, TRUE, SandgemTownLab_OnFrame_GetPokedexStart
+    GoToIfSet FLAG_MAP_LOCAL_0x3F, SandgemTownLab_OnFrame_GetPokedexWaiting
+    SetFlag FLAG_MAP_LOCAL_0x3F
+    LockAll
+    CallCommonScript CommonScript_BagIsFull
+    CloseMessage
+    ReleaseAll
+SandgemTownLab_OnFrame_GetPokedexWaiting:
+    End
+SandgemTownLab_OnFrame_GetPokedexStart:
     LockAll
     ApplyMovement 3, SandgemTownLab_Movement_CounterpartWalkToProfRowan
     ApplyMovement LOCALID_PLAYER, SandgemTownLab_Movement_PlayerWalkToProfRowan
@@ -650,6 +663,8 @@ SandgemTownLab_SoYouveSeenAllPokemon:
     End
 
 SandgemTownLab_EnableNationalDex:
+    // Oak's upgrade ends with Rowan's Poke Radar, so the whole scene waits for room for it
+    GoToIfCannotFitItem ITEM_POKE_RADAR, 1, VAR_RESULT, SandgemTownLab_BagFull
     GetPlayerDir VAR_0x8007
     CallIfEq VAR_0x8007, DIR_NORTH, SandgemTownLab_PlayerWalkFromSouthToSouthFromProfRowan
     CallIfEq VAR_0x8007, DIR_SOUTH, SandgemTownLab_PlayerWalkFromNorthToSouthFromProfRowan
@@ -703,6 +718,12 @@ SandgemTownLab_EnableNationalDex:
     CallCommonScript CommonScript_AddItemQuantity
     Message SandgemTownLab_Text_ThatsThePokemonRadar
     WaitButton
+    CloseMessage
+    ReleaseAll
+    End
+
+SandgemTownLab_BagFull:
+    CallCommonScript CommonScript_BagIsFull
     CloseMessage
     ReleaseAll
     End

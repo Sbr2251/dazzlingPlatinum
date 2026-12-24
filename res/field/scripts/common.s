@@ -794,14 +794,27 @@ CommonScript_AddItemQuantityNoLineFeed:
     ReturnCommonScript
     End
 
+// Both quantity helpers answer in VAR_RESULT: TRUE once the item is in the bag, FALSE after
+// showing BagIsFull. Nothing has moved between the fit check and the add, so checking first is
+// what keeps a full bag from hearing the obtain fanfare, and the branch on the add itself comes
+// before VAR_RESULT is reused for the pocket.
 CommonScript_InternalAddItemQuantityNoLineFeed:
+    GoToIfCannotFitItem VAR_0x8004, VAR_0x8005, VAR_RESULT, CommonScript_AddItemBagIsFull
     Call CommonScript_GetBagPocketForItem
     AddItem VAR_0x8004, VAR_0x8005, VAR_RESULT
+    GoToIfEq VAR_RESULT, FALSE, CommonScript_AddItemBagIsFull
     GetItemPocket VAR_0x8004, VAR_RESULT
     CallIfEq VAR_RESULT, POCKET_KEY_ITEMS, CommonScript_ObtainedKeyItem
     CallIfNe VAR_RESULT, POCKET_KEY_ITEMS, CommonScript_PrepareMessageObtainedItem
     Message CommonStrings_Text_PutItemInPocket
     WaitButton
+    SetVar VAR_RESULT, TRUE
+    Return
+
+CommonScript_AddItemBagIsFull:
+    Message CommonStrings_Text_BagIsFull
+    WaitButton
+    SetVar VAR_RESULT, FALSE
     Return
 
 CommonScript_AddItemQuantity:
@@ -810,12 +823,15 @@ CommonScript_AddItemQuantity:
     End
 
 CommonScript_InternalAddItemQuantity:
+    GoToIfCannotFitItem VAR_0x8004, VAR_0x8005, VAR_RESULT, CommonScript_AddItemBagIsFull
     Call CommonScript_GetBagPocketForItem
     AddItem VAR_0x8004, VAR_0x8005, VAR_RESULT
+    GoToIfEq VAR_RESULT, FALSE, CommonScript_AddItemBagIsFull
     GetItemPocket VAR_0x8004, VAR_RESULT
     CallIfEq VAR_RESULT, POCKET_KEY_ITEMS, CommonScript_ObtainedKeyItem
     CallIfNe VAR_RESULT, POCKET_KEY_ITEMS, CommonScript_PrepareMessageObtainedItem
     Message CommonStrings_Text_PutItemInPocket_ArrowPrompt
+    SetVar VAR_RESULT, TRUE
     Return
 
 CommonScript_ObtainedKeyItem:

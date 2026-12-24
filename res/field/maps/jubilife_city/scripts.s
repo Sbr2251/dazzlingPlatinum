@@ -1637,8 +1637,14 @@ JubilifeCity_Clown1CorrectAnswer:
     Message JubilifeCity_Text_HeresPoketchCoupon1
     SetVar VAR_0x8004, ITEM_COUPON_1
     SetVar VAR_0x8005, 1
-    SetFlag FLAG_RECEIVED_COUPON_1
     CallCommonScript CommonScript_AddItemQuantityNoLineFeed
+    GoToIfEq VAR_RESULT, FALSE, JubilifeCity_BagFull
+    SetFlag FLAG_RECEIVED_COUPON_1
+    CloseMessage
+    ReleaseAll
+    End
+
+JubilifeCity_BagFull:
     CloseMessage
     ReleaseAll
     End
@@ -1677,8 +1683,9 @@ JubilifeCity_Clown2CorrectAnswer:
     Message JubilifeCity_Text_HeresPoketchCoupon2
     SetVar VAR_0x8004, ITEM_COUPON_2
     SetVar VAR_0x8005, 1
-    SetFlag FLAG_RECEIVED_COUPON_2
     CallCommonScript CommonScript_AddItemQuantityNoLineFeed
+    GoToIfEq VAR_RESULT, FALSE, JubilifeCity_BagFull
+    SetFlag FLAG_RECEIVED_COUPON_2
     CloseMessage
     ReleaseAll
     End
@@ -1718,8 +1725,9 @@ JubilifeCity_Clown3CorrectAnswer:
     SetPosition LOCALID_POKETCH_CO_PRESIDENT, 174, 1, 771, DIR_SOUTH
     SetVar VAR_0x8004, ITEM_COUPON_3
     SetVar VAR_0x8005, 1
-    SetFlag FLAG_RECEIVED_COUPON_3
     CallCommonScript CommonScript_AddItemQuantityNoLineFeed
+    GoToIfEq VAR_RESULT, FALSE, JubilifeCity_BagFull
+    SetFlag FLAG_RECEIVED_COUPON_3
     CloseMessage
     ReleaseAll
     End
