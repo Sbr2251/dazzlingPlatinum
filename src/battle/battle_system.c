@@ -1103,6 +1103,16 @@ u16 *BattleSystem_GetSavedObjPalettes(BattleSystem *battleSys)
     return &battleSys->savedObjPalettes[0];
 }
 
+u16 BattleSystem_GetSavedBgPaletteMask(BattleSystem *battleSys)
+{
+    return battleSys->savedBgPaletteMask;
+}
+
+u16 BattleSystem_GetSavedObjPaletteMask(BattleSystem *battleSys)
+{
+    return battleSys->savedObjPaletteMask;
+}
+
 int BattleSystem_GetFieldWeather(BattleSystem *battleSys)
 {
     return battleSys->fieldWeather;

@@ -695,6 +695,8 @@ static void BattleMain_InitGraphics(ApplicationManager *appMan)
 
     MI_CpuCopy16(PaletteData_GetUnfadedBuffer(battleSys->paletteData, 0), &battleSys->savedBgPalettes[0], PALETTE_SIZE_BYTES * 7);
     MI_CpuCopy16(PaletteData_GetUnfadedBuffer(battleSys->paletteData, 2), &battleSys->savedObjPalettes[0], PALETTE_SIZE_BYTES * 7);
+    battleSys->savedBgPaletteMask = PaletteData_GetLoadedMask(battleSys->paletteData, PLTTBUF_MAIN_BG) & 0x7F;
+    battleSys->savedObjPaletteMask = PaletteData_GetLoadedMask(battleSys->paletteData, PLTTBUF_MAIN_OBJ) & 0x7F;
 
     int offset = BattleSystem_GetBackgroundTimeOffset(battleSys);
 

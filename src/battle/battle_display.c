@@ -162,6 +162,29 @@ static void Task_ToggleVanish(SysTask *task, void *data);
 static void Task_PlayLevelUpAnimation(SysTask *task, void *data);
 static void Task_WaitForBattleMessagePrint(SysTask *task, void *data);
 static void Task_WaitForAlertMessagePrint(SysTask *task, void *data);
+// The intro fills every palette with the background colour, then brings
+// back what the snapshot held. Only slots that were really loaded when the
+// snapshot was taken may come back: trainer back sprites load afterwards,
+// into the next free slot, and a count guessed from the battle type
+// overwrites the hero in wild doubles and totems, where the enemy side has
+// no send-out balls. The balls are what make the counts differ at all.
+static void BattleDisplay_RestoreSavedPalettes(BattleSystem *battleSys, PaletteData *paletteData)
+{
+    const u16 *saved[2] = { BattleSystem_GetSavedBgPalettes(battleSys), BattleSystem_GetSavedObjPalettes(battleSys) };
+    u16 masks[2] = { BattleSystem_GetSavedBgPaletteMask(battleSys), BattleSystem_GetSavedObjPaletteMask(battleSys) };
+    enum PaletteBufferID buffers[2] = { PLTTBUF_MAIN_BG, PLTTBUF_MAIN_OBJ };
+
+    for (int i = 0; i < 2; i++) {
+        u16 *dest = PaletteData_GetUnfadedBuffer(paletteData, buffers[i]);
+
+        for (int slot = 0; slot < 7; slot++) {
+            if (masks[i] & (1 << slot)) {
+                MI_CpuCopy16(saved[i] + slot * PALETTE_SIZE, dest + slot * PALETTE_SIZE, PALETTE_SIZE_BYTES);
+            }
+        }
+    }
+}
+
 static void SysTask_SetupUI(SysTask *task, void *data);
 static void Task_ForgetMove(SysTask *task, void *data);
 static void Task_SetMosaic(SysTask *task, void *data);
@@ -6208,17 +6231,7 @@ static void SysTask_SetupUI(SysTask *task, void *data)
         }
 
         if (uiSetupTaskData->frameCount == 28) {
-            MI_CpuCopy16(BattleSystem_GetSavedBgPalettes(uiSetupTaskData->battleSys), PaletteData_GetUnfadedBuffer(paletteData, 0), PALETTE_SIZE_BYTES * 7);
-
-            if (BattleSystem_GetBattleType(uiSetupTaskData->battleSys) == BATTLE_TYPE_AI_PARTNER) {
-                MI_CpuCopy16(BattleSystem_GetSavedObjPalettes(uiSetupTaskData->battleSys), PaletteData_GetUnfadedBuffer(paletteData, 2), PALETTE_SIZE_BYTES * 5);
-            } else if (BattleSystem_GetBattleType(uiSetupTaskData->battleSys) & BATTLE_TYPE_DOUBLES) {
-                MI_CpuCopy16(BattleSystem_GetSavedObjPalettes(uiSetupTaskData->battleSys), PaletteData_GetUnfadedBuffer(paletteData, 2), PALETTE_SIZE_BYTES * 7);
-            } else if (BattleSystem_GetBattleType(uiSetupTaskData->battleSys) & BATTLE_TYPE_TRAINER) {
-                MI_CpuCopy16(BattleSystem_GetSavedObjPalettes(uiSetupTaskData->battleSys), PaletteData_GetUnfadedBuffer(paletteData, 2), PALETTE_SIZE_BYTES * 5);
-            } else {
-                MI_CpuCopy16(BattleSystem_GetSavedObjPalettes(uiSetupTaskData->battleSys), PaletteData_GetUnfadedBuffer(paletteData, 2), PALETTE_SIZE_BYTES * 4);
-            }
+            BattleDisplay_RestoreSavedPalettes(uiSetupTaskData->battleSys, paletteData);
 
             PaletteData_StartFade(paletteData, PLTTBUF_MAIN_BG_F, 0xF3FF, 0, 16, 0, fadeTarget);
             PaletteData_StartFade(paletteData, PLTTBUF_MAIN_OBJ_F, 0x3FFF, 0, 16, 0, fadeTarget);
@@ -6247,17 +6260,7 @@ static void SysTask_SetupUI(SysTask *task, void *data)
         ov12_02237F74(uiSetupTaskData->animContext);
         uiSetupTaskData->step++;
     case 5:
-        MI_CpuCopy16(BattleSystem_GetSavedBgPalettes(uiSetupTaskData->battleSys), PaletteData_GetUnfadedBuffer(paletteData, 0), PALETTE_SIZE_BYTES * 7);
-
-        if (BattleSystem_GetBattleType(uiSetupTaskData->battleSys) == BATTLE_TYPE_AI_PARTNER) {
-            MI_CpuCopy16(BattleSystem_GetSavedObjPalettes(uiSetupTaskData->battleSys), PaletteData_GetUnfadedBuffer(paletteData, 2), PALETTE_SIZE_BYTES * 5);
-        } else if (BattleSystem_GetBattleType(uiSetupTaskData->battleSys) & BATTLE_TYPE_DOUBLES) {
-            MI_CpuCopy16(BattleSystem_GetSavedObjPalettes(uiSetupTaskData->battleSys), PaletteData_GetUnfadedBuffer(paletteData, 2), PALETTE_SIZE_BYTES * 7);
-        } else if (BattleSystem_GetBattleType(uiSetupTaskData->battleSys) & BATTLE_TYPE_TRAINER) {
-            MI_CpuCopy16(BattleSystem_GetSavedObjPalettes(uiSetupTaskData->battleSys), PaletteData_GetUnfadedBuffer(paletteData, 2), PALETTE_SIZE_BYTES * 5);
-        } else {
-            MI_CpuCopy16(BattleSystem_GetSavedObjPalettes(uiSetupTaskData->battleSys), PaletteData_GetUnfadedBuffer(paletteData, 2), PALETTE_SIZE_BYTES * 4);
-        }
+        BattleDisplay_RestoreSavedPalettes(uiSetupTaskData->battleSys, paletteData);
 
         PaletteData_StartFade(paletteData, PLTTBUF_MAIN_BG_F, 0xFFFF, 0, 0, 0, 0x7FFF);
         PaletteData_StartFade(paletteData, PLTTBUF_MAIN_OBJ_F, 0x3FFF, 0, 0, 0, 0xFFFF);

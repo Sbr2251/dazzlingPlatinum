@@ -73,6 +73,7 @@ typedef struct PaletteBuffer {
     u16 *unfaded;
     u16 *faded;
     u32 size;
+    u16 loadedMask; // standard buffers: which 16-colour slots a load has written
     PaletteFadeControl selected;
 } PaletteBuffer;
 
@@ -102,6 +103,7 @@ void PaletteData_LoadBufferFromFileStart(PaletteData *paletteData, enum NarcID n
 void PaletteData_LoadBufferFromFileStartWithTint(PaletteData *paletteData, enum NarcID narcID, u32 narcMemberIdx, enum HeapID heapID, enum PaletteBufferID bufferID, u32 size, u16 start, int r, int g, int b);
 void PaletteData_LoadBufferFromHardware(PaletteData *paletteData, enum PaletteBufferID bufferID, u16 start, u32 size);
 void PaletteData_CopyBuffer(PaletteData *palette, enum PaletteBufferID srcBufferID, u16 srcStart, enum PaletteBufferID destBufferID, u16 destStart, u16 size);
+u16 PaletteData_GetLoadedMask(PaletteData *palette, enum PaletteBufferID bufferID);
 u16 *PaletteData_GetUnfadedBuffer(PaletteData *palette, enum PaletteBufferID bufferID);
 u16 *PaletteData_GetFadedBuffer(PaletteData *palette, enum PaletteBufferID bufferID);
 u8 PaletteData_StartFade(PaletteData *paletteData, u16 buffersToFade, u16 palettesToFade, s8 wait, u8 cur, u8 end, u16 target);
