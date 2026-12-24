@@ -211,18 +211,18 @@ def make_run_dir(game, work):
     for entry in os.listdir(build):
         if entry in ("save.bin", "sim_config.ini", "build.ninja", "compile_commands.json") \
                 or entry.startswith(("meson-", "save.bin")) or entry.endswith((".p", ".log")) \
-                or entry in ("fielddata", "msgdata"):
+                or entry in ("fielddata", "msgdata", "poketool"):
             continue
         os.symlink(os.path.join(build, entry), os.path.join(run, entry))
     # These two trees hold real copies of the reload archives, with everything
     # else symlinked file by file.
-    for tree in ("fielddata", "msgdata"):
+    for tree in ("fielddata", "msgdata", "poketool"):
         for dirpath, _dirs, files in os.walk(os.path.join(build, tree)):
             rel = os.path.relpath(dirpath, build)
             os.makedirs(os.path.join(run, rel), exist_ok=True)
             for name in files:
                 rel_file = os.path.join(rel, name)
-                if rel_file in (SCRIPT_REL, TEXT_REL):
+                if rel_file in (SCRIPT_REL, TEXT_REL, "poketool/personal/wotbl2.narc"):
                     shutil.copyfile(os.path.join(build, rel_file), os.path.join(run, rel_file))
                 else:
                     os.symlink(os.path.join(build, rel_file), os.path.join(run, rel_file))

@@ -39,7 +39,7 @@ typedef struct {
     int fatherMoves[LEARNED_MOVES_MAX];
     int sharedMoves[LEARNED_MOVES_MAX];
     int motherMoves[LEARNED_MOVES_MAX];
-    u16 eggSpeciesLevelUpMoves[50];
+    u16 *eggSpeciesLevelUpMoves;
     u16 eggSpeciesEggMoves[MAX_EGG_MOVES];
 } EggMoveBuilder;
 
@@ -480,7 +480,9 @@ static void Egg_BuildMoveset(Pokemon *egg, BoxPokemon *father, BoxPokemon *mothe
 
     species = Pokemon_GetValue(egg, MON_DATA_SPECIES, NULL);
     form = Pokemon_GetValue(egg, MON_DATA_FORM, NULL);
-    levelUpMoveCount = Pokemon_LoadLevelUpMoveIdsOf(species, form, builder->eggSpeciesLevelUpMoves);
+    int levelUpCount;
+    builder->eggSpeciesLevelUpMoves = Pokemon_LoadLevelUpMoveIdsOf(species, form, HEAP_ID_FIELD1, &levelUpCount);
+    levelUpMoveCount = (u16)levelUpCount;
 
     for (i = 0; i < LEARNED_MOVES_MAX; i++) {
         builder->fatherMoves[i] = BoxPokemon_GetValue(father, MON_DATA_MOVE1 + i, NULL);
@@ -550,6 +552,7 @@ static void Egg_BuildMoveset(Pokemon *egg, BoxPokemon *father, BoxPokemon *mothe
         }
     }
 
+    Heap_Free(builder->eggSpeciesLevelUpMoves);
     Heap_Free(builder);
 }
 

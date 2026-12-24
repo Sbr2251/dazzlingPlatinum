@@ -199,7 +199,7 @@ hand-maintained. `LOCALID_*` ids are scoped to the current map.
  "script":{"id":N,"offset":N} | null,
  "message_waiting":true|false,
  "signpost_active":true|false,
- "party":[{"species":"SPECIES_X","species_id":N,"level":N,"hp":N,"max_hp":N,"held_item":"ITEM_X"}],
+ "party":[{"species":"SPECIES_X","species_id":N,"level":N,"hp":N,"max_hp":N,"held_item":"ITEM_X","form":N,"moves":["MOVE_X",...]}],
  "battle":{"turn":N,"waiting":true|false,
            "battlers":[{"battler":N,"species":"SPECIES_X","species_id":N,"level":N,"hp":N,"max_hp":N,"held_item":"ITEM_X"}]},
  "vars":{"VAR_X":N},"flags":{"FLAG_X":true},"bag":{"ITEM_X":N}}

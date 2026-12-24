@@ -729,8 +729,15 @@ int HeadlessGame_State(const char *line, char *reply, size_t cap) {
             u32 held = Pokemon_GetValue(mon, MON_DATA_HELD_ITEM, NULL);
             const char *sp = Headless_NameOf(kHeadlessSpecies, kHeadlessSpeciesCount, (int)species);
             const char *hi = Headless_NameOf(kHeadlessItems, kHeadlessItemsCount, (int)held);
-            OutFmt(&o, "%s{\"species\":\"%s\",\"species_id\":%u,\"level\":%u,\"hp\":%u,\"max_hp\":%u,\"held_item\":\"%s\"}",
-              i ? "," : "", sp ? sp : "SPECIES_?", species, level, hp, maxHp, hi ? hi : "ITEM_NONE");
+            OutFmt(&o, "%s{\"species\":\"%s\",\"species_id\":%u,\"level\":%u,\"hp\":%u,\"max_hp\":%u,\"held_item\":\"%s\",\"form\":%u,\"moves\":[",
+              i ? "," : "", sp ? sp : "SPECIES_?", species, level, hp, maxHp, hi ? hi : "ITEM_NONE",
+              (u32)Pokemon_GetValue(mon, MON_DATA_FORM, NULL));
+            for (int m = 0; m < 4; m++) {
+                u32 move = Pokemon_GetValue(mon, MON_DATA_MOVE1 + m, NULL);
+                const char *mv = Headless_NameOf(kHeadlessMoves, kHeadlessMovesCount, (int)move);
+                OutFmt(&o, "%s\"%s\"", m ? "," : "", mv ? mv : "MOVE_NONE");
+            }
+            OutFmt(&o, "]}");
         }
         OutFmt(&o, "]");
     }

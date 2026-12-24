@@ -31,6 +31,8 @@ Checks:
   admin_win        the Application window's Win Current Battle stays a queued,
                    per-battle request the battle server takes at a safe boundary,
                    and the subscript registries agree (tools/battle/test_admin_win.py)
+  learnsets        level-up learnsets fit the counted member (254 entries,
+                   real levels and moves) in every species and form
   map_integrity    Matrix 0 checks: unassigned chunk headers (Mystery Zone),
                    walkable-seam altitude jumps, missing BMD0 material textures
                    in areaData's texture set, and unswimmable interior water
@@ -757,6 +759,38 @@ def check_admin_win(root):
     return [line for line in (r.stdout + r.stderr).splitlines() if line.strip()] if r.returncode else []
 
 
+def check_learnsets(root):
+    """Level-up learnsets fit the counted member and name real moves.
+
+    The packer and the game share one encoder/decoder, so this mirrors its
+    invariants where an author sees them early: at most 254 entries (the
+    reminder counts rows in a byte, Cancel included), real levels, and moves
+    that exist. Order and duplicates are the author's business.
+    """
+    errs = []
+    moves = load_consts(root, "generated/moves.txt")
+    for path in sorted(glob.glob(os.path.join(root, "res/pokemon/**/data.json"), recursive=True)):
+        rel = os.path.relpath(path, root)
+        try:
+            d = json.load(open(path, encoding="utf-8"))
+        except Exception:
+            continue  # json_data reports it
+        learnset = (d.get("learnset") or {}).get("by_level")
+        if learnset is None:
+            errs.append(f"learnsets: {rel}: no learnset.by_level"); continue
+        if len(learnset) > 254:
+            errs.append(f"learnsets: {rel}: {len(learnset)} level-up moves, the limit is 254")
+        for i, entry in enumerate(learnset):
+            if not (isinstance(entry, list) and len(entry) == 2):
+                errs.append(f"learnsets: {rel}: by_level[{i}] isn't a [level, move] pair"); continue
+            level, move = entry
+            if not isinstance(level, int) or isinstance(level, bool) or not 1 <= level <= 100:
+                errs.append(f"learnsets: {rel}: by_level[{i}] level {level!r} isn't 1..100")
+            if move not in moves or move in ("MOVE_NONE", "MAX_MOVES"):
+                errs.append(f"learnsets: {rel}: by_level[{i}] move {move!r} isn't a real move")
+    return errs
+
+
 CHECKS = {
     "admin_win": check_admin_win,
     "gen5_move_cam": check_gen5_move_cam,
@@ -765,6 +799,7 @@ CHECKS = {
     "text_labels": check_text_labels,
     "event_scripts": check_event_scripts,
     "json_data": check_json_data,
+    "learnsets": check_learnsets,
     "curly": check_curly,
     "waitfanfare": check_waitfanfare,
     "self_loops": check_self_loops,

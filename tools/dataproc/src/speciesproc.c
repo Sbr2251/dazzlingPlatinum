@@ -13,6 +13,7 @@
 #include "constants/string.h"
 #include "generated/evolution_methods.h"
 #include "generated/gender_ratios.h"
+#include "generated/moves.h"
 #include "generated/pokemon_body_shapes.h"
 #include "generated/pokemon_types.h"
 #include "generated/species.h"
@@ -130,7 +131,7 @@ static Driver driver = {
         .archives = (Archive[]) {
             [A_PERSONAL]             = { .filename = "pl_personal.narc" },
             [A_EVOLUTIONS]           = { .filename = "evo.narc" },
-            [A_LEVEL_LEARNSETS]      = { .filename = "wotbl.narc" },
+            [A_LEVEL_LEARNSETS]      = { .filename = "wotbl2.narc" },
             [A_SPRITE_OFFSETS]       = { .filename = "height.narc" },
             [A_POKEDEX_GIRA_ALTERED] = { .filename = "zukan_data_gira.narc" },
             [A_POKEDEX_GIRA_ORIGIN]  = { .filename = "zukan_data.narc" },
@@ -471,27 +472,46 @@ static void ProcEvolutions(dp_node root)
 
 static void ProcLevelLearnset(dp_node root)
 {
-    SpeciesLearnset data     = { 0 };
-    size_t          count    = 0;
-    const dp_node   learnset = dp_at(root, ".learnset.by_level");
+    const dp_node learnset = dp_at(root, ".learnset.by_level");
+    const size_t  count    = dp_arr_len(learnset);
+    // Sized for the cap, but the encoder rejects anything past it, so an
+    // over-long learnset fails the build instead of losing its tail.
+    SpeciesLearnsetEntry entries[MAX_LEARNSET_ENTRIES];
+    unsigned char        bytes[LEARNSET_HEADER_SIZE + MAX_LEARNSET_ENTRIES * LEARNSET_ENTRY_SIZE];
+    char                 error[256];
+    size_t               size = 0;
 
-    if (dp_arr_len(learnset) > MAX_LEARNSET_ENTRIES) {
-        dp_warn(learnset, "more than %d level-up moves defined; the rest will be ignored!", MAX_LEARNSET_ENTRIES);
+    if (count > MAX_LEARNSET_ENTRIES) {
+        dp_error(learnset, "%zu level-up moves don't fit: the reminder list counts its rows in a byte, Cancel included, so %d is the limit",
+                 count, MAX_LEARNSET_ENTRIES);
+        Archive_Pack(A_LEVEL_LEARNSETS, bytes, LEARNSET_HEADER_SIZE);
+        return;
     }
 
     for (dp_each(entry, i, learnset)) {
-        if (i == MAX_LEARNSET_ENTRIES) break;
+        const dp_node move  = dp_lookup(dp_arr_at(entry, 1), L_MOVE);
+        const long    level = (long)dp_int(dp_arr_at(entry, 0));
 
-        data.entries[count++] = (SpeciesLearnsetEntry){
-            .move  = dp_bits(dp_lookup(dp_arr_at(entry, 1), L_MOVE), 9),
-            .level = dp_bits(dp_arr_at(entry, 0), 7),
+        if (dp_type_of(move) != DP_SYMBOL) {
+            entries[i] = (SpeciesLearnsetEntry){ .level = 1, .move = 1 }; // error is already staged
+            continue;
+        }
+        if (level < 0 || level > 0xFFFF) {
+            dp_error(dp_arr_at(entry, 0), "level %ld isn't a level", level);
+            entries[i] = (SpeciesLearnsetEntry){ .level = 1, .move = 1 };
+            continue;
+        }
+        entries[i] = (SpeciesLearnsetEntry){
+            .level = (u16)level,
+            .move  = dp_u16(move),
         };
     }
 
-    data.entries[count++] = (SpeciesLearnsetEntry){ .move = 0x1FF, .level = 0x7F }; // terminator
-
-    size_t size = count * sizeof(*data.entries);
-    Archive_Pack(A_LEVEL_LEARNSETS, &data, size + (-size & 3));
+    if (!Learnset_Encode(entries, count, MAX_MOVES, bytes, sizeof(bytes), &size, error, sizeof(error))) {
+        dp_error(learnset, "%s", error);
+        size = LEARNSET_HEADER_SIZE;
+    }
+    Archive_Pack(A_LEVEL_LEARNSETS, bytes, size);
 }
 
 static void ProcPalPark(dp_node root, size_t species)

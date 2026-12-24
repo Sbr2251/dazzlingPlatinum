@@ -3,7 +3,7 @@
 #   - Base Species Data:
 #     - pl_personal - base stats, abilities, types, etc. for each species
 #     - evo - evolution lines for each species
-#     - wotbl - moves learned by-level for each species
+#     - wotbl2 - moves learned by-level for each species
 #     - ppark - data related to the Catching Show for each species (e.g., where
 #       the species will spawn, its points value, etc.)
 #     - height - Y offsets applied to each species' front and back sprites
@@ -76,7 +76,7 @@ endforeach
 # certain archives. Each species in the file is mapped to an object whose keys
 # are the "names" of its alternate forms. Each form is then mapped to a type:
 #   - data, which denotes that the form has separate data entries (e.g., in
-#     pl_personal and wotbl)
+#     pl_personal and wotbl2)
 #   - icon, which denotes that the form has a unique box/party menu icon
 #   - sprite, which denotes that the form has a unique front and back sprite
 # These types are hierarchical; data-type forms have unique icons and sprites,
@@ -192,7 +192,7 @@ species_data = custom_target('species_data',
     output: [
         'pl_personal.narc',
         'evo.narc',
-        'wotbl.narc',
+        'wotbl2.narc',
         'height.narc',
         'zukan_data_gira.narc',
         'zukan_data.narc',

@@ -17,6 +17,7 @@ pokeplatinum_c = files(
     'sys_task_extensions.c',
     'overlay_manager.c',
     'narc.c',
+    'learnset_format.c',
     'graphics.c',
     'pokemon_sprite.c',
     'pokemon_sprite_stream.c',

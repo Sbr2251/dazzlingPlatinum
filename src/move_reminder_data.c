@@ -6,11 +6,6 @@
 #include "heap.h"
 #include "pokemon.h"
 
-#define MAX_NUMBER_REMINDER_MOVES 22
-
-#define GET_LEVEL(move) ((move & 0xfe00) >> 9)
-#define GET_MOVE(move)  ((move & 0x1ff) >> 0)
-
 MoveReminderData *MoveReminderData_Alloc(enum HeapID heapID)
 {
     MoveReminderData *data = Heap_Alloc(heapID, sizeof(MoveReminderData));
@@ -25,56 +20,49 @@ void MoveReminderData_Free(MoveReminderData *data)
 
 u16 *MoveReminderData_GetMoves(Pokemon *mon, enum HeapID heapID)
 {
-    u8 h, i, j;
-
     u16 species = Pokemon_GetValue(mon, MON_DATA_SPECIES, NULL);
     u8 form = Pokemon_GetValue(mon, MON_DATA_FORM, NULL);
     u8 level = Pokemon_GetValue(mon, MON_DATA_LEVEL, NULL);
 
     u16 currentMoves[LEARNED_MOVES_MAX];
-    for (i = 0; i < LEARNED_MOVES_MAX; i++) {
+    for (int i = 0; i < LEARNED_MOVES_MAX; i++) {
         currentMoves[i] = Pokemon_GetValue(mon, MON_DATA_MOVE1 + i, NULL);
     }
 
-    u16 *levelUpMoves = Heap_Alloc(heapID, MAX_NUMBER_REMINDER_MOVES * sizeof(u16));
-    u16 *reminderMoves = Heap_Alloc(heapID, MAX_NUMBER_REMINDER_MOVES * sizeof(u16));
+    int count;
+    SpeciesLearnsetEntry *learnset = Pokemon_LoadLevelUpMovesOf(species, form, heapID, &count);
 
-    Pokemon_LoadLevelUpMovesOf(species, form, levelUpMoves);
+    // Sized from the learnset itself, with the terminator the list menu reads
+    // reserved up front. The decoder caps the count so the menu's byte-sized
+    // row count still has room for Cancel.
+    u16 *reminderMoves = Heap_Alloc(heapID, (count + 1) * sizeof(u16));
+    int j = 0;
 
-    j = 0;
-
-    for (i = 0; i < MAX_NUMBER_REMINDER_MOVES; i++) {
-        if (levelUpMoves[i] == LEVEL_UP_MOVESET_TERMINATOR) {
-            reminderMoves[j] = LEVEL_UP_MOVESET_TERMINATOR;
-            break;
-        } else if (GET_LEVEL(levelUpMoves[i]) > level) {
+    for (int i = 0; i < count; i++) {
+        if (learnset[i].level > level) {
             continue;
-        } else {
-            levelUpMoves[i] = GET_MOVE(levelUpMoves[i]);
-
-            for (h = 0; h < LEARNED_MOVES_MAX; h++) {
-                if (levelUpMoves[i] == currentMoves[h]) {
-                    break;
-                }
-            }
-
-            if (h == LEARNED_MOVES_MAX) {
-                for (h = 0; h < j; h++) {
-                    if (reminderMoves[h] == levelUpMoves[i]) {
-                        break;
-                    }
-                }
-
-                if (h == j) {
-                    reminderMoves[j] = levelUpMoves[i];
-                    j++;
-                }
+        }
+        int h;
+        for (h = 0; h < LEARNED_MOVES_MAX; h++) {
+            if (learnset[i].move == currentMoves[h]) {
+                break;
             }
         }
+        if (h != LEARNED_MOVES_MAX) {
+            continue;
+        }
+        for (h = 0; h < j; h++) {
+            if (reminderMoves[h] == learnset[i].move) {
+                break;
+            }
+        }
+        if (h == j) {
+            reminderMoves[j++] = learnset[i].move;
+        }
     }
+    reminderMoves[j] = LEVEL_UP_MOVESET_TERMINATOR;
 
-    Heap_Free(levelUpMoves);
-
+    Heap_Free(learnset);
     return reminderMoves;
 }
 
