@@ -1,6 +1,8 @@
 #include "overlay104/frontier_script_context.h"
 
 #include <nitro.h>
+#include <setjmp.h>
+#include "vars_flags.h"
 
 enum FrontierScriptState {
     SCRIPT_STATE_STOPPED,
@@ -47,7 +49,22 @@ void FrontierScriptContext_Stop(FrontierScriptContext *ctx)
     ctx->scriptPtr = NULL;
 }
 
+static BOOL FrontierScriptContext_RunInner(FrontierScriptContext *ctx);
 BOOL FrontierScriptContext_Run(FrontierScriptContext *ctx)
+{
+    jmp_buf guard;
+    void *old = VarsFlags_ScriptGuardSet(&guard);
+    if (setjmp(guard)) {
+        VarsFlags_ScriptGuardSet(old);
+        ctx->state = SCRIPT_STATE_STOPPED; // the bad operation didn't run; control returns
+        return FALSE;
+    }
+    BOOL result = FrontierScriptContext_RunInner(ctx);
+    VarsFlags_ScriptGuardSet(old);
+    return result;
+}
+
+static BOOL FrontierScriptContext_RunInner(FrontierScriptContext *ctx)
 {
     switch (ctx->state) {
     case SCRIPT_STATE_STOPPED:

@@ -345,7 +345,7 @@ u16 *FrontierScriptContext_GetVarPointer(FrontierScriptContext *ctx, u16 varID)
     u16 *var = FrontierScriptContext_FindLocal(ctx, varID);
     if (var == NULL) {
         VarsFlags_InvalidID("frontier variable", varID);
-        return VarsFlags_InvalidVarSink();
+        return NULL;
     }
     return var;
 }

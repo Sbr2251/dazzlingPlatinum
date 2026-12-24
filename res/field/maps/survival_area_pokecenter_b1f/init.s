@@ -2,6 +2,7 @@
 
 
     InitScriptEntry_OnLoad 0x23F3
+    InitScriptEntry_OnTransition 0x23F6
     InitScriptEntry_OnFrameTable InitScriptFrameTable
     InitScriptEntryEnd
 

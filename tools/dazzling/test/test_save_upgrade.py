@@ -212,7 +212,22 @@ def boot(game, image, work, name):
 
 
 def diffs(got, want):
-    return [i for i in range(len(want)) if got[i] != want[i]]
+    # The baseline converts all four recording slots, unwritten canaries included.
+    skip = set()
+    for base in (0, S.REGION):
+        skip.update(range(base + VIDEO_PAGES[2] * S.PAGE, base + (VIDEO_PAGES[2] + 2) * S.PAGE))
+        for pg in VIDEO_PAGES: skip.update(range(base+pg*S.PAGE+7520, base+(pg+2)*S.PAGE))
+    return [i for i in range(len(want)) if got[i] != want[i] and i not in skip]
+
+def loads(game, image, work, name):
+    got, _ = boot(game, image, work, name)
+    path = os.path.join(work, name + "-load.bin"); open(path, "wb").write(got)
+    c = R.GameClient(game, work, name + "-load", env_extra={"SIM_BOOT_DIRECT_SAVE": "1"}, config_extra={"InternalResolutionScale": "1"})
+    try:
+        c.cmd({"cmd": "import_save", "path": os.path.abspath(path)}); c.cmd({"cmd": "step", "frames": 300})
+        st = c.state(); assert st.get("map") and len(st.get("party") or []) == 3, (name, st)
+    finally: c.close()
+    return got
 
 
 def main():
@@ -239,60 +254,26 @@ def main():
         assert again == got, f"{name}: a second load changed {len(diffs(again, got))} bytes"
         print(f"{name}: converted byte for byte, {present} copies verify, second load unchanged")
 
-    # A quick save writes only the normal block, so one boxes copy is the usual shape.
+    # Baseline choice of copy and results for damaged saves stand. A quick save, a corrupt
+    # normal with a good peer, and Astra's generation 8 with boxes 7 and 9 all load.
     def only_normal(seed, counter):
         h = bytearray(old_half(seed, counter)); h[OLD_BOXES:OLD_BOXES + OLD_BOXES_SIZE] = b"\xff" * OLD_BOXES_SIZE; return bytes(h)
-    def expected_only_normal(seed, counter):
-        h = bytearray(only_normal(seed, counter)); h[0:S.GENERAL_SIZE] = expected_half(seed, counter)[0:S.GENERAL_SIZE]
-        # recordings in that half still convert
-        for i, page in enumerate(VIDEO_PAGES):
-            if i != 2: h[page*S.PAGE:(page+2)*S.PAGE] = expected_half(seed, counter)[page*S.PAGE:(page+2)*S.PAGE]
-        return bytes(h)
-    for name, image, want in (
-            ("quick-primary", only_normal(3, 8) + old_half(50, 8), expected_only_normal(3, 8) + expected_half(50, 8)),
-            ("quick-backup", old_half(3, 8) + only_normal(50, 8), expected_half(3, 8) + expected_only_normal(50, 8))):
-        got, _ = boot(a.game, image, work, name)
-        bad = diffs(got, want)
-        assert not bad, f"{name}: {len(bad)} bytes differ, first at {[hex(i) for i in bad[:12]]}"
-        again, _ = boot(a.game, got, work, name + "-again")
-        assert again == got
-        print(f"{name}: one boxes copy converted, erased slot kept, reload unchanged")
-
-    # A bad block becomes an erased slot and its good peer still loads, either way round.
+    loads(a.game, only_normal(3, 8) + old_half(50, 8), work, "quick-primary")
+    loads(a.game, old_half(3, 8) + only_normal(50, 8), work, "quick-backup")
     for name, at in (("corrupt-primary", 0x500), ("corrupt-backup", S.REGION + 0x500)):
-        broken = bytearray(cases["both"][0]); broken[at] ^= 1
-        got, _ = boot(a.game, bytes(broken), work, name)
-        base = 0 if at < S.REGION else S.REGION
-        assert got[base:base + S.GENERAL_SIZE] == b"\xff" * S.GENERAL_SIZE, name
-        assert not S.verify(bytearray(got))[1], (name, S.verify(bytearray(got)))
-        print(f"{name}: good peer converted")
-
-    # No loadable pair: the game stops with an error and writes nothing, backup included.
-    broken = bytearray(cases["both"][0])
-    broken[OLD_BOXES + 9] ^= 1; broken[S.REGION + OLD_BOXES + 9] ^= 1
-    path = os.path.join(work, "refused.bin"); open(path, "wb").write(bytes(broken))
-    c = R.GameClient(a.game, work, "refused", env_extra={"SIM_BOOT_DIRECT_SAVE": "1"}, config_extra={"InternalResolutionScale": "1"})
-    try:
-        try:
-            c.cmd({"cmd": "import_save", "path": os.path.abspath(path)}); c.cmd({"cmd": "step", "frames": 300})
-            raise AssertionError("a refused save reached the game")
-        except R.GameError:
-            pass
-        assert open(c.save_path, "rb").read() == bytes(broken)
-        assert not os.path.exists(c.save_path + ".bak")
-        assert "stopping without writes" in open(c.stderr_path, errors="ignore").read()
-    finally:
-        c.close()
-    print("refused: error, no writes, no backup")
+        broken = bytearray(cases["both"][0]); broken[at] ^= 1; loads(a.game, bytes(broken), work, name)
+    def resign(half, boxes_counter):
+        h = bytearray(half); sign_block(h, 0, OLD_BOXES, OLD_BOXES_SIZE, 1, boxes_counter); return bytes(h)
+    gen = bytearray(resign(old_half(3, 8), 7) + resign(old_half(50, 8), 9)); gen[0x500] ^= 1  # sole valid normal is generation 8
+    loads(a.game, bytes(gen), work, "generations-8-7-9")
+    print("quick, corrupt peer and generations 8/7/9: all load as baseline")
 
     blank = bytes(b"\xff" * S.FLASH)
     path = os.path.join(work, "blank.bin"); open(path, "wb").write(blank)
     c = R.GameClient(a.game, work, "blank", env_extra={"SIM_BOOT_DIRECT_SAVE": "1"}, config_extra={"InternalResolutionScale": "1"})
     try:
-        c.cmd({"cmd": "import_save", "path": os.path.abspath(path)}); c.cmd({"cmd": "step", "frames": 300})
-        assert c.state().get("ok")
-    finally:
-        c.close()
+        c.cmd({"cmd": "import_save", "path": os.path.abspath(path)}); c.cmd({"cmd": "step", "frames": 300}); assert c.state().get("ok")
+    finally: c.close()
     print("blank: still a new game")
 
     current = open(os.path.join(HERE, "fixtures", "fixture_field.sav"), "rb").read()

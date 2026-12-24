@@ -10,11 +10,18 @@
     ScriptEntry PokemonCenterB1FCommon_OnLoad
     ScriptEntry PokemonCenterB1FCommon_AttendantWifiPlaza
     ScriptEntry PokemonCenterB1FCommon_OnFrame_ExitWiFiClub
+    ScriptEntry PokemonCenterB1FCommon_OnTransition
     ScriptEntryEnd
 
 PokemonCenterB1FCommon_ArmPalPad:
     SetVar VAR_MAP_LOCAL_0x0F, 1
     Return
+
+// Real entry only: Continue in the room must not march the player behind the counter.
+PokemonCenterB1FCommon_OnTransition:
+    SetVar VAR_MAP_LOCAL_0x0F, 0
+    CallIfEq VAR_VISITED_POKEMON_CENTER_B1F, 0, PokemonCenterB1FCommon_ArmPalPad
+    End
 
 PokemonCenterB1FCommon_OnFrame_ReceivePalPad:
     SetVar VAR_MAP_LOCAL_0x0F, 0
@@ -337,8 +344,6 @@ PokemonCenterB1FCommon_HasBadEgg:
     End
 
 PokemonCenterB1FCommon_OnLoad:
-    SetVar VAR_MAP_LOCAL_0x0F, 0
-    CallIfEq VAR_VISITED_POKEMON_CENTER_B1F, 0, PokemonCenterB1FCommon_ArmPalPad
     Dummy1F9 VAR_BATTLE_FACTORY_CHALLENGE_TYPE
     SetVar VAR_BATTLE_TOWER_CORRIDOR_MULTI_LOAD_ACTION, 0
     SetVar VAR_BATTLE_TOWER_MULTI_BATTLE_ROOM_LOAD_ACTION, 0

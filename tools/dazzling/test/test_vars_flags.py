@@ -25,6 +25,7 @@ HARNESS = r'''
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <setjmp.h>
 #include "vars_flags.h"
 
 void *SaveData_SaveTable(SaveData *saveData, int saveTableID) { (void)saveData; (void)saveTableID; return NULL; }
@@ -40,6 +41,8 @@ int main(int argc, char **argv) {
     memset(&s, 0xA5, sizeof(s));
     VarsFlags_Init(&s.vf);
     if (argc > 1) {
+        static jmp_buf guard; VarsFlags_ScriptGuardSet(&guard);
+        if (setjmp(guard)) { printf("survived\n"); return 0; }
         long id = strtol(argv[2], NULL, 0);
         if (!strcmp(argv[1], "flag")) VarsFlags_SetFlag(&s.vf, (u16)id);
         else if (!strcmp(argv[1], "check")) printf("%d\n", VarsFlags_CheckFlag(&s.vf, (u16)id));
@@ -121,6 +124,8 @@ def static_fixtures(work):
             ("X:\n    SetVar FR_VAR_0x8010, 1\n", "frontier variable in a field script"),
             ("X:\n    WaitTime 1, 0x4120\n", "WaitTime operand 2"),
             ("X:\n    CallBattleTowerFunction BT_FUNC_GET_CHALLENGE_MODE, 0, 0\n", "CallBattleTowerFunction operand 3"),
+            ("X:\n    SetVarFromVar VAR_ARC1_PROGRESS, 0x4120\n", "SetVarFromVar operand 2"),
+            ("X:\n    SetFlagFromVar 0x4120\n", "SetFlagFromVar operand 1"),
             ("X:\n    SetTrainerFlag 928\n", "SetTrainerFlag 928"),
     ):
         open(script, "w").write(body)
@@ -137,6 +142,12 @@ def static_fixtures(work):
     os.remove(ev)
     c = os.path.join(root, "src", "x.c")
     open(c, "w").write("void f(void){ VarsFlags_SetFlag(vf, 2912); }"); assert static_checks.check_vars_flags(root)
+    open(c, "w").write("void f(void){ VarsFlags_GetVarAddress(vf, VAR_RESULT); }"); assert static_checks.check_vars_flags(root)
+    os.remove(c)
+    open(script, "w").write("X:\n    CheckFlagFromVar VAR_0x8004, VAR_RESULT\n"); assert static_checks.check_vars_flags(root) == []
+    open(fr, "w").write("X:\n    GetSystemVar 0x8000, VAR_RESULT\n"); assert static_checks.check_vars_flags(root); os.remove(fr)
+    for body in ('{"var": "VAR_RESULT"}', '{"hidden_item": 2912}'):
+        open(ev, "w").write(body); assert static_checks.check_vars_flags(root), body
 
 
 def main():

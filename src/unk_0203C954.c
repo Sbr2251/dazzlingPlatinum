@@ -125,7 +125,7 @@ u16 FieldEvent_GetInteractedBgEventScript(FieldSystem *fieldSystem, const BgEven
 
 static u8 BgEvent_IsHiddenItemAvailable(FieldSystem *fieldSystem, const BgEvent *bgEvent)
 {
-    if (bgEvent->type != BG_EVENT_TYPE_HIDDEN_ITEM) {
+    if (bgEvent->type != BG_EVENT_TYPE_HIDDEN_ITEM || !Script_HiddenItemValid(bgEvent->script)) {
         return FALSE;
     }
 

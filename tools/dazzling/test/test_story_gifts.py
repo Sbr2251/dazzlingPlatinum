@@ -311,6 +311,22 @@ def shard_qty(q):
         return f'shard {q} ok'
     finally:g.close()
 
+def pal_reload():
+    p,f=make('pal-reload',vars=[('VAR_VISITED_POKEMON_CENTER_B1F',0)],fill=('keyItems',),free=('ITEM_PAL_PAD',));g=G('pal-reload',p)
+    warp(g,'MAP_HEADER_SANDGEM_TOWN_POKECENTER_B1F',8,9);g.run(keys='B')
+    g.c.cmd({"cmd":"press","keys":["UP"],"frames":140});g.c.cmd({"cmd":"step","frames":60})
+    assert g.state()['player']['z']==6
+    g.cmd(cmd='remove_item',item=f['keyItems'],qty=1);assert g.cmd(cmd='save')['ok'];shutil.copy(g.c.save_path,p+'.r');g.close()
+    g=G('pal-reload2',p+'.r')
+    try:
+        st,tr=g.run(keys='B'); assert bag(g,'ITEM_PAL_PAD')['ITEM_PAL_PAD']==0 and st['player']['z']==6,(st,tr)  # Continue doesn't re-arm
+        g.c.cmd({"cmd":"press","keys":["DOWN"],"frames":240});g.c.cmd({"cmd":"step","frames":60})
+        assert g.state()['player']['z']>=12  # walked to the exit side
+        warp(g,'MAP_HEADER_JUBILIFE_CITY',170,750);g.run();warp(g,'MAP_HEADER_SANDGEM_TOWN_POKECENTER_B1F',8,9);g.run(keys='B')
+        assert bag(g,'ITEM_PAL_PAD')['ITEM_PAL_PAD']==1
+        return 'pal reload ok'
+    finally:g.close()
+
 def jobs():
     J=[]
     for c in TALK:
@@ -321,6 +337,7 @@ def jobs():
         for mode in ('normal','full','old'): J.append((f"{c[0]}-{mode}",lambda c=c,mode=mode:coord_case(c,mode)))
     for c in FRAME:
         for mode in ('normal','full','old'): J.append((f"{c[0]}-{mode}",lambda c=c,mode=mode:frame_case(c,mode)))
+    J.append(('pal-reload',pal_reload))
     J += [(f'shard-{q}',lambda q=q:shard_qty(q)) for q in (0,1,2)]
     return J
 

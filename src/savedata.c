@@ -121,18 +121,9 @@ SaveData *SaveData_Init(void)
     case LOAD_RESULT_EMPTY:
         #ifdef SDK_PORT
         // Attempt SaveData upgrade
-        int upgrade = PCPORT_ProcessSaveDataUpgrades();
-        if (upgrade == PCPORT_SAVE_UPGRADED) {
+        BOOL upgraded = PCPORT_ProcessSaveDataUpgrades();
+        if(upgraded) {
             OS_ResetSystem(0);
-        } else if (upgrade == PCPORT_SAVE_REFUSED) {
-            // The file on disk is a real save this build could not convert. Stopping here is
-            // the only safe answer: clearing RAM would offer a New Game that saves over it.
-            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "pokeplatinum",
-                "Your old save data could not be upgraded safely, so the game has stopped without changing it. "
-                "Please keep the save file and ask for help recovering it.", NULL);
-            fprintf(stderr, "Old save refused; stopping without writes.\n");
-            fflush(stderr);
-            exit(1);
         }
         #endif
         SaveData_Clear(saveData);
@@ -946,14 +937,14 @@ static void SaveData_LayoutMismatch(const char *what, long entry, unsigned long 
              what, entry, actual, expected);
     fprintf(stderr, "%s\n", message);
     fflush(stderr);
-#ifndef PM_RELEASE_BUILD
-    // A developer build stops here. A normal game logs it and carries on with the layout it
-    // computed, because refusing a save the baseline accepted is worse than the drift.
+    // A drifted layout must never read or write a save, in any build: it could take a good
+    // save for a new game and save over it.
 #ifdef SDK_PORT
+    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "pokeplatinum",
+        "This build's save layout doesn't match existing saves, so the game has stopped without touching your save.", NULL);
     SIM_Headless_AssertFail(__FILE__, __LINE__, message);
 #endif
-    abort();
-#endif
+    exit(1);
 }
 
 // Compares the layout this build computes with gSaveLayout, which describes the saves players

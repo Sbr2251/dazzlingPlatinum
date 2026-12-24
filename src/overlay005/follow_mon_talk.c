@@ -469,6 +469,7 @@ static BOOL HasNearbyHiddenItem(FieldSystem *fieldSystem, int centerX, int cente
         if (events[i].type != BG_EVENT_TYPE_HIDDEN_ITEM) {
             continue;
         }
+        if (!Script_HiddenItemValid((u16)events[i].script)) continue;
         u16 flag = Script_GetHiddenItemFlag((u16)events[i].script);
         if (FieldSystem_CheckFlag(fieldSystem, flag) == TRUE) {
             continue;

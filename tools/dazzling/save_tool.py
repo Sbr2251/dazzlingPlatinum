@@ -325,7 +325,7 @@ def verify(data):
             elif crc16(data[base + off:foot]) != struct.unpack_from('<H', data, foot + 18)[0]:
                 problems.append(f'half {half} block {block}: bad checksum')
             else:
-                valid_blocks[block].append(half)
+                valid_blocks[block].append((half, struct.unpack_from('<I', data, foot)[0]))
         for i, (name, page, raw, _pages) in enumerate(EXTRA_LAYOUT):
             start, foot = base + page * PAGE, base + page * PAGE + raw
             sig, _, got = struct.unpack_from('<III', data, foot)
@@ -350,6 +350,8 @@ def verify(data):
         # usable normal or boxes block cannot load however clean its remaining pages are.
         problems.append('no loadable pair: '
                         + ', '.join(f"block {b} valid in {valid_blocks[b] or 'neither half'}" for b in (0, 1)))
+    if len(valid_blocks[0]) == 1 and len(valid_blocks[1]) == 2 and valid_blocks[0][0][1] not in {c for _, c in valid_blocks[1]}:
+        problems.append('no loadable pair: the sole normal generation matches neither boxes copy')
     return present, problems
 
 

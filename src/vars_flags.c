@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <setjmp.h>
 
 #include "constants/savedata/save_table.h"
 
@@ -66,6 +67,7 @@ BOOL VarsFlags_VarIDValid(u16 varID)
     return varID >= VARS_START && varID < VARS_END;
 }
 
+static jmp_buf *sScriptGuard;
 void VarsFlags_InvalidID(const char *kind, unsigned long id)
 {
     char message[224];
@@ -79,17 +81,17 @@ void VarsFlags_InvalidID(const char *kind, unsigned long id)
     SIM_Headless_AssertFail(__FILE__, __LINE__, message);
 #endif
     abort();
+#else
+    // No writable dummy: unwind to the script executor, which stops the script. Operands
+    // resolve before a command's side effects or callback scheduling, so nothing ran.
+    if (sScriptGuard) {
+        longjmp(*sScriptGuard, 1);
+    }
+    // Outside a script the caller handles NULL and does nothing.
 #endif
 }
 
-u16 *VarsFlags_InvalidVarSink(void)
-{
-    // Release only: an invalid destination writes here and the value is thrown away, which
-    // keeps a bad reference from crashing or touching a neighbouring saved slot.
-    static u16 sink;
-    sink = 0;
-    return &sink;
-}
+void *VarsFlags_ScriptGuardSet(void *guard) { void *old = sScriptGuard; sScriptGuard = guard; return old; }
 
 // Flag 0 means no flag and keeps its NULL chunk, which every caller here already handles.
 // The declaration list runs well past the saved array, and the transient flags share their
@@ -115,7 +117,7 @@ u16 *VarsFlags_GetVarAddress(VarsFlags *varsFlags, u16 varID)
 {
     if (!VarsFlags_VarIDValid(varID)) {
         VarsFlags_InvalidID("variable", varID);
-        return VarsFlags_InvalidVarSink();
+        return NULL;
     }
     return &varsFlags->vars[varID - VARS_START];
 }

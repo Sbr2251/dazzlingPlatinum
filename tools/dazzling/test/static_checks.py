@@ -817,6 +817,13 @@ def check_vars_flags(root):
             roles[(frontier, m.group(1))] = [(i, "flag" if p == "flagID" else "dest")
                 for i, p in enumerate(params) if p == "flagID" or p.startswith("dest") or p in
                 ("countdownVarID", "selectedOptionVar", "successVar", "varID")]
+    # Indirect and saved-only roles the parameter names can't say.
+    for fr in (False, True):
+        roles[(fr,"SetVarFromVar")]=[(0,"dest"),(1,"dest")]
+        roles[(fr,"SetFlagFromVar")]=[(0,"dest")]
+        roles[(fr,"CheckFlagFromVar")]=[(0,"dest"),(1,"dest")]
+        roles[(fr,"GetSystemVar")]=[(0,"saved"),(1,"dest")]
+        roles[(fr,"SetSystemVar")]=[(0,"saved")]
     no_result = {"BT_FUNC_RESET_SYSTEM","BT_FUNC_CLEAR_SAVE","BT_FUNC_SET_COMMUNICATION_CLUB_ACCESSIBLE",
         "BT_FUNC_CLEAR_COMMUNICATION_CLUB_ACCESSIBLE","BT_FUNC_UNK_11","BT_FUNC_SELECT_POKEMON",
         "BT_FUNC_UPDATE_GAME_RECORDS","BT_FUNC_UPDATE_GAME_RECORDS_AND_JOURNAL","BT_FUNC_QUICKSAVE",
@@ -852,15 +859,15 @@ def check_vars_flags(root):
                 if not ok:
                     errs.append(f"vars_flags: {rel}:{i}: {name} is {v}, which has no storage")
             if path.endswith(".json"):
-                for field, tok in re.findall(r'"(hidden_flag|flag|var|hidden_item_flag)":\s*("[^"]+"|\d+)', s):
+                for field, tok in re.findall(r'"(hidden_flag|flag|var|hidden_item)":\s*("[^"]+"|\d+)', s):
                     v = resolve(tok)
-                    if v is not None and not (var_ok(v) if field == "var" else flag_ok(v)):
+                    if v is not None and not (starts <= v < ends if field == "var" else flag_ok(v)):
                         errs.append(f"vars_flags: {rel}:{i}: {field} {tok} has no storage")
                 continue
             if path.endswith((".c", ".h")):
                 for fn, tok in re.findall(r"\b(VarsFlags_(?:SetFlag|ClearFlag|CheckFlag|GetFlagChunk|GetVarAddress)|FieldSystem_(?:SetFlag|ClearFlag|CheckFlag|GetVarPointer))\([^,]+,\s*(0x[0-9A-Fa-f]+|\d+|[A-Z_]\w*)\)", s):
                     v = resolve(tok)
-                    if v is not None and not (var_ok(v) if fn.endswith(("GetVarAddress","GetVarPointer")) else flag_ok(v)):
+                    if v is not None and not ((starts <= v < ends if fn.endswith("GetVarAddress") else var_ok(v)) if fn.endswith(("GetVarAddress","GetVarPointer")) else flag_ok(v)):
                         errs.append(f"vars_flags: {rel}:{i}: {fn} {tok} has no storage")
                 continue
             m = re.match(r"(\w+)\s+(.*)", s)
@@ -874,9 +881,10 @@ def check_vars_flags(root):
                 if pos >= len(args): continue
                 if cmd == "CallBattleTowerFunction" and args and args[0] in no_result: continue
                 # CompareVar varID is a read: literals below VARS_START are fine there.
-                if cmd.startswith("Compare") or cmd in ("SetFlagFromVar", "MessageVar"): continue
+                if cmd.startswith("Compare") or cmd == "MessageVar": continue
                 v = resolve(args[pos])
-                ok = flag_ok(v) if role == "flag" else starts <= v < ends if cmd == "SetSystemVar" else dest_ok(v, frontier)
+                if v is None: continue
+                ok = flag_ok(v) if role == "flag" else starts <= v < ends if role == "saved" else dest_ok(v, frontier)
                 if v is not None and not ok:
                     errs.append(f"vars_flags: {rel}:{i}: {cmd} operand {pos + 1} {args[pos]} is not valid {role} storage")
     return errs
@@ -943,6 +951,15 @@ def check_story_gifts(root):
         for i, line in enumerate(lines):
             if "AddUniqueItemPair" in line and not any("GoToIfEq VAR_RESULT, FALSE" in x for x in lines[i+1:i+3]):
                 errs.append(f"story_gifts: {rel}:{i + 1}: unique pair without a failure branch")
+    for rel, needles in (("res/field/maps/route_202/scripts.s", ("ITEM_TOWN_MAP", "ITEM_POKE_BALL")),
+                         ("res/field/maps/veilstone_city/scripts.s", ("AddUniqueItemPair ITEM_KEY_STONE",))):
+        text = "\n".join(read_lines(os.path.join(root, rel))) if os.path.exists(os.path.join(root, rel)) else ""
+        if text:
+            for n in needles:
+                if n == "ITEM_POKE_BALL" and not any("CannotFitItem" in x and n in x for x in text.splitlines()):
+                    errs.append(f"story_gifts: {rel}: ball preflight is gone")
+                elif n not in text:
+                    errs.append(f"story_gifts: {rel}: {n} grant is gone")
     return errs
 
 
