@@ -3,12 +3,47 @@
 #include "nitro/types.h"
 #include <nitro.h>
 #include <string.h>
+#if defined(SDK_PORT) && !defined(PM_RELEASE_BUILD)
+#include <stdio.h>
+#include <stdlib.h>
+#endif
 
 static void SysTaskManager_InitTask(SysTaskManager *sysTaskMgr, SysTask *task);
 static void SysTaskManager_InitTasks(SysTaskManager *sysTaskMgr);
 static SysTask *SysTaskManager_AllocTask(SysTaskManager *sysTaskMgr);
 static BOOL SysTaskManager_FreeTask(SysTaskManager *sysTaskMgr, SysTask *task);
 static SysTask *SysTaskManager_InternalAddTask(SysTaskManager *sysTaskMgr, SysTaskFunc callback, void *param, u32 priority);
+
+// Test trace. Arena blocks stay readable after they go back, so a
+// sanitizer cannot see a callback that runs on a retired owner. Logging
+// every add, dispatch and delete lets a test prove that no deleted task
+// runs again and that nothing runs on freed data, and a serial per add
+// tells a reused slot from the task that held it before. The macro keeps
+// all of it, arguments included, out of release builds; dev and ASan
+// builds still need SIM_TASK_TRACE=1.
+#if defined(SDK_PORT) && !defined(PM_RELEASE_BUILD)
+static void SysTaskTrace(const char *what, SysTask *task)
+{
+    static int enabled = -1;
+    static u32 nextSerial = 1;
+    if (enabled < 0) {
+        const char *env = getenv("SIM_TASK_TRACE");
+        enabled = env != NULL && env[0] == '1';
+    }
+    if (!enabled) {
+        return;
+    }
+    if (what[0] == 'a') { // add
+        task->traceSerial = nextSerial++;
+    }
+    fprintf(stderr, "[tasktrace] %s task=%p mgr=%p serial=%u cb=%p param=%p\n",
+        what, (void *)task, (void *)task->manager, task->traceSerial,
+        (void *)task->callback, task->param);
+}
+#define SYS_TASK_TRACE(what, task) SysTaskTrace(what, task)
+#else
+#define SYS_TASK_TRACE(what, task) ((void)0)
+#endif
 
 static void SysTaskManager_InitTask(SysTaskManager *sysTaskMgr, SysTask *task)
 {
@@ -105,6 +140,7 @@ void SysTaskManager_ExecuteTasks(SysTaskManager *sysTaskMgr)
 
         if (sysTaskMgr->currentTask->state == TASK_STATE_ACTIVE) {
             if (sysTaskMgr->currentTask->callback != NULL) {
+                SYS_TASK_TRACE("dispatch", sysTaskMgr->currentTask);
                 sysTaskMgr->currentTask->callback(sysTaskMgr->currentTask, sysTaskMgr->currentTask->param);
             }
         } else {
@@ -136,6 +172,7 @@ static SysTask *SysTaskManager_InternalAddTask(SysTaskManager *sysTaskMgr, SysTa
     task->priority = priority;
     task->param = param;
     task->callback = callback;
+    SYS_TASK_TRACE("add", task);
 
     if (sysTaskMgr->currentTask->callback != NULL) {
         // The task being added should only run starting from the next frame.
@@ -182,6 +219,7 @@ static SysTask *SysTaskManager_InternalAddTask(SysTaskManager *sysTaskMgr, SysTa
 
 void SysTask_Delete(SysTask *task)
 {
+    SYS_TASK_TRACE("delete", task);
     if (task->manager->nextTask == task) {
         task->manager->nextTask = task->nextTask;
     }

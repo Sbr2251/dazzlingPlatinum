@@ -820,6 +820,25 @@ def check_move_traits(root):
     return errs
 
 
+def check_poketch_unload(root):
+    """A Poketch app frees its own data before it tells the system it has
+    unloaded, so the notification has to go through a pointer the app cached
+    first. Reading appData->poketchSys at the call is a use after free, and
+    the arena allocator usually leaves the bytes looking right."""
+    errs = []
+    for path in sorted(glob.glob(os.path.join(root, "src/applications/poketch/**/main.c"),
+                                 recursive=True)):
+        rel = os.path.relpath(path, root)
+        lines = read_lines(path)
+        for i, line in enumerate(lines):
+            if re.search(r"NotifyAppUnloaded\(\w+->poketchSys\)", line):
+                errs.append(f"poketch_unload: {rel}:{i+1}: reads the owner out of freed app data")
+            if "NotifyAppUnloaded(poketchSys)" in line and not any(
+                    "PoketchSystem *poketchSys =" in prev for prev in lines[max(0, i - 5):i]):
+                errs.append(f"poketch_unload: {rel}:{i+1}: no cached owner pointer before the free")
+    return errs
+
+
 CHECKS = {
     "admin_win": check_admin_win,
     "gen5_move_cam": check_gen5_move_cam,
@@ -837,6 +856,7 @@ CHECKS = {
     "bgm_restore": check_bgm_restore,
     "map_integrity": check_map_integrity,
     "canalave_harbor_trees": check_canalave_harbor_trees,
+    "poketch_unload": check_poketch_unload,
 }
 
 def main(argv=None):

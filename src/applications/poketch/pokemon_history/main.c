@@ -148,9 +148,10 @@ static void Task_Main(SysTask *task, void *appData)
         PoketechSystem_UpdateButtonManager(pokemonHistory->poketchSys, pokemonHistory->buttonManager);
 
         if (stateFuncs[pokemonHistory->state](pokemonHistory)) {
+            PoketchSystem *poketchSys = pokemonHistory->poketchSys;
             Free(pokemonHistory);
             SysTask_Done(task);
-            PoketchSystem_NotifyAppUnloaded(pokemonHistory->poketchSys);
+            PoketchSystem_NotifyAppUnloaded(poketchSys);
         }
     }
 }

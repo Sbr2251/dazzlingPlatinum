@@ -18,6 +18,9 @@ typedef struct SysTask {
     void *param;
     SysTaskFunc callback;
     enum TaskState state;
+#if defined(SDK_PORT) && !defined(PM_RELEASE_BUILD)
+    u32 traceSerial; // test trace only: tells a reused slot from its old task
+#endif
 } SysTask;
 
 typedef struct SysTaskManager {

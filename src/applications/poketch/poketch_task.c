@@ -3,6 +3,7 @@
 #include <nitro.h>
 
 #include "applications/poketch/poketch_graphics.h"
+#include "applications/poketch/poketch_system.h"
 
 #include "bg_window.h"
 #include "graphics.h"
@@ -109,6 +110,7 @@ void PoketchTask_Start(const PoketchTask *appTasks, u32 taskId, void *taskData, 
                     poketchTaskMan->constTaskData = constTaskData;
                     poketchTaskMan->task = SysTask_Start(appTasks[slot].taskFunc, poketchTaskMan, taskPriority);
 
+                    POKETCH_TRACE("gtask-start", poketchTaskMan, taskData, (int)taskId);
                     if (poketchTaskMan->task) {
                         appTasks[slot].taskFunc(poketchTaskMan->task, poketchTaskMan);
                     }
@@ -132,6 +134,7 @@ void PoketchTask_EndTask(u32 *activeList, PoketchTaskManager *taskData)
     RemoveTaskFromActiveList(activeList, taskData->taskId);
 
     SysTask_Done(taskData->task);
+    POKETCH_TRACE("gtask-free", taskData, taskData->taskData, (int)taskData->taskId);
     Heap_Free(taskData);
 }
 

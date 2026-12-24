@@ -157,9 +157,10 @@ static void Task_Main(SysTask *task, void *appData)
 
     if (markingMap->state < NELEMS(stateFuncs)) {
         if (stateFuncs[markingMap->state](markingMap)) {
+            PoketchSystem *poketchSys = markingMap->poketchSys;
             Free(markingMap);
             SysTask_Done(task);
-            PoketchSystem_NotifyAppUnloaded(markingMap->poketchSys);
+            PoketchSystem_NotifyAppUnloaded(poketchSys);
         }
     }
 }
