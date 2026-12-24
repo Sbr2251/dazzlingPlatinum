@@ -42,6 +42,14 @@ def map_changed_paths(paths):
             tags.add("smoke"); release = True; seams = True; known = True
         if path in ("tools/dazzling/test/check_seams.py", "tools/dazzling/repro_lib.py"):
             tags.add("field"); seams = True; known = True
+        if (tags & {"battle", "field", "menu", "visual"}
+                or path in ("tools/dazzling/test/run.py", "tools/dazzling/test/gate.py",
+                            "tools/dazzling/test/render_work_baseline.json",
+                            "tools/dazzling/test/scenarios/perf_render_work.json")):
+            # Rendering work is exact in lockstep, so a renderer, field,
+            # battle or menu change runs the perf scenario rather than hoping
+            # a golden image notices the extra draws.
+            tags.add("perf"); known = True
     if not paths or not known or not tags:
         tags = {"smoke"}
     return {"tags": sorted(tags), "battle": battle,

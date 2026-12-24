@@ -344,7 +344,7 @@ class GameClient:
         return len([p for p in cls._live if p.poll() is None])
 
     def __init__(self, game_path, work_root, name, record_env_extra=None, env_extra=None, config_extra=None,
-                 prj_extra=None):
+                 prj_extra=None, isolate_sim_env=False):
         self.name = name
         self.dir, argv = make_run_dir(game_path, work_root, name, config_extra=config_extra)
         if prj_extra:
@@ -359,7 +359,11 @@ class GameClient:
         self.save_path = os.path.join(self.dir, "save.bin")
         self.coverage_path = os.path.join(self.dir, "coverage.txt")
         self.stderr_path = os.path.join(self.dir, "game.stderr.log")
-        env = dict(os.environ)
+        # A render_work scenario pins its whole visual profile in the
+        # scenario, so a SIM_FX_* export in the shell that launched the suite
+        # must not reach the game and quietly change what gets drawn.
+        env = {k: v for k, v in os.environ.items() if not k.startswith("SIM_")} \
+            if isolate_sim_env else dict(os.environ)
         # llvmpipe spawns a thread per core per game; cap it (team rule,
         # shared devserver load). Does not affect pixels (lockstep).
         env.setdefault("LP_NUM_THREADS", "2")
@@ -401,6 +405,7 @@ class GameClient:
         self.last_state = None
         self.last_screenshot = None
         self._reply_count = 0
+        self.render_work = None
         self._respawns = 0
 
     def _spawn(self):
@@ -587,6 +592,10 @@ class GameClient:
             self._stderr.close()
 
 # ---------------------------------------------------------------- runner
+class ScenarioSkip(Exception):
+    """The run could not measure what the scenario asks for, so it is neither
+    a pass nor a failure of the game."""
+
 class ScenarioFailure(Exception):
     def __init__(self, step_idx, step, message, state=None, screenshot=None):
         super().__init__(message)
@@ -669,7 +678,306 @@ def check_health_guards(client, step_idx, final_state):
                     )
 
 
-def run_scenario(path, game_path, record=False, timeout=600, work_root=None, mock=False, env_extra=None, update=False, use_gpu_tolerance=False, health_checks=True):
+# ---------------------------------------------------------------- render work
+# A render_work scenario measures how much rendering the game submits in fixed
+# lockstep windows and compares the totals with a committed baseline. Work
+# counts do not depend on how fast the machine is, so they can be exact where
+# a frame time could not; elapsed time is reported as context and never gated.
+# The counters below are the gated ones, named for what their producer counts:
+#   g3_draw_calls                   G3Draw submissions (sim_g3_GlobalState.cpp)
+#   g3_vertices                     vertices handed to those draws
+#   g3_flush_attempts               FlushDrawCall calls, empty ones included
+#   g3_texture_cache_miss_uploads   texture cache misses, which decode and upload
+#   g2_oam_sprite_entries           band-clipped sprite entries the GPU 2D path prepares
+#   gpu_render_passes               SDL GPU render passes the frame emitted
+#   gpu_copy_passes                 SDL GPU copy passes the frame emitted
+# The protocol's g2 "passes" is a fixed nine per 2D engine submission and its
+# vram_upload_bytes is the nominal VRAM size, so neither measures device
+# traffic and both stay informational, as does the decode count, which the
+# current producer always raises together with the upload count.
+RENDER_WORK_COUNTERS = {
+    "g3_draw_calls": ("g3", "total", "draws"),
+    "g3_vertices": ("g3", "total", "verts"),
+    "g3_flush_attempts": ("g3", "total", "flushes"),
+    "g3_texture_cache_miss_uploads": ("g3", "total", "tex_uploads"),
+    "g2_oam_sprite_entries": ("g2", "total", "oam_sprites"),
+    "gpu_render_passes": ("gpu", "total", "render_passes"),
+    "gpu_copy_passes": ("gpu", "total", "copy_passes"),
+}
+RENDER_WORK_INFORMATIONAL = {
+    "g3_texture_cache_miss_decodes": ("g3", "total", "tex_decodes"),
+    "g2_fixed_pass_estimate": ("g2", "total", "passes"),
+    "g2_nominal_vram_bytes": ("g2", "total", "vram_upload_bytes"),
+}
+
+
+def _perf_counter(perf, name, path):
+    cur = perf
+    for part in path:
+        if not isinstance(cur, dict) or part not in cur:
+            raise ValueError(f"perf reply has no {'.'.join(path)} for {name} (perf: {json.dumps(perf)[:400]})")
+        cur = cur[part]
+    if isinstance(cur, bool) or not isinstance(cur, int) or cur < 0:
+        raise ValueError(f"perf counter {name} is {cur!r}, not a count")
+    return cur
+
+
+def render_work_totals(perf):
+    """(gated, informational) counter dicts from one perf reply's totals."""
+    if not isinstance(perf, dict):
+        raise ValueError(f"perf reply is {perf!r}, not an object")
+    return ({n: _perf_counter(perf, n, p) for n, p in RENDER_WORK_COUNTERS.items()},
+            {n: _perf_counter(perf, n, p) for n, p in RENDER_WORK_INFORMATIONAL.items()})
+
+
+def render_work_profile_error(perf, render, profile):
+    """Why the running game is not the pinned profile, or None.
+
+    The renderer falls back to GL when no GPU device can be created, so asking
+    for a backend is not evidence that it ran; only the reply is."""
+    for key in ("renderer", "g2_gpu", "internal_scale", "wide"):
+        if key in profile and perf.get(key) != profile[key]:
+            return f"{key} is {perf.get(key)!r}, not {profile[key]!r}"
+    if "frame_size" in profile:
+        size = (render or {}).get("frame_size")
+        if list(size or []) != list(profile["frame_size"]):
+            return f"frame_size is {size!r}, not {profile['frame_size']!r}"
+    return None
+
+
+def render_work_actions_frames(actions):
+    """Frames a window's actions run, rejecting anything that can run a
+    variable number of them. A window holds only fixed steps, presses,
+    touches and warps, so its frame count is a property of the scenario
+    rather than of how long the game took to reach a condition."""
+    total = 0
+    for action in actions:
+        if not isinstance(action, dict):
+            raise ValueError(f"render_work action {action!r} is not an object")
+        kinds = [k for k in ("step", "press", "hold", "touch", "warp") if k in action]
+        if len(kinds) != 1:
+            raise ValueError(f"render_work action {action!r} needs exactly one of step/press/touch/warp")
+        kind = kinds[0]
+        frames = 0 if kind == "warp" else action["step"] if kind == "step" else action.get("frames", 1)
+        if isinstance(frames, bool) or not isinstance(frames, int) or frames < 0:
+            raise ValueError(f"render_work action {action!r} has no fixed frame count")
+        total += frames
+    return total
+
+
+def run_render_work_window(client, spec, context):
+    """Run one fixed window and return its report entry.
+
+    The reset reply carries the totals from before the reset, so it gets
+    discarded and a second reply proves the window starts empty. The window
+    then has to commit exactly its declared frames, in both the perf totals
+    and the protocol frame count, before its counters mean anything."""
+    window = spec.get("window")
+    frames = spec.get("frames")
+    actions = spec.get("actions") or []
+    if not window or isinstance(frames, bool) or not isinstance(frames, int) or frames <= 0:
+        raise ValueError(f"render_work window needs a name and a positive frame count: {spec!r}")
+    if window in context["windows"]:
+        raise ValueError(f"render_work window {window!r} runs twice")
+    action_frames = render_work_actions_frames(actions)
+    if action_frames != frames:
+        raise ValueError(f"render_work window {window} declares {frames} frames and its actions run {action_frames}")
+    state_before = client.state()
+    err = check_assertion(state_before, spec["expect_before"]) if spec.get("expect_before") else None
+    if err:
+        raise ValueError(f"render_work window {window} starts in the wrong scene: {err}")
+
+    def perf_reply(reset=False):
+        reply = client.cmd({"cmd": "perf", "reset": True} if reset else {"cmd": "perf"})
+        if not isinstance(reply, dict) or not isinstance(reply.get("perf"), dict):
+            raise ValueError(f"render_work window {window}: no perf counters in reply {reply!r}")
+        return reply
+
+    def check_profile(perf):
+        render = (client.cmd({"cmd": "inspect", "what": "render"}).get("data") or {})
+        problem = render_work_profile_error(perf, render, context["profile"])
+        if problem:
+            message = (f"render_work window {window}: the game did not run the pinned "
+                       f"{context['profile']} profile ({problem}), so its counts are not comparable")
+            # A calibrated platform has to produce a verdict, and so does a
+            # baseline update. Anywhere else a missing GPU is unsupported
+            # rather than a pass, because nothing was measured.
+            if context["calibrated"] or context["updating"]:
+                raise ValueError(message)
+            raise ScenarioSkip(f"unsupported render_work profile: {message}")
+        return render
+
+    discarded = perf_reply(reset=True)
+    start = perf_reply()
+    render_before = check_profile(start["perf"])
+    start_totals, _ = render_work_totals(start["perf"])
+    if start["perf"].get("committed_frames") != 0 or any(start_totals.values()):
+        raise ValueError(f"render_work window {window}: the reset left committed_frames="
+                         f"{start['perf'].get('committed_frames')!r} and totals {start_totals}, "
+                         "so earlier work would leak into this window")
+    began = time.monotonic()
+    for action in actions:
+        if "warp" in action:
+            w = action["warp"]
+            client.cmd({"cmd": "warp", "map": w["map"], "x": w.get("x", 0), "z": w.get("z", 0),
+                        "dir": w.get("dir", "DIR_SOUTH")})
+        elif "step" in action:
+            client.cmd({"cmd": "step", "frames": action["step"]})
+        elif "touch" in action:
+            x, y = action["touch"]
+            client.cmd({"cmd": "touch", "x": x, "y": y, "frames": action.get("frames", 1)})
+        else:
+            client.cmd({"cmd": "press", "keys": as_keys(action.get("press", action.get("hold"))),
+                        "frames": action.get("frames", 1)})
+    elapsed = time.monotonic() - began
+    reply = perf_reply()
+    perf = reply["perf"]
+    check_profile(perf)
+    counters, informational = render_work_totals(perf)
+    if perf.get("committed_frames") != frames:
+        raise ValueError(f"render_work window {window}: {perf.get('committed_frames')!r} frames were "
+                         f"committed into the totals, not the declared {frames}")
+    if reply.get("frame") is not None and discarded.get("frame") is not None \
+            and reply["frame"] - discarded["frame"] != frames:
+        raise ValueError(f"render_work window {window}: the protocol frame count moved "
+                         f"{reply['frame'] - discarded['frame']}, not {frames}")
+    for name in spec.get("nonzero") or []:
+        if name not in counters:
+            raise ValueError(f"render_work window {window}: unknown sentinel counter {name!r}")
+        if counters[name] <= 0:
+            raise ValueError(f"render_work window {window}: sentinel counter {name} is zero, "
+                             f"so the expected scene did not render (counters {counters})")
+    state_after = client.state()
+    err = check_assertion(state_after, spec["expect_after"]) if spec.get("expect_after") else None
+    if err:
+        raise ValueError(f"render_work window {window} ends in the wrong scene: {err}")
+    inspect = {}
+    for what in ("render", "ui"):
+        data = client.cmd({"cmd": "inspect", "what": what, "_expect_error": True}).get("data")
+        if isinstance(data, dict):
+            inspect[what] = data
+    for what, assertion in (spec.get("expect_inspect") or {}).items():
+        if what not in inspect:
+            inspect[what] = client.cmd({"cmd": "inspect", "what": what}).get("data") or {}
+        err = check_assertion(inspect[what], assertion)
+        if err:
+            raise ValueError(f"render_work window {window}: inspect {what}: {err}")
+    # The shot comes after the totals are read and the next window resets,
+    # so the readback cannot enter any window's counts.
+    shot = os.path.join(client.dir, f"render_work_{window}.bmp")
+    client.cmd({"cmd": "screenshot", "path": shot})
+    client.last_screenshot = shot
+    entry = {"frames": frames, "counters": counters, "informational": informational,
+             "elapsed_sec": round(elapsed, 3),
+             "last_frame_us": {"cpu": perf.get("cpu_frame_us"), "render": perf.get("render_frame_us")},
+             "state_before": state_before, "state_after": state_after,
+             "inspect": inspect, "render_before": render_before, "screenshot": shot}
+    context["windows"][window] = entry
+    return entry
+
+
+def compare_render_work(windows, baseline_windows):
+    """Every way the measured windows differ from the baseline, as lines.
+
+    Lower counts fail too. A culling change that drops visible terrain looks
+    exactly like an improvement in these numbers, so a deliberate change in
+    either direction goes through the baseline update and its explanation."""
+    problems = []
+    for name in sorted(set(windows) | set(baseline_windows)):
+        if name not in baseline_windows:
+            problems.append(f"{name}: no baseline window")
+            continue
+        if name not in windows:
+            problems.append(f"{name}: the scenario did not run this baseline window")
+            continue
+        measured, expected = windows[name], baseline_windows[name]
+        if measured["frames"] != expected.get("frames"):
+            problems.append(f"{name}: {measured['frames']} frames, baseline {expected.get('frames')}")
+            continue
+        for counter in RENDER_WORK_COUNTERS:
+            got = measured["counters"].get(counter)
+            want = (expected.get("counters") or {}).get(counter)
+            if not isinstance(want, int) or isinstance(want, bool):
+                problems.append(f"{name} {counter}: the baseline has no count")
+            elif got != want:
+                change = f"{(got - want) / want:+.2%}" if want else "from zero"
+                problems.append(f"{name} {counter}: {got}, baseline {want} "
+                                f"({'more' if got > want else 'less'} work, {change})")
+    return problems
+
+
+def render_work_summary(windows):
+    lines = []
+    for name, w in windows.items():
+        c = w["counters"]
+        lines.append(f"  {name}: {w['frames']}f draws={c['g3_draw_calls']} verts={c['g3_vertices']} "
+                     f"flushes={c['g3_flush_attempts']} uploads={c['g3_texture_cache_miss_uploads']} "
+                     f"oam={c['g2_oam_sprite_entries']} render_passes={c['gpu_render_passes']} "
+                     f"copy_passes={c['gpu_copy_passes']} ({w['elapsed_sec']}s wall, not gated)")
+    return lines
+
+
+def finish_render_work(client, context):
+    """Verdict for a render_work scenario: gated, informational, or updated.
+
+    The full report, with the state and screenshot of every window, lands in
+    the workdir either way, because a count on its own cannot show whether a
+    scene still looks right."""
+    windows = context["windows"]
+    if not windows:
+        raise ValueError("render_work scenario ran no windows")
+    platform, baseline = context["platform"], context["baseline"]
+    calibrated = (baseline.get("profiles") or {}).get(platform) or {}
+    problems = []
+    if context["updating"]:
+        status = "updated"
+        problems = compare_render_work(windows, calibrated.get("windows") or {}) if calibrated else []
+        baseline.setdefault("profiles", {})[platform] = {
+            "profile": context["profile"],
+            "explanation": context["explanation"],
+            "windows": {name: {"frames": w["frames"], "counters": w["counters"]}
+                        for name, w in windows.items()},
+        }
+        with open(context["baseline_path"], "w", encoding="utf-8") as f:
+            json.dump(baseline, f, indent=2); f.write("\n")
+    elif calibrated:
+        status = "gated"
+        if calibrated.get("profile") != context["profile"]:
+            problems.append(f"the {platform} baseline was recorded for {calibrated.get('profile')}, "
+                            f"not the scenario's {context['profile']}")
+        problems += compare_render_work(windows, calibrated.get("windows") or {})
+    else:
+        # Counts from a platform nobody has calibrated are reported, not
+        # compared with another platform's numbers.
+        status = "informational"
+    report = {"status": status, "platform": platform, "profile": context["profile"],
+              "baseline": context["baseline_path"], "problems": problems, "windows": windows}
+    report_path = os.path.join(client.dir, "render_work.json")
+    with open(report_path, "w", encoding="utf-8") as f:
+        json.dump(report, f, indent=2, sort_keys=True); f.write("\n")
+    client.render_work = report
+    lines = render_work_summary(windows)
+    if status == "gated" and problems:
+        raise ValueError("rendering work differs from the committed baseline:\n"
+                         + "\n".join(f"  {p}" for p in problems)
+                         + "\nIf the change is deliberate, look at the window screenshots and state in "
+                         + f"{report_path}, then re-record with --update-render-work "
+                         + "--render-work-explanation '<what changed and how you checked the scenes>' "
+                         + "(see tools/dazzling/test/README.md).")
+    if status == "updated":
+        head = (f"render_work baseline for {platform} rewritten in {context['baseline_path']} "
+                f"({len(problems)} count(s) moved); scenes and screenshots in {report_path}")
+        lines += [f"  moved: {p}" for p in problems]
+    elif status == "informational":
+        head = (f"render_work informational only: no {platform} baseline exists, so these counts "
+                f"were measured and checked for scene, frames and nonzero work, but not gated; "
+                f"report {report_path}")
+    else:
+        head = f"render_work counts match the {platform} baseline exactly; report {report_path}"
+    return "\n".join([head] + lines)
+
+
+def run_scenario(path, game_path, record=False, timeout=600, work_root=None, mock=False, env_extra=None, update=False, use_gpu_tolerance=False, health_checks=True, update_render_work=False, render_work_explanation=None):
     with open(path, encoding="utf-8") as f:
         sc = json.load(f)
     # A scenario may declare its own timeout floor (e.g. the naming
@@ -695,8 +1003,35 @@ def run_scenario(path, game_path, record=False, timeout=600, work_root=None, moc
     scen_env = dict(sc.get("env") or {})
     if env_extra:
         scen_env.update(env_extra)
+    work_spec = sc.get("render_work") or None
+    work_context = None
+    if work_spec:
+        # --compare-backends and --compare-renderers deliberately run a
+        # scenario on another backend. That leg cannot measure the pinned
+        # profile, so it reports itself unsupported instead of passing.
+        conflicts = {k: v for k, v in (env_extra or {}).items()
+                     if k.startswith("SIM_") and (sc.get("env") or {}).get(k) != v}
+        if conflicts:
+            return name, True, (f"SKIP (unsupported render_work profile: the caller sets {conflicts}, "
+                                "which is not the profile the baseline was recorded on)"), None
+        baseline_path = os.path.expanduser(work_spec.get("baseline") or "")
+        if not os.path.isabs(baseline_path):
+            baseline_path = os.path.normpath(os.path.join(scen_dir, baseline_path))
+        baseline = {}
+        if os.path.exists(baseline_path):
+            with open(baseline_path, encoding="utf-8") as f:
+                baseline = json.load(f)
+        elif not update_render_work:
+            return name, False, f"FAIL render_work baseline missing: {baseline_path}", None
+        work_context = {"profile": work_spec.get("profile") or {}, "platform": sys.platform,
+                        "baseline": baseline, "baseline_path": baseline_path,
+                        "calibrated": sys.platform in (baseline.get("profiles") or {}),
+                        "updating": bool(update_render_work),
+                        "explanation": render_work_explanation, "windows": {}}
     client = GameClient(game_path, work_root, name, env_extra=scen_env,
-                        config_extra=sc.get("config") or None)
+                        config_extra=sc.get("config") or None,
+                        prj_extra=sc.get("config_prj") or None,
+                        isolate_sim_env=bool(work_spec))
     started = time.time()
     try:
         def resolve(p):
@@ -733,7 +1068,12 @@ def run_scenario(path, game_path, record=False, timeout=600, work_root=None, moc
             if time.time() - started > timeout * load_factor():
                 raise ScenarioFailure(idx, step, f"scenario timeout ({timeout}s)", client.last_state, client.last_screenshot)
             try:
-                if "panel" in step:
+                if "render_work" in step:
+                    if work_context is None:
+                        raise ScenarioFailure(idx, step, "render_work step without a top-level render_work baseline and profile",
+                                              client.last_state, client.last_screenshot)
+                    run_render_work_window(client, step["render_work"], work_context)
+                elif "panel" in step:
                     req={"cmd":"panel"}
                     if isinstance(step["panel"], dict) and "open" in step["panel"]: req["open"]=bool(step["panel"]["open"])
                     client.cmd(req)
@@ -1085,7 +1425,7 @@ def run_scenario(path, game_path, record=False, timeout=600, work_root=None, moc
                     client.cmd({"cmd": "import_save", "path": client.save_path})
                 else:
                     raise ScenarioFailure(idx, step, f"unknown step: {step}", client.last_state, client.last_screenshot)
-            except ScenarioFailure:
+            except (ScenarioFailure, ScenarioSkip):
                 raise
             except Exception as e:
                 raise ScenarioFailure(idx, step, str(e), client.last_state, client.last_screenshot)
@@ -1113,8 +1453,17 @@ def run_scenario(path, game_path, record=False, timeout=600, work_root=None, moc
         if health_checks and not sc.get("skip_health_checks"):
             final_st = client.state()
             check_health_guards(client, len(sc.get("steps") or []), final_st)
+        work_note = ""
+        if work_context is not None:
+            try:
+                work_note = "\n" + finish_render_work(client, work_context)
+            except ValueError as e:
+                raise ScenarioFailure(len(sc.get("steps") or []), {"render_work": "verdict"}, str(e),
+                                      client.last_state, client.last_screenshot)
         suffix = ("; " + "; ".join(pending_notes)) if pending_notes else ""
-        return name, True, f"ok ({time.time() - started:.1f}s, workdir {client.dir}){suffix}", client
+        return name, True, f"ok ({time.time() - started:.1f}s, workdir {client.dir}){suffix}{work_note}", client
+    except ScenarioSkip as e:
+        return name, True, f"SKIP ({e}; workdir {client.dir})", client
     except ScenarioFailure as e:
         tail = client.stderr_tail()
         return name, False, (f"FAIL step {e.step_idx}: {json.dumps(e.step)}\n  {e.message}\n"
@@ -1166,6 +1515,7 @@ def classify_tags(path, sc=None):
         "capture": ("capture", "catch", "naming"),
         "particles": ("particles", "flamethrower", "thunderbolt", "mega_burst"),
         "hirestext": ("hirestext", "sim_hirestext"),
+        "perf": ("render_work",),
     }
     for tag, needles in inference.items():
         if any(n in text for n in needles):
@@ -1236,6 +1586,10 @@ def main(argv=None):
                     "Combinable with --compare-renderers")
     ap.add_argument("--interactive-fx", action="store_true",
                     help="use interactive sim_config_prj.ini FX defaults even under SIM_HEADLESS")
+    ap.add_argument("--update-render-work", action="store_true",
+                    help="re-record the render_work baseline for this platform; needs --render-work-explanation")
+    ap.add_argument("--render-work-explanation",
+                    help="what changed and how the scenes were checked, stored in the baseline")
     ap.add_argument("--no-health-checks", action="store_true",
                     help="skip automatic post-scenario VRAM OOM and billboard integrity checks")
     ap.add_argument("--timeout", type=int, default=600)
@@ -1255,6 +1609,12 @@ def main(argv=None):
         paths = [p for p in paths if scenario_selected(p, args.tier, [t.lower() for t in args.tag])]
     except (OSError, ValueError, json.JSONDecodeError) as e:
         print(f"run.py: scenario selection failed: {e}"); return 2
+    if args.update_render_work and not (args.render_work_explanation or "").strip():
+        print("run.py: --update-render-work needs --render-work-explanation '<what changed and how you checked the scenes>'")
+        return 2
+    if args.update_render_work and (args.compare_backends or args.compare_renderers):
+        print("run.py: a baseline comes from the pinned profile alone, not from a backend comparison")
+        return 2
     if not paths:
         print("run.py: no scenarios selected"); return 2
     work_root = args.work_root or tempfile.mkdtemp(prefix="dz-run-")
@@ -1311,8 +1671,13 @@ def main(argv=None):
                 p, game, record=args.record, timeout=args.timeout,
                 work_root=work_root, update=args.update,
                 use_gpu_tolerance=use_gpu_tol,
-                health_checks=not args.no_health_checks)
-            return name, ok, msg, _result_details(name, ok, msg, time.monotonic() - began)
+                health_checks=not args.no_health_checks,
+                update_render_work=args.update_render_work,
+                render_work_explanation=args.render_work_explanation)
+            details = _result_details(name, ok, msg, time.monotonic() - began)
+            if client is not None and getattr(client, "render_work", None):
+                details["render_work"] = client.render_work
+            return name, ok, msg, details
         except Exception as e:
             name, msg = os.path.splitext(os.path.basename(p))[0], f"FAIL (runner): {e}"
             return name, False, msg, _result_details(name, False, msg, time.monotonic() - began)

@@ -1,0 +1,104 @@
+{
+  "_note": "Exact rendering-work counts for scenarios/perf_render_work.json, by calibrated platform. The counts are work the game submits in fixed lockstep windows, not frame times, so they do not move with machine load. Re-record only with run.py --update-render-work --render-work-explanation after looking at the window screenshots and state; see README.md. Never edit counts by hand.",
+  "profiles": {
+    "linux": {
+      "profile": {
+        "renderer": "gpu",
+        "g2_gpu": true,
+        "internal_scale": 1,
+        "wide": true,
+        "frame_size": [
+          640,
+          360
+        ]
+      },
+      "explanation": "Initial Linux lavapipe baseline for the SDL GPU and GPU 2D profile, recorded from the code before the modernisation renderer changes. I checked every window screenshot and state in the update report: cold Eterna warp, forest walk, Jubilife walk, Pokemon Center, Bag, battle command and Flamethrower.",
+      "windows": {
+        "cold_warp_eterna_forest": {
+          "frames": 240,
+          "counters": {
+            "g3_draw_calls": 31644,
+            "g3_vertices": 20004027,
+            "g3_flush_attempts": 88760,
+            "g3_texture_cache_miss_uploads": 595,
+            "g2_oam_sprite_entries": 104,
+            "gpu_render_passes": 5681,
+            "gpu_copy_passes": 3086
+          }
+        },
+        "eterna_forest_walk": {
+          "frames": 160,
+          "counters": {
+            "g3_draw_calls": 31360,
+            "g3_vertices": 20107515,
+            "g3_flush_attempts": 87520,
+            "g3_texture_cache_miss_uploads": 554,
+            "g2_oam_sprite_entries": 0,
+            "gpu_render_passes": 4640,
+            "gpu_copy_passes": 2880
+          }
+        },
+        "jubilife_city_walk": {
+          "frames": 160,
+          "counters": {
+            "g3_draw_calls": 78999,
+            "g3_vertices": 15488544,
+            "g3_flush_attempts": 239680,
+            "g3_texture_cache_miss_uploads": 601,
+            "g2_oam_sprite_entries": 0,
+            "gpu_render_passes": 4640,
+            "gpu_copy_passes": 2880
+          }
+        },
+        "pokemon_center_walk": {
+          "frames": 128,
+          "counters": {
+            "g3_draw_calls": 7040,
+            "g3_vertices": 497280,
+            "g3_flush_attempts": 36608,
+            "g3_texture_cache_miss_uploads": 6,
+            "g2_oam_sprite_entries": 0,
+            "gpu_render_passes": 3072,
+            "gpu_copy_passes": 1664
+          }
+        },
+        "bag_menu": {
+          "frames": 120,
+          "counters": {
+            "g3_draw_calls": 0,
+            "g3_vertices": 0,
+            "g3_flush_attempts": 120,
+            "g3_texture_cache_miss_uploads": 0,
+            "g2_oam_sprite_entries": 960,
+            "gpu_render_passes": 1560,
+            "gpu_copy_passes": 278
+          }
+        },
+        "battle_command": {
+          "frames": 120,
+          "counters": {
+            "g3_draw_calls": 5040,
+            "g3_vertices": 461520,
+            "g3_flush_attempts": 11400,
+            "g3_texture_cache_miss_uploads": 66,
+            "g2_oam_sprite_entries": 480,
+            "gpu_render_passes": 1680,
+            "gpu_copy_passes": 468
+          }
+        },
+        "battle_flamethrower": {
+          "frames": 240,
+          "counters": {
+            "g3_draw_calls": 25383,
+            "g3_vertices": 1024818,
+            "g3_flush_attempts": 65669,
+            "g3_texture_cache_miss_uploads": 200,
+            "g2_oam_sprite_entries": 572,
+            "gpu_render_passes": 3360,
+            "gpu_copy_passes": 932
+          }
+        }
+      }
+    }
+  }
+}

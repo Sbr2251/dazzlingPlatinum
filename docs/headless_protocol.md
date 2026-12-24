@@ -117,7 +117,7 @@ Example (values abbreviated):
 
 ```json
 {"ok":true,"frame":120,"perf":{
-  "cpu_frame_us":4100,"render_frame_us":3300,
+  "committed_frames":120,"cpu_frame_us":4100,"render_frame_us":3300,
   "renderer":"gpu","g2_gpu":true,"internal_scale":4,"wide":false,
   "g3":{"draws":48,"verts":912,"flushes":50,"tex_decodes":1,"tex_uploads":1,
         "total":{"draws":5200,"verts":99000,"flushes":5400,"tex_decodes":31,"tex_uploads":31}},
@@ -135,6 +135,19 @@ frame plus a `total` accumulated since process boot or the last reset. SDL GPU
 pass counters are zero on the GL backend. `audio.active_channels` is a gauge,
 not an accumulated value. `{"cmd":"perf","reset":true}` returns the
 pre-reset snapshot; a following `perf` has zero totals until another frame runs.
+
+A perf reply first presents the completed frame on the SDL GPU backend, because
+control otherwise blocks before the main loop presents and the backend reports
+its render and copy passes only when presentation ends the device frame. The
+totals therefore hold exactly the frames `committed_frames` names, with no
+frame's passes shifted into its neighbour, and a screenshot before or after
+the query can't move them. The reset also clears the partial and latched
+frames, so work from before it can't leak into the next window. Counters keep
+the meanings their producers give them: `g3.flushes` includes empty flushes,
+`g3.tex_uploads` counts texture cache misses, `g2.passes` is a fixed nine per
+2D engine submission, and `g2.vram_upload_bytes` is the nominal VRAM size
+rather than measured traffic. The scenario suite gates the truthful subset in
+`tools/dazzling/test/README.md`, "Rendering-work regression test".
 
 ### Live configuration
 
