@@ -1029,9 +1029,7 @@ static BOOL UseVsRecorderInField(ItemFieldUseContext *usageContext)
 
 static void *sub_020691CC(void *some_param)
 {
-    // Viewing recordings stays available after a refused snapshot; the
-    // save layer stops the app writing the stale field state back.
-    (void)FieldSystem_SaveStateIfCommunicationOff(some_param);
+    FieldSystem_SaveStateIfCommunicationOff(some_param);
     sub_0203DE88(some_param, ((FieldSystem *)some_param)->saveData);
 
     return NULL;

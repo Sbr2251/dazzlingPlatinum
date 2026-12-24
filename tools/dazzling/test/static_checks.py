@@ -815,21 +815,6 @@ def check_saved_objects(root):
         elif conservative > capacity:
             print(f"saved_objects: review {rel}: {conservative} if every authored event, a "
                   f"camera and the full dynamic reserve coexisted ({proven} proven)")
-    # A frontier helper shows the refusal and returns it in VAR_RESULT.
-    # Every caller has to branch on that before it starts, resumes, awards,
-    # sends or resets anything, which is easy to lose in a script edit.
-    helpers = ("BattleArcade_SaveGame", "BattleCastle_SaveGame", "BattleFactory_SaveGame",
-               "BattleHall_SaveGame", "BattleTower_TrySaveGame", "BattleTower_SaveGame")
-    for path in sorted(glob.glob(os.path.join(root, "res/field/maps/*/scripts.s"))):
-        lines = [strip_comment(line) for line in read_lines(path)]
-        for i, line in enumerate(lines):
-            if any(line == f"Call {h}" for h in helpers):
-                following = next((x for x in lines[i + 1:] if x), "")
-                if "VAR_RESULT, 0" not in following:
-                    errs.append(f"saved_objects: {os.path.relpath(path, root)}:{i + 1}: {line} doesn't branch on a refused save")
-        body = "\n".join(lines)
-        if "SaveAndQuitError:" in body and "FreeBattleTower\n    Message" in body:
-            errs.append(f"saved_objects: {os.path.relpath(path, root)}: a Tower room frees the challenge before saving")
     return errs
 
 

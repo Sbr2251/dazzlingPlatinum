@@ -233,7 +233,6 @@ BattleCastle_StartMultiChallenge:
     Message BattleCastle_Text_MustSaveFirst
     CallIfEq VAR_BATTLE_CASTLE_CHALLENGE_TYPE, FRONTIER_CHALLENGE_MULTI, BattleCastle_SetChallengeInProgress
     Call BattleCastle_SaveGame
-    GoToIfEq VAR_RESULT, 0, BattleCastle_SaveFailed
     GoTo BattleCastle_WalkIntoCorridor
     End
 
@@ -448,29 +447,15 @@ BattleCastle_OnFrame_ResumeChallenge:
     Message BattleCastle_Text_MustSaveBeforeResuming
     Call BattleCastle_SetChallengeInProgress
     Call BattleCastle_SaveGame
-    GoToIfEq VAR_RESULT, 0, BattleCastle_SaveFailed
     GoTo BattleCastle_WalkIntoCorridor
-    End
-
-BattleCastle_SaveFailed:
-    // The prerequisite save was refused and shown, so the challenge does
-    // not start or resume. Ending communication here also covers multi.
-    EndCommunication
-    GoTo BattleCastle_EndChallenge
     End
 
 BattleCastle_SaveGame:
     ShowSavingIcon
     TrySaveGame VAR_RESULT
     HideSavingIcon
-    GoToIfEq VAR_RESULT, 0, BattleCastle_SaveGame_Error
     PlaySE SEQ_SE_DP_SAVE_sseq
     WaitSE SEQ_SE_DP_SAVE_sseq
-    Return
-
-BattleCastle_SaveGame_Error:
-    CallCommonScript CommonScript_SaveErrorMessage
-    SetVar VAR_RESULT, 0
     Return
 
 BattleCastle_OnFrame_DidntSaveBeforeQuit:

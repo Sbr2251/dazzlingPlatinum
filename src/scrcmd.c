@@ -3462,10 +3462,7 @@ static BOOL ScrCmd_TryStartGTSApp(ScriptContext *ctx)
     u16 connectToWiFi = ScriptContext_GetVar(ctx);
     u16 *destVar = ScriptContext_GetVarPointer(ctx);
 
-    // ScrCmd_2B2 snapshotted the field just before this, and the GTS app
-    // waits only for a successful save. A refused snapshot therefore keeps
-    // the player out of the app rather than stranding them in it.
-    if (!SaveData_FieldSaveRefused(ctx->fieldSystem->saveData) && WiFiList_HasValidLogin(ctx->fieldSystem->saveData)) {
+    if (WiFiList_HasValidLogin(ctx->fieldSystem->saveData)) {
         *destVar = TRUE;
         FieldSystem_LaunchGTSApp(ctx->fieldSystem, connectToWiFi);
         ScriptContext_Pause(ctx, ScriptContext_WaitForApplicationExit);
@@ -4352,13 +4349,7 @@ static BOOL ScrCmd_TrySaveGame(ScriptContext *ctx)
 
 static BOOL ScrCmd_SaveExtraData(ScriptContext *ctx)
 {
-    // The common save script initializes the extra pages before TrySaveGame.
-    // A successful snapshot has to come first: a count alone would leave an
-    // old refusal latched, extra initialization would return at once, and
-    // the script would clear its request before TrySaveGame replaced it.
-    if (FieldSystem_SaveObjects(ctx->fieldSystem)) {
-        SaveDataExtra_Init(ctx->fieldSystem->saveData);
-    }
+    SaveDataExtra_Init(ctx->fieldSystem->saveData);
     return FALSE;
 }
 
@@ -6725,8 +6716,7 @@ static BOOL ScrCmd_DestroyNetworkIcon(ScriptContext *ctx)
 
 static BOOL ScrCmd_2B2(ScriptContext *ctx)
 {
-    u16 *destVar = ScriptContext_GetVarPointer(ctx);
-    *destVar = FieldSystem_SaveObjects(ctx->fieldSystem);
+    FieldSystem_SaveObjects(ctx->fieldSystem);
     return FALSE;
 }
 

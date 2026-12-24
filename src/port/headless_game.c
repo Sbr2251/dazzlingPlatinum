@@ -359,7 +359,7 @@ static void CmdSave(char *reply, size_t cap) {
     if (!fsys) { ErrOut(reply, cap, "not in the field"); return; }
     if (FieldSystem_IsRunningTask(fsys)) { ErrOut(reply, cap, "a field task is running; save deferred until it finishes"); return; }
     BOOL ok = FieldSystem_Save(fsys);
-    if (!ok && SaveData_FieldSaveRefused(fsys->saveData)) {
+    if (!ok) {
         snprintf(reply, cap, "{\"ok\":false,\"error\":\"save refused: too many map objects on this map\"}");
         return;
     }
@@ -485,7 +485,7 @@ static void CmdSaveObjectsState(char *reply, size_t cap) {
         "{\"ok\":true,\"eligible\":%d,\"capacity\":%d,\"refused\":%s,\"snapshot_occupied\":%d,"
         "\"snapshot_hash\":\"%08x\",\"underground_hash\":\"%08x\",\"extra_initialized\":%s}",
         MapObjectMan_CountSaveEligible(fsys->mapObjMan), FIELD_SAVED_MAP_OBJECT_COUNT,
-        SaveData_FieldSaveRefused(fsys->saveData) ? "true" : "false", occupied,
+        MapObjectMan_CountSaveEligible(fsys->mapObjMan) > FIELD_SAVED_MAP_OBJECT_COUNT ? "true" : "false", occupied,
         DebugHashBytes(snapshot, SaveTableEntry_BodySize(overworld)),
         DebugHashBytes(SaveData_SaveTable(fsys->saveData, underground), SaveTableEntry_BodySize(underground)),
         SaveData_MiscSaveBlock_InitFlag(fsys->saveData) ? "true" : "false");

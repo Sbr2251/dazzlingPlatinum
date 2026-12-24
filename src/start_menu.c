@@ -1228,9 +1228,7 @@ static BOOL StartMenu_Bag(FieldTask *fieldTask)
     BagContext_SetSelectedMonSlot(menu->taskData, 0);
     menu->callback = StartMenu_ExitBag;
 
-    // A refused snapshot blocks save writes, not the Bag itself: the
-    // player may need an Escape Rope to leave the overfull map.
-    (void)FieldSystem_SaveStateIfCommunicationOff(fieldSystem);
+    FieldSystem_SaveStateIfCommunicationOff(fieldSystem);
 
     return FALSE;
 }

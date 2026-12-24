@@ -1749,13 +1749,6 @@
     {
       "id": "pl_msg_00000010_00332",
       "en_US": "Plato"
-    },
-    {
-      "id": "pl_msg_00000010_00333",
-      "en_US": [
-        "Save error. The game could not be saved.\n",
-        "Touch the Touch Screen to continue."
-      ]
     }
   ]
 }

@@ -267,6 +267,44 @@ def validate_nsbmd(model: bytes) -> None:
     at = model_set + u32(entry + 4)
     if not span(at, 16) or u32(at) < 16 or not span(at, u32(at)) or at + u32(at) > model_set + block_size:
         raise ValueError("map model itself is outside its MDL0 block")
+    x = model[at:at + u32(at)]
+    def x16(a): return struct.unpack_from("<H", x, a)[0]
+    def x32(a): return struct.unpack_from("<I", x, a)[0]
+    def dictionary(a, end):
+        if a + 8 > end: raise ValueError("inner dictionary is outside its section")
+        n, ds, e = x[a + 1], x16(a + 2), a + x16(a + 6)
+        if a + ds > end or e + 4 > len(x): raise ValueError("inner dictionary is outside its section")
+        unit, name = x16(e), e + x16(e + 2)
+        if unit < 4 or e + 4 + unit * n > a + ds or name + 16 * n > a + ds:
+            raise ValueError("inner dictionary entries are outside it")
+        return [x[e + 4 + i * unit:e + 4 + (i + 1) * unit] for i in range(n)]
+    if len(x) < 64:
+        raise ValueError("inner map model is too small for its fixed header")
+    sbc, mat, shp, evp = x32(4), x32(8), x32(12), x32(16)
+    if not (64 <= sbc < mat < shp <= evp <= len(x)) or not all(x[23:26]):
+        raise ValueError("inner map model sections are outside its declared size")
+    nodes = dictionary(64, sbc)
+    if len(nodes) != x[23] or any(64 + struct.unpack_from("<I", d)[0] + 4 > sbc for d in nodes):
+        raise ValueError("inner node data is outside its section")
+    mats = dictionary(mat + 4, shp)
+    if len(mats) != x[24]:
+        raise ValueError("inner material count doesn't match")
+    for d in mats:
+        a = mat + struct.unpack_from("<I", d)[0]
+        if a + 40 > shp or x16(a + 2) < 40 or a + x16(a + 2) > shp:
+            raise ValueError("inner material data is outside its section")
+    for off in (x16(mat), x16(mat + 2)):
+        for d in dictionary(mat + off, shp):
+            lst, n = mat + struct.unpack_from("<H", d)[0], d[2]
+            if lst + n > shp or any(v >= x[24] for v in x[lst:lst + n]):
+                raise ValueError("inner material list is outside its section")
+    shapes = dictionary(shp, evp)
+    if len(shapes) != x[25]:
+        raise ValueError("inner shape count doesn't match")
+    for d in shapes:
+        a = shp + struct.unpack_from("<I", d)[0]
+        if a + 16 > evp or a + x32(a + 8) + x32(a + 12) > evp:
+            raise ValueError("inner shape data is outside its section")
 
 
 def validate_land_data(data: bytes, buffer_size: int = DEFAULT_MAP_MODEL_BUFFER_SIZE) -> list[int]:

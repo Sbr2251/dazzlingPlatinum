@@ -58,7 +58,6 @@ u16 *FieldOverworldState_GetSafariStepCount(FieldOverworldState *fieldState);
 u16 *FieldOverworldState_GetPoisonStepCount(FieldOverworldState *fieldState);
 FieldOverworldState *SaveData_GetFieldOverworldState(SaveData *saveData);
 FieldOverworldSave *SaveData_GetFieldOverworldSave(SaveData *saveData);
-BOOL FieldSystem_SaveObjectsFit(FieldSystem *fieldSystem);
 BOOL FieldSystem_SaveObjects(FieldSystem *fieldSystem);
 void FieldSystem_LoadObjects(FieldSystem *fieldSystem);
 

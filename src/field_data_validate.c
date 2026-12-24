@@ -427,6 +427,63 @@ static BOOL FieldData_Span(u32 size, u64 offset, u64 length)
     return offset <= size && length <= size - offset;
 }
 
+
+static BOOL FieldData_Dict(const u8 *x, u32 size, u64 at, u64 end, u32 *count, u32 *entry, u32 *unit)
+{
+    if (!FieldData_Span(size, at, 8) || at + 8 > end) return FALSE;
+    *count = x[at + 1];
+    u64 dictSize = FieldData_Read16(x + at + 2);
+    u64 e = at + FieldData_Read16(x + at + 6);
+    if (!FieldData_Span(size, at, dictSize) || at + dictSize > end || !FieldData_Span(size, e, 4)) return FALSE;
+    *unit = FieldData_Read16(x + e);
+    u64 name = e + FieldData_Read16(x + e + 2);
+    if (*unit < 4 || e + 4 + (u64)*unit * *count > at + dictSize || name + 16ULL * *count > at + dictSize) return FALSE;
+    *entry = (u32)e;
+    return TRUE;
+}
+
+static BOOL FieldData_ValidateInnerModel(const u8 *x, u32 size, char *error, u32 errorSize)
+{
+    if (size < 64) {
+        return FieldData_Fail(error, errorSize, "inner map model is %u bytes, too small for its fixed header", size);
+    }
+    u32 sbc = FieldData_Read32(x + 4), mat = FieldData_Read32(x + 8);
+    u32 shp = FieldData_Read32(x + 12), evp = FieldData_Read32(x + 16);
+    if (!(64 <= sbc && sbc < mat && mat < shp && shp <= evp && evp <= size) || !x[23] || !x[24] || !x[25]) {
+        return FieldData_Fail(error, errorSize, "inner map model sections %u/%u/%u/%u are outside its %u bytes", sbc, mat, shp, evp, size);
+    }
+    u32 count, entry, unit;
+    if (!FieldData_Dict(x, size, 64, sbc, &count, &entry, &unit) || count != x[23]) goto bad;
+    for (u32 i = 0; i < count; i++) {
+        if (64ULL + FieldData_Read32(x + entry + 4 + i * unit) + 4 > sbc) goto bad;
+    }
+    if (mat + 4 > shp || !FieldData_Dict(x, size, mat + 4, shp, &count, &entry, &unit) || count != x[24]) goto bad;
+    for (u32 i = 0; i < count; i++) {
+        u64 a = (u64)mat + FieldData_Read32(x + entry + 4 + i * unit);
+        if (!FieldData_Span(size, a, 40) || a + 40 > shp || FieldData_Read16(x + a + 2) < 40
+            || a + FieldData_Read16(x + a + 2) > shp) goto bad;
+    }
+    for (u32 k = 0; k < 2; k++) {
+        u64 dict = (u64)mat + FieldData_Read16(x + mat + k * 2);
+        if (!FieldData_Dict(x, size, dict, shp, &count, &entry, &unit)) goto bad;
+        for (u32 i = 0; i < count; i++) {
+            const u8 *d = x + entry + 4 + i * unit;
+            u64 list = (u64)mat + FieldData_Read16(d);
+            if (list + d[2] > shp) goto bad;
+            for (u32 j = 0; j < d[2]; j++) if (x[list + j] >= x[24]) goto bad;
+        }
+    }
+    if (!FieldData_Dict(x, size, shp, evp, &count, &entry, &unit) || count != x[25]) goto bad;
+    for (u32 i = 0; i < count; i++) {
+        u64 a = (u64)shp + FieldData_Read32(x + entry + 4 + i * unit);
+        if (!FieldData_Span(size, a, 16) || a + 16 > evp
+            || a + FieldData_Read32(x + a + 8) + (u64)FieldData_Read32(x + a + 12) > evp) goto bad;
+    }
+    return TRUE;
+bad:
+    return FieldData_Fail(error, errorSize, "inner map model dictionary or section data is outside its %u bytes", size);
+}
+
 BOOL FieldData_ValidateNsbmd(const u8 *bytes, u32 size, char *error, u32 errorSize)
 {
     // NNS_G3dGetMdlSet trusts headerSize and the first block offset on
@@ -492,7 +549,7 @@ BOOL FieldData_ValidateNsbmd(const u8 *bytes, u32 size, char *error, u32 errorSi
     if (modelSize < 16 || !FieldData_Span(size, model, modelSize) || model + modelSize > (u64)modelSet + blockSize) {
         return FieldData_Fail(error, errorSize, "map model itself needs %u bytes at %llu, outside its MDL0 block", modelSize, (unsigned long long)model);
     }
-    return TRUE;
+    return FieldData_ValidateInnerModel(bytes + model, modelSize, error, errorSize);
 }
 
 BOOL FieldData_ValidateSeparateTerrain(const u16 *landDataIDs, u32 cells, u32 expectedBlocks, u32 maxCells, u32 maxBlocks, u16 *distinct, u8 *blockIndices, char *error, u32 errorSize)

@@ -153,26 +153,13 @@ BattleTowerMultiBattleRoom_EndChallengeWonRound:
 BattleTowerMultiBattleRoom_SaveAndQuit:
     SetVar VAR_BATTLE_TOWER_LOBBY_LOAD_ACTION, 2
     CallBattleTowerFunction BT_FUNC_QUICKSAVE, 0, 0
+    FreeBattleTower
     Message BattleTowerMultiBattleRoom_Text_ThanksForParticipating
     ShowSavingIcon
     TrySaveGame VAR_RESULT
     HideSavingIcon
-    GoToIfEq VAR_RESULT, 0, BattleTowerMultiBattleRoom_SaveAndQuitError
     PlaySE SEQ_SE_DP_SAVE_sseq
     WaitSE SEQ_SE_DP_SAVE_sseq
-    GoTo BattleTowerMultiBattleRoom_SaveAndQuitReset
-
-BattleTowerMultiBattleRoom_SaveAndQuitError:
-    CallCommonScript CommonScript_SaveErrorMessage
-    // No reset after a refused save. The Tower wasn't freed, so resting,
-    // keeping going and retiring are all still on the menu.
-    SetVar VAR_BATTLE_TOWER_LOBBY_LOAD_ACTION, 0xFF
-    SetVar VAR_BATTLE_TOWER_MULTI_BATTLE_ROOM_LOAD_ACTION, 3
-    GoTo BattleTowerMultiBattleRoom_NextOpponentsMenu
-    End
-
-BattleTowerMultiBattleRoom_SaveAndQuitReset:
-    FreeBattleTower
     FadeScreenOut
     WaitFadeScreen
     CloseMessage

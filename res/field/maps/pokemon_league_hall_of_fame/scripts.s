@@ -54,8 +54,6 @@ PokemonLeagueHallOfFame_EnterHallOfFame:
     WaitFadeScreen
     IncrementTrainerScore2 TRAINER_SCORE_EVENT_HALL_OF_FAME_ENTRY
     Call PokemonLeagueHallOfFame_SetHallOfFameVictoryFlagsAndVars
-    TrySaveGame VAR_RESULT
-    GoToIfEq VAR_RESULT, 0, PokemonLeagueHallOfFame_SaveFailed
     ClearGame
     ReturnToField
     FadeScreenIn
@@ -210,13 +208,3 @@ PokemonLeagueHallOfFame_ShowVeilstoneStoreB1FProfRowan:
     Return
 
     .balign 4, 0
-
-PokemonLeagueHallOfFame_SaveFailed:
-    // ClearGame mutates the party and flags before its direct write, so a
-    // refused save has to stop here, while the player can still walk away.
-    ReturnToField
-    FadeScreenIn
-    WaitFadeScreen
-    CallCommonScript CommonScript_SaveErrorMessage
-    ReleaseAll
-    End

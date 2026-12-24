@@ -131,7 +131,7 @@ static BOOL validMatrix(u8 *buf, u32 size) {
                                     MAP_MATRIX_MAX_SIZE, MAP_MATRIX_MAX_NAME_LENGTH, &m, error, sizeof(error));
 }
 
-int main(void) {
+int main(int argc, char **argv) {
     static u8 buf[300000];
     u32 n;
 
@@ -303,12 +303,20 @@ int main(void) {
       model[29] = 1; put16(model + 30, 40); put16(model + 34, 8);
       put16(model + 36, 4); put16(model + 38, 8); put32(model + 40, 48);
       put32(model + 68, 16);
-      check("nsbmd_whole", FieldData_ValidateNsbmd(model, 84, error, sizeof(error)), 1);
+      check("nsbmd_inner_16_bytes", FieldData_ValidateNsbmd(model, 84, error, sizeof(error)), 0);
       check("nsbmd_magic_only", FieldData_ValidateNsbmd(model, 4, error, sizeof(error)), 0);
       check("nsbmd_cut_short", FieldData_ValidateNsbmd(model, 83, error, sizeof(error)), 0);
       put32(model + 16, 0xFFFFFFF0u); check("nsbmd_block_offset", FieldData_ValidateNsbmd(model, 84, error, sizeof(error)), 0); put32(model + 16, 20);
       put32(model + 40, 1000); check("nsbmd_model_location", FieldData_ValidateNsbmd(model, 84, error, sizeof(error)), 0); put32(model + 40, 48);
       put32(model + 68, 17); check("nsbmd_model_extent", FieldData_ValidateNsbmd(model, 84, error, sizeof(error)), 0);
+    }
+    if (argc > 2) {
+        for (int k = 1; k <= 2; k++) {
+            FILE *f = fopen(argv[k], "rb"); fseek(f, 0, SEEK_END); long n2 = ftell(f); fseek(f, 0, SEEK_SET);
+            u8 *d = malloc(n2); if (fread(d, 1, n2, f) != (size_t)n2) return 2; fclose(f);
+            check(k == 1 ? "nsbmd_real_689" : "nsbmd_689_material_outside", FieldData_ValidateNsbmd(d, n2, error, sizeof(error)), k == 1);
+            free(d);
+        }
     }
     /* BDHC at 64 KiB exactly, then forged counts and indices. */
     FieldDataBDHC bdhc;
@@ -463,7 +471,21 @@ def main():
                         "-I", stubs, "-I", os.path.join(ROOT, "include"), src,
                         os.path.join(ROOT, "src/field_data_validate.c"),
                         os.path.join(ROOT, "src/map_matrix.c"), "-o", exe], check=True)
-        result = subprocess.run([exe]).returncode
+        land = open(os.path.join(ROOT, "res/field/mapmodels/data/map_data_689.bin"), "rb").read()
+        ta, props, model_size, _bdhc = struct.unpack_from("<4i", land)
+        real = land[16 + ta + props:16 + ta + props + model_size]
+        cut = bytearray(real[:84])
+        struct.pack_into("<I", cut, 8, 84); struct.pack_into("<I", cut, 24, 64); struct.pack_into("<I", cut, 68, 16)
+        real_path, cut_path = os.path.join(tmp, "real.bmd"), os.path.join(tmp, "cut.bmd")
+        open(real_path, "wb").write(real); open(cut_path, "wb").write(cut)
+        spec = importlib.util.spec_from_file_location("compress_land_data", os.path.join(ROOT, "tools/scripts/compress_land_data.py"))
+        tools = importlib.util.module_from_spec(spec); spec.loader.exec_module(tools)
+        tools.validate_nsbmd(real)
+        try:
+            tools.validate_nsbmd(bytes(cut)); print("FAIL packer accepted inner 16 bytes"); return 1
+        except ValueError:
+            pass
+        result = subprocess.run([exe, real_path, cut_path]).returncode
     spec = importlib.util.spec_from_file_location(
         "compress_land_data", os.path.join(ROOT, "tools/scripts/compress_land_data.py"))
     land_tools = importlib.util.module_from_spec(spec)

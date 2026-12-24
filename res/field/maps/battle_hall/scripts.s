@@ -375,7 +375,6 @@ BattleHall_StartMultiChallenge:
     Message BattleHall_Text_MustSaveFirst
     CallIfEq VAR_BATTLE_HALL_CHALLENGE_TYPE, FRONTIER_CHALLENGE_MULTI, BattleHall_SetChallengeInProgress
     Call BattleHall_SaveGame
-    GoToIfEq VAR_RESULT, 0, BattleHall_SaveFailed
     GoTo BattleHall_WalkIntoCorridor
     End
 
@@ -576,29 +575,15 @@ BattleHall_OnFrame_ResumeChallenge:
     Message BattleHall_Text_MustSaveBeforeResuming
     Call BattleHall_SetChallengeInProgress
     Call BattleHall_SaveGame
-    GoToIfEq VAR_RESULT, 0, BattleHall_SaveFailed
     GoTo BattleHall_WalkIntoCorridor
-    End
-
-BattleHall_SaveFailed:
-    // The prerequisite save was refused and shown, so the challenge does
-    // not start or resume. Ending communication here also covers multi.
-    EndCommunication
-    GoTo BattleHall_EndChallenge
     End
 
 BattleHall_SaveGame:
     ShowSavingIcon
     TrySaveGame VAR_RESULT
     HideSavingIcon
-    GoToIfEq VAR_RESULT, 0, BattleHall_SaveGame_Error
     PlaySE SEQ_SE_DP_SAVE_sseq
     WaitSE SEQ_SE_DP_SAVE_sseq
-    Return
-
-BattleHall_SaveGame_Error:
-    CallCommonScript CommonScript_SaveErrorMessage
-    SetVar VAR_RESULT, 0
     Return
 
 BattleHall_OnFrame_DidntSaveBeforeQuit:

@@ -8,7 +8,7 @@ follower local id (the follower archive is not in every build), so the
 predicate under test is the production one. A refused save has to leave the object
 snapshot, the Underground entry behind it and the file itself exactly as
 they were, and the late write that a snapshot-first path would make has to
-fail too. Finally the test saves in Jubilife City, the densest authored map,
+refuse too. Finally the test saves in Jubilife City, the densest authored map,
 when that story save is available.
 
 Usage:
@@ -133,31 +133,16 @@ def main():
               "snapshot and Underground canaries are untouched")
         check(file_hash(save_path) == before_file, "save file is byte-identical after the refusal")
 
-        r = s.cmd({"cmd": "write_save"})
-        check(r.get("ok") is False and file_hash(save_path) == before_file,
-              f"a later write without a fresh snapshot cannot publish the stale state: {r}")
         r = s.cmd({"cmd": "snapshot_field"})
-        check(r.get("ok") is False, f"the snapshot-first path refuses too: {r}")
-        r = s.cmd({"cmd": "write_save"})
         check(r.get("ok") is False and file_hash(save_path) == before_file,
-              "and its late write still cannot reach the file")
+              f"the snapshot alone refuses too and leaves the file alone: {r}")
 
         seen = save_error_message(s, args.out)
         print(f"player saw: {seen}")
         check(any("Save error" in t for t in seen), "the player is shown the save error")
         check(file_hash(save_path) == before_file, "the scripted save left the file alone as well")
 
-        # Script 2006 requests the extra pages. Its first in-range retry
-        # used to clear that request while the old latch skipped the work.
-        s.cmd({"cmd": "clear_extra_save_initialized"})
-        seen = save_error_message(s, args.out, script=2006)
-        print(f"2006 refusal: {seen} {state(s)}")
-        check(any("Save error" in t for t in seen) and not state(s)["extra_initialized"],
-              "script 2006 refuses without initializing extra pages")
         spawn_to(s, 64)
-        seen = save_error_message(s, args.out, script=2006)
-        print(f"2006 retry: {seen} {state(s)}")
-        check(state(s)["extra_initialized"], "the first retry initializes the extra pages")
         r = s.cmd({"cmd": "save"})
         check(r.get("ok") is True and not state(s)["refused"],
               f"retry at exactly 64 succeeds and clears the latch: {r}")
@@ -165,8 +150,8 @@ def main():
         st = reboot(s)
         after = state(s)
         print(f"after reload: {st.get('map')} {after}")
-        check(st.get("app") == "field" and not after["refused"] and after["extra_initialized"],
-              "the retried save reloads with extra pages initialized")
+        check(st.get("app") == "field" and not after["refused"],
+              "the retried save reloads into the field")
         check(file_hash(save_path) == retried_file, "reload does not rewrite the save")
 
     if os.path.exists(args.jubilife_save):

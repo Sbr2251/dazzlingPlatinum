@@ -149,13 +149,7 @@ static BOOL FieldSystem_RecordSaveObjectCount(FieldSystem *fieldSystem, int coun
 
     fprintf(stderr, "[save] refused: map header %d has %d save-eligible map objects, past the %d the save holds\n",
         fieldSystem->location->mapHeaderID, count, FIELD_SAVED_MAP_OBJECT_COUNT);
-    SaveData_SetFieldSaveRefused(fieldSystem->saveData, TRUE);
     return FALSE;
-}
-
-BOOL FieldSystem_SaveObjectsFit(FieldSystem *fieldSystem)
-{
-    return FieldSystem_RecordSaveObjectCount(fieldSystem, MapObjectMan_CountSaveEligible(fieldSystem->mapObjMan));
 }
 
 BOOL FieldSystem_SaveObjects(FieldSystem *fieldSystem)
@@ -167,7 +161,6 @@ BOOL FieldSystem_SaveObjects(FieldSystem *fieldSystem)
         return FieldSystem_RecordSaveObjectCount(fieldSystem, count);
     }
 
-    SaveData_SetFieldSaveRefused(fieldSystem->saveData, FALSE);
     return TRUE;
 }
 
