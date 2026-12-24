@@ -26,6 +26,7 @@ EternaCityUndergroundManHouse_UndergroundMan:
     SetVar VAR_0x8004, ITEM_EXPLORER_KIT
     SetVar VAR_0x8005, 1
     CallCommonScript CommonScript_AddItemQuantity
+    GoToIfEq VAR_RESULT, FALSE, EternaCityUndergroundManHouse_BagFull
     SetFlag FLAG_RECEIVED_EXPLORER_KIT
     ClearFlag FLAG_HAS_ACTIVE_UNDERGROUND_MISSION
     Message EternaCityUndergroundManHouse_Text_MentorYouBecomingSpelunker
@@ -525,6 +526,11 @@ EternaCityUndergroundManHouse_PCEnd:
 
 EternaCityUndergroundManHouse_BugCatcher:
     NPCMessage EternaCityUndergroundManHouse_Text_AllIUnearthAreArmorFossils
+    End
+
+EternaCityUndergroundManHouse_BagFull:
+    CloseMessage
+    ReleaseAll
     End
 
     .balign 4, 0

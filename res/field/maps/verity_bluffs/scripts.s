@@ -31,6 +31,8 @@
     ScriptEntryEnd
 
 VerityBluffs_OnTransition:
+    SetVar VAR_MAP_LOCAL_0x0F, 0
+    CallIfEq VAR_ARC2_PROGRESS, 16, VerityBluffs_ArmResonator
     SetVar VAR_MAP_LOCAL_0x01, 0
     SetVar VAR_MAP_LOCAL_0x02, 0
     SetVar VAR_MAP_LOCAL_0x05, 0
@@ -578,8 +580,23 @@ VerityBluffs_Arc2OnFrameBack:
 // ------------------------------------------------------------------------------------------------ 2.8b
 // 16: morning at the rockslide, player (77,657), Alice (77,656), Cyrus (77,658). Alice hands over the Resonator,
 // then the cracked rock at (80,657) is the stock field-move rock (FieldMoves_Rock, the Resonator path).
+VerityBluffs_ArmResonator:
+    SetVar VAR_MAP_LOCAL_0x0F, 1
+    Return
+
 VerityBluffs_Arc2OnFrameResonator:
+    SetVar VAR_MAP_LOCAL_0x0F, 0 // disarm first: an armed frame script eats every input
+    CanFitItem ITEM_RESONATOR, 1, VAR_RESULT
+    GoToIfEq VAR_RESULT, TRUE, VerityBluffs_Arc2OnFrameResonatorStart
     LockAll
+    CallCommonScript CommonScript_BagIsFull
+    CloseMessage
+    ReleaseAll
+VerityBluffs_Arc2OnFrameResonatorWaiting:
+    End
+VerityBluffs_Arc2OnFrameResonatorStart:
+    LockAll
+    SetPosition LOCALID_PLAYER, 77, 5, 657, DIR_NORTH
     WaitTime 20, VAR_RESULT
     ApplyMovement LOCALID_PLAYER, VerityBluffs_Movement_FaceNorth
     ApplyMovement LOCALID_ARC2_ALICE, VerityBluffs_Movement_FaceSouth

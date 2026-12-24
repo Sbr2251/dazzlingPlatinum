@@ -4272,6 +4272,23 @@
     .short \slotID
     .endm
 
+    @ Two unique rewards as one gift. An item the player already owns, held by a Pokemon
+    @ included, is not given again and needs no room. The rest are staged together, so the
+    @ add either publishes both or changes nothing, and destVarID says which happened.
+    .macro CanFitUniqueItemPair firstItem, secondItem, destVarID
+    .short SCRCMD_CANFITUNIQUEITEMPAIR
+    .short \firstItem
+    .short \secondItem
+    .short \destVarID
+    .endm
+
+    .macro AddUniqueItemPair firstItem, secondItem, destVarID
+    .short SCRCMD_ADDUNIQUEITEMPAIR
+    .short \firstItem
+    .short \secondItem
+    .short \destVarID
+    .endm
+
     .macro PlayBattleMusic seqID
     .short 841
     .short \seqID

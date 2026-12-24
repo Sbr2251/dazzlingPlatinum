@@ -356,6 +356,7 @@ Route209_AcceptGoodRod:
     Message Route209_Text_TakeThisGoodRod
     SetVar VAR_0x8005, 1
     CallCommonScript CommonScript_AddItemQuantity
+    GoToIfEq VAR_RESULT, FALSE, Route209_BagFull
     SetFlag FLAG_RECEIVED_GOOD_ROD
     GoTo Route209_AskExplainHowToFish
 
@@ -377,6 +378,11 @@ Route209_JoggerRichard:
 
 Route209_JoggerRaul:
     NPCMessage Route209_Text_PokemonChasedAfterMe
+    End
+
+Route209_BagFull:
+    CloseMessage
+    ReleaseAll
     End
 
     .balign 4, 0

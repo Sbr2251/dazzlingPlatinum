@@ -72,6 +72,10 @@ u32 Bag_GetRegisteredItem(const Bag *bag);
 void Bag_RegisterItem(Bag *bag, u32 item);
 BOOL Bag_CanFitItem(Bag *bag, u16 item, u16 count, enum HeapID heapID);
 BOOL Bag_TryAddItem(Bag *bag, u16 item, u16 count, enum HeapID heapID);
+// All-or-nothing: the items are staged on a copy, and the copy replaces the bag only when
+// every one of them fits. Counts of the same item add up, as they would one at a time.
+BOOL Bag_CanFitItems(Bag *bag, const u16 *items, const u16 *counts, int numItems, enum HeapID heapID);
+BOOL Bag_TryAddItems(Bag *bag, const u16 *items, const u16 *counts, int numItems, enum HeapID heapID);
 BOOL Bag_TryRemoveItem(Bag *bag, u16 item, u16 count, enum HeapID heapID);
 BOOL Pocket_TryRemoveItem(BagItem *pocket, u32 pocketSize, u16 item, u16 count, enum HeapID heapID);
 BOOL Bag_CanRemoveItem(Bag *bag, u16 item, u16 count, enum HeapID heapID);

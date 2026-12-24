@@ -10,9 +10,30 @@
     ScriptEntry PokemonCenterB1FCommon_OnLoad
     ScriptEntry PokemonCenterB1FCommon_AttendantWifiPlaza
     ScriptEntry PokemonCenterB1FCommon_OnFrame_ExitWiFiClub
+    ScriptEntry PokemonCenterB1FCommon_OnTransition
     ScriptEntryEnd
 
+PokemonCenterB1FCommon_ArmPalPad:
+    SetVar VAR_MAP_LOCAL_0x0F, 1
+    Return
+
+// Real entry only: Continue in the room must not march the player behind the counter.
+PokemonCenterB1FCommon_OnTransition:
+    SetVar VAR_MAP_LOCAL_0x0F, 0
+    CallIfEq VAR_VISITED_POKEMON_CENTER_B1F, 0, PokemonCenterB1FCommon_ArmPalPad
+    End
+
 PokemonCenterB1FCommon_OnFrame_ReceivePalPad:
+    SetVar VAR_MAP_LOCAL_0x0F, 0
+    CanFitItem ITEM_PAL_PAD, 1, VAR_RESULT
+    GoToIfEq VAR_RESULT, TRUE, PokemonCenterB1FCommon_OnFrame_ReceivePalPadStart
+    LockAll
+    CallCommonScript CommonScript_BagIsFull
+    CloseMessage
+    ReleaseAll
+PokemonCenterB1FCommon_OnFrame_ReceivePalPadWaiting:
+    End
+PokemonCenterB1FCommon_OnFrame_ReceivePalPadStart:
     LockAll
     Message PokemonCenterB1FCommon_Text_HelloRightThisWay
     CloseMessage

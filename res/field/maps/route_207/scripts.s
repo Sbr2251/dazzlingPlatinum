@@ -30,6 +30,7 @@ Route207_SetCounterpartGraphicsLucas:
 
 Route207_CoordEvent_Counterpart:
     LockAll
+    GoToIfCannotFitItem ITEM_VS_SEEKER, 1, VAR_RESULT, Route207_BagFull
     GetPlayerMapPos VAR_0x8004, VAR_0x8005
     SetObjectEventPos LOCALID_COUNTERPART, 331, VAR_0x8005
     Call Route207_ShowCounterpart
@@ -41,6 +42,12 @@ Route207_CoordEvent_Counterpart:
     ApplyMovement LOCALID_PLAYER, Route207_Movement_PlayerFaceCounterpart
     WaitMovement
     GoTo Route207_Counterpart
+    End
+
+Route207_BagFull:
+    CallCommonScript CommonScript_BagIsFull
+    CloseMessage
+    ReleaseAll
     End
 
 Route207_ShowCounterpart:
@@ -85,10 +92,10 @@ Route207_Lucas:
     GoTo Route207_CounterpartLeave
 
 Route207_GiveVsSeeker:
-    SetFlag FLAG_UNLOCKED_VS_SEEKER_LVL_1
     SetVar VAR_0x8004, ITEM_VS_SEEKER
     SetVar VAR_0x8005, 1
     CallCommonScript CommonScript_AddItemQuantity
+    SetFlag FLAG_UNLOCKED_VS_SEEKER_LVL_1
     Return
 
 Route207_GivePoketchAppDowsingMachine:

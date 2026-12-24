@@ -11,7 +11,7 @@
 InitScriptFrameTable:
     InitScriptGoToIfEqual VAR_ARC1_PROGRESS, 1, 10
     InitScriptGoToIfEqual VAR_MAP_LOCAL_0x02, 1, 13
-    InitScriptGoToIfEqual VAR_ARC1_PROGRESS, 7, 19
+    InitScriptGoToIfEqual VAR_MAP_LOCAL_0x0F, 1, 19
     InitScriptGoToIfEqual VAR_MAP_LOCAL_0x01, 1, 5
     InitScriptFrameTableEnd
 

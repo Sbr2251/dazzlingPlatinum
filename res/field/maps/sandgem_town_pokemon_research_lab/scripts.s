@@ -24,6 +24,8 @@
     ScriptEntryEnd
 
 SandgemTownLab_OnTransition:
+    SetVar VAR_MAP_LOCAL_0x0F, 0
+    CallIfEq VAR_SANDGEM_TOWN_LAB_STATE, 0, SandgemTownLab_ArmPokedex
     CallIfEq VAR_SANDGEM_TOWN_LAB_STATE, 2, SandgemTownLab_SetProfRowanAndCounterpartPositions
     CallIfEq VAR_SANDGEM_TOWN_LAB_STATE, 3, SandgemTownLab_SetProfRowanAndCounterpartPositions
     // Arc 1: Garius (local 5) waits at the desk only during the lab scene (state 10).
@@ -136,10 +138,28 @@ SandgemTownLab_Movement_CounterpartTurnOnSpot:
 SandgemTownLab_Dummy4:
     End
 
+SandgemTownLab_ArmPokedex:
+    SetVar VAR_MAP_LOCAL_0x0F, 1
+    Return
+
 SandgemTownLab_OnFrame_GetPokedex:
     // Arc 1 scene 9: Rowan's lab. Garius is already at the desk; Pokedexes, then the Eclipse Shard
     // changes hands. The stock intro below (SandgemTownPokemonResearchLab_Unused_StockIntro) is unreachable.
+    SetVar VAR_MAP_LOCAL_0x0F, 0
+    CanFitItem ITEM_PORTAL_READER, 1, VAR_RESULT
+    GoToIfEq VAR_RESULT, TRUE, SandgemTownLab_OnFrame_GetPokedexStart
+    // Exactly one Shard frees its slot when handed over; two don't.
+    GetItemQuantity ITEM_ECLIPSE_SHARD, VAR_RESULT
+    GoToIfEq VAR_RESULT, 1, SandgemTownLab_OnFrame_GetPokedexStart
     LockAll
+    CallCommonScript CommonScript_BagIsFull
+    CloseMessage
+    ReleaseAll
+SandgemTownLab_OnFrame_GetPokedexWaiting:
+    End
+SandgemTownLab_OnFrame_GetPokedexStart:
+    LockAll
+    SetPosition LOCALID_PLAYER, 7, 0, 14, DIR_NORTH
     ApplyMovement 3, SandgemTownLab_Movement_CounterpartWalkToProfRowan
     ApplyMovement LOCALID_PLAYER, SandgemTownLab_Movement_PlayerWalkToProfRowan
     ApplyMovement LOCALID_ARC1_GARIUS, SandgemTownPokemonResearchLab_Movement_Arc1GariusBounce
@@ -239,6 +259,7 @@ SandgemTownLab_OnFrame_GetPokedex:
     SetVar VAR_0x8004, ITEM_PORTAL_READER
     SetVar VAR_0x8005, 1
     CallCommonScript CommonScript_AddItemQuantity
+    GoToIfEq VAR_RESULT, FALSE, SandgemTownLab_ReaderFailed
     BufferCounterpartName 7
     Message SandgemTownPokemonResearchLab_Text_Arc1RowanAliceBuiltIt
     Message SandgemTownPokemonResearchLab_Text_Arc1RowanCallUs
@@ -262,6 +283,12 @@ SandgemTownLab_OnFrame_GetPokedex:
     ClearFlag FLAG_HIDE_SANDGEM_TOWN_COUNTERPART
     SetVar VAR_SANDGEM_TOWN_LAB_STATE, 1
     SetVar VAR_ARC1_PROGRESS, 11 // Arc 1: lab done (Pokedex given, shard handed over)
+    ReleaseAll
+    End
+
+SandgemTownLab_ReaderFailed:
+    AddItem ITEM_ECLIPSE_SHARD, 1, VAR_RESULT // give the Shard back; progress hasn't moved
+    CloseMessage
     ReleaseAll
     End
 
@@ -650,6 +677,8 @@ SandgemTownLab_SoYouveSeenAllPokemon:
     End
 
 SandgemTownLab_EnableNationalDex:
+    // Oak's upgrade ends with Rowan's Poke Radar, so the whole scene waits for room for it
+    GoToIfCannotFitItem ITEM_POKE_RADAR, 1, VAR_RESULT, SandgemTownLab_BagFull
     GetPlayerDir VAR_0x8007
     CallIfEq VAR_0x8007, DIR_NORTH, SandgemTownLab_PlayerWalkFromSouthToSouthFromProfRowan
     CallIfEq VAR_0x8007, DIR_SOUTH, SandgemTownLab_PlayerWalkFromNorthToSouthFromProfRowan
@@ -703,6 +732,12 @@ SandgemTownLab_EnableNationalDex:
     CallCommonScript CommonScript_AddItemQuantity
     Message SandgemTownLab_Text_ThatsThePokemonRadar
     WaitButton
+    CloseMessage
+    ReleaseAll
+    End
+
+SandgemTownLab_BagFull:
+    CallCommonScript CommonScript_BagIsFull
     CloseMessage
     ReleaseAll
     End

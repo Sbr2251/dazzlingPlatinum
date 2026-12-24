@@ -28,6 +28,9 @@ Checks:
   bgm_restore      map scripts calling CommonScript_SetRivalBGM / SetLookerBGM /
                    SetFollowMeBGM without a matching FadeToDefaultMusic /
                    PlayDefaultMusic / StartTrainerBattle / Warp / StopMusic
+  vars_flags       every resolved flag and variable reference has storage: flag 0, the
+                   saved flags and variables, the transient flags, script locals and the
+                   trainer and hidden-item ranges (unused declarations stay legal)
   admin_win        the Application window's Win Current Battle stays a queued,
                    per-battle request the battle server takes at a safe boundary,
                    and the subscript registries agree (tools/battle/test_admin_win.py)
@@ -794,6 +797,224 @@ def check_dialogue_scroll(root):
     return errs
 
 
+def _enum_values(path):
+    """A generated/*.txt enum: sequential values, with `NAME = ALIAS|number` overrides."""
+    values, nxt = {}, 0
+    if not os.path.exists(path):
+        return values
+    for raw in read_lines(path):
+        line = raw.split("#")[0].strip()
+        if not line:
+            continue
+        if "=" in line:
+            name, _, rhs = line.partition("=")
+            name, rhs = name.strip(), rhs.strip()
+            if rhs.lstrip("-").isdigit():
+                value = int(rhs, 0)
+            elif rhs in values:
+                value = values[rhs]
+            else:
+                continue
+        else:
+            name, value = line, nxt
+        values[name] = value
+        nxt = value + 1
+    return values
+
+
+def check_vars_flags(root):
+    """References have to land in storage, even though the declaration list runs past it.
+
+    generated/vars_flags.txt names flags up to 4095 while the save holds 2912, so this checks
+    uses and leaves the placeholder declarations alone. The namespaces stay distinct: flag 0
+    means no flag, 1..2911 are saved, 64 transient flags share the first variable numbers,
+    saved variables are [VARS_START, VARS_END), a field script's locals end at VAR_LAST_TALKED
+    and a frontier script gets a few more of its own. Numeric operands and the trainer and
+    hidden-item ranges that code derives flags from get the same treatment.
+    """
+    ids = _enum_values(os.path.join(root, "generated", "vars_flags.txt"))
+    trainers = _enum_values(os.path.join(root, "generated", "trainers.txt"))
+    if not ids:
+        return []
+    errs = []
+    starts, ends = ids["VARS_START"], ids["VARS_END"]
+
+    def flag_ok(v):
+        return v == 0 or 1 <= v < 2912 or starts <= v < starts + 64
+
+    def var_ok(v, frontier=False):
+        return starts <= v < ends or ids["SCRIPT_LOCAL_VARS_START"] <= v <= (ids["SCRIPT_LOCAL_VARS_START"] + 19 if frontier else ids["SCRIPT_LOCAL_VARS_END"])
+
+    # Ranges code derives flags from, checked before a script can ask for one of them.
+    if trainers and ids["TRAINER_DEFEATED_FLAGS_START"] + trainers["MAX_TRAINERS"] - 1 > ids["TRAINER_DEFEATED_FLAGS_END"]:
+        errs.append("vars_flags: generated/trainers.txt: MAX_TRAINERS runs past the defeated-trainer flags")
+    if not flag_ok(ids["HIDDEN_ITEM_FLAGS_END"]) or ids["HIDDEN_ITEM_FLAGS_END"] >= ids["TRAINER_DEFEATED_FLAGS_START"]:
+        errs.append("vars_flags: generated/vars_flags.txt: the hidden-item flags leave their range")
+
+    # Operand roles come from the macro parameters themselves, so a destination in any
+    # position is checked, and the two VMs keep separate namespaces.
+    def dest_ok(v, frontier):
+        return ids["SCRIPT_LOCAL_VARS_START"] <= v <= ids["SCRIPT_LOCAL_VARS_START"] + 19 if frontier else var_ok(v)
+    roles = {}
+    for inc, frontier in (("asm/macros/scrcmd.inc", False), ("asm/macros/frscrcmd.inc", True)):
+        for line in read_lines(os.path.join(root, inc)):
+            m = re.match(r"\s*\.macro\s+(\w+)\s*(.*)", line)
+            if not m: continue
+            params = [x.strip().split("=")[0] for x in m.group(2).split(",") if x.strip()]
+            roles[(frontier, m.group(1))] = [(i, "flag" if p == "flagID" else "value" if p in ("valueOrVarID","lower","upper") else "dest")
+                for i, p in enumerate(params) if p == "flagID" or p.startswith("dest") or p in
+                ("countdownVarID", "selectedOptionVar", "successVar", "varID", "varID1", "varID2", "valueOrVarID", "lower", "upper")]
+    # Indirect and saved-only roles the parameter names can't say.
+    for fr in (False, True):
+        roles[(fr,"SetVarFromVar")]=[(0,"dest"),(1,"dest")]
+        roles[(fr,"SetFlagFromVar")]=[(0,"dest")]
+        roles[(fr,"CheckFlagFromVar")]=[(0,"dest"),(1,"dest")]
+        roles[(fr,"GetSystemVar")]=[(0,"saved"),(1,"dest")]
+        roles[(fr,"SetSystemVar")]=[(0,"saved")]
+        roles[(fr,"InitScriptGoToIfEqual")]=[(0,"event"),(1,"event")]
+    no_result = {"BT_FUNC_RESET_SYSTEM","BT_FUNC_CLEAR_SAVE","BT_FUNC_SET_COMMUNICATION_CLUB_ACCESSIBLE",
+        "BT_FUNC_CLEAR_COMMUNICATION_CLUB_ACCESSIBLE","BT_FUNC_UNK_11","BT_FUNC_SELECT_POKEMON",
+        "BT_FUNC_UPDATE_GAME_RECORDS","BT_FUNC_UPDATE_GAME_RECORDS_AND_JOURNAL","BT_FUNC_QUICKSAVE",
+        "BT_FUNC_INIT_STAT_TRAINERS","BT_FUNC_UNK_47","BT_FUNC_SET_PARTNER_ID","BT_FUNC_PICK_OPPONENT_TRAINERS",
+        "BT_FUNC_CLEAR_BUFFER","BT_FUNC_SET_BEAT_PALMER","BT_FUNC_SET_OPPONENT_TEAMS","BT_FUNC_UNK_42"}
+    files = []
+    for pat in ("res/field/**/*.s", "res/**/*.json", "src/**/*.c", "include/**/*.h"):
+        files += glob.glob(os.path.join(root, pat), recursive=True)
+    trainer_cmds = ("SetTrainerFlag", "ClearTrainerFlag", "CheckTrainerFlag")
+    for path in sorted(files):
+        rel = os.path.relpath(path, root)
+        frontier = "frontier_scripts" in rel
+        lines = read_lines(path)
+        local = dict(ids)
+        for _ in range(8):  # follow constant chains
+            for line in lines:
+                m = re.match(r"\s*#define\s+([A-Za-z_]\w*)\s+([A-Za-z_]\w*|0x[0-9A-Fa-f]+|\d+)\b", line)
+                if m and (m.group(2) in local or m.group(2)[0].isdigit()):
+                    local[m.group(1)] = local.get(m.group(2), int(m.group(2), 0) if m.group(2)[0].isdigit() else None)
+        def resolve(tok):
+            tok = tok.strip().strip('"')
+            return local.get(tok) if tok in local else int(tok, 0) if re.fullmatch(r"0x[0-9A-Fa-f]+|\d+", tok) else None
+        body = re.sub(r"/\*.*?\*/", "", "\n".join(lines), flags=re.S)
+        for i, line in enumerate(body.splitlines(), 1):
+            s = strip_comment(line)
+            if not s or s.startswith("#define"):
+                continue
+            if path.endswith(".s") and not frontier and re.search(r"\bFR_VAR_\w+\b", s):
+                errs.append(f"vars_flags: {rel}:{i}: frontier variable in a field script: {s}")
+            for name in re.findall(r"\b(?:FLAG|VAR|FR_VAR)_\w+\b", s):
+                if name not in ids: continue
+                v = ids[name]
+                ok = flag_ok(v) if name.startswith("FLAG") else ids["SCRIPT_LOCAL_VARS_START"] <= v <= ids["SCRIPT_LOCAL_VARS_START"] + 19 if name.startswith("FR_") else var_ok(v)
+                if not ok:
+                    errs.append(f"vars_flags: {rel}:{i}: {name} is {v}, which has no storage")
+            if path.endswith(".json"):
+                for field, tok in re.findall(r'"(hidden_flag|flag|var|hidden_item)":\s*("[^"]+"|\d+)', s):
+                    v = resolve(tok)
+                    if v is not None and not (starts <= v < ends if field == "var" else flag_ok(v)):
+                        errs.append(f"vars_flags: {rel}:{i}: {field} {tok} has no storage")
+                continue
+            if path.endswith((".c", ".h")):
+                for fn, tok in re.findall(r"\b(VarsFlags_(?:SetFlag|ClearFlag|CheckFlag|GetFlagChunk|GetVarAddress)|FieldSystem_(?:SetFlag|ClearFlag|CheckFlag|GetVarPointer))\([^,]+,\s*(0x[0-9A-Fa-f]+|\d+|[A-Z_]\w*)\)", s):
+                    v = resolve(tok)
+                    if v is not None and not ((starts <= v < ends if fn.endswith("GetVarAddress") else var_ok(v)) if fn.endswith(("GetVarAddress","GetVarPointer")) else flag_ok(v)):
+                        errs.append(f"vars_flags: {rel}:{i}: {fn} {tok} has no storage")
+                continue
+            m = re.match(r"(\w+)\s+(.*)", s)
+            if not m: continue
+            cmd, args = m.group(1), [a.strip() for a in m.group(2).split(",")]
+            if cmd in trainer_cmds and args:
+                v = None if args[0].startswith(("VAR_","FR_")) else trainers.get(args[0], resolve(args[0]))
+                if v is not None and not 0 <= v < trainers.get("MAX_TRAINERS", 0):
+                    errs.append(f"vars_flags: {rel}:{i}: {cmd} {args[0]} has no defeated flag")
+            for pos, role in roles.get((frontier, cmd), roles.get((False, cmd), [])):
+                if pos >= len(args): continue
+                if cmd == "CallBattleTowerFunction" and args and args[0] in no_result: continue
+                # CompareVar varID is a read: literals below VARS_START are fine there.
+                if cmd == "MessageVar": continue
+                v = resolve(args[pos])
+                if v is None: continue
+                # After macro expansion: a value the macro treats as a variable needs storage,
+                # anything else stays a plain literal.
+                in_var_branch = v >= 0x8000 if frontier else starts <= v <= ends or ids["SCRIPT_LOCAL_VARS_START"] <= v <= ids["SCRIPT_LOCAL_VARS_END"]
+                ok = flag_ok(v) if role == "flag" else starts <= v < ends if role == "saved" else v < starts or starts <= v < ends if role == "event" else dest_ok(v, frontier) if in_var_branch else True if role == "value" else dest_ok(v, frontier)
+                if v is not None and not ok:
+                    errs.append(f"vars_flags: {rel}:{i}: {cmd} operand {pos + 1} {args[pos]} is not valid {role} storage")
+    return errs
+
+# A gift call is safe when the script checked room nearby, or branches on the helper's answer
+# before it sets a flag. Scenes that check at their trigger sit too far from the call for that
+# window, so they are named here with the check that protects them; the rest of the audit is
+# classified rather than silently skipped.
+_GIFT_PREFLIGHTED = {
+    "LakeVerity_Arc1OnFrameReturnStart": "CanFitItem ITEM_ECLIPSE_SHARD",
+    "SandgemTownLab_OnFrame_GetPokedexStart": "CanFitItem ITEM_PORTAL_READER",
+    "SandgemTownLab_EnableNationalDex": "GoToIfCannotFitItem ITEM_POKE_RADAR",
+    "Route202_CheckStartCatchingTutorial": "GoToIfCannotFitItem ITEM_TOWN_MAP",
+    "Route207_GiveVsSeeker": "GoToIfCannotFitItem ITEM_VS_SEEKER",
+    "Route210South_AcceptOldCharm": "GoToIfCannotFitItem ITEM_OLD_CHARM",
+    "SunyshoreCity_GiveWaterfall": "GoToIfCannotFitItem ITEM_HM07",
+    "SolaceonTownPokemonNewsPress_GiveRewardHelpAgainTomorrow": "GoToIfCannotFitItem VAR_0x8004, 3",
+    "SolaceonTownPokemonNewsPress_GiveReward": "GoToIfCannotFitItem VAR_0x8004, 3",
+}
+_GIFT_CLASSIFIED = {
+    # Stock scenes the story removed, kept so script numbering doesn't move
+    "EternaCity_CynthiaGiveCut", "FloaromaMeadow_DefeatedGrunts", "FloaromaMeadow_ItemWorksKey",
+    "JubilifeCity_LookerGiveVSRecorderAndLeave", "JubilifeCity_GiveFashionCaseAndAccessories",
+    "Route202_GivePokeballs", "Route204North_Arc2OnFrameResonatorDisabled",
+    "SandgemTown_Unused_Arc1StockTour", "TrainersSchool_Rival",
+    "TwinleafTownPlayerHouse1F_ReceiveParcel", "ValorLakefront_UseMedicineOnPsyduck",
+    # Not story gifts: a shard trade, and the Gracidea, which is offered again until it's held
+    "FuegoIronworksBuilding_Trade1StarPiece", "FuegoIronworksBuilding_Trade10StarPieces",
+    "FloaromaTown_Beauty", "SandgemTownLab_ReaderFailed",
+}
+
+
+def check_story_gifts(root):
+    """No reachable one-time gift may claim success after a full bag refused it."""
+    errs = []
+    for path in sorted(glob.glob(os.path.join(root, "res/field/**/*.s"), recursive=True)):
+        lines = read_lines(path)
+        rel = os.path.relpath(path, root)
+        label = "?"
+        for i, line in enumerate(lines):
+            m = re.match(r"^([A-Za-z0-9_]+):", line)
+            if m:
+                label = m.group(1)
+            if not re.search(r"\b(AddItem|CommonScript_AddItemQuantity\w*)\b", line):
+                continue
+            if "ScriptEntry" in line or "Internal" in line or line.strip().endswith(":"):
+                continue
+            if "CommonScript_Internal" in label or label in _GIFT_CLASSIFIED:
+                continue
+            nxt = next((x.strip() for x in lines[i + 1:i + 4] if x.strip()), "")
+            if nxt.startswith("GoToIfEq VAR_RESULT, FALSE"):
+                continue
+            # The fit check has to name this grant's item, not some unrelated one nearby.
+            m2 = re.search(r"\bAddItem\s+(ITEM_\w+|VAR_\w+)", line) or next(
+                (re.search(r"SetVar VAR_0x8004, (ITEM_\w+|VAR_\w+)", x) for x in reversed(lines[max(0,i-45):i]) if "SetVar VAR_0x8004" in x), None)
+            item = m2.group(1) if m2 else None
+            if item and any(("CannotFitItem" in x or "CanFitItem" in x) and (item in x or "VAR_0x8004" in x or "LOCAL_VAR_" in x) for x in lines[max(0, i - 45):i]):
+                continue
+            if not item and any("CannotFitItem" in x for x in lines[max(0, i - 12):i]):
+                continue  # item arrives in a local alias; the check sits in this label
+            if label in _GIFT_PREFLIGHTED and any(_GIFT_PREFLIGHTED[label] in x for x in lines):
+                continue
+            errs.append(f"story_gifts: {rel}:{i + 1}: {label} gives an item without room or a failure branch")
+        for i, line in enumerate(lines):
+            if "AddUniqueItemPair" in line and not any("GoToIfEq VAR_RESULT, FALSE" in x for x in lines[i+1:i+3]):
+                errs.append(f"story_gifts: {rel}:{i + 1}: unique pair without a failure branch")
+    for rel, needles in (("res/field/maps/route_202/scripts.s", ("ITEM_TOWN_MAP", "ITEM_POKE_BALL")),
+                         ("res/field/maps/veilstone_city/scripts.s", ("AddUniqueItemPair ITEM_KEY_STONE",))):
+        text = "\n".join(read_lines(os.path.join(root, rel))) if os.path.exists(os.path.join(root, rel)) else ""
+        if text:
+            for n in needles:
+                if n == "ITEM_POKE_BALL" and not any("CannotFitItem" in x and n in x for x in text.splitlines()):
+                    errs.append(f"story_gifts: {rel}: ball preflight is gone")
+                elif n not in text:
+                    errs.append(f"story_gifts: {rel}: {n} grant is gone")
+    return errs
+
+
 def check_admin_win(root):
     """tools/battle/test_admin_win.py owns the invariants; its live half needs a build."""
     import subprocess
@@ -898,6 +1119,8 @@ def check_battle_scripts(root):
 CHECKS = {
     "admin_win": check_admin_win,
     "battle_scripts": check_battle_scripts,
+    "vars_flags": check_vars_flags,
+    "story_gifts": check_story_gifts,
     "gen5_move_cam": check_gen5_move_cam,
     "route_dex": check_route_dex,
     "script_targets": check_script_targets,

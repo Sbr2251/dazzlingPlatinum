@@ -859,6 +859,8 @@ ScriptCommand(SCRCMD_CINECAMRETURN,                                        ScrCm
 ScriptCommand(SCRCMD_CINEWAITCAMERA,                                       ScrCmd_CineWaitCamera)
 ScriptCommand(SCRCMD_ROLLALPHASLOT,                                        ScrCmd_RollAlphaSlot)
 ScriptCommand(SCRCMD_STARTALPHABATTLE,                                     ScrCmd_StartAlphaBattle)
+ScriptCommand(SCRCMD_CANFITUNIQUEITEMPAIR,                                 ScrCmd_CanFitUniqueItemPair)
+ScriptCommand(SCRCMD_ADDUNIQUEITEMPAIR,                                    ScrCmd_AddUniqueItemPair)
 
 // clang-format on
 

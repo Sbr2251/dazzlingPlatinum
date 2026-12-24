@@ -18,6 +18,7 @@ CycleShop_PokefanM:
     SetVar VAR_0x8004, ITEM_BICYCLE
     SetVar VAR_0x8005, 1
     CallCommonScript CommonScript_AddItemQuantity
+    GoToIfEq VAR_RESULT, FALSE, CycleShop_BagFull
     SetFlag FLAG_RECEIVED_BICYCLE
     SetVar VAR_ETERNA_CITY_BLOCK_EXITS_STATE, 1
     SetBlackOutWarpId 9
@@ -59,6 +60,11 @@ CycleShop_Manual:
 
 CycleShop_Catalog:
     EventMessage CycleShop_Text_CatalogFromHoenn
+    End
+
+CycleShop_BagFull:
+    CloseMessage
+    ReleaseAll
     End
 
     .balign 4, 0

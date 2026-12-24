@@ -40,9 +40,18 @@ Route210South_Psyduck:
     LockAll
     FacePlayer
     CheckItem ITEM_SECRETPOTION, 1, VAR_RESULT
-    GoToIfEq VAR_RESULT, TRUE, Route210South_AskUseSecretPotion
+    GoToIfEq VAR_RESULT, FALSE, Route210South_PsyduckStandingFirm
+    GoToIfCannotFitItem ITEM_OLD_CHARM, 1, VAR_RESULT, Route210South_BagFull
+    GoTo Route210South_AskUseSecretPotion
+Route210South_PsyduckStandingFirm:
     Message Route210South_Text_PsyduckAreStandingFirm
     WaitButton
+    CloseMessage
+    ReleaseAll
+    End
+
+Route210South_BagFull:
+    CallCommonScript CommonScript_BagIsFull
     CloseMessage
     ReleaseAll
     End

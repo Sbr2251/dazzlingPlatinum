@@ -432,6 +432,7 @@ FightArea_Fisherman:
     SetVar VAR_0x8004, ITEM_SUPER_ROD
     SetVar VAR_0x8005, 1
     CallCommonScript CommonScript_AddItemQuantity
+    GoToIfEq VAR_RESULT, FALSE, FightArea_BagFull
     SetFlag FLAG_RECEIVED_SUPER_ROD
     Message FightArea_Text_TryLuckAtFishing
     WaitButton
@@ -669,6 +670,11 @@ FightArea_Buck:
     WaitButton
     ApplyMovement LOCALID_BUCK, FightArea_Movement_BuckWalkOnSpotWest
     WaitMovement
+    CloseMessage
+    ReleaseAll
+    End
+
+FightArea_BagFull:
     CloseMessage
     ReleaseAll
     End
