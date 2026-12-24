@@ -841,6 +841,7 @@ void BattleDisplay_InitTaskSlideHealthBoxIn(BattleSystem *battleSys, BattlerData
     healthbox->selectedPartySlot = healthboxData->selectedPartySlot;
     healthbox->status = healthboxData->status;
     healthbox->caughtSpecies = healthboxData->speciesCaught;
+    healthbox->fastHPGaugeActive = FALSE;
     healthbox->delay = healthboxData->delay;
     healthbox->numSafariBalls = healthboxData->numSafariBalls;
 
@@ -1396,6 +1397,7 @@ void BattleDisplay_InitTaskUpdateHPGauge(BattleSystem *battleSys, BattlerData *b
     healthbox->curHP = message->curHP;
     healthbox->maxHP = message->maxHP;
     healthbox->damage = message->hpCalcTemp;
+    healthbox->fastHPGaugeActive = FALSE;
     healthbox->level = message->level;
 
     if (message->hpCalcTemp == HP_CALC_INSTANT_ZERO) {
@@ -5724,6 +5726,11 @@ static void Task_UpdateHPGauge(SysTask *task, void *data)
         }
 #endif
         result = Healthbox_DrawHPBarWithStep(healthbox, step);
+        // The last advance of a knockout reaches zero a call before curHP
+        // commits. Without this the HD card reads that zero as "no animation"
+        // and shows the starting HP again for one frame. The finishing call
+        // clears it, because curHP is the truth from there on.
+        healthbox->fastHPGaugeActive = step > 0 && result != -1;
     }
 
         if (result == -1) {

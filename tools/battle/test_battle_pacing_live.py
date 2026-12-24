@@ -131,6 +131,110 @@ def check_instant(result, hud_mode):
     return problems
 
 
+# Frame-by-frame Fast gauges in the HD HUD. The KO is the case that matters
+# most: the last advance reaches zero a frame before the rules HP commits, and
+# the card must not fall back to the starting HP in between.
+GAUGE_CASES = {
+    "ko": ({"battle_type": "wild", "seed": 11,
+            "player": [{"species": "SPECIES_MEW", "level": 100, "moves": ["MOVE_SEISMIC_TOSS"]}],
+            "opponent": [{"species": "SPECIES_SNORLAX", "level": 15, "moves": ["MOVE_SPLASH"]}]}, 1, "down"),
+    "exact_zero": ({"battle_type": "wild", "seed": 11,
+                    "player": [{"species": "SPECIES_MEW", "level": 100, "moves": ["MOVE_SEISMIC_TOSS"]}],
+                    "opponent": [{"species": "SPECIES_SNORLAX", "level": 20,
+                                  "ivs": [30, 0, 0, 0, 0, 0], "moves": ["MOVE_SPLASH"]}]}, 1, "down"),
+    "healing": ({"battle_type": "wild", "seed": 11,
+                 "player": [{"species": "SPECIES_MEW", "level": 50, "moves": ["MOVE_RECOVER"]}],
+                 "opponent": [{"species": "SPECIES_MEW", "level": 100, "moves": ["MOVE_SEISMIC_TOSS"]}]}, 0, "down_up"),
+    "drain": ({"battle_type": "wild", "seed": 11,
+               "player": [{"species": "SPECIES_SNORLAX", "level": 50, "moves": ["MOVE_GIGA_DRAIN"]}],
+               "opponent": [{"species": "SPECIES_MEW", "level": 100, "moves": ["MOVE_SEISMIC_TOSS"]}]}, 0, "down_up"),
+}
+
+
+def capture_gauge(build_dir, out, name):
+    spec, battler, shape = GAUGE_CASES[name]
+    env = {"SIM_HEADLESS_INTERACTIVE_FX": "1", "SIM_FX_REMASTER": "0", "SIM_FX_BATTLEHUD": "1",
+           "SIM_FX_HUDHD": "1", "SIM_WATCHDOG_SEC": "0", "SIM_TEST_BATTLE_FAST_PACING": "1"}
+    session = ReproSession(
+        build_dir=build_dir,
+        save=os.path.join(ROOT, "tools/dazzling/test/fixtures/fixture_field.sav"),
+        layout="wide", renderer="gpu", cine=False, resolution_scale=1,
+        extra_env=env, out_dir=out)
+    trace = []
+    try:
+        session.start()
+        session.boot_to_field()
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
+            json.dump(spec, f)
+            path = f.name
+        reply = session.cmd({"cmd": "start_battle", "spec_path": path})
+        if not reply.get("ok"):
+            raise RuntimeError(f"start_battle failed: {reply}")
+        wait_for_menu(session)
+        session.step(60)
+        session.cmd({"cmd": "battle_decide", "battler": 0, "action": "move", "move_index": 0})
+        previous = None
+        for step in range(1, 1801):
+            session.step(1)
+            data = session.inspect("gen5")
+            hud_data = data["data"].get("hud")
+            if hud_data is None:
+                break
+            boxes = {b["b"]: b for b in hud_data["healthboxes"]}
+            cards = (hud_data.get("hd") or {}).get("cards") or []
+            card = next((c for c in cards if c["player"] == (battler == 0)), None)
+            box = boxes.get(battler) or {}
+            row = {"step": step, "frame": data.get("frame"), "hp": box.get("hp"),
+                   "max_hp": box.get("max_hp"), "hp_temp": box.get("hp_temp"),
+                   "damage": box.get("damage"), "task": box.get("task"),
+                   "state": box.get("state"),
+                   "card_hp": card and card["hp"], "card_frac": card and card["hp_frac"]}
+            trace.append(row)
+            if out and row["card_frac"] != previous and row["card_frac"] is not None:
+                session.screenshot(f"gauge_{name}_{step:04d}")
+            previous = row["card_frac"]
+            if step % 25 == 0 and step > 50:
+                state = session.state()
+                if state.get("app") == "field" or state.get("battle", {}).get("waiting"):
+                    break
+        return {"case": name, "battler": battler, "shape": shape, "trace": trace,
+                "battle": session.state().get("battle")}
+    finally:
+        session.close()
+
+
+def check_gauge(result):
+    problems = []
+    fracs = [r["card_frac"] for r in result["trace"] if r["card_frac"] is not None]
+    if not fracs:
+        return [f"{result['case']}: the HD card never appeared"]
+    changes = [f for i, f in enumerate(fracs) if i == 0 or f != fracs[i - 1]]
+    print(f"gauge {result['case']}: {len(result['trace'])} frames, card "
+          f"{changes[0]:.4f} -> min {min(fracs):.4f} -> {fracs[-1]:.4f}, "
+          f"last changes {[round(f, 4) for f in changes[-6:]]}")
+    if result["shape"] == "down":
+        if any(b > a + 1e-9 for a, b in zip(fracs, fracs[1:])):
+            bad = [(r["step"], r["card_frac"], r["hp"], r["hp_temp"], r["task"])
+                   for r, n in zip(result["trace"], result["trace"][1:])
+                   if r["card_frac"] is not None and n["card_frac"] is not None
+                   and n["card_frac"] > r["card_frac"] + 1e-9]
+            problems.append(f"{result['case']}: the HD bar rose during a knockout at {bad[:4]}")
+        if min(fracs) != 0:
+            problems.append(f"{result['case']}: the bar never reached zero")
+    else:
+        low = min(fracs)
+        if not (low < fracs[0] and fracs[-1] > low):
+            problems.append(f"{result['case']}: expected damage then recovery, got "
+                            f"{fracs[0]:.4f} -> {low:.4f} -> {fracs[-1]:.4f}")
+        if any(f >= 0.9999 for f in fracs[fracs.index(low):]) and fracs[-1] < 0.9999:
+            problems.append(f"{result['case']}: the bar flashed full during recovery")
+        # Recovery itself must be monotonic once it starts rising for good.
+        tail = fracs[fracs.index(low):]
+        if any(b < a - 1e-9 for a, b in zip(tail, tail[1:])):
+            problems.append(f"{result['case']}: recovery wasn't monotonic: {tail}")
+    return problems
+
+
 def main():
     sys.stdout.reconfigure(line_buffering=True)
     ap = argparse.ArgumentParser(description=__doc__)
@@ -140,7 +244,21 @@ def main():
     ap.add_argument("--out", help="directory for screenshots and the JSON result")
     ap.add_argument("--high-hp", action="store_true",
                     help="also run a level 100 Blissey in each mode")
+    ap.add_argument("--gauge-cases", action="store_true",
+                    help="capture Fast KO, exact-zero, healing and drain bars frame by frame")
+    ap.add_argument("--only-gauge", choices=sorted(GAUGE_CASES),
+                    help="capture just this gauge case and nothing else")
     args = ap.parse_args()
+    if args.only_gauge:
+        result = capture_gauge(args.build_dir, args.out, args.only_gauge)
+        problems = check_gauge(result)
+        if args.out:
+            os.makedirs(args.out, exist_ok=True)
+            with open(os.path.join(args.out, f"gauge_{args.only_gauge}.json"), "w", encoding="utf-8") as f:
+                json.dump(result, f, indent=1, default=str)
+        for problem in problems:
+            print(f"FAIL {problem}")
+        return 1 if problems else 0
     modes = ["instant", "fast", "classic"] if args.mode == "all" else [args.mode]
     huds = ["pixel", "hd"] if args.hud == "both" else [args.hud]
     problems, results = [], []
@@ -191,6 +309,11 @@ def main():
         by_mode.setdefault(result["mode"], result["battle"]["battlers"])
     if len(by_mode) > 1 and len({json.dumps(v, sort_keys=True) for v in by_mode.values()}) != 1:
         problems.append(f"the rules outcome differs by pacing mode: {by_mode}")
+    if args.gauge_cases:
+        for name in GAUGE_CASES:
+            result = capture_gauge(args.build_dir, args.out, name)
+            results.append(result)
+            problems += check_gauge(result)
     if args.out:
         os.makedirs(args.out, exist_ok=True)
         with open(os.path.join(args.out, "pacing.json"), "w", encoding="utf-8") as f:

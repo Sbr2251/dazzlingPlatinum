@@ -84,7 +84,8 @@ typedef struct HealthBox {
     u8 unused_4F_2 : 1;
     u8 numberMode : 1;
     u8 hdVisible : 1;
-    u8 padding : 3;
+    u8 fastHPGaugeActive : 1; // a Fast HP bar is mid-animation, so hpTemp can legitimately be zero
+    u8 padding : 2;
     SysTask *bobbingAnimTask;
     u16 degrees;
 } HealthBox;
