@@ -66,6 +66,11 @@ Rules for a fair twist:
 - Every leak must be explainable by **either** Cyrus or Garius: both were present, or both could have known.
 - Each leak should look more like Cyrus on the surface (he goes off alone, he's cryptic, he knows Eclipse's
   methods), while a careful player can notice Garius was always there too.
+- **Subtlety rule for Garius (owner decision, 2026-12-23):** NEVER make Garius act guilty, jump back defensively,
+  hide a flyer, or appear as a silhouette/tease in Eclipse cutaways. Play every Garius beat straight as normal,
+  impatient rival behavior (e.g., casually chatting with a grieving Floaroma elder without flinching when Darren
+  walks up). On Playthrough 1 a player should at most think "huh, slightly odd" while suspecting Cyrus; on
+  Playthrough 2 every piece clicks together.
 - Garius reveals himself ("Darren, let's not play any more games. It was me all along."), right after Darren and
   Rowan start trusting Cyrus again. Nobody catches him, so the clues have to be there in hindsight.
 - Leader scenes can show Eclipse receiving a tip, never who sent it.
@@ -74,7 +79,7 @@ Rules for a fair twist:
 | Stage | Where | Leak | Points to Cyrus | Points to Garius |
 |---|---|---|---|---|
 | L0 | Arc 2, Ravaged Path (scene 2.5) | Grunts are waiting at the rift: "Right on time. Just like we were told." They recognize Cyrus. | He just confessed, and they know him | He heard the plan before storming out; the grunts know Cyrus only as "the one who walked out"; the grunts flee toward Floaroma and Garius walks in from Floaroma |
-| L1 | Arc 2, Valley Windworks (scene 2.9) | The site was packed up an hour before the group arrived, after "a call" | Cyrus scouted alone that night and was at the fence | Garius heard Ruth's plan in Floaroma and left that night |
+| L1 | Arc 2, Valley Windworks (scene 2.9) | The site was packed up an hour before the group arrived, after "a call" | Cyrus scouted alone that night and was at the fence | Garius heard Alice's plan in Floaroma and left that night |
 | (no leak) | Arc 2, the Eclipse Haven (scene 2.12) | Eclipse is caught off guard; the cutaway says "our friend wasn't told" | Cyrus was right outside the Haven | Garius had already left town. The one raid he didn't know about is the one that worked |
 | L1b | Arc 2, Celestic (scene 2.15) | Saros is waiting at the shrine | Cyrus is the one the legend is about | Garius knew Rowan's meeting place; Saros and Garius talk like they already know each other |
 | L2 | Route 214 (scene 2.18) | Grunts "boosted" the Skarmory totem before the dawn run | Same day Looker says "This man does not exist" | Garius heard the dawn plan at the Veilstone Pokemon Center |

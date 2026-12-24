@@ -102,6 +102,61 @@
         "He'll sleep better knowing his\n",
         "pilot is home safe."
       ]
+    },
+    {
+      "id": "CanalaveYacht3F_Text_EclipseBossIntro",
+      "en_US": [
+        "Eclipse Scout: Hand over Champion\n",
+        "Cynthia's coastal rift charts, now!\r",
+        "...Huh? A kid made it all the way\n",
+        "up to the wheelhouse?!\r",
+        "Fine--I'll sweep you off the deck\n",
+        "myself before we deliver these to\r",
+        "Canalave's north tower!"
+      ]
+    },
+    {
+      "id": "CanalaveYacht3F_Text_EclipseBossFlee",
+      "en_US": [
+        "Eclipse Scout: Tch! Keep Cynthia's\n",
+        "charts! Our main shipment is already\r",
+        "headed for the north tower anyway.\n",
+        "Fall back, everyone!"
+      ]
+    },
+    {
+      "id": "CanalaveYacht3F_Text_CaptainEclipseCleared",
+      "en_US": [
+        "Captain: You drove Team Eclipse right\n",
+        "off the Mistral! Cynthia's coastal\r",
+        "charts are safe thanks to you.\n",
+        "Here--take these from the ship's stores\r",
+        "before you challenge Canalave Gym!"
+      ]
+    },
+    {
+      "id": "CanalaveYacht3F_Text_CaptainBridgeOpen",
+      "en_US": [
+        "Captain: I just radioed Harbor Patrol.\n",
+        "The Canalave drawbridges are open again\r",
+        "whenever you're ready to cross west!"
+      ]
+    },
+    {
+      "id": "CanalaveYacht3F_Text_CaptainEclipseUrgent",
+      "en_US": [
+        "Captain: Please, kid--that Eclipse\n",
+        "Scout is trying to take Champion\r",
+        "Cynthia's coastal charts! Stop her!"
+      ]
+    },
+    {
+      "id": "CanalaveYacht3F_Text_NavigatorEclipseUrgent",
+      "en_US": [
+        "Navigator: She cornered us right\n",
+        "here on the bridge! Please help\r",
+        "us stop her!"
+      ]
     }
   ]
 }

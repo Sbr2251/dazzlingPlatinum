@@ -245,7 +245,14 @@ def page_dots(img, active):
     img.alpha_composite(lay.resize((W, H), Image.LANCZOS))
 
 
-def trainer_portrait(img, fx0, fy0, cls):
+def portrait_sprite(cls):
+    # Both trainers get larger bust portraits from the Mega Evolution
+    # animation sprites; they fill the card panel with the face readable,
+    # where the full-body battle sprite would shrink to a muddy thumbnail.
+    portrait = {"player_male": "boy_continue_portrait.png",
+                "player_female": "girl_continue_portrait.png"}.get(cls)
+    if portrait:
+        return Image.open(os.path.join(HERE, "assets", portrait)).convert("RGBA")
     spr = Image.open(os.path.join(REPO, "res", "trainers", "classes", cls, "front.png"))
     rgba = spr.convert("RGBA")
     px, idx = rgba.load(), spr.load()
@@ -253,7 +260,11 @@ def trainer_portrait(img, fx0, fy0, cls):
         for xx in range(spr.width):
             if idx[xx, yy] == 0:
                 px[xx, yy] = (0, 0, 0, 0)
-    rgba = rgba.crop(rgba.getbbox())
+    return rgba.crop(rgba.getbbox())
+
+
+def trainer_portrait(img, fx0, fy0, cls):
+    rgba = portrait_sprite(cls)
     sx = fx0 + 26 - rgba.width // 2
     sy = fy0 + 74 - rgba.height
     clip = Image.new("RGBA", (W, H), (0, 0, 0, 0))
@@ -555,14 +566,7 @@ def wide_pokeball(img, cx, cy, r):
 
 
 def wide_trainer_portrait(img, fx0, fy0, cls):
-    spr = Image.open(os.path.join(REPO, "res", "trainers", "classes", cls, "front.png"))
-    rgba = spr.convert("RGBA")
-    px, idx = rgba.load(), spr.load()
-    for yy in range(spr.height):
-        for xx in range(spr.width):
-            if idx[xx, yy] == 0:
-                px[xx, yy] = (0, 0, 0, 0)
-    rgba = rgba.crop(rgba.getbbox())
+    rgba = portrait_sprite(cls)
     sx = fx0 + 26 - rgba.width // 2
     sy = fy0 + 74 - rgba.height
     clip = Image.new("RGBA", (WW, H), (0, 0, 0, 0))

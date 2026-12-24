@@ -68,23 +68,45 @@ BACK = """
 .......KKKKKK
 """
 
+# The single gold strand sits on his right side, so the profiles are not
+# mirrors: facing left it hides behind the crown (only the tip peeks over,
+# as on the back sprite), facing right it shows in full.
 LEFT = """
 .............KKKK
 .........KKKKxxK
 ......KKKhhhxxhK
 ....KKhhhxxxxhhKKKKK
-...KhGGGhhhhhhhhhxK
-..KGGwGGghhhHHhhhK
-.KGGGGgHHhHHHhhxhKK
-.KGgHGgHHHHhhhhhhhK
-KGgHGgHHhhhhhGGhHK
-KgHggHHhhhHHGgHHHK
-.KnnnHHHnnngHHhhHHK
+...KhhhhhhhGGhhhhxK
+..KhhhhhhhGgHHhhhK
+.KhhhhHHhHgHHhhxhKK
+.KhHHhHHHHhhhhhhhK
+KhHHhHHhhhhhhhhhHK
+KhHHhHHhhhHHHHHHK
+.KnnnHHHnnnHHHhhHHK
 .KaKwanHnanHHHHHHK
 .KnKwaaHnanHHHHKK
-..KaaaaaannHHHK
-...KnaaaaaHKKK
-.....KnnnK
+..KaaaaannHHHK
+...KnaaaaHKKK
+.....KnnK
+"""
+
+RIGHT = """
+.....KKKK
+......KxxKKKK
+......KhxxhhhKKK
+..KKKKKhhxxxxhhhKK
+...KxhhhhhhhhhGGGhK
+....KhhhHHhhhgGGwGGK
+...KKhxhhHHHhHHgGGGGK
+...KhhhhhhhHHHHgGHgGK
+....KHhhhhhhhHHgGHgGK
+....KHHHHHHHhhhHHggHgK
+...KHHhhHHgnnnHHHnnnK
+....KHHHHHHnanHnawKaK
+.....KKHHHHnanHaawKnK
+........KHHHnnaaaaaK
+.........KKKHaaaanK
+.............KnnK
 """
 
 # Y=18 is the collar, y=30 the sole. Keep the white shoulder strap
@@ -121,20 +143,39 @@ KbbHKKbGGgGGbKKHbbK
 .....KKK...KKK
 """
 
+# The satchel rides on his left hip, like the strand the profiles differ:
+# facing left it shows with its chevron, facing right only a navy sliver
+# peeks behind his back and the strap shows at his right shoulder.
 SIDE_IDLE = """
-.KJttjJjtjjK
+.KJttjJjKjjK
 .KwwpjtJKpppK
-..KpwjGjKGbbK
-..KjjjtjKgGbK
-..KtjJjjKbgGK
-..KjJKnaKbbHK
-..KJJKbbKKbK
-...KGbbHHHK
-...KbhhhbK
-...KbHKKK
-..KGGggK
-.KwwGGgK
-..KKKKK
+..KpwjGjKGbGK
+.KjjKtjKKbGK
+.KjjKjjKKbbK
+.KjJKnaKKbbK
+.KHHKbbKKbK
+..KKKbbHHHK
+...KbhhHbK
+...KbK.KbK
+..KGGgK.KgK
+.KwwGGK.KwK
+..KKKKK.KKK
+"""
+
+SIDE_IDLE_RIGHT = """
+....KjjKjJjttJK
+....KbJKJtjpwwK
+....KbJKjGjwpK
+....KbJKKjtKjjK
+....KbJKKjjKjjK
+....KbJKKanKJjK
+.....KbKKbbKHHK
+.....KHHHbbKKK
+......KbHhhbK
+......KbK.KbK
+.....KgK.KgGGK
+.....KwK.KGGwwK
+.....KKK.KKKKK
 """
 
 
@@ -235,6 +276,40 @@ KwwwGK...KggK
 ..........KK
 """
 
+SIDE_STEP_A_RIGHT = """
+.....KjjtjJjttJK
+.....KbJKJtjpwwK
+.....KbJKJtGtjpK
+.....KbJKJjtjjjtjK
+.....KbJKJjjtKKbbK
+.....KbJKJjjKKKanK
+......KHHJJJKKKbbK
+......KhbbbHGKKK
+......KbbhHHHK
+.....KbbhKKHHKgK
+....KGbHK..KHggK
+....KGGK....KppK
+....KwwK.....KK
+.....KK
+"""
+
+SIDE_STEP_B_RIGHT = """
+....KjjtjJjttJK
+....KbJKJtjpwwK
+....KbJKjtGjwpK
+....KbJKtttJjjJJK
+...KbJKjttjJjjJbK
+...KbJKbbJJjjKnnK
+...KKnaKJJJKKHHK
+....KbHKbbGK.KK
+.....KKKHbbhK
+.....KHHKhbbKgK
+...KgHHK.KbbGGK
+...KggK...KGwwwK
+...KppK....KKKK
+....KK
+"""
+
 # The crown and the tips trail the shoulder rotation. The brow and face
 # stay fixed on the base head, which also serves as the passing pose.
 FRONT_SWING = """
@@ -263,12 +338,25 @@ SIDE_SWING = """
 .........KKKKxxxK
 ......KKKhhhxxxhK
 ....KKhhhxxxxhhKKKKKK
-...KhGGGhhhhhhhhhhhK
-..KGGwGGghhhHHhhhhK
-.KGGGGgHHhHHHhhxhK
-.KGgHGgHHHHhhhhhhhKK
-KGgHGgHHhhhhhGGHHhK
-KgHggHHhhhHHGgHHHK
+...KhhhhhhhGGhhhhhK
+..KhhhhhhhGgHHhhhhK
+.KhhhhHHhHgHHhhxhK
+.KhHHhHHHHhhhhhhhKK
+KhHHhHHhhhhhhHHHHhK
+KhHHhHHhhhHHHHHHHK
+"""
+
+SIDE_SWING_RIGHT = """
+....KKKK
+.....KxxxKKKK
+.....KhxxxhhhKKK
+.KKKKKKhhxxxxhhhKK
+..KhhhhhhhhhhhGGGhK
+...KhhhhHHhhhgGGwGGK
+....KhxhhHHHhHHgGGGGK
+..KKhhhhhhhHHHHgGHgGK
+...KhHHhhhhhhHHgGHgGK
+....KHHHgGHHhhhHHggHgK
 """
 
 
@@ -427,6 +515,64 @@ SIDE_RUN_B = """
 ........KK
 """
 
+SIDE_RUN_RIGHT = """
+..........KJjttJK
+........KKJjtwwwjK
+........KbJKjjpJtjK
+........KbJKjtKtjK
+........KbJKjjbanK
+........KbJKjKbHK
+.....KK.KKHHbbK
+....KGgKbbbKHHK
+....KwwGKKKKggK
+.....KKK...KppK
+............KK
+"""
+
+SIDE_STRIDE_A_RIGHT = """
+.........KjjttttK
+.......KKjjtttwwjK
+.....KKKKpjtjJJpjKKK
+.....KbJjjjtJJjjjKnnnK
+....KnaKbKJjjtjjKbbHK
+.....KKKbJjtjKKKjjKK
+.......KbHbbGKKKKK
+...KK..KbbhhbbbK
+..KpgKKbbHKKHHbbK
+..KpggbbHK..KKbgGK
+...KppKKK....KGGwwK
+....KK........KKKK
+"""
+
+SIDE_STRIDE_B_RIGHT = """
+........KKjjttttK
+......KKjjjtttwwjK
+......KbJKpjjjppjKKKK
+.....KnnKJjttttjKKnaaK
+......KKbJJjjttjjjbbHK
+.......KbJJjjKJtjjjKK
+.......KbbHbGKKKKKK
+...KK..KbbbbHHHK
+...KgKKbbbKKKHHHK
+...KGGbbbK...KHggK
+...KwwKKK....KggppK
+....KK........KKKK
+"""
+
+SIDE_RUN_B_RIGHT = """
+..........KJjttJK
+........KKJjtwwwjK
+........KbJKttpJjjK
+........KbJKttKtjK
+........KbJKbjKtjK
+........KbJKnaKjK
+.....KK.KKKHHbK
+....KpgKHHHKbbK
+....KppgKKKKgGK
+.....KKK...KwwK
+............KK
+"""
+
 
 def mirror(frame):
     return [value for i in range(0, len(frame), TILE) for value in frame[i:i + TILE][::-1]]
@@ -442,12 +588,12 @@ def mirror_torso(frame, head, dy):
 
 def profile_x(body):
     # Let the leading glove extend one pixel beyond the idle profile.
-    return 8 if body == SIDE_STEP_A else 9
+    return 7 if body in (SIDE_STEP_A, SIDE_STEP_A_RIGHT) else 8
 
 
 def pose(head, body, dy, reverse=False):
     frame = [0] * (TILE * TILE)
-    x = profile_x(body) if head == LEFT else 6
+    x = profile_x(body) if head in (LEFT, RIGHT) else 6
     draw(frame, x, COLLAR_Y + dy, body)
     if reverse:
         frame = mirror_torso(frame, head, dy)
@@ -463,7 +609,7 @@ def cycle(head, idle, step, other_step=None):
 
 
 def run_cycle(head, passing, stride, other_stride=None, *, other_pass=None,
-              side=False, front=False, accessory=None, swing=None, x=6):
+              side=False, front=False, accessory=None, swing=None, x=6, head_x=None):
     """Four equal beats per direction, starting on the first extended leg."""
     # Front: rise off the ground when the feet pass. Back: the head dips
     # forward on push-off. Profile: move the head two pixels ahead of the hips.
@@ -483,23 +629,29 @@ def run_cycle(head, passing, stride, other_stride=None, *, other_pass=None,
         if swing and i == 2:
             crest = swing.strip().splitlines()
             pose_head = '\n'.join(crest + head.strip().splitlines()[len(crest):])
-        draw(frame, 3 if side else 5, HEAD_Y + dy, pose_head)
+        draw(frame, (3 if side else 5) if head_x is None else head_x, HEAD_Y + dy, pose_head)
         frames.append(frame)
     return frames
 
 
 def sheet():
     left = cycle(LEFT, SIDE_IDLE, SIDE_STEP_A, SIDE_STEP_B)
+    right = cycle(RIGHT, SIDE_IDLE_RIGHT, SIDE_STEP_A_RIGHT, SIDE_STEP_B_RIGHT)
     run_left = run_cycle(LEFT, SIDE_RUN, SIDE_STRIDE_A, SIDE_STRIDE_B,
                          other_pass=SIDE_RUN_B, side=True, swing=SIDE_SWING, x=5)
+    # The runner leans into the facing direction, so the right head sits
+    # two pixels further right than the walk head, mirroring the left lean.
+    run_right = run_cycle(RIGHT, SIDE_RUN_RIGHT, SIDE_STRIDE_A_RIGHT,
+                          SIDE_STRIDE_B_RIGHT, other_pass=SIDE_RUN_B_RIGHT,
+                          side=True, swing=SIDE_SWING_RIGHT, x=5, head_x=7)
     cycles = [
         cycle(BACK, BACK_IDLE, BACK_STEP),
         cycle(FRONT, FRONT_IDLE, FRONT_STEP, FRONT_STEP_B),
-        left, map(mirror, left),
+        left, right,
         run_cycle(BACK, BACK_RUN, BACK_STRIDE, swing=BACK_SWING),
         run_cycle(FRONT, FRONT_RUN, FRONT_STRIDE, FRONT_STRIDE_B,
                   other_pass=FRONT_RUN_B, front=True, swing=FRONT_SWING),
-        run_left, map(mirror, run_left),
+        run_left, run_right,
     ]
     pixels = [c for frames in cycles for frame in frames for c in frame]
     return TILE, TILE * 32, pixels, PALETTE

@@ -86,7 +86,7 @@ PastoriaPC_Arc2Briefing:
     ClearFlag FLAG_ARC2_PASTORIA_B
     AddObject LOCALID_ARC2_BRIEF_LOOKER
     AddObject LOCALID_ARC2_BRIEF_CYRUS
-    AddObject LOCALID_ARC2_BRIEF_RUTH
+    AddObject LOCALID_ARC2_BRIEF_ALICE
     AddObject LOCALID_ARC2_BRIEF_GARIUS
 PastoriaPC_Arc2BriefingShown:
     Call PastoriaPC_Arc2PlayerToTable
@@ -97,10 +97,11 @@ PastoriaPC_Arc2BriefingShown:
     CloseMessage
     ApplyMovement LOCALID_ARC2_BRIEF_LOOKER, PastoriaPC_Arc2Movement_FaceEast
     WaitMovement
-    Message PastoriaPC_Text_Arc2BriefRuth
+    BufferCounterpartName 7
+    Message PastoriaPC_Text_Arc2BriefAlice
     WaitButton
     CloseMessage
-    ApplyMovement LOCALID_ARC2_BRIEF_RUTH, PastoriaPC_Arc2Movement_FaceEast
+    ApplyMovement LOCALID_ARC2_BRIEF_ALICE, PastoriaPC_Arc2Movement_FaceEast
     ApplyMovement LOCALID_ARC2_BRIEF_CYRUS, PastoriaPC_Arc2Movement_FaceEast
     ApplyMovement LOCALID_PLAYER, PastoriaPC_Arc2Movement_FaceEast
     WaitMovement
@@ -127,7 +128,7 @@ PastoriaPC_Arc2Proof:
     ClearFlag FLAG_ARC2_PASTORIA_C
     AddObject LOCALID_ARC2_ROWAN
     AddObject LOCALID_ARC2_PROOF_LOOKER
-    AddObject LOCALID_ARC2_PROOF_RUTH
+    AddObject LOCALID_ARC2_PROOF_ALICE
     AddObject LOCALID_ARC2_PROOF_CYRUS
 PastoriaPC_Arc2ProofShown:
     Call PastoriaPC_Arc2PlayerToTable
@@ -147,16 +148,16 @@ PastoriaPC_Arc2ProofShown:
     WaitButton
     CloseMessage
     SetVar VAR_ARC2_PROGRESS, 86
-    // Cyrus walks out toward Route 213; Ruth follows him
+    // Cyrus walks out toward Route 213; Alice follows him
     ApplyMovement LOCALID_PLAYER, PastoriaPC_Arc2Movement_FaceSouth
     ApplyMovement LOCALID_ARC2_PROOF_CYRUS, PastoriaPC_Arc2Movement_CyrusOut
     WaitMovement
     RemoveObject LOCALID_ARC2_PROOF_CYRUS
     PlaySE SEQ_SE_DP_KAIDAN2_sseq
     WaitSE SEQ_SE_DP_KAIDAN2_sseq
-    ApplyMovement LOCALID_ARC2_PROOF_RUTH, PastoriaPC_Arc2Movement_RuthOut
+    ApplyMovement LOCALID_ARC2_PROOF_ALICE, PastoriaPC_Arc2Movement_AliceOut
     WaitMovement
-    RemoveObject LOCALID_ARC2_PROOF_RUTH
+    RemoveObject LOCALID_ARC2_PROOF_ALICE
     PlaySE SEQ_SE_DP_KAIDAN2_sseq
     WaitSE SEQ_SE_DP_KAIDAN2_sseq
     // Polish #3: with Cyrus gone, Rowan's doubt, then the Calm Shard in the Resonator turns him
@@ -211,7 +212,7 @@ PastoriaPC_Arc2Movement_CyrusOut:
     EndMovement
 
     .balign 4, 0
-PastoriaPC_Arc2Movement_RuthOut:
+PastoriaPC_Arc2Movement_AliceOut:
     WalkNormalSouth 3
     WalkNormalEast 2
     WalkNormalSouth

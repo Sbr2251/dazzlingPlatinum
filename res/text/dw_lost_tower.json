@@ -191,7 +191,7 @@
     {
       "id": "DWLostTower_Text_HintWall",
       "en_US": [
-        "Ruth's voice: The low seam\n",
+        "{STRVAR_1 3, 7, 0}'s voice: The low seam\n",
         "is a scar. Climb, and\n",
         "follow the light."
       ]
@@ -199,7 +199,7 @@
     {
       "id": "DWLostTower_Text_HintDeeper",
       "en_US": [
-        "Ruth's voice: The shadow walks\n",
+        "{STRVAR_1 3, 7, 0}'s voice: The shadow walks\n",
         "the stones. Step aside and\n",
         "let it pass, then cross."
       ]
@@ -207,7 +207,7 @@
     {
       "id": "DWLostTower_Text_HintRune",
       "en_US": [
-        "Ruth's voice: The rune takes you\n",
+        "{STRVAR_1 3, 7, 0}'s voice: The rune takes you\n",
         "up to Vespiquen's pad. Light\n",
         "the dark tiles, then come down."
       ]

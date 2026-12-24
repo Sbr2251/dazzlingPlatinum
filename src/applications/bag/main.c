@@ -1716,6 +1716,10 @@ static u8 StepPocketSelectorAnim(BagController *controller)
 
             controller->bagCtx->currPocketIdx = pocketSelector->nextPocket;
 
+            if (Bag_IsWidePixelMode()) {
+                BagUI_PrintPocketNames(controller);
+            }
+
             ManagedSprite_SetAnim(controller->sprites[BAG_SPRITE_BAG], controller->bagCtx->accessiblePockets[controller->bagCtx->currPocketIdx].pocketType);
             BagUI_DrawPocketSelectorIcons(controller);
             BagUI_DrawPocketSelectorIcon(controller, controller->bagCtx->currPocketIdx, TRUE);

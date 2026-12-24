@@ -12,7 +12,7 @@ It follows the route the player can actually walk:
 
   1. a feathered south entrance right at the z=32 seam that curves west to
      the catching lesson at (180, 827) and narrows into the mandatory grass;
-  2. one shallow bow through Ruth's clearing, with tapered tongues touching
+  2. one shallow bow through Alice's clearing, with tapered tongues touching
      the grass on both sides instead of a chopped rectangle between them;
   3. a diagonal lead-in out of the west grass (never through the south
      ledge), east through Tristan's sightline at x=166, past the front of
@@ -95,7 +95,7 @@ _REACHES: tuple[tuple[str, tuple[tuple[float, float, float, float], ...], bool, 
         False,
         True,
     ),
-    # Ruth's clearing as one shallow bow between tapered grass tongues. The
+    # Alice's clearing as one shallow bow between tapered grass tongues. The
     # east tip reaches x=14 on the lesson centreline and the west tip x=9,
     # without turning a short clearing into a chopped dirt rectangle.
     (

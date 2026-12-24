@@ -265,16 +265,16 @@
     {
       "id": "TrainersSchool_Text_Arc2RowanReadings",
       "en_US": [
-        "Rowan: Ruth's readings put the\n",
+        "Rowan: {STRVAR_1 3, 7, 0}'s readings put the\n",
         "Oreburgh rift on Route 204 now.\r",
         "Inside Ravaged Path. I'd like you\n",
         "to guide these two through it."
       ]
     },
     {
-      "id": "TrainersSchool_Text_Arc2RuthTotem",
+      "id": "TrainersSchool_Text_Arc2AliceTotem",
       "en_US": [
-        "Ruth: The totem's in there too.\n",
+        "{STRVAR_1 3, 7, 0}: The totem's in there too.\n",
         "The readings are... loud."
       ]
     },
@@ -313,9 +313,9 @@
       ]
     },
     {
-      "id": "TrainersSchool_Text_Arc2RuthLakeGuardians",
+      "id": "TrainersSchool_Text_Arc2AliceLakeGuardians",
       "en_US": [
-        "Ruth: ...The lake guardians?\n",
+        "{STRVAR_1 3, 7, 0}: ...The lake guardians?\n",
         "Uxie, Mesprit and Azelf?"
       ]
     },
@@ -421,8 +421,8 @@
       ]
     },
     {
-      "id": "TrainersSchool_Text_Arc2RuthWait",
-      "en_US": "Ruth: {STRVAR_1 3, 0, 0}, wait-!"
+      "id": "TrainersSchool_Text_Arc2AliceWait",
+      "en_US": "{STRVAR_1 3, 7, 0}: {STRVAR_1 3, 0, 0}, wait-!"
     },
     {
       "id": "TrainersSchool_Text_Arc2RowanLetHimGo",
@@ -441,7 +441,7 @@
         "Welcome, Trainer! Let me share a key\n",
         "lesson about your Town Map.\r",
         "Whenever you unlock a new city, open\n",
-        "the Town Map to spot hollowed-out\f",
+        "ROUTES (Town Map) to spot hollowed-out\f",
         "Side Quest markers on that city!\r",
         "Hovering a city shows where each\n",
         "Side Quest starts. Talk to the quest\f",
@@ -473,9 +473,11 @@
     {
       "id": "TrainersSchool_Text_SQ_QuickClawReminder",
       "en_US": [
-        "First Strike is active on your Town\n",
-        "Map! Show me a Pokémon in your party\f",
-        "that knows Quick Attack for a Quick Claw."
+        "First Strike is active on your\n",
+        "Town Map!\r",
+        "Show me a Pokémon in your party\n",
+        "that knows Quick Attack for a\f",
+        "Quick Claw."
       ]
     },
     {

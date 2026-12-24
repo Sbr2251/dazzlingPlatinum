@@ -1,21 +1,49 @@
 {
-    "name": "Angelica",
-    "class": "TRAINER_CLASS_PICNICKER",
+    "name": "Scout",
+    "class": "TRAINER_CLASS_ECLIPSE_GRUNT_F",
     "items": [],
     "ai_flags": [
-        "AI_FLAG_BASIC"
+        "AI_FLAG_BASIC",
+        "AI_FLAG_EVAL_ATTACK"
     ],
     "double_battle": false,
     "party": [
         {
-            "species": "SPECIES_RATTATA",
+            "species": "SPECIES_ZUBAT",
             "form": 0,
-            "level": 5,
+            "level": 9,
             "item": null,
-            "moves": null,
-            "iv_scale": 0,
+            "moves": [
+                "MOVE_BITE",
+                "MOVE_WING_ATTACK",
+                "MOVE_SUPERSONIC",
+                "MOVE_ASTONISH"
+            ],
+            "iv_scale": 25,
+            "ball_seal": 0
+        },
+        {
+            "species": "SPECIES_STUNKY",
+            "form": 0,
+            "level": 10,
+            "item": null,
+            "moves": [
+                "MOVE_SCRATCH",
+                "MOVE_POISON_GAS",
+                "MOVE_FURY_SWIPES",
+                "MOVE_TACKLE"
+            ],
+            "iv_scale": 25,
             "ball_seal": 0
         }
     ],
-    "messages": []
+    "messages": [
+        {
+            "type": "TRMSG_DEFEAT",
+            "en_US": [
+                "Tch! Fine--keep the Champion's charts!\n",
+                "We're pulling back to the north tower!"
+            ]
+        }
+    ]
 }

@@ -197,8 +197,8 @@
             "y": 0
         },
         {
-            "id": "LOCALID_ARC2_RUTH",
-            "graphics_id": "OBJ_EVENT_GFX_VAR_0",
+            "id": "LOCALID_ARC2_ALICE",
+            "graphics_id": "OBJ_EVENT_GFX_COUNTERPART",
             "movement_type": "MOVEMENT_TYPE_LOOK_SOUTH",
             "trainer_type": "TRAINER_TYPE_NONE",
             "hidden_flag": "FLAG_MAP_LOCAL_HIDE_OBSTACLE_17",
@@ -206,8 +206,8 @@
             "data": [],
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 174,
-            "z": 668,
+            "x": 172,
+            "z": 665,
             "y": 5
         },
         {
@@ -220,8 +220,8 @@
             "data": [],
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 175,
-            "z": 667,
+            "x": 173,
+            "z": 664,
             "y": 5
         },
         {
@@ -236,6 +236,36 @@
             "movement_range_z": 0,
             "x": 180,
             "z": 652,
+            "y": 5
+        },
+        {
+            "id": "LOCALID_FLOAROMA_GRIEVING_ELDER",
+            "graphics_id": "OBJ_EVENT_GFX_EXPERT_M",
+            "movement_type": "MOVEMENT_TYPE_LOOK_SOUTH",
+            "trainer_type": "TRAINER_TYPE_NONE",
+            "hidden_flag": "0",
+            "script": "FloaromaTown_GrievingElder",
+            "initial_dir": "DIR_SOUTH",
+            "data": [],
+            "movement_range_x": 0,
+            "movement_range_z": 0,
+            "x": 165,
+            "z": 656,
+            "y": 5
+        },
+        {
+            "id": "LOCALID_FLOAROMA_SUBTLE_GARIUS",
+            "graphics_id": "OBJ_EVENT_GFX_GARIUS",
+            "movement_type": "MOVEMENT_TYPE_LOOK_NORTH",
+            "trainer_type": "TRAINER_TYPE_NONE",
+            "hidden_flag": "FLAG_MAP_LOCAL_HIDE_OBSTACLE_19",
+            "script": "FloaromaTown_SubtleGarius",
+            "initial_dir": "DIR_NORTH",
+            "data": [],
+            "movement_range_x": 0,
+            "movement_range_z": 0,
+            "x": 165,
+            "z": 657,
             "y": 5
         }
     ],
@@ -328,6 +358,16 @@
             "length": 1,
             "var": "VAR_ARC2_PROGRESS",
             "value": 19
+        },
+        {
+            "script": "FloaromaTown_SubtleGariusCue",
+            "x": 165,
+            "z": 658,
+            "y": 0,
+            "width": 1,
+            "length": 3,
+            "var": "VAR_MAP_LOCAL_0x02",
+            "value": 1
         }
     ]
 }

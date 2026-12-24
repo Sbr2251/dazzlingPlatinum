@@ -16,6 +16,9 @@
     ScriptEntry FloaromaTown_Arc2EveningScene
     ScriptEntry FloaromaTown_CineCityEntry
     ScriptEntry FloaromaTown_Arc2WestGateCue
+    ScriptEntry FloaromaTown_GrievingElder
+    ScriptEntry FloaromaTown_SubtleGarius
+    ScriptEntry FloaromaTown_SubtleGariusCue
     ScriptEntryEnd
 
 FloaromaTown_OnTransition:
@@ -23,14 +26,24 @@ FloaromaTown_OnTransition:
     SetVar VAR_CINE_CITY_PENDING, 1
 FloaromaTown_OnTransition_SkipCine:
     SetFlag FLAG_HIDE_FLOAROMA_TOWN_GRUNTS
-    SetVar VAR_OBJ_GFX_ID_0, OBJ_EVENT_GFX_DP_PLAYER_F /* Ruth placeholder (D1) */
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_17
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_18
+    SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_19
     SetVar VAR_MAP_LOCAL_0x01, 0
+    SetVar VAR_MAP_LOCAL_0x02, 0
+    Call FloaromaTown_UpdateSubtleGarius
     GoToIfNe VAR_ARC2_PROGRESS, 19, FloaromaTown_Arc2TransitionEnd
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_17
-    ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_18
     End
+
+FloaromaTown_UpdateSubtleGarius:
+    GoToIfSet FLAG_FLOAROMA_GARIUS_ELDER_SEEN, FloaromaTown_UpdateSubtleGariusEnd
+    GoToIfLt VAR_ARC2_PROGRESS, 9, FloaromaTown_UpdateSubtleGariusEnd
+    GoToIfGe VAR_ARC2_PROGRESS, 20, FloaromaTown_UpdateSubtleGariusEnd
+    ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_19
+    SetVar VAR_MAP_LOCAL_0x02, 1
+FloaromaTown_UpdateSubtleGariusEnd:
+    Return
 
 FloaromaTown_Grunts:
     PlaySE SE_CONFIRM_sseq_3
@@ -147,30 +160,47 @@ FloaromaTown_Arc2TransitionEnd:
 
 FloaromaTown_Arc2EveningScene:
     LockAll
-    // walk the player to (173,668), beside Ruth (the tree row at z670 hides anyone standing on z669)
+    // Walk the player north of the wooden floral archway into the open dirt-road clearing at (171,665), beside Alice (172,665).
     ApplyMovement LOCALID_PLAYER, FloaromaTown_Movement_Arc2StepNorth
     WaitMovement
     GetPlayerMapPos VAR_0x8004, VAR_0x8005
 FloaromaTown_Arc2WalkEastLoop:
-    GoToIfGe VAR_0x8004, 173, FloaromaTown_Arc2AtRuth
+    GoToIfGe VAR_0x8004, 171, FloaromaTown_Arc2WalkWestLoop
     ApplyMovement LOCALID_PLAYER, FloaromaTown_Movement_Arc2StepEast
     WaitMovement
     AddVar VAR_0x8004, 1
     GoTo FloaromaTown_Arc2WalkEastLoop
 
-FloaromaTown_Arc2AtRuth:
-    ApplyMovement LOCALID_PLAYER, FloaromaTown_Movement_Arc2FaceEast
-    ApplyMovement LOCALID_ARC2_RUTH, FloaromaTown_Movement_Arc2FaceWest
+FloaromaTown_Arc2WalkWestLoop:
+    GoToIfLe VAR_0x8004, 171, FloaromaTown_Arc2WalkNorthToAlice
+    ApplyMovement LOCALID_PLAYER, FloaromaTown_Movement_Arc2StepWest
     WaitMovement
-    Message FloaromaTown_Text_Arc2RuthSomethingAtWindworks
+    SubVar VAR_0x8004, 1
+    GoTo FloaromaTown_Arc2WalkWestLoop
+
+FloaromaTown_Arc2WalkNorthToAlice:
+    ApplyMovement LOCALID_PLAYER, FloaromaTown_Movement_Arc2WalkUp3
+    WaitMovement
+
+FloaromaTown_Arc2AtAlice:
+    ApplyMovement LOCALID_PLAYER, FloaromaTown_Movement_Arc2FaceEast
+    ApplyMovement LOCALID_ARC2_ALICE, FloaromaTown_Movement_Arc2FaceWest
+    WaitMovement
+    BufferCounterpartName 7
+    Message FloaromaTown_Text_Arc2AliceSomethingAtWindworks
     WaitButton
     CloseMessage
-    // Garius walks over from the shop, a jar of honey under his arm
+    // Garius walks over from the Flower Shop, a jar of honey under his arm
+    ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_18
+    SetObjectEventPos LOCALID_ARC2_GARIUS, 180, 652
+    SetObjectEventDir LOCALID_ARC2_GARIUS, DIR_SOUTH
+    SetObjectEventMovementType LOCALID_ARC2_GARIUS, MOVEMENT_TYPE_LOOK_SOUTH
+    AddObject LOCALID_ARC2_GARIUS
     ApplyMovement LOCALID_ARC2_GARIUS, FloaromaTown_Movement_Arc2GariusWalkOver
     WaitMovement
-    ApplyMovement LOCALID_PLAYER, FloaromaTown_Movement_Arc2FaceEast
-    ApplyMovement LOCALID_ARC2_RUTH, FloaromaTown_Movement_Arc2FaceEast
-    ApplyMovement LOCALID_ARC2_CYRUS, FloaromaTown_Movement_Arc2FaceEast
+    ApplyMovement LOCALID_PLAYER, FloaromaTown_Movement_Arc2FaceNorth
+    ApplyMovement LOCALID_ARC2_ALICE, FloaromaTown_Movement_Arc2FaceNorth
+    ApplyMovement LOCALID_ARC2_CYRUS, FloaromaTown_Movement_Arc2FaceWest
     WaitMovement
     BufferRivalName 0
     Message FloaromaTown_Text_Arc2GariusThroughTheForest
@@ -180,21 +210,24 @@ FloaromaTown_Arc2AtRuth:
     ApplyMovement LOCALID_ARC2_GARIUS, FloaromaTown_Movement_Arc2GariusLeave
     WaitMovement
     RemoveObject LOCALID_ARC2_GARIUS
+    SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_18
     ApplyMovement LOCALID_ARC2_CYRUS, FloaromaTown_Movement_Arc2FaceWest
-    ApplyMovement LOCALID_ARC2_RUTH, FloaromaTown_Movement_Arc2FaceEast
+    ApplyMovement LOCALID_ARC2_ALICE, FloaromaTown_Movement_Arc2FaceEast
+    ApplyMovement LOCALID_PLAYER, FloaromaTown_Movement_Arc2FaceEast
     WaitMovement
     Message FloaromaTown_Text_Arc2CyrusScoutTheRoad
     WaitButton
     CloseMessage
-    // Cyrus walks off east into the dark; Ruth watches him go
+    // Cyrus walks off east into the dark; Alice watches him go
     ApplyMovement LOCALID_ARC2_CYRUS, FloaromaTown_Movement_Arc2CyrusLeave
-    ApplyMovement LOCALID_ARC2_RUTH, FloaromaTown_Movement_Arc2FaceEast
+    ApplyMovement LOCALID_ARC2_ALICE, FloaromaTown_Movement_Arc2FaceEast
     WaitMovement
     RemoveObject LOCALID_ARC2_CYRUS
     WaitTime 30, VAR_RESULT
-    ApplyMovement LOCALID_ARC2_RUTH, FloaromaTown_Movement_Arc2FaceWest
+    ApplyMovement LOCALID_ARC2_ALICE, FloaromaTown_Movement_Arc2FaceWest
     WaitMovement
-    Message FloaromaTown_Text_Arc2RuthGetSomeSleep
+    BufferCounterpartName 7
+    Message FloaromaTown_Text_Arc2AliceGetSomeSleep
     WaitButton
     CloseMessage
     // night passes: heal, then morning at the Windworks gate (valley_windworks_outside runs the 20 scene)
@@ -219,6 +252,16 @@ FloaromaTown_Movement_Arc2StepEast:
     EndMovement
 
     .balign 4, 0
+FloaromaTown_Movement_Arc2StepWest:
+    WalkNormalWest
+    EndMovement
+
+    .balign 4, 0
+FloaromaTown_Movement_Arc2WalkUp3:
+    WalkNormalNorth 3
+    EndMovement
+
+    .balign 4, 0
 FloaromaTown_Movement_Arc2FaceNorth:
     FaceNorth
     EndMovement
@@ -240,21 +283,22 @@ FloaromaTown_Movement_Arc2FaceWest:
 
     .balign 4, 0
 FloaromaTown_Movement_Arc2GariusWalkOver:
-    WalkNormalSouth 15
-    WalkNormalWest 3
-    FaceWest
+    WalkNormalSouth 10
+    WalkNormalWest 8
+    WalkNormalSouth
+    FaceSouth
     EndMovement
 
     .balign 4, 0
 FloaromaTown_Movement_Arc2GariusLeave:
-    WalkNormalEast 3
-    WalkNormalNorth 6
-    WalkNormalEast 9
+    WalkNormalNorth
+    WalkNormalEast 12
     EndMovement
 
     .balign 4, 0
 FloaromaTown_Movement_Arc2CyrusLeave:
-    WalkNormalEast 9
+    WalkNormalNorth 2
+    WalkNormalEast 11
     EndMovement
 
 // City-entry cinematic (lane cine): on the first entry per save, a short
@@ -280,3 +324,85 @@ FloaromaTown_CineCityEntryDone:
 FloaromaTown_Arc2WestGateCue:
     SetVar VAR_MAP_LOCAL_0x01, 0
     End
+
+// Arc 2 subtle beat: Garius casually chatting with an elderly local by the western flower beds
+// (reachable on arrival from Verity Bluffs at VAR_ARC2_PROGRESS == 19, and during early Arc 2 9..18).
+// Zero defensiveness or flinching; plays straight as normal impatient rival banter.
+FloaromaTown_GrievingElder:
+    PlaySE SE_CONFIRM_sseq_3
+    LockAll
+    FacePlayer
+    GoToIfSet FLAG_FLOAROMA_GARIUS_ELDER_SEEN, FloaromaTown_GrievingElder_After
+    GoToIfGe VAR_ARC2_PROGRESS, 20, FloaromaTown_GrievingElder_After
+    GoToIfLt VAR_ARC2_PROGRESS, 9, FloaromaTown_GrievingElder_Quiet
+    Message FloaromaTown_Text_GrievingElderWithGarius
+    GoTo FloaromaTown_GrievingElder_End
+
+FloaromaTown_GrievingElder_After:
+    Message FloaromaTown_Text_GrievingElderAfter
+    GoTo FloaromaTown_GrievingElder_End
+
+FloaromaTown_GrievingElder_Quiet:
+    Message FloaromaTown_Text_GrievingElderQuiet
+
+FloaromaTown_GrievingElder_End:
+    WaitButton
+    CloseMessage
+    ReleaseAll
+    End
+
+FloaromaTown_SubtleGariusCue:
+    LockAll
+    GoToIfSet FLAG_FLOAROMA_GARIUS_ELDER_SEEN, FloaromaTown_SubtleGariusCueCancel
+    ApplyMovement LOCALID_FLOAROMA_SUBTLE_GARIUS, FloaromaTown_Movement_Arc2FaceSouth
+    ApplyMovement LOCALID_PLAYER, FloaromaTown_Movement_Arc2FaceNorth
+    WaitMovement
+    GoTo FloaromaTown_SubtleGariusDialogue
+
+FloaromaTown_SubtleGariusCueCancel:
+    SetVar VAR_MAP_LOCAL_0x02, 0
+    ReleaseAll
+    End
+
+FloaromaTown_SubtleGarius:
+    PlaySE SE_CONFIRM_sseq_3
+    LockAll
+    FacePlayer
+
+FloaromaTown_SubtleGariusDialogue:
+    BufferRivalName 0
+    Message FloaromaTown_Text_SubtleGariusGreeting
+    WaitButton
+    CloseMessage
+    GetPlayerMapPos VAR_0x8004, VAR_0x8005
+    GoToIfEq VAR_0x8004, 166, FloaromaTown_SubtleGariusLeaveSouthEast
+    ApplyMovement LOCALID_FLOAROMA_SUBTLE_GARIUS, FloaromaTown_Movement_SubtleGariusLeaveEast
+    WaitMovement
+    GoTo FloaromaTown_SubtleGariusFinish
+
+FloaromaTown_SubtleGariusLeaveSouthEast:
+    ApplyMovement LOCALID_FLOAROMA_SUBTLE_GARIUS, FloaromaTown_Movement_SubtleGariusLeaveAroundEast
+    WaitMovement
+
+FloaromaTown_SubtleGariusFinish:
+    FadeScreenOut
+    WaitFadeScreen
+    RemoveObject LOCALID_FLOAROMA_SUBTLE_GARIUS
+    SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_19
+    SetFlag FLAG_FLOAROMA_GARIUS_ELDER_SEEN
+    SetVar VAR_MAP_LOCAL_0x02, 0
+    FadeScreenIn
+    WaitFadeScreen
+    ReleaseAll
+    End
+
+    .balign 4, 0
+FloaromaTown_Movement_SubtleGariusLeaveEast:
+    WalkFastEast 5
+    EndMovement
+
+    .balign 4, 0
+FloaromaTown_Movement_SubtleGariusLeaveAroundEast:
+    WalkFastSouth
+    WalkFastEast 5
+    EndMovement

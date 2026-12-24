@@ -4,7 +4,7 @@
     {
       "id": "Route207_Text_DawnChooseWhichHand",
       "en_US": [
-        "Dawn: Hi, {STRVAR_1 3, 0, 0}!\n",
+        "Alice: Hi, {STRVAR_1 3, 0, 0}!\n",
         "How’s your Pokédex coming along?\r",
         "Me? I’m somewhere between fantastic\n",
         "and, uh, hopeless...\r",
@@ -17,7 +17,7 @@
     {
       "id": "Route207_Text_DawnYouWantTheVsSeeker",
       "en_US": [
-        "Dawn: I see...\n",
+        "Alice: I see...\n",
         "You want the Vs. Seeker.\r",
         "I’m impressed, {STRVAR_1 3, 0, 0}.\n",
         "You know what’s important.\r"
@@ -26,8 +26,8 @@
     {
       "id": "Route207_Text_DawnHaveThisTooThen",
       "en_US": [
-        "Dawn: Using that Vs. Seeker, you can\n",
-        "find Trainers who want a rematch\f",
+        "Alice: Using that Vs. Seeker, you\n",
+        "can find Trainers who want a rematch\f",
         "with you.\r",
         "Oh, {STRVAR_1 3, 0, 0}, do you also have\n",
         "a Pokétch?\r",
@@ -40,7 +40,7 @@
     {
       "id": "Route207_Text_DawnUseDowsingMachineOften",
       "en_US": [
-        "Dawn: The {STRVAR_1 24, 1, 0} is\n",
+        "Alice: The {STRVAR_1 24, 1, 0} is\n",
         "something you should touch often.\r",
         "It will tell you if there is an item\n",
         "on the ground that you can’t see.\r",
@@ -54,7 +54,7 @@
     {
       "id": "Route207_Text_LucasChooseAHand",
       "en_US": [
-        "Lucas: Hey, {STRVAR_1 3, 0, 0}!\n",
+        "Darren: Hey, {STRVAR_1 3, 0, 0}!\n",
         "How’s your Pokédex coming along?\r",
         "Me? I’m always doing great!\n",
         "...I wish...\r",
@@ -68,7 +68,7 @@
     {
       "id": "Route207_Text_LucasYouWantTheVsSeeker",
       "en_US": [
-        "Lucas: Oh yeah.\n",
+        "Darren: Oh yeah.\n",
         "You want the Vs. Seeker.\r",
         "Yup, {STRVAR_1 3, 0, 0}, you know what’s\n",
         "important.\r"
@@ -77,8 +77,8 @@
     {
       "id": "Route207_Text_LucasHaveThisTooThen",
       "en_US": [
-        "Lucas: Using that Vs. Seeker, you can\n",
-        "find Trainers who want to battle with\f",
+        "Darren: Use the Vs. Seeker to find\n",
+        "Trainers who want to battle with\f",
         "you again.\r",
         "{STRVAR_1 3, 0, 0}, what about a Pokétch?\n",
         "Do you have one?\r",
@@ -91,7 +91,7 @@
     {
       "id": "Route207_Text_LucasTryTouchingDowsingMachine",
       "en_US": [
-        "Lucas: The {STRVAR_1 24, 1, 0} is...\n",
+        "Darren: The {STRVAR_1 24, 1, 0} is...\n",
         "Just try touching it.\r",
         "It’ll alert you if there is an\n",
         "unseeable item on the ground.\r",

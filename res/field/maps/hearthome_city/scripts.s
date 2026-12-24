@@ -635,6 +635,7 @@ HearthomeCity_GariusBattle:
     WaitButton
     Message HearthomeCity_Text_GariusRowanAsked
     WaitButton
+    BufferCounterpartName 7
     Message HearthomeCity_Text_GariusStupidStone
     WaitButton
     CloseMessage

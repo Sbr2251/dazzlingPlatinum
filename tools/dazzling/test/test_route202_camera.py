@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Math regression for Route 202's scenic Gen 5 camera zones.
 
-Route 202 is only one chunk tall, so its three beats (Ruth's clearing,
+Route 202 is only one chunk tall, so its three beats (Alice's clearing,
 Blossom Brook, and the Jubilife exit) sit close enough together that a
 careless set of boxes either dips back to the base camera between them or
 is still pulling on the camera across a seam. This test parses the actual
@@ -267,7 +267,7 @@ def main():
                 check(f"{header}_base_at_{x}_{z}", target(x, z, header)[1] == 0)
 
     # The three beats, at the tiles that define them.
-    ruth, _ = target(180, 825)
+    alice, _ = target(180, 825)
     brook, _ = target(175, 811)
     exit_cam, _ = target(174, 804)
     check("brook_is_the_reveal",
@@ -276,17 +276,17 @@ def main():
     check("bridge_fully_settled",
           all(target(x, z)[0] == brook for x in (173, 175, 176) for z in (810, 811, 812, 813)),
           "the camera shouldn't still be moving on the bridge")
-    check("exit_wider_than_ruth_quieter_than_brook",
-          half_width(ruth) < half_width(exit_cam) < half_width(brook)
-          and ruth["pitch"] < exit_cam["pitch"] < brook["pitch"]
-          and ground_extent(ruth)[0] < ground_extent(exit_cam)[0] < ground_extent(brook)[0],
-          f"half-widths {half_width(ruth):.2f}/{half_width(exit_cam):.2f}/{half_width(brook):.2f} tiles")
+    check("exit_wider_than_alice_quieter_than_brook",
+          half_width(alice) < half_width(exit_cam) < half_width(brook)
+          and alice["pitch"] < exit_cam["pitch"] < brook["pitch"]
+          and ground_extent(alice)[0] < ground_extent(exit_cam)[0] < ground_extent(brook)[0],
+          f"half-widths {half_width(alice):.2f}/{half_width(exit_cam):.2f}/{half_width(brook):.2f} tiles")
     check("clamps_never_bind",
           -75 < BASE["pitch"] + brook["pitch"] < -6
           and 92 < BASE["distance"] + brook["distance"] < 1800
           and 4 < BASE["fov"] + brook["fov"] < 22)
 
-    # Ruth. The old single zone was at 3/4 weight on the northernmost
+    # Alice. The old single zone was at 3/4 weight on the northernmost
     # trigger row, and the plain base camera leaves her waiting tile at the
     # edge of the frame, so "quiet" here means keeping that framing rather
     # than dropping to base. Every trigger row has to show her when the
@@ -298,28 +298,28 @@ def main():
     check("trigger_tiles", (coord["x"], coord["z"], coord["width"], coord["length"]) == (180, 825, 1, 5))
     old_at_825 = {key: 0.0 for key in OFFSETS} | {"pitch": 6.5 * .75, "distance": 15 * .75,
                                                    "fov": .8 * .75, "horizon": .75}
-    new_waiting = ndc(waiting[0] - 180, waiting[1] - 825, ruth)
+    new_waiting = ndc(waiting[0] - 180, waiting[1] - 825, alice)
     old_waiting = ndc(waiting[0] - 180, waiting[1] - 825, old_at_825)
-    check("ruth_framing_kept",
+    check("alice_framing_kept",
           max(abs(new_waiting[i] - old_waiting[i]) for i in range(2)) < 0.01,
           f"waiting tile moved from {old_waiting} to {new_waiting}")
-    check("ruth_beat_has_no_target_shift", ruth["target_y"] == ruth["target_z"] == 0)
+    check("alice_beat_has_no_target_shift", alice["target_y"] == alice["target_z"] == 0)
     for z in range(825, 830):
         offsets = target(180, z)[0]
         centre = ndc(waiting[0] - 180, waiting[1] - z, offsets)
-        check(f"ruth_visible_at_trigger_z{z}",
+        check(f"alice_visible_at_trigger_z{z}",
               -0.92 < centre[0] < 1 and abs(centre[1]) < 1, f"centre at {centre}")
-        # Route202_Movement_Arc1RuthExitSouth/ViaNorth, pinned in detail by
+        # Route202_Movement_Arc1AliceExitSouth/ViaNorth, pinned in detail by
         # test_sandgem_escort.py. 24 world units is a generous sprite top.
         end_z = 837 if z == 829 else z + 10
         ground = ndc(184 - 180, end_z - z, offsets)
         head = ndc(184 - 180, end_z - z, offsets, height=24)
-        check(f"ruth_removed_off_screen_z{z}", ground[1] < -1.15 and head[1] < -1.0,
+        check(f"alice_removed_off_screen_z{z}", ground[1] < -1.15 and head[1] < -1.0,
               f"ground {ground[1]:.3f}, sprite top {head[1]:.3f} NDC")
 
     # Trainers keep their sight tiles readable. Tristan looks south down
     # the west side from the brook cross-fade; Natalie sits in the east
-    # grass in Ruth's quieter beat.
+    # grass in Alice's quieter beat.
     for local_id, rows in (("LOCALID_YOUNGSTER_TRISTAN", range(1, 6)),
                            ("LOCALID_LASS_NATALIE", range(1, 3))):
         trainer = event(local_id)
@@ -355,8 +355,8 @@ def main():
           tree_shadow(brook) - tree_shadow({key: 0.0 for key in OFFSETS} | {"pitch": 6.5}) < 0.12,
           f"{tree_shadow(brook):.2f} tiles behind a tree card")
     check("player_stays_near_centre",
-          all(abs(ndc(0, 0, offsets)[1]) < 0.12 for offsets in (ruth, brook, exit_cam)),
-          str([round(ndc(0, 0, o)[1], 3) for o in (ruth, brook, exit_cam)]))
+          all(abs(ndc(0, 0, offsets)[1]) < 0.12 for offsets in (alice, brook, exit_cam)),
+          str([round(ndc(0, 0, o)[1], 3) for o in (alice, brook, exit_cam)]))
 
     # The exit: Jubilife's first tiles are already in frame at the signpost,
     # so walking north doesn't feel like entering a corridor blind.
@@ -393,8 +393,8 @@ def main():
     # easing lag, because the task freezes the camera the moment it fires.
     arrived, _ = ease_along([(181, 831), (181, 825), (180, 825)], 8)
     centre = ndc(waiting[0] - 180, waiting[1] - 825, arrived)
-    check("ruth_visible_with_easing_lag", -0.92 < centre[0] and abs(centre[1]) < 1,
-          f"centre at {centre} with pitch {arrived['pitch']:.2f} of {ruth['pitch']}")
+    check("alice_visible_with_easing_lag", -0.92 < centre[0] and abs(centre[1]) < 1,
+          f"centre at {centre} with pitch {arrived['pitch']:.2f} of {alice['pitch']}")
 
     if FAILURES:
         print(f"{len(FAILURES)} of {CHECKS} Route 202 camera checks failed:")
@@ -402,7 +402,7 @@ def main():
             print(f"  FAIL {failure}")
         return 1
     print(f"All {CHECKS} Route 202 camera checks passed "
-          f"(Ruth half-width {half_width(ruth):.1f} tiles, brook {half_width(brook):.1f} "
+          f"(Alice half-width {half_width(alice):.1f} tiles, brook {half_width(brook):.1f} "
           f"with {ground_extent(brook)[0]:.1f} tiles of ground north, "
           f"exit {half_width(exit_cam):.1f}; both seams pure base).")
     return 0

@@ -4,7 +4,7 @@
     {
       "id": "VeilstoneCity_Text_DawnPleaseCanYouHelpMe",
       "en_US": [
-        "Dawn: Hi, {STRVAR_1 3, 0, 0}!\n",
+        "Alice: Hi, {STRVAR_1 3, 0, 0}!\n",
         "Please, can you help me?\r",
         "Some Team Galactic goons took my\n",
         "Pokédex away from me.\r",
@@ -16,7 +16,7 @@
     {
       "id": "VeilstoneCity_Text_LucasListenINeedYourHelp",
       "en_US": [
-        "Lucas: Hey! {STRVAR_1 3, 0, 0}!\n",
+        "Darren: Hey! {STRVAR_1 3, 0, 0}!\n",
         "Listen, I need your help...\r",
         "Some Team Galactic goons grabbed my\n",
         "Pokédex and won’t give it back.\f",
@@ -28,7 +28,7 @@
     {
       "id": "VeilstoneCity_Text_DawnWillYouTakeTheGymChallenge",
       "en_US": [
-        "Dawn: {STRVAR_1 3, 0, 0}, are you going\n",
+        "Alice: {STRVAR_1 3, 0, 0}, are you going\n",
         "to take the Gym challenge?\r",
         "Gee, you keep getting tougher and\n",
         "tougher, don’t you?\r",
@@ -41,7 +41,7 @@
     {
       "id": "VeilstoneCity_Text_LucasWillYouTakeOnTheGymLeader",
       "en_US": [
-        "Lucas: Hey! {STRVAR_1 3, 0, 0}, are you\n",
+        "Darren: Hey! {STRVAR_1 3, 0, 0}, are you\n",
         "going to take on the Gym Leader?\r",
         "Wow, you just keep getting tougher\n",
         "and tougher.\r",
@@ -92,7 +92,7 @@
     },
     {
       "id": "VeilstoneCity_Text_DawnDotDotDot",
-      "en_US": "Dawn: ...\r"
+      "en_US": "Alice: ...\r"
     },
     {
       "id": "VeilstoneCity_Text_DawnGoodLuck",
@@ -103,7 +103,7 @@
     },
     {
       "id": "VeilstoneCity_Text_LucasDotDotDot",
-      "en_US": "Lucas: ...\r"
+      "en_US": "Darren: ...\r"
     },
     {
       "id": "VeilstoneCity_Text_LucasGoodLuck",
@@ -197,7 +197,7 @@
     {
       "id": "VeilstoneCity_Text_DawnAskForHelp",
       "en_US": [
-        "Dawn: Hi, {STRVAR_1 3, 0, 0}!\n",
+        "Alice: Hi, {STRVAR_1 3, 0, 0}!\n",
         "Please, can you help me?\r",
         "Do you remember Team Galactic?\n",
         "Those horrible people?\r",
@@ -212,8 +212,8 @@
     {
       "id": "VeilstoneCity_Text_DawnTeamUp",
       "en_US": [
-        "Dawn: You and your Pokémon together\n",
-        "with me and my Pokémon...\r",
+        "Alice: You and your Pokémon\n",
+        "together with me and my Pokémon...\r",
         "United like this, our dream team\n",
         "has no chance of losing!\r",
         "I’m not letting those bad people get\n",
@@ -223,14 +223,14 @@
     {
       "id": "VeilstoneCity_Text_DawnIllBeWaiting",
       "en_US": [
-        "Dawn: I’ll be waiting.\n",
+        "Alice: I’ll be waiting.\n",
         "Please get ready and come quickly."
       ]
     },
     {
       "id": "VeilstoneCity_Text_DawnWhatsGoingOn",
       "en_US": [
-        "Dawn: What’s going on?\r",
+        "Alice: What’s going on?\r",
         "Why is Team Galactic out in the\n",
         "streets like they own the place?\r"
       ]
@@ -238,7 +238,7 @@
     {
       "id": "VeilstoneCity_Text_DawnThankYouSincerely",
       "en_US": [
-        "Dawn: {STRVAR_1 3, 0, 0}, thank you,\n",
+        "Alice: {STRVAR_1 3, 0, 0}, thank you,\n",
         "sincerely.\r",
         "I would’ve been lost without my\n",
         "Pokédex.\r",
@@ -255,7 +255,7 @@
     {
       "id": "VeilstoneCity_Text_LucasAskForHelp",
       "en_US": [
-        "Lucas: Hey! {STRVAR_1 3, 0, 0}!\n",
+        "Darren: Hey! {STRVAR_1 3, 0, 0}!\n",
         "Listen, I need your help...\r",
         "Remember those Team Galactic goons?\r",
         "The guys who tried to take Prof.\n",
@@ -269,8 +269,8 @@
     {
       "id": "VeilstoneCity_Text_LucasTeamUp",
       "en_US": [
-        "Lucas: You and your Pokémon together\n",
-        "with me and my Pokémon...\r",
+        "Darren: You and your Pokémon\n",
+        "together with me and my Pokémon...\r",
         "Our dream team’s not going to lose.\n",
         "Not with the way we work together!\r",
         "I’m not letting those criminals get\n",
@@ -280,14 +280,14 @@
     {
       "id": "VeilstoneCity_Text_LucasIllBeWaiting",
       "en_US": [
-        "Lucas: I’ll be waiting!\n",
+        "Darren: I’ll be waiting!\n",
         "Get ready and come quick!"
       ]
     },
     {
       "id": "VeilstoneCity_Text_LucasWhatsGoingOnHere",
       "en_US": [
-        "Lucas: What’s going on here?\r",
+        "Darren: What’s going on here?\r",
         "Why is Team Galactic out in the\n",
         "streets like they own the place?\r"
       ]
@@ -295,7 +295,7 @@
     {
       "id": "VeilstoneCity_Text_LucasThanksHonestly",
       "en_US": [
-        "Lucas: {STRVAR_1 3, 0, 0}, thanks,\n",
+        "Darren: {STRVAR_1 3, 0, 0}, thanks,\n",
         "honestly.\r",
         "I’m useless without my Pokédex.\r",
         "I have to have it for helping Prof.\n",
@@ -321,14 +321,14 @@
     {
       "id": "VeilstoneCity_Text_DawnFunnyManFromJubilife",
       "en_US": [
-        "Dawn: Oh...\n",
+        "Alice: Oh...\n",
         "It’s that funny man from Jubilife...\r"
       ]
     },
     {
       "id": "VeilstoneCity_Text_LucasWeirdoFromJubilife",
       "en_US": [
-        "Lucas: Hey...\n",
+        "Darren: Hey...\n",
         "It’s that weirdo from Jubilife.\r"
       ]
     },
@@ -342,7 +342,7 @@
     {
       "id": "VeilstoneCity_Text_DawnIShouldBeGoingNow",
       "en_US": [
-        "Dawn: I’m terribly sorry.\r",
+        "Alice: I’m terribly sorry.\r",
         "Team Galactic took my Pokédex, so I was\n",
         "very irritated...\r",
         "I just blurted it out...\r",
@@ -353,7 +353,7 @@
     {
       "id": "VeilstoneCity_Text_LucasIllBeGoingNow",
       "en_US": [
-        "Lucas: Oh, sorry. Honestly.\r",
+        "Darren: Oh, sorry. Honestly.\r",
         "I was upset from having my Pokédex\n",
         "ripped off by Team Galactic.\r",
         "I didn’t even think when I spoke up.\r",
@@ -801,7 +801,7 @@
       "id": "VeilstoneCity_Text_Arc2MayleneYours",
       "en_US": [
         "Maylene: This one is yours.\r",
-        "Ruth can take the other two. One\n",
+        "{STRVAR_1 3, 7, 0} can take the other two. One\n",
         "for Garius, one for Cyrus."
       ]
     },

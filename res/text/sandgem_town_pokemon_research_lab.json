@@ -71,7 +71,7 @@
     {
       "id": "SandgemTownLab_Text_DawnImGladYourKind",
       "en_US": [
-        "Dawn: I’m so glad that you’re kind\n",
+        "Alice: I’m so glad that you’re kind\n",
         "toward Pokémon!\r",
         "If you weren’t, I’d have to...\n",
         "Oh, I just can’t say it...\r"
@@ -80,7 +80,7 @@
     {
       "id": "SandgemTownLab_Text_LucasImGladYourKind",
       "en_US": [
-        "Lucas: Boy, am I glad you’re kind\n",
+        "Darren: Boy, am I glad you’re kind\n",
         "toward Pokémon.\r",
         "If you weren’t, well...\n",
         "I don’t even want to think about it.\r"
@@ -158,12 +158,12 @@
     },
     {
       "id": "SandgemTownLab_Text_DawnIveGotOneToo",
-      "en_US": "Dawn: I’ve got one, too!\r"
+      "en_US": "Alice: I’ve got one, too!\r"
     },
     {
       "id": "SandgemTownLab_Text_LucasIveGotTheSamePokedex",
       "en_US": [
-        "Lucas: I’ve got the same kind of\n",
+        "Darren: I’ve got the same kind of\n",
         "Pokédex as you.\r"
       ]
     },
@@ -195,13 +195,13 @@
     {
       "id": "SandgemTownLab_Text_DawnHappyToTeachYou",
       "en_US": [
-        "Dawn: The Pokémon that I met for\n",
+        "Alice: The Pokémon that I met for\n",
         "the first time was {STRVAR_1 0, 1, 0}!\r",
         "If you would have chosen {STRVAR_1 0, 1, 0}\n",
         "on Route 201, we’d have the same\f",
         "Pokémon now!\r",
         "Not that it matters, but...\r",
-        "Anyway, I’m Dawn.\r",
+        "Anyway, I’m Alice.\r",
         "I also help the professor add pages\n",
         "to the Pokédex.\r",
         "So, in a sense, I’m just like you.\r",
@@ -214,8 +214,8 @@
     {
       "id": "SandgemTownLab_Text_LucasIllTeachYouStuff",
       "en_US": [
-        "Lucas: The professor asked me to help,\n",
-        "so I’m filling the Pokédex pages, too.\r",
+        "Darren: Rowan asked me to help, so\n",
+        "I’m filling the Pokédex pages, too.\r",
         "That makes us comrades working toward\n",
         "the same goal.\r",
         "I’ll teach you stuff later, OK?\r"
@@ -530,7 +530,7 @@
     {
       "id": "SandgemTownLab_Text_DawnGladToSeeYouSafe",
       "en_US": [
-        "Dawn: The professor did a lot of\n",
+        "Alice: The professor did a lot of\n",
         "checking up after you left.\r",
         "He was really worried about you,\n",
         "{STRVAR_1 3, 1, 0}...\r",
@@ -543,7 +543,7 @@
     {
       "id": "SandgemTownLab_Text_LucasGladToSeeYouSafe",
       "en_US": [
-        "Lucas: After you left, the professor\n",
+        "Darren: After you left, Rowan\n",
         "did a lot of checking around.\r",
         "He got really worried about you,\n",
         "{STRVAR_1 3, 1, 0}.\r",
@@ -674,10 +674,10 @@
       ]
     },
     {
-      "id": "SandgemTownPokemonResearchLab_Text_Arc1RuthReadingsSpiked",
+      "id": "SandgemTownPokemonResearchLab_Text_Arc1AliceReadingsSpiked",
       "en_US": [
-        "Ruth: Professor, my readings at the\n",
-        "portal spiked just like that,\f",
+        "{STRVAR_1 3, 7, 0}: Professor, my readings at\n",
+        "the portal spiked just like that,\f",
         "right before it closed.\r"
       ]
     },
@@ -735,17 +735,17 @@
       ]
     },
     {
-      "id": "SandgemTownPokemonResearchLab_Text_Arc1RuthComeWithMe",
+      "id": "SandgemTownPokemonResearchLab_Text_Arc1AliceComeWithMe",
       "en_US": [
-        "Ruth: Wait--before you head north,\n",
-        "do you even have Poké Balls?\r",
+        "{STRVAR_1 3, 7, 0}: Wait--before you head\n",
+        "north, do you even have Poké Balls?\r",
         "...Come with me.\r"
       ]
     },
     {
-      "id": "SandgemTownPokemonResearchLab_Text_Arc1RuthTalk",
+      "id": "SandgemTownPokemonResearchLab_Text_Arc1AliceTalk",
       "en_US": [
-        "Ruth: The Professor's been\n",
+        "{STRVAR_1 3, 7, 0}: The Professor's been\n",
         "expecting you."
       ]
     },
@@ -778,9 +778,9 @@
       ]
     },
     {
-      "id": "SandgemTownPokemonResearchLab_Text_Arc1RuthCameFromThere",
+      "id": "SandgemTownPokemonResearchLab_Text_Arc1AliceCameFromThere",
       "en_US": [
-        "Ruth: He said he came FROM there,\n",
+        "{STRVAR_1 3, 7, 0}: He said he came FROM there,\n",
         "Professor.\r",
         "Like he'd been living in it.\r"
       ]
@@ -815,11 +815,11 @@
       ]
     },
     {
-      "id": "SandgemTownPokemonResearchLab_Text_Arc1RowanRuthBuiltIt",
+      "id": "SandgemTownPokemonResearchLab_Text_Arc1RowanAliceBuiltIt",
       "en_US": [
-        "Rowan: Ruth built it from spare\n",
+        "Rowan: {STRVAR_1 3, 7, 0} built it from spare\n",
         "parts. It reads portal energy,\f",
-        "the same as hers.\r"
+        "just like the other one.\r"
       ]
     },
     {
@@ -832,9 +832,9 @@
       ]
     },
     {
-      "id": "SandgemTownPokemonResearchLab_Text_Arc1RuthItsASpare",
+      "id": "SandgemTownPokemonResearchLab_Text_Arc1AliceItsASpare",
       "en_US": [
-        "Ruth: It's a spare! I built two.\r",
+        "{STRVAR_1 3, 7, 0}: It's a spare! I built two.\r",
         "...Okay, three.\r"
       ]
     }

@@ -89,9 +89,9 @@
       ]
     },
     {
-      "id": "VeilstonePC_Text_Arc2RuthDawn",
+      "id": "VeilstonePC_Text_Arc2AliceDawn",
       "en_US": [
-        "Ruth: Maylene says the Route 214\n",
+        "{STRVAR_1 3, 7, 0}: Maylene says the Route 214\n",
         "rift gets worse every night.\r",
         "So we go in at dawn. First light."
       ]
@@ -104,9 +104,9 @@
       ]
     },
     {
-      "id": "VeilstonePC_Text_Arc2RuthInvite",
+      "id": "VeilstonePC_Text_Arc2AliceInvite",
       "en_US": [
-        "Ruth: {STRVAR_1 3, 0, 0}! Route 214,\n",
+        "{STRVAR_1 3, 7, 0}: {STRVAR_1 3, 0, 0}! Route 214,\n",
         "at dawn. You could come with us."
       ]
     },
@@ -125,16 +125,16 @@
       ]
     },
     {
-      "id": "VeilstonePC_Text_Arc2RuthMorning",
+      "id": "VeilstonePC_Text_Arc2AliceMorning",
       "en_US": [
-        "Ruth: Morning! Let's go before the\n",
-        "sun's all the way up."
+        "{STRVAR_1 3, 7, 0}: Morning! Let's go before\n",
+        "the sun's all the way up."
       ]
     },
     {
-      "id": "VeilstonePC_Text_Arc2RuthTalk",
+      "id": "VeilstonePC_Text_Arc2AliceTalk",
       "en_US": [
-        "Ruth: Route 214 is south of town.\n",
+        "{STRVAR_1 3, 7, 0}: Route 214 is south of town.\n",
         "Let's go before the sun's up!"
       ]
     },

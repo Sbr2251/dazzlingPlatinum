@@ -52,9 +52,9 @@
       ]
     },
     {
-      "id": "Haven2F_Text_RuthTalk",
+      "id": "Haven2F_Text_AliceTalk",
       "en_US": [
-        "Ruth: Every kennel's empty. Every\n",
+        "{STRVAR_1 3, 7, 0}: Every kennel's empty. Every\n",
         "single one."
       ]
     },

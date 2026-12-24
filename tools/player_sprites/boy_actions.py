@@ -11,7 +11,7 @@ from boy import draw, mirror
 from integrate_mawile_overworld_sprite import read_indexed_png, write_indexed_png
 
 UP, DOWN, SIDE = boy.BACK, boy.FRONT, boy.LEFT
-BODIES = {UP: (6, boy.BACK_IDLE), DOWN: (6, boy.FRONT_IDLE), SIDE: (9, boy.SIDE_IDLE)}
+BODIES = {UP: (6, boy.BACK_IDLE), DOWN: (6, boy.FRONT_IDLE), SIDE: (8, boy.SIDE_IDLE)}
 DRAW = boy.INDEX
 
 
@@ -20,6 +20,9 @@ def pose(head, *, dx=0, dy=0, lean=0, nod=0, rows=13, arms=(), reference=None):
     frame = [0] * 1024
     x, body = BODIES[head]
     if reference is not None:
+        # The reference sheet keeps the original side-body alignment.
+        if head == SIDE:
+            x = 9
         head, body = reference[head]
     draw(frame, x + dx, boy.COLLAR_Y + dy, '\n'.join(body.strip().splitlines()[:rows]))
     for arm in arms:
@@ -30,6 +33,44 @@ def pose(head, *, dx=0, dy=0, lean=0, nod=0, rows=13, arms=(), reference=None):
         draw(frame, 11 + dx, 17 + dy, 'KJjtttjjK')
     draw(frame, 5 + dx + lean, boy.HEAD_Y + dy + nod, head)
     return frame
+
+
+def mirror_side(frame, head_shift=(0, 0), body_shift=(0, 0), satchel=True):
+    """Mirror a left-facing profile to the right, keeping the asymmetries.
+
+    The gold strand is on his right side, so the mirrored head gains the
+    full strand; the satchel is on his left hip, so facing right it shrinks
+    to a sliver behind his back. Shifts are the left frame's head/body
+    offsets from the idle pose, which mirror to the opposite direction.
+    """
+    result = mirror(frame)
+    hair = {DRAW[c] for c in 'HhxKGg'}
+    strand = set()
+    for dy, row in enumerate(boy.RIGHT.strip().splitlines()):
+        for dx, key in enumerate(row):
+            if key in 'Ggw':
+                x, y = 5 - head_shift[0] + dx, boy.HEAD_Y + head_shift[1] + dy
+                strand.add((x, y))
+                if 0 <= x < 32 and 0 <= y < 32 and result[y * 32 + x] in hair:
+                    result[y * 32 + x] = DRAW[key]
+    # The mirrored crown tip lands at the back of the head; the strand is
+    # the only gold in his hair, so clear any other gold up there.
+    for y in range(boy.HEAD_Y + head_shift[1], boy.HEAD_Y + head_shift[1] + 12):
+        for x in range(32):
+            if 0 <= y < 32 and (x, y) not in strand and result[y * 32 + x] in (DRAW['G'], DRAW['g']):
+                result[y * 32 + x] = DRAW['h']
+    if satchel:
+        bag = {DRAW[c] for c in 'bpGgKJj'}
+        x0, y0 = 11 - body_shift[0], 19 + body_shift[1]
+        for y in range(y0, y0 + 5):
+            for dx, key in enumerate((None, 'K', 'b', 'J')):
+                x = x0 + dx
+                if 0 <= x < 32 and 0 <= y < 32 and result[y * 32 + x] in bag:
+                    result[y * 32 + x] = DRAW[key] if key else 0
+        x, y = x0 + 3, y0 + 5
+        if 0 <= x < 32 and 0 <= y < 32 and result[y * 32 + x] in bag:
+            result[y * 32 + x] = DRAW['K']
+    return result
 
 
 def save(pose=pose):
@@ -45,9 +86,10 @@ KjjbbaK
     return [pose(DOWN), duck]
 
 
-def summon(frame, overhead):
+def hold_item(frame, ball, stage):
+    overhead = stage > 0
     # Keep the free fist close to the coat and tuck the elbow under the
-    # ball. The hand travels one pixel inward and five up beside the head.
+    # item. The hand travels one pixel inward and five up beside the head.
     draw(frame, 6 if overhead else 7, 19 if overhead else 20, """
 ...KKKK
 .KbjtjK
@@ -75,7 +117,8 @@ KjtGjK
 KjjJK
 .KKK
 """)
-    draw(frame, 20 if overhead else 21, 7 if overhead else 12, """
+    if ball:
+        device = """
 ..KKK
 .KsssK
 KswsssK
@@ -83,7 +126,20 @@ KKKwKKK
 KwwpwwK
 .KwwwK
 ..KKK
-""")
+"""
+    else:
+        device = """
+..KKK
+.KwwwK
+KwtjtwK
+KwtbtwK
+.KwtwK
+.KwpwK
+..KpK
+"""
+        if stage and stage % 2 == 0:
+            device = device.replace('j', 'w').replace('b', 'w').replace('t', 'w')
+    draw(frame, 20 if overhead else 21, 7 if overhead else 12, device)
 
 
 def raised_item(ball, pose=pose):
@@ -117,46 +173,7 @@ KjjjtjjK..KabbjjK
 ..KKK......KwwwK
 ............KKK
 """)
-        if ball:
-            summon(frame, overhead=stage == 1)
-            frames.append(frame)
-            continue
-
-        draw(frame, 3, 18 if stage else 19, """
-..KKKKKKK
-.KbbjjttjK
-KnaKjjGjjK
-KnbKJJJJJK
-.KKKKKKKK
-""")
-        draw(frame, 19, 17 if stage else 19, """
-......KnaK
-..KKKKjbbK
-.KtjtjtjK
-KjtGjjjK
-KJJJJJK
-.KKKKK
-""" if stage else """
-......KnaK
-KjtKKKjbbK
-KjtGjtjjK
-KjjtjjjK
-KJJJJJK
-.KKKKK
-""")
-        y = 10 if stage else 12
-        screen = """
-..KKK
-.KwwwK
-KwtjtwK
-KwtbtwK
-.KwtwK
-.KwpwK
-..KpK
-"""
-        if stage and stage % 2 == 0:
-            screen = screen.replace('j', 'w').replace('b', 'w').replace('t', 'w')
-        draw(frame, 24, y, screen)
+        hold_item(frame, ball, stage)
         frames.append(frame)
     return frames
 
@@ -165,7 +182,8 @@ def heal(pose=pose):
     # Look over the right shoulder, offer the balls, wait, then put them away.
     over = pose(UP, arms=(20,))
     end = boy.HEAD_END * boy.TILE
-    over[:end] = mirror(pose(SIDE))[:end]
+    over[:end] = [0] * end
+    draw(over, 5, boy.HEAD_Y, boy.RIGHT)
     reach = over.copy()
     draw(over, 20, 18, """
 .jjKKKK
@@ -294,7 +312,8 @@ KbbbhK
 KbhhhK
 """)
             frames.append(frame)
-    return frames + [mirror(f) for f in frames[6:]]
+    return frames + [mirror_side(f, head_shift=(0, nod))
+                     for f, nod in zip(frames[6:], [-1, 1, 2])]
 
 
 def surf(pose=pose):
@@ -321,7 +340,7 @@ def surf(pose=pose):
 ....KKK.....KKK
 """)
         frames.append(frame)
-    return frames + [mirror(frames[-1])]
+    return frames + [mirror_side(frames[-1], head_shift=(-1, 2), body_shift=(0, 2))]
 
 
 def contest():
@@ -329,7 +348,7 @@ def contest():
     frames = []
     walker = boy.sheet()[2]
     lapel_colors = {DRAW[c] for c in 'JjtbphgGw'}
-    for facing, offset in [(UP, 0), (DOWN, 4), (SIDE, 8)]:
+    for facing, offset in [(UP, 0), (DOWN, 4), (SIDE, 8), (boy.RIGHT, 12)]:
         for i in range(4):
             y = boy.COLLAR_Y - i % 2
             start = 1024 * (offset + i)
@@ -358,7 +377,7 @@ bbbpwpbbb
 bbbpgpbbb
 bbbpGpbbb
 """)
-            else:
+            elif facing == SIDE:
                 draw(frame, 10, y, """
 KpjjjpppbKK
 KtwpppbbbbK
@@ -369,8 +388,21 @@ KpbbbbbbbbK
 """)
                 for row in range(y, y + 6):
                     frame[row * 32 + 21:row * 32 + 23] = [0, 0]
+            else:
+                # Right profile from the walker's right frames (strand in
+                # full, no satchel under the tailcoat), lapel mirrored.
+                draw(frame, 11, y, """
+KKbpppjjjpK
+KbbbbpppwtK
+KbbbbbbbpwK
+KbbbbbbbbpK
+KbH........
+KbH........
+""")
+                for row in range(y, y + 6):
+                    frame[row * 32 + 9:row * 32 + 11] = [0, 0]
             frames.append(frame)
-    return frames + [mirror(f) for f in frames[8:]]
+    return frames
 
 
 def rod_behind(frame, y, x):
@@ -473,7 +505,10 @@ pb
                     for y in range(22, 31):
                         draw(frame, 14, y, 'gb' if y == 22 else 'pb')
             frames.append(frame)
-    return frames + [mirror(f) for f in frames[8:]]
+    return frames + [mirror_side(f, head_shift=((3 if step >= 2 else 0)
+                                                 + (-2 if step >= 2 else 0), nod),
+                                  body_shift=(3 if step >= 2 else 0, 0))
+                     for step, (f, nod) in enumerate(zip(frames[8:], [1, 2, -1, 0]))]
 
 
 # Bicycle. Wheels and pedals move independently for the wheelie and mounting keyframes.
@@ -587,13 +622,15 @@ KbbK.GGbbbGG.KbbK
 """)
             frames.append(frame)
     side = [bike_side(i, pose) for i in range(7)]
-    frames.extend(side[:4] + [mirror(f) for f in side[:4]])
-    frames.extend(side[4:6] + [mirror(f) for f in side[4:6]])
+    frames.extend(side[:4] + [mirror_side(f, head_shift=(-2, 0), satchel=False)
+                               for f in side[:4]])
+    frames.extend(side[4:6] + [mirror_side(side[4], satchel=False),
+                                mirror_side(side[5], head_shift=(0, -1), satchel=False)])
     for f in [0, 4]:
         frame = frames[f].copy()
         draw(frame, 8, 25, "KbbK\nKbbK\nKbbK\nKbbK\nKGGK\nKwwK\n.KK")
         frames.append(frame)
-    return frames + [side[6], mirror(side[6])]
+    return frames + [side[6], mirror_side(side[6], satchel=False)]
 
 
 def underground():

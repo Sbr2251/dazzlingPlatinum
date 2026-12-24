@@ -1331,7 +1331,7 @@
     {
       "id": "SolaceonTown_Text_SolBriefing_3",
       "en_US": [
-        "Looker: Ruth followed the readings\n",
+        "Looker: {STRVAR_1 3, 7, 0} traced the signal\n",
         "for me. From the Lost Tower,\r",
         "up Route 209, to here. Every night\n",
         "since the vein."
@@ -1385,7 +1385,7 @@
     {
       "id": "SolaceonTown_Text_SolBriefing_9",
       "en_US": [
-        "Looker: Ruth will listen on the\n",
+        "Looker: {STRVAR_1 3, 7, 0} will listen on the\n",
         "Poketch. If it goes badly, run.\r",
         "It is a good plan. I made it this\n",
         "morning."
@@ -1473,8 +1473,8 @@
     {
       "id": "SolaceonTown_Text_SolSeizure_6",
       "en_US": [
-        "Ruth: The Professor says come back.\n",
-        "Canalave's next.\r",
+        "{STRVAR_1 3, 7, 0}: The Professor says come\n",
+        "back. Canalave's next.\r",
         "Byron will want to hear all this,\n",
         "and Iron Island has a rift of its\r",
         "own."

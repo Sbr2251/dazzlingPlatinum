@@ -17,7 +17,7 @@
     ScriptEntry EternaForest_MossRock
     ScriptEntry EternaForest_OnTransition
     ScriptEntry EternaForest_OnFrame_CherylOldChateauCutscene
-    ScriptEntry EternaForest_Arc2Ruth
+    ScriptEntry EternaForest_Arc2Alice
     ScriptEntry EternaForest_Arc2Cyrus
     ScriptEntry EternaForest_Arc2Rift
     ScriptEntry EternaForest_Arc2Silence
@@ -441,7 +441,6 @@ EternaForest_Movement_CherylWalkOnSpotNorth:
     EndMovement
 
 EternaForest_Arc2SetObjects:
-    SetVar VAR_OBJ_GFX_ID_0, OBJ_EVENT_GFX_DP_PLAYER_F /* Ruth placeholder (D1) */
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_17
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_18
     GoToIfLt VAR_ARC2_PROGRESS, 22, EternaForest_Arc2SetObjectsEnd
@@ -467,16 +466,17 @@ EternaForest_Arc2Silence:
     ReleaseAll
     End
 
-EternaForest_Arc2Ruth:
+EternaForest_Arc2Alice:
     PlaySE SE_CONFIRM_sseq_3
     LockAll
     FacePlayer
-    Call EternaForest_Arc2RuthLine
+    Call EternaForest_Arc2AliceLine
     ReleaseAll
     End
 
-EternaForest_Arc2RuthLine:
-    Message EternaForest_Text_Arc2RuthSameSignature
+EternaForest_Arc2AliceLine:
+    BufferCounterpartName 7
+    Message EternaForest_Text_Arc2AliceSameSignature
     WaitButton
     CloseMessage
     CallIfEq VAR_ARC2_PROGRESS, 22, EternaForest_Arc2SetRiftSeen
@@ -496,11 +496,11 @@ EternaForest_Arc2Cyrus:
     ReleaseAll
     End
 
-// The rift (22-25). At 22 Ruth speaks first (sets 23). Entering sets 24 and warps into the DW map's entry.
+// The rift (22-25). At 22 Alice speaks first (sets 23). Entering sets 24 and warps into the DW map's entry.
 EternaForest_Arc2Rift:
     PlaySE SE_CONFIRM_sseq_3
     LockAll
-    CallIfEq VAR_ARC2_PROGRESS, 22, EternaForest_Arc2RuthLine
+    CallIfEq VAR_ARC2_PROGRESS, 22, EternaForest_Arc2AliceLine
     Message EternaForest_Text_Arc2RiftStepInside
     ShowYesNoMenu VAR_RESULT
     GoToIfEq VAR_RESULT, MENU_NO, EternaForest_Arc2RiftStayOut
@@ -521,33 +521,35 @@ EternaForest_Arc2RiftStayOut:
     ReleaseAll
     End
 
-// Frame table at 26: back from the DW at (84,37) facing south, the rift gone. Ruth checks the Resonator.
+// Frame table at 26: back from the DW at (84,37) facing south, the rift gone. Alice checks the Resonator.
 EternaForest_Arc2Aftermath:
     LockAll
     WaitTime 20, VAR_RESULT
-    ApplyMovement LOCALID_ARC2_RUTH, EternaForest_Movement_Arc2RuthToPlayer
+    ApplyMovement LOCALID_ARC2_ALICE, EternaForest_Movement_Arc2AliceToPlayer
     WaitMovement
     ApplyMovement LOCALID_PLAYER, EternaForest_Movement_Arc2FaceEast
     WaitMovement
-    Message EternaForest_Text_Arc2RuthWontAnswer
+    BufferCounterpartName 7
+    Message EternaForest_Text_Arc2AliceWontAnswer
     WaitButton
     CloseMessage
     WaitTime 15, VAR_RESULT
-    Message EternaForest_Text_Arc2RuthGardenia
+    BufferCounterpartName 7
+    Message EternaForest_Text_Arc2AliceGardenia
     WaitButton
     CloseMessage
     SetVar VAR_ARC2_PROGRESS, 29
-    // Ruth and Cyrus walk on toward Eterna (the east exit)
-    ApplyMovement LOCALID_ARC2_RUTH, EternaForest_Movement_Arc2RuthLeave
+    // Alice and Cyrus walk on toward Eterna (the east exit)
+    ApplyMovement LOCALID_ARC2_ALICE, EternaForest_Movement_Arc2AliceLeave
     ApplyMovement LOCALID_ARC2_CYRUS, EternaForest_Movement_Arc2CyrusLeave
     WaitMovement
-    RemoveObject LOCALID_ARC2_RUTH
+    RemoveObject LOCALID_ARC2_ALICE
     RemoveObject LOCALID_ARC2_CYRUS
     ReleaseAll
     End
 
     .balign 4, 0
-EternaForest_Movement_Arc2RuthToPlayer:
+EternaForest_Movement_Arc2AliceToPlayer:
     EmoteExclamationMark
     WalkNormalNorth 2
     FaceWest
@@ -559,7 +561,7 @@ EternaForest_Movement_Arc2FaceEast:
     EndMovement
 
     .balign 4, 0
-EternaForest_Movement_Arc2RuthLeave:
+EternaForest_Movement_Arc2AliceLeave:
     WalkNormalEast
     SetInvisible
     EndMovement

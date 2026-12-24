@@ -230,8 +230,8 @@
       ]
     },
     {
-      "id": "ValleyWindworksBuilding_Text_Arc2RuthACall",
-      "en_US": "Ruth: ...A call."
+      "id": "ValleyWindworksBuilding_Text_Arc2AliceACall",
+      "en_US": "{STRVAR_1 3, 7, 0}: ...A call."
     },
     {
       "id": "ValleyWindworksBuilding_Text_Arc2CyrusSawLights",
@@ -243,13 +243,13 @@
       ]
     },
     {
-      "id": "ValleyWindworksBuilding_Text_Arc2RuthCouldHaveWokenUs",
-      "en_US": "Ruth: ...You could have woken us."
+      "id": "ValleyWindworksBuilding_Text_Arc2AliceCouldHaveWokenUs",
+      "en_US": "{STRVAR_1 3, 7, 0}: ...You could have woken us."
     },
     {
-      "id": "ValleyWindworksBuilding_Text_Arc2RuthWhoToldThem",
+      "id": "ValleyWindworksBuilding_Text_Arc2AliceWhoToldThem",
       "en_US": [
-        "Ruth: So who told them?\n",
+        "{STRVAR_1 3, 7, 0}: So who told them?\n",
         "Who could have?"
       ]
     },
@@ -262,8 +262,8 @@
       "en_US": "Garius"
     },
     {
-      "id": "ValleyWindworksBuilding_Text_Arc2LedgerRuth",
-      "en_US": "Ruth"
+      "id": "ValleyWindworksBuilding_Text_Arc2LedgerAlice",
+      "en_US": "{STRVAR_1 3, 7, 0}"
     },
     {
       "id": "ValleyWindworksBuilding_Text_Arc2LedgerBadLuck",
@@ -272,7 +272,7 @@
     {
       "id": "ValleyWindworksBuilding_Text_Arc2ReactCyrus",
       "en_US": [
-        "Ruth: Cyrus? He came back to\n",
+        "{STRVAR_1 3, 7, 0}: Cyrus? He came back to\n",
         "tell us.\r",
         "...After he watched them load\n",
         "the trucks."
@@ -281,35 +281,35 @@
     {
       "id": "ValleyWindworksBuilding_Text_Arc2ReactGarius",
       "en_US": [
-        "Ruth: {STRVAR_1 3, 0, 0}? He was halfway\n",
+        "{STRVAR_1 3, 7, 0}: {STRVAR_1 3, 0, 0}? He was halfway\n",
         "through the forest by then. Maybe."
       ]
     },
     {
-      "id": "ValleyWindworksBuilding_Text_Arc2ReactRuth",
+      "id": "ValleyWindworksBuilding_Text_Arc2ReactAlice",
       "en_US": [
-        "Ruth: Me? I was asleep! I snore.\n",
+        "{STRVAR_1 3, 7, 0}: Me? I was asleep! I snore.\n",
         "Ask anyone. ...Don't ask anyone."
       ]
     },
     {
       "id": "ValleyWindworksBuilding_Text_Arc2ReactBadLuck",
       "en_US": [
-        "Ruth: Bad luck? An hour early is a\n",
+        "{STRVAR_1 3, 7, 0}: Bad luck? An hour early is a\n",
         "lot of bad luck. But maybe."
       ]
     },
     {
-      "id": "ValleyWindworksBuilding_Text_Arc2RuthEternaForestNext",
+      "id": "ValleyWindworksBuilding_Text_Arc2AliceEternaForestNext",
       "en_US": [
-        "Ruth: Whoever it was... the readings\n",
+        "{STRVAR_1 3, 7, 0}: Either way, the readings\n",
         "point at Eterna Forest next."
       ]
     },
     {
-      "id": "ValleyWindworksBuilding_Text_Arc2RuthLookAround",
+      "id": "ValleyWindworksBuilding_Text_Arc2AliceLookAround",
       "en_US": [
-        "Ruth: Look around. Somebody here\n",
+        "{STRVAR_1 3, 7, 0}: Look around. Somebody here\n",
         "must have seen something."
       ]
     },

@@ -2,52 +2,52 @@
     "land_rate": 10,
     "land_encounters": [
         {
-            "level": 6,
-            "species": "SPECIES_GEODUDE"
-        },
-        {
             "level": 7,
             "species": "SPECIES_ROGGENROLA"
         },
         {
-            "level": 6,
-            "species": "SPECIES_ZUBAT"
+            "level": 7,
+            "species": "SPECIES_GEODUDE"
+        },
+        {
+            "level": 7,
+            "species": "SPECIES_DRILBUR"
         },
         {
             "level": 7,
             "species": "SPECIES_ZUBAT"
-        },
-        {
-            "level": 6,
-            "species": "SPECIES_ARON"
-        },
-        {
-            "level": 7,
-            "species": "SPECIES_NOSEPASS"
-        },
-        {
-            "level": 7,
-            "species": "SPECIES_ONIX"
         },
         {
             "level": 8,
             "species": "SPECIES_TIMBURR"
         },
         {
-            "level": 8,
-            "species": "SPECIES_DRILBUR"
+            "level": 7,
+            "species": "SPECIES_ARON"
         },
         {
             "level": 8,
-            "species": "SPECIES_MAKUHITA"
+            "species": "SPECIES_CARBINK"
+        },
+        {
+            "level": 8,
+            "species": "SPECIES_KLINK"
+        },
+        {
+            "level": 8,
+            "species": "SPECIES_NOSEPASS"
+        },
+        {
+            "level": 8,
+            "species": "SPECIES_GEODUDE"
+        },
+        {
+            "level": 9,
+            "species": "SPECIES_NOIBAT"
         },
         {
             "level": 9,
             "species": "SPECIES_DRILBUR"
-        },
-        {
-            "level": 8,
-            "species": "SPECIES_ZUBAT"
         }
     ],
     "swarms": [
@@ -55,11 +55,11 @@
         "SPECIES_GEODUDE"
     ],
     "day": [
-        "SPECIES_ZUBAT",
+        "SPECIES_DRILBUR",
         "SPECIES_ZUBAT"
     ],
     "night": [
-        "SPECIES_ZUBAT",
+        "SPECIES_NOIBAT",
         "SPECIES_ZUBAT"
     ],
     "radar": [

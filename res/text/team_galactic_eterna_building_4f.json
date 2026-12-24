@@ -37,7 +37,7 @@
     },
     {
       "id": "TeamGalacticEternaBuilding4F_Text_BunearyCry",
-      "en_US": "Ruth: Cyrus."
+      "en_US": "{STRVAR_1 3, 7, 0}: Cyrus."
     },
     {
       "id": "TeamGalacticEternaBuilding4F_Text_WorkingForWorldPeace",
@@ -99,12 +99,54 @@
       ]
     },
     {
-      "id": "Haven4F_Text_RuthCyrus",
-      "en_US": "Ruth: Cyrus."
+      "id": "Haven4F_Text_AliceCyrus",
+      "en_US": "{STRVAR_1 3, 7, 0}: Cyrus."
     },
     {
       "id": "Haven4F_Text_LookerCyrusHm",
       "en_US": "Looker: Cyrus. Hm."
+    },
+    {
+      "id": "Haven4F_Text_IndraLedger",
+      "en_US": [
+        "Indra: ...Three crates loaded.\n",
+        "One left for the evening truck.\r",
+        "Ah. You got past the stairs."
+      ]
+    },
+    {
+      "id": "Haven4F_Text_GardeniaWhereAreThey",
+      "en_US": [
+        "Gardenia: You! Where are Bramble\n",
+        "and Clover?!\r",
+        "What did you do with them?!"
+      ]
+    },
+    {
+      "id": "Haven4F_Text_IndraSameThing",
+      "en_US": [
+        "Indra: You brought them here because\n",
+        "you wanted them safe, Gardenia.\r",
+        "We want the same thing--to give\n",
+        "every lost partner back to the\r",
+        "trainer who died leaving them\n",
+        "behind."
+      ]
+    },
+    {
+      "id": "Haven4F_Text_IndraSeeThemAgain",
+      "en_US": [
+        "Indra: When the work is finished,\n",
+        "you will see Bramble and Clover\r",
+        "again. Every single one of them."
+      ]
+    },
+    {
+      "id": "Haven4F_Text_IndraLedgerLeave",
+      "en_US": [
+        "Indra: I'll take the ledger.\n",
+        "Leave the rest to us."
+      ]
     }
   ]
 }

@@ -219,9 +219,9 @@
       "en_US": "The Poketch buzzes."
     },
     {
-      "id": "SolaceonRuinsRoom7_Text_RaidRuthGone",
+      "id": "SolaceonRuinsRoom7_Text_RaidAliceGone",
       "en_US": [
-        "Ruth: The big reading's gone!\n",
+        "{STRVAR_1 3, 7, 0}: The big reading's gone!\n",
         "It's gone!\r",
         "...But Lake Verity hasn't changed.\n",
         "It's still climbing."

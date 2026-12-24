@@ -766,7 +766,7 @@ static const CameraZone sCameraZones[] = {
         .gen5Only = TRUE,
     },
     {
-        // Route 202 Zone A: Ruth's clearing and the southern trail.
+        // Route 202 Zone A: Alice's clearing and the southern trail.
         //
         // The three Route 202 zones share one x envelope (165..186, which
         // covers the west corridor, bridge, trainers, and both exits while
@@ -782,7 +782,7 @@ static const CameraZone sCameraZones[] = {
         //
         // Zone A is deliberately the quietest beat, with no target shift.
         // At the northernmost catching-lesson trigger (180, 825) it puts
-        // Ruth's waiting tile almost exactly where the old single zone did,
+        // Alice's waiting tile almost exactly where the old single zone did,
         // while the plain base camera would leave her at the very edge of
         // a 16:9 frame. FieldCameraZones_Update then holds the camera for
         // the whole scene, as it does for trainer approaches. Southward the zone
@@ -844,7 +844,7 @@ static const CameraZone sCameraZones[] = {
     {
         // Route 202 Zone C: the Jubilife exit at the north end.
         //
-        // Slightly wider than Ruth's beat but quieter than the brook: the
+        // Slightly wider than Alice's beat but quieter than the brook: the
         // extra width comes mostly from distance and FOV, not pitch, and
         // the z=810..805 cross-fade lands on a short full-weight plateau
         // around the Jubilife signpost (176, 804). fadeTiles alone can't

@@ -7,15 +7,31 @@
         },
         {
             "level": 3,
+            "species": "SPECIES_FLETCHLING"
+        },
+        {
+            "level": 3,
+            "species": "SPECIES_PIDOVE"
+        },
+        {
+            "level": 3,
             "species": "SPECIES_BIDOOF"
         },
         {
             "level": 4,
-            "species": "SPECIES_STARLY"
+            "species": "SPECIES_LILLIPUP"
         },
         {
             "level": 3,
-            "species": "SPECIES_KRICKETOT"
+            "species": "SPECIES_TAILLOW"
+        },
+        {
+            "level": 3,
+            "species": "SPECIES_PURRLOIN"
+        },
+        {
+            "level": 3,
+            "species": "SPECIES_SCATTERBUG"
         },
         {
             "level": 4,
@@ -23,31 +39,15 @@
         },
         {
             "level": 4,
-            "species": "SPECIES_TAILLOW"
+            "species": "SPECIES_BIDOOF"
         },
         {
             "level": 4,
-            "species": "SPECIES_PIDOVE"
+            "species": "SPECIES_BLITZLE"
         },
         {
-            "level": 3,
-            "species": "SPECIES_TAILLOW"
-        },
-        {
-            "level": 3,
-            "species": "SPECIES_PIDOVE"
-        },
-        {
-            "level": 3,
-            "species": "SPECIES_KRICKETOT"
-        },
-        {
-            "level": 2,
-            "species": "SPECIES_STARLY"
-        },
-        {
-            "level": 2,
-            "species": "SPECIES_BIDOOF"
+            "level": 4,
+            "species": "SPECIES_LILLIPUP"
         }
     ],
     "swarms": [
@@ -55,8 +55,8 @@
         "SPECIES_ZIGZAGOON"
     ],
     "day": [
-        "SPECIES_STARLY",
-        "SPECIES_BIDOOF"
+        "SPECIES_PIDOVE",
+        "SPECIES_STARLY"
     ],
     "night": [
         "SPECIES_PURRLOIN",

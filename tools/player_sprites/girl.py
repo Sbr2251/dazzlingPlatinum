@@ -512,7 +512,10 @@ def dress(frame, facing, nod=0, lean=0, dy=0, dx=0, rows=13, arms=(), look=False
         draw(girl, 11 + dx, 17 + dy, 'sgGGggggs')
     if look:
         end = boy.HEAD_END * boy.TILE
-        base[:end] = mirror(pose(boy.LEFT))[:end]
+        # The boy looks over his right shoulder with his RIGHT head; match
+        # that base so his hair does not leak through the girl's.
+        base[:end] = [0] * end
+        draw(base, 5, boy.HEAD_Y, boy.RIGHT)
         head = [0] * 1024
         draw(head, 5, boy.HEAD_Y, LEFT)
         girl[:end] = mirror(head)[:end]
@@ -555,10 +558,9 @@ def actions():
             elif name in ('holding_pokeball', 'vs_seeker'):
                 f = dress(f, down, lean=(-1, 1)[i] if i < 2 else -2,
                           nod=2 if i < 2 else int(i == 2), rows=13 if i < 2 else 7, arms=both)
-                if name == 'holding_pokeball' and i >= 2:
-                    # Reapply the foreground where the ball overlaps the bob.
-                    # A shared outline color can otherwise expose hair through it.
-                    boy_actions.summon(f, overhead=i == 3)
+                if i >= 2:
+                    # Shared outlines can otherwise expose hair through the prop.
+                    boy_actions.hold_item(f, name == 'holding_pokeball', i - 2)
             elif name == 'pokecenter_heal':
                 look = i in (0, 1, 9, 10)
                 f = dress(f, up, look=look, nod=-int(i in (3, 7)),

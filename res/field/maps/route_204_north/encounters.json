@@ -3,19 +3,11 @@
     "land_encounters": [
         {
             "level": 16,
-            "species": "SPECIES_STARLY"
+            "species": "SPECIES_SKIDDO"
         },
         {
             "level": 16,
-            "species": "SPECIES_BIDOOF"
-        },
-        {
-            "level": 16,
-            "species": "SPECIES_WURMPLE"
-        },
-        {
-            "level": 15,
-            "species": "SPECIES_KRICKETOT"
+            "species": "SPECIES_BUDEW"
         },
         {
             "level": 16,
@@ -26,28 +18,36 @@
             "species": "SPECIES_SHINX"
         },
         {
-            "level": 17,
-            "species": "SPECIES_BUDEW"
+            "level": 16,
+            "species": "SPECIES_SKIDDO"
         },
         {
-            "level": 17,
-            "species": "SPECIES_SHROOMISH"
-        },
-        {
-            "level": 17,
+            "level": 16,
             "species": "SPECIES_STARLY"
         },
         {
+            "level": 16,
+            "species": "SPECIES_FLABEBE"
+        },
+        {
             "level": 17,
-            "species": "SPECIES_SHROOMISH"
+            "species": "SPECIES_LITLEO"
         },
         {
-            "level": 18,
-            "species": "SPECIES_STARLY"
-        },
-        {
-            "level": 18,
+            "level": 15,
             "species": "SPECIES_BIDOOF"
+        },
+        {
+            "level": 16,
+            "species": "SPECIES_WURMPLE"
+        },
+        {
+            "level": 17,
+            "species": "SPECIES_SKIDDO"
+        },
+        {
+            "level": 18,
+            "species": "SPECIES_SKIDDO"
         }
     ],
     "swarms": [
@@ -55,11 +55,11 @@
         "SPECIES_BIDOOF"
     ],
     "day": [
-        "SPECIES_WURMPLE",
+        "SPECIES_COTTONEE",
         "SPECIES_BUDEW"
     ],
     "night": [
-        "SPECIES_KRICKETOT",
+        "SPECIES_ESPURR",
         "SPECIES_ZUBAT"
     ],
     "radar": [

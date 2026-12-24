@@ -32,7 +32,7 @@ The caller is identified by `VAR_ARC2_PROGRESS` alone. There are no temp vars an
   the player to Route 222 from there (on load, or a frame script keyed on 63). Once the cutaway has set 69, Route 214
   won't send the player again.
 - After the return, the caller's map runs its normal OnTransition at the new value (9, 39 or 69): Jubilife at 9 has
-  no Rowan or Ruth (s-jubilife), Eterna at 39 is after the Haven (s-eterna), Route 214 at 69 is after the totem
+  no Rowan or Alice (s-jubilife), Eterna at 39 is after the Haven (s-eterna), Route 214 at 69 is after the totem
   (s-route214).
 
 ## What the cutaway maps do (owned by s-cutaways)

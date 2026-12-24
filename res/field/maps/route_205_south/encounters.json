@@ -3,51 +3,51 @@
     "land_encounters": [
         {
             "level": 17,
+            "species": "SPECIES_LITLEO"
+        },
+        {
+            "level": 17,
             "species": "SPECIES_SHELLOS"
         },
         {
-            "level": 18,
-            "species": "SPECIES_SHELLOS"
+            "level": 17,
+            "species": "SPECIES_PANCHAM"
         },
         {
             "level": 17,
             "species": "SPECIES_BUIZEL"
         },
         {
-            "level": 16,
-            "species": "SPECIES_SHELLOS"
+            "level": 17,
+            "species": "SPECIES_SKIDDO"
         },
         {
             "level": 17,
+            "species": "SPECIES_ELECTRIKE"
+        },
+        {
+            "level": 18,
+            "species": "SPECIES_HELIOPTILE"
+        },
+        {
+            "level": 18,
+            "species": "SPECIES_DEDENNE"
+        },
+        {
+            "level": 16,
             "species": "SPECIES_BIDOOF"
         },
         {
             "level": 18,
-            "species": "SPECIES_ELECTRIKE"
-        },
-        {
-            "level": 16,
-            "species": "SPECIES_PACHIRISU"
-        },
-        {
-            "level": 18,
-            "species": "SPECIES_PACHIRISU"
-        },
-        {
-            "level": 18,
             "species": "SPECIES_BUIZEL"
         },
         {
-            "level": 19,
-            "species": "SPECIES_ELECTRIKE"
-        },
-        {
             "level": 18,
-            "species": "SPECIES_BUIZEL"
+            "species": "SPECIES_HAWLUCHA"
         },
         {
             "level": 19,
-            "species": "SPECIES_SHELLOS"
+            "species": "SPECIES_PANCHAM"
         }
     ],
     "swarms": [
@@ -55,11 +55,11 @@
         "SPECIES_SHELLOS"
     ],
     "day": [
-        "SPECIES_BUIZEL",
-        "SPECIES_SHELLOS"
+        "SPECIES_PANCHAM",
+        "SPECIES_BUIZEL"
     ],
     "night": [
-        "SPECIES_BUIZEL",
+        "SPECIES_INKAY",
         "SPECIES_SHELLOS"
     ],
     "radar": [

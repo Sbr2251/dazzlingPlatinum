@@ -31,9 +31,10 @@
       ]
     },
     {
-      "id": "Route214_Text_Arc2RuthKnewDawn",
+      "id": "Route214_Text_Arc2AliceKnewDawn",
       "en_US": [
-        "Ruth: They knew we'd come at dawn.\r",
+        "{STRVAR_1 3, 7, 0}: They knew we'd come at\n",
+        "dawn.\r",
         "They made it stronger on purpose."
       ]
     },
@@ -50,9 +51,9 @@
       ]
     },
     {
-      "id": "Route214_Text_Arc2LedgerRuth",
+      "id": "Route214_Text_Arc2LedgerAlice",
       "en_US": [
-        "Ruth"
+        "{STRVAR_1 3, 7, 0}"
       ]
     },
     {
@@ -64,7 +65,7 @@
     {
       "id": "Route214_Text_Arc2ReactCyrus",
       "en_US": [
-        "Ruth: Cyrus? He went out walking\n",
+        "{STRVAR_1 3, 7, 0}: Cyrus? He went out walking\n",
         "before dawn.\r",
         "Said he couldn't sleep."
       ]
@@ -72,28 +73,28 @@
     {
       "id": "Route214_Text_Arc2ReactGarius",
       "en_US": [
-        "Ruth: {STRVAR_1 3, 1, 0}? He was passing\n",
+        "{STRVAR_1 3, 7, 0}: {STRVAR_1 3, 1, 0}? He was passing\n",
         "through. He didn't even sit down."
       ]
     },
     {
-      "id": "Route214_Text_Arc2ReactRuth",
+      "id": "Route214_Text_Arc2ReactAlice",
       "en_US": [
-        "Ruth: Me? I once told a plan to a\n",
+        "{STRVAR_1 3, 7, 0}: Me? I once told a plan to a\n",
         "vending machine. ...That's not a no."
       ]
     },
     {
       "id": "Route214_Text_Arc2ReactBadLuck",
       "en_US": [
-        "Ruth: Bad luck? Three times now.\n",
+        "{STRVAR_1 3, 7, 0}: Bad luck? Three times now.\n",
         "I want to believe that too."
       ]
     },
     {
-      "id": "Route214_Text_Arc2RuthGo",
+      "id": "Route214_Text_Arc2AliceGo",
       "en_US": [
-        "Ruth: ...Go.\n",
+        "{STRVAR_1 3, 7, 0}: ...Go.\n",
         "I'll watch the readings."
       ]
     },

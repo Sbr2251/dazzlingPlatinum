@@ -84,12 +84,12 @@
             "y": 7
         },
         {
-            "id": "LOCALID_RUTH",
-            "graphics_id": "OBJ_EVENT_GFX_VAR_0",
+            "id": "LOCALID_ALICE",
+            "graphics_id": "OBJ_EVENT_GFX_COUNTERPART",
             "movement_type": "MOVEMENT_TYPE_LOOK_WEST",
             "trainer_type": "TRAINER_TYPE_NONE",
             "hidden_flag": "FLAG_MAP_LOCAL_HIDE_OBSTACLE_17",
-            "script": "EternaCity_Arc2RuthTalk",
+            "script": "EternaCity_Arc2AliceTalk",
             "initial_dir": "DIR_WEST",
             "data": [],
             "movement_range_x": 1,
@@ -569,6 +569,20 @@
             "movement_range_x": 1,
             "movement_range_z": 1,
             "x": 304,
+            "z": 523,
+            "y": 7
+        },
+        {
+            "id": "LOCALID_ARC1_FINALE_CYNTHIA",
+            "graphics_id": "OBJ_EVENT_GFX_CYNTHIA",
+            "movement_type": "MOVEMENT_TYPE_LOOK_NORTH",
+            "trainer_type": "TRAINER_TYPE_NONE",
+            "hidden_flag": "FLAG_MAP_LOCAL_HIDE_OBSTACLE_22",
+            "initial_dir": "DIR_NORTH",
+            "data": [],
+            "movement_range_x": 0,
+            "movement_range_z": 0,
+            "x": 305,
             "z": 523,
             "y": 7
         }

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Coordinate regression for Ruth's post-lab Sandgem-to-Route-202 escort.
+"""Coordinate regression for Alice's post-lab Sandgem-to-Route-202 escort.
 
 The scripted walks themselves were always continuous; the teleport came from
-where they ended. Ruth stopped nine tiles north of the player, which was off
+where they ended. Alice stopped nine tiles north of the player, which was off
 screen for the stock camera but plainly visible in the default Gen 5 Sandgem
 framing, and Route 202 then spawned a second object ten tiles west when the
 player crossed the zone seam. This test parses the field scripts and events,
@@ -148,14 +148,14 @@ def main():
     check("seam_chunks", chunks == {"MAP_HEADER_SANDGEM_TOWN": (5, 26), "MAP_HEADER_ROUTE_202": (5, 25)},
           str(chunks))
 
-    # Starts: OnTransition repositions Ruth, and the player steps one tile
+    # Starts: OnTransition repositions Alice, and the player steps one tile
     # south of the lab door warp when leaving.
     start = re.search(r"SetObjectEventPos LOCALID_COUNTERPART, (\d+), (\d+)", SANDGEM)
-    ruth_start = (int(start.group(1)), int(start.group(2)))
+    alice_start = (int(start.group(1)), int(start.group(2)))
     door = next(w for w in SANDGEM_EVENTS["warp_events"]
                 if w["id"] == "WARP_SANDGEM_TOWN_POKEMON_RESEARCH_LAB")
     player_start = (door["x"], door["z"] + 1)
-    check("starts", (ruth_start, player_start) == ((168, 845), (168, 843)), f"{ruth_start} {player_start}")
+    check("starts", (alice_start, player_start) == ((168, 845), (168, 843)), f"{alice_start} {player_start}")
 
     waiting_event = event(ROUTE202_EVENTS, "LOCALID_COUNTERPART")
     waiting = (waiting_event["x"], waiting_event["z"])
@@ -163,36 +163,36 @@ def main():
     check("waiting_facing", waiting_event["initial_dir"] == "DIR_EAST"
           and waiting_event["movement_type"] == "MOVEMENT_TYPE_LOOK_EAST")
 
-    ruth_points, ruth_tiles, _ = replay(SANDGEM, "SandgemTown_Movement_Arc1RuthLeadNorth", ruth_start)
+    alice_points, alice_tiles, _ = replay(SANDGEM, "SandgemTown_Movement_Arc1AliceLeadNorth", alice_start)
     player_points, player_tiles, player_actions = replay(
         SANDGEM, "SandgemTown_Movement_Arc1PlayerFollowNorth", player_start)
     player_end = player_tiles[-1]
 
     # The whole point: the Sandgem object ends where Route 202 places its own.
-    check("ruth_reaches_waiting_tile", ruth_tiles[-1] == waiting, f"{ruth_tiles[-1]} != {waiting}")
+    check("alice_reaches_waiting_tile", alice_tiles[-1] == waiting, f"{alice_tiles[-1]} != {waiting}")
     check("player_stops_south_of_seam", player_end == (185, 832), str(player_end))
     check("script_never_crosses_player", all(z >= 832 for _, z in player_tiles),
-          "a zone change mid-script would clone Ruth and spawn the second one")
-    check("ruth_crosses_on_foot", (184, 832) in ruth_tiles and (184, 831) in ruth_tiles)
+          "a zone change mid-script would clone Alice and spawn the second one")
+    check("alice_crosses_on_foot", (184, 832) in alice_tiles and (184, 831) in alice_tiles)
 
-    # Pacing: the player walks continuously to the seam, with Ruth ahead of
+    # Pacing: the player walks continuously to the seam, with Alice ahead of
     # them and never on the same tile. The old path stood still at the corner
-    # for two tile-times while Ruth turned north beside them.
+    # for two tile-times while Alice turned north beside them.
     travel = [action for action in player_actions if action[0] == "WalkNormal"]
     check("player_travel_has_no_dead_stop",
           player_actions[:len(travel)] == travel and sum(a[2] for a in travel) == 32, str(player_actions))
     separations = []
-    for step in range(0, ruth_points[-1][0] * 20 + 1):
+    for step in range(0, alice_points[-1][0] * 20 + 1):
         time = step / 20
-        rx, rz = position_at(ruth_points, time)
+        rx, rz = position_at(alice_points, time)
         px, pz = position_at(player_points, time)
         separations.append(math.hypot(rx - px, rz - pz))
     check("escort_never_overlaps", min(separations) >= 1.0, f"closest {min(separations):.2f} tiles")
-    check("ruth_leads_through_corridor",
-          position_at(ruth_points, 32)[1] < position_at(player_points, 32)[1])
+    check("alice_leads_through_corridor",
+          position_at(alice_points, 32)[1] < position_at(player_points, 32)[1])
 
     # Route 202: every coord-event row still meets the player at (179, z), the
-    # unreachable stock walk-back returns to the waiting tile, and Ruth's exit
+    # unreachable stock walk-back returns to the waiting tile, and Alice's exit
     # after the lesson is unchanged.
     coord = ROUTE202_EVENTS["coord_events"][0]
     check("coord_event_unchanged",
@@ -207,14 +207,14 @@ def main():
         _, tiles, _ = replay(ROUTE202, f"Route202_Movement_CounterpartPushPlayerAndWalkBackZ{z}", (179, z))
         check(f"walk_back_z{z}", tiles[-1] == waiting, str(tiles[-1]))
         route_tiles += tiles
-        exit_label = "Route202_Movement_Arc1RuthExitViaNorth" if z == 829 else "Route202_Movement_Arc1RuthExitSouth"
+        exit_label = "Route202_Movement_Arc1AliceExitViaNorth" if z == 829 else "Route202_Movement_Arc1AliceExitSouth"
         _, tiles, _ = replay(ROUTE202, exit_label, (179, z))
         check(f"lesson_exit_z{z}", tiles[-1][0] == 184, str(tiles[-1]))
         route_tiles += tiles
 
     # Scripted walks ignore collision, so the grids have to be checked here.
-    # Tall grass counts as walkable; Ruth waits beside it and crosses it.
-    for name, tiles in (("ruth", ruth_tiles), ("player", player_tiles), ("route202", route_tiles)):
+    # Tall grass counts as walkable; Alice waits beside it and crosses it.
+    for name, tiles in (("alice", alice_tiles), ("player", player_tiles), ("route202", route_tiles)):
         blocked = sorted({tile for tile in tiles if permissions.get(tile, 0x8000) & 0x8000})
         check(f"{name}_path_walkable", not blocked, f"blocked {blocked}")
 
@@ -224,12 +224,12 @@ def main():
         for obj in events["object_events"]:
             if obj.get("id") != "LOCALID_COUNTERPART":
                 obstacles[(obj["x"], obj["z"])] = obj.get("id") or obj["graphics_id"]
-    for name, tiles in (("ruth", ruth_tiles), ("player", player_tiles), ("route202", route_tiles)):
+    for name, tiles in (("alice", alice_tiles), ("player", player_tiles), ("route202", route_tiles)):
         hits = sorted({f"{tile} {obstacles[tile]}" for tile in tiles if tile in obstacles})
         check(f"{name}_path_clear_of_objects", not hits, "; ".join(hits))
 
     # Camera margins at the widest layout (16:9; 4:3 is narrower), allowing
-    # half a tile for Ruth's sprite. She must be off screen when Sandgem
+    # half a tile for Alice's sprite. She must be off screen when Sandgem
     # removes her and when the zone change spawns her -- from every tile the
     # player can cross at -- but back in frame at the coord event, or the
     # lesson would lock the player for nobody.
@@ -247,20 +247,20 @@ def main():
     old = camera_ndc(184 - 184, 827 - 836, **CAMERAS["gen5_sandgem_plaza"])
     check("old_endpoint_was_visible", abs(old[0]) < 1 and abs(old[1]) < 1, str(old))
 
-    # Arc 1 gives both player genders the same Ruth and the same path: the
+    # Arc 1 gives both player genders the same Alice and the same path: the
     # active blocks don't branch on gender, and both maps pin her graphics.
     active = (block(SANDGEM, "SandgemTown_OnFrame_ExitLab")
               + block(ROUTE202, "Route202_CoordEvent_CatchingTutorial")
               + block(ROUTE202, "Route202_CheckStartCatchingTutorial"))
     check("no_gender_branch", not any("Gender" in line or "GENDER_" in line for line in active), str(active))
     for name, source in (("sandgem", SANDGEM), ("route202", ROUTE202)):
-        check(f"{name}_ruth_graphics",
+        check(f"{name}_alice_graphics",
               "SetVar VAR_OBJ_GFX_ID_0, OBJ_EVENT_GFX_DP_PLAYER_F" in source)
 
     # Cues and story state stay exactly as they were.
     escort = block(SANDGEM, "SandgemTown_OnFrame_ExitLab")
-    for command in ("ApplyMovement LOCALID_COUNTERPART, SandgemTown_Movement_Arc1RuthNotice",
-                    "Message SandgemTown_Text_Arc1RuthThisWay",
+    for command in ("ApplyMovement LOCALID_COUNTERPART, SandgemTown_Movement_Arc1AliceNotice",
+                    "Message SandgemTown_Text_Arc1AliceThisWay",
                     "CallCommonScript CommonScript_SetCounterpartBGM",
                     "WaitMovement",
                     "CallCommonScript CommonScript_FadeToDefaultMusic_3",
@@ -270,7 +270,7 @@ def main():
         check(f"escort_keeps_{command.split()[0]}_{command.split()[-1]}", command in escort, str(escort))
     check("escort_waits_before_removal",
           escort.index("WaitMovement", 4) < escort.index("RemoveObject LOCALID_COUNTERPART"))
-    lesson_end = block(ROUTE202, "Route202_Arc1RuthExitWalk")
+    lesson_end = block(ROUTE202, "Route202_Arc1AliceExitWalk")
     check("lesson_state_unchanged",
           "SetVar VAR_ROUTE_202_STATE, 1" in lesson_end
           and any(line.startswith("SetVar VAR_ARC1_PROGRESS, 12") for line in lesson_end), str(lesson_end))
@@ -281,7 +281,7 @@ def main():
             print(f"  FAIL {failure}")
         return 1
     print(f"All {CHECKS} Sandgem escort checks passed "
-          f"(Ruth {ruth_start} -> {waiting} in {ruth_points[-1][0]} tiles, player {player_start} -> {player_end}).")
+          f"(Alice {alice_start} -> {waiting} in {alice_points[-1][0]} tiles, player {player_start} -> {player_end}).")
     return 0
 
 

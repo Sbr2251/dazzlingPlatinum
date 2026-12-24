@@ -12,7 +12,7 @@
         {
             "species": "SPECIES_STARLY",
             "form": 0,
-            "level": 9,
+            "level": 10,
             "item": null,
             "moves": [
                 "MOVE_TACKLE",
@@ -26,7 +26,7 @@
         {
             "species": "SPECIES_SHINX",
             "form": 0,
-            "level": 9,
+            "level": 10,
             "item": null,
             "moves": [
                 "MOVE_TACKLE",
@@ -40,7 +40,7 @@
         {
             "species": "SPECIES_PIPLUP",
             "form": 0,
-            "level": 11,
+            "level": 12,
             "item": null,
             "moves": [
                 "MOVE_POUND",

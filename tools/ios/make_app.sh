@@ -33,6 +33,7 @@ if [ -n "$GEN5_DIR" ] && [ -f "$GEN5_DIR/manifest.json" ] && [ -f "$GEN5_DIR/sta
   cp -RL "$GEN5_DIR/." "$A/game/gen5_assets/"
 fi
 [ -d "$ROOT/res/hudhd" ] && cp -R "$ROOT/res/hudhd" "$A/game/hudhd"
+[ -d "$ROOT/res/sound/stream" ] && cp -R "$ROOT/res/sound/stream" "$A/game/bgm_stream"
 # Following Pokemon archive (optional; built from user HGSS ROM + Gen 5 icons)
 if [ -f "$ROOT/tools/follow_mon/build_follow_mon.py" ]; then
   python3 "$ROOT/tools/follow_mon/build_follow_mon.py" --optional --if-stale --out "$BUILDDIR/follow_mon.narc"

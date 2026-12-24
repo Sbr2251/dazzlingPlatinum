@@ -77,8 +77,9 @@
         {
             "type": "TRMSG_LAST_BATTLER",
             "en_US": [
-                "My final Pokemon... Herdier!\n",
-                "Let's see how you handle pure fundamentals!\r"
+                "My final Pokémon...\n",
+                "Let's see how you handle pure\f",
+                "fundamentals!\r"
             ]
         },
         {

@@ -32,9 +32,9 @@
       ]
     },
     {
-      "id": "MtCoronet1FNorthRoom1_Text_Arc2RuthHot",
+      "id": "MtCoronet1FNorthRoom1_Text_Arc2AliceHot",
       "en_US": [
-        "Ruth: It's hot. Mountains aren't\n",
+        "{STRVAR_1 3, 7, 0}: It's hot. Mountains aren't\n",
         "supposed to be hot on the inside.\r"
       ]
     },
@@ -46,9 +46,9 @@
       ]
     },
     {
-      "id": "MtCoronet1FNorthRoom1_Text_Arc2RuthCyrus",
+      "id": "MtCoronet1FNorthRoom1_Text_Arc2AliceCyrus",
       "en_US": [
-        "Ruth: Cyrus?\r"
+        "{STRVAR_1 3, 7, 0}: Cyrus?\r"
       ]
     },
     {

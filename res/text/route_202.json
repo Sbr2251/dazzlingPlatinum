@@ -4,7 +4,7 @@
     {
       "id": "Route202_Text_DawnDidYouTellYourFamily",
       "en_US": [
-        "Dawn: {STRVAR_1 3, 1, 0}?!\r",
+        "Alice: {STRVAR_1 3, 1, 0}?!\r",
         "Did you tell your family that you’re\n",
         "helping the professor?\r",
         "...You didn’t, did you?\r",
@@ -17,7 +17,7 @@
     {
       "id": "Route202_Text_DawnGoTellYourFamily",
       "en_US": [
-        "Dawn: You should go tell your family\n",
+        "Alice: You should go tell your family\n",
         "that you’re helping the professor.\r",
         "The faster the better, too.\r"
       ]
@@ -25,7 +25,7 @@
     {
       "id": "Route202_Text_DawnIllDemonstrateHowToCatch",
       "en_US": [
-        "Dawn: Oh, that’s right!\r",
+        "Alice: Oh, that’s right!\r",
         "{STRVAR_1 3, 1, 0}, I haven’t shown you\n",
         "how to catch a Pokémon.\r",
         "I’ll demonstrate how to catch \n",
@@ -35,7 +35,7 @@
     {
       "id": "Route202_Text_DawnIllGiveYouFivePokeBalls",
       "en_US": [
-        "Dawn: Giggle...\n",
+        "Alice: Giggle...\n",
         "See? Isn’t it neat?\r",
         "Actually, it’s better to lower your\n",
         "target’s HP more than I did.\r",
@@ -65,7 +65,7 @@
     {
       "id": "Route202_Text_LucasDidYouTellYourFamily",
       "en_US": [
-        "Lucas: {STRVAR_1 3, 1, 0}?!\r",
+        "Darren: {STRVAR_1 3, 1, 0}?!\r",
         "Did you tell your family that you’re\n",
         "helping the professor?\r",
         "...I bet you didn’t, did you?\r",
@@ -78,7 +78,7 @@
     {
       "id": "Route202_Text_LucasGoTellYourFamily",
       "en_US": [
-        "Lucas: Why don’t you go tell your\n",
+        "Darren: Why don’t you go tell your\n",
         "family that the professor asked for\f",
         "your help?\r",
         "You should do it right away.\r"
@@ -87,7 +87,7 @@
     {
       "id": "Route202_Text_LucasIllDemonstrateHowToCatch",
       "en_US": [
-        "Lucas: {STRVAR_1 3, 1, 0}, do you know\n",
+        "Darren: {STRVAR_1 3, 1, 0}, do you know\n",
         "how to catch a Pokémon?\r",
         "I’ll demonstrate how to catch\n",
         "one, so just watch, OK?\r"
@@ -96,7 +96,7 @@
     {
       "id": "Route202_Text_LucasIllGiveYouFivePokeBalls",
       "en_US": [
-        "Lucas: And that’s how it’s done.\r",
+        "Darren: And that’s how it’s done.\r",
         "Actually, I should have lowered the\n",
         "target’s HP some more.\r",
         "Yup, the important thing is to lower\n",
@@ -157,7 +157,7 @@
     {
       "id": "Route202_Text_DawnLetMeShowPokeRadar",
       "en_US": [
-        "Dawn: Hi, {STRVAR_1 3, 0, 0}!\n",
+        "Alice: Hi, {STRVAR_1 3, 0, 0}!\n",
         "I was waiting for you.\r",
         "Let me show you how the Poké Radar\n",
         "works.\r",
@@ -168,8 +168,8 @@
     {
       "id": "Route202_Text_DawnPokemonInPatchOfGrass",
       "en_US": [
-        "Dawn: See?\n",
-        "Did you notice the tall grass rustling?\r",
+        "Alice: See? Did\n",
+        "you notice the tall grass rustling?\r",
         "There’s a Pokémon in that patch of tall\n",
         "grass.\r",
         "If you go there, the Pokémon will\n",
@@ -192,7 +192,7 @@
     {
       "id": "Route202_Text_LucasLetMeExplainPokeRadar",
       "en_US": [
-        "Lucas: {STRVAR_1 3, 0, 0}.\r",
+        "Darren: {STRVAR_1 3, 0, 0}.\r",
         "Let me explain how the Poké Radar\n",
         "works.\r",
         "Let’s give it a go.\n",
@@ -202,7 +202,7 @@
     {
       "id": "Route202_Text_LucasPokemonInPatchOfGrass",
       "en_US": [
-        "Lucas: There!\n",
+        "Darren: There!\n",
         "Did you see the tall grass rustling?\r",
         "There’s a Pokémon in that patch of tall\n",
         "grass.\r",
@@ -223,17 +223,17 @@
       ]
     },
     {
-      "id": "Route202_Text_Arc1RuthTakeThese",
+      "id": "Route202_Text_Arc1AliceTakeThese",
       "en_US": [
-        "Ruth: You've done this before,\n",
+        "{STRVAR_1 3, 7, 0}: You've done this before,\n",
         "right? No lesson needed, then.\r",
         "Here, take these!\r"
       ]
     },
     {
-      "id": "Route202_Text_Arc1RuthPortalReader",
+      "id": "Route202_Text_Arc1AlicePortalReader",
       "en_US": [
-        "Ruth: That portal reader?\n",
+        "{STRVAR_1 3, 7, 0}: That portal reader?\n",
         "I built it myself from a Pokétch\f",
         "and a broken Dowsing Machine.\r",
         "Don't tell the Professor whose\n",
@@ -241,9 +241,10 @@
       ]
     },
     {
-      "id": "Route202_Text_Arc1RuthAnyway",
+      "id": "Route202_Text_Arc1AliceAnyway",
       "en_US": [
-        "Ruth: Head west through the grass.\r",
+        "{STRVAR_1 3, 7, 0}: Head west\n",
+        "through the grass.\r",
         "Then look for the little bridge\n",
         "by the bench.\r",
         "Jubilife's just across the brook!\r"
@@ -257,9 +258,9 @@
       ]
     },
     {
-      "id": "Route202_Text_Arc1RuthTalk",
+      "id": "Route202_Text_Arc1AliceTalk",
       "en_US": [
-        "Ruth: ...Come with me."
+        "{STRVAR_1 3, 7, 0}: ...Come with me."
       ]
     },
     {
@@ -354,9 +355,9 @@
       ]
     },
     {
-      "id": "Route202_Text_Arc1RuthAlphaWarning",
+      "id": "Route202_Text_Arc1AliceAlphaWarning",
       "en_US": [
-        "Ruth: Oh, one warning! Alpha Pokémon\n",
+        "{STRVAR_1 3, 7, 0}: Watch out! Alpha Pokémon\n",
         "stand out in the open on routes--\f",
         "huge and far stronger than the rest.\f",
         "Which species holds a spot keeps\f",
@@ -364,12 +365,12 @@
       ]
     },
     {
-      "id": "Route202_Text_Arc1RuthAlphaCantCatch",
+      "id": "Route202_Text_Arc1AliceAlphaCantCatch",
       "en_US": [
-        "Ruth: Don't waste Poké Balls on one.\n",
-        "It'll bat every ball away--you can't\f",
-        "catch an Alpha. You'll have to beat\f",
-        "it in battle to calm it down.\r"
+        "{STRVAR_1 3, 7, 0}: Don't waste Poké Balls!\n",
+        "It'll bat every Ball away--you\f",
+        "can't catch an Alpha. You'll have to\f",
+        "beat it in battle to calm it down.\r"
       ]
     }
   ]

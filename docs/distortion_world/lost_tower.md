@@ -408,14 +408,14 @@ gap must be crossed again.
 ## Cyrus's hint after two falls
 
 After the second fall or catch in one visit (fall count >= 2, counted
-by the engine), the respawn shows one hint box. Ruth's voice in the
+by the engine), the respawn shows one hint box. Alice's voice in the
 Resonator (Cyrus is not in the rift in Visit 1, and is beyond the gap
 in Visit 2). ASCII, short lines. Text ids are proposals for Phase 2.
 
 Visit 1 (wall), `DWLostTower_Text_HintWall`:
 
 ```
-Ruth's voice: The low seam
+Alice's voice: The low seam
 is a scar. Climb, and
 follow the light.
 ```
@@ -423,7 +423,7 @@ follow the light.
 Visit 2 (deeper), `DWLostTower_Text_HintDeeper`:
 
 ```
-Ruth's voice: The shadow walks
+Alice's voice: The shadow walks
 the stones. Step aside and
 let it pass, then cross.
 ```
@@ -432,7 +432,7 @@ A second hint box, only if the player falls twice more (fall count
 >= 4), names the loop:
 
 ```
-Ruth's voice: The rune takes you
+Alice's voice: The rune takes you
 up to Vespiquen's pad. Light
 the dark tiles, then come down.
 ```

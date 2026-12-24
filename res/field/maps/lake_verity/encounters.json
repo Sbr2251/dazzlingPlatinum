@@ -3,19 +3,23 @@
     "land_encounters": [
         {
             "level": 2,
-            "species": "SPECIES_STARLY"
+            "species": "SPECIES_BUNNELBY"
         },
         {
             "level": 2,
-            "species": "SPECIES_BIDOOF"
-        },
-        {
-            "level": 3,
             "species": "SPECIES_STARLY"
         },
         {
             "level": 3,
+            "species": "SPECIES_LILLIPUP"
+        },
+        {
+            "level": 3,
             "species": "SPECIES_BIDOOF"
+        },
+        {
+            "level": 3,
+            "species": "SPECIES_SCATTERBUG"
         },
         {
             "level": 3,
@@ -23,19 +27,11 @@
         },
         {
             "level": 3,
-            "species": "SPECIES_BIDOOF"
+            "species": "SPECIES_PIDOVE"
         },
         {
-            "level": 4,
-            "species": "SPECIES_SURSKIT"
-        },
-        {
-            "level": 4,
-            "species": "SPECIES_BIDOOF"
-        },
-        {
-            "level": 4,
-            "species": "SPECIES_STARLY"
+            "level": 3,
+            "species": "SPECIES_FLABEBE"
         },
         {
             "level": 4,
@@ -47,7 +43,11 @@
         },
         {
             "level": 4,
-            "species": "SPECIES_BIDOOF"
+            "species": "SPECIES_LILLIPUP"
+        },
+        {
+            "level": 4,
+            "species": "SPECIES_FLABEBE"
         }
     ],
     "swarms": [
@@ -55,11 +55,11 @@
         "SPECIES_BIDOOF"
     ],
     "day": [
-        "SPECIES_STARLY",
+        "SPECIES_FLETCHLING",
         "SPECIES_BIDOOF"
     ],
     "night": [
-        "SPECIES_STARLY",
+        "SPECIES_PURRLOIN",
         "SPECIES_BIDOOF"
     ],
     "radar": [

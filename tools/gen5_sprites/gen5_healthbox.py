@@ -84,13 +84,13 @@ def draw_hp_label(grid, x0, y0):
 
 
 def draw_exp_label(grid, x0, y0):
-    """Crisp Black 2 cyan 'EXP' micro-label (14x5) with black outline."""
+    """Compact crisp Black 2 cyan 'EXP' micro-label (11x5) with black outline; fits cleanly left of x=24."""
     glyph = [
-        "XXXX.X..X.XXX.",
-        "X.....XX..X..X",
-        "XXX...XX..XXX.",
-        "X....X..X.X...",
-        "XXXX.X..X.X...",
+        "XXX.X.X.XXX",
+        "X...X.X.X.X",
+        "XX...X..XXX",
+        "X...X.X.X..",
+        "XXX.X.X.X..",
     ]
     for r, row in enumerate(glyph):
         for c, ch in enumerate(row):
@@ -157,52 +157,58 @@ def draw_hp_track(grid, gx0, gy0, gw=48):
 
 
 def make_enemy():
-    """Enemy Singles / Doubles: transparent name row + 11px sleek Gen 5 dark pill (y=30..40).
+    """Enemy Singles / Doubles: transparent name row (y=16..31) + 11px sleek Gen 5 dark pill (y=32..42).
+    Starting at y=32 (tile row 4) guarantees name/level windows (y=16..31) never erase the top border.
     HP gauge tiles sit at x=56..103, y=32..39; caught icon at x=8..15; status at x=16..39.
     """
     grid = [[0] * 128 for _ in range(64)]
-    draw_bw2_pill(grid, x0=2, x1=114, y0=30, y1=40, chamfer_l=3, chamfer_r=4)
+    draw_bw2_pill(grid, x0=2, x1=114, y0=32, y1=42, chamfer_l=3, chamfer_r=3)
     draw_hp_track(grid, gx0=56, gy0=33, gw=48)
-    draw_hp_label(grid, x0=39, y0=33)
+    draw_hp_label(grid, x0=39, y0=34)
     return grid
 
 
 def make_player_doubles():
-    """Player Doubles: transparent name row + 11px sleek Gen 5 dark pill (y=30..40).
+    """Player Doubles: transparent name row (y=16..31) + 11px sleek Gen 5 dark pill (y=32..42).
     HP gauge tiles sit at x=64..111, y=32..39; status at x=24..47.
     """
     grid = [[0] * 128 for _ in range(64)]
-    draw_bw2_pill(grid, x0=10, x1=122, y0=30, y1=40, chamfer_l=4, chamfer_r=3)
+    draw_bw2_pill(grid, x0=10, x1=122, y0=32, y1=42, chamfer_l=3, chamfer_r=3)
     draw_hp_track(grid, gx0=64, gy0=33, gw=48)
-    draw_hp_label(grid, x0=47, y0=33)
+    draw_hp_label(grid, x0=47, y0=34)
     return grid
 
 
 def make_player_singles():
-    """Player Singles: transparent name row + 23px sleek Gen 5 dark pill (y=30..52).
+    """Player Singles: transparent name row (y=16..31) + 22px sleek Gen 5 dark pill (y=32..53).
     HP gauge: x=72..119, y=32..39; curHP: x=64..87, y=40..47; '/': x=88..95;
-    maxHP: x=96..119, y=40..47; EXP bar: x=24..119, y=48..55 (rows 48..50).
+    maxHP: x=96..119, y=40..47; EXP bar: x=24..119, y=48..55 (recessed track at y=49..51).
     """
     grid = [[0] * 128 for _ in range(64)]
-    draw_bw2_pill(grid, x0=10, x1=126, y0=30, y1=52, chamfer_l=3, chamfer_r=3)
+    draw_bw2_pill(grid, x0=8, x1=126, y0=32, y1=53, chamfer_l=3, chamfer_r=3)
     draw_hp_track(grid, gx0=72, gy0=33, gw=48)
-    draw_hp_label(grid, x0=55, y0=33)
+    draw_hp_label(grid, x0=55, y0=34)
     # Clean solid dark charcoal strip behind cur/max HP numbers (x=62..120, y=40..47)
     for y in range(40, 48):
         for x in range(62, 121):
             grid[y][x] = 15
     draw_slash(grid, x0=88, y0=40)
-    # EXP bar track (12 tiles = 96px at x=24..119, y=48..51; parts write y=48..51)
-    draw_exp_label(grid, x0=15, y0=45)
-    for x in range(32, 120):
-        grid[48][x] = 5
-        grid[49][x] = 3
+    # Compact EXP label cleanly left of the 12-tile EXP bar (x=11..21 vs bar x=24..119)
+    draw_exp_label(grid, x0=11, y0=47)
+    # EXP bar track caps & default empty channel (y=49..51, bottom border at y=53)
+    for x in range(24, 120):
+        grid[48][x] = 15
+        grid[49][x] = 5
         grid[50][x] = 3
         grid[51][x] = 5
-    grid[49][31] = 5
-    grid[50][31] = 5
+        grid[52][x] = 3
+        grid[53][x] = 5
+    grid[49][23] = 5
+    grid[50][23] = 5
+    grid[51][23] = 5
     grid[49][120] = 5
     grid[50][120] = 5
+    grid[51][120] = 5
     return grid
 
 

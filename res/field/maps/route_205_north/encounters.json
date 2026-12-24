@@ -2,52 +2,52 @@
     "land_rate": 30,
     "land_encounters": [
         {
-            "level": 17,
-            "species": "SPECIES_BIDOOF"
+            "level": 18,
+            "species": "SPECIES_SKIDDO"
         },
         {
-            "level": 17,
+            "level": 18,
             "species": "SPECIES_BUDEW"
         },
         {
             "level": 18,
+            "species": "SPECIES_FLETCHLING"
+        },
+        {
+            "level": 18,
+            "species": "SPECIES_HOOTHOOT"
+        },
+        {
+            "level": 19,
+            "species": "SPECIES_PANCHAM"
+        },
+        {
+            "level": 18,
+            "species": "SPECIES_BUIZEL"
+        },
+        {
+            "level": 19,
+            "species": "SPECIES_SEWADDLE"
+        },
+        {
+            "level": 18,
+            "species": "SPECIES_FLABEBE"
+        },
+        {
+            "level": 17,
             "species": "SPECIES_WURMPLE"
         },
         {
-            "level": 17,
-            "species": "SPECIES_KRICKETOT"
-        },
-        {
-            "level": 19,
-            "species": "SPECIES_SILCOON"
-        },
-        {
-            "level": 19,
-            "species": "SPECIES_CASCOON"
-        },
-        {
             "level": 18,
             "species": "SPECIES_BIDOOF"
         },
         {
-            "level": 19,
-            "species": "SPECIES_BIDOOF"
-        },
-        {
-            "level": 18,
-            "species": "SPECIES_BUDEW"
-        },
-        {
-            "level": 19,
-            "species": "SPECIES_BUDEW"
+            "level": 20,
+            "species": "SPECIES_SKIDDO"
         },
         {
             "level": 20,
-            "species": "SPECIES_BEAUTIFLY"
-        },
-        {
-            "level": 20,
-            "species": "SPECIES_DUSTOX"
+            "species": "SPECIES_FLETCHINDER"
         }
     ],
     "swarms": [
@@ -55,11 +55,11 @@
         "SPECIES_BUDEW"
     ],
     "day": [
-        "SPECIES_WURMPLE",
+        "SPECIES_FLETCHLING",
         "SPECIES_BUDEW"
     ],
     "night": [
-        "SPECIES_KRICKETOT",
+        "SPECIES_PUMPKABOO",
         "SPECIES_HOOTHOOT"
     ],
     "radar": [

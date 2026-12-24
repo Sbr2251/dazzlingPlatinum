@@ -17,9 +17,9 @@
       ]
     },
     {
-      "id": "Haven3F_Text_RuthRiftReadings",
+      "id": "Haven3F_Text_AliceRiftReadings",
       "en_US": [
-        "Ruth: Those are... those are my rift\n",
+        "{STRVAR_1 3, 7, 0}: Those are... my rift\n",
         "readings. Every single one of them."
       ]
     },

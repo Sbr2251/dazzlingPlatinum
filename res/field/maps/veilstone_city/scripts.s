@@ -1436,7 +1436,7 @@ VeilstoneCity_BattleGirl3:
 // Flags (s-veilstone allocation 0x0946-0x094A, registered in R0 as FLAG_ARC2_VEILSTONE_A-E):
 //   FLAG_ARC2_VEILSTONE_A (0x0946) depot manifest copied (2.17a; heist past the stealth part)
 //   FLAG_ARC2_VEILSTONE_B (0x0947) Route 215 crate seen (2.17c; guards the bit-3 add)
-//   FLAG_ARC2_VEILSTONE_C (0x0948) Pokemon Center: Ruth + Cyrus hidden (clear only at 57)
+//   FLAG_ARC2_VEILSTONE_C (0x0948) Pokemon Center: Alice + Cyrus hidden (clear only at 57)
 //   FLAG_ARC2_VEILSTONE_D (0x0949) Pokemon Center: Garius hidden (shown only in the 2.17d scene)
 //   FLAG_ARC2_VEILSTONE_E (0x094A) spare
 // Map-local hide flags (cleared on every map load, recomputed in VeilstoneCity_Arc2OnTransition):
@@ -1457,7 +1457,7 @@ VeilstoneCity_Arc2OnTransition:
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_21
     SetVar VAR_MAP_LOCAL_0x01, 0
     SetVar VAR_MAP_LOCAL_0x02, 0
-    // Pokemon Center 2.17d cast (that map keeps its stock OnTransition): Ruth + Cyrus only at 57, Garius never
+    // Pokemon Center 2.17d cast (that map keeps its stock OnTransition): Alice + Cyrus only at 57, Garius never
     SetFlag FLAG_ARC2_VEILSTONE_C
     SetFlag FLAG_ARC2_VEILSTONE_D
     CallIfEq VAR_ARC2_PROGRESS, 57, VeilstoneCity_Arc2ShowPCTable
@@ -1638,6 +1638,7 @@ VeilstoneCity_Arc2Maylene:
     CloseMessage
     ApplyMovement LOCALID_ARC2_MAYLENE, VeilstoneCity_Arc2Movement_FaceWest
     WaitMovement
+    BufferCounterpartName 7
     Message VeilstoneCity_Text_Arc2MayleneYours
     WaitABPadPress
     // The Mega Stone for the player's starter line

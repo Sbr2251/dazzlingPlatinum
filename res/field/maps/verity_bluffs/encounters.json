@@ -3,51 +3,51 @@
     "land_encounters": [
         {
             "level": 12,
-            "species": "SPECIES_WINGULL"
+            "species": "SPECIES_FLETCHLING"
         },
         {
             "level": 12,
             "species": "SPECIES_BUIZEL"
         },
         {
-            "level": 13,
-            "species": "SPECIES_PACHIRISU"
-        },
-        {
             "level": 12,
             "species": "SPECIES_SEWADDLE"
         },
         {
-            "level": 13,
-            "species": "SPECIES_STARLY"
+            "level": 12,
+            "species": "SPECIES_WINGULL"
         },
         {
-            "level": 13,
+            "level": 12,
+            "species": "SPECIES_SKIDDO"
+        },
+        {
+            "level": 12,
             "species": "SPECIES_SHINX"
         },
         {
+            "level": 13,
+            "species": "SPECIES_BINACLE"
+        },
+        {
+            "level": 13,
+            "species": "SPECIES_BLITZLE"
+        },
+        {
+            "level": 12,
+            "species": "SPECIES_PACHIRISU"
+        },
+        {
             "level": 12,
             "species": "SPECIES_BUDEW"
         },
         {
             "level": 13,
-            "species": "SPECIES_BUIZEL"
+            "species": "SPECIES_INKAY"
         },
         {
             "level": 14,
-            "species": "SPECIES_PACHIRISU"
-        },
-        {
-            "level": 14,
-            "species": "SPECIES_SEWADDLE"
-        },
-        {
-            "level": 11,
-            "species": "SPECIES_WINGULL"
-        },
-        {
-            "level": 14,
-            "species": "SPECIES_BUDEW"
+            "species": "SPECIES_SKIDDO"
         }
     ],
     "swarms": [
@@ -55,11 +55,11 @@
         "SPECIES_PACHIRISU"
     ],
     "day": [
-        "SPECIES_WINGULL",
-        "SPECIES_BUDEW"
+        "SPECIES_SEWADDLE",
+        "SPECIES_WINGULL"
     ],
     "night": [
-        "SPECIES_SHINX",
+        "SPECIES_INKAY",
         "SPECIES_BUIZEL"
     ],
     "radar": [
@@ -96,35 +96,115 @@
     ],
     "surf_rate": 0,
     "surf_encounters": [
-        { "level_max": 0, "level_min": 0, "species": "SPECIES_NONE" },
-        { "level_max": 0, "level_min": 0, "species": "SPECIES_NONE" },
-        { "level_max": 0, "level_min": 0, "species": "SPECIES_NONE" },
-        { "level_max": 0, "level_min": 0, "species": "SPECIES_NONE" },
-        { "level_max": 0, "level_min": 0, "species": "SPECIES_NONE" }
+        {
+            "level_max": 0,
+            "level_min": 0,
+            "species": "SPECIES_NONE"
+        },
+        {
+            "level_max": 0,
+            "level_min": 0,
+            "species": "SPECIES_NONE"
+        },
+        {
+            "level_max": 0,
+            "level_min": 0,
+            "species": "SPECIES_NONE"
+        },
+        {
+            "level_max": 0,
+            "level_min": 0,
+            "species": "SPECIES_NONE"
+        },
+        {
+            "level_max": 0,
+            "level_min": 0,
+            "species": "SPECIES_NONE"
+        }
     ],
     "old_rod_rate": 0,
     "old_rod_encounters": [
-        { "level_max": 0, "level_min": 0, "species": "SPECIES_NONE" },
-        { "level_max": 0, "level_min": 0, "species": "SPECIES_NONE" },
-        { "level_max": 0, "level_min": 0, "species": "SPECIES_NONE" },
-        { "level_max": 0, "level_min": 0, "species": "SPECIES_NONE" },
-        { "level_max": 0, "level_min": 0, "species": "SPECIES_NONE" }
+        {
+            "level_max": 0,
+            "level_min": 0,
+            "species": "SPECIES_NONE"
+        },
+        {
+            "level_max": 0,
+            "level_min": 0,
+            "species": "SPECIES_NONE"
+        },
+        {
+            "level_max": 0,
+            "level_min": 0,
+            "species": "SPECIES_NONE"
+        },
+        {
+            "level_max": 0,
+            "level_min": 0,
+            "species": "SPECIES_NONE"
+        },
+        {
+            "level_max": 0,
+            "level_min": 0,
+            "species": "SPECIES_NONE"
+        }
     ],
     "good_rod_rate": 0,
     "good_rod_encounters": [
-        { "level_max": 0, "level_min": 0, "species": "SPECIES_NONE" },
-        { "level_max": 0, "level_min": 0, "species": "SPECIES_NONE" },
-        { "level_max": 0, "level_min": 0, "species": "SPECIES_NONE" },
-        { "level_max": 0, "level_min": 0, "species": "SPECIES_NONE" },
-        { "level_max": 0, "level_min": 0, "species": "SPECIES_NONE" }
+        {
+            "level_max": 0,
+            "level_min": 0,
+            "species": "SPECIES_NONE"
+        },
+        {
+            "level_max": 0,
+            "level_min": 0,
+            "species": "SPECIES_NONE"
+        },
+        {
+            "level_max": 0,
+            "level_min": 0,
+            "species": "SPECIES_NONE"
+        },
+        {
+            "level_max": 0,
+            "level_min": 0,
+            "species": "SPECIES_NONE"
+        },
+        {
+            "level_max": 0,
+            "level_min": 0,
+            "species": "SPECIES_NONE"
+        }
     ],
     "super_rod_rate": 0,
     "super_rod_encounters": [
-        { "level_max": 0, "level_min": 0, "species": "SPECIES_NONE" },
-        { "level_max": 0, "level_min": 0, "species": "SPECIES_NONE" },
-        { "level_max": 0, "level_min": 0, "species": "SPECIES_NONE" },
-        { "level_max": 0, "level_min": 0, "species": "SPECIES_NONE" },
-        { "level_max": 0, "level_min": 0, "species": "SPECIES_NONE" }
+        {
+            "level_max": 0,
+            "level_min": 0,
+            "species": "SPECIES_NONE"
+        },
+        {
+            "level_max": 0,
+            "level_min": 0,
+            "species": "SPECIES_NONE"
+        },
+        {
+            "level_max": 0,
+            "level_min": 0,
+            "species": "SPECIES_NONE"
+        },
+        {
+            "level_max": 0,
+            "level_min": 0,
+            "species": "SPECIES_NONE"
+        },
+        {
+            "level_max": 0,
+            "level_min": 0,
+            "species": "SPECIES_NONE"
+        }
     ],
     "map_category": {
         "map_type": "field",

@@ -129,13 +129,13 @@ TRAINER_SIGHTLINES: frozenset[Tile] = frozenset(
 )
 
 # Every tile a script stands on, walks over or triggers from, taken from
-# events.json and scripts.s. Ruth waits at (10, 27), crosses the entry patch
+# events.json and scripts.s. Alice waits at (10, 27), crosses the entry patch
 # along lz 27 to lx 18, turns to whichever of lz 25..29 the player triggered
 # her from, and meets them at (19, lz) with the player on lx 20 (lx 21 if a
 # push-back branch steps them east). She leaves by stepping off that row,
 # walking east to lx 24 and going south out of the chunk, so the exit
 # corridor counts too. The rest are the signposts, the Potion, the two
-# travelers (the old man wanders a tile each way), and Ruth's later
+# travelers (the old man wanders a tile each way), and Alice's later
 # PokeRadar post inside the east patch.
 SCRIPTED_TILES: frozenset[Tile] = frozenset(
     [(lx, 27) for lx in range(10, 20)]
@@ -146,7 +146,7 @@ SCRIPTED_TILES: frozenset[Tile] = frozenset(
         (23, 25), (16, 4), (14, 16),          # signposts
         (2, 6),                                # the Potion
         (18, 7), (10, 19), (10, 20), (10, 21),  # the two rally travelers
-        (26, 17),                              # Ruth's PokeRadar post
+        (26, 17),                              # Alice's PokeRadar post
     ]
 ) | TRAINER_SIGHTLINES
 
@@ -160,7 +160,7 @@ STOCK_FLOWER_TILES: frozenset[Tile] = frozenset({
 # New grass is the only change that could surprise a player, so it keeps off
 # the sightlines and the trigger column as well as the bridge and the seams.
 # Removing grass is safe anywhere walkable -- two of the entry bites are
-# tiles Ruth ends her walk on, and she simply meets the player at the edge
+# tiles Alice ends her walk on, and she simply meets the player at the edge
 # of the patch there instead of inside it.
 _NO_NEW_GRASS = HERO_BRIDGE | SEAM_TILES | TRAINER_SIGHTLINES | {
     (20, lz) for lz in range(25, 30)
@@ -384,7 +384,7 @@ def add_meadow(mb, perms: list[list[int]], trail_tiles: set[Tile]) -> dict:
     and the rest of its cluster still reads. The same goes for any tile that
     isn't plain walkable by now, so a structure the lead adds late can't end
     up with flowers under it. Permissions aren't touched at all: flowers are
-    flat decals, and a player, a trainer's sightline and Ruth's walk all pass
+    flat decals, and a player, a trainer's sightline and Alice's walk all pass
     over them (though by design none of those actually does).
     """
     trail = {(int(lx), int(lz)) for lx, lz in trail_tiles}

@@ -189,13 +189,13 @@ FieldBattleDTO *FieldBattleDTO_NewCatchingTutorial(enum HeapID heapID, const Fie
     String *string = String_Init(TRAINER_NAME_LEN + 1, heapID);
     Pokemon *mon;
 
-    // Dazzling Platinum: the counterpart is always Ruth (female), whatever the player's gender.
-    MessageLoader_GetString(msgLoader, 1, string);
+    int counterpartGender = TrainerInfo_Gender(trainerInfo) == GENDER_MALE ? GENDER_FEMALE : GENDER_MALE;
+    MessageLoader_GetString(msgLoader, counterpartGender, string);
     TrainerInfo_SetName(dto->trainerInfo[BATTLER_PLAYER_1], String_GetData(string));
     String_Free(string);
     MessageLoader_Free(msgLoader);
 
-    TrainerInfo_SetGender(dto->trainerInfo[BATTLER_PLAYER_1], GENDER_FEMALE);
+    TrainerInfo_SetGender(dto->trainerInfo[BATTLER_PLAYER_1], counterpartGender);
     SetBackgroundAndTerrain(dto, fieldSystem);
     Options_Copy(options, dto->options);
     dto->timeOfDay = FieldSystem_GetTimeOfDay(fieldSystem);

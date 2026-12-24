@@ -13,6 +13,10 @@
 #include "spl.h"
 #include "unk_0202419C.h"
 
+#ifdef SDK_PORT
+#include "port/sim_wide.h"
+#endif
+
 void sub_0207C63C(void);
 void sub_0207C664(void);
 void sub_0207C6AC(void);
@@ -141,6 +145,11 @@ static ParticleSystem *sub_0207C7CC(enum HeapID heapID)
 
     if (camera != NULL) {
         Camera_SetClipping(FX32_ONE, FX32_ONE * 900, camera);
+#ifdef SDK_PORT
+        if (SIM_Wide_IsWideLayout()) {
+            Camera_SetAspectRatio(SIM_Wide_AspectRatio(), camera);
+        }
+#endif
     }
 
     return v0;

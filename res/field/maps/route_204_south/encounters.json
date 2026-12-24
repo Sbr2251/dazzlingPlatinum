@@ -3,23 +3,23 @@
     "land_encounters": [
         {
             "level": 14,
+            "species": "SPECIES_COTTONEE"
+        },
+        {
+            "level": 14,
+            "species": "SPECIES_BUDEW"
+        },
+        {
+            "level": 14,
+            "species": "SPECIES_SKIDDO"
+        },
+        {
+            "level": 14,
             "species": "SPECIES_STARLY"
         },
         {
             "level": 14,
-            "species": "SPECIES_BIDOOF"
-        },
-        {
-            "level": 14,
-            "species": "SPECIES_WURMPLE"
-        },
-        {
-            "level": 13,
-            "species": "SPECIES_KRICKETOT"
-        },
-        {
-            "level": 14,
-            "species": "SPECIES_COTTONEE"
+            "species": "SPECIES_FLABEBE"
         },
         {
             "level": 14,
@@ -27,27 +27,27 @@
         },
         {
             "level": 15,
-            "species": "SPECIES_BUDEW"
+            "species": "SPECIES_LITLEO"
         },
         {
             "level": 15,
-            "species": "SPECIES_SHROOMISH"
+            "species": "SPECIES_ESPURR"
         },
         {
-            "level": 15,
-            "species": "SPECIES_STARLY"
+            "level": 13,
+            "species": "SPECIES_WURMPLE"
         },
         {
-            "level": 15,
-            "species": "SPECIES_SHROOMISH"
-        },
-        {
-            "level": 16,
-            "species": "SPECIES_STARLY"
-        },
-        {
-            "level": 16,
+            "level": 14,
             "species": "SPECIES_BIDOOF"
+        },
+        {
+            "level": 15,
+            "species": "SPECIES_COTTONEE"
+        },
+        {
+            "level": 16,
+            "species": "SPECIES_SKIDDO"
         }
     ],
     "swarms": [
@@ -55,11 +55,11 @@
         "SPECIES_BIDOOF"
     ],
     "day": [
-        "SPECIES_WURMPLE",
+        "SPECIES_SKIDDO",
         "SPECIES_BUDEW"
     ],
     "night": [
-        "SPECIES_KRICKETOT",
+        "SPECIES_ESPURR",
         "SPECIES_ZUBAT"
     ],
     "radar": [

@@ -5,7 +5,7 @@ The interesting risks here aren't visual. Shaping grass moves encounter
 tiles, so this test pins the things a screenshot can't show: the painted
 grass and the encounter permissions stay the same set of tiles, no tile
 changes whether it blocks the player, the seams and the hero bridge don't
-move, Ruth's five approach rows and both trainer sightlines stay usable,
+move, Alice's five approach rows and both trainer sightlines stay usable,
 and there's still no way north that avoids tall grass altogether.
 
 Usage: python3 tools/route_202/test_meadow.py
@@ -159,7 +159,7 @@ def main() -> int:
         check(f"reachable_{name}", tile in full)
     check("reachable_unchanged", full == reachable(stock_perms, (22, 31)))
 
-    # Events, sightlines and Ruth's scene, read from the map data rather than
+    # Events, sightlines and Alice's scene, read from the map data rather than
     # trusted from meadow.py's constants.
     events = json.loads((ROOT / "res/field/maps/route_202/events.json").read_text())
     for obj in events["object_events"]:
@@ -176,11 +176,11 @@ def main() -> int:
     check("five_approach_rows", trigger == {(20, lz) for lz in range(25, 30)}, str(trigger))
     check("trigger_clear", all(perms[z][x] == meadow.TILE_WALKABLE for x, z in trigger))
     check("trigger_reserved", trigger <= meadow.SCRIPTED_TILES)
-    # Ruth waits west of the patch, crosses it along lz 27, and can meet the
+    # Alice waits west of the patch, crosses it along lz 27, and can meet the
     # player on every approach row.
-    check("ruth_waits_clear", perms[27][10] == meadow.TILE_WALKABLE)
-    check("ruth_crosses_grass", all((x, 27) in grass for x in range(14, 20)))
-    check("ruth_rows_walkable",
+    check("alice_waits_clear", perms[27][10] == meadow.TILE_WALKABLE)
+    check("alice_crosses_grass", all((x, 27) in grass for x in range(14, 20)))
+    check("alice_rows_walkable",
           all(not perms[z][x] & 0x8000 for x, z in meadow.SCRIPTED_TILES
               if 0 <= x < 32 and 0 <= z < 32))
     check("pokeradar_patch", (26, 17) in grass and (26, 18) in grass)
@@ -234,7 +234,7 @@ def main() -> int:
             check(f"deck_height_{x}_{step}", height is not None and
                   abs(height / unit - 1 - blossom_brook._deck_y(z)) < .001)
 
-    # After the lesson Ruth leaves; other actors and items still occupy
+    # After the lesson Alice leaves; other actors and items still occupy
     # their own tiles. Test each gate as an obstacle, including ledge jumps.
     occupied = {(o["x"] - meadow.OX, o["z"] - meadow.OZ) for o in events["object_events"]
                 if o["id"] != "LOCALID_COUNTERPART"}

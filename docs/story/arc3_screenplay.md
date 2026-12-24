@@ -5,8 +5,8 @@ protagonist apart from Yes/No choices. Lines marked Note, and bracketed asides, 
 
 ## Scene 3.1: Hearthome City, the readings spike
 
-- *The morning after Arc 2. The Hearthome Pokemon Center. Rowan, Ruth, Cyrus, Darren, and Garius, who's back, leaning on the wall.*
-- **Ruth:** "Something huge just woke up at Lake Valor, southwest of here. The readings don't look like a rift. They look like... a clock. Ticking."
+- *The morning after Arc 2. The Hearthome Pokemon Center. Rowan, Alice, Cyrus, Darren, and Garius, who's back, leaning on the wall.*
+- **Alice:** "Something huge just woke up at Lake Valor, southwest of here. The readings don't look like a rift. They look like... a clock. Ticking."
 - **Rowan:** "The old palace at Valor was built for Dialga. If Eclipse has enough shards now..."
 - **Cyrus:** "They have enough. That vein was enough."
 - **Rowan:** "Then we go now. Through Route 212, the entrance at the top-left corner."
@@ -17,7 +17,7 @@ protagonist apart from Yes/No choices. Lines marked Note, and bracketed asides, 
 
 - *The path into Lake Valor from the top-left corner of Route 212. Eclipse grunts block the way. Garius walks past Darren and stands with them, facing the group.*
 - **Garius:** "Darren, let's not play any more games. It was me all along."
-- **Ruth:** "...What?"
+- **Alice:** "...What?"
 - **Garius:** "Ravaged Path. The Windworks. Celestic. Route 214. Route 213. The vein. All me."
 - **Garius:** "You know what the best part was? I didn't even have to lie. You all wanted it to be him so bad."
 - **Cyrus:** "...So it was you."
@@ -47,12 +47,12 @@ protagonist apart from Yes/No choices. Lines marked Note, and bracketed asides, 
 
 ## Scene 3.4: Hearthome, the morning after
 
-- *Rowan and Ruth at the Pokemon Center. Cyrus by the window.*
-- **Ruth:** "I can't believe it. I sat next to him. Every single plan..."
+- *Rowan and Alice at the Pokemon Center. Cyrus by the window.*
+- **Alice:** "I can't believe it. I sat next to him. Every single plan..."
 - **Rowan:** "He was a boy who lost his father, and someone promised him the one thing we couldn't. ...I should have seen it."
 - **Cyrus:** "He used what I was. He knew you'd look at me first. I would have done the same, once."
-- **Ruth:** "Eclipse has Dialga. Palkia's next. And the readings at Lake Verity are climbing, slowly. We have time, but not much."
-- **Ruth:** "And the vein. I've followed its readings every night since the Lost Tower. The trucks take the shards up Route 209. To Solaceon."
+- **Alice:** "Eclipse has Dialga. Palkia's next. And the readings at Lake Verity are climbing, slowly. We have time, but not much."
+- **Alice:** "And the vein. I've followed its readings every night since the Lost Tower. The trucks take the shards up Route 209. To Solaceon."
 - **Rowan:** "Looker called this morning. He's in Solaceon, and he wants you and Cyrus there."
 - **Rowan:** "Then Canalave. Byron will want to hear all of this."
 - *Sets `VAR_SOLACEON_PROGRESS` 10.*
@@ -60,9 +60,9 @@ protagonist apart from Yes/No choices. Lines marked Note, and bracketed asides, 
 ## Scene 3.4a: Solaceon Town, the raid on the Sanctuary vault
 
 - *Full scene, NPC states and trainer text: `docs/solaceon_redesign/screenplay.md` (Part 4). Reads `VAR_SOLACEON_PROGRESS` 10, ends at 50.*
-- *In short: Looker meets Darren and Cyrus at the memorial wall and splits the party: he takes the Sanctuary's records office, they take the Ruins "excavation". Darren switches off the three generators that feed the vault's barrier while Cyrus reads the barrier and Ruth reads the shards on the Poketch. In the vault, Indra (her second battle) says Kahn already left at dawn with what he needs, asks Cyrus what stopped him in his world, and escapes down a fresh tunnel toward the Maniac Tunnel. Looker arrives with the registry ledger: every card on the wall, and beside each name the Pokemon left behind and where it went ("Kennel, then truck"). Darren runs the main rack backward and the stockpile goes grey. Lake Verity's readings keep climbing. The International Police seize the Sanctuary; the wall stays.*
+- *In short: Looker meets Darren and Cyrus at the memorial wall and splits the party: he takes the Sanctuary's records office, they take the Ruins "excavation". Darren switches off the three generators that feed the vault's barrier while Cyrus reads the barrier and Alice reads the shards on the Poketch. In the vault, Indra (her second battle) says Kahn already left at dawn with what he needs, asks Cyrus what stopped him in his world, and escapes down a fresh tunnel toward the Maniac Tunnel. Looker arrives with the registry ledger: every card on the wall, and beside each name the Pokemon left behind and where it went ("Kennel, then truck"). Darren runs the main rack backward and the stockpile goes grey. Lake Verity's readings keep climbing. The International Police seize the Sanctuary; the wall stays.*
 - **Looker:** "We came to buy time. We bought a little. Not enough."
-- **Ruth** (on the Poketch) "The Professor says come back. Canalave's next. Byron will want to hear all this, and Iron Island has a rift of its own."
+- **Alice** (on the Poketch) "The Professor says come back. Canalave's next. Byron will want to hear all this, and Iron Island has a rift of its own."
 - > Note: Indra's question to Cyrus ("Something stopped you. What was it?") is what sends her looking; 3.7 is her finding it.
 
 ## Scene 3.5: Canalave City, Gym 6, Iron Island (fourth battle with Cyrus)
@@ -88,7 +88,7 @@ protagonist apart from Yes/No choices. Lines marked Note, and bracketed asides, 
 - *Battle: Garius, at the top of the stairs.*
 - **Kahn:** "Somewhere, you're waiting for me. I'm coming."
 - *Palkia roars. The castle folds: the terrace, the stairs and the sky fold in on themselves. When it unfolds, Darren is back at the castle gate, and the terrace is empty.*
-- **Ruth** (running up) "The readings just... vanished. Palkia's gone. They're gone."
+- **Alice** (running up) "The readings just... vanished. Palkia's gone. They're gone."
 - **Cyrus:** "Two of three. Only Giratina is left."
 - > Note: How you fail: Palkia folds space and drops you back at the gate. Losing the castle where it all began is meant to hurt.
 
@@ -126,7 +126,7 @@ protagonist apart from Yes/No choices. Lines marked Note, and bracketed asides, 
 ## Scene 3.10: The molten depths, the race
 
 - *The lava caverns under Mt. Coronet. [Map: the Coronet lava area. See docs/coronet_1f_lava.] Ahead, Indra's grunts are forcing a path: shard-machines burning bridges of hardened violet light across the lava.*
-- **Ruth** (over the radio) "They're a long way ahead, and their route is straight! We'll never catch them going around!"
+- **Alice** (over the radio) "They're a long way ahead, and their route is straight! We'll never catch them going around!"
 - **Cyrus:** "We don't go around. We go through."
 - *Cyrus finds seams in the cavern walls that nobody else can see, and the path opens: a shortcut through the rock, gravity tilting like in the Distortion World. [PUZZLE: NEEDS DESIGN. The seams lead through walls and ceilings of the cavern.]*
 - **Cyrus:** "She forces her way. We're being shown the way. Do you feel the difference?"
@@ -158,7 +158,7 @@ protagonist apart from Yes/No choices. Lines marked Note, and bracketed asides, 
 - **Cyrus:** "...No. You sent me. Here. To them."
 - **Cyrus:** "You knew they would come for you, and you needed someone who knew the way, and knew what it was to chain a legendary."
 - **Cyrus:** "Of everyone, you chose me."
-- **Ruth** (over the radio, quietly) "The readings at the palace just went calm. Completely calm."
+- **Alice** (over the radio, quietly) "The readings at the palace just went calm. Completely calm."
 - > Note: Payoff for "Why Giratina sent Cyrus here." His Act 1 question, "Did the shadow cast me out?", is answered.
 
 ## Scene 3.13: Cutaway: Spear Pillar, the shards turn
@@ -231,7 +231,7 @@ protagonist apart from Yes/No choices. Lines marked Note, and bracketed asides, 
 - **Cyrus:** "Here, she's never heard my name. ...Good. Go on."
 - *Battle: the Champion, Cynthia, with Mega Garchomp. After the credits she gives Darren the Garchompite (postgame).*
 - *Hall of Fame. Credits.*
-- *After the credits: Rowan's lab. Rowan, Ruth, Cyrus, Looker, and Garius, standing a little apart, but there.*
+- *After the credits: Rowan's lab. Rowan, Alice, Cyrus, Looker, and Garius, standing a little apart, but there.*
 - **Rowan:** "The totems are calm. Eclipse is finished. And the three who made this world are free."
 - **Rowan:** "...There are still rifts out there. Still things in that other world we don't understand."
 - **Cyrus:** "Then we'll go and understand them."

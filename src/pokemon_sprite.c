@@ -1406,27 +1406,41 @@ static void BufferPokemonSpriteCharData(PokemonSpriteManager *monSpriteMan)
             PokemonSpriteStream_Invalidate(monSpriteMan, i);
 
             monSpriteMan->sprites[i].cut = FALSE;
+            monSpriteMan->sprites[i].opaqueCenterX = MON_SPRITE_FRAME_WIDTH / 2;
             monSpriteMan->sprites[i].opaqueTop = 0;
             monSpriteMan->sprites[i].opaqueBottom = MON_SPRITE_FRAME_HEIGHT - 1;
 
             {
+                int minX = MON_SPRITE_FRAME_WIDTH;
+                int maxX = -1;
                 int minY = MON_SPRITE_FRAME_HEIGHT;
                 int maxY = -1;
                 int sy;
                 for (sy = 0; sy < MON_SPRITE_FRAME_HEIGHT; sy++) {
                     for (x = 0; x < MON_SPRITE_FRAME_WIDTH / 2; x++) {
-                        if (rawCharData[sy * NCGR_Y_OFFSET + x] != 0) {
+                        u8 pair = rawCharData[sy * NCGR_Y_OFFSET + x];
+                        if (pair != 0) {
+                            // Each byte stores two pixels, low nibble first.
+                            int left = 2 * x + ((pair & 0xf) == 0);
+                            int right = 2 * x + ((pair & 0xf0) != 0);
+                            if (left < minX) {
+                                minX = left;
+                            }
+                            if (right > maxX) {
+                                maxX = right;
+                            }
                             if (sy < minY) {
                                 minY = sy;
                             }
                             if (sy > maxY) {
                                 maxY = sy;
                             }
-                            break;
                         }
                     }
                 }
                 if (maxY >= minY) {
+                    int centerX = (minX + maxX + 1) / 2;
+                    monSpriteMan->sprites[i].opaqueCenterX = monSpriteMan->sprites[i].transforms.flipH ? MON_SPRITE_FRAME_WIDTH - centerX : centerX;
                     if (monSpriteMan->sprites[i].transforms.flipV) {
                         monSpriteMan->sprites[i].opaqueTop = (u8)(MON_SPRITE_FRAME_HEIGHT - 1 - maxY);
                         monSpriteMan->sprites[i].opaqueBottom = (u8)(MON_SPRITE_FRAME_HEIGHT - 1 - minY);

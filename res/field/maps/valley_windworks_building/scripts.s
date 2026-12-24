@@ -6,12 +6,12 @@
 // Stock Mars, Charon, the grunts and the twin are hidden for good (FLAG_MAP_LOCAL_0x3E, map-local temp, set every
 // load); the Mars coord event and the fleeing-grunt frame script are gone. The scientist (local 2) is the
 // "Windworks Worker" by the turbines.
-// Locals added: 8 Ruth, 9 Cyrus (shown at 21, FLAG_MAP_LOCAL_HIDE_OBSTACLE_16 map-local temp), 10 Minun (PIKACHU sprite as a
+// Locals added: 8 Alice, 9 Cyrus (shown at 21, FLAG_MAP_LOCAL_HIDE_OBSTACLE_16 map-local temp), 10 Minun (PIKACHU sprite as a
 // stand-in; shown from 21 until it flees: FLAG_MAP_LOCAL_HIDE_OBSTACLE_17 map-local temp, FLAG_ARC2_FLOAROMA_A = FLAG_ARC2_FLOAROMA_A
 // once it fled), 11 the cage (ECLIPSE_CRATE placeholder).
-// Ledger L1 writes VAR_ARC2_SUSPECT: Cyrus +0, Garius +4, Ruth +8, Bad luck (or B) +12, answered +512.
+// Ledger L1 writes VAR_ARC2_SUSPECT: Cyrus +0, Garius +4, Alice +8, Bad luck (or B) +12, answered +512.
 #define LOCALID_WORKER     2
-#define LOCALID_ARC2_RUTH  8
+#define LOCALID_ARC2_ALICE  8
 #define LOCALID_ARC2_CYRUS 9
 #define LOCALID_ARC2_MINUN 10
 #define FLAG_ARC2_FLOAROMA_MINUN_FLED FLAG_ARC2_FLOAROMA_A
@@ -44,7 +44,7 @@
     ScriptEntry ValleyWindworksBuilding_Twin
     ScriptEntry ValleyWindworksBuilding_PCWest
     ScriptEntry ValleyWindworksBuilding_PCEast
-    ScriptEntry ValleyWindworksBuilding_Arc2Ruth
+    ScriptEntry ValleyWindworksBuilding_Arc2Alice
     ScriptEntry ValleyWindworksBuilding_Arc2Cyrus
     ScriptEntry ValleyWindworksBuilding_Arc2Minun
     ScriptEntry ValleyWindworksBuilding_Arc2Cage
@@ -56,18 +56,17 @@
 ValleyWindworksBuilding_OnTransition:
     SetFlag FLAG_FIRST_ARRIVAL_VALLEY_WINDWORKS
     SetFlag FLAG_MAP_LOCAL_0x17
-    SetVar VAR_OBJ_GFX_ID_0, OBJ_EVENT_GFX_DP_PLAYER_F /* Ruth placeholder (D1) */
     SetFlag FLAG_MAP_LOCAL_0x3E
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_16
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_17
-    CallIfEq VAR_ARC2_PROGRESS, 21, ValleyWindworksBuilding_Arc2ShowRuthCyrus
+    CallIfEq VAR_ARC2_PROGRESS, 21, ValleyWindworksBuilding_Arc2ShowAliceCyrus
     GoToIfLt VAR_ARC2_PROGRESS, 21, ValleyWindworksBuilding_Arc2TransitionEnd
     GoToIfSet FLAG_ARC2_FLOAROMA_MINUN_FLED, ValleyWindworksBuilding_Arc2TransitionEnd
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_17
 ValleyWindworksBuilding_Arc2TransitionEnd:
     End
 
-ValleyWindworksBuilding_Arc2ShowRuthCyrus:
+ValleyWindworksBuilding_Arc2ShowAliceCyrus:
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_16
     Return
 
@@ -403,41 +402,46 @@ ValleyWindworksBuilding_Arc2Worker:
     Message ValleyWindworksBuilding_Text_Arc2WorkerDarkCoats
     WaitABPadPress
     CloseMessage
-    Message ValleyWindworksBuilding_Text_Arc2RuthACall
+    BufferCounterpartName 7
+    Message ValleyWindworksBuilding_Text_Arc2AliceACall
     WaitABPadPress
     CloseMessage
-    // Ruth looks at Cyrus
-    ApplyMovement LOCALID_ARC2_RUTH, ValleyWindworksBuilding_Movement_Arc2FaceEast
+    // Alice looks at Cyrus
+    ApplyMovement LOCALID_ARC2_ALICE, ValleyWindworksBuilding_Movement_Arc2FaceEast
     ApplyMovement LOCALID_ARC2_CYRUS, ValleyWindworksBuilding_Movement_Arc2FaceWest
     WaitMovement
     WaitTime 15, VAR_RESULT
     Message ValleyWindworksBuilding_Text_Arc2CyrusSawLights
     WaitABPadPress
     CloseMessage
-    Message ValleyWindworksBuilding_Text_Arc2RuthCouldHaveWokenUs
+    BufferCounterpartName 7
+    Message ValleyWindworksBuilding_Text_Arc2AliceCouldHaveWokenUs
     WaitABPadPress
     CloseMessage
     // ledger L1
-    ApplyMovement LOCALID_ARC2_RUTH, ValleyWindworksBuilding_Movement_Arc2FaceNorth
+    ApplyMovement LOCALID_ARC2_ALICE, ValleyWindworksBuilding_Movement_Arc2FaceNorth
     ApplyMovement LOCALID_PLAYER, ValleyWindworksBuilding_Movement_Arc2FaceWest
     WaitMovement
-    Message ValleyWindworksBuilding_Text_Arc2RuthWhoToldThem
+    BufferCounterpartName 7
+    Message ValleyWindworksBuilding_Text_Arc2AliceWhoToldThem
     InitLocalTextMenu 31, 9, 0, VAR_RESULT
     SetMenuXOriginToRight
     AddMenuEntryImm ValleyWindworksBuilding_Text_Arc2LedgerCyrus, 0
     AddMenuEntryImm ValleyWindworksBuilding_Text_Arc2LedgerGarius, 1
-    AddMenuEntryImm ValleyWindworksBuilding_Text_Arc2LedgerRuth, 2
+    BufferCounterpartName 7
+    AddMenuEntryImm ValleyWindworksBuilding_Text_Arc2LedgerAlice, 2
     AddMenuEntryImm ValleyWindworksBuilding_Text_Arc2LedgerBadLuck, 3
     ShowMenu
     SetVar VAR_0x8008, VAR_RESULT
     AddVar VAR_ARC2_SUSPECT, 512
     GoToIfEq VAR_0x8008, 0, ValleyWindworksBuilding_Arc2PickCyrus
     GoToIfEq VAR_0x8008, 1, ValleyWindworksBuilding_Arc2PickGarius
-    GoToIfEq VAR_0x8008, 2, ValleyWindworksBuilding_Arc2PickRuth
+    GoToIfEq VAR_0x8008, 2, ValleyWindworksBuilding_Arc2PickAlice
     GoTo ValleyWindworksBuilding_Arc2PickBadLuck
     End
 
 ValleyWindworksBuilding_Arc2PickCyrus:
+    BufferCounterpartName 7
     Message ValleyWindworksBuilding_Text_Arc2ReactCyrus
     GoTo ValleyWindworksBuilding_Arc2LedgerDone
     End
@@ -445,18 +449,21 @@ ValleyWindworksBuilding_Arc2PickCyrus:
 ValleyWindworksBuilding_Arc2PickGarius:
     AddVar VAR_ARC2_SUSPECT, 4
     BufferRivalName 0
+    BufferCounterpartName 7
     Message ValleyWindworksBuilding_Text_Arc2ReactGarius
     GoTo ValleyWindworksBuilding_Arc2LedgerDone
     End
 
-ValleyWindworksBuilding_Arc2PickRuth:
+ValleyWindworksBuilding_Arc2PickAlice:
     AddVar VAR_ARC2_SUSPECT, 8
-    Message ValleyWindworksBuilding_Text_Arc2ReactRuth
+    BufferCounterpartName 7
+    Message ValleyWindworksBuilding_Text_Arc2ReactAlice
     GoTo ValleyWindworksBuilding_Arc2LedgerDone
     End
 
 ValleyWindworksBuilding_Arc2PickBadLuck:
     AddVar VAR_ARC2_SUSPECT, 12
+    BufferCounterpartName 7
     Message ValleyWindworksBuilding_Text_Arc2ReactBadLuck
     GoTo ValleyWindworksBuilding_Arc2LedgerDone
     End
@@ -464,27 +471,29 @@ ValleyWindworksBuilding_Arc2PickBadLuck:
 ValleyWindworksBuilding_Arc2LedgerDone:
     WaitABPadPress
     CloseMessage
-    Message ValleyWindworksBuilding_Text_Arc2RuthEternaForestNext
+    BufferCounterpartName 7
+    Message ValleyWindworksBuilding_Text_Arc2AliceEternaForestNext
     WaitABPadPress
     CloseMessage
     SetVar VAR_ARC2_PROGRESS, 22
     // stock bookkeeping: the Windworks trouble is over (Floaroma NPCs move on to their later lines)
     SetVar VAR_VALLEY_WINDWORKS_TEAM_GALACTIC_STATE, 3
-    // Ruth and Cyrus head out toward Eterna Forest
+    // Alice and Cyrus head out toward Eterna Forest
     FadeScreenOut
     WaitFadeScreen
-    RemoveObject LOCALID_ARC2_RUTH
+    RemoveObject LOCALID_ARC2_ALICE
     RemoveObject LOCALID_ARC2_CYRUS
     FadeScreenIn
     WaitFadeScreen
     ReleaseAll
     End
 
-ValleyWindworksBuilding_Arc2Ruth:
+ValleyWindworksBuilding_Arc2Alice:
     PlaySE SE_CONFIRM_sseq_3
     LockAll
     FacePlayer
-    Message ValleyWindworksBuilding_Text_Arc2RuthLookAround
+    BufferCounterpartName 7
+    Message ValleyWindworksBuilding_Text_Arc2AliceLookAround
     WaitABPadPress
     CloseMessage
     ReleaseAll

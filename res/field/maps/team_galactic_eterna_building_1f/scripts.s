@@ -5,9 +5,9 @@
 
 // Dazzling Platinum Arc 2 (s-eterna, screenplay 2.12): the stock Galactic Eterna building is the Eclipse Haven.
 // 1F lobby. At VAR_ARC2_PROGRESS 33 the lobby scene runs on entry (receptionist, Looker the janitor) and sets 34.
-// The main route up is the east stairs; Gardenia and Ruth wait on 2F. Stock Galactic grunts, trainers and the
+// The main route up is the east stairs; Gardenia and Alice wait on 2F. Stock Galactic grunts, trainers and the
 // stock Looker door scene (VAR_UNK_0x411D) are removed. The Rotom room wall (Secret Key) is stock.
-// Map-local hide flags: 0x30 receptionist, 0x31 Looker, 0x32 Gardenia, 0x33 Ruth (all only at 33).
+// Map-local hide flags: 0x30 receptionist, 0x31 Looker, 0x32 Gardenia, 0x33 Alice (all only at 33).
 // Flags and the progress ladder: see the header of scripts_eterna_city.s.
 
     ScriptEntry Haven1F_Receptionist
@@ -19,7 +19,6 @@
     ScriptEntryEnd
 
 Haven1F_OnTransition:
-    SetVar VAR_OBJ_GFX_ID_0, OBJ_EVENT_GFX_DP_PLAYER_F /* Ruth placeholder (Arc 1 D1) */
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_16
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_17
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_18
@@ -91,12 +90,12 @@ Haven1F_LookerIntroduces:
     WaitMovement
     RemoveObject LOCALID_HAVEN_1F_LOOKER
     WaitTime 15, VAR_RESULT
-    // Five minutes later: the receptionist has stepped away; Gardenia and Ruth slip upstairs ahead (2F).
+    // Five minutes later: the receptionist has stepped away; Gardenia and Alice slip upstairs ahead (2F).
     FadeScreenOut
     WaitFadeScreen
     RemoveObject LOCALID_HAVEN_1F_RECEPTIONIST
     RemoveObject LOCALID_HAVEN_1F_GARDENIA
-    RemoveObject LOCALID_HAVEN_1F_RUTH
+    RemoveObject LOCALID_HAVEN_1F_ALICE
     SetVar VAR_ARC2_PROGRESS, 34
     WaitTime 30, VAR_RESULT
     FadeScreenIn

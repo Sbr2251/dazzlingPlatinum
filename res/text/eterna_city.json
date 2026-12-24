@@ -471,14 +471,16 @@
     {
       "id": "EternaCity_Text_Arc2CyrusWaitHere",
       "en_US": [
-        "Cyrus: I'll wait here. A building\n",
-        "like this... I'd rather not."
+        "Cyrus: I built rooms with white\n",
+        "floors and locked doors once.\r",
+        "Go see what is on the fourth floor\n",
+        "yourself. I will wait outside."
       ]
     },
     {
-      "id": "EternaCity_Text_Arc2RuthBeforeGym",
+      "id": "EternaCity_Text_Arc2AliceBeforeGym",
       "en_US": [
-        "Ruth: The Resonator's still quiet.\n",
+        "{STRVAR_1 3, 7, 0}: The Resonator's still quiet.\n",
         "Let's see what Gardenia says."
       ]
     },
@@ -496,10 +498,74 @@
       ]
     },
     {
-      "id": "EternaCity_Text_Arc2RuthAtHaven",
+      "id": "EternaCity_Text_Arc2AliceAtHaven",
       "en_US": [
-        "Ruth: The readings in there are\n",
+        "{STRVAR_1 3, 7, 0}: The readings in there are\n",
         "all wrong. Stay close."
+      ]
+    },
+    {
+      "id": "EternaCity_Text_Arc1FinaleCynthiaGreet",
+      "en_US": [
+        "Cynthia: {STRVAR_1 3, 0, 0}! Thank goodness\n",
+        "you are all right.\r",
+        "First you protected The Mistral's\n",
+        "coastal charts back in Canalave,\r",
+        "and now you stood with Gardenia\n",
+        "against this Haven.\r",
+        "Thank you--truly. Sinnoh is lucky\n",
+        "to have a Trainer like you."
+      ]
+    },
+    {
+      "id": "EternaCity_Text_Arc1FinaleCynthiaCelestic",
+      "en_US": [
+        "Cynthia: The road ahead runs east\n",
+        "over Mt. Coronet to Celestic Town.\r",
+        "My grandmother lives there. She\n",
+        "studies the ancient myths of\r",
+        "Dialga and Palkia.\r",
+        "With everything stirring in Sinnoh,\n",
+        "you should hear what she knows."
+      ]
+    },
+    {
+      "id": "EternaCity_Text_Arc1FinaleCynthiaRecognize",
+      "en_US": [
+        "Cynthia: ...Excuse me.\n",
+        "Have we met before?\r",
+        "Strange... For just a second,\n",
+        "I thought I recognized your eyes."
+      ]
+    },
+    {
+      "id": "EternaCity_Text_Arc1FinaleCyrusNeverMet",
+      "en_US": [
+        "Cyrus: ...No.\n",
+        "You have never met me."
+      ]
+    },
+    {
+      "id": "EternaCity_Text_Arc1FinaleCynthiaFarewell",
+      "en_US": [
+        "Cynthia: Forgive me--my mind must\n",
+        "be playing tricks on me.\r",
+        "Safe travels, {STRVAR_1 3, 0, 0}. I hope\n",
+        "we meet again in Celestic Town!"
+      ]
+    },
+    {
+      "id": "EternaCity_Text_Arc1FinaleComplete",
+      "en_US": [
+        "Congratulations--you have completed\n",
+        "Dazzling Platinum: Arc 1!\r",
+        "Thank you for playing!\r",
+        "You can keep exploring Sinnoh,\n",
+        "finishing Side Quests,\r",
+        "and hunting Alphas--your save will\n",
+        "carry straight into Arc 2:\r",
+        "Celestic Town, Veilstone, and the\n",
+        "Truth of Team Eclipse!"
       ]
     }
   ]
