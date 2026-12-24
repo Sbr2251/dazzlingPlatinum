@@ -8,6 +8,7 @@
 #include "graphics.h"
 #include "heap.h"
 #include "narc.h"
+#include "port/archive_members.h"
 #include "palette.h"
 #include "pokemon_icon.h"
 #include "sys_task.h"
@@ -264,10 +265,14 @@ void PoketchTask_LoadPokemonIcons(u32 offset, const u32 *iconIdxList, u32 numIco
                 u32 bytes = memberSize < readSize[isLarge] ? memberSize : readSize[isLarge];
 
                 memset(ncgrFile, 0, readSize[isLarge]);
-                if (!NARC_ReadMemberAt(iconNARC, iconIdxList[activeIcon], 0, bytes, ncgrFile)) {
+                if (!NARC_ReadMemberAt(iconNARC, iconIdxList[activeIcon], 0, bytes, ncgrFile)
+                    || !NcgrIcon_Validate(ncgrFile, bytes, iconSize[isLarge])) {
+                    continue; // a short icon isn't a zero-filled icon
+                }
+                charData = NULL;
+                if (!NNS_G2dGetUnpackedCharacterData(ncgrFile, &charData) || charData == NULL) {
                     continue;
                 }
-                NNS_G2dGetUnpackedCharacterData(ncgrFile, &charData);
                 DC_FlushRange(charData->pRawData, iconSize[isLarge]);
                 GXS_LoadOBJ(charData->pRawData, (offset * 0x20) + (iconSize[isLarge] * activeIcon), iconSize[isLarge]);
             }

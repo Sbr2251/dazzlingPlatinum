@@ -15,7 +15,10 @@ MoveReminderData *MoveReminderData_Alloc(enum HeapID heapID)
 
 void MoveReminderData_Free(MoveReminderData *data)
 {
-    Heap_Free(data);
+    if (data != NULL) {
+        Heap_Free(data->moves);
+        Heap_Free(data);
+    }
 }
 
 u16 *MoveReminderData_GetMoves(Pokemon *mon, enum HeapID heapID)

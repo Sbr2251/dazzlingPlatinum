@@ -99,6 +99,7 @@ Implemented (step 2). `SIM_CONTROL=stdio` implies `SIM_HEADLESS=1`.
 | `{"cmd":"step","frames":N}` | Run N frames with no keys held. `frames` defaults to 1. |
 | `{"cmd":"press","keys":["A","UP"],"frames":N}` | Hold the named keys (`A B X Y L R START SELECT UP DOWN LEFT RIGHT`) for N frames while stepping. |
 | `{"cmd":"touch","x":X,"y":Y,"frames":N}` | Touch the bottom screen at DS coordinates (256x192) for N frames while stepping. The panel is pulsed on long touches (2 frames down, 14 frames up), so the game - which only sees a touch on the 0->1 edge - gets a fresh press every 16 frames for the whole command; a single held touch would register only on its first frame, before a touch-only battle menu (party SHIFT card, Use-next-Pokemon buttons) has finished opening. Short taps (<=10 frames) produce exactly one press, so chained menus are not double-tapped. |
+| `{"cmd":"archive_probe","action":...}` | Production archive readers for tests (learnset level-up/reminder/inheritance, held message loader, species name, heap poison); throwaway state only. |
 | `{"cmd":"reload_scripts"}` | Script hot-reload (debug): re-read the current map's scripts and text bank from disk (see "Script hot-reload" below). Errors when not in the field or while a script is running. |
 | `{"cmd":"screenshot","path":"..."}` | Write the last rendered frame to a BMP at `path`. |
 | `{"cmd":"state", ...}` | Game state (below; step 3 for the full fields). |

@@ -992,7 +992,7 @@ void ov62_02232778(UnkStruct_ov62_02233310 *param0, UnkStruct_0208C06C *param1, 
             u16 v17[255];
             int v18 = param0->unk_28->unk_00[v0].unk_04;
             v5 = String_Init(255, HEAP_ID_102);
-            MessageLoader_GetSpeciesName(v18, 102, v17);
+            MessageLoader_GetSpeciesName(v18, 102, v17, sizeof(v17) / sizeof(v17[0]));
             String_CopyChars(v5, v17);
             StringTemplate_SetString(v7, 1, v5, 0, 1, GAME_LANGUAGE);
             break;
@@ -1176,7 +1176,7 @@ int ov62_02232C78(UnkStruct_ov62_02233310 *a0, UnkStruct_0208C06C *a1, int a2, i
             charcode_t sp6c[255];
             int sp2c = a0->unk_28->unk_00[i].unk_04;
             sp4c = String_Init(255, HEAP_ID_102);
-            MessageLoader_GetSpeciesName(sp2c, HEAP_ID_102, sp6c);
+            MessageLoader_GetSpeciesName(sp2c, HEAP_ID_102, sp6c, sizeof(sp6c) / sizeof(sp6c[0]));
             String_CopyChars(sp4c, sp6c);
             StringTemplate_SetString(r5, 1, sp4c, 0, 1, GAME_LANGUAGE);
             break;

@@ -76,9 +76,10 @@ static void OpenMenu(ScriptContext *ctx, u16 isMoveTutor, Pokemon *mon, u16 *mov
     data->moves = moves;
     data->isMoveTutor = isMoveTutor;
 
+    // The menu only queues a child task, so MoveReminderData owns the list
+    // from here and frees it after that screen exits.
     FieldSystem_OpenMoveReminderMenu(ctx->fieldSystem, data);
     ScriptContext_Pause(ctx, ScriptContext_WaitForApplicationExit);
-    Heap_Free(moves);
 }
 
 BOOL ScrCmd_220(ScriptContext *ctx)

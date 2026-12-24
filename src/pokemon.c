@@ -1095,7 +1095,7 @@ static u32 BoxPokemon_GetDataInternal(BoxPokemon *boxMon, enum PokemonDataParam 
     case MON_DATA_NICKNAME:
         if (boxMon->checksumFailed) {
             // TODO confirm this should be SPECIES_BAD_EGG (lines up with checksum failure check but not throughly checked this call tree)
-            MessageLoader_GetSpeciesName(SPECIES_BAD_EGG, 0, dest);
+            MessageLoader_GetSpeciesName(SPECIES_BAD_EGG, 0, dest, MON_NAME_LEN + 1);
         } else {
             charcode_t *buf = dest;
 
@@ -1260,7 +1260,7 @@ static u32 BoxPokemon_GetDataInternal(BoxPokemon *boxMon, enum PokemonDataParam 
         break;
 
     case MON_DATA_SPECIES_NAME:
-        MessageLoader_GetSpeciesName(monDataBlockA->species, HEAP_ID_SYSTEM, dest);
+        MessageLoader_GetSpeciesName(monDataBlockA->species, HEAP_ID_SYSTEM, dest, MON_NAME_LEN + 1);
         break;
     }
 
@@ -1656,10 +1656,11 @@ static void BoxPokemon_SetDataInternal(BoxPokemon *boxMon, enum PokemonDataParam
         break;
 
     case MON_DATA_NICKNAME_AND_FLAG: {
-        charcode_t baseName[MON_NAME_LEN + 1];
-
-        MessageLoader_GetSpeciesName(monDataBlockA->species, HEAP_ID_SYSTEM, baseName);
-        monDataBlockB->hasNickname = CharCode_Compare(baseName, u16Value);
+        // Full name, not the save field's truncation: Fletchinder doesn't
+        // fit a nickname, and typing its first ten letters is a nickname.
+        String *baseName = MessageLoader_GetSpeciesNameString(monDataBlockA->species, HEAP_ID_SYSTEM);
+        monDataBlockB->hasNickname = CharCode_Compare(baseName->data, u16Value);
+        String_Free(baseName);
     }
         // fall-through
     case MON_DATA_NICKNAME:
@@ -1669,13 +1670,11 @@ static void BoxPokemon_SetDataInternal(BoxPokemon *boxMon, enum PokemonDataParam
         break;
 
     case MON_DATA_NICKNAME_STRING_AND_FLAG: {
-        charcode_t baseName[MON_NAME_LEN + 1];
         charcode_t nickname[MON_NAME_LEN + 1];
-
-        MessageLoader_GetSpeciesName(monDataBlockA->species, HEAP_ID_SYSTEM, baseName);
+        String *baseName = MessageLoader_GetSpeciesNameString(monDataBlockA->species, HEAP_ID_SYSTEM);
         String_ToChars(value, nickname, NELEMS(nickname));
-
-        monDataBlockB->hasNickname = CharCode_Compare(baseName, nickname);
+        monDataBlockB->hasNickname = CharCode_Compare(baseName->data, nickname);
+        String_Free(baseName);
     }
         // fall-through
     case MON_DATA_NICKNAME_STRING:
@@ -4454,33 +4453,35 @@ static __attribute__((noreturn)) void Pokemon_LearnsetContentError(int monSpecie
 SpeciesLearnsetEntry *Pokemon_LoadLevelUpMovesOf(int monSpecies, int monForm, enum HeapID heapID, int *count)
 {
     int member = Pokemon_GetFormNarcIndex(monSpecies, monForm);
-    void *bytes;
+    NARC *narc = NARC_ctor(NARC_INDEX_POKETOOL__PERSONAL__WOTBL, HEAP_ID_SYSTEM);
+    const u8 *bytes = NULL;
     u32 length = 0;
     char error[256];
     size_t entries = 0;
     SpeciesLearnsetEntry *learnset;
 
-    if (NARC_TryAllocAndReadWholeMemberByIndexPair(NARC_INDEX_POKETOOL__PERSONAL__WOTBL, member,
-            HEAP_ID_SYSTEM, &bytes, &length) == FALSE) {
+    // Validate the pinned view itself. The FAT span is untrusted, so it
+    // doesn't get to size an allocation or a copy before the decoder has
+    // checked the version, exact length, count and every reference.
+    if (narc == NULL || NARC_MemberView(narc, member, &bytes, &length) == FALSE) {
+        if (narc != NULL) NARC_dtor(narc);
         Pokemon_LearnsetContentError(monSpecies, monForm, length, "the learnset archive member is unreadable");
     }
-    // The shared decoder checks the version, exact length, count and every
-    // reference before anything copies an entry, in release too.
     if (!Learnset_Decode(bytes, length, MAX_MOVES, NULL, 0, &entries, error, sizeof(error))) {
-        Heap_Free(bytes);
+        NARC_dtor(narc);
         Pokemon_LearnsetContentError(monSpecies, monForm, length, error);
     }
     learnset = Heap_Alloc(heapID, sizeof(*learnset) * (entries != 0 ? entries : 1));
     if (learnset == NULL) {
-        Heap_Free(bytes);
+        NARC_dtor(narc);
         Pokemon_LearnsetContentError(monSpecies, monForm, length, "cannot allocate the decoded learnset");
     }
     if (!Learnset_Decode(bytes, length, MAX_MOVES, learnset, entries, NULL, error, sizeof(error))) {
-        Heap_Free(bytes);
+        NARC_dtor(narc);
         Heap_Free(learnset);
         Pokemon_LearnsetContentError(monSpecies, monForm, length, error);
     }
-    Heap_Free(bytes);
+    NARC_dtor(narc);
     *count = (int)entries;
     return learnset;
 }

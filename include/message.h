@@ -23,6 +23,7 @@ typedef struct MessageLoader {
     u16 heapID;
     u16 narcID;
     u16 bankID;
+    u32 bankSize;
 
     union {
         MessageBank *bank;
@@ -43,7 +44,7 @@ enum MessageLoaderMode {
  * @param heapID    Which heap will own the allocation.
  * @return Allocated message data.
  */
-MessageBank *MessageBank_Load(enum NarcID narcID, u32 param1, u32 heapID);
+MessageBank *MessageBank_Load(enum NarcID narcID, u32 param1, u32 heapID, u32 *size);
 
 /**
  * @brief Free allocated message data back to the heap.
@@ -60,7 +61,7 @@ void MessageBank_Free(MessageBank *param0);
  * @param entryID   Entry in the message bank to load.
  * @param dst       Destination character buffer.
  */
-void MessageBank_Get(const MessageBank *bank, u32 entryID, charcode_t *dst);
+void MessageBank_Get(const MessageBank *bank, u32 bankSize, u32 entryID, charcode_t *dst, u32 capacity);
 
 /**
  * @brief Load a message bank from an archive, then load an entry from that bank
@@ -72,7 +73,7 @@ void MessageBank_Get(const MessageBank *bank, u32 entryID, charcode_t *dst);
  * @param heapID    Heap on which to allocate the loaded archive.
  * @param dst       Destination character buffer.
  */
-void MessageBank_GetFromNARC(enum NarcID narcID, u32 bankID, u32 entryID, u32 heapID, charcode_t *dst);
+void MessageBank_GetFromNARC(enum NarcID narcID, u32 bankID, u32 entryID, u32 heapID, charcode_t *dst, u32 capacity);
 
 /**
  * @brief Get an entry out of the pre-loaded message bank and copy it into the
@@ -82,7 +83,7 @@ void MessageBank_GetFromNARC(enum NarcID narcID, u32 bankID, u32 entryID, u32 he
  * @param entryID   Entry in the message bank to load.
  * @param string    Destination String struct.
  */
-void MessageBank_GetString(const MessageBank *bank, u32 entryID, String *string);
+void MessageBank_GetString(const MessageBank *bank, u32 bankSize, u32 entryID, String *string);
 
 /**
  * @brief Load a message bank from an archive, then load an entry from that bank
@@ -93,7 +94,7 @@ void MessageBank_GetString(const MessageBank *bank, u32 entryID, String *string)
  * @param heapID    Heap on which to allocate the new String struct.
  * @return A newly-allocated String struct containing the loaded bank entry.
  */
-String *MessageBank_GetNewString(const MessageBank *bank, u32 entryID, u32 heapID);
+String *MessageBank_GetNewString(const MessageBank *bank, u32 bankSize, u32 entryID, u32 heapID);
 
 /**
  * @brief Load a message bank from an archive, then load an entry from that bank
@@ -149,7 +150,7 @@ String *MessageBank_GetNewStringFromHandle(NARC *narc, u32 bankID, u32 entryID, 
  * @param bank      Pre-loaded message bank.
  * @return Number of entries in the bank.
  */
-u32 MessageBank_EntryCount(const MessageBank *bank);
+u32 MessageBank_EntryCount(const MessageBank *bank, u32 bankSize);
 
 /**
  * @brief Get the number of entries in a bank by loading it from an archive.
@@ -212,7 +213,7 @@ u32 MessageLoader_MessageCount(const MessageLoader *loader);
  * @param entryID   The entry to be loaded from the loader's target bank.
  * @param dst       The destination buffer.
  */
-void MessageLoader_Get(const MessageLoader *loader, u32 entryID, charcode_t *dst);
+void MessageLoader_Get(const MessageLoader *loader, u32 entryID, charcode_t *dst, u32 capacity);
 
 /**
  * @brief Load the name of a Pokemon species into the destination buffer into
@@ -222,6 +223,8 @@ void MessageLoader_Get(const MessageLoader *loader, u32 entryID, charcode_t *dst
  * @param heapID    Heap on which to allocate the temporary message bank load.
  * @param dst       The destination buffer.
  */
-void MessageLoader_GetSpeciesName(u32 species, u32 heapID, charcode_t *dst);
+void MessageLoader_GetSpeciesName(u32 species, u32 heapID, charcode_t *dst, u32 capacity);
+
+String *MessageLoader_GetSpeciesNameString(u32 species, u32 heapID);
 
 #endif // POKEPLATINUM_MESSAGE_H

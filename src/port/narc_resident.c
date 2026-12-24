@@ -17,6 +17,7 @@ int narcResidentTestFailAllocations;
 int narcResidentTestSkipAllocations;
 int narcResidentTestFailMap;
 int narcResidentTestFailRead;
+void (*narcResidentTestReadHook)(const char *path);
 #endif
 
 static void *NarcAlloc(size_t size, int zeroed)
@@ -121,13 +122,21 @@ static NarcFileIdentity IdentityOf(const struct stat *st)
     identity.size = (long long)st->st_size;
     identity.modified = (long long)st->st_mtime;
     identity.changed = (long long)st->st_ctime;
+#if defined(__APPLE__)
+    identity.modifiedNs = st->st_mtimespec.tv_nsec;
+    identity.changedNs = st->st_ctimespec.tv_nsec;
+#elif !defined(_WIN32)
+    identity.modifiedNs = st->st_mtim.tv_nsec;
+    identity.changedNs = st->st_ctim.tv_nsec;
+#endif
     return identity;
 }
 
 static int SameIdentity(const NarcFileIdentity *a, const NarcFileIdentity *b)
 {
     return a->device == b->device && a->inode == b->inode && a->size == b->size
-        && a->modified == b->modified && a->changed == b->changed;
+        && a->modified == b->modified && a->changed == b->changed
+        && a->modifiedNs == b->modifiedNs && a->changedNs == b->changedNs;
 }
 
 /*
@@ -285,7 +294,16 @@ NarcResidentIndex *NarcResidentCache_Stage(NarcResidentCache *cache, int id, int
             free(index);
             return NULL;
         }
-        read = index->length != 0 ? fread(owned, 1, index->length, file) : 0;
+        read = 0;
+        while (read < index->length) {
+            size_t want = index->length - read > 65536 ? 65536 : index->length - read;
+            size_t got = fread(owned + read, 1, want, file);
+            if (got == 0) break;
+            read += got;
+#ifdef NARC_RESIDENT_TEST_HOOKS
+            if (narcResidentTestReadHook != NULL) narcResidentTestReadHook(path);
+#endif
+        }
 #ifdef NARC_RESIDENT_TEST_HOOKS
         if (narcResidentTestFailRead && read != 0) {
             read--;
@@ -437,6 +455,16 @@ int NarcResident_ReadMember(const NarcResidentIndex *index, long long member, lo
     return 1;
 }
 
+int NarcResident_MemberView(const NarcResidentIndex *index, long long member, const uint8_t **bytes,
+    uint32_t *size, char *error, size_t errorSize)
+{
+    const NarcMemberSpan *span = MemberSpan(index, member, error, errorSize);
+    if (span == NULL) return 0;
+    *bytes = index->bytes + span->offset;
+    *size = span->size;
+    return 1;
+}
+
 int NarcResident_ReadStream(const NarcResidentIndex *index, uint32_t cursor, long long bytes,
     void *dest, long long capacity, char *error, size_t errorSize)
 {
@@ -496,20 +524,37 @@ void NarcResidentCache_Clear(NarcResidentCache *cache)
     }
 }
 
-static int StillOnDisk(const NarcResidentIndex *index)
+static int VerifyOnDisk(NarcResidentIndex *index)
 {
+    // Identity alone can miss a same-length write in the timestamp's
+    // resolution (Windows stat has no nanoseconds here), and it can't see a
+    // read that spliced two writes. Comparing every byte against a fresh
+    // open can: a torn snapshot doesn't match either finished file. When
+    // anything looks off the reload simply refuses.
+    FILE *file = fopen(index->path, "rb");
     struct stat st;
-    NarcFileIdentity now;
-
-    if (stat(index->path, &st) != 0) {
-        return 0;
+    uint8_t chunk[65536];
+    size_t done = 0;
+    int ok = 1;
+    if (file == NULL) return 0;
+    if (fstat(fileno(file), &st) != 0 || st.st_size < 0 || (size_t)st.st_size != index->length) ok = 0;
+    while (ok && done < index->length) {
+        size_t want = index->length - done > sizeof(chunk) ? sizeof(chunk) : index->length - done;
+        if (fread(chunk, 1, want, file) != want || memcmp(chunk, index->bytes + done, want) != 0) ok = 0;
+        else done += want;
     }
-    now = IdentityOf(&st);
-    return SameIdentity(&index->identity, &now);
+    if (ok && (fgetc(file) != EOF || fstat(fileno(file), &st) != 0)) ok = 0;
+    if (ok) {
+        NarcFileIdentity now = IdentityOf(&st);
+        ok = SameIdentity(&index->identity, &now);
+    }
+    fclose(file);
+    return ok;
 }
 
 int NarcResidentCache_ReloadPair(NarcResidentCache *cache, int idA, long long memberA,
-    int idB, long long memberB, uint32_t *sizeA, uint32_t *sizeB, char *error, size_t errorSize)
+    NarcResidentMemberValidator validateA, int idB, long long memberB,
+    NarcResidentMemberValidator validateB, uint32_t *sizeA, uint32_t *sizeB, char *error, size_t errorSize)
 {
     NarcResidentIndex *freshA = NULL, *freshB = NULL, *oldA, *oldB;
     uint32_t bytesA, bytesB;
@@ -532,6 +577,16 @@ int NarcResidentCache_ReloadPair(NarcResidentCache *cache, int idA, long long me
         NarcResident_Release(freshB);
         return 0;
     }
+    const uint8_t *viewA, *viewB;
+    uint32_t viewSizeA, viewSizeB;
+    NarcResident_MemberView(freshA, memberA, &viewA, &viewSizeA, error, errorSize);
+    NarcResident_MemberView(freshB, memberB, &viewB, &viewSizeB, error, errorSize);
+    if ((validateA != NULL && !validateA(viewA, viewSizeA, error, errorSize))
+        || (validateB != NULL && !validateB(viewB, viewSizeB, error, errorSize))) {
+        NarcResident_Release(freshA);
+        NarcResident_Release(freshB);
+        return 0;
+    }
     if (bytesA == 0 || bytesB == 0) {
         Fail(error, errorSize,
             "archive %d (%s) member %lld holds %u bytes and archive %d (%s) member %lld holds %u; both must have content",
@@ -540,7 +595,7 @@ int NarcResidentCache_ReloadPair(NarcResidentCache *cache, int idA, long long me
         NarcResident_Release(freshB);
         return 0;
     }
-    if (!StillOnDisk(freshA) || !StillOnDisk(freshB)) {
+    if (!VerifyOnDisk(freshA) || !VerifyOnDisk(freshB) || !VerifyOnDisk(freshA)) {
         Fail(error, errorSize,
             "archive %d (%s) and archive %d (%s) changed while the pair was being read; try again once the build finishes",
             idA, freshA->path, idB, freshB->path);

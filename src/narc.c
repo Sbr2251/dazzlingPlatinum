@@ -211,6 +211,7 @@ static const char *sNarcPaths[] = {
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "port/archive_members.h"
 #include "port/narc_resident.h"
 
 /*
@@ -669,13 +670,23 @@ u16 NARC_GetFileCount(NARC *narc)
     return narc->numFiles;
 }
 
+BOOL NARC_MemberView(const NARC *narc, u32 memberIndex, const u8 **bytes, u32 *size)
+{
+    char error[NARC_RESIDENT_ERROR_SIZE];
+    NarcResidentIndex *index = HandleIndex(narc, error, sizeof(error));
+    if (index == NULL || !NarcResident_MemberView(index, memberIndex, bytes, size, error, sizeof(error))) {
+        return NARC_LogFailure(error);
+    }
+    return TRUE;
+}
+
 BOOL NARC_ReloadDebugScriptArchives(u32 scriptMember, u32 textBank, u32 *scriptBytes, u32 *textBytes)
 {
     char error[NARC_RESIDENT_ERROR_SIZE];
 
     if (!NarcResidentCache_ReloadPair(ResidentCache(),
-            NARC_INDEX_FIELDDATA__SCRIPT__SCR_SEQ, scriptMember,
-            NARC_INDEX_MSGDATA__PL_MSG, textBank,
+            NARC_INDEX_FIELDDATA__SCRIPT__SCR_SEQ, scriptMember, ScriptMember_Validate,
+            NARC_INDEX_MSGDATA__PL_MSG, textBank, MessageMember_Validate,
             scriptBytes, textBytes, error, sizeof(error))) {
         return NARC_LogFailure(error);
     }
@@ -988,17 +999,15 @@ u16 NARC_GetFileCount(NARC *narc)
     return narc->numFiles;
 }
 
+BOOL NARC_MemberView(const NARC *narc, u32 memberIndex, const u8 **bytes, u32 *size)
+{
+    (void)narc; (void)memberIndex; *bytes = NULL; *size = 0; return FALSE;
+}
+
 BOOL NARC_ReloadDebugScriptArchives(u32 scriptMember, u32 textBank, u32 *scriptBytes, u32 *textBytes)
 {
-    char error[NARC_RESIDENT_ERROR_SIZE];
-
-    if (!NarcResidentCache_ReloadPair(ResidentCache(),
-            NARC_INDEX_FIELDDATA__SCRIPT__SCR_SEQ, scriptMember,
-            NARC_INDEX_MSGDATA__PL_MSG, textBank,
-            scriptBytes, textBytes, error, sizeof(error))) {
-        return NARC_LogFailure(error);
-    }
-    return TRUE;
+    (void)scriptMember; (void)textBank; (void)scriptBytes; (void)textBytes;
+    return FALSE; // the resident cache only exists on the port
 }
 
 #endif // SDK_PORT

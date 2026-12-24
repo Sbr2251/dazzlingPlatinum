@@ -30,6 +30,8 @@ typedef struct NarcFileIdentity {
     long long size;
     long long modified;
     long long changed;
+    long long modifiedNs;
+    long long changedNs;
 } NarcFileIdentity;
 
 typedef struct NarcResidentCache NarcResidentCache;
@@ -80,8 +82,13 @@ void NarcResidentCache_Clear(NarcResidentCache *cache);
 // Stage fresh owned copies of two archives, validate them and the named
 // members, then publish both in one lock hold. Any failure keeps both old
 // entries exactly as they were and reports why.
+typedef int (*NarcResidentMemberValidator)(const uint8_t *bytes, uint32_t size, char *error, size_t errorSize);
 int NarcResidentCache_ReloadPair(NarcResidentCache *cache, int idA, long long memberA,
-    int idB, long long memberB, uint32_t *sizeA, uint32_t *sizeB, char *error, size_t errorSize);
+    NarcResidentMemberValidator validateA, int idB, long long memberB,
+    NarcResidentMemberValidator validateB, uint32_t *sizeA, uint32_t *sizeB, char *error, size_t errorSize);
+// A view into a pinned generation; the pin, not a copy, keeps it alive.
+int NarcResident_MemberView(const NarcResidentIndex *index, long long member, const uint8_t **bytes,
+    uint32_t *size, char *error, size_t errorSize);
 unsigned int NarcResidentCache_LiveGenerations(NarcResidentCache *cache);
 
 // Range checks never touch the destination. capacity is a byte count, or -1
@@ -109,6 +116,7 @@ extern int narcResidentTestFailAllocations; // fail this many allocations from n
 extern int narcResidentTestSkipAllocations;
 extern int narcResidentTestFailMap;
 extern int narcResidentTestFailRead;
+extern void (*narcResidentTestReadHook)(const char *path);
 #endif
 
 #endif // POKEPLATINUM_PORT_NARC_RESIDENT_H

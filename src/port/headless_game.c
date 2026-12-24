@@ -40,6 +40,11 @@
 #include "party.h"
 #include "vram_stats.h"
 #include "pokemon.h"
+#include "constants/charcode.h"
+#include "item.h"
+#include "message.h"
+#include "move_reminder_data.h"
+#include "overlay005/daycare.h"
 #include "savedata.h"
 #include "vars_flags.h"
 
@@ -446,6 +451,90 @@ static void CmdObjects(const char *line, char *reply, size_t cap) {
     OutFmt(&o, "]}");
 }
 
+/* archive_probe: production archive readers, for the archive tests. The
+ * actions build throwaway mons or hold one message loader across reloads;
+ * they don't touch the save. */
+static MessageLoader *sProbeLoader;
+static Pokemon *ProbeMon(long species, long level, long form) {
+    Pokemon *mon = Pokemon_New(HEAP_ID_SYSTEM);
+    Pokemon_Init(mon);
+    Pokemon_InitWith(mon, (int)species, (u8)level, 0, TRUE, 12345, OTID_NOT_SET, 0);
+    u32 f = (u32)form, zero = 0;
+    Pokemon_SetValue(mon, MON_DATA_FORM, &f);
+    for (int i = 0; i < LEARNED_MOVES_MAX; i++) Pokemon_SetValue(mon, MON_DATA_MOVE1 + i, &zero);
+    return mon;
+}
+static void ProbeMoves(Out *o, Pokemon *mon) {
+    OutFmt(o, "[");
+    for (int i = 0; i < LEARNED_MOVES_MAX; i++) OutFmt(o, "%s%u", i ? "," : "", Pokemon_GetValue(mon, MON_DATA_MOVE1 + i, NULL));
+    OutFmt(o, "]");
+}
+static void CmdArchiveProbe(const char *line, char *reply, size_t cap) {
+    char action[32] = "";
+    long species = 0, level = 50, form = 0, move = 0, bank = 0, entry = 0;
+    JsonStr(line, "action", action, sizeof(action));
+    JsonLong(line, "species", &species); JsonLong(line, "level", &level);
+    JsonLong(line, "form", &form); JsonLong(line, "move", &move);
+    JsonLong(line, "bank", &bank); JsonLong(line, "entry", &entry);
+    Out o = { reply, cap, 0 };
+    if (strcmp(action, "heap_poison") == 0) {
+        static void *held[256]; int n = 0;
+        for (int size = 8; size <= 1024 && n < 256; size += 8) {
+            void *p = Heap_Alloc(HEAP_ID_FIELD3, size);
+            if (p) { memset(p, 0xEE, size); held[n++] = p; }
+        }
+        OutFmt(&o, "{\"ok\":true,\"blocks\":%d}", n); return;
+    }
+    if (strcmp(action, "species_name") == 0) {
+        charcode_t buf[13]; for (int i = 0; i < 13; i++) buf[i] = 0xBEEF;
+        MessageLoader_GetSpeciesName((u32)species, HEAP_ID_SYSTEM, buf, 11);
+        String *full = MessageLoader_GetSpeciesNameString((u32)species, HEAP_ID_SYSTEM);
+        OutFmt(&o, "{\"ok\":true,\"raw\":[");
+        for (int i = 0; i < 13; i++) OutFmt(&o, "%s%u", i ? "," : "", buf[i]);
+        OutFmt(&o, "],\"full\":[");
+        for (int i = 0; i <= full->size; i++) OutFmt(&o, "%s%u", i ? "," : "", full->data[i]);
+        OutFmt(&o, "]}"); String_Free(full); return;
+    }
+    if (strncmp(action, "message_", 8) == 0) {
+        if (strcmp(action, "message_open") == 0) {
+            MessageLoader_Free(sProbeLoader);
+            sProbeLoader = MessageLoader_Init(MSG_LOADER_LOAD_ON_DEMAND, NARC_INDEX_MSGDATA__PL_MSG, (u32)bank, HEAP_ID_SYSTEM);
+            OutFmt(&o, "{\"ok\":%s}", sProbeLoader ? "true" : "false"); return;
+        }
+        if (strcmp(action, "message_close") == 0) { MessageLoader_Free(sProbeLoader); sProbeLoader = NULL; OutFmt(&o, "{\"ok\":true}"); return; }
+        if (!sProbeLoader) { ErrOut(reply, cap, "no probe loader"); return; }
+        charcode_t raw[64]; for (int i = 0; i < 64; i++) raw[i] = 0xBEEF;
+        MessageLoader_Get(sProbeLoader, (u32)entry, raw, 32);
+        String *str = MessageLoader_GetNewString(sProbeLoader, (u32)entry);
+        OutFmt(&o, "{\"ok\":true,\"count\":%u,\"raw\":[", MessageLoader_MessageCount(sProbeLoader));
+        for (int i = 0; i < 34; i++) OutFmt(&o, "%s%u", i ? "," : "", raw[i]);
+        OutFmt(&o, "],\"string\":[");
+        for (int i = 0; i <= str->size && i < 64; i++) OutFmt(&o, "%s%u", i ? "," : "", str->data[i]);
+        OutFmt(&o, "]}"); String_Free(str); return;
+    }
+    Pokemon *mon = ProbeMon(species, level, form);
+    if (strcmp(action, "levelup") == 0) {
+        int index = 0; OutFmt(&o, "{\"ok\":true,\"learned\":[");
+        for (int n = 0;; n++) { u16 id = 0; u16 r = Pokemon_LevelUpMove(mon, &index, &id); if (!r && !id) break; OutFmt(&o, "%s%u", n ? "," : "", id); if (n > 300) break; }
+        OutFmt(&o, "],\"moves\":"); ProbeMoves(&o, mon); OutFmt(&o, "}");
+    } else if (strcmp(action, "reminder") == 0) {
+        u16 *moves = MoveReminderData_GetMoves(mon, HEAP_ID_SYSTEM); int n = 0;
+        OutFmt(&o, "{\"ok\":true,\"moves\":[");
+        while (moves[n] != LEVEL_UP_MOVESET_TERMINATOR && n < 300) { OutFmt(&o, "%s%u", n ? "," : "", moves[n]); n++; }
+        OutFmt(&o, "],\"terminator\":%u}", moves[n]); Heap_Free(moves);
+    } else if (strcmp(action, "inherit") == 0) {
+        Pokemon *father = ProbeMon(species, 50, form), *mother = ProbeMon(species, 50, form);
+        u32 m = (u32)move;
+        Pokemon_SetValue(father, MON_DATA_MOVE1, &m); Pokemon_SetValue(mother, MON_DATA_MOVE1, &m);
+        Daycare_BuildEggMoveset(mon, &father->box, &mother->box);
+        OutFmt(&o, "{\"ok\":true,\"moves\":"); ProbeMoves(&o, mon); OutFmt(&o, "}");
+        Heap_Free(father); Heap_Free(mother);
+    } else if (strcmp(action, "item") == 0) {
+        void *table = ItemTable_Load(HEAP_ID_SYSTEM); OutFmt(&o, "{\"ok\":%s}", table ? "true" : "false"); Heap_Free(table);
+    } else ErrOut(reply, cap, "unknown archive_probe action");
+    Heap_Free(mon);
+}
+
 static void CmdReloadScripts(const char *line, char *reply, size_t cap) {
     (void)line;
     FieldSystem *fsys = DEBUG_GetFieldSystem();
@@ -598,6 +687,7 @@ int HeadlessGame_Command(const char *line, char *reply, size_t cap) {
     if (!JsonStr(line, "cmd", cmd, sizeof(cmd))) return 0;
     if (strcmp(cmd, "inspect") == 0) return HeadlessInspect_Handle(line, reply, cap);
     else if (strcmp(cmd, "warp") == 0) CmdWarp(line, reply, cap);
+    else if (strcmp(cmd, "archive_probe") == 0) CmdArchiveProbe(line, reply, cap);
     else if (strcmp(cmd, "reload_scripts") == 0) CmdReloadScripts(line, reply, cap);
     else if (strcmp(cmd, "heal_party") == 0) CmdHealParty(reply, cap);
     else if (strcmp(cmd, "save") == 0) CmdSave(reply, cap);

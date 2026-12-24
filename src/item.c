@@ -1,6 +1,11 @@
 #include "item.h"
 
 #include <nitro.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "port/archive_members.h"
 
 #include "constants/items.h"
 
@@ -107,6 +112,18 @@ u16 Item_IconNANRFile(void)
     return generic_anim_NANR;
 }
 
+static void Item_ReadDataRecord(ItemData *dest, int dataID)
+{
+    u32 size = NARC_GetMemberSizeByIndexPair(NARC_INDEX_ITEMTOOL__ITEMDATA__PL_ITEM_DATA, dataID);
+    if (size != PACKED_ITEM_DATA_SIZE) {
+        fprintf(stderr, "[narc] content error: item record %d holds %u bytes, not %d\n", dataID, size, PACKED_ITEM_DATA_SIZE);
+        abort();
+    }
+    memset(dest, 0, sizeof(*dest));
+    NARC_ReadWholeMemberByIndexPairWithCapacity(dest, PACKED_ITEM_DATA_SIZE,
+        NARC_INDEX_ITEMTOOL__ITEMDATA__PL_ITEM_DATA, dataID);
+}
+
 void *Item_Load(u16 item, enum ItemFileType type, enum HeapID heapID)
 {
     if (item > NUM_ITEMS) {
@@ -114,8 +131,11 @@ void *Item_Load(u16 item, enum ItemFileType type, enum HeapID heapID)
     }
 
     switch (type) {
-    case ITEM_FILE_TYPE_DATA:
-        return NARC_AllocAndReadWholeMemberByIndexPair(NARC_INDEX_ITEMTOOL__ITEMDATA__PL_ITEM_DATA, sItemArchiveIDs[item].dataID, heapID);
+    case ITEM_FILE_TYPE_DATA: {
+        ItemData *data = Heap_Alloc(heapID, sizeof(ItemData));
+        if (data != NULL) Item_ReadDataRecord(data, sItemArchiveIDs[item].dataID);
+        return data;
+    }
     case ITEM_FILE_TYPE_ICON:
         return NARC_AllocAndReadWholeMemberByIndexPair(NARC_INDEX_ITEMTOOL__ITEMDATA__ITEM_ICON, sItemArchiveIDs[item].iconID, heapID);
     case ITEM_FILE_TYPE_PALETTE:
@@ -403,10 +423,8 @@ void *ItemTable_Load(enum HeapID heapID)
     if (table == NULL) {
         return NULL;
     }
-    memset(table, 0, sizeof(ItemData) * count);
     for (int dataID = 0; dataID < count; dataID++) {
-        NARC_ReadWholeMemberByIndexPairWithCapacity(&table[dataID], sizeof(ItemData),
-            NARC_INDEX_ITEMTOOL__ITEMDATA__PL_ITEM_DATA, dataID);
+        Item_ReadDataRecord(&table[dataID], dataID);
     }
     return table;
 }
