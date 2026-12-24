@@ -26,7 +26,7 @@ CHUNKS = [(682, 0, "vb_overlook"), (683, 32, "vb_gorge"), (684, 64, "vb_cove"), 
 SMOOTH = {"vb_rock", "vb_rock_b", "vb_rock_s"}
 LIMIT = 0x60000                 # MAP_MODEL_FILE_SIZE in include/overlay005/loaded_map_buffers.h
 SIZES = False
-LEVEL = {"vb_lip", "vb_lip_mix", "vb_lip_aut", "vb_root", "vb_surf", "vb_turf", "vb_turf_mix", "vb_turf_aut"}      # lit like the lawn
+LEVEL = {"vb_road", "vb_lip", "vb_lip_mix", "vb_lip_aut", "vb_root", "vb_surf", "vb_turf", "vb_turf_mix", "vb_turf_aut"}      # lit like the lawn
 
 
 class Mesh(G5.MeshBuilder):

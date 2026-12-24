@@ -107,7 +107,7 @@ def textures():
     out = {"vb_sod": pixels(grass, leaf)}
 
     aut_leaf = (
-        "242a0a 3a4211 525d19 6b7722 84912d 9ba939 b2bf47 c6d05b "
+        "1c260b 2e3d13 41551b 556c25 6a8130 7f963d 96aa4d adbd64 "
         "d7df74 e6ec91 f1f5b0 f8facc fcfde0 fdffef fefff7 ffffff"
     )
     out["vb_sod_aut"] = pixels(grass, aut_leaf)
@@ -589,11 +589,11 @@ def textures():
         flow = np.roll(strands * 0.85 + coarse * 0.45, i * 4, axis=0)
         shimmer_v = np.sin(y * 0.24 - i * tau / 16 + x * 0.14) * 1.35
         top_boost = np.where(y < 12, 0.8, 0.0)
-        rim_w = 3.8 + top_boost + np.sin(y * 0.30 - i * tau / 16) * 0.50
+        rim_w = 1.7 + top_boost + np.sin(y * 0.30 - i * tau / 16) * 1.1 + np.sin(y * 0.71 + 1.3) * .8
         rim = np.clip((rim_w - margin) / 0.85, 0, 1)
         sheet = 5.4 + v_lanes * 0.65 + flow + shimmer_v + crest * 1.5 + mist * 1.6
         sheet -= np.maximum(0, curve_y - y) * 0.12
-        falls.append(np.clip(sheet * (1 - rim) + (11.8 + flow * 0.8 + shimmer_v * 1.5) * rim, 1, 15))
+        falls.append(np.clip(sheet * (1 - rim) + (9.2 + flow * 1.3 + shimmer_v * 1.5) * rim, 1, 15))
     animate("vb_falls", 1, falls, cascade)
 
     shibu_base, _ = _load_quantized("c2_taki_shibu_1.png", (16, 16), cascade, cutout=True, lo=6, hi=14)
@@ -732,7 +732,7 @@ def shape_textures():
     lips = {
         "vb_lip": "0c2410 184220 225a2a 2e7234 3a8a3c 48a245 5cb452 78c866 9cdc84 c2eca8 e2f8d0 ffffff ffffff ffffff ffffff ffffff",
         "vb_lip_mix": "1c3a18 2a5420 38702a 468c34 56a63f 6abc4c 86d05e a4e076 c2ee94 dcf8b8 f0fdd8 ffffff ffffff ffffff ffffff ffffff",
-        "vb_lip_aut": "3e3c10 57551a 746f24 918c30 aba63c c2bd48 d4d05a e4e076 f0ec98 f8f6bc fdfcdc ffffff ffffff ffffff ffffff ffffff",
+        "vb_lip_aut": "26300c 3a4a16 4e611e 627828 768e32 8ca33f a4b952 bccd6c d2de90 e6ecb8 f6f8dc ffffff ffffff ffffff ffffff ffffff",
     }
     img = np.zeros((32, 64), int)
     for i in range(64):

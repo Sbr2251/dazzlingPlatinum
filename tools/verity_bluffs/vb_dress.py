@@ -14,7 +14,7 @@ from vb_mesh import noise, noise3
 
 LAMPS = [  # x, z, on stone
     (8.4, 19.3, True), (12.4, 19.3, True), (16.6, 19.3, True), (24.6, 19.0, False), (26.4, 6.4, False), (74.6, 13.4, False),
-    (82.6, 13.4, False), (94.6, 18.3, False), (107.4, 13.6, False), (103.4, 6.5, False), (120.5, 15.4, False),
+    (82.6, 13.4, False), (94.6, 18.3, False), (106.4, 12.5, False), (103.4, 6.5, False), (120.5, 15.4, False),
 ]
 BOULDERS = [  # x, z, size
     (4.6, 9.0, .9), (18.6, 8.6, .9), (23.0, 19.0, .8), (31.0, 16.6, .9), (24.6, 9.6, .8), (32.7, 9.6, .8), (32.6, 20.8, .9), (39.6, 20.6, .8),
@@ -186,7 +186,7 @@ class Dresser:
             (93.5, 9.0, 2.0, "mix blue"), (106.0, 12.2, 1.3, "gold"), (23.0, 11.5, 1.6, "gold"), (6.8, 12.6, 1.8, "blue mix"), (38.4, 5.4, 1.4, "mix"),
         ]
         for bx, bz, r, cols in beds:
-            cols = cols.split()
+            cols, r = cols.split(), r * .84
             for x, z in tiles(int(bx - r - 1), int(bz - r - 1), int(bx + r + 2), int(bz + r + 2)):
                 if not (0 <= x < W and 0 <= z < H) or not self.lawn(x, z) or (x, z) in people:
                     continue
@@ -429,5 +429,5 @@ def landmarks(m, mid):
     elif mid == 684:
         G5.stamp_woodland_cottage(m, 14.5, 12.5, 2.0)
     else:
-        mill(m, 107.6 - 96, 5.0, 12.8, 1.12)
+        mill(m, 107.6 - 96, 4.35, 12.8, 1.34)
         G5.stamp_floaroma_gatehouse(m, 24.8, 29.0, 15.6, 22.2, 5.0)

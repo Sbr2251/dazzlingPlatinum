@@ -52,6 +52,7 @@ enum CameraZoneAxis {
 //   fovDelta       : angle index units (positive = wider vertical half-FOV)
 //   nearDelta      : fx32 world units (negative = closer near clip)
 //   farDelta       : fx32 world units (positive = farther far clip)
+//   targetOffsetX  : fx32 world units (positive = look further east ahead)
 //   targetOffsetY  : fx32 world units (positive = look higher above player feet)
 //   targetOffsetZ  : fx32 world units (negative = look further north ahead)
 //   horizonWeight  : 0 or FX32_ONE (enables skybox/horizon backdrop)
@@ -69,6 +70,7 @@ typedef struct CameraZone {
     s32 fovDelta;
     fx32 nearDelta;
     fx32 farDelta;
+    fx32 targetOffsetX;
     fx32 targetOffsetY;
     fx32 targetOffsetZ;
     fx32 horizonWeight;
@@ -970,8 +972,30 @@ static const CameraZone sCameraZones[] = {
         .yawDelta = 0,
         .distanceDelta = FX32_CONST(92.0),
         .fovDelta = F32_DEG_TO_IDX(1.5),
-        .targetOffsetY = FX32_CONST(36.0),
-        .targetOffsetZ = FX32_CONST(-18.0),
+        .targetOffsetY = FX32_CONST(50.0),
+        .targetOffsetZ = FX32_CONST(-26.0),
+        .horizonWeight = FX32_ONE,
+        .gen5Only = TRUE,
+    },
+    {
+        // Zone 4b: coming round the last bend, the camera leads the player
+        // toward the mill so it's whole in view before they reach it.
+        .mapHeaderID = MAP_HEADER_VERITY_BLUFFS,
+        .axis = CAMERA_ZONE_AXIS_X,
+        .fadeTiles = 5,
+        .x0 = 122,
+        .z0 = 644,
+        .x1 = 132,
+        .z1 = 651,
+        .progressStart = 0,
+        .progressEnd = 0,
+        .pitchDelta = F32_DEG_TO_IDX(13.0),
+        .yawDelta = 0,
+        .distanceDelta = FX32_CONST(110.0),
+        .fovDelta = F32_DEG_TO_IDX(1.7),
+        .targetOffsetX = FX32_CONST(110.0),
+        .targetOffsetY = FX32_CONST(56.0),
+        .targetOffsetZ = FX32_CONST(-34.0),
         .horizonWeight = FX32_ONE,
         .gen5Only = TRUE,
     },
@@ -1067,6 +1091,7 @@ typedef struct CameraZoneTargets {
     fx32 nearDelta;
     fx32 farDelta;
     fx32 targetY;
+    fx32 targetX;
     fx32 targetZ;
     fx32 horizonBlend;
 } CameraZoneTargets;
@@ -1079,6 +1104,7 @@ typedef struct CameraZoneState {
     fx32 curNearDelta;
     fx32 curFarDelta;
     fx32 curTargetY;
+    fx32 curTargetX;
     fx32 curTargetZ;
     fx32 curHorizonBlend;
 
@@ -1089,6 +1115,7 @@ typedef struct CameraZoneState {
     fx32 appliedNearDelta;
     fx32 appliedFarDelta;
     fx32 appliedTargetY;
+    fx32 appliedTargetX;
     fx32 appliedTargetZ;
 
     s32 basePitch; // signed angle index (-32768..32767)
@@ -1157,7 +1184,7 @@ static void ComputeTarget(FieldSystem *fieldSystem, CameraZoneTargets *out)
     fx32 tileX, tileZ, weight;
     s64 sumWeight = 0;
     s64 sumPitch = 0, sumYaw = 0, sumDist = 0, sumFov = 0;
-    s64 sumNear = 0, sumFar = 0, sumTargetY = 0, sumTargetZ = 0, sumHorizon = 0;
+    s64 sumNear = 0, sumFar = 0, sumTargetX = 0, sumTargetY = 0, sumTargetZ = 0, sumHorizon = 0;
     BOOL gen5Enabled = FALSE;
 
     memset(out, 0, sizeof(*out));
@@ -1210,6 +1237,7 @@ static void ComputeTarget(FieldSystem *fieldSystem, CameraZoneTargets *out)
         sumFov += (s64)weight * zone->fovDelta;
         sumNear += ((s64)weight * zone->nearDelta) >> FX32_SHIFT;
         sumFar += ((s64)weight * zone->farDelta) >> FX32_SHIFT;
+        sumTargetX += ((s64)weight * zone->targetOffsetX) >> FX32_SHIFT;
         sumTargetY += ((s64)weight * zone->targetOffsetY) >> FX32_SHIFT;
         sumTargetZ += ((s64)weight * zone->targetOffsetZ) >> FX32_SHIFT;
         sumHorizon += ((s64)weight * zone->horizonWeight) >> FX32_SHIFT;
@@ -1223,6 +1251,7 @@ static void ComputeTarget(FieldSystem *fieldSystem, CameraZoneTargets *out)
         out->fov = (sumFov * FX32_ONE) / sumWeight;
         out->nearDelta = (fx32)((sumNear * FX32_ONE) / sumWeight);
         out->farDelta = (fx32)((sumFar * FX32_ONE) / sumWeight);
+        out->targetX = (fx32)((sumTargetX * FX32_ONE) / sumWeight);
         out->targetY = (fx32)((sumTargetY * FX32_ONE) / sumWeight);
         out->targetZ = (fx32)((sumTargetZ * FX32_ONE) / sumWeight);
         out->horizonBlend = (fx32)((sumHorizon * FX32_ONE) / sumWeight);
@@ -1233,6 +1262,7 @@ static void ComputeTarget(FieldSystem *fieldSystem, CameraZoneTargets *out)
         out->fov = sumFov;
         out->nearDelta = (fx32)sumNear;
         out->farDelta = (fx32)sumFar;
+        out->targetX = (fx32)sumTargetX;
         out->targetY = (fx32)sumTargetY;
         out->targetZ = (fx32)sumTargetZ;
         out->horizonBlend = (fx32)sumHorizon;
@@ -1349,6 +1379,7 @@ void FieldCameraZones_Update(FieldSystem *fieldSystem)
         sZoneState.curFov = (s32)target.fov;
         sZoneState.curNearDelta = target.nearDelta;
         sZoneState.curFarDelta = target.farDelta;
+        sZoneState.curTargetX = target.targetX;
         sZoneState.curTargetY = target.targetY;
         sZoneState.curTargetZ = target.targetZ;
         sZoneState.curHorizonBlend = target.horizonBlend;
@@ -1360,6 +1391,7 @@ void FieldCameraZones_Update(FieldSystem *fieldSystem)
         sZoneState.curFov = EaseToward(sZoneState.curFov, (s32)target.fov);
         sZoneState.curNearDelta = EaseToward(sZoneState.curNearDelta, target.nearDelta);
         sZoneState.curFarDelta = EaseToward(sZoneState.curFarDelta, target.farDelta);
+        sZoneState.curTargetX = EaseToward(sZoneState.curTargetX, target.targetX);
         sZoneState.curTargetY = EaseToward(sZoneState.curTargetY, target.targetY);
         sZoneState.curTargetZ = EaseToward(sZoneState.curTargetZ, target.targetZ);
         sZoneState.curHorizonBlend = EaseToward(sZoneState.curHorizonBlend, target.horizonBlend);
@@ -1417,12 +1449,13 @@ void FieldCameraZones_Update(FieldSystem *fieldSystem)
         sZoneState.appliedFarDelta = sZoneState.curFarDelta;
     }
 
-    if (sZoneState.curTargetY != sZoneState.appliedTargetY || sZoneState.curTargetZ != sZoneState.appliedTargetZ) {
+    if (sZoneState.curTargetX != sZoneState.appliedTargetX || sZoneState.curTargetY != sZoneState.appliedTargetY || sZoneState.curTargetZ != sZoneState.appliedTargetZ) {
         VecFx32 moveDelta;
-        moveDelta.x = 0;
+        moveDelta.x = sZoneState.curTargetX - sZoneState.appliedTargetX;
         moveDelta.y = sZoneState.curTargetY - sZoneState.appliedTargetY;
         moveDelta.z = sZoneState.curTargetZ - sZoneState.appliedTargetZ;
         Camera_Move(&moveDelta, fieldSystem->camera);
+        sZoneState.appliedTargetX = sZoneState.curTargetX;
         sZoneState.appliedTargetY = sZoneState.curTargetY;
         sZoneState.appliedTargetZ = sZoneState.curTargetZ;
     }

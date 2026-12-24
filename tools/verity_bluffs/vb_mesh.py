@@ -404,6 +404,8 @@ class Surface:
             g, inner = "mix" if 68 <= up[0] < 92 else "grass", .30 + .09 * noise(e[0] * 1.3, e[1], 71)
         elif g == "step":
             return
+        elif g == "road" and "step" not in (self.L.kind[t[1]][t[0]] for t in self.edges[e][:2]):      # a worn trail still has turf along its cliff edge
+            g, inner = {"grass": "grass", "mix": "mix", "aut": "aut"}[self.L.surf[up[1]][up[0]]], .34 + .10 * noise(e[0] * 1.3, e[1], 71)
         if g not in LIP:
             return
         pts, ns = self.curves[e], self.normal[e]
