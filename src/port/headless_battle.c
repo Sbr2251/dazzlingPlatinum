@@ -37,6 +37,7 @@
 #include "heap.h"
 #include "map_object.h"
 #include "math_util.h"
+#include "narc.h"
 #include "party.h"
 #include "rtc.h"
 #include "pokemon.h"
@@ -201,6 +202,107 @@ static int ForEachMon(const char *s, const char *e, const char *key, FieldSystem
     return count;
 }
 
+// ------------------------------------------------------------ validation
+// Everything a spec needs is checked here, before the task exists, so a bad
+// spec can't touch the live party, the bag, the LCRNG or the battle seed
+// override. The battle itself asserts on an empty slot, and Battle Lab runs
+// on the owner's own save, so "reject it with a message" is the only safe
+// answer to an incomplete double.
+
+static int SpecEligibleCount(const char *s, const char *e, const char *key) {
+    const char *p = FindKey(s, e, key); if (!p) return 0;
+    p = strchr(p, '['); if (!p || p >= e) return 0;
+    int count = 0;
+    while (p < e) {
+        while (p < e && *p != '{' && *p != ']') p++;
+        if (p >= e || *p == ']') break;
+        const char *q = p; int depth = 0;
+        do { if (*q == '{') depth++; else if (*q == '}') depth--; q++; } while (q < e && depth > 0);
+        char name[96];
+        const HeadlessName *sp = JsonStr(p, q, "species", name, sizeof(name))
+            ? Lookup(kHeadlessSpecies, kHeadlessSpeciesCount, name, "SPECIES_") : NULL;
+        // BuildMon drops an unknown species, and an egg can't battle.
+        if (sp && sp->id != 0 && strcmp(sp->name, "SPECIES_EGG") && strcmp(sp->name, "SPECIES_BAD_EGG")) count++;
+        p = q;
+    }
+    return count > MAX_PARTY_SIZE ? MAX_PARTY_SIZE : count;
+}
+
+static int SpecPartyCount(const char *s, const char *e, const char *key, const char *alias) {
+    int count = SpecEligibleCount(s, e, key);
+    return count ? count : SpecEligibleCount(s, e, alias);
+}
+
+// Returns NULL when the spec can start, or one clear message.
+static const char *ValidateSpec(const char *s, char *message, size_t cap) {
+    const char *e = s + strlen(s);
+    char type[32] = "wild"; JsonStr(s, e, "battle_type", type, sizeof(type));
+    int b = 0, totem = strcmp(type, "totem") == 0 || (JsonBool(s, e, "totem", &b) && b);
+    int dbl = strcmp(type, "double") == 0 || (JsonBool(s, e, "double", &b) && b);
+    int trainer = strcmp(type, "trainer") == 0;
+    int trainerDouble = strcmp(type, "trainer_double") == 0;
+    int tag = strcmp(type, "tag") == 0;
+    int partner = strcmp(type, "partner") == 0;
+    int partnerTrainer = strcmp(type, "partner_trainer") == 0;
+    if (!trainer && !trainerDouble && !tag && !partner && !partnerTrainer && !totem && !dbl
+        && strcmp(type, "wild")) {
+        snprintf(message, cap, "start_battle: unknown battle_type %s", type); return message;
+    }
+    int player = SpecPartyCount(s, e, "player", "player_party");
+    int opponent = SpecPartyCount(s, e, "opponent", "opponent_party");
+    int opponent2 = SpecEligibleCount(s, e, "opponent2");
+    // The player fills both of their slots unless a partner or the totem
+    // layout takes the second one.
+    int playerNeed = (dbl || trainerDouble || tag) && !totem ? 2 : 1;
+    if (player < playerNeed) {
+        snprintf(message, cap, "start_battle: %s needs %d eligible player mons, and the spec has %d",
+                 type, playerNeed, player); return message;
+    }
+    long ids[3] = {0, 0, 0};
+    const char *names[3] = {"trainer_id", "trainer_id2", "partner_id"};
+    int present[3];
+    for (int i = 0; i < 3; i++) present[i] = JsonLong(s, e, names[i], &ids[i]);
+    int records = (int)NARC_GetMemberCountByIndexPair(NARC_INDEX_POKETOOL__TRAINER__TRDATA);
+    // Which records this shape reads, and how many mons each enemy slot needs
+    // from its record. A trainer double puts one record on both enemy slots.
+    int need[3] = {0, 0, 0};
+    if (trainer) need[0] = 1;
+    if (trainerDouble) need[0] = 2;
+    if (tag) need[0] = need[1] = 1;
+    if (partner) need[2] = 1;
+    if (partnerTrainer) need[0] = need[1] = need[2] = 1;
+    for (int i = 0; i < 3; i++) {
+        if (!need[i]) continue;
+        if (!present[i] && !(trainer && i == 0)) {
+            snprintf(message, cap, "start_battle: %s needs %s", type, names[i]); return message;
+        }
+        long id = present[i] ? ids[i] : 1;
+        if (id < 1 || (records && id >= records)) {
+            snprintf(message, cap, "start_battle: %s %ld isn't a trainer record (1-%d)",
+                     names[i], id, records - 1); return message;
+        }
+        int size = (int)Trainer_LoadParam((int)id, TRDATA_PARTY_SIZE);
+        if (size < need[i]) {
+            snprintf(message, cap, "start_battle: %s %ld has %d mons, and %s needs %d",
+                     names[i], id, size, type, need[i]); return message;
+        }
+    }
+    if (partner) {
+        if (opponent < 1 || opponent2 < 1) {
+            snprintf(message, cap, "start_battle: partner needs a wild mon in opponent and opponent2 "
+                     "(got %d and %d)", opponent, opponent2); return message;
+        }
+        return NULL;
+    }
+    if (trainerDouble || tag || partnerTrainer) return NULL; // real parties, checked above
+    int opponentNeed = (dbl || totem) ? 2 : 1;
+    if (opponent < opponentNeed) {
+        snprintf(message, cap, "start_battle: %s needs %d eligible opponent mons, and the spec has %d",
+                 type, opponentNeed, opponent); return message;
+    }
+    return NULL;
+}
+
 // ------------------------------------------------------------ task
 typedef struct {
     int state;
@@ -329,6 +431,7 @@ static BOOL FieldTask_HeadlessBattle(FieldTask *task) {
         if (isPartner) {
             // A partner wild encounter puts one wild mon in each enemy party.
             opp = ForEachMon(s, e, "opponent", fsys, dto->parties[BATTLER_ENEMY_1]);
+            if (opp == 0) opp = ForEachMon(s, e, "opponent_party", fsys, dto->parties[BATTLER_ENEMY_1]);
             opp += ForEachMon(s, e, "opponent2", fsys, dto->parties[BATTLER_ENEMY_2]);
         } else if (!isTrainerDouble && !isTag && !isPartnerTrainer) {
             Party_Init(dto->parties[BATTLER_ENEMY_1]);
@@ -410,6 +513,15 @@ int HeadlessBattle_Start(const char *line, char *reply, size_t cap) {
     } else {
         // Inline: the whole command line carries the spec fields.
         spec = malloc(strlen(line) + 1); strcpy(spec, line);
+    }
+    char problem[256];
+    if (ValidateSpec(spec, problem, sizeof(problem))) {
+        // One clear message, and nothing has moved: no task, no party or bag
+        // swap, no LCRNG seeding and no battle seed override.
+        fprintf(stderr, "%s\n", problem);
+        snprintf(reply, cap, "{\"ok\":false,\"error\":\"%s\"}", problem);
+        free(spec);
+        return 1;
     }
     // Like the field's own event start (FieldInput_Process): close the map-name
     // popup first, or its task keeps running while the field tears down and

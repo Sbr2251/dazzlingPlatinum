@@ -34,6 +34,7 @@
 #include "fx_remaster.h"
 #include "fx_weather.h"
 #include "map_header_data.h"
+#include "math_util.h"
 #include "map_object.h"
 #include "player_avatar.h"
 #include "script_manager.h"
@@ -1030,6 +1031,11 @@ int HeadlessGame_State(const char *line, char *reply, size_t cap) {
     if (strstr(line, "\"memory\"")) {
         OutFmt(&o, ",");
         OutMemory(&o);
+    }
+    // Requested random state, so a test can prove a rejected spec moved nothing.
+    if (strstr(line, "\"seed\"")) {
+        OutFmt(&o, ",\"seed\":{\"lcrng\":%u,\"battle_override\":%u}",
+            LCRNG_GetSeed(), BattleEvents_GetSeedOverride());
     }
     // Requested bag counts: {"bag":["ITEM_X",...]}
     if (strstr(line, "\"bag\"")) {
