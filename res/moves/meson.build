@@ -10,6 +10,7 @@ move_data = custom_target('move_data',
         'move_data.narc',
         'anim_scripts.order',
         'move_scripts.order',
+        'move_trait_table.h',
         move_text_bank_names,
     ],
 
@@ -27,7 +28,8 @@ move_data = custom_target('move_data',
 move_anim_scripts_order = move_data[1]
 move_scripts_order = move_data[2]
 move_data_outputs = move_data.to_list()
-move_text_banks = move_data_outputs.slice(3, move_data_outputs.length())
+h_headers += move_data[3]
+move_text_banks = move_data_outputs.slice(4, move_data_outputs.length())
 
 anim_script_srcs = files(
     '.shared/anim_0468_0474.s',

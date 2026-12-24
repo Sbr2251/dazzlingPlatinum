@@ -48,6 +48,26 @@ void *NARC_AllocAndReadWholeMemberWithSize(enum NarcID narcID, int memberIndex, 
 BOOL NARC_ReadMemberAt(const NARC *narc, u32 memberIndex, u32 offset, u32 size, void *dest);
 
 /*
+ * Checked reads. These log the archive, member and range and return FALSE
+ * without touching the destination when the archive is missing or malformed,
+ * the range leaves its member, or the buffer is too small. The unchecked
+ * calls below cannot say no, so a failure there is a controlled content
+ * error in every build. Member reads stay inside their member, while the
+ * cursor calls are a stream over the whole validated archive.
+ */
+BOOL NARC_TryReadMemberByIndexPair(void *dest, u32 destCapacity, enum NarcID narcID, int memberIndex, int offset, int bytesToRead);
+BOOL NARC_TryReadWholeMemberByIndexPair(void *dest, u32 destCapacity, enum NarcID narcID, int memberIndex);
+BOOL NARC_TryGetMemberSizeByIndexPair(enum NarcID narcID, int memberIndex, u32 *size);
+BOOL NARC_TryGetFileCountByIndexPair(enum NarcID narcID, u32 *count);
+BOOL NARC_TryAllocAndReadWholeMemberByIndexPair(enum NarcID narcID, int memberIndex, enum HeapID heapID, void **dest, u32 *size);
+BOOL NARC_TryReadWholeMember(NARC *narc, u32 memberIndex, void *dest, u32 destCapacity);
+BOOL NARC_TryReadFile(NARC *narc, u32 bytesToRead, void *dest, u32 destCapacity);
+BOOL NARC_TrySeek(NARC *narc, u32 offset);
+
+/* A whole-member read into a buffer whose size the caller can name. */
+void NARC_ReadWholeMemberByIndexPairWithCapacity(void *dest, u32 destCapacity, enum NarcID narcID, int memberIndex);
+
+/*
  * Reads a portion of an archive member into an existing buffer
  *
  * @param dest:           Pointer to destination buffer, should be large enough to hold the data
@@ -165,5 +185,18 @@ void NARC_SetCursor(NARC *narc, u32 offset);
  * @returns: Number of archive members
  */
 u16 NARC_GetFileCount(NARC *narc);
+
+/*
+ * Reloads the script and message archives as one generation for the debug
+ * hot-reload path. Fresh copies of scr_seq and pl_msg are validated together
+ * and published together, while handles opened earlier keep reading the
+ * generation they pinned. A failure leaves both archives as they were.
+ *
+ * @returns: TRUE with the fresh current-map member sizes, even when a size
+ *           hasn't changed; FALSE when neither archive moved.
+ */
+/* A view into the handle's pinned generation, valid until NARC_dtor. */
+BOOL NARC_MemberView(const NARC *narc, u32 memberIndex, const u8 **bytes, u32 *size);
+BOOL NARC_ReloadDebugScriptArchives(u32 scriptMember, u32 textBank, u32 *scriptBytes, u32 *textBytes);
 
 #endif // POKEPLATINUM_NARC_H

@@ -99,6 +99,7 @@ Implemented (step 2). `SIM_CONTROL=stdio` implies `SIM_HEADLESS=1`.
 | `{"cmd":"step","frames":N}` | Run N frames with no keys held. `frames` defaults to 1. |
 | `{"cmd":"press","keys":["A","UP"],"frames":N}` | Hold the named keys (`A B X Y L R START SELECT UP DOWN LEFT RIGHT`) for N frames while stepping. |
 | `{"cmd":"touch","x":X,"y":Y,"frames":N}` | Touch the bottom screen at DS coordinates (256x192) for N frames while stepping. The panel is pulsed on long touches (2 frames down, 14 frames up), so the game - which only sees a touch on the 0->1 edge - gets a fresh press every 16 frames for the whole command; a single held touch would register only on its first frame, before a touch-only battle menu (party SHIFT card, Use-next-Pokemon buttons) has finished opening. Short taps (<=10 frames) produce exactly one press, so chained menus are not double-tapped. |
+| `{"cmd":"archive_probe","action":...}` | Production archive readers for tests (learnset level-up/reminder/inheritance, held message loader, species name, heap poison); throwaway state only. |
 | `{"cmd":"reload_scripts"}` | Script hot-reload (debug): re-read the current map's scripts and text bank from disk (see "Script hot-reload" below). Errors when not in the field or while a script is running. |
 | `{"cmd":"screenshot","path":"..."}` | Write the last rendered frame to a BMP at `path`. |
 | `{"cmd":"state", ...}` | Game state (below; step 3 for the full fields). |
@@ -217,7 +218,7 @@ hand-maintained. `LOCALID_*` ids are scoped to the current map.
  "script":{"id":N,"offset":N} | null,
  "message_waiting":true|false,
  "signpost_active":true|false,
- "party":[{"species":"SPECIES_X","species_id":N,"level":N,"hp":N,"max_hp":N,"held_item":"ITEM_X"}],
+ "party":[{"species":"SPECIES_X","species_id":N,"level":N,"hp":N,"max_hp":N,"held_item":"ITEM_X","form":N,"moves":["MOVE_X",...]}],
  "battle":{"turn":N,"waiting":true|false,
            "battlers":[{"battler":N,"species":"SPECIES_X","species_id":N,"level":N,"hp":N,"max_hp":N,"held_item":"ITEM_X"}]},
  "vars":{"VAR_X":N},"flags":{"FLAG_X":true},"bag":{"ITEM_X":N}}
@@ -297,10 +298,12 @@ Helper library and regression check:
 
 ## Script hot-reload (debug)
 
-Field scripts and their text are loaded on demand from their NARC files
-(`fielddata/script/scr_seq.narc`, `msgdata/pl_msg.narc`) every time a new
-script context starts - nothing is cached in RAM while no script is
-running. Editing a script therefore needs no game restart:
+Resident archives stay in RAM for the life of the process, and the two debug
+archives (`fielddata/script/scr_seq.narc`, `msgdata/pl_msg.narc`) read an
+owned copy from their first load rather than mapping the file. That's what
+makes an in-place rebuild safe: the running game never touches bytes the
+build is rewriting, and a reload can swap in fresh copies when you're ready.
+Every other archive keeps the mapping fast path where the platform has one.
 
 1. Edit `res/field/maps/<map>/scripts.s` (and/or its text in `res/text/`).
 2. Rebuild the script/text targets and the file-copy step that lays them
@@ -310,20 +313,34 @@ running. Editing a script therefore needs no game restart:
    (on the Mac build tree: the same target under `build_macos`; a plain
    incremental `ninja` does the same when only scripts/text changed).
 3. Reload: press **Reload Scripts** in the backtick GUI's pokeplatinum
-   window, or send `{"cmd":"reload_scripts"}` headless. The reply carries
-   the map name/id, script archive id, text bank id and the re-read sizes:
+   window, or send `{"cmd":"reload_scripts"}` headless. Both go through the
+   same path at a frame boundary, so they behave identically. The reply
+   carries the map name/id, script archive id, text bank id and the fresh
+   sizes, even when a size hasn't changed:
    `{"ok":true,"map":"MAP_HEADER_...","map_id":N,"script_archive":N,"text_bank":N,"script_bytes":N,"text_bytes":N}`.
    The next script that starts (talk, bg event, trainer sight) uses the
    rebuilt files.
 
-The reload is refused while a script is running (`"a script is running;
-reload deferred until it finishes"`; the GUI shows the same as a deferred
-message) - a running script context owns the old script buffer and message
-loader, and swapping files under it would corrupt its program counter.
-New script *labels* are resolved by their ordinal in the map's script file,
-so appending entries keeps existing script ids valid; adding a new object
-event for a new label still needs the map itself to reload (warp away and
-back), because object events load with the map.
+The two archives move as one generation. The reload reads and validates both
+candidates and the current map's members first, and only then publishes them
+together, so a missing, truncated or half-built file fails with
+`"reload failed: ..."` and leaves both archives on the generation they had.
+Handles opened before the reload — an on-demand message loader, say — keep
+reading the generation they pinned until they're freed.
+
+The reload is refused while a script is running anywhere in the field task
+chain, including below a child it called such as a map change
+(`"a script is running; reload deferred until it finishes"`; the GUI shows
+the same as a deferred message). It doesn't patch a live program counter,
+and it doesn't reload object events either: new script *labels* are resolved
+by their ordinal in the map's script file, so appending entries keeps
+existing script ids valid, while a new object event for a new label still
+needs the map itself to reload (warp away and back).
+
+`tools/dazzling/test/test_reload_scripts.py` drives this end to end, and
+`test_narc_resident.py` covers the parser, pinning and concurrent reads
+underneath it. `SIM_NARC_FORCE_HEAP=1` makes every archive read an owned copy,
+which is the Windows backing, for checking that path elsewhere.
 
 ## Asserts, crashes, watchdog
 

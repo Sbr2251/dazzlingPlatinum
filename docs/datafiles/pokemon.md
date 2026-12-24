@@ -194,7 +194,7 @@ The tool produces the following outputs:
 | ---------------------------------------- | ----------------------------------------------------------------- |
 | `pl_personal.narc`                       | `SpeciesData` entries for every species and alternate form.       |
 | `evo.narc`                               | `SpeciesEvolution` entries.                                       |
-| `wotbl.narc`                             | Level-up learnset entries for every species.                      |
+| `wotbl2.narc`                             | Level-up learnset entries for every species.                      |
 | `height.narc`                            | Per-gender sprite Y-offsets (4 files per National Dex species).   |
 | `pl_poke_data.narc`                      | `SpeciesSpriteData` for all National Dex species.                 |
 | `ppark.narc`                             | `SpeciesPalPark` data for all National Dex species.               |

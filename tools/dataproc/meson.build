@@ -25,7 +25,7 @@ subdir('src/common')
 cc = meson.get_compiler('c', native: true)
 speciesproc_exe = executable(
     'speciesproc',
-    sources: [ files('src/speciesproc.c'), c_consts_generators ],
+    sources: [ files('src/speciesproc.c', '../../src/learnset_format.c'), c_consts_generators ],
     c_args: dataproc_cflags,
     include_directories: [ public_includes, toplevel_includes ],
     dependencies: [

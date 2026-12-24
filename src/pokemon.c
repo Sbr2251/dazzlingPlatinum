@@ -1,6 +1,8 @@
 #include "pokemon.h"
 
 #include <nitro.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "constants/charcode.h"
@@ -268,6 +270,7 @@ static u16 Pokemon_GetNatureStatValue(u8 monNature, u16 monStatValue, u8 statTyp
 static u8 BoxPokemon_IsShiny(BoxPokemon *boxMon);
 static inline BOOL Pokemon_InlineIsPersonalityShiny(u32 monOTID, u32 monPersonality);
 static void BoxPokemon_SetDefaultMoves(BoxPokemon *boxMon);
+static __attribute__((noreturn)) void Pokemon_LearnsetContentError(int monSpecies, int monForm, u32 length, const char *detail);
 static u16 BoxPokemon_AddMove(BoxPokemon *boxMon, u16 moveID);
 static void BoxPokemon_ReplaceMove(BoxPokemon *boxMon, u16 moveID);
 static void BoxPokemon_SetMoveSlot(BoxPokemon *boxMon, u16 moveID, u8 moveSlot);
@@ -1092,7 +1095,7 @@ static u32 BoxPokemon_GetDataInternal(BoxPokemon *boxMon, enum PokemonDataParam 
     case MON_DATA_NICKNAME:
         if (boxMon->checksumFailed) {
             // TODO confirm this should be SPECIES_BAD_EGG (lines up with checksum failure check but not throughly checked this call tree)
-            MessageLoader_GetSpeciesName(SPECIES_BAD_EGG, 0, dest);
+            MessageLoader_GetSpeciesName(SPECIES_BAD_EGG, 0, dest, MON_NAME_LEN + 1);
         } else {
             charcode_t *buf = dest;
 
@@ -1257,7 +1260,7 @@ static u32 BoxPokemon_GetDataInternal(BoxPokemon *boxMon, enum PokemonDataParam 
         break;
 
     case MON_DATA_SPECIES_NAME:
-        MessageLoader_GetSpeciesName(monDataBlockA->species, HEAP_ID_SYSTEM, dest);
+        MessageLoader_GetSpeciesName(monDataBlockA->species, HEAP_ID_SYSTEM, dest, MON_NAME_LEN + 1);
         break;
     }
 
@@ -1653,10 +1656,11 @@ static void BoxPokemon_SetDataInternal(BoxPokemon *boxMon, enum PokemonDataParam
         break;
 
     case MON_DATA_NICKNAME_AND_FLAG: {
-        charcode_t baseName[MON_NAME_LEN + 1];
-
-        MessageLoader_GetSpeciesName(monDataBlockA->species, HEAP_ID_SYSTEM, baseName);
-        monDataBlockB->hasNickname = CharCode_Compare(baseName, u16Value);
+        // Full name, not the save field's truncation: Fletchinder doesn't
+        // fit a nickname, and typing its first ten letters is a nickname.
+        String *baseName = MessageLoader_GetSpeciesNameString(monDataBlockA->species, HEAP_ID_SYSTEM);
+        monDataBlockB->hasNickname = CharCode_Compare(baseName->data, u16Value);
+        String_Free(baseName);
     }
         // fall-through
     case MON_DATA_NICKNAME:
@@ -1666,13 +1670,11 @@ static void BoxPokemon_SetDataInternal(BoxPokemon *boxMon, enum PokemonDataParam
         break;
 
     case MON_DATA_NICKNAME_STRING_AND_FLAG: {
-        charcode_t baseName[MON_NAME_LEN + 1];
         charcode_t nickname[MON_NAME_LEN + 1];
-
-        MessageLoader_GetSpeciesName(monDataBlockA->species, HEAP_ID_SYSTEM, baseName);
+        String *baseName = MessageLoader_GetSpeciesNameString(monDataBlockA->species, HEAP_ID_SYSTEM);
         String_ToChars(value, nickname, NELEMS(nickname));
-
-        monDataBlockB->hasNickname = CharCode_Compare(baseName, nickname);
+        monDataBlockB->hasNickname = CharCode_Compare(baseName->data, nickname);
+        String_Free(baseName);
     }
         // fall-through
     case MON_DATA_NICKNAME_STRING:
@@ -1817,10 +1819,10 @@ static void BoxPokemon_SetDataInternal(BoxPokemon *boxMon, enum PokemonDataParam
         break;
 
     case MON_DATA_SPECIES_NAME: {
-        String *string = MessageUtil_SpeciesName(monDataBlockA->species, HEAP_ID_SYSTEM);
-
-        String_ToChars(string, monDataBlockC->nickname, NELEMS(monDataBlockC->nickname));
-        String_Free(string);
+        // The longest correct prefix, properly ended. A name that doesn't
+        // fit the save field shouldn't save as eleven zeroes.
+        MessageLoader_GetSpeciesName(monDataBlockA->species, HEAP_ID_SYSTEM,
+            monDataBlockC->nickname, NELEMS(monDataBlockC->nickname));
 
         break;
     }
@@ -2375,7 +2377,7 @@ u32 Pokemon_GetSpeciesBaseExpAt(int monSpecies, int monLevel)
 static void Pokemon_LoadExperienceTableOf(enum ExpRate monExpRate, u32 *monExpTable)
 {
     GF_ASSERT(monExpRate < EXP_RATE_COUNT);
-    NARC_ReadWholeMemberByIndexPair(monExpTable, NARC_INDEX_POKETOOL__PERSONAL__PL_GROWTBL, monExpRate);
+    NARC_ReadWholeMemberByIndexPairWithCapacity(monExpTable, (MAX_POKEMON_LEVEL + 1) * sizeof(u32), NARC_INDEX_POKETOOL__PERSONAL__PL_GROWTBL, monExpRate);
 }
 
 static u32 Pokemon_GetExpRateBaseExpAt(enum ExpRate monExpRate, int monLevel)
@@ -3240,8 +3242,8 @@ u8 LoadPokemonSpriteYOffset(u16 species, u8 gender, u8 face, u8 form, u32 person
         break;
     }
 
-    u8 result;
-    NARC_ReadWholeMemberByIndexPair(&result, narcID, memberIndex);
+    u8 result = 0;
+    NARC_ReadWholeMemberByIndexPairWithCapacity(&result, sizeof(result), narcID, memberIndex);
     return result;
 }
 
@@ -3684,27 +3686,28 @@ u16 Pokemon_GetBaseSpeciesForBattle(const u16 species)
 static void BoxPokemon_SetDefaultMoves(BoxPokemon *boxMon)
 {
     BOOL reencrypt; // must pre-declare to match
-    u16 *monLevelUpMoves = Heap_Alloc(HEAP_ID_SYSTEM, sizeof(SpeciesLearnset));
     reencrypt = BoxPokemon_EnterDecryptionContext(boxMon);
 
     u16 monSpecies = BoxPokemon_GetValue(boxMon, MON_DATA_SPECIES, NULL);
     int monForm = BoxPokemon_GetValue(boxMon, MON_DATA_FORM, NULL);
     u8 monLevel = BoxPokemon_GetLevel(boxMon);
+    int count;
+    SpeciesLearnsetEntry *learnset = Pokemon_LoadLevelUpMovesOf(monSpecies, monForm, HEAP_ID_SYSTEM, &count);
 
-    Pokemon_LoadLevelUpMovesOf(monSpecies, monForm, monLevelUpMoves);
-
-    for (int i = 0; monLevelUpMoves[i] != LEARNSET_SENTINEL_ENTRY; i++) {
-        if ((monLevelUpMoves[i] & 0xFE00) <= monLevel << 9) {
-            u16 monLevelUpMoveID = monLevelUpMoves[i] & 0x1FF;
-            if (BoxPokemon_AddMove(boxMon, monLevelUpMoveID) == LEARNSET_ALL_SLOTS_FILLED) {
-                BoxPokemon_ReplaceMove(boxMon, monLevelUpMoveID);
+    // The scan stops at the first level that's too high rather than skipping
+    // it. Banette's authored order relies on that, so the entries stay in
+    // source order and this loop keeps its break.
+    for (int i = 0; i < count; i++) {
+        if (learnset[i].level <= monLevel) {
+            if (BoxPokemon_AddMove(boxMon, learnset[i].move) == LEARNSET_ALL_SLOTS_FILLED) {
+                BoxPokemon_ReplaceMove(boxMon, learnset[i].move);
             }
         } else {
             break;
         }
     }
 
-    Heap_Free(monLevelUpMoves);
+    Heap_Free(learnset);
     BoxPokemon_ExitDecryptionContext(boxMon, reencrypt);
 }
 
@@ -3800,33 +3803,25 @@ static void BoxPokemon_SetMoveSlot(BoxPokemon *boxMon, u16 moveID, u8 moveSlot)
 u16 Pokemon_LevelUpMove(Pokemon *mon, int *index, u16 *moveID)
 {
     u16 result = MOVE_NONE;
-    u16 *monLevelUpMoves = Heap_Alloc(HEAP_ID_SYSTEM, sizeof(SpeciesLearnset));
     u16 monSpecies = Pokemon_GetValue(mon, MON_DATA_SPECIES, NULL);
     int monForm = Pokemon_GetValue(mon, MON_DATA_FORM, NULL);
     u8 monLevel = Pokemon_GetValue(mon, MON_DATA_LEVEL, NULL);
+    int count;
+    SpeciesLearnsetEntry *learnset = Pokemon_LoadLevelUpMovesOf(monSpecies, monForm, HEAP_ID_SYSTEM, &count);
 
-    Pokemon_LoadLevelUpMovesOf(monSpecies, monForm, monLevelUpMoves);
-
-    if (monLevelUpMoves[*index] == LEARNSET_SENTINEL_ENTRY) {
-        Heap_Free(monLevelUpMoves);
-        return MOVE_NONE;
+    if (*index < 0) {
+        *index = 0;
     }
-
-    while ((monLevelUpMoves[*index] & 0xFE00) != monLevel << 9) {
+    while (*index < count && learnset[*index].level != monLevel) {
         (*index)++;
-        if (monLevelUpMoves[*index] == LEARNSET_SENTINEL_ENTRY) {
-            Heap_Free(monLevelUpMoves);
-            return MOVE_NONE;
-        }
     }
-
-    if ((monLevelUpMoves[*index] & 0xFE00) == monLevel << 9) {
-        *moveID = monLevelUpMoves[*index] & 0x1FF;
+    if (*index < count) {
+        *moveID = learnset[*index].move;
         (*index)++;
         result = Pokemon_AddMove(mon, *moveID);
     }
 
-    Heap_Free(monLevelUpMoves);
+    Heap_Free(learnset);
     return result;
 }
 
@@ -3991,21 +3986,21 @@ s8 Pokemon_GetFlavorAffinityOf(u32 monPersonality, enum Flavor flavor)
     return sNatureFlavorAffinities[monNature][flavor];
 }
 
-int Pokemon_LoadLevelUpMoveIdsOf(int monSpecies, int monForm, u16 *monLevelUpMoveIDs)
+u16 *Pokemon_LoadLevelUpMoveIdsOf(int monSpecies, int monForm, enum HeapID heapID, int *count)
 {
-    u16 *monLevelUpMoves = Heap_Alloc(HEAP_ID_SYSTEM, sizeof(SpeciesLearnset));
+    SpeciesLearnsetEntry *learnset = Pokemon_LoadLevelUpMovesOf(monSpecies, monForm, heapID, count);
+    u16 *moveIDs = Heap_Alloc(heapID, sizeof(u16) * (*count != 0 ? *count : 1));
 
-    Pokemon_LoadLevelUpMovesOf(monSpecies, monForm, monLevelUpMoves);
-
-    int result = 0;
-
-    while (monLevelUpMoves[result] != LEARNSET_ALL_SLOTS_FILLED) {
-        monLevelUpMoveIDs[result] = monLevelUpMoves[result] & 0x1FF;
-        result++;
+    if (moveIDs == NULL) {
+        Heap_Free(learnset);
+        Pokemon_LearnsetContentError(monSpecies, monForm, 0, "cannot allocate the move id list");
+    }
+    for (int i = 0; i < *count; i++) {
+        moveIDs[i] = learnset[i].move;
     }
 
-    Heap_Free(monLevelUpMoves);
-    return result;
+    Heap_Free(learnset);
+    return moveIDs;
 }
 
 void Pokemon_ApplyPokerus(Party *party)
@@ -4447,10 +4442,48 @@ BOOL Pokemon_SetRotomForm(Pokemon *mon, int form, int moveSlot)
     return TRUE;
 }
 
-void Pokemon_LoadLevelUpMovesOf(int monSpecies, int monForm, u16 *monLevelUpMoves)
+static __attribute__((noreturn)) void Pokemon_LearnsetContentError(int monSpecies, int monForm, u32 length, const char *detail)
 {
-    monSpecies = Pokemon_GetFormNarcIndex(monSpecies, monForm);
-    NARC_ReadWholeMemberByIndexPair(monLevelUpMoves, NARC_INDEX_POKETOOL__PERSONAL__WOTBL, monSpecies);
+    fprintf(stderr, "[learnset] content error: species %d form %d, %u-byte member, format version %d expected: %s\n",
+        monSpecies, monForm, length, LEARNSET_FORMAT_VERSION, detail);
+    fflush(stderr);
+    abort();
+}
+
+SpeciesLearnsetEntry *Pokemon_LoadLevelUpMovesOf(int monSpecies, int monForm, enum HeapID heapID, int *count)
+{
+    int member = Pokemon_GetFormNarcIndex(monSpecies, monForm);
+    NARC *narc = NARC_ctor(NARC_INDEX_POKETOOL__PERSONAL__WOTBL, HEAP_ID_SYSTEM);
+    const u8 *bytes = NULL;
+    u32 length = 0;
+    char error[256];
+    size_t entries = 0;
+    SpeciesLearnsetEntry *learnset;
+
+    // Validate the pinned view itself. The FAT span is untrusted, so it
+    // doesn't get to size an allocation or a copy before the decoder has
+    // checked the version, exact length, count and every reference.
+    if (narc == NULL || NARC_MemberView(narc, member, &bytes, &length) == FALSE) {
+        if (narc != NULL) NARC_dtor(narc);
+        Pokemon_LearnsetContentError(monSpecies, monForm, length, "the learnset archive member is unreadable");
+    }
+    if (!Learnset_Decode(bytes, length, MAX_MOVES, NULL, 0, &entries, error, sizeof(error))) {
+        NARC_dtor(narc);
+        Pokemon_LearnsetContentError(monSpecies, monForm, length, error);
+    }
+    learnset = Heap_Alloc(heapID, sizeof(*learnset) * (entries != 0 ? entries : 1));
+    if (learnset == NULL) {
+        NARC_dtor(narc);
+        Pokemon_LearnsetContentError(monSpecies, monForm, length, "cannot allocate the decoded learnset");
+    }
+    if (!Learnset_Decode(bytes, length, MAX_MOVES, learnset, entries, NULL, error, sizeof(error))) {
+        NARC_dtor(narc);
+        Heap_Free(learnset);
+        Pokemon_LearnsetContentError(monSpecies, monForm, length, error);
+    }
+    NARC_dtor(narc);
+    *count = (int)entries;
+    return learnset;
 }
 
 void PlayCryWithParams(ChatotCry *chatotCry, enum PokemonCryMod cryMod, u16 species, int form, int pan, int volume, int forceDefaultChatot, enum HeapID heapID)
@@ -4665,7 +4698,7 @@ void sub_020780C4(Pokemon *mon, u32 monPersonality)
 
 static void SpeciesData_LoadSpecies(int monSpecies, SpeciesData *speciesData)
 {
-    NARC_ReadWholeMemberByIndexPair(speciesData, NARC_INDEX_POKETOOL__PERSONAL__PL_PERSONAL, monSpecies);
+    NARC_ReadWholeMemberByIndexPairWithCapacity(speciesData, sizeof(*speciesData), NARC_INDEX_POKETOOL__PERSONAL__PL_PERSONAL, monSpecies);
 }
 
 static void SpeciesData_LoadForm(int monSpecies, int monForm, SpeciesData *speciesData)
@@ -4676,7 +4709,7 @@ static void SpeciesData_LoadForm(int monSpecies, int monForm, SpeciesData *speci
     const MegaEvolutionData *megaData = MegaEvolution_GetFormData(monSpecies, monForm);
 
     monSpecies = Pokemon_GetFormNarcIndex(monSpecies, monForm);
-    NARC_ReadWholeMemberByIndexPair(speciesData, NARC_INDEX_POKETOOL__PERSONAL__PL_PERSONAL, monSpecies);
+    NARC_ReadWholeMemberByIndexPairWithCapacity(speciesData, sizeof(*speciesData), NARC_INDEX_POKETOOL__PERSONAL__PL_PERSONAL, monSpecies);
 
     if (megaData != NULL) {
         speciesData->baseStats.hp = megaData->baseStats[0];
@@ -4694,7 +4727,10 @@ static void SpeciesData_LoadForm(int monSpecies, int monForm, SpeciesData *speci
 
 static void LoadSpeciesEvolutions(int monSpecies, SpeciesEvolution speciesEvolutions[MAX_EVOLUTIONS])
 {
-    NARC_ReadWholeMemberByIndexPair(speciesEvolutions, NARC_INDEX_POKETOOL__PERSONAL__EVO, monSpecies);
+    // The member carries alignment padding after the entries, so the read
+    // asks for the entries alone rather than the whole member.
+    NARC_ReadFromMemberByIndexPair(speciesEvolutions, NARC_INDEX_POKETOOL__PERSONAL__EVO, monSpecies, 0,
+        sizeof(SpeciesEvolution) * MAX_EVOLUTIONS);
 }
 
 static void Pokemon_EncryptData(void *data, u32 bytes, u32 seed)
@@ -4809,7 +4845,7 @@ static void *BoxPokemon_GetDataBlock(BoxPokemon *boxMon, u32 personality, enum P
     return result;
 }
 
-// pl_personal and wotbl hold every species up to SPECIES_BAD_EGG, then the forms with data of
+// pl_personal and wotbl2 hold every species up to SPECIES_BAD_EGG, then the forms with data of
 // their own, in res/pokemon/form_registry.json order (datagen_species). The vanilla numbers
 // (Deoxys-Attack at 496, ...) only held while Arceus was the last species.
 #define FORM_NARC_INDEX_START    (SPECIES_BAD_EGG + 1)

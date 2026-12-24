@@ -23,6 +23,9 @@
         "MOVE_FLAG_CAN_PROTECT",
         "MOVE_FLAG_HIDES_SHADOWS"
     ],
+    "traits": [
+        "MOVE_TRAIT_PUNCH"
+    ],
     "contest": {
         "effect": "CONTEST_EFFECT_UNIQUE_JUDGE",
         "type": "CONTEST_TYPE_TOUGH"

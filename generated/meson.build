@@ -69,6 +69,7 @@ metang_generators = {
     'move_contest_effects': { 'type': 'enum', 'tag': 'MoveContestEffect' },
     'move_flags': { 'type': 'mask', 'tag': 'MoveFlag' },
     'move_ranges': { 'type': 'mask', 'tag': 'MoveRange', 'extra': ['--no-auto'] },
+    'move_traits': { 'type': 'mask', 'tag': 'MoveTrait' },
     'movement_actions': { 'type': 'enum', 'tag': 'MovementAction' },
     'movement_types': { 'type': 'enum', 'tag': 'MovementType' },
     'moves': { 'type': 'enum', 'tag': 'Move' },

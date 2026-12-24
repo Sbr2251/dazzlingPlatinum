@@ -669,10 +669,11 @@ s8 Pokemon_GetFlavorAffinityOf(u32 monPersonality, enum Flavor flavor);
  *
  * @param monSpecies
  * @param monForm
- * @param[out] monLevelUpMoveIDs Pointer to a u16 array for storing the level up moves
- * @return int
+ * @param heapID
+ * @param[out] count How many move ids the array holds
+ * @return A count-sized array the caller frees
  */
-int Pokemon_LoadLevelUpMoveIdsOf(int monSpecies, int monForm, u16 *monLevelUpMoveIDs);
+u16 *Pokemon_LoadLevelUpMoveIdsOf(int monSpecies, int monForm, enum HeapID heapID, int *count);
 
 void Pokemon_ApplyPokerus(Party *party);
 u8 Pokemon_HasPokerus(Party *party, u8 param1);
@@ -794,9 +795,12 @@ BOOL Pokemon_SetRotomForm(Pokemon *mon, int form, int moveSlot);
  *
  * @param monSpecies
  * @param monForm
- * @param[out] monLevelUpMoves Pointer to a u16 array to store the move table
+ * @param heapID
+ * @param[out] count How many entries the learnset holds
+ * @return Counted entries in source order, which the caller frees. Malformed
+ *         or incompatible data stops with a content error naming the species.
  */
-void Pokemon_LoadLevelUpMovesOf(int monSpecies, int monForm, u16 *monLevelUpMoves);
+SpeciesLearnsetEntry *Pokemon_LoadLevelUpMovesOf(int monSpecies, int monForm, enum HeapID heapID, int *count);
 
 /**
  * @brief Play a Pokemon's cry, according to the given species and form number.

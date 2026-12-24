@@ -683,7 +683,7 @@ static void ov62_02241954(UnkStruct_0208C06C *param0, int param1)
         v2 = MessageLoader_GetNewString(param0->unk_14.unk_34, 125);
     } else {
         v2 = String_Init(255, HEAP_ID_102);
-        MessageLoader_GetSpeciesName(param1, 102, v3);
+        MessageLoader_GetSpeciesName(param1, 102, v3, sizeof(v3) / sizeof(v3[0]));
         String_CopyChars(v2, v3);
     }
 

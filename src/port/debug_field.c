@@ -22,6 +22,10 @@ void DEBUG_SetFieldSystem(FieldSystem * fieldSystem) {
     s_fieldSystem = fieldSystem;
 }
 
+// Both callers run at a frame boundary on the game thread: the headless
+// control loop blocks at the end of a rendered frame, and the debug GUI
+// draws inside that same render while game logic waits for the vblank. That
+// is why the reload can swap generations here without queuing work.
 DebugReloadResult DEBUG_ReloadMapScripts(void) {
     DebugReloadResult result = { 0, 0, -1, 0, 0, 0, 0 };
 

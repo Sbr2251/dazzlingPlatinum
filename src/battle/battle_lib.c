@@ -3584,21 +3584,6 @@ int Battler_CountMoves(BattleSystem *battleSys, BattleContext *battleCtx, int ba
     return i;
 }
 
-static u16 sSoundMoves[] = {
-    MOVE_GROWL,
-    MOVE_ROAR,
-    MOVE_SING,
-    MOVE_SUPERSONIC,
-    MOVE_SCREECH,
-    MOVE_SNORE,
-    MOVE_UPROAR,
-    MOVE_METAL_SOUND,
-    MOVE_GRASS_WHISTLE,
-    MOVE_HYPER_VOICE,
-    MOVE_BUG_BUZZ,
-    MOVE_CHATTER,
-};
-
 int BattleSystem_TriggerImmunityAbility(BattleContext *battleCtx, int attacker, int defender)
 {
     int subscript = 0, moveType;
@@ -3636,13 +3621,12 @@ int BattleSystem_TriggerImmunityAbility(BattleContext *battleCtx, int attacker, 
         subscript = subscript_absorb_and_boost_fire_type_moves;
     }
 
-    if (Battler_IgnorableAbility(battleCtx, attacker, defender, ABILITY_SOUNDPROOF) == TRUE) {
-        for (int i = 0; i < NELEMS(sSoundMoves); i++) {
-            if (sSoundMoves[i] == battleCtx->moveCur) {
-                subscript = subscript_blocked_by_soundproof;
-                break;
-            }
-        }
+    // The trait comes from the move's data.json. Heal Bell and Perish Song
+    // aren't sound moves here: each keeps its own Soundproof case in its
+    // effect code, and Battler_IgnorableAbility still lets Mold Breaker by.
+    if (Battler_IgnorableAbility(battleCtx, attacker, defender, ABILITY_SOUNDPROOF) == TRUE
+        && (MoveTable_Traits(battleCtx->moveCur) & MOVE_TRAIT_SOUND) != 0) {
+        subscript = subscript_blocked_by_soundproof;
     }
 
     if (Battler_IgnorableAbility(battleCtx, attacker, defender, ABILITY_MOTOR_DRIVE) == TRUE
@@ -6691,24 +6675,6 @@ static const Fraction sStatStageBoosts[] = {
     { 40, 10 }, // +6
 };
 
-static const u16 sPunchingMoves[] = {
-    MOVE_ICE_PUNCH,
-    MOVE_FIRE_PUNCH,
-    MOVE_THUNDER_PUNCH,
-    MOVE_MACH_PUNCH,
-    MOVE_FOCUS_PUNCH,
-    MOVE_DIZZY_PUNCH,
-    MOVE_DYNAMIC_PUNCH,
-    MOVE_HAMMER_ARM,
-    MOVE_MEGA_PUNCH,
-    MOVE_COMET_PUNCH,
-    MOVE_METEOR_MASH,
-    MOVE_SHADOW_PUNCH,
-    MOVE_DRAIN_PUNCH,
-    MOVE_BULLET_PUNCH,
-    MOVE_SKY_UPPERCUT
-};
-
 typedef struct DamageCalcParams {
     u16 species;
     s16 curHP;
@@ -7045,11 +7011,8 @@ int BattleSystem_CalcMoveDamage(BattleSystem *battleSys,
         movePower = movePower * 75 / 100;
     }
 
-    for (i = 0; i < NELEMS(sPunchingMoves); i++) {
-        if (sPunchingMoves[i] == move && attackerParams.ability == ABILITY_IRON_FIST) {
-            movePower = movePower * 12 / 10;
-            break;
-        }
+    if ((MoveTable_Traits(move) & MOVE_TRAIT_PUNCH) != 0 && attackerParams.ability == ABILITY_IRON_FIST) {
+        movePower = movePower * 12 / 10;
     }
 
     if (NO_CLOUD_NINE) {

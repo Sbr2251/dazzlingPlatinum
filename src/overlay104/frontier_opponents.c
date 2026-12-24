@@ -229,7 +229,7 @@ static u32 FrontierPokemon_Init(FrontierPokemon *mon, u16 narcIdx, u32 otID, u32
     }
 
     mon->friendship = friendship;
-    MessageLoader_GetSpeciesName(mon->species, heapID, &mon->nickname[0]);
+    MessageLoader_GetSpeciesName(mon->species, heapID, &mon->nickname[0], sizeof(mon->nickname) / sizeof(mon->nickname[0]));
 
     return personality;
 }

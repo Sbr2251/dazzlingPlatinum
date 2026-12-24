@@ -490,7 +490,7 @@ void WifiBattleTowerDownloadData_BuildOpponent(WifiBattleTowerDownloadData *down
     if (record->isAnonymous) {
         MessageLoader *msgLoader = MessageLoader_Init(MSG_LOADER_PRELOAD_ENTIRE_BANK, NARC_INDEX_MSGDATA__PL_MSG, TEXT_BANK_BATTLE_TOWER_RECORDS_APP, HEAP_ID_FIELD2);
 
-        MessageLoader_Get(msgLoader, BattleTowerRecordsApp_Text_Plato + record->anonymousNameIdx, trainer->trainerName);
+        MessageLoader_Get(msgLoader, BattleTowerRecordsApp_Text_Plato + record->anonymousNameIdx, trainer->trainerName, sizeof(trainer->trainerName) / sizeof(trainer->trainerName[0]));
         MessageLoader_Free(msgLoader);
     } else {
         MI_CpuCopy8(record->trainerName, trainer->trainerName, 16);

@@ -1,17 +1,36 @@
 #include "move_table.h"
 
 #include <nitro.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "constants/moves.h"
 
 #include "narc.h"
 
+#include "res/moves/move_trait_table.h"
+
 static void LoadMoveEntry(int move, MoveTable *entry);
 
 void MoveTable_Load(void *buf)
 {
-    NARC_ReadFromMemberByIndexPair(buf, NARC_INDEX_POKETOOL__WAZA__PL_WAZA_TBL, 0, 0, sizeof(MoveTable) * MAX_MOVES);
+    // Every move is its own archive member, so the table reads record by
+    // record with the record size as the buffer capacity, rather than
+    // leaning on the record size matching the archive padding.
+    MoveTable *table = buf;
+
+    for (int move = 0; move < MAX_MOVES; move++) {
+        LoadMoveEntry(move, &table[move]);
+    }
+}
+
+u32 MoveTable_Traits(int move)
+{
+    if (move < 0 || move >= MAX_MOVES) {
+        return 0;
+    }
+    return sMoveTraitTable[move];
 }
 
 u32 MoveTable_LoadParam(int move, enum MoveAttribute param)
@@ -82,5 +101,13 @@ u32 MoveTable_Get(MoveTable *entry, enum MoveAttribute param)
 
 static void LoadMoveEntry(int move, MoveTable *entry)
 {
-    NARC_ReadWholeMemberByIndexPair(entry, NARC_INDEX_POKETOOL__WAZA__PL_WAZA_TBL, move);
+    u32 size = NARC_GetMemberSizeByIndexPair(NARC_INDEX_POKETOOL__WAZA__PL_WAZA_TBL, move);
+
+    if (size != sizeof(*entry)) {
+        fprintf(stderr, "[narc] content error: move %d record holds %u bytes, not %zu\n",
+            move, size, sizeof(*entry));
+        abort();
+    }
+    NARC_ReadWholeMemberByIndexPairWithCapacity(entry, sizeof(*entry),
+        NARC_INDEX_POKETOOL__WAZA__PL_WAZA_TBL, move);
 }

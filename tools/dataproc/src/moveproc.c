@@ -11,6 +11,7 @@
 #include "generated/move_contest_effects.h"
 #include "generated/move_flags.h"
 #include "generated/move_ranges.h"
+#include "generated/move_traits.h"
 #include "generated/moves.h"
 #include "generated/pokemon_contest_types.h"
 #include "generated/pokemon_types.h"
@@ -19,7 +20,7 @@ static const char *enumFile = NULL;
 static const char *baseDir  = NULL;
 
 enum { A_MOVE_DATA };
-enum { F_ANIM_SCRIPTS, F_MOVE_SCRIPTS };
+enum { F_ANIM_SCRIPTS, F_MOVE_SCRIPTS, F_MOVE_TRAITS };
 enum {
     T_MOVE_NAMES,
     T_MOVE_NAMES_UPPERCASE,
@@ -32,6 +33,7 @@ enum {
 #define L_CLASS          "enum MoveClass"
 #define L_FLAG           "enum MoveFlag"
 #define L_RANGE          "enum MoveRange"
+#define L_TRAIT          "enum MoveTrait"
 #define L_CONTEST_TYPE   "enum PokemonContestType"
 #define L_TYPE           "enum PokemonType"
 
@@ -50,6 +52,7 @@ static Driver driver = {
         LOOKUP_ENUM("generated/move_classes.h",          L_CLASS),
         LOOKUP_ENUM("generated/move_flags.h",            L_FLAG),
         LOOKUP_ENUM("generated/move_ranges.h",           L_RANGE),
+        LOOKUP_ENUM("generated/move_traits.h",           L_TRAIT),
         LOOKUP_ENUM("generated/pokemon_contest_types.h", L_CONTEST_TYPE),
         LOOKUP_ENUM("generated/pokemon_types.h",         L_TYPE),
         { 0 },
@@ -64,6 +67,7 @@ static Driver driver = {
         .textFiles = (TextFile[]) {
             [F_ANIM_SCRIPTS] = { .filename = "anim_scripts.order" },
             [F_MOVE_SCRIPTS] = { .filename = "move_scripts.order" },
+            [F_MOVE_TRAITS]  = { .filename = "move_trait_table.h", .wrap = TEXT_FILE_WRAP_TEMPLATE },
             { 0 },
         },
 
@@ -77,7 +81,7 @@ static Driver driver = {
     },
 };
 
-static void ProcMove(dp_node root)
+static void ProcMove(dp_node root, size_t index, const char *name)
 {
     MoveTable data = {
         .class          = dp_u8(dp_lookup_at(root, ".class", L_CLASS)),
@@ -114,6 +118,32 @@ static void ProcMove(dp_node root)
     }
 
     Archive_Pack(A_MOVE_DATA, &data, sizeof(data));
+
+    // Traits travel in a generated lookup rather than the packed flags,
+    // whose eight bits are all spoken for. A move with no traits field has
+    // none, and every move gets its own row so the table can't fall behind
+    // the move list.
+    unsigned traits = 0;
+    char     listed[256] = "0";
+    size_t   used = 0;
+    const dp_node traitList = dp_try(root, ".traits");
+    if (!dp_missing(traitList)) {
+        for (dp_each(trait, i, traitList)) {
+            const dp_node id = dp_lookup(trait, L_TRAIT);
+            if (dp_type_of(id) != DP_SYMBOL) continue; // error is already staged
+            if (traits & (unsigned)dp_int(id)) {
+                dp_error(trait, "'%s' is listed twice", dp_string(trait));
+                continue;
+            }
+            traits |= (unsigned)dp_int(id);
+            used += (size_t)snprintf(listed + used, sizeof(listed) - used, "%s%s",
+                                      used ? " | " : "", Symbol_Name(id));
+        }
+    }
+    if (index >= MAX_MOVES) {
+        dp_error(root, "move %zu is past MAX_MOVES (%d)", index, MAX_MOVES);
+    }
+    TextFile_Printf(F_MOVE_TRAITS, "    [%s] = %s,\n", name, listed);
 }
 
 static void ProcText(dp_node root, size_t i, const char *stem)
@@ -221,7 +251,7 @@ int main(int argc, char **argv)
     Driver_Init(&driver, argc, argv);
 
     for (EachEntry(entry, Entries_FromEnum(enumFile, "Move", "MOVE_", "%s/%s/data.json", baseDir))) {
-        ProcMove(entry.root);
+        ProcMove(entry.root, entry.index, entry.name);
         ProcText(entry.root, entry.index, entry.stem);
         TextFile_Printf(F_ANIM_SCRIPTS, "%s/anim\n", entry.stem);
         TextFile_Printf(F_MOVE_SCRIPTS, "%s/script\n", entry.stem);

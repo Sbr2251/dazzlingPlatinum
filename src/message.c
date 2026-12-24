@@ -1,257 +1,175 @@
 #include "message.h"
 
 #include <nitro.h>
+#include <stdio.h>
 #include <string.h>
 
+#include "constants/charcode.h"
 #include "heap.h"
 #include "narc.h"
+#include "port/archive_members.h"
 #include "string_gf.h"
 
 #define KEY_START 596947
 #define KEY_INC   18749
 
-static void MemCopyEntry(charcode_t *dst, const charcode_t *src, const MessageBankEntry *entry);
-
-static inline int EntryOffset(u32 bankIndex)
+static void DecodeString(charcode_t *str, u32 len, u32 entryID)
 {
-    return sizeof(MessageBank) + sizeof(MessageBankEntry) * bankIndex;
-}
-
-static inline void DecodeEntry(MessageBankEntry *entry, u32 entryID, u32 seed)
-{
-    seed = (seed * 765 * (entryID + 1)) & 0xFFFF;
-    seed |= seed << 16;
-
-    entry->offset ^= seed;
-    entry->length ^= seed;
-}
-
-static inline void DecodeString(charcode_t *str, u32 len, u32 entryID, u16 seed)
-{
-    seed = (entryID + 1) * KEY_START;
-
+    u32 key = (entryID + 1) * KEY_START;
     while (len--) {
-        *str ^= seed;
+        *str ^= key;
         str++;
-        seed += KEY_INC;
+        key += KEY_INC;
     }
 }
 
-static inline u8 *EntryOffsetAddress(const MessageBank *bank, u32 bankIndex)
+/* One validated entry, copied with the destination's real size in hand. A
+ * legal string can still be longer than a fixed save field -- Fletchinder
+ * needs 12 charcodes and a nickname holds 11 -- so that case keeps what fits
+ * and terminates it, rather than overrunning or aborting on a shipped name. */
+static BOOL CopyEntry(const u8 *bytes, u32 size, u32 entryID, charcode_t *dst, u32 capacity)
 {
-    return (u8 *)bank + bankIndex;
+    u32 offset, length;
+    u16 seed;
+    if (dst == NULL || capacity == 0 || !MessageMember_Entry(bytes, size, entryID, &offset, &length, &seed)) {
+        if (dst != NULL && capacity != 0) dst[0] = CHAR_EOS;
+        fprintf(stderr, "[message] entry %u doesn't fit its %u-byte bank\n", entryID, size);
+        return FALSE;
+    }
+    u32 copied = length <= capacity ? length : capacity - 1;
+    memcpy(dst, bytes + offset, copied * sizeof(charcode_t));
+    DecodeString(dst, copied, entryID);
+    if (copied < length) dst[copied] = CHAR_EOS;
+    return TRUE;
 }
 
-MessageBank *MessageBank_Load(enum NarcID narcID, u32 bankID, u32 heapID)
+static void FillString(const u8 *bytes, u32 size, u32 entryID, u32 heapID, String *string)
 {
-    return NARC_AllocAndReadWholeMemberByIndexPair(narcID, bankID, heapID);
-}
-
-void MessageBank_Free(MessageBank *bank)
-{
-    Heap_Free(bank);
-}
-
-void MessageBank_Get(const MessageBank *bank, u32 entryID, charcode_t *dst)
-{
-    if (entryID < bank->count) {
-        MessageBankEntry entry = bank->entries[entryID];
-        DecodeEntry(&entry, entryID, bank->seed);
-
-        const charcode_t *str = (charcode_t *)EntryOffsetAddress(bank, entry.offset);
-        MemCopyEntry(dst, str, &entry);
-        DecodeString(dst, entry.length, entryID, bank->seed);
-
+    u32 offset, length;
+    u16 seed;
+    if (!MessageMember_Entry(bytes, size, entryID, &offset, &length, &seed)) {
+        String_Clear(string);
         return;
     }
-
-    GF_ASSERT(FALSE);
+    charcode_t *cstr = Heap_AllocAtEnd(heapID, length * sizeof(charcode_t));
+    if (cstr == NULL) {
+        String_Clear(string);
+        return;
+    }
+    CopyEntry(bytes, size, entryID, cstr, length);
+    u32 fitted = length <= string->maxSize ? length : string->maxSize;
+    if (fitted == 0) { Heap_Free(cstr); String_Clear(string); return; }
+    if (fitted < length && fitted != 0) cstr[fitted - 1] = CHAR_EOS;
+    String_CopyNumChars(string, cstr, fitted);
+    Heap_Free(cstr);
 }
 
-void MessageBank_GetFromNARC(enum NarcID narcID, u32 bankID, u32 entryID, u32 heapID, charcode_t *dst)
+static String *NewString(const u8 *bytes, u32 size, u32 entryID, u32 heapID)
+{
+    u32 offset, length;
+    u16 seed;
+    if (!MessageMember_Entry(bytes, size, entryID, &offset, &length, &seed)) {
+        return String_Init(4, heapID);
+    }
+    String *string = String_Init(length, heapID);
+    if (string != NULL) FillString(bytes, size, entryID, heapID, string);
+    return string;
+}
+
+static BOOL HandleView(NARC *narc, u32 bankID, const u8 **bytes, u32 *size)
+{
+    return narc != NULL && NARC_MemberView(narc, bankID, bytes, size);
+}
+
+MessageBank *MessageBank_Load(enum NarcID narcID, u32 bankID, u32 heapID, u32 *size)
+{
+    void *bank = NULL;
+    *size = 0;
+    NARC_TryAllocAndReadWholeMemberByIndexPair(narcID, bankID, heapID, &bank, size);
+    return bank;
+}
+
+void MessageBank_Free(MessageBank *bank) { Heap_Free(bank); }
+
+void MessageBank_Get(const MessageBank *bank, u32 bankSize, u32 entryID, charcode_t *dst, u32 capacity)
+{
+    CopyEntry((const u8 *)bank, bankSize, entryID, dst, capacity);
+}
+
+void MessageBank_GetFromNARC(enum NarcID narcID, u32 bankID, u32 entryID, u32 heapID, charcode_t *dst, u32 capacity)
 {
     NARC *narc = NARC_ctor(narcID, heapID);
-
-    if (narc) {
-        MessageBank bank;
-        NARC_ReadFromMember(narc, bankID, 0, sizeof(MessageBank), &bank);
-
-        MessageBankEntry entry;
-        NARC_ReadFromMember(narc, bankID, EntryOffset(entryID), sizeof(MessageBankEntry), &entry);
-
-        DecodeEntry(&entry, entryID, bank.seed);
-
-        u32 size = entry.length * sizeof(charcode_t);
-        NARC_ReadFromMember(narc, bankID, entry.offset, size, dst);
-
-        DecodeString(dst, entry.length, entryID, bank.seed);
-        NARC_dtor(narc);
-    }
+    const u8 *bytes;
+    u32 size;
+    if (HandleView(narc, bankID, &bytes, &size)) CopyEntry(bytes, size, entryID, dst, capacity);
+    else if (capacity != 0) dst[0] = CHAR_EOS;
+    NARC_dtor(narc);
 }
 
-static void MemCopyEntry(charcode_t *dst, const charcode_t *src, const MessageBankEntry *entry)
+void MessageBank_GetString(const MessageBank *bank, u32 bankSize, u32 entryID, String *string)
 {
-    MI_CpuCopy16(src, dst, entry->length * sizeof(charcode_t));
+    FillString((const u8 *)bank, bankSize, entryID, HEAP_ID_SYSTEM, string);
 }
 
-void MessageBank_GetString(const MessageBank *bank, u32 entryID, String *string)
+String *MessageBank_GetNewString(const MessageBank *bank, u32 bankSize, u32 entryID, u32 heapID)
 {
-    if (entryID < bank->count) {
-        MessageBankEntry entry = bank->entries[entryID];
-        DecodeEntry(&entry, entryID, bank->seed);
-
-        u32 size = entry.length * sizeof(charcode_t);
-        charcode_t *cstr = Heap_AllocAtEnd(HEAP_ID_SYSTEM, size);
-        if (cstr) {
-            MI_CpuCopy16(EntryOffsetAddress(bank, entry.offset), cstr, size);
-            DecodeString(cstr, entry.length, entryID, bank->seed);
-
-            String_CopyNumChars(string, cstr, entry.length);
-
-            Heap_Free(cstr);
-        }
-
-        return;
-    }
-
-    GF_ASSERT(FALSE);
-    String_Clear(string);
-}
-
-String *MessageBank_GetNewString(const MessageBank *bank, u32 entryID, u32 heapID)
-{
-    if (entryID < bank->count) {
-        MessageBankEntry entry = bank->entries[entryID];
-        DecodeEntry(&entry, entryID, bank->seed);
-
-        u32 size = entry.length * sizeof(u16);
-        charcode_t *cstr = Heap_AllocAtEnd(heapID, size);
-        if (cstr) {
-            MI_CpuCopy16(EntryOffsetAddress(bank, entry.offset), cstr, size);
-            DecodeString(cstr, entry.length, entryID, bank->seed);
-
-            String *string = String_Init(entry.length, heapID);
-            if (string) {
-                String_CopyNumChars(string, cstr, entry.length);
-            }
-
-            Heap_Free(cstr);
-            return string;
-        }
-
-        return NULL;
-    }
-
-    GF_ASSERT(FALSE);
-    return String_Init(4, heapID);
+    return NewString((const u8 *)bank, bankSize, entryID, heapID);
 }
 
 void MessageBank_GetStringFromNARC(enum NarcID narcID, u32 bankID, u32 entryID, u32 heapID, String *string)
 {
     NARC *narc = NARC_ctor(narcID, heapID);
-
-    if (narc) {
-        MessageBank_GetStringFromHandle(narc, bankID, entryID, heapID, string);
-        NARC_dtor(narc);
-    }
+    if (narc != NULL) MessageBank_GetStringFromHandle(narc, bankID, entryID, heapID, string);
+    else String_Clear(string);
+    NARC_dtor(narc);
 }
 
 void MessageBank_GetStringFromHandle(NARC *narc, u32 bankID, u32 entryID, u32 heapID, String *string)
 {
-    MessageBank bank;
-    NARC_ReadFromMember(narc, bankID, 0, sizeof(MessageBank), &bank);
-
-    if (entryID < bank.count) {
-        MessageBankEntry entry;
-        NARC_ReadFromMember(narc, bankID, EntryOffset(entryID), sizeof(MessageBankEntry), &entry);
-        DecodeEntry(&entry, entryID, bank.seed);
-
-        u32 size = entry.length * sizeof(charcode_t);
-        charcode_t *cstr = Heap_AllocAtEnd(heapID, size);
-        if (cstr) {
-            NARC_ReadFromMember(narc, bankID, entry.offset, size, cstr);
-            DecodeString(cstr, entry.length, entryID, bank.seed);
-
-            String_CopyNumChars(string, cstr, entry.length);
-
-            Heap_Free(cstr);
-        }
-
-        return;
-    }
-
-    GF_ASSERT(FALSE);
-    String_Clear(string);
+    const u8 *bytes;
+    u32 size;
+    if (HandleView(narc, bankID, &bytes, &size)) FillString(bytes, size, entryID, heapID, string);
+    else String_Clear(string);
 }
 
 String *MessageBank_GetNewStringFromNARC(enum NarcID narcID, u32 bankID, u32 entryID, u32 heapID)
 {
     NARC *narc = NARC_ctor(narcID, heapID);
-
-    String *string;
-    if (narc) {
-        string = MessageBank_GetNewStringFromHandle(narc, bankID, entryID, heapID);
-        NARC_dtor(narc);
-    } else {
-        string = String_Init(4, heapID);
-    }
-
+    String *string = narc != NULL ? MessageBank_GetNewStringFromHandle(narc, bankID, entryID, heapID) : String_Init(4, heapID);
+    NARC_dtor(narc);
     return string;
 }
 
 String *MessageBank_GetNewStringFromHandle(NARC *narc, u32 bankID, u32 entryID, u32 heapID)
 {
-    MessageBank bank;
-    NARC_ReadFromMember(narc, bankID, 0, sizeof(MessageBank), &bank);
-
-    if (entryID < bank.count) {
-        MessageBankEntry entry;
-        NARC_ReadFromMember(narc, bankID, EntryOffset(entryID), sizeof(MessageBankEntry), &entry);
-        DecodeEntry(&entry, entryID, bank.seed);
-
-        String *string = String_Init(entry.length, heapID);
-        if (string) {
-            u32 size = entry.length * sizeof(charcode_t);
-            charcode_t *cstr = Heap_AllocAtEnd(heapID, size);
-
-            if (cstr) {
-                NARC_ReadFromMember(narc, bankID, entry.offset, size, cstr);
-                DecodeString(cstr, entry.length, entryID, bank.seed);
-
-                String_CopyNumChars(string, cstr, entry.length);
-
-                Heap_Free(cstr);
-            }
-        }
-
-        return string;
-    }
-
-    GF_ASSERT(FALSE);
-    return String_Init(4, heapID);
+    const u8 *bytes;
+    u32 size;
+    return HandleView(narc, bankID, &bytes, &size) ? NewString(bytes, size, entryID, heapID) : String_Init(4, heapID);
 }
 
-u32 MessageBank_EntryCount(const MessageBank *bank)
+u32 MessageBank_EntryCount(const MessageBank *bank, u32 bankSize)
 {
-    return bank->count;
+    char error[128];
+    return MessageMember_Validate((const u8 *)bank, bankSize, error, sizeof(error)) ? bank->count : 0;
 }
 
 u32 MessageBank_NARCEntryCount(enum NarcID narcID, u32 bankID)
 {
-    MessageBank bank;
-    NARC_ReadFromMemberByIndexPair(&bank, narcID, bankID, 0, sizeof(MessageBank));
-
-    return bank.count;
+    NARC *narc = NARC_ctor(narcID, HEAP_ID_SYSTEM);
+    const u8 *bytes;
+    u32 size = 0, count = 0;
+    if (HandleView(narc, bankID, &bytes, &size)) count = MessageBank_EntryCount((const MessageBank *)bytes, size);
+    NARC_dtor(narc);
+    return count;
 }
 
 MessageLoader *MessageLoader_Init(enum MessageLoaderMode mode, enum NarcID narcID, u32 bankID, u32 heapID)
 {
     MessageLoader *loader = Heap_AllocAtEnd(heapID, sizeof(MessageLoader));
-
-    if (loader) {
+    if (loader != NULL) {
+        memset(loader, 0, sizeof(*loader));
         if (mode == MSG_LOADER_PRELOAD_ENTIRE_BANK) {
-            loader->bank = MessageBank_Load(narcID, bankID, heapID);
-
+            loader->bank = MessageBank_Load(narcID, bankID, heapID, &loader->bankSize);
             if (loader->bank == NULL) {
                 Heap_Free(loader);
                 return NULL;
@@ -259,84 +177,69 @@ MessageLoader *MessageLoader_Init(enum MessageLoaderMode mode, enum NarcID narcI
         } else {
             loader->narc = NARC_ctor(narcID, heapID);
         }
-
         loader->mode = mode;
         loader->narcID = narcID;
         loader->bankID = bankID;
         loader->heapID = heapID;
     }
-
     return loader;
 }
 
 void MessageLoader_Free(MessageLoader *loader)
 {
-    if (loader) {
-        switch (loader->mode) {
-        case MSG_LOADER_PRELOAD_ENTIRE_BANK:
-            MessageBank_Free(loader->bank);
-            break;
-        case MSG_LOADER_LOAD_ON_DEMAND:
-            NARC_dtor(loader->narc);
-            break;
-        }
-
+    if (loader != NULL) {
+        if (loader->mode == MSG_LOADER_PRELOAD_ENTIRE_BANK) MessageBank_Free(loader->bank);
+        else NARC_dtor(loader->narc);
         Heap_Free(loader);
     }
 }
 
 void MessageLoader_GetString(const MessageLoader *loader, u32 entryID, String *string)
 {
-    switch (loader->mode) {
-    case MSG_LOADER_PRELOAD_ENTIRE_BANK:
-        MessageBank_GetString(loader->bank, entryID, string);
-        break;
-    case MSG_LOADER_LOAD_ON_DEMAND:
-        MessageBank_GetStringFromHandle(loader->narc, loader->bankID, entryID, loader->heapID, string);
-        break;
-    }
+    if (loader->mode == MSG_LOADER_PRELOAD_ENTIRE_BANK) FillString((const u8 *)loader->bank, loader->bankSize, entryID, loader->heapID, string);
+    else MessageBank_GetStringFromHandle(loader->narc, loader->bankID, entryID, loader->heapID, string);
 }
 
 String *MessageLoader_GetNewString(const MessageLoader *loader, u32 entryID)
 {
-    switch (loader->mode) {
-    case MSG_LOADER_PRELOAD_ENTIRE_BANK:
-        return MessageBank_GetNewString(loader->bank, entryID, loader->heapID);
-    case MSG_LOADER_LOAD_ON_DEMAND:
-        return MessageBank_GetNewStringFromHandle(loader->narc, loader->bankID, entryID, loader->heapID);
-    }
-
-    return NULL;
+    return loader->mode == MSG_LOADER_PRELOAD_ENTIRE_BANK
+        ? NewString((const u8 *)loader->bank, loader->bankSize, entryID, loader->heapID)
+        : MessageBank_GetNewStringFromHandle(loader->narc, loader->bankID, entryID, loader->heapID);
 }
 
 u32 MessageLoader_MessageCount(const MessageLoader *loader)
 {
-    switch (loader->mode) {
-    case MSG_LOADER_PRELOAD_ENTIRE_BANK:
-        return MessageBank_EntryCount(loader->bank);
-    case MSG_LOADER_LOAD_ON_DEMAND:
-        return MessageBank_NARCEntryCount(loader->narcID, loader->bankID);
-    }
-
-    return 0;
+    const u8 *bytes;
+    u32 size;
+    if (loader->mode == MSG_LOADER_PRELOAD_ENTIRE_BANK) return MessageBank_EntryCount(loader->bank, loader->bankSize);
+    return HandleView(loader->narc, loader->bankID, &bytes, &size) ? MessageBank_EntryCount((const MessageBank *)bytes, size) : 0;
 }
 
-void MessageLoader_Get(const MessageLoader *loader, u32 entryID, charcode_t *dst)
+void MessageLoader_Get(const MessageLoader *loader, u32 entryID, charcode_t *dst, u32 capacity)
 {
-    switch (loader->mode) {
-    case MSG_LOADER_PRELOAD_ENTIRE_BANK:
-        MessageBank_Get(loader->bank, entryID, dst);
-        break;
-    case MSG_LOADER_LOAD_ON_DEMAND:
-        MessageBank_GetFromNARC(loader->narcID, loader->bankID, entryID, loader->heapID, dst);
-        break;
+    const u8 *bytes;
+    u32 size;
+    if (loader->mode == MSG_LOADER_PRELOAD_ENTIRE_BANK) {
+        CopyEntry((const u8 *)loader->bank, loader->bankSize, entryID, dst, capacity);
+    } else if (HandleView(loader->narc, loader->bankID, &bytes, &size)) {
+        CopyEntry(bytes, size, entryID, dst, capacity);
+    } else if (capacity != 0) {
+        dst[0] = CHAR_EOS;
     }
 }
 
-void MessageLoader_GetSpeciesName(u32 species, u32 heapID, charcode_t *dst)
+void MessageLoader_GetSpeciesName(u32 species, u32 heapID, charcode_t *dst, u32 capacity)
 {
     MessageLoader *loader = MessageLoader_Init(MSG_LOADER_LOAD_ON_DEMAND, NARC_INDEX_MSGDATA__PL_MSG, TEXT_BANK_SPECIES_NAME, heapID);
-
-    MessageLoader_Get(loader, species, dst);
+    if (loader != NULL) MessageLoader_Get(loader, species, dst, capacity);
+    else if (capacity != 0) dst[0] = CHAR_EOS;
     MessageLoader_Free(loader);
+}
+
+String *MessageLoader_GetSpeciesNameString(u32 species, u32 heapID)
+{
+    MessageLoader *loader = MessageLoader_Init(MSG_LOADER_LOAD_ON_DEMAND, NARC_INDEX_MSGDATA__PL_MSG, TEXT_BANK_SPECIES_NAME, heapID);
+    String *string = loader != NULL ? MessageLoader_GetNewString(loader, species) : String_Init(4, heapID);
+    MessageLoader_Free(loader);
+    return string;
 }

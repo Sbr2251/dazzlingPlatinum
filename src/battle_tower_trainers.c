@@ -379,7 +379,7 @@ static u32 InitFrontierPokemon(BattleTower *battleTower, FrontierPokemon *mon, u
     }
 
     mon->friendship = friendship;
-    MessageLoader_GetSpeciesName(mon->species, heapID, &mon->nickname[0]);
+    MessageLoader_GetSpeciesName(mon->species, heapID, &mon->nickname[0], sizeof(mon->nickname) / sizeof(mon->nickname[0]));
 
     return newPersonality;
 }
