@@ -229,7 +229,7 @@ class Session:
                                f"facing {direction} did not start: {st}")
         return st
 
-    def choose_menu(self, needle, downs=0, budget=7200):
+    def choose_menu(self, needle, downs=0, budget=7200, on_page=None):
         """Advance dialogue to a named menu prompt, then pick a row.
 
         The prompt reaches the text buffer well before the menu accepts
@@ -246,13 +246,16 @@ class Session:
             text = (self.inspect("text").get("text") or "").strip()
             if text and (not transcript or transcript[-1] != text):
                 transcript.append(text)
+            if on_page and st.get("message_waiting"):
+                on_page()
             if needle in text and st.get("script"):
                 prompt_offset = st["script"].get("offset")
                 break
             if not st.get("script") or waited >= budget:
                 raise SessionError(f"{self.name}: menu {needle!r} never appeared: {st}; "
                                    f"transcript={transcript}")
-            self.press("A", 6)
+            if self.state().get("message_waiting"):
+                self.press("A", 6)
             self.step(30)
             waited += 36
         stable = 0
@@ -264,7 +267,12 @@ class Session:
             if offset is None:
                 raise SessionError(f"{self.name}: script ended before menu {needle!r}")
             if offset == prompt_offset and st.get("message_waiting"):
-                self.press("A", 6)  # the prompt itself may have page waits
+                if on_page:
+                    on_page()
+                now = self.state()
+                if (now.get("script") or {}).get("offset") == prompt_offset \
+                        and now.get("message_waiting"):
+                    self.press("A", 6)  # the prompt itself may have page waits
             stable = stable + 1 if offset == last and offset != prompt_offset else 0
             last = offset
             if stable >= 3:

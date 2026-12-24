@@ -151,7 +151,7 @@ class Walk:
                 text = (self.s.inspect("text").get("text") or "").strip()
                 if text and (not transcript or transcript[-1] != text):
                     transcript.append(text)
-                self.s.step(120)
+                self.s.step(280)
                 page += 1
                 self.shot(f"{name}-{page}")
                 captured = True
@@ -199,7 +199,12 @@ class Walk:
         check(self.s.state().get("script"), f"{name}: no script running")
         for var in ("VAR_RESULT", "VAR_0x8008"):
             self.s.cmd({"cmd": "set_var", "name": var, "value": 99})
-        seen = self.s.choose_menu(prompt)
+        pages = [0]
+        def capture():
+            self.s.step(280)
+            pages[0] += 1
+            self.shot(f"{name}-page{pages[0]}")
+        seen = self.s.choose_menu(prompt, on_page=capture)
         self.shot(name + "-menu")
         for _ in range(row):
             self.s.press("DOWN", 4)
@@ -261,8 +266,9 @@ class Walk:
         self.s.walk_away()
 
 
-def walkthrough(game, work, label, save):
-    with open_session(game, work, label, direct=True) as s:
+def walkthrough(game, work, label, save, wide=False):
+    config = {"ScreenLayout": "wide"} if wide else None
+    with open_session(game, work, label, direct=True, config=config) as s:
         s.boot(save, direct=True)
         w = Walk(s, work, label)
         # A real first visit: Teala walks over, gives the Pal Pad and
@@ -314,6 +320,22 @@ def walkthrough(game, work, label, save):
         w.tower_menu("tower-leaders", 1, "has closed")
         s.warp("MAP_HEADER_BATTLE_TOWER", 15, 12)
         w.tower_info("tower-info", 2, 3)
+        if wide:
+            # The Plaza entrance message is the one new line the
+            # walkthrough doesn't reach, so the wide run adds it.
+            s.cmd({"cmd": "set_var", "name": "VAR_WIFI_PLAZA_RETURN_WARP_ID", "value": 0})
+            s.cmd({"cmd": "set_var", "name": "VAR_ENTERED_WIFI_PLAZA", "value": 1})
+            s.cmd({"cmd": "warp", "map": "MAP_HEADER_WIFI_PLAZA_ENTRANCE", "x": 20,
+                   "z": 11, "dir": "DIR_NORTH"})
+            s.step(60)
+            transcript = w.drive("plaza-entrance")
+            check("show you back" in "\n".join(transcript), f"plaza entrance: {transcript}")
+            for _ in range(60):
+                if s.state().get("field_ready"):
+                    break
+                s.step(60)
+            check(s.state().get("map") == "MAP_HEADER_JUBILIFE_CITY_POKECENTER_B1F",
+                  f"wide plaza recovery: {s.state()}")
     return f"{label}: Club, Plaza, GTS, five machines and both Tower requests refused safely"
 
 
@@ -620,6 +642,7 @@ def main():
         ("local-items", local_items, (game, work)),
         ("local-rooms", local_rooms, (game, work)),
         ("wifi-run", wifi_run, (game, work)),
+        ("wide-text", walkthrough, (game, work, "wide", FIXTURE, True)),
     ]
     if args.case:
         cases = [c for c in cases if args.case in c[0]]
