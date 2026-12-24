@@ -1675,15 +1675,34 @@ static u8 PartyMenu_TryHandleTouchScreenButtons(PartyMenuApplication *applicatio
     return FALSE;
 }
 
+// Frames for which main-screen taps stay off after the panel closes. The
+// slide itself takes seven frames, and a requested close reports closed at
+// once, so the guard has to outlast the animation it cannot see.
+#define PARTY_MENU_PANEL_GUARD_FRAMES 12
+static int sPanelGuardFrames;
+
 static void PartyMenu_UpdateMainTouch(PartyMenuApplication *application, int state)
 {
 #ifdef SDK_PORT
+    // The open panel owns every tap, covered or not. Current touch state
+    // cannot say who owned a queued tap, because a press and release in one
+    // pump queues the main tap and then drops the finger, and a second
+    // finger can queue one beside the first. Disabling here, before input
+    // runs, clears anything the last pump queued. The guard then covers the
+    // slide out, which outlives the closed report.
+    if (SIM_Wide_IsPanelOpen()) {
+        sPanelGuardFrames = PARTY_MENU_PANEL_GUARD_FRAMES;
+    } else if (sPanelGuardFrames > 0) {
+        sPanelGuardFrames--;
+    }
+
     // Only the normal field list takes main-screen taps. Every other state
     // disables them, and disabling clears a tap that is still pending, so a
     // tap made under a fade, a context menu or a switch cannot land later.
     SIM_Wide_SetMainTouchEnabled(PartyMenu_IsWideSingleScreen()
         && application->partyMenu->mode == PARTY_MENU_MODE_FIELD
-        && state == PARTY_MENU_STATE_DEFAULT);
+        && state == PARTY_MENU_STATE_DEFAULT
+        && sPanelGuardFrames == 0);
 #else
     (void)application;
     (void)state;
@@ -1692,12 +1711,9 @@ static void PartyMenu_UpdateMainTouch(PartyMenuApplication *application, int sta
 
 // Direct selection on the wide main screen, at the layout's current width.
 // Returns TRUE when a tap used this frame, whether or not it moved the
-// cursor, so the direction pad cannot also act on the same frame. A tap
-// that the sub-screen panel also reports belongs to the panel, so this
-// returns FALSE for it and the existing ball buttons handle it instead.
-// That panel is the only sub-screen touch surface in the wide layout, and
-// a tap it covers always arrives as sub-screen touch too, which is what
-// keeps a covered member from being selected through the panel.
+// cursor, so the direction pad cannot also act on the same frame. Taps made
+// while the sub-screen panel is open or sliding never arrive here, because
+// PartyMenu_UpdateMainTouch keeps main touch off for that whole span.
 static BOOL PartyMenu_HandleMainTouch(PartyMenuApplication *application, u8 *input)
 {
     *input = PARTY_MENU_INPUT_NONE;
@@ -1710,31 +1726,31 @@ static BOOL PartyMenu_HandleMainTouch(PartyMenuApplication *application, u8 *inp
     }
 
     int partySlot = TOUCHSCREEN_INPUT_NONE;
-    if (!TouchScreen_Touched()) {
-        for (u8 slot = 0; slot < MAX_PARTY_SIZE; slot++) {
-            if (!application->partyMembers[slot].isPresent) {
-                continue;
-            }
-            // DrawMemberPanel records where it drew each occupied panel, in
-            // tiles, so the hit rectangle follows the art exactly.
-            int left = application->partyMembers[slot].panelXPos * 8;
-            int top = application->partyMembers[slot].panelYPos * 8;
-            if (x >= left && x < left + MEMBER_PANEL_WIDTH * 8
-                && y >= top && y < top + MEMBER_PANEL_HEIGHT * 8) {
-                partySlot = slot;
-                break;
-            }
+    for (u8 slot = 0; slot < MAX_PARTY_SIZE; slot++) {
+        if (!application->partyMembers[slot].isPresent) {
+            continue;
+        }
+        // DrawMemberPanel records where it drew each occupied panel, in
+        // tiles. The rectangle gives up its last column and row, because
+        // the window mapper sends the inclusive rectangle endpoint to the
+        // last logical pixel: 255 is one column past the art, and the first
+        // pixels of a neighbouring panel still map to the previous panel's
+        // last column. Losing a real edge pixel beats selecting through a
+        // margin.
+        int left = application->partyMembers[slot].panelXPos * 8;
+        int top = application->partyMembers[slot].panelYPos * 8;
+        if (x >= left && x < left + MEMBER_PANEL_WIDTH * 8 - 1
+            && y >= top && y < top + MEMBER_PANEL_HEIGHT * 8 - 1) {
+            partySlot = slot;
+            break;
         }
     }
 
     if (getenv("SIM_WIDE_DEBUG") != NULL) {
-        fprintf(stderr, "[wideparty] touch %d,%d slot=%d current=%d sub=%d\n",
-            x, y, partySlot, application->currPartySlot, TouchScreen_Touched());
+        fprintf(stderr, "[wideparty] touch %d,%d slot=%d current=%d\n",
+            x, y, partySlot, application->currPartySlot);
     }
 
-    if (TouchScreen_Touched()) {
-        return FALSE;
-    }
     if (partySlot == TOUCHSCREEN_INPUT_NONE || partySlot == application->currPartySlot) {
         return TRUE;
     }

@@ -293,6 +293,12 @@ def finger_at(s, x, y, w=1024, h=576, frames=3):
     return nx, ny
 
 
+def finger_px(s, px, py, w=1024, h=576, frames=3):
+    """A finger on an actual window pixel, for boundary cases."""
+    s.cmd({"cmd": "finger", "x": px / w, "y": py / h, "frames": frames})
+    s.step(10)
+
+
 def tap_log(s):
     with open(s.c.stderr_path, encoding="utf-8", errors="replace") as f:
         return [l for l in f.read().splitlines() if "[wideparty]" in l]
@@ -419,11 +425,33 @@ def run_party_tap(args):
             nx, ny = finger_at(s, *CENTERS[slot], w, h)
             print(f"  finger {nx:.4f},{ny:.4f} -> {tap_log(s)[-1]}", flush=True)
             expect_cursor(s, slot, f"tap slot {slot}", w, h, shot(f"slot{slot}"))
-        # Panel edges: the last column of slot 0 and the first of slot 1.
-        finger_at(s, 127, 10, w, h); expect_cursor(s, 0, "edge 127", w, h)
-        finger_at(s, 128, 10, w, h); expect_cursor(s, 1, "edge 128", w, h)
-        finger_at(s, 64, 47, w, h); expect_cursor(s, 0, "edge y47", w, h)
-        finger_at(s, 64, 48, w, h); expect_cursor(s, 2, "edge y48", w, h)
+        # Boundaries in actual window pixels at 1024x576, where the main
+        # screen runs 128..895. The mapper sends the inclusive endpoint
+        # 896 to logical 255 and the first art pixels of the right half,
+        # 512 and 513, to the left panel's last column, so the hit
+        # rectangles give up that column and row. Each case starts from a
+        # cursor the tap would visibly move.
+        if args.case == "six":
+            finger_px(s, 896, 100, w, h)
+            expect_cursor(s, 0, "black column past the art", w, h)
+            finger_px(s, 895, 100, w, h)
+            expect_cursor(s, 1, "last art column", w, h)
+            finger_px(s, 510, 100, w, h)
+            expect_cursor(s, 0, "left panel near its edge", w, h)
+            for px in (511, 512, 513):
+                finger_at(s, *CENTERS[5], w, h)
+                finger_px(s, px, 100, w, h)
+                expect_cursor(s, 5, f"ambiguous column {px}", w, h)
+            finger_px(s, 514, 100, w, h)
+            expect_cursor(s, 1, "right panel past the ambiguity", w, h)
+            finger_px(s, 320, 432, w, h)  # just below the last left panel
+            expect_cursor(s, 1, "below the last panel", w, h)
+            finger_px(s, 320, 428, w, h)
+            expect_cursor(s, 4, "last panel near its bottom", w, h)
+            finger_at(s, *CENTERS[2], w, h)
+        else:
+            finger_at(s, 128, 10, w, h); expect_cursor(s, 1, "edge 128", w, h)
+            finger_at(s, 64, 48, w, h); expect_cursor(s, 2, "edge y48", w, h)
         # Below the panels, and outside the main screen entirely.
         finger_at(s, 128, 180, w, h)
         s.cmd({"cmd": "finger", "x": 0.02, "y": 0.5, "frames": 3}); s.step(10)
@@ -452,13 +480,32 @@ def run_party_tap(args):
         assert len(tap_log(s)) == before, tap_log(s)
         s.press("B", 10); s.step(60)
         expect_cursor(s, 0, "switch tap not stale", w, h, shot("switch"))
-        # The open panel covers slot 1, so that tap belongs to the panel.
+        # The open panel owns every tap, however short. A one-frame and a
+        # zero-frame press used to queue a main tap and drop the finger in
+        # the same pump, so checking current touch state selected Starly
+        # under the panel; main touch now stays off for the whole span,
+        # including the slide out. The protocol injects one finger, so an
+        # overlapping second finger cannot be driven here, but it faces
+        # the same disabled queue.
         s.cmd({"cmd": "panel", "open": True}); s.step(10)
         if out: s.shot(shot("panel-open"))
-        finger_at(s, *CENTERS[1], w, h)
-        assert "sub=1" in tap_log(s)[-1], tap_log(s)[-1]
-        s.cmd({"cmd": "panel", "open": False}); s.step(10)
-        expect_cursor(s, 0, "covered member", w, h, shot("covered"))
+        before = len(tap_log(s))
+        for frames, x, y in ((1, 0.69117647, 0.17015707),
+                             (0, 0.69117647, 0.42146597), (3, None, None)):
+            if x is None:
+                finger_at(s, *CENTERS[1], w, h, frames=frames)
+            else:
+                s.cmd({"cmd": "finger", "x": x, "y": y, "frames": frames}); s.step(10)
+        finger_at(s, *CENTERS[4], w, h, frames=1)  # uncovered, still the panel's
+        assert len(tap_log(s)) == before, tap_log(s)[before:]
+        s.cmd({"cmd": "panel", "open": False})
+        finger_at(s, *CENTERS[1], w, h, frames=1)  # during the slide guard
+        assert len(tap_log(s)) == before, tap_log(s)[before:]
+        s.step(20)
+        expect_cursor(s, 0, "covered member, short taps", w, h, shot("covered"))
+        finger_at(s, *CENTERS[1], w, h, frames=1)
+        expect_cursor(s, 1, "one-frame tap after the slide", w, h)
+        finger_at(s, *CENTERS[0], w, h)
         # A panel ball that also lands on a different member runs the ball
         # alone: this point is slot 2's ball and slot 4's panel, and the
         # ball opens Summary.
