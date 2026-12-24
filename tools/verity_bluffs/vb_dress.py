@@ -158,6 +158,13 @@ class Dresser:
             self.trees.append((x, -14.75, skirt(x) + 4.0, rnd.uniform(1.25, 1.42), False))
             x += 1.7
 
+        z = -5.0
+        while z < 27:                                 # and along the east edge, over the town's flower fields
+            a = min(31, max(0, int(z)))
+            if not 13.4 < z < 24.4:
+                self.trees.append((127.0 + rnd.uniform(-.25, .25), z, skirt(127) if z < 0 else self.L.level(127, a), rnd.uniform(1.05, 1.3), False))
+            z += rnd.uniform(1.25, 1.7)
+
     def _shrubs(self):
         """Low bushes on ground nobody walks on: ledges, terraces and the feet of walls."""
         L, rnd = self.L, random.Random(23)
@@ -240,7 +247,7 @@ class Dresser:
         rnd = random.Random(mid)
         for x, z, h, s, aut in sorted(self.trees, key=lambda t: t[1]):
             if mine(x) or cx0 == 0 and x < 0 or cx0 == 96 and x >= 128:
-                tree(m, x - cx0, z, h, s, aut, noise(x * 1.7, z * 1.7, 80) > 0, pine=not aut and noise(x * .28, z * .28, 44) + (h - 8.5) * .16 + .4 * noise(x * 2.1, z * 2.1, 45) > .12)
+                tree(m, x - cx0, z, h, s, aut, noise(x * 1.7, z * 1.7, 80) > 0, pine=not aut and noise(x * .28, z * .28, 44) + min(.16, (h - 8.5) * .16) + .4 * noise(x * 2.1, z * 2.1, 45) > .12)
         for x, z, h, s, aut in sorted(self.shrubs, key=lambda t: t[1]):
             if mine(x):
                 lx = x - cx0
@@ -272,7 +279,7 @@ class Dresser:
                 G5.stamp_mushrooms(m, x - cx0, z, ground(L, x, z), .8)
         for x0, x1, z, h in RAILS:
             if mine(x0):
-                G5.stamp_coastal_rail(m, x0 - cx0, x1 - cx0, z, h)
+                balustrade(m, x0 - cx0, x1 - cx0, z, h)
         for x0, x1, z, h in FENCES:
             if mine(x0):
                 G5.stamp_wood_fence(m, x0 - cx0, x1 - cx0, z, h)
@@ -315,6 +322,21 @@ def tree(m, x, z, h, s, autumn, sun, pine=False):
         a, b = rad * s, y * s + h
         m.quad(mat, (x - a, b + a * tilt, z - a * .65), (x - a, b - a * tilt, z + a * .65), (x + a, b - a * tilt, z + a * .65), (x + a, b + a * tilt, z - a * .65),
                [(0, 0), (0, 1), (1, 1), (1, 0)])
+
+
+def balustrade(m, x0, x1, z, h):
+    """A stone rail that stands up: plinth, balusters with daylight between them, and a coping."""
+    m.box("sp_wall_a", x0, h, z - .15, x1, h + .16, z + .15, 2.0, .15)
+    m.box("vb_cobble", x0, h + .74, z - .17, x1, h + .90, z + .17, 2.0, .2)
+    n = round((x1 - x0) / .42)
+    for i in range(n):
+        x = x0 + (i + .5) * (x1 - x0) / n
+        m.box("vb_cobble", x - .075, h + .16, z - .07, x + .075, h + .74, z + .07, .1, .3)
+    k = max(1, round((x1 - x0) / 2.6))
+    for i in range(k + 1):
+        x = x0 + (x1 - x0) * i / k
+        m.box("vb_cobble", x - .21, h, z - .21, x + .21, h + 1.06, z + .21, .3, .6)
+        m.box("vb_cobble", x - .26, h + 1.06, z - .26, x + .26, h + 1.16, z + .26, .3, .3)
 
 
 def skirt(x):
@@ -423,7 +445,11 @@ def landmarks(m, mid):
         falls(m, 12.2, 16.8, 5.0, 10.4, POOL, bow=-.30)
         falls(m, 11.1, 16.9, 9.0, POOL, RIVER, bow=-.35)
         falls(m, 19.1, 20.9, 9.0, POOL, RIVER)
-        falls(m, 9.2, 22.9, 24.0, RIVER, SEA, reach=.8)
+        for x0, x1, reach, bow in ((9.2, 12.9, .75, .12), (13.8, 18.3, 1.25, -.28), (19.2, 22.9, .8, .10)):      # rocks split the last fall in three
+            falls(m, x0, x1, 24.0, RIVER, SEA, reach=reach, bow=bow)
+        for x, z, h, r in ((13.35, 23.75, RIVER - .35, .62), (18.75, 23.8, RIVER - .35, .58), (13.3, 24.75, SEA, .80), (18.8, 24.7, SEA, .72), (11.0, 25.5, SEA, .5),
+                           (16.6, 25.9, SEA, .55), (21.4, 25.4, SEA, .45), (9.4, 24.7, SEA, .6), (22.7, 24.8, SEA, .6)):
+            G5.stamp_boulder(m, x, z, h, r, int(x * 7), int(z * 3), on_water=h == SEA)
         for x, z, h, r in ((10.4, 10.5, RIVER, 1.2), (17.6, 10.7, RIVER, 1.3), (22.0, 10.7, RIVER, 1.1), (13.9, 11.2, RIVER, .7),
                            (10.6, 8.5, 8.6, .7), (17.6, 8.5, 8.6, .75), (21.5, 8.4, 8.6, .7), (11.8, 5.4, POOL, .9), (17.2, 5.5, POOL, .95), (17.6, 7.3, POOL, .7),
                            (12.1, 4.9, 10.2, .62), (16.9, 4.9, 10.2, .66),         # stones the water breaks over
