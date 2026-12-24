@@ -160,7 +160,7 @@ class Surface:
                 if self.corner_locked(*q):
                     amp = min(amp, j * 1.6)
             if self.edges[e][2] == "seam":
-                amp *= 1 + 1.1 * (1 - k)              # soft ground wanders more than rock
+                amp *= 1 + 1.8 * (1 - k)              # soft ground wanders more than rock
             if any(self.L.surf[q[1]][q[0]] in WATER and self.L.level(*q) > RIVER + 1 for q in self.edges[e][:2]):
                 amp *= 1 - .75 * (1 - k)              # a brink water pours over stays nearly straight
             both = self.corner_locked(*ends[0]) and self.corner_locked(*ends[1])
@@ -382,7 +382,7 @@ class Surface:
                     continue
                 if (e[2] == "h") != (s > 0):
                     q = q[::-1]
-                m.rock("vb_rock_b" if drop > 2.2 and (r1 is rows[-1] or noise(pts[i][0] * .45, pts[i][1] * .45 + r0[0][0][1] * .5, 33) > .38) else "vb_rock", [p for p, _ in q], [t for _, t in q], out=self.facing[e][i])
+                m.rock("vb_rock_s" if drop > 2.6 and r0 is rows[(K + 1) // 2 - 1] and K > 2 else "vb_rock_b" if drop > 2.2 and (r1 is rows[-1] or noise(pts[i][0] * .45, pts[i][1] * .45 + r0[0][0][1] * .5, 33) > .38) else "vb_rock", [p for p, _ in q], [t for _, t in q], out=self.facing[e][i])
         self._lip(m, cx0, e, up, ht, hb)
         self._base(m, cx0, e, low, hb, drop)
 
@@ -399,7 +399,12 @@ class Surface:
     def _lip(self, m, cx0, e, up, ht, hb):
         """Turf rolling over the edge, with a ragged bright fringe."""
         g = self.ground(*up)
-        if g not in LIP or self.L.kind[up[1]][up[0]] == "step":
+        inner = .17
+        if g == "step" and len(set(self.L.h[up[1]][up[0]][:2])) == 2 and e[2] == "h":      # grass creeps in over the edge of an earth ramp
+            g, inner = "mix" if 68 <= up[0] < 92 else "grass", .30 + .09 * noise(e[0] * 1.3, e[1], 71)
+        elif g == "step":
+            return
+        if g not in LIP:
             return
         pts, ns = self.curves[e], self.normal[e]
         a, b, c = [], [], []
@@ -409,7 +414,7 @@ class Surface:
             (px, pz), (nx, nz) = pts[i], ns[i]
             hang = min(.42, max(.0, top - bot) * .55)
             k = .25 + .75 * self._env(e, i)
-            a.append((px - nx * .17, top + .03, pz - nz * .17))
+            a.append((px - nx * inner, top + .03, pz - nz * inner))
             b.append((px + nx * .07 * k, top + .015, pz + nz * .07 * k))
             c.append((px + nx * .15 * k, top - hang, pz + nz * .15 * k))
         self._strip(m, LIP[g], cx0, [(a, .02), (b, .42), (c, .98)], e)

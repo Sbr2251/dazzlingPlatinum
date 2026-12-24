@@ -518,6 +518,13 @@ static void RemasterWaterTint(SIM_RemasterFrame *frame, int mapHeaderID)
         frame->waterTint[1] = 0.40f;
         frame->waterTint[2] = 0.90f;
         frame->waterTintAmt = mapHeaderID == MAP_HEADER_ROUTE_223 ? 0.12f : 0.07f;
+    } else if (mapHeaderID == MAP_HEADER_VERITY_BLUFFS && frame->pointLights > 0.0f) {
+        // Once the lamps are lit the river goes dark with the land, or it
+        // glows brighter than the windows it should be reflecting.
+        frame->waterTint[0] = 0.07f;
+        frame->waterTint[1] = 0.15f;
+        frame->waterTint[2] = 0.20f;
+        frame->waterTintAmt = 0.15f * (frame->pointLights < 1.0f ? frame->pointLights : 1.0f);
     }
 }
 

@@ -14,12 +14,12 @@ from vb_mesh import noise, noise3
 
 LAMPS = [  # x, z, on stone
     (8.4, 19.3, True), (12.4, 19.3, True), (16.6, 19.3, True), (24.6, 19.0, False), (26.4, 6.4, False), (74.6, 13.4, False),
-    (82.6, 13.4, False), (95.5, 19.4, False), (107.4, 13.6, False), (103.4, 6.5, False), (118.4, 15.6, False),
+    (82.6, 13.4, False), (94.6, 18.3, False), (107.4, 13.6, False), (103.4, 6.5, False), (120.5, 15.4, False),
 ]
 BOULDERS = [  # x, z, size
     (4.6, 9.0, .9), (18.6, 8.6, .9), (23.0, 19.0, .8), (31.0, 16.6, .9), (24.6, 9.6, .8), (32.7, 9.6, .8), (32.6, 20.8, .9), (39.6, 20.6, .8),
     (55.6, 9.6, .9), (63.4, 21.0, .8), (60.5, 17.6, .7), (68.0, 12.4, .8), (72.4, 14.6, .9), (76.6, 22.3, .7), (89.4, 12.8, .9), (83.6, 10.6, .7),
-    (78.5, 17.6, .8), (78.3, 18.6, 1.0), (78.6, 19.6, .7), (91.4, 15.0, 1.0), (92.6, 15.0, .8), (96.6, 19.0, .9), (107.5, 19.0, .9), (100.6, 14.4, .7), (115.4, 9.6, .9), (111.6, 16.4, .8),
+    (78.5, 17.6, .8), (78.3, 18.6, 1.0), (78.6, 19.6, .7), (91.4, 15.0, 1.0), (92.6, 15.0, .8), (96.6, 19.0, .9), (107.5, 19.0, .9), (115.4, 9.6, .9), (111.6, 16.4, .8),
     (120.4, 16.5, .7), (112.6, 3.6, .9), (101.4, 4.4, .8),
 ]
 SEA_ROCKS = [  # x, z, size
@@ -191,7 +191,7 @@ class Dresser:
                 if not (0 <= x < W and 0 <= z < H) or not self.lawn(x, z) or (x, z) in people:
                     continue
                 d = math.dist((x + .5, z + .5), (bx, bz)) + .8 * noise(x * .9, z * .9, 60)
-                if d < r and all((x, z) != f[:2] for f in self.flowers):
+                if d < r * (.62 + .5 * noise(x * .7 + 9, z * .7, 61) + .25) and all((x, z) != f[:2] for f in self.flowers):
                     self.flowers.append((x, z, "vb_fl_" + cols[int(d * 2 + x) % len(cols)], rnd.randrange(4)))
         for x, z in tiles(116, 2, 128, 28):              # Floaroma's flowers drift in over the last of the bluff
             if self.lawn(x, z) and (x, z) not in people and all((x, z) != f[:2] for f in self.flowers):

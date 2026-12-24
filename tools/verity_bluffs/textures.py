@@ -704,6 +704,18 @@ def shape_textures():
     pal = [tuple(bytes.fromhex(c)) for c in ROCK_PAL.split()]
     out["vb_rock"] = (boulders(rng, tile_noise, w, h, 17, 0.0), pal)
     out["vb_rock_b"] = (boulders(rng, tile_noise, w, h, 9, -.9), pal)
+    # Thin beds of harder stone that run through the tall faces
+    lay, yy, xx = np.zeros((h, w)), *np.mgrid[:h, :w]
+    bend = tile_noise(32) * 3.2 + tile_noise(16) * 1.6
+    pos = (yy + bend) % h
+    edges = np.array([0, 7, 17, 23, 34, 41, 52, 59, 64])
+    for k in range(8):
+        sel = (pos >= edges[k]) & (pos < edges[k + 1])
+        t = (pos - edges[k]) / (edges[k + 1] - edges[k])
+        lay[sel] = (6.6 + [.5, -.7, .3, -.3, .8, -.9, .2, -.4][k] - 3.0 * t ** 1.6)[sel]
+        cut = (xx + 23 * k + tile_noise(8) * 3) % (w / 3) < 1.6
+        lay = np.where(sel & cut, 2.4, lay)
+    out["vb_rock_s"] = (np.clip(np.round(lay + tile_noise(8) * .5 + tile_noise(4) * .5), 1, 9).astype(int), pal)
 
     # One dressed slab per tread: pale worn front edge, a darker heel, no joints.
     yy, xx = np.mgrid[:32, :32]
