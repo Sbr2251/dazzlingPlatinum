@@ -6,7 +6,7 @@
  * repeated jobs, completion callbacks that post the next job, cancellation
  * against completion, cold concurrent first use, and an idle stretch that
  * has to contain no OS_SleepThread polls at all. The cartridge worker isn't
- * here, because the lane leaves it polling exactly as integration has it.
+ * here, because it still polls.
  * worker_task_test.py builds and runs it. */
 
 #include <nitro.h>
@@ -55,6 +55,10 @@ void DC_InvalidateRange(void *p, u32 n) { (void)p; (void)n; }
 void DC_WaitWriteBufferEmpty(void) {}
 void MI_CpuCopy8(const void *src, void *dst, u32 n) { memcpy(dst, src, n); }
 void MI_CpuFill8(void *dst, u8 value, u32 n) { memset(dst, value, n); }
+void MIi_CpuClear32(u32 data, void *dst, u32 size)
+{
+    for (u32 i = 0; i < size / 4; i++) ((u32 *)dst)[i] = data;
+}
 void SIM_G3_NotifyTexVramWrite(const void *dest, size_t size) { (void)dest; (void)size; }
 BOOL CARD_TryWaitBackupAsync(void) { return CARDi_TryWaitAsync(); }
 BOOL CARD_WaitBackupAsync(void) { return CARDi_WaitAsync(); }
