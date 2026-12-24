@@ -473,9 +473,11 @@
     {
       "id": "TrainersSchool_Text_SQ_QuickClawReminder",
       "en_US": [
-        "First Strike is active on your Town\n",
-        "Map! Show me a Pokémon in your party\f",
-        "that knows Quick Attack for a Quick Claw."
+        "First Strike is active on your\n",
+        "Town Map!\r",
+        "Show me a Pokémon in your party\n",
+        "that knows Quick Attack for a\f",
+        "Quick Claw."
       ]
     },
     {

@@ -38,6 +38,7 @@
     ScriptEntry EternaCity_Arc2HavenArrival
     ScriptEntry EternaCity_Arc2GardeniaHavenTalk
     ScriptEntry EternaCity_CineCityEntry
+    ScriptEntry EternaCity_Arc1FinaleScene
     ScriptEntryEnd
 
 EternaCity_OnTransition:
@@ -1313,6 +1314,7 @@ EternaCity_Arc2SetObjects:
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_19
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_20
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_21
+    SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_22
     GoToIfLt VAR_ARC2_PROGRESS, 29, EternaCity_Arc2Return
     // From 34 on, the middle Haven tree (305,521) stays cut, so leaving the Haven never shuts the player in.
     CallIfGe VAR_ARC2_PROGRESS, 34, EternaCity_Arc2KeepHavenTreeCut
@@ -1346,14 +1348,30 @@ EternaCity_Arc2SetObjectsTrees:
     SetVar VAR_MAP_LOCAL_0x02, 1
     Return
 
-// 34: Gardenia and Alice are inside; Cyrus waits outside by the trees. 35+: the party has moved on.
+// 34: Gardenia and Alice are inside; Cyrus waits outside by the trees.
+// 39 (before FLAG_ETERNA_CYNTHIA_CYRUS_SEEN): Arc 1 finale — Cynthia & Cyrus outside the Haven.
+// 35-38, 39 (after flag), 40+: the party has moved on.
 EternaCity_Arc2SetObjectsHaven:
+    GoToIfEq VAR_ARC2_PROGRESS, 39, EternaCity_Arc1FinaleSetup
     GoToIfGe VAR_ARC2_PROGRESS, 35, EternaCity_Arc2Return
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_19
     SetObjectEventPos LOCALID_CYRUS, 308, 522
     SetObjectEventDir LOCALID_CYRUS, DIR_WEST
     SetObjectEventMovementType LOCALID_CYRUS, MOVEMENT_TYPE_LOOK_WEST
 EternaCity_Arc2Return:
+    Return
+
+EternaCity_Arc1FinaleSetup:
+    GoToIfSet FLAG_ETERNA_CYNTHIA_CYRUS_SEEN, EternaCity_Arc2Return
+    ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_19
+    SetObjectEventPos LOCALID_CYRUS, 307, 522
+    SetObjectEventDir LOCALID_CYRUS, DIR_WEST
+    SetObjectEventMovementType LOCALID_CYRUS, MOVEMENT_TYPE_LOOK_WEST
+    ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_22
+    SetObjectEventPos LOCALID_ARC1_FINALE_CYNTHIA, 305, 523
+    SetObjectEventDir LOCALID_ARC1_FINALE_CYNTHIA, DIR_NORTH
+    SetObjectEventMovementType LOCALID_ARC1_FINALE_CYNTHIA, MOVEMENT_TYPE_LOOK_NORTH
+    SetVar VAR_MAP_LOCAL_0x03, 1
     Return
 
 EternaCity_Arc2AliceTalk:
@@ -1550,3 +1568,106 @@ EternaCity_CineCityEntry:
     ReleaseAll
 EternaCity_CineCityEntryDone:
     End
+
+// ---------------------------------------------------------------------------------------------------------------
+// Arc 1 Public Demo Finale (progress 39, before FLAG_ETERNA_CYNTHIA_CYRUS_SEEN):
+// Player emerges from Cutaway 2.13 outside the Eclipse Haven at (305, 520) facing south.
+// Cynthia waits at (305, 523) facing north; Cyrus stands frozen at (307, 522) facing west.
+// ---------------------------------------------------------------------------------------------------------------
+EternaCity_Arc1FinaleScene:
+    SetVar VAR_MAP_LOCAL_0x03, 0
+    GoToIfSet FLAG_ETERNA_CYNTHIA_CYRUS_SEEN, EternaCity_Arc1FinaleEnd
+    LockAll
+    GetPlayerMapPos VAR_0x8004, VAR_0x8005
+    Call EternaCity_Arc1FinaleCheckStep
+    ApplyMovement LOCALID_ARC1_FINALE_CYNTHIA, EternaCity_Arc1FinaleMovement_CynthiaNotice
+    WaitMovement
+    BufferPlayerName 0
+    Message EternaCity_Text_Arc1FinaleCynthiaGreet
+    WaitButton
+    Message EternaCity_Text_Arc1FinaleCynthiaCelestic
+    WaitButton
+    CloseMessage
+    // Cynthia turns to leave, then stops and looks right at Cyrus (307, 522)
+    ApplyMovement LOCALID_ARC1_FINALE_CYNTHIA, EternaCity_Arc1FinaleMovement_CynthiaSpotCyrus
+    ApplyMovement LOCALID_PLAYER, EternaCity_Arc2Movement_FaceEast
+    WaitMovement
+    Message EternaCity_Text_Arc1FinaleCynthiaRecognize
+    WaitButton
+    CloseMessage
+    WaitTime 20, VAR_RESULT
+    Message EternaCity_Text_Arc1FinaleCyrusNeverMet
+    WaitButton
+    CloseMessage
+    WaitTime 15, VAR_RESULT
+    ApplyMovement LOCALID_ARC1_FINALE_CYNTHIA, EternaCity_Arc2Movement_FaceWest
+    WaitMovement
+    BufferPlayerName 0
+    Message EternaCity_Text_Arc1FinaleCynthiaFarewell
+    WaitButton
+    CloseMessage
+    ApplyMovement LOCALID_ARC1_FINALE_CYNTHIA, EternaCity_Arc1FinaleMovement_CynthiaLeave
+    WaitMovement
+    FadeScreenOut
+    WaitFadeScreen
+    RemoveObject LOCALID_ARC1_FINALE_CYNTHIA
+    RemoveObject LOCALID_CYRUS
+    SetFlag FLAG_ETERNA_CYNTHIA_CYRUS_SEEN
+    FadeScreenIn
+    WaitFadeScreen
+    PlayFanfare SEQ_FANFA4_sseq
+    WaitFanfare
+    Message EternaCity_Text_Arc1FinaleComplete
+    WaitButton
+    CloseMessage
+    ReleaseAll
+EternaCity_Arc1FinaleEnd:
+    End
+
+EternaCity_Arc1FinaleCheckStep:
+    GoToIfNe VAR_0x8004, 305, EternaCity_Arc1FinaleCheckStepDone
+    GoToIfEq VAR_0x8005, 520, EternaCity_Arc1FinalePlayerStep2
+    GoToIfEq VAR_0x8005, 521, EternaCity_Arc1FinalePlayerStep1
+EternaCity_Arc1FinaleCheckStepDone:
+    Return
+
+EternaCity_Arc1FinalePlayerStep2:
+    ApplyMovement LOCALID_PLAYER, EternaCity_Arc1FinaleMovement_PlayerStepSouth2
+    WaitMovement
+    Return
+
+EternaCity_Arc1FinalePlayerStep1:
+    ApplyMovement LOCALID_PLAYER, EternaCity_Arc1FinaleMovement_PlayerStepSouth1
+    WaitMovement
+    Return
+
+    .balign 4, 0
+EternaCity_Arc1FinaleMovement_PlayerStepSouth2:
+    WalkNormalSouth 2
+    EndMovement
+
+    .balign 4, 0
+EternaCity_Arc1FinaleMovement_PlayerStepSouth1:
+    WalkNormalSouth
+    EndMovement
+
+    .balign 4, 0
+EternaCity_Arc1FinaleMovement_CynthiaNotice:
+    EmoteExclamationMark
+    WalkOnSpotNormalNorth
+    EndMovement
+
+    .balign 4, 0
+EternaCity_Arc1FinaleMovement_CynthiaSpotCyrus:
+    WalkNormalEast
+    Delay8 2
+    EmoteExclamationMark
+    WalkNormalNorth
+    WalkOnSpotNormalEast
+    EndMovement
+
+    .balign 4, 0
+EternaCity_Arc1FinaleMovement_CynthiaLeave:
+    WalkNormalSouth
+    WalkNormalEast 3
+    EndMovement

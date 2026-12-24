@@ -365,10 +365,10 @@
     {
       "id": "Route202_Text_Arc1AliceAlphaCantCatch",
       "en_US": [
-        "{STRVAR_1 3, 7, 0}: Don't waste Balls on one.\n",
-        "It'll bat every ball away--you can't\f",
-        "catch an Alpha. You'll have to beat\f",
-        "it in battle to calm it down.\r"
+        "{STRVAR_1 3, 7, 0}: Don't waste Poké Balls!\n",
+        "It'll bat every Ball away--you\f",
+        "can't catch an Alpha. You'll have to\f",
+        "beat it in battle to calm it down.\r"
       ]
     }
   ]

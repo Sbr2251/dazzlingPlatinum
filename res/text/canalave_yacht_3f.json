@@ -141,6 +141,22 @@
         "The Canalave drawbridges are open again\r",
         "whenever you're ready to cross west!"
       ]
+    },
+    {
+      "id": "CanalaveYacht3F_Text_CaptainEclipseUrgent",
+      "en_US": [
+        "Captain: Please, kid--that Eclipse\n",
+        "Scout is trying to take Champion\r",
+        "Cynthia's coastal charts! Stop her!"
+      ]
+    },
+    {
+      "id": "CanalaveYacht3F_Text_NavigatorEclipseUrgent",
+      "en_US": [
+        "Navigator: She cornered us right\n",
+        "here on the bridge! Please help\r",
+        "us stop her!"
+      ]
     }
   ]
 }

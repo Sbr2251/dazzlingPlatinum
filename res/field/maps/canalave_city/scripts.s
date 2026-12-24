@@ -36,12 +36,14 @@
     ScriptEntry CanalaveCity_RedRoof
     ScriptEntry CanalaveCity_FlowerStall
     ScriptEntry CanalaveCity_Florist
+    ScriptEntry CanalaveCity_PierCyrus
     ScriptEntryEnd
 
 CanalaveCity_OnTransition:
     SetVar VAR_CINE_CITY_PENDING, 1
     SetFlag FLAG_HIDE_CELESTIC_TOWN_CYNTHIA
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_16
+    SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_17
     CallIfEq VAR_DARKRAI_EVENT_STATE, 2, CanalaveCity_ResetDarkraiEventState
     CallIfEq VAR_DARKRAI_EVENT_STATE, 3, CanalaveCity_SetSailorEldritchPositionAfterDarkrai
     Call CanalaveCity_CheckDoDarkraiEvent
@@ -51,7 +53,16 @@ CanalaveCity_OnTransition:
     CallIfEq VAR_CANALAVE_CITY_STATE, 2, CanalaveCity_SetRivalPositionOutsideGym
     CallIfEq VAR_CANALAVE_CITY_STATE, 4, CanalaveCity_SetUpArc2CyrusOutsideLibrary
     CallIfEq VAR_CANALAVE_CITY_STATE, 5, CanalaveCity_HideProfRowanAndCounterpart
+    Call CanalaveCity_CheckShowPierCyrus
     End
+
+CanalaveCity_CheckShowPierCyrus:
+    GoToIfUnset FLAG_MISTRAL_ECLIPSE_CLEARED, CanalaveCity_CheckShowPierCyrusDone
+    GoToIfSet FLAG_CANALAVE_PIER_CYRUS_SEEN, CanalaveCity_CheckShowPierCyrusDone
+    GoToIfGe VAR_CANALAVE_CITY_STATE, 3, CanalaveCity_CheckShowPierCyrusDone
+    ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_17
+CanalaveCity_CheckShowPierCyrusDone:
+    Return
 
 CanalaveCity_ResetDarkraiEventState:
     SetVar VAR_DARKRAI_EVENT_STATE, 0
@@ -73,13 +84,13 @@ CanalaveCity_SetUpArc2CyrusOutsideLibrary:
     ClearFlag FLAG_HIDE_CANALAVE_CITY_COUNTERPART
     SetFlag FLAG_HIDE_CANALAVE_CITY_RIVAL_BRIDGE
     SetFlag FLAG_HIDE_CANALAVE_CITY_RIVAL_LIBRARY
-    SetObjectEventPos LOCALID_ARC2_CYRUS, 37, 721
+    SetObjectEventPos LOCALID_ARC2_CYRUS, 37, 723
     SetObjectEventDir LOCALID_ARC2_CYRUS, DIR_NORTH
     SetObjectEventMovementType LOCALID_ARC2_CYRUS, MOVEMENT_TYPE_LOOK_NORTH
-    SetObjectEventPos LOCALID_PROF_ROWAN, 38, 720
+    SetObjectEventPos LOCALID_PROF_ROWAN, 38, 721
     SetObjectEventDir LOCALID_PROF_ROWAN, DIR_WEST
     SetObjectEventMovementType LOCALID_PROF_ROWAN, MOVEMENT_TYPE_LOOK_WEST
-    SetObjectEventPos LOCALID_COUNTERPART, 39, 720
+    SetObjectEventPos LOCALID_COUNTERPART, 39, 721
     SetObjectEventDir LOCALID_COUNTERPART, DIR_WEST
     SetObjectEventMovementType LOCALID_COUNTERPART, MOVEMENT_TYPE_LOOK_WEST
     Return
@@ -577,7 +588,7 @@ CanalaveCity_Movement_PlayerWatchRivalWalkToLibrary:
 // Scene 2.3 (Cyrus Battle 1) outside Canalave Library when VAR_CANALAVE_CITY_STATE == 4 (VAR_ARC2_PROGRESS == 3).
 CanalaveCity_OnFrame_AfterExplosion:
     LockAll
-    ApplyMovement LOCALID_PLAYER, CanalaveCity_Movement_PlayerFaceSouth
+    ApplyMovement LOCALID_PLAYER, CanalaveCity_Movement_PlayerStepOutFromLibrary
     ApplyMovement LOCALID_ARC2_CYRUS, CanalaveCity_Movement_CyrusStepToPlayer
     WaitMovement
     Message CanalaveCity_Text_Arc2CyrusLongTime
@@ -590,17 +601,17 @@ CanalaveCity_OnFrame_AfterExplosion:
     End
 
 CanalaveCity_Arc2CyrusBattleTurtwig:
-    StartFirstBattle TRAINER_CYRUS_ARC2_1_TURTWIG
+    StartTrainerBattle TRAINER_CYRUS_ARC2_1_TURTWIG
     GoTo CanalaveCity_Arc2CyrusBattleEnd
     End
 
 CanalaveCity_Arc2CyrusBattleChimchar:
-    StartFirstBattle TRAINER_CYRUS_ARC2_1_CHIMCHAR
+    StartTrainerBattle TRAINER_CYRUS_ARC2_1_CHIMCHAR
     GoTo CanalaveCity_Arc2CyrusBattleEnd
     End
 
 CanalaveCity_Arc2CyrusBattlePiplup:
-    StartFirstBattle TRAINER_CYRUS_ARC2_1_PIPLUP
+    StartTrainerBattle TRAINER_CYRUS_ARC2_1_PIPLUP
     GoTo CanalaveCity_Arc2CyrusBattleEnd
     End
 
@@ -651,8 +662,8 @@ CanalaveCity_Arc2CyrusBattleEnd:
     End
 
     .balign 4, 0
-CanalaveCity_Movement_PlayerFaceSouth:
-    FaceSouth
+CanalaveCity_Movement_PlayerStepOutFromLibrary:
+    WalkNormalSouth 2
     EndMovement
 
     .balign 4, 0
@@ -1215,5 +1226,26 @@ CanalaveCity_FloristDone:
 CanalaveCity_BagIsFull:
     CallCommonScript CommonScript_BagIsFull
     CloseMessage
+    ReleaseAll
+    End
+
+CanalaveCity_PierCyrus:
+    PlaySE SE_CONFIRM_sseq_3
+    LockAll
+    Message CanalaveCity_Text_PierCyrusTower
+    WaitButton
+    CloseMessage
+    FacePlayer
+    Message CanalaveCity_Text_PierCyrusGym
+    WaitButton
+    CloseMessage
+    SetFlag FLAG_CANALAVE_PIER_CYRUS_SEEN
+    FadeScreenOut
+    WaitFadeScreen
+    RemoveObject LOCALID_CANALAVE_PIER_CYRUS
+    SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_17
+    WaitTime 15, VAR_RESULT
+    FadeScreenIn
+    WaitFadeScreen
     ReleaseAll
     End
