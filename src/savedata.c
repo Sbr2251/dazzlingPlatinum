@@ -1,6 +1,8 @@
 #include "savedata.h"
 
 #include <nitro.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "constants/heap.h"
@@ -32,6 +34,7 @@
 #define SAVE_TXN_ROLLBACK() ((void)0)
 #endif
 
+static void SaveData_CheckLayout(const SaveData *saveData);
 static void SaveTable_Clear(SaveDataBody *body, const SavePageInfo *pageInfo);
 static void SavePageInfo_Init(SavePageInfo *pageInfo);
 static void SaveBlockInfo_Init(SaveBlockInfo *blockInfo, const SavePageInfo *pageInfo);
@@ -69,6 +72,7 @@ SaveData *SaveData_Init(void)
 
     SavePageInfo_Init(saveData->pageInfo);
     SaveBlockInfo_Init(saveData->blockInfo, saveData->pageInfo);
+    SaveData_CheckLayout(saveData);
 
     MI_CpuClearFast(saveData->blockCounters, sizeof(saveData->blockCounters));
 
@@ -143,6 +147,7 @@ const void *SaveData_SaveTableConst(const SaveData *saveData, int saveTableID)
 
 BOOL SaveData_Erase(SaveData *saveData)
 {
+    SaveData_CheckLayout(saveData);
     SAVE_TXN_BEGIN();
     u8 *saveBuffer = Heap_AllocAtEnd(HEAP_ID_APPLICATION, SAVE_SECTOR_SIZE);
 
@@ -172,6 +177,7 @@ BOOL SaveData_Erase(SaveData *saveData)
 
 BOOL SaveData_Load(SaveData *saveData)
 {
+    SaveData_CheckLayout(saveData);
     if (!saveData->backupExists) {
         return FALSE;
     }
@@ -193,6 +199,7 @@ BOOL SaveData_Load(SaveData *saveData)
 
 int SaveData_Save(SaveData *saveData)
 {
+    SaveData_CheckLayout(saveData);
     if (!saveData->backupExists) {
         return SAVE_RESULT_CORRUPT;
     }
@@ -224,6 +231,7 @@ int SaveData_Save(SaveData *saveData)
 
 int SaveData_SaveBlock(SaveData *saveData, int saveBlockID)
 {
+    SaveData_CheckLayout(saveData);
     GF_ASSERT(saveBlockID < SAVE_BLOCK_ID_MAX);
     GF_ASSERT(saveData->isNewGameData == FALSE);
     GF_ASSERT(saveData->dataExists == TRUE);
@@ -916,6 +924,122 @@ static BOOL SaveBlockFooter_Erase(const SaveData *saveData, int blockID, int sec
     return SaveData_CardSave(saveOffset, &footer, sizeof(SaveBlockFooter));
 }
 
+static void SaveData_LayoutMismatch(const char *what, long entry, unsigned long expected, unsigned long actual)
+{
+    char message[256];
+    snprintf(message, sizeof(message),
+             "Save layout mismatch: %s %ld is %lu, but existing saves use %lu. "
+             "The game will not read or write a save with this build.",
+             what, entry, actual, expected);
+#ifdef SDK_PORT
+    SIM_Headless_AssertFail(__FILE__, __LINE__, message);
+#endif
+    fprintf(stderr, "%s\n", message);
+    fflush(stderr);
+    abort();
+}
+
+// Compares the layout this build computes with gSaveLayout, which describes the saves players
+// already have. A mismatch stops the game here: reading on would take a good save for a corrupt
+// or empty one, and writing on would move footers over live data.
+static void SaveData_CheckLayout(const SaveData *saveData)
+{
+    static BOOL checked = FALSE;
+    u32 offset = 0;
+    int i;
+
+    if (checked) {
+        return;
+    }
+
+    if (SAVE_SECTOR_SIZE != 0x1000 || SAVE_PAGE_MAX != 32 || BACKUP_SECTOR_START != 64
+        || sizeof(SaveDataBody) != SAVE_SECTOR_SIZE * SAVE_PAGE_MAX) {
+        SaveData_LayoutMismatch("flash geometry", 0, SAVE_SECTOR_SIZE * SAVE_PAGE_MAX, sizeof(SaveDataBody));
+    }
+    if (gSaveTableSize != gSaveLayoutSize || gSaveLayoutSize != 38 || SAVE_TABLE_ENTRY_MAX != 38) {
+        SaveData_LayoutMismatch("entry count", 0, 38, gSaveTableSize);
+    }
+
+    for (i = 0; i < gSaveLayoutSize; i++) {
+        const SaveLayoutEntry *want = &gSaveLayout[i];
+        const SaveTableEntry *entry = &gSaveTable[i];
+        const SavePageInfo *page = &saveData->pageInfo[i];
+        int rawSize = entry->sizeFunc();
+        u32 span = want->rawSize + 4 - (want->rawSize % 4) + 4;
+
+        if (want->dataID != i || entry->dataID != i || page->pageID != i) {
+            SaveData_LayoutMismatch("entry order", i, i, entry->dataID);
+        }
+        if (entry->blockID != want->blockID || page->blockID != want->blockID) {
+            SaveData_LayoutMismatch("entry block", i, want->blockID, entry->blockID);
+        }
+        if (rawSize < 0 || (u32)rawSize != want->rawSize) {
+            SaveData_LayoutMismatch("entry raw size", i, want->rawSize, (unsigned long)rawSize);
+        }
+        if (span != want->span || page->size != want->span
+            || SaveTableEntry_BodySize(i) < 0 || (u32)SaveTableEntry_BodySize(i) != want->span) {
+            SaveData_LayoutMismatch("entry packed span", i, want->span, page->size);
+        }
+        if (want->offset != offset || page->location != want->offset) {
+            SaveData_LayoutMismatch("entry offset", i, want->offset, page->location);
+        }
+        offset += want->span;
+        if (i + 1 < gSaveLayoutSize && want->blockID != gSaveLayout[i + 1].blockID) {
+            offset += sizeof(SaveBlockFooter);
+        }
+    }
+
+    {
+        const SaveBlockInfo *normal = &saveData->blockInfo[SAVE_BLOCK_ID_NORMAL];
+        const SaveBlockInfo *boxes = &saveData->blockInfo[SAVE_BLOCK_ID_BOXES];
+
+        if (offset != SAVE_LAYOUT_BOXES_FOOTER_OFFSET
+            || normal->offset != SAVE_LAYOUT_NORMAL_OFFSET || normal->size != SAVE_LAYOUT_NORMAL_SIZE
+            || normal->sectorStartPos != 0 || normal->sectorsInUse != 13
+            || normal->offset + normal->size - sizeof(SaveBlockFooter) != SAVE_LAYOUT_NORMAL_FOOTER_OFFSET) {
+            SaveData_LayoutMismatch("normal block", SAVE_BLOCK_ID_NORMAL, SAVE_LAYOUT_NORMAL_SIZE, normal->size);
+        }
+        if (boxes->offset != SAVE_LAYOUT_BOXES_OFFSET || boxes->size != SAVE_LAYOUT_BOXES_SIZE
+            || boxes->sectorStartPos != 13 || boxes->sectorsInUse != 19
+            || boxes->offset + boxes->size - sizeof(SaveBlockFooter) != SAVE_LAYOUT_BOXES_FOOTER_OFFSET
+            || boxes->offset + boxes->size > SAVE_SECTOR_SIZE * SAVE_PAGE_MAX) {
+            SaveData_LayoutMismatch("boxes block", SAVE_BLOCK_ID_BOXES, SAVE_LAYOUT_BOXES_SIZE, boxes->size);
+        }
+    }
+
+    if (gExtraSaveTableSize != gExtraSaveLayoutSize || gExtraSaveLayoutSize != EXTRA_SAVE_TABLE_ENTRY_MAX) {
+        SaveData_LayoutMismatch("extra entry count", 0, EXTRA_SAVE_TABLE_ENTRY_MAX, gExtraSaveTableSize);
+    }
+    for (i = 0; i < gExtraSaveLayoutSize; i++) {
+        const SaveLayoutExtra *want = &gExtraSaveLayout[i];
+        const SaveTableEntry *entry = &gExtraSaveTable[i];
+        int rawSize = entry->sizeFunc();
+        u32 end = want->page * SAVE_SECTOR_SIZE + want->rawSize + sizeof(SaveCheckFooter);
+        u32 reservedEnd = (want->page + want->pageCount) * SAVE_SECTOR_SIZE;
+
+        if (want->dataID != i || entry->dataID != i || entry->blockID != want->page) {
+            SaveData_LayoutMismatch("extra entry page", i, want->page, entry->blockID);
+        }
+        if (rawSize < 0 || (u32)rawSize != want->rawSize) {
+            SaveData_LayoutMismatch("extra entry raw size", i, want->rawSize, (unsigned long)rawSize);
+        }
+        // The footer sits right after the raw bytes, so the whole extent, in both halves, has to
+        // stay inside the pages this entry owns and short of the pages nothing may write.
+        if (end > reservedEnd || want->page + want->pageCount > SAVE_LAYOUT_RESERVED_PAGE_START
+            || (i + 1 < gExtraSaveLayoutSize && want->page + want->pageCount > gExtraSaveLayout[i + 1].page)
+            || BACKUP_SECTOR_START * SAVE_SECTOR_SIZE + end > 0x80000) {
+            SaveData_LayoutMismatch("extra entry extent", i, reservedEnd, end);
+        }
+    }
+    if (SAVE_LAYOUT_RESERVED_PAGE_START != 44 || SAVE_LAYOUT_RESERVED_PAGE_END != 63
+        || SAVE_LAYOUT_ROUTE_DEX_PAGE != 63 || SAVE_LAYOUT_ROUTE_DEX_SIZE > SAVE_SECTOR_SIZE
+        || SAVE_LAYOUT_ROUTE_DEX_PAGE + BACKUP_SECTOR_START != 127) {
+        SaveData_LayoutMismatch("reserved pages", 0, 63, SAVE_LAYOUT_ROUTE_DEX_PAGE);
+    }
+
+    checked = TRUE;
+}
+
 int SaveTableEntry_BodySize(int saveTableID)
 {
     const SaveTableEntry *saveTable = gSaveTable;
@@ -1070,6 +1194,7 @@ static u32 SaveCheckFooter_SaveCounter(void *saveBody, u32 size)
 
 int SaveDataExtra_Save(const SaveData *saveData, int extraSaveID, void *data)
 {
+    SaveData_CheckLayout(saveData);
     SAVE_TXN_BEGIN();
     SleepLock(SLEEP_TYPE_SAVE_DATA);
     GF_ASSERT(extraSaveID < gExtraSaveTableSize);
@@ -1113,6 +1238,7 @@ int SaveDataExtra_Save(const SaveData *saveData, int extraSaveID, void *data)
 
 int SaveDataExtra_SaveMirror(SaveData *saveData, int extraSaveID, void *data)
 {
+    SaveData_CheckLayout(saveData);
     SAVE_TXN_BEGIN();
     SleepLock(SLEEP_TYPE_SAVE_DATA);
     GF_ASSERT(extraSaveID < gExtraSaveTableSize);
@@ -1159,6 +1285,7 @@ int SaveDataExtra_SaveMirror(SaveData *saveData, int extraSaveID, void *data)
 
 void *SaveDataExtra_Get(SaveData *saveData, enum HeapID heapID, int extraSaveID, int *loadResult)
 {
+    SaveData_CheckLayout(saveData);
     GF_ASSERT(extraSaveID < gExtraSaveTableSize);
 
     const SaveTableEntry *saveTable = &gExtraSaveTable[extraSaveID];
@@ -1217,6 +1344,7 @@ void *SaveDataExtra_Get(SaveData *saveData, enum HeapID heapID, int extraSaveID,
 
 void *SaveDataExtra_Mirror(SaveData *saveData, enum HeapID heapID, int extraSaveID, int *loadResult, BOOL *isOld)
 {
+    SaveData_CheckLayout(saveData);
     const SaveTableEntry *saveTable;
     void *ret;
     u32 size;

@@ -2,6 +2,7 @@
 """Inspect and edit Dazzling Platinum saves (raw 512 KB .sav / save.bin, or a DeSmuME .dsv) for testing.
 
     save_tool.py info  <save>
+    save_tool.py verify <save>   check every block, extra page and Route Dex copy that is present
     save_tool.py edit  <save> -o <out.sav> [--lead SLOT] [--held SLOT:ITEM_X ...] [--give ITEM_X:QTY ...]
                                        [--level LV | --level SLOT:LV ...] [--max-ivs] [--max-pp]
 
@@ -23,7 +24,70 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 FLASH = 0x80000
 REGION = 0x40000  # primary copy at 0, backup at 0x40000
 SIGNATURE = 0x20060623
+PAGE = 0x1000
 GENERAL_SIZE = 0xCF2C  # general block, footer in its last 20 bytes
+BOXES_OFFSET = 0xCF2C
+BOXES_SIZE = 0x121E4
+BLOCK_FOOTER = 20
+CHECK_FOOTER = 16
+RESERVED_PAGES = (44, 63)  # pages 44 through 62 in each half have no writer
+ROUTE_DEX_PAGE = 63
+ROUTE_DEX_SIZE = 4052
+ROUTE_DEX_MAGIC = 0x58454452
+# The bytes an existing save uses, kept here as well as in src/savedata/save_table.c so the game
+# and this tool have to agree before either one trusts an offset. A span is the raw entry plus
+# its padding and checksum word, which is why the next entry does not start at raw size.
+# (name, block, offset in either half, raw size, span)
+LAYOUT = [
+    ('SYSTEM', 0, 0x00000, 92, 100),
+    ('PLAYER', 0, 0x00064, 44, 52),
+    ('PARTY', 0, 0x00098, 1424, 1432),
+    ('BAG', 0, 0x00630, 1908, 1916),
+    ('VARS_FLAGS', 0, 0x00DAC, 940, 948),
+    ('POKETCH', 0, 0x01160, 280, 288),
+    ('FIELD_PLAYER_STATE', 0, 0x01280, 160, 168),
+    ('POKEDEX', 0, 0x01328, 804, 812),
+    ('DAYCARE', 0, 0x01654, 480, 488),
+    ('PAL_PAD', 0, 0x0183C, 2176, 2184),
+    ('MISC', 0, 0x020C4, 1932, 1940),
+    ('FIELD_OVERWORLD_STATE', 0, 0x02858, 5120, 5128),
+    ('UNDERGROUND', 0, 0x03C60, 2484, 2492),
+    ('REGULATION_BATTLES', 0, 0x0461C, 32, 40),
+    ('IMAGE_CLIPS', 0, 0x04644, 2100, 2108),
+    ('MAILBOX', 0, 0x04E80, 1120, 1128),
+    ('POFFINS', 0, 0x052E8, 800, 808),
+    ('RECORD_MIXED_RNG', 0, 0x05610, 264, 272),
+    ('JOURNAL', 0, 0x05720, 1120, 1128),
+    ('TRAINER_CASE', 0, 0x05B88, 1568, 1576),
+    ('GAME_RECORDS', 0, 0x061B0, 444, 452),
+    ('SEAL_CASE', 0, 0x06374, 368, 376),
+    ('CHATOT', 0, 0x064EC, 1004, 1012),
+    ('FRONTIER', 0, 0x068E0, 5672, 5680),
+    ('RIBBONS', 0, 0x07F10, 14, 20),
+    ('ENCOUNTERS', 0, 0x07F24, 340, 348),
+    ('GLOBAL_TRADE', 0, 0x08080, 248, 256),
+    ('TV_BROADCAST', 0, 0x08180, 3016, 3024),
+    ('RANKINGS', 0, 0x08D50, 3744, 3752),
+    ('WIFI_LIST', 0, 0x09BF8, 2240, 2248),
+    ('WIFI_HISTORY', 0, 0x0A4C0, 4088, 4096),
+    ('MYSTERY_GIFT', 0, 0x0B4C0, 4904, 4912),
+    ('PAL_PARK_TRANSFER', 0, 0x0C7F0, 1672, 1680),
+    ('LINK_CONTEST_RECORDS', 0, 0x0CE80, 40, 48),
+    ('UNLOCKED_EASY_CHAT_WORDS', 0, 0x0CEB0, 8, 16),
+    ('EMAIL', 0, 0x0CEC0, 64, 72),
+    ('WIFI_PLAZA_QUESTIONS', 0, 0x0CF08, 8, 16),
+    ('PC_BOXES', 1, 0x0CF2C, 74184, 74192),
+]
+# (name, page in either half, raw size, pages owned); the 16-byte check footer follows the raw bytes
+EXTRA_LAYOUT = [
+    ('HALL_OF_FAME', 32, 10928, 3),
+    ('FRONTIER', 35, 3732, 1),
+    ('MY_RECORDINGS', 36, 7504, 2),
+    ('DL_RECORDINGS_0', 38, 7504, 2),
+    ('DL_RECORDINGS_1', 40, 7504, 2),
+    ('DL_RECORDINGS_2', 42, 7504, 2),
+]
+ENTRY = {row[0]: row for row in LAYOUT}
 MON_SIZE = 236
 POCKETS = [('items', 165), ('keyItems', 50), ('tmHms', 100), ('mail', 12), ('medicine', 40), ('berries', 64),
            ('pokeballs', 15), ('battleItems', 30)]
@@ -190,20 +254,95 @@ def regions(data):
 
 
 def find_party(data, base):
-    for off in range(base, base + 0x400, 4):
-        cap, count = struct.unpack_from('<ii', data, off)
-        if cap == 6 and 1 <= count <= 6 and Mon(data[off + 8:off + 8 + MON_SIZE]).valid():
-            return off, count
-    raise SystemExit(f'no party found in the copy at {base:#x}')
+    off = base + ENTRY['PARTY'][2]
+    cap, count = struct.unpack_from('<ii', data, off)
+    if cap != 6 or not 0 <= count <= 6 or (count and not Mon(data[off + 8:off + 8 + MON_SIZE]).valid()):
+        raise SystemExit(f'no party found in the copy at {base:#x}')
+    return off, count
 
 
 def bag_pockets(data, party_off):
-    off = party_off + 8 + 6 * MON_SIZE
+    # The bag follows the party's packed span, padding included, not its raw struct.
+    off = party_off + ENTRY['PARTY'][4]
     pockets = {}
     for name, n in POCKETS:
         pockets[name] = (off, n)
         off += 4 * n
     return pockets
+
+
+def layout_problems():
+    """Arithmetic of the manifest itself: order, padding, footers and page budgets."""
+    problems, offset = [], 0
+    if len(LAYOUT) != 38:
+        problems.append(f'{len(LAYOUT)} entries, not 38')
+    for i, (name, block, off, raw, span) in enumerate(LAYOUT):
+        if span != raw + 4 - raw % 4 + 4:
+            problems.append(f'{name}: span {span} does not follow from raw size {raw}')
+        if off != offset:
+            problems.append(f'{name}: offset {off:#x}, the entries before it end at {offset:#x}')
+        offset += span
+        if i + 1 < len(LAYOUT) and block != LAYOUT[i + 1][1]:
+            if offset != GENERAL_SIZE - BLOCK_FOOTER:
+                problems.append(f'normal footer at {offset:#x}, not {GENERAL_SIZE - BLOCK_FOOTER:#x}')
+            offset += BLOCK_FOOTER
+    if offset != BOXES_OFFSET + BOXES_SIZE - BLOCK_FOOTER:
+        problems.append(f'boxes footer at {offset:#x}, not {BOXES_OFFSET + BOXES_SIZE - BLOCK_FOOTER:#x}')
+    if BOXES_OFFSET + BOXES_SIZE > 32 * PAGE:
+        problems.append('the boxes block runs past page 32')
+    for i, (name, page, raw, pages) in enumerate(EXTRA_LAYOUT):
+        end = page * PAGE + raw + CHECK_FOOTER
+        if end > (page + pages) * PAGE:
+            problems.append(f'{name}: raw bytes and footer end at {end:#x}, past its pages')
+        if page + pages > RESERVED_PAGES[0]:
+            problems.append(f'{name}: pages run into the reserved pages')
+        if i + 1 < len(EXTRA_LAYOUT) and page + pages > EXTRA_LAYOUT[i + 1][1]:
+            problems.append(f'{name}: pages overlap {EXTRA_LAYOUT[i + 1][0]}')
+    if RESERVED_PAGES != (44, 63) or ROUTE_DEX_PAGE != 63 or ROUTE_DEX_SIZE > PAGE:
+        problems.append('the reserved pages or the Route Dex page moved')
+    return problems
+
+
+def verify(data):
+    """Check the copies that are present in both halves, with this file's own CRC.
+
+    An erased block or a page nobody has written yet is absent rather than corrupt. A signature
+    or magic that is present has to carry the right size, id and checksum, and the size it may
+    carry comes from the manifest rather than from the file.
+    """
+    problems = layout_problems()
+    present = 0
+    for half, base in enumerate((0, REGION)):
+        for block, (off, size) in enumerate(((0, GENERAL_SIZE), (BOXES_OFFSET, BOXES_SIZE))):
+            foot = base + off + size - BLOCK_FOOTER
+            _, _, got, sig = struct.unpack_from('<IIII', data, foot)
+            if sig != SIGNATURE:
+                continue
+            present += 1
+            if got != size or data[foot + 16] != block:
+                problems.append(f'half {half} block {block}: footer says size {got:#x}, id {data[foot + 16]}')
+            if crc16(data[base + off:foot]) != struct.unpack_from('<H', data, foot + 18)[0]:
+                problems.append(f'half {half} block {block}: bad checksum')
+        for i, (name, page, raw, _pages) in enumerate(EXTRA_LAYOUT):
+            start, foot = base + page * PAGE, base + page * PAGE + raw
+            sig, _, got = struct.unpack_from('<III', data, foot)
+            if sig != SIGNATURE:
+                continue
+            present += 1
+            ident, crc = struct.unpack_from('<HH', data, foot + 12)
+            if got != raw or ident != i:
+                problems.append(f'half {half} {name}: footer says size {got}, id {ident}')
+            if crc16(data[start:foot + 14]) != crc:
+                problems.append(f'half {half} {name}: bad checksum')
+        start = base + ROUTE_DEX_PAGE * PAGE
+        if struct.unpack_from('<I', data, start)[0] == ROUTE_DEX_MAGIC:
+            present += 1
+            version, slots = struct.unpack_from('<HH', data, start + 4)
+            if (version, slots) != (1, 1008):
+                problems.append(f'half {half} Route Dex: version {version}, {slots} slots')
+            if crc16(data[start:start + ROUTE_DEX_SIZE - 2]) != struct.unpack_from('<H', data, start + ROUTE_DEX_SIZE - 2)[0]:
+                problems.append(f'half {half} Route Dex: bad checksum')
+    return present, problems
 
 
 def info(data):
@@ -250,7 +389,7 @@ def edit(data, lead, held, give, levels=(), max_ivs=False, max_pp=False):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('cmd', choices=['info', 'edit'])
+    ap.add_argument('cmd', choices=['info', 'edit', 'verify'])
     ap.add_argument('save')
     ap.add_argument('-o', '--out')
     ap.add_argument('--lead', type=int)
@@ -264,6 +403,12 @@ def main():
     if a.cmd == 'info':
         info(data)
         return
+    if a.cmd == 'verify':
+        present, problems = verify(data)
+        for problem in problems:
+            print(problem)
+        print(f'{a.save}: {present} present copies checked, {len(problems)} problem(s)')
+        sys.exit(1 if problems else 0)
     if not a.out:
         sys.exit('edit needs -o')
     held = [(int(s), item_id(i)) for s, i in (h.split(':') for h in a.held)]
