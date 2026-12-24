@@ -35,6 +35,8 @@ Checks:
                    real levels and moves) in every species and form
   move_traits      sound and punch traits in move data name real categories,
                    once each
+  dialogue_scroll  no visible text on a third row after a scroll in a two-row
+                   dialogue box, where the glyphs would be clipped
   map_integrity    Matrix 0 checks: unassigned chunk headers (Mystery Zone),
                    walkable-seam altitude jumps, missing BMD0 material textures
                    in areaData's texture set, and unswimmable interior water
@@ -751,6 +753,44 @@ def check_bgm_restore(root):
     return errs
 
 
+def check_dialogue_scroll(root):
+    """Visible text must stay inside the two-row field message box.
+
+    The box is two rows high. A scroll (\\f) leaves the printer on the
+    bottom row, so a newline after it moves off the bottom and the
+    glyphs are clipped, even though the buffered text looks fine to a
+    headless test. Only messages that scroll are dialogue in this sense;
+    descriptions and other taller windows legitimately use more rows.
+    Line width isn't judged here, because the font is proportional and a
+    character count would flag good lines; captures cover that.
+    """
+    errs = []
+    for path in sorted(glob.glob(os.path.join(root, "res/text/*.json"))):
+        try:
+            data = json.load(open(path, encoding="utf-8"))
+        except Exception:
+            continue
+        for msg in data.get("messages", []):
+            text = msg.get("en_US", "")
+            if isinstance(text, list):
+                text = "".join(text)
+            if "\f" not in text:
+                continue
+            row = 0
+            for char in text:
+                if char == "\r":
+                    row = 0
+                elif char == "\f":
+                    row = 1
+                elif char == "\n":
+                    row += 1
+                elif row > 1 and not char.isspace():
+                    errs.append(f"dialogue_scroll: {os.path.relpath(path, root)}: "
+                                f"{msg.get('id')} puts {char!r} on a third row after a scroll")
+                    break
+    return errs
+
+
 def check_admin_win(root):
     """tools/battle/test_admin_win.py owns the invariants; its live half needs a build."""
     import subprocess
@@ -857,6 +897,7 @@ CHECKS = {
     "map_integrity": check_map_integrity,
     "canalave_harbor_trees": check_canalave_harbor_trees,
     "poketch_unload": check_poketch_unload,
+    "dialogue_scroll": check_dialogue_scroll,
 }
 
 def main(argv=None):

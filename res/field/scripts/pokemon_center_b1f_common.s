@@ -26,7 +26,7 @@ PokemonCenterB1FCommon_OnFrame_ReceivePalPad:
     End
 
 PokemonCenterB1FCommon_ExplainPalPad:
-    Message PokemonCenterB1FCommon_Text_ExplainPalPad
+    Message PokemonCenterB1FCommon_Text_ExplainPalPadClosed
     InitGlobalTextMenu 31, 13, 0, VAR_RESULT
     SetMenuXOriginToRight
     AddMenuEntryImm MenuEntries_Text_PalPadInfo_RegisterAFriend, 0
@@ -53,7 +53,7 @@ PokemonCenterB1FCommon_ExplainPalPadRegisterAFriend:
 
 PokemonCenterB1FCommon_ReceivePalPadEnd:
     SetVar VAR_VISITED_POKEMON_CENTER_B1F, 1
-    Message PokemonCenterB1FCommon_Text_EnjoyNintendoWFC
+    Message PokemonCenterB1FCommon_Text_PalPadEndClosed
     WaitButton
     CloseMessage
     ReleaseAll
@@ -73,6 +73,7 @@ PokemonCenterB1FCommon_AttendantInfo:
     PlaySE SE_CONFIRM_sseq_3
     LockAll
     FacePlayer
+    GoTo PokemonCenterB1FCommon_WiFiClubClosed
     Message PokemonCenterB1FCommon_Text_MayIHelpWithAnything
     ShowYesNoMenu VAR_RESULT
     GoToIfEq VAR_RESULT, MENU_YES, PokemonCenterB1FCommon_ExplainWiFiClub
@@ -116,6 +117,7 @@ PokemonCenterB1FCommon_AttendantWiFiClub:
     PlaySE SE_CONFIRM_sseq_3
     LockAll
     FacePlayer
+    GoTo PokemonCenterB1FCommon_WiFiClubClosed
     CheckPartyHasBadEgg VAR_RESULT
     GoToIfEq VAR_RESULT, TRUE, PokemonCenterB1FCommon_HasBadEgg
     GoTo PokemonCenterB1FCommon_WiFiClubMenu
@@ -343,6 +345,7 @@ PokemonCenterB1FCommon_AttendantWifiPlaza:
     PlaySE SE_CONFIRM_sseq_3
     LockAll
     FacePlayer
+    GoTo PokemonCenterB1FCommon_WiFiPlazaClosed
     CheckNoWiFiPlazaCooldown VAR_RESULT
     GoToIfEq VAR_RESULT, FALSE, PokemonCenterB1FCommon_PleaseComeBackLater
     GetCurrentMapID VAR_WIFI_PLAZA_RETURN_WARP_ID
@@ -456,5 +459,19 @@ PokemonCenterB1FCommon_OnFrame_ExitWiFiClub:
     WaitMovement
     Call PokemonCenterB1FCommon_DoorCloseAnimation
     SetVar VAR_ENTERED_WIFI_PLAZA, 0
+    ReleaseAll
+    End
+
+PokemonCenterB1FCommon_WiFiClubClosed:
+    Message PokemonCenterB1FCommon_Text_WiFiClubClosed
+    WaitButton
+    CloseMessage
+    ReleaseAll
+    End
+
+PokemonCenterB1FCommon_WiFiPlazaClosed:
+    Message PokemonCenterB1FCommon_Text_WiFiPlazaClosed
+    WaitButton
+    CloseMessage
     ReleaseAll
     End
