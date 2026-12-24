@@ -313,7 +313,26 @@ def validate_nsbmd(model: bytes) -> None:
     # read operands without checking the section end. Optional matrix
     # operands appear only for the exact flag values those handlers test,
     # so this doesn't narrow the transforms the interpreter accepts.
+    #
+    # The walk also tracks state the handlers read without establishing.
+    # ENVMAP and PRJMAP dereference the current material result, which only
+    # MAT creates, and SHP would draw with the previous model's material
+    # registers. Restoring a matrix slot this stream hasn't stored leaks
+    # geometry state in the same way, while Maya and SI3D joint scaling can
+    # read a parent's entry from a global scale cache.
+    #
+    # Nothing else needs an ordering rule. A draw starts visible, so NODE
+    # doesn't have to come first, and there's no current-shape state for a
+    # later command to read. MAT and NODEMIX compute their material and
+    # envelope cache misses, NODEDESC creates and clears its joint result
+    # inside the handler, and the caller flushes the current base matrix
+    # that BB, BBY and POSSCALE transform.
+    if x[21] > 2:
+        raise ValueError(f"inner map model scaling rule {x[21]} has no joint-scale handler")
     cursor = sbc
+    material_set = False
+    stored_matrices = set()
+    scale_cached = {0}  # G3dDrawInternal_ marks node 0's scale as one
     while True:
         if cursor >= mat:
             raise ValueError("inner scene commands reach the material section without RET")
@@ -339,31 +358,59 @@ def validate_nsbmd(model: bytes) -> None:
         def matrix(index):
             if index >= 31:
                 raise ValueError(f"inner scene command at {cursor} names matrix slot {index} of 31")
+        def restore(index):
+            matrix(index)
+            if index not in stored_matrices:
+                raise ValueError(f"inner scene command at {cursor} restores matrix slot {index}, which this stream hasn't stored")
+        def require_material(name):
+            if not material_set:
+                raise ValueError(f"inner {name} at {cursor} comes before any MAT command")
+        def optional_matrices(base):
+            # The handlers restore the source before they store the
+            # destination, even though the destination byte comes first.
+            if option in (0x40, 0x60):
+                restore(x[cursor + base] if option == 0x40 else x[cursor + base + 1])
+            if option in (0x20, 0x60):
+                matrix(x[cursor + base])
+                stored_matrices.add(x[cursor + base])
 
         if command == 2:  # NODE
             reference("node", x[cursor + 1], x[23])
         elif command == 3:  # MTX
-            matrix(x[cursor + 1])
-        elif command in (4, 12, 13):  # MAT, ENVMAP, PRJMAP
+            restore(x[cursor + 1])
+        elif command == 4:  # MAT
             reference("material", x[cursor + 1], x[24])
+            material_set = True
+        elif command in (12, 13):  # ENVMAP, PRJMAP
+            reference("material", x[cursor + 1], x[24])
+            require_material("ENVMAP" if command == 12 else "PRJMAP")
         elif command == 5:  # SHP
             reference("shape", x[cursor + 1], x[25])
+            require_material("SHP")
         elif command == 6:
             reference("node", x[cursor + 1], x[23])
             reference("node", x[cursor + 2], x[23])  # parent, read by joint scaling
-            for operand in x[cursor + 4:cursor + length]:
-                matrix(operand)
+            if x[21] == 1:  # Maya writes its own cache before applying a parent's
+                if x[cursor + 3] & 2:
+                    scale_cached.add(x[cursor + 1])
+                if x[cursor + 3] & 1 and x[cursor + 2] not in scale_cached:
+                    raise ValueError(f"inner NODEDESC at {cursor} applies node {x[cursor + 2]}'s scale before it's cached")
+            elif x[21] == 2:  # SI3D always reads the parent, then caches this node
+                if x[cursor + 2] not in scale_cached:
+                    raise ValueError(f"inner NODEDESC at {cursor} reads node {x[cursor + 2]}'s scale before it's cached")
+                scale_cached.add(x[cursor + 1])
+            optional_matrices(4)
         elif command in (7, 8):
             reference("node", x[cursor + 1], x[23])
-            for operand in x[cursor + 2:cursor + length]:
-                matrix(operand)
+            optional_matrices(2)
         elif command == 9:
             matrix(x[cursor + 1])
             for entry in range(cursor + 3, cursor + length, 3):
-                matrix(x[entry])
+                restore(x[entry])
                 reference("node", x[entry + 1], x[23])
                 if evp + (x[entry + 1] + 1) * 84 > len(x):
                     raise ValueError(f"inner NODEMIX at {cursor} has no envelope matrix for node {x[entry + 1]}")
+            stored_matrices.add(x[cursor + 1])
         elif command == 10:  # CALLDL sends bytes relative to this command
             offset, size = struct.unpack_from("<II", x, cursor + 1)
             if size < 4 or offset > len(x) - cursor or size > len(x) - cursor - offset:
