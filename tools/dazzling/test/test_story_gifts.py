@@ -387,11 +387,11 @@ def foot(name,still_full=False):
     else:
         kw=dict(vars=[('VAR_ARC2_PROGRESS',16)],free=('ITEM_RESONATOR',),fill=('keyItems',)); item='ITEM_RESONATOR'; start=('MAP_HEADER_VERITY_BLUFFS',77,657)
     p,f=make(f'foot-{name}-{still_full}',**kw);g=G(f'foot-{name}-{still_full}',p);g.capture=True
-    warp(g,*start,('DIR_EAST',) if name=='bluffs' else ());g.run()
+    warp(g,*start,'DIR_EAST' if name=='bluffs' else 'DIR_NORTH');g.run()
     _to(g,'z',29 if name=='lake' else 657)
     if name=='bluffs':_to(g,'x',72)
     if not still_full:g.cmd(cmd='remove_item',item=f['keyItems'],qty=1)
-    assert g.cmd(cmd='save')['ok'];shutil.copy(g.c.save_path,p+'.r');g.close();g=G(f'foot-{name}-r',p+'.r');g.capture=True
+    assert g.cmd(cmd='save')['ok'];shutil.copy(g.c.save_path,p+'.r');g.close();g=G(f'foot-{name}-{still_full}-r',p+'.r');g.capture=True
     try:
         g.run()
         if name=='lake':
@@ -537,7 +537,7 @@ def _scene(name,game,full=False):
      'route202':(dict(vars=[('VAR_ARC1_PROGRESS',11),('VAR_ROUTE_202_STATE',0)],items=[('ITEM_POKE_BALL',999)] if full else [],free=('ITEM_TOWN_MAP',)),None,['VAR_ARC1_PROGRESS'],['ITEM_POKE_BALL','ITEM_TOWN_MAP']),
      'eclipse':(dict(vars=[('VAR_ARC1_PROGRESS',7)],free=('ITEM_ECLIPSE_SHARD',)),'keyItems',['VAR_ARC1_PROGRESS'],['ITEM_ECLIPSE_SHARD']),
      'resonator':(dict(vars=[('VAR_ARC2_PROGRESS',16)],free=('ITEM_RESONATOR',)),'keyItems',['VAR_ARC2_PROGRESS'],['ITEM_RESONATOR']),
-     'palpad':(dict(vars=[('VAR_VISITED_POKEMON_CENTER_B1F',0)],free=('ITEM_PAL_PAD',)),'keyItems',['VAR_VISITED_POKEMON_CENTER_B1F'],['ITEM_PAL_PAD']),
+     'palpad':(dict(vars=[('VAR_VISITED_POKEMON_CENTER_B1F',0)],flags=[('FLAG_HIDE_POKECENTER_BASEMENT_BLOCKADE',1)],free=('ITEM_PAL_PAD',)),'keyItems',['VAR_VISITED_POKEMON_CENTER_B1F'],['ITEM_PAL_PAD']),
     }
     if name in scenes:
         kw,pocket,vs,its=scenes[name]
@@ -577,8 +577,12 @@ def _scene(name,game,full=False):
             warp(g,'MAP_HEADER_VERITY_BLUFFS',77,657,'DIR_EAST');g.run()
             if full: free_slot();warp(g,'MAP_HEADER_JUBILIFE_CITY',170,750);g.run();warp(g,'MAP_HEADER_VERITY_BLUFFS',77,657,'DIR_EAST');g.run()
         elif name=='palpad':
-            warp(g,'MAP_HEADER_SANDGEM_TOWN_POKECENTER_1F',12,10);g.run();_walk(g,'RIGHT',300,keys='B')
-            if full: free_slot();warp(g,'MAP_HEADER_SANDGEM_TOWN_POKECENTER_1F',12,10);g.run();_walk(g,'RIGHT',300,keys='B')
+            warp(g,'MAP_HEADER_SANDGEM_TOWN_POKECENTER_1F',12,10);g.run();st,tr=_walk(g,'RIGHT',300,keys='B')
+            assert g.state()['map']=='MAP_HEADER_SANDGEM_TOWN_POKECENTER_B1F',(g.state(),tr)
+            if full:
+                assert any('Bag is full' in t for t in tr) and bag(g,'ITEM_PAL_PAD')['ITEM_PAL_PAD']==0,(tr,g.state())
+                free_slot();warp(g,'MAP_HEADER_SANDGEM_TOWN_POKECENTER_1F',12,10);g.run();_walk(g,'RIGHT',300,keys='B')
+            assert g.state()['map']=='MAP_HEADER_SANDGEM_TOWN_POKECENTER_B1F' and bag(g,'ITEM_PAL_PAD')['ITEM_PAL_PAD']==1 and g.state(vars=['VAR_VISITED_POKEMON_CENTER_B1F'])['vars']['VAR_VISITED_POKEMON_CENTER_B1F']==1,g.state()
         elif name=='maylene':
             warp(g,'MAP_HEADER_VEILSTONE_CITY',727,625);g.run();g.cmd(cmd='talk',localid='LOCALID_ARC2_MAYLENE');g.run(win=True)
             if full: free_slot();g.cmd(cmd='talk',localid='LOCALID_ARC2_MAYLENE');g.run(win=True)
@@ -588,7 +592,7 @@ def _scene(name,game,full=False):
         g.snap('END')
         # Pictures are recorded in snaps; positions/messages/state are the strict comparison,
         # because integration rendering changes can move pixels without moving anyone.
-        return ([s[:6] for s in g.snaps],g.state(vars=vs,bag=its) if vs or its else {},[s[6] for s in g.snaps])
+        return ([s[:6]+(s[7],) for s in g.snaps],g.state(vars=vs,bag=its) if vs or its else {},[s[6] for s in g.snaps])
     finally:g.close()
 def compare(name):
     if not os.path.exists(BASE): return name+' compare skipped (no baseline)'
@@ -600,7 +604,7 @@ def compare(name):
     assert old[0]==new[0] and old[1].get('vars')==new[1].get('vars') and old[1].get('bag')==new[1].get('bag'),(name,'normal differs',[(a,b) for a,b in zip(old[0],new[0]) if a!=b][:3],old[1],new[1])
     # Wandering NPCs move on their own clocks, so retry checks the player exactly and
     # records everyone else in the snapshot.
-    assert retry[0][-1][1:5]==new[0][-1][1:5],(name,'retry end differs',retry[0][-1],new[0][-1])
+    assert retry[0][-1][1:5]+retry[0][-1][6:]==new[0][-1][1:5]+new[0][-1][6:],(name,'retry end differs',retry[0][-1],new[0][-1])
     return f"{name} compare ok (pictures {sum(a==b for a,b in zip(old[2],new[2]))}/{len(new[2])} identical)"
 
 def all_jobs():
