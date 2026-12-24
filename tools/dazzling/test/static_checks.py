@@ -36,6 +36,8 @@ Checks:
                    records and indices that stay inside their own arrays
   saved_objects    authored map objects plus the player and the dynamic
                    reserves each map can spawn, against the 64 the save holds
+  terrain_bounds   every land model through the runtime bounds parser:
+                   verified models keep their decoded bounds, the rest draw
   map_integrity    Matrix 0 checks: unassigned chunk headers (Mystery Zone),
                    walkable-seam altitude jumps, missing BMD0 material textures
                    in areaData's texture set, and unswimmable interior water
@@ -900,6 +902,18 @@ def check_admin_win(root):
     return [line for line in (r.stdout + r.stderr).splitlines() if line.strip()] if r.returncode else []
 
 
+def check_terrain_bounds(root):
+    """test_terrain_bounds.py compiles the runtime parser, so the check and
+    the game can never disagree about which models are provable."""
+    import shutil
+    import subprocess
+    tool = os.path.join(root, "tools", "dazzling", "test", "test_terrain_bounds.py")
+    if not os.path.exists(tool) or not shutil.which("cc"):
+        return []
+    r = subprocess.run([sys.executable, tool], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    return [line for line in (r.stdout + r.stderr).splitlines() if line.strip()] if r.returncode else []
+
+
 CHECKS = {
     "admin_win": check_admin_win,
     "gen5_move_cam": check_gen5_move_cam,
@@ -916,6 +930,7 @@ CHECKS = {
     "map_integrity": check_map_integrity,
     "field_data": check_field_data,
     "saved_objects": check_saved_objects,
+    "terrain_bounds": check_terrain_bounds,
     "canalave_harbor_trees": check_canalave_harbor_trees,
 }
 

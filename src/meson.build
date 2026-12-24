@@ -165,6 +165,7 @@ pokeplatinum_c = files(
     'unk_02039A64.c',
     'map_matrix.c',
     'field_data_validate.c',
+    'terrain_bounds.c',
     'map_header.c',
     'map_header_data.c',
     'field_overworld_state.c',

@@ -697,6 +697,19 @@ int HeadlessGame_Command(const char *line, char *reply, size_t cap) {
     else if (strcmp(cmd, "talk") == 0) CmdTalk(line, reply, cap);
     else if (strcmp(cmd, "objects") == 0) CmdObjects(line, reply, cap);
     else if (strcmp(cmd, "save_objects_state") == 0) CmdSaveObjectsState(reply, cap);
+    else if (strcmp(cmd, "set_terrain_culling") == 0) {
+        BOOL enabled = TRUE;
+        if (!JsonBoolVal(line, "enabled", &enabled)) ErrOut(reply, cap, "set_terrain_culling needs enabled bool");
+        else {
+            SIM_Config_prj_GetConfig()->fieldTerrainCulling = enabled;
+            snprintf(reply, cap, "{\"ok\":true,\"enabled\":%s}", SIM_Config_prj_FieldTerrainCulling() ? "true" : "false");
+        }
+    }
+    else if (strcmp(cmd, "terrain_cull_state") == 0) {
+        TerrainCullStats stats = LandDataManager_GetTerrainCullStats();
+        snprintf(reply, cap, "{\"ok\":true,\"eligible\":%d,\"considered\":%d,\"drawn\":%d,\"culled\":%d,\"fallback\":%d,\"shadow_kept\":%d}",
+            stats.eligible, stats.considered, stats.drawn, stats.culled, stats.fallback, stats.shadowKept);
+    }
     else if (strcmp(cmd, "spawn_map_objects") == 0) CmdSpawnMapObjects(line, reply, cap);
     else if (strcmp(cmd, "clear_spawned_map_objects") == 0) CmdClearSpawnedMapObjects(reply, cap);
     else if (strcmp(cmd, "snapshot_field") == 0) {

@@ -166,6 +166,20 @@ static const CameraSettings sCameraTypes[] = {
     },
 };
 
+static struct {
+    const Camera *camera;
+    const VecFx32 *targetPos;
+    fx32 distance;
+    CameraAngle angle;
+    u8 projection;
+    u16 fovY;
+    fx32 aspectRatio;
+    fx32 nearClip;
+    fx32 farClip;
+    VecFx32 up;
+    BOOL valid;
+} sBaseCamera;
+
 void FieldCamera_Create(const VecFx32 *_target, FieldSystem *fieldSystem, enum CameraType configID, BOOL withHistory)
 {
     const VecFx32 *target = _target;
@@ -270,6 +284,35 @@ void FieldCamera_Create(const VecFx32 *_target, FieldSystem *fieldSystem, enum C
 
     FieldCameraZones_Reset();
     FieldCinematics_Reset();
+
+    sBaseCamera.camera = fieldSystem->camera;
+    sBaseCamera.targetPos = fieldSystem->camera->targetPos;
+    sBaseCamera.distance = fieldSystem->camera->distance;
+    sBaseCamera.angle = fieldSystem->camera->angle;
+    sBaseCamera.projection = fieldSystem->camera->projection;
+    sBaseCamera.fovY = fieldSystem->camera->fovY;
+    sBaseCamera.aspectRatio = fieldSystem->camera->perspective.aspectRatio;
+    sBaseCamera.nearClip = fieldSystem->camera->perspective.nearClip;
+    sBaseCamera.farClip = fieldSystem->camera->perspective.farClip;
+    sBaseCamera.up = fieldSystem->camera->lookAt.up;
+    sBaseCamera.valid = TRUE;
+}
+
+BOOL FieldCamera_IsBaseCamera(const FieldSystem *fieldSystem)
+{
+    const Camera *camera = fieldSystem != NULL ? fieldSystem->camera : NULL;
+    return sBaseCamera.valid && camera != NULL && camera == sBaseCamera.camera
+        && camera->targetPos == sBaseCamera.targetPos
+        && camera->trackTargetX && camera->trackTargetY && camera->trackTargetZ
+        && camera->distance == sBaseCamera.distance
+        && camera->angle.x == sBaseCamera.angle.x && camera->angle.y == sBaseCamera.angle.y
+        && camera->angle.z == sBaseCamera.angle.z
+        && camera->projection == sBaseCamera.projection && camera->fovY == sBaseCamera.fovY
+        && camera->perspective.aspectRatio == sBaseCamera.aspectRatio
+        && camera->perspective.nearClip == sBaseCamera.nearClip
+        && camera->perspective.farClip == sBaseCamera.farClip
+        && camera->lookAt.up.x == sBaseCamera.up.x && camera->lookAt.up.y == sBaseCamera.up.y
+        && camera->lookAt.up.z == sBaseCamera.up.z;
 }
 
 #ifdef SDK_PORT
@@ -281,6 +324,8 @@ void FieldCamera_Delete(FieldSystem *fieldSystem)
 #ifdef SDK_PORT
     SIM_Lights_ClearPlayerOccl();
 #endif
+    sBaseCamera.valid = FALSE;
+    sBaseCamera.camera = NULL;
     Camera_ClearActive();
     Camera_DeleteHistory(fieldSystem->camera);
     Camera_Delete(fieldSystem->camera);

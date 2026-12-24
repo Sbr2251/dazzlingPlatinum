@@ -1,7 +1,9 @@
 #include "overlay005/land_data.h"
 #include "overlay005/field_camera_zones.h"
 
+#include <math.h>
 #include <nitro.h>
+#include <nnsys.h>
 #include <string.h>
 
 #include "constants/battle.h"
@@ -24,6 +26,8 @@
 #include "easy3d.h"
 #include "error_handling.h"
 #include "field_data_validate.h"
+#include "fx_remaster.h"
+#include "terrain_bounds.h"
 #include "heap.h"
 #include "map_header.h"
 #include "map_matrix.h"
@@ -74,6 +78,8 @@ typedef struct MapLoadTasksState {
     BOOL bdhcTaskRunning;
 } MapLoadTasksState;
 
+typedef struct TerrainCullContext TerrainCullContext;
+
 typedef struct LoadedMap {
     u16 terrainAttributes[TERRAIN_ATTRIBUTES_COUNT];
     NNSG3dRenderObj mapRenderObj;
@@ -83,6 +89,11 @@ typedef struct LoadedMap {
     int mapMatrixIndex;
     BOOL valid;
     MapPropManager *mapPropManager;
+    TerrainBounds bounds;
+    int boundsMatrixIndex;
+    const void *boundsModel;
+    BOOL boundsCached;
+    BOOL boundsVerified;
 } LoadedMap;
 
 typedef struct MapLazyLoader {
@@ -157,6 +168,7 @@ struct LandDataManager {
     MapLoadedCallback mapLoadedCb;
     void *mapLoadedCbUserData;
     BOOL inDistortionWorld;
+    BOOL terrainCullingEligible;
     BOOL skipMapProps;
     int hiddenMapPropModelID;
     const TerrainAttributeOverride *terrainAttrOverrides;
@@ -242,13 +254,13 @@ static void LandDataManager_Load(const int mapMatrixIndex, const u8 loadedMapInd
 static void LandDataManager_LoadIntoMap(LoadedMap *loadedMap, const int mapMatrixIndex, AreaDataManager *const areaDataMan, const MapMatrix *mapMatrix, const int mapMatrixWidth, const int mapMatrixHeight, const BOOL isOutdoorsLighting, LandDataManager *landDataMan);
 static void LandDataManager_NewExtraMaps(LandDataManager *landDataMan);
 static void LandDataManager_RefreshExtraMaps(LandDataManager *landDataMan, const int centreMapMatrixIndex, u8 loadBudget);
-static void LandDataManager_RenderLoadedMapPtr(const LoadedMap *loadedMap, const LandDataManager *landDataMan, ModelAttributes *const modelAttrs);
+static void LandDataManager_RenderLoadedMapPtr(LoadedMap *loadedMap, const LandDataManager *landDataMan, ModelAttributes *const modelAttrs, const TerrainCullContext *cull);
 static void LandDataManager_LoadWithoutAttributes(const int mapMatrixIndex, const u8 loadedMapIndex, AreaDataManager *const areaDataMan, const MapMatrix *mapMatrix, const int mapMatrixWidth, const int mapMatrixHeight, const BOOL isOutdoorsLighting, LandDataManager *landDataMan);
 static void LandDataManager_LoadWithoutModel(const int mapMatrixIndex, const u8 loadedMapIndex, AreaDataManager *const areaDataMan, const MapMatrix *mapMatrix, const int mapMatrixWidth, const int mapMatrixHeight, const BOOL isOutdoorsLighting, LandDataManager *landDataMan);
 static void LandDataManager_QueueLazyLoadNextMapPair(const int trackedTargetMapMatrixIndex, const u8 trackedTargetDirection, LandDataManager *landDataMan);
 static void LandDataManager_PrepareLoadingNextMapPair(const u8 firstResetLoadedMap, const u8 secondResetLoadedMap, const u8 firstKeptLoadedMap, const u8 secondKeptLoadedMap, LandDataManager *landDataMan);
 static void LandDataManager_ResetLoadedMap(const u8 index, LandDataManager *landDataMan);
-static void LandDataManager_RenderLoadedMap(const u8 index, const LandDataManager *landDataMan, ModelAttributes *const modelAttrs);
+static void LandDataManager_RenderLoadedMap(const u8 index, const LandDataManager *landDataMan, ModelAttributes *const modelAttrs, const TerrainCullContext *cull);
 static BOOL LandDataManager_FindCancellableLazyLoaderManager(const u8 trackedTargetDirection, const LandDataManager *landDataMan, u8 *managerIndex);
 static BOOL LandDataManager_SetPendingMapsToNextLazyLoaderManager(LandDataManager *landDataMan);
 static BOOL LandDataManager_IsActiveLazyLoaderAvailable(const LandDataManager *landDataMan);
@@ -1405,7 +1417,332 @@ static BOOL LandDataManager_LoadedMapDrawPosition(const LoadedMap *loadedMap, co
     return TRUE;
 }
 
-static void LandDataManager_RenderLoadedMapPtr(const LoadedMap *loadedMap, const LandDataManager *landDataMan, ModelAttributes *const modelAttrs)
+// Terrain culling. The loaded ring is much larger than the picture, and
+// the CPU decodes every block it draws again each frame, so a block the
+// camera and the shadows provably cannot reach is pure waste. Every doubt
+// draws: an unverified model, an unfamiliar projection, an ambiguous W,
+// or a sun too low to bound. Props keep their own admission test either
+// way, and the next draw always sets its own base transform, so skipping
+// the terrain draw cannot leak state into them.
+
+struct TerrainCullContext {
+    BOOL eligible;
+    BOOL shadow;
+    double view[4][3];
+    double proj[4][4];
+    double sun[3];
+    double sunRight[3];
+    double sunUp[3];
+    double shadowCentre[3];
+    double receiverFloor;
+    double shadowPad;
+};
+
+static TerrainCullStats sTerrainCullStats;
+
+void LandDataManager_SetTerrainCullingEligible(LandDataManager *landDataMan, BOOL eligible)
+{
+    landDataMan->terrainCullingEligible = eligible;
+}
+
+TerrainCullStats LandDataManager_GetTerrainCullStats(void)
+{
+    return sTerrainCullStats;
+}
+
+static BOOL TerrainCull_ProjectionKnown(const MtxFx44 *p)
+{
+    BOOL diagonal = p->_01 == 0 && p->_02 == 0 && p->_03 == 0 && p->_10 == 0 && p->_12 == 0
+        && p->_13 == 0 && p->_20 == 0 && p->_21 == 0 && p->_00 > 0 && p->_11 > 0 && p->_22 < 0;
+    if (!diagonal) {
+        return FALSE;
+    }
+    // MTX_PerspectiveW and MTX_OrthoW at scale 1, which are the only two
+    // projections the field camera builds. There is deliberately no far
+    // plane test below: the simulator clamps depth rather than rejecting
+    // far geometry, so inventing one would change the picture.
+    return (p->_23 == -FX32_ONE && p->_30 == 0 && p->_31 == 0 && p->_33 == 0)
+        || (p->_23 == 0 && p->_33 == FX32_ONE);
+}
+
+static BOOL TerrainCull_OutsideFrustum(const TerrainCullContext *ctx, double points[][3], int count)
+{
+    int out[4] = { 0, 0, 0, 0 };
+    int inFront = 0;
+    BOOL sideTestSafe = TRUE;
+    for (int i = 0; i < count; i++) {
+        double w[4] = { points[i][0], points[i][1], points[i][2], 1.0 };
+        double v[4] = { 0.0, 0.0, 0.0, 1.0 };
+        double c[4] = { 0.0, 0.0, 0.0, 0.0 };
+        for (int j = 0; j < 3; j++) {
+            for (int r = 0; r < 4; r++) {
+                v[j] += w[r] * ctx->view[r][j];
+            }
+        }
+        for (int j = 0; j < 4; j++) {
+            for (int r = 0; r < 4; r++) {
+                c[j] += v[r] * ctx->proj[r][j];
+            }
+        }
+        for (int j = 0; j < 4; j++) {
+            if (!(c[j] > -1e12 && c[j] < 1e12)) {
+                return FALSE;
+            }
+        }
+        if (c[3] > 0.0 && c[2] + c[3] >= 0.0) {
+            inFront++;
+        }
+        // The simulator masks W to 24 bits, so a perspective W near 4,096
+        // world units wraps instead of staying honest. Sides only count
+        // well inside that, and never for a point behind the camera.
+        if (c[3] <= 0.0 || c[3] >= 4000.0) {
+            sideTestSafe = FALSE;
+        }
+        out[0] += c[0] > c[3];
+        out[1] += c[0] < -c[3];
+        out[2] += c[1] > c[3];
+        out[3] += c[1] < -c[3];
+    }
+    if (inFront == 0) {
+        return TRUE;
+    }
+    return sideTestSafe && (out[0] == count || out[1] == count || out[2] == count || out[3] == count);
+}
+
+static void TerrainCull_Corners(const double lo[3], const double hi[3], double points[8][3])
+{
+    for (int i = 0; i < 8; i++) {
+        points[i][0] = (i & 1) ? hi[0] : lo[0];
+        points[i][1] = (i & 2) ? hi[1] : lo[1];
+        points[i][2] = (i & 4) ? hi[2] : lo[2];
+    }
+}
+
+static BOOL TerrainCull_ShadowCanReach(const TerrainCullContext *ctx, const double lo[3], const double hi[3])
+{
+    if (!ctx->shadow) {
+        return FALSE;
+    }
+    double corners[8][3];
+    TerrainCull_Corners(lo, hi, corners);
+
+    // The renderer only records a caster whose bounds meet its fixed
+    // shadow volume, so a block wholly outside that volume cannot cast
+    // however far its shadow would run in principle. The padding covers
+    // the renderer's own margin, texel snapping and the filter.
+    const double *axes[3] = { ctx->sunRight, ctx->sunUp, ctx->sun };
+    double limits[3] = { 640.0 + ctx->shadowPad, 640.0 + ctx->shadowPad, 900.0 + ctx->shadowPad };
+    for (int a = 0; a < 3; a++) {
+        BOOL below = TRUE, above = TRUE;
+        for (int i = 0; i < 8; i++) {
+            double d = 0.0;
+            for (int j = 0; j < 3; j++) {
+                d += (corners[i][j] - ctx->shadowCentre[j]) * axes[a][j];
+            }
+            below = below && d < -limits[a];
+            above = above && d > limits[a];
+        }
+        if (below || above) {
+            return FALSE;
+        }
+    }
+
+    // Inside the volume, direction decides. Sweeping every caster corner
+    // away from the sun down to a floor below anything loaded gives the
+    // hull its shadow could touch; one separating plane has to exclude
+    // that whole hull, not just its two ends on different planes.
+    if (hi[1] <= ctx->receiverFloor) {
+        return TRUE;
+    }
+    double points[16][3];
+    for (int i = 0; i < 8; i++) {
+        memcpy(points[i], corners[i], sizeof(points[i]));
+        double t = (corners[i][1] - ctx->receiverFloor) / ctx->sun[1];
+        if (t < 0.0) {
+            t = 0.0;
+        }
+        for (int j = 0; j < 3; j++) {
+            points[8 + i][j] = corners[i][j] - ctx->sun[j] * t;
+        }
+    }
+    return !TerrainCull_OutsideFrustum(ctx, points, 16);
+}
+
+static BOOL TerrainCull_Bounds(LoadedMap *loadedMap)
+{
+    const NNSG3dResMdl *model = loadedMap->mapRenderObj.resMdl;
+    if (loadedMap->boundsCached && loadedMap->boundsMatrixIndex == loadedMap->mapMatrixIndex
+        && loadedMap->boundsModel == (const void *)model) {
+        return loadedMap->boundsVerified;
+    }
+    loadedMap->boundsCached = TRUE;
+    loadedMap->boundsVerified = FALSE;
+    loadedMap->boundsMatrixIndex = loadedMap->mapMatrixIndex;
+    loadedMap->boundsModel = (const void *)model;
+    memset(&loadedMap->bounds, 0, sizeof(loadedMap->bounds));
+    if (model == NULL || loadedMap->mapModelFile == NULL
+        || loadedMap->mapRenderObj.anmJnt != NULL || loadedMap->mapRenderObj.anmVis != NULL
+        || loadedMap->mapRenderObj.cbFunc != NULL || loadedMap->mapRenderObj.ptrUserSbc != NULL) {
+        return FALSE;
+    }
+    uPtr base = (uPtr)loadedMap->mapModelFile;
+    uPtr at = (uPtr)model;
+    u32 fileSize = loadedMap->mapModelFile->fileSize;
+    if (at < base || at - base >= fileSize) {
+        return FALSE;
+    }
+    loadedMap->boundsVerified = TerrainBounds_Compute((const u8 *)model, fileSize - (u32)(at - base), &loadedMap->bounds);
+    return loadedMap->boundsVerified;
+}
+
+static TerrainCullContext TerrainCull_Begin(const LandDataManager *landDataMan)
+{
+    TerrainCullContext ctx;
+    memset(&ctx, 0, sizeof(ctx));
+    memset(&sTerrainCullStats, 0, sizeof(sTerrainCullStats));
+    const MtxFx43 *view = NNS_G3dGlbGetCameraMtx();
+    const MtxFx44 *proj = NNS_G3dGlbGetProjectionMtx();
+    if (!landDataMan->terrainCullingEligible || landDataMan->inDistortionWorld
+        || view == NULL || proj == NULL || !TerrainCull_ProjectionKnown(proj)) {
+        return ctx;
+    }
+    ctx.eligible = TRUE;
+    sTerrainCullStats.eligible = 1;
+    for (int r = 0; r < 4; r++) {
+        for (int j = 0; j < 3; j++) {
+            ctx.view[r][j] = (double)view->m[r][j] / 4096.0;
+        }
+        for (int j = 0; j < 4; j++) {
+            ctx.proj[r][j] = (double)proj->m[r][j] / 4096.0;
+        }
+    }
+
+    FxRemasterShadowFrame frame;
+    if (!FxRemaster_CurrentShadowFrame(&frame) || frame.sunDir[1] <= 0.2f) {
+        return ctx;
+    }
+    double sunLength = sqrt((double)frame.sunDir[0] * frame.sunDir[0]
+        + (double)frame.sunDir[1] * frame.sunDir[1] + (double)frame.sunDir[2] * frame.sunDir[2]);
+    if (!(sunLength > 0.9 && sunLength < 1.1)) {
+        // An unbound sun is a doubt, and doubts draw everything.
+        ctx.eligible = FALSE;
+        sTerrainCullStats.eligible = 0;
+        return ctx;
+    }
+    for (int i = 0; i < 3; i++) {
+        ctx.sun[i] = frame.sunDir[i] / sunLength;
+    }
+    double right[3] = { -ctx.sun[2], 0.0, ctx.sun[0] };
+    double rightLength = sqrt(right[0] * right[0] + right[2] * right[2]);
+    if (rightLength < 1e-6) {
+        ctx.eligible = FALSE;
+        sTerrainCullStats.eligible = 0;
+        return ctx;
+    }
+    for (int i = 0; i < 3; i++) {
+        ctx.sunRight[i] = right[i] / rightLength;
+    }
+    ctx.sunUp[0] = ctx.sunRight[1] * ctx.sun[2] - ctx.sunRight[2] * ctx.sun[1];
+    ctx.sunUp[1] = ctx.sunRight[2] * ctx.sun[0] - ctx.sunRight[0] * ctx.sun[2];
+    ctx.sunUp[2] = ctx.sunRight[0] * ctx.sun[1] - ctx.sunRight[1] * ctx.sun[0];
+
+    double fx = -frame.back[0], fz = -frame.back[2];
+    double forward = sqrt(fx * fx + fz * fz);
+    if (forward < 1e-6) {
+        fx = 0.0; fz = -1.0;
+    } else {
+        fx /= forward; fz /= forward;
+    }
+    ctx.shadowCentre[0] = frame.target[0] + fx * 96.0;
+    ctx.shadowCentre[1] = frame.target[1];
+    ctx.shadowCentre[2] = frame.target[2] + fz * 96.0;
+    ctx.shadowPad = 16.0 + frame.penumbraUnits;
+    ctx.shadow = TRUE;
+
+    // A receiver floor below anything that could receive: every loaded
+    // block (its verified bounds, or its header when it has none), every
+    // loaded prop's position, and the camera target, with room to spare
+    // for a model that hangs below its origin.
+    ctx.receiverFloor = frame.target[1];
+    LoadedMap *maps[QUADRANT_COUNT + LAND_DATA_EXTRA_MAP_COUNT_LOCAL];
+    int mapCount = 0;
+    for (int i = 0; i < QUADRANT_COUNT; i++) {
+        maps[mapCount++] = landDataMan->loadedMaps[i];
+    }
+    for (int i = 0; i < LAND_DATA_EXTRA_MAP_COUNT_LOCAL; i++) {
+        if (landDataMan->extraMaps[i] != NULL) {
+            maps[mapCount++] = landDataMan->extraMaps[i];
+        }
+    }
+    for (int i = 0; i < mapCount; i++) {
+        LoadedMap *map = maps[i];
+        VecFx32 position;
+        if (!map->valid || map->mapMatrixIndex == INVALID_MAP_MATRIX_INDEX) {
+            continue;
+        }
+        LandDataManager_CalculateRenderingPosition(map->mapMatrixIndex, landDataMan->mapMatrixWidth, landDataMan->mapMatrix, &position);
+        BOOL verified = TerrainCull_Bounds(map);
+        double low = (double)(position.y + landDataMan->offset.y) / 4096.0
+            + (verified ? map->bounds.lo[1] : map->bounds.headerLo[1] - 256.0);
+        if (low < ctx.receiverFloor) {
+            ctx.receiverFloor = low;
+        }
+        if (map->mapPropManager != NULL) {
+            for (u8 p = 0; p < map->mapPropManager->activeCount; p++) {
+                double y = (double)map->mapPropManager->loadedProps[map->mapPropManager->activeIndices[p]].position.y / 4096.0;
+                if (y < ctx.receiverFloor) {
+                    ctx.receiverFloor = y;
+                }
+            }
+        }
+    }
+    ctx.receiverFloor -= 256.0;
+    if (!(ctx.receiverFloor > -4096.0)) {
+        ctx.eligible = FALSE;
+        sTerrainCullStats.eligible = 0;
+    }
+    return ctx;
+}
+
+static BOOL TerrainCull_DrawTerrain(LoadedMap *loadedMap, const TerrainCullContext *ctx, const VecFx32 *position)
+{
+    if (!ctx->eligible) {
+        return TRUE;
+    }
+    sTerrainCullStats.considered++;
+    if (!TerrainCull_Bounds(loadedMap)) {
+        sTerrainCullStats.fallback++;
+        sTerrainCullStats.drawn++;
+        return TRUE;
+    }
+    // Four world units cover the header shortfall this parser already
+    // removed, fixed-point rounding in both matrix chains, and the
+    // simulator's own clipping arithmetic, with plenty left over.
+    const double pad = 4.0;
+    double origin[3] = { position->x / 4096.0, position->y / 4096.0, position->z / 4096.0 };
+    double lo[3], hi[3], casterLo[3], casterHi[3];
+    for (int i = 0; i < 3; i++) {
+        lo[i] = origin[i] + loadedMap->bounds.lo[i] - pad;
+        hi[i] = origin[i] + loadedMap->bounds.hi[i] + pad;
+        casterLo[i] = origin[i] + loadedMap->bounds.casterLo[i] - pad - ctx->shadowPad;
+        casterHi[i] = origin[i] + loadedMap->bounds.casterHi[i] + pad + ctx->shadowPad;
+    }
+    double corners[8][3];
+    TerrainCull_Corners(lo, hi, corners);
+    if (!TerrainCull_OutsideFrustum(ctx, corners, 8)) {
+        sTerrainCullStats.drawn++;
+        return TRUE;
+    }
+    if (TerrainCull_ShadowCanReach(ctx, casterLo, casterHi)) {
+        sTerrainCullStats.shadowKept++;
+        sTerrainCullStats.drawn++;
+        return TRUE;
+    }
+    sTerrainCullStats.culled++;
+    return FALSE;
+}
+
+static void LandDataManager_RenderLoadedMapPtr(LoadedMap *loadedMap, const LandDataManager *landDataMan, ModelAttributes *const modelAttrs, const TerrainCullContext *cull)
 {
     VecFx32 position;
 
@@ -1413,7 +1750,7 @@ static void LandDataManager_RenderLoadedMapPtr(const LoadedMap *loadedMap, const
         return;
     }
 
-    if (loadedMap->valid == TRUE) {
+    if (loadedMap->valid == TRUE && TerrainCull_DrawTerrain(loadedMap, cull, &position)) {
         VecFx32 scale = { FX32_ONE, FX32_ONE, FX32_ONE };
         MtxFx33 rotationMatrix = { FX32_ONE, 0, 0, 0, FX32_ONE, 0, 0, 0, FX32_ONE };
 
@@ -1426,9 +1763,9 @@ static void LandDataManager_RenderLoadedMapPtr(const LoadedMap *loadedMap, const
 }
 
 
-static void LandDataManager_RenderLoadedMap(const u8 index, const LandDataManager *landDataMan, ModelAttributes *const modelAttrs)
+static void LandDataManager_RenderLoadedMap(const u8 index, const LandDataManager *landDataMan, ModelAttributes *const modelAttrs, const TerrainCullContext *cull)
 {
-    LandDataManager_RenderLoadedMapPtr(landDataMan->loadedMaps[index], landDataMan, modelAttrs);
+    LandDataManager_RenderLoadedMapPtr(landDataMan->loadedMaps[index], landDataMan, modelAttrs, cull);
 }
 
 static int LandData_CalculateMapMatrixIndex(const u32 tileIndex, const int mapMatrixWidth, const int mapMatrixWidthTiles)
@@ -2041,9 +2378,11 @@ void LandDataManager_CheckLazyLoadNextMapPair(const u8 trackedTargetDirection, L
 
 void LandDataManager_RenderLoadedMaps(const LandDataManager *landDataMan, ModelAttributes *const modelAttrs)
 {
+    TerrainCullContext cull = TerrainCull_Begin(landDataMan);
+
     for (u8 i = 0; i < QUADRANT_COUNT; i++) {
         if (landDataMan->loadedMaps[i]->mapMatrixIndex != INVALID_MAP_MATRIX_INDEX) {
-            LandDataManager_RenderLoadedMap(i, landDataMan, modelAttrs);
+            LandDataManager_RenderLoadedMap(i, landDataMan, modelAttrs, &cull);
         }
     }
 
@@ -2051,7 +2390,7 @@ void LandDataManager_RenderLoadedMaps(const LandDataManager *landDataMan, ModelA
         if (landDataMan->extraMaps[i] != NULL
             && landDataMan->extraMaps[i]->mapMatrixIndex != INVALID_MAP_MATRIX_INDEX
             && !LandDataManager_IsCoreMapMatrixIndex(landDataMan, landDataMan->extraMaps[i]->mapMatrixIndex)) {
-            LandDataManager_RenderLoadedMapPtr(landDataMan->extraMaps[i], landDataMan, modelAttrs);
+            LandDataManager_RenderLoadedMapPtr(landDataMan->extraMaps[i], landDataMan, modelAttrs, &cull);
         }
     }
 }

@@ -50,6 +50,12 @@ backend is pixel-near-identical to OpenGL (a few pixels differ at sharp
 3D edges from driver bilinear rounding; the scenario suite records the
 allowances as `tolerance_gpu`).
 
+The ordinary field camera skips terrain blocks it and the shadows can't
+reach, which leaves the picture alone while saving most of the field's CPU
+time. Scenic and scripted cameras always draw everything, and
+`FieldTerrainCulling=false` in `sim_config_prj.ini` (or
+`SIM_FIELD_TERRAIN_CULL=0`) turns the culling off outright.
+
 **Saves.** The game keeps its save in `~/Library/Application Support/Pokemon Platinum/save.bin`, a raw image of the cartridge's
 512 KB flash: the same format as a `.sav` from DeSmuME (File > Export/Import Backup Memory), melonDS or a cartridge dump, so an
 exported save opens in those emulators and theirs open here. Import also reads DeSmuME/OpenEmu `.dsv` files (OpenEmu keeps them in

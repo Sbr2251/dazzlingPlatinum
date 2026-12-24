@@ -785,8 +785,21 @@ static float RemasterFocusScreenY(FieldSystem *fieldSystem, const MtxFx43 *view,
     return 0.5f - 0.5f * ndcY;
 }
 
+static FxRemasterShadowFrame sShadowFrame;
+static BOOL sShadowFrameValid = FALSE;
+
+BOOL FxRemaster_CurrentShadowFrame(FxRemasterShadowFrame *out)
+{
+    if (!sShadowFrameValid) {
+        return FALSE;
+    }
+    *out = sShadowFrame;
+    return TRUE;
+}
+
 BOOL FxRemaster_BeginFieldFrame(FieldSystem *fieldSystem, BOOL inDistortionWorld)
 {
+    sShadowFrameValid = FALSE;
     SIM_RemasterFrame frame;
     RemasterPreset preset;
     const MtxFx43 *view;
@@ -960,11 +973,19 @@ BOOL FxRemaster_BeginFieldFrame(FieldSystem *fieldSystem, BOOL inDistortionWorld
     }
 
     SIM_Remaster_SetFieldFrame(&frame);
+    if (outdoors && frame.shadow > 0.001f) {
+        memcpy(sShadowFrame.sunDir, frame.sunDir, sizeof(sShadowFrame.sunDir));
+        memcpy(sShadowFrame.target, frame.target, sizeof(sShadowFrame.target));
+        memcpy(sShadowFrame.back, frame.back, sizeof(sShadowFrame.back));
+        sShadowFrame.penumbraUnits = frame.penumbraUnits > 0.0f ? frame.penumbraUnits : 2.0f;
+        sShadowFrameValid = TRUE;
+    }
     return TRUE;
 }
 
 void FxRemaster_EndFieldDraws(void)
 {
+    sShadowFrameValid = FALSE;
     SIM_Remaster_EndFieldDraws();
 }
 
@@ -976,6 +997,7 @@ void FxRemaster_OnFieldExit(void)
     // stored frame dropped too, not just capture disarmed. The preset
     // blend resets with it, so the next field doesn't fade in from a map
     // the player left through a battle or a menu.
+    sShadowFrameValid = FALSE;
     SIM_Remaster_CancelFieldFrame();
     sBlendValid = FALSE;
 }

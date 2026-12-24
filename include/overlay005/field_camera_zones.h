@@ -18,6 +18,9 @@
 void FieldCameraZones_Reset(void);
 void FieldCameraZones_Update(FieldSystem *fieldSystem);
 
+// TRUE while any scenic offset is applied or still easing back to zero.
+BOOL FieldCameraZones_IsActive(void);
+
 // Returns 0..FX32_ONE indicating how active a horizon-exposing skybox zone is.
 fx32 FieldCameraZones_GetHorizonBlend(void);
 
