@@ -1762,6 +1762,12 @@ static void LandDataManager_NewExtraMaps(LandDataManager *landDataMan)
 static void LandDataManager_RefreshExtraMaps(LandDataManager *landDataMan, const int centreMapMatrixIndex, u8 loadBudget)
 {
     u8 loadedThisTick = 0;
+#ifdef SDK_PORT
+    int emptyCells = 0;
+    int loadedIndexes[LAND_DATA_EXTRA_MAP_COUNT_LOCAL];
+    const char *fxDebug = getenv("SIM_FX_WIDE_DEBUG");
+    BOOL trace = fxDebug != NULL && fxDebug[0] == '1';
+#endif
 
     if (landDataMan->extraMaps[0] == NULL || centreMapMatrixIndex == INVALID_MAP_MATRIX_INDEX) {
         return;
@@ -1807,6 +1813,19 @@ static void LandDataManager_RefreshExtraMaps(LandDataManager *landDataMan, const
 
                 int mapMatrixIndex = z * landDataMan->mapMatrixWidth + x;
 
+                // An empty cell never claims a slot, so it comes back every
+                // tick. Passing it to the loader spent a load credit each
+                // time, and two of them near Twinleaf ate the whole budget
+                // while real blocks waited for the next midline. Rechecking
+                // the matrix value leaves the cell discoverable if the map
+                // changes under us.
+                if (MapMatrix_GetLandDataIDByIndex(mapMatrixIndex, landDataMan->mapMatrix) == INVALID_LAND_DATA_ID) {
+#ifdef SDK_PORT
+                    emptyCells++;
+#endif
+                    continue;
+                }
+
                 if (LandDataManager_IsCoreMapMatrixIndex(landDataMan, mapMatrixIndex)) {
                     continue;
                 }
@@ -1830,11 +1849,9 @@ static void LandDataManager_RefreshExtraMaps(LandDataManager *landDataMan, const
                         LandDataManager_LoadIntoMap(landDataMan->extraMaps[i], mapMatrixIndex, landDataMan->areaDataMan, landDataMan->mapMatrix, landDataMan->mapMatrixWidth, landDataMan->mapMatrixHeight, AreaDataManager_IsOutdoorsLighting(landDataMan->areaDataMan), landDataMan);
                         NARC_SetCursor(landDataMan->landDataNARC, coreLoaderCursor);
 #ifdef SDK_PORT
-                        {
-                            const char *fxDebug = getenv("SIM_FX_WIDE_DEBUG");
-                            if (fxDebug != NULL && fxDebug[0] == '1') {
-                                fprintf(stderr, "[fx-wide] extra map loaded: centre=%d index=%d slot=%d\n", centreMapMatrixIndex, mapMatrixIndex, i);
-                            }
+                        if (trace) {
+                            fprintf(stderr, "[fx-wide] extra map loaded: centre=%d index=%d slot=%d\n", centreMapMatrixIndex, mapMatrixIndex, i);
+                            loadedIndexes[loadedThisTick] = mapMatrixIndex;
                         }
 #endif
                         loadedThisTick++;
@@ -1844,6 +1861,23 @@ static void LandDataManager_RefreshExtraMaps(LandDataManager *landDataMan, const
             }
         }
     }
+
+#ifdef SDK_PORT
+    if (trace && (loadedThisTick > 0 || emptyCells > 0)) {
+        int occupied = 0;
+        for (u8 i = 0; i < LAND_DATA_EXTRA_MAP_COUNT_LOCAL; i++) {
+            if (landDataMan->extraMaps[i]->mapMatrixIndex != INVALID_MAP_MATRIX_INDEX) {
+                occupied++;
+            }
+        }
+        fprintf(stderr, "[fx-wide] refresh centre=%d budget=%d empty=%d loaded=%d occupied=%d indexes=",
+            centreMapMatrixIndex, loadBudget, emptyCells, loadedThisTick, occupied);
+        for (u8 i = 0; i < loadedThisTick; i++) {
+            fprintf(stderr, "%s%d", i ? "," : "", loadedIndexes[i]);
+        }
+        fprintf(stderr, "\n");
+    }
+#endif
 }
 
 static void LandDataManager_InitAndLoad(LandDataManager *landDataMan, const int trackedTargetTileX, const int trackedTargetTileZ, const int offsetTileX, const int offsetTileZ, const int mapMatrixWidthTiles)
