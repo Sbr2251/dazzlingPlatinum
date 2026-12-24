@@ -12,7 +12,9 @@ twice the size with its content in twice the place, every overlay included;
 before the conversion the composite sat in a corner at logical size while
 the normalized overlays stretched over the whole target.
 """
+import hashlib
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -26,15 +28,45 @@ import run as runner  # noqa: E402
 SHIM = r"""
 #define _GNU_SOURCE
 #include <dlfcn.h>
+#include <SDL3/SDL.h>
+#include <stdio.h>
 #include <stdlib.h>
-typedef int (*Fn)(void *, int *, int *);
-int SDL_GetWindowSizeInPixels(void *w, int *x, int *y) {
-    int r = ((Fn)dlsym(RTLD_NEXT, "SDL_GetWindowSizeInPixels"))(w, x, y);
+static long invalid, viewports, submissions;
+typedef bool (*Fn)(SDL_Window *, int *, int *);
+bool SDL_GetWindowSizeInPixels(SDL_Window *w, int *x, int *y) {
+    bool r = ((Fn)dlsym(RTLD_NEXT, "SDL_GetWindowSizeInPixels"))(w, x, y);
+    const char *size = getenv("SIM_TEST_DRAWABLE_FILE");
+    if (size) {
+        FILE *f = fopen(size, "r");
+        int w = 0, h = 0;
+        if (f) { if (fscanf(f, "%dx%d", &w, &h) != 2) w = h = 0; fclose(f); }
+        if (w > 0 && h > 0) { if (x) *x = w; if (y) *y = h; return r; }
+    }
     const char *e = getenv("SIM_TEST_DENSITY");
     int d = e ? atoi(e) : 100;
     if (x && *x > 0) *x = *x * d / 100;
     if (y && *y > 0) *y = *y * d / 100;
     return r;
+}
+typedef void (*VpFn)(SDL_GPURenderPass *, const SDL_GPUViewport *);
+void SDL_SetGPUViewport(SDL_GPURenderPass *pass, const SDL_GPUViewport *v) {
+    viewports++;
+    if (!v || v->w <= 0 || v->h <= 0) invalid++;
+    else ((VpFn)dlsym(RTLD_NEXT, "SDL_SetGPUViewport"))(pass, v);
+}
+typedef bool (*SubmitFn)(SDL_GPUCommandBuffer *);
+bool SDL_SubmitGPUCommandBuffer(SDL_GPUCommandBuffer *c) {
+    submissions++;
+    const char *path = getenv("SIM_TEST_GPU_LOG");
+    if (path) {
+        FILE *f = fopen(path, "w");
+        if (f) {
+            fprintf(f, "invalid=%ld viewports=%ld submissions=%ld\n",
+                    invalid, viewports, submissions);
+            fclose(f);
+        }
+    }
+    return ((SubmitFn)dlsym(RTLD_NEXT, "SDL_SubmitGPUCommandBuffer"))(c);
 }
 """
 
@@ -87,6 +119,46 @@ def render(tmp, build, density, shim):
             client.proc.kill()
 
 
+def collapse(tmp, build, shim, collapsed):
+    """One title run, optionally with the drawable collapsed mid-run."""
+    size = os.path.join(tmp, "drawable.txt")
+    log = os.path.join(tmp, "gpu.log")
+    for path in (size, log):
+        if os.path.exists(path):
+            os.remove(path)
+    env = {"SIM_RENDERER": "gpu", "LD_PRELOAD": shim,
+           "SIM_TEST_DRAWABLE_FILE": size, "SIM_TEST_GPU_LOG": log}
+    work = os.path.join(tmp, "work")
+    os.makedirs(work, exist_ok=True)
+    client = runner.GameClient(
+        f"{build}/main", work, f"collapse{collapsed}", env_extra=env,
+        config_extra={"WindowWidth": "1024", "WindowHeight": "576"})
+    try:
+        client.cmd({"cmd": "step", "frames": 300})
+        before = {k: int(v) for k, v in
+                  re.findall(r"(\w+)=(\d+)", open(log).read())}
+        if collapsed:
+            # Two drawable pixels wide: the letterboxed view rounds to zero
+            # width, which Vulkan rejects as a viewport outright.
+            open(size, "w").write("2x576")
+        client.cmd({"cmd": "step", "frames": 40})
+        during = {k: int(v) for k, v in
+                  re.findall(r"(\w+)=(\d+)", open(log).read())}
+        if collapsed:
+            os.remove(size)
+        client.cmd({"cmd": "step", "frames": 40})
+        shot = os.path.join(tmp, f"collapse{collapsed}.bmp")
+        client.cmd({"cmd": "screenshot", "path": shot})
+        after = {k: int(v) for k, v in
+                 re.findall(r"(\w+)=(\d+)", open(log).read())}
+        return before, during, after, hashlib.md5(open(shot, "rb").read()).hexdigest()
+    finally:
+        try:
+            client.cmd({"cmd": "quit"})
+        except Exception:
+            client.proc.kill()
+
+
 def main():
     build = sys.argv[1] if len(sys.argv) > 1 else "build_linux_dev"
     os.chdir(ROOT)
@@ -105,6 +177,8 @@ def main():
                        check=True)
         w1, h1, rows1 = render(tmp, build, 100, shim)
         w2, h2, rows2 = render(tmp, build, 200, shim)
+        plain = collapse(tmp, build, shim, 0)
+        shrunk = collapse(tmp, build, shim, 1)
     box1, n1 = content(rows1)
     box2, n2 = content(rows2)
     print(f"1x {w1}x{h1} content {box1} ({n1} px)")
@@ -125,6 +199,16 @@ def main():
             same += all(abs(a[i] - b[i]) <= 24 for i in range(3))
     print(f"downsampled agreement {same / total:.3%}")
     check(same / total > 0.95, "the dense frame is the same picture")
+    print(f"collapse plain {plain[:3]}")
+    print(f"collapse shrunk {shrunk[:3]}")
+    check(shrunk[2]["invalid"] == 0,
+          "no empty viewport reached SDL, collapsed or restored")
+    check(shrunk[1]["submissions"] > shrunk[0]["submissions"],
+          "collapsed frames still cleared, uploaded and submitted")
+    check(shrunk[2]["viewports"] > shrunk[1]["viewports"],
+          "restoration drew again")
+    check(shrunk[3] == plain[3],
+          "the restored picture matches a run that never collapsed")
     print(f"drawable_view_test.py: {len(failures)} failures")
     return 1 if failures else 0
 
