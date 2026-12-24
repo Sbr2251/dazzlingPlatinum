@@ -2375,7 +2375,7 @@ u32 Pokemon_GetSpeciesBaseExpAt(int monSpecies, int monLevel)
 static void Pokemon_LoadExperienceTableOf(enum ExpRate monExpRate, u32 *monExpTable)
 {
     GF_ASSERT(monExpRate < EXP_RATE_COUNT);
-    NARC_ReadWholeMemberByIndexPair(monExpTable, NARC_INDEX_POKETOOL__PERSONAL__PL_GROWTBL, monExpRate);
+    NARC_ReadWholeMemberByIndexPairWithCapacity(monExpTable, (MAX_POKEMON_LEVEL + 1) * sizeof(u32), NARC_INDEX_POKETOOL__PERSONAL__PL_GROWTBL, monExpRate);
 }
 
 static u32 Pokemon_GetExpRateBaseExpAt(enum ExpRate monExpRate, int monLevel)
@@ -3240,8 +3240,8 @@ u8 LoadPokemonSpriteYOffset(u16 species, u8 gender, u8 face, u8 form, u32 person
         break;
     }
 
-    u8 result;
-    NARC_ReadWholeMemberByIndexPair(&result, narcID, memberIndex);
+    u8 result = 0;
+    NARC_ReadWholeMemberByIndexPairWithCapacity(&result, sizeof(result), narcID, memberIndex);
     return result;
 }
 
@@ -4665,7 +4665,7 @@ void sub_020780C4(Pokemon *mon, u32 monPersonality)
 
 static void SpeciesData_LoadSpecies(int monSpecies, SpeciesData *speciesData)
 {
-    NARC_ReadWholeMemberByIndexPair(speciesData, NARC_INDEX_POKETOOL__PERSONAL__PL_PERSONAL, monSpecies);
+    NARC_ReadWholeMemberByIndexPairWithCapacity(speciesData, sizeof(*speciesData), NARC_INDEX_POKETOOL__PERSONAL__PL_PERSONAL, monSpecies);
 }
 
 static void SpeciesData_LoadForm(int monSpecies, int monForm, SpeciesData *speciesData)
@@ -4676,7 +4676,7 @@ static void SpeciesData_LoadForm(int monSpecies, int monForm, SpeciesData *speci
     const MegaEvolutionData *megaData = MegaEvolution_GetFormData(monSpecies, monForm);
 
     monSpecies = Pokemon_GetFormNarcIndex(monSpecies, monForm);
-    NARC_ReadWholeMemberByIndexPair(speciesData, NARC_INDEX_POKETOOL__PERSONAL__PL_PERSONAL, monSpecies);
+    NARC_ReadWholeMemberByIndexPairWithCapacity(speciesData, sizeof(*speciesData), NARC_INDEX_POKETOOL__PERSONAL__PL_PERSONAL, monSpecies);
 
     if (megaData != NULL) {
         speciesData->baseStats.hp = megaData->baseStats[0];
@@ -4694,7 +4694,10 @@ static void SpeciesData_LoadForm(int monSpecies, int monForm, SpeciesData *speci
 
 static void LoadSpeciesEvolutions(int monSpecies, SpeciesEvolution speciesEvolutions[MAX_EVOLUTIONS])
 {
-    NARC_ReadWholeMemberByIndexPair(speciesEvolutions, NARC_INDEX_POKETOOL__PERSONAL__EVO, monSpecies);
+    // The member carries alignment padding after the entries, so the read
+    // asks for the entries alone rather than the whole member.
+    NARC_ReadFromMemberByIndexPair(speciesEvolutions, NARC_INDEX_POKETOOL__PERSONAL__EVO, monSpecies, 0,
+        sizeof(SpeciesEvolution) * MAX_EVOLUTIONS);
 }
 
 static void Pokemon_EncryptData(void *data, u32 bytes, u32 seed)

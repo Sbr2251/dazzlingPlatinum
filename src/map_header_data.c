@@ -44,8 +44,7 @@ void MapHeaderData_Load(FieldSystem *fieldSystem, enum MapHeaderID mapHeaderID)
 static void MapHeaderData_LoadEvents(MapHeaderData *data, enum MapHeaderID mapHeaderID)
 {
     int eventsID = MapHeader_GetEventsArchiveID(mapHeaderID);
-    GF_ASSERT(NARC_GetMemberSizeByIndexPair(NARC_INDEX_FIELDDATA__EVENTDATA__ZONE_EVENT, eventsID) < sizeof(data->tmpEventsBuf));
-    NARC_ReadWholeMemberByIndexPair(data->tmpEventsBuf, NARC_INDEX_FIELDDATA__EVENTDATA__ZONE_EVENT, eventsID);
+    NARC_ReadWholeMemberByIndexPairWithCapacity(data->tmpEventsBuf, sizeof(data->tmpEventsBuf) - 1, NARC_INDEX_FIELDDATA__EVENTDATA__ZONE_EVENT, eventsID);
 }
 
 void sub_0203A418(FieldSystem *fieldSystem)
@@ -222,7 +221,7 @@ void MapHeaderData_LoadWildEncounters(WildEncounters *data, enum MapHeaderID map
         enum NarcID narcID = (GAME_VERSION == VERSION_DIAMOND || GAME_VERSION == VERSION_PLATINUM)
             ? NARC_INDEX_FIELDDATA__ENCOUNTDATA__PL_ENC_DATA
             : NARC_INDEX_FIELDDATA__ENCOUNTDATA__P_ENC_DATA;
-        NARC_ReadWholeMemberByIndexPair(data, narcID, MapHeader_GetWildEncountersArchiveID(mapHeaderID));
+        NARC_ReadWholeMemberByIndexPairWithCapacity(data, sizeof(*data), narcID, MapHeader_GetWildEncountersArchiveID(mapHeaderID));
     }
 }
 
@@ -236,9 +235,7 @@ static void MapHeaderData_LoadInitScripts(MapHeaderData *data, int headerID)
     int initScriptsID = MapHeader_GetInitScriptsArchiveID(headerID);
 
     MI_CpuClearFast(data->initScripts, sizeof(data->initScripts));
-    GF_ASSERT(NARC_GetMemberSizeByIndexPair(NARC_INDEX_FIELDDATA__SCRIPT__SCR_SEQ, initScriptsID) < sizeof(data->initScripts));
-
-    NARC_ReadWholeMemberByIndexPair(data->initScripts, NARC_INDEX_FIELDDATA__SCRIPT__SCR_SEQ, initScriptsID);
+    NARC_ReadWholeMemberByIndexPairWithCapacity(data->initScripts, sizeof(data->initScripts) - 1, NARC_INDEX_FIELDDATA__SCRIPT__SCR_SEQ, initScriptsID);
 }
 
 const u8 *MapHeaderData_GetInitScriptBytes(const FieldSystem *fieldSystem)

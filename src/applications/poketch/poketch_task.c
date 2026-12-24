@@ -257,7 +257,16 @@ void PoketchTask_LoadPokemonIcons(u32 offset, const u32 *iconIdxList, u32 numIco
             NNSG2dCharacterData *charData;
 
             for (u32 activeIcon = 0; activeIcon < numIcons; activeIcon++) {
-                NARC_ReadFromMember(iconNARC, iconIdxList[activeIcon], 0, readSize[isLarge], ncgrFile);
+                // An icon member is shorter than the large buffer, because
+                // the buffer allows a bigger header than the file carries.
+                // Read what the member holds and leave the rest zeroed.
+                u32 memberSize = NARC_GetMemberSize(iconNARC, iconIdxList[activeIcon]);
+                u32 bytes = memberSize < readSize[isLarge] ? memberSize : readSize[isLarge];
+
+                memset(ncgrFile, 0, readSize[isLarge]);
+                if (!NARC_ReadMemberAt(iconNARC, iconIdxList[activeIcon], 0, bytes, ncgrFile)) {
+                    continue;
+                }
                 NNS_G2dGetUnpackedCharacterData(ncgrFile, &charData);
                 DC_FlushRange(charData->pRawData, iconSize[isLarge]);
                 GXS_LoadOBJ(charData->pRawData, (offset * 0x20) + (iconSize[isLarge] * activeIcon), iconSize[isLarge]);

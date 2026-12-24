@@ -393,8 +393,22 @@ u8 Item_IsHerbalMedicine(u16 item)
 
 void *ItemTable_Load(enum HeapID heapID)
 {
-    int maxItem = Item_FileID(NUM_ITEMS, ITEM_FILE_TYPE_DATA);
-    return NARC_AllocAndReadFromMemberByIndexPair(NARC_INDEX_ITEMTOOL__ITEMDATA__PL_ITEM_DATA, 0, heapID, 0, sizeof(ItemData) * maxItem);
+    // Data ids run from 0 through the last item's id, and every record is
+    // its own archive member. The table therefore holds one slot more than
+    // that id and fills each slot with a checked read, rather than leaning
+    // on the archive padding matching the struct alignment.
+    int count = Item_FileID(NUM_ITEMS, ITEM_FILE_TYPE_DATA) + 1;
+    ItemData *table = Heap_Alloc(heapID, sizeof(ItemData) * count);
+
+    if (table == NULL) {
+        return NULL;
+    }
+    memset(table, 0, sizeof(ItemData) * count);
+    for (int dataID = 0; dataID < count; dataID++) {
+        NARC_ReadWholeMemberByIndexPairWithCapacity(&table[dataID], sizeof(ItemData),
+            NARC_INDEX_ITEMTOOL__ITEMDATA__PL_ITEM_DATA, dataID);
+    }
+    return table;
 }
 
 ItemData *ItemTable_Index(ItemData *itemTable, u16 index)

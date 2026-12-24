@@ -297,6 +297,7 @@ headless_names = custom_target('headless_names',
 pokeplatinum_port_c = files(
     'src/port/charcode_convert.c',
     'src/port/debug_field.c',
+    'src/port/narc_resident.c',
     'src/port/headless_game.c',
     'src/port/headless_battle.c',
     'src/port/savedata_upgrade.c',
