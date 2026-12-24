@@ -494,6 +494,40 @@ def main():
         bad = bytearray(real); bad[inner + 210:inner + 212] = bytes((0, 5)); bad_streams["SHP operand in materials"] = bad
         bad = bytearray(real); bad[inner + 120] = 255; bad_streams["first SHP names shape 255"] = bad
         bad = bytearray(real); bad[inner + 210] = 0; bad_streams["RET removed"] = bad
+        # Commands that read state an earlier command has to establish.
+        # Land 689 starts NODEDESC (storing matrix 0), NODE, POSSCALE, MAT,
+        # SHP; changing just its NODE byte is Astra's ENVMAP/PRJMAP crash.
+        assert real[inner + 108:inner + 120] == bytes((38, 0, 0, 0, 0, 2, 0, 1, 11, 4, 0, 5))
+        for name, at, replacement in (
+            ("ENVMAP before MAT", 113, (12,)),
+            ("PRJMAP before MAT", 113, (13,)),
+            ("SHP before MAT", 117, (5,)),
+            ("MTX restores an unstored slot", 113, (3, 1, 0)),
+            ("NODEDESC restores an unstored slot", 108, (0x46,)),
+            ("BB restores an unstored slot", 113, (0x47,)),
+            ("BBY restores an unstored slot", 113, (0x48,)),
+            ("NODEMIX restores an unstored slot", 113, (9, 2, 2, 1, 0, 128, 0, 0, 128)),
+            ("scaling rule has no handler", 21, (3,)),
+        ):
+            bad = bytearray(real); bad[inner + at:inner + at + len(replacement)] = bytes(replacement)
+            bad_streams[name] = bad
+        # The same ENVMAP and PRJMAP are fine once MAT has run: each takes
+        # the first shape's place, with a NOP keeping the stream aligned.
+        for command in (12, 13):
+            good = bytearray(real); good[inner + 119:inner + 123] = bytes((command, 0, 0, 0))
+            tools.validate_nsbmd(bytes(good))
+        print("ok   packer accepts ENVMAP and PRJMAP after MAT")
+        # Land 71 has three nodes, which the parent-scale rules need. Its
+        # second NODEDESC describes node 1 under node 0; pointing it at
+        # node 2 makes Maya (when applying) and SI3D read a cold cache.
+        other = open(os.path.join(ROOT, "res/field/mapmodels/data/map_data_071.bin"), "rb").read()
+        ta, props, model_size, _bdhc = struct.unpack_from("<4i", other)
+        other = other[16 + ta + props:16 + ta + props + model_size]
+        assert other[inner + 23] == 3 and other[inner + 181:inner + 185] == bytes((38, 1, 0, 0))
+        for name, rule, flags in (("Maya parent scale isn't cached", 1, 1),
+                                  ("SI3D parent scale isn't cached", 2, 0)):
+            bad = bytearray(other); bad[inner + 21] = rule
+            bad[inner + 183:inner + 185] = bytes((2, flags)); bad_streams[name] = bad
         for name, bad in bad_streams.items():
             try:
                 tools.validate_nsbmd(bytes(bad)); print(f"FAIL packer accepted {name}"); return 1
