@@ -59,7 +59,7 @@ def poketch_offset(data, base):
     return p
 
 
-def make_save(out, app="digital", src=None, dot=None):
+def make_save(out, app="digital", src=None, dot=None, party_count=None):
     src = src or os.path.join(HERE, "fixtures", "fixture_field.sav")
     data = bytearray(open(src, "rb").read())
     for base in (0, 0x40000):
@@ -77,6 +77,12 @@ def make_save(out, app="digital", src=None, dot=None):
         if dot is not None:
             data[p] |= 4  # dotArtModifiedByPlayer
             data[p + 42:p + 42 + 120] = dot
+        if party_count is not None:
+            for off in range(base, base + 0x400, 4):
+                cap, count = struct.unpack_from("<ii", data, off)
+                if cap == 6 and 1 <= count <= 6:
+                    struct.pack_into("<i", data, off + 4, party_count)
+                    break
         foot = base + GENERAL_SIZE - 20
         struct.pack_into("<H", data, foot + 18, crc16(data[base:foot]))
     with open(out, "wb") as f:
@@ -252,6 +258,228 @@ def run_timing(args):
     return res
 
 
+# --- Party taps -------------------------------------------------------------
+PANELS = [(0, 0), (128, 8), (0, 48), (128, 56), (0, 96), (128, 104)]
+CENTERS = [(x + 64, y + 24) for x, y in PANELS]
+
+
+def view_rect(w, h):
+    """The wide 16:9 view inside a window, as the simulator letterboxes it."""
+    vw, vh = w, int(w / (16 / 9))
+    vx, vy = 0, (h - vh) // 2
+    if vh > h:
+        vh, vw = h, int(h * 16 / 9)
+        vx, vy = (w - vw) // 2, 0
+    return vx, vy, vw, vh
+
+
+def main_rect(w, h):
+    vx, vy, vw, vh = view_rect(w, h)
+    return vx + int(0.125 * vw), vy, int(0.75 * vw), vh
+
+
+def finger_at(s, x, y, w=1024, h=576, frames=3):
+    """A normalized finger on a logical main-screen pixel.
+
+    This goes through the simulator's real finger routing, including the
+    virtual controls, the panel handles and the sub-screen panel, rather
+    than the DS touch command.
+    """
+    mx, my, mw, mh = main_rect(w, h)
+    nx = (mx + (x + 0.5) / 255 * mw) / w
+    ny = (my + (y + 0.5) / 191 * mh) / h
+    s.cmd({"cmd": "finger", "x": nx, "y": ny, "frames": frames})
+    s.step(10)
+    return nx, ny
+
+
+def tap_log(s):
+    with open(s.c.stderr_path, encoding="utf-8", errors="replace") as f:
+        return [l for l in f.read().splitlines() if "[wideparty]" in l]
+
+
+def cursor_slot(s, w=1024, h=576, shot=""):
+    """Which member the orange cursor frame is on, read from the screenshot."""
+    path = shot or os.path.join(tempfile.mkdtemp(prefix="dz-cursor-"), "party.bmp")
+    s.shot(path if path.endswith(".bmp") else path + ".bmp")
+    img = path if path.endswith(".bmp") else path + ".bmp"
+    iw, ih, rgb = R.load_image(img)
+    if shot and shot.endswith(".png"):
+        R.save_png(shot, iw, ih, rgb)
+    mx, my, mw, mh = main_rect(w, h)
+    counts = []
+    for left, top in PANELS:
+        x0, x1 = mx + left * mw // 256, mx + (left + 128) * mw // 256
+        y0, y1 = my + top * mh // 192, my + (top + 48) * mh // 192
+        n = 0
+        for yy in range(max(0, y0 - 4), min(ih, y1 + 4)):
+            for xx in range(max(0, x0 - 4), min(iw, x1 + 4)):
+                i = (yy * iw + xx) * 3
+                r, g, b = rgb[i], rgb[i + 1], rgb[i + 2]
+                if r >= 220 and 50 <= g <= 180 and b <= 90 and r - g >= 60:
+                    n += 1
+        counts.append(n)
+    slot = max(range(6), key=lambda i: counts[i])
+    assert counts[slot] > 300 and counts[slot] > 3 * sorted(counts)[-2], counts
+    return slot
+
+
+def expect_cursor(s, want, label, w=1024, h=576, shot=""):
+    got = cursor_slot(s, w, h, shot)
+    print(f"  {label}: cursor {got}", flush=True)
+    assert got == want, f"{label}: cursor {got}, expected {want}"
+
+
+def add_members(s):
+    for slot, sp in [(3, "SPECIES_GEODUDE"), (4, "SPECIES_MACHOP"), (5, "SPECIES_BIDOOF")]:
+        s.cmd({"cmd": "set_party", "slot": slot, "species": sp, "level": 12})
+
+
+def open_party(s):
+    s.open_menu(2)
+    s.press("A", 1)
+    s.step(60)
+    assert "PARTY_MENU" in s.heaps()
+
+
+def run_party_tap(args):
+    tmp = tempfile.mkdtemp(prefix="dz-menu-save-")
+    out = args.seq
+    def shot(name):
+        return os.path.join(out, name + ".png") if out else ""
+    if args.case == "phone":
+        w, h = 1300, 600
+    else:
+        w, h = 1024, 576
+    count = 1 if args.case == "small" else None
+    save = make_save(os.path.join(tmp, "save.sav"), "digital", party_count=count)
+    config = {"WindowWidth": str(w), "WindowHeight": str(h)} if args.case == "phone" else None
+    env = {"SIM_G2_GPU": args.g2}
+    if args.case == "phone":
+        env["SIM_TOUCHPAD"] = "1"  # the virtual controls a phone shows
+    layout = "vertical" if args.case == "dual" else "wide"
+    with Session("tap", args.game, save, layout=layout, env=env, config=config,
+                 prj={"FieldFastRebuild": "true"}, work_root=args.work_root) as s:
+        s.boot()
+        perf = s.cmd({"cmd": "perf"})["perf"]
+        print(f"case {args.case}: window {w}x{h} wide={perf['wide']} "
+              f"renderer={perf['renderer']} g2_gpu={perf['g2_gpu']}", flush=True)
+        if args.case in ("six", "phone", "unsupported"):
+            add_members(s)
+        if args.case == "unsupported":
+            for it, q in [("ITEM_POTION", 3), ("ITEM_TM01", 1)]:
+                s.cmd({"cmd": "give_item", "item": it, "qty": q})
+            # Potion: Bag -> medicine pocket -> USE, which opens Party in an
+            # item-use mode. A member tap there must do nothing.
+            s.open_menu(3); s.press("A", 1); s.step(60)
+            s.press("RIGHT", 10); s.step(60)
+            s.press("A", 10); s.step(60)
+            if out: s.shot(shot("potion-menu"))
+            s.press("A", 10); s.step(120)
+            assert "PARTY_MENU" in s.heaps(), sorted(k for k in s.heaps() if k)
+            if out: s.shot(shot("potion-party"))
+            before = len(tap_log(s))
+            finger_at(s, *CENTERS[5], w, h)
+            assert len(tap_log(s)) == before, tap_log(s)
+            expect_cursor(s, 0, "item-use tap ignored", w, h, shot("potion-tap"))
+            s.press("B", 1); s.step(120)
+            assert "BAG" in s.heaps(), sorted(k for k in s.heaps() if k)
+            # Teach: two more pockets to TM01, then USE.
+            s.press("RIGHT", 10); s.step(60); s.press("RIGHT", 10); s.step(60)
+            s.press("A", 10); s.step(60)
+            if out: s.shot(shot("tm-menu"))
+            for _ in range(6):
+                s.press("A", 10); s.step(120)
+                if "PARTY_MENU" in s.heaps():
+                    break
+            if out: s.shot(shot("tm-party"))
+            assert "PARTY_MENU" in s.heaps(), sorted(k for k in s.heaps() if k)
+            before = len(tap_log(s))
+            finger_at(s, *CENTERS[5], w, h)
+            assert len(tap_log(s)) == before, tap_log(s)
+            expect_cursor(s, 0, "teach tap ignored", w, h, shot("tm-tap"))
+            return
+        open_party(s)
+        if args.case == "dual":
+            before = len(tap_log(s))
+            # The main screen is the top half here; tap its second member.
+            s.cmd({"cmd": "finger", "x": 0.75, "y": 0.08, "frames": 3}); s.step(10)
+            assert len(tap_log(s)) == before, tap_log(s)
+            if out: s.shot(shot("dual"))
+            return
+        if args.case == "small":
+            expect_cursor(s, 0, "one member", w, h, shot("one"))
+            finger_at(s, *CENTERS[1], w, h)
+            finger_at(s, *CENTERS[5], w, h)
+            finger_at(s, 128, 180, w, h)
+            expect_cursor(s, 0, "empty slots and margin", w, h, shot("one-empty"))
+            return
+        expect_cursor(s, 0, "no touch yet", w, h, shot("before"))
+        for slot in (2, 5, 5, 1, 0):
+            nx, ny = finger_at(s, *CENTERS[slot], w, h)
+            print(f"  finger {nx:.4f},{ny:.4f} -> {tap_log(s)[-1]}", flush=True)
+            expect_cursor(s, slot, f"tap slot {slot}", w, h, shot(f"slot{slot}"))
+        # Panel edges: the last column of slot 0 and the first of slot 1.
+        finger_at(s, 127, 10, w, h); expect_cursor(s, 0, "edge 127", w, h)
+        finger_at(s, 128, 10, w, h); expect_cursor(s, 1, "edge 128", w, h)
+        finger_at(s, 64, 47, w, h); expect_cursor(s, 0, "edge y47", w, h)
+        finger_at(s, 64, 48, w, h); expect_cursor(s, 2, "edge y48", w, h)
+        # Below the panels, and outside the main screen entirely.
+        finger_at(s, 128, 180, w, h)
+        s.cmd({"cmd": "finger", "x": 0.02, "y": 0.5, "frames": 3}); s.step(10)
+        expect_cursor(s, 2, "margins", w, h)
+        # A held finger is one tap, and the direction pad still works.
+        before = len(tap_log(s))
+        finger_at(s, *CENTERS[3], w, h, frames=40)
+        assert len(tap_log(s)) == before + 1, tap_log(s)[before:]
+        expect_cursor(s, 3, "held finger", w, h)
+        s.press("LEFT", 2); s.step(10)
+        expect_cursor(s, 2, "direction pad after tap", w, h)
+        if args.case == "phone":
+            return
+        # Context menu and switch: taps neither act nor go stale.
+        s.press("UP", 2); s.step(10)
+        s.press("A", 10); s.step(60)
+        before = len(tap_log(s))
+        finger_at(s, *CENTERS[5], w, h)
+        assert len(tap_log(s)) == before, tap_log(s)
+        s.press("B", 10); s.step(60)
+        expect_cursor(s, 0, "context tap not stale", w, h, shot("context"))
+        s.press("A", 10); s.step(40); s.press("DOWN", 10); s.step(40)
+        s.press("A", 10); s.step(60)
+        before = len(tap_log(s))
+        finger_at(s, *CENTERS[1], w, h)
+        assert len(tap_log(s)) == before, tap_log(s)
+        s.press("B", 10); s.step(60)
+        expect_cursor(s, 0, "switch tap not stale", w, h, shot("switch"))
+        # The open panel covers slot 1, so that tap belongs to the panel.
+        s.cmd({"cmd": "panel", "open": True}); s.step(10)
+        if out: s.shot(shot("panel-open"))
+        finger_at(s, *CENTERS[1], w, h)
+        assert "sub=1" in tap_log(s)[-1], tap_log(s)[-1]
+        s.cmd({"cmd": "panel", "open": False}); s.step(10)
+        expect_cursor(s, 0, "covered member", w, h, shot("covered"))
+        # A panel ball that also lands on a different member runs the ball
+        # alone: this point is slot 2's ball and slot 4's panel, and the
+        # ball opens Summary.
+        s.cmd({"cmd": "panel", "open": True}); s.step(10)
+        vx, vy, vw, vh = view_rect(w, h)
+        px = vx + int(0.325 * vw) + 28 / 256 * int(0.675 * vw)
+        py = vy + int(0.05 * vh) + 100 / 192 * int(0.9 * vh)
+        s.cmd({"cmd": "finger", "x": px / w, "y": py / h, "frames": 3}); s.step(160)
+        assert "POKEMON_SUMMARY_SCREEN" in s.heaps(), sorted(k for k in s.heaps() if k)
+        if out: s.shot(shot("panel-ball-summary"))
+        print(f"  panel ball -> Summary, log {tap_log(s)[-1:]}", flush=True)
+        s.press("B", 10); s.step(180)
+        assert "PARTY_MENU" in s.heaps()
+        expect_cursor(s, 2, "return from Summary", w, h, shot("summary-return"))
+        finger_at(s, *CENTERS[5], w, h)
+        expect_cursor(s, 5, "tap after Summary", w, h)
+        # Leaving at once is safe, and no tap follows the app out.
+        s.press("B", 1); s.step(60)
+        assert "PARTY_MENU" not in s.heaps() and "FIELD1" in s.heaps()
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -273,9 +501,17 @@ def main():
     t.add_argument("--work-root", default=None)
     t.add_argument("--expect-bag", type=int, default=None)
     t.add_argument("--expect-party", type=int, default=None)
+    p = sub.add_parser("party-tap", help="direct Party selection through real finger routing")
+    p.add_argument("--game", default=os.path.join(ROOT, "build_linux_dev", "main"))
+    p.add_argument("--case", default="six", choices=("six", "phone", "small", "dual", "unsupported"))
+    p.add_argument("--g2", default="0")
+    p.add_argument("--seq", default="")
+    p.add_argument("--work-root", default=None)
     args = ap.parse_args()
     if args.cmd == "timing":
         run_timing(args)
+    elif args.cmd == "party-tap":
+        run_party_tap(args)
     print("test_menu_timing: PASS")
 
 

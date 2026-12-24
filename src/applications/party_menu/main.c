@@ -1,6 +1,8 @@
 #include "applications/party_menu/main.h"
 
 #include <nitro.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "constants/graphics.h"
@@ -165,6 +167,9 @@ static u8 PartyMenu_TryHandleDirectionPadInput(PartyMenuApplication *application
 static u8 sub_0207FBE0(PartyMenuApplication *application, u8 *param1, u8 *param2, u8 param3);
 static u8 sub_0207FC30(PartyMenuApplication *application, u8 *param1, u8 *param2, const u8 *param3);
 static u8 PartyMenu_TryHandleTouchScreenButtons(PartyMenuApplication *application);
+static void PartyMenu_SelectSlot(PartyMenuApplication *application, u8 partySlot);
+static BOOL PartyMenu_HandleMainTouch(PartyMenuApplication *application, u8 *input);
+static void PartyMenu_UpdateMainTouch(PartyMenuApplication *application, int state);
 static void sub_0207FFC8(PartyMenuApplication *application);
 static u8 GetContextMenuEntriesForPartyMon(PartyMenuApplication *application, u8 *buf);
 static u8 sub_020801F0(PartyMenuApplication *application, u8 *param1);
@@ -285,6 +290,9 @@ static BOOL PartyMenu_Init(ApplicationManager *appMan, int *state)
 {
 #ifdef SDK_PORT
     SIM_Wide_PushScene(SIM_WIDE_SCENE_MENU_SINGLE);
+    // Main-screen taps belong to the normal list only, which does not exist
+    // yet. Disabling here also drops anything an earlier app left pending.
+    SIM_Wide_SetMainTouchEnabled(FALSE);
 #endif
     PartyMenuApplication *application; // must forward-declare to match
     NARC *narc;
@@ -370,6 +378,8 @@ static BOOL PartyMenu_Init(ApplicationManager *appMan, int *state)
 static BOOL PartyMenu_Main(ApplicationManager *appMan, int *state)
 {
     PartyMenuApplication *partyMenu = ApplicationManager_Data(appMan);
+
+    PartyMenu_UpdateMainTouch(partyMenu, *state);
 
     switch (*state) {
     case PARTY_MENU_STATE_START:
@@ -694,6 +704,7 @@ static int HandleTeachMove(PartyMenuApplication *application)
 static BOOL PartyMenu_Exit(ApplicationManager *appMan, int *state)
 {
 #ifdef SDK_PORT
+    SIM_Wide_SetMainTouchEnabled(FALSE);
     SIM_Wide_PopScene();
 #endif
     PartyMenuApplication *v0 = ApplicationManager_Data(appMan);
@@ -1622,41 +1633,120 @@ static u8 sub_0207FC30(PartyMenuApplication *application, u8 *param1, u8 *param2
     return 0;
 }
 
+static void PartyMenu_SelectSlot(PartyMenuApplication *application, u8 partySlot)
+{
+    u8 x, y;
+    u8 prevPartySlot = application->currPartySlot;
+    application->currPartySlot = partySlot;
+
+    InitAnimAndPaletteForSlot(application, prevPartySlot, FALSE);
+    InitAnimAndPaletteForSlot(application, application->currPartySlot, TRUE);
+
+    if (prevPartySlot < MAX_PARTY_SIZE) {
+        DrawMemberTouchScreenButton(application, prevPartySlot, 0);
+        Bg_ScheduleTilemapTransfer(application->bgConfig, 4);
+    }
+
+    GridMenuCursor_CheckNavigation(application->cursorPosTable, &x, &y, NULL, NULL, application->currPartySlot, GRID_MENU_CURSOR_POSITION_DIRECTION_NONE);
+    Sprite_SetAnim(application->sprites[PARTY_MENU_SPRITE_CURSOR_NORMAL], PartyMenu_GetMemberPanelAnim(application->partyMenu->type, application->currPartySlot));
+    Sprite_SetDrawFlag(application->sprites[PARTY_MENU_SPRITE_CURSOR_NORMAL], TRUE);
+    Sprite_SetPositionXY(application->sprites[PARTY_MENU_SPRITE_CURSOR_NORMAL], x, y);
+
+    if ((prevPartySlot != 6) && (prevPartySlot != 7)) {
+        application->prevPartySlot = prevPartySlot;
+    }
+}
+
 static u8 PartyMenu_TryHandleTouchScreenButtons(PartyMenuApplication *application)
 {
     int partySlot = PartyMenu_GetTouchScreenPartyBallPressed(application);
 
     if (partySlot != TOUCHSCREEN_INPUT_NONE) {
-        u8 x, y;
-
-        u8 prevPartySlot = application->currPartySlot;
-        application->currPartySlot = (u8)partySlot;
-
-        InitAnimAndPaletteForSlot(application, prevPartySlot, FALSE);
-        InitAnimAndPaletteForSlot(application, application->currPartySlot, TRUE);
-
-        if (prevPartySlot < MAX_PARTY_SIZE) {
-            DrawMemberTouchScreenButton(application, prevPartySlot, 0);
-        }
-
-        GridMenuCursor_CheckNavigation(application->cursorPosTable, &x, &y, NULL, NULL, application->currPartySlot, GRID_MENU_CURSOR_POSITION_DIRECTION_NONE);
-        Sprite_SetAnim(application->sprites[PARTY_MENU_SPRITE_CURSOR_NORMAL], PartyMenu_GetMemberPanelAnim(application->partyMenu->type, application->currPartySlot));
-        Sprite_SetDrawFlag(application->sprites[PARTY_MENU_SPRITE_CURSOR_NORMAL], TRUE);
-        Sprite_SetPositionXY(application->sprites[PARTY_MENU_SPRITE_CURSOR_NORMAL], x, y);
+        PartyMenu_SelectSlot(application, (u8)partySlot);
 
         application->unk_B0C = 1;
         application->unk_B0D = application->currPartySlot;
 
         Sound_PlayEffect(SEQ_SE_DP_BUTTON9_sseq);
 
-        if ((prevPartySlot != 6) && (prevPartySlot != 7)) {
-            application->prevPartySlot = prevPartySlot;
-        }
-
         return TRUE;
     }
 
     return FALSE;
+}
+
+static void PartyMenu_UpdateMainTouch(PartyMenuApplication *application, int state)
+{
+#ifdef SDK_PORT
+    // Only the normal field list takes main-screen taps. Every other state
+    // disables them, and disabling clears a tap that is still pending, so a
+    // tap made under a fade, a context menu or a switch cannot land later.
+    SIM_Wide_SetMainTouchEnabled(PartyMenu_IsWideSingleScreen()
+        && application->partyMenu->mode == PARTY_MENU_MODE_FIELD
+        && state == PARTY_MENU_STATE_DEFAULT);
+#else
+    (void)application;
+    (void)state;
+#endif
+}
+
+// Direct selection on the wide main screen, at the layout's current width.
+// Returns TRUE when a tap used this frame, whether or not it moved the
+// cursor, so the direction pad cannot also act on the same frame. A tap
+// that the sub-screen panel also reports belongs to the panel, so this
+// returns FALSE for it and the existing ball buttons handle it instead.
+// That panel is the only sub-screen touch surface in the wide layout, and
+// a tap it covers always arrives as sub-screen touch too, which is what
+// keeps a covered member from being selected through the panel.
+static BOOL PartyMenu_HandleMainTouch(PartyMenuApplication *application, u8 *input)
+{
+    *input = PARTY_MENU_INPUT_NONE;
+#ifdef SDK_PORT
+    int x, y;
+    if (!PartyMenu_IsWideSingleScreen()
+        || application->partyMenu->mode != PARTY_MENU_MODE_FIELD
+        || !SIM_Wide_PollMainTouch(&x, &y)) {
+        return FALSE;
+    }
+
+    int partySlot = TOUCHSCREEN_INPUT_NONE;
+    if (!TouchScreen_Touched()) {
+        for (u8 slot = 0; slot < MAX_PARTY_SIZE; slot++) {
+            if (!application->partyMembers[slot].isPresent) {
+                continue;
+            }
+            // DrawMemberPanel records where it drew each occupied panel, in
+            // tiles, so the hit rectangle follows the art exactly.
+            int left = application->partyMembers[slot].panelXPos * 8;
+            int top = application->partyMembers[slot].panelYPos * 8;
+            if (x >= left && x < left + MEMBER_PANEL_WIDTH * 8
+                && y >= top && y < top + MEMBER_PANEL_HEIGHT * 8) {
+                partySlot = slot;
+                break;
+            }
+        }
+    }
+
+    if (getenv("SIM_WIDE_DEBUG") != NULL) {
+        fprintf(stderr, "[wideparty] touch %d,%d slot=%d current=%d sub=%d\n",
+            x, y, partySlot, application->currPartySlot, TouchScreen_Touched());
+    }
+
+    if (TouchScreen_Touched()) {
+        return FALSE;
+    }
+    if (partySlot == TOUCHSCREEN_INPUT_NONE || partySlot == application->currPartySlot) {
+        return TRUE;
+    }
+
+    PartyMenu_SelectSlot(application, (u8)partySlot);
+    Sound_PlayEffect(SE_CONFIRM_sseq_3);
+    *input = PARTY_MENU_INPUT_DIRECTION_PAD;
+    return TRUE;
+#else
+    (void)application;
+    return FALSE;
+#endif
 }
 
 void sub_0207FD68(PartyMenuApplication *application, u8 partySlot)
@@ -1761,7 +1851,12 @@ static u8 PartyMenu_HandleInput(PartyMenuApplication *application)
         }
     }
 
-    u8 menuInput = PartyMenu_HandleNavigationAndTouchScreen(application);
+    u8 menuInput;
+    if (PartyMenu_HandleMainTouch(application, &menuInput)) {
+        return menuInput;
+    }
+
+    menuInput = PartyMenu_HandleNavigationAndTouchScreen(application);
 
     if (menuInput == PARTY_MENU_INPUT_TOUCH_SCREEN) {
         if (application->partyMenu->mode == PARTY_MENU_MODE_FEED_POFFIN
