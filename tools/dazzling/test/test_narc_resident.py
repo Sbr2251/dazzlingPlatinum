@@ -106,6 +106,7 @@ def check_bulk_parity(build):
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--build", help="build directory holding the game's archives")
+    ap.add_argument("--tsan", action="store_true", help="build with ThreadSanitizer")
     ap.add_argument("--asan", action="store_true", help="build the unit test with ASan and UBSan")
     ap.add_argument("--cc", default=os.environ.get("CC", "cc"))
     args = ap.parse_args()
@@ -131,8 +132,11 @@ def main():
                "-DNARC_RESIDENT_TEST_HOOKS", "-I", os.path.join(ROOT, "include")]
         if args.asan:
             cmd += ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"]
+        if args.tsan:
+            cmd += ["-fsanitize=thread", "-D_GNU_SOURCE"]
         cmd += [os.path.join(ROOT, "tools/dazzling/test/test_narc_resident.c"),
                 os.path.join(ROOT, "src/port/narc_resident.c"),
+                os.path.join(ROOT, "src/port/archive_members.c"),
                 "-o", binary, "-pthread"]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode:

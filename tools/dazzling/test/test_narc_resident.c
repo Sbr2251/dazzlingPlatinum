@@ -3,9 +3,11 @@
  * test_narc_resident.py builds and runs this; it also passes real built
  * archives, which must all parse through the same code the game uses.
  */
+#include "port/archive_members.h"
 #include "port/narc_resident.h"
 
 #include <pthread.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -383,13 +385,14 @@ static int MemberIs(NarcResidentIndex *index, const char *want)
 }
 
 static OneCache sReload;
-static volatile int sStopReaders;
-static volatile int sReaderFailures;
+static atomic_int sStopReaders;
+static atomic_int sReaderFailures;
+static atomic_long sReaderReads;
 
 static void *ReaderThread(void *arg)
 {
     (void)arg;
-    while (!sStopReaders) {
+    while (!atomic_load(&sStopReaders)) {
         char error[NARC_RESIDENT_ERROR_SIZE];
         for (int id = 0; id < 2; id++) {
             NarcResidentIndex *index = NarcResidentCache_Acquire(&sReload.cache, id, error, sizeof(error));
@@ -398,18 +401,19 @@ static void *ReaderThread(void *arg)
             if (index == NULL
                 || !NarcResident_ReadMember(index, 0, 0, 0, 1, dest, sizeof(dest), &size, NULL, error, sizeof(error))
                 || size != 32) {
-                sReaderFailures++;
+                atomic_fetch_add(&sReaderFailures, 1);
             } else {
                 /* Each generation fills the member with one letter, so a torn
                    or stale-partial read shows up as a mix. */
                 for (uint32_t i = 1; i < size; i++) {
                     if (dest[i] != dest[0]) {
-                        sReaderFailures++;
+                        atomic_fetch_add(&sReaderFailures, 1);
                         break;
                     }
                 }
             }
             NarcResident_Release(index);
+            atomic_fetch_add(&sReaderReads, 1);
         }
     }
     return NULL;
@@ -431,12 +435,12 @@ static void TestReload(void)
     /* Truncating a snapshot in place can't fault the pinned copy. */
     WriteFile(one.path, (const uint8_t *)"NA", 2);
     CHECK(MemberIs(oldA, "script-one"), "an in-place truncation reached the owned copy");
-    CHECK(!NarcResidentCache_ReloadPair(&one.cache, 0, 0, 1, 0, &sizeA, &sizeB, error, sizeof(error)),
+    CHECK(!NarcResidentCache_ReloadPair(&one.cache, 0, 0, NULL, 1, 0, NULL, &sizeA, &sizeB, error, sizeof(error)),
         "a truncated candidate reloaded");
 
     /* Same sizes, new content: the reload reports the fresh sizes anyway. */
     WritePair(&one, "script-two", "text-two");
-    CHECK(NarcResidentCache_ReloadPair(&one.cache, 0, 0, 1, 0, &sizeA, &sizeB, error, sizeof(error))
+    CHECK(NarcResidentCache_ReloadPair(&one.cache, 0, 0, NULL, 1, 0, NULL, &sizeA, &sizeB, error, sizeof(error))
         && sizeA == 10 && sizeB == 8, "the same-size reload failed: %s", error);
     CHECK(MemberIs(oldA, "script-one") && MemberIs(oldB, "text-one"),
         "handles opened before the reload lost their generation");
@@ -452,13 +456,13 @@ static void TestReload(void)
 
     /* Changed sizes, then each side on its own. */
     WritePair(&one, "a much longer script", "t");
-    CHECK(NarcResidentCache_ReloadPair(&one.cache, 0, 0, 1, 0, &sizeA, &sizeB, error, sizeof(error))
+    CHECK(NarcResidentCache_ReloadPair(&one.cache, 0, 0, NULL, 1, 0, NULL, &sizeA, &sizeB, error, sizeof(error))
         && sizeA == 20 && sizeB == 1, "the resized reload failed: %s", error);
     WritePair(&one, "script only", "t");
-    CHECK(NarcResidentCache_ReloadPair(&one.cache, 0, 0, 1, 0, &sizeA, &sizeB, error, sizeof(error)),
+    CHECK(NarcResidentCache_ReloadPair(&one.cache, 0, 0, NULL, 1, 0, NULL, &sizeA, &sizeB, error, sizeof(error)),
         "the script-only reload failed: %s", error);
     WritePair(&one, "script only", "text only now");
-    CHECK(NarcResidentCache_ReloadPair(&one.cache, 0, 0, 1, 0, &sizeA, &sizeB, error, sizeof(error)),
+    CHECK(NarcResidentCache_ReloadPair(&one.cache, 0, 0, NULL, 1, 0, NULL, &sizeA, &sizeB, error, sizeof(error)),
         "the text-only reload failed: %s", error);
     freshA = NarcResidentCache_Acquire(&one.cache, 0, error, sizeof(error));
     freshB = NarcResidentCache_Acquire(&one.cache, 1, error, sizeof(error));
@@ -490,7 +494,7 @@ static void TestReload(void)
             WriteFile(one.path2, bytes, goodSize); /* valid pair, bad member below */
         }
         long long member = kind == 4 ? 9 : 0;
-        CHECK(!NarcResidentCache_ReloadPair(&one.cache, 0, 0, 1, member, &sizeA, &sizeB, error, sizeof(error)),
+        CHECK(!NarcResidentCache_ReloadPair(&one.cache, 0, 0, NULL, 1, member, NULL, &sizeA, &sizeB, error, sizeof(error)),
             "bad candidate %d reloaded", kind);
         NarcResidentIndex *stillA = NarcResidentCache_Acquire(&one.cache, 0, error, sizeof(error));
         NarcResidentIndex *stillB = NarcResidentCache_Acquire(&one.cache, 1, error, sizeof(error));
@@ -509,7 +513,7 @@ static void TestReload(void)
         snprintf(a, sizeof(a), "script %d", i);
         snprintf(b, sizeof(b), "text %d", i);
         WritePair(&one, a, b);
-        if (!NarcResidentCache_ReloadPair(&one.cache, 0, 0, 1, 0, &sizeA, &sizeB, error, sizeof(error))) {
+        if (!NarcResidentCache_ReloadPair(&one.cache, 0, 0, NULL, 1, 0, NULL, &sizeA, &sizeB, error, sizeof(error))) {
             CHECK(0, "reload %d failed: %s", i, error);
             break;
         }
@@ -527,7 +531,7 @@ static void TestReload(void)
         NarcResidentIndex *pinnedB = NarcResidentCache_Acquire(&other.cache, 1, error, sizeof(error));
         CHECK(pinned != NULL && pinned->mapped != heap, "heap=%d took the wrong backing", heap);
         WritePair(&other, "after!", "after!");
-        CHECK(NarcResidentCache_ReloadPair(&other.cache, 0, 0, 1, 0, &sizeA, &sizeB, error, sizeof(error)),
+        CHECK(NarcResidentCache_ReloadPair(&other.cache, 0, 0, NULL, 1, 0, NULL, &sizeA, &sizeB, error, sizeof(error)),
             "heap=%d reload failed: %s", heap, error);
         /* Only the owned copy keeps its bytes through an in-place rewrite,
            which is why the reloadable archives snapshot from the first load.
@@ -552,26 +556,85 @@ static void TestReload(void)
     NarcResident_Release(primeA);
     NarcResident_Release(primeB);
     pthread_t threads[4];
-    sStopReaders = 0;
-    sReaderFailures = 0;
+    atomic_store(&sStopReaders, 0); atomic_store(&sReaderFailures, 0); atomic_store(&sReaderReads, 0);
     for (size_t i = 0; i < 4; i++) {
         pthread_create(&threads[i], NULL, ReaderThread, NULL);
     }
     for (int i = 0; i < 40; i++) {
         WritePair(&sReload, i % 2 ? fillA : fillB, i % 2 ? fillA : fillB);
-        if (!NarcResidentCache_ReloadPair(&sReload.cache, 0, 0, 1, 0, &sizeA, &sizeB, error, sizeof(error))) {
+        if (!NarcResidentCache_ReloadPair(&sReload.cache, 0, 0, NULL, 1, 0, NULL, &sizeA, &sizeB, error, sizeof(error))) {
             CHECK(0, "concurrent reload %d failed: %s", i, error);
             break;
         }
     }
-    sStopReaders = 1;
+    atomic_store(&sStopReaders, 1);
     for (size_t i = 0; i < 4; i++) {
         pthread_join(threads[i], NULL);
     }
-    CHECK(sReaderFailures == 0, "%d concurrent reads saw a torn or missing generation", sReaderFailures);
+    CHECK(atomic_load(&sReaderReads) > 100, "readers did no work: %ld", atomic_load(&sReaderReads));
+    CHECK(atomic_load(&sReaderFailures) == 0, "%d concurrent reads saw a torn or missing generation", atomic_load(&sReaderFailures));
     CHECK(NarcResidentCache_LiveGenerations(&sReload.cache) == 2,
         "concurrent reloads left %u generations", NarcResidentCache_LiveGenerations(&sReload.cache));
     NarcResidentCache_Clear(&sReload.cache);
+}
+
+static OneCache *sTorn;
+static int sTornDone;
+static void RewriteByte(const char *path, long offset, int byte) {
+    FILE *f = fopen(path, "r+b");
+    fseek(f, offset, SEEK_SET); fputc(byte, f); fclose(f);
+}
+static void TornHook(const char *path) {
+    if (sTornDone || strcmp(path, sTorn->path2) != 0) return;
+    sTornDone = 1;
+    /* Mid-read, same lengths: A changes entirely, then B's first and last
+       payload bytes. The staged B splices X..Y, which never existed. */
+    RewriteByte(sTorn->path, 100, 'Z');
+    RewriteByte(sTorn->path2, 60, 'Y');
+    RewriteByte(sTorn->path2, 60 + 200000 - 1, 'Y');
+}
+static void TestTornAndMembers(void) {
+    char error[NARC_RESIDENT_ERROR_SIZE]; uint32_t a,b;
+    OneCache one; MakeCache(&one, "torn", 1, 0);
+    WritePair(&one, "old-a", "old-b");
+    NarcResidentIndex *oldA = NarcResidentCache_Acquire(&one.cache,0,error,sizeof(error));
+    NarcResidentIndex *oldB = NarcResidentCache_Acquire(&one.cache,1,error,sizeof(error));
+    char *big = malloc(200001); memset(big,'X',200000); big[200000]=0;
+    uint8_t *bytes = calloc(1,300000); const char *m[]={big}; size_t z[]={200000};
+    size_t n=BuildArchive(bytes,m,z,1); WriteFile(one.path,bytes,n); WriteFile(one.path2,bytes,n);
+    sTorn=&one; sTornDone=0; narcResidentTestReadHook=TornHook;
+    CHECK(!NarcResidentCache_ReloadPair(&one.cache,0,0,NULL,1,0,NULL,&a,&b,error,sizeof(error)),
+          "a torn same-length pair published");
+    narcResidentTestReadHook=NULL;
+    NarcResidentIndex *still=NarcResidentCache_Acquire(&one.cache,0,error,sizeof(error));
+    CHECK(still==oldA && MemberIs(oldB,"old-b"), "torn refusal moved the old pair");
+    NarcResident_Release(still); NarcResident_Release(oldA); NarcResident_Release(oldB);
+    NarcResidentCache_Clear(&one.cache); free(big); free(bytes);
+
+    /* Short members with valid outer archives, through the validators the
+       reload actually passes. */
+    uint8_t oneByte=1;
+    CHECK(!ScriptMember_Validate(&oneByte,1,error,sizeof(error)), "one-byte script passed");
+    CHECK(!MessageMember_Validate(&oneByte,1,error,sizeof(error)), "one-byte bank passed");
+    uint8_t emptyScript[]={0x13,0xFD};
+    uint8_t endScript[]={2,0,0,0,0x13,0xFD,2,0};
+    uint8_t noMarker[]={4,0,0,0,2,0,0,0,2,0};
+    uint8_t badTarget[]={0xFF,0xFF,0,0,0x13,0xFD};
+    CHECK(ScriptMember_Validate(emptyScript,2,error,sizeof(error)), "empty marker refused");
+    CHECK(ScriptMember_Validate(endScript,8,error,sizeof(error)), "End script refused");
+    CHECK(ScriptMember_Validate(noMarker,10,error,sizeof(error)), "markerless script refused: %s",error);
+    CHECK(!ScriptMember_Validate(badTarget,6,error,sizeof(error)), "bad script target passed");
+    /* Icons: real layout, prefix and full, plus truncations. */
+    uint8_t icon[1072]; memset(icon,0,sizeof(icon));
+    memcpy(icon,"RGCN",4); Put16(icon+4,0xFFFE); Put16(icon+12,16); Put16(icon+14,1);
+    memcpy(icon+16,"RAHC",4); Put32(icon+20,1056); Put32(icon+40,1024); Put32(icon+44,24);
+    CHECK(NcgrIcon_Validate(icon,1072,1024), "full icon refused");
+    CHECK(NcgrIcon_Validate(icon,640,512), "icon prefix refused");
+    CHECK(!NcgrIcon_Validate(icon,1,512) && !NcgrIcon_Validate(icon,500,512)
+          && !NcgrIcon_Validate(icon,1071,1024), "truncated icon passed");
+    memcpy(icon+16,"XXXX",4);
+    CHECK(!NcgrIcon_Validate(icon,1072,1024), "missing NCGR block passed");
+    CHECK(PACKED_ITEM_DATA_SIZE==34, "packed item size moved");
 }
 
 /* Real built archives: every one parses, mapped and as an owned copy. */
@@ -624,6 +687,7 @@ int main(int argc, char **argv)
     TestFailures();
     TestConcurrentFirstLoad();
     TestReload();
+    TestTornAndMembers();
     TestRealArchives(argc - 2, argv + 2);
     printf("narc resident: %d checks, %d failure(s)\n", sChecks, sFailures);
     return sFailures ? 1 : 0;

@@ -125,7 +125,21 @@ def main():
             print(f"default {species} {level}: {moves}")
             if want:
                 check(moves == want, f"{species} at {level} knows {moves}, not {want}")
-        check("MOVE_MOONBLAST" not in game.state()["party"][0]["moves"] or True, "party readable")
+        # Production readers, through archive_probe: the compiled level-up
+        # cursor and reminder list, plus Fletchinder's name and its canary.
+        move_names = [line.strip() for line in open(os.path.join(ROOT, "generated/moves.txt")) if line.strip()]
+        species_names = [line.strip() for line in open(os.path.join(ROOT, "generated/species.txt")) if line.strip()]
+        def probe(**kw):
+            return game.cmd({"cmd": "archive_probe", **kw})
+        for sp, lv, want in (("SPECIES_MR_MIME", 50, "MOVE_SAFEGUARD"), ("SPECIES_MR_MIME", 53, "MOVE_MOONBLAST"),
+                             ("SPECIES_BEHEEYEM", 68, "MOVE_TRICK_ROOM"), ("SPECIES_CHESNAUGHT", 70, "MOVE_GIGA_IMPACT")):
+            r = probe(action="levelup", species=species_names.index(sp), level=lv, form=0)
+            check(r["learned"] == [move_names.index(want)], f"production level-up {sp} {lv}: {r}")
+            r = probe(action="reminder", species=species_names.index(sp), level=100, form=0)
+            check(move_names.index(want) in r["moves"], f"production reminder holds restored {want}")
+        r = probe(action="species_name", species=549)
+        check(r["raw"][10] == 0xFFFF and r["raw"][11:] == [0xBEEF, 0xBEEF] and len(r["full"]) == 12,
+              f"Fletchinder fits its canary and stays whole as a String: {r}")
 
         # Synthetic learnset and scripts, installed before either archive is
         # touched again: the script archive through a reload, the learnset by
@@ -145,7 +159,12 @@ def main():
         species = [line.strip() for line in open(os.path.join(ROOT, "generated/species.txt")) if line.strip()]
         entries = [(1, 1), (100, 2)] + [(1, move) for move in range(3, 41)]
         open(os.path.join(run, "poketool/personal/wotbl2.narc"), "wb").write(
-            live.rebuild_narc(wotbl, {species.index("SPECIES_MR_MIME"): learnset_member(entries)}))
+            live.rebuild_narc(wotbl, {
+                species.index("SPECIES_MR_MIME"): learnset_member(entries),
+                species.index("SPECIES_BEHEEYEM"): learnset_member([(1, m) for m in range(1, 255)]),
+                species.index("SPECIES_CHESNAUGHT"): learnset_member([(1, m) for m in range(1, 61)]),
+                629: learnset_member([(7, 315)]),  # Rotom Heat, a nonzero form
+            }))
         game = live.Game(run)
         game.cmd({"cmd": "import_save", "path": os.path.join(HERE, "fixtures/fixture_field.sav")})
         game.cmd({"cmd": "step", "frames": 900})
@@ -161,11 +180,21 @@ def main():
         moves = game.state()["party"][0]["moves"]
         print(f"synthetic default: {moves}")
         check(moves[1] == "MOVE_NONE", "the default scan stopped at the level-100 entry")
+        def probe2(**kw):
+            return game.cmd({"cmd": "archive_probe", **kw})
+        r = probe2(action="reminder", species=species.index("SPECIES_BEHEEYEM"), level=100, form=0)
+        check(len(r["moves"]) == 254 and r["terminator"] == 0xFFFF, f"254 reminder rows plus terminator: {len(r['moves'])}")
+        r = probe2(action="inherit", species=species.index("SPECIES_CHESNAUGHT"), level=1, form=0, move=56)
+        check(56 in r["moves"], f"actual inheritance past index 50: {r}")
+        r = probe2(action="levelup", species=species.index("SPECIES_ROTOM"), level=7, form=1)
+        check(r["learned"] == [315], f"nonzero form level-up: {r}")
 
         # Reminder: open, cancel out, reopen, scroll to the last entry, teach it.
         for attempt, keys in (("cancel", ["B"]), ("teach", ["DOWN"] * 37)):
             game.cmd({"cmd": "run_script", "id": 2})
-            game.cmd({"cmd": "step", "frames": 600})
+            game.cmd({"cmd": "step", "frames": 120})
+            game.cmd({"cmd": "archive_probe", "action": "heap_poison"})
+            game.cmd({"cmd": "step", "frames": 480})
             for key in keys:
                 press(game, key, 12)
             game.cmd({"cmd": "step", "frames": 360})  # let any prompt text finish
@@ -183,7 +212,9 @@ def main():
 
         # Tutor: one move through the same menu.
         game.cmd({"cmd": "run_script", "id": 3})
-        game.cmd({"cmd": "step", "frames": 600})
+        game.cmd({"cmd": "step", "frames": 120})
+        game.cmd({"cmd": "archive_probe", "action": "heap_poison"})
+        game.cmd({"cmd": "step", "frames": 480})
         game.cmd({"cmd": "screenshot", "path": os.path.join(work, "tutor.bmp")})
         press(game, "A", 360)
         press(game, "A", 600)

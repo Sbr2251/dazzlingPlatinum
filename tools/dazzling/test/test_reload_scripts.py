@@ -211,18 +211,18 @@ def make_run_dir(game, work):
     for entry in os.listdir(build):
         if entry in ("save.bin", "sim_config.ini", "build.ninja", "compile_commands.json") \
                 or entry.startswith(("meson-", "save.bin")) or entry.endswith((".p", ".log")) \
-                or entry in ("fielddata", "msgdata", "poketool"):
+                or entry in ("fielddata", "msgdata", "poketool", "itemtool"):
             continue
         os.symlink(os.path.join(build, entry), os.path.join(run, entry))
     # These two trees hold real copies of the reload archives, with everything
     # else symlinked file by file.
-    for tree in ("fielddata", "msgdata", "poketool"):
+    for tree in ("fielddata", "msgdata", "poketool", "itemtool"):
         for dirpath, _dirs, files in os.walk(os.path.join(build, tree)):
             rel = os.path.relpath(dirpath, build)
             os.makedirs(os.path.join(run, rel), exist_ok=True)
             for name in files:
                 rel_file = os.path.join(rel, name)
-                if rel_file in (SCRIPT_REL, TEXT_REL, "poketool/personal/wotbl2.narc"):
+                if rel_file in (SCRIPT_REL, TEXT_REL, "poketool/personal/wotbl2.narc", "itemtool/itemdata/pl_item_data.narc"):
                     shutil.copyfile(os.path.join(build, rel_file), os.path.join(run, rel_file))
                 else:
                     os.symlink(os.path.join(build, rel_file), os.path.join(run, rel_file))
@@ -357,6 +357,28 @@ def main():
         value, text = run_and_read(game)
         check((value, text) == (230, "TEXT ONLY"),
               f"neither archive advanced on failure: var={value} text={text!r}")
+
+        # Short nonempty members with valid FATs don't evict the good pair,
+        # and a real on-demand MessageLoader keeps its generation across swaps.
+        game.cmd({"cmd": "archive_probe", "action": "message_open", "bank": bank})
+        held = game.cmd({"cmd": "archive_probe", "action": "message_read", "entry": 0})
+        for what, kwargs in (("one-byte bank", {"text": b"\x01"}), ("one-byte script", {"script": b"\x01"})):
+            install(make_script(cmd, var, script_size, value=333), make_bank(original_bank, "TEXT ONLY", codes))
+            install(**kwargs)
+            check(reload(what).get("ok") is False, f"a {what} fails the reload")
+            value, text = run_and_read(game)
+            check((value, text) == (230, "TEXT ONLY"), f"the previous pair still plays after {what}: var={value} text={text!r}")
+        install(make_script(cmd, var, script_size, value=444), make_bank(original_bank, "FRESH WORDS", codes))
+        check(reload("after shorts").get("ok") is True, "a good pair reloads after the shorts")
+        again = game.cmd({"cmd": "archive_probe", "action": "message_read", "entry": 0})
+        check(again == held, f"the held MessageLoader kept count, raw and string reads: {again} vs {held}")
+        value, text = run_and_read(game)
+        check((value, text) == (444, "FRESH WORDS"), f"fresh readers see the new pair: var={value} text={text!r}")
+        game.cmd({"cmd": "archive_probe", "action": "message_close"})
+        game.cmd({"cmd": "archive_probe", "action": "message_open", "bank": bank})
+        fresh = game.cmd({"cmd": "archive_probe", "action": "message_read", "entry": 0})
+        check(fresh["string"] != held["string"], "a loader opened after freeing the old one sees fresh text")
+        game.cmd({"cmd": "archive_probe", "action": "message_close"})
 
         # A script below its map-change child still defers the reload.
         install(make_script(cmd, var, script_size, warp=(map_id, 10, 10)),

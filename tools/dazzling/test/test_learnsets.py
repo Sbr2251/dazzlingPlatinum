@@ -69,7 +69,9 @@ def decode_old(content):
     return entries
 
 
-# The readers, rule for rule.
+# A parity model for the exhaustive old/new comparison. The compiled
+# readers themselves run in test_learnsets_live.py through archive_probe;
+# this model only proves the format change moved nothing else.
 
 def default_moves(learnset, level):
     slots = []
