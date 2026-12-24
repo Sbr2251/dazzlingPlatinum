@@ -1,0 +1,165 @@
+#!/usr/bin/env python3
+"""Unit tests for the simulator's 3D command handling.
+
+The tests compile the real command processor, command handler, global
+state, draw call and texture cache from subprojects/libntr together
+with sim_g3_harness.cpp, which stubs only the render backend and the
+hardware registers. Compile flags come from a configured build's
+compile_commands.json, because the simulator needs the include paths
+and defines Meson worked out; no built game binary is required.
+
+Usage:
+  python3 tools/dazzling/test/test_sim_g3.py [--build DIR] [--keep]
+
+Every case runs at -O0 and -O2 under AddressSanitizer and
+UndefinedBehaviorSanitizer, so an out-of-bounds stack write or a read
+past the end of a display list fails the run instead of quietly
+producing a plausible answer.
+"""
+
+import argparse
+import json
+import os
+import shlex
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
+SIM_SRC = os.path.join(ROOT, "subprojects", "libntr", "libraries", "sim", "src")
+SOURCES = [
+    os.path.join(HERE, "sim_g3_harness.cpp"),
+    os.path.join(SIM_SRC, "sim_g3_CommandProcessor.cpp"),
+    os.path.join(SIM_SRC, "sim_g3_CommandHandler.cpp"),
+    os.path.join(SIM_SRC, "sim_g3_GlobalState.cpp"),
+    os.path.join(SIM_SRC, "sim_g3_DrawCall.cpp"),
+    os.path.join(SIM_SRC, "sim_g3_Utilities.cpp"),
+    os.path.join(SIM_SRC, "sim_g3_Texture.cpp"),
+    os.path.join(SIM_SRC, "sim_g3_TextureCache.cpp"),
+]
+C_SOURCES = [os.path.join(SIM_SRC, "sim_crc32.c")]
+
+SANITIZERS = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"]
+
+
+def find_build(explicit):
+    candidates = [explicit] if explicit else [
+        # An ASan build first: on a machine whose compiler ships no
+        # sanitizer runtime of its own, that build's flags name one.
+        "build_linux_asan", "build_macos_asan", "build_linux_dev",
+        "build_macos", "build_linux_release", "build_macos_release",
+        "build_linux",
+    ]
+    for name in candidates:
+        if not name:
+            continue
+        path = name if os.path.isabs(name) else os.path.join(ROOT, name)
+        if os.path.isfile(os.path.join(path, "compile_commands.json")):
+            return path
+    raise SystemExit("test_sim_g3: no configured build with compile_commands.json; "
+                     "configure one or pass --build")
+
+
+def compile_flags(build):
+    """Include paths and defines Meson chose for the simulator."""
+    with open(os.path.join(build, "compile_commands.json")) as f:
+        entries = json.load(f)
+    for entry in entries:
+        if entry["file"].endswith("sim_g3_CommandHandler.cpp"):
+            tokens = entry.get("arguments") or shlex.split(entry["command"])
+            break
+    else:
+        raise SystemExit("test_sim_g3: sim_g3_CommandHandler.cpp is not in "
+                         + build + "/compile_commands.json")
+    # Keep what describes the target, drop what describes this one
+    # object: output, dependency files, optimisation and assertions
+    # the sanitizers replace.
+    keep, skip_next = [], False
+    for token in tokens[1:]:
+        if skip_next:
+            skip_next = False
+            continue
+        if token in ("-o", "-MF", "-MQ", "-MT"):
+            skip_next = True
+            continue
+        if token in ("-c", "-MD", "-MMD", "-MP", "-w", "-g") or token.startswith("-O"):
+            continue
+        if token.endswith(".cpp") or token.startswith("-fdiagnostics"):
+            continue
+        keep.append(token)
+    return tokens[0], keep
+
+
+def build_harness(build, out, optimisation, extra=()):
+    compiler, flags = compile_flags(build)
+    objects = []
+    for source in C_SOURCES:
+        obj = out + "." + os.path.basename(source) + ".o"
+        c_flags = [f for f in flags if f.startswith(("-I", "-D", "--gcc-install-dir"))]
+        cmd = ([compiler.replace("clang++", "clang").replace("g++", "gcc")]
+               + c_flags + ["-c", source, "-o", obj, optimisation] + SANITIZERS)
+        run(cmd, build)
+        objects.append(obj)
+    cmd = ([compiler] + flags + [optimisation, "-g", "-w"] + SANITIZERS
+           + list(extra) + SOURCES + objects + ["-o", out])
+    run(cmd, build)
+    return out
+
+
+def run(cmd, cwd=None, env=None, what=None):
+    proc = subprocess.run(cmd, cwd=cwd, env=env, text=True,
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if proc.returncode != 0:
+        sys.stderr.write("test_sim_g3: %s failed\n%s\n%s\n"
+                         % (what or " ".join(cmd[:3]), proc.stdout, proc.stderr))
+        raise SystemExit(1)
+    return proc
+
+
+def harness(exe, *args, env=None):
+    full = dict(os.environ)
+    full.update(env or {})
+    # A test that leaks a display list should fail, and so should one
+    # that frees a caller-owned list twice.
+    full.setdefault("ASAN_OPTIONS", "detect_leaks=1:abort_on_error=1")
+    full.setdefault("UBSAN_OPTIONS", "print_stacktrace=1:halt_on_error=1")
+    return run([exe] + list(args), env=full,
+               what=" ".join([os.path.basename(exe)] + list(args)
+                             + ["%s=%s" % kv for kv in (env or {}).items()]))
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--build")
+    parser.add_argument("--keep", action="store_true",
+                        help="keep the compiled harnesses and say where they are")
+    parser.add_argument("--only", default="",
+                        help="comma-separated cases to run")
+    args = parser.parse_args()
+    build = find_build(args.build)
+    work = tempfile.mkdtemp(prefix="sim-g3-test-")
+    only = set(args.only.split(",")) if args.only else None
+    failures = []
+
+    def case(name):
+        return only is None or name in only
+
+    for optimisation in ("-O0", "-O2"):
+        exe = build_harness(build, os.path.join(work, "harness" + optimisation),
+                            optimisation)
+        print("built %s" % optimisation)
+        if case("stack"):
+            print(harness(exe, "stack").stdout.strip())
+    if args.keep:
+        print("harnesses in " + work)
+    if failures:
+        for failure in failures:
+            print("FAIL " + failure)
+        return 1
+    print("test_sim_g3: all cases passed")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
