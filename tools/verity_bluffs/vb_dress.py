@@ -18,13 +18,13 @@ LAMPS = [  # x, z, on stone
 ]
 BOULDERS = [  # x, z, size
     (4.6, 9.0, .9), (18.6, 8.6, .9), (23.0, 19.0, .8), (31.0, 16.6, .9), (24.6, 9.6, .8), (32.7, 9.6, .8), (32.6, 20.8, .9), (39.6, 20.6, .8),
-    (55.6, 9.6, .9), (63.4, 21.0, .8), (60.5, 17.6, .7), (68.0, 12.4, .8), (72.4, 14.6, .9), (74.4, 21.6, .8), (87.6, 14.0, .8), (83.6, 10.6, .7),
-    (91.4, 15.0, 1.0), (92.6, 15.0, .8), (96.6, 19.0, .9), (107.5, 19.0, .9), (100.6, 14.4, .7), (115.4, 9.6, .9), (111.6, 16.4, .8),
+    (55.6, 9.6, .9), (63.4, 21.0, .8), (60.5, 17.6, .7), (68.0, 12.4, .8), (72.4, 14.6, .9), (74.4, 21.6, .8), (89.4, 12.8, .9), (83.6, 10.6, .7),
+    (78.5, 17.5, .75), (78.3, 18.6, 1.0), (78.6, 19.6, .7), (91.4, 15.0, 1.0), (92.6, 15.0, .8), (96.6, 19.0, .9), (107.5, 19.0, .9), (100.6, 14.4, .7), (115.4, 9.6, .9), (111.6, 16.4, .8),
     (120.4, 16.5, .7), (112.6, 3.6, .9), (101.4, 4.4, .8),
 ]
 SEA_ROCKS = [  # x, z, size
     (1.4, 21.5, 1.1), (8.8, 23.6, 1.0), (20.5, 23.2, 1.1), (29.5, 22.6, 1.1), (33.0, 25.6, .9), (41.8, 27.2, 1.1), (57.5, 26.4, 1.2),
-    (66.0, 25.4, 1.0), (75.2, 24.2, .8), (90.2, 24.6, 1.0), (97.5, 26.6, 1.2), (105.5, 27.0, 1.0), (108.6, 27.8, .9), (119.6, 31.0, 1.1),
+    (66.0, 25.4, 1.0), (75.2, 24.2, .8), (79.6, 23.5, .7), (83.7, 23.7, .8), (85.0, 24.2, .6), (90.2, 24.6, 1.0), (97.5, 26.6, 1.2), (105.5, 27.0, 1.0), (108.6, 27.8, .9), (119.6, 31.0, 1.1),
 ]
 RIVER_ROCKS = [(43.6, 14.0, .9), (52.6, 20.8, .9), (46.2, 21.9, .8)]
 STACKS = [  # sea stacks: x, z, radius, height, turf on top
@@ -33,7 +33,7 @@ STACKS = [  # sea stacks: x, z, radius, height, turf on top
 ]
 ACCENT_TREES = [  # x, z, autumn, size: single trees people pass, always north of the trail or against a wall
     (5.4, 9.4, 0, 1.05), (22.6, 9.6, 0, 1.1), (31.2, 10.0, 0, 1.05), (25.2, 6.2, 0, 1.0), (33.6, 10.4, 0, 1.0), (55.8, 10.6, 0, 1.0),
-    (61.2, 18.4, 0, 1.05), (73.6, 12.6, 1, 1.1), (83.4, 11.6, 1, 1.05), (87.2, 11.6, 1, 1.15), (77.4, 20.9, 1, 1.0), (91.6, 8.0, 0, 1.0),
+    (61.2, 18.4, 0, 1.05), (73.6, 12.6, 1, 1.1), (83.4, 11.6, 1, 1.05), (87.2, 11.6, 1, 1.15), (77.4, 20.7, 1, 1.05), (91.6, 8.0, 0, 1.0),
     (107.2, 12.0, 0, 1.0), (101.2, 4.0, 0, 1.0), (115.4, 4.6, 0, 1.1), (119.2, 15.0, 0, 1.0), (97.2, 16.0, 0, .95),
 ]
 FENCES = [  # wood rails along drops people walk beside: x0, x1, z, height
@@ -54,7 +54,9 @@ class Dresser:
         self.trees = []
         self._fixed()
         self._woods()
+        self._backdrop()
         self._planting()
+        self._shrubs()
 
     def _block(self, x, z):
         self.solid.add((int(math.floor(x)), int(math.floor(z))))
@@ -118,7 +120,7 @@ class Dresser:
             if z < -.6:
                 if -6.9 < z < -5.4:
                     continue
-                if not (3.6 < x) or 43.2 < x < 49.8 or z < (-15 if x > 84 else -4.6):
+                if not (3.6 < x) or 43.2 < x < 49.8 or z < (-14 if x > 84 else -4.6):
                     continue
                 self.trees.append((x, z, skirt(x) + (2.2 if z < -6.4 else 0), rnd.uniform(1.0, 1.22), False))
                 continue
@@ -144,6 +146,32 @@ class Dresser:
             self.trees.append((x, z, h, size, aut))
             taken.append((x, z))
 
+    def _backdrop(self):
+        """A close row of trees along the far edge of the bluff, so nothing beyond the map shows between them."""
+        rnd = random.Random(3)
+        x = 85.0
+        while x < 129:
+            self.trees.append((x, -14.1 + rnd.uniform(-.2, .2), skirt(x) + 2.2, rnd.uniform(1.15, 1.35), False))
+            x += 1.25
+
+    def _shrubs(self):
+        """Low bushes on ground nobody walks on: ledges, terraces and the feet of walls."""
+        L, rnd = self.L, random.Random(23)
+        self.shrubs = []
+        for x, z in tiles(0, 0, W, H):
+            if L.walk[z][x] and (x, z) not in self.solid or L.surf[z][x] not in GRASSY or L.kind[z][x] != "flat":
+                continue
+            if any(x0 <= x < x1 and z0 <= z < z1 for x0, z0, x1, z1 in FOOTPRINTS.values()):
+                continue
+            px, pz = x + rnd.uniform(.35, .65), z + rnd.uniform(.35, .6)
+            if noise(x * .6, z * .6, 50) < -.12 or rnd.random() < .35 or not self.level_around(px, pz, .3):
+                continue
+            taken = [(t[0], t[1], 1.25) for t in self.trees] + [(b[0], b[1], .95) for b in BOULDERS] + [(b[0], b[1], .8) for b in LAMPS] + [(b[0], b[1], .85) for b in self.shrubs]
+            if any(abs(px - a) < r and abs(pz - b) < r for a, b, r in taken):
+                continue
+            aut = L.surf[z][x] == "aut" or L.surf[z][x] == "mix" and rnd.random() < .5
+            self.shrubs.append((px, pz, L.level(x, z), rnd.uniform(.40, .62), aut))
+
     # -- planting -------------------------------------------------------------------------------------------------------------
     def _planting(self):
         L, rnd = self.L, random.Random(5)
@@ -165,6 +193,10 @@ class Dresser:
                 d = math.dist((x + .5, z + .5), (bx, bz)) + .8 * noise(x * .9, z * .9, 60)
                 if d < r and all((x, z) != f[:2] for f in self.flowers):
                     self.flowers.append((x, z, "vb_fl_" + cols[int(d * 2 + x) % len(cols)], rnd.randrange(4)))
+        for x, z in tiles(116, 2, 128, 28):              # Floaroma's flowers drift in over the last of the bluff
+            if self.lawn(x, z) and (x, z) not in people and all((x, z) != f[:2] for f in self.flowers):
+                if noise(x * .55, z * .55, 65) * .5 + .5 < (x - 115) / 12 * 1.05:
+                    self.flowers.append((x, z, ("vb_fl_blue", "vb_fl_pink", "vb_fl_mix", "vb_fl_mix")[int((noise(x * .3, z * .3, 66) + 1) * 2) % 4], rnd.randrange(4)))
         used = {f[:2] for f in self.flowers}
         for x, z in tiles(0, 0, W, H):
             if L.surf[z][x] not in GRASSY or L.kind[z][x] != "flat" or (x, z) in L.trail or (x, z) in L.grass or (x, z) in used:
@@ -199,6 +231,14 @@ class Dresser:
         for x, z, h, s, aut in sorted(self.trees, key=lambda t: t[1]):
             if mine(x) or cx0 == 0 and x < 0 or cx0 == 96 and x >= 128:
                 tree(m, x - cx0, z, h, s, aut, noise(x * 1.7, z * 1.7, 80) > 0, pine=not aut and noise(x * .28, z * .28, 44) + (h - 8.5) * .16 + .4 * noise(x * 2.1, z * 2.1, 45) > .12)
+        for x, z, h, s, aut in sorted(self.shrubs, key=lambda t: t[1]):
+            if mine(x):
+                lx = x - cx0
+                m.flat("vb_root", lx - s * 1.05, z - s * .7, lx + s * 1.05, z + s, h + .03)
+                for r, y, mat, tilt in ((1.0, .42, "vb_maple_lo" if aut else "vb_oak", .28), (.74, .78, "vb_maple_mid" if aut else "vb_crown", .34)):
+                    a, b = r * s, h + y * s
+                    m.quad(mat, (lx - a, b + a * tilt, z - a * .6), (lx - a, b - a * tilt, z + a * .6), (lx + a, b - a * tilt, z + a * .6), (lx + a, b + a * tilt, z - a * .6),
+                           [(0, 0), (0, 1), (1, 1), (1, 0)])
         for x, z, s in BOULDERS:
             if mine(x):
                 G5.stamp_boulder(m, x - cx0, z, ground(L, x, z), s, int(x), int(z))
@@ -297,20 +337,23 @@ def stack(m, x, z, r, h, turf, seed):
         G5.stamp_tree(m, x - .1, z - .1, SEA + h + .05, .82, sun=True)
 
 
-def falls(m, x0, x1, z, high, low, reach=1.15, foam=True):
-    """A sheet of water from high to low, breaking over the brink at z."""
-    prof = [(-.55, high + .07, 0.0), (-.05, high + .08, .10), (.22, high - .22, .22), (.42, high - .9, .36), (reach * .75, (high + low) / 2 - .3, .66), (reach, low + .02, 1.0)]
-    n = max(1, round((x1 - x0) / 2.6))
+def falls(m, x0, x1, z, high, low, reach=1.15, foam=True, bow=.0):
+    """A sheet of water from high to low, breaking over the brink at z. bow curves the brink back in the middle, like a horseshoe, or forward when negative."""
+    prof = [(-.75, high + .07, 0.0), (.12, high + .09, .10), (.36, high - .24, .22), (.52, high - .9, .36), (reach * .75, (high + low) / 2 - .3, .66), (reach, low + .02, 1.0)]
+    n = max(2, round((x1 - x0) / 1.0))
+    back = lambda t: bow * (1 - (2 * t - 1) ** 2)  # noqa: E731
     for k in range(n):
-        a, b = x0 + (x1 - x0) * k / n, x0 + (x1 - x0) * (k + 1) / n
-        ua, ub = (0 if k == 0 else .12), (1 if k == n - 1 else .88)
+        s, t = k / n, (k + 1) / n
+        a, b = x0 + (x1 - x0) * s, x0 + (x1 - x0) * t
+        ua, ub = .06 + .88 * s if n < 4 else s, .06 + .88 * t if n < 4 else t
         for (d0, y0, v0), (d1, y1, v1) in zip(prof, prof[1:]):
-            m.quad("vb_falls", (a, y0, z + d0), (a, y1, z + d1), (b, y1, z + d1), (b, y0, z + d0), [(ua, v0), (ua, v1), (ub, v1), (ub, v0)])
+            m.quad("vb_falls", (a, y0, z + d0 - back(s)), (a, y1, z + d1 - back(s)), (b, y1, z + d1 - back(t)), (b, y0, z + d0 - back(t)), [(ua, v0), (ua, v1), (ub, v1), (ub, v0)])
+        if foam:
+            f = (x1 - x0) / 4
+            p, q = z + reach - back(s), z + reach - back(t)
+            m.quad("vb_foam", (a, low + .85, p - .02), (a, low + .03, p + .5), (b, low + .03, q + .5), (b, low + .85, q - .02), [(s * f, 0), (s * f, 1), (t * f, 1), (t * f, 0)])
     if foam:
-        reps = max(1, (x1 - x0) / 4)
-        m.quad("vb_foam", (x0 - .15, low + .95, z + reach - .02), (x0 - .15, low + .03, z + reach + .55), (x1 + .15, low + .03, z + reach + .55), (x1 + .15, low + .95, z + reach - .02),
-               [(0, 0), (0, 1), (reps, 1), (reps, 0)])
-        m.flat("vb_eddy", x0 - .4, z + reach - .1, x1 + .4, z + reach + 2.3, low + .03)
+        m.flat("vb_eddy", x0 - .5, z + reach - .3, x1 + .5, z + reach + 2.2, low + .03)
 
 
 def mill(m, x, z, y, s=1.0):
@@ -365,13 +408,17 @@ def landmarks(m, mid):
         G5.stamp_spiral_tower_crown(m, 14.50, 25.65, 5.0)
         G5.stamp_wood_fence(m, 24.4, 31.6, 18.62, 6.0) if False else None
     elif mid == 683:
-        falls(m, 12.3, 16.8, 5.0, 10.4, POOL)
-        falls(m, 11.2, 17.2, 9.0, POOL, RIVER)
-        falls(m, 19.6, 21.7, 9.0, POOL, RIVER)
+        falls(m, 12.2, 16.8, 5.0, 10.4, POOL, bow=-.30)
+        falls(m, 11.1, 16.9, 9.0, POOL, RIVER, bow=-.35)
+        falls(m, 19.1, 20.9, 9.0, POOL, RIVER)
         falls(m, 9.2, 22.9, 24.0, RIVER, SEA, reach=.8)
+        for x, z, h, r in ((10.6, 9.3, POOL - .5, 1.05), (17.5, 9.2, POOL - .4, 1.1), (18.6, 9.5, POOL - 1.6, 1.0), (21.6, 9.3, POOL - .5, .9),
+                           (10.4, 10.5, RIVER, 1.2), (17.6, 10.7, RIVER, 1.3), (22.0, 10.7, RIVER, 1.1), (13.9, 11.2, RIVER, .7),
+                           (12.0, 5.3, POOL, 1.0), (17.1, 5.4, POOL, 1.05)):
+            G5.stamp_boulder(m, x, z, h, r, int(x * 3), int(z * 5))
         G5.stamp_stone_bridge(m, 8.8, 23.2, 16.0, 19.0, 8.02, RIVER)
     elif mid == 684:
         G5.stamp_woodland_cottage(m, 14.5, 12.5, 2.0)
     else:
         mill(m, 107.6 - 96, 5.0, 12.8, 1.12)
-        G5.stamp_floaroma_gatehouse(m, 24.4, 28.6, 15.6, 22.2, 5.0)
+        G5.stamp_floaroma_gatehouse(m, 24.8, 29.0, 15.6, 22.2, 5.0)

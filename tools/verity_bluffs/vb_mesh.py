@@ -52,6 +52,12 @@ def snap(v):
     return round(v * 16) / 16
 
 
+def beach_height(z):
+    from vb_land import BEACH
+    _, z0, _, z1, a, b = BEACH[0]
+    return a + (b - a) * min(1, max(0, (z - z0) / (z1 - z0)))
+
+
 class Surface:
     def __init__(self, land):
         self.L = land
@@ -69,6 +75,12 @@ class Surface:
         self.at = defaultdict(list)
         self._find_edges()
         self.curves = {k: self._curve(k) for k in self.edges}
+        self.on_slope = {}                            # both sides of a border along the beach take the sand's height
+        for e, (a, b, kind) in self.edges.items():
+            sand = next((t for t in (a, b) if land.kind[t[1]][t[0]] == "slope"), None)
+            if sand and kind == "seam":
+                for p, q in self.curves[e]:
+                    self.on_slope[p, q] = beach_height(q)
         self._corner_normals()
 
     # -- which borders matter -------------------------------------------------------------------------------------------------
@@ -150,7 +162,7 @@ class Surface:
             if self.edges[e][2] == "seam":
                 amp *= 1 + 1.1 * (1 - k)              # soft ground wanders more than rock
             if any(self.L.surf[q[1]][q[0]] in WATER and self.L.level(*q) > RIVER + 1 for q in self.edges[e][:2]):
-                amp *= .25                            # a brink water pours over stays nearly straight
+                amp *= 1 - .75 * (1 - k)              # a brink water pours over stays nearly straight
             both = self.corner_locked(*ends[0]) and self.corner_locked(*ends[1])
             if both:
                 amp = 0.0
@@ -251,7 +263,7 @@ class Surface:
         if nw == ne == sw == se:
             return nw
         u, v = px - x, pz - z
-        return (nw + (ne - nw) * u) * (1 - v) + (sw + (se - sw) * u) * v if nw != ne else nw + (sw - nw) * v
+        return (nw + (ne - nw) * u) * (1 - v) + (sw + (se - sw) * u) * v
 
     def draw(self, m, cx0):
         self._ground(m, cx0)
@@ -271,7 +283,7 @@ class Surface:
                     continue
                 mat, r = SOD[g], RATE.get(g, .25)
                 ring, plain = self.tile_ring(x, z)
-                pts = [((p - cx0), self.height(x, z, p, q), q) for p, q in ring]
+                pts = [((p - cx0), self.on_slope.get((p, q), self.height(x, z, p, q)), q) for p, q in ring]
                 uv = [(p * r, q * r) for p, _, q in pts]
                 if plain:
                     if (x, z) in done:
@@ -338,6 +350,8 @@ class Surface:
                 (px, pz), (nx, nz) = pts[i], ns[i]
                 env = self._env(e, i)
                 bulge = min(.20, .066 * self._shared(self.drop, e, i)) * math.sin(math.pi * min(1, f * 1.15)) if drop > 1.0 else 0
+                if drop > 2.2 and j >= K - 1:
+                    bulge += .07                          # heavier stones at the foot stand proud of the wall
                 out = self.foot(e, i) * f ** 1.2 + env * bulge * (.55 + .75 * noise3(px * 1.5, y * .9, pz * 1.5, 3))
                 u = (u0 + t if e[2] == "h" else u0 - t) * .25
                 row.append(((snap(px + nx * out) - cx0, y if j in (0, K) else snap(y), snap(pz + nz * out)), (u, -y * .5)))
@@ -351,7 +365,7 @@ class Surface:
                     continue
                 if (e[2] == "h") != (s > 0):
                     q = q[::-1]
-                m.rock("vb_rock", [p for p, _ in q], [t for _, t in q], out=self.facing[e][i])
+                m.rock("vb_rock_b" if drop > 2.2 and r1 is rows[-1] else "vb_rock", [p for p, _ in q], [t for _, t in q], out=self.facing[e][i])
         self._lip(m, cx0, e, up, ht, hb)
         self._base(m, cx0, e, low, hb, drop)
 

@@ -23,7 +23,7 @@ from vb_land import BEACH, DROPPED, EVENTS, HOPS, Land, OX, OZ, STEPS, WARPS, ti
 from vb_mesh import Surface
 
 CHUNKS = [(682, 0, "vb_overlook"), (683, 32, "vb_gorge"), (684, 64, "vb_cove"), (685, 96, "vb_mill_hill")]
-SMOOTH = {"vb_rock"}
+SMOOTH = {"vb_rock", "vb_rock_b"}
 LIMIT = 0x60000                 # MAP_MODEL_FILE_SIZE in include/overlay005/loaded_map_buffers.h
 SIZES = False
 LEVEL = {"vb_lip", "vb_lip_mix", "vb_lip_aut", "vb_root", "vb_surf", "vb_turf", "vb_turf_mix", "vb_turf_aut"}      # lit like the lawn
@@ -46,6 +46,19 @@ class Mesh(G5.MeshBuilder):
         if n[0] * want[0] + n[1] * want[1] + n[2] * want[2] < 0:
             pts, uvs = pts[::-1], uvs[::-1]
         self.quad(mat, *pts, list(uvs))
+
+    def beam(self, mat, a, b, r):
+        """A squared timber between two points; only the faces the camera can see."""
+        along_x = abs(a[0] - b[0]) > abs(a[2] - b[2])
+        d = (0, 0, r) if along_x else (r, 0, 0)
+        p, q = [(v[0] - d[0], v[1], v[2] - d[2]) for v in (a, b)], [(v[0] + d[0], v[1], v[2] + d[2]) for v in (a, b)]
+        n = math.dist(a, b) * .5
+        self.up(mat, [p[0], q[0], q[1], p[1]], [(0, 0), (.1, 0), (.1, n), (0, n)])
+        for side, s in ((p, -1), (q, 1)):
+            if along_x and s < 0:
+                continue
+            low = [(v[0], v[1] - .34, v[2]) for v in side]
+            self.face(mat, [side[0], low[0], low[1], side[1]], [(0, 0), (.16, 0), (.16, n), (0, n)], (0, 0, s) if along_x else (s, 0, 0))
 
     def rock(self, mat, pts, uvs, out):
         self.face(mat, pts, uvs, (out[0], .05, out[1]))
@@ -97,6 +110,9 @@ def steps(m, L, cx0):
         wide = (z1 - z0 if axis == "x" else x1 - x0) * .5
         n = (x1 - x0 if axis == "x" else z1 - z0) * 2
         lip = .10
+        for k in ((z0, z1) if axis == "x" else (lx0, lx1)):    # a timber string along each side
+            pts = [(lx0, a + .13, k), (lx1, b + .13, k)] if axis == "x" else [(k, a + .13, z0), (k, b + .13, z1)]
+            m.beam("vb_bark", *pts, .09)
         for i in range(n + 1):
             h = a + (b - a) * (i + .5) / n                     # the tread, half a riser off the ramp people walk on
             top, low = (h, h - (b - a) / n) if b > a else (h - (b - a) / n, h)
@@ -105,6 +121,7 @@ def steps(m, L, cx0):
             elif i == n:
                 low, top = (h - (b - a) / n, b) if b > a else (b, h - (b - a) / n)
             p = (lx0 if axis == "x" else z0) + i * .5
+            heel = (.98, .02) if b > a else (.02, .98)
             up_side = 1 if b > a else -1                       # which side of the riser is higher
             if axis == "x":
                 e = (p, p + lip) if up_side > 0 else (p - lip, p)
@@ -113,7 +130,7 @@ def steps(m, L, cx0):
                 m.face("vb_bark", [(p - .01 * up_side, top + .025, z0), (p - .01 * up_side, top - .10, z0), (p - .01 * up_side, top - .10, z1), (p - .01 * up_side, top + .025, z1)],
                        [(0, 0), (.1, 0), (.1, wide), (0, wide)], (-up_side, 0, 0))
                 if i < n:
-                    m.up("vb_step", [(p, h, z0), (p, h, z1), (p + .5, h, z1), (p + .5, h, z0)], [(p * .5, 0), (p * .5, wide), (p * .5 + .25, wide), (p * .5 + .25, 0)])
+                    m.up("vb_step", [(p, h, z0), (p, h, z1), (p + .5, h, z1), (p + .5, h, z0)], [(0, heel[0]), (wide, heel[0]), (wide, heel[1]), (0, heel[1])])
                     for zz, d in ((z0, -1), (z1, 1)):
                         m.face("vb_step", [(p, h, zz), (p, h - .45, zz), (p + .5, h - .45, zz), (p + .5, h, zz)], [(0, 0), (0, .2), (.25, .2), (.25, 0)], (0, 0, d))
             else:
@@ -123,7 +140,7 @@ def steps(m, L, cx0):
                 m.face("vb_bark", [(lx0, top + .025, p - .01 * up_side), (lx0, top - .10, p - .01 * up_side), (lx1, top - .10, p - .01 * up_side), (lx1, top + .025, p - .01 * up_side)],
                        [(0, 0), (.1, 0), (.1, wide), (0, wide)], (0, 0, -up_side))
                 if i < n:
-                    m.up("vb_step", [(lx0, h, p), (lx0, h, p + .5), (lx1, h, p + .5), (lx1, h, p)], [(0, p * .5), (0, p * .5 + .25), (wide, p * .5 + .25), (wide, p * .5)])
+                    m.up("vb_step", [(lx0, h, p), (lx0, h, p + .5), (lx1, h, p + .5), (lx1, h, p)], [(0, heel[0]), (0, heel[1]), (wide, heel[1]), (wide, heel[0])])
                     for xx, d in ((lx0, -1), (lx1, 1)):
                         m.face("vb_step", [(xx, h, p), (xx, h - .45, p), (xx, h - .45, p + .5), (xx, h, p + .5)], [(0, 0), (0, .2), (.25, .2), (.25, 0)], (d, 0, 0))
 
@@ -147,9 +164,10 @@ def north(m, cx0):
             if (44 <= x < 49) or h - low < .1:
                 continue
             ex = lx if d < 0 else lx + 1
-            for z in range(-14, 0, 2):
-                m.rock("vb_rock", [(ex, h, z), (ex, low - .1, z), (ex, low - .1, z + 2), (ex, h, z + 2)],
-                       [(z * .25, -h * .5), (z * .25, -low * .5), (z * .25 + .5, -low * .5), (z * .25 + .5, -h * .5)], out=(d, 0))
+            for z0, z1, up in ((-6, 0, 0), (-10.5, -6, RIDGE), (-15.5, -10.5, RIDGE)):
+                top, bot = h + up, low + (0 if nx < 4 or 44 <= nx < 49 else up) - .1
+                n = (z1 - z0) * .25
+                m.rock("vb_rock", [(ex, top, z0), (ex, bot, z0), (ex, bot, z1), (ex, top, z1)], [(0, 0), (0, (top - bot) * .5), (n, (top - bot) * .5), (n, 0)], out=(d, 0))
 
 
 def permissions(L, cx0):
@@ -169,8 +187,8 @@ def plates(L, cx0):
         c = L.h[z][cx0 + lx]
         if L.kind[z][cx0 + lx] == "deck":
             grid[z][lx] = L.deck
-        elif len(set(c)) == 1:
-            grid[z][lx] = c[0]
+        elif len(set(c)) == 1 or L.kind[z][cx0 + lx] == "bank":
+            grid[z][lx] = max(c)
     slanted = STEPS + [(x0, z, x1, z + 1, "z", a, b) for x0, x1, z, a, b in HOPS] + [(x0, z0, x1, z1, "z", a, b) for x0, z0, x1, z1, a, b in BEACH]
     for x0, z0, x1, z1, axis, a, b in slanted:
         if cx0 <= x0 < cx0 + 32:

@@ -37,7 +37,8 @@ LAND = [
     ((32, 22, 37, 24), 5.4, "grass", 0), ((37, 22, 41, 23), 4.4, "grass", 0), ((33, 24, 36, 26), 3.0, "grass", 0), ((36, 23, 39, 25), 2.2, "grass", 0),
     # -- 4. the gorge: the river drops from the top of the bluff, runs under the bridge and falls into the sea
     ((41, 2, 55, 4), 10.8, "grass", 0), ((41, 4, 55, 9), 8.6, "grass", 0),
-    ((44, 0, 49, 5), 10.4, "river", 0), ((42, 5, 50, 9), POOL, "river", 0), ((50, 6, 54, 9), POOL, "river", 0),
+    ((44, 0, 49, 5), 10.4, "river", 0), ((42, 5, 50, 8), POOL, "river", 0), ((50, 6, 54, 8), POOL, "river", 0),
+    ((43, 8, 49, 9), POOL, "river", 0), ((51, 8, 53, 9), POOL, "river", 0),
     ((42, 9, 54, 13), RIVER, "river", 0), ((41, 13, 55, 24), RIVER, "river", 0), ((53, 9, 55, 13), 4.2, "grass", 0),
     ((41, 9, 42, 13), 5.4, "grass", 0),
     # -- 5. east bank (8), then down past a look back at the bridge (4)
@@ -53,12 +54,12 @@ LAND = [
     ((80, 5, 92, 8), 7.0, "mix", 0), ((72, 8, 84, 11), 5.0, "mix", 0), ((84, 8, 92, 11), 4.4, "mix", 0),
     ((72, 11, 88, 21), 2.0, "aut", 1), ((83, 10, 87, 11), 2.0, "aut", 1), ((72, 11, 74, 14), 3.4, "mix", 0),
     ((88, 11, 92, 23), 4.0, "mix", 0), ((87, 11, 88, 13), 3.4, "mix", 0),
-    ((77, 18, 81, 20), 2.3, "aut", 0), ((76, 19, 79, 22), 2.3, "aut", 0), ((84, 21, 88, 23), 2.0, "aut", 1),
+    ((76, 21, 79, 23), 2.0, "aut", 0), ((72, 21, 76, 22), 2.0, "aut", 1), ((84, 21, 88, 23), 2.0, "aut", 1),
     ((85, 23, 90, 24), 1.2, "aut", 0),
     # -- 7. Windmill Hill, one hill climbed by a path that doubles back three times in view of the mill
     ((92, 16, 97, 23), 4.0, "mix", 1), ((93, 23, 96, 25), 2.2, "mix", 0),
     ((96, 15, 108, 20), 6.0, "grass", 1), ((100, 19, 107, 23), 6.0, "grass", 1),
-    ((99, 23, 101, 24), 3.4, "grass", 0), ((103, 23, 107, 25), 3.2, "grass", 0), ((104, 25, 106, 26), 1.4, "grass", 0),
+    ((98, 23, 102, 24), 3.4, "grass", 0), ((102, 23, 111, 25), 3.2, "grass", 0), ((104, 25, 108, 26), 1.4, "grass", 0),
     ((100, 11, 107, 15), 8.0, "grass", 1), ((96, 14, 100, 15), 7.4, "grass", 0),
     ((91, 7, 96, 16), 10.0, "grass", 1), ((91, 5, 96, 7), 10.0, "grass", 0), ((92, 2, 100, 6), 10.4, "grass", 0),
     ((96, 6, 100, 7), 11.2, "grass", 0),
@@ -66,8 +67,8 @@ LAND = [
     ((96, 10, 100, 11), 10.0, "grass", 0),
     # -- 8. down the shoulder of the hill to the gate (5)
     ((107, 11, 111, 16), 9.0, "grass", 0), ((111, 13, 116, 17), 10.0, "grass", 1), ((111, 11, 112, 13), 10.6, "grass", 0),
-    ((106, 15, 109, 20), 7.4, "grass", 0), ((109, 16, 112, 23), 7.0, "grass", 0), ((107, 20, 111, 24), 4.6, "grass", 0),
-    ((106, 24, 111, 26), 1.8, "grass", 0),
+    ((106, 16, 111, 20), 6.0, "grass", 1), ((111, 16, 112, 20), 7.6, "grass", 0), ((107, 20, 111, 23), 6.0, "grass", 1), ((111, 20, 112, 23), 5.0, "grass", 0),
+    ((106, 15, 107, 17), 7.4, "grass", 0),
     ((111, 23, 115, 26), 7.0, "grass", 1), ((111, 26, 114, 28), 4.0, "grass", 0), ((114, 26, 118, 27), 2.6, "grass", 0), ((112, 28, 114, 29), 1.8, "grass", 0),
     ((116, 2, 121, 9), 9.4, "grass", 0), ((116, 9, 121, 14), 7.4, "grass", 0), ((115, 11, 118, 14), 8.6, "grass", 0),
     ((121, 2, 128, 9), 7.4, "grass", 0), ((121, 9, 128, 14), 6.0, "grass", 0), ((116, 0, 128, 2), 8.6, "grass", 0),
@@ -83,7 +84,7 @@ STEPS = [
     (37, 8, 40, 10, "z", 9.0, 8.0),
     (60, 11, 64, 14, "x", 8.0, 6.0),
     (65, 14, 68, 18, "z", 6.0, 4.0),
-    (68, 18, 72, 21, "x", 4.0, 2.0),
+    (68, 19, 72, 22, "x", 4.0, 2.0),
     (88, 20, 92, 23, "x", 2.0, 4.0),
     (96, 20, 100, 23, "x", 4.0, 6.0),
     (103, 15, 106, 19, "z", 8.0, 6.0),
@@ -95,6 +96,8 @@ STEPS = [
 ]
 # Sand that slopes into the water: (x0, z0, x1, z1, height at the top, height at the water)
 BEACH = [(79, 20, 84, 23, 2.0, 0.62)]
+# Grassy shoulders either side of the sand: (x, z0, z1, height on the west side or None for the beach's own, same for the east)
+BANKS = [(78, 20, 23, 2.0, None), (84, 20, 23, None, 2.0)]
 # One-way hops south, one tile down: (x0, x1, z, upper, lower)
 HOPS = [(30, 32, 8, 7.0, 6.0)]
 BRIDGE = (41, 16, 55, 19, 8.0)
@@ -103,8 +106,8 @@ BRIDGE = (41, 16, 55, 19, 8.0)
 TRAIL = [
     (13, 15, 22, 18), (13, 18, 16, 23), (24, 15, 27, 18), (27, 9, 30, 18), (27, 4, 30, 7), (27, 4, 32, 7),
     (36, 4, 40, 7), (37, 4, 40, 8), (37, 10, 40, 19), (37, 16, 41, 19),
-    (55, 16, 59, 19), (56, 11, 59, 19), (56, 11, 60, 14), (64, 11, 68, 14), (65, 18, 68, 21),
-    (72, 18, 76, 21), (73, 14, 76, 21), (73, 14, 85, 17), (82, 14, 85, 20), (84, 14, 87, 23), (84, 20, 88, 23),
+    (55, 16, 59, 19), (56, 11, 59, 19), (56, 11, 60, 14), (64, 11, 68, 14), (65, 18, 68, 22),
+    (72, 19, 76, 22), (73, 14, 76, 22), (73, 14, 85, 17), (82, 14, 85, 20), (85, 14, 88, 23),
     (92, 20, 95, 23), (92, 20, 96, 23), (100, 20, 106, 23), (103, 19, 106, 23),
     (103, 11, 106, 15), (100, 11, 106, 14), (92, 11, 96, 14), (92, 7, 95, 14), (92, 7, 96, 10),
     (100, 7, 115, 10), (112, 14, 115, 17), (111, 23, 115, 26), (119, 17, 121, 26),
@@ -119,18 +122,18 @@ GRASS_ROWS = [
     (15, 98, 100), (16, 97, 101), (17, 97, 102), (18, 98, 101),
     (4, 112, 114), (5, 112, 114), (6, 113, 114),
 ]
-FOOTPRINTS = {"cottage": (75, 11, 82, 14), "mill": (104, 3, 111, 7), "gate": (121, 14, 128, 24)}
+FOOTPRINTS = {"cottage": (75, 11, 82, 14), "mill": (104, 3, 111, 7), "gate": (121, 14, 126, 24)}
 BENCHES = [(20, 14), (110, 6)]
 SOLID = [(75, 11, 82, 14), (121, 14, 128, 24)]
 
 EVENTS = {   # route-local (x, z), facing, movement; anything not listed keeps its place
     "LOCALID_VB_HIKER": (10, 17, "DIR_SOUTH", "MOVEMENT_TYPE_LOOK_SOUTH"),
-    "LOCALID_VB_PICNICKER": (40, 14, "DIR_EAST", "MOVEMENT_TYPE_LOOK_EAST"),
+    "LOCALID_VB_PICNICKER": (40, 11, "DIR_EAST", "MOVEMENT_TYPE_LOOK_EAST"),
     "LOCALID_VB_ITEM_SUPER_POTION": (34, 20, None, None),
     "LOCALID_VB_HEALER": (78, 15, "DIR_SOUTH", "MOVEMENT_TYPE_LOOK_SOUTH"),
     "LOCALID_VB_ITEM_GREAT_BALL": (61, 20, None, None),
     "LOCALID_VB_LASS": (110, 9, "DIR_NORTH", "MOVEMENT_TYPE_LOOK_NORTH"),
-    "LOCALID_VB_SIGN_FLOAROMA": (118, 20, None, None),
+    "LOCALID_VB_SIGN_FLOAROMA": (118, 21, None, None),
 }
 DROPPED = {"LOCALID_ARC2_BOULDER_N"}      # the bridge is three wide, so two boulders and the cracked rock fill it
 WARPS = {(14, 22): 0x006F, (15, 22): 0x006F, (120, 18): 0x006C, (120, 19): 0x006C}
@@ -165,6 +168,12 @@ class Land:
             for x, z in tiles(x0, z0, x1, z1):
                 p, q = a + (b - a) * (z - z0) / (z1 - z0), a + (b - a) * (z + 1 - z0) / (z1 - z0)
                 self.h[z][x], self.surf[z][x], self.walk[z][x], self.kind[z][x] = (p, p, q, q), "sand", True, "slope"
+        bx0, bz0, bx1, bz1, ba, bb = BEACH[0]
+        for x, z0, z1, west, east in BANKS:
+            for z in range(z0, z1):
+                p, q = (ba + (bb - ba) * (k - bz0) / (bz1 - bz0) for k in (z, z + 1))
+                self.h[z][x] = (p if west is None else west, p if east is None else east, q if west is None else west, q if east is None else east)
+                self.surf[z][x], self.walk[z][x], self.kind[z][x] = "aut", False, "bank"
         for x0, x1, z, a, b in HOPS:
             for x in range(x0, x1):
                 self.h[z][x], self.kind[z][x], self.walk[z][x], self.surf[z][x] = (a, a, b, b), "hop", False, "grass"

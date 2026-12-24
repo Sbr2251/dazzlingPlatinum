@@ -518,7 +518,7 @@ def textures():
         animations[name] = (ticks, frames_arr)
 
     river = (
-        "044978 08629b 0f79b6 188eca 24a2db 34b3e7 4ac3ef 66d2f5 "
+        "0c4a68 145f80 1c7598 2a8bae 3a9fc2 4eb1d2 66c2e0 82d2ea "
         "84e0f9 a3ecfc c0f4fd d9f9fe ecfeff f6ffff fcffff ffffff"
     )
     tau = 2 * math.pi
@@ -643,22 +643,9 @@ def textures():
 ROCK_PAL = "24170e 352316 48301e 5c4028 715033 87633f 9d774e b28c61 c6a279 d8b993 f4e0c2 fbf0dc 0b4a1c 137030 1f9a42 34c458"
 
 
-def shape_textures():
-    """The land's own skin: weathered rock that tiles both ways, a ragged turf lip for every grass, and beach sand."""
-    rng = np.random.RandomState(77)
-    w, h = 128, 64
-
-    def tile_noise(cell):
-        g = rng.uniform(-1, 1, (h // cell, w // cell))
-        yy, xx = np.mgrid[:h, :w]
-        i, j, fy, fx = yy // cell, xx // cell, yy % cell / cell, xx % cell / cell
-        fy, fx = fy * fy * (3 - 2 * fy), fx * fx * (3 - 2 * fx)
-        a = g[i, j] * (1 - fx) + g[i, (j + 1) % g.shape[1]] * fx
-        b = g[(i + 1) % g.shape[0], j] * (1 - fx) + g[(i + 1) % g.shape[0], (j + 1) % g.shape[1]] * fx
-        return a * (1 - fy) + b * fy
-
-    # Rounded blocks in loose courses: each has a lit crown, a shaded underside and a dark joint around it.
-    pts = np.array([(rng.uniform(0, w), rng.uniform(0, h)) for _ in range(17)])
+def boulders(rng, tile_noise, w, h, count, shift):
+    """Rounded stones packed together: each has a lit crown and a shaded underside, and melts into the one above it."""
+    pts = np.array([(rng.uniform(0, w), rng.uniform(0, h)) for _ in range(count)])
     gy, gx = np.mgrid[:h, :w]
     for _ in range(3):                                   # spread them out a little, without lining them up in courses
         dd = np.array([np.hypot((gx - px + w / 2) % w - w / 2, (gy - py + h / 2) % h - h / 2) for px, py in pts])
@@ -687,7 +674,7 @@ def shape_textures():
         dy[sel] = ((yy + warp_y - sy + h / 2) % h - h / 2)[sel]
         dx[sel] = ((xx + warp_x - sx + w / 2) % w - w / 2)[sel]
         tone[sel] = t
-    val = 5.2 + tone - dy * .20 - dx * .07 + np.clip(joint, 0, 5) * .22 + tile_noise(8) * .45 + tile_noise(4) * .55
+    val = 5.2 + shift + tone - dy * .20 - dx * .07 + np.clip(joint, 0, 5) * .22 + tile_noise(8) * .45 + tile_noise(4) * .55
     val = np.where((dy < -3) & (joint > 3.2) & (joint < 6.4), val + 1.0, val)
     under = np.clip(dy / 7, -1, 1)                       # dark only beneath a boulder; its crown melts into the one above
     val = np.where(joint < 3.0, val - .5 - 1.3 * np.clip(under, 0, 1), val)
@@ -696,13 +683,32 @@ def shape_textures():
     rock = np.clip(np.round(val), 1, 9).astype(int)
     moss = (tile_noise(16) + tile_noise(8) * .7 > .78) & (dy < -1.5) & (joint > 1.3)
     rock = np.where(moss, np.clip(13 + (dy < -4), 12, 14), rock)
+    return rock
+
+
+def shape_textures():
+    """The land's own skin: weathered rock that tiles both ways, a ragged turf lip for every grass, and beach sand."""
+    rng = np.random.RandomState(77)
+    w, h = 128, 64
+
+    def tile_noise(cell):
+        g = rng.uniform(-1, 1, (h // cell, w // cell))
+        yy, xx = np.mgrid[:h, :w]
+        i, j, fy, fx = yy // cell, xx // cell, yy % cell / cell, xx % cell / cell
+        fy, fx = fy * fy * (3 - 2 * fy), fx * fx * (3 - 2 * fx)
+        a = g[i, j] * (1 - fx) + g[i, (j + 1) % g.shape[1]] * fx
+        b = g[(i + 1) % g.shape[0], j] * (1 - fx) + g[(i + 1) % g.shape[0], (j + 1) % g.shape[1]] * fx
+        return a * (1 - fy) + b * fy
+
+    out = {}
     pal = [tuple(bytes.fromhex(c)) for c in ROCK_PAL.split()]
-    out = {"vb_rock": (rock, pal)}
+    out["vb_rock"] = (boulders(rng, tile_noise, w, h, 17, 0.0), pal)
+    out["vb_rock_b"] = (boulders(rng, tile_noise, w, h, 9, -.9), pal)
 
     # One dressed slab per tread: pale worn front edge, a darker heel, no joints.
     yy, xx = np.mgrid[:32, :32]
     g = tile_noise(8)[:32, :32] * .6 + tile_noise(4)[:32, :32] * .5
-    slab = np.clip(np.round(6.2 + g), 4, 8).astype(int)
+    slab = np.clip(np.round(6.4 + g - 2.6 * np.clip(1 - yy / 9, 0, 1) + (yy > 25)), 3, 9).astype(int)     # v 0 is the heel, in the shade of the step above
     slab[rng.randint(3, 29, 14), rng.randint(3, 29, 14)] = 3
     out["vb_step"] = (slab, [tuple(bytes.fromhex(c)) for c in (
         "2e2016 463222 5e4630 785c40 927452 a88a64 bc9f78 ceb48e dec8a6 ecdabe f6ead4 fff8ea ffffff ffffff ffffff ffffff").split()])
