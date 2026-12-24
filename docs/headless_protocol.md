@@ -136,12 +136,16 @@ pass counters are zero on the GL backend. `audio.active_channels` is a gauge,
 not an accumulated value. `{"cmd":"perf","reset":true}` returns the
 pre-reset snapshot; a following `perf` has zero totals until another frame runs.
 
-A perf reply first presents the completed frame on the SDL GPU backend, because
-control otherwise blocks before the main loop presents and the backend reports
-its render and copy passes only when presentation ends the device frame. The
-totals therefore hold exactly the frames `committed_frames` names, with no
-frame's passes shifted into its neighbour, and a screenshot before or after
-the query can't move them. The reset also clears the partial and latched
+Every control frame presents the completed frame on the SDL GPU backend and
+settles its late counters, because control otherwise runs before the main loop
+presents and the backend reports its render and copy passes only when
+presentation ends the device frame. The lockstep audio gauge arrives in the
+same gap and belongs to that same frame. The totals and the last-frame values
+therefore hold exactly the frames `committed_frames` names, with no frame's
+passes shifted into its neighbour, and neither a query nor a screenshot can
+move them. `tools/dazzling/test/test_perf_attribution.py` runs the same two
+real frames with no intermediate query, a perf query, and a state-with-perf
+query, and it requires identical replies. The reset also clears the partial and latched
 frames, so work from before it can't leak into the next window. Counters keep
 the meanings their producers give them: `g3.flushes` includes empty flushes,
 `g3.tex_uploads` counts texture cache misses, `g2.passes` is a fixed nine per
@@ -249,6 +253,9 @@ hand-maintained. `LOCALID_*` ids are scoped to the current map.
 
 `{"cmd":"inspect","what":"..."}` (`src/port/headless_inspect.c`) exposes read-only
 subsystem snapshots for `objects`, `billboards`, `text`, `ui`, `weather`, and `camera`.
+The simulator answers `{"cmd":"inspect","what":"render"}` itself, with the
+effective renderer, SDL GPU driver and device (empty on GL), GPU 2D and wide
+state, internal scale, frame and 3D sizes, and which post effects ran.
 
 `{"cmd":"inspect","what":"billboards"}` returns up to 64 active billboards across
 all active `BillboardList` registries (subject to the 16 KB reply buffer, setting

@@ -730,18 +730,28 @@ def render_work_totals(perf):
             {n: _perf_counter(perf, n, p) for n, p in RENDER_WORK_INFORMATIONAL.items()})
 
 
-def render_work_profile_error(perf, render, profile):
+def render_work_profile_error(perf, render, profile, platform=None):
     """Why the running game is not the pinned profile, or None.
 
     The renderer falls back to GL when no GPU device can be created, so asking
-    for a backend is not evidence that it ran; only the reply is."""
+    for a backend is not evidence that it ran; only the reply is. A platform
+    with a named device in the profile also has to be running on that device,
+    because another Vulkan GPU on the same platform isn't the hardware the
+    baseline was calibrated against, and it mustn't be able to replace it."""
     for key in ("renderer", "g2_gpu", "internal_scale", "wide"):
         if key in profile and perf.get(key) != profile[key]:
             return f"{key} is {perf.get(key)!r}, not {profile[key]!r}"
-    if "frame_size" in profile:
-        size = (render or {}).get("frame_size")
-        if list(size or []) != list(profile["frame_size"]):
-            return f"frame_size is {size!r}, not {profile['frame_size']!r}"
+    render = render or {}
+    if "frame_size" in profile and list(render.get("frame_size") or []) != list(profile["frame_size"]):
+        return f"frame_size is {render.get('frame_size')!r}, not {profile['frame_size']!r}"
+    wanted = (profile.get("devices") or {}).get(platform) or {}
+    if wanted.get("gpu_driver") and render.get("gpu_driver") != wanted["gpu_driver"]:
+        return (f"gpu_driver is {render.get('gpu_driver')!r} on {render.get('gpu_device')!r}, "
+                f"not {wanted['gpu_driver']!r}")
+    contains = wanted.get("gpu_device_contains")
+    if contains and contains.lower() not in str(render.get("gpu_device") or "").lower():
+        return (f"gpu_device is {render.get('gpu_device')!r}, which isn't the calibrated "
+                f"{contains!r} device for {platform}")
     return None
 
 
@@ -795,14 +805,16 @@ def run_render_work_window(client, spec, context):
 
     def check_profile(perf):
         render = (client.cmd({"cmd": "inspect", "what": "render"}).get("data") or {})
-        problem = render_work_profile_error(perf, render, context["profile"])
+        problem = render_work_profile_error(perf, render, context["profile"], context["platform"])
         if problem:
             message = (f"render_work window {window}: the game did not run the pinned "
                        f"{context['profile']} profile ({problem}), so its counts are not comparable")
             # A calibrated platform has to produce a verdict, and so does a
-            # baseline update. Anywhere else a missing GPU is unsupported
-            # rather than a pass, because nothing was measured.
-            if context["calibrated"] or context["updating"]:
+            # baseline update, which is also what keeps another device from
+            # replacing a named device's reference. Anywhere else a missing
+            # GPU is unsupported rather than a pass, because nothing was
+            # measured.
+            if context["calibrated"] or context["updating"] or "gpu_device" in problem or "gpu_driver" in problem:
                 raise ValueError(message)
             raise ScenarioSkip(f"unsupported render_work profile: {message}")
         return render

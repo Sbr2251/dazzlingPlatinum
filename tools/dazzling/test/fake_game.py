@@ -196,6 +196,8 @@ class Fake:
             if what == "render":
                 return {"ok": True, "frame": self.frame, "what": "render", "data": {
                     "renderer": os.environ.get("FAKE_PERF_RENDERER", "gpu"),
+                    "gpu_driver": os.environ.get("FAKE_PERF_GPU_DRIVER", "vulkan"),
+                    "gpu_device": os.environ.get("FAKE_PERF_DEVICE", "llvmpipe (mock)"),
                     "g2_gpu": os.environ.get("FAKE_PERF_G2_GPU", "1") == "1", "wide": True,
                     "internal_scale": int(os.environ.get("FAKE_PERF_SCALE", "1")),
                     "frame_size": [640, 360], "g3_size": [256, 384],

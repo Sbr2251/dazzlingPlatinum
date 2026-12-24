@@ -76,7 +76,13 @@
    "frame_size": [
     640,
     360
-   ]
+   ],
+   "devices": {
+    "linux": {
+     "gpu_driver": "vulkan",
+     "gpu_device_contains": "llvmpipe"
+    }
+   }
   }
  },
  "steps": [

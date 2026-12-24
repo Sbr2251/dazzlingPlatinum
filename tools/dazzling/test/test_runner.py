@@ -463,7 +463,9 @@ class TestRenderWork(unittest.TestCase):
     """The render_work gate against the mock game, whose work per frame is
     fixed and whose FAKE_PERF_* knobs inject each failure the gate catches."""
     PROFILE = {"renderer": "gpu", "g2_gpu": True, "internal_scale": 1,
-               "wide": True, "frame_size": [640, 360]}
+               "wide": True, "frame_size": [640, 360],
+               "devices": {sys.platform: {"gpu_driver": "vulkan",
+                                           "gpu_device_contains": "llvmpipe"}}}
 
     def scenario(self, tmp, env=None, baseline="baseline.json"):
         return write_scenario(tmp, "perf_case", {
@@ -578,8 +580,48 @@ class TestRenderWork(unittest.TestCase):
         for path in ("subprojects/libntr/libraries/sim/src/sim_g3_GlobalState.cpp",
                      "src/battle/battle_lib.c", "src/applications/bag/main.c",
                      "src/overlay005/land_data.c", "tools/dazzling/test/run.py",
-                     "tools/dazzling/test/render_work_baseline.json"):
+                     "tools/dazzling/test/render_work_baseline.json",
+                     "tools/macos/patches/libntr.patch",
+                     "tools/windows/patches/libntr.patch"):
             self.assertIn("perf", gate.map_changed_paths([path])["tags"], path)
+
+    def test_another_device_cannot_gate_or_replace_the_baseline(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.recorded(d)
+            with open(os.path.join(d, "baseline.json")) as f:
+                before = f.read()
+            other = self.scenario(d, {"FAKE_PERF_DEVICE": "Some Discrete GPU"})
+            ok, msg, client = self.run_case(d, other)
+            self.finish(client)
+            self.assertFalse(ok, msg)
+            self.assertIn("isn't the calibrated", msg)
+            ok, msg, client = self.run_case(d, other, update_render_work=True,
+                                            render_work_explanation="a faster card")
+            self.finish(client)
+            self.assertFalse(ok, msg)
+            self.assertIn("isn't the calibrated", msg)
+            with open(os.path.join(d, "baseline.json")) as f:
+                self.assertEqual(f.read(), before)
+
+    def test_gate_changed_runs_perf_for_each_shipping_patch_alone(self):
+        calls = []
+
+        def fake_run_step(name, command, results):
+            calls.append((name, command))
+            results.append({"name": name, "ok": True, "returncode": 0, "elapsed_sec": 0.0, "command": command})
+            return True
+
+        for patch in ("tools/macos/patches/libntr.patch",
+                      "tools/windows/patches/libntr.patch"):
+            with self.subTest(patch=patch):
+                calls.clear()
+                with mock.patch.object(gate, "run_step", side_effect=fake_run_step), \
+                     mock.patch.object(gate, "capture_changed_paths", return_value=[patch]), \
+                     mock.patch.object(gate, "resolve_seams_build_dir", return_value="build_macos"):
+                    self.assertEqual(gate.main(["--changed", "--skip-static", "--skip-patches"]), 0)
+                scenarios = dict(calls)["scenarios"]
+                self.assertIn("perf", scenarios)
+                self.assertEqual(scenarios[scenarios.index("perf") - 1], "--tag")
 
     def test_update_needs_an_explanation(self):
         self.assertEqual(runner.main(["--mock", "--update-render-work"]), 2)

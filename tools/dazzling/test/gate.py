@@ -32,7 +32,11 @@ def map_changed_paths(paths):
         if path.startswith("src/applications/"):
             tags.add("menu"); known = True
         if (any(part in path for part in ("render_gpu/", "gpu/", "sim_g2", "sim_g3"))
-                or path.startswith("subprojects/libntr/")):
+                or path.startswith("subprojects/libntr/")
+                # The outer repo ignores the simulator trees, so the shipped
+                # patches are how a renderer-only change actually arrives.
+                or path in ("tools/macos/patches/libntr.patch",
+                            "tools/windows/patches/libntr.patch")):
             tags.add("visual"); compare_note = True; seams = True; known = True
         if "sim_touchpad" in path or path.startswith("tools/ios/"):
             tags.add("touchpad"); known = True

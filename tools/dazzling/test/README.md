@@ -256,6 +256,16 @@ LP_NUM_THREADS=2 python3 tools/dazzling/test/run.py --game build_linux_dev/main 
     --render-work-explanation "Terrain culling skips off-screen land blocks. I checked all seven window screenshots and states, and the field goldens."
 ```
 
+The paired attribution test drives the same two real frames with no
+intermediate query, a perf query and a state-with-perf query, because late GPU
+passes and the audio gauge have to belong to the right frame whether or not
+anyone asks:
+
+```sh
+LP_NUM_THREADS=2 python3 tools/dazzling/test/test_perf_attribution.py \
+    --game build_linux_dev/main --work-root /tmp/dz-perf-attribution
+```
+
 The gated counters are 3D draw calls and vertices, flush attempts (empty
 flushes included), texture cache-miss uploads, the sprite entries the GPU 2D
 path prepares, and the SDL GPU render and copy passes the frame emitted. The
@@ -287,10 +297,13 @@ same report. Say what changed and how you checked the scenes in the
 explanation, which the baseline keeps. Never edit the counts by hand, and
 don't re-record a failure you can't explain.
 
-Baselines are per calibrated platform, and Linux on lavapipe is the calibrated
-one today. `gate.py --changed` adds the `perf` tag for renderer, field, battle
-and menu changes, so the test runs where it matters rather than in the smoke
-tier. On a platform with no baseline the scenario still runs every window and
+Baselines are per calibrated platform and named device, and Linux on
+lavapipe is the calibrated one today. The runner checks the effective SDL GPU
+driver and device in every window, so another Vulkan card on Linux can
+neither pass against the lavapipe reference nor replace it with an update. `gate.py --changed` adds the `perf` tag for renderer, field, battle
+and menu changes, including the shipped macOS and Windows libntr patches,
+which are how a simulator-only change reaches the outer repo. The test runs
+where it matters rather than in the smoke tier. On a platform with no baseline the scenario still runs every window and
 checks the scenes, frames and nonzero work, but it reports its counts as
 informational instead of comparing them with another platform's numbers.
 When the game doesn't run the pinned GPU profile at all there, the scenario

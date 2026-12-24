@@ -10,7 +10,13 @@
         "frame_size": [
           640,
           360
-        ]
+        ],
+        "devices": {
+          "linux": {
+            "gpu_driver": "vulkan",
+            "gpu_device_contains": "llvmpipe"
+          }
+        }
       },
       "explanation": "Initial Linux lavapipe baseline for the SDL GPU and GPU 2D profile, recorded from the code before the modernisation renderer changes. I checked every window screenshot and state in the update report: cold Eterna warp, forest walk, Jubilife walk, Pokemon Center, Bag, battle command and Flamethrower.",
       "windows": {
