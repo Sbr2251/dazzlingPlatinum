@@ -11,7 +11,9 @@ to stay matrix 256 through the real loader, getter and both path reveals,
 which is the case a byte-sized ID used to alias onto the main map.
 
 With --build DIR it also runs the Python land validator and the event, init
-and matrix shape rules over that build's archives, and prints what it finds.
+and matrix shape rules over that build's archives. Any finding fails the
+test, and a packed land member with oversized terrain attributes proves the
+audit doesn't just print its findings and pass anyway.
 
 Usage: python3 tools/dazzling/test/test_field_data_validate.py [--build DIR]
 """
@@ -352,17 +354,28 @@ int main(int argc, char **argv) {
 """
 
 
-def narc_members(path):
-    data = open(path, "rb").read()
+def narc_member_spans(data):
+    """Each member's (start, end) in the archive file itself."""
     fat = struct.unpack_from("<H", data, 12)[0]
     fat_size, count = struct.unpack_from("<IH", data, fat + 4)
     btn = fat + fat_size
     fimg = btn + struct.unpack_from("<I", data, btn + 4)[0]
-    out = []
+    spans = []
     for i in range(count):
         start, end = struct.unpack_from("<II", data, fat + 12 + i * 8)
-        out.append(data[fimg + 8 + start:fimg + 8 + end])
-    return out
+        spans.append((fimg + 8 + start, fimg + 8 + end))
+    return spans
+
+
+def narc_members(path):
+    data = open(path, "rb").read()
+    return [data[start:end] for start, end in narc_member_spans(data)]
+
+
+# Everything audit_build reads, so the negative case can copy just these.
+AUDIT_FILES = ("fielddata/mapmatrix/map_matrix.narc", "fielddata/eventdata/zone_event.narc",
+               "res/field/maps/scr_seq.naix", "fielddata/script/scr_seq.narc",
+               "fielddata/land_data/land_data.narc")
 
 
 def audit_build(build):
@@ -448,6 +461,29 @@ def audit_build(build):
         print(f"FINDING {problem}")
     print(f"{len(problems)} finding(s) in {build}")
     return problems
+
+
+def audit_rejects_oversized_land(build):
+    """The same audit over a copy whose packed land member outgrew its header.
+
+    Terrain attributes are a fixed 2048 bytes, so claiming 4095 makes the
+    section sizes stop adding up to the member. The authored files can't
+    produce this case, because the packer validates them on the way in,
+    which is exactly why the packed archive needs checking on its own.
+    """
+    with tempfile.TemporaryDirectory(prefix="field-audit-") as tmp:
+        for rel in AUDIT_FILES:
+            path = os.path.join(tmp, rel)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            shutil.copyfile(os.path.join(build, rel), path)
+        path = os.path.join(tmp, "fielddata/land_data/land_data.narc")
+        data = bytearray(open(path, "rb").read())
+        spans = narc_member_spans(data)
+        member = min(14, len(spans) - 1)
+        struct.pack_into("<i", data, spans[member][0], 4095)
+        open(path, "wb").write(data)
+        problems = audit_build(tmp)
+    return member, [p for p in problems if p.startswith(f"land_data {member}:")]
 
 
 def land_model(path):
@@ -625,7 +661,13 @@ def main():
     except ValueError:
         pass
     if args.build:
-        audit_build(args.build)
+        if audit_build(args.build):
+            return 1
+        member, findings = audit_rejects_oversized_land(args.build)
+        if not findings:
+            print(f"FAIL build audit accepted packed land_data {member} with 4095 terrain bytes")
+            return 1
+        print(f"ok   build audit rejects oversized packed land_data {member}: {findings[0]}")
     return result
 
 
