@@ -596,7 +596,7 @@ VerityBluffs_Arc2OnFrameResonatorWaiting:
     End
 VerityBluffs_Arc2OnFrameResonatorStart:
     LockAll
-    SetPosition LOCALID_PLAYER, 77, 5, 657, DIR_NORTH
+    SetPosition LOCALID_PLAYER, 77, 5, 657, DIR_EAST
     WaitTime 20, VAR_RESULT
     ApplyMovement LOCALID_PLAYER, VerityBluffs_Movement_FaceNorth
     ApplyMovement LOCALID_ARC2_ALICE, VerityBluffs_Movement_FaceSouth
