@@ -12,11 +12,14 @@
     ScriptEntry PokemonCenterB1FCommon_OnFrame_ExitWiFiClub
     ScriptEntryEnd
 
+PokemonCenterB1FCommon_ArmPalPad:
+    SetVar VAR_MAP_LOCAL_0x0F, 1
+    Return
+
 PokemonCenterB1FCommon_OnFrame_ReceivePalPad:
+    SetVar VAR_MAP_LOCAL_0x0F, 0
     CanFitItem ITEM_PAL_PAD, 1, VAR_RESULT
     GoToIfEq VAR_RESULT, TRUE, PokemonCenterB1FCommon_OnFrame_ReceivePalPadStart
-    GoToIfSet FLAG_MAP_LOCAL_0x3F, PokemonCenterB1FCommon_OnFrame_ReceivePalPadWaiting
-    SetFlag FLAG_MAP_LOCAL_0x3F
     LockAll
     CallCommonScript CommonScript_BagIsFull
     CloseMessage
@@ -334,6 +337,8 @@ PokemonCenterB1FCommon_HasBadEgg:
     End
 
 PokemonCenterB1FCommon_OnLoad:
+    SetVar VAR_MAP_LOCAL_0x0F, 0
+    CallIfEq VAR_VISITED_POKEMON_CENTER_B1F, 0, PokemonCenterB1FCommon_ArmPalPad
     Dummy1F9 VAR_BATTLE_FACTORY_CHALLENGE_TYPE
     SetVar VAR_BATTLE_TOWER_CORRIDOR_MULTI_LOAD_ACTION, 0
     SetVar VAR_BATTLE_TOWER_MULTI_BATTLE_ROOM_LOAD_ACTION, 0

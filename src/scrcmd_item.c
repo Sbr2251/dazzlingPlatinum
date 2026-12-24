@@ -172,6 +172,14 @@ BOOL ScrCmd_AddUniqueItemPair(ScriptContext *ctx)
     u16 items[2], counts[2];
     int numItems = UniquePairNeeded(saveData, first, second, items, counts);
 
-    *destVar = Bag_TryAddItems(SaveData_GetBag(saveData), items, counts, numItems, HEAP_ID_FIELD1);
+    if (!Bag_TryAddItems(SaveData_GetBag(saveData), items, counts, numItems, HEAP_ID_FIELD1)) {
+        *destVar = FALSE;
+        return FALSE;
+    }
+    // TRUE plus a bit per item actually granted, so receipts don't announce preowned stones.
+    *destVar = TRUE;
+    for (int i = 0; i < numItems; i++) {
+        *destVar |= items[i] == first ? 2 : 4;
+    }
     return FALSE;
 }

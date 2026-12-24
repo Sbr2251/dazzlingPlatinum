@@ -1630,13 +1630,17 @@ VeilstoneCity_Arc2MaylenePay:
     AddUniqueItemPair ITEM_KEY_STONE, VAR_0x8004, VAR_RESULT
     GoToIfEq VAR_RESULT, FALSE, VeilstoneCity_Arc2MayleneBagFull
     ClearFlag FLAG_ARC2_VEILSTONE_E
+    SetVar VAR_0x8008, VAR_RESULT
     Message VeilstoneCity_Text_Arc2MayleneThatsIt
     WaitABPadPress
+    GoToIfEq VAR_0x8008, 1, VeilstoneCity_Arc2SkipKeyStone
+    GoToIfEq VAR_0x8008, 5, VeilstoneCity_Arc2SkipKeyStone
     BufferPlayerName 0
     PlayFanfare SEQ_FANFA3_sseq
     Message VeilstoneCity_Text_Arc2GotKeyStone
     WaitFanfare
     WaitABPadPress
+VeilstoneCity_Arc2SkipKeyStone:
     CloseMessage
     // The stone box: three Mega Stones glow
     ApplyMovement LOCALID_ARC2_MAYLENE, VeilstoneCity_Arc2Movement_FaceEast
@@ -1653,12 +1657,15 @@ VeilstoneCity_Arc2MaylenePay:
     Message VeilstoneCity_Text_Arc2MayleneYours
     WaitABPadPress
     // The Mega Stone for the player's starter line went in with the Key Stone, above
+    GoToIfEq VAR_0x8008, 1, VeilstoneCity_Arc2SkipMegaStone
+    GoToIfEq VAR_0x8008, 3, VeilstoneCity_Arc2SkipMegaStone
     BufferPlayerName 0
     BufferItemName 1, VAR_0x8004
     PlayFanfare SEQ_FANFA4_sseq
     Message VeilstoneCity_Text_Arc2GotMegaStone
     WaitFanfare
     WaitABPadPress
+VeilstoneCity_Arc2SkipMegaStone:
     CloseMessage
     SetVar VAR_ARC2_PROGRESS, 57
     ClearFlag FLAG_ARC2_VEILSTONE_C

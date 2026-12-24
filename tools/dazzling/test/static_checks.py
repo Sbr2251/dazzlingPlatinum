@@ -905,7 +905,7 @@ _GIFT_CLASSIFIED = {
     "TwinleafTownPlayerHouse1F_ReceiveParcel", "ValorLakefront_UseMedicineOnPsyduck",
     # Not story gifts: a shard trade, and the Gracidea, which is offered again until it's held
     "FuegoIronworksBuilding_Trade1StarPiece", "FuegoIronworksBuilding_Trade10StarPieces",
-    "FloaromaTown_Beauty",
+    "FloaromaTown_Beauty", "SandgemTownLab_ReaderFailed",
 }
 
 
@@ -929,11 +929,20 @@ def check_story_gifts(root):
             nxt = next((x.strip() for x in lines[i + 1:i + 4] if x.strip()), "")
             if nxt.startswith("GoToIfEq VAR_RESULT, FALSE"):
                 continue
-            if any("CannotFitItem" in x or "CanFitItem" in x for x in lines[max(0, i - 45):i]):
+            # The fit check has to name this grant's item, not some unrelated one nearby.
+            m2 = re.search(r"\bAddItem\s+(ITEM_\w+|VAR_\w+)", line) or next(
+                (re.search(r"SetVar VAR_0x8004, (ITEM_\w+|VAR_\w+)", x) for x in reversed(lines[max(0,i-45):i]) if "SetVar VAR_0x8004" in x), None)
+            item = m2.group(1) if m2 else None
+            if item and any(("CannotFitItem" in x or "CanFitItem" in x) and (item in x or "VAR_0x8004" in x or "LOCAL_VAR_" in x) for x in lines[max(0, i - 45):i]):
                 continue
+            if not item and any("CannotFitItem" in x for x in lines[max(0, i - 12):i]):
+                continue  # item arrives in a local alias; the check sits in this label
             if label in _GIFT_PREFLIGHTED and any(_GIFT_PREFLIGHTED[label] in x for x in lines):
                 continue
             errs.append(f"story_gifts: {rel}:{i + 1}: {label} gives an item without room or a failure branch")
+        for i, line in enumerate(lines):
+            if "AddUniqueItemPair" in line and not any("GoToIfEq VAR_RESULT, FALSE" in x for x in lines[i+1:i+3]):
+                errs.append(f"story_gifts: {rel}:{i + 1}: unique pair without a failure branch")
     return errs
 
 

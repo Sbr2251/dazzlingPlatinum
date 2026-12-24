@@ -515,7 +515,7 @@ TwinleafTownPlayerHouse1F_Unused2:
     Message TwinleafTownPlayerHouse1F_Text_PutTheseOn
     GiveBag
     AddItem ITEM_POTION, 1, VAR_RESULT
-    GoToIfEq VAR_RESULT, FALSE, TwinleafTownPlayerHouse1F_BagFull
+    GoToIfEq VAR_RESULT, FALSE, TwinleafTownPlayerHouse1F_PotionBagFull
     BufferPlayerName 0
     Message TwinleafTownPlayerHouse1F_Text_PlayerReceivedRunningShoes
     PlayFanfare SEQ_FANFA4_sseq
@@ -963,6 +963,12 @@ TwinleafTownPlayerHouse1F_Movement_Arc1MomWalkToDoor:
 TwinleafTownPlayerHouse1F_Movement_Arc1PlayerFaceNorth:
     WalkOnSpotNormalNorth
     EndMovement
+
+TwinleafTownPlayerHouse1F_PotionBagFull:
+    CallCommonScript CommonScript_BagIsFull
+    CloseMessage
+    ReleaseAll
+    End
 
 TwinleafTownPlayerHouse1F_BagFull:
     // The rest already happened, but Mom still has the Journal to offer

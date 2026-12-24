@@ -6,7 +6,7 @@
     InitScriptEntryEnd
 
 InitScriptFrameTable:
-    InitScriptGoToIfEqual VAR_VISITED_POKEMON_CENTER_B1F, 0, 0x23F0
+    InitScriptGoToIfEqual VAR_MAP_LOCAL_0x0F, 1, 0x23F0
     InitScriptGoToIfEqual VAR_ENTERED_WIFI_PLAZA, 1, 0x23F5
     InitScriptFrameTableEnd
 

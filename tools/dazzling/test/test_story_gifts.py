@@ -273,10 +273,42 @@ def frame_case(c,mode):
             assert all(v==0 for v in bag(g,*items).values()),(name,tr)
             assert g.state(vars=[var])['vars'][var]!=after,(name,'advanced',tr)
             assert any('Bag' in t for t in tr),(name,'no bag msg',tr)
-            g.cmd(cmd='remove_item',item=f['keyItems'],qty=1); g.c.cmd({"cmd":"step","frames":120}); st,tr=g.run(keys='B' if name=='palpad' else 'A')
+            # Real controls: the player has to walk away and open the menu, because an armed
+            # frame script eats input while field_ready still says true.
+            before=(g.state()['player']['x'],g.state()['player']['z'])
+            for k in ('LEFT','DOWN','RIGHT','UP'):
+                g.c.cmd({"cmd":"press","keys":[k],"frames":90}); g.c.cmd({"cmd":"step","frames":60})
+                if (g.state()['player']['x'],g.state()['player']['z'])!=before: break
+            assert (g.state()['player']['x'],g.state()['player']['z'])!=before,(name,'cannot walk away')
+            g.c.cmd({"cmd":"press","keys":["X"],"frames":10}); g.c.cmd({"cmd":"step","frames":120})
+            assert not g.state()['field_ready'],(name,'menu did not open')
+            for k in ('DOWN','DOWN','DOWN','A'):
+                g.c.cmd({"cmd":"press","keys":[k],"frames":10}); g.c.cmd({"cmd":"step","frames":120})
+            for _ in range(4):
+                g.c.cmd({"cmd":"press","keys":["B"],"frames":10}); g.c.cmd({"cmd":"step","frames":120})
+            # Key items can't be tossed, so freeing the imported slot uses the debug command;
+            # movement, menu and re-entry above and below are real controls and transitions.
+            g.cmd(cmd='remove_item',item=f['keyItems'],qty=1)
+            warp(g,'MAP_HEADER_JUBILIFE_CITY',170,750); g.run()
+            warp(g,m,x,z); st,tr=g.run(keys='B' if name=='palpad' else 'A')
         if mode!='old': assert bag(g,*items)==items and g.state(vars=[var])['vars'][var]==after,(name,bag(g,*items),g.state(vars=[var]),tr)
         else: assert all(v==0 for v in bag(g,*items).values())
         return f'{name} {mode} ok'
+    finally:g.close()
+
+def shard_qty(q):
+    kw=dict(vars=[('VAR_SANDGEM_TOWN_LAB_STATE',0),('VAR_ARC1_PROGRESS',10)],flags=[('FLAG_HIDE_SANDGEM_TOWN_LAB_PROF_ROWAN',0),('FLAG_HIDE_SANDGEM_TOWN_LAB_COUNTERPART',0)],fill=('keyItems',),free=('ITEM_PORTAL_READER',))
+    if q: kw['items']=[('ITEM_ECLIPSE_SHARD',q)]
+    else: kw['free']+=('ITEM_ECLIPSE_SHARD',)
+    p,f=make(f'shard{q}',**kw);g=G(f'shard{q}',p)
+    try:
+        warp(g,'MAP_HEADER_SANDGEM_TOWN_POKEMON_RESEARCH_LAB',7,14);st,tr=g.run()
+        if q==1: assert bag(g,'ITEM_PORTAL_READER')['ITEM_PORTAL_READER']==1 and g.state(vars=['VAR_ARC1_PROGRESS'])['vars']['VAR_ARC1_PROGRESS']==11,(q,tr)
+        else:
+            assert bag(g,'ITEM_PORTAL_READER','ITEM_ECLIPSE_SHARD')=={'ITEM_PORTAL_READER':0,'ITEM_ECLIPSE_SHARD':q} and g.state(vars=['VAR_ARC1_PROGRESS'])['vars']['VAR_ARC1_PROGRESS']==10,(q,bag(g,'ITEM_PORTAL_READER','ITEM_ECLIPSE_SHARD'),tr)
+            g.cmd(cmd='remove_item',item=f['keyItems'],qty=1); warp(g,'MAP_HEADER_JUBILIFE_CITY',170,750);g.run(); warp(g,'MAP_HEADER_SANDGEM_TOWN_POKEMON_RESEARCH_LAB',7,14);g.run()
+            assert bag(g,'ITEM_PORTAL_READER')['ITEM_PORTAL_READER']==1
+        return f'shard {q} ok'
     finally:g.close()
 
 def jobs():
@@ -289,6 +321,7 @@ def jobs():
         for mode in ('normal','full','old'): J.append((f"{c[0]}-{mode}",lambda c=c,mode=mode:coord_case(c,mode)))
     for c in FRAME:
         for mode in ('normal','full','old'): J.append((f"{c[0]}-{mode}",lambda c=c,mode=mode:frame_case(c,mode)))
+    J += [(f'shard-{q}',lambda q=q:shard_qty(q)) for q in (0,1,2)]
     return J
 
 def pickup_shop():
@@ -363,6 +396,7 @@ def preowned():
         st,tr=talk(g); c=check(g,'ITEM_TORTERRITE')
         assert c['bag']=={'ITEM_KEY_STONE':1,'ITEM_TORTERRITE':0} and c['vars']['VAR_ARC2_PROGRESS']==57,(c,tr)
         assert g.state()['party'][0]['held_item']=='ITEM_TORTERRITE'
+        assert not any('got' in t.lower() and ('Key Stone' in t or 'Torterrite' in t) for t in tr),tr
         return 'preowned held+bag ok'
     finally:g.close()
 def oneslot():
@@ -371,10 +405,10 @@ def oneslot():
         st,tr=talk(g); assert check(g,'ITEM_TORTERRITE')['vars']['VAR_ARC2_PROGRESS']==57,tr; return 'one free slot each ok'
     finally:g.close()
 def stackcap():
-    # stone stack at 99 counts as owned; key stone still lands, no duplicate stack change
-    g,f,p=start('cap',items=[('ITEM_TORTERRITE',99)])
+    # stone stack at 999 counts as owned; key stone still lands, no duplicate stack change
+    g,f,p=start('cap',items=[('ITEM_TORTERRITE',999)])
     try:
-        st,tr=talk(g); c=check(g,'ITEM_TORTERRITE'); assert c['bag']=={'ITEM_KEY_STONE':1,'ITEM_TORTERRITE':99},(c,tr); return 'stack cap ok'
+        st,tr=talk(g); c=check(g,'ITEM_TORTERRITE'); assert c['bag']=={'ITEM_KEY_STONE':1,'ITEM_TORTERRITE':999},(c,tr); return 'stack cap ok'
     finally:g.close()
 def old():
     g,f,p=start('old',vars=[('VAR_ARC2_PROGRESS',57)])
