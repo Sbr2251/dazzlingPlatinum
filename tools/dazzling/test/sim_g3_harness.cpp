@@ -20,6 +20,7 @@
 #include <simulator/sim_g3_GlobalState.hpp>
 #include <simulator/sim_render_backend.hpp>
 #include <simulator/drawmsg.h>
+#include <simulator/sim_g3_texnotify.h>
 
 #include <cstdio>
 #include <cstdlib>
@@ -641,6 +642,400 @@ int RunBoxTests() {
     return gFailures ? 1 : 0;
 }
 
+// ------------------------------------------------------ command streams
+//
+// The same streams run through the direct decoder and through the
+// ordinary dispatcher, and test_sim_g3.py compares the two dumps byte
+// for byte. Anything the decoders could disagree about is in here:
+// every vertex form at its signed limits, relative vertices carrying
+// across lists and immediate commands, strips split across lists,
+// matrix and material changes between vertices, texture-coordinate
+// transforms, fog, transparency, box tests, and vertices the near
+// plane clips.
+
+struct ListOp {
+    u8 op;
+    std::vector<u32> words;
+};
+
+std::vector<u8> PackList(const std::vector<ListOp> &ops) {
+    std::vector<u8> out;
+    for (size_t i = 0; i < ops.size(); i += 4) {
+        for (int j = 0; j < 4; j++) {
+            out.push_back(i + j < ops.size() ? ops[i + j].op : (u8)G3OP_NOP);
+        }
+        for (int j = 0; j < 4 && i + j < ops.size(); j++) {
+            for (u32 word : ops[i + j].words) {
+                const size_t at = out.size();
+                out.resize(at + 4);
+                memcpy(out.data() + at, &word, 4);
+            }
+        }
+    }
+    return out;
+}
+
+void RunList(const std::vector<ListOp> &ops) {
+    const std::vector<u8> bytes = PackList(ops);
+    SIM_ProcessGXDisplayList((const u32 *)bytes.data(), (u32)bytes.size());
+}
+
+u32 Word16(int a, int b) { return (u32)(u16)a | ((u32)(u16)b << 16); }
+ListOp Op(u8 op, std::vector<u32> words = {}) { return {op, std::move(words)}; }
+ListOp Vtx16(int x, int y, int z, int pad = 0x5a5a) {
+    return Op(G3OP_VTX_16, {Word16(x, y), Word16(z, pad)});
+}
+ListOp ColorOp(u32 c) { return Op(G3OP_COLOR, {c}); }
+ListOp TexOp(int s, int t) { return Op(G3OP_TEXCOORD, {Word16(s, t)}); }
+ListOp NormalOp(u32 lanes) { return Op(G3OP_NORMAL, {lanes}); }
+ListOp BeginOp(int prim) { return Op(G3OP_BEGIN, {(u32)prim}); }
+ListOp ModeOp(int mode) { return Op(G3OP_MTX_MODE, {(u32)mode}); }
+
+std::vector<u32> MatrixWords(const MtxFx44 &m, int rows, int cols) {
+    std::vector<u32> words;
+    for (int i = 0; i < rows; i++)
+        for (int j = 0; j < cols; j++) words.push_back((u32)m.m[i][j]);
+    return words;
+}
+
+u32 FloatBits(float f) {
+    u32 bits;
+    memcpy(&bits, &f, 4);
+    return bits;
+}
+
+void DumpState(const char *stage) {
+    GlobalState &g = GetGlobalState();
+    printf("stage %s draws=%zu\n", stage, gDraws.size());
+    for (size_t i = 0; i < gDraws.size(); i++) {
+        const RecordedDraw &d = gDraws[i];
+        printf(" draw %zu tex=%llu wrap=%d/%d poly=%d cull=%d depth=%d,%d transp=%d "
+               "fog=%d tag=%d mat=%d alpha=%d occl=%d verts=%zu\n",
+               i, (unsigned long long)d.state.texture, (int)d.state.wrapS,
+               (int)d.state.wrapT, d.state.polygonMode, (int)d.state.cull,
+               (int)d.state.depthFunc, d.state.depthWrite, d.state.transparent,
+               d.state.fogEnabled, d.state.drawTag, d.state.materialClass,
+               d.state.alphaInt, d.state.allowOcclCutout, d.verts.size());
+        for (float f : d.fogColor) printf("  fogc %08x\n", FloatBits(f));
+        for (size_t k = 0; k < d.fogDepth.size(); k++)
+            printf("  fogt %08x %08x\n", FloatBits(d.fogDepth[k]), FloatBits(d.fogDensity[k]));
+        for (const RenderVertex &v : d.verts) {
+            printf("  v %08x %08x %08x %08x %08x %08x %08x %08x %08x %08x %08x %08x %08x %08x\n",
+                   FloatBits(v.x), FloatBits(v.y), FloatBits(v.z), FloatBits(v.w),
+                   FloatBits(v.s), FloatBits(v.t), FloatBits(v.r), FloatBits(v.g),
+                   FloatBits(v.b), FloatBits(v.a), FloatBits(v.vx), FloatBits(v.vy),
+                   FloatBits(v.vz), FloatBits(v.invW));
+        }
+    }
+    gDraws.clear();
+    auto matrix = [](const char *name, const MtxFx44 &m) {
+        printf(" %s", name);
+        for (int i = 0; i < 4; i++)
+            for (int j = 0; j < 4; j++) printf(" %d", m.m[i][j]);
+        printf("\n");
+    };
+    matrix("proj", g.GetProjectionMatrix());
+    matrix("pos", g.GetPositionMatrix());
+    matrix("vec", g.GetVectorMatrix());
+    matrix("tex", g.GetTextureMatrix());
+    matrix("clip", g.GetClipMatrix());
+    printf(" clipregs %d %d %d %d\n", (fx32)s_reg_G3X_CLIPMTX_RESULT_0,
+           (fx32)s_reg_G3X_CLIPMTX_RESULT_5, (fx32)s_reg_G3X_CLIPMTX_RESULT_10,
+           (fx32)s_reg_G3X_CLIPMTX_RESULT_15);
+    printf(" mode=%d prim=%d index=%d ready=%d tri=%u quad=%u wbuf=%d swap=%d gxstat=%08x\n",
+           (int)g.GetMatrixMode(), (int)g.GetPrimitiveType(),
+           g.GetCurrentIndexInPolygon(), g.GetPolygonReady(),
+           g.GetTriStripTriangleIndex(), g.GetQuadStripQuadIndex(),
+           g.GetUseWBuffering(), g.GetSwapBuffersCalledThisFrame(),
+           (u32)s_reg_G3X_GXSTAT);
+    for (int i = 0; i < 4; i++) {
+        const FixedPointVertex v = g.GetPolygonVertex(i);
+        printf(" poly%d %d %d %d %d %08x %08x %08x %08x %08x %08x %d %d %d\n", i,
+               v.x, v.y, v.z, v.w, FloatBits(v.s), FloatBits(v.t), FloatBits(v.r),
+               FloatBits(v.g), FloatBits(v.b), FloatBits(v.a), v.vx, v.vy, v.vz);
+    }
+    auto rgb = [](const char *name, RGBBytes c) {
+        printf(" %s %d %d %d\n", name, c.r, c.g, c.b);
+    };
+    rgb("vtxcolor", g.GetVertexColor());
+    rgb("diffuse", g.GetDiffuseColor());
+    rgb("ambient", g.GetAmbientColor());
+    rgb("specular", g.GetSpecularColor());
+    rgb("emission", g.GetEmissionColor());
+    for (int i = 0; i < 4; i++) {
+        const FloatVec3 v = g.GetLightVector(i);
+        printf(" light%d %d %d %d %08x %08x %08x\n", i, g.GetLightColor(i).r,
+               g.GetLightColor(i).g, g.GetLightColor(i).b, FloatBits(v.x),
+               FloatBits(v.y), FloatBits(v.z));
+    }
+    DrawCall *dc = g.CurrentDrawCallPtr();
+    const TexImageParam &tp = dc->TexImageParamRef();
+    const PolygonAttr &at = dc->PolygonAttrRef();
+    printf(" nextuv %08x %08x texparam %u %d %d %d %d %u %u %d %d %d pltt=%u\n",
+           FloatBits(g.GetNextTexCoordS()), FloatBits(g.GetNextTexCoordT()),
+           tp.textureOffset, tp.repeatS, tp.repeatT, tp.flipS, tp.flipT,
+           tp.textureSSize, tp.textureTSize, tp.textureFormat, tp.color0,
+           tp.texCordTransform, dc->GetTexPaletteBase());
+    printf(" attr %d %d %d %d %d %d %d %d %08x %d %d pending=%zu\n", at.lightFlag,
+           at.polygonMode, at.cullMode, at.translucentDepth, at.renderFar,
+           at.singleDotDisp, at.depthTest, at.fogEnable, FloatBits(at.alpha),
+           at.alphaInt, at.polygonId, dc->GetRenderVertsCount());
+}
+
+void Immediate(draw_command_type_t type, u32 word = 0) {
+    draw_msg_t msg{};
+    msg.type = type;
+    msg.data.numU32 = word;
+    SIM_HandleG3Command(&msg);
+}
+
+int RunStreams() {
+    ResetState();
+    GlobalState &g = GetGlobalState();
+    g.SetVramTex(GX_VRAM_TEX_0_A);
+    g.SetVramTexPalette(GX_VRAM_TEXPLTT_0_F);
+    for (size_t i = 0; i < 8192; i++) {
+        s_SIM_TEX_VRAM[i] = (uint8_t)(i * 37 + 11);
+        s_SIM_TEX_PLTT[i % 4096] = (uint8_t)(i * 17 + 3);
+    }
+
+    MtxFx44 proj = Identity();
+    proj.m[0][0] = proj.m[1][1] = proj.m[2][2] = 1024;
+    MtxFx44 pos = Identity();
+    pos.m[3][0] = 300;
+    pos.m[3][1] = -200;
+    pos.m[0][1] = 256;
+    const u32 texParam = (3u << 20) | (2u << 23) | (3u << 26) | (1u << 16); // 64x32 PLTT16
+    const u32 attrOpaque = 0xf | (31u << 16) | (0u << 6);
+    RunList({
+        ModeOp(GX_MTXMODE_PROJECTION), Op(G3OP_MTX_LOAD_4x4, MatrixWords(proj, 4, 4)),
+        ModeOp(GX_MTXMODE_POSITION_VECTOR), Op(G3OP_MTX_LOAD_4x4, MatrixWords(pos, 4, 4)),
+        Op(G3OP_TEXIMAGE_PARAM, {texParam}), Op(G3OP_TEXPLTT_BASE, {0}),
+        Op(G3OP_POLYGON_ATTR, {attrOpaque}),
+        Op(G3OP_DIF_AMB, {0x7fff7ff0u}), Op(G3OP_SPE_EMI, {0x12345678u & 0x7fff7fffu}),
+        Op(G3OP_LIGHT_VECTOR, {(0x200u) | (0x1ffu << 10) | (0x3ffu << 20)}),
+        Op(G3OP_LIGHT_VECTOR, {(0x100u) | (0x200u << 10) | (1u << 30)}),
+        Op(G3OP_LIGHT_VECTOR, {(0x3ffu) | (0x3ffu << 10) | (0x200u << 20) | (2u << 30)}),
+        Op(G3OP_LIGHT_VECTOR, {(0u) | (0x1ffu << 20) | (3u << 30)}),
+        Op(G3OP_LIGHT_COLOR, {0x7fff}), Op(G3OP_LIGHT_COLOR, {0x4210 | (1u << 30)}),
+        Op(G3OP_LIGHT_COLOR, {0x1234 | (2u << 30)}), Op(G3OP_LIGHT_COLOR, {0x7c00 | (3u << 30)}),
+        Op(G3OP_VIEWPORT, {0x00c0f0ffu}), Op(G3OP_DUMMY_COMMAND), Op(0x99),
+    });
+
+    // Every vertex form, at the ends of s16 and across the diff wrap,
+    // with colour, normals and texture coordinates between them.
+    RunList({
+        BeginOp(GX_BEGIN_TRIANGLES),
+        ColorOp(0xabcdef12u), TexOp(-32768, 32767), Vtx16(32767, -32768, 0),
+        Op(G3OP_VTX_DIFF, {0x1ffu | (0x200u << 10) | (0x3ffu << 20) | (2u << 30)}),
+        TexOp(1600, -800), Op(G3OP_VTX_10, {0x3ffu | (0x200u << 10) | (0x1ffu << 20)}),
+        NormalOp(0x200u | (0x1ffu << 10) | (0x3ffu << 20)),
+        Op(G3OP_VTX_XY, {Word16(-4000, 4000)}), Op(G3OP_VTX_XZ, {Word16(4000, -2000)}),
+        Op(G3OP_VTX_YZ, {Word16(-4000, 2000)}),
+        NormalOp(0), Vtx16(0, 0, -16000), Vtx16(8000, 0, 0), Vtx16(0, 8000, 0),
+        Op(G3OP_END),
+    });
+    // A relative vertex in the next list continues from the last one,
+    // and so does an immediate command after that.
+    RunList({BeginOp(GX_BEGIN_TRIANGLES),
+             Op(G3OP_VTX_DIFF, {100u | (0x3ceu << 10)}),
+             Op(G3OP_VTX_XY, {Word16(1000, 1000)}), Vtx16(-1000, 500, 0), Op(G3OP_END)});
+    {
+        draw_msg_t msg{};
+        msg.type = DRAW_CMD_G3_VTXDIFF;
+        msg.data.numU32 = 0x200u | (0x1ffu << 10);
+        SIM_HandleG3Command(&msg); // starts a polygon on its own
+    }
+    RunList({Op(G3OP_VTX_YZ, {Word16(2000, 0)}), Vtx16(0, 0, 0), Op(G3OP_END)});
+    g.FlushDrawCall();
+    DumpState("forms");
+
+    // All four primitives, strips split across lists and across a
+    // material change, so the carry has to survive both.
+    unsigned int rng = 999;
+    auto next = [&]() {
+        rng = rng * 1664525u + 1013904223u;
+        return (int)(rng >> 16);
+    };
+    for (int prim = 0; prim < 4; prim++) {
+        std::vector<ListOp> ops = {BeginOp(prim)};
+        for (int i = 0; i < 37; i++) {
+            if (i % 5 == 0) ops.push_back(ColorOp((u32)next()));
+            if (i % 7 == 0) ops.push_back(NormalOp((u32)next() & 0x3fffffffu));
+            if (i % 3 == 0) ops.push_back(TexOp(next() % 4000 - 2000, next() % 4000 - 2000));
+            const int x = next() % 16000 - 8000, y = next() % 16000 - 8000;
+            const int z = next() % 8000 - 2000;
+            switch (i % 6) {
+            case 0: ops.push_back(Vtx16(x, y, z, next())); break;
+            case 1: ops.push_back(Op(G3OP_VTX_XY, {Word16(x, y)})); break;
+            case 2: ops.push_back(Op(G3OP_VTX_XZ, {Word16(x, z)})); break;
+            case 3: ops.push_back(Op(G3OP_VTX_YZ, {Word16(y, z)})); break;
+            case 4:
+                ops.push_back(Op(G3OP_VTX_DIFF,
+                                 {(u32)(next() & 0x3ff) | ((u32)(next() & 0x3ff) << 10) |
+                                  ((u32)(next() & 0x3ff) << 20)}));
+                break;
+            case 5:
+                ops.push_back(Op(G3OP_VTX_10, {(u32)(next() & 0x3ff) |
+                                               ((u32)(next() & 0x3ff) << 10) |
+                                               ((u32)(next() & 0x3ff) << 20)}));
+                break;
+            }
+            if (i == 18) {
+                // Split the strip here: a new list, then a material
+                // change, then the rest of the vertices.
+                RunList(ops);
+                ops.clear();
+                RunList({Op(G3OP_DIF_AMB, {0x42104210u}), Op(G3OP_LIGHT_COLOR, {0x1234})});
+            }
+        }
+        ops.push_back(Op(G3OP_END));
+        RunList(ops);
+        g.FlushDrawCall();
+        DumpState(("primitive" + std::to_string(prim)).c_str());
+    }
+
+    // Matrix work between vertices, texture-coordinate transforms,
+    // fog, a texture change that flushes, and transparency.
+    s_reg_G3X_DISP3DCNT = (1 << 7) | (3 << 8);
+    s_reg_G3X_FOG_COLOR = 0x1234 | (20u << 16);
+    s_reg_G3X_FOG_OFFSET = 0x4000;
+    for (int i = 0; i < 32; i++) SIM_FogTable[i] = (uint8_t)(i * 4);
+    MtxFx44 tex = Identity();
+    tex.m[0][0] = 2048; tex.m[1][1] = 8192; tex.m[3][0] = 100; tex.m[1][0] = 300;
+    RunList({
+        ModeOp(GX_MTXMODE_TEXTURE), Op(G3OP_MTX_LOAD_4x4, MatrixWords(tex, 4, 4)),
+        ModeOp(GX_MTXMODE_POSITION_VECTOR),
+        Op(G3OP_TEXIMAGE_PARAM, {texParam | (1u << 30)}),
+        BeginOp(GX_BEGIN_QUADS), TexOp(1600, 800), Vtx16(-4000, -4000, 0),
+        Op(G3OP_MTX_PUSH), Op(G3OP_MTX_TRANS, {1000, (u32)-500, 250}),
+        Op(G3OP_MTX_SCALE, {2048, 8192, 4096}),
+        TexOp(-1600, 2400), Vtx16(4000, -4000, 0),
+        Op(G3OP_MTX_STORE, {5}), Op(G3OP_MTX_IDENTITY),
+        Vtx16(4000, 4000, 0), Op(G3OP_MTX_RESTORE, {5}),
+        Op(G3OP_MTX_POP, {1}), Vtx16(-4000, 4000, 0), Op(G3OP_END),
+        Op(G3OP_BOX_TEST, {Word16(-100, -100), Word16(-100, 200), Word16(200, 200)}),
+    });
+    DumpState("matrices-and-fog");
+    RunList({
+        Op(G3OP_TEXIMAGE_PARAM, {(2u << 20) | (2u << 23) | (4u << 26) | (64u)}),
+        Op(G3OP_TEXPLTT_BASE, {32}),
+        Op(G3OP_POLYGON_ATTR, {0x3 | (16u << 16) | (2u << 6) | (1u << 15)}),
+        BeginOp(GX_BEGIN_TRIANGLES), ColorOp(0x7fff),
+        Vtx16(-8000, -8000, 0), Vtx16(8000, -8000, 0), Vtx16(0, 8000, 0),
+        Op(G3OP_END), Op(G3OP_SWAP_BUFFERS, {2}),
+    });
+    g.FlushDrawCall();          // transparent: deferred, not drawn yet
+    DumpState("transparent-pending");
+    g.DrawTransparentItems();
+    DumpState("transparent-drawn");
+
+    // Perspective w, near-plane clipping, and a long mixed run.
+    s_reg_G3X_DISP3DCNT = 0;
+    RunList({
+        ModeOp(GX_MTXMODE_PROJECTION),
+        Op(G3OP_MTX_LOAD_4x4, MatrixWords(Perspective(), 4, 4)),
+        ModeOp(GX_MTXMODE_POSITION_VECTOR), Op(G3OP_MTX_IDENTITY),
+        Op(G3OP_POLYGON_ATTR, {attrOpaque}),
+        BeginOp(GX_BEGIN_TRIANGLE_STRIP),
+    });
+    std::vector<ListOp> ops;
+    for (int i = 0; i < 600; i++) {
+        if (i % 4 == 0) ops.push_back(NormalOp((u32)next() & 0x3fffffffu));
+        if (i % 4 == 1) ops.push_back(TexOp(next() % 8000 - 4000, next() % 8000 - 4000));
+        if (i % 50 == 49) {
+            ops.push_back(Op(G3OP_MTX_TRANS, {(u32)(next() % 200 - 100), 0, 0}));
+            ops.push_back(Op(G3OP_DIF_AMB, {(u32)next() & 0x7fff7fffu}));
+        }
+        const int x = next() % 24000 - 12000, y = next() % 24000 - 12000;
+        const int z = -(next() % 14000) + 2000; // some clipped, some behind
+        if (i % 3 == 0) ops.push_back(Vtx16(x, y, z));
+        else if (i % 3 == 1) ops.push_back(Op(G3OP_VTX_XY, {Word16(x, y)}));
+        else ops.push_back(Op(G3OP_VTX_DIFF, {(u32)(next() & 0x3ff) |
+                                              ((u32)(next() & 0x3ff) << 10) |
+                                              ((u32)(next() & 0x3ff) << 20)}));
+        if (ops.size() > 200) {
+            RunList(ops);
+            ops.clear();
+        }
+    }
+    ops.push_back(Op(G3OP_END));
+    RunList(ops);
+    g.FlushDrawCall();
+    DumpState("perspective");
+
+    printf("STATS commands=%llu listOps=%llu fastListOps=%llu truncated=%llu\n",
+           gG3Stats.commands, gG3Stats.listOps, gG3Stats.fastListOps,
+           gG3Stats.truncatedLists);
+    return gFailures ? 1 : 0;
+}
+
+// Truncated, unaligned and owned lists. Every prefix of a real list
+// runs in its own exact-size allocation, so a read past the end is a
+// sanitizer failure rather than a plausible answer.
+int RunListBounds() {
+    ResetState();
+    GlobalState &g = GetGlobalState();
+    const std::vector<ListOp> ops = {
+        ModeOp(GX_MTXMODE_POSITION_VECTOR), Op(G3OP_MTX_IDENTITY),
+        Op(G3OP_MTX_TRANS, {10, 20, 30}), BeginOp(GX_BEGIN_TRIANGLES),
+        ColorOp(0x1234), TexOp(100, 200), NormalOp(0x12345), Vtx16(1000, 2000, 0),
+        Op(G3OP_VTX_DIFF, {5u | (6u << 10)}), Op(G3OP_MTX_POP, {0}),
+        Op(G3OP_BOX_TEST, {Word16(-1, -2), Word16(-3, 4), Word16(5, 6)}),
+        Op(G3OP_END),
+    };
+    const std::vector<u8> bytes = PackList(ops);
+    for (size_t len = 0; len <= bytes.size(); len++) {
+        ResetState();
+        u8 *exact = (u8 *)malloc(len ? len : 1);
+        memcpy(exact, bytes.data(), len);
+        SIM_ProcessGXDisplayList((const u32 *)exact, (u32)len);
+        free(exact);
+        g.FlushDrawCall();
+    }
+    // The same list at every alignment has to give the same state.
+    std::string reference;
+    for (int shift = 0; shift < 8; shift++) {
+        ResetState();
+        std::vector<u8> padded(shift + bytes.size(), 0xa5);
+        memcpy(padded.data() + shift, bytes.data(), bytes.size());
+        SIM_ProcessGXDisplayList((const u32 *)(padded.data() + shift), (u32)bytes.size());
+        g.FlushDrawCall();
+        char buf[256];
+        snprintf(buf, sizeof(buf), "%zu %d %d %08x %d", gDraws.size(),
+                 g.GetPositionMatrix().m[3][0], g.GetCurrentIndexInPolygon(),
+                 (u32)s_reg_G3X_GXSTAT, g.GetPolygonVertex(0).x);
+        if (shift == 0) reference = buf;
+        Check(reference == buf, "unaligned list at shift " + std::to_string(shift));
+    }
+    // Ownership: a heap list without the caller-owned bit is freed
+    // exactly once, truncated or not, and a caller-owned one isn't
+    // touched. The sanitizer's leak and double-free checks are the
+    // assertion here.
+    for (size_t len : {bytes.size(), bytes.size() - 3, (size_t)5, (size_t)0}) {
+        ResetState();
+        draw_msg_t msg{};
+        msg.type = DRAW_CMD_G3_CMD_LIST;
+        msg.data.ptr = malloc(len ? len : 1);
+        memcpy(msg.data.ptr, bytes.data(), len);
+        msg.size = (u32)len;
+        SIM_HandleG3Command(&msg);
+    }
+    {
+        ResetState();
+        draw_msg_t msg{};
+        msg.type = DRAW_CMD_G3_CMD_LIST;
+        msg.data.ptr = nullptr;
+        msg.size = 16; // no list at all
+        SIM_HandleG3Command(&msg);
+        msg.size = 16 | 0x80000000u;
+        SIM_HandleG3Command(&msg);
+    }
+    printf("listbounds: %d checks, %d failures, truncated=%llu\n", gChecks, gFailures,
+           gG3Stats.truncatedLists);
+    return gFailures ? 1 : 0;
+}
+
 } // namespace
 
 namespace SIM::Render::detail {
@@ -654,6 +1049,8 @@ int main(int argc, char **argv) {
     const std::string what = argc > 1 ? argv[1] : "stack";
     if (what == "stack") return RunStack();
     if (what == "boxtest") return RunBoxTests();
+    if (what == "dump") return RunStreams();
+    if (what == "listbounds") return RunListBounds();
     fprintf(stderr, "unknown test %s\n", what.c_str());
     return 2;
 }

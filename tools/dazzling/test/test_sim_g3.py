@@ -157,6 +157,50 @@ def main():
             print(harness(exe, "stack").stdout.strip())
         if case("boxtest"):
             print(harness(exe, "boxtest").stdout.strip())
+    if case("decoder"):
+        # The differential test proper: one build, the same streams,
+        # the direct decoder against the ordinary dispatcher. Capture
+        # on and off are separate runs because a field frame arms it
+        # for the whole frame.
+        for optimisation in ("-O0", "-O2"):
+            exe = os.path.join(work, "harness" + optimisation)
+            for capture in ("0", "1"):
+                dumps = {}
+                for fast in ("0", "1"):
+                    env = {"SIM_G3_FAST_DL": fast, "SIM_G3_TEST_CAPTURE": capture,
+                           "SIM_G3_STATS": "1"}
+                    if os.environ.get("SIM_G3_TEST_LIGHTING") is not None:
+                        env["SIM_CORRECTED_LIGHTING"] = os.environ["SIM_G3_TEST_LIGHTING"]
+                    out = harness(exe, "dump", env=env).stdout
+                    lines = out.splitlines()
+                    stats = [l for l in lines if l.startswith("STATS ")]
+                    dumps[fast] = ("\n".join(l for l in lines
+                                              if not l.startswith("STATS ")), stats)
+                if dumps["0"][0] != dumps["1"][0]:
+                    a, b = dumps["0"][0].splitlines(), dumps["1"][0].splitlines()
+                    for i, (x, y) in enumerate(zip(a, b)):
+                        if x != y:
+                            failures.append(
+                                "decoder %s capture=%s: line %d differs\n  reference %s\n  direct    %s"
+                                % (optimisation, capture, i, x, y))
+                            break
+                    else:
+                        failures.append("decoder %s capture=%s: dump lengths %d and %d"
+                                        % (optimisation, capture, len(a), len(b)))
+                else:
+                    verts = dumps["1"][0].count("\n  v ")
+                    print("decoder %s capture=%s: identical, %d vertices, %s / %s"
+                          % (optimisation, capture, verts,
+                             dumps["0"][1][0], dumps["1"][1][0]))
+                    fast_ops = int(dumps["1"][1][0].split("fastListOps=")[1].split()[0])
+                    ref_ops = int(dumps["0"][1][0].split("listOps=")[1].split()[0])
+                    fast_total = int(dumps["1"][1][0].split("listOps=")[1].split()[0])
+                    if fast_ops == 0 or ref_ops != fast_total:
+                        failures.append("decoder %s capture=%s: op counts %s / %s"
+                                        % (optimisation, capture, dumps["0"][1], dumps["1"][1]))
+            print(harness(exe, "listbounds", env={"SIM_G3_STATS": "1"}).stdout.strip())
+            print(harness(exe, "listbounds",
+                          env={"SIM_G3_STATS": "1", "SIM_G3_FAST_DL": "0"}).stdout.strip())
     if case("boxtest") or case("stack"):
         # MemorySanitizer where the compiler has one: this is the check
         # that would have caught the old box clipper reading vertices
