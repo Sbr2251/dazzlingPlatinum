@@ -13,7 +13,10 @@ pixels happen to match. One scene also drops a latched swap, which leaves
 the next frame without a clear; its stock replay loads the shared depth
 the remaster frame wrote, with the field's intersecting walls, roofs and
 character as the geometry that would show through if that depth were
-stale. Software
+stale. Another flips the real POWCNT register with compact active and
+captures both grade destinations through DISPCAPCNT, and a 4x scene joins
+the extent check. Scenes under GPU validation also fail on validation
+errors, not just on differing pictures. Software
 Vulkan makes this slow, which is why the internal scale stays at 2 and the
 games run in parallel.
 """
@@ -51,6 +54,10 @@ SCENES += [
                     {"cmd": "step", "frames": 60}]),
     ("depth", {}, []),    # handled in render: clear/no-swap, then stock LOAD
     ("fault", {"SIM_TEST_DEPTH_FAIL": "1", "SIM_GPU_DEBUG": "1"}, []),
+    ("halves", {"SIM_GPU_DEBUG": "1"}, []),   # POWCNT switch and capture
+    ("scale4", {"SIM_GPU_DEBUG": "1"},
+     [{"cmd": "set_config", "InternalResolutionScale": 4},
+      {"cmd": "step", "frames": 40}]),
 ]
 
 FAULT_SHIM = r"""
@@ -70,13 +77,13 @@ SDL_GPUTexture *SDL_CreateGPUTexture(SDL_GPUDevice *d,
 """
 
 
-def extent_line(compact, scale):
+def extent_line(compact, scale, half_offset=0):
     w, h, half = 256 * scale, 384 * scale, 192 * scale
     rows = half if compact else h
     depth = f"{w}x{half}" if compact else "0x0"
     return (f"fx_remaster: compact={int(compact)} colour={w}x{rows} "
             f"position={w}x{rows} normal={w}x{rows} class={w}x{rows} "
-            f"depth={depth} target={w}x{h} half=0")
+            f"depth={depth} target={w}x{h} half={half_offset}")
 
 
 # The last allocation each scene should report, compact run first. The
@@ -86,6 +93,7 @@ EXPECTED = {name: (extent_line(True, 2), extent_line(False, 2))
 EXPECTED["resize"] = (extent_line(True, 3), extent_line(False, 3))
 EXPECTED["depth"] = (extent_line(False, 2), extent_line(False, 2))
 EXPECTED["fault"] = (extent_line(False, 2), extent_line(False, 2))
+EXPECTED["scale4"] = (extent_line(True, 4), extent_line(False, 4))
 
 
 def render(job):
@@ -97,12 +105,19 @@ def render(job):
     trigger = os.path.join(tmp, label + ".drop")
     if name == "depth":
         e["SIM_DEBUG_G3_DROP_SWAP_FILE"] = trigger
+    display = os.path.join(tmp, label + ".display")
+    dump = os.path.join(tmp, label + ".capture")
+    if name == "halves":
+        e["SIM_DEBUG_DISPLAY_FILE"] = display
+        e["SIM_DEBUG_CAPTURE_DUMP"] = dump
+        e["SIM_DEBUG_CAPTURE"] = "1"
     if name == "fault" and compact == "1":
         e["LD_PRELOAD"] = os.path.join(tmp, "gpufault.so")
     work = os.path.join(tmp, "work")
     os.makedirs(work, exist_ok=True)
     client = runner.GameClient(f"{BUILD}/main", work, label, env_extra=e,
-                               config_extra={"InternalResolutionScale": "2"})
+                               config_extra={"InternalResolutionScale": "2",
+                      **({"ScreenLayout": "vertical"} if name == "halves" else {})})
     try:
         client.cmd({"cmd": "import_save",
                     "path": os.path.abspath("tools/dazzling/test/fixtures/fixture_field.sav")})
@@ -124,11 +139,47 @@ def render(job):
             open(trigger, "w").write("drop")
             client.cmd({"cmd": "step", "frames": 1})   # clear, no swap
             client.cmd({"cmd": "step", "frames": 1})   # no clear, stock LOAD
+        outputs = {}
+        if name == "halves":
+            def request(text, frames=2):
+                open(display, "w").write(text)
+                client.cmd({"cmd": "step", "frames": frames})
+            def grab(key):
+                path = os.path.join(tmp, f"{label}-{key}.bmp")
+                client.cmd({"cmd": "screenshot", "path": path})
+                data = open(path, "rb").read()
+                outputs[key] = hashlib.md5(data).hexdigest()
+                if os.environ.get("REMASTER_KEEP"):
+                    open(os.path.join(os.environ["REMASTER_KEEP"], f"{label}-{key}.bmp"), "wb").write(data)
+            def captured(key):
+                data = open(dump, "rb").read()
+                outputs[key] = (hashlib.md5(data).hexdigest(), len(data),
+                                sum(1 for b in data if b))
+                os.remove(dump)
+            request("capture3d")          # the top grade destination itself
+            captured("capture-top")
+            grab("top")
+            request("flip", 60)           # POWCNT bottom, which stays stacked
+            request("capture3d")
+            captured("capture-bottom")
+            grab("bottom")
+            request("capture2d")          # and the composited engine capture
+            captured("capture-2d")
+            request("flip", 60)           # back to the top
+            grab("returned")
         shot = os.path.join(tmp, label + ".bmp")
         client.cmd({"cmd": "screenshot", "path": shot})
-        logs = [l for l in open(client.stderr_path).read().splitlines()
-                if "fx_remaster:" in l or "g3_test:" in l]
-        return name, compact, hashlib.md5(open(shot, "rb").read()).hexdigest(), logs
+        stderr = open(client.stderr_path).read().splitlines()
+        logs = [l for l in stderr
+                if "fx_remaster:" in l or "g3_test:" in l or "display_test:" in l]
+        # SDL's verbose validation is chatty about the driver, so only its
+        # actual errors count; the injected depth failure is a null texture
+        # the game handles, not a validation error.
+        errors = [l for l in stderr
+                  if "VUID-" in l or "validation error" in l.lower()
+                  or "Validation Error" in l]
+        return (name, compact, hashlib.md5(open(shot, "rb").read()).hexdigest(),
+                logs, outputs, errors)
     finally:
         try:
             client.cmd({"cmd": "quit"})
@@ -145,12 +196,14 @@ def main():
         subprocess.run(["gcc", "-shared", "-fPIC", "-w", src, "-ldl",
                         "-o", os.path.join(tmp, "gpufault.so")],
                        check=True, env=os.environ)
+        only = os.environ.get("REMASTER_SCENE")
+        scenes = [x for x in SCENES if not only or x[0] == only]
         jobs = [(tmp, name, env, steps, c)
-                for name, env, steps in SCENES for c in ("1", "0")]
+                for name, env, steps in scenes for c in ("1", "0")]
         with concurrent.futures.ThreadPoolExecutor(max_workers=JOBS) as pool:
             results = list(pool.map(render, jobs))
-    by = {(name, c): (digest, logs) for name, c, digest, logs in results}
-    for name, _, _ in SCENES:
+    by = {(r[0], r[1]): r[2:] for r in results}
+    for name, _, _ in scenes:
         compact, legacy = by[(name, "1")], by[(name, "0")]
         final = []
         for run in (compact, legacy):
@@ -170,12 +223,31 @@ def main():
             # Compact really was on before the dropped swap forced it off.
             sequence = sequence and any(
                 extent_line(True, 2) in l for l in compact[1])
+        if name == "halves":
+            # Both destinations really happened, at the exact extents, and
+            # every picture and capture matches legacy. The switch also
+            # has to have changed the screen, or the comparison is vacuous.
+            for run, is_compact in ((compact, True), (legacy, False)):
+                sequence = sequence \
+                    and any(extent_line(False, 2, 384) in l for l in run[1]) \
+                    and any(extent_line(is_compact, 2, 0) in l for l in run[1]) \
+                    and [l.split("display_test: ")[1] for l in run[1]
+                         if "display_test:" in l] == [
+                        "capture3d powcnt=1", "powcnt=0", "capture3d powcnt=0",
+                        "capture2d powcnt=0", "powcnt=1"] \
+                    and run[2]["bottom"] != run[2]["top"] \
+                    and all(run[2][k][1] == 256 * 192 * 2 and run[2][k][2] > 10000
+                            for k in ("capture-top", "capture-bottom", "capture-2d"))
+            sequence = sequence and compact[2] == legacy[2]
+            print(f"           halves compact {compact[2]}\n           halves legacy  {legacy[2]}")
+        validation = not compact[3] and not legacy[3]
+        sequence = sequence and validation
         print(f"{name:10} compact {compact[0]} legacy {legacy[0]} "
               f"{'identical' if same else 'DIFFER'} "
               f"extents={'exact' if extents else 'WRONG'} "
               f"sequence={'ok' if sequence else 'WRONG'}")
         if not (same and extents and sequence):
-            for log in compact[1] + legacy[1]:
+            for log in compact[1] + legacy[1] + compact[3] + legacy[3]:
                 print(f"           {log}")
             print(f"           want {EXPECTED[name]}")
             failures += 1
