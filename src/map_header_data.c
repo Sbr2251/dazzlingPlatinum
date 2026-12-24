@@ -46,6 +46,10 @@ void MapHeaderData_Load(FieldSystem *fieldSystem, enum MapHeaderID mapHeaderID)
 static void MapHeaderData_LoadEvents(MapHeaderData *data, enum MapHeaderID mapHeaderID)
 {
     int eventsID = MapHeader_GetEventsArchiveID(mapHeaderID);
+    if (eventsID < 0 || eventsID >= NARC_GetMemberCountByIndexPair(NARC_INDEX_FIELDDATA__EVENTDATA__ZONE_EVENT)) {
+        ErrorHandling_ContentError("zone_event", eventsID, "archive does not hold these zone events");
+        return;
+    }
     u32 size = NARC_GetMemberSizeByIndexPair(NARC_INDEX_FIELDDATA__EVENTDATA__ZONE_EVENT, eventsID);
     char error[FIELD_DATA_ERROR_SIZE];
     u32 counts[4];
@@ -246,6 +250,10 @@ const WildEncounters *MapHeaderData_GetWildEncounters(const FieldSystem *fieldSy
 static void MapHeaderData_LoadInitScripts(MapHeaderData *data, int headerID)
 {
     int initScriptsID = MapHeader_GetInitScriptsArchiveID(headerID);
+    if (initScriptsID < 0 || initScriptsID >= NARC_GetMemberCountByIndexPair(NARC_INDEX_FIELDDATA__SCRIPT__SCR_SEQ)) {
+        ErrorHandling_ContentError("scr_seq init scripts", initScriptsID, "archive does not hold these init scripts");
+        return;
+    }
     u32 size = NARC_GetMemberSizeByIndexPair(NARC_INDEX_FIELDDATA__SCRIPT__SCR_SEQ, initScriptsID);
     char error[FIELD_DATA_ERROR_SIZE];
 

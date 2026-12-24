@@ -301,7 +301,9 @@ void FieldCamera_Create(const VecFx32 *_target, FieldSystem *fieldSystem, enum C
 BOOL FieldCamera_IsBaseCamera(const FieldSystem *fieldSystem)
 {
     const Camera *camera = fieldSystem != NULL ? fieldSystem->camera : NULL;
-    return sBaseCamera.valid && camera != NULL && camera == sBaseCamera.camera
+    // The shop and shake install another active camera without touching
+    // this pointer, so the camera that built the view has to match too.
+    return sBaseCamera.valid && camera != NULL && camera == sBaseCamera.camera && Camera_GetActive() == camera
         && camera->targetPos == sBaseCamera.targetPos
         && camera->trackTargetX && camera->trackTargetY && camera->trackTargetZ
         && camera->distance == sBaseCamera.distance

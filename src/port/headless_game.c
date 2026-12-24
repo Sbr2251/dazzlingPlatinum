@@ -29,7 +29,9 @@
 #include "overlay005/save_info_window.h"
 #include "field_map_change.h"
 #include "field_overworld_state.h"
+#include "camera.h"
 #include "field_overworld_weather.h"
+#include "fx_remaster.h"
 #include "fx_weather.h"
 #include "map_header_data.h"
 #include "map_object.h"
@@ -44,6 +46,7 @@
 #include "vram_stats.h"
 #include "pokemon.h"
 #include "savedata.h"
+#include "savedata_misc.h"
 #include "vars_flags.h"
 
 #include "battle/battle_controller_player.h"
@@ -480,11 +483,12 @@ static void CmdSaveObjectsState(char *reply, size_t cap) {
     }
     snprintf(reply, cap,
         "{\"ok\":true,\"eligible\":%d,\"capacity\":%d,\"refused\":%s,\"snapshot_occupied\":%d,"
-        "\"snapshot_hash\":\"%08x\",\"underground_hash\":\"%08x\"}",
+        "\"snapshot_hash\":\"%08x\",\"underground_hash\":\"%08x\",\"extra_initialized\":%s}",
         MapObjectMan_CountSaveEligible(fsys->mapObjMan), FIELD_SAVED_MAP_OBJECT_COUNT,
         SaveData_FieldSaveRefused(fsys->saveData) ? "true" : "false", occupied,
         DebugHashBytes(snapshot, SaveTableEntry_BodySize(overworld)),
-        DebugHashBytes(SaveData_SaveTable(fsys->saveData, underground), SaveTableEntry_BodySize(underground)));
+        DebugHashBytes(SaveData_SaveTable(fsys->saveData, underground), SaveTableEntry_BodySize(underground)),
+        SaveData_MiscSaveBlock_InitFlag(fsys->saveData) ? "true" : "false");
 }
 
 static void CmdSpawnMapObjects(const char *line, char *reply, size_t cap) {
@@ -705,6 +709,25 @@ int HeadlessGame_Command(const char *line, char *reply, size_t cap) {
             snprintf(reply, cap, "{\"ok\":true,\"enabled\":%s}", SIM_Config_prj_FieldTerrainCulling() ? "true" : "false");
         }
     }
+    else if (strcmp(cmd, "swap_active_camera") == 0) {
+        // A copy at a different address, the way the shop and shake install
+        // their own camera without touching the field's pointer.
+        static Camera other;
+        FieldSystem *fsys = DEBUG_GetFieldSystem();
+        BOOL swapped = FALSE;
+        if (!fsys) ErrOut(reply, cap, "not in the field");
+        else {
+            JsonBoolVal(line, "swapped", &swapped);
+            if (swapped) { other = *fsys->camera; other.history = NULL; other.targetPos = NULL; Camera_SetAsActive(&other); }
+            else Camera_SetAsActive(fsys->camera);
+            snprintf(reply, cap, "{\"ok\":true,\"swapped\":%s}", swapped ? "true" : "false");
+        }
+    }
+    else if (strcmp(cmd, "set_shadow_sun") == 0) {
+        long milli = -1000; JsonLong(line, "y_milli", &milli);
+        FxRemaster_SetTestSunY(milli < 0 ? -1.0f : milli / 1000.0f);
+        snprintf(reply, cap, "{\"ok\":true}");
+    }
     else if (strcmp(cmd, "terrain_cull_state") == 0) {
         TerrainCullStats stats = LandDataManager_GetTerrainCullStats();
         snprintf(reply, cap, "{\"ok\":true,\"eligible\":%d,\"considered\":%d,\"drawn\":%d,\"culled\":%d,\"fallback\":%d,\"shadow_kept\":%d}",
@@ -717,6 +740,11 @@ int HeadlessGame_Command(const char *line, char *reply, size_t cap) {
         if (!fsys) ErrOut(reply, cap, "not in the field");
         else if (!FieldSystem_SaveStateIfCommunicationOff(fsys)) ErrOut(reply, cap, "save refused: too many map objects on this map");
         else CmdSaveObjectsState(reply, cap);
+    }
+    else if (strcmp(cmd, "clear_extra_save_initialized") == 0) {
+        FieldSystem *fsys = DEBUG_GetFieldSystem();
+        if (!fsys) ErrOut(reply, cap, "not in the field");
+        else { SaveData_MiscSaveBlock(fsys->saveData)->extraSaveInitalized = 0; CmdSaveObjectsState(reply, cap); }
     }
     else if (strcmp(cmd, "write_save") == 0) {
         // The late write alone, without a fresh snapshot: the path a Bag or

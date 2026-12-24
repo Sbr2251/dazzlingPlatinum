@@ -236,6 +236,7 @@ BattleArcade_StartMultiChallenge:
     Message BattleArcade_Text_MustSaveFirst
     CallIfEq VAR_BATTLE_ARCADE_CHALLENGE_TYPE, FRONTIER_CHALLENGE_MULTI, BattleArcade_SetChallengeInProgress
     Call BattleArcade_SaveGame
+    GoToIfEq VAR_RESULT, 0, BattleArcade_SaveFailed
     GoTo BattleArcade_WalkIntoCorridor
     End
 
@@ -452,7 +453,15 @@ BattleArcade_OnFrame_ResumeChallenge:
     Message BattleArcade_Text_MustSaveBeforeResuming
     Call BattleArcade_SetChallengeInProgress
     Call BattleArcade_SaveGame
+    GoToIfEq VAR_RESULT, 0, BattleArcade_SaveFailed
     GoTo BattleArcade_WalkIntoCorridor
+    End
+
+BattleArcade_SaveFailed:
+    // The prerequisite save was refused and shown, so the challenge does
+    // not start or resume. Ending communication here also covers multi.
+    EndCommunication
+    GoTo BattleArcade_EndChallenge
     End
 
 BattleArcade_SaveGame:
@@ -466,6 +475,7 @@ BattleArcade_SaveGame:
 
 BattleArcade_SaveGame_Error:
     CallCommonScript CommonScript_SaveErrorMessage
+    SetVar VAR_RESULT, 0
     Return
 
 BattleArcade_OnFrame_DidntSaveBeforeQuit:

@@ -8,18 +8,15 @@
 #include "overlay005/map_prop_animation.h"
 #include "overlay005/model_attributes.h"
 
+#include "constants/field/field_data.h"
 #include "narc.h"
 
-#ifdef SDK_PORT
-#define MAX_LOADED_MAP_PROPS 128
-#else
-#define MAX_LOADED_MAP_PROPS 32
-#endif
+#define MAX_LOADED_MAP_PROPS FIELD_MAX_LOADED_MAP_PROPS
 
 #define PROP_NONE -1
 
 // One prop record in a land data file; map_prop.c holds its struct to this.
-#define MAP_PROP_FILE_SIZE 48
+#define MAP_PROP_FILE_SIZE FIELD_MAP_PROP_FILE_SIZE
 
 typedef struct MapProp {
     int modelID;

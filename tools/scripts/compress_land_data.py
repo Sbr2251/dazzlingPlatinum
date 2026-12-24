@@ -225,6 +225,50 @@ def validate_lz10(src: bytes, buffer_size: int) -> int:
     return size
 
 
+def validate_nsbmd(model: bytes) -> None:
+    """The container check in FieldData_ValidateNsbmd, against the real span.
+
+    Texture binding follows headerSize and the first block offset on sight,
+    so magic alone was never enough. The host test runs forged models
+    through both halves and requires the same answer.
+    """
+    def span(offset, length):
+        return 0 <= offset <= len(model) and length <= len(model) - offset
+    def u16(at): return struct.unpack_from("<H", model, at)[0]
+    def u32(at): return struct.unpack_from("<I", model, at)[0]
+    if len(model) < 16 or model[:4] != MAP_MODEL_MAGIC:
+        raise ValueError(f"map model is {len(model)} bytes, too small for an NSBMD container")
+    if u16(4) != 0xFEFF or u16(6) != 2:
+        raise ValueError("map model byte order or version is not the NSBMD the binder reads")
+    if u32(8) != len(model):
+        raise ValueError(f"map model declares {u32(8)} bytes, but its span holds {len(model)}")
+    header, blocks = u16(12), u16(14)
+    if header < 16 or not blocks or not span(header, blocks * 4):
+        raise ValueError("map model block table is outside its span")
+    model_set = None
+    for i in range(blocks):
+        block = u32(header + i * 4)
+        if not span(block, 8) or u32(block + 4) < 8 or not span(block, u32(block + 4)):
+            raise ValueError(f"map model block {i} is outside its span")
+        if i == 0:
+            model_set = block
+            if model[block:block + 4] != b"MDL0":
+                raise ValueError("map model's first block is not MDL0")
+    block_size, dict_at = u32(model_set + 4), model_set + 8
+    if block_size < 16 or not span(dict_at, 8):
+        raise ValueError("map model MDL0 has no whole dictionary")
+    entries, dict_size = model[dict_at + 1], u16(dict_at + 2)
+    entry = dict_at + u16(dict_at + 6)
+    if entries != 1 or not span(dict_at, dict_size) or dict_at + dict_size > model_set + block_size or not span(entry, 4):
+        raise ValueError("map model dictionary does not hold one whole entry")
+    unit, name = u16(entry), entry + u16(entry + 2)
+    if unit < 4 or not span(entry + 4, unit) or not span(name, 16) or entry + 4 + unit > dict_at + dict_size or name + 16 > dict_at + dict_size:
+        raise ValueError("map model dictionary entry or name is outside its dictionary")
+    at = model_set + u32(entry + 4)
+    if not span(at, 16) or u32(at) < 16 or not span(at, u32(at)) or at + u32(at) > model_set + block_size:
+        raise ValueError("map model itself is outside its MDL0 block")
+
+
 def validate_land_data(data: bytes, buffer_size: int = DEFAULT_MAP_MODEL_BUFFER_SIZE) -> list[int]:
     """Check a whole land member against every destination the field uses.
 
@@ -258,6 +302,11 @@ def validate_land_data(data: bytes, buffer_size: int = DEFAULT_MAP_MODEL_BUFFER_
     model = data[model_start:model_start + model_size]
     if model[:4] != MAP_MODEL_MAGIC:
         validate_lz10(model, buffer_size)
+        # The expanded output meets the container check too; a stream that
+        # expands to four magic bytes is as cut-short as a plain one.
+        validate_nsbmd(lz10_decompress_in_place_margin(model)[0])
+    else:
+        validate_nsbmd(model)
 
     bdhc = data[model_start + model_size:]
     if bdhc[:4] != b"BDHC":

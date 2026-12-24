@@ -19,7 +19,7 @@ static u32 Read32(const u8 *p)
     return (u32)p[0] | ((u32)p[1] << 8) | ((u32)p[2] << 16) | ((u32)p[3] << 24);
 }
 
-static BOOL Span(u32 size, u32 offset, u32 length)
+static BOOL Span(u32 size, u64 offset, u64 length)
 {
     return offset <= size && length <= size - offset;
 }
@@ -42,12 +42,13 @@ static BOOL DictOffsets(const u8 *model, u32 size, u32 dict, u32 *count, u32 off
     if (*count == 0 || *count > maxCount) {
         return FALSE;
     }
-    u32 entry = dict + Read16(model + dict + 6);
-    if (!Span(size, entry, 4)) {
+    u64 entry64 = (u64)dict + Read16(model + dict + 6);
+    if (!Span(size, entry64, 4)) {
         return FALSE;
     }
+    u32 entry = (u32)entry64;
     u32 unit = Read16(model + entry);
-    if (unit < 4 || !Span(size, entry + 4, unit * *count)) {
+    if (unit < 4 || !Span(size, (u64)entry + 4, (u64)unit * *count)) {
         return FALSE;
     }
     for (u32 i = 0; i < *count; i++) {
@@ -282,7 +283,7 @@ BOOL TerrainBounds_Compute(const u8 *model, u32 size, TerrainBounds *out)
     }
     // The one node the simple models carry: identity, on matrix stack 0.
     static const u8 identityNode[4] = { 0x07, 0xf8, 0x00, 0x10 };
-    if (!Span(size, MODEL_NODE_INFO_OFFSET + offsets[0], 4)
+    if (!Span(size, (u64)MODEL_NODE_INFO_OFFSET + offsets[0], 4)
         || memcmp(model + MODEL_NODE_INFO_OFFSET + offsets[0], identityNode, 4) != 0) {
         return FALSE;
     }
@@ -325,11 +326,19 @@ BOOL TerrainBounds_Compute(const u8 *model, u32 size, TerrainBounds *out)
     double scale = (double)posScale / 4096.0 / 4096.0;
     BOOL started = FALSE, casterStarted = FALSE;
     for (u32 i = 0; i < count; i++) {
-        u32 shape = ofsShp + offsets[i];
-        if (!Span(size, shape, 16) || Read32(model + shape + 4) & 0x8) {
+        u64 shape64 = (u64)ofsShp + offsets[i];
+        if (!Span(size, shape64, 16)) {
+            return FALSE;
+        }
+        u32 shape = (u32)shape64;
+        if (Read32(model + shape + 4) & 0x8) {
             return FALSE; // a restored matrix is a transform this proof doesn't cover
         }
-        u32 dl = shape + Read32(model + shape + 8);
+        u64 dl64 = (u64)shape + Read32(model + shape + 8);
+        if (!Span(size, dl64, 0)) {
+            return FALSE;
+        }
+        u32 dl = (u32)dl64;
         u32 dlSize = Read32(model + shape + 12);
         if (!Span(size, dl, dlSize) || !ShapeBounds(model + dl, dlSize, scale, out, &started, &casterStarted)) {
             return FALSE;

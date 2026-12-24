@@ -399,8 +399,20 @@ static BOOL ov62_022363CC(UnkStruct_0208C06C *param0)
 
         break;
     case 5:
-        SaveData_Save(param0->saveData);
-        param0->unk_08++;
+        if (SaveData_Save(param0->saveData) != SAVE_RESULT_OK) {
+            // Viewing starts from this save, so a refusal keeps the player
+            // here with the error instead of opening the videos anyway.
+            v0->unk_198 = 2;
+            ov62_02231B3C(param0, 333);
+            param0->unk_08 = 8;
+        } else {
+            param0->unk_08++;
+        }
+        break;
+    case 8:
+        if (TouchScreen_Tapped()) {
+            param0->unk_08 = 6;
+        }
         break;
     case 6:
         ov62_02231B8C(param0);
@@ -454,13 +466,22 @@ static BOOL ov62_02236624(UnkStruct_0208C06C *param0)
                 sub_0202F298(param0->saveData, 102, &v1, NULL, param0->unk_86C);
                 v2 = ov62_022486A4(param0->saveData, param0->unk_86C);
                 BattleRecording_Free();
-
-                ov62_022339A0(param0);
-                ov62_022338A8(param0);
+                if (v2 != SAVE_RESULT_OK) {
+                    v0->unk_198 = 3;
+                    ov62_02231B3C(param0, 333);
+                } else {
+                    ov62_022339A0(param0);
+                    ov62_022338A8(param0);
+                }
             }
         }
 
         param0->unk_08++;
+        break;
+    case 3:
+        if (v0->unk_198 != 3 || TouchScreen_Tapped()) {
+            param0->unk_08++;
+        }
         break;
     default:
         ov62_02231B8C(param0);

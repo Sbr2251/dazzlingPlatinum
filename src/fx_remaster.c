@@ -786,6 +786,8 @@ static float RemasterFocusScreenY(FieldSystem *fieldSystem, const MtxFx43 *view,
 }
 
 static FxRemasterShadowFrame sShadowFrame;
+static float sTestSunY = -1.0f;
+void FxRemaster_SetTestSunY(float y) { sTestSunY = y; }
 static BOOL sShadowFrameValid = FALSE;
 
 BOOL FxRemaster_CurrentShadowFrame(FxRemasterShadowFrame *out)
@@ -794,6 +796,9 @@ BOOL FxRemaster_CurrentShadowFrame(FxRemasterShadowFrame *out)
         return FALSE;
     }
     *out = sShadowFrame;
+    if (sTestSunY >= 0.0f) {
+        out->sunDir[1] = sTestSunY;
+    }
     return TRUE;
 }
 

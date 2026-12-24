@@ -710,6 +710,14 @@ def check_field_data(root):
                 grid = group.get(key) or []
                 if grid and (len(grid) != height or any(len(row) != width for row in grid)):
                     errs.append(f"{where} {key} grid does not match its {width}x{height} maps")
+            # Modes that preload terrain attributes have their own small
+            # index: the Underground reads 225 cells and 16 blocks, Tower
+            # and colosseum rooms read one block. Ordinary maps keep 900.
+            separate = 16 if group.get("id") == "Underground" else 1 if str(group.get("id") or "").startswith("BattleTower_") else None
+            if separate is not None:
+                ids = [v for row in maps for v in row]
+                if len(ids) > 225 or len(set(ids)) != separate:
+                    errs.append(f"{where} has {len(ids)} cells and {len(set(ids))} distinct blocks, but its mode reads at most 225 cells and exactly {separate}")
             if i == 0 and (width != max_width or height != max_height or not group.get("headers")):
                 errs.append(f"{where} must stay {max_width}x{max_height} with headers, because the town map copies that grid whole")
 
@@ -807,6 +815,21 @@ def check_saved_objects(root):
         elif conservative > capacity:
             print(f"saved_objects: review {rel}: {conservative} if every authored event, a "
                   f"camera and the full dynamic reserve coexisted ({proven} proven)")
+    # A frontier helper shows the refusal and returns it in VAR_RESULT.
+    # Every caller has to branch on that before it starts, resumes, awards,
+    # sends or resets anything, which is easy to lose in a script edit.
+    helpers = ("BattleArcade_SaveGame", "BattleCastle_SaveGame", "BattleFactory_SaveGame",
+               "BattleHall_SaveGame", "BattleTower_TrySaveGame", "BattleTower_SaveGame")
+    for path in sorted(glob.glob(os.path.join(root, "res/field/maps/*/scripts.s"))):
+        lines = [strip_comment(line) for line in read_lines(path)]
+        for i, line in enumerate(lines):
+            if any(line == f"Call {h}" for h in helpers):
+                following = next((x for x in lines[i + 1:] if x), "")
+                if "VAR_RESULT, 0" not in following:
+                    errs.append(f"saved_objects: {os.path.relpath(path, root)}:{i + 1}: {line} doesn't branch on a refused save")
+        body = "\n".join(lines)
+        if "SaveAndQuitError:" in body and "FreeBattleTower\n    Message" in body:
+            errs.append(f"saved_objects: {os.path.relpath(path, root)}: a Tower room frees the challenge before saving")
     return errs
 
 

@@ -57,6 +57,7 @@ typedef struct ClearGameStruct {
     void *dial;
     int printerID;
     int delay;
+    BOOL saveFailed;
 } ClearGameStruct;
 
 static void sub_02052F28(FieldSystem *fieldSystem, ClearGameStruct *clearGameStruct);
@@ -128,17 +129,21 @@ static BOOL FieldTask_DoClearGameSequence(FieldTask *task)
         // This sequence writes the normal block directly, without a field
         // snapshot first. The preflight still has to run, or an overfull map
         // would publish whatever objects the last snapshot left behind.
-        (void)FieldSystem_SaveObjectsFit(fieldSystem);
-        saveResult = SaveData_Save(fieldSystem->saveData);
-        ClearGame_AddHallOfFameEntry(fieldSystem, clearGameStruct->gameCompleted);
+        saveResult = FieldSystem_SaveObjectsFit(fieldSystem) ? SaveData_Save(fieldSystem->saveData) : SAVE_RESULT_CORRUPT;
+        clearGameStruct->saveFailed = saveResult != SAVE_RESULT_OK;
+        if (!clearGameStruct->saveFailed) {
+            ClearGame_AddHallOfFameEntry(fieldSystem, clearGameStruct->gameCompleted);
+        }
         ClearGame_FreeStringDestroyDialClearWindow(clearGameStruct);
         sub_02053028(fieldSystem, clearGameStruct, saveResult);
         (*state)++;
     } break;
     case 5:
         if (ClearGame_FieldMessageFinishedPrinting(clearGameStruct)) {
-            Sound_PlayEffect(SEQ_SE_DP_SAVE_sseq);
-            clearGameStruct->delay = 18;
+            if (!clearGameStruct->saveFailed) {
+                Sound_PlayEffect(SEQ_SE_DP_SAVE_sseq);
+            }
+            clearGameStruct->delay = clearGameStruct->saveFailed ? 180 : 18;
             (*state)++;
         }
         break;
@@ -150,6 +155,14 @@ static BOOL FieldTask_DoClearGameSequence(FieldTask *task)
         }
         break;
     case 7:
+        if (clearGameStruct->saveFailed) {
+            // The script's save should have caught a refusal before any
+            // mutation, but an actual write failure still gets no credits
+            // and no reset. Returning here gives the field back.
+            ClearGame_FreeStringRemoveWindowFreeTilemapBuffer(fieldSystem, clearGameStruct);
+            Heap_Free(clearGameStruct);
+            return TRUE;
+        }
         StartScreenFade(FADE_MAIN_ONLY, FADE_TYPE_BRIGHTNESS_OUT, FADE_TYPE_BRIGHTNESS_OUT, COLOR_BLACK, 8, 1, HEAP_ID_FIELD3);
         (*state)++;
         break;

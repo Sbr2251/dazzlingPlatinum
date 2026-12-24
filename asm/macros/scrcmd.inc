@@ -4183,8 +4183,9 @@
     .short SCRCMD_DESTROYNETWORKICON
     .endm
 
-    .macro ScrCmd_2B2
+    .macro ScrCmd_2B2 destVar
     .short SCRCMD_2B2
+    .short \destVar
     .endm
 
     .macro BufferBallSealName templateArg, ballSeal

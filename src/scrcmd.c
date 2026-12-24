@@ -4352,10 +4352,11 @@ static BOOL ScrCmd_TrySaveGame(ScriptContext *ctx)
 
 static BOOL ScrCmd_SaveExtraData(ScriptContext *ctx)
 {
-    // The common save script initializes the extra pages before TrySaveGame,
-    // so the object preflight has to happen here as well. Otherwise a first
-    // save on an overfull map would change the file and only then refuse.
-    if (FieldSystem_SaveObjectsFit(ctx->fieldSystem)) {
+    // The common save script initializes the extra pages before TrySaveGame.
+    // A successful snapshot has to come first: a count alone would leave an
+    // old refusal latched, extra initialization would return at once, and
+    // the script would clear its request before TrySaveGame replaced it.
+    if (FieldSystem_SaveObjects(ctx->fieldSystem)) {
         SaveDataExtra_Init(ctx->fieldSystem->saveData);
     }
     return FALSE;
@@ -6724,7 +6725,8 @@ static BOOL ScrCmd_DestroyNetworkIcon(ScriptContext *ctx)
 
 static BOOL ScrCmd_2B2(ScriptContext *ctx)
 {
-    FieldSystem_SaveObjects(ctx->fieldSystem);
+    u16 *destVar = ScriptContext_GetVarPointer(ctx);
+    *destVar = FieldSystem_SaveObjects(ctx->fieldSystem);
     return FALSE;
 }
 

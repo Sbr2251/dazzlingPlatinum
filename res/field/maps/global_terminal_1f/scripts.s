@@ -184,7 +184,8 @@ GlobalTerminal1F_BeginTrade:
     Call GlobalTerminal1F_PlayDoorCloseAnimation
     FadeScreenOut
     WaitFadeScreen
-    ScrCmd_2B2
+    ScrCmd_2B2 VAR_RESULT
+    GoToIfEq VAR_RESULT, 0, GlobalTerminal1F_GTSSaveError
     ScrCmd_0B3 VAR_RESULT
     SetVar VAR_0x8004, VAR_RESULT
     TryStartGTSApp VAR_0x8004, VAR_RESULT
@@ -193,6 +194,16 @@ GlobalTerminal1F_BeginTrade:
     FadeScreenIn
     WaitFadeScreen
     Call GlobalTerminal1F_ExitGTSRoom
+    ReleaseAll
+    End
+
+GlobalTerminal1F_GTSSaveError:
+    ReturnToField
+    FadeScreenIn
+    WaitFadeScreen
+    Call GlobalTerminal1F_ExitGTSRoom
+    SetVar VAR_COMMUNICATION_LOAD_ACTION, 0
+    CallCommonScript CommonScript_SaveErrorMessage
     ReleaseAll
     End
 

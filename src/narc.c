@@ -403,6 +403,11 @@ u32 NARC_GetMemberSizeByIndexPair(enum NarcID narcID, int memberIndex)
     return NARC_GetSpan(NARC_LoadResident(narcID), memberIndex)->size;
 }
 
+u16 NARC_GetMemberCountByIndexPair(enum NarcID narcID)
+{
+    return NARC_LoadResident(narcID)->memberCount;
+}
+
 NARC *NARC_ctor(enum NarcID narcID, enum HeapID heapID)
 {
     NARC *narc = Heap_Alloc(heapID, sizeof(*narc));
@@ -796,6 +801,21 @@ void NARC_SetCursor(NARC *narc, u32 offset)
 u16 NARC_GetFileCount(NARC *narc)
 {
     return narc->numFiles;
+}
+
+u16 NARC_GetMemberCountByIndexPair(enum NarcID narcID)
+{
+    FSFile file;
+    u16 fatbStart = 0;
+    u16 fileCount = 0;
+    FS_InitFile(&file);
+    FS_OpenFile(&file, sNarcPaths[narcID]);
+    FS_SeekFile(&file, 12, FS_SEEK_SET);
+    FS_ReadFile(&file, &fatbStart, 2);
+    FS_SeekFile(&file, fatbStart + 8, FS_SEEK_SET);
+    FS_ReadFile(&file, &fileCount, 2);
+    FS_CloseFile(&file);
+    return fileCount;
 }
 
 #endif // SDK_PORT

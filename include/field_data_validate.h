@@ -50,4 +50,7 @@ BOOL FieldData_ValidateLZ10(const u8 *bytes, u32 size, u32 capacity, char *error
 BOOL FieldData_ValidateBDHCHeader(const u8 *bytes, u32 sectionSize, u32 capacity, FieldDataBDHC *bdhc, char *error, u32 errorSize);
 BOOL FieldData_ValidateBDHCIndices(const u8 *expanded, const FieldDataBDHC *bdhc, char *error, u32 errorSize);
 
+BOOL FieldData_ValidateNsbmd(const u8 *bytes, u32 size, char *error, u32 errorSize);
+BOOL FieldData_ValidateSeparateTerrain(const u16 *landDataIDs, u32 cells, u32 expectedBlocks, u32 maxCells, u32 maxBlocks, u16 *distinct, u8 *blockIndices, char *error, u32 errorSize);
+
 #endif // POKEPLATINUM_FIELD_DATA_VALIDATE_H

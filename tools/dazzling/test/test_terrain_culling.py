@@ -48,7 +48,7 @@ def session(args, extra=None):
 
 def capture(args):
     stats = {}
-    with session(args, {"SIM_FX_REMASTER_DEBUG": args.debug} if args.debug else None) as s:
+    with session(args, {"SIM_FX_REMASTER_DEBUG": args.debug, "SIM_FIELD_TERRAIN_CULL_DEBUG_TEST": "1"} if args.debug else None) as s:
         s.boot_to_field()
         s.step(120)
         stats["forest"] = s.cmd({"cmd": "terrain_cull_state"})
@@ -150,6 +150,31 @@ def fallbacks(args):
         s.step(60)
         print("interior", s.cmd({"cmd": "terrain_cull_state"}), s.state().get("map"))
         if args.out: s.screenshot("interior")
+        # The same core slots take a different interior at cell 0, then an
+        # outdoor ring again. A cached box from the earlier model would
+        # show up as the wrong fallback count here.
+        for name, x, z in (("MAP_HEADER_OREBURGH_CITY_GYM", 15, 12),
+                           ("MAP_HEADER_CANALAVE_CITY_GYM", 15, 12),
+                           ("MAP_HEADER_ROUTE_218", 75, 750),
+                           ("MAP_HEADER_JUBILIFE_CITY_POKECENTER_1F", 15, 12)):
+            s.warp(name, x, z, "DIR_SOUTH", settle_frames=300)
+            s.step(60)
+            print("slot reuse", name, s.cmd({"cmd": "terrain_cull_state"}), s.state().get("map"), flush=True)
+        s.warp("MAP_HEADER_ROUTE_218", 75, 750, "DIR_SOUTH", settle_frames=300)
+        s.step(60)
+        print("base camera", s.cmd({"cmd": "terrain_cull_state"}), flush=True)
+        s.cmd({"cmd": "swap_active_camera", "swapped": True})
+        s.step(30)
+        print("swapped active camera", s.cmd({"cmd": "terrain_cull_state"}), flush=True)
+        s.cmd({"cmd": "swap_active_camera", "swapped": False})
+        s.step(60)
+        print("camera returned", s.cmd({"cmd": "terrain_cull_state"}), flush=True)
+        s.cmd({"cmd": "set_shadow_sun", "y_milli": 100})
+        s.step(30)
+        print("low sun", s.cmd({"cmd": "terrain_cull_state"}), flush=True)
+        s.cmd({"cmd": "set_shadow_sun", "y_milli": -1})
+        s.step(60)
+        print("sun restored", s.cmd({"cmd": "terrain_cull_state"}), flush=True)
 
 
 def distortion(args):

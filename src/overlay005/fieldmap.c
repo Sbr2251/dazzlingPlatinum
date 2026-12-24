@@ -858,7 +858,7 @@ static void ov5_021D15F4(FieldSystem *fieldSystem)
                 && fieldSystem->unk_20 != 1 && FieldCamera_IsBaseCamera(fieldSystem)
                 && !FieldCameraZones_IsActive() && !FieldCinematics_HoldsCamera()
                 && !SIM_Config_prj_DebugWideCamera()
-                && (remasterDebug == NULL || remasterDebug[0] == '\0'));
+                && (remasterDebug == NULL || remasterDebug[0] == '\0' || getenv("SIM_FIELD_TERRAIN_CULL_DEBUG_TEST") != NULL));
     }
 #endif
     LandDataManager_RenderLoadedMaps(fieldSystem->landDataMan, fieldSystem->areaModelAttrs);

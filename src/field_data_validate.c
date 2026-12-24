@@ -171,17 +171,25 @@ BOOL FieldData_ValidateInitScripts(const u8 *bytes, u32 size, u32 capacity, char
             return FieldData_Fail(error, errorSize, "init script entry at %u is cut short", offset);
         }
         if (type == INIT_SCRIPT_ON_FRAME_TABLE) {
-            s32 tableOffset = (s32)FieldData_Read32(bytes + offset + 1);
-            s64 table = (s64)offset + 5 + tableOffset;
-            if (table < 0 || table >= size) {
-                return FieldData_Fail(error, errorSize, "frame table for the entry at %u lands at %lld, outside %u bytes", offset, (long long)table, size);
+            // FieldSystem_GetFrameTableInitScriptID reads this into a u32
+            // and adds it to the pointer past the entry, so a small backward
+            // displacement is four gigabytes forward to the game. Widen the
+            // same unsigned value before adding anything.
+            u32 tableOffset = FieldData_Read32(bytes + offset + 1);
+            if (tableOffset == 0) {
+                offset += 5;
+                continue;
+            }
+            u64 table = (u64)offset + 5 + tableOffset;
+            if (table >= size) {
+                return FieldData_Fail(error, errorSize, "frame table for the entry at %u lands at %llu, outside %u bytes", offset, (unsigned long long)table, size);
             }
             u32 check = (u32)table;
             while (TRUE) {
-                if (size - check < 2) {
+                if (check >= size) {
                     return FieldData_Fail(error, errorSize, "frame table at %u has no terminator inside %u bytes", (u32)table, size);
                 }
-                if (FieldData_Read16(bytes + check) == 0) {
+                if (bytes[check] == 0) {
                     break;
                 }
                 if (size - check < 6) {
@@ -411,5 +419,111 @@ BOOL FieldData_ValidateBDHCIndices(const u8 *expanded, const FieldDataBDHC *bdhc
         }
     }
 
+    return TRUE;
+}
+
+static BOOL FieldData_Span(u32 size, u64 offset, u64 length)
+{
+    return offset <= size && length <= size - offset;
+}
+
+BOOL FieldData_ValidateNsbmd(const u8 *bytes, u32 size, char *error, u32 errorSize)
+{
+    // NNS_G3dGetMdlSet trusts headerSize and the first block offset on
+    // sight, and texture binding follows them before anything else looks at
+    // the model. The container therefore has to be whole against the real
+    // plain or expanded span, never against its own declared length alone.
+    if (size < 16 || memcmp(bytes, "BMD0", 4) != 0) {
+        return FieldData_Fail(error, errorSize, "map model is %u bytes, too small for an NSBMD container", size);
+    }
+    if (FieldData_Read16(bytes + 4) != 0xFEFF || FieldData_Read16(bytes + 6) != 2) {
+        return FieldData_Fail(error, errorSize, "map model has byte order %04x and version %u, not the NSBMD the binder reads", FieldData_Read16(bytes + 4), FieldData_Read16(bytes + 6));
+    }
+    u32 declared = FieldData_Read32(bytes + 8);
+    if (declared != size) {
+        return FieldData_Fail(error, errorSize, "map model declares %u bytes, but its span holds %u", declared, size);
+    }
+    u32 headerSize = FieldData_Read16(bytes + 12);
+    u32 blocks = FieldData_Read16(bytes + 14);
+    if (headerSize < 16 || blocks == 0 || !FieldData_Span(size, headerSize, (u64)blocks * 4)) {
+        return FieldData_Fail(error, errorSize, "map model block table at %u with %u blocks is outside %u bytes", headerSize, blocks, size);
+    }
+    u32 modelSet = 0;
+    for (u32 i = 0; i < blocks; i++) {
+        u32 block = FieldData_Read32(bytes + headerSize + i * 4);
+        if (!FieldData_Span(size, block, 8)) {
+            return FieldData_Fail(error, errorSize, "map model block %u at %u is outside %u bytes", i, block, size);
+        }
+        u32 blockSize = FieldData_Read32(bytes + block + 4);
+        if (blockSize < 8 || !FieldData_Span(size, block, blockSize)) {
+            return FieldData_Fail(error, errorSize, "map model block %u needs %u bytes at %u, outside %u bytes", i, blockSize, block, size);
+        }
+        if (i == 0) {
+            modelSet = block;
+            if (memcmp(bytes + block, "MDL0", 4) != 0) {
+                return FieldData_Fail(error, errorSize, "map model's first block is not MDL0");
+            }
+        }
+    }
+
+    u32 blockSize = FieldData_Read32(bytes + modelSet + 4);
+    u64 dict = (u64)modelSet + 8;
+    if (!FieldData_Span(size, dict, 8) || blockSize < 16) {
+        return FieldData_Fail(error, errorSize, "map model MDL0 has no whole dictionary");
+    }
+    u32 entries = bytes[dict + 1];
+    u32 dictSize = FieldData_Read16(bytes + dict + 2);
+    u64 entry = dict + FieldData_Read16(bytes + dict + 6);
+    if (entries != 1 || !FieldData_Span(size, dict, dictSize) || dict + dictSize > (u64)modelSet + blockSize
+        || !FieldData_Span(size, entry, 4)) {
+        return FieldData_Fail(error, errorSize, "map model dictionary holds %u entries in %u bytes, not one whole entry", entries, dictSize);
+    }
+    u32 unit = FieldData_Read16(bytes + entry);
+    u64 name = entry + FieldData_Read16(bytes + entry + 2);
+    if (unit < 4 || !FieldData_Span(size, entry + 4, unit) || !FieldData_Span(size, name, 16)
+        || entry + 4 + unit > dict + dictSize || name + 16 > dict + dictSize) {
+        return FieldData_Fail(error, errorSize, "map model dictionary entry or name is outside its dictionary");
+    }
+    u64 model = (u64)modelSet + FieldData_Read32(bytes + entry + 4);
+    if (!FieldData_Span(size, model, 16)) {
+        return FieldData_Fail(error, errorSize, "map model itself at %llu is outside %u bytes", (unsigned long long)model, size);
+    }
+    u32 modelSize = FieldData_Read32(bytes + model);
+    if (modelSize < 16 || !FieldData_Span(size, model, modelSize) || model + modelSize > (u64)modelSet + blockSize) {
+        return FieldData_Fail(error, errorSize, "map model itself needs %u bytes at %llu, outside its MDL0 block", modelSize, (unsigned long long)model);
+    }
+    return TRUE;
+}
+
+BOOL FieldData_ValidateSeparateTerrain(const u16 *landDataIDs, u32 cells, u32 expectedBlocks, u32 maxCells, u32 maxBlocks, u16 *distinct, u8 *blockIndices, char *error, u32 errorSize)
+{
+    // Only the modes that preload attributes pay this cap. Ordinary maps
+    // stream their blocks and keep the full matrix limit.
+    if (cells > maxCells) {
+        return FieldData_Fail(error, errorSize, "separate terrain matrix has %u cells, past the %u its index holds", cells, maxCells);
+    }
+    if (expectedBlocks == 0 || expectedBlocks > maxBlocks) {
+        return FieldData_Fail(error, errorSize, "separate terrain mode expects %u blocks, past the %u it holds", expectedBlocks, maxBlocks);
+    }
+    u32 count = 0;
+    for (u32 i = 0; i < cells; i++) {
+        u32 at = count;
+        for (u32 j = 0; j < count; j++) {
+            if (distinct[j] == landDataIDs[i]) {
+                at = j;
+                break;
+            }
+        }
+        if (at == count) {
+            if (count >= maxBlocks) {
+                return FieldData_Fail(error, errorSize, "separate terrain matrix has more than %u distinct land blocks", maxBlocks);
+            }
+            distinct[count++] = landDataIDs[i];
+        }
+        blockIndices[i] = (u8)at;
+    }
+    if (count != expectedBlocks) {
+        return FieldData_Fail(error, errorSize, "separate terrain matrix has %u distinct land blocks, but its mode reads %u", count, expectedBlocks);
+    }
     return TRUE;
 }

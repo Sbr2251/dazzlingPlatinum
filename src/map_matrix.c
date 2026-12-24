@@ -14,17 +14,26 @@
 
 static u8 *MapMatrix_ReadMember(const u16 mapMatrixID, enum HeapID heapID, FieldDataMatrix *matrix)
 {
-    u32 size = NARC_GetMemberSizeByIndexPair(NARC_INDEX_FIELDDATA__MAPMATRIX__MAP_MATRIX, mapMatrixID);
     char error[FIELD_DATA_ERROR_SIZE];
-
-    // The NARC reader won't allocate an empty member, and the validator
-    // needs bytes to look at. Anything this short fails either way.
-    if (size < 5) {
-        ErrorHandling_ContentError("map_matrix", mapMatrixID, "matrix member is too small for its 5-byte header");
+    if (mapMatrixID >= NARC_GetMemberCountByIndexPair(NARC_INDEX_FIELDDATA__MAPMATRIX__MAP_MATRIX)) {
+        ErrorHandling_ContentError("map_matrix", mapMatrixID, "archive does not hold this matrix");
+        return NULL;
+    }
+    u32 size = NARC_GetMemberSizeByIndexPair(NARC_INDEX_FIELDDATA__MAPMATRIX__MAP_MATRIX, mapMatrixID);
+    // A whole valid matrix fits its header, prefix and every section at the
+    // cell cap. Settling that first keeps a forged member from exhausting
+    // the field heap just by being read.
+    const u32 maxSize = 5 + MAP_MATRIX_MAX_NAME_LENGTH + 5 * MAP_MATRIX_MAX_SIZE;
+    if (size < 5 || size > maxSize) {
+        ErrorHandling_ContentError("map_matrix", mapMatrixID, size < 5 ? "matrix member is too small for its 5-byte header" : "matrix member is larger than any valid matrix");
         return NULL;
     }
 
     u8 *buffer = NARC_AllocAtEndAndReadWholeMemberByIndexPair(NARC_INDEX_FIELDDATA__MAPMATRIX__MAP_MATRIX, mapMatrixID, heapID);
+    if (buffer == NULL) {
+        ErrorHandling_ContentError("map_matrix", mapMatrixID, "field heap could not hold the matrix member");
+        return NULL;
+    }
     if (!FieldData_ValidateMatrix(buffer, size, MAP_MATRIX_MAX_WIDTH, MAP_MATRIX_MAX_HEIGHT, MAP_MATRIX_MAX_SIZE, MAP_MATRIX_MAX_NAME_LENGTH, matrix, error, sizeof(error))) {
         ErrorHandling_ContentError("map_matrix", mapMatrixID, error);
         return NULL;

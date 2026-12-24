@@ -216,6 +216,7 @@ BattleFactory_StartMultiChallenge:
     Message BattleFactory_Text_MustSaveFirst
     CallIfEq VAR_BATTLE_FACTORY_CHALLENGE_TYPE, FRONTIER_CHALLENGE_MULTI, BattleFactory_SetChallengeInProgress
     Call BattleFactory_SaveGame
+    GoToIfEq VAR_RESULT, 0, BattleFactory_SaveFailed
     GoTo BattleFactory_WalkIntoCorridor
     End
 
@@ -403,7 +404,15 @@ BattleFactory_OnFrame_ResumeChallenge:
     Message BattleFactory_Text_MustSaveBeforeResuming
     Call BattleFactory_SetChallengeInProgress
     Call BattleFactory_SaveGame
+    GoToIfEq VAR_RESULT, 0, BattleFactory_SaveFailed
     GoTo BattleFactory_WalkIntoCorridor
+    End
+
+BattleFactory_SaveFailed:
+    // The prerequisite save was refused and shown, so the challenge does
+    // not start or resume. Ending communication here also covers multi.
+    EndCommunication
+    GoTo BattleFactory_EndChallenge
     End
 
 BattleFactory_SaveGame:
@@ -417,6 +426,7 @@ BattleFactory_SaveGame:
 
 BattleFactory_SaveGame_Error:
     CallCommonScript CommonScript_SaveErrorMessage
+    SetVar VAR_RESULT, 0
     Return
 
 BattleFactory_OnFrame_DidntSaveBeforeQuit:

@@ -314,6 +314,7 @@ BattleTower_OnFrame_ResumeChallenge:
     Call BattleTower_SetVarsResumeChallenge
     CallBattleTowerFunction BT_FUNC_SET_COMMUNICATION_CLUB_ACCESSIBLE, 0, 0
     Call BattleTower_TrySaveGame
+    GoToIfEq VAR_RESULT, 0, BattleTower_HopeToSeeYouAgain
     Message BattleTower_Text_ShowYouToBattleRoom
     WaitABPress
     GoTo BattleTower_EnterBattleRoom
@@ -323,6 +324,7 @@ BattleTower_HealAndSaveBeforeEnteringMultiBattleRoom:
     Call BattleTower_SetVarsResumeMultiChallenge
     CallBattleTowerFunction BT_FUNC_SET_COMMUNICATION_CLUB_ACCESSIBLE, 0, 0
     Call BattleTower_TrySaveGame
+    GoToIfEq VAR_RESULT, 0, BattleTower_HopeToSeeYouAgain
     CallBattleTowerFunction BT_FUNC_GET_PARTNER_ID, 0, VAR_RESULT
     SetVar VAR_MAP_LOCAL_0x09, VAR_RESULT
     Message BattleTower_Text_DirectToMultiBattleRoom
@@ -426,6 +428,7 @@ BattleTower_OnFrame_QuitBattleSalon:
     GoToIfEq VAR_RESULT, TRUE, BattleTower_HopeToSeeYouAgain
     Message BattleTower_Text_SavingDontTurnOffPower2
     Call BattleTower_TrySaveGame
+    GoToIfEq VAR_RESULT, 0, BattleTower_HopeToSeeYouAgain
     GoTo BattleTower_ClearCommunicationAndEnd
     End
 
@@ -445,6 +448,7 @@ BattleTower_TrySaveGame:
 
 BattleTower_TrySaveGame_Error:
     CallCommonScript CommonScript_SaveErrorMessage
+    SetVar VAR_RESULT, 0
     Return
 
 BattleTower_WarpToElevator:
@@ -620,15 +624,22 @@ _09FB:
     GoToIfEq VAR_RESULT, MENU_NO, _09FB
     SetVar VAR_BATTLE_TOWER_LOBBY_LOAD_ACTION, 2
     CallBattleTowerFunction BT_FUNC_QUICKSAVE, 0, 0
-    FreeBattleTower
     Message BattleTower_Text_SavingDontTurnOffPower2
     Call BattleTower_TrySaveGame
+    GoToIfEq VAR_RESULT, 0, BattleTower_InterruptSaveFailed
+    FreeBattleTower
     WaitABPressTime 30
     FadeScreenOut
     WaitFadeScreen
     CloseMessage
     CallBattleTowerFunction BT_FUNC_RESET_SYSTEM, 0, 0
     ReleaseAll
+    End
+
+BattleTower_InterruptSaveFailed:
+    // The Tower is still alive, so the player can enter or try resting again.
+    SetVar VAR_BATTLE_TOWER_LOBBY_LOAD_ACTION, 0xFF
+    GoTo _09FB
     End
 
 BattleTower_CheckLeaders:
@@ -859,6 +870,7 @@ _0E58:
     HealParty
     Message BattleTower_Text_RecordWillBeSaved
     Call BattleTower_TrySaveGame
+    GoToIfEq VAR_RESULT, 0, BattleTower_HopeToSeeYouAgain
     LogLinkInfoInWiFiHistory
     Message BattleTower_Text_DirectToMultiBattleRoom
     WaitTime 30, VAR_RESULT
@@ -906,6 +918,7 @@ BattleTower_ThanksForPlaying:
 BattleTower_SaveAndEnd:
     Message BattleTower_Text_SavingDontTurnOffPower2
     Call BattleTower_TrySaveGame
+    GoToIfEq VAR_RESULT, 0, BattleTower_HopeToSeeYouAgain
     CloseMessage
     GoToIfEq VAR_MAP_LOCAL_0x00, 0, _118A
     GoTo BattleTower_ClearCommunicationAndEnd
@@ -995,6 +1008,7 @@ _10AE:
 _10BC:
     Message BattleTower_Text_SavingDontTurnOffPower
     Call BattleTower_TrySaveGame
+    GoToIfEq VAR_RESULT, 0, BattleTower_HopeToSeeYouAgain
     ScrCmd_1DF VAR_RESULT
     GoToIfEq VAR_RESULT, 0, BattleTower_ClearCommunicationAndEnd
     Message BattleTower_Text_LookForwardToNextVisit
@@ -1047,6 +1061,7 @@ BattleTower_BeatenAllSevenTrainersSave:
 BattleTower_SaveGameClearCommunication:
     Message BattleTower_Text_SavingDontTurnOffPower
     Call BattleTower_TrySaveGame
+    GoToIfEq VAR_RESULT, 0, BattleTower_HopeToSeeYouAgain
     CloseMessage
     GoTo BattleTower_ClearCommunicationAndEnd
     End
@@ -1085,6 +1100,7 @@ BattleTower_SaveTrySendResultsAndEnd:
     Call BattleTower_ClearCommunication
     Message BattleTower_Text_SavingDontTurnOffPower2
     Call BattleTower_TrySaveGame
+    GoToIfEq VAR_RESULT, 0, BattleTower_HopeToSeeYouAgain
     Message BattleTower_Text_AskSendResults
     ShowYesNoMenu VAR_RESULT
     GoToIfEq VAR_RESULT, MENU_NO, BattleTower_HopeToSeeYouAgain

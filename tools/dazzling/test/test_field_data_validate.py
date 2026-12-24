@@ -60,6 +60,7 @@ static inline void MI_CpuFill16(void *dest, int value, unsigned long size) {
 #include "constants/heap.h"
 #define NARC_INDEX_FIELDDATA__MAPMATRIX__MAP_MATRIX 0
 u32 NARC_GetMemberSizeByIndexPair(int narcID, int memberIndex);
+u16 NARC_GetMemberCountByIndexPair(int narcID);
 void *NARC_AllocAtEndAndReadWholeMemberByIndexPair(int narcID, int memberIndex, enum HeapID heapID);
 #endif
 """,
@@ -85,6 +86,8 @@ static char error[FIELD_DATA_ERROR_SIZE];
 static const u8 *members[512];
 static u32 memberSizes[512];
 static int nextMatrixID;
+static int memberCount = 512;
+static int allocFails;
 static jmp_buf contentErrorJump;
 static char contentError[512];
 
@@ -92,8 +95,10 @@ void *Heap_Alloc(int heapID, size_t size) { (void)heapID; return calloc(1, size)
 void Heap_Free(void *p) { free(p); }
 int MapHeader_GetMapMatrixID(int mapHeaderID) { (void)mapHeaderID; return nextMatrixID; }
 u32 NARC_GetMemberSizeByIndexPair(int narcID, int memberIndex) { (void)narcID; return memberSizes[memberIndex]; }
+u16 NARC_GetMemberCountByIndexPair(int narcID) { (void)narcID; return memberCount; }
 void *NARC_AllocAtEndAndReadWholeMemberByIndexPair(int narcID, int memberIndex, enum HeapID heapID) {
     (void)narcID; (void)heapID;
+    if (allocFails) return NULL;
     void *p = malloc(memberSizes[memberIndex]);
     memcpy(p, members[memberIndex], memberSizes[memberIndex]);
     return p;
@@ -180,6 +185,27 @@ int main(void) {
     else check("reveal_outside", strstr(contentError, "reveal cell") != NULL, 1);
     members[0] = mainBuf; memberSizes[0] = mainSize;
 
+    memberCount = 300; nextMatrixID = 300;
+    if (setjmp(contentErrorJump) == 0) { MapMatrix_Load(3, matrix); check("matrix_missing", 0, 1); }
+    else check("matrix_missing", strstr(contentError, "does not hold") != NULL, 1);
+    memberCount = 512; memberSizes[300] = 4522; members[300] = mainBuf; nextMatrixID = 300;
+    if (setjmp(contentErrorJump) == 0) { MapMatrix_Load(3, matrix); check("matrix_oversized_before_alloc", 0, 1); }
+    else check("matrix_oversized_before_alloc", strstr(contentError, "larger than") != NULL, 1);
+    allocFails = 1; nextMatrixID = 256;
+    if (setjmp(contentErrorJump) == 0) { MapMatrix_Load(3, matrix); check("matrix_alloc_failure", 0, 1); }
+    else check("matrix_alloc_failure", strstr(contentError, "could not hold") != NULL, 1);
+    allocFails = 0;
+
+    { u16 ids[226], distinct[16]; u8 indices[226];
+      for (int i = 0; i < 225; i++) ids[i] = i % 16;
+      check("underground_225_16", FieldData_ValidateSeparateTerrain(ids, 225, 16, 225, 16, distinct, indices, error, sizeof(error)), 1);
+      ids[224] = 16;
+      check("underground_17th", FieldData_ValidateSeparateTerrain(ids, 225, 16, 225, 16, distinct, indices, error, sizeof(error)), 0);
+      check("separate_226_cells", FieldData_ValidateSeparateTerrain(ids, 226, 16, 225, 16, distinct, indices, error, sizeof(error)), 0);
+      for (int i = 0; i < 9; i++) ids[i] = 7;
+      check("one_block_mode", FieldData_ValidateSeparateTerrain(ids, 9, 1, 225, 16, distinct, indices, error, sizeof(error)), 1);
+      check("fewer_than_expected", FieldData_ValidateSeparateTerrain(ids, 9, 16, 225, 16, distinct, indices, error, sizeof(error)), 0);
+    }
     u32 count = 999;
     check("props_128", FieldData_ValidatePropSection(128 * 48, 48, 128, &count, error, sizeof(error)) && count == 128, 1);
     check("props_129", FieldData_ValidatePropSection(129 * 48, 48, 128, &count, error, sizeof(error)), 0);
@@ -210,10 +236,10 @@ int main(void) {
        terminators and offsets the per-frame reader depends on. */
     memset(buf, 0, 1024);
     buf[0] = 1; put32(buf + 1, 1); buf[5] = 0;
-    for (int i = 0; i < 41; i++) put16(buf + 6 + i * 6, 0x4000 + i);
+    for (int i = 0; i < 41; i++) put16(buf + 6 + i * 6, 0x4001 + i);
     check("init_exact_256", FieldData_ValidateInitScripts(buf, 256, INIT_SCRIPTS_BUFFER_SIZE, error, sizeof(error)), 1);
     check("init_257", FieldData_ValidateInitScripts(buf, 257, INIT_SCRIPTS_BUFFER_SIZE, error, sizeof(error)), 0);
-    put16(buf + 6 + 41 * 6, 0x4000);
+    put16(buf + 6 + 41 * 6, 0x4001);
     check("init_frame_no_terminator", FieldData_ValidateInitScripts(buf, 256, INIT_SCRIPTS_BUFFER_SIZE, error, sizeof(error)), 0);
     memset(buf, 0, 1024); buf[0] = 2;
     check("init_entry_no_terminator", FieldData_ValidateInitScripts(buf, 5, INIT_SCRIPTS_BUFFER_SIZE, error, sizeof(error)), 0);
@@ -223,6 +249,8 @@ int main(void) {
     check("init_frame_outside", FieldData_ValidateInitScripts(buf, 6, INIT_SCRIPTS_BUFFER_SIZE, error, sizeof(error)), 0);
     put32(buf + 1, (u32)-100);
     check("init_frame_before", FieldData_ValidateInitScripts(buf, 6, INIT_SCRIPTS_BUFFER_SIZE, error, sizeof(error)), 0);
+    { static const u8 backward[] = { 2,0,0,0,0, 1,0xf7,0xff,0xff,0xff, 0,0 };
+      check("init_frame_backward_inside", FieldData_ValidateInitScripts(backward, sizeof(backward), INIT_SCRIPTS_BUFFER_SIZE, error, sizeof(error)), 0); }
     check("init_empty", FieldData_ValidateInitScripts(buf, 0, INIT_SCRIPTS_BUFFER_SIZE, error, sizeof(error)), 0);
 
     FieldDataLandSections s = { 2048, 144, 4096, 16 };
@@ -267,6 +295,21 @@ int main(void) {
     put32(buf, 0x10 | (0x40001 << 8));
     check("lz10_output_past_buffer", FieldData_ValidateLZ10(buf, 16, 0x40000, error, sizeof(error)), 0);
 
+    { /* A whole small NSBMD, then each offset the binder follows. */
+      static u8 model[128];
+      memset(model, 0, sizeof(model)); memcpy(model, "BMD0", 4);
+      put16(model + 4, 0xFEFF); put16(model + 6, 2); put32(model + 8, 84); put16(model + 12, 16); put16(model + 14, 1); put32(model + 16, 20);
+      memcpy(model + 20, "MDL0", 4); put32(model + 24, 64);
+      model[29] = 1; put16(model + 30, 40); put16(model + 34, 8);
+      put16(model + 36, 4); put16(model + 38, 8); put32(model + 40, 48);
+      put32(model + 68, 16);
+      check("nsbmd_whole", FieldData_ValidateNsbmd(model, 84, error, sizeof(error)), 1);
+      check("nsbmd_magic_only", FieldData_ValidateNsbmd(model, 4, error, sizeof(error)), 0);
+      check("nsbmd_cut_short", FieldData_ValidateNsbmd(model, 83, error, sizeof(error)), 0);
+      put32(model + 16, 0xFFFFFFF0u); check("nsbmd_block_offset", FieldData_ValidateNsbmd(model, 84, error, sizeof(error)), 0); put32(model + 16, 20);
+      put32(model + 40, 1000); check("nsbmd_model_location", FieldData_ValidateNsbmd(model, 84, error, sizeof(error)), 0); put32(model + 40, 48);
+      put32(model + 68, 17); check("nsbmd_model_extent", FieldData_ValidateNsbmd(model, 84, error, sizeof(error)), 0);
+    }
     /* BDHC at 64 KiB exactly, then forged counts and indices. */
     FieldDataBDHC bdhc;
     memset(buf, 0, 70000); memcpy(buf, "BDHC", 4); put16(buf + 4, 8192);
@@ -364,10 +407,13 @@ def audit_build(build):
             if d[offset] not in (1, 2, 3, 4) or len(d) - offset < 5:
                 problems.append(f"{name} ({i}): bad entry at {offset}"); break
             if d[offset] == 1:
-                table = offset + 5 + struct.unpack_from("<i", d, offset + 1)[0]
-                while 0 <= table and len(d) - table >= 2 and struct.unpack_from("<H", d, table)[0]:
+                table_offset = struct.unpack_from("<I", d, offset + 1)[0]
+                table = offset + 5 + table_offset
+                while table_offset and table < len(d) and d[table]:
+                    if len(d) - table < 6:
+                        table = len(d); break
                     table += 6
-                if not 0 <= table or len(d) - table < 2:
+                if table_offset and table >= len(d):
                     problems.append(f"{name} ({i}): frame table has no terminator")
             offset += 5
         if offset >= len(d):
@@ -418,6 +464,27 @@ def main():
                         os.path.join(ROOT, "src/field_data_validate.c"),
                         os.path.join(ROOT, "src/map_matrix.c"), "-o", exe], check=True)
         result = subprocess.run([exe]).returncode
+    spec = importlib.util.spec_from_file_location(
+        "compress_land_data", os.path.join(ROOT, "tools/scripts/compress_land_data.py"))
+    land_tools = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(land_tools)
+    for model in (b"BMD0", b"BMD0" + bytes(80)):
+        try:
+            land_tools.validate_nsbmd(model)
+            print("FAIL packer accepted a cut-short model"); return 1
+        except ValueError:
+            pass
+    # A stream expanding to four magic bytes has to fail in the packer too.
+    stream = struct.pack("<I", 0x10 | (4 << 8)) + bytes(1) + b"BMD0" + bytes(3)
+    d = bytearray(16 + 2048 + len(stream) + 16)
+    struct.pack_into("<4i", d, 0, 2048, 0, len(stream), 16)
+    d[16 + 2048:16 + 2048 + len(stream)] = stream
+    d[-16:-12] = b"BDHC"
+    try:
+        land_tools.validate_land_data(bytes(d))
+        print("FAIL packer accepted LZ10 magic only"); return 1
+    except ValueError:
+        pass
     if args.build:
         audit_build(args.build)
     return result

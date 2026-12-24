@@ -60,9 +60,9 @@ def spawn_to(s, target, clones=3):
     return r
 
 
-def save_error_message(s, out):
+def save_error_message(s, out, script=COMMON_SAVE_SCRIPT):
     """Run the menu's save script and collect the text the player is shown."""
-    r = s.cmd({"cmd": "run_script", "id": COMMON_SAVE_SCRIPT})
+    r = s.cmd({"cmd": "run_script", "id": script})
     check(r.get("ok"), f"save script starts: {r}")
     seen = []
     for _ in range(400):
@@ -147,7 +147,17 @@ def main():
         check(any("Save error" in t for t in seen), "the player is shown the save error")
         check(file_hash(save_path) == before_file, "the scripted save left the file alone as well")
 
+        # Script 2006 requests the extra pages. Its first in-range retry
+        # used to clear that request while the old latch skipped the work.
+        s.cmd({"cmd": "clear_extra_save_initialized"})
+        seen = save_error_message(s, args.out, script=2006)
+        print(f"2006 refusal: {seen} {state(s)}")
+        check(any("Save error" in t for t in seen) and not state(s)["extra_initialized"],
+              "script 2006 refuses without initializing extra pages")
         spawn_to(s, 64)
+        seen = save_error_message(s, args.out, script=2006)
+        print(f"2006 retry: {seen} {state(s)}")
+        check(state(s)["extra_initialized"], "the first retry initializes the extra pages")
         r = s.cmd({"cmd": "save"})
         check(r.get("ok") is True and not state(s)["refused"],
               f"retry at exactly 64 succeeds and clears the latch: {r}")
@@ -155,7 +165,8 @@ def main():
         st = reboot(s)
         after = state(s)
         print(f"after reload: {st.get('map')} {after}")
-        check(st.get("app") == "field" and not after["refused"], "the retried save reloads into the field")
+        check(st.get("app") == "field" and not after["refused"] and after["extra_initialized"],
+              "the retried save reloads with extra pages initialized")
         check(file_hash(save_path) == retried_file, "reload does not rewrite the save")
 
     if os.path.exists(args.jubilife_save):

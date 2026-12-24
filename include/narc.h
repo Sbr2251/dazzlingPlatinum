@@ -83,6 +83,7 @@ void *NARC_AllocAtEndAndReadFromMemberByIndexPair(enum NarcID narcID, int member
  * @returns: Size in bytes of the member
  */
 u32 NARC_GetMemberSizeByIndexPair(enum NarcID narcID, int memberIndex);
+u16 NARC_GetMemberCountByIndexPair(enum NarcID narcID);
 
 /*
  * Constructs a new NARC which contains an open FSFile to the corresponding archive.

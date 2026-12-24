@@ -31,6 +31,7 @@ typedef struct FxRemasterShadowFrame {
     float penumbraUnits;
 } FxRemasterShadowFrame;
 BOOL FxRemaster_CurrentShadowFrame(FxRemasterShadowFrame *out);
+void FxRemaster_SetTestSunY(float y); // headless tests; negative restores
 
 // Field teardown: drop any tag or capture a half-finished draw left behind,
 // so the next application can't inherit the field's sun.
