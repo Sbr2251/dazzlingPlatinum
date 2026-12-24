@@ -178,7 +178,7 @@ def trace_opening(s, app, seq=""):
 def close_child(s, heap):
     s.press("B", 1)
     s.step(45)
-    assert heap not in s.heaps(), (heap, sorted(s.heaps()))
+    assert heap not in s.heaps(), (heap, sorted(k for k in s.heaps() if k))
 
 
 def first_input(s, heap, lo=8, hi=40):
@@ -199,7 +199,7 @@ def first_input(s, heap, lo=8, hi=40):
             s.step(40)  # let the opening finish before closing it for real
             s.press("B", 1)
         s.step(45)
-        assert heap not in s.heaps(), ("return", heap, d, sorted(s.heaps()))
+        assert heap not in s.heaps(), ("return", heap, d, sorted(k for k in s.heaps() if k))
     return vals
 
 
@@ -480,6 +480,113 @@ def run_party_tap(args):
         assert "PARTY_MENU" not in s.heaps() and "FIELD1" in s.heaps()
 
 
+# --- Poketch shutdown -------------------------------------------------------
+
+def panel_crop(s, path):
+    """The open Poketch screen alone, so field animation cannot hide a change."""
+    s.cmd({"cmd": "panel", "open": True})
+    s.step(5)
+    s.shot(path)
+    s.cmd({"cmd": "panel", "open": False})
+    s.step(5)
+    return R.crop_image(R.load_image(path), [360, 60, 600, 450])
+
+
+def poketch_heaps(s):
+    return {k: (v["size"], v.get("used"), v.get("blocks"))
+            for k, v in s.heaps().items() if k and k.startswith("POKETCH")}
+
+
+def bag_round_trip(s, cursor):
+    if cursor is None:
+        s.open_menu(3)
+    s.press("A", 1)
+    s.step(60)
+    assert "BAG" in s.heaps() and "POKETCH_MAIN" not in s.heaps(), sorted(k for k in s.heaps() if k)
+    s.press("B", 1)
+    s.step(60)
+    assert "FIELD1" in s.heaps() and "POKETCH_MAIN" in s.heaps(), sorted(k for k in s.heaps() if k)
+
+
+def run_poketch(args):
+    """Shutdown loops and persistence for one Poketch app.
+
+    Only an idle digital watch may take the fast shutdown, so the Counter
+    and Dot Artist cases check the other half of the promise: their own
+    save-on-free work still runs, and what they stored comes back.
+    """
+    tmp = tempfile.mkdtemp(prefix="dz-poketch-")
+    save = make_save(os.path.join(tmp, "save.sav"), args.app)
+    with Session("poketch-" + args.app, args.game, save,
+                 work_root=args.work_root) as s:
+        s.boot()
+        start = panel_crop(s, os.path.join(tmp, "start.bmp"))
+        heaps0 = poketch_heaps(s)
+        assert set(heaps0) == {"POKETCH_MAIN", "POKETCH_APP"}, heaps0
+
+        def touch(x, y, frames=3):
+            s.cmd({"cmd": "touch", "x": x, "y": y, "frames": frames})
+            s.step(10)
+
+        if args.app == "counter":
+            for _ in range(3):
+                touch(114, 128)
+        elif args.app == "dot":
+            for x, y in ((20, 20), (28, 20), (36, 28), (100, 90)):
+                touch(x, y)
+        else:
+            # A held screen touch lights the backlight. The menu opens as
+            # soon as it ends, so shutdown has to cope with that activity.
+            touch(100, 90, frames=10)
+        changed = panel_crop(s, os.path.join(tmp, "changed.bmp"))
+        if args.app != "digital":
+            assert changed != start, f"{args.app} touch changed nothing"
+
+        # Repeated Bag shutdowns, then Party, with no heap drift: a leaked
+        # task or block would show up in the block counts.
+        cursor = None
+        for _ in range(3):
+            bag_round_trip(s, cursor)
+            cursor = "bag"
+        s.press("UP", 10)
+        s.step(60)
+        s.press("A", 1)
+        s.step(60)
+        assert "PARTY_MENU" in s.heaps(), sorted(k for k in s.heaps() if k)
+        s.press("B", 1)
+        s.step(60)
+        s.press("B", 10)
+        s.step(60)
+        assert poketch_heaps(s) == heaps0, (heaps0, poketch_heaps(s))
+        if args.app != "digital":
+            after = panel_crop(s, os.path.join(tmp, "after.bmp"))
+            assert after == changed, f"{args.app} state did not survive the Bag"
+
+        if args.app == "digital":
+            # The red buttons switch apps, which must never take the system
+            # shutdown path. Switch away and back, then shut down for real.
+            touch(240, 128)
+            s.step(180)
+            assert set(poketch_heaps(s)) == {"POKETCH_MAIN", "POKETCH_APP"}
+            touch(240, 64)
+            s.step(180)
+            assert poketch_heaps(s) == heaps0, (heaps0, poketch_heaps(s))
+            # The start menu keeps its cursor on Party, one above the Bag.
+            s.open_menu(1)
+            bag_round_trip(s, "bag")
+            s.press("B", 10)
+            s.step(60)
+            assert poketch_heaps(s) == heaps0, (heaps0, poketch_heaps(s))
+
+        if args.app == "dot":
+            # Save and reload: the dots come from the save, not from memory.
+            s.cmd({"cmd": "save"})
+            s.save = s.c.save_path
+            s.boot()
+            assert panel_crop(s, os.path.join(tmp, "reloaded.bmp")) == changed
+    print(f"poketch {args.app}: ok", flush=True)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -507,11 +614,17 @@ def main():
     p.add_argument("--g2", default="0")
     p.add_argument("--seq", default="")
     p.add_argument("--work-root", default=None)
+    k = sub.add_parser("poketch", help="Poketch shutdown loops and persistence")
+    k.add_argument("--game", default=os.path.join(ROOT, "build_linux_dev", "main"))
+    k.add_argument("--app", default="digital", choices=("digital", "counter", "dot"))
+    k.add_argument("--work-root", default=None)
     args = ap.parse_args()
     if args.cmd == "timing":
         run_timing(args)
     elif args.cmd == "party-tap":
         run_party_tap(args)
+    elif args.cmd == "poketch":
+        run_poketch(args)
     print("test_menu_timing: PASS")
 
 

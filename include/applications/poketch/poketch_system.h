@@ -88,6 +88,7 @@ struct PoketchSystem {
     u8 appChanging;
     u8 appStarting;
     u8 pedometerUpdated;
+    u8 fastShutdown; // this shutdown may collapse states that are already ready
     u32 buttonState;
     BOOL skipApp;
     u32 appSkipTimer;

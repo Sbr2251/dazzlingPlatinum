@@ -203,6 +203,17 @@ static BOOL State_UpdateApp(PoketchDigitalWatch *appData)
 {
     if (appData->shouldExit) {
         ChangeState(appData, STATE_SHUTDOWN);
+
+        if (appData->poketchSys->fastShutdown
+            && appData->poketchSys->systemState == POKETCH_SYSTEM_SHUTDOWN) {
+            if (!PoketchDigitalWatchGraphics_NoActiveTasks(appData->graphics)) {
+                appData->poketchSys->fastShutdown = FALSE;
+                return FALSE;
+            }
+            // An app change never sets this flag, so only an idle watch in a
+            // system shutdown unloads in the pass that observes the exit.
+            return State_UnloadApp(appData);
+        }
         return FALSE;
     }
 
@@ -230,8 +241,13 @@ static BOOL State_UnloadApp(PoketchDigitalWatch *appData)
     case 0:
         PoketchDigitalWatchGraphics_StartTask(appData->graphics, DIGITAL_WATCH_GRAPHICS_FREE);
         appData->subState++;
-        break;
-
+        if (!appData->poketchSys->fastShutdown) {
+            break;
+        }
+        // The free task ran as it started, so check it in this pass. It
+        // stays scheduled if it is somehow still active, and this state
+        // simply reports that the app is not done yet.
+        // fall through
     case 1:
         if (PoketchDigitalWatchGraphics_NoActiveTasks(appData->graphics)) {
             return TRUE;

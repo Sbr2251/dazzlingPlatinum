@@ -9,6 +9,7 @@
 #include "applications/poketch/poketch_graphics.h"
 #include "applications/poketch/poketch_task.h"
 #include "field/field_system_decl.h"
+#include "port/sim_config_prj.h"
 
 #include "bg_window.h"
 #include "enums.h"
@@ -177,6 +178,18 @@ void PoketchSystem_Create(FieldSystem *fieldSystem, PoketchSystem **poketchSys, 
 void PoketchSystem_StartShutdown(PoketchSystem *poketchSys)
 {
     if (poketchSys->systemState != POKETCH_SYSTEM_SHUTDOWN && poketchSys->systemState != POKETCH_SYSTEM_UNLOAD) {
+        // Decide from the state the shutdown starts in, so a watch that is
+        // initializing, switching apps or still animating keeps the normal
+        // path for the whole shutdown. The watch clears this again if its
+        // own graphics queue is busy, which only it can see.
+        poketchSys->fastShutdown = SIM_Config_prj_GetConfig()->fieldFastRebuild
+            && poketchSys->systemState == POKETCH_SYSTEM_UPDATE
+            && poketchSys->subState == 0
+            && poketchSys->appState == POKETCH_APP_STATE_UPDATE
+            && poketchSys->loadedAppID == POKETCH_APPID_DIGITALWATCH
+            && !poketchSys->appChanging
+            && !poketchSys->appStarting
+            && PoketchGraphics_NoActiveTasks(poketchSys->taskData);
         PoketchSystem_SetState(poketchSys, POKETCH_SYSTEM_SHUTDOWN);
     }
 }
@@ -232,6 +245,7 @@ static BOOL PoketchSystem_InitInternal(PoketchSystem *poketchSys)
         poketchSys->pedometerUpdated = FALSE;
         poketchSys->appChanging = FALSE;
         poketchSys->appStarting = FALSE;
+        poketchSys->fastShutdown = FALSE;
         poketchSys->loadedAppID = POKETCH_APPID_NONE;
         poketchSys->appState = POKETCH_APP_STATE_NONE;
         poketchSys->buttonState = BUTTON_MANAGER_STATE_NULL;
@@ -272,16 +286,23 @@ static void PoketchSystem_MainTask(SysTask *task, void *system)
         }
 
         sPoketchEvents[poketchSys->systemState](poketchSys);
-    } else {
-        GF_ASSERT(poketchSys->systemState == POKETCH_SYSTEM_UNLOAD);
-        *(poketchSys->poketchSysPtr) = NULL;
 
-        PoketchSystem_Shutdown(poketchSys);
-        Heap_Free(poketchSys);
-        SysTask_Done(task);
-        Heap_Destroy(HEAP_ID_POKETCH_MAIN);
-        Heap_Destroy(HEAP_ID_POKETCH_APP);
+        if (!poketchSys->fastShutdown || poketchSys->systemState != POKETCH_SYSTEM_UNLOAD) {
+            return;
+        }
+        // The shutdown event found everything ready and reached the unload
+        // state, so this scheduled pass finishes the cleanup below instead
+        // of spending another frame noticing that it can.
     }
+
+    GF_ASSERT(poketchSys->systemState == POKETCH_SYSTEM_UNLOAD);
+    *(poketchSys->poketchSysPtr) = NULL;
+
+    PoketchSystem_Shutdown(poketchSys);
+    Heap_Free(poketchSys);
+    SysTask_Done(task);
+    Heap_Destroy(HEAP_ID_POKETCH_MAIN);
+    Heap_Destroy(HEAP_ID_POKETCH_APP);
 }
 
 static void PoketchSystem_PostRender(SysTask *, void *system)
@@ -470,11 +491,19 @@ static void PoketchEvent_OnShutdown(PoketchSystem *poketchSys)
         }
         break;
     case 2:
-        if (PoketchSystem_IsAppShutdown(poketchSys)) {
-            PoketchGraphics_StartTask(poketchSys->taskData, TASK_FREE_TILEMAP);
-            poketchSys->subState = 3;
+        if (!PoketchSystem_IsAppShutdown(poketchSys)) {
+            break;
         }
-        break;
+        // Starting a graphics task runs it once here, so a ready shutdown
+        // can test whether it finished instead of waiting a frame. If the
+        // task is still active, the next state just yields below; nothing
+        // restarts it.
+        PoketchGraphics_StartTask(poketchSys->taskData, TASK_FREE_TILEMAP);
+        poketchSys->subState = 3;
+        if (!poketchSys->fastShutdown) {
+            break;
+        }
+        // fall through
     case 3:
         if (PoketchGraphics_NoActiveTasks(poketchSys->taskData)) {
             PoketchSystem_UnloadApp(poketchSys);
