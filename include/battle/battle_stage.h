@@ -207,6 +207,7 @@ struct ManagedSprite;
 // Gen 5 billboards (BattleGen5Cam_GetCopyMap); the sprites keep their legacy positions for
 // the animation code.
 void BattleStage_DrawAnimSpriteManager(struct SpriteManager *manager, struct ManagedSprite *const *copies, const s8 *copyBattlers, const s16 (*copyAnchors)[2], int count);
+void BattleStage_DrawEffectSpriteManager(struct SpriteManager *manager);
 
 // Move compatibility (chunk 5; docs/living_battle_stage/compat.md). The critic reads these
 // from RAM at sBattleStage+96; they are zeroed per battle with the rest of sBattleStage.

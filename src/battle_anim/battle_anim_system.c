@@ -183,6 +183,7 @@ static void BattleAnimScriptCmd_JumpIfEqual(BattleAnimSystem *system);
 // The battle anim system whose OAM copies of battlers BattleAnimSystem_DrawPokemonSprites draws
 // on the Gen 5 billboards (BattleStage_DrawAnimSpriteManager), and each copy's battler
 static BattleAnimSystem *sCopySystem;
+static BattleAnimSystem *sEffectSystem;
 // Gen 5: a background restore (RestoreBg) has put the normal battle background back on BG3,
 // so the arena comes back for the rest of its fade (BattleAnimSystem_UpdateStageSuppress)
 static BOOL sBgRestoreShowsBase;
@@ -389,6 +390,7 @@ BattleAnimSystem *BattleAnimSystem_New(enum HeapID heapID)
 
     system->bgTrackingTask = NULL;
     system->isActive = TRUE;
+    sEffectSystem = system;
 
     return system;
 }
@@ -994,6 +996,9 @@ BOOL BattleAnimSystem_Delete(BattleAnimSystem *system)
     if (sCopySystem == system) {
         sCopySystem = NULL;
     }
+    if (sEffectSystem == system) {
+        sEffectSystem = NULL;
+    }
 
     Heap_Free(system->context);
     Heap_Free(system);
@@ -1280,6 +1285,24 @@ void BattleAnimSystem_DrawPokemonSprites(SpriteManager *manager)
     }
 
     SpriteSystem_DrawSprites(manager);
+}
+
+BOOL BattleAnimSystem_DrawEffectSprites(SpriteManager *manager)
+{
+    BattleAnimSystem *system = sEffectSystem;
+
+    if (system == NULL || manager == NULL || BattleAnimSystem_IsContest(system) == TRUE || !SIM_Battle3D_Gen5Enabled()) {
+        return FALSE;
+    }
+
+    for (int i = 0; i < BATTLE_ANIM_SCRIPT_MAX_SPRITE_MANAGERS; i++) {
+        if (system->spriteManagers[i] == manager) {
+            BattleStage_DrawEffectSpriteManager(manager);
+            return TRUE;
+        }
+    }
+
+    return FALSE;
 }
 
 int BattleAnimSystem_DebugGetPokemonSpriteCopies(ManagedSprite **sprites, s8 *battlers, s16 (*anchors)[2], int max)
@@ -3035,7 +3058,9 @@ static void BattleAnimSystem_FillFullScreenSwitchBg(BgConfig *bgConfig, enum BgL
     u32 bufBytes = bgConfig->bgs[bgLayer].bufferSize;
     u32 screenSize = bgConfig->bgs[bgLayer].screenSize;
     BOOL wideBlocks = (screenSize == BG_SCREEN_SIZE_512x256 || screenSize == BG_SCREEN_SIZE_512x512) && bufBytes >= 0x1000;
+    BOOL tallBlocks = (screenSize == BG_SCREEN_SIZE_512x512) && bufBytes >= 0x2000;
     int blockCount = wideBlocks ? 2 : 1;
+    BOOL changed = FALSE;
 
     if (wideBlocks) {
         BOOL leftNonZero = FALSE, rightNonZero = FALSE;
@@ -3045,10 +3070,10 @@ static void BattleAnimSystem_FillFullScreenSwitchBg(BgConfig *bgConfig, enum BgL
         }
         if (leftNonZero && !rightNonZero) {
             memcpy(&tilemap[1024], &tilemap[0], 32 * 32 * sizeof(u16));
+            changed = TRUE;
         }
     }
 
-    BOOL changed = FALSE;
     for (int blk = 0; blk < blockCount; blk++) {
         u16 *base = &tilemap[blk * 1024];
         int lastFilledRow = -1;
@@ -3077,10 +3102,26 @@ static void BattleAnimSystem_FillFullScreenSwitchBg(BgConfig *bgConfig, enum BgL
         }
         if (lowerEmpty) {
             int altRow = lastFilledRow > 0 ? lastFilledRow - 1 : lastFilledRow;
-            for (int r = 18; r < 24; r++) {
+            for (int r = 18; r < 32; r++) {
                 int srcRow = ((r - 18) & 1) == 0 ? lastFilledRow : altRow;
                 memcpy(&base[r * 32], &base[srcRow * 32], 32 * sizeof(u16));
             }
+            changed = TRUE;
+        }
+    }
+
+    if (tallBlocks) {
+        BOOL botLeftNonZero = FALSE, botRightNonZero = FALSE;
+        for (int i = 0; i < 32 * 24; i++) {
+            if ((tilemap[2048 + i] & 0x3FF) != 0) botLeftNonZero = TRUE;
+            if ((tilemap[3072 + i] & 0x3FF) != 0) botRightNonZero = TRUE;
+        }
+        if (!botLeftNonZero) {
+            memcpy(&tilemap[2048], &tilemap[0], 32 * 32 * sizeof(u16));
+            changed = TRUE;
+        }
+        if (!botRightNonZero) {
+            memcpy(&tilemap[3072], &tilemap[1024], 32 * 32 * sizeof(u16));
             changed = TRUE;
         }
     }
@@ -4295,13 +4336,6 @@ static void BattleAnimScriptCmd_AddSpriteWithFunc(BattleAnimSystem *system)
 
     template.x = BattleAnimUtil_GetBattlerPos(system, defender, BATTLE_ANIM_POSITION_MON_X);
     template.y = BattleAnimUtil_GetBattlerPos(system, defender, BATTLE_ANIM_POSITION_MON_Y);
-    if (!BattleAnimSystem_IsContest(system) && SIM_Battle3D_Gen5Enabled()) {
-        BattleGen5CopyMap map;
-        if (BattleGen5Cam_GetCopyMap(defender, &map)) {
-            template.x = (s16)map.x;
-            template.y = (s16)map.y;
-        }
-    }
     template.z = 0;
     template.animIdx = 0;
     template.priority = 100;
@@ -4351,13 +4385,6 @@ static void BattleAnimScriptCmd_AddSprite(BattleAnimSystem *system)
 
     template.x = BattleAnimUtil_GetBattlerPos(system, defender, BATTLE_ANIM_POSITION_MON_X);
     template.y = BattleAnimUtil_GetBattlerPos(system, defender, BATTLE_ANIM_POSITION_MON_Y);
-    if (!BattleAnimSystem_IsContest(system) && SIM_Battle3D_Gen5Enabled()) {
-        BattleGen5CopyMap map;
-        if (BattleGen5Cam_GetCopyMap(defender, &map)) {
-            template.x = (s16)map.x;
-            template.y = (s16)map.y;
-        }
-    }
     template.z = 0;
     template.animIdx = 0;
     template.priority = 100;

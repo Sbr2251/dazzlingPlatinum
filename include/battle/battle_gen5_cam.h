@@ -66,6 +66,10 @@ void BattleGen5Cam_SetBlinkHidden(int battler, BOOL hidden);
 void BattleGen5Cam_SetSpriteRef(int battler, int footRow, float spriteScale, int yOffset);
 void BattleGen5Cam_SetSpriteBounds(int battler, int topRow, int bottomRow);
 BOOL BattleGen5Cam_GetLegacyRemap(float out[6]);
+BOOL BattleGen5Cam_GetLegacyRemapForProjection(float out[6], BOOL isPersp);
+// 2D pixel affine map (a, b, tx, c, d, ty) from legacy 256x192 DS sprite coords to live 2D screen
+// coords (342x192 in wide mode, 256x192 in 4:3) for battle-anim OAM effect sprites.
+BOOL BattleGen5Cam_GetSprite2DRemap(float out[6]);
 
 // The legacy sprite's offset from its resting place (DS pixels), reported every frame: during
 // move animations it moves the battler's billboard by as much (lunges, recoils, shakes, dodges).

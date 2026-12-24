@@ -12,13 +12,13 @@ L_1:
 L_2:
     StageCameraMove STAGE_CAMERA_FOCUS_ATTACKER, 85, 8, 0, 10
 L_3:
-    CreateEmitter 0, 4, EMITTER_CB_NONE
-    CreateEmitter 0, 0, EMITTER_CB_NONE
-    CreateEmitter 0, 1, EMITTER_CB_NONE
+    CreateEmitter 0, 4, EMITTER_CB_SET_POS_TO_ATTACKER
+    CreateEmitter 0, 0, EMITTER_CB_SET_POS_TO_ATTACKER
+    CreateEmitter 0, 1, EMITTER_CB_SET_POS_TO_ATTACKER
     PlayLoopedSoundEffectC SEQ_SE_DP_W028_sseq, 2, 12
     Delay 55
     StageCameraMove STAGE_CAMERA_FOCUS_BETWEEN, 95, -4, 0, 8
-    CreateEmitter 0, 2, EMITTER_CB_NONE
+    CreateEmitter 0, 2, EMITTER_CB_SET_POS_TO_ATTACKER
     Func_MoveEmitterA2BLinear 0, 0, 0, 0, 8, 255, EMITTER_ANIMATION_MODE_ATK_TO_DEF, SKIP_F(4)
     StageCameraShake 3, 8
     CreateEmitter 0, 3, EMITTER_CB_SET_POS_TO_DEFENDER

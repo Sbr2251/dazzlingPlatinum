@@ -431,7 +431,10 @@ typedef struct Gen5CamState {
     // Legacy 2D move effects -> Gen 5 billboards (BattleGen5Cam_GetLegacyRemap)
     Gen5SpriteRef spriteRef[SIM_BATTLE3D_MAX_BATTLERS];
     BOOL remapValid;
-    float remap[6]; // a, b, tx, c, d, ty in NDC: x' = a x + b y + tx, y' = c x + d y + ty
+    float remap[6]; // a, b, tx, c, d, ty in NDC (ORTHO): x' = a x + b y + tx, y' = c x + d y + ty
+    float remapPersp[6]; // same for PERSPECTIVE particle systems (WORLD_POS_TYPE_NORMAL persp NDC)
+    BOOL sprite2DRemapValid;
+    float sprite2DRemap[6]; // a, b, tx, c, d, ty in 2D screen pixels for OAM effect sprites
     BattleGen5CopyMap copyMap[SIM_BATTLE3D_MAX_BATTLERS];
     Gen5CopyFrame copyFrame[SIM_BATTLE3D_MAX_BATTLERS];
     float legacyOffset[SIM_BATTLE3D_MAX_BATTLERS][2]; // the legacy sprite's move-animation offset, DS px
@@ -1594,6 +1597,14 @@ static BOOL ProjectorPoint(const Gen5Projector *p, const float w[3], float *nx, 
 #define LEGACY_PLAYER_NDC_Y (1.0f - LEGACY_PARTICLE_PLAYER_Y / 96.0f)
 #define LEGACY_ENEMY_NDC_X (LEGACY_PARTICLE_ENEMY_X / 128.0f - 1.0f)
 #define LEGACY_ENEMY_NDC_Y (1.0f - LEGACY_PARTICLE_ENEMY_Y / 96.0f)
+// Perspective projection of WORLD_POS_TYPE_NORMAL through ParticleSystem's default camera
+// (eye=(0,0,4), target=(0,0,0), halfFov=45 deg, aspect=4/3):
+//   player (-2.3477, -1.334, +0.0156), d=3.9844 -> NDC (-0.44192, -0.33481)
+//   enemy  (+2.6992, +1.0742, -1.2812), d=5.2812 -> NDC (+0.38332, +0.20340)
+#define LEGACY_PLAYER_PERSP_NDC_X (-0.44192f)
+#define LEGACY_PLAYER_PERSP_NDC_Y (-0.33481f)
+#define LEGACY_ENEMY_PERSP_NDC_X  (0.38332f)
+#define LEGACY_ENEMY_PERSP_NDC_Y  (0.20340f)
 
 // The world point of a battler's sprite under the texel (col, row) of its 128x96 stream canvas,
 // as fx_battle_gen5.cpp draws it. As Black 2's MCSS (UpdateMcss): in the image plane, its origin
@@ -1687,29 +1698,19 @@ static void BillboardPoint(const Gen5Projector *p, BOOL isPlayer, float modelSca
     BillboardCanvasPoint(p, isPlayer, modelScale, ref, col, row, out, outQuadH, outSpriteScale);
 }
 
-// The billboard point of a battler's particle position: where it is in the legacy sprite's frame
-static void LegacyRefPoint(const Gen5Projector *p, BOOL isPlayer, float modelScale, const Gen5SpriteRef *ref, float out[3])
+// The billboard point of a battler's visual torso center (matching UpdateCopyMap) so particle
+// effects authored at WORLD_POS_TYPE_NORMAL land on the Gen 5 sprite's body rather than its feet.
+static void LegacyRefPoint(const Gen5Projector *p, int battler, BOOL isPlayer, float modelScale, const Gen5SpriteRef *ref, float out[3])
 {
-    int yOffset = (ref != NULL && ref->valid) ? ref->yOffset : 0;
-    float frameX, frameY;
+    const Gen5CopyFrame *cf = (battler >= 0 && battler < SIM_BATTLE3D_MAX_BATTLERS) ? &sG5.copyFrame[battler] : NULL;
 
-    if (isPlayer) {
-        frameX = LEGACY_PARTICLE_PLAYER_X - BATTLER_POS_SOLO_PLAYER_X + 40.0f;
-        frameY = LEGACY_PARTICLE_PLAYER_Y - (float)(BATTLER_POS_SOLO_PLAYER_Y + yOffset) + 40.0f;
+    if (cf != NULL && cf->valid) {
+        BillboardCanvasPoint(p, isPlayer, modelScale, ref, cf->centreU, cf->centreV, out, NULL, NULL);
     } else {
-        frameX = LEGACY_PARTICLE_ENEMY_X - BATTLER_POS_SOLO_ENEMY_X + 40.0f;
-        frameY = LEGACY_PARTICLE_ENEMY_Y - (float)(BATTLER_POS_SOLO_ENEMY_Y + yOffset) + 40.0f;
-        // A hovering foe's legacy sprite is drawn shadow.height pixels higher than its position
-        // (pokemon_sprite.c), while its particle position stays put: on the DS the point sits
-        // that much lower in the sprite's frame. As an MCSS the canvas is placed by the sprite
-        // itself (Black 2's origin or the raised feet), so the point must carry the height.
-        // The legacy billboard got it by leaving the foe's elevation out of its canvas points.
-        if (sG5.mcss[1].valid) {
-            frameY += (float)sG5ElevPx[1];
-        }
+        float spriteScale0 = (ref != NULL && ref->valid) ? ref->spriteScale : (isPlayer ? 1.75f : 1.0f);
+        BillboardCanvasPoint(p, isPlayer, modelScale, ref, (float)MON_STREAM_ANCHOR_U,
+            (float)MON_STREAM_GROUND_V - 40.0f / spriteScale0, out, NULL, NULL);
     }
-
-    BillboardPoint(p, isPlayer, modelScale, ref, frameX, frameY, out, NULL, NULL);
 }
 
 // The least view depth of a battler for the two-battler fit at the current camera
@@ -1793,13 +1794,16 @@ static void UpdateLegacyRemap(const SIM_Battle3DFrame *frame)
     Gen5Projector now;
     float refP[3], refE[3];
     float pX, pY, pD, eX, eY, eD;
-    float m[6];
+    float m[6], mp[6], ms[6];
     float scaleP = SINGLE_PLAYER_MON_SCALE * sG5.scaleMul[0];
     float scaleE = SINGLE_ENEMY_MON_SCALE * sG5.scaleMul[1];
     float aspect = (frame->camAspect > 0.25f) ? frame->camAspect : 0.25f;
+    float width2D = BattleHud_IsWidePixelMode() ? 342.0f : 256.0f;
     BOOL okP, okE;
+    BOOL have2D = FALSE;
 
     sG5.remapValid = FALSE;
+    sG5.sprite2DRemapValid = FALSE;
     sG5.copyMap[0].valid = FALSE;
     sG5.copyMap[1].valid = FALSE;
 
@@ -1814,33 +1818,29 @@ static void UpdateLegacyRemap(const SIM_Battle3DFrame *frame)
         int i;
         for (i = 0; i < 2; ++i) {
             BOOL isPlayer = frame->battlers[i].isPlayer ? TRUE : FALSE;
-            UpdateCopyMap(&now, i, isPlayer, isPlayer ? scaleP : scaleE, BattleHud_IsWidePixelMode() ? 342.0f : 256.0f);
+            UpdateCopyMap(&now, i, isPlayer, isPlayer ? scaleP : scaleE, width2D);
         }
     }
-    LegacyRefPoint(&now, TRUE, scaleP, &sG5.spriteRef[0], refP);
-    LegacyRefPoint(&now, FALSE, scaleE, &sG5.spriteRef[1], refE);
+    LegacyRefPoint(&now, 0, TRUE, scaleP, &sG5.spriteRef[0], refP);
+    LegacyRefPoint(&now, 1, FALSE, scaleE, &sG5.spriteRef[1], refE);
     okP = ProjectorPoint(&now, refP, &pX, &pY, &pD);
     okE = ProjectorPoint(&now, refE, &eX, &eY, &eD);
 
     if (okP && okE && pD >= REMAP_MIN_FIT_DEPTH && eD >= REMAP_MIN_FIT_DEPTH && !(sG5.moveCamOnTarget && sG5.awayFromHome)) {
-        // Both battlers well in view: the similarity through both battlers' particle positions,
-        // for an effect that crosses the field (the foe's attack at home). It maps both exactly
-        // with no stretch (a per-axis fit stretched the effects ~1.8x vertically at the resting
-        // view); its rotation follows the line between the two pads.
         const float lP[2] = { LEGACY_PLAYER_NDC_X, LEGACY_PLAYER_NDC_Y };
         const float lE[2] = { LEGACY_ENEMY_NDC_X, LEGACY_ENEMY_NDC_Y };
+        const float lPp[2] = { LEGACY_PLAYER_PERSP_NDC_X, LEGACY_PLAYER_PERSP_NDC_Y };
+        const float lEp[2] = { LEGACY_ENEMY_PERSP_NDC_X, LEGACY_ENEMY_PERSP_NDC_Y };
         const float vP[2] = { pX, pY };
         const float vE[2] = { eX, eY };
-
-        SimilarityFit(aspect, lP, lE, vP, vE, m);
         int anchor = sG5.remapAnchor;
 
+        SimilarityFit(aspect, lP, lE, vP, vE, m);
+        SimilarityFit(aspect, lPp, lEp, vP, vE, mp);
+
         if (anchor >= 0 && anchor < 2 && sG5.copyMap[anchor].valid) {
-            // An effect centred on one battler (a status move on its user, a secondary
-            // animation): no rotation, the battler's own billboard scale, exact at its particle
-            // position. The similarity's rotation (~20 degrees at the resting view, from the
-            // steeper line between the Gen 5 pads) tilts swords, rings and glints visibly.
             const float *la = IsPlayerBattler(anchor) ? lP : lE;
+            const float *lap = IsPlayerBattler(anchor) ? lPp : lEp;
             const float *va = IsPlayerBattler(anchor) ? vP : vE;
             float unit = sG5.copyMap[anchor].moveY / 96.0f; // display units per legacy pixel
 
@@ -1850,24 +1850,57 @@ static void UpdateLegacyRemap(const SIM_Battle3DFrame *frame)
             m[3] = 0.0f;
             m[4] = unit * 96.0f;
             m[5] = va[1] - m[4] * la[1];
+
+            mp[0] = m[0];
+            mp[1] = 0.0f;
+            mp[2] = va[0] - mp[0] * lap[0];
+            mp[3] = 0.0f;
+            mp[4] = m[4];
+            mp[5] = va[1] - mp[4] * lap[1];
+
+            // 2D effect sprite map anchored on this battler's legacy sprite center (no rotation)
+            {
+                float lx = IsPlayerBattler(anchor) ? (float)BATTLER_POS_SOLO_PLAYER_X : (float)BATTLER_POS_SOLO_ENEMY_X;
+                float ly = IsPlayerBattler(anchor) ? (float)BATTLER_POS_SOLO_PLAYER_Y : (float)BATTLER_POS_SOLO_ENEMY_Y;
+                float sx = sG5.copyMap[anchor].moveX;
+                float sy = sG5.copyMap[anchor].moveY;
+                ms[0] = sx;
+                ms[1] = 0.0f;
+                ms[2] = sG5.copyMap[anchor].x - sx * lx;
+                ms[3] = 0.0f;
+                ms[4] = sy;
+                ms[5] = sG5.copyMap[anchor].y - sy * ly;
+                have2D = TRUE;
+            }
+        } else if (sG5.copyMap[0].valid && sG5.copyMap[1].valid) {
+            // Two-battler 2D pixel affine (no rotation, exact at both solo sprite centers)
+            float dxL = (float)(BATTLER_POS_SOLO_ENEMY_X - BATTLER_POS_SOLO_PLAYER_X);
+            float dyL = (float)(BATTLER_POS_SOLO_ENEMY_Y - BATTLER_POS_SOLO_PLAYER_Y);
+            float sx = (sG5.copyMap[1].x - sG5.copyMap[0].x) / dxL;
+            float sy = (sG5.copyMap[1].y - sG5.copyMap[0].y) / dyL;
+            ms[0] = sx;
+            ms[1] = 0.0f;
+            ms[2] = sG5.copyMap[0].x - sx * (float)BATTLER_POS_SOLO_PLAYER_X;
+            ms[3] = 0.0f;
+            ms[4] = sy;
+            ms[5] = sG5.copyMap[0].y - sy * (float)BATTLER_POS_SOLO_PLAYER_Y;
+            have2D = TRUE;
         }
     } else {
-        // The move close-up on the target (the attacker is beside or behind the camera): a
-        // similarity about the target at its billboard's own scale, so the effect lands on it
-        // in proportion to it. The switch from the fit happens as the move starts, before its
-        // effects.
         BOOL onPlayer = (sG5.moveCamOnTarget && sG5.moveDefender >= 0 && IsPlayerBattler(sG5.moveDefender)) ? TRUE : FALSE;
+        int tgtIdx = onPlayer ? 0 : 1;
         float fX = onPlayer ? pX : eX, fY = onPlayer ? pY : eY, fD = onPlayer ? pD : eD;
         float lX = onPlayer ? LEGACY_PLAYER_NDC_X : LEGACY_ENEMY_NDC_X;
         float lY = onPlayer ? LEGACY_PLAYER_NDC_Y : LEGACY_ENEMY_NDC_Y;
+        float lXp = onPlayer ? LEGACY_PLAYER_PERSP_NDC_X : LEGACY_ENEMY_PERSP_NDC_X;
+        float lYp = onPlayer ? LEGACY_PLAYER_PERSP_NDC_Y : LEGACY_ENEMY_PERSP_NDC_Y;
         float quadH, spriteScale, unit, w[3];
 
         if (onPlayer ? !okP : !okE) {
             return;
         }
 
-        // A legacy pixel is a frame pixel of the copy: 1 / spriteScale canvas texels of quadH / 96
-        BillboardPoint(&now, onPlayer, onPlayer ? scaleP : scaleE, &sG5.spriteRef[onPlayer ? 0 : 1], 40.0f, 40.0f, w, &quadH, &spriteScale);
+        BillboardPoint(&now, onPlayer, onPlayer ? scaleP : scaleE, &sG5.spriteRef[tgtIdx], 40.0f, 40.0f, w, &quadH, &spriteScale);
         unit = quadH / 96.0f / spriteScale / fD;
         m[0] = unit * now.fx * 128.0f;
         m[1] = 0.0f;
@@ -1875,6 +1908,27 @@ static void UpdateLegacyRemap(const SIM_Battle3DFrame *frame)
         m[4] = unit * now.fy * 96.0f;
         m[2] = fX - m[0] * lX;
         m[5] = fY - m[4] * lY;
+
+        mp[0] = m[0];
+        mp[1] = 0.0f;
+        mp[3] = 0.0f;
+        mp[4] = m[4];
+        mp[2] = fX - mp[0] * lXp;
+        mp[5] = fY - mp[4] * lYp;
+
+        if (sG5.copyMap[tgtIdx].valid) {
+            float lx = onPlayer ? (float)BATTLER_POS_SOLO_PLAYER_X : (float)BATTLER_POS_SOLO_ENEMY_X;
+            float ly = onPlayer ? (float)BATTLER_POS_SOLO_PLAYER_Y : (float)BATTLER_POS_SOLO_ENEMY_Y;
+            float sx = sG5.copyMap[tgtIdx].moveX;
+            float sy = sG5.copyMap[tgtIdx].moveY;
+            ms[0] = sx;
+            ms[1] = 0.0f;
+            ms[2] = sG5.copyMap[tgtIdx].x - sx * lx;
+            ms[3] = 0.0f;
+            ms[4] = sy;
+            ms[5] = sG5.copyMap[tgtIdx].y - sy * ly;
+            have2D = TRUE;
+        }
     }
 
     if (!(m[0] > 0.05f && m[0] < 8.0f && m[4] > 0.05f && m[4] < 8.0f && fabsf(m[1]) < 8.0f && fabsf(m[3]) < 8.0f
@@ -1883,7 +1937,13 @@ static void UpdateLegacyRemap(const SIM_Battle3DFrame *frame)
     }
 
     memcpy(sG5.remap, m, sizeof(sG5.remap));
+    memcpy(sG5.remapPersp, mp, sizeof(sG5.remapPersp));
     sG5.remapValid = TRUE;
+
+    if (have2D && ms[0] > 0.05f && ms[0] < 8.0f && ms[4] > 0.05f && ms[4] < 8.0f) {
+        memcpy(sG5.sprite2DRemap, ms, sizeof(sG5.sprite2DRemap));
+        sG5.sprite2DRemapValid = TRUE;
+    }
 }
 
 // Black 2's MultiCellSprite model for this frame (pokebw2 view_multi_cell_sprite.c,
@@ -2081,13 +2141,28 @@ BOOL BattleGen5Cam_GetCopyMap(int battler, BattleGen5CopyMap *out)
     return TRUE;
 }
 
-BOOL BattleGen5Cam_GetLegacyRemap(float out[6])
+BOOL BattleGen5Cam_GetLegacyRemapForProjection(float out[6], BOOL isPersp)
 {
     if (!sG5.remapValid || !BattleGen5Cam_IsDriving()) {
         return FALSE;
     }
 
-    memcpy(out, sG5.remap, sizeof(sG5.remap));
+    memcpy(out, isPersp ? sG5.remapPersp : sG5.remap, sizeof(sG5.remap));
+    return TRUE;
+}
+
+BOOL BattleGen5Cam_GetLegacyRemap(float out[6])
+{
+    return BattleGen5Cam_GetLegacyRemapForProjection(out, FALSE);
+}
+
+BOOL BattleGen5Cam_GetSprite2DRemap(float out[6])
+{
+    if (!sG5.sprite2DRemapValid || !BattleGen5Cam_IsDriving()) {
+        return FALSE;
+    }
+
+    memcpy(out, sG5.sprite2DRemap, sizeof(sG5.sprite2DRemap));
     return TRUE;
 }
 
