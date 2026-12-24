@@ -200,16 +200,17 @@ void TestModes() {
     for (int cap = 0; cap < 2; ++cap)
       for (int ff = 0; ff < 2; ++ff)
         for (int uncapped = 0; uncapped < 2; ++uncapped)
-          Eq("deadline gate",
-             SIM_Clock_ShouldUseDeadline(paced, cap, ff, uncapped),
-             paced && cap && !(ff && uncapped));
+          for (int failed = 0; failed < 2; ++failed)
+            Eq("deadline gate",
+               SIM_Clock_ShouldUseDeadline(paced, cap, ff, uncapped, failed),
+               (paced || failed) && cap && !(ff && uncapped));
   // An uncapped stretch leaves no phase behind, so pacing resumes from the
   // first paced timestamp rather than from a stale lattice.
   {
     Pair p;
     int64_t d = p.Advance("before uncapped", start, false, false, 4.0);
     for (int i = 0; i < 1000; ++i) {
-      Eq("uncapped bypass", SIM_Clock_ShouldUseDeadline(1, 1, 1, 1), 0);
+      Eq("uncapped bypass", SIM_Clock_ShouldUseDeadline(1, 1, 1, 1, 1), 0);
       p.Reset();  // what the caller's not-paced branch does each frame
     }
     int64_t resume = d + 7 * kMs;
@@ -241,6 +242,7 @@ struct Sim {
   uint32_t displayId = 1;
   int32_t width = 1920, height = 1080;
   bool gl = false, blocking = true, cap = true, vsync = true;
+  bool swapFailed = false;   // the driver refused vsync; swaps are free
   bool ff = false, uncapped = false, paused = false, headless = false;
   double ffSpeed = 4.0;
   int64_t work = 4 * kMs;         // comfortably under budget
@@ -275,7 +277,7 @@ struct Sim {
       SIM_Clock_ResetPhase(&clock);
       ++resets;
     }
-    if (SIM_Clock_ShouldUseDeadline(policy.deadline_paced, cap, ff, uncapped)) {
+    if (SIM_Clock_ShouldUseDeadline(policy.deadline_paced, cap, ff, uncapped, swapFailed)) {
       const int64_t deadline =
           SIM_Clock_AdvanceVblankTick(&clock, t, ff, paused, ffSpeed);
       const int64_t wait = SIM_Clock_WaitNs(deadline, t);
@@ -283,7 +285,7 @@ struct Sim {
     } else {
       SIM_Clock_ResetPhase(&clock);
     }
-    if (blocking && policy.swap_interval > 0 && actualMilliHz > 0) {
+    if (blocking && !swapFailed && policy.swap_interval > 0 && actualMilliHz > 0) {
       const int interval = gl ? policy.swap_interval : 1;
       int64_t k = t <= refreshPhase
                       ? 0
@@ -427,6 +429,44 @@ void TestDisplaySpeeds() {
   Sim unknown60 = At(60000, false, true);
   unknown60.reportedMilliHz = 0;
   Eq("unknown 60 Hz", unknown60.Speed(), 600);
+}
+
+void TestFailedVsync() {
+  // The driver refused swap control, so swaps are free at every rate. The
+  // display policy doesn't change -- near 60 and unknown still ask for
+  // interval 1 with no deadline of their own -- and the separate fallback
+  // is what keeps a capped game at 60.
+  for (int32_t rate : {50000, 59940, 60000, 62000, 75000, 120000}) {
+    Sim sim = At(rate, true, true);
+    sim.swapFailed = true;
+    Near("failed vsync keeps the cap", sim.Speed(), 600, 1);
+  }
+  Sim unknown = At(75000, true, true);
+  unknown.reportedMilliHz = 0;
+  unknown.swapFailed = true;
+  Near("failed vsync at an unknown rate", unknown.Speed(), 600, 1);
+  Eq("unknown still asks for interval 1", unknown.lastSwapInterval, 1);
+  Sim capOff = At(60000, true, true);
+  capOff.swapFailed = true;
+  capOff.cap = false;
+  Eq("cap off beats a failed setter", capOff.Speed(), 2500);
+  Eq("cap off never sleeps", capOff.sleeps, 0);
+  Sim headless = At(60000, true, true);
+  headless.swapFailed = true;
+  headless.headless = true;
+  headless.ff = headless.uncapped = true;   // what headless sets in the game
+  headless.Speed();
+  Eq("control never paced by a failed setter", headless.sleeps, 0);
+  // Recovery: the deadline paced the broken stretch, then vsync took over
+  // and the settled window contains no sleeps at all.
+  Sim rec = At(60000, true, true);
+  rec.swapFailed = true;
+  rec.RunUntil(2 * kSec);
+  Check(rec.sleeps > 100, "broken stretch was deadline paced", rec.sleeps, 100);
+  rec.swapFailed = false;
+  const long long sleeps = rec.sleeps;
+  Near("recovered vsync holds 60", rec.Speed(), 600, 1);
+  Eq("no sleeps after recovery", rec.sleeps, sleeps);
 }
 
 void TestTogglesAndHitches() {
@@ -578,6 +618,7 @@ int main() {
   TestPolicy();
   TestPacingStateChanges();
   TestDisplaySpeeds();
+  TestFailedVsync();
   TestTogglesAndHitches();
   TestPresentDeadline();
   std::printf("sim_clock_test: %d checks, %d failures\n", gChecks, gFailures);
