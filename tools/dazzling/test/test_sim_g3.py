@@ -201,6 +201,29 @@ def main():
             print(harness(exe, "listbounds", env={"SIM_G3_STATS": "1"}).stdout.strip())
             print(harness(exe, "listbounds",
                           env={"SIM_G3_STATS": "1", "SIM_G3_FAST_DL": "0"}).stdout.strip())
+    if case("lighting"):
+        for optimisation in ("-O0", "-O2"):
+            exe = os.path.join(work, "harness" + optimisation)
+            for env in ({"SIM_CORRECTED_LIGHTING": "0"},
+                        {"SIM_CORRECTED_LIGHTING": "1"},
+                        {"SIM_G3_TEST_CONFIG_LIGHTING": "1"},
+                        {}):
+                print(harness(exe, "lighting", env=env).stdout.strip())
+            # The decoders have to agree in each lighting mode too, not
+            # only in the default one.
+            for lighting in ("0", "1"):
+                dumps = []
+                for fast in ("0", "1"):
+                    out = harness(exe, "dump", env={
+                        "SIM_G3_FAST_DL": fast, "SIM_G3_STATS": "1",
+                        "SIM_CORRECTED_LIGHTING": lighting}).stdout
+                    dumps.append("\n".join(l for l in out.splitlines()
+                                           if not l.startswith("STATS ")))
+                if dumps[0] != dumps[1]:
+                    failures.append("lighting %s: decoders disagree in mode %s"
+                                    % (optimisation, lighting))
+                else:
+                    print("lighting %s mode=%s: decoders identical" % (optimisation, lighting))
     if case("boxtest") or case("stack"):
         # MemorySanitizer where the compiler has one: this is the check
         # that would have caught the old box clipper reading vertices

@@ -50,6 +50,13 @@ backend is pixel-near-identical to OpenGL (a few pixels differ at sharp
 3D edges from driver bilinear rounding; the scenario suite records the
 allowances as `tolerance_gpu`).
 
+`CorrectedLighting=true` in `sim_config.ini` under `[General]` reads
+model normals and light directions with their sign, the way the DS
+packed them. The default keeps the older unsigned reading, because the
+scenes were tuned around how it looks; the corrected one changes how
+brightly a lot of 3D is lit. It takes effect on the next start, and
+`SIM_CORRECTED_LIGHTING=1` or `=0` wins over the config key.
+
 **Saves.** The game keeps its save in `~/Library/Application Support/Pokemon Platinum/save.bin`, a raw image of the cartridge's
 512 KB flash: the same format as a `.sav` from DeSmuME (File > Export/Import Backup Memory), melonDS or a cartridge dump, so an
 exported save opens in those emulators and theirs open here. Import also reads DeSmuME/OpenEmu `.dsv` files (OpenEmu keeps them in

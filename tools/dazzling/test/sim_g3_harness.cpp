@@ -21,6 +21,7 @@
 #include <simulator/sim_render_backend.hpp>
 #include <simulator/drawmsg.h>
 #include <simulator/sim_g3_texnotify.h>
+#include <simulator/sim.h>
 
 #include <cstdio>
 #include <cstdlib>
@@ -75,6 +76,15 @@ void MTX_Copy33To44_(const MtxFx33 *src, MtxFx44 *dst) {
 void MTX_Copy43To44_(const MtxFx43 *src, MtxFx44 *dst) {
     for (int i = 0; i < 4; i++)
         for (int j = 0; j < 3; j++) dst->m[i][j] = src->m[i][j];
+}
+SIM_config_type *SIM_GetConfigPtr() {
+    static SIM_config_type config = {};
+    static const bool once = [] {
+        config.correctedLighting = getenv("SIM_G3_TEST_CONFIG_LIGHTING") != nullptr;
+        return true;
+    }();
+    (void)once;
+    return &config;
 }
 } // extern "C"
 
@@ -1036,6 +1046,107 @@ int RunListBounds() {
     return gFailures ? 1 : 0;
 }
 
+// ------------------------------------------------------------- lighting
+
+float ExpectedComponent(int lane, bool corrected) {
+    if (corrected) {
+        int value = lane & 0x3ff;
+        if (value & 0x200) value -= 1024;
+        return (float)value / 512.0f;
+    }
+    return (float)(u8)(lane & 0x3ff) / 511.0f;
+}
+
+int RunLighting() {
+    ResetState();
+    GlobalState &g = GetGlobalState();
+    const char *env = getenv("SIM_CORRECTED_LIGHTING");
+    const bool corrected = env ? (env[0] == '1' && env[1] == '\0')
+                               : getenv("SIM_G3_TEST_CONFIG_LIGHTING") != nullptr;
+
+    // Every lane value on every axis, with neighbours that would show
+    // up if a lane bled into the next one, and all four light IDs.
+    for (int axis = 0; axis < 3; axis++) {
+        for (int lane = 0; lane < 1024; lane++) {
+            int lanes[3] = {(lane * 7 + 1) & 0x3ff, (lane * 13 + 0x200) & 0x3ff,
+                            (0x3ff - lane) & 0x3ff};
+            lanes[axis] = lane;
+            const int id = lane % 4;
+            const u32 data = (u32)lanes[0] | ((u32)lanes[1] << 10) |
+                             ((u32)lanes[2] << 20) | ((u32)id << 30);
+            if (lane % 97 == 0) {
+                RunList({Op(G3OP_LIGHT_VECTOR, {data})}); // through a list too
+            } else {
+                LightVector(data);
+            }
+            const FloatVec3 v = g.GetLightVector(id);
+            const float got[3] = {v.x, v.y, v.z};
+            for (int a = 0; a < 3; a++) {
+                Check(FloatBits(got[a]) == FloatBits(ExpectedComponent(lanes[a], corrected)),
+                      "light lane axis " + std::to_string(a) + " value " +
+                          std::to_string(lanes[a]) + " id " + std::to_string(id));
+            }
+        }
+    }
+    // The values that tell the two readings apart.
+    const struct { int lane; float corrected; } spots[] = {
+        {0x000, 0.0f}, {0x100, 0.5f}, {0x1ff, 511.0f / 512.0f},
+        {0x200, -1.0f}, {0x300, -0.5f}, {0x3ff, -1.0f / 512.0f},
+    };
+    for (auto &spot : spots) {
+        LightVector((u32)spot.lane | (1u << 30));
+        const float want = corrected ? spot.corrected
+                                     : ExpectedComponent(spot.lane, false);
+        Check(FloatBits(g.GetLightVector(1).x) == FloatBits(want),
+              "spot lane " + std::to_string(spot.lane));
+    }
+
+    // Normals through the shading itself: one white light along -x,
+    // diffuse only, so the vertex colour is the diffuse level. Every
+    // x lane runs, half of them through a display list.
+    g.SetVectorMatrix(Identity());
+    g.SetDiffuseColor(RGBBytes{{255, 255, 255}});
+    g.SetAmbientColor(RGBBytes{{0, 0, 0}});
+    g.SetSpecularColor(RGBBytes{{0, 0, 0}});
+    g.SetEmissionColor(RGBBytes{{0, 0, 0}});
+    g.SetLightColor(0, RGBBytes{{255, 255, 255}});
+    FloatVec3 light = {};
+    light.x = -1.0f;
+    g.SetLightVector(0, light);
+    PolygonAttr attr = g.CurrentDrawCallPtr()->PolygonAttrRef();
+    attr.lightFlag = 1;
+    g.CurrentDrawCallPtr()->SetPolygonAttr(attr);
+    for (int lane = 0; lane < 1024; lane++) {
+        if (lane % 2) RunList({NormalOp((u32)lane)});
+        else Normal((u32)lane);
+        float level = ExpectedComponent(lane, corrected); // -(-1 * nx)
+        if (level < 0.0f) level = 0.0f;
+        if (level > 1.0f) level = 1.0f;
+        const u8 want = (u8)(level * 255.0f);
+        Check(g.GetVertexColor().r == want && g.GetVertexColor().g == want,
+              "normal lane " + std::to_string(lane));
+    }
+    // Aligned and opposed pairs on each axis.
+    for (int axis = 0; axis < 3; axis++) {
+        FloatVec3 dir = {};
+        (axis == 0 ? dir.x : axis == 1 ? dir.y : dir.z) = -1.0f;
+        g.SetLightVector(0, dir);
+        Normal(0x1ffu << (axis * 10)); // nearly +1, facing the light
+        const int facing = g.GetVertexColor().r;
+        Normal(0x200u << (axis * 10)); // -1 corrected, 0 legacy
+        const int away = g.GetVertexColor().r;
+        if (corrected) {
+            Check(facing > 250 && away == 0,
+                  "opposed and aligned on axis " + std::to_string(axis));
+        } else {
+            Check(facing == (u8)((255.0f / 511.0f) * 255.0f) && away == 0,
+                  "legacy axis " + std::to_string(axis));
+        }
+    }
+    printf("lighting corrected=%d: %d checks, %d failures\n", corrected, gChecks, gFailures);
+    return gFailures ? 1 : 0;
+}
+
 } // namespace
 
 namespace SIM::Render::detail {
@@ -1051,6 +1162,7 @@ int main(int argc, char **argv) {
     if (what == "boxtest") return RunBoxTests();
     if (what == "dump") return RunStreams();
     if (what == "listbounds") return RunListBounds();
+    if (what == "lighting") return RunLighting();
     fprintf(stderr, "unknown test %s\n", what.c_str());
     return 2;
 }
