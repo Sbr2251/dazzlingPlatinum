@@ -207,8 +207,12 @@ A battle spec is one JSON object:
 }
 ```
 
-- `battle_type`: `wild` (default), `trainer`, `double`, or `totem`
-  (`totem` implies double + the Totem aura boost at battle start).
+- `battle_type`: `wild` (default), `trainer`, `double`, `totem`,
+  `trainer_double`, `tag`, `partner`, or `partner_trainer`
+  (`totem` implies double + the Totem aura boost at battle start). The last
+  four use real trainer records and parties: `trainer_id` (and
+  `trainer_id2`/`partner_id` where the shape needs them), while `partner`
+  takes one wild mon in `opponent` and one in `opponent2`.
   `double`/`totem` booleans may also be set alongside any type.
 - Parties: `player`/`opponent` (aliases `player_party`/`opponent_party`),
   1-6 mons. Per mon: `species` (required; `SPECIES_*` name/id spelling

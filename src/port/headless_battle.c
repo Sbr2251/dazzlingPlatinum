@@ -221,9 +221,17 @@ static BOOL FieldTask_HeadlessBattle(FieldTask *task) {
         const char *s = env->spec; const char *e = s + strlen(s);
         char typeStr[32] = "wild"; JsonStr(s, e, "battle_type", typeStr, sizeof(typeStr));
         int isTrainer = strcmp(typeStr, "trainer") == 0;
+        // The real double shapes, built the way Encounter_NewVsTrainer and a
+        // partner wild encounter build them: one trainer record on both enemy
+        // slots, two trainer records, an AI partner against two wild mons, or
+        // an AI partner against two trainers. Trainer parties stay real.
+        int isTrainerDouble = strcmp(typeStr, "trainer_double") == 0;
+        int isTag = strcmp(typeStr, "tag") == 0;
+        int isPartner = strcmp(typeStr, "partner") == 0;
+        int isPartnerTrainer = strcmp(typeStr, "partner_trainer") == 0;
         int isTotem = strcmp(typeStr, "totem") == 0; int b = 0;
         if (JsonBool(s, e, "totem", &b) && b) isTotem = 1;
-        int isDouble = (strcmp(typeStr, "double") == 0) || isTotem;
+        int isDouble = (strcmp(typeStr, "double") == 0) || isTotem || isTrainerDouble || isTag || isPartner || isPartnerTrainer;
         if (JsonBool(s, e, "double", &b) && b) isDouble = 1;
         // Player party + bag from spec. The real ones are backed up first and
         // restored when the battle ends (Battle Lab runs on the owner's own save).
@@ -265,6 +273,10 @@ static BOOL FieldTask_HeadlessBattle(FieldTask *task) {
         // DTO
         u32 battleType = isTrainer ? BATTLE_TYPE_TRAINER : BATTLE_TYPE_WILD_MON;
         if (isDouble) battleType |= BATTLE_TYPE_DOUBLES;
+        if (isTrainerDouble) battleType = BATTLE_TYPE_TRAINER_DOUBLES;
+        if (isTag) battleType = BATTLE_TYPE_TAG_DOUBLES;
+        if (isPartner) battleType = BATTLE_TYPE_AI_PARTNER;
+        if (isPartnerTrainer) battleType = BATTLE_TYPE_TRAINER_WITH_AI_PARTNER;
         FieldBattleDTO *dto = FieldBattleDTO_New(HEAP_ID_FIELD2, battleType);
         FieldBattleDTO_Init(dto, fsys);
         // Settings-matrix overrides of the save's Options, for this battle only (the save is
@@ -304,13 +316,25 @@ static BOOL FieldTask_HeadlessBattle(FieldTask *task) {
         // the same spec+seed+decisions must be deterministic (see docs).
         { long seed = 0; if (JsonLong(s, e, "seed", &seed)) { dto->seed = (u32)seed; BattleEvents_SetSeedOverride((u32)seed); } }
         long trainerId = 0; JsonLong(s, e, "trainer_id", &trainerId);
-        if (isTrainer) {
-            dto->trainerIDs[BATTLER_ENEMY_1] = (int)(trainerId ? trainerId : 1);
+        long trainerId2 = 0; JsonLong(s, e, "trainer_id2", &trainerId2);
+        long partnerId = 0; JsonLong(s, e, "partner_id", &partnerId);
+        if (isTrainer || isTrainerDouble || isTag || isPartner || isPartnerTrainer) {
+            if (!isPartner) dto->trainerIDs[BATTLER_ENEMY_1] = (int)(trainerId ? trainerId : 1);
+            if (isTrainerDouble) dto->trainerIDs[BATTLER_ENEMY_2] = dto->trainerIDs[BATTLER_ENEMY_1];
+            if (isTag || isPartnerTrainer) dto->trainerIDs[BATTLER_ENEMY_2] = (int)(trainerId2 ? trainerId2 : 2);
+            if (isPartner || isPartnerTrainer) dto->trainerIDs[BATTLER_PLAYER_2] = (int)partnerId;
             Trainer_Encounter(dto, fsys->saveData, HEAP_ID_FIELD2);
         }
-        Party_Init(dto->parties[BATTLER_ENEMY_1]);
-        int opp = ForEachMon(s, e, "opponent", fsys, dto->parties[BATTLER_ENEMY_1]);
-        if (opp == 0) opp = ForEachMon(s, e, "opponent_party", fsys, dto->parties[BATTLER_ENEMY_1]);
+        int opp = 1;
+        if (isPartner) {
+            // A partner wild encounter puts one wild mon in each enemy party.
+            opp = ForEachMon(s, e, "opponent", fsys, dto->parties[BATTLER_ENEMY_1]);
+            opp += ForEachMon(s, e, "opponent2", fsys, dto->parties[BATTLER_ENEMY_2]);
+        } else if (!isTrainerDouble && !isTag && !isPartnerTrainer) {
+            Party_Init(dto->parties[BATTLER_ENEMY_1]);
+            opp = ForEachMon(s, e, "opponent", fsys, dto->parties[BATTLER_ENEMY_1]);
+            if (opp == 0) opp = ForEachMon(s, e, "opponent_party", fsys, dto->parties[BATTLER_ENEMY_1]);
+        }
         if (opp == 0) {
             fprintf(stderr, "start_battle: no opponent mons\n"); FieldBattleDTO_Free(dto); LCRNG_SetSeed(savedLcrng);
             if (env->savedParty) { Party_Copy(env->savedParty, party); free(env->savedParty); }

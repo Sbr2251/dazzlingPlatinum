@@ -94,6 +94,8 @@ struct BattleSystem {
     u8 clientMessage[4096];
     u16 savedBgPalettes[112];
     u16 savedObjPalettes[112];
+    u16 savedBgPaletteMask; // which saved slots were really loaded at the snapshot
+    u16 savedObjPaletteMask;
     u16 serverReadIndex;
     u16 serverWriteIndex;
     u16 serverEndIndex;

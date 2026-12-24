@@ -221,6 +221,8 @@ u16 *BattleSystem_GetBgPaletteSnapshot(BattleSystem *battleSys);
 int BattleSystem_GetVisitedContestHall(BattleSystem *battleSys);
 u16 *BattleSystem_GetSavedBgPalettes(BattleSystem *battleSys);
 u16 *BattleSystem_GetSavedObjPalettes(BattleSystem *battleSys);
+u16 BattleSystem_GetSavedBgPaletteMask(BattleSystem *battleSys);
+u16 BattleSystem_GetSavedObjPaletteMask(BattleSystem *battleSys);
 int BattleSystem_GetFieldWeather(BattleSystem *battleSys);
 int BattleSystem_GetFieldHour(BattleSystem *battleSys);
 int BattleSystem_GetFieldMinute(BattleSystem *battleSys);
