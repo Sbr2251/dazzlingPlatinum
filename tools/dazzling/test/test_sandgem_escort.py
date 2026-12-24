@@ -248,14 +248,14 @@ def main():
     check("old_endpoint_was_visible", abs(old[0]) < 1 and abs(old[1]) < 1, str(old))
 
     # Arc 1 gives both player genders the same Alice and the same path: the
-    # active blocks don't branch on gender, and both maps pin her graphics.
+    # active blocks don't branch on gender, and neither map pins her graphics.
     active = (block(SANDGEM, "SandgemTown_OnFrame_ExitLab")
               + block(ROUTE202, "Route202_CoordEvent_CatchingTutorial")
               + block(ROUTE202, "Route202_CheckStartCatchingTutorial"))
     check("no_gender_branch", not any("Gender" in line or "GENDER_" in line for line in active), str(active))
+    # Alice is the protagonist you did not pick, so her graphics are set in one shared place; neither map may pin its own.
     for name, source in (("sandgem", SANDGEM), ("route202", ROUTE202)):
-        check(f"{name}_alice_graphics",
-              "SetVar VAR_OBJ_GFX_ID_0, OBJ_EVENT_GFX_DP_PLAYER_F" in source)
+        check(f"{name}_alice_graphics_not_pinned", "SetVar VAR_OBJ_GFX_ID_0" not in source)
 
     # Cues and story state stay exactly as they were.
     escort = block(SANDGEM, "SandgemTown_OnFrame_ExitLab")

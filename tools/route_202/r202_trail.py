@@ -1,72 +1,32 @@
 #!/usr/bin/env python3
-"""The Route 202 dirt trail: one winding path where the old build laid grey slabs.
+"""The Route 202 dirt trail: one worn path from Sandgem's gate to the foot of Jubilife's stairs.
 
-The trail is geometry, not a set of painted tiles. Each reach follows a
-filleted centreline in LOCAL chunk coordinates (world = local + (160, 800))
-and carries a solid dirt core with a scalloped dirt-to-turf strip down each
-side, so the bends curve at a constant width instead of stepping from tile to
-tile. The footprint is roughly three tiles across, opening up on the
-quiet north exit and where it meets the bridge.
+Each reach is a filleted centreline in LOCAL tiles with a solid dirt core and scalloped turf edges. It is broken only where the
+route is meant to be: at the two encounter-grass bands, the earth steps and the bridge. At a grass band both ends are square-
+shouldered and flush with the blades, at the same width and on the same line, so the grass reads as grown over the path.
 
-It follows the route the player can actually walk:
-
-  1. a feathered south entrance right at the z=32 seam that curves west to
-     the catching lesson at (180, 827) and narrows into the mandatory grass;
-  2. one shallow bow through Alice's clearing, with tapered tongues touching
-     the grass on both sides instead of a chopped rectangle between them;
-  3. a diagonal lead-in out of the west grass (never through the south
-     ledge), east through Tristan's sightline at x=166, past the front of
-     the wayside bench, then one broad bend north to the bridge;
-  4. north of the bridge as a wider path that straightens toward the city
-     and feathers to the stairs at local x=14.5, z=0.
-
-Tall grass is never paved. Each grass end tapers and finishes in a small
-rounded cap whose tip just reaches the boundary, so the route stays legible
-without putting dirt on an encounter tile. Cobble survives only as a thin
-stone sill across the full deck width at each bridge mouth.
-
-Materials are references to materials the chunk already uses -- ``nsand_lm45``
-for the dirt core, the scalloped lower half of ``nsandp_lm63`` for the edges,
-``ngrass_lm32`` to returf the stock paths, and ``r202_cobble`` for the two
-thresholds. Nothing here imports art, and no shared texture set changes.
-
-Integration surface:
-
-  - ``build_trail_tiles(perms)`` -- every local (lx, lz) tile the trail
-    surface touches, dirt and thresholds alike. This is the exclusion set
-    meadow planting wants. ``build_dirt_tiles`` and
-    ``build_cobble_approach_tiles`` split it if a caller needs the parts.
-  - ``strip_stock_trail_meshes(mesh, origin)`` -- drops every
-    stock dirt path quad (including the dead-end branches, so none peek out
-    beside the new trail),
-    and returns the tiles that lost their ground.
-  - ``add_route_trail(mb, perms, origin, repair_tiles)`` -- returfs those
-    tiles at y=0 and lays the trail over them. It verifies the finished
-    geometry against ``perms`` first and raises if a later layout change has
-    moved grass, water, a ledge or a prop under it.
-
-``perms`` is the builder's permission grid, indexed ``perms[lz][lx]``, after
-the bridge and bench have been carved into it.
+The path runs a few tiles into the neighbouring chunks (z < 0 and z > 32); ``trail_polygons`` clips it for each one. Heights
+come from layout.surface, and ``verify_trail`` fails the build if any sliver of dirt touches encounter grass, a ledge, water or
+a blocked tile.
 """
 from __future__ import annotations
 
 import math
 from functools import lru_cache
 
+import r202_layout as L
+
 Point = tuple[float, float]
-# (material, local polygon, uvs, height, kind) -- kind is "dirt" or "cobble".
+# (material, local polygon, uvs, height, kind)
 Polygon = tuple[str, tuple[Point, ...], tuple[Point, ...], float, str]
 
 DIRT_MAT = "nsand_lm45"
 EDGE_MAT = "nsandp_lm63"
 TURF_MAT = "ngrass_lm32"
-COBBLE_MAT = "r202_cobble"
-STOCK_PATH_MATS = (DIRT_MAT, EDGE_MAT)
 
-TILE_TALL_GRASS = 0x0002
-
-DIRT_Y = 0.015
-COBBLE_Y = 0.020
+DIRT_Y = 0.028          # the core rides just above the scallops, so where two paths meet the dirt wins
+EDGE_Y = 0.018
+LAP = 0.05
 
 # The lower half of nsandp is dirt at v=.5 scalloping into turf, but its turf
 # rows are a brighter green than the surrounding meadow. Mapping the whole
@@ -77,77 +37,17 @@ EDGE_V_DIRT = 0.508
 EDGE_V_TURF = 0.883
 EDGE_DEPTH = 0.78
 
-# Centreline waypoints as (lx, lz, control half width, corner trim). A bend's
-# sampled width sits below an isolated control width, since the Bezier blends
-# it with both neighbours. The last two fields name which end, if any, gets a
-# rounded cap; seam and bridge ends stay open.
-_REACHES: tuple[tuple[str, tuple[tuple[float, float, float, float], ...], bool, bool], ...] = (
-    # Southern seam at z=32, feathered narrow where it meets the next lawn,
-    # then one broad bend west to a worn tongue at the lesson grass (x=20).
-    (
-        "entrance",
-        (
-            (25.5, 32.0, 1.04, 0.0),
-            (25.5, 27.5, 1.42, 2.55),
-            (22.1, 27.5, 1.38, 0.2),
-            (20.9, 27.5, 0.88, 0.0),
-        ),
-        False,
-        True,
-    ),
-    # Alice's clearing as one shallow bow between tapered grass tongues. The
-    # east tip reaches x=14 on the lesson centreline and the west tip x=9,
-    # without turning a short clearing into a chopped dirt rectangle.
-    (
-        "clearing",
-        (
-            (13.05, 27.5, 0.90, 0.0),
-            (11.5, 28.05, 1.72, 1.25),
-            (9.85, 27.1, 0.85, 0.0),
-        ),
-        True,
-        True,
-    ),
-    # A diagonal lead-in out of the west grass, east through Tristan's
-    # sightline (x=6, z=14..18), past the bench front, and one broad bend
-    # north to the bridge. Shallow angles and long trims keep every inner
-    # curve radius comfortably outside the trail's half width.
-    (
-        "bench",
-        (
-            (4.4, 17.05, 0.88, 0.0),
-            (6.6, 15.55, 1.42, 1.7),
-            (9.4, 17.8, 1.42, 1.5),
-            (12.2, 17.9, 1.43, 0.3),
-            (15.7, 17.7, 1.47, 2.9),
-            (15.0, 13.0, 1.55, 0.0),
-        ),
-        True,
-        False,
-    ),
-    # North of the bridge, straightening and widening toward the city, then
-    # feathering over the last stretch to meet the stairs at x=14.5, z=0.
-    (
-        "north",
-        (
-            (15.0, 10.0, 1.55, 0.0),
-            (14.9, 8.0, 1.62, 1.1),
-            (14.4, 5.2, 1.79, 1.25),
-            (14.5, 2.3, 1.85, 0.35),
-            (14.5, 0.0, 1.36, 0.0),
-        ),
-        False,
-        False,
-    ),
+# Centreline waypoints as (lx, lz, control half width, corner trim), then which ends get a square-shouldered cap.
+_REACHES = (
+    ("entrance", ((23.5, 38.9, 1.24, 0.0), (23.5, 37.3, 1.28, .9), (25.5, 35.3, 1.38, 1.1), (25.5, 27.5, 1.46, 2.6), (18.50, 27.5, 1.42, 0.0)), False, True),
+    ("hollow", ((14.50, 27.5, 1.42, 0.0), (10.6, 27.5, 1.46, 1.2), (7.2, 27.3, 1.30, .9), (4.5, 26.9, 1.24, 1.6),
+                (4.5, 25.0, 1.36, .1), (4.5, 24.51, 1.36, 0.0)), True, True),
+    ("foot", ((4.5, 20.49, 1.36, 0.0), (4.5, 19.0, 1.42, 0.0)), True, False),
+    ("wayside", ((4.5, 17.0, 1.42, 0.0), (4.5, 15.2, 1.46, 1.5), (7.6, 15.4, 1.40, 1.3), (9.4, 17.48, 1.40, .8),
+                 (14.5, 17.48, 1.42, 1.5), (14.5, 14.0, 1.42, 0.0)), False, False),
+    ("spur", ((14.3, 18.2, .80, 0.0), (14.7, 20.5, .86, 1.7), (18.2, 20.7, .80, .6), (21.0, 20.45, .62, 0.0)), False, True),
+    ("crest", ((14.5, 9.0, 1.42, 0.0), (14.5, 8.3, 1.42, .3), (14.1, 6.2, 1.46, 1.2), (14.5, 3.0, 1.46, 1.6), (14.5, -2.02, 1.34, 0.0)), False, False),
 )
-
-# Stone sills rather than approach mats: the full four-tile deck width, but
-# only 0.28 tiles front to back, with a small chamfer on the outer corners.
-_COBBLE_PROFILES = (
-    ((13.0, 2.0), (13.16, 2.0), (13.28, 1.88)),
-    ((10.0, 2.0), (9.84, 2.0), (9.72, 1.88)),
-)
-_BRIDGE_CENTRE_X = 15.0
 
 
 # ---------------------------------------------------------------------------
@@ -273,40 +173,37 @@ def _stations(waypoints) -> list[tuple[Point, Point, float, float]]:
 # Surface polygons (local coordinates; nothing here knows about the world)
 # ---------------------------------------------------------------------------
 
-def _cap_polygons(station, outward_sign: float) -> list[Polygon]:
-    """A semicircular worn end: dirt core fan inside a scalloped annulus."""
-    centre, tangent, half, s = station
-    outward = _mul(tangent, outward_sign)
-    normal = (-tangent[1], tangent[0])
-    core = half - EDGE_DEPTH
-    steps = 14
-    directions = []
-    for j in range(steps + 1):
-        angle = -math.pi / 2 + math.pi * j / steps
-        directions.append(_add(_mul(outward, math.cos(angle)), _mul(normal, math.sin(angle))))
+CAP_DEPTH = .50
 
+
+def _cap_polygons(station, outward_sign: float) -> list[Polygon]:
+    """A worn, square-shouldered end that stops flush with the grass."""
+    centre, tangent, half, s = station
+    out, nrm = _mul(tangent, outward_sign), (-tangent[1], tangent[0])
+    depth, core = min(CAP_DEPTH, half * .7), half - _edge(half)
+    steps, power = 14, 4.0
+    pts = []
+    for j in range(steps + 1):
+        a = -math.pi / 2 + math.pi * j / steps
+        c, d = math.cos(a), math.sin(a)
+        r = (abs(c) ** power + abs(d) ** power) ** (-1 / power)
+        pts.append((c * r, d * r))
+
+    def at(p, half_width, reach):
+        return _add(centre, _add(_mul(out, p[0] * reach), _mul(nrm, p[1] * half_width)))
     polygons: list[Polygon] = []
-    for j, (d0, d1) in enumerate(zip(directions, directions[1:])):
-        fan = (centre, _add(centre, _mul(d0, core)), _add(centre, _mul(d1, core)))
+    for j, (a, b) in enumerate(zip(pts, pts[1:])):
+        fan = (centre, at(a, core + LAP, depth * .45 + LAP), at(b, core + LAP, depth * .45 + LAP))
         polygons.append((DIRT_MAT, fan, fan, DIRT_Y, "dirt"))
-        annulus = (
-            _add(centre, _mul(d0, core)),
-            _add(centre, _mul(d0, half)),
-            _add(centre, _mul(d1, half)),
-            _add(centre, _mul(d1, core)),
-        )
-        # 1.5 of u around the cap lands both joins on the same scallop phase as
-        # the straight edge strips, whose scallops repeat every 0.25 of u.
-        u0 = s / 2 + (j / steps - 0.5) * 1.5
-        u1 = s / 2 + ((j + 1) / steps - 0.5) * 1.5
-        polygons.append((
-            EDGE_MAT,
-            annulus,
-            ((u0, EDGE_V_DIRT), (u0, EDGE_V_TURF), (u1, EDGE_V_TURF), (u1, EDGE_V_DIRT)),
-            DIRT_Y,
-            "dirt",
-        ))
+        ring = (at(a, core, depth * .45), at(a, half, depth), at(b, half, depth), at(b, core, depth * .45))
+        u0, u1 = s / 2 + (j / steps - .5) * 1.5, s / 2 + ((j + 1) / steps - .5) * 1.5
+        polygons.append((EDGE_MAT, ring, ((u0, EDGE_V_DIRT), (u0, EDGE_V_TURF), (u1, EDGE_V_TURF), (u1, EDGE_V_DIRT)), EDGE_Y, "dirt"))
     return polygons
+
+
+def _edge(half: float) -> float:
+    """The scalloped strip narrows with the path so the spur keeps a dirt core."""
+    return min(EDGE_DEPTH, half * .62)
 
 
 @lru_cache(maxsize=1)
@@ -315,19 +212,13 @@ def _trail_polygons() -> tuple[Polygon, ...]:
 
     for _name, waypoints, cap_start, cap_end in _REACHES:
         stations = _stations(waypoints)
-        # Square the last cross-section to each sill, not to the tangent
-        # of the bend. Otherwise the outside edge pokes onto the sloped deck.
-        if _name in ("bench", "north"):
-            end = -1 if _name == "bench" else 0
-            centre, _, width, length = stations[end]
-            stations[end] = (centre, (0.0, -1.0), width, length)
         for a, b in zip(stations, stations[1:]):
             rows = []
             for centre, tangent, half, _s in (a, b):
                 normal = (-tangent[1], tangent[0])
-                core = half - EDGE_DEPTH
-                offsets = (-half, -core, 0.0, core, half)
-                rows.append([_add(centre, _mul(normal, offset)) for offset in offsets])
+                core = half - _edge(half)
+                rows.append([_add(centre, _mul(normal, offset)) for offset in (-half, -core, 0.0, core, half)]
+                            + [_add(centre, _mul(normal, offset)) for offset in (-core - LAP, core + LAP)])
             # Edge, core split down the middle, edge. The core takes planar UVs
             # straight from local coordinates, so the dirt grain stays put in
             # the world and never stretches around the outside of a bend; the
@@ -335,6 +226,8 @@ def _trail_polygons() -> tuple[Polygon, ...]:
             for k in range(4):
                 quad = (rows[0][k], rows[1][k], rows[1][k + 1], rows[0][k + 1])
                 if k in (1, 2):
+                    # The core laps a hair over the scallops: no T-junction for the turf to sparkle through.
+                    quad = (rows[0][5], rows[1][5], rows[1][2], rows[0][2]) if k == 1 else (rows[0][2], rows[1][2], rows[1][6], rows[0][6])
                     polygons.append((DIRT_MAT, quad, quad, DIRT_Y, "dirt"))
                     continue
                 inner_first = k == 3
@@ -343,7 +236,7 @@ def _trail_polygons() -> tuple[Polygon, ...]:
                     EDGE_MAT,
                     quad,
                     ((a[3] / 2, v0), (b[3] / 2, v0), (b[3] / 2, v1), (a[3] / 2, v1)),
-                    DIRT_Y,
+                    EDGE_Y,
                     "dirt",
                 ))
         if cap_start:
@@ -351,22 +244,10 @@ def _trail_polygons() -> tuple[Polygon, ...]:
         if cap_end:
             polygons.extend(_cap_polygons(stations[-1], 1.0))
 
-    for profile in _COBBLE_PROFILES:
-        for (z0, half0), (z1, half1) in zip(profile, profile[1:]):
-            centre = _BRIDGE_CENTRE_X
-            halves = (
-                ((centre - half0, z0), (centre - half1, z1), (centre, z1), (centre, z0)),
-                ((centre, z0), (centre, z1), (centre + half1, z1), (centre + half0, z0)),
-            )
-            for quad in halves:
-                # The cobble texture covers two tiles, matching the dirt's texel density.
-                polygons.append((
-                    COBBLE_MAT,
-                    quad,
-                    tuple((x / 2, z / 2) for x, z in quad),
-                    COBBLE_Y,
-                    "cobble",
-                ))
+    # Worn turning ground above the steps, where the inside of the bend would otherwise pinch.
+    for x0, z0, x1, z1 in ((3.75, 15.3, 4.85, 17.0), (4.85, 15.3, 5.72, 17.0)):
+        quad = ((x0, z0), (x0, z1), (x1, z1), (x1, z0))
+        polygons.append((DIRT_MAT, quad, quad, DIRT_Y, "dirt"))
     return tuple(polygons)
 
 
@@ -399,139 +280,72 @@ def _covered_tiles() -> dict[tuple[int, int], set[str]]:
     return covered
 
 
-def verify_trail(perms: list[list[int]]) -> None:
-    """Raise if any of the trail isn't standing on plain walkable ground.
-
-    This is the check that keeps a later brook, bench or grass change honest:
-    moving any of them under the trail stops the build instead of quietly
-    paving an encounter tile or running dirt into the water.
-    """
-    bad = []
-    for (lx, lz) in sorted(_covered_tiles()):
-        if not (0 <= lx < 32 and 0 <= lz < 32):
-            bad.append(f"({lx},{lz}) is outside the chunk")
-        elif perms[lz][lx] != 0:
-            bad.append(f"({lx},{lz})=0x{perms[lz][lx]:04x}")
+def verify_trail(P, neighbours=None) -> None:
+    """P is r202_layout.perms(); only plain ground and Alice's trigger column may carry dirt. ``neighbours`` maps the tiles past
+    the seams to their raw permissions, so the path can't run under Sandgem's trees either."""
+    bad = [f"({x},{z})={P[x, z]}" for x, z in sorted(_covered_tiles()) if (x, z) in P and P[x, z] not in (L.W, L.T)]
+    bad += [f"({x},{z}) outside" for x, z in _covered_tiles() if not 0 <= x < 32]
+    if neighbours is not None:
+        bad += [f"({x},{z})={neighbours.get((x, z))}" for x, z in _covered_tiles() if (x, z) not in P and neighbours.get((x, z), 1)]
     if bad:
-        raise AssertionError("Route 202 trail leaves walkable ground at " + ", ".join(bad))
+        raise AssertionError("Route 202 trail leaves plain ground at " + ", ".join(bad))
 
 
-def _tiles_of_kind(perms: list[list[int]], kind: str | None) -> set[tuple[int, int]]:
-    tiles = set()
-    for (lx, lz), kinds in _covered_tiles().items():
-        if kind is not None and kind not in kinds:
-            continue
-        if not (0 <= lx < 32 and 0 <= lz < 32):
-            continue
-        # Encounter and ledge tiles never belong to the footprint, even if a
-        # caller hands over permissions from before the bridge was carved.
-        value = perms[lz][lx]
-        if value == TILE_TALL_GRASS or (value & 0x8000 and value & 0x7FFF):
-            continue
-        tiles.add((lx, lz))
-    return tiles
-
-
-def build_trail_tiles(perms: list[list[int]]) -> set[tuple[int, int]]:
-    """Local (lx, lz) tiles the trail surface touches, sills included.
-
-    The edge strips count: their turf half is still trail, and planting a
-    meadow over it would put flowers through the scalloping.
-    """
-    return _tiles_of_kind(perms, None)
-
-
-def build_dirt_tiles(perms: list[list[int]]) -> set[tuple[int, int]]:
-    """Local tiles carrying dirt, without the cobble sills."""
-    return _tiles_of_kind(perms, "dirt")
-
-
-def build_cobble_approach_tiles(perms: list[list[int]]) -> set[tuple[int, int]]:
-    """Local tiles carrying the two bridge sills."""
-    return _tiles_of_kind(perms, "cobble")
+def build_trail_tiles(P) -> set[tuple[int, int]]:
+    return {t for t in _covered_tiles() if t in P}
 
 
 # ---------------------------------------------------------------------------
-# Stock paths out, new trail in
+# Laying it down
 # ---------------------------------------------------------------------------
 
-def strip_stock_trail_meshes(
-    mesh: dict,
-    origin: tuple[int, int] = (160, 800),
-) -> tuple[dict, set[tuple[int, int]]]:
-    """Remove every stock dirt path, returning (mesh, tiles needing turf).
-
-    Stock Route 202 had a dead-end branch to the east grass, another into the
-    north-east clearing and a stub pointing at the ledge. Leaving any of them
-    would give the player two paths to read, so all of it goes and the new
-    trail is the only one.
-    """
-    ox, oz = origin
-    repair: set[tuple[int, int]] = set()
-    kept_meshes = []
-
-    for me in mesh["meshes"]:
-        material = me["material"]
-        if material in STOCK_PATH_MATS:
-            for quad in me["quads"]:
-                points = [me["positions"][i] for i in quad]
-                x0 = math.floor(min(p[0] for p in points) - ox)
-                x1 = math.ceil(max(p[0] for p in points) - ox)
-                z0 = math.floor(min(p[2] for p in points) - oz)
-                z1 = math.ceil(max(p[2] for p in points) - oz)
-                repair.update((x, z) for x in range(x0, x1) for z in range(z0, z1))
-            continue
-        kept_meshes.append(me)
-
-    out = dict(mesh)
-    out["meshes"] = kept_meshes
-    return out, repair
+def _lerp2(a, b, t):
+    return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
 
 
-def _facing_up(polygon: tuple[Point, ...], uvs: tuple[Point, ...]):
-    """Order a ground polygon so its normal points at the sky.
+def _clip(points, uvs, value: float, keep_below: bool):
+    """Cut a convex polygon at z = value."""
+    out, out_uv = [], []
+    n = len(points)
 
-    The dirt and edge materials cull their back faces, and a ribbon's natural
-    winding flips with its heading, so this can't be left to the caller.
-    """
-    area = sum(
-        a[0] * b[1] - a[1] * b[0]
-        for a, b in zip(polygon, polygon[1:] + polygon[:1])
-    )
-    if area > 0:
-        return tuple(reversed(polygon)), tuple(reversed(uvs))
-    return polygon, uvs
+    def inside(p):
+        return p[1] <= value + 1e-9 if keep_below else p[1] >= value - 1e-9
+    for i in range(n):
+        a, b, ua, ub = points[i], points[(i + 1) % n], uvs[i], uvs[(i + 1) % n]
+        if inside(a):
+            out.append(a)
+            out_uv.append(ua)
+        if inside(a) != inside(b):
+            t = (value - a[1]) / (b[1] - a[1])
+            out.append(_lerp2(a, b, t))
+            out_uv.append(_lerp2(ua, ub, t))
+    return out, out_uv
 
 
-def add_route_trail(
-    mb,
-    perms: list[list[int]],
-    origin: tuple[int, int] = (160, 800),
-    repair_tiles=(),
-) -> set[tuple[int, int]]:
-    """Returf the stripped stock paths, then lay the trail. Returns its tiles.
+def trail_polygons(z0: float, z1: float):
+    """Convex pieces between two latitudes, split wherever the ground changes slope."""
+    cuts = [z0, *(c for c in (3.0, 7.0) if z0 < c < z1), z1]
+    for mat, pts, uvs, y, _kind in _trail_polygons():
+        for lo, hi in zip(cuts, cuts[1:]):
+            p, u = _clip(list(pts), list(uvs), hi, True)
+            if len(p) >= 3:
+                p, u = _clip(p, u, lo, False)
+            area = abs(sum(a[0] * b[1] - a[1] * b[0] for a, b in zip(p, p[1:] + p[:1]))) if len(p) >= 3 else 0
+            if area > 1e-5:
+                yield mat, p, u, y, (lo, hi)
 
-    Turf goes down one tile at a time at y=0, exactly where the stock ground
-    sat, so nothing z-fights and the meadow pass gets a clean lawn to plant.
-    """
-    verify_trail(perms)
-    ox, oz = origin
 
-    for lx, lz in sorted(repair_tiles):
-        quad = (
-            (float(lx), float(lz)),
-            (float(lx), float(lz + 1)),
-            (float(lx + 1), float(lz + 1)),
-            (float(lx + 1), float(lz)),
-        )
-        polygon, uvs = _facing_up(quad, quad)
-        mb.quad(TURF_MAT, *[(ox + x, 0.0, oz + z) for x, z in polygon], list(uvs))
-
-    for material, local, local_uvs, y, _kind in _trail_polygons():
-        polygon, uvs = _facing_up(local, local_uvs)
-        points = [(ox + x, y, oz + z) for x, z in polygon]
-        if len(points) == 3:
-            mb.tri(material, *points, list(uvs))
+def add_trail(F, z0=0.0, z1=32.0, mats=None) -> int:
+    n = 0
+    for mat, p, u, y, (lo, hi) in trail_polygons(z0, z1):
+        base = (math.floor(min(q[0] for q in u)), math.floor(min(q[1] for q in u)))
+        u = [(a - base[0], b - base[1]) for a, b in u]
+        v = [(x, L.surface(x, min(max(z, lo + 1e-6), hi - 1e-6)) + y, z) for x, z in p]
+        m = (mats or {}).get(mat, mat)
+        if len(v) == 4:
+            F.poly(m, v, u)
         else:
-            mb.quad(material, *points, list(uvs))
-    return build_trail_tiles(perms)
+            for i in range(1, len(v) - 1):
+                F.poly(m, [v[0], v[i], v[i + 1]], [u[0], u[i], u[i + 1]])
+        n += 1
+    return n

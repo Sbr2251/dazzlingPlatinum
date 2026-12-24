@@ -17,7 +17,7 @@
             "hidden_flag": "0",
             "trainer": {
                 "id": "TRAINER_YOUNGSTER_TRISTAN",
-                "sight_range": 5
+                "sight_range": 3
             },
             "initial_dir": "DIR_SOUTH",
             "movement_range_x": 0,
@@ -69,7 +69,7 @@
             "initial_dir": "DIR_NORTH",
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 183,
+            "x": 185,
             "z": 825,
             "y": 0
         },
@@ -85,7 +85,7 @@
             "movement_range_x": 0,
             "movement_range_z": 0,
             "x": 176,
-            "z": 804,
+            "z": 802,
             "y": 0
         },
         {
@@ -99,8 +99,8 @@
             "data": [],
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 174,
-            "z": 816,
+            "x": 176,
+            "z": 815,
             "y": 0
         },
         {
@@ -144,8 +144,8 @@
             "data": [],
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 178,
-            "z": 807,
+            "x": 177,
+            "z": 808,
             "y": 0
         }
     ],
