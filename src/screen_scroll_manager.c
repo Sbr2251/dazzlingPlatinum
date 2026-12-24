@@ -146,7 +146,7 @@ void ScreenScrollManager_Stop(ScreenScrollManager *screenScrollMgr)
         screenScrollMgr->scrollTask = NULL;
 
         void *writeBuffer = BufferManager_GetWriteBuffer(screenScrollMgr->bufferManager);
-        memset(writeBuffer, screenScrollMgr->initValue, sizeof(u32) * SCREEN_SCROLL_MANAGER_BUFFER_SIZE);
+        MI_CpuFill32(writeBuffer, screenScrollMgr->initValue, sizeof(u32) * SCREEN_SCROLL_MANAGER_BUFFER_SIZE);
     }
 }
 
