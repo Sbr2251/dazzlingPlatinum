@@ -1652,6 +1652,7 @@ static BOOL ov12_02236F24(BallRotation *param0)
             }
 
             PaletteFadeContext_Free(param0->unk_D4);
+        param0->unk_D4 = NULL;
             param0->unk_28 = 1;
 
             return 0;
@@ -1697,6 +1698,7 @@ static BOOL ov12_02236F24(BallRotation *param0)
             }
 
             PaletteFadeContext_Free(param0->unk_D4);
+        param0->unk_D4 = NULL;
         }
 
         return 0;
@@ -1763,6 +1765,7 @@ static BOOL ov12_022371E4(BallRotation *param0)
             }
 
             PaletteFadeContext_Free(param0->unk_D4);
+        param0->unk_D4 = NULL;
             param0->unk_28 = 1;
 
             return 0;
@@ -1805,6 +1808,7 @@ static BOOL ov12_022371E4(BallRotation *param0)
         }
 
         PaletteFadeContext_Free(param0->unk_D4);
+        param0->unk_D4 = NULL;
 
         return 0;
     }
@@ -2102,6 +2106,14 @@ void ov12_0223783C(BallRotation *param0)
     int v0 = param0->unk_90.heapID;
 
     GF_ASSERT(param0 != NULL);
+
+    // A turning ball owns a second task through its palette fade, and an
+    // interrupted send-out would otherwise leave it blending a palette the
+    // battle has already retired. Normal completion clears the pointer.
+    if (param0->unk_D4 != NULL) {
+        PaletteFadeContext_Free(param0->unk_D4);
+        param0->unk_D4 = NULL;
+    }
 
     // The manager owns the pool the ball sprite lives in, so the task stops
     // and the sprite goes while that pool is still live.
