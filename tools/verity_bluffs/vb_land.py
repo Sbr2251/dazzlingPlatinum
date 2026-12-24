@@ -59,7 +59,7 @@ LAND = [
     # -- 7. Windmill Hill, one hill climbed by a path that doubles back three times in view of the mill
     ((92, 16, 97, 23), 4.0, "mix", 1), ((93, 23, 96, 25), 2.2, "mix", 0),
     ((96, 15, 108, 20), 6.0, "grass", 1), ((100, 19, 107, 23), 6.0, "grass", 1),
-    ((98, 23, 102, 24), 3.4, "grass", 0), ((102, 23, 111, 25), 3.2, "grass", 0), ((104, 25, 108, 26), 1.4, "grass", 0),
+    ((92, 23, 94, 24), 4.0, "mix", 0), ((98, 23, 102, 24), 3.4, "grass", 0), ((102, 23, 111, 25), 3.2, "grass", 0), ((104, 25, 108, 26), 1.4, "grass", 0), ((101, 23, 104, 24), 6.0, "grass", 0), ((107, 23, 109, 24), 6.0, "grass", 0),
     ((100, 11, 107, 15), 8.0, "grass", 1), ((96, 14, 100, 15), 7.4, "grass", 0),
     ((91, 7, 96, 16), 10.0, "grass", 1), ((91, 5, 96, 7), 10.0, "grass", 0), ((92, 2, 100, 6), 10.4, "grass", 0),
     ((96, 6, 100, 7), 11.2, "grass", 0),
@@ -107,7 +107,7 @@ TRAIL = [
     (13, 15, 22, 18), (13, 18, 16, 23), (24, 15, 27, 18), (27, 9, 30, 18), (27, 4, 30, 7), (27, 4, 32, 7),
     (36, 4, 40, 7), (37, 4, 40, 8), (37, 10, 40, 19), (37, 16, 41, 19),
     (55, 16, 59, 19), (56, 11, 59, 19), (56, 11, 60, 14), (64, 11, 68, 14), (65, 18, 68, 22),
-    (72, 19, 76, 22), (73, 14, 76, 22), (73, 14, 88, 17), (80, 17, 88, 18), (84, 18, 88, 19), (85, 14, 88, 23), (76, 17, 77, 19),
+    (72, 19, 76, 22), (73, 15, 76, 22), (73, 14, 80, 17), (79, 14, 87, 17), (84, 15, 88, 18), (85, 15, 88, 23),
     (92, 20, 95, 23), (92, 20, 96, 23), (100, 20, 106, 23), (103, 19, 106, 23),
     (103, 11, 106, 15), (100, 11, 106, 14), (92, 11, 96, 14), (92, 7, 95, 14), (92, 7, 96, 10),
     (100, 7, 115, 10), (112, 14, 115, 17), (111, 23, 115, 26), (119, 17, 121, 26),
@@ -128,11 +128,11 @@ SOLID = [(75, 11, 82, 14), (121, 14, 128, 24)]
 
 EVENTS = {   # route-local (x, z), facing, movement; anything not listed keeps its place
     "LOCALID_VB_HIKER": (10, 17, "DIR_SOUTH", "MOVEMENT_TYPE_LOOK_SOUTH"),
-    "LOCALID_VB_PICNICKER": (40, 11, "DIR_EAST", "MOVEMENT_TYPE_LOOK_EAST"),
+    "LOCALID_VB_PICNICKER": (35, 18, "DIR_EAST", "MOVEMENT_TYPE_LOOK_EAST"),
     "LOCALID_VB_ITEM_SUPER_POTION": (34, 20, None, None),
     "LOCALID_VB_HEALER": (78, 15, "DIR_SOUTH", "MOVEMENT_TYPE_LOOK_SOUTH"),
     "LOCALID_VB_ITEM_GREAT_BALL": (61, 20, None, None),
-    "LOCALID_VB_LASS": (110, 9, "DIR_NORTH", "MOVEMENT_TYPE_LOOK_NORTH"),
+    "LOCALID_VB_LASS": (108, 7, "DIR_NORTH", "MOVEMENT_TYPE_LOOK_NORTH"),
     "LOCALID_VB_SIGN_FLOAROMA": (118, 16, None, None),
 }
 DROPPED = {"LOCALID_ARC2_BOULDER_N"}      # the bridge is three wide, so two boulders and the cracked rock fill it

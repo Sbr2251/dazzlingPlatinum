@@ -19,7 +19,7 @@ LAMPS = [  # x, z, on stone
 BOULDERS = [  # x, z, size
     (4.6, 9.0, .9), (18.6, 8.6, .9), (23.0, 19.0, .8), (31.0, 16.6, .9), (24.6, 9.6, .8), (32.7, 9.6, .8), (32.6, 20.8, .9), (39.6, 20.6, .8),
     (55.6, 9.6, .9), (63.4, 21.0, .8), (60.5, 17.6, .7), (68.0, 12.4, .8), (72.4, 14.6, .9), (76.6, 22.3, .7), (89.4, 12.8, .9), (83.6, 10.6, .7),
-    (78.5, 17.5, .75), (78.3, 18.6, 1.0), (78.6, 19.6, .7), (91.4, 15.0, 1.0), (92.6, 15.0, .8), (96.6, 19.0, .9), (107.5, 19.0, .9), (100.6, 14.4, .7), (115.4, 9.6, .9), (111.6, 16.4, .8),
+    (78.5, 17.6, .8), (78.3, 18.6, 1.0), (78.6, 19.6, .7), (91.4, 15.0, 1.0), (92.6, 15.0, .8), (96.6, 19.0, .9), (107.5, 19.0, .9), (100.6, 14.4, .7), (115.4, 9.6, .9), (111.6, 16.4, .8),
     (120.4, 16.5, .7), (112.6, 3.6, .9), (101.4, 4.4, .8),
 ]
 SEA_ROCKS = [  # x, z, size
@@ -122,7 +122,7 @@ class Dresser:
                     continue
                 if not (3.6 < x) or 43.2 < x < 49.8 or z < (-14 if x > 84 else -4.6):
                     continue
-                self.trees.append((x, z, skirt(x) + (2.2 if z < -6.4 else 0), rnd.uniform(1.0, 1.22), False))
+                self.trees.append((x, z, skirt(x) + (2.2 if z < -6.4 else 0), 1.08 + .24 * noise(x * .5, z * .5, 47) + rnd.uniform(-.1, .16), False))
                 continue
             a, b = int(math.floor(x)), int(math.floor(z))
             if not (0 <= a < W and 0 <= b < H) or L.walk[b][a] or L.kind[b][a] != "flat" or L.surf[b][a] not in GRASSY:
@@ -180,7 +180,7 @@ class Dresser:
         beds = [  # gathered against something, never strewn over open lawn: x, z, reach, colours
             (9.5, 14.2, 1.7, "mix gold"), (16.2, 13.6, 1.8, "blue mix"), (20.6, 19.0, 1.5, "gold mix"), (30.6, 13.5, 1.9, "pink mix"), (25.0, 11.5, 1.5, "blue mix"),
             (31.0, 17.6, 1.3, "gold"), (33.8, 18.5, 2.0, "mix pink"), (39.6, 11.5, 1.2, "blue mix"), (34.5, 21.2, 1.6, "gold mix"), (57.6, 9.8, 1.8, "mix blue"),
-            (62.6, 19.0, 1.7, "gold mix"), (66.0, 21.0, 1.4, "pink"), (109.0, 19.4, 1.7, "mix blue"), (108.6, 22.0, 1.3, "gold mix"), (83.6, 20.4, 1.2, "gold mix"), (74.6, 12.4, 1.3, "gold pink"), (78.9, 18.0, 1.2, "pink mix"), (83.0, 12.0, 1.3, "gold"),
+            (62.6, 19.0, 1.7, "gold mix"), (66.0, 21.0, 1.4, "pink"), (109.0, 19.4, 1.7, "mix blue"), (108.6, 22.0, 1.3, "gold mix"), (83.6, 20.4, 1.2, "gold mix"), (74.6, 13.8, 1.3, "gold pink"), (77.0, 19.6, 1.3, "pink mix"), (82.6, 18.6, 1.6, "gold mix"), (81.8, 14.0, 1.0, "pink"), (74.6, 12.4, 1.3, "gold pink"), (78.9, 18.0, 1.2, "pink mix"), (83.0, 12.0, 1.3, "gold"),
             (78.0, 18.0, 1.2, "gold"), (94.6, 21.0, 1.2, "gold mix"), (102.0, 15.8, 1.3, "pink mix"), (106.6, 17.4, 1.4, "blue mix"), (101.6, 5.6, 1.9, "gold mix"),
             (111.6, 8.0, 1.6, "pink mix"), (114.8, 8.6, 1.4, "blue"), (113.6, 15.6, 1.8, "gold mix"), (119.6, 21.8, 1.8, "mix pink"), (119.0, 16.6, 1.2, "blue mix"),
             (93.5, 9.0, 2.0, "mix blue"), (106.0, 12.2, 1.3, "gold"), (23.0, 11.5, 1.6, "gold"), (6.8, 12.6, 1.8, "blue mix"), (38.4, 5.4, 1.4, "mix"),
@@ -353,7 +353,7 @@ def falls(m, x0, x1, z, high, low, reach=1.15, foam=True, bow=.0):
             p, q = z + reach - back(s), z + reach - back(t)
             m.quad("vb_foam", (a, low + .85, p - .02), (a, low + .03, p + .5), (b, low + .03, q + .5), (b, low + .85, q - .02), [(s * f, 0), (s * f, 1), (t * f, 1), (t * f, 0)])
     if foam:
-        m.flat("vb_eddy", x0 - .5, z + reach - .3, x1 + .5, z + reach + 2.2, low + .03)
+        m.flat("vb_eddy", x0 - .3, z + reach - .3, x1 + .3, z + reach + (1.5 if low > RIVER + 1 else 2.2), low + .03)
 
 
 def mill(m, x, z, y, s=1.0):
@@ -413,7 +413,7 @@ def landmarks(m, mid):
         falls(m, 19.1, 20.9, 9.0, POOL, RIVER)
         falls(m, 9.2, 22.9, 24.0, RIVER, SEA, reach=.8)
         for x, z, h, r in ((10.4, 10.5, RIVER, 1.2), (17.6, 10.7, RIVER, 1.3), (22.0, 10.7, RIVER, 1.1), (13.9, 11.2, RIVER, .7),
-                           (11.8, 5.4, POOL, .9), (17.2, 5.5, POOL, .95), (17.6, 7.3, POOL, .7)):
+                           (10.6, 8.5, 8.6, .7), (17.6, 8.5, 8.6, .75), (21.5, 8.4, 8.6, .7), (11.8, 5.4, POOL, .9), (17.2, 5.5, POOL, .95), (17.6, 7.3, POOL, .7)):
             G5.stamp_boulder(m, x, z, h, r, int(x * 3), int(z * 5))
         G5.stamp_stone_bridge(m, 8.8, 23.2, 16.0, 19.0, 8.02, RIVER)
         for x in (13.2, 18.8):                            # stepped footings, standing in the river

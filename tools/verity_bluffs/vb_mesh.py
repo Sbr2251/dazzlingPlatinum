@@ -221,6 +221,16 @@ class Surface:
                 self.normal[e][0 if (e[0], e[1]) == c else -1] = n
             if len(es) != 2 or ln <= .3:
                 self.fixed.add(c)
+        # Corners where no cliff may spread: junctions, the map's rim, and beside steps or paving. Every cliff at such a
+        # corner has to agree, or a crack opens between them.
+        self.pinned = set(self.fixed)
+        for e in self.normal:
+            a, b, _ = self.edges[e]
+            low = b if self._side(e) > 0 else a
+            x, z, o = e
+            for c in ((x, z), (x + 1, z) if o == "h" else (x, z + 1)):
+                if self.locked[low[1]][low[0]] or c[0] in (0, W) or c[1] in (0, H):
+                    self.pinned.add(c)
 
     def _shared(self, table, e, i):
         """A value along a cliff that agrees with the next cliff where they meet."""
@@ -238,7 +248,7 @@ class Surface:
         t = i / SEG
         k = 1.0
         for c, j in ((ends[0], t), (ends[1], 1 - t)):
-            if c in self.fixed or self.corner_locked(*c):
+            if c in self.pinned:
                 k = min(k, j * 2)
         return k
 
@@ -284,6 +294,9 @@ class Surface:
                 mat, r = SOD[g], RATE.get(g, .25)
                 ring, plain = self.tile_ring(x, z)
                 pts = [((p - cx0), self.on_slope.get((p, q), self.height(x, z, p, q)), q) for p, q in ring]
+                if L.kind[z][x] == "bank":                    # its corners keep their own height even where the shore moved them
+                    at = {self.corner(x + i, z + j): L.h[z][x][i + 2 * j] for i in (0, 1) for j in (0, 1)}
+                    pts = [(p[0], self.on_slope.get(q, at.get(q, p[1])), p[2]) for p, q in zip(pts, ring)]
                 uv = [(p * r, q * r) for p, _, q in pts]
                 if plain:
                     if (x, z) in done:
@@ -302,6 +315,10 @@ class Surface:
                     keep = [i for i in range(len(pts)) if math.dist(pts[i], pts[i - 1]) > 1e-4]
                     pts, uv, cu = [pts[i] for i in keep], [uv[i] for i in keep], (cx * r, cz * r)
                     n = len(pts)
+                    if len({round(p[1], 4) for p in pts}) > 1:   # sloped: a quad could be split across its fold and crack
+                        for i in range(n):
+                            m.tri(mat, c, pts[(i + 1) % n], pts[i], [cu, uv[(i + 1) % n], uv[i]])
+                        continue
                     for i in range(0, n - 1, 2):
                         m.quad(mat, c, pts[(i + 2) % n], pts[i + 1], pts[i], [cu, uv[(i + 2) % n], uv[i + 1], uv[i]])
                     if n % 2:

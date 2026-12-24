@@ -917,6 +917,25 @@ static const CameraZone sCameraZones[] = {
         .gen5Only = TRUE,
     },
     {
+        // The way down from the bridge: far enough back that the cove comes
+        // into view before the last flight.
+        .mapHeaderID = MAP_HEADER_VERITY_BLUFFS,
+        .axis = CAMERA_ZONE_AXIS_X,
+        .fadeTiles = 5,
+        .x0 = 93,
+        .z0 = 649,
+        .x1 = 99,
+        .z1 = 663,
+        .progressStart = 0,
+        .progressEnd = 0,
+        .pitchDelta = F32_DEG_TO_IDX(7.0),
+        .yawDelta = 0,
+        .distanceDelta = FX32_CONST(55.0),
+        .fovDelta = F32_DEG_TO_IDX(1.1),
+        .horizonWeight = FX32_ONE,
+        .gen5Only = TRUE,
+    },
+    {
         // Zone 3: the cove, cottage above and beach below.
         .mapHeaderID = MAP_HEADER_VERITY_BLUFFS,
         .axis = CAMERA_ZONE_AXIS_X,

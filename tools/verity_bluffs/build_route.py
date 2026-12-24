@@ -108,7 +108,8 @@ def steps(m, L, cx0):
             continue
         lx0, lx1 = x0 - cx0, x1 - cx0
         wide = (z1 - z0 if axis == "x" else x1 - x0) * .5
-        n = (x1 - x0 if axis == "x" else z1 - z0) * 2
+        n = x1 - x0 if axis == "x" else (z1 - z0) * 2         # flights seen from the side get broad steps, so they read as steps
+        run = (x1 - x0) / n if axis == "x" else .5
         lip = .10
         for k in ((z0,) if axis == "x" else (lx0, lx1)):       # a timber string along each side, but never in front of the step ends
             pts = [(lx0, a + .13, k), (lx1, b + .13, k)] if axis == "x" else [(k, a + .13, z0), (k, b + .13, z1)]
@@ -120,21 +121,20 @@ def steps(m, L, cx0):
                 low, top = (a, h) if b > a else (h, a)
             elif i == n:
                 low, top = (h - (b - a) / n, b) if b > a else (b, h - (b - a) / n)
-            p = (lx0 if axis == "x" else z0) + i * .5
+            p = (lx0 if axis == "x" else z0) + i * run
             heel = (.98, .02) if b > a else (.02, .98)
             up_side = 1 if b > a else -1                       # which side of the riser is higher
             if axis == "x":
-                e = (p, p + lip) if up_side > 0 else (p - lip, p)
-                m.face("vb_step", [(p, top, z0), (p, low, z0), (p, low, z1), (p, top, z1)], [(0, 0), (0, .16), (wide, .16), (wide, 0)], (-up_side, 0, 0))
-                m.up("vb_bark", [(e[0], top + .025, z0 + .02), (e[0], top + .025, z1 - .02), (e[1], top + .025, z1 - .02), (e[1], top + .025, z0 + .02)], [(0, 0), (0, wide), (.1, wide), (.1, 0)])
-                m.face("vb_bark", [(p - .01 * up_side, top + .025, z0), (p - .01 * up_side, top - .10, z0), (p - .01 * up_side, top - .10, z1), (p - .01 * up_side, top + .025, z1)],
-                       [(0, 0), (.1, 0), (.1, wide), (0, wide)], (-up_side, 0, 0))
+                m.face("vb_bark", [(p, top, z0), (p, low, z0), (p, low, z1), (p, top, z1)], [(0, 0), (0, .16), (wide, .16), (wide, 0)], (-up_side, 0, 0))
                 if i < n:
-                    m.up("vb_step", [(p, h, z0), (p, h, z1), (p + .5, h, z1), (p + .5, h, z0)], [(0, heel[0]), (wide, heel[0]), (wide, heel[1]), (0, heel[1])])
-                    # The end of each step, seen from the south: a pale slab on a dark block, so the flight reads as a staircase
-                    m.face("vb_step", [(p, h, z1 + .04), (p, h - .13, z1 + .04), (p + .5, h - .13, z1 + .04), (p + .5, h, z1 + .04)], [(0, .85), (0, .98), (.5, .98), (.5, .85)], (0, 0, 1))
-                    m.up("vb_step", [(p, h, z1), (p, h, z1 + .04), (p + .5, h, z1 + .04), (p + .5, h, z1)], [(0, .9), (0, .98), (.5, .98), (.5, .9)])
-                    m.face("vb_bark", [(p, h - .13, z1 + .01), (p, h - .75, z1 + .01), (p + .5, h - .75, z1 + .01), (p + .5, h - .13, z1 + .01)], [(0, 0), (0, .3), (.25, .3), (.25, 0)], (0, 0, 1))
+                    hi_side, r = p + run if b > a else p, run
+                    m.up("vb_step", [(p, h, z0), (p, h, z1), (p + r, h, z1), (p + r, h, z0)], [(0, heel[0]), (wide, heel[0]), (wide, heel[1]), (0, heel[1])])
+                    d = -.24 if b > a else .24                        # shade under the next step up
+                    m.up("vb_shade", [(hi_side, h + .02, z0), (hi_side, h + .02, z1), (hi_side + d, h + .02, z1), (hi_side + d, h + .02, z0)], [(0, 0), (0, 1), (1, 1), (1, 0)])
+                    f = z1 + .05                                      # the end of the step: a pale slab on dressed stone
+                    m.up("vb_step", [(p, h, z1), (p, h, f), (p + r, h, f), (p + r, h, z1)], [(0, .9), (0, .98), (.5, .98), (.5, .9)])
+                    m.face("vb_step", [(p, h, f), (p, h - .14, f), (p + r, h - .14, f), (p + r, h, f)], [(0, .84), (0, .98), (.5, .98), (.5, .84)], (0, 0, 1))
+                    m.face("vb_sandstone", [(p, h - .14, f - .02), (p, h - .72, f - .02), (p + r, h - .72, f - .02), (p + r, h - .14, f - .02)], [(0, 0), (0, .29), (.5, .29), (.5, 0)], (0, 0, 1))
             else:
                 e = (p, p + lip) if up_side > 0 else (p - lip, p)
                 m.face("vb_bark", [(lx0, top, p), (lx0, low, p), (lx1, low, p), (lx1, top, p)], [(0, 0), (0, .16), (wide, .16), (wide, 0)], (0, 0, -up_side))
