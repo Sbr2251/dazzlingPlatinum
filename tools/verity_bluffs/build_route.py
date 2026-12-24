@@ -110,7 +110,7 @@ def steps(m, L, cx0):
         wide = (z1 - z0 if axis == "x" else x1 - x0) * .5
         n = (x1 - x0 if axis == "x" else z1 - z0) * 2
         lip = .10
-        for k in ((z0, z1) if axis == "x" else (lx0, lx1)):    # a timber string along each side
+        for k in ((z0,) if axis == "x" else (lx0, lx1)):       # a timber string along each side, but never in front of the step ends
             pts = [(lx0, a + .13, k), (lx1, b + .13, k)] if axis == "x" else [(k, a + .13, z0), (k, b + .13, z1)]
             m.beam("vb_bark", *pts, .09)
         for i in range(n + 1):
@@ -131,8 +131,10 @@ def steps(m, L, cx0):
                        [(0, 0), (.1, 0), (.1, wide), (0, wide)], (-up_side, 0, 0))
                 if i < n:
                     m.up("vb_step", [(p, h, z0), (p, h, z1), (p + .5, h, z1), (p + .5, h, z0)], [(0, heel[0]), (wide, heel[0]), (wide, heel[1]), (0, heel[1])])
-                    for zz, d in ((z0, -1), (z1, 1)):
-                        m.face("vb_step", [(p, h, zz), (p, h - .45, zz), (p + .5, h - .45, zz), (p + .5, h, zz)], [(0, 0), (0, .2), (.25, .2), (.25, 0)], (0, 0, d))
+                    # The end of each step, seen from the south: a pale slab on a dark block, so the flight reads as a staircase
+                    m.face("vb_step", [(p, h, z1 + .04), (p, h - .13, z1 + .04), (p + .5, h - .13, z1 + .04), (p + .5, h, z1 + .04)], [(0, .85), (0, .98), (.5, .98), (.5, .85)], (0, 0, 1))
+                    m.up("vb_step", [(p, h, z1), (p, h, z1 + .04), (p + .5, h, z1 + .04), (p + .5, h, z1)], [(0, .9), (0, .98), (.5, .98), (.5, .9)])
+                    m.face("vb_bark", [(p, h - .13, z1 + .01), (p, h - .75, z1 + .01), (p + .5, h - .75, z1 + .01), (p + .5, h - .13, z1 + .01)], [(0, 0), (0, .3), (.25, .3), (.25, 0)], (0, 0, 1))
             else:
                 e = (p, p + lip) if up_side > 0 else (p - lip, p)
                 m.face("vb_step", [(lx0, top, p), (lx0, low, p), (lx1, low, p), (lx1, top, p)], [(0, 0), (0, .16), (wide, .16), (wide, 0)], (0, 0, -up_side))

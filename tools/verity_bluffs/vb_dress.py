@@ -34,7 +34,7 @@ STACKS = [  # sea stacks: x, z, radius, height, turf on top
 ACCENT_TREES = [  # x, z, autumn, size: single trees people pass, always north of the trail or against a wall
     (5.4, 9.4, 0, 1.05), (22.6, 9.6, 0, 1.1), (31.2, 10.0, 0, 1.05), (25.2, 6.2, 0, 1.0), (33.6, 10.4, 0, 1.0), (55.8, 10.6, 0, 1.0),
     (61.2, 18.4, 0, 1.05), (73.6, 12.6, 1, 1.1), (83.4, 11.6, 1, 1.05), (87.2, 11.6, 1, 1.15), (77.4, 20.7, 1, 1.05), (91.6, 8.0, 0, 1.0),
-    (107.2, 12.0, 0, 1.0), (101.2, 4.0, 0, 1.0), (115.4, 4.6, 0, 1.1), (119.2, 15.0, 0, 1.0), (97.2, 16.0, 0, .95),
+    (107.6, 21.0, 0, 1.1), (110.2, 18.8, 0, 1.0), (101.2, 4.0, 0, 1.0), (115.4, 4.6, 0, 1.1), (119.2, 15.0, 0, 1.0), (97.2, 16.0, 0, .95),
 ]
 FENCES = [  # wood rails along drops people walk beside: x0, x1, z, height
     (100.4, 111.4, 10.62, 12.0), (24.4, 31.6, 18.62, 6.0), (100.4, 102.6, 14.62, 8.0), (56.4, 59.4, 20.6, 8.0), (72.4, 75.6, 10.9, 2.0),
@@ -163,14 +163,14 @@ class Dresser:
                 continue
             if any(x0 <= x < x1 and z0 <= z < z1 for x0, z0, x1, z1 in FOOTPRINTS.values()):
                 continue
-            px, pz = x + rnd.uniform(.35, .65), z + rnd.uniform(.35, .6)
-            if noise(x * .6, z * .6, 50) < -.12 or rnd.random() < .35 or not self.level_around(px, pz, .3):
+            px, pz = x + rnd.uniform(.22, .78), z + rnd.uniform(.3, .7)
+            if noise(x * .34, z * .5, 50) < .12 or rnd.random() < .22 or not self.level_around(px, pz, .3):
                 continue
             taken = [(t[0], t[1], 1.25) for t in self.trees] + [(b[0], b[1], .95) for b in BOULDERS] + [(b[0], b[1], .8) for b in LAMPS] + [(b[0], b[1], .85) for b in self.shrubs]
             if any(abs(px - a) < r and abs(pz - b) < r for a, b, r in taken):
                 continue
             aut = L.surf[z][x] == "aut" or L.surf[z][x] == "mix" and rnd.random() < .5
-            self.shrubs.append((px, pz, L.level(x, z), rnd.uniform(.40, .62), aut))
+            self.shrubs.append((px, pz, L.level(x, z), rnd.uniform(.34, .74), aut))
 
     # -- planting -------------------------------------------------------------------------------------------------------------
     def _planting(self):
@@ -180,7 +180,7 @@ class Dresser:
         beds = [  # gathered against something, never strewn over open lawn: x, z, reach, colours
             (9.5, 14.2, 1.7, "mix gold"), (16.2, 13.6, 1.8, "blue mix"), (20.6, 19.0, 1.5, "gold mix"), (30.6, 13.5, 1.9, "pink mix"), (25.0, 11.5, 1.5, "blue mix"),
             (31.0, 17.6, 1.3, "gold"), (33.8, 18.5, 2.0, "mix pink"), (39.6, 11.5, 1.2, "blue mix"), (34.5, 21.2, 1.6, "gold mix"), (57.6, 9.8, 1.8, "mix blue"),
-            (62.6, 19.0, 1.7, "gold mix"), (66.0, 21.0, 1.4, "pink"), (74.6, 12.4, 1.3, "gold pink"), (80.0, 17.8, 1.9, "pink mix"), (83.0, 12.0, 1.3, "gold"),
+            (62.6, 19.0, 1.7, "gold mix"), (66.0, 21.0, 1.4, "pink"), (109.0, 19.4, 1.7, "mix blue"), (108.6, 22.0, 1.3, "gold mix"), (84.0, 18.6, 1.4, "gold mix"), (74.6, 12.4, 1.3, "gold pink"), (80.6, 18.4, 1.3, "pink mix"), (83.0, 12.0, 1.3, "gold"),
             (78.0, 18.0, 1.2, "gold"), (94.6, 21.0, 1.2, "gold mix"), (102.0, 15.8, 1.3, "pink mix"), (106.6, 17.4, 1.4, "blue mix"), (101.6, 5.6, 1.9, "gold mix"),
             (111.6, 8.0, 1.6, "pink mix"), (114.8, 8.6, 1.4, "blue"), (113.6, 15.6, 1.8, "gold mix"), (119.6, 21.8, 1.8, "mix pink"), (119.0, 16.6, 1.2, "blue mix"),
             (93.5, 9.0, 2.0, "mix blue"), (106.0, 12.2, 1.3, "gold"), (23.0, 11.5, 1.6, "gold"), (6.8, 12.6, 1.8, "blue mix"), (38.4, 5.4, 1.4, "mix"),
@@ -412,11 +412,14 @@ def landmarks(m, mid):
         falls(m, 11.1, 16.9, 9.0, POOL, RIVER, bow=-.35)
         falls(m, 19.1, 20.9, 9.0, POOL, RIVER)
         falls(m, 9.2, 22.9, 24.0, RIVER, SEA, reach=.8)
-        for x, z, h, r in ((10.6, 9.3, POOL - .5, 1.05), (17.5, 9.2, POOL - .4, 1.1), (18.6, 9.5, POOL - 1.6, 1.0), (21.6, 9.3, POOL - .5, .9),
-                           (10.4, 10.5, RIVER, 1.2), (17.6, 10.7, RIVER, 1.3), (22.0, 10.7, RIVER, 1.1), (13.9, 11.2, RIVER, .7),
-                           (12.0, 5.3, POOL, 1.0), (17.1, 5.4, POOL, 1.05)):
+        for x, z, h, r in ((10.4, 10.5, RIVER, 1.2), (17.6, 10.7, RIVER, 1.3), (22.0, 10.7, RIVER, 1.1), (13.9, 11.2, RIVER, .7),
+                           (11.8, 5.4, POOL, .9), (17.2, 5.5, POOL, .95), (17.6, 7.3, POOL, .7)):
             G5.stamp_boulder(m, x, z, h, r, int(x * 3), int(z * 5))
         G5.stamp_stone_bridge(m, 8.8, 23.2, 16.0, 19.0, 8.02, RIVER)
+        for x in (13.2, 18.8):                            # stepped footings, standing in the river
+            for w, top in ((1.02, .42), (.80, .95)):
+                m.box("sp_wall_a", x - w, RIVER - .3, 15.8, x + w, RIVER + top, 19.2 + w * .45, .6, .3)
+            m.flat("vb_ripple", x - 1.6, 18.5, x + 1.6, 20.9, RIVER + .035)
     elif mid == 684:
         G5.stamp_woodland_cottage(m, 14.5, 12.5, 2.0)
     else:

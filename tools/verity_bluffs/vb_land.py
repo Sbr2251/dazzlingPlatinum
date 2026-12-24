@@ -54,7 +54,7 @@ LAND = [
     ((80, 5, 92, 8), 7.0, "mix", 0), ((72, 8, 84, 11), 5.0, "mix", 0), ((84, 8, 92, 11), 4.4, "mix", 0),
     ((72, 11, 88, 21), 2.0, "aut", 1), ((83, 10, 87, 11), 2.0, "aut", 1), ((72, 11, 74, 14), 3.4, "mix", 0),
     ((88, 11, 92, 23), 4.0, "mix", 0), ((87, 11, 88, 13), 3.4, "mix", 0),
-    ((76, 21, 79, 23), 2.0, "aut", 0), ((72, 21, 76, 22), 2.0, "aut", 1), ((84, 21, 88, 23), 2.0, "aut", 1),
+    ((76, 21, 79, 23), 2.0, "aut", 0), ((72, 21, 76, 22), 2.0, "aut", 1), ((83, 21, 88, 23), 2.0, "aut", 1),
     ((85, 23, 90, 24), 1.2, "aut", 0),
     # -- 7. Windmill Hill, one hill climbed by a path that doubles back three times in view of the mill
     ((92, 16, 97, 23), 4.0, "mix", 1), ((93, 23, 96, 25), 2.2, "mix", 0),
@@ -95,9 +95,9 @@ STEPS = [
     (115, 23, 119, 26, "x", 7.0, 5.0),
 ]
 # Sand that slopes into the water: (x0, z0, x1, z1, height at the top, height at the water)
-BEACH = [(79, 20, 84, 23, 2.0, 0.62)]
+BEACH = [(79, 20, 83, 23, 2.0, 0.62)]
 # Grassy shoulders either side of the sand: (x, z0, z1, height on the west side or None for the beach's own, same for the east)
-BANKS = [(78, 20, 23, 2.0, None), (84, 20, 23, None, 2.0)]
+BANKS = [(78, 20, 23, 2.0, None), (83, 20, 23, None, 2.0)]
 # One-way hops south, one tile down: (x0, x1, z, upper, lower)
 HOPS = [(30, 32, 8, 7.0, 6.0)]
 BRIDGE = (41, 16, 55, 19, 8.0)
@@ -107,7 +107,7 @@ TRAIL = [
     (13, 15, 22, 18), (13, 18, 16, 23), (24, 15, 27, 18), (27, 9, 30, 18), (27, 4, 30, 7), (27, 4, 32, 7),
     (36, 4, 40, 7), (37, 4, 40, 8), (37, 10, 40, 19), (37, 16, 41, 19),
     (55, 16, 59, 19), (56, 11, 59, 19), (56, 11, 60, 14), (64, 11, 68, 14), (65, 18, 68, 22),
-    (72, 19, 76, 22), (73, 14, 76, 22), (73, 14, 85, 17), (82, 14, 85, 20), (85, 14, 88, 23),
+    (72, 19, 76, 22), (73, 14, 76, 22), (73, 14, 88, 17), (85, 14, 88, 23),
     (92, 20, 95, 23), (92, 20, 96, 23), (100, 20, 106, 23), (103, 19, 106, 23),
     (103, 11, 106, 15), (100, 11, 106, 14), (92, 11, 96, 14), (92, 7, 95, 14), (92, 7, 96, 10),
     (100, 7, 115, 10), (112, 14, 115, 17), (111, 23, 115, 26), (119, 17, 121, 26),
@@ -123,7 +123,7 @@ GRASS_ROWS = [
     (4, 112, 114), (5, 112, 114), (6, 113, 114),
 ]
 FOOTPRINTS = {"cottage": (75, 11, 82, 14), "mill": (104, 3, 111, 7), "gate": (121, 14, 126, 24)}
-BENCHES = [(20, 14), (110, 6)]
+BENCHES = [(20, 14), (110, 6), (108, 17)]
 SOLID = [(75, 11, 82, 14), (121, 14, 128, 24)]
 
 EVENTS = {   # route-local (x, z), facing, movement; anything not listed keeps its place
@@ -133,7 +133,7 @@ EVENTS = {   # route-local (x, z), facing, movement; anything not listed keeps i
     "LOCALID_VB_HEALER": (78, 15, "DIR_SOUTH", "MOVEMENT_TYPE_LOOK_SOUTH"),
     "LOCALID_VB_ITEM_GREAT_BALL": (61, 20, None, None),
     "LOCALID_VB_LASS": (110, 9, "DIR_NORTH", "MOVEMENT_TYPE_LOOK_NORTH"),
-    "LOCALID_VB_SIGN_FLOAROMA": (118, 21, None, None),
+    "LOCALID_VB_SIGN_FLOAROMA": (118, 16, None, None),
 }
 DROPPED = {"LOCALID_ARC2_BOULDER_N"}      # the bridge is three wide, so two boulders and the cracked rock fill it
 WARPS = {(14, 22): 0x006F, (15, 22): 0x006F, (120, 18): 0x006C, (120, 19): 0x006C}

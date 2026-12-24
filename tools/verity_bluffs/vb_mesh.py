@@ -365,7 +365,7 @@ class Surface:
                     continue
                 if (e[2] == "h") != (s > 0):
                     q = q[::-1]
-                m.rock("vb_rock_b" if drop > 2.2 and r1 is rows[-1] else "vb_rock", [p for p, _ in q], [t for _, t in q], out=self.facing[e][i])
+                m.rock("vb_rock_b" if drop > 2.2 and (r1 is rows[-1] or noise(pts[i][0] * .45, pts[i][1] * .45 + r0[0][0][1] * .5, 33) > .38) else "vb_rock", [p for p, _ in q], [t for _, t in q], out=self.facing[e][i])
         self._lip(m, cx0, e, up, ht, hb)
         self._base(m, cx0, e, low, hb, drop)
 

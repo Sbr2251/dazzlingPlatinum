@@ -518,7 +518,7 @@ def textures():
         animations[name] = (ticks, frames_arr)
 
     river = (
-        "0c4a68 145f80 1c7598 2a8bae 3a9fc2 4eb1d2 66c2e0 82d2ea "
+        "0e4c5e 166278 1f788e 2c8ca2 3ca0b4 52b2c4 6cc4d2 8ad4de "
         "84e0f9 a3ecfc c0f4fd d9f9fe ecfeff f6ffff fcffff ffffff"
     )
     tau = 2 * math.pi
