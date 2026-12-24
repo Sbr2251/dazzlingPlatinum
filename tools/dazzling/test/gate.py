@@ -32,7 +32,11 @@ def map_changed_paths(paths):
         if path.startswith("src/applications/"):
             tags.add("menu"); known = True
         if (any(part in path for part in ("render_gpu/", "gpu/", "sim_g2", "sim_g3"))
-                or path.startswith("subprojects/libntr/")):
+                or path.startswith("subprojects/libntr/")
+                # The outer repo ignores the simulator trees, so the shipped
+                # patches are how a renderer-only change actually arrives.
+                or path in ("tools/macos/patches/libntr.patch",
+                            "tools/windows/patches/libntr.patch")):
             tags.add("visual"); compare_note = True; seams = True; known = True
         if "sim_touchpad" in path or path.startswith("tools/ios/"):
             tags.add("touchpad"); known = True
@@ -42,6 +46,14 @@ def map_changed_paths(paths):
             tags.add("smoke"); release = True; seams = True; known = True
         if path in ("tools/dazzling/test/check_seams.py", "tools/dazzling/repro_lib.py"):
             tags.add("field"); seams = True; known = True
+        if (tags & {"battle", "field", "menu", "visual"}
+                or path in ("tools/dazzling/test/run.py", "tools/dazzling/test/gate.py",
+                            "tools/dazzling/test/render_work_baseline.json",
+                            "tools/dazzling/test/scenarios/perf_render_work.json")):
+            # Rendering work is exact in lockstep, so a renderer, field,
+            # battle or menu change runs the perf scenario rather than hoping
+            # a golden image notices the extra draws.
+            tags.add("perf"); known = True
     if not paths or not known or not tags:
         tags = {"smoke"}
     return {"tags": sorted(tags), "battle": battle,
