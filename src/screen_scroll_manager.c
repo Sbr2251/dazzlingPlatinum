@@ -260,13 +260,15 @@ void ScreenScrollManager_StartDMA(const ScreenScrollManager *screenScrollManager
     const void *readBuffer = BufferManager_GetReadBuffer(screenScrollManager->bufferManager);
     DC_FlushRange(readBuffer, sizeof(u32) * SCREEN_SCROLL_MANAGER_BUFFER_SIZE);
 
-    BufferManager_StartDMA(readBuffer, (void *)screenScrollManager->offsetRegisterAddr, sizeof(u32), BUFFER_MANAGER_DMA_TYPE_32BIT);
-
-    // The DMA above moves one register entry, as it always has. The
-    // renderer gets the complete read buffer at the same moment, so the
-    // rows it draws are the ones this VBlank made current.
-    SIM_RowEffects_PublishScroll(screenScrollManager->rowOwner,
-        (const void *)(uPtr)screenScrollManager->offsetRegisterAddr, readBuffer);
+    // The renderer gets the complete read buffer at the moment the DMA
+    // would have started, so the rows it draws are the ones this VBlank
+    // made current. A published table replaces the one-entry DMA, whose
+    // 32-bit copy also overran the 16-bit offset register; unknown
+    // destinations and the legacy override keep it.
+    if (!SIM_RowEffects_PublishScroll(screenScrollManager->rowOwner,
+            (const void *)(uPtr)screenScrollManager->offsetRegisterAddr, readBuffer)) {
+        BufferManager_StartDMA(readBuffer, (void *)screenScrollManager->offsetRegisterAddr, sizeof(u32), BUFFER_MANAGER_DMA_TYPE_32BIT);
+    }
 }
 
 void ScreenScrollManager_ClearPublishedRows(ScreenScrollManager *screenScrollMgr)

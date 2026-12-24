@@ -891,11 +891,14 @@ static void CustomBgScrollContext_DoDMAImpl(CustomBgScrollContext *ctx)
     const void *buffer = BufferManager_GetReadBuffer(ctx->bufferManager);
 
     BufferManager_StopDMA();
-    BufferManager_StartDMA(buffer, (void *)ctx->offsetReg, sizeof(u32), BUFFER_MANAGER_DMA_TYPE_32BIT);
 
     // The renderer gets the complete read buffer at the moment the DMA
     // would have started; it copies the rows and keeps no pointer here.
-    SIM_RowEffects_PublishScroll(ctx->rowOwner, (const void *)ctx->offsetReg, buffer);
+    // A published table replaces the one-entry DMA, whose 32-bit copy
+    // also overran the 16-bit offset register.
+    if (!SIM_RowEffects_PublishScroll(ctx->rowOwner, (const void *)ctx->offsetReg, buffer)) {
+        BufferManager_StartDMA(buffer, (void *)ctx->offsetReg, sizeof(u32), BUFFER_MANAGER_DMA_TYPE_32BIT);
+    }
 }
 
 static void CustomBgScrollContext_ClearRows(void *param)
