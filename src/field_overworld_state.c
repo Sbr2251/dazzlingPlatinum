@@ -1,6 +1,7 @@
 #include "field_overworld_state.h"
 
 #include <nitro.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "struct_defs/player_data.h"
@@ -140,14 +141,31 @@ FieldOverworldSave *SaveData_GetFieldOverworldSave(SaveData *saveData)
     return SaveData_SaveTable(saveData, SAVE_TABLE_ENTRY_FIELD_OVERWORLD_STATE);
 }
 
-void FieldSystem_SaveObjects(FieldSystem *fieldSystem)
+static BOOL FieldSystem_RecordSaveObjectCount(FieldSystem *fieldSystem, int count)
+{
+    if (count <= FIELD_SAVED_MAP_OBJECT_COUNT) {
+        return TRUE;
+    }
+
+    fprintf(stderr, "[save] refused: map header %d has %d save-eligible map objects, past the %d the save holds\n",
+        fieldSystem->location->mapHeaderID, count, FIELD_SAVED_MAP_OBJECT_COUNT);
+    return FALSE;
+}
+
+BOOL FieldSystem_SaveObjects(FieldSystem *fieldSystem)
 {
     MapObjectSave *mapObjSave = ((FieldOverworldSave *)SaveData_GetFieldOverworldSave(fieldSystem->saveData))->unk_00;
-    MapObjectMan_SaveAll(fieldSystem, fieldSystem->mapObjMan, mapObjSave, 64);
+    int count;
+
+    if (!MapObjectMan_SaveAll(fieldSystem, fieldSystem->mapObjMan, mapObjSave, FIELD_SAVED_MAP_OBJECT_COUNT, &count)) {
+        return FieldSystem_RecordSaveObjectCount(fieldSystem, count);
+    }
+
+    return TRUE;
 }
 
 void FieldSystem_LoadObjects(FieldSystem *fieldSystem)
 {
     MapObjectSave *mapObjSave = ((FieldOverworldSave *)SaveData_GetFieldOverworldSave(fieldSystem->saveData))->unk_00;
-    MapObjectMan_LoadAllObjects(fieldSystem->mapObjMan, mapObjSave, 64);
+    MapObjectMan_LoadAllObjects(fieldSystem->mapObjMan, mapObjSave, FIELD_SAVED_MAP_OBJECT_COUNT);
 }

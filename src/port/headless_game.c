@@ -8,6 +8,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "constants/savedata/save_table.h"
+#include "generated/movement_types.h"
+#include "generated/object_events_gfx.h"
 #include "generated/pokemon_data_params.h"
 #include "headless_names.h"
 
@@ -26,7 +29,9 @@
 #include "overlay005/save_info_window.h"
 #include "field_map_change.h"
 #include "field_overworld_state.h"
+#include "camera.h"
 #include "field_overworld_weather.h"
+#include "fx_remaster.h"
 #include "fx_weather.h"
 #include "map_header_data.h"
 #include "map_object.h"
@@ -47,6 +52,7 @@
 #include "overlay005/daycare.h"
 #include "poketch.h"
 #include "savedata.h"
+#include "savedata_misc.h"
 #include "vars_flags.h"
 
 #include "battle/battle_controller_player.h"
@@ -370,7 +376,13 @@ static void CmdSave(char *reply, size_t cap) {
     FieldSystem *fsys = DEBUG_GetFieldSystem();
     if (!fsys) { ErrOut(reply, cap, "not in the field"); return; }
     if (FieldSystem_IsRunningTask(fsys)) { ErrOut(reply, cap, "a field task is running; save deferred until it finishes"); return; }
+    BOOL tooMany = fsys->mapObjMan
+        && MapObjectMan_CountSaveEligible(fsys->mapObjMan) > FIELD_SAVED_MAP_OBJECT_COUNT;
     BOOL ok = FieldSystem_Save(fsys);
+    if (!ok && tooMany) {
+        snprintf(reply, cap, "{\"ok\":false,\"error\":\"save refused: too many map objects on this map\"}");
+        return;
+    }
     snprintf(reply, cap, "{\"ok\":%s}", ok ? "true" : "false");
 }
 
@@ -565,6 +577,87 @@ static void CmdArchiveProbe(const char *line, char *reply, size_t cap) {
     Heap_Free(mon);
 }
 
+// Debug setup for the save-capacity tests: invisible, scriptless objects
+// on the player's tile, tagged with local ids the clear command can find
+// again. Border clones use the real status flag, so they exercise the
+// save predicate rather than a test-only copy of it.
+#define DEBUG_MAP_OBJECT_LOCALID_BASE 0x80
+static BOOL sDebugFollowerSpawned = FALSE;
+
+static u32 DebugHashBytes(const u8 *data, int size) {
+    u32 hash = 2166136261u;
+    for (int i = 0; i < size; i++) {
+        hash = (hash ^ data[i]) * 16777619u;
+    }
+    return hash;
+}
+
+static void CmdSaveObjectsState(char *reply, size_t cap) {
+    FieldSystem *fsys = DEBUG_GetFieldSystem();
+    if (!fsys || !fsys->mapObjMan) { ErrOut(reply, cap, "not in the field"); return; }
+    int overworld = SAVE_TABLE_ENTRY_FIELD_OVERWORLD_STATE;
+    int underground = SAVE_TABLE_ENTRY_UNDERGROUND;
+    u8 *snapshot = SaveData_SaveTable(fsys->saveData, overworld);
+    int occupied = 0;
+    for (int i = 0; i < FIELD_SAVED_MAP_OBJECT_COUNT; i++) {
+        if (((FieldOverworldSave *)snapshot)->unk_00[i].status != 0) occupied++;
+    }
+    snprintf(reply, cap,
+        "{\"ok\":true,\"eligible\":%d,\"capacity\":%d,\"refused\":%s,\"snapshot_occupied\":%d,"
+        "\"snapshot_hash\":\"%08x\",\"underground_hash\":\"%08x\",\"extra_initialized\":%s}",
+        MapObjectMan_CountSaveEligible(fsys->mapObjMan), FIELD_SAVED_MAP_OBJECT_COUNT,
+        MapObjectMan_CountSaveEligible(fsys->mapObjMan) > FIELD_SAVED_MAP_OBJECT_COUNT ? "true" : "false", occupied,
+        DebugHashBytes(snapshot, SaveTableEntry_BodySize(overworld)),
+        DebugHashBytes(SaveData_SaveTable(fsys->saveData, underground), SaveTableEntry_BodySize(underground)),
+        SaveData_MiscSaveBlock_InitFlag(fsys->saveData) ? "true" : "false");
+}
+
+static void CmdSpawnMapObjects(const char *line, char *reply, size_t cap) {
+    FieldSystem *fsys = DEBUG_GetFieldSystem();
+    if (!fsys || !fsys->mapObjMan) { ErrOut(reply, cap, "not in the field"); return; }
+    long eligible = 0, clones = 0, follower = 0;
+    JsonLong(line, "eligible", &eligible);
+    JsonLong(line, "border_clones", &clones);
+    JsonLong(line, "follower", &follower);
+    if (eligible < 0 || clones < 0 || follower < 0 || follower > 1 || eligible + clones > 96) {
+        ErrOut(reply, cap, "spawn_map_objects needs eligible and border_clones totalling at most 96"); return;
+    }
+    int x = PlayerAvatar_GetXPos(fsys->playerAvatar);
+    int z = PlayerAvatar_GetZPos(fsys->playerAvatar);
+    for (long i = 0; i < eligible + clones; i++) {
+        MapObject *obj = MapObjectMan_AddMapObject(fsys->mapObjMan, x, z, 0,
+            OBJ_EVENT_GFX_INVISIBLE, MOVEMENT_TYPE_NONE, fsys->location->mapHeaderID);
+        if (!obj) { ErrOut(reply, cap, "map object manager is full"); return; }
+        MapObject_SetLocalID(obj, DEBUG_MAP_OBJECT_LOCALID_BASE + (int)i);
+        if (i >= eligible) MapObject_SetStatusFlagOn(obj, MAP_OBJ_STATUS_AUTO_BORDER_CLONE);
+    }
+    if (follower) {
+        // The follower archive is not in every build, but the save predicate
+        // keys on the local id, so an invisible object carrying it exercises
+        // exactly the exclusion the real follower gets.
+        MapObject *obj = MapObjectMan_AddMapObject(fsys->mapObjMan, x, z, 0,
+            OBJ_EVENT_GFX_INVISIBLE, MOVEMENT_TYPE_NONE, fsys->location->mapHeaderID);
+        if (!obj) { ErrOut(reply, cap, "map object manager is full"); return; }
+        MapObject_SetLocalID(obj, LOCALID_FOLLOW_MON);
+        sDebugFollowerSpawned = TRUE;
+    }
+    CmdSaveObjectsState(reply, cap);
+}
+
+static void CmdClearSpawnedMapObjects(char *reply, size_t cap) {
+    FieldSystem *fsys = DEBUG_GetFieldSystem();
+    if (!fsys || !fsys->mapObjMan) { ErrOut(reply, cap, "not in the field"); return; }
+    MapObject *obj = NULL;
+    int idx = 0;
+    while (MapObjectMan_FindObjectWithStatus(fsys->mapObjMan, &obj, &idx, MAP_OBJ_STATUS_0) == TRUE) {
+        int lid = (int)MapObject_GetLocalID(obj);
+        if ((lid >= DEBUG_MAP_OBJECT_LOCALID_BASE && lid < 0xE0)
+            || (sDebugFollowerSpawned && lid == LOCALID_FOLLOW_MON)) MapObject_Delete(obj);
+    }
+    sDebugFollowerSpawned = FALSE;
+    CmdSaveObjectsState(reply, cap);
+}
+
 static void CmdReloadScripts(const char *line, char *reply, size_t cap) {
     (void)line;
     FieldSystem *fsys = DEBUG_GetFieldSystem();
@@ -730,6 +823,47 @@ int HeadlessGame_Command(const char *line, char *reply, size_t cap) {
     else if (strcmp(cmd, "remove_item") == 0) CmdRemoveItem(line, reply, cap);
     else if (strcmp(cmd, "talk") == 0) CmdTalk(line, reply, cap);
     else if (strcmp(cmd, "objects") == 0) CmdObjects(line, reply, cap);
+    else if (strcmp(cmd, "save_objects_state") == 0) CmdSaveObjectsState(reply, cap);
+    else if (strcmp(cmd, "set_terrain_culling") == 0) {
+        BOOL enabled = TRUE;
+        if (!JsonBoolVal(line, "enabled", &enabled)) ErrOut(reply, cap, "set_terrain_culling needs enabled bool");
+        else {
+            SIM_Config_prj_GetConfig()->fieldTerrainCulling = enabled;
+            snprintf(reply, cap, "{\"ok\":true,\"enabled\":%s}", SIM_Config_prj_FieldTerrainCulling() ? "true" : "false");
+        }
+    }
+    else if (strcmp(cmd, "swap_active_camera") == 0) {
+        // A copy at a different address, the way the shop and shake install
+        // their own camera without touching the field's pointer.
+        static Camera other;
+        FieldSystem *fsys = DEBUG_GetFieldSystem();
+        BOOL swapped = FALSE;
+        if (!fsys) ErrOut(reply, cap, "not in the field");
+        else {
+            JsonBoolVal(line, "swapped", &swapped);
+            if (swapped) { other = *fsys->camera; other.history = NULL; other.targetPos = NULL; Camera_SetAsActive(&other); }
+            else Camera_SetAsActive(fsys->camera);
+            snprintf(reply, cap, "{\"ok\":true,\"swapped\":%s}", swapped ? "true" : "false");
+        }
+    }
+    else if (strcmp(cmd, "set_shadow_sun") == 0) {
+        long milli = -1000; JsonLong(line, "y_milli", &milli);
+        FxRemaster_SetTestSunY(milli < 0 ? -1.0f : milli / 1000.0f);
+        snprintf(reply, cap, "{\"ok\":true}");
+    }
+    else if (strcmp(cmd, "terrain_cull_state") == 0) {
+        TerrainCullStats stats = LandDataManager_GetTerrainCullStats();
+        snprintf(reply, cap, "{\"ok\":true,\"eligible\":%d,\"considered\":%d,\"drawn\":%d,\"culled\":%d,\"fallback\":%d,\"shadow_kept\":%d}",
+            stats.eligible, stats.considered, stats.drawn, stats.culled, stats.fallback, stats.shadowKept);
+    }
+    else if (strcmp(cmd, "spawn_map_objects") == 0) CmdSpawnMapObjects(line, reply, cap);
+    else if (strcmp(cmd, "clear_spawned_map_objects") == 0) CmdClearSpawnedMapObjects(reply, cap);
+    else if (strcmp(cmd, "snapshot_field") == 0) {
+        FieldSystem *fsys = DEBUG_GetFieldSystem();
+        if (!fsys) ErrOut(reply, cap, "not in the field");
+        else if (!FieldSystem_SaveStateIfCommunicationOff(fsys)) ErrOut(reply, cap, "save refused: too many map objects on this map");
+        else CmdSaveObjectsState(reply, cap);
+    }
     else if (strcmp(cmd, "spawn_phenomenon") == 0) CmdSpawnPhenomenon(line, reply, cap);
     else if (strcmp(cmd, "phenomenon_state") == 0) CmdPhenomenonState(line, reply, cap);
     else if (strcmp(cmd, "follower_state") == 0) CmdFollowerState(line, reply, cap);

@@ -1,6 +1,7 @@
 #ifndef POKEPLATINUM_MAP_HEADER_DATA_H
 #define POKEPLATINUM_MAP_HEADER_DATA_H
 
+#include "constants/field/field_data.h"
 #include "constants/fieldmap.h"
 #include "constants/heap.h"
 
@@ -20,8 +21,8 @@ typedef struct MapHeaderData {
     const CoordEvent *coordEvents;
     // Dazzling Platinum: 512 words (2048 bytes) in vanilla. Jubilife's events file outgrew it (2220+ bytes), and the
     // overflow ran into initScripts, which MapHeaderData_LoadInitScripts clears: every Jubilife coord event was lost.
-    u32 tmpEventsBuf[768];
-    u32 initScripts[64];
+    u32 tmpEventsBuf[ZONE_EVENTS_BUFFER_SIZE / sizeof(u32)];
+    u32 initScripts[INIT_SCRIPTS_BUFFER_SIZE / sizeof(u32)];
     WildEncounters wildEncounters;
 } MapHeaderData;
 

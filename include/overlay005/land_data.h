@@ -45,6 +45,18 @@ void LandDataManager_Tick(FieldSystem *fieldSystem, LandDataManager *landDataMan
 LandDataManager *LandDataManager_New(MapMatrix *mapMatrix, AreaDataManager *areaDataMan, MapPropAnimationManager *mapPropAnimMan, const BOOL skipAttributes);
 void LandDataManager_InitialLoad(LandDataManager *landDataMan, const int playerTileX, const int playerTileZ);
 void LandDataManager_CheckLazyLoadNextMapPair(const u8 trackedTargetDirection, LandDataManager *landDataMan);
+// The field decides once a frame whether the camera is the ordinary one
+// culling was proven against. Everything else draws the whole ring.
+void LandDataManager_SetTerrainCullingEligible(LandDataManager *landDataMan, BOOL eligible);
+typedef struct TerrainCullStats {
+    int eligible;
+    int considered;
+    int drawn;
+    int culled;
+    int fallback;
+    int shadowKept;
+} TerrainCullStats;
+TerrainCullStats LandDataManager_GetTerrainCullStats(void);
 void LandDataManager_RenderLoadedMaps(const LandDataManager *landDataMan, ModelAttributes *const modelAttrs);
 // Visits every visible chunk prop the renderer is about to draw, core
 // quadrants and the extra load-radius ring alike, with the world position

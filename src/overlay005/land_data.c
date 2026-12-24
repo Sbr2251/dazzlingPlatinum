@@ -1,7 +1,9 @@
 #include "overlay005/land_data.h"
 #include "overlay005/field_camera_zones.h"
 
+#include <math.h>
 #include <nitro.h>
+#include <nnsys.h>
 #include <string.h>
 
 #include "constants/battle.h"
@@ -22,6 +24,11 @@
 
 #include "comm_manager.h"
 #include "easy3d.h"
+#include "error_handling.h"
+#include "field_data_load.h"
+#include "field_data_validate.h"
+#include "fx_remaster.h"
+#include "terrain_bounds.h"
 #include "heap.h"
 #include "map_header.h"
 #include "map_matrix.h"
@@ -56,8 +63,6 @@
 // The map model section of a land data file is either a plain NSBMD file or,
 // in this hack, an LZ10 stream (see tools/scripts/compress_land_data.py).
 #define MAP_MODEL_NSBMD_MAGIC    ('B' | ('M' << 8) | ('D' << 16) | ('0' << 24))
-#define MAP_MODEL_LZ10_TYPE      0x10
-#define MAP_MODEL_LZ10_TYPE_MASK 0xFF
 
 #define LAND_DATA_LOADER_ASSERT_MAP_MATRIX_INDEX(index, matrixWidth, matrixHeight) \
     if (index < 0 || index >= matrixWidth * matrixHeight) {                        \
@@ -74,6 +79,8 @@ typedef struct MapLoadTasksState {
     BOOL bdhcTaskRunning;
 } MapLoadTasksState;
 
+typedef struct TerrainCullContext TerrainCullContext;
+
 typedef struct LoadedMap {
     u16 terrainAttributes[TERRAIN_ATTRIBUTES_COUNT];
     NNSG3dRenderObj mapRenderObj;
@@ -83,7 +90,23 @@ typedef struct LoadedMap {
     int mapMatrixIndex;
     BOOL valid;
     MapPropManager *mapPropManager;
+    u32 mapModelOutputSize;
+    TerrainBounds bounds;
+    int boundsMatrixIndex;
+    const void *boundsModel;
+    BOOL boundsCached;
+    BOOL boundsVerified;
 } LoadedMap;
+
+static void LoadedMap_ClearTerrainBounds(LoadedMap *loadedMap)
+{
+    loadedMap->mapModelOutputSize = 0;
+    memset(&loadedMap->bounds, 0, sizeof(loadedMap->bounds));
+    loadedMap->boundsMatrixIndex = -1;
+    loadedMap->boundsModel = NULL;
+    loadedMap->boundsCached = FALSE;
+    loadedMap->boundsVerified = FALSE;
+}
 
 typedef struct MapLazyLoader {
     LoadedMap *loadSlots[MAP_LAZY_LOADER_SLOT_COUNT];
@@ -157,6 +180,7 @@ struct LandDataManager {
     MapLoadedCallback mapLoadedCb;
     void *mapLoadedCbUserData;
     BOOL inDistortionWorld;
+    BOOL terrainCullingEligible;
     BOOL skipMapProps;
     int hiddenMapPropModelID;
     const TerrainAttributeOverride *terrainAttrOverrides;
@@ -177,16 +201,15 @@ typedef struct LandDataHeader {
 
 typedef struct MapModelLoaderTaskContext {
     NARC *landDataNARC;
+    int landDataID;
     int mapModelDataSize;
-    NNSG3dRenderObj *mapRenderObj;
-    NNSG3dResFileHeader **mapModelFile;
+    LoadedMap *loadedMap;
     NNSG3dResTex *mapTexture;
 #ifdef SDK_PORT
     AreaDataManager *areaDataMan;
     int neighborAreaDataID;
 #endif
     u8 currentSubTask;
-    BOOL *loadedMapValid;
     BOOL killLoadTask;
     int *loadTaskRunning;
     u32 bytesRead;
@@ -219,11 +242,11 @@ enum Direction {
 };
 
 #ifdef SDK_PORT
-static SysTask *LandDataManager_LazyLoadMapModel(NARC *landDataNARC, const int mapModelDataSize, NNSG3dRenderObj *mapRenderObj, NNSG3dResFileHeader **mapModelFile, NNSG3dResTex *mapTexture, AreaDataManager *areaDataMan, int neighborAreaDataID, BOOL *loadedMapValid, BOOL *loadTaskRunning);
-static NNSG3dResMdl *LandDataManager_LoadMapModel(NARC *landDataNARC, const int mapModelFileSize, NNSG3dRenderObj *mapRenderObj, NNSG3dResFileHeader **mapModelFile, NNSG3dResTex *mapTexture, AreaDataManager *areaDataMan, int neighborAreaDataID);
+static SysTask *LandDataManager_LazyLoadMapModel(NARC *landDataNARC, const int landDataID, const int mapModelDataSize, LoadedMap *loadedMap, NNSG3dResTex *mapTexture, AreaDataManager *areaDataMan, int neighborAreaDataID, BOOL *loadTaskRunning);
+static NNSG3dResMdl *LandDataManager_LoadMapModel(NARC *landDataNARC, const int landDataID, const int mapModelFileSize, LoadedMap *loadedMap, NNSG3dResTex *mapTexture, AreaDataManager *areaDataMan, int neighborAreaDataID);
 #else
-static SysTask *LandDataManager_LazyLoadMapModel(NARC *landDataNARC, const int mapModelDataSize, NNSG3dRenderObj *mapRenderObj, NNSG3dResFileHeader **mapModelFile, NNSG3dResTex *mapTexture, BOOL *loadedMapValid, BOOL *loadTaskRunning);
-static NNSG3dResMdl *LandDataManager_LoadMapModel(NARC *landDataNARC, const int mapModelFileSize, NNSG3dRenderObj *mapRenderObj, NNSG3dResFileHeader **mapModelFile, NNSG3dResTex *mapTexture);
+static SysTask *LandDataManager_LazyLoadMapModel(NARC *landDataNARC, const int landDataID, const int mapModelDataSize, LoadedMap *loadedMap, NNSG3dResTex *mapTexture, BOOL *loadTaskRunning);
+static NNSG3dResMdl *LandDataManager_LoadMapModel(NARC *landDataNARC, const int landDataID, const int mapModelFileSize, LoadedMap *loadedMap, NNSG3dResTex *mapTexture);
 #endif
 static void LandDataManager_KillLoadMapModel(SysTask *sysTask);
 static void LandDataManager_InitMapLazyLoader(LandDataManager *landDataMan);
@@ -241,13 +264,13 @@ static void LandDataManager_Load(const int mapMatrixIndex, const u8 loadedMapInd
 static void LandDataManager_LoadIntoMap(LoadedMap *loadedMap, const int mapMatrixIndex, AreaDataManager *const areaDataMan, const MapMatrix *mapMatrix, const int mapMatrixWidth, const int mapMatrixHeight, const BOOL isOutdoorsLighting, LandDataManager *landDataMan);
 static void LandDataManager_NewExtraMaps(LandDataManager *landDataMan);
 static void LandDataManager_RefreshExtraMaps(LandDataManager *landDataMan, const int centreMapMatrixIndex, u8 loadBudget);
-static void LandDataManager_RenderLoadedMapPtr(const LoadedMap *loadedMap, const LandDataManager *landDataMan, ModelAttributes *const modelAttrs);
+static void LandDataManager_RenderLoadedMapPtr(LoadedMap *loadedMap, const LandDataManager *landDataMan, ModelAttributes *const modelAttrs, const TerrainCullContext *cull);
 static void LandDataManager_LoadWithoutAttributes(const int mapMatrixIndex, const u8 loadedMapIndex, AreaDataManager *const areaDataMan, const MapMatrix *mapMatrix, const int mapMatrixWidth, const int mapMatrixHeight, const BOOL isOutdoorsLighting, LandDataManager *landDataMan);
 static void LandDataManager_LoadWithoutModel(const int mapMatrixIndex, const u8 loadedMapIndex, AreaDataManager *const areaDataMan, const MapMatrix *mapMatrix, const int mapMatrixWidth, const int mapMatrixHeight, const BOOL isOutdoorsLighting, LandDataManager *landDataMan);
 static void LandDataManager_QueueLazyLoadNextMapPair(const int trackedTargetMapMatrixIndex, const u8 trackedTargetDirection, LandDataManager *landDataMan);
 static void LandDataManager_PrepareLoadingNextMapPair(const u8 firstResetLoadedMap, const u8 secondResetLoadedMap, const u8 firstKeptLoadedMap, const u8 secondKeptLoadedMap, LandDataManager *landDataMan);
 static void LandDataManager_ResetLoadedMap(const u8 index, LandDataManager *landDataMan);
-static void LandDataManager_RenderLoadedMap(const u8 index, const LandDataManager *landDataMan, ModelAttributes *const modelAttrs);
+static void LandDataManager_RenderLoadedMap(const u8 index, const LandDataManager *landDataMan, ModelAttributes *const modelAttrs, const TerrainCullContext *cull);
 static BOOL LandDataManager_FindCancellableLazyLoaderManager(const u8 trackedTargetDirection, const LandDataManager *landDataMan, u8 *managerIndex);
 static BOOL LandDataManager_SetPendingMapsToNextLazyLoaderManager(LandDataManager *landDataMan);
 static BOOL LandDataManager_IsActiveLazyLoaderAvailable(const LandDataManager *landDataMan);
@@ -445,6 +468,8 @@ static void LandDataManager_NewLoadedMaps(LandDataManager *landDataMan)
 {
     for (u8 i = 0; i < QUADRANT_COUNT; i++) {
         LoadedMap *loadedMap = Heap_Alloc(HEAP_ID_FIELD1, sizeof(LoadedMap));
+        memset(loadedMap, 0, sizeof(*loadedMap));
+        LoadedMap_ClearTerrainBounds(loadedMap);
         landDataMan->loadedMaps[i] = loadedMap;
         landDataMan->loadedMaps[i]->valid = FALSE;
 
@@ -466,6 +491,8 @@ void LandDataManager_DistortionWorldNewLoadedMapsWithoutAttributesAndModel(LandD
 {
     for (u8 i = 0; i < QUADRANT_COUNT; i++) {
         LoadedMap *loadedMap = Heap_Alloc(HEAP_ID_FIELD1, sizeof(LoadedMap));
+        memset(loadedMap, 0, sizeof(*loadedMap));
+        LoadedMap_ClearTerrainBounds(loadedMap);
         landDataMan->loadedMaps[i] = loadedMap;
         landDataMan->loadedMaps[i]->valid = FALSE;
 
@@ -483,6 +510,8 @@ static void LandDataManager_NewLoadedMapsWithoutAttributes(LandDataManager *land
 {
     for (u8 i = 0; i < QUADRANT_COUNT; i++) {
         LoadedMap *loadedMap = Heap_Alloc(HEAP_ID_FIELD1, sizeof(LoadedMap));
+        memset(loadedMap, 0, sizeof(*loadedMap));
+        LoadedMap_ClearTerrainBounds(loadedMap);
         landDataMan->loadedMaps[i] = loadedMap;
         landDataMan->loadedMaps[i]->valid = FALSE;
 
@@ -502,6 +531,7 @@ static void LandDataManager_InitLoadedMapsWithoutAttributes(LandDataManager *lan
 {
     for (u8 i = 0; i < QUADRANT_COUNT; i++) {
         landDataMan->loadedMaps[i]->valid = FALSE;
+        LoadedMap_ClearTerrainBounds(landDataMan->loadedMaps[i]);
         LoadedMapBuffers_GetMapModelFileBufPtr(i, landDataMan->loadedMapBufs, (void **)&landDataMan->loadedMaps[i]->mapModelFile);
 
         if (landDataMan->loadedMaps[i]->mapPropManager != NULL) {
@@ -514,25 +544,12 @@ static void LandDataManager_InitLoadedMapsWithoutAttributes(LandDataManager *lan
 
 static void LandDataHeader_Load(NARC *landDataNARC, const int landDataID, LandDataHeader *landDataHeader)
 {
-    void *buffer;
-    int bufferSize = sizeof(LandDataHeader);
-
-    if (landDataNARC != NULL) {
-        buffer = Heap_AllocAtEnd(HEAP_ID_FIELD1, bufferSize);
-        NARC_ReadFromMember(landDataNARC, landDataID, 0, bufferSize, buffer);
-    } else {
-        GF_ASSERT(FALSE);
-        buffer = NARC_AllocAtEndAndReadFromMemberByIndexPair(NARC_INDEX_FIELDDATA__LAND_DATA__LAND_DATA, landDataID, HEAP_ID_FIELD1, 0, bufferSize);
-    }
-
-    int *iter = (int *)buffer;
-
-    landDataHeader->terrainAttributesSize = *(iter++);
-    landDataHeader->mapPropsSize = *(iter++);
-    landDataHeader->mapModelSize = *(iter++);
-    landDataHeader->bdhcSize = *iter;
-
-    Heap_Free(buffer);
+    FieldDataLandSections sections;
+    FieldData_LoadLandHeader(landDataNARC, landDataID, &sections);
+    landDataHeader->terrainAttributesSize = sections.terrainAttributesSize;
+    landDataHeader->mapPropsSize = sections.mapPropsSize;
+    landDataHeader->mapModelSize = sections.mapModelSize;
+    landDataHeader->bdhcSize = sections.bdhcSize;
 }
 
 #ifdef SDK_PORT
@@ -581,19 +598,19 @@ static void LandDataManager_LazyLoad(const u8 index, AreaDataManager *const area
     LandDataManager_ApplyTerrainAttributeOverrides(landDataMan, loader->loadSlots[index]->terrainAttributes, mapMatrixIndex);
 
     if (loader->loadSlots[index]->mapPropManager != NULL) {
-        MapPropManager_Load(landDataMan->landDataNARC, landDataHeader.mapPropsSize, areaDataMan, loader->loadSlots[index]->mapPropManager, landDataMan->mapPropAnimMan);
+        MapPropManager_Load(landDataMan->landDataNARC, landDataID, landDataHeader.mapPropsSize, areaDataMan, loader->loadSlots[index]->mapPropManager, landDataMan->mapPropAnimMan);
         LandDataManager_HideMapProps(landDataMan, loader->loadSlots[index]->mapPropManager);
     }
 
     loader->mapLoadTasksState.mapModelTaskRunning++;
 #ifdef SDK_PORT
-    loader->mapModelLoadSysTask = LandDataManager_LazyLoadMapModel(landDataMan->landDataNARC, landDataHeader.mapModelSize, &loader->loadSlots[index]->mapRenderObj, &loader->loadSlots[index]->mapModelFile, AreaDataManager_GetMapTexture(areaDataMan), areaDataMan, LandDataManager_GetChunkAreaDataID(mapMatrix, mapMatrixIndex), &loader->loadSlots[index]->valid, &loader->mapLoadTasksState.mapModelTaskRunning);
+    loader->mapModelLoadSysTask = LandDataManager_LazyLoadMapModel(landDataMan->landDataNARC, landDataID, landDataHeader.mapModelSize, loader->loadSlots[index], AreaDataManager_GetMapTexture(areaDataMan), areaDataMan, LandDataManager_GetChunkAreaDataID(mapMatrix, mapMatrixIndex), &loader->mapLoadTasksState.mapModelTaskRunning);
 #else
-    loader->mapModelLoadSysTask = LandDataManager_LazyLoadMapModel(landDataMan->landDataNARC, landDataHeader.mapModelSize, &loader->loadSlots[index]->mapRenderObj, &loader->loadSlots[index]->mapModelFile, AreaDataManager_GetMapTexture(areaDataMan), &loader->loadSlots[index]->valid, &loader->mapLoadTasksState.mapModelTaskRunning);
+    loader->mapModelLoadSysTask = LandDataManager_LazyLoadMapModel(landDataMan->landDataNARC, landDataID, landDataHeader.mapModelSize, loader->loadSlots[index], AreaDataManager_GetMapTexture(areaDataMan), &loader->mapLoadTasksState.mapModelTaskRunning);
 #endif
 
     loader->mapLoadTasksState.bdhcTaskRunning++;
-    loader->bdhcLoadSysTask = BDHC_LazyLoad(landDataMan->landDataNARC, landDataHeader.bdhcSize, loader->loadSlots[index]->bdhc, &loader->mapLoadTasksState.bdhcTaskRunning, &loader->loadSlots[index]->bdhcFile, &loader->mapLoadTasksState.mapModelTaskRunning);
+    loader->bdhcLoadSysTask = BDHC_LazyLoad(landDataMan->landDataNARC, landDataID, landDataHeader.bdhcSize, loader->loadSlots[index]->bdhc, &loader->mapLoadTasksState.bdhcTaskRunning, &loader->loadSlots[index]->bdhcFile, &loader->mapLoadTasksState.mapModelTaskRunning);
 }
 
 static void LandDataManager_LazyLoadWithoutAttributes(const u8 index, AreaDataManager *const areaDataMan, const MapMatrix *mapMatrix, const int mapMatrixWidth, const int mapMatrixHeight, LandDataManager *landDataMan, MapLazyLoader *loader)
@@ -611,15 +628,15 @@ static void LandDataManager_LazyLoadWithoutAttributes(const u8 index, AreaDataMa
     NARC_ReadFile(landDataMan->landDataNARC, TERRAIN_ATTRIBUTES_SIZE, terrainAttributes);
 
     if (loader->loadSlots[index]->mapPropManager != NULL) {
-        MapPropManager_Load(landDataMan->landDataNARC, landDataHeader.mapPropsSize, areaDataMan, loader->loadSlots[index]->mapPropManager, landDataMan->mapPropAnimMan);
+        MapPropManager_Load(landDataMan->landDataNARC, landDataID, landDataHeader.mapPropsSize, areaDataMan, loader->loadSlots[index]->mapPropManager, landDataMan->mapPropAnimMan);
         LandDataManager_HideMapProps(landDataMan, loader->loadSlots[index]->mapPropManager);
     }
 
     loader->mapLoadTasksState.mapModelTaskRunning++;
 #ifdef SDK_PORT
-    loader->mapModelLoadSysTask = LandDataManager_LazyLoadMapModel(landDataMan->landDataNARC, landDataHeader.mapModelSize, &loader->loadSlots[index]->mapRenderObj, &loader->loadSlots[index]->mapModelFile, AreaDataManager_GetMapTexture(areaDataMan), areaDataMan, LandDataManager_GetChunkAreaDataID(mapMatrix, mapMatrixIndex), &loader->loadSlots[index]->valid, &loader->mapLoadTasksState.mapModelTaskRunning);
+    loader->mapModelLoadSysTask = LandDataManager_LazyLoadMapModel(landDataMan->landDataNARC, landDataID, landDataHeader.mapModelSize, loader->loadSlots[index], AreaDataManager_GetMapTexture(areaDataMan), areaDataMan, LandDataManager_GetChunkAreaDataID(mapMatrix, mapMatrixIndex), &loader->mapLoadTasksState.mapModelTaskRunning);
 #else
-    loader->mapModelLoadSysTask = LandDataManager_LazyLoadMapModel(landDataMan->landDataNARC, landDataHeader.mapModelSize, &loader->loadSlots[index]->mapRenderObj, &loader->loadSlots[index]->mapModelFile, AreaDataManager_GetMapTexture(areaDataMan), &loader->loadSlots[index]->valid, &loader->mapLoadTasksState.mapModelTaskRunning);
+    loader->mapModelLoadSysTask = LandDataManager_LazyLoadMapModel(landDataMan->landDataNARC, landDataID, landDataHeader.mapModelSize, loader->loadSlots[index], AreaDataManager_GetMapTexture(areaDataMan), &loader->mapLoadTasksState.mapModelTaskRunning);
 #endif
 }
 
@@ -639,9 +656,9 @@ static void LandDataManager_LazyLoadWithoutAttributesAndProps(const u8 index, Ar
 
     loader->mapLoadTasksState.mapModelTaskRunning++;
 #ifdef SDK_PORT
-    loader->mapModelLoadSysTask = LandDataManager_LazyLoadMapModel(landDataMan->landDataNARC, landDataHeader.mapModelSize, &loader->loadSlots[index]->mapRenderObj, &loader->loadSlots[index]->mapModelFile, AreaDataManager_GetMapTexture(areaDataMan), areaDataMan, LandDataManager_GetChunkAreaDataID(mapMatrix, mapMatrixIndex), &loader->loadSlots[index]->valid, &loader->mapLoadTasksState.mapModelTaskRunning);
+    loader->mapModelLoadSysTask = LandDataManager_LazyLoadMapModel(landDataMan->landDataNARC, landDataID, landDataHeader.mapModelSize, loader->loadSlots[index], AreaDataManager_GetMapTexture(areaDataMan), areaDataMan, LandDataManager_GetChunkAreaDataID(mapMatrix, mapMatrixIndex), &loader->mapLoadTasksState.mapModelTaskRunning);
 #else
-    loader->mapModelLoadSysTask = LandDataManager_LazyLoadMapModel(landDataMan->landDataNARC, landDataHeader.mapModelSize, &loader->loadSlots[index]->mapRenderObj, &loader->loadSlots[index]->mapModelFile, AreaDataManager_GetMapTexture(areaDataMan), &loader->loadSlots[index]->valid, &loader->mapLoadTasksState.mapModelTaskRunning);
+    loader->mapModelLoadSysTask = LandDataManager_LazyLoadMapModel(landDataMan->landDataNARC, landDataID, landDataHeader.mapModelSize, loader->loadSlots[index], AreaDataManager_GetMapTexture(areaDataMan), &loader->mapLoadTasksState.mapModelTaskRunning);
 #endif
 }
 
@@ -660,14 +677,14 @@ static void LandDataManager_LoadIntoMap(LoadedMap *loadedMap, const int mapMatri
     LandDataManager_ApplyTerrainAttributeOverrides(landDataMan, loadedMap->terrainAttributes, mapMatrixIndex);
 
     if (loadedMap->mapPropManager != NULL) {
-        MapPropManager_Load(landDataMan->landDataNARC, landDataHeader.mapPropsSize, areaDataMan, loadedMap->mapPropManager, landDataMan->mapPropAnimMan);
+        MapPropManager_Load(landDataMan->landDataNARC, landDataID, landDataHeader.mapPropsSize, areaDataMan, loadedMap->mapPropManager, landDataMan->mapPropAnimMan);
         LandDataManager_HideMapProps(landDataMan, loadedMap->mapPropManager);
     }
 
 #ifdef SDK_PORT
-    NNSG3dResMdl *mapModel = LandDataManager_LoadMapModel(landDataMan->landDataNARC, landDataHeader.mapModelSize, &loadedMap->mapRenderObj, &loadedMap->mapModelFile, AreaDataManager_GetMapTexture(areaDataMan), areaDataMan, LandDataManager_GetChunkAreaDataID(mapMatrix, mapMatrixIndex));
+    NNSG3dResMdl *mapModel = LandDataManager_LoadMapModel(landDataMan->landDataNARC, landDataID, landDataHeader.mapModelSize, loadedMap, AreaDataManager_GetMapTexture(areaDataMan), areaDataMan, LandDataManager_GetChunkAreaDataID(mapMatrix, mapMatrixIndex));
 #else
-    NNSG3dResMdl *mapModel = LandDataManager_LoadMapModel(landDataMan->landDataNARC, landDataHeader.mapModelSize, &loadedMap->mapRenderObj, &loadedMap->mapModelFile, AreaDataManager_GetMapTexture(areaDataMan));
+    NNSG3dResMdl *mapModel = LandDataManager_LoadMapModel(landDataMan->landDataNARC, landDataID, landDataHeader.mapModelSize, loadedMap, AreaDataManager_GetMapTexture(areaDataMan));
 #endif
 
     if (isOutdoorsLighting == TRUE) {
@@ -676,7 +693,7 @@ static void LandDataManager_LoadIntoMap(LoadedMap *loadedMap, const int mapMatri
 
     loadedMap->valid = TRUE;
 
-    BDHC_Load(landDataMan->landDataNARC, landDataHeader.bdhcSize, loadedMap->bdhc, loadedMap->bdhcFile);
+    BDHC_Load(landDataMan->landDataNARC, landDataID, landDataHeader.bdhcSize, loadedMap->bdhc, loadedMap->bdhcFile);
 
     loadedMap->mapMatrixIndex = mapMatrixIndex;
 
@@ -705,14 +722,14 @@ static void LandDataManager_LoadWithoutAttributes(const int mapMatrixIndex, cons
     NARC_ReadFile(landDataMan->landDataNARC, TERRAIN_ATTRIBUTES_SIZE, terrainAttributes);
 
     if (landDataMan->loadedMaps[loadedMapIndex]->mapPropManager != NULL) {
-        MapPropManager_Load(landDataMan->landDataNARC, landDataHeader.mapPropsSize, areaDataMan, landDataMan->loadedMaps[loadedMapIndex]->mapPropManager, landDataMan->mapPropAnimMan);
+        MapPropManager_Load(landDataMan->landDataNARC, landDataID, landDataHeader.mapPropsSize, areaDataMan, landDataMan->loadedMaps[loadedMapIndex]->mapPropManager, landDataMan->mapPropAnimMan);
         LandDataManager_HideMapProps(landDataMan, landDataMan->loadedMaps[loadedMapIndex]->mapPropManager);
     }
 
 #ifdef SDK_PORT
-    NNSG3dResMdl *mapModel = LandDataManager_LoadMapModel(landDataMan->landDataNARC, landDataHeader.mapModelSize, &landDataMan->loadedMaps[loadedMapIndex]->mapRenderObj, &landDataMan->loadedMaps[loadedMapIndex]->mapModelFile, AreaDataManager_GetMapTexture(areaDataMan), areaDataMan, LandDataManager_GetChunkAreaDataID(mapMatrix, mapMatrixIndex));
+    NNSG3dResMdl *mapModel = LandDataManager_LoadMapModel(landDataMan->landDataNARC, landDataID, landDataHeader.mapModelSize, landDataMan->loadedMaps[loadedMapIndex], AreaDataManager_GetMapTexture(areaDataMan), areaDataMan, LandDataManager_GetChunkAreaDataID(mapMatrix, mapMatrixIndex));
 #else
-    NNSG3dResMdl *mapModel = LandDataManager_LoadMapModel(landDataMan->landDataNARC, landDataHeader.mapModelSize, &landDataMan->loadedMaps[loadedMapIndex]->mapRenderObj, &landDataMan->loadedMaps[loadedMapIndex]->mapModelFile, AreaDataManager_GetMapTexture(areaDataMan));
+    NNSG3dResMdl *mapModel = LandDataManager_LoadMapModel(landDataMan->landDataNARC, landDataID, landDataHeader.mapModelSize, landDataMan->loadedMaps[loadedMapIndex], AreaDataManager_GetMapTexture(areaDataMan));
 #endif
 
     if (isOutdoorsLighting == TRUE) {
@@ -738,13 +755,13 @@ static void LandDataManager_LoadWithoutModel(const int mapMatrixIndex, const u8 
     LandDataManager_ApplyTerrainAttributeOverrides(landDataMan, landDataMan->loadedMaps[loadedMapIndex]->terrainAttributes, mapMatrixIndex);
 
     if (landDataMan->loadedMaps[loadedMapIndex]->mapPropManager != NULL) {
-        MapPropManager_Load(landDataMan->landDataNARC, landDataHeader.mapPropsSize, areaDataMan, landDataMan->loadedMaps[loadedMapIndex]->mapPropManager, landDataMan->mapPropAnimMan);
+        MapPropManager_Load(landDataMan->landDataNARC, landDataID, landDataHeader.mapPropsSize, areaDataMan, landDataMan->loadedMaps[loadedMapIndex]->mapPropManager, landDataMan->mapPropAnimMan);
         LandDataManager_HideMapProps(landDataMan, landDataMan->loadedMaps[loadedMapIndex]->mapPropManager);
     }
 
     NARC_Seek(landDataMan->landDataNARC, landDataHeader.mapModelSize);
 
-    BDHC_Load(landDataMan->landDataNARC, landDataHeader.bdhcSize, landDataMan->loadedMaps[loadedMapIndex]->bdhc, landDataMan->loadedMaps[loadedMapIndex]->bdhcFile);
+    BDHC_Load(landDataMan->landDataNARC, landDataID, landDataHeader.bdhcSize, landDataMan->loadedMaps[loadedMapIndex]->bdhc, landDataMan->loadedMaps[loadedMapIndex]->bdhcFile);
 
     landDataMan->loadedMaps[loadedMapIndex]->mapMatrixIndex = mapMatrixIndex;
 
@@ -992,6 +1009,7 @@ static void LandDataManager_QueueLazyLoadMapPair(const int firstMapMatrixIndex, 
 static void LandDataManager_ResetLoadedMap(const u8 index, LandDataManager *landDataMan)
 {
     landDataMan->loadedMaps[index]->valid = FALSE;
+    LoadedMap_ClearTerrainBounds(landDataMan->loadedMaps[index]);
     BDHC_Reset(landDataMan->loadedMaps[index]->bdhc);
 
     if (landDataMan->loadedMaps[index]->mapPropManager != NULL) {
@@ -1371,7 +1389,310 @@ static BOOL LandDataManager_LoadedMapDrawPosition(const LoadedMap *loadedMap, co
     return TRUE;
 }
 
-static void LandDataManager_RenderLoadedMapPtr(const LoadedMap *loadedMap, const LandDataManager *landDataMan, ModelAttributes *const modelAttrs)
+// Terrain culling. The loaded ring is much larger than the picture, and
+// the CPU decodes every block it draws again each frame, so a block the
+// camera and the shadows provably cannot reach is pure waste. Every doubt
+// draws: an unverified model, an unfamiliar projection, an ambiguous W,
+// or a sun too low to bound. Props keep their own admission test either
+// way, and the next draw always sets its own base transform, so skipping
+// the terrain draw cannot leak state into them.
+
+struct TerrainCullContext {
+    BOOL eligible;
+    BOOL shadow;
+    double view[4][3];
+    double proj[4][4];
+    double sun[3];
+    double sunRight[3];
+    double sunUp[3];
+    double shadowCentre[3];
+    MtxFx43 rawView;
+    MtxFx44 rawProj;
+    double shadowPad;
+};
+
+static TerrainCullStats sTerrainCullStats;
+
+void LandDataManager_SetTerrainCullingEligible(LandDataManager *landDataMan, BOOL eligible)
+{
+    landDataMan->terrainCullingEligible = eligible;
+}
+
+TerrainCullStats LandDataManager_GetTerrainCullStats(void)
+{
+    return sTerrainCullStats;
+}
+
+static BOOL TerrainCull_ProjectionKnown(const MtxFx44 *p)
+{
+    BOOL diagonal = p->_01 == 0 && p->_02 == 0 && p->_03 == 0 && p->_10 == 0 && p->_12 == 0
+        && p->_13 == 0 && p->_20 == 0 && p->_21 == 0 && p->_00 > 0 && p->_11 > 0 && p->_22 < 0;
+    if (!diagonal) {
+        return FALSE;
+    }
+    // MTX_PerspectiveW and MTX_OrthoW at scale 1, which are the only two
+    // projections the field camera builds. There is deliberately no far
+    // plane test below: the simulator clamps depth rather than rejecting
+    // far geometry, so inventing one would change the picture.
+    return (p->_23 == -FX32_ONE && p->_30 == 0 && p->_31 == 0 && p->_33 == 0)
+        || (p->_23 == 0 && p->_33 == FX32_ONE);
+}
+
+static BOOL TerrainCull_OutsideFrustum(const TerrainCullContext *ctx, double points[][3], int count)
+{
+    int out[4] = { 0, 0, 0, 0 };
+    int inFront = 0;
+    BOOL sideTestSafe = TRUE;
+    for (int i = 0; i < count; i++) {
+        double w[4] = { points[i][0], points[i][1], points[i][2], 1.0 };
+        double v[4] = { 0.0, 0.0, 0.0, 1.0 };
+        double c[4] = { 0.0, 0.0, 0.0, 0.0 };
+        for (int j = 0; j < 3; j++) {
+            for (int r = 0; r < 4; r++) {
+                v[j] += w[r] * ctx->view[r][j];
+            }
+        }
+        for (int j = 0; j < 4; j++) {
+            for (int r = 0; r < 4; r++) {
+                c[j] += v[r] * ctx->proj[r][j];
+            }
+        }
+        for (int j = 0; j < 4; j++) {
+            if (!(c[j] > -1e12 && c[j] < 1e12)) {
+                return FALSE;
+            }
+        }
+        if (c[3] > 0.0 && c[2] + c[3] >= 0.0) {
+            inFront++;
+        }
+        // The simulator masks W to 24 bits, so a perspective W near 4,096
+        // world units wraps instead of staying honest. Sides only count
+        // well inside that, and never for a point behind the camera.
+        if (c[3] <= 0.0 || c[3] >= 4000.0) {
+            sideTestSafe = FALSE;
+        }
+        out[0] += c[0] > c[3];
+        out[1] += c[0] < -c[3];
+        out[2] += c[1] > c[3];
+        out[3] += c[1] < -c[3];
+    }
+    if (inFront == 0) {
+        return TRUE;
+    }
+    return sideTestSafe && (out[0] == count || out[1] == count || out[2] == count || out[3] == count);
+}
+
+static void TerrainCull_Corners(const double lo[3], const double hi[3], double points[8][3])
+{
+    for (int i = 0; i < 8; i++) {
+        points[i][0] = (i & 1) ? hi[0] : lo[0];
+        points[i][1] = (i & 2) ? hi[1] : lo[1];
+        points[i][2] = (i & 4) ? hi[2] : lo[2];
+    }
+}
+
+static BOOL TerrainCull_ShadowCanReach(const TerrainCullContext *ctx, const double lo[3], const double hi[3])
+{
+    if (!ctx->shadow) {
+        return FALSE;
+    }
+    double corners[8][3];
+    TerrainCull_Corners(lo, hi, corners);
+
+    // The renderer only records a caster whose bounds meet its fixed
+    // shadow volume, so a block wholly outside that volume cannot cast
+    // however far its shadow would run in principle. The padding covers
+    // the renderer's own margin, texel snapping and the filter.
+    const double *axes[3] = { ctx->sunRight, ctx->sunUp, ctx->sun };
+    double limits[3] = { 640.0 + ctx->shadowPad, 640.0 + ctx->shadowPad, 900.0 + ctx->shadowPad };
+    for (int a = 0; a < 3; a++) {
+        BOOL below = TRUE, above = TRUE;
+        for (int i = 0; i < 8; i++) {
+            double d = 0.0;
+            for (int j = 0; j < 3; j++) {
+                d += (corners[i][j] - ctx->shadowCentre[j]) * axes[a][j];
+            }
+            below = below && d < -limits[a];
+            above = above && d > limits[a];
+        }
+        if (below || above) {
+            return FALSE;
+        }
+    }
+
+    // The lighting shader gives up outside this same fixed volume, which
+    // makes the volume itself the proven receiver bound. Sweeping each
+    // caster corner away from the sun to the volume's far depth therefore
+    // covers a receiver however deep or transformed it is, with no floor
+    // guessed from headers or origins. One separating plane still has to
+    // exclude that whole hull, not just its two ends on different planes.
+    double points[16][3];
+    for (int i = 0; i < 8; i++) {
+        memcpy(points[i], corners[i], sizeof(points[i]));
+        double depth = 0.0;
+        for (int j = 0; j < 3; j++) {
+            depth += (corners[i][j] - ctx->shadowCentre[j]) * ctx->sun[j];
+        }
+        double t = depth + 900.0 + ctx->shadowPad;
+        if (t < 0.0) {
+            t = 0.0;
+        }
+        for (int j = 0; j < 3; j++) {
+            points[8 + i][j] = corners[i][j] - ctx->sun[j] * t;
+        }
+    }
+    return !TerrainCull_OutsideFrustum(ctx, points, 16);
+}
+
+static BOOL TerrainCull_Bounds(LoadedMap *loadedMap)
+{
+    const NNSG3dResMdl *model = loadedMap->mapRenderObj.resMdl;
+    if (loadedMap->boundsCached && loadedMap->boundsMatrixIndex == loadedMap->mapMatrixIndex
+        && loadedMap->boundsModel == (const void *)model) {
+        return loadedMap->boundsVerified;
+    }
+    loadedMap->boundsCached = TRUE;
+    loadedMap->boundsVerified = FALSE;
+    loadedMap->boundsMatrixIndex = loadedMap->mapMatrixIndex;
+    loadedMap->boundsModel = (const void *)model;
+    memset(&loadedMap->bounds, 0, sizeof(loadedMap->bounds));
+    if (model == NULL || loadedMap->mapModelFile == NULL
+        || loadedMap->mapRenderObj.anmJnt != NULL || loadedMap->mapRenderObj.anmVis != NULL
+        || loadedMap->mapRenderObj.cbFunc != NULL || loadedMap->mapRenderObj.ptrUserSbc != NULL) {
+        return FALSE;
+    }
+    uPtr base = (uPtr)loadedMap->mapModelFile;
+    uPtr at = (uPtr)model;
+    u32 fileSize = loadedMap->mapModelOutputSize;
+    if (at < base || at - base >= fileSize) {
+        return FALSE;
+    }
+    loadedMap->boundsVerified = TerrainBounds_Compute((const u8 *)model, fileSize - (u32)(at - base), &loadedMap->bounds);
+    return loadedMap->boundsVerified;
+}
+
+static TerrainCullContext TerrainCull_Begin(const LandDataManager *landDataMan)
+{
+    TerrainCullContext ctx;
+    memset(&ctx, 0, sizeof(ctx));
+    memset(&sTerrainCullStats, 0, sizeof(sTerrainCullStats));
+    const MtxFx43 *view = NNS_G3dGlbGetCameraMtx();
+    const MtxFx44 *proj = NNS_G3dGlbGetProjectionMtx();
+    if (!landDataMan->terrainCullingEligible || landDataMan->inDistortionWorld
+        || view == NULL || proj == NULL || !TerrainCull_ProjectionKnown(proj)) {
+        return ctx;
+    }
+    ctx.eligible = TRUE;
+    sTerrainCullStats.eligible = 1;
+    ctx.rawView = *view;
+    ctx.rawProj = *proj;
+    for (int r = 0; r < 4; r++) {
+        for (int j = 0; j < 3; j++) {
+            ctx.view[r][j] = (double)view->m[r][j] / 4096.0;
+        }
+        for (int j = 0; j < 4; j++) {
+            ctx.proj[r][j] = (double)proj->m[r][j] / 4096.0;
+        }
+    }
+
+    FxRemasterShadowFrame frame;
+    if (!FxRemaster_CurrentShadowFrame(&frame)) {
+        return ctx;
+    }
+    if (!(frame.sunDir[1] > 0.2f)) {
+        // A live shadow frame with a sun this low isn't a frame without
+        // shadows. When the sweep isn't sure, the whole ring draws.
+        ctx.eligible = FALSE;
+        sTerrainCullStats.eligible = 0;
+        return ctx;
+    }
+    double sunLength = sqrt((double)frame.sunDir[0] * frame.sunDir[0]
+        + (double)frame.sunDir[1] * frame.sunDir[1] + (double)frame.sunDir[2] * frame.sunDir[2]);
+    if (!(sunLength > 0.9 && sunLength < 1.1)) {
+        // An unbound sun is a doubt, and doubts draw everything.
+        ctx.eligible = FALSE;
+        sTerrainCullStats.eligible = 0;
+        return ctx;
+    }
+    for (int i = 0; i < 3; i++) {
+        ctx.sun[i] = frame.sunDir[i] / sunLength;
+    }
+    double right[3] = { -ctx.sun[2], 0.0, ctx.sun[0] };
+    double rightLength = sqrt(right[0] * right[0] + right[2] * right[2]);
+    if (rightLength < 1e-6) {
+        ctx.eligible = FALSE;
+        sTerrainCullStats.eligible = 0;
+        return ctx;
+    }
+    for (int i = 0; i < 3; i++) {
+        ctx.sunRight[i] = right[i] / rightLength;
+    }
+    ctx.sunUp[0] = ctx.sunRight[1] * ctx.sun[2] - ctx.sunRight[2] * ctx.sun[1];
+    ctx.sunUp[1] = ctx.sunRight[2] * ctx.sun[0] - ctx.sunRight[0] * ctx.sun[2];
+    ctx.sunUp[2] = ctx.sunRight[0] * ctx.sun[1] - ctx.sunRight[1] * ctx.sun[0];
+
+    double fx = -frame.back[0], fz = -frame.back[2];
+    double forward = sqrt(fx * fx + fz * fz);
+    if (forward < 1e-6) {
+        fx = 0.0; fz = -1.0;
+    } else {
+        fx /= forward; fz /= forward;
+    }
+    ctx.shadowCentre[0] = frame.target[0] + fx * 96.0;
+    ctx.shadowCentre[1] = frame.target[1];
+    ctx.shadowCentre[2] = frame.target[2] + fz * 96.0;
+    ctx.shadowPad = 16.0 + frame.penumbraUnits;
+    ctx.shadow = TRUE;
+
+    return ctx;
+}
+
+static BOOL TerrainCull_DrawTerrain(LoadedMap *loadedMap, const TerrainCullContext *ctx, const VecFx32 *position)
+{
+    if (!ctx->eligible) {
+        return TRUE;
+    }
+    const MtxFx43 *view = NNS_G3dGlbGetCameraMtx();
+    const MtxFx44 *proj = NNS_G3dGlbGetProjectionMtx();
+    if (view == NULL || proj == NULL || memcmp(view, &ctx->rawView, sizeof(*view)) != 0
+        || memcmp(proj, &ctx->rawProj, sizeof(*proj)) != 0) {
+        // The sampled frustum no longer describes this draw.
+        return TRUE;
+    }
+    sTerrainCullStats.considered++;
+    if (!TerrainCull_Bounds(loadedMap)) {
+        sTerrainCullStats.fallback++;
+        sTerrainCullStats.drawn++;
+        return TRUE;
+    }
+    // Four world units cover the header shortfall this parser already
+    // removed, fixed-point rounding in both matrix chains, and the
+    // simulator's own clipping arithmetic, with plenty left over.
+    const double pad = 4.0;
+    double origin[3] = { position->x / 4096.0, position->y / 4096.0, position->z / 4096.0 };
+    double lo[3], hi[3], casterLo[3], casterHi[3];
+    for (int i = 0; i < 3; i++) {
+        lo[i] = origin[i] + loadedMap->bounds.lo[i] - pad;
+        hi[i] = origin[i] + loadedMap->bounds.hi[i] + pad;
+        casterLo[i] = origin[i] + loadedMap->bounds.casterLo[i] - pad - ctx->shadowPad;
+        casterHi[i] = origin[i] + loadedMap->bounds.casterHi[i] + pad + ctx->shadowPad;
+    }
+    double corners[8][3];
+    TerrainCull_Corners(lo, hi, corners);
+    if (!TerrainCull_OutsideFrustum(ctx, corners, 8)) {
+        sTerrainCullStats.drawn++;
+        return TRUE;
+    }
+    if (TerrainCull_ShadowCanReach(ctx, casterLo, casterHi)) {
+        sTerrainCullStats.shadowKept++;
+        sTerrainCullStats.drawn++;
+        return TRUE;
+    }
+    sTerrainCullStats.culled++;
+    return FALSE;
+}
+
+static void LandDataManager_RenderLoadedMapPtr(LoadedMap *loadedMap, const LandDataManager *landDataMan, ModelAttributes *const modelAttrs, const TerrainCullContext *cull)
 {
     VecFx32 position;
 
@@ -1379,7 +1700,7 @@ static void LandDataManager_RenderLoadedMapPtr(const LoadedMap *loadedMap, const
         return;
     }
 
-    if (loadedMap->valid == TRUE) {
+    if (loadedMap->valid == TRUE && TerrainCull_DrawTerrain(loadedMap, cull, &position)) {
         VecFx32 scale = { FX32_ONE, FX32_ONE, FX32_ONE };
         MtxFx33 rotationMatrix = { FX32_ONE, 0, 0, 0, FX32_ONE, 0, 0, 0, FX32_ONE };
 
@@ -1392,9 +1713,9 @@ static void LandDataManager_RenderLoadedMapPtr(const LoadedMap *loadedMap, const
 }
 
 
-static void LandDataManager_RenderLoadedMap(const u8 index, const LandDataManager *landDataMan, ModelAttributes *const modelAttrs)
+static void LandDataManager_RenderLoadedMap(const u8 index, const LandDataManager *landDataMan, ModelAttributes *const modelAttrs, const TerrainCullContext *cull)
 {
-    LandDataManager_RenderLoadedMapPtr(landDataMan->loadedMaps[index], landDataMan, modelAttrs);
+    LandDataManager_RenderLoadedMapPtr(landDataMan->loadedMaps[index], landDataMan, modelAttrs, cull);
 }
 
 static int LandData_CalculateMapMatrixIndex(const u32 tileIndex, const int mapMatrixWidth, const int mapMatrixWidthTiles)
@@ -1680,6 +2001,7 @@ static void LandDataManager_ResetExtraMap(LoadedMap *loadedMap, LandDataManager 
 {
     (void)landDataMan;
     loadedMap->valid = FALSE;
+    LoadedMap_ClearTerrainBounds(loadedMap);
 
     if (loadedMap->bdhc != NULL) {
         BDHC_Reset(loadedMap->bdhc);
@@ -1697,6 +2019,8 @@ static void LandDataManager_NewExtraMaps(LandDataManager *landDataMan)
 {
     for (u8 i = 0; i < LAND_DATA_EXTRA_MAP_COUNT_LOCAL; i++) {
         LoadedMap *loadedMap = Heap_Alloc(HEAP_ID_FIELD1, sizeof(LoadedMap));
+        memset(loadedMap, 0, sizeof(*loadedMap));
+        LoadedMap_ClearTerrainBounds(loadedMap);
         landDataMan->extraMaps[i] = loadedMap;
         loadedMap->valid = FALSE;
 #ifdef SDK_PORT
@@ -1728,6 +2052,12 @@ static void LandDataManager_NewExtraMaps(LandDataManager *landDataMan)
 static void LandDataManager_RefreshExtraMaps(LandDataManager *landDataMan, const int centreMapMatrixIndex, u8 loadBudget)
 {
     u8 loadedThisTick = 0;
+#ifdef SDK_PORT
+    int emptyCells = 0;
+    int loadedIndexes[LAND_DATA_EXTRA_MAP_COUNT_LOCAL];
+    const char *fxDebug = getenv("SIM_FX_WIDE_DEBUG");
+    BOOL trace = fxDebug != NULL && fxDebug[0] == '1';
+#endif
 
     if (landDataMan->extraMaps[0] == NULL || centreMapMatrixIndex == INVALID_MAP_MATRIX_INDEX) {
         return;
@@ -1773,6 +2103,19 @@ static void LandDataManager_RefreshExtraMaps(LandDataManager *landDataMan, const
 
                 int mapMatrixIndex = z * landDataMan->mapMatrixWidth + x;
 
+                // An empty cell never claims a slot, so it comes back every
+                // tick. Passing it to the loader spent a load credit each
+                // time, and two of them near Twinleaf ate the whole budget
+                // while real blocks waited for the next midline. Rechecking
+                // the matrix value leaves the cell discoverable if the map
+                // changes under us.
+                if (MapMatrix_GetLandDataIDByIndex(mapMatrixIndex, landDataMan->mapMatrix) == INVALID_LAND_DATA_ID) {
+#ifdef SDK_PORT
+                    emptyCells++;
+#endif
+                    continue;
+                }
+
                 if (LandDataManager_IsCoreMapMatrixIndex(landDataMan, mapMatrixIndex)) {
                     continue;
                 }
@@ -1796,11 +2139,9 @@ static void LandDataManager_RefreshExtraMaps(LandDataManager *landDataMan, const
                         LandDataManager_LoadIntoMap(landDataMan->extraMaps[i], mapMatrixIndex, landDataMan->areaDataMan, landDataMan->mapMatrix, landDataMan->mapMatrixWidth, landDataMan->mapMatrixHeight, AreaDataManager_IsOutdoorsLighting(landDataMan->areaDataMan), landDataMan);
                         NARC_SetCursor(landDataMan->landDataNARC, coreLoaderCursor);
 #ifdef SDK_PORT
-                        {
-                            const char *fxDebug = getenv("SIM_FX_WIDE_DEBUG");
-                            if (fxDebug != NULL && fxDebug[0] == '1') {
-                                fprintf(stderr, "[fx-wide] extra map loaded: centre=%d index=%d slot=%d\n", centreMapMatrixIndex, mapMatrixIndex, i);
-                            }
+                        if (trace) {
+                            fprintf(stderr, "[fx-wide] extra map loaded: centre=%d index=%d slot=%d\n", centreMapMatrixIndex, mapMatrixIndex, i);
+                            loadedIndexes[loadedThisTick] = mapMatrixIndex;
                         }
 #endif
                         loadedThisTick++;
@@ -1810,6 +2151,23 @@ static void LandDataManager_RefreshExtraMaps(LandDataManager *landDataMan, const
             }
         }
     }
+
+#ifdef SDK_PORT
+    if (trace && (loadedThisTick > 0 || emptyCells > 0)) {
+        int occupied = 0;
+        for (u8 i = 0; i < LAND_DATA_EXTRA_MAP_COUNT_LOCAL; i++) {
+            if (landDataMan->extraMaps[i]->mapMatrixIndex != INVALID_MAP_MATRIX_INDEX) {
+                occupied++;
+            }
+        }
+        fprintf(stderr, "[fx-wide] refresh centre=%d budget=%d empty=%d loaded=%d occupied=%d indexes=",
+            centreMapMatrixIndex, loadBudget, emptyCells, loadedThisTick, occupied);
+        for (u8 i = 0; i < loadedThisTick; i++) {
+            fprintf(stderr, "%s%d", i ? "," : "", loadedIndexes[i]);
+        }
+        fprintf(stderr, "\n");
+    }
+#endif
 }
 
 static void LandDataManager_InitAndLoad(LandDataManager *landDataMan, const int trackedTargetTileX, const int trackedTargetTileZ, const int offsetTileX, const int offsetTileZ, const int mapMatrixWidthTiles)
@@ -1973,9 +2331,11 @@ void LandDataManager_CheckLazyLoadNextMapPair(const u8 trackedTargetDirection, L
 
 void LandDataManager_RenderLoadedMaps(const LandDataManager *landDataMan, ModelAttributes *const modelAttrs)
 {
+    TerrainCullContext cull = TerrainCull_Begin(landDataMan);
+
     for (u8 i = 0; i < QUADRANT_COUNT; i++) {
         if (landDataMan->loadedMaps[i]->mapMatrixIndex != INVALID_MAP_MATRIX_INDEX) {
-            LandDataManager_RenderLoadedMap(i, landDataMan, modelAttrs);
+            LandDataManager_RenderLoadedMap(i, landDataMan, modelAttrs, &cull);
         }
     }
 
@@ -1983,7 +2343,7 @@ void LandDataManager_RenderLoadedMaps(const LandDataManager *landDataMan, ModelA
         if (landDataMan->extraMaps[i] != NULL
             && landDataMan->extraMaps[i]->mapMatrixIndex != INVALID_MAP_MATRIX_INDEX
             && !LandDataManager_IsCoreMapMatrixIndex(landDataMan, landDataMan->extraMaps[i]->mapMatrixIndex)) {
-            LandDataManager_RenderLoadedMapPtr(landDataMan->extraMaps[i], landDataMan, modelAttrs);
+            LandDataManager_RenderLoadedMapPtr(landDataMan->extraMaps[i], landDataMan, modelAttrs, &cull);
         }
     }
 }
@@ -2463,45 +2823,56 @@ void LandDataManager_SetTerrainAttributeOverrides(LandDataManager *landDataMan, 
  * A plain model is read straight into the model buffer. A compressed one is read
  * into the tail of the buffer, so that it ends at the end of the buffer, and
  * LandData_FinishMapModelRead decompresses it in place to the start of the
- * buffer. The build tool only compresses a model if that overlap is safe.
+ * buffer. The build tool only compresses a model if that overlap is safe,
+ * and LandData_FinishMapModelRead checks the stream again before trusting
+ * a hand-made archive with the decompressor.
  */
-static u8 *LandData_BeginMapModelRead(NARC *landDataNARC, const int mapModelDataSize, void *mapModelFile, BOOL *compressed)
+static u8 *LandData_BeginMapModelRead(NARC *landDataNARC, const int landDataID, const int mapModelDataSize, void *mapModelFile, BOOL *compressed)
 {
-    u32 magic;
-    u8 *stream;
+    u8 header[4];
+    char error[FIELD_DATA_ERROR_SIZE];
+    u32 outputSize;
 
-    NARC_ReadFile(landDataNARC, sizeof(magic), &magic);
-
-    if (magic == MAP_MODEL_NSBMD_MAGIC) {
-        *compressed = FALSE;
-        stream = mapModelFile;
-    } else {
-        GF_ASSERT((magic & MAP_MODEL_LZ10_TYPE_MASK) == MAP_MODEL_LZ10_TYPE);
-        GF_ASSERT(mapModelDataSize <= MAP_MODEL_FILE_SIZE);
-        GF_ASSERT((magic >> 8) <= MAP_MODEL_FILE_SIZE);
-
-        *compressed = TRUE;
-        stream = (u8 *)mapModelFile + MAP_MODEL_FILE_SIZE - mapModelDataSize;
+    if (mapModelDataSize < 4) {
+        ErrorHandling_ContentError("land_data", landDataID, "map model is too small to say what it is");
+        return mapModelFile;
     }
 
-    *(u32 *)stream = magic;
+    NARC_ReadFile(landDataNARC, sizeof(header), header);
+    if (!FieldData_ValidateMapModelHeader(header, mapModelDataSize, MAP_MODEL_FILE_SIZE, compressed, &outputSize, error, sizeof(error))) {
+        ErrorHandling_ContentError("land_data", landDataID, error);
+        return mapModelFile;
+    }
+
+    u8 *stream = *compressed ? (u8 *)mapModelFile + MAP_MODEL_FILE_SIZE - mapModelDataSize : mapModelFile;
+    MI_CpuCopy8(header, stream, sizeof(header));
     return stream;
 }
 
-static void LandData_FinishMapModelRead(void *mapModelFile, const u8 *stream, const BOOL compressed)
+static void LandData_FinishMapModelRead(const int landDataID, const int mapModelDataSize, LoadedMap *loadedMap, const u8 *stream, const BOOL compressed)
 {
-    if (compressed == FALSE) {
-        return;
+    char error[FIELD_DATA_ERROR_SIZE];
+    u32 outputSize = mapModelDataSize;
+
+    if (compressed) {
+        if (!FieldData_ValidateLZ10(stream, mapModelDataSize, MAP_MODEL_FILE_SIZE, error, sizeof(error))) {
+            ErrorHandling_ContentError("land_data", landDataID, error);
+            return;
+        }
+        // The decompressed data overwrites the stream, so read its size first.
+        outputSize = MI_GetUncompressedSize(stream);
+        MI_UncompressLZ8(stream, loadedMap->mapModelFile);
+        DC_FlushRange(loadedMap->mapModelFile, outputSize);
     }
 
-    // The decompressed data overwrites the stream, so read its size first.
-    u32 mapModelFileSize = MI_GetUncompressedSize(stream);
-
-    MI_UncompressLZ8(stream, mapModelFile);
-
-    // The CPU wrote the model through the data cache; the geometry engine
-    // reads its display lists from main memory with DMA.
-    DC_FlushRange(mapModelFile, mapModelFileSize);
+    // Plain and expanded models meet the same container check before the
+    // binder follows a single offset, and the slot remembers the real span
+    // so culling never has to trust the file's own length.
+    if (!FieldData_ValidateNsbmd((const u8 *)loadedMap->mapModelFile, outputSize, error, sizeof(error))) {
+        ErrorHandling_ContentError("land_data", landDataID, error);
+        return;
+    }
+    loadedMap->mapModelOutputSize = outputSize;
 }
 
 static void LandDataManager_KillLoadMapModel(SysTask *sysTask)
@@ -2522,12 +2893,12 @@ static void LandDataManager_LazyLoadMapModelTask(SysTask *sysTask, void *sysTask
     case MAP_MODEL_LOADER_SUBTASK_FIRST_FILE_READ: {
         int bytesToRead;
 
-        ctx->mapModelStream = LandData_BeginMapModelRead(ctx->landDataNARC, ctx->mapModelDataSize, *ctx->mapModelFile, &ctx->mapModelCompressed);
+        ctx->mapModelStream = LandData_BeginMapModelRead(ctx->landDataNARC, ctx->landDataID, ctx->mapModelDataSize, ctx->loadedMap->mapModelFile, &ctx->mapModelCompressed);
         ctx->bytesRead = sizeof(u32);
 
         if (ctx->mapModelDataSize <= MAP_MODEL_LAZY_LOADER_DATA_CHUNK_SIZE) {
             bytesToRead = ctx->mapModelDataSize - ctx->bytesRead;
-            ctx->currentSubTask = ctx->mapModelCompressed ? MAP_MODEL_LOADER_SUBTASK_DECOMPRESS : MAP_MODEL_LOADER_SUBTASK_BIND_TEXTURE;
+            ctx->currentSubTask = MAP_MODEL_LOADER_SUBTASK_DECOMPRESS;
         } else {
             bytesToRead = MAP_MODEL_LAZY_LOADER_DATA_CHUNK_SIZE - ctx->bytesRead;
             ctx->currentSubTask = MAP_MODEL_LOADER_SUBTASK_FILE_READ;
@@ -2555,7 +2926,7 @@ static void LandDataManager_LazyLoadMapModelTask(SysTask *sysTask, void *sysTask
         NARC_ReadFile(ctx->landDataNARC, bytesToRead, buffer);
 
         if (finishedReading) {
-            ctx->currentSubTask = ctx->mapModelCompressed ? MAP_MODEL_LOADER_SUBTASK_DECOMPRESS : MAP_MODEL_LOADER_SUBTASK_BIND_TEXTURE;
+            ctx->currentSubTask = MAP_MODEL_LOADER_SUBTASK_DECOMPRESS;
         } else {
             ctx->bytesRead += bytesToRead;
         }
@@ -2564,7 +2935,7 @@ static void LandDataManager_LazyLoadMapModelTask(SysTask *sysTask, void *sysTask
     }
 
     case MAP_MODEL_LOADER_SUBTASK_DECOMPRESS: {
-        LandData_FinishMapModelRead(*ctx->mapModelFile, ctx->mapModelStream, ctx->mapModelCompressed);
+        LandData_FinishMapModelRead(ctx->landDataID, ctx->mapModelDataSize, ctx->loadedMap, ctx->mapModelStream, ctx->mapModelCompressed);
         ctx->currentSubTask = MAP_MODEL_LOADER_SUBTASK_BIND_TEXTURE;
 
         break;
@@ -2572,11 +2943,11 @@ static void LandDataManager_LazyLoadMapModelTask(SysTask *sysTask, void *sysTask
 
     case MAP_MODEL_LOADER_SUBTASK_BIND_TEXTURE: {
 #ifdef SDK_PORT
-        LandDataManager_BindMapModelTextures(*ctx->mapModelFile, ctx->mapTexture, ctx->areaDataMan, ctx->neighborAreaDataID);
+        LandDataManager_BindMapModelTextures(ctx->loadedMap->mapModelFile, ctx->mapTexture, ctx->areaDataMan, ctx->neighborAreaDataID);
 #else
         if (ctx->mapTexture != NULL) {
             if (Easy3D_IsTextureUploadedToVRAM(ctx->mapTexture) == TRUE) {
-                BOOL textureBound = Easy3D_BindTextureToResource(*ctx->mapModelFile, ctx->mapTexture);
+                BOOL textureBound = Easy3D_BindTextureToResource(ctx->loadedMap->mapModelFile, ctx->mapTexture);
             }
         }
 #endif
@@ -2587,7 +2958,7 @@ static void LandDataManager_LazyLoadMapModelTask(SysTask *sysTask, void *sysTask
     }
 
     case MAP_MODEL_LOADER_SUBTASK_INIT_RENDER_OBJ: {
-        NNSG3dResMdlSet *mapModelSet = NNS_G3dGetMdlSet(*ctx->mapModelFile);
+        NNSG3dResMdlSet *mapModelSet = NNS_G3dGetMdlSet(ctx->loadedMap->mapModelFile);
         NNSG3dResMdl *mapModel;
 
         GF_ASSERT(mapModelSet->dict.numEntry == 1);
@@ -2595,9 +2966,9 @@ static void LandDataManager_LazyLoadMapModelTask(SysTask *sysTask, void *sysTask
         mapModel = NNS_G3dGetMdlByIdx(mapModelSet, 0);
         GF_ASSERT(mapModel);
 
-        NNS_G3dRenderObjInit(ctx->mapRenderObj, mapModel);
+        NNS_G3dRenderObjInit(&ctx->loadedMap->mapRenderObj, mapModel);
 
-        *ctx->loadedMapValid = TRUE;
+        ctx->loadedMap->valid = TRUE;
         ctx->currentSubTask = MAP_MODEL_LOADER_SUBTASK_END_TASK;
 
         break;
@@ -2614,25 +2985,25 @@ static void LandDataManager_LazyLoadMapModelTask(SysTask *sysTask, void *sysTask
 }
 
 #ifdef SDK_PORT
-SysTask *LandDataManager_LazyLoadMapModel(NARC *landDataNARC, const int mapModelDataSize, NNSG3dRenderObj *mapRenderObj, NNSG3dResFileHeader **mapModelFile, NNSG3dResTex *mapTexture, AreaDataManager *areaDataMan, int neighborAreaDataID, BOOL *loadedMapValid, BOOL *loadTaskRunning)
+SysTask *LandDataManager_LazyLoadMapModel(NARC *landDataNARC, const int landDataID, const int mapModelDataSize, LoadedMap *loadedMap, NNSG3dResTex *mapTexture, AreaDataManager *areaDataMan, int neighborAreaDataID, BOOL *loadTaskRunning)
 #else
-SysTask *LandDataManager_LazyLoadMapModel(NARC *landDataNARC, const int mapModelDataSize, NNSG3dRenderObj *mapRenderObj, NNSG3dResFileHeader **mapModelFile, NNSG3dResTex *mapTexture, BOOL *loadedMapValid, BOOL *loadTaskRunning)
+SysTask *LandDataManager_LazyLoadMapModel(NARC *landDataNARC, const int landDataID, const int mapModelDataSize, LoadedMap *loadedMap, NNSG3dResTex *mapTexture, BOOL *loadTaskRunning)
 #endif
 {
     MapModelLoaderTaskContext *ctx = Heap_AllocAtEnd(HEAP_ID_FIELD1, sizeof(MapModelLoaderTaskContext));
 
     ctx->landDataNARC = landDataNARC;
+    ctx->landDataID = landDataID;
     ctx->mapModelDataSize = mapModelDataSize;
-    ctx->mapRenderObj = mapRenderObj;
-    ctx->mapModelFile = mapModelFile;
+    ctx->loadedMap = loadedMap;
     ctx->mapTexture = mapTexture;
 #ifdef SDK_PORT
     ctx->areaDataMan = areaDataMan;
     ctx->neighborAreaDataID = neighborAreaDataID;
 #endif
     ctx->currentSubTask = MAP_MODEL_LOADER_SUBTASK_FIRST_FILE_READ;
-    ctx->loadedMapValid = loadedMapValid;
-    *ctx->loadedMapValid = FALSE;
+    LoadedMap_ClearTerrainBounds(loadedMap);
+    loadedMap->valid = FALSE;
     ctx->loadTaskRunning = loadTaskRunning;
     ctx->killLoadTask = FALSE;
     ctx->bytesRead = 0;
@@ -2643,35 +3014,36 @@ SysTask *LandDataManager_LazyLoadMapModel(NARC *landDataNARC, const int mapModel
 }
 
 #ifdef SDK_PORT
-NNSG3dResMdl *LandDataManager_LoadMapModel(NARC *landDataNARC, const int mapModelFileSize, NNSG3dRenderObj *mapRenderObj, NNSG3dResFileHeader **mapModelFile, NNSG3dResTex *mapTexture, AreaDataManager *areaDataMan, int neighborAreaDataID)
+NNSG3dResMdl *LandDataManager_LoadMapModel(NARC *landDataNARC, const int landDataID, const int mapModelFileSize, LoadedMap *loadedMap, NNSG3dResTex *mapTexture, AreaDataManager *areaDataMan, int neighborAreaDataID)
 #else
-NNSG3dResMdl *LandDataManager_LoadMapModel(NARC *landDataNARC, const int mapModelFileSize, NNSG3dRenderObj *mapRenderObj, NNSG3dResFileHeader **mapModelFile, NNSG3dResTex *mapTexture)
+NNSG3dResMdl *LandDataManager_LoadMapModel(NARC *landDataNARC, const int landDataID, const int mapModelFileSize, LoadedMap *loadedMap, NNSG3dResTex *mapTexture)
 #endif
 {
+    LoadedMap_ClearTerrainBounds(loadedMap);
     BOOL compressed;
-    u8 *stream = LandData_BeginMapModelRead(landDataNARC, mapModelFileSize, *mapModelFile, &compressed);
+    u8 *stream = LandData_BeginMapModelRead(landDataNARC, landDataID, mapModelFileSize, loadedMap->mapModelFile, &compressed);
 
     NARC_ReadFile(landDataNARC, mapModelFileSize - sizeof(u32), stream + sizeof(u32));
-    LandData_FinishMapModelRead(*mapModelFile, stream, compressed);
+    LandData_FinishMapModelRead(landDataID, mapModelFileSize, loadedMap, stream, compressed);
 
 #ifdef SDK_PORT
-    LandDataManager_BindMapModelTextures(*mapModelFile, mapTexture, areaDataMan, neighborAreaDataID);
+    LandDataManager_BindMapModelTextures(loadedMap->mapModelFile, mapTexture, areaDataMan, neighborAreaDataID);
 #else
     if (mapTexture != NULL) {
         if (Easy3D_IsTextureUploadedToVRAM(mapTexture) == TRUE) {
-            BOOL textureBound = Easy3D_BindTextureToResource(*mapModelFile, mapTexture);
+            BOOL textureBound = Easy3D_BindTextureToResource(loadedMap->mapModelFile, mapTexture);
             GF_ASSERT(textureBound);
         }
     }
 #endif
 
-    NNSG3dResMdlSet *mapResMdlSet = NNS_G3dGetMdlSet(*mapModelFile);
+    NNSG3dResMdlSet *mapResMdlSet = NNS_G3dGetMdlSet(loadedMap->mapModelFile);
 
     GF_ASSERT(mapResMdlSet->dict.numEntry == 1);
-    NNSG3dResMdl *mapModel = NNS_G3dGetMdlByIdx(NNS_G3dGetMdlSet(*mapModelFile), 0);
+    NNSG3dResMdl *mapModel = NNS_G3dGetMdlByIdx(NNS_G3dGetMdlSet(loadedMap->mapModelFile), 0);
 
     GF_ASSERT(mapModel);
-    NNS_G3dRenderObjInit(mapRenderObj, mapModel);
+    NNS_G3dRenderObjInit(&loadedMap->mapRenderObj, mapModel);
 
     return mapModel;
 }
@@ -2803,6 +3175,7 @@ static void LandDataManager_DistortionWorldLoad(const int mapMatrixIndex, const 
     LAND_DATA_LOADER_ASSERT_MAP_MATRIX_INDEX(mapMatrixIndex, mapMatrixWidth, mapMatrixHeight);
 
     int landDataID = MapMatrix_GetLandDataIDByIndex(mapMatrixIndex, mapMatrix);
+    LAND_DATA_LOADER_ASSERT_LAND_DATA_ID(landDataID);
 
     LandDataHeader landDataHeader;
     LandDataHeader_Load(landDataMan->landDataNARC, landDataID, &landDataHeader);
@@ -2813,9 +3186,9 @@ static void LandDataManager_DistortionWorldLoad(const int mapMatrixIndex, const 
     // A compressed model is read into the tail of the buffer, so flush all of it.
     DC_FlushRange(landDataMan->loadedMaps[loadedMapIndex]->mapModelFile, MAP_MODEL_FILE_SIZE);
 #ifdef SDK_PORT
-    NNSG3dResMdl *mapModel = LandDataManager_LoadMapModel(landDataMan->landDataNARC, landDataHeader.mapModelSize, &landDataMan->loadedMaps[loadedMapIndex]->mapRenderObj, &landDataMan->loadedMaps[loadedMapIndex]->mapModelFile, AreaDataManager_GetMapTexture(areaDataMan), NULL, -1);
+    NNSG3dResMdl *mapModel = LandDataManager_LoadMapModel(landDataMan->landDataNARC, landDataID, landDataHeader.mapModelSize, landDataMan->loadedMaps[loadedMapIndex], AreaDataManager_GetMapTexture(areaDataMan), NULL, -1);
 #else
-    NNSG3dResMdl *mapModel = LandDataManager_LoadMapModel(landDataMan->landDataNARC, landDataHeader.mapModelSize, &landDataMan->loadedMaps[loadedMapIndex]->mapRenderObj, &landDataMan->loadedMaps[loadedMapIndex]->mapModelFile, AreaDataManager_GetMapTexture(areaDataMan));
+    NNSG3dResMdl *mapModel = LandDataManager_LoadMapModel(landDataMan->landDataNARC, landDataID, landDataHeader.mapModelSize, landDataMan->loadedMaps[loadedMapIndex], AreaDataManager_GetMapTexture(areaDataMan));
 #endif
 
     if (isOutdoorsLighting == TRUE) {
@@ -2898,8 +3271,10 @@ void LandDataManager_DistortionWorldPrepareNextFloor(MapMatrix *mapMatrix, AreaD
     dest->trackedTargetMapQuadrant = src->trackedTargetMapQuadrant;
 
     for (i = 0; i < QUADRANT_COUNT; i++) {
+        LoadedMap_ClearTerrainBounds(dest->loadedMaps[i]);
         dest->loadedMaps[i]->mapRenderObj = src->loadedMaps[i]->mapRenderObj;
         dest->loadedMaps[i]->mapModelFile = src->loadedMaps[i]->mapModelFile;
+        dest->loadedMaps[i]->mapModelOutputSize = src->loadedMaps[i]->mapModelOutputSize;
         dest->loadedMaps[i]->valid = src->loadedMaps[i]->valid;
         dest->loadedMaps[i]->mapMatrixIndex = src->loadedMaps[i]->mapMatrixIndex;
     }
@@ -2954,8 +3329,10 @@ void LandDataManager_DistortionWorldPreparePreviousFloor(LandDataManager *dest, 
     dest->trackedTargetMapQuadrant = src->trackedTargetMapQuadrant;
 
     for (i = 0; i < QUADRANT_COUNT; i++) {
+        LoadedMap_ClearTerrainBounds(dest->loadedMaps[i]);
         dest->loadedMaps[i]->mapRenderObj = src->loadedMaps[i]->mapRenderObj;
         dest->loadedMaps[i]->mapModelFile = src->loadedMaps[i]->mapModelFile;
+        dest->loadedMaps[i]->mapModelOutputSize = src->loadedMaps[i]->mapModelOutputSize;
         dest->loadedMaps[i]->valid = src->loadedMaps[i]->valid;
         dest->loadedMaps[i]->mapMatrixIndex = src->loadedMaps[i]->mapMatrixIndex;
     }
@@ -3165,6 +3542,7 @@ void LandDataManager_DistortionWorldInvalidateLoadedMaps(LandDataManager *landDa
 void LandDataManager_DistortionWorldLoadEntire(LandDataManager *landDataMan, int loadedMapIndex, int mapMatrixIndex)
 {
     landDataMan->loadedMaps[loadedMapIndex]->valid = FALSE;
+    LoadedMap_ClearTerrainBounds(landDataMan->loadedMaps[loadedMapIndex]);
     LoadedMapBuffers_GetMapModelFileBufPtr(loadedMapIndex, landDataMan->loadedMapBufs, (void **)&landDataMan->loadedMaps[loadedMapIndex]->mapModelFile);
     LoadedMapBuffers_GetBDHCFileBufPtr(loadedMapIndex, landDataMan->loadedMapBufs, (void **)&landDataMan->loadedMaps[loadedMapIndex]->bdhcFile);
     landDataMan->loadedMaps[loadedMapIndex]->mapMatrixIndex = INVALID_MAP_MATRIX_INDEX;

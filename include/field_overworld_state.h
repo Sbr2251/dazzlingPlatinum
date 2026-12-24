@@ -28,8 +28,10 @@ typedef struct FieldOverworldState {
     u8 padding_9A[6];
 } FieldOverworldState;
 
+#define FIELD_SAVED_MAP_OBJECT_COUNT 64
+
 typedef struct FieldOverworldSave {
-    MapObjectSave unk_00[64];
+    MapObjectSave unk_00[FIELD_SAVED_MAP_OBJECT_COUNT];
 } FieldOverworldSave;
 
 int FieldOverworldState_Size(void);
@@ -56,7 +58,7 @@ u16 *FieldOverworldState_GetSafariStepCount(FieldOverworldState *fieldState);
 u16 *FieldOverworldState_GetPoisonStepCount(FieldOverworldState *fieldState);
 FieldOverworldState *SaveData_GetFieldOverworldState(SaveData *saveData);
 FieldOverworldSave *SaveData_GetFieldOverworldSave(SaveData *saveData);
-void FieldSystem_SaveObjects(FieldSystem *fieldSystem);
+BOOL FieldSystem_SaveObjects(FieldSystem *fieldSystem);
 void FieldSystem_LoadObjects(FieldSystem *fieldSystem);
 
 #endif // POKEPLATINUM_FIELD_OVERWORLD_STATE_H

@@ -76,6 +76,7 @@ void Camera_Delete(Camera *camera);
 void Camera_Copy(Camera const *src, Camera *dst);
 void Camera_SetAsActive(Camera *camera);
 void Camera_ClearActive(void);
+Camera *Camera_GetActive(void);
 void Camera_ComputeViewMatrix(void);
 void Camera_ComputeViewMatrixWithRoll(void); // Calculates the view matrix with respect to the camera's Z rotation
 void Camera_SetUp(const VecFx32 *up, Camera *camera);

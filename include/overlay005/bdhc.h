@@ -38,8 +38,8 @@ typedef struct BDHC {
 
 BOOL CalculateObjectHeight(const fx32 objectHeight, const fx32 objectX, const fx32 objectZ, const BDHC *bdhc, fx32 *newObjectHeight);
 
-void BDHC_Load(NARC *narc, const int bdhcSize, BDHC *bdhc, u8 *buffer);
-SysTask *BDHC_LazyLoad(NARC *landDataNARC, const int unused1, BDHC *bdhc, int *param3, u8 **buffer, int *param5);
+void BDHC_Load(NARC *narc, const int landDataID, const int bdhcSize, BDHC *bdhc, u8 *buffer);
+SysTask *BDHC_LazyLoad(NARC *landDataNARC, const int landDataID, const int bdhcSize, BDHC *bdhc, int *param3, u8 **buffer, int *param5);
 void BDHC_KillLoad(SysTask *sysTask);
 void BDHC_MarkNotLoaded(BDHC *bdhc);
 

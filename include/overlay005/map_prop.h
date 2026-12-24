@@ -8,15 +8,15 @@
 #include "overlay005/map_prop_animation.h"
 #include "overlay005/model_attributes.h"
 
+#include "constants/field/field_data.h"
 #include "narc.h"
 
-#ifdef SDK_PORT
-#define MAX_LOADED_MAP_PROPS 128
-#else
-#define MAX_LOADED_MAP_PROPS 32
-#endif
+#define MAX_LOADED_MAP_PROPS FIELD_MAX_LOADED_MAP_PROPS
 
 #define PROP_NONE -1
+
+// One prop record in a land data file; map_prop.c holds its struct to this.
+#define MAP_PROP_FILE_SIZE FIELD_MAP_PROP_FILE_SIZE
 
 typedef struct MapProp {
     int modelID;
@@ -40,7 +40,7 @@ MapPropManager *MapPropManager_New(const u8 heapID);
 void MapPropManager_Free(MapPropManager *mapPropManager);
 void MapPropManager_Init(MapPropManager *mapPropManager);
 void MapPropManager_ClearOne(int index, MapPropManager *mapPropManager);
-void MapPropManager_Load(NARC *landDataNARC, const int mapPropFilesSize, AreaDataManager *const areaDataManager, MapPropManager *mapPropManager, MapPropAnimationManager *mapPropAnimMan);
+void MapPropManager_Load(NARC *landDataNARC, const int landDataID, const int mapPropFilesSize, AreaDataManager *const areaDataManager, MapPropManager *mapPropManager, MapPropAnimationManager *mapPropAnimMan);
 void MapPropManager_Render(const VecFx32 *positionOffset, const AreaDataManager *areaDataManager, const BOOL applyAttrsToModel, ModelAttributes *const modelAttrs, MapPropManager *mapPropManager);
 VecFx32 *MapProp_GetRotation(MapProp *mapProp);
 VecFx32 MapProp_GetPosition(const MapProp *mapProp);

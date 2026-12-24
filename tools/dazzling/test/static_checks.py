@@ -43,6 +43,13 @@ Checks:
   battle_scripts   every battle opcode's word layout is decodable; call depth
                    itself needs the assembled archives, so the build checks it
                    (tools/battle/check_battle_scripts.py)
+  field_data       every matrix, land file, zone event set and init script fits
+                   the fixed buffers the field loads it into, with whole
+                   records and indices that stay inside their own arrays
+  saved_objects    authored map objects plus the player and the dynamic
+                   reserves each map can spawn, against the 64 the save holds
+  terrain_bounds   every land model through the runtime bounds parser:
+                   verified models keep their decoded bounds, the rest draw
   map_integrity    Matrix 0 checks: unassigned chunk headers (Mystery Zone),
                    walkable-seam altitude jumps, missing BMD0 material textures
                    in areaData's texture set, and unswimmable interior water
@@ -677,6 +684,152 @@ def check_map_integrity(root):
     return errs
 
 
+def check_field_data(root):
+    """Check authored field data against the destinations the runtime uses.
+
+    The packers repeat most of this while they build, and the runtime checks
+    the archive it actually loads. This pass is the one that runs without a
+    build, so a map edit that outgrows a buffer shows up in the same minute
+    as the script checks instead of at the next full build.
+    """
+    import importlib.util
+
+    def constant(rel, name):
+        text = open(os.path.join(root, rel), encoding="utf-8").read()
+        match = re.search(rf"^#define {name}\s+(\S+)", text, re.M)
+        return int(match.group(1), 0)
+
+    max_width = constant("include/constants/field/map_matrix.h", "MAP_MATRIX_MAX_WIDTH")
+    max_height = constant("include/constants/field/map_matrix.h", "MAP_MATRIX_MAX_HEIGHT")
+    max_name = constant("include/constants/field/map_matrix.h", "MAP_MATRIX_MAX_NAME_LENGTH")
+    events_capacity = constant("include/constants/field/field_data.h", "ZONE_EVENTS_BUFFER_SIZE")
+    init_capacity = constant("include/constants/field/field_data.h", "INIT_SCRIPTS_BUFFER_SIZE")
+    errs = []
+
+    groups_path = os.path.join(root, "res/field/maps/groups.json")
+    if os.path.exists(groups_path):
+        groups = json.load(open(groups_path, encoding="utf-8"))
+        for i, group in enumerate(groups):
+            maps = group.get("maps") or []
+            height = len(maps)
+            width = len(maps[0]) if height else 0
+            where = f"field_data: res/field/maps/groups.json: matrix {i} ({group.get('id')})"
+            if not width or not height or width > max_width or height > max_height or width * height > max_width * max_height:
+                errs.append(f"{where} is {width}x{height}, outside {max_width}x{max_height}")
+            if len(group.get("name") or "") > max_name:
+                errs.append(f"{where} has a {len(group['name'])}-byte model name prefix, past {max_name}")
+            for key in ("headers", "altitudes", "maps"):
+                grid = group.get(key) or []
+                if grid and (len(grid) != height or any(len(row) != width for row in grid)):
+                    errs.append(f"{where} {key} grid does not match its {width}x{height} maps")
+            # Modes that preload terrain attributes have their own small
+            # index: the Underground reads 225 cells and 16 blocks, Tower
+            # and colosseum rooms read one block. Ordinary maps keep 900.
+            separate = 16 if group.get("id") == "Underground" else 1 if str(group.get("id") or "").startswith("BattleTower_") else None
+            if separate is not None:
+                ids = [v for row in maps for v in row]
+                if len(ids) > 225 or len(set(ids)) != separate:
+                    errs.append(f"{where} has {len(ids)} cells and {len(set(ids))} distinct blocks, but its mode reads at most 225 cells and exactly {separate}")
+            if i == 0 and (width != max_width or height != max_height or not group.get("headers")):
+                errs.append(f"{where} must stay {max_width}x{max_height} with headers, because the town map copies that grid whole")
+
+    # Land files go through the packer's own validator, so the static pass
+    # and the build can never disagree about a section.
+    spec = importlib.util.spec_from_file_location(
+        "compress_land_data", os.path.join(root, "tools/scripts/compress_land_data.py"))
+    land = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(land)
+    for path in sorted(glob.glob(os.path.join(root, "res/field/mapmodels/data/*.bin"))):
+        try:
+            land.validate_land_data(open(path, "rb").read())
+        except ValueError as e:
+            errs.append(f"field_data: {os.path.relpath(path, root)}: {e}")
+
+    # Event records are a file format: BgEvent, ObjectEvent, WarpEvent and
+    # CoordEvent in include/struct_defs/events.h, each preceded by its count.
+    strides = {"bg_events": 20, "object_events": 32, "warp_events": 12, "coord_events": 16}
+    for path in sorted(glob.glob(os.path.join(root, "res/field/maps/*/events.json"))):
+        try:
+            data = json.load(open(path, encoding="utf-8"))
+        except Exception:
+            continue  # json_data already reports the parse failure
+        rel = os.path.relpath(path, root)
+        size = 16 + sum(len(data.get(key) or []) * stride for key, stride in strides.items())
+        if size > events_capacity:
+            errs.append(f"field_data: {rel}: zone events pack to {size} bytes, past the {events_capacity}-byte buffer")
+        if len(data.get("warp_events") or []) > 256:
+            errs.append(f"field_data: {rel}: {len(data['warp_events'])} warp events, past the 256 warp IDs")
+
+    entry_commands = ("InitScriptEntry_OnFrameTable", "InitScriptEntry_OnTransition",
+                      "InitScriptEntry_OnResume", "InitScriptEntry_OnLoad")
+    init_files = sorted(glob.glob(os.path.join(root, "res/field/maps/*/init.s")))
+    init_files += sorted(glob.glob(os.path.join(root, "res/field/scripts/init_*.s")))
+    for path in init_files:
+        commands = [strip_comment(line).split()[0] for line in read_lines(path) if strip_comment(line)]
+        if "InitScriptEnd" not in commands:
+            continue
+        size = sum(5 for c in commands if c in entry_commands)
+        size += commands.count("InitScriptEntryEnd")
+        size += 6 * commands.count("InitScriptGoToIfEqual")
+        size += 2 * commands.count("InitScriptFrameTableEnd")
+        size = (size + 3) & ~3
+        rel = os.path.relpath(path, root)
+        if commands.count("InitScriptEntryEnd") != 1:
+            errs.append(f"field_data: {rel}: init scripts need exactly one InitScriptEntryEnd")
+        if size > init_capacity:
+            errs.append(f"field_data: {rel}: init scripts pack to {size} bytes, past the {init_capacity}-byte buffer")
+
+    return errs
+
+
+def check_saved_objects(root):
+    """Check each map against the 64 map objects a save can hold.
+
+    Border clones and the follower never reach the save. The player always
+    does, a script or gym camera can, and a few maps spawn their own
+    objects on top of the authored ones. Those reserves are the caps the
+    spawning code itself enforces:
+
+      Veilstone Gym       20 tire stacks and punching bags
+      Distortion World    19 managed objects, 32 moving-platform animators
+                          and 6 puzzle actors (four stones, shadow, echo)
+
+    A map fails only when the objects that are certainly there together
+    already overflow, meaning the player plus authored events with no
+    hidden flag and the guaranteed dynamic objects. Counting every
+    authored event at once isn't proof of anything, because story casts
+    are routinely mutually exclusive, so that larger number is reported
+    for review instead of failing the check.
+    """
+    capacity = 64
+    errs = []
+    for path in sorted(glob.glob(os.path.join(root, "res/field/maps/*/events.json"))):
+        try:
+            data = json.load(open(path, encoding="utf-8"))
+        except Exception:
+            continue
+        name = os.path.basename(os.path.dirname(path))
+        events = data.get("object_events") or []
+        # The loader always adds a scriptless event, and it adds a scripted
+        # one unless its hidden flag is set. Flag 0 is never set.
+        certain = sum(1 for e in events
+                      if not e.get("script") or str(e.get("hidden_flag") or "0") == "0")
+        guaranteed = 20 if name == "veilstone_city_gym" else 0
+        reserve = guaranteed
+        if name.startswith(("distortion_world", "dw_")):
+            reserve = 19 + 32 + 6
+        proven = 1 + certain + guaranteed
+        conservative = 1 + 1 + len(events) + reserve  # player and a camera included
+        rel = os.path.relpath(path, root)
+        if proven > capacity:
+            errs.append(f"saved_objects: {rel}: {proven} map objects are certainly present "
+                        f"together, past the {capacity} a save holds")
+        elif conservative > capacity:
+            print(f"saved_objects: review {rel}: {conservative} if every authored event, a "
+                  f"camera and the full dynamic reserve coexisted ({proven} proven)")
+    return errs
+
+
 def check_canalave_harbor_trees(root):
     """MAP_048's custom trees must use tree01 the way the stock trees do.
 
@@ -1114,6 +1267,19 @@ def check_battle_scripts(root):
     r = subprocess.run([sys.executable, tool, "--root", root, "--layouts-only"],
                        capture_output=True, text=True, encoding="utf-8", errors="replace")
     return [line for line in r.stderr.splitlines() if line.strip()] if r.returncode else []
+    return errs
+
+
+def check_terrain_bounds(root):
+    """test_terrain_bounds.py compiles the runtime parser, so the check and
+    the game can never disagree about which models are provable."""
+    import shutil
+    import subprocess
+    tool = os.path.join(root, "tools", "dazzling", "test", "test_terrain_bounds.py")
+    if not os.path.exists(tool) or not shutil.which("cc"):
+        return []
+    r = subprocess.run([sys.executable, tool], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    return [line for line in (r.stdout + r.stderr).splitlines() if line.strip()] if r.returncode else []
 
 
 CHECKS = {
@@ -1135,6 +1301,9 @@ CHECKS = {
     "playfanfare_sfx": check_playfanfare_sfx,
     "bgm_restore": check_bgm_restore,
     "map_integrity": check_map_integrity,
+    "field_data": check_field_data,
+    "saved_objects": check_saved_objects,
+    "terrain_bounds": check_terrain_bounds,
     "canalave_harbor_trees": check_canalave_harbor_trees,
     "poketch_unload": check_poketch_unload,
     "dialogue_scroll": check_dialogue_scroll,

@@ -1,6 +1,7 @@
 #include "map_header_data.h"
 
 #include <nitro.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "constants/fieldmap.h"
@@ -10,13 +11,15 @@
 #include "field/field_system.h"
 #include "overlay006/wild_encounters.h"
 
+#include "error_handling.h"
+#include "field_data_validate.h"
 #include "heap.h"
 #include "map_header.h"
 #include "map_object.h"
 #include "narc.h"
 
 static void MapHeaderData_LoadEvents(MapHeaderData *data, enum MapHeaderID mapHeaderID);
-static void MapHeaderData_ParseEvents(MapHeaderData *data);
+static void MapHeaderData_ParseEvents(MapHeaderData *data, const u32 counts[4], const u32 offsets[4]);
 static void MapHeaderData_LoadInitScripts(MapHeaderData *data, int headerID);
 
 void MapHeaderData_Init(FieldSystem *fieldSystem, enum HeapID heapID)
@@ -36,7 +39,6 @@ void MapHeaderData_Load(FieldSystem *fieldSystem, enum MapHeaderID mapHeaderID)
     GF_ASSERT(fieldSystem->mapHeaderData != NULL);
 
     MapHeaderData_LoadEvents(fieldSystem->mapHeaderData, mapHeaderID);
-    MapHeaderData_ParseEvents(fieldSystem->mapHeaderData);
     MapHeaderData_LoadWildEncounters(&fieldSystem->mapHeaderData->wildEncounters, mapHeaderID);
     MapHeaderData_LoadInitScripts(fieldSystem->mapHeaderData, mapHeaderID);
 }
@@ -44,7 +46,30 @@ void MapHeaderData_Load(FieldSystem *fieldSystem, enum MapHeaderID mapHeaderID)
 static void MapHeaderData_LoadEvents(MapHeaderData *data, enum MapHeaderID mapHeaderID)
 {
     int eventsID = MapHeader_GetEventsArchiveID(mapHeaderID);
-    NARC_ReadWholeMemberByIndexPairWithCapacity(data->tmpEventsBuf, sizeof(data->tmpEventsBuf) - 1, NARC_INDEX_FIELDDATA__EVENTDATA__ZONE_EVENT, eventsID);
+    if (eventsID < 0 || eventsID >= NARC_GetMemberCountByIndexPair(NARC_INDEX_FIELDDATA__EVENTDATA__ZONE_EVENT)) {
+        ErrorHandling_ContentError("zone_event", eventsID, "archive does not hold these zone events");
+        return;
+    }
+    u32 size = NARC_GetMemberSizeByIndexPair(NARC_INDEX_FIELDDATA__EVENTDATA__ZONE_EVENT, eventsID);
+    char error[FIELD_DATA_ERROR_SIZE];
+    u32 counts[4];
+    u32 offsets[4];
+    static const u32 strides[4] = { sizeof(BgEvent), sizeof(ObjectEvent), sizeof(WarpEvent), sizeof(CoordEvent) };
+
+    if (size > sizeof(data->tmpEventsBuf)) {
+        snprintf(error, sizeof(error), "zone events are %u bytes, past the %u-byte buffer", size, (u32)sizeof(data->tmpEventsBuf));
+        ErrorHandling_ContentError("zone_event", eventsID, error);
+        return;
+    }
+
+    MI_CpuClearFast(data->tmpEventsBuf, sizeof(data->tmpEventsBuf));
+    NARC_ReadWholeMemberByIndexPairWithCapacity(data->tmpEventsBuf, sizeof(data->tmpEventsBuf), NARC_INDEX_FIELDDATA__EVENTDATA__ZONE_EVENT, eventsID);
+    if (!FieldData_ValidateZoneEvents((const u8 *)data->tmpEventsBuf, size, sizeof(data->tmpEventsBuf), strides, counts, offsets, error, sizeof(error))) {
+        ErrorHandling_ContentError("zone_event", eventsID, error);
+        return;
+    }
+
+    MapHeaderData_ParseEvents(data, counts, offsets);
 }
 
 void sub_0203A418(FieldSystem *fieldSystem)
@@ -192,26 +217,18 @@ BOOL MapHeaderData_SetBgEventPos(FieldSystem *fieldSystem, u16 index, u16 x, u16
     return TRUE;
 }
 
-#define CONSUME_EVENTS(T, dataTEvents, dataNumTEvents) \
-    do {                                               \
-        (dataNumTEvents) = *(u32 *)events;             \
-        events += sizeof(u32);                         \
-        if ((dataNumTEvents) != 0) {                   \
-            (dataTEvents) = (const T *)events;         \
-        } else {                                       \
-            (dataTEvents) = NULL;                      \
-        }                                              \
-        events += sizeof(T) * (dataNumTEvents);        \
-    } while (0)
-
-static void MapHeaderData_ParseEvents(MapHeaderData *data)
+static void MapHeaderData_ParseEvents(MapHeaderData *data, const u32 counts[4], const u32 offsets[4])
 {
     const u8 *events = (const u8 *)data->tmpEventsBuf;
 
-    CONSUME_EVENTS(BgEvent, data->bgEvents, data->numBgEvents);
-    CONSUME_EVENTS(ObjectEvent, data->objectEvents, data->numObjectEvents);
-    CONSUME_EVENTS(WarpEvent, data->warpEvents, data->numWarpEvents);
-    CONSUME_EVENTS(CoordEvent, data->coordEvents, data->numCoordEvents);
+    data->numBgEvents = counts[0];
+    data->bgEvents = counts[0] != 0 ? (const BgEvent *)(events + offsets[0]) : NULL;
+    data->numObjectEvents = counts[1];
+    data->objectEvents = counts[1] != 0 ? (const ObjectEvent *)(events + offsets[1]) : NULL;
+    data->numWarpEvents = counts[2];
+    data->warpEvents = counts[2] != 0 ? (const WarpEvent *)(events + offsets[2]) : NULL;
+    data->numCoordEvents = counts[3];
+    data->coordEvents = counts[3] != 0 ? (const CoordEvent *)(events + offsets[3]) : NULL;
 }
 
 void MapHeaderData_LoadWildEncounters(WildEncounters *data, enum MapHeaderID mapHeaderID)
@@ -233,9 +250,24 @@ const WildEncounters *MapHeaderData_GetWildEncounters(const FieldSystem *fieldSy
 static void MapHeaderData_LoadInitScripts(MapHeaderData *data, int headerID)
 {
     int initScriptsID = MapHeader_GetInitScriptsArchiveID(headerID);
+    if (initScriptsID < 0 || initScriptsID >= NARC_GetMemberCountByIndexPair(NARC_INDEX_FIELDDATA__SCRIPT__SCR_SEQ)) {
+        ErrorHandling_ContentError("scr_seq init scripts", initScriptsID, "archive does not hold these init scripts");
+        return;
+    }
+    u32 size = NARC_GetMemberSizeByIndexPair(NARC_INDEX_FIELDDATA__SCRIPT__SCR_SEQ, initScriptsID);
+    char error[FIELD_DATA_ERROR_SIZE];
 
     MI_CpuClearFast(data->initScripts, sizeof(data->initScripts));
-    NARC_ReadWholeMemberByIndexPairWithCapacity(data->initScripts, sizeof(data->initScripts) - 1, NARC_INDEX_FIELDDATA__SCRIPT__SCR_SEQ, initScriptsID);
+    if (size > sizeof(data->initScripts)) {
+        snprintf(error, sizeof(error), "init scripts are %u bytes, past the %u-byte buffer", size, (u32)sizeof(data->initScripts));
+        ErrorHandling_ContentError("scr_seq init scripts", initScriptsID, error);
+        return;
+    }
+
+    NARC_ReadWholeMemberByIndexPairWithCapacity(data->initScripts, sizeof(data->initScripts), NARC_INDEX_FIELDDATA__SCRIPT__SCR_SEQ, initScriptsID);
+    if (!FieldData_ValidateInitScripts((const u8 *)data->initScripts, size, sizeof(data->initScripts), error, sizeof(error))) {
+        ErrorHandling_ContentError("scr_seq init scripts", initScriptsID, error);
+    }
 }
 
 const u8 *MapHeaderData_GetInitScriptBytes(const FieldSystem *fieldSystem)

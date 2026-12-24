@@ -194,6 +194,11 @@ void Camera_ClearActive(void)
     sActiveCamera = NULL;
 }
 
+Camera *Camera_GetActive(void)
+{
+    return sActiveCamera;
+}
+
 void Camera_ComputeViewMatrix(void)
 {
     if (sActiveCamera == NULL) {

@@ -53,6 +53,6 @@ void SaveInfoWindow_Erase(SaveInfoWindow *saveInfoWin);
 SaveInfoWindow *SaveInfoWindow_New(FieldSystem *fieldSystem, enum HeapID heapID, u8 bgLayer);
 void SaveInfoWindow_Free(SaveInfoWindow *saveInfoWin);
 BOOL FieldSystem_Save(FieldSystem *fieldSystem);
-void FieldSystem_SaveStateIfCommunicationOff(FieldSystem *fieldSystem);
+BOOL FieldSystem_SaveStateIfCommunicationOff(FieldSystem *fieldSystem);
 
 #endif // POKEPLATINUM_SAVE_INFO_WINDOW_H

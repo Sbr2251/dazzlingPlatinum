@@ -64,6 +64,12 @@ scenes were tuned around how it looks; the corrected one changes how
 brightly a lot of 3D is lit. It takes effect on the next start, and
 `SIM_CORRECTED_LIGHTING=1` or `=0` wins over the config key.
 
+The ordinary field camera skips terrain blocks it and the shadows can't
+reach, which leaves the picture alone while saving most of the field's CPU
+time. Scenic and scripted cameras always draw everything, and
+`FieldTerrainCulling=false` in `sim_config_prj.ini` (or
+`SIM_FIELD_TERRAIN_CULL=0`) turns the culling off outright.
+
 **Saves.** The game keeps its save in `~/Library/Application Support/Pokemon Platinum/save.bin`, a raw image of the cartridge's
 512 KB flash: the same format as a `.sav` from DeSmuME (File > Export/Import Backup Memory), melonDS or a cartridge dump, so an
 exported save opens in those emulators and theirs open here. Import also reads DeSmuME/OpenEmu `.dsv` files (OpenEmu keeps them in

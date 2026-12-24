@@ -479,6 +479,13 @@ u32 NARC_GetMemberSizeByIndexPair(enum NarcID narcID, int memberIndex)
     return size;
 }
 
+u16 NARC_GetMemberCountByIndexPair(enum NarcID narcID)
+{
+    u32 count;
+    // An archive that can't be read has no valid members.
+    return NARC_TryGetFileCountByIndexPair(narcID, &count) ? (u16)count : 0;
+}
+
 NARC *NARC_ctor(enum NarcID narcID, enum HeapID heapID)
 {
     NARC *narc = Heap_Alloc(heapID, sizeof(*narc));
@@ -1008,6 +1015,21 @@ BOOL NARC_ReloadDebugScriptArchives(u32 scriptMember, u32 textBank, u32 *scriptB
 {
     (void)scriptMember; (void)textBank; (void)scriptBytes; (void)textBytes;
     return FALSE; // the resident cache only exists on the port
+}
+
+u16 NARC_GetMemberCountByIndexPair(enum NarcID narcID)
+{
+    FSFile file;
+    u16 fatbStart = 0;
+    u16 fileCount = 0;
+    FS_InitFile(&file);
+    FS_OpenFile(&file, sNarcPaths[narcID]);
+    FS_SeekFile(&file, 12, FS_SEEK_SET);
+    FS_ReadFile(&file, &fatbStart, 2);
+    FS_SeekFile(&file, fatbStart + 8, FS_SEEK_SET);
+    FS_ReadFile(&file, &fileCount, 2);
+    FS_CloseFile(&file);
+    return fileCount;
 }
 
 #endif // SDK_PORT
