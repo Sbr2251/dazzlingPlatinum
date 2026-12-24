@@ -658,11 +658,15 @@ def shape_textures():
         return a * (1 - fy) + b * fy
 
     # Rounded blocks in loose courses: each has a lit crown, a shaded underside and a dark joint around it.
-    seeds = []
-    for r in range(3):
-        n = 6 if r % 2 else 7
-        for c in range(n):
-            seeds.append(((c + .5 * (r % 2) + rng.uniform(-.3, .3)) * w / n, (r + .5 + rng.uniform(-.2, .2)) * h / 3, rng.uniform(.72, 1.3), rng.uniform(-.55, .55)))
+    pts = np.array([(rng.uniform(0, w), rng.uniform(0, h)) for _ in range(17)])
+    gy, gx = np.mgrid[:h, :w]
+    for _ in range(3):                                   # spread them out a little, without lining them up in courses
+        dd = np.array([np.hypot((gx - px + w / 2) % w - w / 2, (gy - py + h / 2) % h - h / 2) for px, py in pts])
+        near = np.argmin(dd, axis=0)
+        for k, (px, py) in enumerate(pts):
+            sel = near == k
+            pts[k] = (px + .6 * ((gx - px + w / 2) % w - w / 2)[sel].mean()) % w, (py + .6 * ((gy - py + h / 2) % h - h / 2)[sel].mean()) % h
+    seeds = [(px, py, rng.uniform(.70, 1.35), rng.uniform(-.7, .7)) for px, py in pts]
     yy, xx = np.mgrid[:h, :w].astype(float)
     warp_x, warp_y = tile_noise(16) * 3.2 + tile_noise(8) * 1.6, tile_noise(16) * 2.6 + tile_noise(8) * 1.4
     d = []
@@ -694,6 +698,14 @@ def shape_textures():
     rock = np.where(moss, np.clip(13 + (dy < -4), 12, 14), rock)
     pal = [tuple(bytes.fromhex(c)) for c in ROCK_PAL.split()]
     out = {"vb_rock": (rock, pal)}
+
+    # One dressed slab per tread: pale worn front edge, a darker heel, no joints.
+    yy, xx = np.mgrid[:32, :32]
+    g = tile_noise(8)[:32, :32] * .6 + tile_noise(4)[:32, :32] * .5
+    slab = np.clip(np.round(6.2 + g), 4, 8).astype(int)
+    slab[rng.randint(3, 29, 14), rng.randint(3, 29, 14)] = 3
+    out["vb_step"] = (slab, [tuple(bytes.fromhex(c)) for c in (
+        "2e2016 463222 5e4630 785c40 927452 a88a64 bc9f78 ceb48e dec8a6 ecdabe f6ead4 fff8ea ffffff ffffff ffffff ffffff").split()])
 
     # Turf lip, 64 x 32 for four tiles: soft top, bright rounded tufts, dark tips.
     x = np.arange(64)

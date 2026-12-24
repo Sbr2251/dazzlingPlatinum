@@ -108,24 +108,24 @@ def steps(m, L, cx0):
             up_side = 1 if b > a else -1                       # which side of the riser is higher
             if axis == "x":
                 e = (p, p + lip) if up_side > 0 else (p - lip, p)
-                m.face("vb_sandstone", [(p, top, z0), (p, low, z0), (p, low, z1), (p, top, z1)], [(0, 0), (0, .16), (wide, .16), (wide, 0)], (-up_side, 0, 0))
+                m.face("vb_step", [(p, top, z0), (p, low, z0), (p, low, z1), (p, top, z1)], [(0, 0), (0, .16), (wide, .16), (wide, 0)], (-up_side, 0, 0))
                 m.up("vb_bark", [(e[0], top + .025, z0 + .02), (e[0], top + .025, z1 - .02), (e[1], top + .025, z1 - .02), (e[1], top + .025, z0 + .02)], [(0, 0), (0, wide), (.1, wide), (.1, 0)])
                 m.face("vb_bark", [(p - .01 * up_side, top + .025, z0), (p - .01 * up_side, top - .10, z0), (p - .01 * up_side, top - .10, z1), (p - .01 * up_side, top + .025, z1)],
                        [(0, 0), (.1, 0), (.1, wide), (0, wide)], (-up_side, 0, 0))
                 if i < n:
-                    m.up("vb_sandstone", [(p, h, z0), (p, h, z1), (p + .5, h, z1), (p + .5, h, z0)], [(p * .5, 0), (p * .5, wide), (p * .5 + .25, wide), (p * .5 + .25, 0)])
+                    m.up("vb_step", [(p, h, z0), (p, h, z1), (p + .5, h, z1), (p + .5, h, z0)], [(p * .5, 0), (p * .5, wide), (p * .5 + .25, wide), (p * .5 + .25, 0)])
                     for zz, d in ((z0, -1), (z1, 1)):
-                        m.face("vb_sandstone", [(p, h, zz), (p, h - .45, zz), (p + .5, h - .45, zz), (p + .5, h, zz)], [(0, 0), (0, .2), (.25, .2), (.25, 0)], (0, 0, d))
+                        m.face("vb_step", [(p, h, zz), (p, h - .45, zz), (p + .5, h - .45, zz), (p + .5, h, zz)], [(0, 0), (0, .2), (.25, .2), (.25, 0)], (0, 0, d))
             else:
                 e = (p, p + lip) if up_side > 0 else (p - lip, p)
-                m.face("vb_sandstone", [(lx0, top, p), (lx0, low, p), (lx1, low, p), (lx1, top, p)], [(0, 0), (0, .16), (wide, .16), (wide, 0)], (0, 0, -up_side))
+                m.face("vb_step", [(lx0, top, p), (lx0, low, p), (lx1, low, p), (lx1, top, p)], [(0, 0), (0, .16), (wide, .16), (wide, 0)], (0, 0, -up_side))
                 m.up("vb_bark", [(lx0 + .02, top + .025, e[0]), (lx0 + .02, top + .025, e[1]), (lx1 - .02, top + .025, e[1]), (lx1 - .02, top + .025, e[0])], [(0, 0), (.1, 0), (.1, wide), (0, wide)])
                 m.face("vb_bark", [(lx0, top + .025, p - .01 * up_side), (lx0, top - .10, p - .01 * up_side), (lx1, top - .10, p - .01 * up_side), (lx1, top + .025, p - .01 * up_side)],
                        [(0, 0), (.1, 0), (.1, wide), (0, wide)], (0, 0, -up_side))
                 if i < n:
-                    m.up("vb_sandstone", [(lx0, h, p), (lx0, h, p + .5), (lx1, h, p + .5), (lx1, h, p)], [(0, p * .5), (0, p * .5 + .25), (wide, p * .5 + .25), (wide, p * .5)])
+                    m.up("vb_step", [(lx0, h, p), (lx0, h, p + .5), (lx1, h, p + .5), (lx1, h, p)], [(0, p * .5), (0, p * .5 + .25), (wide, p * .5 + .25), (wide, p * .5)])
                     for xx, d in ((lx0, -1), (lx1, 1)):
-                        m.face("vb_sandstone", [(xx, h, p), (xx, h - .45, p), (xx, h - .45, p + .5), (xx, h, p + .5)], [(0, 0), (0, .2), (.25, .2), (.25, 0)], (d, 0, 0))
+                        m.face("vb_step", [(xx, h, p), (xx, h - .45, p), (xx, h - .45, p + .5), (xx, h, p + .5)], [(0, 0), (0, .2), (.25, .2), (.25, 0)], (d, 0, 0))
 
 
 RIDGE = 2.2                     # the bluff steps up once more beyond the edge of the map, and hides what lies past it
