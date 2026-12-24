@@ -1000,6 +1000,28 @@ static const CameraZone sCameraZones[] = {
         .gen5Only = TRUE,
     },
     {
+        // Zone 4c: the end of the summit. The mill stays in the middle of the
+        // picture while the player walks past it.
+        .mapHeaderID = MAP_HEADER_VERITY_BLUFFS,
+        .axis = CAMERA_ZONE_AXIS_X,
+        .fadeTiles = 5,
+        .x0 = 143,
+        .z0 = 644,
+        .x1 = 147,
+        .z1 = 656,
+        .progressStart = 0,
+        .progressEnd = 0,
+        .pitchDelta = F32_DEG_TO_IDX(12.0),
+        .yawDelta = 0,
+        .distanceDelta = FX32_CONST(92.0),
+        .fovDelta = F32_DEG_TO_IDX(1.5),
+        .targetOffsetX = FX32_CONST(-110.0),
+        .targetOffsetY = FX32_CONST(50.0),
+        .targetOffsetZ = FX32_CONST(-26.0),
+        .horizonWeight = FX32_ONE,
+        .gen5Only = TRUE,
+    },
+    {
         // Zone 5: the gate to Floaroma. Its doorway faces west, so the camera
         // swings round to look into it.
         .mapHeaderID = MAP_HEADER_VERITY_BLUFFS,
@@ -1015,6 +1037,7 @@ static const CameraZone sCameraZones[] = {
         .yawDelta = F32_DEG_TO_IDX(-15.0),
         .distanceDelta = FX32_CONST(24.0),
         .fovDelta = F32_DEG_TO_IDX(0.8),
+        .targetOffsetX = FX32_CONST(-46.0),
         .horizonWeight = FX32_ONE,
         .gen5Only = TRUE,
     },

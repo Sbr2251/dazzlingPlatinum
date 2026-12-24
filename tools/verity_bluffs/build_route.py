@@ -185,6 +185,25 @@ def north(m, cx0):
                 m.rock("vb_rock", [(ex, top, z0), (ex, bot, z0), (ex, bot, z1), (ex, top, z1)], [(0, 0), (0, (top - bot) * .5), (n, (top - bot) * .5), (n, 0)], out=(d, 0))
 
 
+def east(m, L):
+    """The bluff falls away to Floaroma at the map's east edge. Seen from the town, this is the wall on its west side."""
+    from vb_mesh import noise
+    foot = -1.1                                       # Floaroma's lawn is drawn one tile below the height people walk at
+    top = lambda z: skirt(127) + (RIDGE if z < -6 else 0) if z < 0 else max(L.h[min(31, z)][127])  # noqa: E731
+    def lean(z, y):                                   # depends on the height alone, so neighbours of different heights meet
+        f = max(0.0, (4.8 - y) / (4.8 - foot))
+        return 32 + .34 * f + .20 * math.sin(math.pi * f) * (.4 + noise(z * .8, y * .5, 97))
+
+    for z in range(-15, 32):
+        h, K = top(z), 5
+        for j in range(K):
+            y0, y1 = (h + (foot - h) * k / K for k in (j, j + 1))
+            m.rock("vb_rock_s" if j == 2 else "vb_rock_b" if j > 2 else "vb_rock", [(lean(z + 1, y0), y0, z + 1), (lean(z + 1, y1), y1, z + 1), (lean(z, y1), y1, z), (lean(z, y0), y0, z)],
+                   [(z * .25 + .25, -y0 * .5), (z * .25 + .25, -y1 * .5), (z * .25, -y1 * .5), (z * .25, -y0 * .5)], out=(1, 0))
+        m.up("vb_lip", [(31.8, h + .03, z), (32.18, h - .4, z), (32.18, h - .4, z + 1), (31.8, h + .03, z + 1)], [(z * .25, .02), (z * .25, .98), (z * .25 + .25, .98), (z * .25 + .25, .02)])
+        m.up("vb_shade", [(32.3, foot + .12, z), (32.8, foot + .12, z), (32.8, foot + .12, z + 1), (32.3, foot + .12, z + 1)], [(.5, .95), (.5, .52), (.5, .52), (.5, .95)])
+
+
 def permissions(L, cx0):
     grid = []
     for z in range(32):
@@ -227,6 +246,8 @@ def build(dressed=True, quiet=False):
         surface.draw(m, cx0)
         steps(m, L, cx0)
         north(m, cx0)
+        if cx0 == 96:
+            east(m, L)
         if dressed:
             dress.draw(m, mid, cx0)
         else:

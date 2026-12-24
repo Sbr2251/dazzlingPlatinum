@@ -232,6 +232,27 @@ class Surface:
                 if self.locked[low[1]][low[0]] or c[0] in (0, W) or c[1] in (0, H):
                     self.pinned.add(c)
 
+        # Cliffs that join edge to edge are cut into the same number of courses, or a crack opens where they bulge.
+        self.courses = {}
+        for e in self.normal:
+            if e in self.courses:
+                continue
+            run, todo = {e}, [e]
+            while todo:
+                x, z, o = todo.pop()
+                for c in ((x, z), (x + 1, z) if o == "h" else (x, z + 1)):
+                    if c not in self.pinned:
+                        new = [q for q in self.at[c] if q in self.normal and q not in run]
+                        run.update(new)
+                        todo += new
+            k = max(1, min(8, math.ceil(max(self._drop(q) for q in run))))
+            self.courses.update(dict.fromkeys(run, k))
+
+    def _drop(self, e):
+        a, b, _ = self.edges[e]
+        ds = ("s", "n") if e[2] == "h" else ("e", "w")
+        return max(abs(p - q) for p, q in zip(self.L.raw_edge(*a, ds[0]), self.L.raw_edge(*b, ds[1])))
+
     def _shared(self, table, e, i):
         """A value along a cliff that agrees with the next cliff where they meet."""
         x, z, o = e
@@ -353,7 +374,7 @@ class Surface:
         ht, hb = L.raw_edge(*up, du), L.raw_edge(*low, dl)
         pts, ns = self.curves[e], self.normal[e]
         drop = max(t - q for t, q in zip(ht, hb))
-        K = max(1, min(8, math.ceil(drop / 1.0)))
+        K = self.courses[e]
         u0 = (e[0] + 3 * e[1]) % 4
         rows = []
         for j in range(K + 1):
@@ -366,8 +387,9 @@ class Surface:
                 y = top + (bot - .10 - top) * f
                 (px, pz), (nx, nz) = pts[i], ns[i]
                 env = self._env(e, i)
-                bulge = min(.20, .066 * self._shared(self.drop, e, i)) * math.sin(math.pi * min(1, f * 1.15)) if drop > 1.0 else 0
-                if drop > 2.2 and j >= K - 1:
+                tall = self._shared(self.drop, e, i)
+                bulge = min(.20, .066 * tall) * math.sin(math.pi * min(1, f * 1.15)) if tall > 1.0 else 0
+                if tall > 2.2 and j >= K - 1:
                     bulge += .07                          # heavier stones at the foot stand proud of the wall
                 out = self.foot(e, i) * f ** 1.2 + env * bulge * (.55 + .75 * noise3(px * 1.5, y * .9, pz * 1.5, 3))
                 u = (u0 + t if e[2] == "h" else u0 - t) * .25

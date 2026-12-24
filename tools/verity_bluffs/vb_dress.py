@@ -149,10 +149,14 @@ class Dresser:
     def _backdrop(self):
         """A close row of trees along the far edge of the bluff, so nothing beyond the map shows between them."""
         rnd = random.Random(3)
-        x = 85.0
+        x = 77.0
         while x < 129:
             self.trees.append((x, -14.1 + rnd.uniform(-.2, .2), skirt(x) + 2.2, rnd.uniform(1.15, 1.35), False))
             x += 1.25
+        x = 77.6
+        while x < 128.5:                              # taller ones behind, against the sky
+            self.trees.append((x, -14.75, skirt(x) + 4.0, rnd.uniform(1.25, 1.42), False))
+            x += 1.7
 
     def _shrubs(self):
         """Low bushes on ground nobody walks on: ledges, terraces and the feet of walls."""
@@ -345,18 +349,20 @@ def stack(m, x, z, r, h, turf, seed):
 
 def falls(m, x0, x1, z, high, low, reach=1.15, foam=True, bow=.0):
     """A sheet of water from high to low, breaking over the brink at z. bow curves the brink back in the middle, like a horseshoe, or forward when negative."""
-    prof = [(-.75, high + .07, 0.0), (.12, high + .09, .10), (.36, high - .24, .22), (.52, high - .9, .36), (reach * .75, (high + low) / 2 - .3, .66), (reach, low + .02, 1.0)]
+    prof = [(-.75, high + .07, 0.0), (.12, high + .09, .10), (.36, high - .24, .22), (.52, high - .9, .36), (.44 * reach + .22, high - .9 - (high - low - .9) * .3, .5), (reach * .75, (high + low) / 2 - .6, .68), (reach * .9, low + (high - low) * .16, .86), (reach, low + .02, 1.0)]
     n = max(2, round((x1 - x0) / 1.0))
     back = lambda t: bow * (1 - (2 * t - 1) ** 2)  # noqa: E731
+    wide = lambda side, v: (x1 - x0) * .5 - .34 * (1 - v) ** 2 + .16 * noise(v * 4.3, x0 * 1.7 + side * 9 + z, 95) * min(1, v * 4)  # noqa: E731
+    across = lambda s, v: (x0 + x1) / 2 + (2 * s - 1) * wide(s > .5, v)  # noqa: E731
     for k in range(n):
         s, t = k / n, (k + 1) / n
-        a, b = x0 + (x1 - x0) * s, x0 + (x1 - x0) * t
         ua, ub = .06 + .88 * s if n < 4 else s, .06 + .88 * t if n < 4 else t
         for (d0, y0, v0), (d1, y1, v1) in zip(prof, prof[1:]):
-            m.quad("vb_falls", (a, y0, z + d0 - back(s)), (a, y1, z + d1 - back(s)), (b, y1, z + d1 - back(t)), (b, y0, z + d0 - back(t)), [(ua, v0), (ua, v1), (ub, v1), (ub, v0)])
+            a, b, c, d = across(s, v0), across(t, v0), across(s, v1), across(t, v1)
+            m.quad("vb_falls", (a, y0, z + d0 - back(s)), (c, y1, z + d1 - back(s)), (d, y1, z + d1 - back(t)), (b, y0, z + d0 - back(t)), [(ua, v0), (ua, v1), (ub, v1), (ub, v0)])
         if foam:
             f = (x1 - x0) / 4
-            p, q = z + reach - back(s), z + reach - back(t)
+            a, b, p, q = across(s, 1), across(t, 1), z + reach - back(s), z + reach - back(t)
             m.quad("vb_foam", (a, low + .85, p - .02), (a, low + .03, p + .5), (b, low + .03, q + .5), (b, low + .85, q - .02), [(s * f, 0), (s * f, 1), (t * f, 1), (t * f, 0)])
     if foam:
         m.flat("vb_eddy", x0 - .3, z + reach - .3, x1 + .3, z + reach + (1.5 if low > RIVER + 1 else 2.2), low + .03)
@@ -419,9 +425,17 @@ def landmarks(m, mid):
         falls(m, 19.1, 20.9, 9.0, POOL, RIVER)
         falls(m, 9.2, 22.9, 24.0, RIVER, SEA, reach=.8)
         for x, z, h, r in ((10.4, 10.5, RIVER, 1.2), (17.6, 10.7, RIVER, 1.3), (22.0, 10.7, RIVER, 1.1), (13.9, 11.2, RIVER, .7),
-                           (10.6, 8.5, 8.6, .7), (17.6, 8.5, 8.6, .75), (21.5, 8.4, 8.6, .7), (11.8, 5.4, POOL, .9), (17.2, 5.5, POOL, .95), (17.6, 7.3, POOL, .7)):
+                           (10.6, 8.5, 8.6, .7), (17.6, 8.5, 8.6, .75), (21.5, 8.4, 8.6, .7), (11.8, 5.4, POOL, .9), (17.2, 5.5, POOL, .95), (17.6, 7.3, POOL, .7),
+                           (12.1, 4.9, 10.2, .62), (16.9, 4.9, 10.2, .66), (15.0, 5.35, 9.75, .42),         # stones the water breaks over
+                           (11.0, 8.9, 7.45, .66), (16.9, 9.0, 7.45, .6), (13.1, 9.35, 6.95, .5), (15.3, 9.5, 5.6, .46), (18.9, 9.0, 7.45, .45), (21.1, 9.0, 7.45, .5)):
             G5.stamp_boulder(m, x, z, h, r, int(x * 3), int(z * 5))
         G5.stamp_stone_bridge(m, 8.8, 23.2, 16.0, 19.0, 8.02, RIVER)
+        for i in range(1, 8):                             # buttresses divide the long parapets into bays
+            x = 8.8 + 14.4 * i / 8
+            for z, top in ((16.18, .86), (18.89, .30)):
+                m.box("sp_wall_a", x - .20, 7.3, z - .24, x + .20, 8.02 + top, z + .24, .3, .8)
+                m.box("vb_cobble", x - .25, 8.02 + top, z - .29, x + .25, 8.12 + top, z + .29, .3, .3)
+        m.flat("vb_step", 9.6, 17.12, 22.4, 17.88, 8.04, (0, .04, 6.4, .80))
         for x in (13.2, 18.8):                            # stepped footings, standing in the river
             for w, top in ((1.02, .42), (.80, .95)):
                 m.box("sp_wall_a", x - w, RIVER - .3, 15.8, x + w, RIVER + top, 19.2 + w * .45, .6, .3)
