@@ -109,7 +109,7 @@ void PoketchTask_Start(const PoketchTask *appTasks, u32 taskId, void *taskData, 
                     poketchTaskMan->constTaskData = constTaskData;
                     poketchTaskMan->task = SysTask_Start(appTasks[slot].taskFunc, poketchTaskMan, taskPriority);
 
-                    Poketch_Trace("gtask-start", poketchTaskMan, taskData, (int)taskId);
+                    POKETCH_TRACE("gtask-start", poketchTaskMan, taskData, (int)taskId);
                     if (poketchTaskMan->task) {
                         appTasks[slot].taskFunc(poketchTaskMan->task, poketchTaskMan);
                     }
@@ -133,7 +133,7 @@ void PoketchTask_EndTask(u32 *activeList, PoketchTaskManager *taskData)
     RemoveTaskFromActiveList(activeList, taskData->taskId);
 
     SysTask_Done(taskData->task);
-    Poketch_Trace("gtask-free", taskData, taskData->taskData, (int)taskData->taskId);
+    POKETCH_TRACE("gtask-free", taskData, taskData->taskData, (int)taskData->taskId);
     Heap_Free(taskData);
 }
 

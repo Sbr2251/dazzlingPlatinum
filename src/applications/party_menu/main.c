@@ -170,6 +170,10 @@ static u8 PartyMenu_TryHandleTouchScreenButtons(PartyMenuApplication *applicatio
 static void PartyMenu_SelectSlot(PartyMenuApplication *application, u8 partySlot);
 static BOOL PartyMenu_HandleMainTouch(PartyMenuApplication *application, u8 *input);
 static void PartyMenu_UpdateMainTouch(PartyMenuApplication *application, int state);
+// Frames left in this visit's panel close guard. Init and exit both clear
+// it, because no Party updates run in between and a panel left open at
+// exit would otherwise eat the next visit's first taps.
+static int sPanelGuardFrames;
 static void sub_0207FFC8(PartyMenuApplication *application);
 static u8 GetContextMenuEntriesForPartyMon(PartyMenuApplication *application, u8 *buf);
 static u8 sub_020801F0(PartyMenuApplication *application, u8 *param1);
@@ -293,6 +297,7 @@ static BOOL PartyMenu_Init(ApplicationManager *appMan, int *state)
     // Main-screen taps belong to the normal list only, which does not exist
     // yet. Disabling here also drops anything an earlier app left pending.
     SIM_Wide_SetMainTouchEnabled(FALSE);
+    sPanelGuardFrames = 0;
 #endif
     PartyMenuApplication *application; // must forward-declare to match
     NARC *narc;
@@ -705,6 +710,7 @@ static BOOL PartyMenu_Exit(ApplicationManager *appMan, int *state)
 {
 #ifdef SDK_PORT
     SIM_Wide_SetMainTouchEnabled(FALSE);
+    sPanelGuardFrames = 0;
     SIM_Wide_PopScene();
 #endif
     PartyMenuApplication *v0 = ApplicationManager_Data(appMan);
@@ -1679,7 +1685,6 @@ static u8 PartyMenu_TryHandleTouchScreenButtons(PartyMenuApplication *applicatio
 // slide itself takes seven frames, and a requested close reports closed at
 // once, so the guard has to outlast the animation it cannot see.
 #define PARTY_MENU_PANEL_GUARD_FRAMES 12
-static int sPanelGuardFrames;
 
 static void PartyMenu_UpdateMainTouch(PartyMenuApplication *application, int state)
 {

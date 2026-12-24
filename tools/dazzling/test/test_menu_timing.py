@@ -278,7 +278,7 @@ def main_rect(w, h):
     return vx + int(0.125 * vw), vy, int(0.75 * vw), vh
 
 
-def finger_at(s, x, y, w=1024, h=576, frames=3):
+def finger_at(s, x, y, w=1024, h=576, frames=3, settle=10):
     """A normalized finger on a logical main-screen pixel.
 
     This goes through the simulator's real finger routing, including the
@@ -289,7 +289,8 @@ def finger_at(s, x, y, w=1024, h=576, frames=3):
     nx = (mx + (x + 0.5) / 255 * mw) / w
     ny = (my + (y + 0.5) / 191 * mh) / h
     s.cmd({"cmd": "finger", "x": nx, "y": ny, "frames": frames})
-    s.step(10)
+    if settle:
+        s.step(settle)
     return nx, ny
 
 
@@ -297,6 +298,20 @@ def finger_px(s, px, py, w=1024, h=576, frames=3):
     """A finger on an actual window pixel, for boundary cases."""
     s.cmd({"cmd": "finger", "x": px / w, "y": py / h, "frames": frames})
     s.step(10)
+
+
+def first_tap_frame(s, slot, w, h, limit=120):
+    """Offset of the first one-frame tap the list accepts, probing each frame.
+
+    A tap while main touch is off queues nothing, so probing can't disturb
+    the frame it's looking for.
+    """
+    before = len(tap_log(s))
+    for d in range(1, limit + 1):
+        finger_at(s, *CENTERS[slot], w, h, frames=1, settle=0)
+        if len(tap_log(s)) > before:
+            return d
+    raise AssertionError(f"no tap accepted within {limit} frames")
 
 
 def tap_log(s):
@@ -517,14 +532,32 @@ def run_party_tap(args):
         assert "POKEMON_SUMMARY_SCREEN" in s.heaps(), sorted(k for k in s.heaps() if k)
         if out: s.shot(shot("panel-ball-summary"))
         print(f"  panel ball -> Summary, log {tap_log(s)[-1:]}", flush=True)
-        s.press("B", 10); s.step(180)
+        s.press("B", 1)
+        d = first_tap_frame(s, 5, w, h)
+        print(f"  first tap after Summary at +{d}", flush=True)
+        assert d == 20, d
+        s.step(5)  # let the cursor sprite present
         assert "PARTY_MENU" in s.heaps()
-        expect_cursor(s, 2, "return from Summary", w, h, shot("summary-return"))
-        finger_at(s, *CENTERS[5], w, h)
-        expect_cursor(s, 5, "tap after Summary", w, h)
-        # Leaving at once is safe, and no tap follows the app out.
-        s.press("B", 1); s.step(60)
-        assert "PARTY_MENU" not in s.heaps() and "FIELD1" in s.heaps()
+        expect_cursor(s, 5, "first usable frame after Summary", w, h,
+                      shot("summary-return"))
+        # Leaving with the panel open used to leave the close guard running
+        # into the next visit, which ate its first taps. The list takes
+        # input at +20, and a finger lands a pump after a key, so reentry
+        # has to match the closed control exactly rather than lag it.
+        reentry = []
+        for panel_open in (True, False):
+            s.cmd({"cmd": "panel", "open": panel_open}); s.step(10)
+            s.press("B", 1); s.step(60)
+            assert "PARTY_MENU" not in s.heaps() and "FIELD1" in s.heaps()
+            s.press("A", 1)
+            d = first_tap_frame(s, 5, w, h)
+            print(f"  reentry after panel {'open' if panel_open else 'closed'}"
+                  f" exit: first tap at +{d}", flush=True)
+            reentry.append(d)
+            s.step(5)
+            expect_cursor(s, 5, "reentry tap", w, h)
+            finger_at(s, *CENTERS[0], w, h)
+        assert reentry == [21, 21], reentry
 
 
 # --- Poketch shutdown -------------------------------------------------------
@@ -635,45 +668,136 @@ def run_poketch(args):
 
 
 def check_task_trace(path):
-    """No deleted task runs again, and nothing runs on a retired Poketch owner.
+    """Prove no callback outlives its Poketch owner, or fail loudly.
 
-    The trace names every task add, dispatch and delete, plus the Poketch
-    system, its after-VBlank graphics data, the loaded app and each graphics
-    task manager. Post-render and after-VBlank callbacks are ordinary tasks
-    here, so they need no special case. An address leaves the retired set
-    when the trace creates it again, which is how the arena reuses it.
+    Every task carries a serial from its add, so a reused slot or a reused
+    arena address cannot pass for the task that held it before. At each
+    free the checker looks at the live table itself: no task may still
+    point at the owner, no graphics task may still wrap it, and an app
+    free leaves only the system's own graphics work. The one exception is
+    the system main task, which frees the system and then deletes itself,
+    so its delete has to be the next scheduler record. Missing scheduler
+    lines, unpaired frees and reuse before a free all fail too, because a
+    trace that lost its evidence shouldn't look clean.
     """
     import re
-    live, retired, bad, events = {}, set(), [], []
+    live, seen, bad, events = {}, set(), [], []
+    owners, gtasks, counts = {}, {}, {"add": 0, "dispatch": 0, "delete": 0}
+    pending_main = None
+    graphics = None
     with open(path, encoding="utf-8", errors="replace") as f:
         lines = f.readlines()
     for i, line in enumerate(lines):
-        m = re.search(r"\[tasktrace\] (\w+) task=(\S+) mgr=(\S+) cb=(\S+) param=(\S+)", line)
+        m = re.search(r"\[tasktrace\] (\w+) task=(\S+) mgr=(\S+) serial=(\d+) cb=(\S+) param=(\S+)", line)
         if m:
-            what, task, mgr, cb, param = m.groups()
+            what, task, mgr, serial, cb, param = m.groups()
+            serial = int(serial)
+            counts[what] += 1
+            if pending_main is not None and not (what == "delete" and serial == pending_main):
+                bad.append((i, "system main task did not delete itself next", line.strip()))
+            if what == "delete" and serial == pending_main:
+                pending_main = None
             if what == "add":
-                live[(task, mgr)] = (cb, param)
+                if serial in seen or (task, mgr) in {(t, g) for t, g, c, p in live.values()}:
+                    bad.append((i, "task slot reused while live", line.strip()))
+                seen.add(serial)
+                live[serial] = (task, mgr, cb, param)
             elif what == "delete":
-                live.pop((task, mgr), None)
+                if serial not in live:
+                    bad.append((i, "delete of a task that isn't live", line.strip()))
+                live.pop(serial, None)
             elif what == "dispatch":
-                if (task, mgr) not in live:
-                    bad.append((i, "deleted task dispatched", line.strip()))
-                if param in retired:
-                    bad.append((i, "dispatch on a retired owner", line.strip()))
+                if serial not in live or live[serial] != (task, mgr, cb, param):
+                    bad.append((i, "deleted or reused task dispatched", line.strip()))
             continue
         m = re.search(r"\[poketchtrace\] ([\w-]+) owner=(\S+) related=(\S+) value=(-?\d+)", line)
-        if m:
-            what, owner, related, value = m.groups()
-            events.append((what, owner, related, int(value)))
-            if what in ("system-create", "app-init", "gtask-start"):
-                retired.discard(owner)
-                if what == "system-create":
-                    retired.discard(related)
-            if what.endswith("-free"):
-                retired.add(owner)
-    assert not bad, bad[:10]
+        if not m:
+            continue
+        what, owner, related, value = m.groups()
+        events.append((what, owner, related, int(value)))
+        if what in ("system-create", "app-init"):
+            for addr in (owner, related) if what == "system-create" else (owner,):
+                if addr in owners:
+                    bad.append((i, "address reused before its free", line.strip()))
+                owners[addr] = what
+            if what == "system-create":
+                graphics = related
+        elif what == "gtask-start":
+            if owner in gtasks:
+                bad.append((i, "graphics task reused before its free", line.strip()))
+            gtasks[owner] = related
+        elif what == "gtask-free":
+            if gtasks.pop(owner, None) is None:
+                bad.append((i, "graphics task freed without a start", line.strip()))
+            if any(p == owner for t, g, c, p in live.values()):
+                bad.append((i, "task still points at a freed graphics task", line.strip()))
+        elif what.endswith("-free"):
+            if owners.pop(owner, None) is None:
+                bad.append((i, "owner freed without a create", line.strip()))
+            direct = [sr for sr, (t, g, c, p) in live.items() if p == owner]
+            if what == "system-free" and len(direct) == 1:
+                pending_main = direct[0]
+            elif direct:
+                bad.append((i, f"tasks {direct} survive {what}", line.strip()))
+            if any(r == owner for r in gtasks.values()):
+                bad.append((i, "graphics task still wraps a freed owner", line.strip()))
+            if what == "app-free" and any(r != graphics for r in gtasks.values()):
+                bad.append((i, "app graphics task survives the app", line.strip()))
+            if what in ("graphics-free", "system-free") and gtasks:
+                bad.append((i, "graphics tasks survive the system", line.strip()))
+    assert all(counts.values()), f"missing scheduler evidence: {counts}"
     assert events, "no Poketch trace; is SIM_TASK_TRACE reaching the game?"
+    assert pending_main is None, "system main task never deleted itself"
+    assert not bad, bad[:10]
     return events
+
+
+def test_trace_checker():
+    """Negative controls: each doctored trace has to fail."""
+    good = [
+        "[poketchtrace] system-create owner=0x1 related=0x2 value=0",
+        "[tasktrace] add task=0xa mgr=0xm serial=1 cb=0xc param=0x1",
+        "[tasktrace] add task=0xb mgr=0xm serial=2 cb=0xd param=0x2",
+        "[tasktrace] dispatch task=0xa mgr=0xm serial=1 cb=0xc param=0x1",
+        "[tasktrace] delete task=0xb mgr=0xm serial=2 cb=0xd param=0x2",
+        "[poketchtrace] graphics-free owner=0x2 related=(nil) value=0",
+        "[poketchtrace] system-free owner=0x1 related=(nil) value=0",
+        "[tasktrace] delete task=0xa mgr=0xm serial=1 cb=0xc param=0x1",
+        "[poketchtrace] system-create owner=0x1 related=0x2 value=0",
+        "[tasktrace] add task=0xa mgr=0xm serial=3 cb=0xc param=0x1",
+        "[tasktrace] dispatch task=0xa mgr=0xm serial=3 cb=0xc param=0x1",
+    ]
+
+    def run(lines):
+        fd, path = tempfile.mkstemp(prefix="dz-trace-")
+        with os.fdopen(fd, "w") as f:
+            f.write("\n".join(lines) + "\n")
+        try:
+            check_task_trace(path)
+            return True
+        except AssertionError:
+            return False
+        finally:
+            os.unlink(path)
+
+    assert run(good)
+    cases = {
+        "no scheduler lines": [l for l in good if "tasktrace" not in l],
+        "no free markers": [l for l in good if "-free" not in l],
+        # The old post-render task survives into the generation that
+        # reuses its address, which address-only checking used to accept.
+        "old task after reuse": [l for l in good if "delete task=0xb" not in l][:8]
+        + good[8:] + ["[tasktrace] dispatch task=0xb mgr=0xm serial=2 cb=0xd param=0x2"],
+        "deleted serial dispatched": good
+        + ["[tasktrace] dispatch task=0xa mgr=0xm serial=1 cb=0xc param=0x1"],
+        "graphics wrapper after backing free": good[:4]
+        + ["[poketchtrace] gtask-start owner=0x3 related=0x2 value=4"] + good[4:],
+        "unpaired graphics task free": good
+        + ["[poketchtrace] gtask-free owner=0x9 related=0x2 value=4"],
+    }
+    for label, lines in cases.items():
+        assert not run(lines), f"checker accepted: {label}"
+    print("trace checker: negative controls ok", flush=True)
 
 
 def run_poketch_trace(args):
@@ -743,6 +867,7 @@ def run_poketch_trace(args):
         assert s.state().get("app") == "field", s.state()
         warp("after battle")
         stderr = s.c.stderr_path
+    test_trace_checker()
     events = check_task_trace(stderr)
     shutdowns = [v for w, o, r, v in events if w == "shutdown"]
     loaded = [v for w, o, r, v in events if w == "app-loaded"]
@@ -762,6 +887,11 @@ def run_poketch_trace(args):
         assert all(v % 10 == 0 for v in shutdowns), shutdowns
         assert [v // 10 for v in shutdowns] == [10201, 10201, 11201, 13301,
                                                 21101, 22211, 10201, 10201], shutdowns
+    kinds = [w for w, o, r, v in events]
+    assert kinds.count("gtask-start") == kinds.count("gtask-free"), kinds
+    assert kinds.count("system-create") == kinds.count("system-free") + 1
+    assert kinds.count("graphics-free") == kinds.count("system-free")
+    assert kinds.count("app-init") == kinds.count("app-free") + 1
     return shutdowns, loaded
 
 
