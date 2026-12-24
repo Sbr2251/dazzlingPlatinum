@@ -7,7 +7,7 @@
 
 // Must match DEFAULT_MAP_MODEL_BUFFER_SIZE in tools/scripts/compress_land_data.py.
 #ifdef SDK_PORT
-#define MAP_MODEL_FILE_SIZE 0x40000
+#define MAP_MODEL_FILE_SIZE 0x60000
 #else
 #define MAP_MODEL_FILE_SIZE 0xF000
 #endif

@@ -46,7 +46,7 @@
 // extra map is allocated and every path below is the DS one.
 #ifdef SDK_PORT
 #define LAND_DATA_EXTRA_MAP_COUNT_LOCAL       21
-#define MAP_MODEL_LAZY_LOADER_DATA_CHUNK_SIZE 0x40000
+#define MAP_MODEL_LAZY_LOADER_DATA_CHUNK_SIZE MAP_MODEL_FILE_SIZE
 #else
 #define LAND_DATA_EXTRA_MAP_COUNT_LOCAL       5
 #define MAP_MODEL_LAZY_LOADER_DATA_CHUNK_SIZE 0xE000
