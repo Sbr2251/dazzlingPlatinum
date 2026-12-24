@@ -137,10 +137,10 @@ def steps(m, L, cx0):
                     m.face("vb_bark", [(p, h - .13, z1 + .01), (p, h - .75, z1 + .01), (p + .5, h - .75, z1 + .01), (p + .5, h - .13, z1 + .01)], [(0, 0), (0, .3), (.25, .3), (.25, 0)], (0, 0, 1))
             else:
                 e = (p, p + lip) if up_side > 0 else (p - lip, p)
-                m.face("vb_step", [(lx0, top, p), (lx0, low, p), (lx1, low, p), (lx1, top, p)], [(0, 0), (0, .16), (wide, .16), (wide, 0)], (0, 0, -up_side))
-                m.up("vb_bark", [(lx0 + .02, top + .025, e[0]), (lx0 + .02, top + .025, e[1]), (lx1 - .02, top + .025, e[1]), (lx1 - .02, top + .025, e[0])], [(0, 0), (.1, 0), (.1, wide), (0, wide)])
-                m.face("vb_bark", [(lx0, top + .025, p - .01 * up_side), (lx0, top - .10, p - .01 * up_side), (lx1, top - .10, p - .01 * up_side), (lx1, top + .025, p - .01 * up_side)],
-                       [(0, 0), (.1, 0), (.1, wide), (0, wide)], (0, 0, -up_side))
+                m.face("vb_bark", [(lx0, top, p), (lx0, low, p), (lx1, low, p), (lx1, top, p)], [(0, 0), (0, .16), (wide, .16), (wide, 0)], (0, 0, -up_side))
+                front = p - .035 * up_side
+                m.face("vb_step", [(lx0, top, front), (lx0, top - .09, front), (lx1, top - .09, front), (lx1, top, front)], [(0, .86), (0, .98), (wide, .98), (wide, .86)], (0, 0, -up_side))
+                m.up("vb_step", [(lx0, top, min(p, front)), (lx0, top, max(p, front)), (lx1, top, max(p, front)), (lx1, top, min(p, front))], [(0, .9), (0, .98), (wide, .98), (wide, .9)])
                 if i < n:
                     m.up("vb_step", [(lx0, h, p), (lx0, h, p + .5), (lx1, h, p + .5), (lx1, h, p)], [(0, heel[0]), (0, heel[1]), (wide, heel[1]), (wide, heel[0])])
                     for xx, d in ((lx0, -1), (lx1, 1)):
