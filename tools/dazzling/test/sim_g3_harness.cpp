@@ -14,6 +14,7 @@
 //                              state for the streams in RunStreams
 //   sim_g3_harness listbounds  truncated, unaligned and owned lists
 //   sim_g3_harness lighting    every normal and light lane
+//   sim_g3_harness opcodes F   every opcode in g3.h, sizes from F
 //
 // The mode a run uses comes from the environment, exactly as it does in
 // the game: SIM_G3_FAST_DL, SIM_CORRECTED_LIGHTING and, for the harness
@@ -1144,6 +1145,131 @@ int RunLighting() {
     return gFailures ? 1 : 0;
 }
 
+// --------------------------------------------------------- every opcode
+//
+// test_sim_g3.py reads the opcodes and their word counts out of
+// include/nitro/gx/g3.h and passes them in a file, so this case can't
+// agree with a wrong size table by copying it. Each command runs
+// followed by a marker colour, which only lands if the decoder
+// consumed exactly the words the header promises, and then every
+// cut-short length of the same list has to register as truncated
+// without dispatching the marker. Commands with no effect here still
+// have words in the list, and those are the ones this catches.
+
+std::vector<u32> SafeParams(int op, int words) {
+    std::vector<u32> out(words, 0);
+    MtxFx44 identity = Identity();
+    switch (op) {
+    case G3OP_MTX_MODE: out = {GX_MTXMODE_POSITION_VECTOR}; break;
+    case G3OP_MTX_LOAD_4x4:
+    case G3OP_MTX_MULT_4x4: out = MatrixWords(identity, 4, 4); break;
+    case G3OP_MTX_LOAD_4x3:
+    case G3OP_MTX_MULT_4x3: out = MatrixWords(identity, 4, 3); break;
+    case G3OP_MTX_MULT_3x3: out = MatrixWords(identity, 3, 3); break;
+    case G3OP_MTX_SCALE: out = {FX32_ONE, FX32_ONE, FX32_ONE}; break;
+    case G3OP_MTX_TRANS: out = {1, 2, 3}; break;
+    case G3OP_COLOR: out = {0x001f}; break; // red, so the marker shows
+    case G3OP_POLYGON_ATTR: out = {31u << 16}; break;
+    case G3OP_SWAP_BUFFERS: out = {2}; break;
+    case G3OP_SHININESS:
+        for (int i = 0; i < words; i++) out[i] = 0x11111111u * (u32)(i + 1);
+        break;
+    case G3OP_POS_TEST: out = {0x001f, 0x2222}; break;
+    case G3OP_VEC_TEST: out = {0x001f}; break; // red if it's read as a colour
+    default: break;
+    }
+    out.resize(words, 0);
+    return out;
+}
+
+void ResetForList() {
+    ResetState();
+    GetGlobalState().SetVramTex(GX_VRAM_TEX_NONE);
+    GetGlobalState().SetVramTexPalette(GX_VRAM_TEXPLTT_NONE);
+    GetGlobalState().SetVertexColor(RGBBytes{{0, 0, 0}});
+    gG3Stats = G3Stats{};
+    gG3Stats.initialized = true;
+    gG3Stats.enabled = true;
+}
+
+int RunOpcodes(const char *path) {
+    FILE *file = fopen(path, "r");
+    if (!file) {
+        fprintf(stderr, "opcodes: can't read %s\n", path);
+        return 2;
+    }
+    char name[64];
+    int op, words, commands = 0;
+    while (fscanf(file, "%63s %d %d", name, &op, &words) == 3) {
+        commands++;
+        const std::vector<u8> bytes = PackList({
+            Op((u8)op, SafeParams(op, words)),
+            ColorOp(0x7c00), // the marker: blue
+            Op(G3OP_NOP), Op(G3OP_NOP),
+        });
+        Check((int)bytes.size() == 4 + words * 4 + 4,
+              std::string(name) + " packed size");
+        ResetForList();
+        SIM_ProcessGXDisplayList((const u32 *)bytes.data(), (u32)bytes.size());
+        const RGBBytes color = GetGlobalState().GetVertexColor();
+        Check(color.r == 0 && color.g == 0 && color.b == 255,
+              std::string(name) + " leaves the cursor on the marker");
+        Check(gG3Stats.listOps == 4 && gG3Stats.truncatedLists == 0,
+              std::string(name) + " decodes as four ops, not truncated");
+        for (size_t len = 0; len < bytes.size(); len++) {
+            ResetForList();
+            u8 *exact = (u8 *)malloc(len ? len : 1);
+            memcpy(exact, bytes.data(), len);
+            SIM_ProcessGXDisplayList((const u32 *)exact, (u32)len);
+            free(exact);
+            const RGBBytes cut = GetGlobalState().GetVertexColor();
+            Check(gG3Stats.truncatedLists == (len == 0 ? 0u : 1u),
+                  std::string(name) + " at " + std::to_string(len) + " bytes");
+            Check(!(cut.r == 0 && cut.g == 0 && cut.b == 255),
+                  std::string(name) + " marker doesn't run at " +
+                      std::to_string(len) + " bytes");
+        }
+    }
+    fclose(file);
+
+    // The swap word has to be this command's own. A leading swap has
+    // nothing before it, and a hot op before one leaves a word with
+    // the opposite depth bit where the old conversion used to look.
+    for (int swap : {0, 1, 2, 3}) {
+        ResetForList();
+        RunList({Op(G3OP_SWAP_BUFFERS, {(u32)swap})});
+        Check(GetGlobalState().GetUseWBuffering() == ((swap & 2) != 0) &&
+                  GetGlobalState().GetSwapBuffersCalledThisFrame(),
+              "leading swap " + std::to_string(swap));
+        ResetForList();
+        RunList({ModeOp(0), ColorOp((swap & 2) ? 0 : 2),
+                 Op(G3OP_SWAP_BUFFERS, {(u32)swap}), Op(G3OP_NOP)});
+        Check(GetGlobalState().GetUseWBuffering() == ((swap & 2) != 0),
+              "swap " + std::to_string(swap) + " after a hot op with the opposite bit");
+        ResetForList();
+        RunList({BeginOp(0), Vtx16(2, 0, 0), Op(G3OP_SWAP_BUFFERS, {(u32)swap})});
+        Check(GetGlobalState().GetUseWBuffering() == ((swap & 2) != 0),
+              "swap " + std::to_string(swap) + " after a vertex");
+    }
+    // Astra's exact reproductions.
+    ResetForList();
+    {
+        const u32 list[] = {0x00502010u, 0, 2, 2};
+        SIM_ProcessGXDisplayList(list, sizeof(list));
+    }
+    Check(GetGlobalState().GetUseWBuffering(), "reviewed swap list selects W buffering");
+    ResetForList();
+    {
+        const u32 list[] = {0x00002072u, 0x001f, 0x7c00};
+        SIM_ProcessGXDisplayList(list, sizeof(list));
+    }
+    const RGBBytes color = GetGlobalState().GetVertexColor();
+    Check(color.b == 255 && color.r == 0 && gG3Stats.listOps == 4,
+          "reviewed vector-test list reaches the blue marker in four ops");
+    printf("opcodes: %d commands, %d checks, %d failures\n", commands, gChecks, gFailures);
+    return gFailures ? 1 : 0;
+}
+
 } // namespace
 
 namespace SIM::Render::detail {
@@ -1160,6 +1286,7 @@ int main(int argc, char **argv) {
     if (what == "dump") return RunStreams();
     if (what == "listbounds") return RunListBounds();
     if (what == "lighting") return RunLighting();
+    if (what == "opcodes" && argc > 2) return RunOpcodes(argv[2]);
     fprintf(stderr, "unknown test %s\n", what.c_str());
     return 2;
 }

@@ -21,6 +21,7 @@ import argparse
 import json
 import os
 import shlex
+import re
 import subprocess
 import sys
 import tempfile
@@ -202,6 +203,27 @@ def main():
             print(harness(exe, "listbounds", env={"SIM_G3_STATS": "1"}).stdout.strip())
             print(harness(exe, "listbounds",
                           env={"SIM_G3_STATS": "1", "SIM_G3_FAST_DL": "0"}).stdout.strip())
+    if case("opcodes"):
+        # Sizes come from the header, never from the tables under test.
+        header = open(os.path.join(ROOT, "subprojects", "libntr", "include",
+                                   "nitro", "gx", "g3.h")).read()
+        ops = dict(re.findall(r"#define (G3OP_[A-Z0-9_]+)\s+(0x[0-9A-Fa-f]+)\n", header))
+        counts = dict(re.findall(r"#define (G3OP_[A-Z0-9_]+)_NPARAMS\s+(\d+)", header))
+        lines = []
+        for name, value in sorted(ops.items(), key=lambda kv: int(kv[1], 16)):
+            # The dummy command is the one opcode with no word count in
+            # the header; it carries no parameters.
+            lines.append("%s %d %s" % (name, int(value, 16), counts.get(name, "0")))
+        opcode_file = os.path.join(work, "opcodes.txt")
+        with open(opcode_file, "w") as f:
+            f.write("\n".join(lines) + "\n")
+        print("opcodes from g3.h: %d commands" % len(lines))
+        for optimisation in ("-O0", "-O2"):
+            exe = os.path.join(work, "harness" + optimisation)
+            for fast in ("0", "1"):
+                print(harness(exe, "opcodes", opcode_file,
+                              env={"SIM_G3_FAST_DL": fast}).stdout.strip(),
+                      "fast=" + fast)
     if case("lighting"):
         for optimisation in ("-O0", "-O2"):
             exe = os.path.join(work, "harness" + optimisation)
@@ -225,7 +247,7 @@ def main():
                                     % (optimisation, lighting))
                 else:
                     print("lighting %s mode=%s: decoders identical" % (optimisation, lighting))
-    if case("boxtest") or case("stack") or case("decoder"):
+    if case("boxtest") or case("stack") or case("decoder") or case("opcodes"):
         # MemorySanitizer where the compiler has one: this is the check
         # that would have caught the old box clipper reading vertices
         # it never wrote.
@@ -247,6 +269,11 @@ def main():
                 print(harness(exe, "stack").stdout.strip())
             if case("boxtest"):
                 print(harness(exe, "boxtest").stdout.strip())
+            if case("opcodes"):
+                for fast in ("0", "1"):
+                    print(harness(exe, "opcodes", os.path.join(work, "opcodes.txt"),
+                                  env={"SIM_G3_FAST_DL": fast}).stdout.strip(),
+                          "msan fast=" + fast)
             if case("decoder"):
                 harness(exe, "dump", env={"SIM_G3_TEST_CAPTURE": "1"})
                 harness(exe, "dump", env={"SIM_G3_FAST_DL": "0"})
