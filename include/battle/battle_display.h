@@ -88,6 +88,14 @@ void BattleDisplay_PrintLeadMonMessage(BattleSystem *battleSys, BattlerData *bat
 void BattleDisplay_InitTaskPlayLevelUpAnimation(BattleSystem *battleSys, BattlerData *battlerData);
 void BattleDisplay_SetAlertMessage(BattleSystem *battleSys, BattlerData *battlerData, AlertMsgMessage *message);
 void BattleDisplay_RefreshHPGauge(BattleSystem *battleSys, BattlerData *battlerData, RefreshHPGaugeMessage *message);
+
+// Instant pacing: put the healthbox in a command's final state and draw it,
+// with no task, sound or acknowledgement. The caller keeps the one
+// acknowledgement the command already had.
+void BattleDisplay_ApplyInstantHPGauge(BattleSystem *battleSys, BattlerData *battlerData, HPGaugeUpdateMessage *message);
+void BattleDisplay_ApplyInstantExpGauge(BattleSystem *battleSys, BattlerData *battlerData, ExpGaugeUpdateMessage *message);
+void BattleDisplay_ApplyInstantStatusIcon(BattleSystem *battleSys, BattlerData *battlerData, SetStatusIconMessage *message);
+void BattleDisplay_ApplyInstantRefresh(BattleSystem *battleSys, BattlerData *battlerData, RefreshHPGaugeMessage *message);
 void BattleDisplay_InitTaskForgetMove(BattleSystem *battleSys, BattlerData *battlerData, ForgetMoveMessage *message);
 void BattleDisplay_InitTaskSetMosaic(BattleSystem *battleSys, BattlerData *battlerData, MosaicSetMessage *message);
 

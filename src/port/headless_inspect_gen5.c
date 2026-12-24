@@ -382,7 +382,20 @@ static void WriteHud(Gen5Out *out, BattleSystem *battleSys, int maxBattlers)
         for (k = 0; k < numParts; k++) {
             Put(out, "%s[%.1f,%.1f,%.1f,%.1f]", k ? "," : "", parts[k].x0, parts[k].y0, parts[k].x1 - parts[k].x0, parts[k].y1 - parts[k].y0);
         }
-        Put(out, "]}");
+        Put(out, "]");
+        /* What the box claims, beside where it sits: a gauge that skipped its
+           animation still has to agree with the rules state. */
+        if (hb != NULL) {
+            Put(out, ",\"type\":%d,\"hp\":%d,\"max_hp\":%d,\"damage\":%d,\"hp_temp\":%d,"
+                     "\"exp\":%d,\"max_exp\":%d,\"exp_reward\":%d,\"exp_temp\":%d,\"level\":%d,"
+                     "\"gender\":%d,\"status\":%d,\"caught\":%d,\"slot\":%d,\"safari_balls\":%d,"
+                     "\"number_mode\":%s,\"task\":%s,\"state\":%d,\"command\":%d",
+                hb->type, hb->curHP, hb->maxHP, hb->damage, hb->hpTemp,
+                hb->curExp, hb->maxExp, hb->expReward, hb->expTemp, hb->level,
+                hb->gender, hb->status, hb->caughtSpecies, hb->selectedPartySlot, hb->numSafariBalls,
+                Bool(hb->numberMode), Bool(hb->task_10 != NULL), hb->state, hb->command);
+        }
+        Put(out, "}");
     }
     Put(out, "],");
 
@@ -467,7 +480,11 @@ static void WriteHud(Gen5Out *out, BattleSystem *battleSys, int maxBattlers)
                 if (!hd.cards[i].visible) {
                     continue;
                 }
-                Put(out, "%s{\"player\":%s,\"alpha\":%.2f,\"rect\":", n++ ? "," : "", Bool(hd.cards[i].isPlayer), hd.cards[i].alpha);
+                Put(out, "%s{\"player\":%s,\"alpha\":%.2f,\"level\":%d,\"hp\":%d,\"max_hp\":%d,"
+                         "\"hp_frac\":%.4f,\"exp_frac\":%.4f,\"show_exp\":%s,\"status\":%d,\"caught\":%s,\"rect\":",
+                    n++ ? "," : "", Bool(hd.cards[i].isPlayer), hd.cards[i].alpha, hd.cards[i].level,
+                    hd.cards[i].hp, hd.cards[i].maxHp, hd.cards[i].hpFrac, hd.cards[i].expFrac,
+                    Bool(hd.cards[i].showExp), hd.cards[i].status, Bool(hd.cards[i].caught));
                 PutHdRect(out, &hd.cards[i].rect);
                 Put(out, "}");
             }

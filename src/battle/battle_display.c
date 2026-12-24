@@ -1263,6 +1263,123 @@ void BattleDisplay_InitTaskFlickerBattler(BattleSystem *battleSys, BattlerData *
     SysTask_Start(Task_FlickerBattler, flickerBattlerData, 0);
 }
 
+// Instant pacing skips the time a healthbox command takes, not its result.
+// These helpers put a box in the state the animated command would have left
+// it in and draw the fields that changed, without a task, a sound, or an
+// acknowledgement of their own. They don't touch state, command, delay or
+// task_10 either, because a slide task may still own those; the next slide-in
+// initialises everything it needs for itself.
+static HealthBox *BattleDisplay_HealthboxForState(BattleSystem *battleSys, BattlerData *battlerData)
+{
+    HealthBox *healthbox = &battlerData->healthbox;
+
+    healthbox->battleSys = battleSys;
+    healthbox->battler = battlerData->battler;
+    healthbox->type = HealthBox_Type(battlerData->battlerType, BattleSystem_GetBattleType(battleSys));
+    return healthbox;
+}
+
+static void BattleDisplay_DrawHealthboxState(HealthBox *healthbox, u32 flags)
+{
+    if (healthbox->mainSprite != NULL) {
+        HealthBox_DrawInfo(healthbox, healthbox->curHP, flags);
+    }
+}
+
+void BattleDisplay_ApplyInstantHPGauge(BattleSystem *battleSys, BattlerData *battlerData, HPGaugeUpdateMessage *message)
+{
+    HealthBox *healthbox = BattleDisplay_HealthboxForState(battleSys, battlerData);
+    s64 curHP = (s64)message->curHP + (s64)message->hpCalcTemp;
+
+    // The message carries the HP the hit started from, because the rules
+    // don't commit the damage until the gauge is acknowledged.
+    healthbox->maxHP = message->maxHP;
+    healthbox->level = message->level;
+    if (message->hpCalcTemp == HP_CALC_INSTANT_ZERO || curHP < 0) {
+        healthbox->curHP = 0;
+    } else if (curHP > healthbox->maxHP) {
+        healthbox->curHP = healthbox->maxHP;
+    } else {
+        healthbox->curHP = (s32)curHP;
+    }
+    healthbox->damage = 0;
+    healthbox->hpTemp = 0;
+
+    BattleDisplay_DrawHealthboxState(healthbox, HEALTHBOX_INFO_HP_GAUGE | HEALTHBOX_INFO_CURRENT_HP);
+}
+
+void BattleDisplay_ApplyInstantExpGauge(BattleSystem *battleSys, BattlerData *battlerData, ExpGaugeUpdateMessage *message)
+{
+    HealthBox *healthbox = BattleDisplay_HealthboxForState(battleSys, battlerData);
+
+    // gainedExp is where the bar ends up inside this level, not what was
+    // added to it. At the level cap expToNextLevel is zero and the draw
+    // masks and the level check in the gauge keep the bar empty.
+    healthbox->maxExp = (s32)message->expToNextLevel;
+    healthbox->curExp = message->gainedExp > message->expToNextLevel
+        ? healthbox->maxExp
+        : (s32)message->gainedExp;
+    if (healthbox->curExp < 0) {
+        healthbox->curExp = 0;
+    }
+    healthbox->expReward = 0;
+    healthbox->expTemp = 0;
+
+    BattleDisplay_DrawHealthboxState(healthbox, HEALTHBOX_INFO_EXP_GAUGE);
+}
+
+static void BattleDisplay_ApplyStatusIcon(BattleSystem *battleSys, BattlerData *battlerData, SetStatusIconMessage *message)
+{
+    HealthBox *healthbox = BattleDisplay_HealthboxForState(battleSys, battlerData);
+
+    healthbox->status = message->status;
+    BattleDisplay_DrawHealthboxState(healthbox, HEALTHBOX_INFO_STATUS);
+}
+
+void BattleDisplay_ApplyInstantStatusIcon(BattleSystem *battleSys, BattlerData *battlerData, SetStatusIconMessage *message)
+{
+    BattleDisplay_ApplyStatusIcon(battleSys, battlerData, message);
+}
+
+static void BattleDisplay_ApplyRefresh(BattleSystem *battleSys, BattlerData *battlerData, RefreshHPGaugeMessage *message)
+{
+    HealthBox *healthbox = BattleDisplay_HealthboxForState(battleSys, battlerData);
+
+    healthbox->curHP = message->curHP;
+    healthbox->maxHP = message->maxHP;
+    healthbox->level = message->level;
+    healthbox->gender = message->gender;
+    healthbox->damage = 0;
+    healthbox->hpTemp = 0;
+    healthbox->curExp = (s32)message->curExp;
+    healthbox->maxExp = (s32)message->maxExp;
+    healthbox->expReward = 0;
+    healthbox->expTemp = 0;
+    healthbox->selectedPartySlot = message->partySlot;
+    healthbox->status = message->status;
+    healthbox->caughtSpecies = message->caughtSpecies;
+    healthbox->numSafariBalls = message->numSafariBalls;
+
+    if (healthbox->curHP < 0) {
+        healthbox->curHP = 0;
+    } else if (healthbox->curHP > healthbox->maxHP) {
+        healthbox->curHP = healthbox->maxHP;
+    }
+    if (healthbox->curExp < 0) {
+        healthbox->curExp = 0;
+    } else if (healthbox->maxExp >= 0 && healthbox->curExp > healthbox->maxExp) {
+        healthbox->curExp = healthbox->maxExp;
+    }
+
+    // The normal refresh leaves the EXP bar to the EXP command, and so does this.
+    BattleDisplay_DrawHealthboxState(healthbox, ~HEALTHBOX_INFO_EXP_GAUGE);
+}
+
+void BattleDisplay_ApplyInstantRefresh(BattleSystem *battleSys, BattlerData *battlerData, RefreshHPGaugeMessage *message)
+{
+    BattleDisplay_ApplyRefresh(battleSys, battlerData, message);
+}
+
 void BattleDisplay_InitTaskUpdateHPGauge(BattleSystem *battleSys, BattlerData *battlerData, HPGaugeUpdateMessage *message)
 {
     HealthBox *healthbox;
@@ -1436,11 +1553,7 @@ void BattleDisplay_InitTaskToggleVanish(BattleSystem *battleSys, BattlerData *ba
 
 void BattleDisplay_SetStatusIcon(BattleSystem *battleSys, BattlerData *battlerData, SetStatusIconMessage *message)
 {
-    GF_ASSERT(battlerData->healthbox.mainSprite != NULL);
-
-    battlerData->healthbox.status = message->status;
-
-    HealthBox_DrawInfo(&battlerData->healthbox, battlerData->healthbox.curHP, HEALTHBOX_INFO_STATUS);
+    BattleDisplay_ApplyStatusIcon(battleSys, battlerData, message);
     BattleController_EmitClearCommand(battleSys, battlerData->battler, message->command);
 }
 
@@ -1599,24 +1712,8 @@ void BattleDisplay_RefreshHPGauge(BattleSystem *battleSys, BattlerData *battlerD
     HealthBox *healthbox = &battlerData->healthbox;
 
     MI_CpuClearFast(&healthbox->state, sizeof(u8));
-
-    healthbox->battleSys = battleSys;
-    healthbox->battler = battlerData->battler;
-    healthbox->type = HealthBox_Type(battlerData->battlerType, BattleSystem_GetBattleType(battleSys));
     healthbox->command = message->command;
-    healthbox->curHP = message->curHP;
-    healthbox->maxHP = message->maxHP;
-    healthbox->level = message->level;
-    healthbox->gender = message->gender;
-    healthbox->damage = 0;
-    healthbox->curExp = message->curExp;
-    healthbox->maxExp = message->maxExp;
-    healthbox->selectedPartySlot = message->partySlot;
-    healthbox->status = message->status;
-    healthbox->caughtSpecies = message->caughtSpecies;
-    healthbox->numSafariBalls = message->numSafariBalls;
-
-    HealthBox_DrawInfo(healthbox, healthbox->curHP, ~HEALTHBOX_INFO_EXP_GAUGE);
+    BattleDisplay_ApplyRefresh(battleSys, battlerData, message);
     BattleController_EmitClearCommand(healthbox->battleSys, healthbox->battler, healthbox->command);
 }
 

@@ -14,6 +14,7 @@
 
 #include "battle/battle_context.h"
 #include "battle/battle_controller.h"
+#include "battle/battle_display.h"
 #include "battle/battle_hud.h" // battlehud hook
 #include "battle/battle_controller_player.h"
 #include "battle/battle_lib.h"
@@ -139,6 +140,56 @@ static BOOL BattleController_RecvLocalMessage(BattleSystem *battleSys, void *mes
     return success;
 }
 
+// Instant pacing acknowledges a healthbox command as soon as it arrives, so
+// the box gets the command's final state here instead of from a task. The
+// payload is copied out of the battler's slot before the caller clears it,
+// and a message that doesn't match its command's shape applies nothing.
+static void BattleController_ApplyInstantHealthbox(BattleSystem *battleSys, int battler, int cmd, int payloadSize)
+{
+    BattlerData *battlerData;
+
+    if (battler < 0 || battler >= MAX_BATTLERS || battler >= BattleSystem_GetMaxBattlers(battleSys)) {
+        return;
+    }
+    battlerData = battleSys->battlers[battler];
+    if (battlerData == NULL || battlerData->data[0] != cmd) {
+        return;
+    }
+
+    switch (cmd) {
+    case BATTLE_COMMAND_UPDATE_HP_GAUGE:
+        if (payloadSize == sizeof(HPGaugeUpdateMessage)) {
+            HPGaugeUpdateMessage message;
+            memcpy(&message, battlerData->data, sizeof(message));
+            BattleDisplay_ApplyInstantHPGauge(battleSys, battlerData, &message);
+        }
+        break;
+    case BATTLE_COMMAND_UPDATE_EXP_GAUGE:
+        if (payloadSize == sizeof(ExpGaugeUpdateMessage)) {
+            ExpGaugeUpdateMessage message;
+            memcpy(&message, battlerData->data, sizeof(message));
+            BattleDisplay_ApplyInstantExpGauge(battleSys, battlerData, &message);
+        }
+        break;
+    case BATTLE_COMMAND_REFRESH_HP_GAUGE:
+        if (payloadSize == sizeof(RefreshHPGaugeMessage)) {
+            RefreshHPGaugeMessage message;
+            memcpy(&message, battlerData->data, sizeof(message));
+            BattleDisplay_ApplyInstantRefresh(battleSys, battlerData, &message);
+        }
+        break;
+    case BATTLE_COMMAND_SET_STATUS_ICON:
+        if (payloadSize == sizeof(SetStatusIconMessage)) {
+            SetStatusIconMessage message;
+            memcpy(&message, battlerData->data, sizeof(message));
+            BattleDisplay_ApplyInstantStatusIcon(battleSys, battlerData, &message);
+        }
+        break;
+    default:
+        break;
+    }
+}
+
 /**
  * @brief Tries to recieve a message in a single player battle, exits with no response if the read index is caught up to the write index
  *
@@ -179,10 +230,12 @@ void BattleController_TryRecvLocalMessage(BattleSystem *battleSys, int recipient
         if (recipient == COMM_RECIPIENT_CLIENT && battleSys->battleCtx && BattleEvents_FastEnabled() && !(battleSys->battleType & BATTLE_TYPE_LINK)) {
             int battler = src[readIndex[0] + 1];
             int cmd = src[readIndex[0] + sizeof(BattleMessageInfo)];
-            // Null presentation only for commands that create no sprite/healthbox
-            // objects and need no input: messages and sound. Sprite, gauge, menu
-            // and animation commands still run (they own objects later code uses).
+            // Skip the presentation time of commands that create no objects and
+            // need no input, keeping the one acknowledgement each already had.
+            // Healthbox commands still land their final state first, or the box
+            // would show the battle as it stood before the hit.
             if (cmd == BATTLE_COMMAND_SET_MOVE_ANIMATION || cmd == BATTLE_COMMAND_UPDATE_HP_GAUGE || cmd == BATTLE_COMMAND_UPDATE_EXP_GAUGE || cmd == BATTLE_COMMAND_REFRESH_HP_GAUGE || cmd == BATTLE_COMMAND_SET_STATUS_ICON || cmd == BATTLE_COMMAND_PRINT_MESSAGE || cmd == BATTLE_COMMAND_PRINT_ATTACK_MESSAGE || cmd == BATTLE_COMMAND_PRINT_TRAINER_MESSAGE || cmd == BATTLE_COMMAND_PRINT_RECALL_MESSAGE || cmd == BATTLE_COMMAND_PRINT_SEND_OUT_MESSAGE || cmd == BATTLE_COMMAND_PRINT_BATTLE_START_MESSAGE || cmd == BATTLE_COMMAND_PRINT_LEAD_MON_MESSAGE || cmd == BATTLE_COMMAND_PRINT_RESULT_MESSAGE || cmd == BATTLE_COMMAND_PRINT_ESCAPE_MESSAGE || cmd == BATTLE_COMMAND_PRINT_FORFEIT_MESSAGE || cmd == BATTLE_COMMAND_PLAY_SOUND || cmd == BATTLE_COMMAND_PLAY_MUSIC || cmd == BATTLE_COMMAND_CLEAR_MESSAGE_BOX || cmd == BATTLE_COMMAND_PRINT_LINK_WAIT_MESSAGE) {
+                BattleController_ApplyInstantHealthbox(battleSys, battler, cmd, size - (int)sizeof(BattleMessageInfo));
                 if (cmd != 0 && battler >= 0 && battler < MAX_BATTLERS) BattleIO_DequeueVal(battleSys->battleCtx, 0, battler, cmd);
                 if (battler >= 0 && battler < MAX_BATTLERS && battleSys->battlers[battler]) battleSys->battlers[battler]->data[0] = 0;
             }

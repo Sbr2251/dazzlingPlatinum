@@ -1,0 +1,171 @@
+#!/usr/bin/env python3
+"""Run real battles in Instant, Fast and Classic pacing and compare the boxes.
+
+Instant is the case that used to lie: two level 50 Snorlax trade Tackle and
+then Thunder Wave lands, which at this seed leaves the rules at 204/235
+against 192/223 with the enemy paralysed. The healthboxes and the HD cards
+have to say the same thing at the next command menu, and the screenshot is
+there to look at. Fast and Classic run the same battle so their gauge timing
+can be compared frame by frame.
+
+Usage:
+  python3 tools/battle/test_battle_pacing_live.py --build-dir build_linux_dev \
+      [--mode instant|fast|classic|all] [--hud pixel|hd] [--out DIR]
+"""
+import argparse, json, os, sys, tempfile
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+sys.path.insert(0, os.path.join(ROOT, "tools", "dazzling"))
+from repro_lib import ReproSession  # noqa: E402
+
+SPEC = {"battle_type": "wild", "seed": 7,
+        "player": [{"species": "SPECIES_SNORLAX", "level": 50,
+                    "moves": ["MOVE_TACKLE", "MOVE_THUNDER_WAVE", "MOVE_SCRATCH", "MOVE_REST"]}],
+        "opponent": [{"species": "SPECIES_SNORLAX", "level": 50, "moves": ["MOVE_TACKLE"]}]}
+PARALYSED = 5          # BATTLE_ANIMATION_PARALYZED, what the box draws
+PARALYSIS = 1 << 6     # MON_CONDITION_PARALYSIS, what the rules hold
+HD_PAR = 4             # SIM_HUDHD_STATUS_PAR
+
+
+def wait_for_menu(session, limit=3000):
+    for _ in range(limit):
+        session.cmd({"cmd": "battle_events"})
+        state = session.state()
+        if state.get("battle", {}).get("waiting"):
+            return state
+        session.step(10)
+    raise RuntimeError("the battle never reached a command menu")
+
+
+def hud(session):
+    return session.inspect("gen5")["data"]["hud"]
+
+
+def run(build_dir, mode, hud_mode, out, spec=None, decisions=(0, 1), extra=None, label=None):
+    env = {"SIM_HEADLESS_INTERACTIVE_FX": "1", "SIM_FX_REMASTER": "0",
+           "SIM_FX_BATTLEHUD": "1", "SIM_FX_HUDHD": "1" if hud_mode == "hd" else "0",
+           "SIM_WATCHDOG_SEC": "0"}
+    if mode == "instant":
+        env["SIM_BATTLE_FAST"] = "1"
+    elif mode == "fast":
+        env["SIM_TEST_BATTLE_FAST_PACING"] = "1"
+    env.update(extra or {})
+    session = ReproSession(
+        build_dir=build_dir,
+        save=os.path.join(ROOT, "tools/dazzling/test/fixtures/fixture_field.sav"),
+        layout="wide", renderer="gpu", cine=False, resolution_scale=1,
+        extra_env=env, out_dir=out)
+    name = label or f"{mode}_{hud_mode}"
+    try:
+        session.start()
+        session.boot_to_field()
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
+            json.dump(spec or SPEC, f)
+            path = f.name
+        reply = session.cmd({"cmd": "start_battle", "spec_path": path})
+        if not reply.get("ok"):
+            raise RuntimeError(f"start_battle failed: {reply}")
+        wait_for_menu(session)
+        session.step(60)
+        frames = [session.state().get("frame")]
+        for turn, index in enumerate(decisions, 1):
+            session.cmd({"cmd": "battle_decide", "battler": 0, "action": "move",
+                         "move_index": index})
+            session.step(30)
+            wait_for_menu(session)
+            session.step(120)
+            frames.append(session.state().get("frame"))
+            if out:
+                session.screenshot(f"{name}_after{turn}")
+        state = session.state()
+        result = {"mode": mode, "hud": hud_mode, "frames": frames,
+                  "battle": state.get("battle"), "hud_data": hud(session),
+                  "memory": session.memory()}
+        return result
+    finally:
+        session.close()
+
+
+def check_instant(result, hud_mode):
+    problems = []
+    battlers = {b["battler"]: b for b in result["battle"]["battlers"]}
+    boxes = {b["b"]: b for b in result["hud_data"]["healthboxes"]}
+    expected = {0: (204, 235, 0), 1: (192, 223, PARALYSED)}
+    for battler, (hp, max_hp, status) in expected.items():
+        rules, box = battlers[battler], boxes[battler]
+        if (rules["hp"], rules["max_hp"]) != (hp, max_hp):
+            problems.append(f"rules battler {battler} is {rules['hp']}/{rules['max_hp']}, "
+                            f"not {hp}/{max_hp}; the seed doesn't reproduce the audited battle")
+        if (box.get("hp"), box.get("max_hp")) != (rules["hp"], rules["max_hp"]):
+            problems.append(f"box {battler} shows {box.get('hp')}/{box.get('max_hp')} "
+                            f"while the rules hold {rules['hp']}/{rules['max_hp']}")
+        if box.get("status") != status:
+            problems.append(f"box {battler} status is {box.get('status')}, not {status}")
+        if box.get("hp_temp") or box.get("damage") or box.get("task"):
+            problems.append(f"box {battler} kept animation state: {box}")
+    if not battlers[1]["status"] & PARALYSIS:
+        problems.append("the enemy isn't paralysed in the rules state")
+    hd = result["hud_data"].get("hd") or {}
+    if hud_mode == "hd":
+        if not hd.get("active"):
+            problems.append("the HD HUD never became active, so its cards weren't checked")
+        else:
+            cards = hd.get("cards") or []
+            player = [c for c in cards if c["player"]]
+            enemy = [c for c in cards if not c["player"]]
+            if not player or not enemy:
+                problems.append(f"HD cards are missing a side: {cards}")
+            else:
+                if (player[0]["hp"], player[0]["max_hp"]) != (204, 235):
+                    problems.append(f"HD player card shows {player[0]['hp']}/{player[0]['max_hp']}")
+                if enemy[0]["status"] != HD_PAR:
+                    problems.append(f"HD enemy card status is {enemy[0]['status']}, not PAR")
+                if abs(enemy[0]["hp_frac"] - 192 / 223) > 0.01:
+                    problems.append(f"HD enemy bar is {enemy[0]['hp_frac']}, not {192/223:.3f}")
+    return problems
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--build-dir", required=True)
+    ap.add_argument("--mode", default="instant", choices=["instant", "fast", "classic", "all"])
+    ap.add_argument("--hud", default="pixel", choices=["pixel", "hd", "both"])
+    ap.add_argument("--out", help="directory for screenshots and the JSON result")
+    args = ap.parse_args()
+    modes = ["instant", "fast", "classic"] if args.mode == "all" else [args.mode]
+    huds = ["pixel", "hd"] if args.hud == "both" else [args.hud]
+    problems, results = [], []
+    for mode in modes:
+        for hud_mode in huds:
+            result = run(args.build_dir, mode, hud_mode, args.out)
+            results.append(result)
+            boxes = result["hud_data"]["healthboxes"]
+            print(f"{mode}/{hud_mode}: frames {result['frames']}, rules "
+                  f"{[(b['hp'], b['max_hp'], b['status']) for b in result['battle']['battlers']]}, "
+                  f"boxes {[(b.get('hp'), b.get('max_hp'), b.get('status')) for b in boxes]}")
+            if mode == "instant":
+                problems += [f"{hud_mode}: {p}" for p in check_instant(result, hud_mode)]
+            else:
+                battlers = {b["battler"]: b for b in result["battle"]["battlers"]}
+                for box in boxes:
+                    rules = battlers.get(box["b"])
+                    if rules and (box.get("hp"), box.get("max_hp")) != (rules["hp"], rules["max_hp"]):
+                        problems.append(f"{mode}/{hud_mode}: box {box['b']} disagrees with the rules")
+    # Instant mustn't change what the rules did, only how long the player waited.
+    by_mode = {}
+    for result in results:
+        by_mode.setdefault(result["mode"], result["battle"]["battlers"])
+    if len(by_mode) > 1 and len({json.dumps(v, sort_keys=True) for v in by_mode.values()}) != 1:
+        problems.append(f"the rules outcome differs by pacing mode: {by_mode}")
+    if args.out:
+        os.makedirs(args.out, exist_ok=True)
+        with open(os.path.join(args.out, "pacing.json"), "w", encoding="utf-8") as f:
+            json.dump(results, f, indent=1, default=str)
+    for problem in problems:
+        print(f"FAIL {problem}")
+    print("battle pacing live: ok" if not problems else f"{len(problems)} failure(s)")
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
