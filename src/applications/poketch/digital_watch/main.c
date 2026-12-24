@@ -207,6 +207,7 @@ static BOOL State_UpdateApp(PoketchDigitalWatch *appData)
         if (appData->poketchSys->fastShutdown
             && appData->poketchSys->systemState == POKETCH_SYSTEM_SHUTDOWN) {
             if (!PoketchDigitalWatchGraphics_NoActiveTasks(appData->graphics)) {
+                Poketch_Trace("fast-cleared", appData, appData->poketchSys, 0);
                 appData->poketchSys->fastShutdown = FALSE;
                 return FALSE;
             }

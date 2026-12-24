@@ -145,6 +145,9 @@ void PoketchAppStaticInit_PokemonHistory();
 void PoketchAppStaticInit_Calendar();
 #endif
 
+// Test trace, off unless SIM_TASK_TRACE is set: owners, their frees and
+// the state each shutdown starts from, for the task trace to check against.
+void Poketch_Trace(const char *what, void *owner, void *related, int value);
 void PoketchSystem_Create(FieldSystem *fieldSystem, PoketchSystem **poketchSys, SaveData *saveData, BgConfig *bgl, NNSG2dOamManagerInstance *oamManager);
 void PoketchSystem_StartShutdown(PoketchSystem *poketchSys);
 BOOL PoketchSystem_IsSystemShutdown(PoketchSystem *poketchSys);

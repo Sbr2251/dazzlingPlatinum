@@ -634,6 +634,137 @@ def run_poketch(args):
     print(f"poketch {args.app}: ok", flush=True)
 
 
+def check_task_trace(path):
+    """No deleted task runs again, and nothing runs on a retired Poketch owner.
+
+    The trace names every task add, dispatch and delete, plus the Poketch
+    system, its after-VBlank graphics data, the loaded app and each graphics
+    task manager. Post-render and after-VBlank callbacks are ordinary tasks
+    here, so they need no special case. An address leaves the retired set
+    when the trace creates it again, which is how the arena reuses it.
+    """
+    import re
+    live, retired, bad, events = {}, set(), [], []
+    with open(path, encoding="utf-8", errors="replace") as f:
+        lines = f.readlines()
+    for i, line in enumerate(lines):
+        m = re.search(r"\[tasktrace\] (\w+) task=(\S+) mgr=(\S+) cb=(\S+) param=(\S+)", line)
+        if m:
+            what, task, mgr, cb, param = m.groups()
+            if what == "add":
+                live[(task, mgr)] = (cb, param)
+            elif what == "delete":
+                live.pop((task, mgr), None)
+            elif what == "dispatch":
+                if (task, mgr) not in live:
+                    bad.append((i, "deleted task dispatched", line.strip()))
+                if param in retired:
+                    bad.append((i, "dispatch on a retired owner", line.strip()))
+            continue
+        m = re.search(r"\[poketchtrace\] ([\w-]+) owner=(\S+) related=(\S+) value=(-?\d+)", line)
+        if m:
+            what, owner, related, value = m.groups()
+            events.append((what, owner, related, int(value)))
+            if what in ("system-create", "app-init", "gtask-start"):
+                retired.discard(owner)
+                if what == "system-create":
+                    retired.discard(related)
+            if what.endswith("-free"):
+                retired.add(owner)
+    assert not bad, bad[:10]
+    assert events, "no Poketch trace; is SIM_TASK_TRACE reaching the game?"
+    return events
+
+
+def run_poketch_trace(args):
+    """Close the field while the Poketch is really busy, under the trace.
+
+    A warp shuts the field down at once, so touching a red button and
+    warping a few frames later catches the conceal task, an app that's
+    still initializing and the reveal, none of which a settled test sees.
+    The trace says which state each shutdown started from, so the test
+    asserts the busy states really happened rather than hoping the delays
+    still land there.
+    """
+    tmp = tempfile.mkdtemp(prefix="dz-poketch-trace-")
+    save = make_save(os.path.join(tmp, "save.sav"), "digital")
+    with Session("poketch-trace", args.game, save, env={"SIM_TASK_TRACE": "1"},
+                 prj={"FieldFastRebuild": args.fast},
+                 work_root=args.work_root) as s:
+        s.boot(settle=60)
+
+        def warp(label):
+            reply = s.cmd({"cmd": "warp", "map": "MAP_HEADER_JUBILIFE_CITY",
+                           "x": 164, "z": 756, "dir": "DIR_NORTH",
+                           "_expect_error": True})
+            assert reply.get("ok") is not False, (label, reply)
+            for _ in range(60):
+                s.step(10)
+                if "POKETCH_APP" in s.heaps():
+                    break
+            s.step(240)
+            print(f"  {label}: back in the field", flush=True)
+
+        def switch(delay, y=128):
+            s.cmd({"cmd": "touch", "x": 240, "y": y, "frames": 3})
+            if delay:
+                s.step(delay)
+
+        warp("idle watch")
+        # A held backlight touch, then straight out. The palette task runs
+        # inline, which the trace shows, and the release lands after it.
+        s.cmd({"cmd": "touch", "x": 100, "y": 90, "frames": 10})
+        warp("backlight")
+        switch(2)
+        warp("conceal task live")
+        switch(8)
+        warp("app shutting down")       # returns on the Counter
+        switch(12, y=64)
+        warp("app initializing")        # returns on the watch, or Counter
+        switch(15)
+        warp("reveal")
+        # A settled switch, checked by app id rather than heap names.
+        switch(0, y=64)
+        s.step(240)
+        # Battle and back with the watch enabled.
+        R.start_battle_cmd(s.c, {"cmd": "start_battle", "spec_path": os.path.join(
+            ROOT, "tools", "battle", "specs", "visual_super_effective.json")})
+        for _ in range(200):
+            s.step(30)
+            if (s.state().get("battle") or {}).get("waiting"):
+                break
+        assert s.state().get("app") == "battle", s.state()
+        s.cmd({"cmd": "battle_decide", "battler": 0, "action": "run"})
+        for _ in range(200):
+            s.step(30)
+            if s.state().get("app") == "field" and "POKETCH_APP" in s.heaps():
+                break
+        s.step(240)
+        assert s.state().get("app") == "field", s.state()
+        warp("after battle")
+        stderr = s.c.stderr_path
+    events = check_task_trace(stderr)
+    shutdowns = [v for w, o, r, v in events if w == "shutdown"]
+    loaded = [v for w, o, r, v in events if w == "app-loaded"]
+    print(f"poketch trace: shutdowns {shutdowns} loaded {loaded} "
+          f"events {len(events)}", flush=True)
+    # systemState*100000 + subState*10000 + appState*1000 + (appID+1)*10 + fast.
+    # The busy four are the conceal task (1/1), an app mid-shutdown (1/3,
+    # app state 3), an app still initializing (2/1, app state 1) and the
+    # reveal (2/2). Only the idle watch, the backlight, the battle and the
+    # warp after it take the fast path, and the app ids show the red
+    # buttons really selected the Counter and came back.
+    if args.fast == "true":
+        assert shutdowns == [102011, 102011, 112010, 133010, 211010, 222110,
+                             102011, 102011], shutdowns
+        assert 10 in loaded and loaded[-1] == 0, loaded
+    else:
+        assert all(v % 10 == 0 for v in shutdowns), shutdowns
+        assert [v // 10 for v in shutdowns] == [10201, 10201, 11201, 13301,
+                                                21101, 22211, 10201, 10201], shutdowns
+    return shutdowns, loaded
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -665,6 +796,10 @@ def main():
     k.add_argument("--game", default=os.path.join(ROOT, "build_linux_dev", "main"))
     k.add_argument("--app", default="digital", choices=("digital", "counter", "dot"))
     k.add_argument("--work-root", default=None)
+    j = sub.add_parser("poketch-trace", help="busy Poketch shutdowns under the task trace")
+    j.add_argument("--game", default=os.path.join(ROOT, "build_linux_dev", "main"))
+    j.add_argument("--fast", default="true", choices=("true", "false"))
+    j.add_argument("--work-root", default=None)
     args = ap.parse_args()
     if args.cmd == "timing":
         run_timing(args)
@@ -672,6 +807,8 @@ def main():
         run_party_tap(args)
     elif args.cmd == "poketch":
         run_poketch(args)
+    elif args.cmd == "poketch-trace":
+        run_poketch_trace(args)
     print("test_menu_timing: PASS")
 
 

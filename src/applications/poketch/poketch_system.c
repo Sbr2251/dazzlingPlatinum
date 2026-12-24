@@ -1,6 +1,8 @@
 #include "applications/poketch/poketch_system.h"
 
 #include <nitro.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "generated/genders.h"
@@ -58,6 +60,24 @@ FS_EXTERN_OVERLAY(poketch_pokemon_history);
 FS_EXTERN_OVERLAY(poketch_unused_4);
 
 static PoketchSystem *PoketchSystem_GetFromFieldSystem(void);
+
+void Poketch_Trace(const char *what, void *owner, void *related, int value)
+{
+#ifdef SDK_PORT
+    static int enabled = -1;
+    if (enabled < 0) {
+        enabled = getenv("SIM_TASK_TRACE") != NULL;
+    }
+    if (enabled) {
+        fprintf(stderr, "[poketchtrace] %s owner=%p related=%p value=%d\n", what, owner, related, value);
+    }
+#else
+    (void)what;
+    (void)owner;
+    (void)related;
+    (void)value;
+#endif
+}
 static BOOL PoketchSystem_InitInternal(PoketchSystem *poketchSys);
 static void PoketchSystem_Shutdown(PoketchSystem *poketchSys);
 static void PoketchSystem_MainTask(SysTask *task, void *system);
@@ -170,6 +190,7 @@ void PoketchSystem_Create(FieldSystem *fieldSystem, PoketchSystem **poketchSys, 
             new_system->poketchSysPtr = poketchSys;
             new_system->postRenderTask = SysTask_Start(PoketchSystem_PostRender, new_system, 4);
 
+            Poketch_Trace("system-create", new_system, new_system->taskData, 0);
             SysTask_Start(PoketchSystem_MainTask, new_system, 0);
         }
     }
@@ -190,6 +211,10 @@ void PoketchSystem_StartShutdown(PoketchSystem *poketchSys)
             && !poketchSys->appChanging
             && !poketchSys->appStarting
             && PoketchGraphics_NoActiveTasks(poketchSys->taskData);
+        Poketch_Trace("shutdown", poketchSys, poketchSys->appData,
+            poketchSys->systemState * 100000 + poketchSys->subState * 10000
+                + poketchSys->appState * 1000 + ((int)poketchSys->loadedAppID + 1) * 10
+                + (poketchSys->fastShutdown ? 1 : 0));
         PoketchSystem_SetState(poketchSys, POKETCH_SYSTEM_SHUTDOWN);
     }
 }
@@ -299,6 +324,7 @@ static void PoketchSystem_MainTask(SysTask *task, void *system)
     *(poketchSys->poketchSysPtr) = NULL;
 
     PoketchSystem_Shutdown(poketchSys);
+    Poketch_Trace("system-free", poketchSys, NULL, 0);
     Heap_Free(poketchSys);
     SysTask_Done(task);
     Heap_Destroy(HEAP_ID_POKETCH_MAIN);
@@ -548,6 +574,7 @@ static void PoketchSystem_InitApp(PoketchSystem *poketchSys, u32)
     GF_ASSERT(poketchSys->appState == POKETCH_APP_STATE_NONE);
 
     poketchSys->currAppInit(&(poketchSys->appData), poketchSys, poketchSys->bgl, poketchSys->loadedAppID);
+    Poketch_Trace("app-init", poketchSys->appData, poketchSys, (int)poketchSys->loadedAppID);
     poketchSys->appState = POKETCH_APP_STATE_INIT;
 }
 
@@ -581,13 +608,16 @@ void PoketchSystem_SetAppFunctions(PoketchAppInitFunction appInit, PoketchAppShu
 void PoketchSystem_NotifyAppLoaded(PoketchSystem *poketchSys)
 {
     GF_ASSERT(poketchSys->appState == POKETCH_APP_STATE_INIT);
+    Poketch_Trace("app-loaded", poketchSys->appData, poketchSys, (int)poketchSys->loadedAppID);
     poketchSys->appState = POKETCH_APP_STATE_UPDATE;
 }
 
 void PoketchSystem_NotifyAppUnloaded(PoketchSystem *poketchSys)
 {
     GF_ASSERT(poketchSys->appState == POKETCH_APP_STATE_SHUTDOWN);
+    Poketch_Trace("app-free", poketchSys->appData, poketchSys, (int)poketchSys->loadedAppID);
     poketchSys->appState = POKETCH_APP_STATE_NONE;
+    poketchSys->appData = NULL;
 }
 
 void PoketchSystem_SetSaveFunction(PoketchAppSaveFunction saveFunction, void *saveData)
