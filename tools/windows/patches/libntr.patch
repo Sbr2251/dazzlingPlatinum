@@ -1415,9 +1415,9 @@ index 5953505..ebfec2b 100644
  
      {
        float mouseX = 0.0f, mouseY = 0.0f;
-@@ -2208,8 +2163,9 @@ void *SIM_Render(void *arg) {
-       clock_gettime(CLOCK_MONOTONIC, &now);
-       s64 wait = (s64)(sPaceDeadline.tv_sec - now.tv_sec) * 1000000000 + (sPaceDeadline.tv_nsec - now.tv_nsec);
+@@ -2261,8 +2216,9 @@ void *SIM_Render(void *arg) {
+                                                  pacePaused, sFastForwardSpeed);
+       s64 wait = SIM_Clock_WaitNs(deadline, PaceNowNs());
        if (wait > 0) {
 -        struct timespec ts = {(time_t)(wait / 1000000000), (long)(wait % 1000000000)};
 -        nanosleep(&ts, NULL);
@@ -1426,7 +1426,7 @@ index 5953505..ebfec2b 100644
 +        SDL_DelayPrecise((Uint64)wait);
        }
      } else {
-       sPaceDeadlineValid = false;
+       SIM_Clock_ResetPhase(&sPaceClock);
 @@ -2338,6 +2294,25 @@ int main(int argc, char *argv[]) {
    //chdir(SDL_GetBasePath());
  
