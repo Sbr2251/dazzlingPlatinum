@@ -226,14 +226,80 @@ static void CardCancelDone(void *arg)
     (void)arg;
     PostCard(3, CardDone);   /* repost from the cancelled completion */
 }
+static SDL_Semaphore *start_gate;
+static int ColdCardInit(void *arg)
+{
+    (void)arg;
+    SDL_WaitSemaphore(start_gate);
+    (void)CARDi_FlagSet(CARD_STAT_INIT);
+    CARDi_InitCommon();
+    return 0;
+}
+static int ColdCardQuery(void *arg)
+{
+    (void)arg;
+    SDL_WaitSemaphore(start_gate);
+    for (int i = 0; i < 20000; ++i) (void)CARD_IsAvailable();
+    return 0;
+}
+static int ColdCtrdgInit(void *arg)
+{
+    (void)arg;
+    SDL_WaitSemaphore(start_gate);
+    CTRDGi_InitTaskThread(&ctrdg_work);
+    return 0;
+}
+static int ColdCtrdgQuery(void *arg)
+{
+    (void)arg;
+    SDL_WaitSemaphore(start_gate);
+    for (int i = 0; i < 20000; ++i) (void)CTRDGi_IsTaskAvailable();
+    return 0;
+}
+static void ArmWakeFault(void)
+{
+    /* The harness's own semaphores exist by now, so the fault shim can
+     * fail every semaphore the workers ask for. */
+    if (getenv("WORKER_FAULT")) setenv("WORKER_FAULT_ARMED", "1", 1);
+}
 static int ModeMain(const char *mode)
 {
     done = SDL_CreateSemaphore(0);
     gate = SDL_CreateSemaphore(0);
     init_done_sem = SDL_CreateSemaphore(0);
+    start_gate = SDL_CreateSemaphore(0);
+    card_started = SDL_CreateSemaphore(0);
+    card_gate = SDL_CreateSemaphore(0);
+    ArmWakeFault();
+    if (!strcmp(mode, "cold-card") || !strcmp(mode, "cold-ctrdg")) {
+        int card = mode[5] == 'c' && mode[6] == 'a';
+        SDL_Thread *a = SDL_CreateThread(card ? ColdCardInit : ColdCtrdgInit,
+                                         "cold-init", NULL);
+        SDL_Thread *b = SDL_CreateThread(card ? ColdCardQuery : ColdCtrdgQuery,
+                                         "cold-query", NULL);
+        SDL_SignalSemaphore(start_gate);
+        SDL_SignalSemaphore(start_gate);   /* both arrive cold, together */
+        SDL_WaitThread(a, NULL);
+        SDL_WaitThread(b, NULL);
+        if (card) {
+            SDL_SetAtomicInt(&card_chain_left, 20);
+            PostCard(1, CardChainDone);    /* first post, callback reposts */
+            Wait("cold card chain");
+            Eq("cold card jobs", SDL_GetAtomicInt(&card_runs), 20);
+        } else {
+            SDL_SetAtomicInt(&ctrdg_chain_left, 20);
+            PostCtrdg(1, CtrdgChainDone);
+            Wait("cold cartridge chain");
+            CTRDGi_EndTaskThread(EndDone);
+            Wait("cold cartridge end");
+            CTRDGi_InitTaskThread(&ctrdg_work_b);   /* restart, other block */
+            PostCtrdg(2, CtrdgDone);
+            Wait("job after cold restart");
+        }
+        printf("worker_task_test %s: %d checks, %d failures\n", mode, SDL_GetAtomicInt(&checks), SDL_GetAtomicInt(&failures));
+        return SDL_GetAtomicInt(&failures) ? 1 : 0;
+    }
     if (!strcmp(mode, "card-cancel")) {
-        card_started = SDL_CreateSemaphore(0);
-        card_gate = SDL_CreateSemaphore(0);
         (void)CARDi_FlagSet(CARD_STAT_INIT);
         CARDi_InitCommon();
         for (int i = 0; i < 50; ++i) {
@@ -298,6 +364,7 @@ int main(int argc, char **argv)
     if (argc > 1) return ModeMain(argv[1]);
     done = SDL_CreateSemaphore(0);
     Check(done != NULL, "semaphore", 0, 1);
+    ArmWakeFault();
 
     /* Card: initialization keeps its availability meaning, and the first job
      * races the worker's first wait. */

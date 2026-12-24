@@ -58,7 +58,8 @@ def main():
                 return result.returncode
         print(f"worker_task_test: {RUNS} runs passed")
         for mode, extra in (("race-init", {}), ("second-end", {}),
-                            ("distinct", {}), ("card-cancel", {}),
+                            ("distinct", {}), ("card-cancel", {}), ("cold-card", {}),
+                            ("cold-ctrdg", {}),
                             ("teardown", {"WORKER_DELAY_TEARDOWN": "1"})):
             for _ in range(3):
                 result = subprocess.run([exe, mode], capture_output=True, text=True,
@@ -70,13 +71,14 @@ def main():
         subprocess.run(["gcc", "-shared", "-fPIC", "-w",
                         "tools/dazzling/test/worker_faults.c", "-ldl", "-o", faults],
                        check=True)
-        # Both allocation failures, over the first post, callback reposts
-        # and restarts each mode already covers. A poll without a lock
+        # Wake-semaphore failure, over the first post, callback reposts,
+        # restarts and cold concurrent first use. A poll without a lock
         # passes these too; ThreadSanitizer is what catches that, and the
         # hand-in records that run.
-        for fault in ("condition", "mutex"):
+        for fault in ("wake",):
             env = dict(os.environ, LD_PRELOAD=faults, WORKER_FAULT=fault)
-            for mode in ([], ["race-init"], ["second-end"], ["card-cancel"]):
+            for mode in ([], ["race-init"], ["second-end"], ["card-cancel"],
+                         ["cold-card"], ["cold-ctrdg"]):
                 result = subprocess.run([exe, *mode], capture_output=True,
                                         text=True, timeout=120, env=env)
                 print(f"{fault} failure {' '.join(mode) or 'ordinary'}:",
