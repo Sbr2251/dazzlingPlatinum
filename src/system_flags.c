@@ -484,10 +484,7 @@ BOOL SystemFlag_HandleJournalAcquired(VarsFlags *varsFlags, enum HandleFlagOp op
 
 BOOL SystemFlag_HandleFirstArrivalToZone(VarsFlags *varsFlags, enum HandleFlagOp op, u32 firstArrival)
 {
-    if (firstArrival >= FIRST_ARRIVAL_MAX) {
-        VarsFlags_InvalidID("first arrival", firstArrival);
-        return FALSE;
-    }
+    GF_ASSERT(firstArrival < FIRST_ARRIVAL_MAX);
     return HandleFlag(varsFlags, op, SYSTEM_FLAGS_FIRST_ARRIVAL_TO_ZONE + firstArrival);
 }
 
@@ -498,10 +495,7 @@ void SystemFlag_SetConnectedToWiFi(VarsFlags *varsFlags)
 
 BOOL SystemFlag_HandleOwnsVillaFurniture(VarsFlags *varsFlags, enum HandleFlagOp op, enum VillaFurnitureType furniture)
 {
-    if ((long)furniture < 0 || furniture >= VILLA_FURNITURE_MAX) {
-        VarsFlags_InvalidID("villa furniture", (unsigned long)furniture);
-        return FALSE;
-    }
+    GF_ASSERT(furniture < VILLA_FURNITURE_MAX);
     return HandleFlag(varsFlags, op, FLAG_VILLA_FURNITURE_START + furniture);
 }
 
@@ -517,10 +511,6 @@ void SystemFlag_ClearVillaVisitorOutside(VarsFlags *varsFlags)
 
 BOOL SystemFlag_HandleGiratinaAnimation(VarsFlags *varsFlags, enum HandleFlagOp op, enum GiratinaShadowAnimation anim)
 {
-    if ((long)anim < 0 || anim >= GIRATINA_SHADOW_ANIM_MAX) {
-        VarsFlags_InvalidID("giratina animation", (unsigned long)anim);
-        return FALSE;
-    }
     return HandleFlag(varsFlags, op, FLAG_DISTORTION_WORLD_GIRATINA_SHADOW_1 + anim);
 }
 

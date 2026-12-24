@@ -824,6 +824,7 @@ def check_vars_flags(root):
         roles[(fr,"CheckFlagFromVar")]=[(0,"dest"),(1,"dest")]
         roles[(fr,"GetSystemVar")]=[(0,"saved"),(1,"dest")]
         roles[(fr,"SetSystemVar")]=[(0,"saved")]
+        roles[(fr,"InitScriptGoToIfEqual")]=[(0,"event"),(1,"event")]
     no_result = {"BT_FUNC_RESET_SYSTEM","BT_FUNC_CLEAR_SAVE","BT_FUNC_SET_COMMUNICATION_CLUB_ACCESSIBLE",
         "BT_FUNC_CLEAR_COMMUNICATION_CLUB_ACCESSIBLE","BT_FUNC_UNK_11","BT_FUNC_SELECT_POKEMON",
         "BT_FUNC_UPDATE_GAME_RECORDS","BT_FUNC_UPDATE_GAME_RECORDS_AND_JOURNAL","BT_FUNC_QUICKSAVE",
@@ -884,7 +885,7 @@ def check_vars_flags(root):
                 if cmd.startswith("Compare") or cmd == "MessageVar": continue
                 v = resolve(args[pos])
                 if v is None: continue
-                ok = flag_ok(v) if role == "flag" else starts <= v < ends if role == "saved" else dest_ok(v, frontier)
+                ok = flag_ok(v) if role == "flag" else starts <= v < ends if role == "saved" else v < starts or starts <= v < ends if role == "event" else dest_ok(v, frontier)
                 if v is not None and not ok:
                     errs.append(f"vars_flags: {rel}:{i}: {cmd} operand {pos + 1} {args[pos]} is not valid {role} storage")
     return errs

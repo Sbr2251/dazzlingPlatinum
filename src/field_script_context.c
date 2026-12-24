@@ -1,10 +1,6 @@
 #include "field_script_context.h"
 
 #include <nitro.h>
-#include <setjmp.h>
-#include "vars_flags.h"
-#include "field/field_system.h"
-#include "map_object.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -85,23 +81,7 @@ void ScriptContext_SetTask(ScriptContext *ctx, FieldTask *task)
     ctx->task = task;
 }
 
-static BOOL ScriptContext_RunInner(ScriptContext *ctx);
 BOOL ScriptContext_Run(ScriptContext *ctx)
-{
-    jmp_buf guard;
-    void *old = VarsFlags_ScriptGuardSet(&guard);
-    if (setjmp(guard)) {
-        VarsFlags_ScriptGuardSet(old);
-        ctx->state = SCRIPT_STATE_STOPPED;
-        if (ctx->fieldSystem && ctx->fieldSystem->mapObjMan) MapObjectMan_UnpauseAllMovement(ctx->fieldSystem->mapObjMan); // the bad operation didn't run; control returns
-        return FALSE;
-    }
-    BOOL result = ScriptContext_RunInner(ctx);
-    VarsFlags_ScriptGuardSet(old);
-    return result;
-}
-
-static BOOL ScriptContext_RunInner(ScriptContext *ctx)
 {
     if (ctx->state == SCRIPT_STATE_STOPPED) {
         return FALSE;

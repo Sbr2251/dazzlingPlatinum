@@ -9,7 +9,6 @@
 #include "constants/fieldmap.h"
 #include "generated/bg_event_types.h"
 #include "generated/text_banks.h"
-#include "generated/trainers.h"
 
 #include "data/field/hidden_items.h"
 #include "field/field_system.h"
@@ -48,10 +47,6 @@ static u16 FieldSystem_GetFrameTableInitScriptID(FieldSystem *fieldSystem, const
 
 void ScriptManager_Set(FieldSystem *fieldSystem, u16 scriptID, MapObject *object)
 {
-    if (scriptID >= SCRIPT_ID_OFFSET_HIDDEN_ITEMS && scriptID <= SCRIPT_ID_OFFSET_SAFARI_GAME - 1 && !Script_HiddenItemValid(scriptID)) {
-        VarsFlags_InvalidID("hidden item script", scriptID);
-        return;
-    }
     ScriptManager *scriptManager = ScriptManager_New();
 
     ScriptManager_Init(fieldSystem, scriptManager, scriptID, object, NULL);
@@ -73,10 +68,6 @@ void ScriptManager_SetApproachingTrainer(FieldSystem *fieldSystem, MapObject *ob
 
 void ScriptManager_Start(FieldTask *taskManager, u16 scriptID, MapObject *object, void *saveType)
 {
-    if (scriptID >= SCRIPT_ID_OFFSET_HIDDEN_ITEMS && scriptID <= SCRIPT_ID_OFFSET_SAFARI_GAME - 1 && !Script_HiddenItemValid(scriptID)) {
-        VarsFlags_InvalidID("hidden item script", scriptID);
-        return;
-    }
     FieldSystem *fieldSystem = FieldTask_GetFieldSystem(taskManager);
     ScriptManager *scriptManager = ScriptManager_New();
 
@@ -86,10 +77,6 @@ void ScriptManager_Start(FieldTask *taskManager, u16 scriptID, MapObject *object
 
 void ScriptManager_Change(FieldTask *taskManager, u16 scriptID, MapObject *object)
 {
-    if (scriptID >= SCRIPT_ID_OFFSET_HIDDEN_ITEMS && scriptID <= SCRIPT_ID_OFFSET_SAFARI_GAME - 1 && !Script_HiddenItemValid(scriptID)) {
-        VarsFlags_InvalidID("hidden item script", scriptID);
-        return;
-    }
     FieldSystem *fieldSystem = FieldTask_GetFieldSystem(taskManager);
     ScriptManager *scriptManager = ScriptManager_New();
 
@@ -457,36 +444,35 @@ static u32 MapHeaderToMsgArchive(int headerID)
     return MapHeader_GetMsgArchiveID(headerID);
 }
 
-// A script operand below VARS_START is a literal, so only reading one can make sense of it.
-// Every destination has to be a saved variable or one of the running script's locals, and this
-// stops the game on anything else, since script commands write through the pointer unchecked.
 u16 *FieldSystem_GetVarPointer(FieldSystem *fieldSystem, u16 varID)
 {
-    if (VarsFlags_VarIDValid(varID)) {
-        return VarsFlags_GetVarAddress(SaveData_GetVarsFlags(fieldSystem->saveData), varID);
+    VarsFlags *varsFlags = SaveData_GetVarsFlags(fieldSystem->saveData);
+
+    if (varID < VARS_START) {
+        return NULL;
     }
-    if (varID >= SCRIPT_LOCAL_VARS_START && varID <= SCRIPT_LOCAL_VARS_END) {
-        return FieldSystem_GetScriptMemberPtr(fieldSystem, SCRIPT_DATA_START + varID - SCRIPT_LOCAL_VARS_START);
+
+    if (varID < SCRIPT_LOCAL_VARS_START) {
+        return VarsFlags_GetVarAddress(varsFlags, varID);
     }
-    VarsFlags_InvalidID("variable", varID);
-    return NULL;
+
+    return FieldSystem_GetScriptMemberPtr(fieldSystem, SCRIPT_DATA_START + varID - SCRIPT_LOCAL_VARS_START);
 }
 
 u16 FieldSystem_TryGetVar(FieldSystem *fieldSystem, u16 varID)
 {
-    if (varID < VARS_START) {
+    u16 *var = FieldSystem_GetVarPointer(fieldSystem, varID);
+
+    if (var == NULL) {
         return varID;
     }
 
-    return *FieldSystem_GetVarPointer(fieldSystem, varID);
+    return *var;
 }
 
 u16 FieldSystem_GetGraphicsID(FieldSystem *fieldSystem, u16 graphicsVarID)
 {
-    if (graphicsVarID >= 16) {
-        VarsFlags_InvalidID("object graphics variable", graphicsVarID);
-        return 0;
-    }
+    GF_ASSERT(graphicsVarID < 16);
     return FieldSystem_TryGetVar(fieldSystem, OBJ_GFX_VARS_START + graphicsVarID);
 }
 
@@ -547,59 +533,28 @@ BOOL Script_IsTrainerDoubleBattle(u16 trainerID)
     return Trainer_LoadParam(trainerID, TRDATA_BATTLE_TYPE) != BATTLE_TYPE_SINGLES;
 }
 
-// Derived ids get checked in their own namespace, before the addition can wrap a u16 back
-// into a flag that belongs to something else. The defeated flags end exactly at the last
-// trainer, so a trainer appended past them has nowhere to record a win.
-static u16 Script_TrainerFlag(u16 trainerID)
-{
-    if (trainerID >= MAX_TRAINERS
-        || TRAINER_DEFEATED_FLAGS_START + trainerID > TRAINER_DEFEATED_FLAGS_END) {
-        VarsFlags_InvalidID("trainer", trainerID);
-        return 0; // no flag: reads are false and writes do nothing
-    }
-    return TRAINER_DEFEATED_FLAGS_START + trainerID;
-}
-
 BOOL Script_IsTrainerDefeated(FieldSystem *fieldSystem, u16 trainerID)
 {
-    return VarsFlags_CheckFlag(SaveData_GetVarsFlags(fieldSystem->saveData), Script_TrainerFlag(trainerID));
+    return VarsFlags_CheckFlag(SaveData_GetVarsFlags(fieldSystem->saveData), TRAINER_DEFEATED_FLAGS_START + trainerID);
 }
 
 void Script_SetTrainerDefeated(FieldSystem *fieldSystem, u16 trainerID)
 {
-    VarsFlags_SetFlag(SaveData_GetVarsFlags(fieldSystem->saveData), Script_TrainerFlag(trainerID));
+    VarsFlags_SetFlag(SaveData_GetVarsFlags(fieldSystem->saveData), TRAINER_DEFEATED_FLAGS_START + trainerID);
 }
 
 void Script_ClearTrainerDefeated(FieldSystem *fieldSystem, u16 trainerID)
 {
-    VarsFlags_ClearFlag(SaveData_GetVarsFlags(fieldSystem->saveData), Script_TrainerFlag(trainerID));
-}
-
-BOOL Script_HiddenItemValid(u16 scriptID)
-{
-    if (scriptID < SCRIPT_ID_OFFSET_HIDDEN_ITEMS) return FALSE;
-    u16 index = scriptID - SCRIPT_ID_OFFSET_HIDDEN_ITEMS;
-    for (int i = 0; i < (int)NELEMS(gHiddenItems); i++) if (gHiddenItems[i].script == index) return TRUE;
-    return FALSE;
+    VarsFlags_ClearFlag(SaveData_GetVarsFlags(fieldSystem->saveData), TRAINER_DEFEATED_FLAGS_START + trainerID);
 }
 
 u16 Script_GetHiddenItemFlag(u16 scriptID)
 {
-    if (scriptID < SCRIPT_ID_OFFSET_HIDDEN_ITEMS
-        || scriptID - SCRIPT_ID_OFFSET_HIDDEN_ITEMS > HIDDEN_ITEM_FLAGS_END - HIDDEN_ITEM_FLAGS_START) {
-        VarsFlags_InvalidID("hidden item script", scriptID);
-        return 0;
-    }
     return scriptID - SCRIPT_ID_OFFSET_HIDDEN_ITEMS + HIDDEN_ITEM_FLAGS_START;
 }
 
 u16 Script_GetHiddenItemScript(u16 scriptID)
 {
-    if (scriptID < SCRIPT_ID_OFFSET_HIDDEN_ITEMS
-        || scriptID - SCRIPT_ID_OFFSET_HIDDEN_ITEMS > HIDDEN_ITEM_FLAGS_END - HIDDEN_ITEM_FLAGS_START) {
-        VarsFlags_InvalidID("hidden item script", scriptID);
-        return 0;
-    }
     return scriptID - SCRIPT_ID_OFFSET_HIDDEN_ITEMS;
 }
 
@@ -733,7 +688,7 @@ HiddenItemTilePosition *FieldSystem_GetNearbyHiddenItems(FieldSystem *fieldSyste
     }
 
     for (eventIndex = 0; eventIndex < numBgEvents; eventIndex++) {
-        if ((bgEvents[eventIndex].type == BG_EVENT_TYPE_HIDDEN_ITEM) && Script_HiddenItemValid(bgEvents[eventIndex].script) && (FieldSystem_CheckFlag(fieldSystem, Script_GetHiddenItemFlag(bgEvents[eventIndex].script)) == FALSE)) {
+        if ((bgEvents[eventIndex].type == BG_EVENT_TYPE_HIDDEN_ITEM) && (FieldSystem_CheckFlag(fieldSystem, Script_GetHiddenItemFlag(bgEvents[eventIndex].script)) == FALSE)) {
             if ((bgEvents[eventIndex].x >= playerMinX) && (bgEvents[eventIndex].x <= playerMaxX) && (bgEvents[eventIndex].z >= playerMinZ) && (bgEvents[eventIndex].z <= playerMaxZ)) {
                 hiddenItems[itemIndex].range = Script_GetHiddenItemRange(bgEvents[eventIndex].script);
                 distance = (playerX - bgEvents[eventIndex].x);

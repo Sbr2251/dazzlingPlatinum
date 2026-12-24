@@ -164,7 +164,6 @@ BOOL Script_IsTrainerDoubleBattle(u16 trainerID);
 BOOL Script_IsTrainerDefeated(FieldSystem *fieldSystem, u16 trainerID);
 void Script_SetTrainerDefeated(FieldSystem *fieldSystem, u16 trainerID);
 void Script_ClearTrainerDefeated(FieldSystem *fieldSystem, u16 trainerID);
-BOOL Script_HiddenItemValid(u16 scriptID);
 u16 Script_GetHiddenItemFlag(u16 scriptID);
 u16 Script_GetHiddenItemScript(u16 scriptID);
 void FieldSystem_ClearDailyHiddenItemFlags(FieldSystem *fieldSystem);
