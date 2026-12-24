@@ -309,12 +309,6 @@ u16 *FrontierScriptContext_TryGetVarPointer(FrontierScriptContext *ctx)
 
     var = FrontierScriptContext_GetVarPointer(ctx, varID);
 
-    if (var == NULL) {
-        // Reading keeps the literal and sentinel meanings below, but a destination has to be
-        // one of this script's locals, and commands write through it unchecked.
-        VarsFlags_InvalidID("frontier variable", varID);
-    }
-
     return var;
 }
 
@@ -323,7 +317,7 @@ u16 FrontierScriptContext_GetVar(FrontierScriptContext *ctx)
     return FrontierScriptContext_TryGetVar(ctx, FrontierScriptContext_ReadHalfWord(ctx));
 }
 
-u16 *FrontierScriptContext_GetVarPointer(FrontierScriptContext *ctx, u16 varID)
+static u16 *FrontierScriptContext_FindLocal(FrontierScriptContext *ctx, u16 varID)
 {
     if (varID < SCRIPT_LOCAL_VARS_START) {
         return NULL;
@@ -344,15 +338,29 @@ u16 *FrontierScriptContext_GetVarPointer(FrontierScriptContext *ctx, u16 varID)
     return NULL;
 }
 
+// Every destination goes through here, cached ids included. Reads use FindLocal directly,
+// because immediates and the three sentinels are legitimate operands there.
+u16 *FrontierScriptContext_GetVarPointer(FrontierScriptContext *ctx, u16 varID)
+{
+    u16 *var = FrontierScriptContext_FindLocal(ctx, varID);
+    if (var == NULL) {
+        VarsFlags_InvalidID("frontier variable", varID);
+        return VarsFlags_InvalidVarSink();
+    }
+    return var;
+}
+
 u16 FrontierScriptContext_TryGetVar(FrontierScriptContext *ctx, u16 varID)
 {
-    u16 *var = FrontierScriptContext_GetVarPointer(ctx, varID);
+    u16 *var = FrontierScriptContext_FindLocal(ctx, varID);
 
-    if (var == NULL) {
-        return varID;
+    if (var != NULL) {
+        return *var;
     }
-
-    return *var;
+    if (varID >= SCRIPT_LOCAL_VARS_START && varID != 0xFD13 && varID != 0xEEEE && varID != 0xEEEF) {
+        VarsFlags_InvalidID("frontier variable read", varID);
+    }
+    return varID;
 }
 
 static BOOL FrontierScrCmd_Noop(FrontierScriptContext *ctx)

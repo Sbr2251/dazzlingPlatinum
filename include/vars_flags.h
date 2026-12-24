@@ -24,6 +24,7 @@ u8 *VarsFlags_GetFlagChunk(VarsFlags *varsFlags, u16 flagID);
 u16 *VarsFlags_GetVarAddress(VarsFlags *varsFlags, u16 varID);
 BOOL VarsFlags_FlagIDValid(u16 flagID); // 0 (no flag), the saved flags, or the transient flags
 BOOL VarsFlags_VarIDValid(u16 varID); // a saved variable; literals and script locals live elsewhere
-void VarsFlags_InvalidID(const char *kind, unsigned long id); // never returns
+void VarsFlags_InvalidID(const char *kind, unsigned long id); // developer builds stop; release logs
+u16 *VarsFlags_InvalidVarSink(void);
 
 #endif // POKEPLATINUM_VARS_FLAGS_H

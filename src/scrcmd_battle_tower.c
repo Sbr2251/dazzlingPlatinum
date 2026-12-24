@@ -64,11 +64,12 @@ BOOL ScrCmd_CallBattleTowerFunction(ScriptContext *ctx)
     u16 functionIndex = ScriptContext_ReadHalfWord(ctx);
     u16 functionArgument = ScriptContext_GetVar(ctx);
     u16 varID = ScriptContext_ReadHalfWord(ctx);
-    u16 *destVar = FieldSystem_GetVarPointer(ctx->fieldSystem, varID);
+    u16 *destVar = NULL; // 0 means no result for many actions; resolved only below where used
     BattleTower *battleTower = ctx->fieldSystem->battleTower;
 
     switch (functionIndex) {
     case BT_FUNC_CHECK_ENOUGH_VALID_POKEMON:
+        destVar = FieldSystem_GetVarPointer(ctx->fieldSystem, varID);
         if (functionArgument == 0) {
             *destVar = BattleTower_CheckIfPartyIsEligible(battleTower->partySize, ctx->fieldSystem->saveData, TRUE);
         } else {
@@ -82,6 +83,7 @@ BOOL ScrCmd_CallBattleTowerFunction(ScriptContext *ctx)
         BattleTower_ClearSave(SaveData_GetBattleTowerSave(ctx->fieldSystem->saveData));
         break;
     case BT_FUNC_CHECK_RUN_IN_PROGRESS:
+        destVar = FieldSystem_GetVarPointer(ctx->fieldSystem, varID);
         *destVar = BattleTower_CheckRunInProgress(SaveData_GetBattleTowerSave(ctx->fieldSystem->saveData));
         break;
     case BT_FUNC_SET_COMMUNICATION_CLUB_ACCESSIBLE:
@@ -91,27 +93,34 @@ BOOL ScrCmd_CallBattleTowerFunction(ScriptContext *ctx)
         BattleTower_ClearCommunicationClubAccessible(ctx->fieldSystem);
         break;
     case BT_FUNC_GET_LATEST_STREAK:
+        destVar = FieldSystem_GetVarPointer(ctx->fieldSystem, varID);
         *destVar = BattleTower_GetLatestStreak(ctx->fieldSystem->saveData, functionArgument);
         break;
     case BT_FUNC_INCREMENT_WIFI_LOSS_STREAK:
+        destVar = FieldSystem_GetVarPointer(ctx->fieldSystem, varID);
         *destVar = BattleTower_WifiRankOperation(NULL, ctx->fieldSystem->saveData, 2);
         break;
     case BT_FUNC_GET_WIFI_RANK:
+        destVar = FieldSystem_GetVarPointer(ctx->fieldSystem, varID);
         *destVar = BattleTower_WifiRankOperation(NULL, ctx->fieldSystem->saveData, 0);
         break;
     case BT_FUNC_UNK_11:
         sub_0204A030(ctx->fieldSystem->saveData, functionArgument);
         break;
     case BT_FUNC_UNK_12:
+        destVar = FieldSystem_GetVarPointer(ctx->fieldSystem, varID);
         *destVar = sub_0204A050(ctx->fieldSystem->saveData);
         break;
     case BT_FUNC_UNK_14:
+        destVar = FieldSystem_GetVarPointer(ctx->fieldSystem, varID);
         *destVar = sub_0204A064(ctx->fieldSystem->saveData);
         break;
     case BT_FUNC_CHECK_HAVE_WIFI_DATA:
+        destVar = FieldSystem_GetVarPointer(ctx->fieldSystem, varID);
         *destVar = BattleTower_CheckHaveWifiDownloadData(ctx->fieldSystem->saveData);
         break;
     case BT_FUNC_UNK_16:
+        destVar = FieldSystem_GetVarPointer(ctx->fieldSystem, varID);
         sub_0206BCE4(ctx->task, functionArgument, varID, *destVar);
         return TRUE;
     case BT_FUNC_SELECT_POKEMON:
@@ -119,13 +128,16 @@ BOOL ScrCmd_CallBattleTowerFunction(ScriptContext *ctx)
         BattleTower_SelectPokemonFromPartyMenu(battleTower, ctx->task, partyMenu);
         return TRUE;
     case BT_FUNC_STORE_SELECTION_RESULT:
+        destVar = FieldSystem_GetVarPointer(ctx->fieldSystem, varID);
         partyMenu = FieldSystem_GetScriptMemberPtr(ctx->fieldSystem, SCRIPT_MANAGER_PARTY_MANAGEMENT_DATA);
         *destVar = BattleTower_StorePartySelectionResults(battleTower, partyMenu, ctx->fieldSystem->saveData);
         break;
     case BT_FUNC_CHECK_DUPLICATE_SPECIES_AND_HELD_ITEMS:
+        destVar = FieldSystem_GetVarPointer(ctx->fieldSystem, varID);
         *destVar = BattleTower_CheckDuplicateSpeciesAndHeldItems(battleTower, ctx->fieldSystem->saveData);
         break;
     case BT_FUNC_HAS_DEFEATED_SEVEN_TRAINERS:
+        destVar = FieldSystem_GetVarPointer(ctx->fieldSystem, varID);
         *destVar = BattleTower_HasDefeatedSevenTrainers(battleTower);
         break;
     case BT_FUNC_UPDATE_GAME_RECORDS:
@@ -141,45 +153,56 @@ BOOL ScrCmd_CallBattleTowerFunction(ScriptContext *ctx)
         BattleTower_InitAllStatTrainers(battleTower);
         break;
     case BT_FUNC_GET_OPPONENT_OBJECT_ID:
+        destVar = FieldSystem_GetVarPointer(ctx->fieldSystem, varID);
         *destVar = BattleTower_GetObjectIDFromOpponentID(battleTower, functionArgument);
         break;
     case BT_FUNC_GET_CHALLENGE_MODE:
+        destVar = FieldSystem_GetVarPointer(ctx->fieldSystem, varID);
         *destVar = BattleTower_GetChallengeMode(battleTower);
         break;
     case BT_FUNC_GET_BEAT_PALMER:
+        destVar = FieldSystem_GetVarPointer(ctx->fieldSystem, varID);
         *destVar = BattleTower_GetBeatPalmer(battleTower);
         break;
     case BT_FUNC_UNK_47:
         sub_0204AA7C(battleTower, ctx->fieldSystem->saveData);
         break;
     case BT_FUNC_GIVE_SINGLES_RIBBON:
+        destVar = FieldSystem_GetVarPointer(ctx->fieldSystem, varID);
         *destVar = BattleTower_GiveBeatTycoonRibbon(battleTower, ctx->fieldSystem->saveData);
         break;
     case BT_FUNC_TRY_GIVE_ABILITY_RIBBONS:
+        destVar = FieldSystem_GetVarPointer(ctx->fieldSystem, varID);
         *destVar = BattleTower_TryGive50WinsRibbons(battleTower, ctx->fieldSystem->saveData);
         break;
     case BT_FUNC_SET_PARTNER_ID:
         battleTower->partnerID = functionArgument;
         break;
     case BT_FUNC_GET_PARTNER_ID:
+        destVar = FieldSystem_GetVarPointer(ctx->fieldSystem, varID);
         *destVar = battleTower->partnerID;
         break;
     case BT_FUNC_PICK_OPPONENT_TRAINERS:
         BattleTower_PickOpponentTrainers(battleTower, ctx->fieldSystem->saveData);
         break;
     case BT_FUNC_GET_SLOT_INDEX:
+        destVar = FieldSystem_GetVarPointer(ctx->fieldSystem, varID);
         *destVar = battleTower->partySlots[functionArgument];
         break;
     case BT_FUNC_INCREMENT_WIFI_RANK:
+        destVar = FieldSystem_GetVarPointer(ctx->fieldSystem, varID);
         *destVar = BattleTower_WifiRankOperation(battleTower, ctx->fieldSystem->saveData, 1);
         break;
     case BT_FUNC_GET_PARTNER_PARAM:
+        destVar = FieldSystem_GetVarPointer(ctx->fieldSystem, varID);
         *destVar = BattleTower_GetPartnerParam(battleTower, functionArgument);
         break;
     case BT_FUNC_SET_RNG_SEEDS:
+        destVar = FieldSystem_GetVarPointer(ctx->fieldSystem, varID);
         *destVar = BattleTower_SetRngSeeds(battleTower, ctx->fieldSystem->saveData);
         break;
     case BT_FUNC_CHECK_IS_NULL:
+        destVar = FieldSystem_GetVarPointer(ctx->fieldSystem, varID);
         if (battleTower == NULL) {
             *destVar = TRUE;
         } else {
@@ -191,7 +214,6 @@ BOOL ScrCmd_CallBattleTowerFunction(ScriptContext *ctx)
         break;
     default:
         GF_ASSERT(FALSE);
-        *destVar = 0;
         break;
     }
 

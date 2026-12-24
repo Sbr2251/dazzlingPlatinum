@@ -12,6 +12,17 @@
 #include "system_flags.h"
 #include "vars_flags.h"
 
+// Derived indices are checked in their own range at full width: adding first can land on a
+// perfectly valid neighbouring variable, and narrowing can wrap a huge index back into range.
+static BOOL IndexInRange(long index, long max, const char *kind)
+{
+    if (index < 0 || index >= max) {
+        VarsFlags_InvalidID(kind, (unsigned long)index);
+        return FALSE;
+    }
+    return TRUE;
+}
+
 static BOOL TrySetVarToValue(VarsFlags *varsFlags, u16 varID, u16 value);
 static u16 TryGetVarValue(VarsFlags *varsFlags, u16 varID);
 static int GetDistributionEventMagicNumber(enum DistributionEvent eventID);
@@ -155,11 +166,13 @@ static int GetDistributionEventMagicNumber(enum DistributionEvent eventID)
 
 void SystemVars_SetDistributionEventMagic(VarsFlags *varsFlags, enum DistributionEvent eventID)
 {
+    if (!IndexInRange(eventID, NELEMS(sDistributionEventMagicNumbers), "distribution event")) return;
     TrySetVarToValue(varsFlags, VAR_DISTRIBUTION_EVENT_DARKRAI + eventID, GetDistributionEventMagicNumber(eventID));
 }
 
 BOOL SystemVars_CheckDistributionEvent(VarsFlags *varsFlags, enum DistributionEvent eventID)
 {
+    if (!IndexInRange(eventID, NELEMS(sDistributionEventMagicNumbers), "distribution event")) return FALSE;
     return TryGetVarValue(varsFlags, VAR_DISTRIBUTION_EVENT_DARKRAI + eventID) == GetDistributionEventMagicNumber(eventID);
 }
 
@@ -178,16 +191,19 @@ static int GetHiddenLocationMagicNumber(enum HiddenLocation hiddenLocation)
 
 void SystemVars_SetHiddenLocationMagic(VarsFlags *varsFlags, enum HiddenLocation hiddenLocation)
 {
+    if (!IndexInRange(hiddenLocation, HIDDEN_LOCATION_MAX, "hidden location")) return;
     TrySetVarToValue(varsFlags, VAR_HIDDEN_LOCATION_FULL_MOON_ISLAND + hiddenLocation, GetHiddenLocationMagicNumber(hiddenLocation));
 }
 
 void SystemVars_ClearHiddenLocation(VarsFlags *varsFlags, enum HiddenLocation hiddenLocation)
 {
+    if (!IndexInRange(hiddenLocation, HIDDEN_LOCATION_MAX, "hidden location")) return;
     TrySetVarToValue(varsFlags, VAR_HIDDEN_LOCATION_FULL_MOON_ISLAND + hiddenLocation, 0);
 }
 
 BOOL SystemVars_CheckHiddenLocation(VarsFlags *varsFlags, enum HiddenLocation hiddenLocation)
 {
+    if (!IndexInRange(hiddenLocation, HIDDEN_LOCATION_MAX, "hidden location")) return FALSE;
     return TryGetVarValue(varsFlags, VAR_HIDDEN_LOCATION_FULL_MOON_ISLAND + hiddenLocation) == GetHiddenLocationMagicNumber(hiddenLocation);
 }
 

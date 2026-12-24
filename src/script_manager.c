@@ -457,7 +457,7 @@ u16 *FieldSystem_GetVarPointer(FieldSystem *fieldSystem, u16 varID)
         return FieldSystem_GetScriptMemberPtr(fieldSystem, SCRIPT_DATA_START + varID - SCRIPT_LOCAL_VARS_START);
     }
     VarsFlags_InvalidID("variable", varID);
-    return NULL;
+    return VarsFlags_InvalidVarSink();
 }
 
 u16 FieldSystem_TryGetVar(FieldSystem *fieldSystem, u16 varID)
@@ -473,6 +473,7 @@ u16 FieldSystem_GetGraphicsID(FieldSystem *fieldSystem, u16 graphicsVarID)
 {
     if (graphicsVarID >= 16) {
         VarsFlags_InvalidID("object graphics variable", graphicsVarID);
+        return 0;
     }
     return FieldSystem_TryGetVar(fieldSystem, OBJ_GFX_VARS_START + graphicsVarID);
 }
@@ -542,6 +543,7 @@ static u16 Script_TrainerFlag(u16 trainerID)
     if (trainerID >= MAX_TRAINERS
         || TRAINER_DEFEATED_FLAGS_START + trainerID > TRAINER_DEFEATED_FLAGS_END) {
         VarsFlags_InvalidID("trainer", trainerID);
+        return 0; // no flag: reads are false and writes do nothing
     }
     return TRAINER_DEFEATED_FLAGS_START + trainerID;
 }
@@ -566,6 +568,7 @@ u16 Script_GetHiddenItemFlag(u16 scriptID)
     if (scriptID < SCRIPT_ID_OFFSET_HIDDEN_ITEMS
         || scriptID - SCRIPT_ID_OFFSET_HIDDEN_ITEMS > HIDDEN_ITEM_FLAGS_END - HIDDEN_ITEM_FLAGS_START) {
         VarsFlags_InvalidID("hidden item script", scriptID);
+        return 0;
     }
     return scriptID - SCRIPT_ID_OFFSET_HIDDEN_ITEMS + HIDDEN_ITEM_FLAGS_START;
 }
@@ -575,6 +578,7 @@ u16 Script_GetHiddenItemScript(u16 scriptID)
     if (scriptID < SCRIPT_ID_OFFSET_HIDDEN_ITEMS
         || scriptID - SCRIPT_ID_OFFSET_HIDDEN_ITEMS > HIDDEN_ITEM_FLAGS_END - HIDDEN_ITEM_FLAGS_START) {
         VarsFlags_InvalidID("hidden item script", scriptID);
+        return 0;
     }
     return scriptID - SCRIPT_ID_OFFSET_HIDDEN_ITEMS;
 }

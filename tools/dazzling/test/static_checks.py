@@ -804,52 +804,82 @@ def check_vars_flags(root):
     if not flag_ok(ids["HIDDEN_ITEM_FLAGS_END"]) or ids["HIDDEN_ITEM_FLAGS_END"] >= ids["TRAINER_DEFEATED_FLAGS_START"]:
         errs.append("vars_flags: generated/vars_flags.txt: the hidden-item flags leave their range")
 
+    # Operand roles come from the macro parameters themselves, so a destination in any
+    # position is checked, and the two VMs keep separate namespaces.
+    def dest_ok(v, frontier):
+        return ids["SCRIPT_LOCAL_VARS_START"] <= v <= ids["SCRIPT_LOCAL_VARS_START"] + 19 if frontier else var_ok(v)
+    roles = {}
+    for inc, frontier in (("asm/macros/scrcmd.inc", False), ("asm/macros/frscrcmd.inc", True)):
+        for line in read_lines(os.path.join(root, inc)):
+            m = re.match(r"\s*\.macro\s+(\w+)\s*(.*)", line)
+            if not m: continue
+            params = [x.strip().split("=")[0] for x in m.group(2).split(",") if x.strip()]
+            roles[(frontier, m.group(1))] = [(i, "flag" if p == "flagID" else "dest")
+                for i, p in enumerate(params) if p == "flagID" or p.startswith("dest") or p in
+                ("countdownVarID", "selectedOptionVar", "successVar", "varID")]
+    no_result = {"BT_FUNC_RESET_SYSTEM","BT_FUNC_CLEAR_SAVE","BT_FUNC_SET_COMMUNICATION_CLUB_ACCESSIBLE",
+        "BT_FUNC_CLEAR_COMMUNICATION_CLUB_ACCESSIBLE","BT_FUNC_UNK_11","BT_FUNC_SELECT_POKEMON",
+        "BT_FUNC_UPDATE_GAME_RECORDS","BT_FUNC_UPDATE_GAME_RECORDS_AND_JOURNAL","BT_FUNC_QUICKSAVE",
+        "BT_FUNC_INIT_STAT_TRAINERS","BT_FUNC_UNK_47","BT_FUNC_SET_PARTNER_ID","BT_FUNC_PICK_OPPONENT_TRAINERS",
+        "BT_FUNC_CLEAR_BUFFER","BT_FUNC_SET_BEAT_PALMER","BT_FUNC_SET_OPPONENT_TEAMS","BT_FUNC_UNK_42"}
     files = []
     for pat in ("res/field/**/*.s", "res/**/*.json", "src/**/*.c", "include/**/*.h"):
         files += glob.glob(os.path.join(root, pat), recursive=True)
-    flag_cmds = ("SetFlag", "ClearFlag", "CheckFlag", "GoToIfSet", "GoToIfUnset", "CallIfSet", "CallIfUnset")
-    var_cmds = ("SetVar", "AddVar", "SubVar", "SetVarFromValue", "SetVarFromVar")
     trainer_cmds = ("SetTrainerFlag", "ClearTrainerFlag", "CheckTrainerFlag")
     for path in sorted(files):
         rel = os.path.relpath(path, root)
         frontier = "frontier_scripts" in rel
         lines = read_lines(path)
-        # `#define MINE FLAG_X` in this file, so a renamed slot is checked at every use.
         local = dict(ids)
         for line in lines:
-            m = re.match(r"\s*#define\s+([A-Za-z_]\w*)\s+((?:FLAG|VAR|FR_VAR)_\w+)\b", line)
-            if m and m.group(2) in ids:
-                local[m.group(1)] = ids[m.group(2)]
-                local[m.group(1) + "\0kind"] = m.group(2).split("_")[0]
+            m = re.match(r"\s*#define\s+([A-Za-z_]\w*)\s+((?:FLAG|VAR|FR_VAR)_\w+|0x[0-9A-Fa-f]+|\d+)\b", line)
+            if m:
+                local[m.group(1)] = ids.get(m.group(2), int(m.group(2), 0) if m.group(2)[0].isdigit() else local.get(m.group(1)))
+        def resolve(tok):
+            tok = tok.strip().strip('"')
+            return local.get(tok) if tok in local else int(tok, 0) if re.fullmatch(r"0x[0-9A-Fa-f]+|\d+", tok) else None
         body = re.sub(r"/\*.*?\*/", "", "\n".join(lines), flags=re.S)
         for i, line in enumerate(body.splitlines(), 1):
             s = strip_comment(line)
             if not s or s.startswith("#define"):
                 continue
-            names = re.findall(r"\b(?:FLAG|VAR|FR_VAR|LOCAL_FLAG|LOCAL_VAR)_\w+\b", s)
-            names += [w for w in re.findall(r"\b[A-Za-z_]\w*\b", s) if w + "\0kind" in local and w not in names]
-            for name in names:
-                if name not in local:
-                    continue
-                kind = local.get(name + "\0kind", name.split("_")[0] if not name.startswith("LOCAL_") else name.split("_")[1])
-                value = local[name]
-                ok = flag_ok(value) if kind == "FLAG" else var_ok(value, frontier or name.startswith("FR_"))
+            if path.endswith(".s") and not frontier and re.search(r"\bFR_VAR_\w+\b", s):
+                errs.append(f"vars_flags: {rel}:{i}: frontier variable in a field script: {s}")
+            for name in re.findall(r"\b(?:FLAG|VAR|FR_VAR)_\w+\b", s):
+                if name not in ids: continue
+                v = ids[name]
+                ok = flag_ok(v) if name.startswith("FLAG") else ids["SCRIPT_LOCAL_VARS_START"] <= v <= ids["SCRIPT_LOCAL_VARS_START"] + 19 if name.startswith("FR_") else var_ok(v)
                 if not ok:
-                    errs.append(f"vars_flags: {rel}:{i}: {name} is {value}, which has no storage")
-            m = re.match(r"(\w+)\s+(0x[0-9A-Fa-f]+|\d+|TRAINER_\w+)\b", s)
-            if not m or not path.endswith(".s"):
+                    errs.append(f"vars_flags: {rel}:{i}: {name} is {v}, which has no storage")
+            if path.endswith(".json"):
+                for field, tok in re.findall(r'"(hidden_flag|flag|var|hidden_item_flag)":\s*("[^"]+"|\d+)', s):
+                    v = resolve(tok)
+                    if v is not None and not (var_ok(v) if field == "var" else flag_ok(v)):
+                        errs.append(f"vars_flags: {rel}:{i}: {field} {tok} has no storage")
                 continue
-            cmd, arg = m.groups()
-            if cmd in trainer_cmds:
-                value = trainers.get(arg) if arg.startswith("TRAINER_") else int(arg, 0)
-                if value is not None and not 0 <= value < trainers.get("MAX_TRAINERS", 0):
-                    errs.append(f"vars_flags: {rel}:{i}: {cmd} {arg} has no defeated flag")
-            elif arg[0].isdigit() and cmd in flag_cmds and not flag_ok(int(arg, 0)):
-                errs.append(f"vars_flags: {rel}:{i}: {cmd} {arg} has no storage")
-            elif arg[0].isdigit() and cmd in var_cmds and not var_ok(int(arg, 0), frontier):
-                errs.append(f"vars_flags: {rel}:{i}: {cmd} {arg} is not a writable variable")
+            if path.endswith((".c", ".h")):
+                for fn, tok in re.findall(r"\b(VarsFlags_(?:SetFlag|ClearFlag|CheckFlag|GetFlagChunk|GetVarAddress)|FieldSystem_(?:SetFlag|ClearFlag|CheckFlag|GetVarPointer))\([^,]+,\s*(0x[0-9A-Fa-f]+|\d+|[A-Z_]\w*)\)", s):
+                    v = resolve(tok)
+                    if v is not None and not (var_ok(v) if fn.endswith(("GetVarAddress","GetVarPointer")) else flag_ok(v)):
+                        errs.append(f"vars_flags: {rel}:{i}: {fn} {tok} has no storage")
+                continue
+            m = re.match(r"(\w+)\s+(.*)", s)
+            if not m: continue
+            cmd, args = m.group(1), [a.strip() for a in m.group(2).split(",")]
+            if cmd in trainer_cmds and args:
+                v = None if args[0].startswith(("VAR_","FR_")) else trainers.get(args[0], resolve(args[0]))
+                if v is not None and not 0 <= v < trainers.get("MAX_TRAINERS", 0):
+                    errs.append(f"vars_flags: {rel}:{i}: {cmd} {args[0]} has no defeated flag")
+            for pos, role in roles.get((frontier, cmd), roles.get((False, cmd), [])):
+                if pos >= len(args): continue
+                if cmd == "CallBattleTowerFunction" and args and args[0] in no_result: continue
+                # CompareVar varID is a read: literals below VARS_START are fine there.
+                if cmd.startswith("Compare") or cmd in ("SetFlagFromVar", "MessageVar"): continue
+                v = resolve(args[pos])
+                ok = flag_ok(v) if role == "flag" else starts <= v < ends if cmd == "SetSystemVar" else dest_ok(v, frontier)
+                if v is not None and not ok:
+                    errs.append(f"vars_flags: {rel}:{i}: {cmd} operand {pos + 1} {args[pos]} is not valid {role} storage")
     return errs
-
 
 # A gift call is safe when the script checked room nearby, or branches on the helper's answer
 # before it sets a flag. Scenes that check at their trigger sit too far from the call for that

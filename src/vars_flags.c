@@ -70,14 +70,25 @@ void VarsFlags_InvalidID(const char *kind, unsigned long id)
 {
     char message[224];
     snprintf(message, sizeof(message),
-             "Invalid %s id %lu: it has no storage, so the game stopped before reading or writing it.",
+             "Invalid %s id %lu: it has no storage, so nothing was read or written.",
              kind, id);
+    fprintf(stderr, "%s\n", message);
+    fflush(stderr);
+#ifndef PM_RELEASE_BUILD
 #ifdef SDK_PORT
     SIM_Headless_AssertFail(__FILE__, __LINE__, message);
 #endif
-    fprintf(stderr, "%s\n", message);
-    fflush(stderr);
     abort();
+#endif
+}
+
+u16 *VarsFlags_InvalidVarSink(void)
+{
+    // Release only: an invalid destination writes here and the value is thrown away, which
+    // keeps a bad reference from crashing or touching a neighbouring saved slot.
+    static u16 sink;
+    sink = 0;
+    return &sink;
 }
 
 // Flag 0 means no flag and keeps its NULL chunk, which every caller here already handles.
@@ -104,6 +115,7 @@ u16 *VarsFlags_GetVarAddress(VarsFlags *varsFlags, u16 varID)
 {
     if (!VarsFlags_VarIDValid(varID)) {
         VarsFlags_InvalidID("variable", varID);
+        return VarsFlags_InvalidVarSink();
     }
     return &varsFlags->vars[varID - VARS_START];
 }
