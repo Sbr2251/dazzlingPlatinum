@@ -124,9 +124,10 @@ def steps(m, L, cx0):
         n = x1 - x0 if axis == "x" else (z1 - z0) * 2         # flights seen from the side get broad steps, so they read as steps
         run = (x1 - x0) / n if axis == "x" else .5
         lip = .10
+        tread, riser, string = ("vb_sandstone", "vb_rock", "vb_sandstone") if x0 == 112 else ("vb_step", "vb_bark", "vb_bark")      # dressed stone on the way down to town
         for k in ((z0,) if axis == "x" else (lx0, lx1)):       # a timber string along each side, but never in front of the step ends
             pts = [(lx0, a + .13, k), (lx1, b + .13, k)] if axis == "x" else [(k, a + .13, z0), (k, b + .13, z1)]
-            m.beam("vb_bark", *pts, .09)
+            m.beam(string, *pts, .09)
         for i in range(n + 1):
             h = a + (b - a) * (i + .5) / n                     # the tread, half a riser off the ramp people walk on
             top, low = (h, h - (b - a) / n) if b > a else (h - (b - a) / n, h)
@@ -150,12 +151,12 @@ def steps(m, L, cx0):
                     m.face("vb_sandstone", [(p, h - .14, f - .02), (p, h - .72, f - .02), (p + r, h - .72, f - .02), (p + r, h - .14, f - .02)], [(0, 0), (0, .29), (.5, .29), (.5, 0)], (0, 0, 1))
             else:
                 e = (p, p + lip) if up_side > 0 else (p - lip, p)
-                m.face("vb_bark", [(lx0, top, p), (lx0, low, p), (lx1, low, p), (lx1, top, p)], [(0, 0), (0, .16), (wide, .16), (wide, 0)], (0, 0, -up_side))
+                m.face(riser, [(lx0, top, p), (lx0, low, p), (lx1, low, p), (lx1, top, p)], [(0, 0), (0, .16), (wide, .16), (wide, 0)], (0, 0, -up_side))
                 front = p - .035 * up_side
                 m.face("vb_step", [(lx0, top, front), (lx0, top - .09, front), (lx1, top - .09, front), (lx1, top, front)], [(0, .86), (0, .98), (wide, .98), (wide, .86)], (0, 0, -up_side))
                 m.up("vb_step", [(lx0, top, min(p, front)), (lx0, top, max(p, front)), (lx1, top, max(p, front)), (lx1, top, min(p, front))], [(0, .9), (0, .98), (wide, .98), (wide, .9)])
                 if i < n:
-                    m.up("vb_step", [(lx0, h, p), (lx0, h, p + .5), (lx1, h, p + .5), (lx1, h, p)], [(0, heel[0]), (0, heel[1]), (wide, heel[1]), (wide, heel[0])])
+                    m.up(tread, [(lx0, h, p), (lx0, h, p + .5), (lx1, h, p + .5), (lx1, h, p)], [(0, heel[0]), (0, heel[1]), (wide, heel[1]), (wide, heel[0])])
                     for xx, d in ((lx0, -1), (lx1, 1)):
                         m.face("vb_step", [(xx, h, p), (xx, h - .45, p), (xx, h - .45, p + .5), (xx, h, p + .5)], [(0, 0), (0, .2), (.25, .2), (.25, 0)], (d, 0, 0))
 
