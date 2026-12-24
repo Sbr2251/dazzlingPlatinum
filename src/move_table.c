@@ -9,6 +9,8 @@
 
 #include "narc.h"
 
+#include "res/moves/move_trait_table.h"
+
 static void LoadMoveEntry(int move, MoveTable *entry);
 
 void MoveTable_Load(void *buf)
@@ -21,6 +23,14 @@ void MoveTable_Load(void *buf)
     for (int move = 0; move < MAX_MOVES; move++) {
         LoadMoveEntry(move, &table[move]);
     }
+}
+
+u32 MoveTable_Traits(int move)
+{
+    if (move < 0 || move >= MAX_MOVES) {
+        return 0;
+    }
+    return sMoveTraitTable[move];
 }
 
 u32 MoveTable_LoadParam(int move, enum MoveAttribute param)

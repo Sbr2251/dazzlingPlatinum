@@ -33,6 +33,8 @@ Checks:
                    and the subscript registries agree (tools/battle/test_admin_win.py)
   learnsets        level-up learnsets fit the counted member (254 entries,
                    real levels and moves) in every species and form
+  move_traits      sound and punch traits in move data name real categories,
+                   once each
   map_integrity    Matrix 0 checks: unassigned chunk headers (Mystery Zone),
                    walkable-seam altitude jumps, missing BMD0 material textures
                    in areaData's texture set, and unswimmable interior water
@@ -791,6 +793,33 @@ def check_learnsets(root):
     return errs
 
 
+def check_move_traits(root):
+    """Sound and punch traits name real categories, once each.
+
+    Traits feed a generated lookup beside the packed move table, so a typo
+    here would quietly unclassify a move. The trainer AI keeps its own
+    Soundproof list without Hyper Voice; test_move_traits.py compares the
+    two classifications move by move.
+    """
+    errs = []
+    traits = load_consts(root, "generated/move_traits.txt")
+    for path in sorted(glob.glob(os.path.join(root, "res/moves/*/data.json"))):
+        rel = os.path.relpath(path, root)
+        try:
+            d = json.load(open(path, encoding="utf-8"))
+        except Exception:
+            continue
+        listed = d.get("traits", [])
+        if not isinstance(listed, list):
+            errs.append(f"move_traits: {rel}: traits isn't a list"); continue
+        for trait in listed:
+            if trait not in traits:
+                errs.append(f"move_traits: {rel}: unknown trait {trait!r}")
+        if len(set(listed)) != len(listed):
+            errs.append(f"move_traits: {rel}: a trait is listed twice")
+    return errs
+
+
 CHECKS = {
     "admin_win": check_admin_win,
     "gen5_move_cam": check_gen5_move_cam,
@@ -800,6 +829,7 @@ CHECKS = {
     "event_scripts": check_event_scripts,
     "json_data": check_json_data,
     "learnsets": check_learnsets,
+    "move_traits": check_move_traits,
     "curly": check_curly,
     "waitfanfare": check_waitfanfare,
     "self_loops": check_self_loops,

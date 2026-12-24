@@ -24,6 +24,9 @@
         "MOVE_FLAG_TRIGGERS_KINGS_ROCK",
         "MOVE_FLAG_HIDES_HP_GAUGES"
     ],
+    "traits": [
+        "MOVE_TRAIT_PUNCH"
+    ],
     "contest": {
         "effect": "CONTEST_EFFECT_CONSECUTIVE_USE",
         "type": "CONTEST_TYPE_TOUGH"
