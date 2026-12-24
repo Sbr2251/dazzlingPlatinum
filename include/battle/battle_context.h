@@ -178,6 +178,7 @@ struct BattleContext {
     enum NarcID scriptNarc;
     int scriptFile;
     int scriptCursor;
+    int scriptWordCount; // words actually loaded, which is what execution is judged against
     int scriptStackPointer;
     enum NarcID scriptStackNarc[BATTLE_SCRIPT_STACK_MAX];
     int scriptStackFile[BATTLE_SCRIPT_STACK_MAX];

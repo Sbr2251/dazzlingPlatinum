@@ -37,6 +37,9 @@ Checks:
                    once each
   dialogue_scroll  no visible text on a third row after a scroll in a two-row
                    dialogue box, where the glyphs would be clipped
+  battle_scripts   every battle opcode's word layout is decodable; call depth
+                   itself needs the assembled archives, so the build checks it
+                   (tools/battle/check_battle_scripts.py)
   map_integrity    Matrix 0 checks: unassigned chunk headers (Mystery Zone),
                    walkable-seam altitude jumps, missing BMD0 material textures
                    in areaData's texture set, and unswimmable interior water
@@ -877,10 +880,24 @@ def check_poketch_unload(root):
                     "PoketchSystem *poketchSys =" in prev for prev in lines[max(0, i - 5):i]):
                 errs.append(f"poketch_unload: {rel}:{i+1}: no cached owner pointer before the free")
     return errs
+    return errs
+
+
+def check_battle_scripts(root):
+    """Call depth needs assembled members, so the build owns it. Here we only
+    make sure a new command or macro hasn't left the decoder blind."""
+    import subprocess
+    tool = os.path.join(root, "tools", "battle", "check_battle_scripts.py")
+    if not os.path.exists(tool):
+        return []
+    r = subprocess.run([sys.executable, tool, "--root", root, "--layouts-only"],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    return [line for line in r.stderr.splitlines() if line.strip()] if r.returncode else []
 
 
 CHECKS = {
     "admin_win": check_admin_win,
+    "battle_scripts": check_battle_scripts,
     "gen5_move_cam": check_gen5_move_cam,
     "route_dex": check_route_dex,
     "script_targets": check_script_targets,

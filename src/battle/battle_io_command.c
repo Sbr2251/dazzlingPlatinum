@@ -239,6 +239,13 @@ void BattleSystem_ExecuteBattlerCommand(BattleSystem *battleSys, BattlerData *ba
 
 void BattlerData_Delete(BattleSystem *battleSys, BattlerData *battlerData, int renderMode)
 {
+    // A ball that was never thrown (the Totem battle's unused player slot) would leave its task running in the field.
+    // A thrown ball clears this pointer when the throw takes it over, so null means somebody else owns it.
+    if (battlerData->ballRotation) {
+        ov12_0223783C(battlerData->ballRotation);
+        battlerData->ballRotation = NULL;
+    }
+
     if (renderMode != 2) {
         Healthbox_DestroySprites(&battlerData->healthbox);
     }
@@ -251,12 +258,6 @@ void BattlerData_Delete(BattleSystem *battleSys, BattlerData *battlerData, int r
 
     NARC_dtor(battlerData->narc);
     Heap_Free(battlerData);
-    // A ball that was never thrown (the Totem battle's unused player slot) would leave its task running in the field
-    if (battlerData->ballRotation) {
-        ov12_0223783C(battlerData->ballRotation);
-        battlerData->ballRotation = NULL;
-    }
-
 }
 
 static void BtlIOCmd_None(BattleSystem *battleSys, BattlerData *battlerData)

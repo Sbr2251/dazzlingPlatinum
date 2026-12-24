@@ -33,6 +33,7 @@
 #include "battle/battle_gen5_cam.h"
 #include "battle/battle_lib.h"
 #include "battle/battle_main.h"
+#include "battle/battle_script_bounds.h"
 #include "battle/battle_mon.h"
 #include "battle/battle_system.h"
 #include "battle/battle_textbox.h"
@@ -320,6 +321,8 @@ static BOOL BtlCmd_AffinePulse(BattleSystem *battleSys, BattleContext *battleCtx
 
 static int BattleScript_Read(BattleContext *battleCtx);
 static void BattleScript_Iter(BattleContext *battleCtx, int i);
+static void BattleScript_JumpBy(BattleContext *battleCtx, int i);
+static int BattleScript_FetchOpcode(BattleContext *battleCtx, int opcodeCount);
 static void BattleScript_Jump(BattleContext *battleCtx, enum NarcID narcID, int file);
 static void BattleScript_Call(BattleContext *battleCtx, enum NarcID narcID, int file);
 static void *BattleScript_VarAddress(BattleSystem *battleSys, BattleContext *battleCtx, int var);
@@ -362,7 +365,7 @@ BOOL BattleScript_Exec(BattleSystem *battleSys, BattleContext *battleCtx)
     BOOL result;
 
     do {
-        result = sBattleCommands[battleCtx->battleScript[battleCtx->scriptCursor]](battleSys, battleCtx);
+        result = sBattleCommands[BattleScript_FetchOpcode(battleCtx, NELEMS(sBattleCommands))](battleSys, battleCtx);
     } while (battleCtx->battleProgressFlag == FALSE
         && (BattleSystem_GetBattleType(battleSys) & BATTLE_TYPE_LINK) == FALSE);
 
@@ -2015,7 +2018,7 @@ static BOOL BtlCmd_CompareVarToValue(BattleSystem *battleSys, BattleContext *bat
     }
 
     if (jump) {
-        BattleScript_Iter(battleCtx, jump);
+        BattleScript_JumpBy(battleCtx, jump);
     }
 
     return FALSE;
@@ -2096,7 +2099,7 @@ static BOOL BtlCmd_CompareMonDataToValue(BattleSystem *battleSys, BattleContext 
     }
 
     if (jump) {
-        BattleScript_Iter(battleCtx, jump);
+        BattleScript_JumpBy(battleCtx, jump);
     }
 
     return FALSE;
@@ -2313,7 +2316,7 @@ static BOOL BtlCmd_CalcExpGain(BattleSystem *battleSys, BattleContext *battleCtx
             battleCtx->sharedExp = 0;
         }
     } else {
-        BattleScript_Iter(battleCtx, jump);
+        BattleScript_JumpBy(battleCtx, jump);
     }
 
     return FALSE;
@@ -2622,7 +2625,7 @@ static BOOL BtlCmd_GoToIfAnySwitches(BattleSystem *battleSys, BattleContext *bat
     for (i = 0; i < maxBattlers; i++) {
         if (battleCtx->battlerStatusFlags[i] & BATTLER_STATUS_SWITCHING) {
             battleCtx->switchedMon = i;
-            BattleScript_Iter(battleCtx, jump);
+            BattleScript_JumpBy(battleCtx, jump);
             break;
         }
     }
@@ -2930,10 +2933,10 @@ static BOOL BtlCmd_ChangeStatStage(BattleSystem *battleSys, BattleContext *battl
 
             if (battleCtx->sideEffectType == SIDE_EFFECT_TYPE_INDIRECT
                 || battleCtx->sideEffectType == SIDE_EFFECT_TYPE_ABILITY) {
-                BattleScript_Iter(battleCtx, jumpBlocked);
+                BattleScript_JumpBy(battleCtx, jumpBlocked);
             } else {
                 SetupNicknameStatMsg(battleCtx, BattleStrings_Text_PokemonsStatWontGoHigher_Ally, statOffset); // "{0}'s {1} won't go higher!"
-                BattleScript_Iter(battleCtx, jumpNoChange);
+                BattleScript_JumpBy(battleCtx, jumpNoChange);
             }
         } else {
             if (battleCtx->sideEffectType == SIDE_EFFECT_TYPE_ABILITY) {
@@ -2992,12 +2995,12 @@ static BOOL BtlCmd_ChangeStatStage(BattleSystem *battleSys, BattleContext *battl
 
                     if (battleCtx->sideEffectType == SIDE_EFFECT_TYPE_INDIRECT
                         || battleCtx->sideEffectType == SIDE_EFFECT_TYPE_ABILITY) {
-                        BattleScript_Iter(battleCtx, jumpBlocked);
+                        BattleScript_JumpBy(battleCtx, jumpBlocked);
 
                         return FALSE;
                     } else {
                         SetupNicknameStatMsg(battleCtx, BattleStrings_Text_PokemonsStatWontGoLower_Ally, statOffset); // "{0}'s {1} won't go lower!"
-                        BattleScript_Iter(battleCtx, jumpNoChange);
+                        BattleScript_JumpBy(battleCtx, jumpNoChange);
 
                         return FALSE;
                     }
@@ -3012,27 +3015,27 @@ static BOOL BtlCmd_ChangeStatStage(BattleSystem *battleSys, BattleContext *battl
 
                 if (battleCtx->sideEffectType == SIDE_EFFECT_TYPE_INDIRECT
                     || battleCtx->sideEffectType == SIDE_EFFECT_TYPE_ABILITY) {
-                    BattleScript_Iter(battleCtx, jumpBlocked);
+                    BattleScript_JumpBy(battleCtx, jumpBlocked);
 
                     return FALSE;
                 } else {
                     SetupNicknameStatMsg(battleCtx, BattleStrings_Text_PokemonsStatWontGoLower_Ally, statOffset); // "{0}'s {1} won't go lower!"
-                    BattleScript_Iter(battleCtx, jumpNoChange);
+                    BattleScript_JumpBy(battleCtx, jumpNoChange);
 
                     return FALSE;
                 }
             }
 
             if (result == 2 && battleCtx->sideEffectType == SIDE_EFFECT_TYPE_DIRECT) {
-                BattleScript_Iter(battleCtx, jumpBlockedBySubstitute);
+                BattleScript_JumpBy(battleCtx, jumpBlockedBySubstitute);
 
                 return FALSE;
             } else if (result && battleCtx->sideEffectType == SIDE_EFFECT_TYPE_INDIRECT) {
-                BattleScript_Iter(battleCtx, jumpBlocked);
+                BattleScript_JumpBy(battleCtx, jumpBlocked);
 
                 return FALSE;
             } else if (result) {
-                BattleScript_Iter(battleCtx, jumpNoChange);
+                BattleScript_JumpBy(battleCtx, jumpNoChange);
 
                 return FALSE;
             }
@@ -3243,7 +3246,7 @@ static BOOL BtlCmd_CheckAbility(BattleSystem *battleSys, BattleContext *battleCt
         for (battler = 0; battler < maxBattlers; battler++) {
             if (op == CHECK_HAVE) {
                 if (Battler_Ability(battleCtx, battler) == ability) {
-                    BattleScript_Iter(battleCtx, jump);
+                    BattleScript_JumpBy(battleCtx, jump);
                     battleCtx->abilityMon = battler;
                     break;
                 }
@@ -3256,11 +3259,11 @@ static BOOL BtlCmd_CheckAbility(BattleSystem *battleSys, BattleContext *battleCt
 
         if (op == CHECK_HAVE) {
             if (Battler_Ability(battleCtx, battler) == ability) {
-                BattleScript_Iter(battleCtx, jump);
+                BattleScript_JumpBy(battleCtx, jump);
                 battleCtx->abilityMon = battler;
             }
         } else if (Battler_Ability(battleCtx, battler) != ability) {
-            BattleScript_Iter(battleCtx, jump);
+            BattleScript_JumpBy(battleCtx, jump);
             battleCtx->abilityMon = battler;
         }
     }
@@ -3511,7 +3514,7 @@ static BOOL BtlCmd_GoTo(BattleSystem *battleSys, BattleContext *battleCtx)
     BattleScript_Iter(battleCtx, 1);
     int jump = BattleScript_Read(battleCtx);
 
-    BattleScript_Iter(battleCtx, jump);
+    BattleScript_JumpBy(battleCtx, jump);
 
     return FALSE;
 }
@@ -3554,6 +3557,11 @@ static BOOL BtlCmd_CallFromVar(BattleSystem *battleSys, BattleContext *battleCtx
     int var = BattleScript_Read(battleCtx);
 
     int *subseq = BattleScript_VarAddress(battleSys, battleCtx, var);
+    if (subseq == NULL) {
+        BattleSystem_StopMalformedScript("script call names a variable that doesn't exist",
+            (int)battleCtx->scriptNarc, battleCtx->scriptFile, battleCtx->scriptCursor,
+            battleCtx->scriptWordCount * 4, battleCtx->scriptStackPointer);
+    }
     BattleScript_Call(battleCtx, NARC_INDEX_BATTLE__SKILL__SUB_SEQ, *subseq);
 
     return FALSE;
@@ -4046,7 +4054,7 @@ static BOOL BtlCmd_TryConversion(BattleSystem *battleSys, BattleContext *battleC
     int jumpOnFail = BattleScript_Read(battleCtx);
 
     if (Battler_Ability(battleCtx, battleCtx->attacker) == ABILITY_MULTITYPE) {
-        BattleScript_Iter(battleCtx, jumpOnFail);
+        BattleScript_JumpBy(battleCtx, jumpOnFail);
         return FALSE;
     }
 
@@ -4078,7 +4086,7 @@ static BOOL BtlCmd_TryConversion(BattleSystem *battleSys, BattleContext *battleC
     }
 
     if (i == numMoves) { // no such moves
-        BattleScript_Iter(battleCtx, jumpOnFail);
+        BattleScript_JumpBy(battleCtx, jumpOnFail);
     } else {
         do {
             // Get a random non-Conversion move
@@ -4179,7 +4187,7 @@ static BOOL BtlCmd_CompareVarToVar(BattleSystem *battleSys, BattleContext *battl
     }
 
     if (jump) {
-        BattleScript_Iter(battleCtx, jump);
+        BattleScript_JumpBy(battleCtx, jump);
     }
 
     return FALSE;
@@ -4260,7 +4268,7 @@ static BOOL BtlCmd_CompareMonDataToVar(BattleSystem *battleSys, BattleContext *b
     }
 
     if (jump) {
-        BattleScript_Iter(battleCtx, jump);
+        BattleScript_JumpBy(battleCtx, jump);
     }
 
     return FALSE;
@@ -4305,7 +4313,7 @@ static BOOL BtlCmd_TryLightScreen(BattleSystem *battleSys, BattleContext *battle
     int side = BattleSystem_GetBattlerSide(battleSys, battleCtx->attacker);
 
     if (battleCtx->sideConditionsMask[side] & SIDE_CONDITION_LIGHT_SCREEN) {
-        BattleScript_Iter(battleCtx, jump);
+        BattleScript_JumpBy(battleCtx, jump);
         battleCtx->moveStatusFlags |= MOVE_STATUS_FAILED;
     } else {
         battleCtx->sideConditionsMask[side] |= SIDE_CONDITION_LIGHT_SCREEN;
@@ -4348,7 +4356,7 @@ static BOOL BtlCmd_TryReflect(BattleSystem *battleSys, BattleContext *battleCtx)
     int side = BattleSystem_GetBattlerSide(battleSys, battleCtx->attacker);
 
     if (battleCtx->sideConditionsMask[side] & SIDE_CONDITION_REFLECT) {
-        BattleScript_Iter(battleCtx, jump);
+        BattleScript_JumpBy(battleCtx, jump);
         battleCtx->moveStatusFlags |= MOVE_STATUS_FAILED;
     } else {
         battleCtx->sideConditionsMask[side] |= SIDE_CONDITION_REFLECT;
@@ -4391,7 +4399,7 @@ static BOOL BtlCmd_TryMist(BattleSystem *battleSys, BattleContext *battleCtx)
     int side = BattleSystem_GetBattlerSide(battleSys, battleCtx->attacker);
 
     if (battleCtx->sideConditionsMask[side] & SIDE_CONDITION_MIST) {
-        BattleScript_Iter(battleCtx, jump);
+        BattleScript_JumpBy(battleCtx, jump);
         battleCtx->moveStatusFlags |= MOVE_STATUS_FAILED;
     } else {
         battleCtx->sideConditionsMask[side] |= SIDE_CONDITION_MIST;
@@ -4568,7 +4576,7 @@ static BOOL BtlCmd_TryMimic(BattleSystem *battleSys, BattleContext *battleCtx)
         || (ATTACKING_MON.statusVolatile & VOLATILE_CONDITION_TRANSFORM)
         || (DEFENDING_MON.statusVolatile & VOLATILE_CONDITION_SUBSTITUTE)
         || DEFENDER_LAST_MOVE == MOVE_NONE) {
-        BattleScript_Iter(battleCtx, jumpOnFail);
+        BattleScript_JumpBy(battleCtx, jumpOnFail);
     } else {
         int i, j = -1;
         for (i = 0; i < LEARNED_MOVES_MAX; i++) {
@@ -4602,7 +4610,7 @@ static BOOL BtlCmd_TryMimic(BattleSystem *battleSys, BattleContext *battleCtx)
             }
         } else {
             // We tried to copy a move that we already know
-            BattleScript_Iter(battleCtx, jumpOnFail);
+            BattleScript_JumpBy(battleCtx, jumpOnFail);
         }
     }
 
@@ -4679,7 +4687,7 @@ static BOOL BtlCmd_TryDisable(BattleSystem *battleSys, BattleContext *battleCtx)
         DEFENDING_MON.moveEffectsData.disabledMove = battleCtx->msgMoveTemp;
         DEFENDING_MON.moveEffectsData.disabledTurns = BattleSystem_RandNext(battleSys) % 4 + 3; // range: [3-6]
     } else {
-        BattleScript_Iter(battleCtx, jumpOnFail);
+        BattleScript_JumpBy(battleCtx, jumpOnFail);
     }
 
     return FALSE;
@@ -4828,7 +4836,7 @@ static BOOL BtlCmd_TryEncore(BattleSystem *battleSys, BattleContext *battleCtx)
         DEFENDING_MON.moveEffectsData.encoredTurns = BattleSystem_RandNext(battleSys) % 5 + 3; // range: [3-7]
     } else {
         battleCtx->moveStatusFlags |= MOVE_STATUS_FAILED;
-        BattleScript_Iter(battleCtx, jumpOnFail);
+        BattleScript_JumpBy(battleCtx, jumpOnFail);
     }
 
     return FALSE;
@@ -4854,7 +4862,7 @@ static BOOL BtlCmd_TryConversion2(BattleSystem *battleSys, BattleContext *battle
     int jumpOnFail = BattleScript_Read(battleCtx);
 
     if (Battler_Ability(battleCtx, battleCtx->attacker) == ABILITY_MULTITYPE) {
-        BattleScript_Iter(battleCtx, jumpOnFail);
+        BattleScript_JumpBy(battleCtx, jumpOnFail);
         return FALSE;
     }
 
@@ -4863,7 +4871,7 @@ static BOOL BtlCmd_TryConversion2(BattleSystem *battleSys, BattleContext *battle
         // Fail to execute if the source move's owner is locked into the first turn of a multi-turn move
         if (Move_IsMultiTurn(battleCtx, battleCtx->conversion2Move[battleCtx->attacker])
             && (battleCtx->battleMons[battleCtx->conversion2Battler[battleCtx->attacker]].statusVolatile & VOLATILE_CONDITION_MOVE_LOCKED)) {
-            BattleScript_Iter(battleCtx, jumpOnFail);
+            BattleScript_JumpBy(battleCtx, jumpOnFail);
             return FALSE;
         }
 
@@ -4901,7 +4909,7 @@ static BOOL BtlCmd_TryConversion2(BattleSystem *battleSys, BattleContext *battle
         }
     }
 
-    BattleScript_Iter(battleCtx, jumpOnFail);
+    BattleScript_JumpBy(battleCtx, jumpOnFail);
     return FALSE;
 }
 
@@ -4935,7 +4943,7 @@ static BOOL BtlCmd_TrySketch(BattleSystem *battleSys, BattleContext *battleCtx)
         || battleCtx->moveSketched[battleCtx->defender] == MOVE_SKETCH
         || battleCtx->moveSketched[battleCtx->defender] == MOVE_CHATTER
         || battleCtx->moveSketched[battleCtx->defender] == MOVE_NONE) {
-        BattleScript_Iter(battleCtx, jumpOnFail);
+        BattleScript_JumpBy(battleCtx, jumpOnFail);
     } else {
         int i;
         for (i = 0; i < LEARNED_MOVES_MAX; i++) {
@@ -4963,7 +4971,7 @@ static BOOL BtlCmd_TrySketch(BattleSystem *battleSys, BattleContext *battleCtx)
                 ATTACKING_MON.moveEffectsData.lastResortCount = 0;
             }
         } else {
-            BattleScript_Iter(battleCtx, jumpOnFail);
+            BattleScript_JumpBy(battleCtx, jumpOnFail);
         }
     }
 
@@ -5012,7 +5020,7 @@ static BOOL BtlCmd_TrySleepTalk(BattleSystem *battleSys, BattleContext *battleCt
     // Check for other invalid moves (only skip the PP check)
     invalidMovesMask = BattleSystem_CheckInvalidMoves(battleSys, battleCtx, battleCtx->attacker, invalidMovesMask, ~CHECK_INVALID_NO_PP);
     if (invalidMovesMask == STRUGGLING_ALL) {
-        BattleScript_Iter(battleCtx, jumpOnFail);
+        BattleScript_JumpBy(battleCtx, jumpOnFail);
     } else {
         do {
             i = BattleSystem_RandNext(battleSys) % LEARNED_MOVES_MAX;
@@ -5081,7 +5089,7 @@ static BOOL BtlCmd_TrySpite(BattleSystem *battleSys, BattleContext *battleCtx)
     if (DEFENDER_LAST_MOVE) {
         int moveSlot = Battler_SlotForMove(&DEFENDING_MON, DEFENDER_LAST_MOVE);
         if (moveSlot == LEARNED_MOVES_MAX || DEFENDING_MON.ppCur[moveSlot] == 0) {
-            BattleScript_Iter(battleCtx, jumpOnFail);
+            BattleScript_JumpBy(battleCtx, jumpOnFail);
         } else {
             int dec = 4;
             if (DEFENDING_MON.ppCur[moveSlot] < dec) {
@@ -5095,7 +5103,7 @@ static BOOL BtlCmd_TrySpite(BattleSystem *battleSys, BattleContext *battleCtx)
             BattleMon_CopyToParty(battleSys, battleCtx, battleCtx->defender);
         }
     } else {
-        BattleScript_Iter(battleCtx, jumpOnFail);
+        BattleScript_JumpBy(battleCtx, jumpOnFail);
     }
 
     return FALSE;
@@ -5187,28 +5195,28 @@ static BOOL BtlCmd_TryStealItem(BattleSystem *battleSys, BattleContext *battleCt
 
     if (BattleSystem_GetBattlerSide(battleSys, battleCtx->attacker) && (battleType & BATTLE_TYPE_FRONTIER_LINK) == FALSE) {
         // AI trainers are unable to steal items outside of the Battle Frontier. PvP trainers can steal items.
-        BattleScript_Iter(battleCtx, jumpOnFail);
+        BattleScript_JumpBy(battleCtx, jumpOnFail);
     } else if (battleCtx->sideConditions[attackingSide].knockedOffItemsMask & FlagIndex(battleCtx->selectedPartySlot[battleCtx->attacker])) {
         // The attacker has an item which has been suppressed.
-        BattleScript_Iter(battleCtx, jumpOnFail);
+        BattleScript_JumpBy(battleCtx, jumpOnFail);
     } else if (Battler_Ability(battleCtx, battleCtx->attacker) == ABILITY_MULTITYPE || Battler_Ability(battleCtx, battleCtx->defender) == ABILITY_MULTITYPE) {
         // Either battler has Multitype.
-        BattleScript_Iter(battleCtx, jumpOnFail);
+        BattleScript_JumpBy(battleCtx, jumpOnFail);
     } else if (DEFENDING_MON.heldItem == ITEM_GRISEOUS_ORB) {
         // The defender is holding a Griseous Orb.
-        BattleScript_Iter(battleCtx, jumpOnFail);
+        BattleScript_JumpBy(battleCtx, jumpOnFail);
     } else if (Item_IsMegaStone(DEFENDING_MON.heldItem)) {
         // The defender is holding a Mega Stone.
-        BattleScript_Iter(battleCtx, jumpOnFail);
+        BattleScript_JumpBy(battleCtx, jumpOnFail);
     } else if (DEFENDING_MON.moveEffectsData.custapBerry || DEFENDING_MON.moveEffectsData.quickClaw) {
         // The defender activated a Custap Berry or a Quick Claw this turn.
-        BattleScript_Iter(battleCtx, jumpOnFail);
+        BattleScript_JumpBy(battleCtx, jumpOnFail);
     } else if (DEFENDING_MON.heldItem && Battler_IgnorableAbility(battleCtx, battleCtx->attacker, battleCtx->defender, ABILITY_STICKY_HOLD) == TRUE) {
         // The defender has a held item, but has the ability Sticky Hold.
-        BattleScript_Iter(battleCtx, jumpStickyHold);
+        BattleScript_JumpBy(battleCtx, jumpStickyHold);
     } else if (ATTACKING_MON.heldItem || BattleSystem_CanStealItem(battleSys, battleCtx, battleCtx->defender) == FALSE) {
         // The attacker has an item, or the defender's item cannot be stolen.
-        BattleScript_Iter(battleCtx, jumpOnFail);
+        BattleScript_JumpBy(battleCtx, jumpOnFail);
     }
 
     return FALSE;
@@ -5273,7 +5281,7 @@ static BOOL BtlCmd_TryProtection(BattleSystem *battleSys, BattleContext *battleC
         }
     } else {
         ATTACKING_MON.moveEffectsData.protectSuccessTurns = 0;
-        BattleScript_Iter(battleCtx, jumpOnFail);
+        BattleScript_JumpBy(battleCtx, jumpOnFail);
     }
 
     return FALSE;
@@ -5304,7 +5312,7 @@ static BOOL BtlCmd_TrySubstitute(BattleSystem *battleSys, BattleContext *battleC
     int subHP = BattleSystem_Divide(ATTACKING_MON.maxHP, 4);
 
     if (ATTACKING_MON.curHP <= subHP) {
-        BattleScript_Iter(battleCtx, jumpOnFail);
+        BattleScript_JumpBy(battleCtx, jumpOnFail);
     } else {
         battleCtx->hpCalcTemp = subHP * -1;
         ATTACKING_MON.moveEffectsData.substituteHP = subHP;
@@ -5383,7 +5391,7 @@ static BOOL BtlCmd_TryWhirlwind(BattleSystem *battleSys, BattleContext *battleCt
 
         // Check if there are more eligible mons in the back of the party.
         if (eligibleMons <= maxActiveMons) {
-            BattleScript_Iter(battleCtx, jumpOnFail);
+            BattleScript_JumpBy(battleCtx, jumpOnFail);
         } else if (BattleSystem_CanWhirlwind(battleSys, battleCtx)) {
             // Pick a random eligible mon from the back of the party.
             do {
@@ -5400,10 +5408,10 @@ static BOOL BtlCmd_TryWhirlwind(BattleSystem *battleSys, BattleContext *battleCt
             battleCtx->switchedPartySlot[battleCtx->defender] = i;
         } else {
             // We failed the random Whirlwind check.
-            BattleScript_Iter(battleCtx, jumpOnFail);
+            BattleScript_JumpBy(battleCtx, jumpOnFail);
         }
     } else if (BattleSystem_CanWhirlwind(battleSys, battleCtx) == FALSE) {
-        BattleScript_Iter(battleCtx, jumpOnFail);
+        BattleScript_JumpBy(battleCtx, jumpOnFail);
     }
 
     return FALSE;
@@ -5482,7 +5490,7 @@ static BOOL BtlCmd_TrySpikes(BattleSystem *battleSys, BattleContext *battleCtx)
 
     if (battleCtx->sideConditions[defendingSide].spikesLayers == 3) {
         battleCtx->selfTurnFlags[battleCtx->attacker].skipPressureCheck = TRUE;
-        BattleScript_Iter(battleCtx, jumpOnFail);
+        BattleScript_JumpBy(battleCtx, jumpOnFail);
     } else {
         battleCtx->sideConditionsMask[defendingSide] |= SIDE_CONDITION_SPIKES;
         battleCtx->sideConditions[defendingSide].spikesLayers++;
@@ -5524,7 +5532,7 @@ static BOOL BtlCmd_CheckSpikes(BattleSystem *battleSys, BattleContext *battleCtx
         battleCtx->hpCalcTemp = (5 - battleCtx->sideConditions[side].spikesLayers) * 2;
         battleCtx->hpCalcTemp = BattleSystem_Divide(battleCtx->battleMons[battler].maxHP * -1, battleCtx->hpCalcTemp);
     } else {
-        BattleScript_Iter(battleCtx, jumpOnFail);
+        BattleScript_JumpBy(battleCtx, jumpOnFail);
     }
 
     return FALSE;
@@ -5569,7 +5577,7 @@ static BOOL BtlCmd_TryPerishSong(BattleSystem *battleSys, BattleContext *battleC
     }
 
     if (ineligibleBattlers == maxBattlers) {
-        BattleScript_Iter(battleCtx, jumpOnFail);
+        BattleScript_JumpBy(battleCtx, jumpOnFail);
     }
 
     return FALSE;
@@ -5622,7 +5630,7 @@ static BOOL BtlCmd_GoToIfValidMon(BattleSystem *battleSys, BattleContext *battle
     int maxBattlers = BattleSystem_GetMaxBattlers(battleSys);
 
     if (*var < maxBattlers) {
-        BattleScript_Iter(battleCtx, jump);
+        BattleScript_JumpBy(battleCtx, jump);
     }
 
     return FALSE;
@@ -5823,7 +5831,7 @@ static BOOL BtlCmd_TryAttract(BattleSystem *battleSys, BattleContext *battleCtx)
         || battleCtx->battleMons[battleCtx->sideEffectMon].statusVolatile & VOLATILE_CONDITION_ATTRACT
         || battleCtx->battleMons[battleCtx->msgBattlerTemp].gender == GENDER_NONE
         || battleCtx->battleMons[battleCtx->sideEffectMon].gender == GENDER_NONE) {
-        BattleScript_Iter(battleCtx, jumpOnFail);
+        BattleScript_JumpBy(battleCtx, jumpOnFail);
     } else {
         battleCtx->battleMons[battleCtx->sideEffectMon].statusVolatile |= FlagIndex(battleCtx->msgBattlerTemp) << VOLATILE_CONDITION_ATTRACT_SHIFT;
     }
@@ -5848,7 +5856,7 @@ static BOOL BtlCmd_TrySafeguard(BattleSystem *battleSys, BattleContext *battleCt
     int side = BattleSystem_GetBattlerSide(battleSys, battleCtx->attacker);
 
     if (battleCtx->sideConditionsMask[side] & SIDE_CONDITION_SAFEGUARD) {
-        BattleScript_Iter(battleCtx, jumpOnFail);
+        BattleScript_JumpBy(battleCtx, jumpOnFail);
         battleCtx->moveStatusFlags |= MOVE_STATUS_FAILED;
     } else {
         battleCtx->sideConditionsMask[side] |= SIDE_CONDITION_SAFEGUARD;
@@ -5890,7 +5898,7 @@ static BOOL BtlCmd_Present(BattleSystem *battleSys, BattleContext *battleCtx)
         battleCtx->movePower = 120;
     } else {
         battleCtx->hpCalcTemp = BattleSystem_Divide(DEFENDING_MON.maxHP, 4);
-        BattleScript_Iter(battleCtx, jumpIfHeal);
+        BattleScript_JumpBy(battleCtx, jumpIfHeal);
     }
 
     return FALSE;
@@ -5964,7 +5972,7 @@ static BOOL BtlCmd_TryReplaceFaintedMon(BattleSystem *battleSys, BattleContext *
     int battler = BattleScript_Battler(battleSys, battleCtx, inBattler);
 
     if (BattleSystem_AnyReplacementMons(battleSys, battleCtx, battler) == FALSE) {
-        BattleScript_Iter(battleCtx, jumpOnFail);
+        BattleScript_JumpBy(battleCtx, jumpOnFail);
     } else if (openPartyList == TRUE) {
         battleCtx->battlerStatusFlags[battler] |= BATTLER_STATUS_SWITCHING;
     }
@@ -6183,7 +6191,7 @@ static BOOL BtlCmd_TryFutureSight(BattleSystem *battleSys, BattleContext *battle
             battleCtx->fieldConditions.futureSightDamage[battleCtx->defender] = battleCtx->fieldConditions.futureSightDamage[battleCtx->defender] * 15 / 10;
         }
     } else {
-        BattleScript_Iter(battleCtx, jumpOnFail);
+        BattleScript_JumpBy(battleCtx, jumpOnFail);
     }
 
     return FALSE;
@@ -6216,7 +6224,7 @@ static BOOL BtlCmd_CheckMoveHit(BattleSystem *battleSys, BattleContext *battleCt
 
     BattleControllerPlayer_CheckMoveHit(battleSys, battleCtx, attacker, defender, move);
     if (battleCtx->moveStatusFlags & MOVE_STATUS_DID_NOT_HIT) {
-        BattleScript_Iter(battleCtx, jumpOnMiss);
+        BattleScript_JumpBy(battleCtx, jumpOnMiss);
     }
 
     return FALSE;
@@ -6238,7 +6246,7 @@ static BOOL BtlCmd_TryTeleport(BattleSystem *battleSys, BattleContext *battleCtx
     int jumpIfTrapped = BattleScript_Read(battleCtx);
 
     if (Battler_IsTrappedMsg(battleSys, battleCtx, battleCtx->attacker, NULL)) {
-        BattleScript_Iter(battleCtx, jumpIfTrapped);
+        BattleScript_JumpBy(battleCtx, jumpIfTrapped);
     }
 
     return FALSE;
@@ -6394,10 +6402,10 @@ static BOOL BtlCmd_TryHelpingHand(BattleSystem *battleSys, BattleContext *battle
             battleCtx->msgBattlerTemp = partner;
             battleCtx->turnFlags[partner].helpingHand = TRUE;
         } else {
-            BattleScript_Iter(battleCtx, jumpOnFail);
+            BattleScript_JumpBy(battleCtx, jumpOnFail);
         }
     } else {
-        BattleScript_Iter(battleCtx, jumpOnFail);
+        BattleScript_JumpBy(battleCtx, jumpOnFail);
     }
 
     return FALSE;
@@ -6435,18 +6443,18 @@ static BOOL BtlCmd_TrySwapItems(BattleSystem *battleSys, BattleContext *battleCt
     int defending = BattleSystem_GetBattlerSide(battleSys, battleCtx->defender);
 
     if (BattleSystem_GetBattlerSide(battleSys, battleCtx->attacker) && (battleType & BATTLE_TYPE_FRONTIER_LINK) == FALSE) {
-        BattleScript_Iter(battleCtx, jumpOnFail);
+        BattleScript_JumpBy(battleCtx, jumpOnFail);
     } else if ((battleCtx->sideConditions[attacking].knockedOffItemsMask & FlagIndex(battleCtx->selectedPartySlot[battleCtx->attacker]))
         || (battleCtx->sideConditions[defending].knockedOffItemsMask & FlagIndex(battleCtx->selectedPartySlot[battleCtx->defender]))) {
-        BattleScript_Iter(battleCtx, jumpOnFail);
+        BattleScript_JumpBy(battleCtx, jumpOnFail);
     } else if ((ATTACKING_MON.heldItem == ITEM_NONE && DEFENDING_MON.heldItem == ITEM_NONE)
         || BattleSystem_NotHoldingMail(battleCtx, battleCtx->attacker) == FALSE
         || BattleSystem_NotHoldingMail(battleCtx, battleCtx->defender) == FALSE) {
-        BattleScript_Iter(battleCtx, jumpOnFail);
+        BattleScript_JumpBy(battleCtx, jumpOnFail);
     } else if (Item_IsMegaStone(ATTACKING_MON.heldItem) || Item_IsMegaStone(DEFENDING_MON.heldItem)) {
-        BattleScript_Iter(battleCtx, jumpOnFail);
+        BattleScript_JumpBy(battleCtx, jumpOnFail);
     } else if (Battler_IgnorableAbility(battleCtx, battleCtx->attacker, battleCtx->defender, ABILITY_STICKY_HOLD) == TRUE) {
-        BattleScript_Iter(battleCtx, jumpStickyHold);
+        BattleScript_JumpBy(battleCtx, jumpStickyHold);
     }
 
     return FALSE;
@@ -6469,7 +6477,7 @@ static BOOL BtlCmd_TryWish(BattleSystem *battleSys, BattleContext *battleCtx)
     int jumpOnFail = BattleScript_Read(battleCtx);
 
     if (battleCtx->fieldConditions.wishTurns[battleCtx->attacker]) {
-        BattleScript_Iter(battleCtx, jumpOnFail);
+        BattleScript_JumpBy(battleCtx, jumpOnFail);
     } else {
         battleCtx->fieldConditions.wishTurns[battleCtx->attacker] = 2;
         battleCtx->fieldConditions.wishTarget[battleCtx->attacker] = battleCtx->selectedPartySlot[battleCtx->attacker];
@@ -6531,7 +6539,7 @@ static BOOL BtlCmd_TryAssist(BattleSystem *battleSys, BattleContext *battleCtx)
     if (numMoves) {
         battleCtx->msgMoveTemp = moves[BattleSystem_RandNext(battleSys) % numMoves];
     } else {
-        BattleScript_Iter(battleCtx, jumpOnFail);
+        BattleScript_JumpBy(battleCtx, jumpOnFail);
     }
 
     return FALSE;
@@ -6562,7 +6570,7 @@ static BOOL BtlCmd_TrySetMagicCoat(BattleSystem *battleSys, BattleContext *battl
     }
 
     if (battleCtx->waitingBattlers == 1) {
-        BattleScript_Iter(battleCtx, jumpOnFail);
+        BattleScript_JumpBy(battleCtx, jumpOnFail);
     } else {
         battleCtx->turnFlags[battleCtx->attacker].magicCoat = TRUE;
     }
@@ -6653,7 +6661,7 @@ static BOOL BtlCmd_TryBreakScreens(BattleSystem *battleSys, BattleContext *battl
         battleCtx->sideConditions[defending].reflectTurns = 0;
         battleCtx->sideConditions[defending].lightScreenTurns = 0;
     } else {
-        BattleScript_Iter(battleCtx, jumpIfNoScreens);
+        BattleScript_JumpBy(battleCtx, jumpIfNoScreens);
     }
 
     return FALSE;
@@ -6675,7 +6683,7 @@ static BOOL BtlCmd_TryYawn(BattleSystem *battleSys, BattleContext *battleCtx)
     int jumpOnFail = BattleScript_Read(battleCtx);
 
     if (DEFENDING_MON.moveEffectsMask & MOVE_EFFECT_YAWN) {
-        BattleScript_Iter(battleCtx, jumpOnFail);
+        BattleScript_JumpBy(battleCtx, jumpOnFail);
     } else {
         DEFENDING_MON.moveEffectsMask |= (1 << (MOVE_EFFECT_YAWN_SHIFT + 1));
     }
@@ -6707,7 +6715,7 @@ static BOOL BtlCmd_TryKnockOff(BattleSystem *battleSys, BattleContext *battleCtx
 
     if (Item_IsMegaStone(DEFENDING_MON.heldItem)) {
         // Mega Stones cannot be knocked off
-        BattleScript_Iter(battleCtx, jumpOnFail);
+        BattleScript_JumpBy(battleCtx, jumpOnFail);
     } else if (DEFENDING_MON.heldItem && Battler_IgnorableAbility(battleCtx, battleCtx->attacker, battleCtx->defender, ABILITY_STICKY_HOLD) == TRUE) {
         battleCtx->msgBuffer.id = BattleStrings_Text_PokemonsAbilityMadeMoveIneffective_Ally; // "{0}'s {1} made {2} ineffective!"
         battleCtx->msgBuffer.tags = TAG_NICKNAME_ABILITY_MOVE;
@@ -6724,7 +6732,7 @@ static BOOL BtlCmd_TryKnockOff(BattleSystem *battleSys, BattleContext *battleCtx
         DEFENDING_MON.heldItem = ITEM_NONE;
         battleCtx->sideConditions[defending].knockedOffItemsMask |= FlagIndex(battleCtx->selectedPartySlot[battleCtx->defender]);
     } else {
-        BattleScript_Iter(battleCtx, jumpOnFail);
+        BattleScript_JumpBy(battleCtx, jumpOnFail);
     }
 
     return FALSE;
@@ -6787,7 +6795,7 @@ static BOOL BtlCmd_TryImprison(BattleSystem *battleSys, BattleContext *battleCtx
     battleCtx->battleMons[defender2].moveEffectsMask |= MOVE_EFFECT_IMPRISONED;
 
     if (ATTACKING_MON.moveEffectsMask & MOVE_EFFECT_IMPRISON) {
-        BattleScript_Iter(battleCtx, jumpOnFail);
+        BattleScript_JumpBy(battleCtx, jumpOnFail);
     } else {
         attackingSide = BattleSystem_GetBattlerSide(battleSys, battleCtx->attacker);
         maxBattlers = BattleSystem_GetMaxBattlers(battleSys);
@@ -6816,7 +6824,7 @@ static BOOL BtlCmd_TryImprison(BattleSystem *battleSys, BattleContext *battleCtx
         }
 
         if (battler == maxBattlers) {
-            BattleScript_Iter(battleCtx, jumpOnFail);
+            BattleScript_JumpBy(battleCtx, jumpOnFail);
         } else {
             ATTACKING_MON.moveEffectsMask |= MOVE_EFFECT_IMPRISON;
         }
@@ -6853,7 +6861,7 @@ static BOOL BtlCmd_TryGrudge(BattleSystem *battleSys, BattleContext *battleCtx)
 
         BattleMon_CopyToParty(battleSys, battleCtx, battleCtx->attacker);
     } else {
-        BattleScript_Iter(battleCtx, jumpOnFail);
+        BattleScript_JumpBy(battleCtx, jumpOnFail);
     }
 
     return FALSE;
@@ -6884,7 +6892,7 @@ static BOOL BtlCmd_TrySnatch(BattleSystem *battleSys, BattleContext *battleCtx)
     }
 
     if (battleCtx->waitingBattlers == 1) {
-        BattleScript_Iter(battleCtx, jumpOnFail);
+        BattleScript_JumpBy(battleCtx, jumpOnFail);
     } else {
         ATTACKER_TURN_FLAGS.snatching = TRUE;
     }
@@ -7035,7 +7043,7 @@ static BOOL BtlCmd_TryPursuit(BattleSystem *battleSys, BattleContext *battleCtx)
     }
 
     if (i == maxBattlers) {
-        BattleScript_Iter(battleCtx, jumpIfNoTrigger);
+        BattleScript_JumpBy(battleCtx, jumpIfNoTrigger);
     } else {
         int effect = Battler_HeldItemEffect(battleCtx, battleCtx->attacker);
         int power = Battler_HeldItemPower(battleCtx, battleCtx->attacker, 0);
@@ -7143,7 +7151,7 @@ static BOOL BtlCmd_IfTurnFlag(BattleSystem *battleSys, BattleContext *battleCtx)
     }
 
     if (result) {
-        BattleScript_Iter(battleCtx, jumpIfTrue);
+        BattleScript_JumpBy(battleCtx, jumpIfTrue);
     }
 
     return FALSE;
@@ -7276,7 +7284,7 @@ static BOOL BtlCmd_TryMetalBurst(BattleSystem *battleSys, BattleContext *battleC
 
         BattleSystem_DecPPForPressure(battleCtx, battleCtx->attacker, battleCtx->defender);
     } else {
-        BattleScript_Iter(battleCtx, jumpOnFail);
+        BattleScript_JumpBy(battleCtx, jumpOnFail);
     }
 
     return FALSE;
@@ -7401,7 +7409,7 @@ static BOOL BtlCmd_TryMeFirst(BattleSystem *battleSys, BattleContext *battleCtx)
         ATTACKING_MON.moveEffectsData.meFirstTurnNumber = battleCtx->meFirstTurnOrder;
         battleCtx->msgMoveTemp = move;
     } else {
-        BattleScript_Iter(battleCtx, jumpOnFail);
+        BattleScript_JumpBy(battleCtx, jumpOnFail);
     }
 
     return FALSE;
@@ -7432,7 +7440,7 @@ static BOOL BtlCmd_TryCopycat(BattleSystem *battleSys, BattleContext *battleCtx)
         && Move_CanBeMetronomed(battleSys, battleCtx, battleCtx->attacker, battleCtx->movePrev) == TRUE) {
         battleCtx->msgMoveTemp = battleCtx->movePrev;
     } else {
-        BattleScript_Iter(battleCtx, jumpOnFail);
+        BattleScript_JumpBy(battleCtx, jumpOnFail);
     }
 
     return FALSE;
@@ -7494,7 +7502,7 @@ static BOOL BtlCmd_TrySuckerPunch(BattleSystem *battleSys, BattleContext *battle
 
     if (DEFENDER_ACTION[BATTLE_ACTION_PICK_COMMAND] == BATTLE_CONTROL_MOVE_END
         || (MOVE_DATA(move).power == 0 && DEFENDER_TURN_FLAGS.struggling == FALSE)) {
-        BattleScript_Iter(battleCtx, jumpOnFail);
+        BattleScript_JumpBy(battleCtx, jumpOnFail);
     }
 
     return FALSE;
@@ -7592,11 +7600,11 @@ static BOOL BtlCmd_CheckSideCondition(BattleSystem *battleSys, BattleContext *ba
     }
 
     if (op == CHECK_SIDE_COND_VAL_ZERO && val == 0) {
-        BattleScript_Iter(battleCtx, jump);
+        BattleScript_JumpBy(battleCtx, jump);
     }
 
     if (op == CHECK_SIDE_COND_VAL_NOT_ZERO && val) {
-        BattleScript_Iter(battleCtx, jump);
+        BattleScript_JumpBy(battleCtx, jump);
     }
 
     return FALSE;
@@ -7618,7 +7626,7 @@ static BOOL BtlCmd_TryFeint(BattleSystem *battleSys, BattleContext *battleCtx)
     int jumpOnFail = BattleScript_Read(battleCtx);
 
     if (DEFENDER_TURN_FLAGS.protecting == FALSE) {
-        BattleScript_Iter(battleCtx, jumpOnFail);
+        BattleScript_JumpBy(battleCtx, jumpOnFail);
     }
 
     return FALSE;
@@ -7644,7 +7652,7 @@ static BOOL BtlCmd_CheckCanShareStatus(BattleSystem *battleSys, BattleContext *b
     if (DEFENDING_MON.status
         || (DEFENDING_MON.statusVolatile & VOLATILE_CONDITION_SUBSTITUTE)
         || ATTACKING_MON.status == MON_CONDITION_NONE) {
-        BattleScript_Iter(battleCtx, jumpOnFail);
+        BattleScript_JumpBy(battleCtx, jumpOnFail);
     }
 
     return FALSE;
@@ -7669,7 +7677,7 @@ static BOOL BtlCmd_TryLastResort(BattleSystem *battleSys, BattleContext *battleC
 
     if (ATTACKING_MON.moveEffectsData.lastResortCount < numMoves - 1
         || numMoves < 2) {
-        BattleScript_Iter(battleCtx, jumpOnFail);
+        BattleScript_JumpBy(battleCtx, jumpOnFail);
     }
 
     return FALSE;
@@ -7694,7 +7702,7 @@ static BOOL BtlCmd_TryToxicSpikes(BattleSystem *battleSys, BattleContext *battle
 
     if (battleCtx->sideConditions[defending].toxicSpikesLayers == 2) {
         ATTACKER_SELF_TURN_FLAGS.skipPressureCheck = TRUE;
-        BattleScript_Iter(battleCtx, jumpOnFail);
+        BattleScript_JumpBy(battleCtx, jumpOnFail);
     } else {
         battleCtx->sideConditionsMask[defending] |= SIDE_CONDITION_TOXIC_SPIKES;
         battleCtx->sideConditions[defending].toxicSpikesLayers++;
@@ -7743,7 +7751,7 @@ static BOOL BtlCmd_CheckToxicSpikes(BattleSystem *battleSys, BattleContext *batt
             battleCtx->calcTemp = 0;
         }
     } else {
-        BattleScript_Iter(battleCtx, jumpIfNoToxicSpikes);
+        BattleScript_JumpBy(battleCtx, jumpIfNoToxicSpikes);
     }
 
     return FALSE;
@@ -7785,13 +7793,13 @@ static BOOL BtlCmd_CheckIgnorableAbility(BattleSystem *battleSys, BattleContext 
             if (op == CHECK_HAVE) {
                 if (Battler_IgnorableAbility(battleCtx, battleCtx->attacker, battler, ability) == TRUE
                     && battleCtx->battleMons[battler].curHP) {
-                    BattleScript_Iter(battleCtx, jump);
+                    BattleScript_JumpBy(battleCtx, jump);
                     battleCtx->abilityMon = battler;
                     break;
                 }
             } else if (Battler_IgnorableAbility(battleCtx, battleCtx->attacker, battler, ability) == FALSE
                 || battleCtx->battleMons[battler].curHP == 0) {
-                BattleScript_Iter(battleCtx, jump);
+                BattleScript_JumpBy(battleCtx, jump);
                 battleCtx->abilityMon = battler;
                 break;
             }
@@ -7802,12 +7810,12 @@ static BOOL BtlCmd_CheckIgnorableAbility(BattleSystem *battleSys, BattleContext 
         if (op == CHECK_HAVE) {
             if (Battler_IgnorableAbility(battleCtx, battleCtx->attacker, battler, ability) == TRUE
                 && battleCtx->battleMons[battler].curHP) {
-                BattleScript_Iter(battleCtx, jump);
+                BattleScript_JumpBy(battleCtx, jump);
                 battleCtx->abilityMon = battler;
             }
         } else if (Battler_IgnorableAbility(battleCtx, battleCtx->attacker, battler, ability) == FALSE
             || battleCtx->battleMons[battler].curHP == 0) {
-            BattleScript_Iter(battleCtx, jump);
+            BattleScript_JumpBy(battleCtx, jump);
             battleCtx->abilityMon = battler;
         }
     }
@@ -7839,7 +7847,7 @@ static BOOL BtlCmd_IfSameSide(BattleSystem *battleSys, BattleContext *battleCtx)
     int battler2 = BattleScript_Battler(battleSys, battleCtx, inBattler2);
 
     if (BattleSystem_GetBattlerSide(battleSys, battler1) == BattleSystem_GetBattlerSide(battleSys, battler2)) {
-        BattleScript_Iter(battleCtx, jumpIfSameSide);
+        BattleScript_JumpBy(battleCtx, jumpIfSameSide);
     }
 
     return FALSE;
@@ -7981,7 +7989,7 @@ static BOOL BtlCmd_IfMovedThisTurn(BattleSystem *battleSys, BattleContext *battl
     int battler = BattleScript_Battler(battleSys, battleCtx, inBattler);
 
     if (Battler_MovedThisTurn(battleCtx, battler) == TRUE) {
-        BattleScript_Iter(battleCtx, jump);
+        BattleScript_JumpBy(battleCtx, jump);
     }
 
     return FALSE;
@@ -8014,10 +8022,10 @@ static BOOL BtlCmd_CheckItemHoldEffect(BattleSystem *battleSys, BattleContext *b
 
     if (op == CHECK_HAVE) {
         if (Battler_HeldItemEffect(battleCtx, battler) == effect) {
-            BattleScript_Iter(battleCtx, jumpIfTrue);
+            BattleScript_JumpBy(battleCtx, jumpIfTrue);
         }
     } else if (Battler_HeldItemEffect(battleCtx, battler) != effect) {
-        BattleScript_Iter(battleCtx, jumpIfTrue);
+        BattleScript_JumpBy(battleCtx, jumpIfTrue);
     }
 
     return FALSE;
@@ -8097,7 +8105,7 @@ static BOOL BtlCmd_TryCamouflage(BattleSystem *battleSys, BattleContext *battleC
     int jumpOnFail = BattleScript_Read(battleCtx);
 
     if (Battler_Ability(battleCtx, battleCtx->attacker) == ABILITY_MULTITYPE) {
-        BattleScript_Iter(battleCtx, jumpOnFail);
+        BattleScript_JumpBy(battleCtx, jumpOnFail);
         return FALSE;
     }
 
@@ -8112,7 +8120,7 @@ static BOOL BtlCmd_TryCamouflage(BattleSystem *battleSys, BattleContext *battleC
         ATTACKING_MON.type2 = type;
         battleCtx->msgTemp = type;
     } else {
-        BattleScript_Iter(battleCtx, jumpOnFail);
+        BattleScript_JumpBy(battleCtx, jumpOnFail);
     }
 
     return FALSE;
@@ -8192,7 +8200,7 @@ static BOOL BtlCmd_CalcNaturalGiftParams(BattleSystem *battleSys, BattleContext 
         battleCtx->movePower = power;
         battleCtx->moveType = Battler_NaturalGiftType(battleCtx, battleCtx->attacker);
     } else {
-        BattleScript_Iter(battleCtx, jumpInvalidItem);
+        BattleScript_JumpBy(battleCtx, jumpInvalidItem);
     }
 
     return FALSE;
@@ -8218,10 +8226,10 @@ static BOOL BtlCmd_TryPluck(BattleSystem *battleSys, BattleContext *battleCtx)
 
     if (DEFENDING_MON.heldItem
         && Battler_IgnorableAbility(battleCtx, battleCtx->attacker, battleCtx->defender, ABILITY_STICKY_HOLD) == TRUE) {
-        BattleScript_Iter(battleCtx, jumpStickyHold);
+        BattleScript_JumpBy(battleCtx, jumpStickyHold);
     } else if ((DEFENDING_MON.heldItem && DEFENDING_MON.moveEffectsData.custapBerry)
         || BattleSystem_PluckBerry(battleSys, battleCtx, battleCtx->defender) != TRUE) {
-        BattleScript_Iter(battleCtx, jumpNoEffect);
+        BattleScript_JumpBy(battleCtx, jumpNoEffect);
     }
 
     return FALSE;
@@ -8244,7 +8252,7 @@ static BOOL BtlCmd_TryFling(BattleSystem *battleSys, BattleContext *battleCtx)
     int jumpNoEffect = BattleScript_Read(battleCtx);
 
     if (BattleSystem_FlingItem(battleSys, battleCtx, battleCtx->attacker) != TRUE) {
-        BattleScript_Iter(battleCtx, jumpNoEffect);
+        BattleScript_JumpBy(battleCtx, jumpNoEffect);
     }
 
     return FALSE;
@@ -8296,9 +8304,9 @@ static BOOL BtlCmd_WaitYesNoResult(BattleSystem *battleSys, BattleContext *battl
         int jumpIfNo = BattleScript_Read(battleCtx);
 
         if (input == PLAYER_INPUT_CANCEL) {
-            BattleScript_Iter(battleCtx, jumpIfNo);
+            BattleScript_JumpBy(battleCtx, jumpIfNo);
         } else {
-            BattleScript_Iter(battleCtx, jumpIfYes);
+            BattleScript_JumpBy(battleCtx, jumpIfYes);
         }
 
         BattleSystem_Record(battleSys, 0, input);
@@ -8352,7 +8360,7 @@ static BOOL BtlCmd_WaitPokemonMenuResult(BattleSystem *battleSys, BattleContext 
         int jumpIfCancel = BattleScript_Read(battleCtx);
 
         if (input == PLAYER_INPUT_CANCEL) {
-            BattleScript_Iter(battleCtx, jumpIfCancel);
+            BattleScript_JumpBy(battleCtx, jumpIfCancel);
         } else {
             battleCtx->switchedPartySlot[BATTLER_US] = input - 1;
         }
@@ -8431,7 +8439,7 @@ static BOOL BtlCmd_CheckStealthRock(BattleSystem *battleSys, BattleContext *batt
             break;
 
         case TYPE_MULTI_IMMUNE:
-            BattleScript_Iter(battleCtx, jumpNoEffect);
+            BattleScript_JumpBy(battleCtx, jumpNoEffect);
             return FALSE;
 
         default:
@@ -8441,7 +8449,7 @@ static BOOL BtlCmd_CheckStealthRock(BattleSystem *battleSys, BattleContext *batt
 
         battleCtx->hpCalcTemp = BattleSystem_Divide(battleCtx->battleMons[battler].maxHP * -1, battleCtx->hpCalcTemp);
     } else {
-        BattleScript_Iter(battleCtx, jumpNoEffect);
+        BattleScript_JumpBy(battleCtx, jumpNoEffect);
     }
 
     return FALSE;
@@ -8476,7 +8484,7 @@ static BOOL BtlCmd_CheckEffectActivation(BattleSystem *battleSys, BattleContext 
         return FALSE;
     }
 
-    BattleScript_Iter(battleCtx, jumpNoEffect);
+    BattleScript_JumpBy(battleCtx, jumpNoEffect);
     return FALSE;
 }
 
@@ -8523,10 +8531,10 @@ static BOOL BtlCmd_CheckChatterActivation(BattleSystem *battleSys, BattleContext
         }
 
         if (BattleSystem_RandNext(battleSys) % 100 > effectChance) {
-            BattleScript_Iter(battleCtx, jumpNoEffect);
+            BattleScript_JumpBy(battleCtx, jumpNoEffect);
         }
     } else {
-        BattleScript_Iter(battleCtx, jumpNoEffect);
+        BattleScript_JumpBy(battleCtx, jumpNoEffect);
     }
 
     return FALSE;
@@ -8685,7 +8693,7 @@ static BOOL BtlCmd_TryEscape(BattleSystem *battleSys, BattleContext *battleCtx)
     int battler = BattleScript_Battler(battleSys, battleCtx, inBattler);
 
     if (Battler_CanEscape(battleSys, battleCtx, battler)) {
-        BattleScript_Iter(battleCtx, jumpOnFail);
+        BattleScript_JumpBy(battleCtx, jumpOnFail);
     }
 
     return FALSE;
@@ -8860,7 +8868,7 @@ static BOOL BtlCmd_TriggerAbilityOnHit(BattleSystem *battleSys, BattleContext *b
     int jumpNoEffect = BattleScript_Read(battleCtx);
 
     if (BattleSystem_TriggerAbilityOnHit(battleSys, battleCtx, &battleCtx->scriptTemp) == FALSE) {
-        BattleScript_Iter(battleCtx, jumpNoEffect);
+        BattleScript_JumpBy(battleCtx, jumpNoEffect);
     }
 
     return FALSE;
@@ -9016,7 +9024,7 @@ static BOOL BtlCmd_CheckBlackOut(BattleSystem *battleSys, BattleContext *battleC
         }
 
         if (aliveMons == 0) {
-            BattleScript_Iter(battleCtx, jumpIfWhiteOut);
+            BattleScript_JumpBy(battleCtx, jumpIfWhiteOut);
         }
     } else {
         Party *party = BattleSystem_GetParty(battleSys, battler);
@@ -9032,7 +9040,7 @@ static BOOL BtlCmd_CheckBlackOut(BattleSystem *battleSys, BattleContext *battleC
         }
 
         if (aliveMons == 0) {
-            BattleScript_Iter(battleCtx, jumpIfWhiteOut);
+            BattleScript_JumpBy(battleCtx, jumpIfWhiteOut);
         }
     }
 
@@ -9074,7 +9082,7 @@ static BOOL BtlCmd_BoostRandomStatBy2(BattleSystem *battleSys, BattleContext *ba
         battleCtx->sideEffectDirectFlags = MOVE_SUBSCRIPT_PTR_ATTACK_UP_2_STAGES + stats[BattleSystem_RandNext(battleSys) % validStats];
         battleCtx->sideEffectDirectFlags |= MOVE_SIDE_EFFECT_TO_DEFENDER;
     } else {
-        BattleScript_Iter(battleCtx, jumpNoValidBoosts);
+        BattleScript_JumpBy(battleCtx, jumpNoValidBoosts);
     }
 
     return FALSE;
@@ -9130,7 +9138,7 @@ static BOOL BtlCmd_TryRecycle(BattleSystem *battleSys, BattleContext *battleCtx)
         battleCtx->msgItemTemp = battleCtx->recycleItem[battleCtx->attacker];
         battleCtx->recycleItem[battleCtx->attacker] = ITEM_NONE;
     } else {
-        BattleScript_Iter(battleCtx, jumpNoRecyclableItem);
+        BattleScript_JumpBy(battleCtx, jumpNoRecyclableItem);
     }
 
     return FALSE;
@@ -9152,7 +9160,7 @@ static BOOL BtlCmd_TriggerHeldItemOnHit(BattleSystem *battleSys, BattleContext *
     int jumpNoEffects = BattleScript_Read(battleCtx);
 
     if (BattleSystem_TriggerHeldItemOnHit(battleSys, battleCtx, &battleCtx->scriptTemp) == FALSE) {
-        BattleScript_Iter(battleCtx, jumpNoEffects);
+        BattleScript_JumpBy(battleCtx, jumpNoEffects);
     }
 
     return FALSE;
@@ -9274,10 +9282,10 @@ static BOOL BtlCmd_TryRestoreStatusOnSwitch(BattleSystem *battleSys, BattleConte
 
         if (battleCtx->battleMons[battler].ability != ABILITY_NATURAL_CURE
             && Ability_ForbidsStatus(battleCtx, ability, status) == FALSE) {
-            BattleScript_Iter(battleCtx, jumpNoStatusRestore);
+            BattleScript_JumpBy(battleCtx, jumpNoStatusRestore);
         }
     } else {
-        BattleScript_Iter(battleCtx, jumpNoStatusRestore);
+        BattleScript_JumpBy(battleCtx, jumpNoStatusRestore);
     }
 
     return FALSE;
@@ -9303,7 +9311,7 @@ static BOOL BtlCmd_CheckSubstitute(BattleSystem *battleSys, BattleContext *battl
     int battler = BattleScript_Battler(battleSys, battleCtx, inBattler);
     if ((battleCtx->battleMons[battler].statusVolatile & VOLATILE_CONDITION_SUBSTITUTE)
         || (battleCtx->selfTurnFlags[battler].statusFlags & SELF_TURN_FLAG_SUBSTITUTE_HIT)) {
-        BattleScript_Iter(battleCtx, jumpSubActive);
+        BattleScript_JumpBy(battleCtx, jumpSubActive);
     }
 
     return FALSE;
@@ -9323,7 +9331,7 @@ static BOOL BtlCmd_CheckIgnoreWeather(BattleSystem *battleSys, BattleContext *ba
 
     if (BattleSystem_CountAbility(battleSys, battleCtx, COUNT_ALIVE_BATTLERS, 0, ABILITY_CLOUD_NINE)
         || BattleSystem_CountAbility(battleSys, battleCtx, COUNT_ALIVE_BATTLERS, 0, ABILITY_AIR_LOCK)) {
-        BattleScript_Iter(battleCtx, jumpIfActive);
+        BattleScript_JumpBy(battleCtx, jumpIfActive);
     }
 
     return FALSE;
@@ -9366,7 +9374,7 @@ static BOOL BtlCmd_TriggerHeldItemOnPivotMove(BattleSystem *battleSys, BattleCon
     int jumpNoEffects = BattleScript_Read(battleCtx);
 
     if (BattleSystem_TriggerHeldItemOnPivotMove(battleSys, battleCtx, &battleCtx->scriptTemp) == FALSE) {
-        BattleScript_Iter(battleCtx, jumpNoEffects);
+        BattleScript_JumpBy(battleCtx, jumpNoEffects);
     }
 
     return FALSE;
@@ -9455,7 +9463,7 @@ static BOOL BtlCmd_CheckSafariGameDone(BattleSystem *battleSys, BattleContext *b
 
     if ((BattleSystem_GetPartyCount(battleSys, BATTLER_US) != MAX_PARTY_SIZE || PCBoxes_FirstEmptyBox(battleSys->pcBoxes) != MAX_PC_BOXES)
         && battleSys->safariBalls) {
-        BattleScript_Iter(battleCtx, jumpNotOver);
+        BattleScript_JumpBy(battleCtx, jumpNotOver);
     }
 
     return FALSE;
@@ -9523,7 +9531,7 @@ static BOOL BtlCmd_CheckCurMoveIsType(BattleSystem *battleSys, BattleContext *ba
     int jumpIfType = BattleScript_Read(battleCtx);
 
     if (CURRENT_MOVE_DATA.type == type) {
-        BattleScript_Iter(battleCtx, jumpIfType);
+        BattleScript_JumpBy(battleCtx, jumpIfType);
     }
 
     return FALSE;
@@ -9601,10 +9609,36 @@ static BOOL BtlCmd_End(BattleSystem *battleSys, BattleContext *battleCtx)
  */
 static int BattleScript_Read(BattleContext *battleCtx)
 {
-    int data = battleCtx->battleScript[battleCtx->scriptCursor];
+    int data;
+
+    if (!BattleScript_CursorInScript(battleCtx->scriptCursor, battleCtx->scriptWordCount)) {
+        BattleSystem_StopMalformedScript("script operand is outside the loaded script",
+            (int)battleCtx->scriptNarc, battleCtx->scriptFile, battleCtx->scriptCursor,
+            battleCtx->scriptWordCount * 4, battleCtx->scriptStackPointer);
+    }
+    data = battleCtx->battleScript[battleCtx->scriptCursor];
     battleCtx->scriptCursor++;
 
     return data;
+}
+
+static int BattleScript_FetchOpcode(BattleContext *battleCtx, int opcodeCount)
+{
+    int opcode;
+
+    if (!BattleScript_CursorInScript(battleCtx->scriptCursor, battleCtx->scriptWordCount)) {
+        BattleSystem_StopMalformedScript("script cursor is outside the loaded script",
+            (int)battleCtx->scriptNarc, battleCtx->scriptFile, battleCtx->scriptCursor,
+            battleCtx->scriptWordCount * 4, battleCtx->scriptStackPointer);
+    }
+    opcode = battleCtx->battleScript[battleCtx->scriptCursor];
+    if (opcode < 0 || opcode >= opcodeCount) {
+        BattleSystem_StopMalformedScript("script opcode is not a battle command",
+            (int)battleCtx->scriptNarc, battleCtx->scriptFile, battleCtx->scriptCursor,
+            battleCtx->scriptWordCount * 4, battleCtx->scriptStackPointer);
+    }
+
+    return opcode;
 }
 
 /**
@@ -9615,7 +9649,30 @@ static int BattleScript_Read(BattleContext *battleCtx)
  */
 static void BattleScript_Iter(BattleContext *battleCtx, int i)
 {
-    battleCtx->scriptCursor += i;
+    int target;
+
+    // Stepping over an opcode may land one past the last word, because a
+    // script can end with the command that replaces it. Anything that then
+    // tries to read or fetch from there stops instead.
+    if (!BattleScript_StepTarget(battleCtx->scriptCursor, i, battleCtx->scriptWordCount, 1, &target)) {
+        BattleSystem_StopMalformedScript("script cursor step is outside the loaded script",
+            (int)battleCtx->scriptNarc, battleCtx->scriptFile, battleCtx->scriptCursor,
+            battleCtx->scriptWordCount * 4, battleCtx->scriptStackPointer);
+    }
+    battleCtx->scriptCursor = target;
+}
+
+// A jump the script asked for has to land on a word of the loaded script.
+static void BattleScript_JumpBy(BattleContext *battleCtx, int i)
+{
+    int target;
+
+    if (!BattleScript_StepTarget(battleCtx->scriptCursor, i, battleCtx->scriptWordCount, 0, &target)) {
+        BattleSystem_StopMalformedScript("script jump target is outside the loaded script",
+            (int)battleCtx->scriptNarc, battleCtx->scriptFile, battleCtx->scriptCursor,
+            battleCtx->scriptWordCount * 4, battleCtx->scriptStackPointer);
+    }
+    battleCtx->scriptCursor = target;
 }
 
 /**

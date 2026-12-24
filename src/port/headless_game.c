@@ -778,9 +778,9 @@ int HeadlessGame_State(const char *line, char *reply, size_t cap) {
             if (!mon || mon->species == 0) continue;
             const char *sp = Headless_NameOf(kHeadlessSpecies, kHeadlessSpeciesCount, mon->species);
             const char *held = Headless_NameOf(kHeadlessItems, kHeadlessItemsCount, mon->heldItem);
-            OutFmt(&o, "%s{\"battler\":%d,\"species\":\"%s\",\"species_id\":%d,\"level\":%d,\"hp\":%d,\"max_hp\":%d,\"held_item\":\"%s\",\"form\":%d,\"mega\":%s,\"can_mega\":%s}",
+            OutFmt(&o, "%s{\"battler\":%d,\"species\":\"%s\",\"species_id\":%d,\"level\":%d,\"hp\":%d,\"max_hp\":%d,\"held_item\":\"%s\",\"status\":%u,\"exp\":%u,\"form\":%d,\"mega\":%s,\"can_mega\":%s}",
               i ? "," : "", i, sp ? sp : "SPECIES_?", mon->species, mon->level, mon->curHP, (int)mon->maxHP, held ? held : "ITEM_NONE",
-              mon->formNum, ctx->megaEvolutionUsed[i] ? "true" : "false",
+              mon->status, mon->exp, mon->formNum, ctx->megaEvolutionUsed[i] ? "true" : "false",
               (sBattleSys && Battler_CanMegaEvolve(sBattleSys, ctx, i)) ? "true" : "false");
         }
         OutFmt(&o, "]}");

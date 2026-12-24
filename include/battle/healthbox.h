@@ -84,7 +84,8 @@ typedef struct HealthBox {
     u8 unused_4F_2 : 1;
     u8 numberMode : 1;
     u8 hdVisible : 1;
-    u8 padding : 3;
+    u8 fastHPGaugeActive : 1; // a Fast HP bar is mid-animation, so hpTemp can legitimately be zero
+    u8 padding : 2;
     SysTask *bobbingAnimTask;
     u16 degrees;
 } HealthBox;
@@ -131,6 +132,12 @@ void Healthbox_ToggleHPDisplayMode(HealthBox *healthbox);
  */
 void HealthBox_CalcHP(HealthBox *healthbox, int damage);
 s32 Healthbox_DrawHPBar(HealthBox *healthbox);
+
+// The step that bounds a Fast HP bar at 36 advancing ticks, from the maximum
+// and the damage HealthBox_CalcHP clamped. Only the HP command task uses it:
+// bag items and EXP keep the classic rate.
+s32 HealthBox_FastHPGaugeStep(s32 maxHP, s32 clampedDamage);
+s32 Healthbox_DrawHPBarWithStep(HealthBox *healthbox, s32 step);
 void HealthBox_CalcExp(HealthBox *healthbox, int expReward);
 s32 Healthbox_DrawExpBar(HealthBox *healthbox);
 void Healthbox_Activate(HealthBox *healthbox);

@@ -2798,6 +2798,25 @@ static SIM_HudHD_Rect HdHudCardRect(u8 healthboxType)
     }
 }
 
+// What the card shows while a bar moves. An idle hpTemp of zero means no
+// animation, which is why this can't just accept zero: only a Fast HP task
+// that says it's mid-animation gets its zero endpoint believed.
+static void HdHudAnimatedHP(const HealthBox *hb, float *animHp, int *dispHp)
+{
+    if (hb->hpTemp != (-0x7fffffff - 1) && (hb->hpTemp > 0 || hb->fastHPGaugeActive)) {
+        if (hb->maxHP < 48) {
+            *animHp = (float)hb->hpTemp / 256.0f;
+            *dispHp = (hb->hpTemp >> 8) + ((hb->hpTemp & 0xFF) > 0 ? 1 : 0);
+        } else {
+            *animHp = (float)hb->hpTemp;
+            *dispHp = hb->hpTemp;
+        }
+    } else {
+        *animHp = (float)hb->curHP;
+        *dispHp = hb->curHP;
+    }
+}
+
 static void HdHudFillCard(BattleSystem *battleSys, const HealthBox *hb, SIM_HudHD_Card *card)
 {
     u32 battleType = BattleSystem_GetBattleType(battleSys);
@@ -2862,18 +2881,7 @@ static void HdHudFillCard(BattleSystem *battleSys, const HealthBox *hb, SIM_HudH
         card->gender = SIM_HUDHD_GENDER_NONE;
     }
 
-    if (hb->hpTemp != (-0x7fffffff - 1) && hb->hpTemp > 0) {
-        if (hb->maxHP < 48) {
-            animHp = (float)hb->hpTemp / 256.0f;
-            dispHp = (hb->hpTemp >> 8) + ((hb->hpTemp & 0xFF) > 0 ? 1 : 0);
-        } else {
-            animHp = (float)hb->hpTemp;
-            dispHp = hb->hpTemp;
-        }
-    } else {
-        animHp = (float)hb->curHP;
-        dispHp = hb->curHP;
-    }
+    HdHudAnimatedHP(hb, &animHp, &dispHp);
 
     card->maxHp = hb->maxHP;
     card->hp = dispHp;
