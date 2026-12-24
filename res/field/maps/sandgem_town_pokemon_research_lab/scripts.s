@@ -159,7 +159,7 @@ SandgemTownLab_OnFrame_GetPokedexWaiting:
     End
 SandgemTownLab_OnFrame_GetPokedexStart:
     LockAll
-        ApplyMovement 3, SandgemTownLab_Movement_CounterpartWalkToProfRowan
+    ApplyMovement 3, SandgemTownLab_Movement_CounterpartWalkToProfRowan
     ApplyMovement LOCALID_PLAYER, SandgemTownLab_Movement_PlayerWalkToProfRowan
     ApplyMovement LOCALID_ARC1_GARIUS, SandgemTownPokemonResearchLab_Movement_Arc1GariusBounce
     WaitMovement
