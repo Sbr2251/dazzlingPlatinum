@@ -19,7 +19,7 @@ NAMES = {
     "vb_trunk": "ef_bark", "vb_falls": "ef_falls", "vb_foam": "ef_foam", "vb_eddy": "ef_eddy", "vb_ripple": "ef_ripple", "vb_oak": "ef_oak", "vb_crown": "ef_crown", "vb_sun": "ef_sun",
     "vb_root": "ef_root", "vb_void": "ef_void",
 }
-SMOOTH, LEVEL = {"ef_rock", "ef_rock_b", "ef_drift"}, {"ef_blades", "ef_worn", "ef_lip", "ef_lip_moss", "ef_fringe", "ef_fringe_m", "ef_bank", "ef_root", "ef_moss", "ef_leaf", "ef_bloom", "ef_litter"}
+SMOOTH, LEVEL = {n + k for n in ("ef_rock", "ef_rock_b", "ef_drift") for k in ("", "_1", "_2", "_3", "_4", "_5", "_6")}, {"ef_blades", "ef_worn", "ef_lip", "ef_lip_moss", "ef_fringe", "ef_fringe_m", "ef_bank", "ef_root", "ef_moss", "ef_leaf", "ef_bloom", "ef_litter"}
 LEAF = "063318 09491f 0d6128 117931 15903b 1aa444 21b54d 2ec458 40d166 57dd78 73e88d 93f1a6 b4f8c1 d4fce0 ebffef f6fff8"
 MOSS = "04201a 073022 0a402a 0c5032 10603a 157042 1b7f4a 268e54 389e62 52ae74 70d98a 92e6a5 b4f0c1 d4f8de ebfdf0 f6fff8"
 BROW = "0a3a1a 0c4a20 0f6229 137a32 17913b 1ca545 26b850 38c95e 54d876 78e592 9df0b0 c4f8cf e4fdea ffffff ffffff ffffff"
@@ -92,12 +92,17 @@ def extra_textures(base, lip, fringe):
         t = int(5 + 4 * abs(math.sin(i * .9)) + r2.randint(0, 5))
         blades[16 - t:, i] = np.linspace(9, 5, t).astype(int)
     out["ef_blades"] = (blades, hexes("0a3a1a 0e4a1c 15611f 1d7a24 27932a 36ab30 4cc238 68d642 88e650 a8f268 c6f98c dffcb4 f0fed8 ffffff ffffff ffffff"))
-    vine = np.zeros((32, 32), int)                    # yellow-green creeper for the walls
-    for _ in range(46):
-        a, b = r2.randint(2, 29), r2.randint(0, 27)
-        if r2.rand() < 1.1 - b / 32:
-            vine[b:b + 4, a:a + 3] = [[0, 9, 0], [7, 10, 8], [5, 8, 6], [0, 4, 0]]
-    out["ef_vine"] = (vine, hexes("1c2a08 2f4410 44601a 5b7a22 73922a 8aa834 a0ba40 b4ca50 c8d864 dae47e eaf09c f6f8c0 ffffff ffffff ffffff ffffff"))
+    vine = np.zeros((32, 32), int)                    # ivy for the walls: a few strands of unequal length, leaves in pairs
+    for i, a in enumerate((3, 8, 12, 19, 24, 28)):
+        t = (19, 27, 12, 30, 16, 23)[i]
+        for b in range(t):
+            c = a + round(1.2 * math.sin(b * .35 + i * 2))
+            vine[b, c] = 4
+            if b % 3 == i % 3:
+                w = 2 if b < t * .7 else 1
+                vine[b, max(0, c - w):c], vine[b, c + 1:c + 1 + w] = 7 + b % 2, 6 + (b + i) % 3
+                vine[min(31, b + 1), max(0, c - w):c + w + 1] = 5
+    out["ef_vine"] = (vine, hexes("0a2410 0f3214 153f18 1b4c1c 226024 2c742c 398a34 4a9e3e 60b24a 7cc45c 9ed878 c0e89a ffffff ffffff ffffff ffffff"))
     cap = np.where(np.hypot(x[:16, :16] - 7.5, y[:16, :16] - 7.5) < 7.6, np.where((x[:16, :16] * 5 + y[:16, :16] * 3) % 11 < 2, 11, 5), 2)
     out["ef_redcap"] = (cap, hexes("3a0c0a 5c1410 7e1c16 a0261c bc3224 d24030 e05444 ea6e5e f28c7e f8b0a4 fcd4cc fff4ec ffffff ffffff ffffff ffffff"))
     rng = np.random.RandomState(17)                   # the walnut bank: upright grain, dark crevices, no brow of its own, seamless both ways
@@ -146,6 +151,9 @@ def pack(lip, fringe, pine, stones, eddy):
             images["ef_brink"], anims["ef_brink"] = (brink()[0], images["ef_falls"][1]), (2, brink())
             images["ef_eddy"], anims["ef_eddy"] = eddy
             images["ef_dusk"] = (np.full((8, 8), 1), hexes("000000 " * 16))
+            for name in DEEP:                          # the same rock and roots, further and further from the light
+                for k, v in enumerate((.87, .72, .56, .40, .25, .12), 1):
+                    images[f"{name}_{k}"] = (images[name][0], [tuple(int(c * v * t) for c, t in zip(q, (1.0, .95, .88) if name == "ef_drift" else (.98, .98, 1.02))) for q in images[name][1]])
             del images["ef_cliff"]
             return images, anims
         woodland.textures = textures
@@ -175,17 +183,20 @@ class ForestSurface(Surface):
         if self.ground(*low) in ("step", "water") or drop < .5:
             return
         pts, ns = self.curves[e], self.normal[e]
+        if ns[1][1] < .35:                            # from the side it would be a bright ribbon
+            return
         rows = []
         for out, up in ((-.02, .30), (.17, .02)):
             rows.append([(p[0] + n[0] * (self.foot(e, i) + out), hb[0] + (hb[1] - hb[0]) * i / 2 + up, p[1] + n[1] * (self.foot(e, i) + out)) for i, (p, n) in enumerate(zip(pts, ns))])
         self._strip(m, "ef_blades", cx0, [(rows[0], .02), (rows[1], .98)], e)
         x, z = low
-        if e[2] == "h" and ns[1][1] > .6 and drop > 1.4 and noise(x * .3, z * .3, 71) > .22:                # creeper on a sunny wall
+        if e[2] == "h" and ns[1][1] > .6 and drop > 1.4 and noise(x * .3, z * .3, 71) > .34:                # creeper on a sunny wall
             a, b = pts[0], pts[-1]
             t = hb[0] + drop - .1
             m.face("ef_vine", [(a[0] - cx0, t, a[1] + .16), (a[0] - cx0, t - 1.5, a[1] + .34), (b[0] - cx0, t - 1.5, b[1] + .34), (b[0] - cx0, t, b[1] + .16)], [(0, 0), (0, 1), (1, 1), (1, 0)], (0, .2, 1))
 
 
+DEEP = ("ef_rock", "ef_rock_b", "ef_drift", "ef_stone")     # what grows darker down a pit
 LOGS, STUMPS = 9, 13                                       # how many of each, spread along the way
 BOULDERS = [(26, 84), (21, 67), (31, 62), (20, 53), (34, 53), (55, 52), (64, 60), (58, 73), (48, 73), (46, 63), (43, 56), (52, 33), (62, 35), (69, 42), (75, 42),
             (83, 40), (71, 38), (79, 34), (76, 23), (68, 17), (83, 16), (56, 80), (67, 74), (83, 71), (51, 58)]
@@ -393,15 +404,6 @@ class Forest:
         for x, z, h, s, k in self.litter:
             if cx0 <= x < cx0 + 32 and cz0 <= z < cz0 + 32:
                 m.flat("ef_litter", x - cx0 - s, z - s * .8, x - cx0 + s, z + s * .8, h + .027, turn[k])
-        for z in range(cz0, cz0 + 32):                # the pits grow darker the deeper you look
-            x = cx0
-            while x < cx0 + 32:
-                n = 0
-                while x + n < cx0 + 32 and L.surf[z][x + n] == "void" and L.h[z][x + n] == L.h[z][x]:
-                    n += 1
-                for k in (.08, .15, .22, .29, .36, .43, .50, .57, .64, .71, .78) if n else ():
-                    m.flat("ef_dusk", x - cx0 - .3, z, x + n - cx0 + .3, z + 1, L.level(x, z) + F.PIT * (1 - k))
-                x += max(1, n)
         mine = lambda x, z: (cx0 <= x or cx0 == 0) and (x < cx0 + 32 or cx0 == 64) and (cz0 <= z or cz0 == 0) and (z < cz0 + 32 or cz0 == 64)  # noqa: E731
         for x, z, h, s, sun, near in sorted(self.trees, key=lambda t: t[1]):
             if mine(x, z):

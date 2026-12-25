@@ -38,9 +38,32 @@ DATA = ROOT / "res/field/mapmodels/data"
 class Mesh(R.Mesh):
     """Takes z from the top of the whole forest and stores it from the top of the chunk."""
 
-    def __init__(self, defs, cz0):
+    def __init__(self, defs, L, cx0, cz0):
         super().__init__(defs)
-        self.cz0 = cz0
+        self.L, self.cx0, self.cz0 = L, cx0, cz0
+
+    def _deep(self, mat, pts):
+        """Down a pit the light goes: the deeper, the darker."""
+        mat = D.NAMES.get(mat, mat)
+        if mat not in D.DEEP and mat != "ef_root":
+            return mat
+        x, y, z = (sum(p[k] for p in pts) / len(pts) for k in range(3))
+        for a, b in ((0, 0), (0, .4), (.4, 0), (-.4, 0), (0, -.4)):           # the pit it hangs over, or stands against
+            s, t = int(x + self.cx0 + a), int(z + b)
+            if 0 <= s < 96 and 0 <= t < 96 and self.L.surf[t][s] == "void":
+                d = (self.L.level(s, t) + F.PIT - y) / F.PIT
+                k = min(6, max(0, int(d * 7.5 + .3)))
+                if mat == "ef_root":
+                    return None if k else mat                      # no leaf mould in mid-air
+                return f"{mat}_{k}" if k else mat
+        return mat
+
+    def quad(self, mat, *pts_uv):
+        mat = self._deep(mat, pts_uv[:4])
+        return super().quad(mat, *pts_uv) if mat else None
+
+    def tri(self, mat, *pts_uv):
+        return super().tri(self._deep(mat, pts_uv[:3]), *pts_uv)
 
     def _part(self, mat):
         return super()._part(D.NAMES.get(mat, mat))
@@ -94,14 +117,36 @@ def great_tree(m, lx, z, h, floor):
                (lx + dx + rad, h + y - rad * .24, z + dz + rad * .6), (lx + dx + rad, h + y + rad * .24, z + dz - rad * .6), [(0, 0), (0, 2), (2, 2), (2, 0)])
     foot, zr = floor, 45.0
     # each root: where it leaves the trunk, where it goes over the rim, where it lands, thickness
-    for x0, x1, x2, zl, r in ((-1.7, -1.3, -1.0, 47.0, .62), (-.5, .2, .7, 47.6, .80), (1.2, 2.0, 1.9, 47.0, .50), (2.3, 6.9, 8.4, 48.6, .60), (-2.5, -2.9, -2.2, 46.7, .44)):
+    for x0, x1, x2, zl, r in ((-1.7, -1.3, -1.0, 46.1, .62), (-.5, .2, .7, 47.6, .80), (1.2, 2.0, 1.9, 47.0, .50), (2.3, 6.9, 8.4, 48.6, .60), (-2.5, -2.5, -2.0, 46.0, .44), (-.9, -.5, -.2, 45.9, .5)):
         k = 1 if x2 > x1 else -1
         floor = foot(lx + x2)
         d = h - floor
-        tube(m, "ef_drift", curve([
-            (lx + x0 * .7, h + 1.7, z + .9, r * 1.7), (lx + x0, h + .8, z + 1.8, r * 1.4), (lx + x0 * .5 + x1 * .5, h + .42, (z + 1.8 + zr) / 2, r * 1.15), (lx + x1, h + .20, zr - .2, r),
-            (lx + x1 + (x2 - x1) * .3, h - d * .16, zr + .75, r * .95), (lx + x1 + (x2 - x1) * .55, h - d * .50, zr + (zl - zr) * .35, r * .82),
-            (lx + x1 + (x2 - x1) * .85, h - d * .84, zr + (zl - zr) * .62, r * .70), (lx + x2, floor + .18, zl, r * .55), (lx + x2 + .7 * k, floor - .3, zl + 1.1, r * .3)]))
+        way = [(lx + x0 * .7, h + 1.7, z + .9, r * 1.7), (lx + x0, h + .8, z + 1.8, r * 1.4), (lx + x0 * .5 + x1 * .5, h + .42, (z + 1.8 + zr) / 2, r * 1.15), (lx + x1, h + .20, zr - .2, r)]
+        if d < 2:                                      # it stays on the lawn and thins out along the grass
+            way += [(lx + x2, floor + .16, zl, r * .62), (lx + x2 + .25, floor + .08, zl + .7, r * .42), (lx + x2 + .15, floor + .02, zl + 1.4, r * .24), (lx + x2 + .4, floor - .02, zl + 2.0, r * .10), (lx + x2 + .5, floor - .10, zl + 2.4, .02)]
+        else:
+            way += [(lx + x1 + (x2 - x1) * .3, h - d * .16, zr + .75, r * .95), (lx + x1 + (x2 - x1) * .55, h - d * .50, zr + (zl - zr) * .35, r * .82),
+                    (lx + x1 + (x2 - x1) * .85, h - d * .84, zr + (zl - zr) * .62, r * .70), (lx + x2, floor + .18, zl, r * .55), (lx + x2 + .7 * k, floor - .3, zl + 1.1, r * .3)]
+        tube(m, "ef_drift", curve(way))
+
+
+def bole(m, x, z, h, r, top):
+    """What's left of another great tree: a broken trunk, roots spread, hollow at the top."""
+    n = 12
+    ring = lambda q, y, j=0: [(x + math.sin(2 * math.pi * i / n) * q * (1 + .15 * math.sin(i * 2.1)), h + y + j * (.45 * math.sin(i * 2.7) + .3 * math.sin(i * 1.3)),  # noqa: E731
+                               z + math.cos(2 * math.pi * i / n) * q * .9 * (1 + .15 * math.sin(i * 2.1))) for i in range(n + 1)]
+    m.flat("ef_root", x - r * 1.9, z - r * 1.5, x + r * 1.9, z + r * 1.8, h + .026)
+    rows = [(r * 1.45, -.3, 0), (r * 1.12, .35, 0), (r, 1.1, 0), (r * .94, top, 1)]
+    for (a, y0, j0), (b, y1, j1) in zip(rows, rows[1:]):
+        p, q = ring(a, y0, j0), ring(b, y1, j1)
+        for i in range(n):
+            t = 2 * math.pi * (i + .5) / n
+            if math.cos(t) > -.6:
+                m.face("ef_drift", [q[i], p[i], p[i + 1], q[i + 1]], [(i * .5, -y1 * .3), (i * .5, -y0 * .3), (i * .5 + .5, -y0 * .3), (i * .5 + .5, -y1 * .3)], (math.sin(t), .1, math.cos(t)))
+    p, q = ring(r * .94, top, 1), ring(r * .62, top - .35, 1)
+    for i in range(n):
+        m.up("ef_rings", [q[i], p[i], p[i + 1], q[i + 1]], [(.5 + .3 * math.sin(i), .8), (.5 + .3 * math.sin(i), .98), (.6 + .3 * math.sin(i), .98), (.6 + .3 * math.sin(i), .8)])
+        m.tri("ef_dark", (x, h + top - .7, z), q[i], q[i + 1], [(.5, .5), (0, 1), (1, 1)])
 
 
 def curve(p, n=3):
@@ -157,8 +202,9 @@ def crack_roots(m, cx0, h, roots):
 def chasm(m, cx0):
     """The great roots over the chasm: two arches behind the bridge, and what hangs from them into the dark."""
     r = lambda *p: root(m, *[(x - cx0, y, z, t) for x, y, z, t in p])  # noqa: E731
-    r((70.6, 9.3, 36.3, .30), (70.3, 9.9, 37.2, .52), (70.2, 10.2, 38.3, .74), (70.6, 10.7, 39.6, .90), (71.8, 11.4, 41.0, .96), (73.8, 11.6, 41.8, .92), (76.4, 10.6, 42.0, .84), (78.0, 8.6, 42.5, .74), (78.2, 5.4, 43.1, .5), (77.8, 2.4, 43.4, .2))
-    r((69.6, 9.4, 37.6, .16), (69.9, 9.9, 38.3, .32), (70.3, 10.2, 39.2, .36), (71.2, 9.6, 40.6, .40), (72.6, 8.2, 42.2, .52), (74.8, 6.0, 43.4, .54), (76.0, 3.5, 43.8, .42), (76.6, 1.4, 44.0, .16))
+    bole(m, 70.5 - cx0, 37.5, 9.5, 1.15, 2.6)
+    r((70.4, 9.6, 37.3, .95), (70.3, 10.3, 38.0, .92), (70.3, 10.5, 38.7, .88), (70.6, 10.7, 39.6, .90), (71.8, 11.4, 41.0, .96), (73.8, 11.6, 41.8, .92), (76.4, 10.6, 42.0, .84), (78.0, 8.6, 42.5, .74), (78.2, 5.4, 43.1, .5), (77.8, 2.4, 43.4, .2))
+    r((69.4, 11.0, 37.6, .5), (69.5, 10.6, 38.3, .46), (70.1, 10.3, 39.2, .42), (71.2, 9.6, 40.6, .40), (72.6, 8.2, 42.2, .52), (74.8, 6.0, 43.4, .54), (76.0, 3.5, 43.8, .42), (76.6, 1.4, 44.0, .16))
     for x, y, z, t, dx in ((71.6, 11.0, 41.4, .32, -.5), (73.0, 11.4, 41.9, .42, .3), (75.0, 11.0, 42.2, .30, .3), (76.9, 9.9, 42.4, .30, -.4)):
         r((x, y, z, t), (x + dx * .4, y - 1.8, z + .6, t * .95), (x + dx, y - 4.2, z + .9, t * .8), (x + dx * 1.5, y - 6.4, z + 1.2, t * .5), (x + dx * 1.8, y - 8.0, z + 1.3, t * .15))
     r((71.2, 6.3, 54.2, .4), (72.0, 6.6, 53.0, .5), (73.0, 5.4, 51.8, .5), (74.4, 3.2, 51.0, .42), (75.4, 1.4, 50.6, .15))                  # one more, reaching back from the near side
@@ -169,7 +215,7 @@ def chasm(m, cx0):
 
 def log_gate(m, cx0):
     """The way out goes through a fallen trunk, lying east to west. Its broken end is cut slantwise, so the camera sees into it."""
-    x0, x1, zc, h, ro, ri = 86.95 - cx0, 91.5 - cx0, 37.0, 8.0, 1.96, 1.52
+    x0, x1, zc, h, ro, ri = 86.95 - cx0, 91.5 - cx0, 37.0, 8.0, 2.04, 1.44
     n = 12
     ang = [math.radians(-116 + 232 * i / n) for i in range(n + 1)]
     front = lambda a: x0 + .72 * math.sin(a) + .16 * math.cos(a) + .08 * math.sin(a * 7)  # noqa: E731
@@ -268,7 +314,7 @@ def build(dressed, quiet=False):
     surface = D.ForestSurface(L)
     for cid, (cx, cz) in F.CHUNKS.items():
         cx0, cz0 = cx * 32, cz * 32
-        m = Mesh(defs, cz0)
+        m = Mesh(defs, L, cx0, cz0)
         surface.draw(m, cx0, cz0)
         D.NAMES["vb_bark"] = "ef_riser"
         R.steps(m, L, cx0, [s for s in F.STEPS if cz0 <= s[1] < cz0 + 32], stone={x for x, z in F.STONE_STEPS if cz0 <= z < cz0 + 32})
@@ -281,12 +327,15 @@ def build(dressed, quiet=False):
                 for p, q in zip(xs, xs[1:]):
                     u, v = (p - xs[0]) / (xs[-1] - xs[0]), (q - xs[0]) / (xs[-1] - xs[0])
                     m.up("ef_worn", [(p - cx0, y(p), z0 + .1), (p - cx0, y(p), z1 - .1), (q - cx0, y(q), z1 - .1), (q - cx0, y(q), z0 + .1)], [(u, 0), (u, 1), (v, 1), (v, 0)])
+        for i, (x, z, w, d) in enumerate(F.WORN):                     # and on, thinning out, to where the path goes next
+            if cx0 <= x < cx0 + 32 and cz0 <= z < cz0 + 32:
+                lx = x - cx0
+                m.flat("ef_worn", lx - w / 2, z - d / 2, lx + w / 2, z + d / 2, L.level(int(x), int(z)) + .026 + .002 * (i % 3), ((0, 0, 1, 1), (1, 0, 0, 1), (0, 1, 1, 0))[i % 3])
         if (cx, cz) == (1, 1):
             plank_bridge(m, cx0, F.BRIDGE)
             falls(m, cx0)
             great_tree(m, 39.4 - cx0, 41.2, 10.8, lambda x: 4 if x + cx0 > 48 else F.POOL if x + cx0 > 39.2 else 10)
-        if (cx, cz) == (1, 2):                                        # a buttress root along the foot of the bank
-            root(m, (54.2 - cx0, 7.2, 68.6, .5), (55.0 - cx0, 6.6, 69.5, .56), (56.0 - cx0, 5.5, 70.2, .5), (57.2 - cx0, 5.15, 70.5, .4), (58.6 - cx0, 5.0, 70.4, .26), (59.6 - cx0, 4.7, 70.3, .12))
+        if (cx, cz) == (1, 2):
             plank_bridge(m, cx0, F.BRIDGES[1])
         if (cx, cz) == (2, 2):
             pit_roots(m, cx0, 73.4, 70, 8, 74, 6, 5)
