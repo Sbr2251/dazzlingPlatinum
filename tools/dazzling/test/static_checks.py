@@ -1273,9 +1273,29 @@ def check_battle_scripts(root):
     return errs
 
 
+def check_camera_zone_activity(root):
+    """Terrain skipping switches off while a camera zone moves the view, so
+    FieldCameraZones_IsActive has to look at every delta a zone can apply."""
+    rel = "src/overlay005/field_camera_zones.c"
+    path = os.path.join(root, rel)
+    if not os.path.exists(path):
+        return []
+    text = "\n".join(read_lines(path))
+    state = re.search(r"typedef struct CameraZoneState \{(.*?)\} CameraZoneState;", text, re.S)
+    query = re.search(r"BOOL FieldCameraZones_IsActive\(void\)\s*\{(.*?)\n\}", text, re.S)
+    if not state or not query:
+        return [f"terrain_bounds: {rel}: CameraZoneState or FieldCameraZones_IsActive has moved; update this check"]
+    return [f"terrain_bounds: {rel}: FieldCameraZones_IsActive doesn't look at {name}"
+            for name in re.findall(r"\b((?:cur|applied)[A-Z]\w*);", state.group(1))
+            if not re.search(rf"\b{name}\b", query.group(1))]
+
+
 def check_terrain_bounds(root):
     """test_terrain_bounds.py compiles the runtime parser, so the check and
     the game can never disagree about which models are provable."""
+    errs = check_camera_zone_activity(root)
+    if errs:
+        return errs
     import shutil
     import subprocess
     tool = os.path.join(root, "tools", "dazzling", "test", "test_terrain_bounds.py")

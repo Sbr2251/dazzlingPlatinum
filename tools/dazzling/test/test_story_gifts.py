@@ -438,17 +438,18 @@ def route202_walk(reload=False):
     finally:g.close()
 
 def _to(g,axis,n):
-    for i in range(10):
+    for i in range(11):
         p=g.state()['player'];dist=n-p[axis]
         if not dist:return
         d=('RIGHT' if dist>0 else 'LEFT') if axis=='x' else ('DOWN' if dist>0 else 'UP')
         g.c.cmd({"cmd":"press","keys":[d],"frames":max(5,abs(dist)*15-3)});g.c.cmd({"cmd":"step","frames":40})
         if g.state().get('in_battle'):g.run(win=True)
+    raise AssertionError(f'blocked on the way to {axis}={n}: {g.state()["player"]}')
 def foot(name,still_full=False):
     if name=='lake':
         kw=dict(vars=[('VAR_ARC1_PROGRESS',7)],free=('ITEM_ECLIPSE_SHARD',),fill=('keyItems',)); item='ITEM_ECLIPSE_SHARD'; start=('MAP_HEADER_LAKE_VERITY',32,31)
     else:
-        kw=dict(vars=[('VAR_ARC2_PROGRESS',16)],free=('ITEM_RESONATOR',),fill=('keyItems',)); item='ITEM_RESONATOR'; start=('MAP_HEADER_VERITY_BLUFFS',77,657)
+        kw=dict(vars=[('VAR_ARC2_PROGRESS',16)],flags=[('FLAG_DEFEATED_TRAINER_BIRD_KEEPER_MARLA',1)],free=('ITEM_RESONATOR',),fill=('keyItems',)); item='ITEM_RESONATOR'; start=('MAP_HEADER_VERITY_BLUFFS',77,657)
     p,f=make(f'foot-{name}-{still_full}',**kw);g=G(f'foot-{name}-{still_full}',p);g.capture=True
     warp(g,*start,'DIR_EAST' if name=='bluffs' else 'DIR_NORTH');g.run()
     _to(g,'z',29 if name=='lake' else 657)
@@ -462,7 +463,9 @@ def foot(name,still_full=False):
             g.c.cmd({"cmd":"press","keys":["DOWN"],"frames":200});g.c.cmd({"cmd":"step","frames":60});assert 'LAKEFRONT' in g.state()['map'],g.state()
             g.c.cmd({"cmd":"press","keys":["UP"],"frames":200});g.c.cmd({"cmd":"step","frames":60})
         else:
-            _to(g,'z',658);_to(g,'x',46);g.c.cmd({"cmd":"press","keys":["DOWN"],"frames":130});g.c.cmd({"cmd":"step","frames":60});assert 'GATE' in g.state()['map'],g.state()
+            # Marla's ledge and the switchback are the only way from the bridge back up to the summit.
+            for axis,v in (('x',70),('z',646),('x',60),('z',655),('x',59),('z',656),('x',46),('z',660)):_to(g,axis,v)
+            g.c.cmd({"cmd":"press","keys":["DOWN"],"frames":130});g.c.cmd({"cmd":"step","frames":60});assert 'GATE' in g.state()['map'],g.state()
             g.c.cmd({"cmd":"press","keys":["UP"],"frames":170});g.c.cmd({"cmd":"step","frames":60})
         st,tr=g.run(win=True)
         if still_full:
