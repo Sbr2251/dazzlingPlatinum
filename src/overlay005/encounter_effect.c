@@ -159,6 +159,7 @@ static const SysTaskFunc sEncounterEffectTaskFuncs[] = {
     EncounterEffect_Frontier,
     EncounterEffect_Double,
     EncounterEffect_Totem,
+    EncounterEffect_Rival,
 };
 
 static const u8 Unk_ov5_021F9988[8] = {

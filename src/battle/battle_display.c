@@ -673,6 +673,12 @@ void BattleDisplay_InitTaskSetTrainerEncounter(BattleSystem *battleSys, BattlerD
         gEncounterCoords[side][0],
         gEncounterCoords[side][1]);
     trainerEncounterData->targetX = gBattlerEncounterX[side][0];
+    // The wide opponent platform is shifted right of its DS sprite anchor.
+    // Leave room for the rival's extended fist at the edge of the OBJ layer.
+    if (battlerData->battlerType == BATTLER_TYPE_SOLO_ENEMY
+        && message->trainerType == TRAINER_CLASS_RIVAL && BattleHud_IsWidePixelMode()) {
+        trainerEncounterData->targetX += 36;
+    }
     trainerEncounterData->battleSys = battleSys;
     trainerEncounterData->command = message->command;
     trainerEncounterData->battler = battlerData->battler;
@@ -3266,6 +3272,9 @@ static void Task_SetTrainerEncounter(SysTask *task, void *data)
 
             if (trainerEncounterData->battlerType == BATTLER_TYPE_SOLO_ENEMY
                 || (trainerEncounterData->battlerType == BATTLER_TYPE_ENEMY_SIDE_SLOT_1 && (battleType == BATTLE_TYPE_TRAINER_DOUBLES || battleType == BATTLE_TYPE_FRONTIER_DOUBLES || battleType == ((BATTLE_TYPE_LINK | BATTLE_TYPE_TRAINER) | BATTLE_TYPE_DOUBLES)))) {
+                if (trainerEncounterData->battlerType == BATTLER_TYPE_SOLO_ENEMY) {
+                    x1 += trainerEncounterData->targetX - gBattlerEncounterX[BATTLER_TYPE_SOLO_ENEMY][0];
+                }
                 ManagedSprite_SetPositionXY(trainerEncounterData->managedSprite, x1, y2);
             } else if (trainerEncounterData->battlerType == BATTLER_TYPE_ENEMY_SIDE_SLOT_1) {
                 x1 = x2 - x1;

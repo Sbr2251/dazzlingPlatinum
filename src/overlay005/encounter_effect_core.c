@@ -3032,7 +3032,7 @@ static BOOL ov5_021E51B4(UnkStruct_ov5_021E5128 *param0)
     return v2;
 }
 
-static String *EncounterEffect_GetGymLeaderName(u32 trainerID, enum HeapID heapID)
+static String *EncounterEffect_GetTrainerName(u32 trainerID, enum HeapID heapID, const SaveData *rivalSave)
 {
     StringTemplate *template;
     MessageLoader *messageLoader;
@@ -3044,7 +3044,11 @@ static String *EncounterEffect_GetGymLeaderName(u32 trainerID, enum HeapID heapI
     result = String_Init(128, heapID);
     message = String_Init(128, heapID);
     MessageLoader_GetString(messageLoader, 0, message);
-    StringTemplate_SetTrainerName(template, 0, trainerID);
+    if (rivalSave != NULL) {
+        StringTemplate_SetRivalName(template, 0, rivalSave);
+    } else {
+        StringTemplate_SetTrainerName(template, 0, trainerID);
+    }
     StringTemplate_Format(template, result, message);
 
     MessageLoader_Free(messageLoader);
@@ -3075,7 +3079,8 @@ static BOOL EncounterEffect_GymLeader(EncounterEffect *encEffect, enum HeapID he
         GXLayers_EngineAToggleLayers(GX_PLANEMASK_BG2, FALSE);
         Window_Add(encEffect->fieldSystem->bgConfig, &leaderEncEffect->unk_2E0, 2, 0, 10, 16, 2, 2, 1);
         Window_FillTilemap(&leaderEncEffect->unk_2E0, 0);
-        trainerName = EncounterEffect_GetGymLeaderName(param->trainerID, heapID);
+        trainerName = EncounterEffect_GetTrainerName(param->trainerID, heapID,
+            param->trainerClass == TRAINER_CLASS_RIVAL ? encEffect->fieldSystem->saveData : NULL);
         Text_AddPrinterWithParamsAndColor(&leaderEncEffect->unk_2E0, FONT_SYSTEM, trainerName, 0, 0, TEXT_SPEED_INSTANT, TEXT_COLOR(1, 2, 0), NULL);
         String_Free(trainerName);
 
@@ -3116,6 +3121,12 @@ static BOOL EncounterEffect_GymLeader(EncounterEffect *encEffect, enum HeapID he
 
         ov5_021DE3D0(
             encEffect->narc, param->bannerTilemapIdx, param->bannerTileIdx, param->bannerPlttIdx, 0, 1, encEffect->fieldSystem->bgConfig, 3);
+        // The banner spans one 256px screen. The wide field scrolls over two
+        // screens of tiles, so repeat the first page before the next transfer.
+        BgConfig *bg = encEffect->fieldSystem->bgConfig;
+        if (bg->bgs[BG_LAYER_MAIN_3].screenSize == BG_SCREEN_SIZE_512x256) {
+            Bg_LoadToTilemapRect(bg, BG_LAYER_MAIN_3, Bg_GetTilemapBuffer(bg, BG_LAYER_MAIN_3), 32, 0, 32, 32);
+        }
         leaderEncEffect->unk_2F0 = 1;
 
         ov5_021DED20(encEffect, leaderEncEffect->unk_40, 6, 8, 16, GX_WND_PLANEMASK_BG0 | GX_WND_PLANEMASK_BG1 | GX_WND_PLANEMASK_BG2 | GX_WND_PLANEMASK_BG3 | GX_WND_PLANEMASK_OBJ, GX_WND_PLANEMASK_BG0 | GX_WND_PLANEMASK_BG1 | GX_WND_PLANEMASK_BG2 | GX_WND_PLANEMASK_OBJ);
@@ -3284,6 +3295,26 @@ static BOOL EncounterEffect_GymLeader(EncounterEffect *encEffect, enum HeapID he
     }
 
     return 0;
+}
+
+void EncounterEffect_Rival(SysTask *task, void *param)
+{
+    static const GymLeaderEncounterParam rival = {
+        .endX = 204 * FX32_ONE,
+        .trainerClass = TRAINER_CLASS_RIVAL,
+        .mugshotPlttIdx = rival_mugshot_NCLR,
+        .mugshotTileIdx = rival_mugshot_NCGR,
+        .mugshotCellIdx = rival_mugshot_cell_NCER,
+        .mugshotAnimIdx = rival_mugshot_anim_NANR,
+        .bannerPlttIdx = leader_roark_banner_NCLR,
+        .bannerTileIdx = leader_roark_banner_NCGR,
+        .bannerTilemapIdx = leader_roark_banner_NSCR,
+    };
+
+    EncounterEffect *encEffect = param;
+    if (EncounterEffect_GymLeader(encEffect, HEAP_ID_FIELD1, &rival)) {
+        EncounterEffect_Finish(encEffect, task);
+    }
 }
 
 void EncounterEffect_LeaderRoark(SysTask *task, void *param)
@@ -3510,7 +3541,7 @@ static BOOL EncounterEffect_EliteFourChampion(EncounterEffect *encEffect, enum H
             GXLayers_EngineAToggleLayers(GX_PLANEMASK_BG2, 0);
             Window_Add(encEffect->fieldSystem->bgConfig, &v0->unk_358, 2, 21, 13, 11, 2, 2, 1);
             Window_FillTilemap(&v0->unk_358, 0);
-            v9 = EncounterEffect_GetGymLeaderName(param->trainerID, heapID);
+            v9 = EncounterEffect_GetTrainerName(param->trainerID, heapID, NULL);
             Text_AddPrinterWithParamsAndColor(&v0->unk_358, FONT_SYSTEM, v9, 0, 0, TEXT_SPEED_INSTANT, TEXT_COLOR(1, 2, 0), NULL);
             String_Free(v9);
         }
