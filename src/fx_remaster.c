@@ -524,7 +524,8 @@ static void RemasterWaterTint(SIM_RemasterFrame *frame, int mapHeaderID)
         frame->waterTint[0] = 0.07f;
         frame->waterTint[1] = 0.15f;
         frame->waterTint[2] = 0.20f;
-        frame->waterTintAmt = 0.26f * (frame->pointLights < 1.0f ? frame->pointLights : 1.0f);
+        // The forest has no lamps to spare, so its river goes darker still.
+        frame->waterTintAmt = (mapHeaderID == MAP_HEADER_ETERNA_FOREST ? 0.52f : 0.26f) * (frame->pointLights < 1.0f ? frame->pointLights : 1.0f);
     }
 }
 

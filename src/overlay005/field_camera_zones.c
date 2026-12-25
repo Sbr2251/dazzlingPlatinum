@@ -1068,9 +1068,9 @@ static const CameraZone sCameraZones[] = {
         // whole length of the bridge.
         .mapHeaderID = MAP_HEADER_ETERNA_FOREST,
         .axis = CAMERA_ZONE_AXIS_X,
-        .fadeTiles = 4,
-        .x0 = 69,
-        .z0 = 43,
+        .fadeTiles = 5,
+        .x0 = 67,
+        .z0 = 37,
         .x1 = 79,
         .z1 = 48,
         .progressStart = 0,

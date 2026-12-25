@@ -157,21 +157,14 @@ def crack_roots(m, cx0, h, roots):
 def chasm(m, cx0):
     """The great roots over the chasm: two arches behind the bridge, and what hangs from them into the dark."""
     r = lambda *p: root(m, *[(x - cx0, y, z, t) for x, y, z, t in p])  # noqa: E731
-    r((66.0, 4.7, 43.0, .85), (66.6, 6.0, 42.8, .95), (67.7, 7.6, 42.4, 1.0), (69.8, 9.7, 42.0, 1.0), (73.4, 10.9, 41.8, .92), (77.0, 10.1, 42.0, .84), (79.0, 8.2, 42.6, .74), (79.0, 5.0, 43.2, .5), (78.6, 2.4, 43.4, .2))
-    r((70.0, 7.9, 40.4, .5), (71.0, 9.2, 41.3, .62), (73.0, 8.6, 42.6, .62), (75.0, 6.2, 43.4, .56), (76.2, 3.6, 43.8, .42), (76.8, 1.4, 44.0, .16))
-    for x, y, z, t, dx in ((70.4, 9.6, 42.2, .34, -.5), (72.4, 10.4, 42.2, .42, .4), (74.6, 10.4, 42.2, .30, .3), (77.2, 9.8, 42.4, .30, -.4)):
+    r((70.6, 9.3, 36.3, .30), (70.3, 9.9, 37.2, .52), (70.2, 10.2, 38.3, .74), (70.6, 10.7, 39.6, .90), (71.8, 11.4, 41.0, .96), (73.8, 11.6, 41.8, .92), (76.4, 10.6, 42.0, .84), (78.0, 8.6, 42.5, .74), (78.2, 5.4, 43.1, .5), (77.8, 2.4, 43.4, .2))
+    r((69.6, 9.4, 37.6, .16), (69.9, 9.9, 38.3, .32), (70.3, 10.2, 39.2, .36), (71.2, 9.6, 40.6, .40), (72.6, 8.2, 42.2, .52), (74.8, 6.0, 43.4, .54), (76.0, 3.5, 43.8, .42), (76.6, 1.4, 44.0, .16))
+    for x, y, z, t, dx in ((71.6, 11.0, 41.4, .32, -.5), (73.0, 11.4, 41.9, .42, .3), (75.0, 11.0, 42.2, .30, .3), (76.9, 9.9, 42.4, .30, -.4)):
         r((x, y, z, t), (x + dx * .4, y - 1.8, z + .6, t * .95), (x + dx, y - 4.2, z + .9, t * .8), (x + dx * 1.5, y - 6.4, z + 1.2, t * .5), (x + dx * 1.8, y - 8.0, z + 1.3, t * .15))
     r((71.2, 6.3, 54.2, .4), (72.0, 6.6, 53.0, .5), (73.0, 5.4, 51.8, .5), (74.4, 3.2, 51.0, .42), (75.4, 1.4, 50.6, .15))                  # one more, reaching back from the near side
     r((83.6, 6.5, 51.0, .5), (82.6, 6.8, 50.9, .56), (81.2, 5.4, 50.8, .5), (80.0, 3.2, 50.8, .36), (79.2, 1.4, 50.8, .14))
-
-
-def slope_log(m, x, y, z0, z1, r):
-    """One log let into a slope: round, with its sawn end toward the camera."""
-    tube(m, "ef_bark", [(x, y, z0, r), (x, y, z1, r)], n=8, rep=.4)
-    p = [(x + math.cos(math.pi * k / 4) * r, y + math.sin(math.pi * k / 4) * r, z1) for k in range(8)]
-    t = [(.5 + .46 * math.cos(math.pi * k / 4), .5 + .46 * math.sin(math.pi * k / 4)) for k in range(8)]
-    for q in ((0, 1, 2, 3), (0, 3, 4, 7), (4, 5, 6, 7)):
-        m.face("ef_rings", [p[k] for k in q], [t[k] for k in q], (0, 0, 1))
+    for x, y, z, k in ((72.4, 5.0, 43.2, .75), (75.6, 4.2, 43.0, .6), (69.7, 4.4, 46.8, .8), (69.6, 3.6, 49.4, .65), (78.4, 3.9, 47.6, .7), (81.0, 4.3, 49.8, .6)):      # rocks wedged on the way down
+        B.boulder(m, x - cx0, z, y - .5, k)
 
 
 def log_gate(m, cx0):
@@ -281,17 +274,19 @@ def build(dressed, quiet=False):
         R.steps(m, L, cx0, [s for s in F.STEPS if cz0 <= s[1] < cz0 + 32], stone={x for x, z in F.STONE_STEPS if cz0 <= z < cz0 + 32})
         D.NAMES["vb_bark"] = "ef_bark"
         edges(m, L, cx0, cz0)
-        for x0, z0, x1, z1, axis, a, b in F.STEPS:                    # a slope from side to side is lawn, with logs let into it as steps
+        for x0, z0, x1, z1, axis, a, b in F.STEPS:                    # a slope from side to side is lawn, worn through where people walk
             if axis == "x" and cx0 <= x0 < cx0 + 32 and cz0 <= z0 < cz0 + 32:
-                for k in range(x1 - x0):
-                    x, y, w = x0 - cx0 + k + .5, a + (b - a) * (k + .5) / (x1 - x0), .12 * noise(k * 1.3, x0, 5)
-                    m.flat("vb_root", x - .55, z0 - .1, x + .55, z1 + .2, y - .22 + .30)
-                    slope_log(m, x, y + .03, z0 + .08 + w, z1 - .06 + w, .21)
+                y = lambda x: (a if x < x0 else b if x > x1 else a + (b - a) * (x - x0) / (x1 - x0)) + .03  # noqa: E731
+                xs = [x0 - .7, *range(x0, x1 + 1), x1 + .7]
+                for p, q in zip(xs, xs[1:]):
+                    u, v = (p - xs[0]) / (xs[-1] - xs[0]), (q - xs[0]) / (xs[-1] - xs[0])
+                    m.up("ef_worn", [(p - cx0, y(p), z0 + .1), (p - cx0, y(p), z1 - .1), (q - cx0, y(q), z1 - .1), (q - cx0, y(q), z0 + .1)], [(u, 0), (u, 1), (v, 1), (v, 0)])
         if (cx, cz) == (1, 1):
             plank_bridge(m, cx0, F.BRIDGE)
             falls(m, cx0)
             great_tree(m, 39.4 - cx0, 41.2, 10.8, lambda x: 4 if x + cx0 > 48 else F.POOL if x + cx0 > 39.2 else 10)
-        if (cx, cz) == (1, 2):
+        if (cx, cz) == (1, 2):                                        # a buttress root along the foot of the bank
+            root(m, (54.2 - cx0, 7.2, 68.6, .5), (55.0 - cx0, 6.6, 69.5, .56), (56.0 - cx0, 5.5, 70.2, .5), (57.2 - cx0, 5.15, 70.5, .4), (58.6 - cx0, 5.0, 70.4, .26), (59.6 - cx0, 4.7, 70.3, .12))
             plank_bridge(m, cx0, F.BRIDGES[1])
         if (cx, cz) == (2, 2):
             pit_roots(m, cx0, 73.4, 70, 8, 74, 6, 5)

@@ -143,7 +143,7 @@ def tree(m, x, z, h, size, sun):
     def trunk(i, top):
         angle = (i + 1) * math.pi / 4
         radius = 0.13 if top else (0.44 if i % 2 else 0.21)
-        return x + math.sin(angle) * radius * w, h + (1.16 * w if top else 0), z + math.cos(angle) * radius * w
+        return x + math.sin(angle) * radius * w, h + (1.55 * w if top else 0), z + math.cos(angle) * radius * w
 
     for i in range(8):
         m.quad(

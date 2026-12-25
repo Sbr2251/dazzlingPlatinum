@@ -29,7 +29,7 @@ LAND = [      # ground people use, and water. Everything between is worked out b
     ((19, 48, 30, 55), 9, "grass", 1), ((22, 45, 30, 50), 9, "grass", 1), ((17, 49, 20, 52), 9, "grass", 1), ((22, 54, 27, 57), 9, "grass", 1),
     ((30, 51, 39, 54), 10, "grass", 1), ((37, 46, 39, 52), 10, "grass", 1),
     # -- 4. east knoll (10, then 9), ledge (7) and landing (5): the way down
-    ((54, 44, 62, 54), 9, "grass", 1), ((53, 46, 54, 52), 10, "grass", 1), ((55, 58, 65, 63), 7, "grass", 1), ((61, 62, 64, 66), 7, "grass", 1), ((54, 70, 66, 74), 5, "mix", 1), ((56, 74, 61, 75), 5, "mix", 1),
+    ((54, 44, 62, 54), 9, "grass", 1), ((53, 46, 54, 52), 10, "grass", 1), ((55, 58, 65, 63), 7, "grass", 1), ((61, 62, 64, 66), 7, "grass", 1), ((54, 70, 66, 74), 5, "grass", 1), ((56, 74, 61, 75), 5, "grass", 1),
     # -- 5. the hollow (3, then 4): the pool under the falls, a spur of the east wall that bends the way, and a wide lower pool
     ((43, 60, 50, 74), 3, "mix", 1), ((41, 60, 43, 71), 3, "mix", 1), ((45, 74, 48, 75), 3, "mix", 1), ((40, 45, 52, 53), 4, "mix", 1), ((40, 53, 47, 57), 4, "mix", 1), ((40, 57, 50, 60), 4, "mix", 1),
     ((49, 41, 52, 46), 4, "mix", 1), ((51, 45, 53, 53), 4, "mix", 1),
@@ -49,13 +49,12 @@ LAND = [      # ground people use, and water. Everything between is worked out b
     # -- 9. south glade (6): the Cut shortcut, quiet and out of the way
     ((46, 80, 50, 82), 6, "grass", 1), ((42, 80, 43, 82), 6, "grass", 1), ((47, 79, 72, 82), 6, "grass", 1), ((52, 78, 72, 80), 6, "grass", 1), ((61, 77, 72, 78), 6, "grass", 1), ((48, 82, 53, 84), 6, "grass", 1), ((66, 70, 84, 82), 6, "grass", 1), ((55, 82, 60, 86), 5.4, "river", 0),
     # -- pits: the forest floor has fallen in, and nobody has seen the bottom
-    ((20, 43, 28, 50), 9 - PIT, "void", 0), ((20, 43, 22, 45), 9, "grass", 0), ((20, 48, 22, 50), 9, "grass", 1), ((26, 48, 28, 50), 9, "grass", 1),
+    ((20, 43, 28, 50), 9 - PIT, "void", 0), ((20, 43, 22, 45), 11.6, "grass", 0), ((20, 48, 22, 50), 9, "grass", 1), ((26, 48, 28, 50), 9, "grass", 1),
     ((56, 38, 62, 42), 8 - PIT, "void", 0), ((56, 38, 58, 39), 8, "grass", 0), ((60, 41, 62, 42), 8, "grass", 0),
     ((33, 84, 39, 88), 6 - PIT, "void", 0), ((33, 87, 35, 88), 6, "grass", 0),
     # -- the chasm: the crack that runs through the whole forest opens here, last thing before the way out
     ((70, 40, 79, 41), 8, "grass", 0), ((69, 41, 79, 55), 6 - PIT, "void", 0), ((79, 49, 83, 53), 6 - PIT, "void", 0), ((69, 41, 71, 43), 6, "grass", 0), ((69, 52, 71, 55), 6, "grass", 0),
     ((76, 53, 79, 55), 6, "grass", 0), ((71, 55, 75, 57), 6 - PIT, "void", 0),
-    ((74, 50, 77, 53), 4.2, "mix", 0), ((74, 50, 75, 51), 6 - PIT, "void", 0), ((76, 52, 77, 53), 6 - PIT, "void", 0),      # one pillar of the old floor still stands
     ((73, 73, 80, 78), 6 - PIT, "void", 0), ((73, 73, 75, 74), 6, "grass", 1), ((78, 76, 80, 78), 6, "grass", 1),
     ((18, 36, 31, 43), 11.6, "grass", 0),
     # -- the shoulder the great tree stands on
@@ -69,7 +68,7 @@ STEPS = [
     (49, 37, 52, 41, "z", 6, 4), (46, 60, 50, 62, "z", 4, 3), (56, 33, 60, 36, "x", 6, 8), (65, 37, 68, 41, "z", 8, 6), (79, 40, 82, 44, "z", 8, 6),
     (74, 25, 77, 29, "z", 10, 8), (73, 18, 76, 22, "z", 12, 10), (66, 71, 68, 74, "x", 5, 6),
 ]
-STONE_STEPS = {(74, 25), (73, 18)}
+STONE_STEPS = {(49, 37), (46, 60), (74, 25), (73, 18)}
 BRIDGE = (38, 48, 54, 50, 10)          # the planks: people walk over them and, six tiles down, under them
 BRIDGES = [BRIDGE, (43, 80, 46, 82, 6), (69, 45, 79, 47, 6)]      # and two small ones: over the river, and over the pit in the dell
 
@@ -83,7 +82,7 @@ TRAIL = [
 ]
 GRASS_ROWS = []                          # filled in with the planting
 SQUARE = [(70, 10, 79, 15)]              # ground under the Chateau keeps straight edges
-SOLID = [(37, 46, 39, 48), (70, 10, 79, 15), (76, 33, 77, 34)]
+SOLID = [(37, 46, 39, 48), (70, 10, 79, 15), (76, 33, 77, 34), (55, 70, 58, 71)]
 WARPS = {(28, 86): 0x6F, (29, 86): 0x6F, (86, 36): 0x6C, (86, 37): 0x6C, (74, 15): 0x8069}
 CHATEAU = (12, {147, 441})               # ground height under the two props of chunk 340
 
@@ -227,7 +226,7 @@ class Land:
         for x, z in free:
             h = FIELD[x, z]
             self.h[z][x] = (h,) * 4
-            self.surf[z][x] = "mix" if h < 5.5 else "aut" if x > 60 and z < 27 else "grass"
+            self.surf[z][x] = "mix" if h < 4.7 else "aut" if x > 60 and z < 27 else "grass"
         guard = {t for r in ((36, 74, 50, 86), (68, 26, 82, 35), (82, 33, 96, 42), (24, 84, 34, 96), (33, 36, 56, 50), (47, 53, 55, 61), (25, 55, 32, 59)) for t in tiles(*r)}
         way = {t for r in TRAIL for t in tiles(*r)}
         for _ in range(5):                            # lawns run on as far as the ground is level: nothing invisible stops anyone
