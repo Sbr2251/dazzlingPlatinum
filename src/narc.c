@@ -212,7 +212,9 @@ static const char *sNarcPaths[] = {
 #include <stdlib.h>
 
 #include "port/archive_members.h"
+#include "port/live_reload.h"
 #include "port/narc_resident.h"
+#include "port/sim_config_prj.h"
 
 /*
  * Resident archives: opening an archive maps it (or reads an owned copy on
@@ -233,8 +235,12 @@ static NarcResidentIndex *sResidentEntries[sizeof(sNarcPaths) / sizeof(sNarcPath
 // The debug reload archives read an owned copy from their first load on every
 // platform. A rebuild that truncates one of them in place would otherwise
 // fault the next touch of a mapping, well before anyone presses reload.
-// Every other archive keeps the mapping fast path where the platform has one.
-static const unsigned char sResidentSnapshots[sizeof(sNarcPaths) / sizeof(sNarcPaths[0])] = {
+// Every other archive keeps the mapping fast path where the platform has one,
+// unless live reload is on: then the whole map generation reads owned copies
+// too, for the same reason and at a cost only that setting pays. The build
+// also replaces laid-out files by rename (tools/scripts/copy_pc_files.sh),
+// so even a mapping keeps the bytes it started with.
+static unsigned char sResidentSnapshots[sizeof(sNarcPaths) / sizeof(sNarcPaths[0])] = {
     [NARC_INDEX_FIELDDATA__SCRIPT__SCR_SEQ] = 1,
     [NARC_INDEX_MSGDATA__PL_MSG] = 1,
 };
@@ -244,6 +250,13 @@ static pthread_once_t sResidentCacheOnce = PTHREAD_ONCE_INIT;
 static void InitResidentCache(void)
 {
     const char *forceHeap = getenv("SIM_NARC_FORCE_HEAP");
+    if (SIM_Config_prj_LiveReload()) {
+        int count;
+        const int *ids = LiveReload_ArchiveIDs(&count);
+        for (int i = 0; i < count; i++) {
+            sResidentSnapshots[ids[i]] = 1;
+        }
+    }
     NarcResidentCache_Init(&sResidentCache, sNarcPaths, sResidentSnapshots, sResidentEntries,
         sizeof(sResidentEntries) / sizeof(sResidentEntries[0]),
         forceHeap != NULL && forceHeap[0] == '1');
@@ -253,6 +266,17 @@ static NarcResidentCache *ResidentCache(void)
 {
     pthread_once(&sResidentCacheOnce, InitResidentCache);
     return &sResidentCache;
+}
+
+NarcResidentCache *NARC_ResidentCache(void)
+{
+    return ResidentCache();
+}
+
+const char *NARC_Path(enum NarcID narcID)
+{
+    return narcID >= 0 && (size_t)narcID < sizeof(sNarcPaths) / sizeof(sNarcPaths[0])
+        ? sNarcPaths[narcID] : NULL;
 }
 
 static __attribute__((noreturn)) void NARC_ContentError(const char *error)

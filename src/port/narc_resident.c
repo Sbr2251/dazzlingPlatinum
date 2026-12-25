@@ -63,6 +63,7 @@ void NarcResidentCache_Init(NarcResidentCache *cache, const char *const *paths,
     cache->entries = entries;
     cache->count = count;
     cache->liveGenerations = 0;
+    cache->liveBytes = 0;
     cache->forceHeap = forceHeap;
 }
 
@@ -97,6 +98,7 @@ void NarcResident_Release(NarcResidentIndex *index)
     }
     if (index->refs == 0) {
         cache->liveGenerations--;
+        cache->liveBytes -= index->length;
         destroy = 1;
     }
     pthread_mutex_unlock(&cache->lock);
@@ -132,7 +134,7 @@ static NarcFileIdentity IdentityOf(const struct stat *st)
     return identity;
 }
 
-static int SameIdentity(const NarcFileIdentity *a, const NarcFileIdentity *b)
+int NarcResident_SameIdentity(const NarcFileIdentity *a, const NarcFileIdentity *b)
 {
     return a->device == b->device && a->inode == b->inode && a->size == b->size
         && a->modified == b->modified && a->changed == b->changed
@@ -312,7 +314,7 @@ NarcResidentIndex *NarcResidentCache_Stage(NarcResidentCache *cache, int id, int
         // The copy only counts when the file stood still for the whole read:
         // a rebuilt file can otherwise splice two generations into one buffer.
         if (read != index->length || fstat(fd, &after) != 0
-            || (afterIdentity = IdentityOf(&after), !SameIdentity(&index->identity, &afterIdentity))) {
+            || (afterIdentity = IdentityOf(&after), !NarcResident_SameIdentity(&index->identity, &afterIdentity))) {
             fclose(file);
             free(owned);
             Fail(error, errorSize, "archive %d (%s): read %zu of %zu bytes, or the file changed during the read",
@@ -330,6 +332,7 @@ NarcResidentIndex *NarcResidentCache_Stage(NarcResidentCache *cache, int id, int
     }
     pthread_mutex_lock(&cache->lock);
     cache->liveGenerations++;
+    cache->liveBytes += index->length;
     pthread_mutex_unlock(&cache->lock);
     return index;
 }
@@ -524,7 +527,7 @@ void NarcResidentCache_Clear(NarcResidentCache *cache)
     }
 }
 
-static int VerifyOnDisk(NarcResidentIndex *index)
+int NarcResident_VerifyOnDisk(NarcResidentIndex *index)
 {
     // Identity alone can miss a same-length write in the timestamp's
     // resolution (Windows stat has no nanoseconds here), and it can't see a
@@ -546,7 +549,7 @@ static int VerifyOnDisk(NarcResidentIndex *index)
     if (ok && (fgetc(file) != EOF || fstat(fileno(file), &st) != 0)) ok = 0;
     if (ok) {
         NarcFileIdentity now = IdentityOf(&st);
-        ok = SameIdentity(&index->identity, &now);
+        ok = NarcResident_SameIdentity(&index->identity, &now);
     }
     fclose(file);
     return ok;
@@ -595,7 +598,7 @@ int NarcResidentCache_ReloadPair(NarcResidentCache *cache, int idA, long long me
         NarcResident_Release(freshB);
         return 0;
     }
-    if (!VerifyOnDisk(freshA) || !VerifyOnDisk(freshB) || !VerifyOnDisk(freshA)) {
+    if (!NarcResident_VerifyOnDisk(freshA) || !NarcResident_VerifyOnDisk(freshB) || !NarcResident_VerifyOnDisk(freshA)) {
         Fail(error, errorSize,
             "archive %d (%s) and archive %d (%s) changed while the pair was being read; try again once the build finishes",
             idA, freshA->path, idB, freshB->path);
@@ -621,6 +624,143 @@ int NarcResidentCache_ReloadPair(NarcResidentCache *cache, int idA, long long me
     }
     if (sizeB != NULL) {
         *sizeB = bytesB;
+    }
+    return 1;
+}
+
+size_t NarcResidentCache_LiveBytes(NarcResidentCache *cache)
+{
+    size_t bytes;
+    pthread_mutex_lock(&cache->lock);
+    bytes = cache->liveBytes;
+    pthread_mutex_unlock(&cache->lock);
+    return bytes;
+}
+
+NarcResidentIndex *NarcResidentCache_Peek(NarcResidentCache *cache, int id)
+{
+    NarcResidentIndex *index = NULL;
+    if (id < 0 || (size_t)id >= cache->count) {
+        return NULL;
+    }
+    pthread_mutex_lock(&cache->lock);
+    index = cache->entries[id];
+    if (index != NULL) {
+        index->refs++;
+    }
+    pthread_mutex_unlock(&cache->lock);
+    return index;
+}
+
+void NarcResidentCache_Publish(NarcResidentCache *cache, NarcResidentIndex **candidates, size_t count)
+{
+    // One lock hold for the whole set, so no reader can see half a
+    // generation. Retired archives lose only the cache reference here.
+    NarcResidentIndex **retired = NarcAlloc(sizeof(*retired) * (count != 0 ? count : 1), 1);
+    size_t retiredCount = 0;
+    if (retired == NULL) {
+        return; // nothing moves rather than leaking a generation
+    }
+
+    pthread_mutex_lock(&cache->lock);
+    for (size_t i = 0; i < count; i++) {
+        NarcResidentIndex *candidate = candidates[i];
+        if (candidate == NULL) {
+            continue;
+        }
+        retired[retiredCount++] = cache->entries[candidate->id];
+        cache->entries[candidate->id] = candidate;
+    }
+    pthread_mutex_unlock(&cache->lock);
+    for (size_t i = 0; i < retiredCount; i++) {
+        NarcResident_Release(retired[i]);
+    }
+    free(retired);
+}
+
+int NarcResident_FileIdentity(const char *path, NarcFileIdentity *identity)
+{
+    struct stat st;
+    memset(identity, 0, sizeof(*identity));
+    if (stat(path, &st) != 0) {
+        return 0;
+    }
+    *identity = IdentityOf(&st);
+    return 1;
+}
+
+int NarcResident_ReadFileSnapshot(const char *path, uint8_t **bytes, size_t *size,
+    NarcFileIdentity *identity, char *error, size_t errorSize)
+{
+    FILE *file;
+    struct stat st;
+    uint8_t *owned;
+    size_t length, read = 0;
+    NarcFileIdentity before, after;
+
+    *bytes = NULL;
+    *size = 0;
+    file = fopen(path, "rb");
+    if (file == NULL) {
+        return Fail(error, errorSize, "%s: cannot open the file", path);
+    }
+    if (fstat(fileno(file), &st) != 0 || st.st_size < 0 || (unsigned long long)st.st_size > 0xFFFFFFFFull) {
+        fclose(file);
+        return Fail(error, errorSize, "%s: cannot stat the file, or it is too large", path);
+    }
+    length = (size_t)st.st_size;
+    before = IdentityOf(&st);
+    owned = NarcAlloc(length != 0 ? length : 1, 0);
+    if (owned == NULL) {
+        fclose(file);
+        return Fail(error, errorSize, "%s: cannot allocate %zu bytes for the file copy", path, length);
+    }
+    while (read < length) {
+        size_t want = length - read > 65536 ? 65536 : length - read;
+        size_t got = fread(owned + read, 1, want, file);
+        if (got == 0) break;
+        read += got;
+#ifdef NARC_RESIDENT_TEST_HOOKS
+        if (narcResidentTestReadHook != NULL) narcResidentTestReadHook(path);
+#endif
+    }
+    if (read != length || fstat(fileno(file), &st) != 0
+        || (after = IdentityOf(&st), !NarcResident_SameIdentity(&before, &after))) {
+        fclose(file);
+        free(owned);
+        return Fail(error, errorSize, "%s: read %zu of %zu bytes, or the file changed during the read",
+            path, read, length);
+    }
+    fclose(file);
+
+    // The same torn-write check VerifyOnDisk makes for archives: compare
+    // every byte against a fresh open, then the identity again.
+    file = fopen(path, "rb");
+    int ok = file != NULL && fstat(fileno(file), &st) == 0 && st.st_size >= 0
+        && (size_t)st.st_size == length;
+    size_t done = 0;
+    uint8_t chunk[65536];
+    while (ok && done < length) {
+        size_t want = length - done > sizeof(chunk) ? sizeof(chunk) : length - done;
+        if (fread(chunk, 1, want, file) != want || memcmp(chunk, owned + done, want) != 0) ok = 0;
+        else done += want;
+    }
+    if (file != NULL) {
+        if (ok && (fgetc(file) != EOF || fstat(fileno(file), &st) != 0)) ok = 0;
+        if (ok) {
+            after = IdentityOf(&st);
+            ok = NarcResident_SameIdentity(&before, &after);
+        }
+        fclose(file);
+    }
+    if (!ok) {
+        free(owned);
+        return Fail(error, errorSize, "%s: changed while it was being read; try again once the build finishes", path);
+    }
+    *bytes = owned;
+    *size = length;
+    if (identity != NULL) {
+        *identity = before;
     }
     return 1;
 }

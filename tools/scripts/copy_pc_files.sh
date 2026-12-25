@@ -1,7 +1,16 @@
 #!/bin/bash
 # Lay out built game data files next to `main` (and wrap into Dazzling Platinum.app on macOS).
 # cp_u (copy only when newer) is GNU-only; macOS's cp has no -u.
-cp_u() { if [ ! -e "$2" ] || [ "$1" -nt "$2" ]; then cp "$1" "$2"; fi; }
+# The copy lands beside its target and renames over it. A running game maps
+# most archives, and truncating one in place can fault its next read; a
+# rename leaves the mapping on the old bytes, which is also what live
+# reload wants until it has checked the new generation.
+cp_u() {
+  if [ ! -e "$2" ] || [ "$1" -nt "$2" ]; then
+    tmp="$2.live-tmp$$"
+    cp "$1" "$tmp" && mv -f "$tmp" "$2"
+  fi
+}
 BUILDDIR=$1
 OUTPUTDIR=$BUILDDIR
 mkdir -p "$OUTPUTDIR"
