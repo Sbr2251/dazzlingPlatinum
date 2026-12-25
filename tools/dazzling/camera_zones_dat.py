@@ -175,7 +175,7 @@ def main():
         compiler = [found]
 
     table_path = os.path.join(root, "src/overlay005/field_camera_zones.c")
-    macro, slice_text, first_line = extract(open(table_path).read())
+    macro, slice_text, first_line = extract(open(table_path, encoding="utf-8").read())
     program = "".join([
         "#include <nitro/types.h>\n",
         "#include <nitro/fx/fx.h>\n",
@@ -192,7 +192,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="camera-zones-") as work:
         c_path = os.path.join(work, "zones.c")
         exe = os.path.join(work, "zones.exe" if os.name == "nt" else "zones")
-        open(c_path, "w").write(program)
+        open(c_path, "w", encoding="utf-8").write(program)
         # -Werror=implicit-function-declaration and friends stay at the
         # compiler's defaults on purpose: the slice is declarations only,
         # and a name the table invents should fail here, with its line.

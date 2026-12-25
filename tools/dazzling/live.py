@@ -271,6 +271,33 @@ def owners_save(build):
     return None
 
 
+def map_tile(map_name, root=ROOT):
+    """A tile this map really has, for --map without --at.
+
+    Outdoor maps live at coordinates like 111,868, so 0,0 is black space
+    the player can walk out of. The map's own events know better: stand
+    just south of its first warp (doors open that way), or beside its
+    first person or sign. Returns (x, z, why), or None when the map has
+    no events to go by.
+    """
+    directory = map_name[len("MAP_HEADER_"):].lower() \
+        if map_name.startswith("MAP_HEADER_") else map_name.lower()
+    path = os.path.join(root, "res/field/maps", directory, "events.json")
+    try:
+        with open(path, encoding="utf-8") as stream:
+            events = json.load(stream)
+    except (OSError, ValueError):
+        return None
+    for key, dx, dz, why in (("warp_events", 0, 1, "just south of its first warp"),
+                             ("object_events", 1, 0, "beside its first object event"),
+                             ("bg_events", 0, 1, "just south of its first background event"),
+                             ("coord_events", 1, 0, "beside its first coord event")):
+        for event in events.get(key) or []:
+            if isinstance(event.get("x"), int) and isinstance(event.get("z"), int):
+                return event["x"] + dx, event["z"] + dz, why
+    return None
+
+
 def cmd_run(args):
     build, problem = find_build(args.build)
     if problem:
@@ -280,14 +307,24 @@ def cmd_run(args):
         return fail("%s has no main yet. Build the game once with ninja -C %s, "
                     "then this tool takes over" % (build, os.path.basename(build)))
     if args.map:
-        names = [l.strip() for l in open(os.path.join(ROOT, "generated/map_headers.txt"))
-                 if l.strip()]
+        names = [l.strip() for l in open(os.path.join(ROOT, "generated/map_headers.txt"),
+                                         encoding="utf-8")
+                 if re.fullmatch(r"MAP_HEADER_[A-Z0-9_]+", l.strip())
+                 and l.strip() != "MAP_HEADER_COUNT"]
         if args.map not in names:
             close = difflib.get_close_matches(args.map, names, n=3)
             return fail("%s isn't a map%s" % (args.map,
                         "; did you mean %s?" % ", ".join(close) if close else ""))
         if args.at and not re.fullmatch(r"-?\d+,-?\d+", args.at):
             return fail("--at wants x,z in tiles, as in --at 10,12")
+        if not args.at:
+            tile = map_tile(args.map)
+            if tile is None:
+                return fail("%s has no warps or events to land beside, and 0,0 "
+                            "isn't on most maps. Pass --at x,z with a tile you know"
+                            % args.map)
+            args.at = "%d,%d" % tile[:2]
+            print("no --at, so %s gets %s (%s)" % (args.map, args.at, tile[2]))
 
     changed, seconds, _ = build_data(build, args.jobs)
     if changed is None:
@@ -366,6 +403,52 @@ def wait_for_answer(build, token, timeout=6.0):
     return None
 
 
+def watch_round(build, jobs, edited, last_note=None):
+    """One watch round. Returns the C note it last printed.
+
+    A round that can't lay its files out -- on Windows, a game started
+    without live reload keeps its archives mapped and the rename fails --
+    says what happened and keeps watching, because the next save usually
+    fixes it and a traceback helps nobody mid-edit.
+    """
+    names = ", ".join(sorted(os.path.relpath(p, ROOT) for p in edited)[:4])
+    if len(edited) > 4:
+        names += " and %d more" % (len(edited) - 4)
+    started = time.time()
+    try:
+        changed, seconds, token = build_data(build, jobs)
+    except (OSError, RuntimeError) as error:
+        print("[%s] %s: couldn't lay the data out (%s). The game kept its "
+              "data, and I'm still watching"
+              % (time.strftime("%H:%M:%S"), names, error), flush=True)
+        return last_note
+    if changed is None:
+        print("[%s] %s: build failed after %.1fs (above); the game kept its data"
+              % (time.strftime("%H:%M:%S"), names, seconds), flush=True)
+    else:
+        answer = wait_for_answer(build, token)
+        total = time.time() - started
+        if answer is None:
+            print("[%s] %s -> %s in %.1fs; no game answered, so it'll reload "
+                  "when one runs with live reload on"
+                  % (time.strftime("%H:%M:%S"), names, short_names(changed), total),
+                  flush=True)
+        else:
+            print("[%s] %s -> %s in %.1fs; game: %s"
+                  % (time.strftime("%H:%M:%S"), names, short_names(changed), total,
+                     answer.get("message", answer.get("status", "?"))), flush=True)
+    # A header.json or C edit builds no data worth having, and saying
+    # "nothing changed" about it sends people looking in the wrong place.
+    # The same note doesn't repeat every round.
+    try:
+        note = code_note(build)
+    except (OSError, RuntimeError):
+        note = None
+    if note and note != last_note:
+        print("  %s." % note, flush=True)
+    return note
+
+
 def cmd_watch(args):
     build, problem = find_build(args.build)
     if problem:
@@ -373,12 +456,12 @@ def cmd_watch(args):
     print("watching %s and the camera table for %s. Ctrl+C stops."
           % (", ".join(WATCH_TREES), os.path.basename(build)))
     before = snapshot()
+    last_note = None
     try:
         while True:
             time.sleep(0.4)
             now = snapshot()
-            edited = [p for p in set(now) | set(before) if now.get(p) != before.get(p)]
-            if not edited:
+            if now == before:
                 continue
             # Editors and asset tools write in bursts. Wait until the tree
             # stands still, so one save doesn't become three builds.
@@ -390,26 +473,7 @@ def cmd_watch(args):
                 now = settled
             edited = [p for p in set(now) | set(before) if now.get(p) != before.get(p)]
             before = now
-            started = time.time()
-            changed, seconds, token = build_data(build, args.jobs)
-            names = ", ".join(sorted(os.path.relpath(p, ROOT) for p in edited)[:4])
-            if len(edited) > 4:
-                names += " and %d more" % (len(edited) - 4)
-            if changed is None:
-                print("[%s] %s: build failed after %.1fs (above); the game kept its data"
-                      % (time.strftime("%H:%M:%S"), names, seconds), flush=True)
-                continue
-            answer = wait_for_answer(build, token)
-            total = time.time() - started
-            if answer is None:
-                print("[%s] %s -> %s in %.1fs; no game answered, so it'll reload "
-                      "when one runs with live reload on"
-                      % (time.strftime("%H:%M:%S"), names, short_names(changed), total),
-                      flush=True)
-            else:
-                print("[%s] %s -> %s in %.1fs; game: %s"
-                      % (time.strftime("%H:%M:%S"), names, short_names(changed), total,
-                         answer.get("message", answer.get("status", "?"))), flush=True)
+            last_note = watch_round(build, args.jobs, edited, last_note)
             # `before` stays the state that was built, so a source that
             # moved during the build gets its own round on the next poll.
     except KeyboardInterrupt:
