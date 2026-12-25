@@ -9,6 +9,7 @@ the trail and where people stand. tools/verity_bluffs/vb_mesh.py draws it and bu
 """
 from __future__ import annotations
 
+import math
 from collections import deque
 
 W = H = 96
@@ -16,54 +17,42 @@ POOL, STREAM_TOP = 2.4, 9.4
 CHUNKS = {338 + i: (i % 3, i // 3) for i in range(9)}
 
 # (x0, z0, x1, z1) with x1 / z1 exclusive, height, surface, walkable. Later entries win.
-LAND = [
-    # -- the forest around: it stands high in the north, steps down to the south
-    ((0, 0, 96, 96), 8, "grass", 0), ((0, 0, 96, 42), 10, "grass", 0), ((0, 42, 17, 60), 10, "grass", 0),
-    ((0, 74, 96, 96), 6, "grass", 0), ((0, 0, 96, 9), 12, "grass", 0), ((18, 0, 40, 30), 12, "grass", 0), ((62, 0, 96, 16), 12, "aut", 0),
-    ((58, 0, 68, 24), 12, "aut", 0), ((84, 0, 96, 26), 12, "aut", 0), ((86, 40, 96, 74), 8, "grass", 0), ((8, 60, 19, 74), 8, "grass", 0),
-    ((10, 74, 21, 80), 7.4, "grass", 0), ((34, 74, 41, 78), 7.2, "grass", 0), ((0, 56, 9, 76), 9.4, "grass", 0),
+LAND = [      # ground people use, and water. Everything between is worked out by hills().
     # -- 1. gate glade (6)
-    ((16, 76, 27, 88), 6.8, "grass", 0), ((31, 82, 42, 90), 6.8, "grass", 0), ((12, 82, 20, 92), 7.6, "grass", 0), ((26, 87, 32, 96), 6, "grass", 0),
     ((23, 78, 36, 82), 6, "grass", 1), ((25, 75, 35, 79), 6, "grass", 1), ((28, 74, 35, 75), 6, "grass", 1), ((26, 82, 32, 87), 6, "grass", 1), ((22, 79, 23, 81), 6, "grass", 1),
-    ((36, 80, 42, 82), 6, "grass", 1), ((35, 75, 38, 80), 7.2, "grass", 0), ((38, 78, 42, 80), 6.8, "grass", 0),
-    # -- 2. west shelf (8): first look down into the hollow
-    ((21, 63, 32, 70), 8, "grass", 1), ((31, 67, 35, 70), 8, "grass", 1), ((22, 59, 29, 64), 8, "grass", 1), ((19, 64, 22, 68), 8, "grass", 1), ((28, 60, 34, 63), 9, "grass", 0), ((25, 69, 32, 74), 8.8, "grass", 0), ((23, 72, 27, 75), 7.6, "grass", 0),
-    ((17, 59, 22, 63), 9.2, "grass", 0), ((17, 68, 25, 74), 7, "grass", 0), ((24, 68, 26, 70), 9, "grass", 0),
-    ((32, 58, 40, 64), 8.6, "grass", 0), ((35, 67, 40, 74), 7.6, "grass", 0), ((36, 62, 40, 70), 6, "grass", 1), ((39, 66, 40, 70), 4.4, "mix", 0),      # a balcony half way down the hollow
-    # -- 3. crest (10): the bridge head
-    ((19, 48, 30, 55), 9, "grass", 1), ((22, 45, 30, 50), 9, "grass", 1), ((17, 49, 20, 52), 9, "grass", 1), ((22, 54, 27, 57), 9, "grass", 1), ((30, 45, 37, 51), 10.8, "grass", 0), ((30, 51, 39, 54), 10, "grass", 1), ((37, 46, 39, 52), 10, "grass", 1),
-    ((17, 52, 21, 57), 10.4, "grass", 0), ((26, 55, 34, 58), 8.6, "grass", 0),
-    ((17, 55, 23, 59), 9, "grass", 0), ((34, 54, 39, 58), 8.2, "grass", 0), ((39, 52, 40, 57), 6.6, "grass", 0), ((30, 38, 42, 44), 10.8, "grass", 0), ((14, 44, 22, 48), 11.2, "grass", 0),
-    ((22, 36, 31, 42), 11.2, "grass", 0),
-    # -- 4. east knoll (10), ledge (8) and landing (5): the way down
-    ((54, 43, 63, 54), 9, "grass", 1), ((53, 43, 54, 54), 10, "grass", 1), ((61, 43, 64, 47), 10.4, "grass", 0), ((53, 43, 56, 46), 10.6, "grass", 0), ((59, 54, 66, 58), 8, "grass", 0), ((52, 53, 56, 58), 7.6, "grass", 0),
-    ((55, 58, 66, 64), 7, "grass", 1), ((61, 64, 64, 66), 7, "grass", 1), ((64, 56, 70, 66), 8.2, "grass", 0), ((52, 58, 55, 66), 5.6, "mix", 0), ((54, 64, 61, 70), 6.2, "grass", 0), ((64, 64, 70, 70), 6.6, "grass", 0),
-    ((54, 70, 66, 75), 5, "mix", 1),
-    # -- 5. the hollow (3): open to the south, ringed by walls up to seven tiles high
-    ((40, 45, 52, 74), 3, "mix", 1), ((40, 45, 52, 60), 4, "mix", 1), ((39, 45, 41, 58), POOL, "river", 0), ((49, 70, 50, 75), 3, "mix", 1), ((51, 45, 53, 53), 4, "mix", 1),
-    ((40, 45, 47, 48), POOL, "river", 0), ((40, 48, 43, 62), POOL, "river", 0), ((40, 60, 46, 66), POOL, "river", 0), ((40, 66, 45, 68), POOL, "river", 0), ((41, 68, 43, 69), POOL, "river", 0), ((39, 46, 41, 58), POOL, "river", 0),
-    ((47, 53, 52, 58), 5.6, "mix", 0), ((50, 58, 52, 62), 5.0, "mix", 0), ((40, 70, 43, 74), 4.2, "mix", 0), ((40, 74, 54, 76), 5, "mix", 0),
+    ((36, 80, 42, 82), 6, "grass", 1),
+    # -- 2. west shelf (8): first look down into the hollow, and a balcony (6) half way down its side
+    ((21, 63, 32, 69), 8, "grass", 1), ((31, 67, 35, 70), 8, "grass", 1), ((22, 59, 29, 64), 8, "grass", 1), ((19, 64, 22, 68), 8, "grass", 1),
+    ((36, 62, 40, 70), 6, "grass", 1),
+    # -- 3. crest (9, then 10): the bridge head
+    ((19, 48, 30, 55), 9, "grass", 1), ((22, 45, 30, 50), 9, "grass", 1), ((17, 49, 20, 52), 9, "grass", 1), ((22, 54, 27, 57), 9, "grass", 1),
+    ((30, 51, 39, 54), 10, "grass", 1), ((37, 46, 39, 52), 10, "grass", 1),
+    # -- 4. east knoll (10, then 9), ledge (7) and landing (5): the way down
+    ((54, 44, 62, 54), 9, "grass", 1), ((53, 46, 54, 52), 10, "grass", 1), ((55, 58, 65, 63), 7, "grass", 1), ((61, 62, 64, 66), 7, "grass", 1), ((54, 70, 66, 74), 5, "mix", 1),
+    # -- 5. the hollow (3, then 4): the pool under the falls, a spur of the east wall that bends the way, and a wide lower pool
+    ((41, 60, 50, 74), 3, "mix", 1), ((40, 45, 52, 53), 4, "mix", 1), ((40, 53, 47, 57), 4, "mix", 1), ((40, 57, 50, 60), 4, "mix", 1),
+    ((49, 41, 52, 46), 4, "mix", 1), ((51, 45, 53, 53), 4, "mix", 1),
+    ((40, 45, 48, 51), POOL, "river", 0), ((40, 50, 43, 56), POOL, "river", 0), ((37, 54, 41, 62), POOL, "river", 0), ((37, 59, 45, 62), POOL, "river", 0), ((40, 61, 46, 66), POOL, "river", 0),
+    ((41, 66, 45, 68), POOL, "river", 0), ((40, 60, 41, 62), POOL, "river", 0),
     # -- 6. the climb out beside the falls (6), then along the terrace (8)
-    ((43, 18, 46, 45), STREAM_TOP, "river", 0), ((42, 0, 47, 18), STREAM_TOP, "river", 0), ((46, 33, 48, 45), 10, "grass", 0), ((52, 39, 54, 45), 9, "grass", 0),
-    ((48, 32, 57, 39), 6, "grass", 1), ((49, 39, 52, 41), 6, "grass", 1), ((54, 36, 60, 43), 8.4, "grass", 0), ((48, 29, 60, 32), 8.4, "grass", 0),
-    ((60, 32, 69, 37), 8, "grass", 1), ((60, 37, 65, 41), 9, "grass", 0), ((67, 26, 69, 32), 9.6, "grass", 0), ((69, 26, 71, 34), 9.6, "grass", 0), ((69, 34, 71, 40), 9.4, "grass", 0),
-    # -- 7. the dell (6): down and up again before the exit
-    ((65, 41, 78, 48), 6, "grass", 1), ((68, 39, 73, 42), 8, "grass", 0), ((76, 40, 96, 45), 7.2, "grass", 0), ((87, 34, 96, 40), 8, "grass", 0), ((78, 44, 82, 49), 7, "grass", 0), ((64, 48, 80, 50), 6.6, "grass", 0),
-    ((63, 41, 65, 48), 8.4, "grass", 0),
+    ((43, 18, 46, 45), STREAM_TOP, "river", 0), ((42, 0, 47, 18), STREAM_TOP, "river", 0),
+    ((48, 32, 57, 36), 6, "grass", 1), ((48, 32, 53, 37), 6, "grass", 1), ((60, 32, 69, 37), 8, "grass", 1),
+    # -- 7. the dell (6), and a slope up its far side
+    ((65, 41, 76, 48), 6, "grass", 1), ((80, 39, 84, 48), 8, "grass", 1),
     # -- 8. exit clearing (8) and the way up to the Old Chateau (10, 12)
-    ((71, 34, 87, 40), 8, "grass", 1), ((72, 33, 74, 34), 8, "grass", 1), ((74, 29, 78, 34), 8, "grass", 1), ((76, 32, 77, 34), 8, "grass", 0),
-    ((78, 28, 84, 34), 9.4, "grass", 0), ((69, 16, 83, 25), 10, "aut", 1), ((78, 25, 84, 28), 10.6, "aut", 0), ((68, 25, 74, 28), 10.6, "aut", 0),
-    ((66, 9, 85, 18), 12, "aut", 1), ((66, 18, 73, 20), 11, "aut", 0), ((76, 18, 84, 20), 11, "aut", 0), ((66, 8, 70, 15), 12, "aut", 0),
+    ((71, 34, 85, 40), 8, "grass", 1), ((85, 36, 87, 40), 8, "grass", 1), ((72, 33, 74, 34), 8, "grass", 1), ((74, 29, 78, 34), 8, "grass", 1), ((87, 36, 96, 38), 8, "road", 0),
+    ((69, 20, 83, 25), 10, "aut", 1), ((66, 9, 85, 18), 12, "aut", 1), ((67, 8, 82, 15), 12, "aut", 1),
     # -- 9. south glade (6): the Cut shortcut, quiet and out of the way
-    ((42, 78, 72, 84), 6, "mix", 1), ((66, 68, 84, 82), 6, "mix", 1), ((66, 68, 69, 71), 7.2, "mix", 0), ((58, 75, 66, 78), 7, "mix", 0),
-    ((74, 72, 79, 76), 7.2, "mix", 0), ((54, 81, 59, 84), 5.4, "river", 0), ((52, 84, 60, 86), 5.4, "river", 0), ((82, 68, 84, 71), 7, "mix", 0),
+    ((42, 78, 72, 82), 6, "grass", 1), ((46, 82, 53, 84), 6, "grass", 1), ((66, 70, 84, 82), 6, "grass", 1), ((55, 82, 60, 86), 5.4, "river", 0),
+    # -- the shoulder the great tree stands on
+    ((33, 38, 42, 45), 10.6, "grass", 0),
 ]
 
 # Flights and ramps: (x0, z0, x1, z1, axis, height at the low coordinate, height at the high one). Half a tile per tile.
 STEPS = [
     (32, 70, 35, 74, "z", 8, 6), (32, 64, 36, 66, "x", 8, 6), (23, 57, 26, 59, "z", 9, 8), (30, 51, 32, 54, "x", 9, 10),
     (54, 48, 56, 50, "x", 10, 9), (56, 54, 59, 58, "z", 9, 7), (61, 66, 64, 70, "z", 7, 5), (50, 71, 54, 74, "x", 3, 5),
-    (49, 41, 52, 45, "z", 6, 4), (46, 60, 50, 62, "z", 4, 3), (56, 33, 60, 36, "x", 6, 8), (65, 37, 68, 41, "z", 8, 6), (73, 40, 76, 44, "z", 8, 6),
+    (49, 37, 52, 41, "z", 6, 4), (46, 60, 50, 62, "z", 4, 3), (56, 33, 60, 36, "x", 6, 8), (65, 37, 68, 41, "z", 8, 6), (76, 44, 80, 47, "x", 6, 8),
     (74, 25, 77, 29, "z", 10, 8), (73, 18, 76, 22, "z", 12, 10), (66, 71, 68, 74, "x", 5, 6),
 ]
 STONE_STEPS = {(74, 25), (73, 18)}
@@ -72,10 +61,10 @@ BRIDGE = (38, 48, 54, 50, 10)          # the planks: people walk over them and, 
 TRAIL = [
     (28, 75, 30, 87), (29, 74, 35, 77), (32, 67, 35, 70), (24, 64, 32, 67), (30, 65, 32, 69), (23, 59, 26, 65), (23, 52, 26, 57), (24, 51, 30, 54), (32, 51, 38, 54), (37, 48, 39, 53),
     (56, 48, 59, 54), (56, 58, 59, 61), (58, 60, 63, 62), (61, 61, 64, 66), (60, 70, 64, 73), (54, 71, 62, 74),
-    (46, 71, 50, 74), (47, 62, 50, 72), (47, 58, 49, 63), (43, 57, 47, 60), (43, 52, 46, 58), (43, 50, 49, 53), (48, 45, 51, 52),
+    (46, 71, 50, 74), (47, 62, 50, 72), (47, 58, 49, 60), (43, 57, 47, 59), (43, 52, 46, 58), (43, 51, 49, 53), (48, 45, 51, 52), (49, 41, 52, 46),
     (42, 80, 50, 82), (48, 79, 56, 81), (54, 78, 68, 80), (66, 76, 70, 80), (68, 71, 70, 78),           # the quiet way, behind the Cut trees
-    (49, 34, 52, 41), (50, 33, 56, 36), (60, 33, 66, 36), (65, 33, 68, 37), (65, 41, 68, 45), (66, 44, 76, 47),
-    (73, 36, 76, 40), (75, 36, 87, 38), (74, 29, 76, 37), (73, 22, 76, 25), (74, 22, 77, 25), (73, 16, 76, 18),
+    (49, 34, 52, 37), (50, 33, 56, 36), (60, 33, 66, 36), (65, 33, 68, 37), (65, 41, 68, 45), (66, 44, 76, 47),
+    (80, 44, 83, 47), (80, 38, 83, 47), (73, 36, 87, 38), (74, 29, 76, 37), (73, 22, 76, 25), (74, 22, 77, 25), (73, 16, 76, 18),
 ]
 GRASS_ROWS = []                          # filled in with the planting
 SQUARE = [(70, 10, 79, 15)]              # ground under the Chateau keeps straight edges
@@ -89,7 +78,7 @@ EVENTS = {   # (x, z), facing, movement; anything not listed keeps its place
     "PSYCHIC_KODY": (71, 42, "SOUTH", "LOOK_SOUTH"), "PSYCHIC_RACHAEL": (71, 47, "NORTH", "LOOK_NORTH"),
     "ITEM_ANTIDOTE": (19, 66, None, None), "ITEM_PARLYZ_HEAL": (18, 50, None, None), "ITEM_GREEN_SHARD": (38, 69, None, None),
     "ITEM_NET_BALL": (51, 81, None, None), "ITEM_POTION": (82, 78, None, None), "ITEM_ETHER": (81, 12, None, None),
-    "MOSS_ROCK": (52, 47, None, None), "TRAINER_TIPS_SIGNPOST": (62, 59, None, None), "SIGNBOARD": (31, 82, None, None),
+    "MOSS_ROCK": (52, 47, None, None), "TRAINER_TIPS_SIGNPOST": (61, 59, None, None), "SIGNBOARD": (31, 82, None, None),
     "CUT_TREE_4": (41, 80, None, None), "CUT_TREE_5": (41, 81, None, None),
 }
 START, EXIT, DOOR = (28, 86), (86, 36), (74, 16)
@@ -100,7 +89,23 @@ def tiles(x0, z0, x1, z1):
     return ((x, z) for z in range(z0, z1) for x in range(x0, x1))
 
 
+FIELD = {}                               # hills(), worked out once
+
+
+def _noise(x, y, k=0):
+    def corner(i, j):
+        n = (i * 374761393 + j * 668265263 + k * 2147483647) & 0xFFFFFFFF
+        n = (n ^ (n >> 13)) * 1274126177 & 0xFFFFFFFF
+        return ((n ^ (n >> 16)) & 0xFFFF) / 32767.5 - 1
+    i, j = math.floor(x), math.floor(y)
+    u, v = x - i, y - j
+    u, v = u * u * (3 - 2 * u), v * v * (3 - 2 * v)
+    return (corner(i, j) * (1 - u) + corner(i + 1, j) * u) * (1 - v) + (corner(i, j + 1) * (1 - u) + corner(i + 1, j + 1) * u) * v
+
+
 class Land:
+    ramp_turf = staticmethod(lambda x: "grass")
+
     W, H, SEA, RIVER, WATER, GRASSY, SQUARE = W, H, -99.0, POOL, {"river"}, {"grass", "mix", "aut"}, SQUARE
 
     def __init__(self, solids=()):
@@ -108,6 +113,7 @@ class Land:
         self.surf = [["grass"] * W for _ in range(H)]
         self.walk = [[False] * W for _ in range(H)]
         self.kind = [["flat"] * W for _ in range(H)]                          # flat / step
+        self.made = {t for rect, *_ in LAND for t in tiles(*rect)}
         for (x0, z0, x1, z1), h, s, walk in LAND:
             for x, z in tiles(x0, z0, x1, z1):
                 self.h[z][x], self.surf[z][x], self.walk[z][x] = (float(h),) * 4, s, bool(walk)
@@ -117,6 +123,7 @@ class Land:
                 p, q = a + (b - a) * i / n, a + (b - a) * (i + 1) / n
                 self.h[z][x] = (p, q, p, q) if axis == "x" else (p, p, q, q)
                 self.surf[z][x], self.walk[z][x], self.kind[z][x] = "step", True, "step"
+        self.hills()
         x0, z0, x1, z1, h = BRIDGE
         self.deck = {t: float(h) for t in tiles(x0, z0, x1, z1)}
         self.grass = {(x, z) for z, a, b in GRASS_ROWS for x in range(a, b + 1)}
@@ -131,6 +138,68 @@ class Land:
             self.walk[z][x] = False
         shut = [t for t in sorted(self.trail) if not self.walk[t[1]][t[0]] and t not in self.deck]
         assert not shut, ("trail on blocked ground", shut)
+
+    def hills(self):
+        """The forest between the paths. Its height is stretched like a skin from path to path, to the water and to the map's rim,
+        lifted a little, roughened, and then cut into tiers: so every cliff is a contour of the same hill or of the hollow."""
+        free = [(x, z) for x, z in tiles(0, 0, W, H) if (x, z) not in self.made and self.kind[z][x] == "flat"]
+        if not FIELD:
+            f = [[sum(self.h[z][x]) / 4 for x in range(W)] for z in range(H)]
+            near, q = {t: t for t in tiles(0, 0, W, H) if t not in set(free)}, deque(t for t in tiles(0, 0, W, H) if t not in set(free))
+            dist = dict.fromkeys(near, 0)
+            while q:
+                x, z = t = q.popleft()
+                for n in ((x + 1, z), (x - 1, z), (x, z + 1), (x, z - 1)):
+                    if 0 <= n[0] < W and 0 <= n[1] < H and n not in near:
+                        near[n], dist[n] = near[t], dist[t] + 1
+                        q.append(n)
+            rim = {(x, z): 12.8 - 6.2 * z / H - (1.2 if x > 70 and z > 30 else 0) + (1.4 if x < 6 else 0) for x, z in free if x in (0, W - 1) or z in (0, H - 1)}
+            for x, z in free:
+                f[z][x] = rim.get((x, z), f[near[x, z][1]][near[x, z][0]])
+            inner = [t for t in free if t not in rim]
+            for k in range(260):                      # relax, over and under, until the skin lies still
+                for x, z in inner if k % 2 else reversed(inner):
+                    f[z][x] += 1.6 * ((f[z][x + 1] + f[z][x - 1] + f[z + 1][x] + f[z - 1][x]) / 4 - f[z][x])
+            tier = lambda v: 4.6 + 2 * round((v - 4.6) / 2)  # noqa: E731
+            out = {}
+            for x, z in free:
+                rough = 1.5 * _noise(x * .21, z * .21, 7) + .8 * _noise(x * .5, z * .5, 8)
+                v = f[z][x] + 1.1 * min(1, dist[x, z] / 3) + rough * min(1, dist[x, z] / 4)
+                out[x, z] = max(4.6, tier(v))
+            for _ in range(3):                        # no crumbs: a scrap of a tier joins what surrounds it
+                seen = set()
+                for t in free:
+                    if t in seen:
+                        continue
+                    part, todo, rim_ = {t}, [t], {}
+                    while todo:
+                        x, z = todo.pop()
+                        for n in ((x + 1, z), (x - 1, z), (x, z + 1), (x, z - 1)):
+                            if n in out and n not in part:
+                                if out[n] == out[t]:
+                                    part.add(n)
+                                    todo.append(n)
+                                else:
+                                    rim_[out[n]] = rim_.get(out[n], 0) + 1
+                    seen |= part
+                    if len(part) < 14 and rim_:
+                        out.update(dict.fromkeys(part, max(rim_, key=rim_.get)))
+            for x, z in free:                         # a flight of steps is cut into the hill, not laid over a trench
+                for a in (x - 1, x + 1):
+                    if 0 <= a < W and self.kind[z][a] == "step":
+                        while out[x, z] < sum(self.h[z][a]) / 4 + .3:
+                            out[x, z] += 2
+            for x, z in free:                         # nothing south of a path stands in front of the people on it
+                for d in range(1, 8):
+                    for a in (x - 1, x, x + 1):
+                        if 0 <= a < W and z - d >= 0 and (self.walk[z - d][a]):
+                            while out[x, z] > sum(self.h[z - d][a]) / 4 + .45 * d + .3:
+                                out[x, z] -= 2
+            FIELD.update(out)
+        for x, z in free:
+            h = FIELD[x, z]
+            self.h[z][x] = (h,) * 4
+            self.surf[z][x] = "mix" if h < 5.5 else "aut" if x > 60 and z < 27 else "grass"
 
     def raw_edge(self, x, z, d):
         nw, ne, sw, se = self.h[z][x]

@@ -156,6 +156,7 @@ def tiles(x0, z0, x1, z1):
 
 
 class Land:
+    ramp_turf = staticmethod(lambda x: "mix" if 68 <= x < 92 else "grass")            # which turf creeps over the edge of an earth ramp
     W, H, SEA, RIVER, WATER, GRASSY = W, H, SEA, RIVER, WATER, GRASSY
     SQUARE = [FOOTPRINTS["cottage"], FOOTPRINTS["gate"]]                  # ground under buildings keeps straight edges
 

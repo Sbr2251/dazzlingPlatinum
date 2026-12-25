@@ -416,7 +416,7 @@ class Surface:
         g = self.ground(*up)
         inner = .17
         if g == "step" and len(set(self.L.h[up[1]][up[0]][:2])) == 2 and e[2] == "h":      # grass creeps in over the edge of an earth ramp
-            g, inner = "mix" if 68 <= up[0] < 92 else "grass", .30 + .09 * noise(e[0] * 1.3, e[1], 71)
+            g, inner = self.L.ramp_turf(up[0]), .30 + .09 * noise(e[0] * 1.3, e[1], 71)
         elif g == "step":
             return
         elif g == "road" and "step" not in (self.L.kind[t[1]][t[0]] for t in self.edges[e][:2]):      # a worn trail still has turf along its cliff edge

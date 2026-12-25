@@ -43,6 +43,23 @@ class Mesh(R.Mesh):
         return super()._add(p, [(v[0], v[1], v[2] - self.cz0) for v in verts], [(u - du, v - dv) for u, v in uvs])
 
 
+PAINT = {   # ground colours of the forest: deep green above, cool moss in the hollow, dry olive round the Chateau
+    "vb_sod": "0a1e10 11301a 184322 20562a 296a32 337e3b 3f9245 52a656 6cbb6c 8bcf88 abdfa6 c8ecc3 ddf5da edfbeb f8fef7 ffffff",
+    "vb_lip": "0a1c10 143a1e 1e5028 286632 347d3c 419348 54a758 70bc6c 94d284 bae6a8 dcf4cc ffffff ffffff ffffff ffffff ffffff",
+    "vb_sod_mix": "0a1f14 0f2d1c 153c25 1b4c2e 225c37 2b6d41 387f4c 4e925c 6aa674 8abb90 aed0b0 c3e6d2 dcf2e6 eefaf3 f8fefb ffffff",
+    "vb_lip_mix": "0a2016 123220 1a452b 235836 2e6b42 3b7e4e 50925f 6ea878 94c096 bcdab8 d9f2e5 ffffff ffffff ffffff ffffff ffffff",
+}
+PAINT["vb_turf"], PAINT["vb_turf_mix"] = PAINT["vb_sod"], PAINT["vb_sod_mix"]
+_textures = vb_tex.textures
+
+
+def forest_textures():
+    out, anims = _textures()
+    for name, pal in PAINT.items():
+        out[name] = (out[name][0], [tuple(bytes.fromhex(c)) for c in pal.split()])
+    return out, anims
+
+
 def tube(m, mat, spine, n=7, rep=.22):
     """A bent, tapering limb along [(x, y, z, radius)]."""
     rings = []
@@ -171,6 +188,7 @@ def plates(L, cx0, cz0):
 
 def build(dressed, quiet=False):
     assert not dressed, "the dressed forest comes after the owner has seen the blockout"
+    vb_tex.textures = forest_textures
     texset, defs, _, vram = vb_tex.pack()
     L = F.Land()
     surface = Surface(L)
@@ -196,6 +214,9 @@ def build(dressed, quiet=False):
             plank_bridge(m, cx0)
             falls(m, cx0)
             great_tree(m, 39.4 - cx0, 41.2, 10.8, lambda x: 4 if x + cx0 > 42.5 else F.POOL)
+        if (cx, cz) == (2, 1):
+            from vb_dress import gate_arch
+            gate_arch(m, 87.4 - cx0, 35.6, 38.4, 8)
         path = DATA / f"map_data_{cid}.bin"
         props = mapdata.read_props(mapdata.unpack(path.read_bytes())["props"])
         for p in props:
