@@ -652,15 +652,15 @@ NarcResidentIndex *NarcResidentCache_Peek(NarcResidentCache *cache, int id)
     return index;
 }
 
-void NarcResidentCache_Publish(NarcResidentCache *cache, NarcResidentIndex **candidates, size_t count)
+void NarcResidentCache_Publish(NarcResidentCache *cache, NarcResidentIndex **candidates,
+    NarcResidentIndex **retired, size_t count)
 {
     // One lock hold for the whole set, so no reader can see half a
-    // generation. Retired archives lose only the cache reference here.
-    NarcResidentIndex **retired = NarcAlloc(sizeof(*retired) * (count != 0 ? count : 1), 1);
+    // generation. Retired archives lose only the cache reference here. The
+    // caller owns the retired array (its set is fixed), so publishing has
+    // no allocation that could fail and leave the caller believing a
+    // generation went in when none did.
     size_t retiredCount = 0;
-    if (retired == NULL) {
-        return; // nothing moves rather than leaking a generation
-    }
 
     pthread_mutex_lock(&cache->lock);
     for (size_t i = 0; i < count; i++) {
@@ -675,7 +675,6 @@ void NarcResidentCache_Publish(NarcResidentCache *cache, NarcResidentIndex **can
     for (size_t i = 0; i < retiredCount; i++) {
         NarcResident_Release(retired[i]);
     }
-    free(retired);
 }
 
 int NarcResident_FileIdentity(const char *path, NarcFileIdentity *identity)

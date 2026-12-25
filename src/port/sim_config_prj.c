@@ -415,9 +415,12 @@ BOOL SIM_Config_prj_RemasteredGraphics(void)
 
 BOOL SIM_Config_prj_LiveReload(void)
 {
-    const char *env = getenv("SIM_LIVE_RELOAD");
-    if (env != NULL && env[0] != '\0') {
-        return env[0] == '1';
+    // Asked every field frame, so the environment is read once. The setting
+    // itself stays live, because the GUI checkbox should work at once.
+    static int envOverride = -2;
+    if (envOverride == -2) {
+        const char *env = getenv("SIM_LIVE_RELOAD");
+        envOverride = env != NULL && env[0] != '\0' ? env[0] == '1' : -1;
     }
-    return s_SIM_config_prj.liveReload;
+    return envOverride >= 0 ? envOverride : s_SIM_config_prj.liveReload;
 }

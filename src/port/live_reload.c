@@ -24,6 +24,7 @@
 #include <nitro.h>
 
 #include <pthread.h>
+#include <stdatomic.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -225,13 +226,13 @@ typedef struct {
     BOOL playerMoved;
     char playerWhy[128];
     LiveArchiveResult archives[sizeof(sArchives) / sizeof(sArchives[0])];
-    char reasons[LIVE_MAX_REASONS][40];
+    char reasons[LIVE_MAX_REASONS][72];
     int reasonCount;
 } LiveResult;
 
 static LiveResult sResult = { .status = "idle", .action = "none", .mapID = -1 };
 static pthread_mutex_t sLock = PTHREAD_MUTEX_INITIALIZER;
-static BOOL sRequested;
+static atomic_int sRequested;
 static char sLastMessage[512];
 
 static void AddReason(LiveResult *result, const char *reason)
@@ -242,7 +243,7 @@ static void AddReason(LiveResult *result, const char *reason)
         }
     }
     if (result->reasonCount < LIVE_MAX_REASONS) {
-        snprintf(result->reasons[result->reasonCount++], 40, "%s", reason);
+        snprintf(result->reasons[result->reasonCount++], 72, "%s", reason);
     }
 }
 
@@ -290,9 +291,7 @@ static void PrettyMapName(int mapID, char *out, size_t cap)
 
 void LiveReload_Request(void)
 {
-    pthread_mutex_lock(&sLock);
-    sRequested = TRUE;
-    pthread_mutex_unlock(&sLock);
+    atomic_store(&sRequested, TRUE);
 }
 
 // The simulator's Cmd+R / Ctrl+R hook (sim_headless.h).
@@ -864,7 +863,8 @@ static BOOL CheckReferences(LiveGeneration *gen, FieldSystem *fsys, char *error,
     // member count, so every other header names exactly what it named when
     // the game started -- including a few unused maps whose preload lists
     // were already out of range, which isn't this reload's doing.
-    for (int i = fsys->location->mapHeaderID; i == fsys->location->mapHeaderID; i++) {
+    {
+        int i = fsys->location->mapHeaderID;
         struct { const char *what; u32 id; const NarcResidentIndex *in; } refs[] = {
             { "area", MapHeader_GetAreaDataArchiveID(i), area },
             { "matrix", MapHeader_GetMapMatrixID(i), matrix },
@@ -1295,8 +1295,12 @@ static BOOL StageGeneration(LiveGeneration *gen, FieldSystem *fsys, BOOL force,
             return Fail(error, errorSize, "%s is missing; build the data with tools/dazzling/live.py build",
                 NARC_Path(sArchives[i].id));
         }
-        c->fileChanged = force || c->old == NULL || !sSeenValid[i]
-            || !NarcResident_SameIdentity(&sSeen[i], &identity);
+        // Against what's published, never against what polling last
+        // reported. A refusal marks the broken file and the good one
+        // beside it as seen, so staging from the seen record would lose
+        // the good edit once the broken file got repaired.
+        c->fileChanged = force || c->old == NULL
+            || !NarcResident_SameIdentity(&c->old->identity, &identity);
         if (!c->fileChanged) {
             continue;
         }
@@ -1419,13 +1423,14 @@ static void NoteSeen(LiveGeneration *gen)
 static void PublishGeneration(LiveGeneration *gen)
 {
     NarcResidentIndex *candidates[sizeof(sArchives) / sizeof(sArchives[0])];
+    NarcResidentIndex *retired[sizeof(sArchives) / sizeof(sArchives[0])];
     int count = 0;
     for (int i = 0; i < LIVE_ARCHIVE_COUNT; i++) {
         if (gen->archives[i].publish && gen->archives[i].fresh != NULL) {
             candidates[count++] = gen->archives[i].fresh;
         }
     }
-    NarcResidentCache_Publish(NARC_ResidentCache(), candidates, count);
+    NarcResidentCache_Publish(NARC_ResidentCache(), candidates, retired, count);
     if (gen->camera != NULL) {
         FieldCameraZones_InstallData(gen->camera);
         gen->camera = NULL;
@@ -1719,6 +1724,9 @@ static void FinishMessage(LiveResult *result)
     ReasonsText(result, reasons, sizeof(reasons));
     if (strcmp(result->status, "refused") == 0) {
         snprintf(result->message, sizeof(result->message), "Live reload refused: %s", result->error);
+    } else if (HasReason(result, "the change is loaded, and it isn't on this map")) {
+        snprintf(result->message, sizeof(result->message),
+            "Live reload: the change is loaded, and it isn't on %s", name);
     } else if (strcmp(result->action, "none") == 0) {
         snprintf(result->message, sizeof(result->message),
             "Live reload: %s", reasons[0] != '\0' ? reasons : "nothing changed here");
@@ -1746,8 +1754,9 @@ static BOOL sPendingReenter;
 static BOOL sPendingForce;
 static char sPendingRequest[128];
 static BOOL sPendingToast;
+static BOOL sPendingAsked; // a person or a token asked, not just polling
 
-static void ApplyReload(FieldSystem *fsys, BOOL askedReenter, BOOL force, BOOL toast)
+static void ApplyReload(FieldSystem *fsys, BOOL askedReenter, BOOL force, BOOL toast, BOOL asked)
 {
     LiveGeneration gen;
     char error[512] = "";
@@ -1809,10 +1818,14 @@ static void ApplyReload(FieldSystem *fsys, BOOL askedReenter, BOOL force, BOOL t
         if (!plan.anyChange) {
             AddReason(result, "nothing changed on disk");
         } else if (result->reasonCount == 0) {
-            AddReason(result, "changed elsewhere, not here");
+            AddReason(result, "the change is loaded, and it isn't on this map");
         }
         FinishMessage(result);
-        SetMessage(result->message, toast);
+        // Polling also adopts the loose files once at boot, and that
+        // round changes nothing. Only say so when somebody asked.
+        if (plan.anyChange || asked) {
+            SetMessage(result->message, toast);
+        }
         WriteStatusFile();
         return;
     }
@@ -1837,15 +1850,18 @@ static void ApplyReload(FieldSystem *fsys, BOOL askedReenter, BOOL force, BOOL t
     FieldSystem_CreateTask(fsys, LiveReloadTask, data);
 }
 
-static void QueueReload(BOOL reenter, BOOL force, BOOL toast, const char *request)
+static BOOL QueueReload(BOOL reenter, BOOL force, BOOL toast, const char *request, BOOL asked)
 {
+    BOOL wasPending = sPending;
     sPending = TRUE;
     sPendingReenter = sPendingReenter || reenter;
     sPendingForce = sPendingForce || force;
     sPendingToast = sPendingToast || toast;
+    sPendingAsked = sPendingAsked || asked;
     if (request != NULL && request[0] != '\0') {
         snprintf(sPendingRequest, sizeof(sPendingRequest), "%s", request);
     }
+    return wasPending;
 }
 
 static BOOL TakePending(FieldSystem *fsys)
@@ -1854,8 +1870,9 @@ static BOOL TakePending(FieldSystem *fsys)
         return FALSE;
     }
     BOOL reenter = sPendingReenter, force = sPendingForce, toast = sPendingToast;
-    sPending = sPendingReenter = sPendingForce = sPendingToast = FALSE;
-    ApplyReload(fsys, reenter, force, toast);
+    BOOL asked = sPendingAsked;
+    sPending = sPendingReenter = sPendingForce = sPendingToast = sPendingAsked = FALSE;
+    ApplyReload(fsys, reenter, force, toast, asked);
     sPendingRequest[0] = '\0';
     return TRUE;
 }
@@ -1863,9 +1880,10 @@ static BOOL TakePending(FieldSystem *fsys)
 // A changed file, or a new token from live.py, which writes one after it
 // lays a build out. The token matters on Windows, where stat has a second
 // of resolution and a quick same-size edit can look like nothing happened.
-static BOOL PollChanged(BOOL *force, char *request, size_t requestCap)
+static BOOL PollChanged(BOOL *force, char *request, size_t requestCap, BOOL *adopting)
 {
     *force = FALSE;
+    *adopting = FALSE;
     request[0] = '\0';
     FILE *file = fopen(REQUEST_PATH, "rb");
     if (file != NULL) {
@@ -1893,7 +1911,15 @@ static BOOL PollChanged(BOOL *force, char *request, size_t requestCap)
     for (int i = 0; i < LIVE_ARCHIVE_COUNT; i++) {
         NarcFileIdentity identity;
         if (!NarcResident_FileIdentity(NARC_Path(sArchives[i].id), &identity)) {
-            return sSeenValid[i]; // a file that went missing is worth saying
+            // Worth saying once. A size of -1 is the seen record for a
+            // missing file, as it is for the loose files below, so polling
+            // waits quietly until the archive comes back.
+            if (sSeenValid[i] && sSeen[i].size != -1) {
+                memset(&sSeen[i], 0, sizeof(sSeen[i]));
+                sSeen[i].size = -1;
+                return TRUE;
+            }
+            continue;
         }
         if (!sSeenValid[i]) {
             // First sight: the published generation came from this file, or
@@ -1912,7 +1938,8 @@ static BOOL PollChanged(BOOL *force, char *request, size_t requestCap)
         }
     }
     if (!sCameraSeenValid || !sMatshpSeenValid) {
-        return TRUE; // adopt the loose files once, camera included
+        *adopting = TRUE;
+        return TRUE; // adopt the loose files once, camera included, silently
     }
     // A missing file keeps a size of -1 as its seen identity, so polling
     // says it once and then waits for the file to come back.
@@ -1939,7 +1966,12 @@ static BOOL PollChanged(BOOL *force, char *request, size_t requestCap)
 static void MaybeStartWarp(FieldSystem *fsys)
 {
     static BOOL done;
-    const char *spec = getenv("SIM_LIVE_WARP");
+    static const char *spec;
+    static BOOL specRead;
+    if (!specRead) {
+        spec = getenv("SIM_LIVE_WARP");
+        specRead = TRUE;
+    }
     if (done || spec == NULL || spec[0] == '\0' || fsys == NULL) {
         return;
     }
@@ -1965,19 +1997,16 @@ void LiveReload_FieldFrame(FieldSystem *fieldSystem)
     static double nextPollMs;
     BOOL requested;
 
-    pthread_mutex_lock(&sLock);
-    requested = sRequested;
-    sRequested = FALSE;
-    pthread_mutex_unlock(&sLock);
+    requested = atomic_exchange(&sRequested, FALSE);
     if (requested && fieldSystem != NULL && InDistortionWorld(fieldSystem)) {
         SetMessage("Live reload leaves the Distortion World's own archives out; "
             "leave it and reload there", TRUE);
         requested = FALSE;
     }
     if (requested) {
-        QueueReload(FALSE, TRUE, TRUE, NULL);
+        BOOL wasPending = QueueReload(FALSE, TRUE, TRUE, NULL, TRUE);
         const char *busy = fieldSystem != NULL ? BusyReason(fieldSystem) : NULL;
-        if (busy != NULL) {
+        if (busy != NULL && !wasPending) {
             char message[512];
             snprintf(message, sizeof(message),
                 "Live reload is waiting: %s. It'll apply as soon as you're free", busy);
@@ -2003,12 +2032,18 @@ void LiveReload_FieldFrame(FieldSystem *fieldSystem)
         return;
     }
     nextPollMs = now + 1000.0;
-    BOOL force;
+    if (sPending) {
+        return; // one reload is already waiting; don't ask the disk again
+    }
+    BOOL force, adopting;
     char request[128];
-    if (PollChanged(&force, request, sizeof(request))) {
-        QueueReload(FALSE, force, TRUE, request);
+    if (PollChanged(&force, request, sizeof(request), &adopting)) {
+        // A token means live.py built on purpose, so its round gets an
+        // answer even when nothing moved. A bare file change only speaks
+        // when something really changed or refused.
+        BOOL wasPending = QueueReload(FALSE, force, TRUE, request, force);
         const char *busy = BusyReason(fieldSystem);
-        if (busy != NULL) {
+        if (busy != NULL && !wasPending && !adopting) {
             char message[512];
             snprintf(message, sizeof(message),
                 "Live reload is waiting: %s. It'll apply as soon as you're free", busy);
@@ -2204,7 +2239,7 @@ void LiveReload_Command(const char *line, char *reply, size_t cap)
     if (busy != NULL && !InDistortionWorld(fsys)) {
         // Queued, not dropped: the field frame applies it as soon as the
         // script, battle, menu or map change lets go.
-        QueueReload(askedReenter, TRUE, FALSE, NULL);
+        QueueReload(askedReenter, TRUE, FALSE, NULL, TRUE);
         int sequence = sResult.sequence;
         memset(&sResult, 0, sizeof(sResult));
         sResult.sequence = sequence;
@@ -2217,7 +2252,7 @@ void LiveReload_Command(const char *line, char *reply, size_t cap)
         ResultJson(&out, fsys);
         return;
     }
-    sPending = sPendingReenter = sPendingForce = sPendingToast = FALSE;
-    ApplyReload(fsys, askedReenter, TRUE, FALSE);
+    sPending = sPendingReenter = sPendingForce = sPendingToast = sPendingAsked = FALSE;
+    ApplyReload(fsys, askedReenter, TRUE, FALSE, TRUE);
     ResultJson(&out, fsys);
 }

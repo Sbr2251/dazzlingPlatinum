@@ -102,7 +102,10 @@ size_t NarcResidentCache_LiveBytes(NarcResidentCache *cache);
 // generations they replace, so open handles keep their old bytes.
 NarcResidentIndex *NarcResidentCache_Peek(NarcResidentCache *cache, int id);
 int NarcResident_VerifyOnDisk(NarcResidentIndex *index);
-void NarcResidentCache_Publish(NarcResidentCache *cache, NarcResidentIndex **candidates, size_t count);
+// retired is caller-owned scratch with room for count entries, so this
+// can't fail halfway through a generation.
+void NarcResidentCache_Publish(NarcResidentCache *cache, NarcResidentIndex **candidates,
+    NarcResidentIndex **retired, size_t count);
 int NarcResident_SameIdentity(const NarcFileIdentity *a, const NarcFileIdentity *b);
 int NarcResident_FileIdentity(const char *path, NarcFileIdentity *identity);
 
