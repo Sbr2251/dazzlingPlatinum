@@ -58,16 +58,24 @@ static const DwPuzzleSigil sSigils[] = {
 // a 9-tile Y change (y1 <-> y10) needs > 18 steps; 16 steps landed
 // the player a tile short, at (49,9,25) on the ceiling, stranded
 // (the ceiling platform's bounds are y = 10 only). 32 gives margin.
-// useCamera 0 (the stock camera templates at the destination take over).
+// useCamera 1 on all four runes: the rune gate blocks the stock east-wall
+// climb at y=2, so the player bypasses the stock y=8 wall-top camera trigger
+// and would otherwise stay stuck at the east-wall camera (30, 220, cam_y +22),
+// looking down through the opaque black s_land2_lm2 top sheet of the ceiling
+// slab. Pitching to the stock B4F ceiling camera (60, 220, 0) puts cam_y at
+// -7.8 looking cleanly up along the ceiling underside (0 slab occlusion, both
+// the player at Rune A landing and Vespiquen at (45,10,45) 100% visible), and
+// returning to (30, 220, 0) on the wall / Rune B ground platform keeps the
+// overhanging ceiling slab clear of the player and sigil (46,1,37).
 static const DwPuzzleRune sRunes[] = {
     { 49, 1, 25, 49, 10, 25, DW_PUZZLE_SURFACE_EAST_WALL, DW_PUZZLE_SURFACE_CEILING,
-      -1, 0, -90, 32, 0, 0, 0, 0, 0 },
+      -1, 0, -90, 32, 1, 60, 220, 0, 32 },
     { 49, 10, 25, 49, 1, 25, DW_PUZZLE_SURFACE_CEILING, DW_PUZZLE_SURFACE_EAST_WALL,
-      -1, 0, 90, 32, 0, 0, 0, 0, 0 },
+      -1, 0, 90, 32, 1, 30, 220, 0, 32 },
     { 45, 10, 37, 45, 1, 37, DW_PUZZLE_SURFACE_CEILING, DW_PUZZLE_SURFACE_GROUND,
-      -1, 0, 180, 32, 0, 0, 0, 0, 0 },
+      -1, 0, 180, 32, 1, 30, 220, 0, 32 },
     { 45, 1, 37, 45, 10, 37, DW_PUZZLE_SURFACE_GROUND, DW_PUZZLE_SURFACE_CEILING,
-      -1, 0, 180, 32, 0, 0, 0, 0, 0 },
+      -1, 0, 180, 32, 1, 60, 220, 0, 32 },
 };
 
 // Checkpoints, all on guaranteed WALKED, non-rune tiles: entry;

@@ -6,9 +6,11 @@
 #include "constants/field/script_ranges.h"
 #include "constants/fieldmap.h"
 #include "constants/heap.h"
+#include "constants/moves.h"
 #include "constants/pokemon.h"
 #include "constants/species.h"
 #include "generated/abilities.h"
+#include "generated/ai_flags.h"
 #include "generated/game_records.h"
 #include "generated/moves.h"
 #include "generated/trainer_score_events.h"
@@ -600,9 +602,32 @@ void Encounter_NewTotemBattle(FieldTask *task, u8 encounterID, int *resultMaskPt
     FieldBattleDTO_Init(dto, fieldSystem);
 
     for (int i = 0; i < TOTEM_PARTY_SIZE; i++) {
-        CreateWildMon_Scripted(fieldSystem, config->party[i].species, config->party[i].level, dto);
+        const TotemPokemonConfig *member = &config->party[i];
+        CreateWildMon_Scripted(fieldSystem, member->species, member->level, dto);
+
+        Pokemon *mon = Party_GetPokemonBySlotIndex(dto->parties[BATTLER_ENEMY_1], i);
+        u32 ivs = (i == 0) ? 24 : 18;
+
+        Pokemon_SetValue(mon, MON_DATA_HP_IV, &ivs);
+        Pokemon_SetValue(mon, MON_DATA_ATK_IV, &ivs);
+        Pokemon_SetValue(mon, MON_DATA_DEF_IV, &ivs);
+        Pokemon_SetValue(mon, MON_DATA_SPEED_IV, &ivs);
+        Pokemon_SetValue(mon, MON_DATA_SPATK_IV, &ivs);
+        Pokemon_SetValue(mon, MON_DATA_SPDEF_IV, &ivs);
+        Pokemon_CalcStats(mon);
+
+        u16 heldItem = member->heldItem;
+        Pokemon_SetValue(mon, MON_DATA_HELD_ITEM, &heldItem);
+
+        for (int moveSlot = 0; moveSlot < LEARNED_MOVES_MAX; moveSlot++) {
+            if (member->moves[moveSlot] != MOVE_NONE) {
+                Pokemon_ResetMoveSlot(mon, member->moves[moveSlot], (u8)moveSlot);
+            }
+        }
     }
 
+    dto->trainer[BATTLER_ENEMY_1].header.aiMask = AI_FLAG_BASIC | AI_FLAG_EVAL_ATTACK | AI_FLAG_EXPERT;
+    dto->trainer[BATTLER_ENEMY_2].header.aiMask = AI_FLAG_BASIC | AI_FLAG_EVAL_ATTACK | AI_FLAG_EXPERT;
     dto->battleStatusMask |= BATTLE_STATUS_LEGENDARY | BATTLE_STATUS_TOTEM | BATTLE_STATUS_NO_RUNNING;
 
     if (config->boosted) {
@@ -666,6 +691,8 @@ void Encounter_NewAlphaBattle(FieldTask *task, u8 slotId, int *resultMaskPtr)
     // Neither BATTLE_STATUS_TOTEM nor BATTLE_STATUS_NO_RUNNING: an Alpha gets no Totem stat
     // boosts, and the player can back out of one -- fleeing just doesn't earn the first
     // clear. The bag refuses Poke Balls.
+    dto->trainer[BATTLER_ENEMY_1].header.aiMask = AI_FLAG_BASIC | AI_FLAG_EVAL_ATTACK | AI_FLAG_EXPERT;
+    dto->trainer[BATTLER_ENEMY_2].header.aiMask = AI_FLAG_BASIC | AI_FLAG_EVAL_ATTACK | AI_FLAG_EXPERT;
     dto->battleStatusMask |= BATTLE_STATUS_ALPHA;
 
     GameRecords_IncrementRecordValue(SaveData_GetGameRecords(fieldSystem->saveData), RECORD_WILD_BATTLES_FOUGHT);
@@ -920,6 +947,16 @@ void Encounter_NewHeadlessBattle(FieldTask *task, FieldBattleDTO *dto, int *resu
 {
     FieldSystem *fieldSystem = FieldTask_GetFieldSystem(task);
     RadarChain_Clear(fieldSystem->chain);
+
+    if ((dto->battleStatusMask & (BATTLE_STATUS_TOTEM | BATTLE_STATUS_ALPHA)) != 0) {
+        if (dto->trainer[BATTLER_ENEMY_1].header.aiMask == 0) {
+            dto->trainer[BATTLER_ENEMY_1].header.aiMask = AI_FLAG_BASIC | AI_FLAG_EVAL_ATTACK | AI_FLAG_EXPERT;
+        }
+        if (dto->trainer[BATTLER_ENEMY_2].header.aiMask == 0) {
+            dto->trainer[BATTLER_ENEMY_2].header.aiMask = AI_FLAG_BASIC | AI_FLAG_EVAL_ATTACK | AI_FLAG_EXPERT;
+        }
+    }
+
     GameRecords_IncrementRecordValue(SaveData_GetGameRecords(fieldSystem->saveData), RECORD_WILD_BATTLES_FOUGHT);
     StartEncounter(task, dto, EncEffects_CutInEffect(dto), EncEffects_BGM(dto), resultMaskPtr);
 }

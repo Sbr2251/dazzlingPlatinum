@@ -161,7 +161,7 @@ DWRavagedPath_Totem:
     Message DWRavagedPath_Text_CyrusThereTheShard
     WaitButton
     CloseMessage
-    PlayBattleMusic BATTLE_WILD_POKEMON_sseq
+    PlayBattleMusic BATTLE_LAKE_GUARDIAN_sseq
     SetFlag FLAG_MAP_LOCAL_REMOVE_OBJECT
     StartTotemBattle TOTEM_ENCOUNTER_HITMONLEE
     ClearFlag FLAG_MAP_LOCAL_REMOVE_OBJECT
@@ -185,7 +185,7 @@ DWRavagedPath_Totem:
     BufferPlayerName 0
     PlaySE SEQ_SE_PL_KIRAKIRA_sseq
     Message DWRavagedPath_Text_GotCalmShard
-    WaitFanfare
+    WaitSE SEQ_SE_PL_KIRAKIRA_sseq
     WaitButton
     CloseMessage
     // It bows and bounds off into the dark

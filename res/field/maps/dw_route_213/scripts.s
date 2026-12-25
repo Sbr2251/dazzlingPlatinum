@@ -121,7 +121,7 @@ DWRoute213_Totem:
     FadeScreenIn FADE_SCREEN_SPEED_FAST, COLOR_WHITE
     WaitFadeScreen
     WaitCry
-    PlayBattleMusic BATTLE_WILD_POKEMON_sseq
+    PlayBattleMusic BATTLE_LAKE_GUARDIAN_sseq
     StartTotemBattle TOTEM_ENCOUNTER_LAPRAS
     CheckWonBattle VAR_RESULT
     GoToIfEq VAR_RESULT, FALSE, DWRoute213_TotemLost
@@ -135,7 +135,7 @@ DWRoute213_Totem:
     BufferPlayerName 0
     PlaySE SEQ_SE_DP_KIRAKIRA_sseq
     Message DWRoute213_Text_GotCalmShard
-    WaitFanfare
+    WaitSE SEQ_SE_DP_KIRAKIRA_sseq
     WaitButton
     Message DWRoute213_Text_CyrusYouFixedItAnyway
     WaitButton

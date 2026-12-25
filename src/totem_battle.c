@@ -2,6 +2,8 @@
 
 #include "constants/battle.h"
 #include "constants/pokemon.h"
+#include "generated/items.h"
+#include "generated/moves.h"
 #include "generated/species.h"
 
 #include "alpha_pokemon.h"
@@ -17,67 +19,202 @@ static BOOL sHealthbarsHidden;
 static const TotemEncounterConfig sTotemEncounterTable[TOTEM_ENCOUNTER_COUNT] = {
     [TOTEM_ENCOUNTER_HITMONLEE] = {
         .party = {
-            { SPECIES_HITMONLEE, 18, 0 },
-            { SPECIES_MEDITITE, 16, 0 },
-            { SPECIES_MACHOP, 16, 0 },
+            {
+                .species = SPECIES_HITMONLEE,
+                .level = 18,
+                .heldItem = ITEM_SITRUS_BERRY,
+                .moves = { MOVE_BRICK_BREAK, MOVE_ROCK_TOMB, MOVE_KNOCK_OFF, MOVE_ROLLING_KICK },
+            },
+            {
+                .species = SPECIES_MEDITITE,
+                .level = 16,
+                .heldItem = ITEM_ORAN_BERRY,
+                .moves = { MOVE_FORCE_PALM, MOVE_FAKE_OUT, MOVE_CONFUSION, MOVE_DETECT },
+            },
+            {
+                .species = SPECIES_MACHOP,
+                .level = 16,
+                .heldItem = ITEM_NONE,
+                .moves = { MOVE_KARATE_CHOP, MOVE_ROCK_TOMB, MOVE_BULLET_PUNCH, MOVE_LOW_KICK },
+            },
         },
     },
     [TOTEM_ENCOUNTER_VESPIQUEN] = {
         .party = {
-            { SPECIES_VESPIQUEN, 25, 0 },
-            { SPECIES_COMBEE, 23, 0 },
-            { SPECIES_BEAUTIFLY, 23, 0 },
+            {
+                .species = SPECIES_VESPIQUEN,
+                .level = 25,
+                .heldItem = ITEM_SITRUS_BERRY,
+                .moves = { MOVE_ATTACK_ORDER, MOVE_AIR_CUTTER, MOVE_DEFEND_ORDER, MOVE_HEAL_ORDER },
+            },
+            {
+                .species = SPECIES_DUSTOX,
+                .level = 22,
+                .heldItem = ITEM_ORAN_BERRY,
+                .moves = { MOVE_SILVER_WIND, MOVE_PSYBEAM, MOVE_PROTECT, MOVE_MOONLIGHT },
+            },
+            {
+                .species = SPECIES_BEAUTIFLY,
+                .level = 22,
+                .heldItem = ITEM_NONE,
+                .moves = { MOVE_SILVER_WIND, MOVE_AIR_CUTTER, MOVE_STUN_SPORE, MOVE_MORNING_SUN },
+            },
         },
     },
     [TOTEM_ENCOUNTER_SPIRITOMB] = {
         .party = {
-            { SPECIES_SPIRITOMB, 40, 0 }, // Arc 2 D14: 40 (end of Arc 2, after Fantina), allies 2 below
-            { SPECIES_MISDREAVUS, 38, 0 },
-            { SPECIES_HAUNTER, 38, 0 },
+            {
+                .species = SPECIES_SPIRITOMB,
+                .level = 40, // Arc 2 D14: 40 (end of Arc 2, after Fantina), allies 2 below
+                .heldItem = ITEM_LEFTOVERS,
+                .moves = { MOVE_SHADOW_BALL, MOVE_DARK_PULSE, MOVE_WILL_O_WISP, MOVE_SUCKER_PUNCH },
+            },
+            {
+                .species = SPECIES_MISDREAVUS,
+                .level = 38,
+                .heldItem = ITEM_SITRUS_BERRY,
+                .moves = { MOVE_SHADOW_BALL, MOVE_POWER_GEM, MOVE_CONFUSE_RAY, MOVE_PAIN_SPLIT },
+            },
+            {
+                .species = SPECIES_HAUNTER,
+                .level = 38,
+                .heldItem = ITEM_NONE,
+                .moves = { MOVE_SHADOW_BALL, MOVE_SLUDGE_BOMB, MOVE_THUNDERBOLT, MOVE_HYPNOSIS },
+            },
         },
     },
     [TOTEM_ENCOUNTER_SKARMORY] = {
         .party = {
-            { SPECIES_SKARMORY, 32, 0 }, // Arc 2 D14: 32 (Maylene's ace is 31), allies 2 below
-            { SPECIES_GLIGAR, 30, 0 },
-            { SPECIES_MAGNETON, 30, 0 },
+            {
+                .species = SPECIES_SKARMORY,
+                .level = 32, // Arc 2 D14: 32 (Maylene's ace is 31), allies 2 below
+                .heldItem = ITEM_SITRUS_BERRY,
+                .moves = { MOVE_STEEL_WING, MOVE_DRILL_PECK, MOVE_NIGHT_SLASH, MOVE_ROOST },
+            },
+            {
+                .species = SPECIES_GLIGAR,
+                .level = 30,
+                .heldItem = ITEM_ORAN_BERRY,
+                .moves = { MOVE_EARTHQUAKE, MOVE_AERIAL_ACE, MOVE_X_SCISSOR, MOVE_KNOCK_OFF },
+            },
+            {
+                .species = SPECIES_MAGNETON,
+                .level = 30,
+                .heldItem = ITEM_NONE,
+                .moves = { MOVE_THUNDERBOLT, MOVE_FLASH_CANNON, MOVE_THUNDER_WAVE, MOVE_SIGNAL_BEAM },
+            },
         },
     },
     // Arc 2 2.18: the same Skarmory, still fed by the boost shard (the player left it in the frame)
     [TOTEM_ENCOUNTER_SKARMORY_BOOSTED] = {
         .party = {
-            { SPECIES_SKARMORY, 32, 0 },
-            { SPECIES_GLIGAR, 30, 0 },
-            { SPECIES_MAGNETON, 30, 0 },
+            {
+                .species = SPECIES_SKARMORY,
+                .level = 32,
+                .heldItem = ITEM_SITRUS_BERRY,
+                .moves = { MOVE_STEEL_WING, MOVE_DRILL_PECK, MOVE_NIGHT_SLASH, MOVE_ROOST },
+            },
+            {
+                .species = SPECIES_GLIGAR,
+                .level = 30,
+                .heldItem = ITEM_ORAN_BERRY,
+                .moves = { MOVE_EARTHQUAKE, MOVE_AERIAL_ACE, MOVE_X_SCISSOR, MOVE_KNOCK_OFF },
+            },
+            {
+                .species = SPECIES_MAGNETON,
+                .level = 30,
+                .heldItem = ITEM_NONE,
+                .moves = { MOVE_THUNDERBOLT, MOVE_FLASH_CANNON, MOVE_THUNDER_WAVE, MOVE_SIGNAL_BEAM },
+            },
         },
         .boosted = TRUE,
     },
     [TOTEM_ENCOUNTER_LAPRAS] = {
         .party = {
-            { SPECIES_LAPRAS, 36, 0 },
-            { SPECIES_MANTYKE, 34, 0 },
-            { SPECIES_SHELLOS, 34, 0 },
+            {
+                .species = SPECIES_LAPRAS,
+                .level = 36,
+                .heldItem = ITEM_LEFTOVERS,
+                .moves = { MOVE_WATER_PULSE, MOVE_ICE_BEAM, MOVE_THUNDERBOLT, MOVE_BODY_SLAM },
+            },
+            {
+                .species = SPECIES_MANTYKE,
+                .level = 34,
+                .heldItem = ITEM_SITRUS_BERRY,
+                .moves = { MOVE_WATER_PULSE, MOVE_AIR_SLASH, MOVE_ICY_WIND, MOVE_PROTECT },
+            },
+            {
+                .species = SPECIES_SHELLOS,
+                .level = 34,
+                .heldItem = ITEM_NONE,
+                .moves = { MOVE_WATER_PULSE, MOVE_MUD_BOMB, MOVE_ANCIENT_POWER, MOVE_RECOVER },
+            },
         },
     },
     [TOTEM_ENCOUNTER_AGGRON] = {
         .party = {
-            { SPECIES_AGGRON, 42, 0 },
-            { SPECIES_LAIRON, 40, 0 },
-            { SPECIES_GRAVELER, 40, 0 },
+            {
+                .species = SPECIES_AGGRON,
+                .level = 42,
+                .heldItem = ITEM_EXPERT_BELT,
+                .moves = { MOVE_IRON_HEAD, MOVE_ROCK_SLIDE, MOVE_BRICK_BREAK, MOVE_AQUA_TAIL },
+            },
+            {
+                .species = SPECIES_LAIRON,
+                .level = 40,
+                .heldItem = ITEM_SITRUS_BERRY,
+                .moves = { MOVE_IRON_HEAD, MOVE_ROCK_TOMB, MOVE_HEADBUTT, MOVE_PROTECT },
+            },
+            {
+                .species = SPECIES_GRAVELER,
+                .level = 40,
+                .heldItem = ITEM_NONE,
+                .moves = { MOVE_ROCK_SLIDE, MOVE_EARTH_POWER, MOVE_BRICK_BREAK, MOVE_SUCKER_PUNCH },
+            },
         },
     },
     [TOTEM_ENCOUNTER_MAMOSWINE] = {
         .party = {
-            { SPECIES_MAMOSWINE, 44, 0 },
-            { SPECIES_SNOVER, 42, 0 },
-            { SPECIES_SNEASEL, 42, 0 },
+            {
+                .species = SPECIES_MAMOSWINE,
+                .level = 44,
+                .heldItem = ITEM_LUM_BERRY,
+                .moves = { MOVE_ICE_FANG, MOVE_EARTHQUAKE, MOVE_ICE_SHARD, MOVE_ROCK_SLIDE },
+            },
+            {
+                .species = SPECIES_SNOVER,
+                .level = 42,
+                .heldItem = ITEM_SITRUS_BERRY,
+                .moves = { MOVE_BLIZZARD, MOVE_ENERGY_BALL, MOVE_ICE_SHARD, MOVE_PROTECT },
+            },
+            {
+                .species = SPECIES_SNEASEL,
+                .level = 42,
+                .heldItem = ITEM_NONE,
+                .moves = { MOVE_ICE_PUNCH, MOVE_NIGHT_SLASH, MOVE_FAKE_OUT, MOVE_BRICK_BREAK },
+            },
         },
     },
     [TOTEM_ENCOUNTER_KINGDRA] = {
         .party = {
-            { SPECIES_KINGDRA, 50, 0 },
-            { SPECIES_SEADRA, 48, 0 },
-            { SPECIES_LANTURN, 48, 0 },
+            {
+                .species = SPECIES_KINGDRA,
+                .level = 50,
+                .heldItem = ITEM_LUM_BERRY,
+                .moves = { MOVE_HYDRO_PUMP, MOVE_DRAGON_PULSE, MOVE_ICE_BEAM, MOVE_RAIN_DANCE },
+            },
+            {
+                .species = SPECIES_SEADRA,
+                .level = 48,
+                .heldItem = ITEM_SITRUS_BERRY,
+                .moves = { MOVE_BRINE, MOVE_DRAGON_PULSE, MOVE_ICY_WIND, MOVE_PROTECT },
+            },
+            {
+                .species = SPECIES_LANTURN,
+                .level = 48,
+                .heldItem = ITEM_NONE,
+                .moves = { MOVE_THUNDERBOLT, MOVE_WATER_PULSE, MOVE_ICE_BEAM, MOVE_THUNDER_WAVE },
+            },
         },
     },
 };

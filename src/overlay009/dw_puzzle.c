@@ -584,7 +584,7 @@ static void FireSigilAs(const DwPuzzleSigil *sigil, int occupant)
         break;
     }
 
-    Sound_PlayEffect(SEQ_SE_PL_SYUWA_sseq);
+    Sound_PlayEffect(sigil->kind == DW_PUZZLE_SIGIL_RESET ? SEQ_SE_DP_FW019_sseq : SEQ_SE_DP_BUTTON9_sseq);
     sFlashFrames = 8;
     PuzzleSetEvent(sigil->kind == DW_PUZZLE_SIGIL_RESET ? DW_PUZZLE_EVENT_RESET : DW_PUZZLE_EVENT_SIGIL,
         sigil->targetGroup);
@@ -699,7 +699,7 @@ BOOL DwPuzzle_HandleStep(FieldSystem *fieldSystem, int x, int y, int z, int surf
     if (checkpoint >= 0) {
         if ((u32)checkpoint != sCheckpointIndex) {
             sCheckpointIndex = (u32)checkpoint;
-            Sound_PlayEffect(SEQ_SE_PL_SYUWA_sseq);
+            Sound_PlayEffect(SEQ_SE_DP_KIRAKIRA_sseq);
             PuzzleSetEvent(DW_PUZZLE_EVENT_CHECKPOINT, (u32)checkpoint);
         }
         TakeSnapshot();
@@ -766,7 +766,7 @@ BOOL DwPuzzle_HandleStep(FieldSystem *fieldSystem, int x, int y, int z, int surf
             sSlideFrames = DW_PUZZLE_SLIDE_FRAMES_PER_TILE;
             sSlideSteps = 0;
             PuzzleSetEvent(DW_PUZZLE_EVENT_CURRENT_START, 0);
-            Sound_PlayEffect(SEQ_SE_PL_SYUWA_sseq);
+            Sound_PlayEffect(SEQ_SE_DP_PYUU_sseq);
             if (out != NULL) {
                 out->slideStarted = TRUE;
             }
@@ -795,6 +795,7 @@ BOOL DwPuzzle_HandleStep(FieldSystem *fieldSystem, int x, int y, int z, int surf
         sFallY = y;
         sFallZ = z;
         sFallCount++;
+        Sound_PlayEffect(SEQ_SE_DP_FW019_sseq);
         PuzzleSetEvent(DW_PUZZLE_EVENT_FALL, 0);
         if (out != NULL) {
             out->handled = TRUE;
@@ -983,6 +984,7 @@ void DwPuzzle_HandleFrame(FieldSystem *fieldSystem, int x, int y, int z, int sur
         sFallY = y;
         sFallZ = z;
         sFallCount++;
+        Sound_PlayEffect(SEQ_SE_DP_FW019_sseq);
         PuzzleSetEvent(DW_PUZZLE_EVENT_FALL, 0);
         if (out != NULL) {
             out->frameFallRequested = TRUE;
@@ -1075,6 +1077,7 @@ void DwPuzzle_NotifyFall(FieldSystem *fieldSystem)
         sFallZ = MapObject_GetZ(playerMapObj);
     }
     sFallCount++;
+    Sound_PlayEffect(SEQ_SE_DP_FW019_sseq);
     PuzzleSetEvent(DW_PUZZLE_EVENT_FALL, 0);
     // No RefreshDebug here: the next frame hook refreshes with the real
     // player position.
@@ -1217,7 +1220,7 @@ void DwPuzzle_CommitCheckpointByIndex(FieldSystem *fieldSystem, int checkpointIn
     }
     if ((u32)checkpointIndex != sCheckpointIndex) {
         sCheckpointIndex = (u32)checkpointIndex;
-        Sound_PlayEffect(SEQ_SE_PL_SYUWA_sseq);
+        Sound_PlayEffect(SEQ_SE_DP_KIRAKIRA_sseq);
         PuzzleSetEvent(DW_PUZZLE_EVENT_CHECKPOINT, (u32)checkpointIndex);
     }
     TakeSnapshot();
@@ -1240,6 +1243,7 @@ void DwPuzzle_RequestCheckpointRespawn(FieldSystem *fieldSystem)
     sRespawnRestored = FALSE;
     sSliding = FALSE;
     sFallCount++;
+    Sound_PlayEffect(SEQ_SE_DP_FW019_sseq);
     PuzzleSetEvent(DW_PUZZLE_EVENT_CAUGHT, 0);
 }
 
