@@ -589,6 +589,7 @@ map_prop_model_files = copy_gen.process(files(
     'prop_model_587.nsbmd',
     'prop_model_588.nsbmd',
     'prop_model_589.nsbmd',
+    'prop_model_590.nsbmd',
 ))
 
 map_prop_model_narc = custom_target('prop_models.narc',

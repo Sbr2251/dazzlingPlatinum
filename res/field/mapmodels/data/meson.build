@@ -698,7 +698,10 @@ map_data_files = compress_land_data_gen.process(files(
     'map_data_688.bin',
     'map_data_689.bin',
     'map_data_690.bin',
-    'map_data_691.bin'
+    'map_data_691.bin',
+    'map_data_692.bin',
+    'map_data_693.bin',
+    'map_data_694.bin'
 ))
 
 map_data_narc = custom_target('land_data.narc',

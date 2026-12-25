@@ -518,14 +518,14 @@ static void RemasterWaterTint(SIM_RemasterFrame *frame, int mapHeaderID)
         frame->waterTint[1] = 0.40f;
         frame->waterTint[2] = 0.90f;
         frame->waterTintAmt = mapHeaderID == MAP_HEADER_ROUTE_223 ? 0.12f : 0.07f;
-    } else if ((mapHeaderID == MAP_HEADER_VERITY_BLUFFS || mapHeaderID == MAP_HEADER_ETERNA_FOREST) && frame->pointLights > 0.0f) {
+    } else if ((mapHeaderID == MAP_HEADER_VERITY_BLUFFS || mapHeaderID == MAP_HEADER_ETERNA_FOREST || mapHeaderID == MAP_HEADER_VALLEY_WINDWORKS_OUTSIDE) && frame->pointLights > 0.0f) {
         // Once the lamps are lit the river goes dark with the land, or it
         // glows brighter than the windows it should be reflecting.
         frame->waterTint[0] = 0.07f;
         frame->waterTint[1] = 0.15f;
         frame->waterTint[2] = 0.20f;
-        // The forest has no lamps to spare, so its river goes darker still.
-        frame->waterTintAmt = (mapHeaderID == MAP_HEADER_ETERNA_FOREST ? 0.52f : 0.26f) * (frame->pointLights < 1.0f ? frame->pointLights : 1.0f);
+        // The forest and the Windworks valley have few lamps, so their water goes darker still.
+        frame->waterTintAmt = (mapHeaderID == MAP_HEADER_VERITY_BLUFFS ? 0.26f : 0.52f) * (frame->pointLights < 1.0f ? frame->pointLights : 1.0f);
     }
 }
 
@@ -1252,6 +1252,20 @@ static const RemasterTextureClass sTextureClasses[] = {
     { "wtk_kabe_garasu", SIM_REMASTER_MAT_WINDOW },
     { "wtk_kabe_garasu2", SIM_REMASTER_MAT_WINDOW },
     { "wtk_kabe_garasu3", SIM_REMASTER_MAT_WINDOW },
+    { "ww_i_lamp", SIM_REMASTER_MAT_LAMP },
+    { "ww_i_window", SIM_REMASTER_MAT_WINDOW },
+    { "ww_lamp", SIM_REMASTER_MAT_LAMP },
+    { "ww_oblend", SIM_REMASTER_MAT_WATER },
+    { "ww_ofallfoam", SIM_REMASTER_MAT_SHORE },
+    { "ww_ofalls", SIM_REMASTER_MAT_FALLS },
+    { "ww_ofoam", SIM_REMASTER_MAT_SHORE },
+    { "ww_oriver", SIM_REMASTER_MAT_WATER },
+    { "ww_oriverin", SIM_REMASTER_MAT_WATER },
+    { "ww_ostill", SIM_REMASTER_MAT_WATER },
+    { "ww_sglass", SIM_REMASTER_MAT_WINDOW },
+    { "ww_swin", SIM_REMASTER_MAT_WINDOW },
+    { "ww_swin2", SIM_REMASTER_MAT_WINDOW },
+    { "ww_wlamp", SIM_REMASTER_MAT_LAMP },
 };
 
 static int RemasterTextureClassCompare(const void *key, const void *entry)

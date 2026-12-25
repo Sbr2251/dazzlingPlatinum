@@ -4,8 +4,9 @@
 
 // Arc 2 (s-floaroma), scene 2.9: the cold site and leak L1. Reads VAR_ARC2_PROGRESS 21, sets 22.
 // Stock Mars, Charon, the grunts and the twin are hidden for good (FLAG_MAP_LOCAL_0x3E, map-local temp, set every
-// load); the Mars coord event and the fleeing-grunt frame script are gone. The scientist (local 2) is the
-// "Windworks Worker" by the turbines.
+// load); the Mars coord event and the fleeing-grunt frame script are gone. The whole cold site sits in the control
+// room at the top of the hangar (tools/valley_windworks/plan.py, IN): the scientist (local 2) is the "Windworks
+// Worker" there, and the player climbs the catwalks to reach any of it.
 // Locals added: 8 Alice, 9 Cyrus (shown at 21, FLAG_MAP_LOCAL_HIDE_OBSTACLE_16 map-local temp), 10 Minun (PIKACHU sprite as a
 // stand-in; shown from 21 until it flees: FLAG_MAP_LOCAL_HIDE_OBSTACLE_17 map-local temp, FLAG_ARC2_FLOAROMA_A = FLAG_ARC2_FLOAROMA_A
 // once it fled), 11 the cage (ECLIPSE_CRATE placeholder).
@@ -26,9 +27,10 @@
 //   Map-local: FLAG_MAP_LOCAL_0x17 hides the ghost actors (set every load, cleared only while the echo plays: AddObject
 //   checks it); VAR_MAP_LOCAL_0x05 is their opacity (0 = off).
 //   Ghost actors (object events with fixed local IDs 0xC0-0xC4, script-only): the frame and the Plusle on the bolt
-//   holes (13,8), a grunt beside them (14,8, or 12,8 when the player stands at 14,8), then in the corridor the grunt
-//   (15,15) and the Plusle (16,15) heading for the loading door (12,16), and the Minun at the cage (17,15, in front of it); a free
-//   camera drops to the corridor for that part (the text box would hide it) and comes back up at the end.
+//   holes (12,5), a grunt beside them (11,5, or 13,5 when the player stands at 11,5), and the Minun at the cage
+//   (14,4, in front of it and clear of the real one). It's all one room now, so the grunt carries the Plusle straight
+//   to the loading shutter (9,4) from the holes and no camera move is needed: the actors are around or north of the
+//   player, well clear of the text box.
 #define FLAG_ARC2_ECHO_WINDWORKS FLAG_ARC1_SPARE_B
 #define LOCALID_ECHO_FRAME  0xC0
 #define LOCALID_ECHO_PLUSLE 0xC1
@@ -79,14 +81,16 @@ ValleyWindworksBuilding_Arc2ShowAliceCyrus:
     Return
 
 ValleyWindworksBuilding_SetGirlAndPapaPositions:
-    SetObjectEventPos LOCALID_LITTLE_GIRL, 21, 5
-    SetObjectEventDir LOCALID_LITTLE_GIRL, DIR_WEST
-    SetObjectEventMovementType LOCALID_LITTLE_GIRL, MOVEMENT_TYPE_LOOK_WEST
-    SetObjectEventPos LOCALID_SCIENTIST_PAPA, 18, 4
+    SetObjectEventPos LOCALID_LITTLE_GIRL, 10, 3
+    SetObjectEventDir LOCALID_LITTLE_GIRL, DIR_EAST
+    SetObjectEventMovementType LOCALID_LITTLE_GIRL, MOVEMENT_TYPE_LOOK_EAST
+    SetObjectEventPos LOCALID_SCIENTIST_PAPA, 17, 3
     SetObjectEventDir LOCALID_SCIENTIST_PAPA, DIR_SOUTH
     SetObjectEventMovementType LOCALID_SCIENTIST_PAPA, MOVEMENT_TYPE_LOOK_SOUTH
     End
 
+// Dead stock scene (the grunt is always hidden), kept in the bay: he spots the player at the door and runs north
+// up the low catwalk.
 ValleyWindworksBuilding_OnFrame_FirstEntry:
     LockAll
     ApplyMovement LOCALID_GALACTIC_GRUNT_1, ValleyWindworksBuilding_Movement_GalacticGrunt1NoticePlayer
@@ -108,24 +112,26 @@ ValleyWindworksBuilding_Movement_GalacticGrunt1NoticePlayer:
 
     .balign 4, 0
 ValleyWindworksBuilding_Movement_GalacticGrunt1Leave:
-    WalkFastWest 9
+    WalkFastNorth 9
     EndMovement
 
     .balign 4, 0
 ValleyWindworksBuilding_Movement_PlayerWatchGalacticGrunt1Leave:
     Delay8
-    WalkOnSpotNormalWest
+    WalkOnSpotNormalNorth
     EndMovement
 
 ValleyWindworksBuilding_GruntM:
     NPCMessage ValleyWindworksBuilding_Text_CommanderWillSmooshYou
     End
 
+// Dead stock scene (Mars is always hidden and her coord event is gone), kept in the control room: Mars (20,6),
+// Charon (21,6), the worker (17,3), the twin (10,3); the player rows it answers are 5 and 6.
 ValleyWindworksBuilding_CoordEvent_Mars:
     LockAll
     GetPlayerMapPos VAR_0x8004, VAR_0x8005
-    GoToIfEq VAR_0x8005, 6, ValleyWindworksBuilding_MarsNoticeAndWalkToPlayer
-    GoToIfEq VAR_0x8005, 7, ValleyWindworksBuilding_MarsNoticePlayer
+    GoToIfEq VAR_0x8005, 5, ValleyWindworksBuilding_MarsNoticeAndWalkToPlayer
+    GoToIfEq VAR_0x8005, 6, ValleyWindworksBuilding_MarsNoticePlayer
     End
 
 ValleyWindworksBuilding_MarsNoticeAndWalkToPlayer:
@@ -148,11 +154,11 @@ ValleyWindworksBuilding_Mars:
     GoToIfEq VAR_RESULT, FALSE, ValleyWindworksBuilding_BlackOut
     Message ValleyWindworksBuilding_Text_IMessedThatOneUp
     CloseMessage
-    ApplyMovement LOCALID_CHARON, ValleyWindworksBuilding_Movement_CharonWalkOnSpotSouth
+    ApplyMovement LOCALID_CHARON, ValleyWindworksBuilding_Movement_CharonWalkOnSpotWest
     WaitMovement
     WaitTime 15, VAR_RESULT
     Message ValleyWindworksBuilding_Text_LoseToAChild
-    ApplyMovement LOCALID_MARS, ValleyWindworksBuilding_Movement_MarsWalkOnSpotNorth
+    ApplyMovement LOCALID_MARS, ValleyWindworksBuilding_Movement_MarsWalkOnSpotEast
     WaitMovement
     Message ValleyWindworksBuilding_Text_WillYouShutIt
     ApplyMovement LOCALID_MARS, ValleyWindworksBuilding_Movement_MarsWalkOnSpotWest
@@ -173,18 +179,18 @@ ValleyWindworksBuilding_Mars:
     FadeScreenIn
     WaitFadeScreen
     GetPlayerMapPos VAR_0x8004, VAR_0x8005
+    GoToIfEq VAR_0x8005, 5, ValleyWindworksBuilding_ScientistPapaWalkToPlayerZ5
     GoToIfEq VAR_0x8005, 6, ValleyWindworksBuilding_ScientistPapaWalkToPlayerZ6
-    GoToIfEq VAR_0x8005, 7, ValleyWindworksBuilding_ScientistPapaWalkToPlayerZ7
     End
 
-ValleyWindworksBuilding_ScientistPapaWalkToPlayerZ6:
-    ApplyMovement LOCALID_SCIENTIST_PAPA, ValleyWindworksBuilding_Movement_ScientistPapaWalkToPlayerZ6
+ValleyWindworksBuilding_ScientistPapaWalkToPlayerZ5:
+    ApplyMovement LOCALID_SCIENTIST_PAPA, ValleyWindworksBuilding_Movement_ScientistPapaWalkToPlayerZ5
     WaitMovement
     GoTo ValleyWindworksBuilding_FinallySeeMyDaughterAgain
     End
 
-ValleyWindworksBuilding_ScientistPapaWalkToPlayerZ7:
-    ApplyMovement LOCALID_SCIENTIST_PAPA, ValleyWindworksBuilding_Movement_ScientistPapaWalkToPlayerZ7
+ValleyWindworksBuilding_ScientistPapaWalkToPlayerZ6:
+    ApplyMovement LOCALID_SCIENTIST_PAPA, ValleyWindworksBuilding_Movement_ScientistPapaWalkToPlayerZ6
     WaitMovement
     GoTo ValleyWindworksBuilding_FinallySeeMyDaughterAgain
     End
@@ -198,19 +204,19 @@ ValleyWindworksBuilding_FinallySeeMyDaughterAgain:
     AddObject LOCALID_LITTLE_GIRL
     LockObject LOCALID_LITTLE_GIRL
     GetPlayerMapPos VAR_0x8004, VAR_0x8005
+    GoToIfEq VAR_0x8005, 5, ValleyWindworksBuilding_LittleGirlWalkToScientistPapaZ5
     GoToIfEq VAR_0x8005, 6, ValleyWindworksBuilding_LittleGirlWalkToScientistPapaZ6
-    GoToIfEq VAR_0x8005, 7, ValleyWindworksBuilding_LittleGirlWalkToScientistPapaZ7
     End
 
-ValleyWindworksBuilding_LittleGirlWalkToScientistPapaZ6:
-    ApplyMovement LOCALID_LITTLE_GIRL, ValleyWindworksBuilding_Movement_LittleGirlWalkToScientistPapaZ6
+ValleyWindworksBuilding_LittleGirlWalkToScientistPapaZ5:
+    ApplyMovement LOCALID_LITTLE_GIRL, ValleyWindworksBuilding_Movement_LittleGirlWalkToScientistPapaZ5
     ApplyMovement LOCALID_SCIENTIST_PAPA, ValleyWindworksBuilding_Movement_ScientistPapaWalkOnSpotSouth
     WaitMovement
     GoTo ValleyWindworksBuilding_YuckPapaYoureStinky
     End
 
-ValleyWindworksBuilding_LittleGirlWalkToScientistPapaZ7:
-    ApplyMovement LOCALID_LITTLE_GIRL, ValleyWindworksBuilding_Movement_LittleGirlWalkToScientistPapaZ7
+ValleyWindworksBuilding_LittleGirlWalkToScientistPapaZ6:
+    ApplyMovement LOCALID_LITTLE_GIRL, ValleyWindworksBuilding_Movement_LittleGirlWalkToScientistPapaZ6
     ApplyMovement LOCALID_SCIENTIST_PAPA, ValleyWindworksBuilding_Movement_ScientistPapaWalkOnSpotNorth
     WaitMovement
     GoTo ValleyWindworksBuilding_YuckPapaYoureStinky
@@ -220,8 +226,8 @@ ValleyWindworksBuilding_YuckPapaYoureStinky:
     Message ValleyWindworksBuilding_Text_YuckPapaYoureStinky
     CloseMessage
     GetPlayerMapPos VAR_0x8004, VAR_0x8005
-    GoToIfEq VAR_0x8005, 6, ValleyWindworksBuilding_ScientistPapaTurnInSpotFaceSouth
-    GoToIfEq VAR_0x8005, 7, ValleyWindworksBuilding_ScientistPapaTurnInSpotFaceNorth
+    GoToIfEq VAR_0x8005, 5, ValleyWindworksBuilding_ScientistPapaTurnInSpotFaceSouth
+    GoToIfEq VAR_0x8005, 6, ValleyWindworksBuilding_ScientistPapaTurnInSpotFaceNorth
     End
 
 ValleyWindworksBuilding_ScientistPapaTurnInSpotFaceSouth:
@@ -254,31 +260,29 @@ ValleyWindworksBuilding_BlackOut:
     End
 
     .balign 4, 0
-ValleyWindworksBuilding_Movement_LittleGirlWalkToScientistPapaZ6:
-    WalkFastEast 4
-    WalkFastNorth
-    WalkFastEast 6
+ValleyWindworksBuilding_Movement_LittleGirlWalkToScientistPapaZ5:
+    WalkFastSouth 3
+    WalkFastEast 8
     WalkOnSpotFastNorth
     EndMovement
 
     .balign 4, 0
-ValleyWindworksBuilding_Movement_LittleGirlWalkToScientistPapaZ7:
-    WalkFastEast 4
-    WalkFastNorth 2
-    WalkFastEast 6
+ValleyWindworksBuilding_Movement_LittleGirlWalkToScientistPapaZ6:
+    WalkFastSouth 2
+    WalkFastEast 8
     WalkOnSpotFastSouth
+    EndMovement
+
+    .balign 4, 0
+ValleyWindworksBuilding_Movement_ScientistPapaWalkToPlayerZ5:
+    WalkNormalSouth 2
+    WalkNormalEast
     EndMovement
 
     .balign 4, 0
 ValleyWindworksBuilding_Movement_ScientistPapaWalkToPlayerZ6:
     WalkNormalSouth 3
-    WalkNormalWest
-    EndMovement
-
-    .balign 4, 0
-ValleyWindworksBuilding_Movement_ScientistPapaWalkToPlayerZ7:
-    WalkNormalSouth 4
-    WalkNormalWest
+    WalkNormalEast
     EndMovement
 
     .balign 4, 0
@@ -325,8 +329,8 @@ ValleyWindworksBuilding_Movement_MarsNoticePlayer:
     EndMovement
 
     .balign 4, 0
-ValleyWindworksBuilding_Movement_MarsWalkOnSpotNorth:
-    WalkOnSpotNormalNorth
+ValleyWindworksBuilding_Movement_MarsWalkOnSpotEast:
+    WalkOnSpotNormalEast
     EndMovement
 
     .balign 4, 0
@@ -335,8 +339,8 @@ ValleyWindworksBuilding_Movement_MarsWalkOnSpotWest:
     EndMovement
 
     .balign 4, 0
-ValleyWindworksBuilding_Movement_CharonWalkOnSpotSouth:
-    WalkOnSpotNormalSouth
+ValleyWindworksBuilding_Movement_CharonWalkOnSpotWest:
+    WalkOnSpotNormalWest
     EndMovement
 
 ValleyWindworksBuilding_ScientistPapa:
@@ -428,8 +432,8 @@ ValleyWindworksBuilding_Arc2Worker:
     CloseMessage
     // ledger L1
     ApplyMovement LOCALID_ARC2_ALICE, ValleyWindworksBuilding_Movement_Arc2FaceNorth
-    ApplyMovement LOCALID_PLAYER, ValleyWindworksBuilding_Movement_Arc2FaceWest
     WaitMovement
+    Call ValleyWindworksBuilding_Arc2PlayerFaceAlice
     BufferCounterpartName 7
     Message ValleyWindworksBuilding_Text_Arc2AliceWhoToldThem
     InitLocalTextMenu 31, 9, 0, VAR_RESULT
@@ -448,6 +452,21 @@ ValleyWindworksBuilding_Arc2Worker:
     GoToIfEq VAR_0x8008, 2, ValleyWindworksBuilding_Arc2PickAlice
     GoTo ValleyWindworksBuilding_Arc2PickBadLuck
     End
+
+// Alice is at (16,5), south-west of the worker (17,3), so she's south of the player from the west and north
+// sides of him and west of them from his south and east sides.
+ValleyWindworksBuilding_Arc2PlayerFaceAlice:
+    GetPlayerMapPos VAR_0x8004, VAR_0x8005
+    GoToIfEq VAR_0x8004, 16, ValleyWindworksBuilding_Arc2PlayerFaceAliceSouth
+    GoToIfEq VAR_0x8005, 2, ValleyWindworksBuilding_Arc2PlayerFaceAliceSouth
+    ApplyMovement LOCALID_PLAYER, ValleyWindworksBuilding_Movement_Arc2FaceWest
+    WaitMovement
+    Return
+
+ValleyWindworksBuilding_Arc2PlayerFaceAliceSouth:
+    ApplyMovement LOCALID_PLAYER, ValleyWindworksBuilding_Movement_Arc2FaceSouth
+    WaitMovement
+    Return
 
 ValleyWindworksBuilding_Arc2PickCyrus:
     BufferCounterpartName 7
@@ -518,7 +537,10 @@ ValleyWindworksBuilding_Arc2Cyrus:
     ReleaseAll
     End
 
-// The Minun (local 10, at 16,14) beside its cage (local 11, at 17,14). It bolts for the loading door (12,16).
+// The Minun (local 10, at 13,3) beside its cage (local 11, at 14,3). It bolts for the loading shutter (9,4) south
+// first and then west along the clear row at z 4, unless the player is standing in that row facing the Minun or the
+// cage (13,4 or 14,4). Then north is its only way out -- the generator takes (11..12,2..3) and the cage is east of
+// it -- so it runs round behind the cage and comes back west along the drag marks at z 5.
 ValleyWindworksBuilding_Arc2Minun:
     PlaySE SE_CONFIRM_sseq_3
     LockAll
@@ -534,14 +556,14 @@ ValleyWindworksBuilding_Arc2Minun:
     WaitABPadPress
     CloseMessage
     GetPlayerDir VAR_RESULT
-    GoToIfEq VAR_RESULT, DIR_EAST, ValleyWindworksBuilding_Arc2MinunRunSouth
-    ApplyMovement LOCALID_ARC2_MINUN, ValleyWindworksBuilding_Movement_Arc2MinunRunWest
+    GoToIfEq VAR_RESULT, DIR_NORTH, ValleyWindworksBuilding_Arc2MinunRunRound
+    ApplyMovement LOCALID_ARC2_MINUN, ValleyWindworksBuilding_Movement_Arc2MinunRunSouth
     WaitMovement
     GoTo ValleyWindworksBuilding_Arc2MinunGone
     End
 
-ValleyWindworksBuilding_Arc2MinunRunSouth:
-    ApplyMovement LOCALID_ARC2_MINUN, ValleyWindworksBuilding_Movement_Arc2MinunRunSouth
+ValleyWindworksBuilding_Arc2MinunRunRound:
+    ApplyMovement LOCALID_ARC2_MINUN, ValleyWindworksBuilding_Movement_Arc2MinunRunRound
     WaitMovement
 ValleyWindworksBuilding_Arc2MinunGone:
     RemoveObject LOCALID_ARC2_MINUN
@@ -622,9 +644,13 @@ ValleyWindworksBuilding_Movement_Arc2MinunStartle:
     EndMovement
 
     .balign 4, 0
-ValleyWindworksBuilding_Movement_Arc2MinunRunWest:
-    WalkFastWest 4
-    WalkFastSouth 2
+ValleyWindworksBuilding_Movement_Arc2MinunRunRound:
+    WalkFastNorth
+    WalkFastEast 2
+    WalkFastSouth 3
+    WalkFastWest 5
+    WalkFastNorth
+    WalkFastWest
     SetInvisible
     EndMovement
 
@@ -632,12 +658,11 @@ ValleyWindworksBuilding_Movement_Arc2MinunRunWest:
 ValleyWindworksBuilding_Movement_Arc2MinunRunSouth:
     WalkFastSouth
     WalkFastWest 4
-    WalkFastSouth
     SetInvisible
     EndMovement
 
 // ------------------------------------------------------------------------------------------------ echo (S8)
-// Called from the bolt holes (13,8) after their line; the player is beside them (any side).
+// Called from the bolt holes (12,5) after their line; the player is beside them (any side).
 ValleyWindworksBuilding_Echo:
     GoToIfUnset FLAG_TOTEM_VESPIQUEN_DEFEATED, ValleyWindworksBuilding_EchoReturn
     GoToIfSet FLAG_ARC2_ECHO_WINDWORKS, ValleyWindworksBuilding_EchoReturn
@@ -646,11 +671,12 @@ ValleyWindworksBuilding_Echo:
     Message ValleyWindworksBuilding_Text_EchoHum
     WaitABPadPress
     CloseMessage
-    // The grunt stands on the side away from the player
-    SetObjectEventPos LOCALID_ECHO_GRUNT, 14, 8
-    SetObjectEventDir LOCALID_ECHO_GRUNT, DIR_WEST
+    // The grunt stands west of the frame, already on the loading shutter's side of it, unless the player is
+    // standing there; VAR_0x8004 keeps the player's tile, which picks the way out below
+    SetObjectEventPos LOCALID_ECHO_GRUNT, 11, 5
+    SetObjectEventDir LOCALID_ECHO_GRUNT, DIR_EAST
     GetPlayerMapPos VAR_0x8004, VAR_0x8005
-    CallIfEq VAR_0x8004, 14, ValleyWindworksBuilding_EchoGruntWest
+    CallIfEq VAR_0x8004, 11, ValleyWindworksBuilding_EchoGruntEast
     // The echo starts: a white flash, then the frame, the Plusle and the grunt fade in
     PlaySE SEQ_SE_PL_SYUWA_sseq
     FadeScreenOut FADE_SCREEN_SPEED_FAST, COLOR_WHITE
@@ -679,26 +705,14 @@ ValleyWindworksBuilding_Echo:
     Message ValleyWindworksBuilding_Text_EchoPacking
     WaitABPadPress
     CloseMessage
-    // The echo skips: the frame is gone; the grunt and the Plusle are in the corridor, the Minun in the cage
+    // The echo skips: the frame is packed away, and the Minun is at the cage
     PlaySE SEQ_SE_PL_SYUWA_sseq
     FadeScreenOut FADE_SCREEN_SPEED_FAST, COLOR_WHITE
     WaitFadeScreen
     RemoveObject LOCALID_ECHO_FRAME
-    RemoveObject LOCALID_ECHO_PLUSLE
-    RemoveObject LOCALID_ECHO_GRUNT
-    // The camera drops to the corridor (z 13), above the text box
-    GetPlayerMapPos VAR_0x8004, VAR_0x8005
-    SetVar VAR_0x8006, VAR_0x8005
-    AddFreeCamera VAR_0x8004, VAR_0x8005
-    Call ValleyWindworksBuilding_EchoCameraDown
-    WaitTime 2, VAR_RESULT
     ClearFlag FLAG_MAP_LOCAL_0x17 // RemoveObject set it again
-    SetObjectEventPos LOCALID_ECHO_GRUNT, 15, 15
-    SetObjectEventDir LOCALID_ECHO_GRUNT, DIR_WEST
-    SetObjectEventPos LOCALID_ECHO_PLUSLE, 16, 15
-    SetObjectEventDir LOCALID_ECHO_PLUSLE, DIR_WEST
-    AddObject LOCALID_ECHO_GRUNT
-    AddObject LOCALID_ECHO_PLUSLE
+    SetObjectEventPos LOCALID_ECHO_MINUN, 14, 4
+    SetObjectEventDir LOCALID_ECHO_MINUN, DIR_WEST
     AddObject LOCALID_ECHO_MINUN
     FadeScreenIn FADE_SCREEN_SPEED_FAST, COLOR_WHITE
     WaitFadeScreen
@@ -706,9 +720,20 @@ ValleyWindworksBuilding_Echo:
     Message ValleyWindworksBuilding_Text_EchoCarried
     WaitABPadPress
     CloseMessage
+    // The grunt carries the Plusle out along the drag marks. A player standing on that line (11,5) is the one
+    // side that needs the other way round them, through the clear row north of the holes.
+    GoToIfEq VAR_0x8004, 11, ValleyWindworksBuilding_EchoCarryNorth
     ApplyMovement LOCALID_ECHO_GRUNT, ValleyWindworksBuilding_Movement_EchoGruntOut
     ApplyMovement LOCALID_ECHO_PLUSLE, ValleyWindworksBuilding_Movement_EchoPlusleOut
     WaitMovement
+    GoTo ValleyWindworksBuilding_EchoMinunCalls
+    End
+
+ValleyWindworksBuilding_EchoCarryNorth:
+    ApplyMovement LOCALID_ECHO_GRUNT, ValleyWindworksBuilding_Movement_EchoGruntOutNorth
+    ApplyMovement LOCALID_ECHO_PLUSLE, ValleyWindworksBuilding_Movement_EchoPlusleOutNorth
+    WaitMovement
+ValleyWindworksBuilding_EchoMinunCalls:
     PlayCry SPECIES_MINUN
     ApplyMovement LOCALID_ECHO_MINUN, ValleyWindworksBuilding_Movement_EchoMinunCalls
     WaitMovement
@@ -716,14 +741,11 @@ ValleyWindworksBuilding_Echo:
     Message ValleyWindworksBuilding_Text_EchoMinun
     WaitABPadPress
     CloseMessage
-    // It fades; the ghosts go, the camera comes back up to the player, and the opacity is back to 0 before the
-    // player moves again
+    // It fades; the ghosts go, and the opacity is back to 0 before the player moves again
     Call ValleyWindworksBuilding_EchoFadeOut
     RemoveObject LOCALID_ECHO_GRUNT
     RemoveObject LOCALID_ECHO_PLUSLE
     RemoveObject LOCALID_ECHO_MINUN
-    Call ValleyWindworksBuilding_EchoCameraUp
-    RestoreCamera
     SetFlag FLAG_MAP_LOCAL_0x17
     SetVar VAR_MAP_LOCAL_0x05, 0
     WaitTime 2, VAR_RESULT
@@ -734,27 +756,9 @@ ValleyWindworksBuilding_Echo:
 ValleyWindworksBuilding_EchoReturn:
     Return
 
-// The free camera steps south until it is at z 13 (VAR_0x8005 tracks it), then back north to the player's row
-// (VAR_0x8006).
-ValleyWindworksBuilding_EchoCameraDown:
-    GoToIfGe VAR_0x8005, 13, ValleyWindworksBuilding_EchoReturn
-    ApplyFreeCameraMovement ValleyWindworksBuilding_Movement_EchoCameraSouth
-    WaitMovement
-    AddVar VAR_0x8005, 1
-    GoTo ValleyWindworksBuilding_EchoCameraDown
-    End
-
-ValleyWindworksBuilding_EchoCameraUp:
-    GoToIfLe VAR_0x8005, VAR_0x8006, ValleyWindworksBuilding_EchoReturn
-    ApplyFreeCameraMovement ValleyWindworksBuilding_Movement_EchoCameraNorth
-    WaitMovement
-    SubVar VAR_0x8005, 1
-    GoTo ValleyWindworksBuilding_EchoCameraUp
-    End
-
-ValleyWindworksBuilding_EchoGruntWest:
-    SetObjectEventPos LOCALID_ECHO_GRUNT, 12, 8
-    SetObjectEventDir LOCALID_ECHO_GRUNT, DIR_EAST
+ValleyWindworksBuilding_EchoGruntEast:
+    SetObjectEventPos LOCALID_ECHO_GRUNT, 13, 5
+    SetObjectEventDir LOCALID_ECHO_GRUNT, DIR_WEST
     Return
 
 // The Plusle sparks: its cry, a white flicker, a jolt
@@ -783,16 +787,6 @@ ValleyWindworksBuilding_EchoFadeOut:
     Return
 
     .balign 4, 0
-ValleyWindworksBuilding_Movement_EchoCameraSouth:
-    WalkFastSouth
-    EndMovement
-
-    .balign 4, 0
-ValleyWindworksBuilding_Movement_EchoCameraNorth:
-    WalkNormalNorth
-    EndMovement
-
-    .balign 4, 0
 ValleyWindworksBuilding_Movement_EchoJolt:
     JumpOnSpotFastSouth
     EndMovement
@@ -806,33 +800,51 @@ ValleyWindworksBuilding_Movement_EchoHurry:
 
     .balign 4, 0
 ValleyWindworksBuilding_Movement_EchoGruntOut:
-    WalkFastWest 3
-    WalkFastSouth
+    WalkFastWest
+    WalkFastNorth
+    WalkFastWest
     SetInvisible
     EndMovement
 
     .balign 4, 0
 ValleyWindworksBuilding_Movement_EchoPlusleOut:
     Delay4
+    WalkFastWest 2
+    WalkFastNorth
+    WalkFastWest
+    SetInvisible
+    EndMovement
+
+    .balign 4, 0
+ValleyWindworksBuilding_Movement_EchoGruntOutNorth:
+    WalkFastNorth
     WalkFastWest 4
-    WalkFastSouth
+    SetInvisible
+    EndMovement
+
+    .balign 4, 0
+ValleyWindworksBuilding_Movement_EchoPlusleOutNorth:
+    Delay8 2
+    WalkFastNorth
+    WalkFastWest 3
     SetInvisible
     EndMovement
 
     .balign 4, 0
 ValleyWindworksBuilding_Movement_EchoMinunCalls:
-    JumpOnSpotFastSouth
+    JumpOnSpotFastWest
     Delay8
-    JumpOnSpotFastSouth
+    JumpOnSpotFastWest
     EndMovement
 
-// Arc 2, Rank 1: Eclipse Kahn boss battle ("I came back for it.") at VAR_ARC2_PROGRESS == 21.
+// Arc 2, Rank 1: Eclipse Kahn boss battle ("I came back for it.") at VAR_ARC2_PROGRESS == 21. Kahn (19,4) is
+// watching the cage in the control room, and the fight starts when the player steps through the room's only door
+// (the coord event at 21,3..4, while VAR_MAP_LOCAL_0x03 is 1), so the player really is standing in his way out.
+// He turns from the cage and comes a step east to meet them; Alice (16,5) and Cyrus (18,5) turn with him.
 ValleyWindworksBuilding_Arc2KahnScene:
     LockAll
     SetVar VAR_MAP_LOCAL_0x03, 0
     BufferCounterpartName 7
-    GetPlayerMapPos VAR_0x8004, VAR_0x8005
-    CallIfEq VAR_0x8005, 16, ValleyWindworksBuilding_Arc2KahnPlayerStepIn
     PlayCry SPECIES_MINUN
     WaitCry
     WaitTime 20, VAR_RESULT
@@ -840,6 +852,8 @@ ValleyWindworksBuilding_Arc2KahnScene:
     WaitABPadPress
     CloseMessage
     ApplyMovement LOCALID_ARC2_KAHN, ValleyWindworksBuilding_Movement_Arc2KahnNoticePlayer
+    ApplyMovement LOCALID_ARC2_ALICE, ValleyWindworksBuilding_Movement_Arc2FaceEast
+    ApplyMovement LOCALID_ARC2_CYRUS, ValleyWindworksBuilding_Movement_Arc2FaceEast
     WaitMovement
     Message ValleyWindworksBuilding_Text_Arc2KahnBlocking
     WaitABPadPress
@@ -864,12 +878,12 @@ ValleyWindworksBuilding_Arc2KahnScene:
     CloseMessage
     PlayCry SPECIES_MINUN
     WaitCry
-    ApplyMovement LOCALID_ARC2_KAHN, ValleyWindworksBuilding_Movement_Arc2FaceEast
+    ApplyMovement LOCALID_ARC2_KAHN, ValleyWindworksBuilding_Movement_Arc2FaceWest
     WaitMovement
     Message ValleyWindworksBuilding_Text_Arc2KahnSameCage
     WaitABPadPress
     CloseMessage
-    ApplyMovement LOCALID_ARC2_KAHN, ValleyWindworksBuilding_Movement_Arc2FaceSouth
+    ApplyMovement LOCALID_ARC2_KAHN, ValleyWindworksBuilding_Movement_Arc2FaceEast
     WaitMovement
     Message ValleyWindworksBuilding_Text_Arc2KahnDontPutBack
     WaitABPadPress
@@ -884,23 +898,13 @@ ValleyWindworksBuilding_Arc2KahnScene:
     ReleaseAll
     End
 
-ValleyWindworksBuilding_Arc2KahnPlayerStepIn:
-    ApplyMovement LOCALID_PLAYER, ValleyWindworksBuilding_Movement_Arc2PlayerStepNorth
-    WaitMovement
-    Return
-
 ValleyWindworksBuilding_Arc2KahnLost:
     BlackOutFromBattle
     ReleaseAll
     End
 
     .balign 4, 0
-ValleyWindworksBuilding_Movement_Arc2PlayerStepNorth:
-    WalkNormalNorth
-    EndMovement
-
-    .balign 4, 0
 ValleyWindworksBuilding_Movement_Arc2KahnNoticePlayer:
     EmoteExclamationMark
-    FaceSouth
+    WalkNormalEast
     EndMovement

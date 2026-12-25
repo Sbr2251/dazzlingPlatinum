@@ -28,6 +28,7 @@ ROUTES = {
     "verity_bluffs": ((46, 662), (152, 658)),
     "route_202": ((184, 831), (174, 800)),
     "eterna_forest": ((28, 86), (86, 36)),
+    "valley_windworks_outside": ((224, 662), (273, 616)),
 }
 GROUPS = {"eterna_forest": "EternaForest"}                                       # maps outside the Sinnoh overworld
 SHUT = {"eterna_forest": {(41, 80), (41, 81), (74, 33), (75, 33), (77, 33)}}      # Cut trees: the way through can't use them

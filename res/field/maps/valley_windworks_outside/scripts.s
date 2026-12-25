@@ -57,11 +57,11 @@ ValleyWindworksOutside_RemoveDrifloon:
     End
 
 ValleyWindworksOutside_RemoveBgEventDoor:
-    SetBgEventPos 1, 243, 650
+    SetBgEventPos 1, 273, 611
     Return
 
 ValleyWindworksOutside_RemoveWarpValleyWindworksBuilding:
-    SetWarpEventPos WARP_VALLEY_WINDWORKS_BUILDING, 243, 650
+    SetWarpEventPos WARP_VALLEY_WINDWORKS_BUILDING, 273, 611
     Return
 
 ValleyWindworksOutside_GruntM:
@@ -79,7 +79,7 @@ ValleyWindworksOutside_GruntM:
     CloseMessage
     ApplyMovement LOCALID_GRUNT_M, ValleyWindworksOutside_Movement_GruntMWalkOnSpotNorth
     WaitMovement
-    LoadDoorAnimation 7, 20, 19, 14, ANIMATION_TAG_DOOR_1
+    LoadDoorAnimation 8, 19, 17, 7, ANIMATION_TAG_DOOR_1
     PlayDoorOpenAnimation ANIMATION_TAG_DOOR_1
     WaitForAnimation ANIMATION_TAG_DOOR_1
     ApplyMovement LOCALID_GRUNT_M, ValleyWindworksOutside_Movement_GruntMEnterBuilding
@@ -128,7 +128,7 @@ ValleyWindworksOutside_AskOpenDoor:
     GoToIfEq VAR_RESULT, MENU_NO, ValleyWindworksOutside_AskOpenDoorEnd
     SetFlag FLAG_UNLOCKED_VALLEY_WINDWORKS_DOOR
     Call ValleyWindworksOutside_RemoveBgEventDoor
-    SetWarpEventPos WARP_VALLEY_WINDWORKS_BUILDING, 243, 654
+    SetWarpEventPos WARP_VALLEY_WINDWORKS_BUILDING, 273, 615
     Message ValleyWindworksOutside_Text_KerchunkTheDoorOpened
     WaitButton
     CloseMessage
@@ -166,6 +166,8 @@ ValleyWindworksOutside_BlackOutDrifloon:
     ReleaseAll
     End
 
+// Dead stock scene (never armed), kept on the new forecourt: Looker runs north from (272,620) to the player
+// coming out of the door (273,615), looks inside, then leaves down the grand steps and over the footbridge.
 ValleyWindworksOutside_OnFrame_Looker:
     LockAll
     ApplyMovement LOCALID_LOOKER, ValleyWindworksOutside_Movement_LookerNoticeAndWalkToPlayer
@@ -176,7 +178,7 @@ ValleyWindworksOutside_OnFrame_Looker:
     ApplyMovement LOCALID_PLAYER, ValleyWindworksOutside_Movement_PlayerMoveAwayFromDoor
     ApplyMovement LOCALID_LOOKER, ValleyWindworksOutside_Movement_LookerWalkToDoor
     WaitMovement
-    LoadDoorAnimation 7, 20, 19, 14, ANIMATION_TAG_DOOR_1
+    LoadDoorAnimation 8, 19, 17, 7, ANIMATION_TAG_DOOR_1
     PlayDoorOpenAnimation ANIMATION_TAG_DOOR_1
     WaitForAnimation ANIMATION_TAG_DOOR_1
     ApplyMovement LOCALID_LOOKER, ValleyWindworksOutside_Movement_LookerEnterBuilding
@@ -185,7 +187,7 @@ ValleyWindworksOutside_OnFrame_Looker:
     WaitForAnimation ANIMATION_TAG_DOOR_1
     UnloadAnimation ANIMATION_TAG_DOOR_1
     WaitTime 120, VAR_RESULT
-    LoadDoorAnimation 7, 20, 19, 14, ANIMATION_TAG_DOOR_1
+    LoadDoorAnimation 8, 19, 17, 7, ANIMATION_TAG_DOOR_1
     PlayDoorOpenAnimation ANIMATION_TAG_DOOR_1
     WaitForAnimation ANIMATION_TAG_DOOR_1
     ApplyMovement LOCALID_LOOKER, ValleyWindworksOutside_Movement_LookerExitBuilding
@@ -262,9 +264,8 @@ ValleyWindworksOutside_Movement_LookerWalkOnSpotSouth:
     .balign 4, 0
 ValleyWindworksOutside_Movement_LookerLeave:
     WalkFastWest
-    WalkFastSouth
-    WalkFastSouth 6
-    WalkFastWest 9
+    WalkFastSouth 9
+    WalkFastWest 21
     EndMovement
 
 ValleyWindworksOutside_Arc2SetObjects:
@@ -275,16 +276,26 @@ ValleyWindworksOutside_Arc2SetObjects:
 ValleyWindworksOutside_Arc2SetObjectsEnd:
     Return
 
-// Progress 20 (frame table): morning. The player was warped to (245,658) facing north; Alice (243,656) and
-// Cyrus (244,656) stand at the gate, then walk into the building.
+// Progress 20 (frame table): morning. The player was warped to (275,619) on the forecourt, facing north;
+// Alice (273,617) and Cyrus (274,617) stand in front of the station door (273,615), then walk in through it.
 ValleyWindworksOutside_Arc2Morning:
     LockAll
     Message ValleyWindworksOutside_Text_Arc2NextMorning
     WaitABPadPress
     CloseMessage
+    // Alice goes to the door first and Cyrus falls in behind her, then the door opens for them both
+    ApplyMovement LOCALID_ARC2_ALICE, ValleyWindworksOutside_Movement_Arc2AliceToDoor
+    ApplyMovement LOCALID_ARC2_CYRUS, ValleyWindworksOutside_Movement_Arc2CyrusToDoor
+    WaitMovement
+    LoadDoorAnimation 8, 19, 17, 7, ANIMATION_TAG_DOOR_1
+    PlayDoorOpenAnimation ANIMATION_TAG_DOOR_1
+    WaitForAnimation ANIMATION_TAG_DOOR_1
     ApplyMovement LOCALID_ARC2_ALICE, ValleyWindworksOutside_Movement_Arc2AliceWalkIn
     ApplyMovement LOCALID_ARC2_CYRUS, ValleyWindworksOutside_Movement_Arc2CyrusWalkIn
     WaitMovement
+    PlayDoorCloseAnimation ANIMATION_TAG_DOOR_1
+    WaitForAnimation ANIMATION_TAG_DOOR_1
+    UnloadAnimation ANIMATION_TAG_DOOR_1
     RemoveObject LOCALID_ARC2_ALICE
     RemoveObject LOCALID_ARC2_CYRUS
     SetVar VAR_ARC2_PROGRESS, 21
@@ -292,18 +303,29 @@ ValleyWindworksOutside_Arc2Morning:
     End
 
     .balign 4, 0
-ValleyWindworksOutside_Movement_Arc2AliceWalkIn:
+ValleyWindworksOutside_Movement_Arc2AliceToDoor:
     FaceSouth
     Delay8 2
     FaceNorth
-    WalkNormalNorth 2
+    WalkNormalNorth
+    EndMovement
+
+    .balign 4, 0
+ValleyWindworksOutside_Movement_Arc2CyrusToDoor:
+    Delay8 6
+    WalkNormalWest
+    FaceNorth
+    EndMovement
+
+    .balign 4, 0
+ValleyWindworksOutside_Movement_Arc2AliceWalkIn:
+    WalkNormalNorth
     SetInvisible
     EndMovement
 
     .balign 4, 0
 ValleyWindworksOutside_Movement_Arc2CyrusWalkIn:
-    Delay8 6
-    WalkNormalWest
+    Delay8 2
     WalkNormalNorth 2
     SetInvisible
     EndMovement

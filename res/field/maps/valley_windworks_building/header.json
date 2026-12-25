@@ -1,11 +1,11 @@
 {
-  "areaData": "area_data_031",
+  "areaData": "area_data_089",
   "mapGroup": "ValleyWindworks",
   "locationName": "LocationNames_Text_ValleyWindworks",
   "textBank": "TEXT_BANK_VALLEY_WINDWORKS_BUILDING",
   "popupStyle": "MAP_LABEL_WINDOW_INDOORS",
   "weather": "OVERWORLD_WEATHER_CLEAR",
-  "cameraType": "CAMERA_TYPE_INTERIOR_ORTHOGRAPHIC",
+  "cameraType": "CAMERA_TYPE_CANALAVE_GYM",
   "battleBackground": "BACKGROUND_INDOORS_2",
   "mapType": "MAP_TYPE_CAVE",
   "preloaded": 15,
