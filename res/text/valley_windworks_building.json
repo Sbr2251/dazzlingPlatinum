@@ -259,7 +259,7 @@
     },
     {
       "id": "ValleyWindworksBuilding_Text_Arc2LedgerGarius",
-      "en_US": "Garius"
+      "en_US": "{STRVAR_1 3, 0, 0}"
     },
     {
       "id": "ValleyWindworksBuilding_Text_Arc2LedgerAlice",

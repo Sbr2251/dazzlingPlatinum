@@ -1,6 +1,6 @@
 {
     "name": "Bram",
-    "class": "TRAINER_CLASS_POKEFAN_MALE",
+    "class": "TRAINER_CLASS_BREEDER_MALE",
     "items": [],
     "ai_flags": [
         "AI_FLAG_BASIC",

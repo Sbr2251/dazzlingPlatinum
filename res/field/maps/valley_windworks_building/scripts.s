@@ -435,6 +435,7 @@ ValleyWindworksBuilding_Arc2Worker:
     InitLocalTextMenu 31, 9, 0, VAR_RESULT
     SetMenuXOriginToRight
     AddMenuEntryImm ValleyWindworksBuilding_Text_Arc2LedgerCyrus, 0
+    BufferRivalName 0
     AddMenuEntryImm ValleyWindworksBuilding_Text_Arc2LedgerGarius, 1
     BufferCounterpartName 7
     AddMenuEntryImm ValleyWindworksBuilding_Text_Arc2LedgerAlice, 2
@@ -608,6 +609,11 @@ ValleyWindworksBuilding_Movement_Arc2FaceWest:
     .balign 4, 0
 ValleyWindworksBuilding_Movement_Arc2FaceNorth:
     FaceNorth
+    EndMovement
+
+    .balign 4, 0
+ValleyWindworksBuilding_Movement_Arc2FaceSouth:
+    FaceSouth
     EndMovement
 
     .balign 4, 0
@@ -860,7 +866,7 @@ ValleyWindworksBuilding_Arc2KahnScene:
     Message ValleyWindworksBuilding_Text_Arc2KahnSameCage
     WaitABPadPress
     CloseMessage
-    ApplyMovement LOCALID_ARC2_KAHN, ValleyWindworksBuilding_Movement_Arc2FaceWest
+    ApplyMovement LOCALID_ARC2_KAHN, ValleyWindworksBuilding_Movement_Arc2FaceSouth
     WaitMovement
     Message ValleyWindworksBuilding_Text_Arc2KahnDontPutBack
     WaitABPadPress
