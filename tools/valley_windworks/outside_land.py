@@ -166,6 +166,9 @@ ISLANDS = [
 STEPS = [(r[0], r[1], 52 if kind == "grand steps" else r[2], r[3], axis, a, b)
          for r, axis, a, b, kind in plan.SLOPES if kind != "arch"]
 ARCH = [(r, a, b) for r, axis, a, b, kind in plan.SLOPES if kind == "arch"]
+# Plan gives whole rows for the ledges, but only a worn chute through each cliff should be jumpable.
+# The chutes sit sideways from each other, so the trail bends on the shelf between them.
+HOPS = [((49, 36, 53, 37), 2, 1), ((45, 40, 49, 41), 1, 0)]
 
 # The trail is one winding path, not a pile of rectangles: centrelines in plan tiles, and every tile
 # within a little over a tile of a line wears the pale ground. The mesh then rounds its corners and lets
@@ -182,7 +185,7 @@ TRAIL_LINES = [
     [(38, 17.5), (44, 17.5), (48.5, 16.5), (49.5, 13)],                                      # apron to the grand steps
     [(44, 18), (47, 21), (52, 23), (55.5, 25)],                                               # east, past the drifloon
     [(49.5, 12.5), (49.5, 8.3)],                                                             # the forecourt
-    [(55.5, 28.5), (50, 31), (48.5, 35), (48.5, 38.5), (46, 43), (41, 46)],                   # home down the east side
+    [(55.5, 28.5), (52, 31), (50.5, 35), (50.5, 37.5), (47, 39.5), (47, 41.5), (44, 44), (41, 46)],                   # home down the east side
 ]
 
 
@@ -252,7 +255,7 @@ class Land:
     ramp_turf = staticmethod(lambda x: "grass")
     W, H, WATER, GRASSY = W, H, WATER, GRASSY
     SEA, RIVER = Y(LOWEST), Y(RIVER)
-    SQUARE = [plan.STATION] + [r for r, *_ in plan.HOPS]   # the station and the ledges keep straight edges
+    SQUARE = [plan.STATION] + [r for r, *_ in HOPS]   # the station and the ledges keep straight edges
 
     @staticmethod
     def beach_height(z):
@@ -276,7 +279,7 @@ class Land:
                 p, q = Y(a + (b - a) * i / n), Y(a + (b - a) * (i + 1) / n)
                 self.h[z][x] = (p, p, q, q)
                 self.surf[z][x], self.walk[z][x], self.kind[z][x] = "step", True, "step"
-        for (x0, z0, x1, z1), upper, lower in plan.HOPS:
+        for (x0, z0, x1, z1), upper, lower in HOPS:
             for x, z in tiles(x0, z0, x1, z1):
                 self.h[z][x] = (Y(upper), Y(upper), Y(lower), Y(lower))
                 self.surf[z][x], self.walk[z][x], self.kind[z][x] = "grass", False, "hop"
@@ -394,6 +397,23 @@ class Land:
                         d = math.hypot((x + .5 - cx) / rx, (z + .5 - cz) / rz)
                         if d < 1.25:
                             put(x, z, base + .05 if top - base < 2 else base + (top - base) * max(0.0, 1 - d * d) ** .7 + .18)
+        # The southeast cliffs run unbroken from the river to the grass before the bluff, wandering
+        # a tile in and out as the row alternates between the upper and lower terrace. Only the
+        # chutes in HOPS interrupt them.
+        for z, upper, lower, lobes in ((36, 2, 1, ((40, 43), (45, 49), (54, 57))),
+                                       (40, 1, 0, ((40, 43), (49, 50), (52, 55), (56, 58)))):
+            for x in range(37, 58):
+                put(x, z, upper if any(a <= x < b for a, b in lobes) else lower, "grass")
+        # Ochre never butts against the neighbours' rock. The mesas beside the paths come down to a
+        # grassy shoulder first; build_outside draws the buffer faces as grass, and the red-brown
+        # rock rises out of that.
+        for x, z in tiles(1, 7, 7, 47):
+            if (x, z) not in {(2, 13), (2, 14), (3, 13), (3, 14)}:
+                put(x, z, min(self.level(x, z) - BASE, 5.0 if z < 20 else 3.2 if z < 33 else 3.5))
+        for z in range(13, 55):
+            base = 4 if z < 28 else 2 if z < 37 else 1 if z < 42 else 0
+            put(58, z, base + .45)
+            put(59, z, base + .9)
         # The south bank flattens here too: build_outside draws it as one broad slope, because tile
         # cliffs on a bank the camera looks along turn into a comb of narrow slabs.
         for x, z in tiles(5, 59, 59, 64):

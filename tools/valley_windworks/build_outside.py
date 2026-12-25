@@ -223,9 +223,11 @@ class Mesh(R.Mesh):
         x = sum(q[0] for q in pts) / len(pts) + self.cx0
         z = sum(q[2] for q in pts) / len(pts)
         if mat in ("vb_shade", "vb_lip", "vb_lip_mix", "vb_turf", "vb_turf_mix") and any(
-                x0 - 3 <= x <= x1 + 3 and z0 - 1.5 <= z <= z1 + 1.5 for (x0, z0, x1, z1), *_ in plan.HOPS):
+                x0 - 3 <= x <= x1 + 3 and z0 - 1.5 <= z <= z1 + 1.5 for (x0, z0, x1, z1), *_ in OL.HOPS):
             return None, uvs        # cliff shade and lips would draw the ledges' tile seams back on
         plan_uv = lambda r: [((q[0] + self.cx0) * r, q[2] * r) for q in pts]  # noqa: E731
+        if mat in ("vb_rock", "vb_rock_b", "vb_rock_s") and ((2.5 <= x < 7 and z < 47) or 57 <= x < 60):
+            return "ww_wlawn", [((q[0] + self.cx0) * .125, (q[2] + q[1]) * .125) for q in pts]
         if mat in ("vb_rock", "vb_rock_b", "vb_rock_s") and rocky(x, z):
             v0 = min(v for _, v in uvs)      # the stone only, since its pale cap would stripe every course
             return "criffp", [(u * 2, .32 + (v - v0) * .55) for u, v in uvs]
@@ -403,8 +405,16 @@ def falls(m, x0, x1, z, high, low, reach=1.0, rock=None):
     if rock and m.here(rock, z + reach):
         m.solid(m.X(rock), z + reach + .15, low, [(.95, -.25), (.82, .35), (.55, .8), (.22, 1.1)], "ww_wrockfoot", "ww_wrockfoot", n=7)
         m.solid(m.X(rock - 1.9), z + reach + .8, low, [(.6, -.2), (.48, .35), (.24, .7), (.05, .85)],
-                "ww_wrockfoot", "ww_wrocktop", n=8)
+                "ww_wrockfoot", "ww_wrockfoot", n=8)
     if m.here((x0 + x1) / 2, z):
+        # A lit foam lip where the water tips over, so the brink doesn't read as a cut in the sheet.
+        for i in range(12):
+            a = x0 + (x1 - x0) * i / 12
+            b = x0 + (x1 - x0) * (i + 1) / 12
+            bow = lambda x: -.38 * (1 - (2 * (x - x0) / (x1 - x0) - 1) ** 2)  # noqa: E731
+            m.up("ww_ofoam", [(m.X(a), high + .1, z - .25 + bow(a)), (m.X(a), high - .12, z + .35 + bow(a)),
+                              (m.X(b), high - .12, z + .35 + bow(b)), (m.X(b), high + .1, z - .25 + bow(b))],
+                 [(a * .25, .02), (a * .25, .98), (b * .25, .98), (b * .25, .02)])
         # The plunge pool: churn against the falls, then foam rings spreading into the wider basin.
         m.flat("ww_ofallfoam", m.X(x0 - .6), z + reach - .5, m.X(x1 + .6), z + reach + 2.2, low + .035,
                (0, 0, (x1 - x0 + 1.2) / 2, 1))
@@ -619,49 +629,36 @@ def skirts(m, L):
 
 
 def ledges(m, L):
-    """The one-way ledges as low grassy lips the ground slopes down over, not stone walls.
+    """A worn earth chute through each southeast cliff, and nothing else.
 
-    Each has its own profile and its lip wanders along its length, so the pair doesn't read as two
-    retaining walls. The trail wears a pale strip over the place it crosses and scuffs the foot,
-    which is what tells you the drop is the way down. Only the pictures move; the hop tiles don't."""
-    for k, ((x0, z0, x1, z1), upper, lower) in enumerate(plan.HOPS):
-        crossing = 48.5 if k == 0 else 47.2
-        for i in range((x1 - x0) * 2):
-            a, b = x0 + i * .5, x0 + i * .5 + .5
-            if not m.here((a + b) / 2, z0 + .5):
-                continue
-            def prof(x):
-                w = .16 * math.sin(x * .9 + k * 2.4) + .08 * math.sin(x * 2.3 + k)
-                return [(z0 - 1.1 + w, OL.Y(upper) + .006), (z0 - .3 + w, OL.Y(upper) + .025), (z0 + .12 + w, OL.Y(upper) - .07),
-                        (z0 + .42 + w, OL.Y(upper) - .34 - .06 * k), (z0 + .78 + w, OL.Y(lower) + .16),
-                        (z1 + .35 + w, OL.Y(lower) + .02), (z1 + 1.2 + w, OL.Y(lower) + .006)]
-            pa, pb = prof(a), prof(b)
-            for (za, ya), (zb, yb), (zc, yc), (zd, yd) in zip(pa, pa[1:], pb[1:], pb):
-                m.up("ww_wmeadow", [(m.X(a), ya, za), (m.X(a), yb, zb), (m.X(b), yc, zc), (m.X(b), yd, zd)],
-                     [(a * .25, za * .25), (a * .25, zb * .25), (b * .25, zc * .25), (b * .25, zd * .25)])
-        # The worn way over, with scuffed earth where people land.
-        for i in range(6):
-            a = crossing - 1.1 + i * .37
-            b = a + .37
-            if not m.here((a + b) / 2, z0 + .5):
-                continue
-            def way(x):
-                w = .16 * math.sin(x * .9 + k * 2.4) + .08 * math.sin(x * 2.3 + k)
-                return [(z0 - .55 + w, OL.Y(upper) + .045), (z0 + .12 + w, OL.Y(upper) - .045),
-                        (z0 + .42 + w, OL.Y(upper) - .31 - .06 * k), (z0 + .78 + w, OL.Y(lower) + .19),
-                        (z1 + .8 + w, OL.Y(lower) + .045)]
-            pa, pb = way(a), way(b)
-            for (za, ya), (zb, yb), (zc, yc), (zd, yd) in zip(pa, pa[1:], pb[1:], pb):
-                m.up("ww_wtrail", [(m.X(a), ya, za), (m.X(a), yb, zb), (m.X(b), yc, zc), (m.X(b), yd, zd)],
-                     [(a * .5, za * .5), (a * .5, zb * .5), (b * .5, zc * .5), (b * .5, zd * .5)])
-        if m.here(crossing, z1 + .5):
-            for j, (dx, dz, r) in enumerate(((0, .9, 1.1), (-1.1, 1.2, .6), (1.0, 1.4, .65))):
-                cx, cz, y = crossing + dx, z1 + dz, OL.Y(lower) + .055 + j * .004
-                pts = [(cx + r * math.cos(t) * (1 + .18 * math.sin(3 * t + j)), cz + r * .55 * math.sin(t))
-                       for t in [2 * math.pi * q / 10 for q in range(11)]]
-                for q, w in zip(pts, pts[1:]):
-                    m.tri("ww_wtrail", (m.X(cx), y, cz), (m.X(q[0]), y, q[1]), (m.X(w[0]), y, w[1]),
-                          [(cx * .25, cz * .25), (q[0] * .25, q[1] * .25), (w[0] * .25, w[1] * .25)])
+    The cliffs themselves belong to the tile surface, so they wander and carry turf like every
+    other terrace. Here there's just one continuous sheet of trail per chute, dipping over the
+    edge and running out below, with ochre cheeks where the cliff ends turn into it."""
+    for (x0, z0, x1, z1), upper, lower in OL.HOPS:
+        if not m.here((x0 + x1) / 2, z0 + .5):
+            continue
+        # (distance south of the hop row's top, height, half width)
+        prof = [(-2.2, OL.Y(upper) + .03, 1.35), (-.7, OL.Y(upper) + .035, 1.75),
+                (.05, OL.Y(upper) - .05, 1.95), (.45, OL.Y(upper) - .42, 1.85),
+                (.85, OL.Y(lower) + .14, 1.8), (1.6, OL.Y(lower) + .035, 1.65),
+                (2.8, OL.Y(lower) + .03, 1.3)]
+        cx = (x0 + x1) / 2
+        for i in range(10):
+            u, v = -1 + i * .2, -1 + i * .2 + .2
+            for (d0, y0, w0), (d1, y1, w1) in zip(prof, prof[1:]):
+                def at(t, d, y, w):
+                    # The sheet dishes a little in the middle and its edges wander.
+                    return (m.X(cx + t * w + .08 * math.sin(d * 2 + cx)), y + .09 * t * t, z0 + d + .06 * math.sin(t * 3 + d))
+                pts = [at(u, d0, y0, w0), at(u, d1, y1, w1), at(v, d1, y1, w1), at(v, d0, y0, w0)]
+                m.up("ww_wtrail", pts, [((q[0] + m.cx0) * .5, q[2] * .5) for q in pts])
+        for side in (-1, 1):                # the cliff ends turning into the chute
+            for (d0, y0, w0), (d1, y1, w1) in zip(prof[1:5], prof[2:6]):
+                a = (m.X(cx + side * w0), y0 + .09, z0 + d0)
+                b = (m.X(cx + side * w1), y1 + .09, z0 + d1)
+                c = (m.X(cx + side * (w1 + .55)), max(y1, OL.Y(upper) - .15), z0 + d1)
+                e = (m.X(cx + side * (w0 + .55)), max(y0, OL.Y(upper) - .15), z0 + d0)
+                m.rock("ww_wrock", [a, b, c, e],
+                       [((q[0] + m.cx0) * .25, -q[1] * .5) for q in (a, b, c, e)], out=(side, 1))
 
 
 def humps(m):
@@ -669,7 +666,7 @@ def humps(m):
 
     Tile heights alone always show their steps on a mound this size, however carefully they're
     rounded, and the owner kept reading them as layer cakes."""
-    for cx, cz, rx, rz, base, top in ((9.5, 54.5, 3.2, 3.0, 0, 1.25), (26.5, 18, 3.1, 2.5, 4, 5.3),
+    for cx, cz, rx, rz, base, top in ((9.5, 54.5, 3.2, 3.0, 0, 1.25), (25.5, 17.5, 2.2, 1.8, 4, 4.55),
                                       (27, 39.5, 3.7, 2.1, 0, 1.2)):
         if not m.here(cx, cz):
             continue
@@ -808,7 +805,7 @@ def plates(L, cx0, cz0):
             assert x1 <= cx0 + 32 and z1 <= cz0 + 32, ("steps cross a chunk", x0, z0)
             add(sloped_z_plate(float(x0 - cx0), float(z0 - cz0), float(x1 - cx0), float(z1 - cz0),
                                OL.Y(a) + STAND, OL.Y(b) + STAND))
-    for (x0, z0, x1, z1), upper, lower in plan.HOPS:
+    for (x0, z0, x1, z1), upper, lower in OL.HOPS:
         if cx0 <= x0 < cx0 + 32 and cz0 <= z0 < cz0 + 32:
             add(sloped_z_plate(float(x0 - cx0), float(z0 - cz0), float(x1 - cx0), float(z1 - cz0),
                                OL.Y(upper) + STAND, OL.Y(lower) + STAND))

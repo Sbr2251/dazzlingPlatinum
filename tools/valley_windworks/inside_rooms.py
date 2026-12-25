@@ -57,12 +57,12 @@ def _soft(alpha, shade=None):
     return a << 3 | s
 
 
-def _mesh():
+def _mesh(thin=False):
     """Diamond mesh, one texture to a tile. The bars are three texels across with a bright spine, so the holes stay wide
     enough to see the fan through and the pattern doesn't crawl when the camera moves."""
     y, x = _grid(64, 64)
     d = np.minimum(np.minimum((x + y) % 16, (-x - y) % 16), np.minimum((x - y) % 16, (y - x) % 16))
-    return np.where(d == 0, 8, np.where(d == 1, 6, 0))
+    return np.where(d == 0, 8, 0) if thin else np.where(d == 0, 8, np.where(d == 1, 6, 0))
 
 
 def _plate(r, tone=7.0, studs=True):
@@ -200,17 +200,6 @@ def _marks(kind):
     return np.where((x > 57) & (v > 0), 4, v)
 
 
-def _grating(open_=False):
-    """Orthogonal grating for the high level: a different pattern from the low mesh at any distance."""
-    y, x = _grid(64, 64)
-    step, bar = (32, 3) if open_ else (16, 4)
-    v = np.zeros((64, 64), int)
-    v = np.where((x % step < bar) | (y % step < bar), 7, v)
-    v = np.where((x % step == 0) | (y % step == 0), 10, v)
-    v = np.where((x % step == bar - 1) | (y % step == bar - 1), 4, v)
-    return v
-
-
 def _arrow():
     y, x = _grid(32, 32)
     v = np.zeros((32, 32), int)
@@ -224,7 +213,7 @@ def _sign():
     v = np.full((32, 64), 5)
     v = np.where((x < 3) | (x > 60) | (y < 3) | (y > 28), 2, v)
     v = np.where((np.abs(x - 16) < 3.5) & (y > 12) & (y < 27), 13, v)          # up arrow
-    v = np.where((y >= 5) & (y <= 15) & (np.abs(x - 16) < (15 - y) * .9 + 2), 13, v)
+    v = np.where((y >= 5) & (y <= 15) & (np.abs(x - 16) < (y - 5) * .9 + 2), 13, v)
     for a, b in ((30, 9), (30, 16), (30, 23)):                                    # lettering as lit bars
         v[b:b + 3, a:a + 26 - (b % 7)] = 12
     return v
@@ -267,11 +256,11 @@ def textures():
         "ww_i_coolglow": kit.tex(_soft(ball ** 1.7 * .38, ball ** 3 * 4), "3c6a9a 528cbc 6caed4 8ec8e6 b4e0f2 d8f0fa f0f8fc ffffff", "soft", lit=False),
         "ww_i_shade": kit.tex(_soft(ball ** 1.2 * .66), "020304 " * 8, "soft"),
                 "ww_i_darkplt": kit.tex(_plate(r, 5.2, studs=False), "05070b 0c1018 151c28 1e2838 29364a 36465e 455872 566c86 6a82a0 8098b4 98aec4 b2c4d4 ccdae4 e4eef4 f6fafc ffffff"),
-        "ww_i_grate": kit.tex(_grating(), "000000 20201c 34322a 4a4638 625c4a 7a7260 948a74 aca088 c4b89e d8ccb2 e8dec4 f4ecd8 faf4e4 fcf8ec ffffff ffffff", "cut"),
-        "ww_i_grate_o": kit.tex(_grating(True), "000000 20201c 34322a 4a4638 625c4a 7a7260 948a74 aca088 c4b89e d8ccb2 e8dec4 f4ecd8 faf4e4 fcf8ec ffffff ffffff", "cut"),
+        "ww_i_grate": kit.tex(_mesh(), "000000 14161a 20242a 2c3138 3a4048 4a515a 5c646e 707882 868e98 9ea6ae b6bec4 cdd3d8 e0e4e8 eff2f4 ffffff ffffff", "cut"),
+        "ww_i_grate_o": kit.tex(_mesh(True), "000000 14161a 20242a 2c3138 3a4048 4a515a 5c646e 707882 868e98 9ea6ae b6bec4 cdd3d8 e0e4e8 eff2f4 ffffff ffffff", "cut"),
         "ww_i_kick": kit.tex(np.full((8, 8), 1), "000000 d06a18", two_sided=True),
         "ww_i_arrow": kit.tex(_arrow(), "000000 2a1c08 3e2a0c 563c10 705014 8a6418 a67a1e c29226 dcaa30 f0c040 fcd45a ffe27e fff0a8 fff8d0 ffffff ffffff", "cut"),
-        "ww_i_day": kit.tex(_idx(np.where((_grid(16, 32)[1] % 8 < 2) | (_grid(16, 32)[0] < 2), 3, 11 - _grid(16, 32)[0] // 5), 1, 13),
+        "ww_i_day": kit.tex(_idx(np.where((_grid(16, 32)[1] % 8 < 2) | (_grid(16, 32)[0] < 2), 3, 9 - _grid(16, 32)[0] // 5), 1, 13),
                             "060a12 10202e 1a3244 24485e 30607a 3e7a96 5296b0 6cb0c4 8ec4d4 b2d8e2 d2eaee eaf4f2 f6fafa ffffff ffffff ffffff", lit=False, two_sided=True),
         "ww_i_sign": kit.tex(_sign(), "021008 063018 0a4a24 106434 168044 1e9c54 28b866 3ad47c 5ce894 86f4ac b0fac6 d4fde0 eafff0 f4fff6 ffffff ffffff", lit=False, two_sided=True),
         "ww_i_void": kit.tex(np.full((8, 8), 1), "000000 030507", two_sided=True),
@@ -396,6 +385,8 @@ class Hangar(kit.Piece):
             return False
         if name == "service" and dz < 0:             # the bulkhead under the control room
             return False
+        if name == "high_catwalk" and dz > 0 and 11 <= x < 21:
+            return False                             # the camera side over the service deck stays clear
         if (x, z) == plan.IN["exit"] and dz > 0:
             return False                             # the way out stays open
         return True
@@ -432,7 +423,7 @@ class Hangar(kit.Piece):
                 prev = at if at is not None else prev
         split = []
         for axis, line, side, h, kind, rail, a, b in out:
-            cuts = [a] + [c for c in (13, 18) if axis == "x" and h == 3 and line in (11, 13) and a < c < b] + [b]
+            cuts = [a] + [c for c in (11, 13, 18, 21) if axis == "x" and h == 3 and line in (11, 13) and a < c < b] + [b]
             split += [(axis, line, side, h, kind, rail, u, v) for u, v in zip(cuts, cuts[1:])]
         self._edges = sorted(split, key=str)
         return self._edges
@@ -441,7 +432,7 @@ class Hangar(kit.Piece):
         """Each level gets its own floor, because a single mesh everywhere gave the eye no height to hold on to.
 
         The ground decks are solid dark plate with a mesh band beside the pit, the low catwalk stays open diamond
-        mesh over the fan, and the high level uses a pale orthogonal grating. Its crossing span is more open again."""
+        mesh over the fan, and the high level uses a fine mid-grey mesh. Its crossing span is more open again."""
         pieces = {
             "west_deck": [("dark", 4, 17, 9, 30), ("dark", 9, 26, 10, 30), ("mesh", 9, 17, 10, 26)],
             "east_deck": [("dark", 23, 17, 28, 30), ("dark", 22, 26, 23, 30), ("mesh", 22, 17, 23, 26)],
@@ -453,7 +444,7 @@ class Hangar(kit.Piece):
             todo = pieces.get(name) or [("mesh" if name == "low_catwalk" else "grate" if kind == "mesh" else "plate", x0, z0, x1, z1)]
             for what, a, b, c, d in todo:
                 if what in mats:
-                    self.flat(mats[what], a, b, c, d, h, rate=.5, div=(c - a, d - b), own=.75 if what in ("grate", "open") else 1.0)
+                    self.flat(mats[what], a, b, c, d, h, rate=1.0 if what in ("grate", "open") else .5, div=(c - a, d - b))
                     if what in ("mesh", "grate"):
                         self._underframe(a, b, c, d, h)
                 else:
@@ -480,13 +471,13 @@ class Hangar(kit.Piece):
         n = max(1, b - a)
         self.quad("ww_i_steel", p(a, h), p(a, h - depth), p(b, h - depth), p(b, h),
                   [(a * .5, 0), (a * .5, depth * .5), (b * .5, depth * .5), (b * .5, 0)], face, (n, 1), .9)
-        if h == 3 and axis == "x" and side > 0 and not thin:      # orange kick plate: the high level hangs in the air
-            self.quad("ww_i_kick", p(a, h + .32), p(a, h), p(b, h), p(b, h + .32),
+        if h == 3 and axis == "x" and side > 0 and not (11 <= a and b <= 21):      # rust kick plate, clear of the service deck
+            self.quad("ww_i_rust", p(a, h + .32), p(a, h), p(b, h), p(b, h + .32),
                       [(a, 0), (a, .3), (b, .3), (b, 0)], face, (n, 1), 1.05)
         if kind == "mesh":
             self.beam(p(a, h + .035, -side * .045), p(b, h + .035, -side * .045), .035 if thin else .07, mat="ww_i_edge", wide=.05 if thin else .09)
         else:
-            self.beam(p(a, h + .025, -side * .05), p(b, h + .025, -side * .05), .05, mat="ww_i_hazard", wide=.10)
+            self.beam(p(a, h + .025, -side * .05), p(b, h + .025, -side * .05), .05, mat="ww_i_edge", wide=.10)
         if not rail:
             return
         o, top = -side * .10, h + (.52 if thin else .68)
@@ -614,14 +605,14 @@ class Hangar(kit.Piece):
         """Trusses under both catwalks. The low one bridges the pit without a leg in it; the high one leaves headroom
         where it crosses the low one."""
         for x in (15.05, 16.95):
-            self.beam((x, -.95, 11.2), (x, -.95, 24.8), .14, mat="ww_i_rust", own=1.1)
+            self.beam((x, -.95, 11.2), (x, -.95, 24.8), .14, mat="ww_i_rust", own=.8)
             for i in range(8):
                 a, b = 11.2 + i * 1.7, 11.2 + (i + 1) * 1.7
                 self.beam((x, -.18, a), (x, -.95, a), .09)
                 self.beam((x, -.95, a), (x, -.18, b), .08, own=.9)
         for z in (11.05, 12.95):                     # no lattice between x 13 and 18, where people pass underneath
-            self.beam((10.2, 2.12, z), (13.0, 2.12, z), .14, mat="ww_i_rust", own=1.1)
-            self.beam((18.0, 2.12, z), (21.8, 2.12, z), .14, mat="ww_i_rust", own=1.1)
+            self.beam((10.2, 2.12, z), (13.0, 2.12, z), .14, mat="ww_i_rust", own=.8)
+            self.beam((18.0, 2.12, z), (21.8, 2.12, z), .14, mat="ww_i_rust", own=.8)
             self.beam((13.0, 2.55, z), (18.0, 2.55, z), .06, mat="ww_i_rust", own=1.0)
             for a in (10.2, 11.4, 12.6, 18.4, 19.6, 20.8):
                 self.beam((a, 2.82, z), (a, 2.12, z), .09)
@@ -656,7 +647,6 @@ class Hangar(kit.Piece):
             self.box("ww_i_steel", .18, 2.3, .18, 5, 22, z, own=1.2)
         self.beam((22, 7.3, 3.05), (22, 7.3, 4.95), .16, own=1.2)
         self.box("ww_i_lamp", .12, .18, .7, 7.45, 22.08, 4.0)
-        self.flat("ww_i_hazard", 21.75, 3.15, 22.25, 4.85, 5.02, rate=2.0, div=(1, 3))
         with self.at(22.02, 5, 3.15, yaw=68):                                   # one leaf standing open against the landing
             self.quad("ww_i_panel", (0, 2.2, 0), (0, 0, 0), (.82, 0, 0), (.82, 2.2, 0), n=(0, 0, 1), div=(1, 2))
         self.beam((9, 8.55, 2), (22, 8.55, 2), .18, own=1.1)
@@ -687,18 +677,17 @@ class Hangar(kit.Piece):
         self.box("ww_i_lamp", .16, .2, .7, 7.78, 9.18, 4.0)
         self.glow(9.55, 7.85, 4.0, 1.7)
         # the platform outside, in cold light against a pale north backdrop
-        self.flat("ww_i_darkplt", 5.2, 2.75, 9.0, 5.25, 4.98, rate=.5, div=(4, 3), own=1.2)
-        self.flat("ww_i_hazard", 5.2, 4.95, 9.0, 5.25, 5.01, rate=2.0, div=(4, 1), own=1.1)
-        self.wall_x(5.2, 9.0, 2.72, 4.98, 8.6, "ww_i_day", face=1, rate=.22)   # daylight beyond the dock
-        for x in (5.6, 7.2, 8.7):
+        self.flat("ww_i_darkplt", 3.6, 2.75, 7.7, 5.25, 4.98, rate=.5, div=(4, 3), own=.55)
+        self.wall_x(3.6, 7.7, 2.72, 4.98, 8.6, "ww_i_day", face=1, rate=.22)   # daylight beyond the dock
+        for x in (4.0, 5.6, 7.3):
             self.column(x, 5.05, LOWER_Y, 4.7, .15)
-        self.beam((5.2, 4.72, 5.25), (9.0, 4.72, 5.25), .18, mat="ww_i_rust", own=1.0)
-        for x, z, yaw in ((6.2, 3.6, 12), (7.1, 3.4, -8), (6.5, 4.55, 30)):
+        self.beam((3.6, 4.72, 5.25), (7.7, 4.72, 5.25), .18, mat="ww_i_rust", own=.7)
+        for x, z, yaw in ((4.6, 3.6, 12), (5.5, 3.4, -8), (4.9, 4.55, 30)):
             with self.at(x, 4.98, z, yaw=yaw):
-                self.box("ww_i_crate", .85, .85, .85, own=.95)
-        with self.at(6.25, 5.83, 3.55, yaw=-14, s=.75):
-            self.box("ww_i_crate", .85, .85, .85, own=1.0)
-        self.light(7.0, 7.4, 4.0, (.62, .78, 1.0), 8.5, 1.25)       # cold daylight spilling in
+                self.box("ww_i_crate", .85, .85, .85, own=.6)
+        with self.at(4.65, 5.83, 3.55, yaw=-14, s=.75):
+            self.box("ww_i_crate", .85, .85, .85, own=.65)
+        self.light(6.2, 7.4, 4.0, (.62, .78, 1.0), 8.5, .85)       # cold daylight spilling in
         self.light(9.6, 7.6, 4.0, WARM, 5.5, .8)
 
     def glass_front(self):
@@ -722,7 +711,7 @@ class Hangar(kit.Piece):
         The plinth and band do most of the reading from the pit, while the amber windows give the bulkhead a scale
         that a plain panel wall never had."""
         self.box("ww_i_void", 13.4, 6.4, .55, LOWER_Y, 15.5, 7.82, own=2.2)          # the base the cabin stands on
-        self.wall_x(8.9, 22.1, 8.12, .38, .78, "ww_i_hazard", face=1, rate=1.4, own=1.05)
+        self.wall_x(8.9, 22.1, 8.12, .38, .78, "ww_i_rust", face=1, rate=1.4, own=.9)      # a rust band, not stripes
         self.box("ww_i_rust", 13.4, .18, .3, .78, 15.5, 8.05, own=1.1)
         self.box("ww_i_rust", 13.4, .22, .34, 4.42, 15.5, 8.08, own=1.1)             # the cabin's waist beam
         for x in (10.2, 12.7, 15.5, 18.3, 20.8):    # dark recesses between red-brown ribs
@@ -794,7 +783,7 @@ class Hangar(kit.Piece):
             self.beam((x - .45, q, z + .43), (x + .45, q, z + .43), .055)
             self.beam((x - .45, q, z - .43), (x + .45, q, z - .43), .055)
             self.beam((x + .43, q, z - .45), (x + .43, q, z + .45), .055)
-        self.box("ww_i_hazard", .3, .16, .04, y + .72, x, z + .47)
+        self.box("ww_i_rust", .3, .16, .04, y + .72, x, z + .47)
 
     def crates(self, x, z, h, yaw=0, stack=1):
         self.block(int(x), int(z))
@@ -820,7 +809,6 @@ class Hangar(kit.Piece):
             self.box("ww_i_steel", .24, 2.6, .3, 0, q, 30.35, own=1.1)
             self.box("ww_i_lamp", .16, .3, .1, 1.7, q, 30.16)
             self.glow(q, 1.85, 30.0, 1.5)
-        self.flat("ww_i_hazard", x - .7, 29.92, x + 1.7, 30.12, .02, rate=2.0, div=(3, 1))
         self._wayfinding()
         x, z = plan.IN["bolt_holes"]                 # four scorched holes in a square, flat on the floor
         self.quad("ww_i_bolts", (x - .5, 5.03, z - .5), (x - .5, 5.03, z + 1.5), (x + 1.5, 5.03, z + 1.5), (x + 1.5, 5.03, z - .5),
@@ -854,6 +842,12 @@ class Hangar(kit.Piece):
         for z in (24.5, 21.5, 18.6):
             arrow(7.5, z, 0, -1)
         arrow(6.0, 16.7, 0, -1, .10)
+        for x in (7.5, 11.5, 15.5, 19.5, 22.8):      # across the high catwalk
+            arrow(x, 12.0, 1, 0, 3.04)
+        arrow(25.0, 11.0, 0, -1, 3.04)
+        arrow(25.0, 8.8, 0, -1, 3.04)
+        arrow(25.2, 4.0, -1, 0, 5.04)               # and in through the control room door
+        arrow(22.8, 4.0, -1, 0, 5.04)
         self.beam((3.85, 3, 12.85), (3.85, 5.15, 12.85), .09, own=1.1)      # the stair's west post
         self.beam((3.85, 3.15, 12.85), (4.35, 3.15, 12.85), .07, own=1.0)    # tied back to the landing edge
         self.beam((1.75, 5.05, 12.85), (3.85, 5.05, 12.85), .07, own=1.1)
@@ -938,6 +932,8 @@ class Hangar(kit.Piece):
             if kind != "mesh" or b - a < 3:
                 continue
             for t in range(a + 1, b, 4):
+                if axis == "x" and line == 13 and 11 <= t < 21:
+                    continue
                 edge_lamps.append((t + .5, h, line - side * .18) if axis == "x" else (line - side * .18, h, t + .5))
         for x, h, z in edge_lamps:
             p.light(x, h + .75, z, AMBER, 5.0, .7)

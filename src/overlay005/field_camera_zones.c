@@ -1352,21 +1352,21 @@ static const CameraZone sCameraZones[] = {
         .gen5Only = TRUE,
     },
     {
-        // Valley Windworks: the forecourt, looking up at the station's dome.
+        // Valley Windworks: the forecourt, and the stairs below it: far back and low, so the whole station stands in view.
         .mapHeaderID = MAP_HEADER_VALLEY_WINDWORKS_OUTSIDE,
         .axis = CAMERA_ZONE_AXIS_Z,
-        .fadeTiles = 4,
+        .fadeTiles = 6,
         .x0 = 264,
         .z0 = 615,
         .x1 = 283,
-        .z1 = 623,
+        .z1 = 626,
         .progressStart = 0,
         .progressEnd = 0,
-        .pitchDelta = F32_DEG_TO_IDX(7.0),
-        .distanceDelta = FX32_CONST(95.0),
-        .fovDelta = F32_DEG_TO_IDX(1.2),
+        .pitchDelta = F32_DEG_TO_IDX(9.0),
+        .distanceDelta = FX32_CONST(130.0),
+        .fovDelta = F32_DEG_TO_IDX(1.6),
         .targetOffsetY = FX32_CONST(18.0),
-        .targetOffsetZ = FX32_CONST(-34.0),
+        .targetOffsetZ = FX32_CONST(-64.0),
         .gen5Only = TRUE,
     },
     {
