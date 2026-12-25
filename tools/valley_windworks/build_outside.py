@@ -137,7 +137,24 @@ def our_textures():
     steel = np.clip(np.round(5.2 + _noise(32, 32, 4, 4, 37) * .5 + (yy < 4) * 1.5 - (yy > 27) * 1.5), 2, 9).astype(int)
     steel = np.where((xx % 16 == 0) | (yy == 0), 2, steel)
     steel = np.where((xx % 16 == 3) & ((yy == 5) | (yy == 26)), 8, steel)
+    # Route 205's river becoming ours, over ten tiles and without any sky in it. Wetland's blend
+    # carries clouds, and at this width they gather into one white blob; the flowing river this
+    # hands over to is close in tone, so streaks and their fading ripples are enough.
+    yy, xx = np.mgrid[:32, :64].astype(float)
+    depth = _noise(32, 64, 3, 4, 121) + _noise(32, 64, 6, 8, 122) * .5
+    streak = _noise(32, 64, 10, 3, 123) + _noise(32, 64, 16, 6, 124) * .4
+    blend = []
+    for f in range(8):
+        k = np.clip(xx / 64, 0, 1)
+        k = k * k * (3 - 2 * k)
+        shift = 32 * f / 8
+        ripple = np.sin(2 * math.pi * (((yy - shift) % 32) / 8 + xx / 22) + depth)
+        img = np.clip(np.round(1.8 + k * 1.9 + depth * .7 + streak * k * .8 + ripple * (.7 - k * .45)), 0, 7).astype(int)
+        img = np.where((k < .6) & (ripple > .94), 6, img)
+        blend.append(img)
     return {
+        "ww_oblend": kit.tex(blend[0], "286e9c 3282b0 3e94bc 4ea4c6 63b2ce 7abed2 93c8d6 a9d2d8",
+                             frames=blend, ticks=5),
         "ww_turf": kit.tex(turf, "000000 2c5a2e 3a7038 417f3e 508f46 5f9f4e 6cad57 7aba61 8ac76e 9bd47e", "cut"),
         "ww_shade": kit.tex(np.full((8, 8), 1), "1d2c20 1d2c20", alpha=13),
         "ww_tread": kit.tex(stone(6.6, 23), "453a34 5c4f47 73645c 8b7b70 a39386 baaa9c cfc2b2 e2d8c8 f0e8da faf4e8"),
@@ -205,6 +222,9 @@ class Mesh(R.Mesh):
         meadow starts as Route 205's lawn and brown path until the mound."""
         x = sum(q[0] for q in pts) / len(pts) + self.cx0
         z = sum(q[2] for q in pts) / len(pts)
+        if mat in ("vb_shade", "vb_lip", "vb_lip_mix", "vb_turf", "vb_turf_mix") and any(
+                x0 - 3 <= x <= x1 + 3 and z0 - 1.5 <= z <= z1 + 1.5 for (x0, z0, x1, z1), *_ in plan.HOPS):
+            return None, uvs        # cliff shade and lips would draw the ledges' tile seams back on
         plan_uv = lambda r: [((q[0] + self.cx0) * r, q[2] * r) for q in pts]  # noqa: E731
         if mat in ("vb_rock", "vb_rock_b", "vb_rock_s") and rocky(x, z):
             v0 = min(v for _, v in uvs)      # the stone only, since its pale cap would stripe every course
@@ -214,6 +234,8 @@ class Mesh(R.Mesh):
         if mat == "vb_sod_mix" and rocky(x, z):
             # Bare cliff-top only on the ledges nearest the neighbours. Broad spur tops keep their
             # grass, as Route 205's own steps do, or the foothills turn into a paved plaza.
+            if x >= 53 and z >= 42:         # over the southeast stream: rock, with one grassy top
+                return (mat, uvs) if 54 <= x < 58 and 47 <= z < 52 else ("criff", plan_uv(1.0))
             west = 3.0 + 1.4 * math.sin(z * .45) + .7 * math.sin(z * 1.3)
             if x < west or x >= 60.5 + math.sin(z * .5):
                 return ("criffp2", plan_uv(.5)) if x >= 61 and z >= 47 else ("criff", plan_uv(1.0))
@@ -338,13 +360,13 @@ class ValleySurface(Surface):
                     # The neighbours' own water, well past the joins. Route 205's runs to the bend
                     # before the island and changes over six tiles of blend; Route 206's is the same
                     # picture, so the cascades hand back to it the same way.
-                    if not still and 44 <= z <= 50 and x < 12:
+                    if not still and 44 <= z <= 50 and x < 8:
                         m.quad("sea", (lx, h, z), (lx, h, z + 1), (lx + 1, h, z + 1), (lx + 1, h, z),
                                [(x, z), (x, z + 1), (x + 1, z + 1), (x + 1, z)])
-                    elif not still and ((44 <= z <= 50 and 12 <= x < 18) or (52 <= z <= 61 and x >= 56)):
-                        u = (x - 12) / 6 if z <= 50 else max(0.0, 1 - (x - 56) / 6)
-                        w = 1 / 6 if z <= 50 else -1 / 6
-                        m.quad("ww_oriverin", (lx, h, z), (lx, h, z + 1), (lx + 1, h, z + 1), (lx + 1, h, z),
+                    elif not still and ((44 <= z <= 50 and 8 <= x < 18) or (52 <= z <= 61 and x >= 56)):
+                        u = (x - 8) / 10 if z <= 50 else max(0.0, 1 - (x - 56) / 6)
+                        w = 1 / 10 if z <= 50 else -1 / 6
+                        m.quad("ww_oblend", (lx, h, z), (lx, h, z + 1), (lx + 1, h, z + 1), (lx + 1, h, z),
                                [(u, z * .5), (u, z * .5 + .5), (u + w, z * .5 + .5), (u + w, z * .5)])
                     else:
                         m.quad(mat, (lx, h, z), (lx, h, z + 1), (lx + 1, h, z + 1), (lx + 1, h, z),
@@ -555,17 +577,9 @@ def skirts(m, L):
             h = min(h, 7.0)                 # cheeks either side of the channel, not a canyon wall
         return OL.Y(h), ("criff" if rocky(x, max(0, z)) else "ww_wlawn")
 
-    def south(x, z):
-        h = OL.hill_height(x, z, [(5, 70, 7, 12, 9), (22, 74, 8, 13, 9), (42, 71, 7.5, 12, 9),
-                                  (58, 74, 5, 10, 8)], 3, [3, 4.5, 6, 7.5, 9])
-        if x == 0:
-            h = 4.0
-        elif x >= 62:
-            h = min(h, 1.5 if x == 62 else .5)
-        return OL.Y(h), ("criff" if rocky(x, 63) else "ww_wlawn")
-
-    at = north if m.cz0 == 0 else south
-    rows = range(-16, 0) if m.cz0 == 0 else range(64, 75)
+    if m.cz0:
+        return                      # south is the broad slope's job, not a tiled skirt's
+    at, rows = north, range(-16, 0)
     for z in rows:
         for x in range(m.cx0, m.cx0 + 32):
             h, mat = at(x, z)
@@ -618,9 +632,9 @@ def ledges(m, L):
                 continue
             def prof(x):
                 w = .16 * math.sin(x * .9 + k * 2.4) + .08 * math.sin(x * 2.3 + k)
-                return [(z0 - .3 + w, OL.Y(upper) + .025), (z0 + .12 + w, OL.Y(upper) - .07),
+                return [(z0 - 1.1 + w, OL.Y(upper) + .006), (z0 - .3 + w, OL.Y(upper) + .025), (z0 + .12 + w, OL.Y(upper) - .07),
                         (z0 + .42 + w, OL.Y(upper) - .34 - .06 * k), (z0 + .78 + w, OL.Y(lower) + .16),
-                        (z1 + .35 + w, OL.Y(lower) + .02)]
+                        (z1 + .35 + w, OL.Y(lower) + .02), (z1 + 1.2 + w, OL.Y(lower) + .006)]
             pa, pb = prof(a), prof(b)
             for (za, ya), (zb, yb), (zc, yc), (zd, yd) in zip(pa, pa[1:], pb[1:], pb):
                 m.up("ww_wmeadow", [(m.X(a), ya, za), (m.X(a), yb, zb), (m.X(b), yc, zc), (m.X(b), yd, zd)],
@@ -672,6 +686,52 @@ def humps(m):
             for q in range(24):
                 pts = [a[q], a[q + 1], b[q + 1], b[q]]
                 m.up("ww_wlawn", pts, [((q2[0] + m.cx0) * .125, q2[2] * .125) for q2 in pts])
+
+
+def south_slope(m):
+    """The south bank as one broad grassy slope with a soft crest, from the meadow to the stream.
+
+    It's a continuous surface rather than tiles, because this bank fills the foreground for the
+    whole river walk and every tile cliff on it showed as a narrow slab. Three wide ochre
+    outcrops break through, and the ends taper into Route 205's mountain and the southeast bluff."""
+    if not m.cz0:
+        return
+    def at(x, d):
+        foot = 58.3 + .45 * math.sin(x * .33) + .2 * math.sin(x * .9)
+        crest = 2.7 + .55 * math.sin(x * .21 + 1) + .25 * math.sin(x * .57)
+        taper = min(1.0, max(0.0, (x - 3) / 6)) * (1 - .45 * max(0.0, min(1.0, (x - 56) / 6)))
+        prof = [(0, -.45), (1.2, .15), (3, .95), (5.5, 1.8), (8.5, 2.45), (11.5, 2.75), (15, 3.2), (19, 6.5), (22, 9.0)]
+        y = prof[-1][1]
+        for (a, b), (c, e) in zip(prof, prof[1:]):
+            if a <= d <= c:
+                t = (d - a) / (c - a)
+                y = b + (e - b) * t * t * (3 - 2 * t)
+        return (m.X(x), OL.Y(-.45 + (y * crest / 2.75 + .45) * taper) if d else OL.Y(-.45), foot + d)
+    ds = [i * .95 for i in range(22)]
+    xs = [4 + .5 * i for i in range(121)]
+    for a, b in zip(xs, xs[1:]):
+        if not m.cx0 <= (a + b) / 2 < m.cx0 + 32:
+            continue
+        for d, e in zip(ds, ds[1:]):
+            pts = [at(a, d), at(a, e), at(b, e), at(b, d)]
+            mat, r = "ww_wlawn", .125
+            m.up(mat, pts, [((q[0] + m.cx0) * r, q[2] * r) for q in pts])
+    for cx, d in ((22, 4.0), (38, 6.0), (52, 4.5)):       # wide ochre outcrops, half sunk in the grass
+        if not m.cx0 <= cx < m.cx0 + 32:
+            continue
+        rings = []
+        for r, lift in ((1.0, .02), (.68, .22), (.34, .38), (0.0, .46)):
+            ring = []
+            for q in range(17):
+                t = 2 * math.pi * q / 16
+                w = r * (1 + .16 * math.sin(3 * t + cx) + .08 * math.sin(5 * t))
+                q2 = at(cx + 2.6 * w * math.cos(t), d + 1.3 * w * math.sin(t))
+                ring.append((q2[0], q2[1] + lift, q2[2]))
+            rings.append(ring)
+        for a, b in zip(rings, rings[1:]):
+            for q in range(16):
+                pts = [a[q], a[q + 1], b[q + 1], b[q]]
+                m.up("ww_wrockfoot", pts, [((q2[0] + m.cx0) * .25, q2[2] * .25) for q2 in pts])
 
 
 def tufts(m, L):
@@ -829,6 +889,7 @@ def build(blockout=False, quiet=False):
                 m.piece(station.forecourt, 49.5, OL.Y(6), 8)
         ledges(m, L)
         humps(m)
+        south_slope(m)
         tufts(m, L)
         if not blockout:
             dress(m, L)

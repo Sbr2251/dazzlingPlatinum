@@ -111,13 +111,13 @@ LAND = [
     # A mound in the meadow and a rocky spur south of the pool. Without them the way in and the way along
     # the pool are both dead straight for thirty steps, which the structure gate rightly refuses.
     ([(8, 51, 12, 57), (7, 54, 8, 56), (12, 54, 13, 56)], 1, 0, "mix"),
-    ([(24, 16, 28, 20), (29, 18, 30, 21)], 5, 0, "mix"),
+    ([(24, 16, 28, 20), (29, 19, 30, 21), (25, 20, 27, 21)], 5, 0, "mix"),  # (29, 18) stays open: the footbridge's south row lands there,
     ([(24, 38, 30, 41), (30, 39, 31, 40)], 1, 0, "mix"),       # and one on the north bank
     # Scallops along the long cliffs, at varied depth, so no terrace reads as a box. High lobes swing out
     # over the ground below and notches bite back in; the route, the steps and the scripted lanes stay clear.
     ([(12, 34, 16, 36), (20, 35, 23, 36), (6, 32, 8, 34)], 2, 1, "grass"),
     ([(16, 33, 19, 34), (29, 33, 31, 34)], 0, 1, "grass"),
-    ([(16, 21, 19, 22), (7, 21, 9, 22)], 4, 1, "grass"),
+    ([(16, 21, 19, 22), (7, 21, 9, 22), (24, 21, 28, 22)], 4, 1, "grass"),
     ([(42, 26, 46, 28), (52, 27, 54, 28), (38, 23, 40, 25)], 4, 1, "grass"),
     ([(48, 25, 50, 26), (57, 25, 59, 26)], 2, 1, "grass"),
     ([(40, 35, 44, 37), (58, 35, 61, 37), (44, 27, 47, 28)], 2, 1, "grass"),
@@ -370,8 +370,9 @@ class Land:
                 top = {58: 4, 59: 4 if s else 3, 60: 2.6 if s else 2.3, 61: 1.5 if s else 1,
                        62: .5 if s else 0, 63: -1}
             else:
-                top = {54: 3, 55: 3, 56: 3 if s else 2, 57: 2.5 if s else 1.5, 58: 2 if s else 1,
-                       59: 1.5 if s else .5, 60: 1 if s else 0, 61: .5, 62: 0, 63: -1}
+                # One grassy top over the stream, then plain rock falling in two broad steps.
+                top = {54: 3, 55: 3, 56: 3, 57: 3, 58: 1.2 if s else 1.0, 59: .2, 60: 0, 61: 0,
+                       62: 0, 63: -1}
             for x, h in top.items():
                 put(x, z, h)
         # Banks round the southeast gap, low enough that the river plainly bends through it.
@@ -393,6 +394,10 @@ class Land:
                         d = math.hypot((x + .5 - cx) / rx, (z + .5 - cz) / rz)
                         if d < 1.25:
                             put(x, z, base + .05 if top - base < 2 else base + (top - base) * max(0.0, 1 - d * d) ** .7 + .18)
+        # The south bank flattens here too: build_outside draws it as one broad slope, because tile
+        # cliffs on a bank the camera looks along turn into a comb of narrow slabs.
+        for x, z in tiles(5, 59, 59, 64):
+            put(x, z, .1)
         # The sign stands on the meadow, not on the mound: exactly ground level under it and all round,
         # or the engine won't let anybody a tile below read it.
         sx, sz = plan.OUT["sign"]
