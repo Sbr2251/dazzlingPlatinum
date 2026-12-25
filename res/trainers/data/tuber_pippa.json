@@ -1,0 +1,38 @@
+{
+    "name": "Pippa",
+    "class": "TRAINER_CLASS_TUBER_FEMALE",
+    "items": [],
+    "ai_flags": [
+        "AI_FLAG_BASIC",
+        "AI_FLAG_EVAL_ATTACK"
+    ],
+    "double_battle": false,
+    "party": [
+        {
+            "species": "SPECIES_HORSEA",
+            "form": 0,
+            "level": 14,
+            "item": null,
+            "moves": null,
+            "iv_scale": 30,
+            "ball_seal": 0
+        }
+    ],
+    "messages": [
+        {
+            "type": "TRMSG_PRE_BATTLE",
+            "en_US": "This whole beach is mine! Mine!\r"
+        },
+        {
+            "type": "TRMSG_DEFEAT",
+            "en_US": "Fine! We can share the beach!\n"
+        },
+        {
+            "type": "TRMSG_POST_BATTLE",
+            "en_US": [
+                "The healer in the cottage waves at me\n",
+                "when I build a big enough castle.\n"
+            ]
+        }
+    ]
+}

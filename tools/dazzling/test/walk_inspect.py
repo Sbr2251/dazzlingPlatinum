@@ -354,6 +354,9 @@ def detect_black_void_strips(w, h, rgb):
 ROUTES = {
     "verity_bluffs": {
         "outdoor": True,
+        # beaten already, so nobody stops the walk
+        "flags": ["FLAG_DEFEATED_TRAINER_" + t for t in (
+            "BIRD_KEEPER_MARLA", "FISHERMAN_OSWIN", "TUBER_PIPPA", "CAMPER_FELIX", "HIKER_BRAM", "AROMA_LADY_ROWENA")],
         "segments": [
             {
                 "type": "warp",
@@ -512,6 +515,9 @@ def run_walk(game_path, route_name, out_dir, scale=4, scan_every=1, save_path=No
                 session.cmd({"cmd": "press", "keys": ["A"], "frames": 10})
                 session.cmd({"cmd": "step", "frames": 290})
             session.cmd({"cmd": "step", "frames": 600})
+
+        for flag in route.get("flags") or ():
+            session.cmd({"cmd": "set_flag", "name": flag, "value": True})
 
         prev_cam = None
         for seg in route["segments"]:
