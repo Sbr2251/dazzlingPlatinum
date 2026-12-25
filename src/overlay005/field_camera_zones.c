@@ -1,6 +1,8 @@
 #include "overlay005/field_camera_zones.h"
 
 #include <nitro.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "constants/field/map.h"
@@ -1335,6 +1337,28 @@ static const CameraZone sCameraZones[] = {
     },
 };
 
+// A reload can install a parsed camera_zones.dat; until then, and only
+// then, the compiled table above is the one the camera reads. The offsets
+// the camera has applied stay put across an install, so the ordinary
+// easing carries the view from the old zones to the new ones.
+struct CameraZoneData {
+    CameraZone *zones;
+    u32 count;
+    u32 digest;
+};
+
+static CameraZoneData *sInstalledZones;
+
+static const CameraZone *ActiveZones(u32 *count)
+{
+    if (sInstalledZones != NULL) {
+        *count = sInstalledZones->count;
+        return sInstalledZones->zones;
+    }
+    *count = NELEMS(sCameraZones);
+    return sCameraZones;
+}
+
 typedef struct CameraZoneTargets {
     s64 pitch;
     s64 yaw;
@@ -1453,8 +1477,11 @@ static void ComputeTarget(FieldSystem *fieldSystem, CameraZoneTargets *out)
     tileX = WorldPosToTileCoord(pos->x);
     tileZ = WorldPosToTileCoord(pos->z);
 
-    for (i = 0; i < (int)NELEMS(sCameraZones); i++) {
-        const CameraZone *zone = &sCameraZones[i];
+    u32 zoneCount;
+    const CameraZone *zones = ActiveZones(&zoneCount);
+
+    for (i = 0; i < (int)zoneCount; i++) {
+        const CameraZone *zone = &zones[i];
 
         if (zone->gen5Only && !gen5Enabled) {
             continue;
@@ -1724,4 +1751,286 @@ void FieldCameraZones_Update(FieldSystem *fieldSystem)
     }
 
     sZoneState.lastCamZ = Camera_GetPosition(fieldSystem->camera).z;
+}
+
+// ---------------------------------------------------------- live reload data
+//
+// tools/dazzling/camera_zones_dat.py documents the file and writes it by
+// compiling the table at the top of this file, so the two can't drift in
+// what a zone means. This reader still trusts nothing: every length, the
+// checksum and every value is checked before a table exists to install,
+// because the camera arithmetic multiplies these numbers together each
+// frame and a forged one could overflow it.
+
+#define CAMERA_ZONES_DATA_VERSION 1
+#define CAMERA_ZONES_HEADER_SIZE 24
+#define CAMERA_ZONES_RECORD_SIZE 60
+#define CAMERA_ZONES_MAX_COUNT 4096
+
+static u32 ZoneRead16(const u8 *p)
+{
+    return (u32)p[0] | ((u32)p[1] << 8);
+}
+
+static u32 ZoneRead32(const u8 *p)
+{
+    return (u32)p[0] | ((u32)p[1] << 8) | ((u32)p[2] << 16) | ((u32)p[3] << 24);
+}
+
+static u32 ZoneHashBytes(u32 hash, const u8 *bytes, u32 count)
+{
+    for (u32 i = 0; i < count; i++) {
+        hash ^= bytes[i];
+        hash *= 16777619u;
+    }
+    return hash;
+}
+
+// The canonical record the data file holds. Hashing the compiled table and
+// a parsed one through this same encoding is what lets a test compare them.
+static void ZoneEncode(const CameraZone *zone, u8 out[CAMERA_ZONES_RECORD_SIZE])
+{
+    u32 at = 0;
+#define PUT8(v) do { out[at++] = (u8)(v); } while (0)
+#define PUT16(v) do { u32 x = (u32)(v); PUT8(x); PUT8(x >> 8); } while (0)
+#define PUT32(v) do { u32 x = (u32)(v); PUT8(x); PUT8(x >> 8); PUT8(x >> 16); PUT8(x >> 24); } while (0)
+    PUT16(zone->mapHeaderID);
+    PUT8(zone->axis);
+    PUT8(zone->fadeTiles);
+    PUT16((u16)zone->x0);
+    PUT16((u16)zone->z0);
+    PUT16((u16)zone->x1);
+    PUT16((u16)zone->z1);
+    PUT16((u16)zone->progressStart);
+    PUT16((u16)zone->progressEnd);
+    PUT32(zone->pitchDelta);
+    PUT32(zone->yawDelta);
+    PUT32(zone->distanceDelta);
+    PUT32(zone->fovDelta);
+    PUT32(zone->nearDelta);
+    PUT32(zone->farDelta);
+    PUT32(zone->targetOffsetX);
+    PUT32(zone->targetOffsetY);
+    PUT32(zone->targetOffsetZ);
+    PUT32(zone->horizonWeight);
+    PUT8(zone->gen5Only ? 1 : 0);
+    PUT8(0);
+    PUT8(0);
+    PUT8(0);
+#undef PUT8
+#undef PUT16
+#undef PUT32
+}
+
+static u32 ZonesDigest(const CameraZone *zones, u32 count)
+{
+    u32 hash = 2166136261u;
+    for (u32 i = 0; i < count; i++) {
+        u8 record[CAMERA_ZONES_RECORD_SIZE];
+        ZoneEncode(&zones[i], record);
+        hash = ZoneHashBytes(hash, record, sizeof(record));
+    }
+    return hash;
+}
+
+static BOOL ZoneFail(char *error, u32 errorSize, const char *what, long long a, long long b)
+{
+    if (error != NULL && errorSize != 0) {
+        snprintf(error, errorSize, "camera_zones.dat: %s (%lld, %lld); rebuild it with tools/dazzling/live.py build",
+            what, a, b);
+    }
+    return FALSE;
+}
+
+static BOOL ZoneInRange(s32 value, s32 lo, s32 hi)
+{
+    return value >= lo && value <= hi;
+}
+
+CameraZoneData *FieldCameraZones_ParseData(const u8 *bytes, u32 size, char *error, u32 errorSize)
+{
+    if (size < CAMERA_ZONES_HEADER_SIZE || memcmp(bytes, "DPCZ", 4) != 0) {
+        ZoneFail(error, errorSize, "not a DPCZ camera file, its size is", size, 0);
+        return NULL;
+    }
+    u32 version = ZoneRead32(bytes + 4);
+    u32 recordSize = ZoneRead32(bytes + 8);
+    u32 count = ZoneRead32(bytes + 12);
+    u32 mapHeaders = ZoneRead32(bytes + 16);
+    u32 checksum = ZoneRead32(bytes + 20);
+    if (version != CAMERA_ZONES_DATA_VERSION || recordSize != CAMERA_ZONES_RECORD_SIZE) {
+        ZoneFail(error, errorSize, "version and record size aren't the ones this game reads", version, recordSize);
+        return NULL;
+    }
+    if (count > CAMERA_ZONES_MAX_COUNT
+        || (u64)size != (u64)CAMERA_ZONES_HEADER_SIZE + (u64)count * CAMERA_ZONES_RECORD_SIZE) {
+        ZoneFail(error, errorSize, "zone count doesn't fit the file size", count, size);
+        return NULL;
+    }
+    // A table written against more maps than this binary knows names maps
+    // it has no headers for. Adding a map needs a full build, and this is
+    // where that shows up instead of as a camera that never fires.
+    if (mapHeaders != (u32)MAP_HEADER_COUNT) {
+        ZoneFail(error, errorSize, "written for a different number of maps than this game has, a full build is needed",
+            mapHeaders, MAP_HEADER_COUNT);
+        return NULL;
+    }
+    if (ZoneHashBytes(2166136261u, bytes + CAMERA_ZONES_HEADER_SIZE, size - CAMERA_ZONES_HEADER_SIZE) != checksum) {
+        ZoneFail(error, errorSize, "checksum doesn't match its records, so the file is torn or edited by hand", checksum, size);
+        return NULL;
+    }
+
+    CameraZoneData *data = calloc(1, sizeof(*data));
+    if (data == NULL) {
+        return NULL;
+    }
+    data->zones = count != 0 ? calloc(count, sizeof(*data->zones)) : NULL;
+    if (count != 0 && data->zones == NULL) {
+        free(data);
+        return NULL;
+    }
+    data->count = count;
+
+    for (u32 i = 0; i < count; i++) {
+        const u8 *r = bytes + CAMERA_ZONES_HEADER_SIZE + i * CAMERA_ZONES_RECORD_SIZE;
+        CameraZone *z = &data->zones[i];
+        z->mapHeaderID = (u16)ZoneRead16(r);
+        z->axis = r[2];
+        z->fadeTiles = r[3];
+        z->x0 = (s16)ZoneRead16(r + 4);
+        z->z0 = (s16)ZoneRead16(r + 6);
+        z->x1 = (s16)ZoneRead16(r + 8);
+        z->z1 = (s16)ZoneRead16(r + 10);
+        z->progressStart = (s16)ZoneRead16(r + 12);
+        z->progressEnd = (s16)ZoneRead16(r + 14);
+        z->pitchDelta = (s32)ZoneRead32(r + 16);
+        z->yawDelta = (s32)ZoneRead32(r + 20);
+        z->distanceDelta = (s32)ZoneRead32(r + 24);
+        z->fovDelta = (s32)ZoneRead32(r + 28);
+        z->nearDelta = (s32)ZoneRead32(r + 32);
+        z->farDelta = (s32)ZoneRead32(r + 36);
+        z->targetOffsetX = (s32)ZoneRead32(r + 40);
+        z->targetOffsetY = (s32)ZoneRead32(r + 44);
+        z->targetOffsetZ = (s32)ZoneRead32(r + 48);
+        z->horizonWeight = (s32)ZoneRead32(r + 52);
+        z->gen5Only = r[56] != 0;
+
+        // Bounds are far wider than any real zone and exist so the weighted
+        // sums in ComputeTarget stay inside their types. A zone outside
+        // them is a typo, and naming it beats a camera somewhere strange.
+        const s32 tileLo = -2048, tileHi = 8192;
+        const s32 fxHi = 4000 * FX32_ONE, targetHi = 2000 * FX32_ONE;
+        if (z->mapHeaderID >= MAP_HEADER_COUNT || z->axis > CAMERA_ZONE_AXIS_Z
+            || r[56] > 1 || r[57] != 0 || r[58] != 0 || r[59] != 0
+            || z->x0 > z->x1 || z->z0 > z->z1
+            || !ZoneInRange(z->x0, tileLo, tileHi) || !ZoneInRange(z->x1, tileLo, tileHi)
+            || !ZoneInRange(z->z0, tileLo, tileHi) || !ZoneInRange(z->z1, tileLo, tileHi)
+            || !ZoneInRange(z->progressStart, tileLo, tileHi)
+            || !ZoneInRange(z->progressEnd, tileLo, tileHi)
+            || !ZoneInRange(z->pitchDelta, -32768, 32768)
+            || !ZoneInRange(z->yawDelta, -32768, 32768)
+            || !ZoneInRange(z->fovDelta, -32768, 32768)
+            || !ZoneInRange(z->distanceDelta, -fxHi, fxHi)
+            || !ZoneInRange(z->nearDelta, -fxHi, fxHi)
+            || !ZoneInRange(z->farDelta, -fxHi, fxHi)
+            || !ZoneInRange(z->targetOffsetX, -targetHi, targetHi)
+            || !ZoneInRange(z->targetOffsetY, -targetHi, targetHi)
+            || !ZoneInRange(z->targetOffsetZ, -targetHi, targetHi)
+            || !ZoneInRange(z->horizonWeight, 0, FX32_ONE)) {
+            ZoneFail(error, errorSize, "zone has a value outside what the camera can use (zone, map)",
+                i, z->mapHeaderID);
+            FieldCameraZones_FreeData(data);
+            return NULL;
+        }
+    }
+    data->digest = ZonesDigest(data->zones, count);
+    if (data->digest != checksum) {
+        // The file's checksum already matched its bytes, so this can only
+        // be the writer and this reader disagreeing about the record.
+        ZoneFail(error, errorSize, "records don't round-trip through this reader", data->digest, checksum);
+        FieldCameraZones_FreeData(data);
+        return NULL;
+    }
+    return data;
+}
+
+void FieldCameraZones_FreeData(CameraZoneData *data)
+{
+    if (data != NULL) {
+        free(data->zones);
+        free(data);
+    }
+}
+
+void FieldCameraZones_InstallData(CameraZoneData *data)
+{
+    CameraZoneData *old = sInstalledZones;
+    sInstalledZones = data;
+    FieldCameraZones_FreeData(old);
+}
+
+u32 FieldCameraZones_DataCount(const CameraZoneData *data)
+{
+    return data != NULL ? data->count : 0;
+}
+
+u32 FieldCameraZones_DataDigest(const CameraZoneData *data)
+{
+    return data != NULL ? data->digest : 0;
+}
+
+BOOL FieldCameraZones_DataChangesMap(const CameraZoneData *data, int mapHeaderID)
+{
+    u32 currentCount;
+    const CameraZone *current = ActiveZones(&currentCount);
+    u32 a = 0, b = 0;
+
+    // Order matters to the weighted sum only through rounding, so compare
+    // this map's zones in the order each table lists them.
+    while (TRUE) {
+        while (a < currentCount && current[a].mapHeaderID != mapHeaderID) a++;
+        while (data != NULL && b < data->count && data->zones[b].mapHeaderID != mapHeaderID) b++;
+        BOOL haveA = a < currentCount;
+        BOOL haveB = data != NULL && b < data->count;
+        if (!haveA || !haveB) {
+            return haveA != haveB;
+        }
+        u8 ra[CAMERA_ZONES_RECORD_SIZE], rb[CAMERA_ZONES_RECORD_SIZE];
+        ZoneEncode(&current[a], ra);
+        ZoneEncode(&data->zones[b], rb);
+        if (memcmp(ra, rb, sizeof(ra)) != 0) {
+            return TRUE;
+        }
+        a++;
+        b++;
+    }
+}
+
+u32 FieldCameraZones_CompiledCount(void)
+{
+    return NELEMS(sCameraZones);
+}
+
+u32 FieldCameraZones_CompiledDigest(void)
+{
+    return ZonesDigest(sCameraZones, NELEMS(sCameraZones));
+}
+
+u32 FieldCameraZones_CurrentCount(void)
+{
+    u32 count;
+    (void)ActiveZones(&count);
+    return count;
+}
+
+u32 FieldCameraZones_CurrentDigest(void)
+{
+    u32 count;
+    const CameraZone *zones = ActiveZones(&count);
+    return ZonesDigest(zones, count);
+}
+
+BOOL FieldCameraZones_UsingDataFile(void)
+{
+    return sInstalledZones != NULL;
 }

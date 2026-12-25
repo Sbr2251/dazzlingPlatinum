@@ -298,6 +298,7 @@ pokeplatinum_port_c = files(
     'src/port/charcode_convert.c',
     'src/port/debug_field.c',
     'src/port/narc_resident.c',
+    'src/port/live_reload.c',
     'src/port/archive_members.c',
     'src/port/headless_game.c',
     'src/port/headless_battle.c',
@@ -408,11 +409,31 @@ if is_windows
     copy_files_mode = '-win64'
 endif
 
+# The camera zones as data, for live reload. The tool compiles the table
+# slice of field_camera_zones.c itself, so the table stays in that file and
+# the data can't drift from it. The compiler is the native one: this runs
+# on the build machine even for iOS and a Linux-to-Windows cross.
+camera_zones_dat = custom_target('camera_zones.dat',
+    output: 'camera_zones.dat',
+    input: files('src/overlay005/field_camera_zones.c'),
+    command: [
+        find_program('python3', native: true),
+        files('tools/dazzling/camera_zones_dat.py'),
+        meson.global_source_root(),
+        '@OUTPUT@',
+        meson.global_build_root() / 'subprojects' / 'libntr' / 'gen',
+        '--',
+    ] + meson.get_compiler('c', native: true).cmd_array(),
+    depends: libntr_prj.get_variable('fx_const_h'),
+    depend_files: files('include/constants/fieldmap.h', 'tools/dazzling/camera_zones_dat.py'),
+)
+
 pokeplatinum_app = custom_target('pokeplatinum.us',
     output: 'pokeplatinum.us',
     input: [
         main,
         nitrofs_files,
+        camera_zones_dat,
     ],
     command: [
         copy_files_script,
