@@ -224,6 +224,24 @@
             "x": 174,
             "z": 806,
             "y": 0
+        },
+        {
+            "id": "LOCALID_ROUTE_202_ALPHA",
+            "graphics_id": "OBJ_EVENT_GFX_FOLLOW_MON",
+            "movement_type": "MOVEMENT_TYPE_WANDER_AROUND",
+            "trainer_type": "TRAINER_TYPE_NONE",
+            "hidden_flag": "FLAG_MAP_LOCAL_HIDE_OBSTACLE_1",
+            "initial_dir": "DIR_SOUTH",
+            "movement_range_x": 1,
+            "movement_range_z": 1,
+            "x": 187,
+            "z": 805,
+            "y": 0,
+            "script": "Route202_AlphaEncounter",
+            "data": [
+                0,
+                1
+            ]
         }
     ],
     "warp_events": [],

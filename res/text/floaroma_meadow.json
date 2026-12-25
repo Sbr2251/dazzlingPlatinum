@@ -219,6 +219,24 @@
         "Switch Auras anytime outside\n",
         "battle from X → AURAS!\r"
       ]
+    },
+    {
+      "id": "FloaromaMeadow_Text_AlphaGlares",
+      "en_US": [
+        "This Pokémon seems bigger than\n",
+        "usual.\r",
+        "Do you want to take it on\n",
+        "in a battle?"
+      ]
+    },
+    {
+      "id": "FloaromaMeadow_Text_AlphaBackedOff",
+      "en_US": [
+        "The Alpha Pokémon backed off into\n",
+        "the flower beds!\r",
+        "Defeat all 3 Alphas in this meadow\n",
+        "to unlock an Aura in X → AURAS!"
+      ]
     }
   ]
 }

@@ -358,10 +358,18 @@ Trainer Auras complete Dazzling Platinum's four-pillar power framework and turn 
 2. **Spiral Tower Summit (Alice & Cyrus — contrast):** After calming Hitmonlee, Alice's reader detects a calm waveform coming from your whole party even after the shard goes quiet; Cyrus dismisses it as *"conditioned reflex."*
 3. **Floaroma Meadow (Awakening — Player Aura #1):** Right after Bram & Fern's paired-call battle (*"The first one's a call. The second one's an answer."*), your lead cries and your entire belt pulses in sync—awakening **Follow Through** (*+10% direct damage vs. foes below full HP*) and unlocking free outside-battle Aura switching (`X → AURAS`).
 4. **Valley Windworks (Kahn — emotional bridge, no opposing Aura yet):** You test **Follow Through** against Kahn; afterward he quietly says *"You switched partners mid-fight and they never missed a beat... I used to know what that felt like."*
-5. **Eterna Forest & Eterna City (Loadout Choice + First Boss Aura + Cooperative Payoff):**
-   - Calming **Vespiquen** unlocks **Hive Guard** (*−10% incoming physical damage*).
-   - Optional **Veteran Alden** in Floaroma unlocks **Last Bloom** (*+20% damage at ≤33% HP or on your last Pokémon*).
-   - Earlier completed Side Quests retroactively unlock **First Strike** (*Quick Claw SQ: +15% priority damage*), **Empathy** (*Canalave Ralts SQ: −10% special damage*), and **Breakthrough** (*Canalave Alpha SQ: +15% damage vs. full-HP foes, ignoring full-HP damage reduction*).
+5. **Unlock Loop — Route Alpha Mastery + Totem Aura Tiers (HM + Bigger Aura Section!):**
+   - **Starter Aura (`Follow Through`):** Awakened in Floaroma Meadow, unlocking `X → AURAS`.
+   - **Clearing ALL Alpha Pokémon species on a route** unlocks that route's **Trainer Aura** (tracked per species in `VAR_ALPHA_DEFEATED_MASK_A/B`, with `X → AURAS` showing live `x/3` route Alpha progress!).
+   - **Beating a Totem Pokémon** unlocks BOTH its **Resonator field move (HM replacement)** AND the **next Tier/Section of Trainer Auras**:
+     - **Tier I (Hitmonlee Totem → unlocks Rock Smash + Aura Section I):**
+       - Route 202 Alphas (`Herdier / Fletchinder / Luxio`) → **`Empathy`** (*−10% special dmg taken*)
+       - Route 218 Alphas (`Mawile / Clefable / Kirlia`) → **`Breakthrough`** (*+15% dmg vs full-HP foes, ignores Canopy*)
+       - Route 205 South Alphas (`Floatzel / Luxio / Skiddo`) → **`First Strike`** (*+15% priority move dmg*)
+     - **Tier II (Vespiquen Totem → unlocks Cut + Aura Section II):**
+       - Eterna Forest Alphas (`Leavanny / Pinsir / Pancham`) → **`Hive Guard`** (*−10% physical dmg taken*)
+       - Floaroma Meadow Alphas (`Roselia / Vespiquen / Swadloon`) → **`Last Bloom`** (*+20% dmg at ≤33% HP or last mon*)
+     - **Tier III+ (Arc 2–3 Totems → Skarmory / Lapras / Spiritomb / Aggron / Mamoswine / Kingdra):** Unlocks later HM moves + expanding Aura Sections!
    - **Gardenia (Gym 2)** reveals the first boss Aura—**Canopy** (*−20% direct damage taken while at full HP; returns if healed*)—directly pairing against **Follow Through** and **Breakthrough**, then fights beside you in **Eclipse Haven 3F** with **Canopy** active on her own partner Pokémon!
    - **Garius** debuts **Double Time** (*+10% priority damage*) in Eterna before evolving in Arc 3 into **Twin Ascension** (**2 Mega Evolutions per battle**).
 

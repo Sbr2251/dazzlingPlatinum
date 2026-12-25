@@ -1,4 +1,5 @@
 #include "macros/scrcmd.inc"
+#include "constants/alpha_pokemon.h"
 #include "res/text/bank/eterna_forest.h"
 #include "res/field/maps/locals/eterna_forest.h"
 #include "constants/totem_battle.h"
@@ -22,9 +23,12 @@
     ScriptEntry EternaForest_Arc2Rift
     ScriptEntry EternaForest_Arc2Silence
     ScriptEntry EternaForest_Arc2Aftermath
+    ScriptEntry EternaForest_AlphaEncounter
     ScriptEntryEnd
 
 EternaForest_OnTransition:
+    ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_6
+    RollAlphaSlot ALPHA_SLOT_ETERNA_FOREST, VAR_MAP_LOCAL_0x07
     Call EternaForest_Arc2SetObjects
     GoToIfUnset FLAG_TRAVELED_WITH_CHERYL, EternaForest_ResetFollowerCherylState
     End
@@ -573,3 +577,34 @@ EternaForest_Movement_Arc2CyrusLeave:
     WalkNormalEast 3
     SetInvisible
     EndMovement
+
+EternaForest_AlphaEncounter:
+    PlaySE SE_CONFIRM_sseq_3
+    LockAll
+    FacePlayer
+    WaitSE SE_CONFIRM_sseq_3
+    Message EternaForest_Text_AlphaGlares
+    ShowYesNoMenu VAR_RESULT
+    CloseMessage
+    GoToIfEq VAR_RESULT, MENU_NO, EternaForest_AlphaDecline
+    PlaySE SEQ_SE_DP_DODON_sseq
+    ShakeCamera 12, 2
+    StartAlphaBattle ALPHA_SLOT_ETERNA_FOREST
+    CheckWonBattle VAR_RESULT
+    GoToIfEq VAR_RESULT, FALSE, EternaForest_AlphaBlackOut
+    SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_6
+    RemoveObject LOCALID_ETERNA_FOREST_ALPHA
+    Message EternaForest_Text_AlphaBackedOff
+    WaitABPadPress
+    CloseMessage
+    ReleaseAll
+    End
+
+EternaForest_AlphaDecline:
+    ReleaseAll
+    End
+
+EternaForest_AlphaBlackOut:
+    BlackOutFromBattle
+    ReleaseAll
+    End

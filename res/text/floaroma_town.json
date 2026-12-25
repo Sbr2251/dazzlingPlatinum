@@ -303,15 +303,6 @@
         "Alden: Thank you for that battle.\n",
         "The flowers look brighter today."
       ]
-    },
-    {
-      "id": "FloaromaTown_Text_UnlockLastBloom",
-      "en_US": [
-        "Unlocked Trainer Aura:\n",
-        "LAST BLOOM!\r",
-        "Your Pokémon deal 20% more damage\n",
-        "at low HP or as your last mon!"
-      ]
     }
   ]
 }

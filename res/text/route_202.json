@@ -370,6 +370,24 @@
         "can't catch an Alpha. You'll have to\f",
         "beat it in battle to calm it down.\r"
       ]
+    },
+    {
+      "id": "Route202_Text_AlphaGlares",
+      "en_US": [
+        "This Pokémon seems bigger than\n",
+        "usual.\r",
+        "Do you want to take it on\n",
+        "in a battle?"
+      ]
+    },
+    {
+      "id": "Route202_Text_AlphaBackedOff",
+      "en_US": [
+        "The Alpha Pokémon backed off into\n",
+        "the tall grass!\r",
+        "Defeat all 3 Alphas on this route\n",
+        "to unlock an Aura in X → AURAS!"
+      ]
     }
   ]
 }

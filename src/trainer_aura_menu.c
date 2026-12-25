@@ -96,32 +96,32 @@ static const u16 sBasePalette[SLOTS_PER_PALETTE] = {
 };
 
 static const TrainerAuraID sArc1PlayerAuras[] = {
-    TRAINER_AURA_FOLLOW_THROUGH,
-    TRAINER_AURA_HIVE_GUARD,
-    TRAINER_AURA_FIRST_STRIKE,
-    TRAINER_AURA_LAST_BLOOM,
-    TRAINER_AURA_EMPATHY,
-    TRAINER_AURA_BREAKTHROUGH,
+    TRAINER_AURA_FOLLOW_THROUGH, // Tier 0 (Starter awakening)
+    TRAINER_AURA_EMPATHY,        // Tier 1 (Route 202 Alphas)
+    TRAINER_AURA_BREAKTHROUGH,   // Tier 1 (Route 218 Alphas)
+    TRAINER_AURA_FIRST_STRIKE,   // Tier 1 (Route 205 S. Alphas)
+    TRAINER_AURA_HIVE_GUARD,     // Tier 2 (Eterna Forest Alphas)
+    TRAINER_AURA_LAST_BLOOM,     // Tier 2 (Floaroma Mdw Alphas)
 };
 
 #define ARC1_PLAYER_AURA_COUNT ((int)(sizeof(sArc1PlayerAuras) / sizeof(sArc1PlayerAuras[0])))
 
 static const char *const sFallbackUnlockHints[ARC1_PLAYER_AURA_COUNT] = {
-    "Awaken your Aura in Floaroma Meadow",
-    "Calm Vespiquen in Eterna Forest",
-    "Complete Quick Claw Side Quest",
-    "Battle Veteran Alden in Floaroma",
-    "Complete Ralts Side Quest",
-    "Complete Alpha Side Quest",
+    "Floaroma Meadow",
+    "Route 202 Alphas",
+    "Route 218 Alphas",
+    "Route 205 S. Alphas",
+    "Eterna Forest Alphas",
+    "Floaroma Mdw Alphas",
 };
 
 static const char *const sFallbackNames[ARC1_PLAYER_AURA_COUNT] = {
-    "Follow-Through",
-    "Hive Guard",
-    "First Strike",
-    "Last Bloom",
+    "Follow Through",
     "Empathy",
     "Breakthrough",
+    "First Strike",
+    "Hive Guard",
+    "Last Bloom",
 };
 
 enum TrainerAuraMenuState {
@@ -466,7 +466,11 @@ static void RedrawListWindow(FieldSystem *fieldSystem, TrainerAuraMenuEnv *env)
 {
     SaveData *saveData = fieldSystem->saveData;
     TrainerAuraID equippedID = TrainerAura_GetEquipped(saveData);
+    int unlockedTier = TrainerAura_GetUnlockedTier(saveData);
     int unlockedCount = TrainerAura_GetUnlockedCount(saveData);
+    if (unlockedTier < 0) {
+        unlockedTier = 0;
+    }
     if (unlockedCount < 0) {
         unlockedCount = 0;
     }
@@ -489,13 +493,13 @@ static void RedrawListWindow(FieldSystem *fieldSystem, TrainerAuraMenuEnv *env)
     Window_FillRectWithColor(win, AURA_COL_HEADER_BG, 0, 0, winW, headerH);
     Window_FillRectWithColor(win, AURA_COL_ROW_SEL_BDR, 0, (u16)(headerH - 1), winW, 1);
 
-    char countBuf[24];
+    char countBuf[32];
     if (env->wideMode) {
         PrintAscii(win, "AURAS", 5, headerTextY, colHeaderWhite, HEAP_ID_FIELD2);
-        snprintf(countBuf, sizeof(countBuf), "%d/%d", unlockedCount, ARC1_PLAYER_AURA_COUNT);
+        snprintf(countBuf, sizeof(countBuf), "T%d %d/%d", unlockedTier, unlockedCount, ARC1_PLAYER_AURA_COUNT);
     } else {
         PrintAscii(win, "TRAINER AURAS", 5, headerTextY, colHeaderWhite, HEAP_ID_FIELD2);
-        snprintf(countBuf, sizeof(countBuf), "%d/%d UNLOCKED", unlockedCount, ARC1_PLAYER_AURA_COUNT);
+        snprintf(countBuf, sizeof(countBuf), "T%d  %d/%d UNLOCKED", unlockedTier, unlockedCount, ARC1_PLAYER_AURA_COUNT);
     }
     PrintAsciiRightAligned(win, countBuf, (u16)(winW - 4), headerTextY, colHeaderGold, HEAP_ID_FIELD2);
 
@@ -534,6 +538,10 @@ static void RedrawListWindow(FieldSystem *fieldSystem, TrainerAuraMenuEnv *env)
             u16 onX = (u16)(pillX + (onW < pillW ? (pillW - onW) / 2 : 2));
             u16 onY = env->wideMode ? (u16)(pillY - 1) : (u16)(pillY - 2);
             PrintAscii(win, "ON", onX, onY, colPill, HEAP_ID_FIELD2);
+        } else if (!unlocked && def != NULL && def->tier > 0) {
+            char tierTag[8];
+            snprintf(tierTag, sizeof(tierTag), "T%u", (unsigned)def->tier);
+            PrintAsciiRightAligned(win, tierTag, (u16)(winW - 5), textY, colMuted, HEAP_ID_FIELD2);
         }
     }
 
@@ -548,6 +556,7 @@ static void RedrawDetailWindow(FieldSystem *fieldSystem, TrainerAuraMenuEnv *env
     const TrainerAuraDef *def = TrainerAura_GetDef(id);
     BOOL unlocked = TrainerAura_IsUnlocked(saveData, id);
     BOOL equipped = unlocked && (id == equippedID);
+    BOOL tierOpen = (def != NULL) && TrainerAura_IsTierUnlocked(saveData, def->tier);
 
     Window *win = &env->detailWindow;
     u16 winW = (u16)(Window_GetWidth(win) * TILE_WIDTH_PIXELS);
@@ -562,7 +571,9 @@ static void RedrawDetailWindow(FieldSystem *fieldSystem, TrainerAuraMenuEnv *env
     TextColor colMuted = TEXT_COLOR(AURA_COL_MUTED, AURA_COL_TEXT_SHADOW, AURA_COL_TRANS);
 
     const char *title = unlocked ? GetAuraDisplayName(env->cursor, def) : "???";
-    const char *unlockHint = GetAuraUnlockHint(env->cursor, def);
+    char progressBuf[96];
+    TrainerAura_FormatUnlockProgress(saveData, id, progressBuf, (int)sizeof(progressBuf));
+    const char *unlockText = (progressBuf[0] != '\0') ? progressBuf : GetAuraUnlockHint(env->cursor, def);
     const char *summary = (def != NULL && def->summary != NULL && def->summary[0] != '\0')
         ? def->summary
         : "Passive Trainer Aura bonus active in battle.";
@@ -584,23 +595,32 @@ static void RedrawDetailWindow(FieldSystem *fieldSystem, TrainerAuraMenuEnv *env
             PrintAscii(win, "EFFECT", 4, 19, colLabel, HEAP_ID_FIELD2);
             PrintAsciiWrapped(win, summary, 4, 32, (u16)(winW - 8), 13, 3, colBody, HEAP_ID_FIELD2);
         } else {
-            PrintAscii(win, "LOCKED AURA", 4, 19, colMuted, HEAP_ID_FIELD2);
+            char lockHeader[32];
+            if (def != NULL && def->tier > 0) {
+                snprintf(lockHeader, sizeof(lockHeader), "TIER %u AURA", (unsigned)def->tier);
+            } else {
+                snprintf(lockHeader, sizeof(lockHeader), "LOCKED AURA");
+            }
+            PrintAscii(win, lockHeader, 4, 19, colMuted, HEAP_ID_FIELD2);
             PrintAsciiWrapped(
                 win,
-                "Unlock this Aura to equip its passive bonus in battle.",
+                "Unlock this Aura to equip it in battle.",
                 4,
                 32,
                 (u16)(winW - 8),
-                13,
-                3,
+                12,
+                2,
                 colMuted,
                 HEAP_ID_FIELD2);
         }
 
-        Window_FillRectWithColor(win, AURA_COL_DIVIDER, 4, 73, (u16)(winW - 8), 1);
+        Window_FillRectWithColor(win, AURA_COL_DIVIDER, 4, 68, (u16)(winW - 8), 1);
 
-        PrintAscii(win, unlocked ? "UNLOCKED VIA" : "HOW TO UNLOCK", 4, 75, colLabel, HEAP_ID_FIELD2);
-        PrintAsciiWrapped(win, unlockHint, 4, 88, (u16)(winW - 8), 13, 2, colBody, HEAP_ID_FIELD2);
+        const char *progressHeader = unlocked
+            ? "UNLOCKED VIA"
+            : (tierOpen ? "ALPHA PROGRESS" : "TIER LOCKED");
+        PrintAscii(win, progressHeader, 4, 71, colLabel, HEAP_ID_FIELD2);
+        PrintAsciiWrapped(win, unlockText, 4, 84, (u16)(winW - 8), 12, 2, colBody, HEAP_ID_FIELD2);
 
         // Footer controls strip
         Window_FillRectWithColor(win, AURA_COL_DIVIDER, 0, (u16)(winH - 14), winW, 1);
@@ -621,6 +641,10 @@ static void RedrawDetailWindow(FieldSystem *fieldSystem, TrainerAuraMenuEnv *env
             PrintAsciiRightAligned(win, "EQUIPPED", (u16)(winW - 4), 0, colHeaderGold, HEAP_ID_FIELD2);
         } else if (unlocked) {
             PrintAsciiRightAligned(win, "A:Equip", (u16)(winW - 4), 0, colHeaderMint, HEAP_ID_FIELD2);
+        } else if (def != NULL && def->tier > 0) {
+            char tierLock[16];
+            snprintf(tierLock, sizeof(tierLock), "T%u LOCKED", (unsigned)def->tier);
+            PrintAsciiRightAligned(win, tierLock, (u16)(winW - 4), 0, colHeaderMint, HEAP_ID_FIELD2);
         } else {
             PrintAsciiRightAligned(win, "LOCKED", (u16)(winW - 4), 0, colHeaderMint, HEAP_ID_FIELD2);
         }
@@ -628,18 +652,14 @@ static void RedrawDetailWindow(FieldSystem *fieldSystem, TrainerAuraMenuEnv *env
         if (unlocked) {
             PrintAsciiWrapped(win, summary, 4, 16, (u16)(winW - 8), 13, 2, colBody, HEAP_ID_FIELD2);
         } else {
-            char hintLine[160];
-            snprintf(hintLine, sizeof(hintLine), "Hint: %s", unlockHint);
-            PrintAsciiWrapped(win, hintLine, 4, 16, (u16)(winW - 8), 13, 2, colBody, HEAP_ID_FIELD2);
+            PrintAsciiWrapped(win, unlockText, 4, 16, (u16)(winW - 8), 13, 2, colBody, HEAP_ID_FIELD2);
         }
 
         Window_FillRectWithColor(win, AURA_COL_DIVIDER, 0, 42, winW, 1);
         Window_FillRectWithColor(win, AURA_COL_ROW_SEL, 0, 43, winW, 13);
 
         if (unlocked) {
-            char srcLine[96];
-            snprintf(srcLine, sizeof(srcLine), "Via: %s", unlockHint);
-            PrintAsciiWrapped(win, srcLine, 4, 42, (u16)(winW - 68), 13, 1, colMuted, HEAP_ID_FIELD2);
+            PrintAsciiWrapped(win, unlockText, 4, 42, (u16)(winW - 68), 13, 1, colMuted, HEAP_ID_FIELD2);
         } else {
             PrintAscii(win, "Unlock to equip", 4, 42, colMuted, HEAP_ID_FIELD2);
         }

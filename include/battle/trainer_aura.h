@@ -33,13 +33,18 @@ typedef struct TrainerAuraDef {
     const char *summary;
     const char *unlockSource;
     BOOL playerUnlockable;
+    u8 tier;              // 0 = starter awakening, 1 = Hitmonlee Totem Tier I, 2 = Vespiquen Totem Tier II, 3+ = Arc 2-3
+    s8 alphaSlot;         // ALPHA_SLOT_* required to unlock, or -1 for starter/boss
     u16 badgeColorRgb555;
 } TrainerAuraDef;
 
 const TrainerAuraDef *TrainerAura_GetDef(TrainerAuraID id);
 BOOL TrainerAura_IsSystemAwakened(SaveData *saveData);
+int TrainerAura_GetUnlockedTier(SaveData *saveData);
+BOOL TrainerAura_IsTierUnlocked(SaveData *saveData, u8 tier);
 BOOL TrainerAura_IsUnlocked(SaveData *saveData, TrainerAuraID id);
 int TrainerAura_GetUnlockedCount(SaveData *saveData);
+void TrainerAura_FormatUnlockProgress(SaveData *saveData, TrainerAuraID id, char *outBuf, int bufSize);
 TrainerAuraID TrainerAura_GetEquipped(SaveData *saveData);
 void TrainerAura_SetEquipped(SaveData *saveData, TrainerAuraID id);
 

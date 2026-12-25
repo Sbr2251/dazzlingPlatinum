@@ -1818,8 +1818,16 @@ static void BoxPokemon_SetDataInternal(BoxPokemon *boxMon, enum PokemonDataParam
 
     case MON_DATA_SPECIES_NAME: {
         String *string = MessageUtil_SpeciesName(monDataBlockA->species, HEAP_ID_SYSTEM);
-
-        String_ToChars(string, monDataBlockC->nickname, NELEMS(monDataBlockC->nickname));
+        u32 maxChars = NELEMS(monDataBlockC->nickname) - 1;
+        u32 len = String_Length(string);
+        if (len > maxChars) {
+            len = maxChars;
+        }
+        const charcode_t *src = String_GetData(string);
+        for (u32 ci = 0; ci < len; ci++) {
+            monDataBlockC->nickname[ci] = src[ci];
+        }
+        monDataBlockC->nickname[len] = CHAR_EOS;
         String_Free(string);
 
         break;

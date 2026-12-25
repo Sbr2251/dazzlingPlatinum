@@ -1,4 +1,5 @@
 #include "macros/scrcmd.inc"
+#include "constants/alpha_pokemon.h"
 #include "res/text/bank/floaroma_meadow.h"
 #include "res/field/maps/locals/floaroma_meadow.h"
 
@@ -11,9 +12,12 @@
     ScriptEntry FloaromaMeadow_PokefanM
     ScriptEntry FloaromaMeadow_Dummy6
     ScriptEntry FloaromaMeadow_ItemWorksKey
+    ScriptEntry FloaromaMeadow_AlphaEncounter
     ScriptEntryEnd
 
 FloaromaMeadow_OnTransition:
+    ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_1
+    RollAlphaSlot ALPHA_SLOT_FLOAROMA_MEADOW, VAR_MAP_LOCAL_0x07
     SetFlag FLAG_FIRST_ARRIVAL_FLOAROMA_MEADOW
     SetFlag FLAG_MAP_LOCAL_0x3F
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_16
@@ -210,5 +214,36 @@ FloaromaMeadow_ItemWorksKey:
     CloseMessage
     SetFlag FLAG_OBTAINED_FLOAROMA_MEADOW_WORKS_KEY
     RemoveObject LOCALID_ITEM_WORKS_KEY
+    ReleaseAll
+    End
+
+FloaromaMeadow_AlphaEncounter:
+    PlaySE SE_CONFIRM_sseq_3
+    LockAll
+    FacePlayer
+    WaitSE SE_CONFIRM_sseq_3
+    Message FloaromaMeadow_Text_AlphaGlares
+    ShowYesNoMenu VAR_RESULT
+    CloseMessage
+    GoToIfEq VAR_RESULT, MENU_NO, FloaromaMeadow_AlphaDecline
+    PlaySE SEQ_SE_DP_DODON_sseq
+    ShakeCamera 12, 2
+    StartAlphaBattle ALPHA_SLOT_FLOAROMA_MEADOW
+    CheckWonBattle VAR_RESULT
+    GoToIfEq VAR_RESULT, FALSE, FloaromaMeadow_AlphaBlackOut
+    SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_1
+    RemoveObject LOCALID_FLOAROMA_MEADOW_ALPHA
+    Message FloaromaMeadow_Text_AlphaBackedOff
+    WaitABPadPress
+    CloseMessage
+    ReleaseAll
+    End
+
+FloaromaMeadow_AlphaDecline:
+    ReleaseAll
+    End
+
+FloaromaMeadow_AlphaBlackOut:
+    BlackOutFromBattle
     ReleaseAll
     End

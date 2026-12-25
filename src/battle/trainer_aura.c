@@ -15,6 +15,7 @@
 #include "battle/battle_context.h"
 #include "battle/battle_system.h"
 
+#include "alpha_pokemon.h"
 #include "move_table.h"
 #include "party.h"
 #include "pokemon.h"
@@ -29,6 +30,8 @@ static const TrainerAuraDef sTrainerAuraDefs[TRAINER_AURA_MAX] = {
         .summary = "No Trainer Aura is currently active.",
         .unlockSource = "",
         .playerUnlockable = FALSE,
+        .tier = 0,
+        .alphaSlot = -1,
         .badgeColorRgb555 = GX_RGB(16, 16, 18),
     },
     [TRAINER_AURA_FOLLOW_THROUGH] = {
@@ -38,6 +41,8 @@ static const TrainerAuraDef sTrainerAuraDefs[TRAINER_AURA_MAX] = {
         .summary = "Deals +10% direct damage against foes below full HP.",
         .unlockSource = "Floaroma Meadow",
         .playerUnlockable = TRUE,
+        .tier = 0,
+        .alphaSlot = -1,
         .badgeColorRgb555 = GX_RGB(30, 14, 6),
     },
     [TRAINER_AURA_HIVE_GUARD] = {
@@ -45,8 +50,10 @@ static const TrainerAuraDef sTrainerAuraDefs[TRAINER_AURA_MAX] = {
         .name = "Hive Guard",
         .shortTag = "HIVE",
         .summary = "Reduces incoming physical damage taken by 10%.",
-        .unlockSource = "Vespiquen Totem",
+        .unlockSource = "Eterna Forest Alphas",
         .playerUnlockable = TRUE,
+        .tier = 2,
+        .alphaSlot = ALPHA_SLOT_ETERNA_FOREST,
         .badgeColorRgb555 = GX_RGB(29, 23, 5),
     },
     [TRAINER_AURA_FIRST_STRIKE] = {
@@ -54,8 +61,10 @@ static const TrainerAuraDef sTrainerAuraDefs[TRAINER_AURA_MAX] = {
         .name = "First Strike",
         .shortTag = "STRIKE",
         .summary = "Boosts damage of positive-priority moves by 15%.",
-        .unlockSource = "Jubilife Trainers' School",
+        .unlockSource = "Route 205 S. Alphas",
         .playerUnlockable = TRUE,
+        .tier = 1,
+        .alphaSlot = ALPHA_SLOT_ROUTE_205_SOUTH,
         .badgeColorRgb555 = GX_RGB(8, 26, 30),
     },
     [TRAINER_AURA_LAST_BLOOM] = {
@@ -63,8 +72,10 @@ static const TrainerAuraDef sTrainerAuraDefs[TRAINER_AURA_MAX] = {
         .name = "Last Bloom",
         .shortTag = "BLOOM",
         .summary = "Boosts damage by 20% at 1/3 HP or less, or on your last Pokemon.",
-        .unlockSource = "Floaroma Veteran Alden",
+        .unlockSource = "Floaroma Mdw Alphas",
         .playerUnlockable = TRUE,
+        .tier = 2,
+        .alphaSlot = ALPHA_SLOT_FLOAROMA_MEADOW,
         .badgeColorRgb555 = GX_RGB(29, 10, 18),
     },
     [TRAINER_AURA_EMPATHY] = {
@@ -72,8 +83,10 @@ static const TrainerAuraDef sTrainerAuraDefs[TRAINER_AURA_MAX] = {
         .name = "Empathy",
         .shortTag = "EMPATHY",
         .summary = "Reduces incoming special damage taken by 10%.",
-        .unlockSource = "Canalave Library",
+        .unlockSource = "Route 202 Alphas",
         .playerUnlockable = TRUE,
+        .tier = 1,
+        .alphaSlot = ALPHA_SLOT_ROUTE_202,
         .badgeColorRgb555 = GX_RGB(20, 14, 30),
     },
     [TRAINER_AURA_BREAKTHROUGH] = {
@@ -81,8 +94,10 @@ static const TrainerAuraDef sTrainerAuraDefs[TRAINER_AURA_MAX] = {
         .name = "Breakthrough",
         .shortTag = "BREAK",
         .summary = "Deals +15% damage to full-HP foes and bypasses full-HP reductions.",
-        .unlockSource = "Canalave Flower Stall",
+        .unlockSource = "Route 218 Alphas",
         .playerUnlockable = TRUE,
+        .tier = 1,
+        .alphaSlot = ALPHA_SLOT_ROUTE_218,
         .badgeColorRgb555 = GX_RGB(30, 8, 8),
     },
     [TRAINER_AURA_CANOPY] = {
@@ -92,6 +107,8 @@ static const TrainerAuraDef sTrainerAuraDefs[TRAINER_AURA_MAX] = {
         .summary = "Reduces direct damage taken by 20% while at full HP.",
         .unlockSource = "Gym Leader Gardenia",
         .playerUnlockable = FALSE,
+        .tier = 0,
+        .alphaSlot = -1,
         .badgeColorRgb555 = GX_RGB(8, 25, 11),
     },
     [TRAINER_AURA_DOUBLE_TIME] = {
@@ -101,6 +118,8 @@ static const TrainerAuraDef sTrainerAuraDefs[TRAINER_AURA_MAX] = {
         .summary = "Boosts damage of positive-priority moves by 10%.",
         .unlockSource = "Rival Garius",
         .playerUnlockable = FALSE,
+        .tier = 0,
+        .alphaSlot = -1,
         .badgeColorRgb555 = GX_RGB(30, 18, 4),
     },
     [TRAINER_AURA_TWIN_ASCENSION] = {
@@ -110,6 +129,8 @@ static const TrainerAuraDef sTrainerAuraDefs[TRAINER_AURA_MAX] = {
         .summary = "Allows up to two Mega Evolutions in a single battle.",
         .unlockSource = "Rival Garius",
         .playerUnlockable = FALSE,
+        .tier = 0,
+        .alphaSlot = -1,
         .badgeColorRgb555 = GX_RGB(28, 8, 28),
     },
     [TRAINER_AURA_SOVEREIGN_VEIL] = {
@@ -119,6 +140,8 @@ static const TrainerAuraDef sTrainerAuraDefs[TRAINER_AURA_MAX] = {
         .summary = "Grants the entire team immunity to Fairy-type moves.",
         .unlockSource = "Champion Cynthia",
         .playerUnlockable = FALSE,
+        .tier = 0,
+        .alphaSlot = -1,
         .badgeColorRgb555 = GX_RGB(26, 22, 10),
     },
     [TRAINER_AURA_PERFECT_ORDER] = {
@@ -128,6 +151,8 @@ static const TrainerAuraDef sTrainerAuraDefs[TRAINER_AURA_MAX] = {
         .summary = "Boosts damage by 10% while free of major status conditions.",
         .unlockSource = "Galactic Boss Cyrus",
         .playerUnlockable = FALSE,
+        .tier = 0,
+        .alphaSlot = -1,
         .badgeColorRgb555 = GX_RGB(10, 17, 29),
     },
     [TRAINER_AURA_UNBROKEN_SPIRIT] = {
@@ -137,6 +162,8 @@ static const TrainerAuraDef sTrainerAuraDefs[TRAINER_AURA_MAX] = {
         .summary = "Boosts damage by 20% while at half HP or less, or statused.",
         .unlockSource = "Galactic Boss Cyrus",
         .playerUnlockable = FALSE,
+        .tier = 0,
+        .alphaSlot = -1,
         .badgeColorRgb555 = GX_RGB(22, 7, 27),
     },
 };
@@ -227,10 +254,53 @@ BOOL TrainerAura_IsSystemAwakened(SaveData *saveData)
     return VarsFlags_CheckFlag(vf, FLAG_ARC2_FLOAROMA_D);
 }
 
-BOOL TrainerAura_IsUnlocked(SaveData *saveData, TrainerAuraID id)
+int TrainerAura_GetUnlockedTier(SaveData *saveData)
 {
     if (!TrainerAura_IsSystemAwakened(saveData)) {
+        return 0;
+    }
+
+    VarsFlags *vf = SaveData_GetVarsFlags(saveData);
+    if (vf == NULL) {
+        return 0;
+    }
+
+    int tier = 0;
+    if (VarsFlags_CheckFlag(vf, FLAG_TOTEM_HITMONLEE_DEFEATED)) {
+        tier = 1;
+    }
+    if (VarsFlags_CheckFlag(vf, FLAG_TOTEM_VESPIQUEN_DEFEATED)) {
+        tier = 2;
+    }
+    if (VarsFlags_CheckFlag(vf, FLAG_TOTEM_SKARMORY_DEFEATED)) {
+        tier = 3;
+    }
+
+    return tier;
+}
+
+BOOL TrainerAura_IsTierUnlocked(SaveData *saveData, u8 tier)
+{
+    if (tier == 0) {
+        return TrainerAura_IsSystemAwakened(saveData);
+    }
+
+    return TrainerAura_GetUnlockedTier(saveData) >= (int)tier;
+}
+
+BOOL TrainerAura_IsUnlocked(SaveData *saveData, TrainerAuraID id)
+{
+    const TrainerAuraDef *def = TrainerAura_GetDef(id);
+    if (def == NULL || !def->playerUnlockable) {
         return FALSE;
+    }
+
+    if (!TrainerAura_IsTierUnlocked(saveData, def->tier)) {
+        return FALSE;
+    }
+
+    if (def->alphaSlot < 0) {
+        return TrainerAura_IsSystemAwakened(saveData);
     }
 
     VarsFlags *vf = SaveData_GetVarsFlags(saveData);
@@ -238,22 +308,7 @@ BOOL TrainerAura_IsUnlocked(SaveData *saveData, TrainerAuraID id)
         return FALSE;
     }
 
-    switch (id) {
-    case TRAINER_AURA_FOLLOW_THROUGH:
-        return VarsFlags_CheckFlag(vf, FLAG_ARC2_FLOAROMA_D);
-    case TRAINER_AURA_HIVE_GUARD:
-        return VarsFlags_CheckFlag(vf, FLAG_TOTEM_VESPIQUEN_DEFEATED);
-    case TRAINER_AURA_FIRST_STRIKE:
-        return VarsFlags_CheckFlag(vf, FLAG_SQ_JUBILIFE_QUICK_CLAW_DONE);
-    case TRAINER_AURA_LAST_BLOOM:
-        return VarsFlags_CheckFlag(vf, FLAG_DEFEATED_TRAINER_DUMMY_052);
-    case TRAINER_AURA_EMPATHY:
-        return VarsFlags_CheckFlag(vf, FLAG_SQ_CANALAVE_RALTS_DONE);
-    case TRAINER_AURA_BREAKTHROUGH:
-        return VarsFlags_CheckFlag(vf, FLAG_SQ_CANALAVE_ALPHA_DONE);
-    default:
-        return FALSE;
-    }
+    return AlphaPokemon_IsRouteCleared(vf, (u8)def->alphaSlot);
 }
 
 int TrainerAura_GetUnlockedCount(SaveData *saveData)
@@ -270,6 +325,53 @@ int TrainerAura_GetUnlockedCount(SaveData *saveData)
     }
 
     return count;
+}
+
+void TrainerAura_FormatUnlockProgress(SaveData *saveData, TrainerAuraID id, char *outBuf, int bufSize)
+{
+    if (outBuf == NULL || bufSize <= 0) {
+        return;
+    }
+
+    outBuf[0] = '\0';
+
+    const TrainerAuraDef *def = TrainerAura_GetDef(id);
+    if (def == NULL || !def->playerUnlockable) {
+        return;
+    }
+
+    if (TrainerAura_IsUnlocked(saveData, id)) {
+        if (def->alphaSlot < 0) {
+            snprintf(outBuf, (size_t)bufSize, "%s", def->unlockSource);
+        } else {
+            snprintf(outBuf, (size_t)bufSize, "Cleared: %s", def->unlockSource);
+        }
+        return;
+    }
+
+    if (!TrainerAura_IsTierUnlocked(saveData, def->tier)) {
+        if (def->tier == 0) {
+            snprintf(outBuf, (size_t)bufSize, "Awaken in %s", def->unlockSource);
+        } else if (def->tier == 1) {
+            snprintf(outBuf, (size_t)bufSize, "Calm Hitmonlee Totem (Tier I)");
+        } else if (def->tier == 2) {
+            snprintf(outBuf, (size_t)bufSize, "Calm Vespiquen Totem (Tier II)");
+        } else {
+            snprintf(outBuf, (size_t)bufSize, "Calm more Totems (Tier III+)");
+        }
+        return;
+    }
+
+    if (def->alphaSlot >= 0) {
+        VarsFlags *vf = (saveData != NULL) ? SaveData_GetVarsFlags(saveData) : NULL;
+        const AlphaPokemonSlot *slot = AlphaPokemon_GetSlot((u8)def->alphaSlot);
+        int cleared = (vf != NULL) ? AlphaPokemon_GetRouteClearedCount(vf, (u8)def->alphaSlot) : 0;
+        int total = (slot != NULL) ? (int)slot->poolCount : 0;
+        snprintf(outBuf, (size_t)bufSize, "%s: %d/%d beaten", def->unlockSource, cleared, total);
+        return;
+    }
+
+    snprintf(outBuf, (size_t)bufSize, "%s", def->unlockSource);
 }
 
 TrainerAuraID TrainerAura_GetEquipped(SaveData *saveData)
