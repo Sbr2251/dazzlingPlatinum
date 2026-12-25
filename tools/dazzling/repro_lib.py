@@ -720,9 +720,18 @@ def play_go(session, target, max_frames=60000, keep_going=False, avoid=None, fig
         if state.get("frame", 0) - started > max_frames:
             return done(False, "timeout", f"gave up after {max_frames} frames", state)
         stop = _interruption(state, session)
-        if stop and state.get("app") != "field":
-            if not keep_going:
+        if stop:
+            if not keep_going and state.get("app") != "field":
                 return done(False, stop, "a battle is running", state)
+            if keep_going:
+                interruptions.append(stop)
+                handled = play_fight(session, win=(fight == "win")) if stop == "battle" \
+                    else play_read(session)
+                if handled.get("reason") == "battle":
+                    play_fight(session, win=(fight == "win"))
+                    play_read(session)
+                replans += 1
+                continue
         route = play_path(session, request, avoid=avoid)
         if not route.get("ok"):
             return done(False, "refused", route.get("error", "the game refused the route"), state, route)
@@ -793,6 +802,9 @@ def play_go(session, target, max_frames=60000, keep_going=False, avoid=None, fig
             replans += 1
             if route.get("found") and outcome.get("last"):
                 return done(True, "arrived", f"arrived in {pretty_map(state.get('map'))}", state, route)
+            continue
+        if route.get("found") and route.get("steps_truncated"):
+            replans += 1
             continue
         if route.get("found"):
             # People move, so arriving next to where someone was isn't arriving.
@@ -897,8 +909,11 @@ def play_read(session, max_frames=40000, keys="A"):
         else:
             reply = _pcmd(session, {"cmd": "step", "frames": 240,
                                     "until": {"any": ["message_waiting", "player_free", "in_battle"]}})
-            if not (reply.get("until") or {}).get("met"):
-                # Menus a script opens don't set the message flag.
+            if not (reply.get("until") or {}).get("met") or not (reply.get("until") or {}).get("frames"):
+                # Menus a script opens don't set the message flag, and a
+                # message under a child task (a heal, say) isn't in state at
+                # all: the condition holds on frame zero, and without this
+                # press the loop would spin without the game moving.
                 _pcmd(session, {"cmd": "press", "keys": [keys], "frames": 6})
                 _pcmd(session, {"cmd": "step", "frames": 20})
     report = play_report(session)
@@ -920,7 +935,23 @@ def play_fight(session, win=True, moves=None, run=False, max_frames=60000):
     started = _pstate(session).get("frame", 0)
     turn = 0
     saw_battle = False
+    queued = was_waiting = faint_queued = False
     reason, message = "no_battle", "there's no battle running"
+
+    def queue():
+        nonlocal turn
+        if run:
+            req = {"cmd": "battle_decide", "battler": 0, "action": "run"}
+        else:
+            choice = plan[min(turn, len(plan) - 1)]
+            req = {"cmd": "battle_decide", "battler": 0, "action": "move", "target": 1}
+            if isinstance(choice, int):
+                req["move_index"] = choice
+            else:
+                req["move"] = str(choice)
+        _pcmd(session, req)
+        turn += 1
+
     while True:
         state = _pstate(session)
         if state.get("frame", 0) - started > max_frames:
@@ -936,26 +967,38 @@ def play_fight(session, win=True, moves=None, run=False, max_frames=60000):
             _pcmd(session, {"cmd": "press", "keys": ["A"], "frames": 8})
             _pcmd(session, {"cmd": "step", "frames": 36})
             continue
-        if (state.get("battle") or {}).get("waiting"):
-            if run:
-                req = {"cmd": "battle_decide", "battler": 0, "action": "run"}
-            else:
-                choice = plan[min(turn, len(plan) - 1)]
-                req = {"cmd": "battle_decide", "battler": 0, "action": "move", "target": 1}
-                if isinstance(choice, int):
-                    req["move_index"] = choice
-                else:
-                    req["move"] = str(choice)
-            _pcmd(session, req)
-            turn += 1
-            _pcmd(session, {"cmd": "step", "frames": 30})
-        else:
-            reply = _pcmd(session, {"cmd": "step", "frames": 300,
-                                    "until": {"any": ["battle_waiting", "player_free",
-                                                      "script_running", "message_waiting"]}})
-            if not (reply.get("until") or {}).get("met"):
-                _pcmd(session, {"cmd": "press", "keys": ["A"], "frames": 8})
-                _pcmd(session, {"cmd": "step", "frames": 24})
+        battle = state.get("battle") or {}
+        if not queued:
+            # One decision ahead, always: a trainer's "will you switch?"
+            # prompt comes before the command menu, and a queued move is
+            # what answers it with No.
+            queue()
+            queue()
+            queued = True
+        mine = next((b for b in battle.get("battlers") or [] if b.get("battler") == 0), None)
+        if mine and mine.get("hp") == 0 and not faint_queued:
+            alive = next((i for i, m in enumerate(state.get("party") or [])
+                          if m.get("hp", 0) > 0), None)
+            if alive is not None:
+                _pcmd(session, {"cmd": "battle_decide", "battler": 0,
+                                "action": "switch", "party_slot": alive})
+                faint_queued = True
+        if mine and mine.get("hp", 0) > 0:
+            faint_queued = False
+        if battle.get("waiting") and not was_waiting:
+            queue()
+        was_waiting = bool(battle.get("waiting"))
+        # Not script_running: the field script that started this battle is
+        # suspended under it the whole time, so that condition holds on
+        # frame zero and the loop would spin without the game moving.
+        reply = _pcmd(session, {"cmd": "step", "frames": 90,
+                                "until": {"any": ["battle_waiting", {"not": "in_battle"}]}})
+        if not (reply.get("until") or {}).get("met") or was_waiting:
+            _pcmd(session, {"cmd": "press", "keys": ["A"], "frames": 8})
+            _pcmd(session, {"cmd": "step", "frames": 24})
+    if queued:
+        # The spare decision must not fight the next battle.
+        _pcmd(session, {"cmd": "battle_decide", "battler": 0, "action": "clear"})
     report = play_report(session)
     battles = (report.get("changes") or {}).get("battles") or []
     if battles and reason == "done":
@@ -1046,13 +1089,13 @@ def play_menu(session, name):
                 "state": state}
     order = []
     for label in labels:
-        for option, text in _MENU_LABELS.items():
-            if label == text and option not in order:
-                order.append(option)
-        else:
+        known = next((o for o, text in _MENU_LABELS.items() if label == text), None)
+        if known is not None:
+            if known not in order:
+                order.append(known)
+        elif 3 not in order and label.isupper():
             # The trainer case carries the player's own name.
-            if label not in _MENU_LABELS.values() and 3 not in order and label.isupper():
-                order.append(3)
+            order.append(3)
     if wanted not in order:
         _pcmd(session, {"cmd": "press", "keys": ["B"], "frames": 8})
         _pcmd(session, {"cmd": "step", "frames": 90})
@@ -1305,7 +1348,8 @@ def play_do(session, text, shot=None):
     results = []
     full = False
     stopped = None
-    for piece in text.split(";"):
+    pieces = [piece.strip() for piece in text.split(";") if piece.strip()]
+    for position, piece in enumerate(pieces):
         piece = piece.strip()
         if not piece:
             continue
@@ -1320,6 +1364,11 @@ def play_do(session, text, shot=None):
         result["verb"] = piece
         results.append(result)
         if not result.get("ok"):
+            # "go ...; read; fight" is one thought: a script or a battle
+            # is what the next verb is there for.
+            following = pieces[position + 1].split()[0].lower() if position + 1 < len(pieces) else ""
+            if result.get("reason") in ("script", "battle") and following in ("read", "fight"):
+                continue
             stopped = result
             break
     report = play_report(session)

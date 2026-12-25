@@ -122,8 +122,10 @@ static void ProbeRestore(MapObject *obj, const ProbeSave *save)
     MapObject_SetXPrev(obj, save->xPrev);
     MapObject_SetYPrev(obj, save->yPrev);
     MapObject_SetZPrev(obj, save->zPrev);
-    (void)save->facing;
-    (void)save->moving;
+    // Nothing the search calls turns the player; this only fires if a
+    // future collision rule starts to.
+    if (MapObject_GetFacingDir(obj) != save->facing) MapObject_Face(obj, save->facing);
+    if (MapObject_GetMovingDir(obj) != save->moving) MapObject_Turn(obj, save->moving);
     MapObject_SetPos(obj, &save->pos);
     MapObject_SetCurrTileBehavior(obj, save->curr);
     MapObject_SetPrevTileBehavior(obj, save->prev);
@@ -624,6 +626,7 @@ static void OutRoute(PlayOut *out, Search *s, const Target *target, int goal, BO
     }
     PlayOut_Put(out, "\"steps\":[");
     int shown = 0;
+    BOOL stepsCut = FALSE;
     for (int i = count - 1; i >= 0; i--) {
         PathNode *n = &sNodes[steps[i]];
         char piece[96];
@@ -633,6 +636,7 @@ static void OutRoute(PlayOut *out, Search *s, const Target *target, int goal, BO
                      : n->kind == STEP_WARP ? "warp" : "walk");
         if (!PlayOut_Fits(out, strlen(piece), 900)) {
             out->dropped++;
+            stepsCut = TRUE;
             break;
         }
         PlayOut_Put(out, piece);
@@ -682,7 +686,8 @@ static void OutRoute(PlayOut *out, Search *s, const Target *target, int goal, BO
         }
         PlayOut_Put(out, pass == 0 ? "],\"trainers\":[" : pass == 1 ? "],\"triggers\":[" : "]");
     }
-    PlayOut_Fmt(out, "},\"step_count\":%d", shown);
+    PlayOut_Fmt(out, "},\"step_count\":%d,\"steps_truncated\":%s", shown,
+                stepsCut ? "true" : "false");
 }
 
 static const char *UnsupportedPuzzle(FieldSystem *field)

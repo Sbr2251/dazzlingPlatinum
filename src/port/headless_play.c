@@ -43,6 +43,7 @@
 #include "sound.h"
 #include "string_gf.h"
 #include "trainer_info.h"
+#include "unk_020655F4.h"
 #include "vars_flags.h"
 
 extern unsigned long long SIM_Headless_FrameCount(void);
@@ -950,9 +951,16 @@ static BOOL CondTrue(int index)
         return !ScriptManager_IsScriptRunning(field);
     case COND_SCRIPT_RUNNING:
         return ScriptManager_IsScriptRunning(field);
-    case COND_PLAYER_FREE:
-        return InField(field) && field->task == NULL && !MessageWaiting(field)
-            && !MapObject_IsMoving(PlayerAvatar_GetMapObject(field->playerAvatar));
+    case COND_PLAYER_FREE: {
+        if (!InField(field) || field->task != NULL || MessageWaiting(field)) return FALSE;
+        MapObject *player = PlayerAvatar_GetMapObject(field->playerAvatar);
+        // The game's own "ready for the next input" check. MapObject_IsMoving
+        // isn't enough: the grid tile changes when a step is queued, several
+        // frames before the sprite arrives, so a wait built on it ends with
+        // the player still mid-stride.
+        return LocalMapObj_IsAnimationSet(player)
+            && !MapObject_CheckStatus(player, MAP_OBJ_STATUS_START_JUMP | MAP_OBJ_STATUS_END_JUMP);
+    }
     case COND_MESSAGE_WAITING:
         return MessageWaiting(field);
     case COND_IN_BATTLE:
@@ -1684,6 +1692,13 @@ int HeadlessChanges_Command(const char *line, char *reply, size_t cap)
         rec->musicTrail[0] = rec->start.music;
         rec->musicCount = 1;
         sRecorderDepth++;
+        // A message already open was drawn before the recording began, and
+        // a reader starting here still has to be told what it says.
+        ScriptManager *script = PlayRunningScript(DEBUG_GetFieldSystem());
+        if (script && script->isMsgBoxOpen && script->msgBuf) {
+            char text[PLAY_TEXT_LEN];
+            if (PlayDecodeString(script->msgBuf, text, sizeof(text))) TextsAdd(&rec->texts, text);
+        }
         // A battle already running belongs in the report too.
         SampleBattle(rec);
         snprintf(reply, cap, "{\"ok\":true,\"frame\":%llu,\"recording\":%d}",

@@ -92,6 +92,37 @@ runner, the fake game and the protocol all already speak JSON.
   use this to finish dialogue instead of fixed press counts, which race
   message timing). A scenario with `"known_issue": "..."` or
   `"pending_step3": "..."` is reported as a SKIP with that text.
+
+- Playing steps (`docs/headless_protocol.md`), for walks and story beats a
+  fixed press count can't express. They call the same `repro_lib` verbs as
+  `debug_repl.py do`, so a scenario and a shell session walk in one way:
+
+  ```json
+  {"changes": {}},
+  {"go": {"x": 174, "z": 796}},
+  {"go": "LOCALID_COUNTERPART"},
+  {"go": {"warp": 2, "keep_going": true}},
+  {"go": {"map": "MAP_HEADER_JUBILIFE_CITY", "avoid": false}},
+  {"until": {"map": "MAP_HEADER_JUBILIFE_CITY"}, "timeout_frames": 600},
+  {"until": "player_free", "max": 600},
+  {"expect_changes": {"vars": {"VAR_ARC2_PROGRESS": [29, 31]},
+                      "items": {"ITEM_TM86": 1}, "result": "won",
+                      "texts": ["forest has been"], "map": "MAP_HEADER_ETERNA_CITY_GYM"}}
+  ```
+
+  `go` asks the running game for a route and walks it with real keys,
+  replanning around people and newly loaded chunks; it fails with the
+  game's own reason when there's no way, and `"expect_reason": "script"`
+  (or `battle`, `wall`, `other_map`) asserts an early stop instead.
+  `until` is checked by the game every frame, so it stops on the first
+  frame where the condition holds rather than up to ten frames later;
+  `"keys"` holds keys while waiting and `"expect_timeout": true` asserts
+  it never held. `changes` starts recording (`{"everything": true}` keeps
+  counters and scratch), and `expect_changes` checks the report and ends
+  it. Its keys are `vars` (a value or a `[from, to]` pair), `absent_vars`,
+  `flags`, `items`, `money`, `badges`, `battles`, `result`, `texts` and
+  `map`. A variable that never changed fails by name, with what the report
+  does hold, because that's how a story that didn't advance should look.
 - Assertions map dotted state paths (`player.map`, `party.0.level`) to
   expected values, or use `{"path": ..., "op": eq|ne|gt|ge|lt|le|contains|in,
   "value": ...}`. `wait_until` takes the same shape and steps 10 frames at a

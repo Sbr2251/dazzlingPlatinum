@@ -107,6 +107,8 @@ Implemented (step 2). `SIM_CONTROL=stdio` implies `SIM_HEADLESS=1`.
 | `{"cmd":"memory"}` | Heap peaks + VRAM usage (below). |
 | `{"cmd":"perf"}` | Last-frame renderer telemetry and cumulative counters (below). Add `"reset":true` to return the current snapshot and then zero cumulative totals. |
 | `{"cmd":"set_config", ...}` | Apply live-safe display/input settings without restarting (below). |
+| `{"cmd":"finger","x":0.5,"y":0.5,"frames":N}` | A finger in normalised window coordinates, through the same path the iOS touch controls use, held for N frames. `touch` is the DS bottom screen; this is the window around it, so it can press the on-screen buttons. |
+| `{"cmd":"panel","open":true}` | Open or close the side panel; without `open` it toggles. The reply carries `panel_open`. |
 | `{"cmd":"quit"}` | Reply, then exit 0. |
 
 ### Performance telemetry
@@ -205,6 +207,24 @@ Implemented (step 3) in `src/port/headless_game.c`. All return
 | `{"cmd":"win_current_battle"}` | The Application window's **Win Current Battle** button. Queues the win on the live battle's context; the battle server takes it at the next point where no script, script task or player menu owns the screen, and the ending is the ordinary `subscript_battle_won` one. Replies `{"ok":true,"status":"pending"}` or `ok:false` with the reason (`no_battle`, `finished`, `link`, `playback`, `no_winner` for Safari/Pal Park/the catch tutorial). `state` carries the same status as `battle.admin_win`, plus `battle.command` and `battle.result_mask`, so a test can watch the request land. |
 | `{"cmd":"sound","action":"cry","species":"SPECIES_X"}` | Sound commands for audio tests (`src/port/headless_sound.c`), meant to be paired with `SIM_AUDIO_CAPTURE`. Actions: `status`, `stop_all` (music and effects too, so a capture holds one sound on its own), `stop_cries`, `cry` (optional `form`, `mod` of `normal`/`echo`/`faint`/`pokedex`/`chorus`/`delayed`, `pan`, `volume`, `delay`) and `preload_pokedex`. A `normal` cry reports `started`, which is the player-heap allocation result; the moderated calls swallow it and report `started:null`. Every reply carries the same status: `players` (sequences NitroSystem holds per archive player, cries first), `ticks` and `player_status` from the sequencer's sixteen sequence-player slots, `channel_status`, `cry_playing`, `bgm` and `fanfare_pause`. |
 | `{"cmd":"inspect","what":"objects\|billboards\|text\|ui\|weather\|camera"}` | Read-only subsystem diagnostics (`src/port/headless_inspect.c`). Returns `{"ok":true,"frame":N,"what":"...","data":{...}}` (see "Inspect diagnostics" below). |
+| `{"cmd":"path", ...}` | A walkable route from the running game, or the reason there isn't one (see "Playing the game" below). Read-only. |
+| `{"cmd":"changes","action":"begin"}` / `"report"` | Record what the game changes, then report it by name (below). Read-only, and nothing is recorded until `begin`. |
+| `{"cmd":"heal_party"}` | Heal the whole party. Setup, not a Pokemon Center: no script runs and no time passes. |
+| `{"cmd":"save"}` | Save in the game from the field, as the start menu's SAVE does without the dialogue. Refused while a field task runs, and when the map holds more objects than a save can. This is the one command here that writes `save.bin`. |
+| `{"cmd":"set_party","slot":0,"species":"SPECIES_X","level":20,"item":"ITEM_X"}` | Put a new Pokemon in a party slot, or append one when the slot is the current count. `level` defaults to 50 and `item` to none; a slot that would leave a gap is refused. |
+| `{"cmd":"set_weather","weather":N}` | Set the field weather by its numeric id, in the save's overworld state and on screen at once. |
+| `{"cmd":"run_script","id":N}` | Start a field script by id, as a talk or a trigger would. Refused while a field task is already running. The id is the map's own script ordinal (or a common-script id), so it means something different on another map. |
+| `{"cmd":"set_terrain_culling","enabled":true}` | Turn terrain culling on or off for the running configuration; `terrain_cull_state` reads what the last frame did with it. |
+| `{"cmd":"swap_active_camera","swapped":true}` | Make a copy of the field camera the active one, the way a shop or a screen shake installs its own without touching the field's pointer. `swapped:false` puts the field's camera back. |
+| `{"cmd":"set_shadow_sun","y_milli":N}` | Pin the shadow sun's height for pictures, in thousandths; a negative value (the default) gives it back to the time of day. |
+| `{"cmd":"spawn_phenomenon","type":"grass"}` | Force a field phenomenon now: `grass`, `dust`, `water` or `shadow`, optionally at `"x"`/`"z"`. The reply is the state below. |
+| `{"cmd":"phenomenon_state"}` | Whether a phenomenon is active, and its type, map, tile and steps left. |
+| `{"cmd":"follower_state"}` | The following Pokemon: availability, species, shiny and large flags, tile, facing, mood, and whether it's hidden or waiting to emerge. |
+| `{"cmd":"follower_talk"}` | Talk to the follower and return its emote, mood and message. Refused when it isn't out or is hidden. |
+| `{"cmd":"set_follower","enabled":true}` | Turn the follower setting on or off for the running configuration. It doesn't rewrite the config file. |
+| `{"cmd":"battle_decide","battler":0,"action":"move","move_index":0,"target":1}` | Queue one battle decision. Actions are `move` (by `move_index` or by `"move":"MOVE_X"`), `switch` (`party_slot`), `item` (`"item":"ITEM_X"`) and `run`; `"mega":true` rides along with a move. The reply says how many decisions that battler has queued. |
+| `{"cmd":"battle_events"}` | The battle events recorded since the last call, as JSON. Reading them empties the queue. |
+| `{"cmd":"start_battle","spec_path":"/abs/spec.json"}` | Build a battle from a JSON spec, or from an inline spec in the same command (`docs/battle_engine.md` owns the format). The party and bag come from the spec and the real ones return afterwards, so a loss doesn't black out. Needs `field_ready`. |
 
 Names (`MAP_HEADER_*`, `VAR_*`, `FLAG_*`, `ITEM_*`, `SPECIES_*`, `DIR_*`,
 `LOCALID_*`) are resolved from the build's generated data
@@ -255,6 +275,193 @@ hand-maintained. `LOCALID_*` ids are scoped to the current map.
   string names in the binary); `app` is the semantic classification.
 - `talk`'s A press and `warp`'s map change take effect over the following
   frames; step and re-read `state` to observe the result.
+
+## Playing the game: routes, waits and reports
+
+Three commands answer the questions a tester used to answer with a polling
+loop of their own: how do I get there, when has it happened, and what did
+that change? They're in `src/port/headless_path.c` and
+`src/port/headless_play.c`, and the verbs that drive them live in one place,
+`tools/dazzling/repro_lib.py`, which `debug_repl.py do` and the scenario
+runner both call. Nothing here writes to the game. Sampling runs only while
+a command that needs it is active, so an ordinary game and a lockstep run
+that never asks behave exactly as they did before, byte for byte.
+
+### `path`: a route the game itself vouches for
+
+```json
+{"cmd":"path","x":174,"z":796}
+{"cmd":"path","localid":"LOCALID_COUNTERPART"}
+{"cmd":"path","warp":2}
+{"cmd":"path","map":"MAP_HEADER_JUBILIFE_CITY"}
+{"cmd":"path","map":"MAP_HEADER_JUBILIFE_CITY","x":174,"z":796}
+{"cmd":"path","exits":true}
+```
+
+The search doesn't copy the movement rules. It places the player's own map
+object on a candidate tile, asks `PlayerAvatar_CheckCollision`, and makes
+the same height and bridge updates a real step makes, then it puts every
+field back exactly as it found it before replying. People and objects in
+the way, ledges in their one direction, stairs, slopes, a bridge you can
+walk over or under, water while surfing, directional tiles and dynamic gym
+furniture all behave here the way they behave under the player's feet,
+because there's no second copy of those rules to drift away from the first.
+A tile's height and bridge level are part of its identity, so Victory
+Road's bridge and the cave floor underneath it are different places that
+happen to share coordinates; `"bridge":true` or `false` names one of them
+outright, and a person is only reached at their own level.
+
+A route to someone ends on a tile you can talk from, which includes the far
+side of a counter, and the reply's `face` is the key that turns you toward
+them. Doors and warp tiles are never stepped on unless they're the target,
+and an exit you have to press out of gets that press as its last step.
+`exits` lists a map's doors, escalators, panels and exits with where each
+one leads. A map on this matrix is walked to across the border; a tile on
+another matrix answers `other_map` with the exit that leads there, when one
+does.
+
+Only loaded chunks are searched, since terrain the game hasn't loaded
+reports no collision at all. A target beyond them returns the best partial
+route toward the edge with `"found":false,"reason":"unloaded"`, and the
+caller walks it, lets more ground load, and asks again. When there's no
+way, the reply says how far the search got and what blocks it: `wall`,
+`water`, `object`, `surrounded`, `outside`, `forced_tile` or `no_gap`.
+
+By preference a route avoids tall grass, trainers who can see you (by the
+field's own sight search, so a beaten trainer and an interrupted sight
+line don't count) and story trigger tiles that would fire right now.
+`"avoid":[...]` picks which, and `"avoid":false` drops the preference. The
+reply's `hazards` names what the route still crosses either way, because
+sometimes the bridge a trainer watches is the only bridge.
+
+```json
+{"ok":true,"frame":341,"found":true,"complete":true,"map":"MAP_HEADER_ROUTE_202",
+ "from":[174,814],"cost":4160,"visited":360,
+ "steps":[["UP",174,813,"walk"],["UP",174,812,"walk"],...],
+ "hazards":{"grass":[],"trainers":[{"tile":[174,808],"localid":2,
+   "name":"LOCALID_YOUNGSTER_LOGAN"}],"triggers":[]},
+ "step_count":10,"steps_truncated":false,"truncated":false}
+```
+
+A step is `[key, x, z, kind]`, where the kind is `walk`, `jump`, `door`,
+`warp` or `exit`. The reply stays inside the 16 KB buffer: `steps_truncated`
+says the route itself was cut, and a caller that sees it walks what it got
+and asks again. Ice, spinners and bike slopes slide or throw the player, so
+the search treats them as walls and says so when they were the only way on.
+The Distortion World, Canalave's platforms, Sunyshore's gears, Veilstone's
+punching bags, a lift room, changed gravity, cycling and walk-through-walls
+all refuse with the reason rather than guessing. Eterna's flower clock sits
+still between scripts and its dynamic collision is already part of the
+game's answer, so it routes normally.
+
+### `until`: stop on the frame it happens
+
+`step`, `press` and `touch` take an `until`. The game checks it before the
+first frame and after every frame, so the command stops on the first frame
+where it holds, runs none at all when it already does, and never runs more
+than `frames`. Without `until`, these commands behave exactly as they did.
+
+```json
+{"cmd":"step","frames":600,"until":{"map":"MAP_HEADER_JUBILIFE_CITY"}}
+{"cmd":"press","keys":["UP"],"frames":300,
+ "until":{"any":[{"tile":[174,796]},"in_battle","script_running"]}}
+{"cmd":"step","frames":4000,"until":{"var":"VAR_ARC2_PROGRESS","op":">=","value":31}}
+```
+
+```json
+{"ok":true,"frame":1234,"until":{"met":true,"frames":283,"reason":"met",
+ "true_parts":["map=MAP_HEADER_JUBILIFE_CITY"],"truncated":false}}
+```
+
+`true_parts` names the parts that held, in the order they were written, so
+a timeout still shows how close the game came. A `not` reports its leaf
+with the negation attached, and only when the negation is what held.
+
+The conditions are a small fixed set. Bare names: `script_finished`,
+`script_running`, `player_free`, `message_waiting`, `in_battle`,
+`battle_waiting` (the command menu is waiting). `player_free` is the game's
+own "ready for the next input" check rather than `MapObject_IsMoving`,
+because the grid tile changes when a step is queued, several frames before
+the sprite arrives. Objects: `{"text_contains":"Alice"}`,
+`{"map":"MAP_HEADER_X"}`, `{"tile":[x,z]}`, `{"area":[x0,z0,x1,z1]}`,
+`{"var":"VAR_X","op":">=","value":31}`, `{"flag":"FLAG_X","value":true}`,
+`{"item":"ITEM_X","value":1}` (at least that many, unless `op` says
+otherwise), `{"object":"LOCALID_X"}`, `{"object_gone":"LOCALID_X"}` and
+`{"music":"SEQ_ROAD_A_D"}`, joined with `all`, `any` and `not`. One
+condition goes in one object, with `op` and `value` as its details.
+
+Names are checked when the condition is armed, never during the wait. An
+unknown condition, variable, flag, item, map, object or song refuses before
+a single frame runs, with the closest valid name. `text_contains` looks at
+what the game has drawn since the command began, plus the message that's
+still open; a label drawn earlier lives in VRAM only, and this doesn't
+pretend to read it back.
+
+### `changes`: what that did
+
+```json
+{"cmd":"changes","action":"begin"}
+{"cmd":"changes","action":"report"}
+{"cmd":"changes","action":"begin","everything":true}
+```
+
+Recorders stack up to four deep, so the summary a whole `do` line prints
+and the dialogue one verb inside it collected don't fight over one slot.
+`peek` reports without ending the recording, and `cancel` drops it.
+
+A report names story variables and flags with their old and new values,
+items, money, badges, the party (identity before slot, so a reorder reads
+as a move; level, HP, status, moves, species and held item ride along), the
+place at both ends, people who appeared, left or moved, every text shown in
+between, the music, and each battle with its kind, trainer, turns, battlers
+and result. Beating Gardenia reports `VAR_ARC2_PROGRESS 29 -> 31` beside
+the badge, the TM and the battle, which is exactly the line whose absence
+gives away a build where the win never advances the story.
+
+Text is captured at the printer, the one place dialogue, signs, battle
+messages, menus and shops all pass through, so a line that's drawn and gone
+again between two commands still lands in the report. Identical lines fold
+into a count, since a menu redraws its labels whenever the cursor moves.
+Variables keep a trail of the values they took and flags keep their toggle
+count, fed by hooks in the script variable commands and the flag setters
+plus one sampling pass per frame for the C code that writes through a
+pointer. A flag set and cleared again inside one step therefore reports
+itself as undone instead of vanishing.
+
+What changes by itself stays out: step counters, the VS Seeker battery,
+daily random choices, map-local scratch a zone load just cleared, and
+experience that didn't buy a level, status or move. `"everything":true`
+keeps all of it. Story comes first in the reply and scenery last, and each
+entry is checked against what remains of the 16 KB buffer, so a report that
+has to be cut loses the people who wandered rather than the variable that
+advanced. `truncated` and `omitted` say what went.
+
+### One way to use them
+
+`ReproSession` carries the verbs (`go`, `talk`, `read`, `fight`, `until`,
+`choose`, `menu`, `save_game`, `shot`, `changes_begin`, `report`, `do`),
+and each one says why it stopped. `go` walks with real key presses, replans
+when someone steps into the way or more ground loads, and stops on a script
+or a battle unless `keep_going` reads and fights through them. `read`
+returns every line shown; `fight` wins outright, takes a move slot, a
+`MOVE_` name or a list of them, or runs.
+
+The same verbs play from a shell, on a persistent session:
+
+```sh
+tools/dazzling/debug_repl.py do mygame "go 170 827; talk LOCALID_COUNTERPART; read; fight; until map=MAP_HEADER_JUBILIFE_CITY max 600; shot after"
+tools/dazzling/debug_repl.py do help
+```
+
+Every line ends with where the player is, what changed, what was said, and
+why it stopped if it stopped early, so it reads fine without this document.
+`do help` lists each verb with one example. Scenario files get `go`,
+`changes`, `until` and `expect_changes` steps through the same functions;
+`tools/dazzling/test/README.md` shows their shapes.
+
+`tools/dazzling/test/test_play_commands.py` drives all of it in the real
+game, and `static_checks.py --check protocol_docs` keeps this document's
+command list honest.
 
 ### Inspect diagnostics (`inspect`)
 

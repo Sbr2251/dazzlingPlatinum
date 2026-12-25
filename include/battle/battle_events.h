@@ -34,6 +34,7 @@ int BattleDecisions_PeekAction(int battler, int action, BattleDecision *out); //
 void BattleDecisions_Complete(int battler);
 void BattleDecisions_MarkDone(int battler, int action); // mark first pending decision of this action done
 int BattleDecisions_Count(int battler);
+void BattleDecisions_Clear(int battler);
 #ifdef __cplusplus
 }
 #endif

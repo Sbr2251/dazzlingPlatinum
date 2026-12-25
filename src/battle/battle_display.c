@@ -5485,6 +5485,17 @@ static void Task_PlayerShowYesNoMenu(SysTask *task, void *data)
                 yesNoMenuData->state = 3;
                 break;
             }
+            if (yesNoMenuData->yesNoType == YES_NO_CHANGE_MON
+                && (BattleDecisions_PeekAction(yesNoMenuData->battler, BATTLE_DECISION_MOVE, &dec)
+                    || BattleDecisions_PeekAction(yesNoMenuData->battler, BATTLE_DECISION_RUN, &dec))) {
+                // A queued move is a plan for the Pokemon that's out, so it
+                // answers "will you switch?" with No. The move itself stays
+                // queued for the command menu that follows.
+                yesNoMenuData->input = 0xFF;
+                Sound_PlayEffect(SEQ_SE_DP_DECIDE_sseq);
+                yesNoMenuData->state = 3;
+                break;
+            }
             if (yesNoMenuData->yesNoType == YES_NO_NEXT_MON && BattleDecisions_PeekAction(yesNoMenuData->battler, BATTLE_DECISION_RUN, &dec)) {
                 BattleDecisions_MarkDone(yesNoMenuData->battler, BATTLE_DECISION_RUN);
                 yesNoMenuData->input = 0xFF;

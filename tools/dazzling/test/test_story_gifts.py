@@ -3,10 +3,11 @@
 
     python3 tools/dazzling/test/test_story_gifts.py [--baseline PATH] [case-substring ...]
 
-The compare cases run the same save and input on a baseline build, which the
-caller names with --baseline or DZ_BASE. With neither given they skip and say
-so, because a path under one machine's directories isn't a baseline anyone
-else has.
+The compare cases run the same save and the same walks on a baseline build,
+which the caller names with --baseline or DZ_BASE; that build needs the play
+commands too, because every walk below asks the game for its route. With
+neither given they skip and say so, because a path under one machine's
+directories isn't a baseline anyone else has.
 
 Each case crafts a copy of fixture_field.sav (a pocket filled slot by slot, since key items
 have more slots than distinct items), boots it directly, and drives the real script. A full
@@ -19,7 +20,7 @@ because the headless driver cannot finish that battle's switch menus.
 import sys,os,json,struct,shutil,time,argparse,concurrent.futures,traceback,tempfile,hashlib
 ROOT=os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','..'))
 sys.path.insert(0,ROOT+'/tools/dazzling/test'); sys.path.insert(0,ROOT+'/tools/dazzling')
-import run as R, save_tool as S
+import run as R, save_tool as S, repro_lib as P
 GAME=os.environ.get('DZ_GAME',ROOT+'/build_linux_dev/main')
 WORK=os.environ.get('DZ_WORK','/tmp/dpm-saves-gifts'); os.makedirs(WORK,exist_ok=True)
 # pocket items
@@ -126,6 +127,27 @@ def vals(g,vars=(),flags=(),items=()):
     st=g.state(vars=list(vars),flags=list(flags),bag=list(items)); return st
 def make(name,**kw):
     p=f'{D}/{name}.sav'; f=craft(p,**kw); return p,f
+
+def go(g,target,keys='A',retry=False,**kw):
+    # One walk, however long and whatever stands in it: the game finds the
+    # route, real keys walk it, and a script or battle on the way is read or
+    # fought here so callers keep their transcript. retry carries on to the
+    # target afterwards, which is wrong for a trigger that just moved the
+    # player somewhere else, so it stays off unless a caller asks.
+    transcript=[]
+    while True:
+        r=P.play_go(g.c,target,**kw)
+        if r['reason'] in ('script','battle'):
+            st,tr=g.run(keys=keys,win=True); transcript+=tr
+            if retry or r['reason']=='battle': continue
+            return st,transcript
+        assert r['ok'],(target,r['reason'],r['message'],r['state'].get('map'),r['state'].get('player'))
+        g.c.cmd({"cmd":"step","frames":30})
+        st,tr=g.run(keys=keys,win=True); return st,transcript+tr
+
+def go_axis(g,axis,n,**kw):
+    p=g.state()['player']
+    return go(g,(n,p['z']) if axis=='x' else (p['x'],n),**kw)
 
 # talk: name map x z local item pocket flag setupkw repeat
 TALK=[
@@ -383,7 +405,7 @@ def route202_normal():
         v=g.state(vars=['VAR_ARC1_PROGRESS','VAR_ROUTE_202_STATE'])['vars']
         assert v=={'VAR_ARC1_PROGRESS':12,'VAR_ROUTE_202_STATE':1} and _alice(g)==[],(v,_alice(g))
         # Crossing the trigger again gives nothing a second time.
-        _to(g,'x',182);_to(g,'x',179);g.run(win=True)
+        go_axis(g,'x',182);go_axis(g,'x',179);g.run(win=True)
         assert bag(g,'ITEM_POKE_BALL','ITEM_TOWN_MAP')=={'ITEM_POKE_BALL':5,'ITEM_TOWN_MAP':1}
         return 'route202 normal walk ok'
     finally:g.close()
@@ -411,12 +433,12 @@ def route202_walk(reload=False):
         assert (g.state()['player']['x'],g.state()['player']['z'])==(181,824),g.state()['player']
         walk('RIGHT',300);walk('UP',300);walk('LEFT',600)
         assert g.state()['player']['x']>=181 and g.state()['map']=='MAP_HEADER_ROUTE_202',g.state()
-        walk('DOWN',100);_to(g,'x',181);walk('DOWN',400);walk('LEFT',300)
+        walk('DOWN',100);go_axis(g,'x',181);walk('DOWN',400);walk('LEFT',300)
         assert (g.state()['player']['x'],g.state()['player']['z'])==(180,831),g.state()['player']
         st,tr=walk('UP',300)
         assert any('Bag' in t for t in tr) and (g.state()['player']['x'],g.state()['player']['z'])==(181,829),(g.state()['player'],tr)
         assert g.state(vars=['VAR_ARC1_PROGRESS'])['vars']['VAR_ARC1_PROGRESS']==11
-        _to(g,'z',826)
+        go_axis(g,'z',826)
     if reload:
         assert g.cmd(cmd='save')['ok'];shutil.copy(g.c.save_path,p+'.r');g.close();g=G('r202-r',p+'.r');g.run()
         assert _alice(g)==[(170,827)] and (g.state()['player']['x'],g.state()['player']['z'])==(181,826)
@@ -431,20 +453,12 @@ def route202_walk(reload=False):
         assert g.state(vars=['VAR_ROUTE_202_STATE'])['vars']['VAR_ROUTE_202_STATE']==1 and _alice(g)==[]
         # The retry lands once: crossing again changes nothing, and only
         # now does the route west open.
-        _to(g,'x',182);_to(g,'x',179);g.run(win=True)
+        go_axis(g,'x',182);go_axis(g,'x',179);g.run(win=True)
         assert bag(g,'ITEM_POKE_BALL','ITEM_TOWN_MAP')=={'ITEM_POKE_BALL':5,'ITEM_TOWN_MAP':1}
         walk('LEFT',900); assert g.state()['player']['x']<180  # onward travel opens only now
         return 'route202 walk ok'
     finally:g.close()
 
-def _to(g,axis,n):
-    for i in range(11):
-        p=g.state()['player'];dist=n-p[axis]
-        if not dist:return
-        d=('RIGHT' if dist>0 else 'LEFT') if axis=='x' else ('DOWN' if dist>0 else 'UP')
-        g.c.cmd({"cmd":"press","keys":[d],"frames":max(5,abs(dist)*15-3)});g.c.cmd({"cmd":"step","frames":40})
-        if g.state().get('in_battle'):g.run(win=True)
-    raise AssertionError(f'blocked on the way to {axis}={n}: {g.state()["player"]}')
 def foot(name,still_full=False):
     if name=='lake':
         kw=dict(vars=[('VAR_ARC1_PROGRESS',7)],free=('ITEM_ECLIPSE_SHARD',),fill=('keyItems',)); item='ITEM_ECLIPSE_SHARD'; start=('MAP_HEADER_LAKE_VERITY',32,31)
@@ -452,22 +466,23 @@ def foot(name,still_full=False):
         kw=dict(vars=[('VAR_ARC2_PROGRESS',16)],flags=[('FLAG_DEFEATED_TRAINER_BIRD_KEEPER_MARLA',1)],free=('ITEM_RESONATOR',),fill=('keyItems',)); item='ITEM_RESONATOR'; start=('MAP_HEADER_VERITY_BLUFFS',77,657)
     p,f=make(f'foot-{name}-{still_full}',**kw);g=G(f'foot-{name}-{still_full}',p);g.capture=True
     warp(g,*start,'DIR_EAST' if name=='bluffs' else 'DIR_NORTH');g.run()
-    _to(g,'z',29 if name=='lake' else 657)
-    if name=='bluffs':_to(g,'x',72)
+    go(g,(32,29) if name=='lake' else (72,657),retry=True)
     if not still_full:g.cmd(cmd='remove_item',item=f['keyItems'],qty=1)
     assert g.cmd(cmd='save')['ok'];shutil.copy(g.c.save_path,p+'.r');g.close();g=G(f'foot-{name}-{still_full}-r',p+'.r');g.capture=True
     try:
         g.run()
         if name=='lake':
-            for i,v in enumerate([30,24,37,51,39,52,45,51,48,47]):_to(g,'xz'[1-i%2],v)
-            g.c.cmd({"cmd":"press","keys":["DOWN"],"frames":200});g.c.cmd({"cmd":"step","frames":60});assert 'LAKEFRONT' in g.state()['map'],g.state()
-            g.c.cmd({"cmd":"press","keys":["UP"],"frames":200});g.c.cmd({"cmd":"step","frames":60})
+            go(g,{'warp':1},retry=True);assert 'LAKEFRONT' in g.state()['map'],g.state()
+            go(g,'MAP_HEADER_LAKE_VERITY',retry=True)
+            # The armed frame scene waits for a step, so arriving on the exit
+            # tile isn't quite arriving.
+            st,tr=go_axis(g,'z',g.state()['player']['z']-2,retry=True)
         else:
-            # Marla's ledge and the switchback are the only way from the bridge back up to the summit.
-            for axis,v in (('x',70),('z',646),('x',60),('z',655),('x',59),('z',656),('x',46),('z',660)):_to(g,axis,v)
-            g.c.cmd({"cmd":"press","keys":["DOWN"],"frames":130});g.c.cmd({"cmd":"step","frames":60});assert 'GATE' in g.state()['map'],g.state()
-            g.c.cmd({"cmd":"press","keys":["UP"],"frames":170});g.c.cmd({"cmd":"step","frames":60})
-        st,tr=g.run(win=True)
+            # Marla's ledge and the switchback are the only way from the bridge
+            # back up to the summit; the game knows that, so nobody here has
+            # to write the waypoints down.
+            go(g,{'warp':0},retry=True);assert 'GATE' in g.state()['map'],g.state()
+            st,tr=go(g,'MAP_HEADER_VERITY_BLUFFS',retry=True)
         if still_full:
             assert any('Bag' in t for t in tr) and bag(g,item)[item]==0 and st['field_ready'],(st,tr)
             assert (st['player']['x'],st['player']['z'])!=(32,31) if name=='lake' else (st['player']['x'],st['player']['z'])!=(77,657)
@@ -593,8 +608,6 @@ def old():
     finally:g.close()
 
 BASE=os.environ.get('DZ_BASE')
-def _walk(g,k,n=600,keys='A'):
-    g.c.cmd({"cmd":"press","keys":[k],"frames":n});g.c.cmd({"cmd":"step","frames":120});return g.run(keys=keys,win=True)
 def _scene(name,game,full=False):
     # Same save and input on both builds. Entries are the story's own: lab and Pal Pad by
     # door/stairs, Route 202 by walking, Lake/Bluffs at their scripted warp landings, the
@@ -624,19 +637,15 @@ def _scene(name,game,full=False):
             if name=='route202': g.cmd(cmd='remove_item',item='ITEM_POKE_BALL',qty=999)
             elif pocket: g.cmd(cmd='remove_item',item=f[pocket],qty=1)
         if name=='lab':
-            warp(g,'MAP_HEADER_SANDGEM_TOWN',160,845);g.run();_walk(g,'RIGHT',800)
+            # Alice's trigger tile, named outright because a route that
+            # politely avoids story triggers would miss the scene.
+            warp(g,'MAP_HEADER_SANDGEM_TOWN',160,845);g.run();go(g,(164,845),avoid=False)
             if full:
-                for _ in range(30):
-                    if g.state().get('map')!='MAP_HEADER_SANDGEM_TOWN_POKEMON_RESEARCH_LAB': break
-                    _walk(g,'DOWN',60)
-                free_slot();_walk(g,'UP',300)
-            for _ in range(30):
-                if g.state().get('map')!='MAP_HEADER_SANDGEM_TOWN_POKEMON_RESEARCH_LAB': break
-                _walk(g,'DOWN',60)
-            g.run()
+                go(g,{'warp':0});free_slot();go(g,{'warp':2})
+            go(g,{'warp':0})
         elif name=='route202':
-            warp(g,'MAP_HEADER_ROUTE_202',184,826);g.run();_walk(g,'LEFT',500)
-            if full: free_slot();_walk(g,'LEFT',500)
+            warp(g,'MAP_HEADER_ROUTE_202',184,826);g.run();go(g,(180,826),avoid=False)
+            if full: free_slot();go(g,(180,826),avoid=False)
         elif name=='eclipse':
             warp(g,'MAP_HEADER_LAKE_VERITY',32,31);g.run()
             if full: free_slot();warp(g,'MAP_HEADER_JUBILIFE_CITY',170,750);g.run();warp(g,'MAP_HEADER_LAKE_VERITY',32,31);g.run()
@@ -644,11 +653,11 @@ def _scene(name,game,full=False):
             warp(g,'MAP_HEADER_VERITY_BLUFFS',77,657,'DIR_EAST');g.run()
             if full: free_slot();warp(g,'MAP_HEADER_JUBILIFE_CITY',170,750);g.run();warp(g,'MAP_HEADER_VERITY_BLUFFS',77,657,'DIR_EAST');g.run()
         elif name=='palpad':
-            warp(g,'MAP_HEADER_SANDGEM_TOWN_POKECENTER_1F',12,10);g.run();st,tr=_walk(g,'RIGHT',300,keys='B')
+            warp(g,'MAP_HEADER_SANDGEM_TOWN_POKECENTER_1F',12,10);g.run();st,tr=go(g,{'warp':2},keys='B')
             assert g.state()['map']=='MAP_HEADER_SANDGEM_TOWN_POKECENTER_B1F',(g.state(),tr)
             if full:
                 assert any('Bag is full' in t for t in tr) and bag(g,'ITEM_PAL_PAD')['ITEM_PAL_PAD']==0,(tr,g.state())
-                free_slot();warp(g,'MAP_HEADER_SANDGEM_TOWN_POKECENTER_1F',12,10);g.run();_walk(g,'RIGHT',300,keys='B')
+                free_slot();warp(g,'MAP_HEADER_SANDGEM_TOWN_POKECENTER_1F',12,10);g.run();go(g,{'warp':2},keys='B')
             assert g.state()['map']=='MAP_HEADER_SANDGEM_TOWN_POKECENTER_B1F' and bag(g,'ITEM_PAL_PAD')['ITEM_PAL_PAD']==1 and g.state(vars=['VAR_VISITED_POKEMON_CENTER_B1F'])['vars']['VAR_VISITED_POKEMON_CENTER_B1F']==1,g.state()
         elif name=='maylene':
             warp(g,'MAP_HEADER_VEILSTONE_CITY',727,625);g.run();g.cmd(cmd='talk',localid='LOCALID_ARC2_MAYLENE');g.run(win=True)
@@ -682,13 +691,15 @@ def _gym(name,progress=29,**kw):
     p,f=make('gardenia-'+name,vars=[('VAR_ARC2_PROGRESS',progress),('VAR_ETERNA_GYM_TRAINERS_BEATEN',3),('VAR_ETERNA_GYM_FLOWER_CLOCK_STATE',3)],items=[('ITEM_RESONATOR',1)],flags=[('FLAG_RECEIVED_GARDENIA_TM86',0),('FLAG_CINE_VISITED_ETERNA',1)],**kw)
     g=G('gardenia-'+name,p);warp(g,'MAP_HEADER_ETERNA_CITY_GYM',11,4);g.run();return g,f
 def _gardenia(g):
-    g.cmd(cmd='talk',localid='LOCALID_GARDENIA');st,tr=g.run(win=True);st=g.state(vars=['VAR_ARC2_PROGRESS'],bag=['ITEM_TM86'],flags=['FLAG_RECEIVED_GARDENIA_TM86'])
+    P.play_changes_begin(g.c)
+    g.cmd(cmd='talk',localid='LOCALID_GARDENIA');st,tr=g.run(win=True);g.last_changes=P.play_report(g.c)
+    st=g.state(vars=['VAR_ARC2_PROGRESS'],bag=['ITEM_TM86'],flags=['FLAG_RECEIVED_GARDENIA_TM86'])
     return st['vars']['VAR_ARC2_PROGRESS'],st['bag']['ITEM_TM86'],sum(WOKE in t for t in tr),tr
 def _leave_gym(g):
     # The win turns the flower clock once more, and only then does a path run from Gardenia to the door.
     assert g.state(vars=['VAR_ETERNA_GYM_FLOWER_CLOCK_STATE'])['vars']['VAR_ETERNA_GYM_FLOWER_CLOCK_STATE']==4
-    _to(g,'z',25);p=g.state()['player'];assert (p['x'],p['z'])==(11,25),('no way through the clock',p)
-    g.c.cmd({"cmd":"press","keys":["DOWN"],"frames":60});g.c.cmd({"cmd":"step","frames":60});st,tr=g.run(win=True)
+    go(g,(11,25));p=g.state()['player'];assert (p['x'],p['z'])==(11,25),('no way through the clock',p)
+    st,tr=go(g,{'warp':0})
     assert st['map']=='MAP_HEADER_ETERNA_CITY',(st['map'],tr)
     return g.state(vars=['VAR_ARC2_PROGRESS'])['vars']['VAR_ARC2_PROGRESS'],tr
 def gardenia(mode):
@@ -699,6 +710,12 @@ def gardenia(mode):
             assert (prog,tm,woke)==(40,1,0),(prog,tm,woke,tr);prog,tm,woke,tr=_gardenia(g);assert (prog,tm,woke)==(40,1,0),(prog,tm,woke,tr)
             return 'gardenia later ok'
         assert (prog,tm,woke)==(31,0 if mode=='full' else 1,1),(prog,tm,woke,tr)
+        # The report has to name the story move itself. A build where the win
+        # never advances Arc 2 still shows the badge, the TM and the battle
+        # here, and the missing VAR_ARC2_PROGRESS line is what gives it away.
+        moved={v['name']:(v['from'],v['to']) for v in g.last_changes['changes']['vars']}
+        assert moved.get('VAR_ARC2_PROGRESS')==(29,31),(mode,moved,P.format_changes(g.last_changes,full=True))
+        assert any(b['result']=='won' for b in g.last_changes['changes']['battles']),g.last_changes
         if mode=='full':
             g.cmd(cmd='remove_item',item=f['tmHms'],qty=1);prog,tm,woke,tr=_gardenia(g);assert (prog,tm,woke)==(31,1,0),(prog,tm,woke,tr)
         if mode=='stuck':
