@@ -1456,10 +1456,19 @@ EternaCity_Arc2GariusBattleChimchar:
 // The screenplay sets 32 whatever the result: a loss heals the party and the scene goes on (no blackout).
 EternaCity_Arc2GariusAfterBattle:
     CheckWonBattle VAR_RESULT
-    CallIfEq VAR_RESULT, FALSE, EternaCity_Arc2HealAfterLoss
+    GoToIfEq VAR_RESULT, FALSE, EternaCity_Arc2GariusAfterLoss
     SetVar VAR_ARC2_PROGRESS, 32
     BufferRivalName 0
     Message EternaCity_Text_Arc2GariusYoureGood
+    GoTo EternaCity_Arc2GariusAfterLine
+
+EternaCity_Arc2GariusAfterLoss:
+    Call EternaCity_Arc2HealAfterLoss
+    SetVar VAR_ARC2_PROGRESS, 32
+    BufferRivalName 0
+    Message EternaCity_Text_Arc2GariusPlayerLost
+
+EternaCity_Arc2GariusAfterLine:
     BufferRivalName 0
     Message EternaCity_Text_Arc2GariusRowanCalled
     CloseMessage

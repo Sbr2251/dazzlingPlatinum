@@ -39,11 +39,17 @@ EternaForest_ResetFollowerCherylState:
 
 EternaForest_CoordEvent_CherylStartFollowing:
     LockAll
-    SetPlayerBike FALSE
+    CheckPlayerOnBike VAR_RESULT
+    CallIfEq VAR_RESULT, TRUE, EternaForest_DismountBike
     GetPlayerMapPos VAR_0x8004, VAR_0x8005
     GoToIfEq VAR_0x8004, 28, EternaForest_CherylNoticeAndWalkToPlayerX28
     GoToIfEq VAR_0x8004, 29, EternaForest_CherylNoticeAndWalkToPlayerX29
     End
+
+EternaForest_DismountBike:
+    SetPlayerBike FALSE
+    WaitTime 1, VAR_RESULT
+    Return
 
 EternaForest_CherylNoticeAndWalkToPlayerX28:
     ApplyMovement LOCALID_CHERYL, EternaForest_Movement_CherylNoticeAndWalkToPlayerX28

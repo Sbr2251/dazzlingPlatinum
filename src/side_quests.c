@@ -66,7 +66,9 @@ static const SideQuestDef sSideQuests[SIDE_QUEST_COUNT] = {
         .targetCount = 0,
         .targetSpecies = SPECIES_CLEFAIRY,
         .targetMove = MOVE_NONE,
-        .activeFlag = FLAG_ARC2_LEAD_B,
+        // FLAG_QUESTS_DUCHESS_ACTIVE (set on talking to Old Man in Jubilife Plaza);
+        // FLAG_ARC2_LEAD_B (Duchess carried from Haven 2F) also counts as active in EvaluateQuestState.
+        .activeFlag = FLAG_UNK_0x0A0E,
         .doneFlag = FLAG_ARC2_LEAD_C,
         .progressVar = 0,
         .startLocation = "Jubilife Plaza",
@@ -165,6 +167,18 @@ static enum SideQuestState EvaluateQuestState(VarsFlags *varsFlags, const SideQu
     }
     if (VarsFlags_CheckFlag(varsFlags, def->activeFlag)) {
         return SIDE_QUEST_STATE_ACTIVE;
+    }
+    if (def->id == SIDE_QUEST_JUBILIFE_DUCHESS) {
+        if (VarsFlags_CheckFlag(varsFlags, FLAG_ARC2_LEAD_B)) {
+            return SIDE_QUEST_STATE_ACTIVE;
+        }
+        // Old Man only spawns in Jubilife Plaza once Arc 1 is complete and Arc 2 has reached step 9
+        // (matching JubilifeCity_QuestsOnTransition); keep Duchess's Return locked before then.
+        u16 *arc1Ptr = VarsFlags_GetVarAddress(varsFlags, VAR_ARC1_PROGRESS);
+        u16 *arc2Ptr = VarsFlags_GetVarAddress(varsFlags, VAR_ARC2_PROGRESS);
+        if (arc1Ptr == NULL || *arc1Ptr < 16 || arc2Ptr == NULL || *arc2Ptr < 9) {
+            return SIDE_QUEST_STATE_LOCKED;
+        }
     }
     if (def->unlockFlag == 0 || VarsFlags_CheckFlag(varsFlags, def->unlockFlag)) {
         return SIDE_QUEST_STATE_HOLLOW;

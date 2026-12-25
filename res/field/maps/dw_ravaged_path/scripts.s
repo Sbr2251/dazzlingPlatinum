@@ -23,8 +23,8 @@
 //   FLAG_ARC2_RESONATOR_A (0x0924, unused block; fix2-dwrp) Ravaged Path: Cyrus's fork line played. Set by the step
 //                               hook (FLAG_ARC2_RAVAGED_PATH_FORK_SEEN in ov9). Persistent, so a fall and return
 //                               doesn't replay it; talking to Cyrus repeats the scar hint instead.
-//   FLAG_MAP_LOCAL_HIDE_OBSTACLE_17 (map-local) Cyrus has crossed to the totem platform (hides him at the entry, kept through the battle)
-//   FLAG_MAP_LOCAL_HIDE_OBSTACLE_18 (map-local) the violet totem object stays hidden after the battle reload
+//   FLAG_MAP_LOCAL_HIDE_OBSTACLE_16 (map-local) Cyrus has crossed to the totem platform (hides him at the entry, kept through the battle)
+//   FLAG_MAP_LOCAL_HIDE_OBSTACLE_17 (map-local) the violet totem object stays hidden after the battle reload
 // VAR_MAP_LOCAL_0x01 (map-local): 0 until the map-load script has run (cleared by every warp, including a fall). Not
 // VAR_MAP_LOCAL_0x00: its id 0x4000 has a zero low byte, which ends an init frame table (script_manager.c).
 
@@ -143,8 +143,8 @@ DWRavagedPath_Halfway:
 // Coord event (14,23), two steps onto the briefcase platform: the totem.
 DWRavagedPath_Totem:
     LockAll
+    SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_16
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_17
-    SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_18
     ApplyMovement LOCALID_PLAYER, DWRavagedPath_Movement_FaceEast
     WaitMovement
     // Cyrus folds the space between and steps out beside the player, as in Arc 1
@@ -168,7 +168,7 @@ DWRavagedPath_Totem:
     CheckWonBattle VAR_RESULT
     GoToIfEq VAR_RESULT, FALSE, DWRavagedPath_TotemLost
     // The overlay objects persist through the battle: the violet totem fades out and the calm one fades in (the aura
-    // drains). FLAG_MAP_LOCAL_HIDE_OBSTACLE_18 keeps the violet one away if the map is ever rebuilt instead.
+    // drains). FLAG_MAP_LOCAL_HIDE_OBSTACLE_17 keeps the violet one away if the map is ever rebuilt instead.
     AddDistortionWorldMapObject LOCALID_CYRUS_TOTEM
     PlaySE SEQ_SE_PL_SYUWA_sseq
     DeleteDistortionWorldMapObject LOCALID_TOTEM
