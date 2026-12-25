@@ -781,6 +781,13 @@
     .short SCRCMD_CINEWAITCAMERA
     .endm
 
+    // SetJubilifeTVFilm: what the big screen on Jubilife TV shows: 0 the station's own programmes, 1 the Eclipse
+    // broadcast. Reloading the map brings the programmes back.
+    .macro SetJubilifeTVFilm film
+    .short SCRCMD_SETJUBILIFETVFILM
+    .short \film
+    .endm
+
     .macro SetObjectFlagIsPersistent localID, flag
     .short SCRCMD_SETOBJECTFLAGISPERSISTENT
     .short \localID

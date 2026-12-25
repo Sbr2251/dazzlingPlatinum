@@ -6,8 +6,10 @@
 #include "billboard_vram_transfer.h"
 #include "heap.h"
 #include "narc.h"
-#include "particle_system.h"
 #include "vram_transfer.h"
+
+// The most moving textures one area's set may hold. The DS had room for 16; the city sets have more.
+#define MAX_ANIMATED_TEXTURES 64
 
 typedef struct {
     char name[16];
@@ -19,7 +21,9 @@ typedef struct {
     int textureSize;
     NNSG3dResTex *textureResource;
     void *narcData;
+    void *replacedNarcData; // the film before this one, kept until its last transfer has run
     TextureAnimationData *animationData;
+    int textureIndex; // the texture's own entry, whichever film is playing
     u16 currentFrame;
     u16 frameCounter;
 } TextureSlot;
@@ -32,7 +36,7 @@ typedef struct {
 typedef struct FieldTextureManager_t {
     void *dataBuffer;
     TextureDataHeader *dataHeader;
-    TextureSlot textureSlots[MAX_TEXTURE_KEYS];
+    TextureSlot textureSlots[MAX_ANIMATED_TEXTURES];
 } FieldTextureManager;
 
 static int TextureResourceManager_LoadSingleTexture(FieldTextureManager *textureManager, NNSG3dResTex *textureResource, int textureIndex, NARC *narc);
@@ -43,13 +47,14 @@ FieldTextureManager *TextureResourceManager_Create(void)
 
     GF_ASSERT(textureManager);
 
-    for (int slotIndex = 0; slotIndex < MAX_TEXTURE_KEYS; slotIndex++) {
+    for (int slotIndex = 0; slotIndex < MAX_ANIMATED_TEXTURES; slotIndex++) {
         textureManager->textureSlots[slotIndex].currentFrame = 0;
         textureManager->textureSlots[slotIndex].frameCounter = 0;
         textureManager->textureSlots[slotIndex].textureData = NULL;
         textureManager->textureSlots[slotIndex].textureResource = NULL;
         textureManager->textureSlots[slotIndex].animationData = NULL;
         textureManager->textureSlots[slotIndex].narcData = NULL;
+        textureManager->textureSlots[slotIndex].replacedNarcData = NULL;
     }
 
     return textureManager;
@@ -83,13 +88,13 @@ static int TextureResourceManager_LoadSingleTexture(FieldTextureManager *texture
         return -1;
     }
 
-    for (slotIndex = 0; slotIndex < MAX_TEXTURE_KEYS; slotIndex++) {
+    for (slotIndex = 0; slotIndex < MAX_ANIMATED_TEXTURES; slotIndex++) {
         if (textureManager->textureSlots[slotIndex].narcData == NULL) {
             break;
         }
     }
 
-    if (slotIndex == MAX_TEXTURE_KEYS || textureResource == NULL) {
+    if (slotIndex == MAX_ANIMATED_TEXTURES || textureResource == NULL) {
         return -1;
     }
 
@@ -101,6 +106,7 @@ static int TextureResourceManager_LoadSingleTexture(FieldTextureManager *texture
 
     textureManager->textureSlots[slotIndex].textureSize = CalcTextureDataSizeFromResourceName(textureResource, textureManager->dataHeader->animationData[textureIndex].name);
     sprintf(debugString, "data/fld_anime%d.bin", textureIndex);
+    textureManager->textureSlots[slotIndex].textureIndex = textureIndex;
     textureManager->textureSlots[slotIndex].animationData = &(textureManager->dataHeader->animationData[textureIndex]);
     textureManager->textureSlots[slotIndex].narcData = NARC_AllocAndReadWholeMember(narc, textureIndex + 1, 4);
     textureManager->textureSlots[slotIndex].textureResource = NNS_G3dGetTex((NNSG3dResFileHeader *)textureManager->textureSlots[slotIndex].narcData);
@@ -114,8 +120,13 @@ void TextureResourceManager_Free(FieldTextureManager *textureManager)
         return;
     }
 
-    for (int slotIndex = 0; slotIndex < MAX_TEXTURE_KEYS; slotIndex++) {
+    for (int slotIndex = 0; slotIndex < MAX_ANIMATED_TEXTURES; slotIndex++) {
         TextureSlot *textureSlot = &textureManager->textureSlots[slotIndex];
+
+        if (textureSlot->replacedNarcData != NULL) {
+            Heap_Free(textureSlot->replacedNarcData);
+            textureSlot->replacedNarcData = NULL;
+        }
 
         if (textureSlot->narcData == NULL || textureSlot->animationData == NULL) {
             continue;
@@ -136,6 +147,59 @@ void TextureResourceManager_Free(FieldTextureManager *textureManager)
     }
 }
 
+static int TextureResourceManager_FindEntry(const FieldTextureManager *textureManager, const char *name)
+{
+    for (int i = 0; i < (int)textureManager->dataHeader->textureCount; i++) {
+        if (strncmp(textureManager->dataHeader->animationData[i].name, name, sizeof(textureManager->dataHeader->animationData[i].name)) == 0) {
+            return i;
+        }
+    }
+
+    return -1;
+}
+
+BOOL TextureResourceManager_SwapFilm(FieldTextureManager *textureManager, const char *texture, const char *film)
+{
+    if (textureManager == NULL) {
+        return FALSE;
+    }
+
+    int textureIndex = TextureResourceManager_FindEntry(textureManager, texture);
+    int filmIndex = TextureResourceManager_FindEntry(textureManager, film);
+
+    if (textureIndex < 0 || filmIndex < 0) {
+        return FALSE;
+    }
+
+    for (int slotIndex = 0; slotIndex < MAX_ANIMATED_TEXTURES; slotIndex++) {
+        TextureSlot *textureSlot = &textureManager->textureSlots[slotIndex];
+
+        if (textureSlot->narcData == NULL || textureSlot->animationData == NULL || textureSlot->textureIndex != textureIndex) {
+            continue;
+        }
+
+        NARC *narc = NARC_ctor(NARC_INDEX_DATA__FLDTANIME, HEAP_ID_FIELD1);
+
+        if (textureSlot->replacedNarcData != NULL) {
+            Heap_Free(textureSlot->replacedNarcData);
+        }
+
+        textureSlot->replacedNarcData = textureSlot->narcData;
+        textureSlot->narcData = NARC_AllocAndReadWholeMember(narc, filmIndex + 1, HEAP_ID_FIELD1);
+        NARC_dtor(narc);
+
+        textureSlot->textureResource = NNS_G3dGetTex((NNSG3dResFileHeader *)textureSlot->narcData);
+        textureSlot->animationData = &textureManager->dataHeader->animationData[filmIndex];
+        textureSlot->currentFrame = 0;
+        textureSlot->frameCounter = 0;
+
+        VramTransfer_Request(NNS_GFD_DST_3D_TEX_VRAM, (u32)textureSlot->textureData, GetTextureDataVRAMBuffer(textureSlot->textureResource, textureSlot->animationData->animationData[0][0]), textureSlot->textureSize);
+        return TRUE;
+    }
+
+    return FALSE;
+}
+
 void TextureResourceManager_FreeSlot(FieldTextureManager *textureManager, int slotIndex)
 {
     if (textureManager == NULL) {
@@ -144,6 +208,11 @@ void TextureResourceManager_FreeSlot(FieldTextureManager *textureManager, int sl
 
     if (textureManager->textureSlots[slotIndex].narcData) {
         Heap_Free(textureManager->textureSlots[slotIndex].narcData);
+    }
+
+    if (textureManager->textureSlots[slotIndex].replacedNarcData) {
+        Heap_Free(textureManager->textureSlots[slotIndex].replacedNarcData);
+        textureManager->textureSlots[slotIndex].replacedNarcData = NULL;
     }
 
     if (textureManager->textureSlots[slotIndex].animationData != NULL) {
@@ -160,7 +229,7 @@ void TextureResourceManager_FreeAllSlots(FieldTextureManager *textureManager)
         return;
     }
 
-    for (int slotIndex = 0; slotIndex < MAX_TEXTURE_KEYS; slotIndex++) {
+    for (int slotIndex = 0; slotIndex < MAX_ANIMATED_TEXTURES; slotIndex++) {
         TextureResourceManager_FreeSlot(textureManager, slotIndex);
     }
 

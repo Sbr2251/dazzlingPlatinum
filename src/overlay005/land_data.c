@@ -883,8 +883,42 @@ static void LandDataManager_FadeOverpasses(FieldSystem *fieldSystem, LandDataMan
     }
 }
 
+#ifdef SDK_PORT
+// Tells the area data which neighbouring texture sets the maps in memory are drawn with.
+static void LandDataManager_MarkTexturesInUse(LandDataManager *landDataMan)
+{
+    if (landDataMan->areaDataMan == NULL) {
+        return;
+    }
+
+    AreaDataManager_BeginNeighborTextureUse(landDataMan->areaDataMan);
+
+    for (int i = 0; i < QUADRANT_COUNT; i++) {
+        AreaDataManager_MarkNeighborTextureInUse(landDataMan->areaDataMan, LandDataManager_GetChunkAreaDataID(landDataMan->mapMatrix, landDataMan->loadedMaps[i]->mapMatrixIndex));
+    }
+
+    for (int i = 0; i < LAND_DATA_EXTRA_MAP_COUNT_LOCAL; i++) {
+        if (landDataMan->extraMaps[i] != NULL && landDataMan->extraMaps[i]->valid) {
+            AreaDataManager_MarkNeighborTextureInUse(landDataMan->areaDataMan, LandDataManager_GetChunkAreaDataID(landDataMan->mapMatrix, landDataMan->extraMaps[i]->mapMatrixIndex));
+        }
+    }
+
+    for (int i = 0; i < MAP_LAZY_LOADER_MANAGER_COUNT; i++) {
+        if (landDataMan->mapLazyLoaderMan[i].loading) {
+            for (int slot = 0; slot < MAP_LAZY_LOADER_SLOT_COUNT; slot++) {
+                AreaDataManager_MarkNeighborTextureInUse(landDataMan->areaDataMan, LandDataManager_GetChunkAreaDataID(landDataMan->mapMatrix, landDataMan->mapLazyLoaderMan[i].loader.mapMatrixIndexes[slot]));
+            }
+        }
+    }
+}
+#endif
+
 void LandDataManager_Tick(FieldSystem *fieldSystem, LandDataManager *landDataMan)
 {
+#ifdef SDK_PORT
+    LandDataManager_MarkTexturesInUse(landDataMan);
+#endif
+
     LandDataManager_FadeOverpasses(fieldSystem, landDataMan);
 
     // mmap-backed positional NARC reads do not disturb the core loader cursor;

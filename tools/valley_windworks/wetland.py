@@ -45,7 +45,7 @@ STRIPS = {
 }
 # Route 205's river, sampled next door: its blue is deeper and plainer than ours, with diagonal ripple lines.
 # ww_oriverin carries a short blend between the two, and these are the colours it blends from.
-river_in = {"deep": "#2868a8", "blue": "#3f84c4", "ripple": "#6fa8d8", "ours": "#48aed6", "cloud": "#c4e6e2"}
+river_in = {"deep": "#2973b4", "blue": "#3386bc", "ripple": "#73b4de", "ours": "#48aed6", "cloud": "#c4e6e2"}
 
 
 # ---------------------------------------------------------------- drawing helpers

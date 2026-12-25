@@ -2,13 +2,15 @@
 
 A builder starts from the original Platinum chunk every time, takes away what it replaces, and adds pieces drawn on a kit.Piece (one unit is one
 tile, x and z count from the chunk's north-west corner, y 0 is the city's ground, the camera looks north). Texture names start with the city's prefix:
-jcn_ Jubilife, cvs_ Canalave, cvn_ Canalave's north harbour, gnd_ shared ground, flo_ Floaroma, etn_ Eterna; at most 15 letters.
+jcn_ Jubilife, cvs_ Canalave, cvn_ Canalave's north harbour, cvp_ what both parts of Canalave share, gnd_ shared ground, flo_ Floaroma, etn_ Eterna;
+at most 15 letters.
 """
 from __future__ import annotations
 
 import fcntl
 import subprocess
 import sys
+import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -23,7 +25,7 @@ import nsbtx  # noqa: E402
 STOCK = "91260044f5"                                  # the original Platinum maps and textures
 DATA = "res/field/mapmodels/data/map_data_{}.bin"
 SETS = "res/field/mapmodels/texture_sets/map_texture_set_{}.nsbtx"
-PREFIXES = ("cvn_", "cvs_", "etn_", "flo_", "gnd_", "jcn_", "ww_")      # the order they stand in, after everything else
+PREFIXES = ("cvn_", "cvp_", "cvs_", "etn_", "flo_", "gnd_", "jcn_", "ww_")      # the order they stand in, after everything else
 
 
 @contextmanager
@@ -42,13 +44,14 @@ def _group(name):
     return next((i + 1 for i, p in enumerate(PREFIXES) if name.startswith(p)), 0)
 
 
-def texture_set(set_id, textures, prefix, retire=(), replace=None):
+def texture_set(set_id, textures, prefix, retire=(), replace=None, base=None):
     """-> (the shared set's new bytes, material definitions by name, moving pictures).
 
     Ours (kit.tex pictures whose names start with prefix) replace our earlier ones; the other builders' stay as they are, in a fixed order, so every
     builder's --check keeps passing. retire: names of old additions to drop, once no map uses them. replace: {original name: (texture, palette)} nsbtx
-    entries that take an original picture's place (only the ground builder does this)."""
-    old = nsbtx.parse((ROOT / SETS.format(set_id)).read_bytes())
+    entries that take an original picture's place (only the ground builder does this). base: the set's bytes as an earlier call left them, for a
+    builder that puts in pictures of two prefixes; by default the file."""
+    old = nsbtx.parse(base or (ROOT / SETS.format(set_id)).read_bytes())
     mine, defs, moving = kit.pack({}, limit=1 << 20) if not textures else _pack_own(textures)
     new = nsbtx.parse(mine) if textures else {"textures": [], "palettes": []}
     keep = lambda items: [e for e in items if not e["name"].startswith(prefix) and e["name"] not in retire]  # noqa: E731
@@ -89,9 +92,13 @@ def _pack_own(textures):
     return nsbtx.build(parsed["textures"], parsed["palettes"]), out, films
 
 
-def moving_pictures(moving, prefix):
-    """The archive every field map's moving textures live in, with ours in it (names starting with prefix). Everyone else's stay where they are."""
-    header, btnf, files = narc.read_files(kit.ANIMATIONS)
+def moving_pictures(moving, prefix, base=None):
+    """The archive every field map's moving textures live in, with ours in it (names starting with prefix). Everyone else's stay where they are.
+    base: the archive as an earlier call left it (bytes)."""
+    with tempfile.NamedTemporaryFile() as f:
+        f.write(base or kit.ANIMATIONS.read_bytes())
+        f.flush()
+        header, btnf, files = narc.read_files(f.name)
     table, entries, members = files[0], [], []
     later = tuple(p.encode() for p in PREFIXES if p > prefix) + (b"oc_", b"ef_")
     for i, member in enumerate(files[1:]):

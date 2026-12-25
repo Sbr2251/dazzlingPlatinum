@@ -196,6 +196,8 @@ def east(m, L):
         return 32 + .34 * f + .20 * math.sin(math.pi * f) * (.4 + noise(z * .8, y * .5, 97))
 
     for z in range(-15, 32):
+        if 16 <= z <= 21:
+            continue                                  # the gatehouse comes through the cliff here (vb_dress.town_gate)
         h, K = top(z), 5
         for j in range(K):
             y0, y1 = (h + (foot - h) * k / K for k in (j, j + 1))

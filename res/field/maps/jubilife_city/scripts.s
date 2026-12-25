@@ -2090,6 +2090,8 @@ JubilifeCity_Arc1Rally:
     GetPlayerMapPos VAR_0x8004, VAR_0x8005
     AddFreeCamera VAR_0x8004, VAR_0x8005
     FadeOutBGM 0, 20
+    // The live screen tears, goes dark, and the Eclipse eye opens on it while the camera pans up
+    SetJubilifeTVFilm 1
     ApplyFreeCameraMovement JubilifeCity_Arc1Movement_CameraUpToScreen
     WaitMovement
     WaitTime 10, VAR_RESULT
@@ -2171,6 +2173,7 @@ JubilifeCity_Arc1Rally:
     // Fade out before restoring the plaza and returning the camera so nothing pops in or out on 16:9 wide screens
     FadeScreenOut
     WaitFadeScreen
+    SetJubilifeTVFilm 0
     Call JubilifeCity_Arc1RestorePlaza
     ApplyFreeCameraMovement JubilifeCity_Arc1Movement_CameraBackToPlayer
     WaitMovement

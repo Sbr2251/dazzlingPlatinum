@@ -861,6 +861,7 @@ ScriptCommand(SCRCMD_ROLLALPHASLOT,                                        ScrCm
 ScriptCommand(SCRCMD_STARTALPHABATTLE,                                     ScrCmd_StartAlphaBattle)
 ScriptCommand(SCRCMD_CANFITUNIQUEITEMPAIR,                                 ScrCmd_CanFitUniqueItemPair)
 ScriptCommand(SCRCMD_ADDUNIQUEITEMPAIR,                                    ScrCmd_AddUniqueItemPair)
+ScriptCommand(SCRCMD_SETJUBILIFETVFILM,                                    ScrCmd_SetJubilifeTVFilm)
 
 // clang-format on
 

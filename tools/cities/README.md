@@ -25,4 +25,8 @@ Everything is drawn onto the **original** chunks (`city_kit.Chunk`), not onto ea
 | `floaroma.py` | MAP_032, MAP_033, the gatehouse's town side |
 | `eterna.py` | MAP_044..046 |
 
+`area_sets.py` runs last, after any outdoor map or picture changed: it writes each area's own small texture set (088..110) with only the pictures
+its maps use. The sets the builders write (006, 008, 015, 083 ...) are the source, and no area loads them any more. The game holds the player's
+area and all neighbouring ones in 512 KB of texture memory, together with people and props, so every spare picture counts.
+
 Each has `--check`, which proves the shipped files match its source.

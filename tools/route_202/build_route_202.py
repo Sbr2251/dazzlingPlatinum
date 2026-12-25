@@ -11,10 +11,11 @@ One chunk (map_data_014, world x 160..191, z 800..831) on three levels:
   terrain.py            ground, cliffs, steps, trees, planting
   blossom_brook.py      banks, spring, falls, bridge, lanterns, petals
   r202_trail.py         the trail
-  r202_v3_textures.py   appends the falls and blossom palette to area set 006
+  r202_v3_textures.py   the route's own entries in area set 006, for the test to check (it writes nothing)
 
-It also lays the trail's last tiles in Sandgem (map_data_007) and Jubilife (map_data_015), appended to those chunks' models without
-touching anything else in them. Stock materials and tree models come from git at pinned revisions, so re-runs are identical.
+The trail's last tiles in Sandgem and Jubilife belong to the city builders now (tools/cities/ground.py draws the Sandgem end from
+r202_trail's own polygons, and tools/cities/jubilife.py draws the other), so this builder writes the route's chunk alone. It still reads the
+neighbours' permissions, because the trail has to prove it never runs under Sandgem's trees.
 
   python3 tools/route_202/build_route_202.py [--dry-run]
 """
@@ -158,20 +159,6 @@ def add_wayside(F):
         G.soft_shadow(F, x, 1.0, z, 1.15 if x == 12.0 else .42, .52 if x == 12.0 else .34)
 
 
-def build_connector(chunk, chunk_xy, z0, z1):
-    """Append the trail's tiles in a neighbouring chunk to its existing model."""
-    import chunkedit
-    ed = chunkedit.ChunkEdit(DATA.format(chunk), chunk_xy, NEIGHBOUR_REV)
-    mb = MeshBuilder()
-    T.add_trail(G.Face(mb), z0, z1, {T.DIRT_MAT: "r202_dirt", T.EDGE_MAT: "r202_dirtedge"})
-    new = chunkedit.MeshBuilder()
-    new.material("r202_dirt", "nsand", "sandset", (16, 16))
-    new.material("r202_dirtedge", "nsandp", "nsandp", (32, 32))
-    for me in mb.meshes.values():
-        new.meshes[me["material"]].update(me)
-    ed.add(new, {})
-    return ed.pack(mapdata.read_permissions(ed.sec["permissions"]), ed.model_bytes())
-
 
 def verify(P):
     occupied = {}
@@ -192,7 +179,7 @@ def main():
     args = ap.parse_args()
     packed, P, st = build_route_202()
     verify(P)
-    out = {"014": packed, "007": build_connector("007", (5, 26), 32.0, 38.9), "015": build_connector("015", (5, 24), -2.02, 0.0)}
+    out = {"014": packed}
     for chunk, data in out.items():
         if not args.dry_run:
             (ROOT / DATA.format(chunk)).write_bytes(data)

@@ -503,6 +503,24 @@ static BOOL RemasterApplyWeather(RemasterPreset *preset, int mapHeaderID, int bi
 // The bespoke water colours arrive as a small capped tint on the material
 // mask, instead of reviving the colour-mask pass that used to melt these
 // routes' roofs and roads.
+static BOOL RemasterHasDarkNightWater(int mapHeaderID)
+{
+    switch (mapHeaderID) {
+    case MAP_HEADER_VERITY_BLUFFS:
+    case MAP_HEADER_ETERNA_FOREST:
+    case MAP_HEADER_VALLEY_WINDWORKS_OUTSIDE:
+    case MAP_HEADER_CANALAVE_CITY:
+    case MAP_HEADER_JUBILIFE_CITY:
+    case MAP_HEADER_TWINLEAF_TOWN:
+    case MAP_HEADER_SANDGEM_TOWN:
+    case MAP_HEADER_FLOAROMA_TOWN:
+    case MAP_HEADER_ETERNA_CITY:
+        return TRUE;
+    default:
+        return FALSE;
+    }
+}
+
 static void RemasterWaterTint(SIM_RemasterFrame *frame, int mapHeaderID)
 {
     frame->waterTintAmt = 0.0f;
@@ -518,14 +536,14 @@ static void RemasterWaterTint(SIM_RemasterFrame *frame, int mapHeaderID)
         frame->waterTint[1] = 0.40f;
         frame->waterTint[2] = 0.90f;
         frame->waterTintAmt = mapHeaderID == MAP_HEADER_ROUTE_223 ? 0.12f : 0.07f;
-    } else if ((mapHeaderID == MAP_HEADER_VERITY_BLUFFS || mapHeaderID == MAP_HEADER_ETERNA_FOREST || mapHeaderID == MAP_HEADER_VALLEY_WINDWORKS_OUTSIDE) && frame->pointLights > 0.0f) {
+    } else if (frame->pointLights > 0.0f && RemasterHasDarkNightWater(mapHeaderID)) {
         // Once the lamps are lit the river goes dark with the land, or it
         // glows brighter than the windows it should be reflecting.
         frame->waterTint[0] = 0.07f;
         frame->waterTint[1] = 0.15f;
         frame->waterTint[2] = 0.20f;
         // The forest and the Windworks valley have few lamps, so their water goes darker still.
-        frame->waterTintAmt = (mapHeaderID == MAP_HEADER_VERITY_BLUFFS ? 0.26f : 0.52f) * (frame->pointLights < 1.0f ? frame->pointLights : 1.0f);
+        frame->waterTintAmt = (mapHeaderID == MAP_HEADER_ETERNA_FOREST || mapHeaderID == MAP_HEADER_VALLEY_WINDWORKS_OUTSIDE ? 0.52f : 0.26f) * (frame->pointLights < 1.0f ? frame->pointLights : 1.0f);
     }
 }
 
@@ -1095,12 +1113,13 @@ static const RemasterTextureClass sTextureClasses[] = {
     { "ct_h_mado", SIM_REMASTER_MAT_WINDOW },
     { "cvn_foam", SIM_REMASTER_MAT_SHORE },
     { "cvn_lamp", SIM_REMASTER_MAT_LAMP },
-    { "cvn_screen", SIM_REMASTER_MAT_SCREEN },
     { "cvn_water", SIM_REMASTER_MAT_WATER },
     { "cvn_win", SIM_REMASTER_MAT_WINDOW },
+    { "cvp_foam", SIM_REMASTER_MAT_SHORE },
+    { "cvp_lamp", SIM_REMASTER_MAT_LAMP },
+    { "cvp_water", SIM_REMASTER_MAT_WATER },
     { "cvs_foam", SIM_REMASTER_MAT_SHORE },
     { "cvs_lamp", SIM_REMASTER_MAT_LAMP },
-    { "cvs_screen", SIM_REMASTER_MAT_SCREEN },
     { "cvs_water", SIM_REMASTER_MAT_WATER },
     { "cvs_win", SIM_REMASTER_MAT_WINDOW },
     { "d32_s01e", SIM_REMASTER_MAT_SCREEN },
@@ -1121,7 +1140,6 @@ static const RemasterTextureClass sTextureClasses[] = {
     { "ef_stream", SIM_REMASTER_MAT_WATER },
     { "etn_foam", SIM_REMASTER_MAT_SHORE },
     { "etn_lamp", SIM_REMASTER_MAT_LAMP },
-    { "etn_screen", SIM_REMASTER_MAT_SCREEN },
     { "etn_water", SIM_REMASTER_MAT_WATER },
     { "etn_win", SIM_REMASTER_MAT_WINDOW },
     { "ev_crystal", SIM_REMASTER_MAT_SCREEN },
@@ -1134,7 +1152,6 @@ static const RemasterTextureClass sTextureClasses[] = {
     { "ev_water", SIM_REMASTER_MAT_WATER },
     { "flo_foam", SIM_REMASTER_MAT_SHORE },
     { "flo_lamp", SIM_REMASTER_MAT_LAMP },
-    { "flo_screen", SIM_REMASTER_MAT_SCREEN },
     { "flo_water", SIM_REMASTER_MAT_WATER },
     { "flo_win", SIM_REMASTER_MAT_WINDOW },
     { "g_demo_d1", SIM_REMASTER_MAT_SCREEN },
@@ -1146,7 +1163,6 @@ static const RemasterTextureClass sTextureClasses[] = {
     { "gate_3", SIM_REMASTER_MAT_SCREEN },
     { "gnd_foam", SIM_REMASTER_MAT_SHORE },
     { "gnd_lamp", SIM_REMASTER_MAT_LAMP },
-    { "gnd_screen", SIM_REMASTER_MAT_SCREEN },
     { "gnd_water", SIM_REMASTER_MAT_WATER },
     { "gnd_win", SIM_REMASTER_MAT_WINDOW },
     { "gym8_sparc", SIM_REMASTER_MAT_SCREEN },
@@ -1160,7 +1176,6 @@ static const RemasterTextureClass sTextureClasses[] = {
     { "jb_neon", SIM_REMASTER_MAT_SCREEN },
     { "jcn_foam", SIM_REMASTER_MAT_SHORE },
     { "jcn_lamp", SIM_REMASTER_MAT_LAMP },
-    { "jcn_screen", SIM_REMASTER_MAT_SCREEN },
     { "jcn_water", SIM_REMASTER_MAT_WATER },
     { "jcn_win", SIM_REMASTER_MAT_WINDOW },
     { "ko_light", SIM_REMASTER_MAT_LAMP },

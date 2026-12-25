@@ -183,6 +183,9 @@ class Dresser:
             aut = L.surf[z][x] == "aut" or L.surf[z][x] == "mix" and rnd.random() < .5
             self.shrubs.append((px, pz, L.level(x, z), rnd.uniform(.34, .74), aut))
 
+        self.shrubs = [t for t in self.shrubs if not (t[0] >= 124 and 13 < t[1] < 25)]
+        self.trees = [t for t in self.trees if not (t[0] >= 124 and 12 < t[1] < 26)]   # the gatehouse's town front stands clear
+
     # -- planting -------------------------------------------------------------------------------------------------------------
     def _planting(self):
         L, rnd = self.L, random.Random(5)
@@ -434,6 +437,75 @@ def gate_arch(m, x, z0, z1, y):
     m.box("vb_bark", x - .2, y + 2.32, z0 - .5, x + .2, y + 2.62, z1 + .5, .3, 1.6)
 
 
+def town_gate(m):
+    """The gatehouse's east end, carried through the cliff to Floaroma's lawn.
+
+    Chunk-local tiles, so x 32 is the town boundary and the lawn beyond it is drawn at y 4, a tile
+    below the gate plateau. The same plaster, sandstone and roof run straight on from the building
+    the Bluffs see; the arched doorway at z 19 is where the town's warp tiles (658, 659) lead.
+    """
+    x0, x1, z0, z1, zc = 28.8, 32.0, 15.6, 22.2, 18.9
+    m.box("vb_sandstone", x0, 3.86, z0 - .06, x1 + .06, 5.42, z1 + .06, 2.5, .8)      # stone ground storey takes up the fall
+    m.box("vb_plaster", x0, 5.40, z0, x1, 7.38, z1, 2.5, 1.0)
+    m.box("vb_sandstone", x0 - .04, 5.34, z0 - .10, x1 + .10, 5.50, z1 + .10, 2.5, .2)  # string course
+    for qz in (z0, z1):                                                                # east corner quoins, as at the west end
+        m.box("vb_sandstone", x1 - .24, 3.86, qz - .24, x1 + .24, 7.42, qz + .24, .4, 1.6)
+    for z, top in ((15.15, 6.55), (22.65, 6.15)):                                      # retaining wings where the cliff meets the walls
+        m.box("vb_sandstone", 31.55, 3.86, z - .45, 32.18, top, z + .45, .5, 1.2)
+        m.box("vb_sandstone", 31.48, top, z - .52, 32.25, top + .14, z + .52, .5, .2)
+    # the doorway: a dark arched opening in a projecting sandstone surround, with worn steps to the lawn
+    d = 19.0
+    m.box("vb_sandstone", x1 - .04, 3.96, d - 1.62, x1 + .20, 6.42, d - 1.30, .25, 1.2)
+    m.box("vb_sandstone", x1 - .04, 3.96, d + 1.30, x1 + .20, 6.42, d + 1.62, .25, 1.2)
+    m.box("vb_sandstone", x1 - .04, 6.14, d - 1.66, x1 + .22, 6.46, d + 1.66, 1.0, .25)
+    m.box("vb_sandstone", x1 - .04, 6.08, d - .30, x1 + .27, 6.52, d + .30, .3, .3)     # keystone
+    m.quad("vb_portal", (x1 + .13, 6.18, d + 1.32), (x1 + .13, 4.04, d + 1.32),
+           (x1 + .13, 4.04, d - 1.32), (x1 + .13, 6.18, d - 1.32), [(0, 0), (0, 1), (1, 1), (1, 0)])
+    for s in (-1, 1):                                                                  # open timber doors, folded back against the reveal
+        m.box("vb_plank", x1 + .10, 4.06, d + s * 1.02 - .26, x1 + .18, 5.95, d + s * 1.02 + .26, .4, .9)
+    m.box("vb_sandstone", x1 - .1, 3.94, d - 1.55, x1 + .62, 4.10, d + 1.55, 1.0, .2)
+    m.flat("vb_sandstone", x1, d - 1.75, x1 + 1.15, d + 1.75, 4.035, (0, 0, .6, 1.75))
+    for wz in (16.65, 21.35):                                                          # a lit window each side of the door
+        m.box("vb_bark", x1 - .02, 5.78, wz - .36, x1 + .14, 6.72, wz + .36, .4, .5)
+        m.quad("vb_lamp", (x1 + .16, 6.62, wz + .28), (x1 + .16, 5.88, wz + .28),
+               (x1 + .16, 5.88, wz - .28), (x1 + .16, 6.62, wz - .28), [(.02, .02), (.02, .98), (.98, .98), (.98, .02)])
+        m.box("vb_plank", x1 + .02, 5.56, wz - .42, x1 + .28, 5.80, wz + .42, .5, .2)  # flower box
+        m.flat("vb_fl_mix", x1 + .02, wz - .40, x1 + .28, wz + .40, 5.83, (0, 0, .3, 1))
+    for wx in (29.9, 31.2):                                                            # high south windows, over the hill against the wall
+        m.box("vb_bark", wx - .42, 6.36, z1 - .02, wx + .42, 7.28, z1 + .14, .4, .5)
+        m.quad("vb_lamp", (wx - .34, 7.20, z1 + .16), (wx - .34, 6.44, z1 + .16),
+               (wx + .34, 6.44, z1 + .16), (wx + .34, 7.20, z1 + .16), [(.02, .02), (.02, .98), (.98, .98), (.98, .02)])
+    for tx in (29.25, 30.55, 31.75):                                                   # timber studs, matching the old front
+        m.box("vb_bark", tx - .10, 5.40, z1 - .02, tx + .10, 7.38, z1 + .10, .2, .8)
+
+    # a porch over the town door: stone pillars, a gabled tile roof and a lantern, so the entrance
+    # reads from the lane even though the wall itself is nearly edge-on to the camera
+    for pz in (17.35, 20.65):
+        m.box("vb_sandstone", 32.55, 3.94, pz - .20, 32.95, 6.55, pz + .20, .4, 1.4)
+        m.box("vb_sandstone", 32.48, 6.55, pz - .27, 33.02, 6.72, pz + .27, .4, .2)
+    m.box("vb_bark", 32.62, 6.60, 17.15, 32.88, 6.86, 20.85, .3, 1.4)         # the beam the pillars carry
+    for s in (-1, 1):
+        m.box("vb_bark", 31.95, 6.60, 19.0 + s * 1.65 - .10, 32.90, 6.84, 19.0 + s * 1.65 + .10, .5, .2)
+    m.quad("vb_roof", (31.85, 7.55, 19.0), (31.85, 6.82, 20.95), (33.10, 6.82, 20.95), (33.10, 7.55, 19.0),
+           [(0, 0), (0, .8), (.8, .8), (.8, 0)])
+    m.quad("vb_roof", (33.10, 7.55, 19.0), (33.10, 6.82, 17.05), (31.85, 6.82, 17.05), (31.85, 7.55, 19.0),
+           [(.8, 0), (.8, .8), (0, .8), (0, 0)])
+    m.box("vb_roof", 31.80, 7.48, 18.88, 33.14, 7.62, 19.12, .8, .2)
+    m.tri("vb_plaster", (33.02, 6.86, 20.85), (33.02, 6.86, 17.15), (33.02, 7.52, 19.0), [(0, .6), (1, .6), (.5, 0)])
+    m.box("vb_bark", 32.66, 6.28, 20.78, 32.84, 6.62, 20.86, .15, .2)         # the lantern by the south pillar
+    m.box("vb_lamp", 32.60, 5.82, 20.66, 32.90, 6.30, 20.96, 1, 1)
+    m.box("vb_bark", 32.56, 6.30, 20.62, 32.94, 6.40, 21.0, .2, .15)
+    m.box("vb_sandstone", 28.85, 8.0, 18.55, 29.55, 9.15, 19.25, .4, .8)      # a chimney where the two roofs meet
+    m.box("vb_sandstone", 28.78, 9.15, 18.48, 29.62, 9.32, 19.32, .4, .2)
+    rx1, rz0, rz1 = 32.24, z0 - .28, z1 + .28                                          # the hipped roof runs on to the town eave
+    m.quad("vb_roof", (28.9, 8.565, zc), (28.9, 7.365, rz1), (rx1, 7.36, rz1), (rx1 - .72, 8.56, zc),
+           [(2.2, 0), (2.2, 1.4), (4.6, 1.4), (4.6, 0)])
+    m.quad("vb_roof", (rx1 - .72, 8.56, zc), (rx1, 7.36, rz0), (28.9, 7.365, rz0), (28.9, 8.565, zc),
+           [(4.6, 0), (4.6, 1.4), (2.2, 1.4), (2.2, 0)])
+    m.tri("vb_roof", (rx1, 7.36, rz1), (rx1, 7.36, rz0), (rx1 - .72, 8.56, zc), [(0, .9), (1.2, .9), (.6, 0)])
+    m.box("vb_roof", 28.6, 8.46, zc - .12, rx1 - .70, 8.62, zc + .12, 2.4, .2)
+
+
 def landmarks(m, mid):
     if mid == 682:
         for x0, x1 in ((-14, -7), (-7, 0), (0, 4.2)):
@@ -475,3 +547,4 @@ def landmarks(m, mid):
     else:
         mill(m, 107.6 - 96, 4.35, 12.8, 1.34)
         G5.stamp_floaroma_gatehouse(m, 24.8, 29.0, 15.6, 22.2, 5.0)
+        town_gate(m)

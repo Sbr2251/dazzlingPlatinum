@@ -206,7 +206,7 @@ static BOOL AreaData_EvictLRUNeighborTexture(AreaDataManager *areaDataManager)
     u32 oldestTick = 0;
 
     for (int i = 0; i < AREA_DATA_NEIGHBOR_TEX_CACHE_SIZE; i++) {
-        if (areaDataManager->neighborTexCache[i].mapTextureFile != NULL) {
+        if (areaDataManager->neighborTexCache[i].mapTextureFile != NULL && !areaDataManager->neighborTexCache[i].inUse) {
             if (lruIndex < 0 || areaDataManager->neighborTexCache[i].lastUsedTick < oldestTick) {
                 lruIndex = i;
                 oldestTick = areaDataManager->neighborTexCache[i].lastUsedTick;
@@ -297,6 +297,7 @@ NNSG3dResTex *AreaDataManager_GetNeighborMapTexture(AreaDataManager *areaDataMan
         NeighborMapTextureCacheEntry *entry = &areaDataManager->neighborTexCache[i];
         if (entry->mapTextureFile != NULL && entry->mapTextureArchiveID == neighborAreaData.mapTextureArchiveID) {
             entry->lastUsedTick = ++areaDataManager->neighborTexCacheTick;
+            entry->inUse = TRUE;
             return entry->mapTexture;
         }
     }
@@ -367,8 +368,25 @@ NNSG3dResTex *AreaDataManager_GetNeighborMapTexture(AreaDataManager *areaDataMan
     areaDataManager->neighborTexCache[slotIndex].mapTexture = tex;
     areaDataManager->neighborTexCache[slotIndex].texAnimMan = texAnimMan;
     areaDataManager->neighborTexCache[slotIndex].lastUsedTick = ++areaDataManager->neighborTexCacheTick;
+    areaDataManager->neighborTexCache[slotIndex].inUse = TRUE;
 
     return tex;
+}
+
+void AreaDataManager_BeginNeighborTextureUse(AreaDataManager *areaDataManager)
+{
+    for (int i = 0; i < AREA_DATA_NEIGHBOR_TEX_CACHE_SIZE; i++) {
+        areaDataManager->neighborTexCache[i].inUse = FALSE;
+    }
+}
+
+void AreaDataManager_MarkNeighborTextureInUse(AreaDataManager *areaDataManager, int areaDataArchiveID)
+{
+    for (int i = 0; i < AREA_DATA_NEIGHBOR_TEX_CACHE_SIZE; i++) {
+        if (areaDataManager->neighborTexCache[i].mapTextureFile != NULL && areaDataManager->neighborTexCache[i].areaDataArchiveID == areaDataArchiveID) {
+            areaDataManager->neighborTexCache[i].inUse = TRUE;
+        }
+    }
 }
 
 void AreaDataManager_TickNeighborTextureAnimations(AreaDataManager *areaDataManager)

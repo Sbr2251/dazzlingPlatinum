@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Append what Route 202 v3 needs to area texture set 006 (append only; every existing entry stays byte for byte).
+"""What Route 202 v3 needs in area texture set 006, as entries rather than as a whole file.
+
+Set 006 is shared by Twinleaf, Sandgem, Jubilife, this route and Route 219, and the city builders write it through
+tools/cities/city_kit.py now, so this module doesn't write anything. It used to rebuild the whole set from a pinned
+revision, which would overwrite their work if anyone ran it. test_route_202.py calls entries() and checks that these
+pictures are still in the shipped set, unchanged.
 
   vb_falls, vb_foam, vb_eddy   the project's own Verity Bluffs water, copied from set 083. fldtanime animates textures by name,
                                so the falls, spray and rings move here with no new animation entry.
@@ -10,7 +15,6 @@
 """
 from __future__ import annotations
 
-import argparse
 import subprocess
 import sys
 from pathlib import Path
@@ -31,10 +35,10 @@ def git(rel):
     return subprocess.check_output(["git", "show", f"{BASE_REV}:{rel}"], cwd=ROOT)
 
 
-def build() -> bytes:
+def entries():
+    """(textures, palettes) this route owns in set 006."""
     base = git(SETS.format("006"))
     s, src = nsbtx.parse(base), nsbtx.parse(git(SETS.format("083")))
-    names = {e["name"] for e in s["textures"] + s["palettes"]}
     T, P = ({e["name"]: e for e in src[k]} for k in ("textures", "palettes"))
     tex = [dict(T[n]) for n in WATER]
     pal = [dict(P[n]) for n in WATER]
@@ -64,26 +68,13 @@ def build() -> bytes:
             a, b, f = (deep, mid, t * 2) if t < .5 else (mid, high, t * 2 - 1)
             out_c.append(nsbtx.bgr555(tuple(round(a[k] + (b[k] - a[k]) * f) for k in range(3))))
         pal.append(dict(name=name.replace("vb_", "r202_"), colors=out_c, pltt4=0))
-    assert not {t["name"] for t in s["textures"]} & {e["name"] for e in tex}
-    for e in s["textures"] + s["palettes"] + tex + pal:
+    for e in tex + pal:
         e.pop("off", None)
-    out = nsbtx.build(s["textures"] + tex, s["palettes"] + pal, pal_flag=s["header"]["pal_flag"])
-    a, b = nsbtx.parse(base), nsbtx.parse(out)
-    BT, BP = {t["name"]: t for t in b["textures"]}, {p["name"]: p for p in b["palettes"]}
-    for t in a["textures"]:
-        assert all(BT[t["name"]][k] == t[k] for k in ("data", "fmt", "w", "h", "c0")), t["name"]
-    for p in a["palettes"]:
-        assert BP[p["name"]]["data"].startswith(p["data"]), p["name"]
-    used = sum(nsbtx.vram_usage(b))
-    assert used <= VRAM_LIMIT, used
-    print(f"set 006: +{len(tex)} textures, +{len(pal)} palettes, VRAM {sum(nsbtx.vram_usage(a))} -> {used} B, existing entries unchanged")
-    return out
+        e.pop("data", None) if "colors" in e else None
+    return tex, pal
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--dry-run", action="store_true")
-    args = ap.parse_args()
-    data = build()
-    if not args.dry_run:
-        (ROOT / SETS.format("006")).write_bytes(data)
+    textures, palettes = entries()
+    print("Route 202 owns", ", ".join(t["name"] for t in textures), "and", ", ".join(p["name"] for p in palettes))
+    print("This module writes nothing; tools/cities/city_kit.py owns set 006 and test_route_202.py checks these entries.")

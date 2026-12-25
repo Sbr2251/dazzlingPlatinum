@@ -69,6 +69,7 @@
 #include "overlay005/script_message.h"
 #include "overlay005/signpost.h"
 #include "overlay005/size_contest.h"
+#include "overlay005/texture_resource_manager.h"
 #include "overlay005/vs_seeker.h"
 #include "overlay006/elevator_animation.h"
 #include "overlay006/great_marsh_tram.h"
@@ -354,6 +355,7 @@ static BOOL ScrCmd_MoveCamera(ScriptContext *ctx);
 static BOOL ScrCmd_CineCamTo(ScriptContext *ctx);
 static BOOL ScrCmd_CineCamReturn(ScriptContext *ctx);
 static BOOL ScrCmd_CineWaitCamera(ScriptContext *ctx);
+static BOOL ScrCmd_SetJubilifeTVFilm(ScriptContext *ctx);
 static BOOL ScriptContext_CineCameraDone(ScriptContext *ctx);
 static BOOL ScrCmd_SetObjectFlagIsPersistent(ScriptContext *ctx);
 static BOOL ScrCmd_SetMovementType(ScriptContext *ctx);
@@ -2594,6 +2596,14 @@ static BOOL ScrCmd_CineWaitCamera(ScriptContext *ctx)
 
     ScriptContext_Pause(ctx, ScriptContext_CineCameraDone);
     return TRUE;
+}
+
+static BOOL ScrCmd_SetJubilifeTVFilm(ScriptContext *ctx)
+{
+    u16 film = ScriptContext_GetVar(ctx);
+
+    TextureResourceManager_SwapFilm(ctx->fieldSystem->unk_04->unk_10, "jcn_screen", film == 1 ? "jcn_eclipse" : "jcn_screen");
+    return FALSE;
 }
 
 static BOOL ScriptContext_CineCameraDone(ScriptContext *ctx)

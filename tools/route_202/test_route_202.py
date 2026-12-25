@@ -29,13 +29,18 @@ def main() -> int:
     packed, P, _ = R.build_route_202()
     shipped = (ROOT / R.DATA.format("014")).read_bytes()
     check("chunk_is_reproducible", packed == shipped, "run build_route_202.py")
-    check("sandgem_connector_is_reproducible", R.build_connector("007", (5, 26), 32.0, 38.9) == (ROOT / R.DATA.format("007")).read_bytes())
-    check("jubilife_connector_is_reproducible", R.build_connector("015", (5, 24), -2.02, 0.0) == (ROOT / R.DATA.format("015")).read_bytes())
-    for chunk in ("007", "015"):
-        a, b = mapdata.unpack(R.git_chunk(chunk, R.NEIGHBOUR_REV)), mapdata.unpack((ROOT / R.DATA.format(chunk)).read_bytes())
-        check(f"{chunk}_only_gains_a_path", all(a[k] == b[k] for k in ("permissions", "props", "bdhc")))
+    # The connector chunks and the shared ground belong to the city builders now, and set 006 is
+    # shared by half the region, so nobody can claim it byte for byte. What this route can still
+    # promise is that its own entries are in the set and haven't been repainted under it.
     import r202_v3_textures
-    check("texture_set_is_reproducible", r202_v3_textures.build() == (ROOT / r202_v3_textures.SETS.format("006")).read_bytes())
+    textures, palettes = r202_v3_textures.entries()
+    shipped_set = r202_v3_textures.nsbtx.parse((ROOT / r202_v3_textures.SETS.format("006")).read_bytes())
+    have_t = {t["name"]: t for t in shipped_set["textures"]}
+    have_p = {p["name"]: p for p in shipped_set["palettes"]}
+    for t in textures:
+        check(f"texture_{t['name']}", t["name"] in have_t and all(have_t[t["name"]][k] == t[k] for k in ("data", "fmt", "w", "h", "c0")))
+    for p in palettes:
+        check(f"palette_{p['name']}", p["name"] in have_p and have_p[p["name"]]["colors"][:len(p["colors"])] == p["colors"])
 
     sec = mapdata.unpack(shipped)
     grid = mapdata.read_permissions(sec["permissions"])

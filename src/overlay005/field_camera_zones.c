@@ -443,27 +443,24 @@ static const CameraZone sCameraZones[] = {
         .gen5Only = TRUE,
     },
     {
-        // Jubilife City: Metropolitan Central Boulevard & Skyline Vista.
-        // Walking north past the South Intersection (z=780) toward Central Plaza
-        // and Jubilife TV (z=756..744) gently tilts the Gen 5 camera toward -30.5 deg
-        // so the overhead LED archways, glass skyline, and skybox frame the avenue.
+        // Jubilife City: from the plaza the camera looks up at the live screen over Jubilife TV.
         .mapHeaderID = MAP_HEADER_JUBILIFE_CITY,
         .axis = CAMERA_ZONE_AXIS_Z,
         .fadeTiles = 3,
-        .x0 = 165,
+        .x0 = 158,
         .z0 = 743,
         .x1 = 181,
         .z1 = 782,
         .progressStart = 782,
-        .progressEnd = 758,
-        .pitchDelta = F32_DEG_TO_IDX(16.0),
+        .progressEnd = 762,
+        .pitchDelta = F32_DEG_TO_IDX(11.0),
         .yawDelta = 0,
-        .distanceDelta = FX32_CONST(-105.0),
+        .distanceDelta = FX32_CONST(-35.0),
         .fovDelta = F32_DEG_TO_IDX(2.5),
         .nearDelta = FX32_CONST(-20.0),
         .farDelta = FX32_CONST(600.0),
-        .targetOffsetY = FX32_CONST(12.0),
-        .targetOffsetZ = FX32_CONST(-6.0),
+        .targetOffsetY = FX32_CONST(30.0),
+        .targetOffsetZ = FX32_CONST(-32.0),
         .horizonWeight = FX32_ONE,
         .gen5Only = TRUE,
     },
@@ -648,6 +645,24 @@ static const CameraZone sCameraZones[] = {
         .gen5Only = TRUE,
     },
     {
+        // Sandgem Town, the way down to the beach: the camera drops back and looks ahead to the south, so the sea comes
+        // into view before the player leaves town.
+        .mapHeaderID = MAP_HEADER_SANDGEM_TOWN,
+        .axis = CAMERA_ZONE_AXIS_Z,
+        .fadeTiles = 3,
+        .x0 = 174,
+        .z0 = 850,
+        .x1 = 190,
+        .z1 = 863,
+        .progressStart = 850,
+        .progressEnd = 858,
+        .pitchDelta = F32_DEG_TO_IDX(3.0),
+        .distanceDelta = FX32_CONST(90.0),
+        .fovDelta = F32_DEG_TO_IDX(1.0),
+        .targetOffsetZ = FX32_CONST(56.0),
+        .gen5Only = TRUE,
+    },
+    {
         // Floaroma Town: Floral Meadow & Central Square.
         // Chunks (5,19)-(5,20) -> tiles (160..191, 608..671). Fades to 0 cleanly
         // before Fuego Ironworks (z=608), Route 205 (x=191), and Route 204 (z=671).
@@ -696,26 +711,23 @@ static const CameraZone sCameraZones[] = {
         .gen5Only = TRUE,
     },
     {
-        // Eterna City: Ancient Statue & Galactic Plaza.
-        // Chunks (9,16)-(10,16) -> tiles (288..351, 512..543). Fades to 0 cleanly
-        // before Route 205 (x=288) and Route 211 (x=351) seams.
+        // Eterna City: pulled back and looking up a little, so the Haven's roof and the statue on its hill stand
+        // whole in view. Fades out before the Route 206 gate and both side exits.
         .mapHeaderID = MAP_HEADER_ETERNA_CITY,
         .axis = CAMERA_ZONE_AXIS_Z,
-        .fadeTiles = 4,
-        .x0 = 296,
-        .z0 = 518,
-        .x1 = 342,
-        .z1 = 538,
+        .fadeTiles = 5,
+        .x0 = 294,
+        .z0 = 516,
+        .x1 = 344,
+        .z1 = 565,
         .progressStart = 0,
         .progressEnd = 0,
-        .pitchDelta = F32_DEG_TO_IDX(8.0),
-        .yawDelta = 0,
-        .distanceDelta = FX32_CONST(20.0),
-        .fovDelta = F32_DEG_TO_IDX(1.2),
-        .nearDelta = 0,
-        .farDelta = FX32_CONST(550.0),
-        .targetOffsetY = FX32_CONST(10.0),
-        .targetOffsetZ = FX32_CONST(-10.0),
+        .pitchDelta = F32_DEG_TO_IDX(7.0),
+        .distanceDelta = FX32_CONST(58.0),
+        .fovDelta = F32_DEG_TO_IDX(1.8),
+        .farDelta = FX32_CONST(600.0),
+        .targetOffsetY = FX32_CONST(20.0),
+        .targetOffsetZ = FX32_CONST(-24.0),
         .horizonWeight = FX32_ONE,
         .gen5Only = TRUE,
     },

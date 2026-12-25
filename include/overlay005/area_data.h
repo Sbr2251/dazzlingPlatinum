@@ -9,7 +9,8 @@
 
 #ifdef SDK_PORT
 #define MAX_MAP_PROP_MODEL_FILES 1024
-#define AREA_DATA_NEIGHBOR_TEX_CACHE_SIZE 4
+// Texture sets of neighbouring areas held at once. Must cover every area around the player: at Floaroma that is six.
+#define AREA_DATA_NEIGHBOR_TEX_CACHE_SIZE 12
 
 typedef struct NeighborMapTextureCacheEntry {
     int areaDataArchiveID;
@@ -18,6 +19,7 @@ typedef struct NeighborMapTextureCacheEntry {
     NNSG3dResTex *mapTexture;
     FieldTextureManager *texAnimMan;
     u32 lastUsedTick;
+    BOOL inUse; // a loaded map is drawn with it, so it can't be evicted
 } NeighborMapTextureCacheEntry;
 #else
 #define MAX_MAP_PROP_MODEL_FILES 768
@@ -70,6 +72,9 @@ int AreaDataManager_GetMapPropModelID(const AreaDataManager *areaDataManager, co
 BOOL AreaDataManager_HasMapPropModelFile(const AreaDataManager *areaDataManager, const int mapPropModelID);
 #ifdef SDK_PORT
 NNSG3dResTex *AreaDataManager_GetNeighborMapTexture(AreaDataManager *areaDataManager, int areaDataArchiveID);
+// Call Begin, then Mark for every loaded map's area: only unmarked sets make room for new ones.
+void AreaDataManager_BeginNeighborTextureUse(AreaDataManager *areaDataManager);
+void AreaDataManager_MarkNeighborTextureInUse(AreaDataManager *areaDataManager, int areaDataArchiveID);
 void AreaDataManager_TickNeighborTextureAnimations(AreaDataManager *areaDataManager);
 #endif
 

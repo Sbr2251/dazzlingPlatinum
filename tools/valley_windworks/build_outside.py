@@ -81,7 +81,7 @@ def rocky(x, z):
 
 def lawn_edge(z):
     """Where Route 205's lawn gives way to ours: round the meadow mound, never across open ground."""
-    return {49: 10.5, 50: 9.5, 51: 8.0, 52: 7.0, 53: 7.5, 54: 7.0, 55: 7.5, 56: 8.5, 57: 9.5, 58: 10.5}.get(int(z), 0.0)
+    return {49: 11.5, 50: 9.0, 51: 10.0, 52: 7.5, 53: 8.5, 54: 7.0, 55: 8.0, 56: 7.5, 57: 10.0, 58: 9.0}.get(int(z), 0.0)
 WET = ["ww_wlawn", "ww_wmeadow", "ww_wtrail", "ww_wlip", "ww_wrock", "ww_wrocktop", "ww_wrockfoot", "ww_wmud",
        "ww_wcobble", "ww_ostill", "ww_oriver", "ww_oriverin", "ww_ofoam", "ww_ofalls", "ww_ofallfoam", "ww_wtall"]
 
@@ -137,20 +137,25 @@ def our_textures():
     steel = np.clip(np.round(5.2 + _noise(32, 32, 4, 4, 37) * .5 + (yy < 4) * 1.5 - (yy > 27) * 1.5), 2, 9).astype(int)
     steel = np.where((xx % 16 == 0) | (yy == 0), 2, steel)
     steel = np.where((xx % 16 == 3) & ((yy == 5) | (yy == 26)), 8, steel)
-    # Route 205's river becoming ours, over ten tiles and without any sky in it. Wetland's blend
-    # carries clouds, and at this width they gather into one white blob; the flowing river this
-    # hands over to is close in tone, so streaks and their fading ripples are enough.
-    yy, xx = np.mgrid[:32, :64].astype(float)
-    depth = _noise(32, 64, 3, 4, 121) + _noise(32, 64, 6, 8, 122) * .5
-    streak = _noise(32, 64, 10, 3, 123) + _noise(32, 64, 16, 6, 124) * .4
+    # Route 205's river becoming ours, over sixteen tiles and without any sky in it. The neighbours'
+    # sea came back with Platinum's bold diagonal stripes when the shared ground was repainted
+    # (tools/cities/ground.py), so the blend starts as that sea -- same angle, same 16-texel period,
+    # same colours -- and lets the stripe contrast drain away as our streaks take over. Recolouring
+    # the old blend couldn't have fixed it, because its ripples ran the wrong way and it carried only
+    # four texels a tile. At 256 wide it's 16 a tile, like the sea beside it, and the southeast
+    # stream gets the same picture backwards for free.
+    yy, xx = np.mgrid[:32, :256].astype(float)
+    depth = _noise(32, 256, 3, 16, 121) + _noise(32, 256, 6, 32, 122) * .5
+    streak = _noise(32, 256, 10, 12, 123) + _noise(32, 256, 16, 24, 124) * .4
     blend = []
     for f in range(8):
-        k = np.clip(xx / 64, 0, 1)
+        k = np.clip((xx / 256 - .06) / .82, 0, 1)
         k = k * k * (3 - 2 * k)
-        shift = 32 * f / 8
-        ripple = np.sin(2 * math.pi * (((yy - shift) % 32) / 8 + xx / 22) + depth)
-        img = np.clip(np.round(1.8 + k * 1.9 + depth * .7 + streak * k * .8 + ripple * (.7 - k * .45)), 0, 7).astype(int)
-        img = np.where((k < .6) & (ripple > .94), 6, img)
+        stripes = np.sin(2 * math.pi * ((xx - yy - 2 * f) / 16) + depth * .7) \
+            + .45 * np.sin(2 * math.pi * ((xx - yy - 2 * f) / 8))
+        sea = 2.6 + stripes * 1.9 + depth * .4
+        river = 6.2 + depth * .8 + streak * 1.1 + np.sin(2 * math.pi * ((yy - 4 * f) / 13 + xx / 90)) * .35
+        img = np.clip(np.round(sea * (1 - k) + river * k), 0, 11).astype(int)
         blend.append(img)
     lamp = np.full((16, 16), 5, int); lamp[2:14, 2:14] = 7; lamp[5:11, 5:11] = 8
     notice = np.full((32, 32), 2, int); notice[3:29, 3:29] = 6; notice[6:14, 6:15] = 8; notice[6:14, 18:26] = 7; notice[17:26, 6:26] = 8
@@ -159,7 +164,7 @@ def our_textures():
                            "1d3a4a 24485c 2c566e", "soft"),
         "ww_lamp": kit.tex(lamp, "2a2f36 4a4238 7a5c2e a87e36 d8a83e f0c85a f8dc82 fceca8 fff6c8", lit=False),
         "ww_notice": kit.tex(notice, "2d1e10 422c18 54391f 785430 9a7346 b99365 d8c8a8 e8ddc0 f4ecd4"),
-        "ww_oblend": kit.tex(blend[0], "286e9c 3282b0 3e94bc 4ea4c6 63b2ce 7abed2 93c8d6 a9d2d8",
+        "ww_oblend": kit.tex(blend[0], "2973b4 2e7eb8 3386bc 3d90c2 4a9ccd 5aa4d5 67aed8 73b4de 7fc0e0 8bcde6 a5dbe9 c5e6ee",
                              frames=blend, ticks=5),
         "ww_turf": kit.tex(turf, "000000 2c5a2e 3a7038 417f3e 508f46 5f9f4e 6cad57 7aba61 8ac76e 9bd47e", "cut"),
         "ww_shade": kit.tex(np.full((8, 8), 1), "1d2c20 1d2c20", alpha=13),
@@ -693,10 +698,13 @@ def humps(m):
                 w = r * (1 + .09 * math.sin(3 * t + cx) + .05 * math.sin(5 * t + cz))
                 ring.append((m.X(cx + rx * w * math.cos(t)), y, cz + rz * w * math.sin(t)))
             rings.append(ring)
+        # The meadow mound wears the meadow, not the pale lawn: Route 205's stock lawn runs up to
+        # this hump, and the lawn picture made it read as a flat apron in front of a striped hill.
+        mat, r = ("ww_wmeadow", .25) if cx < 16 else ("ww_wlawn", .125)
         for a, b in zip(rings, rings[1:]):
             for q in range(24):
                 pts = [a[q], a[q + 1], b[q + 1], b[q]]
-                m.up("ww_wlawn", pts, [((q2[0] + m.cx0) * .125, q2[2] * .125) for q2 in pts])
+                m.up(mat, pts, [((q2[0] + m.cx0) * r, q2[2] * r) for q2 in pts])
 
 
 def south_slope(m):
@@ -717,7 +725,9 @@ def south_slope(m):
             continue
         for d, e in zip(ds, ds[1:]):
             pts = [at(a, d), at(a, e), at(b, e), at(b, d)]
-            mat, r = "ww_wlawn", .125
+            # West of a wandering line the slope wears the meadow too, for the same reason the
+            # mound does; the line moves with depth so it never reads as a tile edge.
+            mat, r = ("ww_wmeadow", .25) if a < 15 + 2.5 * math.sin(d * .7) + 1.2 * math.sin(d * 1.9) else ("ww_wlawn", .125)
             m.up(mat, pts, [((q[0] + m.cx0) * r, q[2] * r) for q in pts])
     for cx, d in ((22, 4.0), (38, 6.0), (52, 4.5)):       # wide ochre outcrops, half sunk in the grass
         if not m.cx0 <= cx < m.cx0 + 32:
