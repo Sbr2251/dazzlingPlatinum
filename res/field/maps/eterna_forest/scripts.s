@@ -597,6 +597,25 @@ EternaForest_AlphaEncounter:
     Message EternaForest_Text_AlphaBackedOff
     WaitABPadPress
     CloseMessage
+    AlphaPostWinAuraPulse VAR_RESULT
+    GoToIfEq VAR_RESULT, 1, EternaForest_AlphaResonance
+    GoToIfEq VAR_RESULT, 2, EternaForest_AlphaAuraUnlocked
+    ReleaseAll
+    End
+
+EternaForest_AlphaResonance:
+    Message EternaForest_Text_AlphaResonance
+    WaitABPadPress
+    CloseMessage
+    ReleaseAll
+    End
+
+EternaForest_AlphaAuraUnlocked:
+    PlayFanfare SEQ_FANFA4_sseq
+    WaitFanfare
+    Message EternaForest_Text_AlphaAuraUnlocked
+    WaitABPadPress
+    CloseMessage
     ReleaseAll
     End
 

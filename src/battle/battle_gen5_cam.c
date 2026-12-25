@@ -373,6 +373,8 @@ typedef struct Gen5CamState {
 
     BOOL isTrainerBattle;
     BOOL isDoubles;
+    BOOL isOneVsTwo;
+    float allySlide;
     BOOL everVisible[SIM_BATTLE3D_MAX_BATTLERS];
     BOOL enemySendOutDone;
     BOOL playerThrowDone;
@@ -503,7 +505,7 @@ float BattleGen5Cam_GetElevation(int battler)
     if (battler < 0 || battler >= SIM_BATTLE3D_MAX_BATTLERS) {
         return 0.0f;
     }
-    if (sG5.isDoubles) {
+    if (sG5.isDoubles && !(sG5.isOneVsTwo && battler == 0)) {
         return ElevationWorld(battler, ((battler & 1) == 0), (battler & 1) ? 1.04f : 0.96f);
     }
     return (battler & 1) ? ElevationWorld(battler, FALSE, SINGLE_ENEMY_MON_SCALE * sG5.scaleMul[1])
@@ -1088,9 +1090,22 @@ static void StartApproach(void)
     TimingLog("approach_start", 0);
 }
 
+// Exact pad midpoints of kDoublePos for 1v2 Alpha / Totem battles (doubles camera!)
+static const float kOneVsTwoPlayerPos[3] = { 0.40f, 0x666 / 4096.0f, 6.80f };
+static const float kOneVsTwoEnemyPos[3]  = { 0.11f, 0x666 / 4096.0f, -10.95f };
+
 static void BattlerBase(int battler, float out[3])
 {
-    if (sG5.isDoubles) {
+    if (sG5.isOneVsTwo) {
+        int slot = battler & 3;
+        if (slot == 0) {
+            Vec3Copy(out, kOneVsTwoPlayerPos);
+        } else if (slot == 1) {
+            Vec3Lerp(out, kOneVsTwoEnemyPos, kDoublePos[1], sG5.allySlide);
+        } else {
+            Vec3Copy(out, kDoublePos[slot]);
+        }
+    } else if (sG5.isDoubles) {
         Vec3Copy(out, kDoublePos[battler & 3]);
     } else {
         Vec3Copy(out, IsPlayerBattler(battler) ? kSinglePlayerPos : kSingleEnemyPos);
@@ -1972,12 +1987,13 @@ static void UpdateMcss(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
         // Folding it into offset keeps the flat and depth sizes, lastTexelWorld (next frame's
         // hover height), the tall-sprite sink below and every billboard point (move effects,
         // lunges) in agreement, and the origin stays on the pad, so it grows upward.
-        float offset = (sG5.isDoubles ? 1.0f : sG5.scaleMul[isPlayer ? 0 : 1]) * AlphaScaleMul(battleSys, i);
-        float scaleDepth = sG5.isDoubles ? kMcssScaleDouble[i & 3] : kMcssScaleSingle[isPlayer ? 0 : 1];
+        BOOL soloPlayer = (sG5.isOneVsTwo && i == 0) ? TRUE : FALSE;
+        float offset = ((sG5.isDoubles && !soloPlayer) ? 1.0f : sG5.scaleMul[isPlayer ? 0 : 1]) * AlphaScaleMul(battleSys, i);
+        float scaleDepth = (sG5.isDoubles && !soloPlayer) ? kMcssScaleDouble[i & 3] : kMcssScaleSingle[isPlayer ? 0 : 1];
 
         mc->valid = TRUE;
         mc->flat = depthMode ? FALSE : TRUE;
-        mc->px = (isPlayer ? (sG5.isDoubles ? 1.80f : MCSS_FLAT_PX_PLAYER) : MCSS_FLAT_PX_ENEMY) * offset;
+        mc->px = (isPlayer ? ((sG5.isDoubles && !soloPlayer) ? 1.80f : MCSS_FLAT_PX_PLAYER) : MCSS_FLAT_PX_ENEMY) * offset;
         mc->texelWorld = scaleDepth * MCSS_UNITS_PER_PIXEL * offset;
         mc->anchored = sG5AnchorV[i] > 0.0f ? TRUE : FALSE;
         mc->anchorU = sG5AnchorU[i];
@@ -1993,7 +2009,7 @@ static void UpdateMcss(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
             // For tall unshrunk singles sprites (e.g. 92-row Mega Barbaracle at full 2.0x or
             // hovering 90-row Mega Dragonite), keep the sprite at full size with zero shrinking
             // and simply lower its vertical anchor slightly so its head/wings never clip y < 2.
-            if (!sG5.isDoubles && sG5.spriteRef[i].boundsValid) {
+            if ((!sG5.isDoubles || soloPlayer) && sG5.spriteRef[i].boundsValid) {
                 float pX, pY, pD;
                 if (ProjectorPoint(&now, mc->pos, &pX, &pY, &pD) && pD > 1.0f) {
                     float footScreenY = (1.0f - pY) * 96.0f;
@@ -2219,9 +2235,32 @@ void BattleGen5Cam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame,
         u32 btype = BattleSystem_GetBattleType(battleSys);
         sG5.isDoubles = ((btype & BATTLE_TYPE_DOUBLES) != 0) ? TRUE : FALSE;
         sG5.isTrainerBattle = ((btype & BATTLE_TYPE_TRAINER) != 0) ? TRUE : FALSE;
+        sG5.isOneVsTwo = (sG5.isDoubles && (BattleSystem_GetBattleStatusMask(battleSys) & (BATTLE_STATUS_ALPHA | BATTLE_STATUS_TOTEM)) != 0) ? TRUE : FALSE;
     }
     sG5.playerGender = playerGender;
     sG5.enemyTrainerClass = enemyTrainerClass;
+
+    {
+        BOOL allyVis = (frame->battlers[3].visible && frame->battlers[3].alpha > 0.05f) ? TRUE : FALSE;
+        float targetSlide = (sG5.isOneVsTwo && allyVis) ? 1.0f : 0.0f;
+        if (!sG5.initialized) {
+            sG5.allySlide = targetSlide;
+        } else {
+            float step = sG5.dt * 5.0f;
+            if (sG5.allySlide < targetSlide) {
+                sG5.allySlide += step;
+                if (sG5.allySlide > targetSlide) {
+                    sG5.allySlide = targetSlide;
+                }
+            } else if (sG5.allySlide > targetSlide) {
+                sG5.allySlide -= step;
+                if (sG5.allySlide < targetSlide) {
+                    sG5.allySlide = targetSlide;
+                }
+            }
+            sG5.allySlide = Clamp01(sG5.allySlide);
+        }
+    }
 
     // 1. Place all battlers on the pokebw2 pad coordinates
     for (i = 0; i < SIM_BATTLE3D_MAX_BATTLERS; ++i) {
@@ -2237,6 +2276,17 @@ void BattleGen5Cam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame,
                 b->worldY = kSingleEnemyPos[1];
                 b->worldZ = kSingleEnemyPos[2];
                 b->modelScale = SINGLE_ENEMY_MON_SCALE * sG5.scaleMul[1];
+            }
+        } else if (sG5.isOneVsTwo) {
+            float pos[3];
+            BattlerBase(i, pos);
+            b->worldX = pos[0];
+            b->worldY = pos[1];
+            b->worldZ = pos[2];
+            if (i == 0) {
+                b->modelScale = SINGLE_PLAYER_MON_SCALE * sG5.scaleMul[0];
+            } else {
+                b->modelScale = b->isPlayer ? 0.96f : 1.04f;
             }
         } else {
             b->worldX = kDoublePos[i][0];

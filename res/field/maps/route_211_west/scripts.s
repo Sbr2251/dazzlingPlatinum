@@ -5,6 +5,7 @@
     ScriptEntry Route211West_Dummy1
     ScriptEntry Route211West_ArrowSignpostMtCoronet
     ScriptEntry Route211West_ArrowSignpostEternaCity
+    ScriptEntry Route211West_CoordEvent_Arc2MtCoronetGate
     ScriptEntryEnd
 
 Route211West_Dummy1:
@@ -19,4 +20,17 @@ Route211West_ArrowSignpostEternaCity:
     ShowArrowSign Route211West_Text_SignEternaCity
     End
 
+Route211West_CoordEvent_Arc2MtCoronetGate:
+    LockAll
+    Message Route211West_Text_Arc2ComingSoon
+    WaitABPadPress
+    CloseMessage
+    ApplyMovement LOCALID_PLAYER, Route211West_Movement_StepWest
+    WaitMovement
+    ReleaseAll
+    End
+
     .balign 4, 0
+Route211West_Movement_StepWest:
+    WalkNormalWest
+    EndMovement

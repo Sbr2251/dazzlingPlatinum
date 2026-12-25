@@ -236,6 +236,25 @@ FloaromaMeadow_AlphaEncounter:
     Message FloaromaMeadow_Text_AlphaBackedOff
     WaitABPadPress
     CloseMessage
+    AlphaPostWinAuraPulse VAR_RESULT
+    GoToIfEq VAR_RESULT, 1, FloaromaMeadow_AlphaResonance
+    GoToIfEq VAR_RESULT, 2, FloaromaMeadow_AlphaAuraUnlocked
+    ReleaseAll
+    End
+
+FloaromaMeadow_AlphaResonance:
+    Message FloaromaMeadow_Text_AlphaResonance
+    WaitABPadPress
+    CloseMessage
+    ReleaseAll
+    End
+
+FloaromaMeadow_AlphaAuraUnlocked:
+    PlayFanfare SEQ_FANFA4_sseq
+    WaitFanfare
+    Message FloaromaMeadow_Text_AlphaAuraUnlocked
+    WaitABPadPress
+    CloseMessage
     ReleaseAll
     End
 

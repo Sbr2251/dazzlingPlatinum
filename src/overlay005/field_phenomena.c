@@ -77,7 +77,15 @@ typedef struct {
     enum PhenomenonType type;
 } PhenomenonCandidate;
 
+typedef struct {
+    BOOL active;
+    BOOL isRouteUnlock;
+    u16 frame;
+    u16 duration;
+} PlayerAuraPulseState;
+
 static FieldPhenomenaState sPhenomena = { 0 };
+static PlayerAuraPulseState sPlayerAuraPulse = { 0 };
 
 static int AbsInt(int v)
 {
@@ -441,6 +449,20 @@ void FieldPhenomena_Clear(void)
     sPhenomena.worldX = 0;
     sPhenomena.worldY = 0;
     sPhenomena.worldZ = 0;
+    sPlayerAuraPulse.active = FALSE;
+}
+
+void FieldPhenomena_PlayPlayerAuraPulse(BOOL isRouteUnlock)
+{
+    sPlayerAuraPulse.active = TRUE;
+    sPlayerAuraPulse.isRouteUnlock = isRouteUnlock ? TRUE : FALSE;
+    sPlayerAuraPulse.frame = 0;
+    sPlayerAuraPulse.duration = isRouteUnlock ? 84 : 66;
+}
+
+BOOL FieldPhenomena_IsPlayerAuraPulseActive(void)
+{
+    return sPlayerAuraPulse.active;
 }
 
 void FieldPhenomena_OnFieldInit(FieldSystem *fieldSystem)
@@ -465,6 +487,7 @@ void FieldPhenomena_OnFieldInit(FieldSystem *fieldSystem)
 void FieldPhenomena_OnFieldExit(FieldSystem *fieldSystem)
 {
     (void)fieldSystem;
+    sPlayerAuraPulse.active = FALSE;
     // Keep logical phenomenon state across same-map sub-menus (Bag/Party);
     // FieldPhenomena_OnFieldInit clears it if returning to a different map,
     // and OnZoneChange/OnBattleStart clear it immediately.
@@ -526,6 +549,13 @@ void FieldPhenomena_OnPlayerStep(FieldSystem *fieldSystem)
 
 void FieldPhenomena_Update(FieldSystem *fieldSystem)
 {
+    if (sPlayerAuraPulse.active) {
+        sPlayerAuraPulse.frame++;
+        if (sPlayerAuraPulse.frame >= sPlayerAuraPulse.duration) {
+            sPlayerAuraPulse.active = FALSE;
+        }
+    }
+
     if (!sPhenomena.active || fieldSystem == NULL || fieldSystem->playerAvatar == NULL || fieldSystem->location == NULL) {
         return;
     }
@@ -616,9 +646,134 @@ static void DrawVerticalBlade(fx16 cx, fx16 cz, fx16 halfW, fx16 baseY, fx16 top
     G3_Vtx((fx16)(cx - halfW + tiltX), topY, (fx16)(cz + tiltZ));
 }
 
+static void DrawPlayerAuraPulse(FieldSystem *fieldSystem)
+{
+    if (!sPlayerAuraPulse.active || sPlayerAuraPulse.duration == 0
+        || fieldSystem == NULL || fieldSystem->playerAvatar == NULL) {
+        return;
+    }
+
+    MapObject *playerObj = PlayerAvatar_GetMapObject(fieldSystem->playerAvatar);
+    if (playerObj == NULL) {
+        return;
+    }
+
+    VecFx32 pos;
+    MapObject_GetPosPtr(playerObj, &pos);
+
+    int f = (int)sPlayerAuraPulse.frame;
+    int dur = (int)sPlayerAuraPulse.duration;
+    BOOL isRoute = sPlayerAuraPulse.isRouteUnlock;
+    GXRgb primaryColor = isRoute ? GX_RGB(10, 31, 18) : GX_RGB(31, 25, 8);
+    GXRgb secondaryColor = isRoute ? GX_RGB(31, 28, 10) : GX_RGB(14, 30, 31);
+
+    G3_MtxMode(GX_MTXMODE_PROJECTION);
+    G3_LoadMtx44(NNS_G3dGlbGetProjectionMtx());
+
+    G3_MtxMode(GX_MTXMODE_POSITION_VECTOR);
+    G3_PushMtx();
+    G3_LoadMtx43(NNS_G3dGlbGetCameraMtx());
+    G3_Translate(pos.x, pos.y, pos.z);
+    G3_Scale(FX32_ONE * 8, FX32_ONE * 8, FX32_ONE * 8);
+
+    G3_TexImageParam(GX_TEXFMT_NONE, GX_TEXGEN_NONE, GX_TEXSIZE_S8, GX_TEXSIZE_T8, GX_TEXREPEAT_NONE, GX_TEXFLIP_NONE, GX_TEXPLTTCOLOR0_USE, 0);
+    G3_MaterialColorDiffAmb(GX_RGB(31, 31, 31), GX_RGB(31, 31, 31), FALSE);
+    G3_MaterialColorSpecEmi(GX_RGB(0, 0, 0), GX_RGB(0, 0, 0), FALSE);
+
+    // 2 expanding concentric Aura rings rising smoothly from y = 0.15 up to y = 2.60
+    {
+        int ringDelayStep = dur / 5;
+        int ringDur = dur - ringDelayStep;
+        for (int r = 0; r < 2; r++) {
+            int localF = f - (r * ringDelayStep);
+            if (localF < 0 || localF >= ringDur || ringDur <= 0) {
+                continue;
+            }
+            int t = (localF * 1024) / ringDur;
+            int alpha;
+            if (t < 200) {
+                alpha = 5 + (24 * t) / 200;
+            } else if (t < 600) {
+                alpha = 29;
+            } else {
+                alpha = 29 - (26 * (t - 600)) / 424;
+            }
+            if (alpha < 2) {
+                alpha = 2;
+            } else if (alpha > 29) {
+                alpha = 29;
+            }
+
+            fx16 ringY = (fx16)(FX16_CONST(0.18f) + ((t * FX16_CONST(2.90f)) / 1024));
+            fx16 rExpand = (r == 0) ? FX16_CONST(1.35f) : FX16_CONST(1.65f);
+            fx16 rOuter = (fx16)(FX16_CONST(0.75f) + ((t * rExpand) / 1024));
+            fx16 thickness = (fx16)(FX16_CONST(0.28f) - ((t * FX16_CONST(0.10f)) / 1024));
+            fx16 rInner = (fx16)(rOuter > thickness ? rOuter - thickness : 0);
+
+            G3_PolygonAttr(GX_LIGHTMASK_NONE, GX_POLYGONMODE_MODULATE, GX_CULL_NONE, 1 + r, alpha, 0);
+            G3_Color((r == 0) ? primaryColor : secondaryColor);
+            DrawRingXZ(0, 0, rInner, rOuter, ringY, 16);
+        }
+    }
+
+    // 6 swirling vertical energy ribbons orbiting around the player's body and rising past the head
+    {
+        int p = (f * 1024) / dur;
+        int ribbonAlpha;
+        if (p < 180) {
+            ribbonAlpha = 4 + (24 * p) / 180;
+        } else if (p < 700) {
+            ribbonAlpha = 28;
+        } else {
+            ribbonAlpha = 28 - (25 * (p - 700)) / 324;
+        }
+        if (ribbonAlpha < 2) {
+            ribbonAlpha = 2;
+        } else if (ribbonAlpha > 29) {
+            ribbonAlpha = 29;
+        }
+
+        u16 spinAngle = (u16)((f * (isRoute ? 1600 : 1350)) & 0xFFFF);
+        fx16 baseRadius = (fx16)(FX16_CONST(0.95f) + ((p * FX16_CONST(0.42f)) / 1024));
+        fx16 halfW = isRoute ? FX16_CONST(0.18f) : FX16_CONST(0.16f);
+        fx16 bladeHeight = isRoute ? FX16_CONST(1.85f) : FX16_CONST(1.60f);
+
+        G3_PolygonAttr(GX_LIGHTMASK_NONE, GX_POLYGONMODE_MODULATE, GX_CULL_NONE, 3, ribbonAlpha, 0);
+        G3_Begin(GX_BEGIN_QUADS);
+        for (int i = 0; i < 6; i++) {
+            u16 a = (u16)((spinAngle + (i * 65536) / 6) & 0xFFFF);
+            fx32 c = FX_CosIdx(a);
+            fx32 s = FX_SinIdx(a);
+            fx16 radius = (fx16)(baseRadius + ((i & 1) ? FX16_CONST(0.05f) : -FX16_CONST(0.03f)));
+            fx16 cx = (fx16)((c * radius) >> FX32_SHIFT);
+            fx16 cz = (fx16)((s * radius) >> FX32_SHIFT);
+            fx16 staggerY = (fx16)((i % 3) * FX16_CONST(0.18f));
+            fx16 baseY = (fx16)(FX16_CONST(0.15f) + ((p * FX16_CONST(1.65f)) / 1024) + staggerY);
+            fx16 topY = (fx16)(baseY + bladeHeight);
+            fx16 tiltX = (fx16)((-s * FX16_CONST(0.30f)) >> FX32_SHIFT);
+            fx16 tiltZ = (fx16)((c * FX16_CONST(0.30f)) >> FX32_SHIFT);
+
+            G3_Color((i & 1) ? secondaryColor : primaryColor);
+            DrawVerticalBlade(cx, cz, halfW, baseY, topY, tiltX, tiltZ);
+        }
+        G3_End();
+    }
+
+    G3_PopMtx(1);
+    G3_Color(GX_RGB(31, 31, 31));
+}
+
 void FieldPhenomena_Draw(FieldSystem *fieldSystem)
 {
-    if (!sPhenomena.active || fieldSystem == NULL || fieldSystem->location == NULL) {
+    if (fieldSystem == NULL) {
+        return;
+    }
+
+    if (sPlayerAuraPulse.active) {
+        DrawPlayerAuraPulse(fieldSystem);
+    }
+
+    if (!sPhenomena.active || fieldSystem->location == NULL) {
         return;
     }
     if (!SIM_Config_prj_PhenomenaEnabled() || sPhenomena.mapHeaderID != fieldSystem->location->mapHeaderID) {

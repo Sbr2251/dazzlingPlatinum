@@ -152,5 +152,16 @@
             "dest_warp_id": "WARP_ROUTE_211_WEST"
         }
     ],
-    "coord_events": []
+    "coord_events": [
+        {
+            "script": "Route211West_CoordEvent_Arc2MtCoronetGate",
+            "x": 380,
+            "z": 532,
+            "y": 0,
+            "width": 1,
+            "length": 1,
+            "var": "VAR_MAP_LOCAL_0x00",
+            "value": 0
+        }
+    ]
 }

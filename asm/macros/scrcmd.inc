@@ -5390,6 +5390,11 @@
     ReleaseAll
     .endm
 
+    .macro AlphaPostWinAuraPulse destVarID
+    .short SCRCMD_ALPHAPOSTWINAURAPULSE
+    .short \destVarID
+    .endm
+
     .text
     .globl _start
 _start:

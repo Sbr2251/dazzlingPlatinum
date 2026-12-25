@@ -102,6 +102,8 @@ static struct {
     AlphaPokemonEntry entry;
 } sActiveBattle;
 
+static u8 sLastAlphaWinStatus = ALPHA_WIN_NONE;
+
 static u16 *GetDefeatedMaskVar(struct VarsFlags *varsFlags, u8 bitIndex, u8 *outLocalBit)
 {
     if (varsFlags == NULL || bitIndex >= 32) {
@@ -228,6 +230,8 @@ u16 AlphaPokemon_GetCurrentSpecies(u8 slotId)
 
 const AlphaPokemonEntry *AlphaBattle_Begin(struct VarsFlags *varsFlags, u8 slotId)
 {
+    sLastAlphaWinStatus = ALPHA_WIN_NONE;
+
     const AlphaPokemonSlot *slot = AlphaPokemon_GetSlot(slotId);
     const AlphaPokemonEntry *entry = AlphaPokemon_GetCurrentEntry(slotId);
 
@@ -251,6 +255,8 @@ const AlphaPokemonEntry *AlphaBattle_Begin(struct VarsFlags *varsFlags, u8 slotI
 
 void AlphaBattle_End(struct VarsFlags *varsFlags, int resultMask)
 {
+    sLastAlphaWinStatus = ALPHA_WIN_NONE;
+
     if (sActiveBattle.valid && varsFlags != NULL && resultMask == BATTLE_RESULT_WIN) {
         // Exactly a win: fleeing is BATTLE_RESULT_PLAYER_FLED (which carries the win bit),
         // and a draw carries both, so testing the bit would credit both of them.
@@ -265,7 +271,18 @@ void AlphaBattle_End(struct VarsFlags *varsFlags, int resultMask)
                 u16 *maskVar = GetDefeatedMaskVar(varsFlags, bitIndex, &localBit);
 
                 if (maskVar != NULL) {
-                    *maskVar = (u16)(*maskVar | (u16)(1u << localBit));
+                    u16 bitMask = (u16)(1u << localBit);
+                    BOOL isNewUnique = ((*maskVar & bitMask) == 0) ? TRUE : FALSE;
+
+                    *maskVar = (u16)(*maskVar | bitMask);
+
+                    if (isNewUnique) {
+                        if (AlphaPokemon_IsRouteCleared(varsFlags, sActiveBattle.slotId)) {
+                            sLastAlphaWinStatus = ALPHA_WIN_ROUTE_COMPLETE;
+                        } else {
+                            sLastAlphaWinStatus = ALPHA_WIN_NEW_UNIQUE;
+                        }
+                    }
                 }
             }
         }
@@ -274,6 +291,13 @@ void AlphaBattle_End(struct VarsFlags *varsFlags, int resultMask)
     sActiveBattle.valid = FALSE;
     sActiveBattle.entryIndex = 0;
     sActiveBattle.firstClear = FALSE;
+}
+
+int AlphaBattle_ConsumeLastWinStatus(void)
+{
+    int status = (int)sLastAlphaWinStatus;
+    sLastAlphaWinStatus = ALPHA_WIN_NONE;
+    return status;
 }
 
 BOOL AlphaBattle_IsActive(BattleSystem *battleSys)
