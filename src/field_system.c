@@ -41,6 +41,7 @@
 
 #ifdef SDK_PORT
 #include "port/debug_field.h"
+#include "port/mark_game.h"
 #include "port/sim_wide.h"
 #include "applications/party_menu/main.h"
 #include "constdata/const_020F410C.h"
@@ -152,6 +153,9 @@ BOOL FieldSystem_HasChildProcess(FieldSystem *fieldSystem)
 
 void FieldSystem_StartChildProcess(FieldSystem *fieldSystem, const ApplicationManagerTemplate *appTemplate, void *appArgs)
 {
+#ifdef SDK_PORT
+    MarkGame_BeforeChildProcess(fieldSystem);
+#endif
     GF_ASSERT(fieldSystem->processManager->child == NULL);
     FieldSystem_FlagNotRunningFieldMap(fieldSystem);
     fieldSystem->processManager->child = ApplicationManager_New(appTemplate, appArgs, HEAP_ID_FIELD2);
@@ -202,6 +206,9 @@ static FieldSystem *InitFieldSystem(ApplicationManager *appMan)
 static void TeardownFieldSystem(ApplicationManager *appMan)
 {
     FieldSystem *fieldSystem = ApplicationManager_Data(appMan);
+#ifdef SDK_PORT
+    DEBUG_SetFieldSystem(NULL); // marks and state must not read a freed field after Return to Title
+#endif
 
     MapMatrix_Free(fieldSystem->mapMatrix);
     MapHeaderData_Free(fieldSystem);

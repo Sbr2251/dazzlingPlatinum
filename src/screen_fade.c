@@ -13,6 +13,9 @@
 #include "sys_task.h"
 #include "sys_task_manager.h"
 #include "system.h"
+#ifdef SDK_PORT
+#include "port/mark_game.h"
+#endif
 
 #define LOCAL_TASK_PRIORIITY 1024
 
@@ -129,6 +132,9 @@ void StartScreenFade(enum FadeMode mode, enum FadeType typeMain, enum FadeType t
     GF_ASSERT(steps);
     GF_ASSERT(framesPerStep);
     GF_ASSERT(sScreenFadeManager.active == FALSE);
+#ifdef SDK_PORT
+    MarkGame_BeforeScreenFade();
+#endif
 
     ScreenFadeManager *manager = &sScreenFadeManager;
     ZeroScreenFadeManager(manager);

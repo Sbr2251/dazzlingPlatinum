@@ -34,9 +34,12 @@ The iOS build is described in `docs/ios.md`.
 | Export the save (.sav) | Cmd+E (or Export save… in the ` menu) |
 | Import a save (.sav or DeSmuME .dsv), then restart | Cmd+I (or Import save… in the ` menu) |
 | Pause / resume (stops the sound too) | F8 (fn+F8 on a Mac keyboard, where F8 is the media play key) |
+| Mark this moment | Cmd+B, or F9 |
 | Quit | Cmd+Q |
 
 While fast-forwarding, a badge in the top-right corner shows the speed (`MAX` when the frame cap is off); while paused it shows PAUSED.
+
+**Mark this moment.** See a bug, press Cmd+B or F9, and keep playing. The game leaves a folder in `marks/` beside your save with the picture you saw, a save an agent can load to stand where you stood, the state in plain JSON, the last minute of input and the log, and a short message says where it went. A battle, cutscene or menu cannot be saved as it stands, so those marks carry the last moment you could walk freely and say how much earlier that was. Your own save is never touched, nothing is deleted by itself and nothing is sent anywhere. The grave-accent menu has the same button, a box for a sentence about the last mark, and the count and size of your marks. `MarkMoments=false` in `sim_config.ini` turns it off. Agents open a mark with `python3 tools/dazzling/mark.py open last`.
 
 ## Renderer (SDL GPU / OpenGL)
 
