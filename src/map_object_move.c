@@ -568,6 +568,13 @@ static void MapObject_DetermineElevatedBridgeStatus(MapObject *mapObj, u8 currTi
     }
 }
 
+// The same update a step makes, for a caller asking what the player's
+// bridge level would be on a tile they have not stepped on yet.
+void MapObject_UpdateElevatedBridgeStatus(MapObject *mapObj, u8 currTileBehavior)
+{
+    MapObject_DetermineElevatedBridgeStatus(mapObj, currTileBehavior, currTileBehavior, NULL);
+}
+
 static void MapObject_EmptyFunction(MapObject *mapObj, u8 currTileBehavior, u8 prevTileBehavior, const ObjectEventGfxRenderDetailsEntry *renderDetails)
 {
     return;

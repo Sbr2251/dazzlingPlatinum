@@ -231,6 +231,22 @@ static int GetTrainerDistToPlayer(const MapObject *trainerMapObj, PlayerAvatar *
     return DISTANCE_INVALID;
 }
 
+// The trainer whose line of sight the player stands in right now, by the
+// same search the field itself runs before it starts a battle. Read-only:
+// the approaching-trainer task and the script stay with the caller above.
+MapObject *TrainerEncounter_TrainerInSight(FieldSystem *fieldSystem)
+{
+    ApproachingTrainerTemplate trainer;
+
+    if (fieldSystem == NULL || fieldSystem->mapObjMan == NULL || fieldSystem->playerAvatar == NULL) {
+        return NULL;
+    }
+    if (!FindUndefeatedTrainerInSight(fieldSystem, fieldSystem->mapObjMan, fieldSystem->playerAvatar, NULL, &trainer)) {
+        return NULL;
+    }
+    return trainer.trainerMapObj;
+}
+
 int MapObject_GetDistanceToPlayer(const MapObject *mapObj, PlayerAvatar *playerAvatar, int direction, int range)
 {
     int playerX = PlayerAvatar_GetXPos(playerAvatar);

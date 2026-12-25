@@ -257,6 +257,20 @@ BOOL ScriptManager_IsScriptRunning(FieldSystem *fieldSystem)
     return FALSE;
 }
 
+ScriptManager *ScriptManager_GetRunning(FieldSystem *fieldSystem)
+{
+    if (fieldSystem == NULL) {
+        return NULL;
+    }
+
+    for (FieldTask *task = fieldSystem->task; task != NULL; task = task->prev) {
+        if (task->func == FieldTask_RunScript) {
+            return task->env;
+        }
+    }
+    return NULL;
+}
+
 BOOL ScriptManager_ReloadCurrentMapData(FieldSystem *fieldSystem, int *mapHeader, u32 *scriptArchive, u32 *textBank, u32 *scriptBytes, u32 *textBytes)
 {
     if (fieldSystem == NULL || fieldSystem->location == NULL) {

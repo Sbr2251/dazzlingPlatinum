@@ -305,11 +305,12 @@ static void InspectUI(InspectOut *out, FieldSystem *field)
         for (int i = 0; i < BG_LAYER_MAX; i++) if (field->bgConfig->bgs[i].tilemapBuffer != NULL) bgCount++;
     }
     Put(out, "{\"overlay\":%d,\"app\":\"%s\",\"bg_main_mask\":%d,\"bg_sub_mask\":%d,"
-        "\"active_bg_layers\":%d,\"oam_main_active\":%d,\"oam_sub_active\":%d}",
+        "\"active_bg_layers\":%d,\"oam_main_active\":%d,\"oam_sub_active\":%d,\"menu_cursor\":%d}",
         Headless_GetOverlay(), Headless_GetBattleSystem() ? "battle" : field ? "field" : "other",
         mainMask, subMask, bgCount,
         (mainMask & GX_PLANEMASK_OBJ) ? CountVisibleOam((const u8 *)HW_OAM) : 0,
-        (subMask & GX_PLANEMASK_OBJ) ? CountVisibleOam((const u8 *)HW_DB_OAM) : 0);
+        (subMask & GX_PLANEMASK_OBJ) ? CountVisibleOam((const u8 *)HW_DB_OAM) : 0,
+        field ? field->menuCursorPos : -1);
 }
 
 static void InspectWeather(InspectOut *out, FieldSystem *field)

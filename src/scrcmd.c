@@ -1,4 +1,5 @@
 #include "scrcmd.h"
+#include "port/headless_play.h"
 
 #include <nitro.h>
 #include <nitro/code16.h>
@@ -1183,6 +1184,7 @@ static BOOL ScrCmd_AddVar(ScriptContext *ctx)
 {
     u16 *destVar = ScriptContext_GetVarPointer(ctx);
     *destVar += ScriptContext_GetVar(ctx);
+    HeadlessPlay_NoteVar(destVar);
     return FALSE;
 }
 
@@ -1190,6 +1192,7 @@ static BOOL ScrCmd_SubVar(ScriptContext *ctx)
 {
     u16 *destVar = ScriptContext_GetVarPointer(ctx);
     *destVar -= ScriptContext_GetVar(ctx);
+    HeadlessPlay_NoteVar(destVar);
     return FALSE;
 }
 
@@ -1197,6 +1200,7 @@ static BOOL ScrCmd_SetVarFromValue(ScriptContext *ctx)
 {
     u16 *destVar = ScriptContext_GetVarPointer(ctx);
     *destVar = ScriptContext_ReadHalfWord(ctx);
+    HeadlessPlay_NoteVar(destVar);
     return FALSE;
 }
 
@@ -1205,6 +1209,7 @@ static BOOL ScrCmd_SetVarFromVar(ScriptContext *ctx)
     u16 *destVar = ScriptContext_GetVarPointer(ctx);
     u16 *srcVar = ScriptContext_GetVarPointer(ctx);
     *destVar = *srcVar;
+    HeadlessPlay_NoteVar(destVar);
     return FALSE;
 }
 

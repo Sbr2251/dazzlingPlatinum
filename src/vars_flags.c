@@ -6,6 +6,7 @@
 #include "constants/savedata/save_table.h"
 
 #include "savedata.h"
+#include "port/headless_play.h"
 
 #define GET_FLAG_BIT(flagID) (1 << (flagID % 8))
 
@@ -38,6 +39,7 @@ void VarsFlags_SetFlag(VarsFlags *varsFlags, u16 flagID)
     u8 *flagChunk = VarsFlags_GetFlagChunk(varsFlags, flagID);
     if (flagChunk) {
         *flagChunk |= GET_FLAG_BIT(flagID);
+        HeadlessPlay_NoteFlag(varsFlags, flagID, 1);
     }
 }
 
@@ -46,6 +48,7 @@ void VarsFlags_ClearFlag(VarsFlags *varsFlags, u16 flagID)
     u8 *flagChunk = VarsFlags_GetFlagChunk(varsFlags, flagID);
     if (flagChunk) {
         *flagChunk &= 0xFF ^ GET_FLAG_BIT(flagID);
+        HeadlessPlay_NoteFlag(varsFlags, flagID, 0);
     }
 }
 

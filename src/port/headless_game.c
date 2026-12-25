@@ -17,6 +17,7 @@
 #include "port/debug_field.h"
 #include "port/headless_game.h"
 #include "port/headless_battle.h"
+#include "port/headless_play.h"
 #include "port/sim_config_prj.h"
 
 #include "field/field_system.h"
@@ -898,6 +899,8 @@ int HeadlessGame_Command(const char *line, char *reply, size_t cap) {
         OutMemory(&o);
         OutFmt(&o, "}");
     }
+    else if (strcmp(cmd, "path") == 0) return HeadlessPath_Command(line, reply, cap);
+    else if (strcmp(cmd, "changes") == 0) return HeadlessChanges_Command(line, reply, cap);
     else if (strcmp(cmd, "sound") == 0) return HeadlessSound_Command(line, reply, cap);
     else if (strcmp(cmd, "start_battle") == 0) return HeadlessBattle_Start(line, reply, cap);
     else if (strcmp(cmd, "spawn_phenomenon") == 0) CmdSpawnPhenomenon(line, reply, cap);

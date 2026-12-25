@@ -53,7 +53,18 @@ def main():
         "Moves": parse_enum_txt(os.path.join(root, "generated/moves.txt")),
         "Abilities": parse_enum_txt(os.path.join(root, "generated/abilities.txt")),
         "Natures": parse_enum_txt(os.path.join(root, "generated/natures.txt")),
+        "Badges": [(n, v) for n, v in parse_enum_txt(os.path.join(root, "generated/badges.txt"))
+                   if n.startswith("BADGE_ID_")],
     }
+    # Music names come from the sound archive's own index, so a route's
+    # song reads SEQ_ROAD_A_D rather than a bare sequence number.
+    sound_path = os.path.join(root, "res/sound/pl_sound_data.json")
+    tables["Music"] = []
+    if os.path.isfile(sound_path):
+        with open(sound_path, encoding="utf-8") as f:
+            for idx, seq in enumerate(json.load(f).get("seqInfo", [])):
+                if seq.get("name"):
+                    tables["Music"].append((seq["name"], idx))
     varflag = parse_enum_txt(os.path.join(root, "generated/vars_flags.txt"))
     tables["Vars"] = [(n, v) for n, v in varflag if n.startswith("VAR_")]
     tables["Flags"] = [(n, v) for n, v in varflag if n.startswith("FLAG_")]
