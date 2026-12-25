@@ -18,6 +18,12 @@ static void LoadedMapBuffers_InitFileBuffers(const u8 index, const int mapModelF
 static u8 sGlobalMapModelFiles[LOADED_MAP_BUFFERS_FILE_COUNT][MAP_MODEL_FILE_SIZE];
 #ifdef SDK_PORT
 static u8 sGlobalBdhcFiles[LOADED_MAP_BUFFERS_FILE_COUNT][BDHC_BUFFER_SIZE];
+// The Distortion World's second set of models. The field heap can't hold four
+// native-size buffers. The two floors swap their sets as the player moves
+// between them, so a new second set takes whichever one is free.
+static u8 sSecondMapModelFiles[LOADED_MAP_BUFFERS_FILE_COUNT][MAP_MODEL_FILE_SIZE];
+static BOOL sFirstSetInUse;
+static BOOL sSecondSetInUse;
 #endif
 
 LoadedMapBuffers *LoadedMapBuffers_New(const BOOL allocBDHCFiles)
@@ -26,6 +32,11 @@ LoadedMapBuffers *LoadedMapBuffers_New(const BOOL allocBDHCFiles)
 
     memset(buffers, 0, sizeof(LoadedMapBuffers));
     buffers->mapModelAllocType = LOADED_MAP_BUFFERS_ALLOC_STATIC;
+#ifdef SDK_PORT
+    // The field's own set comes first; nothing else is loaded when it's made.
+    sFirstSetInUse = TRUE;
+    sSecondSetInUse = FALSE;
+#endif
 
     if (allocBDHCFiles) {
 #ifdef SDK_PORT
@@ -69,6 +80,14 @@ LoadedMapBuffers *LoadedMapBuffers_New(const BOOL allocBDHCFiles)
 
 void LoadedMapBuffers_Free(LoadedMapBuffers *buffers)
 {
+#ifdef SDK_PORT
+    if (buffers->mapModelFiles[0] == (void *)&sSecondMapModelFiles[0]) {
+        sSecondSetInUse = FALSE;
+    } else {
+        sFirstSetInUse = FALSE;
+    }
+#endif
+
     for (int i = 0; i < LOADED_MAP_BUFFERS_FILE_COUNT; i++) {
         if (buffers->mapModelAllocType == LOADED_MAP_BUFFERS_ALLOC_HEAP) {
             Heap_Free(buffers->mapModelFiles[i]);
@@ -110,14 +129,31 @@ LoadedMapBuffers *LoadedMapBuffers_NewWithHeapMapModelFiles(const BOOL allocBDHC
     LoadedMapBuffers *buffers = Heap_Alloc(HEAP_ID_FIELD1, sizeof(LoadedMapBuffers));
 
     memset(buffers, 0, sizeof(LoadedMapBuffers));
+#ifdef SDK_PORT
+    BOOL useSecond = !sSecondSetInUse;
+
+    GF_ASSERT(!sFirstSetInUse || !sSecondSetInUse);
+    if (useSecond) {
+        sSecondSetInUse = TRUE;
+    } else {
+        sFirstSetInUse = TRUE;
+    }
+
+    buffers->mapModelAllocType = LOADED_MAP_BUFFERS_ALLOC_STATIC;
+#else
     buffers->mapModelAllocType = LOADED_MAP_BUFFERS_ALLOC_HEAP;
+#endif
 
     if (allocBDHCFiles) {
         buffers->bdhcAllocType = LOADED_MAP_BUFFERS_ALLOC_HEAP;
     }
 
     for (u32 i = 0; i < LOADED_MAP_BUFFERS_FILE_COUNT; i++) {
+#ifdef SDK_PORT
+        buffers->mapModelFiles[i] = useSecond ? (void *)&sSecondMapModelFiles[i] : (void *)&sGlobalMapModelFiles[i];
+#else
         buffers->mapModelFiles[i] = Heap_Alloc(HEAP_ID_FIELD1, MAP_MODEL_FILE_SIZE);
+#endif
         MI_CpuClear8(buffers->mapModelFiles[i], MAP_MODEL_FILE_SIZE);
 
         if (allocBDHCFiles == TRUE) {

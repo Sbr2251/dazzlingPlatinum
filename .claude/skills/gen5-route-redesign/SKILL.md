@@ -1,6 +1,6 @@
 ---
 name: gen5-route-redesign
-description: Step-by-step playbook for redesigning a Dazzling Platinum route, forest, or landmark with pro NDS mapcraft (sauceyaTTa's 7 principles), real Gen 5 asset mining, 3D geometry & shader guardrails, choreographed dynamic cameras, optional native Black 2 BGM import, mandatory live script/cutscene verification, and an independent visual critic QA loop until all 6 categories score >= 9/10.
+description: Step-by-step playbook for redesigning a Dazzling Platinum route, forest, or landmark with pro NDS mapcraft, a pass/fail structure gate on height and continuity judged from an undecorated blockout, real Gen 5 asset mining, 3D geometry & shader guardrails, choreographed dynamic cameras, optional native Black 2 BGM import, mandatory live script/cutscene verification, and an independent visual critic QA loop until the structure gate passes and all 6 categories score >= 9/10.
 ---
 
 # Gen 5 / Pro NDS Route Redesign Playbook
@@ -9,12 +9,56 @@ Use this skill whenever redesigning a Dazzling Platinum overworld route, forest,
 
 ---
 
+## Structure Gate — Height and Continuity (Pass/Fail, Before Any Art)
+
+Height and continuity matter more than everything else in this playbook. They are a gate, not a score: good props, lighting
+or camera work can't make up for a flat or disconnected route. **A route that fails either half is a REJECT with an overall
+score of at most 3/10, whatever the six category scores say.** Never average them away.
+
+**The method** follows sauceyaTTa's [How to Make NDS Maps like a PRO](https://www.youtube.com/watch?v=HKV8oCUtTzo):
+1. **One idea and one feeling** for the whole route (1:06). Write it in one sentence before drawing anything.
+2. **Overall shape first** (2:44), with a single plain tile. No props.
+3. **Terrain next** (4:05). Ask what the land would look like if nobody had built anything there. Start with one-tile slopes.
+   Height the player only looks at is welcome, but the way through must also climb and descend.
+4. **Then the trail and its points of interest** (6:29), building towards one focal point near the end.
+5. Details, camera and music come after the shape is approved. Expect to redo the heights several times.
+
+**Build a blockout:** heights, cliffs, water, trail, steps, and buildings at their real size to set the scale. No trees, props,
+flowers, lamps or fences. It must be playable in the real game. `tools/verity_bluffs/build_blockout.py` is the worked example.
+
+**Half 1, height and flow (measured).** Add the route to `ROUTES` in the tool, then run it on the blockout and again on the
+finished route. Exit code 0 is a pass:
+```bash
+python3 tools/mapcraft/route_structure_gate.py <route>
+```
+| Check on the main way through | Limit |
+|---|---|
+| A flat way from entrance to exit | must not exist |
+| Height range | at least 2 tiles, or 1 on routes of 80 steps or fewer |
+| Climbs and descents of a full tile | at least one per 30 steps, never fewer than two |
+| Longest run at one height | 32 steps |
+| Longest run inside a straight 3-wide corridor | 24 steps |
+
+If a route fails, change the shape. Don't loosen a limit to let it through; raise it with the owner instead.
+
+**Half 2, continuity (judged by eye).** Walk the blockout from end to end, capture every 6 steps, and have the independent
+critic answer each question with yes or no and a named capture. Any "no" is a fail:
+1. Is it one landform? Every cliff, river and slope should carry on past the edge of the screen, not stop where a scene ends.
+2. Does each area lead into the next? The next height, landmark or turn is in view before the current one is behind you.
+3. Do ground colours and biomes change with the land, at a slope, cliff or bank, and never along a straight line or a chunk edge?
+4. Could you name the route's one idea from the blockout alone?
+5. Does it build to one clear high point or landmark, not a row of equal ones?
+
+**The owner looks at the blockout before Phase 0's asset work starts.** Don't decorate a shape they haven't approved.
+
+---
+
 ## Phase 0 — Reference Dissection, Pro Mapcraft Plan & Gen 5 Asset Mining (Before Any Code)
 
-### 1. Apply Pro NDS Mapcraft Principles (sauceyaTTa Framework)
-Plan the route around these 7 pillars before editing a single tile:
+### 1. Apply Pro NDS Mapcraft Principles
+With the structure gate passed, plan the finished route around these 7 pillars. They mix sauceyaTTa's advice with our own project rules:
 1. **Asymmetric Focal Progression (Break Mirror Symmetry):** Design the route along the player's true story direction (e.g., East → West from Jubilife to Canalave) with distinct pacing beats: *Entry → Scenic Overlook Reveal → Crossing → Hero Climax Landmark → Cooldown Meadow / Side Terrace → Exit*. Avoid mirrored halves or dead-end filler piers.
-2. **Multi-Tier Elevation & Non-Walkable Depth Framing:** Use deliberate foreground / midground / background height tiers (`h = 0.0 / 1.0 / 2.0 / 2.5`) plus non-walkable staggered 2–3-tier backdrop cliffs (`h = 2.0 / 4.0 / 6.0`), asymmetric waterfalls, raised outer edge skirts, and off-path coastal/scenic islets so the route feels nested inside a real world rather than floating on a flat mat.
+2. **Multi-Tier Elevation, Walked and Framed:** The trail itself climbs and descends (see the structure gate). Around it, use deliberate foreground / midground / background height tiers (`h = 0.0 / 1.0 / 2.0 / 2.5`) plus non-walkable staggered 2–3-tier backdrop cliffs (`h = 2.0 / 4.0 / 6.0`), asymmetric waterfalls, raised outer edge skirts, and off-path coastal/scenic islets so the route feels nested inside a real world rather than floating on a flat mat.
 3. **Odd-Width Architecture & Organic Off-Path Nature:** Make main paths, staircases, bridges, and centerpieces **odd-width** (`3`-wide roads/stairs/bridges, `3×3` fountains, odd-centered `15×15` islands) so arches, plaques, and focal silhouettes center cleanly on tile centers without half-tile awkwardness. Keep tall grass and wildflowers organic, scalloped, and tucked off the main path rather than boxy rectangles.
 4. **Sightline-Clean Foreground Discipline:** Never place tall trees south of walkable roads, meadows, bridges, or focal plazas (`>= 2` tiles clearance south of every hero sightline). Frame foreground shorelines with low mossy boulders, 2–3 clustered upright mushrooms, wildflower patches, and fallen petals so the hero vista stays wide open.
 5. **Choreographed Gen 5 Dynamic Camera Zones (`src/overlay005/field_camera_zones.c`):** Replace flat static cameras with 2–4 overlapping weighted camera zones (overlook reveal, bridge yaw sweep, hero plaza framing) with smooth gate/exit fadeouts (`fadeTiles = 2..3`) and zero void leaks at 16:9 widescreen.
@@ -48,6 +92,19 @@ Plan the route around these 7 pillars before editing a single tile:
   - **Subdivide large custom ground decals (`1×1` per tile):** Never merge a multi-tile ground medallion or rose window into a single large quad/octagon — at low Gen 5 camera pitch (`-37°`), DS affine interpolation visibly shifts the decal center ~1.5 tiles south. Subdividing `1×1` per tile eliminates affine UV drift completely.
 - **No overhanging props:** Never let a multi-tile prop start near a cliff edge and overhang the drop at the upper terrace elevation.
 
+- **Draw the ground one tile below the walking height.** Stock maps put a floor's collision 16 world units above the floor they
+  draw. A route that draws both at one height makes everyone's feet sink into it, worst on slopes. Compare the two with
+  `mapdata.height_at` on a stock map and on yours (`STAND` in `tools/verity_bluffs/build_route.py`).
+- **Cut joined cliffs into the same number of rows.** Where a bulging wall meets a ramp's wall, different row counts leave
+  hairline black cracks (`courses` in `tools/verity_bluffs/vb_mesh.py`).
+- **Look at the route from every map that touches it.** A bluff needs a drawn face on its outer edge, or the neighbouring town
+  sees a black gap there. Capture from the neighbour's side too, and turn the camera away from a hard map seam.
+- **Turf hangs over every cliff edge,** including where a dirt trail runs along it. A bare dirt edge reads as a cut slab.
+- **Give the climax its own camera.** Pull back and lead toward it (`targetOffsetX` in `field_camera_zones.c`) so it's whole in
+  view before the player arrives, and keep it in the middle while they pass.
+- **One line of scenes reads as weaker than an interlocked route.** Add at least one optional way at another height that looks
+  back at the main one, such as a path to the river under the bridge you just crossed.
+
 ### 3. Watertight Riverbanks & 45° Corners
 - **Watertight bank seam:** Emit vertical bank walls at exact tile edges down to `low - 0.10`, and place top earth bevels strictly inside `[a, b]` above turf (`high + 0.015..0.012`) with zero corner extension barbs.
 - **Zero dark corner miter seams:** Map riverbank top lips and diagonal corners strictly to pure warm rock/earth UVs (`v = 0.28..0.46`) — never include a cliff texture's dark grass-brow shadow row on riverbank rims.
@@ -80,7 +137,7 @@ Plan the route around these 7 pillars before editing a single tile:
 4. **Screen-flip water mirror guard (`src/fx_weather.c`):** The generic `fx_water.frag` reflection flips screen Y (`ruv.y = 1.0 - quv.y`) onto blue water pixels. On routes where a solid island or bluff sits south of tall northern waterfalls, this stamps fake upside-down cyan reflections south of the island — disable `SIM_Water_Set(0)` for that `MAP_HEADER_*` in `src/fx_weather.c` while keeping weather particles (`SIM_Weather_Set(...)`) active.
 5. **Engine & animation invariants:**
    - Every visible texel of every animated water texture must oscillate across its cycle (`np.ptp(frames, axis=0) > 0`).
-   - Respect chunk invariants: `<= 0x40000` chunk model buffer, `<= 160 KB` target NSBTX VRAM (`<= 384 KB` hard budget), exact BDHC heights at tile centers and quarter steps, and byte-exact `--check-files`.
+   - Respect chunk invariants: `<= 0x60000` chunk model buffer (`MAP_MODEL_FILE_SIZE`), `<= 160 KB` target NSBTX VRAM (`<= 384 KB` hard budget), exact BDHC heights at tile centers and quarter steps, and byte-exact `--check-files`.
 
 ---
 
@@ -106,14 +163,15 @@ Plan the route around these 7 pillars before editing a single tile:
 
 4. **Spawn a separate, independent visual critic sub-agent every round:**
    - Have the critic inspect all live Day & Night PNGs (plus reference crop if porting a reference) at 2× zoom for seams, grass bars, boulder seams, neighbor map leaks, affine UV drift, night waterfall brightness, and prop grounding.
-   - Score strictly out of 10 across **6 categories**:
+   - Settle the **structure gate** first: the tool's result plus yes/no answers to the five continuity questions. If either half fails, stop there: `VERDICT: REJECT`, overall at most 3/10.
+   - Then score strictly out of 10 across **6 categories**:
      1. **Composition & Focal Progression** (or Layout & Landmarks)
      2. **Elevation, Cliffs & Waterfalls**
      3. **Architecture, Bridges & Hero Landmarks**
      4. **Props, Foliage & Ground Detail**
      5. **Camera Choreography & Framing**
      6. **Atmosphere, Lighting & Day/Night Harmony**
-   - Require `VERDICT: PASS` **only** when **every single category scores ≥ 9.0 / 10** with **zero distracting visual defects**.
+   - Require `VERDICT: PASS` **only** when the structure gate passes and **every single category scores ≥ 9.0 / 10** with **zero distracting visual defects**.
    - On `REJECT`, fix every concrete defect by exact pixel region and repeat until `PASS`.
 
 ---
