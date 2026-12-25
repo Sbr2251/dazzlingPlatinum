@@ -369,9 +369,9 @@ def stack(m, x, z, r, h, turf, seed):
         G5.stamp_tree(m, x - .1, z - .1, SEA + h + .05, .82, sun=True)
 
 
-def falls(m, x0, x1, z, high, low, reach=1.15, foam=True, bow=.0):
+def falls(m, x0, x1, z, high, low, reach=1.15, foam=True, bow=.0, head=-.75):
     """A sheet of water from high to low, breaking over the brink at z. bow curves the brink back in the middle, like a horseshoe, or forward when negative."""
-    prof = [(-.75, high + .07, 0.0), (.12, high + .09, .10), (.36, high - .24, .22), (.52, high - .9, .36), (.44 * reach + .22, high - .9 - (high - low - .9) * .3, .5), (reach * .75, (high + low) / 2 - .6, .68), (reach * .9, low + (high - low) * .16, .86), (reach, low + .02, 1.0)]
+    prof = [(head, high + .07, 0.0), (.12, high + .09, .10), (.36, high - .24, .22), (.52, high - .9, .36), (.44 * reach + .22, high - .9 - (high - low - .9) * .3, .5), (reach * .75, (high + low) / 2 - .6, .68), (reach * .9, low + (high - low) * .16, .86), (reach, low + .02, 1.0)]
     n = max(2, round((x1 - x0) / 1.0))
     back = lambda t: bow * (1 - (2 * t - 1) ** 2)  # noqa: E731
     wide = lambda side, v: (x1 - x0) * .5 - .34 * (1 - v) ** 2 + .16 * noise(v * 4.3, x0 * 1.7 + side * 9 + z, 95) * min(1, v * 4)  # noqa: E731

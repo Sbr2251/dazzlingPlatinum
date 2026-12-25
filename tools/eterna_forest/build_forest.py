@@ -123,7 +123,7 @@ def plank_bridge(m, cx0, bridge):
     for i in range(n):
         w = (b - a) / n
         x, t = a + w * i, .07 * noise(i * 1.7, 3, 8)
-        m.box("vb_plank", x + .15, h - .13, z0 + .10 + t, x + w - .15, h + .03, z1 - .10 + t, .25, .5)
+        m.box("ef_deck" if bridge is F.BRIDGE else "vb_plank", x + .15, h - .13, z0 + .10 + t, x + w - .15, h + .03, z1 - .10 + t, .25, .5)
     for z in (z0 + .34, z1 - .34):
         m.box("ef_drift", a, h - .10, z - .045, b, h - .02, z + .045, 6, .1)
     for z in (z0 + .06, z1 - .06):
@@ -157,7 +157,7 @@ def crack_roots(m, cx0, h, roots):
 def chasm(m, cx0):
     """The great roots over the chasm: two arches behind the bridge, and what hangs from them into the dark."""
     r = lambda *p: root(m, *[(x - cx0, y, z, t) for x, y, z, t in p])  # noqa: E731
-    r((66.6, 5.7, 42.7, .7), (67.6, 7.4, 42.4, .95), (69.8, 9.7, 42.0, 1.0), (73.4, 10.9, 41.8, .92), (77.0, 10.1, 42.0, .84), (79.0, 8.2, 42.6, .74), (79.0, 5.0, 43.2, .5), (78.6, 2.4, 43.4, .2))
+    r((66.0, 4.7, 43.0, .85), (66.6, 6.0, 42.8, .95), (67.7, 7.6, 42.4, 1.0), (69.8, 9.7, 42.0, 1.0), (73.4, 10.9, 41.8, .92), (77.0, 10.1, 42.0, .84), (79.0, 8.2, 42.6, .74), (79.0, 5.0, 43.2, .5), (78.6, 2.4, 43.4, .2))
     r((70.0, 7.9, 40.4, .5), (71.0, 9.2, 41.3, .62), (73.0, 8.6, 42.6, .62), (75.0, 6.2, 43.4, .56), (76.2, 3.6, 43.8, .42), (76.8, 1.4, 44.0, .16))
     for x, y, z, t, dx in ((70.4, 9.6, 42.2, .34, -.5), (72.4, 10.4, 42.2, .42, .4), (74.6, 10.4, 42.2, .30, .3), (77.2, 9.8, 42.4, .30, -.4)):
         r((x, y, z, t), (x + dx * .4, y - 1.8, z + .6, t * .95), (x + dx, y - 4.2, z + .9, t * .8), (x + dx * 1.5, y - 6.4, z + 1.2, t * .5), (x + dx * 1.8, y - 8.0, z + 1.3, t * .15))
@@ -165,27 +165,45 @@ def chasm(m, cx0):
     r((83.6, 6.5, 51.0, .5), (82.6, 6.8, 50.9, .56), (81.2, 5.4, 50.8, .5), (80.0, 3.2, 50.8, .36), (79.2, 1.4, 50.8, .14))
 
 
+def slope_log(m, x, y, z0, z1, r):
+    """One log let into a slope: round, with its sawn end toward the camera."""
+    tube(m, "ef_bark", [(x, y, z0, r), (x, y, z1, r)], n=8, rep=.4)
+    p = [(x + math.cos(math.pi * k / 4) * r, y + math.sin(math.pi * k / 4) * r, z1) for k in range(8)]
+    t = [(.5 + .46 * math.cos(math.pi * k / 4), .5 + .46 * math.sin(math.pi * k / 4)) for k in range(8)]
+    for q in ((0, 1, 2, 3), (0, 3, 4, 7), (4, 5, 6, 7)):
+        m.face("ef_rings", [p[k] for k in q], [t[k] for k in q], (0, 0, 1))
+
+
 def log_gate(m, cx0):
-    """The way out goes through a fallen trunk, lying east to west."""
-    x0, x1, zc, h, ro, ri = 86.75 - cx0, 91.5 - cx0, 37.0, 8.0, 1.86, 1.42
+    """The way out goes through a fallen trunk, lying east to west. Its broken end is cut slantwise, so the camera sees into it."""
+    x0, x1, zc, h, ro, ri = 86.95 - cx0, 91.5 - cx0, 37.0, 8.0, 1.96, 1.52
     n = 12
     ang = [math.radians(-116 + 232 * i / n) for i in range(n + 1)]
-    at = lambda a, r, x: (x, max(h - .06, h + .72 + math.cos(a) * r), zc + math.sin(a) * r)  # noqa: E731
-    m.flat("vb_root", x0 - .5, zc - 2.2, x1, zc + 2.5, h + .024)
+    front = lambda a: x0 + .72 * math.sin(a) + .16 * math.cos(a) + .08 * math.sin(a * 7)  # noqa: E731
+    at = lambda a, r, x: (x, max(h - .06, h + .76 + math.cos(a) * r), zc + math.sin(a) * r)  # noqa: E731
+    m.flat("vb_root", x0 - 1.4, zc - 2.3, x1, zc + 2.6, h + .024)
     for i in range(n):
         a, b = ang[i], ang[i + 1]
         c = (a + b) / 2
         for k in range(3):
-            p, q = x0 + (x1 - x0) * k / 3, x0 + (x1 - x0) * (k + 1) / 3
-            m.face("vb_bark", [at(a, ro, p), at(a, ro, q), at(b, ro, q), at(b, ro, p)], [(i * .35, 0), (i * .35, .8), (i * .35 + .35, .8), (i * .35 + .35, 0)], (0, math.cos(c), math.sin(c)))
-            m.face("ef_dark", [at(a, ri, p), at(a, ri, q), at(b, ri, q), at(b, ri, p)], [(0, 0), (0, 1), (1, 1), (1, 0)], (0, -math.cos(c), -math.sin(c)))
-        m.face("ef_rings", [at(a, ro, x0), at(a, ri, x0), at(b, ri, x0), at(b, ro, x0)], [(.5 + .46 * math.sin(a), .5 + .46 * math.cos(a)), (.5 + .3 * math.sin(a), .5 + .3 * math.cos(a)),
-               (.5 + .3 * math.sin(b), .5 + .3 * math.cos(b)), (.5 + .46 * math.sin(b), .5 + .46 * math.cos(b))], (-1, 0, 0))
+            s, t = k / 3, (k + 1) / 3
+            xs = [front(v) + (x1 - front(v)) * w for v, w in ((a, s), (a, t), (b, t), (b, s))]
+            uv = [(i * .35, s * 2.4), (i * .35, t * 2.4), (i * .35 + .35, t * 2.4), (i * .35 + .35, s * 2.4)]
+            m.face("vb_bark", [at(a, ro, xs[0]), at(a, ro, xs[1]), at(b, ro, xs[2]), at(b, ro, xs[3])], uv, (0, math.cos(c), math.sin(c)))
+            m.face("ef_dark", [at(a, ri, xs[0]), at(a, ri, xs[1]), at(b, ri, xs[2]), at(b, ri, xs[3])], [(0, s), (0, t), (1, t), (1, s)], (0, -math.cos(c), -math.sin(c)))
+        m.face("ef_rings", [at(a, ro, front(a)), at(a, ri, front(a) + .06), at(b, ri, front(b) + .06), at(b, ro, front(b))], [(.5 + .46 * math.sin(a), .5 + .46 * math.cos(a)), (.5 + .3 * math.sin(a), .5 + .3 * math.cos(a)),
+               (.5 + .3 * math.sin(b), .5 + .3 * math.cos(b)), (.5 + .46 * math.sin(b), .5 + .46 * math.cos(b))], (-1, .3, .9))
+    for k in range(5):                                # it grows dark inside
+        x = x0 + .45 + k * .24
+        m.quad("ef_dusk", (x - .8, h + 2.2, zc - 1.45), (x - .8, h, zc - 1.45), (x + .9, h, zc + 1.45), (x + .9, h + 2.2, zc + 1.45), [(0, 0), (0, 1), (1, 1), (1, 0)])
+    m.flat("ef_void", x0 + 1.5, zc - 1.42, x1, zc + 1.42, h + .034)
+    m.face("ef_void", [(x0 + 1.5, h + 2.25, zc - 1.5), (x0 + 1.5, h - .05, zc - 1.5), (x0 + 2.1, h - .05, zc + 1.5), (x0 + 2.1, h + 2.25, zc + 1.5)], [(0, 0), (0, 1), (1, 1), (1, 0)], (-1, 0, .3))
 
 
 def falls(m, cx0):
     from vb_dress import falls as sheet
-    sheet(m, 42.9 - cx0, 46.1 - cx0, 45.0, F.STREAM_TOP, F.POOL, reach=.9, bow=-.2)
+    sheet(m, 42.9 - cx0, 46.1 - cx0, 45.0, F.STREAM_TOP, F.POOL, reach=.9, bow=-.2, head=-.12)
+    m.quad("ef_brink", (43.0 - cx0, F.STREAM_TOP + .05, 42.4), (43.05 - cx0, F.STREAM_TOP + .10, 45.1), (45.95 - cx0, F.STREAM_TOP + .10, 45.1), (46.0 - cx0, F.STREAM_TOP + .05, 42.4), [(0, 0), (0, 1), (1, 1), (1, 0)])
 
 
 def edges(m, L, cx0, cz0):
@@ -237,8 +255,8 @@ def plates(L, cx0, cz0):
 
 
 def build(dressed, quiet=False):
-    shared = vb_tex.textures()[0]
-    texset, defs, water = D.pack(shared["vb_lip"][0], shared["vb_turf"][0], {"ef_pine": shared["vb_pine"], "ef_pine_t": shared["vb_pine_top"]}, shared["vb_rock_b"][0])
+    shared, moving = vb_tex.textures()
+    texset, defs, water = D.pack(shared["vb_lip"][0], shared["vb_turf"][0], {"ef_pine": shared["vb_pine"], "ef_pine_t": shared["vb_pine_top"]}, shared["vb_rock_b"][0], (shared["vb_eddy"], moving["vb_eddy"]))
     L = F.Land()
     events = json.loads(EVENTS_PATH.read_text())
     for o in events["object_events"]:
@@ -259,15 +277,16 @@ def build(dressed, quiet=False):
         cx0, cz0 = cx * 32, cz * 32
         m = Mesh(defs, cz0)
         surface.draw(m, cx0, cz0)
+        D.NAMES["vb_bark"] = "ef_riser"
         R.steps(m, L, cx0, [s for s in F.STEPS if cz0 <= s[1] < cz0 + 32], stone={x for x, z in F.STONE_STEPS if cz0 <= z < cz0 + 32})
+        D.NAMES["vb_bark"] = "ef_bark"
         edges(m, L, cx0, cz0)
         for x0, z0, x1, z1, axis, a, b in F.STEPS:                    # a slope from side to side is lawn, with logs let into it as steps
             if axis == "x" and cx0 <= x0 < cx0 + 32 and cz0 <= z0 < cz0 + 32:
                 for k in range(x1 - x0):
                     x, y, w = x0 - cx0 + k + .5, a + (b - a) * (k + .5) / (x1 - x0), .12 * noise(k * 1.3, x0, 5)
                     m.flat("vb_root", x - .55, z0 - .1, x + .55, z1 + .2, y - .22 + .30)
-                    m.box("vb_bark", x - .17, y - .3, z0 + .10 + w, x + .17, y + .15, z1 - .08 + w, .3, .9)
-                    m.flat("ef_rings", x - .16, z1 - .10 + w, x + .16, z1 - .07 + w, y + .15)
+                    slope_log(m, x, y + .03, z0 + .08 + w, z1 - .06 + w, .21)
         if (cx, cz) == (1, 1):
             plank_bridge(m, cx0, F.BRIDGE)
             falls(m, cx0)

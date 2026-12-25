@@ -1102,6 +1102,7 @@ static const RemasterTextureClass sTextureClasses[] = {
     { "dun_sea", SIM_REMASTER_MAT_WATER },
     { "ec_light", SIM_REMASTER_MAT_LAMP },
     { "ef_bank", SIM_REMASTER_MAT_WATER },
+    { "ef_brink", SIM_REMASTER_MAT_FALLS },
     { "ef_eddy", SIM_REMASTER_MAT_WATER },
     { "ef_falls", SIM_REMASTER_MAT_FALLS },
     { "ef_foam", SIM_REMASTER_MAT_SHORE },

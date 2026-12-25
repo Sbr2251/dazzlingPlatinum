@@ -15,11 +15,11 @@ from vb_mesh import Surface, noise
 NAMES = {
     "vb_sod": "ef_sod", "vb_sod_aut": "ef_sod", "vb_sod_mix": "ef_moss", "vb_road": "ef_sod", "vb_rock": "ef_rock", "vb_rock_b": "ef_rock_b", "vb_rock_s": "ef_rock",
     "vb_lip": "ef_lip", "vb_lip_aut": "ef_lip", "vb_lip_mix": "ef_lip_moss", "vb_turf": "ef_fringe", "vb_turf_aut": "ef_fringe", "vb_turf_mix": "ef_fringe_m",
-    "vb_shade": "ef_shade", "vb_surf": "ef_bank", "vb_stream": "ef_stream", "vb_step": "ef_plank", "vb_sandstone": "ef_plank", "vb_plank": "ef_plank", "vb_bark": "ef_bark",
+    "vb_shade": "ef_shade", "vb_surf": "ef_bank", "vb_stream": "ef_stream", "vb_step": "ef_tread", "vb_sandstone": "ef_tread", "vb_plank": "ef_plank", "vb_bark": "ef_bark",
     "vb_trunk": "ef_bark", "vb_falls": "ef_falls", "vb_foam": "ef_foam", "vb_eddy": "ef_eddy", "vb_ripple": "ef_ripple", "vb_oak": "ef_oak", "vb_crown": "ef_crown", "vb_sun": "ef_sun",
     "vb_root": "ef_root", "vb_void": "ef_void",
 }
-SMOOTH, LEVEL = {"ef_rock", "ef_rock_b", "ef_drift"}, {"ef_blades", "ef_worn", "ef_lip", "ef_lip_moss", "ef_fringe", "ef_fringe_m", "ef_bank", "ef_root", "ef_moss", "ef_leaf"}
+SMOOTH, LEVEL = {"ef_rock", "ef_rock_b", "ef_drift"}, {"ef_blades", "ef_worn", "ef_lip", "ef_lip_moss", "ef_fringe", "ef_fringe_m", "ef_bank", "ef_root", "ef_moss", "ef_leaf", "ef_bloom", "ef_litter"}
 LEAF = "063318 09491f 0d6128 117931 15903b 1aa444 21b54d 2ec458 40d166 57dd78 73e88d 93f1a6 b4f8c1 d4fce0 ebffef f6fff8"
 MOSS = "04201a 073022 0a402a 0c5032 10603a 157042 1b7f4a 268e54 389e62 52ae74 70d98a 92e6a5 b4f0c1 d4f8de ebfdf0 f6fff8"
 WORN = "0a3a18 104f20 186827 24802e 359637 48a93f 5cba49 74c95a 8ed670 a6e28a bdeca5 d0f3bd e0f8d2 eefbe5 f7fef2 ffffff"
@@ -38,6 +38,28 @@ def extra_textures(base, lip, fringe):
     streak = r2.uniform(-1, 1, 32)
     grain_ = 5.2 + 1.7 * np.sin(x * 2 * math.pi * 3 / 64 + .8 * np.sin(y * 2 * math.pi / 32)) + 1.1 * np.repeat(streak, 2)[x] + .5 * np.sin(x * 2 * math.pi * 11 / 64)
     out["ef_drift"] = (np.clip(np.round(grain_), 1, 9).astype(int), hexes("2a231a 3f3528 554837 6b5c47 807058 948469 a7977b b9a98d cabb9f dacdb3 e8decb f4ede0 ffffff ffffff ffffff ffffff"))
+    wood = base["ef_plank"][1]
+    y1, x1 = np.mgrid[:32, :64]                       # a tread is two boards, worn pale along the edge, dark under the next riser
+    g1 = np.repeat(r2.uniform(-1, 1, (32, 16)), 4, axis=1)
+    tread = 6.2 + g1 * .9 + np.sin(y1 * 1.9) * .5
+    tread = np.where(y1 < 5, 2 + y1 * .5, np.where(y1 == 16, 2, np.where(y1 > 27, 9.5 + g1, np.where(y1 == 27, 3, tread))))
+    tread = np.where((x1 % 32 == 9) & (y1 > 5) | (x1 % 32 == 25) & (y1 > 16), 3, tread)
+    out["ef_tread"] = (np.clip(np.round(tread), 1, 11).astype(int), wood)
+    riser = 2.6 + np.repeat(r2.uniform(-1, 1, (16, 8)), 4, axis=1) * .8 + np.where(np.mgrid[:16, :32][0] < 3, -1.2, .4)
+    out["ef_riser"] = (np.clip(np.round(riser), 1, 5).astype(int), wood)
+    out["ef_deck"] = base["ef_plank"]
+    bloom = np.zeros((32, 32), int)                   # small white flowers in the lawn
+    for a, b in ((5, 7), (13, 4), (21, 9), (9, 17), (18, 19), (26, 22), (6, 26), (24, 3), (15, 27)):
+        bloom[b - 1:b + 2, a - 1:a + 2] = [[0, 14, 0], [14, 11, 14], [0, 13, 0]]
+        bloom[b + 2:b + 4, a - 2:a + 3] = [[0, 7, 6, 8, 0], [8, 0, 6, 0, 7]]
+    out["ef_bloom"] = (bloom, hexes("0a3a1a 0e4a1c 15611f 1a6e28 1f7a2c 268a34 30a040 44b850 5ccc62 7ade7c e8d048 f6e88a d8ecd8 ecf8ea fafffa ffffff"))
+    litter = np.zeros((32, 32), int)                  # fallen leaves under the trees
+    for _ in range(26):
+        a, b, c = r2.randint(2, 28), r2.randint(2, 29), r2.randint(4, 9)
+        if math.hypot(a - 15.5, b - 15.5) < 14:
+            litter[b, a:a + 3] = [c, c + 1, 0] if r2.rand() < .5 else [0, c, c + 1]
+            litter[b + 1, a:a + 2] = c - 1
+    out["ef_litter"] = (litter, hexes("1c2a10 243614 2e4218 3a4c1c 5a4a20 6e5626 84642c 9a7434 ae863e c49a4c d8b064 e8c884 f4dca4 fff0c8 ffffff ffffff"))
     out["ef_void"] = (np.full((8, 8), 1), hexes("000000 " * 16))
     blades = np.zeros((16, 64), int)                  # bright grass at the foot of every bank
     for i in range(64):
@@ -70,7 +92,20 @@ def extra_textures(base, lip, fringe):
     return out
 
 
-def pack(lip, fringe, pine, stones):
+def brink():
+    """Water gathering speed before the fall: pale threads that lengthen toward the edge."""
+    r = np.random.RandomState(8)
+    y, x = np.mgrid[:32, :64]
+    reach = np.repeat(r.uniform(4, 27, 32), 2)
+    thread = np.repeat(r.uniform(-1, 1, (32, 32)), 2, axis=1)
+    frames = []
+    for i in range(8):
+        v = 4.5 + y / 32 * 4.5 + np.roll(thread, i * 4, axis=0) * 1.8
+        frames.append(np.where((y > reach[x]) & ((y > 25) | (np.roll(thread, i * 4, axis=0) > -.35)), np.clip(np.round(v), 2, 13), 0).astype(int))
+    return frames
+
+
+def pack(lip, fringe, pine, stones, eddy):
     if not getattr(woodland, "plain", None):
         woodland.plain = woodland.textures
 
@@ -82,11 +117,13 @@ def pack(lip, fringe, pine, stones):
             images.update(extra_textures(images, lip, fringe))
             images.update(pine)
             images["ef_rock_b"] = (stones, images["ef_rock"][1])       # tall walls stand on heavy stones
+            images["ef_brink"], anims["ef_brink"] = (brink()[0], images["ef_falls"][1]), (2, brink())
+            images["ef_eddy"], anims["ef_eddy"] = eddy
             images["ef_dusk"] = (np.full((8, 8), 1), hexes("000000 " * 16))
             del images["ef_cliff"]
             return images, anims
         woodland.textures = textures
-        woodland.CUTOUT |= {"ef_blades", "ef_vine", "ef_pine", "ef_pine_t", "ef_lip", "ef_lip_moss", "ef_fringe", "ef_fringe_m"}
+        woodland.CUTOUT |= {"ef_brink", "ef_bloom", "ef_litter", "ef_blades", "ef_vine", "ef_pine", "ef_pine_t", "ef_lip", "ef_lip_moss", "ef_fringe", "ef_fringe_m"}
     blob, defs, packed = woodland.pack()
     for d in defs:
         if d["name"] == "ef_shade":
@@ -94,7 +131,7 @@ def pack(lip, fringe, pine, stones):
         if d["name"] in ("ef_falls", "ef_foam", "ef_eddy"):
             d["polygon_attr"]["lights"] = 1            # the falls go dark with the wood
         if d["name"] == "ef_dusk":
-            d["alpha"] = 11
+            d["alpha"] = 7
         if d["name"] in ("ef_void", "ef_dusk"):
             d["polygon_attr"]["lights"] = 0
     return blob, defs, packed
@@ -130,7 +167,7 @@ MUSHROOMS = [(24, 78, 1.0), (33, 77, .9), (29, 60, 1.0), (22, 50, .95), (37, 65,
              (74, 38, .9), (72, 24, 1.0), (82, 10, .95), (60, 78, 1.0), (75, 80, .9), (49, 35, .85)]
 FLOATING = [(41, 60), (43, 64), (42, 71), (44, 30), (44, 85)]
 PITS = [(18, 41, 30, 53), (66, 39, 85, 60), (71, 68, 82, 81), (54, 36, 64, 45), (31, 82, 41, 91)]
-CLEAR = [(33, 36, 49, 48), (42, 40, 53, 53), (26, 86, 32, 96), (84, 35, 96, 40)]           # the great tree, the falls, the gates
+CLEAR = [(33, 36, 49, 48), (42, 40, 53, 53), (26, 86, 32, 96), (84, 35, 96, 42.6)]           # the great tree, the falls, the gates
 
 
 class Forest:
@@ -302,7 +339,9 @@ class Forest:
                and L.surf[z][x] in L.GRASSY and noise(x * .33, z * .33, 61) + .35 * noise(x * .9, z * .9, 62) > -.16 and not any(s - 1 <= x <= s + 3 and t - 1 <= z <= t + 4 for s, t in self.logs)}
         for _ in range(3):
             bed = {(x, z) for x, z in bed if sum((x + a, z + b) in bed for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))) >= 2}
-        L.grass = bed
+        ragged = lambda x, z: noise(x * 1.7, z * 1.7, 63) > -.25 and any(  # noqa: E731
+            (x + a, z) not in bed and (x, z + b) not in bed for a in (-1, 1) for b in (-1, 1))
+        L.grass = bed - {t for t in bed if ragged(*t)}
 
     def _scatter(self):
         L, rnd = self.L, random.Random(9)
@@ -311,15 +350,28 @@ class Forest:
             if L.walk[z][x] and L.kind[z][x] == "flat" and (x, z) not in L.grass | self.solid | set(L.deck) and L.surf[z][x] in L.GRASSY and rnd.random() < (.20 if (x, z) in L.trail else .15):
                 self.tufts.append((x + rnd.uniform(.3, .7), z + rnd.uniform(.3, .7), L.level(x, z), rnd.uniform(.72, 1.05), rnd.random() < .5))
 
+        self.blooms = [(x, z, L.level(x, z), rnd.randrange(4)) for x, z in F.tiles(0, 0, 96, 96)
+                       if L.walk[z][x] and L.kind[z][x] == "flat" and (x, z) not in L.grass | self.solid | set(L.deck) | set(self.objects) and L.surf[z][x] in L.GRASSY
+                       and noise(x * .42, z * .42, 64) + .3 * noise(x * 1.3, z * 1.3, 65) > (.5 if (x, z) in L.trail else .22)]
+        self.litter = [(x, z + .75, h, s, rnd.random() < .5) for x, z, h, s, _, near in self.trees if near and rnd.random() < .7
+                       and all(L.level(*self.at(x + a, z + b)) == h and L.kind[self.at(x + a, z + b)[1]][self.at(x + a, z + b)[0]] == "flat" for a in (-1, 1) for b in (-.2, 1.7))]
+
     def draw(self, m, cx0, cz0):
         L = self.L
+        turn = [(0, 0, 1, 1), (1, 0, 0, 1), (0, 1, 1, 0), (1, 1, 0, 0)]
+        for x, z, h, k in self.blooms:
+            if cx0 <= x < cx0 + 32 and cz0 <= z < cz0 + 32:
+                m.flat("ef_bloom", x - cx0, z, x - cx0 + 1, z + 1, h + .021, turn[k])
+        for x, z, h, s, k in self.litter:
+            if cx0 <= x < cx0 + 32 and cz0 <= z < cz0 + 32:
+                m.flat("ef_litter", x - cx0 - s, z - s * .8, x - cx0 + s, z + s * .8, h + .027, turn[k])
         for z in range(cz0, cz0 + 32):                # the pits grow darker the deeper you look
             x = cx0
             while x < cx0 + 32:
                 n = 0
                 while x + n < cx0 + 32 and L.surf[z][x + n] == "void" and L.h[z][x + n] == L.h[z][x]:
                     n += 1
-                for k in (.22, .38, .54, .70) if n else ():
+                for k in (.14, .24, .34, .44, .54, .64, .74) if n else ():
                     m.flat("ef_dusk", x - cx0 - .3, z, x + n - cx0 + .3, z + 1, L.level(x, z) + F.PIT * (1 - k))
                 x += max(1, n)
         mine = lambda x, z: (cx0 <= x or cx0 == 0) and (x < cx0 + 32 or cx0 == 64) and (cz0 <= z or cz0 == 0) and (z < cz0 + 32 or cz0 == 64)  # noqa: E731

@@ -33,6 +33,7 @@
 #include "map_header.h"
 #include "map_matrix.h"
 #include "narc.h"
+#include "player_avatar.h"
 #include "sys_task.h"
 #include "sys_task_manager.h"
 #include "system.h"
@@ -802,8 +803,90 @@ static BOOL LandDataManager_SetMapsToLazyLoaderManager(LandDataManager *landData
     return TRUE;
 }
 
+// A bridge people can also walk under hides them completely for a step or two.
+// While the player is beneath one its planks turn see-through. Everything that
+// should fade shares one material in the chunk that holds the bridge.
+typedef struct OverpassFade {
+    u16 mapHeaderID;
+    u16 mapID;
+    char material[16];
+    s16 x0, z0, x1, z1; // tiles, inclusive: where the planks can cover someone
+    fx32 belowY;        // only people standing lower than this are under it
+} OverpassFade;
+
+static const OverpassFade sOverpassFades[] = {
+    { MAP_HEADER_ETERNA_FOREST, MAP_342, "ef_deck", 38, 40, 53, 47, FX32_CONST(9 * 16) },
+};
+
+#define OVERPASS_ALPHA_SOLID 31
+#define OVERPASS_ALPHA_FADED 14
+
+static BOOL LandDataManager_IsCoreMapMatrixIndex(const LandDataManager *landDataMan, const int mapMatrixIndex);
+
+static void LandDataManager_FadeOverpass(FieldSystem *fieldSystem, LoadedMap *loadedMap, const LandDataManager *landDataMan)
+{
+    // The chunk comes back solid whenever it's read again, so the state kept
+    // here is only what the last draw showed.
+    static int sAlpha = OVERPASS_ALPHA_SOLID;
+    NNSG3dResMdl *model;
+
+    if (loadedMap == NULL || !loadedMap->valid || fieldSystem->playerAvatar == NULL || (model = loadedMap->mapRenderObj.resMdl) == NULL) {
+        return;
+    }
+
+    for (u32 i = 0; i < NELEMS(sOverpassFades); i++) {
+        const OverpassFade *fade = &sOverpassFades[i];
+        NNSG3dResName name;
+        int material, target;
+        const VecFx32 *pos;
+        s32 x, z;
+
+        if (fieldSystem->location->mapHeaderID != fade->mapHeaderID
+            || MapMatrix_GetLandDataIDByIndex(loadedMap->mapMatrixIndex, landDataMan->mapMatrix) != fade->mapID) {
+            continue;
+        }
+
+        memcpy(name.name, fade->material, sizeof(name.name));
+        material = NNS_G3dGetMatIdxByName(NNS_G3dGetMat(model), &name);
+        if (material < 0) {
+            continue;
+        }
+
+        pos = PlayerAvatar_GetPos(fieldSystem->playerAvatar);
+        x = pos->x / MAP_OBJECT_TILE_SIZE;
+        z = pos->z / MAP_OBJECT_TILE_SIZE;
+        target = pos->y < fade->belowY && x >= fade->x0 && x <= fade->x1 && z >= fade->z0 && z <= fade->z1 ? OVERPASS_ALPHA_FADED : OVERPASS_ALPHA_SOLID;
+
+        if (sAlpha < target) {
+            sAlpha = sAlpha + 2 < target ? sAlpha + 2 : target;
+        } else if (sAlpha > target) {
+            sAlpha = sAlpha - 2 > target ? sAlpha - 2 : target;
+        }
+
+        NNS_G3dMdlSetMdlAlpha(model, material, sAlpha);
+    }
+}
+
+static void LandDataManager_FadeOverpasses(FieldSystem *fieldSystem, LandDataManager *landDataMan)
+{
+    for (u8 i = 0; i < QUADRANT_COUNT; i++) {
+        if (landDataMan->loadedMaps[i]->mapMatrixIndex != INVALID_MAP_MATRIX_INDEX) {
+            LandDataManager_FadeOverpass(fieldSystem, landDataMan->loadedMaps[i], landDataMan);
+        }
+    }
+
+    for (u8 i = 0; i < LAND_DATA_EXTRA_MAP_COUNT_LOCAL; i++) {
+        if (landDataMan->extraMaps[i] != NULL && landDataMan->extraMaps[i]->mapMatrixIndex != INVALID_MAP_MATRIX_INDEX
+            && !LandDataManager_IsCoreMapMatrixIndex(landDataMan, landDataMan->extraMaps[i]->mapMatrixIndex)) {
+            LandDataManager_FadeOverpass(fieldSystem, landDataMan->extraMaps[i], landDataMan);
+        }
+    }
+}
+
 void LandDataManager_Tick(FieldSystem *fieldSystem, LandDataManager *landDataMan)
 {
+    LandDataManager_FadeOverpasses(fieldSystem, landDataMan);
+
     // mmap-backed positional NARC reads do not disturb the core loader cursor;
     // admit up to two nearest pending radius blocks per frame to keep 5x5
     // chunk-boundary crossings smooth at 60fps.

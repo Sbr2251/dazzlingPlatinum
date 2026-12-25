@@ -55,6 +55,7 @@ LAND = [      # ground people use, and water. Everything between is worked out b
     # -- the chasm: the crack that runs through the whole forest opens here, last thing before the way out
     ((70, 40, 79, 41), 8, "grass", 0), ((69, 41, 79, 55), 6 - PIT, "void", 0), ((79, 49, 83, 53), 6 - PIT, "void", 0), ((69, 41, 71, 43), 6, "grass", 0), ((69, 52, 71, 55), 6, "grass", 0),
     ((76, 53, 79, 55), 6, "grass", 0), ((71, 55, 75, 57), 6 - PIT, "void", 0),
+    ((74, 50, 77, 53), 4.2, "mix", 0), ((74, 50, 75, 51), 6 - PIT, "void", 0), ((76, 52, 77, 53), 6 - PIT, "void", 0),      # one pillar of the old floor still stands
     ((73, 73, 80, 78), 6 - PIT, "void", 0), ((73, 73, 75, 74), 6, "grass", 1), ((78, 76, 80, 78), 6, "grass", 1),
     ((18, 36, 31, 43), 11.6, "grass", 0),
     # -- the shoulder the great tree stands on
@@ -200,6 +201,26 @@ class Land:
                         if n in level and 0 < abs(level[n] - out[x, z]) < 1.01 and (n in self.made or level[n] not in (4.6, 6.6, 8.6, 10.6, 12.6)):
                             out[x, z] = level[n]
                             break
+            for _ in range(3):                        # and no kerbs further out: a tier within a step of a neighbour takes its height
+                seen = set()
+                for t in free:
+                    if t in seen:
+                        continue
+                    part, todo, near_ = {t}, [t], {}
+                    while todo:
+                        x, z = todo.pop()
+                        for n in ((x + 1, z), (x - 1, z), (x, z + 1), (x, z - 1)):
+                            if n in out and out[n] == out[t]:
+                                if n not in part:
+                                    part.add(n)
+                                    todo.append(n)
+                            else:
+                                v = out.get(n, level.get(n) if n in self.made else None)
+                                if v is not None and 0 < abs(v - out[t]) < .99:
+                                    near_[v] = near_.get(v, 0) + 1
+                    seen |= part
+                    if near_:
+                        out.update(dict.fromkeys(part, max(near_, key=near_.get)))
             paths = {t: sum(self.h[t[1]][t[0]]) / 4 for t in self.made if self.surf[t[1]][t[0]] not in self.WATER and self.kind[t[1]][t[0]] == "flat"}
             self._crumbs(out, free, paths)
             FIELD.update(out)
@@ -207,7 +228,7 @@ class Land:
             h = FIELD[x, z]
             self.h[z][x] = (h,) * 4
             self.surf[z][x] = "mix" if h < 5.5 else "aut" if x > 60 and z < 27 else "grass"
-        guard = {t for r in ((36, 74, 50, 86), (68, 26, 82, 35), (84, 33, 96, 42), (24, 84, 34, 96), (33, 36, 56, 50), (47, 53, 55, 61)) for t in tiles(*r)}
+        guard = {t for r in ((36, 74, 50, 86), (68, 26, 82, 35), (82, 33, 96, 42), (24, 84, 34, 96), (33, 36, 56, 50), (47, 53, 55, 61), (25, 55, 32, 59)) for t in tiles(*r)}
         way = {t for r in TRAIL for t in tiles(*r)}
         for _ in range(5):                            # lawns run on as far as the ground is level: nothing invisible stops anyone
             level = lambda t: sum(self.h[t[1]][t[0]]) / 4  # noqa: E731
