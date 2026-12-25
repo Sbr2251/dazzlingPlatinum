@@ -173,11 +173,24 @@ def plank_bridge(m, cx0, bridge):
         x, t = a + w * i, .07 * noise(i * 1.7, 3, 8)
         m.box("ef_deck" if bridge is F.BRIDGE else "vb_plank", x + .15, h - .13, z0 + .10 + t, x + w - .15, h + .03, z1 - .10 + t, .25, .5)
     for z in (z0 + .34, z1 - .34):
-        m.box("ef_drift", a, h - .10, z - .045, b, h - .02, z + .045, 6, .1)
+        m.box("ef_deck" if bridge is F.BRIDGE else "ef_drift", a, h - .10, z - .045, b, h - .02, z + .045, 6, .1)
     for z in (z0 + .06, z1 - .06):
         for x in (a, b):
-            m.box("vb_bark", x - .15, h - .4, z - .15, x + .15, h + .82, z + .15, .2, .6)
-            m.flat("ef_rings", x - .16, z - .16, x + .16, z + .16, h + .83)
+            t = 1.12 if bridge is F.BRIDGE else .82
+            m.box("vb_bark", x - .15, h - .4, z - .15, x + .15, h + t, z + .15, .2, .6)
+            m.flat("ef_rings", x - .16, z - .16, x + .16, z + .16, h + t + .01)
+    if bridge is F.BRIDGE:
+        for x, k in ((a, -1), (b, 1)):                 # it rests on two logs at either end
+            for i in (0, 1):
+                m.box("vb_bark", x + k * (.10 + .34 * i) - .17, h - .42, z0 - .25, x + k * (.10 + .34 * i) + .17, h - .02 - .05 * i, z1 + .25, .3, 1)
+        for z in (z0 + .06, z1 - .06):                 # a hand rope, sagging from post to post, tied down to the boards
+            n = 12
+            at = [(a + (b - a) * i / n, h + .98 - .34 * (1 - (2 * i / n - 1) ** 2), z) for i in range(n + 1)]
+            for i, (p, q) in enumerate(zip(at, at[1:])):
+                m.quad("ef_deck", (p[0], p[1] + .05, z), (p[0], p[1] - .05, z), (q[0], q[1] - .05, z), (q[0], q[1] + .05, z), [(0, 0), (0, .1), (1, .1), (1, 0)])
+                m.quad("ef_deck", (p[0], p[1] + .05, z - .05), (p[0], p[1] + .05, z + .05), (q[0], q[1] + .05, z + .05), (q[0], q[1] + .05, z - .05), [(0, 0), (0, .1), (1, .1), (1, 0)])
+                if i % 2:
+                    m.quad("ef_deck", (p[0] - .03, p[1], z), (p[0] - .03, h, z), (p[0] + .03, h, z), (p[0] + .03, p[1], z), [(0, 0), (0, .5), (.1, .5), (.1, 0)])
 
 
 def root(m, *points):
@@ -271,6 +284,9 @@ def log_gate(m, cx0):
 def falls(m, cx0):
     from vb_dress import falls as sheet
     sheet(m, 42.9 - cx0, 46.1 - cx0, 45.0, F.STREAM_TOP, F.POOL, reach=.9, bow=-.2, head=-.12)
+    for x, z, y, k in ((42.55, 46.1, F.POOL - .1, .62), (43.3, 46.5, F.POOL - .25, .42),
+                       (46.45, 46.2, F.POOL - .1, .7), (45.8, 46.7, F.POOL - .25, .38)):             # rocks the water breaks on
+        B.boulder(m, x - cx0, z, y, k)
     m.quad("ef_brink", (43.0 - cx0, F.STREAM_TOP + .05, 42.4), (43.05 - cx0, F.STREAM_TOP + .10, 45.1), (45.95 - cx0, F.STREAM_TOP + .10, 45.1), (46.0 - cx0, F.STREAM_TOP + .05, 42.4), [(0, 0), (0, 1), (1, 1), (1, 0)])
 
 
