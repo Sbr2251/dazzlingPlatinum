@@ -181,6 +181,11 @@ DWEternaForest_Totem:
     SetFlag FLAG_TOTEM_VESPIQUEN_DEFEATED
     SetFlag FLAG_HIDE_TOTEM_VESPIQUEN
     SetVar VAR_ARC2_PROGRESS, 26
+    PlayFanfare SEQ_FANFA4_sseq
+    WaitFanfare
+    Message DWEternaForest_Text_UnlockHiveGuard
+    WaitButton
+    CloseMessage
     PlaySE SEQ_SE_PL_SYUWA_sseq
     FadeScreenOut
     WaitFadeScreen

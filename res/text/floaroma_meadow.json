@@ -143,6 +143,100 @@
     {
       "id": "FloaromaMeadow_Text_Dummy18",
       "garbage": 27
+    },
+    {
+      "id": "FloaromaMeadow_Text_BramIntro",
+      "en_US": [
+        "Bram: Lost a Combee once.\n",
+        "Spent all day calling for her.\r",
+        "Then I let her sister out.\n",
+        "Found her in ten seconds.\r"
+      ]
+    },
+    {
+      "id": "FloaromaMeadow_Text_FernIntro",
+      "en_US": [
+        "Fern: You can shout all day.\r",
+        "Sometimes it matters who's\n",
+        "doing the calling.\r",
+        "Let's give that reader\n",
+        "something to listen to!\r"
+      ]
+    },
+    {
+      "id": "FloaromaMeadow_Text_BramPostBattle",
+      "en_US": [
+        "Bram: Hear that?\r",
+        "The first one's a call.\n",
+        "The second one's an answer.\r"
+      ]
+    },
+    {
+      "id": "FloaromaMeadow_Text_ReaderSteady",
+      "en_US": [
+        "The two readings settle into\n",
+        "a steady rhythm.\r"
+      ]
+    },
+    {
+      "id": "FloaromaMeadow_Text_FernPostBattle",
+      "en_US": [
+        "Fern: Funny thing about a pair.\r",
+        "Separate them and they'll keep\n",
+        "calling until somebody answers.\r"
+      ]
+    },
+    {
+      "id": "FloaromaMeadow_Text_KeepersBagFull",
+      "en_US": [
+        "Bram: Wanted to share some Honey,\n",
+        "but your Bag is full. Take care!"
+      ]
+    },
+    {
+      "id": "FloaromaMeadow_Text_FernAwakenAura",
+      "en_US": [
+        "Fern: Hold on--that third waveform\n",
+        "wasn't from either of ours.\r",
+        "Look at your belt. Every one of\n",
+        "them answered your call.\r"
+      ]
+    },
+    {
+      "id": "FloaromaMeadow_Text_BramAwakenAura",
+      "en_US": [
+        "Bram: Hah! You just awakened a\n",
+        "real Trainer Aura!\r"
+      ]
+    },
+    {
+      "id": "FloaromaMeadow_Text_AwakenFollowThrough",
+      "en_US": [
+        "Awakened Trainer Aura:\n",
+        "FOLLOW THROUGH!\r",
+        "Your team deals 10% more direct\n",
+        "damage to foes below full HP.\r",
+        "Switch Auras anytime outside\n",
+        "battle from X → AURAS!\r"
+      ]
+    },
+    {
+      "id": "FloaromaMeadow_Text_AlphaGlares",
+      "en_US": [
+        "This Pokémon seems bigger than\n",
+        "usual.\r",
+        "Do you want to take it on\n",
+        "in a battle?"
+      ]
+    },
+    {
+      "id": "FloaromaMeadow_Text_AlphaBackedOff",
+      "en_US": [
+        "The Alpha Pokémon backed off into\n",
+        "the flower beds!\r",
+        "Defeat all 3 Alphas in this meadow\n",
+        "to unlock an Aura in X → AURAS!"
+      ]
     }
   ]
 }

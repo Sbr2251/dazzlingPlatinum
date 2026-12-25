@@ -2,6 +2,8 @@
 #include "res/text/bank/floaroma_town.h"
 #include "res/field/maps/locals/floaroma_town.h"
 
+#define FLAG_FLOAROMA_MEADOW_PAIR_DONE FLAG_ARC2_FLOAROMA_D
+
     ScriptEntry FloaromaTown_OnTransition
     ScriptEntry FloaromaTown_Grunts
     ScriptEntry FloaromaTown_SchoolKidM
@@ -19,6 +21,8 @@
     ScriptEntry FloaromaTown_GrievingElder
     ScriptEntry FloaromaTown_SubtleGarius
     ScriptEntry FloaromaTown_SubtleGariusCue
+    ScriptEntry FloaromaTown_Arc2AliceTalk
+    ScriptEntry FloaromaTown_Arc2EastExitGuard
     ScriptEntryEnd
 
 FloaromaTown_OnTransition:
@@ -34,6 +38,7 @@ FloaromaTown_OnTransition_SkipCine:
     Call FloaromaTown_UpdateSubtleGarius
     GoToIfNe VAR_ARC2_PROGRESS, 19, FloaromaTown_Arc2TransitionEnd
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_17
+    SetVar VAR_MAP_LOCAL_0x01, 1
     End
 
 FloaromaTown_UpdateSubtleGarius:
@@ -158,8 +163,73 @@ FloaromaTown_BeautyEnd:
 FloaromaTown_Arc2TransitionEnd:
     End
 
+FloaromaTown_Arc2AliceTalk:
+    PlaySE SE_CONFIRM_sseq_3
+    LockAll
+    FacePlayer
+    GoToIfSet FLAG_FLOAROMA_MEADOW_PAIR_DONE, FloaromaTown_Arc2EveningFromTalk
+    BufferCounterpartName 7
+    Message FloaromaTown_Text_Arc2AliceMeadowRequest
+    WaitButton
+    CloseMessage
+    ReleaseAll
+    End
+
+FloaromaTown_Arc2EveningFromTalk:
+    GetPlayerMapPos VAR_0x8004, VAR_0x8005
+    GoToIfEq VAR_0x8004, 171, FloaromaTown_Arc2AtAlice
+    GoToIfEq VAR_0x8004, 173, FloaromaTown_Arc2EveningFromEast
+    GoToIfEq VAR_0x8005, 664, FloaromaTown_Arc2EveningFromNorth
+    ApplyMovement LOCALID_PLAYER, FloaromaTown_Movement_Arc2FromSouthToWest
+    WaitMovement
+    GoTo FloaromaTown_Arc2AtAlice
+
+FloaromaTown_Arc2EveningFromNorth:
+    ApplyMovement LOCALID_PLAYER, FloaromaTown_Movement_Arc2FromNorthToWest
+    WaitMovement
+    GoTo FloaromaTown_Arc2AtAlice
+
+FloaromaTown_Arc2EveningFromEast:
+    ApplyMovement LOCALID_PLAYER, FloaromaTown_Movement_Arc2FromEastToWest
+    WaitMovement
+    GoTo FloaromaTown_Arc2AtAlice
+
+FloaromaTown_Arc2EastExitGuard:
+    LockAll
+    ApplyMovement LOCALID_PLAYER, FloaromaTown_Movement_Arc2FaceWest
+    WaitMovement
+    BufferCounterpartName 7
+    GoToIfSet FLAG_FLOAROMA_MEADOW_PAIR_DONE, FloaromaTown_Arc2EastExitGuard_TalkAlice
+    Message FloaromaTown_Text_Arc2EastGuardMeadow
+    GoTo FloaromaTown_Arc2EastExitGuard_StepBack
+
+FloaromaTown_Arc2EastExitGuard_TalkAlice:
+    Message FloaromaTown_Text_Arc2EastGuardTalkAlice
+
+FloaromaTown_Arc2EastExitGuard_StepBack:
+    WaitButton
+    CloseMessage
+    ApplyMovement LOCALID_PLAYER, FloaromaTown_Movement_Arc2StepWest
+    WaitMovement
+    ReleaseAll
+    End
+
 FloaromaTown_Arc2EveningScene:
     LockAll
+    GoToIfSet FLAG_FLOAROMA_MEADOW_PAIR_DONE, FloaromaTown_Arc2EveningApproach
+    ApplyMovement LOCALID_ARC2_ALICE, FloaromaTown_Movement_Arc2FaceSouth
+    ApplyMovement LOCALID_PLAYER, FloaromaTown_Movement_Arc2FaceNorth
+    WaitMovement
+    BufferCounterpartName 7
+    Message FloaromaTown_Text_Arc2AliceMeadowRequest
+    WaitButton
+    CloseMessage
+    ApplyMovement LOCALID_PLAYER, FloaromaTown_Movement_Arc2StepNorth
+    WaitMovement
+    ReleaseAll
+    End
+
+FloaromaTown_Arc2EveningApproach:
     // Walk the player north of the wooden floral archway into the open dirt-road clearing at (171,665), beside Alice (172,665).
     ApplyMovement LOCALID_PLAYER, FloaromaTown_Movement_Arc2StepNorth
     WaitMovement
@@ -187,10 +257,10 @@ FloaromaTown_Arc2AtAlice:
     ApplyMovement LOCALID_ARC2_ALICE, FloaromaTown_Movement_Arc2FaceWest
     WaitMovement
     BufferCounterpartName 7
-    Message FloaromaTown_Text_Arc2AliceSomethingAtWindworks
+    Message FloaromaTown_Text_Arc2AliceSignalRepeats
     WaitButton
     CloseMessage
-    // Garius walks over from the Flower Shop, a jar of honey under his arm
+    // Garius walks over from the Flower Shop so BOTH Garius and Cyrus hear the Windworks plan (Leak L1 fair-play order)
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_18
     SetObjectEventPos LOCALID_ARC2_GARIUS, 180, 652
     SetObjectEventDir LOCALID_ARC2_GARIUS, DIR_SOUTH
@@ -202,6 +272,10 @@ FloaromaTown_Arc2AtAlice:
     ApplyMovement LOCALID_ARC2_ALICE, FloaromaTown_Movement_Arc2FaceNorth
     ApplyMovement LOCALID_ARC2_CYRUS, FloaromaTown_Movement_Arc2FaceWest
     WaitMovement
+    BufferCounterpartName 7
+    Message FloaromaTown_Text_Arc2AliceSomethingAtWindworks
+    WaitButton
+    CloseMessage
     BufferRivalName 0
     Message FloaromaTown_Text_Arc2GariusThroughTheForest
     WaitButton
@@ -216,6 +290,11 @@ FloaromaTown_Arc2AtAlice:
     ApplyMovement LOCALID_PLAYER, FloaromaTown_Movement_Arc2FaceEast
     WaitMovement
     Message FloaromaTown_Text_Arc2CyrusScoutTheRoad
+    WaitABPadPress
+    BufferCounterpartName 7
+    Message FloaromaTown_Text_Arc2AliceAlone
+    WaitABPadPress
+    Message FloaromaTown_Text_Arc2CyrusFewerVariables
     WaitButton
     CloseMessage
     // Cyrus walks off east into the dark; Alice watches him go
@@ -235,11 +314,31 @@ FloaromaTown_Arc2AtAlice:
     WaitFadeScreen
     HealParty
     SetVar VAR_ARC2_PROGRESS, 20
+    SetVar VAR_MAP_LOCAL_0x01, 0
     Warp MAP_HEADER_VALLEY_WINDWORKS_OUTSIDE, 245, 658, DIR_NORTH
     FadeScreenIn
     WaitFadeScreen
     ReleaseAll
     End
+
+    .balign 4, 0
+FloaromaTown_Movement_Arc2FromSouthToWest:
+    WalkNormalWest
+    WalkNormalNorth
+    EndMovement
+
+    .balign 4, 0
+FloaromaTown_Movement_Arc2FromNorthToWest:
+    WalkNormalWest
+    WalkNormalSouth
+    EndMovement
+
+    .balign 4, 0
+FloaromaTown_Movement_Arc2FromEastToWest:
+    WalkNormalSouth
+    WalkNormalWest 2
+    WalkNormalNorth
+    EndMovement
 
     .balign 4, 0
 FloaromaTown_Movement_Arc2StepNorth:
@@ -332,14 +431,67 @@ FloaromaTown_GrievingElder:
     PlaySE SE_CONFIRM_sseq_3
     LockAll
     FacePlayer
-    GoToIfSet FLAG_FLOAROMA_GARIUS_ELDER_SEEN, FloaromaTown_GrievingElder_After
-    GoToIfGe VAR_ARC2_PROGRESS, 20, FloaromaTown_GrievingElder_After
+    GoToIfSet FLAG_FLOAROMA_GARIUS_ELDER_SEEN, FloaromaTown_GrievingElder_Available
+    GoToIfGe VAR_ARC2_PROGRESS, 20, FloaromaTown_GrievingElder_Available
     GoToIfLt VAR_ARC2_PROGRESS, 9, FloaromaTown_GrievingElder_Quiet
     Message FloaromaTown_Text_GrievingElderWithGarius
     GoTo FloaromaTown_GrievingElder_End
 
-FloaromaTown_GrievingElder_After:
+FloaromaTown_GrievingElder_Available:
+    GoToIfDefeated TRAINER_DUMMY_063, FloaromaTown_GrievingElder_Defeated
+    GoToIfSet FLAG_FLOAROMA_GARIUS_ELDER_SEEN, FloaromaTown_GrievingElder_IntroAfter
+    Message FloaromaTown_Text_GrievingElderQuiet
+    GoTo FloaromaTown_GrievingElder_OfferBattle
+
+FloaromaTown_GrievingElder_IntroAfter:
     Message FloaromaTown_Text_GrievingElderAfter
+
+FloaromaTown_GrievingElder_OfferBattle:
+    WaitABPadPress
+    Message FloaromaTown_Text_AldenUsedToBattleHere
+    WaitABPadPress
+    CloseMessage
+    ApplyMovement LOCALID_FLOAROMA_GRIEVING_ELDER, FloaromaTown_Movement_AldenLookAtFlowers
+    WaitMovement
+    FacePlayer
+    Message FloaromaTown_Text_AldenOneMoreSpring
+    ShowYesNoMenu VAR_RESULT
+    GoToIfEq VAR_RESULT, MENU_NO, FloaromaTown_GrievingElder_Declined
+    CloseMessage
+    StartTrainerBattle TRAINER_DUMMY_063
+    CheckWonBattle VAR_RESULT
+    GoToIfEq VAR_RESULT, FALSE, FloaromaTown_GrievingElder_Lost
+    SetTrainerFlag TRAINER_DUMMY_063
+    ApplyMovement LOCALID_FLOAROMA_GRIEVING_ELDER, FloaromaTown_Movement_Arc2FaceWest
+    WaitMovement
+    WaitTime 30, VAR_RESULT
+    Message FloaromaTown_Text_AldenNearlyTurned
+    WaitABPadPress
+    CloseMessage
+    WaitTime 20, VAR_RESULT
+    FacePlayer
+    Message FloaromaTown_Text_AldenThankYou
+    WaitABPadPress
+    CloseMessage
+    ReleaseAll
+    End
+
+FloaromaTown_GrievingElder_Declined:
+    Message FloaromaTown_Text_AldenDeclined
+    GoTo FloaromaTown_GrievingElder_End
+
+FloaromaTown_GrievingElder_Lost:
+    BlackOutFromBattle
+    ReleaseAll
+    End
+
+FloaromaTown_GrievingElder_Defeated:
+    GoToIfSet FLAG_FLOAROMA_GARIUS_ELDER_SEEN, FloaromaTown_GrievingElder_DefeatedGarius
+    Message FloaromaTown_Text_AldenAfterDefeatQuiet
+    GoTo FloaromaTown_GrievingElder_End
+
+FloaromaTown_GrievingElder_DefeatedGarius:
+    Message FloaromaTown_Text_AldenAfterDefeatGarius
     GoTo FloaromaTown_GrievingElder_End
 
 FloaromaTown_GrievingElder_Quiet:
@@ -350,6 +502,14 @@ FloaromaTown_GrievingElder_End:
     CloseMessage
     ReleaseAll
     End
+
+    .balign 4, 0
+FloaromaTown_Movement_AldenLookAtFlowers:
+    FaceEast
+    Delay8 2
+    FaceSouth
+    Delay8 2
+    EndMovement
 
 FloaromaTown_SubtleGariusCue:
     LockAll

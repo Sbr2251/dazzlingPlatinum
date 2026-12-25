@@ -212,6 +212,8 @@ class Forest:
         self.objects = {(o["x"], o["z"]): o for o in events["object_events"]}
         self.keep = set(self.objects) | {t for r in ((28, 83, 30, 87), (81, 34, 87, 40), (72, 33, 74, 36), (73, 35, 83, 36), (23, 79, 26, 82), (81, 9, 82, 14)) for t in F.tiles(*r)}
         for (x, z), o in self.objects.items():        # what a trainer watches, and room to reach every object
+            if o["id"].endswith("_ALPHA"):            # open ground, so it's seen from the way in
+                self.keep |= set(F.tiles(x - 1, z - 1, x + 2, z + 2))
             if "trainer" in o:
                 dx, dz = {"EAST": (1, 0), "WEST": (-1, 0), "NORTH": (0, -1), "SOUTH": (0, 1)}[o["initial_dir"][4:]]
                 self.keep |= {(x + dx * k, z + dz * k) for k in range(1, o["trainer"]["sight_range"] + 1)}

@@ -98,6 +98,7 @@ EVENTS = {   # (x, z), facing, movement; anything not listed keeps its place
     "ITEM_ANTIDOTE": (19, 66, None, None), "ITEM_PARLYZ_HEAL": (18, 50, None, None), "ITEM_GREEN_SHARD": (38, 69, None, None),
     "ITEM_NET_BALL": (51, 81, None, None), "ITEM_POTION": (82, 78, None, None), "ITEM_ETHER": (81, 12, None, None),
     "MOSS_ROCK": (52, 47, None, None), "TRAINER_TIPS_SIGNPOST": (61, 59, None, None), "SIGNBOARD": (31, 82, None, None),
+    "ETERNA_FOREST_ALPHA": (71, 71, "WEST", "WANDER_AROUND"),      # in the south glade, with the pit at its back
     "CUT_TREE_4": (41, 80, None, None), "CUT_TREE_5": (41, 81, None, None),
 }
 START, EXIT, DOOR = (28, 86), (86, 36), (74, 16)

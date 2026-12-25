@@ -410,6 +410,24 @@
             "x": 84,
             "z": 38,
             "y": 9
+        },
+        {
+            "id": "LOCALID_ETERNA_FOREST_ALPHA",
+            "graphics_id": "OBJ_EVENT_GFX_FOLLOW_MON",
+            "movement_type": "MOVEMENT_TYPE_WANDER_AROUND",
+            "trainer_type": "TRAINER_TYPE_NONE",
+            "hidden_flag": "FLAG_MAP_LOCAL_HIDE_OBSTACLE_6",
+            "initial_dir": "DIR_WEST",
+            "movement_range_x": 1,
+            "movement_range_z": 1,
+            "x": 71,
+            "z": 71,
+            "y": 7,
+            "script": "EternaForest_AlphaEncounter",
+            "data": [
+                0,
+                3
+            ]
         }
     ],
     "warp_events": [

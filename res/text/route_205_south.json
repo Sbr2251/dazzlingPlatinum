@@ -190,6 +190,24 @@
         "Better meet them there before\n",
         "heading any further east or north!"
       ]
+    },
+    {
+      "id": "Route205South_Text_AlphaGlares",
+      "en_US": [
+        "This Pokémon seems bigger than\n",
+        "usual.\r",
+        "Do you want to take it on\n",
+        "in a battle?"
+      ]
+    },
+    {
+      "id": "Route205South_Text_AlphaBackedOff",
+      "en_US": [
+        "The Alpha Pokémon backed off along\n",
+        "the valley terrace!\r",
+        "Defeat all 3 Alphas on this route\n",
+        "to unlock an Aura in X → AURAS!"
+      ]
     }
   ]
 }

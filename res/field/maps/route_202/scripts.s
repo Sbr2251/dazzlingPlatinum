@@ -1,4 +1,5 @@
 #include "macros/scrcmd.inc"
+#include "constants/alpha_pokemon.h"
 #include "res/text/bank/route_202.h"
 #include "res/field/maps/locals/route_202.h"
 
@@ -20,9 +21,12 @@
     ScriptEntry Route202_Shinx
     ScriptEntry Route202_Bidoof
     ScriptEntry Route202_Kricketot
+    ScriptEntry Route202_AlphaEncounter
     ScriptEntryEnd
 
 Route202_OnTransition:
+    ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_1
+    RollAlphaSlot ALPHA_SLOT_ROUTE_202, VAR_MAP_LOCAL_0x07
     CallIfGe VAR_ROUTE_202_STATE, 2, Route202_SetCounterpartPokeRadarPosition
     // Arc 1: Alice (LOCALID_COUNTERPART) waits for the lesson only once the lab is done (state 11+).
     CallIfEq VAR_ROUTE_202_STATE, 0, Route202_Arc1SetAliceVisibility
@@ -774,5 +778,36 @@ Route202_Kricketot:
     Message Route202_Text_Kricketot
     WaitABPadPress
     CloseMessage
+    ReleaseAll
+    End
+
+Route202_AlphaEncounter:
+    PlaySE SE_CONFIRM_sseq_3
+    LockAll
+    FacePlayer
+    WaitSE SE_CONFIRM_sseq_3
+    Message Route202_Text_AlphaGlares
+    ShowYesNoMenu VAR_RESULT
+    CloseMessage
+    GoToIfEq VAR_RESULT, MENU_NO, Route202_AlphaDecline
+    PlaySE SEQ_SE_DP_DODON_sseq
+    ShakeCamera 12, 2
+    StartAlphaBattle ALPHA_SLOT_ROUTE_202
+    CheckWonBattle VAR_RESULT
+    GoToIfEq VAR_RESULT, FALSE, Route202_AlphaBlackOut
+    SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_1
+    RemoveObject LOCALID_ROUTE_202_ALPHA
+    Message Route202_Text_AlphaBackedOff
+    WaitABPadPress
+    CloseMessage
+    ReleaseAll
+    End
+
+Route202_AlphaDecline:
+    ReleaseAll
+    End
+
+Route202_AlphaBlackOut:
+    BlackOutFromBattle
     ReleaseAll
     End
