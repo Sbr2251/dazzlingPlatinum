@@ -559,6 +559,7 @@ def build_model(m):
         o += len(s["dl"])
     hdrs = b""
     for i, s in enumerate(shps):
+        assert len(s["dl"]) >= 8, f"NSBMD shape {s['name']} has empty display list ({len(s['dl'])} bytes)"
         hdrs += struct.pack("<HHIII", s.get("tag", 0), hdr_sizes[i], s["flag"], dl_offs[i] - hdr_offs[i], len(s["dl"]))
         hdrs += bytes.fromhex(s.get("hdr_extra", ""))
     shp_blk = dict_build([s["name"] for s in shps], [struct.pack("<I", v) for v in hdr_offs]) + hdrs
@@ -633,11 +634,18 @@ def make_model(name, materials, shapes, draw=None, pos_scale=0x40000, node_name=
     world unit, smaller); the box here rounds outward."""
     draw = draw if draw is not None else [(i, i) for i in range(len(shapes))]
     shp, nv, ntri, nquad, allpos = [], 0, 0, 0, []
-    for sname, prims in shapes:
+    shp_remap = {}
+    for old_si, (sname, prims) in enumerate(shapes):
+        if not prims:
+            continue
         cmds = encode_prims(prims)
+        dl = dl_pack(cmds)
+        if len(dl) < 8:
+            continue
         used = {c for c, _ in cmds}
         flag = (1 if NORMAL in used else 0) | (2 if COLOR in used else 0) | (4 if TEXCOORD in used else 0)
-        shp.append({"name": sname, "tag": 0, "flag": flag, "dl": dl_pack(cmds), "hdr_extra": ""})
+        shp_remap[old_si] = len(shp)
+        shp.append({"name": sname, "tag": 0, "flag": flag, "dl": dl, "hdr_extra": ""})
         for t, vs in prims:
             nv += len(vs)
             allpos += [v["pos"] for v in vs]
@@ -649,6 +657,7 @@ def make_model(name, materials, shapes, draw=None, pos_scale=0x40000, node_name=
                 ntri += max(0, len(vs) - 2)
             else:
                 nquad += max(0, (len(vs) - 2) // 2)
+    draw = [(mi, shp_remap[si]) for mi, si in draw if si in shp_remap]
     box_ps = 0x80000
     k = box_ps // pos_scale   # box units per fx16 vertex unit ratio (2 for the stock 64/128 pair)
     mn = [min(p[i] for p in allpos) for i in range(3)] if allpos else [0, 0, 0]
