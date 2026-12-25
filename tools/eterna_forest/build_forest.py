@@ -244,8 +244,6 @@ def build(dressed, quiet=False):
         if (cx, cz) == (2, 1):
             plank_bridge(m, cx0, F.BRIDGES[2])
             pit_roots(m, cx0, 69.4, 41, 8, 42.8, 6, 3, far=.45)              # short of the planks
-            root(m, (87.7 - cx0, 9.4, 33.9, .55), (87.8 - cx0, 11.0, 34.9, .55), (87.7 - cx0, 11.9, 36.4, .46), (87.6 - cx0, 11.6, 38.0, .42), (87.6 - cx0, 10.0, 39.5, .42), (87.7 - cx0, 7.6, 40.2, .55))      # the way out
-            root(m, (88.6 - cx0, 9.2, 34.2, .34), (88.5 - cx0, 10.6, 35.2, .36), (88.3 - cx0, 11.3, 37.0, .30), (88.4 - cx0, 10.2, 39.0, .28), (88.6 - cx0, 7.7, 40.0, .36))
         if dressed:
             forest.draw(m, cx0, cz0)
         path = DATA / f"map_data_{cid}.bin"
