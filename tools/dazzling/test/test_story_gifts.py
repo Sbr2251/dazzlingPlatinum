@@ -672,9 +672,43 @@ def compare(name):
     assert retry[0][-1][1:5]+retry[0][-1][6:]==new[0][-1][1:5]+new[0][-1][6:],(name,'retry end differs',retry[0][-1],new[0][-1])
     return f"{name} compare ok (pictures {sum(a==b for a,b in zip(old[2],new[2]))}/{len(new[2])} identical)"
 
+# Gardenia's badge moves Arc 2 from 29 to 31, and 31 is what brings Garius to the Gym door.
+WOKE='forest has been'
+def _gym(name,progress=29,**kw):
+    kw.setdefault('free',('ITEM_TM86',))
+    p,f=make('gardenia-'+name,vars=[('VAR_ARC2_PROGRESS',progress),('VAR_ETERNA_GYM_TRAINERS_BEATEN',3)],items=[('ITEM_RESONATOR',1)],flags=[('FLAG_RECEIVED_GARDENIA_TM86',0),('FLAG_CINE_VISITED_ETERNA',1)],**kw)
+    g=G('gardenia-'+name,p);warp(g,'MAP_HEADER_ETERNA_CITY_GYM',11,4);g.run();return g,f
+def _gardenia(g):
+    g.cmd(cmd='talk',localid='LOCALID_GARDENIA');st,tr=g.run(win=True);st=g.state(vars=['VAR_ARC2_PROGRESS'],bag=['ITEM_TM86'],flags=['FLAG_RECEIVED_GARDENIA_TM86'])
+    return st['vars']['VAR_ARC2_PROGRESS'],st['bag']['ITEM_TM86'],sum(WOKE in t for t in tr),tr
+def _leave_gym(g):
+    # The flower clock is a puzzle of its own, so start at the door mat and walk out for real.
+    warp(g,'MAP_HEADER_ETERNA_CITY_GYM',11,25,'DIR_SOUTH');g.run()
+    g.c.cmd({"cmd":"press","keys":["DOWN"],"frames":60});g.c.cmd({"cmd":"step","frames":60});st,tr=g.run(win=True)
+    assert st['map']=='MAP_HEADER_ETERNA_CITY',(st['map'],tr)
+    return g.state(vars=['VAR_ARC2_PROGRESS'])['vars']['VAR_ARC2_PROGRESS'],tr
+def gardenia(mode):
+    g,f=_gym(mode,fill=('tmHms',)) if mode=='full' else _gym(mode,progress=40 if mode=='later' else 29)
+    try:
+        prog,tm,woke,tr=_gardenia(g)
+        if mode=='later':
+            assert (prog,tm,woke)==(40,1,0),(prog,tm,woke,tr);prog,tm,woke,tr=_gardenia(g);assert (prog,tm,woke)==(40,1,0),(prog,tm,woke,tr)
+            return 'gardenia later ok'
+        assert (prog,tm,woke)==(31,0 if mode=='full' else 1,1),(prog,tm,woke,tr)
+        if mode=='full':
+            g.cmd(cmd='remove_item',item=f['tmHms'],qty=1);prog,tm,woke,tr=_gardenia(g);assert (prog,tm,woke)==(31,1,0),(prog,tm,woke,tr)
+        if mode=='stuck':
+            # A save from before the first win moved the story on: badge and TM in hand, still 29.
+            g.cmd(cmd='set_var',name='VAR_ARC2_PROGRESS',value=29);prog,tm,woke,tr=_gardenia(g);assert (prog,tm,woke)==(31,1,1),(prog,tm,woke,tr)
+        prog,tm,woke,tr=_gardenia(g);assert (prog,tm,woke)==(31,1,0),('twice',prog,tm,woke,tr)
+        prog,tr=_leave_gym(g);assert prog>=32,('Garius did not come',prog,tr)
+        return f'gardenia {mode} ok, Garius met, progress {prog}'
+    finally:g.close()
+
 def all_jobs():
     J=jobs()
     J.append(('pickup-shop',pickup_shop))
+    J += [(f'gardenia-{m}',lambda m=m:gardenia(m)) for m in ('normal','full','stuck','later')]
     J += [(f'maylene-{s[0]}',lambda s=s:normal(s)) for s in STONES]
     J += [('maylene-full-items',lambda:full('items')),('maylene-full-key',lambda:full('keyItems')),
           ('maylene-pending',pending),('maylene-preowned',preowned),('maylene-oneslot',oneslot),
