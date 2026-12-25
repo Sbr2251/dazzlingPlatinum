@@ -337,17 +337,33 @@ void RouteDex_SaveData_Load(SaveData *saveData)
     }
 }
 
+static void RouteDex_MakeSaveCopy(SaveData *saveData, RouteDexSave *copy)
+{
+    *copy = sRouteDexSave;
+    copy->magic = RD_SAVE_MAGIC;
+    copy->version = RD_SAVE_VERSION;
+    copy->numSlots = RD_SAVE_SLOTS;
+    copy->ownerID = OwnerID(saveData);
+    copy->counter++;
+    copy->reserved = 0;
+    copy->checksum = Checksum(copy);
+}
+
 BOOL RouteDex_SaveData_Write(SaveData *saveData)
 {
-    sRouteDexSave.magic = RD_SAVE_MAGIC;
-    sRouteDexSave.version = RD_SAVE_VERSION;
-    sRouteDexSave.numSlots = RD_SAVE_SLOTS;
-    sRouteDexSave.ownerID = OwnerID(saveData);
-    sRouteDexSave.counter++;
-    sRouteDexSave.reserved = 0;
-    sRouteDexSave.checksum = Checksum(&sRouteDexSave);
+    RouteDex_MakeSaveCopy(saveData, &sRouteDexSave);
 
     BOOL ok = SaveData_CardSave(RD_SAVE_PAGE_PRIMARY * SAVE_SECTOR_SIZE, &sRouteDexSave, sizeof(sRouteDexSave));
     ok &= SaveData_CardSave(RD_SAVE_PAGE_BACKUP * SAVE_SECTOR_SIZE, &sRouteDexSave, sizeof(sRouteDexSave));
     return ok;
+}
+
+void RouteDex_SaveData_WriteImage(SaveData *saveData, u8 *image, u32 imageSize)
+{
+    RouteDexSave copy;
+    RouteDex_MakeSaveCopy(saveData, &copy);
+    if ((u32)(RD_SAVE_PAGE_BACKUP * SAVE_SECTOR_SIZE) + sizeof(copy) <= imageSize) {
+        memcpy(image + RD_SAVE_PAGE_PRIMARY * SAVE_SECTOR_SIZE, &copy, sizeof(copy));
+        memcpy(image + RD_SAVE_PAGE_BACKUP * SAVE_SECTOR_SIZE, &copy, sizeof(copy));
+    }
 }

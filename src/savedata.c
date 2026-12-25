@@ -918,6 +918,71 @@ BOOL SaveDataState_Save(SaveData *saveData)
     return saveResult;
 }
 
+// The bytes SaveData_Save would write, built without saving. SaveData_Save
+// itself is no use here: it advances the counters and flips the block
+// offsets even before it knows the write worked, it rewrites the footers
+// inside the live body, and the simulator's rollback for a failed
+// transaction forgets the loaded flash image altogether. This takes the
+// same decisions on a private copy instead.
+//
+// The caller fills image with the current 512 KB flash and copy with a
+// copy of the save data whose field snapshot is already recorded. Keeping
+// the rest of the flash matters: an ordinary save writes only the normal
+// block, so the boxes, the frontier and video extra saves and the older
+// half all have to come along exactly as they are. A new game erases every
+// footer first, as SaveData_Save does, so an older game in the file cannot
+// win the counter comparison on load.
+BOOL SaveData_BuildImageCopy(SaveData *copy, u8 *image, u32 imageSize)
+{
+    if (copy == NULL || image == NULL || !copy->backupExists
+        || imageSize < (u32)(BACKUP_SECTOR_START * SAVE_SECTOR_SIZE + SAVE_SECTOR_SIZE * SAVE_PAGE_MAX)) {
+        return FALSE;
+    }
+
+    if (copy->isNewGameData) {
+        for (int block = 0; block < SAVE_BLOCK_ID_MAX; block++) {
+            const SaveBlockInfo *info = &copy->blockInfo[block];
+            for (int sector = 0; sector < SECTOR_ID_MAX; sector++) {
+                u32 offset = SaveData_SaveOffset(sector, info) + info->size - sizeof(SaveBlockFooter);
+                memset(image + offset, 0xff, sizeof(SaveBlockFooter));
+            }
+        }
+    }
+
+    // SaveDataState_Init for a whole save, minus the transaction and the
+    // sleep lock: every block counter moves, the global one only for a
+    // full save, and a full save is the only one that writes the boxes.
+    for (int i = 0; i < SAVE_BLOCK_ID_MAX; i++) {
+        copy->blockCounters[i]++;
+    }
+    int endBlock = SAVE_BLOCK_ID_NORMAL + 1;
+    if (copy->fullSaveRequired) {
+        copy->globalCounter++;
+        endBlock = SAVE_BLOCK_ID_MAX;
+    }
+
+    for (int block = SAVE_BLOCK_ID_NORMAL; block < endBlock; block++) {
+        const SaveBlockInfo *info = &copy->blockInfo[block];
+        if (info->size == 0) {
+            return FALSE;
+        }
+#ifdef SDK_PORT
+        SaveBlockFooter_Set(copy, (u64)copy->body.data, block);
+#else
+        SaveBlockFooter_Set(copy, (u32)copy->body.data, block);
+#endif
+        // The block, its secondary footer and its footer are one run of
+        // body bytes; the card path writes them in three pieces only so a
+        // torn write cannot validate.
+        memcpy(image + SaveData_SaveOffset(!copy->blockOffsets[block], info),
+               copy->body.data + info->offset, info->size);
+    }
+
+    // SaveDataState_End writes the Route Dex with the normal block.
+    RouteDex_SaveData_WriteImage(copy, image, imageSize);
+    return TRUE;
+}
+
 static BOOL SaveBlockFooter_Erase(const SaveData *saveData, int blockID, int sectorID)
 {
     SaveBlockFooter footer;

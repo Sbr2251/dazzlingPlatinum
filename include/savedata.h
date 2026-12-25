@@ -84,6 +84,10 @@ const void *SaveData_SaveTableConst(const SaveData *saveData, int saveTableID);
 BOOL SaveData_Erase(SaveData *saveData);
 BOOL SaveData_Load(SaveData *saveData);
 int SaveData_Save(SaveData *saveData);
+// Builds the flash image a save would write into a private buffer, from a
+// private copy of the save data and a copy of the current flash. The live
+// counters, offsets, flags and file do not move (src/port/mark_game.c).
+BOOL SaveData_BuildImageCopy(SaveData *copy, u8 *image, u32 imageSize);
 int SaveData_SaveBlock(SaveData *saveData, int saveBlockID);
 void SaveData_Clear(SaveData *saveData);
 BOOL SaveData_BackupExists(const SaveData *saveData);
