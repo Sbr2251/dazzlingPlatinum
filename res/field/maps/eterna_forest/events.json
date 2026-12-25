@@ -76,18 +76,18 @@
         {
             "id": "LOCALID_PSYCHIC_KODY",
             "graphics_id": "OBJ_EVENT_GFX_PSYCHIC",
-            "movement_type": "MOVEMENT_TYPE_LOOK_SOUTH",
+            "movement_type": "MOVEMENT_TYPE_LOOK_EAST",
             "trainer_type": "TRAINER_TYPE_NORMAL",
             "hidden_flag": "0",
             "trainer": {
                 "id": "TRAINER_PSYCHIC_KODY",
                 "sight_range": 2
             },
-            "initial_dir": "DIR_SOUTH",
+            "initial_dir": "DIR_EAST",
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 71,
-            "z": 42,
+            "x": 64,
+            "z": 43,
             "y": 7
         },
         {
@@ -217,18 +217,18 @@
         {
             "id": "LOCALID_PSYCHIC_RACHAEL",
             "graphics_id": "OBJ_EVENT_GFX_PSYCHIC",
-            "movement_type": "MOVEMENT_TYPE_LOOK_NORTH",
+            "movement_type": "MOVEMENT_TYPE_LOOK_WEST",
             "trainer_type": "TRAINER_TYPE_NORMAL",
             "hidden_flag": "0",
             "trainer": {
                 "id": "TRAINER_PSYCHIC_RACHAEL",
                 "sight_range": 2
             },
-            "initial_dir": "DIR_NORTH",
+            "initial_dir": "DIR_WEST",
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 71,
-            "z": 47,
+            "x": 68,
+            "z": 43,
             "y": 7
         },
         {

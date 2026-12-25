@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Builds Eterna Forest (MAP_338..346): the land of land.py, drawn by tools/verity_bluffs/vb_mesh.py.
 
+  ~/.venvs/desmume/bin/python tools/eterna_forest/build_forest.py              # write chunks, textures, water animations, event positions
   ~/.venvs/desmume/bin/python tools/eterna_forest/build_forest.py --blockout   # the shape alone: land, water, trail, bridge, landmarks
   ~/.venvs/desmume/bin/python tools/eterna_forest/build_forest.py --print      # layout map
-  ~/.venvs/desmume/bin/python tools/eterna_forest/build_forest.py --check --blockout   # shipped files match this source
+  ~/.venvs/desmume/bin/python tools/eterna_forest/build_forest.py --check      # shipped files match this source
 
-build.py is the previous forest over the same files.
+The forest's own look (dress.py) comes from woodland.py and build.py, the previous forest over the same files.
 """
 from __future__ import annotations
 
@@ -23,11 +24,14 @@ from build_route import G5, STAND, mapdata, sloped_x_plate, vb_tex  # noqa: E402
 from vb_mesh import Surface, noise  # noqa: E402
 
 sys.path.insert(0, str(ROOT / "tools/eterna_forest"))
+import build as B  # noqa: E402
+import dress as D  # noqa: E402
 import land as F  # noqa: E402
 
 EVENTS_PATH = ROOT / "res/field/maps/eterna_forest/events.json"
 TEXSET = ROOT / "res/field/mapmodels/texture_sets/map_texture_set_085.nsbtx"
-R.SMOOTH.add("vb_trunk")
+R.SMOOTH.update(D.SMOOTH)
+R.LEVEL.update(D.LEVEL)
 DATA = ROOT / "res/field/mapmodels/data"
 
 
@@ -38,26 +42,12 @@ class Mesh(R.Mesh):
         super().__init__(defs)
         self.cz0 = cz0
 
+    def _part(self, mat):
+        return super()._part(D.NAMES.get(mat, mat))
+
     def _add(self, p, verts, uvs):
         du, dv = (math.floor(min(t[k] for t in uvs)) for k in (0, 1))      # repeats land where they did, in range of the format
         return super()._add(p, [(v[0], v[1], v[2] - self.cz0) for v in verts], [(u - du, v - dv) for u, v in uvs])
-
-
-PAINT = {   # ground colours of the forest: deep green above, cool moss in the hollow, dry olive round the Chateau
-    "vb_sod": "0a1e10 11301a 184322 20562a 296a32 337e3b 3f9245 52a656 6cbb6c 8bcf88 abdfa6 c8ecc3 ddf5da edfbeb f8fef7 ffffff",
-    "vb_lip": "0a1c10 143a1e 1e5028 286632 347d3c 419348 54a758 70bc6c 94d284 bae6a8 dcf4cc ffffff ffffff ffffff ffffff ffffff",
-    "vb_sod_mix": "0a1f14 0f2d1c 153c25 1b4c2e 225c37 2b6d41 387f4c 4e925c 6aa674 8abb90 aed0b0 c3e6d2 dcf2e6 eefaf3 f8fefb ffffff",
-    "vb_lip_mix": "0a2016 123220 1a452b 235836 2e6b42 3b7e4e 50925f 6ea878 94c096 bcdab8 d9f2e5 ffffff ffffff ffffff ffffff ffffff",
-}
-PAINT["vb_turf"], PAINT["vb_turf_mix"] = PAINT["vb_sod"], PAINT["vb_sod_mix"]
-_textures = vb_tex.textures
-
-
-def forest_textures():
-    out, anims = _textures()
-    for name, pal in PAINT.items():
-        out[name] = (out[name][0], [tuple(bytes.fromhex(c)) for c in pal.split()])
-    return out, anims
 
 
 def tube(m, mat, spine, n=7, rep=.22):
@@ -98,7 +88,7 @@ def great_tree(m, lx, z, h, floor):
         for i in range(n):
             out = (math.sin(2 * math.pi * (i + .5) / n), math.cos(2 * math.pi * (i + .5) / n))
             if out[1] > -.6:
-                m.face("vb_trunk", [q[i], p[i], p[i + 1], q[i + 1]], [(i * .5, -y1 * .25), (i * .5, -y0 * .25), (i * .5 + .5, -y0 * .25), (i * .5 + .5, -y1 * .25)], (out[0], .1, out[1]))
+                m.face("ef_drift", [q[i], p[i], p[i + 1], q[i + 1]], [(i * .5, -y1 * .25), (i * .5, -y0 * .25), (i * .5 + .5, -y0 * .25), (i * .5 + .5, -y1 * .25)], (out[0], .1, out[1]))
     for rad, y, dx, dz in ((5.2, 8.6, -.6, .4), (5.6, 10.2, .9, -.2), (4.4, 11.8, 0, -.4)):
         m.quad("vb_oak" if y < 9 else "vb_crown", (lx + dx - rad, h + y + rad * .24, z + dz - rad * .6), (lx + dx - rad, h + y - rad * .24, z + dz + rad * .6),
                (lx + dx + rad, h + y - rad * .24, z + dz + rad * .6), (lx + dx + rad, h + y + rad * .24, z + dz - rad * .6), [(0, 0), (0, 2), (2, 2), (2, 0)])
@@ -108,7 +98,7 @@ def great_tree(m, lx, z, h, floor):
         k = 1 if x2 > x1 else -1
         floor = foot(lx + x2)
         d = h - floor
-        tube(m, "vb_trunk", curve([
+        tube(m, "ef_drift", curve([
             (lx + x0 * .7, h + 1.7, z + .9, r * 1.7), (lx + x0, h + .8, z + 1.8, r * 1.4), (lx + x0 * .5 + x1 * .5, h + .42, (z + 1.8 + zr) / 2, r * 1.15), (lx + x1, h + .20, zr - .2, r),
             (lx + x1 + (x2 - x1) * .3, h - d * .16, zr + .75, r * .95), (lx + x1 + (x2 - x1) * .55, h - d * .50, zr + (zl - zr) * .35, r * .82),
             (lx + x1 + (x2 - x1) * .85, h - d * .84, zr + (zl - zr) * .62, r * .70), (lx + x2, floor + .18, zl, r * .55), (lx + x2 + .7 * k, floor - .3, zl + 1.1, r * .3)]))
@@ -126,26 +116,33 @@ def curve(p, n=3):
 
 
 def plank_bridge(m, cx0, bridge):
+    """Loose boards on two ropes, with daylight (or the dark) between them."""
     x0, z0, x1, z1, h = bridge
-    a, b = (x0 + 1 - cx0, x1 - 1 - cx0) if bridge is F.BRIDGE else (x0 - .4 - cx0, x1 + .4 - cx0)
-    sag = lambda x: 0  # noqa: E731
-    n = round((b - a) / .8)
+    a, b = (x0 + 1 - cx0, x1 - 1 - cx0) if bridge is F.BRIDGE else (x0 - .45 - cx0, x1 + .45 - cx0)
+    n = round((b - a) / .86)
     for i in range(n):
-        x = a + (b - a) * i / n
-        w, t = (b - a) / n - .17, .09 * noise(i * 1.7, 3, 8)
-        m.box("vb_plank", x, h - .14, z0 + .04 + t, x + w, h + .03, z1 - .04 + t, .25, .5)
-    for z in (z0 + .05, z1 - .05):
-        m.box("vb_bark", a - .1, h - .26, z - .07, b + .1, h - .12, z + .07, 6, .1)
-        posts = [a, *(a + (b - a) * k / 4 for k in (1, 2, 3)), b]
-        for k, x in enumerate(posts):
-            r = .15 if k in (0, 4) else .08
-            m.box("vb_bark", x - r, h - .3, z - r, x + r, h + (1.0 if r > .1 else .74), z + r, .2, .6)
-        for p, q in zip(posts, posts[1:]):                                  # rope, hanging a little between the posts
-            for k in range(4):
-                u, v = k / 4, (k + 1) / 4
-                y = lambda t: h + .72 - .22 * 4 * t * (1 - t) + sag(t)  # noqa: E731
-                m.face("vb_bark", [(p + (q - p) * u, y(u) + .05, z), (p + (q - p) * u, y(u) - .05, z), (p + (q - p) * v, y(v) - .05, z), (p + (q - p) * v, y(v) + .05, z)],
-                       [(0, 0), (0, .1), (.5, .1), (.5, 0)], (0, 0, 1))
+        w = (b - a) / n
+        x, t = a + w * i, .07 * noise(i * 1.7, 3, 8)
+        m.box("vb_plank", x + .13, h - .13, z0 + .10 + t, x + w - .13, h + .03, z1 - .10 + t, .25, .5)
+    for z in (z0 + .34, z1 - .34):
+        m.box("ef_drift", a, h - .10, z - .045, b, h - .02, z + .045, 6, .1)
+    for z in (z0 + .06, z1 - .06):
+        for x in (a, b):
+            m.box("vb_bark", x - .15, h - .4, z - .15, x + .15, h + .82, z + .15, .2, .6)
+            m.flat("ef_rings", x - .16, z - .16, x + .16, z + .16, h + .83)
+
+
+def root(m, *points):
+    """A pale old root: points are (x, height, z, thickness), from the ledge it breaks out of to where it's lost."""
+    tube(m, "ef_drift", curve(list(points)), n=6, rep=.3)
+
+
+def pit_roots(m, cx0, x0, lip, high, z0, floor, seed):
+    """Three or four roots that come out of the wall behind a pit, cross the lawn and reach down into it."""
+    for i, (dx, sx, reach, r) in enumerate(((.4, .9, 1.4, .30), (2.1, .3, 2.6, .44), (3.6, 1.1, 2.0, .36), (5.2, .5, 1.1, .24))):
+        x, k = x0 + dx - cx0, .5 * noise(seed + i * 2.3, seed, 12)
+        root(m, (x, high - .35, lip - .5, r), (x + .1, high + .12, lip + .15, r), (x + sx * .3 + k, high - .2, lip + .8, r * .95), (x + sx * .7 + k, floor + 1.0, (lip + z0) / 2 + .7, r * .85),
+             (x + sx + k, floor + .1, z0 + .35, r * .7), (x + sx * 1.25 + k, floor - 1.3, z0 + .5 + reach * .5, r * .5), (x + sx * 1.4 + k, floor - 2.6, z0 + .6 + reach * .8, r * .2))
 
 
 def falls(m, cx0):
@@ -202,11 +199,9 @@ def plates(L, cx0, cz0):
 
 
 def build(dressed, quiet=False):
-    assert not dressed, "the dressed forest comes after the owner has seen the blockout"
-    vb_tex.textures = forest_textures
-    texset, defs, _, vram = vb_tex.pack()
+    shared = vb_tex.textures()[0]
+    texset, defs, water = D.pack(shared["vb_lip"][0], shared["vb_turf"][0], {"ef_pine": shared["vb_pine"], "ef_pine_t": shared["vb_pine_top"]})
     L = F.Land()
-    surface = Surface(L)
     events = json.loads(EVENTS_PATH.read_text())
     for o in events["object_events"]:
         n = o["id"].removeprefix("LOCALID_")
@@ -218,22 +213,38 @@ def build(dressed, quiet=False):
         o["y"] = int(L.level(o["x"], o["z"])) + 1
     for o in events["bg_events"]:
         o["y"] = int(L.level(o["x"], o["z"])) + 1
-    out = {EVENTS_PATH: (json.dumps(events, indent=4) + "\n").encode(), TEXSET: texset}
+    out = {EVENTS_PATH: (json.dumps(events, indent=4) + "\n").encode(), TEXSET: texset, B.ANIMATIONS: B.field_animations(water)}
+    forest = D.Forest(events) if dressed else None
+    L = forest.L if dressed else L
+    surface = D.ForestSurface(L)
     for cid, (cx, cz) in F.CHUNKS.items():
         cx0, cz0 = cx * 32, cz * 32
         m = Mesh(defs, cz0)
         surface.draw(m, cx0, cz0)
         R.steps(m, L, cx0, [s for s in F.STEPS if cz0 <= s[1] < cz0 + 32], stone={x for x, z in F.STONE_STEPS if cz0 <= z < cz0 + 32})
         edges(m, L, cx0, cz0)
+        for x0, z0, x1, z1, axis, a, b in F.STEPS:                    # a slope from side to side is lawn, with logs let into it as steps
+            if axis == "x" and cx0 <= x0 < cx0 + 32 and cz0 <= z0 < cz0 + 32:
+                for k in range(x1 - x0):
+                    x, y, w = x0 - cx0 + k + .5, a + (b - a) * (k + .5) / (x1 - x0), .12 * noise(k * 1.3, x0, 5)
+                    m.flat("vb_root", x - .55, z0 - .1, x + .55, z1 + .2, y - .22 + .30)
+                    m.box("vb_bark", x - .17, y - .3, z0 + .10 + w, x + .17, y + .15, z1 - .08 + w, .3, .9)
+                    m.flat("ef_rings", x - .16, z1 - .10 + w, x + .16, z1 - .07 + w, y + .15)
         if (cx, cz) == (1, 1):
             plank_bridge(m, cx0, F.BRIDGE)
             falls(m, cx0)
             great_tree(m, 39.4 - cx0, 41.2, 10.8, lambda x: 4 if x + cx0 > 48 else F.POOL if x + cx0 > 39.2 else 10)
         if (cx, cz) == (1, 2):
             plank_bridge(m, cx0, F.BRIDGES[1])
+        if (cx, cz) == (2, 2):
+            pit_roots(m, cx0, 73.4, 70, 8, 74, 6, 5)
+        if (cx, cz) == (0, 1):
+            pit_roots(m, cx0, 21.0, 43, 11.6, 43.8, 9, 1)
         if (cx, cz) == (2, 1):
-            from vb_dress import gate_arch
-            gate_arch(m, 87.4 - cx0, 35.6, 38.4, 8)
+            plank_bridge(m, cx0, F.BRIDGES[2])
+            pit_roots(m, cx0, 69.4, 41, 8, 42.8, 6, 3)
+        if dressed:
+            forest.draw(m, cx0, cz0)
         path = DATA / f"map_data_{cid}.bin"
         props = mapdata.read_props(mapdata.unpack(path.read_bytes())["props"])
         for p in props:
@@ -244,7 +255,7 @@ def build(dressed, quiet=False):
         out[path] = mapdata.pack(G5.pack_perms(permissions(L, cx0, cz0)), mapdata.write_props(props), bmd, bdhc)
         if not quiet:
             print(f"  MAP_{cid}: model {len(bmd)} of {R.LIMIT} bytes, collision {len(bdhc)}")
-    return L, out, events, vram
+    return L, out, events, forest
 
 
 def main():
@@ -253,13 +264,15 @@ def main():
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--blockout", action="store_true")
     a = ap.parse_args()
-    L, out, events, vram = build(not a.blockout)
+    L, out, events, forest = build(not a.blockout)
     if a.show:
         L.show({(o["x"], o["z"]): o["id"][8] for o in events["object_events"]})
     way, short, lost = F.verify(L, events)
     assert not lost, ("walkable but unreachable", len(lost), lost[:12])
     hs = [t[2] for t in way]
     print(f"{len(way) - 1} steps from gate to gate ({len(short) - 1} with Cut), heights {min(hs):g} to {max(hs):g}")
+    if forest:
+        print(f"{len(forest.trees)} trees, {len(L.grass)} fern tiles, {len(forest.stumps)} stumps, {len(forest.logs)} hollow logs, {len(forest.boulders)} boulders")
     if a.check:
         stale = [p.name for p, d in out.items() if p.read_bytes() != d]
         assert not stale, f"out of date: {stale}"

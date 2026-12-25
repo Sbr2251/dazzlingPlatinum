@@ -344,13 +344,14 @@ class Surface:
         for z in self.rows:
             for x in range(cx0, cx0 + 32):
                 near = [(a, b) for a in (x - 1, x, x + 1) for b in (z - 1, z, z + 1) if 0 <= a < self.L.W and 0 <= b < self.L.H and L.surf[b][a] in self.L.WATER]
+                deep = {L.h[b][a][0] for a, b in near if L.surf[b][a] == "void"}
                 for h in sorted({L.h[b][a][0] for a, b in near}):
                     own = L.surf[z][x] in self.L.WATER
                     if own and h != L.h[z][x][0] or not own and min(L.h[z][x]) <= h:
                         continue
                     lx = x - cx0
                     x0, x1 = (-14.0 if x == 0 else lx), lx + (9.0 if x == self.L.W - 1 else 1.0)
-                    m.quad("vb_stream", (x0, h, z), (x0, h, z + 1), (x1, h, z + 1), (x1, h, z),
+                    m.quad("vb_void" if h in deep else "vb_stream", (x0, h, z), (x0, h, z + 1), (x1, h, z + 1), (x1, h, z),
                            [(x0 * .25, z * .25), (x0 * .25, z * .25 + .25), (x1 * .25, z * .25 + .25), (x1 * .25, z * .25)])
                 if z == self.L.H - 1 and L.surf[z][x] == "sea":
                     lx = x - cx0
@@ -440,7 +441,7 @@ class Surface:
         """Shade where a cliff meets the ground, foam where it meets water."""
         pts, ns = self.curves[e], self.normal[e]
         g = self.ground(*low)
-        if g in ("step", "tower"):
+        if g in ("step", "tower") or self.L.surf[low[1]][low[0]] == "void":
             return
         water = g == "water"
         wide = .62 if water else min(.62, .2 + .13 * drop)
