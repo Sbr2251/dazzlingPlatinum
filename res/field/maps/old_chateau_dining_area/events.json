@@ -18,8 +18,8 @@
         {
             "script": "OldChateauDiningArea_Dish",
             "type": "BG_EVENT_TYPE_FACING",
-            "x": 16,
-            "z": 8,
+            "x": 17,
+            "z": 9,
             "y": 1,
             "player_facing_dir": "BG_EVENT_DIR_ALL"
         }
@@ -78,7 +78,7 @@
             "initial_dir": "DIR_WEST",
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 28,
+            "x": 27,
             "z": 9,
             "y": 1,
             "script": "OldChateauDiningArea_AlphaEncounter",

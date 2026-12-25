@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 from collections import deque
 from pathlib import Path
@@ -34,16 +35,16 @@ PLACES = {
     "old_chateau": {"WARP_OLD_CHATEAU_SIDE_ROOMS_1": (10, 10), "WARP_OLD_CHATEAU_SIDE_ROOMS_2": (26, 15), "WARP_OLD_CHATEAU_DINING_AREA": (22, 10), "WARP_OLD_CHATEAU_CORRIDOR": (24, 4), "WARP_ETERNA_FOREST": (16, 27),
                     "OldChateau_Statue": (12, 12), "OldChateau_Clock": (7, 16), "OldChateau_BoardedDoor": (5, 15), "OldChateau_GirlOnGallery": (15, 9), "LOCALID_GIRL": (9, 9)},
     "old_chateau_side_rooms": {"WARP_OLD_CHATEAU_1": (4, 13), "WARP_OLD_CHATEAU_2": (28, 13), "LOCALID_ITEM_OLD_GATEAU": (29, 7), "OldChateauSideRooms_Notebook": (25, 10), "OldChateauSideRooms_SomethingMoves": (17, 8)},
-    "old_chateau_dining_area": {W: (19, 12), "LOCALID_OLD_MAN": (19, 6), "LOCALID_ITEM_RARE_CANDY": (6, 7), "LOCALID_ITEM_BIG_PEARL": (30, 12), "FLAG_OBTAINED_HIDDEN_OLD_CHATEAU_DINING_AREA_HONEY": (4, 11), "LOCALID_OLD_CHATEAU_ALPHA": (28, 9), "OldChateauDiningArea_Fireplace": (19, 5), "OldChateauDiningArea_Dish": (16, 8)},
+    "old_chateau_dining_area": {W: (19, 12), "LOCALID_OLD_MAN": (19, 6), "LOCALID_ITEM_RARE_CANDY": (6, 7), "LOCALID_ITEM_BIG_PEARL": (30, 12), "FLAG_OBTAINED_HIDDEN_OLD_CHATEAU_DINING_AREA_HONEY": (4, 11), "LOCALID_OLD_CHATEAU_ALPHA": (27, 9), "OldChateauDiningArea_Fireplace": (19, 5), "OldChateauDiningArea_Dish": (17, 9)},
     "old_chateau_corridor": {W: (19, 6), "WARP_OLD_CHATEAU_BACK_WEST_ROOM": (4, 2), "WARP_OLD_CHATEAU_BACK_MIDDLE_WEST_ROOM": (11, 2), "WARP_OLD_CHATEAU_BACK_MIDDLE_ROOM": (19, 2), "WARP_OLD_CHATEAU_BACK_MIDDLE_EAST_ROOM": (27, 2),
                              "WARP_OLD_CHATEAU_BACK_EAST_ROOM": (34, 2), "OldChateauCorridor_Portrait": (7, 2), "OldChateauCorridor_Scratches": (30, 2)},
     "old_chateau_back_west_room": {"WARP_OLD_CHATEAU_CORRIDOR": (8, 9), "LOCALID_ITEM_DREAD_PLATE": (9, 6)},
     "old_chateau_back_middle_west_room": {"WARP_OLD_CHATEAU_CORRIDOR": (8, 9), "OldChateauBackMiddleWestRoom_TV": (8, 4)},
     "old_chateau_back_middle_room": {"WARP_OLD_CHATEAU_CORRIDOR": (8, 9), "LOCALID_POKEBALL_GENGARITE": (8, 6), "LOCALID_GIRL": (8, 8), "OldChateauBackMiddleRoom_Bed": (11, 5), "OldChateauBackMiddleRoom_Doll": (11, 8)},
-    "old_chateau_back_middle_east_room": {"WARP_OLD_CHATEAU_CORRIDOR": (8, 9), "OldChateauBackMiddleEastRoom_Bed": (6, 6), "LOCALID_TWIN": (18, 6), "LOCALID_ITEM_TM90": (17, 5)},
+    "old_chateau_back_middle_east_room": {"WARP_OLD_CHATEAU_CORRIDOR": (8, 9), "OldChateauBackMiddleEastRoom_Bed": (6, 6), "LOCALID_TWIN": (9, 5)},
     "old_chateau_back_east_room": {"WARP_OLD_CHATEAU_CORRIDOR": (8, 9), "LOCALID_ITEM_TM90": (8, 5)},
 }
-GONE = {"old_chateau_back_middle_west_room": {"LOCALID_ITEM_DREAD_PLATE"}}      # it used to be seen through the wall from next door
+GONE = {"old_chateau_back_middle_west_room": {"LOCALID_ITEM_DREAD_PLATE"}, "old_chateau_back_middle_east_room": {"LOCALID_ITEM_TM90"}}      # seen through the wall from next door, when the rooms were drawn together
 
 
 def plans(defs):
@@ -139,7 +140,7 @@ def build(show=False):
                         tv += 1
                 t = o["x"], o["z"]
                 near = [p.walk[a] for a in ((t[0], t[1] + 1), t, (t[0] - 1, t[1]), (t[0] + 1, t[1])) if a in p.walk]
-                o["y"] = int(round(p.walk.get(t, near[0] if near else 0))) + 1
+                o["y"] = math.floor(p.walk.get(t, near[0] if near else 0) + .01) + 1
         out[path] = (json.dumps(events, indent=4) + "\n").encode()
         first = next(w for w in events["warp_events"] if p.code.get((w["x"], w["z"])) == rooms.MAT)
         seen = reach(p, (first["x"], first["z"]))

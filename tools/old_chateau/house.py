@@ -184,21 +184,23 @@ class House:
         self.box("oc_wood", w + .5, .20, .26, y + h, x, z + .06)
 
     def stairs(self, x0, x1, z0, z1, high, low, runner=True, rails=True, mat="oc_floor"):
-        """A flight that climbs away from the camera, from low at z1 to high at z0, in half-tile treads."""
-        n = round((z1 - z0) * 2)
+        """A flight that climbs away from the camera, from low at z1 to high at z0, in broad treads."""
+        n = round((z1 - z0) * 4 / 3)
+        t = (z1 - z0) / n
         rise = (high - low) / n
         cx = (x0 + x1) / 2
         rw = min(1.0, (x1 - x0) / 2 - .5)
         k = max(1, round(x1 - x0))
         for i in range(n):
-            zz, y = z1 - i * .5, low + rise * (i + 1)
-            self.quad("oc_wood", (x0, y, zz), (x0, y - rise, zz), (x1, y - rise, zz), (x1, y, zz), [(x0, 0), (x0, rise), (x1, rise), (x1, 0)], (0, 0, 1), (k, 1), .55)
-            self.flat(mat, x0, zz - .5, x1, zz + .05, y, div=(k, 1), own=1.25)
-            self.quad("oc_wood", (x0, y + .005, zz + .05), (x0, y - .10, zz + .05), (x1, y - .10, zz + .05), (x1, y + .005, zz + .05), [(x0, 0), (x0, .1), (x1, .1), (x1, 0)], (0, .5, 1), (k, 1), 2.1)
+            zz, y = z1 - i * t, low + rise * (i + 1)
+            self.quad("oc_wood", (x0, y, zz), (x0, y - rise, zz), (x1, y - rise, zz), (x1, y, zz), [(x0, 0), (x0, rise), (x1, rise), (x1, 0)], (0, 0, 1), (k, 1), .42)
+            self.flat(mat, x0, zz - t, x1, zz + .05, y, div=(k, 1), own=1.35)
+            self.flat("oc_shade", x0, zz - t, x1, zz - t + .30, y + .004, [(.5, .5), (.5, .95), (.5, .95), (.5, .5)], div=(1, 1))
+            self.quad("oc_wood", (x0, y + .005, zz + .05), (x0, y - .13, zz + .05), (x1, y - .13, zz + .05), (x1, y + .005, zz + .05), [(x0, 0), (x0, .1), (x1, .1), (x1, 0)], (0, .5, 1), (k, 1), 2.1)
             if runner:
-                v = i * .25 + (i * rise * .25)
-                self.quad("oc_runner", (cx - rw, y + .012, zz - .5), (cx - rw, y + .012, zz + .055), (cx + rw, y + .012, zz + .055), (cx + rw, y + .012, zz - .5), [(0, -v - .25), (0, -v), (1, -v), (1, -v - .25)], (0, 1, 0), (2, 1))
-                self.quad("oc_runner", (cx - rw, y + .012, zz + .056), (cx - rw, y - rise, zz + .01), (cx + rw, y - rise, zz + .01), (cx + rw, y + .012, zz + .056), [(0, -v), (0, -v + rise * .25), (1, -v + rise * .25), (1, -v)], (0, .2, 1), (2, 1), .8)
+                v = i * t * .5 + (i * rise * .5)
+                self.quad("oc_runner", (cx - rw, y + .012, zz - t), (cx - rw, y + .012, zz + .055), (cx + rw, y + .012, zz + .055), (cx + rw, y + .012, zz - t), [(0, -v - t * .5), (0, -v), (1, -v), (1, -v - t * .5)], (0, 1, 0), (2, 1), 1.2)
+                self.quad("oc_runner", (cx - rw, y + .012, zz + .056), (cx - rw, y - rise, zz + .01), (cx + rw, y - rise, zz + .01), (cx + rw, y + .012, zz + .056), [(0, -v), (0, -v + rise * .5), (1, -v + rise * .5), (1, -v)], (0, .2, 1), (2, 1), .42)
         for s, x in ((-1, x0), (1, x1)):
             self.quad("oc_panel", (x, high, z0), (x, low - .2, z0), (x, low - .2, z1), (x, low, z1), [(0, 0), (0, high - low), (z1 - z0, high - low), (z1 - z0, high - low)], (s, 0, 0), (round(z1 - z0), 1), .8)
             if rails:
@@ -261,18 +263,20 @@ class House:
 
     # -- light you can see -------------------------------------------------------------------------------------------------------
     def fire(self, x, y, z, s=1.0, lit=True, reach=4.2, power=.95, halo=1.7):
+        """lit: False, "warm" for an ordinary candle, anything else for a violet one."""
         if not lit:
             return
-        self.quad("oc_flame", (x - .16 * s, y + .62 * s, z - .03), (x - .16 * s, y, z + .03), (x + .16 * s, y, z + .03), (x + .16 * s, y + .62 * s, z - .03), n=(0, 0, 1))
+        warm = lit == "warm"
+        self.quad("oc_candle" if warm else "oc_flame", (x - .16 * s, y + .62 * s, z - .03), (x - .16 * s, y, z + .03), (x + .16 * s, y, z + .03), (x + .16 * s, y + .62 * s, z - .03), n=(0, 0, 1))
         h = halo * s / 2
-        self.quad("oc_glow", (x - h, y + .22 * s + h * .8, z - h * .5 + .1), (x - h, y + .22 * s - h * .8, z + h * .5 + .1), (x + h, y + .22 * s - h * .8, z + h * .5 + .1), (x + h, y + .22 * s + h * .8, z - h * .5 + .1), n=(0, 0, 1))
+        self.quad("oc_warm" if warm else "oc_glow", (x - h, y + .22 * s + h * .8, z - h * .5 + .1), (x - h, y + .22 * s - h * .8, z + h * .5 + .1), (x + h, y + .22 * s - h * .8, z + h * .5 + .1), (x + h, y + .22 * s + h * .8, z - h * .5 + .1), n=(0, 0, 1))
         if power:
-            self.light(x, y + .3, z + .25, VIOLET, reach, power)
+            self.light(x, y + .3, z + .25, WARM if warm else VIOLET, reach, power * (.85 if warm else 1))
 
     def moonlight(self, x, z, w, d, y=.0, lean=.0, top=None, power=1.0):
         """The window's shape on the floor, and the beam that carries it."""
         self.quad("oc_moon", (x - w / 2 - lean, y + .026, z - d / 2), (x - w / 2, y + .026, z + d / 2), (x + w / 2, y + .026, z + d / 2), (x + w / 2 - lean, y + .026, z - d / 2), n=(0, 1, 0))
-        for a in (-.3, 0.05, .34):
+        for a in (-.26, .22):
             if top:
                 tx, ty, tz = top
                 self.quad("oc_shaft", (tx + a * w - w * .2, ty, tz), (x + a * w - w * .22, y + .05, z + d * .2), (x + a * w + w * .22, y + .05, z + d * .2), (tx + a * w + w * .2, ty, tz), n=(0, 0, 1))

@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/lake_verity"))
 import nsbtx  # noqa: E402
 
-GLOW = {"oc_flame", "oc_window", "oc_static", "oc_glow", "oc_warm", "oc_moon", "oc_shaft", "oc_lampglow", "oc_shine"}      # gives light: never shaded
+GLOW = {"oc_flame", "oc_candle", "oc_window", "oc_static", "oc_glow", "oc_warm", "oc_moon", "oc_shaft", "oc_lampglow", "oc_shine"}      # gives light: never shaded
 hexes = lambda s: [tuple(bytes.fromhex(c)) for c in s.split()]  # noqa: E731
 
 BOARDS = "0d070b 170d11 23151a 312023 412c2c 523936 654741 79574e 8d685a a27a68 b88f79 cca78e dfc2a8 efdcc6 fbf2e4 ffffff"
@@ -336,11 +336,11 @@ def lights():
         t = k * math.pi / 12
         for q in np.linspace(0, 30, 90):
             i, j = int(q * math.sin(t)), int(q * math.cos(t))
-            a[i, j] = max(a[i, j], .62 - q * .012)
+            a[i, j] = max(a[i, j], .40 - q * .008)
     ang, rad = np.arctan2(y, x), np.hypot(x, y)
     for q in (6, 11, 16, 22, 28):
         sag = rad - q + 1.8 * np.sin((ang % (math.pi / 12)) * 12)
-        a = np.where((np.abs(sag) < .55) & (rad < 31), np.maximum(a, .5 - q * .008), a)
+        a = np.where((np.abs(sag) < .55) & (rad < 31), np.maximum(a, .32 - q * .005), a)
     out["oc_web"] = [(soft(a), hexes("d8dce8 " * 8))]
     r = np.random.RandomState(12)
     a = np.zeros((32, 32))                            # three long scratches
@@ -350,7 +350,7 @@ def lights():
             a[i, max(0, j - (t > .2 and t < .8)):j + 1] = .85
     out["oc_claw"] = [(soft(a), hexes("0a0608 " * 8))]
     blot = np.clip(1.05 - d - .42 * noise(r, 32, 32, 8) - .3 * noise(r, 32, 32, 4), 0, 1)
-    out["oc_damp"] = [(soft(np.minimum(blot * 1.6, .62)), hexes("1a1410 " * 8))]
+    out["oc_damp"] = [(soft(np.minimum(blot * 1.6, .55)), hexes("1a1410 " * 8))]
     y, x = grid(64, 32)
     crack = np.zeros((64, 32))
     c = 14.0
@@ -388,13 +388,14 @@ def textures():
     skin = "120c10 1e1418 2c1e22 3e2c2e 5a4030 7a5a2c 9a7638 b8944a d4b468 b89a84 d0b8a4 e6d6c8 b4b0b0 f2ece2 fffaf0 ffffff"
     watch = [0] * 5 + [1] * 5 + [2] + [3] + [1] * 3 + [0]                             # asleep, awake, a glance either way, asleep
     moving = {"oc_flame": (6, [flame(k) for k in range(4)], "1a0838 2e1060 481c90 6430bc 8248e0 a066f4 bc88fc d4acff e6ccff f2e4ff fcf6ff ffffff ffffff ffffff ffffff ffffff"),
+              "oc_candle": (6, [flame(k) for k in range(4)], "2a0c04 5a1e08 8e3a0c b85a14 dc7e20 f0a034 fcc054 ffd87c ffe8a8 fff4d0 fffcec ffffff ffffff ffffff ffffff ffffff"),
               "oc_static": (4, [static(k) for k in (0, 1, 2, 0, 1, 2, 1, 0, 2, 1, 0, 3)], "04060a 0c1420 182638 263a54 365070 48688c 5c80a6 7298be 8ab0d2 a4c6e2 bed8ee d6e8f8 ecf6ff ffffff ffffff ffffff")}
     for k in range(3):
         moving[f"oc_face{k}"] = (30 if k != 1 else 41, [portrait(k, e) for e in watch], skin)
     return solid, moving, lights()
 
 
-CUTOUT = {"oc_mat", "oc_runner", "oc_rug", "oc_window", "oc_curtain", "oc_hole", "oc_flame"}
+CUTOUT = {"oc_mat", "oc_candle", "oc_runner", "oc_rug", "oc_window", "oc_curtain", "oc_hole", "oc_flame"}
 
 
 def pack():

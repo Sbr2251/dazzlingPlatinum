@@ -81,7 +81,7 @@ class Plan(House):
 
 
 def hall(defs, moved):
-    m = Plan(defs, (.25, .24, .36) if not moved else (.21, .18, .30))
+    m = Plan(defs, (.25, .24, .34) if not moved else (.22, .20, .29))
     m.bounds = (4, 4, 29, 28.6, 5.0, 3.0)
     # ground floor
     m.floor(4, 16, 29, 27)
@@ -190,12 +190,12 @@ def hall(defs, moved):
         m.fallen(11.4, 24.6, 60)
         m.fallen(24.2, 19.4, 110)
         m.sconce(12.2, 1.9, 11, False)
-        m.sconce(8.9, 1.9, 11, True, .75, 5)
+        m.sconce(8.9, 1.9, 11, "warm", .75, 5)
         m.sconce(24.2 - 3.2, 1.9, 11, False)
-        m.sconce(27.9, 1.9, 16, True, .7, 5)
+        m.sconce(27.9, 1.9, 16, "warm", .7, 5)
         m.sconce(23.1 + .4, 6.0, 5, False)
     else:
-        with m.at(16.5, 5.2, 20.4, s=1.7):                        # back where it belongs, and burning
+        with m.at(16.5, 5.6, 19.4, s=1.2):                        # back where it belongs, and burning
             m.box("oc_iron", .04, 1.9, .04, .9, own=.5)
             m.chandelier(True)
         for x, y, z in ((12.2, 1.9, 11), (8.9, 1.9, 11), (21.0, 1.9, 11), (24.0, 1.9, 11), (27.9, 1.9, 16), (7.4, 6.4, 5), (23.4, 6.2, 5), (26.4, 6.2, 5)):
@@ -251,14 +251,20 @@ def library(defs):
     for x in (11.0, 22.0):
         m.put("shelf", x, 7.0, wide=(2, 1), w=1.9, h=2.5)
         m.block(int(x) - 1, 6, int(x) + 1, 8)
-    with m.at(11.4, .0, 12.9, yaw=8, pitch=-62):            # this one has gone over
-        m.shelf(2.0, 2.6)
+    with m.at(11.0, .30, 14.2, yaw=4, pitch=-88):            # this one has gone over, face up
+        m.shelf(1.9, 2.0, rows=2)
     m.block(10, 12, 13, 14)
-    m.put("shelf", 22.0, 13.2, wide=(2, 1), w=1.9, h=2.5)
+    for k, (x, z, y, a) in enumerate(((21.6, 12.6, 0, 10), (22.4, 12.8, 0, -25), (21.9, 12.7, .24, 40), (21.7, 13.3, 0, 80), (22.5, 13.4, 0, 5), (22.3, 13.3, .24, -50))):
+        with m.at(x, y, z, yaw=a, s=1.7):                   # books in heaps, where a shelf used to be
+            m.box("oc_col", .34, .14, .44, cell=(6, 8, 10, 14, 2, 6)[k])
     m.block(21, 12, 23, 14)
+    for x in (9.6, 23.4):                                   # a candle at the top of either flight
+        with m.at(x, 0, 7.7):
+            m.candelabra("warm", 1.0, .9)
+        m.block(int(x), 7)
     m.put("shelf", 7.0, 9.4, wide=(2, 1), w=2.0, h=2.3)
     m.put("shelf", 27.0, 8.6, wide=(2, 1), w=2.0, h=2.3)
-    m.rail([(12, 0, 12.1), (21, 0, 12.1)])
+    m.box("oc_wood", 11, .16, .22, 0, 16.5, 12.1, own=1.2)   # only a kerb on the near side, so the pit stays in view
     m.rail([(12, 0, 7.85), (21, 0, 7.85)])
     m.block(13, 13, 21, 14)
     m.put("table", 16.5, 10.0, y=-1, wide=(3, 2), w=2.6, d=1.5)
@@ -270,9 +276,8 @@ def library(defs):
     for x, z, c, y in ((15.5, 9.9, 8, 20), (15.6, 10.3, 10, -30)):
         with m.at(x, -.08, z, yaw=y):
             m.book(cell=c)
-    m.put("chair", 16.5, 8.75, 0, -1, False)
-    m.put("chair", 14.3, 10.2, 70, -1)
-    m.fallen(18.9, 9.0, 40, y=-1)
+    m.put("chair", 13.7, 9.6, 62, -1)
+    m.fallen(19.4, 9.2, 40, y=-1)
     m.spill("oc_rug", 16.5, 10.1, 5.4, 3.4, -.984, 5)
     for i in range(26):                                     # books, thrown about
         x, z = r.uniform(2.6, 30.4), r.uniform(6.3, 13.4)
@@ -286,11 +291,11 @@ def library(defs):
     with m.at(25.4, .92, 10.8, yaw=10):
         m.book(True)
     with m.at(26.4, .92, 10.7):
-        m.candle(.26, True, .8, .6, 5)
+        m.candle(.26, "warm", .8, .6, 5)
     m.put("sheeted", 3.6, 8.8, 60, w=1.2, h=1.6)
     m.put("lamp", 29.8, 11.6, lit=False)
     m.sconce(9.2, 2.2, 5.62, False)
-    m.sconce(4.0, 2.2, 5.62, True, .7, 5)
+    m.sconce(4.0, 2.2, 5.62, "warm", .7, 5)
     m.mat(4, 13)
     m.mat(28, 13)
     m.fallen(7.6, 11.6, 15)
@@ -332,37 +337,53 @@ def dining(defs, moved):
     m.web(30.95, 4.7, 5, 1.5, False)
     m.web(9.05, 4.7, 5, 1.4)
     # the table, laid for twelve
-    m.put("table", 18.5, 9.0, wide=(13, 2), w=12.6, d=1.7)
-    for i, x in enumerate((13.5, 15.5, 17.5, 19.5, 21.5, 23.5)):
-        for z, yaw in ((7.55, 0), (10.45, 180)):
-            tz = 8.45 if z < 9 else 9.55
-            if not moved:
-                m.put("chair", x, z, yaw)
-                with m.at(x, .925, tz):
-                    m.tube("oc_col", [(.10, 0), (.22, .03)], 8, cell=12)
-            else:                                           # every chair is up on the table, legs in the air, but one
-                if (i, yaw) == (3, 180):
-                    m.put("chair", x, 10.6, 180)
-                    continue
-                m.put("chair", x + .06 * math.sin(i * 3), tz + (.05 if yaw else -.05), yaw + 7 * math.sin(i * 5), .95 + .52, False, roll=180)
-                if i % 2:
-                    with m.at(x + .5, .015, z + (.7 if yaw else -.4), yaw=40 * i):
-                        m.box("oc_col", .16, .02, .12, cell=12)
-                        m.box("oc_col", .10, .02, .16, 0, .2, .1, cell=12)
-    for x in (14.5, 18.5, 22.5):
+    m.put("table", 19.2, 9.0, wide=(13, 2), w=12.6, d=1.7)
+    m.block(13, 8, 26, 10)
+    seats = [(x, z) for x in (14.5, 16.5, 18.5, 20.5, 22.5, 24.5) for z in (0, 1)]
+    if not moved:
+        for x, z in seats:
+            m.put("chair", x, 10.45 if z else 7.55, 180 if z else 0)
+            with m.at(x, .925, 9.55 if z else 8.45):
+                m.tube("oc_col", [(.10, 0), (.22, .03)], 8, cell=12)
+    else:                                                   # whoever sat here got up in a hurry. One place is still laid: yours
+        for x, z, a, k in ((15.2, 8.7, 24, "up"), (17.0, 9.3, 160, "side"), (21.4, 8.6, -70, "up"), (14.2, 11.3, 70, "down"), (17.4, 6.7, 200, "down"), (24.6, 11.4, -20, "down"), (12.0, 6.6, 0, "wall"), (13.2, 6.0, 8, "wall"),
+                           (23.6, 6.2, -6, "wall"), (10.4, 10.4, -90, "stand")):
+            if k == "up":
+                m.put("chair", x, z, a, .95 + 1.18, False, roll=180)
+            elif k == "side":
+                m.put("chair", x, z, a, .95 + .28, False, roll=90)
+            elif k == "down":
+                m.fallen(x, z, a)
+            else:
+                m.put("chair", x, z, a + 180 * (k == "wall"))
+        m.put("chair", 22.5, 10.9, 168)                     # pulled out from the table, and waiting
+        with m.at(22.5, .925, 9.55):
+            m.tube("oc_col", [(.10, 0), (.22, .03)], 8, cell=12)
+            m.box("oc_col", .04, .02, .34, 0, .32, 0, cell=9)
+            m.box("oc_col", .04, .02, .34, 0, -.32, 0, cell=9)
+        for x, z, a in ((15.8, 11.6, 10), (16.1, 11.5, 60), (20.9, 6.6, 30), (23.2, 10.9, 80), (23.5, 11.1, 20)):
+            with m.at(x, .015, z, yaw=a):
+                m.box("oc_col", .20, .02, .14, cell=12)
+                m.box("oc_col", .11, .02, .18, 0, .2, .1, cell=12)
+        with m.at(15.9, .93, 9.1):                          # wine, or something, over the cloth and down the side
+            m.quad("oc_damp", (-.9, .003, -.5), (-.9, .003, .6), (.9, .003, .6), (.9, .003, -.5), n=(0, 1, 0))
+            m.quad("oc_damp", (-.5, -.0, .83), (-.5, -.55, .86), (.4, -.55, .86), (.4, 0, .83), n=(0, 0, 1))
+    for x, on in ((15.5, moved), (19.2, moved), (22.9, True)):
         with m.at(x, .925, 9.0):
-            m.candelabra(moved, power=1.0)
-    with m.at(16.5, .925, 9.0):
-        m.tube("oc_col", [(.34, 0), (.36, .05), (.10, .30), (.02, .34)], 8, cell=5)       # better not lift the lid
+            m.candelabra(on, power=.8 if on is moved else .55)
+    with m.at(17.5, .925, 9.0):                             # better not lift the lid
+        m.tube("oc_iron", [(.42, 0), (.42, .03)], 10, own=1.7)
+        m.tube("oc_iron", [(.34, .03), (.35, .12), (.27, .28), (.10, .38), (.03, .40), (.05, .46), (.02, .50)], 10, own=2.0)
     # the head of the table
-    m.floor(27, 5, 31, 13, .5)
-    for z0, z1 in ((5, 13),):
-        m.quad("oc_wood", (27, .5, z0), (27, .25, z0), (27, .25, z1), (27, .5, z1), [(0, 0), (0, .25), (8, .25), (8, 0)], (-1, 0, 0), (8, 1), 1.2)
-        m.flat("oc_floor", 26.5, z0, 27, z1, .25, div=(1, 8))
-        m.quad("oc_wood", (26.5, .25, z0), (26.5, 0, z0), (26.5, 0, z1), (26.5, .25, z1), [(0, 0), (0, .25), (8, .25), (8, 0)], (-1, 0, 0), (8, 1), 1.1)
-    m.slope(26, 5, 27, 13, "x", 0, .5)
-    m.spill("oc_rug", 29.0, 9.0, 3.4, 4.0, .514, 90)
-    with m.at(30.2, .5, 9.0, yaw=-90, s=1.35):               # a chair with a very high back
+    m.floor(26, 5, 31, 13, .5)
+    m.quad("oc_wood", (26, .5, 5), (26, .25, 5), (26, .25, 13), (26, .5, 13), [(0, 0), (0, .25), (8, .25), (8, 0)], (-1, 0, 0), (8, 1), 1.2)
+    m.flat("oc_floor", 25.5, 5, 26, 13, .25, div=(1, 8))
+    m.quad("oc_wood", (25.5, .25, 5), (25.5, 0, 5), (25.5, 0, 13), (25.5, .25, 13), [(0, 0), (0, .25), (8, .25), (8, 0)], (-1, 0, 0), (8, 1), 1.1)
+    m.slope(25, 5, 26, 13, "x", 0, .5)
+    m.block(25, 8, 26, 10)
+    m.spill("oc_rug", 28.4, 9.0, 4.2, 3.4, .514, 90)
+    m.shadow_at(27.5, 9.15, 1.7, 1.3, .52)
+    with m.at(29.2, .5, 9.0, yaw=-90, s=1.35):               # a chair with a very high back
         m.box("oc_wood", 1.0, .5, .8)
         m.box("oc_quilt", .8, .12, .7, .5, own=.6)
         m.box("oc_wood", 1.0, 2.3, .16, 0, 0, -.40)
@@ -370,31 +391,33 @@ def dining(defs, moved):
         for s in (-1, 1):
             m.box("oc_wood", .14, .34, .8, .5, .5 * s)
             m.box("oc_col", .16, .16, .16, 2.3, .42 * s, -.4, cell=3)
-    m.block(30, 8, 31, 10)
-    for z in (6.4, 11.8):
-        with m.at(29.6, .5, z):
-            m.candelabra(moved, 1.35, .9)
-        m.block(29, int(z), 30, int(z) + 1)
+    m.block(28, 8, 30, 10)
+    for z in (6.7, 11.4):                                   # whatever else is dark, there's light at that end
+        with m.at(28.3, .5, z):
+            m.candelabra(True, 1.35, .85)
+        m.block(28, int(z), 29, int(z) + 1)
     # the kitchen
     m.quad("oc_stone", (2.2, 1.0, 6.2), (2.2, 0, 6.2), (7.6, 0, 6.2), (7.6, 1.0, 6.2), [(0, 0), (0, 1), (5, 1), (5, 0)], (0, 0, 1), (5, 1))
     m.flat("oc_wood", 2.2, 5, 7.6, 6.3, 1.0, rate=1)
-    m.block(2, 5, 8, 6)
-    for x, c in ((2.9, 5), (3.8, 2), (5.2, 5)):
-        with m.at(x, 1.0, 5.6):
-            m.tube("oc_col", [(.20, 0), (.24, .26), (.22, .28)], 8, cell=c)
-    m.box("oc_col", 5.0, .06, .06, 2.5, 5.0, 5.3, cell=5)
-    for i, x in enumerate((3.0, 3.7, 4.5, 5.4, 6.4)):         # pans, and other things, on their hooks
-        with m.at(x, 1.62 + .1 * (i % 2), 5.34, roll=(4, -6, 0, 9, -3)[i]):
-            m.box("oc_col", .04, .84, .03, 0, cell=4)
-            if i % 2:
-                m.box("oc_col", .16, .44, .03, -.30, cell=9 if i == 1 else 4)
-            else:
-                m.box("oc_col", .36, .36, .05, -.22, cell=5)
+    m.block(2, 5, 8, 7)
+    for x, r, h in ((2.9, .22, .34), (3.7, .26, .22), (6.9, .20, .40)):      # pots, with their rims and lids
+        with m.at(x, 1.0, 5.7):
+            m.tube("oc_iron", [(r * .86, 0), (r, .04), (r, h)], 8, own=1.0)
+            m.tube("oc_iron", [(r * 1.12, h), (r * 1.12, h + .05), (r * .5, h + .10), (.04, h + .11), (.05, h + .17)], 8, own=1.7)
+    m.box("oc_iron", 5.0, .06, .06, 2.72, 5.0, 5.3, own=1.4)
+    for x, r in ((3.1, .30), (4.2, .24), (5.2, .34)):         # pans on their hooks, bottoms to the room
+        m.box("oc_iron", .05, .72, .05, 2.02, x, 5.34, own=1.3)
+        with m.at(x, 1.86 - r * .3, 5.26, pitch=90):
+            m.tube("oc_iron", [(r, 0), (r * 1.04, .06), (r * .80, .13), (r * .74, .12)], 12, own=1.25)
+    m.box("oc_iron", .04, .30, .04, 2.42, 6.3, 5.34, own=1.3)
+    m.box("oc_col", .20, .62, .03, 1.80, 6.3, 5.34, cell=9)
     m.put("table", 4.6, 8.6, wide=(3, 1), w=2.6, d=1.0, cloth=False)
     with m.at(4.2, .92, 8.6, yaw=20):
         m.box("oc_oak", .9, .06, .5)
         m.box("oc_col", .5, .03, .10, .06, .1, 0, cell=9)
         m.box("oc_col", .20, .05, .07, .06, .44, 0, cell=5)
+    with m.at(5.5, .92, 8.5):
+        m.candle(.22, "warm", .85, .6, 5.5)
     m.put("crate", 2.7, 10.7, 8)
     m.put("crate", 3.4, 11.9, -12)
     m.put("crate", 2.7, 10.7, 30, .9, False, s=.75)
@@ -433,17 +456,14 @@ def corridor(defs):
     m.mat(19, 6)
     for x, y, k, t in ((7.6, 2.4, 0, 0), (13.1, 2.5, 2, 6), (17.2, 1.8, 1, 0), (21.9, 1.6, 0, -9), (24.0, 1.4, 2, 0), (30.8, .9, 0, 0), (36.0, 1.0, 1, 12)):
         m.picture(x, y, 3, k, 1.15, t)
-    for x, y, on in ((2.9, 2.9, False), (9.3, 2.9, True), (15.4, 2.3, False), (18.4, 1.9, True), (25.9, .9, True), (29.2, .9, False), (32.4, .9, False), (35.4, .9, False)):
+    for x, y, on in ((2.9, 2.9, False), (9.3, 2.9, "warm"), (15.4, 2.3, False), (18.4, 1.9, "warm"), (25.9, .9, False), (29.2, .9, True), (35.4, .9, True)):      # past the second flight they burn the other colour
         m.sconce(x, y, 3, on, .9, 5.0)
     m.light(35.0, 1.2, 5.4, MOON, 4.0, .35)
     m.decal("oc_damp", 6.0, 1.9, 3.04, 1.6, 2.4)
     m.decal("oc_crack", 9.9, 1.6, 3.05, 1.2, 2.8)
     m.decal("oc_damp", 23.0, .2, 3.04, 2.0, 2.8)
     m.decal("oc_claw", 29.4, -.6, 3.05, 1.6, 2.0)
-    m.decal("oc_claw", 31.9, -.3, 3.05, 1.5, 1.8, True)
-    m.web(2.05, 4.1, 3, 1.2)
-    m.web(36.95, 4.1, 3, 1.4, False)
-    m.web(16.05, 4.1, 3, 1.0)
+    m.web(36.95, 4.1, 3, 1.5, False)
     m.hole(32.2, 5.3, .95, -1)
     m.block(31, 5, 33, 6)
     m.put("urn", 6.4, 3.6, y=1)
@@ -456,7 +476,7 @@ def corridor(defs):
     return m
 
 
-def shell(m, x0, x1, z0=4, z1=10, clean=False, dark=False, h=3.8, mat=True):
+def shell(m, x0, x1, z0=4, z1=10, clean=False, dark=False, h=3.8, mat=True, web=None):
     """The four walls of a bedroom."""
     p = ("oc_paper_cl", "oc_panel_cl", "oc_crown") if clean else ("oc_paper", "oc_panel", "oc_crown")
     m.floor(x0, z0, x1, z1, 0, "oc_floor_ok" if clean else "oc_floor_dk" if dark else "oc_floor")
@@ -466,15 +486,14 @@ def shell(m, x0, x1, z0=4, z1=10, clean=False, dark=False, h=3.8, mat=True):
     if mat:
         m.mat(x0 + (x1 - x0) // 2, z1 - 1)
     if not clean:
-        m.web(x0 + .05, h - .3, z0, 1.1)
-        m.web(x1 - .05, h - .3, z0, 1.2, False)
+        m.web(*web) if web else None
 
 
 def lumber(defs):
     """West: where the furniture was put away. It looks up when you come in."""
     m = Plan(defs, (.17, .16, .25))
     m.bounds = (4, 4, 13, 10.6, 2.6, 2.0)
-    shell(m, 4, 13)
+    shell(m, 4, 13, web=(12.95, 3.5, 4, 1.5, False))
     m.window(8.5, 1.0, 4, 1.5, 2.5)
     m.moonlight(8.5, 7.2, 2.6, 3.6, top=(8.5, 3.2, 4.3), power=1.1)
     m.put("shelf", 5.4, 4.5, wide=(2, 1), w=1.9, h=2.4)
@@ -509,7 +528,7 @@ def watching(defs):
     m.picture(11.6, 1.8, 4, 2, 1.2, 14)
     m.decal("oc_damp", 6.9, 1.2, 4.04, 1.6, 2.2)
     m.decal("oc_crack", 12.4, .6, 4.05, 1.0, 2.8)
-    m.spill("oc_rug", 8.7, 7.2, 4.0, 3.2, .017, 5)
+    m.spill("oc_rug", 9.6, 7.6, 3.6, 2.8, .017, 21)
     return m
 
 
@@ -554,9 +573,9 @@ def empty(m, x0):
 
 
 def beds(defs):
-    """Two beds, both slept in. You can see through to the next room, or it seems so."""
+    """Two beds, both slept in."""
     m = Plan(defs, (.16, .15, .24))
-    m.bounds = (4, 4, 22, 10.6, 2.6, 1.6)
+    m.bounds = (4, 4, 13, 10.6, 2.6, 2.0)
     shell(m, 4, 13)
     m.put("bed", 5.6, 5.8, wide=(2, 3), lump=True)
     m.put("bed", 11.4, 5.8, wide=(2, 3), lump=False)
@@ -570,13 +589,8 @@ def beds(defs):
     with m.at(7.4, 0, 4.7):
         m.box("oc_wood", .7, .7, .6)
         with m.at(0, .7, 0):
-            m.candle(.24, True, .8, .6, 4.6)
+            m.candle(.24, "warm", .8, .6, 4.6)
     m.block(7, 4, 8, 5)
-    shell(m, 13, 22, mat=False)
-    empty(m, 13)
-    for x in range(13, 22):
-        for z in range(4, 10):
-            m.block(x, z)
     return m
 
 
