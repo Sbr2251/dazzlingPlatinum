@@ -56,6 +56,8 @@ Route202_CoordEvent_CatchingTutorial:
     LockAll
     // Arc 1: no lesson before the lab (Alice isn't here yet); step the player back.
     GoToIfLt VAR_ARC1_PROGRESS, 11, Route202_Arc1PushBack
+    GoToIfCannotFitItem ITEM_POKE_BALL, 5, VAR_RESULT, Route202_BagFull
+    GoToIfCannotFitItem ITEM_TOWN_MAP, 1, VAR_RESULT, Route202_BagFull
     ApplyMovement LOCALID_COUNTERPART, Route202_Movement_CounterpartNoticePlayer
     ApplyMovement LOCALID_PLAYER, Route202_Movement_PlayerDelay
     WaitMovement
@@ -91,6 +93,15 @@ Route202_CounterpartWalkToPlayerZ829:
     ApplyMovement LOCALID_COUNTERPART, Route202_Movement_CounterpartWalkToPlayerZ829
     WaitMovement
     GoTo Route202_CheckStartCatchingTutorial
+
+Route202_BagFull:
+    CallCommonScript CommonScript_BagIsFull
+    CloseMessage
+    // Stay on the Sandgem side until both gifts land, or Jubilife plays its stock arrival.
+    ApplyMovement LOCALID_PLAYER, Route202_Movement_PlayerStepBackEast
+    WaitMovement
+    ReleaseAll
+    End
 
 Route202_CheckStartCatchingTutorial:
     // Arc 1 scene 10: no catching tutorial (everyone has played Platinum). Alice stops beside the

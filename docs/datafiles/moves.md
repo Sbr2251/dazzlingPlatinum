@@ -32,6 +32,7 @@ Each move's directory contains a single `data.json` file consumed by
 | `range`          | `enum MoveRange`          | Targeting range in battle.                                                 |
 | `priority`       | `s8`                      | Speed priority. May be negative, e.g., Roar, Trick Room.                   |
 | `flags`          | `enum MoveFlag[]`         | Array of bitmask flags for important behaviors. May be empty.              |
+| `traits`         | `enum MoveTrait[]`        | Optional. Categories such as sound and punch moves, which feed a generated lookup beside the packed table rather than its eight flag bits. Omit it for no traits. |
 | `contest.effect` | `enum MoveContestEffect`  | The primary contest effect. Maps to an effect script.                      |
 | `contest.type`   | `enum PokemonContestType` | The type of the move in contests: Cool, Cute, Beauty, Smart, Tough.        |
 

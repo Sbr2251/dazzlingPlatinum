@@ -111,6 +111,8 @@ EternaGym_Gardenia_AlreadyHaveForestbadge:
     Message EternaGym_Text_GardeniaGymBeaten
     WaitButton
     CloseMessage
+    // A save from before the badge scene moved the story on is still at 29; talking here catches it up.
+    Call EternaGym_Arc2AfterBadge
     ReleaseAll
     End
 
@@ -125,6 +127,7 @@ EternaGym_GardeniaGiveTM86:
     Message EternaGym_Text_GardeniaExplainGrassKnot
     WaitButton
     CloseMessage
+    Call EternaGym_Arc2AfterBadge
     ReleaseAll
     AdvanceEternaGymClock
     End

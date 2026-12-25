@@ -6,9 +6,41 @@
 #include "constants/field/map_matrix.h"
 #include "constants/heap.h"
 
+#include "error_handling.h"
+#include "field_data_validate.h"
 #include "heap.h"
 #include "map_header.h"
 #include "narc.h"
+
+static u8 *MapMatrix_ReadMember(const u16 mapMatrixID, enum HeapID heapID, FieldDataMatrix *matrix)
+{
+    char error[FIELD_DATA_ERROR_SIZE];
+    if (mapMatrixID >= NARC_GetMemberCountByIndexPair(NARC_INDEX_FIELDDATA__MAPMATRIX__MAP_MATRIX)) {
+        ErrorHandling_ContentError("map_matrix", mapMatrixID, "archive does not hold this matrix");
+        return NULL;
+    }
+    u32 size = NARC_GetMemberSizeByIndexPair(NARC_INDEX_FIELDDATA__MAPMATRIX__MAP_MATRIX, mapMatrixID);
+    // A whole valid matrix fits its header, prefix and every section at the
+    // cell cap. Settling that first keeps a forged member from exhausting
+    // the field heap just by being read.
+    const u32 maxSize = 5 + MAP_MATRIX_MAX_NAME_LENGTH + 5 * MAP_MATRIX_MAX_SIZE;
+    if (size < 5 || size > maxSize) {
+        ErrorHandling_ContentError("map_matrix", mapMatrixID, size < 5 ? "matrix member is too small for its 5-byte header" : "matrix member is larger than any valid matrix");
+        return NULL;
+    }
+
+    u8 *buffer = NARC_AllocAtEndAndReadWholeMemberByIndexPair(NARC_INDEX_FIELDDATA__MAPMATRIX__MAP_MATRIX, mapMatrixID, heapID);
+    if (buffer == NULL) {
+        ErrorHandling_ContentError("map_matrix", mapMatrixID, "field heap could not hold the matrix member");
+        return NULL;
+    }
+    if (!FieldData_ValidateMatrix(buffer, size, MAP_MATRIX_MAX_WIDTH, MAP_MATRIX_MAX_HEIGHT, MAP_MATRIX_MAX_SIZE, MAP_MATRIX_MAX_NAME_LENGTH, matrix, error, sizeof(error))) {
+        ErrorHandling_ContentError("map_matrix", mapMatrixID, error);
+        return NULL;
+    }
+
+    return buffer;
+}
 
 static void MapMatrixData_Load(MapMatrixData *mapMatrixData, const u16 mapMatrixID, int mapHeaderID)
 {
@@ -27,33 +59,27 @@ static void MapMatrixData_Load(MapMatrixData *mapMatrixData, const u16 mapMatrix
         mapMatrixData->modelNamePrefix[i] = 0;
     }
 
-    void *buffer = NARC_AllocAtEndAndReadWholeMemberByIndexPair(NARC_INDEX_FIELDDATA__MAPMATRIX__MAP_MATRIX, mapMatrixID, HEAP_ID_FIELD2);
-    u8 *iter = (u8 *)buffer;
+    FieldDataMatrix matrix;
+    u8 *buffer = MapMatrix_ReadMember(mapMatrixID, HEAP_ID_FIELD2, &matrix);
+    if (buffer == NULL) {
+        return;
+    }
 
-    mapMatrixData->width = *(iter++);
-    mapMatrixData->height = *(iter++);
-    u8 hasMapHeaderIDsSection = *(iter++);
-    u8 hasAltitudesSection = *(iter++);
-    u8 modelNamePrefixLen = *(iter++);
+    mapMatrixData->width = matrix.width;
+    mapMatrixData->height = matrix.height;
+    MI_CpuCopy8(buffer + 5, mapMatrixData->modelNamePrefix, matrix.modelNamePrefixLen);
 
-    GF_ASSERT(modelNamePrefixLen <= MAP_MATRIX_MAX_NAME_LENGTH);
-    MI_CpuCopy8(iter, mapMatrixData->modelNamePrefix, modelNamePrefixLen);
-
-    iter += (modelNamePrefixLen);
-
-    if (hasMapHeaderIDsSection) {
-        MI_CpuCopy8(iter, mapMatrixData->mapHeaderIDs, mapMatrixData->width * mapMatrixData->height * sizeof(u16));
-        iter += (mapMatrixData->width * mapMatrixData->height * 2);
+    if (matrix.hasMapHeaderIDs) {
+        MI_CpuCopy8(buffer + matrix.mapHeaderIDsOffset, mapMatrixData->mapHeaderIDs, matrix.cells * sizeof(u16));
     } else {
-        MI_CpuFill16(mapMatrixData->mapHeaderIDs, mapHeaderID, mapMatrixData->width * mapMatrixData->height * sizeof(u16));
+        MI_CpuFill16(mapMatrixData->mapHeaderIDs, mapHeaderID, matrix.cells * sizeof(u16));
     }
 
-    if (hasAltitudesSection) {
-        MI_CpuCopy8(iter, mapMatrixData->altitudes, mapMatrixData->width * mapMatrixData->height);
-        iter += (mapMatrixData->width * mapMatrixData->height);
+    if (matrix.hasAltitudes) {
+        MI_CpuCopy8(buffer + matrix.altitudesOffset, mapMatrixData->altitudes, matrix.cells);
     }
 
-    MI_CpuCopy8(iter, mapMatrixData->landDataIDs, mapMatrixData->width * mapMatrixData->height * sizeof(u16));
+    MI_CpuCopy8(buffer + matrix.landDataIDsOffset, mapMatrixData->landDataIDs, matrix.cells * sizeof(u16));
     Heap_Free(buffer);
 }
 
@@ -133,7 +159,7 @@ u16 MapMatrix_GetMapHeaderIDAtIndex(const MapMatrix *mapMatrix, const int index)
     return mapMatrix->data.mapHeaderIDs[index];
 }
 
-u8 MapMatrix_GetMatrixID(const MapMatrix *mapMatrix)
+u16 MapMatrix_GetMatrixID(const MapMatrix *mapMatrix)
 {
     return mapMatrix->matrixID;
 }
@@ -149,16 +175,19 @@ int MapMatrix_GetAltitudeAtCoords(const MapMatrix *mapMatrix, const int param1, 
 MainMapMatrixData *MainMapMatrixData_Load(const u32 heapID)
 {
     MainMapMatrixData *mainMapMatrixData = Heap_Alloc(heapID, sizeof(MainMapMatrixData));
-    void *buffer = NARC_AllocAtEndAndReadWholeMemberByIndexPair(NARC_INDEX_FIELDDATA__MAPMATRIX__MAP_MATRIX, 0, heapID);
-    u8 *iter = (u8 *)buffer;
+    FieldDataMatrix matrix;
+    u8 *buffer = MapMatrix_ReadMember(0, heapID, &matrix);
+    char error[FIELD_DATA_ERROR_SIZE];
 
-    iter += 4;
-    int modelNamePrefixLen = *iter;
+    if (buffer == NULL) {
+        return mainMapMatrixData;
+    }
+    if (!FieldData_ValidateMainMatrix(&matrix, MAP_MATRIX_MAX_WIDTH, MAP_MATRIX_MAX_HEIGHT, error, sizeof(error))) {
+        ErrorHandling_ContentError("map_matrix", 0, error);
+        return mainMapMatrixData;
+    }
 
-    iter++;
-    iter += modelNamePrefixLen;
-
-    MI_CpuCopy8(iter, mainMapMatrixData->mapHeaderIDs, MAP_MATRIX_MAX_SIZE * sizeof(u16));
+    MI_CpuCopy8(buffer + matrix.mapHeaderIDsOffset, mainMapMatrixData->mapHeaderIDs, MAP_MATRIX_MAX_SIZE * sizeof(u16));
     Heap_Free(buffer);
 
     return mainMapMatrixData;
@@ -203,6 +232,14 @@ void MapMatrix_RevealSpringPath(MapMatrix *mapMatrix)
         return;
     }
 
+    static const u32 cells[][2] = { { 23, 21 }, { 24, 21 }, { 23, 22 }, { 24, 22 } };
+    FieldDataMatrix matrix = { .width = mapMatrixWidth, .height = mapMatrixHeight };
+    char error[FIELD_DATA_ERROR_SIZE];
+    if (!FieldData_MatrixCoordsFit(&matrix, cells, NELEMS(cells), error, sizeof(error))) {
+        ErrorHandling_ContentError("map_matrix", 0, error);
+        return;
+    }
+
     mapMatrixLandDataIDs[23 + mapMatrixWidth * 21] = 176;
     mapMatrixLandDataIDs[24 + mapMatrixWidth * 21] = 176;
     mapMatrixLandDataIDs[23 + mapMatrixWidth * 22] = 176;
@@ -221,6 +258,14 @@ void MapMatrix_RevealSeabreakPath(MapMatrix *mapMatrix)
     int mapMatrixWidth = mapMatrix->width;
 
     if (mapMatrix->matrixID != 0) {
+        return;
+    }
+
+    static const u32 cells[][2] = { { 28, 15 }, { 27, 16 }, { 28, 16 }, { 27, 17 } };
+    FieldDataMatrix matrix = { .width = mapMatrixWidth, .height = mapMatrixHeight };
+    char error[FIELD_DATA_ERROR_SIZE];
+    if (!FieldData_MatrixCoordsFit(&matrix, cells, NELEMS(cells), error, sizeof(error))) {
+        ErrorHandling_ContentError("map_matrix", 0, error);
         return;
     }
 

@@ -531,7 +531,7 @@ BattleTower_InitMenuWiFiChallenge:
     Return
 
 BattleTower_ExplainWiFiBattleRoom:
-    Message BattleTower_Text_ExplainWiFiBattleRoom
+    Message BattleTower_Text_WiFiBattleRoomInfoClosed
     GoTo BattleTower_CheckWhichWiFiChallengeMenu
     End
 
@@ -559,6 +559,7 @@ BattleTower_InitMenuWiFiOrEarlierChallenge:
     Return
 
 BattleTower_AskSendPreviousResults:
+    GoTo BattleTower_WiFiClosedThenMenu
     Message BattleTower_Text_AskSendPreviousResults
     ShowYesNoMenu VAR_RESULT
     GoToIfEq VAR_RESULT, MENU_NO, BattleTower_DontSendPreviousResults
@@ -627,6 +628,7 @@ _09FB:
     End
 
 BattleTower_CheckLeaders:
+    GoTo BattleTower_WiFiClosed
     Call BattleTower_SaveGame
     GoToIfEq VAR_RESULT, 0, BattleTower_HopeToSeeYouAgain
     CloseMessage
@@ -642,6 +644,7 @@ BattleTower_CheckLeaders:
     End
 
 BattleTower_InitWiFiChallengeMode:
+    GoTo BattleTower_WiFiClosed
     InitBattleTower 0, BATTLE_TOWER_MODE_WIFI
     GoTo BattleTower_CheckEnoughEligiblePokemonSingleChallenge
     End
@@ -1080,6 +1083,7 @@ BattleTower_SaveTrySendResultsAndEnd:
     Call BattleTower_ClearCommunication
     Message BattleTower_Text_SavingDontTurnOffPower2
     Call BattleTower_TrySaveGame
+    GoTo BattleTower_WiFiClosed
     Message BattleTower_Text_AskSendResults
     ShowYesNoMenu VAR_RESULT
     GoToIfEq VAR_RESULT, MENU_NO, BattleTower_HopeToSeeYouAgain
@@ -1316,4 +1320,14 @@ BattleTower_CancelJudge:
     WaitButton
     CloseMessage
     ReleaseAll
+    End
+
+BattleTower_WiFiClosed:
+    Message BattleTower_Text_WiFiClosed
+    GoTo BattleTower_HopeToSeeYouAgain
+    End
+
+BattleTower_WiFiClosedThenMenu:
+    Message BattleTower_Text_WiFiClosed
+    GoTo BattleTower_GoToWiFiChallengeMenu
     End

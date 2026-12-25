@@ -20,6 +20,19 @@
 BOOL FxRemaster_BeginFieldFrame(FieldSystem *fieldSystem, BOOL inDistortionWorld);
 void FxRemaster_EndFieldDraws(void);
 
+// The sun the current field frame armed, for terrain culling. Answers
+// FALSE indoors, without a shadow, and whenever the remaster is not
+// actually rendering this frame. Directions and positions are world units;
+// penumbra is the shadow filter width the lighting pass will use.
+typedef struct FxRemasterShadowFrame {
+    float sunDir[3];
+    float target[3];
+    float back[3];
+    float penumbraUnits;
+} FxRemasterShadowFrame;
+BOOL FxRemaster_CurrentShadowFrame(FxRemasterShadowFrame *out);
+void FxRemaster_SetTestSunY(float y); // headless tests; negative restores
+
 // Field teardown: drop any tag or capture a half-finished draw left behind,
 // so the next application can't inherit the field's sun.
 void FxRemaster_OnFieldExit(void);

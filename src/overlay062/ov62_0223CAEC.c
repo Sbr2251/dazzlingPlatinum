@@ -487,7 +487,7 @@ static void ov62_0223D160(UnkStruct_0208C06C *a0)
         if (sp10) {
             sp1c = String_Init(0xff, 0x66);
             charcode_t sp2c[0xff];
-            MessageLoader_GetSpeciesName(sp10, 0x66, sp2c);
+            MessageLoader_GetSpeciesName(sp10, 0x66, sp2c, sizeof(sp2c) / sizeof(sp2c[0]));
             String_CopyChars(sp1c, sp2c);
         } else {
             sp1c = MessageLoader_GetNewString(r5->unk_14.unk_34, 0x15);

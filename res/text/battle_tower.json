@@ -1133,6 +1133,29 @@
         "A Ribbon will be awarded to the\n",
         "participating Pokémon!"
       ]
+    },
+    {
+      "id": "BattleTower_Text_WiFiClosed",
+      "en_US": [
+        "I am sorry, but Nintendo Wi-Fi\n",
+        "Connection has closed.\r",
+        "I cannot send results, download\n",
+        "Battle Rooms, or check the leaders\f",
+        "for you.\r"
+      ]
+    },
+    {
+      "id": "BattleTower_Text_WiFiBattleRoomInfoClosed",
+      "en_US": [
+        "The Wi-Fi Battle Rooms once held\n",
+        "battles over Nintendo Wi-Fi\f",
+        "Connection, but that service has\f",
+        "closed.\r",
+        "A room you downloaded earlier can\n",
+        "still be challenged here, and your\f",
+        "results and leaders stay on the\f",
+        "machines beside me.\r"
+      ]
     }
   ]
 }

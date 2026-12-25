@@ -365,7 +365,7 @@ class TestGateMapping(unittest.TestCase):
     def test_changed_path_mapping(self):
         mapped = gate.map_changed_paths(["src/battle/foo.c", "src/applications/bag.c",
                                          "src/render_gpu/pipeline.c"])
-        self.assertEqual(mapped["tags"], ["battle", "menu", "visual"])
+        self.assertEqual(mapped["tags"], ["battle", "menu", "perf", "visual"])
         self.assertTrue(mapped["battle"])
         self.assertTrue(mapped["compare_backends_note"])
         self.assertTrue(mapped["seams"])
@@ -457,6 +457,174 @@ class TestGateMapping(unittest.TestCase):
             finally:
                 if client:
                     client.close()
+
+
+class TestRenderWork(unittest.TestCase):
+    """The render_work gate against the mock game, whose work per frame is
+    fixed and whose FAKE_PERF_* knobs inject each failure the gate catches."""
+    PROFILE = {"renderer": "gpu", "g2_gpu": True, "internal_scale": 1,
+               "wide": True, "frame_size": [640, 360],
+               "devices": {sys.platform: {"gpu_driver": "vulkan",
+                                           "gpu_device_contains": "llvmpipe"}}}
+
+    def scenario(self, tmp, env=None, baseline="baseline.json"):
+        return write_scenario(tmp, "perf_case", {
+            "name": "perf_case",
+            "env": dict({"SIM_RENDERER": "gpu", "SIM_G2_GPU": "1"}, **(env or {})),
+            "render_work": {"baseline": baseline, "profile": self.PROFILE},
+            "steps": [
+                {"step": 40},
+                {"render_work": {
+                    "window": "field", "frames": 20,
+                    "actions": [{"press": "UP", "frames": 8}, {"step": 12}],
+                    "expect_before": {"app": "field"},
+                    "expect_after": {"app": "field"},
+                    "nonzero": ["g3_draw_calls", "gpu_render_passes", "gpu_copy_passes"]}},
+                {"render_work": {
+                    "window": "idle", "frames": 10, "actions": [{"step": 10}],
+                    "nonzero": ["g3_draw_calls"]}},
+            ]})
+
+    def run_case(self, tmp, path, **kwargs):
+        _name, ok, msg, client = runner.run_scenario(path, FAKE, timeout=30, work_root=tmp, **kwargs)
+        return ok, msg, client
+
+    def finish(self, client):
+        if client is not None:
+            client.close()
+
+    def recorded(self, tmp, env=None):
+        path = self.scenario(tmp, env)
+        ok, msg, client = self.run_case(tmp, path, update_render_work=True,
+                                        render_work_explanation="checked the mock scenes")
+        self.finish(client)
+        self.assertTrue(ok, msg)
+        return path
+
+    def test_update_then_exact_pass(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = self.recorded(d)
+            with open(os.path.join(d, "baseline.json")) as f:
+                baseline = json.load(f)
+            entry = baseline["profiles"][sys.platform]
+            self.assertEqual(entry["explanation"], "checked the mock scenes")
+            self.assertEqual(entry["windows"]["field"]["frames"], 20)
+            self.assertEqual(entry["windows"]["field"]["counters"]["g3_draw_calls"], 200)
+            ok, msg, client = self.run_case(d, path)
+            self.finish(client)
+            self.assertTrue(ok, msg)
+            self.assertIn("match the", msg)
+
+    def test_more_and_less_work_both_fail(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.recorded(d)
+            for extra, word in (("1", "more work"), ("-1", "less work")):
+                path = self.scenario(d, {"FAKE_PERF_EXTRA_DRAWS": extra})
+                ok, msg, client = self.run_case(d, path)
+                self.finish(client)
+                self.assertFalse(ok, msg)
+                self.assertIn(word, msg)
+                self.assertIn("field g3_draw_calls", msg)
+
+    def test_uncalibrated_is_informational_and_wrong_backend_skips(self):
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "baseline.json"), "w") as f:
+                json.dump({"profiles": {}}, f)
+            ok, msg, client = self.run_case(d, self.scenario(d))
+            self.finish(client)
+            self.assertTrue(ok, msg)
+            self.assertIn("informational only", msg)
+            ok, msg, client = self.run_case(d, self.scenario(d, {"FAKE_PERF_RENDERER": "gl"}))
+            self.finish(client)
+            self.assertTrue(ok, msg)
+            self.assertTrue(msg.startswith("SKIP (unsupported"), msg)
+
+    def test_calibrated_wrong_backend_missing_zero_and_reset_failures(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.recorded(d)
+            cases = [
+                ({"FAKE_PERF_RENDERER": "gl"}, "did not run the pinned"),
+                ({"FAKE_PERF_G2_GPU": "0"}, "g2_gpu"),
+                ({"FAKE_PERF_MISSING": "1"}, "no gpu.total.render_passes"),
+                ({"FAKE_PERF_ZERO": "1"}, "sentinel counter g3_draw_calls is zero"),
+                ({"FAKE_PERF_RESET_LEAK": "1"}, "the reset left"),
+                ({"FAKE_PERF_DROP_FRAMES": "1"}, "frames were committed"),
+            ]
+            for env, needle in cases:
+                with self.subTest(env=env):
+                    ok, msg, client = self.run_case(d, self.scenario(d, env))
+                    self.finish(client)
+                    self.assertFalse(ok, msg)
+                    self.assertIn(needle, msg)
+
+    def test_caller_backend_conflict_skips_without_launching(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = self.recorded(d)
+            ok, msg, client = self.run_case(d, path, env_extra={"SIM_RENDERER": "gl"})
+            self.assertIsNone(client)
+            self.assertTrue(ok)
+            self.assertTrue(msg.startswith("SKIP (unsupported"), msg)
+
+    def test_window_frames_must_be_fixed_and_declared(self):
+        self.assertEqual(runner.render_work_actions_frames(
+            [{"warp": {"map": "M"}}, {"step": 5}, {"press": "UP", "frames": 3}]), 8)
+        for actions in ([{"wait_until": {"app": "field"}}], [{"step": 5.5}], ["step"]):
+            with self.assertRaises(ValueError):
+                runner.render_work_actions_frames(actions)
+        problems = runner.compare_render_work(
+            {"a": {"frames": 10, "counters": {}}},
+            {"b": {"frames": 10, "counters": {}}})
+        self.assertEqual(len(problems), 2)
+
+    def test_gate_selects_perf_for_renderer_and_scene_changes(self):
+        for path in ("subprojects/libntr/libraries/sim/src/sim_g3_GlobalState.cpp",
+                     "src/battle/battle_lib.c", "src/applications/bag/main.c",
+                     "src/overlay005/land_data.c", "tools/dazzling/test/run.py",
+                     "tools/dazzling/test/render_work_baseline.json",
+                     "tools/macos/patches/libntr.patch",
+                     "tools/windows/patches/libntr.patch"):
+            self.assertIn("perf", gate.map_changed_paths([path])["tags"], path)
+
+    def test_another_device_cannot_gate_or_replace_the_baseline(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.recorded(d)
+            with open(os.path.join(d, "baseline.json")) as f:
+                before = f.read()
+            other = self.scenario(d, {"FAKE_PERF_DEVICE": "Some Discrete GPU"})
+            ok, msg, client = self.run_case(d, other)
+            self.finish(client)
+            self.assertFalse(ok, msg)
+            self.assertIn("isn't the calibrated", msg)
+            ok, msg, client = self.run_case(d, other, update_render_work=True,
+                                            render_work_explanation="a faster card")
+            self.finish(client)
+            self.assertFalse(ok, msg)
+            self.assertIn("isn't the calibrated", msg)
+            with open(os.path.join(d, "baseline.json")) as f:
+                self.assertEqual(f.read(), before)
+
+    def test_gate_changed_runs_perf_for_each_shipping_patch_alone(self):
+        calls = []
+
+        def fake_run_step(name, command, results):
+            calls.append((name, command))
+            results.append({"name": name, "ok": True, "returncode": 0, "elapsed_sec": 0.0, "command": command})
+            return True
+
+        for patch in ("tools/macos/patches/libntr.patch",
+                      "tools/windows/patches/libntr.patch"):
+            with self.subTest(patch=patch):
+                calls.clear()
+                with mock.patch.object(gate, "run_step", side_effect=fake_run_step), \
+                     mock.patch.object(gate, "capture_changed_paths", return_value=[patch]), \
+                     mock.patch.object(gate, "resolve_seams_build_dir", return_value="build_macos"):
+                    self.assertEqual(gate.main(["--changed", "--skip-static", "--skip-patches"]), 0)
+                scenarios = dict(calls)["scenarios"]
+                self.assertIn("perf", scenarios)
+                self.assertEqual(scenarios[scenarios.index("perf") - 1], "--tag")
+
+    def test_update_needs_an_explanation(self):
+        self.assertEqual(runner.main(["--mock", "--update-render-work"]), 2)
 
 
 class TestTransport(unittest.TestCase):

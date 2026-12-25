@@ -54,8 +54,9 @@ VeilstoneCitySoutheastHouse_ChooseHand:
     Message VeilstoneCitySoutheastHouse_Text_ForOurWinnerACoinCase
     SetVar VAR_0x8004, ITEM_COIN_CASE
     SetVar VAR_0x8005, 1
-    SetFlag FLAG_RECEIVED_VEILSTONE_CITY_SOUTHEAST_HOUSE_COIN_CASE
     CallCommonScript CommonScript_AddItemQuantityNoLineFeed
+    GoToIfEq VAR_RESULT, FALSE, VeilstoneCitySoutheastHouse_BagFull
+    SetFlag FLAG_RECEIVED_VEILSTONE_CITY_SOUTHEAST_HOUSE_COIN_CASE
     CloseMessage
     ReleaseAll
     End
@@ -127,3 +128,8 @@ VeilstoneCitySoutheastHouse_BlackBelt:
     End
 
     .balign 4, 0
+
+VeilstoneCitySoutheastHouse_BagFull:
+    CloseMessage
+    ReleaseAll
+    End

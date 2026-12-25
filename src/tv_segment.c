@@ -502,7 +502,7 @@ static void TVSegment_SetTemplatePokemonSpecies(StringTemplate *template, int id
 {
     u16 speciesName[TEMPLATE_NAME_SIZE];
 
-    MessageLoader_GetSpeciesName(species, HEAP_ID_FIELD1, speciesName);
+    MessageLoader_GetSpeciesName(species, HEAP_ID_FIELD1, speciesName, sizeof(speciesName) / sizeof(speciesName[0]));
     TVSegment_SetTemplate(template, idx, speciesName, gender, language, 1);
 }
 
@@ -510,7 +510,7 @@ static void TVSegment_SetTemplateOwnPokemonSpecies(StringTemplate *template, int
 {
     u16 speciesName[TEMPLATE_NAME_SIZE];
 
-    MessageLoader_GetSpeciesName(species, HEAP_ID_FIELD1, speciesName);
+    MessageLoader_GetSpeciesName(species, HEAP_ID_FIELD1, speciesName, sizeof(speciesName) / sizeof(speciesName[0]));
     TVSegment_SetTemplate(template, idx, speciesName, GENDER_MALE, GAME_LANGUAGE, 1);
 }
 

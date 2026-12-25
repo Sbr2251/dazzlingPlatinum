@@ -46,6 +46,7 @@
 #include "pokemon.h"
 #include "save_player.h"
 #include "savedata.h"
+#include "savedata/save_table.h"
 #include "trainer_info.h"
 
 typedef struct RouteDexTableTile {
@@ -83,6 +84,7 @@ typedef struct RouteDexSave {
 } RouteDexSave;
 
 typedef char RouteDexSaveFitsPage[(sizeof(RouteDexSave) <= SAVE_SECTOR_SIZE) ? 1 : -1];
+typedef char RouteDexSaveLayout[(sizeof(RouteDexSave) == SAVE_LAYOUT_ROUTE_DEX_SIZE && RD_SAVE_PAGE_PRIMARY == SAVE_LAYOUT_ROUTE_DEX_PAGE && RD_SAVE_PAGE_BACKUP == SAVE_LAYOUT_ROUTE_DEX_PAGE + BACKUP_SECTOR_START && offsetof(RouteDexSave, words) == 16 && offsetof(RouteDexSave, checksum) == 4050) ? 1 : -1];
 typedef char RouteDexSlotsCoverMaps[(MAP_HEADER_COUNT <= RD_SAVE_SLOTS) ? 1 : -1];
 typedef char RouteDexTilesFit[(ROUTE_DEX_TABLE_MAX_TILES <= ROUTE_DEX_MAX_SPECIES) ? 1 : -1];
 typedef char RouteDexMaskFits[(ROUTE_DEX_MAX_SPECIES <= 24) ? 1 : -1];

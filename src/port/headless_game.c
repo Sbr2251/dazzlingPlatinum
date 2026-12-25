@@ -8,6 +8,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "constants/savedata/save_table.h"
+#include "generated/movement_types.h"
+#include "generated/object_events_gfx.h"
 #include "generated/pokemon_data_params.h"
 #include "headless_names.h"
 
@@ -26,9 +29,12 @@
 #include "overlay005/save_info_window.h"
 #include "field_map_change.h"
 #include "field_overworld_state.h"
+#include "camera.h"
 #include "field_overworld_weather.h"
+#include "fx_remaster.h"
 #include "fx_weather.h"
 #include "map_header_data.h"
+#include "math_util.h"
 #include "map_object.h"
 #include "player_avatar.h"
 #include "script_manager.h"
@@ -40,7 +46,14 @@
 #include "party.h"
 #include "vram_stats.h"
 #include "pokemon.h"
+#include "constants/charcode.h"
+#include "item.h"
+#include "message.h"
+#include "move_reminder_data.h"
+#include "overlay005/daycare.h"
+#include "poketch.h"
 #include "savedata.h"
+#include "savedata_misc.h"
 #include "vars_flags.h"
 
 #include "battle/battle_controller_player.h"
@@ -289,6 +302,18 @@ static void CmdGiveItem(const char *line, char *reply, size_t cap) {
     snprintf(reply, cap, "{\"ok\":true}");
 }
 
+static void CmdRemoveItem(const char *line, char *reply, size_t cap) {
+    char name[128]; long qty = 1;
+    if (!JsonStr(line, "item", name, sizeof(name))) { ErrOut(reply, cap, "remove_item needs item"); return; }
+    JsonLong(line, "qty", &qty);
+    const HeadlessName *it = Headless_Lookup(kHeadlessItems, kHeadlessItemsCount, name);
+    if (!it || qty < 1 || qty > 0xffff) { ErrOut(reply, cap, "unknown item or qty"); return; }
+    SaveData *save = SaveData_Ptr();
+    if (!save) { ErrOut(reply, cap, "no save data"); return; }
+    BOOL ok = Bag_TryRemoveItem(SaveData_GetBag(save), (u16)it->id, (u16)qty, HEAP_ID_SYSTEM);
+    snprintf(reply, cap, "{\"ok\":%s}", ok ? "true" : "false");
+}
+
 static void CmdTalk(const char *line, char *reply, size_t cap) {
     FieldSystem *fsys = DEBUG_GetFieldSystem();
     if (!fsys || !fsys->playerAvatar) { ErrOut(reply, cap, "not in the field"); return; }
@@ -352,7 +377,13 @@ static void CmdSave(char *reply, size_t cap) {
     FieldSystem *fsys = DEBUG_GetFieldSystem();
     if (!fsys) { ErrOut(reply, cap, "not in the field"); return; }
     if (FieldSystem_IsRunningTask(fsys)) { ErrOut(reply, cap, "a field task is running; save deferred until it finishes"); return; }
+    BOOL tooMany = fsys->mapObjMan
+        && MapObjectMan_CountSaveEligible(fsys->mapObjMan) > FIELD_SAVED_MAP_OBJECT_COUNT;
     BOOL ok = FieldSystem_Save(fsys);
+    if (!ok && tooMany) {
+        snprintf(reply, cap, "{\"ok\":false,\"error\":\"save refused: too many map objects on this map\"}");
+        return;
+    }
     snprintf(reply, cap, "{\"ok\":%s}", ok ? "true" : "false");
 }
 
@@ -444,6 +475,188 @@ static void CmdObjects(const char *line, char *reply, size_t cap) {
         first = 0;
     }
     OutFmt(&o, "]}");
+}
+
+/* archive_probe: production archive readers, for the archive tests. The
+ * actions build throwaway mons or hold one message loader across reloads;
+ * they don't touch the save. */
+static MessageLoader *sProbeLoader;
+static Pokemon *ProbeMon(long species, long level, long form) {
+    Pokemon *mon = Pokemon_New(HEAP_ID_SYSTEM);
+    Pokemon_Init(mon);
+    Pokemon_InitWith(mon, (int)species, (u8)level, 0, TRUE, 12345, OTID_NOT_SET, 0);
+    u32 f = (u32)form, zero = 0;
+    Pokemon_SetValue(mon, MON_DATA_FORM, &f);
+    for (int i = 0; i < LEARNED_MOVES_MAX; i++) Pokemon_SetValue(mon, MON_DATA_MOVE1 + i, &zero);
+    return mon;
+}
+static void ProbeMoves(Out *o, Pokemon *mon) {
+    OutFmt(o, "[");
+    for (int i = 0; i < LEARNED_MOVES_MAX; i++) OutFmt(o, "%s%u", i ? "," : "", Pokemon_GetValue(mon, MON_DATA_MOVE1 + i, NULL));
+    OutFmt(o, "]");
+}
+static void CmdArchiveProbe(const char *line, char *reply, size_t cap) {
+    char action[32] = "";
+    long species = 0, level = 50, form = 0, move = 0, bank = 0, entry = 0;
+    JsonStr(line, "action", action, sizeof(action));
+    JsonLong(line, "species", &species); JsonLong(line, "level", &level);
+    JsonLong(line, "form", &form); JsonLong(line, "move", &move);
+    JsonLong(line, "bank", &bank); JsonLong(line, "entry", &entry);
+    Out o = { reply, cap, 0 };
+    if (strcmp(action, "poketch_history") == 0) {
+        SaveData *save = SaveData_Ptr(); Poketch *poketch = SaveData_GetPoketch(save);
+        Poketch_Enable(poketch); Poketch_RegisterApp(poketch, POKETCH_APPID_POKEMONHISTORY);
+        poketch->appIndex = POKETCH_APPID_POKEMONHISTORY;
+        Party *party = SaveData_GetParty(save);
+        for (int i = 0; i < Party_GetCurrentCount(party); i++)
+            Poketch_PokemonHistoryEnqueue(poketch, &Party_GetPokemonBySlotIndex(party, i)->box);
+        OutFmt(&o, "{\"ok\":true,\"history\":%d}", Poketch_PokemonHistorySize(poketch)); return;
+    }
+    if (strcmp(action, "heap_poison") == 0) {
+        static void *held[256]; int n = 0;
+        for (int size = 8; size <= 1024 && n < 256; size += 8) {
+            void *p = Heap_Alloc(HEAP_ID_FIELD3, size);
+            if (p) { memset(p, 0xEE, size); held[n++] = p; }
+        }
+        OutFmt(&o, "{\"ok\":true,\"blocks\":%d}", n); return;
+    }
+    if (strcmp(action, "species_name") == 0) {
+        charcode_t buf[13]; for (int i = 0; i < 13; i++) buf[i] = 0xBEEF;
+        MessageLoader_GetSpeciesName((u32)species, HEAP_ID_SYSTEM, buf, 11);
+        String *full = MessageLoader_GetSpeciesNameString((u32)species, HEAP_ID_SYSTEM);
+        OutFmt(&o, "{\"ok\":true,\"raw\":[");
+        for (int i = 0; i < 13; i++) OutFmt(&o, "%s%u", i ? "," : "", buf[i]);
+        OutFmt(&o, "],\"full\":[");
+        for (int i = 0; i <= full->size; i++) OutFmt(&o, "%s%u", i ? "," : "", full->data[i]);
+        Pokemon *mon = ProbeMon(species, 25, 0);
+        charcode_t saved[11] = { 0 };
+        Pokemon_GetValue(mon, MON_DATA_NICKNAME, saved);
+        OutFmt(&o, "],\"saved\":[");
+        for (int i = 0; i < 11; i++) OutFmt(&o, "%s%u", i ? "," : "", saved[i]);
+        OutFmt(&o, "],\"has_nickname\":%u", Pokemon_GetValue(mon, MON_DATA_HAS_NICKNAME, NULL));
+        Pokemon_SetValue(mon, MON_DATA_NICKNAME_AND_FLAG, buf);
+        OutFmt(&o, ",\"prefix_is_nickname\":%u}", Pokemon_GetValue(mon, MON_DATA_HAS_NICKNAME, NULL));
+        Heap_Free(mon); String_Free(full); return;
+    }
+    if (strncmp(action, "message_", 8) == 0) {
+        if (strcmp(action, "message_open") == 0) {
+            MessageLoader_Free(sProbeLoader);
+            sProbeLoader = MessageLoader_Init(MSG_LOADER_LOAD_ON_DEMAND, NARC_INDEX_MSGDATA__PL_MSG, (u32)bank, HEAP_ID_SYSTEM);
+            OutFmt(&o, "{\"ok\":%s}", sProbeLoader ? "true" : "false"); return;
+        }
+        if (strcmp(action, "message_close") == 0) { MessageLoader_Free(sProbeLoader); sProbeLoader = NULL; OutFmt(&o, "{\"ok\":true}"); return; }
+        if (!sProbeLoader) { ErrOut(reply, cap, "no probe loader"); return; }
+        charcode_t raw[64]; for (int i = 0; i < 64; i++) raw[i] = 0xBEEF;
+        MessageLoader_Get(sProbeLoader, (u32)entry, raw, 32);
+        String *str = MessageLoader_GetNewString(sProbeLoader, (u32)entry);
+        OutFmt(&o, "{\"ok\":true,\"count\":%u,\"raw\":[", MessageLoader_MessageCount(sProbeLoader));
+        for (int i = 0; i < 34; i++) OutFmt(&o, "%s%u", i ? "," : "", raw[i]);
+        OutFmt(&o, "],\"string\":[");
+        for (int i = 0; i <= str->size && i < 64; i++) OutFmt(&o, "%s%u", i ? "," : "", str->data[i]);
+        OutFmt(&o, "]}"); String_Free(str); return;
+    }
+    Pokemon *mon = ProbeMon(species, level, form);
+    if (strcmp(action, "levelup") == 0) {
+        int index = 0; OutFmt(&o, "{\"ok\":true,\"learned\":[");
+        for (int n = 0;; n++) { u16 id = 0; u16 r = Pokemon_LevelUpMove(mon, &index, &id); if (!r && !id) break; OutFmt(&o, "%s%u", n ? "," : "", id); if (n > 300) break; }
+        OutFmt(&o, "],\"moves\":"); ProbeMoves(&o, mon); OutFmt(&o, "}");
+    } else if (strcmp(action, "reminder") == 0) {
+        u16 *moves = MoveReminderData_GetMoves(mon, HEAP_ID_SYSTEM); int n = 0;
+        OutFmt(&o, "{\"ok\":true,\"moves\":[");
+        while (moves[n] != LEVEL_UP_MOVESET_TERMINATOR && n < 300) { OutFmt(&o, "%s%u", n ? "," : "", moves[n]); n++; }
+        OutFmt(&o, "],\"terminator\":%u}", moves[n]); Heap_Free(moves);
+    } else if (strcmp(action, "inherit") == 0) {
+        Pokemon *father = ProbeMon(species, 50, form), *mother = ProbeMon(species, 50, form);
+        u32 m = (u32)move;
+        Pokemon_SetValue(father, MON_DATA_MOVE1, &m); Pokemon_SetValue(mother, MON_DATA_MOVE1, &m);
+        Daycare_BuildEggMoveset(mon, &father->box, &mother->box);
+        OutFmt(&o, "{\"ok\":true,\"moves\":"); ProbeMoves(&o, mon); OutFmt(&o, "}");
+        Heap_Free(father); Heap_Free(mother);
+    } else if (strcmp(action, "item") == 0) {
+        void *table = ItemTable_Load(HEAP_ID_SYSTEM); OutFmt(&o, "{\"ok\":%s}", table ? "true" : "false"); Heap_Free(table);
+    } else ErrOut(reply, cap, "unknown archive_probe action");
+    Heap_Free(mon);
+}
+
+// Debug setup for the save-capacity tests: invisible, scriptless objects
+// on the player's tile, tagged with local ids the clear command can find
+// again. Border clones use the real status flag, so they exercise the
+// save predicate rather than a test-only copy of it.
+#define DEBUG_MAP_OBJECT_LOCALID_BASE 0x80
+static BOOL sDebugFollowerSpawned = FALSE;
+
+static u32 DebugHashBytes(const u8 *data, int size) {
+    u32 hash = 2166136261u;
+    for (int i = 0; i < size; i++) {
+        hash = (hash ^ data[i]) * 16777619u;
+    }
+    return hash;
+}
+
+static void CmdSaveObjectsState(char *reply, size_t cap) {
+    FieldSystem *fsys = DEBUG_GetFieldSystem();
+    if (!fsys || !fsys->mapObjMan) { ErrOut(reply, cap, "not in the field"); return; }
+    int overworld = SAVE_TABLE_ENTRY_FIELD_OVERWORLD_STATE;
+    int underground = SAVE_TABLE_ENTRY_UNDERGROUND;
+    u8 *snapshot = SaveData_SaveTable(fsys->saveData, overworld);
+    int occupied = 0;
+    for (int i = 0; i < FIELD_SAVED_MAP_OBJECT_COUNT; i++) {
+        if (((FieldOverworldSave *)snapshot)->unk_00[i].status != 0) occupied++;
+    }
+    snprintf(reply, cap,
+        "{\"ok\":true,\"eligible\":%d,\"capacity\":%d,\"refused\":%s,\"snapshot_occupied\":%d,"
+        "\"snapshot_hash\":\"%08x\",\"underground_hash\":\"%08x\",\"extra_initialized\":%s}",
+        MapObjectMan_CountSaveEligible(fsys->mapObjMan), FIELD_SAVED_MAP_OBJECT_COUNT,
+        MapObjectMan_CountSaveEligible(fsys->mapObjMan) > FIELD_SAVED_MAP_OBJECT_COUNT ? "true" : "false", occupied,
+        DebugHashBytes(snapshot, SaveTableEntry_BodySize(overworld)),
+        DebugHashBytes(SaveData_SaveTable(fsys->saveData, underground), SaveTableEntry_BodySize(underground)),
+        SaveData_MiscSaveBlock_InitFlag(fsys->saveData) ? "true" : "false");
+}
+
+static void CmdSpawnMapObjects(const char *line, char *reply, size_t cap) {
+    FieldSystem *fsys = DEBUG_GetFieldSystem();
+    if (!fsys || !fsys->mapObjMan) { ErrOut(reply, cap, "not in the field"); return; }
+    long eligible = 0, clones = 0, follower = 0;
+    JsonLong(line, "eligible", &eligible);
+    JsonLong(line, "border_clones", &clones);
+    JsonLong(line, "follower", &follower);
+    if (eligible < 0 || clones < 0 || follower < 0 || follower > 1 || eligible + clones > 96) {
+        ErrOut(reply, cap, "spawn_map_objects needs eligible and border_clones totalling at most 96"); return;
+    }
+    int x = PlayerAvatar_GetXPos(fsys->playerAvatar);
+    int z = PlayerAvatar_GetZPos(fsys->playerAvatar);
+    for (long i = 0; i < eligible + clones; i++) {
+        MapObject *obj = MapObjectMan_AddMapObject(fsys->mapObjMan, x, z, 0,
+            OBJ_EVENT_GFX_INVISIBLE, MOVEMENT_TYPE_NONE, fsys->location->mapHeaderID);
+        if (!obj) { ErrOut(reply, cap, "map object manager is full"); return; }
+        MapObject_SetLocalID(obj, DEBUG_MAP_OBJECT_LOCALID_BASE + (int)i);
+        if (i >= eligible) MapObject_SetStatusFlagOn(obj, MAP_OBJ_STATUS_AUTO_BORDER_CLONE);
+    }
+    if (follower) {
+        // The follower archive is not in every build, but the save predicate
+        // keys on the local id, so an invisible object carrying it exercises
+        // exactly the exclusion the real follower gets.
+        MapObject *obj = MapObjectMan_AddMapObject(fsys->mapObjMan, x, z, 0,
+            OBJ_EVENT_GFX_INVISIBLE, MOVEMENT_TYPE_NONE, fsys->location->mapHeaderID);
+        if (!obj) { ErrOut(reply, cap, "map object manager is full"); return; }
+        MapObject_SetLocalID(obj, LOCALID_FOLLOW_MON);
+        sDebugFollowerSpawned = TRUE;
+    }
+    CmdSaveObjectsState(reply, cap);
+}
+
+static void CmdClearSpawnedMapObjects(char *reply, size_t cap) {
+    FieldSystem *fsys = DEBUG_GetFieldSystem();
+    if (!fsys || !fsys->mapObjMan) { ErrOut(reply, cap, "not in the field"); return; }
+    MapObject *obj = NULL;
+    int idx = 0;
+    while (MapObjectMan_FindObjectWithStatus(fsys->mapObjMan, &obj, &idx, MAP_OBJ_STATUS_0) == TRUE) {
+        int lid = (int)MapObject_GetLocalID(obj);
+        if ((lid >= DEBUG_MAP_OBJECT_LOCALID_BASE && lid < 0xE0)
+            || (sDebugFollowerSpawned && lid == LOCALID_FOLLOW_MON)) MapObject_Delete(obj);
+    }
+    sDebugFollowerSpawned = FALSE;
+    CmdSaveObjectsState(reply, cap);
 }
 
 static void CmdReloadScripts(const char *line, char *reply, size_t cap) {
@@ -598,6 +811,7 @@ int HeadlessGame_Command(const char *line, char *reply, size_t cap) {
     if (!JsonStr(line, "cmd", cmd, sizeof(cmd))) return 0;
     if (strcmp(cmd, "inspect") == 0) return HeadlessInspect_Handle(line, reply, cap);
     else if (strcmp(cmd, "warp") == 0) CmdWarp(line, reply, cap);
+    else if (strcmp(cmd, "archive_probe") == 0) CmdArchiveProbe(line, reply, cap);
     else if (strcmp(cmd, "reload_scripts") == 0) CmdReloadScripts(line, reply, cap);
     else if (strcmp(cmd, "heal_party") == 0) CmdHealParty(reply, cap);
     else if (strcmp(cmd, "save") == 0) CmdSave(reply, cap);
@@ -607,8 +821,50 @@ int HeadlessGame_Command(const char *line, char *reply, size_t cap) {
     else if (strcmp(cmd, "set_var") == 0) CmdSetVar(line, reply, cap);
     else if (strcmp(cmd, "set_flag") == 0) CmdSetFlag(line, reply, cap);
     else if (strcmp(cmd, "give_item") == 0) CmdGiveItem(line, reply, cap);
+    else if (strcmp(cmd, "remove_item") == 0) CmdRemoveItem(line, reply, cap);
     else if (strcmp(cmd, "talk") == 0) CmdTalk(line, reply, cap);
     else if (strcmp(cmd, "objects") == 0) CmdObjects(line, reply, cap);
+    else if (strcmp(cmd, "save_objects_state") == 0) CmdSaveObjectsState(reply, cap);
+    else if (strcmp(cmd, "set_terrain_culling") == 0) {
+        BOOL enabled = TRUE;
+        if (!JsonBoolVal(line, "enabled", &enabled)) ErrOut(reply, cap, "set_terrain_culling needs enabled bool");
+        else {
+            SIM_Config_prj_GetConfig()->fieldTerrainCulling = enabled;
+            snprintf(reply, cap, "{\"ok\":true,\"enabled\":%s}", SIM_Config_prj_FieldTerrainCulling() ? "true" : "false");
+        }
+    }
+    else if (strcmp(cmd, "swap_active_camera") == 0) {
+        // A copy at a different address, the way the shop and shake install
+        // their own camera without touching the field's pointer.
+        static Camera other;
+        FieldSystem *fsys = DEBUG_GetFieldSystem();
+        BOOL swapped = FALSE;
+        if (!fsys) ErrOut(reply, cap, "not in the field");
+        else {
+            JsonBoolVal(line, "swapped", &swapped);
+            if (swapped) { other = *fsys->camera; other.history = NULL; other.targetPos = NULL; Camera_SetAsActive(&other); }
+            else Camera_SetAsActive(fsys->camera);
+            snprintf(reply, cap, "{\"ok\":true,\"swapped\":%s}", swapped ? "true" : "false");
+        }
+    }
+    else if (strcmp(cmd, "set_shadow_sun") == 0) {
+        long milli = -1000; JsonLong(line, "y_milli", &milli);
+        FxRemaster_SetTestSunY(milli < 0 ? -1.0f : milli / 1000.0f);
+        snprintf(reply, cap, "{\"ok\":true}");
+    }
+    else if (strcmp(cmd, "terrain_cull_state") == 0) {
+        TerrainCullStats stats = LandDataManager_GetTerrainCullStats();
+        snprintf(reply, cap, "{\"ok\":true,\"eligible\":%d,\"considered\":%d,\"drawn\":%d,\"culled\":%d,\"fallback\":%d,\"shadow_kept\":%d}",
+            stats.eligible, stats.considered, stats.drawn, stats.culled, stats.fallback, stats.shadowKept);
+    }
+    else if (strcmp(cmd, "spawn_map_objects") == 0) CmdSpawnMapObjects(line, reply, cap);
+    else if (strcmp(cmd, "clear_spawned_map_objects") == 0) CmdClearSpawnedMapObjects(reply, cap);
+    else if (strcmp(cmd, "snapshot_field") == 0) {
+        FieldSystem *fsys = DEBUG_GetFieldSystem();
+        if (!fsys) ErrOut(reply, cap, "not in the field");
+        else if (!FieldSystem_SaveStateIfCommunicationOff(fsys)) ErrOut(reply, cap, "save refused: too many map objects on this map");
+        else CmdSaveObjectsState(reply, cap);
+    }
     else if (strcmp(cmd, "spawn_phenomenon") == 0) CmdSpawnPhenomenon(line, reply, cap);
     else if (strcmp(cmd, "phenomenon_state") == 0) CmdPhenomenonState(line, reply, cap);
     else if (strcmp(cmd, "follower_state") == 0) CmdFollowerState(line, reply, cap);
@@ -642,6 +898,7 @@ int HeadlessGame_Command(const char *line, char *reply, size_t cap) {
         OutMemory(&o);
         OutFmt(&o, "}");
     }
+    else if (strcmp(cmd, "sound") == 0) return HeadlessSound_Command(line, reply, cap);
     else if (strcmp(cmd, "start_battle") == 0) return HeadlessBattle_Start(line, reply, cap);
     else if (strcmp(cmd, "spawn_phenomenon") == 0) CmdSpawnPhenomenon(line, reply, cap);
     else if (strcmp(cmd, "phenomenon_state") == 0) CmdPhenomenonState(line, reply, cap);
@@ -669,9 +926,9 @@ int HeadlessGame_State(const char *line, char *reply, size_t cap) {
             if (!mon || mon->species == 0) continue;
             const char *sp = Headless_NameOf(kHeadlessSpecies, kHeadlessSpeciesCount, mon->species);
             const char *held = Headless_NameOf(kHeadlessItems, kHeadlessItemsCount, mon->heldItem);
-            OutFmt(&o, "%s{\"battler\":%d,\"species\":\"%s\",\"species_id\":%d,\"level\":%d,\"hp\":%d,\"max_hp\":%d,\"held_item\":\"%s\",\"form\":%d,\"mega\":%s,\"can_mega\":%s}",
+            OutFmt(&o, "%s{\"battler\":%d,\"species\":\"%s\",\"species_id\":%d,\"level\":%d,\"hp\":%d,\"max_hp\":%d,\"held_item\":\"%s\",\"status\":%u,\"exp\":%u,\"form\":%d,\"mega\":%s,\"can_mega\":%s}",
               i ? "," : "", i, sp ? sp : "SPECIES_?", mon->species, mon->level, mon->curHP, (int)mon->maxHP, held ? held : "ITEM_NONE",
-              mon->formNum, ctx->megaEvolutionUsed[i] ? "true" : "false",
+              mon->status, mon->exp, mon->formNum, ctx->megaEvolutionUsed[i] ? "true" : "false",
               (sBattleSys && Battler_CanMegaEvolve(sBattleSys, ctx, i)) ? "true" : "false");
         }
         OutFmt(&o, "]}");
@@ -729,8 +986,15 @@ int HeadlessGame_State(const char *line, char *reply, size_t cap) {
             u32 held = Pokemon_GetValue(mon, MON_DATA_HELD_ITEM, NULL);
             const char *sp = Headless_NameOf(kHeadlessSpecies, kHeadlessSpeciesCount, (int)species);
             const char *hi = Headless_NameOf(kHeadlessItems, kHeadlessItemsCount, (int)held);
-            OutFmt(&o, "%s{\"species\":\"%s\",\"species_id\":%u,\"level\":%u,\"hp\":%u,\"max_hp\":%u,\"held_item\":\"%s\"}",
-              i ? "," : "", sp ? sp : "SPECIES_?", species, level, hp, maxHp, hi ? hi : "ITEM_NONE");
+            OutFmt(&o, "%s{\"species\":\"%s\",\"species_id\":%u,\"level\":%u,\"hp\":%u,\"max_hp\":%u,\"held_item\":\"%s\",\"form\":%u,\"moves\":[",
+              i ? "," : "", sp ? sp : "SPECIES_?", species, level, hp, maxHp, hi ? hi : "ITEM_NONE",
+              (u32)Pokemon_GetValue(mon, MON_DATA_FORM, NULL));
+            for (int m = 0; m < 4; m++) {
+                u32 move = Pokemon_GetValue(mon, MON_DATA_MOVE1 + m, NULL);
+                const char *mv = Headless_NameOf(kHeadlessMoves, kHeadlessMovesCount, (int)move);
+                OutFmt(&o, "%s\"%s\"", m ? "," : "", mv ? mv : "MOVE_NONE");
+            }
+            OutFmt(&o, "]}");
         }
         OutFmt(&o, "]");
     }
@@ -767,6 +1031,11 @@ int HeadlessGame_State(const char *line, char *reply, size_t cap) {
     if (strstr(line, "\"memory\"")) {
         OutFmt(&o, ",");
         OutMemory(&o);
+    }
+    // Requested random state, so a test can prove a rejected spec moved nothing.
+    if (strstr(line, "\"seed\"")) {
+        OutFmt(&o, ",\"seed\":{\"lcrng\":%u,\"battle_override\":%u}",
+            LCRNG_GetSeed(), BattleEvents_GetSeedOverride());
     }
     // Requested bag counts: {"bag":["ITEM_X",...]}
     if (strstr(line, "\"bag\"")) {

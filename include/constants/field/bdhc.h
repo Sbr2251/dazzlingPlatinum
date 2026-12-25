@@ -8,5 +8,6 @@
 #endif
 
 #define BDHC_MAGIC_LENGTH 4
+#define BDHC_HEADER_SIZE  16
 
 #endif // POKEPLATINUM_CONSTANTS_FIELD_BDHC_H

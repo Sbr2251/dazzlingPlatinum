@@ -46,7 +46,7 @@ footprints and cries). Both are downloaded once and cached under `~/.cache/gen5_
   dex: Patrat is No. 497, not 504. Egg and Bad Egg come after the last species. Neither is ever
   stored by ID, so moving them is safe.
 - Forms with their own data (Deoxys, Wormadam, Giratina, Shaymin, Rotom) follow `SPECIES_BAD_EGG`
-  in pl_personal/wotbl. `Pokemon_GetFormNarcIndex` derives their indices from it.
+  in pl_personal/wotbl2. `Pokemon_GetFormNarcIndex` derives their indices from it.
 - The Pokedex save block keeps vanilla's size, so old saves load:
   - The 16-word seen/caught/gender bitfields hold species 1-504. The top byte of the last caught
     and seen words is Deoxys's form record.

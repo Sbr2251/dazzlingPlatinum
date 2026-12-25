@@ -145,6 +145,15 @@
     {
       "id": "GlobalTerminal2F_Text_Cancel",
       "en_US": "CANCEL"
+    },
+    {
+      "id": "GlobalTerminal2F_Text_MachineClosed",
+      "en_US": [
+        "The machine is dark, and its screen\n",
+        "does not light up.\r",
+        "A small sign says Nintendo Wi-Fi\n",
+        "Connection has closed."
+      ]
     }
   ]
 }

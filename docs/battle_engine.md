@@ -102,7 +102,17 @@ the headless protocol and diffs the JSONL).
 
 Seed override: `BattleEvents_SetSeedOverride(u32)` (header `battle/battle_events.h`), or env `SIM_BATTLE_SEED=<n>`, replaces the field-supplied `dto->seed` for the battle LCRNG (`seedRandNext`/`seedDTO` in BattleMain init). engine-sim's `start_battle` should call it with the spec seed at battle setup, making battle outcomes independent of field frames. 0 = no override.
 
-Fast-mode whitelist (acked at client-message receipt, end state is presentation-only and rules state is already final): all PRINT_* messages, PLAY_SOUND/PLAY_MUSIC, CLEAR_MESSAGE_BOX, UPDATE/REFRESH_HP_GAUGE, UPDATE_EXP_GAUGE, SET_STATUS_ICON. Sprite-creating, menu/input, move-animation and faint commands still run their tasks (acking those segfaults or corrupts teardown - verified). UPDATE (round 2): SET_MOVE_ANIMATION is also acked - a move animation's end
+Healthbox commands in that whitelist land their final state before the
+acknowledgement, because the rules don't commit damage until the HP gauge
+answers and the box would otherwise show the battle as it stood before the
+hit. `tools/battle/test_battle_pacing_live.py` holds the pixel boxes and the
+HD cards against the rules state at the next command menu.
+`SIM_TEST_BATTLE_FAST_PACING=1` is the separate test override for the
+player-facing Fast setting, which automation normally masks; Fast bounds an
+HP command's bar at 36 advancing ticks in local, unrecorded battles, while
+Classic, link, recorded, EXP and bag-item bars keep their frames.
+
+Fast-mode whitelist (acked at client-message receipt): all PRINT_* messages, PLAY_SOUND/PLAY_MUSIC, CLEAR_MESSAGE_BOX, UPDATE/REFRESH_HP_GAUGE, UPDATE_EXP_GAUGE, SET_STATUS_ICON. Sprite-creating, menu/input, move-animation and faint commands still run their tasks (acking those segfaults or corrupts teardown - verified). UPDATE (round 2): SET_MOVE_ANIMATION is also acked - a move animation's end
 state is the battlers back at rest (the rules have already applied damage),
 so skipping it is end-state-safe and is the single biggest wait. Measured on
 the seed-777 Tristan battle (same drive script): total frames 5771 normal /
@@ -197,8 +207,12 @@ A battle spec is one JSON object:
 }
 ```
 
-- `battle_type`: `wild` (default), `trainer`, `double`, or `totem`
-  (`totem` implies double + the Totem aura boost at battle start).
+- `battle_type`: `wild` (default), `trainer`, `double`, `totem`,
+  `trainer_double`, `tag`, `partner`, or `partner_trainer`
+  (`totem` implies double + the Totem aura boost at battle start). The last
+  four use real trainer records and parties: `trainer_id` (and
+  `trainer_id2`/`partner_id` where the shape needs them), while `partner`
+  takes one wild mon in `opponent` and one in `opponent2`.
   `double`/`totem` booleans may also be set alongside any type.
 - Parties: `player`/`opponent` (aliases `player_party`/`opponent_party`),
   1-6 mons. Per mon: `species` (required; `SPECIES_*` name/id spelling

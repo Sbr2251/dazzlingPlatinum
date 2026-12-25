@@ -1,6 +1,7 @@
 #include "overlay005/fieldmap.h"
 
 #include <nitro.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "constants/field/dynamic_map_features.h"
@@ -845,6 +846,21 @@ static void ov5_021D15F4(FieldSystem *fieldSystem)
     if (remaster) {
         SIM_Remaster_SetDrawTag(SIM_REMASTER_TAG_WORLD);
     }
+#ifdef SDK_PORT
+    // Culling was proven against the ordinary follow camera, so that's the
+    // only camera that gets it. Scenic zones, cinematic moves and holds,
+    // roll, script and debug cameras, encounter effects and the Distortion
+    // World all draw the whole ring, as does a remaster debug view.
+    {
+        const char *remasterDebug = getenv("SIM_FX_REMASTER_DEBUG");
+        LandDataManager_SetTerrainCullingEligible(fieldSystem->landDataMan,
+            SIM_Config_prj_FieldTerrainCulling() && !FieldMap_InDistortionWorld(fieldSystem)
+                && fieldSystem->unk_20 != 1 && FieldCamera_IsBaseCamera(fieldSystem)
+                && !FieldCameraZones_IsActive() && !FieldCinematics_HoldsCamera()
+                && !SIM_Config_prj_DebugWideCamera()
+                && (remasterDebug == NULL || remasterDebug[0] == '\0' || getenv("SIM_FIELD_TERRAIN_CULL_DEBUG_TEST") != NULL));
+    }
+#endif
     LandDataManager_RenderLoadedMaps(fieldSystem->landDataMan, fieldSystem->areaModelAttrs);
     if (remaster) {
         // Harbor glows sit at real world positions, but they're translucent

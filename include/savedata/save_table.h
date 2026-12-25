@@ -23,6 +23,40 @@ typedef struct SaveTableEntry {
     SaveEntryInitFunc initFunc; //< Function for initializing an empty entry.
 } SaveTableEntry;
 
+// The expected bytes of an existing save, written down independently of the structs and size
+// functions below. Raw size and packed span (raw bytes, entry padding and the checksum word)
+// are separate numbers because the padding can hide a change to the struct itself.
+typedef struct SaveLayoutEntry {
+    int dataID;
+    u32 blockID;
+    u32 offset; // from the start of either save half
+    u32 rawSize;
+    u32 span;
+} SaveLayoutEntry;
+
+typedef struct SaveLayoutExtra {
+    int dataID;
+    u32 page; // in either save half; the backup half adds BACKUP_SECTOR_START
+    u32 rawSize;
+    u32 pageCount; // pages reserved for the raw bytes plus their check footer
+} SaveLayoutExtra;
+
+#define SAVE_LAYOUT_NORMAL_OFFSET        0x00000
+#define SAVE_LAYOUT_NORMAL_SIZE          0x0CF2C
+#define SAVE_LAYOUT_NORMAL_FOOTER_OFFSET 0x0CF18
+#define SAVE_LAYOUT_BOXES_OFFSET         0x0CF2C
+#define SAVE_LAYOUT_BOXES_SIZE           0x121E4
+#define SAVE_LAYOUT_BOXES_FOOTER_OFFSET  0x1F0FC
+#define SAVE_LAYOUT_RESERVED_PAGE_START  44
+#define SAVE_LAYOUT_RESERVED_PAGE_END    63 // exclusive: pages 44 through 62 have no writer
+#define SAVE_LAYOUT_ROUTE_DEX_PAGE       63
+#define SAVE_LAYOUT_ROUTE_DEX_SIZE       4052
+
+extern const SaveLayoutEntry gSaveLayout[];
+extern const int gSaveLayoutSize;
+extern const SaveLayoutExtra gExtraSaveLayout[];
+extern const int gExtraSaveLayoutSize;
+
 extern const SaveTableEntry gSaveTable[];
 extern const int gSaveTableSize;
 extern const SaveTableEntry gExtraSaveTable[];

@@ -156,6 +156,42 @@ BOOL Bag_TryAddItem(Bag *bag, u16 item, u16 count, enum HeapID heapID)
     return TRUE;
 }
 
+static BOOL Bag_StageItems(Bag *bag, const u16 *items, const u16 *counts, int numItems, enum HeapID heapID, BOOL publish)
+{
+    Bag *staged = Heap_Alloc(heapID, sizeof(Bag));
+    BOOL fits = TRUE;
+
+    if (staged == NULL || numItems < 0) {
+        if (staged != NULL) {
+            Heap_Free(staged);
+        }
+        return FALSE;
+    }
+    Bag_Copy(bag, staged);
+    for (int i = 0; i < numItems; i++) {
+        if (items[i] == ITEM_NONE || items[i] >= MAX_ITEMS || counts[i] == 0
+            || Bag_TryAddItem(staged, items[i], counts[i], heapID) == FALSE) {
+            fits = FALSE;
+            break;
+        }
+    }
+    if (fits && publish) {
+        Bag_Copy(staged, bag);
+    }
+    Heap_Free(staged);
+    return fits;
+}
+
+BOOL Bag_CanFitItems(Bag *bag, const u16 *items, const u16 *counts, int numItems, enum HeapID heapID)
+{
+    return Bag_StageItems(bag, items, counts, numItems, heapID, FALSE);
+}
+
+BOOL Bag_TryAddItems(Bag *bag, const u16 *items, const u16 *counts, int numItems, enum HeapID heapID)
+{
+    return Bag_StageItems(bag, items, counts, numItems, heapID, TRUE);
+}
+
 static BagItem *Pocket_FindSlotWithItemQuantity(BagItem *pocket, u32 pocketSize, u16 item, u16 count)
 {
     for (u32 i = 0; i < pocketSize; i++) {

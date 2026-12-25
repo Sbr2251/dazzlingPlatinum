@@ -50,6 +50,26 @@ backend is pixel-near-identical to OpenGL (a few pixels differ at sharp
 3D edges from driver bilinear rounding; the scenario suite records the
 allowances as `tolerance_gpu`).
 
+Row-based effects are on by default: background waves such as
+Extrasensory and Acid Armor displace the background a scanline at a
+time, and the circle wipes around the Town Map and encounters open as
+circles, both at their original cadence. `RowEffects=false` under
+`[General]` in `sim_config.ini` (or `SIM_ROW_EFFECTS=0`) keeps the old
+one-line rendering for comparison.
+
+`CorrectedLighting=true` in `sim_config.ini` under `[General]` reads
+model normals and light directions with their sign, the way the DS
+packed them. The default keeps the older unsigned reading, because the
+scenes were tuned around how it looks; the corrected one changes how
+brightly a lot of 3D is lit. It takes effect on the next start, and
+`SIM_CORRECTED_LIGHTING=1` or `=0` wins over the config key.
+
+The ordinary field camera skips terrain blocks it and the shadows can't
+reach, which leaves the picture alone while saving most of the field's CPU
+time. Scenic and scripted cameras always draw everything, and
+`FieldTerrainCulling=false` in `sim_config_prj.ini` (or
+`SIM_FIELD_TERRAIN_CULL=0`) turns the culling off outright.
+
 **Saves.** The game keeps its save in `~/Library/Application Support/Pokemon Platinum/save.bin`, a raw image of the cartridge's
 512 KB flash: the same format as a `.sav` from DeSmuME (File > Export/Import Backup Memory), melonDS or a cartridge dump, so an
 exported save opens in those emulators and theirs open here. Import also reads DeSmuME/OpenEmu `.dsv` files (OpenEmu keeps them in

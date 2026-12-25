@@ -38,6 +38,11 @@ void FieldCinematics_Update(FieldSystem *fieldSystem);
 // TRUE while a cinematic move (out or return) is in progress.
 BOOL FieldCinematics_IsActive(void);
 
+// TRUE from the first move until the return restores the snapshot, holds
+// included. Terrain culling needs this rather than IsActive, because a
+// held pose is still not the follow camera.
+BOOL FieldCinematics_HoldsCamera(void);
+
 // Starts a move. On the first move of a cinematic, snapshots the current
 // camera so FieldCinematics_ReturnMove can restore it. A move started
 // while another is running retargets from the current camera state.

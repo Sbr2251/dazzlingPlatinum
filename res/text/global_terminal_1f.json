@@ -367,6 +367,25 @@
         "If you had a Fashion Case, I could give\n",
         "you something nice."
       ]
+    },
+    {
+      "id": "GlobalTerminal1F_Text_GTSClosed",
+      "en_US": [
+        "Hello! I am sorry, but the Global\n",
+        "Trade Station has closed.\r",
+        "Nintendo Wi-Fi Connection is no\n",
+        "longer available, so we cannot\f",
+        "trade Pokémon with the world."
+      ]
+    },
+    {
+      "id": "GlobalTerminal1F_Text_MachineClosed",
+      "en_US": [
+        "The machine is dark, and its screen\n",
+        "does not light up.\r",
+        "A small sign says Nintendo Wi-Fi\n",
+        "Connection has closed."
+      ]
     }
   ]
 }

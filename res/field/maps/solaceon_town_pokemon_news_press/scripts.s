@@ -63,10 +63,12 @@ SolaceonTownPokemonNewsPress_SetReward:
     CallIfEq VAR_RESULT, 10, SolaceonTownPokemonNewsPress_SetRewardHealBall
     CallIfEq VAR_RESULT, 11, SolaceonTownPokemonNewsPress_SetRewardQuickBall
     SetVar VAR_0x8005, 3
-    CanFitItem ITEM_HEART_SCALE, 1, VAR_RESULT
-    GoToIfNe VAR_RESULT, FALSE, SolaceonTownPokemonNewsPress_GiveRewardHelpAgainTomorrow
+    GoToIfCannotFitItem ITEM_HEART_SCALE, 1, VAR_RESULT, SolaceonTownPokemonNewsPress_RewardWontFit
+    GoToIfCannotFitItem VAR_0x8004, 3, VAR_RESULT, SolaceonTownPokemonNewsPress_RewardWontFit
+    GoTo SolaceonTownPokemonNewsPress_GiveRewardHelpAgainTomorrow
+SolaceonTownPokemonNewsPress_RewardWontFit:
     SetFlag FLAG_DAILY_RECEIVED_POKEMON_NEWS_PRESS_REWARD
-    GoToIfEq VAR_RESULT, FALSE, SolaceonTownPokemonNewsPress_CouldntGiveReward
+    GoTo SolaceonTownPokemonNewsPress_CouldntGiveReward
     End
 
 SolaceonTownPokemonNewsPress_SetRewardUltraBall:
@@ -135,6 +137,7 @@ SolaceonTownPokemonNewsPress_TryGiveReward:
     GoToIfCannotFitItem ITEM_HEART_SCALE, 1, VAR_RESULT, SolaceonTownPokemonNewsPress_BagIsFull
     SetVar VAR_0x8004, VAR_POKEMON_NEWS_PRESS_POKE_BALL_REWARD
     SetVar VAR_0x8005, 3
+    GoToIfCannotFitItem VAR_0x8004, 3, VAR_RESULT, SolaceonTownPokemonNewsPress_BagIsFull
     GoTo SolaceonTownPokemonNewsPress_GiveReward
     End
 

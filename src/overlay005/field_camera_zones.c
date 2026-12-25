@@ -1410,6 +1410,17 @@ void FieldCameraZones_Reset(void)
     sZoneState.snap = TRUE;
 }
 
+BOOL FieldCameraZones_IsActive(void)
+{
+    return sZoneState.curPitch != 0 || sZoneState.curYaw != 0 || sZoneState.curDistance != 0
+        || sZoneState.curFov != 0 || sZoneState.curNearDelta != 0 || sZoneState.curFarDelta != 0
+        || sZoneState.curTargetX != 0 || sZoneState.curTargetY != 0 || sZoneState.curTargetZ != 0
+        || sZoneState.curHorizonBlend != 0
+        || sZoneState.appliedPitch != 0 || sZoneState.appliedYaw != 0 || sZoneState.appliedDistance != 0
+        || sZoneState.appliedFov != 0 || sZoneState.appliedNearDelta != 0 || sZoneState.appliedFarDelta != 0
+        || sZoneState.appliedTargetX != 0 || sZoneState.appliedTargetY != 0 || sZoneState.appliedTargetZ != 0;
+}
+
 fx32 FieldCameraZones_GetHorizonBlend(void)
 {
     return sZoneState.curHorizonBlend;

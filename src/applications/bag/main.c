@@ -490,7 +490,9 @@ int BagApplication_Init(ApplicationManager *appMan, int *state)
     controller->bgConfig = BgConfig_New(HEAP_ID_BAG);
     controller->trainerGender = TrainerInfo_Gender(controller->trainerInfo);
 
-    StartScreenFade(FADE_MAIN_THEN_SUB, FADE_TYPE_DOWNWARD_IN, FADE_TYPE_DOWNWARD_IN, COLOR_BLACK, 6, 1, HEAP_ID_BAG);
+    // The wide Bag shows one screen, with the other only in the panel, so both
+    // engines wipe together. Input still waits for the fade to finish below.
+    StartScreenFade(Bag_IsWidePixelMode() ? FADE_BOTH_SCREENS : FADE_MAIN_THEN_SUB, FADE_TYPE_DOWNWARD_IN, FADE_TYPE_DOWNWARD_IN, COLOR_BLACK, 6, 1, HEAP_ID_BAG);
     SetAutorepeat(3, 8);
 
     RestoreCursorPosition(controller);

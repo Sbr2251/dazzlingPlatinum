@@ -9,7 +9,7 @@
 // to the bridge at 16; that reload lands here again and runs the Resonator give (script 22).
 VerityBluffs_InitFrameTable:
     InitScriptGoToIfEqual VAR_ARC2_PROGRESS, 15, 21
-    InitScriptGoToIfEqual VAR_ARC2_PROGRESS, 16, 22
+    InitScriptGoToIfEqual VAR_MAP_LOCAL_0x0F, 1, 22
     InitScriptFrameTableEnd
 
     InitScriptEnd

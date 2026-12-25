@@ -37,6 +37,8 @@ class Fake:
         self.objects = [{"localid": 1, "name": "LOCALID_ARC1_GARIUS", "x": 12, "z": 10, "visible": True}]
         self.vars, self.flags = {}, {}
         self.battle = None
+        self.perf_frames = 0
+        self.perf_leak = 0
         cov = os.environ.get("SIM_SCRIPT_COVERAGE")
         if cov:
             with open(cov, "a") as f:
@@ -56,6 +58,7 @@ class Fake:
     def step(self, frames, keys=()):
         for _ in range(frames):
             self.frame += 1
+            self.perf_frames += 1
             if self.app == "title" and self.frame >= 30:
                 self.app = "field"
             for k in keys:
@@ -86,6 +89,33 @@ class Fake:
             if keys and "B" in keys and self.app == "battle":
                 self.app, self.battle = "field", None
 
+    def perf(self):
+        # Fixed work per committed frame, so a window's totals are a pure
+        # function of its frame count. FAKE_PERF_* knobs let the runner tests
+        # inject the failures the real gate has to catch.
+        n = self.perf_frames
+        extra = int(os.environ.get("FAKE_PERF_EXTRA_DRAWS", "0"))
+        zero = os.environ.get("FAKE_PERF_ZERO") == "1"
+        def total(per_frame):
+            return 0 if zero else per_frame * n + self.perf_leak
+        perf = {
+            "committed_frames": n - int(os.environ.get("FAKE_PERF_DROP_FRAMES", "0")) if n else 0,
+            "cpu_frame_us": 1000, "render_frame_us": 2000,
+            "renderer": os.environ.get("FAKE_PERF_RENDERER", "gpu"),
+            "g2_gpu": os.environ.get("FAKE_PERF_G2_GPU", "1") == "1",
+            "internal_scale": int(os.environ.get("FAKE_PERF_SCALE", "1")), "wide": True,
+            "g3": {"draws": 10, "verts": 300, "flushes": 14, "tex_decodes": 1, "tex_uploads": 1,
+                   "total": {"draws": total(10 + extra), "verts": total(300), "flushes": total(14),
+                             "tex_decodes": total(1), "tex_uploads": total(1)}},
+            "g2": {"passes": 9, "vram_upload_bytes": 1024, "oam_sprites": 5,
+                   "total": {"passes": total(9), "vram_upload_bytes": total(1024), "oam_sprites": total(5)}},
+            "gpu": {"render_passes": 7, "copy_passes": 3,
+                    "total": {"render_passes": total(7), "copy_passes": total(3)}},
+            "audio": {"active_channels": 2}}
+        if os.environ.get("FAKE_PERF_MISSING") == "1":
+            del perf["gpu"]
+        return perf
+
     def handle(self, req):
         cmd = req.get("cmd")
         if cmd == "quit":
@@ -103,6 +133,13 @@ class Fake:
             return {"ok": True}, False
         if cmd == "state":
             return self.state(req), False
+        if cmd == "perf":
+            reply = {"ok": True, "frame": self.frame, "perf": self.perf()}
+            if req.get("reset"):
+                self.perf_frames = 0
+                # A reset that keeps the partial frame instead of clearing it.
+                self.perf_leak = 1 if os.environ.get("FAKE_PERF_RESET_LEAK") == "1" else 0
+            return reply, False
         if cmd == "import_save":
             if not os.path.exists(req["path"]):
                 return {"ok": False, "error": f"save not found: {req['path']}"}, False
@@ -156,6 +193,19 @@ class Fake:
             }, False
         if cmd == "inspect":
             what = req.get("what")
+            if what == "render":
+                return {"ok": True, "frame": self.frame, "what": "render", "data": {
+                    "renderer": os.environ.get("FAKE_PERF_RENDERER", "gpu"),
+                    "gpu_driver": os.environ.get("FAKE_PERF_GPU_DRIVER", "vulkan"),
+                    "gpu_device": os.environ.get("FAKE_PERF_DEVICE", "llvmpipe (mock)"),
+                    "g2_gpu": os.environ.get("FAKE_PERF_G2_GPU", "1") == "1", "wide": True,
+                    "internal_scale": int(os.environ.get("FAKE_PERF_SCALE", "1")),
+                    "frame_size": [640, 360], "g3_size": [256, 384],
+                    "fx_water_ran": False, "fx_weather_ran": False, "post_fx_active": False}}, False
+            if what == "ui":
+                return {"ok": True, "frame": self.frame, "what": "ui", "data": {
+                    "overlay": -1, "app": self.app, "bg_main_mask": 31, "bg_sub_mask": 1,
+                    "active_bg_layers": 4, "oam_main_active": 5, "oam_sub_active": 0}}, False
             if what == "text":
                 txt = self.dialogue_queue[0] if self.dialogue_queue else ""
                 return {"ok": True, "frame": self.frame, "what": "text", "data": {

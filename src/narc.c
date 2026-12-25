@@ -40,7 +40,7 @@ static const char *sNarcPaths[] = {
     [NARC_INDEX_BATTLE__SKILL__BE_SEQ] = "battle/skill/be_seq.narc",
     [NARC_INDEX_DATA__NAMEIN] = "data/namein.narc",
     [NARC_INDEX_FIELDDATA__EVENTDATA__ZONE_EVENT] = "fielddata/eventdata/zone_event.narc",
-    [NARC_INDEX_POKETOOL__PERSONAL__WOTBL] = "poketool/personal/wotbl.narc",
+    [NARC_INDEX_POKETOOL__PERSONAL__WOTBL] = "poketool/personal/wotbl2.narc",
     [NARC_INDEX_POKETOOL__PERSONAL__EVO] = "poketool/personal/evo.narc",
     [NARC_INDEX_GRAPHIC__FONTOAM] = "graphic/fontoam.narc",
     [NARC_INDEX_GRAPHIC__FIELD_BOARD] = "graphic/field_board.narc",
@@ -210,162 +210,218 @@ static const char *sNarcPaths[] = {
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
-#ifndef _WIN32
-#include <sys/mman.h>
-#endif
-#include <sys/stat.h>
-#include <unistd.h>
 
-extern int fileno(FILE *stream);
+#include "port/archive_members.h"
+#include "port/narc_resident.h"
 
-typedef struct NarcMemberSpan {
-    u32 offset;
-    u32 size;
-} NarcMemberSpan;
+/*
+ * Resident archives: opening an archive maps it (or reads an owned copy on
+ * Windows, and for the reloadable debug archives everywhere), parses the
+ * member table once, and keeps that generation for the process. Handles and
+ * in-flight index-pair reads pin the generation they started with, so a
+ * reload can publish fresh bytes without pulling them out from under anyone.
+ *
+ * Bad content stops here rather than becoming an out-of-range copy. The
+ * checked APIs log the archive, member and range and return failure without
+ * touching the destination. The unchecked APIs have no way to say no, so
+ * they turn the same failure into a controlled content error in every build,
+ * release included.
+ */
 
-typedef struct NarcResidentIndex {
-    const u8 *bytes;
-    size_t length;
-    NarcMemberSpan *members;
-    u32 fatbStart;
-    u32 fimgStart;
-    u16 memberCount;
-    BOOL mapped;
-} NarcResidentIndex;
+static NarcResidentIndex *sResidentEntries[sizeof(sNarcPaths) / sizeof(sNarcPaths[0])];
 
-static NarcResidentIndex *sResidentNarcs[sizeof(sNarcPaths) / sizeof(sNarcPaths[0])];
-static pthread_mutex_t sResidentNarcsLock = PTHREAD_MUTEX_INITIALIZER;
+// The debug reload archives read an owned copy from their first load on every
+// platform. A rebuild that truncates one of them in place would otherwise
+// fault the next touch of a mapping, well before anyone presses reload.
+// Every other archive keeps the mapping fast path where the platform has one.
+static const unsigned char sResidentSnapshots[sizeof(sNarcPaths) / sizeof(sNarcPaths[0])] = {
+    [NARC_INDEX_FIELDDATA__SCRIPT__SCR_SEQ] = 1,
+    [NARC_INDEX_MSGDATA__PL_MSG] = 1,
+};
+static NarcResidentCache sResidentCache;
+static pthread_once_t sResidentCacheOnce = PTHREAD_ONCE_INIT;
 
-static u16 ReadLE16(const u8 *p)
+static void InitResidentCache(void)
 {
-    return (u16)(p[0] | (p[1] << 8));
+    const char *forceHeap = getenv("SIM_NARC_FORCE_HEAP");
+    NarcResidentCache_Init(&sResidentCache, sNarcPaths, sResidentSnapshots, sResidentEntries,
+        sizeof(sResidentEntries) / sizeof(sResidentEntries[0]),
+        forceHeap != NULL && forceHeap[0] == '1');
 }
 
-static u32 ReadLE32(const u8 *p)
+static NarcResidentCache *ResidentCache(void)
 {
-    return (u32)p[0] | ((u32)p[1] << 8) | ((u32)p[2] << 16) | ((u32)p[3] << 24);
+    pthread_once(&sResidentCacheOnce, InitResidentCache);
+    return &sResidentCache;
 }
 
-static NarcResidentIndex *NARC_LoadResident(enum NarcID narcID)
+static __attribute__((noreturn)) void NARC_ContentError(const char *error)
 {
-    NarcResidentIndex *index;
-    FILE *file;
-    struct stat st;
-    int fd;
-    u8 *fallback = NULL;
-    const u8 *bytes;
-    size_t length;
-    u32 fatbStart, fatbSize, btnfStart, btnfSize, fimgStart, fimgSize;
-    u16 memberCount;
+    fprintf(stderr, "[narc] content error: %s\n", error);
+    fflush(stderr);
+    abort();
+}
 
-    GF_ASSERT((u32)narcID < sizeof(sResidentNarcs) / sizeof(sResidentNarcs[0]));
-    pthread_mutex_lock(&sResidentNarcsLock);
-    index = sResidentNarcs[narcID];
-    if (index != NULL) {
-        pthread_mutex_unlock(&sResidentNarcsLock);
-        return index;
+static BOOL NARC_LogFailure(const char *error)
+{
+    fprintf(stderr, "[narc] %s\n", error);
+    return FALSE;
+}
+
+static NarcResidentIndex *AcquireOrDie(enum NarcID narcID)
+{
+    char error[NARC_RESIDENT_ERROR_SIZE];
+    NarcResidentIndex *index = NarcResidentCache_Acquire(ResidentCache(), narcID, error, sizeof(error));
+    if (index == NULL) {
+        NARC_ContentError(error);
     }
-
-    file = fopen(sNarcPaths[narcID], "rb");
-    GF_ASSERT(file != NULL);
-    fd = fileno(file);
-    GF_ASSERT(fstat(fd, &st) == 0 && st.st_size >= 16);
-    length = (size_t)st.st_size;
-#ifdef _WIN32
-    bytes = NULL;   // no mmap; the heap fallback below is the Windows path
-#else
-    bytes = mmap(NULL, length, PROT_READ, MAP_PRIVATE, fd, 0);
-#endif
-    if (bytes == NULL
-#ifndef _WIN32
-        || bytes == MAP_FAILED
-#endif
-    ) {
-        fallback = malloc(length);
-        GF_ASSERT(fallback != NULL);
-        GF_ASSERT(fread(fallback, 1, length, file) == length);
-        bytes = fallback;
-    }
-    fclose(file);
-
-    fatbStart = ReadLE16(bytes + 12);
-    GF_ASSERT(fatbStart + 12 <= length);
-    fatbSize = ReadLE32(bytes + fatbStart + 4);
-    memberCount = ReadLE16(bytes + fatbStart + 8);
-    btnfStart = fatbStart + fatbSize;
-    GF_ASSERT(btnfStart + 8 <= length);
-    btnfSize = ReadLE32(bytes + btnfStart + 4);
-    fimgStart = btnfStart + btnfSize;
-    GF_ASSERT(fimgStart + 8 <= length);
-    fimgSize = ReadLE32(bytes + fimgStart + 4);
-    GF_ASSERT(fimgStart + fimgSize <= length);
-
-    index = calloc(1, sizeof(*index));
-    GF_ASSERT(index != NULL);
-    index->members = malloc(sizeof(*index->members) * memberCount);
-    GF_ASSERT(index->members != NULL);
-    index->bytes = bytes;
-    index->length = length;
-    index->fatbStart = fatbStart;
-    index->fimgStart = fimgStart;
-    index->memberCount = memberCount;
-    index->mapped = fallback == NULL;
-
-    for (u32 i = 0; i < memberCount; i++) {
-        u32 start = ReadLE32(bytes + fatbStart + 12 + i * 8);
-        u32 end = ReadLE32(bytes + fatbStart + 16 + i * 8);
-        GF_ASSERT(end >= start && fimgStart + 8 + end <= length);
-        index->members[i].offset = fimgStart + 8 + start;
-        index->members[i].size = end - start;
-    }
-
-    sResidentNarcs[narcID] = index;
-    pthread_mutex_unlock(&sResidentNarcsLock);
     return index;
 }
 
-static const NarcMemberSpan *NARC_GetSpan(const NarcResidentIndex *index, u32 memberIndex)
+static NarcResidentIndex *HandleIndex(const NARC *narc, char *error, size_t errorSize)
 {
-    GF_ASSERT(memberIndex < index->memberCount);
-    return &index->members[memberIndex];
+    if (narc == NULL || narc->residentIndex == NULL) {
+        snprintf(error, errorSize, "archive handle is not open");
+        return NULL;
+    }
+    return (NarcResidentIndex *)(uintptr_t)narc->residentIndex;
 }
 
-static void *NARC_AllocRead(const NarcResidentIndex *index, u32 memberIndex, enum HeapID heapID,
-    u32 offset, u32 bytesToRead, BOOL allocAtEnd, u32 *wholeSize)
+static void *AllocReadPinned(NarcResidentIndex *index, long long memberIndex, enum HeapID heapID,
+    long long offset, long long bytesToRead, BOOL allocAtEnd, u32 *wholeSize, BOOL checked, BOOL *ok)
 {
-    const NarcMemberSpan *span = NARC_GetSpan(index, memberIndex);
+    char error[NARC_RESIDENT_ERROR_SIZE];
+    uint32_t size, whole;
     void *dest;
-    u32 size;
 
-    if (bytesToRead != 0) {
-        size = bytesToRead;
-    } else {
-        GF_ASSERT(offset <= span->size);
-        size = span->size - offset;
+    *ok = FALSE;
+    if (!NarcResident_MemberRange(index, memberIndex, offset, bytesToRead, 1, &size, NULL, error, sizeof(error))
+        || !NarcResident_MemberSize(index, memberIndex, &whole, error, sizeof(error))) {
+        if (checked) {
+            NARC_LogFailure(error);
+            return NULL;
+        }
+        NARC_ContentError(error);
     }
-    GF_ASSERT(offset <= index->length - span->offset
-        && size <= index->length - span->offset - offset && size != 0);
     if (wholeSize != NULL) {
-        *wholeSize = span->size;
+        *wholeSize = whole;
     }
-    dest = allocAtEnd ? Heap_AllocAtEnd(heapID, size) : Heap_Alloc(heapID, size);
-    if (dest != NULL) {
-        memcpy(dest, index->bytes + span->offset + offset, size);
+    // An empty member still gets a buffer the caller can free.
+    dest = allocAtEnd ? Heap_AllocAtEnd(heapID, size != 0 ? size : 1)
+                      : Heap_Alloc(heapID, size != 0 ? size : 1);
+    if (dest == NULL) {
+        return NULL;
     }
+    if (!NarcResident_ReadMember(index, memberIndex, offset, bytesToRead, 1, dest, size,
+            NULL, NULL, error, sizeof(error))) {
+        Heap_Free(dest);
+        NARC_ContentError(error);
+    }
+    *ok = TRUE;
     return dest;
+}
+
+BOOL NARC_TryReadMemberByIndexPair(void *dest, u32 destCapacity, enum NarcID narcID, int memberIndex,
+    int offset, int bytesToRead)
+{
+    char error[NARC_RESIDENT_ERROR_SIZE];
+    NarcResidentIndex *index = NarcResidentCache_Acquire(ResidentCache(), narcID, error, sizeof(error));
+    BOOL ok;
+
+    if (index == NULL) {
+        return NARC_LogFailure(error);
+    }
+    ok = NarcResident_ReadMember(index, memberIndex, offset, bytesToRead, 1, dest, destCapacity,
+        NULL, NULL, error, sizeof(error)) != 0;
+    NarcResident_Release(index);
+    return ok ? TRUE : NARC_LogFailure(error);
+}
+
+BOOL NARC_TryReadWholeMemberByIndexPair(void *dest, u32 destCapacity, enum NarcID narcID, int memberIndex)
+{
+    return NARC_TryReadMemberByIndexPair(dest, destCapacity, narcID, memberIndex, 0, 0);
+}
+
+BOOL NARC_TryGetMemberSizeByIndexPair(enum NarcID narcID, int memberIndex, u32 *size)
+{
+    char error[NARC_RESIDENT_ERROR_SIZE];
+    NarcResidentIndex *index = NarcResidentCache_Acquire(ResidentCache(), narcID, error, sizeof(error));
+    BOOL ok;
+
+    if (index == NULL) {
+        return NARC_LogFailure(error);
+    }
+    ok = NarcResident_MemberSize(index, memberIndex, size, error, sizeof(error)) != 0;
+    NarcResident_Release(index);
+    return ok ? TRUE : NARC_LogFailure(error);
+}
+
+BOOL NARC_TryGetFileCountByIndexPair(enum NarcID narcID, u32 *count)
+{
+    char error[NARC_RESIDENT_ERROR_SIZE];
+    NarcResidentIndex *index = NarcResidentCache_Acquire(ResidentCache(), narcID, error, sizeof(error));
+
+    if (index == NULL) {
+        return NARC_LogFailure(error);
+    }
+    *count = index->memberCount;
+    NarcResident_Release(index);
+    return TRUE;
+}
+
+BOOL NARC_TryAllocAndReadWholeMemberByIndexPair(enum NarcID narcID, int memberIndex, enum HeapID heapID,
+    void **dest, u32 *size)
+{
+    char error[NARC_RESIDENT_ERROR_SIZE];
+    NarcResidentIndex *index;
+    BOOL ok = FALSE;
+
+    *dest = NULL;
+    *size = 0;
+    index = NarcResidentCache_Acquire(ResidentCache(), narcID, error, sizeof(error));
+    if (index == NULL) {
+        return NARC_LogFailure(error);
+    }
+    *dest = AllocReadPinned(index, memberIndex, heapID, 0, 0, FALSE, size, TRUE, &ok);
+    NarcResident_Release(index);
+    if (*dest == NULL) {
+        *size = 0;
+        return FALSE;
+    }
+    return ok;
+}
+
+void NARC_ReadWholeMemberByIndexPairWithCapacity(void *dest, u32 destCapacity, enum NarcID narcID, int memberIndex)
+{
+    char error[NARC_RESIDENT_ERROR_SIZE];
+    NarcResidentIndex *index = AcquireOrDie(narcID);
+    int ok = NarcResident_ReadMember(index, memberIndex, 0, 0, 1, dest, destCapacity,
+        NULL, NULL, error, sizeof(error));
+    NarcResident_Release(index);
+    if (!ok) {
+        NARC_ContentError(error);
+    }
 }
 
 void NARC_ReadWholeMemberByIndexPair(void *dest, enum NarcID narcID, int memberIndex)
 {
-    NarcResidentIndex *index = NARC_LoadResident(narcID);
-    const NarcMemberSpan *span = NARC_GetSpan(index, memberIndex);
-    memcpy(dest, index->bytes + span->offset, span->size);
+    char error[NARC_RESIDENT_ERROR_SIZE];
+    NarcResidentIndex *index = AcquireOrDie(narcID);
+    int ok = NarcResident_ReadMember(index, memberIndex, 0, 0, 1, dest, -1, NULL, NULL, error, sizeof(error));
+    NarcResident_Release(index);
+    if (!ok) {
+        NARC_ContentError(error);
+    }
 }
 
 void *NARC_AllocAndReadWholeMemberWithSize(enum NarcID narcID, int memberIndex, enum HeapID heapID,
     BOOL allocAtEnd, u32 *size)
 {
-    return NARC_AllocRead(NARC_LoadResident(narcID), memberIndex, heapID, 0, 0, allocAtEnd, size);
+    NarcResidentIndex *index = AcquireOrDie(narcID);
+    BOOL ok;
+    void *dest = AllocReadPinned(index, memberIndex, heapID, 0, 0, allocAtEnd, size, FALSE, &ok);
+    NarcResident_Release(index);
+    return dest;
 }
 
 void *NARC_AllocAndReadWholeMemberByIndexPair(enum NarcID narcID, int memberIndex, enum HeapID heapID)
@@ -380,100 +436,224 @@ void *NARC_AllocAtEndAndReadWholeMemberByIndexPair(enum NarcID narcID, int membe
 
 void NARC_ReadFromMemberByIndexPair(void *dest, enum NarcID narcID, int memberIndex, int offset, int bytesToRead)
 {
-    NarcResidentIndex *index = NARC_LoadResident(narcID);
-    const NarcMemberSpan *span = NARC_GetSpan(index, memberIndex);
-    u32 size = bytesToRead != 0 ? (u32)bytesToRead : span->size - offset;
-    GF_ASSERT(offset >= 0 && (u32)offset <= index->length - span->offset
-        && size <= index->length - span->offset - offset);
-    memcpy(dest, index->bytes + span->offset + offset, size);
+    char error[NARC_RESIDENT_ERROR_SIZE];
+    NarcResidentIndex *index = AcquireOrDie(narcID);
+    int ok = NarcResident_ReadMember(index, memberIndex, offset, bytesToRead, 1, dest, -1,
+        NULL, NULL, error, sizeof(error));
+    NarcResident_Release(index);
+    if (!ok) {
+        NARC_ContentError(error);
+    }
+}
+
+static void *AllocFromMemberByIndexPair(enum NarcID narcID, int memberIndex, enum HeapID heapID,
+    int offset, int bytesToRead, BOOL allocAtEnd)
+{
+    NarcResidentIndex *index = AcquireOrDie(narcID);
+    BOOL ok;
+    void *dest = AllocReadPinned(index, memberIndex, heapID, offset, bytesToRead, allocAtEnd, NULL, FALSE, &ok);
+    NarcResident_Release(index);
+    return dest;
 }
 
 void *NARC_AllocAndReadFromMemberByIndexPair(enum NarcID narcID, int memberIndex, enum HeapID heapID, int offset, int bytesToRead)
 {
-    return NARC_AllocRead(NARC_LoadResident(narcID), memberIndex, heapID, offset, bytesToRead, FALSE, NULL);
+    return AllocFromMemberByIndexPair(narcID, memberIndex, heapID, offset, bytesToRead, FALSE);
 }
 
 void *NARC_AllocAtEndAndReadFromMemberByIndexPair(enum NarcID narcID, int memberIndex, enum HeapID heapID, int offset, int bytesToRead)
 {
-    return NARC_AllocRead(NARC_LoadResident(narcID), memberIndex, heapID, offset, bytesToRead, TRUE, NULL);
+    return AllocFromMemberByIndexPair(narcID, memberIndex, heapID, offset, bytesToRead, TRUE);
 }
 
 u32 NARC_GetMemberSizeByIndexPair(enum NarcID narcID, int memberIndex)
 {
-    return NARC_GetSpan(NARC_LoadResident(narcID), memberIndex)->size;
+    char error[NARC_RESIDENT_ERROR_SIZE];
+    NarcResidentIndex *index = AcquireOrDie(narcID);
+    uint32_t size = 0;
+    int ok = NarcResident_MemberSize(index, memberIndex, &size, error, sizeof(error));
+    NarcResident_Release(index);
+    if (!ok) {
+        NARC_ContentError(error);
+    }
+    return size;
+}
+
+u16 NARC_GetMemberCountByIndexPair(enum NarcID narcID)
+{
+    u32 count;
+    // An archive that can't be read has no valid members.
+    return NARC_TryGetFileCountByIndexPair(narcID, &count) ? (u16)count : 0;
 }
 
 NARC *NARC_ctor(enum NarcID narcID, enum HeapID heapID)
 {
     NARC *narc = Heap_Alloc(heapID, sizeof(*narc));
     if (narc != NULL) {
-        NarcResidentIndex *index = NARC_LoadResident(narcID);
+        // The handle owns this pin until NARC_dtor, so it reads one consistent
+        // generation even when a reload publishes another one meanwhile.
+        NarcResidentIndex *index = AcquireOrDie(narcID);
         memset(narc, 0, sizeof(*narc));
         narc->fatbStart = index->fatbStart;
         narc->fimgStart = index->fimgStart;
         narc->residentIndex = index;
-        narc->numFiles = index->memberCount;
+        narc->numFiles = (u16)index->memberCount;
     }
     return narc;
 }
 
 void NARC_dtor(NARC *narc)
 {
+    if (narc == NULL) {
+        return;
+    }
+    NarcResident_Release((NarcResidentIndex *)(uintptr_t)narc->residentIndex);
     Heap_Free(narc);
 }
 
 BOOL NARC_ReadMemberAt(const NARC *narc, u32 memberIndex, u32 offset, u32 size, void *dest)
 {
-    const NarcResidentIndex *index = narc->residentIndex;
-    const NarcMemberSpan *span = NARC_GetSpan(index, memberIndex);
-    if (offset > span->size || size > span->size - offset) {
-        return FALSE;
+    char error[NARC_RESIDENT_ERROR_SIZE];
+    NarcResidentIndex *index = HandleIndex(narc, error, sizeof(error));
+
+    if (index == NULL
+        || !NarcResident_ReadMember(index, memberIndex, offset, size, 0, dest, size,
+               NULL, NULL, error, sizeof(error))) {
+        return NARC_LogFailure(error);
     }
-    memcpy(dest, index->bytes + span->offset + offset, size);
+    return TRUE;
+}
+
+BOOL NARC_TryReadWholeMember(NARC *narc, u32 memberIndex, void *dest, u32 destCapacity)
+{
+    char error[NARC_RESIDENT_ERROR_SIZE];
+    NarcResidentIndex *index = HandleIndex(narc, error, sizeof(error));
+    uint32_t end;
+
+    if (index == NULL
+        || !NarcResident_ReadMember(index, memberIndex, 0, 0, 1, dest, destCapacity,
+               NULL, &end, error, sizeof(error))) {
+        return NARC_LogFailure(error);
+    }
+    narc->cursor = end;
+    return TRUE;
+}
+
+BOOL NARC_TryReadFile(NARC *narc, u32 bytesToRead, void *dest, u32 destCapacity)
+{
+    char error[NARC_RESIDENT_ERROR_SIZE];
+    NarcResidentIndex *index = HandleIndex(narc, error, sizeof(error));
+
+    if (index == NULL
+        || !NarcResident_ReadStream(index, narc->cursor, bytesToRead, dest, destCapacity,
+               error, sizeof(error))) {
+        return NARC_LogFailure(error);
+    }
+    narc->cursor += bytesToRead;
+    return TRUE;
+}
+
+BOOL NARC_TrySeek(NARC *narc, u32 offset)
+{
+    char error[NARC_RESIDENT_ERROR_SIZE];
+    NarcResidentIndex *index = HandleIndex(narc, error, sizeof(error));
+    uint32_t cursor;
+
+    if (index == NULL || !NarcResident_Seek(index, narc->cursor, offset, &cursor, error, sizeof(error))) {
+        return NARC_LogFailure(error);
+    }
+    narc->cursor = cursor;
     return TRUE;
 }
 
 void *NARC_AllocAndReadWholeMember(NARC *narc, u32 memberIndex, enum HeapID heapID)
 {
-    const NarcMemberSpan *span = NARC_GetSpan(narc->residentIndex, memberIndex);
-    narc->cursor = span->offset + span->size;
-    return NARC_AllocRead(narc->residentIndex, memberIndex, heapID, 0, 0, FALSE, NULL);
+    char error[NARC_RESIDENT_ERROR_SIZE];
+    NarcResidentIndex *index = HandleIndex(narc, error, sizeof(error));
+    uint32_t end;
+    BOOL ok;
+    void *dest;
+
+    if (index == NULL) {
+        NARC_ContentError(error);
+    }
+    if (!NarcResident_MemberRange(index, memberIndex, 0, 0, 1, NULL, &end, error, sizeof(error))) {
+        NARC_ContentError(error);
+    }
+    dest = AllocReadPinned(index, memberIndex, heapID, 0, 0, FALSE, NULL, FALSE, &ok);
+    narc->cursor = end;
+    return dest;
 }
 
 void NARC_ReadWholeMember(NARC *narc, u32 memberIndex, void *dest)
 {
-    const NarcMemberSpan *span = NARC_GetSpan(narc->residentIndex, memberIndex);
-    memcpy(dest, ((NarcResidentIndex *)narc->residentIndex)->bytes + span->offset, span->size);
-    narc->cursor = span->offset + span->size;
+    char error[NARC_RESIDENT_ERROR_SIZE];
+    NarcResidentIndex *index = HandleIndex(narc, error, sizeof(error));
+    uint32_t end;
+
+    if (index == NULL
+        || !NarcResident_ReadMember(index, memberIndex, 0, 0, 1, dest, -1, NULL, &end, error, sizeof(error))) {
+        NARC_ContentError(error);
+    }
+    narc->cursor = end;
 }
 
 u32 NARC_GetMemberSize(NARC *narc, u32 memberIndex)
 {
-    return NARC_GetSpan(narc->residentIndex, memberIndex)->size;
+    char error[NARC_RESIDENT_ERROR_SIZE];
+    NarcResidentIndex *index = HandleIndex(narc, error, sizeof(error));
+    uint32_t size = 0;
+
+    if (index == NULL || !NarcResident_MemberSize(index, memberIndex, &size, error, sizeof(error))) {
+        NARC_ContentError(error);
+    }
+    return size;
 }
 
 void NARC_ReadFromMember(NARC *narc, u32 memberIndex, u32 offset, u32 bytesToRead, void *dest)
 {
-    const NarcMemberSpan *span = NARC_GetSpan(narc->residentIndex, memberIndex);
-    NarcResidentIndex *index = narc->residentIndex;
-    GF_ASSERT(offset <= index->length - span->offset
-        && bytesToRead <= index->length - span->offset - offset);
-    memcpy(dest, index->bytes + span->offset + offset, bytesToRead);
-    narc->cursor = span->offset + offset + bytesToRead;
+    char error[NARC_RESIDENT_ERROR_SIZE];
+    NarcResidentIndex *index = HandleIndex(narc, error, sizeof(error));
+    uint32_t end;
+
+    // This API always took an exact count: zero bytes reads nothing here,
+    // unlike the index-pair form, where zero means the rest of the member.
+    if (index == NULL
+        || !NarcResident_ReadMember(index, memberIndex, offset, bytesToRead, 0, dest, -1,
+               NULL, &end, error, sizeof(error))) {
+        NARC_ContentError(error);
+    }
+    narc->cursor = end;
 }
 
+/*
+ * The cursor is a validated archive stream, not a member reader. The land
+ * loader positions it with a member read and then walks terrain, props, the
+ * model and collision in sequence, so the stream is bounded by the whole
+ * archive rather than by whichever member the cursor came from.
+ */
 void NARC_ReadFile(NARC *narc, u32 bytesToRead, void *dest)
 {
-    NarcResidentIndex *index = narc->residentIndex;
-    GF_ASSERT(narc->cursor <= index->length && bytesToRead <= index->length - narc->cursor);
-    memcpy(dest, index->bytes + narc->cursor, bytesToRead);
+    char error[NARC_RESIDENT_ERROR_SIZE];
+    NarcResidentIndex *index = HandleIndex(narc, error, sizeof(error));
+
+    if (index == NULL
+        || !NarcResident_ReadStream(index, narc->cursor, bytesToRead, dest, -1, error, sizeof(error))) {
+        NARC_ContentError(error);
+    }
     narc->cursor += bytesToRead;
 }
 
 void NARC_Seek(NARC *narc, u32 offset)
 {
-    GF_ASSERT(offset <= ((NarcResidentIndex *)narc->residentIndex)->length - narc->cursor);
-    narc->cursor += offset;
+    char error[NARC_RESIDENT_ERROR_SIZE];
+    NarcResidentIndex *index = HandleIndex(narc, error, sizeof(error));
+    uint32_t cursor;
+
+    if (index == NULL || !NarcResident_Seek(index, narc->cursor, offset, &cursor, error, sizeof(error))) {
+        NARC_ContentError(error);
+    }
+    narc->cursor = cursor;
 }
 
 u32 NARC_GetCursor(const NARC *narc)
@@ -483,13 +663,41 @@ u32 NARC_GetCursor(const NARC *narc)
 
 void NARC_SetCursor(NARC *narc, u32 offset)
 {
-    GF_ASSERT(offset <= ((NarcResidentIndex *)narc->residentIndex)->length);
+    char error[NARC_RESIDENT_ERROR_SIZE];
+    NarcResidentIndex *index = HandleIndex(narc, error, sizeof(error));
+
+    if (index == NULL || !NarcResident_CheckCursor(index, offset, error, sizeof(error))) {
+        NARC_ContentError(error);
+    }
     narc->cursor = offset;
 }
 
 u16 NARC_GetFileCount(NARC *narc)
 {
     return narc->numFiles;
+}
+
+BOOL NARC_MemberView(const NARC *narc, u32 memberIndex, const u8 **bytes, u32 *size)
+{
+    char error[NARC_RESIDENT_ERROR_SIZE];
+    NarcResidentIndex *index = HandleIndex(narc, error, sizeof(error));
+    if (index == NULL || !NarcResident_MemberView(index, memberIndex, bytes, size, error, sizeof(error))) {
+        return NARC_LogFailure(error);
+    }
+    return TRUE;
+}
+
+BOOL NARC_ReloadDebugScriptArchives(u32 scriptMember, u32 textBank, u32 *scriptBytes, u32 *textBytes)
+{
+    char error[NARC_RESIDENT_ERROR_SIZE];
+
+    if (!NarcResidentCache_ReloadPair(ResidentCache(),
+            NARC_INDEX_FIELDDATA__SCRIPT__SCR_SEQ, scriptMember, ScriptMember_Validate,
+            NARC_INDEX_MSGDATA__PL_MSG, textBank, MessageMember_Validate,
+            scriptBytes, textBytes, error, sizeof(error))) {
+        return NARC_LogFailure(error);
+    }
+    return TRUE;
 }
 #else
 static void ReadFromNarcMemberByPathAndIndex(void *dest, const char *path, int memberIndex, int offset, int bytesToRead);
@@ -796,6 +1004,32 @@ void NARC_SetCursor(NARC *narc, u32 offset)
 u16 NARC_GetFileCount(NARC *narc)
 {
     return narc->numFiles;
+}
+
+BOOL NARC_MemberView(const NARC *narc, u32 memberIndex, const u8 **bytes, u32 *size)
+{
+    (void)narc; (void)memberIndex; *bytes = NULL; *size = 0; return FALSE;
+}
+
+BOOL NARC_ReloadDebugScriptArchives(u32 scriptMember, u32 textBank, u32 *scriptBytes, u32 *textBytes)
+{
+    (void)scriptMember; (void)textBank; (void)scriptBytes; (void)textBytes;
+    return FALSE; // the resident cache only exists on the port
+}
+
+u16 NARC_GetMemberCountByIndexPair(enum NarcID narcID)
+{
+    FSFile file;
+    u16 fatbStart = 0;
+    u16 fileCount = 0;
+    FS_InitFile(&file);
+    FS_OpenFile(&file, sNarcPaths[narcID]);
+    FS_SeekFile(&file, 12, FS_SEEK_SET);
+    FS_ReadFile(&file, &fatbStart, 2);
+    FS_SeekFile(&file, fatbStart + 8, FS_SEEK_SET);
+    FS_ReadFile(&file, &fileCount, 2);
+    FS_CloseFile(&file);
+    return fileCount;
 }
 
 #endif // SDK_PORT

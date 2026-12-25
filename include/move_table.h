@@ -2,6 +2,7 @@
 #define POKEPLATINUM_MOVE_TABLE_H
 
 #include "generated/move_attributes.h"
+#include "generated/move_traits.h"
 
 typedef struct MoveContestData {
     u8 effect;
@@ -32,6 +33,13 @@ typedef struct MoveTable {
  * @param buf
  */
 void MoveTable_Load(void *buf);
+
+/**
+ * @brief The move's generated traits (MOVE_TRAIT_*), or 0 for an id that
+ * isn't a move. Traits live beside the packed table rather than in it, so
+ * the archive layout doesn't change when a category is added.
+ */
+u32 MoveTable_Traits(int move);
 
 /**
  * @brief Load a param for a given move from the global move table.

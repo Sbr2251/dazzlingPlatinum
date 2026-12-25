@@ -1,6 +1,7 @@
 #include "constants/battle/trainer_ai.h"
 
 #include <nitro.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "constants/battle.h"
@@ -573,15 +574,38 @@ static void AICmd_IfRandomNotEqualTo(BattleSystem *battleSys, BattleContext *bat
     }
 }
 
+// Scores live in a signed byte, so the script's delta has to be clamped before
+// it is narrowed; adding first would wrap a strong move past 127 and the
+// zero floor would then throw it away.
+static s8 TrainerAI_AddMoveScore(s8 score, int val, BOOL *saturated)
+{
+    s64 result = (s64)score + (s64)val;
+
+    *saturated = result > 127;
+    if (result < 0) {
+        return 0;
+    }
+    if (result > 127) {
+        return 127;
+    }
+    return (s8)result;
+}
+
 static void AICmd_AddToMoveScore(BattleSystem *battleSys, BattleContext *battleCtx)
 {
+    // Saturation means a script is rewarding a move harder than the byte can
+    // hold, which is worth one line in the log rather than one per boost.
+    static int sSaturations;
+    BOOL saturated;
+
     AIScript_Iter(battleCtx, 1);
 
     int val = AIScript_Read(battleCtx);
-    AI_CONTEXT.moveScore[AI_CONTEXT.moveSlot] += val;
+    AI_CONTEXT.moveScore[AI_CONTEXT.moveSlot] =
+        TrainerAI_AddMoveScore(AI_CONTEXT.moveScore[AI_CONTEXT.moveSlot], val, &saturated);
 
-    if (AI_CONTEXT.moveScore[AI_CONTEXT.moveSlot] < 0) {
-        AI_CONTEXT.moveScore[AI_CONTEXT.moveSlot] = 0;
+    if (saturated && sSaturations++ == 0) {
+        fprintf(stderr, "trainer AI: a move score saturated at 127 (later saturations are not logged)\n");
     }
 }
 

@@ -27,7 +27,7 @@
 #include "text.h"
 #include "trainer_info.h"
 
-static void FieldSystem_SaveObjectsAndLocation(FieldSystem *fieldSystem);
+static BOOL FieldSystem_SaveObjectsAndLocation(FieldSystem *fieldSystem);
 
 static const int sSaveInfoLabels[] = {
     SAVE_INFO_LABEL_MAP_NAME,
@@ -191,38 +191,45 @@ void SaveInfoWindow_Free(SaveInfoWindow *saveInfoWin)
 
 BOOL FieldSystem_Save(FieldSystem *fieldSystem)
 {
-    FieldSystem_SaveObjectsAndLocation(fieldSystem);
+    if (!FieldSystem_SaveObjectsAndLocation(fieldSystem)) {
+        return FALSE;
+    }
     return SaveData_Save(fieldSystem->saveData) == SAVE_RESULT_OK;
 }
 
-static void FieldSystem_SaveObjectsAndLocation(FieldSystem *fieldSystem)
+static BOOL FieldSystem_SaveObjectsAndLocation(FieldSystem *fieldSystem)
 {
-    FieldSystem_SaveObjects(fieldSystem);
+    // The location lives in the save data too, so a refused snapshot has to
+    // leave it and the Poketch event alone along with the objects.
+    if (!FieldSystem_SaveObjects(fieldSystem)) {
+        return FALSE;
+    }
     FieldSystem_SendPoketchEvent(fieldSystem, POKETCH_EVENT_SAVE, 0);
 
     fieldSystem->location->x = PlayerAvatar_GetXPos(fieldSystem->playerAvatar);
     fieldSystem->location->z = PlayerAvatar_GetZPos(fieldSystem->playerAvatar);
     fieldSystem->location->warpId = WARP_ID_NONE;
     fieldSystem->location->faceDirection = PlayerAvatar_GetFacingDir(fieldSystem->playerAvatar);
+    return TRUE;
 }
 
-void FieldSystem_SaveStateIfCommunicationOff(FieldSystem *fieldSystem)
+BOOL FieldSystem_SaveStateIfCommunicationOff(FieldSystem *fieldSystem)
 {
     if (fieldSystem == NULL) {
         GF_ASSERT(FALSE);
-        return;
+        return FALSE;
     }
 
     switch (fieldSystem->location->mapHeaderID) {
     case MAP_HEADER_UNION_ROOM:
     case MAP_HEADER_COMMUNICATION_CLUB_COLOSSEUM_2P:
     case MAP_HEADER_COMMUNICATION_CLUB_COLOSSEUM_4P:
-        return;
+        return TRUE;
     }
 
     if (CommManager_IsInitializedNotPoketch() == TRUE) {
-        return;
+        return TRUE;
     }
 
-    FieldSystem_SaveObjectsAndLocation(fieldSystem);
+    return FieldSystem_SaveObjectsAndLocation(fieldSystem);
 }

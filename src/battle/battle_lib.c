@@ -1,6 +1,8 @@
 #include "battle/battle_lib.h"
 
 #include <nitro.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "constants/battle.h"
@@ -24,6 +26,7 @@
 #include "battle/battle_controller.h"
 #include "battle/battle_controller_player.h"
 #include "battle/battle_display.h"
+#include "battle/battle_script_bounds.h"
 #include "battle/battle_mon.h"
 #include "battle/battle_system.h"
 #include "battle/common.h"
@@ -195,44 +198,118 @@ void BattleSystem_ReloadPokemon(BattleSystem *battleSys, BattleContext *battleCt
     }
 }
 
+void BattleSystem_StopMalformedScript(const char *reason, int narcID, int file, int cursor, int sizeBytes, int depth)
+{
+    fprintf(stderr, "battle script: %s (archive %d, member %d, cursor %d, size %d bytes, depth %d)\n",
+        reason, narcID, file, cursor, sizeBytes, depth);
+    fflush(stderr);
+    abort();
+}
+
+// Check an archive member without touching the context, so a bad script
+// stops the game with the running script and its stack still intact.
+static int BattleScript_ValidateMember(BattleContext *battleCtx, enum NarcID narcID, int file)
+{
+    int words;
+    u32 sizeBytes;
+    NARC *narc;
+
+    if (narcID != NARC_INDEX_BATTLE__SKILL__WAZA_SEQ
+        && narcID != NARC_INDEX_BATTLE__SKILL__SUB_SEQ
+        && narcID != NARC_INDEX_BATTLE__SKILL__BE_SEQ) {
+        BattleSystem_StopMalformedScript("script archive is not a battle script archive",
+            (int)narcID, file, battleCtx->scriptCursor, 0, battleCtx->scriptStackPointer);
+    }
+
+    narc = NARC_ctor(narcID, HEAP_ID_BATTLE);
+    if (narc == NULL || file < 0 || file >= narc->numFiles) {
+        if (narc != NULL) {
+            NARC_dtor(narc);
+        }
+        BattleSystem_StopMalformedScript("script member is outside its archive",
+            (int)narcID, file, battleCtx->scriptCursor, 0, battleCtx->scriptStackPointer);
+    }
+    NARC_dtor(narc);
+
+    sizeBytes = NARC_GetMemberSizeByIndexPair(narcID, file);
+    if (!BattleScript_WordCount(sizeBytes, sizeof(battleCtx->battleScript) / sizeof(battleCtx->battleScript[0]), &words)) {
+        BattleSystem_StopMalformedScript("script size is empty, unaligned, or larger than the script buffer",
+            (int)narcID, file, battleCtx->scriptCursor, (int)sizeBytes, battleCtx->scriptStackPointer);
+    }
+
+    return words;
+}
+
 void BattleSystem_LoadScript(BattleContext *battleCtx, enum NarcID narcID, int file)
 {
-    GF_ASSERT(NARC_GetMemberSizeByIndexPair(narcID, file) < BATTLE_SCRIPT_SIZE_MAX * sizeof(u32));
+    int words = BattleScript_ValidateMember(battleCtx, narcID, file);
 
+    NARC_ReadWholeMemberByIndexPair(&battleCtx->battleScript, narcID, file);
     battleCtx->scriptNarc = narcID;
     battleCtx->scriptFile = file;
     battleCtx->scriptCursor = 0;
-
-    NARC_ReadWholeMemberByIndexPair(&battleCtx->battleScript, narcID, file);
+    battleCtx->scriptWordCount = words;
 }
 
 void BattleSystem_CallScript(BattleContext *battleCtx, enum NarcID narcID, int file)
 {
-    GF_ASSERT(NARC_GetMemberSizeByIndexPair(narcID, file) < 400 * 4);
-    GF_ASSERT(battleCtx->scriptStackPointer < 4);
+    int words;
+
+    if (battleCtx->scriptStackPointer < 0 || battleCtx->scriptStackPointer >= BATTLE_SCRIPT_STACK_MAX) {
+        BattleSystem_StopMalformedScript("script call would pass the return stack",
+            (int)narcID, file, battleCtx->scriptCursor, battleCtx->scriptWordCount * 4, battleCtx->scriptStackPointer);
+    }
+    if (!BattleScript_CursorInScript(battleCtx->scriptCursor, battleCtx->scriptWordCount)) {
+        BattleSystem_StopMalformedScript("script call has nowhere to return to",
+            (int)battleCtx->scriptNarc, battleCtx->scriptFile, battleCtx->scriptCursor,
+            battleCtx->scriptWordCount * 4, battleCtx->scriptStackPointer);
+    }
+    words = BattleScript_ValidateMember(battleCtx, narcID, file);
 
     battleCtx->scriptStackNarc[battleCtx->scriptStackPointer] = battleCtx->scriptNarc;
     battleCtx->scriptStackFile[battleCtx->scriptStackPointer] = battleCtx->scriptFile;
     battleCtx->scriptStackCursor[battleCtx->scriptStackPointer] = battleCtx->scriptCursor;
     battleCtx->scriptStackPointer++;
+
+    NARC_ReadWholeMemberByIndexPair(&battleCtx->battleScript, narcID, file);
     battleCtx->scriptNarc = narcID;
     battleCtx->scriptFile = file;
     battleCtx->scriptCursor = 0;
-
-    NARC_ReadWholeMemberByIndexPair(&battleCtx->battleScript, narcID, file);
+    battleCtx->scriptWordCount = words;
 }
 
 BOOL BattleSystem_PopScript(BattleContext *battleCtx)
 {
-    if (battleCtx->scriptStackPointer) {
-        battleCtx->scriptStackPointer--;
-        BattleSystem_LoadScript(battleCtx, battleCtx->scriptStackNarc[battleCtx->scriptStackPointer], battleCtx->scriptStackFile[battleCtx->scriptStackPointer]);
+    enum NarcID narcID;
+    int file, cursor, words;
 
-        battleCtx->scriptCursor = battleCtx->scriptStackCursor[battleCtx->scriptStackPointer];
-        return FALSE;
+    if (battleCtx->scriptStackPointer == 0) {
+        return TRUE;
+    }
+    if (battleCtx->scriptStackPointer < 0 || battleCtx->scriptStackPointer > BATTLE_SCRIPT_STACK_MAX) {
+        BattleSystem_StopMalformedScript("script return depth is outside the return stack",
+            (int)battleCtx->scriptNarc, battleCtx->scriptFile, battleCtx->scriptCursor,
+            battleCtx->scriptWordCount * 4, battleCtx->scriptStackPointer);
     }
 
-    return TRUE;
+    // Returning reloads the caller, so its member and the resume cursor get
+    // the same checks as a fresh load, before the frame comes off the stack.
+    narcID = battleCtx->scriptStackNarc[battleCtx->scriptStackPointer - 1];
+    file = battleCtx->scriptStackFile[battleCtx->scriptStackPointer - 1];
+    cursor = battleCtx->scriptStackCursor[battleCtx->scriptStackPointer - 1];
+    words = BattleScript_ValidateMember(battleCtx, narcID, file);
+    if (!BattleScript_CursorInScript(cursor, words)) {
+        BattleSystem_StopMalformedScript("script return cursor is outside the reloaded script",
+            (int)narcID, file, cursor, words * 4, battleCtx->scriptStackPointer);
+    }
+
+    battleCtx->scriptStackPointer--;
+    NARC_ReadWholeMemberByIndexPair(&battleCtx->battleScript, narcID, file);
+    battleCtx->scriptNarc = narcID;
+    battleCtx->scriptFile = file;
+    battleCtx->scriptCursor = cursor;
+    battleCtx->scriptWordCount = words;
+    return FALSE;
 }
 
 void BattleIO_EnqueueVal(BattleContext *battleCtx, int id, int battler, int val)
@@ -3584,21 +3661,6 @@ int Battler_CountMoves(BattleSystem *battleSys, BattleContext *battleCtx, int ba
     return i;
 }
 
-static u16 sSoundMoves[] = {
-    MOVE_GROWL,
-    MOVE_ROAR,
-    MOVE_SING,
-    MOVE_SUPERSONIC,
-    MOVE_SCREECH,
-    MOVE_SNORE,
-    MOVE_UPROAR,
-    MOVE_METAL_SOUND,
-    MOVE_GRASS_WHISTLE,
-    MOVE_HYPER_VOICE,
-    MOVE_BUG_BUZZ,
-    MOVE_CHATTER,
-};
-
 int BattleSystem_TriggerImmunityAbility(BattleContext *battleCtx, int attacker, int defender)
 {
     int subscript = 0, moveType;
@@ -3636,13 +3698,12 @@ int BattleSystem_TriggerImmunityAbility(BattleContext *battleCtx, int attacker, 
         subscript = subscript_absorb_and_boost_fire_type_moves;
     }
 
-    if (Battler_IgnorableAbility(battleCtx, attacker, defender, ABILITY_SOUNDPROOF) == TRUE) {
-        for (int i = 0; i < NELEMS(sSoundMoves); i++) {
-            if (sSoundMoves[i] == battleCtx->moveCur) {
-                subscript = subscript_blocked_by_soundproof;
-                break;
-            }
-        }
+    // The trait comes from the move's data.json. Heal Bell and Perish Song
+    // aren't sound moves here: each keeps its own Soundproof case in its
+    // effect code, and Battler_IgnorableAbility still lets Mold Breaker by.
+    if (Battler_IgnorableAbility(battleCtx, attacker, defender, ABILITY_SOUNDPROOF) == TRUE
+        && (MoveTable_Traits(battleCtx->moveCur) & MOVE_TRAIT_SOUND) != 0) {
+        subscript = subscript_blocked_by_soundproof;
     }
 
     if (Battler_IgnorableAbility(battleCtx, attacker, defender, ABILITY_MOTOR_DRIVE) == TRUE
@@ -6691,24 +6752,6 @@ static const Fraction sStatStageBoosts[] = {
     { 40, 10 }, // +6
 };
 
-static const u16 sPunchingMoves[] = {
-    MOVE_ICE_PUNCH,
-    MOVE_FIRE_PUNCH,
-    MOVE_THUNDER_PUNCH,
-    MOVE_MACH_PUNCH,
-    MOVE_FOCUS_PUNCH,
-    MOVE_DIZZY_PUNCH,
-    MOVE_DYNAMIC_PUNCH,
-    MOVE_HAMMER_ARM,
-    MOVE_MEGA_PUNCH,
-    MOVE_COMET_PUNCH,
-    MOVE_METEOR_MASH,
-    MOVE_SHADOW_PUNCH,
-    MOVE_DRAIN_PUNCH,
-    MOVE_BULLET_PUNCH,
-    MOVE_SKY_UPPERCUT
-};
-
 typedef struct DamageCalcParams {
     u16 species;
     s16 curHP;
@@ -7045,11 +7088,8 @@ int BattleSystem_CalcMoveDamage(BattleSystem *battleSys,
         movePower = movePower * 75 / 100;
     }
 
-    for (i = 0; i < NELEMS(sPunchingMoves); i++) {
-        if (sPunchingMoves[i] == move && attackerParams.ability == ABILITY_IRON_FIST) {
-            movePower = movePower * 12 / 10;
-            break;
-        }
+    if ((MoveTable_Traits(move) & MOVE_TRAIT_PUNCH) != 0 && attackerParams.ability == ABILITY_IRON_FIST) {
+        movePower = movePower * 12 / 10;
     }
 
     if (NO_CLOUD_NINE) {

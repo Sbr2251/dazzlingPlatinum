@@ -33,6 +33,7 @@ OreburghGate1F_HikerGiveHM:
     SetVar VAR_0x8004, ITEM_HM06
     SetVar VAR_0x8005, 1
     CallCommonScript CommonScript_AddItemQuantity
+    GoToIfEq VAR_RESULT, FALSE, OreburghGate1F_BagFullEnd
     Call OreburghGate1F_SetFlagReceivedHM06
     GoTo OreburghGate1F_ThatHMContainsRockSmash
 
@@ -52,6 +53,7 @@ OreburghGate1F_CoordEvent_Hiker:
     // Arc 1: the HM06 hand-out coord stays inert (no HMs in Arc 1; stock again from 17).
     GoToIfLt VAR_ARC1_PROGRESS, 17, OreburghGate1F_Arc1HikerCoordEnd
     LockAll
+    GoToIfCannotFitItem ITEM_HM06, 1, VAR_RESULT, OreburghGate1F_BagFull
     ApplyMovement LOCALID_HIKER, OreburghGate1F_Movement_HikerWalkToPlayer
     ApplyMovement LOCALID_PLAYER, OreburghGate1F_Movement_PlayerFaceHiker
     WaitMovement
@@ -62,6 +64,13 @@ OreburghGate1F_CoordEvent_Hiker:
     Call OreburghGate1F_SetFlagReceivedHM06
     Message OreburghGate1F_Text_ThatHMContainsRockSmash
     WaitButton
+    CloseMessage
+    ReleaseAll
+    End
+
+OreburghGate1F_BagFull:
+    CallCommonScript CommonScript_BagIsFull
+OreburghGate1F_BagFullEnd:
     CloseMessage
     ReleaseAll
     End

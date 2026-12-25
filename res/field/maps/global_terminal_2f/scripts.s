@@ -68,6 +68,7 @@ GlobalTerminal2F_Dummy1:
 GlobalTerminal2F_BoxDataMachine:
     PlaySE SE_CONFIRM_sseq_3
     LockAll
+    GoTo GlobalTerminal2F_MachineClosed
     SetVar VAR_0x8005, 6
     GoTo GlobalTerminal2F_BoxDataMenu
     End
@@ -108,6 +109,7 @@ GlobalTerminal2F_ExplainBoxData:
 GlobalTerminal2F_DressUpDataMachine:
     PlaySE SE_CONFIRM_sseq_3
     LockAll
+    GoTo GlobalTerminal2F_MachineClosed
     SetVar VAR_0x8005, 5
     GoTo GlobalTerminal2F_DressUpDataMenu
     End
@@ -146,3 +148,10 @@ GlobalTerminal2F_ExplainDressUpData:
     End
 
     .balign 4, 0
+
+GlobalTerminal2F_MachineClosed:
+    Message GlobalTerminal2F_Text_MachineClosed
+    WaitButton
+    CloseMessage
+    ReleaseAll
+    End

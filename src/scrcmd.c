@@ -3075,7 +3075,14 @@ static BOOL ScrCmd_0A2(ScriptContext *ctx)
 
 static BOOL ScrCmd_0A3(ScriptContext *ctx)
 {
+#ifdef SDK_PORT
+    // The Wi-Fi Club has no service to log in to, even for a save that still
+    // carries valid credentials. This command takes no operands and writes
+    // no result, so the caller simply continues with its own exit script.
+    (void)ctx;
+#else
     sub_0207DDC0(ctx->task);
+#endif
     return TRUE;
 }
 
@@ -3472,6 +3479,12 @@ static BOOL ScrCmd_TryStartGTSApp(ScriptContext *ctx)
     u16 connectToWiFi = ScriptContext_GetVar(ctx);
     u16 *destVar = ScriptContext_GetVarPointer(ctx);
 
+#ifdef SDK_PORT
+    // FALSE is the caller's no-valid-login result. It leads straight to the
+    // room's exit, and nothing waits for an application that never started.
+    (void)connectToWiFi;
+    *destVar = FALSE;
+#else
     if (WiFiList_HasValidLogin(ctx->fieldSystem->saveData)) {
         *destVar = TRUE;
         FieldSystem_LaunchGTSApp(ctx->fieldSystem, connectToWiFi);
@@ -3479,13 +3492,23 @@ static BOOL ScrCmd_TryStartGTSApp(ScriptContext *ctx)
     } else {
         *destVar = FALSE;
     }
+#endif
 
     return TRUE;
 }
 
 static BOOL ScrCmd_0B3(ScriptContext *ctx)
 {
+#ifdef SDK_PORT
+    // Zero is what the login task writes when it does not need to connect.
+    // Every command that consumes it refuses on its own, so this value alone
+    // never lets a login-dependent call through.
+    u16 *destVar = ScriptContext_GetVarPointer(ctx);
+
+    *destVar = 0;
+#else
     sub_0207DDE0(ctx->task, ScriptContext_GetVarPointer(ctx));
+#endif
     return TRUE;
 }
 
@@ -7092,6 +7115,13 @@ static BOOL ScrCmd_2F6(ScriptContext *ctx)
     u16 v1 = ScriptContext_GetVar(ctx);
     u16 *v2 = ScriptContext_GetVarPointer(ctx);
 
+#ifdef SDK_PORT
+    // The Global Terminal machines keep their original no-valid-login
+    // result, which returns the field without any application wait.
+    (void)v0;
+    (void)v1;
+    *v2 = 0;
+#else
     if (WiFiList_HasValidLogin(ctx->fieldSystem->saveData)) {
         *v2 = 1;
         sub_0203E6C0(ctx->fieldSystem, v1, v0);
@@ -7099,6 +7129,7 @@ static BOOL ScrCmd_2F6(ScriptContext *ctx)
     } else {
         *v2 = 0;
     }
+#endif
 
     return TRUE;
 }
@@ -7107,9 +7138,15 @@ static BOOL ScrCmd_2F7(ScriptContext *ctx)
 {
     u16 *v1 = ScriptContext_GetVarPointer(ctx);
 
+#ifndef SDK_PORT
     if (WiFiList_HasValidLogin(ctx->fieldSystem->saveData)) {
         sub_0205749C(ctx->task, *v1);
     }
+#else
+    // The variable is an input from the login command, so the closed Plaza
+    // leaves it exactly as the caller set it.
+    (void)v1;
+#endif
 
     return TRUE;
 }

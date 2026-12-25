@@ -11,6 +11,7 @@
 #include "math_util.h"
 #include "pc_boxes.h"
 #include "savedata.h"
+#include "savedata/save_table.h"
 #include "struct_defs/battle_recording.h"
 #include "system_data.h"
 
@@ -33,19 +34,43 @@ u32 v1BlockSizes[] = {
     1672, 40, 8, 64, 8, 74184,
 };
 
+// The save lays entries out by their packed span, not their raw size.
+static u32 EntrySpan(u32 rawSize) { return rawSize + 4 - (rawSize % 4) + 4; }
+typedef char OldSaveCheck_BoxNames[(sizeof(((PCBoxes_v0 *)0)->names) == sizeof(((PCBoxes *)0)->names)) ? 1 : -1];
+
+// The ranges this converter reads and writes, checked before any write. This says nothing
+// about which copies are good; the baseline's choice of copy stands.
+static BOOL OldLayoutChecksOut(void) {
+    u32 oldOffset = 0, newOffset = 0;
+    int i;
+    for (i = 0; i < 38; i++) {
+        if (v1BlockSizes[i] != gSaveLayout[i].rawSize || EntrySpan(v1BlockSizes[i]) != gSaveLayout[i].span
+            || oldOffset + EntrySpan(v0BlockSizes[i]) > SAVE_SECTOR_SIZE * BACKUP_SECTOR_START
+            || newOffset + EntrySpan(v1BlockSizes[i]) > SAVE_SECTOR_SIZE * BACKUP_SECTOR_START) return FALSE;
+        oldOffset += EntrySpan(v0BlockSizes[i]); newOffset += EntrySpan(v1BlockSizes[i]);
+        if (i == SAVE_TABLE_ENTRY_PC_BOXES - 1) {
+            if (oldOffset != 0xCF2C || newOffset != SAVE_LAYOUT_NORMAL_FOOTER_OFFSET) return FALSE;
+            oldOffset += sizeof(SaveBlockFooter); newOffset += sizeof(SaveBlockFooter);
+        }
+    }
+    return oldOffset == 0x1F118 && newOffset == SAVE_LAYOUT_BOXES_FOOTER_OFFSET
+        && 42 * SAVE_SECTOR_SIZE + sizeof(BattleRecording_v0) + sizeof(SaveCheckFooter) <= SAVE_SECTOR_SIZE * BACKUP_SECTOR_START;
+}
+
 static void UpgradeSaveFile(u8 * savePtr) {
     u8 * oldSaveData = malloc(sizeof(u8) * SAVE_SECTOR_SIZE * BACKUP_SECTOR_START);
     memcpy(oldSaveData, savePtr, SAVE_SECTOR_SIZE * BACKUP_SECTOR_START);
 
     u32 newSaveDataOffset = 0;
     u32 oldSaveDataOffset = 0;
+    memset(savePtr, 0, SAVE_LAYOUT_BOXES_OFFSET + SAVE_LAYOUT_BOXES_SIZE);
 
     
     for(int block = 0; block < SAVE_TABLE_ENTRY_PC_BOXES; block++) {
         if(v0BlockSizes[block] == v1BlockSizes[block]) {
             // Old save struct and new save struct are the same size
             // Perform direct copy
-            memcpy(savePtr + newSaveDataOffset, oldSaveData + oldSaveDataOffset, v0BlockSizes[block]);
+            memcpy(savePtr + newSaveDataOffset, oldSaveData + oldSaveDataOffset, EntrySpan(v0BlockSizes[block]));
             
         } else {
             // Perform struct conversion based on the block number
@@ -91,8 +116,8 @@ static void UpgradeSaveFile(u8 * savePtr) {
             }
         }
 
-        oldSaveDataOffset += v0BlockSizes[block];
-        newSaveDataOffset += v1BlockSizes[block];
+        oldSaveDataOffset += EntrySpan(v0BlockSizes[block]);
+        newSaveDataOffset += EntrySpan(v1BlockSizes[block]);
     }
 
     // Add Footer for first 36 blocks
@@ -114,7 +139,7 @@ static void UpgradeSaveFile(u8 * savePtr) {
 
     newBoxes->currentBoxID = oldBoxes->currentBoxID;
     memcpy(newBoxes->boxMons, oldBoxes->boxMons, sizeof(BoxPokemon) * MAX_PC_BOXES * MAX_MONS_PER_BOX);
-    memcpy(newBoxes->names, oldBoxes->names, sizeof(BoxPokemon) * MAX_PC_BOXES * MAX_MONS_PER_BOX);
+    memcpy(newBoxes->names, oldBoxes->names, sizeof(newBoxes->names));
     memcpy(newBoxes->wallpapers, oldBoxes->wallpapers, sizeof(oldBoxes->wallpapers));
     newBoxes->unlockedWallpapers = oldBoxes->unlockedWallpapers;
 
@@ -195,6 +220,7 @@ BOOL PCPORT_ProcessSaveDataUpgrades() {
     memset(saveBuf, 0, SAVE_FLASH_SIZE);
 
     CARD_ReadBackup(0, saveBuf, SAVE_FLASH_SIZE);
+    if (!OldLayoutChecksOut()) { free(saveBuf); return FALSE; }
 
     // Backup old save (next to the save file; SIM_SAVE_PATH-aware)
     #ifdef SDK_BUILD_PROSPERO

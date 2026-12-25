@@ -113,7 +113,10 @@ Basic_NoImmunityAbility:
     IfLoadedEqualTo AI_NO_COMPARISON_MADE, Basic_CheckSoundproof
 
 Basic_CheckSoundproof:
-    // Check for immunity to sound-based moves
+    // Check for immunity to sound-based moves. This list deliberately omits
+    // Hyper Voice, even though the battle rule blocks it: the AI has always
+    // scored Hyper Voice normally against Soundproof, and the generated move
+    // traits don't change that scoring. test_move_traits.py holds the line.
     LoadBattlerAbility AI_BATTLER_DEFENDER
     IfLoadedNotEqualTo ABILITY_SOUNDPROOF, Basic_ScoreMoveEffect
     LoadBattlerAbility AI_BATTLER_ATTACKER

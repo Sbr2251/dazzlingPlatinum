@@ -28,9 +28,28 @@ Checks:
   bgm_restore      map scripts calling CommonScript_SetRivalBGM / SetLookerBGM /
                    SetFollowMeBGM without a matching FadeToDefaultMusic /
                    PlayDefaultMusic / StartTrainerBattle / Warp / StopMusic
+  vars_flags       every resolved flag and variable reference has storage: flag 0, the
+                   saved flags and variables, the transient flags, script locals and the
+                   trainer and hidden-item ranges (unused declarations stay legal)
   admin_win        the Application window's Win Current Battle stays a queued,
                    per-battle request the battle server takes at a safe boundary,
                    and the subscript registries agree (tools/battle/test_admin_win.py)
+  learnsets        level-up learnsets fit the counted member (254 entries,
+                   real levels and moves) in every species and form
+  move_traits      sound and punch traits in move data name real categories,
+                   once each
+  dialogue_scroll  no visible text on a third row after a scroll in a two-row
+                   dialogue box, where the glyphs would be clipped
+  battle_scripts   every battle opcode's word layout is decodable; call depth
+                   itself needs the assembled archives, so the build checks it
+                   (tools/battle/check_battle_scripts.py)
+  field_data       every matrix, land file, zone event set and init script fits
+                   the fixed buffers the field loads it into, with whole
+                   records and indices that stay inside their own arrays
+  saved_objects    authored map objects plus the player and the dynamic
+                   reserves each map can spawn, against the 64 the save holds
+  terrain_bounds   every land model through the runtime bounds parser:
+                   verified models keep their decoded bounds, the rest draw
   wide_save        the start menu's save windows keep their classic distance
                    from the screen edges in the wide layout, without widening
                    ordinary field dialogue (tools/dazzling/test/test_wide_save.py)
@@ -668,6 +687,152 @@ def check_map_integrity(root):
     return errs
 
 
+def check_field_data(root):
+    """Check authored field data against the destinations the runtime uses.
+
+    The packers repeat most of this while they build, and the runtime checks
+    the archive it actually loads. This pass is the one that runs without a
+    build, so a map edit that outgrows a buffer shows up in the same minute
+    as the script checks instead of at the next full build.
+    """
+    import importlib.util
+
+    def constant(rel, name):
+        text = open(os.path.join(root, rel), encoding="utf-8").read()
+        match = re.search(rf"^#define {name}\s+(\S+)", text, re.M)
+        return int(match.group(1), 0)
+
+    max_width = constant("include/constants/field/map_matrix.h", "MAP_MATRIX_MAX_WIDTH")
+    max_height = constant("include/constants/field/map_matrix.h", "MAP_MATRIX_MAX_HEIGHT")
+    max_name = constant("include/constants/field/map_matrix.h", "MAP_MATRIX_MAX_NAME_LENGTH")
+    events_capacity = constant("include/constants/field/field_data.h", "ZONE_EVENTS_BUFFER_SIZE")
+    init_capacity = constant("include/constants/field/field_data.h", "INIT_SCRIPTS_BUFFER_SIZE")
+    errs = []
+
+    groups_path = os.path.join(root, "res/field/maps/groups.json")
+    if os.path.exists(groups_path):
+        groups = json.load(open(groups_path, encoding="utf-8"))
+        for i, group in enumerate(groups):
+            maps = group.get("maps") or []
+            height = len(maps)
+            width = len(maps[0]) if height else 0
+            where = f"field_data: res/field/maps/groups.json: matrix {i} ({group.get('id')})"
+            if not width or not height or width > max_width or height > max_height or width * height > max_width * max_height:
+                errs.append(f"{where} is {width}x{height}, outside {max_width}x{max_height}")
+            if len(group.get("name") or "") > max_name:
+                errs.append(f"{where} has a {len(group['name'])}-byte model name prefix, past {max_name}")
+            for key in ("headers", "altitudes", "maps"):
+                grid = group.get(key) or []
+                if grid and (len(grid) != height or any(len(row) != width for row in grid)):
+                    errs.append(f"{where} {key} grid does not match its {width}x{height} maps")
+            # Modes that preload terrain attributes have their own small
+            # index: the Underground reads 225 cells and 16 blocks, Tower
+            # and colosseum rooms read one block. Ordinary maps keep 900.
+            separate = 16 if group.get("id") == "Underground" else 1 if str(group.get("id") or "").startswith("BattleTower_") else None
+            if separate is not None:
+                ids = [v for row in maps for v in row]
+                if len(ids) > 225 or len(set(ids)) != separate:
+                    errs.append(f"{where} has {len(ids)} cells and {len(set(ids))} distinct blocks, but its mode reads at most 225 cells and exactly {separate}")
+            if i == 0 and (width != max_width or height != max_height or not group.get("headers")):
+                errs.append(f"{where} must stay {max_width}x{max_height} with headers, because the town map copies that grid whole")
+
+    # Land files go through the packer's own validator, so the static pass
+    # and the build can never disagree about a section.
+    spec = importlib.util.spec_from_file_location(
+        "compress_land_data", os.path.join(root, "tools/scripts/compress_land_data.py"))
+    land = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(land)
+    for path in sorted(glob.glob(os.path.join(root, "res/field/mapmodels/data/*.bin"))):
+        try:
+            land.validate_land_data(open(path, "rb").read())
+        except ValueError as e:
+            errs.append(f"field_data: {os.path.relpath(path, root)}: {e}")
+
+    # Event records are a file format: BgEvent, ObjectEvent, WarpEvent and
+    # CoordEvent in include/struct_defs/events.h, each preceded by its count.
+    strides = {"bg_events": 20, "object_events": 32, "warp_events": 12, "coord_events": 16}
+    for path in sorted(glob.glob(os.path.join(root, "res/field/maps/*/events.json"))):
+        try:
+            data = json.load(open(path, encoding="utf-8"))
+        except Exception:
+            continue  # json_data already reports the parse failure
+        rel = os.path.relpath(path, root)
+        size = 16 + sum(len(data.get(key) or []) * stride for key, stride in strides.items())
+        if size > events_capacity:
+            errs.append(f"field_data: {rel}: zone events pack to {size} bytes, past the {events_capacity}-byte buffer")
+        if len(data.get("warp_events") or []) > 256:
+            errs.append(f"field_data: {rel}: {len(data['warp_events'])} warp events, past the 256 warp IDs")
+
+    entry_commands = ("InitScriptEntry_OnFrameTable", "InitScriptEntry_OnTransition",
+                      "InitScriptEntry_OnResume", "InitScriptEntry_OnLoad")
+    init_files = sorted(glob.glob(os.path.join(root, "res/field/maps/*/init.s")))
+    init_files += sorted(glob.glob(os.path.join(root, "res/field/scripts/init_*.s")))
+    for path in init_files:
+        commands = [strip_comment(line).split()[0] for line in read_lines(path) if strip_comment(line)]
+        if "InitScriptEnd" not in commands:
+            continue
+        size = sum(5 for c in commands if c in entry_commands)
+        size += commands.count("InitScriptEntryEnd")
+        size += 6 * commands.count("InitScriptGoToIfEqual")
+        size += 2 * commands.count("InitScriptFrameTableEnd")
+        size = (size + 3) & ~3
+        rel = os.path.relpath(path, root)
+        if commands.count("InitScriptEntryEnd") != 1:
+            errs.append(f"field_data: {rel}: init scripts need exactly one InitScriptEntryEnd")
+        if size > init_capacity:
+            errs.append(f"field_data: {rel}: init scripts pack to {size} bytes, past the {init_capacity}-byte buffer")
+
+    return errs
+
+
+def check_saved_objects(root):
+    """Check each map against the 64 map objects a save can hold.
+
+    Border clones and the follower never reach the save. The player always
+    does, a script or gym camera can, and a few maps spawn their own
+    objects on top of the authored ones. Those reserves are the caps the
+    spawning code itself enforces:
+
+      Veilstone Gym       20 tire stacks and punching bags
+      Distortion World    19 managed objects, 32 moving-platform animators
+                          and 6 puzzle actors (four stones, shadow, echo)
+
+    A map fails only when the objects that are certainly there together
+    already overflow, meaning the player plus authored events with no
+    hidden flag and the guaranteed dynamic objects. Counting every
+    authored event at once isn't proof of anything, because story casts
+    are routinely mutually exclusive, so that larger number is reported
+    for review instead of failing the check.
+    """
+    capacity = 64
+    errs = []
+    for path in sorted(glob.glob(os.path.join(root, "res/field/maps/*/events.json"))):
+        try:
+            data = json.load(open(path, encoding="utf-8"))
+        except Exception:
+            continue
+        name = os.path.basename(os.path.dirname(path))
+        events = data.get("object_events") or []
+        # The loader always adds a scriptless event, and it adds a scripted
+        # one unless its hidden flag is set. Flag 0 is never set.
+        certain = sum(1 for e in events
+                      if not e.get("script") or str(e.get("hidden_flag") or "0") == "0")
+        guaranteed = 20 if name == "veilstone_city_gym" else 0
+        reserve = guaranteed
+        if name.startswith(("distortion_world", "dw_")):
+            reserve = 19 + 32 + 6
+        proven = 1 + certain + guaranteed
+        conservative = 1 + 1 + len(events) + reserve  # player and a camera included
+        rel = os.path.relpath(path, root)
+        if proven > capacity:
+            errs.append(f"saved_objects: {rel}: {proven} map objects are certainly present "
+                        f"together, past the {capacity} a save holds")
+        elif conservative > capacity:
+            print(f"saved_objects: review {rel}: {conservative} if every authored event, a "
+                  f"camera and the full dynamic reserve coexisted ({proven} proven)")
+    return errs
+
+
 def check_canalave_harbor_trees(root):
     """MAP_048's custom trees must use tree01 the way the stock trees do.
 
@@ -750,11 +915,391 @@ def check_bgm_restore(root):
     return errs
 
 
+def check_dialogue_scroll(root):
+    """Visible text must stay inside the two-row field message box.
+
+    The box is two rows high. A scroll (\\f) leaves the printer on the
+    bottom row, so a newline after it moves off the bottom and the
+    glyphs are clipped, even though the buffered text looks fine to a
+    headless test. Only messages that scroll are dialogue in this sense;
+    descriptions and other taller windows legitimately use more rows.
+    Line width isn't judged here, because the font is proportional and a
+    character count would flag good lines; captures cover that.
+    """
+    errs = []
+    for path in sorted(glob.glob(os.path.join(root, "res/text/*.json"))):
+        try:
+            data = json.load(open(path, encoding="utf-8"))
+        except Exception:
+            continue
+        for msg in data.get("messages", []):
+            text = msg.get("en_US", "")
+            if isinstance(text, list):
+                text = "".join(text)
+            if "\f" not in text:
+                continue
+            row = 0
+            for char in text:
+                if char == "\r":
+                    row = 0
+                elif char == "\f":
+                    row = 1
+                elif char == "\n":
+                    row += 1
+                elif row > 1 and not char.isspace():
+                    errs.append(f"dialogue_scroll: {os.path.relpath(path, root)}: "
+                                f"{msg.get('id')} puts {char!r} on a third row after a scroll")
+                    break
+    return errs
+
+
+def _enum_values(path):
+    """A generated/*.txt enum: sequential values, with `NAME = ALIAS|number` overrides."""
+    values, nxt = {}, 0
+    if not os.path.exists(path):
+        return values
+    for raw in read_lines(path):
+        line = raw.split("#")[0].strip()
+        if not line:
+            continue
+        if "=" in line:
+            name, _, rhs = line.partition("=")
+            name, rhs = name.strip(), rhs.strip()
+            if rhs.lstrip("-").isdigit():
+                value = int(rhs, 0)
+            elif rhs in values:
+                value = values[rhs]
+            else:
+                continue
+        else:
+            name, value = line, nxt
+        values[name] = value
+        nxt = value + 1
+    return values
+
+
+def check_vars_flags(root):
+    """References have to land in storage, even though the declaration list runs past it.
+
+    generated/vars_flags.txt names flags up to 4095 while the save holds 2912, so this checks
+    uses and leaves the placeholder declarations alone. The namespaces stay distinct: flag 0
+    means no flag, 1..2911 are saved, 64 transient flags share the first variable numbers,
+    saved variables are [VARS_START, VARS_END), a field script's locals end at VAR_LAST_TALKED
+    and a frontier script gets a few more of its own. Numeric operands and the trainer and
+    hidden-item ranges that code derives flags from get the same treatment.
+    """
+    ids = _enum_values(os.path.join(root, "generated", "vars_flags.txt"))
+    trainers = _enum_values(os.path.join(root, "generated", "trainers.txt"))
+    if not ids:
+        return []
+    errs = []
+    starts, ends = ids["VARS_START"], ids["VARS_END"]
+
+    def flag_ok(v):
+        return v == 0 or 1 <= v < 2912 or starts <= v < starts + 64
+
+    def var_ok(v, frontier=False):
+        return starts <= v < ends or ids["SCRIPT_LOCAL_VARS_START"] <= v <= (ids["SCRIPT_LOCAL_VARS_START"] + 19 if frontier else ids["SCRIPT_LOCAL_VARS_END"])
+
+    # Ranges code derives flags from, checked before a script can ask for one of them.
+    if trainers and ids["TRAINER_DEFEATED_FLAGS_START"] + trainers["MAX_TRAINERS"] - 1 > ids["TRAINER_DEFEATED_FLAGS_END"]:
+        errs.append("vars_flags: generated/trainers.txt: MAX_TRAINERS runs past the defeated-trainer flags")
+    if not flag_ok(ids["HIDDEN_ITEM_FLAGS_END"]) or ids["HIDDEN_ITEM_FLAGS_END"] >= ids["TRAINER_DEFEATED_FLAGS_START"]:
+        errs.append("vars_flags: generated/vars_flags.txt: the hidden-item flags leave their range")
+
+    # Operand roles come from the macro parameters themselves, so a destination in any
+    # position is checked, and the two VMs keep separate namespaces.
+    def dest_ok(v, frontier):
+        return ids["SCRIPT_LOCAL_VARS_START"] <= v <= ids["SCRIPT_LOCAL_VARS_START"] + 19 if frontier else var_ok(v)
+    roles = {}
+    for inc, frontier in (("asm/macros/scrcmd.inc", False), ("asm/macros/frscrcmd.inc", True)):
+        for line in read_lines(os.path.join(root, inc)):
+            m = re.match(r"\s*\.macro\s+(\w+)\s*(.*)", line)
+            if not m: continue
+            params = [x.strip().split("=")[0] for x in m.group(2).split(",") if x.strip()]
+            roles[(frontier, m.group(1))] = [(i, "flag" if p == "flagID" else "value" if p in ("valueOrVarID","lower","upper") else "dest")
+                for i, p in enumerate(params) if p == "flagID" or p.startswith("dest") or p in
+                ("countdownVarID", "selectedOptionVar", "successVar", "varID", "varID1", "varID2", "valueOrVarID", "lower", "upper")]
+    # Indirect and saved-only roles the parameter names can't say.
+    for fr in (False, True):
+        roles[(fr,"SetVarFromVar")]=[(0,"dest"),(1,"dest")]
+        roles[(fr,"SetFlagFromVar")]=[(0,"dest")]
+        roles[(fr,"CheckFlagFromVar")]=[(0,"dest"),(1,"dest")]
+        roles[(fr,"GetSystemVar")]=[(0,"saved"),(1,"dest")]
+        roles[(fr,"SetSystemVar")]=[(0,"saved")]
+        roles[(fr,"InitScriptGoToIfEqual")]=[(0,"event"),(1,"event")]
+    no_result = {"BT_FUNC_RESET_SYSTEM","BT_FUNC_CLEAR_SAVE","BT_FUNC_SET_COMMUNICATION_CLUB_ACCESSIBLE",
+        "BT_FUNC_CLEAR_COMMUNICATION_CLUB_ACCESSIBLE","BT_FUNC_UNK_11","BT_FUNC_SELECT_POKEMON",
+        "BT_FUNC_UPDATE_GAME_RECORDS","BT_FUNC_UPDATE_GAME_RECORDS_AND_JOURNAL","BT_FUNC_QUICKSAVE",
+        "BT_FUNC_INIT_STAT_TRAINERS","BT_FUNC_UNK_47","BT_FUNC_SET_PARTNER_ID","BT_FUNC_PICK_OPPONENT_TRAINERS",
+        "BT_FUNC_CLEAR_BUFFER","BT_FUNC_SET_BEAT_PALMER","BT_FUNC_SET_OPPONENT_TEAMS","BT_FUNC_UNK_42"}
+    files = []
+    for pat in ("res/field/**/*.s", "res/**/*.json", "src/**/*.c", "include/**/*.h"):
+        files += glob.glob(os.path.join(root, pat), recursive=True)
+    trainer_cmds = ("SetTrainerFlag", "ClearTrainerFlag", "CheckTrainerFlag")
+    for path in sorted(files):
+        rel = os.path.relpath(path, root)
+        frontier = "frontier_scripts" in rel
+        lines = read_lines(path)
+        local = dict(ids)
+        for _ in range(8):  # follow constant chains
+            for line in lines:
+                m = re.match(r"\s*#define\s+([A-Za-z_]\w*)\s+([A-Za-z_]\w*|0x[0-9A-Fa-f]+|\d+)\b", line)
+                if m and (m.group(2) in local or m.group(2)[0].isdigit()):
+                    local[m.group(1)] = local.get(m.group(2), int(m.group(2), 0) if m.group(2)[0].isdigit() else None)
+        def resolve(tok):
+            tok = tok.strip().strip('"')
+            return local.get(tok) if tok in local else int(tok, 0) if re.fullmatch(r"0x[0-9A-Fa-f]+|\d+", tok) else None
+        body = re.sub(r"/\*.*?\*/", "", "\n".join(lines), flags=re.S)
+        for i, line in enumerate(body.splitlines(), 1):
+            s = strip_comment(line)
+            if not s or s.startswith("#define"):
+                continue
+            if path.endswith(".s") and not frontier and re.search(r"\bFR_VAR_\w+\b", s):
+                errs.append(f"vars_flags: {rel}:{i}: frontier variable in a field script: {s}")
+            for name in re.findall(r"\b(?:FLAG|VAR|FR_VAR)_\w+\b", s):
+                if name not in ids: continue
+                v = ids[name]
+                ok = flag_ok(v) if name.startswith("FLAG") else ids["SCRIPT_LOCAL_VARS_START"] <= v <= ids["SCRIPT_LOCAL_VARS_START"] + 19 if name.startswith("FR_") else var_ok(v)
+                if not ok:
+                    errs.append(f"vars_flags: {rel}:{i}: {name} is {v}, which has no storage")
+            if path.endswith(".json"):
+                for field, tok in re.findall(r'"(hidden_flag|flag|var|hidden_item)":\s*("[^"]+"|\d+)', s):
+                    v = resolve(tok)
+                    if v is not None and not (starts <= v < ends if field == "var" else flag_ok(v)):
+                        errs.append(f"vars_flags: {rel}:{i}: {field} {tok} has no storage")
+                continue
+            if path.endswith((".c", ".h")):
+                for fn, tok in re.findall(r"\b(VarsFlags_(?:SetFlag|ClearFlag|CheckFlag|GetFlagChunk|GetVarAddress)|FieldSystem_(?:SetFlag|ClearFlag|CheckFlag|GetVarPointer))\([^,]+,\s*(0x[0-9A-Fa-f]+|\d+|[A-Z_]\w*)\)", s):
+                    v = resolve(tok)
+                    if v is not None and not ((starts <= v < ends if fn.endswith("GetVarAddress") else var_ok(v)) if fn.endswith(("GetVarAddress","GetVarPointer")) else flag_ok(v)):
+                        errs.append(f"vars_flags: {rel}:{i}: {fn} {tok} has no storage")
+                continue
+            m = re.match(r"(\w+)\s+(.*)", s)
+            if not m: continue
+            cmd, args = m.group(1), [a.strip() for a in m.group(2).split(",")]
+            if cmd in trainer_cmds and args:
+                v = None if args[0].startswith(("VAR_","FR_")) else trainers.get(args[0], resolve(args[0]))
+                if v is not None and not 0 <= v < trainers.get("MAX_TRAINERS", 0):
+                    errs.append(f"vars_flags: {rel}:{i}: {cmd} {args[0]} has no defeated flag")
+            for pos, role in roles.get((frontier, cmd), roles.get((False, cmd), [])):
+                if pos >= len(args): continue
+                if cmd == "CallBattleTowerFunction" and args and args[0] in no_result: continue
+                # CompareVar varID is a read: literals below VARS_START are fine there.
+                if cmd == "MessageVar": continue
+                v = resolve(args[pos])
+                if v is None: continue
+                # After macro expansion: a value the macro treats as a variable needs storage,
+                # anything else stays a plain literal.
+                in_var_branch = v >= 0x8000 if frontier else starts <= v <= ends or ids["SCRIPT_LOCAL_VARS_START"] <= v <= ids["SCRIPT_LOCAL_VARS_END"]
+                ok = flag_ok(v) if role == "flag" else starts <= v < ends if role == "saved" else v < starts or starts <= v < ends if role == "event" else dest_ok(v, frontier) if in_var_branch else True if role == "value" else dest_ok(v, frontier)
+                if v is not None and not ok:
+                    errs.append(f"vars_flags: {rel}:{i}: {cmd} operand {pos + 1} {args[pos]} is not valid {role} storage")
+    return errs
+
+# A gift call is safe when the script checked room nearby, or branches on the helper's answer
+# before it sets a flag. Scenes that check at their trigger sit too far from the call for that
+# window, so they are named here with the check that protects them; the rest of the audit is
+# classified rather than silently skipped.
+_GIFT_PREFLIGHTED = {
+    "LakeVerity_Arc1ReturnScene": "CanFitItem ITEM_ECLIPSE_SHARD",
+    "SandgemTownLab_OnFrame_GetPokedexStart": "CanFitItem ITEM_PORTAL_READER",
+    "SandgemTownLab_EnableNationalDex": "GoToIfCannotFitItem ITEM_POKE_RADAR",
+    "Route202_CheckStartCatchingTutorial": "GoToIfCannotFitItem ITEM_TOWN_MAP",
+    "Route207_GiveVsSeeker": "GoToIfCannotFitItem ITEM_VS_SEEKER",
+    "Route210South_AcceptOldCharm": "GoToIfCannotFitItem ITEM_OLD_CHARM",
+    "SunyshoreCity_GiveWaterfall": "GoToIfCannotFitItem ITEM_HM07",
+    "SolaceonTownPokemonNewsPress_GiveRewardHelpAgainTomorrow": "GoToIfCannotFitItem VAR_0x8004, 3",
+    "SolaceonTownPokemonNewsPress_GiveReward": "GoToIfCannotFitItem VAR_0x8004, 3",
+}
+_GIFT_CLASSIFIED = {
+    # Stock scenes the story removed, kept so script numbering doesn't move
+    "EternaCity_CynthiaGiveCut", "FloaromaMeadow_DefeatedGrunts", "FloaromaMeadow_ItemWorksKey",
+    "JubilifeCity_LookerGiveVSRecorderAndLeave", "JubilifeCity_GiveFashionCaseAndAccessories",
+    "Route202_GivePokeballs", "Route204North_Arc2OnFrameResonatorDisabled",
+    "SandgemTown_Unused_Arc1StockTour", "TrainersSchool_Rival",
+    "TwinleafTownPlayerHouse1F_ReceiveParcel", "ValorLakefront_UseMedicineOnPsyduck",
+    # Not story gifts: a shard trade, and the Gracidea, which is offered again until it's held
+    "FuegoIronworksBuilding_Trade1StarPiece", "FuegoIronworksBuilding_Trade10StarPieces",
+    "FloaromaTown_Beauty", "SandgemTownLab_ReaderFailed",
+}
+
+
+def check_story_gifts(root):
+    """No reachable one-time gift may claim success after a full bag refused it."""
+    errs = []
+    for path in sorted(glob.glob(os.path.join(root, "res/field/**/*.s"), recursive=True)):
+        lines = read_lines(path)
+        rel = os.path.relpath(path, root)
+        label = "?"
+        for i, line in enumerate(lines):
+            m = re.match(r"^([A-Za-z0-9_]+):", line)
+            if m:
+                label = m.group(1)
+            if not re.search(r"\b(AddItem|CommonScript_AddItemQuantity\w*)\b", line):
+                continue
+            if "ScriptEntry" in line or "Internal" in line or line.strip().endswith(":"):
+                continue
+            if "CommonScript_Internal" in label or label in _GIFT_CLASSIFIED:
+                continue
+            nxt = next((x.strip() for x in lines[i + 1:i + 4] if x.strip()), "")
+            if nxt.startswith("GoToIfEq VAR_RESULT, FALSE"):
+                continue
+            # The fit check has to name this grant's item, not some unrelated one nearby.
+            m2 = re.search(r"\bAddItem\s+(ITEM_\w+|VAR_\w+)", line) or next(
+                (re.search(r"SetVar VAR_0x8004, (ITEM_\w+|VAR_\w+)", x) for x in reversed(lines[max(0,i-45):i]) if "SetVar VAR_0x8004" in x), None)
+            item = m2.group(1) if m2 else None
+            if item and any(("CannotFitItem" in x or "CanFitItem" in x) and (item in x or "VAR_0x8004" in x or "LOCAL_VAR_" in x) for x in lines[max(0, i - 45):i]):
+                continue
+            if not item and any("CannotFitItem" in x for x in lines[max(0, i - 12):i]):
+                continue  # item arrives in a local alias; the check sits in this label
+            if label in _GIFT_PREFLIGHTED and any(_GIFT_PREFLIGHTED[label] in x for x in lines):
+                continue
+            errs.append(f"story_gifts: {rel}:{i + 1}: {label} gives an item without room or a failure branch")
+        for i, line in enumerate(lines):
+            if "AddUniqueItemPair" in line and not any("GoToIfEq VAR_RESULT, FALSE" in x for x in lines[i+1:i+3]):
+                errs.append(f"story_gifts: {rel}:{i + 1}: unique pair without a failure branch")
+    for rel, needles in (("res/field/maps/route_202/scripts.s", ("ITEM_TOWN_MAP", "ITEM_POKE_BALL")),
+                         ("res/field/maps/veilstone_city/scripts.s", ("AddUniqueItemPair ITEM_KEY_STONE",))):
+        text = "\n".join(read_lines(os.path.join(root, rel))) if os.path.exists(os.path.join(root, rel)) else ""
+        if text:
+            for n in needles:
+                if n == "ITEM_POKE_BALL" and not any("CannotFitItem" in x and n in x for x in text.splitlines()):
+                    errs.append(f"story_gifts: {rel}: ball preflight is gone")
+                elif n not in text:
+                    errs.append(f"story_gifts: {rel}: {n} grant is gone")
+    return errs
+
+
 def check_admin_win(root):
     """tools/battle/test_admin_win.py owns the invariants; its live half needs a build."""
     import subprocess
     tool = os.path.join(root, "tools", "battle", "test_admin_win.py")
     if not os.path.exists(tool):
+        return []
+    r = subprocess.run([sys.executable, tool], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    return [line for line in (r.stdout + r.stderr).splitlines() if line.strip()] if r.returncode else []
+
+
+def check_learnsets(root):
+    """Level-up learnsets fit the counted member and name real moves.
+
+    The packer and the game share one encoder/decoder, so this mirrors its
+    invariants where an author sees them early: at most 254 entries (the
+    reminder counts rows in a byte, Cancel included), real levels, and moves
+    that exist. Order and duplicates are the author's business.
+    """
+    errs = []
+    moves = load_consts(root, "generated/moves.txt")
+    for path in sorted(glob.glob(os.path.join(root, "res/pokemon/**/data.json"), recursive=True)):
+        rel = os.path.relpath(path, root)
+        try:
+            d = json.load(open(path, encoding="utf-8"))
+        except Exception:
+            continue  # json_data reports it
+        learnset = (d.get("learnset") or {}).get("by_level")
+        if learnset is None:
+            errs.append(f"learnsets: {rel}: no learnset.by_level"); continue
+        if len(learnset) > 254:
+            errs.append(f"learnsets: {rel}: {len(learnset)} level-up moves, the limit is 254")
+        for i, entry in enumerate(learnset):
+            if not (isinstance(entry, list) and len(entry) == 2):
+                errs.append(f"learnsets: {rel}: by_level[{i}] isn't a [level, move] pair"); continue
+            level, move = entry
+            if not isinstance(level, int) or isinstance(level, bool) or not 1 <= level <= 100:
+                errs.append(f"learnsets: {rel}: by_level[{i}] level {level!r} isn't 1..100")
+            if move not in moves or move in ("MOVE_NONE", "MAX_MOVES"):
+                errs.append(f"learnsets: {rel}: by_level[{i}] move {move!r} isn't a real move")
+    return errs
+
+
+def check_move_traits(root):
+    """Sound and punch traits name real categories, once each.
+
+    Traits feed a generated lookup beside the packed move table, so a typo
+    here would quietly unclassify a move. The trainer AI keeps its own
+    Soundproof list without Hyper Voice; test_move_traits.py compares the
+    two classifications move by move.
+    """
+    errs = []
+    traits = load_consts(root, "generated/move_traits.txt")
+    for path in sorted(glob.glob(os.path.join(root, "res/moves/*/data.json"))):
+        rel = os.path.relpath(path, root)
+        try:
+            d = json.load(open(path, encoding="utf-8"))
+        except Exception:
+            continue
+        listed = d.get("traits", [])
+        if not isinstance(listed, list):
+            errs.append(f"move_traits: {rel}: traits isn't a list"); continue
+        for trait in listed:
+            if trait not in traits:
+                errs.append(f"move_traits: {rel}: unknown trait {trait!r}")
+        if len(set(listed)) != len(listed):
+            errs.append(f"move_traits: {rel}: a trait is listed twice")
+    return errs
+
+
+def check_poketch_unload(root):
+    """A Poketch app frees its own data before it tells the system it has
+    unloaded, so the notification has to go through a pointer the app cached
+    first. Reading appData->poketchSys at the call is a use after free, and
+    the arena allocator usually leaves the bytes looking right."""
+    errs = []
+    for path in sorted(glob.glob(os.path.join(root, "src/applications/poketch/**/main.c"),
+                                 recursive=True)):
+        rel = os.path.relpath(path, root)
+        lines = read_lines(path)
+        for i, line in enumerate(lines):
+            if re.search(r"NotifyAppUnloaded\(\w+->poketchSys\)", line):
+                errs.append(f"poketch_unload: {rel}:{i+1}: reads the owner out of freed app data")
+            if "NotifyAppUnloaded(poketchSys)" in line and not any(
+                    "PoketchSystem *poketchSys =" in prev for prev in lines[max(0, i - 5):i]):
+                errs.append(f"poketch_unload: {rel}:{i+1}: no cached owner pointer before the free")
+    return errs
+    return errs
+
+
+def check_battle_scripts(root):
+    """Call depth needs assembled members, so the build owns it. Here we only
+    make sure a new command or macro hasn't left the decoder blind."""
+    import subprocess
+    tool = os.path.join(root, "tools", "battle", "check_battle_scripts.py")
+    if not os.path.exists(tool):
+        return []
+    r = subprocess.run([sys.executable, tool, "--root", root, "--layouts-only"],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    return [line for line in r.stderr.splitlines() if line.strip()] if r.returncode else []
+    return errs
+
+
+def check_camera_zone_activity(root):
+    """Terrain skipping switches off while a camera zone moves the view, so
+    FieldCameraZones_IsActive has to look at every delta a zone can apply."""
+    rel = "src/overlay005/field_camera_zones.c"
+    path = os.path.join(root, rel)
+    if not os.path.exists(path):
+        return []
+    text = "\n".join(read_lines(path))
+    state = re.search(r"typedef struct CameraZoneState \{(.*?)\} CameraZoneState;", text, re.S)
+    query = re.search(r"BOOL FieldCameraZones_IsActive\(void\)\s*\{(.*?)\n\}", text, re.S)
+    if not state or not query:
+        return [f"terrain_bounds: {rel}: CameraZoneState or FieldCameraZones_IsActive has moved; update this check"]
+    return [f"terrain_bounds: {rel}: FieldCameraZones_IsActive doesn't look at {name}"
+            for name in re.findall(r"\b((?:cur|applied)[A-Z]\w*);", state.group(1))
+            if not re.search(rf"\b{name}\b", query.group(1))]
+
+
+def check_terrain_bounds(root):
+    """test_terrain_bounds.py compiles the runtime parser, so the check and
+    the game can never disagree about which models are provable."""
+    errs = check_camera_zone_activity(root)
+    if errs:
+        return errs
+    import shutil
+    import subprocess
+    tool = os.path.join(root, "tools", "dazzling", "test", "test_terrain_bounds.py")
+    if not os.path.exists(tool) or not shutil.which("cc"):
         return []
     r = subprocess.run([sys.executable, tool], capture_output=True, text=True, encoding="utf-8", errors="replace")
     return [line for line in (r.stdout + r.stderr).splitlines() if line.strip()] if r.returncode else []
@@ -772,6 +1317,9 @@ def check_wide_save(root):
 
 CHECKS = {
     "admin_win": check_admin_win,
+    "battle_scripts": check_battle_scripts,
+    "vars_flags": check_vars_flags,
+    "story_gifts": check_story_gifts,
     "wide_save": check_wide_save,
     "gen5_move_cam": check_gen5_move_cam,
     "route_dex": check_route_dex,
@@ -779,13 +1327,20 @@ CHECKS = {
     "text_labels": check_text_labels,
     "event_scripts": check_event_scripts,
     "json_data": check_json_data,
+    "learnsets": check_learnsets,
+    "move_traits": check_move_traits,
     "curly": check_curly,
     "waitfanfare": check_waitfanfare,
     "self_loops": check_self_loops,
     "playfanfare_sfx": check_playfanfare_sfx,
     "bgm_restore": check_bgm_restore,
     "map_integrity": check_map_integrity,
+    "field_data": check_field_data,
+    "saved_objects": check_saved_objects,
+    "terrain_bounds": check_terrain_bounds,
     "canalave_harbor_trees": check_canalave_harbor_trees,
+    "poketch_unload": check_poketch_unload,
+    "dialogue_scroll": check_dialogue_scroll,
 }
 
 def main(argv=None):

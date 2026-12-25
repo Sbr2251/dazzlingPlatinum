@@ -37,6 +37,7 @@
 #include "heap.h"
 #include "map_object.h"
 #include "math_util.h"
+#include "narc.h"
 #include "party.h"
 #include "rtc.h"
 #include "pokemon.h"
@@ -201,6 +202,148 @@ static int ForEachMon(const char *s, const char *e, const char *key, FieldSystem
     return count;
 }
 
+// ------------------------------------------------------------ validation
+// Everything a spec needs is checked here, before the task exists, so a bad
+// spec can't touch the live party, the bag, the LCRNG or the battle seed
+// override. The battle itself asserts on an empty slot, and Battle Lab runs
+// on the owner's own save, so "reject it with a message" is the only safe
+// answer to an incomplete double.
+
+static int SpecEligibleCount(const char *s, const char *e, const char *key) {
+    const char *p = FindKey(s, e, key); if (!p) return 0;
+    p = strchr(p, '['); if (!p || p >= e) return 0;
+    int count = 0;
+    while (p < e) {
+        while (p < e && *p != '{' && *p != ']') p++;
+        if (p >= e || *p == ']') break;
+        const char *q = p; int depth = 0;
+        do { if (*q == '{') depth++; else if (*q == '}') depth--; q++; } while (q < e && depth > 0);
+        char name[96];
+        const HeadlessName *sp = JsonStr(p, q, "species", name, sizeof(name))
+            ? Lookup(kHeadlessSpecies, kHeadlessSpeciesCount, name, "SPECIES_") : NULL;
+        // BuildMon drops an unknown species, and an egg can't battle.
+        if (sp && sp->id != 0 && strcmp(sp->name, "SPECIES_EGG") && strcmp(sp->name, "SPECIES_BAD_EGG")) count++;
+        p = q;
+    }
+    return count > MAX_PARTY_SIZE ? MAX_PARTY_SIZE : count;
+}
+
+static int SpecPartyCount(const char *s, const char *e, const char *key, const char *alias) {
+    int count = SpecEligibleCount(s, e, key);
+    return count ? count : SpecEligibleCount(s, e, alias);
+}
+
+typedef struct {
+    char type[32];
+    u32 battleType;      // final type, trainer record included
+    int totem;
+    int trainerIDs[4];   // by battler, 0 where the shape reads no record
+    int slotParty[4];    // DTO party that owns each battler slot, -1 inactive
+    int partyCount[4];   // eligible mons each DTO party will really hold
+    const char *partyName[4];
+    int realParties;     // trainer parties stay real instead of coming from the spec
+    int partnerWild;
+} ResolvedSpec;
+
+// Work out the battle the game will really run, once. The checker and the
+// launch both use this result, because the names in a spec aren't enough: a
+// trainer record can turn a plain trainer battle into a double, a redundant
+// double flag changes nothing, and only battle_main.c's branches say which
+// party owns each slot. Returns NULL, or one clear message.
+static const char *ResolveSpec(const char *s, ResolvedSpec *out, char *message, size_t cap) {
+    const char *e = s + strlen(s);
+    memset(out, 0, sizeof(*out));
+    strcpy(out->type, "wild"); JsonStr(s, e, "battle_type", out->type, sizeof(out->type));
+    const char *type = out->type;
+    int b = 0;
+    int wild = !strcmp(type, "wild"), trainer = !strcmp(type, "trainer");
+    int dblName = !strcmp(type, "double"), totemName = !strcmp(type, "totem");
+    int trainerDouble = !strcmp(type, "trainer_double"), tag = !strcmp(type, "tag");
+    int partner = !strcmp(type, "partner"), partnerTrainer = !strcmp(type, "partner_trainer");
+    if (!wild && !trainer && !dblName && !totemName && !trainerDouble && !tag && !partner && !partnerTrainer) {
+        snprintf(message, cap, "start_battle: unknown battle_type %s", type); return message;
+    }
+    out->totem = totemName || (JsonBool(s, e, "totem", &b) && b);
+    int dbl = dblName || (JsonBool(s, e, "double", &b) && b);
+    if (out->totem && !wild && !dblName && !totemName) {
+        snprintf(message, cap, "start_battle: totem has no meaning with %s", type); return message;
+    }
+    // Which records the shape reads. Singles keep their documented default.
+    long ids[3] = {0, 0, 0}; int present[3];
+    const char *names[3] = {"trainer_id", "trainer_id2", "partner_id"};
+    for (int i = 0; i < 3; i++) present[i] = JsonLong(s, e, names[i], &ids[i]);
+    int reads[3] = {trainer || trainerDouble || tag || partnerTrainer,
+                    tag || partnerTrainer, partner || partnerTrainer};
+    int records = (int)NARC_GetMemberCountByIndexPair(NARC_INDEX_POKETOOL__TRAINER__TRDATA);
+    for (int i = 0; i < 3; i++) {
+        if (!reads[i]) continue;
+        if (!present[i] && !(trainer && i == 0)) {
+            snprintf(message, cap, "start_battle: %s needs %s", type, names[i]); return message;
+        }
+        if (!present[i]) ids[i] = 1;
+        if (ids[i] < 1 || (records && ids[i] >= records)) {
+            snprintf(message, cap, "start_battle: %s %ld isn't a trainer record (1-%d)",
+                     names[i], ids[i], records - 1); return message;
+        }
+    }
+    if (reads[0]) out->trainerIDs[BATTLER_ENEMY_1] = (int)ids[0];
+    if (trainerDouble) out->trainerIDs[BATTLER_ENEMY_2] = (int)ids[0];
+    if (reads[1]) out->trainerIDs[BATTLER_ENEMY_2] = (int)ids[1];
+    if (reads[2]) out->trainerIDs[BATTLER_PLAYER_2] = (int)ids[2];
+
+    // The launch type, then Trainer_Encounter's own addition: it ORs in the
+    // battle type of the last record it reads, in battler order.
+    out->battleType = trainer ? BATTLE_TYPE_TRAINER : BATTLE_TYPE_WILD_MON;
+    if (dbl || out->totem) out->battleType |= BATTLE_TYPE_DOUBLES;
+    if (trainerDouble) out->battleType = BATTLE_TYPE_TRAINER_DOUBLES;
+    if (tag) out->battleType = BATTLE_TYPE_TAG_DOUBLES;
+    if (partner) out->battleType = BATTLE_TYPE_AI_PARTNER;
+    if (partnerTrainer) out->battleType = BATTLE_TYPE_TRAINER_WITH_AI_PARTNER;
+    int last = 0;
+    for (int i = 0; i < 4; i++) if (out->trainerIDs[i]) last = out->trainerIDs[i];
+    if (last) out->battleType |= Trainer_LoadParam(last, TRDATA_BATTLE_TYPE);
+
+    out->realParties = trainerDouble || tag || partnerTrainer;
+    out->partnerWild = partner;
+    out->partyCount[0] = SpecPartyCount(s, e, "player", "player_party");
+    out->partyName[0] = "player";
+    out->partyCount[1] = SpecPartyCount(s, e, "opponent", "opponent_party");
+    out->partyName[1] = "opponent";
+    out->partyCount[3] = SpecEligibleCount(s, e, "opponent2");
+    out->partyName[3] = "opponent2";
+    out->partyName[2] = "partner_id";
+    for (int i = 1; i < 4; i++) {
+        if (out->trainerIDs[i] && (out->realParties || i == BATTLER_PLAYER_2)) {
+            out->partyCount[i] = (int)Trainer_LoadParam(out->trainerIDs[i], TRDATA_PARTY_SIZE);
+            out->partyName[i] = i == BATTLER_PLAYER_2 ? "partner_id"
+                : i == BATTLER_ENEMY_2 && !trainerDouble ? "trainer_id2" : "trainer_id";
+        }
+    }
+
+    // battle_main.c's branches, in its order.
+    for (int i = 0; i < 4; i++) out->slotParty[i] = -1;
+    if (out->battleType & BATTLE_TYPE_TAG) {
+        out->slotParty[0] = 0; out->slotParty[1] = 1; out->slotParty[2] = 0; out->slotParty[3] = 3;
+    } else if (out->battleType & BATTLE_TYPE_2vs2) {
+        for (int i = 0; i < 4; i++) out->slotParty[i] = i;
+    } else if (out->battleType & BATTLE_TYPE_DOUBLES) {
+        for (int i = 0; i < 4; i++) out->slotParty[i] = i & 1;
+        if (out->totem) out->slotParty[BATTLER_PLAYER_2] = -1;
+    } else {
+        out->slotParty[0] = 0; out->slotParty[1] = 1;
+    }
+    int need[4] = {0, 0, 0, 0};
+    for (int i = 0; i < 4; i++) if (out->slotParty[i] >= 0) need[out->slotParty[i]]++;
+    for (int i = 0; i < 4; i++) {
+        if (out->partyCount[i] < need[i]) {
+            snprintf(message, cap, "start_battle: %s needs %d eligible %s mons, and it has %d",
+                     type, need[i], out->partyName[i], out->partyCount[i]);
+            return message;
+        }
+    }
+    return NULL;
+}
+
 // ------------------------------------------------------------ task
 typedef struct {
     int state;
@@ -219,12 +362,12 @@ static BOOL FieldTask_HeadlessBattle(FieldTask *task) {
     switch (env->state) {
     case 0: {
         const char *s = env->spec; const char *e = s + strlen(s);
-        char typeStr[32] = "wild"; JsonStr(s, e, "battle_type", typeStr, sizeof(typeStr));
-        int isTrainer = strcmp(typeStr, "trainer") == 0;
-        int isTotem = strcmp(typeStr, "totem") == 0; int b = 0;
-        if (JsonBool(s, e, "totem", &b) && b) isTotem = 1;
-        int isDouble = (strcmp(typeStr, "double") == 0) || isTotem;
-        if (JsonBool(s, e, "double", &b) && b) isDouble = 1;
+        ResolvedSpec resolved; char problem[256]; int b = 0;
+        if (ResolveSpec(s, &resolved, problem, sizeof(problem))) {
+            // HeadlessBattle_Start already said this clearly; nothing can
+            // have changed between there and here, so this is only a guard.
+            fprintf(stderr, "%s\n", problem); free(env->spec); Heap_Free(env); return TRUE;
+        }
         // Player party + bag from spec. The real ones are backed up first and
         // restored when the battle ends (Battle Lab runs on the owner's own save).
         Party *party = SaveData_GetParty(fsys->saveData);
@@ -262,9 +405,8 @@ static BOOL FieldTask_HeadlessBattle(FieldTask *task) {
             } }
         }
         if (JsonBool(s, e, "key_stone", &b) && b) Bag_TryAddItem(bag, ITEM_KEY_STONE, 1, HEAP_ID_FIELD3);
-        // DTO
-        u32 battleType = isTrainer ? BATTLE_TYPE_TRAINER : BATTLE_TYPE_WILD_MON;
-        if (isDouble) battleType |= BATTLE_TYPE_DOUBLES;
+        // DTO, with the final type the checker resolved
+        u32 battleType = resolved.battleType;
         FieldBattleDTO *dto = FieldBattleDTO_New(HEAP_ID_FIELD2, battleType);
         FieldBattleDTO_Init(dto, fsys);
         // Settings-matrix overrides of the save's Options, for this battle only (the save is
@@ -303,21 +445,30 @@ static BOOL FieldTask_HeadlessBattle(FieldTask *task) {
         // Seed the battle RNG from the spec, not from elapsed field frames:
         // the same spec+seed+decisions must be deterministic (see docs).
         { long seed = 0; if (JsonLong(s, e, "seed", &seed)) { dto->seed = (u32)seed; BattleEvents_SetSeedOverride((u32)seed); } }
-        long trainerId = 0; JsonLong(s, e, "trainer_id", &trainerId);
-        if (isTrainer) {
-            dto->trainerIDs[BATTLER_ENEMY_1] = (int)(trainerId ? trainerId : 1);
-            Trainer_Encounter(dto, fsys->saveData, HEAP_ID_FIELD2);
+        int anyTrainer = 0;
+        for (int i = 0; i < 4; i++) {
+            dto->trainerIDs[i] = resolved.trainerIDs[i];
+            anyTrainer |= resolved.trainerIDs[i] != 0;
         }
-        Party_Init(dto->parties[BATTLER_ENEMY_1]);
-        int opp = ForEachMon(s, e, "opponent", fsys, dto->parties[BATTLER_ENEMY_1]);
-        if (opp == 0) opp = ForEachMon(s, e, "opponent_party", fsys, dto->parties[BATTLER_ENEMY_1]);
+        if (anyTrainer) Trainer_Encounter(dto, fsys->saveData, HEAP_ID_FIELD2);
+        int opp = 1;
+        if (resolved.partnerWild) {
+            // A partner wild encounter puts one wild mon in each enemy party.
+            opp = ForEachMon(s, e, "opponent", fsys, dto->parties[BATTLER_ENEMY_1]);
+            if (opp == 0) opp = ForEachMon(s, e, "opponent_party", fsys, dto->parties[BATTLER_ENEMY_1]);
+            opp += ForEachMon(s, e, "opponent2", fsys, dto->parties[BATTLER_ENEMY_2]);
+        } else if (!resolved.realParties) {
+            Party_Init(dto->parties[BATTLER_ENEMY_1]);
+            opp = ForEachMon(s, e, "opponent", fsys, dto->parties[BATTLER_ENEMY_1]);
+            if (opp == 0) opp = ForEachMon(s, e, "opponent_party", fsys, dto->parties[BATTLER_ENEMY_1]);
+        }
         if (opp == 0) {
             fprintf(stderr, "start_battle: no opponent mons\n"); FieldBattleDTO_Free(dto); LCRNG_SetSeed(savedLcrng);
             if (env->savedParty) { Party_Copy(env->savedParty, party); free(env->savedParty); }
             if (env->savedBag) { Bag_Copy(env->savedBag, bag); free(env->savedBag); }
             free(env->spec); Heap_Free(env); return TRUE;
         }
-        if (isTotem) {
+        if (resolved.totem) {
             dto->battleStatusMask |= BATTLE_STATUS_LEGENDARY | BATTLE_STATUS_TOTEM | BATTLE_STATUS_NO_RUNNING;
             if (JsonBool(s, e, "totem_boosted", &b) && b) dto->battleStatusMask |= BATTLE_STATUS_TOTEM_BOOSTED;
         }
@@ -386,6 +537,16 @@ int HeadlessBattle_Start(const char *line, char *reply, size_t cap) {
     } else {
         // Inline: the whole command line carries the spec fields.
         spec = malloc(strlen(line) + 1); strcpy(spec, line);
+    }
+    char problem[256];
+    ResolvedSpec resolved;
+    if (ResolveSpec(spec, &resolved, problem, sizeof(problem))) {
+        // One clear message, and nothing has moved: no task, no party or bag
+        // swap, no LCRNG seeding and no battle seed override.
+        fprintf(stderr, "%s\n", problem);
+        snprintf(reply, cap, "{\"ok\":false,\"error\":\"%s\"}", problem);
+        free(spec);
+        return 1;
     }
     // Like the field's own event start (FieldInput_Process): close the map-name
     // popup first, or its task keeps running while the field tears down and

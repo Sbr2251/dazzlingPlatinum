@@ -4,6 +4,14 @@
     {
       "id": "WifiPlazaEntrance_Text_HaveAGoodTime",
       "en_US": "Have a good time!"
+    },
+    {
+      "id": "WifiPlazaEntrance_Text_PlazaClosed",
+      "en_US": [
+        "I am sorry, but the Wi-Fi Plaza\n",
+        "has closed. I will show you back\f",
+        "to the Pokémon Center."
+      ]
     }
   ]
 }

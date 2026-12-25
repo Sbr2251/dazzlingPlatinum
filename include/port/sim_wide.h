@@ -67,6 +67,9 @@ BOOL SIM_Wide_IsWideLayout(void);
 void SIM_Wide_SetMainTouchEnabled(int enabled);
 int SIM_Wide_PollMainTouch(int *x, int *y);
 int SIM_Wide_GetMainTouchHeld(int *x, int *y);
+// TRUE while the sub-screen panel is open or opening. A requested close
+// reports FALSE at once, even while the panel is still sliding out.
+BOOL SIM_Wide_IsPanelOpen(void);
 // Native-width main-engine 2D opt-in (0 restores classic 256 pixels).
 void SIM_Wide_SetWide2DWidth(int widthPx);
 // The width a screen currently opted into, so a temporary wide overlay

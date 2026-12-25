@@ -17,6 +17,7 @@ all platform-specific code is guarded so the same paths build on macOS.
 | `SIM_SEED=<n>` | Seeds the game's RNGs (`MTRNG`/`LCRNG` in `InitRNG`) with `n` instead of the RTC/vblank-derived seed. Together with `SIM_FIXED_RTC` and identical inputs, runs are deterministic. |
 | `SIM_CONTROL=stdio` | Lockstep protocol (step 2). Implies `SIM_HEADLESS=1`. |
 | `SIM_RENDERER=gl\|gpu` | Render backend: SDL3 GPU (Metal/Vulkan; the default) or OpenGL. Env wins over the `Renderer` key in `sim_config.ini` `[General]`; a `gpu` request with no creatable GPU device falls back to `gl` with a log line. |
+| `SIM_AUDIO_CAPTURE=<file.wav>` | Lockstep only: writes the mixed sound (32,728 Hz stereo) to a WAV file, one stereo sample per mix step. Same inputs give the same file, so two builds can be compared. |
 | `SIM_WATCHDOG_SEC=<n>` | Watchdog timeout in seconds (step 4). On by default in headless mode. |
 
 Existing `SIM_DEBUG_*` automation (keys, screenshots, exit frame, save import/export) keeps
@@ -98,6 +99,7 @@ Implemented (step 2). `SIM_CONTROL=stdio` implies `SIM_HEADLESS=1`.
 | `{"cmd":"step","frames":N}` | Run N frames with no keys held. `frames` defaults to 1. |
 | `{"cmd":"press","keys":["A","UP"],"frames":N}` | Hold the named keys (`A B X Y L R START SELECT UP DOWN LEFT RIGHT`) for N frames while stepping. |
 | `{"cmd":"touch","x":X,"y":Y,"frames":N}` | Touch the bottom screen at DS coordinates (256x192) for N frames while stepping. The panel is pulsed on long touches (2 frames down, 14 frames up), so the game - which only sees a touch on the 0->1 edge - gets a fresh press every 16 frames for the whole command; a single held touch would register only on its first frame, before a touch-only battle menu (party SHIFT card, Use-next-Pokemon buttons) has finished opening. Short taps (<=10 frames) produce exactly one press, so chained menus are not double-tapped. |
+| `{"cmd":"archive_probe","action":...}` | Production archive readers for tests (learnset level-up/reminder/inheritance, held message loader, species name, heap poison); throwaway state only. |
 | `{"cmd":"reload_scripts"}` | Script hot-reload (debug): re-read the current map's scripts and text bank from disk (see "Script hot-reload" below). Errors when not in the field or while a script is running. |
 | `{"cmd":"screenshot","path":"..."}` | Write the last rendered frame to a BMP at `path`. |
 | `{"cmd":"state", ...}` | Game state (below; step 3 for the full fields). |
@@ -116,7 +118,7 @@ Example (values abbreviated):
 
 ```json
 {"ok":true,"frame":120,"perf":{
-  "cpu_frame_us":4100,"render_frame_us":3300,
+  "committed_frames":120,"cpu_frame_us":4100,"render_frame_us":3300,
   "renderer":"gpu","g2_gpu":true,"internal_scale":4,"wide":false,
   "g3":{"draws":48,"verts":912,"flushes":50,"tex_decodes":1,"tex_uploads":1,
         "total":{"draws":5200,"verts":99000,"flushes":5400,"tex_decodes":31,"tex_uploads":31}},
@@ -134,6 +136,23 @@ frame plus a `total` accumulated since process boot or the last reset. SDL GPU
 pass counters are zero on the GL backend. `audio.active_channels` is a gauge,
 not an accumulated value. `{"cmd":"perf","reset":true}` returns the
 pre-reset snapshot; a following `perf` has zero totals until another frame runs.
+
+Every control frame presents the completed frame on the SDL GPU backend and
+settles its late counters, because control otherwise runs before the main loop
+presents and the backend reports its render and copy passes only when
+presentation ends the device frame. The lockstep audio gauge arrives in the
+same gap and belongs to that same frame. The totals and the last-frame values
+therefore hold exactly the frames `committed_frames` names, with no frame's
+passes shifted into its neighbour, and neither a query nor a screenshot can
+move them. `tools/dazzling/test/test_perf_attribution.py` runs the same two
+real frames with no intermediate query, a perf query, and a state-with-perf
+query, and it requires identical replies. The reset also clears the partial and latched
+frames, so work from before it can't leak into the next window. Counters keep
+the meanings their producers give them: `g3.flushes` includes empty flushes,
+`g3.tex_uploads` counts texture cache misses, `g2.passes` is a fixed nine per
+2D engine submission, and `g2.vram_upload_bytes` is the nominal VRAM size
+rather than measured traffic. The scenario suite gates the truthful subset in
+`tools/dazzling/test/README.md`, "Rendering-work regression test".
 
 ### Live configuration
 
@@ -176,9 +195,15 @@ Implemented (step 3) in `src/port/headless_game.c`. All return
 | `{"cmd":"set_var","name":"VAR_X","value":V}` | Set a story var (field var pointer in the field, save vars otherwise). |
 | `{"cmd":"set_flag","name":"FLAG_X","value":true}` | Set/clear a flag (same storage choice as `set_var`). |
 | `{"cmd":"give_item","item":"ITEM_X","qty":N}` | Add items to the bag (`qty` defaults to 1). |
+| `{"cmd":"remove_item","item":"ITEM_X","qty":N}` | Remove items from the bag; `ok:false` when they are not there. |
 | `{"cmd":"objects"}` | Read-only list of the map objects that exist now: `{"ok":true,"objects":[{"localid":N,"name":"LOCALID_X","gfx":N,"x":X,"z":Z}]}`. Objects hidden by their `hidden_flag` (or removed by a script) are not created, so they are absent; the player is included (local id 255, no name). For visibility asserts in story tests. |
+| `{"cmd":"save_objects_state"}` | Save-capacity diagnostics: eligible and capacity counts, and hashes of the object snapshot and the Underground entry behind it. |
+| `{"cmd":"terrain_cull_state"}` | Last field frame terrain culling: whether the camera was eligible, and how many blocks were considered, drawn, culled, drawn as unverified fallbacks, or kept only for shadows. |
+| `{"cmd":"spawn_map_objects","eligible":N,"border_clones":M,"follower":1}` / `{"cmd":"clear_spawned_map_objects"}` | Debug setup for save-capacity tests. Spawns invisible objects on the player tile, optionally flagged as real border clones or carrying the follower local id, and removes them again. |
+| `{"cmd":"snapshot_field"}` | The field snapshot alone, for the save-capacity preflight test. It writes no save file.  |
 | `{"cmd":"talk","localid":"LOCALID_X"}` or `{"cmd":"talk","object":N}` | Move the player to a free adjacent tile facing the object (matching its elevation), then start the object's script exactly as the A-button interaction does (`ScriptManager_Set`). Starting it directly, rather than pressing A, makes talk deterministic: a wandering NPC can step off the faced tile before a pressed A lands. Errors when no adjacent tile is free or a script is already running. The reply includes the object's and player's positions. |
 | `{"cmd":"win_current_battle"}` | The Application window's **Win Current Battle** button. Queues the win on the live battle's context; the battle server takes it at the next point where no script, script task or player menu owns the screen, and the ending is the ordinary `subscript_battle_won` one. Replies `{"ok":true,"status":"pending"}` or `ok:false` with the reason (`no_battle`, `finished`, `link`, `playback`, `no_winner` for Safari/Pal Park/the catch tutorial). `state` carries the same status as `battle.admin_win`, plus `battle.command` and `battle.result_mask`, so a test can watch the request land. |
+| `{"cmd":"sound","action":"cry","species":"SPECIES_X"}` | Sound commands for audio tests (`src/port/headless_sound.c`), meant to be paired with `SIM_AUDIO_CAPTURE`. Actions: `status`, `stop_all` (music and effects too, so a capture holds one sound on its own), `stop_cries`, `cry` (optional `form`, `mod` of `normal`/`echo`/`faint`/`pokedex`/`chorus`/`delayed`, `pan`, `volume`, `delay`) and `preload_pokedex`. A `normal` cry reports `started`, which is the player-heap allocation result; the moderated calls swallow it and report `started:null`. Every reply carries the same status: `players` (sequences NitroSystem holds per archive player, cries first), `ticks` and `player_status` from the sequencer's sixteen sequence-player slots, `channel_status`, `cry_playing`, `bgm` and `fanfare_pause`. |
 | `{"cmd":"inspect","what":"objects\|billboards\|text\|ui\|weather\|camera"}` | Read-only subsystem diagnostics (`src/port/headless_inspect.c`). Returns `{"ok":true,"frame":N,"what":"...","data":{...}}` (see "Inspect diagnostics" below). |
 
 Names (`MAP_HEADER_*`, `VAR_*`, `FLAG_*`, `ITEM_*`, `SPECIES_*`, `DIR_*`,
@@ -198,7 +223,7 @@ hand-maintained. `LOCALID_*` ids are scoped to the current map.
  "script":{"id":N,"offset":N} | null,
  "message_waiting":true|false,
  "signpost_active":true|false,
- "party":[{"species":"SPECIES_X","species_id":N,"level":N,"hp":N,"max_hp":N,"held_item":"ITEM_X"}],
+ "party":[{"species":"SPECIES_X","species_id":N,"level":N,"hp":N,"max_hp":N,"held_item":"ITEM_X","form":N,"moves":["MOVE_X",...]}],
  "battle":{"turn":N,"waiting":true|false,
            "battlers":[{"battler":N,"species":"SPECIES_X","species_id":N,"level":N,"hp":N,"max_hp":N,"held_item":"ITEM_X"}]},
  "vars":{"VAR_X":N},"flags":{"FLAG_X":true},"bag":{"ITEM_X":N}}
@@ -235,6 +260,9 @@ hand-maintained. `LOCALID_*` ids are scoped to the current map.
 
 `{"cmd":"inspect","what":"..."}` (`src/port/headless_inspect.c`) exposes read-only
 subsystem snapshots for `objects`, `billboards`, `text`, `ui`, `weather`, and `camera`.
+The simulator answers `{"cmd":"inspect","what":"render"}` itself, with the
+effective renderer, SDL GPU driver and device (empty on GL), GPU 2D and wide
+state, internal scale, frame and 3D sizes, and which post effects ran.
 
 `{"cmd":"inspect","what":"billboards"}` returns up to 64 active billboards across
 all active `BillboardList` registries (subject to the 16 KB reply buffer, setting
@@ -275,10 +303,12 @@ Helper library and regression check:
 
 ## Script hot-reload (debug)
 
-Field scripts and their text are loaded on demand from their NARC files
-(`fielddata/script/scr_seq.narc`, `msgdata/pl_msg.narc`) every time a new
-script context starts - nothing is cached in RAM while no script is
-running. Editing a script therefore needs no game restart:
+Resident archives stay in RAM for the life of the process, and the two debug
+archives (`fielddata/script/scr_seq.narc`, `msgdata/pl_msg.narc`) read an
+owned copy from their first load rather than mapping the file. That's what
+makes an in-place rebuild safe: the running game never touches bytes the
+build is rewriting, and a reload can swap in fresh copies when you're ready.
+Every other archive keeps the mapping fast path where the platform has one.
 
 1. Edit `res/field/maps/<map>/scripts.s` (and/or its text in `res/text/`).
 2. Rebuild the script/text targets and the file-copy step that lays them
@@ -288,20 +318,34 @@ running. Editing a script therefore needs no game restart:
    (on the Mac build tree: the same target under `build_macos`; a plain
    incremental `ninja` does the same when only scripts/text changed).
 3. Reload: press **Reload Scripts** in the backtick GUI's pokeplatinum
-   window, or send `{"cmd":"reload_scripts"}` headless. The reply carries
-   the map name/id, script archive id, text bank id and the re-read sizes:
+   window, or send `{"cmd":"reload_scripts"}` headless. Both go through the
+   same path at a frame boundary, so they behave identically. The reply
+   carries the map name/id, script archive id, text bank id and the fresh
+   sizes, even when a size hasn't changed:
    `{"ok":true,"map":"MAP_HEADER_...","map_id":N,"script_archive":N,"text_bank":N,"script_bytes":N,"text_bytes":N}`.
    The next script that starts (talk, bg event, trainer sight) uses the
    rebuilt files.
 
-The reload is refused while a script is running (`"a script is running;
-reload deferred until it finishes"`; the GUI shows the same as a deferred
-message) - a running script context owns the old script buffer and message
-loader, and swapping files under it would corrupt its program counter.
-New script *labels* are resolved by their ordinal in the map's script file,
-so appending entries keeps existing script ids valid; adding a new object
-event for a new label still needs the map itself to reload (warp away and
-back), because object events load with the map.
+The two archives move as one generation. The reload reads and validates both
+candidates and the current map's members first, and only then publishes them
+together, so a missing, truncated or half-built file fails with
+`"reload failed: ..."` and leaves both archives on the generation they had.
+Handles opened before the reload — an on-demand message loader, say — keep
+reading the generation they pinned until they're freed.
+
+The reload is refused while a script is running anywhere in the field task
+chain, including below a child it called such as a map change
+(`"a script is running; reload deferred until it finishes"`; the GUI shows
+the same as a deferred message). It doesn't patch a live program counter,
+and it doesn't reload object events either: new script *labels* are resolved
+by their ordinal in the map's script file, so appending entries keeps
+existing script ids valid, while a new object event for a new label still
+needs the map itself to reload (warp away and back).
+
+`tools/dazzling/test/test_reload_scripts.py` drives this end to end, and
+`test_narc_resident.py` covers the parser, pinning and concurrent reads
+underneath it. `SIM_NARC_FORCE_HEAP=1` makes every archive read an owned copy,
+which is the Windows backing, for checking that path elsewhere.
 
 ## Asserts, crashes, watchdog
 

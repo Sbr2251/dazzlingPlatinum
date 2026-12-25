@@ -162,6 +162,29 @@ static void Task_ToggleVanish(SysTask *task, void *data);
 static void Task_PlayLevelUpAnimation(SysTask *task, void *data);
 static void Task_WaitForBattleMessagePrint(SysTask *task, void *data);
 static void Task_WaitForAlertMessagePrint(SysTask *task, void *data);
+// The intro fills every palette with the background colour, then brings
+// back what the snapshot held. Only slots that were really loaded when the
+// snapshot was taken may come back: trainer back sprites load afterwards,
+// into the next free slot, and a count guessed from the battle type
+// overwrites the hero in wild doubles and totems, where the enemy side has
+// no send-out balls. The balls are what make the counts differ at all.
+static void BattleDisplay_RestoreSavedPalettes(BattleSystem *battleSys, PaletteData *paletteData)
+{
+    const u16 *saved[2] = { BattleSystem_GetSavedBgPalettes(battleSys), BattleSystem_GetSavedObjPalettes(battleSys) };
+    u16 masks[2] = { BattleSystem_GetSavedBgPaletteMask(battleSys), BattleSystem_GetSavedObjPaletteMask(battleSys) };
+    enum PaletteBufferID buffers[2] = { PLTTBUF_MAIN_BG, PLTTBUF_MAIN_OBJ };
+
+    for (int i = 0; i < 2; i++) {
+        u16 *dest = PaletteData_GetUnfadedBuffer(paletteData, buffers[i]);
+
+        for (int slot = 0; slot < 7; slot++) {
+            if (masks[i] & (1 << slot)) {
+                MI_CpuCopy16(saved[i] + slot * PALETTE_SIZE, dest + slot * PALETTE_SIZE, PALETTE_SIZE_BYTES);
+            }
+        }
+    }
+}
+
 static void SysTask_SetupUI(SysTask *task, void *data);
 static void Task_ForgetMove(SysTask *task, void *data);
 static void Task_SetMosaic(SysTask *task, void *data);
@@ -841,6 +864,7 @@ void BattleDisplay_InitTaskSlideHealthBoxIn(BattleSystem *battleSys, BattlerData
     healthbox->selectedPartySlot = healthboxData->selectedPartySlot;
     healthbox->status = healthboxData->status;
     healthbox->caughtSpecies = healthboxData->speciesCaught;
+    healthbox->fastHPGaugeActive = FALSE;
     healthbox->delay = healthboxData->delay;
     healthbox->numSafariBalls = healthboxData->numSafariBalls;
 
@@ -1263,6 +1287,123 @@ void BattleDisplay_InitTaskFlickerBattler(BattleSystem *battleSys, BattlerData *
     SysTask_Start(Task_FlickerBattler, flickerBattlerData, 0);
 }
 
+// Instant pacing skips the time a healthbox command takes, not its result.
+// These helpers put a box in the state the animated command would have left
+// it in and draw the fields that changed, without a task, a sound, or an
+// acknowledgement of their own. They don't touch state, command, delay or
+// task_10 either, because a slide task may still own those; the next slide-in
+// initialises everything it needs for itself.
+static HealthBox *BattleDisplay_HealthboxForState(BattleSystem *battleSys, BattlerData *battlerData)
+{
+    HealthBox *healthbox = &battlerData->healthbox;
+
+    healthbox->battleSys = battleSys;
+    healthbox->battler = battlerData->battler;
+    healthbox->type = HealthBox_Type(battlerData->battlerType, BattleSystem_GetBattleType(battleSys));
+    return healthbox;
+}
+
+static void BattleDisplay_DrawHealthboxState(HealthBox *healthbox, u32 flags)
+{
+    if (healthbox->mainSprite != NULL) {
+        HealthBox_DrawInfo(healthbox, healthbox->curHP, flags);
+    }
+}
+
+void BattleDisplay_ApplyInstantHPGauge(BattleSystem *battleSys, BattlerData *battlerData, HPGaugeUpdateMessage *message)
+{
+    HealthBox *healthbox = BattleDisplay_HealthboxForState(battleSys, battlerData);
+    s64 curHP = (s64)message->curHP + (s64)message->hpCalcTemp;
+
+    // The message carries the HP the hit started from, because the rules
+    // don't commit the damage until the gauge is acknowledged.
+    healthbox->maxHP = message->maxHP;
+    healthbox->level = message->level;
+    if (message->hpCalcTemp == HP_CALC_INSTANT_ZERO || curHP < 0) {
+        healthbox->curHP = 0;
+    } else if (curHP > healthbox->maxHP) {
+        healthbox->curHP = healthbox->maxHP;
+    } else {
+        healthbox->curHP = (s32)curHP;
+    }
+    healthbox->damage = 0;
+    healthbox->hpTemp = 0;
+
+    BattleDisplay_DrawHealthboxState(healthbox, HEALTHBOX_INFO_HP_GAUGE | HEALTHBOX_INFO_CURRENT_HP);
+}
+
+void BattleDisplay_ApplyInstantExpGauge(BattleSystem *battleSys, BattlerData *battlerData, ExpGaugeUpdateMessage *message)
+{
+    HealthBox *healthbox = BattleDisplay_HealthboxForState(battleSys, battlerData);
+
+    // gainedExp is where the bar ends up inside this level, not what was
+    // added to it. At the level cap expToNextLevel is zero and the draw
+    // masks and the level check in the gauge keep the bar empty.
+    healthbox->maxExp = (s32)message->expToNextLevel;
+    healthbox->curExp = message->gainedExp > message->expToNextLevel
+        ? healthbox->maxExp
+        : (s32)message->gainedExp;
+    if (healthbox->curExp < 0) {
+        healthbox->curExp = 0;
+    }
+    healthbox->expReward = 0;
+    healthbox->expTemp = 0;
+
+    BattleDisplay_DrawHealthboxState(healthbox, HEALTHBOX_INFO_EXP_GAUGE);
+}
+
+static void BattleDisplay_ApplyStatusIcon(BattleSystem *battleSys, BattlerData *battlerData, SetStatusIconMessage *message)
+{
+    HealthBox *healthbox = BattleDisplay_HealthboxForState(battleSys, battlerData);
+
+    healthbox->status = message->status;
+    BattleDisplay_DrawHealthboxState(healthbox, HEALTHBOX_INFO_STATUS);
+}
+
+void BattleDisplay_ApplyInstantStatusIcon(BattleSystem *battleSys, BattlerData *battlerData, SetStatusIconMessage *message)
+{
+    BattleDisplay_ApplyStatusIcon(battleSys, battlerData, message);
+}
+
+static void BattleDisplay_ApplyRefresh(BattleSystem *battleSys, BattlerData *battlerData, RefreshHPGaugeMessage *message)
+{
+    HealthBox *healthbox = BattleDisplay_HealthboxForState(battleSys, battlerData);
+
+    healthbox->curHP = message->curHP;
+    healthbox->maxHP = message->maxHP;
+    healthbox->level = message->level;
+    healthbox->gender = message->gender;
+    healthbox->damage = 0;
+    healthbox->hpTemp = 0;
+    healthbox->curExp = (s32)message->curExp;
+    healthbox->maxExp = (s32)message->maxExp;
+    healthbox->expReward = 0;
+    healthbox->expTemp = 0;
+    healthbox->selectedPartySlot = message->partySlot;
+    healthbox->status = message->status;
+    healthbox->caughtSpecies = message->caughtSpecies;
+    healthbox->numSafariBalls = message->numSafariBalls;
+
+    if (healthbox->curHP < 0) {
+        healthbox->curHP = 0;
+    } else if (healthbox->curHP > healthbox->maxHP) {
+        healthbox->curHP = healthbox->maxHP;
+    }
+    if (healthbox->curExp < 0) {
+        healthbox->curExp = 0;
+    } else if (healthbox->maxExp >= 0 && healthbox->curExp > healthbox->maxExp) {
+        healthbox->curExp = healthbox->maxExp;
+    }
+
+    // The normal refresh leaves the EXP bar to the EXP command, and so does this.
+    BattleDisplay_DrawHealthboxState(healthbox, ~HEALTHBOX_INFO_EXP_GAUGE);
+}
+
+void BattleDisplay_ApplyInstantRefresh(BattleSystem *battleSys, BattlerData *battlerData, RefreshHPGaugeMessage *message)
+{
+    BattleDisplay_ApplyRefresh(battleSys, battlerData, message);
+}
+
 void BattleDisplay_InitTaskUpdateHPGauge(BattleSystem *battleSys, BattlerData *battlerData, HPGaugeUpdateMessage *message)
 {
     HealthBox *healthbox;
@@ -1279,6 +1420,7 @@ void BattleDisplay_InitTaskUpdateHPGauge(BattleSystem *battleSys, BattlerData *b
     healthbox->curHP = message->curHP;
     healthbox->maxHP = message->maxHP;
     healthbox->damage = message->hpCalcTemp;
+    healthbox->fastHPGaugeActive = FALSE;
     healthbox->level = message->level;
 
     if (message->hpCalcTemp == HP_CALC_INSTANT_ZERO) {
@@ -1436,11 +1578,7 @@ void BattleDisplay_InitTaskToggleVanish(BattleSystem *battleSys, BattlerData *ba
 
 void BattleDisplay_SetStatusIcon(BattleSystem *battleSys, BattlerData *battlerData, SetStatusIconMessage *message)
 {
-    GF_ASSERT(battlerData->healthbox.mainSprite != NULL);
-
-    battlerData->healthbox.status = message->status;
-
-    HealthBox_DrawInfo(&battlerData->healthbox, battlerData->healthbox.curHP, HEALTHBOX_INFO_STATUS);
+    BattleDisplay_ApplyStatusIcon(battleSys, battlerData, message);
     BattleController_EmitClearCommand(battleSys, battlerData->battler, message->command);
 }
 
@@ -1599,24 +1737,8 @@ void BattleDisplay_RefreshHPGauge(BattleSystem *battleSys, BattlerData *battlerD
     HealthBox *healthbox = &battlerData->healthbox;
 
     MI_CpuClearFast(&healthbox->state, sizeof(u8));
-
-    healthbox->battleSys = battleSys;
-    healthbox->battler = battlerData->battler;
-    healthbox->type = HealthBox_Type(battlerData->battlerType, BattleSystem_GetBattleType(battleSys));
     healthbox->command = message->command;
-    healthbox->curHP = message->curHP;
-    healthbox->maxHP = message->maxHP;
-    healthbox->level = message->level;
-    healthbox->gender = message->gender;
-    healthbox->damage = 0;
-    healthbox->curExp = message->curExp;
-    healthbox->maxExp = message->maxExp;
-    healthbox->selectedPartySlot = message->partySlot;
-    healthbox->status = message->status;
-    healthbox->caughtSpecies = message->caughtSpecies;
-    healthbox->numSafariBalls = message->numSafariBalls;
-
-    HealthBox_DrawInfo(healthbox, healthbox->curHP, ~HEALTHBOX_INFO_EXP_GAUGE);
+    BattleDisplay_ApplyRefresh(battleSys, battlerData, message);
     BattleController_EmitClearCommand(healthbox->battleSys, healthbox->battler, healthbox->command);
 }
 
@@ -5614,8 +5736,25 @@ static void Task_UpdateHPGauge(SysTask *task, void *data)
     case 0:
         HealthBox_CalcHP(healthbox, healthbox->damage);
         healthbox->state++;
-    case 1:
-        result = Healthbox_DrawHPBar(healthbox);
+    case 1: {
+        // Fast pacing alone bounds this command's bar. Classic, link and
+        // recorded battles keep their exact frames, Instant never starts the
+        // task, and bag items call the classic draw for themselves.
+        s32 step = 0;
+#ifdef SDK_PORT
+        if (SIM_Config_prj_BattleFastPacing()
+            && (BattleSystem_GetBattleType(healthbox->battleSys) & BATTLE_TYPE_LINK) == FALSE
+            && (BattleSystem_GetBattleStatusMask(healthbox->battleSys) & (BATTLE_STATUS_RECORDING | BATTLE_STATUS_RECORDED)) == FALSE) {
+            step = HealthBox_FastHPGaugeStep(healthbox->maxHP, healthbox->damage);
+        }
+#endif
+        result = Healthbox_DrawHPBarWithStep(healthbox, step);
+        // The last advance of a knockout reaches zero a call before curHP
+        // commits. Without this the HD card reads that zero as "no animation"
+        // and shows the starting HP again for one frame. The finishing call
+        // clears it, because curHP is the truth from there on.
+        healthbox->fastHPGaugeActive = step > 0 && result != -1;
+    }
 
         if (result == -1) {
             healthbox->state++;
@@ -6092,17 +6231,7 @@ static void SysTask_SetupUI(SysTask *task, void *data)
         }
 
         if (uiSetupTaskData->frameCount == 28) {
-            MI_CpuCopy16(BattleSystem_GetSavedBgPalettes(uiSetupTaskData->battleSys), PaletteData_GetUnfadedBuffer(paletteData, 0), PALETTE_SIZE_BYTES * 7);
-
-            if (BattleSystem_GetBattleType(uiSetupTaskData->battleSys) == BATTLE_TYPE_AI_PARTNER) {
-                MI_CpuCopy16(BattleSystem_GetSavedObjPalettes(uiSetupTaskData->battleSys), PaletteData_GetUnfadedBuffer(paletteData, 2), PALETTE_SIZE_BYTES * 5);
-            } else if (BattleSystem_GetBattleType(uiSetupTaskData->battleSys) & BATTLE_TYPE_DOUBLES) {
-                MI_CpuCopy16(BattleSystem_GetSavedObjPalettes(uiSetupTaskData->battleSys), PaletteData_GetUnfadedBuffer(paletteData, 2), PALETTE_SIZE_BYTES * 7);
-            } else if (BattleSystem_GetBattleType(uiSetupTaskData->battleSys) & BATTLE_TYPE_TRAINER) {
-                MI_CpuCopy16(BattleSystem_GetSavedObjPalettes(uiSetupTaskData->battleSys), PaletteData_GetUnfadedBuffer(paletteData, 2), PALETTE_SIZE_BYTES * 5);
-            } else {
-                MI_CpuCopy16(BattleSystem_GetSavedObjPalettes(uiSetupTaskData->battleSys), PaletteData_GetUnfadedBuffer(paletteData, 2), PALETTE_SIZE_BYTES * 4);
-            }
+            BattleDisplay_RestoreSavedPalettes(uiSetupTaskData->battleSys, paletteData);
 
             PaletteData_StartFade(paletteData, PLTTBUF_MAIN_BG_F, 0xF3FF, 0, 16, 0, fadeTarget);
             PaletteData_StartFade(paletteData, PLTTBUF_MAIN_OBJ_F, 0x3FFF, 0, 16, 0, fadeTarget);
@@ -6131,17 +6260,7 @@ static void SysTask_SetupUI(SysTask *task, void *data)
         ov12_02237F74(uiSetupTaskData->animContext);
         uiSetupTaskData->step++;
     case 5:
-        MI_CpuCopy16(BattleSystem_GetSavedBgPalettes(uiSetupTaskData->battleSys), PaletteData_GetUnfadedBuffer(paletteData, 0), PALETTE_SIZE_BYTES * 7);
-
-        if (BattleSystem_GetBattleType(uiSetupTaskData->battleSys) == BATTLE_TYPE_AI_PARTNER) {
-            MI_CpuCopy16(BattleSystem_GetSavedObjPalettes(uiSetupTaskData->battleSys), PaletteData_GetUnfadedBuffer(paletteData, 2), PALETTE_SIZE_BYTES * 5);
-        } else if (BattleSystem_GetBattleType(uiSetupTaskData->battleSys) & BATTLE_TYPE_DOUBLES) {
-            MI_CpuCopy16(BattleSystem_GetSavedObjPalettes(uiSetupTaskData->battleSys), PaletteData_GetUnfadedBuffer(paletteData, 2), PALETTE_SIZE_BYTES * 7);
-        } else if (BattleSystem_GetBattleType(uiSetupTaskData->battleSys) & BATTLE_TYPE_TRAINER) {
-            MI_CpuCopy16(BattleSystem_GetSavedObjPalettes(uiSetupTaskData->battleSys), PaletteData_GetUnfadedBuffer(paletteData, 2), PALETTE_SIZE_BYTES * 5);
-        } else {
-            MI_CpuCopy16(BattleSystem_GetSavedObjPalettes(uiSetupTaskData->battleSys), PaletteData_GetUnfadedBuffer(paletteData, 2), PALETTE_SIZE_BYTES * 4);
-        }
+        BattleDisplay_RestoreSavedPalettes(uiSetupTaskData->battleSys, paletteData);
 
         PaletteData_StartFade(paletteData, PLTTBUF_MAIN_BG_F, 0xFFFF, 0, 0, 0, 0x7FFF);
         PaletteData_StartFade(paletteData, PLTTBUF_MAIN_OBJ_F, 0x3FFF, 0, 0, 0, 0xFFFF);

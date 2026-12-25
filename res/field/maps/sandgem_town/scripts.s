@@ -20,6 +20,8 @@
     ScriptEntryEnd
 
 SandgemTown_OnTransition:
+    SetVar VAR_MAP_LOCAL_0x0F, 0
+    CallIfEq VAR_SANDGEM_TOWN_STATE, 1, SandgemTown_ArmExitLab
     SetVar VAR_CINE_CITY_PENDING, 1
     CallIfEq VAR_SANDGEM_TOWN_STATE, 1, SandgemTown_SetCounterpartPositionExitLab
     // Arc 1: Alice (local 4) waits by the lab door at 10 until the arrival scene runs.
@@ -447,7 +449,14 @@ SandgemTown_Movement_RivalLeave:
     WalkFastEast 7
     EndMovement
 
+SandgemTown_ArmExitLab:
+    // Only after the lab exchange: leaving with a full bag must not spend the escort.
+    GoToIfLt VAR_ARC1_PROGRESS, 11, SandgemTown_Arc1Return
+    SetVar VAR_MAP_LOCAL_0x0F, 1
+    Return
+
 SandgemTown_OnFrame_ExitLab:
+    SetVar VAR_MAP_LOCAL_0x0F, 0
     // Arc 1: Alice leads the player north toward Route 202. Replaces Rowan's TM27 and the
     // Pokemon Center / Mart tour (D8); the stock tour body below is left in place, unreachable.
     // Alice keeps walking west to the tile where Route 202 places her, so neither the removal

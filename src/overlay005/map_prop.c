@@ -12,6 +12,8 @@
 #include "overlay005/model_attributes.h"
 
 #include "easy3d.h"
+#include "error_handling.h"
+#include "field_data_validate.h"
 #include "fx_util.h"
 #include "gfx_box_test.h"
 #include "heap.h"
@@ -27,6 +29,8 @@ typedef struct {
     VecFx32 scale;
     int dummy28[2];
 } MapPropFile;
+
+_Static_assert(sizeof(MapPropFile) == MAP_PROP_FILE_SIZE, "land prop records are 48 bytes");
 
 MapPropManager *MapPropManager_New(const u8 heapID)
 {
@@ -83,17 +87,24 @@ void MapPropManager_ClearOne(int index, MapPropManager *mapPropManager)
     }
 }
 
-void MapPropManager_Load(NARC *landDataNARC, const int mapPropFilesSize, AreaDataManager *const areaDataManager, MapPropManager *mapPropManager, MapPropAnimationManager *mapPropAnimMan)
+void MapPropManager_Load(NARC *landDataNARC, const int landDataID, const int mapPropFilesSize, AreaDataManager *const areaDataManager, MapPropManager *mapPropManager, MapPropAnimationManager *mapPropAnimMan)
 {
     MapPropFile *mapPropFiles = NULL;
     u32 mapPropFilesCount;
+    char error[FIELD_DATA_ERROR_SIZE];
+
+    // The land header check has already seen this section, but the prop
+    // manager owns the destination array, so it settles the count itself
+    // before allocating or reading anything. Clamping here would quietly
+    // drop authored buildings.
+    if (!FieldData_ValidatePropSection(mapPropFilesSize, sizeof(MapPropFile), MAX_LOADED_MAP_PROPS, &mapPropFilesCount, error, sizeof(error))) {
+        ErrorHandling_ContentError("land_data", landDataID, error);
+        return;
+    }
 
     if (mapPropFilesSize != 0) {
         mapPropFiles = Heap_AllocAtEnd(HEAP_ID_FIELD1, mapPropFilesSize);
         NARC_ReadFile(landDataNARC, mapPropFilesSize, mapPropFiles);
-        mapPropFilesCount = mapPropFilesSize / sizeof(MapPropFile);
-    } else {
-        mapPropFilesCount = 0;
     }
 
     mapPropManager->activeCount = 0;

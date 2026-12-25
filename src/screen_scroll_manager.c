@@ -1,6 +1,7 @@
 #include "screen_scroll_manager.h"
 
 #include <nitro.h>
+#include <simulator/sim_row_effects.h>
 #include <string.h>
 
 #include "constants/heap.h"
@@ -85,6 +86,7 @@ ScreenScrollManager *ScreenScrollManager_New(enum HeapID heapID)
     ScreenScrollManager *screenScrollMgr = Heap_Alloc(heapID, sizeof(ScreenScrollManager));
     memset(screenScrollMgr, 0, sizeof(ScreenScrollManager));
     screenScrollMgr->bufferManager = BufferManager_New(heapID, screenScrollMgr->buffer1, screenScrollMgr->buffer2);
+    screenScrollMgr->rowOwner = SIM_RowEffects_NewOwner();
 
     return screenScrollMgr;
 }
@@ -98,8 +100,8 @@ void ScreenScrollManager_ScrollX(ScreenScrollManager *screenScrollMgr, u8 start,
     GF_ASSERT(screenScrollMgr);
     GF_ASSERT(screenScrollMgr->scrollTask == NULL);
 
-    screenScrollMgr->start = start;
-    screenScrollMgr->end = end;
+    screenScrollMgr->start = start < SCREEN_SCROLL_MANAGER_BUFFER_SIZE ? start : SCREEN_SCROLL_MANAGER_BUFFER_SIZE - 1;
+    screenScrollMgr->end = end < SCREEN_SCROLL_MANAGER_BUFFER_SIZE ? end : SCREEN_SCROLL_MANAGER_BUFFER_SIZE - 1;
     screenScrollMgr->scrollPos = 0;
     screenScrollMgr->scrollSpeed = speed;
     screenScrollMgr->offsetRegisterAddr = bg;
@@ -122,8 +124,8 @@ void ScreenScrollManager_ScrollY(ScreenScrollManager *screenScrollMgr, u8 start,
     GF_ASSERT(screenScrollMgr);
     GF_ASSERT(screenScrollMgr->scrollTask == NULL);
 
-    screenScrollMgr->start = start;
-    screenScrollMgr->end = end;
+    screenScrollMgr->start = start < SCREEN_SCROLL_MANAGER_BUFFER_SIZE ? start : SCREEN_SCROLL_MANAGER_BUFFER_SIZE - 1;
+    screenScrollMgr->end = end < SCREEN_SCROLL_MANAGER_BUFFER_SIZE ? end : SCREEN_SCROLL_MANAGER_BUFFER_SIZE - 1;
     screenScrollMgr->scrollPos = 0;
     screenScrollMgr->scrollSpeed = speed;
     screenScrollMgr->offsetRegisterAddr = bg;
@@ -145,14 +147,22 @@ void ScreenScrollManager_Stop(ScreenScrollManager *screenScrollMgr)
         SysTask_Done(screenScrollMgr->scrollTask);
         screenScrollMgr->scrollTask = NULL;
 
+        // The renderer owns a copy of the published table, so refilling
+        // the write buffer stops nothing on screen. Clear this owner's
+        // slot while the manager still names its background; a restart
+        // can then point the manager elsewhere without leaving the old
+        // background waving, and a replacement keeps its own rows.
+        ScreenScrollManager_ClearPublishedRows(screenScrollMgr);
+
         void *writeBuffer = BufferManager_GetWriteBuffer(screenScrollMgr->bufferManager);
-        memset(writeBuffer, screenScrollMgr->initValue, sizeof(u32) * SCREEN_SCROLL_MANAGER_BUFFER_SIZE);
+        MI_CpuFill32(writeBuffer, screenScrollMgr->initValue, sizeof(u32) * SCREEN_SCROLL_MANAGER_BUFFER_SIZE);
     }
 }
 
 void ScreenScrollManager_Delete(ScreenScrollManager *screenScrollMgr)
 {
     ScreenScrollManager_Stop(screenScrollMgr);
+    ScreenScrollManager_ClearPublishedRows(screenScrollMgr);
     ScreenScrollManager_StopDMA();
     BufferManager_Delete(screenScrollMgr->bufferManager);
     Heap_Free(screenScrollMgr);
@@ -257,5 +267,23 @@ void ScreenScrollManager_StartDMA(const ScreenScrollManager *screenScrollManager
     const void *readBuffer = BufferManager_GetReadBuffer(screenScrollManager->bufferManager);
     DC_FlushRange(readBuffer, sizeof(u32) * SCREEN_SCROLL_MANAGER_BUFFER_SIZE);
 
-    BufferManager_StartDMA(readBuffer, (void *)screenScrollManager->offsetRegisterAddr, sizeof(u32), BUFFER_MANAGER_DMA_TYPE_32BIT);
+    // The renderer gets the complete read buffer at the moment the DMA
+    // would have started, so the rows it draws are the ones this VBlank
+    // made current. The row module handles every known offset
+    // register, including the safe two-half write when the effects are
+    // off, so only unknown destinations keep the one-entry DMA.
+    if (!SIM_RowEffects_PublishScroll(screenScrollManager->rowOwner,
+            (const void *)(uPtr)screenScrollManager->offsetRegisterAddr, readBuffer)) {
+        BufferManager_StartDMA(readBuffer, (void *)screenScrollManager->offsetRegisterAddr, sizeof(u32), BUFFER_MANAGER_DMA_TYPE_32BIT);
+    }
+}
+
+void ScreenScrollManager_ClearPublishedRows(ScreenScrollManager *screenScrollMgr)
+{
+    if (screenScrollMgr == NULL) {
+        return;
+    }
+
+    SIM_RowEffects_ClearScroll(screenScrollMgr->rowOwner,
+        (const void *)(uPtr)screenScrollMgr->offsetRegisterAddr);
 }

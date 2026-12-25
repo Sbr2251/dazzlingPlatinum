@@ -9,6 +9,7 @@
 
 WifiPlazaEntrance_OnFrame:
     LockAll
+    GoTo WifiPlazaEntrance_ReturnToPokemonCenter
     GetRandom VAR_0x8000, 5
     SetVar VAR_0x8008, VAR_0x8000
     GoToIfEq VAR_0x8008, 0, WifiPlazaEntrance_WalkToWarpPanel5
@@ -180,3 +181,19 @@ WifiPlazaEntrance_Movement_AttendantFWalkToWarpPanel1:
 WifiPlazaEntrance_Movement_AttendantFWalkOnSpotNorth:
     WalkOnSpotNormalNorth
     EndMovement
+
+WifiPlazaEntrance_ReturnToPokemonCenter:
+    Message WifiPlazaEntrance_Text_PlazaClosed
+    WaitButton
+    CloseMessage
+    SetVar VAR_ENTERED_WIFI_PLAZA, 0
+    ShowObject LOCALID_PLAYER
+    GoToIfEq VAR_WIFI_PLAZA_RETURN_WARP_ID, 0, WifiPlazaEntrance_ReturnToJubilife
+    Warp VAR_WIFI_PLAZA_RETURN_WARP_ID, 5, 6, DIR_SOUTH
+    ReleaseAll
+    End
+
+WifiPlazaEntrance_ReturnToJubilife:
+    Warp MAP_HEADER_JUBILIFE_CITY_POKECENTER_B1F, 5, 6, DIR_SOUTH
+    ReleaseAll
+    End

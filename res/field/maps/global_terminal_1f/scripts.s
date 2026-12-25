@@ -92,6 +92,7 @@ GlobalTerminal1F_ReceptionistGTS:
     PlaySE SE_CONFIRM_sseq_3
     LockAll
     FacePlayer
+    GoTo GlobalTerminal1F_GTSClosed
     CheckPartyHasBadEgg VAR_RESULT
     GoToIfEq VAR_RESULT, TRUE, GlobalTerminal1F_HasBadEgg
     GoToIfSet FLAG_TALKED_TO_GLOBAL_TERMINAL_1F_RECEPTIONIST_GTS, GlobalTerminal1F_AskDoGlobalTrade
@@ -299,6 +300,7 @@ GlobalTerminal1F_Youngster:
 GlobalTerminal1F_BattleVideoRankingsMachine:
     PlaySE SE_CONFIRM_sseq_3
     LockAll
+    GoTo GlobalTerminal1F_MachineClosed
     SetVar VAR_0x8005, 3
     GoTo GlobalTerminal1F_BattleVideoRankingsMenu
     End
@@ -339,6 +341,7 @@ GlobalTerminal1F_ExplainBattleVideoRankings:
 GlobalTerminal1F_TrainerRankingsMachine:
     PlaySE SE_CONFIRM_sseq_3
     LockAll
+    GoTo GlobalTerminal1F_MachineClosed
     SetVar VAR_0x8005, 4
     GoTo GlobalTerminal1F_TrainerRankingsMenu
     End
@@ -535,3 +538,17 @@ GlobalTerminal1F_BgSign:
     End
 
     .balign 4, 0
+
+GlobalTerminal1F_GTSClosed:
+    Message GlobalTerminal1F_Text_GTSClosed
+    WaitButton
+    CloseMessage
+    ReleaseAll
+    End
+
+GlobalTerminal1F_MachineClosed:
+    Message GlobalTerminal1F_Text_MachineClosed
+    WaitButton
+    CloseMessage
+    ReleaseAll
+    End

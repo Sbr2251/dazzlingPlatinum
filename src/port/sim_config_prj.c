@@ -91,6 +91,9 @@ static int IniHandler(void* user, const char* section, const char* name,
     if(MATCH("General", "FieldFastRebuild")) {
         config->fieldFastRebuild = StringToBool(value);
     }
+    if(MATCH("General", "FieldTerrainCulling")) {
+        config->fieldTerrainCulling = StringToBool(value);
+    }
     if(MATCH("General", "FieldLoadRadius")) {
         config->fieldLoadRadius = atoi(value);
     }
@@ -169,6 +172,7 @@ void SIM_Config_prj_LoadDefaults(SIM_Config_prj_type * aConfig)
   aConfig->remasteredGraphics = TRUE;
   aConfig->particleBoost = TRUE;
   aConfig->particleBoostDensity = 3;
+  aConfig->fieldTerrainCulling = TRUE;
   aConfig->fieldLoadRadius = 5;
   aConfig->debugWideCamera = FALSE;
   aConfig->gen5FieldCamera = TRUE;
@@ -213,6 +217,7 @@ void SIM_Config_prj_SaveConfigFile(SIM_Config_prj_type * aConfig)
     fprintf(configFile, "RemasteredGraphics=%s\n", BoolToString(aConfig->remasteredGraphics));
     fprintf(configFile, "ParticleBoost=%s\n", BoolToString(aConfig->particleBoost));
     fprintf(configFile, "ParticleBoostDensity=%d\n", aConfig->particleBoostDensity);
+    fprintf(configFile, "FieldTerrainCulling=%s\n", BoolToString(aConfig->fieldTerrainCulling));
     fprintf(configFile, "FieldLoadRadius=%d\n", aConfig->fieldLoadRadius);
     fprintf(configFile, "DebugWideCamera=%s\n", BoolToString(aConfig->debugWideCamera));
     fprintf(configFile, "Gen5FieldCamera=%s\n", BoolToString(aConfig->gen5FieldCamera));
@@ -254,6 +259,11 @@ BOOL SIM_Config_prj_DoubleStep(void)
 
 BOOL SIM_Config_prj_BattleFastPacing(void) // perf-game-cache hook
 {
+    // A test that means to exercise Fast says so out loud. SIM_BATTLE_FAST
+    // selects Instant, which skips the very tasks Fast pacing speeds up.
+    if (SIM_Config_prj_EnvIsSet("SIM_TEST_BATTLE_FAST_PACING")) {
+        return TRUE;
+    }
     // Automation and replay goldens retain the exact classic frame counts even
     // when a developer's interactive config enables fast pacing.
     if (SIM_Config_prj_EnvIsSet("SIM_HEADLESS") || SIM_Config_prj_EnvIsSet("SIM_CONTROL")) {
@@ -267,6 +277,15 @@ static BOOL SIM_Config_prj_EnvIsSet(const char *name)
 {
     const char *value = getenv(name);
     return value != NULL && value[0] == '1';
+}
+
+BOOL SIM_Config_prj_FieldTerrainCulling(void)
+{
+    const char *env = getenv("SIM_FIELD_TERRAIN_CULL");
+    if (env != NULL && env[0] != '\0') {
+        return env[0] == '1';
+    }
+    return s_SIM_config_prj.fieldTerrainCulling;
 }
 
 int SIM_Config_prj_FieldLoadRadius(void)

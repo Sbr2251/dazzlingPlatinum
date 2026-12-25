@@ -39,7 +39,7 @@ typedef struct {
     int fatherMoves[LEARNED_MOVES_MAX];
     int sharedMoves[LEARNED_MOVES_MAX];
     int motherMoves[LEARNED_MOVES_MAX];
-    u16 eggSpeciesLevelUpMoves[50];
+    u16 *eggSpeciesLevelUpMoves;
     u16 eggSpeciesEggMoves[MAX_EGG_MOVES];
 } EggMoveBuilder;
 
@@ -469,7 +469,7 @@ static u8 LoadSpeciesEggMoves(Pokemon *mon, u16 *eggMoves)
     return eggMoveCount;
 }
 
-static void Egg_BuildMoveset(Pokemon *egg, BoxPokemon *father, BoxPokemon *mother)
+void Daycare_BuildEggMoveset(Pokemon *egg, BoxPokemon *father, BoxPokemon *mother)
 {
     u16 i, j, v2, species, levelUpMoveCount, eggMoveCount, form;
     EggMoveBuilder *builder = Heap_Alloc(HEAP_ID_FIELD1, sizeof(EggMoveBuilder));
@@ -480,7 +480,9 @@ static void Egg_BuildMoveset(Pokemon *egg, BoxPokemon *father, BoxPokemon *mothe
 
     species = Pokemon_GetValue(egg, MON_DATA_SPECIES, NULL);
     form = Pokemon_GetValue(egg, MON_DATA_FORM, NULL);
-    levelUpMoveCount = Pokemon_LoadLevelUpMoveIdsOf(species, form, builder->eggSpeciesLevelUpMoves);
+    int levelUpCount;
+    builder->eggSpeciesLevelUpMoves = Pokemon_LoadLevelUpMoveIdsOf(species, form, HEAP_ID_FIELD1, &levelUpCount);
+    levelUpMoveCount = (u16)levelUpCount;
 
     for (i = 0; i < LEARNED_MOVES_MAX; i++) {
         builder->fatherMoves[i] = BoxPokemon_GetValue(father, MON_DATA_MOVE1 + i, NULL);
@@ -550,6 +552,7 @@ static void Egg_BuildMoveset(Pokemon *egg, BoxPokemon *father, BoxPokemon *mothe
         }
     }
 
+    Heap_Free(builder->eggSpeciesLevelUpMoves);
     Heap_Free(builder);
 }
 
@@ -764,7 +767,7 @@ void Daycare_GiveEggFromDaycare(Daycare *daycare, Party *party, TrainerInfo *tra
     Egg_SetInitialData(mon, species, daycare, monOTID, form);
 
     Egg_InheritIVs(mon, daycare);
-    Egg_BuildMoveset(mon, Daycare_GetBoxMon(daycare, parentSlots[1]), Daycare_GetBoxMon(daycare, parentSlots[0]));
+    Daycare_BuildEggMoveset(mon, Daycare_GetBoxMon(daycare, parentSlots[1]), Daycare_GetBoxMon(daycare, parentSlots[0]));
 
     UpdateMonStatusAndTrainerInfo(mon, trainerInfo, 3, SpecialMetLoc_GetId(1, 0), HEAP_ID_FIELD1);
 
@@ -1200,7 +1203,7 @@ void Egg_CreateHatchedMon(Pokemon *egg, enum HeapID heapID)
 
     species = Pokemon_GetValue(egg, MON_DATA_SPECIES, NULL);
 
-    MessageLoader_GetSpeciesName(species, HEAP_ID_SYSTEM, nickname);
+    MessageLoader_GetSpeciesName(species, HEAP_ID_SYSTEM, nickname, sizeof(nickname) / sizeof(nickname[0]));
     Pokemon_SetValue(egg, MON_DATA_NICKNAME, nickname);
     Pokemon_SetValue(egg, MON_DATA_HAS_NICKNAME, &hasNickname);
     Pokemon_SetValue(egg, MON_DATA_POKEBALL, &ball);

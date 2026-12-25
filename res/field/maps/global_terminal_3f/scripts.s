@@ -67,6 +67,7 @@ GlobalTerminal3F_Dummy1:
 GlobalTerminal3F_BattleVideosMachine:
     PlaySE SE_CONFIRM_sseq_3
     LockAll
+    GoTo GlobalTerminal3F_MachineClosed
     SetVar VAR_0x8005, 2
     GoTo GlobalTerminal3F_BattleVideosMenu
     End
@@ -105,3 +106,10 @@ GlobalTerminal3F_ExplainBattleVideos:
     End
 
     .balign 4, 0
+
+GlobalTerminal3F_MachineClosed:
+    Message GlobalTerminal3F_Text_MachineClosed
+    WaitButton
+    CloseMessage
+    ReleaseAll
+    End

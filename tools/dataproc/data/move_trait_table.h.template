@@ -1,0 +1,14 @@
+#ifndef POKEPLATINUM_GENERATED_MOVE_TRAIT_TABLE_H
+#define POKEPLATINUM_GENERATED_MOVE_TRAIT_TABLE_H
+
+#include "generated/move_traits.h"
+#include "generated/moves.h"
+
+/* One row per move id, from each move's traits in its data.json. This is a
+ * compile-time lookup on purpose: the packed move table keeps its eight
+ * flags and its archive stride, so the binary doesn't move. */
+static const u8 sMoveTraitTable[MAX_MOVES] = {
+/* =========== MAGIC CONTENT MARKER =========== */
+};
+
+#endif // POKEPLATINUM_GENERATED_MOVE_TRAIT_TABLE_H

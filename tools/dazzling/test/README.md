@@ -103,7 +103,8 @@ runner, the fake game and the protocol all already speak JSON.
 - Per-scenario environment and config: `"env": {"SIM_HIRESTEXT": "1"}` sets
   process env for that scenario (e.g. `SIM_2D_UPSCALE=Sharp`, `SIM_RENDERER`);
   `"config": {"ScreenLayout": "Horizontal", "SwapScreens": "true"}` writes
-  those keys under `[General]` in the run dir's `sim_config.ini` (the
+  those keys under `[General]` in the run dir's `sim_config.ini`, and
+  `"config_prj"` does the same for `sim_config_prj.ini` (the
   inih parser needs the section header; a scenario without `config` keeps
   the historical bare `InternalResolutionScale=2` line). A screenshot step
   may also carry `"tolerance_gpu"` (used in place of `tolerance` for the
@@ -232,6 +233,89 @@ python3 tools/dazzling/test/run.py --game build_macos/main -j 2 --compare-backen
 3D rasterization differs by a few pixels between Apple's OpenGL and Mesa llvmpipe, so golden images are per platform:
 Linux uses `references/<dir>/`, macOS uses `references/<dir>_mac/` (e.g. `references/visual_mac/`). Record the Mac set on a
 Mac with `run.py --update --filter visual_`; Linux CI keeps using the base set.
+
+## Rendering-work regression test
+
+`perf_render_work` measures how much rendering the game submits in seven fixed
+lockstep windows, and it compares the totals exactly with
+`render_work_baseline.json`. The windows are a cold warp into Eterna Forest,
+walks in the forest, in Jubilife City and in the Jubilife Pokemon Center, the
+Bag, a battle command screen, and Flamethrower. Work counts don't depend on
+how fast the machine is, so they can be exact in a way a frame time can't.
+Elapsed time appears in the report as context, and nothing gates on it.
+
+```sh
+# the test itself (Linux needs the lavapipe environment the GPU build uses)
+LP_NUM_THREADS=2 python3 tools/dazzling/test/run.py --game build_linux_dev/main \
+    -j 1 --timeout 2400 --filter perf_render_work --work-root /tmp/dz-perf
+
+# the one command that re-records the budget after a deliberate change
+LP_NUM_THREADS=2 python3 tools/dazzling/test/run.py --game build_linux_dev/main \
+    -j 1 --timeout 2400 --filter perf_render_work --work-root /tmp/dz-perf \
+    --update-render-work \
+    --render-work-explanation "Terrain culling skips off-screen land blocks. I checked all seven window screenshots and states, and the field goldens."
+```
+
+The paired attribution test drives the same two real frames with no
+intermediate query, a perf query and a state-with-perf query, because late GPU
+passes and the audio gauge have to belong to the right frame whether or not
+anyone asks:
+
+```sh
+LP_NUM_THREADS=2 python3 tools/dazzling/test/test_perf_attribution.py \
+    --game build_linux_dev/main --work-root /tmp/dz-perf-attribution
+```
+
+The gated counters are 3D draw calls and vertices, flush attempts (empty
+flushes included), texture cache-miss uploads, the sprite entries the GPU 2D
+path prepares, and the SDL GPU render and copy passes the frame emitted. The
+protocol's 2D "passes" is a fixed nine per engine submission and its upload
+bytes are the nominal VRAM size, so neither measures device traffic and both
+stay informational in the report. Each window also has to start and end in
+the expected scene, commit exactly its declared frames, and produce nonzero
+work where the scene should. A menu that never opened, or a window that
+quietly ran the wrong backend, therefore fails instead of passing with
+smaller numbers.
+
+The scenario pins the whole profile, because counts from another profile
+aren't comparable: the checked-in fixture save and battle spec, the runner's
+fixed seed and noon clock, SDL GPU with GPU 2D, wide layout at 640x360 and
+internal scale 1, and explicit `sim_config.ini`, `sim_config_prj.ini` and
+`SIM_FX_*` values for the shipping effects. Scale 1 keeps lavapipe runs to a
+few minutes, and it doesn't change how many draws or passes the game submits.
+Gen 5 battles, texture packs and the HD battle HUD stay off, since their
+assets aren't present in every build and a missing asset shouldn't decide
+the counts. A `render_work` scenario also drops inherited `SIM_*` variables,
+so an export in the shell that launched the suite can't change the scene.
+
+Lower counts fail just as higher ones do. Culling that drops visible terrain
+looks exactly like an improvement in these numbers, so a deliberate change
+in either direction needs the update command above, together with a look at
+`render_work.json` in the workdir: it holds every window's counts, state,
+renderer diagnostics and screenshot path, and `--json-report` carries the
+same report. Say what changed and how you checked the scenes in the
+explanation, which the baseline keeps. Never edit the counts by hand, and
+don't re-record a failure you can't explain.
+
+Baselines are per calibrated platform and named device, and Linux on
+lavapipe is the calibrated one today. The runner checks the effective SDL GPU
+driver and device in every window, so another Vulkan card on Linux can
+neither pass against the lavapipe reference nor replace it with an update. `gate.py --changed` adds the `perf` tag for renderer, field, battle
+and menu changes, including the shipped macOS and Windows libntr patches,
+which are how a simulator-only change reaches the outer repo. The test runs
+where it matters rather than in the smoke tier. On a platform with no baseline the scenario still runs every window and
+checks the scenes, frames and nonzero work, but it reports its counts as
+informational instead of comparing them with another platform's numbers.
+When the game doesn't run the pinned GPU profile at all there, the scenario
+skips as unsupported; the GL and CPU-2D legs of `--compare-backends` and
+`--compare-renderers` skip the same way. On a calibrated platform a missing
+GPU is a failure, because the gate has to produce a verdict. To calibrate a
+new platform, run the update command there after checking the screenshots,
+and the baseline gains that platform's profile without touching the others.
+
+These counts say nothing about frame time, battery use or how Metal behaves.
+They answer one question: did the game start submitting more, or less,
+rendering work than it used to in the same scenes?
 
 ## Gen 5 battle suite (`gen5_suite.py`)
 

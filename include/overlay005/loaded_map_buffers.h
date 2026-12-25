@@ -3,14 +3,12 @@
 
 #include <nitro/types.h>
 
+#include "constants/field/field_data.h"
+
 #define LOADED_MAP_BUFFERS_FILE_COUNT 4
 
 // Must match DEFAULT_MAP_MODEL_BUFFER_SIZE in tools/scripts/compress_land_data.py.
-#ifdef SDK_PORT
-#define MAP_MODEL_FILE_SIZE 0x60000
-#else
-#define MAP_MODEL_FILE_SIZE 0xF000
-#endif
+#define MAP_MODEL_FILE_SIZE FIELD_MAP_MODEL_FILE_SIZE
 
 typedef struct LoadedMapBuffers {
     u16 mapModelAllocType;

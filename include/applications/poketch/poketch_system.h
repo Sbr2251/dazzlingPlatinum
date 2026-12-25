@@ -88,6 +88,7 @@ struct PoketchSystem {
     u8 appChanging;
     u8 appStarting;
     u8 pedometerUpdated;
+    u8 fastShutdown; // this shutdown may collapse states that are already ready
     u32 buttonState;
     BOOL skipApp;
     u32 appSkipTimer;
@@ -144,6 +145,16 @@ void PoketchAppStaticInit_PokemonHistory();
 void PoketchAppStaticInit_Calendar();
 #endif
 
+// Test trace: owners, their frees and the state each shutdown starts
+// from, for the task trace to check against. The macro keeps the call and
+// its arguments out of release builds entirely; dev and ASan builds still
+// need SIM_TASK_TRACE=1.
+#if defined(SDK_PORT) && !defined(PM_RELEASE_BUILD)
+void Poketch_Trace(const char *what, void *owner, void *related, int value);
+#define POKETCH_TRACE(...) Poketch_Trace(__VA_ARGS__)
+#else
+#define POKETCH_TRACE(...) ((void)0)
+#endif
 void PoketchSystem_Create(FieldSystem *fieldSystem, PoketchSystem **poketchSys, SaveData *saveData, BgConfig *bgl, NNSG2dOamManagerInstance *oamManager);
 void PoketchSystem_StartShutdown(PoketchSystem *poketchSys);
 BOOL PoketchSystem_IsSystemShutdown(PoketchSystem *poketchSys);

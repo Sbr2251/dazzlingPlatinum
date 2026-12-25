@@ -3,11 +3,13 @@
 #include <nitro.h>
 
 #include "applications/poketch/poketch_graphics.h"
+#include "applications/poketch/poketch_system.h"
 
 #include "bg_window.h"
 #include "graphics.h"
 #include "heap.h"
 #include "narc.h"
+#include "port/archive_members.h"
 #include "palette.h"
 #include "pokemon_icon.h"
 #include "sys_task.h"
@@ -108,6 +110,7 @@ void PoketchTask_Start(const PoketchTask *appTasks, u32 taskId, void *taskData, 
                     poketchTaskMan->constTaskData = constTaskData;
                     poketchTaskMan->task = SysTask_Start(appTasks[slot].taskFunc, poketchTaskMan, taskPriority);
 
+                    POKETCH_TRACE("gtask-start", poketchTaskMan, taskData, (int)taskId);
                     if (poketchTaskMan->task) {
                         appTasks[slot].taskFunc(poketchTaskMan->task, poketchTaskMan);
                     }
@@ -131,6 +134,7 @@ void PoketchTask_EndTask(u32 *activeList, PoketchTaskManager *taskData)
     RemoveTaskFromActiveList(activeList, taskData->taskId);
 
     SysTask_Done(taskData->task);
+    POKETCH_TRACE("gtask-free", taskData, taskData->taskData, (int)taskData->taskId);
     Heap_Free(taskData);
 }
 
@@ -257,8 +261,21 @@ void PoketchTask_LoadPokemonIcons(u32 offset, const u32 *iconIdxList, u32 numIco
             NNSG2dCharacterData *charData;
 
             for (u32 activeIcon = 0; activeIcon < numIcons; activeIcon++) {
-                NARC_ReadFromMember(iconNARC, iconIdxList[activeIcon], 0, readSize[isLarge], ncgrFile);
-                NNS_G2dGetUnpackedCharacterData(ncgrFile, &charData);
+                // An icon member is shorter than the large buffer, because
+                // the buffer allows a bigger header than the file carries.
+                // Read what the member holds and leave the rest zeroed.
+                u32 memberSize = NARC_GetMemberSize(iconNARC, iconIdxList[activeIcon]);
+                u32 bytes = memberSize < readSize[isLarge] ? memberSize : readSize[isLarge];
+
+                memset(ncgrFile, 0, readSize[isLarge]);
+                if (!NARC_ReadMemberAt(iconNARC, iconIdxList[activeIcon], 0, bytes, ncgrFile)
+                    || !NcgrIcon_Validate(ncgrFile, bytes, iconSize[isLarge])) {
+                    continue; // a short icon isn't a zero-filled icon
+                }
+                charData = NULL;
+                if (!NNS_G2dGetUnpackedCharacterData(ncgrFile, &charData) || charData == NULL) {
+                    continue;
+                }
                 DC_FlushRange(charData->pRawData, iconSize[isLarge]);
                 GXS_LoadOBJ(charData->pRawData, (offset * 0x20) + (iconSize[isLarge] * activeIcon), iconSize[isLarge]);
             }

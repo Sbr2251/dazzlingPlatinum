@@ -42,12 +42,18 @@ void PaletteData_InitBuffer(PaletteData *paletteData, enum PaletteBufferID buffe
     paletteData->buffers[bufferID].unfaded = (u16 *)unfaded;
     paletteData->buffers[bufferID].faded = (u16 *)faded;
     paletteData->buffers[bufferID].size = size;
+    paletteData->buffers[bufferID].loadedMask = 0;
 }
 
 void PaletteData_AllocBuffer(PaletteData *paletteData, enum PaletteBufferID bufferID, u32 size, enum HeapID heapID)
 {
     void *unfaded = Heap_Alloc(heapID, size);
     void *faded = Heap_Alloc(heapID, size);
+
+    // A snapshot or fade can read a slot nobody has loaded yet, and it must
+    // never see whatever the heap happened to hold.
+    MI_CpuClear8(unfaded, size);
+    MI_CpuClear8(faded, size);
     PaletteData_InitBuffer(paletteData, bufferID, unfaded, faded, size);
 }
 
@@ -61,6 +67,20 @@ void PaletteData_LoadBuffer(PaletteData *paletteData, const void *src, enum Pale
 {
     MI_CpuCopy16(src, paletteData->buffers[bufferID].unfaded + destStart, srcSize);
     MI_CpuCopy16(src, paletteData->buffers[bufferID].faded + destStart, srcSize);
+
+    if (bufferID < PLTTBUF_EX_BEGIN && srcSize) {
+        u32 first = destStart / PALETTE_SIZE;
+        u32 last = (destStart + srcSize / sizeof(u16) - 1) / PALETTE_SIZE;
+
+        for (u32 slot = first; slot <= last && slot < 16; slot++) {
+            paletteData->buffers[bufferID].loadedMask |= 1 << slot;
+        }
+    }
+}
+
+u16 PaletteData_GetLoadedMask(PaletteData *palette, enum PaletteBufferID bufferID)
+{
+    return palette->buffers[bufferID].loadedMask;
 }
 
 void PaletteData_LoadBufferFromFile(PaletteData *paletteData, enum NarcID narcID, u32 narcMemberIdx, enum HeapID heapID, enum PaletteBufferID bufferID, u32 srcSize, u16 destStart, u16 srcStart)

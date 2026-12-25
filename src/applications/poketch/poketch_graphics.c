@@ -219,6 +219,7 @@ void PoketchGraphics_Close(PoketchGraphics_TaskData *taskData)
             SysTask_Done(taskData->task);
         }
 
+        POKETCH_TRACE("graphics-free", taskData, NULL, 0);
         Heap_Free(taskData);
     }
 }

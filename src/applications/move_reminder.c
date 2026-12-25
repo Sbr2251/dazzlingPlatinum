@@ -1,6 +1,8 @@
 #include "applications/move_reminder.h"
 
 #include <nitro.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "constants/contests.h"
@@ -1080,15 +1082,18 @@ static void MoveReminder_DrawLabelText(MoveReminderController *controller)
 
 static u32 MoveReminder_GetNumMoves(MoveReminderController *controller)
 {
-    u32 i;
-
-    for (i = 0; i < 256; i++) {
+    // The decoder caps a learnset at MAX_LEARNSET_ENTRIES and the tutor path
+    // offers one move, so the terminator sits within this bound and the rows
+    // plus Cancel still fit the byte this menu counts them in.
+    for (u32 i = 0; i <= MAX_LEARNSET_ENTRIES; i++) {
         if (controller->data->moves[i] == LEVEL_UP_MOVESET_TERMINATOR) {
-            break;
+            return i;
         }
     }
 
-    return i;
+    fprintf(stderr, "[learnset] content error: a reminder list holds more than %d moves\n",
+        MAX_LEARNSET_ENTRIES);
+    abort();
 }
 
 static void MoveReminder_InitListMenu(MoveReminderController *controller)

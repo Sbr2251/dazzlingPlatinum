@@ -80,6 +80,11 @@ DWRoute213_EntryEnd:
     ReleaseAll
     End
 
+DWRoute213_CardBagFull:
+    CloseMessage
+    ReleaseAll
+    End
+
 DWRoute213_End:
     End
 
@@ -95,6 +100,7 @@ DWRoute213_Card:
     SetVar VAR_0x8004, ITEM_WORN_TRAINER_CARD
     SetVar VAR_0x8005, 1
     CallCommonScript CommonScript_AddItemQuantity
+    GoToIfEq VAR_RESULT, FALSE, DWRoute213_CardBagFull
     WaitButton
     CloseMessage
     SetFlag FLAG_ARC2_ELIAS_CARD

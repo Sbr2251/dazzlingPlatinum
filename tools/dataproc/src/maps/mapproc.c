@@ -14,6 +14,8 @@
 #include "dataproc.h"
 #include "game_types.h"
 
+#include "constants/field/field_data.h"
+#include "constants/field/map_matrix.h"
 #include "constants/field/script_ranges.h"
 #include "constants/fieldmap.h"
 #include "generated/bg_event_types.h"
@@ -599,6 +601,9 @@ static EventBuffer ProcObjectEvents(dp_node array)
 
 static EventBuffer ProcWarpEvents(dp_node array)
 {
+    if (dp_arr_len(array) > WARP_ID_DYNAMIC) {
+        dp_error(array, "%zu warp events, past the %d warp IDs the field can name", dp_arr_len(array), WARP_ID_DYNAMIC);
+    }
     const u32  count  = ClampCount(array, WARP_ID_DYNAMIC);
     WarpEvent *events = Zalloc(count, sizeof(*events));
 
@@ -667,6 +672,10 @@ static void ProcEvents(dp_node root, const char *stem)
                 + warpEvents.count * sizeof(WarpEvent)
                 + coordEvents.count * sizeof(CoordEvent)
                 + sizeof(u32) * 4;
+
+    if (size > ZONE_EVENTS_BUFFER_SIZE) {
+        dp_error(root, "zone events pack to %zu bytes, past the %d-byte buffer the field loads them into", size, ZONE_EVENTS_BUFFER_SIZE);
+    }
 
     char *buffer = Zalloc(size, sizeof(*buffer));
     char *p      = buffer;
@@ -1020,14 +1029,31 @@ static dp_file* ProcGroups(void)
         dp_node     altitudes = dp_at(group, ".altitudes");
         dp_node     maps      = dp_at(group, ".maps");
         dp_node     nameNode  = dp_at(group, ".name");
-        u8          nameLen   = ClampLength(nameNode, UINT8_MAX);
         const char *name      = dp_string(nameNode);
         if (!name) name = "";
+        size_t      nameLen   = strlen(name);
+        size_t      height    = dp_arr_len(maps);
+        size_t      width     = height == 0 ? 0 : dp_arr_len(dp_arr_at(maps, 0));
+        bool        hasHeaders   = dp_arr_len(headers) != 0;
+        bool        hasAltitudes = dp_arr_len(altitudes) != 0;
 
-        u8     matrixHeight = ClampCount(maps, UINT8_MAX);
-        u8     matrixWidth  = matrixHeight == 0 ? 0 : ClampCount(dp_arr_at(maps, 0), UINT8_MAX);
-        bool   hasHeaders   = dp_arr_len(headers) != 0;
-        bool   hasAltitudes = dp_arr_len(altitudes) != 0;
+        // The runtime copies each grid into a fixed array and the town map
+        // reads matrix 0 as one whole grid, so neither destination can be
+        // discovered by overflowing it. Unused one-cell placeholders still
+        // pack exactly as they did.
+        if (nameLen > MAP_MATRIX_MAX_NAME_LENGTH) {
+            dp_error(nameNode, "model name prefix is %zu bytes, past its %d-byte field", nameLen, MAP_MATRIX_MAX_NAME_LENGTH);
+            nameLen = MAP_MATRIX_MAX_NAME_LENGTH;
+        }
+        if (width == 0 || height == 0 || width > MAP_MATRIX_MAX_WIDTH || height > MAP_MATRIX_MAX_HEIGHT || width * height > MAP_MATRIX_MAX_SIZE) {
+            dp_error(maps, "matrix is %zux%zu (%zu cells), outside the %dx%d and %d cells the runtime holds", width, height, width * height, MAP_MATRIX_MAX_WIDTH, MAP_MATRIX_MAX_HEIGHT, MAP_MATRIX_MAX_SIZE);
+        }
+        if (i == 0 && (width != MAP_MATRIX_MAX_WIDTH || height != MAP_MATRIX_MAX_HEIGHT || !hasHeaders)) {
+            dp_error(group, "the main matrix must stay %dx%d with a header grid, because the town map copies that grid whole", MAP_MATRIX_MAX_WIDTH, MAP_MATRIX_MAX_HEIGHT);
+        }
+
+        u8     matrixHeight = height > UINT8_MAX ? UINT8_MAX : height;
+        u8     matrixWidth  = width > UINT8_MAX ? UINT8_MAX : width;
 
         Buffer bytes = { 0 };
         Buffer_Push(&bytes, u8, matrixWidth);

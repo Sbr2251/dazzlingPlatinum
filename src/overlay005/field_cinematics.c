@@ -155,6 +155,11 @@ BOOL FieldCinematics_IsActive(void)
     return sCine.active;
 }
 
+BOOL FieldCinematics_HoldsCamera(void)
+{
+    return sCine.active || sCine.hasSnapshot;
+}
+
 static void CineBeginMove(FieldSystem *fieldSystem, const CineCameraState *dest, u16 frames, u8 easing, BOOL returning)
 {
     Camera *camera = fieldSystem->camera;
