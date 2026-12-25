@@ -189,7 +189,7 @@ def _shutter(r):
 
 def _crate(r):
     y, x = _grid(64, 64)
-    v = 6.4 + np.choose((y // 9) % 3, [-.6, .5, 0]) + _noise(r, 64, 64, 8) * .8 + .5 * np.sin(y * 1.7 + 2 * np.sin(x * .15))
+    v = 6.4 + np.choose((y // 9) % 3, [-.6, .5, 0])
     v = np.where(y % 9 == 8, 2.0, np.where(y % 9 == 0, 9.5, v))
     a = _q(v, 1, 12)
     a[:5], a[-5:], a[:, :5], a[:, -5:] = 14, 14, 14, 14     # steel-blue frame
@@ -341,9 +341,9 @@ def textures():
     r = np.random.RandomState(590)
     y, x = _grid(32, 32)
     ball = np.clip(1 - np.hypot(x - 15.5, y - 15.5) / 16, 0, 1)
-    dark = _q(4.4 + _noise(r, 32, 32, 8) * .7 + np.where((x % 16 == 0) | (y % 16 == 0), -2.4, 0), 1, 10)
+    dark = _q(4.4 + np.where((x % 16 == 0) | (y % 16 == 0), -2.4, 0), 1, 10)
     _rivets(dark, [3, 13, 19, 29], [3, 13, 19, 29])
-    blue = _q(7.6 + _noise(r, 32, 32, 8) * .6 + np.where(x % 16 == 0, -3.4, np.where(x % 16 == 1, 2.4, 0)), 2, 12)
+    blue = _q(7.6 + np.where(x % 16 == 0, -3.4, np.where(x % 16 == 1, 2.4, 0)), 2, 12)
     pipe = np.choose(np.clip((np.sin(np.pi * (y + .5) / 32) ** 1.2 * 9 + 2).astype(int), 1, 12), range(16))
     pipe = np.where((x % 16 < 2), 3, np.where(x % 16 == 2, 11, pipe))
     cable = _q(2.6 + 4.5 * np.sin(np.pi * (y + .5) / 32) ** 1.5, 1, 9)

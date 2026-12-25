@@ -9,6 +9,12 @@ textures() returns the whole set. Ground and water tile at the rates in RATES, i
 a builder that lays uv = (x * u, z * v) for floors, or (distance * u, -height * v) for cliff sides, gets the
 intended scale. Strips are different: their v runs once across the strip, with the ends named in STRIPS.
 
+Night belongs to the engine now. Platinum's area templates do the blue tint, and the port's remaster
+pass knows these textures by name, so it adds the glints, shore foam and warm pools under lamps and takes
+the pool dark with the land. That's why the daytime blues here stay clear and vivid instead of hedging
+toward grey, and why ww_wlamp carries lamp glass alone and unlit: the pass needs a dedicated texture to
+find. There's no baked glow anywhere, because a glow card would show at noon.
+
 Each plant function draws one thing on a kit.Piece at the origin, with y 0 the ground it stands on (the water
 surface for lilies and lotus). Move it with p.at(x, y, z, yaw=...). Seeds choose the turn, lean and texture
 offset, so a row of trees doesn't look stamped out; s scales the whole plant.
@@ -322,17 +328,17 @@ def _steps():
 
 # ---------------------------------------------------------------- water
 
-WATER = "286e9c 3282b0 3e94bc 4ea4c6 63b2ce 7abed2 93c8d6 a9d2d8 bcdcd8 cfe6e0 e0efe8 eef6f0 1b5d86 7fb8c8 ffffff ffffff"
-FOAM = "000000 348cc6 54b4da 8ccede b4e2e2 cfe6e0 e2efe6 f2f7ee ffffff ffffff ffffff ffffff ffffff ffffff ffffff ffffff"
+WATER = "1e6a9c 2780b4 3292c6 42a4d4 55b4de 70c2e4 8ccce6 a8d8e8 c0e4ec d4eef2 e6f6f6 f6fbf8 17567f 9cd8e8 ffffff ffffff"
+FOAM = "000000 42a4d4 70c2e4 a8d8e8 cce8ee e2f2f2 f2f9f7 ffffff ffffff ffffff ffffff ffffff ffffff ffffff ffffff ffffff"
 
 
-def _clouds(rng, size, n=17):
+def _clouds(rng, size, n=11):
     """Big soft cloud reflections: a sum of wide, flat blobs that wraps, so the sheet can drift forever."""
     yy, xx = np.mgrid[:size, :size].astype(float)
     field = np.zeros((size, size))
     for _ in range(n):
         cx, cy = rng.uniform(0, size, 2)
-        rx, ry = rng.uniform(18, 38), rng.uniform(8, 16)                   # clouds lie flat on water, wider than tall
+        rx, ry = rng.uniform(26, 50), rng.uniform(12, 22)                   # clouds lie flat on water, wider than tall
         dx = (xx - cx + size / 2) % size - size / 2
         dy = (yy - cy + size / 2) % size - size / 2
         field = np.maximum(field, rng.uniform(.82, 1.12) * np.exp(-((dx / rx) ** 2 + (dy / ry) ** 2)))
@@ -346,29 +352,24 @@ def _still():
     texels and comes back, local ripples bend its edges, and short glints travel across it."""
     size, frames = 128, 12
     rng = np.random.RandomState(101)
-    cloud = _clouds(rng, size) + _fbm(rng, size, size, (4, 4, .10), (8, 8, .06))
-    depth = _fbm(rng, size, size, (3, 3, .9), (6, 6, .55), (12, 12, .3))
-    grain = _fbm(rng, size, size, (24, 24, .5), (48, 48, .3))
+    cloud = _clouds(rng, size) + _fbm(rng, size, size, (3, 3, .08), (6, 6, .04))
+    depth = _fbm(rng, size, size, (3, 3, .9), (6, 6, .4))            # broad tone only: fine grain read as pixel streaks in game
+    glints = _fbm(rng, size, size, (32, 32, 1), (16, 16, .6))
     yy, xx = np.mgrid[:size, :size].astype(float)
     out = []
     for f in range(frames):
         t = 2 * math.pi * f / frames
-        dx = 3.2 * math.sin(t) + 1.6 * np.sin(2 * math.pi * yy / size * 9 + t * 2 + depth * 2)
+        dx = 2.6 * math.sin(t) + 1.0 * np.sin(2 * math.pi * yy / size * 5 + t * 2 + depth * 2)
         dy = 1.8 * math.cos(t) + .8 * np.sin(2 * math.pi * xx / size * 6 - t)
-        c = _sample(cloud, xx - dx, yy - dy)
-        ripple = np.sin(2 * math.pi * (yy / size * 14 + xx / size * 2) - t * 2 + depth * 3)
-        blue = 3.1 + depth * 1.15 + ripple * .38 + grain * .35
+        c = _sample(cloud, xx - dx + depth * 5, yy - dy + depth * 3)   # warped, so clouds aren't ovals
+        ripple = np.sin(2 * math.pi * (yy / size * 7 + xx / size * 1) - t * 2 + depth * 3)
+        blue = 3.5 + depth * 1.35 + ripple * .30
         img = _idx(blue, 1, 6)
-        fringe = c + ripple * .05 + grain * .045
-        img = np.where(fringe > .48, 7, img)                                 # cyan shallows around each reflection
-        img = np.where(fringe > .60, 8, img)
-        img = np.where(fringe > .76, 9, img)
-        img = np.where(fringe > .90, 10, img)
-        img = np.where(fringe > 1.04, 11, img)
-        img = np.where((depth < -1.05) & (fringe <= .48), 0, img)            # a few deep places
-        glint = np.sin(2 * math.pi * (yy / size * 22 - xx / size * 3) - t * 3 + depth * 5)
-        img = np.where((glint > .986) & (fringe <= .76), 13, img)            # travelling glints, kept off the clouds
-        img = np.where((glint > .997), 11, img)
+        fringe = c + ripple * .03
+        img = np.where(fringe > .76, _idx(1.0 + fringe * 8.0, 7, 11), img)   # clouds stay under a third of the pool  # soft steps out of the blue
+        img = np.where((depth < -1.05) & (fringe <= .72), 0, img)            # a few deep places
+        sparkle = _sample(glints, xx - 6 * math.sin(t), yy - 4 * math.cos(t))
+        img = np.where((sparkle > 1.55) & (fringe <= .90), 13, img)          # sparse glints; at night these are the moonlight
         out.append(img)
     return out
 
@@ -377,20 +378,20 @@ def _river():
     """Flowing water for the gully: the same blue, but drawn out into streaks that run down the frame."""
     size, frames = 64, 12
     rng = np.random.RandomState(111)
-    streak = _fbm(rng, size, size, (4, 16, .8), (8, 32, .5), (3, 8, .6))     # stretched along the flow
+    streak = _fbm(rng, size, size, (3, 8, .8), (5, 14, .4), (2, 5, .6))     # stretched along the flow
     depth = _fbm(rng, size, size, (3, 3, .8), (6, 6, .45))
-    cloud = _clouds(rng, size, n=9)
+    cloud = _clouds(rng, size, n=6)
     yy, xx = np.mgrid[:size, :size].astype(float)
     out = []
     for f in range(frames):
         shift = size * f / frames                                            # a whole tile a loop, so it never jumps
         s = _sample(streak, xx + 1.5 * np.sin(2 * math.pi * yy / size * 3), yy - shift)
         c = _sample(cloud, xx, yy - shift)
-        chop = np.sin(2 * math.pi * ((yy - shift) / size * 9 + xx / size * 2) + depth * 2)
-        img = _idx(3.4 + depth * .7 + s * .85 + chop * .35, 1, 7)
+        chop = np.sin(2 * math.pi * ((yy - shift) / size * 5 + xx / size * 1) + depth * 2)
+        img = _idx(3.4 + depth * .55 + s * .7 + chop * .22, 1, 7)
         img = np.where(c > .72, np.clip(img + 2, 1, 9), img)                 # sky still shows, just torn up
         img = np.where((s > 1.05) & (chop > .2), 8, img)
-        img = np.where(s > 1.42, 10, img)                                    # white water on the fastest streaks
+        img = np.where(s > 1.5, 9, img)                                    # white water on the fastest streaks
         out.append(img)
     return out
 
@@ -432,15 +433,15 @@ def _foam():
     out = []
     for f in range(frames):
         t = 2 * math.pi * f / frames
-        edge = 4.0 + 1.6 * np.sin(2 * math.pi * (x * 3 / w) + t) + 1.1 * np.sin(2 * math.pi * (x * 7 / w + .3) - t) \
+        edge = 5.5 + 1.3 * np.sin(2 * math.pi * (x * 3 / w) + t) + 1.1 * np.sin(2 * math.pi * (x * 7 / w + .3) - t) \
             + .7 * np.sin(2 * math.pi * x * 15 / w + t * 2)
         img = np.zeros((h, w), int)
         for i in range(w):
             e = edge[i]
             for y in range(h):
                 d = y - e + grain[y, i] * 1.2
-                if y <= 1:
-                    img[y, i] = 6 if y == 0 else 7                           # the bright line itself, against the bank
+                if y <= 2:
+                    img[y, i] = 7 if y < 2 else 6                           # the bright line itself, against the bank
                 elif d < -2.5:
                     img[y, i] = 5
                 elif d < -.5:
@@ -502,7 +503,7 @@ def _fallfoam():
 
 # ---------------------------------------------------------------- plants, painted
 
-TREE = "0a3824 0e472a 125732 16673a 1b7842 21894c 299a58 3cad68 58c07c 82d49c 5a3a1c 7a5327 ffffff ffffff ffffff ffffff"
+TREE = "0a5a3c 11744a 178a54 1fa05e 2ab468 40c474 63d484 92e2a0 b8e88e d8f2a4 5a3a1c 7a5327 ffffff ffffff ffffff ffffff"
 CUT_TREE = "000000 " + " ".join(TREE.split()[:12]) + " ffffff ffffff ffffff"
 
 
@@ -523,42 +524,55 @@ def _lobes(h, w, seed, n, wrap=True, r=(7, 14), top_light=True):
     return val
 
 
-def _canopy_top(seed=171, dark=0.0, size=64):
-    """A canopy seen from above: a sunlit dome of lobes with a scalloped rim."""
+def _canopy_top(seed=171, dark=0.0, size=64, dome=True):
+    """One round canopy ball in clear steps, the way the reference paints its trees.
+
+    Five greens do the work: a bright dome on top, two middle steps, a teal underside and a dark rim.
+    Chunky clusters nudge a step up or down here and there. There are no leaf strokes, because in game
+    they made the trees look photographic next to everything else."""
     h = w = size
     rng = np.random.RandomState(seed)
     yy, xx = np.mgrid[:h, :w].astype(float)
-    rad = np.hypot((xx - (w-1)/2) / (w/2-1), (yy - (h-1)/2) / (h/2-1))
-    ang = np.arctan2(yy - (h-1)/2, xx - (w-1)/2)
-    rim = .97 + .05 * np.sin(ang * 9 + seed) + .035 * np.sin(ang * 17 + 1.3)
-    val = _lobes(h, w, seed + 1, 40, wrap=False, r=(7, 13))
-    val = np.where(val < -8, -2.2, val)
-    img = _idx(4.7 + val * .82 - dark + _fbm(rng, h, w, (16, 16, .3)) - rad ** 2 * 2.6 - (yy - h/2) / (h/2) * .7, 1, 10)
-    img = np.where(rad > rim - .16, np.clip(img - 2, 1, 10), img)
-    img = np.where(rad > rim - .06, np.clip(img - 1, 1, 10), img)
+    u, v = (xx - (w - 1) / 2) / (w / 2 - 1), (yy - (h - 1) / 2) / (h / 2 - 1)
+    ang = np.arctan2(v, u)
+    rim = .98 + .035 * np.sin(ang * 7 + seed) + .02 * np.sin(ang * 13 + 1.3)
+    rad = np.hypot(u, v * .98)
+    # Light falls from above and a little from the left; quantising it hard gives the steps.
+    light = -.95 * v - .28 * u - rad ** 2 * .55 + _fbm(rng, h, w, (5, 5, .16), (9, 9, .08))
+    img = _idx(5.2 - dark + light * 2.6, 2, 9)
     r = np.random.RandomState(seed + 2)
-    _strokes(img, r, 170, [1], 4, -.7, .8, .7, wrap=False, delta=True)
-    _strokes(img, r, 50, [1], 3.5, -.8, .7, .65, wrap=False, delta=True)
-    _strokes(img, r, 130, [-1], 3.5, -.7, .8, .7, wrap=False, delta=True)
+    for _ in range(19):                                                      # chunky leaf clusters, one step each
+        cx, cy = r.uniform(6, w - 6), r.uniform(5, h - 7)
+        rx, ry = r.uniform(3.5, 7), r.uniform(2.5, 5)
+        d = np.hypot((xx - cx) / rx, (yy - cy) / ry)
+        img = np.where(d < 1, np.clip(img + (1 if r.rand() < .55 else -1), 2, 9), img)
+    cap = np.hypot(u / .70, (v + .58) / .40)                                # the sunlit cap the reference always shows
+    if dome:
+        img = np.where(cap < 1, np.maximum(np.clip(img + 1, 2, 8), 7), img)
+    img = np.where(v > .82, np.minimum(img, 3), img)                                          # dark underside, in one clean band
+    img = np.where((v > .62) & (v <= .82), np.minimum(img, 5), img)
+    img = np.where(rad > rim - .06, np.clip(img - 1, 2, 10), img)            # a soft rim, not an outline
     return np.where(rad <= rim, img, 0)
 
 
 def _pine_disc():
-    """One tier of a pine: needles hanging in points, dark underneath."""
+    """One pine tier: a flattened cone in the same clear steps, bright on top and dark at the hem."""
     h, w = 32, 64
     rng = np.random.RandomState(181)
     yy, xx = np.mgrid[:h, :w].astype(float)
     u = (xx - 31.5) / 31.5
-    hem = 24 - 9 * np.abs(u) ** 1.6 + 2.4 * np.sin(xx * 1.35) + 1.4 * np.sin(xx * 3.1 + 2)
-    top = 3 + 8 * np.abs(u) ** 2
-    val = _lobes(h, w, 182, 26, wrap=False, r=(6, 11))
-    val = np.where(val < -8, -2.2, val)
-    img = _idx(4.2 + val + _fbm(rng, h, w, (8, 16, .3)) - np.clip((yy - 14) / 14, 0, 1) * 1.8, 1, 9)
+    hem = 27 - 7 * np.abs(u) ** 1.7 + 1.6 * np.sin(xx * 1.1) + .8 * np.sin(xx * 2.7 + 2)
+    top = 2 + 11 * np.abs(u) ** 2.2
+    v = (yy - top) / np.maximum(1, hem - top)
+    img = _idx(7.6 - v * 4.6 - np.abs(u) * 1.2 + _fbm(rng, h, w, (5, 10, .35)), 2, 9)
     r = np.random.RandomState(183)
-    _strokes(img, r, 300, [6, 7, 8], 4.5, 1.25, .45, .7, wrap=False)        # needles point down and out
-    _strokes(img, r, 160, [2, 3], 4, 1.25, .45, .7, wrap=False)
+    for _ in range(22):
+        cx, cy = r.uniform(4, 60), r.uniform(4, 26)
+        d = np.hypot((xx - cx) / r.uniform(3, 6), (yy - cy) / r.uniform(2, 4))
+        img = np.where(d < 1, np.clip(img + (1 if r.rand() < .5 else -1), 2, 9), img)
+    img = np.where(v > .78, 2, img)
     img = np.where((yy >= top) & (yy <= hem), img, 0)
-    img = np.where((yy > hem - 3) & (yy <= hem), np.clip(img - 2, 1, 9), img)
+    img = np.where((yy > hem - 2) & (yy <= hem), 1, img)
     return img
 
 
@@ -796,6 +810,98 @@ def _boulder():
     return img
 
 
+def _fence_tex():
+    """A white picket fence, the Icirrus kind: pointed pickets on two rails, cut so you can see through it."""
+    h, w = 32, 64
+    img = np.zeros((h, w), int)
+    rng = np.random.RandomState(301)
+    grain = _fbm(rng, h, w, (8, 16, .5))
+    for x in range(w):
+        k = x % 8
+        if k < 5:                                                            # one picket, lit from the left
+            top = (2, 0, 0, 0, 2)[k]
+            img[top:, x] = (5, 7, 6, 5, 3)[k]
+    img[7:10] = np.where(img[7:10], np.clip(img[7:10] + 1, 1, 8), 5)        # rails behind the pickets
+    img[22:25] = np.where(img[22:25], np.clip(img[22:25] - 1, 1, 8), 4)
+    img[10] = np.where(img[10], 3, 0)
+    img[25] = np.where(img[25], 2, 0)
+    img = np.where((grain > .85) & (img > 0), np.clip(img - 1, 1, 8), img)   # paint worn here and there
+    img[29:] = np.where(img[29:], np.minimum(img[29:], 3), 0)
+    return img
+
+
+def _wood():
+    rng = np.random.RandomState(311)
+    yy, xx = np.mgrid[:32, :32]
+    img = _idx(5.2 + _fbm(rng, 32, 32, (4, 12, .7), (8, 24, .4)) + np.sin(yy * 1.4 + _fbm(rng, 32, 32, (3, 3, 2))) * .5, 2, 8)
+    img = np.where(yy % 8 == 0, 1, np.where(yy % 8 == 1, 8, img))            # planks
+    img = np.where((xx % 16 == 3) & (yy % 8 == 4), 2, img)                   # nails
+    return img
+
+
+def _metal():
+    """Painted steel for lamp posts and cable boxes: flat, with a seam and bolts."""
+    rng = np.random.RandomState(321)
+    yy, xx = np.mgrid[:32, :32]
+    img = _idx(5.0 + _fbm(rng, 32, 32, (4, 4, .4)) + (yy < 3) * 1.4 - (yy > 28) * 1.6, 2, 8)
+    img = np.where((xx == 0) | (yy == 15), 2, img)
+    for x, y in ((4, 4), (27, 4), (4, 27), (27, 27)):
+        img[y:y + 2, x:x + 2] = 8
+    return img
+
+
+def _notice():
+    """A notice board: a framed cork board with pinned papers and a little map."""
+    h, w = 32, 64
+    img = np.full((h, w), 4, int)
+    rng = np.random.RandomState(331)
+    img = np.where(_fbm(rng, h, w, (12, 24, 1)) > .6, 5, img)
+    img[:3] = img[-3:] = 2
+    img[:, :3] = img[:, -3:] = 2
+    img[3] = img[:, 3] = 7
+    for x0, y0, x1, y1, c in ((6, 6, 20, 24, 10), (23, 7, 40, 20, 11), (43, 6, 58, 17, 10), (25, 21, 37, 27, 9), (45, 19, 57, 27, 11)):
+        img[y0:y1, x0:x1] = c
+        img[y0, x0:x1] = 8
+        for y in range(y0 + 3, y1 - 2, 3):                                  # writing
+            img[y, x0 + 2:x1 - 2 - (y % 5)] = 7
+        img[y0 + 1, (x0 + x1) // 2] = 12                                    # the pin
+    img[9:17, 26:38] = 13                                                    # the map in the middle
+    img[11:14, 28:33] = 14
+    img[13, 26:38] = 7
+    return img
+
+
+def _cable():
+    """The front of a cable box: a vent, a warning plate and a handle."""
+    img = _metal()
+    img[4:13, 5:27] = 2
+    for y in range(5, 13, 2):
+        img[y, 6:26] = 6
+    img[17:24, 9:23] = 9                                                     # warning plate
+    img[18:23, 13:19] = 10
+    img[20, 15:17] = 2
+    img[26:29, 12:20] = 2                                                    # handle
+    img[26, 12:20] = 7
+    return img
+
+
+def _lamp():
+    """Lamp glass on its own texture, unlit, so the remaster can find it and pool light under it at night.
+
+    Warm amber panes in a dark frame. Nothing is baked around it: a glow card would show at noon too."""
+    h = w = 32
+    yy, xx = np.mgrid[:h, :w].astype(float)
+    d = np.hypot((xx - 15.5) / 13, (yy - 15.5) / 13)
+    img = _idx(8.6 - d * 3.6, 4, 9)
+    img = np.where(d < .35, 9, img)
+    img[:3] = img[-3:] = 1
+    img[:, :3] = img[:, -3:] = 1
+    img[:, 15:17] = 1                                                        # mullions
+    img[15:17] = 1
+    img[3] = img[:, 3] = 2
+    return img
+
+
 def textures():
     """Every picture the outside ground, water and plants need. Moving ones are ww_o..., the rest ww_w..."""
     tex = kit.tex
@@ -825,10 +931,10 @@ def textures():
         "ww_oreeds": tex(reeds[0], "000000 173f26 1f5530 2a6d3a 378546 479e54 5cb765 7ccb7a 9fdc92 d8c88a f0e0aa 5e3c1e 7d5529 ffffff ffffff ffffff",
                          "cut", frames=reeds, ticks=7),
         # plants and stones
-        "ww_wcrown": tex(_canopy_top(271, dark=1.3), CUT_TREE, "cut"),
+        "ww_wcrown": tex(_canopy_top(271, dark=.9, dome=False), CUT_TREE, "cut"),
         "ww_wtreetop": tex(_canopy_top(), CUT_TREE, "cut"),
-        "ww_wbush": tex(_canopy_top(261, dark=.5, size=32), CUT_TREE, "cut"),
-        "ww_wpine": tex(_pine_disc(), "000000 0c3324 11442c 165736 1c6b42 23804e 2c965c 3cae6c 56c482 7cd69c ffffff ffffff ffffff ffffff ffffff ffffff", "cut"),
+        "ww_wbush": tex(_canopy_top(261, dark=.3, size=32), CUT_TREE, "cut"),
+        "ww_wpine": tex(_pine_disc(), "000000 073e30 0b523c 106646 167a52 1e8e5e 2aa26c 42b67c 68c894 98dcb0 ffffff ffffff ffffff ffffff ffffff ffffff", "cut"),
         "ww_wtrunk": tex(_trunk(), "000000 2c1c0e 3e2814 50341a 624221 75522b 8a6636 a07c46 b8945c d0ac76 6d7a4a ffffff ffffff ffffff ffffff ffffff", "cut"),
         "ww_wlogend": tex(_log_end(), "33200f 472d15 5c3b1c 8a6a3c a5824e bc9a62 d0b27a e2c692 f0d8a8 f8e8c2 ffffff ffffff ffffff ffffff ffffff ffffff"),
         "ww_wroot": tex(_root(), "000000 74b466 5d9a54 ffffff ffffff ffffff ffffff ffffff ffffff ffffff ffffff ffffff ffffff ffffff ffffff ffffff", "cut"),
@@ -836,6 +942,13 @@ def textures():
         "ww_wlotus": tex(_lotus(), "000000 1a5536 227044 2c8852 38a062 4ab675 63c98a b45a7c cc7696 e294b0 f2b2c4 fbd0dc ffe8ee e8b83a f8dc6e ffffff", "cut"),
         "ww_wflowers": tex(_flowers(), "000000 356b34 478340 5a9a4c 6fae5c 86c070 c9c4a8 e8e2c8 fbf6e2 c47692 e298b2 f4c2d2 d8a832 f0c84e f8e07e ffffff", "cut"),
         "ww_wtall": tex(_tall_grass_tex(), "000000 0c421a 125420 186628 1f7a32 278e3c 32a248 42b65a 62c874 8edc92 ffffff ffffff ffffff ffffff ffffff ffffff", "cut"),
+        # furniture. ww_wlamp is dedicated and unlit on purpose: see lamp_post
+        "ww_wfence": tex(_fence_tex(), "000000 5a5c58 7c7e76 9a9c92 b8bab0 d2d4c8 e6e8de f4f6ec ffffff ffffff ffffff ffffff ffffff ffffff ffffff ffffff", "cut"),
+        "ww_wwood": tex(_wood(), "2d1e10 422c18 54391f 664627 785430 89633a 9a7346 aa8354 b99365 c7a477 ffffff ffffff ffffff ffffff ffffff ffffff"),
+        "ww_wmetal": tex(_metal(), "232b36 33404e 46536a 5d6d80 76869a 93a2b2 b2bec8 d0d8de e8eef0 d8a83e f0c85a ffffff ffffff ffffff ffffff ffffff"),
+        "ww_wcable": tex(_cable(), "232b36 33404e 46536a 5d6d80 76869a 93a2b2 b2bec8 d0d8de e8eef0 d8a83e f0c85a ffffff ffffff ffffff ffffff ffffff"),
+        "ww_wnotice": tex(_notice(), "2d1e10 422c18 54391f 785430 9a7346 b99365 d8c8a8 8a7a5c c8b892 e0d4b4 f0e8d0 f8f2e0 c44a3a 7ab06a 6fa8c0 ffffff"),
+        "ww_wlamp": tex(_lamp(), "1c2026 2a2f36 4a4238 7a5c2e a87e36 c89838 e0b040 f0c85a f8dc82 fceca8 fff6c8 ffffff ffffff ffffff ffffff ffffff", lit=False),
         "ww_wboulder": tex(_boulder(), "3a2e20 4e3f2c 64533c 7a6750 918065 a99a80 c0b29c d6c8b2 e8dcc4 f4ecd8 6d7a4a ffffff ffffff ffffff ffffff ffffff"),
     }
 
@@ -864,6 +977,13 @@ def _disc(p, mat, w, y, tilt=.30, depth=.68, u=(0, 1), v=(0, 1), z=0.0):
     a, d = w / 2, w / 2 * depth
     p.quad(mat, (-a, y + a * tilt, z - d), (-a, y - a * tilt, z + d), (a, y - a * tilt, z + d), (a, y + a * tilt, z - d),
            [(u[0], v[0]), (u[0], v[1]), (u[1], v[1]), (u[1], v[0])], UP)
+
+
+def _ball(p, mat, w, h, y, x=0.0, u=(0, 1)):
+    """A canopy ball tipped back a little, so a 50 degree camera sees its dome and its underside."""
+    d = h * .30
+    p.quad(mat, (x - w / 2, y + h / 2, -d), (x - w / 2, y - h / 2, d), (x + w / 2, y - h / 2, d),
+           (x + w / 2, y + h / 2, -d), [(u[0], 0), (u[0], 1), (u[1], 1), (u[1], 0)], UP)
 
 
 def _lathe(p, mat, rings, n, rng, cap=None, cap_y=None, repeats=2.0, u0=0.0, lobed=.07, hem=0.0, cap_uv=.5):
@@ -897,43 +1017,49 @@ def _lathe(p, mat, rings, n, rng, cap=None, cap_y=None, repeats=2.0, u0=0.0, lob
 
 
 def tree(p, seed=0, s=1.0):
-    """A round Gen 5 broadleaf, about 2.9 tiles tall: three canopy tiers tipped toward the camera.
+    """A compact Gen 5 broadleaf: a big round ball over a slightly wider one, on a short trunk.
 
-    I tested a lobed lathe solid against these cards in a row at 45 and 60 degrees. The solid read as a
-    bucket, with a hard ring where its cap met its side, while the tiers kept the domed, scalloped silhouette
-    the reference trees have at both pitches. The cards also cost 10 triangles instead of 56. Their one
-    weakness is a camera that turns far from north, which the field camera doesn't do."""
+    The seed picks one of three shapes and one of two paintings, so a wood of two hundred doesn't look
+    stamped out, and it costs 8 triangles. Cards beat a lobed solid here at both 45 and 60 degrees;
+    the solid read as a bucket. Their weakness is a camera turned far from north, which the field
+    camera doesn't do."""
     rng = random.Random(1000 + seed)
+    shapes = (
+        ((2.02, 1.74, 1.48, 0.0), (1.88, 1.72, 2.30, 0.0)),
+        ((2.12, 1.66, 1.44, 0.0), (1.82, 1.80, 2.34, .09)),
+        ((1.92, 1.80, 1.52, 0.0), (1.76, 1.76, 2.40, -.07)),
+    )
     with p.at(0, 0, 0, s=s):
-        _shade(p, 1.8, 1.55)
-        _card(p, "ww_wtrunk", .62, 1.48, u=(0, .5), flip=bool(rng.randint(0, 1)))
-        w = rng.uniform(.94, 1.07)
-        flip = rng.randint(0, 1)
-        for i, (mat, width, y, tilt) in enumerate((("ww_wcrown", 2.15, 1.32, .16), ("ww_wtreetop", 1.98, 1.94, .25),
-                                                   ("ww_wtreetop", 1.68, 2.54, .35))):
-            _disc(p, mat, width * w, y, tilt=tilt, depth=.66, u=(1, 0) if (i + flip) % 2 else (0, 1))
+        _shade(p, 1.9, 1.65)
+        _card(p, "ww_wtrunk", .58, 1.30, u=(0, .5), flip=bool(rng.randint(0, 1)))
+        w, flip = rng.uniform(.95, 1.06), seed % 2
+        mats = ("ww_wcrown", "ww_wtreetop")   # only the top ball carries the bright dome
+        for i, (width, h, y, x) in enumerate(shapes[seed % 3]):
+            _ball(p, mats[i % 2], width * w, h, y, x=x, u=(1, 0) if (i + flip) % 2 else (0, 1))
 
 
 def pine(p, seed=0, s=1.0):
-    """A pine in four tiers, taller and narrower than the broadleaf, for the back of the terraces."""
+    """A pine of stacked flattened cones in the same steps, taller and narrower than the broadleaf."""
     rng = random.Random(1100 + seed)
     with p.at(0, 0, 0, s=s):
         _shade(p, 1.7, 1.5)
-        _card(p, "ww_wtrunk", .6, 1.1, u=(0, .5))
+        _card(p, "ww_wtrunk", .52, .95, u=(0, .5))
         w = rng.uniform(.95, 1.05)
-        for width, y, tilt in ((2.0, 1.05, .22), (1.7, 1.72, .26), (1.34, 2.38, .30), (.94, 3.0, .34)):
-            _disc(p, "ww_wpine", width * w, y, tilt=tilt, depth=.55, v=(0, 1))
-        _disc(p, "ww_wpine", .5 * w, 3.42, tilt=.5, depth=.5)
+        tiers = ((1.95, .92, 1.02), (1.66, .84, 1.66), (1.32, .76, 2.28), (.94, .68, 2.86), (.54, .56, 3.34))
+        if seed % 3 == 1:
+            tiers = tuple((a * .92, b, y * 1.07) for a, b, y in tiers)
+        for i, (width, h, y) in enumerate(tiers):
+            _ball(p, "ww_wpine", width * w, h, y, u=(1, 0) if (i + seed) % 2 else (0, 1))
 
 
 def bush(p, seed=0, s=1.0):
-    """A low clipped bush, the neat kind that lines a path."""
+    """A low clipped bush: one ball and a smaller one on top."""
     rng = random.Random(1200 + seed)
-    with p.at(0, 0, 0, yaw=rng.uniform(-12, 12), s=s):
-        _shade(p, 1.35, 1.15)
+    with p.at(0, 0, 0, s=s):
+        _shade(p, 1.3, 1.1)
         w = rng.uniform(.92, 1.1)
-        for width, y, tilt in ((1.32, .32, .18), (1.14, .62, .26), (.86, .90, .36)):
-            _disc(p, "ww_wbush", width * w, y, tilt=tilt, depth=.62)
+        _ball(p, "ww_wbush", 1.28 * w, .82, .46)
+        _ball(p, "ww_wbush", .92 * w, .68, .88, x=rng.uniform(-.08, .08), u=(1, 0))
 
 
 def _bed(p, seed, s, u, w, h, n=3):
@@ -1035,3 +1161,109 @@ def log(p, seed=0, s=1.0):
                 uv = [(.5, .5)] + [(.5 + q[2] / rad * .5, .5 - (q[1] - rad) / rad * .5) for q in e]
                 pts = [c, e[0], e[1], e[2]] if k else [c, e[2], e[1], e[0]]
                 p.quad("ww_wlogend", *pts, uv if k else [uv[0], uv[3], uv[2], uv[1]], (1 if k else -1, .5, 0))
+
+
+# ---------------------------------------------------------------- furniture and banks
+
+def _box(p, mat, w, h, d, y=0.0, x=0.0, z=0.0, front=None, top=None):
+    """A box whose faces each get the whole picture, unlike house.box, which lays it at world scale."""
+    x0, x1, z0, z1, y1 = x - w / 2, x + w / 2, z - d / 2, z + d / 2, y + h
+    uv = [(0, 0), (0, 1), (1, 1), (1, 0)]
+    p.quad(front or mat, (x0, y1, z1), (x0, y, z1), (x1, y, z1), (x1, y1, z1), uv, (0, .25, 1))
+    p.quad(mat, (x1, y1, z1), (x1, y, z1), (x1, y, z0), (x1, y1, z0), uv, (1, .25, 0))
+    p.quad(mat, (x0, y1, z0), (x0, y, z0), (x0, y, z1), (x0, y1, z1), uv, (-1, .25, 0))
+    p.quad(mat, (x1, y1, z0), (x1, y, z0), (x0, y, z0), (x0, y1, z0), uv, (0, .25, -1))
+    p.quad(top or mat, (x0, y1, z0), (x0, y1, z1), (x1, y1, z1), (x1, y1, z0), uv, UP)
+
+
+def lamp_post(p, seed=0, s=1.0):
+    """A trail lamp: a steel post, a ladder bar, and a lantern in ww_wlamp.
+
+    That texture is dedicated and unlit, which is the whole trick. The remaster classifies textures by
+    exact name and clusters the lamp ones itself, so once ww_wlamp is in its table the engine pools warm
+    light under every post after dark and leaves noon alone. There's no glow card here, because a card
+    can't know what time it is."""
+    with p.at(0, 0, 0, s=s):
+        _shade(p, .8, .7)
+        _box(p, "ww_wmetal", .34, .18, .34)
+        _box(p, "ww_wmetal", .11, 2.15, .11, y=.12)
+        _box(p, "ww_wmetal", .72, .07, .07, y=1.92)                          # ladder bar
+        _box(p, "ww_wlamp", .54, .60, .54, y=2.14)
+        _box(p, "ww_wmetal", .66, .07, .66, y=2.74)                          # cap
+        _box(p, "ww_wmetal", .10, .12, .10, y=2.81)
+
+
+def fence(p, x0, z0, x1, z1, h=.80):
+    """A run of white picket fence between two points in the piece's own space, with posts at the ends.
+
+    The ground under it should be level; split a slope into short runs instead of stretching one."""
+    n = max(1, round(math.hypot(x1 - x0, z1 - z0) / 1.6))
+    for i in range(n):
+        a = (x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n)
+        b = (x0 + (x1 - x0) * (i + 1) / n, z0 + (z1 - z0) * (i + 1) / n)
+        run = math.hypot(b[0] - a[0], b[1] - a[1])
+        p.quad("ww_wfence", (a[0], h, a[1]), (a[0], 0, a[1]), (b[0], 0, b[1]), (b[0], h, b[1]),
+               [(0, 0), (0, 1), (run / 1.6, 1), (run / 1.6, 0)], UP)
+    for x, z in ((x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n) for i in range(n + 1)):
+        _box(p, "ww_wfence", .13, h + .10, .13, x=x, z=z)
+
+
+def bench(p, seed=0, s=1.0):
+    """A plank bench facing the camera."""
+    with p.at(0, 0, 0, s=s):
+        _shade(p, 1.9, .8)
+        for x in (-.72, .72):
+            _box(p, "ww_wmetal", .10, .46, .52, x=x)
+            _box(p, "ww_wmetal", .10, .95, .09, x=x, z=-.24)
+        _box(p, "ww_wwood", 1.8, .09, .56, y=.46)
+        _box(p, "ww_wwood", 1.8, .20, .07, y=.88, z=-.26)
+        _box(p, "ww_wwood", 1.8, .16, .07, y=.66, z=-.26)
+
+
+def notice_board(p, seed=0, s=1.0):
+    """A board on two posts with a little roof, facing the camera."""
+    with p.at(0, 0, 0, s=s):
+        _shade(p, 1.9, .7)
+        for x in (-.72, .72):
+            _box(p, "ww_wwood", .12, 1.75, .12, x=x, z=-.05)
+        _box(p, "ww_wwood", 1.85, .98, .10, y=.72, front="ww_wnotice")
+        _box(p, "ww_wwood", 2.05, .09, .42, y=1.76, z=.02)
+
+
+def cable_box(p, seed=0, s=1.0):
+    """A steel cable box with a vent and a warning plate, for turbine feet and the forecourt."""
+    with p.at(0, 0, 0, s=s):
+        _shade(p, 1.0, .8)
+        _box(p, "ww_wmetal", .78, .68, .52, front="ww_wcable")
+        _box(p, "ww_wmetal", .86, .08, .60, y=.68)
+        _box(p, "ww_wmetal", .13, .34, .13, x=.30, z=-.34)                   # conduit going into the ground
+
+
+def _ribbon(p, mat, points, width, y, rate=None, v=(0, 1), closed=False):
+    pts = [(q[0], q[1] if len(q) == 3 else y, q[-1]) for q in points]
+    n = len(pts)
+    dist = 0.0
+    for i in range(n if closed else n - 1):
+        a, b = pts[i], pts[(i + 1) % n]
+        dx, dz = b[0] - a[0], b[2] - a[2]
+        ln = math.hypot(dx, dz) or 1
+        nx, nz = -dz / ln * width / 2, dx / ln * width / 2
+        corners = [(a[0] + nx, a[1], a[2] + nz), (a[0] - nx, a[1], a[2] - nz),
+                   (b[0] - nx, b[1], b[2] - nz), (b[0] + nx, b[1], b[2] + nz)]
+        uv = ([(c[0] * rate[0], c[2] * rate[1]) for c in corners] if rate
+              else [(dist / 4, v[0]), (dist / 4, v[1]), ((dist + ln) / 4, v[1]), ((dist + ln) / 4, v[0])])
+        p.quad(mat, *corners, uv, UP)
+        dist += ln
+
+
+def mud_rim(p, points, width=.75, y=.02):
+    """Wet mud along a bank. points runs along the water's edge as (x, z) or (x, y, z), and the ribbon
+    sits centred on it, so half goes under the foam and half onto the lawn."""
+    _ribbon(p, "ww_wmud", points, width, y, rate=RATES["ww_wmud"])
+
+
+def foam_ring(p, r=.7, y=.035, n=12):
+    """A ring of foam around a stone or a post standing in water. r is the stone's radius."""
+    points = [(math.sin(2 * math.pi * i / n) * (r + .17), math.cos(2 * math.pi * i / n) * (r + .17))
+              for i in range(n)]
+    _ribbon(p, "ww_ofoam", points, .30, y, closed=True)

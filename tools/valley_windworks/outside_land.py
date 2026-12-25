@@ -204,12 +204,26 @@ def trail_tiles():
 
 
 # Encounter grass, in scalloped patches off the trail: (row, first x, last x)
-GRASS_ROWS = [
-    (50, 11, 13), (51, 10, 14), (52, 13, 15), (56, 5, 8), (57, 6, 9),              # meadow
-    (24, 18, 21), (25, 19, 23), (26, 20, 24), (27, 21, 23),                        # turbine terrace
-    (28, 7, 9), (29, 6, 9), (30, 7, 8), (31, 14, 16), (32, 13, 16),
-    (29, 45, 48), (30, 44, 47), (31, 45, 46), (33, 52, 56), (34, 51, 57), (35, 53, 56),   # east meadow
+GRASS_ROWS = [      # rounded patches, widest in the middle
+    (50, 12, 13), (51, 11, 14), (52, 13, 14), (55, 6, 7), (56, 5, 8), (57, 6, 8),
+    (24, 20, 21), (25, 19, 23), (26, 20, 23), (27, 21, 22),
+    (28, 7, 8), (29, 6, 9), (30, 7, 8), (30, 15, 15), (31, 14, 16), (32, 14, 15),
+    (29, 46, 47), (30, 45, 48), (31, 46, 47), (33, 53, 55), (34, 52, 56), (35, 53, 55),
 ]
+
+
+def south_slope_at(x, d):
+    """A point on the south bank's slope, d tiles south of its foot: (x, drawn y, z)."""
+    foot = 58.3 + .45 * math.sin(x * .33) + .2 * math.sin(x * .9)
+    crest = 2.7 + .55 * math.sin(x * .21 + 1) + .25 * math.sin(x * .57)
+    taper = min(1.0, max(0.0, (x - 3) / 6)) * (1 - .45 * max(0.0, min(1.0, (x - 56) / 6)))
+    prof = [(0, -.45), (1.2, .15), (3, .95), (5.5, 1.8), (8.5, 2.45), (11.5, 2.75), (15, 3.2), (19, 6.5), (22, 9.0)]
+    y = prof[-1][1]
+    for (a, b), (c, e) in zip(prof, prof[1:]):
+        if a <= d <= c:
+            t = (d - a) / (c - a)
+            y = b + (e - b) * t * t * (3 - 2 * t)
+    return (x, Y(-.45 + (y * crest / 2.75 + .45) * taper) if d > 0 else Y(-.45), foot + d)
 
 
 def hill_height(x, z, peaks, base, levels):
@@ -414,6 +428,8 @@ class Land:
             base = 4 if z < 28 else 2 if z < 37 else 1 if z < 42 else 0
             put(58, z, base + .45)
             put(59, z, base + .9)
+        for x, z in tiles(5, 56, 16, 59):
+            put(x, z, min(self.level(x, z) - BASE, .6))
         # The south bank flattens here too: build_outside draws it as one broad slope, because tile
         # cliffs on a bank the camera looks along turn into a comb of narrow slabs.
         for x, z in tiles(5, 59, 59, 64):

@@ -26,6 +26,7 @@ import numpy as np
 
 import kit
 import outside_land as OL
+import outside_dress
 import plan
 
 ROOT = kit.ROOT
@@ -50,7 +51,7 @@ except ImportError:
 
 DATA = ROOT / "res/field/mapmodels/data"
 TEXSET = ROOT / "res/field/mapmodels/texture_sets/map_texture_set_008.nsbtx"
-DRESSED = False                 # the owner judges the blockout's shape before trees and flowers go in
+DRESSED = True                  # the owner approved the shape, so the planting is on
 STAND = 1.0                     # drawn height 0 is world height 16; collision counts from world height 0
 CHUNKS = [("MAP_692", 692, 0, 0), ("MAP_693", 693, 32, 0), ("MAP_036", 36, 0, 32), ("MAP_694", 694, 32, 32)]
 NAMES = {
@@ -75,7 +76,7 @@ def rocky(x, z):
 
     West it's Route 205's purple cliff and the spurs it runs into the valley; east it's the bluff
     breaking down to Route 206's plateau. The ochre terraces stand inside both lines."""
-    return (x < 4 or (20 <= z < 33 and x < 7) or (33 <= z < 47 and x < 15) or (z >= 55 and x < 15)
+    return (x < 4 or (20 <= z < 33 and x < 7) or (33 <= z < 47 and x < 15) or (z >= 55 and x < 8)
             or x >= 59 or (z >= 38 and x >= 57) or (z >= 47 and x >= 53))
 
 
@@ -152,7 +153,13 @@ def our_textures():
         img = np.clip(np.round(1.8 + k * 1.9 + depth * .7 + streak * k * .8 + ripple * (.7 - k * .45)), 0, 7).astype(int)
         img = np.where((k < .6) & (ripple > .94), 6, img)
         blend.append(img)
+    lamp = np.full((16, 16), 5, int); lamp[2:14, 2:14] = 7; lamp[5:11, 5:11] = 8
+    notice = np.full((32, 32), 2, int); notice[3:29, 3:29] = 6; notice[6:14, 6:15] = 8; notice[6:14, 18:26] = 7; notice[17:26, 6:26] = 8
     return {
+        "ww_refl": kit.tex(np.array([[1 + 8 * int(10 * max(0, 1 - ((i-15.5)/16)**2 - ((j-15.5)/16)**2)) for j in range(32)] for i in range(32)]),
+                           "1d3a4a 24485c 2c566e", "soft"),
+        "ww_lamp": kit.tex(lamp, "2a2f36 4a4238 7a5c2e a87e36 d8a83e f0c85a f8dc82 fceca8 fff6c8", lit=False),
+        "ww_notice": kit.tex(notice, "2d1e10 422c18 54391f 785430 9a7346 b99365 d8c8a8 e8ddc0 f4ecd4"),
         "ww_oblend": kit.tex(blend[0], "286e9c 3282b0 3e94bc 4ea4c6 63b2ce 7abed2 93c8d6 a9d2d8",
                              frames=blend, ticks=5),
         "ww_turf": kit.tex(turf, "000000 2c5a2e 3a7038 417f3e 508f46 5f9f4e 6cad57 7aba61 8ac76e 9bd47e", "cut"),
@@ -222,6 +229,8 @@ class Mesh(R.Mesh):
         meadow starts as Route 205's lawn and brown path until the mound."""
         x = sum(q[0] for q in pts) / len(pts) + self.cx0
         z = sum(q[2] for q in pts) / len(pts)
+        if mat == "vb_shade" and x < 9:
+            return None, uvs
         if mat in ("vb_shade", "vb_lip", "vb_lip_mix", "vb_turf", "vb_turf_mix") and any(
                 x0 - 3 <= x <= x1 + 3 and z0 - 1.5 <= z <= z1 + 1.5 for (x0, z0, x1, z1), *_ in OL.HOPS):
             return None, uvs        # cliff shade and lips would draw the ledges' tile seams back on
@@ -402,10 +411,17 @@ def falls(m, x0, x1, z, high, low, reach=1.0, rock=None):
             m.quad("ww_ofalls", (m.X(a[0]), y0, a[1]), (m.X(c[0]), y1, c[1]),
                    (m.X(e[0]), y1, e[1]), (m.X(b[0]), y0, b[1]),
                    [(s, v0), (s, v1), (t, v1), (t, v0)])
+    if m.here((x0 + x1) / 2, z):
+        # A shaded back behind the sheet and two narrower streaks in front of it, so the falls
+        # have depth instead of reading as one flat curtain.
+        for cx, w in ((x0 + (x1 - x0) * .3, .8), (x0 + (x1 - x0) * .72, .65)):
+            for (d0, y0, v0), (d1, y1, v1) in zip(prof, prof[1:]):
+                m.quad("ww_ofalls", (m.X(cx - w / 2), y0, z + d0 + .22), (m.X(cx - w / 2), y1, z + d1 + .22),
+                       (m.X(cx + w / 2), y1, z + d1 + .22), (m.X(cx + w / 2), y0, z + d0 + .22),
+                       [(.35, v0), (.35, v1), (.65, v1), (.65, v0)])
     if rock and m.here(rock, z + reach):
-        m.solid(m.X(rock), z + reach + .15, low, [(.95, -.25), (.82, .35), (.55, .8), (.22, 1.1)], "ww_wrockfoot", "ww_wrockfoot", n=7)
-        m.solid(m.X(rock - 1.9), z + reach + .8, low, [(.6, -.2), (.48, .35), (.24, .7), (.05, .85)],
-                "ww_wrockfoot", "ww_wrockfoot", n=8)
+        m.piece(lambda p: wetland.rock(p, seed=7, s=1.8), rock, low - .1, z + reach + .15)
+        m.piece(lambda p: wetland.rock(p, seed=9, s=1.2), rock - 1.9, low - .05, z + reach + .8)
     if m.here((x0 + x1) / 2, z):
         # A lit foam lip where the water tips over, so the brink doesn't read as a cut in the sheet.
         for i in range(12):
@@ -694,18 +710,10 @@ def south_slope(m):
     if not m.cz0:
         return
     def at(x, d):
-        foot = 58.3 + .45 * math.sin(x * .33) + .2 * math.sin(x * .9)
-        crest = 2.7 + .55 * math.sin(x * .21 + 1) + .25 * math.sin(x * .57)
-        taper = min(1.0, max(0.0, (x - 3) / 6)) * (1 - .45 * max(0.0, min(1.0, (x - 56) / 6)))
-        prof = [(0, -.45), (1.2, .15), (3, .95), (5.5, 1.8), (8.5, 2.45), (11.5, 2.75), (15, 3.2), (19, 6.5), (22, 9.0)]
-        y = prof[-1][1]
-        for (a, b), (c, e) in zip(prof, prof[1:]):
-            if a <= d <= c:
-                t = (d - a) / (c - a)
-                y = b + (e - b) * t * t * (3 - 2 * t)
-        return (m.X(x), OL.Y(-.45 + (y * crest / 2.75 + .45) * taper) if d else OL.Y(-.45), foot + d)
+        q = OL.south_slope_at(x, d)
+        return (m.X(q[0]), q[1], q[2])
     ds = [i * .95 for i in range(22)]
-    xs = [4 + .5 * i for i in range(121)]
+    xs = [.5 * i for i in range(129)]
     for a, b in zip(xs, xs[1:]):
         if not m.cx0 <= (a + b) / 2 < m.cx0 + 32:
             continue
@@ -745,17 +753,9 @@ def tufts(m, L):
 
 
 def dress(m, L):
-    """Trees, reeds and the rest of wetland's plants. Off until the owner has judged the shape."""
-    if not (DRESSED and wetland):
-        return
-    # Places are chosen from the land itself: woods on the hills nobody reaches, reeds where the marsh
-    # meets a bank, lilies on the still pool. Nothing stands south of a walkable tile it would hide.
-    for x, z in OL.tiles(m.cx0, m.cz0, m.cx0 + 32, m.cz0 + 32):
-        if (x * 7 + z * 13) % 5 or L.walk[z][x] or L.surf[z][x] in L.WATER or (x, z) in L.deck:
-            continue
-        if any(0 <= z - d < 64 and L.walk[z - d][x] for d in (1, 2)):
-            continue
-        m.piece(lambda p, s=x * 31 + z: wetland.tree(p, seed=s), x + .5, L.level(x, z), z + .5)
+    """The planting and furniture, which live in outside_dress.py."""
+    if DRESSED and wetland:
+        outside_dress.dress(m, L)
 
 
 # ---------------------------------------------------------------- collision and props
@@ -887,7 +887,8 @@ def build(blockout=False, quiet=False):
         ledges(m, L)
         humps(m)
         south_slope(m)
-        tufts(m, L)
+        if blockout or not DRESSED:
+            tufts(m, L)
         if not blockout:
             dress(m, L)
         bmd, bdhc = m.build_bmd(f"ww_{mid}", (0, 0)), plates(L, cx0, cz0)

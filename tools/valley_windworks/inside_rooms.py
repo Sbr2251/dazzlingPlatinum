@@ -66,61 +66,53 @@ def _mesh(thin=False):
 
 
 def _plate(r, tone=7.0, studs=True):
+    """Large clean deck plates: a few flat shades, one seam a tile, and sparse studs."""
     y, x = _grid(64, 64)
-    v = tone + _noise(r, 64, 64, 16) * 1.1 + _noise(r, 64, 64, 4) * .45 + ((x // 32 + y // 32) % 2) * .5
-    if studs:                                        # raised studs, four to a tile, each catching light on one side
-        d = np.hypot(x % 8 - 3.5, y % 8 - 3.5)
-        v = np.where(d < 1.5, v + 2.4, np.where(d < 2.4, v - 1.6, v))
-    v = np.where((x % 32 == 0) | (y % 32 == 0), 2.2, v)
-    v = np.where((x % 32 == 1) | (y % 32 == 1), v + 1.4, v)
-    for a in (4, 28, 36, 60):                        # bolts along every seam
-        for b in range(4, 64, 8):
-            v[a - 1:a + 1, b - 1:b + 1] = 3
-            v[b - 1:b + 1, a - 1:a + 1] = 3
+    v = tone + ((x // 32 + y // 32) % 2) * .7
+    if studs:
+        d = np.hypot(x % 16 - 7.5, y % 16 - 7.5)
+        v = np.where(d < 1.6, v + 1.6, v)
+    v = np.where((x % 32 == 0) | (y % 32 == 0), tone - 3.4, v)
+    v = np.where((x % 32 == 1) | (y % 32 == 1), v + .9, v)
+    for a in (5, 26, 37, 58):
+        for b in (5, 26, 37, 58):
+            v[a - 1:a + 1, b - 1:b + 1] = tone - 2.4
     return _idx(v, 1, 13)
 
 
-def _corrugated(r, tone=7.4):
+def _corrugated(r, tone=6.2):
+    """Big calm corrugations, two ribs to a tile and five shades in all."""
     y, x = _grid(64, 64)
-    rib = np.cos((x % 8) / 8 * 2 * math.pi)          # four ribs to a tile
-    v = tone + rib * 2.6 + _noise(r, 64, 64, 16) * .9 + _noise(r, 64, 64, 4) * .35
-    v = np.where(y % 32 == 0, 2.4, np.where(y % 32 == 1, v + 1.6, v))
-    v = np.where(x % 32 == 0, v - 2.4, v)
-    v = np.where(((y % 32 == 3) | (y % 32 == 29)) & (x % 8 == 0), 3, v)
-    for _ in range(12):                              # rust weeping from a seam
-        a, b, n = r.randint(0, 63), r.choice((0, 32)), r.randint(5, 17)
-        v[b:b + n, a:a + 2] -= 1.7
-    return _idx(v, 1, 13)
+    v = np.choose(x % 16, [2.6,3.4,4.4,5.4,6.4,7.2,7.8,7.8,7.2,6.4,5.4,4.4,3.6,3.0,2.7,2.6]) + tone - 6.2
+    v = np.where(y % 32 == 0, 2.2, np.where(y % 32 == 1, v + 1.2, v))
+    return _idx(v, 1, 12)
 
 
-def _panels(r, tone=6.4):
-    """Pit wall and bulkheads: riveted steel panels with a rib across each one."""
+def _panels(r, tone=5.8):
+    """Clean cabin and pit panels, one to a tile."""
     y, x = _grid(64, 64)
-    v = tone + _noise(r, 64, 64, 16) * 1.2 + _noise(r, 64, 64, 4) * .5
-    v = np.where((x % 16 == 0) | (y % 16 == 0), 2.2, v)
-    v = np.where(y % 16 == 8, v + 2.2, np.where(y % 16 == 9, v - 1.8, v))
-    v = np.where(((x % 16 == 2) | (x % 16 == 14)) & ((y % 16 == 2) | (y % 16 == 14)), 11, v)
+    v = tone + ((x // 32 + y // 32) % 2) * .6
+    v = np.where((x % 32 == 0) | (y % 32 == 0), 2.4, v)
+    v = np.where((x % 32 == 1) | (y % 32 == 1), v + 1.0, v)
+    v = np.where(((x % 32 == 4) | (x % 32 == 28)) & ((y % 32 == 4) | (y % 32 == 28)), 9, v)
     return _idx(v, 1, 12)
 
 
 def _concrete(r):
+    """The hall floor in shadow: big near-black slabs and their seams."""
     y, x = _grid(64, 64)
-    v = 5.6 + _noise(r, 64, 64, 32) * 1.6 + _noise(r, 64, 64, 8) * .8 + _noise(r, 64, 64, 2) * .4
-    v = np.where((x % 32 == 0) | (y % 32 == 0), v - 2.2, v)
-    for _ in range(9):
-        a, b, q = r.randint(4, 60), r.randint(4, 60), r.uniform(3, 9)
-        v = np.where(np.hypot(x - a, y - b) < q, v - 1.4, v)
-    return _idx(v, 1, 11)
+    v = 4.3 + ((x // 32 + y // 32) % 2) * .35
+    return _idx(np.where((x % 32 == 0) | (y % 32 == 0), 1.8, v), 1, 8)
 
 
 def _crate(r):
     y, x = _grid(32, 32)
-    v = 6.6 + _noise(r, 32, 32, 8) * 1.1 + ((y // 8) % 2) * .7
+    v = 7.0 + ((y // 8) % 2) * .8
+    v = np.where(y % 8 == 0, 3.4, v)
     m = np.minimum(np.minimum(x, 31 - x), np.minimum(y, 31 - y))
-    v = np.where(m < 3, 4.2, np.where(m == 3, 2.4, v))
-    v = np.where(np.abs(x - y) < 2.4, 4.6, v)       # the diagonal brace
-    v = np.where((y >= 13) & (y < 19) & (x >= 9) & (x < 23), 10.5, v)          # a stencilled label
-    v = np.where((y >= 15) & (y < 17) & (x >= 11) & (x < 21) & (x % 3 != 0), 3, v)
+    v = np.where(m < 3, 4.4, v)
+    v = np.where(np.abs(x - y) < 2.0, 4.8, v)
+    v = np.where((y >= 12) & (y < 19) & (x >= 18) & (x < 29), 11, v)
     return _idx(v, 1, 12)
 
 
@@ -185,10 +177,9 @@ def _marks(kind):
         v = np.where((m >= 5) & (m <= 6), 6, v)      # the clean square the machine's foot left on the floor
         for a, b in ((15, 15), (48, 15), (15, 48), (48, 48)):
             q = np.hypot(x - a, y - b)
-            v = np.where(q < 11, 5, v)               # scorch
-            v = np.where(q < 7.5, 3, v)
-            v = np.where(q < 5.0, 9, v)              # torn bright metal round the rim
-            v = np.where(q < 3.4, 1, v)              # the hole itself
+            v = np.where(q < 9, 4, v)                # scorched rim
+            v = np.where(q < 6.5, 2, v)
+            v = np.where(q < 5.0, 1, v)              # the black socket itself, big enough to read at a glance
         return v
     y, x = _grid(16, 64)                             # drag grooves: two bright lines in dark scorch
     v = np.zeros((16, 64), int)
@@ -219,6 +210,69 @@ def _sign():
     return v
 
 
+def _vent():
+    y, x = _grid(64, 64)
+    d, t = np.hypot(x - 31.5, y - 31.5), np.arctan2(y - 31.5, x - 31.5)
+    v = np.zeros((64, 64), int)
+    v = np.where(d < 30, 3, v)
+    v = np.where((d < 27) & (np.abs(np.sin(t * 6)) < .38), 7, v)       # fan blades
+    v = np.where(np.abs(d - 29) < 2.5, 8, v)
+    v = np.where(np.abs(d - 18) < 1.2, 9, v)
+    v = np.where(d < 6, 8, v)
+    return v
+
+
+def _board(kind):
+    y, x = _grid(32, 32)
+    v = np.full((32, 32), 11)
+    v = np.where((x < 3) | (x > 28) | (y < 3) | (y > 28), 3, v)
+    if kind == "chart":                              # wind chart: axes and one gust curve
+        v[6:27, 6], v[26, 6:28] = 4, 4
+        for a in range(6, 28):
+            b = int(20 - 9 * math.sin((a - 6) / 22 * 4.2) - (a - 6) * .18)
+            v[max(4,b-1):b+1, a] = 13
+        v[5:8, 8:24] = 6
+    elif kind == "safety":
+        v[5:10, 5:27] = 13
+        for b in (13, 18, 23):
+            v[b:b+2, 6:26] = 6
+        v[12:26, 5:8] = 13
+    else:                                            # first aid
+        v[13:19, 8:24], v[8:24, 13:19] = 13, 13
+    return v
+
+
+def _sweep(k):
+    y, x = _grid(64, 64)
+    d, t = np.hypot(x - 31.5, y - 31.5) / 31.5, np.arctan2(y - 31.5, x - 31.5)
+    a = (t - k * math.pi / 4) % (2 * math.pi)
+    return _soft(np.where(d < 1, np.exp(-a * 2.2) * (1 - d) * .55, 0), 4)
+
+
+def _eclipse():
+    """A violet Team Eclipse stencil: crescent over the name, in blocky five-pixel letters."""
+    v = np.zeros((32, 64), int)
+    y, x = _grid(32, 64)
+    d = np.hypot(x - 31.5, y - 8)
+    v = np.where((d < 7) & (np.hypot(x - 35, y - 6.5) > 6), 1, v)
+    glyphs = {"E": "111 100 110 100 111", "C": "111 100 100 100 111", "L": "100 100 100 100 111",
+              "I": "111 010 010 010 111", "P": "110 101 110 100 100", "S": "111 100 111 001 111"}
+    for i, ch in enumerate("ECLIPSE"):
+        for b, row in enumerate(glyphs[ch].split()):
+            for a, on in enumerate(row):
+                if on == "1":
+                    v[19 + b * 2:21 + b * 2, 5 + i * 8 + a * 2:7 + i * 8 + a * 2] = 1
+    return v
+
+
+def _papers():
+    v = np.zeros((32, 32), int)
+    for a, b, w, h in ((2, 4, 11, 8), (15, 2, 9, 12), (7, 17, 12, 8), (21, 18, 9, 7)):
+        v[b:b+h, a:a+w] = 2
+        v[b+2:b+h-1:2, a+2:a+w-2] = 1
+    return v
+
+
 def textures():
     """Structural textures for map_texture_set_087, with machines.py's own merged in when it has them."""
     r = np.random.RandomState(87)
@@ -231,12 +285,12 @@ def textures():
     haz_y, haz_x = _grid(16, 32)
     out = {
         "ww_i_mesh": kit.tex(_mesh(), "000000 141a24 222c3c 2e3c50 3c4c64 4a5c78 5a6e8c 6c82a2 8096b4 96acc6 aec2d6 c6d6e4 deeaf2 f0f6fa ffffff ffffff", "cut"),
-        "ww_i_plate": kit.tex(_plate(r), green),
-        "ww_i_floor": kit.tex(_plate(r, 6.2, studs=False), "06080e 0e1420 18202e 22303e 2e4050 3c5062 4a6274 5a7486 6c8698 8098aa 96acbc aec2ce c6d6de e0eaee f4f8fa ffffff"),
+        "ww_i_plate": kit.tex(_plate(r, 7.6), green),
+        "ww_i_floor": kit.tex(_plate(r, 8.2, studs=False), "06080e 0e1420 18202e 22303e 2e4050 3c5062 4a6274 5a7486 6c8698 8098aa 96acbc aec2ce c6d6de e0eaee f4f8fa ffffff"),
         "ww_i_wall": kit.tex(_corrugated(r), steel, two_sided=True),
         "ww_i_pit": kit.tex(_panels(r), steel, two_sided=True),
         "ww_i_concrete": kit.tex(_concrete(r), "050608 0c0e12 15181e 1e222a 282e38 343c48 424c5a 525e6e 647282 788696 8e9caa a6b4c0 c0ccd4 d8e0e6 f0f4f6 ffffff"),
-        "ww_i_steel": kit.tex(_idx(5.4 + _noise(r, 32, 32, 8) * 1.2 + _noise(r, 32, 32, 2) * .5, 1, 11), steel, two_sided=True),
+        "ww_i_steel": kit.tex(np.full((16, 16), 5), steel, two_sided=True),
         "ww_i_white": kit.tex(_idx(10.6 + _noise(r, 32, 32, 8) * .8 - 4 * ((_grid(32, 32)[1] % 16 == 0)), 1, 14), steel, two_sided=True),
         "ww_i_hazard": kit.tex(_idx(np.where(((haz_x + haz_y) % 16) < 8, 12.0, 2.0) + _noise(r, 16, 32, 4) * .6, 1, 14),
                                "0a0602 181006 2a1c08 3e2a0c 563c10 705014 8a6418 a67a1e c29226 dcaa30 f0c040 fcd45a ffe27e fff0a8 fff8d0 ffffff", two_sided=True),
@@ -255,13 +309,21 @@ def textures():
         "ww_i_glow": kit.tex(_soft(ball ** 1.7 * .52, ball ** 3 * 4), "c46a14 e08a24 f0aa3c fcc65c ffe08e fff0c0 fff8e0 ffffff", "soft", lit=False),
         "ww_i_coolglow": kit.tex(_soft(ball ** 1.7 * .38, ball ** 3 * 4), "3c6a9a 528cbc 6caed4 8ec8e6 b4e0f2 d8f0fa f0f8fc ffffff", "soft", lit=False),
         "ww_i_shade": kit.tex(_soft(ball ** 1.2 * .66), "020304 " * 8, "soft"),
-                "ww_i_darkplt": kit.tex(_plate(r, 5.2, studs=False), "05070b 0c1018 151c28 1e2838 29364a 36465e 455872 566c86 6a82a0 8098b4 98aec4 b2c4d4 ccdae4 e4eef4 f6fafc ffffff"),
+                "ww_i_darkplt": kit.tex(_plate(r, 8.6, studs=False), "05070b 0c1018 151c28 1e2838 29364a 36465e 455872 566c86 6a82a0 8098b4 98aec4 b2c4d4 ccdae4 e4eef4 f6fafc ffffff"),
         "ww_i_grate": kit.tex(_mesh(), "000000 14161a 20242a 2c3138 3a4048 4a515a 5c646e 707882 868e98 9ea6ae b6bec4 cdd3d8 e0e4e8 eff2f4 ffffff ffffff", "cut"),
         "ww_i_grate_o": kit.tex(_mesh(True), "000000 14161a 20242a 2c3138 3a4048 4a515a 5c646e 707882 868e98 9ea6ae b6bec4 cdd3d8 e0e4e8 eff2f4 ffffff ffffff", "cut"),
         "ww_i_kick": kit.tex(np.full((8, 8), 1), "000000 d06a18", two_sided=True),
         "ww_i_arrow": kit.tex(_arrow(), "000000 2a1c08 3e2a0c 563c10 705014 8a6418 a67a1e c29226 dcaa30 f0c040 fcd45a ffe27e fff0a8 fff8d0 ffffff ffffff", "cut"),
         "ww_i_day": kit.tex(_idx(np.where((_grid(16, 32)[1] % 8 < 2) | (_grid(16, 32)[0] < 2), 3, 9 - _grid(16, 32)[0] // 5), 1, 13),
                             "060a12 10202e 1a3244 24485e 30607a 3e7a96 5296b0 6cb0c4 8ec4d4 b2d8e2 d2eaee eaf4f2 f6fafa ffffff ffffff ffffff", lit=False, two_sided=True),
+        "ww_i_vent": kit.tex(_vent(), "000000 0c1018 1a222e 28323e 384450 4c5864 64707c 7e8894 9aa4ae b6bec4 d0d8dc e6ecee f4f8f8 ffffff ffffff ffffff", "cut"),
+        "ww_i_chart": kit.tex(_board("chart"), "060a10 14202c 24384a 34606e 2e7a8a 3ec4b0 6ee0c8 9ab8c0 c0d0d8 dce8ec eef4f4 f6fafa ffffff 2e8a6e f0c040 ffffff", two_sided=True),
+        "ww_i_safety": kit.tex(_board("safety"), "060a10 14202c 24384a 34606e 2e7a8a 3ec4b0 6ee0c8 9ab8c0 c0d0d8 dce8ec eef4f4 f6fafa ffffff d06a18 f0c040 ffffff", two_sided=True),
+        "ww_i_aid": kit.tex(_board("aid"), "060a10 14202c 24384a 34606e 2e7a8a 3ec4b0 6ee0c8 9ab8c0 c0d0d8 dce8ec eef4f4 f6fafa ffffff c03a3a f0c040 ffffff", two_sided=True),
+        "ww_i_sweep": kit.tex(_sweep(0), "7a500e 9a680e d8a018 f0b828 fcc84a feda78 ffeeaa fff6cc", "soft", lit=False, frames=[_sweep(k) for k in range(8)], ticks=10),
+        "ww_i_dust": kit.tex(_soft(np.where((np.random.RandomState(4).rand(32, 32) > .965), .20, 0), 5), "7a500e 9a680e d8a018 f0b828 fcc84a feda78 ffeeaa fff6cc", "soft", lit=False),
+        "ww_i_eclipse": kit.tex(_eclipse(), "000000 7a3ad0", "cut", two_sided=True),
+        "ww_i_papers": kit.tex(_papers(), "000000 5a6a7a e8e2d2", "cut"),
         "ww_i_sign": kit.tex(_sign(), "021008 063018 0a4a24 106434 168044 1e9c54 28b866 3ad47c 5ce894 86f4ac b0fac6 d4fde0 eafff0 f4fff6 ffffff ffffff", lit=False, two_sided=True),
         "ww_i_void": kit.tex(np.full((8, 8), 1), "000000 030507", two_sided=True),
         "ww_i_rust": kit.tex(_idx(6.0 + _noise(r, 32, 32, 8) * 1.6 + _noise(r, 32, 32, 2) * .7, 1, 12),
@@ -364,7 +426,7 @@ class Hangar(kit.Piece):
             self.quad(mat, p(a, r1), p(a, r0), p(b, r0), p(b, r1),
                       [(i * rate, 0), (i * rate, (r1 - r0) * rate), ((i + 1) * rate, (r1 - r0) * rate), ((i + 1) * rate, 0)], (0, 1, 0), own=own)
 
-    def drum(self, cx, cz, r, y0, y1, mat="ww_i_pit", inside=True, n=44, own=1.0, rate=.16):
+    def drum(self, cx, cz, r, y0, y1, mat="ww_i_pit", inside=True, n=36, own=1.0, rate=.16):
         for i in range(n):
             a, b = 2 * math.pi * i / n, 2 * math.pi * (i + 1) / n
             if inside:
@@ -444,7 +506,7 @@ class Hangar(kit.Piece):
             todo = pieces.get(name) or [("mesh" if name == "low_catwalk" else "grate" if kind == "mesh" else "plate", x0, z0, x1, z1)]
             for what, a, b, c, d in todo:
                 if what in mats:
-                    self.flat(mats[what], a, b, c, d, h, rate=1.0 if what in ("grate", "open") else .5, div=(c - a, d - b))
+                    self.flat(mats[what], a, b, c, d, h, rate=.5, div=(c - a, d - b))
                     if what in ("mesh", "grate"):
                         self._underframe(a, b, c, d, h)
                 else:
@@ -460,7 +522,7 @@ class Hangar(kit.Piece):
         """Beams under mesh, close enough to read through it and far enough apart not to close it."""
         for z in range(z0 + 3, z1, 3):
             self.beam((x0 + .06, h - .20, z), (x1 - .06, h - .20, z), .13, own=.75)
-        for x in range(x0 + 2, x1, 3):
+        for x in range(x0 + 3, x1, 4):
             self.beam((x, h - .32, z0 + .06), (x, h - .32, z1 - .06), .15, own=.65)
 
     def _edge(self, axis, line, side, h, kind, rail, a, b):
@@ -485,7 +547,7 @@ class Hangar(kit.Piece):
             if t in (a, b) or (t - a) % 2 == 0:
                 q = p(min(max(t, a + .07), b - .07), h, o)
                 self.beam((q[0], h, q[2]), (q[0], top, q[2]), .05 if thin else .09, own=1.05)
-        self.beam(p(a + .04, top, o), p(b - .04, top, o), .045 if thin else .085, own=1.2)
+        self.beam(p(a + .04, top, o), p(b - .04, top, o), .045 if thin else .10, own=1.45)
         if not thin:
             self.beam(p(a + .04, h + .37, o), p(b - .04, h + .37, o), .055, own=.95)
 
@@ -500,7 +562,7 @@ class Hangar(kit.Piece):
                 self.beam((x0, y + .03, z + (z1 - z0) / n), (x1, y + .03, z + (z1 - z0) / n), .055, mat="ww_i_edge", wide=.08)
             for x in (x0 + .08, x1 - .08):          # stringer, handrail and posts, following the slope
                 self.beam((x, lo - .28, z1), (x, hi - .28, z0), .34, mat="ww_i_rust", wide=.10, own=1.0)
-                self.beam((x, lo + .86, z1 - .1), (x, hi + .86, z0 + .1), .085, own=1.2)
+                self.beam((x, lo + .86, z1 - .1), (x, hi + .86, z0 + .1), .11, own=1.45)
                 self.beam((x, lo + .48, z1 - .1), (x, hi + .48, z0 + .1), .055)
                 for i in range(5):
                     t = i / 4
@@ -510,59 +572,84 @@ class Hangar(kit.Piece):
 
     # -- the shell ---------------------------------------------------------------------------------------------------------
     def shell(self):
+        """A hangar wall in regular bays: calm cladding, columns, girts, braces, lamps and one great vent a side."""
         x0, x1 = WALL_X
-        self.flat("ww_i_concrete", x0, NORTH_Z, x1, SOUTH_Z, LOWER_Y, rate=.25, div=(7, 8), own=.9)
-        self.flat("ww_i_concrete", -12, -8, 44, 42, LOWER_Y - .12, rate=.25, div=(10, 9), own=.95)      # hall floor in shadow, well past any frame
+        self.flat("ww_i_concrete", -12, -8, 44, 42, LOWER_Y - .12, rate=.25, div=(10, 9), own=.8)
         self.wall_x(x0, x1, NORTH_Z, LOWER_Y, 15.5, face=1)
         self.wall_z(x0, NORTH_Z, SOUTH_Z, LOWER_Y, 15.5, face=1)
         self.wall_z(x1, NORTH_Z, SOUTH_Z, LOWER_Y, 15.5, face=-1)
-        for x in (x0, x1):                           # a darker wainscot where the decks meet the walls
-            self.wall_z(x + (.06 if x == x0 else -.06), NORTH_Z, SOUTH_Z, LOWER_Y, -2.2, "ww_i_pit", 1 if x == x0 else -1, own=.75)
-        self.wall_x(x0, x1, NORTH_Z + .06, LOWER_Y, -2.2, "ww_i_pit", 1, own=.75)
-        # no south wall: the camera looks in over the open side, as it does in the Old Chateau
         bays = [1.0, 6.0, 11.0, 16.0, 21.0, 26.0, 31.0]
-        for z in bays:                               # columns and cross bracing down both sides
-            for x, s in ((x0 + .22, 1), (x1 - .22, -1)):
-                self.box("ww_i_rust", .34, 21.5, .44, LOWER_Y, x, z, own=1.05)
-                self.beam((x, 8.6, z), (x + s * 2.6, 11.2, z), .15)
-        for a, b in zip(bays, bays[1:]):
-            for x in (x0 + .16, x1 - .16):
-                self.beam((x, 4.4, a), (x, 8.6, b), .11, own=.85)
-                self.beam((x, 8.6, a), (x, 4.4, b), .11, own=.85)
-                self.beam((x, 8.6, a), (x, 8.6, b), .13)
-                self.beam((x, 4.4, a), (x, 4.4, b), .13)
-        for x in (2.0, 6.5, 11.5, 16.0, 20.5, 25.5, 30.0):      # and across the north wall, above the control room
-            self.box("ww_i_steel", .44, 21.5, .34, LOWER_Y, x, NORTH_Z + .22, own=1.05)
-        for a, b in zip((2.0, 6.5, 11.5, 16.0, 20.5, 25.5), (6.5, 11.5, 16.0, 20.5, 25.5, 30.0)):
-            self.beam((a, 8.8, NORTH_Z + .16), (b, 11.2, NORTH_Z + .16), .11, own=.85)
-            self.beam((a, 11.2, NORTH_Z + .16), (b, 8.8, NORTH_Z + .16), .11, own=.85)
+        for x, sgn in ((x0, 1), (x1, -1)):
+            f = x + sgn * .22
+            for z in bays:
+                self.box("ww_i_steel", .4, 21.5, .5, LOWER_Y, f, z, own=.8)
+                self.box("ww_i_rust", .55, .9, .7, LOWER_Y, f, z, own=.9)       # rust lives at the feet and joints
+            for y in (0.0, 5.0, 10.0, 14.6):        # girts, dead straight all the way down
+                self.beam((f, y, NORTH_Z), (f, y, SOUTH_Z), .18, own=.9)
+            for a, b in ((1.0, 6.0), (11.0, 16.0), (21.0, 26.0)):
+                self.beam((f, .2, a), (f, 9.8, b), .11, own=.8)
+                self.beam((f, 9.8, a), (f, .2, b), .11, own=.8)
+            # one big round fan vent, centred in its bay
+            self.quad("ww_i_vent", (x + sgn * .35, 9.6, 16.3), (x + sgn * .35, 5.4, 16.3),
+                      (x + sgn * .35, 5.4, 20.7), (x + sgn * .35, 9.6, 20.7), n=(sgn, 0, 0))
+            self.box("ww_i_rust", .18, .22, 4.8, 9.72, x + sgn * .3, 18.5, own=.9)
+            self.box("ww_i_rust", .18, .22, 4.8, 5.08, x + sgn * .3, 18.5, own=.9)
+        for x in (1.0, 6.0, 11.0, 16.0, 21.0, 26.0, 31.0):
+            self.box("ww_i_steel", .5, 21.5, .4, LOWER_Y, x, NORTH_Z + .22, own=.8)
+        for y in (0.0, 5.0, 10.0, 14.6):
+            self.beam((x0, y, NORTH_Z + .22), (x1, y, NORTH_Z + .22), .18, own=.9)
+        for a, b in ((1.0, 6.0), (26.0, 31.0)):
+            self.beam((a, 5.2, NORTH_Z + .2), (b, 14.4, NORTH_Z + .2), .11, own=.8)
+            self.beam((a, 14.4, NORTH_Z + .2), (b, 5.2, NORTH_Z + .2), .11, own=.8)
+        self.bay_front()
+
+    def bay_front(self):
+        """The face below the bay, which fills the first view's foreground: hangar doors, a tunnel, and floor lines."""
+        self.wall_x(4.0, 28.0, 30.18, LOWER_Y, -.08, "ww_i_pit", face=1, own=.95)
+        self.beam((4.0, -.18, 30.28), (28.0, -.18, 30.28), .22, mat="ww_i_rust", own=.95)
+        for a, b in ((4.8, 10.2), (21.8, 27.2)):     # big shutter doors either side of the entrance
+            self.quad("ww_i_shutter", (a, -1.1, 30.3), (a, -5.85, 30.3), (b, -5.85, 30.3), (b, -1.1, 30.3),
+                      [(0, 0), (0, 1), (2, 1), (2, 0)], (0, 0, 1), (3, 2), 1.1)
+            for x in (a - .12, b + .12):
+                self.box("ww_i_rust", .28, 5.1, .3, LOWER_Y, x, 30.3, own=.95)
+            self.box("ww_i_steel", b - a + .6, .45, .45, -1.05, (a + b) / 2, 30.3, own=.95)      # drum housing
+            self.box("ww_i_lamp", .8, .2, .14, -.72, (a + b) / 2, 30.42)
+            self.glow((a + b) / 2, -.65, 30.9, 2.2)
+            self.light((a + b) / 2, -.4, 32.0, AMBER, 8, 1.0)
+        self.quad("ww_i_void", (13.4, -.4, 30.3), (13.4, -5.9, 30.3), (18.6, -5.9, 30.3), (18.6, -.4, 30.3), n=(0, 0, 1), own=2.0)
+        for x in (13.4, 18.6):
+            self.box("ww_i_steel", .3, 5.7, .35, LOWER_Y, x, 30.3, own=1.0)
+        self.beam((13.2, -.35, 30.35), (18.8, -.35, 30.35), .2, mat="ww_i_rust", own=1.0)
+        self.box("ww_i_lamp", 1.2, .2, .14, -.85, 16.0, 30.42)
+        self.glow(16.0, -.8, 31.0, 2.6)
+        for x in (5.2, 9.8, 13.8, 18.2, 22.2, 26.8):        # painted lanes running south from every door
+            self.flat("ww_i_edge", x - .07, 30.3, x + .07, 39.0, LOWER_Y + .03, rate=1, div=(1, 4))
+        for z in (33.5, 37.5):
+            self.flat("ww_i_edge", 5.2, z - .07, 26.8, z + .07, LOWER_Y + .03, rate=1, div=(6, 1))
 
     def trusses(self):
-        """Trusses down the sides and across the north end. None crosses the hall, because a lattice beam over the
-        catwalks cuts straight across the player at every pitch the camera can use."""
+        """Lamp rows on the wall columns. The bays and girts carry the structure, so no lattice crosses the hall."""
         x0, x1 = WALL_X
-        if _has("truss"):
-            machines.truss(self, (x0 + .45, 11.6, -1.0), (x0 + .45, 11.6, 32.5))
-            machines.truss(self, (x1 - .45, 11.6, 32.5), (x1 - .45, 11.6, -1.0))
-            machines.truss(self, (x0 + .4, 12.2, -1.0), (x1 - .4, 12.2, -1.0))
-        for z in (1.0, 6.0, 11.0, 16.0, 21.0, 26.0, 31.0):      # amber lamps on every column, aimed into the hall
+        for z in (1.0, 6.0, 11.0, 16.0, 21.0, 26.0, 31.0):
             for x, s in ((x0 + .55, 1), (x1 - .55, -1)):
-                self.box("ww_i_steel", .34, .16, .62, 8.9, x, z)
-                self.box("ww_i_lamp", .12, .34, .5, 8.58, x + s * .18, z)
-                self.glow(x + s * .8, 8.7, z, 2.4)
+                self.box("ww_i_lamp", .16, .4, .6, 8.55, x, z)
+                self.glow(x + s * .8, 8.75, z, 2.4)
+        for x in (6.0, 11.0, 16.0, 21.0, 26.0):
+            self.box("ww_i_lamp", .6, .4, .16, 8.55, x, NORTH_Z + .55)
+            self.glow(x, 8.75, NORTH_Z + 1.2, 2.2)
 
     # -- pit and fan -------------------------------------------------------------------------------------------------------
     def pit(self):
         cx, cz, floor, r = plan.PIT
-        self.drum(cx, cz, r, floor, -.12, n=44, own=.78)
-        self.ring(cx, cz, r - .06, r + .55, -.06, "ww_i_hazard", rate=2.2, n=44, own=1.0)
-        self.ring(cx, cz, r + .55, r + .95, -.10, "ww_i_steel", rate=.3, n=44, own=.8)
+        self.drum(cx, cz, r, floor, -.12, n=36, own=.78)
+        self.ring(cx, cz, r - .06, r + .55, -.06, "ww_i_hazard", rate=2.2, n=36, own=1.0)
+        self.ring(cx, cz, r + .55, r + .95, -.10, "ww_i_steel", rate=.3, n=36, own=.8)
         self.drum(cx, cz, r + .95, floor + 1.2, -.10, "ww_i_pit", inside=False, n=24, own=.55)      # the shaft's outside, in the dark
         for y in (-1.7, -4.4):                       # ribbed rings, so the depth has something to measure itself against
-            self.ring(cx, cz, r - .42, r, y, "ww_i_steel", rate=.25, n=44, own=.9)
-            self.drum(cx, cz, r - .42, y - .26, y, "ww_i_steel", n=44, own=.8)
-        self.ring(cx, cz, 3.2, 3.65, floor + .03, "ww_i_steel", rate=.3, n=40, own=.85)      # drain rings on the pit floor
-        self.ring(cx, cz, 6.0, 6.3, floor + .03, "ww_i_hazard", rate=2.0, n=48, own=.8)
+            self.ring(cx, cz, r - .42, r, y, "ww_i_steel", rate=.25, n=36, own=.9)
+            self.drum(cx, cz, r - .42, y - .26, y, "ww_i_steel", n=36, own=.8)
+        self.ring(cx, cz, 3.2, 3.65, floor + .03, "ww_i_steel", rate=.3, n=28, own=.85)      # drain rings on the pit floor
+        self.ring(cx, cz, 6.0, 6.3, floor + .03, "ww_i_hazard", rate=2.0, n=36, own=.8)
         for i in range(12):                          # amber lamps around the wall: these are what you see through the mesh
             a = 2 * math.pi * (i + .5) / 12
             for y, s in ((-2.15, 1.8), (-5.0, 1.4)):
@@ -621,9 +708,7 @@ class Hangar(kit.Piece):
             self.column(x, z, LOWER_Y, 2.7, .20)
 
     def supports(self):
-        legs = [(4.5, 18, 0), (4.5, 23, 0), (4.5, 29, 0), (9.5, 29, 0), (9.5, 23.5, 0), (27.5, 18, 0), (27.5, 23, 0), (27.5, 29, 0),
-                (22.5, 29, 0), (22.5, 23.5, 0), (11.5, 29.5, 0), (20.5, 29.5, 0), (4.5, 9.5, 3), (4.5, 12.5, 3), (9.5, 9.5, 3),
-                (27.5, 8.5, 3), (27.5, 12.5, 3), (22.5, 12.5, 3), (27.5, 3.5, 5), (27.5, 4.7, 5), (22.5, 4.7, 5)]
+        legs = [(9.5, 23.5, 0), (22.5, 23.5, 0), (4.5, 9.5, 3), (27.5, 8.5, 3), (27.5, 3.5, 5), (22.5, 4.7, 5)]
         for x, z, h in legs:
             self.column(x, z, LOWER_Y, h - .3, .19)
             for s in (-1, 1):
@@ -870,15 +955,19 @@ class Hangar(kit.Piece):
             self.crates(x, z, h, yaw=(x * 7 + z * 13) % 24 - 12, stack=stack)
         for x, z, h in ((22, 18, 0), (12, 29, 0), (8, 18, 0)):
             self.barrels(x, z, h)
-        for cx, cz, yaw, tiles in ((5.4, 20.6, 0, (4, 5, 6)), (26.4, 20.6, 180, (25, 26, 27))):
+        for tiles in ((4, 5, 6), (25, 26, 27)):
             for a in tiles:
                 for b in (20, 21):
                     self.block(a, b)
-            if _has("crate_stack"):
-                with self.at(cx, 0, cz, yaw=yaw):
-                    machines.crate_stack(self)
-            else:
-                self.crates(int(cx), 20, 0, stack=2)
+        for x, z, yaw, q in ((4.9, 20.6, 0, 1.55), (6.35, 20.7, 0, 1.15)):      # two big clean crates, not a pile
+            self.contact(x, z, q + .4, q + .4, 0)
+            with self.at(x, 0, z, yaw=yaw):
+                self.box("ww_i_crate", q, q * .92, q, own=1.05)
+        if _has("turbine_unit"):                     # a reason to cross to the east deck
+            with self.at(26.2, 0, 20.6, yaw=-90, s=.95):
+                machines.turbine_unit(self)
+        else:
+            self.generator(26.2, 0, 20.6, yaw=-90)
         for x, z, h, yaw in ((4.5, 17.5, 0, 90), (27.5, 17.5, 0, -90), (4.5, 9.5, 3, 90), (27.5, 12.5, 3, -90), (27.5, 8.5, 3, -90)):
             self.block(int(x), int(z))
             if _has("gantry_lamp"):
@@ -903,6 +992,91 @@ class Hangar(kit.Piece):
             with self.at(20.4, 5, 2.42):
                 machines.cabinet(self)
 
+    def life(self):
+        """The small things that say people work here. Everything sits on a wall, an existing blocker, or the floor."""
+        face = lambda mat, x, y, z, w, h: self.quad(mat, (x - w/2, y + h, z), (x - w/2, y, z), (x + w/2, y, z), (x + w/2, y + h, z), n=(0, 0, 1))  # noqa: E731
+        # control room: wind chart, safety board, first aid, blinking strips
+        face("ww_i_chart", 13.15, 6.05, 2.26, 1.35, 1.35)
+        face("ww_i_safety", 21.15, 6.15, 2.26, .95, 1.15)
+        face("ww_i_aid", 21.15, 5.25, 2.26, .62, .62)
+        for x in (12.5, 18.5):
+            face("ww_i_leds", x, 5.72, 7.28, 1.5, .22)
+        for x in (12.7, 15.5, 18.3):                 # gauges under the cabin windows
+            face("ww_m_dial", x + .62, 1.85, 8.18, .55, .55)
+            face("ww_i_leds", x - .55, 1.55, 8.18, .8, .2)
+        if _has("cable"):                            # generator to the west console, along the wall then the floor
+            machines.cable(self, [(12.4, 5.7, 2.7), (13.6, 5.08, 2.55), (13.9, 5.05, 5.2), (13.4, 5.05, 7.2), (12.9, 5.35, 7.55)], t=.06, sag=0)
+            machines.cable(self, [(25.6, .8, 20.2), (24.6, .06, 19.2), (23.2, .06, 18.6)], t=.07, sag=0)
+        # the worker's shelf: mug, tools, and a radio, flat to the north wall
+        self.box("ww_i_steel", 1.5, .08, .3, 6.35, 17.2, 2.2, own=1.0)
+        self.box("ww_i_sign", .16, .2, .16, 6.43, 16.75, 2.2)
+        self.box("ww_i_rust", .55, .12, .22, 6.43, 17.35, 2.2, own=1.1)
+        self.box("ww_i_panel", .34, .24, .14, 6.43, 17.85, 2.18)
+        # lockers on the landings, sharing the gantry lamps' blocked tiles
+        for x, h, z in ((4.5, 3, 9.55), (27.5, 3, 8.55)):
+            self.box("ww_i_steel", .9, 1.9, .35, h, x, z - .55, front="ww_i_panel", own=1.05)
+        face("ww_i_aid", 27.5, 4.15, 7.82, .5, .5)
+        face("ww_i_safety", 4.5, 4.15, 8.82, .7, .8)
+        # one discovery a deck: tool cart west, cable reel east landing, hatch on the low catwalk, pallet in the bay
+        self.box("ww_i_rust", .8, .55, .5, .12, 8.5, 18.5, front="ww_i_panel", own=1.1)
+        for a, b in ((8.2, 18.3), (8.8, 18.3), (8.2, 18.7), (8.8, 18.7)):
+            with self.at(a, .0, b):
+                self.tube("ww_i_steel", [(.09, 0), (.09, .12)], 6)
+        with self.at(27.5, 3.45, 12.5, yaw=90, pitch=90):       # cable reel by the east gantry
+            self.tube("ww_i_crate", [(.42, -.25), (.42, -.18), (.26, -.12), (.26, .12), (.42, .18), (.42, .25)], 10)
+        self.flat("ww_i_darkplt", 15.25, 20.25, 16.75, 21.15, .035, rate=.5, div=(1, 1), own=1.2)   # inspection hatch
+        self.beam((15.7, .09, 20.7), (16.3, .09, 20.7), .06, mat="ww_i_rust", own=1.1)
+        face("ww_m_dial", 25.0, 1.15, 19.55, .7, .7)            # the east unit's gauge, facing the walkway
+        # light sweeping round the pit floor as the rotor turns, and dust in two lamp beams
+        self.quad("ww_i_sweep", (9.2, -5.88, 11.2), (9.2, -5.88, 24.8), (22.8, -5.88, 24.8), (22.8, -5.88, 11.2), n=(0, 1, 0), div=(4, 4))
+        for x, z, sgn in ((2.2, 16, 1), (29.8, 21, -1), (2.2, 26, 1)):
+            self.quad("ww_i_dust", (x, 8.6, z - 1.2), (x + sgn * 3.2, 1.0, z - 2.0), (x + sgn * 3.2, 1.0, z + 2.0), (x, 8.6, z + 1.2), n=(sgn, .4, 0), div=(2, 2))
+
+    def final(self):
+        """The critic's last asks: lit crossing posts, deck struts, the night's traces, and a spare blade."""
+        face = lambda mat, x, y, z, w, h: self.quad(mat, (x - w/2, y + h, z), (x - w/2, y, z), (x + w/2, y, z), (x + w/2, y + h, z), n=(0, 0, 1), own=1.2)  # noqa: E731
+        for x in (14.55, 17.45):                     # lit posts flanking the service deck's way in, off the walkway
+            self.box("ww_i_steel", .16, 2.7, .16, 0, x, 11.25, own=1.15)
+            self.box("ww_i_lamp", .3, .5, .18, 1.55, x, 11.25)
+            self.glow(x, 1.8, 11.0, 1.9)
+            self.light(x, 1.9, 10.8, AMBER, 6, 1.0)
+        for z in (18.0, 21.0, 24.0, 27.0, 29.5):     # deck struts back to the walls, so nothing floats
+            self.beam((4.1, -.3, z), (WALL_X[0] + .3, -4.6, z), .15, own=.85)
+            self.beam((27.9, -.3, z), (WALL_X[1] - .3, -4.6, z), .15, own=.85)
+            self.box("ww_i_rust", .3, .7, .5, -4.9, WALL_X[0] + .3, z, own=.9)
+            self.box("ww_i_rust", .3, .7, .5, -4.9, WALL_X[1] - .3, z, own=.9)
+        # the night something happened here, around the generator
+        self.box("ww_i_steel", 1.05, 2.3, .28, 5, 10.15, 2.18, own=1.0)          # pried-open cabinet on the wall
+        face("ww_i_void", 10.15, 5.25, 2.34, .85, 1.85)
+        self.quad("ww_i_panel", (9.62, 7.1, 2.34), (9.62, 5.25, 2.34), (9.05, 5.25, 3.05), (9.05, 7.1, 3.05), n=(-.8, 0, .6), div=(1, 2))
+        if _has("cable"):
+            for x in (9.95, 10.25, 10.5):
+                machines.cable(self, [(x, 6.8, 2.4), (x + .2, 5.9, 2.9), (x + .55, 5.05, 3.6)], t=.05, sag=.12)
+        for x, z in ((11.2, 6.2), (13.2, 5.1), (12.4, 4.2)):                     # scattered papers, flat on the floor
+            self.quad("ww_i_papers", (x - .7, 5.045, z - .5), (x - .7, 5.045, z + .5), (x + .7, 5.045, z + .5), (x + .7, 5.045, z - .5), n=(0, 1, 0))
+        with self.at(13.7, 5.08, 6.55, yaw=35):                                  # an overturned chair, lying low
+            self.box("ww_i_steel", .55, .08, .55, 0, own=1.1)
+            self.box("ww_i_steel", .55, .08, .7, .02, 0, .62, own=1.1)
+            for a, b in ((-.22, -.22), (.22, -.22), (-.22, .22), (.22, .22)):
+                self.beam((a, .05, b), (a * 1.3, .5, b * 1.3), .05, own=1.15)
+        face("ww_i_eclipse", 27.5, 5.25, 3.98, .95, .5)                         # violet stencil on the stair-head crate
+        face("ww_i_eclipse", 11.5, .35, 25.98, .9, .45)
+        # by the worker: helmet and a shift board beside the mug
+        with self.at(17.15, 6.43, 2.2):
+            self.tube("ww_i_lamp", [(.2, 0), (.19, .08), (.12, .17), (.02, .21)], 8)
+        face("ww_i_chart", 18.45, 6.5, 2.26, .8, .9)
+        # spare blade on a rack beyond the east deck's edge, and a spool on a blocked tile
+        for z in (24.0, 26.5, 29.0):
+            self.beam((28.0, -.2, z), (29.4, -.2, z), .12, own=.9)
+            self.beam((28.9, -.2, z), (WALL_X[1] - .3, -3.4, z), .11, own=.8)
+            self.box("ww_i_steel", .18, .75, .18, -.2, 28.75, z, own=1.0)
+        for x, y, z, w in ((28.75, .62, 23.4, .16), (28.75, .72, 26.0, .62), (28.75, .68, 28.8, .42), (28.75, .60, 30.0, .08)):
+            self.box("ww_i_white", w, .13, .1, y, x, z, own=1.15)
+        self.beam((28.75, .72, 23.4), (28.75, .78, 29.9), .14, mat="ww_i_white", wide=.42, own=1.15)
+        self.beam((28.75, .86, 27.6), (28.75, .84, 29.4), .08, mat="ww_i_panel", wide=.3, own=1.1)   # its blue tip
+        with self.at(27.5, .48, 28.5, yaw=90, pitch=90):
+            self.tube("ww_i_crate", [(.48, -.3), (.48, -.2), (.3, -.14), (.3, .14), (.48, .2), (.48, .3)], 10)
+
     def lamps(self):
         """Baked light first, then the lamps that explain it. Lights have no occlusion, so each one is kept short."""
         p = self
@@ -920,7 +1094,8 @@ class Hangar(kit.Piece):
         p.light(16, 3.2, 29.5, WARM, 7, .9)          # the doorway
         for x in (11.5, 15.5, 19.5):
             p.light(x, 8.0, 4.8, WARM, 8.5, 1.15)    # the control room, the warmest room in the building
-        p.light(15.5, 3.4, 10.5, AMBER, 9, .9)        # spill from the cabin windows
+        p.light(15.5, 3.4, 10.5, AMBER, 9, .9)
+        p.light(16, 1.6, 11.8, WARM, 5.5, 1.5)          # the gap under the crossing stays lit        # spill from the cabin windows
         cx, cz, _floor, r = plan.PIT
         for i in range(8):                           # the pit glows amber from its own wall lamps
             a = 2 * math.pi * (i + .5) / 8
@@ -963,5 +1138,8 @@ def hangar(defs, dressed=True):
         p.trusses()
     p.story()
     p.dress()                                        # crates and machines stay in the blockout: they are collision
+    if dressed:
+        p.life()
+        p.final()
     p.lamps()
     return p
