@@ -438,7 +438,7 @@ FloaromaTown_GrievingElder:
     GoTo FloaromaTown_GrievingElder_End
 
 FloaromaTown_GrievingElder_Available:
-    GoToIfDefeated TRAINER_DUMMY_052, FloaromaTown_GrievingElder_Defeated
+    GoToIfDefeated TRAINER_DUMMY_063, FloaromaTown_GrievingElder_Defeated
     GoToIfSet FLAG_FLOAROMA_GARIUS_ELDER_SEEN, FloaromaTown_GrievingElder_IntroAfter
     Message FloaromaTown_Text_GrievingElderQuiet
     GoTo FloaromaTown_GrievingElder_OfferBattle
@@ -458,10 +458,10 @@ FloaromaTown_GrievingElder_OfferBattle:
     ShowYesNoMenu VAR_RESULT
     GoToIfEq VAR_RESULT, MENU_NO, FloaromaTown_GrievingElder_Declined
     CloseMessage
-    StartTrainerBattle TRAINER_DUMMY_052
+    StartTrainerBattle TRAINER_DUMMY_063
     CheckWonBattle VAR_RESULT
     GoToIfEq VAR_RESULT, FALSE, FloaromaTown_GrievingElder_Lost
-    SetTrainerFlag TRAINER_DUMMY_052
+    SetTrainerFlag TRAINER_DUMMY_063
     ApplyMovement LOCALID_FLOAROMA_GRIEVING_ELDER, FloaromaTown_Movement_Arc2FaceWest
     WaitMovement
     WaitTime 30, VAR_RESULT

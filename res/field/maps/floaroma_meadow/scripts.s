@@ -50,17 +50,17 @@ FloaromaMeadow_MeadowPairEncounter:
     CloseMessage
     CheckHasTwoAliveMons VAR_RESULT
     GoToIfEq VAR_RESULT, FALSE, FloaromaMeadow_SingleMonFallback
-    StartTrainerBattle TRAINER_DUMMY_050, TRAINER_DUMMY_051
+    StartTrainerBattle TRAINER_DUMMY_061, TRAINER_DUMMY_062
     CheckWonBattle VAR_RESULT
     GoToIfEq VAR_RESULT, FALSE, FloaromaMeadow_BlackOut
     GoTo FloaromaMeadow_PostBattle
 
 FloaromaMeadow_SingleMonFallback:
-    StartTrainerBattle TRAINER_DUMMY_050
+    StartTrainerBattle TRAINER_DUMMY_061
     CheckWonBattle VAR_RESULT
     GoToIfEq VAR_RESULT, FALSE, FloaromaMeadow_BlackOut
     HealParty
-    StartTrainerBattle TRAINER_DUMMY_051
+    StartTrainerBattle TRAINER_DUMMY_062
     CheckWonBattle VAR_RESULT
     GoToIfEq VAR_RESULT, FALSE, FloaromaMeadow_BlackOut
 

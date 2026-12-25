@@ -439,7 +439,7 @@ TrainerAuraID TrainerAura_ResolveForTrainerID(int trainerID)
     case TRAINER_CHAMPION_CYNTHIA_REMATCH:
         return TRAINER_AURA_SOVEREIGN_VEIL;
 
-    // Canalave Cyrus (TRAINER_CYRUS_ARC2_1_*) and Windworks Kahn (TRAINER_DUMMY_054) stay Aura-free.
+    // Canalave Cyrus (TRAINER_CYRUS_ARC2_1_*) and Windworks Kahn (TRAINER_DUMMY_064) stay Aura-free.
     case TRAINER_CYRUS_ARC2_2_TURTWIG:
     case TRAINER_CYRUS_ARC2_2_CHIMCHAR:
     case TRAINER_CYRUS_ARC2_2_PIPLUP:

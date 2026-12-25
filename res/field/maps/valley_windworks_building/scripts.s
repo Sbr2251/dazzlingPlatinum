@@ -855,7 +855,7 @@ ValleyWindworksBuilding_Arc2KahnScene:
     Message ValleyWindworksBuilding_Text_Arc2KahnLeader
     WaitABPadPress
     CloseMessage
-    StartTrainerBattle TRAINER_DUMMY_054
+    StartTrainerBattle TRAINER_DUMMY_064
     CheckWonBattle VAR_RESULT
     GoToIfEq VAR_RESULT, FALSE, ValleyWindworksBuilding_Arc2KahnLost
     WaitTime 20, VAR_RESULT
