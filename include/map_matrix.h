@@ -39,6 +39,12 @@ u16 MapMatrix_GetLandDataIDByIndex2(int index, const MapMatrix *mapMatrix);
 void MapMatrix_RevealSpringPath(MapMatrix *mapMatrix);
 void MapMatrix_RevealSeabreakPath(MapMatrix *mapMatrix);
 
+struct VarsFlags;
+
+// The Old Chateau's furniture doesn't stay where it was. Once the flags say it has moved,
+// the hall and the dining room load their second arrangement (tools/old_chateau).
+void MapMatrix_MoveChateauFurniture(MapMatrix *mapMatrix, struct VarsFlags *varsFlags);
+
 int MapMatrixData_GetMapHeaderIDAtCoords(const int mapMatrixID, const u16 x, const u16 y);
 
 MainMapMatrixData *MainMapMatrixData_Load(const u32 heapID);

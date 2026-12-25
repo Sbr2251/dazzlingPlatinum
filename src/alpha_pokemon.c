@@ -45,6 +45,13 @@ static const AlphaPokemonEntry sAlphaPoolFloaromaMeadow[] = {
     { SPECIES_SWADLOON, 21, FALSE, ITEM_NONE, { { SPECIES_SEWADDLE, 18 }, { SPECIES_PACHIRISU, 18 } } },
 };
 
+// The Old Chateau, at the head of the dining table. The violet candles are its doing.
+static const AlphaPokemonEntry sAlphaPoolOldChateau[] = {
+    { SPECIES_CHANDELURE, 26, FALSE, ITEM_NONE, { { SPECIES_LITWICK, 23 }, { SPECIES_GASTLY, 23 } } },
+    { SPECIES_GENGAR, 26, FALSE, ITEM_NONE, { { SPECIES_GASTLY, 23 }, { SPECIES_SHUPPET, 23 } } },
+    { SPECIES_MISMAGIUS, 26, FALSE, ITEM_NONE, { { SPECIES_SHUPPET, 23 }, { SPECIES_GASTLY, 23 } } },
+};
+
 static const AlphaPokemonSlot sAlphaSlotTable[ALPHA_SLOT_COUNT] = {
     [ALPHA_SLOT_ROUTE_218] = {
         .firstDefeatedFlag = FLAG_ALPHA_ROUTE_218_FIRST_DEFEATED,
@@ -80,6 +87,13 @@ static const AlphaPokemonSlot sAlphaSlotTable[ALPHA_SLOT_COUNT] = {
         .level = 21,
         .poolCount = NELEMS(sAlphaPoolFloaromaMeadow),
         .pool = sAlphaPoolFloaromaMeadow,
+    },
+    [ALPHA_SLOT_OLD_CHATEAU] = {
+        .firstDefeatedFlag = FLAG_ALPHA_OLD_CHATEAU_FIRST_DEFEATED,
+        .maskBitBase = 15,
+        .level = 26,
+        .poolCount = NELEMS(sAlphaPoolOldChateau),
+        .pool = sAlphaPoolOldChateau,
     },
 };
 

@@ -4,6 +4,120 @@
     {
       "id": "OldChateau_Text_ItAppearsGlaring",
       "en_US": "...It appears as if it is glaring..."
+    },
+    {
+      "id": "OldChateau_Text_Clock",
+      "en_US": [
+        "The clock has stopped at seventeen\n",
+        "minutes past two."
+      ]
+    },
+    {
+      "id": "OldChateau_Text_BoardedDoor",
+      "en_US": [
+        "The door has been nailed shut...\r",
+        "The nails were driven in from the\n",
+        "other side."
+      ]
+    },
+    {
+      "id": "OldChateau_Text_ColdAshes",
+      "en_US": [
+        "The fireplace is cold. Someone has\n",
+        "written a name in the ashes."
+      ]
+    },
+    {
+      "id": "OldChateau_Text_VioletFire",
+      "en_US": [
+        "A violet fire is burning.\n",
+        "It gives off no heat at all."
+      ]
+    },
+    {
+      "id": "OldChateau_Text_Dish",
+      "en_US": [
+        "A silver cover sits over the main\n",
+        "course.\r",
+        "Something is tapping on it from\n",
+        "underneath."
+      ]
+    },
+    {
+      "id": "OldChateau_Text_AlphaGlares",
+      "en_US": [
+        "A huge Pokémon is sitting at the\n",
+        "head of the table.\r",
+        "It has been waiting for a guest.\n",
+        "Will you take your seat?"
+      ]
+    },
+    {
+      "id": "OldChateau_Text_AlphaVanished",
+      "en_US": [
+        "The Alpha Pokémon sank into the\n",
+        "floorboards, laughing..."
+      ]
+    },
+    {
+      "id": "OldChateau_Text_Portrait",
+      "en_US": [
+        "A portrait of a little girl.\r",
+        "Weren't her eyes closed\n",
+        "a moment ago?"
+      ]
+    },
+    {
+      "id": "OldChateau_Text_Scratches",
+      "en_US": [
+        "Deep scratches run down the wall.\r",
+        "They start much higher than\n",
+        "a person could reach."
+      ]
+    },
+    {
+      "id": "OldChateau_Text_CleanBed",
+      "en_US": [
+        "The bed has been neatly made.\n",
+        "The pillow is still warm."
+      ]
+    },
+    {
+      "id": "OldChateau_Text_Doll",
+      "en_US": [
+        "The doll is facing the door.\r",
+        "...It was facing the bed when you\n",
+        "came in."
+      ]
+    },
+    {
+      "id": "OldChateau_Text_BedLump",
+      "en_US": [
+        "Someone is lying under the sheet...\r",
+        "...It's only a row of pillows.\n",
+        "Who would do that?"
+      ]
+    },
+    {
+      "id": "OldChateau_Text_GirlFoundIt",
+      "en_US": [
+        "You found his stone...\r",
+        "I keep my room nice, see? In case\n",
+        "Papa comes back to look for me."
+      ]
+    },
+    {
+      "id": "OldChateau_Text_GirlPlay",
+      "en_US": [
+        "The others only want to play.\n",
+        "They move all the chairs...\r",
+        "Don't sit down at the table.\n",
+        "That's when they start."
+      ]
+    },
+    {
+      "id": "OldChateau_Text_NobodyThere",
+      "en_US": "There's nobody there."
     }
   ]
 }

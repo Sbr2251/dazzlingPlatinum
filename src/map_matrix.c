@@ -4,13 +4,16 @@
 #include <string.h>
 
 #include "constants/field/map_matrix.h"
+#include "constants/fieldmap.h"
 #include "constants/heap.h"
+#include "generated/vars_flags.h"
 
 #include "error_handling.h"
 #include "field_data_validate.h"
 #include "heap.h"
 #include "map_header.h"
 #include "narc.h"
+#include "vars_flags.h"
 
 static u8 *MapMatrix_ReadMember(const u16 mapMatrixID, enum HeapID heapID, FieldDataMatrix *matrix)
 {
@@ -273,4 +276,23 @@ void MapMatrix_RevealSeabreakPath(MapMatrix *mapMatrix)
     mapMatrixLandDataIDs[mapMatrixWidth * 16 + 27] = 120;
     mapMatrixLandDataIDs[mapMatrixWidth * 16 + 28] = 121;
     mapMatrixLandDataIDs[mapMatrixWidth * 17 + 27] = 122;
+}
+
+void MapMatrix_MoveChateauFurniture(MapMatrix *mapMatrix, VarsFlags *varsFlags)
+{
+    static const struct {
+        u16 mapID, movedMapID, flag;
+    } sMoved[] = {
+        { MAP_509, MAP_690, FLAG_OLD_CHATEAU_HALL_MOVED },
+        { MAP_510, MAP_691, FLAG_OLD_CHATEAU_DINING_MOVED },
+    };
+
+    for (int i = 0; i < mapMatrix->width * mapMatrix->height; i++) {
+        for (u32 j = 0; j < NELEMS(sMoved); j++) {
+            if (mapMatrix->data.landDataIDs[i] == sMoved[j].mapID && VarsFlags_CheckFlag(varsFlags, sMoved[j].flag)) {
+                mapMatrix->data.landDataIDs[i] = sMoved[j].movedMapID;
+                break;
+            }
+        }
+    }
 }

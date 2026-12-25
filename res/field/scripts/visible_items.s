@@ -2432,6 +2432,7 @@ VisibleItems_MessageObtainedPlate:
     Return
 
 VisibleItems_OldChateauBackMiddleRoom_Gengarite:
+    SetVar VAR_MAP_LOCAL_0x02, 1    // she comes to see who took it
     SetVar VAR_0x8008, ITEM_GENGARITE
     SetVar VAR_0x8009, 1
     GoTo VisibleItems_TryGiveItem

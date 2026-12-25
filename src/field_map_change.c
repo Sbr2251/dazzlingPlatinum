@@ -409,6 +409,8 @@ static void FieldMapChange_InitTerrainCollisionManager(FieldSystem *fieldSystem)
         MapMatrix_RevealSpringPath(fieldSystem->mapMatrix);
     }
 
+    MapMatrix_MoveChateauFurniture(fieldSystem->mapMatrix, SaveData_GetVarsFlags(fieldSystem->saveData));
+
     GF_ASSERT(fieldSystem->mapLoadType < MAP_LOAD_TYPE_MAX);
 
     fieldSystem->mapLoadMode = &sMapLoadMode[fieldSystem->mapLoadType];

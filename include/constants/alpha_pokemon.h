@@ -11,7 +11,8 @@
 #define ALPHA_SLOT_ROUTE_205_SOUTH 2
 #define ALPHA_SLOT_ETERNA_FOREST   3
 #define ALPHA_SLOT_FLOAROMA_MEADOW 4
-#define ALPHA_SLOT_COUNT           5
+#define ALPHA_SLOT_OLD_CHATEAU     5
+#define ALPHA_SLOT_COUNT           6
 
 // BATTLE_STATUS_ALPHA (1 << 10), the FieldBattleDTO / BattleSystem battleStatusMask bit for
 // an Alpha battle, lives with the other BATTLE_STATUS_* bits in constants/battle.h, which

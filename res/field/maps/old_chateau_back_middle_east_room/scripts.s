@@ -1,10 +1,16 @@
 #include "macros/scrcmd.inc"
+#include "res/text/bank/old_chateau.h"
 #include "res/field/maps/locals/old_chateau_back_middle_east_room.h"
 
 
     ScriptEntry OldChateauBackMiddleEastRoom_OnTransition
     ScriptEntry OldChateauBackMiddleEastRoom_OnFrame_TwinLeave
+    ScriptEntry OldChateauBackMiddleEastRoom_Bed
     ScriptEntryEnd
+
+OldChateauBackMiddleEastRoom_Bed:
+    EventMessage OldChateau_Text_BedLump
+    End
 
 OldChateauBackMiddleEastRoom_OnTransition:
     CheckShouldShowGhost 25, VAR_MAP_LOCAL_0x00
