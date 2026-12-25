@@ -80,32 +80,32 @@
     ],
     "object_events": [
         {
-            "id": "LOCALID_GRUNT_M_WEST",
-            "graphics_id": "OBJ_EVENT_GFX_GRUNT_M",
-            "movement_type": "MOVEMENT_TYPE_LOOK_NORTH",
+            "id": "LOCALID_MEADOW_KEEPER_WEST",
+            "graphics_id": "OBJ_EVENT_GFX_POKEMON_BREEDER_M",
+            "movement_type": "MOVEMENT_TYPE_LOOK_SOUTH",
             "trainer_type": "TRAINER_TYPE_NONE",
-            "hidden_flag": "FLAG_MAP_LOCAL_0x3F",
-            "script": "FloaromaMeadow_Grunt_Unused_West",
-            "initial_dir": "DIR_NORTH",
-            "data": [],
-            "movement_range_x": 0,
-            "movement_range_z": 0,
-            "x": 12,
-            "z": 47,
-            "y": 0
-        },
-        {
-            "id": "LOCALID_GRUNT_M_EAST",
-            "graphics_id": "OBJ_EVENT_GFX_GRUNT_M",
-            "movement_type": "MOVEMENT_TYPE_LOOK_NORTH",
-            "trainer_type": "TRAINER_TYPE_NONE",
-            "hidden_flag": "FLAG_MAP_LOCAL_0x3F",
-            "script": "FloaromaMeadow_Grunt_Unused_East",
-            "initial_dir": "DIR_NORTH",
+            "hidden_flag": "FLAG_MAP_LOCAL_HIDE_OBSTACLE_16",
+            "script": "FloaromaMeadow_KeeperWest",
+            "initial_dir": "DIR_SOUTH",
             "data": [],
             "movement_range_x": 0,
             "movement_range_z": 0,
             "x": 13,
+            "z": 47,
+            "y": 0
+        },
+        {
+            "id": "LOCALID_MEADOW_KEEPER_EAST",
+            "graphics_id": "OBJ_EVENT_GFX_POKEMON_BREEDER_F",
+            "movement_type": "MOVEMENT_TYPE_LOOK_SOUTH",
+            "trainer_type": "TRAINER_TYPE_NONE",
+            "hidden_flag": "FLAG_MAP_LOCAL_HIDE_OBSTACLE_16",
+            "script": "FloaromaMeadow_KeeperEast",
+            "initial_dir": "DIR_SOUTH",
+            "data": [],
+            "movement_range_x": 0,
+            "movement_range_z": 0,
+            "x": 14,
             "z": 47,
             "y": 0
         },
@@ -198,6 +198,24 @@
             "x": 11,
             "z": 35,
             "y": 0
+        },
+        {
+            "id": "LOCALID_FLOAROMA_MEADOW_ALPHA",
+            "graphics_id": "OBJ_EVENT_GFX_FOLLOW_MON",
+            "movement_type": "MOVEMENT_TYPE_WANDER_AROUND",
+            "trainer_type": "TRAINER_TYPE_NONE",
+            "hidden_flag": "FLAG_MAP_LOCAL_HIDE_OBSTACLE_1",
+            "initial_dir": "DIR_SOUTH",
+            "movement_range_x": 1,
+            "movement_range_z": 1,
+            "x": 27,
+            "z": 43,
+            "y": 0,
+            "script": "FloaromaMeadow_AlphaEncounter",
+            "data": [
+                0,
+                4
+            ]
         }
     ],
     "warp_events": [
@@ -237,5 +255,16 @@
             "dest_warp_id": "WARP_FLOAROMA_MEADOW_4"
         }
     ],
-    "coord_events": []
+    "coord_events": [
+        {
+            "script": "FloaromaMeadow_CoordEvent_Grunts",
+            "x": 12,
+            "z": 48,
+            "y": 0,
+            "width": 3,
+            "length": 1,
+            "var": "VAR_MAP_LOCAL_0x01",
+            "value": 1
+        }
+    ]
 }

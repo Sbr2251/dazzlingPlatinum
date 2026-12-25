@@ -3,6 +3,7 @@
 #include "battle/battle_gen5_layout.h"
 #include "battle/battle_hud.h"
 #include "battle/mega_evolution.h"
+#include "battle/trainer_aura.h"
 #include "port/sim_battle3d.h"
 
 #include <nitro.h>
@@ -204,6 +205,8 @@ static
 void Healthbox_StopBobAnimation(HealthBox *healthbox);
 static void Healthbox_Task_Bob(SysTask *task, void *data);
 static void HealthBox_EnableArrow(HealthBox *healthbox, BOOL enable);
+static void HealthBox_UpdateAuraCrest(HealthBox *healthbox);
+static void HealthBox_ClearAuraCrest(HealthBox *healthbox);
 
 ALIGN_4 static const s8 sArrowOffsetX[] = {
     [HEALTHBOX_TYPE_PLAYER_SOLO] = 72,
@@ -875,11 +878,579 @@ ManagedSprite *HealthBox_DrawSprite(SpriteSystem *spriteSys, SpriteManager *hand
     return managedSprite;
 }
 
+// --- Persistent Pixel-Art Trainer Aura Crest beside 16:9 Healthboxes ---
+//
+// Drawn on BG_LAYER_MAIN_1 in free char tiles 864..919 (4 battlers x 7x2 tiles = 56 tiles)
+// using free Main BG palette slot 9 (shared Gen 5 charcoal/silver/text colors + per-battler
+// active diamond colors at indices 10..13). Zero heap allocations.
+#define HEALTHBOX_AURA_PALETTE      9
+#define HEALTHBOX_AURA_CHAR_BASE    864
+#define HEALTHBOX_AURA_WIN_TW       7
+#define HEALTHBOX_AURA_WIN_TH       2
+#define HEALTHBOX_AURA_WIN_TILES    (HEALTHBOX_AURA_WIN_TW * HEALTHBOX_AURA_WIN_TH)
+#define HEALTHBOX_AURA_WIN_W_PX     (HEALTHBOX_AURA_WIN_TW * 8) // 56 px
+#define HEALTHBOX_AURA_WIN_H_PX     (HEALTHBOX_AURA_WIN_TH * 8) // 16 px
+#define HEALTHBOX_AURA_PILL_H       11
+
+#define AURA_COL_TRANSPARENT  0
+#define AURA_COL_BORDER       1  // 0x0821 crisp black outer border & drop-shadow
+#define AURA_COL_BODY_LIGHT   2  // 0x1CC6 Gen 5 dark charcoal body
+#define AURA_COL_BODY_DARK    3  // 0x1483 Gen 5 dark diamond dither
+#define AURA_COL_BEVEL_TOP    4  // 0x41EE metallic silver top highlight bevel (active)
+#define AURA_COL_BEVEL_BOT    5  // 0x0C62 dark recessed bottom bevel
+#define AURA_COL_TEXT_ACTIVE  6  // 0x7FFF pure white micro-label (active)
+#define AURA_COL_TEXT_DIM     7  // muted silver micro-label (inactive)
+#define AURA_COL_GEM_DIM      8  // muted cool gray diamond pip (inactive)
+#define AURA_COL_GEM_GLINT    9  // 1px specular jewel glint on active diamond
+#define AURA_COL_BATTLER_BASE 10 // 10..13: per-battler def->badgeColorRgb555
+#define AURA_COL_BEVEL_DIM    14 // muted top bevel (inactive)
+
+typedef struct HealthBoxAuraCrestSlot {
+    BOOL drawn;
+    BattleSystem *battleSys;
+    u8 type;
+    u8 tx;
+    u8 ty;
+    TrainerAuraID aura;
+    BOOL active;
+    u16 badgeColor;
+} HealthBoxAuraCrestSlot;
+
+static HealthBoxAuraCrestSlot sAuraCrestSlots[MAX_BATTLERS];
+static u16 sAuraCrestPalette[16];
+static BOOL sAuraCrestPaletteLoaded;
+static BattleSystem *sAuraCrestPaletteSys;
+
+static u32 HealthBox_Bg1TilemapIndex(const Background *bg, int tx, int ty)
+{
+    if (bg->screenSize == BG_SCREEN_SIZE_256x256 || bg->screenSize == BG_SCREEN_SIZE_256x512) {
+        return (u32)(ty * 32 + (tx & 0x1F));
+    }
+    return (u32)(((ty & 0x20) * 64) + ((tx & 0x20) * 32) + ((ty & 0x1F) * 32) + (tx & 0x1F));
+}
+
+static void HealthBox_AuraSetPx(u8 *tiles, int x, int y, u8 col)
+{
+    int tx, ty, byteIdx;
+
+    if (x < 0 || x >= HEALTHBOX_AURA_WIN_W_PX || y < 0 || y >= HEALTHBOX_AURA_WIN_H_PX) {
+        return;
+    }
+    tx = x >> 3;
+    ty = y >> 3;
+    byteIdx = (ty * HEALTHBOX_AURA_WIN_TW + tx) * TILE_SIZE_4BPP + (y & 7) * 4 + ((x & 7) >> 1);
+    if (x & 1) {
+        tiles[byteIdx] = (u8)((tiles[byteIdx] & 0x0F) | ((col & 0x0F) << 4));
+    } else {
+        tiles[byteIdx] = (u8)((tiles[byteIdx] & 0xF0) | (col & 0x0F));
+    }
+}
+
+// Crisp 5px-tall pixel-art micro-font (bit (width-1) = leftmost pixel, bit 0 = rightmost).
+static int HealthBox_AuraGlyph(char ch, u8 outRows[5])
+{
+    if (ch >= 'a' && ch <= 'z') {
+        ch = (char)(ch - ('a' - 'A'));
+    }
+
+    switch (ch) {
+    case 'A': outRows[0] = 0x6; outRows[1] = 0x9; outRows[2] = 0xF; outRows[3] = 0x9; outRows[4] = 0x9; return 4;
+    case 'B': outRows[0] = 0xE; outRows[1] = 0x9; outRows[2] = 0xE; outRows[3] = 0x9; outRows[4] = 0xE; return 4;
+    case 'C': outRows[0] = 0x7; outRows[1] = 0x8; outRows[2] = 0x8; outRows[3] = 0x8; outRows[4] = 0x7; return 4;
+    case 'D': outRows[0] = 0xE; outRows[1] = 0x9; outRows[2] = 0x9; outRows[3] = 0x9; outRows[4] = 0xE; return 4;
+    case 'E': outRows[0] = 0xF; outRows[1] = 0x8; outRows[2] = 0xE; outRows[3] = 0x8; outRows[4] = 0xF; return 4;
+    case 'F': outRows[0] = 0xF; outRows[1] = 0x8; outRows[2] = 0xE; outRows[3] = 0x8; outRows[4] = 0x8; return 4;
+    case 'G': outRows[0] = 0x7; outRows[1] = 0x8; outRows[2] = 0xB; outRows[3] = 0x9; outRows[4] = 0x7; return 4;
+    case 'H': outRows[0] = 0x9; outRows[1] = 0x9; outRows[2] = 0xF; outRows[3] = 0x9; outRows[4] = 0x9; return 4;
+    case 'I': outRows[0] = 0x7; outRows[1] = 0x2; outRows[2] = 0x2; outRows[3] = 0x2; outRows[4] = 0x7; return 3;
+    case 'J': outRows[0] = 0x3; outRows[1] = 0x1; outRows[2] = 0x1; outRows[3] = 0x9; outRows[4] = 0x6; return 4;
+    case 'K': outRows[0] = 0x9; outRows[1] = 0xA; outRows[2] = 0xC; outRows[3] = 0xA; outRows[4] = 0x9; return 4;
+    case 'L': outRows[0] = 0x8; outRows[1] = 0x8; outRows[2] = 0x8; outRows[3] = 0x8; outRows[4] = 0xF; return 4;
+    case 'M': outRows[0] = 0x11; outRows[1] = 0x1B; outRows[2] = 0x15; outRows[3] = 0x11; outRows[4] = 0x11; return 5;
+    case 'N': outRows[0] = 0x9; outRows[1] = 0xD; outRows[2] = 0xB; outRows[3] = 0x9; outRows[4] = 0x9; return 4;
+    case 'O': outRows[0] = 0x6; outRows[1] = 0x9; outRows[2] = 0x9; outRows[3] = 0x9; outRows[4] = 0x6; return 4;
+    case 'P': outRows[0] = 0xE; outRows[1] = 0x9; outRows[2] = 0xE; outRows[3] = 0x8; outRows[4] = 0x8; return 4;
+    case 'Q': outRows[0] = 0x6; outRows[1] = 0x9; outRows[2] = 0x9; outRows[3] = 0xB; outRows[4] = 0x7; return 4;
+    case 'R': outRows[0] = 0xE; outRows[1] = 0x9; outRows[2] = 0xE; outRows[3] = 0xA; outRows[4] = 0x9; return 4;
+    case 'S': outRows[0] = 0x7; outRows[1] = 0x8; outRows[2] = 0x6; outRows[3] = 0x1; outRows[4] = 0xE; return 4;
+    case 'T': outRows[0] = 0x7; outRows[1] = 0x2; outRows[2] = 0x2; outRows[3] = 0x2; outRows[4] = 0x2; return 3;
+    case 'U': outRows[0] = 0x9; outRows[1] = 0x9; outRows[2] = 0x9; outRows[3] = 0x9; outRows[4] = 0x6; return 4;
+    case 'V': outRows[0] = 0x5; outRows[1] = 0x5; outRows[2] = 0x5; outRows[3] = 0x5; outRows[4] = 0x2; return 3;
+    case 'W': outRows[0] = 0x11; outRows[1] = 0x11; outRows[2] = 0x15; outRows[3] = 0x1B; outRows[4] = 0x11; return 5;
+    case 'X': outRows[0] = 0x5; outRows[1] = 0x5; outRows[2] = 0x2; outRows[3] = 0x5; outRows[4] = 0x5; return 3;
+    case 'Y': outRows[0] = 0x5; outRows[1] = 0x5; outRows[2] = 0x2; outRows[3] = 0x2; outRows[4] = 0x2; return 3;
+    case 'Z': outRows[0] = 0xF; outRows[1] = 0x2; outRows[2] = 0x4; outRows[3] = 0x8; outRows[4] = 0xF; return 4;
+    case '0': outRows[0] = 0x6; outRows[1] = 0x9; outRows[2] = 0x9; outRows[3] = 0x9; outRows[4] = 0x6; return 4;
+    case '1': outRows[0] = 0x2; outRows[1] = 0x6; outRows[2] = 0x2; outRows[3] = 0x2; outRows[4] = 0x7; return 3;
+    case '2': outRows[0] = 0xE; outRows[1] = 0x1; outRows[2] = 0x6; outRows[3] = 0x8; outRows[4] = 0xF; return 4;
+    case '3': outRows[0] = 0xE; outRows[1] = 0x1; outRows[2] = 0x6; outRows[3] = 0x1; outRows[4] = 0xE; return 4;
+    case '4': outRows[0] = 0x9; outRows[1] = 0x9; outRows[2] = 0xF; outRows[3] = 0x1; outRows[4] = 0x1; return 4;
+    case '5': outRows[0] = 0xF; outRows[1] = 0x8; outRows[2] = 0xE; outRows[3] = 0x1; outRows[4] = 0xE; return 4;
+    case '6': outRows[0] = 0x7; outRows[1] = 0x8; outRows[2] = 0xE; outRows[3] = 0x9; outRows[4] = 0x6; return 4;
+    case '7': outRows[0] = 0xF; outRows[1] = 0x1; outRows[2] = 0x2; outRows[3] = 0x4; outRows[4] = 0x4; return 4;
+    case '8': outRows[0] = 0x6; outRows[1] = 0x9; outRows[2] = 0x6; outRows[3] = 0x9; outRows[4] = 0x6; return 4;
+    case '9': outRows[0] = 0x6; outRows[1] = 0x9; outRows[2] = 0x7; outRows[3] = 0x1; outRows[4] = 0xE; return 4;
+    case '-': outRows[0] = 0x0; outRows[1] = 0x0; outRows[2] = 0x7; outRows[3] = 0x0; outRows[4] = 0x0; return 3;
+    case '+': outRows[0] = 0x0; outRows[1] = 0x2; outRows[2] = 0x7; outRows[3] = 0x2; outRows[4] = 0x0; return 3;
+    case '.': outRows[0] = 0x0; outRows[1] = 0x0; outRows[2] = 0x0; outRows[3] = 0x0; outRows[4] = 0x1; return 1;
+    case '/': outRows[0] = 0x1; outRows[1] = 0x1; outRows[2] = 0x2; outRows[3] = 0x4; outRows[4] = 0x4; return 3;
+    case ' ':
+    default:
+        outRows[0] = outRows[1] = outRows[2] = outRows[3] = outRows[4] = 0;
+        return 2;
+    }
+}
+
+static int HealthBox_AuraMeasureTag(const char *tag)
+{
+    u8 rows[5];
+    int width = 0;
+    int i;
+
+    for (i = 0; tag[i] != '\0'; i++) {
+        if (i > 0) {
+            width += 1;
+        }
+        width += HealthBox_AuraGlyph(tag[i], rows);
+    }
+    return width;
+}
+
+static BOOL HealthBox_AuraCrestPlacement(u8 type, int *outTx, int *outTy, int *outLocalY, int *outAnchorX, BOOL *outRightAlign)
+{
+    if (SIM_Battle3D_Gen5Enabled()) {
+        switch (type) {
+        case HEALTHBOX_TYPE_ENEMY_SOLO:
+            // Enemy solo pill: x=2..114, y=32..42; crest right-adjacent at x=116.., y=32..42
+            *outTx = 14;
+            *outTy = 4;
+            *outLocalY = 0;
+            *outAnchorX = 4;
+            *outRightAlign = FALSE;
+            return TRUE;
+        case HEALTHBOX_TYPE_ENEMY_SLOT_1:
+            // Enemy doubles slot 1 pill: x=8..120, y=24..34; crest right-adjacent at x=122.., y=24..34
+            *outTx = 15;
+            *outTy = 3;
+            *outLocalY = 0;
+            *outAnchorX = 2;
+            *outRightAlign = FALSE;
+            return TRUE;
+        case HEALTHBOX_TYPE_ENEMY_SLOT_2:
+            // Enemy doubles slot 2 pill: x=2..114, y=52..62; crest right-adjacent at x=116.., y=52..62
+            *outTx = 14;
+            *outTy = 6;
+            *outLocalY = 4;
+            *outAnchorX = 4;
+            *outRightAlign = FALSE;
+            return TRUE;
+        case HEALTHBOX_TYPE_PLAYER_SOLO:
+            // Player solo pill: x=222..340, y=124..145; crest left-adjacent at ..x=219, y=124..134
+            *outTx = 21;
+            *outTy = 15;
+            *outLocalY = 4;
+            *outAnchorX = 52;
+            *outRightAlign = TRUE;
+            return TRUE;
+        case HEALTHBOX_TYPE_PLAYER_SLOT_1:
+            // Player doubles slot 1 pill: x=220..332, y=109..119; crest left-adjacent at ..x=217, y=109..119
+            *outTx = 21;
+            *outTy = 13;
+            *outLocalY = 5;
+            *outAnchorX = 50;
+            *outRightAlign = TRUE;
+            return TRUE;
+        case HEALTHBOX_TYPE_PLAYER_SLOT_2:
+            // Player doubles slot 2 pill: x=224..336, y=137..147; crest left-adjacent at ..x=221, y=133..143
+            // (stays 1px clear above GEN5_LAYOUT_BAND_Y = 144 and 14px below slot 1 crest)
+            *outTx = 21;
+            *outTy = 16;
+            *outLocalY = 5;
+            *outAnchorX = 54;
+            *outRightAlign = TRUE;
+            return TRUE;
+        default:
+            return FALSE;
+        }
+    }
+
+    if (BattleHud_IsWidePixelMode()) {
+        switch (type) {
+        case HEALTHBOX_TYPE_ENEMY_SOLO:
+            *outTx = 15;
+            *outTy = 4;
+            *outLocalY = 2;
+            *outAnchorX = 2;
+            *outRightAlign = FALSE;
+            return TRUE;
+        case HEALTHBOX_TYPE_ENEMY_SLOT_1:
+            *outTx = 16;
+            *outTy = 2;
+            *outLocalY = 4;
+            *outAnchorX = 0;
+            *outRightAlign = FALSE;
+            return TRUE;
+        case HEALTHBOX_TYPE_ENEMY_SLOT_2:
+            *outTx = 15;
+            *outTy = 6;
+            *outLocalY = 2;
+            *outAnchorX = 2;
+            *outRightAlign = FALSE;
+            return TRUE;
+        case HEALTHBOX_TYPE_PLAYER_SOLO:
+            *outTx = 21;
+            *outTy = 14;
+            *outLocalY = 3;
+            *outAnchorX = 50;
+            *outRightAlign = TRUE;
+            return TRUE;
+        case HEALTHBOX_TYPE_PLAYER_SLOT_1:
+            *outTx = 21;
+            *outTy = 12;
+            *outLocalY = 3;
+            *outAnchorX = 50;
+            *outRightAlign = TRUE;
+            return TRUE;
+        case HEALTHBOX_TYPE_PLAYER_SLOT_2:
+            *outTx = 21;
+            *outTy = 16;
+            *outLocalY = 3;
+            *outAnchorX = 54;
+            *outRightAlign = TRUE;
+            return TRUE;
+        default:
+            return FALSE;
+        }
+    }
+
+    return FALSE;
+}
+
+static void HealthBox_AuraEnsurePalette(BattleSystem *battleSys, int battler, u16 badgeColor)
+{
+    PaletteData *paletteData = BattleSystem_GetPaletteData(battleSys);
+    const u16 *current;
+    BOOL needUpload = FALSE;
+
+    if (paletteData == NULL) {
+        return;
+    }
+
+    if (!sAuraCrestPaletteLoaded || sAuraCrestPaletteSys != battleSys) {
+        sAuraCrestPalette[AURA_COL_TRANSPARENT] = 0x0000;
+        sAuraCrestPalette[AURA_COL_BORDER] = 0x0821;
+        sAuraCrestPalette[AURA_COL_BODY_LIGHT] = 0x1CC6;
+        sAuraCrestPalette[AURA_COL_BODY_DARK] = 0x1483;
+        sAuraCrestPalette[AURA_COL_BEVEL_TOP] = 0x41EE;
+        sAuraCrestPalette[AURA_COL_BEVEL_BOT] = 0x0C62;
+        sAuraCrestPalette[AURA_COL_TEXT_ACTIVE] = 0x7FFF;
+        sAuraCrestPalette[AURA_COL_TEXT_DIM] = GX_RGB(18, 19, 20);
+        sAuraCrestPalette[AURA_COL_GEM_DIM] = GX_RGB(11, 12, 13);
+        sAuraCrestPalette[AURA_COL_GEM_GLINT] = GX_RGB(31, 31, 29);
+        sAuraCrestPalette[AURA_COL_BATTLER_BASE + 0] = GX_RGB(16, 16, 16);
+        sAuraCrestPalette[AURA_COL_BATTLER_BASE + 1] = GX_RGB(16, 16, 16);
+        sAuraCrestPalette[AURA_COL_BATTLER_BASE + 2] = GX_RGB(16, 16, 16);
+        sAuraCrestPalette[AURA_COL_BATTLER_BASE + 3] = GX_RGB(16, 16, 16);
+        sAuraCrestPalette[AURA_COL_BEVEL_DIM] = GX_RGB(8, 9, 10);
+        sAuraCrestPalette[15] = 0x0000;
+        sAuraCrestPaletteLoaded = TRUE;
+        sAuraCrestPaletteSys = battleSys;
+        needUpload = TRUE;
+    }
+
+    if (battler >= 0 && battler < MAX_BATTLERS && sAuraCrestPalette[AURA_COL_BATTLER_BASE + battler] != badgeColor) {
+        sAuraCrestPalette[AURA_COL_BATTLER_BASE + battler] = badgeColor;
+        needUpload = TRUE;
+    }
+
+    if (!needUpload) {
+        current = PaletteData_GetUnfadedBuffer(paletteData, PLTTBUF_MAIN_BG);
+        if (current == NULL
+            || current[HEALTHBOX_AURA_PALETTE * 16 + AURA_COL_TEXT_ACTIVE] != sAuraCrestPalette[AURA_COL_TEXT_ACTIVE]
+            || (battler >= 0 && battler < MAX_BATTLERS
+                && current[HEALTHBOX_AURA_PALETTE * 16 + AURA_COL_BATTLER_BASE + battler] != badgeColor)) {
+            needUpload = TRUE;
+        }
+    }
+
+    if (needUpload) {
+        PaletteData_LoadBuffer(paletteData, sAuraCrestPalette, PLTTBUF_MAIN_BG,
+            HEALTHBOX_AURA_PALETTE * 16, sizeof(sAuraCrestPalette));
+    }
+}
+
+static void HealthBox_ClearAuraCrest(HealthBox *healthbox)
+{
+    int battler;
+    HealthBoxAuraCrestSlot *slot;
+    BgConfig *bgConfig;
+
+    if (healthbox == NULL) {
+        return;
+    }
+    battler = healthbox->battler;
+    if (battler < 0 || battler >= MAX_BATTLERS) {
+        return;
+    }
+    slot = &sAuraCrestSlots[battler];
+    if (!slot->drawn) {
+        return;
+    }
+
+    if (healthbox->battleSys != NULL && slot->battleSys == healthbox->battleSys) {
+        bgConfig = BattleSystem_GetBgConfig(healthbox->battleSys);
+        if (bgConfig != NULL && Bg_GetTilemapBuffer(bgConfig, BG_LAYER_MAIN_1) != NULL) {
+            Bg_FillTilemapRect(bgConfig, BG_LAYER_MAIN_1, 0,
+                slot->tx, slot->ty, HEALTHBOX_AURA_WIN_TW, HEALTHBOX_AURA_WIN_TH, HEALTHBOX_AURA_PALETTE);
+            Bg_ScheduleTilemapTransfer(bgConfig, BG_LAYER_MAIN_1);
+        }
+    }
+    slot->drawn = FALSE;
+}
+
+static void HealthBox_RenderAuraCrestTiles(u8 *tiles, int pillX, int pillY, int pillW, int battler, BOOL active, const char *tag)
+{
+    const int chamfer = 2;
+    const int y0 = pillY;
+    const int y1 = pillY + HEALTHBOX_AURA_PILL_H - 1;
+    const int x0 = pillX;
+    const int x1 = pillX + pillW - 1;
+    const int gemCx = x0 + 5;
+    const int gemCy = y0 + 5;
+    const u8 topBevel = active ? AURA_COL_BEVEL_TOP : AURA_COL_BEVEL_DIM;
+    const u8 gemCol = active ? (u8)(AURA_COL_BATTLER_BASE + battler) : AURA_COL_GEM_DIM;
+    const u8 textCol = active ? AURA_COL_TEXT_ACTIVE : AURA_COL_TEXT_DIM;
+    int x, y;
+
+    memset(tiles, 0, HEALTHBOX_AURA_WIN_TILES * TILE_SIZE_4BPP);
+
+    // 1. Sleek 1px bordered Gen 5 chamfered dark slate pill
+    for (y = y0; y <= y1; y++) {
+        int dTop = y - y0;
+        int dBot = y1 - y;
+        int dEdge = dTop < dBot ? dTop : dBot;
+        int inset = chamfer > dEdge ? (chamfer - dEdge) : 0;
+        int lx = x0 + inset;
+        int rx = x1 - inset;
+
+        for (x = lx; x <= rx; x++) {
+            u8 col;
+            if (y == y0 || y == y1 || x == lx || x == rx) {
+                col = AURA_COL_BORDER;
+            } else if (y == y0 + 1 && x >= lx + 1 && x <= rx - 1) {
+                col = topBevel;
+            } else if (y == y1 - 1 && x >= lx + 1 && x <= rx - 1) {
+                col = AURA_COL_BEVEL_BOT;
+            } else {
+                col = (((x + y) & 1) == 0) ? AURA_COL_BODY_LIGHT : AURA_COL_BODY_DARK;
+            }
+            HealthBox_AuraSetPx(tiles, x, y, col);
+        }
+    }
+
+    // 2. 5x5 diamond gem pip with 1px black outline & active specular glint
+    for (y = gemCy - 3; y <= gemCy + 3; y++) {
+        for (x = gemCx - 3; x <= gemCx + 3; x++) {
+            int dist = abs(x - gemCx) + abs(y - gemCy);
+            if (dist == 3) {
+                HealthBox_AuraSetPx(tiles, x, y, AURA_COL_BORDER);
+            } else if (dist <= 2) {
+                u8 col = (active && x == gemCx && y == gemCy - 1) ? AURA_COL_GEM_GLINT : gemCol;
+                HealthBox_AuraSetPx(tiles, x, y, col);
+            }
+        }
+    }
+
+    // 3. Crisp 5px-tall uppercase micro-label with 1px black drop-shadow
+    {
+        int curX = x0 + 10;
+        int textY = y0 + 3;
+        int maxTextX = x1 - 2;
+        int i;
+
+        for (i = 0; tag[i] != '\0'; i++) {
+            u8 rows[5];
+            int gw = HealthBox_AuraGlyph(tag[i], rows);
+            int r, c;
+
+            if (curX + gw > maxTextX) {
+                break;
+            }
+            for (r = 0; r < 5; r++) {
+                for (c = 0; c < gw; c++) {
+                    if (rows[r] & (1 << (gw - 1 - c))) {
+                        HealthBox_AuraSetPx(tiles, curX + c + 1, textY + r + 1, AURA_COL_BORDER);
+                    }
+                }
+            }
+            for (r = 0; r < 5; r++) {
+                for (c = 0; c < gw; c++) {
+                    if (rows[r] & (1 << (gw - 1 - c))) {
+                        HealthBox_AuraSetPx(tiles, curX + c, textY + r, textCol);
+                    }
+                }
+            }
+            curX += gw + 1;
+        }
+    }
+}
+
+static void HealthBox_UpdateAuraCrest(HealthBox *healthbox)
+{
+    BattleSystem *battleSys;
+    BattleContext *battleCtx;
+    BgConfig *bgConfig;
+    u16 *tilemap;
+    int battler;
+    TrainerAuraID aura;
+    const TrainerAuraDef *def;
+    BOOL active;
+    BOOL visible;
+    int tx, ty, localY, anchorX;
+    BOOL rightAlign;
+    HealthBoxAuraCrestSlot *slot;
+    int baseTile;
+    u16 expectedFirst, expectedLast;
+    BOOL tilemapIntact;
+
+    if (healthbox == NULL || healthbox->battleSys == NULL) {
+        return;
+    }
+    battleSys = healthbox->battleSys;
+    battler = healthbox->battler;
+    if (battler < 0 || battler >= MAX_BATTLERS) {
+        return;
+    }
+    slot = &sAuraCrestSlots[battler];
+    if (slot->drawn && slot->battleSys != battleSys) {
+        slot->drawn = FALSE;
+    }
+
+    if (!BattleHud_IsWidePixelMode() && !SIM_Battle3D_Gen5Enabled()) {
+        HealthBox_ClearAuraCrest(healthbox);
+        return;
+    }
+    if (!HealthBox_AuraCrestPlacement(healthbox->type, &tx, &ty, &localY, &anchorX, &rightAlign)) {
+        HealthBox_ClearAuraCrest(healthbox);
+        return;
+    }
+
+    battleCtx = BattleSystem_GetBattleContext(battleSys);
+    if (battleCtx == NULL) {
+        HealthBox_ClearAuraCrest(healthbox);
+        return;
+    }
+
+    aura = TrainerAura_GetBattlerAura(battleCtx, battler);
+    if (aura == TRAINER_AURA_NONE) {
+        HealthBox_ClearAuraCrest(healthbox);
+        return;
+    }
+    def = TrainerAura_GetDef(aura);
+    if (def == NULL || def->shortTag == NULL || def->shortTag[0] == '\0') {
+        HealthBox_ClearAuraCrest(healthbox);
+        return;
+    }
+
+    visible = HealthBox_IsVisible(healthbox);
+    if (visible && healthbox->mainSprite != NULL) {
+        int baseX, baseY;
+        s16 curX, curY;
+        HealthBox_BaseXY(healthbox->type, &baseX, &baseY);
+        ManagedSprite_GetPositionXY(healthbox->mainSprite, &curX, &curY);
+        if (abs((int)curX - baseX) > 8) {
+            visible = FALSE;
+        }
+    }
+    if (!visible) {
+        HealthBox_ClearAuraCrest(healthbox);
+        return;
+    }
+
+    bgConfig = BattleSystem_GetBgConfig(battleSys);
+    if (bgConfig == NULL) {
+        slot->drawn = FALSE;
+        return;
+    }
+    tilemap = Bg_GetTilemapBuffer(bgConfig, BG_LAYER_MAIN_1);
+    if (tilemap == NULL) {
+        slot->drawn = FALSE;
+        return;
+    }
+
+    active = TrainerAura_IsConditionActiveForBattler(battleSys, battleCtx, battler);
+    HealthBox_AuraEnsurePalette(battleSys, battler, def->badgeColorRgb555);
+
+    baseTile = HEALTHBOX_AURA_CHAR_BASE + battler * HEALTHBOX_AURA_WIN_TILES;
+    expectedFirst = (u16)(baseTile | (HEALTHBOX_AURA_PALETTE << 12));
+    expectedLast = (u16)((baseTile + HEALTHBOX_AURA_WIN_TILES - 1) | (HEALTHBOX_AURA_PALETTE << 12));
+    tilemapIntact = (tilemap[HealthBox_Bg1TilemapIndex(&bgConfig->bgs[BG_LAYER_MAIN_1], tx, ty)] == expectedFirst
+        && tilemap[HealthBox_Bg1TilemapIndex(&bgConfig->bgs[BG_LAYER_MAIN_1],
+               tx + HEALTHBOX_AURA_WIN_TW - 1, ty + HEALTHBOX_AURA_WIN_TH - 1)] == expectedLast)
+        ? TRUE
+        : FALSE;
+
+    if (slot->drawn && slot->battleSys == battleSys && slot->type == healthbox->type
+        && slot->tx == (u8)tx && slot->ty == (u8)ty
+        && slot->aura == aura && slot->active == active
+        && slot->badgeColor == def->badgeColorRgb555 && tilemapIntact) {
+        return;
+    }
+
+    if (slot->drawn && (slot->tx != (u8)tx || slot->ty != (u8)ty)) {
+        Bg_FillTilemapRect(bgConfig, BG_LAYER_MAIN_1, 0,
+            slot->tx, slot->ty, HEALTHBOX_AURA_WIN_TW, HEALTHBOX_AURA_WIN_TH, HEALTHBOX_AURA_PALETTE);
+    }
+
+    {
+        u8 tiles[HEALTHBOX_AURA_WIN_TILES * TILE_SIZE_4BPP];
+        int textW = HealthBox_AuraMeasureTag(def->shortTag);
+        int pillW = textW + 13;
+        int maxW = rightAlign ? anchorX : (HEALTHBOX_AURA_WIN_W_PX - anchorX);
+        int pillX;
+        int r, c;
+
+        if (pillW < 22) {
+            pillW = 22;
+        }
+        if (pillW > maxW) {
+            pillW = maxW;
+        }
+        pillX = rightAlign ? (anchorX - pillW) : anchorX;
+
+        HealthBox_RenderAuraCrestTiles(tiles, pillX, localY, pillW, battler, active, def->shortTag);
+        Bg_LoadTiles(bgConfig, BG_LAYER_MAIN_1, tiles, sizeof(tiles), (u32)baseTile);
+
+        for (r = 0; r < HEALTHBOX_AURA_WIN_TH; r++) {
+            for (c = 0; c < HEALTHBOX_AURA_WIN_TW; c++) {
+                Bg_FillTilemapRect(bgConfig, BG_LAYER_MAIN_1,
+                    (u16)(baseTile + r * HEALTHBOX_AURA_WIN_TW + c),
+                    (u8)(tx + c), (u8)(ty + r), 1, 1, HEALTHBOX_AURA_PALETTE);
+            }
+        }
+        Bg_ScheduleTilemapTransfer(bgConfig, BG_LAYER_MAIN_1);
+    }
+
+    slot->drawn = TRUE;
+    slot->battleSys = battleSys;
+    slot->type = healthbox->type;
+    slot->tx = (u8)tx;
+    slot->ty = (u8)ty;
+    slot->aura = aura;
+    slot->active = active;
+    slot->badgeColor = def->badgeColorRgb555;
+}
+
 void HealthBox_DrawInfo(HealthBox *healthbox, u32 hp, u32 flags)
 {
     BOOL caughtSpecies = FALSE;
 
     GF_ASSERT(healthbox->mainSprite != NULL);
+
+    if (flags == HEALTHBOX_INFO_NONE) {
+        HealthBox_UpdateAuraCrest(healthbox);
+        return;
+    }
 
     u32 flagsCopy = flags;
 
@@ -993,10 +1564,14 @@ void HealthBox_DrawInfo(HealthBox *healthbox, u32 hp, u32 flags)
     if (flags & (HEALTHBOX_INFO_REMAINING_SAFARI_BALLS | HEALTHBOX_INFO_REMAINING_PARK_BALLS)) {
         HealthBox_DrawBallsLeftMessage(healthbox, flags);
     }
+
+    HealthBox_UpdateAuraCrest(healthbox);
 }
 
 void Healthbox_DeleteMainSprite(HealthBox *healthbox)
 {
+    HealthBox_ClearAuraCrest(healthbox);
+
     if (healthbox->bobbingAnimTask != NULL) {
         SysTask_Done(healthbox->bobbingAnimTask);
         healthbox->bobbingAnimTask = NULL;
@@ -1314,17 +1889,26 @@ void HealthBox_Enable(HealthBox *healthbox, BOOL enable)
     healthbox->hdVisible = enable ? 1 : 0;
 
     if (healthbox->mainSprite == NULL) {
+        if (!enable) {
+            HealthBox_ClearAuraCrest(healthbox);
+        }
         return;
     }
 
     if (BattleHud_IsHdMode() && !SIM_Battle3D_Gen5Enabled()) {
         ManagedSprite_SetDrawFlag(healthbox->mainSprite, FALSE);
         HealthBox_EnableArrow(healthbox, FALSE);
+        HealthBox_ClearAuraCrest(healthbox);
         return;
     }
 
     ManagedSprite_SetDrawFlag(healthbox->mainSprite, enable);
     HealthBox_EnableArrow(healthbox, enable);
+    if (enable) {
+        HealthBox_UpdateAuraCrest(healthbox);
+    } else {
+        HealthBox_ClearAuraCrest(healthbox);
+    }
 }
 
 BOOL HealthBox_IsVisible(const HealthBox *healthbox)
@@ -1387,6 +1971,7 @@ void HealthBox_Scroll(HealthBox *healthbox, enum HealthBoxScrollDirection direct
 
     healthbox->doneScrolling = 0;
     healthbox->scrollDirection = direction;
+    HealthBox_ClearAuraCrest(healthbox);
 
     if (direction == HEALTHBOX_SCROLL_IN) {
         switch (healthbox->type) {
@@ -1517,6 +2102,11 @@ static void Healthbox_Task_Scroll(SysTask *task, void *data)
     // If the sprites are now in position, we're done
     if (done > 0) {
         healthbox->doneScrolling = TRUE;
+        if (healthbox->scrollDirection == HEALTHBOX_SCROLL_IN) {
+            HealthBox_UpdateAuraCrest(healthbox);
+        } else {
+            HealthBox_ClearAuraCrest(healthbox);
+        }
         SysTask_Done(task);
     }
 }

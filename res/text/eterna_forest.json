@@ -185,6 +185,24 @@
         "Maybe it's waiting for her to vouch\n",
         "for you."
       ]
+    },
+    {
+      "id": "EternaForest_Text_AlphaGlares",
+      "en_US": [
+        "This Pokémon seems bigger than\n",
+        "usual.\r",
+        "Do you want to take it on\n",
+        "in a battle?"
+      ]
+    },
+    {
+      "id": "EternaForest_Text_AlphaBackedOff",
+      "en_US": [
+        "The Alpha Pokémon backed off deep\n",
+        "into the forest!\r",
+        "Defeat all 3 Alphas in this forest\n",
+        "to unlock an Aura in X → AURAS!"
+      ]
     }
   ]
 }

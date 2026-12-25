@@ -259,7 +259,7 @@
     },
     {
       "id": "ValleyWindworksBuilding_Text_Arc2LedgerGarius",
-      "en_US": "Garius"
+      "en_US": "{STRVAR_1 3, 0, 0}"
     },
     {
       "id": "ValleyWindworksBuilding_Text_Arc2LedgerAlice",
@@ -315,7 +315,53 @@
     },
     {
       "id": "ValleyWindworksBuilding_Text_Arc2CyrusEllipsis",
-      "en_US": "Cyrus: ..."
+      "en_US": [
+        "Cyrus: A guard watches the door.\n",
+        "He was watching the cage."
+      ]
+    },
+    {
+      "id": "ValleyWindworksBuilding_Text_Arc2KahnEasy",
+      "en_US": "Kahn: Easy. Stay there."
+    },
+    {
+      "id": "ValleyWindworksBuilding_Text_Arc2KahnBlocking",
+      "en_US": [
+        "Kahn: You're blocking the door.\n",
+        "Move."
+      ]
+    },
+    {
+      "id": "ValleyWindworksBuilding_Text_Arc2KahnCameBack",
+      "en_US": [
+        "Kahn: The trucks are gone.\n",
+        "They left one behind.\r",
+        "I came back for it."
+      ]
+    },
+    {
+      "id": "ValleyWindworksBuilding_Text_Arc2AliceEclipse",
+      "en_US": "{STRVAR_1 3, 7, 0}: You're with Eclipse?"
+    },
+    {
+      "id": "ValleyWindworksBuilding_Text_Arc2KahnLeader",
+      "en_US": [
+        "Kahn: Kahn.\n",
+        "One of its three leaders.\r",
+        "Now get out of my way."
+      ]
+    },
+    {
+      "id": "ValleyWindworksBuilding_Text_Arc2KahnSameCage",
+      "en_US": [
+        "Kahn: ...\r",
+        "It won't stop calling.\r",
+        "They were in the same cage."
+      ]
+    },
+    {
+      "id": "ValleyWindworksBuilding_Text_Arc2KahnDontPutBack",
+      "en_US": "Kahn: Don't put it back in there."
     },
     {
       "id": "ValleyWindworksBuilding_Text_EchoHum",
@@ -361,6 +407,16 @@
       "en_US": [
         "The hum fades. Only the bolt holes\n",
         "are left."
+      ]
+    },
+    {
+      "id": "ValleyWindworksBuilding_Text_Arc2KahnAura",
+      "en_US": [
+        "Kahn: You switched partners\n",
+        "mid-fight and they never missed\f",
+        "a beat...\r",
+        "...I used to know what that\n",
+        "felt like."
       ]
     }
   ]

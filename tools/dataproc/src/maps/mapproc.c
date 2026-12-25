@@ -213,6 +213,21 @@ static inline bool IsClone(dp_node entry)
     return !dp_missing(node) && dp_type_of(node) != DP_ERROR;
 }
 
+static size_t ResolveObjectLocalID(dp_node entry, size_t index)
+{
+    if (!IsClone(entry)) {
+        dp_node cloneID = dp_try(entry, ".clone_id");
+        if (!dp_missing(cloneID) && dp_type_of(cloneID) == DP_INT) {
+            u16 override = dp_u16(cloneID);
+            if (override >= 192) {
+                return override;
+            }
+        }
+    }
+
+    return index;
+}
+
 static inline u16 ProcHiddenFlag(dp_node parent)
 {
     // This could be a var-flag, or just 0 as a string
@@ -490,7 +505,7 @@ static void ProcEventBase(dp_node entry, ObjectEvent *event, size_t i)
 {
     if (!IsClone(entry)) event->hiddenFlag = ProcHiddenFlag(entry);
 
-    event->localID        = i;
+    event->localID        = ResolveObjectLocalID(entry, i);
     event->graphicsID     = dp_u16(dp_lookup_at(entry, ".graphics_id", L_OBJECT_EVENT_GFX));
     event->movementType   = dp_u16(dp_lookup_at(entry, ".movement_type", L_MOVEMENT_TYPE));
     event->trainerType    = dp_u16(dp_lookup_at(entry, ".trainer_type", L_TRAINER_TYPE));
@@ -923,8 +938,9 @@ static void PreprocObjects(dp_node root, const char *stem, const char *name)
     Buffer_Push(&sObjectsBase, size_t, Buffer_Count(&sObjects, ObjectData));
 
     for (size_t i = 0; i < count; i++) {
-        dp_node    entry  = dp_arr_at(objects, i);
-        ObjectData object = { .kind = PickObjectKind(entry), .index = i };
+        dp_node    entry   = dp_arr_at(objects, i);
+        size_t     localID = ResolveObjectLocalID(entry, i);
+        ObjectData object  = { .kind = PickObjectKind(entry), .index = localID };
 
         ctx.index = i;
         if (object.kind) {
@@ -943,7 +959,7 @@ static void PreprocObjects(dp_node root, const char *stem, const char *name)
                 dp_note(dp_at(entry, ".clone"), "declared as a clone here");
             }
         } else {
-            DefineLocalID(&table, entry, i, position);
+            DefineLocalID(&table, entry, localID, position);
         }
     }
 

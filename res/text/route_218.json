@@ -121,7 +121,9 @@
       "id": "Route218_Text_AlphaBackedOff",
       "en_US": [
         "The Alpha Pokémon backed off into\n",
-        "the sanctuary!"
+        "the sanctuary!\r",
+        "Defeat every Alpha on this route\n",
+        "to unlock its Trainer Aura!"
       ]
     }
   ]

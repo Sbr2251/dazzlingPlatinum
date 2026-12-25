@@ -325,6 +325,8 @@ struct BattleContext {
     u8 megaEvolutionTriggered[MAX_BATTLERS];   // Will each battler mega evolve this turn?
     u8 megaEvolutionTrainerUsed[MAX_BATTLERS]; // Has the trainer controlling each battler used their mega evolution?
     u8 hasKeyStone[MAX_BATTLERS];              // Can the trainer controlling each battler mega evolve at all?
+    u8 trainerAura[MAX_BATTLERS];              // Active TrainerAuraID for each battler slot
+    u8 megaEvolutionCount[MAX_BATTLERS];       // Number of Mega Evolutions used by this battler's trainer
 
     // Totem battle tracking
     u8 totemSummonsUsed;

@@ -202,6 +202,7 @@
             "movement_type": "MOVEMENT_TYPE_LOOK_SOUTH",
             "trainer_type": "TRAINER_TYPE_NONE",
             "hidden_flag": "FLAG_MAP_LOCAL_HIDE_OBSTACLE_17",
+            "script": "FloaromaTown_Arc2AliceTalk",
             "initial_dir": "DIR_SOUTH",
             "data": [],
             "movement_range_x": 0,
@@ -367,6 +368,16 @@
             "width": 1,
             "length": 3,
             "var": "VAR_MAP_LOCAL_0x02",
+            "value": 1
+        },
+        {
+            "script": "FloaromaTown_Arc2EastExitGuard",
+            "x": 190,
+            "z": 659,
+            "y": 0,
+            "width": 1,
+            "length": 4,
+            "var": "VAR_MAP_LOCAL_0x01",
             "value": 1
         }
     ]

@@ -21,12 +21,65 @@ static const AlphaPokemonEntry sAlphaPoolRoute218[] = {
     { SPECIES_KIRLIA, 18, FALSE, ITEM_NONE, { { SPECIES_RALTS, 15 }, { SPECIES_MARILL, 15 } } },
 };
 
+static const AlphaPokemonEntry sAlphaPoolRoute202[] = {
+    { SPECIES_HERDIER, 16, FALSE, ITEM_NONE, { { SPECIES_LILLIPUP, 13 }, { SPECIES_STARLY, 13 } } },
+    { SPECIES_STARAVIA, 16, FALSE, ITEM_NONE, { { SPECIES_FLETCHLING, 13 }, { SPECIES_PIDOVE, 13 } } },
+    { SPECIES_LUXIO, 16, FALSE, ITEM_NONE, { { SPECIES_SHINX, 13 }, { SPECIES_BIDOOF, 13 } } },
+};
+
+static const AlphaPokemonEntry sAlphaPoolRoute205South[] = {
+    { SPECIES_FLOATZEL, 19, FALSE, ITEM_NONE, { { SPECIES_BUIZEL, 16 }, { SPECIES_SHELLOS, 16 } } },
+    { SPECIES_LUXIO, 19, FALSE, ITEM_NONE, { { SPECIES_PACHIRISU, 16 }, { SPECIES_SHINX, 16 } } },
+    { SPECIES_SKIDDO, 19, FALSE, ITEM_NONE, { { SPECIES_BIDOOF, 16 }, { SPECIES_BUIZEL, 16 } } },
+};
+
+static const AlphaPokemonEntry sAlphaPoolEternaForest[] = {
+    { SPECIES_LEAVANNY, 22, FALSE, ITEM_NONE, { { SPECIES_SEWADDLE, 19 }, { SPECIES_BEAUTIFLY, 19 } } },
+    { SPECIES_PINSIR, 22, FALSE, ITEM_NONE, { { SPECIES_KRICKETOT, 19 }, { SPECIES_BUDEW, 19 } } },
+    { SPECIES_PANCHAM, 22, FALSE, ITEM_NONE, { { SPECIES_BUNEARY, 19 }, { SPECIES_MURKROW, 19 } } },
+};
+
+static const AlphaPokemonEntry sAlphaPoolFloaromaMeadow[] = {
+    { SPECIES_ROSELIA, 21, FALSE, ITEM_NONE, { { SPECIES_BUDEW, 18 }, { SPECIES_CHERUBI, 18 } } },
+    { SPECIES_VESPIQUEN, 21, FALSE, ITEM_NONE, { { SPECIES_COMBEE, 18 }, { SPECIES_BEAUTIFLY, 18 } } },
+    { SPECIES_SWADLOON, 21, FALSE, ITEM_NONE, { { SPECIES_SEWADDLE, 18 }, { SPECIES_PACHIRISU, 18 } } },
+};
+
 static const AlphaPokemonSlot sAlphaSlotTable[ALPHA_SLOT_COUNT] = {
     [ALPHA_SLOT_ROUTE_218] = {
         .firstDefeatedFlag = FLAG_ALPHA_ROUTE_218_FIRST_DEFEATED,
+        .maskBitBase = 0,
         .level = 18,
         .poolCount = NELEMS(sAlphaPoolRoute218),
         .pool = sAlphaPoolRoute218,
+    },
+    [ALPHA_SLOT_ROUTE_202] = {
+        .firstDefeatedFlag = FLAG_ALPHA_ROUTE_202_FIRST_DEFEATED,
+        .maskBitBase = 3,
+        .level = 16,
+        .poolCount = NELEMS(sAlphaPoolRoute202),
+        .pool = sAlphaPoolRoute202,
+    },
+    [ALPHA_SLOT_ROUTE_205_SOUTH] = {
+        .firstDefeatedFlag = FLAG_ALPHA_ROUTE_205_SOUTH_FIRST_DEFEATED,
+        .maskBitBase = 6,
+        .level = 19,
+        .poolCount = NELEMS(sAlphaPoolRoute205South),
+        .pool = sAlphaPoolRoute205South,
+    },
+    [ALPHA_SLOT_ETERNA_FOREST] = {
+        .firstDefeatedFlag = FLAG_ALPHA_ETERNA_FOREST_FIRST_DEFEATED,
+        .maskBitBase = 9,
+        .level = 22,
+        .poolCount = NELEMS(sAlphaPoolEternaForest),
+        .pool = sAlphaPoolEternaForest,
+    },
+    [ALPHA_SLOT_FLOAROMA_MEADOW] = {
+        .firstDefeatedFlag = FLAG_ALPHA_FLOAROMA_MEADOW_FIRST_DEFEATED,
+        .maskBitBase = 12,
+        .level = 21,
+        .poolCount = NELEMS(sAlphaPoolFloaromaMeadow),
+        .pool = sAlphaPoolFloaromaMeadow,
     },
 };
 
@@ -44,9 +97,25 @@ static const AlphaPokemonEntry *sCurrentEntry[ALPHA_SLOT_COUNT];
 static struct {
     BOOL valid;
     u8 slotId;
+    u8 entryIndex;
     BOOL firstClear;
     AlphaPokemonEntry entry;
 } sActiveBattle;
+
+static u16 *GetDefeatedMaskVar(struct VarsFlags *varsFlags, u8 bitIndex, u8 *outLocalBit)
+{
+    if (varsFlags == NULL || bitIndex >= 32) {
+        return NULL;
+    }
+
+    if (bitIndex < 16) {
+        *outLocalBit = bitIndex;
+        return VarsFlags_GetVarAddress(varsFlags, VAR_ALPHA_DEFEATED_MASK_A);
+    }
+
+    *outLocalBit = (u8)(bitIndex - 16);
+    return VarsFlags_GetVarAddress(varsFlags, VAR_ALPHA_DEFEATED_MASK_B);
+}
 
 const AlphaPokemonSlot *AlphaPokemon_GetSlot(u8 slotId)
 {
@@ -55,6 +124,38 @@ const AlphaPokemonSlot *AlphaPokemon_GetSlot(u8 slotId)
     }
 
     return &sAlphaSlotTable[slotId];
+}
+
+int AlphaPokemon_GetRouteClearedCount(struct VarsFlags *varsFlags, u8 slotId)
+{
+    const AlphaPokemonSlot *slot = AlphaPokemon_GetSlot(slotId);
+    if (varsFlags == NULL || slot == NULL || slot->poolCount == 0) {
+        return 0;
+    }
+
+    int cleared = 0;
+
+    for (u8 i = 0; i < slot->poolCount; i++) {
+        u8 bitIndex = (u8)(slot->maskBitBase + i);
+        u8 localBit = 0;
+        u16 *maskVar = GetDefeatedMaskVar(varsFlags, bitIndex, &localBit);
+
+        if (maskVar != NULL && ((*maskVar & (u16)(1u << localBit)) != 0)) {
+            cleared++;
+        }
+    }
+
+    return cleared;
+}
+
+BOOL AlphaPokemon_IsRouteCleared(struct VarsFlags *varsFlags, u8 slotId)
+{
+    const AlphaPokemonSlot *slot = AlphaPokemon_GetSlot(slotId);
+    if (varsFlags == NULL || slot == NULL || slot->poolCount == 0) {
+        return FALSE;
+    }
+
+    return AlphaPokemon_GetRouteClearedCount(varsFlags, slotId) >= (int)slot->poolCount;
 }
 
 const AlphaPokemonEntry *AlphaPokemon_RollSlot(u8 slotId)
@@ -134,8 +235,14 @@ const AlphaPokemonEntry *AlphaBattle_Begin(struct VarsFlags *varsFlags, u8 slotI
         return NULL;
     }
 
+    u8 entryIndex = 0;
+    if (entry >= slot->pool && entry < slot->pool + slot->poolCount) {
+        entryIndex = (u8)(entry - slot->pool);
+    }
+
     sActiveBattle.valid = TRUE;
     sActiveBattle.slotId = slotId;
+    sActiveBattle.entryIndex = entryIndex;
     sActiveBattle.firstClear = varsFlags == NULL || VarsFlags_CheckFlag(varsFlags, slot->firstDefeatedFlag) == FALSE;
     sActiveBattle.entry = *entry;
 
@@ -151,10 +258,21 @@ void AlphaBattle_End(struct VarsFlags *varsFlags, int resultMask)
 
         if (slot != NULL) {
             VarsFlags_SetFlag(varsFlags, slot->firstDefeatedFlag);
+
+            if (sActiveBattle.entryIndex < slot->poolCount) {
+                u8 bitIndex = (u8)(slot->maskBitBase + sActiveBattle.entryIndex);
+                u8 localBit = 0;
+                u16 *maskVar = GetDefeatedMaskVar(varsFlags, bitIndex, &localBit);
+
+                if (maskVar != NULL) {
+                    *maskVar = (u16)(*maskVar | (u16)(1u << localBit));
+                }
+            }
         }
     }
 
     sActiveBattle.valid = FALSE;
+    sActiveBattle.entryIndex = 0;
     sActiveBattle.firstClear = FALSE;
 }
 

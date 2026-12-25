@@ -1,4 +1,5 @@
 #include "macros/scrcmd.inc"
+#include "constants/alpha_pokemon.h"
 #include "res/text/bank/route_205_south.h"
 #include "res/field/maps/locals/route_205_south.h"
 
@@ -32,9 +33,12 @@
     ScriptEntry Route205South_QuestsCrate
     ScriptEntry Route205South_QuestsBuzz
     ScriptEntry Route205South_Arc2WindworksEastGate
+    ScriptEntry Route205South_AlphaEncounter
     ScriptEntryEnd
 
 Route205South_OnTransition:
+    ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_1
+    RollAlphaSlot ALPHA_SLOT_ROUTE_205_SOUTH, VAR_MAP_LOCAL_0x07
     SetFlag FLAG_MAP_LOCAL_0x3E
     SetVar VAR_MAP_LOCAL_0x02, 0
     SetVar VAR_MAP_LOCAL_0x03, 0
@@ -445,3 +449,34 @@ Route205South_Movement_QuestsHopWest:
     JumpOnSpotFastWest
     JumpOnSpotFastWest
     EndMovement
+
+Route205South_AlphaEncounter:
+    PlaySE SE_CONFIRM_sseq_3
+    LockAll
+    FacePlayer
+    WaitSE SE_CONFIRM_sseq_3
+    Message Route205South_Text_AlphaGlares
+    ShowYesNoMenu VAR_RESULT
+    CloseMessage
+    GoToIfEq VAR_RESULT, MENU_NO, Route205South_AlphaDecline
+    PlaySE SEQ_SE_DP_DODON_sseq
+    ShakeCamera 12, 2
+    StartAlphaBattle ALPHA_SLOT_ROUTE_205_SOUTH
+    CheckWonBattle VAR_RESULT
+    GoToIfEq VAR_RESULT, FALSE, Route205South_AlphaBlackOut
+    SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_1
+    RemoveObject LOCALID_ROUTE_205_SOUTH_ALPHA
+    Message Route205South_Text_AlphaBackedOff
+    WaitABPadPress
+    CloseMessage
+    ReleaseAll
+    End
+
+Route205South_AlphaDecline:
+    ReleaseAll
+    End
+
+Route205South_AlphaBlackOut:
+    BlackOutFromBattle
+    ReleaseAll
+    End

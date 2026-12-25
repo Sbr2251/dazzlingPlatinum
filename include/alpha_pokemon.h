@@ -39,12 +39,15 @@ typedef struct AlphaPokemonEntry {
 
 typedef struct AlphaPokemonSlot {
     u16 firstDefeatedFlag; // set the first time the player beats this slot's Alpha
-    u8 level; // the slot's level; pool entries normally repeat it, but may differ
+    u8 maskBitBase;        // starting bit in VAR_ALPHA_DEFEATED_MASK_A/B (one bit per pool species)
+    u8 level;              // the slot's level; pool entries normally repeat it, but may differ
     u8 poolCount;
     const AlphaPokemonEntry *pool;
 } AlphaPokemonSlot;
 
 const AlphaPokemonSlot *AlphaPokemon_GetSlot(u8 slotId); // NULL for an unknown slot
+int AlphaPokemon_GetRouteClearedCount(struct VarsFlags *varsFlags, u8 slotId);
+BOOL AlphaPokemon_IsRouteCleared(struct VarsFlags *varsFlags, u8 slotId);
 
 // Roll a fresh species for the slot and remember it as the current entry. The route's
 // OnTransition init script calls this (RollAlphaSlot), and init scripts run before the map's
