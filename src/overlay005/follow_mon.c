@@ -930,6 +930,9 @@ static Billboard *AmbientFollow_CreateBillboard(MapObject *mapObj, BillboardList
     ov5_021ECDA0(mapObj, &tmpl.pos);
     tmpl.pos.z += FX32_ONE * 6;
     fx32 alphaScale = isAlpha ? ((FX32_ONE * 13) / 10) : FX32_ONE;
+    if (isAlpha && MapObject_GetDataAt(mapObj, 1) == ALPHA_SLOT_OLD_CHATEAU) {
+        alphaScale = (FX32_ONE * 17) / 10; // it sits at the head of a table, and has to tower over it
+    }
     VEC_Set(&tmpl.scale, alphaScale, alphaScale, alphaScale);
 
     Billboard *bb = BillboardList_Append(&tmpl);

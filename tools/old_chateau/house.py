@@ -25,7 +25,7 @@ class House:
     def __init__(self, defs, ambient=(.20, .19, .27)):
         self.defs, self.ambient = defs, ambient
         self.lights, self.parts, self.stack = [], {}, []
-        self.bounds, self.solid, self.r = None, set(), random.Random(65)
+        self.bounds, self.mats, self.r = None, [], random.Random(65)
 
     # -- light ----------------------------------------------------------------------------------------------------------------
     def light(self, x, y, z, colour, reach, power=1.0):
@@ -45,8 +45,8 @@ class House:
             x0, z0, x1, z1, south, side = self.bounds
             f = min(1, max(0, (z1 - p[2]) / south)) if south else 1
             g = min(1, .35 + .65 * max(0, min(p[0] - x0, x1 - p[0])) / side) if side else 1
-            if getattr(self, "exempt", None) and abs(p[0] - self.exempt[0] - .5) < .7 and p[2] > self.exempt[1] - .1:
-                f = max(f, .75)
+            if any(abs(p[0] - x - .5) < .7 and p[2] > z - .1 for x, z in self.mats):
+                f, g = max(f, .8), max(g, .9)
             c = [v * (.10 + .90 * f) * g for v in c]
         return [int(max(0, min(1, v * own)) * 255) for v in c]
 
@@ -390,8 +390,8 @@ class House:
             a, b = 2 * math.pi * i / 16, 2 * math.pi * (i + 1) / 16
             p, q = (math.sin(a) * .92, math.cos(a) * .92), (math.sin(b) * .92, math.cos(b) * .92)
             for y0, y1, o in ((.20, .10, 1.5),):
-                self.quad("oc_col", (p[0], y0, p[1]), (p[0], y1, p[1]), (q[0], y1, q[1]), (q[0], y0, q[1]), [(.88, .12)] * 4, (math.sin(a), .3, math.cos(a)), own=o)
-                self.quad("oc_col", (p[0] * .92, y0, p[1] * .92), (p[0], y0, p[1]), (q[0], y0, q[1]), (q[0] * .92, y0, q[1] * .92), [(.88, .12)] * 4, (0, 1, 0), own=1.8)
+                self.quad("oc_col", (p[0], y0, p[1]), (p[0], y1, p[1]), (q[0], y1, q[1]), (q[0], y0, q[1]), [(.62, .12)] * 4, (math.sin(a), .3, math.cos(a)), own=o * (.75, 1.05, .6, .9)[i % 4])
+                self.quad("oc_col", (p[0] * .92, y0, p[1] * .92), (p[0], y0, p[1]), (q[0], y0, q[1]), (q[0] * .92, y0, q[1] * .92), [(.62, .12)] * 4, (0, 1, 0), own=(1.15, 1.6, .85, 1.35)[i % 4])
             if i % 4 == 0 and not broken:
                 self.quad("oc_iron", (p[0] * .10, 1.1, p[1] * .10), (p[0], .2, p[1]), (p[0] + .05, .2, p[1]), (p[0] * .10 + .05, 1.1, p[1] * .10), [(0, 0), (0, 1), (.1, 1), (.1, 0)], (0, 0, 1), own=1.2)
         if lit:

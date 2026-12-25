@@ -48,7 +48,7 @@ class Plan(House):
         self.walk[x, z], self.code[x, z] = y, MAT
         self.quad("oc_mat", (x - .1, y + .03, z), (x - .1, y + .03, z + 1.05), (x + 1.1, y + .03, z + 1.05), (x + 1.1, y + .03, z), n=(0, 1, 0), own=1.0)
         self.light(x + .5, y + 1.6, z + .6, (1, .95, .8), 2.6, .8)
-        self.exempt = (x, z)
+        self.mats.append((x, z))
 
     def door(self, x, z, y=0.0):
         self.walk[x, z], self.code[x, z] = y, DOOR
@@ -530,7 +530,7 @@ def watching(defs):
 
 def nursery(defs):
     """The middle room. Somebody still looks after it."""
-    m = Plan(defs, (.27, .24, .30), QUIET)
+    m = Plan(defs, (.18, .17, .25), QUIET)
     m.bounds = (4, 4, 13, 11.4, 2.0, 1.0)
     shell(m, 4, 13, clean=True)
     m.window(8.5, 1.1, 4, 1.7, 2.4)
@@ -559,7 +559,7 @@ def nursery(defs):
         m.box("oc_col", .16, .22, .16, .42, .16, .46, cell=11)
     m.block(7, 4, 8, 5)
     m.moonlight(8.5, 5.4, 2.0, 1.8, power=.35)
-    m.light(8.5, 3, 8, WARM, 6, .28)
+    m.light(8.5, 3, 8, WARM, 6, .16)
     return m
 
 
