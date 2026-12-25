@@ -104,7 +104,7 @@ def great_tree(m, lx, z, h, floor):
                (lx + dx + rad, h + y - rad * .24, z + dz + rad * .6), (lx + dx + rad, h + y + rad * .24, z + dz - rad * .6), [(0, 0), (0, 2), (2, 2), (2, 0)])
     foot, zr = floor, 45.0
     # each root: where it leaves the trunk, where it goes over the rim, where it lands, thickness
-    for x0, x1, x2, zl, r in ((-1.9, -1.5, -.8, 48.8, .62), (-.5, .2, .7, 47.6, .80), (1.2, 2.0, 1.9, 47.0, .50), (2.3, 6.9, 8.4, 48.6, .60), (-2.6, -3.4, -2.6, 46.6, .44)):
+    for x0, x1, x2, zl, r in ((-1.7, -1.3, -1.0, 47.0, .62), (-.5, .2, .7, 47.6, .80), (1.2, 2.0, 1.9, 47.0, .50), (2.3, 6.9, 8.4, 48.6, .60), (-2.5, -2.9, -2.2, 46.7, .44)):
         k = 1 if x2 > x1 else -1
         floor = foot(lx + x2)
         d = h - floor
@@ -154,15 +154,29 @@ def falls(m, cx0):
 
 
 def edges(m, L, cx0, cz0):
-    """The forest floor runs on past the map, as far as the camera sees."""
-    for x0, z0, x1, z1 in ([(cx0 - 15 * (cx0 == 0), -15, cx0 + 32 + 15 * (cx0 == 64), 0)] if cz0 == 0 else []) + \
-                          ([(cx0 - 15 * (cx0 == 0), 96, cx0 + 32 + 15 * (cx0 == 64), 104)] if cz0 == 64 else []) + \
-                          ([(-15, cz0, 0, cz0 + 32)] if cx0 == 0 else []) + ([(96, cz0, 111, cz0 + 32)] if cx0 == 64 else []):
-        for z in range(z0, z1, 8):
-            for x in range(x0, x1, 8):
-                h = L.level(min(95, max(0, x)), min(95, max(0, z)))
-                u, v = min(x + 8, x1), min(z + 8, z1)
-                m.flat("vb_sod", x - cx0, z, u - cx0, v, h, (0, 0, (u - x) / 4, (v - z) / 4))
+    """The land runs on past the map as far as the camera sees: every tier, cliff and path at the rim carries straight on."""
+    at = lambda x, z: (min(95, max(0, x)), min(95, max(0, z)))  # noqa: E731
+    out = [(x, z) for z in range(cz0 - 15 * (cz0 == 0), cz0 + 32 + 8 * (cz0 == 64)) for x in range(cx0 - 15 * (cx0 == 0), cx0 + 32 + 15 * (cx0 == 64)) if at(x, z) != (x, z)]
+    done = set()
+    for x, z in out:
+        a, b = at(x, z)
+        h, s = L.level(a, b), L.surf[b][a]
+        mat = "vb_stream" if s in L.WATER else {"road": "vb_road", "mix": "vb_sod_mix", "aut": "vb_sod_aut"}.get(s, "vb_sod")
+        if (x, z) not in done:                                            # one quad for a run of the same ground
+            n = 1
+            while (x + n, z) in out and (x + n) % 8 and L.level(*at(x + n, z)) == h and L.surf[at(x + n, z)[1]][at(x + n, z)[0]] == s:
+                done.add((x + n, z))
+                n += 1
+            r = .5 if s == "road" else .25
+            m.flat(mat, x - cx0, z, x + n - cx0, z + 1, h, (x * r % 1, z * r % 1, x * r % 1 + n * r, z * r % 1 + r))
+        for (nx, nz), p, q, o in (((x, z + 1), (x, z + 1), (x + 1, z + 1), (0, 1)), ((x + 1, z), (x + 1, z + 1), (x + 1, z), (1, 0)), ((x - 1, z), (x, z), (x, z + 1), (-1, 0))):
+            low = L.level(*at(nx, nz))
+            if h - low > .02:
+                u = (x + z) % 4 * .25
+                m.rock("vb_rock_b" if h - low > 2.2 else "vb_rock", [(p[0] - cx0, h, p[1]), (p[0] - cx0, low - .1, p[1]), (q[0] - cx0, low - .1, q[1]), (q[0] - cx0, h, q[1])],
+                       [(u, -h * .5), (u, -low * .5), (u + .25, -low * .5), (u + .25, -h * .5)], out=o)
+                if o[1]:
+                    m.up("vb_lip", [(x - cx0, h + .03, z + .83), (x - cx0, h - .3, z + 1.12), (x + 1 - cx0, h - .3, z + 1.12), (x + 1 - cx0, h + .03, z + .83)], [(u, .02), (u, .98), (u + .25, .98), (u + .25, .02)])
 
 
 def permissions(L, cx0, cz0):
@@ -213,7 +227,7 @@ def build(dressed, quiet=False):
         if (cx, cz) == (1, 1):
             plank_bridge(m, cx0)
             falls(m, cx0)
-            great_tree(m, 39.4 - cx0, 41.2, 10.8, lambda x: 4 if x + cx0 > 42.5 else F.POOL)
+            great_tree(m, 39.4 - cx0, 41.2, 10.8, lambda x: 4 if x + cx0 > 48 else F.POOL if x + cx0 > 39.2 else 10)
         if (cx, cz) == (2, 1):
             from vb_dress import gate_arch
             gate_arch(m, 87.4 - cx0, 35.6, 38.4, 8)

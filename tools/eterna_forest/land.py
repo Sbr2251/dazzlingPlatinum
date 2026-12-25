@@ -23,16 +23,16 @@ LAND = [      # ground people use, and water. Everything between is worked out b
     ((36, 80, 42, 82), 6, "grass", 1),
     # -- 2. west shelf (8): first look down into the hollow, and a balcony (6) half way down its side
     ((21, 63, 32, 69), 8, "grass", 1), ((31, 67, 35, 70), 8, "grass", 1), ((22, 59, 29, 64), 8, "grass", 1), ((19, 64, 22, 68), 8, "grass", 1),
-    ((36, 62, 40, 70), 6, "grass", 1),
+    ((36, 63, 39, 70), 6, "grass", 1),
     # -- 3. crest (9, then 10): the bridge head
     ((19, 48, 30, 55), 9, "grass", 1), ((22, 45, 30, 50), 9, "grass", 1), ((17, 49, 20, 52), 9, "grass", 1), ((22, 54, 27, 57), 9, "grass", 1),
     ((30, 51, 39, 54), 10, "grass", 1), ((37, 46, 39, 52), 10, "grass", 1),
     # -- 4. east knoll (10, then 9), ledge (7) and landing (5): the way down
-    ((54, 44, 62, 54), 9, "grass", 1), ((53, 46, 54, 52), 10, "grass", 1), ((55, 58, 65, 63), 7, "grass", 1), ((61, 62, 64, 66), 7, "grass", 1), ((54, 70, 66, 74), 5, "mix", 1),
+    ((54, 44, 62, 54), 9, "grass", 1), ((53, 46, 54, 52), 10, "grass", 1), ((55, 58, 65, 63), 7, "grass", 1), ((61, 62, 64, 66), 7, "grass", 1), ((54, 70, 66, 74), 5, "mix", 1), ((56, 74, 61, 75), 5, "mix", 1),
     # -- 5. the hollow (3, then 4): the pool under the falls, a spur of the east wall that bends the way, and a wide lower pool
-    ((41, 60, 50, 74), 3, "mix", 1), ((40, 45, 52, 53), 4, "mix", 1), ((40, 53, 47, 57), 4, "mix", 1), ((40, 57, 50, 60), 4, "mix", 1),
+    ((43, 60, 50, 74), 3, "mix", 1), ((41, 60, 43, 71), 3, "mix", 1), ((45, 74, 48, 75), 3, "mix", 1), ((40, 45, 52, 53), 4, "mix", 1), ((40, 53, 47, 57), 4, "mix", 1), ((40, 57, 50, 60), 4, "mix", 1),
     ((49, 41, 52, 46), 4, "mix", 1), ((51, 45, 53, 53), 4, "mix", 1),
-    ((40, 45, 48, 51), POOL, "river", 0), ((40, 50, 43, 56), POOL, "river", 0), ((37, 54, 41, 62), POOL, "river", 0), ((37, 59, 45, 62), POOL, "river", 0), ((40, 61, 46, 66), POOL, "river", 0),
+    ((40, 45, 48, 51), POOL, "river", 0), ((40, 50, 43, 56), POOL, "river", 0), ((39, 54, 42, 62), POOL, "river", 0), ((39, 59, 45, 62), POOL, "river", 0), ((40, 61, 46, 66), POOL, "river", 0),
     ((41, 66, 45, 68), POOL, "river", 0), ((40, 60, 41, 62), POOL, "river", 0),
     # -- 6. the climb out beside the falls (6), then along the terrace (8)
     ((43, 18, 46, 45), STREAM_TOP, "river", 0), ((42, 0, 47, 18), STREAM_TOP, "river", 0),
@@ -43,7 +43,7 @@ LAND = [      # ground people use, and water. Everything between is worked out b
     ((71, 34, 85, 40), 8, "grass", 1), ((85, 36, 87, 40), 8, "grass", 1), ((72, 33, 74, 34), 8, "grass", 1), ((74, 29, 78, 34), 8, "grass", 1), ((87, 36, 96, 38), 8, "road", 0),
     ((69, 20, 83, 25), 10, "aut", 1), ((66, 9, 85, 18), 12, "aut", 1), ((67, 8, 82, 15), 12, "aut", 1),
     # -- 9. south glade (6): the Cut shortcut, quiet and out of the way
-    ((42, 78, 72, 82), 6, "grass", 1), ((46, 82, 53, 84), 6, "grass", 1), ((66, 70, 84, 82), 6, "grass", 1), ((55, 82, 60, 86), 5.4, "river", 0),
+    ((42, 80, 50, 82), 6, "grass", 1), ((44, 79, 72, 82), 6, "grass", 1), ((52, 78, 72, 80), 6, "grass", 1), ((61, 77, 72, 78), 6, "grass", 1), ((46, 82, 53, 84), 6, "grass", 1), ((66, 70, 84, 82), 6, "grass", 1), ((55, 82, 60, 86), 5.4, "river", 0),
     # -- the shoulder the great tree stands on
     ((33, 38, 42, 45), 10.6, "grass", 0),
 ]
@@ -68,7 +68,7 @@ TRAIL = [
 ]
 GRASS_ROWS = []                          # filled in with the planting
 SQUARE = [(70, 10, 79, 15)]              # ground under the Chateau keeps straight edges
-SOLID = [(70, 10, 79, 15), (76, 33, 77, 34)]
+SOLID = [(37, 46, 39, 48), (70, 10, 79, 15), (76, 33, 77, 34)]
 WARPS = {(28, 86): 0x6F, (29, 86): 0x6F, (86, 36): 0x6C, (86, 37): 0x6C, (74, 15): 0x8069}
 CHATEAU = (12, {147, 441})               # ground height under the two props of chunk 340
 
@@ -166,24 +166,7 @@ class Land:
                 rough = 1.5 * _noise(x * .21, z * .21, 7) + .8 * _noise(x * .5, z * .5, 8)
                 v = f[z][x] + 1.1 * min(1, dist[x, z] / 3) + rough * min(1, dist[x, z] / 4)
                 out[x, z] = max(4.6, tier(v))
-            for _ in range(3):                        # no crumbs: a scrap of a tier joins what surrounds it
-                seen = set()
-                for t in free:
-                    if t in seen:
-                        continue
-                    part, todo, rim_ = {t}, [t], {}
-                    while todo:
-                        x, z = todo.pop()
-                        for n in ((x + 1, z), (x - 1, z), (x, z + 1), (x, z - 1)):
-                            if n in out and n not in part:
-                                if out[n] == out[t]:
-                                    part.add(n)
-                                    todo.append(n)
-                                else:
-                                    rim_[out[n]] = rim_.get(out[n], 0) + 1
-                    seen |= part
-                    if len(part) < 14 and rim_:
-                        out.update(dict.fromkeys(part, max(rim_, key=rim_.get)))
+            self._crumbs(out, free, {})
             for x, z in free:                         # a flight of steps is cut into the hill, not laid over a trench
                 for a in (x - 1, x + 1):
                     if 0 <= a < W and self.kind[z][a] == "step":
@@ -195,11 +178,46 @@ class Land:
                         if 0 <= a < W and z - d >= 0 and (self.walk[z - d][a]):
                             while out[x, z] > sum(self.h[z - d][a]) / 4 + .45 * d + .3:
                                 out[x, z] -= 2
+            for k in range(4):                        # no kerbs: next to a path the hill meets it, or stands clear of it
+                level = {t: v for t, v in out.items()} | {t: sum(self.h[t[1]][t[0]]) / 4 for t in self.made if self.surf[t[1]][t[0]] not in self.WATER}
+                for x, z in free:
+                    if k and _noise(x * .45, z * .45, 9) < -.1:
+                        continue
+                    for n in ((x, z - 1), (x + 1, z), (x - 1, z), (x, z + 1)):
+                        if n in level and 0 < abs(level[n] - out[x, z]) < 1.01 and (n in self.made or level[n] not in (4.6, 6.6, 8.6, 10.6, 12.6)):
+                            out[x, z] = level[n]
+                            break
+            paths = {t: sum(self.h[t[1]][t[0]]) / 4 for t in self.made if self.surf[t[1]][t[0]] not in self.WATER and self.kind[t[1]][t[0]] == "flat"}
+            self._crumbs(out, free, paths)
             FIELD.update(out)
         for x, z in free:
             h = FIELD[x, z]
             self.h[z][x] = (h,) * 4
             self.surf[z][x] = "mix" if h < 5.5 else "aut" if x > 60 and z < 27 else "grass"
+
+    @staticmethod
+    def _crumbs(out, free, paths):
+        """A scrap of a tier joins what surrounds it: its longest border wins, a path's height included."""
+        for _ in range(4):
+            seen = set()
+            for t in free:
+                if t in seen:
+                    continue
+                part, todo, rim, joined = {t}, [t], {}, False
+                while todo:
+                    x, z = todo.pop()
+                    for n in ((x + 1, z), (x - 1, z), (x, z + 1), (x, z - 1)):
+                        if n in out and out[n] == out[t]:
+                            if n not in part:
+                                part.add(n)
+                                todo.append(n)
+                        elif n in out or n in paths:
+                            v = out.get(n, paths.get(n))
+                            joined = joined or n in paths and v == out[t]          # the edge of a path is no scrap
+                            rim[v] = rim.get(v, 0) + 1
+                seen |= part
+                if len(part) < 14 and rim and not joined:
+                    out.update(dict.fromkeys(part, max(rim, key=rim.get)))
 
     def raw_edge(self, x, z, d):
         nw, ne, sw, se = self.h[z][x]
