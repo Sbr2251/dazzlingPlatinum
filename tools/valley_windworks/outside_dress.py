@@ -56,8 +56,8 @@ def _plant(m, L, fn, x, z, seed, s=1.0, y=None, **kw):
 # noise, so no group reads as a planted rectangle, and the spacing inside stays orderly.
 WOODS = [
     (10, 1, 10, 7, 6), (24, -3, 7, 6, 6), (47, -4, 11, 6, 6), (60, 0, 5, 7, 6),      # north hills
-    (4, 13, 3.5, 7, 5), (2.5, 27, 3, 7, 99), (5, 40, 5, 6, 99), (4, 60, 4, 4, 99),      # west shoulders
-    (60, 18, 3, 8, 5), (60, 34, 3, 7, 99), (60, 47, 3, 5, 99),                        # east bluff
+    (4, 13, 3.5, 7, 0), (2.5, 27, 3, 7, 0), (5, 40, 5, 6, 0), (4, 60, 4, 4, 0),      # west shoulders
+    (60, 18, 3, 8, 0), (60, 34, 3, 7, 0), (60, 47, 3, 5, 0),                        # east bluff
     (18, 68, 13, 4, 99), (40, 69, 13, 4, 99), (56, 67, 7, 4, 99),                     # south crest
     (20, 45.5, 2.2, 1.6, 99), (51, 52, 2.4, 1.8, 99),                                 # the islands
     # Groups that put trees in shot along the way, on the land nobody walks on.
@@ -136,16 +136,23 @@ def meadows(m, L):
     """Flower drifts by terrace, real tall grass, and the small things at cliff feet and bends."""
     for x, z in sorted(L.grass):
         _plant(m, L, wetland.tall_grass, x + .5, z + .5, x * 31 + z, 1.0, y=L.level(x, z))
+        # Tufts standing out of the flat bed, so a patch reads as grass rather than a stamp.
+        if _in(m, x + .5, z + .5):
+            for k, (dx, dz) in enumerate(((.3, .6), (.7, .4), (.5, .8))):
+                w, h = .34, L.level(x, z)
+                m.quad("ww_wtall", (m.X(x + dx - w), h + .55, z + dz), (m.X(x + dx - w), h, z + dz),
+                       (m.X(x + dx + w), h, z + dz), (m.X(x + dx + w), h + .55, z + dz),
+                       [(.5, 0), (.5, 1), (1, 1), (1, 0)])
     people = set(plan.OUT.values())
     for z in range(64):
         for x in range(64):
             if not L.walk[z][x] or L.kind[z][x] != "flat" or (x, z) in L.trail or (x, z) in L.grass \
                     or (x, z) in people or (x, z) in L.deck or L.surf[z][x] != "grass":
                 continue
-            if noise(x * .3, z * .3, 43) > .5 and (x * 5 + z * 11) % 3:
+            if noise(x * .3, z * .3, 43) > .64 and (x * 5 + z * 11) % 3:
                 colour = "yellow" if 20 <= z < 36 and x < 34 else "pink" if x >= 38 and z >= 25 else "white"
                 _plant(m, L, wetland.flowers, x + .5 + .3 * noise(x, z, 47), z + .5, x * 23 + z,
-                       1.15, y=L.level(x, z), colour=colour)
+                       1.6, y=L.level(x, z), colour=colour)
     for x, z, fn in ((12.5, 35.5, wetland.log), (31.5, 34.5, wetland.rock), (37.5, 35.5, wetland.bush),
                      (43.5, 41.5, wetland.rock), (57.5, 36.5, wetland.bush), (5.5, 32.5, wetland.rock),
                      (29.5, 15.5, wetland.bush), (38.5, 14.5, wetland.rock), (15.5, 45.5, wetland.log),
@@ -185,7 +192,7 @@ def furniture(m, L):
     for (ax, az), (bx, bz) in zip(pts, pts[1:]):
         if _in(m, (ax + bx) / 2, (az + bz) / 2):
             m.piece(lambda p, a=ax, b=az, c=bx, d=bz: wetland.fence(p, a, b, c, d), 0, OL.Y(2), 0, clip=True)
-    for x, z, h in ((39.5, 15.6, 4), (44.5, 15.6, 4), (47.0, 15.6, 4)):
+    for x, z, h in ((39.5, 15.6, 4), (44.5, 15.6, 4), (47.0, 15.6, 4), (15.5, 52.5, 0), (24.5, 50.5, 0), (31.5, 50.5, 0), (41.5, 50.5, 0), (8.5, 22.5, 2), (25.5, 35.5, 0), (29.5, 16.5, 4), (38.5, 16.5, 4)):
         _plant(m, L, wetland.lamp_post, x, z, int(x), y=OL.Y(h))
     for x, z, h in ((17.2, 25.8, 2), (47.2, 30.8, 2), (14.2, 10.2, 4)):
         _plant(m, L, wetland.cable_box, x, z, int(x), y=OL.Y(h))
@@ -200,6 +207,17 @@ def furniture(m, L):
     for x, z in ((18, 54), (21, 54), (34, 52), (38, 52), (41, 49)):
         if _in(m, x, z):
             m.piece(lambda p: wetland.foam_ring(p, .35), x, OL.Y(OL.RIVER), z)
+    for x, z in ((57.2, 22.6), (58.3, 23.4)):   # upright cable drums, clear of the steps
+        if _in(m, x, z):
+            m.solid(m.X(x), z, OL.Y(4), [(.52, 0), (.52, .1), (.34, .16), (.34, .62), (.52, .68), (.52, .78)],
+                    "ww_timber", "ww_plank", n=12)
+    _plant(m, L, wetland.cable_box, 55.5, 23.5, 8, y=OL.Y(4))
+    if _in(m, 56, 21):
+        m.box("ww_wrockfoot", m.X(54.5), OL.Y(4), 21.2, m.X(58.5), OL.Y(4) + .55, 21.55, .5, .3)
+        for i in range(4):                      # one neat stack of planks
+            m.box("ww_plank", m.X(56.4), OL.Y(4) + i * .13, 24.6, m.X(58.4), OL.Y(4) + i * .13 + .1, 25.15, .8, .2)
+    for x, z in ((55.5, 49.5), (57, 51), (55, 51.5)):
+        _plant(m, L, wetland.bush, x, z, int(x*5+z), 1.4, y=OL.Y(3))
     # A maintenance path worn to the turbine terrace's turbine.
     for i in range(16):
         t, u = i / 16, (i + 1) / 16

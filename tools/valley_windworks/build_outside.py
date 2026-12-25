@@ -235,7 +235,7 @@ class Mesh(R.Mesh):
                 x0 - 3 <= x <= x1 + 3 and z0 - 1.5 <= z <= z1 + 1.5 for (x0, z0, x1, z1), *_ in OL.HOPS):
             return None, uvs        # cliff shade and lips would draw the ledges' tile seams back on
         plan_uv = lambda r: [((q[0] + self.cx0) * r, q[2] * r) for q in pts]  # noqa: E731
-        if mat in ("vb_rock", "vb_rock_b", "vb_rock_s") and ((2.5 <= x < 7 and z < 47) or 57 <= x < 60):
+        if mat in ("vb_rock", "vb_rock_b", "vb_rock_s") and ((2.5 <= x < 7 and z < 47) or (57 <= x < 60 or (55.5 <= x < 60 and z >= 42))):
             return "ww_wlawn", [((q[0] + self.cx0) * .125, (q[2] + q[1]) * .125) for q in pts]
         if mat in ("vb_rock", "vb_rock_b", "vb_rock_s") and rocky(x, z):
             v0 = min(v for _, v in uvs)      # the stone only, since its pale cap would stripe every course
@@ -371,12 +371,12 @@ class ValleySurface(Surface):
                     # The neighbours' own water, well past the joins. Route 205's runs to the bend
                     # before the island and changes over six tiles of blend; Route 206's is the same
                     # picture, so the cascades hand back to it the same way.
-                    if not still and 44 <= z <= 50 and x < 8:
+                    if not still and 44 <= z <= 50 and x < 2:
                         m.quad("sea", (lx, h, z), (lx, h, z + 1), (lx + 1, h, z + 1), (lx + 1, h, z),
                                [(x, z), (x, z + 1), (x + 1, z + 1), (x + 1, z)])
-                    elif not still and ((44 <= z <= 50 and 8 <= x < 18) or (52 <= z <= 61 and x >= 56)):
-                        u = (x - 8) / 10 if z <= 50 else max(0.0, 1 - (x - 56) / 6)
-                        w = 1 / 10 if z <= 50 else -1 / 6
+                    elif not still and ((44 <= z <= 50 and 2 <= x < 18) or (52 <= z <= 61 and x >= 56)):
+                        u = (x - 2) / 16 if z <= 50 else max(0.0, 1 - (x - 56) / 6)
+                        w = 1 / 16 if z <= 50 else -1 / 6
                         m.quad("ww_oblend", (lx, h, z), (lx, h, z + 1), (lx + 1, h, z + 1), (lx + 1, h, z),
                                [(u, z * .5), (u, z * .5 + .5), (u + w, z * .5 + .5), (u + w, z * .5)])
                     else:
@@ -654,10 +654,9 @@ def ledges(m, L):
         if not m.here((x0 + x1) / 2, z0 + .5):
             continue
         # (distance south of the hop row's top, height, half width)
-        prof = [(-2.2, OL.Y(upper) + .03, 1.35), (-.7, OL.Y(upper) + .035, 1.75),
-                (.05, OL.Y(upper) - .05, 1.95), (.45, OL.Y(upper) - .42, 1.85),
-                (.85, OL.Y(lower) + .14, 1.8), (1.6, OL.Y(lower) + .035, 1.65),
-                (2.8, OL.Y(lower) + .03, 1.3)]
+        prof = [(-1.4, OL.Y(upper) + .035, .9), (-.2, OL.Y(upper) + .035, 1.0),
+                (.25, OL.Y(upper) - .28, 1.0), (.65, OL.Y(lower) + .30, 1.05),
+                (1.05, OL.Y(lower) + .04, 1.25), (2.0, OL.Y(lower) + .035, 1.05)]
         cx = (x0 + x1) / 2
         for i in range(10):
             u, v = -1 + i * .2, -1 + i * .2 + .2
@@ -668,11 +667,11 @@ def ledges(m, L):
                 pts = [at(u, d0, y0, w0), at(u, d1, y1, w1), at(v, d1, y1, w1), at(v, d0, y0, w0)]
                 m.up("ww_wtrail", pts, [((q[0] + m.cx0) * .5, q[2] * .5) for q in pts])
         for side in (-1, 1):                # the cliff ends turning into the chute
-            for (d0, y0, w0), (d1, y1, w1) in zip(prof[1:5], prof[2:6]):
+            for (d0, y0, w0), (d1, y1, w1) in zip(prof[1:4], prof[2:5]):
                 a = (m.X(cx + side * w0), y0 + .09, z0 + d0)
                 b = (m.X(cx + side * w1), y1 + .09, z0 + d1)
-                c = (m.X(cx + side * (w1 + .55)), max(y1, OL.Y(upper) - .15), z0 + d1)
-                e = (m.X(cx + side * (w0 + .55)), max(y0, OL.Y(upper) - .15), z0 + d0)
+                c = (m.X(cx + side * (w1 + .55)), OL.Y(upper) + .06, z0 + d1)
+                e = (m.X(cx + side * (w0 + .55)), OL.Y(upper) + .06, z0 + d0)
                 m.rock("ww_wrock", [a, b, c, e],
                        [((q[0] + m.cx0) * .25, -q[1] * .5) for q in (a, b, c, e)], out=(side, 1))
 
@@ -837,6 +836,9 @@ def props(cx0, cz0, has_station):
     out = []
     for x, z, h, s in plan.TURBINES:
         if cx0 <= x < cx0 + 32 and cz0 <= z < cz0 + 32:
+            # The island turbines stand south of walked ground, where a full-size rotor crosses
+            # the player from the camera. Smaller machines there keep every blade off the path.
+            s = .68 if (x, z) == (50.0, 53.0) else .82 if (x, z) == (20.0, 45.0) else s
             out.append(prop(439, x, h, z, cx0, cz0, s))
     for x, s in ((13.0, 1.0), (21.0, .8)):       # the pool turbines mirrored in the still water
         if cx0 <= x < cx0 + 32 and cz0 <= 11 < cz0 + 32:
