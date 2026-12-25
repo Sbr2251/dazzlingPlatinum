@@ -21,7 +21,7 @@ NAMES = {
 }
 SMOOTH, LEVEL = {"ef_rock", "ef_drift"}, {"ef_blades", "ef_worn", "ef_lip", "ef_lip_moss", "ef_fringe", "ef_fringe_m", "ef_bank", "ef_root", "ef_moss", "ef_leaf"}
 LEAF = "063318 09491f 0d6128 117931 15903b 1aa444 21b54d 2ec458 40d166 57dd78 73e88d 93f1a6 b4f8c1 d4fce0 ebffef f6fff8"
-MOSS = "052a18 083c1f 0b5027 0e652f 127a38 178c40 1d9d49 28ad54 3abd62 52cb74 70d98a 92e6a5 b4f0c1 d4f8de ebfdf0 f6fff8"
+MOSS = "04201a 073022 0a402a 0c5032 10603a 157042 1b7f4a 268e54 389e62 52ae74 70d98a 92e6a5 b4f0c1 d4f8de ebfdf0 f6fff8"
 WORN = "0a3a18 104f20 186827 24802e 359637 48a93f 5cba49 74c95a 8ed670 a6e28a bdeca5 d0f3bd e0f8d2 eefbe5 f7fef2 ffffff"
 BROW = "0a3a1a 0c4a20 0f6229 137a32 17913b 1ca545 26b850 38c95e 54d876 78e592 9df0b0 c4f8cf e4fdea ffffff ffffff ffffff"
 hexes = lambda s: [tuple(bytes.fromhex(c)) for c in s.split()]  # noqa: E731

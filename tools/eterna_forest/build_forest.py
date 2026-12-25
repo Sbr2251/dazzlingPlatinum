@@ -89,7 +89,7 @@ def great_tree(m, lx, z, h, floor):
             out = (math.sin(2 * math.pi * (i + .5) / n), math.cos(2 * math.pi * (i + .5) / n))
             if out[1] > -.6:
                 m.face("ef_drift", [q[i], p[i], p[i + 1], q[i + 1]], [(i * .5, -y1 * .25), (i * .5, -y0 * .25), (i * .5 + .5, -y0 * .25), (i * .5 + .5, -y1 * .25)], (out[0], .1, out[1]))
-    for rad, y, dx, dz in ((5.2, 8.6, -.6, .4), (5.6, 10.2, .9, -.2), (4.4, 11.8, 0, -.4)):
+    for rad, y, dx, dz in ((3.4, 7.2, -1.6, 1.9), (3.2, 7.0, 1.7, 1.8), (5.2, 8.6, -.6, .4), (5.6, 10.2, .9, -.2), (4.4, 11.8, 0, -.4)):
         m.quad("vb_oak" if y < 9 else "vb_crown", (lx + dx - rad, h + y + rad * .24, z + dz - rad * .6), (lx + dx - rad, h + y - rad * .24, z + dz + rad * .6),
                (lx + dx + rad, h + y - rad * .24, z + dz + rad * .6), (lx + dx + rad, h + y + rad * .24, z + dz - rad * .6), [(0, 0), (0, 2), (2, 2), (2, 0)])
     foot, zr = floor, 45.0
@@ -137,9 +137,10 @@ def root(m, *points):
     tube(m, "ef_drift", curve(list(points)), n=6, rep=.3)
 
 
-def pit_roots(m, cx0, x0, lip, high, z0, floor, seed):
+def pit_roots(m, cx0, x0, lip, high, z0, floor, seed, far=1.0):
     """Three or four roots that come out of the wall behind a pit, cross the lawn and reach down into it."""
     for i, (dx, sx, reach, r) in enumerate(((.4, .9, 1.4, .30), (2.1, .3, 2.6, .44), (3.6, 1.1, 2.0, .36), (5.2, .5, 1.1, .24))):
+        reach *= far
         x, k = x0 + dx - cx0, .5 * noise(seed + i * 2.3, seed, 12)
         root(m, (x, high - .35, lip - .5, r), (x + .1, high + .12, lip + .15, r), (x + sx * .3 + k, high - .2, lip + .8, r * .95), (x + sx * .7 + k, floor + 1.0, (lip + z0) / 2 + .7, r * .85),
              (x + sx + k, floor + .1, z0 + .35, r * .7), (x + sx * 1.25 + k, floor - 1.3, z0 + .5 + reach * .5, r * .5), (x + sx * 1.4 + k, floor - 2.6, z0 + .6 + reach * .8, r * .2))
@@ -242,7 +243,9 @@ def build(dressed, quiet=False):
             pit_roots(m, cx0, 21.0, 43, 11.6, 43.8, 9, 1)
         if (cx, cz) == (2, 1):
             plank_bridge(m, cx0, F.BRIDGES[2])
-            pit_roots(m, cx0, 69.4, 41, 8, 42.8, 6, 3)
+            pit_roots(m, cx0, 69.4, 41, 8, 42.8, 6, 3, far=.45)              # short of the planks
+            root(m, (87.7 - cx0, 9.4, 33.9, .55), (87.8 - cx0, 11.0, 34.9, .55), (87.7 - cx0, 11.9, 36.4, .46), (87.6 - cx0, 11.6, 38.0, .42), (87.6 - cx0, 10.0, 39.5, .42), (87.7 - cx0, 7.6, 40.2, .55))      # the way out
+            root(m, (88.6 - cx0, 9.2, 34.2, .34), (88.5 - cx0, 10.6, 35.2, .36), (88.3 - cx0, 11.3, 37.0, .30), (88.4 - cx0, 10.2, 39.0, .28), (88.6 - cx0, 7.7, 40.0, .36))
         if dressed:
             forest.draw(m, cx0, cz0)
         path = DATA / f"map_data_{cid}.bin"
