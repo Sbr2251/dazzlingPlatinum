@@ -309,13 +309,13 @@ FloaromaTown_Arc2AtAlice:
     Message FloaromaTown_Text_Arc2AliceGetSomeSleep
     WaitButton
     CloseMessage
-    // night passes: heal, then morning at the Windworks gate (valley_windworks_outside runs the 20 scene)
+    // night passes: heal, then morning on the Windworks forecourt (valley_windworks_outside runs the 20 scene)
     FadeScreenOut
     WaitFadeScreen
     HealParty
     SetVar VAR_ARC2_PROGRESS, 20
     SetVar VAR_MAP_LOCAL_0x01, 0
-    Warp MAP_HEADER_VALLEY_WINDWORKS_OUTSIDE, 245, 658, DIR_NORTH
+    Warp MAP_HEADER_VALLEY_WINDWORKS_OUTSIDE, 275, 619, DIR_NORTH
     FadeScreenIn
     WaitFadeScreen
     ReleaseAll
