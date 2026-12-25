@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import argparse
 import math
-import subprocess
 import sys
 from pathlib import Path
 
@@ -858,8 +857,7 @@ def props(cx0, cz0, has_station):
 # ---------------------------------------------------------------- build
 
 def build(blockout=False, quiet=False):
-    base = subprocess.run(["git", "-C", str(ROOT), "show", f"HEAD:{TEXSET.relative_to(ROOT)}"],
-                          check=True, capture_output=True).stdout
+    base = TEXSET.read_bytes()                      # shared with Floaroma and Eterna; pack() swaps only our own pictures
     texset, defs, moving = kit.pack(collect_textures(), base=base)
     for name, (pal, size) in STOCK.items():
         defs[name] = {"name": name, "texture": name, "palette": pal, "size": [size, size],
