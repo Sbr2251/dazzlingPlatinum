@@ -206,6 +206,25 @@ class House:
             if rails:
                 self.rail([(x, low + .05, z1 + .1), (x, high + .05, z0)], posts=(True, False))
 
+    def side_steps(self, x0, x1, z0, z1, a, b, mat="oc_floor", runner=None):
+        """Steps that climb or fall from left to right, seen from the side: each one in its own light, with a lip and a shadow."""
+        n = max(2, round((x1 - x0) * 1.5))
+        w, rise, k = (x1 - x0) / n, (b - a) / n, round(z1 - z0)
+        for i in range(n):
+            x, y = x0 + i * w, a + rise * (i + .5)
+            self.flat(mat, x, z0, x + w, z1, y, div=(1, k), own=(1.30, 1.02)[i % 2])
+            edge = x + w if rise < 0 else x                 # the side people step off
+            lip = edge - .10 if rise < 0 else edge
+            self.flat("oc_wood", lip, z0, lip + .10, z1, y + .012, rate=1, div=(1, k), own=2.0)
+            foot = edge if rise < 0 else edge - .30
+            yy = y + rise if rise < 0 else y - rise
+            if x0 <= foot < x1:
+                self.quad("oc_shade", (foot, yy + .014, z0), (foot, yy + .014, z1), (foot + .30, yy + .014, z1), (foot + .30, yy + .014, z0), [(.5, .5), (.5, .5), (.95, .5), (.95, .5)] if rise < 0 else [(.95, .5), (.95, .5), (.5, .5), (.5, .5)], (0, 1, 0))
+            self.quad("oc_wood", (edge, max(y, yy), z0), (edge, min(y, yy), z0), (edge, min(y, yy), z1), (edge, max(y, yy), z1), [(0, 0), (0, .3), (k, .3), (k, 0)], (1 if rise < 0 else -1, 0, 0), (k, 1), .5)
+            self.quad("oc_wood", (x, y, z1), (x, min(a, b) - .02, z1), (x + w, min(a, b) - .02, z1), (x + w, y, z1), [(0, 0), (0, 1), (w, 1), (w, 0)], (0, 0, 1), own=.7)
+            if runner:
+                self.quad("oc_runner", (x, y + .016, runner - .95), (x, y + .016, runner + .95), (x + w, y + .016, runner + .95), (x + w, y + .016, runner - .95), [(0, x * .5), (1, x * .5), (1, (x + w) * .5), (0, (x + w) * .5)], (0, 1, 0), (1, 2), (1.25, .95)[i % 2])
+
     def rail(self, pts, posts=(True, True), h=.95, gone=()):
         """A turned banister along a line of points. gone: which balusters are missing."""
         for (a, b) in zip(pts, pts[1:]):
@@ -321,7 +340,9 @@ class House:
             for s in (-1, 1):
                 self.quad("oc_col", (s * .02, .06, -.16), (s * .02, .06, .16), (s * .30, .03, .16), (s * .30, .03, -.16), [(.06, .06)] * 4, (0, 1, 0))
         else:
-            self.box("oc_col", .30, .09, .38, cell=cell)
+            self.box("oc_col", .30, .11, .38, cell=cell)
+            self.box("oc_col", .27, .07, .012, .02, .012, .194, cell=1)          # the pages
+            self.box("oc_col", .05, .112, .385, 0, -.13, cell=5)
 
     def candle(self, h=.3, lit=True, power=.0, s=.55, reach=3.4):
         self.tube("oc_col", [(.07, 0), (.055, h)], 6, cell=0)
@@ -365,6 +386,14 @@ class House:
                 self.box("oc_col", .06, .12, .06, .12, 0, 1.32, cell=3)
                 with self.at(0, .27, 1.32):
                     self.tube("oc_col", [(.06, 0), (.05, .20)], 6, cell=0)
+        for i in range(16):                           # the hoop that holds the arms, and the chains up to the boss
+            a, b = 2 * math.pi * i / 16, 2 * math.pi * (i + 1) / 16
+            p, q = (math.sin(a) * .92, math.cos(a) * .92), (math.sin(b) * .92, math.cos(b) * .92)
+            for y0, y1, o in ((.20, .10, 1.5),):
+                self.quad("oc_col", (p[0], y0, p[1]), (p[0], y1, p[1]), (q[0], y1, q[1]), (q[0], y0, q[1]), [(.88, .12)] * 4, (math.sin(a), .3, math.cos(a)), own=o)
+                self.quad("oc_col", (p[0] * .92, y0, p[1] * .92), (p[0], y0, p[1]), (q[0], y0, q[1]), (q[0] * .92, y0, q[1] * .92), [(.88, .12)] * 4, (0, 1, 0), own=1.8)
+            if i % 4 == 0 and not broken:
+                self.quad("oc_iron", (p[0] * .10, 1.1, p[1] * .10), (p[0], .2, p[1]), (p[0] + .05, .2, p[1]), (p[0] * .10 + .05, 1.1, p[1] * .10), [(0, 0), (0, 1), (.1, 1), (.1, 0)], (0, 0, 1), own=1.2)
         if lit:
             for i in range(n):
                 a = 2 * math.pi * (i + .3) / n

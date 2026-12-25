@@ -138,7 +138,7 @@ def rug(r, clean):
         disc, bite = np.hypot(x - 31.5, y - 31.5) < 13, np.hypot(x - 37, y - 28) < 11
         return idx(np.where(disc, np.where(bite, 6, 12), v) + noise(r, 64, 64, 4) * .3)
     d = np.abs(x - 31.5) + np.abs(y - 31.5)
-    v = np.choose(np.clip(m // 4, 0, 4), [3, 9, 4, 7, 5]) + np.where((m > 18) & (d % 12 < 5), 2.4, 0) + noise(r, 64, 64, 8) * .9 + noise(r, 64, 64, 32) * .8
+    v = np.choose(np.clip(m // 4, 0, 4), [2, 7, 3, 5.4, 3.6]) + np.where((m > 18) & (d % 12 < 5), 1.8, 0) + noise(r, 64, 64, 8) * .9 + noise(r, 64, 64, 32) * .8
     tear = m - 1.5 - 2.6 * np.abs(noise(r, 64, 64, 4)) - 13 * np.maximum(0, noise(r, 64, 64, 16) - .42)
     return np.where(tear < 0, 0, idx(v))
 

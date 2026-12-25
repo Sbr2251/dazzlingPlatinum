@@ -200,8 +200,10 @@ def hall(defs, moved):
             m.chandelier(True)
         for x, y, z in ((12.2, 1.9, 11), (8.9, 1.9, 11), (21.0, 1.9, 11), (24.0, 1.9, 11), (27.9, 1.9, 16), (7.4, 6.4, 5), (23.4, 6.2, 5), (26.4, 6.2, 5)):
             m.sconce(x, y, z, True, .62, 4.6)
-        m.around(9.2, 21.6, 2.3, 7, 12)                    # seven chairs, and somebody small in the middle of them
-        m.put("doll", 9.2, 21.6)
+        m.around(9.2, 21.6, 2.3, 7, 12)                    # seven chairs, drawn up round a candle
+        with m.at(9.2, .02, 21.6):
+            m.candle(.34, True, .9, .8, 5)
+        m.block(9, 21)
         for k, (x, z) in enumerate(((13.2, 18.2), (19.8, 18.2))):   # the sheets stand either side of the stairs now, facing the door
             m.put("sheeted", x, z, (12, -12)[k], w=1.05, h=2.0, d=.8)
         m.put("sheeted", 27.6, 21.6, -60, w=1.1, h=1.9, d=.8)
@@ -221,12 +223,7 @@ def library(defs):
     m.floor(2, 12, 31, 14)
     m.floor(12, 8, 21, 12, -1, "oc_floor_dk", 1.15)        # the reading pit
     for x0, x1, a, b in ((10, 12, 0, -1), (21, 23, -1, 0)):
-        for i in range(4):
-            y = a + (b - a) * (i + .5) / 4
-            hi = max(a, b) - .25 * (i if a > b else 3 - i)
-            m.flat("oc_floor", x0 + i * .5, 8, x0 + i * .5 + .5, 12, hi - .125, div=(1, 4))
-            q = x0 + (i + 1) * .5 if a > b else x0 + i * .5
-            m.quad("oc_wood", (q, hi - .1, 8), (q, hi - .4, 8), (q, hi - .4, 12), (q, hi - .1, 12), [(0, 0), (0, .2), (4, .2), (4, 0)], (1 if a > b else -1, 0, 0), (4, 1))
+        m.side_steps(x0, x1, 8, 12, a, b)
     m.slope(10, 8, 12, 12, "x", 0, -1)
     m.slope(21, 8, 23, 12, "x", -1, 0)
     m.quad("oc_panel", (10, 0, 8), (10, -1, 8), (23, -1, 8), (23, 0, 8), [(10, 0), (10, 1), (23, 1), (23, 0)], (0, 0, 1), (13, 1), .8)
@@ -255,8 +252,11 @@ def library(defs):
         m.shelf(1.9, 2.0, rows=2)
     m.block(10, 12, 13, 14)
     for k, (x, z, y, a) in enumerate(((21.6, 12.6, 0, 10), (22.4, 12.8, 0, -25), (21.9, 12.7, .24, 40), (21.7, 13.3, 0, 80), (22.5, 13.4, 0, 5), (22.3, 13.3, .24, -50))):
-        with m.at(x, y, z, yaw=a, s=1.7):                   # books in heaps, where a shelf used to be
-            m.box("oc_col", .34, .14, .44, cell=(6, 8, 10, 14, 2, 6)[k])
+        with m.at(x, y * .5, z, yaw=a, s=.95):                  # books in heaps, where a shelf used to be
+            m.book(cell=(6, 8, 10, 14, 2, 6)[k])
+    for i in range(12):
+        with m.at(21.2 + r.random() * 1.6, .01 + .11 * (i % 3 == 0), 12.4 + r.random() * 1.3, yaw=r.uniform(0, 180)):
+            m.book(i % 5 == 0, r.choice((6, 8, 10, 14, 2)))
     m.block(21, 12, 23, 14)
     for x in (9.6, 23.4):                                   # a candle at the top of either flight
         with m.at(x, 0, 7.7):
@@ -438,9 +438,7 @@ def corridor(defs):
     for x0, x1, y in ((2, 14, 1), (16, 23, 0), (25, 37, -1)):
         m.floor(x0, 3, x1, 7, y)
     for x0, a, b in ((14, 1, 0), (23, 0, -1)):               # the whole wing has sunk
-        for i in range(4):
-            m.flat("oc_floor", x0 + i * .5, 3, x0 + i * .5 + .5, 7, a - .25 * i - .125, div=(1, 4))
-            m.quad("oc_wood", (x0 + i * .5, a - .25 * i + .125 * (i > 0), 3), (x0 + i * .5, a - .25 * i - .13, 3), (x0 + i * .5, a - .25 * i - .13, 7), (x0 + i * .5, a - .25 * i + .125 * (i > 0), 7), [(0, 0), (0, .25), (4, .25), (4, 0)], (1, 0, 0), (4, 1), .8)
+        m.side_steps(x0, x0 + 2, 3, 7, a, b, runner=5.1)
         m.slope(x0, 3, x0 + 2, 7, "x", a, b)
     doors = {4: 1, 11: 1, 19: 0, 27: -1, 34: -1}
     for x0, x1, y in ((2, 14, 1), (14, 16, 0), (16, 23, 0), (23, 25, -1), (25, 37, -1)):
@@ -502,8 +500,6 @@ def lumber(defs):
     m.put("sheeted", 5.0, 8.4, 70, w=1.1, h=1.8, d=.8)
     m.put("crate", 10.6, 4.7, 9)
     m.put("crate", 10.6, 4.7, -20, .9, False, s=.8)
-    with m.at(10.6, 1.62, 4.75, yaw=-14):
-        m.doll()
     m.put("horse", 11.5, 8.9, -30)
     m.fallen(7.2, 8.6, 200)
     m.decal("oc_damp", 12.0, 1.2, 4.04, 1.6, 2.2)
@@ -534,15 +530,15 @@ def watching(defs):
 
 def nursery(defs):
     """The middle room. Somebody still looks after it."""
-    m = Plan(defs, (.52, .47, .46), QUIET)
+    m = Plan(defs, (.27, .24, .30), QUIET)
     m.bounds = (4, 4, 13, 11.4, 2.0, 1.0)
     shell(m, 4, 13, clean=True)
     m.window(8.5, 1.1, 4, 1.7, 2.4)
     m.spill("oc_rug_cl", 8.5, 7.0, 4.4, 3.4)
     m.put("bed", 11.8, 5.6, wide=(1, 2), linen="oc_linen", quilt="oc_quilt")
     m.block(11, 4, 13, 7)
-    m.put("lamp", 10.4, 4.7, power=1.15)
-    m.put("lamp", 4.8, 9.2, power=.9)
+    m.put("lamp", 10.4, 4.7, power=1.5)
+    m.put("lamp", 4.8, 9.2, power=1.35)
     m.put("cabinet", 5.3, 4.5, wide=(2, 1), w=1.5, h=1.7)
     m.put("horse", 5.4, 7.0, -40)
     m.put("doll", 12.0, 8.4, -50)
@@ -552,10 +548,18 @@ def nursery(defs):
     m.block(6, 8, 7, 9)
     m.picture(6.6, 1.9, 4, 0, 1.0)
     with m.at(7.4, 0, 4.0):
-        m.box("oc_col", .9, .5, .5, 0, -.0, .4, cell=13)
-        m.box("oc_col", .96, .08, .56, .5, -.0, .4, cell=12)
+        m.shadow_at(0, .5, 1.5, 1.1)
+        m.box("oc_quilt", 1.0, .46, .56, 0, 0, .44)
+        for x in (-.46, .46):
+            m.box("oc_col", .07, .50, .60, 0, x, .44, cell=3)
+        with m.at(0, .50, .16, pitch=-58):                  # the lid, left open
+            m.box("oc_quilt", 1.0, .08, .56, 0, 0, .28)
+        m.box("oc_void", .86, .02, .42, .46, 0, .44)
+        m.box("oc_col", .20, .16, .20, .42, -.18, .42, cell=9)
+        m.box("oc_col", .16, .22, .16, .42, .16, .46, cell=11)
     m.block(7, 4, 8, 5)
-    m.light(8.5, 3, 8, WARM, 7, .5)
+    m.moonlight(8.5, 5.4, 2.0, 1.8, power=.35)
+    m.light(8.5, 3, 8, WARM, 6, .28)
     return m
 
 
