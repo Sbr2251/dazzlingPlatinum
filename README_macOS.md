@@ -110,6 +110,25 @@ A game controller is supported by the port (not tested on macOS yet).
   `SIM_DEBUG_EXIT_FRAME` (also prints the fps since frame 100), `SIM_DEBUG_FAST=1` (no frame cap), `SIM_DEBUG_FF_HOLD=1` (as if
   Space were held), `SIM_DEBUG_DUMP_FRAME=<n>` (2D display/blend registers and BG palette).
 
+## Editing maps while the game runs
+
+`python3 tools/dazzling/live.py run` builds the map data and starts the game
+from the build folder with live reload on, playing on a copy of your save so
+a half-finished map can't harm the original. Add `--map MAP_HEADER_X --at x,z`
+to land somewhere specific. In another terminal, `live.py watch` rebuilds just
+the data whenever a source file changes; the game notices within a second,
+shows what's new without losing your place, and toasts what changed or what
+went wrong. `live.py build` does one round by hand, and Cmd+R (Ctrl+R off the
+Mac) or the backtick menu's Reload Map button reloads at once.
+
+It covers map models, collision and heights, textures, props, lighting,
+events, encounters, scripts, text and the camera zones in
+`field_camera_zones.c`. C code still needs a normal build, and the tool says
+so when it sees some. On a Mac the tool runs the build folder's `main` rather
+than the app bundle, because the bundle's copies sit under its signature;
+your bundled app is untouched. The setting is `LiveReload` in
+`sim_config_prj.ini`, off by default, and `SIM_LIVE_RELOAD=1` wins over it.
+
 ## Tested (M-series Mac, macOS 27)
 
 Boot, intro, title, new game (Rowan's touch-screen tutorial, naming), overworld (Twinleaf, houses, Route 201) with movement and

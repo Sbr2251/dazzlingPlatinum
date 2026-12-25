@@ -101,6 +101,7 @@ Implemented (step 2). `SIM_CONTROL=stdio` implies `SIM_HEADLESS=1`.
 | `{"cmd":"touch","x":X,"y":Y,"frames":N}` | Touch the bottom screen at DS coordinates (256x192) for N frames while stepping. The panel is pulsed on long touches (2 frames down, 14 frames up), so the game - which only sees a touch on the 0->1 edge - gets a fresh press every 16 frames for the whole command; a single held touch would register only on its first frame, before a touch-only battle menu (party SHIFT card, Use-next-Pokemon buttons) has finished opening. Short taps (<=10 frames) produce exactly one press, so chained menus are not double-tapped. |
 | `{"cmd":"archive_probe","action":...}` | Production archive readers for tests (learnset level-up/reminder/inheritance, held message loader, species name, heap poison); throwaway state only. |
 | `{"cmd":"reload_scripts"}` | Script hot-reload (debug): re-read the current map's scripts and text bank from disk (see "Script hot-reload" below). Errors when not in the field or while a script is running. |
+| `{"cmd":"reload_map"}` | Live reload the whole map generation and show it in place (see "Live reload for maps and cameras" below). `"reenter":true` forces a real map re-entry; `"status":true` only reads the last result. |
 | `{"cmd":"screenshot","path":"..."}` | Write the last rendered frame to a BMP at `path`. |
 | `{"cmd":"state", ...}` | Game state (below; step 3 for the full fields). |
 | `{"cmd":"import_save","path":"..."}` | Import a raw `.sav`/`.dsv`, reply, then restart the process (stdin/stdout survive `execv`, so the same client keeps working; the reply carries `"restarting":true`). |
@@ -339,13 +340,66 @@ chain, including below a child it called such as a map change
 the same as a deferred message). It doesn't patch a live program counter,
 and it doesn't reload object events either: new script *labels* are resolved
 by their ordinal in the map's script file, so appending entries keeps
-existing script ids valid, while a new object event for a new label still
-needs the map itself to reload (warp away and back).
+existing script ids valid, while a new object event for a new label wants
+`reload_map` below, which re-enters the map for you.
 
 `tools/dazzling/test/test_reload_scripts.py` drives this end to end, and
 `test_narc_resident.py` covers the parser, pinning and concurrent reads
 underneath it. `SIM_NARC_FORCE_HEAP=1` makes every archive read an owned copy,
 which is the Windows backing, for checking that path elsewhere.
+
+## Live reload for maps and cameras (debug)
+
+`tools/dazzling/live.py` is the ordinary way in: `run` starts the game on a
+copy of your save with live reload on, `build` rebuilds only the data, and
+`watch` does that whenever a source changes. The game side is one
+generation, staged and checked as a whole before anything is published:
+land data (model, collision, heights, props), matrices, area data, map and
+prop textures, prop models and material shapes, area lighting, texture and
+prop animations, object events, encounters, preload lists, scripts, text,
+and `fielddata/camera_zones.dat`. That camera file comes from compiling the
+table slice of `src/overlay005/field_camera_zones.c` itself, so the table
+stays in that file, comments and all, and can't drift from the data. The
+game uses its compiled table until a reload installs the file.
+
+A broken, missing, truncated or half-written file refuses the whole
+generation with the file and the value that failed, and the running game
+keeps its exact previous bytes. Handles opened earlier keep the generation
+they pinned. Changing the number of header-indexed members (maps, events,
+scripts and their neighbours) needs a full build, because the compiled map
+headers no longer match; the refusal says so. The Distortion World's own
+archives (`tw_arc`, `tw_arc_attr`, `tw_arc_etc`) aren't covered, and a
+reload there is refused rather than half-done.
+
+Showing the generation depends on what changed:
+
+- A visual change to this map or a loaded neighbour finishes and restarts
+  the field map the way the game already does after a battle, with the
+  matrix refreshed between the two halves. The player, follower, people,
+  music, weather and story state stay; if the player's tile became a wall
+  or lost its ground, they move to the nearest walkable tile and the reply
+  says so. Terrain skipping and preloaded neighbours read the new data,
+  because the land manager is rebuilt too.
+- This map's object events, or `"reenter":true`, use the ordinary
+  map-change task into the same tile, because events only spawn on entry.
+- Scripts, text, encounters, init scripts and camera-only changes need no
+  rebuild. A far-away edit publishes quietly and says it changed elsewhere.
+
+While a script, battle, menu, fade, map change or cutscene is running, the
+reply is `"status":"deferred"` and the field frame applies the reload by
+itself as soon as the player is free. Automatic polling never runs under
+lockstep, so a run stays deterministic unless it sends the command. In a
+window, `LiveReload` (off by default; `SIM_LIVE_RELOAD` wins) polls about
+once a second and toasts the result; Cmd+R (Ctrl+R elsewhere) and the
+backtick GUI's Reload Map button do it at once. While it's off, nothing is
+polled.
+
+The reply lists `archives` (path, changed members, member ids), `camera`
+(count and digest beside the compiled table's), `changed` reasons,
+`action` (`none`, `data`, `rebuild`, `reenter`), `player_moved`, `busy`,
+`stage_ms`/`rebuild_ms`, the current map's `ids`, and live generations and
+resident bytes. `tools/dazzling/test/test_live_reload.py` drives it end to
+end.
 
 ## Asserts, crashes, watchdog
 
