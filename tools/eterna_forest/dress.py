@@ -13,13 +13,13 @@ from vb_mesh import Surface, noise
 
 # what the shared land builder calls a material -> what it is in this forest
 NAMES = {
-    "vb_sod": "ef_sod", "vb_sod_aut": "ef_sod", "vb_sod_mix": "ef_moss", "vb_road": "ef_sod", "vb_rock": "ef_rock", "vb_rock_b": "ef_rock", "vb_rock_s": "ef_rock",
+    "vb_sod": "ef_sod", "vb_sod_aut": "ef_sod", "vb_sod_mix": "ef_moss", "vb_road": "ef_sod", "vb_rock": "ef_rock", "vb_rock_b": "ef_rock_b", "vb_rock_s": "ef_rock",
     "vb_lip": "ef_lip", "vb_lip_aut": "ef_lip", "vb_lip_mix": "ef_lip_moss", "vb_turf": "ef_fringe", "vb_turf_aut": "ef_fringe", "vb_turf_mix": "ef_fringe_m",
     "vb_shade": "ef_shade", "vb_surf": "ef_bank", "vb_stream": "ef_stream", "vb_step": "ef_plank", "vb_sandstone": "ef_plank", "vb_plank": "ef_plank", "vb_bark": "ef_bark",
     "vb_trunk": "ef_bark", "vb_falls": "ef_falls", "vb_foam": "ef_foam", "vb_eddy": "ef_eddy", "vb_ripple": "ef_ripple", "vb_oak": "ef_oak", "vb_crown": "ef_crown", "vb_sun": "ef_sun",
     "vb_root": "ef_root", "vb_void": "ef_void",
 }
-SMOOTH, LEVEL = {"ef_rock", "ef_drift"}, {"ef_blades", "ef_worn", "ef_lip", "ef_lip_moss", "ef_fringe", "ef_fringe_m", "ef_bank", "ef_root", "ef_moss", "ef_leaf"}
+SMOOTH, LEVEL = {"ef_rock", "ef_rock_b", "ef_drift"}, {"ef_blades", "ef_worn", "ef_lip", "ef_lip_moss", "ef_fringe", "ef_fringe_m", "ef_bank", "ef_root", "ef_moss", "ef_leaf"}
 LEAF = "063318 09491f 0d6128 117931 15903b 1aa444 21b54d 2ec458 40d166 57dd78 73e88d 93f1a6 b4f8c1 d4fce0 ebffef f6fff8"
 MOSS = "04201a 073022 0a402a 0c5032 10603a 157042 1b7f4a 268e54 389e62 52ae74 70d98a 92e6a5 b4f0c1 d4f8de ebfdf0 f6fff8"
 WORN = "0a3a18 104f20 186827 24802e 359637 48a93f 5cba49 74c95a 8ed670 a6e28a bdeca5 d0f3bd e0f8d2 eefbe5 f7fef2 ffffff"
@@ -70,7 +70,7 @@ def extra_textures(base, lip, fringe):
     return out
 
 
-def pack(lip, fringe, pine):
+def pack(lip, fringe, pine, stones):
     if not getattr(woodland, "plain", None):
         woodland.plain = woodland.textures
 
@@ -81,6 +81,8 @@ def pack(lip, fringe, pine):
                     del images[gone]
             images.update(extra_textures(images, lip, fringe))
             images.update(pine)
+            images["ef_rock_b"] = (stones, images["ef_rock"][1])       # tall walls stand on heavy stones
+            images["ef_dusk"] = (np.full((8, 8), 1), hexes("000000 " * 16))
             del images["ef_cliff"]
             return images, anims
         woodland.textures = textures
@@ -91,7 +93,9 @@ def pack(lip, fringe, pine):
             d["alpha"] = 13
         if d["name"] in ("ef_falls", "ef_foam", "ef_eddy"):
             d["polygon_attr"]["lights"] = 1            # the falls go dark with the wood
-        if d["name"] == "ef_void":
+        if d["name"] == "ef_dusk":
+            d["alpha"] = 11
+        if d["name"] in ("ef_void", "ef_dusk"):
             d["polygon_attr"]["lights"] = 0
     return blob, defs, packed
 
@@ -125,7 +129,7 @@ BOULDERS = [(26, 84), (21, 67), (31, 62), (20, 53), (34, 53), (55, 52), (64, 60)
 MUSHROOMS = [(24, 78, 1.0), (33, 77, .9), (29, 60, 1.0), (22, 50, .95), (37, 65, .9), (55, 47, 1.0), (57, 63, .9), (47, 66, 1.0), (50, 53, .95), (53, 32, .9), (66, 47, 1.0),
              (74, 38, .9), (72, 24, 1.0), (82, 10, .95), (60, 78, 1.0), (75, 80, .9), (49, 35, .85)]
 FLOATING = [(41, 60), (43, 64), (42, 71), (44, 30), (44, 85)]
-PITS = [(18, 41, 30, 53), (66, 39, 80, 55), (71, 68, 82, 81)]
+PITS = [(18, 41, 30, 53), (66, 39, 85, 60), (71, 68, 82, 81), (54, 36, 64, 45), (31, 82, 41, 91)]
 CLEAR = [(33, 36, 49, 48), (42, 40, 53, 53), (26, 86, 32, 96), (84, 35, 96, 40)]           # the great tree, the falls, the gates
 
 
@@ -309,6 +313,15 @@ class Forest:
 
     def draw(self, m, cx0, cz0):
         L = self.L
+        for z in range(cz0, cz0 + 32):                # the pits grow darker the deeper you look
+            x = cx0
+            while x < cx0 + 32:
+                n = 0
+                while x + n < cx0 + 32 and L.surf[z][x + n] == "void" and L.h[z][x + n] == L.h[z][x]:
+                    n += 1
+                for k in (.22, .38, .54, .70) if n else ():
+                    m.flat("ef_dusk", x - cx0 - .3, z, x + n - cx0 + .3, z + 1, L.level(x, z) + F.PIT * (1 - k))
+                x += max(1, n)
         mine = lambda x, z: (cx0 <= x or cx0 == 0) and (x < cx0 + 32 or cx0 == 64) and (cz0 <= z or cz0 == 0) and (z < cz0 + 32 or cz0 == 64)  # noqa: E731
         for x, z, h, s, sun, near in sorted(self.trees, key=lambda t: t[1]):
             if mine(x, z):

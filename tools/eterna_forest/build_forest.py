@@ -123,7 +123,7 @@ def plank_bridge(m, cx0, bridge):
     for i in range(n):
         w = (b - a) / n
         x, t = a + w * i, .07 * noise(i * 1.7, 3, 8)
-        m.box("vb_plank", x + .13, h - .13, z0 + .10 + t, x + w - .13, h + .03, z1 - .10 + t, .25, .5)
+        m.box("vb_plank", x + .15, h - .13, z0 + .10 + t, x + w - .15, h + .03, z1 - .10 + t, .25, .5)
     for z in (z0 + .34, z1 - .34):
         m.box("ef_drift", a, h - .10, z - .045, b, h - .02, z + .045, 6, .1)
     for z in (z0 + .06, z1 - .06):
@@ -144,6 +144,43 @@ def pit_roots(m, cx0, x0, lip, high, z0, floor, seed, far=1.0):
         x, k = x0 + dx - cx0, .5 * noise(seed + i * 2.3, seed, 12)
         root(m, (x, high - .35, lip - .5, r), (x + .1, high + .12, lip + .15, r), (x + sx * .3 + k, high - .2, lip + .8, r * .95), (x + sx * .7 + k, floor + 1.0, (lip + z0) / 2 + .7, r * .85),
              (x + sx + k, floor + .1, z0 + .35, r * .7), (x + sx * 1.25 + k, floor - 1.3, z0 + .5 + reach * .5, r * .5), (x + sx * 1.4 + k, floor - 2.6, z0 + .6 + reach * .8, r * .2))
+
+
+def crack_roots(m, cx0, h, roots):
+    """Roots that surface in the lawn behind a crack, lie along it for a step, and bend down over the lip."""
+    for x, lip, dx, r in roots:
+        x -= cx0
+        root(m, (x - dx * .9, h - .25, lip - 1.9, r * .5), (x - dx * .6, h + .10, lip - 1.3, r * .8), (x - dx * .2, h + .20, lip - .6, r), (x, h + .12, lip + .05, r), (x + dx * .25, h - .7, lip + .55, r * .95),
+             (x + dx * .5, h - 2.1, lip + .85, r * .8), (x + dx * .7, h - 3.4, lip + 1.05, r * .5), (x + dx * .8, h - 4.4, lip + 1.15, r * .15))
+
+
+def chasm(m, cx0):
+    """The great roots over the chasm: two arches behind the bridge, and what hangs from them into the dark."""
+    r = lambda *p: root(m, *[(x - cx0, y, z, t) for x, y, z, t in p])  # noqa: E731
+    r((66.6, 5.7, 42.7, .7), (67.6, 7.4, 42.4, .95), (69.8, 9.7, 42.0, 1.0), (73.4, 10.9, 41.8, .92), (77.0, 10.1, 42.0, .84), (79.0, 8.2, 42.6, .74), (79.0, 5.0, 43.2, .5), (78.6, 2.4, 43.4, .2))
+    r((70.0, 7.9, 40.4, .5), (71.0, 9.2, 41.3, .62), (73.0, 8.6, 42.6, .62), (75.0, 6.2, 43.4, .56), (76.2, 3.6, 43.8, .42), (76.8, 1.4, 44.0, .16))
+    for x, y, z, t, dx in ((70.4, 9.6, 42.2, .34, -.5), (72.4, 10.4, 42.2, .42, .4), (74.6, 10.4, 42.2, .30, .3), (77.2, 9.8, 42.4, .30, -.4)):
+        r((x, y, z, t), (x + dx * .4, y - 1.8, z + .6, t * .95), (x + dx, y - 4.2, z + .9, t * .8), (x + dx * 1.5, y - 6.4, z + 1.2, t * .5), (x + dx * 1.8, y - 8.0, z + 1.3, t * .15))
+    r((71.2, 6.3, 54.2, .4), (72.0, 6.6, 53.0, .5), (73.0, 5.4, 51.8, .5), (74.4, 3.2, 51.0, .42), (75.4, 1.4, 50.6, .15))                  # one more, reaching back from the near side
+    r((83.6, 6.5, 51.0, .5), (82.6, 6.8, 50.9, .56), (81.2, 5.4, 50.8, .5), (80.0, 3.2, 50.8, .36), (79.2, 1.4, 50.8, .14))
+
+
+def log_gate(m, cx0):
+    """The way out goes through a fallen trunk, lying east to west."""
+    x0, x1, zc, h, ro, ri = 86.75 - cx0, 91.5 - cx0, 37.0, 8.0, 1.86, 1.42
+    n = 12
+    ang = [math.radians(-116 + 232 * i / n) for i in range(n + 1)]
+    at = lambda a, r, x: (x, max(h - .06, h + .72 + math.cos(a) * r), zc + math.sin(a) * r)  # noqa: E731
+    m.flat("vb_root", x0 - .5, zc - 2.2, x1, zc + 2.5, h + .024)
+    for i in range(n):
+        a, b = ang[i], ang[i + 1]
+        c = (a + b) / 2
+        for k in range(3):
+            p, q = x0 + (x1 - x0) * k / 3, x0 + (x1 - x0) * (k + 1) / 3
+            m.face("vb_bark", [at(a, ro, p), at(a, ro, q), at(b, ro, q), at(b, ro, p)], [(i * .35, 0), (i * .35, .8), (i * .35 + .35, .8), (i * .35 + .35, 0)], (0, math.cos(c), math.sin(c)))
+            m.face("ef_dark", [at(a, ri, p), at(a, ri, q), at(b, ri, q), at(b, ri, p)], [(0, 0), (0, 1), (1, 1), (1, 0)], (0, -math.cos(c), -math.sin(c)))
+        m.face("ef_rings", [at(a, ro, x0), at(a, ri, x0), at(b, ri, x0), at(b, ro, x0)], [(.5 + .46 * math.sin(a), .5 + .46 * math.cos(a)), (.5 + .3 * math.sin(a), .5 + .3 * math.cos(a)),
+               (.5 + .3 * math.sin(b), .5 + .3 * math.cos(b)), (.5 + .46 * math.sin(b), .5 + .46 * math.cos(b))], (-1, 0, 0))
 
 
 def falls(m, cx0):
@@ -201,7 +238,7 @@ def plates(L, cx0, cz0):
 
 def build(dressed, quiet=False):
     shared = vb_tex.textures()[0]
-    texset, defs, water = D.pack(shared["vb_lip"][0], shared["vb_turf"][0], {"ef_pine": shared["vb_pine"], "ef_pine_t": shared["vb_pine_top"]})
+    texset, defs, water = D.pack(shared["vb_lip"][0], shared["vb_turf"][0], {"ef_pine": shared["vb_pine"], "ef_pine_t": shared["vb_pine_top"]}, shared["vb_rock_b"][0])
     L = F.Land()
     events = json.loads(EVENTS_PATH.read_text())
     for o in events["object_events"]:
@@ -239,11 +276,16 @@ def build(dressed, quiet=False):
             plank_bridge(m, cx0, F.BRIDGES[1])
         if (cx, cz) == (2, 2):
             pit_roots(m, cx0, 73.4, 70, 8, 74, 6, 5)
+        if (cx, cz) == (1, 1):
+            crack_roots(m, cx0, 8, ((56.8, 38.9, .9, .30), (58.6, 38.0, .5, .42), (60.2, 38.0, 1.0, .34)))
+        if (cx, cz) == (1, 2):
+            crack_roots(m, cx0, 6, ((33.9, 84.0, .7, .36), (35.6, 84.0, .4, .44), (37.4, 84.0, -.6, .32)))
         if (cx, cz) == (0, 1):
             pit_roots(m, cx0, 21.0, 43, 11.6, 43.8, 9, 1)
         if (cx, cz) == (2, 1):
             plank_bridge(m, cx0, F.BRIDGES[2])
-            pit_roots(m, cx0, 69.4, 41, 8, 42.8, 6, 3, far=.45)              # short of the planks
+            chasm(m, cx0)
+            log_gate(m, cx0)
         if dressed:
             forest.draw(m, cx0, cz0)
         path = DATA / f"map_data_{cid}.bin"

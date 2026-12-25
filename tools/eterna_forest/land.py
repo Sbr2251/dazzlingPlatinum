@@ -14,7 +14,7 @@ import math
 from collections import deque
 
 W = H = 96
-POOL, STREAM_TOP, PIT = 2.4, 9.4, 2.7
+POOL, STREAM_TOP, PIT = 2.4, 9.4, 4.6
 CHUNKS = {338 + i: (i % 3, i // 3) for i in range(9)}
 
 # (x0, z0, x1, z1) with x1 / z1 exclusive, height, surface, walkable. Later entries win.
@@ -41,16 +41,20 @@ LAND = [      # ground people use, and water. Everything between is worked out b
     ((43, 18, 46, 45), STREAM_TOP, "river", 0), ((42, 0, 47, 18), STREAM_TOP, "river", 0),
     ((48, 32, 57, 36), 6, "grass", 1), ((48, 32, 53, 37), 6, "grass", 1), ((60, 32, 69, 37), 8, "grass", 1),
     # -- 7. the dell (6), and a slope up its far side
-    ((61, 41, 76, 51), 6, "grass", 1), ((80, 39, 84, 48), 8, "grass", 1),
+    ((61, 41, 69, 53), 6, "grass", 1), ((79, 44, 83, 49), 6, "grass", 1),
     # -- 8. exit clearing (8) and the way up to the Old Chateau (10, 12)
-    ((69, 26, 71, 41), 10.6, "grass", 0),                       # a ridge: the way to the exit goes round through the dell
-    ((71, 34, 85, 40), 8, "grass", 1), ((85, 36, 87, 40), 8, "grass", 1), ((72, 33, 74, 34), 8, "grass", 1), ((74, 29, 78, 34), 8, "grass", 1), ((87, 36, 96, 38), 8, "grass", 0), ((84, 40, 90, 44), 8, "grass", 0), ((87, 38, 96, 42), 8, "grass", 0),
+    ((68, 25, 72, 31), 11.6, "grass", 0), ((69, 31, 72, 36), 10.6, "grass", 0), ((69, 36, 72, 40), 9.6, "grass", 0), ((68, 38, 70, 41), 8.6, "grass", 0),                       # a ridge: the way to the exit goes round through the dell
+    ((72, 34, 85, 40), 8, "grass", 1), ((85, 36, 87, 40), 8, "grass", 1), ((72, 33, 74, 34), 8, "grass", 1), ((74, 29, 78, 34), 8, "grass", 1), ((87, 36, 96, 38), 8, "grass", 0), ((84, 40, 90, 44), 8, "grass", 0), ((87, 38, 96, 42), 8, "grass", 0),
     ((69, 20, 83, 25), 10, "aut", 1), ((66, 9, 85, 18), 12, "aut", 1), ((67, 8, 82, 15), 12, "aut", 1),
     # -- 9. south glade (6): the Cut shortcut, quiet and out of the way
     ((46, 80, 50, 82), 6, "grass", 1), ((42, 80, 43, 82), 6, "grass", 1), ((47, 79, 72, 82), 6, "grass", 1), ((52, 78, 72, 80), 6, "grass", 1), ((61, 77, 72, 78), 6, "grass", 1), ((48, 82, 53, 84), 6, "grass", 1), ((66, 70, 84, 82), 6, "grass", 1), ((55, 82, 60, 86), 5.4, "river", 0),
     # -- pits: the forest floor has fallen in, and nobody has seen the bottom
     ((20, 43, 28, 50), 9 - PIT, "void", 0), ((20, 43, 22, 45), 9, "grass", 0), ((20, 48, 22, 50), 9, "grass", 1), ((26, 48, 28, 50), 9, "grass", 1),
-    ((69, 42, 75, 51), 6 - PIT, "void", 0), ((69, 42, 71, 43), 6, "grass", 1), ((73, 49, 75, 51), 6, "grass", 1),
+    ((56, 38, 62, 42), 8 - PIT, "void", 0), ((56, 38, 58, 39), 8, "grass", 0), ((60, 41, 62, 42), 8, "grass", 0),
+    ((33, 84, 39, 88), 6 - PIT, "void", 0), ((33, 87, 35, 88), 6, "grass", 0),
+    # -- the chasm: the crack that runs through the whole forest opens here, last thing before the way out
+    ((70, 40, 79, 41), 8, "grass", 0), ((69, 41, 79, 55), 6 - PIT, "void", 0), ((79, 49, 83, 53), 6 - PIT, "void", 0), ((69, 41, 71, 43), 6, "grass", 0), ((69, 52, 71, 55), 6, "grass", 0),
+    ((76, 53, 79, 55), 6, "grass", 0), ((71, 55, 75, 57), 6 - PIT, "void", 0),
     ((73, 73, 80, 78), 6 - PIT, "void", 0), ((73, 73, 75, 74), 6, "grass", 1), ((78, 76, 80, 78), 6, "grass", 1),
     ((18, 36, 31, 43), 11.6, "grass", 0),
     # -- the shoulder the great tree stands on
@@ -61,20 +65,20 @@ LAND = [      # ground people use, and water. Everything between is worked out b
 STEPS = [
     (32, 70, 35, 74, "z", 8, 6), (32, 64, 36, 66, "x", 8, 6), (23, 57, 26, 59, "z", 9, 8), (30, 51, 32, 54, "x", 9, 10),
     (54, 48, 56, 50, "x", 10, 9), (56, 54, 59, 58, "z", 9, 7), (61, 66, 64, 70, "z", 7, 5), (50, 71, 54, 74, "x", 3, 5),
-    (49, 37, 52, 41, "z", 6, 4), (46, 60, 50, 62, "z", 4, 3), (56, 33, 60, 36, "x", 6, 8), (65, 37, 68, 41, "z", 8, 6), (76, 44, 80, 47, "x", 6, 8),
+    (49, 37, 52, 41, "z", 6, 4), (46, 60, 50, 62, "z", 4, 3), (56, 33, 60, 36, "x", 6, 8), (65, 37, 68, 41, "z", 8, 6), (79, 40, 82, 44, "z", 8, 6),
     (74, 25, 77, 29, "z", 10, 8), (73, 18, 76, 22, "z", 12, 10), (66, 71, 68, 74, "x", 5, 6),
 ]
 STONE_STEPS = {(74, 25), (73, 18)}
 BRIDGE = (38, 48, 54, 50, 10)          # the planks: people walk over them and, six tiles down, under them
-BRIDGES = [BRIDGE, (43, 80, 46, 82, 6), (69, 45, 75, 47, 6)]      # and two small ones: over the river, and over the pit in the dell
+BRIDGES = [BRIDGE, (43, 80, 46, 82, 6), (69, 45, 79, 47, 6)]      # and two small ones: over the river, and over the pit in the dell
 
 TRAIL = [
     (28, 75, 30, 87), (29, 74, 35, 77), (32, 67, 35, 70), (24, 64, 32, 67), (30, 65, 32, 69), (23, 59, 26, 65), (23, 52, 26, 57), (24, 51, 30, 54), (32, 51, 38, 54), (37, 48, 39, 53),
     (56, 48, 59, 54), (56, 58, 59, 61), (58, 60, 63, 62), (61, 61, 64, 66), (60, 70, 64, 73), (54, 71, 62, 74),
     (46, 71, 50, 74), (47, 62, 50, 72), (47, 58, 49, 60), (43, 57, 47, 59), (43, 52, 46, 58), (43, 51, 49, 53), (48, 45, 51, 52), (49, 41, 52, 46),
     (42, 80, 50, 82), (48, 79, 56, 81), (54, 78, 68, 80), (66, 76, 70, 80), (68, 71, 70, 78),           # the quiet way, behind the Cut trees
-    (49, 34, 52, 37), (50, 33, 56, 36), (60, 33, 66, 36), (65, 33, 68, 37), (65, 41, 68, 45), (65, 45, 76, 47),
-    (80, 44, 83, 47), (80, 38, 83, 47), (73, 36, 87, 38), (74, 29, 76, 37), (73, 22, 76, 25), (74, 22, 77, 25), (73, 16, 76, 18),
+    (49, 34, 52, 37), (50, 33, 56, 36), (60, 33, 66, 36), (65, 33, 68, 37), (65, 41, 68, 45), (65, 45, 79, 47),
+    (79, 44, 82, 47), (79, 38, 82, 40), (73, 36, 87, 38), (74, 29, 76, 37), (73, 22, 76, 25), (74, 22, 77, 25), (73, 16, 76, 18),
 ]
 GRASS_ROWS = []                          # filled in with the planting
 SQUARE = [(70, 10, 79, 15)]              # ground under the Chateau keeps straight edges
@@ -345,6 +349,7 @@ def verify(L, events):
     over = [i for i in at if way[i][2] > 9]
     under = [i for i in at if way[i][2] < 5]
     assert over and under and over[-1] < under[0], "the way should cross the bridge, then pass under it"
+    assert not L.way(START, EXIT, fixed | {(82, z) for z in range(34, 40)}), "Cheryl can't say goodbye if people can pass her"
     assert not L.way(START, DOOR, fixed), "the Chateau must stay behind Cut"
     assert all(L.way(START, DOOR, fixed - {t}) for t in north), "each north tree should open the Chateau"
     ground = {t[:2] for t in L.reach(START, fixed - cuts)}

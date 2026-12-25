@@ -1064,6 +1064,50 @@ static const CameraZone sCameraZones[] = {
         .gen5Only = TRUE,
     },
     {
+        // The chasm: low and far back, so the root arches stand over the
+        // whole length of the bridge.
+        .mapHeaderID = MAP_HEADER_ETERNA_FOREST,
+        .axis = CAMERA_ZONE_AXIS_X,
+        .fadeTiles = 4,
+        .x0 = 69,
+        .z0 = 43,
+        .x1 = 79,
+        .z1 = 48,
+        .progressStart = 0,
+        .progressEnd = 0,
+        .pitchDelta = F32_DEG_TO_IDX(9.0),
+        .yawDelta = F32_DEG_TO_IDX(0.0),
+        .distanceDelta = FX32_CONST(120.0),
+        .fovDelta = F32_DEG_TO_IDX(1.8),
+        .targetOffsetX = FX32_CONST(0.0),
+        .targetOffsetY = FX32_CONST(26.0),
+        .targetOffsetZ = FX32_CONST(-26.0),
+        .horizonWeight = 0,
+        .gen5Only = TRUE,
+    },
+    {
+        // The way out: a fallen trunk that opens to the west, so the camera
+        // swings round to look into it.
+        .mapHeaderID = MAP_HEADER_ETERNA_FOREST,
+        .axis = CAMERA_ZONE_AXIS_X,
+        .fadeTiles = 4,
+        .x0 = 84,
+        .z0 = 35,
+        .x1 = 88,
+        .z1 = 39,
+        .progressStart = 0,
+        .progressEnd = 0,
+        .pitchDelta = F32_DEG_TO_IDX(6.0),
+        .yawDelta = F32_DEG_TO_IDX(-32.0),
+        .distanceDelta = FX32_CONST(30.0),
+        .fovDelta = F32_DEG_TO_IDX(0.8),
+        .targetOffsetX = FX32_CONST(24.0),
+        .targetOffsetY = FX32_CONST(10.0),
+        .targetOffsetZ = FX32_CONST(0.0),
+        .horizonWeight = 0,
+        .gen5Only = TRUE,
+    },
+    {
         // Canalave North Spiral Tower (Black 2 circular tower interior):
         // Tight grounded 3D perspective camera staying cleanly INSIDE the R=14.85 cylinder wall.
         .mapHeaderID = MAP_HEADER_CANALAVE_NORTH_GATE_TO_VERITY_BLUFFS,
