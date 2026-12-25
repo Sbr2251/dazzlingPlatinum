@@ -92,9 +92,9 @@ With the structure gate passed, plan the finished route around these 7 pillars. 
   - **Subdivide large custom ground decals (`1×1` per tile):** Never merge a multi-tile ground medallion or rose window into a single large quad/octagon — at low Gen 5 camera pitch (`-37°`), DS affine interpolation visibly shifts the decal center ~1.5 tiles south. Subdividing `1×1` per tile eliminates affine UV drift completely.
 - **No overhanging props:** Never let a multi-tile prop start near a cliff edge and overhang the drop at the upper terrace elevation.
 
-- **Draw the ground one tile below the walking height.** Stock maps put a floor's collision 16 world units above the floor they
-  draw. A route that draws both at one height makes everyone's feet sink into it, worst on slopes. Compare the two with
-  `mapdata.height_at` on a stock map and on yours (`STAND` in `tools/verity_bluffs/build_route.py`).
+- **Add one tile to collision heights.** Height 0 in a built mesh (`GROUND_Y` in `nsbmd.py`) is world height 16, while collision
+  planes count from world height 0. Without the extra tile everyone's feet sink into the ground, worst on slopes. Check with
+  `mapdata.height_at` against a stock map (`STAND` in `tools/verity_bluffs/build_route.py`).
 - **Cut joined cliffs into the same number of rows.** Where a bulging wall meets a ramp's wall, different row counts leave
   hairline black cracks (`courses` in `tools/verity_bluffs/vb_mesh.py`).
 - **Look at the route from every map that touches it.** A bluff needs a drawn face on its outer edge, or the neighbouring town

@@ -1042,6 +1042,28 @@ static const CameraZone sCameraZones[] = {
         .gen5Only = TRUE,
     },
     {
+        // Eterna Forest: the hollow, from the planks over it and from the
+        // floor under them. Far enough back that the bridge, the falls and
+        // the great tree's roots are in view from the hollow's mouth.
+        .mapHeaderID = MAP_HEADER_ETERNA_FOREST,
+        .axis = CAMERA_ZONE_AXIS_X,
+        .fadeTiles = 6,
+        .x0 = 40,
+        .z0 = 45,
+        .x1 = 52,
+        .z1 = 66,
+        .progressStart = 0,
+        .progressEnd = 0,
+        .pitchDelta = F32_DEG_TO_IDX(7.0),
+        .yawDelta = 0,
+        .distanceDelta = FX32_CONST(110.0),
+        .fovDelta = F32_DEG_TO_IDX(1.6),
+        .targetOffsetY = FX32_CONST(24.0),
+        .targetOffsetZ = FX32_CONST(-30.0),
+        .horizonWeight = 0,
+        .gen5Only = TRUE,
+    },
+    {
         // Canalave North Spiral Tower (Black 2 circular tower interior):
         // Tight grounded 3D perspective camera staying cleanly INSIDE the R=14.85 cylinder wall.
         .mapHeaderID = MAP_HEADER_CANALAVE_NORTH_GATE_TO_VERITY_BLUFFS,

@@ -4,7 +4,7 @@
             "hidden_item": "FLAG_OBTAINED_HIDDEN_ETERNA_FOREST_INSECT_PLATE",
             "x": 80,
             "z": 9,
-            "y": 0,
+            "y": 13,
             "player_facing_dir": "BG_EVENT_DIR_ALL"
         }
     ],
@@ -22,7 +22,7 @@
             "movement_range_z": 0,
             "x": 28,
             "z": 83,
-            "y": 0
+            "y": 7
         },
         {
             "id": "LOCALID_BUG_CATCHER",
@@ -37,7 +37,7 @@
             "movement_range_z": 1,
             "x": 24,
             "z": 80,
-            "y": 0
+            "y": 7
         },
         {
             "id": "LOCALID_BUG_CATCHER_JACK",
@@ -52,9 +52,9 @@
             "initial_dir": "DIR_EAST",
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 27,
-            "z": 74,
-            "y": 0
+            "x": 26,
+            "z": 78,
+            "y": 7
         },
         {
             "id": "LOCALID_BUG_CATCHER_PHILLIP",
@@ -69,26 +69,26 @@
             "initial_dir": "DIR_NORTH",
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 29,
-            "z": 57,
-            "y": 4
+            "x": 28,
+            "z": 54,
+            "y": 10
         },
         {
             "id": "LOCALID_PSYCHIC_KODY",
             "graphics_id": "OBJ_EVENT_GFX_PSYCHIC",
-            "movement_type": "MOVEMENT_TYPE_LOOK_EAST",
+            "movement_type": "MOVEMENT_TYPE_LOOK_SOUTH",
             "trainer_type": "TRAINER_TYPE_NORMAL",
             "hidden_flag": "0",
             "trainer": {
                 "id": "TRAINER_PSYCHIC_KODY",
                 "sight_range": 2
             },
-            "initial_dir": "DIR_EAST",
+            "initial_dir": "DIR_SOUTH",
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 74,
-            "z": 56,
-            "y": 0
+            "x": 71,
+            "z": 42,
+            "y": 7
         },
         {
             "id": "LOCALID_LASS_BRIANA",
@@ -104,8 +104,8 @@
             "movement_range_x": 0,
             "movement_range_z": 0,
             "x": 31,
-            "z": 74,
-            "y": 0
+            "z": 78,
+            "y": 7
         },
         {
             "id": "LOCALID_BUG_CATCHER_DONALD",
@@ -120,9 +120,9 @@
             "initial_dir": "DIR_SOUTH",
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 29,
-            "z": 53,
-            "y": 4
+            "x": 28,
+            "z": 50,
+            "y": 10
         },
         {
             "id": "LOCALID_ITEM_ANTIDOTE",
@@ -135,9 +135,9 @@
             "data": [],
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 15,
-            "z": 81,
-            "y": 0
+            "x": 19,
+            "z": 66,
+            "y": 9
         },
         {
             "id": "LOCALID_ITEM_PARLYZ_HEAL",
@@ -150,9 +150,9 @@
             "data": [],
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 14,
-            "z": 41,
-            "y": 7
+            "x": 18,
+            "z": 50,
+            "y": 10
         },
         {
             "id": "LOCALID_ITEM_NET_BALL",
@@ -165,9 +165,9 @@
             "data": [],
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 53,
-            "z": 84,
-            "y": 0
+            "x": 51,
+            "z": 81,
+            "y": 7
         },
         {
             "id": "LOCALID_ITEM_GREEN_SHARD",
@@ -180,9 +180,9 @@
             "data": [],
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 39,
-            "z": 55,
-            "y": 4
+            "x": 38,
+            "z": 69,
+            "y": 7
         },
         {
             "id": "LOCALID_SIGNBOARD",
@@ -195,9 +195,9 @@
             "data": [],
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 29,
+            "x": 31,
             "z": 82,
-            "y": 0
+            "y": 7
         },
         {
             "id": "LOCALID_TRAINER_TIPS_SIGNPOST",
@@ -210,26 +210,26 @@
             "data": [],
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 72,
-            "z": 68,
-            "y": 0
+            "x": 62,
+            "z": 59,
+            "y": 8
         },
         {
             "id": "LOCALID_PSYCHIC_RACHAEL",
             "graphics_id": "OBJ_EVENT_GFX_PSYCHIC",
-            "movement_type": "MOVEMENT_TYPE_LOOK_WEST",
+            "movement_type": "MOVEMENT_TYPE_LOOK_NORTH",
             "trainer_type": "TRAINER_TYPE_NORMAL",
             "hidden_flag": "0",
             "trainer": {
                 "id": "TRAINER_PSYCHIC_RACHAEL",
                 "sight_range": 2
             },
-            "initial_dir": "DIR_WEST",
+            "initial_dir": "DIR_NORTH",
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 77,
-            "z": 56,
-            "y": 0
+            "x": 71,
+            "z": 47,
+            "y": 7
         },
         {
             "id": "LOCALID_MOSS_ROCK",
@@ -242,9 +242,9 @@
             "data": [],
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 17,
-            "z": 66,
-            "y": 0
+            "x": 52,
+            "z": 47,
+            "y": 5
         },
         {
             "id": "LOCALID_ITEM_ETHER",
@@ -259,7 +259,7 @@
             "movement_range_z": 0,
             "x": 81,
             "z": 12,
-            "y": 0
+            "y": 13
         },
         {
             "id": "LOCALID_ITEM_POTION",
@@ -273,8 +273,8 @@
             "movement_range_x": 0,
             "movement_range_z": 0,
             "x": 82,
-            "z": 79,
-            "y": 0
+            "z": 78,
+            "y": 7
         },
         {
             "id": "LOCALID_CUT_TREE_1",
@@ -289,7 +289,7 @@
             "movement_range_z": 0,
             "x": 74,
             "z": 33,
-            "y": 0
+            "y": 9
         },
         {
             "id": "LOCALID_CUT_TREE_2",
@@ -304,7 +304,7 @@
             "movement_range_z": 0,
             "x": 75,
             "z": 33,
-            "y": 0
+            "y": 9
         },
         {
             "id": "LOCALID_CUT_TREE_3",
@@ -319,7 +319,7 @@
             "movement_range_z": 0,
             "x": 77,
             "z": 33,
-            "y": 0
+            "y": 9
         },
         {
             "id": "LOCALID_CUT_TREE_4",
@@ -334,7 +334,7 @@
             "movement_range_z": 0,
             "x": 41,
             "z": 80,
-            "y": 0
+            "y": 7
         },
         {
             "id": "LOCALID_CUT_TREE_5",
@@ -349,7 +349,7 @@
             "movement_range_z": 0,
             "x": 41,
             "z": 81,
-            "y": 0
+            "y": 7
         },
         {
             "id": "LOCALID_GARDENIA",
@@ -364,7 +364,7 @@
             "movement_range_z": 0,
             "x": 73,
             "z": 33,
-            "y": 0
+            "y": 9
         },
         {
             "id": "LOCALID_ARC2_ALICE",
@@ -379,7 +379,7 @@
             "movement_range_z": 0,
             "x": 85,
             "z": 39,
-            "y": 0
+            "y": 9
         },
         {
             "id": "LOCALID_ARC2_CYRUS",
@@ -394,7 +394,7 @@
             "movement_range_z": 0,
             "x": 83,
             "z": 39,
-            "y": 0
+            "y": 9
         },
         {
             "id": "LOCALID_ARC2_RIFT",
@@ -409,7 +409,7 @@
             "movement_range_z": 0,
             "x": 84,
             "z": 38,
-            "y": 0
+            "y": 9
         }
     ],
     "warp_events": [

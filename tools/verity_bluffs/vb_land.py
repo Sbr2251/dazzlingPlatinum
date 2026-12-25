@@ -156,6 +156,14 @@ def tiles(x0, z0, x1, z1):
 
 
 class Land:
+    W, H, SEA, RIVER, WATER, GRASSY = W, H, SEA, RIVER, WATER, GRASSY
+    SQUARE = [FOOTPRINTS["cottage"], FOOTPRINTS["gate"]]                  # ground under buildings keeps straight edges
+
+    @staticmethod
+    def beach_height(z):
+        _, z0, _, z1, a, b = BEACH[0]
+        return a + (b - a) * min(1, max(0, (z - z0) / (z1 - z0)))
+
     def __init__(self, solids=()):
         self.h = [[(SEA,) * 4 for _ in range(W)] for _ in range(H)]          # corner heights: nw, ne, sw, se
         self.surf = [["sea"] * W for _ in range(H)]

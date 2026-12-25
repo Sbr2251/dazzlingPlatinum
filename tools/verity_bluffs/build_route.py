@@ -111,9 +111,9 @@ def ramp(m, x0, z0, x1, z1, a, b):
                  [(x * .5, z * .5), (x * .5, z * .5 + .5), (x * .5 + .5, z * .5 + .5), (x * .5 + .5, z * .5)])
 
 
-def steps(m, L, cx0):
+def steps(m, L, cx0, flights=STEPS, stone=(112,)):
     """Stone treads with a log nosing, half a tile each way, and a riser under every one."""
-    for x0, z0, x1, z1, axis, a, b in STEPS:
+    for x0, z0, x1, z1, axis, a, b in flights:
         if not cx0 <= x0 < cx0 + 32:
             continue
         lx0, lx1 = x0 - cx0, x1 - cx0
@@ -124,7 +124,7 @@ def steps(m, L, cx0):
         n = x1 - x0 if axis == "x" else (z1 - z0) * 2         # flights seen from the side get broad steps, so they read as steps
         run = (x1 - x0) / n if axis == "x" else .5
         lip = .10
-        tread, riser, string = ("vb_sandstone", "vb_rock", "vb_sandstone") if x0 == 112 else ("vb_step", "vb_bark", "vb_bark")      # dressed stone on the way down to town
+        tread, riser, string = ("vb_sandstone", "vb_rock", "vb_sandstone") if x0 in stone else ("vb_step", "vb_bark", "vb_bark")      # dressed stone on the way down to town
         for k in ((z0,) if axis == "x" else (lx0, lx1)):       # a timber string along each side, but never in front of the step ends
             pts = [(lx0, a + .13, k), (lx1, b + .13, k)] if axis == "x" else [(k, a + .13, z0), (k, b + .13, z1)]
             m.beam(string, *pts, .09)
@@ -216,7 +216,7 @@ def permissions(L, cx0):
     return grid
 
 
-STAND = 1.0                     # stock maps draw the ground one tile below the height people walk at; without it their feet sink in
+STAND = 1.0                     # drawn height 0 is world height 16, one tile up, and collision counts from world height 0
 
 
 def plates(L, cx0):

@@ -27,7 +27,10 @@ import mapdata  # noqa: E402
 ROUTES = {
     "verity_bluffs": ((46, 662), (152, 658)),
     "route_202": ((184, 831), (174, 800)),
+    "eterna_forest": ((28, 86), (86, 36)),
 }
+GROUPS = {"eterna_forest": "EternaForest"}                                       # maps outside the Sinnoh overworld
+SHUT = {"eterna_forest": {(41, 80), (41, 81), (74, 33), (75, 33), (77, 33)}}      # Cut trees: the way through can't use them
 UNIT = mapdata.FX * mapdata.TILE
 WATER = {0x10, 0x11, 0x12, 0x13, 0x15, 0x19, 0x1D, 0x22, 0x2A}
 HOPS = {0x38: (1, 0), 0x39: (-1, 0), 0x3A: (0, -1), 0x3B: (0, 1)}
@@ -42,9 +45,10 @@ LEVEL_BAND = 0.75        # a way that never leaves this band around its first he
 
 
 class World:
-    def __init__(self, data_dir):
+    def __init__(self, data_dir, group="TownsAndRoutes", shut=()):
+        self.shut = shut
         groups = json.loads((ROOT / "res/field/maps/groups.json").read_text())
-        self.maps = next(g for g in groups if g["id"] == "TownsAndRoutes")["maps"]
+        self.maps = next(g for g in groups if g["id"] == group)["maps"]
         self.dir, self.cache = Path(data_dir), {}
 
     def chunk(self, cx, cz):
@@ -66,6 +70,8 @@ class World:
 
     def neighbours(self, x, z, h):
         for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            if (x + dx, z + dz) in self.shut:
+                continue
             t = self.tile(x + dx, z + dz, h)
             if t is None:
                 continue
@@ -156,7 +162,7 @@ def main():
     if not a.route and not (a.start and a.goal):
         ap.error("name a route or give --from and --to")
     start, goal = ROUTES[a.route] if a.route else (a.start, a.goal)
-    way, rows = measure(World(a.data_dir), a.start or start, a.goal or goal)
+    way, rows = measure(World(a.data_dir, GROUPS.get(a.route, "TownsAndRoutes"), SHUT.get(a.route, ())), a.start or start, a.goal or goal)
     print(f"{a.route or 'route'}: {len(way) - 1} steps from {way[0][:2]} to {way[-1][:2]}")
     for name, ok, note in rows:
         print(f"  {'PASS' if ok else 'FAIL'}  {name}: {note}")

@@ -10,8 +10,6 @@ from __future__ import annotations
 import math
 from collections import defaultdict
 
-from vb_land import GRASSY, H, RIVER, SEA, W, WATER
-
 LOCKED = {"step", "deck"}
 LOCKED_SURF = {"cobble", "tower"}
 SOD = {"grass": "vb_sod", "mix": "vb_sod_mix", "aut": "vb_sod_aut", "road": "vb_road", "cobble": "vb_cobble", "sand": "vb_sand"}
@@ -52,25 +50,18 @@ def snap(v):
     return round(v * 16) / 16
 
 
-def beach_height(z):
-    from vb_land import BEACH
-    _, z0, _, z1, a, b = BEACH[0]
-    return a + (b - a) * min(1, max(0, (z - z0) / (z1 - z0)))
-
-
 class Surface:
     def __init__(self, land):
         self.L = land
+        W, H = land.W, land.H
         self.locked = [[False] * W for _ in range(H)]
         for z in range(H):
             for x in range(W):
                 self.locked[z][x] = land.kind[z][x] in LOCKED or land.surf[z][x] in LOCKED_SURF
-        from vb_land import FOOTPRINTS
-        for x0, z0, x1, z1 in FOOTPRINTS.values():
-            if (x0, z0) != (104, 3):
-                for z in range(z0, min(z1, H)):
-                    for x in range(x0, x1):
-                        self.locked[z][x] = True
+        for x0, z0, x1, z1 in land.SQUARE:
+            for z in range(z0, min(z1, H)):
+                for x in range(x0, x1):
+                    self.locked[z][x] = True
         self.edges = {}
         self.at = defaultdict(list)
         self._find_edges()
@@ -80,7 +71,7 @@ class Surface:
             sand = next((t for t in (a, b) if land.kind[t[1]][t[0]] == "slope"), None)
             if sand and kind == "seam":
                 for p, q in self.curves[e]:
-                    self.on_slope[p, q] = beach_height(q)
+                    self.on_slope[p, q] = land.beach_height(q)
         self._corner_normals()
 
     # -- which borders matter -------------------------------------------------------------------------------------------------
@@ -88,10 +79,10 @@ class Surface:
         L = self.L
         s = L.surf[z][x]
         if L.kind[z][x] == "deck":
-            return "water" if s in WATER else s
-        if (x, z) in L.trail and s in GRASSY:
+            return "water" if s in self.L.WATER else s
+        if (x, z) in L.trail and s in self.L.GRASSY:
             return "road"
-        return "water" if s in WATER else s
+        return "water" if s in self.L.WATER else s
 
     def ground(self, x, z):
         return self.cls(x, z)
@@ -99,13 +90,13 @@ class Surface:
     def _find_edges(self):
         """edges[(x, z, 'h')] is the border between tile (x, z - 1) and (x, z); 'v' between (x - 1, z) and (x, z)."""
         L = self.L
-        for z in range(H + 1):
-            for x in range(W + 1):
+        for z in range(self.L.H + 1):
+            for x in range(self.L.W + 1):
                 for o in "hv":
                     a, b = ((x, z - 1), (x, z)) if o == "h" else ((x - 1, z), (x, z))
-                    if o == "h" and x >= W or o == "v" and z >= H:
+                    if o == "h" and x >= self.L.W or o == "v" and z >= self.L.H:
                         continue
-                    ina, inb = (0 <= t[0] < W and 0 <= t[1] < H for t in (a, b))
+                    ina, inb = (0 <= t[0] < self.L.W and 0 <= t[1] < self.L.H for t in (a, b))
                     if not (ina and inb):
                         continue
                     da, db = ("s", "n") if o == "h" else ("e", "w")
@@ -122,9 +113,9 @@ class Surface:
                     self.at[end].append((x, z, o))
 
     def corner_locked(self, x, z):
-        if x in (0, W) or z in (0, H):
+        if x in (0, self.L.W) or z in (0, self.L.H):
             return True
-        return any(0 <= a < W and 0 <= b < H and self.locked[b][a] for a, b in ((x - 1, z - 1), (x, z - 1), (x - 1, z), (x, z)))
+        return any(0 <= a < self.L.W and 0 <= b < self.L.H and self.locked[b][a] for a, b in ((x - 1, z - 1), (x, z - 1), (x - 1, z), (x, z)))
 
     def _turn(self, c):
         """The two far ends of the borders meeting at a corner when they turn there, else None."""
@@ -161,7 +152,7 @@ class Surface:
                     amp = min(amp, j * 1.6)
             if self.edges[e][2] == "seam":
                 amp *= 1 + 1.8 * (1 - k)              # soft ground wanders more than rock
-            if any(self.L.surf[q[1]][q[0]] in WATER and self.L.level(*q) > RIVER + 1 for q in self.edges[e][:2]):
+            if any(self.L.surf[q[1]][q[0]] in self.L.WATER and self.L.level(*q) > self.L.RIVER + 1 for q in self.edges[e][:2]):
                 amp *= 1 - .75 * (1 - k)              # a brink water pours over stays nearly straight
             both = self.corner_locked(*ends[0]) and self.corner_locked(*ends[1])
             if both:
@@ -205,7 +196,7 @@ class Surface:
             ds = ds if up == a else ds[::-1]
             d = max(p - q for p, q in zip(self.L.raw_edge(*up, ds[0]), self.L.raw_edge(*low, ds[1])))
             lim = .16 if low in self.L.trail or self.locked[low[1]][low[0]] else .36
-            sheer = self.L.surf[up[1]][up[0]] in WATER    # rock behind a waterfall stays behind it
+            sheer = self.L.surf[up[1]][up[0]] in self.L.WATER    # rock behind a waterfall stays behind it
             self.drop[e] = 0 if sheer else d
             self.lean[e] = 0 if sheer else min(lim, .05 + .075 * d)
         self.fixed = set()                            # corners where three cliffs meet: every face stays on the line there
@@ -229,7 +220,7 @@ class Surface:
             low = b if self._side(e) > 0 else a
             x, z, o = e
             for c in ((x, z), (x + 1, z) if o == "h" else (x, z + 1)):
-                if self.locked[low[1]][low[0]] or c[0] in (0, W) or c[1] in (0, H):
+                if self.locked[low[1]][low[0]] or c[0] in (0, self.L.W) or c[1] in (0, self.L.H):
                     self.pinned.add(c)
 
         # Cliffs that join edge to edge are cut into the same number of courses, or a crack opens where they bulge.
@@ -296,18 +287,20 @@ class Surface:
         u, v = px - x, pz - z
         return (nw + (ne - nw) * u) * (1 - v) + (sw + (se - sw) * u) * v
 
-    def draw(self, m, cx0):
+    def draw(self, m, cx0, cz0=0):
+        """One chunk's share, in x from its west edge and z from the top of the whole map."""
+        self.rows = range(cz0, min(cz0 + 32, self.L.H))
         self._ground(m, cx0)
         self._water(m, cx0)
         for e, (a, b, kind) in sorted(self.edges.items()):
-            if cx0 <= a[0] < cx0 + 32 if e[2] == "h" else cx0 <= e[0] < cx0 + 32:
+            if (cx0 <= a[0] < cx0 + 32 if e[2] == "h" else cx0 <= e[0] < cx0 + 32) and (a[1] if e[2] == "h" else e[1]) in self.rows:
                 if kind == "cliff":
                     self._cliff(m, cx0, e)
                 self._seam(m, cx0, e)
 
     def _ground(self, m, cx0):
         L, done = self.L, set()
-        for z in range(H):
+        for z in self.rows:
             for x in range(cx0, cx0 + 32):
                 g = self.ground(x, z)
                 if g in ("water", "step", "tower") or L.kind[z][x] == "deck":
@@ -348,21 +341,21 @@ class Surface:
     def _water(self, m, cx0):
         """One sheet per tile, spread under the shore so nothing shows through at the edge."""
         L = self.L
-        for z in range(H):
+        for z in self.rows:
             for x in range(cx0, cx0 + 32):
-                near = [(a, b) for a in (x - 1, x, x + 1) for b in (z - 1, z, z + 1) if 0 <= a < W and 0 <= b < H and L.surf[b][a] in WATER]
+                near = [(a, b) for a in (x - 1, x, x + 1) for b in (z - 1, z, z + 1) if 0 <= a < self.L.W and 0 <= b < self.L.H and L.surf[b][a] in self.L.WATER]
                 for h in sorted({L.h[b][a][0] for a, b in near}):
-                    own = L.surf[z][x] in WATER
+                    own = L.surf[z][x] in self.L.WATER
                     if own and h != L.h[z][x][0] or not own and min(L.h[z][x]) <= h:
                         continue
                     lx = x - cx0
-                    x0, x1 = (-14.0 if x == 0 else lx), lx + (9.0 if x == W - 1 else 1.0)
+                    x0, x1 = (-14.0 if x == 0 else lx), lx + (9.0 if x == self.L.W - 1 else 1.0)
                     m.quad("vb_stream", (x0, h, z), (x0, h, z + 1), (x1, h, z + 1), (x1, h, z),
                            [(x0 * .25, z * .25), (x0 * .25, z * .25 + .25), (x1 * .25, z * .25 + .25), (x1 * .25, z * .25)])
-                if z == H - 1 and L.surf[z][x] == "sea":
+                if z == self.L.H - 1 and L.surf[z][x] == "sea":
                     lx = x - cx0
                     x0 = -14.0 if x == 0 else lx
-                    m.quad("vb_stream", (x0, SEA, H), (x0, -1.2, H), (lx + 1, -1.2, H), (lx + 1, SEA, H), [(0, 0), (0, .45), (.25, .45), (.25, 0)])
+                    m.quad("vb_stream", (x0, self.L.SEA, self.L.H), (x0, -1.2, self.L.H), (lx + 1, -1.2, self.L.H), (lx + 1, self.L.SEA, self.L.H), [(0, 0), (0, .45), (.25, .45), (.25, 0)])
 
     def _cliff(self, m, cx0, e):
         L = self.L
@@ -500,7 +493,7 @@ class Surface:
         rows = []
         if w == "water":
             for d in (-.06, .62):
-                rows.append([(p[0] + n[0] * d, SEA + .035 if d > 0 else lo_h[0] + .14, p[1] + n[1] * d) for p, n in zip(pts, ns)])
+                rows.append([(p[0] + n[0] * d, self.L.SEA + .035 if d > 0 else lo_h[0] + .14, p[1] + n[1] * d) for p, n in zip(pts, ns)])
             self._strip(m, "vb_surf", cx0, [(rows[0], .02), (rows[1], .98)], e)
             return
         if g not in FRINGE:
