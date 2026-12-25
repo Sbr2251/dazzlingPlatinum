@@ -5,6 +5,8 @@
 #include <simulator/imgui/imgui.hpp>
 #include "sim_gui_prj.hpp"
 #include "port/debug_field.h"
+#include "port/live_reload.h"
+#include "port/sim_config_prj.h"
 
 namespace SIM::GUI {
 
@@ -85,6 +87,27 @@ void PrjMain(bool * openState) {
             }
         }
         if (sReloadMsg[0]) ImGui::TextWrapped("%s", sReloadMsg);
+
+        // Live reload: maps, cameras, scripts and text as one generation,
+        // with the field rebuilt in place when this map is affected. The
+        // button only asks; the game thread does it at the next good moment.
+        if (ImGui::Button("Reload Map", ImVec2(110, 20))) {
+            LiveReload_Request();
+        }
+        ImGui::SameLine();
+        {
+            bool live = SIM_Config_prj_GetConfig()->liveReload != FALSE;
+            if (ImGui::Checkbox("Live reload", &live)) {
+                SIM_Config_prj_GetConfig()->liveReload = live ? TRUE : FALSE;
+                SIM_Config_prj_SaveConfigFile(SIM_Config_prj_GetConfig());
+            }
+        }
+        ImGui::TextDisabled("Cmd+R (Ctrl+R elsewhere) does the same. tools/dazzling/live.py watch rebuilds the data for you.");
+        {
+            char liveMsg[512];
+            LiveReload_LastMessage(liveMsg, sizeof(liveMsg));
+            if (liveMsg[0]) ImGui::TextWrapped("%s", liveMsg);
+        }
     }
 
     ImGui::End();

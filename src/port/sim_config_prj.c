@@ -109,6 +109,9 @@ static int IniHandler(void* user, const char* section, const char* name,
     if(MATCH("General", "FollowerEnabled")) {
         config->followerEnabled = StringToBool(value);
     }
+    if(MATCH("General", "LiveReload")) {
+        config->liveReload = StringToBool(value);
+    }
     if(MATCH("General", "PhenomenaEnabled")) {
         config->phenomenaEnabled = StringToBool(value);
     }
@@ -181,6 +184,7 @@ void SIM_Config_prj_LoadDefaults(SIM_Config_prj_type * aConfig)
   aConfig->battleSpriteSizingHeight = TRUE;
   aConfig->followerEnabled = TRUE;
   aConfig->phenomenaEnabled = FALSE;
+  aConfig->liveReload = FALSE;
 
   // Cheats section
   aConfig->walkThroughWalls = FALSE;
@@ -226,6 +230,7 @@ void SIM_Config_prj_SaveConfigFile(SIM_Config_prj_type * aConfig)
     fprintf(configFile, "BattleSpriteSizing=%s\n", aConfig->battleSpriteSizingHeight ? "height" : "classic");
     fprintf(configFile, "FollowerEnabled=%s\n", BoolToString(aConfig->followerEnabled));
     fprintf(configFile, "PhenomenaEnabled=%s\n", BoolToString(aConfig->phenomenaEnabled));
+    fprintf(configFile, "LiveReload=%s\n", BoolToString(aConfig->liveReload));
     fprintf(configFile, "\n");
 
     fprintf(configFile, "[Cheats]\n");
@@ -406,4 +411,13 @@ BOOL SIM_Config_prj_RemasteredGraphics(void)
         return FALSE;
     }
     return s_SIM_config_prj.remasteredGraphics;
+}
+
+BOOL SIM_Config_prj_LiveReload(void)
+{
+    const char *env = getenv("SIM_LIVE_RELOAD");
+    if (env != NULL && env[0] != '\0') {
+        return env[0] == '1';
+    }
+    return s_SIM_config_prj.liveReload;
 }

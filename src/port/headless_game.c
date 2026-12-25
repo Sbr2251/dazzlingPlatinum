@@ -17,6 +17,7 @@
 #include "port/debug_field.h"
 #include "port/headless_game.h"
 #include "port/headless_battle.h"
+#include "port/live_reload.h"
 #include "port/sim_config_prj.h"
 
 #include "field/field_system.h"
@@ -813,6 +814,7 @@ int HeadlessGame_Command(const char *line, char *reply, size_t cap) {
     else if (strcmp(cmd, "warp") == 0) CmdWarp(line, reply, cap);
     else if (strcmp(cmd, "archive_probe") == 0) CmdArchiveProbe(line, reply, cap);
     else if (strcmp(cmd, "reload_scripts") == 0) CmdReloadScripts(line, reply, cap);
+    else if (strcmp(cmd, "reload_map") == 0) LiveReload_Command(line, reply, cap);
     else if (strcmp(cmd, "heal_party") == 0) CmdHealParty(reply, cap);
     else if (strcmp(cmd, "save") == 0) CmdSave(reply, cap);
     else if (strcmp(cmd, "set_party") == 0) CmdSetParty(line, reply, cap);

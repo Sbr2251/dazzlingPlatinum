@@ -395,10 +395,8 @@ static void FieldMapChange_LoadObjects(FieldSystem *fieldSystem)
     MapObjectMan_StopAllMovement(fieldSystem->mapObjMan);
 }
 
-static void FieldMapChange_InitTerrainCollisionManager(FieldSystem *fieldSystem)
+static void FieldMapChange_LoadMatrixWithPatches(FieldSystem *fieldSystem)
 {
-    sub_020530C8(fieldSystem);
-    GF_ASSERT(fieldSystem->terrainCollisionMan == NULL);
     MapMatrix_Load(fieldSystem->location->mapHeaderID, fieldSystem->mapMatrix);
 
     if (SystemVars_CheckHiddenLocation(SaveData_GetVarsFlags(fieldSystem->saveData), HIDDEN_LOCATION_SEABREAK_PATH)) {
@@ -410,6 +408,23 @@ static void FieldMapChange_InitTerrainCollisionManager(FieldSystem *fieldSystem)
     }
 
     MapMatrix_MoveChateauFurniture(fieldSystem->mapMatrix, SaveData_GetVarsFlags(fieldSystem->saveData));
+}
+
+void FieldMapChange_ReloadMapMatrix(FieldSystem *fieldSystem)
+{
+    FieldMapChange_LoadMatrixWithPatches(fieldSystem);
+
+    if (fieldSystem->mapLoadMode != NULL && fieldSystem->mapLoadMode->useSeparateTerrainAttributes) {
+        TerrainAttributes_Free(fieldSystem);
+        TerrainAttributes_New(fieldSystem, fieldSystem->mapLoadMode->separateTerrainAttributesBlockCount);
+    }
+}
+
+static void FieldMapChange_InitTerrainCollisionManager(FieldSystem *fieldSystem)
+{
+    sub_020530C8(fieldSystem);
+    GF_ASSERT(fieldSystem->terrainCollisionMan == NULL);
+    FieldMapChange_LoadMatrixWithPatches(fieldSystem);
 
     GF_ASSERT(fieldSystem->mapLoadType < MAP_LOAD_TYPE_MAX);
 

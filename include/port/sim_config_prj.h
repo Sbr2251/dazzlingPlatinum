@@ -40,6 +40,7 @@ typedef struct {
     BOOL waterReflections; // Lane weather: pixelated water reflections + shoreline foam (GPU only)
     BOOL battleSpriteSizingHeight; // BDSP per-species sprite height sizing; app default TRUE (height), headless FALSE unless SIM_FX_BDSP_SIZING=1
     BOOL followerEnabled; // Following Pokemon (HGSS): lead party Pokemon walks behind the player; app default TRUE, headless FALSE unless SIM_FX_FOLLOWER=1
+    BOOL liveReload; // live reload: poll the map, camera, script and text files about once a second and rebuild the field in place when they change; off by default, SIM_LIVE_RELOAD=1 wins
     BOOL phenomenaEnabled; // BW2 Phenomena: rustling grass, dust clouds, rippling water, flying shadows; app default TRUE, headless FALSE unless SIM_FX_PHENOMENA=1
 } SIM_Config_prj_type;
 
@@ -59,6 +60,10 @@ BOOL SIM_Config_prj_DebugWideCamera(void);
 BOOL SIM_Config_prj_Gen5FieldCamera(void);
 BOOL SIM_Config_prj_FollowerEnabled(void);
 BOOL SIM_Config_prj_PhenomenaEnabled(void);
+// SIM_LIVE_RELOAD=1 or =0 wins over the file. Lockstep never polls, so a
+// control run stays deterministic whatever this says; the reload_map
+// command is how a test asks.
+BOOL SIM_Config_prj_LiveReload(void);
 // HD-2D remaster gate, cheap enough to ask every field frame: the
 // environment is parsed once, while the config field itself stays live so
 // the Options toggle lands on the first frame back in the field.

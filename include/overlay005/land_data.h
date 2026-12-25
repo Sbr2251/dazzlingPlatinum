@@ -74,6 +74,9 @@ void LandDataManager_GetLoadedMapPropManager(const u8 index, const LandDataManag
 u8 LandDataManager_GetTrackedTargetLoadedMapsQuadrant(const LandDataManager *landDataMan);
 u8 LandDataManager_CalculateMapQuadrantOfTile(const u32 tileIndex, const int mapMatrixWidthTiles);
 u8 LandDataManager_GetRelativeLoadedMapsQuadrant(const int mapMatrixIndex, const u8 unused1, const LandDataManager *landDataMan);
+// Every matrix cell the field holds right now, the DS quadrants and the
+// extra load-radius ring alike. Returns how many were written.
+int LandDataManager_GetLoadedMatrixIndexes(const LandDataManager *landDataMan, int *indexes, int capacity);
 int LandDataManager_GetLoadedMapMatrixIndex(const LandDataManager *landDataMan, const u8 loadedMapIndex);
 BOOL LandDataManager_GetRelativeLoadedMapsQuadrantOfTile(const LandDataManager *landDataMan, const int tileX, const int tileZ, u8 *result);
 const BDHC *LandDataManager_GetLoadedMapBDHC(const LandDataManager *landDataMan, const u8 loadedMapIndex);
