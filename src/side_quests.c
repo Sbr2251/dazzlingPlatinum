@@ -40,7 +40,7 @@ static const SideQuestDef sSideQuests[SIDE_QUEST_COUNT] = {
         .startLocation = "Pokétch Co. 1F",
         .title = "Static Sensor",
         .objective = "Show a Shinx",
-        .rewardName = "Silk Scarf",
+        .rewardName = "TM34",
     },
     [SIDE_QUEST_JUBILIFE_BIDOOF] = {
         .id = SIDE_QUEST_JUBILIFE_BIDOOF,
@@ -56,7 +56,7 @@ static const SideQuestDef sSideQuests[SIDE_QUEST_COUNT] = {
         .startLocation = "Condos 1F",
         .title = "Garden Pests",
         .objective = "KO 3 Bidoof",
-        .rewardName = "3x Great Ball",
+        .rewardName = "TM46",
     },
     [SIDE_QUEST_JUBILIFE_DUCHESS] = {
         .id = SIDE_QUEST_JUBILIFE_DUCHESS,
@@ -154,7 +154,7 @@ static const SideQuestDef sSideQuests[SIDE_QUEST_COUNT] = {
         .startLocation = "Flower Stall",
         .title = "Alpha of the Glade",
         .objective = "Defeat R218 Alpha",
-        .rewardName = "Miracle Seed",
+        .rewardName = "TM31",
     },
 };
 

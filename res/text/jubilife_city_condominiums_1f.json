@@ -45,11 +45,10 @@
     {
       "id": "JubilifeCityCondominiums1F_Text_BidoofQuestOffer",
       "en_US": [
-        "Oh dear! Wild Bidoof from the nearby\n",
-        "routes have been nibbling our garden!\r",
-        "Would you help me with a Side Quest?\n",
-        "Defeat 3 Bidoof in battle, then come\f",
-        "back here and I'll give you 3 Great Balls!"
+        "Oh dear! Wild Bidoof are raiding\n",
+        "our garden like little thieves!\r",
+        "Defeat 3 Bidoof in battle, and\n",
+        "I'll give you TM46 Thief!"
       ]
     },
     {
@@ -57,25 +56,26 @@
       "en_US": [
         "You've defeated {STRVAR_1 51, 0, 0} of 3 Bidoof\n",
         "so far!\r",
-        "Come back once you've defeated 3\n",
-        "Bidoof and I'll reward you with\f",
-        "3 Great Balls."
+        "Come back once you've beaten 3,\n",
+        "and I'll give you TM46 Thief!"
       ]
     },
     {
       "id": "JubilifeCityCondominiums1F_Text_BidoofQuestComplete",
       "en_US": [
-        "Wonderful! You defeated 3 Bidoof and\n",
-        "kept our condo garden safe!\r",
-        "Please take these 3 Great Balls as\n",
-        "my thanks!\r"
+        "Wonderful! You sent those little\n",
+        "garden thieves packing!\r",
+        "Since they love stealing berries,\n",
+        "please take TM46 Thief as thanks!\r"
       ]
     },
     {
       "id": "JubilifeCityCondominiums1F_Text_BidoofQuestThanks",
       "en_US": [
-        "Our flowers are thriving again thanks\n",
-        "to you! Good luck out there, Trainer."
+        "TM46 Thief lets a Pokémon swipe a\n",
+        "foe's held item in battle!\r",
+        "Our flowers are thriving again\n",
+        "thanks to you. Good luck, Trainer!"
       ]
     }
   ]

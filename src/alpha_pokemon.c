@@ -14,17 +14,17 @@
 // Everspring Sanctuary, Route 218: the first Alpha the player can meet, just after Canalave.
 // None of them Mega Evolves here -- a rogue Mega belongs to a later route, and only needs
 // rogueMega = TRUE plus that species' stone in its entry. Each one calls in two of the
-// route's own fairy-tale natives at Lv 15, three levels under the Alpha itself.
+// route's own fairy-tale natives at Lv 13, three levels under the Alpha itself.
 static const AlphaPokemonEntry sAlphaPoolRoute218[] = {
-    { SPECIES_MAWILE, 18, FALSE, ITEM_NONE, { { SPECIES_SNUBBULL, 15 }, { SPECIES_CLEFAIRY, 15 } } },
-    { SPECIES_CLEFABLE, 18, FALSE, ITEM_NONE, { { SPECIES_CLEFAIRY, 15 }, { SPECIES_JIGGLYPUFF, 15 } } },
-    { SPECIES_KIRLIA, 18, FALSE, ITEM_NONE, { { SPECIES_RALTS, 15 }, { SPECIES_MARILL, 15 } } },
+    { SPECIES_MAWILE, 16, FALSE, ITEM_NONE, { { SPECIES_SNUBBULL, 13 }, { SPECIES_CLEFAIRY, 13 } } },
+    { SPECIES_CLEFABLE, 16, FALSE, ITEM_NONE, { { SPECIES_CLEFAIRY, 13 }, { SPECIES_JIGGLYPUFF, 13 } } },
+    { SPECIES_KIRLIA, 16, FALSE, ITEM_NONE, { { SPECIES_RALTS, 13 }, { SPECIES_MARILL, 13 } } },
 };
 
 static const AlphaPokemonEntry sAlphaPoolRoute202[] = {
-    { SPECIES_HERDIER, 16, FALSE, ITEM_NONE, { { SPECIES_LILLIPUP, 13 }, { SPECIES_STARLY, 13 } } },
-    { SPECIES_STARAVIA, 16, FALSE, ITEM_NONE, { { SPECIES_FLETCHLING, 13 }, { SPECIES_PIDOVE, 13 } } },
-    { SPECIES_LUXIO, 16, FALSE, ITEM_NONE, { { SPECIES_SHINX, 13 }, { SPECIES_BIDOOF, 13 } } },
+    { SPECIES_HERDIER, 11, FALSE, ITEM_NONE, { { SPECIES_LILLIPUP, 8 }, { SPECIES_STARLY, 8 } } },
+    { SPECIES_STARAVIA, 11, FALSE, ITEM_NONE, { { SPECIES_FLETCHLING, 8 }, { SPECIES_PIDOVE, 8 } } },
+    { SPECIES_LUXIO, 11, FALSE, ITEM_NONE, { { SPECIES_SHINX, 8 }, { SPECIES_BIDOOF, 8 } } },
 };
 
 static const AlphaPokemonEntry sAlphaPoolRoute205South[] = {
@@ -49,14 +49,14 @@ static const AlphaPokemonSlot sAlphaSlotTable[ALPHA_SLOT_COUNT] = {
     [ALPHA_SLOT_ROUTE_218] = {
         .firstDefeatedFlag = FLAG_ALPHA_ROUTE_218_FIRST_DEFEATED,
         .maskBitBase = 0,
-        .level = 18,
+        .level = 16,
         .poolCount = NELEMS(sAlphaPoolRoute218),
         .pool = sAlphaPoolRoute218,
     },
     [ALPHA_SLOT_ROUTE_202] = {
         .firstDefeatedFlag = FLAG_ALPHA_ROUTE_202_FIRST_DEFEATED,
         .maskBitBase = 3,
-        .level = 16,
+        .level = 11,
         .poolCount = NELEMS(sAlphaPoolRoute202),
         .pool = sAlphaPoolRoute202,
     },
