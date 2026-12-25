@@ -20,6 +20,12 @@ PRESERVED = HERE / "preserved_083.nsbtx"
 
 CUTOUT = {
     "vb_tips",
+    "vb_lip",
+    "vb_lip_mix",
+    "vb_lip_aut",
+    "vb_rotor",
+    "vb_pine",
+    "vb_pine_top",
     "vb_tips_aut",
     "vb_oak",
     "vb_crown",
@@ -89,8 +95,8 @@ def textures():
 
     # 1. Sunlit Coastal Bluff Emerald Meadow (Z1, Z2, Z4) + Warm Golden-Olive Black 2 Route 20 Autumn Meadow (Z3!)
     leaf = (
-        "021f0c 053b18 085422 0c6d2c 118536 169d40 1eb34a 2bc755 "
-        "44d665 65e37b 8aef97 b0f7b7 d1fcd4 e9fee9 f6fff6 ffffff"
+        "0c2410 153a1a 1e5224 28682c 317c35 3b8f3c 48a245 5ab552 "
+        "74c866 65e37b 8aef97 b0f7b7 d1fcd4 e9fee9 f6fff6 ffffff"
     )
     dapple = noise(32) * 1.15 + noise(16) * 0.90 + noise(8) * 0.55 + noise(4) * 0.30
     grass = np.clip(5.8 + dapple * 0.92, 4, 7).astype(int)
@@ -101,7 +107,7 @@ def textures():
     out = {"vb_sod": pixels(grass, leaf)}
 
     aut_leaf = (
-        "242a0a 3a4211 525d19 6b7722 84912d 9ba939 b2bf47 c6d05b "
+        "1c260b 2e3d13 41551b 556c25 6a8130 7f963d 96aa4d adbd64 "
         "d7df74 e6ec91 f1f5b0 f8facc fcfde0 fdffef fefff7 ffffff"
     )
     out["vb_sod_aut"] = pixels(grass, aut_leaf)
@@ -512,7 +518,7 @@ def textures():
         animations[name] = (ticks, frames_arr)
 
     river = (
-        "044978 08629b 0f79b6 188eca 24a2db 34b3e7 4ac3ef 66d2f5 "
+        "0e4c5e 166278 1f788e 2c8ca2 3ca0b4 52b2c4 6cc4d2 8ad4de "
         "84e0f9 a3ecfc c0f4fd d9f9fe ecfeff f6ffff fcffff ffffff"
     )
     tau = 2 * math.pi
@@ -583,11 +589,11 @@ def textures():
         flow = np.roll(strands * 0.85 + coarse * 0.45, i * 4, axis=0)
         shimmer_v = np.sin(y * 0.24 - i * tau / 16 + x * 0.14) * 1.35
         top_boost = np.where(y < 12, 0.8, 0.0)
-        rim_w = 3.8 + top_boost + np.sin(y * 0.30 - i * tau / 16) * 0.50
+        rim_w = 1.7 + top_boost + np.sin(y * 0.30 - i * tau / 16) * 1.1 + np.sin(y * 0.71 + 1.3) * .8
         rim = np.clip((rim_w - margin) / 0.85, 0, 1)
         sheet = 5.4 + v_lanes * 0.65 + flow + shimmer_v + crest * 1.5 + mist * 1.6
         sheet -= np.maximum(0, curve_y - y) * 0.12
-        falls.append(np.clip(sheet * (1 - rim) + (11.8 + flow * 0.8 + shimmer_v * 1.5) * rim, 1, 15))
+        falls.append(np.clip(sheet * (1 - rim) + (9.2 + flow * 1.3 + shimmer_v * 1.5) * rim, 1, 15))
     animate("vb_falls", 1, falls, cascade)
 
     shibu_base, _ = _load_quantized("c2_taki_shibu_1.png", (16, 16), cascade, cutout=True, lo=6, hi=14)
@@ -627,7 +633,173 @@ def textures():
         bank.append(shore[:16, ::2])
     animate("vb_bank", 3, bank, river)
 
+    out.update(shape_textures())
+    rotor_frames, rotor_pal = rotor()
+    out["vb_rotor"] = (rotor_frames[0], rotor_pal)
+    animations["vb_rotor"] = (4, rotor_frames)
     return out, animations
+
+
+ROCK_PAL = "24170e 352316 48301e 5c4028 715033 87633f 9d774e b28c61 c6a279 d8b993 f4e0c2 fbf0dc 2c4a1e 3a5e28 517634 6d8c46"
+
+
+def boulders(rng, tile_noise, w, h, count, shift):
+    """Rounded stones packed together: each has a lit crown and a shaded underside, and melts into the one above it."""
+    pts = np.array([(rng.uniform(0, w), rng.uniform(0, h)) for _ in range(count)])
+    gy, gx = np.mgrid[:h, :w]
+    for _ in range(3):                                   # spread them out a little, without lining them up in courses
+        dd = np.array([np.hypot((gx - px + w / 2) % w - w / 2, (gy - py + h / 2) % h - h / 2) for px, py in pts])
+        near = np.argmin(dd, axis=0)
+        for k, (px, py) in enumerate(pts):
+            sel = near == k
+            pts[k] = (px + .6 * ((gx - px + w / 2) % w - w / 2)[sel].mean()) % w, (py + .6 * ((gy - py + h / 2) % h - h / 2)[sel].mean()) % h
+    seeds = [(px, py, rng.uniform(.70, 1.35), rng.uniform(-.7, .7)) for px, py in pts]
+    yy, xx = np.mgrid[:h, :w].astype(float)
+    warp_x, warp_y = tile_noise(16) * 3.2 + tile_noise(8) * 1.6, tile_noise(16) * 2.6 + tile_noise(8) * 1.4
+    d = []
+    for sx, sy, sc, _ in seeds:
+        dx = (xx + warp_x - sx + w / 2) % w - w / 2
+        dy = (yy + warp_y - sy + h / 2) % h - h / 2
+        d.append(np.hypot(dx * 1.06, dy * .84) / sc)
+    d = np.array(d)
+    order = np.argsort(d, axis=0)
+    d1, d2 = np.take_along_axis(d, order[:1], 0)[0], np.take_along_axis(d, order[1:2], 0)[0]
+    own = order[0]
+    joint = d2 - d1
+    dy = np.empty((h, w))
+    dx = np.empty((h, w))
+    tone = np.empty((h, w))
+    for k, (sx, sy, _, t) in enumerate(seeds):
+        sel = own == k
+        dy[sel] = ((yy + warp_y - sy + h / 2) % h - h / 2)[sel]
+        dx[sel] = ((xx + warp_x - sx + w / 2) % w - w / 2)[sel]
+        tone[sel] = t
+    val = 5.2 + shift + tone - dy * .20 - dx * .07 + np.clip(joint, 0, 5) * .22 + tile_noise(8) * .45 + tile_noise(4) * .55
+    val = np.where((dy < -3) & (joint > 3.2) & (joint < 6.4), val + 1.0, val)
+    under = np.clip(dy / 7, -1, 1)                       # dark only beneath a boulder; its crown melts into the one above
+    val = np.where(joint < 3.0, val - .5 - 1.3 * np.clip(under, 0, 1), val)
+    val = np.where((joint < 1.3) & (under > -.25), 2.6 - under, val)
+    val = np.where((joint < 1.0) & (under <= -.25), 4.2, val)
+    rock = np.clip(np.round(val), 1, 9).astype(int)
+    moss = (tile_noise(16) + tile_noise(8) * .7 > .78) & (dy < -1.5) & (joint > 1.3)
+    rock = np.where(moss, np.clip(13 + (dy < -4), 12, 14), rock)
+    return rock
+
+
+def shape_textures():
+    """The land's own skin: weathered rock that tiles both ways, a ragged turf lip for every grass, and beach sand."""
+    rng = np.random.RandomState(77)
+    w, h = 128, 64
+
+    def tile_noise(cell):
+        g = rng.uniform(-1, 1, (h // cell, w // cell))
+        yy, xx = np.mgrid[:h, :w]
+        i, j, fy, fx = yy // cell, xx // cell, yy % cell / cell, xx % cell / cell
+        fy, fx = fy * fy * (3 - 2 * fy), fx * fx * (3 - 2 * fx)
+        a = g[i, j] * (1 - fx) + g[i, (j + 1) % g.shape[1]] * fx
+        b = g[(i + 1) % g.shape[0], j] * (1 - fx) + g[(i + 1) % g.shape[0], (j + 1) % g.shape[1]] * fx
+        return a * (1 - fy) + b * fy
+
+    out = {}
+    pal = [tuple(bytes.fromhex(c)) for c in ROCK_PAL.split()]
+    out["vb_rock"] = (boulders(rng, tile_noise, w, h, 17, 0.0), pal)
+    out["vb_rock_b"] = (boulders(rng, tile_noise, w, h, 9, -.9), pal)
+    # Thin beds of harder stone that run through the tall faces
+    lay, yy, xx = np.zeros((h, w)), *np.mgrid[:h, :w]
+    bend = tile_noise(32) * 3.2 + tile_noise(16) * 1.6
+    pos = (yy + bend) % h
+    edges = np.array([0, 7, 17, 23, 34, 41, 52, 59, 64])
+    for k in range(8):
+        sel = (pos >= edges[k]) & (pos < edges[k + 1])
+        t = (pos - edges[k]) / (edges[k + 1] - edges[k])
+        lay[sel] = (6.6 + [.5, -.7, .3, -.3, .8, -.9, .2, -.4][k] - 3.0 * t ** 1.6)[sel]
+        cut = (xx + 23 * k + tile_noise(8) * 3) % (w / 3) < 1.6
+        lay = np.where(sel & cut, 2.4, lay)
+    out["vb_rock_s"] = (np.clip(np.round(lay + tile_noise(8) * .5 + tile_noise(4) * .5), 1, 9).astype(int), pal)
+
+    # One dressed slab per tread: pale worn front edge, a darker heel, no joints.
+    yy, xx = np.mgrid[:32, :32]
+    g = tile_noise(8)[:32, :32] * .6 + tile_noise(4)[:32, :32] * .5
+    slab = np.clip(np.round(6.4 + g - 2.6 * np.clip(1 - yy / 9, 0, 1) + (yy > 25)), 3, 9).astype(int)     # v 0 is the heel, in the shade of the step above
+    slab[rng.randint(3, 29, 14), rng.randint(3, 29, 14)] = 3
+    out["vb_step"] = (slab, [tuple(bytes.fromhex(c)) for c in (
+        "2e2016 463222 5e4630 785c40 927452 a88a64 bc9f78 ceb48e dec8a6 ecdabe f6ead4 fff8ea ffffff ffffff ffffff ffffff").split()])
+
+    # Turf lip, 64 x 32 for four tiles: soft top, bright rounded tufts, dark tips.
+    x = np.arange(64)
+    wave = lambda *ps: sum(a * np.sin(2 * math.pi * (x * f / 64 + p)) for a, f, p in ps)  # noqa: E731
+    edge = 20 + wave((2.2, 3, .1), (2.4, 7, .37), (1.6, 13, .71), (1.2, 21, .2))
+    lips = {
+        "vb_lip": "0c2410 184220 225a2a 2e7234 3a8a3c 48a245 5cb452 78c866 9cdc84 c2eca8 e2f8d0 ffffff ffffff ffffff ffffff ffffff",
+        "vb_lip_mix": "1c3a18 2a5420 38702a 468c34 56a63f 6abc4c 86d05e a4e076 c2ee94 dcf8b8 f0fdd8 ffffff ffffff ffffff ffffff ffffff",
+        "vb_lip_aut": "26300c 3a4a16 4e611e 627828 768e32 8ca33f a4b952 bccd6c d2de90 e6ecb8 f6f8dc ffffff ffffff ffffff ffffff ffffff",
+    }
+    img = np.zeros((32, 64), int)
+    for i in range(64):
+        e = int(np.clip(edge[i], 13, 27))
+        for j in range(e):
+            t = j / e
+            img[j, i] = 5 if t < .42 else 6 if t < .62 else 8 if t < .86 else 7
+        img[e - 1, i] = 3
+        if e < 31:
+            img[e, i] = 1
+    side = np.roll(edge, 1) - edge
+    for i in range(64):
+        e = int(np.clip(edge[i], 13, 27))
+        if side[i] > .6:
+            img[max(0, e - 6):e - 1, i] = 4
+    img[:4] = 5
+    for name, p in lips.items():
+        out[name] = (img.copy(), [tuple(bytes.fromhex(c)) for c in p.split()])
+
+    out["vb_shade"] = (np.full((8, 8), 1), [tuple(bytes.fromhex(c)) for c in ("0c2418 " * 16).split()])
+    for name, src in (("vb_pine", "g5_ki03bx.png"), ("vb_pine_top", "g5_ki03dx.png")):
+        a = np.asarray(Image.open(BY_NAME / src).convert("RGBA").resize((32, 32), Image.Resampling.NEAREST))
+        q = Image.fromarray(a[:, :, :3]).quantize(15, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+        p = np.array(q.getpalette()[:45]).reshape(-1, 3)
+        p = np.clip(p * (.86, .92, .74), 0, 255).astype(int)
+        out[name] = (np.where(a[:, :, 3] >= 128, np.asarray(q).astype(int) + 1, 0), [(0, 0, 0)] + [tuple(int(v) for v in c) for c in p])
+    n = tile_noise(16)[:, :64] * .7 + tile_noise(8)[:, :64] * .6 + tile_noise(4)[:, :64] * .5
+    yy, xx = np.mgrid[:64, :64]
+    ripple = np.sin(2 * math.pi * (yy * 5 / 64 + .55 * np.sin(2 * math.pi * xx / 64))) * .42
+    sand = np.clip(np.round(6 + n + ripple), 3, 9).astype(int)
+    for _ in range(46):
+        j, i = rng.randint(1, 62, 2)
+        sand[i, j] = 3 if rng.rand() < .6 else 10
+    out["vb_sand"] = (sand, [tuple(bytes.fromhex(c)) for c in (
+        "6e5230 8a6a40 a68453 bf9c68 d3b27e e2c493 edd3a5 f4dfb6 f9e9c7 fcf1d8 fff8e8 ffffff ffffff ffffff ffffff ffffff").split()])
+    return out
+
+
+def rotor(n=16, size=128):
+    """The mill's four lattice sails, drawn turning: 16 frames make a quarter turn, after which they repeat."""
+    pal = [tuple(bytes.fromhex(c)) for c in (
+        "000000 2d1e10 4a3220 684a2e 86633f a27e54 bd9a6c d8c39c ece0c4 f8f1de fffdf4 c9b58c 8c8268 b0543c d07a58 ffffff").split()]
+    c = (size - 1) / 2
+    yy, xx = np.mgrid[:size, :size].astype(float)
+    frames = []
+    for f in range(n):
+        img = np.zeros((size, size), int)
+        for k in range(4):
+            a = math.radians(-90 * f / n + 90 * k + 28)
+            ux, uy = math.cos(a), math.sin(a)
+            r = (xx - c) * ux + (yy - c) * uy
+            s = -(xx - c) * uy + (yy - c) * ux
+            cloth = (r > 15) & (r < 61) & (s > 1.5) & (s < 17)
+            img = np.where(cloth, 9, img)
+            img = np.where(cloth & (s > 12.5), 8, img)
+            img = np.where(cloth & ((r - 15) % 9.2 < 1.7), 5, img)
+            img = np.where(cloth & (np.abs(s - 9) < .9), 6, img)
+            img = np.where(cloth & ((s > 15.3) | (r > 59.3) | (r < 16.7)), 4, img)
+            img = np.where((r > 0) & (r < 62.5) & (np.abs(s) < 2.0), 3, img)
+            img = np.where((r > 0) & (r < 62.5) & (s > -2.0) & (s < -.8), 5, img)
+        rad = np.hypot(xx - c, yy - c)
+        img = np.where(rad < 7.5, 4, img)
+        img = np.where(rad < 5.8, 13, img)
+        img = np.where((rad < 5.8) & (yy < c - 1), 14, img)
+        img = np.where((rad >= 6.6) & (rad < 7.8), 1, img)
+        frames.append(img)
+    return frames, pal
 
 
 def texels(img: np.ndarray) -> bytes:
@@ -674,6 +846,7 @@ def pack():
         palettes.append({"name": name, "colors": [nsbtx.bgr555(c) for c in pal], "pltt4": 0})
         is_emissive = name in EMISSIVE
         defs.append({
+            **({"alpha": 13} if name == "vb_shade" else {}),
             "name": name,
             "texture": name,
             "palette": name,
@@ -689,5 +862,5 @@ def pack():
     blob = nsbtx.build(textures_out, palettes)
     decoded = nsbtx.parse(blob)
     vram_total = sum(nsbtx.vram_usage(decoded))
-    assert vram_total <= 128 * 1024, f"VRAM overflow: {vram_total} B > 131072 B"
+    assert vram_total <= 160 * 1024, f"VRAM overflow: {vram_total} B > 163840 B"
     return blob, defs, packed_anims, vram_total

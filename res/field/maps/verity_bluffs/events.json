@@ -13,7 +13,7 @@
             "movement_range_x": 0,
             "movement_range_z": 0,
             "x": 42,
-            "z": 656,
+            "z": 657,
             "y": 0
         },
         {
@@ -42,8 +42,8 @@
             "data": [],
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 70,
-            "z": 656,
+            "x": 67,
+            "z": 658,
             "y": 0
         },
         {
@@ -57,8 +57,8 @@
             "data": [],
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 68,
-            "z": 659,
+            "x": 66,
+            "z": 660,
             "y": 0
         },
         {
@@ -73,7 +73,7 @@
             "movement_range_x": 0,
             "movement_range_z": 0,
             "x": 110,
-            "z": 653,
+            "z": 655,
             "y": 0
         },
         {
@@ -87,23 +87,23 @@
             "data": [],
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 103,
-            "z": 659,
+            "x": 88,
+            "z": 663,
             "y": 0
         },
         {
             "id": "LOCALID_VB_LASS",
             "graphics_id": "OBJ_EVENT_GFX_LASS",
-            "movement_type": "MOVEMENT_TYPE_LOOK_EAST",
+            "movement_type": "MOVEMENT_TYPE_LOOK_NORTH",
             "trainer_type": "TRAINER_TYPE_NONE",
             "hidden_flag": "0",
             "script": "VerityBluffs_Lass",
-            "initial_dir": "DIR_EAST",
+            "initial_dir": "DIR_NORTH",
             "data": [],
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 141,
-            "z": 655,
+            "x": 140,
+            "z": 647,
             "y": 0
         },
         {
@@ -117,8 +117,8 @@
             "initial_dir": "DIR_NORTH",
             "movement_range_x": 0,
             "movement_range_z": 0,
-            "x": 143,
-            "z": 657,
+            "x": 150,
+            "z": 656,
             "y": 0
         },
         {
@@ -272,21 +272,6 @@
             "y": 0
         },
         {
-            "id": "LOCALID_ARC2_BOULDER_N",
-            "graphics_id": "OBJ_EVENT_GFX_STRENGTH_BOULDER",
-            "movement_type": "MOVEMENT_TYPE_NONE",
-            "trainer_type": "TRAINER_TYPE_NONE",
-            "hidden_flag": "FLAG_MAP_LOCAL_HIDE_OBSTACLE_6",
-            "script": "VerityBluffs_Arc2Boulder",
-            "initial_dir": "DIR_SOUTH",
-            "data": [],
-            "movement_range_x": 0,
-            "movement_range_z": 0,
-            "x": 80,
-            "z": 655,
-            "y": 0
-        },
-        {
             "id": "LOCALID_ARC2_BOULDER_M",
             "graphics_id": "OBJ_EVENT_GFX_STRENGTH_BOULDER",
             "movement_type": "MOVEMENT_TYPE_NONE",
@@ -384,6 +369,108 @@
             "movement_range_z": 0,
             "x": 46,
             "z": 657,
+            "y": 0
+        },
+        {
+            "id": "LOCALID_VB_BIRD_KEEPER_MARLA",
+            "graphics_id": "OBJ_EVENT_GFX_ACE_TRAINER_F",
+            "movement_type": "MOVEMENT_TYPE_LOOK_WEST",
+            "trainer_type": "TRAINER_TYPE_NORMAL",
+            "hidden_flag": "0",
+            "trainer": {
+                "id": "TRAINER_BIRD_KEEPER_MARLA",
+                "sight_range": 3
+            },
+            "initial_dir": "DIR_WEST",
+            "movement_range_x": 0,
+            "movement_range_z": 0,
+            "x": 72,
+            "z": 646,
+            "y": 0
+        },
+        {
+            "id": "LOCALID_VB_FISHERMAN_OSWIN",
+            "graphics_id": "OBJ_EVENT_GFX_FISHERMAN",
+            "movement_type": "MOVEMENT_TYPE_LOOK_WEST_AND_EAST",
+            "trainer_type": "TRAINER_TYPE_NORMAL",
+            "hidden_flag": "0",
+            "trainer": {
+                "id": "TRAINER_FISHERMAN_OSWIN",
+                "sight_range": 2
+            },
+            "initial_dir": "DIR_EAST",
+            "movement_range_x": 0,
+            "movement_range_z": 0,
+            "x": 87,
+            "z": 662,
+            "y": 0
+        },
+        {
+            "id": "LOCALID_VB_TUBER_PIPPA",
+            "graphics_id": "OBJ_EVENT_GFX_TUBER_F",
+            "movement_type": "MOVEMENT_TYPE_LOOK_WEST",
+            "trainer_type": "TRAINER_TYPE_NORMAL",
+            "hidden_flag": "0",
+            "trainer": {
+                "id": "TRAINER_TUBER_PIPPA",
+                "sight_range": 3
+            },
+            "initial_dir": "DIR_WEST",
+            "movement_range_x": 0,
+            "movement_range_z": 0,
+            "x": 114,
+            "z": 659,
+            "y": 0
+        },
+        {
+            "id": "LOCALID_VB_CAMPER_FELIX",
+            "graphics_id": "OBJ_EVENT_GFX_CAMPER",
+            "movement_type": "MOVEMENT_TYPE_LOOK_WEST",
+            "trainer_type": "TRAINER_TYPE_NORMAL",
+            "hidden_flag": "0",
+            "trainer": {
+                "id": "TRAINER_CAMPER_FELIX",
+                "sight_range": 3
+            },
+            "initial_dir": "DIR_WEST",
+            "movement_range_x": 0,
+            "movement_range_z": 0,
+            "x": 138,
+            "z": 661,
+            "y": 0
+        },
+        {
+            "id": "LOCALID_VB_HIKER_BRAM",
+            "graphics_id": "OBJ_EVENT_GFX_HIKER",
+            "movement_type": "MOVEMENT_TYPE_LOOK_EAST",
+            "trainer_type": "TRAINER_TYPE_NORMAL",
+            "hidden_flag": "0",
+            "trainer": {
+                "id": "TRAINER_HIKER_BRAM",
+                "sight_range": 2
+            },
+            "initial_dir": "DIR_EAST",
+            "movement_range_x": 0,
+            "movement_range_z": 0,
+            "x": 124,
+            "z": 652,
+            "y": 0
+        },
+        {
+            "id": "LOCALID_VB_AROMA_LADY_ROWENA",
+            "graphics_id": "OBJ_EVENT_GFX_POKEMON_BREEDER_F",
+            "movement_type": "MOVEMENT_TYPE_LOOK_EAST",
+            "trainer_type": "TRAINER_TYPE_NORMAL",
+            "hidden_flag": "0",
+            "trainer": {
+                "id": "TRAINER_AROMA_LADY_ROWENA",
+                "sight_range": 2
+            },
+            "initial_dir": "DIR_EAST",
+            "movement_range_x": 0,
+            "movement_range_z": 0,
+            "x": 150,
+            "z": 660,
             "y": 0
         }
     ],

@@ -110,7 +110,7 @@ VerityBluffs_OnTransitionBridge:
     SetVar VAR_MAP_LOCAL_0x02, 1
     End
 
-// 19+: the three boulders and the frame stay as the scar of it; the cracked rock never returns, so the bridge is open
+// 19+: the two boulders and the frame stay as the scar of it; the cracked rock never returns, so the bridge is open
 VerityBluffs_OnTransitionDone:
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_6
 VerityBluffs_OnTransitionEnd:
@@ -210,7 +210,7 @@ VerityBluffs_Combee:
 //
 // Geometry (read from map_data_682/683.bin): the tower warps land at (46,662)/(47,662), the causeway runs north
 // through (45..47,661) and the summit terrace opens up from z=660. The bridge is the only way east: MAP_683 is
-// solid at x=73..86 except z=655..658, so a rockslide at x=80 across those four rows seals the route outright.
+// solid at x=73..86 except z=656..658, so a rockslide at x=80 across those three rows seals the route outright.
 //
 // Map-local temporaries, set on every load in VerityBluffs_OnTransition:
 //   FLAG_MAP_LOCAL_HIDE_OBSTACLE_1  Alice          _2 Cyrus      _3 both Eclipse grunts   _4 Garius
@@ -371,7 +371,7 @@ VerityBluffs_Arc2SceneL0Placed:
     WaitButton
     CloseMessage
     // Player to (46,658) in front of the rift, Cyrus to (47,658) in front of the frame
-    ApplyMovement LOCALID_PLAYER, VerityBluffs_Movement_PlayerWalkUp1
+    ApplyMovement LOCALID_PLAYER, VerityBluffs_Movement_PlayerStepToRift
     ApplyMovement LOCALID_ARC2_CYRUS, VerityBluffs_Movement_CyrusWalkUp1
     WaitMovement
     ApplyMovement LOCALID_ARC2_GRUNT_M, VerityBluffs_Movement_GruntNotice
@@ -822,6 +822,12 @@ VerityBluffs_Movement_PlayerWalkUp1:
     EndMovement
 
     .balign 4, 0
+VerityBluffs_Movement_PlayerStepToRift:
+    WalkNormalNorth
+    FaceNorth
+    EndMovement
+
+    .balign 4, 0
 VerityBluffs_Movement_PlayerInFromWest:
     WalkNormalEast
     WalkNormalNorth 2
@@ -910,6 +916,8 @@ VerityBluffs_Movement_GariusLookUp:
 VerityBluffs_Movement_GariusLeave:
     FaceEast
     WalkNormalEast 8
+    WalkNormalNorth 5
+    WalkNormalEast 9
     EndMovement
 
     .balign 4, 0
@@ -923,12 +931,16 @@ VerityBluffs_Movement_PlayerStepAside:
 VerityBluffs_Movement_AliceLeave:
     WalkNormalSouth
     WalkNormalEast 10
+    WalkNormalNorth 5
+    WalkNormalEast 9
     EndMovement
 
     .balign 4, 0
 VerityBluffs_Movement_CyrusLeave:
     WalkNormalNorth
     WalkNormalEast 10
+    WalkNormalNorth 5
+    WalkNormalEast 9
     EndMovement
 
     .balign 4, 0
