@@ -19,7 +19,7 @@ CHUNKS = {338 + i: (i % 3, i // 3) for i in range(9)}
 # (x0, z0, x1, z1) with x1 / z1 exclusive, height, surface, walkable. Later entries win.
 LAND = [      # ground people use, and water. Everything between is worked out by hills().
     # -- 1. gate glade (6)
-    ((23, 78, 36, 82), 6, "grass", 1), ((25, 75, 35, 79), 6, "grass", 1), ((28, 74, 35, 75), 6, "grass", 1), ((26, 82, 32, 87), 6, "grass", 1), ((22, 79, 23, 81), 6, "grass", 1),
+    ((23, 78, 36, 82), 6, "grass", 1), ((25, 75, 35, 79), 6, "grass", 1), ((28, 74, 35, 75), 6, "grass", 1), ((26, 82, 32, 87), 6, "grass", 1), ((28, 87, 30, 96), 6, "road", 0), ((26, 87, 28, 96), 6, "grass", 0), ((30, 87, 32, 96), 6, "grass", 0), ((22, 79, 23, 81), 6, "grass", 1),
     ((36, 80, 42, 82), 6, "grass", 1),
     # -- 2. west shelf (8): first look down into the hollow, and a balcony (6) half way down its side
     ((21, 63, 32, 69), 8, "grass", 1), ((31, 67, 35, 70), 8, "grass", 1), ((22, 59, 29, 64), 8, "grass", 1), ((19, 64, 22, 68), 8, "grass", 1),
@@ -33,17 +33,19 @@ LAND = [      # ground people use, and water. Everything between is worked out b
     ((43, 60, 50, 74), 3, "mix", 1), ((41, 60, 43, 71), 3, "mix", 1), ((45, 74, 48, 75), 3, "mix", 1), ((40, 45, 52, 53), 4, "mix", 1), ((40, 53, 47, 57), 4, "mix", 1), ((40, 57, 50, 60), 4, "mix", 1),
     ((49, 41, 52, 46), 4, "mix", 1), ((51, 45, 53, 53), 4, "mix", 1),
     ((40, 45, 48, 51), POOL, "river", 0), ((40, 50, 43, 56), POOL, "river", 0), ((39, 54, 42, 62), POOL, "river", 0), ((39, 59, 45, 62), POOL, "river", 0), ((40, 61, 46, 66), POOL, "river", 0),
-    ((41, 66, 45, 68), POOL, "river", 0), ((40, 60, 41, 62), POOL, "river", 0),
+    ((41, 66, 45, 69), POOL, "river", 0), ((40, 60, 41, 62), POOL, "river", 0),
+    ((41, 69, 44, 73), POOL, "river", 0), ((42, 72, 45, 77), POOL, "river", 0), ((43, 76, 46, 88), POOL, "river", 0), ((42, 87, 46, 96), POOL, "river", 0),      # and on, out of the forest
+
     # -- 6. the climb out beside the falls (6), then along the terrace (8)
     ((43, 18, 46, 45), STREAM_TOP, "river", 0), ((42, 0, 47, 18), STREAM_TOP, "river", 0),
     ((48, 32, 57, 36), 6, "grass", 1), ((48, 32, 53, 37), 6, "grass", 1), ((60, 32, 69, 37), 8, "grass", 1),
     # -- 7. the dell (6), and a slope up its far side
     ((65, 41, 76, 48), 6, "grass", 1), ((80, 39, 84, 48), 8, "grass", 1),
     # -- 8. exit clearing (8) and the way up to the Old Chateau (10, 12)
-    ((71, 34, 85, 40), 8, "grass", 1), ((85, 36, 87, 40), 8, "grass", 1), ((72, 33, 74, 34), 8, "grass", 1), ((74, 29, 78, 34), 8, "grass", 1), ((87, 36, 96, 38), 8, "road", 0),
+    ((71, 34, 85, 40), 8, "grass", 1), ((85, 36, 87, 40), 8, "grass", 1), ((72, 33, 74, 34), 8, "grass", 1), ((74, 29, 78, 34), 8, "grass", 1), ((87, 36, 96, 38), 8, "road", 0), ((84, 40, 90, 44), 8, "grass", 0), ((87, 38, 96, 42), 8, "grass", 0),
     ((69, 20, 83, 25), 10, "aut", 1), ((66, 9, 85, 18), 12, "aut", 1), ((67, 8, 82, 15), 12, "aut", 1),
     # -- 9. south glade (6): the Cut shortcut, quiet and out of the way
-    ((42, 80, 50, 82), 6, "grass", 1), ((44, 79, 72, 82), 6, "grass", 1), ((52, 78, 72, 80), 6, "grass", 1), ((61, 77, 72, 78), 6, "grass", 1), ((46, 82, 53, 84), 6, "grass", 1), ((66, 70, 84, 82), 6, "grass", 1), ((55, 82, 60, 86), 5.4, "river", 0),
+    ((46, 80, 50, 82), 6, "grass", 1), ((42, 80, 43, 82), 6, "grass", 1), ((47, 79, 72, 82), 6, "grass", 1), ((52, 78, 72, 80), 6, "grass", 1), ((61, 77, 72, 78), 6, "grass", 1), ((48, 82, 53, 84), 6, "grass", 1), ((66, 70, 84, 82), 6, "grass", 1), ((55, 82, 60, 86), 5.4, "river", 0),
     # -- the shoulder the great tree stands on
     ((33, 38, 42, 45), 10.6, "grass", 0),
 ]
@@ -56,7 +58,8 @@ STEPS = [
     (74, 25, 77, 29, "z", 10, 8), (73, 18, 76, 22, "z", 12, 10), (66, 71, 68, 74, "x", 5, 6),
 ]
 STONE_STEPS = {(74, 25), (73, 18)}
-BRIDGE = (38, 48, 54, 50, 10)          # the planks: people walk over them and, seven tiles down, under them
+BRIDGE = (38, 48, 54, 50, 10)          # the planks: people walk over them and, six tiles down, under them
+BRIDGES = [BRIDGE, (43, 80, 46, 82, 6)]   # and a small one, where the quiet way crosses the river
 
 TRAIL = [
     (28, 75, 30, 87), (29, 74, 35, 77), (32, 67, 35, 70), (24, 64, 32, 67), (30, 65, 32, 69), (23, 59, 26, 65), (23, 52, 26, 57), (24, 51, 30, 54), (32, 51, 38, 54), (37, 48, 39, 53),
@@ -124,8 +127,7 @@ class Land:
                 self.h[z][x] = (p, q, p, q) if axis == "x" else (p, p, q, q)
                 self.surf[z][x], self.walk[z][x], self.kind[z][x] = "step", True, "step"
         self.hills()
-        x0, z0, x1, z1, h = BRIDGE
-        self.deck = {t: float(h) for t in tiles(x0, z0, x1, z1)}
+        self.deck = {t: float(h) for x0, z0, x1, z1, h in BRIDGES for t in tiles(x0, z0, x1, z1)}
         self.grass = {(x, z) for z, a, b in GRASS_ROWS for x in range(a, b + 1)}
         self.trail = {t for r in TRAIL for t in tiles(*r)}
         for r in SOLID:

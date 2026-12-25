@@ -125,9 +125,9 @@ def curve(p, n=3):
     return out + [p[-1]]
 
 
-def plank_bridge(m, cx0):
-    x0, z0, x1, z1, h = F.BRIDGE
-    a, b = x0 + 1 - cx0, x1 - 1 - cx0
+def plank_bridge(m, cx0, bridge):
+    x0, z0, x1, z1, h = bridge
+    a, b = (x0 + 1 - cx0, x1 - 1 - cx0) if bridge is F.BRIDGE else (x0 - .4 - cx0, x1 + .4 - cx0)
     sag = lambda x: 0  # noqa: E731
     n = round((b - a) / .8)
     for i in range(n):
@@ -194,8 +194,9 @@ def plates(L, cx0, cz0):
         if cx0 <= x0 < cx0 + 32 and cz0 <= z0 < cz0 + 32:
             assert x1 <= cx0 + 32 and z1 <= cz0 + 32, ("a slope crosses a chunk", x0, z0)
             slopes.append((sloped_x_plate if axis == "x" else sloped_z_plate)(float(x0 - cx0), float(z0 - cz0), float(x1 - cx0), float(z1 - cz0), a + STAND, b + STAND))
-    x0, z0, x1, z1, h = F.BRIDGE
-    if cx0 <= x0 < cx0 + 32 and cz0 <= z0 < cz0 + 32:
+    for x0, z0, x1, z1, h in F.BRIDGES:
+        if not (cx0 <= x0 < cx0 + 32 and cz0 <= z0 < cz0 + 32):
+            continue
         slopes.append(flat_plate(float(x0 - cx0), float(z0 - cz0), float(x1 - cx0), float(z1 - cz0), h + STAND))
     return G5.build_bdhc_from_grid(grid, slopes)
 
@@ -225,9 +226,11 @@ def build(dressed, quiet=False):
         R.steps(m, L, cx0, [s for s in F.STEPS if cz0 <= s[1] < cz0 + 32], stone={x for x, z in F.STONE_STEPS if cz0 <= z < cz0 + 32})
         edges(m, L, cx0, cz0)
         if (cx, cz) == (1, 1):
-            plank_bridge(m, cx0)
+            plank_bridge(m, cx0, F.BRIDGE)
             falls(m, cx0)
             great_tree(m, 39.4 - cx0, 41.2, 10.8, lambda x: 4 if x + cx0 > 48 else F.POOL if x + cx0 > 39.2 else 10)
+        if (cx, cz) == (1, 2):
+            plank_bridge(m, cx0, F.BRIDGES[1])
         if (cx, cz) == (2, 1):
             from vb_dress import gate_arch
             gate_arch(m, 87.4 - cx0, 35.6, 38.4, 8)
