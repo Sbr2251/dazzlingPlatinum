@@ -70,6 +70,14 @@ FloaromaMeadow_PostBattle:
     PlaySE SEQ_SE_DP_BEEP_sseq
     WaitSE SEQ_SE_DP_BEEP_sseq
     Message FloaromaMeadow_Text_ReaderSteady
+    PlaySE SEQ_SE_DP_KIRAKIRA_sseq
+    WaitSE SEQ_SE_DP_KIRAKIRA_sseq
+    Message FloaromaMeadow_Text_FernAwakenAura
+    Message FloaromaMeadow_Text_BramAwakenAura
+    SetVar VAR_TRAINER_AURA_EQUIPPED, 1
+    PlayFanfare SEQ_FANFA4_sseq
+    WaitFanfare
+    Message FloaromaMeadow_Text_AwakenFollowThrough
     Message FloaromaMeadow_Text_FernPostBattle
     CanFitItem ITEM_HONEY, 3, VAR_RESULT
     GoToIfEq VAR_RESULT, FALSE, FloaromaMeadow_KeepersBagFull

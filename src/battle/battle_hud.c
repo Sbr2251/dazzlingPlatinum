@@ -49,6 +49,7 @@
 #include "battle/battle_system.h"
 #include "battle/battle_textbox.h"
 #include "battle/healthbox.h"
+#include "battle/trainer_aura.h"
 #include "battle_anim/battle_anim_system.h"
 #include "port/sim_battle3d.h"
 #include "port/sim_config_prj.h"
@@ -602,35 +603,56 @@ static void HudDrawYesNo(BattleSubscreen *btlSubscreen)
 
 static String *WideHudAsciiString(const char *ascii)
 {
-    charcode_t buf[32];
-    int i = 0;
+    charcode_t buf[64];
+    int inIdx = 0;
+    int outIdx = 0;
 
-    while (ascii[i] != '\0' && i < 31) {
-        char c = ascii[i];
-        if (c >= 'A' && c <= 'Z') {
-            buf[i] = (charcode_t)(CHAR_A + (c - 'A'));
-        } else if (c >= 'a' && c <= 'z') {
-            buf[i] = (charcode_t)(CHAR_a + (c - 'a'));
-        } else if (c >= '0' && c <= '9') {
-            buf[i] = (charcode_t)(CHAR_0 + (c - '0'));
-        } else if (c == '-') {
-            buf[i] = CHAR_MINUS;
-        } else if (c == '/') {
-            buf[i] = CHAR_SLASH;
-        } else if (c == ':') {
-            buf[i] = CHAR_COLON;
-        } else if (c == '+') {
-            buf[i] = CHAR_PLUS;
-        } else if (c == '*') {
-            buf[i] = CHAR_STAR;
-        } else {
-            buf[i] = CHAR_SPACE;
+    while (ascii[inIdx] != '\0' && outIdx < 63) {
+        unsigned char uc = (unsigned char)ascii[inIdx];
+        if (uc == 0xC2 && (unsigned char)ascii[inIdx + 1] == 0xB7) {
+            // UTF-8 middle dot (U+00B7)
+            buf[outIdx++] = CHAR_DOT;
+            inIdx += 2;
+            continue;
         }
-        i++;
+        if (uc >= 'A' && uc <= 'Z') {
+            buf[outIdx++] = (charcode_t)(CHAR_A + (uc - 'A'));
+        } else if (uc >= 'a' && uc <= 'z') {
+            buf[outIdx++] = (charcode_t)(CHAR_a + (uc - 'a'));
+        } else if (uc >= '0' && uc <= '9') {
+            buf[outIdx++] = (charcode_t)(CHAR_0 + (uc - '0'));
+        } else if (uc == '-') {
+            buf[outIdx++] = CHAR_MINUS;
+        } else if (uc == '/') {
+            buf[outIdx++] = CHAR_SLASH;
+        } else if (uc == ':') {
+            buf[outIdx++] = CHAR_COLON;
+        } else if (uc == '+') {
+            buf[outIdx++] = CHAR_PLUS;
+        } else if (uc == '*') {
+            buf[outIdx++] = CHAR_STAR;
+        } else if (uc == '%') {
+            buf[outIdx++] = CHAR_PERCENT;
+        } else if (uc == '.') {
+            buf[outIdx++] = CHAR_PERIOD;
+        } else if (uc == ',') {
+            buf[outIdx++] = CHAR_COMMA;
+        } else if (uc == '(') {
+            buf[outIdx++] = CHAR_PAREN_OPEN;
+        } else if (uc == ')') {
+            buf[outIdx++] = CHAR_PAREN_CLOSE;
+        } else if (uc == '!') {
+            buf[outIdx++] = CHAR_EXCLAMATION;
+        } else if (uc == '\'') {
+            buf[outIdx++] = CHAR_SINGLE_QUOTE_CLOSE;
+        } else {
+            buf[outIdx++] = CHAR_SPACE;
+        }
+        inIdx++;
     }
-    buf[i] = CHAR_EOS;
+    buf[outIdx] = CHAR_EOS;
     {
-        String *str = String_Init(32, HEAP_ID_BATTLE);
+        String *str = String_Init(64, HEAP_ID_BATTLE);
         String_CopyChars(str, buf);
         return str;
     }
@@ -2053,7 +2075,107 @@ static void CgRemoveBand(BgConfig *bgConfig)
     BattleTextbox_ClearMenuRect();
 }
 
-// Type / PP / effectiveness of the highlighted move in the strip (Gen 3/4 style).
+static void HudSyncAuraCrests(BattleSystem *battleSys)
+{
+    int i, maxBattlers;
+
+    if (battleSys == NULL || (!BattleHud_IsWidePixelMode() && !SIM_Battle3D_Gen5Enabled())) {
+        return;
+    }
+    maxBattlers = BattleSystem_GetMaxBattlers(battleSys);
+    if (maxBattlers > MAX_BATTLERS) {
+        maxBattlers = MAX_BATTLERS;
+    }
+    for (i = 0; i < maxBattlers; i++) {
+        HealthBox *hb = BattleSystem_GetHealthBox(battleSys, i);
+        if (hb != NULL && hb->mainSprite != NULL) {
+            HealthBox_DrawInfo(hb, (u32)hb->curHP, HEALTHBOX_INFO_NONE);
+        }
+    }
+}
+
+static int HudResolvePreviewTarget(BattleSystem *battleSys, BattleContext *ctx)
+{
+    u32 battleType;
+
+    if (battleSys == NULL || ctx == NULL) {
+        return -1;
+    }
+    battleType = BattleSystem_GetBattleType(battleSys);
+    if (!(battleType & BATTLE_TYPE_DOUBLES)) {
+        int solo = BattleSystem_GetBattlerOfType(battleSys, BATTLER_TYPE_SOLO_ENEMY);
+        return (solo >= 0 && solo < MAX_BATTLERS) ? solo : -1;
+    }
+    {
+        int enemy1 = BattleSystem_GetBattlerOfType(battleSys, BATTLER_TYPE_ENEMY_SIDE_SLOT_1);
+        int enemy2 = BattleSystem_GetBattlerOfType(battleSys, BATTLER_TYPE_ENEMY_SIDE_SLOT_2);
+        if (enemy1 >= 0 && enemy1 < MAX_BATTLERS && ctx->battleMons[enemy1].curHP > 0) {
+            return enemy1;
+        }
+        if (enemy2 >= 0 && enemy2 < MAX_BATTLERS && ctx->battleMons[enemy2].curHP > 0) {
+            return enemy2;
+        }
+        if (enemy1 >= 0 && enemy1 < MAX_BATTLERS) {
+            return enemy1;
+        }
+        if (enemy2 >= 0 && enemy2 < MAX_BATTLERS) {
+            return enemy2;
+        }
+    }
+    return -1;
+}
+
+static BOOL HudMoveBlockedByAuraImmunity(BattleSystem *battleSys, BattleContext *ctx,
+    int attacker, int target, int moveID, int moveType)
+{
+    u32 battleType;
+
+    if (battleSys == NULL || ctx == NULL || attacker < 0 || attacker >= MAX_BATTLERS) {
+        return FALSE;
+    }
+    battleType = BattleSystem_GetBattleType(battleSys);
+    if (!(battleType & BATTLE_TYPE_DOUBLES)) {
+        if (target < 0 || target >= MAX_BATTLERS) {
+            return FALSE;
+        }
+        return TrainerAura_BlocksMoveByImmunity(battleSys, ctx, attacker, target, moveID, moveType);
+    }
+    {
+        int foes[2];
+        int aliveFoes = 0;
+        int blockedFoes = 0;
+        int i;
+
+        foes[0] = BattleSystem_GetBattlerOfType(battleSys, BATTLER_TYPE_ENEMY_SIDE_SLOT_1);
+        foes[1] = BattleSystem_GetBattlerOfType(battleSys, BATTLER_TYPE_ENEMY_SIDE_SLOT_2);
+        for (i = 0; i < 2; i++) {
+            int f = foes[i];
+            if (f >= 0 && f < MAX_BATTLERS && ctx->battleMons[f].curHP > 0) {
+                aliveFoes++;
+                if (TrainerAura_BlocksMoveByImmunity(battleSys, ctx, attacker, f, moveID, moveType)) {
+                    blockedFoes++;
+                }
+            }
+        }
+        return (aliveFoes > 0 && blockedFoes == aliveFoes) ? TRUE : FALSE;
+    }
+}
+
+static TextColor HudAuraNoteTextColor(const char *note)
+{
+    BOOL hasPlus = (strchr(note, '+') != NULL) ? TRUE : FALSE;
+    BOOL hasMinus = (strchr(note, '-') != NULL) ? TRUE : FALSE;
+
+    if (hasPlus && !hasMinus) {
+        return TEXT_COLOR(7, 8, 15); // green: player Aura damage boost
+    }
+    if (hasMinus && !hasPlus) {
+        return TEXT_COLOR(3, 4, 15); // red: boss Aura damage reduction
+    }
+    return TEXT_COLOR(11, 12, 15); // bright white accent: combined or neutral note
+}
+
+// Type / PP / effectiveness / Trainer Aura preview of the highlighted move in the strip (Gen 3/4 style).
 static void CgShowMoveInfo(BattleSubscreen *btlSubscreen)
 {
     MoveSelectData *moveData = &btlSubscreen->activeMenuData.moveData;
@@ -2070,18 +2192,31 @@ static void CgShowMoveInfo(BattleSubscreen *btlSubscreen)
     }
     moveID = moveData->moveIDs[slot];
     {
+        BattleSystem *battleSys = btlSubscreen->battleSys;
+        BattleContext *battleCtx = BattleSystem_GetBattleContext(battleSys);
+        int battler = BattleSystem_GetBattlerOfType(battleSys, btlSubscreen->battlerType);
+        int target = HudResolvePreviewTarget(battleSys, battleCtx);
         MessageLoader *typeLoader = MessageLoader_Init(MSG_LOADER_LOAD_ON_DEMAND,
             NARC_INDEX_MSGDATA__PL_MSG, TEXT_BANK_POKEMON_TYPE_NAMES, HEAP_ID_BATTLE);
         int moveType = (int)MoveTable_LoadParam(moveID, MOVEATTRIBUTE_TYPE);
         String *typeName = MessageLoader_GetNewString(typeLoader, (u32)moveType);
         String *typeTag = WideHudAsciiString("TYPE/");
         char ppBuf[24];
+        char auraNote[64];
+        BOOL auraImmune = FALSE;
         String *pp;
         int cur = moveData->currPP[slot], max = moveData->maxPP[slot];
         int ppRight = GEN5_LAYOUT_MOVE_GRID_X - 8 - 8; // window 0 starts at x 8
-        int eff = HdHudEffectiveness(btlSubscreen->battleSys, btlSubscreen, moveID);
+        int eff = HdHudEffectiveness(battleSys, btlSubscreen, moveID);
         TextColor ppCol = TEXT_COLOR(1, 2, 15);
         int tagW = Font_CalcStringWidth(FONT_MESSAGE, typeTag, 0);
+
+        auraNote[0] = '\0';
+        if (battleCtx != NULL && battler >= 0 && battler < MAX_BATTLERS && target >= 0 && target < MAX_BATTLERS) {
+            auraImmune = HudMoveBlockedByAuraImmunity(battleSys, battleCtx, battler, target, (int)moveID, moveType);
+            TrainerAura_FormatMovePreviewNote(battleSys, battleCtx, battler, target,
+                (int)moveID, moveType, auraNote, (int)sizeof(auraNote));
+        }
 
         MessageLoader_Free(typeLoader);
         snprintf(ppBuf, sizeof(ppBuf), "PP %d/%d", cur, max);
@@ -2094,14 +2229,82 @@ static void CgShowMoveInfo(BattleSubscreen *btlSubscreen)
         Text_AddPrinterWithParamsAndColor(win, FONT_MESSAGE, typeName, (u32)tagW, 0, TEXT_SPEED_NO_TRANSFER, TEXT_COLOR(1, 2, 15), NULL);
         Text_AddPrinterWithParamsAndColor(win, FONT_MESSAGE, pp, (u32)(ppRight - Font_CalcStringWidth(FONT_MESSAGE, pp, 0)), 0,
             TEXT_SPEED_NO_TRANSFER, ppCol, NULL);
-        if (eff == SIM_HUDHD_EFF_SUPER || eff == SIM_HUDHD_EFF_NOT_VERY || eff == SIM_HUDHD_EFF_NONE) {
-            static const char *const sEff[3] = { "Super effective", "Not very effective", "No effect" };
-            static const u8 sEffCol[3] = { 7, 5, 9 };
-            int e = eff == SIM_HUDHD_EFF_SUPER ? 0 : (eff == SIM_HUDHD_EFF_NOT_VERY ? 1 : 2);
-            String *effStr = WideHudAsciiString(sEff[e]);
-            Text_AddPrinterWithParamsAndColor(win, FONT_MESSAGE, effStr, 0, 16, TEXT_SPEED_NO_TRANSFER,
-                TEXT_COLOR(sEffCol[e], sEffCol[e] + 1, 15), NULL);
-            String_Free(effStr);
+
+        if (auraImmune) {
+            char immBuf[64];
+            const TrainerAuraDef *def = (battleCtx != NULL && target >= 0 && target < MAX_BATTLERS)
+                ? TrainerAura_GetDef(TrainerAura_GetBattlerAura(battleCtx, target))
+                : NULL;
+            String *immStr;
+            enum Font immFont;
+
+            if (def != NULL && def->name != NULL && def->name[0] != '\0') {
+                snprintf(immBuf, sizeof(immBuf), "IMMUNE \xC2\xB7 %s", def->name);
+            } else if (auraNote[0] != '\0') {
+                snprintf(immBuf, sizeof(immBuf), "IMMUNE \xC2\xB7 %s", auraNote);
+            } else {
+                snprintf(immBuf, sizeof(immBuf), "IMMUNE");
+            }
+            immStr = WideHudAsciiString(immBuf);
+            immFont = (Font_CalcStringWidth(FONT_MESSAGE, immStr, 0) <= ppRight) ? FONT_MESSAGE : FONT_SYSTEM;
+            Text_AddPrinterWithParamsAndColor(win, immFont, immStr, 0, 16, TEXT_SPEED_NO_TRANSFER,
+                TEXT_COLOR(3, 4, 15), NULL);
+            String_Free(immStr);
+        } else {
+            BOOL hasEff = (eff == SIM_HUDHD_EFF_SUPER || eff == SIM_HUDHD_EFF_NOT_VERY || eff == SIM_HUDHD_EFF_NONE)
+                ? TRUE
+                : FALSE;
+            BOOL hasNote = (auraNote[0] != '\0') ? TRUE : FALSE;
+
+            if (hasEff && hasNote) {
+                static const char *const sEffFull[3] = { "Super effective", "Not very effective", "No effect" };
+                static const char *const sEffShort[3] = { "Super", "Not very", "No effect" };
+                static const u8 sEffCol[3] = { 7, 5, 9 };
+                int e = eff == SIM_HUDHD_EFF_SUPER ? 0 : (eff == SIM_HUDHD_EFF_NOT_VERY ? 1 : 2);
+                String *effStr = WideHudAsciiString(sEffFull[e]);
+                String *sepStr = WideHudAsciiString(" \xC2\xB7 ");
+                String *noteStr = WideHudAsciiString(auraNote);
+                enum Font rowFont = FONT_MESSAGE;
+                int effW = Font_CalcStringWidth(FONT_MESSAGE, effStr, 0);
+                int sepW = Font_CalcStringWidth(FONT_MESSAGE, sepStr, 0);
+                int noteW = Font_CalcStringWidth(FONT_MESSAGE, noteStr, 0);
+
+                if (effW + sepW + noteW > ppRight) {
+                    String_Free(effStr);
+                    effStr = WideHudAsciiString(sEffShort[e]);
+                    effW = Font_CalcStringWidth(FONT_MESSAGE, effStr, 0);
+                    if (effW + sepW + noteW > ppRight) {
+                        rowFont = FONT_SYSTEM;
+                        effW = Font_CalcStringWidth(FONT_SYSTEM, effStr, 0);
+                        sepW = Font_CalcStringWidth(FONT_SYSTEM, sepStr, 0);
+                    }
+                }
+                Text_AddPrinterWithParamsAndColor(win, rowFont, effStr, 0, 16, TEXT_SPEED_NO_TRANSFER,
+                    TEXT_COLOR(sEffCol[e], sEffCol[e] + 1, 15), NULL);
+                Text_AddPrinterWithParamsAndColor(win, rowFont, sepStr, (u32)effW, 16, TEXT_SPEED_NO_TRANSFER,
+                    TEXT_COLOR(9, 10, 15), NULL);
+                Text_AddPrinterWithParamsAndColor(win, rowFont, noteStr, (u32)(effW + sepW), 16, TEXT_SPEED_NO_TRANSFER,
+                    HudAuraNoteTextColor(auraNote), NULL);
+                String_Free(effStr);
+                String_Free(sepStr);
+                String_Free(noteStr);
+            } else if (hasEff) {
+                static const char *const sEff[3] = { "Super effective", "Not very effective", "No effect" };
+                static const u8 sEffCol[3] = { 7, 5, 9 };
+                int e = eff == SIM_HUDHD_EFF_SUPER ? 0 : (eff == SIM_HUDHD_EFF_NOT_VERY ? 1 : 2);
+                String *effStr = WideHudAsciiString(sEff[e]);
+                Text_AddPrinterWithParamsAndColor(win, FONT_MESSAGE, effStr, 0, 16, TEXT_SPEED_NO_TRANSFER,
+                    TEXT_COLOR(sEffCol[e], sEffCol[e] + 1, 15), NULL);
+                String_Free(effStr);
+            } else if (hasNote) {
+                String *noteStr = WideHudAsciiString(auraNote);
+                enum Font noteFont = (Font_CalcStringWidth(FONT_MESSAGE, noteStr, 0) <= ppRight)
+                    ? FONT_MESSAGE
+                    : FONT_SYSTEM;
+                Text_AddPrinterWithParamsAndColor(win, noteFont, noteStr, 0, 16, TEXT_SPEED_NO_TRANSFER,
+                    HudAuraNoteTextColor(auraNote), NULL);
+                String_Free(noteStr);
+            }
         }
         String_Free(typeName);
         String_Free(typeTag);
@@ -2204,6 +2407,7 @@ static void CgDraw(BattleSubscreen *btlSubscreen)
     // BattleTextbox's 29-tile window overlaps the left column of the move grid (columns 24..29)
     // and Window_ScheduleCopyToVRAM would otherwise clobber moves 0 & 2 for 1 frame!
     CgPutBandTilemap(bgConfig, &L);
+    HudSyncAuraCrests(battleSys);
     Bg_ScheduleTilemapTransfer(bgConfig, BG_LAYER_MAIN_1);
 }
 
@@ -2402,6 +2606,11 @@ static int HdHudEffectiveness(BattleSystem *battleSys, BattleSubscreen *btlSubsc
     defender = BattleSystem_GetBattlerOfType(battleSys, BATTLER_TYPE_SOLO_ENEMY);
     if (attacker < 0 || attacker >= MAX_BATTLERS || defender < 0 || defender >= MAX_BATTLERS) {
         return SIM_HUDHD_EFF_UNKNOWN;
+    }
+
+    if (TrainerAura_BlocksMoveByImmunity(battleSys, ctx, attacker, defender, (int)moveID,
+            (int)MoveTable_LoadParam(moveID, MOVEATTRIBUTE_TYPE))) {
+        return SIM_HUDHD_EFF_NONE;
     }
 
     BattleSystem_ApplyTypeChart(battleSys, ctx, moveID, 0, attacker, defender, 100, &moveStatusMask);
@@ -3120,6 +3329,7 @@ void BattleHud_SyncFrame(BattleSystem *battleSys)
     int moveTouchIdx[SIM_HUDHD_MAX_MOVES];
 
     HudGen5MoveAnimHide(battleSys);
+    HudSyncAuraCrests(battleSys);
 
     if (battleSys == NULL || !BattleHud_IsHdMode()) {
         return;

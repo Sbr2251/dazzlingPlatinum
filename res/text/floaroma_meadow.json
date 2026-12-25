@@ -192,6 +192,33 @@
         "Bram: Wanted to share some Honey,\n",
         "but your Bag is full. Take care!"
       ]
+    },
+    {
+      "id": "FloaromaMeadow_Text_FernAwakenAura",
+      "en_US": [
+        "Fern: Hold on--that third waveform\n",
+        "wasn't from either of ours.\r",
+        "Look at your belt. Every one of\n",
+        "them answered your call.\r"
+      ]
+    },
+    {
+      "id": "FloaromaMeadow_Text_BramAwakenAura",
+      "en_US": [
+        "Bram: Hah! You just awakened a\n",
+        "real Trainer Aura!\r"
+      ]
+    },
+    {
+      "id": "FloaromaMeadow_Text_AwakenFollowThrough",
+      "en_US": [
+        "Awakened Trainer Aura:\n",
+        "FOLLOW THROUGH!\r",
+        "Your team deals 10% more direct\n",
+        "damage to foes below full HP.\r",
+        "Switch Auras anytime outside\n",
+        "battle from X → AURAS!\r"
+      ]
     }
   ]
 }

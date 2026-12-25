@@ -342,6 +342,44 @@ Gym order (changed from stock): **1 Canalave (Cheren)**, **2 Eterna (Gardenia)**
      Giratina vs. Dialga and Palkia. After losing, he realizes he's betrayed everything his father stood for.
    - **The Elite Four and the Champion.** The main game ends.
 
+## Trainer Auras (signature battle mechanic)
+
+Trainer Auras complete Dazzling Platinum's four-pillar power framework and turn Cyrus's thesis (*"spirit is a flaw"*) into a playable strategy system:
+
+| System | Source | Expression |
+|---|---|---|
+| **Totem Aura** | Forced violet shard energy | Power *taken*—one Pokémon becomes unnaturally strong |
+| **Resonator** | Calmed Pokémon lending strength | Power *given*—overworld field abilities |
+| **Trainer Aura** | Shared rhythm between a trainer and their whole team | Team-wide passive perk active for the full battle (no PP, no item slot, immune to Haze/Mold Breaker) |
+| **Mega Evolution** | Fallen Star bond (debuts Gym 3 Veilstone) | One Pokémon transcends its form |
+
+### Story Buildup Across Arc 1
+1. **Canalave Gym (Cheren — tease):** After earning the Basic Badge, Cheren notes that your team never breaks rhythm when switching—naming the phenomenon a *Trainer Aura*.
+2. **Spiral Tower Summit (Alice & Cyrus — contrast):** After calming Hitmonlee, Alice's reader detects a calm waveform coming from your whole party even after the shard goes quiet; Cyrus dismisses it as *"conditioned reflex."*
+3. **Floaroma Meadow (Awakening — Player Aura #1):** Right after Bram & Fern's paired-call battle (*"The first one's a call. The second one's an answer."*), your lead cries and your entire belt pulses in sync—awakening **Follow Through** (*+10% direct damage vs. foes below full HP*) and unlocking free outside-battle Aura switching (`X → AURAS`).
+4. **Valley Windworks (Kahn — emotional bridge, no opposing Aura yet):** You test **Follow Through** against Kahn; afterward he quietly says *"You switched partners mid-fight and they never missed a beat... I used to know what that felt like."*
+5. **Eterna Forest & Eterna City (Loadout Choice + First Boss Aura + Cooperative Payoff):**
+   - Calming **Vespiquen** unlocks **Hive Guard** (*−10% incoming physical damage*).
+   - Optional **Veteran Alden** in Floaroma unlocks **Last Bloom** (*+20% damage at ≤33% HP or on your last Pokémon*).
+   - Earlier completed Side Quests retroactively unlock **First Strike** (*Quick Claw SQ: +15% priority damage*), **Empathy** (*Canalave Ralts SQ: −10% special damage*), and **Breakthrough** (*Canalave Alpha SQ: +15% damage vs. full-HP foes, ignoring full-HP damage reduction*).
+   - **Gardenia (Gym 2)** reveals the first boss Aura—**Canopy** (*−20% direct damage taken while at full HP; returns if healed*)—directly pairing against **Follow Through** and **Breakthrough**, then fights beside you in **Eclipse Haven 3F** with **Canopy** active on her own partner Pokémon!
+   - **Garius** debuts **Double Time** (*+10% priority damage*) in Eterna before evolving in Arc 3 into **Twin Ascension** (**2 Mega Evolutions per battle**).
+
+### Signature Boss Trainer Auras (Gym 2 Onward)
+- **Gardenia (Gym 2):** **Canopy** — −20% direct damage taken at full HP (returns when healed).
+- **Maylene (Gym 3):** **Fighting Spirit** — +20% damage on moves with base power ≤ 60.
+- **Crasher Wake (Gym 4):** **Riptide** — +15% damage on non-Water moves in rain.
+- **Fantina (Gym 5):** **Final Curtain** — +20% direct damage vs. statused foes.
+- **Roark (Gym 6):** **Bedrock** — −20% physical damage taken in sandstorm.
+- **Candice (Gym 7):** **Cold Snap** — +20% damage vs. full-HP foes in hail.
+- **Volkner (Gym 8):** **Overdrive** — +20% damage while user is ≤50% HP.
+- **Kahn (later Arc 2):** **Safe Harbor** — −20% damage taken from non-contact attacks.
+- **Indra (Veilstone):** **No Loose Ends** — +20% damage vs. foes at ≤50% HP.
+- **Saros:** **Reprise** — Every 3rd turn, team deals +25% damage.
+- **Cyrus (Arc 2 → Arc 3):** **Perfect Order** (+10% when status-free) → **Unbroken Spirit** (+20% when ≤50% HP or statused: *"I never ordered it to stand again... It knew I still needed it."*).
+- **Garius (Arc 1 → Arc 3):** **Double Time** (+10% priority damage) → **Twin Ascension** (**2 Mega Evolutions per battle**).
+- **Champion Cynthia:** **Sovereign Veil** — **All of her Pokémon are immune to Fairy-type moves** (attacks, targeted status like Charm/Sweet Kiss, and Pixilate), telegraphed clearly in the HUD (`IMMUNE · Sovereign Veil`) and scouted beforehand so players can swap Auras to counter it.
+
 ## Other design docs
 
 - `trainers.md`: Gym Leader, Elite Four and Champion teams, strategies and Megas.

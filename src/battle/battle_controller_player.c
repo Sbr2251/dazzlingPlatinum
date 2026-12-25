@@ -32,6 +32,7 @@
 #include "battle/battle_main.h"
 #include "battle/battle_stage.h"
 #include "battle/mega_evolution.h"
+#include "battle/trainer_aura.h"
 #include "constants/totem_battle.h"
 
 #include "res/text/bank/battle_strings.h"
@@ -427,6 +428,7 @@ static void BattleControllerPlayer_InitBattleMons(BattleSystem *battleSys, Battl
     }
 
     BattleContext_InitKeyStones(battleSys, battleCtx);
+    TrainerAura_InitBattle(battleSys, battleCtx);
 
     // A rogue Alpha Mega Evolves with nobody holding a Key Stone. InitKeyStones leaves every
     // wild Pokemon without one, so give this Alpha the flag it stands for: the ordinary AI
@@ -2774,6 +2776,24 @@ static int BattleControllerPlayer_CheckTypeChart(BattleSystem *battleSys, Battle
             &battleCtx->moveStatusFlags);
 
         if (battleCtx->moveStatusFlags & MOVE_STATUS_INEFFECTIVE) {
+            battleCtx->moveFailFlags[battleCtx->attacker].noEffect = TRUE;
+        }
+    } else if (CURRENT_MOVE_DATA.range != RANGE_USER
+        && CURRENT_MOVE_DATA.range != RANGE_USER_SIDE
+        && CURRENT_MOVE_DATA.range != RANGE_FIELD
+        && (battleCtx->battleStatusMask & SYSCTL_IGNORE_IMMUNITIES) == FALSE
+        && (battleCtx->battleStatusMask & SYSCTL_FIRST_OF_MULTI_TURN) == FALSE) {
+        int effectiveType;
+        if (Battler_Ability(battleCtx, battleCtx->attacker) == ABILITY_NORMALIZE) {
+            effectiveType = TYPE_NORMAL;
+        } else if (battleCtx->moveType) {
+            effectiveType = battleCtx->moveType;
+        } else {
+            effectiveType = CURRENT_MOVE_DATA.type;
+        }
+
+        if (TrainerAura_BlocksMoveByImmunity(battleSys, battleCtx, battleCtx->attacker, battleCtx->defender, battleCtx->moveCur, effectiveType)) {
+            battleCtx->moveStatusFlags |= MOVE_STATUS_INEFFECTIVE;
             battleCtx->moveFailFlags[battleCtx->attacker].noEffect = TRUE;
         }
     }

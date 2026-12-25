@@ -859,6 +859,9 @@ ValleyWindworksBuilding_Arc2KahnScene:
     CheckWonBattle VAR_RESULT
     GoToIfEq VAR_RESULT, FALSE, ValleyWindworksBuilding_Arc2KahnLost
     WaitTime 20, VAR_RESULT
+    Message ValleyWindworksBuilding_Text_Arc2KahnAura
+    WaitABPadPress
+    CloseMessage
     PlayCry SPECIES_MINUN
     WaitCry
     ApplyMovement LOCALID_ARC2_KAHN, ValleyWindworksBuilding_Movement_Arc2FaceEast

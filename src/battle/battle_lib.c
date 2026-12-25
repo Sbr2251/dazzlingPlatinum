@@ -28,6 +28,7 @@
 #include "battle/battle_system.h"
 #include "battle/common.h"
 #include "battle/mega_evolution.h"
+#include "battle/trainer_aura.h"
 
 #include "charcode_util.h"
 #include "comm_manager.h"
@@ -2044,6 +2045,8 @@ void BattleContext_InitCounters(BattleSystem *battleSys, BattleContext *battleCt
         battleCtx->megaEvolutionTriggered[i] = FALSE;
         battleCtx->megaEvolutionTrainerUsed[i] = FALSE;
         battleCtx->hasKeyStone[i] = FALSE;
+        battleCtx->trainerAura[i] = TRAINER_AURA_NONE;
+        battleCtx->megaEvolutionCount[i] = 0;
     }
 }
 
@@ -2094,8 +2097,11 @@ static BOOL Battlers_ShareTrainer(BattleSystem *battleSys, int battler1, int bat
 BOOL Battler_CanMegaEvolve(BattleSystem *battleSys, BattleContext *battleCtx, int battler)
 {
     int maxBattlers = BattleSystem_GetMaxBattlers(battleSys);
+    int maxMegaCount = TrainerAura_GetMaxMegaCount(battleCtx, battler);
 
-    if (battleCtx->hasKeyStone[battler] == FALSE || battleCtx->megaEvolutionTrainerUsed[battler]) {
+    if (battleCtx->hasKeyStone[battler] == FALSE
+        || battleCtx->megaEvolutionCount[battler] >= maxMegaCount
+        || battleCtx->megaEvolutionTrainerUsed[battler]) {
         return FALSE;
     }
 
@@ -2106,7 +2112,14 @@ BOOL Battler_CanMegaEvolve(BattleSystem *battleSys, BattleContext *battleCtx, in
         }
     }
 
-    return GetMegaEvolutionData(battleCtx->battleMons[battler].species, battleCtx->battleMons[battler].heldItem) != NULL;
+    const MegaEvolutionData *megaData = GetMegaEvolutionData(
+        battleCtx->battleMons[battler].species,
+        battleCtx->battleMons[battler].heldItem);
+    if (megaData == NULL || battleCtx->battleMons[battler].formNum == megaData->megaForm) {
+        return FALSE;
+    }
+
+    return TRUE;
 }
 
 void BattleContext_SetMegaEvolutionUsed(BattleSystem *battleSys, BattleContext *battleCtx, int battler)
@@ -2117,7 +2130,10 @@ void BattleContext_SetMegaEvolutionUsed(BattleSystem *battleSys, BattleContext *
 
     for (int i = 0; i < maxBattlers; i++) {
         if (Battlers_ShareTrainer(battleSys, battler, i)) {
-            battleCtx->megaEvolutionTrainerUsed[i] = TRUE;
+            battleCtx->megaEvolutionCount[i]++;
+            if (battleCtx->megaEvolutionCount[i] >= TrainerAura_GetMaxMegaCount(battleCtx, i)) {
+                battleCtx->megaEvolutionTrainerUsed[i] = TRUE;
+            }
         }
     }
 }
@@ -2684,6 +2700,14 @@ int BattleSystem_ApplyTypeChart(BattleSystem *battleSys, BattleContext *battleCt
 
     moveType = Move_AbilityAdjustedType(Battler_Ability(battleCtx, attacker), move, moveType);
     movePower = MOVE_DATA(move).power;
+
+    if ((battleCtx->battleStatusMask & SYSCTL_IGNORE_IMMUNITIES) == FALSE
+        && TrainerAura_BlocksMoveByImmunity(battleSys, battleCtx, attacker, defender, move, moveType)) {
+        *moveStatusMask |= MOVE_STATUS_INEFFECTIVE;
+        *moveStatusMask &= ~MOVE_STATUS_NOT_VERY_EFFECTIVE;
+        *moveStatusMask &= ~MOVE_STATUS_SUPER_EFFECTIVE;
+        return 0;
+    }
 
     if ((battleCtx->battleStatusMask & SYSCTL_IGNORE_TYPE_CHECKS) == FALSE && MON_HAS_TYPE(attacker, moveType)) {
         if (Battler_Ability(battleCtx, attacker) == ABILITY_ADAPTABILITY) {
@@ -7215,7 +7239,13 @@ int BattleSystem_CalcMoveDamage(BattleSystem *battleSys,
         damage = damage * 15 / 10;
     }
 
-    return damage + 2;
+    damage += 2;
+
+    if (damage > 0) {
+        damage = TrainerAura_ApplyDamageModifier(battleSys, battleCtx, attacker, defender, move, moveType, moveClass, damage);
+    }
+
+    return damage;
 }
 
 int BattleSystem_CalcDamageVariance(BattleSystem *battleSys, BattleContext *battleCtx, int damage)

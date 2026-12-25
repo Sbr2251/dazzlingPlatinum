@@ -473,6 +473,13 @@ FloaromaTown_GrievingElder_OfferBattle:
     Message FloaromaTown_Text_AldenThankYou
     WaitABPadPress
     CloseMessage
+    GoToIfUnset FLAG_FLOAROMA_MEADOW_PAIR_DONE, FloaromaTown_GrievingElder_Done
+    PlayFanfare SEQ_FANFA4_sseq
+    WaitFanfare
+    Message FloaromaTown_Text_UnlockLastBloom
+    WaitABPadPress
+    CloseMessage
+FloaromaTown_GrievingElder_Done:
     ReleaseAll
     End
 

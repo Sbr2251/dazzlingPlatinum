@@ -2,6 +2,7 @@
 
 #include <nitro.h>
 
+#include "constants/charcode.h"
 #include "constants/field/map_load.h"
 #include "constants/field/script_ranges.h"
 #include "constants/field_base_tiles.h"
@@ -21,6 +22,7 @@
 #include "applications/pokedex/pokedex_main.h"
 #include "applications/pokemon_summary_screen/main.h"
 #include "applications/town_map/main.h"
+#include "battle/trainer_aura.h"
 #include "field/field_system.h"
 #include "overlay005/fieldmap.h"
 #include "overlay005/save_info_window.h"
@@ -74,9 +76,11 @@
 #include "string_gf.h"
 #include "string_list.h"
 #include "string_template.h"
+#include "system.h"
 #include "system_flags.h"
 #include "system_vars.h"
 #include "text.h"
+#include "trainer_aura_menu.h"
 #include "trainer_case.h"
 #include "trainer_info.h"
 #include "union_room.h"
@@ -104,6 +108,7 @@ enum StartMenuOption {
     START_MENU_OPTION_RETIRE,
     // 9 is the female Bag's icon; an option's icon is its value (StartMenu_InitSprites)
     START_MENU_OPTION_ROUTES = 10, // route dex: opens the Town Map on the player's route
+    START_MENU_OPTION_AURAS = 11, // trainer auras: switch equipped passive aura
 };
 
 typedef struct MenuMailData {
@@ -203,8 +208,9 @@ static const StartMenuAction sStartMenuActions[] = {
     [START_MENU_OPTION_OPTIONS]      = { .bankEntry = StartMenu_Text_Options,        .callback = StartMenu_SelectOptions     },
     [START_MENU_OPTION_EXIT]         = { .bankEntry = StartMenu_Text_Exit,           .callback = (void *)MENU_CANCEL         },
     [START_MENU_OPTION_CHAT]         = { .bankEntry = StartMenu_Text_Chat,           .callback = StartMenu_SelectChat        },
-    [START_MENU_OPTION_RETIRE]       = { .bankEntry = StartMenu_Text_Retire,         .callback = StartMenu_SelectRetire      },
-    [START_MENU_OPTION_ROUTES]       = { .bankEntry = StartMenu_Text_Routes,         .callback = StartMenu_SelectRoutes      },
+    [START_MENU_OPTION_RETIRE]       = { .bankEntry = StartMenu_Text_Retire,         .callback = StartMenu_SelectRetire       },
+    [START_MENU_OPTION_ROUTES]       = { .bankEntry = StartMenu_Text_Routes,         .callback = StartMenu_SelectRoutes       },
+    [START_MENU_OPTION_AURAS]        = { .bankEntry = 0,                             .callback = StartMenu_SelectTrainerAuras },
 };
 // clang-format on
 
@@ -280,12 +286,23 @@ BOOL FieldSystem_IsInValidLocation(FieldSystem *fieldSystem)
 #define HIDE_OPTION_CHAT         (1 << 7)
 #define HIDE_OPTION_RETIRE       (1 << 8)
 #define HIDE_OPTION_ROUTES       (1 << 9)
+#define HIDE_OPTION_AURAS        (1 << 10)
 
 // ROUTES opens the Town Map, so it appears once the player has the Town Map key item.
 static u32 StartMenu_GetRoutesHiddenOption(FieldSystem *fieldSystem)
 {
     if (!Bag_CanRemoveItem(SaveData_GetBag(fieldSystem->saveData), ITEM_TOWN_MAP, 1, HEAP_ID_FIELD2)) {
         return HIDE_OPTION_ROUTES;
+    }
+
+    return 0;
+}
+
+// AURAS appears once the player awakens Trainer Auras in Floaroma Meadow.
+static u32 StartMenu_GetAurasHiddenOption(FieldSystem *fieldSystem)
+{
+    if (!TrainerAura_IsSystemAwakened(fieldSystem->saveData)) {
+        return HIDE_OPTION_AURAS;
     }
 
     return 0;
@@ -402,33 +419,34 @@ static u32 StartMenu_GetNormalHiddenOptions(FieldSystem *fieldSystem)
     hideFlags |= HIDE_OPTION_CHAT;
     hideFlags |= HIDE_OPTION_RETIRE;
     hideFlags |= StartMenu_GetRoutesHiddenOption(fieldSystem);
+    hideFlags |= StartMenu_GetAurasHiddenOption(fieldSystem);
 
     return hideFlags;
 }
 
 static u32 StartMenu_GetSafariHiddenOptions(FieldSystem *fieldSystem)
 {
-    return HIDE_OPTION_SAVE | HIDE_OPTION_CHAT | StartMenu_GetRoutesHiddenOption(fieldSystem);
+    return HIDE_OPTION_SAVE | HIDE_OPTION_CHAT | HIDE_OPTION_AURAS | StartMenu_GetRoutesHiddenOption(fieldSystem);
 }
 
 static u32 StartMenu_GetPalParkHiddenOptions(FieldSystem *fieldSystem)
 {
-    return HIDE_OPTION_SAVE | HIDE_OPTION_CHAT | HIDE_OPTION_BAG | HIDE_OPTION_ROUTES;
+    return HIDE_OPTION_SAVE | HIDE_OPTION_CHAT | HIDE_OPTION_BAG | HIDE_OPTION_ROUTES | HIDE_OPTION_AURAS;
 }
 
 static u32 StartMenu_GetBattleTowerSalonHiddenOptions(FieldSystem *fieldSystem)
 {
-    return HIDE_OPTION_POKEDEX | HIDE_OPTION_BAG | HIDE_OPTION_SAVE | HIDE_OPTION_CHAT | HIDE_OPTION_RETIRE | HIDE_OPTION_ROUTES;
+    return HIDE_OPTION_POKEDEX | HIDE_OPTION_BAG | HIDE_OPTION_SAVE | HIDE_OPTION_CHAT | HIDE_OPTION_RETIRE | HIDE_OPTION_ROUTES | HIDE_OPTION_AURAS;
 }
 
 static u32 StartMenu_GetUnionRoomHiddenOptions(FieldSystem *fieldSystem)
 {
-    return HIDE_OPTION_SAVE | HIDE_OPTION_RETIRE | HIDE_OPTION_ROUTES;
+    return HIDE_OPTION_SAVE | HIDE_OPTION_RETIRE | HIDE_OPTION_ROUTES | HIDE_OPTION_AURAS;
 }
 
 static u32 StartMenu_GetColosseumHiddenOptions(FieldSystem *fieldSystem)
 {
-    return HIDE_OPTION_SAVE | HIDE_OPTION_POKEDEX | HIDE_OPTION_CHAT | HIDE_OPTION_RETIRE | HIDE_OPTION_ROUTES;
+    return HIDE_OPTION_SAVE | HIDE_OPTION_POKEDEX | HIDE_OPTION_CHAT | HIDE_OPTION_RETIRE | HIDE_OPTION_ROUTES | HIDE_OPTION_AURAS;
 }
 
 static BOOL StartMenu_Main(FieldTask *fieldTask)
@@ -523,6 +541,18 @@ static BOOL StartMenu_Main(FieldTask *fieldTask)
             menu->state = START_MENU_STATE_SELECT;
         }
         break;
+    case START_MENU_STATE_TRAINER_AURAS:
+        if (JOY_NEW(PAD_BUTTON_X)) {
+            sub_0203B2EC(menu, fieldSystem);
+            Heap_Free(menu);
+            MapObjectMan_UnpauseAllMovement(fieldSystem->mapObjMan);
+            return TRUE;
+        }
+
+        StartMenu_InitMenu(fieldTask);
+        StartMenu_PrintBallCount(fieldTask);
+        menu->state = START_MENU_STATE_SELECT;
+        break;
     }
 
     if (menu->menu != NULL) {
@@ -543,10 +573,22 @@ static void StartMenu_InitMenu(FieldTask *fieldTask)
     StartMenu *menu = FieldTask_GetEnv(fieldTask);
     u32 optionCount = StartMenu_MakeOptionList(menu, menu->options);
 
-    // Eight options (with ROUTES) only fit between the frame edges at 22 pixels per option.
-    menu->itemHeight = optionCount * 24 > (HW_LCD_HEIGHT - 2 * TILE_HEIGHT_PIXELS) ? 22 : 24;
+    // Seven or fewer options fit at 24 px each; 8 options (with ROUTES) need 22 px;
+    // 9 options (with ROUTES + AURAS) need 19 px so every row fits inside the 176 px frame interior.
+    if (optionCount * 24 <= (HW_LCD_HEIGHT - 2 * TILE_HEIGHT_PIXELS)) {
+        menu->itemHeight = 24;
+    } else if (optionCount * 22 <= (HW_LCD_HEIGHT - 2 * TILE_HEIGHT_PIXELS)) {
+        menu->itemHeight = 22;
+    } else {
+        menu->itemHeight = 19;
+    }
 
-    Window_Add(fieldSystem->bgConfig, &menu->primaryWindow, BG_LAYER_MAIN_3, 20, 1, 11, optionCount * menu->itemHeight / TILE_HEIGHT_PIXELS, 12, BASE_TILE_MESSAGE_WINDOW - 11 * 22);
+    u8 windowHeightTiles = (u8)((optionCount * menu->itemHeight + TILE_HEIGHT_PIXELS - 1) / TILE_HEIGHT_PIXELS);
+    if (windowHeightTiles > (HW_LCD_HEIGHT / TILE_HEIGHT_PIXELS) - 2) {
+        windowHeightTiles = (HW_LCD_HEIGHT / TILE_HEIGHT_PIXELS) - 2;
+    }
+
+    Window_Add(fieldSystem->bgConfig, &menu->primaryWindow, BG_LAYER_MAIN_3, 20, 1, 11, windowHeightTiles, 12, BASE_TILE_MESSAGE_WINDOW - 11 * 22);
     LoadStandardWindowGraphics(fieldSystem->bgConfig, BG_LAYER_MAIN_3, BASE_TILE_STANDARD_WINDOW_FRAME, 11, STANDARD_WINDOW_FIELD, HEAP_ID_FIELD2);
     Window_DrawStandardFrame(&menu->primaryWindow, TRUE, BASE_TILE_STANDARD_WINDOW_FRAME, 11);
 
@@ -568,6 +610,17 @@ static void StartMenu_InitMenu(FieldTask *fieldTask)
             String_Free(fmtString);
             String_Free(string);
             StringTemplate_Free(template);
+        } else if (menu->options[i] == START_MENU_OPTION_AURAS) {
+            String *string = String_Init(8, HEAP_ID_FIELD2);
+
+            String_AppendChar(string, CHAR_A);
+            String_AppendChar(string, CHAR_U);
+            String_AppendChar(string, CHAR_R);
+            String_AppendChar(string, CHAR_A);
+            String_AppendChar(string, CHAR_S);
+            StringList_AddFromString(menu->menuOptions, string, menu->options[i]);
+
+            String_Free(string);
         } else {
             StringList_AddFromMessageBank(menu->menuOptions, loader, sStartMenuActions[menu->options[i]].bankEntry, menu->options[i]);
         }
@@ -595,7 +648,8 @@ static void StartMenu_InitMenu(FieldTask *fieldTask)
         template.loopAround = FALSE;
     }
 
-    menu->menu = Menu_New(&template, 28, 4, menu->cursorPos, HEAP_ID_FIELD2, PAD_BUTTON_B | PAD_BUTTON_X);
+    u8 textYOffset = menu->itemHeight <= 19 ? 2 : 4;
+    menu->menu = Menu_New(&template, 28, textYOffset, menu->cursorPos, HEAP_ID_FIELD2, PAD_BUTTON_B | PAD_BUTTON_X);
 
     Window_ScheduleCopyToVRAM(&menu->primaryWindow);
     StartMenu_InitSprites(menu, menu->options, optionCount, TrainerInfo_Gender(SaveData_GetTrainerInfo(fieldSystem->saveData)));
@@ -619,6 +673,7 @@ static u32 StartMenu_MakeOptionList(StartMenu *menu, u8 *listOut)
     ADD_OPTION_IF_NOT_HIDDEN(START_MENU_OPTION_POKEMON, HIDE_OPTION_POKEMON);
     ADD_OPTION_IF_NOT_HIDDEN(START_MENU_OPTION_BAG, HIDE_OPTION_BAG);
     ADD_OPTION_IF_NOT_HIDDEN(START_MENU_OPTION_TRAINER_CASE, HIDE_OPTION_TRAINER_CASE);
+    ADD_OPTION_IF_NOT_HIDDEN(START_MENU_OPTION_AURAS, HIDE_OPTION_AURAS);
     ADD_OPTION_IF_NOT_HIDDEN(START_MENU_OPTION_SAVE, HIDE_OPTION_SAVE);
     ADD_OPTION_IF_NOT_HIDDEN(START_MENU_OPTION_OPTIONS, HIDE_OPTION_OPTIONS);
     ADD_OPTION_IF_NOT_HIDDEN(START_MENU_OPTION_EXIT, HIDE_OPTION_EXIT);
@@ -781,14 +836,19 @@ static void StartMenu_InitSprites(StartMenu *menu, u8 *options, u32 optionCount,
     SpriteResourceManager_LoadAnimation(&menu->spriteManager, narc, icons_anim_NANR, FALSE, 13529);
     SpriteResourceManager_LoadTiles(&menu->spriteManager, narc, icons_NCGR, FALSE, NNS_G2D_VRAM_TYPE_2DMAIN, 13529);
 
+    u8 baseY = menu->itemHeight <= 19 ? 18 : 20;
+
     for (u32 i = 0; i < optionCount; i++) {
         SpriteTemplate template;
 
         template = sSpriteTemplates[ICON_TEMPLATE];
-        template.y += menu->itemHeight * i;
+        template.y = baseY + menu->itemHeight * i;
 
         if (options[i] == START_MENU_OPTION_BAG && gender == GENDER_FEMALE) {
             template.animIdx = 9 * ICON_ANIM_COUNT;
+        } else if (options[i] == START_MENU_OPTION_AURAS) {
+            // Reuse Trainer Case's badge/card icon so we never index past icons_anim's 11 icons.
+            template.animIdx = START_MENU_OPTION_TRAINER_CASE * ICON_ANIM_COUNT;
         } else {
             template.animIdx = options[i] * ICON_ANIM_COUNT;
         }
@@ -826,7 +886,8 @@ static void StartMenu_SetCursorPos(StartMenu *menu, u32 pos)
 {
     Sprite *sprite = menu->sprites[CURSOR_SPRITE_INDEX]->sprite;
     VecFx32 position = *(Sprite_GetPosition(sprite));
-    position.y = (20 + menu->itemHeight * pos) * FX32_ONE;
+    u8 baseY = menu->itemHeight <= 19 ? 18 : 20;
+    position.y = (baseY + menu->itemHeight * pos) * FX32_ONE;
 
     Sprite_SetPosition(sprite, &position);
 }
@@ -1358,6 +1419,23 @@ static BOOL StartMenu_ExitTrainerCase(FieldTask *fieldTask)
     FieldSystem_StartFieldMap(fieldSystem);
 
     menu->state = START_MENU_STATE_REINIT;
+
+    return FALSE;
+}
+
+BOOL StartMenu_SelectTrainerAuras(FieldTask *fieldTask)
+{
+    FieldSystem *fieldSystem = FieldTask_GetFieldSystem(fieldTask);
+    StartMenu *menu = FieldTask_GetEnv(fieldTask);
+
+    StartMenu_Close(menu);
+    Window_EraseStandardFrame(&menu->primaryWindow, TRUE);
+    Bg_ScheduleTilemapTransfer(menu->primaryWindow.bgConfig, menu->primaryWindow.bgLayer);
+    Window_Remove(&menu->primaryWindow);
+    StartMenu_EraseBallCount(fieldTask);
+
+    menu->state = START_MENU_STATE_TRAINER_AURAS;
+    FieldTask_OpenTrainerAuraMenu(fieldSystem);
 
     return FALSE;
 }

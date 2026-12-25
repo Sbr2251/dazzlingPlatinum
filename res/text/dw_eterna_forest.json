@@ -54,6 +54,17 @@
         "bridge. Cross while the\n",
         "honey holds."
       ]
+    },
+    {
+      "id": "DWEternaForest_Text_UnlockHiveGuard",
+      "en_US": [
+        "Unlocked Trainer Aura:\n",
+        "HIVE GUARD!\r",
+        "Your team takes 10% less damage\n",
+        "from physical attacks.\r",
+        "Swap your equipped Aura anytime\n",
+        "from X → AURAS!"
+      ]
     }
   ]
 }
