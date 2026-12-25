@@ -676,14 +676,15 @@ def compare(name):
 WOKE='forest has been'
 def _gym(name,progress=29,**kw):
     kw.setdefault('free',('ITEM_TM86',))
-    p,f=make('gardenia-'+name,vars=[('VAR_ARC2_PROGRESS',progress),('VAR_ETERNA_GYM_TRAINERS_BEATEN',3)],items=[('ITEM_RESONATOR',1)],flags=[('FLAG_RECEIVED_GARDENIA_TM86',0),('FLAG_CINE_VISITED_ETERNA',1)],**kw)
+    p,f=make('gardenia-'+name,vars=[('VAR_ARC2_PROGRESS',progress),('VAR_ETERNA_GYM_TRAINERS_BEATEN',3),('VAR_ETERNA_GYM_FLOWER_CLOCK_STATE',3)],items=[('ITEM_RESONATOR',1)],flags=[('FLAG_RECEIVED_GARDENIA_TM86',0),('FLAG_CINE_VISITED_ETERNA',1)],**kw)
     g=G('gardenia-'+name,p);warp(g,'MAP_HEADER_ETERNA_CITY_GYM',11,4);g.run();return g,f
 def _gardenia(g):
     g.cmd(cmd='talk',localid='LOCALID_GARDENIA');st,tr=g.run(win=True);st=g.state(vars=['VAR_ARC2_PROGRESS'],bag=['ITEM_TM86'],flags=['FLAG_RECEIVED_GARDENIA_TM86'])
     return st['vars']['VAR_ARC2_PROGRESS'],st['bag']['ITEM_TM86'],sum(WOKE in t for t in tr),tr
 def _leave_gym(g):
-    # The flower clock is a puzzle of its own, so start at the door mat and walk out for real.
-    warp(g,'MAP_HEADER_ETERNA_CITY_GYM',11,25,'DIR_SOUTH');g.run()
+    # The win turns the flower clock once more, and only then does a path run from Gardenia to the door.
+    assert g.state(vars=['VAR_ETERNA_GYM_FLOWER_CLOCK_STATE'])['vars']['VAR_ETERNA_GYM_FLOWER_CLOCK_STATE']==4
+    _to(g,'z',25);p=g.state()['player'];assert (p['x'],p['z'])==(11,25),('no way through the clock',p)
     g.c.cmd({"cmd":"press","keys":["DOWN"],"frames":60});g.c.cmd({"cmd":"step","frames":60});st,tr=g.run(win=True)
     assert st['map']=='MAP_HEADER_ETERNA_CITY',(st['map'],tr)
     return g.state(vars=['VAR_ARC2_PROGRESS'])['vars']['VAR_ARC2_PROGRESS'],tr
