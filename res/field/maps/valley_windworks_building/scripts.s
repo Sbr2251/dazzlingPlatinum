@@ -15,6 +15,7 @@
 #define LOCALID_ARC2_CYRUS 9
 #define LOCALID_ARC2_MINUN 10
 #define FLAG_ARC2_FLOAROMA_MINUN_FLED FLAG_ARC2_FLOAROMA_A
+#define FLAG_WINDWORKS_KAHN_DEFEATED  FLAG_ARC2_FLOAROMA_C
 
 // Arc 2, workstream echo (R3): the Resonator echo at the cold site (S8 Echo stage). From the second calmed totem on
 // (FLAG_TOTEM_VESPIQUEN_DEFEATED) and with the Resonator, examining the bolt holes replays the site once, as ghosts
@@ -51,6 +52,7 @@
     ScriptEntry ValleyWindworksBuilding_Arc2BoltHoles
     ScriptEntry ValleyWindworksBuilding_Arc2Generator
     ScriptEntry ValleyWindworksBuilding_Arc2DragMarks
+    ScriptEntry ValleyWindworksBuilding_Arc2KahnScene
     ScriptEntryEnd
 
 ValleyWindworksBuilding_OnTransition:
@@ -59,10 +61,16 @@ ValleyWindworksBuilding_OnTransition:
     SetFlag FLAG_MAP_LOCAL_0x3E
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_16
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_17
+    SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_18
+    SetVar VAR_MAP_LOCAL_0x03, 0
     CallIfEq VAR_ARC2_PROGRESS, 21, ValleyWindworksBuilding_Arc2ShowAliceCyrus
     GoToIfLt VAR_ARC2_PROGRESS, 21, ValleyWindworksBuilding_Arc2TransitionEnd
     GoToIfSet FLAG_ARC2_FLOAROMA_MINUN_FLED, ValleyWindworksBuilding_Arc2TransitionEnd
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_17
+    GoToIfNe VAR_ARC2_PROGRESS, 21, ValleyWindworksBuilding_Arc2TransitionEnd
+    GoToIfSet FLAG_WINDWORKS_KAHN_DEFEATED, ValleyWindworksBuilding_Arc2TransitionEnd
+    ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_18
+    SetVar VAR_MAP_LOCAL_0x03, 1
 ValleyWindworksBuilding_Arc2TransitionEnd:
     End
 
@@ -810,4 +818,80 @@ ValleyWindworksBuilding_Movement_EchoMinunCalls:
     JumpOnSpotFastSouth
     Delay8
     JumpOnSpotFastSouth
+    EndMovement
+
+// Arc 2, Rank 1: Eclipse Kahn boss battle ("I came back for it.") at VAR_ARC2_PROGRESS == 21.
+ValleyWindworksBuilding_Arc2KahnScene:
+    LockAll
+    SetVar VAR_MAP_LOCAL_0x03, 0
+    BufferCounterpartName 7
+    GetPlayerMapPos VAR_0x8004, VAR_0x8005
+    CallIfEq VAR_0x8005, 16, ValleyWindworksBuilding_Arc2KahnPlayerStepIn
+    PlayCry SPECIES_MINUN
+    WaitCry
+    WaitTime 20, VAR_RESULT
+    Message ValleyWindworksBuilding_Text_Arc2KahnEasy
+    WaitABPadPress
+    CloseMessage
+    ApplyMovement LOCALID_ARC2_KAHN, ValleyWindworksBuilding_Movement_Arc2KahnNoticePlayer
+    WaitMovement
+    Message ValleyWindworksBuilding_Text_Arc2KahnBlocking
+    WaitABPadPress
+    CloseMessage
+    PlayCry SPECIES_MINUN
+    WaitCry
+    Message ValleyWindworksBuilding_Text_Arc2KahnCameBack
+    WaitABPadPress
+    CloseMessage
+    Message ValleyWindworksBuilding_Text_Arc2AliceEclipse
+    WaitABPadPress
+    CloseMessage
+    Message ValleyWindworksBuilding_Text_Arc2KahnLeader
+    WaitABPadPress
+    CloseMessage
+    StartTrainerBattle TRAINER_DUMMY_054
+    CheckWonBattle VAR_RESULT
+    GoToIfEq VAR_RESULT, FALSE, ValleyWindworksBuilding_Arc2KahnLost
+    WaitTime 20, VAR_RESULT
+    PlayCry SPECIES_MINUN
+    WaitCry
+    ApplyMovement LOCALID_ARC2_KAHN, ValleyWindworksBuilding_Movement_Arc2FaceEast
+    WaitMovement
+    Message ValleyWindworksBuilding_Text_Arc2KahnSameCage
+    WaitABPadPress
+    CloseMessage
+    ApplyMovement LOCALID_ARC2_KAHN, ValleyWindworksBuilding_Movement_Arc2FaceWest
+    WaitMovement
+    Message ValleyWindworksBuilding_Text_Arc2KahnDontPutBack
+    WaitABPadPress
+    CloseMessage
+    FadeScreenOut
+    WaitFadeScreen
+    RemoveObject LOCALID_ARC2_KAHN
+    SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_18
+    SetFlag FLAG_WINDWORKS_KAHN_DEFEATED
+    FadeScreenIn
+    WaitFadeScreen
+    ReleaseAll
+    End
+
+ValleyWindworksBuilding_Arc2KahnPlayerStepIn:
+    ApplyMovement LOCALID_PLAYER, ValleyWindworksBuilding_Movement_Arc2PlayerStepNorth
+    WaitMovement
+    Return
+
+ValleyWindworksBuilding_Arc2KahnLost:
+    BlackOutFromBattle
+    ReleaseAll
+    End
+
+    .balign 4, 0
+ValleyWindworksBuilding_Movement_Arc2PlayerStepNorth:
+    WalkNormalNorth
+    EndMovement
+
+    .balign 4, 0
+ValleyWindworksBuilding_Movement_Arc2KahnNoticePlayer:
+    EmoteExclamationMark
+    FaceSouth
     EndMovement

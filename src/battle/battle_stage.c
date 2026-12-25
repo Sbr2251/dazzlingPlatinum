@@ -2355,7 +2355,7 @@ static void SubmitBdspFrame(void)
             else if (mapId == MAP_HEADER_VEILSTONE_CITY_GYM) frame.gen5ArenaKind = 18;
             else if (mapId == MAP_HEADER_PASTORIA_CITY_GYM) frame.gen5ArenaKind = 19;
             else if (mapId == MAP_HEADER_HEARTHOME_CITY_GYM_ENTRANCE_ROOM || mapId == MAP_HEADER_HEARTHOME_CITY_GYM_TRAINER_ROOM_1 || mapId == MAP_HEADER_HEARTHOME_CITY_GYM_TRAINER_ROOM_2 || mapId == MAP_HEADER_HEARTHOME_CITY_GYM_LEADER_ROOM) frame.gen5ArenaKind = 20;
-            else if (mapId == MAP_HEADER_CANALAVE_CITY_GYM) frame.gen5ArenaKind = 21;
+            else if (mapId == MAP_HEADER_CANALAVE_CITY_GYM || mapId == MAP_HEADER_VALLEY_WINDWORKS_BUILDING || mapId == MAP_HEADER_TEAM_GALACTIC_ETERNA_BUILDING_1F || mapId == MAP_HEADER_TEAM_GALACTIC_ETERNA_BUILDING_2F || mapId == MAP_HEADER_TEAM_GALACTIC_ETERNA_BUILDING_3F || mapId == MAP_HEADER_TEAM_GALACTIC_ETERNA_BUILDING_4F) frame.gen5ArenaKind = 21;
             else if (mapId == MAP_HEADER_CANALAVE_YACHT_1F || mapId == MAP_HEADER_CANALAVE_YACHT_2F || mapId == MAP_HEADER_CANALAVE_YACHT_3F) frame.gen5ArenaKind = 14;
             else if (mapId == MAP_HEADER_SNOWPOINT_CITY_GYM) frame.gen5ArenaKind = 22;
             else if (mapId == MAP_HEADER_SUNYSHORE_CITY_GYM_ROOM_1 || mapId == MAP_HEADER_SUNYSHORE_CITY_GYM_ROOM_2 || mapId == MAP_HEADER_SUNYSHORE_CITY_GYM_ROOM_3) frame.gen5ArenaKind = 23;

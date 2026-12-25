@@ -286,8 +286,11 @@ Gym order (changed from stock): **1 Canalave (Cheren)**, **2 Eterna (Gardenia)**
      Tower Summit Hitmonlee Totem** & Alice inventing the **Resonator**.
    - **North to Eterna City (Gym 2 & Demo Finale):** **Verity Bluffs** (1st leak + Cyrus recognizing Eclipse's
      machine) → **Floaroma Town** (Garius casually chatting with an elderly local by the flowers—zero guilt or
-     defensiveness, just his normal impatient rival tone—planting his quiet curiosity for Playthrough 2) → Valley
-     Windworks & Route 205 → **Eterna Forest (Vespiquen Totem)** → **Eterna City (Gym 2 Gardenia)**.
+     defensiveness, just his normal impatient rival tone—planting his quiet curiosity for Playthrough 2; optional
+     Veteran Alden battle by the flowers once Garius leaves; **Floaroma Meadow** keepers' paired-signal Double Battle
+     calibrating Alice's reader before the evening Windworks briefing where both Garius and Cyrus hear the plan) →
+     **Valley Windworks** (Eclipse Kahn boss battle) & Route 205 → **Eterna Forest (Vespiquen Totem)** → **Eterna City
+     (Gym 2 Gardenia)**.
    - **Public Release Climax — *The Eclipse Haven* (replaces vanilla Team Galactic in Eterna):**
      - Gardenia asks for help checking the "shelter" where grieving trainers' Pokémon never get adopted; undercover
        janitor **Looker** unlocks the service door.

@@ -2,11 +2,12 @@
 #include "res/text/bank/floaroma_meadow.h"
 #include "res/field/maps/locals/floaroma_meadow.h"
 
+#define FLAG_FLOAROMA_MEADOW_PAIR_DONE FLAG_ARC2_FLOAROMA_D
 
     ScriptEntry FloaromaMeadow_OnTransition
     ScriptEntry FloaromaMeadow_CoordEvent_Grunts
-    ScriptEntry FloaromaMeadow_Grunt_Unused_West
-    ScriptEntry FloaromaMeadow_Grunt_Unused_East
+    ScriptEntry FloaromaMeadow_KeeperWest
+    ScriptEntry FloaromaMeadow_KeeperEast
     ScriptEntry FloaromaMeadow_PokefanM
     ScriptEntry FloaromaMeadow_Dummy6
     ScriptEntry FloaromaMeadow_ItemWorksKey
@@ -15,22 +16,83 @@
 FloaromaMeadow_OnTransition:
     SetFlag FLAG_FIRST_ARRIVAL_FLOAROMA_MEADOW
     SetFlag FLAG_MAP_LOCAL_0x3F
+    SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_16
+    SetVar VAR_MAP_LOCAL_0x01, 0
+    GoToIfNe VAR_ARC2_PROGRESS, 19, FloaromaMeadow_OnTransitionEnd
+    GoToIfSet FLAG_FLOAROMA_MEADOW_PAIR_DONE, FloaromaMeadow_OnTransitionEnd
+    ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_16
+    SetVar VAR_MAP_LOCAL_0x01, 1
+FloaromaMeadow_OnTransitionEnd:
     End
 
 FloaromaMeadow_CoordEvent_Grunts:
-    // Arc 2: unreachable (no coord event, no grunts)
-    End
     LockAll
-    Call FloaromaMeadow_GruntsNoticePlayer
-    StartTrainerBattle TRAINER_GALACTIC_GRUNT_FLOAROMA_MEADOW_1
+    ApplyMovement LOCALID_PLAYER, FloaromaMeadow_Movement_PlayerFaceNorth
+    ApplyMovement LOCALID_MEADOW_KEEPER_WEST, FloaromaMeadow_Movement_KeeperNoticePlayer
+    ApplyMovement LOCALID_MEADOW_KEEPER_EAST, FloaromaMeadow_Movement_KeeperNoticePlayer
+    WaitMovement
+    GoTo FloaromaMeadow_MeadowPairEncounter
+
+FloaromaMeadow_KeeperWest:
+FloaromaMeadow_KeeperEast:
+    PlaySE SE_CONFIRM_sseq_3
+    LockAll
+    FacePlayer
+    GoTo FloaromaMeadow_MeadowPairEncounter
+
+FloaromaMeadow_MeadowPairEncounter:
+    Message FloaromaMeadow_Text_BramIntro
+    Message FloaromaMeadow_Text_FernIntro
+    CloseMessage
+    CheckHasTwoAliveMons VAR_RESULT
+    GoToIfEq VAR_RESULT, FALSE, FloaromaMeadow_SingleMonFallback
+    StartTrainerBattle TRAINER_DUMMY_050, TRAINER_DUMMY_051
     CheckWonBattle VAR_RESULT
     GoToIfEq VAR_RESULT, FALSE, FloaromaMeadow_BlackOut
-    Call FloaromaMeadow_DefeatedGrunt1
-    StartTrainerBattle TRAINER_GALACTIC_GRUNT_FLOAROMA_MEADOW_2
+    GoTo FloaromaMeadow_PostBattle
+
+FloaromaMeadow_SingleMonFallback:
+    StartTrainerBattle TRAINER_DUMMY_050
     CheckWonBattle VAR_RESULT
     GoToIfEq VAR_RESULT, FALSE, FloaromaMeadow_BlackOut
-    Call FloaromaMeadow_DefeatedGrunts
-    SetFlag FLAG_ALT_MUSIC_FLOAROMA_MEADOW
+    HealParty
+    StartTrainerBattle TRAINER_DUMMY_051
+    CheckWonBattle VAR_RESULT
+    GoToIfEq VAR_RESULT, FALSE, FloaromaMeadow_BlackOut
+
+FloaromaMeadow_PostBattle:
+    PlayCry SPECIES_HERDIER
+    WaitCry
+    WaitTime 15, VAR_RESULT
+    PlayCry SPECIES_SKIDDO
+    WaitCry
+    Message FloaromaMeadow_Text_BramPostBattle
+    PlaySE SEQ_SE_DP_BEEP_sseq
+    WaitSE SEQ_SE_DP_BEEP_sseq
+    Message FloaromaMeadow_Text_ReaderSteady
+    Message FloaromaMeadow_Text_FernPostBattle
+    CanFitItem ITEM_HONEY, 3, VAR_RESULT
+    GoToIfEq VAR_RESULT, FALSE, FloaromaMeadow_KeepersBagFull
+    SetVar VAR_0x8004, ITEM_HONEY
+    SetVar VAR_0x8005, 3
+    CallCommonScript CommonScript_AddItemQuantityNoLineFeed
+    GoTo FloaromaMeadow_FinishKeepers
+
+FloaromaMeadow_KeepersBagFull:
+    Message FloaromaMeadow_Text_KeepersBagFull
+    WaitButton
+
+FloaromaMeadow_FinishKeepers:
+    CloseMessage
+    SetFlag FLAG_FLOAROMA_MEADOW_PAIR_DONE
+    SetVar VAR_MAP_LOCAL_0x01, 0
+    FadeScreenOut
+    WaitFadeScreen
+    RemoveObject LOCALID_MEADOW_KEEPER_WEST
+    RemoveObject LOCALID_MEADOW_KEEPER_EAST
+    SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_16
+    FadeScreenIn
+    WaitFadeScreen
     ReleaseAll
     End
 
@@ -40,123 +102,15 @@ FloaromaMeadow_BlackOut:
     End
 
     .balign 4, 0
-FloaromaMeadow_Movement_GruntNoticePlayer:
+FloaromaMeadow_Movement_PlayerFaceNorth:
+    FaceNorth
+    EndMovement
+
+    .balign 4, 0
+FloaromaMeadow_Movement_KeeperNoticePlayer:
     WalkOnSpotNormalSouth
     EmoteExclamationMark
     EndMovement
-
-    .balign 4, 0
-FloaromaMeadow_Movement_GruntWestWalkOnSpotEast:
-    WalkOnSpotNormalEast
-    EndMovement
-
-    .balign 4, 0
-FloaromaMeadow_Movement_GruntWestWalkOnSpotSouth:
-    WalkOnSpotNormalSouth
-    EndMovement
-
-FloaromaMeadow_Movement_Unused:
-    WalkNormalNorth 9
-    EndMovement
-
-FloaromaMeadow_Movement_Unused2:
-    WalkNormalNorth 9
-    EndMovement
-
-    .balign 4, 0
-FloaromaMeadow_Movement_PokefanMWalkToPlayerX12:
-    WalkNormalSouth
-    WalkOnSpotNormalEast
-    Delay8 3
-    WalkOnSpotNormalSouth
-    EndMovement
-
-    .balign 4, 0
-FloaromaMeadow_Movement_PokefanMWalkToPlayerX13:
-    WalkNormalSouth
-    WalkOnSpotNormalEast
-    Delay8 3
-    WalkNormalEast
-    WalkOnSpotNormalSouth
-    EndMovement
-
-FloaromaMeadow_GruntsNoticePlayer:
-    Message FloaromaMeadow_Text_HandOverThatHoney
-    Message FloaromaMeadow_Text_DoAsWeSay
-    ApplyMovement LOCALID_GRUNT_M_WEST, FloaromaMeadow_Movement_GruntNoticePlayer
-    ApplyMovement LOCALID_GRUNT_M_EAST, FloaromaMeadow_Movement_GruntNoticePlayer
-    WaitMovement
-    Message FloaromaMeadow_Text_WhatllWeDo
-    Message FloaromaMeadow_Text_EnsureTheBratStaysQuiet
-    CloseMessage
-    Return
-
-FloaromaMeadow_DefeatedGrunt1:
-    ApplyMovement LOCALID_GRUNT_M_WEST, FloaromaMeadow_Movement_GruntWestWalkOnSpotEast
-    WaitMovement
-    Message FloaromaMeadow_Text_ThisIsSoLame
-    CloseMessage
-    ApplyMovement LOCALID_GRUNT_M_WEST, FloaromaMeadow_Movement_GruntWestWalkOnSpotSouth
-    WaitMovement
-    Message FloaromaMeadow_Text_ImUpNextHeheheh
-    CloseMessage
-    Return
-
-FloaromaMeadow_DefeatedGrunts:
-    Message FloaromaMeadow_Text_LetsGetBackToWindworks
-    CloseMessage
-    FadeScreenOut
-    WaitFadeScreen
-    RemoveObject LOCALID_GRUNT_M_WEST
-    RemoveObject LOCALID_GRUNT_M_EAST
-    SetVar VAR_FLOAROMA_MEADOW_STATE, 1
-    FadeScreenIn
-    WaitFadeScreen
-    ClearFlag FLAG_HIDE_FLOAROMA_MEADOW_WORKS_KEY
-    AddObject LOCALID_ITEM_WORKS_KEY
-    GetPlayerMapPos VAR_0x8004, VAR_0x8005
-    CallIfEq VAR_0x8004, 12, FloaromaMeadow_PokefanMWalkToPlayerX12
-    CallIfEq VAR_0x8004, 13, FloaromaMeadow_PokefanMWalkToPlayerX13
-    RemoveObject LOCALID_ITEM_WORKS_KEY
-    Message FloaromaMeadow_Text_KeyMustBeForWindworks
-    SetVar VAR_0x8004, ITEM_WORKS_KEY
-    SetVar VAR_0x8005, 1
-    CallCommonScript CommonScript_AddItemQuantity
-    SetFlag FLAG_OBTAINED_FLOAROMA_MEADOW_WORKS_KEY
-    Message FloaromaMeadow_Text_ThankYouTakeALot
-    SetVar VAR_0x8004, ITEM_HONEY
-    SetVar VAR_0x8005, 10
-    GoToIfCannotFitItem VAR_0x8004, VAR_0x8005, VAR_RESULT, FloaromaMeadow_CantGiveHoneyBagIsFull
-    CallCommonScript CommonScript_AddItemQuantity
-    Message FloaromaMeadow_Text_SlatherHoneyOnATree
-    GoTo FloaromaMeadow_DefeatedGruntsReturn
-
-FloaromaMeadow_CantGiveHoneyBagIsFull:
-    Message FloaromaMeadow_Text_YourBagsFull
-FloaromaMeadow_DefeatedGruntsReturn:
-    SetFlag FLAG_DEFEATED_FLOAROMA_MEADOW_GRUNTS
-    WaitButton
-    CloseMessage
-    Return
-
-FloaromaMeadow_PokefanMWalkToPlayerX12:
-    ApplyMovement LOCALID_POKEFAN_M, FloaromaMeadow_Movement_PokefanMWalkToPlayerX12
-    WaitMovement
-    Return
-
-FloaromaMeadow_PokefanMWalkToPlayerX13:
-    ApplyMovement LOCALID_POKEFAN_M, FloaromaMeadow_Movement_PokefanMWalkToPlayerX13
-    WaitMovement
-    Return
-
-FloaromaMeadow_Unused:
-    BlackOutFromBattle
-    ReleaseAll
-    End
-
-FloaromaMeadow_Grunt_Unused_West:
-FloaromaMeadow_Grunt_Unused_East:
-    End
 
 FloaromaMeadow_PokefanM:
     PlaySE SE_CONFIRM_sseq_3
