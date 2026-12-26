@@ -230,15 +230,15 @@ def daemon(args):
     server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     game = None
     try:
-        server.bind(sock_path)
-        os.chmod(sock_path, 0o600)
-        server.listen(8)
         with open(pid_path, "w", encoding="ascii") as f:
             f.write(str(os.getpid()) + "\n")
         game = Game(args.game, args.name, args.save, args.fast_boot, rtc=args.rtc, seed=args.seed,
                     sim_config=args.sim_config, prj_config=args.prj_config)
         # Proves that the first control point has been reached before start returns.
         ready = game.command({"cmd": "state"})
+        server.bind(sock_path)
+        os.chmod(sock_path, 0o600)
+        server.listen(8)
         running = True
         while running:
             conn, _ = server.accept()
@@ -269,7 +269,10 @@ def daemon(args):
                         reply = {"ok": False, "error": "unknown daemon action"}
                 except Exception as exc:
                     reply = {"ok": False, "error": str(exc)}
-                conn.sendall(json.dumps(reply, separators=(",", ":")).encode() + b"\n")
+                try:
+                    conn.sendall(json.dumps(reply, separators=(",", ":")).encode() + b"\n")
+                except (BrokenPipeError, OSError):
+                    pass
     finally:
         if game is not None:
             game.close()

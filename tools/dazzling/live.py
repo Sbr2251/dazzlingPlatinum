@@ -326,6 +326,12 @@ def cmd_run(args):
             args.at = "%d,%d" % tile[:2]
             print("no --at, so %s gets %s (%s)" % (args.map, args.at, tile[2]))
 
+    # A copy, refreshed each run. Saving in a live session writes the copy,
+    # so a half-finished map can't put the owner's save inside a wall.
+    source = os.path.abspath(args.save) if args.save else owners_save(build)
+    if args.save and not os.path.isfile(source):
+        return fail("%s isn't there" % source)
+
     changed, seconds, _ = build_data(build, args.jobs)
     if changed is None:
         return 1
@@ -333,11 +339,6 @@ def cmd_run(args):
     if note:
         print(note + ". Starting the game you have.")
 
-    # A copy, refreshed each run. Saving in a live session writes the copy,
-    # so a half-finished map can't put the owner's save inside a wall.
-    source = os.path.abspath(args.save) if args.save else owners_save(build)
-    if args.save and not os.path.isfile(source):
-        return fail("%s isn't there" % source)
     copy = os.path.join(build, "live-save.bin")
     if source:
         if os.path.abspath(source) != os.path.abspath(copy):

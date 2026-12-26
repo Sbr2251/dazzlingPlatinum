@@ -643,7 +643,7 @@ def test_turned_off_and_tools(marks):
         env = launched["env"]
         copied = os.path.join(window_folder, "save.bin")
         check("mark.py --window: a copy in its own writable folder",
-              launched["cwd"] == window_folder and env["SIM_SAVE_PATH"] == copied
+              os.path.realpath(launched["cwd"]) == os.path.realpath(window_folder) and env["SIM_SAVE_PATH"] == copied
               and env["SIM_WRITABLE_DIR"] == window_folder
               and env["SIM_BOOT_DIRECT_SAVE"] == "1" and "SIM_HEADLESS" not in env
               and open(copied, "rb").read()

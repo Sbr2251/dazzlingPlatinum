@@ -193,8 +193,9 @@ def build_difference(mark, binary):
     try:
         # An older binary does not know the flag and would simply start
         # the game, so only ask a binary that carries it.
-        if b"--mark-build-info" not in open(binary, "rb").read():
-            return "This build predates --mark-build-info, so its revisions could not be compared."
+        with open(binary, "rb") as f:
+            if b"--mark-build-info" not in f.read():
+                return "This build predates --mark-build-info, so its revisions could not be compared."
         proc = subprocess.run([binary, "--mark-build-info"], text=True,
                               capture_output=True, timeout=10)
         current = json.loads(proc.stdout.strip().splitlines()[-1])
@@ -316,20 +317,23 @@ def open_session(mark, name=None, game=None, renderer=None, replay=False):
             raise MarkError(f"a session called {name} is already running. Stop it with "
                             f"`debug_repl.py stop {name}`, or pass --name.")
     config_dir = tempfile.mkdtemp(prefix="dz-mark-config-")
-    sim_config, prj_config = write_configs(mark, config_dir)
-    binary = find_game(game)
-    argv = [sys.executable, os.path.join(HERE, "debug_repl.py"), "start", name,
-            "--game", binary, "--fast-boot", "--timeout", "120",
-            "--rtc", str(save.get("clock") or (mark.get("game") or {}).get("clock")),
-            "--sim-config", sim_config, "--prj-config", prj_config]
-    save_path = os.path.join(mark["_dir"], "save.sav")
-    if save.get("present") and os.path.isfile(save_path):
-        argv += ["--save", save_path]   # prepare_work copies it; the mark is never written
-    env = dict(os.environ)
-    env.update(session_env(mark, renderer))
-    proc = subprocess.run(argv, env=env, text=True, capture_output=True)
-    if proc.returncode != 0:
-        raise MarkError(f"the session did not start: {proc.stderr.strip() or proc.stdout.strip()}")
+    try:
+        sim_config, prj_config = write_configs(mark, config_dir)
+        binary = find_game(game)
+        argv = [sys.executable, os.path.join(HERE, "debug_repl.py"), "start", name,
+                "--game", binary, "--fast-boot", "--timeout", "120",
+                "--rtc", str(save.get("clock") or (mark.get("game") or {}).get("clock")),
+                "--sim-config", sim_config, "--prj-config", prj_config]
+        save_path = os.path.join(mark["_dir"], "save.sav")
+        if save.get("present") and os.path.isfile(save_path):
+            argv += ["--save", save_path]   # prepare_work copies it; the mark is never written
+        env = dict(os.environ)
+        env.update(session_env(mark, renderer))
+        proc = subprocess.run(argv, env=env, text=True, capture_output=True)
+        if proc.returncode != 0:
+            raise MarkError(f"the session did not start: {proc.stderr.strip() or proc.stdout.strip()}")
+    finally:
+        shutil.rmtree(config_dir, ignore_errors=True)
     report = [f"Session {name} is open at {where(mark)}."]
     difference = build_difference(mark, binary)
     if difference:
@@ -364,11 +368,14 @@ def replay_mark(mark, name):
         return ["Replay: the save is the marked frame, so there is no input to feed back."]
     with open(os.path.join(mark["_dir"], "input.json"), encoding="utf-8") as f:
         recorded = json.load(f)
+    save_frame = save["frame"]
+    first_frame = recorded.get("first_frame", 0)
     frames = [e for e in recorded.get("frames", [])
-              if save["frame"] < e["frame"] <= mark["frame"]]
+              if save_frame < e["frame"] <= mark["frame"]]
     if not frames:
-        return [f"Replay: the input ring no longer reaches frame {save['frame']} "
+        return [f"Replay: the input ring no longer reaches frame {save_frame} "
                 f"(it starts at {recorded.get('first_frame')}), so the moment cannot be replayed."]
+    trimmed = first_frame > save_frame + 1
     skipped_main = sum(1 for e in frames if e.get("main_touch"))
     # Runs of the same keys go as one command. A touch frame always goes
     # alone, because the protocol pulses a long touch and the recording
@@ -402,6 +409,11 @@ def replay_mark(mark, name):
     got = read_mark(folder)
     lines = [f"Replay: fed {len(frames)} recorded frames back "
              f"({frames[0]['frame']} to {frames[-1]['frame']})."]
+    if trimmed:
+        missing = first_frame - (save_frame + 1)
+        lines.append(f"  Warning: the 60s input ring wrapped past save frame {save_frame} "
+                     f"(first recorded frame is {first_frame}); {missing} early frames were "
+                     "trimmed and could not be replayed.")
     if skipped_main:
         lines.append(f"  {skipped_main} main-screen clicks were not replayed; the lockstep "
                      "protocol cannot inject those yet.")
@@ -478,9 +490,9 @@ def open_window(mark, game=None):
     env.update({"SIM_SAVE_PATH": save_path, "SIM_WRITABLE_DIR": folder,
                 "SIM_BOOT_DIRECT_SAVE": "1",
                 "SIM_FIXED_RTC": str(save.get("clock") or (mark.get("game") or {}).get("clock"))})
-    log = open(os.path.join(folder, "log.txt"), "ab")
-    proc = subprocess.Popen([os.path.join(folder, os.path.basename(binary))], cwd=folder,
-                            env=env, stdout=log, stderr=log, start_new_session=True)
+    with open(os.path.join(folder, "log.txt"), "ab") as log:
+        proc = subprocess.Popen([os.path.join(folder, os.path.basename(binary))], cwd=folder,
+                                env=env, stdout=log, stderr=log, start_new_session=True)
     place = f"{save['map']} ({save['x']}, {save['z']})" if save.get("present") else "a fresh boot"
     difference = build_difference(mark, binary)
     return (f"The game window is open on a copy of the mark (pid {proc.pid}, {folder}).\n"

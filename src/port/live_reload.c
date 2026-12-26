@@ -335,9 +335,13 @@ typedef struct {
     size_t cameraSize;
     CameraZoneData *camera;
     BOOL cameraChanged;
+    NarcFileIdentity cameraIdentity;
+    BOOL cameraIdentityValid;
     u8 *matshpBytes;
     size_t matshpSize;
     BOOL matshpChanged;
+    NarcFileIdentity matshpIdentity;
+    BOOL matshpIdentityValid;
     NarcFileIdentity identities[sizeof(sArchives) / sizeof(sArchives[0])];
     BOOL identityValid[sizeof(sArchives) / sizeof(sArchives[0])];
 } LiveGeneration;
@@ -902,43 +906,61 @@ static BOOL CheckReferences(LiveGeneration *gen, FieldSystem *fsys, char *error,
     }
 
     // Changed matrices and changed animation lists carry the references a
-    // member check can't see on its own.
+    // member check can't see on its own. When a referenced archive shrank,
+    // every referencing member has to be rechecked, not only the changed ones.
+    LiveCandidate *landCand = &gen->archives[SpecOf(LIVE_LAND)];
+    BOOL landShrank = landCand->old != NULL && land->memberCount < landCand->old->memberCount;
     LiveCandidate *matrices = &gen->archives[SpecOf(LIVE_MATRIX)];
-    for (int i = 0; i < matrices->changedCount; i++) {
+    u32 matrixChecks = landShrank ? matrix->memberCount : (u32)matrices->changedCount;
+    for (u32 i = 0; i < matrixChecks; i++) {
+        int member = landShrank ? (int)i : matrices->changed[i];
         LiveMatrix parsed;
-        if (!ParseMatrix(matrix, matrices->changed[i], 0, &parsed)) {
-            return Fail(error, errorSize, "map_matrix member %d doesn't parse", matrices->changed[i]);
+        if (!ParseMatrix(matrix, member, 0, &parsed)) {
+            return Fail(error, errorSize, "map_matrix member %d doesn't parse", member);
         }
         for (int cell = 0; cell < parsed.width * parsed.height; cell++) {
             if (parsed.lands[cell] != INVALID_LAND_DATA_ID && parsed.lands[cell] >= land->memberCount) {
                 return Fail(error, errorSize, "map_matrix %d cell %d names land %u, past the %u in land_data",
-                    matrices->changed[i], cell, parsed.lands[cell], land->memberCount);
+                    member, cell, parsed.lands[cell], land->memberCount);
             }
             if (parsed.headers[cell] >= MAP_HEADER_COUNT) {
                 return Fail(error, errorSize, "map_matrix %d cell %d names map %u, which this game doesn't have",
-                    matrices->changed[i], cell, parsed.headers[cell]);
+                    member, cell, parsed.headers[cell]);
             }
         }
     }
+    LiveCandidate *animeCand = &gen->archives[SpecOf(LIVE_BM_ANIME)];
+    BOOL animeShrank = anime != NULL && animeCand->old != NULL && anime->memberCount < animeCand->old->memberCount;
     LiveCandidate *lists = &gen->archives[SpecOf(LIVE_BM_LIST)];
-    for (int i = 0; i < lists->changedCount && anime != NULL; i++) {
-        if (Member(animeList, lists->changed[i], &bytes, &size)) {
+    u32 listChecks = (anime != NULL && animeList != NULL)
+        ? (animeShrank ? animeList->memberCount : (u32)lists->changedCount)
+        : 0;
+    for (u32 i = 0; i < listChecks; i++) {
+        int member = animeShrank ? (int)i : lists->changed[i];
+        if (Member(animeList, member, &bytes, &size)
+            && size >= 4 + MAP_PROP_ANIME_LIST_FILE_ARCHIVE_IDS_COUNT * 4) {
             for (int j = 0; j < MAP_PROP_ANIME_LIST_FILE_ARCHIVE_IDS_COUNT; j++) {
                 s32 id = (s32)Read32(bytes + 4 + j * 4);
                 if (id < -1 || id >= (s32)anime->memberCount) {
                     return Fail(error, errorSize, "bm_anime_list %d names animation %d, past the %u there",
-                        lists->changed[i], id, anime->memberCount);
+                        member, id, anime->memberCount);
                 }
             }
         }
     }
+    LiveCandidate *buildModelCand = &gen->archives[SpecOf(LIVE_BUILD_MODEL)];
+    BOOL buildModelShrank = buildModelCand->old != NULL && buildModel->memberCount < buildModelCand->old->memberCount;
     LiveCandidate *sets = &gen->archives[SpecOf(LIVE_AREA_BUILD)];
-    for (int i = 0; i < sets->changedCount; i++) {
-        if (Member(areaBuild, sets->changed[i], &bytes, &size)) {
-            for (u32 j = 0; j < Read16(bytes); j++) {
-                if (Read16(bytes + 2 + j * 2) >= buildModel->memberCount) {
+    u32 setChecks = buildModelShrank ? areaBuild->memberCount : (u32)sets->changedCount;
+    for (u32 i = 0; i < setChecks; i++) {
+        int member = buildModelShrank ? (int)i : sets->changed[i];
+        if (Member(areaBuild, member, &bytes, &size) && size >= 2) {
+            u32 count = Read16(bytes);
+            for (u32 j = 0; j < count && 2 + j * 2 + 2 <= size; j++) {
+                u32 modelID = Read16(bytes + 2 + j * 2);
+                if (modelID >= buildModel->memberCount) {
                     return Fail(error, errorSize, "area_build %d names prop model %u, past the %u in build_model",
-                        sets->changed[i], Read16(bytes + 2 + j * 2), buildModel->memberCount);
+                        member, modelID, buildModel->memberCount);
                 }
             }
         }
@@ -1289,12 +1311,15 @@ static BOOL StageGeneration(LiveGeneration *gen, FieldSystem *fsys, BOOL force,
         c->old = NarcResidentCache_Peek(cache, sArchives[i].id);
         NarcFileIdentity identity;
         BOOL exists = NarcResident_FileIdentity(NARC_Path(sArchives[i].id), &identity);
-        gen->identities[i] = identity;
-        gen->identityValid[i] = exists;
         if (!exists) {
+            memset(&gen->identities[i], 0, sizeof(gen->identities[i]));
+            gen->identities[i].size = -1;
+            gen->identityValid[i] = TRUE;
             return Fail(error, errorSize, "%s is missing; build the data with tools/dazzling/live.py build",
                 NARC_Path(sArchives[i].id));
         }
+        gen->identities[i] = identity;
+        gen->identityValid[i] = TRUE;
         // Against what's published, never against what polling last
         // reported. A refusal marks the broken file and the good one
         // beside it as seen, so staging from the seen record would lose
@@ -1359,11 +1384,16 @@ static BOOL StageGeneration(LiveGeneration *gen, FieldSystem *fsys, BOOL force,
     // because the material shapes are what a later rebuild must use and the
     // camera file is small; that also means a missing one is said out loud.
     char problem[NARC_RESIDENT_ERROR_SIZE];
-    NarcFileIdentity cameraIdentity, matshpIdentity;
     if (!NarcResident_ReadFileSnapshot(CAMERA_PATH, &gen->cameraBytes, &gen->cameraSize,
-            &cameraIdentity, problem, sizeof(problem))) {
+            &gen->cameraIdentity, problem, sizeof(problem))) {
+        if (!NarcResident_FileIdentity(CAMERA_PATH, &gen->cameraIdentity)) {
+            memset(&gen->cameraIdentity, 0, sizeof(gen->cameraIdentity));
+            gen->cameraIdentity.size = -1;
+        }
+        gen->cameraIdentityValid = TRUE;
         return Fail(error, errorSize, "%s; build it with tools/dazzling/live.py build", problem);
     }
+    gen->cameraIdentityValid = TRUE;
     gen->camera = FieldCameraZones_ParseData(gen->cameraBytes, gen->cameraSize, problem, sizeof(problem));
     if (gen->camera == NULL) {
         return Fail(error, errorSize, "%s", problem);
@@ -1372,17 +1402,20 @@ static BOOL StageGeneration(LiveGeneration *gen, FieldSystem *fsys, BOOL force,
         || FieldCameraZones_DataCount(gen->camera) != FieldCameraZones_CurrentCount();
 
     if (!NarcResident_ReadFileSnapshot(MATSHP_PATH, &gen->matshpBytes, &gen->matshpSize,
-            &matshpIdentity, problem, sizeof(problem))) {
+            &gen->matshpIdentity, problem, sizeof(problem))) {
+        if (!NarcResident_FileIdentity(MATSHP_PATH, &gen->matshpIdentity)) {
+            memset(&gen->matshpIdentity, 0, sizeof(gen->matshpIdentity));
+            gen->matshpIdentity.size = -1;
+        }
+        gen->matshpIdentityValid = TRUE;
         return Fail(error, errorSize, "%s", problem);
     }
+    gen->matshpIdentityValid = TRUE;
     if (!CheckMaterialShapes(gen->matshpBytes, gen->matshpSize, error, errorSize)) {
         return FALSE;
     }
     gen->matshpChanged = sMatshpBytes != NULL
         && (gen->matshpSize != sMatshpSize || memcmp(gen->matshpBytes, sMatshpBytes, gen->matshpSize) != 0);
-    sCameraSeen = cameraIdentity;
-    sMatshpSeen = matshpIdentity;
-    sCameraSeenValid = sMatshpSeenValid = TRUE;
 
     if (!CheckReferences(gen, fsys, error, errorSize)) {
         return FALSE;
@@ -1415,9 +1448,26 @@ static void NoteSeen(LiveGeneration *gen)
     for (int i = 0; i < LIVE_ARCHIVE_COUNT; i++) {
         if (gen->identityValid[i]) {
             sSeen[i] = gen->identities[i];
-            sSeenValid[i] = TRUE;
+        } else if (!NarcResident_FileIdentity(NARC_Path(sArchives[i].id), &sSeen[i])) {
+            memset(&sSeen[i], 0, sizeof(sSeen[i]));
+            sSeen[i].size = -1;
         }
+        sSeenValid[i] = TRUE;
     }
+    if (gen->cameraIdentityValid) {
+        sCameraSeen = gen->cameraIdentity;
+    } else if (!NarcResident_FileIdentity(CAMERA_PATH, &sCameraSeen)) {
+        memset(&sCameraSeen, 0, sizeof(sCameraSeen));
+        sCameraSeen.size = -1;
+    }
+    sCameraSeenValid = TRUE;
+    if (gen->matshpIdentityValid) {
+        sMatshpSeen = gen->matshpIdentity;
+    } else if (!NarcResident_FileIdentity(MATSHP_PATH, &sMatshpSeen)) {
+        memset(&sMatshpSeen, 0, sizeof(sMatshpSeen));
+        sMatshpSeen.size = -1;
+    }
+    sMatshpSeenValid = TRUE;
 }
 
 static void PublishGeneration(LiveGeneration *gen)
@@ -1526,6 +1576,16 @@ typedef struct {
 
 static BOOL TileStands(FieldSystem *fsys, int x, int z, fx32 fromY, fx32 *height)
 {
+    if (x < 0 || z < 0) {
+        return FALSE;
+    }
+    if (fsys->mapMatrix != NULL) {
+        int maxX = MapMatrix_GetWidth(fsys->mapMatrix) * MAP_TILES_COUNT_X;
+        int maxZ = MapMatrix_GetHeight(fsys->mapMatrix) * MAP_TILES_COUNT_Z;
+        if (x >= maxX || z >= maxZ) {
+            return FALSE;
+        }
+    }
     if (TerrainCollisionManager_CheckCollision(fsys, x, z)) {
         return FALSE;
     }
@@ -1578,7 +1638,7 @@ static void RescuePlayer(FieldSystem *fsys, LiveResult *result, BOOL arrival)
     if (TileStands(fsys, x, z, pos->y, &height)) {
         return;
     }
-    BOOL wall = TerrainCollisionManager_CheckCollision(fsys, x, z);
+    BOOL wall = x >= 0 && z >= 0 && TerrainCollisionManager_CheckCollision(fsys, x, z);
     BOOL surfing = PlayerAvatar_GetPlayerState(fsys->playerAvatar) == PLAYER_AVATAR_SURFING;
 
     // Rings outward, in a fixed order, so the same edit always lands the
@@ -1596,7 +1656,8 @@ static void RescuePlayer(FieldSystem *fsys, LiveResult *result, BOOL arrival)
                         continue;
                     }
                     int tx = x + dx, tz = z + dz;
-                    if (!TileStands(fsys, tx, tz, pos->y, &height) || !TileFreeOfPeople(fsys, tx, tz)) {
+                    if (tx < 0 || tz < 0 || !TileStands(fsys, tx, tz, pos->y, &height)
+                        || !TileFreeOfPeople(fsys, tx, tz)) {
                         continue;
                     }
                     if (pass == 0) {
@@ -1773,7 +1834,7 @@ static void ApplyReload(FieldSystem *fsys, BOOL askedReenter, BOOL force, BOOL t
     snprintf(request, sizeof(request), "%s", sPendingRequest);
     memset(result, 0, sizeof(*result));
     result->sequence = sequence;
-    result->mapID = fsys->location->mapHeaderID;
+    result->mapID = fsys->location != NULL ? fsys->location->mapHeaderID : -1;
     snprintf(result->request, sizeof(result->request), "%s", request);
     snprintf(result->action, sizeof(result->action), "none");
 
@@ -1790,7 +1851,6 @@ static void ApplyReload(FieldSystem *fsys, BOOL askedReenter, BOOL force, BOOL t
     double started = NowMs();
     if (!StageGeneration(&gen, fsys, force, error, sizeof(error))) {
         NoteSeen(&gen);
-        sCameraSeenValid = sMatshpSeenValid = TRUE;
         FillArchiveResults(&gen, result);
         FreeGeneration(&gen, FALSE);
         result->stageMs = NowMs() - started;
@@ -1990,7 +2050,7 @@ static void MaybeStartWarp(FieldSystem *fsys)
     if (state == 1) {
         // An arrival script gets to finish first: it may move the player
         // somewhere better than any search would.
-        if (fsys->location->mapHeaderID != targetMap || BusyReason(fsys) != NULL) {
+        if (fsys->location == NULL || fsys->location->mapHeaderID != targetMap || BusyReason(fsys) != NULL) {
             return;
         }
         state = 2;
@@ -2128,9 +2188,8 @@ static void OutString(LiveOut *o, const char *s)
     OutFmt(o, "\"");
 }
 
-static void ResultJson(LiveOut *o, FieldSystem *fsys)
+static void ResultJson(LiveOut *o, FieldSystem *fsys, const LiveResult *r)
 {
-    LiveResult *r = &sResult;
     const char *busy = fsys != NULL ? BusyReason(fsys) : "the field isn't up yet";
     const char *mapName = Headless_NameOf(kHeadlessMapHeaders, kHeadlessMapHeadersCount, r->mapID);
     NarcResidentCache *cache = NARC_ResidentCache();
@@ -2162,7 +2221,7 @@ static void ResultJson(LiveOut *o, FieldSystem *fsys)
     }
     OutFmt(o, "],\"archives\":[");
     for (int i = 0; i < LIVE_ARCHIVE_COUNT; i++) {
-        LiveArchiveResult *a = &r->archives[i];
+        const LiveArchiveResult *a = &r->archives[i];
         OutFmt(o, "%s{\"name\":\"%s\",\"path\":", i != 0 ? "," : "",
             a->name[0] != '\0' ? a->name : sArchives[i].name);
         OutString(o, NARC_Path(sArchives[i].id));
@@ -2231,7 +2290,7 @@ static void WriteStatusFile(void)
     }
     char json[16384];
     LiveOut out = { json, sizeof(json), 0 };
-    ResultJson(&out, DEBUG_GetFieldSystem());
+    ResultJson(&out, DEBUG_GetFieldSystem(), &sResult);
     char tmp[128];
     snprintf(tmp, sizeof(tmp), "%s.tmp", STATUS_PATH);
     FILE *file = fopen(tmp, "wb");
@@ -2276,7 +2335,7 @@ void LiveReload_Command(const char *line, char *reply, size_t cap)
         if (sResult.mapID < 0 && fsys->location != NULL) {
             sResult.mapID = fsys->location->mapHeaderID;
         }
-        ResultJson(&out, fsys);
+        ResultJson(&out, fsys, &sResult);
         return;
     }
     BOOL askedReenter = JsonFlag(line, "reenter");
@@ -2285,19 +2344,22 @@ void LiveReload_Command(const char *line, char *reply, size_t cap)
         // Queued, not dropped: the field frame applies it as soon as the
         // script, battle, menu or map change lets go.
         QueueReload(askedReenter, TRUE, FALSE, NULL, TRUE);
-        int sequence = sResult.sequence;
-        memset(&sResult, 0, sizeof(sResult));
-        sResult.sequence = sequence;
-        sResult.mapID = fsys->location->mapHeaderID;
-        sResult.ok = TRUE;
-        snprintf(sResult.status, sizeof(sResult.status), "deferred");
-        snprintf(sResult.action, sizeof(sResult.action), "none");
-        snprintf(sResult.message, sizeof(sResult.message),
+        LiveResult deferred;
+        memset(&deferred, 0, sizeof(deferred));
+        deferred.sequence = sResult.sequence;
+        deferred.mapID = fsys->location != NULL ? fsys->location->mapHeaderID : -1;
+        deferred.ok = TRUE;
+        snprintf(deferred.status, sizeof(deferred.status), "deferred");
+        snprintf(deferred.action, sizeof(deferred.action), "none");
+        snprintf(deferred.message, sizeof(deferred.message),
             "Live reload deferred: %s. It'll apply as soon as the player is free", busy);
-        ResultJson(&out, fsys);
+        if (strcmp(sResult.status, "rebuilding") != 0) {
+            sResult = deferred;
+        }
+        ResultJson(&out, fsys, &deferred);
         return;
     }
     sPending = sPendingReenter = sPendingForce = sPendingToast = sPendingAsked = FALSE;
     ApplyReload(fsys, askedReenter, TRUE, FALSE, TRUE);
-    ResultJson(&out, fsys);
+    ResultJson(&out, fsys, &sResult);
 }

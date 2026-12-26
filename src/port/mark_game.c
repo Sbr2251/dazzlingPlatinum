@@ -645,7 +645,7 @@ int MarkGame_Capture(SimMarkGameCapture *out)
         Put(&o, "]}");
     } else Put(&o, "null");
 
-    if (fsys || battle) {
+    if ((fsys || battle) && save) {
         TrainerInfo *info = SaveData_GetTrainerInfo(save);
         PlayTime *play = SaveData_GetPlayTime(save);
         Put(&o, ",\"trainer\":{\"badges\":%d,\"money\":%u,\"gender\":%u},"

@@ -1,3 +1,36 @@
+diff --git a/gen/nitro/git_info/gen_git_info.py b/gen/nitro/git_info/gen_git_info.py
+index e24e89e..733a894 100644
+--- a/gen/nitro/git_info/gen_git_info.py
++++ b/gen/nitro/git_info/gen_git_info.py
+@@ -20,8 +20,14 @@ def generate_header(libntr_dir, project_dir):
+ 
+ def main():
+     args = parse_args()
+-    header = generate_header(args.libntr_dir, args.project_dir)
+-    with open(args.output, 'w') as out:
++    header = generate_header(args.libntr_dir, args.project_dir).encode('utf-8')
++    try:
++        with open(args.output, 'rb') as existing:
++            if existing.read() == header:
++                return
++    except OSError:
++        pass
++    with open(args.output, 'wb') as out:
+         out.write(header)
+ 
+ 
+diff --git a/gen/nitro/git_info/meson.build b/gen/nitro/git_info/meson.build
+index 855e6cd..c4296b5 100644
+--- a/gen/nitro/git_info/meson.build
++++ b/gen/nitro/git_info/meson.build
+@@ -3,5 +3,6 @@ gen_git_info_py  = find_program('gen_git_info.py', native: true)
+ git_info_h = custom_target('git_info.h',
+     input: fx_const_csv,
+     output: 'git_info.h',
+-    command: [gen_git_info_py, '@INPUT@', '@OUTPUT@', meson.project_source_root(), meson.global_source_root()]
++    command: [gen_git_info_py, '@INPUT@', '@OUTPUT@', meson.project_source_root(), meson.global_source_root()],
++    build_always_stale: true
+ )
 diff --git a/include/nitro/card/backup.h b/include/nitro/card/backup.h
 index 1b016ea..28cf758 100644
 --- a/include/nitro/card/backup.h
@@ -19686,7 +19719,7 @@ index 0000000..8e615e1
 +#endif
 diff --git a/libraries/sim/src/render_gl/sim_render_gl.cpp b/libraries/sim/src/render_gl/sim_render_gl.cpp
 new file mode 100644
-index 0000000..bf282c7
+index 0000000..aed5ef2
 --- /dev/null
 +++ b/libraries/sim/src/render_gl/sim_render_gl.cpp
 @@ -0,0 +1,1141 @@
@@ -20490,7 +20523,7 @@ index 0000000..bf282c7
 +  }
 +
 +  bool ReadPixels(int x, int y, int w, int h, u8 *out) override {
-+    if (w <= 0 || h <= 0 || out == nullptr) return false;
++    if (!mWindow || w <= 0 || h <= 0 || out == nullptr) return false;
 +    int winW = 0, winH = 0;
 +    SDL_GetWindowSizeInPixels(mWindow, &winW, &winH);
 +    glReadBuffer(GL_BACK);
@@ -52176,10 +52209,10 @@ index 0000000..9d46cd7
 +} // namespace SIM::Render
 diff --git a/libraries/sim/src/render_gpu/sim_render_gpu.cpp b/libraries/sim/src/render_gpu/sim_render_gpu.cpp
 new file mode 100644
-index 0000000..e24378b
+index 0000000..fb39d0e
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/sim_render_gpu.cpp
-@@ -0,0 +1,809 @@
+@@ -0,0 +1,819 @@
 +// SDL3 GPU render backend: frame skeleton, post pass, present, readback,
 +// capture, hi-res overlay and ImGui glue. The 3D and 2D layer work lives
 +// in the sibling workstreams; until those draws land, G3 draws are
@@ -52188,6 +52221,7 @@ index 0000000..e24378b
 +#include <simulator/sim_render_backend.hpp>
 +#include <simulator/gpu/gpu.hpp>
 +#include <simulator/sim_layout.h> // perf-gpu2d hook: direct wide handle
++#include <simulator/sim_mark.h>
 +#include <simulator/sim_platform.h>
 +
 +#include <SDL3/SDL.h>
@@ -52838,10 +52872,16 @@ index 0000000..e24378b
 +  }
 +
 +  bool RefreshPresentCache() {
-+    // A frame in flight means ReadPixels was called between ImGuiRender
-+    // and Present: submit it (with its present blit) and read the
-+    // present target back, so the caller gets the frame about to show.
-+    if (Frame *f = mDevice.CurrentFrame()) {
++    // Mid-composite readback (e.g. SIM_Mark_Flush during quit or iOS
++    // backgrounding): flush without acquiring a swapchain drawable and
++    // reopen the composite pass so a resumed app renders normally.
++    const bool midComposite = (mPass == PassKind::Composite);
++    if (midComposite) {
++      FlushFrameForReadback();
++    } else if (Frame *f = mDevice.CurrentFrame()) {
++      // A frame in flight means ReadPixels was called between ImGuiRender
++      // and Present: submit it (with its present blit) and read the
++      // present target back, so the caller gets the frame about to show.
 +      if (f->InPass()) f->EndPass();
 +      mPass = PassKind::None;
 +      f->Present(mPresent.Handle(), mPresent.Width(), mPresent.Height(),
@@ -52850,7 +52890,9 @@ index 0000000..e24378b
 +      mPresented = true;
 +    }
 +    std::vector<Uint8> px;
-+    if (!mDevice.ReadbackRGBA8(mPresent, px)) return false;
++    const bool ok = mDevice.ReadbackRGBA8(mPresent, px);
++    if (midComposite) ReopenComposite();
++    if (!ok) return false;
 +    mCache = std::move(px);
 +    mCacheW = (int)mPresent.Width();
 +    mCacheH = (int)mPresent.Height();
@@ -52877,7 +52919,8 @@ index 0000000..e24378b
 +  // Draw the always-visible wide panel tab/close handle without creating an
 +  // ImGui frame and a second LOAD pass on the present target.
 +  void DrawWideHandle(Frame *f) {
-+    if (!SIM_Platform_IsIOS() || !SIM_Layout_IsWide() || !f || !f->InPass()) return;
++    if (!SIM_Platform_IsIOS() || !SIM_Layout_IsWide() || !f || !f->InPass() ||
++        SIM_Mark_CapturingThisFrame()) return;
 +    float x, y, w, h;
 +    const bool open = SIM_Layout_IsPanelOpen();
 +    if (!(open ? SIM_Layout_GetCloseIconRect(&x, &y, &w, &h)
@@ -76919,7 +76962,7 @@ index 0000000..35d9769
 +    return s_occlMask;
 +}
 diff --git a/libraries/sim/src/sim_main.cpp b/libraries/sim/src/sim_main.cpp
-index 910d7da..fecd088 100644
+index 910d7da..dfd56f3 100644
 --- a/libraries/sim/src/sim_main.cpp
 +++ b/libraries/sim/src/sim_main.cpp
 @@ -1,14 +1,23 @@
@@ -79180,7 +79223,7 @@ index 910d7da..fecd088 100644
 +    PostFX_TickAndDraw();
 +
 +    // ios-controls hook: gamepad overlay on top of the game, after PostFX.
-+    if (SIM::Touchpad::Visible(windowWidth, windowHeight)) {
++    if (!SIM_Mark_CapturingThisFrame() && SIM::Touchpad::Visible(windowWidth, windowHeight)) {
 +      bool tpDirty = false;
 +      const std::vector<u8> &tpBmp = SIM::Touchpad::Bitmap(windowWidth, windowHeight, &tpDirty);
 +      SIM::Render::Backend::TouchpadOverlayInput tpIn{tpBmp.data(), windowWidth, windowHeight, tpDirty};
@@ -79401,10 +79444,10 @@ index 910d7da..fecd088 100644
      if (strcmp(argv[1], "--net-host") == 0) {
 diff --git a/libraries/sim/src/sim_mark.cpp b/libraries/sim/src/sim_mark.cpp
 new file mode 100644
-index 0000000..c2602d4
+index 0000000..dc3356a
 --- /dev/null
 +++ b/libraries/sim/src/sim_mark.cpp
-@@ -0,0 +1,780 @@
+@@ -0,0 +1,810 @@
 +// "Mark this moment" (see sim_mark.h). The game thread only reads the
 +// picture back, asks the game for its state and copies the input ring;
 +// one worker thread writes every file, so a mark cannot stutter play
@@ -79642,6 +79685,7 @@ index 0000000..c2602d4
 +std::condition_variable sWake, sFinished;
 +std::deque<Job *> sQueue;
 +std::map<unsigned long long, std::string> sMarkDirs;
++std::thread::id sGameThreadId;
 +unsigned long long sNextSeq = 0, sLastSeq = 0;
 +bool sWorkerStarted = false;
 +bool sWorking = false;
@@ -79854,9 +79898,9 @@ index 0000000..c2602d4
 +
 +std::string SettingsJson(int width, int height) {
 +    SIM_config_type *cfg = SIM_GetConfigPtr();
-+    SIM::Render::Backend &backend = SIM::Render::Get();
++    SIM::Render::Backend *backend = SIM::Render::detail::gBackend;
 +    SIM::Render::Backend::RenderDebugInfo info;
-+    backend.GetRenderDebugInfo(info);
++    if (backend) backend->GetRenderDebugInfo(info);
 +    static const char *layouts[] = {"vertical", "horizontal", "large", "wide"};
 +    static const char *scenes[] = {"unknown", "field", "battle", "menu", "menu_single"};
 +    int layout = cfg->screenLayout >= 0 && cfg->screenLayout <= 3 ? cfg->screenLayout : 0;
@@ -79871,7 +79915,7 @@ index 0000000..c2602d4
 +        "\"ScreenLayout\":\"%s\",\"SwapScreens\":%s,\"TouchControls\":\"%s\",\"RowEffects\":%s,"
 +        "\"CorrectedLighting\":%s,\"FullScreen\":%s,\"WindowWidth\":%u,\"WindowHeight\":%u,"
 +        "\"MasterVolume\":%u,\"CapFrameRate\":%s,\"VsyncInterval\":%u,\"MarkMoments\":%s}",
-+        JsonStr(backend.Name()).c_str(), JsonStr(info.gpuDriver).c_str(), JsonStr(info.gpuDevice).c_str(),
++        JsonStr(backend ? backend->Name() : "none").c_str(), JsonStr(info.gpuDriver).c_str(), JsonStr(info.gpuDevice).c_str(),
 +        Bool(info.g2Gpu), layouts[layout], Bool(SIM_Layout_IsWide()), scenes[scene],
 +        Bool(SIM_Layout_IsPanelOpen()), info.internalScale, info.frameW, info.frameH, width, height,
 +        info.g3W, info.g3H,
@@ -79960,12 +80004,16 @@ index 0000000..c2602d4
 +    // reads the frame lockstep is blocked on, exactly as screenshot does.
 +    double readT0 = NowMs();
 +    SDL_Window *window = SIM_GetSDLWindow();
++    SIM::Render::Backend *backend = SIM::Render::detail::gBackend;
 +    int w = 0, h = 0;
 +    if (window) SDL_GetWindowSizeInPixels(window, &w, &h);
 +    if (w <= 0 || h <= 0) { w = 512; h = 768; }
 +    job->width = w; job->height = h;
-+    job->pixels.resize((size_t)w * h * 4);
-+    SIM::Render::Get().ReadPixels(0, 0, w, h, job->pixels.data());
++    job->pixels.assign((size_t)w * h * 4, 0);
++    if (window && backend) {
++        if (!backend->ReadPixels(0, 0, w, h, job->pixels.data()))
++            memset(job->pixels.data(), 0, job->pixels.size());
++    }
 +    double readMs = NowMs() - readT0;
 +
 +    double gameT0 = NowMs();
@@ -80033,6 +80081,10 @@ index 0000000..c2602d4
 +
 +extern "C" void SIM_Mark_Request(int delayFrames) {
 +    if (!SIM_Mark_Enabled()) return;
++    {
++        std::lock_guard<std::mutex> lock(sLock);
++        if (sGameThreadId == std::thread::id()) sGameThreadId = std::this_thread::get_id();
++    }
 +    sPending.push_back(delayFrames);
 +}
 +
@@ -80047,6 +80099,10 @@ index 0000000..c2602d4
 +}
 +
 +extern "C" void SIM_Mark_FrameHook(void) {
++    {
++        std::lock_guard<std::mutex> lock(sLock);
++        if (sGameThreadId == std::thread::id()) sGameThreadId = std::this_thread::get_id();
++    }
 +    if (!SIM_Mark_Enabled()) { sPending.clear(); return; }
 +    if (!SIM::GUI::IsGameLogicPaused()) {
 +        InputFrame in;
@@ -80121,6 +80177,23 @@ index 0000000..c2602d4
 +}
 +
 +extern "C" void SIM_Mark_Flush(void) {
++    // Drain any interactive marks requested before this frame reached
++    // SIM_Mark_FrameHook (e.g. F9 -> Cmd+Q or iOS Mark -> background).
++    bool onGameThread = false;
++    {
++        std::lock_guard<std::mutex> lock(sLock);
++        onGameThread = (sGameThreadId != std::thread::id() &&
++                        sGameThreadId == std::this_thread::get_id());
++    }
++    if (onGameThread && !sPending.empty()) {
++        if (SIM_Mark_Enabled()) {
++            size_t pendingCount = sPending.size();
++            sPending.clear();
++            for (size_t i = 0; i < pendingCount; i++) Capture("", "", false);
++        } else {
++            sPending.clear();
++        }
++    }
 +    std::unique_lock<std::mutex> lock(sLock);
 +    if (sQueue.empty() && !sWorking) return;
 +    // A 5K PNG can take seconds on a slow disk, while iOS gives a
