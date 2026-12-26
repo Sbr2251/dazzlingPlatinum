@@ -160,6 +160,9 @@ static const SysTaskFunc sEncounterEffectTaskFuncs[] = {
     EncounterEffect_Double,
     EncounterEffect_Totem,
     EncounterEffect_Rival,
+    EncounterEffect_Saros,
+    EncounterEffect_Kahn,
+    EncounterEffect_Indra,
 };
 
 static const u8 Unk_ov5_021F9988[8] = {
@@ -920,22 +923,30 @@ void ov5_021DE5A4(UnkStruct_ov5_021DE47C *param0, UnkStruct_ov5_021DE5A4 *param1
     }
 }
 
-void EncounterEffect_BlendTrainerSpritePltt(Sprite *mugshotSprite, enum HeapID heapID, enum TrainerClass trainerClass, u8 fraction, u16 target)
+static void BlendPortraitPalette(Sprite *sprite, enum HeapID heapID, enum NarcID narcID, u32 member, u8 fraction, u16 target)
 {
-    TrainerClassGraphicIndex classIndex;
     NNSG2dPaletteData *paletteData;
-    void *nclrBuffer;
-    u16 *objPltt;
+    void *nclrBuffer = Graphics_GetPlttData(narcID, member, &paletteData, heapID);
+    u16 *objPltt = Heap_Alloc(heapID, PALETTE_SIZE_BYTES);
 
-    SpriteSystem_SetTrainerClassGraphicsIndex(trainerClass, FACE_FRONT, &classIndex);
-    objPltt = Heap_Alloc(heapID, PALETTE_SIZE_BYTES);
-    nclrBuffer = Graphics_GetPlttData(classIndex.narcID, classIndex.palette, &paletteData, heapID);
     BlendPalette(paletteData->pRawData, objPltt, SLOTS_PER_PALETTE, fraction, target);
-
-    ov5_021DE67C(mugshotSprite, objPltt, PALETTE_SIZE_BYTES);
+    ov5_021DE67C(sprite, objPltt, PALETTE_SIZE_BYTES);
 
     Heap_Free(objPltt);
     Heap_Free(nclrBuffer);
+}
+
+void EncounterEffect_BlendMugshotPltt(Sprite *sprite, enum HeapID heapID, u32 member, u8 fraction, u16 target)
+{
+    BlendPortraitPalette(sprite, heapID, NARC_INDEX_GRAPHIC__FIELD_ENCOUNTEFFECT, member, fraction, target);
+}
+
+void EncounterEffect_BlendTrainerSpritePltt(Sprite *mugshotSprite, enum HeapID heapID, enum TrainerClass trainerClass, u8 fraction, u16 target)
+{
+    TrainerClassGraphicIndex classIndex;
+
+    SpriteSystem_SetTrainerClassGraphicsIndex(trainerClass, FACE_FRONT, &classIndex);
+    BlendPortraitPalette(mugshotSprite, heapID, classIndex.narcID, classIndex.palette, fraction, target);
 }
 
 Sprite *ov5_021DE62C(UnkStruct_ov5_021DE47C *param0, UnkStruct_ov5_021DE5A4 *param1, fx32 param2, fx32 param3, fx32 param4, int param5)
