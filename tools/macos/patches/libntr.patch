@@ -1056,7 +1056,7 @@ index 7c77d5e..6a7a915 100644
  #else
  typedef signed long s32;
 diff --git a/include/simulator/config/sim_config.h b/include/simulator/config/sim_config.h
-index ce31436..0bfd80c 100644
+index ce31436..0eea3d3 100644
 --- a/include/simulator/config/sim_config.h
 +++ b/include/simulator/config/sim_config.h
 @@ -6,9 +6,15 @@
@@ -1090,13 +1090,14 @@ index ce31436..0bfd80c 100644
      u32 windowWidth; /* Initial width of the window. If set to 0, will use the default width for the screen layout */
      u32 windowHeight; /* Initial height of the window. If set to 0, will use default height for the screen layout */
      u8 fullScreen; /* TRUE to enable fullscreen */
-@@ -61,6 +72,9 @@ typedef struct {
+@@ -61,6 +72,10 @@ typedef struct {
      BOOL swapScreens; /* Swap screen positions */
      u8 vsyncInterval; /* Vertical sync interval. Set to 0 to disable vsync, 1 every vblank, 2 every second vblank etc*/
      u8 capFrameRate; /* Should the frame rate be capped to 60 fps? */
 +    u8 rowEffects; /* Row-based 2D effects (background waves, circle wipes); off keeps the legacy one-line rendering */
 +    u8 correctedLighting; /* read signed 1.0.9 normals and light directions as the DS packed them; off keeps the legacy lighting exactly, SIM_CORRECTED_LIGHTING env wins */
 +    u8 touchControls; /* ios-controls hook: 0=auto (iOS on, desktop off), 1=on, 2=off; SIM_TOUCHPAD env wins */
++    u8 markMoments; /* mark this moment (sim_mark.cpp): FALSE turns the key, buttons, input ring and snapshots off */
      u8 macAddr[6]; /* MAC address */
      SIM_config_pad_settings_type padSettings; /* Input pad settings */
      NVRAMConfig osNvramConfig; /* OS NVRAM config */
@@ -3271,10 +3272,10 @@ index 285ed8d..3a2f1a8 100644
  
 diff --git a/include/simulator/sim_headless.h b/include/simulator/sim_headless.h
 new file mode 100644
-index 0000000..acd3378
+index 0000000..40fbd78
 --- /dev/null
 +++ b/include/simulator/sim_headless.h
-@@ -0,0 +1,88 @@
+@@ -0,0 +1,96 @@
 +#pragma once
 +// Headless / lockstep test support for PC builds. See docs/headless_protocol.md in the game repo.
 +// All of it is off unless the SIM_* environment variables are set; the interactive app is unchanged.
@@ -3360,15 +3361,23 @@ index 0000000..acd3378
 +// Best-effort state dump for the watchdog / crashes: writes JSON-ish state to stderr.
 +void SIM_Headless_DumpState(const char *reason);
 +
++// A short message over the game, from game code on any thread (sim_helpers.cpp).
++void SIM_Toast(const char *message, double seconds);
++
++// Cmd+R / Ctrl+R asks the game to live-reload its maps and cameras. The
++// simulator only carries the key; the game defines this, and the weak
++// definition in sim_main.cpp does nothing when no game does.
++void SIM_LiveReload_Request(void);
++
 +#ifdef __cplusplus
 +}
 +#endif
 diff --git a/include/simulator/sim_helpers.hpp b/include/simulator/sim_helpers.hpp
 new file mode 100644
-index 0000000..28b3342
+index 0000000..0a16aa3
 --- /dev/null
 +++ b/include/simulator/sim_helpers.hpp
-@@ -0,0 +1,48 @@
+@@ -0,0 +1,49 @@
 +#pragma once
 +
 +// Player helpers for PC builds: a fast-forward badge and short messages drawn over the game, and save import/export
@@ -3415,6 +3424,7 @@ index 0000000..28b3342
 +
 +// Called by the main loop each frame: restarts the game after an import.
 +void Poll();
++bool RestartPending();
 +
 +}  // namespace SIM::Helpers
 diff --git a/include/simulator/sim_hud_hd.h b/include/simulator/sim_hud_hd.h
@@ -3597,10 +3607,10 @@ index 0000000..2b22b14
 +#endif // SIMULATOR_SIM_HUD_HD_H
 diff --git a/include/simulator/sim_layout.h b/include/simulator/sim_layout.h
 new file mode 100644
-index 0000000..fff9405
+index 0000000..268463d
 --- /dev/null
 +++ b/include/simulator/sim_layout.h
-@@ -0,0 +1,103 @@
+@@ -0,0 +1,104 @@
 +#ifndef SIMULATOR_SIM_LAYOUT_H
 +#define SIMULATOR_SIM_LAYOUT_H
 +
@@ -3678,6 +3688,7 @@ index 0000000..fff9405
 +// 0..191). GetMainTouch returns 1 once per click.
 +void SIM_Layout_SetMainTouchEnabled(int enabled);
 +int SIM_Layout_GetMainTouch(int *x, int *y);
++int SIM_Layout_PeekMainTouch(int *x, int *y); // the pending click, without consuming it (mark input ring)
 +int SIM_Layout_GetMainTouchHeld(int *x, int *y);
 +
 +// --- Simulator-internal: called by sim_main, not by the game. ---
@@ -3777,6 +3788,86 @@ index 0000000..27f5ead
 +}
 +#endif
 +
++#endif
+diff --git a/include/simulator/sim_mark.h b/include/simulator/sim_mark.h
+new file mode 100644
+index 0000000..aba72fb
+--- /dev/null
++++ b/include/simulator/sim_mark.h
+@@ -0,0 +1,74 @@
++#pragma once
++// "Mark this moment": the player presses one key and the game keeps the
++// picture, a loadable save, the state in plain JSON, recent input and the
++// log in a folder beside the save file. The simulator owns the trigger,
++// the picture, the input ring and the files (written on a worker thread);
++// the game owns everything that needs game knowledge and hands it over
++// through MarkGame_Capture below. Nothing here writes save.bin or changes
++// game state. MarkMoments=false in sim_config.ini turns all of it off.
++#include <stddef.h>
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++// What the game hands the simulator for one mark. json is a malloc'd JSON
++// object (the "game" member of mark.json) and save is a malloc'd 512 KB
++// save image, or NULL when no moment could be saved yet (the title screen
++// before a game starts). The simulator frees both.
++typedef struct SimMarkGameCapture {
++    char *json;
++    unsigned char *save;
++    size_t saveSize;
++    int exact;                       // the save is this frame, not an earlier free moment
++    unsigned long long saveFrame;    // rendered frame the save belongs to
++    double snapshotMs;               // what taking the free-moment snapshot cost
++    char where[192];                 // plain words for the toast, e.g. "MAP_HEADER_X (10, 10)"
++    char app[32];
++} SimMarkGameCapture;
++
++// Game-side hooks (src/port/mark_game.c); weak definitions in sim_mark.cpp
++// so the simulator links without the game.
++int MarkGame_Capture(SimMarkGameCapture *out);
++void MarkGame_FrameHook(void);       // notices the field becoming free again
++
++int SIM_Mark_Enabled(void);
++
++// Once per rendered frame, from SIM_Headless_FrameHook before lockstep
++// control can clear held keys: records input, lets the game notice a free
++// field, and takes any interactive mark that is due this frame.
++void SIM_Mark_FrameHook(void);
++
++// Lockstep tells the ring what touch it just applied. The mouse mapping
++// clears the panel during the next render, after the game has read it, so
++// sampling the registers alone would lose every lockstep touch.
++void SIM_Mark_NoteControlTouch(int active, int x, int y);
++
++// Ask for a mark. delayFrames is 0 for a key press (the frame now being
++// drawn) and 1 for a menu button, whose own window is already in that
++// frame's ImGui draw list. Several requests queue; each one is a mark.
++void SIM_Mark_Request(int delayFrames);
++
++// 1 while a mark captures the frame now being drawn. The GUI draws
++// nothing then, so the picture holds no toast, badge or menu.
++int SIM_Mark_CapturingThisFrame(void);
++
++// Lockstep {"cmd":"mark"}: takes the mark at the current frame into dir
++// (the mark folder itself; empty takes the usual marks/<date-time>/) and
++// waits until the worker has finished every file. Returns 1 and fills
++// reply with the JSON members after "ok":true, or 0 with an error.
++int SIM_Mark_Lockstep(const char *dir, const char *note, char *reply, size_t cap);
++
++// Wait, for at most a few seconds, until queued marks and notes are on
++// disk. Every exit, restart and iOS background path calls this beside
++// SIM_SaveFlash_Flush, because "mark it, then quit" must not lose the
++// mark and a dead disk must not hang the quit either.
++void SIM_Mark_Flush(void);
++
++// Debug window / iOS menu pieces, drawn by sim_gui.cpp at the right spot.
++void SIM_Mark_GuiButton(float width, float height);
++void SIM_Mark_GuiDetails(int ios);
++
++#ifdef __cplusplus
++}
 +#endif
 diff --git a/include/simulator/sim_net.h b/include/simulator/sim_net.h
 index 79616fa..6d64976 100644
@@ -8650,7 +8741,7 @@ index d7a921e..3872b36 100644
 +    test('sim_audio_offline', sim_audio_offline_test)
 +endif
 diff --git a/libraries/sim/src/config/sim_config.c b/libraries/sim/src/config/sim_config.c
-index 096e7fb..3e769d8 100644
+index 096e7fb..e07eafc 100644
 --- a/libraries/sim/src/config/sim_config.c
 +++ b/libraries/sim/src/config/sim_config.c
 @@ -1,20 +1,22 @@
@@ -8720,7 +8811,7 @@ index 096e7fb..3e769d8 100644
      if(MATCH("General", "SwapScreens")) {
          config->swapScreens = StringToBool(value);
      }
-@@ -63,6 +89,14 @@ static int IniHandler(void* user, const char* section, const char* name,
+@@ -63,6 +89,17 @@ static int IniHandler(void* user, const char* section, const char* name,
      if(MATCH("General", "CapFrameRate")) {
          config->capFrameRate = StringToBool(value);
      }
@@ -8732,10 +8823,13 @@ index 096e7fb..3e769d8 100644
 +        else if(strcmp(value, "off") == 0) config->touchControls = 2;
 +        else config->touchControls = 0;
 +    }
++    if(MATCH("General", "MarkMoments")) {
++        config->markMoments = StringToBool(value);
++    }
  
      if(MATCH("General", "MacAddr")) {
          char * pos = value;
-@@ -312,6 +346,9 @@ static const char * ScreenLayoutTypeToString(SIM_config_screen_layout_type layou
+@@ -312,6 +349,9 @@ static const char * ScreenLayoutTypeToString(SIM_config_screen_layout_type layou
          case SIM_CONFIG_SCREEN_LAYOUT_LARGE:
              ret = "large";
              break;
@@ -8745,7 +8839,7 @@ index 096e7fb..3e769d8 100644
      }
      return ret;
  }
-@@ -326,6 +363,8 @@ static SIM_config_screen_layout_type StringToScreenLayoutType(const char * str)
+@@ -326,6 +366,8 @@ static SIM_config_screen_layout_type StringToScreenLayoutType(const char * str)
          ret = SIM_CONFIG_SCREEN_LAYOUT_HORIZONTAL;
      } else if (strcmp(str, "large") == 0) {
          ret = SIM_CONFIG_SCREEN_LAYOUT_LARGE;
@@ -8754,7 +8848,7 @@ index 096e7fb..3e769d8 100644
      }
      
      return ret;
-@@ -336,7 +375,12 @@ static SIM_config_screen_layout_type StringToScreenLayoutType(const char * str)
+@@ -336,7 +378,12 @@ static SIM_config_screen_layout_type StringToScreenLayoutType(const char * str)
  // Loads the configuration file. If it does not exist, return false
  BOOL SIM_Config_LoadConfigFile(SIM_config_type * aConfig)
  {
@@ -8768,7 +8862,7 @@ index 096e7fb..3e769d8 100644
  }
  
  // Initialize a SIM_config_type to default values
-@@ -348,31 +392,40 @@ void SIM_Config_LoadDefaults(SIM_config_type * aConfig)
+@@ -348,31 +395,41 @@ void SIM_Config_LoadDefaults(SIM_config_type * aConfig)
      aConfig->windowWidth = 1920;
      aConfig->screenLayout = SIM_CONFIG_SCREEN_LAYOUT_LARGE;
  #else
@@ -8792,6 +8886,7 @@ index 096e7fb..3e769d8 100644
      aConfig->capFrameRate = TRUE;
 +    aConfig->correctedLighting = FALSE; // the scenes were authored and tuned around the legacy lighting
 +    aConfig->touchControls = 0;
++    aConfig->markMoments = TRUE;
      aConfig->masterVolume = 127;
  
      aConfig->padSettings.joyAxisDeadzone = 32767 / 4;
@@ -8818,7 +8913,7 @@ index 096e7fb..3e769d8 100644
      aConfig->padSettings.frameCapToggleKey = SDLK_TAB;
      aConfig->padSettings.frameCapKey = SDLK_SPACE;
      aConfig->padSettings.aJoyKey = 0;
-@@ -410,7 +463,8 @@ void SIM_Config_LoadDefaults(SIM_config_type * aConfig)
+@@ -410,7 +467,8 @@ void SIM_Config_LoadDefaults(SIM_config_type * aConfig)
      aConfig->macAddr[5] = rand();
  
      memset(&aConfig->osNvramConfig, 0, sizeof(NVRAMConfig));
@@ -8828,7 +8923,7 @@ index 096e7fb..3e769d8 100644
      aConfig->osNvramConfig.ncd.option.input_nickname = TRUE;
      aConfig->osNvramConfig.ncd.option.input_favoriteColor = TRUE;
      aConfig->osNvramConfig.ncd.option.input_language = TRUE;
-@@ -427,7 +481,10 @@ void SIM_Config_SaveConfigFile(SIM_config_type * aConfig)
+@@ -427,7 +485,10 @@ void SIM_Config_SaveConfigFile(SIM_config_type * aConfig)
      FILE * configFile = fopen(SIM_CONFIG_FILE_PATH, "w");
      
      fprintf(configFile, "[General]\n");
@@ -8839,12 +8934,13 @@ index 096e7fb..3e769d8 100644
      fprintf(configFile, "WindowHeight=%d\n", aConfig->windowHeight);
      fprintf(configFile, "WindowWidth=%d\n", aConfig->windowWidth);
      fprintf(configFile, "FullScreen=%s\n", BoolToString(aConfig->fullScreen));
-@@ -438,6 +495,8 @@ void SIM_Config_SaveConfigFile(SIM_config_type * aConfig)
+@@ -438,6 +499,9 @@ void SIM_Config_SaveConfigFile(SIM_config_type * aConfig)
      fprintf(configFile, "SwapScreens=%s\n", BoolToString(aConfig->swapScreens));
      fprintf(configFile, "VsyncInterval=%d\n", aConfig->vsyncInterval);
      fprintf(configFile, "CapFrameRate=%s\n", BoolToString(aConfig->capFrameRate));
 +    fprintf(configFile, "CorrectedLighting=%s\n", BoolToString(aConfig->correctedLighting));
 +    fprintf(configFile, "TouchControls=%s\n", aConfig->touchControls == 1 ? "on" : aConfig->touchControls == 2 ? "off" : "auto");
++    fprintf(configFile, "MarkMoments=%s\n", BoolToString(aConfig->markMoments));
      fprintf(configFile, "MacAddr=%02x%02x%02x%02x%02x%02x\n", aConfig->macAddr[0],
                                                                aConfig->macAddr[1],
                                                                aConfig->macAddr[2],
@@ -19102,7 +19198,7 @@ index 0000000..f1c4cec
 +
 +#endif // #ifndef IMGUI_DISABLE
 diff --git a/libraries/sim/src/meson.build b/libraries/sim/src/meson.build
-index 2d852bf..7643696 100644
+index 2d852bf..db590a1 100644
 --- a/libraries/sim/src/meson.build
 +++ b/libraries/sim/src/meson.build
 @@ -8,22 +8,44 @@ libsim_srcs = files(
@@ -19152,7 +19248,7 @@ index 2d852bf..7643696 100644
      'sim_g3_Texture.cpp',
      'sim_g3_TextureCache.cpp',
      'sim_g3_Utilities.cpp',
-@@ -31,7 +53,18 @@ libsim_srcs = files(
+@@ -31,7 +53,19 @@ libsim_srcs = files(
      'sim_gui_config.cpp',
      'sim_gui_net.cpp',
      'sim_gui_pad.cpp',
@@ -19162,6 +19258,7 @@ index 2d852bf..7643696 100644
 +    'sim_save_flash.cpp',
 +    'sim_hirestext.cpp',
 +    'sim_helpers.cpp',
++    'sim_mark.cpp',
 +    'sim_layout.c',
 +    'sim_row_effects.c',
 +    'sim_lights.c',
@@ -19171,7 +19268,7 @@ index 2d852bf..7643696 100644
      'sim_net.cpp',
      'sim_RenderContextManager.cpp',
      'sim_RomExtractor.cpp',
-@@ -48,6 +81,25 @@ if(build_target == 'prospero')
+@@ -48,6 +82,25 @@ if(build_target == 'prospero')
  libsim_srcs += files('ps5_heap.cpp')
  endif
  
@@ -19589,10 +19686,10 @@ index 0000000..8e615e1
 +#endif
 diff --git a/libraries/sim/src/render_gl/sim_render_gl.cpp b/libraries/sim/src/render_gl/sim_render_gl.cpp
 new file mode 100644
-index 0000000..1d08803
+index 0000000..bf282c7
 --- /dev/null
 +++ b/libraries/sim/src/render_gl/sim_render_gl.cpp
-@@ -0,0 +1,1136 @@
+@@ -0,0 +1,1141 @@
 +// OpenGL render backend: the first SIM::Render::Backend. Every GL call
 +// of the simulator lives in this directory (plus glad and the vendored
 +// ImGui OpenGL backend). The code is the pre-seam renderer, moved here
@@ -20396,14 +20493,19 @@ index 0000000..1d08803
 +    if (w <= 0 || h <= 0 || out == nullptr) return false;
 +    int winW = 0, winH = 0;
 +    SDL_GetWindowSizeInPixels(mWindow, &winW, &winH);
-+    std::vector<u8> px((size_t)w * h * 4);
 +    glReadBuffer(GL_BACK);
 +    glPixelStorei(GL_PACK_ALIGNMENT, 1);
-+    // Caller rects are top-left origin; glReadPixels is bottom-up.
-+    glReadPixels(x, winH - y - h, w, h, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
-+    for (int row = 0; row < h; row++)
-+      memcpy(&out[(size_t)row * w * 4], &px[(size_t)(h - 1 - row) * w * 4],
-+             (size_t)w * 4);
++    // Caller rects are top-left origin; glReadPixels is bottom-up. Flip
++    // in place, because a second 5K frame buffer is about 59 MB.
++    glReadPixels(x, winH - y - h, w, h, GL_RGBA, GL_UNSIGNED_BYTE, out);
++    std::vector<u8> row((size_t)w * 4);
++    for (int top = 0; top < h / 2; top++) {
++      u8 *a = &out[(size_t)top * w * 4];
++      u8 *b = &out[(size_t)(h - 1 - top) * w * 4];
++      memcpy(row.data(), a, row.size());
++      memcpy(a, b, row.size());
++      memcpy(b, row.data(), row.size());
++    }
 +    return true;
 +  }
 +
@@ -52074,10 +52176,10 @@ index 0000000..9d46cd7
 +} // namespace SIM::Render
 diff --git a/libraries/sim/src/render_gpu/sim_render_gpu.cpp b/libraries/sim/src/render_gpu/sim_render_gpu.cpp
 new file mode 100644
-index 0000000..efa45bf
+index 0000000..e24378b
 --- /dev/null
 +++ b/libraries/sim/src/render_gpu/sim_render_gpu.cpp
-@@ -0,0 +1,805 @@
+@@ -0,0 +1,809 @@
 +// SDL3 GPU render backend: frame skeleton, post pass, present, readback,
 +// capture, hi-res overlay and ImGui glue. The 3D and 2D layer work lives
 +// in the sibling workstreams; until those draws land, G3 draws are
@@ -52475,10 +52577,14 @@ index 0000000..efa45bf
 +    if (!mInited || w <= 0 || h <= 0 || !out) return false;
 +    if (!RefreshPresentCache()) return false;
 +    if (mCacheW <= 0 || mCacheH <= 0) return false;
-+    std::memset(out, 0, (size_t)w * h * 4);
 +    int sx = x < 0 ? 0 : x, sy = y < 0 ? 0 : y;
 +    int ex = x + w < mCacheW ? x + w : mCacheW;
 +    int ey = y + h < mCacheH ? y + h : mCacheH;
++    if (x == 0 && y == 0 && w == mCacheW && h == mCacheH) {
++      std::memcpy(out, mCache.data(), (size_t)w * h * 4);
++      return true;
++    }
++    std::memset(out, 0, (size_t)w * h * 4);
 +    // A window smaller than the requested offset leaves nothing to copy.
 +    if (ex <= sx) return true;
 +    for (int row = sy; row < ey; row++)
@@ -74279,10 +74385,10 @@ index de145a7..3f38599 100644
 +    SIM::G3::TextureCache::NotifyWrite(dest, size);
 +}
 diff --git a/libraries/sim/src/sim_gui.cpp b/libraries/sim/src/sim_gui.cpp
-index 2c40e59..d137f9e 100644
+index 2c40e59..c26f41c 100644
 --- a/libraries/sim/src/sim_gui.cpp
 +++ b/libraries/sim/src/sim_gui.cpp
-@@ -1,10 +1,15 @@
+@@ -1,10 +1,16 @@
 +#include <unistd.h>
 +#include "simulator/sim_headless.h"
  #include "simulator/sim.h"
@@ -74292,6 +74398,7 @@ index 2c40e59..d137f9e 100644
 +#include <simulator/sim_render_backend.hpp>
 +#include "imgui_impl_sdl3.h"
 +#include "simulator/sim_helpers.hpp"
++#include "simulator/sim_mark.h"
  
  #include "simulator/imgui/imgui.hpp"
  
@@ -74300,7 +74407,7 @@ index 2c40e59..d137f9e 100644
  #include "gui_internal.hpp"
  
  #if SIM_IMGUI_FILE_DIALOG_SUPPORT
-@@ -13,7 +18,6 @@
+@@ -13,7 +19,6 @@
  
  namespace SIM::GUI {
  static SDL_Window * sWindow;
@@ -74308,7 +74415,7 @@ index 2c40e59..d137f9e 100644
  static ImGuiContext * sImguiContext;
  static bool sEnabled = false;
  static bool sPauseGameLogic = false;
-@@ -37,22 +41,19 @@ void __attribute__((weak)) PrjMain(bool * openState) {
+@@ -37,22 +42,19 @@ void __attribute__((weak)) PrjMain(bool * openState) {
      }
  }
  
@@ -74335,10 +74442,13 @@ index 2c40e59..d137f9e 100644
  
      ImGui::StyleColorsDark(NULL);
  
-@@ -61,8 +62,146 @@ void Init(SDL_Window * window, SDL_GLContext context) {
+@@ -61,8 +63,152 @@ void Init(SDL_Window * window, SDL_GLContext context) {
  }
  
  void Main() {
++    // A mark reads this frame back: it holds the game, with no toast,
++    // badge or menu over it. The GUI returns next frame.
++    if (SIM_Mark_CapturingThisFrame()) return;
 +    SIM::Helpers::DrawOverlay();
 +
 +    // Wide layout: the tab handle at the right window edge (solid
@@ -74427,6 +74537,8 @@ index 2c40e59..d137f9e 100644
 +            if (ImGui::Button("Quick-Save Current", ImVec2(fullW * 0.48f, btnH))) {
 +                SIM::Helpers::QuickSaveSlot();
 +            }
++            SIM_Mark_GuiButton(fullW, btnH);
++            SIM_Mark_GuiDetails(1);
 +            if (SIM::Helpers::HasPendingIosRestart()) {
 +                ImGui::Spacing();
 +                ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.85f, 0.36f, 0.12f, 1.0f));
@@ -74434,6 +74546,7 @@ index 2c40e59..d137f9e 100644
 +                std::string lbl = "Loaded: " + SIM::Helpers::PendingIosRestartLabel() + " — Tap to Close & Reload App";
 +                if (ImGui::Button(lbl.c_str(), ImVec2(fullW, 48.0f))) {
 +                    SIM_SaveFlash_Flush();
++                    SIM_Mark_Flush();
 +                    fflush(nullptr);
 +                    _exit(0);
 +                }
@@ -74483,13 +74596,15 @@ index 2c40e59..d137f9e 100644
  
          ImGui::Text("Git rev: %s", SIM_GetLibntrGitHash());
  
-@@ -96,6 +235,28 @@ void Main() {
+@@ -96,6 +242,30 @@ void Main() {
          }
          #endif
  
 +        if (ImGui::Button("Export save...", ImVec2(110, 20))) { if (SIM_Platform_IsIOS()) SIM::Helpers::ExportSaveToDocuments(); else SIM::Helpers::ExportSave(); } // ios-platform hook
 +        ImGui::SameLine();
 +        if (ImGui::Button("Import save...", ImVec2(110, 20))) { if (SIM_Platform_IsIOS()) SIM::Helpers::ImportSaveFromDocuments(); else SIM::Helpers::ImportSave(); } // ios-platform hook
++        SIM_Mark_GuiButton(150, 20);
++        SIM_Mark_GuiDetails(0);
 +
 +                if (ImGui::CollapsingHeader("Save Switcher")) {
 +            if (ImGui::Button("Quick-Save Current", ImVec2(160, 22))) {
@@ -74512,7 +74627,7 @@ index 2c40e59..d137f9e 100644
          ImGui::Checkbox("Pause Game Logic", &sPauseGameLogic);
  
          ImGui::End();
-@@ -115,20 +276,19 @@ void OpenFileDialog(std::function<void(std::string)> callback) {
+@@ -115,20 +285,19 @@ void OpenFileDialog(std::function<void(std::string)> callback) {
  }
  
  void NewFrame() {
@@ -74536,7 +74651,7 @@ index 2c40e59..d137f9e 100644
  }
  
  void Toggle() {
-@@ -143,10 +303,27 @@ void Enable() {
+@@ -143,10 +312,27 @@ void Enable() {
      sEnabled = true;
  }
  
@@ -74719,13 +74834,14 @@ index 4b4d007..4e7444e 100644
                  || Event.jaxis.value < (sConfig->padSettings.joyAxisDeadzone*-1)) {
 diff --git a/libraries/sim/src/sim_headless.cpp b/libraries/sim/src/sim_headless.cpp
 new file mode 100644
-index 0000000..36b6d5f
+index 0000000..a284cf0
 --- /dev/null
 +++ b/libraries/sim/src/sim_headless.cpp
-@@ -0,0 +1,194 @@
+@@ -0,0 +1,196 @@
 +// Headless / deterministic mode for PC builds (docs/headless_protocol.md).
 +// Off unless SIM_HEADLESS / SIM_CONTROL / SIM_FIXED_RTC / SIM_SEED / SIM_SAVE_PATH is set.
 +#include "simulator/sim_headless.h"
++#include "simulator/sim_mark.h"
 +#include "simulator/sim_platform.h"
 +#include <simulator/sim_render_backend.hpp>
 +
@@ -74902,6 +75018,7 @@ index 0000000..36b6d5f
 +
 +extern "C" void SIM_Headless_FrameHook(void) {
 +    s_frame++;
++    SIM_Mark_FrameHook();   // input ring + due marks, before control clears held keys
 +    // Lockstep determinism: sound and OS alarms advance per rendered frame,
 +    // never per wall clock (the SDL audio/timer threads are inert in control
 +    // mode). No-ops unless SIM_CONTROL=stdio.
@@ -74919,10 +75036,10 @@ index 0000000..36b6d5f
 +}
 diff --git a/libraries/sim/src/sim_headless_control.cpp b/libraries/sim/src/sim_headless_control.cpp
 new file mode 100644
-index 0000000..f6fbde3
+index 0000000..fa5b0c5
 --- /dev/null
 +++ b/libraries/sim/src/sim_headless_control.cpp
-@@ -0,0 +1,482 @@
+@@ -0,0 +1,572 @@
 +#include <simulator/sim_render_backend.hpp>
 +// SIM_CONTROL=stdio lockstep protocol (docs/headless_protocol.md).
 +// The game does not advance until told to: this runs at the end of each rendered frame
@@ -74930,6 +75047,7 @@ index 0000000..f6fbde3
 +// frame budget remains. Each command is one line of JSON on stdin; each reply is one
 +// line of JSON on the real stdout (fd 1 is redirected to stderr in control mode).
 +#include "simulator/sim_headless.h"
++#include "simulator/sim_mark.h"
 +#include "simulator/sim_layout.h"
 +#include "simulator/sim_helpers.hpp"
 +#include <simulator/sim.h>
@@ -74967,9 +75085,23 @@ index 0000000..f6fbde3
 +extern "C" __attribute__((weak)) int HeadlessGame_TakeInjectedPress(unsigned *mask, unsigned *xy, int *frames) {
 +    (void)mask; (void)xy; (void)frames; return 0;
 +}
++// `until` conditions and change sampling (src/port/headless_play.c). The
++// condition is checked before the first frame and after every frame, so a
++// command stops on the first frame where it holds and runs none at all when
++// it already does.
++extern "C" __attribute__((weak)) int HeadlessGame_UntilBegin(const char *line, char *reply, size_t cap) {
++    (void)line; (void)reply; (void)cap; return 0;
++}
++extern "C" __attribute__((weak)) int HeadlessGame_UntilCheck(void) { return 0; }
++extern "C" __attribute__((weak)) void HeadlessGame_UntilReply(char *out, size_t cap, int framesRun) {
++    (void)framesRun; if (cap) out[0] = 0;
++}
++extern "C" __attribute__((weak)) void HeadlessGame_Frame(void) {}
 +
 +static long long s_budget = 0;       // frames still allowed to run
 +static int s_pendingReply = 0;       // a step/press/touch finished; reply when it completes
++static int s_untilActive = 0;        // the running command carries an `until`
++static long long s_framesRun = 0;    // frames that command has run so far
 +static unsigned s_heldMask = 0, s_heldXY = 0;
 +static int s_touchActive = 0, s_touchX = 0, s_touchY = 0;
 +static int s_touchPulse = 0;   // frames since the touch command started (press-edge pulsing)
@@ -75049,7 +75181,7 @@ index 0000000..f6fbde3
 +}
 +
 +static void ReplyOk(const char *extra = nullptr) {
-+    char buf[4096];
++    char buf[8192];
 +    if (extra) snprintf(buf, sizeof buf, "{\"ok\":true,\"frame\":%llu,%s}", SIM_Headless_FrameCount(), extra);
 +    else snprintf(buf, sizeof buf, "{\"ok\":true,\"frame\":%llu}", SIM_Headless_FrameCount());
 +    SIM_Headless_Reply(buf);
@@ -75086,6 +75218,7 @@ index 0000000..f6fbde3
 +        s_tpData.touch = ((s_touchPulse++ % 16) < 2) ? 1 : 0;
 +        s_tpData.validity = 0;
 +    }
++    SIM_Mark_NoteControlTouch(s_touchActive && s_tpData.touch, s_touchX, s_touchY);
 +}
 +static void ClearHeld(void) {
 +    s_heldMask = 0; s_heldXY = 0;
@@ -75276,11 +75409,70 @@ index 0000000..f6fbde3
 +            JsonInt(line, "x", &x); JsonInt(line, "y", &y);
 +            s_touchActive = 1; s_touchX = (int)x; s_touchY = (int)y;
 +        }
++        // A press may carry a touch too, so replaying a recorded mark
++        // frame never has to choose between the keys and the panel.
++        if (cmd == "press" && line.find("\"touch\"") != std::string::npos) {
++            long long x = 0, y = 0;
++            if (JsonInt(line, "touch_x", &x) && JsonInt(line, "touch_y", &y)) {
++                s_touchActive = 1; s_touchX = (int)x; s_touchY = (int)y;
++            }
++        }
++        // An invalid condition refuses before a single frame runs, and a
++        // condition that already holds runs none.
++        char untilReply[16384];
++        int until = HeadlessGame_UntilBegin(line.c_str(), untilReply, sizeof untilReply);
++        if (until < 0) { ClearHeld(); SIM_Headless_Reply(untilReply); return false; }
++        s_untilActive = until > 0;
++        s_framesRun = 0;
++        if (s_untilActive && (frames == 0 || HeadlessGame_UntilCheck())) {
++            char extra[4096];
++            HeadlessGame_UntilReply(extra, sizeof extra, 0);
++            s_untilActive = 0;
++            ClearHeld();
++            ReplyOk(extra);
++            return false;
++        }
 +        s_budget = frames;
 +        s_pendingReply = 1;
 +        ApplyHeld();
 +        if (s_budget == 0) { s_pendingReply = 0; ReplyOk(); return false; }
 +        return true;
++    }
++    if (cmd == "mark") {
++        // dir is the mark folder itself (optional); the reply waits for
++        // the worker, so every file is complete when it arrives.
++        std::string dir, note;
++        // Notes carry quotes, which the flat JsonString would cut at.
++        auto readString = [&line](const char *key, std::string *out) {
++            size_t p;
++            if (!JsonFind(line, key, &p)) return;
++            while (p < line.size() && (line[p] == ' ' || line[p] == '\t')) p++;
++            if (p >= line.size() || line[p] != '"') return;
++            for (p++; p < line.size() && line[p] != '"'; p++) {
++                if (line[p] == '\\' && p + 1 < line.size()) {
++                    char c = line[++p];
++                    if (c == 'u' && p + 4 < line.size()) {
++                        unsigned code = (unsigned)strtoul(line.substr(p + 1, 4).c_str(), nullptr, 16);
++                        p += 4;
++                        if (code < 0x80) out->push_back((char)code);
++                        else if (code < 0x800) {
++                            out->push_back((char)(0xc0 | (code >> 6)));
++                            out->push_back((char)(0x80 | (code & 63)));
++                        } else {
++                            out->push_back((char)(0xe0 | (code >> 12)));
++                            out->push_back((char)(0x80 | ((code >> 6) & 63)));
++                            out->push_back((char)(0x80 | (code & 63)));
++                        }
++                    } else out->push_back(c == 'n' ? '\n' : c == 't' ? '\t' : c == 'r' ? '\r' : c);
++                } else out->push_back(line[p]);
++            }
++        };
++        readString("dir", &dir);
++        readString("note", &note);
++        char extra[2048];
++        if (SIM_Mark_Lockstep(dir.c_str(), note.c_str(), extra, sizeof extra)) ReplyOk(extra);
++        else ReplyError(extra);
++        return false;
 +    }
 +    if (cmd == "panel") {
 +        bool has=false, open=false; { size_t pp; has=JsonFind(line, "open", &pp); if (has) JsonBool(line, "open", &open); }
@@ -75339,6 +75531,7 @@ index 0000000..f6fbde3
 +    }
 +    if (cmd == "quit") {
 +        ReplyOk();
++        SIM_Mark_Flush();
 +        fflush(nullptr);
 +        _exit(0);
 +    }
@@ -75390,17 +75583,31 @@ index 0000000..f6fbde3
 +    // any command can query it: attribution must not depend on polling.
 +    PerfSettleCompletedFrame();
 +    SampleForWatchdog();
++    HeadlessGame_Frame();   // samples only while a change report records
 +    if (s_budget > 0) {
 +        s_budget--;
++        s_framesRun++;
++        if (s_untilActive && HeadlessGame_UntilCheck()) s_budget = 0;
 +        ApplyHeld();
 +        if (s_budget > 0) return;
 +        // Budget just finished: fall through, reply, and block for the next command.
 +    }
-+    if (s_pendingReply) { s_pendingReply = 0; if (s_fingerActive) { SIM::Touchpad::InjectFinger(s_fingerNX, s_fingerNY, 2); s_fingerActive = 0; } ReplyOk(); }
++    if (s_pendingReply) {
++        s_pendingReply = 0;
++        if (s_fingerActive) { SIM::Touchpad::InjectFinger(s_fingerNX, s_fingerNY, 2); s_fingerActive = 0; }
++        if (s_untilActive) {
++            char extra[4096];
++            HeadlessGame_UntilReply(extra, sizeof extra, (int)s_framesRun);
++            s_untilActive = 0;
++            ReplyOk(extra);
++        } else {
++            ReplyOk();
++        }
++    }
 +    ClearHeld();
 +    std::string line;
 +    for (;;) {
-+        if (!ReadLine(&line)) { fflush(nullptr); _exit(0); }   // stdin EOF: quit
++        if (!ReadLine(&line)) { SIM_Mark_Flush(); fflush(nullptr); _exit(0); }   // stdin EOF: quit
 +        if (line.empty()) continue;
 +        if (HandleCommand(line)) return;   // frames granted: let the game run
 +    }
@@ -75642,10 +75849,10 @@ index 0000000..2f56b39
 +}
 diff --git a/libraries/sim/src/sim_helpers.cpp b/libraries/sim/src/sim_helpers.cpp
 new file mode 100644
-index 0000000..74292d8
+index 0000000..8edae82
 --- /dev/null
 +++ b/libraries/sim/src/sim_helpers.cpp
-@@ -0,0 +1,540 @@
+@@ -0,0 +1,546 @@
 +// Player helpers for PC builds: a fast-forward badge and short messages drawn over the game, and save import/export.
 +//
 +// Saves: the game reads and writes save.bin in its working directory, a raw image of the DS cartridge's 512 KB flash, so it is
@@ -75710,6 +75917,8 @@ index 0000000..74292d8
 +    clock_gettime(CLOCK_MONOTONIC, &t);
 +    return (double)t.tv_sec + (double)t.tv_nsec / 1e9;
 +}
++
++bool RestartPending() { return sRestart.load(); }
 +
 +void Toast(const std::string & message, double seconds) {
 +    std::lock_guard<std::mutex> lock(sToastLock);
@@ -76186,6 +76395,10 @@ index 0000000..74292d8
 +void ClearPendingIosRestart() { sPendingIosRestart = false; }
 +
 +}  // namespace SIM::Helpers
++
++extern "C" void SIM_Toast(const char *message, double seconds) {
++    if (message != nullptr) SIM::Helpers::Toast(message, seconds);
++}
 diff --git a/libraries/sim/src/sim_hirestext.cpp b/libraries/sim/src/sim_hirestext.cpp
 new file mode 100644
 index 0000000..75cdee1
@@ -76338,10 +76551,10 @@ index 0000000..75cdee1
 +
 diff --git a/libraries/sim/src/sim_layout.c b/libraries/sim/src/sim_layout.c
 new file mode 100644
-index 0000000..febcaae
+index 0000000..b48b1e7
 --- /dev/null
 +++ b/libraries/sim/src/sim_layout.c
-@@ -0,0 +1,236 @@
+@@ -0,0 +1,246 @@
 +#include <simulator/sim_layout.h>
 +
 +static SIM_Layout_Scene s_scene = SIM_LAYOUT_SCENE_UNKNOWN;
@@ -76539,6 +76752,16 @@ index 0000000..febcaae
 +    return 1;
 +}
 +
++int SIM_Layout_PeekMainTouch(int *x, int *y)
++{
++    if (!s_mainTouchPending) {
++        return 0;
++    }
++    if (x) *x = s_mainTouchX;
++    if (y) *y = s_mainTouchY;
++    return 1;
++}
++
 +int SIM_Layout_GetMainTouchHeld(int *x, int *y)
 +{
 +    if (!s_mainTouchEnabled || !s_mainTouchHeld) {
@@ -76696,7 +76919,7 @@ index 0000000..35d9769
 +    return s_occlMask;
 +}
 diff --git a/libraries/sim/src/sim_main.cpp b/libraries/sim/src/sim_main.cpp
-index 910d7da..ff204e0 100644
+index 910d7da..fecd088 100644
 --- a/libraries/sim/src/sim_main.cpp
 +++ b/libraries/sim/src/sim_main.cpp
 @@ -1,14 +1,23 @@
@@ -76734,7 +76957,7 @@ index 910d7da..ff204e0 100644
  #include <nitro/gx/g3.h>
  #include <nitro/gx/gx_load.h>
  #include <nitro/gx/gx_vramcnt.h>
-@@ -28,16 +38,29 @@ extern "C" int NitroSpMain(void *arg);
+@@ -28,16 +38,33 @@ extern "C" int NitroSpMain(void *arg);
  #include <nitro/pxi/common/fifo.h>
  
  #include <simulator/config/sim_config.h>
@@ -76747,6 +76970,7 @@ index 910d7da..ff204e0 100644
  #include <simulator/sim_gui.hpp>
 +#include <simulator/sim_helpers.hpp>
 +#include <simulator/sim_headless.h>
++#include <simulator/sim_mark.h>
 +#include <simulator/sim_clock.h>
  #include <simulator/sim_RenderContextManager.hpp>
  #include <simulator/sim_NitroMainThread.hpp>
@@ -76761,10 +76985,13 @@ index 910d7da..ff204e0 100644
 +typedef void *id;
 +typedef void *SEL;
 +#endif
++
++// The game overrides this to live-reload its maps; see sim_headless.h.
++extern "C" __attribute__((weak)) void SIM_LiveReload_Request(void) {}
  
  #include "nds-extract.hpp"
  
-@@ -65,6 +88,9 @@ extern "C" int NitroSpMain(void *arg);
+@@ -65,6 +92,9 @@ extern "C" int NitroSpMain(void *arg);
  #endif
  
  #include "sim_g2.h"
@@ -76774,7 +77001,7 @@ index 910d7da..ff204e0 100644
  #include "git_info.h"
  
  // Simulator configuration
-@@ -75,6 +101,49 @@ extern OSThreadInfo OSi_ThreadInfo;
+@@ -75,6 +105,49 @@ extern OSThreadInfo OSi_ThreadInfo;
  
  static u32 s_TouchPanelCoords[4] = {}; // The bounding box of the touch screen
  
@@ -76824,7 +77051,7 @@ index 910d7da..ff204e0 100644
  // SND
  #include <nitro/snd/common/work.h>
  #include <nitro/snd/common/command.h>
-@@ -96,6 +165,20 @@ static struct timespec s_SIM_lastFrameEnd;
+@@ -96,6 +169,20 @@ static struct timespec s_SIM_lastFrameEnd;
  static u64 sRenderFrameTime;
  static u64 sFullFrameTime;
  
@@ -76845,7 +77072,7 @@ index 910d7da..ff204e0 100644
  static constexpr auto SteamDeckWidth = 1280;
  static constexpr auto SteamDeckHeight = 800;
  
-@@ -125,48 +208,194 @@ u8 OBJWindow[2][256];
+@@ -125,48 +212,194 @@ u8 OBJWindow[2][256];
  
  GXVRamBGExtPltt s_SIM_GXBgExtPltt;
  GXVRamSubBGExtPltt s_SIM_GXSubBgExtPltt;
@@ -77075,7 +77302,7 @@ index 910d7da..ff204e0 100644
  u8 s_SIM_dbg_dumpSound = 0;
  static u8 s_SIM_dbg_soundFileOpen = 0;
  static FILE *s_SIM_dbg_soundFile = NULL;
-@@ -178,6 +407,10 @@ WIN_snd_alarm_info win_snd_alarms[32] = {0};
+@@ -178,6 +411,10 @@ WIN_snd_alarm_info win_snd_alarms[32] = {0};
  SNDSharedWork *win_SNDi_SharedWork;
  
  static bool sFastForward = false;
@@ -77086,7 +77313,7 @@ index 910d7da..ff204e0 100644
  
  OSIrqFunction OS_IRQTable[OS_IRQ_TABLE_MAX] = {
      OS_IrqDummy, // VBlank (for ARM9)
-@@ -222,42 +455,14 @@ static void DrawScreenQuad();
+@@ -222,42 +459,14 @@ static void DrawScreenQuad();
  static void DrawEngine(BOOL isSub);
  
  static u8 s_numG3CommandsThisFrame = 0;
@@ -77132,7 +77359,7 @@ index 910d7da..ff204e0 100644
  SDL_Window * SIM_GetSDLWindow() {return window;}
  
  static u64 map(u64 x, u64 in_min, u64 in_max, u64 out_min, u64 out_max) {
-@@ -275,27 +480,9 @@ void *runVblankInterrupt(void *arg) {
+@@ -275,27 +484,9 @@ void *runVblankInterrupt(void *arg) {
    return NULL;
  }
  
@@ -77162,7 +77389,7 @@ index 910d7da..ff204e0 100644
  }
  
  static bool sChangeInternalResAfterRender = false;
-@@ -308,18 +495,70 @@ void SIM_SetInternalResolutionAfterRender(int internalRes) {
+@@ -308,18 +499,70 @@ void SIM_SetInternalResolutionAfterRender(int internalRes) {
    sPendingInternalRes = internalRes;
  }
  
@@ -77241,7 +77468,7 @@ index 910d7da..ff204e0 100644
  
    u32 windowHeight;
    u32 windowWidth;
-@@ -352,6 +591,11 @@ void *SIM_RenderInit(void *arg) {
+@@ -352,6 +595,11 @@ void *SIM_RenderInit(void *arg) {
          windowHeight = SIM_NDS_SCREEN_HEIGHT * 2 * 2;
          windowWidth = (SIM_NDS_SCREEN_WIDTH * 2 * 2) + (SIM_NDS_SCREEN_WIDTH * 2);
          break;
@@ -77253,7 +77480,7 @@ index 910d7da..ff204e0 100644
        }
      }
    } else {
-@@ -376,197 +620,66 @@ void *SIM_RenderInit(void *arg) {
+@@ -376,197 +624,66 @@ void *SIM_RenderInit(void *arg) {
                    std::string(makerCode) + "]";
    }
  
@@ -77498,7 +77725,7 @@ index 910d7da..ff204e0 100644
    const char *zoneName;
    zoneName = isSub ? "DrawEngine (SUB)" : "DrawEngine (MAIN)";
  #ifdef SDK_TRACY_ENABLE
-@@ -578,10 +691,16 @@ static void DrawEngine(BOOL isSub) {
+@@ -578,10 +695,16 @@ static void DrawEngine(BOOL isSub) {
    u8 maxPriorityBG;
    u8 bgEnabled[4];
    u8 bgMode;
@@ -77517,7 +77744,7 @@ index 910d7da..ff204e0 100644
  
    // Get the enabled BGs
    u32 dispcnt = isSub ? s_reg_GXS_DB_DISPCNT : s_reg_GX_DISPCNT;
-@@ -603,20 +722,6 @@ static void DrawEngine(BOOL isSub) {
+@@ -603,20 +726,6 @@ static void DrawEngine(BOOL isSub) {
    backdropColor =
        isSub ? *(u16 *)&s_HW_DB_BG_PLTT[0] : *(u16 *)&s_HW_BG_PLTT[0];
    SIM_u16ToRGB(backdropColor, &backdropR, &backdropG, &backdropB);
@@ -77538,7 +77765,7 @@ index 910d7da..ff204e0 100644
  
    // Get the BG priorities
    u16 bg0cnt = isSub ? s_reg_G2S_DB_BG0CNT : s_reg_G2_BG0CNT;
-@@ -624,59 +729,60 @@ static void DrawEngine(BOOL isSub) {
+@@ -624,59 +733,60 @@ static void DrawEngine(BOOL isSub) {
    u16 bg2cnt = isSub ? s_reg_G2S_DB_BG2CNT : s_reg_G2_BG2CNT;
    u16 bg3cnt = isSub ? s_reg_G2S_DB_BG3CNT : s_reg_G2_BG3CNT;
  
@@ -77611,14 +77838,14 @@ index 910d7da..ff204e0 100644
 -    glActiveTexture(GL_TEXTURE0 + s_bgTexUnits[0]);
 -    glBindTexture(GL_TEXTURE_2D, dummyScreenTextureId);
 -  }
-+  SIM::Render::G2CpuLayers cpuLayers = {};
-+  if (!gpuLayers) {
- 
+-
 -  for (int i = 0; i < 5; i++) {
 -    glActiveTexture(GL_TEXTURE0 + s_objTexUnits[0]);
 -    glBindTexture(GL_TEXTURE_2D, dummyScreenTextureId);
 -  }
--
++  SIM::Render::G2CpuLayers cpuLayers = {};
++  if (!gpuLayers) {
+ 
 -  // Draw the Sprites
    if (isSub) {
 +    // perf-lifecycle hook: clear legacy layers only when CPU G2 consumes them.
@@ -77639,7 +77866,7 @@ index 910d7da..ff204e0 100644
      memset(oam0Tex, 0, sizeof(oam0Tex));
      memset(oam1Tex, 0, sizeof(oam1Tex));
      memset(oam2Tex, 0, sizeof(oam2Tex));
-@@ -715,13 +821,38 @@ static void DrawEngine(BOOL isSub) {
+@@ -715,13 +825,38 @@ static void DrawEngine(BOOL isSub) {
        u8 a;
        for (int j = 0; j < 256; j++) {
          if (OBJLine[isSub][j]) {
@@ -77683,7 +77910,7 @@ index 910d7da..ff204e0 100644
            }
          }
          if (OBJWindow[isSub][j]) {
-@@ -735,135 +866,277 @@ static void DrawEngine(BOOL isSub) {
+@@ -735,135 +870,277 @@ static void DrawEngine(BOOL isSub) {
  
    // Draw the BGs
    for (int i = 0; i < 4; i++) {
@@ -78072,7 +78299,7 @@ index 910d7da..ff204e0 100644
  static void HandleJoystickKeyDown(int aKey) {
    if (aKey == s_SIM_config.padSettings.aJoyKey) {
      // A Button
-@@ -950,7 +1223,287 @@ static void HandleJoystickKeyUp(int aKey) {
+@@ -950,7 +1227,287 @@ static void HandleJoystickKeyUp(int aKey) {
    }
  }
  
@@ -78207,7 +78434,7 @@ index 910d7da..ff204e0 100644
 +  }
 +  if (exitFrame && frame >= exitFrame) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t);
 +    if (frame > 100) printf("SIM_DEBUG_EXIT_FRAME: %.1f fps since frame 100\n", (frame - 100) / ((t.tv_sec - t100.tv_sec) + (t.tv_nsec - t100.tv_nsec) / 1e9));
-+    printf("SIM_DEBUG_EXIT_FRAME: exiting at frame %u\n", frame); ProfPrint(); fflush(stdout); SIM::G3::G3StatsDump("exit"); _exit(0); }
++    printf("SIM_DEBUG_EXIT_FRAME: exiting at frame %u\n", frame); ProfPrint(); fflush(stdout); SIM::G3::G3StatsDump("exit"); SIM_Mark_Flush(); fflush(nullptr); _exit(0); }
 +}
 +
 +// Perform a pending display capture: read back the main engine's frame at
@@ -78360,7 +78587,7 @@ index 910d7da..ff204e0 100644
  
    SDL_Event Event;
    char c;
-@@ -962,9 +1515,35 @@ void *SIM_Render(void *arg) {
+@@ -962,9 +1519,35 @@ void *SIM_Render(void *arg) {
    u16 keys;
    u32 i;
  
@@ -78396,7 +78623,7 @@ index 910d7da..ff204e0 100644
  
  
    do {
-@@ -976,14 +1555,6 @@ void *SIM_Render(void *arg) {
+@@ -976,14 +1559,6 @@ void *SIM_Render(void *arg) {
        SIM_Net_SendBeaconIndication();
      }
  
@@ -78411,7 +78638,7 @@ index 910d7da..ff204e0 100644
      int windowHeight;
      int windowWidth;
      int viewHeight;
-@@ -1006,6 +1577,13 @@ void *SIM_Render(void *arg) {
+@@ -1006,6 +1581,13 @@ void *SIM_Render(void *arg) {
      case SIM_CONFIG_SCREEN_LAYOUT_LARGE:
        aspectRatio = 768.0f / 384.0f;
        break;
@@ -78425,7 +78652,7 @@ index 910d7da..ff204e0 100644
      }
  
      viewWidth = windowWidth;
-@@ -1019,10 +1597,134 @@ void *SIM_Render(void *arg) {
+@@ -1019,10 +1601,134 @@ void *SIM_Render(void *arg) {
        viewY = 0;
      }
  
@@ -78562,7 +78789,7 @@ index 910d7da..ff204e0 100644
        switch (s_SIM_config.screenLayout) {
        default:
        case SIM_CONFIG_SCREEN_LAYOUT_VERTICAL:
-@@ -1068,24 +1770,81 @@ void *SIM_Render(void *arg) {
+@@ -1068,24 +1774,109 @@ void *SIM_Render(void *arg) {
        }
      }
  
@@ -78612,11 +78839,21 @@ index 910d7da..ff204e0 100644
 +    // perf-lifecycle hook: enumerate once; hotplug events maintain the cache.
 +    if (!sControllersInitialized) RefreshControllers();
 +
++    if (SIM::Helpers::RestartPending()) SIM_Mark_Flush();
 +    SIM::Helpers::Poll();   // restart after a save import
 +
      while (SDL_PollEvent(&Event)) {
 +      SIM_Platform_HandleEvent(&Event); // ios-platform hook
        SIM::GUI::ProcessEvent(&Event);
++#ifdef __APPLE__
++      if (Event.type == SDL_EVENT_KEY_DOWN && (Event.key.mod & SDL_KMOD_GUI) &&
++#else
++      if (Event.type == SDL_EVENT_KEY_DOWN && (Event.key.mod & SDL_KMOD_CTRL) &&
++#endif
++          Event.key.key == SDLK_R && !Event.key.repeat) {
++        SIM_LiveReload_Request();   // Cmd+R / Ctrl+R live-reloads the map
++        continue;
++      }
  
 -      if (Event.type == SDL_WINDOWEVENT) {
 -        switch (Event.window.event) {
@@ -78624,15 +78861,33 @@ index 910d7da..ff204e0 100644
 -          exit(0);
 -          break;
 -        }
-+      if (Event.type == SDL_EVENT_QUIT || Event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
-+        SIM_Audio_SetPaused(true);
-+        SIM_SaveFlash_Flush();
-+        fflush(nullptr);
-+        _exit(0);   // Cmd+Q / Quit / window close: skip static dtors racing live audio/PXI threads
++      if (Event.type == SDL_EVENT_KEY_DOWN && !Event.key.repeat && Event.key.key == SDLK_F9
++          && !(Event.key.mod & (SDL_KMOD_GUI | SDL_KMOD_CTRL | SDL_KMOD_ALT))) {
++        // F9 marks this moment, unless the player bound F9 to the pad
++        // themselves (the defaults leave it free; F8 pauses).
++        const auto &pad = s_SIM_config.padSettings;
++        const int padKeys[] = {pad.aKey, pad.bKey, pad.xKey, pad.yKey, pad.upKey, pad.downKey,
++            pad.leftKey, pad.rightKey, pad.lKey, pad.rKey, pad.startKey, pad.selectKey,
++            pad.guiKey, pad.frameCapToggleKey, pad.frameCapKey};
++        bool bound = false;
++        for (int k : padKeys) bound = bound || k == SDLK_F9;
++        if (!bound) { SIM_Mark_Request(0); continue; }
        }
 -      if (Event.type == SDL_KEYDOWN) {
 -        int keyRead = Event.key.keysym.sym;
 -        if (keyRead == s_SIM_config.padSettings.aKey) {
++      if (Event.type == SDL_EVENT_KEY_DOWN && !Event.key.repeat && Event.key.key == SDLK_B
++          && (Event.key.mod & (SDL_KMOD_GUI | SDL_KMOD_CTRL))) {
++        SIM_Mark_Request(0);   // Cmd+B on a Mac, Ctrl+B where Cmd is the Windows key
++        continue;
++      }
++      if (Event.type == SDL_EVENT_QUIT || Event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
++        SIM_Audio_SetPaused(true);
++        SIM_SaveFlash_Flush();
++        SIM_Mark_Flush();
++        fflush(nullptr);
++        _exit(0);   // Cmd+Q / Quit / window close: skip static dtors racing live audio/PXI threads
++      }
 +      if (Event.type == SDL_EVENT_KEY_DOWN && !Event.key.repeat &&
 +          (Event.key.key == SDLK_F8 || Event.key.key == SDLK_MEDIA_PLAY)) {
 +        // F8 (fn+F8 on a Mac keyboard, where F8 is play/pause) pauses / resumes the game
@@ -78656,7 +78911,7 @@ index 910d7da..ff204e0 100644
            // A Button
            s_reg_PAD_KEYINPUT = s_reg_PAD_KEYINPUT & 0b1111111111111110;
          } else if (keyRead == s_SIM_config.padSettings.bKey) {
-@@ -1136,15 +1895,15 @@ void *SIM_Render(void *arg) {
+@@ -1136,15 +1927,15 @@ void *SIM_Render(void *arg) {
              s_SIM_config.vsyncInterval = 1; // Every V-Blank
            }
  
@@ -78676,7 +78931,7 @@ index 910d7da..ff204e0 100644
          if (keyRead == s_SIM_config.padSettings.aKey) {
            // A Button
            s_reg_PAD_KEYINPUT = s_reg_PAD_KEYINPUT | 0b0000000000000001;
-@@ -1185,16 +1944,16 @@ void *SIM_Render(void *arg) {
+@@ -1185,16 +1976,16 @@ void *SIM_Render(void *arg) {
            s_reg_PAD_KEYINPUT = s_reg_PAD_KEYINPUT | 0b0000000000000100;
          } else if(keyRead == s_SIM_config.padSettings.frameCapKey) {
            sFastForward = false;
@@ -78697,7 +78952,7 @@ index 910d7da..ff204e0 100644
          if (Event.jhat.value == SDL_HAT_CENTERED) {
            // send keyUp event for all hats
            HandleJoystickKeyUp(SIM_CONFIG_JOY_HAT_MASK | SDL_HAT_UP);
-@@ -1224,7 +1983,7 @@ void *SIM_Render(void *arg) {
+@@ -1224,7 +2015,7 @@ void *SIM_Render(void *arg) {
            }
          }
        }
@@ -78706,7 +78961,7 @@ index 910d7da..ff204e0 100644
          if (Event.jaxis.value > s_SIM_config.padSettings.joyAxisDeadzone ||
              Event.jaxis.value <
                  (s_SIM_config.padSettings.joyAxisDeadzone * -1)) {
-@@ -1245,23 +2004,132 @@ void *SIM_Render(void *arg) {
+@@ -1245,23 +2036,133 @@ void *SIM_Render(void *arg) {
                                SIM_CONFIG_JOY_AXIS_MINUS_MASK);
          }
        }
@@ -78787,6 +79042,7 @@ index 910d7da..ff204e0 100644
 +          suspendedEvent.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
 +        SIM_Audio_SetPaused(true);
 +        SIM_SaveFlash_Flush();
++        SIM_Mark_Flush();
 +        fflush(nullptr);
 +        _exit(0);
 +      }
@@ -78843,7 +79099,7 @@ index 910d7da..ff204e0 100644
          y >= s_TouchPanelCoords[1] && y <= s_TouchPanelCoords[3]) {
        s_tpData.x = (u16)map(x, s_TouchPanelCoords[0], s_TouchPanelCoords[2], 0,
                              SIM_NDS_SCREEN_WIDTH);
-@@ -1278,31 +2146,68 @@ void *SIM_Render(void *arg) {
+@@ -1278,31 +2179,68 @@ void *SIM_Render(void *arg) {
      SIM::GUI::Main();
      #endif
  
@@ -78934,7 +79190,7 @@ index 910d7da..ff204e0 100644
      // Run HBlank Interrupt
      OS_IRQTable[OS_IE_H_BLANK - 1]();
  
-@@ -1327,23 +2232,50 @@ void *SIM_Render(void *arg) {
+@@ -1327,23 +2265,50 @@ void *SIM_Render(void *arg) {
  #ifdef SDK_TRACY_ENABLE
      TracyCZoneEnd(SimRenderZone);
  #endif
@@ -78996,7 +79252,7 @@ index 910d7da..ff204e0 100644
      }
  
      //Calculate full frametime (after swap)
-@@ -1359,45 +2291,40 @@ void *SIM_Render(void *arg) {
+@@ -1359,45 +2324,40 @@ void *SIM_Render(void *arg) {
  #endif
  
      s_numG3CommandsThisFrame = 0;
@@ -79065,7 +79321,7 @@ index 910d7da..ff204e0 100644
  u64 SIM_GetRenderFrameTime() {
    return sRenderFrameTime;
  }
-@@ -1407,17 +2334,15 @@ u64 SIM_GetFullFrameTime() {
+@@ -1407,17 +2367,15 @@ u64 SIM_GetFullFrameTime() {
    return sFullFrameTime;
  }
  
@@ -79085,7 +79341,19 @@ index 910d7da..ff204e0 100644
  }
  
  const char * SIM_GetLibntrGitHash() {
-@@ -1465,6 +2390,8 @@ int main(int argc, char *argv[]) {
+@@ -1442,6 +2400,11 @@ int APIENTRY WinMain(HINSTANCE hInst, HINSTANCE hInstPrev, PSTR cmdline,
+ #endif
+ 
+ int main(int argc, char *argv[]) {
++  if (argc == 2 && strcmp(argv[1], "--mark-build-info") == 0) {
++    printf("{\"project_git\":\"%s\",\"libntr_git\":\"%s\"}\n",
++           SIM_GetProjectGitHash(), SIM_GetLibntrGitHash());
++    return 0;
++  }
+ #ifdef SDK_BUILD_NX
+   // Start up libnx sockets
+   socketInitializeDefault();
+@@ -1465,6 +2428,8 @@ int main(int argc, char *argv[]) {
    // TODO: This broke the linux AppImage build
    //chdir(SDL_GetBasePath());
  
@@ -79094,7 +79362,7 @@ index 910d7da..ff204e0 100644
    // Start up debug system
    SIM_Dbg_Init();
  
-@@ -1477,12 +2404,18 @@ int main(int argc, char *argv[]) {
+@@ -1477,12 +2442,18 @@ int main(int argc, char *argv[]) {
      SIM_Config_SaveConfigFile(&s_SIM_config);
    }
  
@@ -79114,7 +79382,7 @@ index 910d7da..ff204e0 100644
    #endif
  
    if (romFile != NULL) {
-@@ -1537,8 +2470,6 @@ int main(int argc, char *argv[]) {
+@@ -1537,8 +2508,6 @@ int main(int argc, char *argv[]) {
    SIM::G3::GetGlobalState().Init();
  
    SIM_RenderInit(NULL);
@@ -79123,7 +79391,7 @@ index 910d7da..ff204e0 100644
  
  // Init Sockets (only needed on windows)
  #ifdef SDK_BUILD_WIN64
-@@ -1551,7 +2482,6 @@ int main(int argc, char *argv[]) {
+@@ -1551,7 +2520,6 @@ int main(int argc, char *argv[]) {
  #endif
  
    SIM_Net_Init();
@@ -79131,6 +79399,792 @@ index 910d7da..ff204e0 100644
  
    if (argc >= 2) {
      if (strcmp(argv[1], "--net-host") == 0) {
+diff --git a/libraries/sim/src/sim_mark.cpp b/libraries/sim/src/sim_mark.cpp
+new file mode 100644
+index 0000000..c2602d4
+--- /dev/null
++++ b/libraries/sim/src/sim_mark.cpp
+@@ -0,0 +1,780 @@
++// "Mark this moment" (see sim_mark.h). The game thread only reads the
++// picture back, asks the game for its state and copies the input ring;
++// one worker thread writes every file, so a mark cannot stutter play
++// beyond that readback. A folder appears under its final name only once
++// every file in it is complete.
++#include "simulator/sim_mark.h"
++#include "simulator/sim_headless.h"
++#include "simulator/sim_helpers.hpp"
++#include "simulator/sim_gui.hpp"
++#include "simulator/sim_layout.h"
++#include "simulator/sim_platform.h"
++#include "simulator/sim.h"
++#include <simulator/sim_render_backend.hpp>
++#include "simulator/imgui/imgui.hpp"
++#include "sim_g2_gpu.h"
++
++#include <nitro/hw/X86/mmap_shared.h>
++#include "simulator/simvariables.h"
++
++#include <SDL3/SDL.h>
++
++#include <cerrno>
++#include <chrono>
++#include <condition_variable>
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++#include <ctime>
++#include <deque>
++#include <map>
++#include <mutex>
++#include <string>
++#include <thread>
++#include <vector>
++
++#include <dirent.h>
++#include <sys/stat.h>
++#include <unistd.h>
++#if defined(_WIN32)
++#include <direct.h>
++#define WIN32_LEAN_AND_MEAN
++#include <windows.h>
++#else
++#include <signal.h>
++#endif
++
++extern "C" __attribute__((weak)) int MarkGame_Capture(SimMarkGameCapture *out) {
++    (void)out; return 0;
++}
++extern "C" __attribute__((weak)) void MarkGame_FrameHook(void) {}
++
++namespace {
++
++// 60 seconds of rendered frames. Paused frames do not enter the ring:
++// the game did not advance, and a long pause in the iOS menu would
++// otherwise push the play that led to the bug out of it.
++const size_t kRingFrames = 3600;
++const size_t kLogBytes = 65536;
++const int kLogLines = 200;
++
++struct InputFrame {
++    unsigned long long frame = 0;
++    unsigned keys = 0;              // DS pad bits, 1 = held (A is bit 0)
++    int touchX = -1, touchY = -1;   // bottom screen, DS pixels
++    int mainX = -1, mainY = -1;     // pending main-screen click, DS pixels
++    int mainHeldX = -1, mainHeldY = -1;
++};
++InputFrame sRing[kRingFrames];      // circular, game thread only
++size_t sRingNext = 0, sRingCount = 0;
++std::vector<int> sPending;          // delays, game thread only
++int sControlTouchX = -1, sControlTouchY = -1;
++
++const struct { const char *name; unsigned bit; } kKeys[] = {
++    {"A", 1u << 0}, {"B", 1u << 1}, {"SELECT", 1u << 2}, {"START", 1u << 3},
++    {"RIGHT", 1u << 4}, {"LEFT", 1u << 5}, {"UP", 1u << 6}, {"DOWN", 1u << 7},
++    {"R", 1u << 8}, {"L", 1u << 9}, {"X", 1u << 10}, {"Y", 1u << 11},
++};
++
++double NowMs() { return (double)SDL_GetTicksNS() / 1e6; }
++
++std::string JsonEscape(const std::string &value) {
++    std::string out;
++    for (unsigned char c : value) {
++        if (c == '"' || c == '\\') { out.push_back('\\'); out.push_back((char)c); }
++        else if (c == '\n') out += "\\n";
++        else if (c == '\r') out += "\\r";
++        else if (c == '\t') out += "\\t";
++        else if (c < 0x20) { char buf[8]; snprintf(buf, sizeof buf, "\\u%04x", c); out += buf; }
++        else out.push_back((char)c);
++    }
++    return out;
++}
++std::string JsonStr(const std::string &v) { return "\"" + JsonEscape(v) + "\""; }
++const char *Bool(int v) { return v ? "true" : "false"; }
++
++void LocalTime(time_t t, struct tm *tmv) {
++#if defined(_WIN32)
++    localtime_s(tmv, &t);
++#else
++    localtime_r(&t, tmv);
++#endif
++}
++std::string Timestamp(const char *fmt) {
++    time_t t = time(nullptr);
++    struct tm tmv;
++    LocalTime(t, &tmv);
++    char buf[64];
++    strftime(buf, sizeof buf, fmt, &tmv);
++    return buf;
++}
++
++std::string ParentDir(const std::string &path) {
++    size_t slash = path.find_last_of("/\\");
++    if (slash == std::string::npos) return "";
++    if (slash == 0) return "/";
++    return path.substr(0, slash);
++}
++std::string BaseName(const std::string &path) {
++    size_t slash = path.find_last_of("/\\");
++    return slash == std::string::npos ? path : path.substr(slash + 1);
++}
++std::string Join(const std::string &a, const std::string &b) {
++    if (a.empty()) return b;
++    return (a.back() == '/' || a.back() == '\\') ? a + b : a + "/" + b;
++}
++std::string MarksRoot() {
++    // Beside the save file: Application Support on a Mac, Documents on
++    // iOS (so the Files app shows the marks), the run folder in tests.
++    return Join(ParentDir(SIM_GetSaveBinPath()), "marks");
++}
++
++bool IsDir(const std::string &p) { struct stat st; return stat(p.c_str(), &st) == 0 && S_ISDIR(st.st_mode); }
++bool Exists(const std::string &p) { struct stat st; return stat(p.c_str(), &st) == 0; }
++int MkdirOne(const std::string &p) {
++#if defined(_WIN32)
++    return _mkdir(p.c_str());
++#else
++    return mkdir(p.c_str(), 0755);
++#endif
++}
++bool MkdirAll(const std::string &path) {
++    if (path.empty() || IsDir(path)) return true;
++    std::string cur;
++    size_t i = 0;
++    if (path[0] == '/' || path[0] == '\\') { cur = "/"; i = 1; }
++    else if (path.size() > 2 && path[1] == ':') { cur = path.substr(0, 3); i = 3; }
++    while (i <= path.size()) {
++        size_t slash = path.find_first_of("/\\", i);
++        if (slash == std::string::npos) slash = path.size();
++        if (slash > i) {
++            cur = cur.empty() ? path.substr(i, slash - i) : Join(cur, path.substr(i, slash - i));
++            if (!IsDir(cur) && MkdirOne(cur) != 0 && !IsDir(cur)) return false;
++        }
++        if (slash == path.size()) break;
++        i = slash + 1;
++    }
++    return IsDir(path);
++}
++bool DirIsEmpty(const std::string &p) {
++    DIR *d = opendir(p.c_str());
++    if (!d) return false;
++    bool empty = true;
++    while (dirent *e = readdir(d))
++        if (strcmp(e->d_name, ".") && strcmp(e->d_name, "..")) { empty = false; break; }
++    closedir(d);
++    return empty;
++}
++void RemoveTree(const std::string &p) {
++    if (DIR *d = opendir(p.c_str())) {
++        while (dirent *e = readdir(d)) {
++            if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
++            std::string child = Join(p, e->d_name);
++            if (IsDir(child)) RemoveTree(child); else unlink(child.c_str());
++        }
++        closedir(d);
++    }
++    rmdir(p.c_str());
++}
++
++bool WriteFile(const std::string &path, const void *data, size_t size, std::string *err) {
++    FILE *f = fopen(path.c_str(), "wb");
++    if (!f) { *err = path + ": " + strerror(errno); return false; }
++    bool ok = size == 0 || fwrite(data, 1, size, f) == size;
++    int savedErrno = errno;
++    if (fclose(f) != 0) { ok = false; savedErrno = errno; }
++    if (!ok) *err = path + ": " + strerror(savedErrno);
++    return ok;
++}
++
++std::string LogTail() {
++    std::string path = SIM_Platform_LogPath();
++    FILE *f = fopen(path.c_str(), "rb");
++    if (!f)
++        return "(no log file at " + path + "; on iOS the game only writes one for asserts)\n";
++    fseek(f, 0, SEEK_END);
++    long size = ftell(f);
++    long start = size > (long)kLogBytes ? size - (long)kLogBytes : 0;
++    fseek(f, start, SEEK_SET);
++    std::string data;
++    char buf[16384];
++    size_t n;
++    while ((n = fread(buf, 1, sizeof buf, f)) > 0) data.append(buf, n);
++    fclose(f);
++    // Keep whole lines, at most kLogLines of them.
++    if (start > 0) {
++        size_t nl = data.find('\n');
++        if (nl != std::string::npos) data.erase(0, nl + 1);
++    }
++    int lines = 0;
++    for (size_t i = data.size(); i > 0; i--) {
++        if (data[i - 1] == '\n' && ++lines > kLogLines) { data.erase(0, i); break; }
++    }
++    return data.empty() ? "(the log file is empty)\n" : data;
++}
++
++// ------------------------------------------------------------------ worker
++
++struct Job {
++    int kind = 0;                   // 0 = a mark, 1 = a note for seq
++    unsigned long long seq = 0;
++    std::string dir;                // final folder, empty = marks/<date-time>
++    std::string stamp;              // folder name the capture asked for
++    std::string note;
++    std::string markJson, inputJson, where, app;
++    std::vector<unsigned char> pixels, save;
++    int width = 0, height = 0, exact = 0;
++    bool toast = true;
++    // Filled by the worker.
++    bool done = false, ok = false;
++    std::string finalDir, error;
++    double workerMs = 0;
++};
++
++std::mutex sLock;
++std::condition_variable sWake, sFinished;
++std::deque<Job *> sQueue;
++std::map<unsigned long long, std::string> sMarkDirs;
++unsigned long long sNextSeq = 0, sLastSeq = 0;
++bool sWorkerStarted = false;
++bool sWorking = false;
++int sCachedCount = -1;
++unsigned long long sCachedBytes = 0;
++
++void ScanMarks(int *count, unsigned long long *bytes) {
++    *count = 0; *bytes = 0;
++    DIR *d = opendir(MarksRoot().c_str());
++    if (!d) return;
++    while (dirent *e = readdir(d)) {
++        if (e->d_name[0] == '.') continue;
++        std::string dir = Join(MarksRoot(), e->d_name);
++        if (!IsDir(dir)) continue;
++        (*count)++;
++        if (DIR *inner = opendir(dir.c_str())) {
++            while (dirent *f = readdir(inner)) {
++                struct stat st;
++                if (f->d_name[0] != '.' && stat(Join(dir, f->d_name).c_str(), &st) == 0 && S_ISREG(st.st_mode))
++                    *bytes += (unsigned long long)st.st_size;
++            }
++            closedir(inner);
++        }
++    }
++    closedir(d);
++}
++void RefreshCache() {
++    int count; unsigned long long bytes;
++    ScanMarks(&count, &bytes);
++    std::lock_guard<std::mutex> lock(sLock);
++    sCachedCount = count; sCachedBytes = bytes;
++}
++
++bool ProcessIsLive(long pid) {
++    if (pid <= 0) return true;      // unparsable names are not ours to remove
++#if defined(_WIN32)
++    HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, (DWORD)pid);
++    if (!process) return GetLastError() != ERROR_INVALID_PARAMETER;
++    DWORD code = 0;
++    bool live = !GetExitCodeProcess(process, &code) || code == STILL_ACTIVE;
++    CloseHandle(process);
++    return live;
++#else
++    return kill((pid_t)pid, 0) == 0 || errno != ESRCH;
++#endif
++}
++
++void ClearDeadTempFolders(const std::string &root) {
++    DIR *d = opendir(root.c_str());
++    if (!d) return;
++    std::vector<std::string> dead;
++    while (dirent *e = readdir(d)) {
++        std::string name = e->d_name;
++        const std::string prefix = ".mark-tmp-";
++        if (name.rfind(prefix, 0) != 0) continue;
++        char *end = nullptr;
++        long pid = strtol(name.c_str() + prefix.size(), &end, 10);
++        if (end && *end == '-' && pid != (long)getpid() && !ProcessIsLive(pid))
++            dead.push_back(Join(root, name));
++    }
++    closedir(d);
++    for (const std::string &path : dead) RemoveTree(path);
++}
++
++bool WriteMark(Job *job) {
++    std::string root = job->dir.empty() ? MarksRoot() : ParentDir(job->dir);
++    if (root.empty()) root = ".";
++    if (!MkdirAll(root)) {
++        job->error = "could not create " + root + ": " + strerror(errno);
++        return false;
++    }
++    ClearDeadTempFolders(root);
++    // Two marks in one second are two folders, never an error.
++    std::string finalDir = job->dir;
++    if (finalDir.empty()) {
++        finalDir = Join(root, job->stamp);
++        for (int n = 2; Exists(finalDir); n++)
++            finalDir = Join(root, job->stamp + "-" + std::to_string(n));
++    } else if (Exists(finalDir) && !(IsDir(finalDir) && DirIsEmpty(finalDir))) {
++        job->error = finalDir + " already exists and is not empty; a mark never overwrites one";
++        return false;
++    }
++    char tmpName[96];
++    snprintf(tmpName, sizeof tmpName, ".mark-tmp-%d-%llu", (int)getpid(), job->seq);
++    std::string tmp = Join(root, tmpName);
++    RemoveTree(tmp);
++    if (MkdirOne(tmp) != 0) {
++        job->error = "could not create " + tmp + ": " + strerror(errno);
++        return false;
++    }
++    std::string err;
++    bool ok = true;
++    // The picture first: it is the file a full disk is most likely to refuse.
++    {
++        for (size_t i = 3; i < job->pixels.size(); i += 4) job->pixels[i] = 255;
++        SDL_Surface *surf = SDL_CreateSurfaceFrom(job->width, job->height, SDL_PIXELFORMAT_RGBA32,
++                                                  job->pixels.data(), job->width * 4);
++        std::string path = Join(tmp, "picture.png");
++        if (!surf || !SDL_SavePNG(surf, path.c_str()))
++            err = path + ": " + SDL_GetError();
++        if (surf) SDL_DestroySurface(surf);
++        ok = err.empty();
++    }
++    if (ok && !job->save.empty()) ok = WriteFile(Join(tmp, "save.sav"), job->save.data(), job->save.size(), &err);
++    if (ok) ok = WriteFile(Join(tmp, "input.json"), job->inputJson.data(), job->inputJson.size(), &err);
++    if (ok) { std::string log = LogTail(); ok = WriteFile(Join(tmp, "log.txt"), log.data(), log.size(), &err); }
++    if (ok && !job->note.empty()) {
++        std::string note = job->note + "\n";
++        ok = WriteFile(Join(tmp, "note.txt"), note.data(), note.size(), &err);
++    }
++    if (ok) ok = WriteFile(Join(tmp, "mark.json"), job->markJson.data(), job->markJson.size(), &err);
++    if (ok) {
++        if (IsDir(finalDir)) rmdir(finalDir.c_str());   // the empty folder a caller handed us
++        if (rename(tmp.c_str(), finalDir.c_str()) != 0) {
++            err = "could not move the finished mark to " + finalDir + ": " + strerror(errno);
++            ok = false;
++        }
++    }
++    if (!ok) {
++        RemoveTree(tmp);                // no half-made folder, ever
++        job->error = err;
++        return false;
++    }
++    job->finalDir = finalDir;
++    return true;
++}
++
++bool AddNoteToFileList(const std::string &dir, std::string *err) {
++    std::string path = Join(dir, "mark.json");
++    FILE *f = fopen(path.c_str(), "rb");
++    if (!f) { *err = path + ": " + strerror(errno); return false; }
++    std::string json;
++    char buf[16384]; size_t n;
++    while ((n = fread(buf, 1, sizeof buf, f)) > 0) json.append(buf, n);
++    fclose(f);
++    if (json.find("\"note.txt\"") != std::string::npos) return true;
++    size_t files = json.rfind("\"files\":[");
++    size_t close = files == std::string::npos ? std::string::npos : json.find(']', files);
++    if (close == std::string::npos) { *err = path + ": no files list"; return false; }
++    json.insert(close, ",\"note.txt\"");
++    std::string tmp = path + ".tmp";
++    if (!WriteFile(tmp, json.data(), json.size(), err)) { unlink(tmp.c_str()); return false; }
++    if (rename(tmp.c_str(), path.c_str()) != 0) {
++        *err = "could not update " + path + ": " + strerror(errno);
++        unlink(tmp.c_str());
++        return false;
++    }
++    return true;
++}
++
++void Worker() {
++    for (;;) {
++        Job *job;
++        {
++            std::unique_lock<std::mutex> lock(sLock);
++            sWake.wait(lock, [] { return !sQueue.empty(); });
++            job = sQueue.front(); sQueue.pop_front(); sWorking = true;
++        }
++        double t0 = NowMs();
++        if (job->kind == 1) {
++            std::string dir;
++            { std::lock_guard<std::mutex> lock(sLock); dir = sMarkDirs.count(job->seq) ? sMarkDirs[job->seq] : ""; }
++            std::string err;
++            std::string note = job->note + "\n";
++            job->ok = !dir.empty() && WriteFile(Join(dir, "note.txt"), note.data(), note.size(), &err)
++                && AddNoteToFileList(dir, &err);
++            job->error = dir.empty() ? "that mark could not be written, so the note has nowhere to go" : err;
++            job->finalDir = dir;
++            if (job->toast)
++                SIM::Helpers::Toast(job->ok ? "Note added to marks/" + BaseName(dir)
++                                             : "Could not add the note: " + job->error, job->ok ? 3.0 : 6.0);
++        } else {
++            job->ok = WriteMark(job);
++            if (job->ok) {
++                std::lock_guard<std::mutex> lock(sLock);
++                sMarkDirs[job->seq] = job->finalDir;
++            }
++            if (job->toast) {
++                if (job->ok) {
++                    std::string text = "Moment marked in marks/" + BaseName(job->finalDir);
++                    if (!job->where.empty()) text += " - " + job->where;
++                    SIM::Helpers::Toast(text, 3.5);
++                } else {
++                    SIM::Helpers::Toast("Could not mark this moment: " + job->error, 6.0);
++                }
++            }
++            RefreshCache();
++        }
++        job->workerMs = NowMs() - t0;
++        {
++            std::lock_guard<std::mutex> lock(sLock);
++            job->done = true;
++            sWorking = false;
++        }
++        sFinished.notify_all();
++        // A toast means nobody is waiting for the job, so the worker owns
++        // it. Lockstep jobs have no toast and their caller deletes them.
++        if (job->toast) delete job;
++    }
++}
++
++void Enqueue(Job *job) {
++    std::lock_guard<std::mutex> lock(sLock);
++    if (!sWorkerStarted) { sWorkerStarted = true; std::thread(Worker).detach(); }
++    sQueue.push_back(job);
++    sWake.notify_one();
++}
++
++// ----------------------------------------------------------------- capture
++
++std::string SettingsJson(int width, int height) {
++    SIM_config_type *cfg = SIM_GetConfigPtr();
++    SIM::Render::Backend &backend = SIM::Render::Get();
++    SIM::Render::Backend::RenderDebugInfo info;
++    backend.GetRenderDebugInfo(info);
++    static const char *layouts[] = {"vertical", "horizontal", "large", "wide"};
++    static const char *scenes[] = {"unknown", "field", "battle", "menu", "menu_single"};
++    int layout = cfg->screenLayout >= 0 && cfg->screenLayout <= 3 ? cfg->screenLayout : 0;
++    int scene = (int)SIM_Layout_GetScene();
++    if (scene < 0 || scene > 4) scene = 0;
++    char buf[2048];
++    snprintf(buf, sizeof buf,
++        "\"display\":{\"renderer\":%s,\"gpu_driver\":%s,\"gpu_device\":%s,\"g2_gpu\":%s,"
++        "\"layout\":\"%s\",\"wide\":%s,\"scene\":\"%s\",\"panel_open\":%s,\"internal_scale\":%d,"
++        "\"frame_size\":[%d,%d],\"window_size\":[%d,%d],\"g3_size\":[%d,%d]},"
++        "\"sim_settings\":{\"Renderer\":\"%s\",\"InternalResolutionScale\":%u,\"Upscale2DFilter\":\"%s\","
++        "\"ScreenLayout\":\"%s\",\"SwapScreens\":%s,\"TouchControls\":\"%s\",\"RowEffects\":%s,"
++        "\"CorrectedLighting\":%s,\"FullScreen\":%s,\"WindowWidth\":%u,\"WindowHeight\":%u,"
++        "\"MasterVolume\":%u,\"CapFrameRate\":%s,\"VsyncInterval\":%u,\"MarkMoments\":%s}",
++        JsonStr(backend.Name()).c_str(), JsonStr(info.gpuDriver).c_str(), JsonStr(info.gpuDevice).c_str(),
++        Bool(info.g2Gpu), layouts[layout], Bool(SIM_Layout_IsWide()), scenes[scene],
++        Bool(SIM_Layout_IsPanelOpen()), info.internalScale, info.frameW, info.frameH, width, height,
++        info.g3W, info.g3H,
++        cfg->renderer == SIM_CONFIG_RENDERER_GPU ? "gpu" : "gl", cfg->internalResolutionScale,
++        cfg->upscale2D == 1 ? "Sharp" : cfg->upscale2D == 2 ? "Bilinear" : "Nearest",
++        layouts[layout], Bool(cfg->swapScreens),
++        cfg->touchControls == 1 ? "on" : cfg->touchControls == 2 ? "off" : "auto",
++        Bool(cfg->rowEffects), Bool(cfg->correctedLighting), Bool(cfg->fullScreen),
++        cfg->windowWidth, cfg->windowHeight, cfg->masterVolume, Bool(cfg->capFrameRate),
++        cfg->vsyncInterval, Bool(cfg->markMoments));
++    // Environment overrides that change what a headless run draws. A mark
++    // taken in a test carries them so open can ask for the same picture.
++    static const char *envNames[] = {
++        "SIM_RENDERER", "SIM_G2_GPU", "SIM_WIDE_LAYOUT", "SIM_HEADLESS_INTERACTIVE_FX",
++        "SIM_DEBUG_HOUR", "SIM_FIELD_TERRAIN_CULL", "SIM_CORRECTED_LIGHTING",
++        "SIM_TEST_BATTLE_FAST_PACING", "SIM_FX_ARENA", "SIM_FX_BATTLEHUD", "SIM_FX_BDSP_BATTLE",
++        "SIM_FX_BDSP_SIZING", "SIM_FX_CINE", "SIM_FX_FOLLOWER", "SIM_FX_GEN5_CAMERA",
++        "SIM_FX_HUDHD", "SIM_FX_LIGHTNING", "SIM_FX_LIGHTS", "SIM_FX_PARTICLES",
++        "SIM_FX_PARTICLES_DENSITY", "SIM_FX_PHENOMENA", "SIM_FX_REMASTER", "SIM_FX_RIM",
++        "SIM_FX_TEXPACK", "SIM_FX_WATER", "SIM_FX_WEATHER", "SIM_FX_WIDE", "SIM_FX_WIDEBAG",
++        "SIM_FX_WIDE_BATTLEHUD", "SIM_FX_WIDE_CAMERA", "SIM_FX_WIDE_NAMING_SCREEN",
++        "SIM_FX_WIDE_OPTIONS", "SIM_FX_WIDE_ROWAN_INTRO", "SIM_FX_WIDE_TRAINERCARD",
++    };
++    std::string out = buf;
++    out += ",\"env\":{";
++    bool first = true;
++    for (const char *name : envNames) {
++        const char *value = getenv(name);
++        if (!value) continue;
++        out += std::string(first ? "" : ",") + JsonStr(name) + ":" + JsonStr(value);
++        first = false;
++    }
++    out += "}";
++    return out;
++}
++
++std::string InputJson(const std::vector<InputFrame> &ring, unsigned long long markFrame) {
++    std::string out = "{\"format\":1,\"seconds\":60,\"mark_frame\":" + std::to_string(markFrame)
++        + ",\"first_frame\":" + std::to_string(ring.empty() ? markFrame : ring.front().frame)
++        + ",\"last_frame\":" + std::to_string(ring.empty() ? markFrame : ring.back().frame)
++        + ",\"note\":\"One entry per rendered frame the game advanced, oldest first. "
++          "Paused frames are absent, so replay feeds entries in order rather than by frame gap. "
++          "touch is the bottom screen in DS pixels; main_touch is a main-screen click the "
++          "lockstep protocol cannot inject yet.\",\"frames\":[";
++    bool first = true;
++    char buf[256];
++    for (const InputFrame &in : ring) {
++        out += first ? "" : ",";
++        first = false;
++        snprintf(buf, sizeof buf, "{\"frame\":%llu", in.frame);
++        out += buf;
++        if (in.keys) {
++            out += ",\"keys\":[";
++            bool firstKey = true;
++            for (auto &k : kKeys)
++                if (in.keys & k.bit) { out += std::string(firstKey ? "" : ",") + JsonStr(k.name); firstKey = false; }
++            out += "]";
++        }
++        if (in.touchX >= 0) { snprintf(buf, sizeof buf, ",\"touch\":[%d,%d]", in.touchX, in.touchY); out += buf; }
++        if (in.mainX >= 0) { snprintf(buf, sizeof buf, ",\"main_touch\":[%d,%d]", in.mainX, in.mainY); out += buf; }
++        if (in.mainHeldX >= 0) { snprintf(buf, sizeof buf, ",\"main_held\":[%d,%d]", in.mainHeldX, in.mainHeldY); out += buf; }
++        out += "}";
++    }
++    out += "]}\n";
++    return out;
++}
++
++// Takes one mark on the game thread and queues the writing. Returns the
++// job when the caller waits for it (lockstep), else NULL.
++Job *Capture(const std::string &dir, const std::string &note, bool wait) {
++    double t0 = NowMs();
++    Job *job = new Job();
++    {
++        std::lock_guard<std::mutex> lock(sLock);
++        job->seq = ++sNextSeq;
++        sLastSeq = job->seq;
++    }
++    job->dir = dir;
++    job->note = note;
++    job->toast = !wait;
++    job->stamp = Timestamp("%Y-%m-%d_%H-%M-%S");
++    unsigned long long frame = SIM_Headless_FrameCount();
++
++    // The picture the player saw. An interactive mark suppresses ImGui for
++    // this frame, so no toast, badge or menu is in it; a lockstep mark
++    // reads the frame lockstep is blocked on, exactly as screenshot does.
++    double readT0 = NowMs();
++    SDL_Window *window = SIM_GetSDLWindow();
++    int w = 0, h = 0;
++    if (window) SDL_GetWindowSizeInPixels(window, &w, &h);
++    if (w <= 0 || h <= 0) { w = 512; h = 768; }
++    job->width = w; job->height = h;
++    job->pixels.resize((size_t)w * h * 4);
++    SIM::Render::Get().ReadPixels(0, 0, w, h, job->pixels.data());
++    double readMs = NowMs() - readT0;
++
++    double gameT0 = NowMs();
++    SimMarkGameCapture game;
++    memset(&game, 0, sizeof game);
++    int haveGame = MarkGame_Capture(&game);
++    double gameMs = NowMs() - gameT0;
++    if (haveGame && game.save && game.saveSize)
++        job->save.assign(game.save, game.save + game.saveSize);
++    job->exact = haveGame ? game.exact : 0;
++    job->where = haveGame ? game.where : "";
++    job->app = haveGame ? game.app : "unknown";
++
++    std::vector<InputFrame> ring;
++    ring.reserve(sRingCount);
++    for (size_t i = 0; i < sRingCount; i++)
++        ring.push_back(sRing[(sRingNext + kRingFrames - sRingCount + i) % kRingFrames]);
++    job->inputJson = InputJson(ring, frame);
++
++    std::string files = "[\"picture.png\"";
++    if (!job->save.empty()) files += ",\"save.sav\"";
++    files += ",\"mark.json\",\"input.json\",\"log.txt\"";
++    if (!note.empty()) files += ",\"note.txt\"";
++    files += "]";
++
++    char head[1024];
++    snprintf(head, sizeof head,
++        "{\"format\":1,\"created\":%s,\"frame\":%llu,\"exact\":%s,"
++        "\"version\":{\"game\":\"Dazzling Platinum\",\"project_git\":%s,\"libntr_git\":%s,"
++        "\"platform\":%s,\"sdl\":\"%d.%d.%d\",\"headless\":%s,\"lockstep\":%s},",
++        JsonStr(Timestamp("%Y-%m-%dT%H:%M:%S")).c_str(), frame, Bool(job->exact),
++        JsonStr(SIM_GetProjectGitHash() ? SIM_GetProjectGitHash() : "").c_str(),
++        JsonStr(SIM_GetLibntrGitHash() ? SIM_GetLibntrGitHash() : "").c_str(),
++        JsonStr(SDL_GetPlatform()).c_str(),
++        SDL_VERSIONNUM_MAJOR(SDL_GetVersion()), SDL_VERSIONNUM_MINOR(SDL_GetVersion()),
++        SDL_VERSIONNUM_MICRO(SDL_GetVersion()),
++        Bool(SIM_Headless_Enabled()), Bool(SIM_Control_Enabled()));
++    std::string json = head;
++    json += SettingsJson(w, h);
++    json += ",\"game\":";
++    json += (haveGame && game.json) ? game.json : "null";
++    char tail[1024];
++    snprintf(tail, sizeof tail,
++        ",\"input\":{\"frames\":%zu,\"first_frame\":%llu,\"last_frame\":%llu},"
++        "\"timing_ms\":{\"picture_readback\":%.3f,\"game_state_and_save\":%.3f,"
++        "\"free_snapshot\":%.3f,\"game_thread_total\":%.3f},\"files\":%s}\n",
++        ring.size(), ring.empty() ? frame : ring.front().frame,
++        ring.empty() ? frame : ring.back().frame,
++        readMs, gameMs, haveGame ? game.snapshotMs : 0.0, NowMs() - t0, files.c_str());
++    json += tail;
++    job->markJson = json;
++    free(game.json);
++    free(game.save);
++    fprintf(stderr, "SIM mark: frame %llu exact=%d readback %.2f ms game %.2f ms thread %.2f ms\n",
++            frame, job->exact, readMs, gameMs, NowMs() - t0);
++    Enqueue(job);
++    return wait ? job : nullptr;
++}
++
++}  // namespace
++
++extern "C" int SIM_Mark_Enabled(void) {
++    return SIM_GetConfigPtr()->markMoments ? 1 : 0;
++}
++
++extern "C" void SIM_Mark_Request(int delayFrames) {
++    if (!SIM_Mark_Enabled()) return;
++    sPending.push_back(delayFrames);
++}
++
++extern "C" int SIM_Mark_CapturingThisFrame(void) {
++    for (int delay : sPending) if (delay == 0) return 1;
++    return 0;
++}
++
++extern "C" void SIM_Mark_NoteControlTouch(int active, int x, int y) {
++    sControlTouchX = active ? x : -1;
++    sControlTouchY = active ? y : -1;
++}
++
++extern "C" void SIM_Mark_FrameHook(void) {
++    if (!SIM_Mark_Enabled()) { sPending.clear(); return; }
++    if (!SIM::GUI::IsGameLogicPaused()) {
++        InputFrame in;
++        in.frame = SIM_Headless_FrameCount();
++        // Pad registers are active low. Touchpad buttons and gamepads have
++        // already become DS keys by here, so this one sample covers them.
++        in.keys = (~(unsigned)s_reg_PAD_KEYINPUT & 0x3ffu)
++            | (~(unsigned)*(vu16 *)HW_BUTTON_XY_BUF & 0xc00u);
++        if (s_tpData.touch) { in.touchX = s_tpData.x; in.touchY = s_tpData.y; }
++        if (sControlTouchX >= 0) { in.touchX = sControlTouchX; in.touchY = sControlTouchY; }
++        sControlTouchX = sControlTouchY = -1;
++        SIM_Layout_PeekMainTouch(&in.mainX, &in.mainY);
++        if (in.mainX < 0) in.mainY = -1;
++        SIM_Layout_GetMainTouchHeld(&in.mainHeldX, &in.mainHeldY);
++        if (in.mainHeldX < 0) in.mainHeldY = -1;
++        sRing[sRingNext] = in;
++        sRingNext = (sRingNext + 1) % kRingFrames;
++        if (sRingCount < kRingFrames) sRingCount++;
++        MarkGame_FrameHook();
++    }
++    // Marks due this frame first, then the rest come one frame closer: a
++    // menu button asks for the next frame, whose GUI the capture suppresses.
++    // SIM_DEBUG_MARK_FRAME=<frame>[,<frame>]: the key press, without a
++    // keyboard. The request lands a frame early, exactly as an SDL key
++    // event does, so the GUI suppression and the toast run for real.
++    {
++        static std::vector<unsigned long long> testFrames;
++        static bool parsed = false;
++        if (!parsed) {
++            parsed = true;
++            if (const char *e = getenv("SIM_DEBUG_MARK_FRAME")) {
++                std::string all(e);
++                size_t at = 0;
++                while (at < all.size()) {
++                    testFrames.push_back(strtoull(all.c_str() + at, nullptr, 10));
++                    size_t comma = all.find(',', at);
++                    if (comma == std::string::npos) break;
++                    at = comma + 1;
++                }
++            }
++        }
++        for (unsigned long long f : testFrames)
++            if (SIM_Headless_FrameCount() + 1 == f) sPending.push_back(1);
++    }
++    std::vector<int> later;
++    int due = 0;
++    for (int delay : sPending) (delay == 0 ? due++ : (later.push_back(delay - 1), 0));
++    sPending = later;
++    for (int i = 0; i < due; i++) Capture("", "", false);
++}
++
++extern "C" int SIM_Mark_Lockstep(const char *dir, const char *note, char *reply, size_t cap) {
++    if (!SIM_Mark_Enabled()) {
++        snprintf(reply, cap, "marks are turned off (MarkMoments=false in sim_config.ini)");
++        return 0;
++    }
++    Job *job = Capture(dir ? dir : "", note ? note : "", true);
++    {
++        std::unique_lock<std::mutex> lock(sLock);
++        sFinished.wait(lock, [job] { return job->done; });
++    }
++    if (!job->ok) {
++        snprintf(reply, cap, "%s", JsonEscape(job->error).c_str());
++        delete job;
++        return 0;
++    }
++    snprintf(reply, cap, "\"dir\":%s,\"exact\":%s,\"app\":%s,\"where\":%s,\"worker_ms\":%.3f",
++             JsonStr(job->finalDir).c_str(), Bool(job->exact), JsonStr(job->app).c_str(),
++             JsonStr(job->where).c_str(), job->workerMs);
++    delete job;
++    return 1;
++}
++
++extern "C" void SIM_Mark_Flush(void) {
++    std::unique_lock<std::mutex> lock(sLock);
++    if (sQueue.empty() && !sWorking) return;
++    // A 5K PNG can take seconds on a slow disk, while iOS gives a
++    // backgrounding app only a short grace. Ten seconds covers the real
++    // work without letting a dead disk hang a quit for good.
++    bool done = sFinished.wait_for(lock, std::chrono::seconds(10),
++                                   [] { return sQueue.empty() && !sWorking; });
++    if (!done)
++        fprintf(stderr, "SIM mark: marks are still writing after 10 seconds; quitting anyway\n");
++}
++
++// --------------------------------------------------------------------- GUI
++
++extern "C" void SIM_Mark_GuiButton(float width, float height) {
++    if (!SIM_Mark_Enabled()) return;
++    if (ImGui::Button("Mark This Moment", ImVec2(width, height)))
++        SIM_Mark_Request(1);
++}
++
++extern "C" void SIM_Mark_GuiDetails(int ios) {
++    if (!SIM_Mark_Enabled()) {
++        ImGui::TextWrapped("Moment marks are off.");
++        if (!ios) {
++            bool enabled = false;
++            if (ImGui::Checkbox("Mark moments (F9)", &enabled) && enabled) {
++                SIM_GetConfigPtr()->markMoments = 1;
++                SIM_Config_SaveConfigFile(SIM_GetConfigPtr());
++            }
++        }
++        return;
++    }
++    static char note[512] = "";
++    ImGui::SetNextItemWidth(ios ? -140.0f : -110.0f);
++    ImGui::InputTextWithHint("##marknote", "A sentence about the last mark", note, sizeof note);
++    ImGui::SameLine();
++    if (ImGui::Button("Add Note")) {
++        unsigned long long seq;
++        { std::lock_guard<std::mutex> lock(sLock); seq = sLastSeq; }
++        if (!seq) SIM::Helpers::Toast("Mark a moment first, then add the note", 4.0);
++        else if (!note[0]) SIM::Helpers::Toast("Type the note first", 4.0);
++        else {
++            Job *job = new Job();
++            job->kind = 1; job->seq = seq; job->note = note; job->toast = true;
++            Enqueue(job);
++            note[0] = 0;
++        }
++    }
++    int count;
++    unsigned long long bytes;
++    {
++        std::lock_guard<std::mutex> lock(sLock);
++        count = sCachedCount; bytes = sCachedBytes;
++    }
++    if (count < 0) { RefreshCache(); std::lock_guard<std::mutex> lock(sLock); count = sCachedCount; bytes = sCachedBytes; }
++    ImGui::Text("%d mark%s, %.1f MB in marks/. Nothing is deleted by itself.",
++                count, count == 1 ? "" : "s", (double)bytes / (1024.0 * 1024.0));
++    if (!ios) {
++        bool enabled = SIM_Mark_Enabled() != 0;
++        if (ImGui::Checkbox("Mark moments (F9)", &enabled)) {
++            SIM_GetConfigPtr()->markMoments = enabled ? 1 : 0;
++            SIM_Config_SaveConfigFile(SIM_GetConfigPtr());
++        }
++    }
++}
 diff --git a/libraries/sim/src/sim_net.cpp b/libraries/sim/src/sim_net.cpp
 index 83a6cc8..8672075 100644
 --- a/libraries/sim/src/sim_net.cpp
@@ -79242,15 +80296,16 @@ index 83a6cc8..8672075 100644
                  SendMyPlayer();
 diff --git a/libraries/sim/src/sim_platform.cpp b/libraries/sim/src/sim_platform.cpp
 new file mode 100644
-index 0000000..e401074
+index 0000000..1e19655
 --- /dev/null
 +++ b/libraries/sim/src/sim_platform.cpp
-@@ -0,0 +1,169 @@
+@@ -0,0 +1,171 @@
 +// Platform paths and lifecycle. See include/simulator/sim_platform.h.
 +#include "simulator/sim_platform.h"
 +#include "simulator/sim_audio.h"
 +#include "simulator/sim_gui.hpp"
 +#include "simulator/sim_headless.h"
++#include "simulator/sim_mark.h"
 +#include <cstdio>
 +#include <cstdlib>
 +#include <cstring>
@@ -79387,6 +80442,7 @@ index 0000000..e401074
 +      SIM_Audio_SetPaused(true);
 +      if (!sBackgroundSaveFlushed) {
 +        SIM_SaveFlash_Flush();
++        SIM_Mark_Flush();   // iOS may never resume the app
 +        sBackgroundSaveFlushed = true;
 +      }
 +      break;
