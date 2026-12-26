@@ -485,7 +485,14 @@ def pine(p, x, z, y):
              [(u0, v1), (u1, v1), (u1, v0), (u0, v0)], (0, .45, 1))
 
 
+FOOTPRINTS = []
+GROUND = [(38, 665, 64, 680), (38, 680, 64, 686), (40, 686, 47, 687.33), (54, 686, 64, 690.3),
+          (35.8, 690.3, 60.8, 694), (35.8, 694, 38.8, 704), (57.8, 694, 60.8, 702),
+          (47, 701.8, 61.2, 704)]      # where stone or ground is actually drawn
+
+
 def lamp(p, x, z, y=0):
+    FOOTPRINTS.append(("lamp", x, z, .18))
     pieces.lamp(p, x - OX, z - OZ, y)
 
 
@@ -514,11 +521,13 @@ def rail(p, points, y, posts=True):
 # ---------------------------------------------------------------- harbour things
 
 def crate(p, x, z, y, s=.72, yaw=0, up=0):
+    FOOTPRINTS.append(("crate", x, z, s / 2))
     shadow(p, x, z, s + .25, y=y + .012)
     box(p, "cvn_crate", x, y + up, z, s, s * .82, s, yaw=yaw)
 
 
 def barrel(p, x, z, y):
+    FOOTPRINTS.append(("barrel", x, z, .31))
     shadow(p, x, z, .75, y=y + .012)
     with p.at(x - OX, y, z - OZ):
         p.tube("cvn_staves", [(.24, 0), (.29, .12), (.31, .38), (.29, .64), (.24, .76)],
@@ -750,7 +759,6 @@ def bridge(p):
     rail(p, [(43.7, y + .02, 693.92), (52.3, y + .02, 693.92)], y)
     for x in (44.5, 46.8, 49.1, 51.4):
         timber(p, (x, y - .12, 690.35), (x, y - .12, 693.95), .09)
-    lamp(p, 35.55, 693.4, y)
     pieces.post(p, 54.6 - OX, 694.15 - OZ, y - .05)
     pieces.post(p, 54.6 - OX, 690.15 - OZ, y - .05)
 
@@ -929,8 +937,7 @@ def houses(p, chunk):
     box(p, "cvp_plank", 63.2, QUAY, 689.6, 1.1, .66, .4, top="cvp_wood")
     bench(p, 41.2, 682.65, LANE, yaw=0)
     lamp(p, 38.65, 685.65, LANE)
-    lamp(p, 54.0, 685.72, LANE)
-    lamp(p, 55.6, 689.0, QUAY)
+    lamp(p, 55.6, 688.6, QUAY)
     pieces.bollard(p, 55.2 - OX, 689.8 - OZ, QUAY)
 
 
@@ -976,6 +983,11 @@ def build():
         houses(p, chunk)
         chunk.add(p)
         assert chunk.permissions == pinned_perms, "collision moved"
+        for kind, x, z, r in FOOTPRINTS:
+            for cx in (x - r, x + r):
+                for cz in (z - r, z + r):
+                    assert chunk.permissions[int(cz) - OZ][int(cx) - OX] & 0x8000, (kind, x, z, "on a walkable tile")
+                    assert any(a <= cx <= c and b <= cz <= d for a, b, c, d in GROUND), (kind, x, z, "over water")
         out = {ROOT / city_kit.SETS.format("015"): blob,
                kit.ANIMATIONS: anim,
                ROOT / city_kit.DATA.format(681): chunk.pack(bdhc=pinned_bdhc)}

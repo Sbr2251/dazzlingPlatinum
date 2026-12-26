@@ -254,6 +254,8 @@ class Mesh(R.Mesh):
             west = 3.0 + 1.4 * math.sin(z * .45) + .7 * math.sin(z * 1.3)
             if x < west or x >= 60.5 + math.sin(z * .5):
                 return ("criffp2", plan_uv(.5)) if x >= 61 and z >= 47 else ("criff", plan_uv(1.0))
+        if mat in ("vb_sod", "vb_sod_mix") and x < 7 and 42 <= z < 59 and not rocky(x, z):
+            return "ngrass", plan_uv(1.0)
         if mat in ("vb_sod", "vb_road") and 49 <= z < 59:
             edge = lawn_edge(z) + (2.5 if mat == "vb_road" else 0.0)
             if x < edge:
@@ -765,11 +767,20 @@ def dress(m, L):
     if m.cx0 == 0 and m.cz0 == 32:
         # Route 205's packed earth carries a few tiles into the valley and tapers, so the path's
         # scalloped rim doesn't stop dead straight at the chunk line where the player walks in.
-        for a, b in zip((-3, -1, 1, 2.5), (-1, 1, 2.5, 4.5)):
-            w0, w1 = 1.45 - .18 * max(0, a + 3) / 2, 1.45 - .18 * max(0, b + 3) / 2
-            pts = [(a, OL.Y(0) + .035, 54.5 - w0), (a, OL.Y(0) + .035, 54.5 + w0),
-                   (b, OL.Y(0) + .035, 54.5 + w1), (b, OL.Y(0) + .035, 54.5 - w1)]
+        for a, b in zip((-3, -1, 1, 2.5, 4.5), (-1, 1, 2.5, 4.5, 7.5)):
+            w0, w1 = 1.65 - .14 * max(0, a + 3) / 2, 1.65 - .14 * max(0, b + 3) / 2
+            pts = [(a, OL.Y(0) + .035, 53.9 - w0), (a, OL.Y(0) + .035, 53.9 + w0),
+                   (b, OL.Y(0) + .035, 53.9 + w1), (b, OL.Y(0) + .035, 53.9 - w1)]
             m.up("nsand", pts, [(q[0], q[2]) for q in pts])
+        # The first tiles of the valley keep Route 205's own green and cliff picture, and bushes
+        # stand where the two cliffs would otherwise meet in a square corner.
+        for x0, x1, z, lo, hi in ((-.2, 4.5, 46.05, 3.4, 6.05), (-.2, 2.5, 56.0, 3.9, 5.05), (1.5, 4.5, 58.0, 3.9, 7.05)):
+            m.quad("criffp", (x0, hi, z), (x0, lo, z), (x1, lo, z), (x1, hi, z),
+                   [(x0 * .5, .32), (x0 * .5, .32 + (hi - lo) * .27), (x1 * .5, .32 + (hi - lo) * .27), (x1 * .5, .32)])
+        if wetland:
+            for x, z, y, sc in ((1.2, 46.3, OL.Y(0), 1.3), (3.6, 46.0, OL.Y(0), 1.1), (1.4, 55.7, OL.Y(0), 1.25),
+                                (4.2, 57.6, OL.Y(0), 1.15), (6.2, 49.2, OL.Y(0), 1.0)):
+                m.piece(lambda p, sc=sc: wetland.bush(p, seed=int(x * 7 + z), s=sc), x, y, z)
     if DRESSED and wetland:
         outside_dress.dress(m, L)
 

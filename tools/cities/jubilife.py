@@ -849,6 +849,16 @@ def build(cid, defs):
 
     chunk.drop(drop)
 
+    if cid == "016":
+        # The paving south of the fountain lawn and the setts below it meet at the chunk border
+        # with the same endpoints and height, yet the renderer still leaves a hairline of void
+        # between two chunks at a glancing angle. This unclipped paving underlay spans the
+        # border a little way into 015 and runs under the whole lawn, so any such hairline (and
+        # the dots beside the lawn's raised stone border) shows paving, never black. Everything
+        # real sits above it.
+        pts = [(161, 761), (161, 768.25), (172, 768.25), (172, 761)]
+        d.quad("jcn_pave", [(x, GROUND - .015, z) for x, z in pts],
+               [(x / 2, z / 2) for x, z in pts], (0, 1, 0))
     for pts in paving:
         d.flat("jcn_pave", pts, GROUND)
     for pts in trim:
