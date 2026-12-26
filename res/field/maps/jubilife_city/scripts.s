@@ -4,6 +4,7 @@
 #include "res/field/maps/locals/jubilife_city.h"
 
 
+#define FLAG_QUESTS_DUCHESS_ACTIVE  FLAG_UNK_0x0A0E
 #define FLAG_QUESTS_DUCHESS_CARRIED FLAG_ARC2_LEAD_B
 #define FLAG_QUESTS_DUCHESS_HOME    FLAG_ARC2_LEAD_C
 #define FLAG_QUESTS_MOON_STONE      FLAG_ARC2_LEAD_D
@@ -3726,21 +3727,22 @@ JubilifeCity_QuestsOldMan:
     FacePlayer
     GoToIfSet FLAG_QUESTS_DUCHESS_HOME, JubilifeCity_QuestsOldManAfter
     GoToIfSet FLAG_QUESTS_DUCHESS_CARRIED, JubilifeCity_QuestsReunion
+    SetFlag FLAG_QUESTS_DUCHESS_ACTIVE
     Message JubilifeCity_Text_QuestsOldManHaven
     WaitButton
     CloseMessage
     ReleaseAll
     End
 
-// Duchess comes out from behind the player and runs to the old man's free side: west of him (157,758), or east
-// (159,758) when the player stands on the west tile.
+// Duchess comes out from behind the player and runs to the old man's free side: west of him (161,756), or east
+// (163,756) when the player stands on the west tile.
 JubilifeCity_QuestsReunion:
     GetPlayerMapPos VAR_0x8004, VAR_0x8005
-    SetVar VAR_0x8006, 157
-    GoToIfNe VAR_0x8004, 157, JubilifeCity_QuestsReunionPlace
-    SetVar VAR_0x8006, 159
+    SetVar VAR_0x8006, 161
+    GoToIfNe VAR_0x8004, 161, JubilifeCity_QuestsReunionPlace
+    SetVar VAR_0x8006, 163
 JubilifeCity_QuestsReunionPlace:
-    SetObjectEventPos LOCALID_QUESTS_DUCHESS, VAR_0x8006, 758
+    SetObjectEventPos LOCALID_QUESTS_DUCHESS, VAR_0x8006, 756
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_24
     AddObject LOCALID_QUESTS_DUCHESS
     PlayCry SPECIES_CLEFAIRY
@@ -3748,8 +3750,8 @@ JubilifeCity_QuestsReunionPlace:
     WaitCry
     WaitButton
     CloseMessage
-    CallIfEq VAR_0x8006, 157, JubilifeCity_QuestsOldManFaceWest
-    CallIfEq VAR_0x8006, 159, JubilifeCity_QuestsOldManFaceEast
+    CallIfEq VAR_0x8006, 161, JubilifeCity_QuestsOldManFaceWest
+    CallIfEq VAR_0x8006, 163, JubilifeCity_QuestsOldManFaceEast
     Message JubilifeCity_Text_QuestsDuchessCry
     WaitButton
     Message JubilifeCity_Text_QuestsOldManTheyTold

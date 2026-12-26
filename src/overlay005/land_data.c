@@ -869,7 +869,14 @@ static void LandDataManager_FadeOverpass(FieldSystem *fieldSystem, LoadedMap *lo
 
 static void LandDataManager_FadeOverpasses(FieldSystem *fieldSystem, LandDataManager *landDataMan)
 {
+    if (fieldSystem == NULL || landDataMan == NULL) {
+        return;
+    }
+
     for (u8 i = 0; i < QUADRANT_COUNT; i++) {
+        if (landDataMan->loadedMaps[i] == NULL) {
+            continue;
+        }
         if (landDataMan->loadedMaps[i]->mapMatrixIndex != INVALID_MAP_MATRIX_INDEX) {
             LandDataManager_FadeOverpass(fieldSystem, landDataMan->loadedMaps[i], landDataMan);
         }

@@ -469,6 +469,25 @@ Route205South_AlphaEncounter:
     Message Route205South_Text_AlphaBackedOff
     WaitABPadPress
     CloseMessage
+    AlphaPostWinAuraPulse VAR_RESULT
+    GoToIfEq VAR_RESULT, 1, Route205South_AlphaResonance
+    GoToIfEq VAR_RESULT, 2, Route205South_AlphaAuraUnlocked
+    ReleaseAll
+    End
+
+Route205South_AlphaResonance:
+    Message Route205South_Text_AlphaResonance
+    WaitABPadPress
+    CloseMessage
+    ReleaseAll
+    End
+
+Route205South_AlphaAuraUnlocked:
+    PlayFanfare SEQ_FANFA4_sseq
+    WaitFanfare
+    Message Route205South_Text_AlphaAuraUnlocked
+    WaitABPadPress
+    CloseMessage
     ReleaseAll
     End
 

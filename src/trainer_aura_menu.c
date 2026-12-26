@@ -30,16 +30,16 @@
 #define AURA_MENU_BASE_TILE     1
 
 // Wide (16:9, 342x192) side-by-side Platinum windows on BG_LAYER_MAIN_3:
-// Left list:  16x16 tiles = 256 tiles (tiles 1..256),  frame x=1..18,  y=3..20
-// Right info: 19x16 tiles = 304 tiles (tiles 257..560), frame x=20..40, y=3..20
+// Left list:  17x16 tiles = 272 tiles (tiles 1..272),   frame x=1..19,  y=3..20
+// Right info: 18x16 tiles = 288 tiles (tiles 273..560), frame x=21..40, y=3..20
 // Total = 560 tiles (< BASE_TILE_MESSAGE_WINDOW = 567).
 #define AURA_WIDE_LIST_X   2
 #define AURA_WIDE_LIST_Y   4
-#define AURA_WIDE_LIST_W   16
+#define AURA_WIDE_LIST_W   17
 #define AURA_WIDE_LIST_H   16
-#define AURA_WIDE_DETAIL_X 21
+#define AURA_WIDE_DETAIL_X 22
 #define AURA_WIDE_DETAIL_Y 4
-#define AURA_WIDE_DETAIL_W 19
+#define AURA_WIDE_DETAIL_W 18
 #define AURA_WIDE_DETAIL_H 16
 
 // Classic (4:3, 256x192) stacked Platinum windows on BG_LAYER_MAIN_3:
@@ -526,7 +526,7 @@ static void RedrawListWindow(FieldSystem *fieldSystem, TrainerAuraMenuEnv *env)
         PrintAscii(win, label, 13, textY, unlocked ? colBody : colMuted, HEAP_ID_FIELD2);
 
         if (equipped) {
-            u16 pillW = 24;
+            u16 pillW = 22;
             u16 pillH = env->wideMode ? 13 : 11;
             u16 pillX = (u16)(winW - pillW - 4);
             u16 pillY = (u16)(rowY + (rowBoxH - pillH) / 2);
@@ -614,13 +614,13 @@ static void RedrawDetailWindow(FieldSystem *fieldSystem, TrainerAuraMenuEnv *env
                 HEAP_ID_FIELD2);
         }
 
-        Window_FillRectWithColor(win, AURA_COL_DIVIDER, 4, 68, (u16)(winW - 8), 1);
+        Window_FillRectWithColor(win, AURA_COL_DIVIDER, 4, 72, (u16)(winW - 8), 1);
 
         const char *progressHeader = unlocked
             ? "UNLOCKED VIA"
             : (tierOpen ? "ALPHA PROGRESS" : "TIER LOCKED");
-        PrintAscii(win, progressHeader, 4, 71, colLabel, HEAP_ID_FIELD2);
-        PrintAsciiWrapped(win, unlockText, 4, 84, (u16)(winW - 8), 12, 2, colBody, HEAP_ID_FIELD2);
+        PrintAscii(win, progressHeader, 4, 74, colLabel, HEAP_ID_FIELD2);
+        PrintAsciiWrapped(win, unlockText, 4, 86, (u16)(winW - 8), 12, 2, colBody, HEAP_ID_FIELD2);
 
         // Footer controls strip
         Window_FillRectWithColor(win, AURA_COL_DIVIDER, 0, (u16)(winH - 14), winW, 1);

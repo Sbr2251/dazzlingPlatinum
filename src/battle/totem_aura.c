@@ -1,5 +1,6 @@
 #include "battle/totem_aura.h"
 
+#include <math.h>
 #include <nitro.h>
 
 #include "constants/battle.h"
@@ -7,6 +8,7 @@
 #include "generated/battle_mon_params.h"
 #include "generated/pokemon_types.h"
 
+#include "battle/battle_gen5_cam.h"
 #include "battle/battle_lib.h"
 #include "battle/battle_stage.h"
 #include "battle/battle_system.h"
@@ -16,6 +18,8 @@
 #include "overlay011/particle_helper.h"
 
 #include "port/postfx.h"
+#include "port/sim_battle3d.h"
+#include "port/sim_wide.h"
 
 #include "camera.h"
 #include "gx_layers.h"
@@ -41,10 +45,9 @@
 #define TOTEM_AURA_FADE_FRAMES 40
 
 // Flare-up cinematic length in rendered frames at 60 fps: ~3.5 s for the Totem, ~1.7 s for an ally.
-// Skippable with A/B once TOTEM_FLARE_SKIP_FRAME has passed.
+// Kept in lockstep with totem_aura.s (no early skip that would desync the anim script's camera).
 #define TOTEM_FLARE_FRAMES      210
 #define TOTEM_FLARE_ALLY_FRAMES 100
-#define TOTEM_FLARE_SKIP_FRAME  30
 
 // How long a hit/move intensity flare lasts, and the dissipating burst on faint
 #define TOTEM_HIT_FLARE_FRAMES 24
@@ -81,31 +84,109 @@ typedef struct TotemAura {
 static SysTask *sTotemAuraTasks[MAX_BATTLERS];
 static TotemAura *sTotemAuras[MAX_BATTLERS];
 
+extern BOOL BattleStage_GetGen5BattlerNdc(int battler, float *outNx, float *outNy);
+
 // ---------------------------------------------------------------------------
 // Screen FX, through mega-cine's PostFX API (include/port/postfx.h, game commit
 // 81e63c60be + libntr fe200d0, cherry-picked). PostFX coordinates cover the
-// combined display (top screen y 0-191); the Totem sits near (185, 55) there.
+// combined display (top screen y 0-191). In 16:9 wide mode FxUV maps x through
+// the centred 4:3 rect [0.125, 0.875] of the full view, so convert live Gen 5
+// Scene3D NDC (full-width [-1, 1]) back into PostFX pixel space so bursts and
+// glows land dead-centre on the battler in both 1v1 and 1v2.
 // PostFX has no plain brightness, so the dim beat keeps the BattleStage
 // brightness fallback alongside the PostFX vignette tint.
 // ---------------------------------------------------------------------------
 
-// Radial shockwave + heat haze + shake at the Totem on the burst beat.
+static void TotemAura_GetPostFXPos(TotemAura *aura, int *outX, int *outY)
+{
+    float nx, ny;
+
+    if (SIM_Battle3D_Gen5Enabled() && BattleStage_GetGen5BattlerNdc(aura->battler, &nx, &ny)) {
+        float u = (nx + 1.0f) * 0.5f;
+        float fxX = SIM_Wide_IsWideLayout()
+            ? ((u - 0.125f) / 0.75f) * 256.0f
+            : u * 256.0f;
+        float fxY = (1.0f - ny) * 96.0f;
+        int ix = (int)(fxX + (fxX >= 0.0f ? 0.5f : -0.5f));
+        int iy = (int)(fxY + (fxY >= 0.0f ? 0.5f : -0.5f));
+
+        if (iy < 0) {
+            iy = 0;
+        } else if (iy > 191) {
+            iy = 191;
+        }
+        *outX = ix;
+        *outY = iy;
+        return;
+    }
+
+    if (aura->sprite != NULL) {
+        int sx = PokemonSprite_GetAttribute(aura->sprite, MON_SPRITE_X_CENTER)
+            + PokemonSprite_GetAttribute(aura->sprite, MON_SPRITE_X_OFFSET);
+        int sy = PokemonSprite_GetAttribute(aura->sprite, MON_SPRITE_Y_CENTER)
+            + PokemonSprite_GetAttribute(aura->sprite, MON_SPRITE_Y_OFFSET);
+
+        if (sy < 0) {
+            sy = 0;
+        } else if (sy > 191) {
+            sy = 191;
+        }
+        *outX = sx;
+        *outY = sy;
+        return;
+    }
+
+    *outX = 185;
+    *outY = 55;
+}
+
+static BOOL TotemAura_GetGen5EmitterPos(int battler, fx32 *outX, fx32 *outY)
+{
+    float nx, ny;
+    float remap[6];
+
+    if (!SIM_Battle3D_Gen5Enabled() || !BattleStage_GetGen5BattlerNdc(battler, &nx, &ny)) {
+        return FALSE;
+    }
+
+    // In Gen 5 singles, ParticleProjectionHook (battle_stage_camera.c) applies the 2x3
+    // legacy-NDC -> Gen5-NDC affine remap to every orthographic particle camera. Invert it
+    // so the emitter lands on the battler's exact live Gen 5 projected center.
+    // In Gen 5 doubles / 1v2, GetLegacyRemapForProjection returns FALSE and no remap runs,
+    // so ortho world (x, y) projects directly to Scene3D NDC (x / (16/3), y / 4).
+    if (BattleGen5Cam_GetLegacyRemapForProjection(remap, FALSE)) {
+        float det = remap[0] * remap[4] - remap[1] * remap[3];
+        if (fabsf(det) > 1e-5f) {
+            float dx = nx - remap[2];
+            float dy = ny - remap[5];
+            nx = (remap[4] * dx - remap[1] * dy) / det;
+            ny = (-remap[3] * dx + remap[0] * dy) / det;
+        }
+    }
+
+    *outX = (fx32)(nx * (16.0f / 3.0f) * (float)FX32_ONE);
+    *outY = (fx32)(ny * 4.0f * (float)FX32_ONE);
+    return TRUE;
+}
+
+// Radial shockwave + heat haze + shake at the battler on the burst beat.
 static void TotemFX_Shockwave(TotemAura *aura, int strength, int frames)
 {
-    (void)aura;
+    int fxX, fxY;
+    TotemAura_GetPostFXPos(aura, &fxX, &fxY);
     PostFX_SetRegion(1); // top screen only
-    PostFX_Shockwave(185, 55, strength * 0.10f, frames);
-    PostFX_ZoomBlur(185, 55, 0.16f, frames); // heat haze
-    PostFX_GlowAt(185, 55, 0.55f, frames);
+    PostFX_Shockwave(fxX, fxY, strength * 0.10f, frames);
+    PostFX_ZoomBlur(fxX, fxY, 0.16f, frames); // heat haze
+    PostFX_GlowAt(fxX, fxY, 0.55f, frames);
     PostFX_Shake(strength * 0.12f, frames > 12 ? 12 : frames);
     BattleStage_CameraShake(strength, frames);
 }
 
 static void TotemFX_Vignette(TotemAura *aura, u16 color, int amount)
 {
-    float r = (float)((color >> 10) & 0x1F) / 31.0f;
+    float r = (float)(color & 0x1F) / 31.0f;
     float g = (float)((color >> 5) & 0x1F) / 31.0f;
-    float b = (float)(color & 0x1F) / 31.0f;
+    float b = (float)((color >> 10) & 0x1F) / 31.0f;
 
     (void)aura;
     // Refreshed every flare frame with a short tail, so the tint holds while
@@ -199,21 +280,28 @@ static void TotemAura_SetEmitting(TotemAura *aura, BOOL emitting, BOOL visible)
     }
 }
 
-// Move animations shift and shake the Totem's sprite, so keep the aura centred on wherever it is now
+// Keep the aura centred on wherever the battler is right now (live Gen 5 3D projection
+// when active, else the legacy 2D sprite position delta).
 static void TotemAura_FollowSprite(TotemAura *aura)
 {
-    s16 dx = PokemonSprite_GetAttribute(aura->sprite, MON_SPRITE_X_CENTER)
-        + PokemonSprite_GetAttribute(aura->sprite, MON_SPRITE_X_OFFSET) - aura->baseSpriteX;
-    s16 dy = PokemonSprite_GetAttribute(aura->sprite, MON_SPRITE_Y_CENTER)
-        + PokemonSprite_GetAttribute(aura->sprite, MON_SPRITE_Y_OFFSET) - aura->baseSpriteY;
+    fx32 posX, posY;
+
+    if (!TotemAura_GetGen5EmitterPos(aura->battler, &posX, &posY)) {
+        s16 dx = PokemonSprite_GetAttribute(aura->sprite, MON_SPRITE_X_CENTER)
+            + PokemonSprite_GetAttribute(aura->sprite, MON_SPRITE_X_OFFSET) - aura->baseSpriteX;
+        s16 dy = PokemonSprite_GetAttribute(aura->sprite, MON_SPRITE_Y_CENTER)
+            + PokemonSprite_GetAttribute(aura->sprite, MON_SPRITE_Y_OFFSET) - aura->baseSpriteY;
+        posX = aura->basePos.x + dx * TOTEM_AURA_PIXEL;
+        posY = aura->basePos.y - dy * TOTEM_AURA_PIXEL;
+    }
 
     for (int i = 0; i < TOTEM_AURA_EMITTERS; i++) {
         if (aura->emitters[i] == NULL) {
             continue;
         }
 
-        SPLEmitter_SetPosX(aura->emitters[i], aura->basePos.x + dx * TOTEM_AURA_PIXEL);
-        SPLEmitter_SetPosY(aura->emitters[i], aura->basePos.y - dy * TOTEM_AURA_PIXEL);
+        SPLEmitter_SetPosX(aura->emitters[i], posX);
+        SPLEmitter_SetPosY(aura->emitters[i], posY);
     }
 }
 
@@ -306,36 +394,23 @@ static void TotemAura_Modulate(TotemAura *aura)
     // every two seconds; the post pass is running anyway) gives the sprite
     // a soft rim instead of a dense additive particle core.
     if (!aura->isAlly && aura->fadeTimer == 0 && (aura->frame % 120) == 0) {
+        int fxX, fxY;
+        TotemAura_GetPostFXPos(aura, &fxX, &fxY);
         PostFX_SetRegion(1);
-        PostFX_GlowAt(185, 55, 0.32f, 120);
+        PostFX_GlowAt(fxX, fxY, 0.32f, 120);
     }
 }
 
 // The flare-up cinematic driver. The anim script (totem_aura.s) owns the camera, sprite
 // fades, sounds and the one-shot burst emitter; this driver owns the dim/vignette/shake
-// fallback FX and the skip, keyed to the same frame count so the two stay in step.
+// fallback FX, keyed to the same frame count so the two always finish in lockstep.
 //  Totem: 0-24 dim-in, 24-130 ignite+spiral (script emitters), 130-150 burst, 150-210 settle
-//  Ally:  the same beats compressed into TOTEM_FLARE_ALLY_FRAMES, at half strength.
+//  Ally:  localized glow/shockwave pulse on the ally's projected position only (no letterbox,
+//         dim, or full-screen vignette so live healthbars and "an ally!" text stay untouched).
 static void TotemAura_DriveFlare(TotemAura *aura)
 {
     if (aura->flareFrame >= aura->flareDuration) {
         return;
-    }
-
-    // Skippable with A/B after the first beat.
-    if (aura->flareFrame >= TOTEM_FLARE_SKIP_FRAME
-        && (gSystem.pressedKeys & (PAD_BUTTON_A | PAD_BUTTON_B)) != 0) {
-        aura->flareFrame = aura->flareDuration;
-        TotemFX_Clear(aura);
-        GXLayers_EngineAToggleLayers(GX_PLANEMASK_BG1, TRUE);
-        TotemBattle_ShowHealthbars(aura->battleSys);
-        return;
-    }
-
-    aura->fxActive = TRUE;
-
-    if (aura->flareFrame == 0) {
-        PostFX_SetRegion(1); // cinematics stay on the top screen
     }
 
     int t = aura->flareFrame;
@@ -344,23 +419,46 @@ static void TotemAura_DriveFlare(TotemAura *aura)
     int dimEnd = dur * 24 / TOTEM_FLARE_FRAMES;
     int burstAt = dur * 130 / TOTEM_FLARE_FRAMES;
     int burstEnd = dur * 150 / TOTEM_FLARE_FRAMES;
-    int strength = aura->isAlly ? 2 : 4;
+
+    if (aura->isAlly) {
+        if (t == 0) {
+            int fxX, fxY;
+            TotemAura_GetPostFXPos(aura, &fxX, &fxY);
+            PostFX_SetRegion(1);
+            PostFX_GlowAt(fxX, fxY, 0.35f, burstAt > 0 ? burstAt : 20);
+        } else if (t == burstAt) {
+            int fxX, fxY;
+            TotemAura_GetPostFXPos(aura, &fxX, &fxY);
+            PostFX_SetRegion(1);
+            PostFX_Shockwave(fxX, fxY, 0.22f, 12);
+            PostFX_GlowAt(fxX, fxY, 0.55f, 20);
+        }
+
+        aura->flareFrame++;
+        return;
+    }
+
+    aura->fxActive = TRUE;
+
+    if (t == 0) {
+        PostFX_SetRegion(1); // cinematics stay on the top screen
+    }
 
     if (t < dimEnd) {
-        // Battle opens dim: brightness sinks, letterbox slides in, a whisper of
+        // Battle opens dim: brightness sinks, subtle letterbox slides in, a whisper of
         // the aura colour in the vignette.
         TotemFX_Dim(aura, -10 * t / (dimEnd > 0 ? dimEnd : 1));
         TotemFX_Vignette(aura, aura->auraColor, 6 * t / (dimEnd > 0 ? dimEnd : 1));
-        TotemFX_Letterbox(aura, 0.13f * t / (dimEnd > 0 ? dimEnd : 1));
+        TotemFX_Letterbox(aura, 0.07f * t / (dimEnd > 0 ? dimEnd : 1));
     } else if (t < burstAt) {
         // Ignite + spiral: hold the dim and bars while the flames climb.
-        TotemFX_Dim(aura, aura->isAlly ? -5 : -8);
+        TotemFX_Dim(aura, -8);
         TotemFX_Vignette(aura, aura->auraColor, 5);
-        TotemFX_Letterbox(aura, aura->isAlly ? 0.08f : 0.13f);
+        TotemFX_Letterbox(aura, 0.07f);
     } else if (t < burstEnd) {
         // Burst beat: one shockwave/shake on the first burst frame, white-hot flash decaying.
         if (t == burstAt) {
-            TotemFX_Shockwave(aura, strength, 12);
+            TotemFX_Shockwave(aura, 4, 12);
         }
 
         int left = burstEnd - t;
@@ -374,7 +472,7 @@ static void TotemAura_DriveFlare(TotemAura *aura)
         int left = dur - t;
         TotemFX_Dim(aura, -4 * left / span);
         TotemFX_Vignette(aura, aura->auraColor, 3 * left / span);
-        TotemFX_Letterbox(aura, (aura->isAlly ? 0.08f : 0.13f) * left / span);
+        TotemFX_Letterbox(aura, 0.07f * left / span);
     }
 
     aura->flareFrame++;
@@ -525,7 +623,21 @@ void TotemAura_StartForBattler(BattleSystem *battleSys, int battler)
         TRUE);
     ParticleSystem_SetCameraProjection(aura->particleSystem, CAMERA_PROJECTION_ORTHOGRAPHIC);
 
-    BattleAnimUtil_GetBattlerTypeWorldPos_Normal(battlerData->battlerType, &aura->basePos, FALSE, CAMERA_PROJECTION_ORTHOGRAPHIC);
+    {
+        int posBattlerType = battlerData->battlerType;
+        fx32 gx, gy;
+
+        if (!aura->isAlly && battlerData->battlerType == BATTLER_TYPE_ENEMY_SIDE_SLOT_1
+            && (battleCtx->selectedPartySlot[BATTLER_ENEMY_2] == MAX_PARTY_SIZE
+                || BattleMon_Get(battleCtx, BATTLER_ENEMY_2, BATTLEMON_CUR_HP, NULL) <= 0)) {
+            posBattlerType = BATTLER_TYPE_SOLO_ENEMY;
+        }
+        BattleAnimUtil_GetBattlerTypeWorldPos_Normal(posBattlerType, &aura->basePos, FALSE, CAMERA_PROJECTION_ORTHOGRAPHIC);
+        if (TotemAura_GetGen5EmitterPos(battler, &gx, &gy)) {
+            aura->basePos.x = gx;
+            aura->basePos.y = gy;
+        }
+    }
     aura->baseSpriteX = PokemonSprite_GetAttribute(aura->sprite, MON_SPRITE_X_CENTER)
         + PokemonSprite_GetAttribute(aura->sprite, MON_SPRITE_X_OFFSET);
     aura->baseSpriteY = PokemonSprite_GetAttribute(aura->sprite, MON_SPRITE_Y_CENTER)

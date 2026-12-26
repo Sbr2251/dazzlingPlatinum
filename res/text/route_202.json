@@ -386,9 +386,26 @@
       "id": "Route202_Text_AlphaBackedOff",
       "en_US": [
         "The Alpha Pokémon backed off into\n",
-        "the tall grass!\r",
-        "Defeat all 3 Alphas on this route\n",
-        "to unlock an Aura in X → AURAS!"
+        "the tall grass!"
+      ]
+    },
+    {
+      "id": "Route202_Text_AlphaResonance",
+      "en_US": [
+        "Your team's Poké Balls hum in\n",
+        "unison...\r",
+        "Your Trainer Aura resonates a\n",
+        "little stronger!"
+      ]
+    },
+    {
+      "id": "Route202_Text_AlphaAuraUnlocked",
+      "en_US": [
+        "Your team's Poké Balls shine in\n",
+        "perfect harmony!\r",
+        "A new Trainer Aura has resonated\n",
+        "with you!\r",
+        "Check X → AURAS to equip it!"
       ]
     }
   ]

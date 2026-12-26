@@ -66,7 +66,7 @@ BARRIER = {(2, 20), (2, 21)}
 # PROP_KIND_LAND_ROCK (15 is ROTATED_PLATFORM_WEST); unlike the platform
 # kinds it doesn't bob, it has the obstacle dissolve animation, and its cap
 # uses s_land3, the rune's texture.
-BARRIER_PROPS = {(2, 23, 11, 3, 21), (2, 23, 11, 3, 22)}
+BARRIER_PROPS = {(2, 0, 11, 3, 21), (2, 0, 11, 3, 22)}
 
 MOVES = (
     ("Left", 0, 1),   # +z

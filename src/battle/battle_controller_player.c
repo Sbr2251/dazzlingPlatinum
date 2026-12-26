@@ -4639,6 +4639,22 @@ static BOOL BattleControllerPlayer_TrySummonTotemAlly(BattleSystem *battleSys, B
         return FALSE;
     }
 
+    // Pace SOS summons dynamically so the boss reacts to pressure rather than firing blindly:
+    // - Ally 1 arrives once the boss has taken damage (curHP < maxHP) or at the end of Turn 2+.
+    // - Ally 2 arrives (after Ally 1 has fainted, since BATTLER_ENEMY_2 is empty) once the boss
+    //   drops below 65% HP or at the end of Turn 4+.
+    s32 bossCurHP = battleCtx->battleMons[BATTLER_ENEMY_1].curHP;
+    u32 bossMaxHP = battleCtx->battleMons[BATTLER_ENEMY_1].maxHP;
+    int turnNumber = battleCtx->totalTurns + 1;
+
+    if (battleCtx->totemSummonsUsed == 0) {
+        if ((u32)bossCurHP >= bossMaxHP && turnNumber < 2) {
+            return FALSE;
+        }
+    } else if ((u32)bossCurHP * 100 >= bossMaxHP * 65 && turnNumber < 4) {
+        return FALSE;
+    }
+
     // A Totem always fields the full party, but an Alpha may carry fewer than two allies, so
     // never read past the end of its party, and never summon a slot with nothing living in it.
     Party *enemyParty = BattleSystem_GetParty(battleSys, BATTLER_ENEMY_1);

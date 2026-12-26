@@ -44,9 +44,9 @@ import nsbmd  # noqa: E402
 import nsbtx  # noqa: E402
 import build_rift_b_maps as rb  # noqa: E402
 
-DATA = os.path.join(ROOT, "res/field/maps/data")
+DATA = os.path.join(ROOT, "res/field/mapmodels/data")
 MATRICES = os.path.join(ROOT, "res/field/maps/matrices")
-TEXSET = os.path.join(ROOT, "res/field/maps/texture_sets/map_texture_set_073.nsbtx")
+TEXSET = os.path.join(ROOT, "res/field/mapmodels/texture_sets/map_texture_set_073.nsbtx")
 SPEC = os.path.join(HERE, "route_213.json")
 BLOCKED = 0x8000
 
@@ -216,11 +216,21 @@ class Chunk:
 
     def build(self):
         m = self.model
-        m2 = nsbmd.make_model(m["name"], m["materials"], self.prims, draw=self.pairs,
+        # Skip shapes emptied by rebuild_ceiling (szDL == 0 crashes MIi_CpuCopyFast with size -4)
+        # and drop materials no longer referenced by any remaining draw pair.
+        kept_si = [si for si, (_, prims) in enumerate(self.prims) if prims]
+        si_remap = {old: new for new, old in enumerate(kept_si)}
+        live_pairs = [(mi, si_remap[si]) for mi, si in self.pairs if si in si_remap]
+        used_mi = sorted({mi for mi, _ in live_pairs})
+        mi_remap = {old: new for new, old in enumerate(used_mi)}
+        new_mats = [m["materials"][mi] for mi in used_mi]
+        new_prims = [self.prims[si] for si in kept_si]
+        new_pairs = [(mi_remap[mi], si) for mi, si in live_pairs]
+        m2 = nsbmd.make_model(m["name"], new_mats, new_prims, draw=new_pairs,
                               pos_scale=m["info"]["pos_scale"], node_name=m["nodes"][0]["name"])
-        for si, s in enumerate(m["shapes"]):
-            if si not in self.changed:
-                m2["shapes"][si] = s          # untouched shapes keep their stock display lists byte for byte
+        for old_si, new_si in si_remap.items():
+            if old_si not in self.changed and old_si < len(m["shapes"]):
+                m2["shapes"][new_si] = m["shapes"][old_si]  # untouched shapes keep stock display lists byte for byte
         return nsbmd.build_bmd([m2], tex0=self.bmd["tex0"], version=self.bmd["version"])
 
 
@@ -618,6 +628,7 @@ def texture_set():
 
 
 def outputs():
+    rb.DATA = DATA
     out = {}
     stats = {}
     for dst, (src, cx, cz) in CHUNKS.items():
@@ -643,9 +654,10 @@ def outputs():
         stats[dst].update(model_bytes=len(model), polygons=st["polygons"])
         out[os.path.join(DATA, f"map_data_{dst}.bin")] = mapdata.pack(mapdata.write_permissions(perm),
                                                                       ch.parts["props"], model, ch.parts["bdhc"])
-    out[os.path.join(MATRICES, f"map_matrix_{MATRIX_ID}.json")] = (json.dumps(
-        {"name": MATRIX_NAME, "headers": [], "altitudes": [], "maps": [["MAP_675", "MAP_676"], ["MAP_672", "MAP_615"]]},
-        indent=4) + "\n").encode()
+    if os.path.isdir(MATRICES):
+        out[os.path.join(MATRICES, f"map_matrix_{MATRIX_ID}.json")] = (json.dumps(
+            {"name": MATRIX_NAME, "headers": [], "altitudes": [], "maps": [["MAP_675", "MAP_676"], ["MAP_672", "MAP_615"]]},
+            indent=4) + "\n").encode()
     out[TEXSET] = texture_set()
     return out, stats
 

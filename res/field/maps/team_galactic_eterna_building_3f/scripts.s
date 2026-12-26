@@ -76,7 +76,6 @@ Haven3F_OfficeScene:
     WaitMovement
     Message Haven3F_Text_LookerPokemonGoIn
     CloseMessage
-    SetFlag FLAG_ARC2_ETERNA_C
     // Two caretakers come up from the hall and block the door.
     ClearFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_19
     AddObject LOCALID_HAVEN_3F_CARETAKER_1
@@ -104,6 +103,7 @@ Haven3F_OfficeScene:
     RemoveObject LOCALID_HAVEN_3F_CARETAKER_1
     RemoveObject LOCALID_HAVEN_3F_CARETAKER_2
     SetFlag FLAG_ARC2_ETERNA_A
+    SetFlag FLAG_ARC2_ETERNA_C
     SetVar VAR_MAP_LOCAL_0x00, 1
     ReleaseAll
     End

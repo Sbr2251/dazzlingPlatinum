@@ -157,35 +157,36 @@
     {
       "id": "PoketchCo1F_Text_ShinxQuestOffer",
       "en_US": [
-        "Hello, Trainer! I'm calibrating a new\n",
-        "Static Sensor prototype for Pokétch.\r",
-        "If you show me a Shinx in your party,\n",
-        "I can finish my readings and reward\f",
-        "you with a Silk Scarf!"
+        "Hello, Trainer! I'm calibrating a\n",
+        "Static Sensor for the Pokétch.\r",
+        "Show me a Shinx in your party, and\n",
+        "I'll give you TM34 Shock Wave!"
       ]
     },
     {
       "id": "PoketchCo1F_Text_ShinxQuestReminder",
       "en_US": [
-        "Still looking for a Shinx? You can\n",
-        "catch one on the routes right outside\f",
-        "Jubilife City! Bring one for a Silk Scarf."
+        "Still looking for a Shinx? Catch\n",
+        "one right outside Jubilife City!\r",
+        "Show me a Shinx, and I'll reward\n",
+        "you with TM34 Shock Wave!"
       ]
     },
     {
       "id": "PoketchCo1F_Text_ShinxQuestComplete",
       "en_US": [
-        "Aha! That Shinx's electric charge is\n",
+        "Aha! That Shinx's static charge is\n",
         "perfect for my Static Sensor!\r",
         "Thank you so much! Here is your\n",
-        "Silk Scarf as promised!\r"
+        "TM34 Shock Wave, as promised!\r"
       ]
     },
     {
       "id": "PoketchCo1F_Text_ShinxQuestAfter",
       "en_US": [
-        "A Silk Scarf powers up Normal-type\n",
-        "moves. Thanks again for the help!"
+        "TM34 Shock Wave sends a quick jolt\n",
+        "of electricity that never misses.\r",
+        "Thanks again for all your help!"
       ]
     },
     {

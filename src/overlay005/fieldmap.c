@@ -331,7 +331,9 @@ static BOOL FieldMap_Main(ApplicationManager *appMan, int *param1)
 static BOOL FieldMap_Exit(ApplicationManager *appMan, int *param1)
 {
     FieldSystem *fieldSystem = ApplicationManager_Args(appMan);
-    LandDataManager_Tick(fieldSystem, fieldSystem->landDataMan);
+    if (*param1 < 2 && fieldSystem->landDataMan != NULL) {
+        LandDataManager_Tick(fieldSystem, fieldSystem->landDataMan);
+    }
 
     // fieldkeep (FieldFastRebuild): same teardown, chained when the next state is
     // already ready. State 0 always completes; states 1/2 still wait on the lazy

@@ -39,11 +39,17 @@ EternaForest_ResetFollowerCherylState:
 
 EternaForest_CoordEvent_CherylStartFollowing:
     LockAll
-    SetPlayerBike FALSE
+    CheckPlayerOnBike VAR_RESULT
+    CallIfEq VAR_RESULT, TRUE, EternaForest_DismountBike
     GetPlayerMapPos VAR_0x8004, VAR_0x8005
     GoToIfEq VAR_0x8004, 28, EternaForest_CherylNoticeAndWalkToPlayerX28
     GoToIfEq VAR_0x8004, 29, EternaForest_CherylNoticeAndWalkToPlayerX29
     End
+
+EternaForest_DismountBike:
+    SetPlayerBike FALSE
+    WaitTime 1, VAR_RESULT
+    Return
 
 EternaForest_CherylNoticeAndWalkToPlayerX28:
     ApplyMovement LOCALID_CHERYL, EternaForest_Movement_CherylNoticeAndWalkToPlayerX28
@@ -595,6 +601,25 @@ EternaForest_AlphaEncounter:
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_6
     RemoveObject LOCALID_ETERNA_FOREST_ALPHA
     Message EternaForest_Text_AlphaBackedOff
+    WaitABPadPress
+    CloseMessage
+    AlphaPostWinAuraPulse VAR_RESULT
+    GoToIfEq VAR_RESULT, 1, EternaForest_AlphaResonance
+    GoToIfEq VAR_RESULT, 2, EternaForest_AlphaAuraUnlocked
+    ReleaseAll
+    End
+
+EternaForest_AlphaResonance:
+    Message EternaForest_Text_AlphaResonance
+    WaitABPadPress
+    CloseMessage
+    ReleaseAll
+    End
+
+EternaForest_AlphaAuraUnlocked:
+    PlayFanfare SEQ_FANFA4_sseq
+    WaitFanfare
+    Message EternaForest_Text_AlphaAuraUnlocked
     WaitABPadPress
     CloseMessage
     ReleaseAll

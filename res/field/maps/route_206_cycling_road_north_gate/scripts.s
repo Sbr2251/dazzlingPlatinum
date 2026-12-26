@@ -35,11 +35,10 @@ Route206CyclingRoadNorthGate_CashierM:
 
 Route206CyclingRoadNorthGate_CoordEvent_OnlyBicycles:
     LockAll
-    CheckPlayerOnBike VAR_RESULT
-    GoToIfEq VAR_RESULT, TRUE, Route206CyclingRoadNorthGate_ForceBikingInGateCoordEvent
     ApplyMovement LOCALID_CASHIER_M_WEST, Route206CyclingRoadNorthGate_Movement_CashierMExclamationMark
     WaitMovement
-    Message Route206CyclingRoadNorthGate_Text_OnlyForBicycles
+    Message Route206CyclingRoadNorthGate_Text_Arc2ComingSoon
+    WaitABPadPress
     CloseMessage
     ApplyMovement LOCALID_PLAYER, Route206CyclingRoadNorthGate_Movement_PlayerWalkNorth
     WaitMovement

@@ -38,8 +38,10 @@
 
 #define ENTRY_X 20
 #define ENTRY_Z 12
-#define HIVE_X  40
-#define HIVE_Z  22
+// Cyrus's hive overlay object (sArc2DwEternaForestCyrusInHive) stands at (40,23) facing DIR_EAST.
+// Land 2 walkable tiles east on the same row (42,23) so Cyrus faces the player cleanly with zero sprite stacking.
+#define HIVE_X  42
+#define HIVE_Z  23
 
     ScriptEntry DWEternaForest_OnTransition
     ScriptEntry DWEternaForest_Fall
@@ -88,7 +90,7 @@ DWEternaForest_Fold:
     GoToIfSet FLAG_ARC2_RIFTA_D, DWEternaForest_FoldEnd
     SetFlag FLAG_ARC2_RIFTA_D
     WaitTime 10, VAR_RESULT
-    ApplyMovement LOCALID_PLAYER, DWEternaForest_Movement_FaceSouth
+    ApplyMovement LOCALID_PLAYER, DWEternaForest_Movement_FaceWest
     WaitMovement
     Message DWEternaForest_Text_CyrusHiveGrewIntoTheCeiling
     WaitButton
@@ -153,7 +155,7 @@ DWEternaForest_Totem:
     PlayCry SPECIES_VESPIQUEN
     ShakeCamera 16, 4
     WaitCry
-    PlayBattleMusic BATTLE_WILD_POKEMON_sseq
+    PlayBattleMusic BATTLE_LAKE_GUARDIAN_sseq
     SetFlag FLAG_MAP_LOCAL_REMOVE_OBJECT
     StartTotemBattle TOTEM_ENCOUNTER_VESPIQUEN
     ClearFlag FLAG_MAP_LOCAL_REMOVE_OBJECT
@@ -166,7 +168,7 @@ DWEternaForest_Totem:
     BufferPlayerName 0
     PlaySE SEQ_SE_PL_KIRAKIRA_sseq
     Message DWEternaForest_Text_GotCalmShard
-    WaitFanfare
+    WaitSE SEQ_SE_PL_KIRAKIRA_sseq
     WaitButton
     CloseMessage
     PlaySE SEQ_SE_PL_SYUWA_sseq
@@ -234,8 +236,8 @@ DWEternaForest_Movement_FaceEast:
     EndMovement
 
     .balign 4, 0
-DWEternaForest_Movement_FaceSouth:
-    FaceSouth
+DWEternaForest_Movement_FaceWest:
+    FaceWest
     EndMovement
 
     .balign 4, 0

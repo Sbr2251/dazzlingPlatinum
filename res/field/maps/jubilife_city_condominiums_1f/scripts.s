@@ -44,8 +44,8 @@ JubilifeCityCondominiums1F_BidoofQuestCheck:
 
 JubilifeCityCondominiums1F_BidoofQuestComplete:
     Message JubilifeCityCondominiums1F_Text_BidoofQuestComplete
-    SetVar VAR_0x8004, ITEM_GREAT_BALL
-    SetVar VAR_0x8005, 3
+    SetVar VAR_0x8004, ITEM_TM46
+    SetVar VAR_0x8005, 1
     GoToIfCannotFitItem VAR_0x8004, VAR_0x8005, VAR_RESULT, JubilifeCityCondominiums1F_BagIsFull
     SetFlag FLAG_SQ_JUBILIFE_BIDOOF_DONE
     CallCommonScript CommonScript_AddItemQuantity

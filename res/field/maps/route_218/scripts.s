@@ -262,6 +262,25 @@ Route218_AlphaEncounter:
     Message Route218_Text_AlphaBackedOff
     WaitABPadPress
     CloseMessage
+    AlphaPostWinAuraPulse VAR_RESULT
+    GoToIfEq VAR_RESULT, 1, Route218_AlphaResonance
+    GoToIfEq VAR_RESULT, 2, Route218_AlphaAuraUnlocked
+    ReleaseAll
+    End
+
+Route218_AlphaResonance:
+    Message Route218_Text_AlphaResonance
+    WaitABPadPress
+    CloseMessage
+    ReleaseAll
+    End
+
+Route218_AlphaAuraUnlocked:
+    PlayFanfare SEQ_FANFA4_sseq
+    WaitFanfare
+    Message Route218_Text_AlphaAuraUnlocked
+    WaitABPadPress
+    CloseMessage
     ReleaseAll
     End
 
