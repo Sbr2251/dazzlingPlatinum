@@ -239,7 +239,7 @@ class Mesh(R.Mesh):
                 x0 - 3 <= x <= x1 + 3 and z0 - 1.5 <= z <= z1 + 1.5 for (x0, z0, x1, z1), *_ in OL.HOPS):
             return None, uvs        # cliff shade and lips would draw the ledges' tile seams back on
         plan_uv = lambda r: [((q[0] + self.cx0) * r, q[2] * r) for q in pts]  # noqa: E731
-        if mat in ("vb_rock", "vb_rock_b", "vb_rock_s") and ((2.5 <= x < 7 and z < 47) or (57 <= x < 60 or (55.5 <= x < 60 and z >= 42))):
+        if mat in ("vb_rock", "vb_rock_b", "vb_rock_s") and ((2.5 <= x < 7 and z < 47) or (5.5 <= x < 9 and z >= 47) or (57 <= x < 60 or (54.5 <= x < 60 and z >= 42))):
             return "ww_wlawn", [((q[0] + self.cx0) * .125, (q[2] + q[1]) * .125) for q in pts]
         if mat in ("vb_rock", "vb_rock_b", "vb_rock_s") and rocky(x, z):
             v0 = min(v for _, v in uvs)      # the stone only, since its pale cap would stripe every course
@@ -762,6 +762,14 @@ def tufts(m, L):
 
 def dress(m, L):
     """The planting and furniture, which live in outside_dress.py."""
+    if m.cx0 == 0 and m.cz0 == 32:
+        # Route 205's packed earth carries a few tiles into the valley and tapers, so the path's
+        # scalloped rim doesn't stop dead straight at the chunk line where the player walks in.
+        for a, b in zip((-3, -1, 1, 2.5), (-1, 1, 2.5, 4.5)):
+            w0, w1 = 1.45 - .18 * max(0, a + 3) / 2, 1.45 - .18 * max(0, b + 3) / 2
+            pts = [(a, OL.Y(0) + .035, 54.5 - w0), (a, OL.Y(0) + .035, 54.5 + w0),
+                   (b, OL.Y(0) + .035, 54.5 + w1), (b, OL.Y(0) + .035, 54.5 - w1)]
+            m.up("nsand", pts, [(q[0], q[2]) for q in pts])
     if DRESSED and wetland:
         outside_dress.dress(m, L)
 

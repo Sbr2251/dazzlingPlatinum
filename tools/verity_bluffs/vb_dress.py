@@ -234,6 +234,8 @@ class Dresser:
             self.mushrooms.append((x, z))
             self._block(x, z)
 
+        self.flowers = [f for f in self.flowers if not (f[0] >= 123 and 12 < f[1] < 28)]
+
     def lawn(self, x, z):
         L = self.L
         return L.surf[z][x] in GRASSY and L.kind[z][x] == "flat" and (x, z) not in L.trail and (x, z) not in L.grass and (x, z) not in self.solid
@@ -291,10 +293,10 @@ class Dresser:
             if mine(x):
                 m.flat(mat, x - cx0 - .02, z - .02, x - cx0 + 1.02, z + 1.02, L.level(x, z) + .034, spin[r])
         for x, z, s, r in self.tufts:
-            if mine(x):
+            if mine(x) and mid != 685 or z > 24:   # MAP_685 was nearly full
                 m.flat("vb_leaf", x - cx0 - s / 2, z - s / 2, x - cx0 + s / 2, z + s / 2, ground(L, x, z) + .018, spin[r])
         for x, z, h, s, r in self.leaves:
-            if mine(x):
+            if mine(x) and mid != 685:
                 m.flat("vb_leaf_sc", x - cx0 - s / 2, z - s / 2, x - cx0 + s / 2, z + s / 2, h + .026, spin[r])
         for x, z in sorted(L.grass):
             if mine(x):
@@ -478,25 +480,22 @@ def town_gate(m):
     for tx in (29.25, 30.55, 31.75):                                                   # timber studs, matching the old front
         m.box("vb_bark", tx - .10, 5.40, z1 - .02, tx + .10, 7.38, z1 + .10, .2, .8)
 
-    # a porch over the town door: stone pillars, a gabled tile roof and a lantern, so the entrance
-    # reads from the lane even though the wall itself is nearly edge-on to the camera
-    for pz in (17.35, 20.65):
-        m.box("vb_sandstone", 32.55, 3.94, pz - .20, 32.95, 6.55, pz + .20, .4, 1.4)
-        m.box("vb_sandstone", 32.48, 6.55, pz - .27, 33.02, 6.72, pz + .27, .4, .2)
-    m.box("vb_bark", 32.62, 6.60, 17.15, 32.88, 6.86, 20.85, .3, 1.4)         # the beam the pillars carry
-    for s in (-1, 1):
-        m.box("vb_bark", 31.95, 6.60, 19.0 + s * 1.65 - .10, 32.90, 6.84, 19.0 + s * 1.65 + .10, .5, .2)
-    m.quad("vb_roof", (31.85, 7.55, 19.0), (31.85, 6.82, 20.95), (33.10, 6.82, 20.95), (33.10, 7.55, 19.0),
-           [(0, 0), (0, .8), (.8, .8), (.8, 0)])
-    m.quad("vb_roof", (33.10, 7.55, 19.0), (33.10, 6.82, 17.05), (31.85, 6.82, 17.05), (31.85, 7.55, 19.0),
-           [(.8, 0), (.8, .8), (0, .8), (0, 0)])
-    m.box("vb_roof", 31.80, 7.48, 18.88, 33.14, 7.62, 19.12, .8, .2)
-    m.tri("vb_plaster", (33.02, 6.86, 20.85), (33.02, 6.86, 17.15), (33.02, 7.52, 19.0), [(0, .6), (1, .6), (.5, 0)])
-    m.box("vb_bark", 32.66, 6.28, 20.78, 32.84, 6.62, 20.86, .15, .2)         # the lantern by the south pillar
-    m.box("vb_lamp", 32.60, 5.82, 20.66, 32.90, 6.30, 20.96, 1, 1)
-    m.box("vb_bark", 32.56, 6.30, 20.62, 32.94, 6.40, 21.0, .2, .15)
-    m.box("vb_sandstone", 28.85, 8.0, 18.55, 29.55, 9.15, 19.25, .4, .8)      # a chimney where the two roofs meet
-    m.box("vb_sandstone", 28.78, 9.15, 18.48, 29.62, 9.32, 19.32, .4, .2)
+    # the door itself, on a chamfered bay turned toward the lane: a flat east wall is edge-on to
+    # the field camera, and gatehouses turn their entrances to the road for exactly this reason
+    m.quad("vb_portal", (33.05, 6.55, 20.45), (33.05, 4.04, 20.45), (32.05, 4.04, 17.55), (32.05, 6.55, 17.55),
+           [(0, 0), (0, 1), (1, 1), (1, 0)])
+    for px, pz in ((32.08, 17.65), (32.98, 20.35)):
+        m.box("vb_bark", px - .13, 4.02, pz - .13, px + .13, 6.55, pz + .13, .25, 1.2)
+    m.box("vb_sandstone", 32.02, 3.94, 20.55, 33.35, 6.62, 20.82, .6, 1.2)   # the porch's south wall, turned to the lane
+    m.quad("vb_portal", (32.28, 6.42, 20.86), (32.28, 4.06, 20.86), (33.10, 4.06, 20.86), (33.10, 6.42, 20.86),
+           [(0, 0), (0, 1), (1, 1), (1, 0)])
+    m.box("vb_bark", 32.18, 6.42, 20.78, 33.20, 6.62, 20.92, .5, .2)
+    m.box("vb_sandstone", 32.12, 3.94, 20.82, 33.26, 4.10, 21.25, .6, .2)
+    m.box("vb_lamp", 33.18, 5.55, 20.86, 33.46, 6.05, 21.08, 1, 1)            # a lantern on the town side
+    m.box("vb_bark", 33.14, 6.05, 20.82, 33.50, 6.16, 21.12, .2, .15)
+    if hasattr(m, "beam"):
+        m.beam("vb_bark", (32.08, 6.72, 17.65), (32.98, 6.72, 20.35), .16)
+        m.beam("vb_bark", (32.53, 6.35, 19.0), (32.53, 4.06, 19.0), .07)
     rx1, rz0, rz1 = 32.24, z0 - .28, z1 + .28                                          # the hipped roof runs on to the town eave
     m.quad("vb_roof", (28.9, 8.565, zc), (28.9, 7.365, rz1), (rx1, 7.36, rz1), (rx1 - .72, 8.56, zc),
            [(2.2, 0), (2.2, 1.4), (4.6, 1.4), (4.6, 0)])

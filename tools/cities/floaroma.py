@@ -31,12 +31,12 @@ from city_kit import Chunk, ROOT, kit, mapdata  # noqa: E402
 
 Y = 4.0                                     # the lawn, as the original chunks draw it
 COLOURS = {                                 # Platinum's own bloom colours, shaded either side
-    "b": ("blue", "315f9e 5294d5 8bc5ee cfe8fb fff6bd"),
-    "p": ("purple", "5b4c8a 8373b4 b4a4e6 dcd2f6 fff6bd"),
+    "b": ("blue", "2c5290 477fbd 74a9d8 b9d6ee fff6bd"),
+    "p": ("purple", "50427a 7565a3 9d8bc9 c9bce2 fff6bd"),
     "r": ("pink", "b04a44 de7b73 ffb4b4 ffe0da fff6bd"),
     "y": ("yellow", "9c7d1c d5b431 f6e67b fbf0b4 b96a2e"),
 }
-LEAF = "000000 245c40 2d7a50 37895c 429862 4da85e 63bd69"
+LEAF = "000000 173f2a 205c38 2a7044 35834e 42975a 63bd69"
 # Places the story uses, in MAP_032 tiles: no new planting stands in them. The night scene has
 # Alice, Cyrus and the player at (171..173, 664..665), Garius walking down from the flower shop
 # and out east along z 662, and the cue that starts it across z 669.
@@ -105,12 +105,12 @@ def _clump(rng):
     _leaves(img, 15.5, 15.5, 15.0, rng)
     turn = rng.uniform(0, 6.28)
     placed = [(15.5 + rng.uniform(-2, 2), 15.5 + rng.uniform(-2, 2))]
-    for i in range(6):
-        a = turn + i * 6.28 / 6 + rng.uniform(-.28, .28)
+    for i in range(5):
+        a = turn + i * 6.28 / 5 + rng.uniform(-.34, .34)
         d = rng.uniform(8.0, 10.8)
         placed.append((15.5 + math.cos(a) * d, 15.5 + math.sin(a) * d * .94))
     for x, y in sorted(placed, key=lambda p: p[1]):
-        _bloom(img, x, y, rng.uniform(4.2, 5.1), rng, 7)   # a white one here and there
+        _bloom(img, x, y, rng.uniform(3.7, 4.5), rng, 7)   # a white one here and there
     for _ in range(4):                                                                    # buds, so the bed isn't all open
         x, y = rng.uniform(4, 28), rng.uniform(4, 28)
         if img[int(y), int(x)]:
@@ -160,7 +160,7 @@ def _vine(rng):
         pts = [(2 + i * 3.5, 16 + math.sin(i * 1.15 + k * 2.1) * (5 + k * 3)) for i in range(9)]
         for a, b in zip(pts, pts[1:]):
             _line(img, a, b, 2, 1.4)
-    for _ in range(34):
+    for _ in range(80):
         x, y = rng.uniform(3, 29), 16 + rng.uniform(-11, 11)
         _paint(img, x, y, rng.uniform(2.4, 3.8), 1.3, rng.uniform(0, 3.14), rng.choice((2, 3, 4, 4, 5)), .8)
     for x, y in ((6, 10), (12, 19), (17, 8), (21, 17), (27, 11), (9, 25), (25, 24)):
@@ -283,9 +283,9 @@ def plant(p, beds, ground, permissions, town):
     for (x, z), colour in sorted(beds.items()):
         rng = random.Random(x * 131 + z * 17 + (500 if town else 0))
         d, name, variant = depth[x, z], COLOURS[colour][0], rng.randrange(4)
-        if d == 1 and rng.random() < .07:
+        if d == 1 and rng.random() < .06:
             continue                                                          # the outline breaks here and there
-        w = (1.14, 1.34, 1.44)[min(d, 3) - 1] * rng.uniform(.94, 1.06)
+        w = (1.14, 1.34, 1.44)[min(d, 3) - 1] * rng.uniform(.84, 1.16)
         cx, cz = x + .5 + rng.uniform(-.13, .13), z + .5 + rng.uniform(-.13, .13)
         _flat(p, f"flo_{name}", cx, cz, w, Y + .035 + rng.randrange(5) * .006,
               (variant / 4, (variant + 1) / 4), rng.randrange(4))
@@ -306,9 +306,11 @@ def plant(p, beds, ground, permissions, town):
         for z in range(32):
             if (x, z) in beds or permissions[z][x] & 0x8000 or (town and (x, z) in SCENE):
                 continue
+            if town and ((z in (18, 19, 20, 21, 27, 28, 29) and x < 28) or (x in (10, 11, 12, 15, 16, 17, 19, 20, 21, 23, 24, 25) and z > 10)):
+                continue
             near = [beds[a, b] for a in range(x - 1, x + 2) for b in range(z - 1, z + 2) if (a, b) in beds]
             rng = random.Random(x * 71 + z * 113 + (900 if town else 0))
-            if not near or not ground.get((x, z), "").startswith(("ngrass", "t3_fl_g")) or rng.random() < .45:
+            if not near or not ground.get((x, z), "").startswith(("ngrass", "t3_fl_g")) or rng.random() < .18:
                 continue
             _flat(p, f"flo_{COLOURS[near[rng.randrange(len(near))]][0]}_lo",
                   x + .5 + rng.uniform(-.25, .25), z + .5 + rng.uniform(-.25, .25), rng.uniform(.55, .85),
@@ -321,56 +323,47 @@ def gate_arrival(p):
     p.flat("nsand", 0, 19, 11, 20, Y + .018, uv=[(0, 0), (0, 1), (11, 1), (11, 0)], div=(11, 1))
     p.flat("nsandp", 0, 18, 11, 19, Y + .018, uv=[(0, .99), (0, .51), (5.5, .51), (5.5, .99)], div=(11, 1))
     p.flat("nsandp", 0, 20, 11, 21, Y + .018, uv=[(0, .51), (0, .99), (5.5, .99), (5.5, .51)], div=(11, 1))
-    a, b, top = (1.05, 17.58), (3.55, 20.42), 2.45
-    for x, z in (a, b):                                                       # the arch stands angled to the lane, as garden arches do
-        _flat(p, "flo_shade", x, z + .12, 1.05, Y + .028, d=.85)
-        p.box("flo_wood", .38, .32, .38, Y, x, z)
-        p.box("flo_wood", .30, top + .32, .30, Y, x, z)
-        p.box("flo_wood", .34, .15, .34, Y + top + .18, x, z)
-    yaw = math.degrees(math.atan2(b[0] - a[0], b[1] - a[1]))
-    for i in range(9):
-        t0, t1 = i / 9, (i + 1) / 9
-        pts = [(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, top + .32 + math.sin(t * math.pi) * .60) for t in (t0, t1)]
-        (xa, za, ya), (xb, zb, yb) = pts
-        run = math.hypot(xb - xa, zb - za)
-        with p.at((xa + xb) / 2, Y + (ya + yb) / 2, (za + zb) / 2, yaw=yaw, pitch=-math.degrees(math.atan2(yb - ya, run))):
-            p.box("flo_wood", .34, .34, math.hypot(run, yb - ya) + .10, -.17)
-            p.box("flo_wood", .14, .48, math.hypot(run, yb - ya) + .05, -.42)  # a board under the beam, for the garland
-    for i, t in enumerate((.05, .22, .4, .58, .76, .95)):                     # blossom along the whole curve
-        x, z = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
-        y = Y + top + .10 + math.sin(t * math.pi) * .60
-        _card(p, "flo_vine", x + .10, y - .55, z + .16, 1.25, 1.15, (i % 2 / 2, i % 2 / 2 + .5), lean=.10)
-    _card(p, "flo_vine", b[0], Y + .55, b[1] + .17, .95, 1.9, (.5, 1), lean=.05)
-    _card(p, "flo_vine", a[0] + .08, Y + .75, a[1] + .14, .85, 1.6, (0, .5), lean=.05)
-
+    # the hill shelves either side of the gatehouse, in the town's own lawn
+    p.flat("ngrass", -2.2, 22.2, .1, 28, 6.43, uv=[(0, 0), (0, 5.8), (2.3, 5.8), (2.3, 0)], div=(2, 6))
+    p.flat("ngrass", -2.2, 11.5, .1, 15.6, 6.83, uv=[(0, 0), (0, 4.1), (2.3, 4.1), (2.3, 0)], div=(2, 4))
 
 def joins(p):
     """The lane carried under both town arches, so no grass gap splits Floaroma from its routes."""
-    p.flat("nsand", 11, 28, 12, 34.6, Y + .018, uv=[(0, 0), (0, 6.6), (1, 6.6), (1, 0)], div=(1, 7))
-    p.flat("nsandp", 10, 28, 11, 34.6, Y + .018, uv=[(0, .99), (3.3, .99), (3.3, .51), (0, .51)], div=(1, 7))
-    p.flat("nsandp", 12, 28, 13, 34.6, Y + .018, uv=[(0, .51), (3.3, .51), (3.3, .99), (0, .99)], div=(1, 7))
-    p.flat("nsand", 27, 20, 33.6, 21, Y + .018, uv=[(0, 0), (0, 1), (6.6, 1), (6.6, 0)], div=(7, 1))
+    p.flat("nsand", 11, 28, 12, 36.2, Y + .018, uv=[(0, 0), (0, 6.6), (1, 6.6), (1, 0)], div=(1, 7))
+    p.flat("nsandp", 10, 28, 11, 36.2, Y + .018, uv=[(0, .99), (3.3, .99), (3.3, .51), (0, .51)], div=(1, 7))
+    p.flat("nsandp", 12, 28, 13, 36.2, Y + .018, uv=[(0, .51), (3.3, .51), (3.3, .99), (0, .99)], div=(1, 7))
+    p.flat("nsand", 27, 20, 33.6, 22, Y + .018, uv=[(0, 0), (0, 2), (6.6, 2), (6.6, 0)], div=(7, 2))
     p.flat("nsandp", 27, 19, 33.6, 20, Y + .018, uv=[(0, .99), (0, .51), (3.3, .51), (3.3, .99)], div=(7, 1))
-    p.flat("nsandp", 27, 21, 33.6, 22, Y + .018, uv=[(0, .51), (0, .99), (3.3, .99), (3.3, .51)], div=(7, 1))
+    p.flat("nsandp", 27, 22, 33.6, 23, Y + .018, uv=[(0, .51), (0, .99), (3.3, .99), (3.3, .51)], div=(7, 1))
+    for x, z0, z1 in ((20, 11, 20), (16, 21, 26), (24, 21, 26)):              # worn spurs to the shop, Center and south-east house
+        p.flat("nsand", x, z0, x + 1, z1, Y + .016, uv=[(0, 0), (0, z1 - z0), (1, z1 - z0), (1, 0)], div=(1, z1 - z0))
+        p.flat("nsandp", x - 1, z0, x, z1, Y + .016, uv=[(0, .99), ((z1 - z0) / 2, .99), ((z1 - z0) / 2, .51), (0, .51)], div=(1, z1 - z0))
+        p.flat("nsandp", x + 1, z0, x + 2, z1, Y + .016, uv=[(0, .51), ((z1 - z0) / 2, .51), ((z1 - z0) / 2, .99), (0, .99)], div=(1, z1 - z0))
+
+    for t in (.12, .32, .5, .68, .88):                                        # crossbars between the paired arches
+        x, z = 1.7 + 2.6 * t, 17.25 + 3.5 * t
+        p.box("flo_wood", .95, .09, .09, Y + 3.05 + math.sin(t * math.pi) * .60, x + .38, z)
+    # south lane and door aprons: the Centre, the south-east house, the Mart and the middle house
+    for x, z0, z1 in ((16, 26, 29), (24, 26, 29), (24, 17, 20), (11, 14, 17)):
+        p.flat("nsand", x, z0, x + 1, z1, Y + .018, uv=[(0, 0), (0, z1 - z0), (1, z1 - z0), (1, 0)], div=(1, z1 - z0))
+        p.flat("nsandp", x - 1, z0, x, z1, Y + .018, uv=[(0, .99), ((z1 - z0) / 2, .99), ((z1 - z0) / 2, .51), (0, .51)], div=(1, z1 - z0))
+        p.flat("nsandp", x + 1, z0, x + 2, z1, Y + .018, uv=[(0, .51), ((z1 - z0) / 2, .51), ((z1 - z0) / 2, .99), (0, .99)], div=(1, z1 - z0))
+
+    p.flat("nsand", 2, -1, 3, 19, Y + .018, uv=[(0, 0), (0, 7), (1, 7), (1, 0)], div=(1, 7))
+    p.flat("nsandp", 1, -1, 2, 19, Y + .018, uv=[(0, .99), (3.5, .99), (3.5, .51), (0, .51)], div=(1, 7))
+    p.flat("nsandp", 3, -1, 4, 19, Y + .018, uv=[(0, .51), (3.5, .51), (3.5, .99), (0, .99)], div=(1, 7))
+
+    p.flat("nsand", 12, 27.4, 26, 28.4, Y + .017, uv=[(0, 0), (0, 1), (14, 1), (14, 0)], div=(14, 1))
+    p.flat("nsandp", 12, 26.9, 26, 27.4, Y + .017, uv=[(0, .99), (0, .51), (7, .51), (7, .99)], div=(14, 1))
+    p.flat("nsandp", 12, 28.4, 26, 28.9, Y + .017, uv=[(0, .51), (0, .99), (7, .99), (7, .51)], div=(14, 1))
+
 
 def shop_and_plots(p):
-    """One flower cart east of the flower shop, big enough to read as what it is."""
-    x, z = 18.35, 13.65
-    _flat(p, "flo_shade", x, z + .14, 1.9, Y + .028, d=1.25)
-    with p.at(x, Y, z, yaw=-10):
-        p.box("flo_wood", 1.42, .12, .82, .48)
-        for s in (-1, 1):
-            p.box("flo_wood", 1.42, .34, .08, .58, z=s * .41)
-            p.box("flo_wood", .08, .34, .82, .58, x=s * .71)
-            p.box("flo_wood", .08, .08, .85, .38, x=s * .48, z=-.78)          # handles
-            with p.at(s * .58, .27, .22, roll=90):
-                p.tube("flo_wood", [(.29, -.045), (.29, .045)], n=12, rate=(.2, .2), cap="flo_wood")
-        p.box("flo_wood", .09, .48, .09, 0, x=0, z=-.32)
-        _flat(p, "flo_pink", -.28, 0, 1.0, .86, (0, .25), d=.8)
-        _flat(p, "flo_yellow", .36, 0, .9, .88, (.25, .5), d=.78)
-        _card(p, "flo_pink_up", -.30, .74, .14, .92, .74, (0, .5))
-        _card(p, "flo_yellow_up", .36, .74, .02, .82, .66, (.5, 1))
-        _card(p, "flo_purple_up", .02, .78, -.16, .76, .70, (0, .5))
+    """Window boxes under the flower shop's three windows, and nothing else at the shop."""
+    for i, x in enumerate((18.98, 20.50, 22.12)):
+        p.box("flo_wood", 1.30, .24, .30, Y + 2.28, x, 10.72)
+        _flat(p, ("flo_pink", "flo_yellow", "flo_purple")[i], x, 10.72, 1.25, Y + 2.56, (i / 4, i / 4 + .25), d=.34)
+        _card(p, ("flo_pink_up", "flo_yellow_up", "flo_purple_up")[i], x, Y + 2.42, 10.82, 1.05, .62, (0, .5))
 
 def build_chunk(map_id, defs, town):
     chunk = Chunk(map_id)
@@ -381,8 +374,38 @@ def build_chunk(map_id, defs, town):
         for x in range(11):                                                   # the path to the door crosses the blue drift's south edge
             for z in (18, 19, 20):
                 beds.pop((x, z), None)
-        beds.pop((5, 17), None)                                               # the lawn pocket Garius stands in to talk to Alden
+        beds.pop((5, 17), None)
+        for t, c in {**{(x, 22): "p" for x in range(26, 30)}, **{(x, 23): "y" for x in range(27, 30)},
+                     **{(x, 25): "p" for x in range(19, 23)}, **{(28, z): "y" for z in range(17, 20)}}.items():
+            beds.setdefault(t, c)
+        for x in range(10, 27):                                               # the south lane and its aprons
+            for z in (27, 28, 29):
+                beds.pop((x, z), None)
+        for x, z0, z1 in ((20, 11, 20), (16, 21, 29), (24, 17, 29), (11, 14, 17)):
+            for z in range(z0, z1):
+                for xx in (x - 1, x, x + 1):
+                    beds.pop((xx, z), None)
+        for z in range(0, 20):                                                 # a worn way to the meadow gate
+            [beds.pop((x, z), None) for x in (1, 2, 3)]                                               # the lawn pocket Garius stands in to talk to Alden
         
+    if town:
+        arch = next(me for me in chunk.meshes if me["material"] == "lambert28")
+        clone = {"material": "lambert28", "positions": [], "uvs": [], "colors": [], "normals": [], "tris": [], "quads": []}
+        for kind in ("tris", "quads"):
+            for f in arch.get(kind, []):
+                pts = [arch["positions"][i] for i in f]
+                if min(q[0] for q in pts) < 20:
+                    continue                                  # Platinum's east arch, whole
+                base = len(clone["positions"])
+                for i in f:
+                    x, y, z = arch["positions"][i]
+                    clone["positions"].append((x - 29.0, y, z - 2.06))
+                    clone["uvs"].append(arch["uvs"][i])
+                    clone["colors"].append(arch["colors"][i])
+                    clone["normals"].append(arch["normals"][i])
+                clone[kind].append(list(range(base, base + len(f))))
+        chunk.meshes.append(clone)
+        chunk.permissions[16][2] = chunk.permissions[21][2] = 0x8000   # the arch legs
     grass = next(m["name"] for m in chunk.materials.values() if m.get("texture") == "ngrass")
     for me in chunk.meshes:
         if me["material"].startswith("t3_fl_g"):
@@ -390,7 +413,7 @@ def build_chunk(map_id, defs, town):
     chunk.drop(lambda mat, c, pts: mat.startswith("t3_fl_") and not mat.startswith("t3_fl_g"))
     own = dict(defs)
     for m in list(chunk.materials.values()):                                  # the town's sand pictures, with their real palettes
-        if m.get("texture") in ("nsand", "nsandp"):
+        if m.get("texture") in ("nsand", "nsandp", "ngrass"):
             own[m["texture"]] = {**m, "name": m["texture"]}
     p = kit.Piece(own)
     plant(p, beds, ground, chunk.permissions, town)

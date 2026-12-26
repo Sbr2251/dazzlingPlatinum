@@ -61,7 +61,7 @@ def _flags():
     return img
 
 
-def _ashlar(w=64, h=32, courses=3, algae=True):
+def _ashlar(w=64, h=32, courses=2, algae=True):
     """Coursed stone blocks, staggered, each with a lit top and a shaded foot. The bottom course goes green
     where it meets the water."""
     img = np.zeros((h, w), "uint8")
@@ -244,7 +244,7 @@ def _shade():
     for y in range(32):
         for x in range(32):
             d = math.hypot((x - 15.5) / 15.5, (y - 15.5) / 15.5)
-            img[y, x] = 8 * max(0, min(18, round(20 * (1 - d * d)))) if d < 1 else 0
+            img[y, x] = 8 * max(0, min(24, round(27 * (1 - d * d)))) if d < 1 else 0
     return img
 
 
@@ -254,9 +254,9 @@ def textures():
     tex = kit.tex
     water, foam = [_water(i) for i in range(4)], [_foam(i) for i in range(4)]
     return {
-        "cvp_pave": tex(_flags(), "748a80 829a8e a2b5a6 b8c4b4 97ab9e a9b8a8"),
+        "cvp_pave": tex(_flags(), "7d968a 8da496 abc0af c4d2bd a2b7a6 b2c2ae"),
         "cvp_pavedk": tex(_flags(), "55666e 667a82 82969c 9db0b2 748a90 8b9ea2"),
-        "cvp_stone": tex(_ashlar(), "4a5252 626a6a 94a4a4 a4b4b4 cdd5d5 4a6a62"),
+        "cvp_stone": tex(_ashlar(), "3e4646 525e5e 768484 879494 b0bcbc 3d5a52"),
         "cvp_coping": tex(_coping(), "626a6a 838b8b 9ca8a8 b4c0c0 cdd5d5"),
         "cvp_water": tex(water[0], "256ad2 296ade 2e74e2 3d84ea 8bc5ff", frames=water, ticks=9),
         "cvp_foam": tex(foam[0], "000000 b4dcf6 eefaff", "cut", frames=foam, ticks=9),
@@ -264,7 +264,7 @@ def textures():
         "cvp_iron": tex(np.tile(np.array([[1, 1, 2, 1]], "uint8"), (16, 4)), "232a33 333d4a 4a5a6a 7b8b9c"),
         "cvp_wood": tex(_wood(), "4a3018 644424 86603a a87e52 c49c6a"),
         "cvp_plank": tex(_planks(), "3d2812 644424 94704a a87e52 c8a673"),
-        "cvp_red": tex(np.full((16, 16), 1, "uint8"), "7b0000 b41010 c52020 e04a3a"),
+        "cvp_red": tex(np.full((16, 16), 1, "uint8"), "5e1a14 8c2f24 a04030 b85a44"),
         "cvp_white": tex(np.full((16, 16), 1, "uint8"), "b4bdbd e6eeee ffffff"),
         "cvp_bench": tex(_slats(), "3d1410 6a241c 94382a b4523d c86a4a"),
         "cvp_hull": tex(_hull(), "24303e 1d4e8b 94a4b4 eef2f2 ffffff 94704a"),
@@ -375,6 +375,8 @@ def quay_face(p, points, y=0, water=-0.5):
         pt = lambda q, o, yy: (q[0] + left[0] * o, yy, q[1] + left[1] * o)  # noqa: E731
         p.quad("cvp_stone", pt(a, 0, y + .02), pt(a, 0, water - .22), pt(b, 0, water - .22), pt(b, 0, y + .02),
                [(0, 0), (0, 1), (n / 4, 1), (n / 4, 0)], (-left[0], 0, -left[1]), div=(max(1, round(n)), 1))
+        p.quad("cvp_shadow", pt(a, 0, water + .008), pt(b, 0, water + .008), pt(b, -.55, water + .008),
+               pt(a, -.55, water + .008), [(.5, .5), (.5, .5), (.5, .98), (.5, .98)], UP, div=(max(1, round(n)), 1))
         p.quad("cvp_foam", pt(a, 0, water + .012), pt(b, 0, water + .012), pt(b, -.30, water + .012),
                pt(a, -.30, water + .012), [(0, 0), (n / 4, 0), (n / 4, 1), (0, 1)], UP, div=(max(1, round(n)), 1))
 
@@ -410,7 +412,7 @@ def post(p, x, z, y=0):
         p.tube("cvp_white", [(.21, .78), (.21, .88)], n=10, rate=(.2, 1))
         p.tube("cvp_lamp", [(.20, .88), (.20, 1.34)], n=10, rate=(.1, 1.6))
         p.tube("cvp_white", [(.21, 1.34), (.21, 1.44)], n=10, rate=(.2, 1))
-        p.tube("cvp_red", [(.25, 1.44), (.25, 1.52), (.21, 1.58), (.21, 1.82), (.14, 1.90), (.04, 1.94)], n=10, rate=(.2, 1))
+        p.tube("cvp_red", [(.25, 1.44), (.25, 1.54), (.17, 1.66), (.05, 1.76)], n=10, rate=(.2, 1))
 
 
 def bench(p, x, z, y=0, yaw=0):
@@ -423,7 +425,8 @@ def bench(p, x, z, y=0, yaw=0):
             p.box("cvp_wood", .12, .06, .58, y=.62, x=s * .78, z=.02)
         p.box("cvp_bench", 1.8, .07, .50, y=.42, z=.04, top="cvp_bench")
         with p.at(0, .50, -.24, pitch=-9):
-            p.box("cvp_bench", 1.8, .42, .06, front="cvp_bench")
+            p.box("cvp_bench", 1.8, .15, .06, y=.02, front="cvp_bench")
+            p.box("cvp_bench", 1.8, .15, .06, y=.25, front="cvp_bench")
 
 
 def bollard(p, x, z, y=0):
@@ -473,7 +476,7 @@ def rope(p, a, b, sag=.12):
     pts = [tuple(a[k] + (b[k] - a[k]) * (i / 3) - (sag * 4 * (i / 3) * (1 - i / 3) if k == 1 else 0)
                  for k in range(3)) for i in range(4)]
     for q, r in zip(pts, pts[1:]):
-        _strip(p, "cvp_rope", q, r, .035, 3.0)
+        _strip(p, "cvp_rope", q, r, .055, 3.0)
 
 
 def _strip(p, mat, a, b, w, rate):
@@ -494,10 +497,11 @@ def boat(p, x, z, yaw=0, y=-0.5):
     see deck, seats and a mast, and it doesn't hide the quay behind it.
     """
     with p.at(x, y, z, yaw=yaw):
-        _shadow(p, 0, 0, 2.0, 4.6, y=.015)
+        _shadow(p, 0, 0, 2.3, 4.9, y=.015)
+        _shadow(p, .15, .1, 1.8, 4.3, y=.018)
         # z, half width at the gunwale, half width at the waterline, sheer height
-        secs = [(-1.95, .04, .02, .46), (-1.55, .42, .24, .38), (-.9, .68, .46, .32), (0, .75, .55, .30),
-                (.9, .75, .56, .31), (1.5, .70, .53, .34), (1.80, .64, .50, .38)]
+        secs = [(-1.95, .04, .02, .58), (-1.55, .42, .24, .50), (-.9, .68, .46, .44), (0, .75, .55, .42),
+                (.9, .75, .56, .43), (1.5, .70, .53, .46), (1.80, .64, .50, .50)]
         for (z0, w0, b0, h0), (z1, w1, b1, h1) in zip(secs, secs[1:]):
             for s in (-1, 1):
                 a = ((s * w0, h0, z0), (s * b0, -.10, z0), (s * b1, -.10, z1), (s * w1, h1, z1))
@@ -506,8 +510,10 @@ def boat(p, x, z, yaw=0, y=-0.5):
                        uv if s > 0 else [uv[3], uv[2], uv[1], uv[0]], (s, .25, 0))
                 g = ((s * w0, h0, z0), (s * w1, h1, z1), (s * (w1 - .13), h1 - .03, z1), (s * (w0 - .13), h0 - .03, z0))
                 p.quad("cvp_wood", *(g if s > 0 else g[::-1]), [(0, 0), (1, 0), (1, .2), (0, .2)], UP)
-            p.quad("cvp_plank", (-(w0 - .12), .24, z0), (-(w1 - .12), .24, z1), ((w1 - .12), .24, z1),
-                   ((w0 - .12), .24, z0), [(0, z0), (0, z1), (1.2, z1), (1.2, z0)], UP)
+                q = ((s * (w0 - .13), h0 - .03, z0), (s * (w0 - .13), .18, z0), (s * (w1 - .13), .18, z1), (s * (w1 - .13), h1 - .03, z1))
+                p.quad("cvp_iron", *(q if s < 0 else (q[3], q[2], q[1], q[0])), [(0, 0), (0, 1), (1, 1), (1, 0)], (-s, .2, 0))
+            p.quad("cvp_plank", (-(w0 - .12), .18, z0), (-(w1 - .12), .18, z1), ((w1 - .12), .18, z1),
+                   ((w0 - .12), .18, z0), [(0, z0), (0, z1), (1.2, z1), (1.2, z0)], UP)
         z0, w0, b0, h0 = secs[-1]
         p.quad("cvp_hull", (-w0, h0, z0), (-b0, -.10, z0), (b0, -.10, z0), (w0, h0, z0),
                [(.2, 0), (.2, 1), (.8, 1), (.8, 0)], (0, .2, 1))

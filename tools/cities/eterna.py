@@ -65,7 +65,7 @@ class Px:
 # ---------------------------------------------------------------- streets
 # Road colours: 0 joint 1 slab shade 2..4 slabs (2 is the stock asphalt grey) 5 bevel 6 worn patch
 # 7..10 the stock brown verge 11 kerb shade 12 kerb 13 kerb light 14 moss
-ROAD = ("5a646c 66707a 78828a 828c92 707a82 98a2a8 88929a 8f7460 b09474 c4a67e a08268 "
+ROAD = ("5f5e5c 6e6c68 82807a 8e8a82 78766e a3a098 96928a 8f7460 b09474 c4a67e a08268 "
         "9a8f82 bdbdb2 d2d2c6 647a5c e8dcc4")
 
 
@@ -379,9 +379,9 @@ def textures():
     out = {"etn_stone": kit.tex(np.array([[_slab(x, y) for x in range(64)] for y in range(64)]), ROAD),
            "etn_corner": kit.tex(_corner("c4_road_k"), ROAD),
            "etn_corner2": kit.tex(_corner("c4_road_k2"), ROAD),
-           "etn_rim": kit.tex(_rim(), "3c4440 4e5a54 6c7a70 8a968c a7b2a2 c6cfc0 33413e 54664c"),
+           "etn_rim": kit.tex(_rim(), "55645c 68766c 859186 9ca89c b2bcae c6cebc 46544e 5f7a58"),
            "etn_step": kit.tex(_step(), "5d6b62 78837a 9aa698 b8c4b4 cdd8c8 e8efe2 d8e0d0 5f7a58 465c46 "
-                                        "5d4630 7a5c40 93704e b08a62"),
+                                        "4e5a54 68746c 859186 9ca89c"),
            "etn_ring": kit.tex(_ring(), "000000 6c7a70 55645c bac4b4 c8d0c2 d6decE f0f4e8 a2b0a2 647a5c".lower(), "cut"),
            "etn_wood": kit.tex(_wood(), WOODS), "etn_crate": kit.tex(_crate(), WOODS),
            "etn_notice": kit.tex(_notice(), "2c2019 3d2c22 8a6a4a a9885e 57402e c9a583 3a3444 f2ead8 6a4a8a "
@@ -407,9 +407,9 @@ def textures():
     cloth = Px(32, 32)  # the porch awning: dusk violet and cream canvas, seams and a shaded underside edge
     for x in range(32):
         k = (x // 4) % 2
-        cloth.r(x, 0, 1, 32, (2, 5)[k] if x % 4 in (1, 2) else (1, 4)[k] if x % 4 else 3)
+        cloth.r(x, 0, 1, 32, 2 if x % 8 < 6 else 5 if x % 8 == 6 else 1)
     cloth.r(0, 28, 32, 4, 0).r(0, 26, 32, 2, 3)
-    out["etn_cloth"] = kit.tex(cloth.a, "2e2838 463a5c 65547c 837b73 cbbca6 e8dcc4", two_sided=True)
+    out["etn_cloth"] = kit.tex(cloth.a, "2e2838 463a5c 6e5a8e 837b73 cbbca6 f0e6d0", two_sided=True, lit=False)
 
     blanket = Px(32, 16)  # folded blankets, seen from the side
     for i, (a, b) in enumerate(((4, 5), (1, 2), (6, 7))):
@@ -428,14 +428,69 @@ def textures():
     block.line(8, 4, 12, 16, 0).line(24, 8, 21, 20, 0)  # two cracks, no more
     out["etn_block"] = kit.tex(block.a, STONE)
 
-    flag = Px(32, 32)  # pale flagstones for the statue path, two tiles to a repeat
+    flag = Px(32, 32)  # worn flagstones in the ring's own stone, two tiles to a repeat
     for y in range(32):
         for x in range(32):
-            row, xx = y // 16, x + (16 if (y // 16) % 2 else 0)
-            lx, ly = xx % 32, y % 16
-            flag.p(x, y, 1 if lx == 0 or ly == 0 else 5 if ly == 1 else 2 if ly == 15 else (3, 4)[(row + xx // 32) % 2] if (x*7+y*13)%53 else 2)
+            row, xx = y // 8, x + (8 if (y // 8) % 2 else 0)
+            lx, ly = xx % 16, y % 8
+            c = 1 if lx == 0 or ly == 0 else 5 if ly == 1 else 2 if ly == 7 else (3, 4, 3, 2)[(row * 3 + xx // 16) % 4]
+            if (lx, ly) in ((13, 2), (4, 6)) and (row + xx // 16) % 3 == 0:
+                c = 6
+            flag.p(x, y, c)
     out["etn_flag"] = kit.tex(flag.a, STONE)
 
+    door = Px(32, 64, 2)  # a wooden shelter door: warm glass above, panels below, brass handles
+    door.frame(0, 0, 32, 64, 0, 3).frame(3, 3, 26, 58, 1, 2)
+    for x in (5, 17):
+        door.r(x, 5, 10, 24, 6).r(x, 5, 10, 6, 7).r(x, 23, 10, 6, 5)
+        door.disc(x + 5, 13, 4, 8, ry=5)
+        door.r(x, 5, 2, 24, 9).r(x + 8, 5, 2, 24, 9).frame(x, 5, 10, 24, 1, 1)
+        door.frame(x, 33, 10, 12, 1, 2).frame(x, 48, 10, 11, 1, 2)
+        door.r(x + 2, 35, 6, 8, 3).r(x + 2, 50, 6, 7, 3)
+    door.r(15, 3, 2, 58, 0).disc(13.5, 32, 2, 8).disc(18.5, 32, 2, 8)
+    door.r(3, 60, 26, 2, 0)
+    out["etn_door"] = kit.tex(door.a, "2c2019 57402e 72553a 8d6b48 7a4a2c c98a4d e8b06a fcc87c fce3ae e8dcc4", lit=False)
+    plaque = Px(32, 16, 2)
+    plaque.frame(0, 0, 32, 16, 0, 2).frame(2, 2, 28, 12, 3)
+    for y in (5, 8, 11):
+        plaque.r(6, y, 20 - (y % 7), 1, 4)
+    out["etn_plaque"] = kit.tex(plaque.a, "2c241c 4a3a28 6e5a3c 937a52 c9b088")
+
+    tuft = Px(32, 32)
+    for k, (x, y) in enumerate(((5,8),(14,5),(24,9),(9,18),(20,16),(28,20),(6,27),(17,25),(26,29))):
+        for dx in (-2,-1,0,1,2):
+            tuft.line(x, y+3, x+dx, y-2-abs(dx)%2, 1+(k+dx)%2)
+        tuft.p(x, y-3, 3)
+    out["etn_tuft"] = kit.tex(tuft.a, "000000 4a8a52 5da463 83d57b", "cut")
+    banner = Px(16, 32, 1)
+    banner.frame(0,0,16,32,0,2).r(2,24,12,2,3)
+    banner.disc(7,9,5,4).disc(9.5,8,4.6,1)
+    for y in (18,21): banner.r(4,y,8,1,4)
+    banner.r(0,28,16,4,0); banner.r(7,28,2,4,1)
+    out["etn_banner"] = kit.tex(banner.a, "2e2838 463a5c 65547c c9b088 f0e6d0", two_sided=True)
+    barrel = Px(32,32,3)
+    for x in range(32): barrel.r(x,0,1,32, 2 if x%8==0 else 4 if x%8 in (2,3) else 3)
+    for y in (3,15,27): barrel.r(0,y,32,3,0)
+    out["etn_barrel"] = kit.tex(barrel.a, WOODS)
+    retain = Px(32,32)
+    for y in range(32):
+        for x in range(32):
+            row,xx=y//8,x+(8 if (y//8)%2 else 0); lx,ly=xx%16,y%8
+            retain.p(x,y,1 if lx==0 or ly==0 else 5 if ly==1 else 2 if ly==7 else (3,4,2,3)[(row*3+xx//16)%4])
+    out["etn_retain"] = kit.tex(retain.a, STONE)
+    water = Px(32,32,2)
+    for y in range(32):
+        for x in range(32):
+            water.p(x,y,3 if (x//8+y//6)%3==0 else 2)
+    for x,y,w in ((3,6,7),(18,4,5),(8,15,9),(22,18,6),(4,25,6),(17,28,8)):
+        water.r(x,y,w,1,5).r(x+1,y+1,w-2,1,4)
+    out["etn_water"] = kit.tex(water.a, "2c5a78 3a7094 4882a4 5892b0 84b4c8 c0e0ea")
+    broken = Px(64, 64)  # setts breaking up into dirt, denser at the right
+    for y in range(64):
+        for x in range(64):
+            if x//8 >= 3 + ((y//8)*3) % 3:
+                broken.p(x, y, _slab(x, y) + 1)
+    out["etn_broken"] = kit.tex(broken.a, "000000 " + " ".join(ROAD.split()[:15]), "cut")
     col = Px(16, 16)  # plain colours, four by four
     for i in range(16):
         col.r((i % 4) * 4, (i // 4) * 4, 4, 4, i)
@@ -481,12 +536,13 @@ def _doorstep(p, x, z):
 
 
 def _standing_stone(p, x, z, h, yaw):
-    _shadow(p, x, z, 1.3, 1.1)
-    p.box("etn_block", 1.05, .14, .95, GROUND, x, z)
-    with p.at(x, GROUND + .08, z, yaw=yaw):
-        p.tube("etn_block", [(.46, 0), (.40, h * .3), (.33, h * .68), (.22, h * .92), (.03, h)],
-               n=7, rate=(.22, .5), smooth=False)
-        p.box("etn_block", .55, .22, .5, -.02, .34, .28)  # a fallen piece at its foot
+    """A low squared bollard in the plaza stone, capped and mossy at the foot."""
+    _shadow(p, x, z, 1.15, 1.0)
+    p.box("etn_block", 1.0, .14, .92, GROUND, x, z)
+    with p.at(x, GROUND + .14, z, yaw=yaw):
+        p.box("etn_block", .62, h * .52, .62, 0, 0, 0)
+        p.box("etn_block", .78, .13, .78, h * .52, 0, 0)
+        p.box("etn_col", .34, .10, .34, h * .52 + .13, 0, 0, cell=10)
 
 
 def _window(p, x, y, z, w, h, half):
@@ -501,15 +557,9 @@ def _haven_yard(p):
     """The shelter's porch and memorial garden. Door tile (17,7), sign (15,10) and the cut trees (16..18,9) stay clear,
     and everything solid stands on a tile that was already blocked -- mostly in gaps taken out of the hedge."""
     # Porch: a stone step, a canvas awning on brackets, and a lamp hanging where it can be seen from the street.
-    p.box("etn_block", 2.3, .07, .95, GROUND, 17.5, 7.95)
-    p.box("etn_block", 1.9, .07, .62, GROUND + .07, 17.5, 7.78)
-    p.quad("etn_cloth", (16.28, 8.58, 7.50), (16.28, 8.12, 8.62), (18.72, 8.12, 8.62), (18.72, 8.58, 7.50),
-           [(0, 0), (0, 1), (1, 1), (1, 0)], (0, .92, .39))
-    _front(p, "etn_cloth", 16.28, 18.72, 7.84, 8.12, 8.62, [(0, .78), (0, 1), (1, 1), (1, .78)])
-    for s in (-1, 1):  # canvas cheeks, so it reads as a porch and not a wall panel
-        x = 17.5 + s * 1.22
-        p.quad("etn_cloth", (x, 8.58, 7.50), (x, 8.12, 7.50), (x, 7.84, 8.62), (x, 8.12, 8.62),
-               [(0, 0), (0, .3), (1, .3), (1, 0)], (s, 0, 0))
+    p.quad("etn_cloth", (16.55, 8.52, 7.52), (16.55, 8.24, 8.18), (18.45, 8.24, 8.18), (18.45, 8.52, 7.52),
+           [(0, 0), (0, 1), (1, 1), (1, 0)], (0, 1, .25))
+    _front(p, "etn_cloth", 16.55, 18.45, 8.02, 8.24, 8.18, [(0, .78), (0, 1), (1, 1), (1, .78)])
     for x in (16.58, 18.42):  # brackets, because posts would stand in the walk
         with p.at(x, 8.02, 7.58, pitch=-38):
             p.box("etn_col", .06, .06, .86, 0, 0, .36, cell=0)
@@ -517,11 +567,15 @@ def _haven_yard(p):
     p.box("etn_lamp", .30, .34, .30, 7.60, 18.35, 8.45)
     p.box("etn_col", .38, .05, .38, 7.94, 18.35, 8.45, cell=0)
 
+    _front(p, "etn_door", 16.82, 18.18, 6.08, 8.34, 7.48)
+    p.box("etn_col", 1.62, .12, .14, 8.34, 17.5, 7.50, cell=7)
+    p.flat("etn_flag", 16.75, 7.9, 18.25, 11.6, GROUND + .03, rate=.5)  # street to door, under the cut trees
+    p.flat("etn_flag", 12.4, 9.9, 17.2, 10.7, GROUND + .032, rate=.5)  # and along to the noticeboard
     # Windows: the lounge and the food store downstairs, two bedrooms above, one on each flank.
     _window(p, 15.95, 6.42, 7.54, 1.22, 1.08, 0)
     _window(p, 19.05, 6.42, 7.54, 1.22, 1.08, 1)
-    _window(p, 16.95, 9.05, 7.04, .66, 1.0, 1)
-    _window(p, 18.05, 9.05, 7.04, .66, 1.0, 0)
+    _window(p, 16.95, 8.72, 7.04, .66, .95, 1)
+    _window(p, 18.05, 8.72, 7.04, .66, .95, 0)
     for x, s in ((15.0, -1), (20.0, 1)):
         p.quad("etn_win", (x + .04 * s, 7.5, 6.45 if s > 0 else 5.25), (x + .04 * s, 6.42, 6.45 if s > 0 else 5.25),
                (x + .04 * s, 6.42, 5.25 if s > 0 else 6.45), (x + .04 * s, 7.5, 5.25 if s > 0 else 6.45),
@@ -545,11 +599,11 @@ def _haven_yard(p):
     _shadow(p, x, z, 2.15, .8)
     for dx in (-.82, .82):
         p.box("etn_wood", .12, 1.72, .12, GROUND, x + dx, z - .04)
-    p.box("etn_wood", 1.98, 1.0, .10, GROUND + .66, x, z, front="etn_notice")
-    with p.at(x, GROUND + 1.74, z, pitch=14):
-        p.box("etn_col", 2.2, .07, .5, 0, 0, 0, cell=1)
-    _lantern(p, 11.55, 9.78)
-    _lantern(p, 14.25, 9.80, s=.85)
+    p.box("etn_wood", 1.98, 1.08, .10, GROUND + .78, x, z + .08, front="etn_notice")
+    with p.at(x, GROUND + 1.92, z + .08, pitch=14):
+        p.box("etn_col", 2.08, .06, .34, 0, 0, 0, cell=1)
+    _lantern(p, 11.82, 9.92, s=1.15)
+    _lantern(p, 13.98, 9.92, s=1.0)
 
     # A bench in the matching gap on the east, a blanket left on it, and a lantern beside it.
     x, z = 21.75, 9.62
@@ -561,10 +615,16 @@ def _haven_yard(p):
     p.box("etn_wood", 1.92, .2, .07, GROUND + .86, x, z - .27)
     p.box("etn_wood", 1.92, .15, .07, GROUND + .64, x, z - .27)
     p.box("etn_col", .62, .16, .44, GROUND + .55, x - .48, z + .02, cell=3, front="etn_blanket")
-    _lantern(p, 23.05, 9.80, s=.9)
-    _lantern(p, 15.55, 9.82, s=.8)
-    _lantern(p, 19.55, 9.82, s=.8)
+    _lantern(p, 22.85, 9.92, s=1.1)
+    _lantern(p, 16.35, 9.95, s=1.0)
+    _lantern(p, 18.65, 9.95, s=1.0)
 
+    _front(p, "etn_banner", 18.62, 19.28, 7.55, 8.95, 7.72)
+    p.box("etn_col", .86, .05, .05, 8.95, 18.95, 7.72, cell=7)
+    for x, z in ((11.05, 9.80),):
+        _shadow(p, x, z, .62, .55)
+        with p.at(x, GROUND, z):
+            p.tube("etn_barrel", [(.24,0),(.30,.28),(.24,.58)], n=10, rate=(.18,.8), smooth=False)
     # The memorial garden itself: flowers tended round the trees, ribbons tied to their trunks.
     for x, z in ((11.0, 4.48), (13.0, 5.48), (11.0, 8.48), (22.0, 5.48), (24.0, 5.48), (22.0, 7.48)):
         _front(p, "etn_ribbon", x - .22, x + .22, 6.48, 6.92, z)
@@ -575,12 +635,13 @@ def _statue(p):
     p.flat("ngrass", 5, 10, 10, 15, 8.0, rate=1)
     p.flat("etn_ring", 5, 10, 10, 15, 8.022, [(0, 0), (0, 1), (1, 1), (1, 0)], div=(1, 1))
     p.flat("etn_flag", 6.35, 14.6, 8.65, 17.05, 8.018, rate=.5)  # the old path to the steps
-    _standing_stone(p, 4.35, 18.75, 2.35, 18)
-    _standing_stone(p, 10.65, 18.75, 1.95, -24)
+    _standing_stone(p, 4.35, 18.75, 2.35, 0)
+    _standing_stone(p, 10.65, 18.75, 1.95, 0)
     for x, z, y in ((4.4, 19.3, 6.0), (10.8, 19.2, 6.0)):
         p.flat("etn_moss", x - .7, z - .5, x + .7, z + .5, y + .02, [(0, 0), (0, 1), (1, 1), (1, 0)], div=(1, 1))
-    _lantern(p, 6.15, 13.80, y=8.0, s=1.25)
-    _lantern(p, 8.85, 13.80, y=8.0, s=1.25)
+    _front(p, "etn_plaque", 6.92, 8.08, 8.98, 9.56, 13.56)
+    _lantern(p, 6.15, 13.80, y=8.0, s=1.45)
+    _lantern(p, 8.85, 13.80, y=8.0, s=1.45)
 
 
 # ---------------------------------------------------------------- the building itself
@@ -589,7 +650,7 @@ PAINT = {
     "c4_s04_a_pl": "6a5578 7d6690 3a3344 655a70 9c683f 4e4066 c98a4d b0a294 e8b06a 6e5c86 f2d096 937fa8 "
                    "d0c2ae e0d4bc bcaeC8 f0e6d0".lower(),
     # the roof band and spires: cool white to cream, the disc's yellows (still on the trim) to violet
-    "c4_s04_b_pl": "ff00ff d0c2ae e0d4bc 776a60 a2937e b0a294 f6efe0 f0e6d0 fcf6e8 c9b8d0 6e5c86 4e4066 "
+    "c4_s04_b_pl": "ff00ff 6e6480 7d7290 3a3344 5a4f6e 685a7c 968aa6 857796 a696b4 8a7a98 6e5c86 4e4066 "
                    "3a3344 423a4c ffffff ffffff",
 }
 PROP_TEX = ROOT / "res/field/props/texture_sets/prop_texture_set_004.nsbtx"
@@ -615,9 +676,9 @@ def _haven_pictures():
         _, idx = nsbtx.decode(t, pal["colors"])
         a = np.array(idx)
         flat, seam = (15, 13) if t["name"] == "c4_s04_a" else (7, 5)
-        for k in range(0, 64, 16):
-            a[k, :] = np.where(a[k, :] == flat, seam, a[k, :])
-            a[:, k] = np.where(a[:, k] == flat, seam, a[:, k])
+        for k in range(0, 64, 8 if t["name"] == "c4_s04_b" else 16):
+            a[k, :] = np.where(np.isin(a[k, :], (flat,6,8) if t["name"]=="c4_s04_b" else (flat,)), seam, a[k, :])
+            a[:, k] = np.where(np.isin(a[:, k], (flat,6,8) if t["name"]=="c4_s04_b" else (flat,)), seam, a[:, k])
         out_t[t["name"]] = {**t, "data": (a[:, ::2] | a[:, 1::2] << 4).astype("uint8").tobytes()}
     px = Px(16, 16, 3)  # etn_oval: the warm room behind the roof band's oval windows
     px.r(0, 0, 16, 5, 4).r(0, 12, 16, 4, 2).disc(7.5, 6, 6, 5, ry=5).disc(7.5, 5, 3, 6, ry=2.6)
@@ -641,6 +702,9 @@ def haven_model():
     for mi, si in nsbmd.shape_material_pairs(model):
         if mi == disc:
             model["shapes"][si]["dl"] = nsbmd.dl_encode([(nsbmd.NOP, [])] * 4)
+        elif model["materials"][mi]["texture"] == "c4_s04_b":
+            tris, quads = nsbmd.prims_to_faces(nsbmd.dl_primitives(nsbmd.dl_decode(model["shapes"][si]["dl"])))
+            model["shapes"][si]["dl"] = nsbmd.dl_pack(nsbmd.encode_prims(nsbmd.faces_to_prims([], quads)))  # no spikes
     for m in model["materials"]:
         if m["texture"] == "h_mado":
             m["texture"] = m["palette"] = "etn_oval"
@@ -667,7 +731,8 @@ def haven_textures():
 REPAINT = {"c4_road": "etn_stone", "c4_road_u": "etn_edgen", "c4_road_d": "etn_edges", "c4_road_l": "etn_edgew",
            "c4_road_r": "etn_edgee", "c4_road_k": "etn_corner", "c4_road_k2": "etn_corner2",
            "seaside3": "etn_rim", "newstep": "etn_step",
-           "wcliff": "etn_earth", "ckado": "etn_earthedge"}
+           "wcliff": "etn_earth", "ckado": "etn_earthedge",
+           "criffp2": "etn_retain"}
 
 
 def _repaint(chunk, defs, p, map_id):
@@ -686,6 +751,44 @@ def _repaint(chunk, defs, p, map_id):
         return any(a < x1 and x0 < c and b < z1 and z0 < d for a, b, c, d in interior)
     for me in list(chunk.meshes):
         old = chunk.materials[me["material"]]["texture"]
+        if map_id == "046" and old in ("criffp", "criffp2", "criff"):
+            # The whole statue terrace in one coursed stone, UVs by world size so no return stretches.
+            stone = []
+            for kind in ("quads", "tris"):
+                keep = []
+                for f in me.get(kind, []):
+                    ps = [me["positions"][i] for i in f]
+                    cx, cz = sum(q[0] for q in ps)/len(ps), sum(q[2] for q in ps)/len(ps)
+                    if cx < 16 and 4 < cz < 21 and (old != "criff" or max(q[1] for q in ps) < 7.5):
+                        stone.append((kind, f))
+                        flat = max(q[1] for q in ps) - min(q[1] for q in ps) < .2
+                        wide = max(q[0] for q in ps)-min(q[0] for q in ps) >= max(q[2] for q in ps)-min(q[2] for q in ps)
+                        for i in f:
+                            x, y, z = me["positions"][i]
+                            me["uvs"][i] = [x/2, z/2] if flat else [(x if wide else z)/2, (8-y)/2]
+                    else:
+                        keep.append(f)
+                me[kind] = keep
+            if stone:
+                name = me["material"] [:10] + "_ter"
+                chunk.meshes.append({**me, "material": name,
+                                     "quads": [f for k, f in stone if k == "quads"],
+                                     "tris": [f for k, f in stone if k == "tris"]})
+                chunk.materials[name] = {**defs["etn_retain"], "name": name}
+            continue
+        if map_id == "046" and old in ("lake", "lakep.1"):
+            for f in me.get("quads", []):
+                for i in f:
+                    x, _, z = me["positions"][i]
+                    me["uvs"][i] = [x/2, z/2]
+            chunk.materials[me["material"]] = {**defs["etn_water"], "name": me["material"]}
+            continue
+        if map_id == "044" and "road" in old:
+            # The cycle shop's detached cobble pad goes back to grass below.
+            me["quads"] = [f for f in me.get("quads", []) if not (
+                min(me["positions"][i][0] for i in f) >= 18.9 and 19.9 < min(me["positions"][i][2] for i in f) < 24.1
+                and max(me["positions"][i][2] for i in f) <= 24.1)]
+
         if old in ("c4_road_u", "c4_road_d", "c4_road_l", "c4_road_r"):
             for f in me.get("quads", []):
                 ps = [me["positions"][i] for i in f]
@@ -706,11 +809,14 @@ def _repaint(chunk, defs, p, map_id):
             for f in me.get("quads", []):
                 ps = [me["positions"][i] for i in f]
                 x0, z0, x1, z1 = min(q[0] for q in ps), min(q[2] for q in ps), max(q[0] for q in ps), max(q[2] for q in ps)
-                route = (map_id == "044" and old == "wcliff" and x1 <= 4.01 and z0 >= 13) or \
+                route = (map_id == "044" and old == "wcliff" and x1 <= 8.61 and z0 >= 13) or \
                         (map_id == "046" and x0 >= 27.99 and 17 < z0 < 26)
                 if route:
                     keep.append(f)
                 elif old == "wcliff":
+                    if map_id == "044" and z0 >= 13 and x0 < 8.6 < x1:
+                        p.flat("wcliff", x0, z0, 8.6, z1, ps[0][1], rate=1)
+                        x0 = 8.6
                     p.flat("etn_earth", x0, z0, x1, z1, ps[0][1],
                            [(x0/4, z0/4), (x0/4, z1/4), (x1/4, z1/4), (x1/4, z0/4)],
                            div=(max(1,round(x1-x0)), max(1,round(z1-z0))))
@@ -771,13 +877,13 @@ def build(map_id, defs):
     p = kit.Piece(defs)
     _repaint(chunk, defs, p, map_id)
     if map_id == "044":
-        assert _take_out_hedges(chunk, {(12, 9), (13, 9), (21, 9), (22, 9)}) == 4
+        assert _take_out_hedges(chunk, {(12, 9), (13, 9), (20, 9), (21, 9), (22, 9), (23, 9)}) == 6
         _haven_yard(p)
+        p.flat("ngrass", 18.9, 20, 30, 24, GROUND + .015, rate=1)  # the cycle pad, grass again
+        [p.flat("etn_tuft", x, z, x+2, z+1.4, GROUND+.05, [(0,0),(0,1),(1,1),(1,0)], div=(1,1)) for x,z in ((20,20.5),(24,21.5),(27.5,20.3),(22,22.3),(26,22.5))]
+        p.flat("etn_broken", 2, 20.1, 6, 24.1, GROUND + .045, [(0,0),(0,1),(1,1),(1,0)], div=(1,1))
         for x, z in ((17.5, 18.35), (22.5, 18.35), (22.5, 27.35), (28.5, 9.35)):
             _doorstep(p, x, z)
-        # Where Route 205's dirt meets the first kerb, it feathers into the town earth with a ragged edge.
-        p.flat("etn_blend", 3.0, 13, 8.0, 20.2, GROUND + .028, [(0, 0), (0, 4), (1, 4), (1, 0)], div=(1, 1))
-        p.flat("etn_blend", 3.0, 23.2, 8.0, 27, GROUND + .028, [(0, 0), (0, 2), (1, 2), (1, 0)], div=(1, 1))
         for prop in chunk.props:  # the Haven stops using a Pokemon Center door
             if prop["model"] == 70 and prop["pos"][2] < 0:
                 prop["model"] = 438
@@ -786,11 +892,17 @@ def build(map_id, defs):
         chunk.drop(lambda mat, mid, c: chunk.materials[mat]["texture"] in ("lgreen", "lgreenp"))
         _statue(p)
         _doorstep(p, 7.5, 25.35)
+        for x, z, y in ((4,12,8.0),(11,14,8.0),(24,19,6.0),(6,24,6.0),(26,27,6.0)):
+            p.flat("etn_tuft", x-1, z-.7, x+1, z+.7, y+.035, [(0,0),(0,1),(1,1),(1,0)], div=(1,1))
         chunk.drop(lambda mat, mid, c: chunk.materials[mat]["texture"] == "ngrass" and 25.5 < mid[0] < 28.5 and 4.5 < mid[2] < 6.5)
-        p.flat("etn_earth", 26, 5, 28, 6, GROUND, rate=.25)
+        p.flat("etn_flag", 26, 5, 28, 6, GROUND + .02, rate=.5)
+        for x,z in ((22,5.2),(27.5,14.8),(21.5,16.8),(25,25.2),(28,29)):
+            p.flat("etn_tuft", x-.8,z-.45,x+.8,z+.45,GROUND+.14,[(0,0),(0,1),(1,1),(1,0)],div=(1,1))
     else:
         for x, z in ((21.5, 4.35), (27.5, 4.35), (10.5, 18.35), (24.5, 18.35)):
             _doorstep(p, x, z)
+        p.flat("etn_stone", 15.2, 19, 17.8, 24.5, GROUND + .04, rate=.25)
+        p.flat("ngrass", 12, 29.5, 22, 32, GROUND + .02, rate=1)  # the city's grass, right up to the gate
     chunk.add(p)
     _cover(chunk, map_id)
     return chunk.pack()
@@ -802,6 +914,8 @@ def main():
     args = ap.parse_args()
     with city_kit.locked():
         blob, defs, moving = city_kit.texture_set(SET, textures(), PREFIX)
+        defs["wcliff"] = {"name": "wcliff", "texture": "wcliff", "palette": "criff", "size": [16, 16],
+                          "repeat": [True, True], "polygon_attr": {"lights": 1, "cull": "back", "fog": True}}
         defs["ngrass"] = {"name": "ngrass", "texture": "ngrass", "palette": "grass", "size": [16, 16],
                           "repeat": [True, True], "polygon_attr": {"lights": 1, "cull": "back", "fog": True}}
         out = {ROOT / city_kit.SETS.format(SET): blob,

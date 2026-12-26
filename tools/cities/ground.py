@@ -95,7 +95,7 @@ for _family in (
     "ffe69c:ecd09c ffeeb4:f6e0b0 ffde94:e0c088 ffd583:d8b87c eec573:cda86e ffd58b:dcb87f eec594:d8bc8c "
     "d5a441:c0965c eebd52:d3ac6e c5a483:bfa07f",
     # warm beach sand, lighter than the paths
-    "ffffe6:f2dfae f6f6d5:ecd3a2 eeeecd:e2c794 e6e6c5:dcc08e e6e6d5:e4cc9c dedecd:d8bd8e",
+    "ffffe6:efdbab f6f6d5:ead2a2 eeeecd:e9d1a0 e6e6c5:e7cf9e e6e6d5:e7cf9e dedecd:e2c794",
     # Platinum's purple-brown cliffs, a shade calmer so the tops sit quietly beside the deeper lawn
     "d5ac9c:cea48e c59c94:bc948a b48b83:a9837c a47b73:9a746c 9c7b73:93716a 94736a:896960 a48373:9c7a6a "
     "9c6a6a:916264 8b6262:7f5c60 7b5a5a:735456 624a4a:5c4649 5a4139:54403c 625a52:5f5350 6a5252:664e52 "
@@ -127,18 +127,15 @@ for _family in (
 # Entries the colour table can't reach, because the original value means something else elsewhere.
 PALETTE_FIXES = {
     ("sandset", 10): "c8a473",      # path pebbles
-    ("beach", 3): "d9bd8f",         # sand grains
+    ("beach", 3): "e3c793",         # sand grains
     ("g1_treea_pl", 0): "2f4a34",   # a transparent slot Platinum left neon
 }
-
 
 def _hex(colour):
     return "%02x%02x%02x" % nsbtx.rgb(colour)
 
-
 def _colour(text):
     return nsbtx.bgr555(tuple(bytes.fromhex(text)))
-
 
 def _palette(original):
     """An original palette repainted. Its length and its 4-colour flag stay, so nothing else in the set moves."""
@@ -149,13 +146,11 @@ def _palette(original):
     return {"name": original["name"], "colors": colours, "pltt4": original.get("pltt4", 0),
             "flag": original.get("flag", 1 if original.get("pltt4") else 0)}
 
-
 def _pack(tex, idx):
     bpp = nsbtx.BPP[tex["fmt"]]
     per = 8 // bpp
     flat = [v for row in idx for v in row]
     return bytes(sum(flat[i + k] << (k * bpp) for k in range(per)) for i in range(0, len(flat), per))
-
 
 def _leaf_dabs(name, idx, lighter):
     """Leaf clusters in the flat parts of a canopy, in the next tone up from whatever they sit on.
@@ -180,7 +175,6 @@ def _leaf_dabs(name, idx, lighter):
         if rng.random() < .55:
             idx[y - 1][x] = tone
     return idx
-
 
 def _texels(name, tex):
     """The picture's texels. Most keep Platinum's drawing outright; the exceptions are the canopies, a few pebbles
@@ -208,16 +202,33 @@ def _texels(name, tex):
         for x, y in ((5, 6), (12, 12), (9, 9), (14, 3)):
             idx[y][x] = idx[y][x - 1] = idx[y][x + 1] = 0
             idx[y - 1][x] = 1
+    elif name == "ngrass":
+        # Platinum's tufts sit in the same place on every tile, so contrast is what makes the
+        # lattice show. Half of them go back to lawn and the pale worn patch loses its hard edge.
+        rng = random.Random(41)
+        for y in range(16):
+            for x in range(16):
+                if idx[y][x] in (1, 4) and (x + y) % 2:
+                    idx[y][x] = 2
+                elif idx[y][x] == 6 and rng.random() < .45:
+                    idx[y][x] = 2
+                elif idx[y][x] == 5 and rng.random() < .5:
+                    idx[y][x] = 2
     elif name == "criff":
         for y in range(16):
             for x in range(16):
                 neighbours = [idx[(y + dy) % 16][(x + dx) % 16] for dy in (-1, 0, 1) for dx in (-1, 0, 1) if dx or dy]
                 if idx[y][x] == 13 and 13 not in neighbours:
                     idx[y][x] = 10
+        rng = random.Random(43)                          # small stones and scrub, at the trees' scale
+        for _ in range(22):
+            x, y = rng.randint(0, 15), rng.randint(0, 15)
+            idx[y][x] = rng.choice((10, 11, 9))
+            if x < 15:
+                idx[y][x + 1] = 6
     else:
         return tex["data"]
     return _pack(tex, idx)
-
 
 def replacements(set_id, current):
     """{original name: (texture, palette)} for one set, drawn from Platinum's own copy of it.
@@ -240,7 +251,6 @@ def replacements(set_id, current):
                      palettes[pal_name])
     return out
 
-
 def texpack_hash(tex):
     """The renderer's hash: FNV-1a over width, height, format and raw texels (fx_texpack.cpp)."""
     h = 1469598103934665603
@@ -251,7 +261,6 @@ def texpack_hash(tex):
         h = ((h ^ b) * 1099511628211) & ((1 << 64) - 1)
     return f"{h:016x}"
 
-
 def check_texpack(replaced):
     """No texture-pack file may override these pictures. by_name is global and wins over hashes, so a by_name file
     for a shared name would repaint regions this builder doesn't own as well."""
@@ -259,7 +268,6 @@ def check_texpack(replaced):
     for name, (tex, _) in replaced.items():
         assert not (TEXPACK / "by_name" / f"{name}.png").exists(), f"by_name/{name}.png overrides the ground everywhere"
         assert texpack_hash(tex) not in hashes, f"a texture-pack hash file overrides {name}"
-
 
 # --- the towns' own pictures ------------------------------------------------------------------
 # One scale throughout: 16 texels a tile for flat things, 32 for the bank, the plants and the
@@ -269,17 +277,14 @@ def check_texpack(replaced):
 def _canvas(w, h, fill=0):
     return [[fill] * w for _ in range(h)]
 
-
 def _put(img, x, y, c):
     if 0 <= y < len(img) and 0 <= x < len(img[0]):
         img[int(y)][int(x)] = c
-
 
 def _rect(img, x0, y0, x1, y1, c):
     for y in range(int(y0), int(y1)):
         for x in range(int(x0), int(x1)):
             _put(img, x, y, c)
-
 
 def _line(img, x0, y0, x1, y1, c, bend=0.0):
     """A stem or a blade, bowing sideways by bend texels at its middle."""
@@ -288,13 +293,11 @@ def _line(img, x0, y0, x1, y1, c, bend=0.0):
         t = i / n
         _put(img, round(x0 + (x1 - x0) * t + bend * 4 * t * (1 - t)), round(y0 + (y1 - y0) * t), c)
 
-
 def _blob(img, cx, cy, rx, ry, c):
     for y in range(int(cy - ry), int(cy + ry) + 1):
         for x in range(int(cx - rx), int(cx + rx) + 1):
             if ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1:
                 _put(img, x, y, c)
-
 
 def _pond_stone():
     """Twinleaf's pond bank, in the bands Platinum's seaside3 already had.
@@ -311,8 +314,8 @@ def _pond_stone():
     for _ in range(90):                                  # earth grain
         x, y = rng.randint(0, 31), rng.randint(4, 31)
         img[y][x] = rng.choice((1, 2, 8)) if y > 18 else rng.choice((1, 2, 3))
-    for cx, cy, rx, ry in ((5, 10, 4.6, 3.4), (15, 8, 3.4, 2.6), (25, 11, 5.2, 3.8),
-                           (10, 19, 4.0, 3.2), (21, 20, 3.2, 2.6), (30, 18, 3.0, 2.8), (2, 22, 3.0, 2.6)):
+    for cx, cy, rx, ry in ((6, 11, 6.4, 4.6), (18, 9, 4.6, 3.4), (28, 12, 5.6, 4.4),
+                           (12, 21, 5.4, 4.2), (24, 22, 4.4, 3.6), (2, 24, 4.0, 3.4)):
         for shift in (-32, 0, 32):                       # stones wrap, so the bank has no seam a tile
             _blob(img, cx + shift, cy + 1, rx, ry, 8)    # the shadow under each stone
             _blob(img, cx + shift, cy, rx, ry, 3)
@@ -324,26 +327,12 @@ def _pond_stone():
             img[y][x] = 7 if y > depth - 3 else 0
         if rng.random() < .5:
             img[min(31, depth + rng.randint(0, 3))][x] = 7
+    for cx in (6, 18, 28):                               # snow settled on the biggest stones
+        _blob(img, cx - 1, 6, 4.2, 1.8, 6)
     for _ in range(20):                                  # moss where it's damp
         x, y = rng.randint(0, 31), rng.randint(16, 28)
         img[y][x] = 7
     return img
-
-def _fence():
-    """White pickets with two rails behind them, a tile wide."""
-    img = _canvas(32, 16)
-    _rect(img, 0, 5, 32, 7, 2)
-    _rect(img, 0, 11, 32, 13, 2)
-    for x in range(0, 32, 4):
-        _rect(img, x, 2, x + 3, 16, 4)
-        _rect(img, x, 2, x + 1, 16, 5)
-        _rect(img, x + 2, 2, x + 3, 16, 3)
-        img[1][x + 1] = 5                               # the point
-        img[2][x] = img[2][x + 2] = 0
-        img[15][x] = img[15][x + 1] = img[15][x + 2] = 2
-        img[6][x + 1] = img[12][x + 1] = 1              # nails
-    return img
-
 
 def _wood():
     img = _canvas(16, 16, 2)
@@ -355,7 +344,6 @@ def _wood():
     _blob(img, 11, 10, 1.2, 2, 1)
     return img
 
-
 def _plants(seed, stems, palette_tones, heads=(), tall=(4, 14), lean=6):
     """A clump of stems and arching leaves on a 32x32 card, foot at the bottom."""
     img = _canvas(32, 32)
@@ -366,7 +354,9 @@ def _plants(seed, stems, palette_tones, heads=(), tall=(4, 14), lean=6):
         top = rng.uniform(*tall)
         dx = rng.uniform(-lean, lean)
         tone = rng.choice(palette_tones)
-        _line(img, x, 31, x + dx, top, tone, rng.uniform(-2, 2))
+        bend = rng.uniform(-2, 2)
+        _line(img, x, 31, x + dx, top, tone, bend)
+        _line(img, x + 1, 31, x + dx + 1, top + 2, tone, bend)
         _line(img, x, 31, x + dx * 1.8, top + rng.uniform(4, 10), min(6, tone + 1), rng.choice((-4, 4)))
         tops.append((x + dx, top))
     for x, top in tops[::3] if heads else ():
@@ -374,7 +364,6 @@ def _plants(seed, stems, palette_tones, heads=(), tall=(4, 14), lean=6):
         _blob(img, x, top - 1, 1.0, 2.4, c)             # a cattail
         _line(img, x, top - 4, x, top - 7, 6)
     return img
-
 
 def _flowers():
     """A low clump of leaves with white, pink and blue blossoms, a tile wide and half a tile tall."""
@@ -399,14 +388,55 @@ def _flowers():
     return img
 
 
-def _shells():
-    img = _canvas(16, 16)
-    for cx, cy, c, d in ((4, 5, 3, 1), (11, 4, 4, 5), (8, 11, 3, 5), (13, 12, 6, 1), (2, 13, 4, 1)):
-        _blob(img, cx, cy + 1, 1.7, 1.0, 1)             # the little shadow each shell throws
-        _blob(img, cx, cy, 1.7, 1.3, c)
-        for k in (-1, 0, 1):
-            _line(img, cx, cy + 1, cx + k, cy - 1, d)
+def _wet_sand():
+    """Wet sand, v0 at the foam line. Darker and smoother than the dry beach, with the odd grain."""
+    img = _canvas(32, 16)
+    rng = random.Random(113)
+    for y in range(16):
+        for x in range(32):
+            step = min(3, int((y + 1.6 * math.sin(2 * math.pi * (2 * x / 32) + y * .4)
+                               + rng.uniform(-1, 1)) / 4.4))
+            img[y][x] = 1 + step
+            if rng.random() < .05:
+                img[y][x] = 5
     return img
+
+def _shallow():
+    """Shallow water fading to Platinum's sea. v0 is the wet sand; the sea's diagonal stripes
+    grow in as the colour deepens, and the last rows break into holes so the real animated sea
+    shows through and there's no ruler-straight seam to find."""
+    img = _canvas(32, 32)
+    rng = random.Random(127)
+    for y in range(32):
+        t = y / 31
+        for x in range(32):
+            stripe = ((x + y // 2) % 8) / 8      # the sea picture's own diagonal rhythm
+            depth = t + (stripe - .5) * .18 * t + .075 * math.sin(2 * math.pi * (2 * x / 32) + t * 4) + .04 * math.sin(2 * math.pi * (5 * x / 32)) + rng.uniform(-.04, .04)
+            img[y][x] = 1 + max(0, min(6, int(depth * 7.4)))
+            if depth > .72 and rng.random() < (depth - .72) * 2.8:
+                img[y][x] = 0                    # a hole: the deep sea underneath
+    return img
+
+def _sand_tree(name, pal_name, base):
+    """Platinum's tree picture with a soft brown contact shadow in place of its lawn-green disc.
+
+    Only the flat base faces of trees standing on sand bind this; the canopy in it is never drawn,
+    but it stays untouched anyway. Index 1 is the disc and nothing else, and index 2's dark inner
+    ring becomes the trunk's brown inside the base region alone."""
+    stock = nsbtx.parse(city_kit.stock_bytes(city_kit.SETS.format("006")))
+    tex = next(t for t in stock["textures"] if t["name"] == name)
+    tex = {k: tex[k] for k in ("name", "fmt", "w", "h", "c0")} | {"data": _texels(name, tex)}
+    _, idx = nsbtx.decode(tex, None)
+    idx = [list(row) for row in idx]
+    (x0, y0), (x1, y1) = base
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            if idx[y][x] == 2:
+                idx[y][x] = 9
+    pal = _palette(next(q for q in stock["palettes"] if q["name"] == pal_name))
+    colours = [_hex(c) for c in pal["colors"]]
+    colours[1] = "c7a97c"
+    return kit.tex(idx, " ".join(colours), "cut")
 
 
 def _foam_frames():
@@ -420,22 +450,22 @@ def _foam_frames():
         climb = math.sin(2 * math.pi * t)                # up the sand, then back
         img = _canvas(64, 16)
         for x in range(64):
-            crest = 7.5 - 4.2 * climb + 1.5 * math.sin(2 * math.pi * (3 * x / 64) + 2 * math.pi * t) \
+            crest = 6.0 - 3.4 * climb + 1.5 * math.sin(2 * math.pi * (3 * x / 64) + 2 * math.pi * t) \
                 + .9 * math.sin(2 * math.pi * (7 * x / 64 + .3) - 2 * math.pi * t) \
                 + .5 * math.sin(2 * math.pi * 13 * x / 64)
             for y in range(16):
                 d = y - crest + grain[y][x] * .5
-                if -0.6 <= d < 1.2:
-                    img[y][x] = 3                        # the crest itself
-                elif 1.2 <= d < 3.2:
+                broken = math.sin(2 * math.pi * (5 * x / 64) + 1.7) + grain[y][x] * .55
+                if -0.7 <= d < 1.1 and broken > -1.5:
+                    img[y][x] = 3                        # the crest itself, thin and broken
+                elif 1.1 <= d < 2.8 and broken > -.9:
                     img[y][x] = 2
-                elif 3.2 <= d < 5.5 and grain[y][x] > -.2:
+                elif 2.8 <= d < 5.2 and grain[y][x] > .1:
                     img[y][x] = 1                        # lace in the wash
-                elif -2.4 <= d < -0.6 and climb < 0 and grain[y][x] > .5:
+                elif -2.0 <= d < -0.5 and climb < 0 and grain[y][x] > .8:
                     img[y][x] = 2                        # what the last wave left behind
         frames.append(img)
     return frames
-
 
 def _shine():
     """Soft light on still water: a few long, faint streaks, nothing that reads as a pattern."""
@@ -450,7 +480,6 @@ def _shine():
                     img[y][x] = max(img[y][x], 1 + 8 * int(13 * (1 - d)))
     return img
 
-
 def _shade_img():
     img = _canvas(16, 16)
     for y in range(16):
@@ -460,75 +489,25 @@ def _shade_img():
                 img[y][x] = 8 * int(15 * (1 - d) ** .7)
     return img
 
-
-def _ice():
-    """A thin sheet of ice holding on in a pond corner, cracked and snow-dusted."""
-    img = _canvas(32, 16)
-    rng = random.Random(113)
-    _blob(img, 13, 5, 14, 7, 1)
-    _blob(img, 11, 4, 11, 5, 2)
-    _blob(img, 8, 3, 6, 2.6, 3)
-    for x0, y0, x1, y1 in ((2, 8, 13, 4), (13, 4, 24, 7), (13, 4, 17, 10), (6, 2, 13, 4)):
-        _line(img, x0, y0, x1, y1, 4)
-    for _ in range(24):
-        x, y = rng.randint(0, 27), rng.randint(0, 11)
-        if img[y][x]:
-            img[y][x] = 3
-    return img
-
-
-def _plank():
-    """A weathered boardwalk, a tile across: four boards a tile of length, stringers at the edges."""
-    img = _canvas(32, 32)
-    rng = random.Random(97)
-    for board in range(4):
-        y0 = board * 8
-        base = (3, 4, 3, 2)[board]
-        _rect(img, 0, y0, 32, y0 + 8, base)
-        _rect(img, 0, y0, 32, y0 + 1, 6)                # the gap between boards
-        _rect(img, 0, y0 + 1, 32, y0 + 2, min(5, base + 2))
-        _rect(img, 0, y0 + 7, 32, y0 + 8, max(0, base - 1))
-        for _ in range(9):                               # grain running across the walk
-            y = y0 + rng.randint(2, 6)
-            x = rng.randint(0, 24)
-            _rect(img, x, y, x + rng.randint(3, 8), y + 1, max(0, base - 1) if rng.random() < .6 else min(5, base + 1))
-        for x in (3, 28):
-            img[y0 + 4][x] = 6                           # nails
-    for x in (0, 1, 30, 31):                             # stringers
-        for y in range(32):
-            img[y][x] = 1 if x in (1, 30) else 6
-    return img
-
-
 def ground_textures():
     """The towns' own gnd_ pictures, which live in set 006 with Twinleaf, Sandgem and Route 219."""
     foam = _foam_frames()
-    soil = _canvas(16, 16)
-    _blob(soil, 7.5, 7.5, 7.6, 7.6, 1)
-    _blob(soil, 7, 7, 6.2, 6.2, 2)
-    rng = random.Random(101)
-    for _ in range(30):
-        x, y = rng.randint(1, 14), rng.randint(1, 14)
-        if soil[y][x]:
-            soil[y][x] = rng.choice((1, 3))
     return {
-        "gnd_stone": kit.tex(_pond_stone(), "000000 5a4636 7d6248 8a8578 a8a294 c6c0b0 dcd6c8 5d8a62 3e3630", "cut"),
-        "gnd_fence": kit.tex(_fence(), "000000 6b6a63 98958c c9c6ba e8e4d8 f7f3e8", "cut"),
+        "gnd_stone": kit.tex(_pond_stone(), "000000 63503e 7d6248 8d7a66 a08c72 b3a184 e8eef4 5d8a62 4a3e34", "cut"),
         "gnd_wood": kit.tex(_wood(), "3e3024 4a3826 66503a 82664c a07a5c b89470"),
         "gnd_reeds": kit.tex(_plants(103, 17, (2, 3, 3, 4), heads=(7, 8), tall=(5, 13)),
                              "000000 2d4f38 3f6b46 558356 6f9a66 8db47e b5c996 7a5c3e a07a52", "cut"),
-        "gnd_dune": kit.tex(_plants(107, 22, (2, 3, 3, 4, 5), tall=(7, 17), lean=8),
-                            "000000 55663e 6f7f4c 8a9a60 a8b078 c8c090 e2d8ae", "cut"),
+        "gnd_wetsand": kit.tex(_wet_sand(), "e3c89c e3c89c dec093 d7b78a cfae80 c09d6e"),
+        "gnd_shallow": kit.tex(_shallow(),
+                               "000000 84b8be 69a9c0 579ac0 4a8cbc 3f82b6 367ab0 2f72aa", "cut"),
+        "gnd_tree01s": _sand_tree("tree01", "tree01", ((34, 0), (64, 28))),
+        "gnd_contbs": _sand_tree("conttree_b", "conttree", ((0, 36), (64, 64))),
         "gnd_flowers": kit.tex(_flowers(), "000000 2f5a3a 3f7a4c 57a05e 74bc72 f2e6ae f7f3e2 e8a8b8 a8c8ec d97a9c f0d878", "cut"),
-        "gnd_shells": kit.tex(_shells(), "000000 c9a98a e8d3b8 f7ead2 d9a8a0 b98a7a 9ab0b8", "cut"),
         "gnd_foam": kit.tex(foam[0], "000000 a8d2e8 d2ecf2 ffffff", "cut", frames=foam, ticks=7),
         "gnd_water": kit.tex(_shine(), "dff2f2 ffffff bfe2ea", "soft"),
-        "gnd_ice": kit.tex(_ice(), "000000 a8d2e8 d2ecf2 ffffff 7ab6d4", "cut"),
         "gnd_shade": kit.tex(_shade_img(), "24382c", "soft"),
-        "gnd_soil": kit.tex(soil, "000000 4a3828 66503a 7d6248", "cut"),
-        "gnd_plank": kit.tex(_plank(), "66503a 82664c a07a5c bc9a74 d0b48c e2cda6 4a3826"),
+        "gnd_sandshd": kit.tex(_shade_img(), "8a6f4d", "soft"),
     }
-
 
 # --- drawing in the towns ---------------------------------------------------------------------
 
@@ -540,48 +519,13 @@ def _card(p, mat, w, h, yaw=0.0, lean=.05, flip=False):
         p.quad(mat, (-w / 2, h, -lean), (-w / 2, 0, 0), (w / 2, 0, 0), (w / 2, h, -lean),
                [(u[0], 0), (u[0], 1), (u[1], 1), (u[1], 0)], (0, 1, 0))
 
-
-def _clump(p, mat, x, y, z, w, h, seed=0, shade=True):
+def _clump(p, mat, x, y, z, w, h, seed=0, shade=True, shade_mat="gnd_shade"):
     with p.at(x, y, z):
         if shade:
-            p.flat("gnd_shade", -w * .42, -w * .3, w * .42, w * .3, .015,
+            p.flat(shade_mat, -w * .42, -w * .3, w * .42, w * .3, .015,
                    uv=[(0, 0), (0, 1), (1, 1), (1, 0)], div=(1, 1))
         for k, yaw in enumerate((-14, 24, 58)):
             _card(p, mat, w * (1, .88, .76)[k], h * (1, .92, .84)[k], yaw + seed * 13, flip=(k + seed) % 2 == 0)
-
-
-def _fence_run(p, x0, z0, x1, z1, h=.74):
-    """A run of pickets with a real post at each joint and at both ends, which is most of what the
-    stock leaning panels were missing."""
-    length = math.hypot(x1 - x0, z1 - z0)
-    yaw = -math.degrees(math.atan2(z1 - z0, x1 - x0))
-    with p.at(x0, 0, z0, yaw=yaw):
-        p.flat("gnd_shade", 0, -.16, length, .2, .012, uv=[(.5, 0), (.5, 1), (.5, 1), (.5, 0)], div=(1, 1))
-        lean = .42 if abs(z1 - z0) > abs(x1 - x0) else 0.0   # side runs tip toward the camera, or they vanish edge-on
-        p.quad("gnd_fence", (0, h, lean), (0, 0, 0), (length, 0, 0), (length, h, lean),
-               [(0, 0), (0, 1), (length, 1), (length, 0)], (0, .35, 1))
-        n = max(1, round(length / 1.5))
-        for k in range(n + 1):
-            x = length * k / n
-            p.box("gnd_wood", .12, h + .03, .12, x=x)
-            p.box("gnd_wood", .17, .045, .17, y=h + .03, x=x)
-
-
-def _boardwalk(p, x, z0, z1, w=1.7):
-    """A low boardwalk over the sand, which is how the way to the sea explains itself."""
-    p.flat("gnd_shade", x - w / 2 - .12, z0, x + w / 2 + .12, z1, .012,
-           uv=[(0, .5), (0, .5), (1, .5), (1, .5)], div=(1, 1))
-    p.flat("gnd_plank", x - w / 2, z0, x + w / 2, z1, .07,
-           uv=[(0, z0), (0, z1), (1, z1), (1, z0)], div=(1, max(1, round(z1 - z0))))
-    for side in (-1, 1):                                 # the stringers you can see from the side
-        sx = x + side * w / 2
-        p.quad("gnd_wood", (sx, .07, z0), (sx, 0, z0), (sx, 0, z1), (sx, .07, z1),
-               [(z0, 0), (z0, .2), (z1, .2), (z1, 0)], (side, 0, 0))
-    z = z0 + .5
-    while z < z1:                                        # stub posts, mostly buried in the sand
-        for side in (-1, 1):
-            p.box("gnd_wood", .12, .16, .12, x=x + side * (w / 2 - .06), z=z)
-        z += 2.0
 
 
 def _driftwood(p, x, y, z, yaw, length=1.9):
@@ -594,23 +538,15 @@ def _driftwood(p, x, y, z, yaw, length=1.9):
         with p.at(length * .22, .2, .05, yaw=38, pitch=68):
             p.tube("gnd_wood", [(.07, 0), (.05, .34), (.02, .62)], n=7, rate=(.25, .5))
 
-
 def twinleaf(defs):
     """MAP_000 from Platinum's chunk: a stone pond bank with reeds, tidy garden fences, and flowers.
 
     Nothing else. The paths, trees and lawn do most of this town, and they're the shared pictures."""
     c = city_kit.Chunk("000")
-    c.drop(lambda mat, mid, corners: mat.startswith("imped")
-           or (mat.startswith("nsandp") and 13 < mid[0] < 19 and mid[2] < 3.5)
-           or (mat.startswith(("s_snow04", "s_sonwp")) and 20 < mid[0] < 27 and 3 < mid[2] < 5.5))
+    c.drop(lambda mat, mid, corners: mat.startswith("nsandp") and 13 < mid[0] < 19 and mid[2] < 3.5)
     bank = next(m for n, m in c.materials.items() if n.startswith("seaside3"))
     bank.update(texture="gnd_stone", palette="gnd_stone", size=[32, 32])
     p = kit.Piece(defs)
-    for x0, x1 in ((6.5, 11.5), (20.5, 25.5)):           # the two gardens, on the stock footprint
-        _fence_run(p, x0, 3.5, x1, 3.5)
-        _fence_run(p, x1, .5, x0, .5)
-        _fence_run(p, x0, .5, x0, 3.5)
-        _fence_run(p, x1, 3.5, x1, .5)
     # The path carries on to Route 201 instead of stopping three tiles short of it.
     defs["gnd_path"] = {"name": "gnd_path", "texture": "nsand", "palette": "sandset", "size": [16, 16],
                          "repeat": [True, True], "polygon_attr": {"lights": 1, "cull": "back", "fog": True}}
@@ -621,15 +557,12 @@ def twinleaf(defs):
            [(0, .508), (0, .992), (3, .992), (3, .508)], (0, 1, 0))
     p.quad("gnd_pathedge", (17, .01, 3), (18, .01, 3), (18, .01, -3), (17, .01, -3),
            [(0, .508), (0, .992), (3, .992), (3, .508)], (0, 1, 0))
-    for x, z, seed in ((19.2, 28.3, 1), (19.3, 31.0, 2), (12.8, 31.2, 3)):
-        _clump(p, "gnd_reeds", x, -.48, z, 1.2, 1.12, seed=seed, shade=False)
+    for x, z, seed in ((19.2, 28.3, 1), (19.3, 31.0, 2), (12.8, 31.2, 3), (13.0, 28.0, 4)):
+        _clump(p, "gnd_reeds", x, -.48, z, 1.3, 1.12, seed=seed)
     p.flat("gnd_water", 12.4, 27.4, 19.6, 31.8, -.465,   # soft light, over Platinum's own ripples
            uv=[(0, 0), (0, 1), (1, 1), (1, 0)], div=(1, 1))
-    for ix, iz, iw in ((12.3, 27.3, 2.2), (15.4, 27.25, 1.5), (12.25, 29.6, 1.4)):
-        p.flat("gnd_ice", ix, iz, ix + iw, iz + iw * .45, -.455, uv=[(0, 0), (0, 1), (1, 1), (1, 0)], div=(1, 1))
     c.add(p)
     return c.pack()
-
 
 def _trail(p, defs):
     """Route 202's trail reaching Sandgem, which the route's builder no longer writes.
@@ -654,28 +587,115 @@ def _trail(p, defs):
     r202_trail.add_trail(Trail(), 32.0, 38.9,
                          {r202_trail.DIRT_MAT: "r202_dirt", r202_trail.EDGE_MAT: "r202_dirtedge"})
 
+def _strip(p, mat, rows, uvs):
+    """A run of ground quads between two rows of (x, y, z) points, north row first."""
+    north, south = rows
+    for i in range(len(north) - 1):
+        p.quad(mat, north[i], south[i], south[i + 1], north[i + 1],
+               [uvs[0][i], uvs[1][i], uvs[1][i + 1], uvs[0][i + 1]], (0, 1, 0))
+
+def _smooth(ctrl, x):
+    """Smoothstep interpolation through (x, z) control points: no overshoot, so a curve
+    drawn this way stays inside whatever box its points were chosen in."""
+    for (x0, z0), (x1, z1) in zip(ctrl, ctrl[1:]):
+        if x <= x1:
+            t = (x - x0) / (x1 - x0)
+            return z0 + (z1 - z0) * t * t * (3 - 2 * t)
+    return ctrl[-1][1]
+
+def _sand_tree_bases(c, defs):
+    """Trees standing on sand lose Platinum's lawn-green discs for a soft brown shadow.
+
+    Only the flat base faces move, and only where they overlap the chunk's own beach, so the
+    same trees on grass keep the disc that belongs there."""
+    variant = {"tree01": "gnd_tree01s", "conttree_b": "gnd_contbs"}
+    beach = []
+    for me in c.meshes:
+        if me["material"].startswith("beach_lm"):
+            for f in me["quads"] + me["tris"]:
+                q = [me["positions"][i] for i in f]
+                beach.append((min(a[0] for a in q), min(a[2] for a in q),
+                              max(a[0] for a in q), max(a[2] for a in q)))
+    for me in list(c.meshes):
+        name = next((v for k, v in variant.items() if me["material"].startswith(k)), None)
+        if not name:
+            continue
+        moved = {"name": name, "material": name, "positions": [], "uvs": [], "normals": [],
+                 "tris": [], "quads": []}
+        for kind in ("quads", "tris"):
+            keep = []
+            for f in me[kind]:
+                q = [me["positions"][i] for i in f]
+                flat = all(abs(a[1] - .0625) < .02 for a in q)
+                box = (min(a[0] for a in q), min(a[2] for a in q), max(a[0] for a in q), max(a[2] for a in q))
+                on_sand = any(min(box[2], b[2] + 1.2) - max(box[0], b[0] - 1.2) > .3
+                              and min(box[3], b[3] + 1.2) - max(box[1], b[1] - 1.2) > .3 for b in beach)
+                if not (flat and on_sand):
+                    keep.append(f)
+                    continue
+                base = len(moved["positions"])
+                for i in f:
+                    moved["positions"].append(me["positions"][i])
+                    moved["uvs"].append(me["uvs"][i])
+                    moved["normals"].append((me.get("normals") or [(0, 1, 0)] * len(me["positions"]))[i])
+                moved[kind].append(list(range(base, base + len(f))))
+            me[kind] = keep
+        if moved["quads"] or moved["tris"]:
+            c.materials[name] = defs[name]
+            c.meshes.append(moved)
+
+def _west_path(p, defs):
+    """Sandgem's west entrance: the broad tan pad goes back to lawn and a two-tile path
+    bends northwest to the sign corridor, which is where you really arrive.
+
+    The pad itself lives in the neighbouring chunk, so this lays the town's own lawn over
+    it at the lawn's world phase and draws the path on top, dirt core and scalloped edges
+    in Platinum's pictures, the same construction as Route 202's trail."""
+    defs.setdefault("gnd_lawn", {"name": "gnd_lawn", "texture": "ngrass", "palette": "grass",
+                                 "size": [16, 16], "repeat": [True, True],
+                                 "polygon_attr": {"lights": 1, "cull": "back", "fog": True}})
+    defs.setdefault("gnd_pathedge", {"name": "gnd_pathedge", "texture": "nsandp", "palette": "nsandp",
+                                     "size": [32, 32], "repeat": [True, True],
+                                     "polygon_attr": {"lights": 1, "cull": "back", "fog": True}})
+    p.flat("gnd_lawn", -10.2, 11.8, -1.6, 16.2, .008,
+           uv=[(-10.2, 11.8), (-10.2, 16.2), (-1.6, 16.2), (-1.6, 11.8)], div=(9, 4))
+    ctrl = ((-9.6, 11.35), (-7.5, 11.65), (-4.5, 12.35), (-1.0, 13.05), (2.0, 13.4), (4.6, 13.5))
+    xs = [-9.6 + i * .2 for i in range(72)]
+    centres = [(x, _smooth(ctrl, x)) for x in xs]
+    arc = [0.0]
+    for a, b in zip(centres, centres[1:]):
+        arc.append(arc[-1] + math.hypot(b[0] - a[0], b[1] - a[1]))
+    rows = {}
+    for label, offset in (("edge_n", -1.0), ("core_n", -.38), ("core_s", .38), ("edge_s", 1.0)):
+        rows[label] = []
+        for i, (x, z) in enumerate(centres):
+            a, b = centres[max(0, i - 1)], centres[min(len(centres) - 1, i + 1)]
+            slope = (b[1] - a[1]) / (b[0] - a[0])
+            taper = min(1.0, .45 + arc[i] / 1.6)          # worn in at the sign, full width in town
+            rows[label].append((x, .02 if "core" in label else .014,
+                                z + offset * taper * math.hypot(1, slope)))
+    _strip(p, "gnd_pathedge", (rows["edge_n"], rows["core_n"]),
+           ([(a / 2, .883) for a in arc], [(a / 2, .508) for a in arc]))
+    _strip(p, "gnd_path", (rows["core_n"], rows["core_s"]),
+           ([(q[0], q[2]) for q in rows["core_n"]], [(q[0], q[2]) for q in rows["core_s"]]))
+    _strip(p, "gnd_pathedge", (rows["core_s"], rows["edge_s"]),
+           ([(a / 2, .508) for a in arc], [(a / 2, .883) for a in arc]))
+
 
 def sandgem(defs):
-    """MAP_007 from Platinum's chunk, plus the trail, dune grass, shells and the boardwalk south.
+    """MAP_007 from Platinum's chunk: the trail north, a path west to the sign, and sand south.
 
     There's no sea in this chunk -- the first sea tile is nine tiles south -- so the town notices it
-    through warm dry sand, grass where the sand meets the trees, and a walk that plainly goes there.
-    Rowan's lab and every door, sign and person stay where they were."""
+    through warm dry sand leading south to it. Rowan's lab and
+    every door, sign and person stay where they were, and nothing small and flat pretends to be
+    furniture: the door slabs and lanterns an earlier pass added are gone."""
     c = city_kit.Chunk("007")
-    c.drop(lambda mat, mid, corners: mat.startswith("imped"))
+    _sand_tree_bases(c, defs)
     p = kit.Piece(defs)
     _trail(p, defs)
-    _fence_run(p, 6.0, 27.5, 20.0, 27.5)                 # the long run that closes the south-west
-    _fence_run(p, 14.5, 6.5, 20.25, 6.5)
-    _fence_run(p, 14.5, 9.5, 14.5, 6.5)
-    _fence_run(p, 0.0, 10.5, 6.0, 10.5)
-    _boardwalk(p, 22.5, 26.2, 32.0)
-    for k, (x, z) in enumerate(((29.8, 18.5), (29.8, 21.0), (29.8, 24.5), (20.6, 17.6), (20.2, 26.4),
-                                (26.2, 26.7), (20.3, 29.5), (25.8, 30.5), (28.6, 16.6))):
-        _clump(p, "gnd_dune", x, 0, z, 1.1, .62, seed=k)
-    for x, z, r in ((24.2, 19.3, .9), (28.2, 22.4, 1.1), (20.9, 24.6, .8), (26.4, 25.2, .9), (24.4, 29.6, .8)):
-        p.flat("gnd_shells", x - r / 2, z - r / 2, x + r / 2, z + r / 2, .014,
-               uv=[(0, 0), (0, 1), (1, 1), (1, 0)], div=(1, 1))
+    defs.setdefault("gnd_path", {"name": "gnd_path", "texture": "nsand", "palette": "sandset", "size": [16, 16],
+                                  "repeat": [True, True], "polygon_attr": {"lights": 1, "cull": "back", "fog": True}})
+    _west_path(p, defs)
     c.add(p)
     return c.pack()
 
@@ -683,42 +703,61 @@ def sandgem(defs):
 def shore(defs):
     """MAP_008, Route 219's shore, from Platinum's chunk with its collision untouched.
 
-    The waves are drawn from the chunk's own hamabe faces, so the foam follows every inlet and the
-    island without anyone tracing a coastline by hand. Each of those faces slopes from the sand at
-    y0 to the sea at y-0.5; the foam takes the lower part of that slope and the crest climbs it."""
+    The bay and the straight coast are drawn from one smooth curve instead of the square stock
+    faces, because foam that followed those faces only ever exposed the tiles. Platinum's hamabe
+    slope goes, and three nested meshes take its place: dry sand up to the curve, a wet-sand band
+    about 0.6 tiles wide outside it, then shallow water fading into the real sea over about 1.5
+    tiles, with thin broken foam exactly on the curve. Band widths are scaled by the curve's slope,
+    so they keep their true width round the inlet's steep sides, and the straight coast carries a
+    gentle wave and ends behind the cliffs at both chunk borders. South of the bay, Route 219's
+    own shore keeps Platinum's faces."""
     c = city_kit.Chunk("008")
+    _sand_tree_bases(c, defs)
+    dropped = c.drop(lambda mat, mid, corners: mat.startswith("hamabe") and max(q[2] for q in corners) <= 16)
+    assert dropped > 20, dropped
+    stock = ((0, 15), (13, 15), (13, 13), (14, 12), (14, 10), (15, 9), (18, 9), (18, 10),
+             (19, 11), (20, 12), (20, 15), (32, 15))
+    ctrl = ((0, 15.05), (5, 15.22), (9, 14.9), (11.8, 15.08), (12.9, 14.85), (13.2, 13.9),
+            (13.75, 12.4), (14.15, 11.15), (14.65, 9.9), (15.3, 9.35), (17.5, 9.38),
+            (18.55, 10.5), (19.4, 11.9), (19.9, 13.4), (20.35, 14.75), (23, 15.18),
+            (27, 14.92), (32, 15.12))
+
+    def stock_distance(x, z):
+        best = 99.0
+        for (ax, az), (bx, bz) in zip(stock, stock[1:]):
+            vx, vz = bx - ax, bz - az
+            t = max(0.0, min(1.0, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz)))
+            best = min(best, math.hypot(x - ax - vx * t, z - az - vz * t))
+        return best
+
+    xs = [i * .125 for i in range(257)]
+    curve = [_smooth(ctrl, x) for x in xs]
+    # Collision still has to make sense, so the curve never strays half a tile from the stock steps.
+    worst = max(stock_distance(x, z) for x, z in zip(xs, curve))
+    assert worst <= .5, f"the shoreline strays {worst:.2f} tiles from Platinum's steps"
+    arc = [0.0]
+    for i in range(len(xs) - 1):
+        arc.append(arc[-1] + math.hypot(xs[i + 1] - xs[i], curve[i + 1] - curve[i]))
+
+    def row(offset, y):
+        out = []
+        for i, (x, z) in enumerate(zip(xs, curve)):
+            a, b = max(0, i - 1), min(len(xs) - 1, i + 1)
+            slope = (curve[b] - curve[a]) / (xs[b] - xs[a])
+            out.append((x, y, z + offset * math.hypot(1, slope)))
+        return out
+
     p = kit.Piece(defs)
-    _boardwalk(p, 22.5, 0.0, 5.2)
-    for me in c.meshes:
-        if not me["material"].startswith("hamabe"):
-            continue
-        for f in me["quads"]:
-            pts = [me["positions"][i] for i in f]
-            high = [q for q in pts if q[1] > -.25]
-            low = [q for q in pts if q[1] <= -.25]
-            if len(high) != 2 or len(low) != 2:
-                continue
-            high.sort()
-            low.sort()
-            if abs(high[0][0] - low[0][0]) + abs(high[0][2] - low[0][2]) > \
-               abs(high[0][0] - low[1][0]) + abs(high[0][2] - low[1][2]):
-                low.reverse()
-            band = lambda a, b, t: tuple(a[k] + (b[k] - a[k]) * t + (.02 if k == 1 else 0) for k in range(3))  # noqa: E731
-            a, b = band(high[0], low[0], .18), band(high[1], low[1], .18)
-            d, e = band(high[0], low[0], 1.25), band(high[1], low[1], 1.25)
-            d, e = (d[0], -.47, d[2]), (e[0], -.47, e[2])   # out over the sea, flat
-            length = math.hypot(b[0] - a[0], b[2] - a[2])
-            u = (a[0] + a[2]) / 4
-            corners, uvs = [a, d, e, b], [(u, 0), (u, 1), (u + length / 4, 1), (u + length / 4, 0)]
-            if sum((q[2] - r[2]) * (q[0] + r[0]) for q, r in zip(corners, corners[1:] + corners[:1])) < 0:
-                corners, uvs = [corners[0], *reversed(corners[1:])], [uvs[0], *reversed(uvs[1:])]
-            p.quad("gnd_foam", *corners, uvs, (0, 1, 0))
-    for k, (x, z) in enumerate(((19.6, 3.4), (26.3, 2.6), (26.5, 5.6), (13.6, 2.2), (10.4, 5.4), (19.4, 8.6),
-                                (25.6, 9.4), (8.4, 13.6), (21.6, 14.4), (12.4, 21.6), (18.4, 25.6))):
-        _clump(p, "gnd_dune", x, 0, z, 1.15, .64, seed=k + 4)
-    for x, z, r in ((17.2, 5.8, 1.0), (13.4, 10.2, .9), (20.4, 7.4, .8), (15.6, 24.4, 1.0), (11.8, 13.4, .8)):
-        p.flat("gnd_shells", x - r / 2, z - r / 2, x + r / 2, z + r / 2, .014,
-               uv=[(0, 0), (0, 1), (1, 1), (1, 0)], div=(1, 1))
+    dry, line = row(-1.25, .012), row(0.0, .012)
+    _strip(p, "beach", (dry, line), ([(q[0], q[2]) for q in dry], [(q[0], q[2]) for q in line]))
+    deep_n, deep_s = row(.45, -.215), row(2.6, -.485)
+    _strip(p, "sea", (deep_n, deep_s),
+           ([(q[0], q[2]) for q in deep_n], [(q[0], q[2]) for q in deep_s]))
+    bands = (("gnd_wetsand", row(0.0, .012), row(.6, -.20), 2),
+             ("gnd_shallow", row(.6, -.20), row(2.1, -.47), 2),
+             ("gnd_foam", row(-.20, .032), row(.45, -.11), 4))
+    for mat, north, south, per in bands:
+        _strip(p, mat, (north, south), ([(a / per, 0) for a in arc], [(a / per, 1) for a in arc]))
     _driftwood(p, 21.2, 0, 13.6, -24, 2.1)               # on blocked sand east of the inlet
     _driftwood(p, 9.2, 0, 11.2, 31, 1.5)
     c.add(p)
@@ -742,7 +781,6 @@ def build():
         out[ROOT / city_kit.DATA.format(map_id)] = town(defs)
     return out
 
-
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--check", action="store_true")
@@ -764,7 +802,6 @@ def main():
         print("removed tools/texpack/demo/TexturePack/by_name/taki.png")
     with city_kit.locked():
         city_kit.write_or_check(build(), args.check)
-
 
 if __name__ == "__main__":
     main()

@@ -11,8 +11,8 @@ apart is a hanging sign and what stands by the door.
 
 Shared paving, kerbs, quay walls, lamps and benches come from canalave_pieces.py, which role canalave wrote
 for both halves, and the paving runs to exactly world z 704 with no kerb across either walkable contact. The
-bridge keeps its deck and its reach and gains a timber lifting span on chains, in the language of the old
-drawbridge, so the basin reads as open to the sea. Coordinates in this file are world tiles unless a helper
+bridge keeps its deck and its reach as a plain timber footbridge between stone abutments, because the town
+already has its one drawbridge to the south. Coordinates in this file are world tiles unless a helper
 says otherwise; the chunk's origin is (32, 672).
 """
 from __future__ import annotations
@@ -75,9 +75,9 @@ def _cliff():
     img = _canvas(64, 64, 2)
     seeds = []
     rng = np.random.default_rng(681)
-    for gy in range(-1, 4):
-        for gx in range(-1, 4):
-            seeds.append((gx * 24 + int(rng.integers(2, 22)), gy * 24 + int(rng.integers(2, 22)),
+    for gy in range(-1, 7):
+        for gx in range(-1, 7):
+            seeds.append((gx * 12 + int(rng.integers(1, 11)), gy * 12 + int(rng.integers(1, 11)),
                           int(rng.integers(0, 4))))
     for y in range(64):
         for x in range(64):
@@ -305,6 +305,40 @@ def _compass():
     return img
 
 
+def _glass_blocks():
+    """The yacht's windows at the houses' pixel scale: one flat blue window in a white frame to a repeat."""
+    img = _canvas(32, 32, 0)
+    _rect(img, 3, 4, 26, 24, 1)
+    _rect(img, 5, 6, 22, 20, 2)
+    _rect(img, 5, 6, 22, 6, 3)
+    _rect(img, 8, 7, 5, 12, 4)
+    _rect(img, 17, 12, 8, 12, 4)   # warm cabin light, which the engine picks up after dark
+    return img
+
+
+def _buoy():
+    img = _canvas(32, 32)
+    for y in range(32):
+        for x in range(32):
+            d = math.hypot(x - 15.5, y - 15.5)
+            if 8 < d < 15:
+                img[y, x] = 2 if (abs(x - 15.5) < 4 or abs(y - 15.5) < 4) else 1
+                if d > 13.5 or d < 9.5:
+                    img[y, x] = 3 if img[y, x] == 2 else 4
+    return img
+
+
+def _net():
+    img = _canvas(32, 32)
+    for i in range(-32, 64, 6):
+        for k in range(32):
+            if 0 <= i + k < 32:
+                img[k, i + k] = 1
+            if 0 <= i - k < 32:
+                img[k, i - k] = 2
+    return img
+
+
 def textures():
     tex = kit.tex
     stone = "55606a 667482 7e8e9c 8fa0ae b0bcc6 4e5e5c"
@@ -313,11 +347,11 @@ def textures():
         "cvn_stone": tex(_ashlar(), stone),
         "cvn_tower": tex(_ashlar(courses=4, h=64, weather=1),
                          "4c5864 5d6b78 7d8b9a 8d9cab aebcc8 46545e"),
-        "cvn_cliff": tex(_cliff(), "5a534b 71695f 867d71 9a9082 aea496 c0b7aa"),
+        "cvn_cliff": tex(_cliff(), "5d5a55 736e66 8a8378 9e968a b2aa9e c4bcaf"),
         "cvn_arch": tex(_arch(), "000000 39424e 7d8b9a 8d9cab b4c2ce", "cut"),
-        "cvn_tdoor": tex(_tower_door(), "1c222c 3d3430 5a4a3e 2e3642 7b8b9c"),
+        "cvn_tdoor": tex(_tower_door(), "141c28 1d3a5e 2e557e 2e3642 7b8b9c"),
         "cvn_win": tex(_slit(), "000000 8d9cab 39424e 1d2c3e 2e4a66 7ba4c5", "cut"),
-        "cvn_rift": tex(_slit(True), "000000 8d9cab 39424e 241a3e 6a3ec5 c5a4f6", "cut", lit=False),
+        "cvn_rift": tex(_slit(True), "000000 8d9cab 39424e 241a3e 4e2e8b 7a5ec5", "cut"),
         "cvn_sail": tex(_sign("sail"), sign),
         "cvn_rose": tex(_sign("chart"), sign),
         "cvn_bloom": tex(_sign("flower"), sign),
@@ -329,6 +363,10 @@ def textures():
         "cvn_compass": tex(_compass(), "000000 94bdac 626a6a 16365e 1d4e8b c8a03a b41010", "cut"),
         "cvn_wet": tex(np.tile(np.array([[1], [1], [2], [0]], "uint8"), (4, 16)),
                        "2e3e3a 4a6a62 5d7d72"),
+        "cvn_cabin": tex(_glass_blocks(), "eef2f2 24303e 2e3a4e 5a6a7e f0c85a"),
+        "cvn_buoy": tex(_buoy(), "000000 eef2f2 b41010 7b0000 a87e52", "cut"),
+        "cvn_net": tex(_net(), "000000 5a6a62 8aa49a", "cut"),
+        "cvn_slate": tex(_ashlar(courses=6, h=32), "14264e 1d3a6e 28509c 3264b4 5a84c5 1d3a6e"),
         "cvn_dark": tex(np.full((16, 16), 1, "uint8"), "0c1018 141c28 1d2c3e", lit=False),
         "cvn_green": tex(np.full((16, 16), 1, "uint8"), "1d4e3e 2e7a5e 4a9a72"),
     }
@@ -464,12 +502,12 @@ def rail(p, points, y, posts=True):
     for a, b in zip(points, points[1:]):
         d, land, n = _seg((a[0], a[2]), (b[0], b[2]))
         if posts:
-            count = max(1, round(n / 1.5))
+            count = max(1, round(n / .8))
             for i in range(count + 1):
                 t = i / count
                 q = tuple(a[k] + (b[k] - a[k]) * t for k in range(3))
-                timber(p, (q[0], q[1], q[2]), (q[0], q[1] + .82, q[2]), .055)
-        for h, r in ((.82, .065), (.46, .045)):
+                timber(p, (q[0], q[1], q[2]), (q[0], q[1] + .88, q[2]), .075)
+        for h, r in ((.88, .09), (.5, .06), (.14, .05)):
             timber(p, (a[0], a[1] + h, a[2]), (b[0], b[1] + h, b[2]), r)
 
 
@@ -507,14 +545,8 @@ def buckets(p, x, z, y):
 
 
 def sign(p, mat, x, y, z):
-    """A sign hung from an iron bracket beside a door, turned so the street can read it."""
-    pieces.iron(p, _pt((x, y + 2.5, z - .02)), _pt((x, y + 2.5, z + .6)), .035)
-    pieces.iron(p, _pt((x, y + 2.12, z - .02)), _pt((x, y + 2.5, z + .46)), .025)
-    for dx in (-.28, .28):
-        pieces.iron(p, _pt((x + dx, y + 2.5, z + .55)), _pt((x + dx, y + 2.36, z + .55)), .015)
-    box(p, "cvp_wood", x, y + 1.5, z + .55, .88, .88, .07, front=mat)
-    quad(p, mat, (x + .44, y + 2.38, z + .51), (x + .44, y + 1.5, z + .51),
-         (x - .44, y + 1.5, z + .51), (x - .44, y + 2.38, z + .51), n=(0, 0, -1))
+    """A painted sign flat on the wall beside a door, on a timber back board."""
+    box(p, "cvp_wood", x, y + 1.35, z + .05, .94, .94, .09, front=mat)
 
 
 def cart(p, x, z, y, yaw=0):
@@ -560,11 +592,17 @@ def stairs(p, x, z, high, low):
              (sx - .20, timber_y[1][0], timber_y[1][1]), (sx + .20, timber_y[1][0], timber_y[1][1]),
              (sx + .20, timber_y[0][0], timber_y[0][1]),
              [(0, 0), (1.6, 0), (1.6, 1), (0, 1)], UP)
-    rail(p, [(x + .12, high, z), (x + .12, low, z + 3)], high)
 
 
 def terraces(p):
-    pieces.water(p, 16 - OX, 666 - OZ, 79.5 - OX, 704 - OZ, WATER, world=(OX, OZ))
+    # Inside the chunk the water is canalave's exactly, same height and phase, ending at z 704. The sheets
+    # outside sit a touch higher, because the neighbouring sea chunks lie at -0.5 and would fight them.
+    for x0, z0, x1, z1, yy in ((32, 672, 64, 704, WATER), (16, 666, 32, 704, WATER + .008),
+                               (64, 666, 79.5, 704, WATER + .008), (32, 666, 64, 672, WATER + .008)):
+        quad(p, "cvp_water", (x0, yy, z0), (x0, yy, z1), (x1, yy, z1), (x1, yy, z0),
+             [(x0 / 8, z0 / 8), (x0 / 8, z1 / 8), (x1 / 8, z1 / 8), (x1 / 8, z0 / 8)], UP, div=(4, 4))
+    for x0, z0, x1, z1 in ((16, 666, 32, 704), (64, 666, 79.5, 704), (32, 666, 64, 672)):
+        pieces.water(p, x0 - OX, z0 - OZ, x1 - OX, z1 - OZ, WATER + .008, world=(OX, OZ))
 
     # The headland's natural flanks, and the grass they carry at lane level.
     for shore, flip in (([(16, 684), (21, 680.5), (27, 678.5), (33, 679.5), (38, 682)], 0),
@@ -582,7 +620,7 @@ def terraces(p):
     # Lane and summit tops: paving where people walk, plain grass everywhere else.
     flat(p, "ngrass", 38, 680, 64, 686, LANE)
     flat(p, "ngrass", 40, 686, 47, 687.33, LANE)
-    pave(p, 38, 682.3, 62.4, 686, LANE + .012)
+    pave(p, 38, 681.2, 62.4, 686, LANE + .012)
     pave(p, 40, 686, 47, 687.33, LANE + .012)
     pave(p, 54, 686, 64, 690.3, QUAY)
     pave(p, 54, 688.8, 64, 690.3, QUAY + .008, dark=True)
@@ -602,11 +640,6 @@ def terraces(p):
     wall(p, [(64, 690.3), (64, 686)], QUAY, WATER - .25, foam=True)
     wall(p, [(64, 686), (64, 684)], LANE, WATER - .25, foam=True)
 
-    for x, z, y, h, yaw in [(42, 687.4, LANE, LANE - WATER, 0), (47, 687.4, LANE, LANE - WATER, 0),
-                            (50.5, 686.08, LANE, LANE - WATER, 0), (54.08, 688, QUAY, QUAY - WATER, 90),
-                            (61, 686.08, LANE, LANE - QUAY, 0), (41, 680.08, SUMMIT, SUMMIT - LANE, 0),
-                            (52, 680.08, SUMMIT, SUMMIT - LANE, 0), (60, 680.08, SUMMIT, SUMMIT - LANE, 0)]:
-        box(p, "cvn_stone", x, y - h, z, .8, h + .02, .34, yaw=yaw, top="cvp_coping")
     # Retaining walls between the terraces. Land stays on the left, so a south-facing wall walks east.
     wall(p, [(54, 686), (56, 686)], LANE, QUAY - .05)
     wall(p, [(59, 686), (64, 686)], LANE, QUAY - .05)
@@ -632,10 +665,12 @@ def terraces(p):
              (57, 676, SUMMIT), (59.5, 677.5, SUMMIT), (62, 676, SUMMIT), (62.5, 679, SUMMIT),
              (54.5, 673.5, SUMMIT), (59, 673.5, SUMMIT),
              (39.3, 681.3, LANE), (63.2, 681.3, LANE), (63.2, 684, LANE)]
-    trees += [(x, 678.5 - (i % 2), LANE) for i, x in enumerate((20, 23, 26, 29, 32, 35))]
+    trees += [(x, 676.5 - (i % 2), LANE) for i, x in enumerate((20, 23, 26, 29, 32, 35))]
     trees += [(x, 678 - (i % 2), LANE) for i, x in enumerate((67, 70, 73, 76))]
     trees += [(x, 671, 7.4) for x in (24, 30, 36, 58, 65, 72)]
     trees += [(x, 668.8, 10.2) for x in (21, 27, 33, 40, 55, 62, 69, 76)]
+    trees += [(36.5, 675.5, SUMMIT), (39, 672.8, SUMMIT), (57, 679, SUMMIT), (63, 678, SUMMIT),
+              (34, 682, LANE), (67, 681, LANE), (71, 682.5, LANE)]
     for x, z, y in trees:
         pine(p, x, z, y)
 
@@ -652,7 +687,7 @@ def _deck(p, x0, z0, y0, x1, z1, y1, mat="cvp_pave", along="x"):
         uv = [(q[0] / 4, q[2] / 4) for q in (a, b, c, d)]
     else:
         n = math.hypot(x1 - x0, z1 - z0)
-        uv = [(0, 0), (0, 1.85), (n / 1.5, 1.85), (n / 1.5, 0)] if along == "x" else \
+        uv = [(0, 0), (0, 3.4), (n / 3, 3.4), (n / 3, 0)] if along == "x" else \
              [(0, 0), (n / 1.5, 0), (n / 1.5, 1.5), (0, 1.5)]
     quad(p, mat, a, b, c, d, uv, UP, div=(max(1, round(abs(x1 - x0))), max(1, round(abs(z1 - z0)))))
 
@@ -666,8 +701,9 @@ def _fascia(p, a, b, drop=.78):
 
 
 def pier(p, x0, x1, z0, z1, top=QUAY):
-    box(p, "cvn_stone", (x0 + x1) / 2, WATER - .25, (z0 + z1) / 2, x1 - x0, top - WATER + .1,
+    box(p, "cvn_stone", (x0 + x1) / 2, WATER - .25, (z0 + z1) / 2, x1 - x0, top - WATER + .25,
         z1 - z0, top="cvp_coping")
+    box(p, "cvn_wet", (x0 + x1) / 2, WATER - .2, (z0 + z1) / 2, x1 - x0 + .06, .5, z1 - z0 + .06)
     for a, b in (((x0, z1), (x1, z1)), ((x1, z0), (x0, z0)), ((x0, z0), (x0, z1)), ((x1, z1), (x1, z0))):
         d, land, n = _seg(a, b)
         out = lambda q, land=land: (q[0] - land[0] * .36, WATER + .014, q[1] - land[1] * .36)  # noqa: E731
@@ -683,11 +719,12 @@ def bridge(p):
     for x0, x1 in ((35.8, 43.5), (52.5, 60.8)):
         _fascia(p, (x0, y, 694.0), (x1, y, 694.0))
         _fascia(p, (x1, y, 690.3), (x0, y, 690.3))
-    pier(p, 42.3, 43.7, 689.9, 694.4, y - .12)
-    pier(p, 52.0, 54.0, 689.7, 694.6, y - .12)
-    pier(p, 36.2, 37.4, 690.0, 694.3, y - .12)
+    pier(p, 41.9, 43.9, 689.6, 694.7, y - .05)
+    pier(p, 51.8, 54.4, 689.5, 694.8, y - .05)
+    pier(p, 35.9, 37.7, 689.8, 694.5, y - .05)
 
-    # The lifting span itself: dark planks on timber bearers, iron bands, and a real gap at each end.
+    # The timber footbridge between the stone abutments: dark planks on bearers, with rails both sides.
+    # The town has one drawbridge, south of here, and this crossing doesn't pretend to be a second.
     _deck(p, 43.62, 690.45, y + .015, 52.38, 693.85, y + .015, mat="cvp_plank")
     for z in (690.45, 693.85):
         timber(p, (43.62, y - .18, z), (52.38, y - .18, z), .16)
@@ -695,27 +732,11 @@ def bridge(p):
         for i in range(7):
             x = 44.2 + i * 1.28
             timber(p, (x, y - .55, z), (x + .8, y - .12, z), .055)
-    for x in (44.1, 46.6, 49.1, 51.6):
-        box(p, "cvp_iron", x, y + .02, 692.15, .14, .045, 3.44)
+    for x in (45.5, 48.0, 50.5):
+        for z in (690.7, 693.6):
+            timber(p, (x, WATER - .2, z), (x, y - .1, z), .11)
+        timber(p, (x, y - .35, 690.6), (x, y - .35, 693.7), .07)
 
-    # The A-frame over the pivot, in the old drawbridge's timber, with chains to the span's far end and
-    # stone counterweights hanging behind it. This is what says the yacht can leave.
-    top = y + 4.2
-    for z in (689.95, 694.35):
-        timber(p, (51.2, y - .1, z), (53.0, top, z), .17)
-        timber(p, (54.8, y - .1, z), (53.0, top, z), .17)
-        for h in (1.5, 2.9):
-            timber(p, (51.2 + 1.8 * h / 4.8, y + h, z), (54.8 - 1.8 * h / 4.8, y + h, z), .08)
-        timber(p, (51.8, y + 1.6, z), (53.0, y + 2.9, z), .06)
-        timber(p, (54.2, y + 1.6, z), (53.0, y + 2.9, z), .06)
-        end = 690.6 if z < 692 else 693.7
-        pieces.iron(p, _pt((53.0, top - .15, z)), _pt((43.85, y + .85, end)), .045)
-        pieces.chain(p, _pt((53.0, top - .15, z)), _pt((43.85, y + .85, end)))
-        pieces.iron(p, _pt((53.0, top - .55, z)), _pt((46.5, y + .35, end)), .035)
-        timber(p, (43.85, y, end), (43.85, y + .9, end), .08)
-    timber(p, (53.0, top, 689.9), (53.0, top, 694.4), .15)
-    timber(p, (53.0, top - 1.6, 689.95), (53.0, top - .1, 692.15), .07)
-    timber(p, (53.0, top - 1.6, 694.35), (53.0, top - .1, 692.15), .07)
     pieces.post(p, 43.0 - OX, 694.15 - OZ, y - .05)
     pieces.post(p, 43.0 - OX, 690.15 - OZ, y - .05)
 
@@ -726,7 +747,11 @@ def bridge(p):
     parapet(p, [(60.8, 694.0), (60.8, 690.3)], y)
     rail(p, [(43.7, y + .02, 690.6), (52.3, y + .02, 690.6)], y)
     rail(p, [(43.7, y + .02, 693.7), (52.3, y + .02, 693.7)], y)
+    for x in (44.5, 46.8, 49.1, 51.4):
+        timber(p, (x, y - .12, 690.35), (x, y - .12, 693.95), .09)
     lamp(p, 36.4, 693.4, y)
+    pieces.post(p, 54.6 - OX, 694.15 - OZ, y - .05)
+    pieces.post(p, 54.6 - OX, 690.15 - OZ, y - .05)
 
     # The two ramps, solid stone with the paving running down them to the town.
     for x0, x1, z0, z1 in ((35.8, 38.8, 694.0, 704.0), (57.8, 60.8, 694.0, 702.0)):
@@ -736,13 +761,17 @@ def bridge(p):
             ya = 0 if a[1] == z1 else y
             yb = y if b[1] == z0 else 0
             d, land, n = _seg(a, b)
-            quad(p, "cvn_stone", (a[0], ya, a[1]), (a[0], WATER - .25, a[1]),
-                 (b[0], WATER - .25, b[1]), (b[0], yb, b[1]),
+            a = (a[0] - land[0] * .14, a[1] - land[1] * .14)
+            b = (b[0] - land[0] * .14, b[1] - land[1] * .14)
+            quad(p, "cvn_stone", (a[0], ya - .05, a[1]), (a[0], WATER - .25, a[1]),
+                 (b[0], WATER - .25, b[1]), (b[0], yb - .05, b[1]),
                  [(0, 0), (0, 1.1), (n / 4, 1.1), (n / 4, -.4)],
                  (-land[0], 0, -land[1]), div=(round(n), 2))
-            out = lambda q, land=land: (q[0] - land[0] * .34, WATER + .014, q[1] - land[1] * .34)  # noqa: E731
-            quad(p, "cvp_foam", (a[0], WATER + .014, a[1]), (b[0], WATER + .014, b[1]), out(b), out(a),
-                 [(0, 0), (n / 4, 0), (n / 4, 1), (0, 1)], UP)
+            quad(p, "cvn_wet", (a[0] - land[0] * .02, WATER + .3, a[1] - land[1] * .02),
+                 (a[0] - land[0] * .02, WATER - .2, a[1] - land[1] * .02),
+                 (b[0] - land[0] * .02, WATER - .2, b[1] - land[1] * .02),
+                 (b[0] - land[0] * .02, WATER + .3, b[1] - land[1] * .02),
+                 [(0, 0), (0, 1), (n, 1), (n, 0)], (-land[0], 0, -land[1]))
         sloped_parapet(p, (x0, y, z0), (x0, 0, z1))
         sloped_parapet(p, (x1, 0, z1), (x1, y, z0))
 
@@ -775,22 +804,23 @@ def quay(p):
         pieces.rope(p, _pt((x, .48, 702.05)), _pt(cleat), sag=.16)
     rope_coil(p, 48.9, 702.35, 0)
 
-    flat(p, "cvn_compass", 55.75, 702.35, 57.25, 703.85, .018,
-         uv=[(0, 0), (0, 1), (1, 1), (1, 0)])
-    bench(p, 49.2, 702.45, 0)
-    lamp(p, 47.55, 702.3, 0)
-    lamp(p, 60.7, 702.4, 0)
-    cart(p, 59.2, 703.3, 0, yaw=0)
-    crate(p, 57.6, 702.25, 0, .7, yaw=8)
-    crate(p, 57.55, 702.22, 0, .58, yaw=-6, up=.58)
-    barrel(p, 58.35, 702.3, 0)
+    barrel(p, 58.2, 702.3, 0)
+    crate(p, 57.4, 702.3, 0, .68)
+    crate(p, 57.45, 702.28, 0, .55, yaw=7, up=.56)
+    rope_coil(p, 58.9, 702.35, 0, .75)
+    crate(p, 47.6, 703.4, 0, .68)
+    barrel(p, 48.35, 703.45, 0)
+    quad(p, "cvn_net", (47.15, .75, 701.95), (47.15, .02, 702.2), (48.15, .02, 702.2),
+         (48.15, .75, 701.95), [(0, 0), (0, 1), (2, 1), (2, 0)], (0, .3, 1))
+    lamp(p, 54.6, 702.25, 0)
+    lamp(p, 60.45, 697.0, 1.0)
 
 
 # ---------------------------------------------------------------- the tower
 
 def tower(p):
     cx, cz, r = 47.0, 672.4, 3.6
-    base, top = SUMMIT, SUMMIT + 8.4
+    base, top = SUMMIT, SUMMIT + 6.0
     with p.at(cx - OX, 0, cz - OZ):
         p.tube("cvn_tower", [(r + .22, base - .1), (r + .18, base + .5), (r, base + .72),
                              (r - .18, top - .5), (r - .05, top - .28)], n=18, rate=(.335, .5),
@@ -802,18 +832,15 @@ def tower(p):
         p.tube("cvn_tower", [(r + .10, top - .28), (r + .12, top + .35)], n=18, rate=(.335, .5))
         p.tube("cvp_coping", [(r + .20, top + .35), (r + .20, top + .48)], n=18, rate=(.5, 1),
                cap="cvn_tower")
-    # Merlons, with two gone and one fallen at the foot. Something up there is old and not right.
-    for i in range(18):
-        if i in (2, 3, 11):
-            continue
-        a = 2 * math.pi * i / 18
-        x, z = cx + (r + .02) * math.sin(a), cz + (r + .02) * math.cos(a)
-        box(p, "cvn_tower", x, top + .48, z, .72, .62, .34, yaw=math.degrees(a), top="cvp_coping")
+    with p.at(cx - OX, 0, cz - OZ):
+        p.tube("cvn_slate", [(r + .45, top + .42), (r + .30, top + .62), (1.6, top + 1.75),
+                             (.18, top + 2.25)], n=18, rate=(.335, 1))
+        p.tube("cvp_iron", [(.07, top + 2.2), (.05, top + 2.75)], n=8, rate=(.25, 1))
 
     for a_deg, y, mat in ((-38, base + 1.7, "cvn_win"), (38, base + 1.7, "cvn_win"),
-                          (-26, base + 4.1, "cvn_win"), (0, base + 4.3, "cvn_rift"),
-                          (27, base + 4.1, "cvn_win"), (0, base + 6.7, "cvn_win"), (-52, base + 6.7, "cvn_win"),
-                          (54, base + 6.7, "cvn_win")):
+                          (-26, base + 4.1, "cvn_win"), (0, base + 4.3, "cvn_win"),
+                          (27, base + 4.1, "cvn_win"), (0, base + 5.2, "cvn_win"), (-52, base + 5.2, "cvn_win"),
+                          (54, base + 5.2, "cvn_win")):
         a = math.radians(a_deg)
         rr = r + .035 - (y - base) * .022
         x, z = cx + rr * math.sin(a), cz + rr * math.cos(a)
@@ -839,15 +866,10 @@ def tower(p):
          [(0, 0), (.5, 0), (.5, .25), (0, .25)], (0, -1, 0))
     quad(p, "cvn_dark", (cx - 1.06, base + 2.35, back), (cx - 1.06, base, back),
          (cx + 1.06, base, back), (cx + 1.06, base + 2.35, back), n=(0, 0, 1))
-    for sx in (-1, 1):                                        # the iron-bound leaves, standing open
-        hinge = cx + sx * 1.04
-        free = (cx + sx * .78, back + .78)
-        quad(p, "cvn_tdoor", (hinge, base + 2.2, back + .04), (hinge, base, back + .04),
-             (free[0], base, free[1]), (free[0], base + 2.2, free[1]),
-             [(.5 if sx > 0 else 0, 0), (.5 if sx > 0 else 0, 1),
-              (1 if sx > 0 else .5, 1), (1 if sx > 0 else .5, 0)], (sx * .3, 0, 1))
     box(p, "cvp_coping", cx, base - .02, front + .22, 2.7, .1, .8)
     shadow(p, cx, front + .7, 3.4, 1.2, y=base + .02)
+    lamp(p, 44.6, 677.2, SUMMIT)
+    lamp(p, 49.4, 677.2, SUMMIT)
     lamp(p, 42.2, 676.4, SUMMIT)
     lamp(p, 51.8, 679.4, SUMMIT)
 
@@ -879,20 +901,32 @@ def houses(p, chunk):
         box(p, "cvp_plank", 53.13 + dx, y, front + .46, .13, .5, .05)
     rope_coil(p, 53.7, front + .3, y, .7)
     # The chartmaker's: a chart on an easel, and rolled charts standing in a barrel.
-    box(p, "cvp_wood", 59.35, y + .42, front + .22, 1.0, 1.0, .07, front="cvn_chart")
-    for dx in (-.42, .42):
-        timber(p, (59.35 + dx, y, front + .38), (59.35 + dx, y + 1.45, front + .14), .04)
-    timber(p, (59.35, y, front + .02), (59.35, y + 1.3, front + .16), .04)
-    barrel(p, 56.15, front + .25, y)
+    barrel(p, 55.35, front + .25, y)
     for dx, dz, lean in ((-.1, 0, -.12), (.08, .06, .1), (0, -.1, .02)):
-        pieces.rope(p, _pt((56.15 + dx, y + .6, front + .25 + dz)),
-                    _pt((56.15 + dx + lean, y + 1.55, front + .2 + dz)), sag=0)
-        box(p, "cvp_white", 56.15 + dx + lean / 2, y + .6, front + .22 + dz, .11, .95, .11,
+        pieces.rope(p, _pt((55.35 + dx, y + .6, front + .25 + dz)),
+                    _pt((55.35 + dx + lean, y + 1.55, front + .2 + dz)), sag=0)
+        box(p, "cvp_rope", 55.35 + dx + lean / 2, y + .6, front + .22 + dz, .11, .95, .11,
             pitch=math.degrees(lean) * .4)
     # The flower shop, down on the quay where the florist works.
     buckets(p, 63.1, 688.85, QUAY)
     buckets(p, 60.05, 688.8, QUAY)
     crate(p, 63.55, 688.2, QUAY, .62, yaw=-8)
+    for i in range(5):                                        # the shop's awning, cobalt and cream
+        mat = "cvp_blue" if i % 2 else "cvp_white"
+        x0 = 60.45 + i * .38
+        quad(p, mat, (x0, QUAY + 2.2, 688.5), (x0, QUAY + 2.0, 689.0),
+             (x0 + .38, QUAY + 2.0, 689.0), (x0 + .38, QUAY + 2.2, 688.5), n=(0, 1, .4))
+        box(p, mat, x0 + .19, QUAY + 1.88, 689.0, .38, .12, .05)
+    # Each house keeps Canalave's body and roof, and gets one thing of its own.
+    box(p, "cvn_stone", 53.3, LANE + 3.1, 680.9, .55, 1.15, .55, top="cvp_coping")
+    box(p, "cvp_coping", 53.3, LANE + 4.25, 680.9, .72, .14, .72)
+    quad(p, "cvn_buoy", (53.0, LANE + 2.0, front + .08), (53.0, LANE + 1.15, front + .08),
+         (53.85, LANE + 1.15, front + .08), (53.85, LANE + 2.0, front + .08), n=(0, 0, 1))
+    box(p, "cvn_stone", 59.3, LANE, front + .22, 1.25, 1.55, .5, top="cvn_slate")
+    quad(p, "cvn_cabin", (58.78, LANE + 1.35, front + .48), (58.78, LANE + .35, front + .48),
+         (59.82, LANE + .35, front + .48), (59.82, LANE + 1.35, front + .48), n=(0, 0, 1))
+    box(p, "cvn_slate", 59.3, LANE + 1.55, front + .22, 1.45, .14, .72)
+    box(p, "cvp_plank", 61.35, QUAY, 688.95, 1.7, .78, .45, top="cvp_wood")
     bench(p, 41.2, 682.65, LANE, yaw=0)
     lamp(p, 38.65, 685.65, LANE)
     lamp(p, 54.0, 685.72, LANE)
@@ -917,7 +951,7 @@ def build():
         anim = city_kit.moving_pictures(films, "cvp_")
         blob, defs, films = city_kit.texture_set("015", textures(), "cvn_", base=blob)
         anim = city_kit.moving_pictures(films, "cvn_", anim)
-        defs = {**defs, **shared}
+        defs = {**defs, **shared, **{k: v for k, v in defs.items() if k.startswith("cvn_")}}
         # Stock pictures whose palette the kit cannot guess from the name.
         for name, pal, size, cut in (("ngrass", "grass", [16, 16], False),
                                      ("tree01", "tree01", [64, 64], True)):

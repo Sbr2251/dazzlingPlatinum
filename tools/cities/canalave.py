@@ -83,14 +83,13 @@ def _painted():
 
 
 def _lantern():
-    """The bridge keeper's lamp glass. cvs_lamp holds glass alone, so the engine can light it after dark."""
-    img = np.zeros((32, 32), "uint8")
-    img[3:29, 3:29] = 2
-    img[7:25, 7:25] = 3
-    img[11:21, 11:21] = 4
-    img[13:19, 13:19] = 5
-    img[:, 15:17] = 0
-    img[15] = 0
+    """The bridge keeper's lamp glass: warm all over, because a box samples only part of the picture on each
+    face. cvs_lamp holds glass alone, so the engine can light it after dark."""
+    img = np.full((32, 32), 3, "uint8")
+    img[6:26] = 4
+    img[11:21] = 5
+    img[:, ::16] = 0
+    img[::16] = 0
     return img
 
 
@@ -113,7 +112,7 @@ def textures():
     tex = kit.tex
     return {
         "cvs_lamp": tex(_lantern(), "232a33 d8b068 f0d488 f8e6a8 fcf2c8 fffae0", lit=False),
-        "cvs_bloom": tex(_bloom(), "173d24 245c32 358244 c53a4a e8843a e8e2f0 f8d84a"),
+        "cvs_bloom": tex(_bloom(), "245c32 358244 4da05a e04a5e f59a3a f4eef8 f8d84a"),
         "cvs_box": tex(_painted(), "16365e 1d4e8b 2e6aa8 5a94c5"),
         "cvs_worn": tex(_worn(), "33291e 5a4a38 7e6c56 a08a6e"),
     }
@@ -134,18 +133,18 @@ def flower_box(p, x, z, y=.80):
 
 
 def keeper_lamp(p, x, z):
-    """A small bridge-keeper's lamp on a pier corner: an iron stand, a square lantern, and a cap. Under head
+    """A small bridge-keeper's lamp on a pier corner: an iron stand, a square lantern, and a cap. Head
     height on purpose, so four of them frame the bridge without hiding anyone on the deck."""
     P._shadow(p, x, z, .65)
     with p.at(x, 0, z):
         p.box("cvp_stone", .42, .12, .42, top="cvp_coping")
-        p.tube("cvp_iron", [(.11, .10), (.07, .18), (.05, .86), (.09, .92)], n=8, rate=(.25, 1), smooth=False)
-        p.box("cvp_iron", .34, .05, .34, y=.92)
-        p.box("cvs_lamp", .34, .40, .34, y=.95)
+        p.tube("cvp_iron", [(.11, .10), (.07, .18), (.05, 1.55), (.09, 1.61)], n=8, rate=(.25, 1), smooth=False)
+        p.box("cvp_iron", .40, .05, .40, y=1.61)
+        p.box("cvs_lamp", .38, .46, .38, y=1.66)
         for sx in (-1, 1):
             for sz in (-1, 1):
-                p.box("cvp_iron", .045, .38, .045, y=.95, x=sx * .145, z=sz * .145)
-        p.tube("cvp_iron", [(.24, 1.33), (.17, 1.42), (.04, 1.52)], n=4, rate=(.25, 1), smooth=False)
+                p.box("cvp_iron", .045, .50, .045, y=1.64, x=sx * .175, z=sz * .175)
+        p.tube("cvp_iron", [(.28, 2.14), (.19, 2.25), (.04, 2.35)], n=4, rate=(.25, 1), smooth=False)
 
 
 def pier(p, ox, oz):
@@ -263,12 +262,22 @@ def town(map_id, defs):
         # The two boats, both in the north basin. South of the bridge the canal is the ferry's lane and the
         # player's surf lane, and neither boat belongs in it.
         moored(p, ox, oz, 43.0, 710.0, yaw=0, side=-1)
-        moored(p, ox, oz, 49.0, 711.0, yaw=180, side=1)
+        moored(p, ox, oz, 49.18, 711.0, yaw=180, side=1)
         for x, z in ((43.28, 719.5), (50.72, 719.5), (43.28, 735.5), (50.72, 735.5)):
             P.post(p, x - ox, z - oz)
         for z in (716, 718):
             P.bench(p, 53.5 - ox, z - oz, yaw=-90)
-        for x, z in ((43.1, 722.2), (43.1, 728.8), (50.9, 722.2), (50.9, 728.8)):
+        # One quiet reason each for the opened terraces: a bench looking north over the harbour, well clear of
+        # the ramp and of Cyrus, and planters along the library's back wall.
+        P.bench(p, 40.4 - ox, 706.0 - oz, yaw=180)
+        P.bench(p, 57.5 - ox, 706.0 - oz, yaw=180)
+        for x in (35.6, 37.5):
+            p.box("cvs_box", 1.2, .34, .44, x=x - ox, z=713.6 - oz)
+            with p.at(x - ox, .32, 713.6 - oz):
+                for dx in (-.36, 0, .36):
+                    with p.at(dx, 0, 0):
+                        p.tube("cvs_bloom", [(.18, 0), (.21, .09), (.14, .20), (.04, .26)], n=8, rate=(.25, 2.2))
+        for x, z in ((44.3, 722.9), (44.3, 728.1), (49.7, 722.9), (49.7, 728.1)):
             keeper_lamp(p, x - ox, z - oz)
         flower_box(p, 54 + 1.01 - ox, 731.5 + 1.05 - oz)
         # The Harbor Inn: a worn step and one shabby planter, and nothing over the door, where the cold glow is.
@@ -295,13 +304,22 @@ def town(map_id, defs):
         P.kerb(p, pts((62, 736), (62, 752)))
         P.kerb(p, pts((32, 758), (44, 758)))
         P.kerb(p, pts((50, 758), (62, 758)))
+        for x0, x1 in ((34, 42), (52, 60)):                 # a border course, so the plazas aren't one field
+            pave(x0, 743, x1, 743.35, dark=True)
+            pave(x0, 750.65, x1, 751, dark=True)
+            pave(x0, 743, x0 + .35, 751, dark=True)
+            pave(x1 - .35, 743, x1, 751, dark=True)
         pier(p, ox, oz)
         for x, z in ((43.28, 743.5), (50.72, 743.5), (50.72, 751.5)):
             P.post(p, x - ox, z - oz)
-        for z in (753.5, 756.5):
-            P.lamp(p, 42.5 - ox, z - oz)
+        P.lamp(p, 42.5 - ox, 753.5 - oz)   # Platinum had a second three tiles south; one is enough
         for x, z in ((55, 747.5), (40, 747.5), (39, 739.5)):
             flower_box(p, x + 1.01 - ox, z + 1.05 - oz)
+    # Darker border courses where the paving meets tree lines and the quay, so the routes read.
+    z1 = 736 if map_id == "048" else 758
+    for x0, x1, a, b in ((32, 32.35, oz + 11 if map_id == "048" else oz, z1), (61.65, 62, oz, z1),
+                         (42.65, 43, 714 if map_id == "048" else oz, z1), (51, 51.35, oz, z1)):
+        P.paving_dark(p, x0 - ox, a - oz, x1 - ox, b - oz, y=.008, world=(ox, oz))
     c.add(p)
     if today is None:
         return c.pack()
@@ -320,7 +338,7 @@ def town(map_id, defs):
 # One 128x128 picture in the prop, because each shape carries one material and the shapes can't change. Colour 0
 # is transparent, which the chain needs, so nothing else uses it.
 ATLAS = {"plank": (0, 0, 64, 64), "timber": (64, 0, 64, 32), "iron": (64, 32, 32, 32),
-         "chain": (0, 64, 64, 16), "end": (96, 32, 32, 32), "dark": (64, 64, 32, 32)}
+         "chain": (0, 64, 64, 16), "end": (96, 32, 32, 32), "dark": (64, 64, 32, 32), "pale": (96, 64, 32, 32)}
 PALETTE = "000000 3d2812 644424 86603a a87e52 c8a673 e0c090 232a33 333d4a 4a5a6a 7b8b9c b4c0c8 94a4a4 b41010 e6eeee 2e6aa8"
 
 
@@ -356,17 +374,19 @@ def _atlas():
             e[y, x] = 2 + int(min(3, abs(math.hypot(x - 15.5, y - 15.5) / 5)))
     img[64:96, 64:96] = 2                               # shadowed timber
     img[64:96:8, 64:96] = 1
+    img[64:96, 96:] = 14
+    img[64:96:10, 96:] = 11
     ch = img[64:80, :64]                                # chain links on transparency
     ch[:] = 0
     for k in range(8):
         x = k * 8
         if k % 2:
-            ch[3:13, x + 1:x + 7] = 8
+            ch[3:13, x + 1:x + 7] = 10
             ch[6:10, x + 3:x + 5] = 0
-            ch[3:5, x + 1:x + 7] = 10
+            ch[3:5, x + 1:x + 7] = 11
         else:
-            ch[6:10, x:x + 8] = 8
-            ch[6:7, x:x + 8] = 10
+            ch[6:10, x:x + 8] = 10
+            ch[6:7, x:x + 8] = 11
     return img
 
 
@@ -374,8 +394,8 @@ class Shape:
     """One of the bridge's five shapes, drawn for the west leaf in tiles from the prop's origin, y 0 at the
     street. mirror=True gives the east leaf, with the winding put right again."""
 
-    def __init__(self, mirror=False):
-        self.faces, self.mirror = [], mirror
+    def __init__(self, mirror=False, turned=False):
+        self.faces, self.mirror, self.turned = [], mirror, turned
 
     def quad(self, region, corners, uvs, normal):
         x0, y0, w, h = ATLAS[region]
@@ -384,6 +404,12 @@ class Shape:
         uv = [((x0 + u * w) / 128, (y0 + v * h) / 128) for u, v in uvs]
         if self.mirror:
             q, uv = q[::-1], uv[::-1]
+        if self.turned:
+            # The east leaf's chain node is turned a quarter turn in Platinum's model, which is why its own
+            # chain vertices have x and z swapped. Drawing in town coordinates and turning here keeps the
+            # rigging readable in the source.
+            q = [(z, y, -x) for x, y, z in q]
+            n = (n[2], n[1], -n[0])
         self.faces.append([(q[i], uv[i], n) for i in range(4)])
 
     def box(self, region, x0, y0, z0, x1, y1, z1, top=None):
@@ -422,7 +448,7 @@ def _leaf(mirror):
     """The five shapes by Platinum's own indices: 0 the chains, 1 the pivot caps, 2 the overhead arms, 3 the deck,
     4 the towers. Each keeps the original's extent, except the arms, which stay shortened as the earlier patch
     left them -- Platinum's ran out over the library street."""
-    s = [Shape(mirror) for _ in range(5)]
+    s = [Shape(mirror, turned=mirror and i == 0) for i in range(5)]
     chains, caps, arms, deck, towers = s
     # deck: planks with an edge, beams and bearers underneath, iron straps, a low rail you can see the player over
     deck.box("timber", -1.55, -.30, -2.75, 1.5, .12, 2.75, top="plank")
@@ -430,15 +456,13 @@ def _leaf(mirror):
         deck.box("dark", -1.5, -.48, z - .13, 1.5, -.28, z + .13)
     for x in (-1.2, -.2, .8, 1.38):
         deck.box("dark", x - .09, -.44, -2.6, x + .09, -.28, 2.6)
-    for x in (-1.25, .05, 1.28):
-        deck.box("iron", x - .055, .12, -2.75, x + .055, .155, 2.75)
     deck.box("iron", 1.42, -.34, -2.75, 1.52, .19, 2.75)            # the meeting edge
     for z in (-2.52, 2.52):
         for x in (-1.35, -.45, .45, 1.28):
-            deck.box("timber", x - .06, 0, z - .06, x + .06, .60, z + .06)
+            deck.box("pale", x - .06, .10, z - .06, x + .06, .60, z + .06)
             deck.box("iron", x - .09, .02, z - .09, x + .09, .10, z + .09)
-        deck.beam("timber", (-1.42, .63, z), (1.34, .63, z), .055)
-        deck.beam("iron", (-1.35, .34, z), (1.28, .34, z), .026)
+        deck.beam("pale", (-1.42, .63, z), (1.34, .63, z), .055)
+        deck.beam("pale", (-1.35, .34, z), (1.28, .34, z), .026)
         deck.box("iron", 1.18, .0, z - .10, 1.42, .22, z + .10)     # chain lug
     for z in (-1.8, 0, 1.8):
         deck.beam("iron", (-1.58, -.10, z - .7), (-1.58, -.10, z + .7), .10)
@@ -446,8 +470,8 @@ def _leaf(mirror):
     # below the beam, because the rival scene plays under it.
     for z in (-3.0, 3.0):
         towers.box("timber", -2.04, -.05, z - .26, -1.52, 4.32, z + .26)
-        for y in (.30, 1.65, 3.15, 4.02):
-            towers.box("iron", -2.04, y, z - .26, -1.52, y + .13, z + .26)
+        for y in (.30, 4.02):
+            towers.box("iron", -2.07, y, z - .29, -1.49, y + .08, z + .29)
         towers.beam("timber", (-3.42, .10, z), (-1.86, 2.05, z), .17)
         towers.box("timber", -3.62, -.05, z - .18, -3.22, .30, z + .18)
         towers.beam("timber", (-1.78, 3.02, z), (-1.78, 3.72, z * .72), .09)
@@ -458,9 +482,8 @@ def _leaf(mirror):
     for z in (-2.44, 2.44):
         arms.box("timber", -3.58, 4.02, z - .19, .68, 4.28, z + .19)
         for x in (-3.3, -1.78, .45):
-            arms.box("iron", x - .08, 3.98, z - .23, x + .08, 4.32, z + .23)
-        arms.box("iron", -3.52, 3.52, z - .26, -3.08, 4.02, z + .26)
-        arms.beam("iron", (-3.30, 3.52, z), (-3.30, 4.06, z), .05)
+            arms.box("iron", x - .05, 3.98, z - .23, x + .05, 4.32, z + .23)
+        arms.box("timber", -3.58, 3.82, z - .22, -3.18, 4.02, z + .22)
         arms.box("iron", .48, 3.86, z - .10, .68, 4.10, z + .10)    # chain pin
     for x in (-3.35, -1.95):
         arms.box("timber", x - .13, 4.05, -2.44, x + .13, 4.25, 2.44)
@@ -469,10 +492,10 @@ def _leaf(mirror):
     # pivot caps and the axle the arms turn on
     caps.beam("iron", (-1.78, 4.32, -3.25), (-1.78, 4.32, 3.25), .09)
     for z in (-3.0, -2.44, 2.44, 3.0):
-        caps.box("iron", -1.96, 4.18, z - .15, -1.60, 4.46, z + .15)
+        caps.box("iron", -1.92, 4.20, z - .12, -1.64, 4.44, z + .12)
     # chains, pin to lug
     for z, z2 in ((-2.44, -2.52), (2.44, 2.52)):
-        chains.beam("iron", (.58, 3.98, z), (1.30, .18, z2), .032)
+        chains.beam("pale", (.58, 3.98, z), (1.30, .18, z2), .028)
         chains.chain((.58, 3.98, z), (1.30, .18, z2))
     return s
 
@@ -529,7 +552,7 @@ def _bridge_picture():
 
 
 def prop_textures():
-    """Prop texture set 011 with the bridge's picture replaced, and nothing else touched.
+    """Prop texture set 011 with the bridge's picture replaced and the library's roof redrawn, and nothing else touched.
 
     The game binds a prop's textures from this set and never looks at the picture embedded in the prop, which took
     a missing deck to find out. I checked every model in prop_model_set_011: the two bridge leaves are the only
@@ -538,10 +561,43 @@ def prop_textures():
     path = C.ROOT / "res/field/props/texture_sets/prop_texture_set_011.nsbtx"
     old = nsbtx.parse(path.read_bytes())
     tex, pal = _bridge_picture()
-    texs = [tex if t["name"] == "bridge" else t for t in old["textures"]]
+    texs = [_house_roof(t, old) if t["name"] == "c2_h01" else _library_roof(t, old) if t["name"] == "c2_s02_a" else tex if t["name"] == "bridge" else t
+            for t in old["textures"]]
     pals = [pal if q["name"] == "bridge_pl" else q for q in old["palettes"]]
     assert tex in texs and pal in pals
     return path, nsbtx.build(texs, pals)
+
+
+def _library_roof(t, old):
+    """The library's roof, redrawn in its corner of c2_s02_a. Only prop_model_030 names that picture.
+
+    Platinum filled the roof with flat cyan bands, because the DS camera never saw it from as far above as ours
+    does. The walls, windows and doors in the rest of the atlas aren't touched, and the shape doesn't move; the
+    roof corner gets slate tiles at the houses' scale, a dark ridge and a darker eave, and the gold finials stay, seated on the darker ridge.
+    """
+    pal = next(q["colors"] for q in old["palettes"] if q["name"] == "c2_s02_a_pl")
+    img = np.array(nsbtx.decode(t, pal)[1], "uint8")
+    for y in range(32):
+        course = y // 4
+        for x in range(24):
+            img[y, x] = 5 if y % 4 == 3 else 4 if (x + course * 2) % 4 == 0 else 1 if y % 4 == 0 and x % 4 == 2 else 2
+    img[:2, :24] = 5                                    # ridge
+    img[29:32, :24] = 5                                 # eave
+    return {**t, "data": (img[:, ::2] | img[:, 1::2] << 4).astype("uint8").tobytes()}
+
+
+def _house_roof(t, old):
+    """The blue-roofed houses' roof in its corner of c2_h01, which only prop_model_027 names. Platinum's glossy
+    stripes and white zigzag become the library's slate tiles, in the houses' own blue."""
+    pal = next(q["colors"] for q in old["palettes"] if q["name"] == "c2_h01_pl")
+    img = np.array(nsbtx.decode(t, pal)[1], "uint8")
+    for y in range(32):
+        course = y // 4
+        for x in range(16):
+            img[y, x] = 5 if y % 4 == 3 else 5 if (x + course * 2) % 4 == 0 else 7 if y % 4 == 0 and x % 4 == 2 else 8 if course % 2 else 6
+    img[:2, :16] = 5
+    img[29:32, :16] = 5
+    return {**t, "data": (img[:, ::2] | img[:, 1::2] << 4).astype("uint8").tobytes()}
 
 
 def main():
@@ -552,7 +608,9 @@ def main():
         anim = C.moving_pictures(films, "cvp_")
         blob, defs, films = C.texture_set("015", textures(), "cvs_", base=blob)
         anim = C.moving_pictures(films, "cvs_", anim)
-        defs = {**defs, **shared}
+        # Each call guesses materials for the other prefix, and a guess is lit, so our own lamp glass has to
+        # win back over the shared call's guess or the bridge lamps go dark at night.
+        defs = {**defs, **shared, **{k: v for k, v in defs.items() if k.startswith("cvs_")}}
         used = sum(nsbtx.vram_usage(nsbtx.parse(blob)))
         assert used <= 115 * 1024, f"shared set 015 is {used} bytes; Canalave stopped loading at 148480"
         out[C.ROOT / C.SETS.format("015")] = blob
