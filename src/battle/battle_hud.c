@@ -36,6 +36,7 @@
 #include <simulator/sim_headless.h>
 #endif
 
+#include "constants/battle.h"
 #include "constants/battle/condition.h"
 #include "constants/battle/moves.h"
 #include "constants/charcode.h"
@@ -1310,6 +1311,9 @@ static BOOL BdspHudHasWildQuickBall(BattleSubscreen *btlSubscreen, int menu)
     }
     battleType = BattleSystem_GetBattleType(btlSubscreen->battleSys);
     if (battleType & (BATTLE_TYPE_TRAINER | BATTLE_TYPE_SAFARI | BATTLE_TYPE_PAL_PARK)) {
+        return FALSE;
+    }
+    if ((BattleSystem_GetBattleStatusMask(btlSubscreen->battleSys) & (BATTLE_STATUS_TOTEM | BATTLE_STATUS_ALPHA)) != 0) {
         return FALSE;
     }
     return TRUE;

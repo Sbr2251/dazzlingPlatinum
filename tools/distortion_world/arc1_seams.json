@@ -9,7 +9,7 @@
     "attr_ids": [
         12
     ],
-    "notes": "Arc 1 opening DW puzzle (west wall x=11, z 13-22, y 5..2, top row first). Entry at (y2,z13..14), climb at z14 over boulder wall z15..16, upper ridge (y4,z14..17), descend at z17, fork at (y2,z19). Two glowing land-rock barriers (puzzle group 0, ghost-prop group 2) start ON -- visible and BLOCKED -- physically plugging the lower path at (y2,z20..21); the wall face underneath is clean normal stone (no socket decal). The upper branch leads to the blue SET sigil at (y4,z20), which sets the group to 0: the barriers dissolve and (y2,z20..21) become walkable. Barrier prop placement: kind 23 (PROP_KIND_LAND_ROCK; kind 15 is ROTATED_PLATFORM_WEST) at (11,3,21) and (11,3,22) for wall tiles (y2,z20) and (y2,z21). The renderer puts a prop origin at (16*tileX+8, 16*tileY+8, 16*tileZ+8) plus sPropInitialPosOffsetByKind (0,-32,-6 for land rock), and the land-rock node/mesh then spans y +16..+32, so tileY=3 spans world y 40..56 -- exactly the y2 wall-face band (decal formula: 16+16*(gy-0.5)..16+16*(gy+0.5)). The wall draws column gz at world z 16*(gz+1)..16*(gz+2), so tileZ=gz+1 centres the rock 6 units (the stock -6 z offset) north of the face centre, the closest integer tile; tileX=11 centres it on the wall tile (world x 184, face at 176) with its back embedded in the wall instead of floating in the void. ghost_default_visible=5 = stock B1F group 0 (0x1) | barrier group 2 (1<<2), so the barriers load visible.",
+    "notes": "Arc 1 opening DW puzzle (west wall x=11, z 13-22, y 5..2, top row first). Entry at (y2,z13..14), climb at z14 over boulder wall z15..16, upper ridge (y4,z14..17), descend at z17, fork at (y2,z19). Two compact stone barriers (puzzle group 0, ghost-prop group 2) start ON -- visible and BLOCKED -- physically plugging the lower path at (y2,z20..21); the wall face underneath is clean normal stone (no socket decal). The upper branch leads to the blue SET sigil at (y4,z20), which sets the group to 0: the barriers dissolve and (y2,z20..21) become walkable. Barrier prop placement: kind 0 (PROP_KIND_SMALL_PLATFORM) at (11,3,21) and (11,3,22) for wall tiles (y2,z20) and (y2,z21). Unlike kind 23 (PROP_KIND_LAND_ROCK), kind 0 has no 3-tile-wide flat pink ground skirt sticking sideways out of the wall or clipping into the player at (11,2,19): its 1x1 stone top sits flush at x 11..12, h 1.94, z 20.6..22.6 with its back embedded in the wall and its z footprint (20.12..23.12) clear of z=19. ghost_default_visible=5 = stock B1F group 0 (0x1) | barrier group 2 (1<<2), so the barriers load visible.",
     "platforms": [
         {
             "attr": 12,
@@ -24,14 +24,14 @@
     "extra_ghost_props": [
         {
             "group": 2,
-            "kind": 23,
+            "kind": 0,
             "x": 11,
             "y": 3,
             "z": 21
         },
         {
             "group": 2,
-            "kind": 23,
+            "kind": 0,
             "x": 11,
             "y": 3,
             "z": 22

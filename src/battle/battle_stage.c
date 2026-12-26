@@ -209,6 +209,218 @@ static ManagedSprite *sGen5HiddenBallSpr[SIM_BATTLE3D_MAX_BATTLERS];
 static s8 sGen5MonAltitude[SIM_BATTLE3D_MAX_BATTLERS]; // BattleStage_SetMonAltitude
 static s8 sGen5PictureStandIn = -1; // BattleStage_SetGen5PictureStandIn
 
+typedef struct Gen5BattlerNdc {
+    BOOL valid;
+    float nx;
+    float ny;
+} Gen5BattlerNdc;
+
+static Gen5BattlerNdc sGen5BattlerNdc[SIM_BATTLE3D_MAX_BATTLERS];
+static int sGen5OpaqueTop[SIM_BATTLE3D_MAX_BATTLERS];
+static int sGen5OpaqueBot[SIM_BATTLE3D_MAX_BATTLERS];
+static int sGen5FootRow[SIM_BATTLE3D_MAX_BATTLERS];
+static float sGen5SpriteScale[SIM_BATTLE3D_MAX_BATTLERS];
+
+BOOL BattleStage_GetGen5BattlerNdc(int battler, float *outNx, float *outNy);
+
+BOOL BattleStage_GetGen5BattlerNdc(int battler, float *outNx, float *outNy)
+{
+    if (battler < 0 || battler >= SIM_BATTLE3D_MAX_BATTLERS || !sGen5BattlerNdc[battler].valid) {
+        return FALSE;
+    }
+    if (outNx != NULL) {
+        *outNx = sGen5BattlerNdc[battler].nx;
+    }
+    if (outNy != NULL) {
+        *outNy = sGen5BattlerNdc[battler].ny;
+    }
+    return TRUE;
+}
+
+static BOOL IsDistortionWorldMap(int mapId)
+{
+    switch (mapId) {
+    case MAP_HEADER_DISTORTION_WORLD_1F:
+    case MAP_HEADER_DISTORTION_WORLD_B1F:
+    case MAP_HEADER_DISTORTION_WORLD_B2F:
+    case MAP_HEADER_DISTORTION_WORLD_B3F:
+    case MAP_HEADER_DISTORTION_WORLD_B4F:
+    case MAP_HEADER_DISTORTION_WORLD_B5F:
+    case MAP_HEADER_DISTORTION_WORLD_B6F:
+    case MAP_HEADER_DISTORTION_WORLD_B7F:
+    case MAP_HEADER_DISTORTION_WORLD_GIRATINA_ROOM:
+    case MAP_HEADER_DISTORTION_WORLD_TURNBACK_CAVE_ROOM:
+    case MAP_HEADER_DISTORTION_WORLD_ARC1_SEAMS:
+    case MAP_HEADER_DW_RAVAGED_PATH:
+    case MAP_HEADER_DW_ETERNA_FOREST:
+    case MAP_HEADER_DW_ROUTE_213:
+    case MAP_HEADER_DW_ROUTE_214:
+    case MAP_HEADER_DW_LOST_TOWER:
+        return TRUE;
+    default:
+        return FALSE;
+    }
+}
+
+static void Gen5UpdateBattlerNdc(const SIM_Battle3DFrame *frame)
+{
+    float fxv = frame->camTarget[0] - frame->camEye[0];
+    float fyv = frame->camTarget[1] - frame->camEye[1];
+    float fzv = frame->camTarget[2] - frame->camEye[2];
+    float fl = sqrtf(fxv * fxv + fyv * fyv + fzv * fzv);
+    float rx, rz, rl;
+    float ux, uy, uz;
+    float tanHalf, fy, aspect, projXScale, fx;
+    int i;
+
+    if (fl < 1e-5f) {
+        fxv = 0.0f;
+        fyv = 0.0f;
+        fzv = -1.0f;
+        fl = 1.0f;
+    }
+    fxv /= fl;
+    fyv /= fl;
+    fzv /= fl;
+
+    rx = -fzv;
+    rz = fxv;
+    rl = sqrtf(rx * rx + rz * rz);
+    if (rl < 1e-5f) {
+        rx = 1.0f;
+        rz = 0.0f;
+        rl = 1.0f;
+    }
+    rx /= rl;
+    rz /= rl;
+
+    ux = -rz * fyv;
+    uy = rz * fxv - rx * fzv;
+    uz = rx * fyv;
+
+    tanHalf = tanf(frame->camFovDeg * 0.5f * (3.14159265f / 180.0f));
+    if (tanHalf < 1e-4f) {
+        tanHalf = 1e-4f;
+    }
+    fy = 1.0f / tanHalf;
+    aspect = (frame->camAspect > 0.25f) ? frame->camAspect : (4.0f / 3.0f);
+    projXScale = (frame->camProjXScale > 0.5f && frame->camProjXScale < 1.5f) ? frame->camProjXScale : 1.0f;
+    fx = (fy / aspect) * projXScale;
+
+    for (i = 0; i < SIM_BATTLE3D_MAX_BATTLERS; ++i) {
+        const SIM_Battle3DBattler *b = &frame->battlers[i];
+        float dx, dy, dz, depth;
+        float texW = 128.0f;
+        float texH = (float)STREAM_CANVAS_HEIGHT;
+        float quadH, quadW;
+        BOOL flat;
+        float anchorV, anchorU, footDrop, sideShift;
+        float bbUx, bbUy, bbUz;
+        float posX, posY, posZ;
+        float midV, cv;
+        float cx, cy, cz;
+        float cdx, cdy, cdz, vx, vy, vz;
+
+        if (!b->visible && !sGen5SlotReady[i]) {
+            sGen5BattlerNdc[i].valid = FALSE;
+            continue;
+        }
+
+        dx = b->worldX - frame->camEye[0];
+        dy = b->worldY - frame->camEye[1];
+        dz = b->worldZ - frame->camEye[2];
+        depth = dx * fxv + dy * fyv + dz * fzv;
+        if (depth < 1.0f) {
+            sGen5BattlerNdc[i].valid = FALSE;
+            continue;
+        }
+
+        flat = (b->flatPx > 0.01f || b->texelWorld > 1e-4f) ? TRUE : FALSE;
+        if (b->flatPx > 0.01f) {
+            float worldPerPx = 2.0f * depth * tanHalf / 192.0f;
+            quadH = texH * b->flatPx * worldPerPx;
+            quadW = texW * b->flatPx * worldPerPx / projXScale;
+        } else if (b->texelWorld > 1e-4f) {
+            quadH = texH * b->texelWorld;
+            quadW = texW * b->texelWorld;
+        } else {
+            float sc = b->modelScale * (b->isPlayer ? 1.06f : 0.94f);
+            float spSc = sGen5SpriteScale[i];
+            if (spSc < 0.75f) {
+                spSc = 0.75f;
+            } else if (spSc > 1.25f) {
+                spSc = 1.25f;
+            }
+            quadH = 4.45f * sc * spSc;
+            quadW = quadH * (texW / texH);
+        }
+
+        if (b->anchorV > 0.0f) {
+            anchorV = b->anchorV;
+            anchorU = b->anchorU;
+        } else {
+            int fr = sGen5FootRow[i];
+            if (fr < 1) {
+                fr = 84;
+            } else if (fr > STREAM_CANVAS_HEIGHT) {
+                fr = STREAM_CANVAS_HEIGHT;
+            }
+            anchorV = (float)fr;
+            anchorU = texW * 0.5f;
+        }
+
+        footDrop = (1.0f - anchorV / texH) * quadH;
+        sideShift = (anchorU / texW - 0.5f) * quadW;
+
+        if (flat) {
+            bbUx = ux;
+            bbUy = uy;
+            bbUz = uz;
+        } else {
+            float bl;
+            bbUx = ux * 0.15f;
+            bbUy = 0.85f + uy * 0.15f;
+            bbUz = uz * 0.15f;
+            bl = sqrtf(bbUx * bbUx + bbUy * bbUy + bbUz * bbUz);
+            if (bl > 1e-4f) {
+                bbUx /= bl;
+                bbUy /= bl;
+                bbUz /= bl;
+            }
+        }
+
+        posX = b->worldX - rx * sideShift - (flat ? bbUx * footDrop : 0.0f);
+        posY = b->worldY - (flat ? bbUy * footDrop : footDrop);
+        posZ = b->worldZ - rz * sideShift - (flat ? bbUz * footDrop : 0.0f);
+
+        if (sGen5OpaqueBot[i] > sGen5OpaqueTop[i]) {
+            midV = 0.5f * (float)(sGen5OpaqueTop[i] + sGen5OpaqueBot[i]) / texH;
+        } else {
+            midV = 0.5f;
+        }
+        cv = 1.0f - midV;
+
+        cx = posX + bbUx * (quadH * cv);
+        cy = posY + bbUy * (quadH * cv);
+        cz = posZ + bbUz * (quadH * cv);
+
+        cdx = cx - frame->camEye[0];
+        cdy = cy - frame->camEye[1];
+        cdz = cz - frame->camEye[2];
+        vx = cdx * rx + cdz * rz;
+        vy = cdx * ux + cdy * uy + cdz * uz;
+        vz = cdx * fxv + cdy * fyv + cdz * fzv;
+        if (vz < 1.0f) {
+            sGen5BattlerNdc[i].valid = FALSE;
+            continue;
+        }
+
+        sGen5BattlerNdc[i].nx = vx * fx / vz + frame->camShiftX;
+        sGen5BattlerNdc[i].ny = vy * fy / vz;
+        sGen5BattlerNdc[i].valid = TRUE;
+    }
+}
+
 static BOOL Gen5ReadSafeNclr16(u16 narcId, u16 fileIdx, enum HeapID heapID, u16 outPal[16])
 {
     u32 memberSize = NARC_GetMemberSizeByIndexPair(narcId, fileIdx);
@@ -258,6 +470,13 @@ static void Gen5ResetCaches(void)
         sGen5HiddenTrainerSpr[i] = NULL;
         sGen5HiddenBallSpr[i] = NULL;
         sGen5MonAltitude[i] = 0;
+        sGen5BattlerNdc[i].valid = FALSE;
+        sGen5BattlerNdc[i].nx = 0.0f;
+        sGen5BattlerNdc[i].ny = 0.0f;
+        sGen5OpaqueTop[i] = 0;
+        sGen5OpaqueBot[i] = 84;
+        sGen5FootRow[i] = 84;
+        sGen5SpriteScale[i] = 1.0f;
         BattleGen5Cam_SetElevation(i, 0);
         SIM_Battle3D_SubmitGen5Sprite(i, NULL, 0, 0, 0, 1.0f);
     }
@@ -1931,7 +2150,9 @@ static void SubmitBdspFrame(void)
 
     frame.active = 1;
     frame.moveAnimActive = sBattleStage.inMoveAnim ? 1 : 0;
-    frame.biome = SIM_Battle3D_BiomeFromBackground((int)BattleSystem_GetBackground(battleSys));
+    frame.biome = IsDistortionWorldMap(BattleSystem_GetMapHeaderID(battleSys))
+        ? SIM_BATTLE3D_BIOME_DISTORTION
+        : SIM_Battle3D_BiomeFromBackground((int)BattleSystem_GetBackground(battleSys));
     frame.timeOfDay = BdspTimeOfDay(battleSys);
     frame.weather = BdspWeather(battleSys);
     frame.alpha = alpha;
@@ -2255,6 +2476,10 @@ static void SubmitBdspFrame(void)
                     if (BattleStageStream_GetOpaqueBounds(sprIdx, &oTop, &oBot, &oH) && oBot > 8) {
                         bottomRow = oBot;
                     }
+                    sGen5OpaqueTop[bi] = oTop;
+                    sGen5OpaqueBot[bi] = bottomRow;
+                    sGen5FootRow[bi] = bottomRow;
+                    sGen5SpriteScale[bi] = (sScale > 0) ? ((float)sScale / 8.0f) : 1.0f;
                     if (battleSys != NULL) {
                         const PokemonSpriteData *psd = BattleSystem_GetPokemonSpriteData(battleSys);
                         BattleGen5Cam_SetSpriteRef(bi, bottomRow, (sScale > 0) ? ((float)sScale / 8.0f) : 1.0f,
@@ -2343,10 +2568,10 @@ static void SubmitBdspFrame(void)
         if (battleSys != NULL) {
             int mapId = BattleSystem_GetMapHeaderID(battleSys);
             int bg = (int)BattleSystem_GetBackground(battleSys);
-            if (bg == BACKGROUND_WATER) frame.gen5ArenaKind = 5;
+            if (bg == BACKGROUND_DISTORTION_WORLD || IsDistortionWorldMap(mapId)) frame.gen5ArenaKind = 12;
+            else if (bg == BACKGROUND_WATER) frame.gen5ArenaKind = 5;
             else if (bg == BACKGROUND_MOUNTAIN) frame.gen5ArenaKind = 8;
             else if (bg == BACKGROUND_SNOW) frame.gen5ArenaKind = 9;
-            else if (bg == BACKGROUND_DISTORTION_WORLD) frame.gen5ArenaKind = 12;
             else if (bg == BACKGROUND_AARON || bg == BACKGROUND_BERTHA ||
                      bg == BACKGROUND_FLINT || bg == BACKGROUND_LUCIAN) frame.gen5ArenaKind = 11;
             else if (bg == BACKGROUND_CYNTHIA) frame.gen5ArenaKind = 24;
@@ -2372,6 +2597,7 @@ static void SubmitBdspFrame(void)
                 if (etr != NULL) enemyTrClass = etr->header.trainerType;
             }
             BattleGen5Cam_Update(battleSys, &frame, pGender, enemyTrClass);
+            Gen5UpdateBattlerNdc(&frame);
         }
 
         // 4. Suppress legacy 2D trainer/ball sprites ONLY while Gen 5 actors actively replace them,
@@ -2416,6 +2642,10 @@ static void SubmitBdspFrame(void)
             }
         }
 
+        } else {
+            for (i = 0; i < SIM_BATTLE3D_MAX_BATTLERS; ++i) {
+                sGen5BattlerNdc[i].valid = FALSE;
+            }
         }
     SIM_Battle3D_SubmitFrame(&frame);
 }

@@ -1205,7 +1205,7 @@ CanalaveCity_FloristReminder:
 
 CanalaveCity_FloristComplete:
     Message CanalaveCity_Text_FloristComplete
-    SetVar VAR_0x8004, ITEM_MIRACLE_SEED
+    SetVar VAR_0x8004, ITEM_TM31
     SetVar VAR_0x8005, 1
     GoToIfCannotFitItem VAR_0x8004, VAR_0x8005, VAR_RESULT, CanalaveCity_BagIsFull
     SetFlag FLAG_SQ_CANALAVE_ALPHA_DONE

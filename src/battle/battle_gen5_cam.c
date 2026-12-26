@@ -268,6 +268,11 @@ static const float kPlayerBallP1[3] = { -0.62f, 7.82f, 11.54f };
 #define PLAYER_TRAINER_Y 139.0f
 #define PLAYER_TRAINER_OFF_X (-70.0f)
 #define PLAYER_TRAINER_SCALE 1.37f
+// Doubles / escort send-out: compact left near-pad placement so the player trainer throws cleanly
+// without clipping the left edge or the right partner slot.
+#define PLAYER_TRAINER_DOUBLES_X 36.0f
+#define PLAYER_TRAINER_DOUBLES_SCALE 1.25f
+#define PLAYER_TRAINER_DOUBLES_FADE_AT 0.45f
 
 typedef enum Gen5Phase {
     GEN5_PHASE_IDLE = 0,
@@ -338,6 +343,18 @@ typedef struct Gen5Mcss {
     float lastTexelWorld; // world units per texel last frame (the elevation's unit)
 } Gen5Mcss;
 
+typedef struct Gen5Projector {
+    float eye[3];
+    float right[3];
+    float up[3];
+    float fwd[3];
+    float bbUp[3]; // the renderer's cylindrical billboard up
+    float fx, fy; // NDC per unit of view-space x / y at depth 1
+    float shiftX; // the lens shift added to NDC x (SIM_Battle3DFrame.camShiftX)
+    float xScale; // Black 2's horizontal squeeze (SIM_Battle3DFrame.camProjXScale), in fx
+    float tanHalf; // tan(fov / 2)
+} Gen5Projector;
+
 typedef struct Gen5CamState {
     BOOL initialized;
     Gen5Phase phase;
@@ -373,6 +390,8 @@ typedef struct Gen5CamState {
 
     BOOL isTrainerBattle;
     BOOL isDoubles;
+    BOOL isOneVsTwo;
+    float allySlide;
     BOOL everVisible[SIM_BATTLE3D_MAX_BATTLERS];
     BOOL enemySendOutDone;
     BOOL playerThrowDone;
@@ -391,6 +410,8 @@ typedef struct Gen5CamState {
     Gen5SendOut sendOut[SIM_BATTLE3D_MAX_BATTLERS];
     Gen5Approach approach;
     float approachT;
+    float doublesPlayerInT;
+    float doublesPlayerThrowT; // < 0 until the doubles player throw begins
     BOOL playerTrainerGone;
     BOOL settleStarted;
 
@@ -437,6 +458,10 @@ typedef struct Gen5CamState {
     float sprite2DRemap[6]; // a, b, tx, c, d, ty in 2D screen pixels for OAM effect sprites
     BattleGen5CopyMap copyMap[SIM_BATTLE3D_MAX_BATTLERS];
     Gen5CopyFrame copyFrame[SIM_BATTLE3D_MAX_BATTLERS];
+    BOOL lastProjValid;
+    Gen5Projector lastProj;
+    float lastWidth2D;
+    float lastModelScale[SIM_BATTLE3D_MAX_BATTLERS];
     float legacyOffset[SIM_BATTLE3D_MAX_BATTLERS][2]; // the legacy sprite's move-animation offset, DS px
 } Gen5CamState;
 
@@ -503,7 +528,7 @@ float BattleGen5Cam_GetElevation(int battler)
     if (battler < 0 || battler >= SIM_BATTLE3D_MAX_BATTLERS) {
         return 0.0f;
     }
-    if (sG5.isDoubles) {
+    if (sG5.isDoubles && !(sG5.isOneVsTwo && battler == 0)) {
         return ElevationWorld(battler, ((battler & 1) == 0), (battler & 1) ? 1.04f : 0.96f);
     }
     return (battler & 1) ? ElevationWorld(battler, FALSE, SINGLE_ENEMY_MON_SCALE * sG5.scaleMul[1])
@@ -639,6 +664,7 @@ void BattleGen5Cam_Reset(void)
     sG5.fov = 26.0f;
     sG5.remapAnchor = -1;
     sG5.oppIntroT = -1.0f;
+    sG5.doublesPlayerThrowT = -1.0f;
     CamSetImmediate(HomePos(), HomeTgt());
     {
         const char *env = getenv("DZ_GEN5_TIMING");
@@ -809,12 +835,15 @@ void BattleGen5Cam_NotifyAttack(int attacker, int defender, int moveId, int effe
     sG5.moveCamOnTarget = FALSE;
 
     if (sG5.isDoubles) {
-        // Doubles keep the legacy framing of the attacker
+        // Doubles keep the legacy framing of the attacker. Match singles' smooth ease
+        // (MOVE_CAM_IN_DUR, GEN5_EASE_SMOOTH) so initial camera velocity stays gentle
+        // while LoadParticleResource renders temporary OAM battler copies at priority
+        // 1100 (before SysTask_DrawSprites at priority 60000).
         sG5.awayFromHome = TRUE;
         if (IsPlayerBattler(attacker)) {
-            CamMoveTo(kCamSinglePlayerPos, kCamSinglePlayerTgt, 0.22f);
+            CamMoveToEase(kCamSinglePlayerPos, kCamSinglePlayerTgt, MOVE_CAM_IN_DUR, GEN5_EASE_SMOOTH);
         } else {
-            CamMoveTo(kCamSingleEnemyPos, kCamSingleEnemyTgt, 0.22f);
+            CamMoveToEase(kCamSingleEnemyPos, kCamSingleEnemyTgt, MOVE_CAM_IN_DUR, GEN5_EASE_SMOOTH);
         }
         return;
     }
@@ -1088,9 +1117,22 @@ static void StartApproach(void)
     TimingLog("approach_start", 0);
 }
 
+// Exact pad midpoints of kDoublePos for 1v2 Alpha / Totem battles (doubles camera!)
+static const float kOneVsTwoPlayerPos[3] = { 0.40f, 0x666 / 4096.0f, 6.80f };
+static const float kOneVsTwoEnemyPos[3]  = { 0.11f, 0x666 / 4096.0f, -10.95f };
+
 static void BattlerBase(int battler, float out[3])
 {
-    if (sG5.isDoubles) {
+    if (sG5.isOneVsTwo) {
+        int slot = battler & 3;
+        if (slot == 0) {
+            Vec3Copy(out, kOneVsTwoPlayerPos);
+        } else if (slot == 1) {
+            Vec3Lerp(out, kOneVsTwoEnemyPos, kDoublePos[1], sG5.allySlide);
+        } else {
+            Vec3Copy(out, kDoublePos[slot]);
+        }
+    } else if (sG5.isDoubles) {
         Vec3Copy(out, kDoublePos[battler & 3]);
     } else {
         Vec3Copy(out, IsPlayerBattler(battler) ? kSinglePlayerPos : kSingleEnemyPos);
@@ -1337,6 +1379,7 @@ static void StepTrainerActors(SIM_Battle3DFrame *frame)
     const Gen5SendOut *oppSo = NULL;
     const Gen5SendOut *oppFallbackSo = NULL;
     const Gen5SendOut *plSo = NULL;
+    const Gen5SendOut *plFallbackSo = NULL;
 
     for (i = 0; i < SIM_BATTLE3D_MAX_BATTLERS; ++i) {
         const Gen5SendOut *so = &sG5.sendOut[i];
@@ -1344,7 +1387,11 @@ static void StepTrainerActors(SIM_Battle3DFrame *frame)
             continue;
         }
         if (IsPlayerBattler(i)) {
-            if (so->fromTrainer && so->scripted && plSo == NULL) plSo = so;
+            if (so->fromTrainer && so->scripted && plSo == NULL) {
+                plSo = so;
+            } else if (so->started && plFallbackSo == NULL) {
+                plFallbackSo = so;
+            }
         } else {
             if (so->fromTrainer && so->scripted && oppSo == NULL) {
                 oppSo = so;
@@ -1434,6 +1481,47 @@ static void StepTrainerActors(SIM_Battle3DFrame *frame)
                 pl->visible = 0;
             }
         }
+    } else if (!sG5.playerTrainerGone && sG5.isDoubles) {
+        // Doubles & escort (2v2 / 1v2) send-out: render the player trainer back sprite at the
+        // left near-pad offset, play the back throw as the player's mon materializes, and fade
+        // out cleanly. Note: partner back strips (e.g. trainers/back_throw_cheryl.png) exist in
+        // gen5_assets/trainers/throw_schedule.json, but SIM_Battle3DActorKind / fx_battle_gen5.cpp
+        // currently only expose TRAINER_DAWN and TRAINER_LUCAS for foreground back-throw actors.
+        if (sG5.playerThrowDone) {
+            sG5.playerTrainerGone = TRUE;
+        } else if ((sG5.phase == GEN5_PHASE_INTRO && sG5.enemySendOutDone) || plFallbackSo != NULL) {
+            SIM_Battle3DActor *pl = &frame->actors[0];
+            float slide;
+            sG5.doublesPlayerInT += sG5.dt;
+            slide = BrakeEase(Ramp(sG5.doublesPlayerInT, 0.0f, APPROACH_TRAINER_DUR));
+            pl->visible = 1;
+            pl->kind = (sG5.playerGender == 1) ? SIM_BATTLE3D_ACTOR_TRAINER_DAWN : SIM_BATTLE3D_ACTOR_TRAINER_LUCAS;
+            pl->worldX = PLAYER_TRAINER_OFF_X + (PLAYER_TRAINER_DOUBLES_X - PLAYER_TRAINER_OFF_X) * slide;
+            pl->worldY = PLAYER_TRAINER_Y;
+            pl->worldZ = 0.0f;
+            pl->scale = PLAYER_TRAINER_DOUBLES_SCALE;
+            pl->alpha = 1.0f;
+            pl->frameIndex = 0;
+            pl->strip = 2;
+            if (plFallbackSo != NULL) {
+                float fade;
+                if (sG5.doublesPlayerThrowT < 0.0f) {
+                    sG5.doublesPlayerThrowT = 0.0f;
+                } else {
+                    sG5.doublesPlayerThrowT += sG5.dt;
+                }
+                fade = Ramp(sG5.doublesPlayerThrowT, PLAYER_TRAINER_DOUBLES_FADE_AT,
+                    PLAYER_TRAINER_DOUBLES_FADE_AT + PLAYER_TRAINER_FADE_DUR);
+                pl->frameIndex = TickFrameAt(sGen5BackThrowFrameTicks, GEN5_BACK_THROW_FRAME_COUNT,
+                    sG5.doublesPlayerThrowT, FALSE);
+                pl->alpha = 1.0f - fade;
+                pl->whiteAmount = (fade > 0.0f) ? 0.5f * Clamp01(fade * 3.0f) : 0.0f;
+                if (fade >= 1.0f) {
+                    sG5.playerTrainerGone = TRUE;
+                    pl->visible = 0;
+                }
+            }
+        }
     }
 }
 
@@ -1502,18 +1590,6 @@ static void StartReveal(void)
 // battle_stage_camera.c applies it to the particle projection every frame, so the effects
 // follow the camera through its eases. The OAM copies of battlers get the matching map
 // (BattleGen5Cam_GetCopyMap, BattleStage_DrawAnimSpriteManager).
-
-typedef struct Gen5Projector {
-    float eye[3];
-    float right[3];
-    float up[3];
-    float fwd[3];
-    float bbUp[3]; // the renderer's cylindrical billboard up
-    float fx, fy; // NDC per unit of view-space x / y at depth 1
-    float shiftX; // the lens shift added to NDC x (SIM_Battle3DFrame.camShiftX)
-    float xScale; // Black 2's horizontal squeeze (SIM_Battle3DFrame.camProjXScale), in fx
-    float tanHalf; // tan(fov / 2)
-} Gen5Projector;
 
 // fx_battle_gen5.cpp Mat4LookAtRH + Mat4PerspectiveRH_ZO_DepthRemap (no roll)
 static void ProjectorSetup(Gen5Projector *p, const float eye[3], const float tgt[3], float fovDeg, float aspect, float shiftX,
@@ -1612,11 +1688,12 @@ static BOOL ProjectorPoint(const Gen5Projector *p, const float w[3], float *nx, 
 // (texelWorld per texel). Else the legacy billboard (feet on the pad at footRow, quadH tall,
 // cylindrical up). quadH (96 texels' height in world units) and spriteScale are returned for the
 // copy and offset scales; texelX is a texel's width in world units.
-static void BillboardCanvasPointX(const Gen5Projector *p, BOOL isPlayer, float modelScale, const Gen5SpriteRef *ref,
+static void BillboardCanvasPointX(const Gen5Projector *p, int battler, BOOL isPlayer, float modelScale, const Gen5SpriteRef *ref,
     float col, float row, float out[3], float *outQuadH, float *outSpriteScale, float *outTexelX)
 {
-    const float *pad = isPlayer ? kSinglePlayerPos : kSingleEnemyPos;
-    const Gen5Mcss *mc = &sG5.mcss[isPlayer ? 0 : 1];
+    const int slot = (battler >= 0 && battler < SIM_BATTLE3D_MAX_BATTLERS) ? battler : (isPlayer ? 0 : 1);
+    const Gen5Mcss *mc = &sG5.mcss[slot];
+    float pad[3];
     float footRow = 84.0f, spriteScale = isPlayer ? 1.75f : 1.0f;
     float sc, quadH, footDrop, above, side;
 
@@ -1653,6 +1730,7 @@ static void BillboardCanvasPointX(const Gen5Projector *p, BOOL isPlayer, float m
         return;
     }
 
+    BattlerBase(slot, pad);
     sc = modelScale * (isPlayer ? 1.06f : 0.94f);
     quadH = 4.45f * sc * (spriteScale < 0.75f ? 0.75f : (spriteScale > 1.25f ? 1.25f : spriteScale));
     footDrop = (1.0f - footRow / 96.0f) * quadH;
@@ -1664,7 +1742,7 @@ static void BillboardCanvasPointX(const Gen5Projector *p, BOOL isPlayer, float m
     // A hovering player mon is drawn raised (Platinum's back sprites carry no 2D altitude, so the
     // legacy positions don't include it); the foe's legacy positions already include its height
     if (isPlayer) {
-        out[1] += BattleGen5Cam_GetElevation(0);
+        out[1] += BattleGen5Cam_GetElevation(slot);
     }
     out[2] = pad[2] + p->bbUp[2] * above + p->right[2] * side;
 
@@ -1679,23 +1757,23 @@ static void BillboardCanvasPointX(const Gen5Projector *p, BOOL isPlayer, float m
     }
 }
 
-static void BillboardCanvasPoint(const Gen5Projector *p, BOOL isPlayer, float modelScale, const Gen5SpriteRef *ref,
+static void BillboardCanvasPoint(const Gen5Projector *p, int battler, BOOL isPlayer, float modelScale, const Gen5SpriteRef *ref,
     float col, float row, float out[3], float *outQuadH, float *outSpriteScale)
 {
-    BillboardCanvasPointX(p, isPlayer, modelScale, ref, col, row, out, outQuadH, outSpriteScale, NULL);
+    BillboardCanvasPointX(p, battler, isPlayer, modelScale, ref, col, row, out, outQuadH, outSpriteScale, NULL);
 }
 
 // The same under the point (frameX, frameY) of its legacy 80x80 frame. The stream canvas holds
 // the classic frame drawn at the member's scale about the feet: frame (40, 80) is canvas
 // (MON_STREAM_ANCHOR_U, MON_STREAM_GROUND_V), a frame pixel 1 / spriteScale texels.
-static void BillboardPoint(const Gen5Projector *p, BOOL isPlayer, float modelScale, const Gen5SpriteRef *ref,
+static void BillboardPoint(const Gen5Projector *p, int battler, BOOL isPlayer, float modelScale, const Gen5SpriteRef *ref,
     float frameX, float frameY, float out[3], float *outQuadH, float *outSpriteScale)
 {
     float spriteScale = (ref != NULL && ref->valid) ? ref->spriteScale : (isPlayer ? 1.75f : 1.0f);
     float col = (float)MON_STREAM_ANCHOR_U + (frameX - 40.0f) / spriteScale;
     float row = (float)MON_STREAM_GROUND_V + (frameY - 80.0f) / spriteScale;
 
-    BillboardCanvasPoint(p, isPlayer, modelScale, ref, col, row, out, outQuadH, outSpriteScale);
+    BillboardCanvasPoint(p, battler, isPlayer, modelScale, ref, col, row, out, outQuadH, outSpriteScale);
 }
 
 // The billboard point of a battler's visual torso center (matching UpdateCopyMap) so particle
@@ -1705,10 +1783,10 @@ static void LegacyRefPoint(const Gen5Projector *p, int battler, BOOL isPlayer, f
     const Gen5CopyFrame *cf = (battler >= 0 && battler < SIM_BATTLE3D_MAX_BATTLERS) ? &sG5.copyFrame[battler] : NULL;
 
     if (cf != NULL && cf->valid) {
-        BillboardCanvasPoint(p, isPlayer, modelScale, ref, cf->centreU, cf->centreV, out, NULL, NULL);
+        BillboardCanvasPoint(p, battler, isPlayer, modelScale, ref, cf->centreU, cf->centreV, out, NULL, NULL);
     } else {
         float spriteScale0 = (ref != NULL && ref->valid) ? ref->spriteScale : (isPlayer ? 1.75f : 1.0f);
-        BillboardCanvasPoint(p, isPlayer, modelScale, ref, (float)MON_STREAM_ANCHOR_U,
+        BillboardCanvasPoint(p, battler, isPlayer, modelScale, ref, (float)MON_STREAM_ANCHOR_U,
             (float)MON_STREAM_GROUND_V - 40.0f / spriteScale0, out, NULL, NULL);
     }
 }
@@ -1732,16 +1810,28 @@ static void UpdateCopyMap(const Gen5Projector *p, int battler, BOOL isPlayer, fl
     map->valid = FALSE;
 
     if (cf->valid) {
-        BillboardCanvasPointX(p, isPlayer, modelScale, ref, cf->centreU, cf->centreV, w, &quadH, &spriteScale, &texelX);
+        BillboardCanvasPointX(p, battler, isPlayer, modelScale, ref, cf->centreU, cf->centreV, w, &quadH, &spriteScale, &texelX);
         step = cf->step;
     } else {
         float spriteScale0 = (ref != NULL && ref->valid) ? ref->spriteScale : (isPlayer ? 1.75f : 1.0f);
-        BillboardCanvasPointX(p, isPlayer, modelScale, ref, (float)MON_STREAM_ANCHOR_U, (float)MON_STREAM_GROUND_V - 40.0f / spriteScale0,
+        BillboardCanvasPointX(p, battler, isPlayer, modelScale, ref, (float)MON_STREAM_ANCHOR_U, (float)MON_STREAM_GROUND_V - 40.0f / spriteScale0,
             w, &quadH, &spriteScale, &texelX);
         step = 1.0f / spriteScale;
     }
 
     if (!ProjectorPoint(p, w, &nx, &ny, &depth)) {
+        // Battler is behind the near plane (e.g. near player slot during a doubles foe
+        // move close-up): park any temporary OAM copy off-screen so it never falls back
+        // to its legacy 2D DS position on screen.
+        if (sG5.isDoubles) {
+            map->x = -256.0f;
+            map->y = -256.0f;
+            map->scaleX = 0.05f;
+            map->scaleY = 0.05f;
+            map->moveX = 0.0f;
+            map->moveY = 0.0f;
+            map->valid = TRUE;
+        }
         return;
     }
 
@@ -1756,6 +1846,15 @@ static void UpdateCopyMap(const Gen5Projector *p, int battler, BOOL isPlayer, fl
     map->moveX = qx / spriteScale;
     map->moveY = qy / spriteScale;
     map->valid = (map->scaleX > 0.05f && map->scaleX < 8.0f && map->scaleY > 0.05f && map->scaleY < 8.0f) ? TRUE : FALSE;
+    if (!map->valid && sG5.isDoubles) {
+        map->x = -256.0f;
+        map->y = -256.0f;
+        map->scaleX = 0.05f;
+        map->scaleY = 0.05f;
+        map->moveX = 0.0f;
+        map->moveY = 0.0f;
+        map->valid = TRUE;
+    }
 }
 
 // The 2D similarity (uniform scale, rotation, translation) through two point pairs, from legacy
@@ -1804,22 +1903,35 @@ static void UpdateLegacyRemap(const SIM_Battle3DFrame *frame)
 
     sG5.remapValid = FALSE;
     sG5.sprite2DRemapValid = FALSE;
-    sG5.copyMap[0].valid = FALSE;
-    sG5.copyMap[1].valid = FALSE;
-
-    // Doubles keep the legacy positions
-    if (sG5.isDoubles) {
-        return;
+    {
+        int i;
+        for (i = 0; i < SIM_BATTLE3D_MAX_BATTLERS; ++i) {
+            sG5.copyMap[i].valid = FALSE;
+        }
     }
 
     ProjectorSetup(&now, frame->camEye, frame->camTarget, frame->camFovDeg, frame->camAspect, frame->camShiftX,
         frame->camProjXScale);
+    sG5.lastProj = now;
+    sG5.lastWidth2D = width2D;
+    sG5.lastProjValid = TRUE;
     {
         int i;
-        for (i = 0; i < 2; ++i) {
+        int n = sG5.isDoubles ? SIM_BATTLE3D_MAX_BATTLERS : 2;
+        for (i = 0; i < n; ++i) {
             BOOL isPlayer = frame->battlers[i].isPlayer ? TRUE : FALSE;
-            UpdateCopyMap(&now, i, isPlayer, isPlayer ? scaleP : scaleE, width2D);
+            float sc = sG5.isDoubles
+                ? (frame->battlers[i].modelScale > 0.01f ? frame->battlers[i].modelScale : (isPlayer ? 0.96f : 1.04f))
+                : (isPlayer ? scaleP : scaleE);
+            sG5.lastModelScale[i] = sc;
+            UpdateCopyMap(&now, i, isPlayer, sc, width2D);
         }
+    }
+
+    // Doubles keep legacy particle/effect positions; OAM battler copies are mapped above so
+    // LoadParticleResource and move-copy animations never double-ghost at legacy DS coords.
+    if (sG5.isDoubles) {
+        return;
     }
     LegacyRefPoint(&now, 0, TRUE, scaleP, &sG5.spriteRef[0], refP);
     LegacyRefPoint(&now, 1, FALSE, scaleE, &sG5.spriteRef[1], refE);
@@ -1900,7 +2012,7 @@ static void UpdateLegacyRemap(const SIM_Battle3DFrame *frame)
             return;
         }
 
-        BillboardPoint(&now, onPlayer, onPlayer ? scaleP : scaleE, &sG5.spriteRef[tgtIdx], 40.0f, 40.0f, w, &quadH, &spriteScale);
+        BillboardPoint(&now, tgtIdx, onPlayer, onPlayer ? scaleP : scaleE, &sG5.spriteRef[tgtIdx], 40.0f, 40.0f, w, &quadH, &spriteScale);
         unit = quadH / 96.0f / spriteScale / fD;
         m[0] = unit * now.fx * 128.0f;
         m[1] = 0.0f;
@@ -1955,7 +2067,7 @@ static void UpdateMcss(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
 {
     Gen5Projector now;
     BOOL depthMode = (sG5.awayFromHome
-                         && (sG5.moveCamOnTarget || (sG5.isDoubles && sG5.phase == GEN5_PHASE_MOVE_ATTACK)))
+                         && (sG5.moveCamOnTarget || (sG5.isDoubles && (sG5.phase == GEN5_PHASE_MOVE_ATTACK || sG5.homing))))
         ? TRUE
         : FALSE;
     int i;
@@ -1972,12 +2084,13 @@ static void UpdateMcss(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
         // Folding it into offset keeps the flat and depth sizes, lastTexelWorld (next frame's
         // hover height), the tall-sprite sink below and every billboard point (move effects,
         // lunges) in agreement, and the origin stays on the pad, so it grows upward.
-        float offset = (sG5.isDoubles ? 1.0f : sG5.scaleMul[isPlayer ? 0 : 1]) * AlphaScaleMul(battleSys, i);
-        float scaleDepth = sG5.isDoubles ? kMcssScaleDouble[i & 3] : kMcssScaleSingle[isPlayer ? 0 : 1];
+        BOOL soloPlayer = (sG5.isOneVsTwo && i == 0) ? TRUE : FALSE;
+        float offset = ((sG5.isDoubles && !soloPlayer) ? 1.0f : sG5.scaleMul[isPlayer ? 0 : 1]) * AlphaScaleMul(battleSys, i);
+        float scaleDepth = (sG5.isDoubles && !soloPlayer) ? kMcssScaleDouble[i & 3] : kMcssScaleSingle[isPlayer ? 0 : 1];
 
         mc->valid = TRUE;
         mc->flat = depthMode ? FALSE : TRUE;
-        mc->px = (isPlayer ? (sG5.isDoubles ? 1.80f : MCSS_FLAT_PX_PLAYER) : MCSS_FLAT_PX_ENEMY) * offset;
+        mc->px = (isPlayer ? ((sG5.isDoubles && !soloPlayer) ? 1.80f : MCSS_FLAT_PX_PLAYER) : MCSS_FLAT_PX_ENEMY) * offset;
         mc->texelWorld = scaleDepth * MCSS_UNITS_PER_PIXEL * offset;
         mc->anchored = sG5AnchorV[i] > 0.0f ? TRUE : FALSE;
         mc->anchorU = sG5AnchorU[i];
@@ -1993,7 +2106,7 @@ static void UpdateMcss(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
             // For tall unshrunk singles sprites (e.g. 92-row Mega Barbaracle at full 2.0x or
             // hovering 90-row Mega Dragonite), keep the sprite at full size with zero shrinking
             // and simply lower its vertical anchor slightly so its head/wings never clip y < 2.
-            if (!sG5.isDoubles && sG5.spriteRef[i].boundsValid) {
+            if ((!sG5.isDoubles || soloPlayer) && sG5.spriteRef[i].boundsValid) {
                 float pX, pY, pD;
                 if (ProjectorPoint(&now, mc->pos, &pX, &pY, &pD) && pD > 1.0f) {
                     float footScreenY = (1.0f - pY) * 96.0f;
@@ -2055,7 +2168,7 @@ static void ApplyLegacyOffsets(SIM_Battle3DFrame *frame)
             continue;
         }
 
-        BillboardPoint(&now, isPlayer, b->modelScale > 0.01f ? b->modelScale : 1.0f, &sG5.spriteRef[i], 40.0f, 40.0f, w,
+        BillboardPoint(&now, i, isPlayer, b->modelScale > 0.01f ? b->modelScale : 1.0f, &sG5.spriteRef[i], 40.0f, 40.0f, w,
             &quadH, &spriteScale);
         unit = quadH / 96.0f / spriteScale;
         {
@@ -2097,6 +2210,11 @@ void BattleGen5Cam_SetCopyFrame(int battler, float centreU, float centreV, float
     cf->centreU = centreU;
     cf->centreV = centreV;
     cf->step = step;
+
+    if (sG5.lastProjValid && (sG5.isDoubles || battler < 2)) {
+        UpdateCopyMap(&sG5.lastProj, battler, IsPlayerBattler(battler),
+            sG5.lastModelScale[battler], sG5.lastWidth2D);
+    }
 }
 
 void BattleGen5Cam_SetSpriteRef(int battler, int footRow, float spriteScale, int yOffset)
@@ -2133,7 +2251,7 @@ void BattleGen5Cam_SetSpriteBounds(int battler, int topRow, int bottomRow)
 
 BOOL BattleGen5Cam_GetCopyMap(int battler, BattleGen5CopyMap *out)
 {
-    if (battler < 0 || battler >= 2 || !sG5.copyMap[battler].valid || sG5.isDoubles || !BattleGen5Cam_IsDriving()) {
+    if (battler < 0 || battler >= SIM_BATTLE3D_MAX_BATTLERS || !sG5.copyMap[battler].valid || !BattleGen5Cam_IsDriving()) {
         return FALSE;
     }
 
@@ -2219,9 +2337,32 @@ void BattleGen5Cam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame,
         u32 btype = BattleSystem_GetBattleType(battleSys);
         sG5.isDoubles = ((btype & BATTLE_TYPE_DOUBLES) != 0) ? TRUE : FALSE;
         sG5.isTrainerBattle = ((btype & BATTLE_TYPE_TRAINER) != 0) ? TRUE : FALSE;
+        sG5.isOneVsTwo = (sG5.isDoubles && (BattleSystem_GetBattleStatusMask(battleSys) & (BATTLE_STATUS_ALPHA | BATTLE_STATUS_TOTEM)) != 0) ? TRUE : FALSE;
     }
     sG5.playerGender = playerGender;
     sG5.enemyTrainerClass = enemyTrainerClass;
+
+    {
+        BOOL allyVis = (frame->battlers[3].visible && frame->battlers[3].alpha > 0.05f) ? TRUE : FALSE;
+        float targetSlide = (sG5.isOneVsTwo && allyVis) ? 1.0f : 0.0f;
+        if (!sG5.initialized) {
+            sG5.allySlide = targetSlide;
+        } else {
+            float step = sG5.dt * 5.0f;
+            if (sG5.allySlide < targetSlide) {
+                sG5.allySlide += step;
+                if (sG5.allySlide > targetSlide) {
+                    sG5.allySlide = targetSlide;
+                }
+            } else if (sG5.allySlide > targetSlide) {
+                sG5.allySlide -= step;
+                if (sG5.allySlide < targetSlide) {
+                    sG5.allySlide = targetSlide;
+                }
+            }
+            sG5.allySlide = Clamp01(sG5.allySlide);
+        }
+    }
 
     // 1. Place all battlers on the pokebw2 pad coordinates
     for (i = 0; i < SIM_BATTLE3D_MAX_BATTLERS; ++i) {
@@ -2237,6 +2378,17 @@ void BattleGen5Cam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame,
                 b->worldY = kSingleEnemyPos[1];
                 b->worldZ = kSingleEnemyPos[2];
                 b->modelScale = SINGLE_ENEMY_MON_SCALE * sG5.scaleMul[1];
+            }
+        } else if (sG5.isOneVsTwo) {
+            float pos[3];
+            BattlerBase(i, pos);
+            b->worldX = pos[0];
+            b->worldY = pos[1];
+            b->worldZ = pos[2];
+            if (i == 0) {
+                b->modelScale = SINGLE_PLAYER_MON_SCALE * sG5.scaleMul[0];
+            } else {
+                b->modelScale = b->isPlayer ? 0.96f : 1.04f;
             }
         } else {
             b->worldX = kDoublePos[i][0];
