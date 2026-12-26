@@ -1563,13 +1563,9 @@ static BOOL TileFreeOfPeople(FieldSystem *fsys, int x, int z)
 // a bridge deck over the water below it. The player gets more: a tile
 // that's now a wall, or has no ground at all, moves them to the nearest
 // tile they can stand on, and the result says where they went.
-static void SettlePeople(FieldSystem *fsys, LiveResult *result)
+static void RescuePlayer(FieldSystem *fsys, LiveResult *result, BOOL arrival)
 {
-    MapObject *obj = NULL;
     int index = 0;
-    while (MapObjectMan_FindObjectWithStatus(fsys->mapObjMan, &obj, &index, MAP_OBJ_STATUS_0) == TRUE) {
-        MapObject_RecalculateObjectHeight(obj);
-    }
 
     int x = PlayerAvatar_GetXPos(fsys->playerAvatar);
     int z = PlayerAvatar_GetZPos(fsys->playerAvatar);
@@ -1637,7 +1633,8 @@ static void SettlePeople(FieldSystem *fsys, LiveResult *result)
     result->playerToX = bestX;
     result->playerToZ = bestZ;
     snprintf(result->playerWhy, sizeof(result->playerWhy),
-        "the player's tile became %s, so they moved to the nearest walkable tile",
+        arrival ? "that tile is %s, so the player moved to the nearest walkable tile"
+                : "the player's tile became %s, so they moved to the nearest walkable tile",
         wall ? "a wall" : "empty air");
 
     // The follower spawned beside the old tile while the field came up.
@@ -1650,6 +1647,16 @@ static void SettlePeople(FieldSystem *fsys, LiveResult *result)
             MapObject_RecalculateObjectHeight(follower);
         }
     }
+}
+
+static void SettlePeople(FieldSystem *fsys, LiveResult *result)
+{
+    MapObject *obj = NULL;
+    int index = 0;
+    while (MapObjectMan_FindObjectWithStatus(fsys->mapObjMan, &obj, &index, MAP_OBJ_STATUS_0) == TRUE) {
+        MapObject_RecalculateObjectHeight(obj);
+    }
+    RescuePlayer(fsys, result, FALSE);
 }
 
 static void FinishMessage(LiveResult *result);
@@ -1962,33 +1969,69 @@ static BOOL PollChanged(BOOL *force, char *request, size_t requestCap, BOOL *ado
     return FALSE;
 }
 
-// live.py run --map: warp once, as soon as the field is free to take it.
+// live.py run --map: warp once, as soon as the field is free to take it,
+// then settle the player once the arrival is done. Events only get the
+// tile close -- south of a warp is a doorstep from outside and outside the
+// room from indoors -- so the same ring search that rescues a reload
+// decides where the player can actually stand, typed tile or chosen one.
 static void MaybeStartWarp(FieldSystem *fsys)
 {
-    static BOOL done;
+    static int state; // 0 waiting to warp, 1 waiting to arrive, 2 done
+    static int targetMap = -1, targetX, targetZ;
     static const char *spec;
     static BOOL specRead;
     if (!specRead) {
         spec = getenv("SIM_LIVE_WARP");
         specRead = TRUE;
     }
-    if (done || spec == NULL || spec[0] == '\0' || fsys == NULL) {
+    if (state == 2 || spec == NULL || spec[0] == '\0' || fsys == NULL) {
+        return;
+    }
+    if (state == 1) {
+        // An arrival script gets to finish first: it may move the player
+        // somewhere better than any search would.
+        if (fsys->location->mapHeaderID != targetMap || BusyReason(fsys) != NULL) {
+            return;
+        }
+        state = 2;
+        LiveResult *result = &sResult;
+        result->mapID = targetMap;
+        result->playerMoved = FALSE;
+        result->playerWhy[0] = '\0';
+        RescuePlayer(fsys, result, TRUE);
+        if (result->playerMoved || result->playerWhy[0] != '\0') {
+            char name[96], message[512];
+            PrettyMapName(targetMap, name, sizeof(name));
+            if (result->playerMoved) {
+                snprintf(message, sizeof(message), "%s %d, %d: %s, at %d, %d",
+                    name, targetX, targetZ, result->playerWhy,
+                    result->playerToX, result->playerToZ);
+            } else {
+                snprintf(message, sizeof(message), "%s %d, %d: %s",
+                    name, targetX, targetZ, result->playerWhy);
+            }
+            SetMessage(message, TRUE);
+        }
+        WriteStatusFile();
         return;
     }
     char name[128];
     int x = 0, z = 0;
     if (sscanf(spec, "%127[^:]:%d,%d", name, &x, &z) < 1) {
-        done = TRUE;
+        state = 2;
         return;
     }
     const HeadlessName *map = Headless_Lookup(kHeadlessMapHeaders, kHeadlessMapHeadersCount, name);
     if (map == NULL) {
         fprintf(stderr, "[live] SIM_LIVE_WARP names %s, which isn't a map\n", name);
-        done = TRUE;
+        state = 2;
         return;
     }
     if (BusyReason(fsys) == NULL && DEBUG_WarpToCoords(map->id, x, z, DIR_SOUTH)) {
-        done = TRUE;
+        targetMap = map->id;
+        targetX = x;
+        targetZ = z;
+        state = 1;
     }
 }
 
@@ -2167,8 +2210,10 @@ static void ResultJson(LiveOut *o, FieldSystem *fsys)
                 fsys->mapMatrix != NULL && cells[i] >= 0 && cells[i] < MAP_MATRIX_MAX_SIZE
                     ? fsys->mapMatrix->data.landDataIDs[cells[i]] : 0);
         }
-        OutFmt(o, "],\"player_state\":%d}", fsys->playerAvatar != NULL
-            ? PlayerAvatar_GetPlayerState(fsys->playerAvatar) : -1);
+        OutFmt(o, "],\"player\":[%d,%d],\"player_state\":%d}",
+            fsys->playerAvatar != NULL ? PlayerAvatar_GetXPos(fsys->playerAvatar) : -1,
+            fsys->playerAvatar != NULL ? PlayerAvatar_GetZPos(fsys->playerAvatar) : -1,
+            fsys->playerAvatar != NULL ? PlayerAvatar_GetPlayerState(fsys->playerAvatar) : -1);
         OutFmt(o, ",\"weather\":%u",
             FieldOverworldState_GetWeather(SaveData_GetFieldOverworldState(fsys->saveData)));
     }
