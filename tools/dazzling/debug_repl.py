@@ -168,6 +168,37 @@ def take_shot(game, destination):
     return {"ok": True, "path": destination, "bytes": os.path.getsize(destination)}
 
 
+def run_do(game, text, shot_dir):
+    """One `do` line through repro_lib's verbs, on this session's game.
+
+    The daemon owns the process, so the verbs run here and the shell only
+    sends the line and prints the summary. Nothing about walking or
+    dialogue lives in this file.
+    """
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import repro_lib
+
+    class Session:
+        def cmd(self, obj):
+            obj = {k: v for k, v in obj.items() if k != "_expect_error"}
+            return game.command(obj, timeout=600)
+
+    def shot(name):
+        path = name if os.path.isabs(name) else os.path.join(shot_dir, name)
+        if not path.endswith(".png"):
+            path += ".png"
+        return take_shot(game, path)["path"]
+
+    result = repro_lib.play_do(Session(), text, shot=shot)
+    # The summary is the answer; the details travel too, minus the routes,
+    # which are long and which `send {"cmd":"path",...}` shows better.
+    for verb in result["results"]:
+        verb.pop("route", None)
+        verb.pop("changes", None)
+    return {"ok": result["ok"], "summary": result["summary"],
+            "results": result["results"], "changes": result["changes"]}
+
+
 def socket_request(name, request, timeout=130):
     sock_path = paths(name)[0]
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
@@ -218,6 +249,8 @@ def daemon(args):
                         reply = game.command(request["command"])
                     elif action == "shot":
                         reply = take_shot(game, request["path"])
+                    elif action == "do":
+                        reply = run_do(game, request["text"], request.get("shot_dir") or os.getcwd())
                     elif action == "stop":
                         game.close()
                         game = None
@@ -290,6 +323,23 @@ def cmd_stop(args):
     print(json.dumps(reply, indent=2, sort_keys=True))
 
 
+def cmd_do(args):
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import repro_lib
+    if args.name == "help" or not args.text or args.text.strip() == "help":
+        print(repro_lib.PLAY_HELP)
+        return
+    reply = socket_request(args.name, {"action": "do", "text": args.text,
+                                       "shot_dir": os.getcwd()}, timeout=3600)
+    if "summary" not in reply:
+        raise RuntimeError(reply.get("error", "the session couldn't run that line"))
+    print(reply["summary"])
+    if args.json:
+        print(json.dumps(reply, indent=2, sort_keys=True))
+    if not reply.get("ok"):
+        raise SystemExit(1)
+
+
 def cmd_list(_args):
     sessions = []
     for pid_path in glob.glob(PREFIX + "*.pid"):
@@ -343,6 +393,9 @@ def parser():
     stop = sub.add_parser("stop", help="cleanly stop a session")
     stop.add_argument("name"); stop.set_defaults(func=cmd_stop)
     listing = sub.add_parser("list", help="list live sessions"); listing.set_defaults(func=cmd_list)
+    do = sub.add_parser("do", help='play in plain verbs: do mygame "go 174 796; shot after" (do help lists them)')
+    do.add_argument("name"); do.add_argument("text", nargs="?"); do.add_argument("--json", action="store_true")
+    do.set_defaults(func=cmd_do)
     hidden = sub.add_parser("_daemon")
     hidden.add_argument("name"); hidden.add_argument("--game", required=True); hidden.add_argument("--save")
     hidden.add_argument("--fast-boot", action="store_true"); hidden.set_defaults(func=daemon)

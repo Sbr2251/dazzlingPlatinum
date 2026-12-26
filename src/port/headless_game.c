@@ -17,6 +17,7 @@
 #include "port/debug_field.h"
 #include "port/headless_game.h"
 #include "port/headless_battle.h"
+#include "port/headless_play.h"
 #include "port/live_reload.h"
 #include "port/sim_config_prj.h"
 
@@ -269,10 +270,13 @@ static void CmdSetVar(const char *line, char *reply, size_t cap) {
         u16 *ptr = FieldSystem_GetVarPointer(fsys, (u16)v->id);
         if (!ptr) { ErrOut(reply, cap, "var has no storage here"); return; }
         *ptr = (u16)value;
+        HeadlessPlay_NoteVar(ptr);
     } else {
         SaveData *save = SaveData_Ptr();
         if (!save) { ErrOut(reply, cap, "no save data"); return; }
-        *VarsFlags_GetVarAddress(SaveData_GetVarsFlags(save), (u16)v->id) = (u16)value;
+        u16 *ptr = VarsFlags_GetVarAddress(SaveData_GetVarsFlags(save), (u16)v->id);
+        *ptr = (u16)value;
+        HeadlessPlay_NoteVar(ptr);
     }
     snprintf(reply, cap, "{\"ok\":true}");
 }
@@ -904,7 +908,8 @@ int HeadlessGame_Command(const char *line, char *reply, size_t cap) {
         char it[128]; if (JsonStr(line, "item", it, sizeof(it))) { const HeadlessName *inm = Headless_Lookup(kHeadlessItems, kHeadlessItemsCount, it); if (inm) d.itemId = inm->id; }
         if (JsonLong(line, "item_id", &v)) d.itemId = (int)v;
         BOOL mega = FALSE; if (JsonBoolVal(line, "mega", &mega)) d.mega = mega;
-        BattleDecisions_Push(&d); snprintf(reply, cap, "{\"ok\":true,\"queued\":%d}", BattleDecisions_Count(d.battler));
+        if (strcmp(act, "clear") == 0) BattleDecisions_Clear(d.battler); else BattleDecisions_Push(&d);
+        snprintf(reply, cap, "{\"ok\":true,\"queued\":%d}", BattleDecisions_Count(d.battler));
     }
     else if (strcmp(cmd, "win_current_battle") == 0) {
         // The Application window's button, for tests: queues the win on the
@@ -920,6 +925,8 @@ int HeadlessGame_Command(const char *line, char *reply, size_t cap) {
         OutMemory(&o);
         OutFmt(&o, "}");
     }
+    else if (strcmp(cmd, "path") == 0) return HeadlessPath_Command(line, reply, cap);
+    else if (strcmp(cmd, "changes") == 0) return HeadlessChanges_Command(line, reply, cap);
     else if (strcmp(cmd, "sound") == 0) return HeadlessSound_Command(line, reply, cap);
     else if (strcmp(cmd, "start_battle") == 0) return HeadlessBattle_Start(line, reply, cap);
     else if (strcmp(cmd, "spawn_phenomenon") == 0) CmdSpawnPhenomenon(line, reply, cap);

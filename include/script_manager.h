@@ -174,6 +174,7 @@ void FieldSystem_RunScript(FieldSystem *fieldSystem, u16 scriptID);
 BOOL FieldSystem_RunInitScript(FieldSystem *fieldSystem, u8 param1);
 // Includes field scripts suspended under a child task, such as a map warp.
 BOOL ScriptManager_IsScriptRunning(FieldSystem *fieldSystem);
+ScriptManager *ScriptManager_GetRunning(FieldSystem *fieldSystem);
 
 // Debug script hot-reload (docs/headless_protocol.md): scripts and text are
 // loaded on demand from their NARC files for every new script context, so a

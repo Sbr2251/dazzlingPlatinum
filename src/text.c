@@ -17,6 +17,7 @@
 #include "sys_task.h"
 #include "sys_task_manager.h"
 #include "system.h"
+#include "port/headless_play.h"
 
 #include "res/fonts/pl_font.naix"
 
@@ -227,6 +228,7 @@ u8 Text_AddPrinter(const TextPrinterTemplate *template, u32 renderDelay, TextPri
 #endif
 
     printer->template = *template;
+    HeadlessPlay_NoteText(printer->template.toPrint.string);
     printer->template.toPrint.raw = String_GetData(printer->template.toPrint.string);
     printer->callback = callback;
 

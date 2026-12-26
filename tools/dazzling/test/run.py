@@ -1217,6 +1217,110 @@ def run_scenario(path, game_path, record=False, timeout=600, work_root=None, moc
                                 idx, step,
                                 f"advance_dialogue missing expected text {needle!r} in transcript ({len(transcript)} lines): {transcript}",
                                 client.last_state, client.last_screenshot)
+                elif "go" in step or "until" in step or "expect_changes" in step or "changes" in step:
+                    # The play verbs (docs/headless_protocol.md), through
+                    # repro_lib so scenarios, scripts and `debug_repl.py do`
+                    # all walk and wait in exactly one way.
+                    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+                    import repro_lib as _play
+                    if "changes" in step:
+                        cfg = step["changes"] if isinstance(step["changes"], dict) else {}
+                        begun = _play.play_changes_begin(client, everything=bool(cfg.get("everything")))
+                        if not begun.get("ok"):
+                            raise ScenarioFailure(idx, step, begun.get("error", "couldn't start a recording"),
+                                                  client.last_state, client.last_screenshot)
+                        client._changes_recording = begun.get("id")
+                    elif "go" in step:
+                        cfg = step["go"] if isinstance(step["go"], dict) else {"target": step["go"]}
+                        target = cfg.get("target")
+                        if target is None:
+                            target = {k: v for k, v in cfg.items()
+                                      if k in ("x", "z", "localid", "object", "warp", "door", "exit", "map", "bridge")}
+                        result = _play.play_go(client, target,
+                                               max_frames=int(cfg.get("timeout_frames", 60000)),
+                                               keep_going=bool(cfg.get("keep_going")),
+                                               avoid=cfg.get("avoid"))
+                        wanted = cfg.get("expect_reason")
+                        if wanted:
+                            if result["reason"] != wanted:
+                                raise ScenarioFailure(idx, step, f"go stopped because {result['reason']!r} "
+                                                      f"({result['message']}), not {wanted!r}", result["state"], client.last_screenshot)
+                        elif not result["ok"]:
+                            raise ScenarioFailure(idx, step, f"go {target}: {result['message']}",
+                                                  result["state"], client.last_screenshot)
+                    elif "until" in step:
+                        cfg = step["until"]
+                        if isinstance(cfg, dict) and "condition" in cfg:
+                            condition, frames = cfg["condition"], int(cfg.get("max", cfg.get("timeout_frames", 600)))
+                            keys = cfg.get("keys")
+                        else:
+                            condition, frames, keys = cfg, int(step.get("timeout_frames", step.get("max", 600))), step.get("keys")
+                        result = _play.play_until(client, condition, frames=frames, keys=keys)
+                        if step.get("expect_timeout"):
+                            if result["met"]:
+                                raise ScenarioFailure(idx, step, f"until {condition} held, and the scenario expected it not to",
+                                                      result["state"], client.last_screenshot)
+                        elif not result["met"]:
+                            raise ScenarioFailure(idx, step, f"until {condition}: {result['message']}",
+                                                  result["state"], client.last_screenshot)
+                    else:
+                        # {"expect_changes": {"vars": {"VAR_ARC2_PROGRESS": [29, 31]},
+                        #  "flags": ["FLAG_X"], "items": {"ITEM_TM86": 1}, "texts": ["..."],
+                        #  "absent_vars": [...]}}  -- an absent variable is how a story
+                        # that never advanced fails, instead of passing quietly.
+                        want = step["expect_changes"] or {}
+                        report = _play.play_report(client, recording=getattr(client, "_changes_recording", None))
+                        if not report.get("ok"):
+                            raise ScenarioFailure(idx, step, report.get("error", "no change report"),
+                                                  client.last_state, client.last_screenshot)
+                        changes = report.get("changes") or {}
+                        problems = []
+                        by_name = {v["name"]: v for v in changes.get("vars") or []}
+                        for name, expected in (want.get("vars") or {}).items():
+                            got = by_name.get(name)
+                            if got is None:
+                                problems.append(f"{name} never changed (expected {expected}); "
+                                                f"the report has {sorted(by_name) or 'no variables'}")
+                            elif isinstance(expected, (list, tuple)) and [got["from"], got["to"]] != list(expected):
+                                problems.append(f"{name} went {got['from']} -> {got['to']}, not {list(expected)}")
+                            elif not isinstance(expected, (list, tuple)) and got["to"] != expected:
+                                problems.append(f"{name} ended at {got['to']}, not {expected}")
+                        for name in want.get("absent_vars") or []:
+                            if name in by_name:
+                                problems.append(f"{name} changed ({by_name[name]}) and shouldn't have")
+                        flags = {f["name"]: f for f in changes.get("flags") or []}
+                        for name in want.get("flags") or []:
+                            if name not in flags:
+                                problems.append(f"{name} never changed")
+                        items = {i["name"]: i for i in changes.get("items") or []}
+                        for name, expected in (want.get("items") or {}).items():
+                            got = items.get(name)
+                            if got is None or got["to"] != expected:
+                                problems.append(f"{name} is {got['to'] if got else 'unchanged'}, not {expected}")
+                        if "money" in want and (changes.get("money") or {}).get("to") != want["money"]:
+                            problems.append(f"money is {changes.get('money')}, not {want['money']}")
+                        if "badges" in want:
+                            earned = [b["name"] for b in changes.get("badges") or [] if b["earned"]]
+                            for name in want["badges"]:
+                                if name not in earned:
+                                    problems.append(f"{name} wasn't earned (earned: {earned})")
+                        if "battles" in want and len(changes.get("battles") or []) != want["battles"]:
+                            problems.append(f"{len(changes.get('battles') or [])} battles, not {want['battles']}")
+                        if "result" in want:
+                            results = [b.get("result") for b in changes.get("battles") or []]
+                            if want["result"] not in results:
+                                problems.append(f"no battle {want['result']} (results: {results})")
+                        said = "\n".join(t["text"] if isinstance(t, dict) else t
+                                         for t in changes.get("texts") or [])
+                        for needle in want.get("texts") or []:
+                            if needle.lower() not in said.lower():
+                                problems.append(f"nothing said {needle!r}")
+                        if want.get("map") and (changes.get("place") or {}).get("to", {}).get("map") != want["map"]:
+                            problems.append(f"the player ended in {(changes.get('place') or {}).get('to')}, not {want['map']}")
+                        if problems:
+                            raise ScenarioFailure(idx, step, "expect_changes: " + "; ".join(problems)
+                                                  + "\n  changed: " + "; ".join(_play.format_changes(report, full=True)),
+                                                  client.last_state, client.last_screenshot)
                 elif "walk_to" in step:
                     wt = step["walk_to"] if isinstance(step["walk_to"], dict) else {}
                     tx, tz = int(wt["x"]), int(wt["z"])

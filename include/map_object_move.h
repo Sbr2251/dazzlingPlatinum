@@ -31,6 +31,7 @@ void MapObject_AddVecToPos(MapObject *mapObj, const VecFx32 *vec);
 void MapObject_MovePosInDir(MapObject *mapObj, int dir, fx32 distance);
 int MapObject_RecalculateObjectHeight(MapObject *mapObj);
 int MapObject_SetTileBehaviors(MapObject *mapObj);
+void MapObject_UpdateElevatedBridgeStatus(MapObject *mapObj, u8 currTileBehavior);
 void VecFx32_StepDirection(int param0, VecFx32 *vec, fx32 val);
 void VecFx32_SetPosFromMapCoords(int x, int z, VecFx32 *outVec);
 void sub_02064464(MapObject *mapObj);

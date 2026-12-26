@@ -53,6 +53,8 @@ Checks:
   wide_save        the start menu's save windows keep their classic distance
                    from the screen edges in the wide layout, without widening
                    ordinary field dialogue (tools/dazzling/test/test_wide_save.py)
+  protocol_docs    every command the game and the simulator accept appears in
+                   docs/headless_protocol.md, in its {"cmd":"..."} form
   map_integrity    Matrix 0 checks: unassigned chunk headers (Mystery Zone),
                    walkable-seam altitude jumps, missing BMD0 material textures
                    in areaData's texture set, and unswimmable interior water
@@ -1315,6 +1317,37 @@ def check_wide_save(root):
     return [line for line in (r.stdout + r.stderr).splitlines() if line.strip()] if r.returncode else []
 
 
+def check_protocol_docs(root):
+    """The dispatchers are the list of commands, so nobody has to keep a
+    second one by hand. A command that exists and isn't documented is a
+    tool the next tester rebuilds from scratch, which is how thirteen of
+    them went missing."""
+    sources = ["src/port/headless_game.c",
+               "subprojects/libntr/libraries/sim/src/sim_headless_control.cpp"]
+    accepted = {}
+    for rel in sources:
+        path = os.path.join(root, rel)
+        if not os.path.exists(path):
+            continue
+        for i, line in enumerate(read_lines(path), 1):
+            for name in re.findall(r'strcmp\(cmd,\s*"([a-z0-9_]+)"\)', line):
+                accepted.setdefault(name, (rel, i))
+            for name in re.findall(r'\bcmd\s*==\s*"([a-z0-9_]+)"', line):
+                accepted.setdefault(name, (rel, i))
+    doc_path = os.path.join(root, "docs", "headless_protocol.md")
+    if not os.path.exists(doc_path):
+        return [f"protocol_docs: {doc_path}: the protocol document is missing"]
+    with open(doc_path, encoding="utf-8", errors="replace") as f:
+        doc = f.read()
+    errs = []
+    for name, (rel, line) in sorted(accepted.items()):
+        if not re.search(r'"cmd"\s*:\s*"' + re.escape(name) + r'"', doc):
+            errs.append(f'protocol_docs: {rel}:{line}: command "{name}" is accepted '
+                        f'and undocumented; add a {{"cmd":"{name}", ...}} row to '
+                        "docs/headless_protocol.md")
+    return errs
+
+
 CHECKS = {
     "admin_win": check_admin_win,
     "battle_scripts": check_battle_scripts,
@@ -1341,6 +1374,7 @@ CHECKS = {
     "canalave_harbor_trees": check_canalave_harbor_trees,
     "poketch_unload": check_poketch_unload,
     "dialogue_scroll": check_dialogue_scroll,
+    "protocol_docs": check_protocol_docs,
 }
 
 def main(argv=None):
