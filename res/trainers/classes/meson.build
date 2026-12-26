@@ -120,6 +120,16 @@ foreach trainer_class : trainer_class_dirnames
         trainer_back_scan_png += files(trainer_class / 'back_scan.png')
     endif
 
+endforeach
+
+# A trainer can have a personal cut-in while sharing a battle class.
+portrait_dirs = trainer_class_dirnames
+foreach leader : ['saros', 'kahn', 'indra']
+    if not portrait_dirs.contains(leader)
+        portrait_dirs += leader
+    endif
+endforeach
+foreach trainer_class : portrait_dirs
     if fs.exists(trainer_class / 'mugshot.png')
         if frontier_brains.contains(trainer_class)
             trainer_encounter_frontier_png += files(trainer_class / 'mugshot.png')

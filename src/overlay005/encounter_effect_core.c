@@ -2752,7 +2752,7 @@ typedef struct GymLeaderEncounterParam {
     u32 trainerID;
     u16 trainerClass;
     u16 unused; // this was likely meant to be a flip flag
-    // The rest are NARC indices
+    // Portrait and banner NARC indices
     u8 mugshotPlttIdx;
     u8 mugshotTileIdx;
     u8 mugshotCellIdx;
@@ -2760,7 +2760,7 @@ typedef struct GymLeaderEncounterParam {
     u8 bannerPlttIdx;
     u8 bannerTileIdx;
     u8 bannerTilemapIdx;
-    u8 padding;
+    u8 fixedBanner;
 } GymLeaderEncounterParam;
 
 #define GYM_LEADER(NAME) (TRAINER_CLASS_LEADER_##NAME - TRAINER_CLASS_LEADER_ROARK)
@@ -2778,7 +2778,6 @@ static const GymLeaderEncounterParam sGymLeaderEncounterParams[8] = {
         .bannerPlttIdx = leader_roark_banner_NCLR,
         .bannerTileIdx = leader_roark_banner_NCGR,
         .bannerTilemapIdx = leader_roark_banner_NSCR,
-        .padding = 0,
     },
     {
         .endX = 214 * FX32_ONE,
@@ -2792,7 +2791,6 @@ static const GymLeaderEncounterParam sGymLeaderEncounterParams[8] = {
         .bannerPlttIdx = leader_gardenia_banner_NCLR,
         .bannerTileIdx = leader_gardenia_banner_NCGR,
         .bannerTilemapIdx = leader_gardenia_banner_NSCR,
-        .padding = 0,
     },
     {
         .endX = 214 * FX32_ONE,
@@ -2806,7 +2804,6 @@ static const GymLeaderEncounterParam sGymLeaderEncounterParams[8] = {
         .bannerPlttIdx = leader_wake_banner_NCLR,
         .bannerTileIdx = leader_wake_banner_NCGR,
         .bannerTilemapIdx = leader_wake_banner_NSCR,
-        .padding = 0,
     },
     {
         .endX = 214 * FX32_ONE,
@@ -2820,7 +2817,6 @@ static const GymLeaderEncounterParam sGymLeaderEncounterParams[8] = {
         .bannerPlttIdx = leader_maylene_banner_NCLR,
         .bannerTileIdx = leader_maylene_banner_NCGR,
         .bannerTilemapIdx = leader_maylene_banner_NSCR,
-        .padding = 0,
     },
     {
         .endX = 214 * FX32_ONE,
@@ -2834,7 +2830,6 @@ static const GymLeaderEncounterParam sGymLeaderEncounterParams[8] = {
         .bannerPlttIdx = leader_fantina_banner_NCLR,
         .bannerTileIdx = leader_fantina_banner_NCGR,
         .bannerTilemapIdx = leader_fantina_banner_NSCR,
-        .padding = 0,
     },
     {
         .endX = 214 * FX32_ONE,
@@ -2848,7 +2843,6 @@ static const GymLeaderEncounterParam sGymLeaderEncounterParams[8] = {
         .bannerPlttIdx = leader_candice_banner_NCLR,
         .bannerTileIdx = leader_candice_banner_NCGR,
         .bannerTilemapIdx = leader_candice_banner_NSCR,
-        .padding = 0,
     },
     {
         .endX = 214 * FX32_ONE,
@@ -2862,7 +2856,6 @@ static const GymLeaderEncounterParam sGymLeaderEncounterParams[8] = {
         .bannerPlttIdx = leader_byron_banner_NCLR,
         .bannerTileIdx = leader_byron_banner_NCGR,
         .bannerTilemapIdx = leader_byron_banner_NSCR,
-        .padding = 0,
     },
     {
         .endX = 214 * FX32_ONE,
@@ -2876,7 +2869,6 @@ static const GymLeaderEncounterParam sGymLeaderEncounterParams[8] = {
         .bannerPlttIdx = leader_volkner_banner_NCLR,
         .bannerTileIdx = leader_volkner_banner_NCGR,
         .bannerTilemapIdx = leader_volkner_banner_NSCR,
-        .padding = 0,
     },
 };
 
@@ -3097,7 +3089,7 @@ static BOOL EncounterEffect_GymLeader(EncounterEffect *encEffect, enum HeapID he
         Sprite_SetDrawFlag(leaderEncEffect->mugshotSprite, FALSE);
         ov5_021E5128(&leaderEncEffect->unk_250, &leaderEncEffect->unk_44, &leaderEncEffect->unk_1E4[1], FX32_CONST(72), FX32_CONST(74), heapID);
 
-        EncounterEffect_BlendTrainerSpritePltt(leaderEncEffect->mugshotSprite, heapID, param->trainerClass, 14, GX_RGB(0, 0, 0));
+        EncounterEffect_BlendMugshotPltt(leaderEncEffect->mugshotSprite, heapID, param->mugshotPlttIdx, 14, GX_RGB(0, 0, 0));
 
         leaderEncEffect->unk_40 = ov5_021DECEC();
 
@@ -3127,7 +3119,13 @@ static BOOL EncounterEffect_GymLeader(EncounterEffect *encEffect, enum HeapID he
         if (bg->bgs[BG_LAYER_MAIN_3].screenSize == BG_SCREEN_SIZE_512x256) {
             Bg_LoadToTilemapRect(bg, BG_LAYER_MAIN_3, Bg_GetTilemapBuffer(bg, BG_LAYER_MAIN_3), 32, 0, 32, 32);
         }
-        leaderEncEffect->unk_2F0 = 1;
+        // Keep personal emblems above the name. Only the plain streaks can
+        // scroll continuously without splitting a symbol at the screen edge.
+        if (param->fixedBanner) {
+            Bg_ScheduleScroll(bg, BG_LAYER_MAIN_3, 0, 0);
+        } else {
+            leaderEncEffect->unk_2F0 = TRUE;
+        }
 
         ov5_021DED20(encEffect, leaderEncEffect->unk_40, 6, 8, 16, GX_WND_PLANEMASK_BG0 | GX_WND_PLANEMASK_BG1 | GX_WND_PLANEMASK_BG2 | GX_WND_PLANEMASK_BG3 | GX_WND_PLANEMASK_OBJ, GX_WND_PLANEMASK_BG0 | GX_WND_PLANEMASK_BG1 | GX_WND_PLANEMASK_BG2 | GX_WND_PLANEMASK_OBJ);
 
@@ -3209,7 +3207,7 @@ static BOOL EncounterEffect_GymLeader(EncounterEffect *encEffect, enum HeapID he
         ov5_021DEF8C(&leaderEncEffect->unk_18.currentValue);
 
         if (v1 == 1) {
-            EncounterEffect_BlendTrainerSpritePltt(leaderEncEffect->mugshotSprite, heapID, param->trainerClass, 0, GX_RGB(0, 0, 0));
+            EncounterEffect_BlendMugshotPltt(leaderEncEffect->mugshotSprite, heapID, param->mugshotPlttIdx, 0, GX_RGB(0, 0, 0));
 
             BrightnessController_SetScreenBrightness(-14, GX_BLEND_PLANEMASK_BG0 | GX_BLEND_PLANEMASK_BD, BRIGHTNESS_MAIN_SCREEN);
 
@@ -3313,6 +3311,69 @@ void EncounterEffect_Rival(SysTask *task, void *param)
 
     EncounterEffect *encEffect = param;
     if (EncounterEffect_GymLeader(encEffect, HEAP_ID_FIELD1, &rival)) {
+        EncounterEffect_Finish(encEffect, task);
+    }
+}
+
+void EncounterEffect_Saros(SysTask *task, void *param)
+{
+    static const GymLeaderEncounterParam saros = {
+        .endX = 204 * FX32_ONE,
+        .trainerID = TRAINER_DUMMY_077,
+        .mugshotPlttIdx = saros_mugshot_NCLR,
+        .mugshotTileIdx = saros_mugshot_NCGR,
+        .mugshotCellIdx = saros_mugshot_cell_NCER,
+        .mugshotAnimIdx = saros_mugshot_anim_NANR,
+        .bannerPlttIdx = saros_banner_NCLR,
+        .bannerTileIdx = saros_banner_NCGR,
+        .bannerTilemapIdx = saros_banner_NSCR,
+        .fixedBanner = TRUE,
+    };
+
+    EncounterEffect *encEffect = param;
+    if (EncounterEffect_GymLeader(encEffect, HEAP_ID_FIELD1, &saros)) {
+        EncounterEffect_Finish(encEffect, task);
+    }
+}
+
+void EncounterEffect_Kahn(SysTask *task, void *param)
+{
+    static const GymLeaderEncounterParam kahn = {
+        .endX = 204 * FX32_ONE,
+        .trainerID = TRAINER_DUMMY_064,
+        .mugshotPlttIdx = kahn_mugshot_NCLR,
+        .mugshotTileIdx = kahn_mugshot_NCGR,
+        .mugshotCellIdx = kahn_mugshot_cell_NCER,
+        .mugshotAnimIdx = kahn_mugshot_anim_NANR,
+        .bannerPlttIdx = kahn_banner_NCLR,
+        .bannerTileIdx = kahn_banner_NCGR,
+        .bannerTilemapIdx = kahn_banner_NSCR,
+        .fixedBanner = TRUE,
+    };
+
+    EncounterEffect *encEffect = param;
+    if (EncounterEffect_GymLeader(encEffect, HEAP_ID_FIELD1, &kahn)) {
+        EncounterEffect_Finish(encEffect, task);
+    }
+}
+
+void EncounterEffect_Indra(SysTask *task, void *param)
+{
+    static const GymLeaderEncounterParam indra = {
+        .endX = 204 * FX32_ONE,
+        .trainerID = TRAINER_INDRA_DEPOT,
+        .mugshotPlttIdx = indra_mugshot_NCLR,
+        .mugshotTileIdx = indra_mugshot_NCGR,
+        .mugshotCellIdx = indra_mugshot_cell_NCER,
+        .mugshotAnimIdx = indra_mugshot_anim_NANR,
+        .bannerPlttIdx = indra_banner_NCLR,
+        .bannerTileIdx = indra_banner_NCGR,
+        .bannerTilemapIdx = indra_banner_NSCR,
+        .fixedBanner = TRUE,
+    };
+
+    EncounterEffect *encEffect = param;
+    if (EncounterEffect_GymLeader(encEffect, HEAP_ID_FIELD1, &indra)) {
         EncounterEffect_Finish(encEffect, task);
     }
 }
