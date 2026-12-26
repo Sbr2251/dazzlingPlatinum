@@ -53,6 +53,7 @@
 #include "overlay005/enable_poketch_task.h"
 #include "overlay005/field_cinematics.h"
 #include "overlay005/field_menu.h"
+#include "overlay005/field_phenomena.h"
 #include "overlay005/fieldmap.h"
 #include "overlay005/footprint_type.h"
 #include "overlay005/honey_tree.h"
@@ -188,6 +189,7 @@
 #include "screen_fade.h"
 #include "script_manager.h"
 #include "sound.h"
+#include "sound_playback.h"
 #include "special_encounter.h"
 #include "string_gf.h"
 #include "string_template.h"
@@ -451,6 +453,8 @@ static BOOL ScrCmd_StartLegendaryBattle(ScriptContext *ctx);
 static BOOL ScrCmd_StartTotemBattle(ScriptContext *ctx);
 static BOOL ScrCmd_RollAlphaSlot(ScriptContext *ctx);
 static BOOL ScrCmd_StartAlphaBattle(ScriptContext *ctx);
+static BOOL ScrCmd_AlphaPostWinAuraPulse(ScriptContext *ctx);
+static BOOL ScriptContext_WaitPlayerAuraPulse(ScriptContext *ctx);
 static BOOL ScrCmd_StartFatefulEncounter(ScriptContext *ctx);
 static BOOL ScrCmd_StartFirstBattle(ScriptContext *ctx);
 static BOOL ScrCmd_StartCatchingTutorial(ScriptContext *ctx);
@@ -4168,6 +4172,28 @@ static BOOL ScrCmd_StartAlphaBattle(ScriptContext *ctx)
     }
 
     Encounter_NewAlphaBattle(ctx->task, slotId, battleResultMaskPtr);
+    return TRUE;
+}
+
+static BOOL ScriptContext_WaitPlayerAuraPulse(ScriptContext *ctx)
+{
+    (void)ctx;
+    return !FieldPhenomena_IsPlayerAuraPulseActive();
+}
+
+static BOOL ScrCmd_AlphaPostWinAuraPulse(ScriptContext *ctx)
+{
+    u16 *destVar = ScriptContext_GetVarPointer(ctx);
+    int status = AlphaBattle_ConsumeLastWinStatus();
+
+    *destVar = (u16)status;
+    if (status == ALPHA_WIN_NONE) {
+        return FALSE;
+    }
+
+    FieldPhenomena_PlayPlayerAuraPulse(status == ALPHA_WIN_ROUTE_COMPLETE);
+    Sound_PlayEffect(SEQ_SE_DP_KIRAKIRA_sseq);
+    ScriptContext_Pause(ctx, ScriptContext_WaitPlayerAuraPulse);
     return TRUE;
 }
 

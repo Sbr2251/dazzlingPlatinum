@@ -53,8 +53,11 @@
 #include "move_reminder_data.h"
 #include "overlay005/daycare.h"
 #include "poketch.h"
+#include "save_player.h"
 #include "savedata.h"
 #include "savedata_misc.h"
+#include "string_gf.h"
+#include "trainer_info.h"
 #include "vars_flags.h"
 
 #include "battle/battle_controller_player.h"
@@ -418,6 +421,23 @@ static void CmdSetParty(const char *line, char *reply, size_t cap) {
     if (!mon) { ErrOut(reply, cap, "could not allocate pokemon"); return; }
     Pokemon_Init(mon);
     Pokemon_InitWith(mon, species->id, (u8)level, INIT_IVS_RANDOM, FALSE, 0, OTID_NOT_SET, 0);
+    TrainerInfo *ti = SaveData_GetTrainerInfo(save);
+    if (ti != NULL && !TrainerInfo_HasNoName(ti) && TrainerInfo_Name(ti)[0] != CHAR_EOS) {
+        String *otName = TrainerInfo_NameNewString(ti, HEAP_ID_SYSTEM);
+        if (otName != NULL) {
+            Pokemon_SetValue(mon, MON_DATA_OT_NAME_STRING, otName);
+            String_Free(otName);
+        }
+        u32 otId = TrainerInfo_ID(ti);
+        u8 otGender = (u8)TrainerInfo_Gender(ti);
+        Pokemon_SetValue(mon, MON_DATA_OT_ID, &otId);
+        Pokemon_SetValue(mon, MON_DATA_OT_GENDER, &otGender);
+    } else {
+        static const charcode_t kDefaultOtName[TRAINER_NAME_LEN + 1] = {
+            CHAR_P, CHAR_l, CHAR_a, CHAR_y, CHAR_e, CHAR_r, CHAR_EOS, CHAR_EOS
+        };
+        Pokemon_SetValue(mon, MON_DATA_OT_NAME, kDefaultOtName);
+    }
     u32 held = (u32)item->id;
     Pokemon_SetValue(mon, MON_DATA_HELD_ITEM, &held);
     BOOL ok = TRUE;

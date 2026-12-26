@@ -8528,15 +8528,16 @@
     {
       "id": "BattleStrings_Text_TotemAuraFlared",
       "en_US": [
-        "Totem {STRVAR_1 1, 0, 0}'s aura flared to life!\n",
-        "ATTACK DEFENSE SPEED SP.ATK SP.DEF rose!"
+        "Totem {STRVAR_1 1, 0, 0}'s aura flared!\n",
+        "All of its stats rose!"
       ]
     },
     {
       "id": "BattleStrings_Text_TotemAuraFlaredBoosted",
       "en_US": [
-        "Totem {STRVAR_1 1, 0, 0}'s aura flared to life!\n",
-        "ATTACK and DEFENSE rose sharply! SPEED SP.ATK SP.DEF rose!"
+        "Totem {STRVAR_1 1, 0, 0}'s aura surged!\n",
+        "Atk & Def rose sharply, and\f",
+        "its other stats rose!"
       ]
     },
     {

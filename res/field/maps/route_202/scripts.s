@@ -800,6 +800,25 @@ Route202_AlphaEncounter:
     Message Route202_Text_AlphaBackedOff
     WaitABPadPress
     CloseMessage
+    AlphaPostWinAuraPulse VAR_RESULT
+    GoToIfEq VAR_RESULT, 1, Route202_AlphaResonance
+    GoToIfEq VAR_RESULT, 2, Route202_AlphaAuraUnlocked
+    ReleaseAll
+    End
+
+Route202_AlphaResonance:
+    Message Route202_Text_AlphaResonance
+    WaitABPadPress
+    CloseMessage
+    ReleaseAll
+    End
+
+Route202_AlphaAuraUnlocked:
+    PlayFanfare SEQ_FANFA4_sseq
+    WaitFanfare
+    Message Route202_Text_AlphaAuraUnlocked
+    WaitABPadPress
+    CloseMessage
     ReleaseAll
     End
 

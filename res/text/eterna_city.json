@@ -434,6 +434,13 @@
       ]
     },
     {
+      "id": "EternaCity_Text_Arc2GariusPlayerLost",
+      "en_US": [
+        "{STRVAR_1 3, 0, 0}: Hmph. Not quite ready yet,\n",
+        "huh? Patch up and keep moving.\r"
+      ]
+    },
+    {
       "id": "EternaCity_Text_Arc2GariusRowanCalled",
       "en_US": [
         "{STRVAR_1 3, 0, 0}: Rowan called.\n",

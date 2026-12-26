@@ -4323,7 +4323,7 @@ static void Task_TrainerShowMoveSelectMenu(SysTask *task, void *data)
     BattleContext *battleCtx = BattleSystem_GetBattleContext(moveSelectMenuData->battleSys);
 
     if ((battleType & (BATTLE_TYPE_TRAINER | BATTLE_TYPE_ROAMER))
-        || (BattleSystem_GetBattleStatusMask(moveSelectMenuData->battleSys) & BATTLE_STATUS_FIRST_BATTLE)
+        || (BattleSystem_GetBattleStatusMask(moveSelectMenuData->battleSys) & (BATTLE_STATUS_FIRST_BATTLE | BATTLE_STATUS_TOTEM | BATTLE_STATUS_ALPHA))
         || BattleSystem_GetBattlerSide(moveSelectMenuData->battleSys, moveSelectMenuData->battler) == BATTLER_US) {
         action = TrainerAI_Main(moveSelectMenuData->battleSys, moveSelectMenuData->battler);
 

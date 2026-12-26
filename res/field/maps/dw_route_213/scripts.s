@@ -67,15 +67,24 @@ DWRoute213_EntryScene:
     GoToIfNe VAR_0x8005, ENTRY_Z, DWRoute213_End
     GoToIfSet FLAG_TOTEM_LAPRAS_DEFEATED, DWRoute213_End
     LockAll
-    // The rift drops the player among the trees at (20,12); step out to (17,12), beside Cyrus (16,12)
+    // Step out from (20,12) into the unobstructed clearing at (19,12). On the first entry, Cyrus steps east
+    // from (16,12) out from behind the foreground tree at (16..17,13) to (18,12) to meet the player, then
+    // steps aside to (17,11) so the 1-tile entry corridor (18..20,12) stays clear.
     WaitTime 20, VAR_RESULT
+    GoToIfSet FLAG_ARC2_RAID_B, DWRoute213_EntryPlayerOnly
     ApplyMovement LOCALID_PLAYER, DWRoute213_Movement_StepOutOfTrees
+    ApplyMovement LOCALID_CYRUS, DWRoute213_Movement_CyrusStepClear
     WaitMovement
-    GoToIfSet FLAG_ARC2_RAID_B, DWRoute213_EntryEnd
     SetFlag FLAG_ARC2_RAID_B
     Message DWRoute213_Text_CyrusThereWasALake
     WaitButton
     CloseMessage
+    ApplyMovement LOCALID_CYRUS, DWRoute213_Movement_CyrusStepAside
+    WaitMovement
+    GoTo DWRoute213_EntryEnd
+DWRoute213_EntryPlayerOnly:
+    ApplyMovement LOCALID_PLAYER, DWRoute213_Movement_StepOutOfTrees
+    WaitMovement
 DWRoute213_EntryEnd:
     ReleaseAll
     End
@@ -121,7 +130,7 @@ DWRoute213_Totem:
     FadeScreenIn FADE_SCREEN_SPEED_FAST, COLOR_WHITE
     WaitFadeScreen
     WaitCry
-    PlayBattleMusic BATTLE_WILD_POKEMON_sseq
+    PlayBattleMusic BATTLE_LAKE_GUARDIAN_sseq
     StartTotemBattle TOTEM_ENCOUNTER_LAPRAS
     CheckWonBattle VAR_RESULT
     GoToIfEq VAR_RESULT, FALSE, DWRoute213_TotemLost
@@ -135,7 +144,7 @@ DWRoute213_Totem:
     BufferPlayerName 0
     PlaySE SEQ_SE_DP_KIRAKIRA_sseq
     Message DWRoute213_Text_GotCalmShard
-    WaitFanfare
+    WaitSE SEQ_SE_DP_KIRAKIRA_sseq
     WaitButton
     Message DWRoute213_Text_CyrusYouFixedItAnyway
     WaitButton
@@ -255,6 +264,19 @@ DWRoute213_Movement_FaceEast:
 
     .balign 4, 0
 DWRoute213_Movement_StepOutOfTrees:
-    WalkNormalWest 3
+    WalkNormalWest 1
     FaceWest
+    EndMovement
+
+    .balign 4, 0
+DWRoute213_Movement_CyrusStepClear:
+    WalkNormalEast 2
+    FaceEast
+    EndMovement
+
+    .balign 4, 0
+DWRoute213_Movement_CyrusStepAside:
+    WalkNormalWest 1
+    WalkNormalNorth 1
+    FaceSouth
     EndMovement

@@ -606,13 +606,17 @@ static void WideDrawIconGlyph(WideCanvas *c, const u8 *chars, int tileX, int til
     }
 }
 
-static void WideDrawTextColor(WideCanvas *c, BgConfig *bgConfig, const String *str, int x, int y, int maxW, int maxH, u8 fg, u8 shadow)
+static void WideDrawTextColorCropped(WideCanvas *c, BgConfig *bgConfig, const String *str, int x, int y, int srcY, int maxW, int maxH, u8 fg, u8 shadow)
 {
     Window win;
     int wTiles = (maxW + 7) / 8;
-    int hTiles = (maxH + 7) / 8;
+    int totalH = srcY + maxH;
+    int hTiles = (totalH + 7) / 8;
+    if (hTiles < 2) {
+        hTiles = 2;
+    }
 
-    if (wTiles <= 0 || hTiles <= 0) {
+    if (wTiles <= 0 || hTiles <= 0 || maxW <= 0 || maxH <= 0) {
         return;
     }
 
@@ -626,12 +630,20 @@ static void WideDrawTextColor(WideCanvas *c, BgConfig *bgConfig, const String *s
 
     const u8 *pixels = win.pixels;
     int drawW = maxW < wTiles * 8 ? maxW : wTiles * 8;
-    int drawH = maxH < hTiles * 8 ? maxH : hTiles * 8;
+    int maxSrcY = hTiles * 8;
+    int drawH = maxH;
+    if (srcY + drawH > maxSrcY) {
+        drawH = maxSrcY - srcY;
+    }
 
     for (int j = 0; j < drawH; j++) {
+        int sy = srcY + j;
+        if (sy < 0) {
+            continue;
+        }
         for (int i = 0; i < drawW; i++) {
-            int tile = (j / 8) * wTiles + (i / 8);
-            u8 b = pixels[tile * TILE_SIZE_4BPP + (j % 8) * 4 + (i % 8) / 2];
+            int tile = (sy / 8) * wTiles + (i / 8);
+            u8 b = pixels[tile * TILE_SIZE_4BPP + (sy % 8) * 4 + (i % 8) / 2];
             u8 col = (i & 1) ? (b >> 4) : (b & 0xF);
             if (col != 0) {
                 WidePlot(c, x + i, y + j, col);
@@ -640,6 +652,11 @@ static void WideDrawTextColor(WideCanvas *c, BgConfig *bgConfig, const String *s
     }
 
     Window_Remove(&win);
+}
+
+static void WideDrawTextColor(WideCanvas *c, BgConfig *bgConfig, const String *str, int x, int y, int maxW, int maxH, u8 fg, u8 shadow)
+{
+    WideDrawTextColorCropped(c, bgConfig, str, x, y, 0, maxW, maxH, fg, shadow);
 }
 
 static void WideDrawText(WideCanvas *c, BgConfig *bgConfig, const String *str, int x, int y, int maxW, int maxH)
@@ -793,6 +810,105 @@ static void WideDrawDoneQuestBox(WideCanvas *c, int x, int y, int w, int h)
     }
 }
 
+// Truncate an ASCII/UTF-8 string to fit within maxW pixels in FONT_SYSTEM, appending "..." ONLY when
+// the full string exceeds maxW. Prefers a word boundary when it uses >= 70% of maxW so titles like
+// "Duchess's Return" and "Alpha of the Glade" break cleanly instead of mid-word.
+static void WideTruncateToWidth(String *dst, const char *ascii, int maxW)
+{
+    WideAsciiToString(dst, ascii);
+    if (ascii == NULL || maxW <= 0 || (int)Font_CalcStringWidth(FONT_SYSTEM, dst, 0) <= maxW) {
+        return;
+    }
+
+    int len = (int)strlen(ascii);
+    char cand[96];
+    char bestChar[96];
+    char bestWord[96];
+    int bestWordW = 0;
+    bestChar[0] = '\0';
+    bestWord[0] = '\0';
+
+    for (int n = len - 1; n >= 1; n--) {
+        // Never split a multi-byte UTF-8 character (continuation bytes are 0x80..0xBF).
+        if (((unsigned char)ascii[n] & 0xC0) == 0x80) {
+            continue;
+        }
+        int trim = n;
+        while (trim > 0 && ascii[trim - 1] == ' ') {
+            trim--;
+        }
+        if (trim <= 0 || trim + 4 > (int)sizeof(cand)) {
+            continue;
+        }
+        memcpy(cand, ascii, (size_t)trim);
+        cand[trim] = '.';
+        cand[trim + 1] = '.';
+        cand[trim + 2] = '.';
+        cand[trim + 3] = '\0';
+
+        WideAsciiToString(dst, cand);
+        int w = (int)Font_CalcStringWidth(FONT_SYSTEM, dst, 0);
+        if (w <= maxW) {
+            if (bestChar[0] == '\0') {
+                memcpy(bestChar, cand, (size_t)(trim + 4));
+            }
+            if (ascii[n] == ' ') {
+                memcpy(bestWord, cand, (size_t)(trim + 4));
+                bestWordW = w;
+                break;
+            }
+        }
+    }
+
+    if (bestWord[0] != '\0' && bestWordW * 100 >= maxW * 70) {
+        WideAsciiToString(dst, bestWord);
+    } else if (bestChar[0] != '\0') {
+        WideAsciiToString(dst, bestChar);
+    } else {
+        WideAsciiToString(dst, "...");
+    }
+}
+
+static void WideFormatCompactBadge(String *tmpStr, const SideQuestStatus *q)
+{
+    char buf[32];
+    if (q->target > 0) {
+        snprintf(buf, sizeof(buf), "%u/%u", (unsigned)q->progress, (unsigned)q->target);
+        WideAsciiToString(tmpStr, buf);
+        return;
+    }
+
+    const char *reward = q->def->rewardName != NULL ? q->def->rewardName : "";
+    WideAsciiToString(tmpStr, reward);
+    if ((int)Font_CalcStringWidth(FONT_SYSTEM, tmpStr, 0) <= 38) {
+        return;
+    }
+
+    int firstLen = 0;
+    while (reward[firstLen] != '\0' && reward[firstLen] != ' ' && firstLen < (int)sizeof(buf) - 2) {
+        firstLen++;
+    }
+    memcpy(buf, reward, (size_t)firstLen);
+    buf[firstLen] = '\0';
+    WideAsciiToString(tmpStr, buf);
+    if ((int)Font_CalcStringWidth(FONT_SYSTEM, tmpStr, 0) <= 38) {
+        return;
+    }
+
+    for (int n = firstLen - 1; n >= 1; n--) {
+        if (((unsigned char)reward[n] & 0xC0) == 0x80) {
+            continue;
+        }
+        memcpy(buf, reward, (size_t)n);
+        buf[n] = '.';
+        buf[n + 1] = '\0';
+        WideAsciiToString(tmpStr, buf);
+        if ((int)Font_CalcStringWidth(FONT_SYSTEM, tmpStr, 0) <= 36) {
+            return;
+        }
+    }
+}
+
 static void WideDrawSideQuests(WideCanvas *canvas, TownMapAppData *appData, const SideQuestStatus *quests, int numQuests, int x, int y, int w, int maxH)
 {
     if (numQuests <= 0 || maxH < 18) {
@@ -829,7 +945,9 @@ static void WideDrawSideQuests(WideCanvas *canvas, TownMapAppData *appData, cons
 
     BOOL compact = (fullHeight > maxH);
     BOOL ultraCompact = (compactHeight > maxH);
+    int ultraH = (numQuests * 14 + (numQuests - 1) <= maxH) ? 14 : 13;
     String *str = String_Init(96, appData->heapID);
+    String *badgeStr = String_Init(32, appData->heapID);
     char buf[96];
     int curY = y;
     int endY = y + maxH;
@@ -840,74 +958,103 @@ static void WideDrawSideQuests(WideCanvas *canvas, TownMapAppData *appData, cons
         int cardH;
 
         if (q->state == SIDE_QUEST_STATE_HOLLOW) {
-            cardH = ultraCompact ? 14 : (compact ? 18 : 27);
+            cardH = ultraCompact ? ultraH : (compact ? 18 : 27);
             if (curY + cardH > endY) {
                 break;
             }
             WideDrawHollowQuestBox(canvas, x, curY, w, cardH);
-            if (compact) {
+            if (ultraCompact) {
                 snprintf(buf, sizeof(buf), "? %s", def->startLocation);
-                WideAsciiToString(str, buf);
-                WideDrawTextColor(canvas, appData->bgConfig, str, x + 3, curY + (ultraCompact ? 0 : 2), w - 5, 14, WRDC_COL_SLATE, WRDC_COL_WHITE);
+                WideTruncateToWidth(str, buf, w - 5);
+                WideDrawTextColorCropped(canvas, appData->bgConfig, str, x + 3, curY + 1, 2, w - 5, cardH - 2, WRDC_COL_SLATE, WRDC_COL_WHITE);
+            } else if (compact) {
+                snprintf(buf, sizeof(buf), "? %s", def->startLocation);
+                WideTruncateToWidth(str, buf, w - 5);
+                WideDrawTextColorCropped(canvas, appData->bgConfig, str, x + 3, curY + 2, 2, w - 5, 13, WRDC_COL_SLATE, WRDC_COL_WHITE);
             } else {
                 WideAsciiToString(str, "[?] Side Quest");
-                WideDrawTextColor(canvas, appData->bgConfig, str, x + 3, curY + 2, w - 5, 14, WRDC_COL_SLATE, WRDC_COL_WHITE);
-                WideAsciiToString(str, def->startLocation);
-                WideDrawTextColor(canvas, appData->bgConfig, str, x + 3, curY + 13, w - 5, 14, WRDC_COL_NAVY, WRDC_COL_GREY);
+                WideDrawTextColorCropped(canvas, appData->bgConfig, str, x + 3, curY + 2, 2, w - 5, 12, WRDC_COL_SLATE, WRDC_COL_WHITE);
+                WideTruncateToWidth(str, def->startLocation, w - 5);
+                WideDrawTextColorCropped(canvas, appData->bgConfig, str, x + 3, curY + 13, 2, w - 5, 12, WRDC_COL_NAVY, WRDC_COL_GREY);
             }
         } else if (q->state == SIDE_QUEST_STATE_ACTIVE) {
-            cardH = ultraCompact ? 14 : (compact ? 25 : 38);
+            cardH = ultraCompact ? ultraH : (compact ? 25 : 38);
             if (curY + cardH > endY) {
                 break;
             }
             WideDrawActiveQuestBox(canvas, x, curY, w, cardH);
             if (ultraCompact) {
-                if (q->target > 0) {
-                    snprintf(buf, sizeof(buf), "%s (%u/%u)", def->title, (unsigned)q->progress, (unsigned)q->target);
-                } else {
-                    snprintf(buf, sizeof(buf), "%s | %s", def->title, def->objective);
+                int innerLeft = x + 4;
+                int innerRight = x + w - 2;
+                int innerH = cardH - 2;
+                int srcY = (innerH >= 12) ? 2 : 3;
+
+                WideFormatCompactBadge(badgeStr, q);
+                int badgeW = (int)Font_CalcStringWidth(FONT_SYSTEM, badgeStr, 0);
+                int badgeX = innerRight - badgeW;
+                int titleMaxW = badgeX - 3 - innerLeft;
+
+                if (titleMaxW > 12) {
+                    WideTruncateToWidth(str, def->title, titleMaxW);
+                    WideDrawTextColorCropped(canvas, appData->bgConfig, str, innerLeft, curY + 1, srcY, titleMaxW, innerH, WRDC_COL_NAVY, WRDC_COL_GREY);
                 }
-                WideAsciiToString(str, buf);
-                WideDrawTextColor(canvas, appData->bgConfig, str, x + 5, curY, w - 7, 14, WRDC_COL_NAVY, WRDC_COL_GREY);
+                WideDrawTextColorCropped(canvas, appData->bgConfig, badgeStr, badgeX, curY + 1, srcY, badgeW, innerH, WRDC_COL_GOLD_DARK, WRDC_COL_GREY);
             } else if (compact) {
-                snprintf(buf, sizeof(buf), "%s | %s", def->title, def->rewardName);
-                WideAsciiToString(str, buf);
-                WideDrawTextColor(canvas, appData->bgConfig, str, x + 5, curY + 2, w - 7, 14, WRDC_COL_NAVY, WRDC_COL_GREY);
+                int innerLeft = x + 5;
+                int innerRight = x + w - 3;
+
+                WideFormatCompactBadge(badgeStr, q);
+                int badgeW = (int)Font_CalcStringWidth(FONT_SYSTEM, badgeStr, 0);
+                int badgeX = innerRight - badgeW;
+                int titleMaxW = badgeX - 3 - innerLeft;
+                if (titleMaxW > 12) {
+                    WideTruncateToWidth(str, def->title, titleMaxW);
+                    WideDrawTextColorCropped(canvas, appData->bgConfig, str, innerLeft, curY + 1, 2, titleMaxW, 11, WRDC_COL_NAVY, WRDC_COL_GREY);
+                }
+                WideDrawTextColorCropped(canvas, appData->bgConfig, badgeStr, badgeX, curY + 1, 2, badgeW + 1, 11, WRDC_COL_GOLD_DARK, WRDC_COL_GREY);
+
                 if (q->target > 0) {
                     snprintf(buf, sizeof(buf), "%s (%u/%u)", def->objective, (unsigned)q->progress, (unsigned)q->target);
                 } else {
                     snprintf(buf, sizeof(buf), "%s", def->objective);
                 }
-                WideAsciiToString(str, buf);
-                WideDrawTextColor(canvas, appData->bgConfig, str, x + 5, curY + 12, w - 7, 14, WRDC_COL_SLATE, WRDC_COL_GREY);
+                WideTruncateToWidth(str, buf, w - 8);
+                WideDrawTextColorCropped(canvas, appData->bgConfig, str, innerLeft, curY + 12, 3, w - 8, 11, WRDC_COL_SLATE, WRDC_COL_GREY);
             } else {
-                WideAsciiToString(str, def->title);
-                WideDrawTextColor(canvas, appData->bgConfig, str, x + 5, curY + 2, w - 7, 14, WRDC_COL_NAVY, WRDC_COL_GREY);
+                WideTruncateToWidth(str, def->title, w - 7);
+                WideDrawTextColorCropped(canvas, appData->bgConfig, str, x + 5, curY + 2, 2, w - 7, 12, WRDC_COL_NAVY, WRDC_COL_GREY);
                 if (q->target > 0) {
                     snprintf(buf, sizeof(buf), "%s (%u/%u)", def->objective, (unsigned)q->progress, (unsigned)q->target);
                 } else {
                     snprintf(buf, sizeof(buf), "%s", def->objective);
                 }
-                WideAsciiToString(str, buf);
-                WideDrawTextColor(canvas, appData->bgConfig, str, x + 5, curY + 13, w - 7, 14, WRDC_COL_SLATE, WRDC_COL_GREY);
+                WideTruncateToWidth(str, buf, w - 7);
+                WideDrawTextColorCropped(canvas, appData->bgConfig, str, x + 5, curY + 13, 2, w - 7, 12, WRDC_COL_SLATE, WRDC_COL_GREY);
                 snprintf(buf, sizeof(buf), "Prize: %s", def->rewardName);
-                WideAsciiToString(str, buf);
-                WideDrawTextColor(canvas, appData->bgConfig, str, x + 5, curY + 24, w - 7, 14, WRDC_COL_GOLD_DARK, WRDC_COL_GREY);
+                WideTruncateToWidth(str, buf, w - 7);
+                WideDrawTextColorCropped(canvas, appData->bgConfig, str, x + 5, curY + 24, 2, w - 7, 12, WRDC_COL_GOLD_DARK, WRDC_COL_GREY);
             }
         } else {
-            cardH = ultraCompact ? 14 : (compact ? 15 : 17);
+            cardH = ultraCompact ? ultraH : (compact ? 15 : 17);
             if (curY + cardH > endY) {
                 break;
             }
             WideDrawDoneQuestBox(canvas, x, curY, w, cardH);
-            snprintf(buf, sizeof(buf), "[OK] %s | %s", def->title, def->rewardName);
-            WideAsciiToString(str, buf);
-            WideDrawTextColor(canvas, appData->bgConfig, str, x + 6, curY + (compact ? 1 : 2), w - 8, 14, WRDC_COL_TEAL_DARK, WRDC_COL_WHITE);
+            snprintf(buf, sizeof(buf), "[OK] %s", def->title);
+            WideTruncateToWidth(str, buf, w - 7);
+            if (ultraCompact) {
+                int innerH = cardH - 2;
+                int srcY = (innerH >= 12) ? 2 : 3;
+                WideDrawTextColorCropped(canvas, appData->bgConfig, str, x + 5, curY + 1, srcY, w - 7, innerH, WRDC_COL_TEAL_DARK, WRDC_COL_WHITE);
+            } else {
+                WideDrawTextColorCropped(canvas, appData->bgConfig, str, x + 5, curY + (compact ? 1 : 2), 2, w - 7, cardH - (compact ? 2 : 4), WRDC_COL_TEAL_DARK, WRDC_COL_WHITE);
+            }
         }
 
         curY += cardH + (compact ? 1 : 2);
     }
 
+    String_Free(badgeStr);
     String_Free(str);
 }
 
@@ -1185,7 +1332,7 @@ static void WideDrawRightPanel(TownMapAppData *appData, TownMapRouteCards *rc, i
         int rows = (n + WIDE_CARD_COLS - 1) / WIDE_CARD_COLS;
         int tilesH = rows * WIDE_RDC_TILE + (rows - 1) * WIDE_RDC_GAP;
         int panelH = 2 * WIDE_RDC_INSET + WIDE_RDC_HEADER_H + tilesH;
-        int cardY = (rows >= 5 || numQuests > 0) ? 2 : 8;
+        int cardY = numQuests > 0 ? 0 : (rows >= 5 ? 2 : 8);
         BOOL badge = card->visited && card->numTiles > 0 && card->numFilled >= card->numTiles;
 
         WideDrawFrame(&canvas, 0, cardY, WIDE_CARD_W, panelH);
@@ -1268,11 +1415,42 @@ static void WideDrawRightPanel(TownMapAppData *appData, TownMapRouteCards *rc, i
         // If this location has side quests and there is room below the Route Dex Card, show them.
         // Otherwise show the location description if present.
         TownMapBlock *blk = appData->graphicsMan->hoveredBlock;
-        if (numQuests > 0 && cardBottom + 30 <= 190) {
-            int qPanelY = cardBottom + 2;
-            int qPanelH = 190 - qPanelY;
+        if (numQuests > 0 && cardBottom + 36 <= WIDE_PANEL_CANVAS_H) {
+            int qPanelY = cardBottom + 1;
+            int qPanelH = WIDE_PANEL_CANVAS_H - qPanelY;
+            int doneCount = 0;
+            for (int i = 0; i < numQuests; i++) {
+                if (quests[i].state == SIDE_QUEST_STATE_DONE) {
+                    doneCount++;
+                }
+            }
+
             WideDrawFrame(&canvas, 0, qPanelY, WIDE_CARD_W, qPanelH);
-            WideDrawSideQuests(&canvas, appData, quests, numQuests, 4, qPanelY + 4, WIDE_CARD_W - 8, qPanelH - 8);
+
+            // Section header row: "SIDE QUESTS" on the left, "done/total" counter on the right.
+            String *hdrStr = String_Init(24, appData->heapID);
+            char countBuf[16];
+            snprintf(countBuf, sizeof(countBuf), "%d/%d", doneCount, numQuests);
+            WideAsciiToString(hdrStr, countBuf);
+            int countW = (int)Font_CalcStringWidth(FONT_SYSTEM, hdrStr, 0);
+            int countX = WIDE_CARD_W - 6 - countW;
+            WideDrawTextColorCropped(&canvas, appData->bgConfig, hdrStr, countX, qPanelY + 3, 3, countW + 2, 10, WRDC_COL_GOLD_DARK, WRDC_COL_GREY);
+
+            WideAsciiToString(hdrStr, "SIDE QUESTS");
+            int hdrMaxW = countX - 4 - 5;
+            if (hdrMaxW > 8) {
+                WideDrawTextColorCropped(&canvas, appData->bgConfig, hdrStr, 5, qPanelY + 3, 3, hdrMaxW, 10, WRDC_COL_NAVY, WRDC_COL_GREY);
+            }
+            String_Free(hdrStr);
+
+            int divY = qPanelY + 13;
+            for (int i = 5; i < WIDE_CARD_W - 5; i++) {
+                WidePlot(&canvas, i, divY, WRDC_COL_TEAL_DARK);
+            }
+
+            int listY = divY + 2;
+            int listH = (qPanelY + qPanelH - 3) - listY;
+            WideDrawSideQuests(&canvas, appData, quests, numQuests, 4, listY, WIDE_CARD_W - 8, listH);
         } else if (blk != NULL && cardBottom + 48 <= 188 &&
             (blk->areaDescString != 0xFFFF || blk->landmarkDescString != 0xFFFF)) {
             int descY = cardBottom + 4;

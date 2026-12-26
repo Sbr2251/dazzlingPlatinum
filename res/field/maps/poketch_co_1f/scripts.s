@@ -171,7 +171,7 @@ PoketchCo1F_ShinxQuestOffer:
 
 PoketchCo1F_ShinxQuestComplete:
     Message PoketchCo1F_Text_ShinxQuestComplete
-    SetVar VAR_0x8004, ITEM_SILK_SCARF
+    SetVar VAR_0x8004, ITEM_TM34
     SetVar VAR_0x8005, 1
     GoToIfCannotFitItem VAR_0x8004, VAR_0x8005, VAR_RESULT, PoketchCo1F_BagIsFull
     SetFlag FLAG_SQ_JUBILIFE_SHINX_DONE

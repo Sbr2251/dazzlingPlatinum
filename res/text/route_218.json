@@ -121,9 +121,26 @@
       "id": "Route218_Text_AlphaBackedOff",
       "en_US": [
         "The Alpha Pokémon backed off into\n",
-        "the sanctuary!\r",
-        "Defeat every Alpha on this route\n",
-        "to unlock its Trainer Aura!"
+        "the sanctuary!"
+      ]
+    },
+    {
+      "id": "Route218_Text_AlphaResonance",
+      "en_US": [
+        "Your team's Poké Balls hum in\n",
+        "unison...\r",
+        "Your Trainer Aura resonates a\n",
+        "little stronger!"
+      ]
+    },
+    {
+      "id": "Route218_Text_AlphaAuraUnlocked",
+      "en_US": [
+        "Your team's Poké Balls shine in\n",
+        "perfect harmony!\r",
+        "A new Trainer Aura has resonated\n",
+        "with you!\r",
+        "Check X → AURAS to equip it!"
       ]
     }
   ]

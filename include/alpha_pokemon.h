@@ -65,9 +65,14 @@ u16 AlphaPokemon_GetCurrentSpecies(u8 slotId); // SPECIES_NONE for an unknown sl
 // entry for encounter.c to build the wild mon from. NULL for an unknown slot.
 const AlphaPokemonEntry *AlphaBattle_Begin(struct VarsFlags *varsFlags, u8 slotId);
 
+#define ALPHA_WIN_NONE           0
+#define ALPHA_WIN_NEW_UNIQUE     1
+#define ALPHA_WIN_ROUTE_COMPLETE 2
+
 // Set the slot's firstDefeatedFlag on an outright win (fleeing, losing and drawing don't
 // count) and clear the active battle either way.
 void AlphaBattle_End(struct VarsFlags *varsFlags, int resultMask);
+int AlphaBattle_ConsumeLastWinStatus(void);
 
 BOOL AlphaBattle_IsActive(BattleSystem *battleSys);
 // TRUE when the slot's firstDefeatedFlag wasn't set yet when this battle started

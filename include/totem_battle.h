@@ -1,6 +1,7 @@
 #ifndef POKEPLATINUM_TOTEM_BATTLE_H
 #define POKEPLATINUM_TOTEM_BATTLE_H
 
+#include "constants/moves.h"
 #include "constants/totem_battle.h"
 
 #include "struct_decls/battle_system.h"
@@ -11,6 +12,8 @@ typedef struct TotemPokemonConfig {
     u16 species;
     u8 level;
     u8 padding;
+    u16 heldItem;
+    u16 moves[LEARNED_MOVES_MAX];
 } TotemPokemonConfig;
 
 typedef struct TotemEncounterConfig {

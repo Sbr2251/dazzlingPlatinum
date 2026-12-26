@@ -20,6 +20,9 @@ void FieldPhenomena_OnPlayerStep(FieldSystem *fieldSystem);
 void FieldPhenomena_Update(FieldSystem *fieldSystem);
 void FieldPhenomena_Draw(FieldSystem *fieldSystem);
 
+void FieldPhenomena_PlayPlayerAuraPulse(BOOL isRouteUnlock);
+BOOL FieldPhenomena_IsPlayerAuraPulseActive(void);
+
 // Returns:
 //   1 if a phenomenon wild battle was started
 //  -1 if a phenomenon item pickup occurred (skip normal wild encounter)
