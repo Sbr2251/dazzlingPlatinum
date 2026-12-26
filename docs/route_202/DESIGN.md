@@ -75,5 +75,6 @@ python3 tools/route_202/test_route_202.py      # no game build needed
 python3 tools/route_202/playtest.py            # live walk, all five lesson rows, every hop
 ```
 
-`tools/jubilife/build_jubilife.py` and any other builder that rewrites map_data_007, map_data_015 or texture set 006 must be followed by the
-first two commands.
+Any builder that rewrites map_data_007 or replaces `r202_` pictures in texture set 006 must be followed by the first two commands.
+`tools/cities/jubilife.py` lays the trail's end in map_data_015 itself, from this route's own polygons, and leaves its pictures alone.
+Run `tools/cities/area_sets.py` last: the game loads the small sets it writes, not set 006.

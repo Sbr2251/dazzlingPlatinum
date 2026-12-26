@@ -200,17 +200,13 @@ def _weather(k):
         p.line(sx + r0 * math.cos(math.radians(a + k * 6)), sy + r0 * math.sin(math.radians(a + k * 6)),
                sx + r1 * math.cos(math.radians(a + k * 6)), sy + r1 * math.sin(math.radians(a + k * 6)), 7, 2)
     p.disc(sx, sy, 8, 7).disc(sx - 2, sy - 2, 5, 6)
-    cx = 82 + k * 3                                                   # the front moving through
+    cx = 76 + k * 6                                                   # the front moving through
     _cloud(p, cx, 34, 1.15)
     for i, x in enumerate(range(cx - 12, cx + 14, 6)):
         y = 42 + ((i + k) % 3) * 3
         p.line(x, y, x - 3, y + 7, 4, 2)
     _cloud(p, 58 + k * 2, 52, .8)
     p.r(0, 0, 128, 4, 0).r(0, 4, 128, 2, 3)
-    p.disc(10, 12, 6, 7).disc(10, 12, 4, 6)                           # legend symbols, big and wordless
-    _cloud(p, 10, 28, .55)
-    for x in (5, 10, 15):
-        p.line(x, 36, x - 2, 41, 4, 2)
     return p.a
 
 
@@ -267,8 +263,8 @@ def _skyline(k, dusk=False):
         p.disc(104, 13, 7, 6).disc(101, 11, 6, bands[1])             # a crescent moon
     else:
         p.disc(106, 12, 8, 7).disc(104, 10, 5, 6)
-    _cloud(p, 18 + k * 7, 10, .9, c=15 if dusk else 5, shade=14 if dusk else 4)
-    _cloud(p, 78 - k * 4, 17, .7, c=15 if dusk else 5, shade=14 if dusk else 4)
+    _cloud(p, 12 + k * 13, 10, .9, c=15 if dusk else 5, shade=14 if dusk else 4)
+    _cloud(p, 86 - k * 8, 17, .7, c=15 if dusk else 5, shade=14 if dusk else 4)
     for x, w, h, c in ((0, 17, 26, 1), (15, 12, 36, 0), (82, 14, 31, 0), (98, 11, 22, 1), (112, 16, 39, 0)):
         p.r(x, 58 - h, w, h, c).r(x, 58 - h, w, 3, 14 if dusk else 2)
         for wy in range(62 - h, 55, 6):
@@ -328,24 +324,26 @@ def _eye(p, open_, look=0, ring=0):
 
 
 def _eclipse():
-    """Twelve frames: the broadcast tears, the channel goes dark, and the eye takes it over."""
+    """Seventeen frames: a short tear, then the open eye for as long as the loop lasts."""
     out = []
     base = _skyline(2, dusk=True)
-    for k in range(3):                                                # interference eating the skyline
-        a = base.copy()
-        for i, y in enumerate(range(4 + k * 3, 64, 9 - k * 2)):
-            a[y:y + 2 + k] = np.roll(a[y:y + 2 + k], (8 + k * 9) * (1 if i % 2 else -1), axis=1)
-            a[y:y + 1, ::3] = 14
-        a[30 - k * 4:34 + k * 4, 20:108] = 0
-        out.append(a)
+    a = base.copy()
+    for i, y in enumerate(range(4, 64, 7)):
+        a[y:y + 3] = np.roll(a[y:y + 3], 14 * (1 if i % 2 else -1), axis=1)
+        a[y:y + 1, ::3] = 14
+    a[26:38, 20:108] = 0
+    out.append(a)
     dark = Px(128, 64, 0)
-    dark.r(14, 31, 100, 2, 14).disc(64, 32, 3, 15)                    # one violet line in the dark
+    dark.r(14, 31, 100, 2, 14).disc(64, 32, 3, 15)
     out.append(dark.a)
-    for open_, look, ring in ((3, 0, 0), (9, 0, 0), (16, 0, 1), (19, -7, 1),
-                              (19, 7, 2), (19, 0, 2), (5, 0, 2), (19, 0, 3)):
+    # Saros talks under this, so the opening is quick and everything after it is small:
+    # the iris drifts across the crowd, one slow blink, and the rings breathe.
+    for open_, look, ring in ((8, 0, 0), (17, 0, 1), (19, -4, 1), (19, -8, 2), (19, -8, 2),
+                              (19, -3, 3), (19, 2, 3), (19, 7, 2), (19, 7, 2), (19, 3, 1),
+                              (19, 0, 1), (10, 0, 1), (4, 0, 1), (12, 0, 2), (19, 0, 2)):
         p = Px(128, 64, 0)
         for x, y in ((10, 8), (24, 52), (112, 12), (104, 54), (8, 36), (120, 34)):
-            p.disc(x, y, 1.5, 14)                                     # distant sparks, not stars in a sky
+            p.disc(x, y, 1.5, 14)
         out.append(_eye(p, open_, look, ring).a)
     return out
 
@@ -358,7 +356,7 @@ def _eclipse():
 # the destination texture never changes. A script command wrapping it lets the rally cut the channel
 # over mid-scene and cut it back after. Loading by flag alone wouldn't do, because the takeover has to
 # happen while the player is watching.
-FILMS = {"jcn_screen": (_broadcast, 28), "jcn_eclipse": (_eclipse, 16)}
+FILMS = {"jcn_screen": (_broadcast, 28), "jcn_eclipse": (_eclipse, 22)}
 
 
 def textures():
@@ -381,19 +379,13 @@ def textures():
     # Platinum's road was one flat colour. The update is a breath of variation, not a pattern:
     # two broad tonal drifts whose edges step, and a few pale flecks in the aggregate.
     road.poly([(0, 0), (34, 0), (28, 14), (36, 26), (18, 34), (0, 28)], 3)
-    road.poly([(64, 64), (30, 64), (38, 48), (28, 40), (44, 32), (64, 38)], 1)
-    road.poly([(44, 0), (64, 0), (64, 16), (50, 12), (42, 18)], 1)
     for x, y in ((9, 12), (27, 7), (51, 22), (15, 41), (38, 55), (58, 47), (6, 58), (46, 36)):
         road.r(x, y, 2, 1, 4)
-    out["jcn_road"] = kit.tex(road.a, "454d5c 4d5664 535c6b 596372 7b8593")
+    out["jcn_road"] = kit.tex(road.a, "565f6c 5d6674 626b78 67707d 8a939f")
 
     kerb = Px(32, 16, 3)                                              # kerb stones, one a tile along the run
-    for x in (0, 16):
-        kerb.r(x, 0, 16, 16, 1)
-        kerb.r(x + 1, 1, 14, 14, 3)
-        kerb.r(x + 1, 1, 14, 3, 5)
-        kerb.r(x + 1, 12, 14, 3, 2)
-        kerb.r(x + 14, 1, 1, 14, 2)
+    kerb.r(0, 0, 32, 4, 5).r(0, 4, 32, 8, 3).r(0, 12, 32, 4, 2)
+    kerb.r(0, 0, 1, 16, 2)                                           # one faint joint a repeat
     out["jcn_kerb"] = kit.tex(kerb.a, "596274 7d8798 99a3b3 b6bfcc cbd2dd e0e5ec")
 
     face = Px(32, 16, 2)                                              # the kerb's vertical face, in shade
@@ -403,7 +395,7 @@ def textures():
 
     gut = Px(64, 16, 1)                                               # gutter, a dark channel beside the kerb
     gut.r(0, 0, 64, 3, 0).r(0, 3, 64, 2, 2).r(0, 12, 64, 4, 2)
-    out["jcn_gutter"] = kit.tex(gut.a, "2d333f 3d4452 4b5465 6c7688")
+    out["jcn_gutter"] = kit.tex(gut.a, "414958 4d5664 596372 798292")
 
     paint = Px(16, 16, 2)                                             # road paint, warm white and a little worn
     paint.r(0, 0, 16, 2, 1).r(0, 14, 16, 2, 1).r(3, 6, 3, 1, 1).r(11, 10, 2, 1, 1).r(7, 3, 4, 1, 3)
@@ -617,9 +609,19 @@ def _inset(outline, w):
     return out
 
 
-def _band(d, mat, outer, inner, y, run):
+# The short arms are shared surfaces, so no kerb frames them; only the main cross has one.
+SHARED_EDGES = {frozenset(e) for e in (
+    ((172, 768), (162, 768)), ((162, 768), (162, 772)), ((162, 772), (172, 772)),
+    ((177, 772), (183, 772)), ((183, 772), (183, 768)), ((183, 768), (177, 768)),
+    ((172, 778), (162, 778)), ((162, 778), (162, 782)), ((162, 782), (172, 782)),
+    ((177, 782), (183, 782)), ((183, 782), (183, 778)), ((183, 778), (177, 778)))}
+
+
+def _band(d, mat, outer, inner, y, run, skip=()):
     """The strip between two outlines, one quad an edge, u running with the world."""
     for i in range(len(outer)):
+        if frozenset((outer[i], outer[(i + 1) % len(outer)])) in skip:
+            continue
         a, b = outer[i], outer[(i + 1) % len(outer)]
         ia, ib = inner[i], inner[(i + 1) % len(inner)]
         axis = 0 if abs(b[0] - a[0]) > abs(b[1] - a[1]) else 1
@@ -631,15 +633,24 @@ def _band(d, mat, outer, inner, y, run):
 
 def streets(d):
     """Asphalt, gutter, kerb and paint for the whole road plan, clipped to this chunk."""
-    for x0, z0, x1, z1 in ROADS:
+    # One system: the main cross is asphalt with markings, the short arms to the Mart, the Center
+    # and the school are unmarked stone shared surfaces, and the south-west rectangle is just plaza.
+    for x0, z0, x1, z1 in ROADS[:3]:
         d.rect_flat("jcn_road", x0, z0, x1, z1, ROAD_Y,
                     [(x0 / 4, z0 / 4), (x0 / 4, z1 / 4), (x1 / 4, z1 / 4), (x1 / 4, z0 / 4)])
-    for outline in OUTLINES:
+    for x0, z0, x1, z1 in ROADS[3:7]:
+        d.rect_flat("jcn_sett", x0, z0, x1, z1, .992)
+    d.rect_flat("jcn_pave", 138, 790, 147, 793, GROUND)
+    for outline in OUTLINES[:1]:
         kerb, gutter = _inset(outline, .28), _inset(outline, .66)
-        _band(d, "jcn_gutter", kerb, gutter, ROAD_Y + .004, 4.0)
-        _band(d, "jcn_kerb", outline, kerb, GROUND + .006, 2.0)
+        # the gutter band's outer line is the inset, so it takes the outline's edge names
+        _band(d, "jcn_gutter", kerb, gutter, ROAD_Y + .004, 4.0,
+              skip={frozenset((kerb[i], kerb[(i + 1) % len(kerb)])) for i in range(len(kerb))
+                    if frozenset((outline[i], outline[(i + 1) % len(outline)])) in SHARED_EDGES})
+        _band(d, "jcn_kerb", outline, kerb, GROUND + .006, 2.0, skip=SHARED_EDGES)
         for i in range(len(kerb)):
-            d.face("jcn_kface", kerb[i], kerb[(i + 1) % len(kerb)], ROAD_Y, GROUND + .006)
+            if frozenset((outline[i], outline[(i + 1) % len(outline)])) not in SHARED_EDGES:
+                d.face("jcn_kface", kerb[i], kerb[(i + 1) % len(kerb)], ROAD_Y, GROUND + .006)
 
     def dash(x0, z0, x1, z1):
         d.rect_flat("jcn_paint", x0, z0, x1, z1, ROAD_Y + .012, [(0, 0), (0, 1), (1, 1), (1, 0)])
@@ -647,8 +658,7 @@ def streets(d):
     # Where a street ends, stone setts carry it into the plaza instead of the asphalt stopping dead.
     # The apron sits half a step up, the way a dropped kerb does, and no centre line runs into it.
     for x0, z0, x1, z1 in ((172, 745, 177, 746.7), (172, 793.3, 177, 795), (135, 757, 136.7, 761),
-                           (184.3, 757, 186, 761), (162, 768, 163.7, 772), (181.3, 768, 183, 772),
-                           (162, 778, 163.7, 782), (181.3, 778, 183, 782), (138, 790, 147, 793)):
+                           (184.3, 757, 186, 761)):
         d.rect_flat("jcn_sett", x0, z0, x1, z1, .985)
     # Bollards flank the walking route at the four exits, so the ends read as plaza rather than road.
     for x, z in ((172.45, 745.7), (176.55, 745.7), (172.45, 794.3), (176.55, 794.3),
@@ -656,18 +666,15 @@ def streets(d):
         if d.inside(x, z):
             d.rect_flat("jcn_shade", x - .3, z - .2, x + .3, z + .32, .992, [(0, 0), (0, 1), (1, 1), (1, 0)])
             with d.p.at(x - d.ox, .985, z - d.oz):
-                d.p.tube("jcn_metal", [(.13, 0), (.13, .08), (.09, .14), (.09, .62), (.12, .68), (.001, .76)],
-                         n=10, rate=(.2, 1))
+                d.p.tube("jcn_cap", [(.17, 0), (.17, .07), (.125, .13), (.125, .72), (.15, .78),
+                                     (.15, .86), (.001, .94)], n=10, rate=(.125, 1))
 
-    # Centre lines on every street, broken at junctions, crossings and aprons.
+    # Centre lines on the main cross only, broken at junctions, crossings and aprons.
     for z in (748.6, 750.8, 752.8, 786.2, 788.4, 790.6):
         dash(174.42, z, 174.58, z + 1.1)
-    for zc, runs in ((759, [(138.4, 167.8), (180.4, 182.2)]),
-                     (770, [(165.4, 168.6)]),
-                     (780, [(165.4, 168.6)])):
-        for a, b in runs:
-            for x in np.arange(a, b, 2.2):
-                dash(x, zc - .08, x + 1.1, zc + .08)
+    for a, b in ((138.4, 167.8), (180.4, 182.2)):
+        for x in np.arange(a, b, 2.2):
+            dash(x, 758.92, x + 1.1, 759.08)
 
     def across_avenue(zc):
         """A zebra over the avenue. Stripes run with the traffic and stop at the kerb."""
@@ -686,10 +693,7 @@ def streets(d):
     across_street(170.2, 757, 761)
     across_street(178.8, 757, 761)
     across_avenue(766.7)
-    across_street(170.2, 768, 772)
     across_avenue(776.7)
-    across_street(170.2, 778, 782)
-    across_avenue(783.6)
 
 
 def lamp(d, x, z):
@@ -742,22 +746,22 @@ def fountain_water(d, cx, cz):
 
 def flower_bed(d, x0, z0, x1, z1, flip=False, kind=""):
     """A raised stone planter in the same language as the city's shrub boxes."""
-    d.rect_flat("jcn_shade", x0 - .08, z0 - .05, x1 + .1, z1 + .16, GROUND + .01,
+    d.rect_flat("jcn_shade", x0 - .14, z0 - .08, x1 + .18, z1 + .26, GROUND + .012,
                 [(0, 0), (0, 1), (1, 1), (1, 0)])
     w, dep = x1 - x0, z1 - z0
     d.box("jcn_kface", w, .30, dep, GROUND, (x0 + x1) / 2, (z0 + z1) / 2)
-    d.box("jcn_kerb", w + .1, .07, dep + .1, GROUND + .30, (x0 + x1) / 2, (z0 + z1) / 2)
+    d.box("jcn_kface", w + .08, .06, dep + .08, GROUND + .30, (x0 + x1) / 2, (z0 + z1) / 2)
     m = .13
     u = (1, 0) if flip else (0, 1)
     d.rect_flat("jcn_bed" + kind, x0 + m, z0 + m, x1 - m, z1 - m, GROUND + .375,
                 [(u[0], 0), (u[0], 1), (u[1], 1), (u[1], 0)])
-    n = max(1, round(w / .9))
+    n = max(1, round(w / .75))
     rows = 2 if dep > .95 else 1
     for r in range(rows):
         for i in range(n):
             x = x0 + w * (i + .5) / n + (.08 if r else -.05)
             z = z0 + dep * (r + .5) / rows
-            cw, h = .76, .44
+            cw, h = .98, .58
             d.quad("jcn_clump" + kind, [(x - cw / 2, 1.36 + h, z - .07), (x - cw / 2, 1.36, z + .05),
                                         (x + cw / 2, 1.36, z + .05), (x + cw / 2, 1.36 + h, z - .07)],
                    [(1, 0), (1, 1), (0, 1), (0, 0)] if (i + r + flip) % 2 else None, (0, .35, 1))
@@ -839,11 +843,13 @@ def build(cid, defs):
         if d.inside(cx, cz):
             fountain_water(d, cx, cz)
     if cid == "016":
-        # The central lawn is the city's one real lawn. Beds sit in its east corners and along its
-        # south edge, clear of the tree, the paths round it and the people who stand there.
-        flower_bed(d, 169.2, 762.3, 170.7, 763.35)
-        flower_bed(d, 164.55, 766.02, 168.25, 766.78, flip=True)
-        flower_bed(d, 162.28, 766.02, 164.1, 766.78)
+        # The central lawn is the city's one real lawn, and it's walkable, so the planting goes
+        # in the blocked corners of the fountain's own square and under the tree. Nobody can
+        # stand in the flowers, and the collision hasn't moved at all.
+        for sx in (-1, 1):
+            x0 = 167 + (1.05 if sx > 0 else -1.95)
+            flower_bed(d, x0, 762.15, x0 + .9, 763.0, flip=sx > 0)
+            flower_bed(d, x0, 765.0, x0 + .9, 765.85, flip=sx < 0)
         tv_screen(d)
     if cid == "017":
         # The Terminal fountains stand on paving, so their planting goes in the blocked corners of
