@@ -75089,10 +75089,10 @@ index de145a7..3f38599 100644
 +    SIM::G3::TextureCache::NotifyWrite(dest, size);
 +}
 diff --git a/libraries/sim/src/sim_gui.cpp b/libraries/sim/src/sim_gui.cpp
-index 2c40e59..143c664 100644
+index 2c40e59..7159464 100644
 --- a/libraries/sim/src/sim_gui.cpp
 +++ b/libraries/sim/src/sim_gui.cpp
-@@ -1,10 +1,16 @@
+@@ -1,10 +1,17 @@
 +#include <unistd.h>
 +#include "simulator/sim_headless.h"
  #include "simulator/sim.h"
@@ -75103,6 +75103,7 @@ index 2c40e59..143c664 100644
 +#include "imgui_impl_sdl3.h"
 +#include "simulator/sim_helpers.hpp"
 +#include "simulator/sim_mark.h"
++#include "sim_touchpad.h"
  
  #include "simulator/imgui/imgui.hpp"
  
@@ -75111,7 +75112,7 @@ index 2c40e59..143c664 100644
  #include "gui_internal.hpp"
  
  #if SIM_IMGUI_FILE_DIALOG_SUPPORT
-@@ -13,7 +19,6 @@
+@@ -13,7 +20,6 @@
  
  namespace SIM::GUI {
  static SDL_Window * sWindow;
@@ -75119,7 +75120,7 @@ index 2c40e59..143c664 100644
  static ImGuiContext * sImguiContext;
  static bool sEnabled = false;
  static bool sPauseGameLogic = false;
-@@ -37,22 +42,19 @@ void __attribute__((weak)) PrjMain(bool * openState) {
+@@ -37,22 +43,19 @@ void __attribute__((weak)) PrjMain(bool * openState) {
      }
  }
  
@@ -75146,7 +75147,7 @@ index 2c40e59..143c664 100644
  
      ImGui::StyleColorsDark(NULL);
  
-@@ -61,8 +63,160 @@ void Init(SDL_Window * window, SDL_GLContext context) {
+@@ -61,8 +64,165 @@ void Init(SDL_Window * window, SDL_GLContext context) {
  }
  
  void Main() {
@@ -75154,6 +75155,7 @@ index 2c40e59..143c664 100644
 +    // badge or menu over it. The GUI returns next frame.
 +    if (SIM_Mark_CapturingThisFrame()) return;
 +    SIM_Mark_RenderReportModal();
++    SIM::Touchpad::RenderEditOverlay();
 +    SIM::Helpers::DrawOverlay();
 +
 +    // Wide layout: the tab handle at the right window edge (solid
@@ -75250,6 +75252,10 @@ index 2c40e59..143c664 100644
 +                    SIM_Mark_RequestWithModal(1);
 +                }
 +            }
++            if (ImGui::Button("Customize Touch Controls...", ImVec2(fullW, btnH))) {
++                sEnabled = false;
++                SIM::Touchpad::EnterEditMode();
++            }
 +            SIM_Mark_GuiDetails(1);
 +            if (SIM::Helpers::HasPendingIosRestart()) {
 +                ImGui::Spacing();
@@ -75308,7 +75314,7 @@ index 2c40e59..143c664 100644
  
          ImGui::Text("Git rev: %s", SIM_GetLibntrGitHash());
  
-@@ -96,6 +250,37 @@ void Main() {
+@@ -96,6 +256,43 @@ void Main() {
          }
          #endif
  
@@ -75324,6 +75330,12 @@ index 2c40e59..143c664 100644
 +            }
 +        }
 +        SIM_Mark_GuiDetails(0);
++        if (SIM::Touchpad::Enabled()) {
++            if (ImGui::Button("Customize Touch Controls...", ImVec2(220, 22))) {
++                sEnabled = false;
++                SIM::Touchpad::EnterEditMode();
++            }
++        }
 +
 +                if (ImGui::CollapsingHeader("Save Switcher")) {
 +            if (ImGui::Button("Quick-Save Current", ImVec2(160, 22))) {
@@ -75346,7 +75358,7 @@ index 2c40e59..143c664 100644
          ImGui::Checkbox("Pause Game Logic", &sPauseGameLogic);
  
          ImGui::End();
-@@ -115,20 +300,19 @@ void OpenFileDialog(std::function<void(std::string)> callback) {
+@@ -115,20 +312,19 @@ void OpenFileDialog(std::function<void(std::string)> callback) {
  }
  
  void NewFrame() {
@@ -75359,7 +75371,7 @@ index 2c40e59..143c664 100644
  void ProcessEvent(SDL_Event * event) {
 -    if(sEnabled) {
 -        ImGui_ImplSDL2_ProcessEvent(event);
-+    if(sEnabled || SIM_Mark_IsReportModalOpen()) {
++    if(sEnabled || SIM_Mark_IsReportModalOpen() || SIM::Touchpad::IsEditMode()) {
 +        ImGui_ImplSDL3_ProcessEvent(event);
      }
  }
@@ -75371,7 +75383,7 @@ index 2c40e59..143c664 100644
  }
  
  void Toggle() {
-@@ -143,10 +327,27 @@ void Enable() {
+@@ -143,10 +339,27 @@ void Enable() {
      sEnabled = true;
  }
  
@@ -75380,7 +75392,7 @@ index 2c40e59..143c664 100644
 +}
 +
 +void InjectTouch(float x, float y, int phase) {
-+    if ((!sEnabled && !SIM_Mark_IsReportModalOpen()) || !sImguiContext) return;
++    if ((!sEnabled && !SIM_Mark_IsReportModalOpen() && !SIM::Touchpad::IsEditMode()) || !sImguiContext) return;
 +    ImGuiIO & io = ImGui::GetIO();
 +    io.AddMouseSourceEvent(ImGuiMouseSource_TouchScreen);
 +    io.AddMousePosEvent(x, y);
@@ -77651,7 +77663,7 @@ index 0000000..35d9769
 +    return s_occlMask;
 +}
 diff --git a/libraries/sim/src/sim_main.cpp b/libraries/sim/src/sim_main.cpp
-index 910d7da..0cbc379 100644
+index 910d7da..9d88fa8 100644
 --- a/libraries/sim/src/sim_main.cpp
 +++ b/libraries/sim/src/sim_main.cpp
 @@ -1,14 +1,23 @@
@@ -78565,23 +78577,23 @@ index 910d7da..0cbc379 100644
  
 -  // Set up the BGOrder in the shader
 -  glUniform1iv(glGetUniformLocation(g2shaderProgramID, "bgOrder"), 4, bgOrder);
-+  // GPU 2D layers (SIM_G2_GPU=1): renders BG/OBJ/window layers into the
-+  // layer images; the compositing below is shared. FALSE = CPU path.
-+  BOOL gpuLayers = G2GPU_RenderLayers(isSub);
- 
+-
 -  // Clear out the textures
 -  for (int i = 0; i < 4; i++) {
 -    glActiveTexture(GL_TEXTURE0 + s_bgTexUnits[0]);
 -    glBindTexture(GL_TEXTURE_2D, dummyScreenTextureId);
 -  }
-+  SIM::Render::G2CpuLayers cpuLayers = {};
-+  if (!gpuLayers) {
++  // GPU 2D layers (SIM_G2_GPU=1): renders BG/OBJ/window layers into the
++  // layer images; the compositing below is shared. FALSE = CPU path.
++  BOOL gpuLayers = G2GPU_RenderLayers(isSub);
  
 -  for (int i = 0; i < 5; i++) {
 -    glActiveTexture(GL_TEXTURE0 + s_objTexUnits[0]);
 -    glBindTexture(GL_TEXTURE_2D, dummyScreenTextureId);
 -  }
--
++  SIM::Render::G2CpuLayers cpuLayers = {};
++  if (!gpuLayers) {
+ 
 -  // Draw the Sprites
    if (isSub) {
 +    // perf-lifecycle hook: clear legacy layers only when CPU G2 consumes them.
@@ -78658,10 +78670,8 @@ index 910d7da..0cbc379 100644
 -      glActiveTexture(GL_TEXTURE0 + s_bgTexUnits[bgOrder[i]]);
 -      glBindTexture(GL_TEXTURE_2D, dummyScreenTextureId);
 -    }
-+    if (bgEnabled[uniforms.bgOrder[i]]) {
-+      G2SIM_DrawBG(uniforms.bgOrder[i], bgMode, bg0as3d, isSub);
-   }
- 
+-  }
+-
 -  // write all OAMs to the textures based on their priorities
 -  for (int i = 0; i < 4; i++) {
 -    glActiveTexture(GL_TEXTURE0 + s_objTexUnits[i]);
@@ -78688,8 +78698,10 @@ index 910d7da..0cbc379 100644
 -    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, SIM_NDS_SCREEN_WIDTH,
 -                    SIM_NDS_SCREEN_HEIGHT * 2, GL_RGBA, GL_UNSIGNED_BYTE,
 -                    (void *)oamPixelBuf);
--  }
--
++    if (bgEnabled[uniforms.bgOrder[i]]) {
++      G2SIM_DrawBG(uniforms.bgOrder[i], bgMode, bg0as3d, isSub);
+   }
+ 
 -  glActiveTexture(GL_TEXTURE0 + s_bgTexUnits[0]);
 -
 -  if (bgEnabled[0]) {
@@ -79598,7 +79610,7 @@ index 910d7da..0cbc379 100644
 +      // While the Rage Shake "Report Bug" modal is open, route touches to ImGui
 +      // and block all new game input (allow KEY_UP / MOUSE_BUTTON_UP to clear
 +      // any button held before the modal opened).
-+      if (SIM_Mark_IsReportModalOpen()) {
++      if (SIM_Mark_IsReportModalOpen() || SIM::Touchpad::IsEditMode()) {
 +        if (Event.type == SDL_EVENT_FINGER_DOWN || Event.type == SDL_EVENT_FINGER_MOTION || Event.type == SDL_EVENT_FINGER_UP) {
 +          int ww = 0, wh = 0; SDL_GetWindowSize(window, &ww, &wh);
 +          float fx = Event.tfinger.x * (float)ww;
@@ -79724,7 +79736,7 @@ index 910d7da..0cbc379 100644
          if (Event.jaxis.value > s_SIM_config.padSettings.joyAxisDeadzone ||
              Event.jaxis.value <
                  (s_SIM_config.padSettings.joyAxisDeadzone * -1)) {
-@@ -1245,23 +2067,140 @@ void *SIM_Render(void *arg) {
+@@ -1245,23 +2067,180 @@ void *SIM_Render(void *arg) {
                                SIM_CONFIG_JOY_AXIS_MINUS_MASK);
          }
        }
@@ -79735,7 +79747,24 @@ index 910d7da..0cbc379 100644
 +        float fx = Event.tfinger.x * (float)ww;
 +        float fy = Event.tfinger.y * (float)wh;
 +        int phase = Event.type == SDL_EVENT_FINGER_DOWN ? 0 : Event.type == SDL_EVENT_FINGER_MOTION ? 1 : 2;
-+        if (SIM::GUI::IsEnabled() || SIM_Mark_IsReportModalOpen()) {
++        static bool sEditToolbarActive = false;
++        static SDL_FingerID sEditToolbarFinger = 0;
++        if (SIM::Touchpad::IsEditMode()) {
++          if (phase == 0) {
++            if (SIM::Touchpad::PointInToolbar(Event.tfinger.x, Event.tfinger.y)) {
++              sEditToolbarActive = true;
++              sEditToolbarFinger = Event.tfinger.fingerID;
++              SIM::GUI::InjectTouch(fx, fy, 0);
++            } else {
++              SIM::Touchpad::EditPointer((int64_t)Event.tfinger.fingerID, 0, Event.tfinger.x, Event.tfinger.y, ww, wh);
++            }
++          } else if (sEditToolbarActive && Event.tfinger.fingerID == sEditToolbarFinger) {
++            SIM::GUI::InjectTouch(fx, fy, phase);
++            if (phase == 2) sEditToolbarActive = false;
++          } else {
++            SIM::Touchpad::EditPointer((int64_t)Event.tfinger.fingerID, phase, Event.tfinger.x, Event.tfinger.y, ww, wh);
++          }
++        } else if (SIM::GUI::IsEnabled() || SIM_Mark_IsReportModalOpen()) {
 +          SIM::GUI::InjectTouch(fx, fy, phase);
 +        } else {
 +          HandleFingerPixel(Event.tfinger.fingerID, phase, (int)fx, (int)fy, ww, wh);
@@ -79757,6 +79786,17 @@ index 910d7da..0cbc379 100644
 +        SDL_CloseJoystick(s_SIM_SDLJoystick); s_SIM_SDLJoystick = nullptr; RefreshControllers();
 +      }
 +      if (Event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
++        if (SIM::Touchpad::IsEditMode()) {
++          int ww = 0, wh = 0; SDL_GetWindowSize(window, &ww, &wh);
++          if (ww > 0 && wh > 0 && Event.button.button == SDL_BUTTON_LEFT) {
++            float nx = Event.button.x / (float)ww;
++            float ny = Event.button.y / (float)wh;
++            if (!SIM::Touchpad::PointInToolbar(nx, ny)) {
++              SIM::Touchpad::EditPointer(-1, 0, nx, ny, ww, wh);
++            }
++          }
++          continue;
++        }
 +        // Wide layout: a click on the tab handle opens the panel; it
 +        // is not a touch (the handle is outside the touch rect, so the
 +        // mapping below would clear the touch anyway).
@@ -79789,7 +79829,19 @@ index 910d7da..0cbc379 100644
          s_tpData.touch = 1;
        }
 -      if (Event.type == SDL_MOUSEBUTTONUP) {
++      if (Event.type == SDL_EVENT_MOUSE_MOTION && SIM::Touchpad::IsEditMode()) {
++        int ww = 0, wh = 0; SDL_GetWindowSize(window, &ww, &wh);
++        if (ww > 0 && wh > 0) {
++          SIM::Touchpad::EditPointer(-1, 1, Event.motion.x / (float)ww, Event.motion.y / (float)wh, ww, wh);
++        }
++      }
 +      if (Event.type == SDL_EVENT_MOUSE_BUTTON_UP) {
++        if (SIM::Touchpad::IsEditMode()) {
++          int ww = 0, wh = 0; SDL_GetWindowSize(window, &ww, &wh);
++          if (ww > 0 && wh > 0 && Event.button.button == SDL_BUTTON_LEFT) {
++            SIM::Touchpad::EditPointer(-1, 2, Event.button.x / (float)ww, Event.button.y / (float)wh, ww, wh);
++          }
++        }
          isMouseDown = 0;
          s_tpData.validity = 0;
          s_tpData.touch = 0;
@@ -79810,7 +79862,7 @@ index 910d7da..0cbc379 100644
 +        _exit(0);
 +      }
 +    }
-+    if (SIM_Mark_IsReportModalOpen()) {
++    if (SIM_Mark_IsReportModalOpen() || SIM::Touchpad::IsEditMode()) {
 +      sFingerDS.active = false;
 +      isMouseDown = 0;
 +      s_tpData.validity = 0;
@@ -79869,7 +79921,7 @@ index 910d7da..0cbc379 100644
          y >= s_TouchPanelCoords[1] && y <= s_TouchPanelCoords[3]) {
        s_tpData.x = (u16)map(x, s_TouchPanelCoords[0], s_TouchPanelCoords[2], 0,
                              SIM_NDS_SCREEN_WIDTH);
-@@ -1271,6 +2210,7 @@ void *SIM_Render(void *arg) {
+@@ -1271,6 +2250,7 @@ void *SIM_Render(void *arg) {
        s_tpData.validity = 0;
        s_tpData.touch = 0;
      }
@@ -79877,7 +79929,7 @@ index 910d7da..0cbc379 100644
  
      // PROSPERO_TODO
      #if !defined(SDK_BUILD_PROSPERO) && !defined(SDK_BUILD_NX)
-@@ -1278,31 +2218,68 @@ void *SIM_Render(void *arg) {
+@@ -1278,31 +2258,68 @@ void *SIM_Render(void *arg) {
      SIM::GUI::Main();
      #endif
  
@@ -79968,7 +80020,7 @@ index 910d7da..0cbc379 100644
      // Run HBlank Interrupt
      OS_IRQTable[OS_IE_H_BLANK - 1]();
  
-@@ -1327,23 +2304,50 @@ void *SIM_Render(void *arg) {
+@@ -1327,23 +2344,50 @@ void *SIM_Render(void *arg) {
  #ifdef SDK_TRACY_ENABLE
      TracyCZoneEnd(SimRenderZone);
  #endif
@@ -80030,7 +80082,7 @@ index 910d7da..0cbc379 100644
      }
  
      //Calculate full frametime (after swap)
-@@ -1359,45 +2363,40 @@ void *SIM_Render(void *arg) {
+@@ -1359,45 +2403,40 @@ void *SIM_Render(void *arg) {
  #endif
  
      s_numG3CommandsThisFrame = 0;
@@ -80099,7 +80151,7 @@ index 910d7da..0cbc379 100644
  u64 SIM_GetRenderFrameTime() {
    return sRenderFrameTime;
  }
-@@ -1407,17 +2406,15 @@ u64 SIM_GetFullFrameTime() {
+@@ -1407,17 +2446,15 @@ u64 SIM_GetFullFrameTime() {
    return sFullFrameTime;
  }
  
@@ -80119,7 +80171,7 @@ index 910d7da..0cbc379 100644
  }
  
  const char * SIM_GetLibntrGitHash() {
-@@ -1442,6 +2439,11 @@ int APIENTRY WinMain(HINSTANCE hInst, HINSTANCE hInstPrev, PSTR cmdline,
+@@ -1442,6 +2479,11 @@ int APIENTRY WinMain(HINSTANCE hInst, HINSTANCE hInstPrev, PSTR cmdline,
  #endif
  
  int main(int argc, char *argv[]) {
@@ -80131,7 +80183,7 @@ index 910d7da..0cbc379 100644
  #ifdef SDK_BUILD_NX
    // Start up libnx sockets
    socketInitializeDefault();
-@@ -1465,6 +2467,8 @@ int main(int argc, char *argv[]) {
+@@ -1465,6 +2507,8 @@ int main(int argc, char *argv[]) {
    // TODO: This broke the linux AppImage build
    //chdir(SDL_GetBasePath());
  
@@ -80140,7 +80192,7 @@ index 910d7da..0cbc379 100644
    // Start up debug system
    SIM_Dbg_Init();
  
-@@ -1477,12 +2481,18 @@ int main(int argc, char *argv[]) {
+@@ -1477,12 +2521,18 @@ int main(int argc, char *argv[]) {
      SIM_Config_SaveConfigFile(&s_SIM_config);
    }
  
@@ -80160,7 +80212,7 @@ index 910d7da..0cbc379 100644
    #endif
  
    if (romFile != NULL) {
-@@ -1537,8 +2547,6 @@ int main(int argc, char *argv[]) {
+@@ -1537,8 +2587,6 @@ int main(int argc, char *argv[]) {
    SIM::G3::GetGlobalState().Init();
  
    SIM_RenderInit(NULL);
@@ -80169,7 +80221,7 @@ index 910d7da..0cbc379 100644
  
  // Init Sockets (only needed on windows)
  #ifdef SDK_BUILD_WIN64
-@@ -1551,7 +2559,6 @@ int main(int argc, char *argv[]) {
+@@ -1551,7 +2599,6 @@ int main(int argc, char *argv[]) {
  #endif
  
    SIM_Net_Init();
@@ -82234,19 +82286,26 @@ index 51a5263..f6d1303 100644
  
 diff --git a/libraries/sim/src/sim_touchpad.cpp b/libraries/sim/src/sim_touchpad.cpp
 new file mode 100644
-index 0000000..e787e2a
+index 0000000..0f58494
 --- /dev/null
 +++ b/libraries/sim/src/sim_touchpad.cpp
-@@ -0,0 +1,343 @@
+@@ -0,0 +1,853 @@
 +// ios-controls hook: see sim_touchpad.h.
 +#include "sim_touchpad.h"
++
++#include "simulator/imgui/imgui.hpp"
++#include "simulator/sim_gui.hpp"
++#include "simulator/sim_helpers.hpp"
++#include "simulator/sim_platform.h"
 +
 +#include <SDL3/SDL.h>
 +#include <algorithm>
 +#include <cmath>
++#include <cstdio>
 +#include <cstdlib>
 +#include <cstring>
 +#include <map>
++#include <string>
 +
 +#if defined(__APPLE__)
 +#include <TargetConditionals.h>
@@ -82255,12 +82314,97 @@ index 0000000..e787e2a
 +namespace SIM::Touchpad {
 +namespace {
 +
++constexpr int kBtnCount = 12;
++
++int BtnIndex(Btn b) { return (int)b; }
++
++const char *BtnKey(Btn b) {
++  switch (b) {
++    case Btn::DPad: return "dpad";
++    case Btn::A: return "a";
++    case Btn::B: return "b";
++    case Btn::X: return "x";
++    case Btn::Y: return "y";
++    case Btn::L: return "l";
++    case Btn::R: return "r";
++    case Btn::Start: return "start";
++    case Btn::Select: return "select";
++    case Btn::FastForward: return "ff";
++    case Btn::Pause: return "pause";
++    case Btn::Panel: return "panel";
++  }
++  return "btn";
++}
++
++const char *BtnDisplayName(Btn b, bool abxyGrouped) {
++  if (abxyGrouped && (b == Btn::A || b == Btn::B || b == Btn::X || b == Btn::Y))
++    return "A / B / X / Y Cluster";
++  switch (b) {
++    case Btn::DPad: return "D-Pad";
++    case Btn::A: return "A Button";
++    case Btn::B: return "B Button";
++    case Btn::X: return "X Button";
++    case Btn::Y: return "Y Button";
++    case Btn::L: return "L Shoulder";
++    case Btn::R: return "R Shoulder";
++    case Btn::Start: return "START";
++    case Btn::Select: return "SELECT";
++    case Btn::FastForward: return "Fast Forward (FF)";
++    case Btn::Pause: return "Menu / Pause (II)";
++    case Btn::Panel: return "Bottom Screen (PNL)";
++  }
++  return "Button";
++}
++
++bool IsAbxy(Btn b) {
++  return b == Btn::A || b == Btn::B || b == Btn::X || b == Btn::Y;
++}
++
++float ClampF(float v, float lo, float hi) {
++  return v < lo ? lo : (v > hi ? hi : v);
++}
++
++struct BtnCustom {
++  bool hasPos = false;
++  float nx = 0.0f;
++  float ny = 0.0f;
++  float scale = 1.0f;
++};
++
++struct LayoutSettings {
++  float globalScale = 1.0f;
++  float opacity = 1.0f;
++  bool abxyGrouped = true;
++  BtnCustom btn[kBtnCount];
++};
++
++LayoutSettings gCfg;
++LayoutSettings gBackupCfg;
++
 +int gMode = 0;  // 0 auto, 1 on, 2 off
 +int gEnv = -1;  // -1 unset, 0 off, 1 on
 +bool gGamepad = false;
 +uint64_t gLastTouchMs = 0;
 +uint64_t gInitMs = 0;
 +bool gPauseToggle = false, gPanelToggle = false, gFastForwardToggle = false, gFastForwardActive = false;
++
++bool gEditMode = false;
++bool gLayoutDirty = true;
++uint32_t gEditRev = 1;
++Btn gSelected = Btn::DPad;
++bool gToolbarBottom = false;
++float gToolbarRect[4] = {0, 0, 0, 0};  // nx0, ny0, nx1, ny1
++
++struct DragState {
++  bool active = false;
++  int64_t pointerId = 0;
++  Btn btn = Btn::DPad;
++  bool groupAbxy = false;
++  float startX = 0.0f, startY = 0.0f;
++  float origCx[kBtnCount] = {};
++  float origCy[kBtnCount] = {};
++};
++DragState gDrag;
 +
 +struct FingerState {
 +  bool overlay = false;
@@ -82281,38 +82425,93 @@ index 0000000..e787e2a
 +std::vector<LBtn> gLayout;
 +int gLayoutW = 0, gLayoutH = 0;
 +
++void MarkLayoutDirty() {
++  gLayoutDirty = true;
++  gEditRev++;
++}
++
 +void BuildLayout(int W, int H) {
-+  if (W == gLayoutW && H == gLayoutH && !gLayout.empty()) return;
-+  gLayoutW = W; gLayoutH = H; gLayout.clear();
++  if (W == gLayoutW && H == gLayoutH && !gLayout.empty() && !gLayoutDirty) return;
++  gLayoutW = W; gLayoutH = H; gLayoutDirty = false;
++  gLayout.clear();
 +  if (W <= 0 || H <= 0) return;
++
 +  float fw = (float)W, fh = (float)H;
-+  float m = std::max(10.0f, std::min(fw, fh) * 0.04f);        // safe-area-ish margin (notch/home-bar side)
-+  float big = std::min(fw, fh) * 0.10f;                       // A/B/X/Y diameter (compact: edges only)
-+  float dpad = std::min(fw, fh) * 0.27f;                      // D-pad bounding box
-+  float cyLow = fh - m - big * 1.15f;
-+  // D-pad (one hit box, directions derived from the touch position).
-+  gLayout.push_back({Btn::DPad, m + dpad * 0.5f, cyLow, dpad, dpad, "", false});
-+  // ABXY diamond on the right, clear of the playfield centre.
-+  float ax = fw - m - big * 0.55f, ay = cyLow;
-+  gLayout.push_back({Btn::A, ax, ay, big, big, "A", true});
-+  gLayout.push_back({Btn::B, ax - big * 0.95f, ay + big * 0.95f, big, big, "B", true});
-+  gLayout.push_back({Btn::X, ax - big * 0.95f, ay - big * 0.95f, big, big, "X", true});
-+  gLayout.push_back({Btn::Y, ax - big * 1.90f, ay, big, big, "Y", true});
-+  // Shoulders above each cluster.
-+  float shW = std::min(fw, fh) * 0.17f, shH = std::min(fw, fh) * 0.075f;
-+  gLayout.push_back({Btn::L, m + shW * 0.5f, cyLow - dpad * 0.5f - shH, shW, shH, "L", false});
-+  gLayout.push_back({Btn::R, fw - m - shW * 0.5f, cyLow - dpad * 0.5f - shH, shW, shH, "R", false});
-+  // Small system pills hugging the edges (nothing in the middle third):
-+  // SEL under L on the left, STA under R on the right, FF/Pause in the top
-+  // corners, Panel stacked under Pause on the right edge.
-+  float pW = std::min(fw, fh) * 0.13f, pH = std::min(fw, fh) * 0.062f;
-+  float shY = cyLow - dpad * 0.5f - shH;
-+  gLayout.push_back({Btn::Select, m + pW * 0.5f, shY - pH * 1.3f, pW, pH, "SEL", false});
-+  gLayout.push_back({Btn::Start, fw - m - pW * 0.5f, shY - pH * 1.3f, pW, pH, "STA", false});
-+  float tW = std::min(fw, fh) * 0.11f, tH = std::min(fw, fh) * 0.06f;
-+  gLayout.push_back({Btn::FastForward, m + tW * 0.5f, m + tH * 0.5f, tW, tH, "FF", false});
-+  gLayout.push_back({Btn::Pause, fw - m - tW * 0.5f, m + tH * 0.5f, tW, tH, "II", false});
-+  gLayout.push_back({Btn::Panel, fw - m - tW * 0.5f, m + tH * 1.8f, tW, tH, "PNL", false});
++  float minDim = std::min(fw, fh);
++  float m = std::max(10.0f, minDim * 0.04f);        // safe-area-ish margin
++  float gs = ClampF(gCfg.globalScale, 0.60f, 1.60f);
++
++  float baseBig = minDim * 0.10f;
++  float baseDpad = minDim * 0.27f;
++  float cyLow = fh - m - baseBig * 1.15f;
++
++  // Compute ABXY cluster center & scaled spacing so scaling A/B/X/Y never overlaps.
++  float abxyScale = ClampF(gs * gCfg.btn[BtnIndex(Btn::A)].scale, 0.45f, 2.20f);
++  float defaultAx = fw - m - baseBig * 0.55f;
++  float defaultCenterX = defaultAx - baseBig * 0.95f;
++  float defaultCenterY = cyLow;
++  float abxyStep = baseBig * 0.95f * abxyScale;
++
++  // Base stock rects before per-button overrides.
++  float dpadS = ClampF(gs * gCfg.btn[BtnIndex(Btn::DPad)].scale, 0.45f, 2.20f);
++  float dpadW = baseDpad * dpadS;
++  gLayout.push_back({Btn::DPad, m + baseDpad * 0.5f, cyLow, dpadW, dpadW, "", false});
++
++  auto pushAbxy = [&](Btn b, float dxSign, float dySign, const char *lbl) {
++    const BtnCustom &c = gCfg.btn[BtnIndex(b)];
++    float s = gCfg.abxyGrouped ? abxyScale : ClampF(gs * c.scale, 0.45f, 2.20f);
++    float d = baseBig * s;
++    float cx = defaultCenterX + dxSign * abxyStep;
++    float cy = defaultCenterY + dySign * abxyStep;
++    gLayout.push_back({b, cx, cy, d, d, lbl, true});
++  };
++  pushAbxy(Btn::A,  1.0f,  0.0f, "A");
++  pushAbxy(Btn::B,  0.0f,  1.0f, "B");
++  pushAbxy(Btn::X,  0.0f, -1.0f, "X");
++  pushAbxy(Btn::Y, -1.0f,  0.0f, "Y");
++
++  float baseShW = minDim * 0.17f, baseShH = minDim * 0.075f;
++  float shY = cyLow - baseDpad * 0.5f - baseShH;
++  {
++    float sL = ClampF(gs * gCfg.btn[BtnIndex(Btn::L)].scale, 0.45f, 2.20f);
++    float sR = ClampF(gs * gCfg.btn[BtnIndex(Btn::R)].scale, 0.45f, 2.20f);
++    gLayout.push_back({Btn::L, m + baseShW * 0.5f, shY, baseShW * sL, baseShH * sL, "L", false});
++    gLayout.push_back({Btn::R, fw - m - baseShW * 0.5f, shY, baseShW * sR, baseShH * sR, "R", false});
++  }
++
++  float basePW = minDim * 0.13f, basePH = minDim * 0.062f;
++  {
++    float sSel = ClampF(gs * gCfg.btn[BtnIndex(Btn::Select)].scale, 0.45f, 2.20f);
++    float sSta = ClampF(gs * gCfg.btn[BtnIndex(Btn::Start)].scale, 0.45f, 2.20f);
++    gLayout.push_back({Btn::Select, m + basePW * 0.5f, shY - basePH * 1.3f, basePW * sSel, basePH * sSel, "SEL", false});
++    gLayout.push_back({Btn::Start, fw - m - basePW * 0.5f, shY - basePH * 1.3f, basePW * sSta, basePH * sSta, "STA", false});
++  }
++
++  float baseTW = minDim * 0.11f, baseTH = minDim * 0.06f;
++  {
++    float sFF = ClampF(gs * gCfg.btn[BtnIndex(Btn::FastForward)].scale, 0.45f, 2.20f);
++    float sPa = ClampF(gs * gCfg.btn[BtnIndex(Btn::Pause)].scale, 0.45f, 2.20f);
++    float sPn = ClampF(gs * gCfg.btn[BtnIndex(Btn::Panel)].scale, 0.45f, 2.20f);
++    gLayout.push_back({Btn::FastForward, m + baseTW * 0.5f, m + baseTH * 0.5f, baseTW * sFF, baseTH * sFF, "FF", false});
++    gLayout.push_back({Btn::Pause, fw - m - baseTW * 0.5f, m + baseTH * 0.5f, baseTW * sPa, baseTH * sPa, "II", false});
++    gLayout.push_back({Btn::Panel, fw - m - baseTW * 0.5f, m + baseTH * 1.8f, baseTW * sPn, baseTH * sPn, "PNL", false});
++  }
++
++  // Apply saved per-button normalized positions and keep every button on-screen.
++  for (auto &b : gLayout) {
++    const BtnCustom &c = gCfg.btn[BtnIndex(b.btn)];
++    if (c.hasPos) {
++      b.cx = c.nx * fw;
++      b.cy = c.ny * fh;
++    }
++    float pad = 4.0f;
++    float minX = std::min(fw * 0.5f, b.w * 0.5f + pad);
++    float maxX = std::max(fw * 0.5f, fw - b.w * 0.5f - pad);
++    float minY = std::min(fh * 0.5f, b.h * 0.5f + pad);
++    float maxY = std::max(fh * 0.5f, fh - b.h * 0.5f - pad);
++    b.cx = ClampF(b.cx, minX, maxX);
++    b.cy = ClampF(b.cy, minY, maxY);
++  }
 +}
 +
 +bool Pressed(Btn b) {
@@ -82320,8 +82519,14 @@ index 0000000..e787e2a
 +  return false;
 +}
 +
++bool IsSelected(Btn b) {
++  if (!gEditMode) return false;
++  if (b == gSelected) return true;
++  if (gCfg.abxyGrouped && IsAbxy(gSelected) && IsAbxy(b)) return true;
++  return false;
++}
++
 +uint32_t DPadMask(const FingerState &f, int W, int H) {
-+  // Position inside the D-pad box -> 8-way (slide between directions).
 +  const LBtn *d = nullptr;
 +  for (auto &b : gLayout) if (b.btn == Btn::DPad) d = &b;
 +  if (!d || W <= 0) return 0;
@@ -82349,7 +82554,7 @@ index 0000000..e787e2a
 +      {5,5,6,5,5},  // K
 +      {4,4,4,4,7},  // L
 +      {5,7,7,5,5},  // M
-+      {5,7,7,5,5},  // N (approx: no diagonal in 3px)
++      {5,7,7,5,5},  // N
 +      {2,5,5,5,2},  // O
 +      {6,5,6,4,4},  // P
 +      {2,5,5,2,1},  // Q
@@ -82374,9 +82579,8 @@ index 0000000..e787e2a
 +uint64_t gBmpKey = 0;
 +
 +void PutPx(int x, int y, uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
-+  if (x < 0 || y < 0 || x >= gBmpW || y >= gBmpH) return;
++  if (x < 0 || y < 0 || x >= gBmpW || y >= gBmpH || a == 0) return;
 +  uint8_t *p = &gBmp[((size_t)y * gBmpW + x) * 4];
-+  // Source-over onto the (transparent or already drawn) pixel.
 +  float sa = a / 255.0f, da = p[3] / 255.0f, oa = sa + da * (1 - sa);
 +  if (oa <= 0) return;
 +  for (int c = 0; c < 3; c++) {
@@ -82392,7 +82596,7 @@ index 0000000..e787e2a
 +  FillRect(x0, y0, x1, y0 + t, r, g, b, a); FillRect(x0, y1 - t, x1, y1, r, g, b, a);
 +  FillRect(x0, y0, x0 + t, y1, r, g, b, a); FillRect(x1 - t, y0, x1, y1, r, g, b, a);
 +}
-+void DrawLabel(const char *s, float cx, float cy, float scale) {
++void DrawLabel(const char *s, float cx, float cy, float scale, uint8_t alpha) {
 +  int n = (int)std::strlen(s);
 +  float w = n * 4 * scale - scale;
 +  float x = cx - w * 0.5f, y = cy - 2.5f * scale;
@@ -82403,20 +82607,141 @@ index 0000000..e787e2a
 +        if (gl[row] & (1 << (2 - col)))
 +          FillRect((int)(x + i * 4 * scale + col * scale), (int)(y + row * scale),
 +                   (int)(x + i * 4 * scale + (col + 1) * scale), (int)(y + (row + 1) * scale),
-+                   255, 255, 255, 235);
++                   255, 255, 255, alpha);
 +  }
 +}
 +
 +struct Inj { float nx, ny; int phase; };
 +std::vector<Inj> gInj;
 +
++std::string LayoutFilePath() {
++  const char *dir = SIM_Platform_WritableDir();
++  if (!dir || !dir[0]) return "touchpad_layout.ini";
++  const char *joined = SIM_Platform_JoinPath(dir, "touchpad_layout.ini");
++  return joined ? std::string(joined) : std::string("touchpad_layout.ini");
++}
++
++void ScaleAbxyAroundCenter(float newScale) {
++  // Keep ABXY diamond centered around its current midpoint when scaling together.
++  if (gLayoutW <= 0 || gLayoutH <= 0) {
++    for (Btn b : {Btn::A, Btn::B, Btn::X, Btn::Y}) gCfg.btn[BtnIndex(b)].scale = newScale;
++    MarkLayoutDirty();
++    return;
++  }
++  BuildLayout(gLayoutW, gLayoutH);
++  bool anyCustomPos = false;
++  float sumX = 0.0f, sumY = 0.0f;
++  int count = 0;
++  for (const auto &l : gLayout) {
++    if (IsAbxy(l.btn)) {
++      sumX += l.cx;
++      sumY += l.cy;
++      count++;
++      if (gCfg.btn[BtnIndex(l.btn)].hasPos) anyCustomPos = true;
++    }
++  }
++  for (Btn b : {Btn::A, Btn::B, Btn::X, Btn::Y}) {
++    gCfg.btn[BtnIndex(b)].scale = newScale;
++  }
++  if (anyCustomPos && count == 4) {
++    float cx = sumX / 4.0f;
++    float cy = sumY / 4.0f;
++    float minDim = (float)std::min(gLayoutW, gLayoutH);
++    float step = minDim * 0.10f * 0.95f * ClampF(gCfg.globalScale * newScale, 0.45f, 2.20f);
++    auto setPos = [&](Btn b, float dx, float dy) {
++      BtnCustom &c = gCfg.btn[BtnIndex(b)];
++      c.hasPos = true;
++      c.nx = ClampF((cx + dx) / (float)gLayoutW, 0.03f, 0.97f);
++      c.ny = ClampF((cy + dy) / (float)gLayoutH, 0.03f, 0.97f);
++    };
++    setPos(Btn::A,  step,  0.0f);
++    setPos(Btn::B,  0.0f,  step);
++    setPos(Btn::X,  0.0f, -step);
++    setPos(Btn::Y, -step,  0.0f);
++  }
++  MarkLayoutDirty();
++}
++
 +}  // namespace
++
++void LoadCustomLayout() {
++  gCfg = LayoutSettings{};
++  std::string path = LayoutFilePath();
++  FILE *f = std::fopen(path.c_str(), "r");
++  if (!f) {
++    MarkLayoutDirty();
++    return;
++  }
++  char line[256];
++  while (std::fgets(line, sizeof(line), f)) {
++    char *eq = std::strchr(line, '=');
++    if (!eq) continue;
++    *eq = '\0';
++    const char *k = line;
++    const char *v = eq + 1;
++    while (*k == ' ' || *k == '\t') k++;
++    if (std::strcmp(k, "global_scale") == 0) {
++      gCfg.globalScale = ClampF((float)std::atof(v), 0.60f, 1.60f);
++    } else if (std::strcmp(k, "opacity") == 0) {
++      gCfg.opacity = ClampF((float)std::atof(v), 0.25f, 1.00f);
++    } else if (std::strcmp(k, "abxy_grouped") == 0) {
++      gCfg.abxyGrouped = std::atoi(v) != 0;
++    } else {
++      for (int i = 0; i < kBtnCount; i++) {
++        Btn b = (Btn)i;
++        std::string bk = BtnKey(b);
++        if (k == bk + "_x") {
++          gCfg.btn[i].nx = ClampF((float)std::atof(v), 0.01f, 0.99f);
++          gCfg.btn[i].hasPos = true;
++        } else if (k == bk + "_y") {
++          gCfg.btn[i].ny = ClampF((float)std::atof(v), 0.01f, 0.99f);
++          gCfg.btn[i].hasPos = true;
++        } else if (k == bk + "_scale") {
++          gCfg.btn[i].scale = ClampF((float)std::atof(v), 0.50f, 2.00f);
++        }
++      }
++    }
++  }
++  std::fclose(f);
++  MarkLayoutDirty();
++}
++
++void SaveCustomLayout() {
++  std::string path = LayoutFilePath();
++  std::string tmp = path + ".tmp";
++  FILE *f = std::fopen(tmp.c_str(), "w");
++  if (!f) return;
++  std::fprintf(f, "# Dazzling Platinum touch controls layout\n");
++  std::fprintf(f, "global_scale=%.4f\n", gCfg.globalScale);
++  std::fprintf(f, "opacity=%.4f\n", gCfg.opacity);
++  std::fprintf(f, "abxy_grouped=%d\n", gCfg.abxyGrouped ? 1 : 0);
++  for (int i = 0; i < kBtnCount; i++) {
++    Btn b = (Btn)i;
++    const char *bk = BtnKey(b);
++    const BtnCustom &c = gCfg.btn[i];
++    if (c.hasPos) {
++      std::fprintf(f, "%s_x=%.5f\n", bk, c.nx);
++      std::fprintf(f, "%s_y=%.5f\n", bk, c.ny);
++    }
++    if (std::fabs(c.scale - 1.0f) > 0.001f) {
++      std::fprintf(f, "%s_scale=%.4f\n", bk, c.scale);
++    }
++  }
++  std::fclose(f);
++  std::rename(tmp.c_str(), path.c_str());
++}
++
++void ResetCustomLayout() {
++  gCfg = LayoutSettings{};
++  MarkLayoutDirty();
++}
 +
 +void Init(int configMode) {
 +  gMode = configMode;
 +  const char *e = std::getenv("SIM_TOUCHPAD");
 +  gEnv = e ? (std::strcmp(e, "0") == 0 ? 0 : 1) : -1;
 +  gInitMs = gLastTouchMs = SDL_GetTicks();
++  LoadCustomLayout();
 +}
 +void SetMode(int configMode) { gMode = configMode; gBmpKey = 0; }
 +bool ForcedByEnv() { return gEnv == 1; }
@@ -82431,7 +82756,9 @@ index 0000000..e787e2a
 +void NoteTouch() { gLastTouchMs = SDL_GetTicks(); }
 +
 +bool Visible(int W, int H) {
-+  if (!Enabled() || W <= 0 || H <= 0) return false;
++  if (W <= 0 || H <= 0) return false;
++  if (gEditMode) return true;
++  if (!Enabled()) return false;
 +  if (gGamepad && !ForcedByEnv()) return false;
 +  if (ForcedByEnv()) return true;
 +  uint64_t now = SDL_GetTicks();
@@ -82466,11 +82793,11 @@ index 0000000..e787e2a
 +
 +bool FingerDown(int64_t finger, float nx, float ny, int W, int H) {
 +  NoteTouch();
++  if (gEditMode) return false;
 +  if (!Visible(W, H) && !Enabled()) return false;
 +  if (gGamepad && !ForcedByEnv()) return false;
 +  BuildLayout(W, H);
 +  float x = nx * W, y = ny * H;
-+  // The overlay appears on any touch, so hit-test even while auto-hidden.
 +  for (auto &b : gLayout) {
 +    bool hit;
 +    if (b.circle) {
@@ -82501,6 +82828,7 @@ index 0000000..e787e2a
 +}
 +
 +uint32_t HeldMask() {
++  if (gEditMode) return 0;
 +  uint32_t m = 0;
 +  for (auto &kv : gFingers) {
 +    if (!kv.second.overlay) continue;
@@ -82533,49 +82861,283 @@ index 0000000..e787e2a
 +  *nx = i.nx; *ny = i.ny; *phase = i.phase; return true;
 +}
 +
++// ---- Interactive Layout Customization ----
++
++void EnterEditMode() {
++  if (gEditMode) return;
++  gBackupCfg = gCfg;
++  gEditMode = true;
++  gDrag.active = false;
++  gFingers.clear();
++  gSelected = Btn::DPad;
++  gToolbarBottom = false;
++  SIM::GUI::SetGameLogicPaused(true);
++  MarkLayoutDirty();
++}
++
++void ExitEditMode(bool save) {
++  if (!gEditMode) return;
++  if (save) {
++    SaveCustomLayout();
++    SIM::Helpers::Toast("Touch controls saved!");
++  } else {
++    gCfg = gBackupCfg;
++  }
++  gEditMode = false;
++  gDrag.active = false;
++  gFingers.clear();
++  SIM::GUI::SetGameLogicPaused(false);
++  NoteTouch();
++  MarkLayoutDirty();
++}
++
++bool IsEditMode() { return gEditMode; }
++
++void SetToolbarRect(float nx0, float ny0, float nx1, float ny1) {
++  gToolbarRect[0] = nx0; gToolbarRect[1] = ny0;
++  gToolbarRect[2] = nx1; gToolbarRect[3] = ny1;
++}
++
++bool PointInToolbar(float nx, float ny) {
++  if (!gEditMode) return false;
++  return nx >= gToolbarRect[0] && nx <= gToolbarRect[2] &&
++         ny >= gToolbarRect[1] && ny <= gToolbarRect[3];
++}
++
++bool EditPointer(int64_t id, int phase, float nx, float ny, int W, int H) {
++  if (!gEditMode || W <= 0 || H <= 0) return false;
++  BuildLayout(W, H);
++  float x = nx * (float)W;
++  float y = ny * (float)H;
++
++  if (phase == 0) {
++    if (PointInToolbar(nx, ny)) return false;
++    // Generous grab margin so even small pills are effortless to pick up.
++    float bestDist2 = 1e30f;
++    int bestIdx = -1;
++    for (int i = 0; i < (int)gLayout.size(); i++) {
++      const auto &b = gLayout[i];
++      float pad = 12.0f;
++      bool hit = false;
++      if (b.circle) {
++        float r = b.w * 0.55f + pad;
++        float dx = x - b.cx, dy = y - b.cy;
++        hit = (dx * dx + dy * dy) <= r * r;
++      } else {
++        hit = x >= b.cx - b.w * 0.5f - pad && x <= b.cx + b.w * 0.5f + pad &&
++              y >= b.cy - b.h * 0.5f - pad && y <= b.cy + b.h * 0.5f + pad;
++      }
++      if (!hit) continue;
++      float dx = x - b.cx, dy = y - b.cy;
++      float d2 = dx * dx + dy * dy;
++      if (d2 < bestDist2) { bestDist2 = d2; bestIdx = i; }
++    }
++    if (bestIdx < 0) return false;
++    gSelected = gLayout[bestIdx].btn;
++    gDrag.active = true;
++    gDrag.pointerId = id;
++    gDrag.btn = gSelected;
++    gDrag.groupAbxy = gCfg.abxyGrouped && IsAbxy(gSelected);
++    gDrag.startX = x;
++    gDrag.startY = y;
++    for (const auto &b : gLayout) {
++      gDrag.origCx[BtnIndex(b.btn)] = b.cx;
++      gDrag.origCy[BtnIndex(b.btn)] = b.cy;
++    }
++    MarkLayoutDirty();
++    return true;
++  }
++
++  if (phase == 1) {
++    if (!gDrag.active || gDrag.pointerId != id) return false;
++    float dx = x - gDrag.startX;
++    float dy = y - gDrag.startY;
++    auto applyMove = [&](Btn b) {
++      int bi = BtnIndex(b);
++      float ncx = ClampF((gDrag.origCx[bi] + dx) / (float)W, 0.02f, 0.98f);
++      float ncy = ClampF((gDrag.origCy[bi] + dy) / (float)H, 0.02f, 0.98f);
++      gCfg.btn[bi].hasPos = true;
++      gCfg.btn[bi].nx = ncx;
++      gCfg.btn[bi].ny = ncy;
++    };
++    if (gDrag.groupAbxy) {
++      for (Btn b : {Btn::A, Btn::B, Btn::X, Btn::Y}) applyMove(b);
++    } else {
++      applyMove(gDrag.btn);
++    }
++    MarkLayoutDirty();
++    return true;
++  }
++
++  if (gDrag.active && gDrag.pointerId == id) {
++    gDrag.active = false;
++    MarkLayoutDirty();
++    return true;
++  }
++  return false;
++}
++
++void RenderEditOverlay() {
++  if (!gEditMode) return;
++  ImVec2 disp = ImGui::GetIO().DisplaySize;
++  if (disp.x <= 0.0f || disp.y <= 0.0f) return;
++
++  const bool isIOS = SIM_Platform_IsIOS() != 0;
++  float ww = std::min(disp.x * 0.70f, isIOS ? 560.0f : 480.0f);
++  float wx = (disp.x - ww) * 0.5f;
++  float wy = gToolbarBottom ? std::max(8.0f, disp.y - (isIOS ? 255.0f : 215.0f)) : 10.0f;
++
++  ImGui::SetNextWindowPos(ImVec2(wx, wy), ImGuiCond_Always);
++  ImGui::SetNextWindowSize(ImVec2(ww, 0.0f), ImGuiCond_Always);
++  ImGui::SetNextWindowBgAlpha(0.90f);
++
++  ImGuiWindowFlags flags = ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
++                           ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings;
++  if (ImGui::Begin("Customize Touch Controls", nullptr, flags)) {
++    if (isIOS) ImGui::SetWindowFontScale(1.18f);
++    ImVec2 wp = ImGui::GetWindowPos();
++    ImVec2 ws = ImGui::GetWindowSize();
++    SetToolbarRect(wp.x / disp.x, wp.y / disp.y, (wp.x + ws.x) / disp.x, (wp.y + ws.y) / disp.y);
++
++    ImGui::Text("Drag any button on screen   |   Selected: %s",
++                BtnDisplayName(gSelected, gCfg.abxyGrouped));
++    ImGui::SameLine();
++    if (ImGui::SmallButton(gToolbarBottom ? "Bar Top" : "Bar Bottom")) {
++      gToolbarBottom = !gToolbarBottom;
++    }
++
++    ImGui::Spacing();
++    float sliderW = ImGui::GetContentRegionAvail().x * 0.62f;
++    ImGui::PushItemWidth(sliderW);
++
++    int selIdx = BtnIndex(gSelected);
++    float selScale = gCfg.btn[selIdx].scale;
++    if (ImGui::SliderFloat("Selected Size", &selScale, 0.55f, 1.80f, "%.2fx")) {
++      if (gCfg.abxyGrouped && IsAbxy(gSelected)) {
++        ScaleAbxyAroundCenter(selScale);
++      } else {
++        gCfg.btn[selIdx].scale = selScale;
++        MarkLayoutDirty();
++      }
++    }
++
++    float allScale = gCfg.globalScale;
++    if (ImGui::SliderFloat("All Buttons Size", &allScale, 0.60f, 1.50f, "%.2fx")) {
++      gCfg.globalScale = allScale;
++      MarkLayoutDirty();
++    }
++
++    float opPct = gCfg.opacity * 100.0f;
++    if (ImGui::SliderFloat("Opacity", &opPct, 25.0f, 100.0f, "%.0f%%")) {
++      gCfg.opacity = ClampF(opPct / 100.0f, 0.25f, 1.00f);
++      MarkLayoutDirty();
++    }
++    ImGui::PopItemWidth();
++
++    if (ImGui::Checkbox("Move & resize A/B/X/Y together", &gCfg.abxyGrouped)) {
++      if (gCfg.abxyGrouped) {
++        ScaleAbxyAroundCenter(gCfg.btn[BtnIndex(Btn::A)].scale);
++      } else {
++        MarkLayoutDirty();
++      }
++    }
++
++    ImGui::Spacing();
++    float availW = ImGui::GetContentRegionAvail().x;
++    float btnH = isIOS ? 36.0f : 28.0f;
++    float thirdW = (availW - 16.0f) / 3.0f;
++    if (ImGui::Button("Reset Defaults", ImVec2(thirdW, btnH))) {
++      ResetCustomLayout();
++    }
++    ImGui::SameLine();
++    if (ImGui::Button("Cancel", ImVec2(thirdW, btnH))) {
++      ExitEditMode(false);
++    }
++    ImGui::SameLine();
++    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.18f, 0.56f, 0.28f, 1.0f));
++    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.24f, 0.68f, 0.36f, 1.0f));
++    if (ImGui::Button("Save & Done", ImVec2(thirdW, btnH))) {
++      ExitEditMode(true);
++    }
++    ImGui::PopStyleColor(2);
++  }
++  ImGui::End();
++}
++
 +const std::vector<uint8_t> &Bitmap(int W, int H, bool *dirty) {
 +  BuildLayout(W, H);
 +  uint64_t key = ((uint64_t)(uint32_t)W << 32) | (uint32_t)H;
 +  uint32_t pm = HeldMask();
 +  key ^= (uint64_t)pm << 8 ^ (FastForwardHeld() ? 0x5A : 0);
++  key ^= ((uint64_t)gEditRev * 0x9E3779B97F4A7C15ULL);
++  key ^= (gEditMode ? 0x1234567ULL : 0ULL);
 +  if (dirty) *dirty = (W != gBmpW || H != gBmpH || key != gBmpKey);
 +  if (W == gBmpW && H == gBmpH && key == gBmpKey) return gBmp;
 +  gBmpW = W; gBmpH = H; gBmpKey = key;
 +  gBmp.assign((size_t)W * H * 4, 0);
 +  if (!Visible(W, H)) return gBmp;
++
++  float op = gEditMode ? std::max(gCfg.opacity, 0.72f) : gCfg.opacity;
++  auto scaleA = [op](uint8_t a) -> uint8_t {
++    int v = (int)std::lround((float)a * op);
++    return (uint8_t)std::clamp(v, 0, 255);
++  };
++
 +  for (auto &b : gLayout) {
 +    bool pr = Pressed(b.btn) || (b.btn == Btn::FastForward && gFastForwardActive);
++    bool sel = IsSelected(b.btn);
++    uint8_t br = sel ? 255 : 190;
++    uint8_t bg = sel ? 215 : 205;
++    uint8_t bb = sel ? 55  : 225;
++    uint8_t ba = sel ? 255 : scaleA(190);
++    int bThick = sel ? 3 : 2;
++
 +    if (b.btn == Btn::DPad) {
-+      // Cross: vertical + horizontal bars, centre highlighted by held dirs.
 +      float arm = b.w * 0.34f;
 +      int vx0 = (int)(b.cx - arm * 0.5f), vx1 = (int)(b.cx + arm * 0.5f);
 +      int vy0 = (int)(b.cy - b.h * 0.5f), vy1 = (int)(b.cy + b.h * 0.5f);
 +      int hx0 = (int)(b.cx - b.w * 0.5f), hx1 = (int)(b.cx + b.w * 0.5f);
 +      int hy0 = (int)(b.cy - arm * 0.5f), hy1 = (int)(b.cy + arm * 0.5f);
-+      uint8_t a = pr ? 195 : 150;
-+      FillRect(vx0, vy0, vx1, vy1, 22, 27, 38, a); FillRect(hx0, hy0, hx1, hy1, 22, 27, 38, a);
-+      BorderRect(vx0, vy0, vx1, vy1, 2, 190, 205, 225, 190);
-+      BorderRect(hx0, hy0, hx1, hy1, 2, 190, 205, 225, 190);
-+      // Direction pips.
++      uint8_t a = scaleA(pr ? 195 : (sel ? 185 : 150));
++      uint8_t fr = sel ? 55 : 22, fg = sel ? 62 : 27, fb = sel ? 40 : 38;
++      FillRect(vx0, vy0, vx1, vy1, fr, fg, fb, a);
++      FillRect(hx0, hy0, hx1, hy1, fr, fg, fb, a);
++      BorderRect(vx0, vy0, vx1, vy1, bThick, br, bg, bb, ba);
++      BorderRect(hx0, hy0, hx1, hy1, bThick, br, bg, bb, ba);
 +      continue;
 +    }
 +    int x0 = (int)(b.cx - b.w * 0.5f), x1 = (int)(b.cx + b.w * 0.5f);
 +    int y0 = (int)(b.cy - b.h * 0.5f), y1 = (int)(b.cy + b.h * 0.5f);
 +    if (b.circle) {
 +      float r = b.w * 0.5f;
++      float rInner = std::max(0.0f, r - (float)bThick - 1.0f);
++      uint8_t fr = pr ? 70 : (sel ? 58 : 22);
++      uint8_t fg = pr ? 140 : (sel ? 66 : 27);
++      uint8_t fb = pr ? 220 : (sel ? 42 : 38);
++      uint8_t fa = scaleA(pr ? 205 : (sel ? 195 : 160));
 +      for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) {
 +        float dx = x - b.cx, dy = y - b.cy;
-+        if (dx * dx + dy * dy <= r * r)
-+          PutPx(x, y, pr ? 70 : 22, pr ? 140 : 27, pr ? 220 : 38, pr ? 205 : 160);
++        float d2 = dx * dx + dy * dy;
++        if (d2 <= r * r) {
++          if (sel && d2 >= rInner * rInner) {
++            PutPx(x, y, br, bg, bb, ba);
++          } else {
++            PutPx(x, y, fr, fg, fb, fa);
++          }
++        }
 +      }
-+      // Pixel-style ring: redraw the bounding square corners transparent-ish.
-+      BorderRect(x0 + (int)(r * 0.15f), y0 + (int)(r * 0.15f), x1 - (int)(r * 0.15f), y1 - (int)(r * 0.15f), 2, 190, 205, 225, 120);
++      if (!sel) {
++        BorderRect(x0 + (int)(r * 0.15f), y0 + (int)(r * 0.15f), x1 - (int)(r * 0.15f), y1 - (int)(r * 0.15f), 2, 190, 205, 225, scaleA(120));
++      }
 +    } else {
-+      FillRect(x0, y0, x1, y1, pr ? 70 : 22, pr ? 140 : 27, pr ? 220 : 38, pr ? 205 : 150);
-+      BorderRect(x0, y0, x1, y1, 2, 190, 205, 225, 190);
++      uint8_t fr = pr ? 70 : (sel ? 58 : 22);
++      uint8_t fg = pr ? 140 : (sel ? 66 : 27);
++      uint8_t fb = pr ? 220 : (sel ? 42 : 38);
++      FillRect(x0, y0, x1, y1, fr, fg, fb, scaleA(pr ? 205 : (sel ? 190 : 150)));
++      BorderRect(x0, y0, x1, y1, bThick, br, bg, bb, ba);
 +    }
 +    float sc = std::max(1.5f, std::min(b.w, b.h) * 0.085f);
-+    DrawLabel(b.btn == Btn::Pause ? "II" : b.label, b.cx, b.cy, sc);
++    DrawLabel(b.btn == Btn::Pause ? "II" : b.label, b.cx, b.cy, sc, scaleA(235));
 +  }
 +  return gBmp;
 +}
@@ -82583,10 +83145,10 @@ index 0000000..e787e2a
 +}  // namespace SIM::Touchpad
 diff --git a/libraries/sim/src/sim_touchpad.h b/libraries/sim/src/sim_touchpad.h
 new file mode 100644
-index 0000000..37a9f23
+index 0000000..4b758c0
 --- /dev/null
 +++ b/libraries/sim/src/sim_touchpad.h
-@@ -0,0 +1,57 @@
+@@ -0,0 +1,70 @@
 +// ios-controls hook: on-screen gamepad overlay, finger routing and gamepad state.
 +// Drawn by the render backend after PostFX (Backend::DrawTouchpadOverlay).
 +#pragma once
@@ -82642,6 +83204,19 @@ index 0000000..37a9f23
 +// Rasterised overlay (RGBA8, winW x winH, top-down). Regenerated only when
 +// size, pressed state or visibility changes; dirty is set then.
 +const std::vector<uint8_t> &Bitmap(int winW, int winH, bool *dirty);
++
++// Interactive layout customization (drag to move, resize per control or globally,
++// adjust opacity, persisted in touchpad_layout.ini inside the writable dir).
++void EnterEditMode();
++void ExitEditMode(bool save);
++bool IsEditMode();
++void SetToolbarRect(float nx0, float ny0, float nx1, float ny1);
++bool PointInToolbar(float nx, float ny);
++bool EditPointer(int64_t id, int phase, float nx, float ny, int winW, int winH);
++void RenderEditOverlay();
++void LoadCustomLayout();
++void SaveCustomLayout();
++void ResetCustomLayout();
 +
 +}  // namespace SIM::Touchpad
 diff --git a/libraries/sim/src/sim_vars.c b/libraries/sim/src/sim_vars.c

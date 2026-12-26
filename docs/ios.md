@@ -53,6 +53,14 @@ Open the menu and tap **Mark This Moment**, under Quick-Save, then keep playing.
   python3 tools/dazzling/mark.py open --issue <N> --replay
   ```
 
+## Customize Touch Controls
+
+Open the pause menu (**II** in the top-right) and tap **Customize Touch Controls...**:
+- **Drag any button** (D-Pad, A/B/X/Y cluster, L/R shoulders, SEL/STA, FF, II, PNL) anywhere on screen; the selected control highlights in gold.
+- Adjust **Selected Size** (`0.55x–1.80x`), **All Buttons Size** (`0.60x–1.50x`), and **Opacity** (`25%–100%`), or uncheck **Move & resize A/B/X/Y together** to position individual face buttons.
+- Tap **Bar Top / Bar Bottom** if the toolbar overlaps a top-corner button you want to drag.
+- Tap **Save & Done** to persist to `touchpad_layout.ini` in Documents (survives Sideloadly/AltStore updates), **Cancel** to revert, or **Reset Defaults**.
+
 ## Notes
 
 - Bundle id `local.dazzlingplatinum.ios`, minimum iOS 17.0, arm64.
