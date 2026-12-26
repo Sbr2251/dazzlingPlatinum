@@ -648,7 +648,9 @@ OreburghCity_Movement_Arc1PlayerNoticeRunner:
 // Arc 1: the runner miner (object 30) only exists during the scene 14 frame script, which clears this flag and
 // adds him itself. Keep him hidden on every load (his hide flag starts clear in every save).
 OreburghCity_OnTransition:
+    GoToIfSet FLAG_CINE_VISITED_OREBURGH, OreburghCity_OnTransition_SkipCine
     SetVar VAR_CINE_CITY_PENDING, 1
+OreburghCity_OnTransition_SkipCine:
     SetFlag FLAG_HIDE_ARC1_OREBURGH_RUNNER
     // Arc 1 r3 (hum): the miner's Machop is home once it's calmed; the reader's buzz coords are live while
     // it's missing (VAR_MAP_LOCAL_0x00: coal-tower yard, VAR_MAP_LOCAL_0x01: back street; 1 armed, 2 faint,

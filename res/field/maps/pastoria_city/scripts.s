@@ -32,7 +32,9 @@
     ScriptEntryEnd
 
 PastoriaCity_OnTransition:
+    GoToIfSet FLAG_CINE_VISITED_PASTORIA, PastoriaCity_OnTransition_SkipCine
     SetVar VAR_CINE_CITY_PENDING, 1
+PastoriaCity_OnTransition_SkipCine:
     Call PastoriaCity_Arc2Transition
     SetVar VAR_PASTORIA_CITY_CROAGUNK_SCENE_STATE, 0
     SetFlag FLAG_HIDE_ROUTE_212_BLOCKADE

@@ -16,7 +16,9 @@
     ScriptEntryEnd
 
 TwinleafTown_OnTransition:
+    GoToIfSet FLAG_CINE_VISITED_TWINLEAF, TwinleafTown_OnTransition_SkipCine
     SetVar VAR_CINE_CITY_PENDING, 1
+TwinleafTown_OnTransition_SkipCine:
     CallIfEq VAR_DUMMY_0x40F4, 1, TwinleafTown_IncreaseDummyVar
     CallIfEq VAR_PLAYER_HOUSE_STATE, 4, TwinleafTown_SetPlayerHouseState5
     CallIfEq VAR_PLAYER_HOUSE_STATE, 6, TwinleafTown_SetPlayerHouseState7

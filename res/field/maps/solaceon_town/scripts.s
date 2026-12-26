@@ -102,7 +102,9 @@ SolaceonTown_OnResume:
     End
 
 SolaceonTown_OnTransition:
+    GoToIfSet FLAG_CINE_VISITED_SOLACEON, SolaceonTown_OnTransition_SkipCine
     SetVar VAR_CINE_CITY_PENDING, 1
+SolaceonTown_OnTransition_SkipCine:
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_16
     Call SolaceonTown_QuestsOnTransition
     CallIfGe VAR_ARC2_PROGRESS, 1, SolaceonTown_Arc2NoBarry

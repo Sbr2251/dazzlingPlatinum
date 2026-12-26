@@ -31,8 +31,8 @@ from city_kit import Chunk, ROOT, kit, mapdata  # noqa: E402
 
 Y = 4.0                                     # the lawn, as the original chunks draw it
 COLOURS = {                                 # Platinum's own bloom colours, shaded either side
-    "b": ("blue", "2c5290 477fbd 74a9d8 b9d6ee fff6bd"),
-    "p": ("purple", "50427a 7565a3 9d8bc9 c9bce2 fff6bd"),
+    "b": ("blue", "2c5290 477fbd 74a9d8 9fc2e2 fff6bd"),
+    "p": ("purple", "50427a 7565a3 9d8bc9 b3a4d2 fff6bd"),
     "r": ("pink", "b04a44 de7b73 ffb4b4 ffe0da fff6bd"),
     "y": ("yellow", "9c7d1c d5b431 f6e67b fbf0b4 b96a2e"),
 }
@@ -324,8 +324,8 @@ def gate_arrival(p):
     p.flat("nsandp", 0, 18, 11, 19, Y + .018, uv=[(0, .99), (0, .51), (5.5, .51), (5.5, .99)], div=(11, 1))
     p.flat("nsandp", 0, 20, 11, 21, Y + .018, uv=[(0, .51), (0, .99), (5.5, .99), (5.5, .51)], div=(11, 1))
     # the hill shelves either side of the gatehouse, in the town's own lawn
-    p.flat("ngrass", -2.2, 22.2, .1, 28, 6.43, uv=[(0, 0), (0, 5.8), (2.3, 5.8), (2.3, 0)], div=(2, 6))
-    p.flat("ngrass", -2.2, 11.5, .1, 15.6, 6.83, uv=[(0, 0), (0, 4.1), (2.3, 4.1), (2.3, 0)], div=(2, 4))
+    p.flat("ngrass", -5, 22.2, .1, 32, 6.43, uv=[(0, 0), (0, 5.8), (2.3, 5.8), (2.3, 0)], div=(2, 6))
+    p.flat("ngrass", -5, 8, .1, 15.6, 6.83, uv=[(0, 0), (0, 4.1), (2.3, 4.1), (2.3, 0)], div=(2, 4))
 
 def joins(p):
     """The lane carried under both town arches, so no grass gap splits Floaroma from its routes."""
@@ -340,9 +340,6 @@ def joins(p):
         p.flat("nsandp", x - 1, z0, x, z1, Y + .016, uv=[(0, .99), ((z1 - z0) / 2, .99), ((z1 - z0) / 2, .51), (0, .51)], div=(1, z1 - z0))
         p.flat("nsandp", x + 1, z0, x + 2, z1, Y + .016, uv=[(0, .51), ((z1 - z0) / 2, .51), ((z1 - z0) / 2, .99), (0, .99)], div=(1, z1 - z0))
 
-    for t in (.12, .32, .5, .68, .88):                                        # crossbars between the paired arches
-        x, z = 1.7 + 2.6 * t, 17.25 + 3.5 * t
-        p.box("flo_wood", .95, .09, .09, Y + 3.05 + math.sin(t * math.pi) * .60, x + .38, z)
     # south lane and door aprons: the Centre, the south-east house, the Mart and the middle house
     for x, z0, z1 in ((16, 26, 29), (24, 26, 29), (24, 17, 20), (11, 14, 17)):
         p.flat("nsand", x, z0, x + 1, z1, Y + .018, uv=[(0, 0), (0, z1 - z0), (1, z1 - z0), (1, 0)], div=(1, z1 - z0))
@@ -411,7 +408,10 @@ def build_chunk(map_id, defs, town):
         if me["material"].startswith("t3_fl_g"):
             me["material"] = grass                                            # the same ground, in the shared lawn
     chunk.drop(lambda mat, c, pts: mat.startswith("t3_fl_") and not mat.startswith("t3_fl_g"))
+    if town:
+        chunk.drop(lambda mat, c, pts: mat == "lambert28" and c[1] < 4.2 and c[0] > 5)   # the arches' hard ground shadows
     own = dict(defs)
+    own["nsand"] = {**own["nsand"], "palette": "sandset"}
     for m in list(chunk.materials.values()):                                  # the town's sand pictures, with their real palettes
         if m.get("texture") in ("nsand", "nsandp", "ngrass"):
             own[m["texture"]] = {**m, "name": m["texture"]}
@@ -421,6 +421,10 @@ def build_chunk(map_id, defs, town):
         gate_arrival(p)
         joins(p)
         shop_and_plots(p)
+    else:
+        p.flat("nsand", 20, -1, 21, 5, Y + .018, uv=[(0, 0), (0, 6), (1, 6), (1, 0)], div=(1, 6))
+        p.flat("nsandp", 19, -1, 20, 5, Y + .018, uv=[(0, .99), (3, .99), (3, .51), (0, .51)], div=(1, 6))
+        p.flat("nsandp", 21, -1, 22, 5, Y + .018, uv=[(0, .51), (3, .51), (3, .99), (0, .99)], div=(1, 6))
     chunk.add(p)
     return chunk.pack()
 

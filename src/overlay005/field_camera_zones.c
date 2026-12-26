@@ -254,6 +254,29 @@ static const CameraZone sCameraZones[] = {
         .gen5Only = TRUE,
     },
     {
+        // The harbour terrace: look up a little so the tower shows its roof
+        // on the way to its door.
+        .mapHeaderID = MAP_HEADER_CANALAVE_CITY,
+        .axis = CAMERA_ZONE_AXIS_Z,
+        .fadeTiles = 4,
+        .x0 = 36,
+        .z0 = 681,
+        .x1 = 58,
+        .z1 = 684,
+        .progressStart = 688,
+        .progressEnd = 683,
+        .pitchDelta = F32_DEG_TO_IDX(12.0),
+        .yawDelta = 0,
+        .distanceDelta = FX32_CONST(90.0),
+        .fovDelta = F32_DEG_TO_IDX(4.0),
+        .nearDelta = FX32_CONST(-12.0),
+        .farDelta = FX32_CONST(1200.0),
+        .targetOffsetY = FX32_CONST(66.0),
+        .targetOffsetZ = FX32_CONST(-24.0),
+        .horizonWeight = FX32_ONE,
+        .gen5Only = TRUE,
+    },
+    {
         // Look down a little more at the south rail so the wheelhouse
         // stays below the player's feet. Blend out before the gangway.
         .mapHeaderID = MAP_HEADER_CANALAVE_CITY,

@@ -22,7 +22,9 @@
 SandgemTown_OnTransition:
     SetVar VAR_MAP_LOCAL_0x0F, 0
     CallIfEq VAR_SANDGEM_TOWN_STATE, 1, SandgemTown_ArmExitLab
+    GoToIfSet FLAG_CINE_VISITED_SANDGEM, SandgemTown_OnTransition_SkipCine
     SetVar VAR_CINE_CITY_PENDING, 1
+SandgemTown_OnTransition_SkipCine:
     CallIfEq VAR_SANDGEM_TOWN_STATE, 1, SandgemTown_SetCounterpartPositionExitLab
     // Arc 1: Alice (local 4) waits by the lab door at 10 until the arrival scene runs.
     CallIfEq VAR_ARC1_PROGRESS, 10, SandgemTown_Arc1ShowAliceAtLab

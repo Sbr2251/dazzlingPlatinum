@@ -68,7 +68,9 @@
     ScriptEntryEnd
 
 JubilifeCity_OnTransition:
+    GoToIfSet FLAG_CINE_VISITED_JUBILIFE, JubilifeCity_OnTransition_SkipCine
     SetVar VAR_CINE_CITY_PENDING, 1
+JubilifeCity_OnTransition_SkipCine:
     // Dazzling Platinum Arc 1: object LOCALID_ARC1_SAROS stays hidden until he steps out of Jubilife TV
     // during the rally cutscene (and is removed again as he walks back inside). Its hide flag is set at
     // every load because a new game starts with it clear. The rally cast and crowd follow VAR_ARC1_PROGRESS.

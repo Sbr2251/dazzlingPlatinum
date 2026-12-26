@@ -546,7 +546,7 @@ def buckets(p, x, z, y):
 
 def sign(p, mat, x, y, z):
     """A painted sign flat on the wall beside a door, on a timber back board."""
-    box(p, "cvp_wood", x, y + 1.35, z + .05, .94, .94, .09, front=mat)
+    box(p, "cvp_wood", x, y + 1.35, z + .03, .94, .94, .07, front=mat)
 
 
 def cart(p, x, z, y, yaw=0):
@@ -620,7 +620,7 @@ def terraces(p):
     # Lane and summit tops: paving where people walk, plain grass everywhere else.
     flat(p, "ngrass", 38, 680, 64, 686, LANE)
     flat(p, "ngrass", 40, 686, 47, 687.33, LANE)
-    pave(p, 38, 681.2, 62.4, 686, LANE + .012)
+    pave(p, 38, 680, 62.4, 686, LANE + .012)
     pave(p, 40, 686, 47, 687.33, LANE + .012)
     pave(p, 54, 686, 64, 690.3, QUAY)
     pave(p, 54, 688.8, 64, 690.3, QUAY + .008, dark=True)
@@ -745,8 +745,8 @@ def bridge(p):
     parapet(p, [(57.8, 690.3), (54.0, 690.3)], y)
     parapet(p, [(54.0, 694.0), (57.8, 694.0)], y)
     parapet(p, [(60.8, 694.0), (60.8, 690.3)], y)
-    rail(p, [(43.7, y + .02, 690.6), (52.3, y + .02, 690.6)], y)
-    rail(p, [(43.7, y + .02, 693.7), (52.3, y + .02, 693.7)], y)
+    rail(p, [(43.7, y + .02, 690.85), (52.3, y + .02, 690.85)], y)
+    rail(p, [(43.7, y + .02, 693.45), (52.3, y + .02, 693.45)], y)
     for x in (44.5, 46.8, 49.1, 51.4):
         timber(p, (x, y - .12, 690.35), (x, y - .12, 693.95), .09)
     lamp(p, 36.4, 693.4, y)
@@ -820,7 +820,7 @@ def quay(p):
 
 def tower(p):
     cx, cz, r = 47.0, 672.4, 3.6
-    base, top = SUMMIT, SUMMIT + 6.0
+    base, top = SUMMIT, SUMMIT + 4.9
     with p.at(cx - OX, 0, cz - OZ):
         p.tube("cvn_tower", [(r + .22, base - .1), (r + .18, base + .5), (r, base + .72),
                              (r - .18, top - .5), (r - .05, top - .28)], n=18, rate=(.335, .5),
@@ -839,8 +839,8 @@ def tower(p):
 
     for a_deg, y, mat in ((-38, base + 1.7, "cvn_win"), (38, base + 1.7, "cvn_win"),
                           (-26, base + 4.1, "cvn_win"), (0, base + 4.3, "cvn_win"),
-                          (27, base + 4.1, "cvn_win"), (0, base + 5.2, "cvn_win"), (-52, base + 5.2, "cvn_win"),
-                          (54, base + 5.2, "cvn_win")):
+                          (27, base + 4.1, "cvn_win"), (0, base + 4.0, "cvn_win"), (-52, base + 4.0, "cvn_win"),
+                          (54, base + 4.0, "cvn_win")):
         a = math.radians(a_deg)
         rr = r + .035 - (y - base) * .022
         x, z = cx + rr * math.sin(a), cz + rr * math.cos(a)
@@ -891,15 +891,11 @@ def houses(p, chunk):
                 "pos": [round((cx + dx - OX - 16) * 65536), round((y + dy) * 65536),
                         round((cz + dz - OZ - 16) * 65536)],
                 "rot": [0, 0, 0], "scale": [4096, 4096, 4096], "dummy": [0, 0]})
-        sign(p, mat, cx - 1.68, y, front + .02)
+        sign(p, mat, cx - 1.42, y, front)
         # A stone doorstep and a swept apron, so each house sits in the street instead of on it.
         box(p, "cvp_coping", cx - .5, y, front + .18, 1.5, .09, .5)
     # The pilot's home: oars and a rolled green sail by the door, a rope coil where she drops her bag.
     y, front = LANE, 682.55
-    for dx in (0, .16):
-        timber(p, (53.15 + dx, y, front + .42), (53.35 + dx, y + 1.7, front + .06), .035)
-        box(p, "cvp_plank", 53.13 + dx, y, front + .46, .13, .5, .05)
-    rope_coil(p, 53.7, front + .3, y, .7)
     # The chartmaker's: a chart on an easel, and rolled charts standing in a barrel.
     barrel(p, 55.35, front + .25, y)
     for dx, dz, lean in ((-.1, 0, -.12), (.08, .06, .1), (0, -.1, .02)):
@@ -926,7 +922,7 @@ def houses(p, chunk):
     quad(p, "cvn_cabin", (58.78, LANE + 1.35, front + .48), (58.78, LANE + .35, front + .48),
          (59.82, LANE + .35, front + .48), (59.82, LANE + 1.35, front + .48), n=(0, 0, 1))
     box(p, "cvn_slate", 59.3, LANE + 1.55, front + .22, 1.45, .14, .72)
-    box(p, "cvp_plank", 61.35, QUAY, 688.95, 1.7, .78, .45, top="cvp_wood")
+    box(p, "cvp_plank", 63.0, QUAY, 688.9, 1.2, .72, .42, top="cvp_wood")
     bench(p, 41.2, 682.65, LANE, yaw=0)
     lamp(p, 38.65, 685.65, LANE)
     lamp(p, 54.0, 685.72, LANE)

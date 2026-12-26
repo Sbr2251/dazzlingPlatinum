@@ -42,7 +42,9 @@
     ScriptEntryEnd
 
 EternaCity_OnTransition:
+    GoToIfSet FLAG_CINE_VISITED_ETERNA, EternaCity_OnTransition_SkipCine
     SetVar VAR_CINE_CITY_PENDING, 1
+EternaCity_OnTransition_SkipCine:
     Call EternaCity_Arc2SetObjects
     CallIfEq VAR_ETERNA_CITY_STATE, 4, EternaCity_SetCynthiaPositionForGiveEgg
     CheckItem ITEM_BICYCLE, 1, VAR_MAP_LOCAL_0x00

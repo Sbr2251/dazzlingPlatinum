@@ -887,7 +887,8 @@ static void LandDataManager_FadeOverpasses(FieldSystem *fieldSystem, LandDataMan
 // Tells the area data which neighbouring texture sets the maps in memory are drawn with.
 static void LandDataManager_MarkTexturesInUse(LandDataManager *landDataMan)
 {
-    if (landDataMan->areaDataMan == NULL) {
+    // Once the field has ended its maps are gone, but this still ticks until the loader stops.
+    if (landDataMan->areaDataMan == NULL || landDataMan->ending) {
         return;
     }
 
@@ -938,10 +939,24 @@ void LandDataManager_Tick(FieldSystem *fieldSystem, LandDataManager *landDataMan
                 // The tracked target has finished moving a tile.
                 int trackedTargetTileX, trackedTargetTileZ;
 
+#ifdef SDK_PORT
+                // A script can put the player down on a tile that differs both ways. That
+                // counts as two moves, east or west first, so each loads its own maps.
+                if (trackedTarget->movingDirection == DIRECTION_WEST || trackedTarget->movingDirection == DIRECTION_EAST) {
+                    trackedTarget->prevPosition.x = trackedTarget->position->x;
+                    trackedTarget->prevPosition.y = trackedTarget->position->y;
+                } else {
+                    trackedTarget->prevPosition = *trackedTarget->position;
+                }
+
+                LandData_ObjectPosToTilePos(trackedTarget->prevPosition.x, trackedTarget->prevPosition.z, &trackedTargetTileX, &trackedTargetTileZ);
+                LandDataManager_UpdateTrackedTargetValues(trackedTargetTileX, trackedTargetTileZ, landDataMan->offsetTileX, landDataMan->offsetTileZ, landDataMan);
+#else
                 LandData_ObjectPosToTilePos(trackedTarget->position->x, trackedTarget->position->z, &trackedTargetTileX, &trackedTargetTileZ);
                 LandDataManager_UpdateTrackedTargetValues(trackedTargetTileX, trackedTargetTileZ, landDataMan->offsetTileX, landDataMan->offsetTileZ, landDataMan);
 
                 trackedTarget->prevPosition = *trackedTarget->position;
+#endif
 
                 if (trackedTarget->prevPosition.z % (MAP_OBJECT_TILE_SIZE / 2) != 0) {
                     if (CommManager_SetCommError(COMM_ERROR_RESET_SAVEPOINT)) {
@@ -956,9 +971,12 @@ void LandDataManager_Tick(FieldSystem *fieldSystem, LandDataManager *landDataMan
                 trackedTarget->lowerMovementCoord = NULL;
             }
         } else {
+#ifndef SDK_PORT
             if (trackedTarget->prevPosition.x != trackedTarget->position->x && trackedTarget->prevPosition.z != trackedTarget->position->z) {
                 GF_ASSERT(FALSE);
-            } else if (trackedTarget->prevPosition.x != trackedTarget->position->x || trackedTarget->prevPosition.z != trackedTarget->position->z) {
+            } else
+#endif
+            if (trackedTarget->prevPosition.x != trackedTarget->position->x || trackedTarget->prevPosition.z != trackedTarget->position->z) {
                 // The tracked target has started moving: check in which direction it is moving,
                 // and start lazy loading the next maps in that direction if necessary.
                 trackedTarget->moving = TRUE;
@@ -3480,10 +3498,24 @@ void LandDataManager_DistortionWorldTick(FieldSystem *fieldSystem, LandDataManag
             if (*trackedTarget->higherMovementCoord - *trackedTarget->lowerMovementCoord >= MAP_OBJECT_TILE_SIZE) {
                 int trackedTargetTileX, trackedTargetTileZ;
 
+#ifdef SDK_PORT
+                // A script can put the player down on a tile that differs both ways. That
+                // counts as two moves, east or west first, so each loads its own maps.
+                if (trackedTarget->movingDirection == DIRECTION_WEST || trackedTarget->movingDirection == DIRECTION_EAST) {
+                    trackedTarget->prevPosition.x = trackedTarget->position->x;
+                    trackedTarget->prevPosition.y = trackedTarget->position->y;
+                } else {
+                    trackedTarget->prevPosition = *trackedTarget->position;
+                }
+
+                LandData_ObjectPosToTilePos(trackedTarget->prevPosition.x, trackedTarget->prevPosition.z, &trackedTargetTileX, &trackedTargetTileZ);
+                LandDataManager_UpdateTrackedTargetValues(trackedTargetTileX, trackedTargetTileZ, landDataMan->offsetTileX, landDataMan->offsetTileZ, landDataMan);
+#else
                 LandData_ObjectPosToTilePos(trackedTarget->position->x, trackedTarget->position->z, &trackedTargetTileX, &trackedTargetTileZ);
                 LandDataManager_UpdateTrackedTargetValues(trackedTargetTileX, trackedTargetTileZ, landDataMan->offsetTileX, landDataMan->offsetTileZ, landDataMan);
 
                 trackedTarget->prevPosition = *trackedTarget->position;
+#endif
 
                 if (trackedTarget->prevPosition.z % (MAP_OBJECT_TILE_SIZE / 2) != 0) {
                     if (CommManager_SetCommError(COMM_ERROR_RESET_SAVEPOINT)) {
@@ -3498,9 +3530,12 @@ void LandDataManager_DistortionWorldTick(FieldSystem *fieldSystem, LandDataManag
                 trackedTarget->lowerMovementCoord = NULL;
             }
         } else {
+#ifndef SDK_PORT
             if (trackedTarget->prevPosition.x != trackedTarget->position->x && trackedTarget->prevPosition.z != trackedTarget->position->z) {
                 GF_ASSERT(FALSE);
-            } else if (trackedTarget->prevPosition.x != trackedTarget->position->x || trackedTarget->prevPosition.z != trackedTarget->position->z) {
+            } else
+#endif
+            if (trackedTarget->prevPosition.x != trackedTarget->position->x || trackedTarget->prevPosition.z != trackedTarget->position->z) {
                 trackedTarget->moving = TRUE;
 
                 if (trackedTarget->prevPosition.x != trackedTarget->position->x) {

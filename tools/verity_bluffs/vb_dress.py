@@ -293,7 +293,7 @@ class Dresser:
             if mine(x):
                 m.flat(mat, x - cx0 - .02, z - .02, x - cx0 + 1.02, z + 1.02, L.level(x, z) + .034, spin[r])
         for x, z, s, r in self.tufts:
-            if mine(x) and mid != 685 or z > 24:   # MAP_685 was nearly full
+            if mine(x) and (mid != 685):   # MAP_685 was nearly full
                 m.flat("vb_leaf", x - cx0 - s / 2, z - s / 2, x - cx0 + s / 2, z + s / 2, ground(L, x, z) + .018, spin[r])
         for x, z, h, s, r in self.leaves:
             if mine(x) and mid != 685:

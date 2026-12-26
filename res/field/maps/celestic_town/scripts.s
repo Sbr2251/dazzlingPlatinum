@@ -20,7 +20,9 @@
     ScriptEntryEnd
 
 CelesticTown_OnTransition:
+    GoToIfSet FLAG_CINE_VISITED_CELESTIC, CelesticTown_OnTransition_SkipCine
     SetVar VAR_CINE_CITY_PENDING, 1
+CelesticTown_OnTransition_SkipCine:
     SetFlag FLAG_UNLOCKED_VS_SEEKER_LVL_2
     SetFlag FLAG_HIDE_CELESTIC_TOWN_GRUNT_M
     SetFlag FLAG_HIDE_CELESTIC_TOWN_ELDER

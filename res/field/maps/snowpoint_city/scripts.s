@@ -19,7 +19,9 @@
     ScriptEntryEnd
 
 SnowpointCity_OnTransition:
+    GoToIfSet FLAG_CINE_VISITED_SNOWPOINT, SnowpointCity_OnTransition_SkipCine
     SetVar VAR_CINE_CITY_PENDING, 1
+SnowpointCity_OnTransition_SkipCine:
     GoToIfGe VAR_SNOWPOINT_CITY_STATE, 1, SnowpointCity_HideCandice
     End
 

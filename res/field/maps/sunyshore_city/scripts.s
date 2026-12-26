@@ -26,7 +26,9 @@
     ScriptEntryEnd
 
 SunyshoreCity_OnTransition:
+    GoToIfSet FLAG_CINE_VISITED_SUNYSHORE, SunyshoreCity_OnTransition_SkipCine
     SetVar VAR_CINE_CITY_PENDING, 1
+SunyshoreCity_OnTransition_SkipCine:
     CallIfEq VAR_SANDGEM_TOWN_LAB_STATE, 2, SunyshoreCity_HideSandgemTownLabCounterpart
     CallIfEq VAR_SANDGEM_TOWN_LAB_STATE, 3, SunyshoreCity_HideSandgemTownLabCounterpart
     GoToIfEq VAR_SUNYSHORE_CITY_STATE, 0, SunyshoreCity_SetFlintPositionAtGate

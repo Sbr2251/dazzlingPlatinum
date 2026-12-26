@@ -42,7 +42,9 @@
     ScriptEntryEnd
 
 HearthomeCity_OnTransition:
+    GoToIfSet FLAG_CINE_VISITED_HEARTHOME, HearthomeCity_OnTransition_SkipCine
     SetVar VAR_CINE_CITY_PENDING, 1
+HearthomeCity_OnTransition_SkipCine:
     SetFlag FLAG_HIDE_HEARTHOME_CITY_ROUTE_209_BLOCKADE
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_17
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_18

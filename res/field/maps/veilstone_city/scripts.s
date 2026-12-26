@@ -44,7 +44,9 @@
     ScriptEntryEnd
 
 VeilstoneCity_OnTransition:
+    GoToIfSet FLAG_CINE_VISITED_VEILSTONE, VeilstoneCity_OnTransition_SkipCine
     SetVar VAR_CINE_CITY_PENDING, 1
+VeilstoneCity_OnTransition_SkipCine:
     Call VeilstoneCity_Arc2OnTransition
     CallIfSet FLAG_VEILSTONE_CITY_GRUNT_DROPPED_STORAGE_KEY, VeilstoneCity_SetLookerPositionAtGalacticBuilding
     CallIfGe VAR_VEILSTONE_CITY_COUNTERPART_NEEDS_HELP_STATE, 2, VeilstoneCity_SetCounterpartPositionAtWarehouse

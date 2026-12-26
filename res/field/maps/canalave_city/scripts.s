@@ -40,7 +40,9 @@
     ScriptEntryEnd
 
 CanalaveCity_OnTransition:
+    GoToIfSet FLAG_CINE_VISITED_CANALAVE, CanalaveCity_OnTransition_SkipCine
     SetVar VAR_CINE_CITY_PENDING, 1
+CanalaveCity_OnTransition_SkipCine:
     SetFlag FLAG_HIDE_CELESTIC_TOWN_CYNTHIA
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_16
     SetFlag FLAG_MAP_LOCAL_HIDE_OBSTACLE_17

@@ -617,13 +617,34 @@ SHARED_EDGES = {frozenset(e) for e in (
     ((177, 782), (183, 782)), ((183, 782), (183, 778)), ((183, 778), (177, 778)))}
 
 
-def _band(d, mat, outer, inner, y, run, skip=()):
+def _square_ends(outer, inner, width, skip):
+    """Inner points for one band, squared off where the next edge is skipped.
+
+    A mitre is right where two kerbs meet, but where the kerb stops at a shared stone arm the
+    mitre would poke a pale triangle into the setts and leave the corner open.
+    """
+    n = len(outer)
+    skipped = [frozenset((outer[i], outer[(i + 1) % n])) in skip for i in range(n)]
+    out = []
+    for i in range(n):
+        a, b = outer[i], outer[(i + 1) % n]
+        e = (b[0] - a[0], b[1] - a[1])
+        ln = math.hypot(*e) or 1
+        normal = (e[1] / ln, -e[0] / ln)
+        ia = (a[0] + width * normal[0], a[1] + width * normal[1]) if skipped[i - 1] else inner[i]
+        ib = (b[0] + width * normal[0], b[1] + width * normal[1]) if skipped[(i + 1) % n] else inner[(i + 1) % n]
+        out.append((ia, ib))
+    return out
+
+
+def _band(d, mat, outer, inner, y, run, skip=(), width=.28):
     """The strip between two outlines, one quad an edge, u running with the world."""
+    ends = _square_ends(outer, inner, width, skip)
     for i in range(len(outer)):
         if frozenset((outer[i], outer[(i + 1) % len(outer)])) in skip:
             continue
         a, b = outer[i], outer[(i + 1) % len(outer)]
-        ia, ib = inner[i], inner[(i + 1) % len(inner)]
+        ia, ib = ends[i]
         axis = 0 if abs(b[0] - a[0]) > abs(b[1] - a[1]) else 1
         pts = [a, b, ib, ia]
         # kit's flat winding: the outline runs with the road on its left, which is already that order
@@ -639,18 +660,23 @@ def streets(d):
         d.rect_flat("jcn_road", x0, z0, x1, z1, ROAD_Y,
                     [(x0 / 4, z0 / 4), (x0 / 4, z1 / 4), (x1 / 4, z1 / 4), (x1 / 4, z0 / 4)])
     for x0, z0, x1, z1 in ROADS[3:7]:
-        d.rect_flat("jcn_sett", x0, z0, x1, z1, .992)
+        d.rect_flat("jcn_sett", x0, z0, x1, z1, GROUND)
     d.rect_flat("jcn_pave", 138, 790, 147, 793, GROUND)
     for outline in OUTLINES[:1]:
         kerb, gutter = _inset(outline, .28), _inset(outline, .66)
         # the gutter band's outer line is the inset, so it takes the outline's edge names
-        _band(d, "jcn_gutter", kerb, gutter, ROAD_Y + .004, 4.0,
-              skip={frozenset((kerb[i], kerb[(i + 1) % len(kerb)])) for i in range(len(kerb))
-                    if frozenset((outline[i], outline[(i + 1) % len(outline)])) in SHARED_EDGES})
+        # the gutter band's outer line is the inset, so it takes the outline's edge names
+        gutter_skip = {frozenset((kerb[i], kerb[(i + 1) % len(kerb)])) for i in range(len(kerb))
+                       if frozenset((outline[i], outline[(i + 1) % len(outline)])) in SHARED_EDGES}
+        _band(d, "jcn_gutter", kerb, gutter, ROAD_Y + .004, 4.0, skip=gutter_skip, width=.38)
         _band(d, "jcn_kerb", outline, kerb, GROUND + .006, 2.0, skip=SHARED_EDGES)
-        for i in range(len(kerb)):
+        for i, (a, b) in enumerate(_square_ends(outline, kerb, .28, SHARED_EDGES)):
             if frozenset((outline[i], outline[(i + 1) % len(outline)])) not in SHARED_EDGES:
-                d.face("jcn_kface", kerb[i], kerb[(i + 1) % len(kerb)], ROAD_Y, GROUND + .006)
+                d.face("jcn_kface", a, b, ROAD_Y, GROUND + .006)
+    # The stone arms sit at the paving's height, so each one gets a riser where it meets the avenue.
+    for a, b in (((172, 768), (172, 772)), ((177, 772), (177, 768)),
+                 ((172, 778), (172, 782)), ((177, 782), (177, 778))):
+        d.face("jcn_kface", a, b, ROAD_Y, GROUND)
 
     def dash(x0, z0, x1, z1):
         d.rect_flat("jcn_paint", x0, z0, x1, z1, ROAD_Y + .012, [(0, 0), (0, 1), (1, 1), (1, 0)])
@@ -660,14 +686,6 @@ def streets(d):
     for x0, z0, x1, z1 in ((172, 745, 177, 746.7), (172, 793.3, 177, 795), (135, 757, 136.7, 761),
                            (184.3, 757, 186, 761)):
         d.rect_flat("jcn_sett", x0, z0, x1, z1, .985)
-    # Bollards flank the walking route at the four exits, so the ends read as plaza rather than road.
-    for x, z in ((172.45, 745.7), (176.55, 745.7), (172.45, 794.3), (176.55, 794.3),
-                 (135.7, 757.45), (135.7, 760.55), (185.3, 757.45), (185.3, 760.55)):
-        if d.inside(x, z):
-            d.rect_flat("jcn_shade", x - .3, z - .2, x + .3, z + .32, .992, [(0, 0), (0, 1), (1, 1), (1, 0)])
-            with d.p.at(x - d.ox, .985, z - d.oz):
-                d.p.tube("jcn_cap", [(.17, 0), (.17, .07), (.125, .13), (.125, .72), (.15, .78),
-                                     (.15, .86), (.001, .94)], n=10, rate=(.125, 1))
 
     # Centre lines on the main cross only, broken at junctions, crossings and aprons.
     for z in (748.6, 750.8, 752.8, 786.2, 788.4, 790.6):

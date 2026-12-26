@@ -497,7 +497,7 @@ def ground_textures():
         "gnd_wood": kit.tex(_wood(), "3e3024 4a3826 66503a 82664c a07a5c b89470"),
         "gnd_reeds": kit.tex(_plants(103, 17, (2, 3, 3, 4), heads=(7, 8), tall=(5, 13)),
                              "000000 2d4f38 3f6b46 558356 6f9a66 8db47e b5c996 7a5c3e a07a52", "cut"),
-        "gnd_wetsand": kit.tex(_wet_sand(), "e3c89c e3c89c dec093 d7b78a cfae80 c09d6e"),
+        "gnd_wetsand": kit.tex(_wet_sand(), "e6cd9f e6cd9f e1c496 dab989 d2ad7d c2a070"),
         "gnd_shallow": kit.tex(_shallow(),
                                "000000 84b8be 69a9c0 579ac0 4a8cbc 3f82b6 367ab0 2f72aa", "cut"),
         "gnd_tree01s": _sand_tree("tree01", "tree01", ((34, 0), (64, 28))),
@@ -707,8 +707,8 @@ def shore(defs):
     faces, because foam that followed those faces only ever exposed the tiles. Platinum's hamabe
     slope goes, and three nested meshes take its place: dry sand up to the curve, a wet-sand band
     about 0.6 tiles wide outside it, then shallow water fading into the real sea over about 1.5
-    tiles, with thin broken foam exactly on the curve. Band widths are scaled by the curve's slope,
-    so they keep their true width round the inlet's steep sides, and the straight coast carries a
+    tiles, with thin broken foam exactly on the curve. Bands offset along the curve's normal,
+    so they keep their true width round the inlet's steep sides instead of streaking south, and the straight coast carries a
     gentle wave and ends behind the cliffs at both chunk borders. South of the bay, Route 219's
     own shore keeps Platinum's faces."""
     c = city_kit.Chunk("008")
@@ -717,10 +717,10 @@ def shore(defs):
     assert dropped > 20, dropped
     stock = ((0, 15), (13, 15), (13, 13), (14, 12), (14, 10), (15, 9), (18, 9), (18, 10),
              (19, 11), (20, 12), (20, 15), (32, 15))
-    ctrl = ((0, 15.05), (5, 15.22), (9, 14.9), (11.8, 15.08), (12.9, 14.85), (13.2, 13.9),
+    ctrl = ((-3, 15.0), (0, 15.05), (5, 15.22), (9, 14.9), (11.6, 15.06), (12.7, 14.72), (13.25, 13.85),
             (13.75, 12.4), (14.15, 11.15), (14.65, 9.9), (15.3, 9.35), (17.5, 9.38),
-            (18.55, 10.5), (19.4, 11.9), (19.9, 13.4), (20.35, 14.75), (23, 15.18),
-            (27, 14.92), (32, 15.12))
+            (18.55, 10.5), (19.4, 11.9), (19.9, 13.4), (20.4, 14.68), (21.4, 15.02), (23, 15.18),
+            (27, 14.92), (32, 15.12), (35, 15.05))
 
     def stock_distance(x, z):
         best = 99.0
@@ -730,10 +730,10 @@ def shore(defs):
             best = min(best, math.hypot(x - ax - vx * t, z - az - vz * t))
         return best
 
-    xs = [i * .125 for i in range(257)]
+    xs = [-3 + i * .125 for i in range(305)]
     curve = [_smooth(ctrl, x) for x in xs]
     # Collision still has to make sense, so the curve never strays half a tile from the stock steps.
-    worst = max(stock_distance(x, z) for x, z in zip(xs, curve))
+    worst = max(stock_distance(x, z) for x, z in zip(xs, curve) if 0 <= x <= 32)
     assert worst <= .5, f"the shoreline strays {worst:.2f} tiles from Platinum's steps"
     arc = [0.0]
     for i in range(len(xs) - 1):
@@ -744,18 +744,19 @@ def shore(defs):
         for i, (x, z) in enumerate(zip(xs, curve)):
             a, b = max(0, i - 1), min(len(xs) - 1, i + 1)
             slope = (curve[b] - curve[a]) / (xs[b] - xs[a])
-            out.append((x, y, z + offset * math.hypot(1, slope)))
+            n = math.hypot(1, slope)
+            out.append((x - offset * slope / n, y, z + offset / n))
         return out
 
     p = kit.Piece(defs)
     dry, line = row(-1.25, .012), row(0.0, .012)
     _strip(p, "beach", (dry, line), ([(q[0], q[2]) for q in dry], [(q[0], q[2]) for q in line]))
-    deep_n, deep_s = row(.45, -.215), row(2.6, -.485)
+    deep_n, deep_s = row(.5, -.485), row(2.6, -.485)
     _strip(p, "sea", (deep_n, deep_s),
            ([(q[0], q[2]) for q in deep_n], [(q[0], q[2]) for q in deep_s]))
-    bands = (("gnd_wetsand", row(0.0, .012), row(.6, -.20), 2),
-             ("gnd_shallow", row(.6, -.20), row(2.1, -.47), 2),
-             ("gnd_foam", row(-.20, .032), row(.45, -.11), 4))
+    bands = (("gnd_wetsand", row(0.0, .012), row(.8, -.46), 2),
+             ("gnd_shallow", row(.8, -.46), row(2.3, -.46), 2),
+             ("gnd_foam", row(.35, -.16), row(1.0, -.43), 4))
     for mat, north, south, per in bands:
         _strip(p, mat, (north, south), ([(a / per, 0) for a in arc], [(a / per, 1) for a in arc]))
     _driftwood(p, 21.2, 0, 13.6, -24, 2.1)               # on blocked sand east of the inlet
