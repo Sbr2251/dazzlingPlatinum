@@ -564,7 +564,7 @@ def _haven_yard(p):
         with p.at(x, 8.02, 7.58, pitch=-38):
             p.box("etn_col", .06, .06, .86, 0, 0, .36, cell=0)
     p.box("etn_col", .035, .18, .035, 7.94, 18.35, 8.45, cell=0)
-    p.box("etn_lamp", .30, .34, .30, 7.60, 18.35, 8.45)
+    p.box("etn_lamp", .30, .34, .30, 8.05, 18.35, 8.45)
     p.box("etn_col", .38, .05, .38, 7.94, 18.35, 8.45, cell=0)
 
     p.flat("etn_flag", 16.75, 7.5, 18.25, 12.6, GROUND + .03, rate=.5)  # street to door, under the cut trees
@@ -582,21 +582,20 @@ def _haven_yard(p):
                (x + .04 * s, 6.42, 5.25 if s > 0 else 6.45), (x + .04 * s, 7.5, 5.25 if s > 0 else 6.45),
                [(0, 0), (0, 1), (.5, 1), (.5, 0)], (s, 0, 0))
     for x, sg in ((15.02,-1),(19.98,1)):  # cream band wraps both cheeks
-        p.quad("etn_col",(x,9.9,7.2),(x,8.6,7.2),(x,8.6,4.2),(x,9.9,4.2),[(.7,.7),(.7,.8),(.8,.8),(.8,.7)],(sg,0,0)) if sg>0 else p.quad("etn_col",(x,9.9,4.2),(x,8.6,4.2),(x,8.6,7.2),(x,9.9,7.2),[(.7,.7),(.7,.8),(.8,.8),(.8,.7)],(sg,0,0))
         p.quad("etn_win",(x+.05*sg,9.6,6.2),(x+.05*sg,8.8,6.2),(x+.05*sg,8.8,5.2),(x+.05*sg,9.6,5.2),[(0,0),(0,1),(.5,1),(.5,0)],(sg,0,0))
     _front(p, "etn_mark", 17.12, 17.88, 10.18, 10.94, 7.05)  # one small mark, not a logo wall
 
     # Supplies by the east wall: crates with shipping labels, and blankets that have plainly been folded by somebody.
-    _shadow(p, 20.45, 7.72, .95, .8)
-    p.box("etn_wood", .68, .56, .56, GROUND, 20.45, 7.68, front="etn_crate", top="etn_wood")
-    with p.at(20.48, GROUND + .56, 7.66, yaw=7):
+    _shadow(p, 24.5, 9.5, .95, .8)
+    p.box("etn_wood", .68, .56, .56, GROUND, 24.5, 9.5, front="etn_crate", top="etn_wood")
+    with p.at(24.5, GROUND + .56, 9.5, yaw=7):
         p.box("etn_wood", .56, .42, .48, 0, 0, 0, front="etn_crate", top="etn_wood")
-    p.box("etn_wood", .62, .48, .5, GROUND, 14.55, 7.72, front="etn_crate", top="etn_wood")
-    _shadow(p, 14.55, 7.78, .9, .7)
-    p.box("etn_col", .58, .30, .44, GROUND + .48, 14.55, 7.72, cell=5, front="etn_blanket")
+    p.box("etn_wood", .62, .48, .5, GROUND, 10.5, 9.5, front="etn_crate", top="etn_wood")
+    _shadow(p, 10.5, 9.5, .9, .7)
+    p.box("etn_col", .58, .30, .44, GROUND + .48, 10.5, 9.5, cell=5, front="etn_blanket")
 
     # The noticeboard, in a gap in the west hedge, with lanterns people have left burning.
-    x, z = 12.9, 9.62
+    x, z = 12.9, 9.5
     _shadow(p, x, z, 2.15, .8)
     for dx in (-.82, .82):
         p.box("etn_wood", .12, 1.72, .12, GROUND, x + dx, z - .04)
@@ -607,7 +606,7 @@ def _haven_yard(p):
     _lantern(p, 14.5, 9.5, s=1.0)
 
     # A bench in the matching gap on the east, a blanket left on it, and a lantern beside it.
-    x, z = 21.75, 9.62
+    x, z = 21.75, 9.5
     _shadow(p, x, z, 2.05, .85)
     for dx in (-.8, .8):
         p.box("etn_block", .16, .46, .56, GROUND, x + dx, z)
@@ -622,7 +621,7 @@ def _haven_yard(p):
 
     _front(p, "etn_banner", 18.62, 19.28, 7.55, 8.95, 7.72)
     p.box("etn_col", .86, .05, .05, 8.95, 18.95, 7.72, cell=7)
-    for x, z in ((11.05, 9.80),):
+    for x, z in ((9.5, 9.5),):
         _shadow(p, x, z, .62, .55)
         with p.at(x, GROUND, z):
             p.tube("etn_barrel", [(.24,0),(.30,.28),(.24,.58)], n=10, rate=(.18,.8), smooth=False)
@@ -634,8 +633,8 @@ def _statue(p):
     p.flat("ngrass", 5, 10, 10, 15, 8.0, rate=1)
     p.flat("etn_ring", 5, 10, 10, 15, 8.022, [(0, 0), (0, 1), (1, 1), (1, 0)], div=(1, 1))
     p.flat("etn_flag", 6.35, 14.6, 8.65, 17.05, 8.018, rate=.5)  # the old path to the steps
-    _lantern(p, 4.35, 18.75, s=2.2)
-    _lantern(p, 10.65, 18.75, s=2.2)
+    _lantern(p, 3.5, 18.5, s=1.4)
+    _lantern(p, 10.5, 18.5, s=1.4)
     _front(p, "etn_plaque", 6.92, 8.08, 8.98, 9.56, 13.56)
 
 
@@ -901,10 +900,8 @@ def build(map_id, defs):
     if map_id == "044":
         assert _take_out_hedges(chunk, {(12, 9), (13, 9), (20, 9), (21, 9), (22, 9), (23, 9)}) == 6
         _haven_yard(p)
-        p.flat("etn_stone", 8, 21, 15, 23.2, GROUND+.035, rate=.25)  # west island joins street
-        p.flat("etn_broken", 0, 20.6, 5.5, 23.6, GROUND+.04, [(0,0),(0,1),(1,1),(1,0)], div=(1,1))
         for x,z in ((22.5,27.5),(17.5,18.5)): p.flat("etn_flag",x-.8,z,x+.8,z+1,GROUND+.04,rate=.5)
-        for x,z in ((8.5,13.5),(18.5,13.5)): _lantern(p,x,z,s=1.5)
+        _lantern(p,8.5,13.5,s=1.5)
         for x, z in ((17.5, 18.35), (22.5, 18.35), (22.5, 27.35), (28.5, 9.35)):
             _doorstep(p, x, z)
         for prop in chunk.props:  # the Haven stops using a Pokemon Center door
@@ -925,8 +922,9 @@ def build(map_id, defs):
         for x, z in ((21.5, 4.35), (27.5, 4.35), (10.5, 18.35), (24.5, 18.35)):
             _doorstep(p, x, z)
         p.flat("etn_stone", 15.0, 18, 18.0, 25.8, GROUND + .04, rate=.25)
+        p.flat("etn_edgew", 14.5, 18, 15.2, 25.8, GROUND+.045, rate=.25)
+        p.flat("etn_edgee", 17.8, 18, 18.5, 25.8, GROUND+.045, rate=.25)
         p.flat("etn_earth", 15, 24, 18, 32, GROUND + .05, rate=.25)
-        p.flat("ngrass", 12, 29.5, 22, 32, GROUND + .02, rate=1)  # the city's grass, right up to the gate
     if map_id=="044":
         for me in chunk.meshes:
             if "tree" in chunk.materials[me["material"]]["texture"]:
@@ -935,6 +933,11 @@ def build(map_id, defs):
       "046":[(7,1.5,7),(12,2,8),(17,1.5,7),(22,2,8),(26,2,8),(30.5,8,7),(30.5,14,7),(30.5,26,7)],
       "045":[(2,2,7),(5,7.5,7),(4,14,8),(4,21,8),(5,27,8),(8,29,8),(24,26,8),(28,27,8),(28,30.5,8)]}[map_id])
     chunk.add(p)
+    solids={"044":[(8.5,13.5,.4),(10.5,9.5,.35),(24.5,9.5,.35),(12.9,9.5,.9),(21.75,9.5,.9),(9.5,9.5,.3),(11.5,9.5,.3),(14.5,9.5,.3),(15.5,9.5,.3),(19.5,9.5,.3),(23.5,9.5,.3)],
+            "046":[(3.5,18.5,.4),(10.5,18.5,.4)],"045":[]}[map_id]
+    for x,z,r in solids:
+        tiles={(int(x-r),int(z-.25)),(int(x+r-.01),int(z-.25)),(int(x-r),int(z+.24)),(int(x+r-.01),int(z+.24))}
+        assert all(chunk.permissions[tz][tx]>>15 for tx,tz in tiles), f"solid at {x},{z} in {map_id} overhangs walkable {tiles}"
     _cover(chunk, map_id)
     return chunk.pack()
 
