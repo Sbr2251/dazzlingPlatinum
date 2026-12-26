@@ -1111,6 +1111,7 @@ static const RemasterTextureClass sTextureClasses[] = {
     { "cn_darklamp", SIM_REMASTER_MAT_LAMP },
     { "cn_lamp", SIM_REMASTER_MAT_LAMP },
     { "ct_h_mado", SIM_REMASTER_MAT_WINDOW },
+    { "cvn_cabin", SIM_REMASTER_MAT_WINDOW },
     { "cvn_foam", SIM_REMASTER_MAT_SHORE },
     { "cvn_lamp", SIM_REMASTER_MAT_LAMP },
     { "cvn_water", SIM_REMASTER_MAT_WATER },
