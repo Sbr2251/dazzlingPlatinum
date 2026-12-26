@@ -204,9 +204,12 @@ def town(map_id, defs):
         c.permissions = [list(r) for r in today.permissions]
         c.permissions[721 - oz][36 - ox] = 0          # the pergola's plinths, gone with the pergola
         c.permissions[721 - oz][40 - ox] = 0
+        for x in (40, 57, 58):                        # the terrace benches; no scripted walk uses these tiles
+            c.permissions[706 - oz][x - ox] = 0x8000
         c.props = [q for q in today.props if q["model"] != 191]     # benches redrawn below, in place
     else:
         c.props = [q for q in c.props if q["model"] != 36]          # the globe lamps, redrawn below
+        c.permissions[756 - oz][42 - ox] = 0          # the dropped second lamp's tile, open again
 
     def gone(mat, mid, corners):
         """Take away everything this builder draws again, and keep the rest of Platinum's town: the trees and
@@ -277,14 +280,14 @@ def town(map_id, defs):
                 for dx in (-.36, 0, .36):
                     with p.at(dx, 0, 0):
                         p.tube("cvs_bloom", [(.18, 0), (.21, .09), (.14, .20), (.04, .26)], n=8, rate=(.25, 2.2))
-        for x, z in ((44.3, 722.9), (44.3, 728.1), (49.7, 722.9), (49.7, 728.1)):
+        for x, z in ((43.05, 722.5), (43.05, 728.5), (50.95, 722.5), (50.95, 728.5)):
             keeper_lamp(p, x - ox, z - oz)
         flower_box(p, 54 + 1.01 - ox, 731.5 + 1.05 - oz)
         # The Harbor Inn: a worn step and one shabby planter, and nothing over the door, where the cold glow is.
         p.flat("cvs_worn", 57.7 - ox, 713.5 - oz, 59.3 - ox, 714.2 - oz, .035,
                uv=[(0, 0), (0, 1), (1, 1), (1, 0)], div=(1, 1))
-        p.box("cvs_worn", .62, .34, .42, x=60.5 - ox, z=713.8 - oz)
-        with p.at(60.5 - ox, .32, 713.8 - oz):
+        p.box("cvs_worn", .62, .34, .42, x=60.5 - ox, z=713.62 - oz)
+        with p.at(60.5 - ox, .32, 713.62 - oz):
             p.tube("cvs_bloom", [(.24, 0), (.27, .08), (.16, .18), (.04, .23)], n=8, rate=(.25, 2.2))
     else:
         pave(32, 736, 43, 758)
@@ -472,8 +475,8 @@ def _leaf(mirror):
         towers.box("timber", -2.04, -.05, z - .26, -1.52, 4.32, z + .26)
         for y in (.30, 4.02):
             towers.box("iron", -2.07, y, z - .29, -1.49, y + .08, z + .29)
-        towers.beam("timber", (-3.42, .10, z), (-1.86, 2.05, z), .17)
-        towers.box("timber", -3.62, -.05, z - .18, -3.22, .30, z + .18)
+        towers.beam("timber", (-2.68, .10, z), (-1.86, 2.45, z), .15)
+        towers.box("timber", -2.86, -.05, z - .18, -2.50, .30, z + .18)
         towers.beam("timber", (-1.78, 3.02, z), (-1.78, 3.72, z * .72), .09)
     towers.box("timber", -1.98, 3.58, -3.22, -1.58, 3.96, 3.22)
     for z in (-3.0, 3.0):
