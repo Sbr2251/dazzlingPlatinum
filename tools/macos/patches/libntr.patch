@@ -3926,10 +3926,10 @@ index 0000000..ed3801a
 +#endif
 diff --git a/include/simulator/sim_remaster.h b/include/simulator/sim_remaster.h
 new file mode 100644
-index 0000000..65738bf
+index 0000000..f46196a
 --- /dev/null
 +++ b/include/simulator/sim_remaster.h
-@@ -0,0 +1,135 @@
+@@ -0,0 +1,136 @@
 +#pragma once
 +// fx_remaster lane: game -> simulator API for the HD-2D remaster renderer.
 +//
@@ -3973,6 +3973,7 @@ index 0000000..65738bf
 +    SIM_REMASTER_MAT_LAMP = 5,   // streetlamps, lanterns, candles
 +    SIM_REMASTER_MAT_WINDOW = 6, // building windows
 +    SIM_REMASTER_MAT_SCREEN = 7, // indoor screens, lit signs and doors
++    SIM_REMASTER_MAT_DISPLAY = 8, // big outdoor displays, lit gently so the picture stays readable
 +};
 +
 +#define SIM_REMASTER_MAX_GAME_LIGHTS 8
@@ -15000,10 +15001,10 @@ index 0000000..333c6a1
 +}
 diff --git a/libraries/sim/src/gpu/shaders/remaster_common.glsl b/libraries/sim/src/gpu/shaders/remaster_common.glsl
 new file mode 100644
-index 0000000..28dfa39
+index 0000000..4a885be
 --- /dev/null
 +++ b/libraries/sim/src/gpu/shaders/remaster_common.glsl
-@@ -0,0 +1,95 @@
+@@ -0,0 +1,96 @@
 +// Shared helpers for the HD-2D remaster passes (fx_remaster lane). The
 +// geometry pass writes what the lighting pass reads, so the encodings
 +// live in one place rather than in two shaders that can drift apart.
@@ -15027,6 +15028,7 @@ index 0000000..28dfa39
 +#define MAT_LAMP 5
 +#define MAT_WINDOW 6
 +#define MAT_SCREEN 7
++#define MAT_DISPLAY 8
 +
 +const float TILE = 16.0; // world units per tile
 +
@@ -15522,10 +15524,10 @@ index 0000000..3ff96a3
 +}
 diff --git a/libraries/sim/src/gpu/shaders/remaster_lighting.frag b/libraries/sim/src/gpu/shaders/remaster_lighting.frag
 new file mode 100644
-index 0000000..3173c99
+index 0000000..44597f8
 --- /dev/null
 +++ b/libraries/sim/src/gpu/shaders/remaster_lighting.frag
-@@ -0,0 +1,603 @@
+@@ -0,0 +1,608 @@
 +#version 450
 +#extension GL_GOOGLE_include_directive : enable
 +#include "remaster_common.glsl"
@@ -15598,7 +15600,7 @@ index 0000000..3173c99
 +    vec2(0.08, 0.66), vec2(-0.08, -0.66), vec2(-0.30, -0.78), vec2(0.30, 0.78));
 +
 +bool isWaterClass(int m) { return m == MAT_WATER || m == MAT_SHORE || m == MAT_FALLS || m == MAT_PUDDLE; }
-+bool isEmissiveClass(int m) { return m == MAT_LAMP || m == MAT_WINDOW || m == MAT_SCREEN; }
++bool isEmissiveClass(int m) { return m == MAT_LAMP || m == MAT_WINDOW || m == MAT_SCREEN || m == MAT_DISPLAY; }
 +
 +// Cast shadow, 0 lit to 1 fully shadowed, before receiver weighting.
 +// Zero acne comes from receiver-plane bias rather than big constants: the
@@ -16067,6 +16069,11 @@ index 0000000..3173c99
 +      // Tower glass was close to blowing out, and the bloom halo is wider
 +      // now, so windows give a little back rather than gaining with it.
 +      gain = 0.60;
++    } else if (material == MAT_DISPLAY) {
++      // A picture people read: every part of it lifts by the same amount,
++      // so the drawing keeps its contrast instead of burning out.
++      core = 1.0;
++      gain = 0.38;
 +    } else {
 +      // SCREEN covers Centre and Mart doors and signs outdoors, where the
 +      // cyan door should be the focal point, and indoor screens, which
@@ -73187,10 +73194,11 @@ index 77300c2..0000000
 -}
 \ No newline at end of file
 diff --git a/libraries/sim/src/sim_g3_GlobalState.cpp b/libraries/sim/src/sim_g3_GlobalState.cpp
-index c6d82f5..8262291 100644
+index c6d82f5..8c4ccdb 100644
 --- a/libraries/sim/src/sim_g3_GlobalState.cpp
 +++ b/libraries/sim/src/sim_g3_GlobalState.cpp
-@@ -1,19 +1,105 @@
+@@ -1,19 +1,106 @@
++#include <cmath>
  #include "simulator/sim_g3_GlobalState.hpp"
 +#include <simulator/sim_render_backend.hpp>
 +#include <simulator/sim_headless.h> // dbg-perf-sim hook
@@ -73296,7 +73304,7 @@ index c6d82f5..8262291 100644
  static constexpr MtxFx44 Identity44 = {
  {
      FX32_ONE, 0, 0, 0,
-@@ -34,7 +120,6 @@ GlobalState::~GlobalState() {
+@@ -34,7 +121,6 @@ GlobalState::~GlobalState() {
  
  void GlobalState::Init() {
      mCurrentDrawCall = std::make_shared<DrawCall>();
@@ -73304,7 +73312,7 @@ index c6d82f5..8262291 100644
  
      // Initialize Matrix Stacks
      for(auto& matrix : mPositionStack) {
-@@ -45,11 +130,17 @@ void GlobalState::Init() {
+@@ -45,11 +131,17 @@ void GlobalState::Init() {
          matrix = Identity44;
      }
      mPositionVectorMatrixStackPointer = 0;
@@ -73323,7 +73331,7 @@ index c6d82f5..8262291 100644
  
      // Initialize matrices
      mCurrentProjectionMatrix = Identity44;
-@@ -59,12 +150,64 @@ void GlobalState::Init() {
+@@ -59,12 +151,123 @@ void GlobalState::Init() {
      mCurrentClipMatrix = Identity44;
  }
  
@@ -73383,15 +73391,74 @@ index c6d82f5..8262291 100644
 +  SIM_Perf_G3Draw(drawCall->GetRenderVertsCount());
 +  SIM::Render::Get().G3Draw(state, drawCall->GetRenderVerts(),
 +                            drawCall->GetRenderVertsCount());
++}
++
++// The vertex a fraction t of the way from a to b, every attribute included.
++static FixedPointVertex ClipLerp(const FixedPointVertex &a, const FixedPointVertex &b, double t) {
++    if (t < 0.0) t = 0.0;
++    if (t > 1.0) t = 1.0;
++    FixedPointVertex v;
++    v.x = (fx32)((double)a.x + t * ((double)b.x - (double)a.x));
++    v.y = (fx32)((double)a.y + t * ((double)b.y - (double)a.y));
++    v.z = (fx32)((double)a.z + t * ((double)b.z - (double)a.z));
++    v.w = (fx32)((double)a.w + t * ((double)b.w - (double)a.w));
++    if (v.w < 1) v.w = 1;
++    v.r = (float)(a.r + t * (b.r - a.r));
++    v.g = (float)(a.g + t * (b.g - a.g));
++    v.b = (float)(a.b + t * (b.b - a.b));
++    v.a = (float)(a.a + t * (b.a - a.a));
++    v.s = (float)(a.s + t * (b.s - a.s));
++    v.t = (float)(a.t + t * (b.t - a.t));
++    // fx_remaster hook: captured view position, same t.
++    v.vx = (fx32)((double)a.vx + t * ((double)b.vx - (double)a.vx));
++    v.vy = (fx32)((double)a.vy + t * ((double)b.vy - (double)a.vy));
++    v.vz = (fx32)((double)a.vz + t * ((double)b.vz - (double)a.vz));
++    return v;
++}
++
++// A quad gains at most one vertex per plane: near, then four sides.
++static const int CLIP_MAX_VERTS = 10;
++
++// Cuts a polygon that runs far off the picture back to a wide band around
++// it. A long ground quad that passes under the camera has a near-plane
++// vertex with a tiny W, which projects hundreds of screens away, and the
++// out-of-bounds check in SubmitPolygon would then drop the whole quad and
++// leave a hole. Polygons inside that check's limit are left untouched, and
++// so are ones whose W doesn't fit the hardware's 24 bits.
++static int ClipToGuardBand(FixedPointVertex *verts, int count) {
++    const double limit = 50.0, band = 40.0;
++    bool far = false;
++    for (int i = 0; i < count; i++) {
++        if (verts[i].w <= 0 || verts[i].w > 0x00FFFFFF) return count;
++        double reach = limit * (double)verts[i].w;
++        if (fabs((double)verts[i].x) > reach || fabs((double)verts[i].y) > reach) far = true;
++    }
++    if (!far) return count;
++    for (int plane = 0; plane < 4 && count >= 3; plane++) {
++        FixedPointVertex out[CLIP_MAX_VERTS];
++        int n = 0;
++        double sign = (plane & 1) ? -1.0 : 1.0;
++        for (int i = 0; i < count; i++) {
++            const FixedPointVertex &a = verts[i];
++            const FixedPointVertex &b = verts[(i + 1) % count];
++            double dA = band * a.w - sign * (plane < 2 ? a.x : a.y);
++            double dB = band * b.w - sign * (plane < 2 ? b.x : b.y);
++            if (dA >= 0.0 && n < CLIP_MAX_VERTS) out[n++] = a;
++            if ((dA >= 0.0) != (dB >= 0.0) && n < CLIP_MAX_VERTS) out[n++] = ClipLerp(a, b, dA / (dA - dB));
++        }
++        for (int i = 0; i < n; i++) verts[i] = out[i];
++        count = n;
++    }
++    return count;
  }
  
  void GlobalState::SubmitPolygon(int numVerts) {
 -    RenderVertex glVerts[6];
-+    RenderVertex verts[12];
++    RenderVertex verts[(CLIP_MAX_VERTS - 2) * 3];
      u8 addPolygon = TRUE;
      int numFinalVerts = numVerts;
  
-@@ -73,8 +216,71 @@ void GlobalState::SubmitPolygon(int numVerts) {
+@@ -73,8 +276,57 @@ void GlobalState::SubmitPolygon(int numVerts) {
          return;
      }
  
@@ -73412,7 +73479,7 @@ index c6d82f5..8262291 100644
 +        return;
 +    }
 +
-+    FixedPointVertex polyVerts[6];
++    FixedPointVertex polyVerts[CLIP_MAX_VERTS];
 +    int polyCount = numVerts;
 +    if (inFrontCount < numVerts) {
 +        // Sutherland-Hodgman clip against near plane d = z + w >= 0 (and w >= 1).
@@ -73430,25 +73497,7 @@ index c6d82f5..8262291 100644
 +            if (inA != inB && polyCount < 6) {
 +                double denom = (double)(dA - dB);
 +                double t = (denom != 0.0) ? ((double)dA / denom) : 0.5;
-+                if (t < 0.0) t = 0.0;
-+                if (t > 1.0) t = 1.0;
-+                FixedPointVertex v;
-+                v.x = (fx32)((double)a.x + t * ((double)b.x - (double)a.x));
-+                v.y = (fx32)((double)a.y + t * ((double)b.y - (double)a.y));
-+                v.z = (fx32)((double)a.z + t * ((double)b.z - (double)a.z));
-+                v.w = (fx32)((double)a.w + t * ((double)b.w - (double)a.w));
-+                if (v.w < 1) v.w = 1;
-+                v.r = (float)(a.r + t * (b.r - a.r));
-+                v.g = (float)(a.g + t * (b.g - a.g));
-+                v.b = (float)(a.b + t * (b.b - a.b));
-+                v.a = (float)(a.a + t * (b.a - a.a));
-+                v.s = (float)(a.s + t * (b.s - a.s));
-+                v.t = (float)(a.t + t * (b.t - a.t));
-+                // fx_remaster hook: captured view position, same near-plane t.
-+                v.vx = (fx32)((double)a.vx + t * ((double)b.vx - (double)a.vx));
-+                v.vy = (fx32)((double)a.vy + t * ((double)b.vy - (double)a.vy));
-+                v.vz = (fx32)((double)a.vz + t * ((double)b.vz - (double)a.vz));
-+                polyVerts[polyCount++] = v;
++                polyVerts[polyCount++] = ClipLerp(a, b, t);
 +            }
 +        }
 +        if (polyCount < 3) {
@@ -73459,13 +73508,17 @@ index c6d82f5..8262291 100644
 +            polyVerts[i] = mPolygonVerts[i];
 +        }
 +    }
++    polyCount = ClipToGuardBand(polyVerts, polyCount);
++    if (polyCount < 3) {
++        return;
++    }
 +
 +    for(int i=0; i < polyCount; i++) {
 +        FixedPointVertex * curVtx = &polyVerts[i];
      
          // Truncate W to 24 bits
          curVtx->w &= 0x00FFFFFF;
-@@ -85,6 +291,9 @@ void GlobalState::SubmitPolygon(int numVerts) {
+@@ -85,6 +337,9 @@ void GlobalState::SubmitPolygon(int numVerts) {
          floatX = FX_FX32_TO_F32(curVtx->x);
          floatY = FX_FX32_TO_F32(curVtx->y);
          floatW = FX_FX32_TO_F32(curVtx->w);
@@ -73475,7 +73528,7 @@ index c6d82f5..8262291 100644
      
          screenX = (((floatX+floatW)*256.0f) / (2*floatW));
          screenY = (((floatY+floatW)*192.0f) / (2*floatW));
-@@ -92,20 +301,29 @@ void GlobalState::SubmitPolygon(int numVerts) {
+@@ -92,20 +347,29 @@ void GlobalState::SubmitPolygon(int numVerts) {
          screenX = (screenX / 128.0f) - 1.0f;
          screenY = (screenY / 96.0f) - 1.0f;
      
@@ -73515,7 +73568,7 @@ index c6d82f5..8262291 100644
          u32 w = curVtx->w;
          if(w == 0){
              addPolygon = FALSE;
-@@ -116,8 +334,8 @@ void GlobalState::SubmitPolygon(int numVerts) {
+@@ -116,8 +380,8 @@ void GlobalState::SubmitPolygon(int numVerts) {
      }
  
      // Normalize W
@@ -73526,7 +73579,7 @@ index c6d82f5..8262291 100644
          
          s32 w, wshifted;
          
-@@ -147,75 +365,143 @@ void GlobalState::SubmitPolygon(int numVerts) {
+@@ -147,75 +411,143 @@ void GlobalState::SubmitPolygon(int numVerts) {
          	z = 0xFFFFFF;
          }
          
@@ -73553,12 +73606,12 @@ index c6d82f5..8262291 100644
 -        #undef CopyVertex
 -
 -        numFinalVerts = 6;
-+    // Convert convex polygon (3..6 verts) into a triangle fan
++    // Convert convex polygon (3 or more verts) into a triangle fan
 +    if(polyCount > 3) {
-+        RenderVertex poly[6];
++        RenderVertex poly[CLIP_MAX_VERTS];
 +        memcpy(poly, verts, sizeof(RenderVertex) * polyCount);
 +        int outIdx = 0;
-+        for (int t = 1; t < polyCount - 1 && outIdx + 3 <= 12; t++) {
++        for (int t = 1; t < polyCount - 1; t++) {
 +            verts[outIdx++] = poly[0];
 +            verts[outIdx++] = poly[t];
 +            verts[outIdx++] = poly[t + 1];
@@ -73709,7 +73762,7 @@ index c6d82f5..8262291 100644
  			// decode texture and create it in the cache
  			//Convert the DS texture data into a format opengl can understand
  			u8 * outTexBuf = new u8[4*texImageParam.textureSSize * texImageParam.textureTSize];
-@@ -247,10 +533,18 @@ void GlobalState::FlushDrawCall() {
+@@ -247,10 +579,18 @@ void GlobalState::FlushDrawCall() {
  					break;
  			}
  
@@ -73729,7 +73782,7 @@ index c6d82f5..8262291 100644
  
  			// Texture buffer can be freed now, it has been sent to the GPU
  			delete[] outTexBuf;
-@@ -284,10 +578,11 @@ void GlobalState::FlushDrawCall() {
+@@ -284,10 +624,11 @@ void GlobalState::FlushDrawCall() {
  
  		float fogDepthBoundary[32];
  		float fogDensity[32];
@@ -73743,7 +73796,7 @@ index c6d82f5..8262291 100644
  		}
  
          mCurrentDrawCall->SetFogDepthTable(fogDepthBoundary);
-@@ -295,6 +590,24 @@ void GlobalState::FlushDrawCall() {
+@@ -295,6 +636,24 @@ void GlobalState::FlushDrawCall() {
      }
  
  
@@ -73768,7 +73821,7 @@ index c6d82f5..8262291 100644
      if(mCurrentDrawCall->IsTransparent()) {
          // Copy current draw call to mTransparentDrawCalls, these will render at the end of the frame
          mTransparentDrawCalls.push_back(std::make_shared<DrawCall>(*mCurrentDrawCall));
-@@ -302,98 +615,206 @@ void GlobalState::FlushDrawCall() {
+@@ -302,98 +661,206 @@ void GlobalState::FlushDrawCall() {
          return;
      }
  
@@ -73999,7 +74052,7 @@ index c6d82f5..8262291 100644
              return;
          }
  
-@@ -401,18 +822,20 @@ void GlobalState::RestoreMatrix(u8 idx) {
+@@ -401,18 +868,20 @@ void GlobalState::RestoreMatrix(u8 idx) {
          mCurrentVectorMatrix = mVectorStack[idx];
          UpdateClipMatrix();
      } else if (mCurrentMatrixMode == GX_MTXMODE_PROJECTION) {
@@ -74022,7 +74075,7 @@ index c6d82f5..8262291 100644
      }
  }
  
-@@ -454,7 +877,6 @@ MtxFx44 GlobalState::GetCurrentMatrix() {
+@@ -454,7 +923,6 @@ MtxFx44 GlobalState::GetCurrentMatrix() {
  }
  
  void * GlobalState::GetTexturePointer() {
@@ -74030,7 +74083,7 @@ index c6d82f5..8262291 100644
  	switch( mVramTex ){
  		case GX_VRAM_TEX_0_A:
  		case GX_VRAM_TEX_01_AB:
-@@ -464,48 +886,32 @@ void * GlobalState::GetTexturePointer() {
+@@ -464,48 +932,32 @@ void * GlobalState::GetTexturePointer() {
  		case GX_VRAM_TEX_01_AD:
  		case GX_VRAM_TEX_012_ABD:
  		case GX_VRAM_TEX_012_ACD:
@@ -74084,7 +74137,7 @@ index c6d82f5..8262291 100644
  }
  
  void GlobalState::SetCurrentMatrix(const MtxFx44& matrix) {
-@@ -546,7 +952,23 @@ void GlobalState::SetPositionMatrix(const MtxFx44& matrix) {
+@@ -546,7 +998,23 @@ void GlobalState::SetPositionMatrix(const MtxFx44& matrix) {
  void GlobalState::UpdateClipMatrix() {
      mCurrentClipMatrix = Util::MultiplyMtxFx44(mCurrentPositionMatrix, mCurrentProjectionMatrix);
  
@@ -79417,7 +79470,7 @@ index 0000000..e401074
 +}  // extern "C"
 diff --git a/libraries/sim/src/sim_remaster.cpp b/libraries/sim/src/sim_remaster.cpp
 new file mode 100644
-index 0000000..0c34fd0
+index 0000000..2452784
 --- /dev/null
 +++ b/libraries/sim/src/sim_remaster.cpp
 @@ -0,0 +1,180 @@
@@ -79593,7 +79646,7 @@ index 0000000..0c34fd0
 +}
 +
 +void SIM_Remaster_RegisterTextureClass(unsigned int vramAddr, int materialClass) {
-+  if (materialClass < SIM_REMASTER_MAT_NONE || materialClass > SIM_REMASTER_MAT_SCREEN)
++  if (materialClass < SIM_REMASTER_MAT_NONE || materialClass > SIM_REMASTER_MAT_DISPLAY)
 +    materialClass = SIM_REMASTER_MAT_NONE;
 +  gTextureClasses[NormaliseVram(vramAddr)] = materialClass;
 +}

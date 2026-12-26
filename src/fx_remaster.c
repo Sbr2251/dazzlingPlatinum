@@ -1176,6 +1176,7 @@ static const RemasterTextureClass sTextureClasses[] = {
     { "jb_neon", SIM_REMASTER_MAT_SCREEN },
     { "jcn_foam", SIM_REMASTER_MAT_SHORE },
     { "jcn_lamp", SIM_REMASTER_MAT_LAMP },
+    { "jcn_screen", SIM_REMASTER_MAT_DISPLAY },
     { "jcn_water", SIM_REMASTER_MAT_WATER },
     { "jcn_win", SIM_REMASTER_MAT_WINDOW },
     { "ko_light", SIM_REMASTER_MAT_LAMP },
