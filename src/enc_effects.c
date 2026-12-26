@@ -224,6 +224,19 @@ static u32 EncEffects_BGMForPair(u32 effectPairID, const FieldBattleDTO *dto)
 
 u32 EncEffects_CutInEffect(const FieldBattleDTO *dto)
 {
+    // Personal VS portraits are independent of the battle class and music.
+    if (dto->battleType == BATTLE_TYPE_TRAINER_SINGLES) {
+        switch (dto->trainerIDs[1]) {
+        case TRAINER_DUMMY_077: // Saros preview
+            return ENCEFF_CUTIN_SAROS;
+        case TRAINER_DUMMY_064: // Kahn at Valley Windworks
+            return ENCEFF_CUTIN_KAHN;
+        case TRAINER_INDRA_DEPOT:
+        case TRAINER_INDRA_SANCTUARY:
+            return ENCEFF_CUTIN_INDRA;
+        }
+    }
+
     return EncEffects_CutInEffectForPair(EncEffects_GetEffectPair(dto), dto);
 }
 

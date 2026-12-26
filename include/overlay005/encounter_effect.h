@@ -140,6 +140,7 @@ void EncounterEffect_InitSpriteCollection(UnkStruct_ov5_021DE47C *param0, int pa
 void ov5_021DE4AC(UnkStruct_ov5_021DE47C *param0);
 void ov5_021DE4CC(NARC *param0, UnkStruct_ov5_021DE47C *param1, UnkStruct_ov5_021DE5A4 *param2, u32 param3, u32 param4, u32 param5, u32 param6, u32 param7, u32 param8);
 void ov5_021DE5A4(UnkStruct_ov5_021DE47C *param0, UnkStruct_ov5_021DE5A4 *param1);
+void EncounterEffect_BlendMugshotPltt(Sprite *sprite, enum HeapID heapID, u32 member, u8 fraction, u16 target);
 void EncounterEffect_BlendTrainerSpritePltt(Sprite *mugshotSprite, enum HeapID heapID, enum TrainerClass trainerClass, u8 fraction, u16 target);
 Sprite *ov5_021DE62C(UnkStruct_ov5_021DE47C *param0, UnkStruct_ov5_021DE5A4 *param1, fx32 param2, fx32 param3, fx32 param4, int param5);
 VecFx32 VecFx32_FromXYZ(fx32 param0, fx32 param1, fx32 param2);
