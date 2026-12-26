@@ -1,0 +1,11 @@
+name = "dazzling-platinum-rage-shake"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+
+[vars]
+GITHUB_REPO = "Sbr2251/dazzlingPlatinum"
+RELEASE_TAG = "playtest-marks"
+
+# Secrets (never commit values here — configure with `wrangler secret put`):
+#   wrangler secret put PLAYTEST_TOKEN
+#   wrangler secret put GITHUB_TOKEN

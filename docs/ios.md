@@ -43,6 +43,16 @@ the app's Documents survives a refresh install over the top).
 
 Open the menu and tap **Mark This Moment**, under Quick-Save, then keep playing. The game leaves a folder in `marks/` in Documents, so the Files app shows it: the picture you saw, a save an agent can load to stand where you stood, the state, the last minute of input and the log. The game is paused while the menu is open, and the picture holds the game rather than the menu. A battle, cutscene or menu cannot be saved as it stands, so those marks carry the last moment you could walk freely and say how much earlier that was. A box under the button takes a sentence about the last mark, whenever you feel like typing one. Your own save is never touched, nothing is deleted by itself and nothing is sent anywhere; `MarkMoments=false` in `sim_config.ini` turns it off.
 
+## Rage Shake / Report Bug
+
+**Shake the iPhone** (or press **Cmd+Shift+B** on macOS) to capture the current mark, enter a short note, and upload the zipped mark archive to the Cloudflare Worker relay, which automatically opens a GitHub Issue with the screenshot, metadata, and replayable save.
+
+- **Relay & IPA stamping:** follow `tools/rage_shake/worker/README.md` to deploy the Worker and stamp `build_ios/DazzlingPlatinum.ipa` (or `.app`) with `tools/rage_shake/configure_playtest_build.py` before sideloading with Sideloadly (never commit tokens to git).
+- **Reproduce a filed issue on macOS:**
+  ```sh
+  python3 tools/dazzling/mark.py open --issue <N> --replay
+  ```
+
 ## Notes
 
 - Bundle id `local.dazzlingplatinum.ios`, minimum iOS 17.0, arm64.

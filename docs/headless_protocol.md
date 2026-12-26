@@ -707,6 +707,10 @@ is Application Support on a Mac and Documents on iOS, so the Files app
 shows it. `{"cmd":"mark","dir":"/abs/folder","note":"..."}` does the same
 in lockstep: `dir` is the mark folder itself and is optional, and the
 reply waits for the worker, so every file is complete when it arrives.
+`{"cmd":"rage_shake","dir":"/abs/folder","note":"...","author":"...","send":true}`
+runs the same capture and, when `send` is true (default), zips the folder
+and uploads it to `BugReportUrl` (`SIM_BUG_REPORT_URL` / `DZBugReportURL`),
+returning `uploaded` and `message` alongside the mark reply fields.
 
 ```json
 {"ok":true,"frame":1881,"dir":".../marks/2026-12-25_13-42-30","exact":false,

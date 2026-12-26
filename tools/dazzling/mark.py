@@ -11,21 +11,27 @@ lists those folders and puts an agent back where the player stood:
     python3 tools/dazzling/mark.py open last            # headless session
     python3 tools/dazzling/mark.py open last --replay   # and feed the input back
     python3 tools/dazzling/mark.py open last --window   # the real window, on a copy
+    python3 tools/dazzling/mark.py fetch --issue 42     # download from a GitHub Issue
+    python3 tools/dazzling/mark.py open --issue 42 --replay
 
 A mark is named by its folder, by a date or part of one ("2026-12-25",
-"13-15"), or by "last". Headless sessions are the persistent sessions of
-debug_repl.py, so every debug_repl command works on them afterwards.
-Nothing here touches the player's own save: sessions run on a copy.
+"13-15"), by "last", or by --issue <N> for a Rage Shake GitHub Issue. Headless
+sessions are the persistent sessions of debug_repl.py, so every debug_repl
+command works on them afterwards. Nothing here touches the player's own save:
+sessions run on a copy.
 """
 
 import argparse
 import json
 import os
+import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
 import time
+import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
@@ -35,6 +41,16 @@ import debug_repl  # noqa: E402 - sibling module
 CHEATS = ("WalkThroughWalls", "DisableRandomEncounters", "RunFromTrainerBattles")
 BUILD_DIRS = ("build_linux_dev", "build_macos", "build_macos_release", "build_linux_release",
               "build_linux", "build_windows", "build_win64")
+DEFAULT_GITHUB_REPO = "Sbr2251/dazzlingPlatinum"
+DEFAULT_RELEASE_TAG = "playtest-marks"
+MAX_EXTRACT_BYTES = 64 * 1024 * 1024
+
+_ASSET_MARKER_RE = re.compile(r"<!--\s*rage-shake-asset:\s*([^\s<>]+?)\s*-->", re.IGNORECASE)
+_ASSET_URL_RE = re.compile(
+    r"https://github\.com/[^/\s)]+/[^/\s)]+/releases/download/([^/\s)]+)/([^/\s)\"'<>]+\.zip)"
+)
+_SAFE_ASSET_RE = re.compile(r"^[A-Za-z0-9._-]+\.zip$")
+_GH_REMOTE_RE = re.compile(r"github\.com[:/]([^/\s]+/[^/\s]+?)(?:\.git)?/?$")
 
 
 class MarkError(RuntimeError):
@@ -502,15 +518,228 @@ def open_window(mark, game=None):
             f"mark itself are untouched. Remove {folder} when you are done.")
 
 
+# ------------------------------------------------------------ GitHub Issues
+
+def default_issue_cache_dir():
+    override = os.environ.get("DZ_MARK_CACHE_DIR")
+    if override:
+        return os.path.abspath(os.path.expanduser(override))
+    return os.path.expanduser("~/.cache/dazzling-platinum/issue-marks")
+
+
+def resolve_repo(repo=None):
+    if repo:
+        return repo.strip()
+    try:
+        proc = subprocess.run(
+            ["git", "-C", ROOT, "remote", "get-url", "origin"],
+            text=True, capture_output=True, timeout=5,
+        )
+        if proc.returncode == 0:
+            match = _GH_REMOTE_RE.search(proc.stdout.strip())
+            if match:
+                return match.group(1)
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return DEFAULT_GITHUB_REPO
+
+
+def _validate_asset_name(name):
+    name = (name or "").strip()
+    if not name or "/" in name or "\\" in name or ".." in name or not _SAFE_ASSET_RE.match(name):
+        raise MarkError(f"unsafe or invalid mark asset filename: {name!r}")
+    return name
+
+
+def parse_issue_asset(body):
+    """Extract (asset_filename, optional_release_tag) from a Rage Shake issue body."""
+    text = body or ""
+    marker = _ASSET_MARKER_RE.search(text)
+    if marker:
+        return _validate_asset_name(marker.group(1)), None
+    url_match = _ASSET_URL_RE.search(text)
+    if url_match:
+        tag = url_match.group(1).strip()
+        asset = _validate_asset_name(url_match.group(2))
+        return asset, tag or None
+    raise MarkError(
+        "issue body does not contain a <!-- rage-shake-asset: ...zip --> marker "
+        "or a GitHub release .zip asset URL"
+    )
+
+
+def safe_extract_zip(zip_path, dest_dir, max_bytes=MAX_EXTRACT_BYTES):
+    """Extract a mark ZIP into dest_dir while rejecting zip-slip, symlinks, and bombs."""
+    os.makedirs(dest_dir, exist_ok=True)
+    dest_real = os.path.realpath(dest_dir)
+    total_bytes = 0
+    try:
+        zf_ctx = zipfile.ZipFile(zip_path, "r")
+    except (OSError, zipfile.BadZipFile) as exc:
+        raise MarkError(f"{zip_path} is not a valid ZIP archive: {exc}") from exc
+
+    with zf_ctx as zf:
+        for info in zf.infolist():
+            mode = (info.external_attr >> 16) & 0o170000
+            if stat.S_ISLNK(mode):
+                raise MarkError(f"refusing to extract symlink entry from ZIP: {info.filename!r}")
+            raw_name = info.filename
+            if not raw_name:
+                continue
+            if raw_name.startswith(("/", "\\")) or re.match(r"^[A-Za-z]:", raw_name):
+                raise MarkError(f"refusing absolute path in ZIP: {raw_name!r}")
+            parts = [p for p in re.split(r"[/\\]+", raw_name) if p and p != "."]
+            if any(p == ".." for p in parts):
+                raise MarkError(f"refusing path traversal in ZIP: {raw_name!r}")
+            if not parts:
+                continue
+            target = os.path.realpath(os.path.join(dest_real, *parts))
+            if os.path.commonpath([dest_real, target]) != dest_real:
+                raise MarkError(f"ZIP entry escapes destination directory: {raw_name!r}")
+            if info.is_dir():
+                os.makedirs(target, exist_ok=True)
+                continue
+            parent = os.path.dirname(target)
+            os.makedirs(parent, exist_ok=True)
+            with zf.open(info, "r") as src, open(target, "wb") as dst:
+                while True:
+                    chunk = src.read(65536)
+                    if not chunk:
+                        break
+                    total_bytes += len(chunk)
+                    if total_bytes > max_bytes:
+                        raise MarkError(
+                            f"ZIP archive uncompressed size exceeds {max_bytes} byte limit"
+                        )
+                    dst.write(chunk)
+    return dest_real
+
+
+def _locate_extracted_mark_dir(staging_dir):
+    if os.path.isfile(os.path.join(staging_dir, "mark.json")):
+        return staging_dir
+    entries = [
+        e for e in os.listdir(staging_dir)
+        if not e.startswith(".") and e != "__MACOSX"
+    ]
+    if len(entries) == 1:
+        nested = os.path.join(staging_dir, entries[0])
+        if os.path.isdir(nested) and os.path.isfile(os.path.join(nested, "mark.json")):
+            return nested
+    raise MarkError(f"extracted mark archive does not contain mark.json in {staging_dir}")
+
+
+def fetch_issue_mark(issue, repo=None, release_tag=None, refresh=False, cache_root=None):
+    """Download and safely extract a Rage Shake mark archive referenced by GitHub Issue #N."""
+    try:
+        issue_num = int(issue)
+    except (TypeError, ValueError) as exc:
+        raise MarkError(f"issue number must be an integer, got {issue!r}") from exc
+    if issue_num <= 0:
+        raise MarkError(f"issue number must be positive, got {issue_num}")
+
+    cache_base = os.path.abspath(os.path.expanduser(cache_root or default_issue_cache_dir()))
+    target_dir = os.path.join(cache_base, f"issue-{issue_num}")
+    if not refresh and os.path.isfile(os.path.join(target_dir, "mark.json")):
+        return read_mark(target_dir)
+
+    repo_slug = resolve_repo(repo)
+    try:
+        view_proc = subprocess.run(
+            ["gh", "issue", "view", str(issue_num), "--repo", repo_slug,
+             "--json", "number,title,body,url"],
+            text=True, capture_output=True, timeout=60,
+        )
+    except FileNotFoundError as exc:
+        raise MarkError("GitHub CLI (`gh`) is required for --issue; install it and run `gh auth login`") from exc
+    except subprocess.SubprocessError as exc:
+        raise MarkError(f"failed to query GitHub issue #{issue_num}: {exc}") from exc
+
+    if view_proc.returncode != 0:
+        detail = view_proc.stderr.strip() or view_proc.stdout.strip()
+        raise MarkError(f"`gh issue view {issue_num}` failed for {repo_slug}: {detail}")
+
+    try:
+        issue_data = json.loads(view_proc.stdout)
+    except json.JSONDecodeError as exc:
+        raise MarkError(f"unexpected JSON from `gh issue view {issue_num}`: {exc}") from exc
+
+    asset_name, url_tag = parse_issue_asset(issue_data.get("body") or "")
+    tag = release_tag or url_tag or DEFAULT_RELEASE_TAG
+
+    os.makedirs(cache_base, exist_ok=True)
+    tmp_dl = tempfile.mkdtemp(prefix=f".dl-issue-{issue_num}-", dir=cache_base)
+    staging = tempfile.mkdtemp(prefix=f".extract-issue-{issue_num}-", dir=cache_base)
+    try:
+        try:
+            dl_proc = subprocess.run(
+                ["gh", "release", "download", tag, "--repo", repo_slug,
+                 "-p", asset_name, "-D", tmp_dl],
+                text=True, capture_output=True, timeout=180,
+            )
+        except subprocess.SubprocessError as exc:
+            raise MarkError(f"failed to download release asset {asset_name}: {exc}") from exc
+        if dl_proc.returncode != 0:
+            detail = dl_proc.stderr.strip() or dl_proc.stdout.strip()
+            raise MarkError(
+                f"`gh release download {tag} -p {asset_name}` failed for {repo_slug}: {detail}"
+            )
+        zip_path = os.path.join(tmp_dl, asset_name)
+        if not os.path.isfile(zip_path):
+            raise MarkError(f"expected downloaded asset {asset_name} in {tmp_dl}, but it was not found")
+
+        safe_extract_zip(zip_path, staging)
+        mark_src = _locate_extracted_mark_dir(staging)
+
+        if os.path.exists(target_dir):
+            shutil.rmtree(target_dir)
+        os.replace(mark_src, target_dir)
+    finally:
+        shutil.rmtree(tmp_dl, ignore_errors=True)
+        shutil.rmtree(staging, ignore_errors=True)
+
+    return read_mark(target_dir)
+
+
+def _add_issue_args(subparser):
+    subparser.add_argument("--issue", type=int, help="GitHub Issue number from Rage Shake")
+    subparser.add_argument("--repo", help=f"GitHub repository (default: git origin or {DEFAULT_GITHUB_REPO})")
+    subparser.add_argument("--release-tag", help=f"GitHub Release tag holding mark zips (default: {DEFAULT_RELEASE_TAG})")
+    subparser.add_argument("--refresh", action="store_true", help="re-download the issue archive even if cached")
+
+
+def _resolve_target(args, marks_dir):
+    if getattr(args, "issue", None) is not None:
+        if getattr(args, "mark", None):
+            raise MarkError("pass either a local mark name or --issue <N>, not both")
+        return fetch_issue_mark(
+            args.issue,
+            repo=args.repo,
+            release_tag=args.release_tag,
+            refresh=args.refresh,
+        )
+    if not getattr(args, "mark", None):
+        raise MarkError("pass a mark name (e.g. 'last') or --issue <N>")
+    return resolve(args.mark, marks_dir)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--dir", help="the marks folder (the Mac's data folder by default)")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("list", help="newest first, one line each")
+
+    fetch = sub.add_parser("fetch", help="download and extract a mark from a GitHub Issue")
+    fetch.add_argument("issue_pos", nargs="?", type=int, help="GitHub Issue number (or pass --issue)")
+    _add_issue_args(fetch)
+
     show = sub.add_parser("show", help="a plain summary of one mark")
-    show.add_argument("mark")
+    show.add_argument("mark", nargs="?", help="local mark folder, date fragment, or 'last'")
+    _add_issue_args(show)
+
     opening = sub.add_parser("open", help="stand where the player stood")
-    opening.add_argument("mark")
+    opening.add_argument("mark", nargs="?", help="local mark folder, date fragment, or 'last'")
+    _add_issue_args(opening)
     opening.add_argument("--window", action="store_true",
                          help="the real app window, on a copy of the save")
     opening.add_argument("--replay", action="store_true",
@@ -531,7 +760,19 @@ def main(argv=None):
                 note = f"  {mark['_note']}" if mark["_note"] else ""
                 print(f"{mark.get('created', '')}  {where(mark)}  [{exactness(mark)}]{note}")
             return 0
-        mark = resolve(args.mark, marks_dir)
+        if args.command == "fetch":
+            issue_num = args.issue if args.issue is not None else args.issue_pos
+            if issue_num is None:
+                raise MarkError("pass --issue <N> (e.g. `mark.py fetch --issue 42`)")
+            mark = fetch_issue_mark(
+                issue_num,
+                repo=args.repo,
+                release_tag=args.release_tag,
+                refresh=args.refresh,
+            )
+            print(summary(mark))
+            return 0
+        mark = _resolve_target(args, marks_dir)
         if args.command == "show":
             print(summary(mark))
             return 0

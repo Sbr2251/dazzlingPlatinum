@@ -35,11 +35,22 @@ The iOS build is described in `docs/ios.md`.
 | Import a save (.sav or DeSmuME .dsv), then restart | Cmd+I (or Import save… in the ` menu) |
 | Pause / resume (stops the sound too) | F8 (fn+F8 on a Mac keyboard, where F8 is the media play key) |
 | Mark this moment | Cmd+B, or F9 |
+| Rage Shake / Report bug | Cmd+Shift+B |
 | Quit | Cmd+Q |
 
 While fast-forwarding, a badge in the top-right corner shows the speed (`MAX` when the frame cap is off); while paused it shows PAUSED.
 
 **Mark this moment.** See a bug, press Cmd+B or F9, and keep playing. The game leaves a folder in `marks/` beside your save with the picture you saw, a save an agent can load to stand where you stood, the state in plain JSON, the last minute of input and the log, and a short message says where it went. A battle, cutscene or menu cannot be saved as it stands, so those marks carry the last moment you could walk freely and say how much earlier that was. Your own save is never touched, nothing is deleted by itself and nothing is sent anywhere. The grave-accent menu has the same button, a box for a sentence about the last mark, and the count and size of your marks. `MarkMoments=false` in `sim_config.ini` turns it off. Agents open a mark with `python3 tools/dazzling/mark.py open last`.
+
+### Rage Shake / Report Bug
+
+Press **Cmd+Shift+B** on macOS (or **shake the iPhone** on iOS) to capture a mark and send a playtest bug report straight to GitHub Issues. A short dialog lets you add your name and a note; when configured, the app zips the mark archive and uploads it to the Cloudflare Worker relay, which attaches the archive to the `playtest-marks` Release and files a GitHub Issue.
+
+- **Relay & build setup:** see `tools/rage_shake/worker/README.md` to deploy the Worker and stamp a built `.app`/`.ipa` with `tools/rage_shake/configure_playtest_build.py` (no tokens are ever committed to git).
+- **Reproduce any filed issue:**
+  ```sh
+  python3 tools/dazzling/mark.py open --issue <N> --replay
+  ```
 
 ## Renderer (SDL GPU / OpenGL)
 

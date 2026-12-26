@@ -115,7 +115,7 @@ if host_machine.system() == 'darwin'
     run_command(find_program('python3'), files('tools/macos/gen_order.py'),
         meson.global_source_root() / 'subprojects' / 'libntr' / 'libraries' / 'sim' / 'src' / 'sim_vars.c', sim_vars_order, check: true)
     link_args += ['-Wl,-order_file,' + sim_vars_order, '-lobjc', '-framework', 'Foundation',
-        '-framework', 'CoreFoundation', '-framework', 'AudioToolbox']
+        '-framework', 'CoreFoundation', '-framework', 'AudioToolbox', '-lz']
     if build_target == 'ios'
         link_args += ['-framework', 'Metal', '-framework', 'MetalKit', '-framework', 'UIKit',
             '-framework', 'QuartzCore', '-framework', 'CoreGraphics', '-framework', 'CoreHaptics',

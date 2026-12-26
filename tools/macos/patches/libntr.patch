@@ -1088,8 +1088,21 @@ index 7c77d5e..6a7a915 100644
  typedef signed int s32;
  #else
  typedef signed long s32;
+diff --git a/include/simulator/config/ini.h b/include/simulator/config/ini.h
+index 07aa7f4..a324fc5 100644
+--- a/include/simulator/config/ini.h
++++ b/include/simulator/config/ini.h
+@@ -138,7 +138,7 @@ INI_API int ini_parse_string_length(const char* string, size_t length, ini_handl
+ /* Maximum line length for any line in INI file (stack or heap). Note that
+    this must be 3 more than the longest line (due to '\r', '\n', and '\0'). */
+ #ifndef INI_MAX_LINE
+-#define INI_MAX_LINE 200
++#define INI_MAX_LINE 1024
+ #endif
+ 
+ /* Nonzero to allow heap line buffer to grow via realloc(), zero for a
 diff --git a/include/simulator/config/sim_config.h b/include/simulator/config/sim_config.h
-index ce31436..0eea3d3 100644
+index ce31436..993b48c 100644
 --- a/include/simulator/config/sim_config.h
 +++ b/include/simulator/config/sim_config.h
 @@ -6,9 +6,15 @@
@@ -1123,7 +1136,7 @@ index ce31436..0eea3d3 100644
      u32 windowWidth; /* Initial width of the window. If set to 0, will use the default width for the screen layout */
      u32 windowHeight; /* Initial height of the window. If set to 0, will use default height for the screen layout */
      u8 fullScreen; /* TRUE to enable fullscreen */
-@@ -61,6 +72,10 @@ typedef struct {
+@@ -61,6 +72,14 @@ typedef struct {
      BOOL swapScreens; /* Swap screen positions */
      u8 vsyncInterval; /* Vertical sync interval. Set to 0 to disable vsync, 1 every vblank, 2 every second vblank etc*/
      u8 capFrameRate; /* Should the frame rate be capped to 60 fps? */
@@ -1131,6 +1144,10 @@ index ce31436..0eea3d3 100644
 +    u8 correctedLighting; /* read signed 1.0.9 normals and light directions as the DS packed them; off keeps the legacy lighting exactly, SIM_CORRECTED_LIGHTING env wins */
 +    u8 touchControls; /* ios-controls hook: 0=auto (iOS on, desktop off), 1=on, 2=off; SIM_TOUCHPAD env wins */
 +    u8 markMoments; /* mark this moment (sim_mark.cpp): FALSE turns the key, buttons, input ring and snapshots off */
++    u8 rageShake; /* rage shake bug reporter (sim_mark.cpp): TRUE enables shake-to-report and Cmd+Shift+B */
++    char bugReportUrl[512]; /* Optional HTTPS endpoint for uploading bug report ZIPs (SIM_BUG_REPORT_URL env / DZBugReportURL Info.plist) */
++    char bugReportToken[256]; /* Optional X-Playtest-Token header value (SIM_BUG_REPORT_TOKEN env / DZBugReportToken Info.plist) */
++    char bugReportAuthor[128]; /* Tester name saved across bug reports */
      u8 macAddr[6]; /* MAC address */
      SIM_config_pad_settings_type padSettings; /* Input pad settings */
      NVRAMConfig osNvramConfig; /* OS NVRAM config */
@@ -2656,6 +2673,58 @@ index 0000000..fdcf70b
 +#endif
 +
 +#endif // SIM_BATTLE3D_H
+diff --git a/include/simulator/sim_bug_report.h b/include/simulator/sim_bug_report.h
+new file mode 100644
+index 0000000..345f281
+--- /dev/null
++++ b/include/simulator/sim_bug_report.h
+@@ -0,0 +1,46 @@
++#pragma once
++// Native Apple bridge for the Rage Shake bug reporter.
++// Plain C interface with no Nitro SDK headers so it can be included safely
++// from Objective-C++ (.mm), C++, and C translation units without BOOL clashes.
++#include <stdbool.h>
++#include <stddef.h>
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++// Installs the iOS shake gesture handler (swizzles UIWindow's
++// motionEnded:withEvent: once with a 2.5s cooldown and triggers
++// SIM_Mark_TriggerRageShake()). No-op on macOS and non-Apple platforms.
++void SIM_BugReport_InstallShakeHandler(void);
++
++// Reads a string value for `key` from [[NSBundle mainBundle] infoDictionary]
++// on Apple platforms (e.g. "DZBugReportURL", "DZBugReportToken").
++// Returns true and writes a NUL-terminated UTF-8 string into outBuf when
++// present and non-empty; returns false otherwise.
++bool SIM_BugReport_ReadBundleString(const char *key, char *outBuf, size_t outSize);
++
++// Packs every regular file at the top level of `markDir` into a standard
++// PKZIP 2.0 archive in memory and POSTs it synchronously to `url` via
++// NSURLSession (intended to run on the sim_mark worker thread).
++//
++// Headers sent:
++//   Content-Type: application/zip
++//   X-Playtest-Token: <token>               (omitted if NULL or empty)
++//   X-Report-Author: <percent-encoded UTF-8>
++//   X-Report-Note: <percent-encoded UTF-8>
++//   X-Mark-Folder: <basename of markDir>
++//
++// Returns true on HTTP 2xx, false otherwise, and writes a user-facing status
++// message into outMessage.
++bool SIM_BugReport_UploadFolder(const char *markDir,
++                                const char *url,
++                                const char *token,
++                                const char *author,
++                                const char *note,
++                                char *outMessage,
++                                size_t outMessageSize);
++
++#ifdef __cplusplus
++}
++#endif
 diff --git a/include/simulator/sim_clock.h b/include/simulator/sim_clock.h
 new file mode 100644
 index 0000000..6a057fc
@@ -3824,10 +3893,10 @@ index 0000000..27f5ead
 +#endif
 diff --git a/include/simulator/sim_mark.h b/include/simulator/sim_mark.h
 new file mode 100644
-index 0000000..aba72fb
+index 0000000..7fb1b5e
 --- /dev/null
 +++ b/include/simulator/sim_mark.h
-@@ -0,0 +1,74 @@
+@@ -0,0 +1,90 @@
 +#pragma once
 +// "Mark this moment": the player presses one key and the game keeps the
 +// picture, a loadable save, the state in plain JSON, recent input and the
@@ -3898,6 +3967,22 @@ index 0000000..aba72fb
 +// Debug window / iOS menu pieces, drawn by sim_gui.cpp at the right spot.
 +void SIM_Mark_GuiButton(float width, float height);
 +void SIM_Mark_GuiDetails(int ios);
++
++// Rage Shake bug reporter (iOS shake gesture, Cmd+Shift+B / Ctrl+Shift+B, or
++// menu "Report Bug..." button). Captures a clean frame first, then pauses
++// game logic and opens the 1-tap "Report Bug" ImGui modal.
++void SIM_Mark_TriggerRageShake(void);
++void SIM_Mark_RequestWithModal(int delayFrames);
++int SIM_Mark_IsReportModalOpen(void);
++void SIM_Mark_RenderReportModal(void);
++
++// Lockstep {"cmd":"rage_shake","dir":"...","note":"...","author":"...","send":true}:
++// runs the clean mark capture, writes note.txt if non-empty, and when send != 0
++// uploads the mark folder on the worker thread using the effective BugReportUrl.
++// Returns 1 and fills reply with the JSON members after "ok":true,"frame":N,
++// or 0 with an error string in reply.
++int SIM_Mark_RageShakeLockstep(const char *dir, const char *note, const char *author,
++                               int send, char *reply, size_t cap);
 +
 +#ifdef __cplusplus
 +}
@@ -8774,7 +8859,7 @@ index d7a921e..3872b36 100644
 +    test('sim_audio_offline', sim_audio_offline_test)
 +endif
 diff --git a/libraries/sim/src/config/sim_config.c b/libraries/sim/src/config/sim_config.c
-index 096e7fb..e07eafc 100644
+index 096e7fb..24d7fe2 100644
 --- a/libraries/sim/src/config/sim_config.c
 +++ b/libraries/sim/src/config/sim_config.c
 @@ -1,20 +1,22 @@
@@ -8844,7 +8929,7 @@ index 096e7fb..e07eafc 100644
      if(MATCH("General", "SwapScreens")) {
          config->swapScreens = StringToBool(value);
      }
-@@ -63,6 +89,17 @@ static int IniHandler(void* user, const char* section, const char* name,
+@@ -63,6 +89,32 @@ static int IniHandler(void* user, const char* section, const char* name,
      if(MATCH("General", "CapFrameRate")) {
          config->capFrameRate = StringToBool(value);
      }
@@ -8859,10 +8944,25 @@ index 096e7fb..e07eafc 100644
 +    if(MATCH("General", "MarkMoments")) {
 +        config->markMoments = StringToBool(value);
 +    }
++    if(MATCH("General", "RageShake")) {
++        config->rageShake = StringToBool(value);
++    }
++    if(MATCH("General", "BugReportUrl")) {
++        memset(config->bugReportUrl, 0, sizeof(config->bugReportUrl));
++        strncpy(config->bugReportUrl, value, sizeof(config->bugReportUrl) - 1);
++    }
++    if(MATCH("General", "BugReportToken")) {
++        memset(config->bugReportToken, 0, sizeof(config->bugReportToken));
++        strncpy(config->bugReportToken, value, sizeof(config->bugReportToken) - 1);
++    }
++    if(MATCH("General", "BugReportAuthor")) {
++        memset(config->bugReportAuthor, 0, sizeof(config->bugReportAuthor));
++        strncpy(config->bugReportAuthor, value, sizeof(config->bugReportAuthor) - 1);
++    }
  
      if(MATCH("General", "MacAddr")) {
          char * pos = value;
-@@ -312,6 +349,9 @@ static const char * ScreenLayoutTypeToString(SIM_config_screen_layout_type layou
+@@ -312,6 +364,9 @@ static const char * ScreenLayoutTypeToString(SIM_config_screen_layout_type layou
          case SIM_CONFIG_SCREEN_LAYOUT_LARGE:
              ret = "large";
              break;
@@ -8872,7 +8972,7 @@ index 096e7fb..e07eafc 100644
      }
      return ret;
  }
-@@ -326,6 +366,8 @@ static SIM_config_screen_layout_type StringToScreenLayoutType(const char * str)
+@@ -326,6 +381,8 @@ static SIM_config_screen_layout_type StringToScreenLayoutType(const char * str)
          ret = SIM_CONFIG_SCREEN_LAYOUT_HORIZONTAL;
      } else if (strcmp(str, "large") == 0) {
          ret = SIM_CONFIG_SCREEN_LAYOUT_LARGE;
@@ -8881,7 +8981,7 @@ index 096e7fb..e07eafc 100644
      }
      
      return ret;
-@@ -336,7 +378,12 @@ static SIM_config_screen_layout_type StringToScreenLayoutType(const char * str)
+@@ -336,7 +393,12 @@ static SIM_config_screen_layout_type StringToScreenLayoutType(const char * str)
  // Loads the configuration file. If it does not exist, return false
  BOOL SIM_Config_LoadConfigFile(SIM_config_type * aConfig)
  {
@@ -8895,7 +8995,7 @@ index 096e7fb..e07eafc 100644
  }
  
  // Initialize a SIM_config_type to default values
-@@ -348,31 +395,41 @@ void SIM_Config_LoadDefaults(SIM_config_type * aConfig)
+@@ -348,31 +410,45 @@ void SIM_Config_LoadDefaults(SIM_config_type * aConfig)
      aConfig->windowWidth = 1920;
      aConfig->screenLayout = SIM_CONFIG_SCREEN_LAYOUT_LARGE;
  #else
@@ -8920,6 +9020,10 @@ index 096e7fb..e07eafc 100644
 +    aConfig->correctedLighting = FALSE; // the scenes were authored and tuned around the legacy lighting
 +    aConfig->touchControls = 0;
 +    aConfig->markMoments = TRUE;
++    aConfig->rageShake = TRUE;
++    memset(aConfig->bugReportUrl, 0, sizeof(aConfig->bugReportUrl));
++    memset(aConfig->bugReportToken, 0, sizeof(aConfig->bugReportToken));
++    memset(aConfig->bugReportAuthor, 0, sizeof(aConfig->bugReportAuthor));
      aConfig->masterVolume = 127;
  
      aConfig->padSettings.joyAxisDeadzone = 32767 / 4;
@@ -8946,7 +9050,7 @@ index 096e7fb..e07eafc 100644
      aConfig->padSettings.frameCapToggleKey = SDLK_TAB;
      aConfig->padSettings.frameCapKey = SDLK_SPACE;
      aConfig->padSettings.aJoyKey = 0;
-@@ -410,7 +467,8 @@ void SIM_Config_LoadDefaults(SIM_config_type * aConfig)
+@@ -410,7 +486,8 @@ void SIM_Config_LoadDefaults(SIM_config_type * aConfig)
      aConfig->macAddr[5] = rand();
  
      memset(&aConfig->osNvramConfig, 0, sizeof(NVRAMConfig));
@@ -8956,8 +9060,13 @@ index 096e7fb..e07eafc 100644
      aConfig->osNvramConfig.ncd.option.input_nickname = TRUE;
      aConfig->osNvramConfig.ncd.option.input_favoriteColor = TRUE;
      aConfig->osNvramConfig.ncd.option.input_language = TRUE;
-@@ -427,7 +485,10 @@ void SIM_Config_SaveConfigFile(SIM_config_type * aConfig)
+@@ -425,9 +502,15 @@ void SIM_Config_LoadDefaults(SIM_config_type * aConfig)
+ void SIM_Config_SaveConfigFile(SIM_config_type * aConfig)
+ {
      FILE * configFile = fopen(SIM_CONFIG_FILE_PATH, "w");
++    if (!configFile) {
++        return;
++    }
      
      fprintf(configFile, "[General]\n");
 +    fprintf(configFile, "Renderer=%s\n", aConfig->renderer == SIM_CONFIG_RENDERER_GPU ? "gpu" : "gl");
@@ -8967,13 +9076,23 @@ index 096e7fb..e07eafc 100644
      fprintf(configFile, "WindowHeight=%d\n", aConfig->windowHeight);
      fprintf(configFile, "WindowWidth=%d\n", aConfig->windowWidth);
      fprintf(configFile, "FullScreen=%s\n", BoolToString(aConfig->fullScreen));
-@@ -438,6 +499,9 @@ void SIM_Config_SaveConfigFile(SIM_config_type * aConfig)
+@@ -438,6 +521,19 @@ void SIM_Config_SaveConfigFile(SIM_config_type * aConfig)
      fprintf(configFile, "SwapScreens=%s\n", BoolToString(aConfig->swapScreens));
      fprintf(configFile, "VsyncInterval=%d\n", aConfig->vsyncInterval);
      fprintf(configFile, "CapFrameRate=%s\n", BoolToString(aConfig->capFrameRate));
 +    fprintf(configFile, "CorrectedLighting=%s\n", BoolToString(aConfig->correctedLighting));
 +    fprintf(configFile, "TouchControls=%s\n", aConfig->touchControls == 1 ? "on" : aConfig->touchControls == 2 ? "off" : "auto");
 +    fprintf(configFile, "MarkMoments=%s\n", BoolToString(aConfig->markMoments));
++    fprintf(configFile, "RageShake=%s\n", BoolToString(aConfig->rageShake));
++    if (aConfig->bugReportUrl[0] != '\0') {
++        fprintf(configFile, "BugReportUrl=%s\n", aConfig->bugReportUrl);
++    }
++    if (aConfig->bugReportToken[0] != '\0') {
++        fprintf(configFile, "BugReportToken=%s\n", aConfig->bugReportToken);
++    }
++    if (aConfig->bugReportAuthor[0] != '\0') {
++        fprintf(configFile, "BugReportAuthor=%s\n", aConfig->bugReportAuthor);
++    }
      fprintf(configFile, "MacAddr=%02x%02x%02x%02x%02x%02x\n", aConfig->macAddr[0],
                                                                aConfig->macAddr[1],
                                                                aConfig->macAddr[2],
@@ -19231,7 +19350,7 @@ index 0000000..f1c4cec
 +
 +#endif // #ifndef IMGUI_DISABLE
 diff --git a/libraries/sim/src/meson.build b/libraries/sim/src/meson.build
-index 2d852bf..db590a1 100644
+index 2d852bf..b241ceb 100644
 --- a/libraries/sim/src/meson.build
 +++ b/libraries/sim/src/meson.build
 @@ -8,22 +8,44 @@ libsim_srcs = files(
@@ -19301,7 +19420,7 @@ index 2d852bf..db590a1 100644
      'sim_net.cpp',
      'sim_RenderContextManager.cpp',
      'sim_RomExtractor.cpp',
-@@ -48,6 +82,25 @@ if(build_target == 'prospero')
+@@ -48,6 +82,31 @@ if(build_target == 'prospero')
  libsim_srcs += files('ps5_heap.cpp')
  endif
  
@@ -19327,6 +19446,12 @@ index 2d852bf..db590a1 100644
 +  endif
 +endforeach
 +libsim_srcs = libsim_srcs_ios + files('render_gpu/sim_backend_select_ios.cpp')
++endif
++
++if is_apple_sim
++    libsim_srcs += files('sim_bug_report_apple.mm')
++else
++    libsim_srcs += files('sim_bug_report_stub.cpp')
 +endif
 diff --git a/libraries/sim/src/queue.c b/libraries/sim/src/queue.c
 index 5b99a7e..1a9a08a 100644
@@ -70955,6 +71080,542 @@ index 44b9acf..66ee781 100644
 +    if (s_audioStream) { SDL_DestroyAudioStream(s_audioStream); s_audioStream = NULL; }
 +    StartSilentFallback();
 +}
+diff --git a/libraries/sim/src/sim_bug_report_apple.mm b/libraries/sim/src/sim_bug_report_apple.mm
+new file mode 100644
+index 0000000..2e2b936
+--- /dev/null
++++ b/libraries/sim/src/sim_bug_report_apple.mm
+@@ -0,0 +1,494 @@
++// Native macOS & iOS bridge for the Rage Shake bug reporter.
++// IMPORTANT: Never include Nitro SDK headers in this .mm file (avoids BOOL clash).
++#import <Foundation/Foundation.h>
++#include <TargetConditionals.h>
++#if TARGET_OS_IPHONE
++#import <QuartzCore/QuartzCore.h>
++#import <UIKit/UIKit.h>
++#import <objc/runtime.h>
++#endif
++
++#include "simulator/sim_bug_report.h"
++#include "simulator/sim_mark.h"
++
++#include <zlib.h>
++
++#include <dirent.h>
++#include <sys/stat.h>
++
++#include <algorithm>
++#include <atomic>
++#include <cctype>
++#include <cstdint>
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++#include <ctime>
++#include <memory>
++#include <string>
++#include <vector>
++
++namespace {
++
++// ------------------------------------------------------------------ helpers
++
++void SetOutMsg(char *buf, size_t size, const std::string &msg) {
++    if (buf && size > 0) {
++        snprintf(buf, size, "%s", msg.c_str());
++    }
++}
++
++std::string FolderBaseName(const char *path) {
++    if (!path) return "";
++    std::string s(path);
++    while (s.size() > 1 && (s.back() == '/' || s.back() == '\\')) {
++        s.pop_back();
++    }
++    size_t slash = s.find_last_of("/\\");
++    return slash == std::string::npos ? s : s.substr(slash + 1);
++}
++
++std::string PercentEncodeUTF8(const char *input) {
++    if (!input) return "";
++    static const char kHex[] = "0123456789ABCDEF";
++    std::string out;
++    for (const unsigned char *p = reinterpret_cast<const unsigned char *>(input); *p; ++p) {
++        unsigned char c = *p;
++        if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
++            c == '-' || c == '_' || c == '.' || c == '~') {
++            out.push_back(static_cast<char>(c));
++        } else {
++            out.push_back('%');
++            out.push_back(kHex[(c >> 4) & 0x0F]);
++            out.push_back(kHex[c & 0x0F]);
++        }
++    }
++    return out;
++}
++
++// Parse `"issue_number": 42` (or `"issue_number": "42"`) from a JSON response body.
++long long ParseIssueNumber(const std::string &body) {
++    const std::string key = "\"issue_number\"";
++    size_t pos = body.find(key);
++    if (pos == std::string::npos) return -1;
++    pos = body.find(':', pos + key.size());
++    if (pos == std::string::npos) return -1;
++    ++pos;
++    while (pos < body.size() && (body[pos] == ' ' || body[pos] == '\t' || body[pos] == '\r' || body[pos] == '\n')) {
++        ++pos;
++    }
++    if (pos < body.size() && body[pos] == '"') ++pos;
++    if (pos >= body.size() || !std::isdigit(static_cast<unsigned char>(body[pos]))) return -1;
++    char *end = nullptr;
++    long long num = strtoll(body.c_str() + pos, &end, 10);
++    return (end && end > body.c_str() + pos && num > 0) ? num : -1;
++}
++
++// --------------------------------------------------------- PKZIP 2.0 writer
++
++void AppendU16(std::vector<uint8_t> &buf, uint16_t v) {
++    buf.push_back(static_cast<uint8_t>(v & 0xFF));
++    buf.push_back(static_cast<uint8_t>((v >> 8) & 0xFF));
++}
++
++void AppendU32(std::vector<uint8_t> &buf, uint32_t v) {
++    buf.push_back(static_cast<uint8_t>(v & 0xFF));
++    buf.push_back(static_cast<uint8_t>((v >> 8) & 0xFF));
++    buf.push_back(static_cast<uint8_t>((v >> 16) & 0xFF));
++    buf.push_back(static_cast<uint8_t>((v >> 24) & 0xFF));
++}
++
++void AppendBytes(std::vector<uint8_t> &buf, const void *data, size_t len) {
++    if (len == 0) return;
++    const uint8_t *p = static_cast<const uint8_t *>(data);
++    buf.insert(buf.end(), p, p + len);
++}
++
++void TimeToDos(time_t mtime, uint16_t *dosTime, uint16_t *dosDate) {
++    struct tm tmv;
++    localtime_r(&mtime, &tmv);
++    int year = tmv.tm_year + 1900;
++    if (year < 1980) year = 1980;
++    if (year > 2107) year = 2107;
++    *dosTime = static_cast<uint16_t>(((tmv.tm_hour & 0x1F) << 11) |
++                                     ((tmv.tm_min & 0x3F) << 5) |
++                                     ((tmv.tm_sec / 2) & 0x1F));
++    *dosDate = static_cast<uint16_t>((((year - 1980) & 0x7F) << 9) |
++                                     (((tmv.tm_mon + 1) & 0x0F) << 5) |
++                                     (tmv.tm_mday & 0x1F));
++}
++
++bool RawDeflate(const std::vector<uint8_t> &in, std::vector<uint8_t> &out) {
++    if (in.empty()) return false;
++    z_stream zs;
++    memset(&zs, 0, sizeof(zs));
++    if (deflateInit2(&zs, Z_DEFAULT_COMPRESSION, Z_DEFLATED, -MAX_WBITS, 8, Z_DEFAULT_STRATEGY) != Z_OK) {
++        return false;
++    }
++    zs.next_in = const_cast<Bytef *>(reinterpret_cast<const Bytef *>(in.data()));
++    zs.avail_in = static_cast<uInt>(in.size());
++
++    out.clear();
++    uint8_t chunk[32768];
++    int ret = Z_OK;
++    do {
++        zs.next_out = chunk;
++        zs.avail_out = static_cast<uInt>(sizeof(chunk));
++        ret = deflate(&zs, Z_FINISH);
++        if (ret != Z_OK && ret != Z_STREAM_END) {
++            deflateEnd(&zs);
++            return false;
++        }
++        size_t produced = sizeof(chunk) - zs.avail_out;
++        if (produced > 0) {
++            out.insert(out.end(), chunk, chunk + produced);
++        }
++    } while (ret != Z_STREAM_END);
++
++    deflateEnd(&zs);
++    return true;
++}
++
++bool ReadWholeFile(const std::string &path, std::vector<uint8_t> &out) {
++    FILE *f = fopen(path.c_str(), "rb");
++    if (!f) return false;
++    out.clear();
++    uint8_t buf[32768];
++    size_t n;
++    while ((n = fread(buf, 1, sizeof(buf), f)) > 0) {
++        out.insert(out.end(), buf, buf + n);
++    }
++    bool ok = !ferror(f);
++    fclose(f);
++    return ok;
++}
++
++struct ZipEntryMeta {
++    std::string name;
++    uint16_t method = 0;
++    uint16_t dosTime = 0;
++    uint16_t dosDate = 0;
++    uint32_t crc = 0;
++    uint32_t compSize = 0;
++    uint32_t rawSize = 0;
++    uint32_t localHeaderOffset = 0;
++};
++
++bool BuildZipFromFolder(const char *markDir, std::vector<uint8_t> &zipOut, std::string &errOut) {
++    if (!markDir || !markDir[0]) {
++        errOut = "empty mark directory";
++        return false;
++    }
++    DIR *d = opendir(markDir);
++    if (!d) {
++        errOut = "could not open mark directory";
++        return false;
++    }
++
++    std::vector<std::string> names;
++    while (struct dirent *e = readdir(d)) {
++        if (e->d_name[0] == '.') continue;
++        std::string full = std::string(markDir) + "/" + e->d_name;
++        struct stat st;
++        if (stat(full.c_str(), &st) == 0 && S_ISREG(st.st_mode)) {
++            names.emplace_back(e->d_name);
++        }
++    }
++    closedir(d);
++
++    if (names.empty()) {
++        errOut = "mark directory has no files";
++        return false;
++    }
++    std::sort(names.begin(), names.end());
++
++    zipOut.clear();
++    std::vector<ZipEntryMeta> metas;
++    metas.reserve(names.size());
++
++    for (const std::string &name : names) {
++        std::string full = std::string(markDir) + "/" + name;
++        struct stat st;
++        if (stat(full.c_str(), &st) != 0) continue;
++
++        std::vector<uint8_t> raw;
++        if (!ReadWholeFile(full, raw)) {
++            errOut = "could not read " + name;
++            return false;
++        }
++
++        uint32_t crc = static_cast<uint32_t>(crc32(0L, Z_NULL, 0));
++        if (!raw.empty()) {
++            crc = static_cast<uint32_t>(crc32(crc, raw.data(), static_cast<uInt>(raw.size())));
++        }
++
++        std::vector<uint8_t> deflated;
++        uint16_t method = 0; // STORE
++        const std::vector<uint8_t> *payload = &raw;
++        if (!raw.empty() && RawDeflate(raw, deflated) && deflated.size() < raw.size()) {
++            method = 8; // DEFLATE
++            payload = &deflated;
++        }
++
++        ZipEntryMeta meta;
++        meta.name = name;
++        meta.method = method;
++        TimeToDos(st.st_mtime, &meta.dosTime, &meta.dosDate);
++        meta.crc = crc;
++        meta.compSize = static_cast<uint32_t>(payload->size());
++        meta.rawSize = static_cast<uint32_t>(raw.size());
++        meta.localHeaderOffset = static_cast<uint32_t>(zipOut.size());
++
++        // Local File Header (30 bytes + name)
++        AppendU32(zipOut, 0x04034b50u);
++        AppendU16(zipOut, 20);      // version needed: 2.0
++        AppendU16(zipOut, 0x0800);  // UTF-8 filename flag
++        AppendU16(zipOut, meta.method);
++        AppendU16(zipOut, meta.dosTime);
++        AppendU16(zipOut, meta.dosDate);
++        AppendU32(zipOut, meta.crc);
++        AppendU32(zipOut, meta.compSize);
++        AppendU32(zipOut, meta.rawSize);
++        AppendU16(zipOut, static_cast<uint16_t>(meta.name.size()));
++        AppendU16(zipOut, 0);       // extra field length
++        AppendBytes(zipOut, meta.name.data(), meta.name.size());
++        AppendBytes(zipOut, payload->data(), payload->size());
++
++        metas.push_back(std::move(meta));
++    }
++
++    if (metas.empty()) {
++        errOut = "no readable files in mark directory";
++        return false;
++    }
++
++    uint32_t cdOffset = static_cast<uint32_t>(zipOut.size());
++    for (const ZipEntryMeta &meta : metas) {
++        // Central Directory File Header (46 bytes + name)
++        AppendU32(zipOut, 0x02014b50u);
++        AppendU16(zipOut, (3u << 8) | 20u); // Unix + PKZIP 2.0
++        AppendU16(zipOut, 20);              // version needed
++        AppendU16(zipOut, 0x0800);          // UTF-8 filename flag
++        AppendU16(zipOut, meta.method);
++        AppendU16(zipOut, meta.dosTime);
++        AppendU16(zipOut, meta.dosDate);
++        AppendU32(zipOut, meta.crc);
++        AppendU32(zipOut, meta.compSize);
++        AppendU32(zipOut, meta.rawSize);
++        AppendU16(zipOut, static_cast<uint16_t>(meta.name.size()));
++        AppendU16(zipOut, 0);               // extra field length
++        AppendU16(zipOut, 0);               // file comment length
++        AppendU16(zipOut, 0);               // disk number start
++        AppendU16(zipOut, 0);               // internal file attributes
++        AppendU32(zipOut, 0100644u << 16);  // external file attributes (rw-r--r--)
++        AppendU32(zipOut, meta.localHeaderOffset);
++        AppendBytes(zipOut, meta.name.data(), meta.name.size());
++    }
++    uint32_t cdSize = static_cast<uint32_t>(zipOut.size()) - cdOffset;
++
++    // End of Central Directory Record (22 bytes)
++    AppendU32(zipOut, 0x06054b50u);
++    AppendU16(zipOut, 0);
++    AppendU16(zipOut, 0);
++    AppendU16(zipOut, static_cast<uint16_t>(metas.size()));
++    AppendU16(zipOut, static_cast<uint16_t>(metas.size()));
++    AppendU32(zipOut, cdSize);
++    AppendU32(zipOut, cdOffset);
++    AppendU16(zipOut, 0); // comment length
++    return true;
++}
++
++#if TARGET_OS_IPHONE
++static IMP sOrigMotionEndedIMP = nullptr;
++static double sLastShakeMediaTime = -10.0;
++
++static void DZ_WindowMotionEnded(id self, SEL _cmd, UIEventSubtype motion, UIEvent *event) {
++    if (sOrigMotionEndedIMP) {
++        ((void (*)(id, SEL, UIEventSubtype, UIEvent *))sOrigMotionEndedIMP)(self, _cmd, motion, event);
++    }
++    if (motion == UIEventSubtypeMotionShake || (event && event.subtype == UIEventSubtypeMotionShake)) {
++        double now = CACurrentMediaTime();
++        if (now - sLastShakeMediaTime >= 2.5) {
++            sLastShakeMediaTime = now;
++            SIM_Mark_TriggerRageShake();
++        }
++    }
++}
++#endif
++
++}  // namespace
++
++extern "C" void SIM_BugReport_InstallShakeHandler(void) {
++#if TARGET_OS_IPHONE
++    static dispatch_once_t onceToken;
++    dispatch_once(&onceToken, ^{
++        Class cls = [UIWindow class];
++        SEL sel = @selector(motionEnded:withEvent:);
++        Method m = class_getInstanceMethod(cls, sel);
++        if (m) {
++            IMP orig = method_getImplementation(m);
++            const char *types = method_getTypeEncoding(m);
++            if (class_addMethod(cls, sel, reinterpret_cast<IMP>(DZ_WindowMotionEnded), types)) {
++                sOrigMotionEndedIMP = orig;
++            } else {
++                sOrigMotionEndedIMP = method_setImplementation(m, reinterpret_cast<IMP>(DZ_WindowMotionEnded));
++            }
++        } else {
++            class_addMethod(cls, sel, reinterpret_cast<IMP>(DZ_WindowMotionEnded), "v@:q@");
++        }
++    });
++#endif
++}
++
++extern "C" bool SIM_BugReport_ReadBundleString(const char *key, char *outBuf, size_t outSize) {
++    if (!key || !key[0] || !outBuf || outSize == 0) return false;
++    outBuf[0] = '\0';
++    @autoreleasepool {
++        NSString *nsKey = [NSString stringWithUTF8String:key];
++        if (!nsKey) return false;
++        id value = [[NSBundle mainBundle] objectForInfoDictionaryKey:nsKey];
++        if (![value isKindOfClass:[NSString class]]) return false;
++        NSString *trimmed = [(NSString *)value stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
++        if (trimmed.length == 0) return false;
++        const char *utf8 = [trimmed UTF8String];
++        if (!utf8 || !utf8[0]) return false;
++        snprintf(outBuf, outSize, "%s", utf8);
++        return true;
++    }
++}
++
++extern "C" bool SIM_BugReport_UploadFolder(const char *markDir,
++                                           const char *url,
++                                           const char *token,
++                                           const char *author,
++                                           const char *note,
++                                           char *outMessage,
++                                           size_t outMessageSize) {
++    if (!url || !url[0]) {
++        SetOutMsg(outMessage, outMessageSize, "BugReportUrl is empty - saved locally in marks/");
++        return false;
++    }
++
++    std::vector<uint8_t> zipBytes;
++    std::string zipErr;
++    if (!BuildZipFromFolder(markDir, zipBytes, zipErr)) {
++        SetOutMsg(outMessage, outMessageSize,
++                  "Upload failed (" + zipErr + ") - saved locally in marks/");
++        return false;
++    }
++
++    std::string encodedAuthor = PercentEncodeUTF8(author);
++    std::string encodedNote = PercentEncodeUTF8(note);
++    std::string folderName = FolderBaseName(markDir);
++
++    @autoreleasepool {
++        NSString *nsUrlStr = [NSString stringWithUTF8String:url];
++        NSURL *nsUrl = nsUrlStr ? [NSURL URLWithString:nsUrlStr] : nil;
++        if (!nsUrl || !nsUrl.scheme || !nsUrl.host) {
++            SetOutMsg(outMessage, outMessageSize,
++                      "Upload failed (invalid BugReportUrl) - saved locally in marks/");
++            return false;
++        }
++
++#if TARGET_OS_IPHONE
++        auto bgTaskId = std::make_shared<std::atomic<UIBackgroundTaskIdentifier>>(UIBackgroundTaskInvalid);
++        auto endBgTask = [bgTaskId]() {
++            UIBackgroundTaskIdentifier tid = bgTaskId->exchange(UIBackgroundTaskInvalid);
++            if (tid != UIBackgroundTaskInvalid) {
++                [[UIApplication sharedApplication] endBackgroundTask:tid];
++            }
++        };
++        UIBackgroundTaskIdentifier startedId = [[UIApplication sharedApplication]
++            beginBackgroundTaskWithName:@"DazzlingBugReportUpload"
++                      expirationHandler:^{
++                          endBgTask();
++                      }];
++        bgTaskId->store(startedId);
++#endif
++
++        NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:nsUrl];
++        req.HTTPMethod = @"POST";
++        req.timeoutInterval = 30.0;
++        [req setValue:@"application/zip" forHTTPHeaderField:@"Content-Type"];
++        if (token && token[0]) {
++            NSString *nsToken = [NSString stringWithUTF8String:token];
++            if (nsToken) [req setValue:nsToken forHTTPHeaderField:@"X-Playtest-Token"];
++        }
++        [req setValue:[NSString stringWithUTF8String:encodedAuthor.c_str()] ?: @""
++            forHTTPHeaderField:@"X-Report-Author"];
++        [req setValue:[NSString stringWithUTF8String:encodedNote.c_str()] ?: @""
++            forHTTPHeaderField:@"X-Report-Note"];
++        [req setValue:[NSString stringWithUTF8String:folderName.c_str()] ?: @""
++            forHTTPHeaderField:@"X-Mark-Folder"];
++
++        NSData *bodyData = [NSData dataWithBytes:zipBytes.data() length:zipBytes.size()];
++
++        NSURLSessionConfiguration *cfg = [NSURLSessionConfiguration ephemeralSessionConfiguration];
++        cfg.timeoutIntervalForRequest = 30.0;
++        cfg.timeoutIntervalForResource = 30.0;
++        NSURLSession *session = [NSURLSession sessionWithConfiguration:cfg];
++
++        dispatch_semaphore_t sem = dispatch_semaphore_create(0);
++        __block NSData *respData = nil;
++        __block NSURLResponse *respObj = nil;
++        __block NSError *respErr = nil;
++
++        NSURLSessionUploadTask *task = [session uploadTaskWithRequest:req
++                                                             fromData:bodyData
++                                                    completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
++                                                        respData = data;
++                                                        respObj = response;
++                                                        respErr = error;
++                                                        dispatch_semaphore_signal(sem);
++                                                    }];
++        [task resume];
++
++        long waitRes = dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW, (int64_t)(32 * NSEC_PER_SEC)));
++        if (waitRes != 0) {
++            [session invalidateAndCancel];
++#if TARGET_OS_IPHONE
++            endBgTask();
++#endif
++            SetOutMsg(outMessage, outMessageSize,
++                      "Upload timed out - saved locally in marks/");
++            return false;
++        }
++
++        [session finishTasksAndInvalidate];
++#if TARGET_OS_IPHONE
++        endBgTask();
++#endif
++
++        if (respErr) {
++            const char *desc = respErr.localizedDescription ? [respErr.localizedDescription UTF8String] : "network error";
++            SetOutMsg(outMessage, outMessageSize,
++                      std::string("Upload failed (") + (desc ? desc : "network error") + ") - saved locally in marks/");
++            return false;
++        }
++
++        NSHTTPURLResponse *httpResp = [respObj isKindOfClass:[NSHTTPURLResponse class]]
++            ? static_cast<NSHTTPURLResponse *>(respObj) : nil;
++        long statusCode = httpResp ? static_cast<long>(httpResp.statusCode) : 0;
++
++        if (statusCode < 200 || statusCode >= 300) {
++            char buf[192];
++            snprintf(buf, sizeof(buf), "Upload failed (HTTP %ld) - saved locally in marks/", statusCode);
++            SetOutMsg(outMessage, outMessageSize, buf);
++            return false;
++        }
++
++        std::string bodyStr;
++        if (respData && respData.length > 0) {
++            bodyStr.assign(static_cast<const char *>(respData.bytes), respData.length);
++        }
++        long long issueNum = ParseIssueNumber(bodyStr);
++        if (issueNum > 0) {
++            char buf[128];
++            snprintf(buf, sizeof(buf), "Bug report #%lld sent!", issueNum);
++            SetOutMsg(outMessage, outMessageSize, buf);
++        } else {
++            SetOutMsg(outMessage, outMessageSize, "Bug report sent!");
++        }
++        return true;
++    }
++}
+diff --git a/libraries/sim/src/sim_bug_report_stub.cpp b/libraries/sim/src/sim_bug_report_stub.cpp
+new file mode 100644
+index 0000000..cecd6f3
+--- /dev/null
++++ b/libraries/sim/src/sim_bug_report_stub.cpp
+@@ -0,0 +1,30 @@
++// Non-Apple stub for the Rage Shake bug reporter bridge.
++#include "simulator/sim_bug_report.h"
++#include <cstdio>
++
++extern "C" void SIM_BugReport_InstallShakeHandler(void) {}
++
++extern "C" bool SIM_BugReport_ReadBundleString(const char *key, char *outBuf, size_t outSize) {
++    (void)key;
++    if (outBuf && outSize > 0) outBuf[0] = '\0';
++    return false;
++}
++
++extern "C" bool SIM_BugReport_UploadFolder(const char *markDir,
++                                           const char *url,
++                                           const char *token,
++                                           const char *author,
++                                           const char *note,
++                                           char *outMessage,
++                                           size_t outMessageSize) {
++    (void)markDir;
++    (void)url;
++    (void)token;
++    (void)author;
++    (void)note;
++    if (outMessage && outMessageSize > 0) {
++        snprintf(outMessage, outMessageSize,
++                 "Auto-upload not supported on this platform - saved locally in marks/");
++    }
++    return false;
++}
 diff --git a/libraries/sim/src/sim_clock.c b/libraries/sim/src/sim_clock.c
 new file mode 100644
 index 0000000..8745525
@@ -74428,7 +75089,7 @@ index de145a7..3f38599 100644
 +    SIM::G3::TextureCache::NotifyWrite(dest, size);
 +}
 diff --git a/libraries/sim/src/sim_gui.cpp b/libraries/sim/src/sim_gui.cpp
-index 2c40e59..c26f41c 100644
+index 2c40e59..143c664 100644
 --- a/libraries/sim/src/sim_gui.cpp
 +++ b/libraries/sim/src/sim_gui.cpp
 @@ -1,10 +1,16 @@
@@ -74485,13 +75146,14 @@ index 2c40e59..c26f41c 100644
  
      ImGui::StyleColorsDark(NULL);
  
-@@ -61,8 +63,152 @@ void Init(SDL_Window * window, SDL_GLContext context) {
+@@ -61,8 +63,160 @@ void Init(SDL_Window * window, SDL_GLContext context) {
  }
  
  void Main() {
 +    // A mark reads this frame back: it holds the game, with no toast,
 +    // badge or menu over it. The GUI returns next frame.
 +    if (SIM_Mark_CapturingThisFrame()) return;
++    SIM_Mark_RenderReportModal();
 +    SIM::Helpers::DrawOverlay();
 +
 +    // Wide layout: the tab handle at the right window edge (solid
@@ -74580,7 +75242,14 @@ index 2c40e59..c26f41c 100644
 +            if (ImGui::Button("Quick-Save Current", ImVec2(fullW * 0.48f, btnH))) {
 +                SIM::Helpers::QuickSaveSlot();
 +            }
-+            SIM_Mark_GuiButton(fullW, btnH);
++            if (SIM_Mark_Enabled()) {
++                SIM_Mark_GuiButton(fullW * 0.48f, btnH);
++                ImGui::SameLine();
++                if (ImGui::Button("Report Bug...", ImVec2(fullW * 0.48f, btnH))) {
++                    sEnabled = false;
++                    SIM_Mark_RequestWithModal(1);
++                }
++            }
 +            SIM_Mark_GuiDetails(1);
 +            if (SIM::Helpers::HasPendingIosRestart()) {
 +                ImGui::Spacing();
@@ -74639,14 +75308,21 @@ index 2c40e59..c26f41c 100644
  
          ImGui::Text("Git rev: %s", SIM_GetLibntrGitHash());
  
-@@ -96,6 +242,30 @@ void Main() {
+@@ -96,6 +250,37 @@ void Main() {
          }
          #endif
  
 +        if (ImGui::Button("Export save...", ImVec2(110, 20))) { if (SIM_Platform_IsIOS()) SIM::Helpers::ExportSaveToDocuments(); else SIM::Helpers::ExportSave(); } // ios-platform hook
 +        ImGui::SameLine();
 +        if (ImGui::Button("Import save...", ImVec2(110, 20))) { if (SIM_Platform_IsIOS()) SIM::Helpers::ImportSaveFromDocuments(); else SIM::Helpers::ImportSave(); } // ios-platform hook
-+        SIM_Mark_GuiButton(150, 20);
++        if (SIM_Mark_Enabled()) {
++            SIM_Mark_GuiButton(130, 20);
++            ImGui::SameLine();
++            if (ImGui::Button("Report Bug...", ImVec2(110, 20))) {
++                sEnabled = false;
++                SIM_Mark_RequestWithModal(1);
++            }
++        }
 +        SIM_Mark_GuiDetails(0);
 +
 +                if (ImGui::CollapsingHeader("Save Switcher")) {
@@ -74670,7 +75346,7 @@ index 2c40e59..c26f41c 100644
          ImGui::Checkbox("Pause Game Logic", &sPauseGameLogic);
  
          ImGui::End();
-@@ -115,20 +285,19 @@ void OpenFileDialog(std::function<void(std::string)> callback) {
+@@ -115,20 +300,19 @@ void OpenFileDialog(std::function<void(std::string)> callback) {
  }
  
  void NewFrame() {
@@ -74681,8 +75357,9 @@ index 2c40e59..c26f41c 100644
  }
  
  void ProcessEvent(SDL_Event * event) {
-     if(sEnabled) {
+-    if(sEnabled) {
 -        ImGui_ImplSDL2_ProcessEvent(event);
++    if(sEnabled || SIM_Mark_IsReportModalOpen()) {
 +        ImGui_ImplSDL3_ProcessEvent(event);
      }
  }
@@ -74694,7 +75371,7 @@ index 2c40e59..c26f41c 100644
  }
  
  void Toggle() {
-@@ -143,10 +312,27 @@ void Enable() {
+@@ -143,10 +327,27 @@ void Enable() {
      sEnabled = true;
  }
  
@@ -74703,7 +75380,7 @@ index 2c40e59..c26f41c 100644
 +}
 +
 +void InjectTouch(float x, float y, int phase) {
-+    if (!sEnabled || !sImguiContext) return;
++    if ((!sEnabled && !SIM_Mark_IsReportModalOpen()) || !sImguiContext) return;
 +    ImGuiIO & io = ImGui::GetIO();
 +    io.AddMouseSourceEvent(ImGuiMouseSource_TouchScreen);
 +    io.AddMousePosEvent(x, y);
@@ -75079,10 +75756,10 @@ index 0000000..a284cf0
 +}
 diff --git a/libraries/sim/src/sim_headless_control.cpp b/libraries/sim/src/sim_headless_control.cpp
 new file mode 100644
-index 0000000..fa5b0c5
+index 0000000..fa71a11
 --- /dev/null
 +++ b/libraries/sim/src/sim_headless_control.cpp
-@@ -0,0 +1,572 @@
+@@ -0,0 +1,584 @@
 +#include <simulator/sim_render_backend.hpp>
 +// SIM_CONTROL=stdio lockstep protocol (docs/headless_protocol.md).
 +// The game does not advance until told to: this runs at the end of each rendered frame
@@ -75481,11 +76158,8 @@ index 0000000..fa5b0c5
 +        if (s_budget == 0) { s_pendingReply = 0; ReplyOk(); return false; }
 +        return true;
 +    }
-+    if (cmd == "mark") {
-+        // dir is the mark folder itself (optional); the reply waits for
-+        // the worker, so every file is complete when it arrives.
-+        std::string dir, note;
-+        // Notes carry quotes, which the flat JsonString would cut at.
++    if (cmd == "mark" || cmd == "rage_shake") {
++        // Notes/authors can carry quotes and escapes, which the flat JsonString would cut at.
 +        auto readString = [&line](const char *key, std::string *out) {
 +            size_t p;
 +            if (!JsonFind(line, key, &p)) return;
@@ -75510,11 +76184,26 @@ index 0000000..fa5b0c5
 +                } else out->push_back(line[p]);
 +            }
 +        };
++        std::string dir, note;
 +        readString("dir", &dir);
 +        readString("note", &note);
-+        char extra[2048];
-+        if (SIM_Mark_Lockstep(dir.c_str(), note.c_str(), extra, sizeof extra)) ReplyOk(extra);
-+        else ReplyError(extra);
++        if (cmd == "mark") {
++            // dir is the mark folder itself (optional); the reply waits for
++            // the worker, so every file is complete when it arrives.
++            char extra[2048];
++            if (SIM_Mark_Lockstep(dir.c_str(), note.c_str(), extra, sizeof extra)) ReplyOk(extra);
++            else ReplyError(extra);
++        } else {
++            std::string author;
++            bool send = false;
++            readString("author", &author);
++            JsonBool(line, "send", &send);
++            char extra[4096];
++            if (SIM_Mark_RageShakeLockstep(dir.c_str(), note.c_str(), author.c_str(), send ? 1 : 0, extra, sizeof extra))
++                ReplyOk(extra);
++            else
++                ReplyError(extra);
++        }
 +        return false;
 +    }
 +    if (cmd == "panel") {
@@ -76962,7 +77651,7 @@ index 0000000..35d9769
 +    return s_occlMask;
 +}
 diff --git a/libraries/sim/src/sim_main.cpp b/libraries/sim/src/sim_main.cpp
-index 910d7da..dfd56f3 100644
+index 910d7da..0cbc379 100644
 --- a/libraries/sim/src/sim_main.cpp
 +++ b/libraries/sim/src/sim_main.cpp
 @@ -1,14 +1,23 @@
@@ -77000,7 +77689,7 @@ index 910d7da..dfd56f3 100644
  #include <nitro/gx/g3.h>
  #include <nitro/gx/gx_load.h>
  #include <nitro/gx/gx_vramcnt.h>
-@@ -28,16 +38,33 @@ extern "C" int NitroSpMain(void *arg);
+@@ -28,16 +38,34 @@ extern "C" int NitroSpMain(void *arg);
  #include <nitro/pxi/common/fifo.h>
  
  #include <simulator/config/sim_config.h>
@@ -77014,6 +77703,7 @@ index 910d7da..dfd56f3 100644
 +#include <simulator/sim_helpers.hpp>
 +#include <simulator/sim_headless.h>
 +#include <simulator/sim_mark.h>
++#include <simulator/sim_bug_report.h>
 +#include <simulator/sim_clock.h>
  #include <simulator/sim_RenderContextManager.hpp>
  #include <simulator/sim_NitroMainThread.hpp>
@@ -77034,7 +77724,7 @@ index 910d7da..dfd56f3 100644
  
  #include "nds-extract.hpp"
  
-@@ -65,6 +92,9 @@ extern "C" int NitroSpMain(void *arg);
+@@ -65,6 +93,9 @@ extern "C" int NitroSpMain(void *arg);
  #endif
  
  #include "sim_g2.h"
@@ -77044,7 +77734,7 @@ index 910d7da..dfd56f3 100644
  #include "git_info.h"
  
  // Simulator configuration
-@@ -75,6 +105,49 @@ extern OSThreadInfo OSi_ThreadInfo;
+@@ -75,6 +106,49 @@ extern OSThreadInfo OSi_ThreadInfo;
  
  static u32 s_TouchPanelCoords[4] = {}; // The bounding box of the touch screen
  
@@ -77094,7 +77784,7 @@ index 910d7da..dfd56f3 100644
  // SND
  #include <nitro/snd/common/work.h>
  #include <nitro/snd/common/command.h>
-@@ -96,6 +169,20 @@ static struct timespec s_SIM_lastFrameEnd;
+@@ -96,6 +170,20 @@ static struct timespec s_SIM_lastFrameEnd;
  static u64 sRenderFrameTime;
  static u64 sFullFrameTime;
  
@@ -77115,7 +77805,7 @@ index 910d7da..dfd56f3 100644
  static constexpr auto SteamDeckWidth = 1280;
  static constexpr auto SteamDeckHeight = 800;
  
-@@ -125,48 +212,194 @@ u8 OBJWindow[2][256];
+@@ -125,48 +213,194 @@ u8 OBJWindow[2][256];
  
  GXVRamBGExtPltt s_SIM_GXBgExtPltt;
  GXVRamSubBGExtPltt s_SIM_GXSubBgExtPltt;
@@ -77345,7 +78035,7 @@ index 910d7da..dfd56f3 100644
  u8 s_SIM_dbg_dumpSound = 0;
  static u8 s_SIM_dbg_soundFileOpen = 0;
  static FILE *s_SIM_dbg_soundFile = NULL;
-@@ -178,6 +411,10 @@ WIN_snd_alarm_info win_snd_alarms[32] = {0};
+@@ -178,6 +412,10 @@ WIN_snd_alarm_info win_snd_alarms[32] = {0};
  SNDSharedWork *win_SNDi_SharedWork;
  
  static bool sFastForward = false;
@@ -77356,7 +78046,7 @@ index 910d7da..dfd56f3 100644
  
  OSIrqFunction OS_IRQTable[OS_IRQ_TABLE_MAX] = {
      OS_IrqDummy, // VBlank (for ARM9)
-@@ -222,42 +459,14 @@ static void DrawScreenQuad();
+@@ -222,42 +460,14 @@ static void DrawScreenQuad();
  static void DrawEngine(BOOL isSub);
  
  static u8 s_numG3CommandsThisFrame = 0;
@@ -77402,7 +78092,7 @@ index 910d7da..dfd56f3 100644
  SDL_Window * SIM_GetSDLWindow() {return window;}
  
  static u64 map(u64 x, u64 in_min, u64 in_max, u64 out_min, u64 out_max) {
-@@ -275,27 +484,9 @@ void *runVblankInterrupt(void *arg) {
+@@ -275,27 +485,9 @@ void *runVblankInterrupt(void *arg) {
    return NULL;
  }
  
@@ -77432,7 +78122,7 @@ index 910d7da..dfd56f3 100644
  }
  
  static bool sChangeInternalResAfterRender = false;
-@@ -308,18 +499,70 @@ void SIM_SetInternalResolutionAfterRender(int internalRes) {
+@@ -308,18 +500,70 @@ void SIM_SetInternalResolutionAfterRender(int internalRes) {
    sPendingInternalRes = internalRes;
  }
  
@@ -77511,7 +78201,7 @@ index 910d7da..dfd56f3 100644
  
    u32 windowHeight;
    u32 windowWidth;
-@@ -352,6 +595,11 @@ void *SIM_RenderInit(void *arg) {
+@@ -352,6 +596,11 @@ void *SIM_RenderInit(void *arg) {
          windowHeight = SIM_NDS_SCREEN_HEIGHT * 2 * 2;
          windowWidth = (SIM_NDS_SCREEN_WIDTH * 2 * 2) + (SIM_NDS_SCREEN_WIDTH * 2);
          break;
@@ -77523,7 +78213,7 @@ index 910d7da..dfd56f3 100644
        }
      }
    } else {
-@@ -376,197 +624,66 @@ void *SIM_RenderInit(void *arg) {
+@@ -376,197 +625,69 @@ void *SIM_RenderInit(void *arg) {
                    std::string(makerCode) + "]";
    }
  
@@ -77738,6 +78428,9 @@ index 910d7da..dfd56f3 100644
    // Setup ImGui
 -  SIM::GUI::Init(window, context);
 +  SIM::GUI::Init(window);
++
++  // Install iOS shake-to-report handler (no-op on macOS and non-Apple).
++  SIM_BugReport_InstallShakeHandler();
  
    clock_gettime(CLOCK_MONOTONIC, &s_SIM_lastFrameEnd);
  
@@ -77768,7 +78461,7 @@ index 910d7da..dfd56f3 100644
    const char *zoneName;
    zoneName = isSub ? "DrawEngine (SUB)" : "DrawEngine (MAIN)";
  #ifdef SDK_TRACY_ENABLE
-@@ -578,10 +695,16 @@ static void DrawEngine(BOOL isSub) {
+@@ -578,10 +699,16 @@ static void DrawEngine(BOOL isSub) {
    u8 maxPriorityBG;
    u8 bgEnabled[4];
    u8 bgMode;
@@ -77787,7 +78480,7 @@ index 910d7da..dfd56f3 100644
  
    // Get the enabled BGs
    u32 dispcnt = isSub ? s_reg_GXS_DB_DISPCNT : s_reg_GX_DISPCNT;
-@@ -603,20 +726,6 @@ static void DrawEngine(BOOL isSub) {
+@@ -603,20 +730,6 @@ static void DrawEngine(BOOL isSub) {
    backdropColor =
        isSub ? *(u16 *)&s_HW_DB_BG_PLTT[0] : *(u16 *)&s_HW_BG_PLTT[0];
    SIM_u16ToRGB(backdropColor, &backdropR, &backdropG, &backdropB);
@@ -77808,7 +78501,7 @@ index 910d7da..dfd56f3 100644
  
    // Get the BG priorities
    u16 bg0cnt = isSub ? s_reg_G2S_DB_BG0CNT : s_reg_G2_BG0CNT;
-@@ -624,59 +733,60 @@ static void DrawEngine(BOOL isSub) {
+@@ -624,59 +737,60 @@ static void DrawEngine(BOOL isSub) {
    u16 bg2cnt = isSub ? s_reg_G2S_DB_BG2CNT : s_reg_G2_BG2CNT;
    u16 bg3cnt = isSub ? s_reg_G2S_DB_BG3CNT : s_reg_G2_BG3CNT;
  
@@ -77881,14 +78574,14 @@ index 910d7da..dfd56f3 100644
 -    glActiveTexture(GL_TEXTURE0 + s_bgTexUnits[0]);
 -    glBindTexture(GL_TEXTURE_2D, dummyScreenTextureId);
 -  }
--
++  SIM::Render::G2CpuLayers cpuLayers = {};
++  if (!gpuLayers) {
+ 
 -  for (int i = 0; i < 5; i++) {
 -    glActiveTexture(GL_TEXTURE0 + s_objTexUnits[0]);
 -    glBindTexture(GL_TEXTURE_2D, dummyScreenTextureId);
 -  }
-+  SIM::Render::G2CpuLayers cpuLayers = {};
-+  if (!gpuLayers) {
- 
+-
 -  // Draw the Sprites
    if (isSub) {
 +    // perf-lifecycle hook: clear legacy layers only when CPU G2 consumes them.
@@ -77909,7 +78602,7 @@ index 910d7da..dfd56f3 100644
      memset(oam0Tex, 0, sizeof(oam0Tex));
      memset(oam1Tex, 0, sizeof(oam1Tex));
      memset(oam2Tex, 0, sizeof(oam2Tex));
-@@ -715,13 +825,38 @@ static void DrawEngine(BOOL isSub) {
+@@ -715,13 +829,38 @@ static void DrawEngine(BOOL isSub) {
        u8 a;
        for (int j = 0; j < 256; j++) {
          if (OBJLine[isSub][j]) {
@@ -77953,7 +78646,7 @@ index 910d7da..dfd56f3 100644
            }
          }
          if (OBJWindow[isSub][j]) {
-@@ -735,135 +870,277 @@ static void DrawEngine(BOOL isSub) {
+@@ -735,135 +874,278 @@ static void DrawEngine(BOOL isSub) {
  
    // Draw the BGs
    for (int i = 0; i < 4; i++) {
@@ -77965,8 +78658,10 @@ index 910d7da..dfd56f3 100644
 -      glActiveTexture(GL_TEXTURE0 + s_bgTexUnits[bgOrder[i]]);
 -      glBindTexture(GL_TEXTURE_2D, dummyScreenTextureId);
 -    }
--  }
--
++    if (bgEnabled[uniforms.bgOrder[i]]) {
++      G2SIM_DrawBG(uniforms.bgOrder[i], bgMode, bg0as3d, isSub);
+   }
+ 
 -  // write all OAMs to the textures based on their priorities
 -  for (int i = 0; i < 4; i++) {
 -    glActiveTexture(GL_TEXTURE0 + s_objTexUnits[i]);
@@ -77993,10 +78688,8 @@ index 910d7da..dfd56f3 100644
 -    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, SIM_NDS_SCREEN_WIDTH,
 -                    SIM_NDS_SCREEN_HEIGHT * 2, GL_RGBA, GL_UNSIGNED_BYTE,
 -                    (void *)oamPixelBuf);
-+    if (bgEnabled[uniforms.bgOrder[i]]) {
-+      G2SIM_DrawBG(uniforms.bgOrder[i], bgMode, bg0as3d, isSub);
-   }
- 
+-  }
+-
 -  glActiveTexture(GL_TEXTURE0 + s_bgTexUnits[0]);
 -
 -  if (bgEnabled[0]) {
@@ -78264,6 +78957,7 @@ index 910d7da..dfd56f3 100644
 +static uint64_t sLastL1R1ChordMs = 0;
 +static void HandleGamepadButton(SDL_GamepadButton b, bool down) {
 +  using namespace SIM::Touchpad;
++  if (SIM_Mark_IsReportModalOpen()) return;
 +  if (b == SDL_GAMEPAD_BUTTON_LEFT_STICK) sGamepadL3 = down;
 +  if (b == SDL_GAMEPAD_BUTTON_RIGHT_STICK) sGamepadR3 = down;
 +  if (b == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) sGamepadL1 = down;
@@ -78342,7 +79036,7 @@ index 910d7da..dfd56f3 100644
  static void HandleJoystickKeyDown(int aKey) {
    if (aKey == s_SIM_config.padSettings.aJoyKey) {
      // A Button
-@@ -950,7 +1227,287 @@ static void HandleJoystickKeyUp(int aKey) {
+@@ -950,7 +1232,287 @@ static void HandleJoystickKeyUp(int aKey) {
    }
  }
  
@@ -78630,7 +79324,7 @@ index 910d7da..dfd56f3 100644
  
    SDL_Event Event;
    char c;
-@@ -962,9 +1519,35 @@ void *SIM_Render(void *arg) {
+@@ -962,9 +1524,35 @@ void *SIM_Render(void *arg) {
    u16 keys;
    u32 i;
  
@@ -78666,7 +79360,7 @@ index 910d7da..dfd56f3 100644
  
  
    do {
-@@ -976,14 +1559,6 @@ void *SIM_Render(void *arg) {
+@@ -976,14 +1564,6 @@ void *SIM_Render(void *arg) {
        SIM_Net_SendBeaconIndication();
      }
  
@@ -78681,7 +79375,7 @@ index 910d7da..dfd56f3 100644
      int windowHeight;
      int windowWidth;
      int viewHeight;
-@@ -1006,6 +1581,13 @@ void *SIM_Render(void *arg) {
+@@ -1006,6 +1586,13 @@ void *SIM_Render(void *arg) {
      case SIM_CONFIG_SCREEN_LAYOUT_LARGE:
        aspectRatio = 768.0f / 384.0f;
        break;
@@ -78695,7 +79389,7 @@ index 910d7da..dfd56f3 100644
      }
  
      viewWidth = windowWidth;
-@@ -1019,10 +1601,134 @@ void *SIM_Render(void *arg) {
+@@ -1019,10 +1606,134 @@ void *SIM_Render(void *arg) {
        viewY = 0;
      }
  
@@ -78832,7 +79526,7 @@ index 910d7da..dfd56f3 100644
        switch (s_SIM_config.screenLayout) {
        default:
        case SIM_CONFIG_SCREEN_LAYOUT_VERTICAL:
-@@ -1068,24 +1774,109 @@ void *SIM_Render(void *arg) {
+@@ -1068,24 +1779,135 @@ void *SIM_Render(void *arg) {
        }
      }
  
@@ -78888,6 +79582,38 @@ index 910d7da..dfd56f3 100644
      while (SDL_PollEvent(&Event)) {
 +      SIM_Platform_HandleEvent(&Event); // ios-platform hook
        SIM::GUI::ProcessEvent(&Event);
+-
+-      if (Event.type == SDL_WINDOWEVENT) {
+-        switch (Event.window.event) {
+-        case SDL_WINDOWEVENT_CLOSE:
+-          exit(0);
+-          break;
++      if (Event.type == SDL_EVENT_QUIT || Event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
++        SIM_Audio_SetPaused(true);
++        SIM_SaveFlash_Flush();
++        SIM_Mark_Flush();
++        fflush(nullptr);
++        _exit(0);   // Cmd+Q / Quit / window close: skip static dtors racing live audio/PXI threads
++      }
++      // While the Rage Shake "Report Bug" modal is open, route touches to ImGui
++      // and block all new game input (allow KEY_UP / MOUSE_BUTTON_UP to clear
++      // any button held before the modal opened).
++      if (SIM_Mark_IsReportModalOpen()) {
++        if (Event.type == SDL_EVENT_FINGER_DOWN || Event.type == SDL_EVENT_FINGER_MOTION || Event.type == SDL_EVENT_FINGER_UP) {
++          int ww = 0, wh = 0; SDL_GetWindowSize(window, &ww, &wh);
++          float fx = Event.tfinger.x * (float)ww;
++          float fy = Event.tfinger.y * (float)wh;
++          int phase = Event.type == SDL_EVENT_FINGER_DOWN ? 0 : Event.type == SDL_EVENT_FINGER_MOTION ? 1 : 2;
++          SIM::GUI::InjectTouch(fx, fy, phase);
++          continue;
++        }
++        if (Event.type != SDL_EVENT_KEY_UP && Event.type != SDL_EVENT_MOUSE_BUTTON_UP) {
++          continue;
+         }
+       }
+-      if (Event.type == SDL_KEYDOWN) {
+-        int keyRead = Event.key.keysym.sym;
+-        if (keyRead == s_SIM_config.padSettings.aKey) {
 +#ifdef __APPLE__
 +      if (Event.type == SDL_EVENT_KEY_DOWN && (Event.key.mod & SDL_KMOD_GUI) &&
 +#else
@@ -78897,13 +79623,7 @@ index 910d7da..dfd56f3 100644
 +        SIM_LiveReload_Request();   // Cmd+R / Ctrl+R live-reloads the map
 +        continue;
 +      }
- 
--      if (Event.type == SDL_WINDOWEVENT) {
--        switch (Event.window.event) {
--        case SDL_WINDOWEVENT_CLOSE:
--          exit(0);
--          break;
--        }
++
 +      if (Event.type == SDL_EVENT_KEY_DOWN && !Event.key.repeat && Event.key.key == SDLK_F9
 +          && !(Event.key.mod & (SDL_KMOD_GUI | SDL_KMOD_CTRL | SDL_KMOD_ALT))) {
 +        // F9 marks this moment, unless the player bound F9 to the pad
@@ -78915,21 +79635,21 @@ index 910d7da..dfd56f3 100644
 +        bool bound = false;
 +        for (int k : padKeys) bound = bound || k == SDLK_F9;
 +        if (!bound) { SIM_Mark_Request(0); continue; }
-       }
--      if (Event.type == SDL_KEYDOWN) {
--        int keyRead = Event.key.keysym.sym;
--        if (keyRead == s_SIM_config.padSettings.aKey) {
++      }
++#ifdef __APPLE__
++      if (Event.type == SDL_EVENT_KEY_DOWN && !Event.key.repeat && Event.key.key == SDLK_B
++          && (Event.key.mod & SDL_KMOD_GUI) && (Event.key.mod & SDL_KMOD_SHIFT)) {
++#else
++      if (Event.type == SDL_EVENT_KEY_DOWN && !Event.key.repeat && Event.key.key == SDLK_B
++          && (Event.key.mod & SDL_KMOD_CTRL) && (Event.key.mod & SDL_KMOD_SHIFT)) {
++#endif
++        SIM_Mark_TriggerRageShake();   // Cmd+Shift+B / Ctrl+Shift+B: rage shake bug reporter
++        continue;
++      }
 +      if (Event.type == SDL_EVENT_KEY_DOWN && !Event.key.repeat && Event.key.key == SDLK_B
 +          && (Event.key.mod & (SDL_KMOD_GUI | SDL_KMOD_CTRL))) {
 +        SIM_Mark_Request(0);   // Cmd+B on a Mac, Ctrl+B where Cmd is the Windows key
 +        continue;
-+      }
-+      if (Event.type == SDL_EVENT_QUIT || Event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
-+        SIM_Audio_SetPaused(true);
-+        SIM_SaveFlash_Flush();
-+        SIM_Mark_Flush();
-+        fflush(nullptr);
-+        _exit(0);   // Cmd+Q / Quit / window close: skip static dtors racing live audio/PXI threads
 +      }
 +      if (Event.type == SDL_EVENT_KEY_DOWN && !Event.key.repeat &&
 +          (Event.key.key == SDLK_F8 || Event.key.key == SDLK_MEDIA_PLAY)) {
@@ -78954,7 +79674,7 @@ index 910d7da..dfd56f3 100644
            // A Button
            s_reg_PAD_KEYINPUT = s_reg_PAD_KEYINPUT & 0b1111111111111110;
          } else if (keyRead == s_SIM_config.padSettings.bKey) {
-@@ -1136,15 +1927,15 @@ void *SIM_Render(void *arg) {
+@@ -1136,15 +1958,15 @@ void *SIM_Render(void *arg) {
              s_SIM_config.vsyncInterval = 1; // Every V-Blank
            }
  
@@ -78974,7 +79694,7 @@ index 910d7da..dfd56f3 100644
          if (keyRead == s_SIM_config.padSettings.aKey) {
            // A Button
            s_reg_PAD_KEYINPUT = s_reg_PAD_KEYINPUT | 0b0000000000000001;
-@@ -1185,16 +1976,16 @@ void *SIM_Render(void *arg) {
+@@ -1185,16 +2007,16 @@ void *SIM_Render(void *arg) {
            s_reg_PAD_KEYINPUT = s_reg_PAD_KEYINPUT | 0b0000000000000100;
          } else if(keyRead == s_SIM_config.padSettings.frameCapKey) {
            sFastForward = false;
@@ -78995,7 +79715,7 @@ index 910d7da..dfd56f3 100644
          if (Event.jhat.value == SDL_HAT_CENTERED) {
            // send keyUp event for all hats
            HandleJoystickKeyUp(SIM_CONFIG_JOY_HAT_MASK | SDL_HAT_UP);
-@@ -1224,7 +2015,7 @@ void *SIM_Render(void *arg) {
+@@ -1224,7 +2046,7 @@ void *SIM_Render(void *arg) {
            }
          }
        }
@@ -79004,7 +79724,7 @@ index 910d7da..dfd56f3 100644
          if (Event.jaxis.value > s_SIM_config.padSettings.joyAxisDeadzone ||
              Event.jaxis.value <
                  (s_SIM_config.padSettings.joyAxisDeadzone * -1)) {
-@@ -1245,23 +2036,133 @@ void *SIM_Render(void *arg) {
+@@ -1245,23 +2067,140 @@ void *SIM_Render(void *arg) {
                                SIM_CONFIG_JOY_AXIS_MINUS_MASK);
          }
        }
@@ -79015,7 +79735,7 @@ index 910d7da..dfd56f3 100644
 +        float fx = Event.tfinger.x * (float)ww;
 +        float fy = Event.tfinger.y * (float)wh;
 +        int phase = Event.type == SDL_EVENT_FINGER_DOWN ? 0 : Event.type == SDL_EVENT_FINGER_MOTION ? 1 : 2;
-+        if (SIM::GUI::IsEnabled()) {
++        if (SIM::GUI::IsEnabled() || SIM_Mark_IsReportModalOpen()) {
 +          SIM::GUI::InjectTouch(fx, fy, phase);
 +        } else {
 +          HandleFingerPixel(Event.tfinger.fingerID, phase, (int)fx, (int)fy, ww, wh);
@@ -79090,6 +79810,13 @@ index 910d7da..dfd56f3 100644
 +        _exit(0);
 +      }
 +    }
++    if (SIM_Mark_IsReportModalOpen()) {
++      sFingerDS.active = false;
++      isMouseDown = 0;
++      s_tpData.validity = 0;
++      s_tpData.touch = 0;
++      SIM_Layout_SetMainTouchHeld(0, 0, 0);
++    } else {
 +    { // ios-controls hook: headless finger injection, same path as SDL fingers.
 +      float inx, iny; int iphase;
 +      while (SIM::Touchpad::PollInjected(&inx, &iny, &iphase))
@@ -79142,7 +79869,15 @@ index 910d7da..dfd56f3 100644
          y >= s_TouchPanelCoords[1] && y <= s_TouchPanelCoords[3]) {
        s_tpData.x = (u16)map(x, s_TouchPanelCoords[0], s_TouchPanelCoords[2], 0,
                              SIM_NDS_SCREEN_WIDTH);
-@@ -1278,31 +2179,68 @@ void *SIM_Render(void *arg) {
+@@ -1271,6 +2210,7 @@ void *SIM_Render(void *arg) {
+       s_tpData.validity = 0;
+       s_tpData.touch = 0;
+     }
++    }
+ 
+     // PROSPERO_TODO
+     #if !defined(SDK_BUILD_PROSPERO) && !defined(SDK_BUILD_NX)
+@@ -1278,31 +2218,68 @@ void *SIM_Render(void *arg) {
      SIM::GUI::Main();
      #endif
  
@@ -79233,7 +79968,7 @@ index 910d7da..dfd56f3 100644
      // Run HBlank Interrupt
      OS_IRQTable[OS_IE_H_BLANK - 1]();
  
-@@ -1327,23 +2265,50 @@ void *SIM_Render(void *arg) {
+@@ -1327,23 +2304,50 @@ void *SIM_Render(void *arg) {
  #ifdef SDK_TRACY_ENABLE
      TracyCZoneEnd(SimRenderZone);
  #endif
@@ -79295,7 +80030,7 @@ index 910d7da..dfd56f3 100644
      }
  
      //Calculate full frametime (after swap)
-@@ -1359,45 +2324,40 @@ void *SIM_Render(void *arg) {
+@@ -1359,45 +2363,40 @@ void *SIM_Render(void *arg) {
  #endif
  
      s_numG3CommandsThisFrame = 0;
@@ -79364,7 +80099,7 @@ index 910d7da..dfd56f3 100644
  u64 SIM_GetRenderFrameTime() {
    return sRenderFrameTime;
  }
-@@ -1407,17 +2367,15 @@ u64 SIM_GetFullFrameTime() {
+@@ -1407,17 +2406,15 @@ u64 SIM_GetFullFrameTime() {
    return sFullFrameTime;
  }
  
@@ -79384,7 +80119,7 @@ index 910d7da..dfd56f3 100644
  }
  
  const char * SIM_GetLibntrGitHash() {
-@@ -1442,6 +2400,11 @@ int APIENTRY WinMain(HINSTANCE hInst, HINSTANCE hInstPrev, PSTR cmdline,
+@@ -1442,6 +2439,11 @@ int APIENTRY WinMain(HINSTANCE hInst, HINSTANCE hInstPrev, PSTR cmdline,
  #endif
  
  int main(int argc, char *argv[]) {
@@ -79396,7 +80131,7 @@ index 910d7da..dfd56f3 100644
  #ifdef SDK_BUILD_NX
    // Start up libnx sockets
    socketInitializeDefault();
-@@ -1465,6 +2428,8 @@ int main(int argc, char *argv[]) {
+@@ -1465,6 +2467,8 @@ int main(int argc, char *argv[]) {
    // TODO: This broke the linux AppImage build
    //chdir(SDL_GetBasePath());
  
@@ -79405,7 +80140,7 @@ index 910d7da..dfd56f3 100644
    // Start up debug system
    SIM_Dbg_Init();
  
-@@ -1477,12 +2442,18 @@ int main(int argc, char *argv[]) {
+@@ -1477,12 +2481,18 @@ int main(int argc, char *argv[]) {
      SIM_Config_SaveConfigFile(&s_SIM_config);
    }
  
@@ -79425,7 +80160,7 @@ index 910d7da..dfd56f3 100644
    #endif
  
    if (romFile != NULL) {
-@@ -1537,8 +2508,6 @@ int main(int argc, char *argv[]) {
+@@ -1537,8 +2547,6 @@ int main(int argc, char *argv[]) {
    SIM::G3::GetGlobalState().Init();
  
    SIM_RenderInit(NULL);
@@ -79434,7 +80169,7 @@ index 910d7da..dfd56f3 100644
  
  // Init Sockets (only needed on windows)
  #ifdef SDK_BUILD_WIN64
-@@ -1551,7 +2520,6 @@ int main(int argc, char *argv[]) {
+@@ -1551,7 +2559,6 @@ int main(int argc, char *argv[]) {
  #endif
  
    SIM_Net_Init();
@@ -79444,16 +80179,17 @@ index 910d7da..dfd56f3 100644
      if (strcmp(argv[1], "--net-host") == 0) {
 diff --git a/libraries/sim/src/sim_mark.cpp b/libraries/sim/src/sim_mark.cpp
 new file mode 100644
-index 0000000..dc3356a
+index 0000000..1b1511a
 --- /dev/null
 +++ b/libraries/sim/src/sim_mark.cpp
-@@ -0,0 +1,810 @@
+@@ -0,0 +1,1165 @@
 +// "Mark this moment" (see sim_mark.h). The game thread only reads the
 +// picture back, asks the game for its state and copies the input ring;
 +// one worker thread writes every file, so a mark cannot stutter play
 +// beyond that readback. A folder appears under its final name only once
 +// every file in it is complete.
 +#include "simulator/sim_mark.h"
++#include "simulator/sim_bug_report.h"
 +#include "simulator/sim_headless.h"
 +#include "simulator/sim_helpers.hpp"
 +#include "simulator/sim_gui.hpp"
@@ -79469,6 +80205,9 @@ index 0000000..dc3356a
 +
 +#include <SDL3/SDL.h>
 +
++#include <algorithm>
++#include <atomic>
++#include <cctype>
 +#include <cerrno>
 +#include <chrono>
 +#include <condition_variable>
@@ -79515,10 +80254,78 @@ index 0000000..dc3356a
 +    int mainX = -1, mainY = -1;     // pending main-screen click, DS pixels
 +    int mainHeldX = -1, mainHeldY = -1;
 +};
++struct PendingMark {
++    int delay = 0;
++    bool openModal = false;
++};
 +InputFrame sRing[kRingFrames];      // circular, game thread only
 +size_t sRingNext = 0, sRingCount = 0;
-+std::vector<int> sPending;          // delays, game thread only
++std::vector<PendingMark> sPending;  // delays, game thread only
 +int sControlTouchX = -1, sControlTouchY = -1;
++
++// Rage Shake modal state (game thread; atomic flags for cross-thread shake triggers).
++std::atomic<bool> sRageShakePending{false};
++std::atomic<bool> sReportModalOpen{false};
++bool sCleanFrameCapturedThisRender = false;
++unsigned long long sReportModalSeq = 0;
++std::string sReportModalWhere;
++char sReportAuthorBuf[128] = "";
++char sReportNoteBuf[2048] = "";
++
++std::string TrimWhitespace(const char *s) {
++    if (!s) return "";
++    size_t len = strlen(s);
++    size_t start = 0;
++    while (start < len && std::isspace((unsigned char)s[start])) ++start;
++    size_t end = len;
++    while (end > start && std::isspace((unsigned char)s[end - 1])) --end;
++    return std::string(s + start, end - start);
++}
++
++std::string EffectiveBugReportUrl() {
++    if (const char *env = getenv("SIM_BUG_REPORT_URL"); env && env[0]) return TrimWhitespace(env);
++    const SIM_config_type *cfg = SIM_GetConfigPtr();
++    if (cfg && cfg->bugReportUrl[0]) return TrimWhitespace(cfg->bugReportUrl);
++    char plistBuf[512];
++    if (SIM_BugReport_ReadBundleString("DZBugReportURL", plistBuf, sizeof plistBuf))
++        return TrimWhitespace(plistBuf);
++    return "";
++}
++
++std::string EffectiveBugReportToken() {
++    if (const char *env = getenv("SIM_BUG_REPORT_TOKEN"); env && env[0]) return TrimWhitespace(env);
++    const SIM_config_type *cfg = SIM_GetConfigPtr();
++    if (cfg && cfg->bugReportToken[0]) return TrimWhitespace(cfg->bugReportToken);
++    char plistBuf[256];
++    if (SIM_BugReport_ReadBundleString("DZBugReportToken", plistBuf, sizeof plistBuf))
++        return TrimWhitespace(plistBuf);
++    return "";
++}
++
++void SaveAuthorIfChanged(const std::string &author) {
++    SIM_config_type *cfg = SIM_GetConfigPtr();
++    if (!cfg || author.empty()) return;
++    if (strncmp(cfg->bugReportAuthor, author.c_str(), sizeof cfg->bugReportAuthor - 1) == 0 &&
++        strlen(cfg->bugReportAuthor) == std::min(author.size(), sizeof cfg->bugReportAuthor - 1)) {
++        return;
++    }
++    memset(cfg->bugReportAuthor, 0, sizeof cfg->bugReportAuthor);
++    strncpy(cfg->bugReportAuthor, author.c_str(), sizeof cfg->bugReportAuthor - 1);
++    SIM_Config_SaveConfigFile(cfg);
++}
++
++void OpenReportModal(unsigned long long seq, const std::string &where) {
++    sReportModalSeq = seq;
++    sReportModalWhere = where;
++    const SIM_config_type *cfg = SIM_GetConfigPtr();
++    memset(sReportAuthorBuf, 0, sizeof sReportAuthorBuf);
++    if (cfg && cfg->bugReportAuthor[0]) {
++        strncpy(sReportAuthorBuf, cfg->bugReportAuthor, sizeof sReportAuthorBuf - 1);
++    }
++    sReportNoteBuf[0] = '\0';
++    sReportModalOpen.store(true, std::memory_order_release);
++    SIM::GUI::SetGameLogicPaused(true);
++}
 +
 +const struct { const char *name; unsigned bit; } kKeys[] = {
 +    {"A", 1u << 0}, {"B", 1u << 1}, {"SELECT", 1u << 2}, {"START", 1u << 3},
@@ -79666,18 +80473,22 @@ index 0000000..dc3356a
 +// ------------------------------------------------------------------ worker
 +
 +struct Job {
-+    int kind = 0;                   // 0 = a mark, 1 = a note for seq
++    int kind = 0;                   // 0 = a mark, 1 = a note for seq, 2 = upload bug report for seq
 +    unsigned long long seq = 0;
 +    std::string dir;                // final folder, empty = marks/<date-time>
 +    std::string stamp;              // folder name the capture asked for
 +    std::string note;
++    std::string url, token, author; // for kind == 2 upload
 +    std::string markJson, inputJson, where, app;
 +    std::vector<unsigned char> pixels, save;
 +    int width = 0, height = 0, exact = 0;
++    bool writeNote = true;          // for kind == 2: write note.txt before uploading if note is non-empty
 +    bool toast = true;
++    bool toastOnErrorOnly = false;  // modal capture: suppress "Moment marked" toast, still toast errors
++    bool ownedByWorker = true;      // true = worker deletes job; false = lockstep caller waits & deletes
 +    // Filled by the worker.
 +    bool done = false, ok = false;
-+    std::string finalDir, error;
++    std::string finalDir, error, message;
 +    double workerMs = 0;
 +};
 +
@@ -79857,13 +80668,42 @@ index 0000000..dc3356a
 +            if (job->toast)
 +                SIM::Helpers::Toast(job->ok ? "Note added to marks/" + BaseName(dir)
 +                                             : "Could not add the note: " + job->error, job->ok ? 3.0 : 6.0);
++        } else if (job->kind == 2) {
++            std::string dir = job->dir;
++            if (dir.empty()) {
++                std::lock_guard<std::mutex> lock(sLock);
++                dir = sMarkDirs.count(job->seq) ? sMarkDirs[job->seq] : "";
++            }
++            if (dir.empty()) {
++                job->ok = false;
++                job->error = "that mark could not be written, so there is nothing to upload";
++                job->message = "Could not send bug report: " + job->error;
++            } else {
++                if (job->writeNote && !job->note.empty()) {
++                    std::string noteErr;
++                    std::string note = job->note + "\n";
++                    if (WriteFile(Join(dir, "note.txt"), note.data(), note.size(), &noteErr))
++                        AddNoteToFileList(dir, &noteErr);
++                }
++                char msgBuf[512] = "";
++                job->ok = SIM_BugReport_UploadFolder(
++                    dir.c_str(), job->url.c_str(), job->token.c_str(),
++                    job->author.c_str(), job->note.c_str(),
++                    msgBuf, sizeof msgBuf);
++                job->message = msgBuf[0] ? msgBuf : (job->ok ? "Bug report sent!" : "Upload failed - saved locally in marks/");
++                job->finalDir = dir;
++                if (!job->ok) job->error = job->message;
++                if (job->writeNote && !job->note.empty()) RefreshCache();
++            }
++            if (job->toast)
++                SIM::Helpers::Toast(job->message, job->ok ? 4.5 : 6.0);
 +        } else {
 +            job->ok = WriteMark(job);
 +            if (job->ok) {
 +                std::lock_guard<std::mutex> lock(sLock);
 +                sMarkDirs[job->seq] = job->finalDir;
 +            }
-+            if (job->toast) {
++            if (job->toast && (!job->toastOnErrorOnly || !job->ok)) {
 +                if (job->ok) {
 +                    std::string text = "Moment marked in marks/" + BaseName(job->finalDir);
 +                    if (!job->where.empty()) text += " - " + job->where;
@@ -79881,9 +80721,9 @@ index 0000000..dc3356a
 +            sWorking = false;
 +        }
 +        sFinished.notify_all();
-+        // A toast means nobody is waiting for the job, so the worker owns
-+        // it. Lockstep jobs have no toast and their caller deletes them.
-+        if (job->toast) delete job;
++        // Async jobs are owned by the worker; lockstep jobs are waited on and
++        // deleted by their caller.
++        if (job->ownedByWorker) delete job;
 +    }
 +}
 +
@@ -79914,7 +80754,7 @@ index 0000000..dc3356a
 +        "\"sim_settings\":{\"Renderer\":\"%s\",\"InternalResolutionScale\":%u,\"Upscale2DFilter\":\"%s\","
 +        "\"ScreenLayout\":\"%s\",\"SwapScreens\":%s,\"TouchControls\":\"%s\",\"RowEffects\":%s,"
 +        "\"CorrectedLighting\":%s,\"FullScreen\":%s,\"WindowWidth\":%u,\"WindowHeight\":%u,"
-+        "\"MasterVolume\":%u,\"CapFrameRate\":%s,\"VsyncInterval\":%u,\"MarkMoments\":%s}",
++        "\"MasterVolume\":%u,\"CapFrameRate\":%s,\"VsyncInterval\":%u,\"MarkMoments\":%s,\"RageShake\":%s}",
 +        JsonStr(backend ? backend->Name() : "none").c_str(), JsonStr(info.gpuDriver).c_str(), JsonStr(info.gpuDevice).c_str(),
 +        Bool(info.g2Gpu), layouts[layout], Bool(SIM_Layout_IsWide()), scenes[scene],
 +        Bool(SIM_Layout_IsPanelOpen()), info.internalScale, info.frameW, info.frameH, width, height,
@@ -79925,7 +80765,7 @@ index 0000000..dc3356a
 +        cfg->touchControls == 1 ? "on" : cfg->touchControls == 2 ? "off" : "auto",
 +        Bool(cfg->rowEffects), Bool(cfg->correctedLighting), Bool(cfg->fullScreen),
 +        cfg->windowWidth, cfg->windowHeight, cfg->masterVolume, Bool(cfg->capFrameRate),
-+        cfg->vsyncInterval, Bool(cfg->markMoments));
++        cfg->vsyncInterval, Bool(cfg->markMoments), Bool(cfg->rageShake));
 +    // Environment overrides that change what a headless run draws. A mark
 +    // taken in a test carries them so open can ask for the same picture.
 +    static const char *envNames[] = {
@@ -79985,7 +80825,7 @@ index 0000000..dc3356a
 +
 +// Takes one mark on the game thread and queues the writing. Returns the
 +// job when the caller waits for it (lockstep), else NULL.
-+Job *Capture(const std::string &dir, const std::string &note, bool wait) {
++Job *Capture(const std::string &dir, const std::string &note, bool wait, bool openModal = false) {
 +    double t0 = NowMs();
 +    Job *job = new Job();
 +    {
@@ -79995,7 +80835,9 @@ index 0000000..dc3356a
 +    }
 +    job->dir = dir;
 +    job->note = note;
++    job->ownedByWorker = !wait;
 +    job->toast = !wait;
++    job->toastOnErrorOnly = openModal;
 +    job->stamp = Timestamp("%Y-%m-%d_%H-%M-%S");
 +    unsigned long long frame = SIM_Headless_FrameCount();
 +
@@ -80069,7 +80911,12 @@ index 0000000..dc3356a
 +    free(game.save);
 +    fprintf(stderr, "SIM mark: frame %llu exact=%d readback %.2f ms game %.2f ms thread %.2f ms\n",
 +            frame, job->exact, readMs, gameMs, NowMs() - t0);
++    unsigned long long capturedSeq = job->seq;
++    std::string capturedWhere = job->where;
 +    Enqueue(job);
++    if (openModal) {
++        OpenReportModal(capturedSeq, capturedWhere);
++    }
 +    return wait ? job : nullptr;
 +}
 +
@@ -80085,12 +80932,39 @@ index 0000000..dc3356a
 +        std::lock_guard<std::mutex> lock(sLock);
 +        if (sGameThreadId == std::thread::id()) sGameThreadId = std::this_thread::get_id();
 +    }
-+    sPending.push_back(delayFrames);
++    sPending.push_back({delayFrames < 0 ? 0 : delayFrames, false});
++}
++
++extern "C" void SIM_Mark_TriggerRageShake(void) {
++    if (!SIM_Mark_Enabled()) return;
++    if (!SIM_GetConfigPtr()->rageShake) return;
++    if (sReportModalOpen.load(std::memory_order_acquire)) return;
++    sRageShakePending.store(true, std::memory_order_release);
++}
++
++extern "C" void SIM_Mark_RequestWithModal(int delayFrames) {
++    if (!SIM_Mark_Enabled()) return;
++    if (sReportModalOpen.load(std::memory_order_acquire)) return;
++    {
++        std::lock_guard<std::mutex> lock(sLock);
++        if (sGameThreadId == std::thread::id()) sGameThreadId = std::this_thread::get_id();
++    }
++    sPending.push_back({delayFrames < 0 ? 0 : delayFrames, true});
++}
++
++extern "C" int SIM_Mark_IsReportModalOpen(void) {
++    return sReportModalOpen.load(std::memory_order_acquire) ? 1 : 0;
 +}
 +
 +extern "C" int SIM_Mark_CapturingThisFrame(void) {
-+    for (int delay : sPending) if (delay == 0) return 1;
-+    return 0;
++    bool capturing = sRageShakePending.load(std::memory_order_acquire);
++    if (!capturing) {
++        for (const PendingMark &p : sPending) {
++            if (p.delay == 0) { capturing = true; break; }
++        }
++    }
++    if (capturing) sCleanFrameCapturedThisRender = true;
++    return capturing ? 1 : 0;
 +}
 +
 +extern "C" void SIM_Mark_NoteControlTouch(int active, int x, int y) {
@@ -80103,7 +80977,12 @@ index 0000000..dc3356a
 +        std::lock_guard<std::mutex> lock(sLock);
 +        if (sGameThreadId == std::thread::id()) sGameThreadId = std::this_thread::get_id();
 +    }
-+    if (!SIM_Mark_Enabled()) { sPending.clear(); return; }
++    if (!SIM_Mark_Enabled()) {
++        sPending.clear();
++        sRageShakePending.store(false, std::memory_order_release);
++        sCleanFrameCapturedThisRender = false;
++        return;
++    }
 +    if (!SIM::GUI::IsGameLogicPaused()) {
 +        InputFrame in;
 +        in.frame = SIM_Headless_FrameCount();
@@ -80145,13 +81024,24 @@ index 0000000..dc3356a
 +            }
 +        }
 +        for (unsigned long long f : testFrames)
-+            if (SIM_Headless_FrameCount() + 1 == f) sPending.push_back(1);
++            if (SIM_Headless_FrameCount() + 1 == f) sPending.push_back({1, false});
 +    }
-+    std::vector<int> later;
-+    int due = 0;
-+    for (int delay : sPending) (delay == 0 ? due++ : (later.push_back(delay - 1), 0));
-+    sPending = later;
-+    for (int i = 0; i < due; i++) Capture("", "", false);
++    if (sRageShakePending.exchange(false, std::memory_order_acq_rel)) {
++        // If SIM_Mark_CapturingThisFrame() already hid overlays for this frame,
++        // capture immediately (delay 0); if an async iOS shake fired mid-frame
++        // after GUI/touchpad already rendered, defer 1 frame for a clean shot.
++        SIM_Mark_RequestWithModal(sCleanFrameCapturedThisRender ? 0 : 1);
++    }
++    sCleanFrameCapturedThisRender = false;
++
++    std::vector<PendingMark> later;
++    std::vector<bool> dueModals;
++    for (const PendingMark &p : sPending) {
++        if (p.delay == 0) dueModals.push_back(p.openModal);
++        else later.push_back({p.delay - 1, p.openModal});
++    }
++    sPending = std::move(later);
++    for (bool openModal : dueModals) Capture("", "", false, openModal);
 +}
 +
 +extern "C" int SIM_Mark_Lockstep(const char *dir, const char *note, char *reply, size_t cap) {
@@ -80176,6 +81066,73 @@ index 0000000..dc3356a
 +    return 1;
 +}
 +
++extern "C" int SIM_Mark_RageShakeLockstep(const char *dir, const char *note, const char *author,
++                                          int send, char *reply, size_t cap) {
++    if (!SIM_Mark_Enabled()) {
++        snprintf(reply, cap, "marks are turned off (MarkMoments=false in sim_config.ini)");
++        return 0;
++    }
++    std::string noteStr = note ? note : "";
++    Job *markJob = Capture(dir ? dir : "", noteStr, true, false);
++    {
++        std::unique_lock<std::mutex> lock(sLock);
++        sFinished.wait(lock, [markJob] { return markJob->done; });
++    }
++    if (!markJob->ok) {
++        snprintf(reply, cap, "%s", JsonEscape(markJob->error).c_str());
++        delete markJob;
++        return 0;
++    }
++    std::string finalDir = markJob->finalDir;
++    std::string app = markJob->app;
++    std::string where = markJob->where;
++    int exact = markJob->exact;
++    unsigned long long seq = markJob->seq;
++    double workerMs = markJob->workerMs;
++    delete markJob;
++
++    bool uploaded = false;
++    std::string message = "Saved locally in marks/" + BaseName(finalDir);
++    if (send) {
++        std::string url = EffectiveBugReportUrl();
++        std::string token = EffectiveBugReportToken();
++        std::string effAuthor = (author && author[0]) ? std::string(author)
++                                                      : std::string(SIM_GetConfigPtr()->bugReportAuthor);
++        if (url.empty()) {
++            uploaded = false;
++            message = "BugReportUrl is not configured - saved locally in marks/";
++        } else {
++            Job *uploadJob = new Job();
++            uploadJob->kind = 2;
++            uploadJob->seq = seq;
++            uploadJob->dir = finalDir;
++            uploadJob->url = url;
++            uploadJob->token = token;
++            uploadJob->author = effAuthor;
++            uploadJob->note = noteStr;
++            uploadJob->writeNote = false;   // Capture already wrote note.txt when non-empty
++            uploadJob->toast = false;
++            uploadJob->ownedByWorker = false;
++            Enqueue(uploadJob);
++            {
++                std::unique_lock<std::mutex> lock(sLock);
++                sFinished.wait(lock, [uploadJob] { return uploadJob->done; });
++            }
++            uploaded = uploadJob->ok;
++            message = uploadJob->message;
++            delete uploadJob;
++        }
++    }
++
++    snprintf(reply, cap,
++             "\"dir\":%s,\"exact\":%s,\"app\":%s,\"where\":%s,\"worker_ms\":%.3f,"
++             "\"uploaded\":%s,\"message\":%s",
++             JsonStr(finalDir).c_str(), Bool(exact), JsonStr(app).c_str(),
++             JsonStr(where).c_str(), workerMs,
++             Bool(uploaded ? 1 : 0), JsonStr(message).c_str());
++    return 1;
++}
++
 +extern "C" void SIM_Mark_Flush(void) {
 +    // Drain any interactive marks requested before this frame reached
 +    // SIM_Mark_FrameHook (e.g. F9 -> Cmd+Q or iOS Mark -> background).
@@ -80189,7 +81146,7 @@ index 0000000..dc3356a
 +        if (SIM_Mark_Enabled()) {
 +            size_t pendingCount = sPending.size();
 +            sPending.clear();
-+            for (size_t i = 0; i < pendingCount; i++) Capture("", "", false);
++            for (size_t i = 0; i < pendingCount; i++) Capture("", "", false, false);
 +        } else {
 +            sPending.clear();
 +        }
@@ -80256,6 +81213,139 @@ index 0000000..dc3356a
 +            SIM_GetConfigPtr()->markMoments = enabled ? 1 : 0;
 +            SIM_Config_SaveConfigFile(SIM_GetConfigPtr());
 +        }
++        bool rageShake = SIM_GetConfigPtr()->rageShake != 0;
++#ifdef __APPLE__
++        const char *rsLabel = "Rage shake (Cmd+Shift+B)";
++#else
++        const char *rsLabel = "Rage shake (Ctrl+Shift+B)";
++#endif
++        if (ImGui::Checkbox(rsLabel, &rageShake)) {
++            SIM_GetConfigPtr()->rageShake = rageShake ? 1 : 0;
++            SIM_Config_SaveConfigFile(SIM_GetConfigPtr());
++        }
++    }
++}
++
++extern "C" void SIM_Mark_RenderReportModal(void) {
++    if (!sReportModalOpen.load(std::memory_order_acquire)) return;
++
++    const bool isIOS = SIM_Platform_IsIOS() != 0;
++    const ImVec2 disp = ImGui::GetIO().DisplaySize;
++    if (disp.x <= 0.0f || disp.y <= 0.0f) return;
++
++    ImGui::GetBackgroundDrawList()->AddRectFilled(
++        ImVec2(0.0f, 0.0f), disp, IM_COL32(0, 0, 0, 140));
++
++    float mw = isIOS ? std::min(disp.x * 0.88f, 560.0f) : std::min(disp.x * 0.80f, 480.0f);
++    float mh = isIOS ? std::min(disp.y * 0.88f, 340.0f) : std::min(disp.y * 0.80f, 340.0f);
++    ImGui::SetNextWindowPos(ImVec2(disp.x * 0.5f, disp.y * 0.5f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
++    ImGui::SetNextWindowSize(ImVec2(mw, mh), ImGuiCond_Always);
++    ImGui::SetNextWindowBgAlpha(0.96f);
++
++    bool winOpen = true;
++    ImGuiWindowFlags flags = ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse;
++    if (!ImGui::Begin("Report Bug", &winOpen, flags)) {
++        ImGui::End();
++        if (!winOpen) {
++            sReportModalOpen.store(false, std::memory_order_release);
++            SIM::GUI::SetGameLogicPaused(false);
++        }
++        return;
++    }
++
++    if (isIOS) ImGui::SetWindowFontScale(1.20f);
++
++    if (!sReportModalWhere.empty()) {
++        ImGui::TextWrapped("%s", sReportModalWhere.c_str());
++    }
++    ImGui::TextDisabled("Screenshot, save & 60s replay captured");
++    ImGui::Separator();
++    ImGui::Spacing();
++
++    ImGui::TextUnformatted("Your Name");
++    ImGui::SetNextItemWidth(-FLT_MIN);
++    ImGui::InputTextWithHint("##bug_report_author", "Optional (saved for next time)",
++                             sReportAuthorBuf, sizeof sReportAuthorBuf);
++
++    ImGui::Spacing();
++    ImGui::TextUnformatted("What went wrong?");
++
++    std::string url = EffectiveBugReportUrl();
++    const bool hasUrl = !url.empty();
++    const float btnH = isIOS ? 42.0f : 32.0f;
++    const float footerH = btnH + (hasUrl ? 14.0f : 38.0f);
++    const float noteH = std::max(56.0f, ImGui::GetContentRegionAvail().y - footerH);
++    ImGui::InputTextMultiline("##bug_report_note", sReportNoteBuf, sizeof sReportNoteBuf,
++                              ImVec2(-FLT_MIN, noteH));
++
++    ImGui::Spacing();
++    const float availW = ImGui::GetContentRegionAvail().x;
++    bool closeModal = !winOpen;
++
++    auto enqueueLocalNote = [&](const std::string &note) {
++        if (!note.empty()) {
++            Job *job = new Job();
++            job->kind = 1;
++            job->seq = sReportModalSeq;
++            job->note = note;
++            job->toast = true;
++            job->ownedByWorker = true;
++            Enqueue(job);
++        } else {
++            SIM::Helpers::Toast("Saved locally in marks/", 3.0);
++        }
++    };
++
++    if (hasUrl) {
++        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.16f, 0.50f, 0.85f, 1.0f));
++        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.22f, 0.58f, 0.94f, 1.0f));
++        ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.12f, 0.42f, 0.74f, 1.0f));
++        if (ImGui::Button("Send Bug Report", ImVec2(availW * 0.56f, btnH))) {
++            std::string author = TrimWhitespace(sReportAuthorBuf);
++            std::string note = TrimWhitespace(sReportNoteBuf);
++            SaveAuthorIfChanged(author);
++
++            Job *job = new Job();
++            job->kind = 2;
++            job->seq = sReportModalSeq;
++            job->url = url;
++            job->token = EffectiveBugReportToken();
++            job->author = author;
++            job->note = note;
++            job->writeNote = true;
++            job->toast = true;
++            job->ownedByWorker = true;
++            Enqueue(job);
++
++            SIM::Helpers::Toast("Sending bug report...", 15.0);
++            closeModal = true;
++        }
++        ImGui::PopStyleColor(3);
++
++        ImGui::SameLine();
++        if (ImGui::Button("Keep Local Only", ImVec2(-FLT_MIN, btnH))) {
++            std::string author = TrimWhitespace(sReportAuthorBuf);
++            std::string note = TrimWhitespace(sReportNoteBuf);
++            SaveAuthorIfChanged(author);
++            enqueueLocalNote(note);
++            closeModal = true;
++        }
++    } else {
++        if (ImGui::Button("Save Note Locally", ImVec2(-FLT_MIN, btnH))) {
++            std::string author = TrimWhitespace(sReportAuthorBuf);
++            std::string note = TrimWhitespace(sReportNoteBuf);
++            SaveAuthorIfChanged(author);
++            enqueueLocalNote(note);
++            closeModal = true;
++        }
++        ImGui::TextDisabled("Set BugReportUrl to auto-upload to GitHub Issues");
++    }
++
++    ImGui::End();
++
++    if (closeModal) {
++        sReportModalOpen.store(false, std::memory_order_release);
++        SIM::GUI::SetGameLogicPaused(false);
 +    }
 +}
 diff --git a/libraries/sim/src/sim_net.cpp b/libraries/sim/src/sim_net.cpp
@@ -83776,7 +84866,7 @@ index 752793a..b184f10 100644
      fseek(s_nvramFilePtr, address, SEEK_SET);
      fread(buf, 1, size, s_nvramFilePtr);
 diff --git a/meson.build b/meson.build
-index d70db92..3f43b82 100644
+index d70db92..e793d85 100644
 --- a/meson.build
 +++ b/meson.build
 @@ -136,6 +136,18 @@ if (build_target == 'linux')
@@ -83798,3 +84888,19 @@ index d70db92..3f43b82 100644
  if (build_target == 'nx')
      nitrosdk_args += [
          '-DSDK_PORT',
+@@ -195,6 +207,15 @@ add_project_arguments(nitrosdk_args,
+     native: (build_target == 'linux' or build_target == 'win64')
+ )
+ 
++is_apple_sim = (host_machine.system() == 'darwin' and (build_target == 'linux' or build_target == 'ios'))
++if is_apple_sim
++    add_languages('objcpp', native: (build_target == 'linux'), required: true)
++    add_project_arguments(['-O2', '-std=c++20', '-fobjc-arc'],
++        language: 'objcpp',
++        native: (build_target == 'linux')
++    )
++endif
++
+ ############################################################
+ ###                  PROSPERO SUPPORT                    ###
+ ############################################################
