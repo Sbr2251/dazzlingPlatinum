@@ -248,8 +248,7 @@ def _notice():
     px.frame(0, 0, 64, 32, 1, 2).r(2, 2, 60, 28, 3)
     for i in range(9):  # cork
         px.r(4 + i * 7, 4 + (i * 11) % 24, 3, 1, 2)
-    cards = [(4, 4, 12, 13, 11), (18, 3, 10, 11, 12), (30, 5, 13, 12, 13), (45, 3, 9, 10, 11), (55, 5, 7, 9, 14),
-             (6, 19, 9, 10, 14), (17, 17, 12, 12, 13), (31, 19, 9, 10, 11), (42, 16, 12, 13, 12), (56, 17, 6, 8, 14)]
+    cards = [(3, 4, 17, 24, 11), (22, 3, 17, 24, 12), (41, 4, 20, 24, 13)]
     for k, (x, y, w, h, sky) in enumerate(cards):
         px.r(x + 1, y + 1, w, h, 1)  # the card's shadow on the cork
         px.r(x, y, w, h, 7)
@@ -570,8 +569,8 @@ def _haven_yard(p):
 
     p.flat("etn_flag", 16.75, 7.5, 18.25, 12.6, GROUND + .03, rate=.5)  # street to door, under the cut trees
     p.flat("etn_flag", 12.4, 9.9, 17.2, 10.7, GROUND + .032, rate=.5)  # and along to the noticeboard
-    for x in (16.7,18.3): p.box("etn_wood",.14,2.3,.16,GROUND,x,7.42)
-    p.box("etn_wood",1.8,.16,.16,8.3,17.5,7.42)
+    for x in (16.7,18.3): p.box("etn_block",.2,2.3,.2,GROUND,x,7.42)
+    p.box("etn_block",1.9,.2,.2,8.3,17.5,7.42)
     for a,b in ((14.8,16.75),(18.25,20.2)): _front(p,"etn_col",a,b,6.0,8.25,7.95,[(.3,.05),(.3,.2),(.45,.2),(.45,.05)])
     # Windows: the lounge and the food store downstairs, two bedrooms above, one on each flank.
     _window(p, 15.95, 6.42, 8.02, 1.22, 1.08, 0)
@@ -635,20 +634,18 @@ def _statue(p):
     p.flat("ngrass", 5, 10, 10, 15, 8.0, rate=1)
     p.flat("etn_ring", 5, 10, 10, 15, 8.022, [(0, 0), (0, 1), (1, 1), (1, 0)], div=(1, 1))
     p.flat("etn_flag", 6.35, 14.6, 8.65, 17.05, 8.018, rate=.5)  # the old path to the steps
-    _standing_stone(p, 4.35, 18.75, 2.35, 0)
-    _standing_stone(p, 10.65, 18.75, 1.95, 0)
+    _lantern(p, 4.35, 18.75, s=2.2)
+    _lantern(p, 10.65, 18.75, s=2.2)
     _front(p, "etn_plaque", 6.92, 8.08, 8.98, 9.56, 13.56)
-    _lantern(p, 6.4, 13.2, y=8.0, s=2.0)
-    _lantern(p, 8.6, 13.2, y=8.0, s=2.0)
 
 
 # ---------------------------------------------------------------- the building itself
 PAINT = {
     # the tower and base: yellows to violet, blues to dusk violet, green glass to warm glass, greys to cream
-    "c4_s04_a_pl": "6a5578 7d6690 3a3344 655a70 9c683f 4e4066 c98a4d b0a294 e8b06a 6e5c86 f2d096 937fa8 "
+    "c4_s04_a_pl": "857796 978aa6 554a64 7d7288 9c683f 6a5c7c c98a4d b0a294 e8b06a 6e5c86 f2d096 937fa8 "
                    "d0c2ae e0d4bc bcaeC8 f0e6d0".lower(),
     # the roof band and spires: cool white to cream, the disc's yellows (still on the trim) to violet
-    "c4_s04_b_pl": "ff00ff 6e6480 7d7290 3a3344 5a4f6e 685a7c 968aa6 857796 a696b4 8a7a98 6e5c86 4e4066 "
+    "c4_s04_b_pl": "ff00ff 8a7f98 9a8fa6 554a64 776c88 857796 968aa6 857796 a696b4 8a7a98 6e5c86 4e4066 "
                    "3a3344 423a4c ffffff ffffff",
 }
 PROP_TEX = ROOT / "res/field/props/texture_sets/prop_texture_set_004.nsbtx"
@@ -731,9 +728,9 @@ def _door_picture():
     px=Px(32,32,2)
     for x in range(32): px.r(x,0,1,32,1 if x%5==0 else 3 if x%5==2 else 2)
     px.r(15,0,2,32,0).frame(1,2,13,12,0,1).frame(18,2,13,12,0,1).frame(1,18,13,12,0,1).frame(18,18,13,12,0,1)
-    px.disc(13,16,1.6,4).disc(19,16,1.6,4)
+    px.r(4,4,7,8,5).r(21,4,7,8,5).r(7,4,1,8,0).r(24,4,1,8,0); px.disc(13,16,1.6,4).disc(19,16,1.6,4)
     t={"name":"etn_hdoor","fmt":3,"w":32,"h":32,"c0":0,"data":(px.a[:,::2]|px.a[:,1::2]<<4).astype("uint8").tobytes()}
-    cols=[nsbtx.bgr555(c) for c in kit.hexes("2c2019 57402e 7a5a3c 93704e c98a4d")]
+    cols=[nsbtx.bgr555(c) for c in kit.hexes("4a3424 8a6844 b08a5c c9a878 f2d096 fce3ae")]
     return t,{"name":"etn_hdoor","colors":cols+[cols[-1]]*11,"pltt4":0}
 
 def door_files():
@@ -789,7 +786,8 @@ def _repaint(chunk, defs, p, map_id):
                 for i in f:
                     x, _, z = me["positions"][i]
                     me["uvs"][i] = [x/2, z/2]
-            chunk.materials[me["material"]] = {**defs["etn_water"], "name": me["material"]}
+            lake = next((m for m in chunk.materials.values() if m["texture"]=="lake"), defs["etn_water"])
+            chunk.materials[me["material"]] = {**lake, "name": me["material"]}
             continue
 
         if old in ("c4_road_u", "c4_road_d", "c4_road_l", "c4_road_r"):
@@ -873,6 +871,7 @@ def _cover(chunk, map_id):
 
 
 def _plateau(chunk, p, spots):
+    return  # round 11: plateau trees removed
     """Clone town small-tree faces onto cliff tops, with grass patches."""
     src=[]
     for me in chunk.meshes:
@@ -903,7 +902,7 @@ def build(map_id, defs):
         assert _take_out_hedges(chunk, {(12, 9), (13, 9), (20, 9), (21, 9), (22, 9), (23, 9)}) == 6
         _haven_yard(p)
         p.flat("etn_stone", 8, 21, 15, 23.2, GROUND+.035, rate=.25)  # west island joins street
-        p.flat("etn_broken", 1, 20.6, 4.6, 23.6, GROUND+.04, [(0,0),(0,1),(1,1),(1,0)], div=(1,1))
+        p.flat("etn_broken", 0, 20.6, 5.5, 23.6, GROUND+.04, [(0,0),(0,1),(1,1),(1,0)], div=(1,1))
         for x,z in ((22.5,27.5),(17.5,18.5)): p.flat("etn_flag",x-.8,z,x+.8,z+1,GROUND+.04,rate=.5)
         for x,z in ((8.5,13.5),(18.5,13.5)): _lantern(p,x,z,s=1.5)
         for x, z in ((17.5, 18.35), (22.5, 18.35), (22.5, 27.35), (28.5, 9.35)):
@@ -926,6 +925,7 @@ def build(map_id, defs):
         for x, z in ((21.5, 4.35), (27.5, 4.35), (10.5, 18.35), (24.5, 18.35)):
             _doorstep(p, x, z)
         p.flat("etn_stone", 15.0, 18, 18.0, 25.8, GROUND + .04, rate=.25)
+        p.flat("etn_earth", 15, 24, 18, 32, GROUND + .05, rate=.25)
         p.flat("ngrass", 12, 29.5, 22, 32, GROUND + .02, rate=1)  # the city's grass, right up to the gate
     if map_id=="044":
         for me in chunk.meshes:
