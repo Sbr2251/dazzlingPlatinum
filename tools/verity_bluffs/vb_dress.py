@@ -480,22 +480,9 @@ def town_gate(m):
     for tx in (29.25, 30.55, 31.75):                                                   # timber studs, matching the old front
         m.box("vb_bark", tx - .10, 5.40, z1 - .02, tx + .10, 7.38, z1 + .10, .2, .8)
 
-    # the door itself, on a chamfered bay turned toward the lane: a flat east wall is edge-on to
-    # the field camera, and gatehouses turn their entrances to the road for exactly this reason
-    m.quad("vb_portal", (33.05, 6.55, 20.45), (33.05, 4.04, 20.45), (32.05, 4.04, 17.55), (32.05, 6.55, 17.55),
-           [(0, 0), (0, 1), (1, 1), (1, 0)])
-    for px, pz in ((32.08, 17.65), (32.98, 20.35)):
-        m.box("vb_bark", px - .13, 4.02, pz - .13, px + .13, 6.55, pz + .13, .25, 1.2)
-    m.box("vb_sandstone", 32.02, 3.94, 20.55, 33.35, 6.62, 20.82, .6, 1.2)   # the porch's south wall, turned to the lane
-    m.quad("vb_portal", (32.28, 6.42, 20.86), (32.28, 4.06, 20.86), (33.10, 4.06, 20.86), (33.10, 6.42, 20.86),
-           [(0, 0), (0, 1), (1, 1), (1, 0)])
-    m.box("vb_bark", 32.18, 6.42, 20.78, 33.20, 6.62, 20.92, .5, .2)
-    m.box("vb_sandstone", 32.12, 3.94, 20.82, 33.26, 4.10, 21.25, .6, .2)
-    m.box("vb_lamp", 33.18, 5.55, 20.86, 33.46, 6.05, 21.08, 1, 1)            # a lantern on the town side
-    m.box("vb_bark", 33.14, 6.05, 20.82, 33.50, 6.16, 21.12, .2, .15)
-    if hasattr(m, "beam"):
-        m.beam("vb_bark", (32.08, 6.72, 17.65), (32.98, 6.72, 20.35), .16)
-        m.beam("vb_bark", (32.53, 6.35, 19.0), (32.53, 4.06, 19.0), .07)
+    m.box("vb_lamp", 32.16, 5.55, 20.72, 32.40, 6.05, 20.94, 1, 1)            # a lantern flush with the wall
+    m.quad("vb_roof", (28.4, 8.60, zc), (28.4, 7.40, z1 + .30), (29.8, 7.40, z1 + .30), (29.8, 8.60, zc), [(2, 0), (2, 1.4), (3, 1.4), (3, 0)])
+    m.quad("vb_roof", (29.8, 8.60, zc), (29.8, 7.40, z0 - .30), (28.4, 7.40, z0 - .30), (28.4, 8.60, zc), [(3, 0), (3, 1.4), (2, 1.4), (2, 0)])
     rx1, rz0, rz1 = 32.24, z0 - .28, z1 + .28                                          # the hipped roof runs on to the town eave
     m.quad("vb_roof", (28.9, 8.565, zc), (28.9, 7.365, rz1), (rx1, 7.36, rz1), (rx1 - .72, 8.56, zc),
            [(2.2, 0), (2.2, 1.4), (4.6, 1.4), (4.6, 0)])

@@ -12,6 +12,7 @@
 #include "easy3d.h"
 #include "heap.h"
 #include "narc.h"
+#include "vram_stats.h"
 
 static const GXRgb sIndoorsEdgeMarkings[8] = {
     COLOR_BLACK,
@@ -280,6 +281,14 @@ static BOOL AreaData_TryUploadTextureToVRAM(NNSG3dResTex *texture)
     return TRUE;
 }
 
+// Which texture set each area draws with, kept from loading it: several areas share one.
+#define AREA_DATA_SET_MEMO_COUNT 256
+static u16 sAreaMapTextureSet[AREA_DATA_SET_MEMO_COUNT]; // the set's archive ID plus 1, 0 while unknown
+
+// People and effects take their pictures from the same memory, so this much stays free
+// for them as long as there are sets nothing in view uses.
+#define AREA_DATA_SPRITE_TEX_RESERVE (160 * 1024)
+
 NNSG3dResTex *AreaDataManager_GetNeighborMapTexture(AreaDataManager *areaDataManager, int areaDataArchiveID)
 {
     if (areaDataManager == NULL || areaDataArchiveID < 0 || areaDataArchiveID == areaDataManager->areaDataArchiveID) {
@@ -288,6 +297,10 @@ NNSG3dResTex *AreaDataManager_GetNeighborMapTexture(AreaDataManager *areaDataMan
 
     AreaDataFile neighborAreaData;
     NARC_ReadWholeMemberByIndexPair(&neighborAreaData, NARC_INDEX_FIELDDATA__AREADATA__AREA_DATA, areaDataArchiveID);
+
+    if (areaDataArchiveID < AREA_DATA_SET_MEMO_COUNT) {
+        sAreaMapTextureSet[areaDataArchiveID] = neighborAreaData.mapTextureArchiveID + 1;
+    }
 
     if (neighborAreaData.mapTextureArchiveID == areaDataManager->areaData.mapTextureArchiveID) {
         return NULL;
@@ -382,10 +395,31 @@ void AreaDataManager_BeginNeighborTextureUse(AreaDataManager *areaDataManager)
 
 void AreaDataManager_MarkNeighborTextureInUse(AreaDataManager *areaDataManager, int areaDataArchiveID)
 {
+    if (areaDataArchiveID < 0 || areaDataArchiveID >= AREA_DATA_SET_MEMO_COUNT || sAreaMapTextureSet[areaDataArchiveID] == 0) {
+        return;
+    }
+
     for (int i = 0; i < AREA_DATA_NEIGHBOR_TEX_CACHE_SIZE; i++) {
-        if (areaDataManager->neighborTexCache[i].mapTextureFile != NULL && areaDataManager->neighborTexCache[i].areaDataArchiveID == areaDataArchiveID) {
+        if (areaDataManager->neighborTexCache[i].mapTextureFile != NULL && areaDataManager->neighborTexCache[i].mapTextureArchiveID + 1 == sAreaMapTextureSet[areaDataArchiveID]) {
             areaDataManager->neighborTexCache[i].inUse = TRUE;
         }
+    }
+}
+
+void AreaDataManager_EndNeighborTextureUse(AreaDataManager *areaDataManager)
+{
+    BOOL idle = FALSE;
+    for (int i = 0; i < AREA_DATA_NEIGHBOR_TEX_CACHE_SIZE; i++) {
+        idle = idle || (areaDataManager->neighborTexCache[i].mapTextureFile != NULL && !areaDataManager->neighborTexCache[i].inUse);
+    }
+
+    while (idle) {
+        VramStats vram;
+        VramStats_GetFull(&vram);
+        if (vram.texFree >= AREA_DATA_SPRITE_TEX_RESERVE) { // also when the amount isn't known
+            return;
+        }
+        idle = AreaData_EvictLRUNeighborTexture(areaDataManager);
     }
 }
 

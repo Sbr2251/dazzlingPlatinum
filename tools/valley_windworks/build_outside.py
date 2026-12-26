@@ -233,7 +233,7 @@ class Mesh(R.Mesh):
         meadow starts as Route 205's lawn and brown path until the mound."""
         x = sum(q[0] for q in pts) / len(pts) + self.cx0
         z = sum(q[2] for q in pts) / len(pts)
-        if mat == "vb_shade" and x < 9:
+        if mat == "vb_shade" and (x < 9 or (x < 20 and z >= 45)):
             return None, uvs
         if mat in ("vb_shade", "vb_lip", "vb_lip_mix", "vb_turf", "vb_turf_mix") and any(
                 x0 - 3 <= x <= x1 + 3 and z0 - 1.5 <= z <= z1 + 1.5 for (x0, z0, x1, z1), *_ in OL.HOPS):

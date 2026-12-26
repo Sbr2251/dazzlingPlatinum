@@ -75,6 +75,7 @@ NNSG3dResTex *AreaDataManager_GetNeighborMapTexture(AreaDataManager *areaDataMan
 // Call Begin, then Mark for every loaded map's area: only unmarked sets make room for new ones.
 void AreaDataManager_BeginNeighborTextureUse(AreaDataManager *areaDataManager);
 void AreaDataManager_MarkNeighborTextureInUse(AreaDataManager *areaDataManager, int areaDataArchiveID);
+void AreaDataManager_EndNeighborTextureUse(AreaDataManager *areaDataManager);
 void AreaDataManager_TickNeighborTextureAnimations(AreaDataManager *areaDataManager);
 #endif
 

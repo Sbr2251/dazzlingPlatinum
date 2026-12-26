@@ -911,6 +911,8 @@ static void LandDataManager_MarkTexturesInUse(LandDataManager *landDataMan)
             }
         }
     }
+
+    AreaDataManager_EndNeighborTextureUse(landDataMan->areaDataMan);
 }
 #endif
 
@@ -2204,6 +2206,9 @@ static void LandDataManager_RefreshExtraMaps(LandDataManager *landDataMan, const
 
     int half = (landDataMan->loadRadius >= 5) ? 2 : 1;
     int maxDist = half * 2;
+    // The camera always looks north, so a second row of maps to the south is never seen. Leaving it
+    // out keeps its area's pictures out of texture memory, which the people nearby need.
+    int south = 1;
     int centreX = centreMapMatrixIndex % landDataMan->mapMatrixWidth;
     int centreZ = centreMapMatrixIndex / landDataMan->mapMatrixWidth;
 
@@ -2218,13 +2223,13 @@ static void LandDataManager_RefreshExtraMaps(LandDataManager *landDataMan, const
         int x = index % landDataMan->mapMatrixWidth;
         int z = index / landDataMan->mapMatrixWidth;
 
-        if (x < centreX - half || x > centreX + half || z < centreZ - half || z > centreZ + half || LandDataManager_IsCoreMapMatrixIndex(landDataMan, index)) {
+        if (x < centreX - half || x > centreX + half || z < centreZ - half || z > centreZ + south || LandDataManager_IsCoreMapMatrixIndex(landDataMan, index)) {
             LandDataManager_ResetExtraMap(loadedMap, landDataMan);
         }
     }
 
     for (int distance = 0; distance <= maxDist && loadedThisTick < loadBudget; distance++) {
-        for (int dz = -half; dz <= half && loadedThisTick < loadBudget; dz++) {
+        for (int dz = -half; dz <= south && loadedThisTick < loadBudget; dz++) {
             for (int dx = -half; dx <= half && loadedThisTick < loadBudget; dx++) {
                 if (abs(dx) + abs(dz) != distance) {
                     continue;
