@@ -19,6 +19,7 @@ int Headless_GetOverlay(void);
 
 // dbg-inspect hook: rich, read-only game-side diagnostics.
 int HeadlessInspect_Handle(const char *line, char *reply, size_t cap);
+void HeadlessInspect_TextJson(char *reply, size_t cap); // the inspect "text" object on its own (marks)
 
 // Sound commands for audio tests (src/port/headless_sound.c).
 int HeadlessSound_Command(const char *line, char *reply, size_t cap);

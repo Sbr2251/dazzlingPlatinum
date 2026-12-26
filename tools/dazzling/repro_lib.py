@@ -97,13 +97,28 @@ class ReproSession:
         rtc="2026-01-02T12:00:00",
         resolution_scale=2,
         keep_run_dir=False,
+        mark=None,
+        marks_dir=None,
     ):
         self.build_dir = os.path.abspath(build_dir) if build_dir else detect_build_dir()
         if not os.path.exists(os.path.join(self.build_dir, "main")):
             raise ReproError(f"game binary not found: {os.path.join(self.build_dir, 'main')}")
 
+        # A marked moment (tools/dazzling/mark.py): its save, clock, layout
+        # and settings are the session's, so a test starts where the player
+        # stood. Explicit arguments still win where they can.
+        self.mark = None
+        if mark is not None:
+            import mark as mark_mod
+            self._mark_mod = mark_mod
+            self.mark = mark_mod.resolve(str(mark), marks_dir) if not isinstance(mark, dict) else mark
+            save_info = (self.mark.get("game") or {}).get("save") or {}
+            if save is None and save_info.get("present"):
+                save = os.path.join(self.mark["_dir"], "save.sav")
+            rtc = save_info.get("clock") or (self.mark.get("game") or {}).get("clock") or rtc
+            renderer = (self.mark.get("display") or {}).get("renderer") or renderer
         if save is None:
-            self.save = DEFAULT_SAVE
+            self.save = DEFAULT_SAVE if self.mark is None else None
         elif save:
             self.save = os.path.abspath(os.path.expanduser(save))
         else:
@@ -144,15 +159,18 @@ class ReproSession:
                 os.path.join(self.run_dir, entry),
             )
 
-        with open(os.path.join(self.run_dir, "sim_config.ini"), "w", encoding="utf-8") as f:
-            f.write("[General]\n")
-            f.write(f"InternalResolutionScale={self.resolution_scale}\n")
-            if self.layout:
-                f.write(f"ScreenLayout={self.layout}\n")
+        if self.mark is not None:
+            self._mark_mod.write_configs(self.mark, self.run_dir)
+        else:
+            with open(os.path.join(self.run_dir, "sim_config.ini"), "w", encoding="utf-8") as f:
+                f.write("[General]\n")
+                f.write(f"InternalResolutionScale={self.resolution_scale}\n")
+                if self.layout:
+                    f.write(f"ScreenLayout={self.layout}\n")
 
-        with open(os.path.join(self.run_dir, "sim_config_prj.ini"), "w", encoding="utf-8") as f:
-            f.write("[General]\n")
-            f.write(f"OverworldCinematics={'true' if self.cine else 'false'}\n")
+            with open(os.path.join(self.run_dir, "sim_config_prj.ini"), "w", encoding="utf-8") as f:
+                f.write("[General]\n")
+                f.write(f"OverworldCinematics={'true' if self.cine else 'false'}\n")
 
         env = dict(os.environ)
         env.update(
@@ -167,6 +185,11 @@ class ReproSession:
                 "SIM_FX_CINE": "1" if self.cine else "0",
             }
         )
+        if self.mark is not None:
+            env.update(self._mark_mod.session_env(self.mark))
+            env["SIM_BOOT_DIRECT_SAVE"] = "1"
+            if "SIM_FX_CINE" not in (self.mark.get("env") or {}):
+                env.pop("SIM_FX_CINE", None)
         if self.renderer:
             env["SIM_RENDERER"] = self.renderer
         env.update(self.extra_env)
@@ -307,6 +330,16 @@ class ReproSession:
             req["perf"] = True
         return self.cmd(req)
 
+    def mark_moment(self, folder, note=None):
+        """Mark this moment into folder; the reply waits for every file."""
+        req = {"cmd": "mark", "dir": os.path.abspath(folder)}
+        if note:
+            req["note"] = note
+        reply = self.cmd(req)
+        if not reply.get("ok"):
+            raise ReproError(f"mark_moment({folder!r}) failed: {reply}")
+        return reply
+
     def objects(self):
         return self.cmd({"cmd": "objects"})
 
@@ -345,6 +378,18 @@ class ReproSession:
             r = self.cmd({"cmd": "import_save", "path": self.save})
             if not r.get("ok"):
                 raise ReproError(f"import_save({self.save!r}) failed: {r}")
+
+        if self.mark is not None:
+            # Direct boot loads the save the way Continue would; no title
+            # presses, because those A presses would land in the field.
+            for _ in range(360):
+                st = self.state()
+                if st.get("app") == "field" and st.get("field_ready"):
+                    return st
+                if st.get("app") == "field" and st.get("player") and _ > 60:
+                    return st
+                self.step(20)
+            raise ReproError(f"the mark did not reach the field: {self.state()}")
 
         for s in TITLE_STEPS:
             if "press" in s:

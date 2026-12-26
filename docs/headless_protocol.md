@@ -696,3 +696,99 @@ the ASan build are listed in the step-5 section of the status report; the
 headline items are a simulator DMA register-block over-read at boot
 (`mi_dma.c`, not fixed - needs the register layout work) and several build
 tool over-reads (fixed).
+
+## Mark this moment
+
+The player presses Cmd+B on a Mac, F9 on any desktop (unless they bound
+F9 to the pad themselves; F8 pauses, and the defaults leave F9 free), or
+**Mark This Moment** in the iOS menu and the debug window, and keeps
+playing. The game writes `marks/<date-time>/` beside the save file, which
+is Application Support on a Mac and Documents on iOS, so the Files app
+shows it. `{"cmd":"mark","dir":"/abs/folder","note":"..."}` does the same
+in lockstep: `dir` is the mark folder itself and is optional, and the
+reply waits for the worker, so every file is complete when it arrives.
+
+```json
+{"ok":true,"frame":1881,"dir":".../marks/2026-12-25_13-42-30","exact":false,
+ "app":"menu","where":"MAP_HEADER_JUBILIFE_CITY (145, 760), in the bag","worker_ms":11.6}
+```
+
+| File | What it holds |
+|---|---|
+| `picture.png` | The frame the player saw. An interactive mark suppresses ImGui for that frame, so no toast, badge or menu is in it. |
+| `save.sav` | A normal 512 KB save, when there is one to give. |
+| `mark.json` | Version and both git revisions, platform, renderer, layout and the settings that change how things look or play, the game clock, the save said plainly, and the state: map, place, direction, application, running script, text on screen, party, bag, battle, and the story variables and flags that are set, by name. |
+| `input.json` | Keys and touches for the last 3,600 frames the game advanced, one entry per frame. |
+| `log.txt` | The last 200 lines of the game's log, when the platform writes one. |
+| `note.txt` | The player's sentence, when they typed one in the menu or the debug window. |
+
+**When the game cannot be saved.** A battle, a cutscene, a menu, a fade
+or a map change has no honest save of its own, so the game keeps the last
+moment the player could walk freely. It takes one when a field task, a
+child application or a screen fade is about to start from a free field,
+and one when the field becomes free again. `mark.json` then says
+`"exact":false` with how many frames earlier the save is, where it stands
+and why, in words. Before anyone has stood in the field there is no such
+moment, so a title-screen mark carries the picture and the state with no
+save, and it doesn't claim the party of a save nobody is playing.
+
+**It doesn't change the game.** `SaveData_BuildImageCopy` builds the
+flash image a save would write from private copies of the save data and
+the flash, because `SaveData_Save` advances its own counters and offsets
+and the simulator's transaction rollback forgets the loaded image. No
+write reaches `save.bin` or its backup. `test_mark.py` runs one lockstep
+script with marks and one without and requires identical state replies,
+screenshots, random seed and real save afterwards; at a free moment the
+mark's save is byte-identical to an in-game save on that frame. The one
+deliberate difference is the Poketch save event, whose only listener is
+the Dot Artist: running it would change the save data in memory.
+
+**Cost.** The game thread reads the picture back, asks the game for its
+state and copies the input ring; one worker thread writes everything, and
+the folder takes its final name only once every file is complete. A folder
+that cannot be written gives a clear toast and leaves nothing behind.
+Every exit and restart path, and iOS backgrounding, waits up to ten
+seconds for queued marks and notes, so marking a bug and quitting at once
+keeps the mark. The next mark clears temp folders whose process is gone,
+and leaves a live process's folder alone.
+`mark.json` records the timings. On Linux software GL the readback is the
+expensive part, around 5 ms of a 6 ms total, while a free-moment snapshot
+costs a few tenths of a millisecond. The per-frame work otherwise is one
+input sample and a few pointer checks. `MarkMoments=false` in
+`sim_config.ini` turns the key, the buttons, the ring and the snapshots
+off. Nothing is deleted by itself and nothing is sent anywhere; the debug
+window shows how many marks there are and how large they are.
+
+`tools/dazzling/mark.py` is the agent's side:
+
+```sh
+python3 tools/dazzling/mark.py list                     # the Mac's data folder; --dir elsewhere
+python3 tools/dazzling/mark.py show last
+python3 tools/dazzling/mark.py open last                # a persistent debug_repl session
+python3 tools/dazzling/mark.py open last --replay       # and the recorded input since the save
+python3 tools/dazzling/mark.py open last --window       # the real window, on a copy
+```
+
+A mark is named by its folder, by a date or part of one, or by `last`.
+Opening one copies its save into a run folder with its clock, layout and
+settings, boots it directly, and says where the session stands and what
+to do next. Headless runs keep the app's effects off unless asked, so an
+interactive mark gets that asking done for it. `--replay` loads the save,
+feeds the recorded frames back in order, marks the result and compares
+the two marks, because a replay that drifted should say so rather than
+look like a reproduction. Main-screen clicks are recorded but not
+replayed, since the protocol cannot inject those yet, and the report
+counts them. A `press` may carry `"touch":true,"touch_x":X,"touch_y":Y`
+so a recorded frame never has to choose between the keys and the panel.
+
+`ReproSession(mark=<folder>)` in `tools/dazzling/repro_lib.py` starts a
+test script from a mark, and `mark_moment(folder, note)` takes one.
+`SIM_DEBUG_MARK_FRAME=<frame>[,<frame>]` is the key press without a
+keyboard, which is how the tests exercise the toast and the picture.
+
+`tools/dazzling/test/test_mark.py` covers the field, a step in progress, a
+house, the Bag, a script, a battle, a map change, the Distortion World
+cutscene, the title screen, a new game, two marks in one second and a
+folder that cannot be written. The follower needs `follow_mon.narc`, so
+the suite says plainly when a build hasn't got it (`--require-follower`
+makes that fatal).

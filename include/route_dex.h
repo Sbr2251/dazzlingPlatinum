@@ -75,5 +75,6 @@ void RouteDex_OnBattleStart(SaveData *saveData, u16 mapHeaderID, const struct Fi
 void RouteDex_SaveData_Load(SaveData *saveData); // after the main save loaded
 void RouteDex_SaveData_Clear(void); // new game / no save
 BOOL RouteDex_SaveData_Write(SaveData *saveData); // with every save of the normal block
+void RouteDex_SaveData_WriteImage(SaveData *saveData, u8 *image, u32 imageSize); // the same copies into a private flash image; the live counter does not move
 
 #endif // POKEPLATINUM_ROUTE_DEX_H

@@ -304,6 +304,7 @@ pokeplatinum_port_c = files(
     'src/port/live_reload.c',
     'src/port/archive_members.c',
     'src/port/headless_game.c',
+    'src/port/mark_game.c',
     'src/port/headless_battle.c',
     'src/port/headless_sound.c',
     'src/port/headless_play.c',

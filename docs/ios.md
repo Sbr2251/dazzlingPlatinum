@@ -39,6 +39,10 @@ xcrun simctl shutdown <udid>    # when idle
 Free profiles expire after 7 days; re-run Sideloadly to refresh (your save in
 the app's Documents survives a refresh install over the top).
 
+## Mark this moment
+
+Open the menu and tap **Mark This Moment**, under Quick-Save, then keep playing. The game leaves a folder in `marks/` in Documents, so the Files app shows it: the picture you saw, a save an agent can load to stand where you stood, the state, the last minute of input and the log. The game is paused while the menu is open, and the picture holds the game rather than the menu. A battle, cutscene or menu cannot be saved as it stands, so those marks carry the last moment you could walk freely and say how much earlier that was. A box under the button takes a sentence about the last mark, whenever you feel like typing one. Your own save is never touched, nothing is deleted by itself and nothing is sent anywhere; `MarkMoments=false` in `sim_config.ini` turns it off.
+
 ## Notes
 
 - Bundle id `local.dazzlingplatinum.ios`, minimum iOS 17.0, arm64.

@@ -7,6 +7,9 @@
 
 #include "field_system.h"
 #include "heap.h"
+#ifdef SDK_PORT
+#include "port/mark_game.h"
+#endif
 
 typedef struct FieldTaskEnv {
     int state;
@@ -31,6 +34,9 @@ static FieldTask *CreateTaskManager(FieldSystem *fieldSys, FieldTaskFunc taskFun
 
 FieldTask *FieldSystem_CreateTask(FieldSystem *fieldSys, FieldTaskFunc taskFunc, void *taskEnv)
 {
+#ifdef SDK_PORT
+    MarkGame_BeforeFieldTask(fieldSys);
+#endif
     GF_ASSERT(fieldSys->task == NULL);
 
     FieldTask *task = CreateTaskManager(fieldSys, taskFunc, taskEnv);

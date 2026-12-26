@@ -17,7 +17,8 @@ import zlib
 
 PREFIX = "/tmp/dz-dbg-"
 FIXED_RTC = "2026-01-01T12:00:00"
-SKIP = {"save.bin", "save-backups", "build.ninja", "compile_commands.json", "sim_config.ini"}
+SKIP = {"save.bin", "save-backups", "build.ninja", "compile_commands.json", "sim_config.ini",
+        "sim_config_prj.ini", "marks", "log.txt"}
 
 
 def paths(name):
@@ -46,7 +47,7 @@ def cleanup_files(name, include_work=False):
         shutil.rmtree(work, ignore_errors=True)
 
 
-def prepare_work(game, name, save=None):
+def prepare_work(game, name, save=None, sim_config=None, prj_config=None):
     game = os.path.abspath(game)
     if not os.path.isfile(game):
         raise FileNotFoundError(game)
@@ -58,8 +59,13 @@ def prepare_work(game, name, save=None):
         if entry in SKIP or entry.startswith(("meson-", "save.bin")) or entry.endswith((".p", ".log")):
             continue
         os.symlink(os.path.join(game_dir, entry), os.path.join(work, entry))
-    with open(os.path.join(work, "sim_config.ini"), "w", encoding="utf-8") as f:
-        f.write("[General]\nInternalResolutionScale=2\n")
+    if sim_config:
+        shutil.copyfile(os.path.abspath(sim_config), os.path.join(work, "sim_config.ini"))
+    else:
+        with open(os.path.join(work, "sim_config.ini"), "w", encoding="utf-8") as f:
+            f.write("[General]\nInternalResolutionScale=2\n")
+    if prj_config:
+        shutil.copyfile(os.path.abspath(prj_config), os.path.join(work, "sim_config_prj.ini"))
     save_dst = os.path.join(work, "save.bin")
     if save:
         shutil.copyfile(os.path.abspath(save), save_dst)
@@ -67,15 +73,17 @@ def prepare_work(game, name, save=None):
 
 
 class Game:
-    def __init__(self, game, name, save=None, fast_boot=False, interactive_fx=False):
-        game, self.work, save_path = prepare_work(game, name, save)
+    def __init__(self, game, name, save=None, fast_boot=False, interactive_fx=False,
+                 rtc=None, seed=None, sim_config=None, prj_config=None):
+        game, self.work, save_path = prepare_work(game, name, save, sim_config, prj_config)
         env = dict(os.environ)
         env.setdefault("LP_NUM_THREADS", "2")
         if sys.platform.startswith("linux"):
             env.setdefault("SIM_G2_GPU", "0")
             env.setdefault("SIM_RENDERER", "gl")
-        env.update({"SIM_HEADLESS": "1", "SIM_CONTROL": "stdio", "SIM_FIXED_RTC": FIXED_RTC,
-                    "SIM_SEED": "12345", "SIM_SAVE_PATH": save_path, "SDL_MAC_BACKGROUND_APP": "1"})
+        env.update({"SIM_HEADLESS": "1", "SIM_CONTROL": "stdio", "SIM_FIXED_RTC": rtc or FIXED_RTC,
+                    "SIM_SEED": str(seed or 12345), "SIM_SAVE_PATH": save_path,
+                    "SDL_MAC_BACKGROUND_APP": "1"})
         if fast_boot:
             env["SIM_BOOT_DIRECT_SAVE"] = "1"
         if interactive_fx:
@@ -227,7 +235,8 @@ def daemon(args):
         server.listen(8)
         with open(pid_path, "w", encoding="ascii") as f:
             f.write(str(os.getpid()) + "\n")
-        game = Game(args.game, args.name, args.save, args.fast_boot)
+        game = Game(args.game, args.name, args.save, args.fast_boot, rtc=args.rtc, seed=args.seed,
+                    sim_config=args.sim_config, prj_config=args.prj_config)
         # Proves that the first control point has been reached before start returns.
         ready = game.command({"cmd": "state"})
         running = True
@@ -284,6 +293,11 @@ def cmd_start(args):
         argv += ["--save", os.path.abspath(args.save)]
     if args.fast_boot:
         argv.append("--fast-boot")
+    for flag in ("rtc", "seed", "sim_config", "prj_config"):
+        value = getattr(args, flag)
+        if value:
+            argv += ["--" + flag.replace("_", "-"),
+                     os.path.abspath(value) if flag.endswith("config") else str(value)]
     log = open(log_path, "ab", buffering=0)
     proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
                             start_new_session=True, close_fds=True)
@@ -359,7 +373,8 @@ def cmd_list(_args):
 
 def cmd_run(args):
     name = "oneshot-%d" % os.getpid()
-    game = Game(args.game, name, args.save, args.fast_boot, getattr(args, "interactive_fx", False))
+    game = Game(args.game, name, args.save, args.fast_boot, getattr(args, "interactive_fx", False),
+                rtc=args.rtc, seed=args.seed, sim_config=args.sim_config, prj_config=args.prj_config)
     replies = []
     try:
         game.command({"cmd": "state"})
@@ -374,6 +389,13 @@ def cmd_run(args):
         print(json.dumps(reply, indent=2, sort_keys=True))
 
 
+def session_options(sp):
+    sp.add_argument("--rtc", help="fixed clock, YYYY-MM-DDTHH:MM:SS (a mark carries its own)")
+    sp.add_argument("--seed")
+    sp.add_argument("--sim-config", help="sim_config.ini to copy into the run folder")
+    sp.add_argument("--prj-config", help="sim_config_prj.ini to copy into the run folder")
+
+
 def parser():
     ap = argparse.ArgumentParser(description=__doc__)
     sub = ap.add_subparsers(dest="subcommand", required=True)
@@ -381,10 +403,12 @@ def parser():
     run.add_argument("--game", default="build_linux/main"); run.add_argument("--save")
     run.add_argument("--cmd", action="append", default=[]); run.add_argument("--shot")
     run.add_argument("--fast-boot", action="store_true"); run.add_argument("--interactive-fx", action="store_true")
+    session_options(run)
     run.set_defaults(func=cmd_run)
     start = sub.add_parser("start", help="start a persistent session")
     start.add_argument("name"); start.add_argument("--game", default="build_linux/main"); start.add_argument("--save")
     start.add_argument("--fast-boot", action="store_true"); start.add_argument("--timeout", type=float, default=30)
+    session_options(start)
     start.set_defaults(func=cmd_start)
     send = sub.add_parser("send", help="send one JSON game command")
     send.add_argument("name"); send.add_argument("command"); send.set_defaults(func=cmd_send)
@@ -398,7 +422,7 @@ def parser():
     do.set_defaults(func=cmd_do)
     hidden = sub.add_parser("_daemon")
     hidden.add_argument("name"); hidden.add_argument("--game", required=True); hidden.add_argument("--save")
-    hidden.add_argument("--fast-boot", action="store_true"); hidden.set_defaults(func=daemon)
+    hidden.add_argument("--fast-boot", action="store_true"); session_options(hidden); hidden.set_defaults(func=daemon)
     return ap
 
 

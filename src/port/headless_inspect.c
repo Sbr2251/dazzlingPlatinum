@@ -361,6 +361,13 @@ static void InspectRouteDex(InspectOut *out, FieldSystem *field, const char *lin
     Put(out, "]}");
 }
 
+void HeadlessInspect_TextJson(char *reply, size_t cap)
+{
+    InspectOut out = { reply, cap, 0 };
+    if (cap) reply[0] = 0;
+    InspectText(&out, DEBUG_GetFieldSystem());
+}
+
 int HeadlessInspect_Handle(const char *line, char *reply, size_t cap)
 {
     char what[32];
@@ -389,6 +396,11 @@ int HeadlessInspect_Handle(const char *line, char *reply, size_t cap)
     return 1;
 }
 #else
+void HeadlessInspect_TextJson(char *reply, size_t cap)
+{
+    if (cap) snprintf(reply, cap, "null");
+}
+
 int HeadlessInspect_Handle(const char *line, char *reply, size_t cap)
 {
     (void)line; (void)reply; (void)cap;

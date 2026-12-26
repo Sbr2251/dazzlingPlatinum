@@ -37,6 +37,7 @@
 #ifdef SDK_PORT
 #include <stdlib.h>
 #include "port/headless_game.h"
+#include "port/mark_game.h"
 #include "port/sim_config_prj.h"
 #include "port/sim_wide.h"
 
@@ -267,6 +268,7 @@ static void RunApplication(void)
         sApplication.currOverlayID = sApplication.nextOverlayID;
 #ifdef SDK_PORT
         Headless_SetOverlay((int)sApplication.currOverlayID);   // headless protocol state
+        MarkGame_SetTopApplication(sApplication.nextApplication);
 #endif
 #ifdef SDK_PORT
         // Wide layout (wide-OUT/API.md): top-level applications are the
