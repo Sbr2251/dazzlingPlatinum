@@ -285,9 +285,6 @@ def _windows():
             px.r(xx, 3, w, 3, 8).r(xx, 17, w, 2, 10)  # pelmet and tie-back
         if k == 0:
             px.r(x + 8, 21, 16, 6, 10).r(x + 8, 19, 16, 3, 11).r(x + 15, 19, 2, 8, 10)  # a sofa
-            px.r(x + 23, 23, 4, 6, 3)  # a plant pot
-            for dx, dy in ((-3, -6), (0, -9), (3, -7), (-5, -3), (5, -4)):
-                px.line(x + 25, 23, x + 25 + dx, 23 + dy, 12, 2)
             px.disc(x + 12, 18, 3, 13, ry=2.4)  # somebody asleep on the sofa
             px.p(x + 9, 14, 13).p(x + 11, 13, 13)
         else:
@@ -575,18 +572,16 @@ def _haven_yard(p):
     p.flat("etn_flag", 12.4, 9.9, 17.2, 10.7, GROUND + .032, rate=.5)  # and along to the noticeboard
     for x in (16.7,18.3): p.box("etn_wood",.14,2.3,.16,GROUND,x,7.42)
     p.box("etn_wood",1.8,.16,.16,8.3,17.5,7.42)
+    for a,b in ((14.8,16.75),(18.25,20.2)): _front(p,"etn_col",a,b,6.0,8.25,7.95,[(.3,.05),(.3,.2),(.45,.2),(.45,.05)])
     # Windows: the lounge and the food store downstairs, two bedrooms above, one on each flank.
-    _window(p, 15.95, 6.42, 7.54, 1.22, 1.08, 0)
-    _window(p, 19.05, 6.42, 7.54, 1.22, 1.08, 1)
+    _window(p, 15.95, 6.42, 8.02, 1.22, 1.08, 0)
+    _window(p, 19.05, 6.42, 8.02, 1.22, 1.08, 1)
     _window(p, 16.95, 8.72, 7.04, .66, .95, 1)
     _window(p, 18.05, 8.72, 7.04, .66, .95, 0)
     for x, s in ((15.0, -1), (20.0, 1)):
         p.quad("etn_win", (x + .04 * s, 7.5, 6.45 if s > 0 else 5.25), (x + .04 * s, 6.42, 6.45 if s > 0 else 5.25),
                (x + .04 * s, 6.42, 5.25 if s > 0 else 6.45), (x + .04 * s, 7.5, 5.25 if s > 0 else 6.45),
                [(0, 0), (0, 1), (.5, 1), (.5, 0)], (s, 0, 0))
-    for x in (15.95, 19.05):  # flower boxes somebody waters
-        p.box("etn_wood", 1.1, .18, .24, 6.24, x, 7.62)
-        p.box("etn_flowers", 1.04, .10, .20, 6.42, x, 7.62, top="etn_flowers")
     for x, sg in ((15.02,-1),(19.98,1)):  # cream band wraps both cheeks
         p.quad("etn_col",(x,9.9,7.2),(x,8.6,7.2),(x,8.6,4.2),(x,9.9,4.2),[(.7,.7),(.7,.8),(.8,.8),(.8,.7)],(sg,0,0)) if sg>0 else p.quad("etn_col",(x,9.9,4.2),(x,8.6,4.2),(x,8.6,7.2),(x,9.9,7.2),[(.7,.7),(.7,.8),(.8,.8),(.8,.7)],(sg,0,0))
         p.quad("etn_win",(x+.05*sg,9.6,6.2),(x+.05*sg,8.8,6.2),(x+.05*sg,8.8,5.2),(x+.05*sg,9.6,5.2),[(0,0),(0,1),(.5,1),(.5,0)],(sg,0,0))
@@ -896,7 +891,7 @@ def _plateau(chunk, p, spots):
                 for i in f:
                     me["positions"].append([me["positions"][i][0]+dx,me["positions"][i][1]+dy,me["positions"][i][2]+dz])
                     for k in me:
-                        if k not in ("positions","quads","tris","material") and isinstance(me[k],list) and len(me[k])==len(me["positions"])-1: me[k].append(me[k][i])
+                        if k not in ("positions","quads","tris","material") and isinstance(me[k],list) and len(me[k])==len(me["positions"])-1: me[k].append(me["positions"][-1] if k=="positions_local" else me[k][i])
                     nf.append(len(me["positions"])-1)
                 me["quads"].append(nf)
 

@@ -583,7 +583,9 @@ def stairs(p, x, z, high, low):
         y = high - (high - low) * i / steps
         box(p, "cvn_stone", x + 1.5, y - .2, za + 1.5 / steps, 3.0, .2, 3 / steps + .02,
             top="cvn_stone")
+    flat(p, "cvn_stone", x - .45, z - .2, x + 3.45, z + 3.2, low + .005, rate=.25)
     for sx in (x - .18, x + 3.18):
+        box(p, "cvn_stone", sx, low, z + 1.5, .42, .35, 3.3)
         # A sloped cheek with a coping cap, instead of the old lamp posts at every corner.
         quad(p, "cvn_stone", (sx, high + .30, z - .1), (sx, low - .1, z - .1),
              (sx, low - .1, z + 3.1), (sx, low + .30, z + 3.1),
@@ -598,12 +600,12 @@ def stairs(p, x, z, high, low):
 def terraces(p):
     # Inside the chunk the water is canalave's exactly, same height and phase, ending at z 704. The sheets
     # outside sit a touch higher, because the neighbouring sea chunks lie at -0.5 and would fight them.
-    for x0, z0, x1, z1, yy in ((32, 672, 64, 704, WATER), (16, 666, 32, 704, WATER + .008),
-                               (64, 666, 79.5, 704, WATER + .008), (32, 666, 64, 672, WATER + .008)):
+    for x0, z0, x1, z1, yy in ((32, 672, 64, 704, WATER), (16, 666, 32, 704, WATER + .06),
+                               (64, 666, 79.5, 704, WATER + .06), (32, 666, 64, 672, WATER + .06)):
         quad(p, "cvp_water", (x0, yy, z0), (x0, yy, z1), (x1, yy, z1), (x1, yy, z0),
              [(x0 / 8, z0 / 8), (x0 / 8, z1 / 8), (x1 / 8, z1 / 8), (x1 / 8, z0 / 8)], UP, div=(4, 4))
     for x0, z0, x1, z1 in ((16, 666, 32, 704), (64, 666, 79.5, 704), (32, 666, 64, 672)):
-        pieces.water(p, x0 - OX, z0 - OZ, x1 - OX, z1 - OZ, WATER + .008, world=(OX, OZ))
+        pieces.water(p, x0 - OX, z0 - OZ, x1 - OX, z1 - OZ, WATER + .06, world=(OX, OZ))
 
     # The headland's natural flanks, and the grass they carry at lane level.
     for shore, flip in (([(16, 684), (21, 680.5), (27, 678.5), (33, 679.5), (38, 682)], 0),
@@ -636,7 +638,6 @@ def terraces(p):
     wall(p, shore, LANE, WATER - .25, foam=True)
     wall(p, [(54, 686), (54, 690.3)], QUAY, WATER - .25, foam=True)
     wall(p, [(54, 690.3), (64, 690.3)], QUAY, WATER - .25, guard=False, foam=True)
-    parapet(p, [(54, 690.3), (57.8, 690.3)], QUAY)
     parapet(p, [(60.8, 690.3), (64, 690.3)], QUAY)
     wall(p, [(64, 690.3), (64, 686)], QUAY, WATER - .25, foam=True)
     wall(p, [(64, 686), (64, 684)], LANE, WATER - .25, foam=True)
@@ -668,7 +669,7 @@ def terraces(p):
              (39.3, 681.3, LANE), (63.2, 681.3, LANE), (63.2, 684, LANE)]
     trees += [(x, 676.5 - (i % 2), LANE) for i, x in enumerate((20, 23, 26, 29, 32, 35))]
     trees += [(x, 678 - (i % 2), LANE) for i, x in enumerate((67, 70, 73, 76))]
-    trees += [(x, 671, 7.4) for x in (24, 30, 36, 58, 65, 72)]
+    trees += [(x, 669.6, 7.4) for x in (24, 30, 36, 58, 65, 72)]
     trees += [(x, 668.8, 10.2) for x in (21, 27, 33, 40, 55, 62, 69, 76)]
     trees += [(36.5, 675.5, SUMMIT), (39, 672.8, SUMMIT), (57, 679, SUMMIT), (63, 678, SUMMIT),
               (34, 676, LANE), (67, 681, LANE), (71, 682.5, LANE)]
@@ -698,7 +699,6 @@ def _fascia(p, a, b, drop=.78):
     quad(p, "cvn_stone", a, (a[0], a[1] - drop, a[2]), (b[0], b[1] - drop, b[2]), b,
          [(0, 0), (0, drop / 2), (n / 4, drop / 2), (n / 4, 0)],
          (-land[0], 0, -land[1]), div=(max(1, round(n)), 1))
-    timber(p, (a[0], a[1] - .06, a[2]), (b[0], b[1] - .06, b[2]), .09)
 
 
 def pier(p, x0, x1, z0, z1, top=QUAY):
@@ -747,10 +747,10 @@ def bridge(p):
     parapet(p, [(54.0, 694.0), (57.8, 694.0)], y)
     parapet(p, [(60.8, 694.0), (60.8, 690.3)], y)
     rail(p, [(43.7, y + .02, 690.85), (52.3, y + .02, 690.85)], y)
-    rail(p, [(43.7, y + .02, 693.45), (52.3, y + .02, 693.45)], y)
+    rail(p, [(43.7, y + .02, 693.92), (52.3, y + .02, 693.92)], y)
     for x in (44.5, 46.8, 49.1, 51.4):
         timber(p, (x, y - .12, 690.35), (x, y - .12, 693.95), .09)
-    lamp(p, 36.4, 693.4, y)
+    lamp(p, 35.55, 693.4, y)
     pieces.post(p, 54.6 - OX, 694.15 - OZ, y - .05)
     pieces.post(p, 54.6 - OX, 690.15 - OZ, y - .05)
 
@@ -809,16 +809,15 @@ def quay(p):
         pieces.rope(p, _pt((x, .62, 700.12)), _pt((x, WATER + .75, 700.25)), sag=0)
     rope_coil(p, 48.9, 702.35, 0)
 
-    barrel(p, 58.2, 702.3, 0)
+    barrel(p, 56.55, 702.3, 0)
     crate(p, 57.4, 702.3, 0, .68)
     crate(p, 57.45, 702.28, 0, .55, yaw=7, up=.56)
-    rope_coil(p, 58.9, 702.35, 0, .75)
+    rope_coil(p, 56.9, 703.3, 0, .75)
     crate(p, 47.6, 703.4, 0, .68)
     barrel(p, 48.35, 703.45, 0)
     quad(p, "cvn_net", (47.15, .75, 701.95), (47.15, .02, 702.2), (48.15, .02, 702.2),
          (48.15, .75, 701.95), [(0, 0), (0, 1), (2, 1), (2, 0)], (0, .3, 1))
     lamp(p, 54.6, 702.25, 0)
-    lamp(p, 60.45, 697.0, 1.0)
 
 
 # ---------------------------------------------------------------- the tower
@@ -873,8 +872,8 @@ def tower(p):
          (cx + 1.06, base, back), (cx + 1.06, base + 2.35, back), n=(0, 0, 1))
     box(p, "cvp_coping", cx, base - .02, front + .22, 2.7, .1, .8)
     shadow(p, cx, front + .7, 3.4, 1.2, y=base + .02)
-    lamp(p, 44.6, 677.2, SUMMIT)
-    lamp(p, 49.4, 677.2, SUMMIT)
+    lamp(p, 44.6, 676.3, SUMMIT)
+    lamp(p, 49.4, 676.3, SUMMIT)
     lamp(p, 42.2, 676.4, SUMMIT)
     lamp(p, 51.8, 679.4, SUMMIT)
 
@@ -902,11 +901,11 @@ def houses(p, chunk):
     # The pilot's home: oars and a rolled green sail by the door, a rope coil where she drops her bag.
     y, front = LANE, 682.55
     # The chartmaker's: a chart on an easel, and rolled charts standing in a barrel.
-    barrel(p, 55.35, front + .25, y)
+    barrel(p, 55.35, front + .08, y)
     for dx, dz, lean in ((-.1, 0, -.12), (.08, .06, .1), (0, -.1, .02)):
-        pieces.rope(p, _pt((55.35 + dx, y + .6, front + .25 + dz)),
-                    _pt((55.35 + dx + lean, y + 1.55, front + .2 + dz)), sag=0)
-        box(p, "cvp_rope", 55.35 + dx + lean / 2, y + .6, front + .22 + dz, .11, .95, .11,
+        pieces.rope(p, _pt((55.35 + dx, y + .6, front + .08 + dz)),
+                    _pt((55.35 + dx + lean, y + 1.55, front + .05 + dz)), sag=0)
+        box(p, "cvp_rope", 55.35 + dx + lean / 2, y + .6, front + .06 + dz, .11, .95, .11,
             pitch=math.degrees(lean) * .4)
     # The flower shop, down on the quay where the florist works.
     buckets(p, 63.3, 688.85, QUAY)
@@ -923,18 +922,16 @@ def houses(p, chunk):
     box(p, "cvp_coping", 53.3, LANE + 4.25, 680.9, .72, .14, .72)
     quad(p, "cvn_buoy", (50.18, LANE + 1.22, front + .08), (50.18, LANE + .48, front + .08),
          (50.92, LANE + .48, front + .08), (50.92, LANE + 1.22, front + .08), n=(0, 0, 1))
-    box(p, "cvn_stone", 59.3, LANE, front + .22, 1.25, 1.55, .5, top="cvn_slate")
-    quad(p, "cvn_cabin", (58.78, LANE + 1.35, front + .48), (58.78, LANE + .35, front + .48),
-         (59.82, LANE + .35, front + .48), (59.82, LANE + 1.35, front + .48), n=(0, 0, 1))
-    box(p, "cvn_slate", 59.3, LANE + 1.55, front + .22, 1.45, .14, .72)
+    box(p, "cvn_stone", 59.3, LANE, front + .08, 1.25, 1.55, .34, top="cvn_slate")
+    quad(p, "cvn_cabin", (58.78, LANE + 1.35, front + .26), (58.78, LANE + .35, front + .26),
+         (59.82, LANE + .35, front + .26), (59.82, LANE + 1.35, front + .26), n=(0, 0, 1))
+    box(p, "cvn_slate", 59.3, LANE + 1.55, front + .08, 1.45, .14, .5)
     box(p, "cvp_plank", 63.2, QUAY, 689.6, 1.1, .66, .4, top="cvp_wood")
     bench(p, 41.2, 682.65, LANE, yaw=0)
     lamp(p, 38.65, 685.65, LANE)
     lamp(p, 54.0, 685.72, LANE)
-    lamp(p, 54.7, 689.6, QUAY)
+    lamp(p, 55.6, 689.0, QUAY)
     pieces.bollard(p, 55.2 - OX, 689.8 - OZ, QUAY)
-    crate(p, 55.8, 687.2, QUAY, .68, yaw=5)
-    barrel(p, 56.5, 687.3, QUAY)
 
 
 # ---------------------------------------------------------------- the build
@@ -946,6 +943,17 @@ def build():
     gone = chunk.drop(lambda mat, mid, corners: not mat.startswith("my_") or mat == "my_sea")
     print(f"kept the Mistral, dropped {gone} faces of the old harbour")
     chunk.props = []
+    # QA walked every tile: blocked water still launched Surf in mid-air, so its behaviour goes plain, and
+    # three edge tiles the roofs hide close. Nothing else in the pinned collision moves.
+    for j, row in enumerate(chunk.permissions):
+        for i, v in enumerate(row):
+            if v == 0x8010:
+                row[i] = 0x8000
+    for x, z in ((60, 685), (61, 685), (51, 679)):
+        chunk.permissions[z - OZ][x - OX] = 0x8000
+    pinned_perms = [[0x8000 if v == 0x8010 else v for v in row] for row in pinned_perms]
+    for x, z in ((60, 685), (61, 685), (51, 679)):
+        pinned_perms[z - OZ][x - OX] = 0x8000
 
     with city_kit.locked():
         blob, shared, films = city_kit.texture_set("015", pieces.textures(), "cvp_")

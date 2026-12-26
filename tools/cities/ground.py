@@ -554,8 +554,10 @@ def twinleaf(defs):
            [(0, .508), (0, .992), (3, .992), (3, .508)], (0, 1, 0))
     p.quad("gnd_pathedge", (17, .01, 3), (18, .01, 3), (18, .01, -3), (17, .01, -3),
            [(0, .508), (0, .992), (3, .992), (3, .508)], (0, 1, 0))
-    for x, z, seed in ((19.2, 28.3, 1), (19.3, 31.0, 2), (12.8, 31.2, 3), (13.0, 28.0, 4)):
-        _clump(p, "gnd_reeds", x, -.48, z, 1.3, 1.12, seed=seed)
+    # On the bank itself, not in the water: clumps at the corners used to stand on surfable
+    # tiles and poke through anyone surfing past.
+    for x, z, seed in ((20.25, 27.7, 1), (20.25, 31.2, 2), (11.75, 31.3, 3), (11.75, 27.6, 4)):
+        _clump(p, "gnd_reeds", x, 0.0, z, .85, 1.05, seed=seed)
     p.flat("gnd_water", 12.4, 27.4, 19.6, 31.8, -.465,   # soft light, over Platinum's own ripples
            uv=[(0, 0), (0, 1), (1, 1), (1, 0)], div=(1, 1))
     c.add(p)
