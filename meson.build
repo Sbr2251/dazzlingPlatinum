@@ -283,6 +283,7 @@ headless_names = custom_target('headless_names',
         'generated/abilities.txt',
         'generated/natures.txt',
         'generated/badges.txt',
+        'generated/trainers.txt',
         'res/sound/pl_sound_data.json',
     ],
     command: [

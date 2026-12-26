@@ -721,8 +721,12 @@ def play_go(session, target, max_frames=60000, keep_going=False, avoid=None, fig
             return done(False, "timeout", f"gave up after {max_frames} frames", state)
         stop = _interruption(state, session)
         if stop:
-            if not keep_going and state.get("app") != "field":
-                return done(False, stop, "a battle is running", state)
+            if not keep_going:
+                # It was running before anyone asked for a route, so say
+                # that and don't ask: a route from under a cutscene is
+                # exactly the guess this verb won't make.
+                return done(False, stop, "a battle is already running" if stop == "battle"
+                            else "a script is already running", state)
             if keep_going:
                 interruptions.append(stop)
                 handled = play_fight(session, win=(fight == "win")) if stop == "battle" \
@@ -869,12 +873,66 @@ def play_changes_begin(session, everything=False):
     return _pcmd(session, {"cmd": "changes", "action": "begin", "everything": bool(everything)})
 
 
-def play_report(session):
-    """What changed since the last begin, ending that recording."""
-    return _pcmd(session, {"cmd": "changes", "action": "report"})
+def play_report(session, recording=None):
+    """What changed since a begin, ending that recording and no other."""
+    req = {"cmd": "changes", "action": "report"}
+    if recording is not None:
+        req["id"] = recording
+    return _pcmd(session, req)
+
+
+class _Recording:
+    """One change recording, unwound whatever the verb inside it does.
+
+    A verb that raises used to leave its recorder open. Four of those and
+    the game refused every later begin, nobody looked at the refusal, and
+    a long session reported "Changed: nothing" while things were changing.
+    The id matters as much as the finally: report and cancel name this
+    recording, so neither can end one some other verb began.
+    """
+
+    def __init__(self, session, everything=False):
+        self.session = session
+        reply = play_changes_begin(session, everything=everything)
+        self.id = reply.get("id") if reply.get("ok") else None
+        self.error = None if reply.get("ok") else reply.get("error", "the game wouldn't start a recording")
+        self.done = self.id is None
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+        return False
+
+    def require(self):
+        if self.error:
+            raise ReproError(f"couldn't record what changed: {self.error}")
+        return self
+
+    def report(self):
+        reply = play_report(self.session, recording=self.id)
+        # Only a report the game accepted ended it; a refusal leaves the
+        # finally to cancel it by id.
+        self.done = bool(reply.get("ok"))
+        return reply
+
+    def close(self):
+        if self.done:
+            return
+        self.done = True
+        try:
+            _pcmd(self.session, {"cmd": "changes", "action": "cancel", "id": self.id})
+        except Exception:
+            pass   # the game itself is gone; there's nothing left to unwind
 
 
 def play_read(session, max_frames=40000, keys="A"):
+    with _Recording(session).require() as recording:
+        return _play_read(session, recording, max_frames=max_frames, keys=keys)
+
+
+def _play_read(session, recording, max_frames=40000, keys="A"):
     """Read through dialogue and cutscenes, returning every line shown.
 
     The text comes from the game's own printer, so lines that come and go
@@ -882,7 +940,6 @@ def play_read(session, max_frames=40000, keys="A"):
     Stops when control returns, when a battle begins, or when the budget
     runs out.
     """
-    play_changes_begin(session)
     started = _pstate(session).get("frame", 0)
     reason, message = "done", "control is back"
     while True:
@@ -916,12 +973,17 @@ def play_read(session, max_frames=40000, keys="A"):
                 # press the loop would spin without the game moving.
                 _pcmd(session, {"cmd": "press", "keys": [keys], "frames": 6})
                 _pcmd(session, {"cmd": "step", "frames": 20})
-    report = play_report(session)
+    report = recording.report()
     return {"ok": reason == "done", "reason": reason, "message": message,
             "texts": _texts_of(report), "changes": report, "state": _pstate(session)}
 
 
 def play_fight(session, win=True, moves=None, run=False, max_frames=60000):
+    with _Recording(session).require() as recording:
+        return _play_fight(session, recording, win=win, moves=moves, run=run, max_frames=max_frames)
+
+
+def _play_fight(session, recording, win=True, moves=None, run=False, max_frames=60000):
     """Finish a battle: win it outright, choose moves yourself, or run.
 
     `moves` is a move slot, a MOVE_ name, or a list taken one turn at a
@@ -931,7 +993,6 @@ def play_fight(session, win=True, moves=None, run=False, max_frames=60000):
     if moves is not None:
         win = False
     plan = list(moves) if isinstance(moves, (list, tuple)) else [moves] if moves is not None else [0]
-    play_changes_begin(session)
     started = _pstate(session).get("frame", 0)
     turn = 0
     saw_battle = False
@@ -999,11 +1060,12 @@ def play_fight(session, win=True, moves=None, run=False, max_frames=60000):
     if queued:
         # The spare decision must not fight the next battle.
         _pcmd(session, {"cmd": "battle_decide", "battler": 0, "action": "clear"})
-    report = play_report(session)
+    report = recording.report()
     battles = (report.get("changes") or {}).get("battles") or []
     if battles and reason == "done":
         last = battles[-1]
-        message = f"{last.get('kind', 'battle')} battle {last.get('result', 'finished')} in {last.get('turns', 0)} turns"
+        who = last.get("trainer") or last.get('kind', 'battle')
+        message = f"{who} battle {last.get('result', 'finished')} in {last.get('turns', 0)} turns"
     return {"ok": reason == "done", "reason": reason, "message": message, "battles": battles,
             "texts": _texts_of(report), "changes": report, "state": _pstate(session)}
 
@@ -1079,40 +1141,40 @@ def play_menu(session, name):
         return {"ok": False, "reason": "refused",
                 "message": f"no menu entry called {name!r}; try {', '.join(sorted(_MENU_OPTIONS))}",
                 "state": _pstate(session)}
-    play_changes_begin(session)
-    _pcmd(session, {"cmd": "press", "keys": ["X"], "frames": 10})
-    _pcmd(session, {"cmd": "step", "frames": 180})
-    labels = _texts_of(play_report(session))
-    state = _pstate(session)
-    if state.get("field_ready"):
-        return {"ok": False, "reason": "no_menu", "message": "the start menu didn't open here",
-                "state": state}
-    order = []
-    for label in labels:
-        known = next((o for o, text in _MENU_LABELS.items() if label == text), None)
-        if known is not None:
-            if known not in order:
-                order.append(known)
-        elif 3 not in order and label.isupper():
-            # The trainer case carries the player's own name.
-            order.append(3)
-    if wanted not in order:
-        _pcmd(session, {"cmd": "press", "keys": ["B"], "frames": 8})
-        _pcmd(session, {"cmd": "step", "frames": 90})
-        return {"ok": False, "reason": "no_entry",
-                "message": f"this save's menu has no {name} entry (it shows {', '.join(labels)})",
+    with _Recording(session).require() as recording:
+        _pcmd(session, {"cmd": "press", "keys": ["X"], "frames": 10})
+        _pcmd(session, {"cmd": "step", "frames": 180})
+        labels = _texts_of(recording.report())
+        state = _pstate(session)
+        if state.get("field_ready"):
+            return {"ok": False, "reason": "no_menu", "message": "the start menu didn't open here",
+                    "state": state}
+        order = []
+        for label in labels:
+            known = next((o for o, text in _MENU_LABELS.items() if label == text), None)
+            if known is not None:
+                if known not in order:
+                    order.append(known)
+            elif 3 not in order and label.isupper():
+                # The trainer case carries the player's own name.
+                order.append(3)
+        if wanted not in order:
+            _pcmd(session, {"cmd": "press", "keys": ["B"], "frames": 8})
+            _pcmd(session, {"cmd": "step", "frames": 90})
+            return {"ok": False, "reason": "no_entry",
+                    "message": f"this save's menu has no {name} entry (it shows {', '.join(labels)})",
+                    "state": _pstate(session)}
+        cursor = ((_pcmd(session, {"cmd": "inspect", "what": "ui"}).get("data") or {})
+                  .get("menu_cursor", order[0]))
+        at = order.index(cursor) if cursor in order else 0
+        steps = (order.index(wanted) - at) % len(order)
+        for _ in range(steps):
+            _pcmd(session, {"cmd": "press", "keys": ["DOWN"], "frames": 6})
+            _pcmd(session, {"cmd": "step", "frames": 16})
+        _pcmd(session, {"cmd": "press", "keys": ["A"], "frames": 8})
+        _pcmd(session, {"cmd": "step", "frames": 240})
+        return {"ok": True, "reason": "opened", "message": f"opened {name}", "labels": labels,
                 "state": _pstate(session)}
-    cursor = ((_pcmd(session, {"cmd": "inspect", "what": "ui"}).get("data") or {})
-              .get("menu_cursor", order[0]))
-    at = order.index(cursor) if cursor in order else 0
-    steps = (order.index(wanted) - at) % len(order)
-    for _ in range(steps):
-        _pcmd(session, {"cmd": "press", "keys": ["DOWN"], "frames": 6})
-        _pcmd(session, {"cmd": "step", "frames": 16})
-    _pcmd(session, {"cmd": "press", "keys": ["A"], "frames": 8})
-    _pcmd(session, {"cmd": "step", "frames": 240})
-    return {"ok": True, "reason": "opened", "message": f"opened {name}", "labels": labels,
-            "state": _pstate(session)}
 
 
 def parse_play_condition(text):
@@ -1209,7 +1271,8 @@ def format_changes(report, full=False):
                 bits.append(f"slot {mon['from_slot']} -> {mon['slot']}")
             lines.append(f"{name}: {'; '.join(bits) or 'changed'}")
     for battle in changes.get("battles") or []:
-        who = f"trainer {battle['trainer_id']}" if battle.get("trainer_id", -1) >= 0 else "wild"
+        who = (battle.get("trainer") or f"trainer {battle['trainer_id']}"
+               ) if battle.get("trainer_id", -1) > 0 else "wild"
         lines.append(f"battle ({who}) {battle.get('result')} in {battle.get('turns', 0)} turns")
     if changes.get("music"):
         lines.append("music " + " -> ".join(changes["music"]))
@@ -1344,59 +1407,76 @@ def play_do(session, text, shot=None):
             path = os.path.abspath(name if name.endswith(".bmp") else name + ".bmp")
             _pcmd(session, {"cmd": "screenshot", "path": path})
             return path
-    play_changes_begin(session)
-    results = []
-    full = False
-    stopped = None
-    pieces = [piece.strip() for piece in text.split(";") if piece.strip()]
-    for position, piece in enumerate(pieces):
-        piece = piece.strip()
-        if not piece:
-            continue
-        words = _shlex.split(piece)
-        if words[0].lower() == "report":
-            full = True
-        try:
-            result = _do_verb(session, words, shot)
-        except (ValueError, IndexError) as exc:
-            result = {"ok": False, "reason": "bad_verb", "message": str(exc) or f"bad verb {piece!r}",
-                      "state": _pstate(session)}
-        result["verb"] = piece
-        results.append(result)
-        if not result.get("ok"):
-            # "go ...; read; fight" is one thought: a script or a battle
-            # is what the next verb is there for.
-            following = pieces[position + 1].split()[0].lower() if position + 1 < len(pieces) else ""
-            if result.get("reason") in ("script", "battle") and following in ("read", "fight"):
+    with _Recording(session) as recording:
+        results = []
+        full = False
+        stopped = None
+        pieces = [piece.strip() for piece in text.split(";") if piece.strip()]
+        for position, piece in enumerate(pieces):
+            piece = piece.strip()
+            if not piece:
                 continue
-            stopped = result
-            break
-    report = play_report(session)
-    state = _pstate(session)
-    player = state.get("player") or {}
-    lines = []
-    for result in results:
-        if result.get("message"):
-            lines.append(f"{result['verb']}: {result['message']}")
-    where = (f"{pretty_map(state.get('map'))} ({player.get('x')},{player.get('z')}) "
-             f"facing {(player.get('dir') or '').removeprefix('DIR_').lower()}")
-    if state.get("app") == "battle":
-        where = f"in a battle (turn {(state.get('battle') or {}).get('turn', 0)})"
-    elif state.get("script") is not None:
-        where += ", a script is running"
-    lines.append(f"Where: {where} · {report.get('frames', 0)} frames")
-    changed = format_changes(report, full=full)
-    place = (report.get("changes") or {}).get("place") or {}
-    if place.get("from", {}).get("map") != place.get("to", {}).get("map"):
-        changed.insert(0, f"map {pretty_map(place['from']['map'])} -> {pretty_map(place['to']['map'])}")
-    lines.append("Changed: " + ("; ".join(changed) if changed else "nothing"))
-    said = _dialogue(_texts_of(report))
-    if said:
-        lines.append("Said:")
-        lines.extend(f"  {line}" for line in (said if full else said[:12]))
-        if not full and len(said) > 12:
-            lines.append(f"  ...and {len(said) - 12} more lines (`report` shows them)")
-    if stopped:
-        lines.append(f"Stopped at {stopped['verb']!r}: {stopped.get('message')}")
-    return {"ok": stopped is None, "summary": "\n".join(lines), "results": results,
-            "changes": report, "state": state}
+            words = _shlex.split(piece)
+            if words[0].lower() == "report":
+                full = True
+            try:
+                result = _do_verb(session, words, shot)
+            except Exception as exc:
+                # A shot to a full disk or a game that died is a stopped
+                # line, not a leaked recording: the with above unwinds it
+                # either way, and the summary still gets to say where.
+                try:
+                    now = _pstate(session)
+                except Exception:
+                    now = {}
+                result = {"ok": False,
+                          "reason": "bad_verb" if isinstance(exc, (ValueError, IndexError)) else "failed",
+                          "message": str(exc) or f"bad verb {piece!r}", "state": now}
+            result["verb"] = piece
+            results.append(result)
+            if not result.get("ok"):
+                # "go ...; read; fight" is one thought: a script or a battle
+                # is what the next verb is there for.
+                following = pieces[position + 1].split()[0].lower() if position + 1 < len(pieces) else ""
+                if result.get("reason") in ("script", "battle") and following in ("read", "fight"):
+                    continue
+                stopped = result
+                break
+        report = recording.report() if not recording.error else {"ok": False, "frames": 0}
+        try:
+            state = _pstate(session)
+        except Exception:
+            state = (results[-1].get("state") if results else {}) or {}
+        player = state.get("player") or {}
+        lines = []
+        for result in results:
+            if result.get("message"):
+                lines.append(f"{result['verb']}: {result['message']}")
+        where = (f"{pretty_map(state.get('map'))} ({player.get('x')},{player.get('z')}) "
+                 f"facing {(player.get('dir') or '').removeprefix('DIR_').lower()}")
+        if state.get("app") == "battle":
+            where = f"in a battle (turn {(state.get('battle') or {}).get('turn', 0)})"
+        elif state.get("script") is not None:
+            where += ", a script is running"
+        lines.append(f"Where: {where} · {report.get('frames', 0)} frames")
+        changed = format_changes(report, full=full)
+        place = (report.get("changes") or {}).get("place") or {}
+        if place.get("from", {}).get("map") != place.get("to", {}).get("map"):
+            changed.insert(0, f"map {pretty_map(place['from']['map'])} -> {pretty_map(place['to']['map'])}")
+        if recording.error or not report.get("ok"):
+            # Never "nothing": nothing is a finding, and this line didn't
+            # get to look.
+            why = recording.error or report.get("error", "the report was refused")
+            lines.append(f"Changed: couldn't record this line ({why})")
+        else:
+            lines.append("Changed: " + ("; ".join(changed) if changed else "nothing"))
+        said = _dialogue(_texts_of(report))
+        if said:
+            lines.append("Said:")
+            lines.extend(f"  {line}" for line in (said if full else said[:12]))
+            if not full and len(said) > 12:
+                lines.append(f"  ...and {len(said) - 12} more lines (`report` shows them)")
+        if stopped:
+            lines.append(f"Stopped at {stopped['verb']!r}: {stopped.get('message')}")
+        return {"ok": stopped is None, "summary": "\n".join(lines), "results": results,
+                "changes": report, "state": state}

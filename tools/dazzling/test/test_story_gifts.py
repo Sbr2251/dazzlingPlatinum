@@ -640,9 +640,11 @@ def _scene(name,game,full=False):
             # Alice's trigger tile, named outright because a route that
             # politely avoids story triggers would miss the scene.
             warp(g,'MAP_HEADER_SANDGEM_TOWN',160,845);g.run();go(g,(164,845),avoid=False)
+            # Alice sends the player in, so the lab scene arms on the exit
+            # tile and runs during the walk out; retry is what leaves.
             if full:
-                go(g,{'warp':0});free_slot();go(g,{'warp':2})
-            go(g,{'warp':0})
+                go(g,{'warp':0},retry=True);free_slot();go(g,{'warp':2},retry=True)
+            go(g,{'warp':0},retry=True)
         elif name=='route202':
             warp(g,'MAP_HEADER_ROUTE_202',184,826);g.run();go(g,(180,826),avoid=False)
             if full: free_slot();go(g,(180,826),avoid=False)

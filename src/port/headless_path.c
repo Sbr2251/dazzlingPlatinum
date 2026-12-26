@@ -48,8 +48,15 @@
 
 extern unsigned long long SIM_Headless_FrameCount(void);
 
-#define PATH_NODES 32768
-#define PATH_HASH 65536
+// Every chunk the game can load at once (5x5 on the port), every tile in
+// them, and a node for each way of standing on one that the search keeps
+// apart: four headings at each of two bridge
+// levels, walking or surfing. Open sea while surfing
+// is nearly all walkable, so anything smaller is a pool the sea can drain.
+// The limit still gets reported when it's hit, because a door inherits its
+// height and could in principle add a variant this doesn't count.
+#define PATH_NODES (LAND_DATA_LOADED_MAP_COUNT * MAP_TILES_COUNT_X * MAP_TILES_COUNT_Z * 16)
+#define PATH_HASH 1048576
 
 typedef enum { STEP_WALK, STEP_JUMP, STEP_DOOR, STEP_WARP } StepKind;
 
@@ -67,6 +74,7 @@ typedef struct {
     BOOL grass;
     int trigger;          // script id, or -1
     int trainer;          // local id, or -1
+    BOOL surfing;
     BOOL terminal;        // a warp tile: the game leaves, so nothing follows
 } PathNode;
 
@@ -78,6 +86,8 @@ typedef struct {
     BOOL allowWarpTile;   // the target itself is a warp or door tile
     int warpX, warpZ;
     BOOL hitUnloaded;
+    BOOL hitLimit;
+    int nodeLimit;
     BOOL hitForced;
     int forcedX, forcedZ;
 } Search;
@@ -95,6 +105,7 @@ typedef struct {
     int x, y, z, xPrev, yPrev, zPrev, facing, moving;
     VecFx32 pos;
     u32 curr, prev;
+    int avatarState;
 } ProbeSave;
 
 static void ProbeSaveAll(MapObject *obj, ProbeSave *save)
@@ -111,6 +122,7 @@ static void ProbeSaveAll(MapObject *obj, ProbeSave *save)
     MapObject_GetPosPtr(obj, &save->pos);
     save->curr = MapObject_GetCurrTileBehavior(obj);
     save->prev = MapObject_GetPrevTileBehavior(obj);
+    save->avatarState = PlayerAvatar_GetPlayerState(MapObject_FieldSystem(obj)->playerAvatar);
 }
 
 static void ProbeRestore(MapObject *obj, const ProbeSave *save)
@@ -129,6 +141,7 @@ static void ProbeRestore(MapObject *obj, const ProbeSave *save)
     MapObject_SetPos(obj, &save->pos);
     MapObject_SetCurrTileBehavior(obj, save->curr);
     MapObject_SetPrevTileBehavior(obj, save->prev);
+    PlayerAvatar_SetPlayerState(MapObject_FieldSystem(obj)->playerAvatar, save->avatarState);
 }
 
 static void ProbePlace(Search *s, int x, int z, fx32 yFx, int y, BOOL bridge, u8 behavior)
@@ -149,6 +162,8 @@ static void ProbePlace(Search *s, int x, int z, fx32 yFx, int y, BOOL bridge, u8
 static void ProbePlaceNode(Search *s, const PathNode *node)
 {
     ProbePlace(s, node->x, node->z, node->yFx, node->y, node->bridge, node->behavior);
+    PlayerAvatar_SetPlayerState(s->field->playerAvatar,
+                                node->surfing ? PLAYER_AVATAR_SURFING : PLAYER_AVATAR_WALKING);
     MapObject_SetXPrev(s->player, node->x);
     MapObject_SetYPrev(s->player, node->y);
     MapObject_SetZPrev(s->player, node->z);
@@ -246,28 +261,28 @@ static int TriggerAt(Search *s, int x, int z)
 
 // ------------------------------------------------------------------- search
 
-static unsigned NodeKey(int x, int z, BOOL bridge, int y, int dir)
+static unsigned NodeKey(int x, int z, BOOL bridge, int y, int dir, BOOL surfing)
 {
     unsigned h = (unsigned)(x * 73856093) ^ (unsigned)(z * 19349663)
         ^ (unsigned)((bridge ? 1 : 0) * 83492791) ^ (unsigned)((y + 64) * 2971215073u)
-        ^ (unsigned)((dir + 1) * 2654435761u);
+        ^ (unsigned)((dir + 1) * 2654435761u) ^ (unsigned)((surfing ? 1 : 0) * 2246822519u);
     return h & (PATH_HASH - 1);
 }
 
-static int NodeFind(int x, int z, BOOL bridge, int y, int dir)
+static int NodeFind(int x, int z, BOOL bridge, int y, int dir, BOOL surfing)
 {
-    unsigned at = NodeKey(x, z, bridge, y, dir);
+    unsigned at = NodeKey(x, z, bridge, y, dir, surfing);
     while (sHash[at] >= 0) {
         PathNode *n = &sNodes[sHash[at]];
-        if (n->x == x && n->z == z && n->bridge == bridge && n->y == y && n->dir == dir) return sHash[at];
+        if (n->x == x && n->z == z && n->bridge == bridge && n->y == y && n->dir == dir && n->surfing == surfing) return sHash[at];
         at = (at + 1) & (PATH_HASH - 1);
     }
     return -1;
 }
 
-static void HeapPush(int index)
+static void HeapPush(Search *s, int index)
 {
-    if (sHeapCount >= PATH_NODES * 2) return;
+    if (sHeapCount >= PATH_NODES * 2) { s->hitLimit = TRUE; return; }
     int at = sHeapCount++;
     sHeap[at] = index;
     while (at) {
@@ -298,9 +313,9 @@ static int HeapPop(void)
 // once, with the probe standing on the tile, because a trainer's sight line
 // depends on where and how high the player stands.
 static int NodeAdd(Search *s, int x, int z, fx32 yFx, int y, BOOL bridge, u8 behavior,
-                   int parent, int dir, StepKind kind, int baseCost, BOOL terminal)
+                   int parent, int dir, StepKind kind, int baseCost, BOOL terminal, BOOL surfing)
 {
-    int existing = NodeFind(x, z, bridge, y, dir);
+    int existing = NodeFind(x, z, bridge, y, dir, surfing);
     BOOL grass;
     int trigger, trainer;
     if (existing >= 0) {
@@ -329,21 +344,22 @@ static int NodeAdd(Search *s, int x, int z, fx32 yFx, int y, BOOL bridge, u8 beh
         sNodes[existing].kind = kind;
         sNodes[existing].cost = cost;
         sNodes[existing].yFx = yFx;
-        HeapPush(existing);
+        HeapPush(s, existing);
         return existing;
     }
-    if (sNodeCount >= PATH_NODES) return -1;
+    if (sNodeCount >= s->nodeLimit) { s->hitLimit = TRUE; return -1; }
     int index = sNodeCount++;
     PathNode *n = &sNodes[index];
     memset(n, 0, sizeof(*n));
     n->x = x; n->z = z; n->yFx = yFx; n->y = y; n->bridge = bridge;
     n->behavior = behavior; n->parent = parent; n->dir = dir; n->kind = kind;
     n->cost = cost; n->grass = grass; n->trigger = trigger; n->trainer = trainer;
+    n->surfing = surfing;
     n->terminal = terminal;
-    unsigned at = NodeKey(x, z, bridge, y, dir);
+    unsigned at = NodeKey(x, z, bridge, y, dir, surfing);
     while (sHash[at] >= 0) at = (at + 1) & (PATH_HASH - 1);
     sHash[at] = index;
-    HeapPush(index);
+    HeapPush(s, index);
     return index;
 }
 
@@ -376,7 +392,7 @@ static void Expand(Search *s, int index)
 {
     PathNode node = sNodes[index];
     if (node.terminal) return;
-    BOOL surfing = PlayerAvatar_GetPlayerState(s->field->playerAvatar) == PLAYER_AVATAR_SURFING;
+    BOOL surfing = node.surfing;
     for (int dir = DIR_NORTH; dir <= DIR_EAST; dir++) {
         int dx = MapObject_GetDxFromDir(dir);
         int dz = MapObject_GetDzFromDir(dir);
@@ -416,7 +432,7 @@ static void Expand(Search *s, int index)
             if (sub_02063F00(s->player, lx, y, lz)) continue;
             if (!surfing && MapObject_IsOnWater(s->player, landed)) continue;
             NodeAdd(s, lx, lz, yFx, y, bridge, landed, index, dir, STEP_JUMP,
-                    node.cost + 10 * tiles, warp);
+                    node.cost + 10 * tiles, warp, FALSE);
             continue;
         }
 
@@ -425,7 +441,7 @@ static void Expand(Search *s, int index)
             // uses a door only when the door is where it is going.
             if (!WarpAllowed(s, x, z)) continue;
             NodeAdd(s, x, z, node.yFx, node.y, node.bridge, behavior, index, dir,
-                    STEP_DOOR, node.cost + 10, TRUE);
+                    STEP_DOOR, node.cost + 10, TRUE, FALSE);
             continue;
         }
         BOOL free = collision == PLAYER_COLLISION_NONE
@@ -446,8 +462,12 @@ static void Expand(Search *s, int index)
             && dir != DIR_WEST && dir != DIR_EAST) continue;
         fx32 yFx; int y; BOOL bridge; u8 landed;
         StepLanding(s, &node, x, z, &yFx, &y, &bridge, &landed);
+        // The game's collision says whether the step stayed on water.
+        // Stepping onto a beach dismounts, so a route that cuts across
+        // one and back into the sea isn't a route at all.
         NodeAdd(s, x, z, yFx, y, bridge, landed, index, dir,
-                warp ? STEP_WARP : STEP_WALK, node.cost + 10, warp);
+                warp ? STEP_WARP : STEP_WALK, node.cost + 10, warp,
+                surfing && collision == PLAYER_COLLISION_WATER);
     }
 }
 
@@ -575,7 +595,7 @@ static const char *TargetBlocker(Search *s, const Target *target, char *detail, 
 {
     detail[0] = 0;
     if (target->kind == TARGET_MAP) return "no_gap";
-    int x = target->kind == TARGET_OBJECT ? target->x : target->x;
+    int x = target->x;
     int z = target->z;
     if (!TileInMatrix(s, x, z)) {
         snprintf(detail, cap, "(%d,%d) is outside this map matrix", x, z);
@@ -761,6 +781,15 @@ int HeadlessPath_Command(const char *line, char *reply, size_t cap)
     s.player = PlayerAvatar_GetMapObject(field->playerAvatar);
     s.avoidGrass = s.avoidTrainers = s.avoidTriggers = TRUE;
     s.targetWarp = -1;
+    s.nodeLimit = PATH_NODES;
+    long nodeLimit;
+    if (PlayJson_IsNum(PlayJson_Get(root, "node_limit"), &nodeLimit)) {
+        if (nodeLimit < 1 || nodeLimit > PATH_NODES) {
+            PlayError(reply, cap, "node_limit wants 1..%d", PATH_NODES);
+            return 1;
+        }
+        s.nodeLimit = (int)nodeLimit;
+    }
     const PlayJson *avoid = PlayJson_Get(root, "avoid");
     if (avoid && avoid->type == PLAY_JSON_BOOL && !avoid->num) {
         s.avoidGrass = s.avoidTrainers = s.avoidTriggers = FALSE;
@@ -842,11 +871,9 @@ int HeadlessPath_Command(const char *line, char *reply, size_t cap)
                     && strcmp(kHeadlessLocals[i].name, localName) == 0) {
                     target.localId = kHeadlessLocals[i].localId;
                 }
-                int d = 0;
-                (void)d;
                 if (kHeadlessLocals[i].mapHeader == field->location->mapHeaderID) {
                     // Closest on this map, because that's the name a retry can use.
-                    d = PlayEditDistance(localName, kHeadlessLocals[i].name);
+                    int d = PlayEditDistance(localName, kHeadlessLocals[i].name);
                     if (d < best) { best = d; closest = kHeadlessLocals[i].name; }
                 }
             }
@@ -954,9 +981,6 @@ int HeadlessPath_Command(const char *line, char *reply, size_t cap)
             }
         }
     }
-    if (target.kind == TARGET_MAP && target.map == field->location->mapHeaderID) {
-        // Already here; the search below would say the same, one node in.
-    }
     if (target.kind == TARGET_WARP) {
         const WarpEvent *warp = MapHeaderData_GetWarpEventByIndex(field, target.warp);
         target.x = warp->x;
@@ -984,9 +1008,12 @@ int HeadlessPath_Command(const char *line, char *reply, size_t cap)
     NodeAdd(&s, startX, startZ, MapObject_GetPosY(s.player), MapObject_GetY(s.player),
             MapObject_IsStatusOnElevatedBridge(s.player),
             (u8)MapObject_GetCurrTileBehavior(s.player), -1,
-            MapObject_GetFacingDir(s.player), STEP_WALK, 0, FALSE);
+            MapObject_GetFacingDir(s.player), STEP_WALK, 0, FALSE,
+            PlayerAvatar_GetPlayerState(field->playerAvatar) == PLAYER_AVATAR_SURFING);
     int goal = -1;
     int best = 0;
+    int bestSurfing = -1;
+    int bestSurfingDistance = 0;
     int bestDistance = GoalDistance(&s, &target, startX, startZ);
     while (sHeapCount) {
         int index = HeapPop();
@@ -997,6 +1024,11 @@ int HeadlessPath_Command(const char *line, char *reply, size_t cap)
             || (distance == bestDistance && sNodes[index].cost < sNodes[best].cost)) {
             best = index;
             bestDistance = distance;
+        }
+        if (sNodes[index].surfing && (bestSurfing < 0 || distance < bestSurfingDistance
+            || (distance == bestSurfingDistance && sNodes[index].cost < sNodes[bestSurfing].cost))) {
+            bestSurfing = index;
+            bestSurfingDistance = distance;
         }
         if (IsGoal(&s, &target, &sNodes[index])) {
             goal = index;
@@ -1029,15 +1061,33 @@ int HeadlessPath_Command(const char *line, char *reply, size_t cap)
         PlayOut_Fmt(&out, ",\"truncated\":%s}", out.dropped ? "true" : "false");
         return 1;
     }
+    // A partial route toward unloaded sea has to stay on the water. The
+    // closest tile is often a beach, and stepping onto it dismounts the
+    // player where the next search can do nothing.
+    if (s.hitUnloaded && sNodes[0].surfing && bestSurfing >= 0) {
+        best = bestSurfing;
+        bestDistance = bestSurfingDistance;
+    }
     char detail[256];
     const char *reason = TargetBlocker(&s, &target, detail, sizeof(detail));
-    if (strcmp(reason, "no_gap") == 0) {
+    // A search that ran out of room hasn't proved anything about walls, so
+    // it says so instead of borrowing the blocker's wording. Only a target
+    // that can't be stood on at all keeps its own, firmer reason.
+    if (s.hitLimit && (strcmp(reason, "no_gap") == 0 || strcmp(reason, "unloaded") == 0
+                       || strcmp(reason, "surrounded") == 0)) {
+        reason = "search_limit";
+        detail[0] = 0;
+    } else if (strcmp(reason, "no_gap") == 0) {
         if (s.hitUnloaded) reason = "unloaded";
         else if (s.hitForced) reason = "forced_tile";
     }
     char message[512];
     if (detail[0]) {
         snprintf(message, sizeof(message), "%s", detail);
+    } else if (strcmp(reason, "search_limit") == 0) {
+        snprintf(message, sizeof(message),
+                 "the search ran out of room after %d nodes, so it can't say whether there's a way; it reached (%d,%d), %d tiles short",
+                 s.nodeLimit, sNodes[best].x, sNodes[best].z, bestDistance);
     } else if (strcmp(reason, "unloaded") == 0) {
         snprintf(message, sizeof(message),
                  "no route in the loaded chunks; the search reached (%d,%d), %d tiles short, and more ground loads as the player walks",
@@ -1046,6 +1096,13 @@ int HeadlessPath_Command(const char *line, char *reply, size_t cap)
         snprintf(message, sizeof(message),
                  "the only ground the search found onward slides or throws the player (for example (%d,%d)), so it won't guess",
                  s.forcedX, s.forcedZ);
+    } else if (target.kind == TARGET_MAP) {
+        // Hearthome and its neighbours are walled cities: the matrix holds
+        // both maps, but the only way between them is a gate building.
+        const char *wanted = Headless_NameOf(kHeadlessMapHeaders, kHeadlessMapHeadersCount, target.map);
+        snprintf(message, sizeof(message),
+                 "no way on foot from here to %s in the loaded chunks, and the search closed without finding a gap, so a gate or door is probably the way on; {\"cmd\":\"path\",\"exits\":true} lists this map's exits",
+                 wanted ? wanted : "that map");
     } else {
         snprintf(message, sizeof(message),
                  "no way there in the loaded chunks; the search reached (%d,%d), %d tiles short",
@@ -1058,6 +1115,10 @@ int HeadlessPath_Command(const char *line, char *reply, size_t cap)
                 sNodes[best].x, sNodes[best].z, bestDistance, sNodeCount);
     PlayOut_Str(&out, message);
     PlayOut_Put(&out, ",");
+    if (target.kind == TARGET_MAP && strcmp(reason, "no_gap") == 0) {
+        OutExits(&out, &s, 1200);
+        PlayOut_Put(&out, ",");
+    }
     OutRoute(&out, &s, &target, best, FALSE);
     PlayOut_Fmt(&out, ",\"truncated\":%s}", out.dropped ? "true" : "false");
     return 1;

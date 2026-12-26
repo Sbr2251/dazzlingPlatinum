@@ -326,6 +326,17 @@ route toward the edge with `"found":false,"reason":"unloaded"`, and the
 caller walks it, lets more ground load, and asks again. When there's no
 way, the reply says how far the search got and what blocks it: `wall`,
 `water`, `object`, `surrounded`, `outside`, `forced_tile` or `no_gap`.
+The pool holds every chunk the game can load at once, every tile in them,
+and each way of standing on one the search keeps apart, so open sea while
+surfing can't drain it; a search that still runs out of room says
+`search_limit` and admits it can't tell you whether there's a way, rather
+than calling it a wall (`"node_limit"` shrinks the pool on purpose, which
+is how the test proves it). Surfing is part of a node's identity, because
+stepping onto a beach dismounts you: a route that cuts across one and back
+into the sea isn't a route, and a partial route toward unloaded sea stays
+on the water. When a whole map was asked for and the search closes without
+a gap, the reply carries this map's exits, since a walled city's way on is
+a gate building.
 
 By preference a route avoids tall grass, trainers who can see you (by the
 field's own sight search, so a beaten trainer and an interrupted sight
@@ -408,12 +419,19 @@ pretend to read it back.
 Recorders stack up to four deep, so the summary a whole `do` line prints
 and the dialogue one verb inside it collected don't fight over one slot.
 `peek` reports without ending the recording, and `cancel` drops it.
+`begin` answers with an `id`, and `report`, `peek` and `cancel` take that
+id: a report for an outer recording refuses while an inner one is open,
+and an id that's already gone refuses too, so no verb can end a recording
+some other verb began. The Python verbs unwind theirs in a `finally` and
+look at what `begin` answered, because a verb that raises used to leak its
+recorder until a long session reported "Changed: nothing" while things
+were changing. A line that couldn't be recorded says that instead.
 
 A report names story variables and flags with their old and new values,
 items, money, badges, the party (identity before slot, so a reorder reads
 as a move; level, HP, status, moves, species and held item ride along), the
 place at both ends, people who appeared, left or moved, every text shown in
-between, the music, and each battle with its kind, trainer, turns, battlers
+between, the music, and each battle with its kind, the trainer by name (`TRAINER_YOUNGSTER_LOGAN`, with the id beside it), turns, battlers
 and result. Beating Gardenia reports `VAR_ARC2_PROGRESS 29 -> 31` beside
 the badge, the TM and the battle, which is exactly the line whose absence
 gives away a build where the win never advances the story.

@@ -280,6 +280,8 @@ def trainer_and_battle():
         report = P.play_report(c)
         changes = report["changes"]
         assert changes["battles"][0]["kind"] == "trainer", changes["battles"]
+        assert changes["battles"][0]["trainer"] == "TRAINER_YOUNGSTER_LOGAN", changes["battles"]
+        assert "TRAINER_YOUNGSTER_LOGAN" in "; ".join(P.format_changes(report, full=True))
         assert changes["money"]["to"] > changes["money"]["from"], changes["money"]
         assert any(f["name"] == "FLAG_DEFEATED_TRAINER_YOUNGSTER_LOGAN" and f["to"]
                    for f in changes["flags"]), changes["flags"]
@@ -417,8 +419,89 @@ def verbs_and_scenarios():
         c.close()
 
 
+def failures_and_limits():
+    c = game("failures")
+    try:
+        # A verb that raises must not leak its recording. Five shots to a
+        # disk that's gone, then a line that really changes something: on
+        # the old code four recorders stayed open, begin was refused, and
+        # this read "Changed: nothing".
+        def broken_shot(name):
+            raise OSError("No space left on device")
+        for _ in range(5):
+            out = P.play_do(c, "step 5; shot gone", shot=broken_shot)
+            assert not out["ok"] and "No space left" in out["summary"], out["summary"]
+        out = P.play_do(c, "set VAR_ARC1_PROGRESS=13; step 5")
+        assert "VAR_ARC1_PROGRESS" in out["summary"], out["summary"]
+        # Nested verbs too: read raises inside a do line, and neither
+        # recording survives it.
+        real = P._play_read
+        P._play_read = lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom"))
+        try:
+            for _ in range(3):
+                assert not P.play_do(c, "read")["ok"]
+        finally:
+            P._play_read = real
+        out = P.play_do(c, "set VAR_ARC1_PROGRESS=14; step 5")
+        assert "VAR_ARC1_PROGRESS 13 -> 14" in out["summary"], out["summary"]
+        # Ids: a report can't end another verb's recording, and a line that
+        # couldn't be recorded says so rather than "nothing".
+        outer = P.play_changes_begin(c)
+        inner = P.play_changes_begin(c)
+        assert outer["id"] != inner["id"]
+        refused = P.play_report(c, recording=outer["id"])
+        assert not refused["ok"] and str(inner["id"]) in refused["error"], refused
+        assert not c.cmd({"cmd": "changes", "action": "cancel", "id": outer["id"],
+                          "_expect_error": True})["ok"]
+        assert P.play_report(c, recording=inner["id"])["ok"]
+        assert P.play_report(c, recording=outer["id"])["ok"]
+        assert not P.play_report(c, recording=outer["id"])["ok"]   # already gone
+        ids = [P.play_changes_begin(c)["id"] for _ in range(4)]
+        out = P.play_do(c, "set VAR_ARC1_PROGRESS=15")
+        assert "couldn't record" in out["summary"] and "Changed: nothing" not in out["summary"], out["summary"]
+        try:
+            P.play_read(c)
+            raise AssertionError("read recorded over four open recorders")
+        except P.ReproError:
+            pass
+        for recording in reversed(ids):
+            assert c.cmd({"cmd": "changes", "action": "cancel", "id": recording})["ok"]
+        # A search that runs out of room isn't a wall. node_limit makes the
+        # pool small enough to drain on purpose; the old code ignored it
+        # and dropped nodes in silence.
+        warp(c, "MAP_HEADER_JUBILIFE_CITY", 170, 760)
+        limited = c.cmd({"cmd": "path", "x": 174, "z": 796, "node_limit": 40})
+        assert limited["reason"] == "search_limit" and "ran out of room" in limited["message"], limited
+        assert c.cmd({"cmd": "path", "x": 174, "z": 796})["found"]
+        # A walled city points at its gates, and a running script is named
+        # as already running, with no route asked for.
+        warp(c, "MAP_HEADER_HEARTHOME_CITY", 480, 700)
+        route = P.play_path(c, {"map": "MAP_HEADER_SNOWPOINT_CITY"})
+        assert route["reason"] == "no_gap" and "exits" in route["message"], route
+        assert any("GATE" in e["to"] for e in route["exits"]), route["exits"]
+        warp(c, "MAP_HEADER_JUBILIFE_CITY", 170, 760)
+        c.cmd({"cmd": "talk", "localid": "LOCALID_ACE_TRAINER_F"})
+        stopped = P.play_go(c, (170, 770))
+        assert stopped["message"] == "a script is already running" and stopped["route"] is None, stopped
+        P.play_read(c)
+        # Open sea. The surf script is the game's own, and the route has to
+        # stay on water: the closest tile south is a beach, and stepping
+        # onto one dismounts the player.
+        warp(c, "MAP_HEADER_SANDGEM_TOWN", 170, 878, "DIR_SOUTH")
+        c.cmd({"cmd": "run_script", "id": 10012})   # FieldMoves_UseSurfFromMenu
+        assert any("Surf" in t for t in P.play_read(c)["texts"])
+        before = c.cmd({"cmd": "objects"})
+        route = P.play_path(c, (190, 895))
+        assert route["visited"] > 3000 and route["reason"] == "unloaded", route
+        assert c.cmd({"cmd": "objects"}) == before   # the search only reads
+        arrived(P.play_go(c, (179, 886), keep_going=True), (179, 886))
+        return "failures and limits ok"
+    finally:
+        c.close()
+
+
 CASES = [conditions, routes, bridges_and_doors, trainer_and_battle, reports,
-         verbs_and_scenarios]
+         verbs_and_scenarios, failures_and_limits]
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)

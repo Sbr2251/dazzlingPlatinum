@@ -1225,7 +1225,11 @@ def run_scenario(path, game_path, record=False, timeout=600, work_root=None, moc
                     import repro_lib as _play
                     if "changes" in step:
                         cfg = step["changes"] if isinstance(step["changes"], dict) else {}
-                        _play.play_changes_begin(client, everything=bool(cfg.get("everything")))
+                        begun = _play.play_changes_begin(client, everything=bool(cfg.get("everything")))
+                        if not begun.get("ok"):
+                            raise ScenarioFailure(idx, step, begun.get("error", "couldn't start a recording"),
+                                                  client.last_state, client.last_screenshot)
+                        client._changes_recording = begun.get("id")
                     elif "go" in step:
                         cfg = step["go"] if isinstance(step["go"], dict) else {"target": step["go"]}
                         target = cfg.get("target")
@@ -1265,7 +1269,7 @@ def run_scenario(path, game_path, record=False, timeout=600, work_root=None, moc
                         #  "absent_vars": [...]}}  -- an absent variable is how a story
                         # that never advanced fails, instead of passing quietly.
                         want = step["expect_changes"] or {}
-                        report = _play.play_report(client)
+                        report = _play.play_report(client, recording=getattr(client, "_changes_recording", None))
                         if not report.get("ok"):
                             raise ScenarioFailure(idx, step, report.get("error", "no change report"),
                                                   client.last_state, client.last_screenshot)

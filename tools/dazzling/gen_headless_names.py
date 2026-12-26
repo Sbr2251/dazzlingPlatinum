@@ -53,6 +53,7 @@ def main():
         "Moves": parse_enum_txt(os.path.join(root, "generated/moves.txt")),
         "Abilities": parse_enum_txt(os.path.join(root, "generated/abilities.txt")),
         "Natures": parse_enum_txt(os.path.join(root, "generated/natures.txt")),
+        "Trainers": parse_enum_txt(os.path.join(root, "generated/trainers.txt")),
         "Badges": [(n, v) for n, v in parse_enum_txt(os.path.join(root, "generated/badges.txt"))
                    if n.startswith("BADGE_ID_")],
     }

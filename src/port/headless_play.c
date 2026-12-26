@@ -1145,6 +1145,7 @@ typedef struct {
 } PlayBattle;
 
 typedef struct {
+    int id;
     BOOL active;
     BOOL everything;
     unsigned long long startFrame;
@@ -1167,6 +1168,7 @@ typedef struct {
 
 static PlayRecorder sRecorders[PLAY_RECORDERS];
 static int sRecorderDepth;
+static int sNextRecorderId = 1;
 
 static void TakeSnapshot(PlaySnapshot *snap)
 {
@@ -1570,9 +1572,11 @@ static void ReportChanges(PlayRecorder *rec, char *reply, size_t cap)
     for (int i = 0; i < rec->battleCount; i++) {
         PlayBattle *b = &rec->battles[i];
         if (!PlayOut_Fits(&out, 420, 800)) break;
-        PlayOut_Fmt(&out, "%s{\"kind\":\"%s\",\"trainer_id\":%d,\"turns\":%d,\"result\":\"%s\",\"finished\":%s,\"battlers\":[",
+        PlayOut_Fmt(&out, "%s{\"kind\":\"%s\",\"trainer_id\":%d,\"trainer\":\"%s\",\"turns\":%d,\"result\":\"%s\",\"finished\":%s,\"battlers\":[",
                     i ? "," : "", (b->type & BATTLE_TYPE_TRAINER) ? "trainer" : "wild",
-                    b->trainer, b->turns, BattleResultName(b->result), b->finished ? "true" : "false");
+                    b->trainer,
+                    b->trainer > 0 ? NameOr(kHeadlessTrainers, kHeadlessTrainersCount, b->trainer, "TRAINER_?") : "",
+                    b->turns, BattleResultName(b->result), b->finished ? "true" : "false");
         int shown = 0;
         for (int k = 0; k < MAX_BATTLERS; k++) {
             if (!b->species[k]) continue;
@@ -1682,6 +1686,7 @@ int HeadlessChanges_Command(const char *line, char *reply, size_t cap)
         }
         PlayRecorder *rec = &sRecorders[sRecorderDepth];
         memset(rec, 0, sizeof(*rec));
+        rec->id = sNextRecorderId++;
         rec->active = TRUE;
         BOOL everything = FALSE;
         PlayJson_IsBool(PlayJson_Get(root, "everything"), &everything);
@@ -1701,8 +1706,8 @@ int HeadlessChanges_Command(const char *line, char *reply, size_t cap)
         }
         // A battle already running belongs in the report too.
         SampleBattle(rec);
-        snprintf(reply, cap, "{\"ok\":true,\"frame\":%llu,\"recording\":%d}",
-                 SIM_Headless_FrameCount(), sRecorderDepth);
+        snprintf(reply, cap, "{\"ok\":true,\"frame\":%llu,\"recording\":%d,\"id\":%d}",
+                 SIM_Headless_FrameCount(), sRecorderDepth, rec->id);
         return 1;
     }
     if (strcmp(action, "report") == 0 || strcmp(action, "peek") == 0) {
@@ -1710,13 +1715,38 @@ int HeadlessChanges_Command(const char *line, char *reply, size_t cap)
             PlayError(reply, cap, "nothing is recording; send {\"cmd\":\"changes\",\"action\":\"begin\"} first");
             return 1;
         }
+        long wanted = 0;
+        BOOL hasId = PlayJson_IsNum(PlayJson_Get(root, "id"), &wanted);
+        int at = sRecorderDepth - 1;
+        if (hasId) {
+            at = -1;
+            for (int i = 0; i < sRecorderDepth; i++) if (sRecorders[i].id == wanted) at = i;
+            if (at < 0) {
+                PlayError(reply, cap, "recording %ld isn't open; it was already reported or cancelled", wanted);
+                return 1;
+            }
+            if (strcmp(action, "report") == 0 && at != sRecorderDepth - 1) {
+                // Ending an outer recording would silently take the inner
+                // one with it, which is the verb that began it to decide.
+                PlayError(reply, cap, "recording %ld isn't the newest one; report or cancel recording %d first",
+                          wanted, sRecorders[sRecorderDepth - 1].id);
+                return 1;
+            }
+        }
         // Settle the last frame's sampling before reading it back.
         HeadlessGame_Frame();
-        ReportChanges(&sRecorders[sRecorderDepth - 1], reply, cap);
+        ReportChanges(&sRecorders[at], reply, cap);
         if (strcmp(action, "report") == 0) sRecorderDepth--;
         return 1;
     }
     if (strcmp(action, "cancel") == 0) {
+        long wanted = 0;
+        if (PlayJson_IsNum(PlayJson_Get(root, "id"), &wanted)) {
+            if (!sRecorderDepth || sRecorders[sRecorderDepth - 1].id != wanted) {
+                PlayError(reply, cap, "recording %ld isn't the newest one, so cancel won't touch another verb's recording", wanted);
+                return 1;
+            }
+        }
         if (sRecorderDepth) sRecorderDepth--;
         snprintf(reply, cap, "{\"ok\":true,\"frame\":%llu,\"recording\":%d}",
                  SIM_Headless_FrameCount(), sRecorderDepth);
