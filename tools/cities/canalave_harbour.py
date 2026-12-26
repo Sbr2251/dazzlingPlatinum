@@ -545,8 +545,9 @@ def buckets(p, x, z, y):
 
 
 def sign(p, mat, x, y, z):
-    """A painted sign flat on the wall beside a door, on a timber back board."""
-    box(p, "cvp_wood", x, y + 1.35, z + .03, .94, .94, .07, front=mat)
+    """A painted sign flat and square on the wall beside a door."""
+    quad(p, mat, (x - .4, y + 2.15, z + .07), (x - .4, y + 1.35, z + .07),
+         (x + .4, y + 1.35, z + .07), (x + .4, y + 2.15, z + .07), n=(0, 0, 1))
 
 
 def cart(p, x, z, y, yaw=0):
@@ -670,7 +671,7 @@ def terraces(p):
     trees += [(x, 671, 7.4) for x in (24, 30, 36, 58, 65, 72)]
     trees += [(x, 668.8, 10.2) for x in (21, 27, 33, 40, 55, 62, 69, 76)]
     trees += [(36.5, 675.5, SUMMIT), (39, 672.8, SUMMIT), (57, 679, SUMMIT), (63, 678, SUMMIT),
-              (34, 682, LANE), (67, 681, LANE), (71, 682.5, LANE)]
+              (34, 676, LANE), (67, 681, LANE), (71, 682.5, LANE)]
     for x, z, y in trees:
         pine(p, x, z, y)
 
@@ -732,9 +733,9 @@ def bridge(p):
         for i in range(7):
             x = 44.2 + i * 1.28
             timber(p, (x, y - .55, z), (x + .8, y - .12, z), .055)
-    for x in (45.5, 48.0, 50.5):
-        for z in (690.7, 693.6):
-            timber(p, (x, WATER - .2, z), (x, y - .1, z), .11)
+    for x in (44.6, 46.6, 48.6, 50.6, 51.9):
+        for z in (690.55, 693.85):
+            timber(p, (x, WATER - .25, z), (x, y + .02, z), .14)
         timber(p, (x, y - .35, 690.6), (x, y - .35, 693.7), .07)
 
     pieces.post(p, 43.0 - OX, 694.15 - OZ, y - .05)
@@ -802,6 +803,10 @@ def quay(p):
     for x, cleat in ((48.2, (45.5, .62, 700.0)), (55.2, (55.6, .62, 699.9)), (57.2, (56.4, .55, 698.9))):
         pieces.bollard(p, x - OX, 702.05 - OZ, 0)
         pieces.rope(p, _pt((x, .48, 702.05)), _pt(cleat), sag=.16)
+    for x in (45.5, 48.5, 51.0, 55.5):
+        with p.at(x - OX, WATER + .05, 700.25 - OZ):
+            p.tube("cvp_iron", [(.10, 0), (.15, .18), (.15, .52), (.10, .7)], n=8, rate=(.25, 1))
+        pieces.rope(p, _pt((x, .62, 700.12)), _pt((x, WATER + .75, 700.25)), sag=0)
     rope_coil(p, 48.9, 702.35, 0)
 
     barrel(p, 58.2, 702.3, 0)
@@ -850,7 +855,7 @@ def tower(p):
              [(0, 0), (0, 1), (1, 1), (1, 0)], (math.sin(a), 0, math.cos(a)))
 
     # An arched portal with a real recess: stone piers, the arch face, a dark tunnel and an iron-bound door.
-    front, back = cz + r + .95, cz + r + .12
+    front, back = cz + r + .95, cz + r + .34
     for sx in (-1, 1):
         box(p, "cvn_tower", cx + sx * 1.42, base, (front + back) / 2, .72, 2.5, front - back,
             top="cvp_coping")
@@ -891,7 +896,7 @@ def houses(p, chunk):
                 "pos": [round((cx + dx - OX - 16) * 65536), round((y + dy) * 65536),
                         round((cz + dz - OZ - 16) * 65536)],
                 "rot": [0, 0, 0], "scale": [4096, 4096, 4096], "dummy": [0, 0]})
-        sign(p, mat, cx - 1.42, y, front)
+        sign(p, mat, cx - 1.45, y, front)
         # A stone doorstep and a swept apron, so each house sits in the street instead of on it.
         box(p, "cvp_coping", cx - .5, y, front + .18, 1.5, .09, .5)
     # The pilot's home: oars and a rolled green sail by the door, a rope coil where she drops her bag.
@@ -904,8 +909,8 @@ def houses(p, chunk):
         box(p, "cvp_rope", 55.35 + dx + lean / 2, y + .6, front + .22 + dz, .11, .95, .11,
             pitch=math.degrees(lean) * .4)
     # The flower shop, down on the quay where the florist works.
-    buckets(p, 63.1, 688.85, QUAY)
-    buckets(p, 60.05, 688.8, QUAY)
+    buckets(p, 63.3, 688.85, QUAY)
+    buckets(p, 59.6, 688.8, QUAY)
     crate(p, 63.55, 688.2, QUAY, .62, yaw=-8)
     for i in range(5):                                        # the shop's awning, cobalt and cream
         mat = "cvp_blue" if i % 2 else "cvp_white"
@@ -916,13 +921,13 @@ def houses(p, chunk):
     # Each house keeps Canalave's body and roof, and gets one thing of its own.
     box(p, "cvn_stone", 53.3, LANE + 3.1, 680.9, .55, 1.15, .55, top="cvp_coping")
     box(p, "cvp_coping", 53.3, LANE + 4.25, 680.9, .72, .14, .72)
-    quad(p, "cvn_buoy", (53.0, LANE + 2.0, front + .08), (53.0, LANE + 1.15, front + .08),
-         (53.85, LANE + 1.15, front + .08), (53.85, LANE + 2.0, front + .08), n=(0, 0, 1))
+    quad(p, "cvn_buoy", (50.18, LANE + 1.22, front + .08), (50.18, LANE + .48, front + .08),
+         (50.92, LANE + .48, front + .08), (50.92, LANE + 1.22, front + .08), n=(0, 0, 1))
     box(p, "cvn_stone", 59.3, LANE, front + .22, 1.25, 1.55, .5, top="cvn_slate")
     quad(p, "cvn_cabin", (58.78, LANE + 1.35, front + .48), (58.78, LANE + .35, front + .48),
          (59.82, LANE + .35, front + .48), (59.82, LANE + 1.35, front + .48), n=(0, 0, 1))
     box(p, "cvn_slate", 59.3, LANE + 1.55, front + .22, 1.45, .14, .72)
-    box(p, "cvp_plank", 63.0, QUAY, 688.9, 1.2, .72, .42, top="cvp_wood")
+    box(p, "cvp_plank", 63.2, QUAY, 689.6, 1.1, .66, .4, top="cvp_wood")
     bench(p, 41.2, 682.65, LANE, yaw=0)
     lamp(p, 38.65, 685.65, LANE)
     lamp(p, 54.0, 685.72, LANE)

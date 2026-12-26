@@ -476,7 +476,7 @@ def rope(p, a, b, sag=.12):
     pts = [tuple(a[k] + (b[k] - a[k]) * (i / 3) - (sag * 4 * (i / 3) * (1 - i / 3) if k == 1 else 0)
                  for k in range(3)) for i in range(4)]
     for q, r in zip(pts, pts[1:]):
-        _strip(p, "cvp_rope", q, r, .055, 3.0)
+        _strip(p, "cvp_rope", q, r, .085, 3.0)
 
 
 def _strip(p, mat, a, b, w, rate):
