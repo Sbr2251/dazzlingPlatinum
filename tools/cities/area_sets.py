@@ -41,6 +41,8 @@ AREAS = {                       # area data file: (set the pictures come from, s
     "area_data_085": ("083", "110"),      # Verity Bluffs
 }
 MAPS = ROOT / "res/field/maps"
+FILLER = "MAP_HEADER_EVERYWHERE"        # the mountains and forest between areas: drawn with the pictures of whichever area is near
+REACH = 2                               # how many chunks away the camera can still see filler
 
 
 def chunks_by_area():
@@ -58,6 +60,23 @@ def chunks_by_area():
     return out
 
 
+def filler_by_area():
+    """{area data file: the filler chunks close enough to be seen from it}"""
+    area = {f"MAP_HEADER_{p.parent.name.upper()}": json.loads(p.read_text())["areaData"] for p in MAPS.glob("*/header.json")}
+    out = {}
+    g = json.loads((MAPS / "groups.json").read_text())[0]              # the overworld
+    maps, heads = g["maps"], g["headers"]
+    for z, row in enumerate(heads):
+        for x, h in enumerate(row):
+            if h == FILLER or maps[z][x] == "MAP_NONE" or h not in area:
+                continue
+            for z2 in range(max(z - REACH, 0), min(z + REACH + 1, len(maps))):
+                for x2 in range(max(x - REACH, 0), min(x + REACH + 1, len(row))):
+                    if heads[z2][x2] == FILLER and maps[z2][x2] != "MAP_NONE":
+                        out.setdefault(area[h], set()).add(maps[z2][x2][4:])
+    return out
+
+
 def used(chunks):
     """Names of the pictures and palettes these chunks draw with."""
     texs, pals = set(), set()
@@ -70,7 +89,7 @@ def used(chunks):
 
 
 def build():
-    out, chunks = {}, chunks_by_area()
+    out, chunks, filler = {}, chunks_by_area(), filler_by_area()
     for name, (source, target) in AREAS.items():
         assert json.loads((ROOT / f"res/field/area_data/{name}.json").read_text())["mapTextureSet"] == f"map_texture_set_{target}", name
         texs, pals = used(chunks[name])
@@ -78,9 +97,11 @@ def build():
         lost = texs - {t["name"] for t in shared["textures"]} | pals - {p["name"] for p in shared["palettes"]}
         if lost:
             print(f"  {name}: not in set {source}: {sorted(lost)}")
+        near = used(filler.get(name, ()))          # some sets never had all of the filler's pictures, in the original too
+        texs, pals = texs | near[0], pals | near[1]
         blob = nsbtx.build([t for t in shared["textures"] if t["name"] in texs], [p for p in shared["palettes"] if p["name"] in pals])
         out[ROOT / city_kit.SETS.format(target)] = blob
-        print(f"  {name}: {len(chunks[name])} chunks, {len(texs)} of {len(shared['textures'])} pictures, {sum(nsbtx.vram_usage(nsbtx.parse(blob)))} bytes")
+        print(f"  {name}: {len(chunks[name])} chunks and {len(filler.get(name, ()))} filler, {sum(t['name'] in texs for t in shared['textures'])} of {len(shared['textures'])} pictures, {sum(nsbtx.vram_usage(nsbtx.parse(blob)))} bytes")
     return out
 
 

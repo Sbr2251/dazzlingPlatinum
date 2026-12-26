@@ -1303,6 +1303,67 @@ def check_terrain_bounds(root):
     return [line for line in (r.stdout + r.stderr).splitlines() if line.strip()] if r.returncode else []
 
 
+# Pictures of the filler between areas that these sets never had, in the original game too.
+MISSING_MAP_PICTURES = {
+    ("area_data_013", "179"): {"conttree3_2", "tree3_02"},      # north of Route 224
+    ("area_data_085", "173"): {"grass"},                        # north of Verity Bluffs
+}
+
+
+def check_map_texture_sets(root):
+    """Every picture and palette a map draws with must be in its area's texture set.
+
+    Many areas load a small set that tools/cities/area_sets.py cuts down to what
+    their maps use, so a map edited without running it loses pictures in the game.
+    """
+    maps = os.path.join(root, "res/field/maps")
+    if not os.path.exists(os.path.join(maps, "groups.json")):
+        return []
+    sys.path.insert(0, os.path.join(root, "tools/lake_verity"))
+    import mapdata
+    import nsbmd
+    import nsbtx
+
+    def load(path):
+        with open(os.path.join(root, path), encoding="utf-8") as f:
+            return json.load(f)
+
+    area, uses = {}, {}
+    for path in glob.glob(os.path.join(maps, "*", "header.json")):
+        name = os.path.basename(os.path.dirname(path))
+        area[f"MAP_HEADER_{name.upper()}"] = load(path).get("areaData")
+    filler = "MAP_HEADER_EVERYWHERE"
+    for i, g in enumerate(load("res/field/maps/groups.json")):
+        rows, heads = g["maps"], g.get("headers")
+        for z, row in enumerate(rows):
+            for x, m in enumerate(row):
+                h = heads[z][x] if heads else g.get("header")
+                if m == "MAP_NONE" or h not in area or h == filler:
+                    continue
+                uses.setdefault(area[h], set()).add(m[4:])
+                # The mountains and forest between areas draw with the nearby area's pictures.
+                for z2 in range(max(z - 1, 0), min(z + 2, len(rows))) if i == 0 else ():
+                    for x2 in range(max(x - 1, 0), min(x + 2, len(row))):
+                        if heads[z2][x2] == filler and rows[z2][x2] != "MAP_NONE":
+                            uses[area[h]].add(rows[z2][x2][4:])
+    wants, errs = {}, []
+    for a, chunks in sorted(uses.items()):
+        s = load(f"res/field/area_data/{a}.json")["mapTextureSet"]
+        with open(os.path.join(root, f"res/field/mapmodels/texture_sets/{s}.nsbtx"), "rb") as f:
+            have = nsbtx.parse(f.read())
+        have = {t["name"] for t in have["textures"]}, {p["name"] for p in have["palettes"]}
+        for c in sorted(chunks):
+            if c not in wants:
+                with open(os.path.join(root, f"res/field/mapmodels/data/map_data_{c}.bin"), "rb") as f:
+                    model = nsbmd.parse_bmd(mapdata.unpack(f.read())["model"])["models"][0]
+                mats = nsbmd.model_to_mesh(model, (0, 0))["materials"]
+                wants[c] = {m["texture"] for m in mats if m.get("texture")}, {m["palette"] for m in mats if m.get("palette")}
+            lost = sorted((wants[c][0] - have[0] | wants[c][1] - have[1]) - MISSING_MAP_PICTURES.get((a, c), set()))
+            if lost:
+                errs.append(f"map_texture_sets: MAP_{c} draws with {', '.join(lost)}, which {s} ({a}) lacks; run tools/cities/area_sets.py")
+    return errs
+
+
 def check_wide_save(root):
     """tools/dazzling/test/test_wide_save.py owns the geometry and invariants."""
     import subprocess
@@ -1336,6 +1397,7 @@ CHECKS = {
     "field_data": check_field_data,
     "saved_objects": check_saved_objects,
     "terrain_bounds": check_terrain_bounds,
+    "map_texture_sets": check_map_texture_sets,
     "canalave_harbor_trees": check_canalave_harbor_trees,
     "poketch_unload": check_poketch_unload,
     "dialogue_scroll": check_dialogue_scroll,
