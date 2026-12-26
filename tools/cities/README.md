@@ -10,7 +10,7 @@ hides a person, a door, a sign or the player.
 | Canalave | a quiet canal port with blue roofs | one stone paving, tidy canal walls with mooring posts, two small boats, flower boxes; the north harbour gets the same blue roofs and grey stone | the drawbridge, finished properly and lit at night |
 | Twinleaf | a small, snowy home town | pale packed-earth paths, one kind of tree, a neater pond edge | the pond |
 | Sandgem | a breezy beach town | warm sand, small waves, beach grass | the sea, noticed first |
-| Floaroma | a town full of flowers | fuller beds that blend into the grass | a gatehouse door with a flower arch |
+| Floaroma | a town full of flowers | Platinum's flowers redrawn, in staggered rows that mingle where colours meet | a gatehouse door with a flower arch |
 | Eterna | an old city with a legend | older stonework round the statue | the Eclipse Haven, made to look like a shelter: warm lights, a noticeboard, supply crates |
 
 Everything is drawn onto the **original** chunks (`city_kit.Chunk`), not onto earlier rebuilds, so what the audit rejected is gone by construction.
