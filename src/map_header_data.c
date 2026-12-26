@@ -288,3 +288,8 @@ BOOL MapHeaderData_IsPosFreeOfObjectEvents(const FieldSystem *fieldSystem, u16 x
 
     return TRUE;
 }
+
+void MapHeaderData_ReloadInitScripts(FieldSystem *fieldSystem)
+{
+    MapHeaderData_LoadInitScripts(fieldSystem->mapHeaderData, fieldSystem->location->mapHeaderID);
+}

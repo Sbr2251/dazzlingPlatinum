@@ -41,6 +41,7 @@
 
 #ifdef SDK_PORT
 #include "port/debug_field.h"
+#include "port/live_reload.h"
 #include "port/sim_wide.h"
 #include "applications/party_menu/main.h"
 #include "constdata/const_020F410C.h"
@@ -248,6 +249,10 @@ static BOOL HandleInputsEventsAndProcesses(FieldSystem *fieldSystem)
         }
 #endif
     }
+
+#ifdef SDK_PORT
+    LiveReload_FieldFrame(fieldSystem);
+#endif
 
     // Does not match with return (expression)
     if (fieldSystem->processManager->kill

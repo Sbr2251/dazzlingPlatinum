@@ -29,6 +29,11 @@ typedef struct MapChangeUndergroundContext {
     Menu *menu;
 } MapChangeUndergroundContext;
 
+// Live reload, between finishing the field map and starting it again:
+// read the current matrix afresh, with the same hidden-path and chateau
+// patches a map change applies, and rebuild the preloaded terrain
+// attributes when this load mode keeps them apart from the land blocks.
+void FieldMapChange_ReloadMapMatrix(FieldSystem *fieldSystem);
 void FieldMapChange_Set3DDisplay(FieldSystem *fieldSystem);
 void FieldMapChange_UpdateGameData(FieldSystem *fieldSystem, BOOL param1);
 void FieldMapChange_UpdateGameDataDistortionWorld(FieldSystem *fieldSystem, BOOL param1);

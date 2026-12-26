@@ -143,10 +143,12 @@ With the structure gate passed, plan the finished route around these 7 pillars. 
 
 ## Phase 3 — Fast Build, Automated Checks & Independent Critic QA Loop
 
-1. **Regenerate map assets & run fast incremental macOS build (~5–15s, no Meson reconfigure):**
+1. **Regenerate map assets, then look at them in the running game.** For the iteration loop, live reload beats rebuilding and restarting: start `python3 tools/dazzling/live.py run --map MAP_HEADER_<ROUTE> --at x,z` once (it plays on a copy of the save), keep `python3 tools/dazzling/live.py watch` beside it, and each `--write` below shows up in the window within seconds, with you standing where you were. Models, collision and heights, textures, props, lighting, events (the game re-enters the map itself), encounters, scripts, text and `field_camera_zones.c` all ride it, so camera tuning especially no longer wants a restart. A broken archive is refused whole and the old map stays up, which makes it safe to save mid-experiment. Reach for the full build again when C code changed, when the number of maps or script members changed, for Distortion World archives, and before the screenshot round that the critic judges, because that round should come from a clean headless boot.
    ```bash
    ~/.venvs/desmume/bin/python tools/<route>/build_art.py --write
    ~/.venvs/desmume/bin/python tools/<route>/build_art.py --check-files
+   python3 tools/dazzling/live.py build   # or leave `live.py watch` running
+   # full build, when the cases above call for it:
    DEPS="$(cd ../pokeplatinum-macos-deps && pwd)"
    env LIBRARY_PATH="/opt/homebrew/lib:$DEPS/prefix/lib" CPATH="/opt/homebrew/include:$DEPS/prefix/include" ninja -j8 -C build_macos
    ```

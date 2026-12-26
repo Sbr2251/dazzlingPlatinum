@@ -2684,6 +2684,28 @@ u8 LandDataManager_GetRelativeLoadedMapsQuadrant(const int mapMatrixIndex, const
     return mapMatrixIndexQuadrant;
 }
 
+int LandDataManager_GetLoadedMatrixIndexes(const LandDataManager *landDataMan, int *indexes, int capacity)
+{
+    int count = 0;
+
+    if (landDataMan == NULL) {
+        return 0;
+    }
+    for (u8 i = 0; i < QUADRANT_COUNT; i++) {
+        const LoadedMap *map = landDataMan->loadedMaps[i];
+        if (map != NULL && map->mapMatrixIndex != INVALID_MAP_MATRIX_INDEX && count < capacity) {
+            indexes[count++] = map->mapMatrixIndex;
+        }
+    }
+    for (u8 i = 0; i < LAND_DATA_EXTRA_MAP_COUNT_LOCAL; i++) {
+        const LoadedMap *map = landDataMan->extraMaps[i];
+        if (map != NULL && map->mapMatrixIndex != INVALID_MAP_MATRIX_INDEX && count < capacity) {
+            indexes[count++] = map->mapMatrixIndex;
+        }
+    }
+    return count;
+}
+
 int LandDataManager_GetLoadedMapMatrixIndex(const LandDataManager *landDataMan, const u8 loadedMapIndex)
 {
     GF_ASSERT(loadedMapIndex < QUADRANT_COUNT);

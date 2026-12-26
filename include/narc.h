@@ -200,4 +200,12 @@ u16 NARC_GetFileCount(NARC *narc);
 BOOL NARC_MemberView(const NARC *narc, u32 memberIndex, const u8 **bytes, u32 *size);
 BOOL NARC_ReloadDebugScriptArchives(u32 scriptMember, u32 textBank, u32 *scriptBytes, u32 *textBytes);
 
+#ifdef SDK_PORT
+struct NarcResidentCache;
+// The resident cache itself, for live reload (src/port/live_reload.c), which
+// stages and publishes whole sets of archives through narc_resident.h.
+struct NarcResidentCache *NARC_ResidentCache(void);
+const char *NARC_Path(enum NarcID narcID);
+#endif
+
 #endif // POKEPLATINUM_NARC_H

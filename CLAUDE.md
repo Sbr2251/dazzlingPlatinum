@@ -14,6 +14,7 @@
   - never pass `NULL` for an integer parameter.
 - **Simulator (`libntr`) fixes:** edit inside `subprojects/libntr` and regenerate `tools/macos/patches/libntr.patch` with `git -C subprojects/libntr add -N . && git -C subprojects/libntr diff HEAD > tools/macos/patches/libntr.patch` (and verify with `git apply --check` against the revision pinned in `tools/macos/patches/REVISIONS`).
 - **Field script safety:** after editing field scripts, run `python3 tools/dazzling/test/static_checks.py` (which includes `check_script_targets` and catches invalid GoTo/Call targets, missing text labels, WaitFanfare hazards, and infinite self-loops).
+- **Live map reload:** `tools/dazzling/live.py run|build|watch` shows map, camera, script and text edits in the running game (the camera table stays in `field_camera_zones.c`; don't move it). C changes still need a full build, and lockstep uses `{"cmd":"reload_map"}` because polling would break determinism.
 - **Headless testing:** debug automation variables are listed in `README_macOS.md`, e.g. `SIM_DEBUG_FAST=1 SIM_DEBUG_IMPORT_SAVE=20:<save> SIM_DEBUG_KEYS=... SIM_DEBUG_SHOT_DIR=... SIM_DEBUG_EXIT_FRAME=...`.
 - When a change builds and passes checks, commit and push the branch so the owner can test it.
 

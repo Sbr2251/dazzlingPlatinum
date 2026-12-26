@@ -7,6 +7,10 @@
 
 #include "heap.h"
 
+#ifdef SDK_PORT
+#include "port/live_reload.h"
+#endif
+
 MapPropMaterialShape *MapPropMaterialShape_Alloc(void)
 {
     MapPropMaterialShape *propMatShp = Heap_Alloc(HEAP_ID_FIELD1, sizeof(MapPropMaterialShape));
@@ -17,6 +21,24 @@ MapPropMaterialShape *MapPropMaterialShape_Alloc(void)
 
 void MapPropMaterialShape_Load(const char *path, MapPropMaterialShape *propMatShp)
 {
+#ifdef SDK_PORT
+    // A live reload publishes the shapes it checked, and the rebuild reads
+    // those bytes rather than a disk file that may have moved since.
+    u32 publishedSize;
+    const u8 *published = LiveReload_MaterialShapeBytes(&publishedSize);
+    if (published != NULL) {
+        u16 idsLocatorsCount = (u16)(published[0] | (published[1] << 8));
+        u16 idsCount = (u16)(published[2] | (published[3] << 8));
+        int idsLocatorsSize = sizeof(MapPropMaterialShapeIDsLocator) * idsLocatorsCount;
+        int idsSize = sizeof(MapPropMaterialShapeIDs) * idsCount;
+        GF_ASSERT(4 + idsLocatorsSize + idsSize <= (int)publishedSize);
+        propMatShp->idsLocators = Heap_Alloc(HEAP_ID_FIELD1, idsLocatorsSize);
+        propMatShp->ids = Heap_Alloc(HEAP_ID_FIELD1, idsSize);
+        MI_CpuCopy8(published + 4, propMatShp->idsLocators, idsLocatorsSize);
+        MI_CpuCopy8(published + 4 + idsLocatorsSize, propMatShp->ids, idsSize);
+        return;
+    }
+#endif
     FSFile file;
     FS_InitFile(&file);
 

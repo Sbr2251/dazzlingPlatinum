@@ -58,6 +58,7 @@ struct NarcResidentCache {
     NarcResidentIndex **entries;
     size_t count;
     unsigned int liveGenerations;
+    size_t liveBytes; // archive bytes across every live generation, mapped or owned
     int forceHeap; // read every archive into heap memory, as the Windows build does
 };
 
@@ -90,6 +91,30 @@ int NarcResidentCache_ReloadPair(NarcResidentCache *cache, int idA, long long me
 int NarcResident_MemberView(const NarcResidentIndex *index, long long member, const uint8_t **bytes,
     uint32_t *size, char *error, size_t errorSize);
 unsigned int NarcResidentCache_LiveGenerations(NarcResidentCache *cache);
+size_t NarcResidentCache_LiveBytes(NarcResidentCache *cache);
+
+// The set-sized form of the pair reload, for live reload: stage and check
+// every candidate first (Stage above), verify each one still matches the
+// file on disk, then publish the whole set in one lock hold. Peek pins the
+// published generation without loading a missing one, which is what a
+// reload compares its candidates against. Publish takes the caller's
+// reference to each candidate and drops only the cache reference to the
+// generations they replace, so open handles keep their old bytes.
+NarcResidentIndex *NarcResidentCache_Peek(NarcResidentCache *cache, int id);
+int NarcResident_VerifyOnDisk(NarcResidentIndex *index);
+// retired is caller-owned scratch with room for count entries, so this
+// can't fail halfway through a generation.
+void NarcResidentCache_Publish(NarcResidentCache *cache, NarcResidentIndex **candidates,
+    NarcResidentIndex **retired, size_t count);
+int NarcResident_SameIdentity(const NarcFileIdentity *a, const NarcFileIdentity *b);
+int NarcResident_FileIdentity(const char *path, NarcFileIdentity *identity);
+
+// One loose file (the camera table, the prop material shapes) read the way
+// a snapshot archive is: an owned copy that only counts when the file stood
+// still for the whole read and still matches a fresh open afterwards. The
+// caller frees the bytes. Returns 0 and fills error on any trouble.
+int NarcResident_ReadFileSnapshot(const char *path, uint8_t **bytes, size_t *size,
+    NarcFileIdentity *identity, char *error, size_t errorSize);
 
 // Range checks never touch the destination. capacity is a byte count, or -1
 // when the caller cannot name one. Member reads stay inside their member;

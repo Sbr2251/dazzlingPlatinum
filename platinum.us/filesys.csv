@@ -187,6 +187,7 @@ res/graphics/battle/moves/anim_nclr.narc,/wazaeffect/effectclact/wepltt.narc
 res/moves/move_data.narc,/poketool/waza/pl_waza_tbl.narc
 res/prebuilt/poketool/waza/waza_tbl.narc,/poketool/waza/waza_tbl.narc
 res/field/maps/scr_seq.narc,/fielddata/script/scr_seq.narc
+camera_zones.dat,/fielddata/camera_zones.dat
 res/prebuilt/graphic/bag_gra.narc,/graphic/bag_gra.narc
 res/prebuilt/graphic/box.narc,/graphic/box.narc
 res/graphics/frontier/tower/records.narc,/graphic/btower.narc

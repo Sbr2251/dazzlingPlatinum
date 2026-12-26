@@ -45,6 +45,9 @@ BOOL MapHeaderData_SetWarpEventPos(FieldSystem *fieldSystem, u16 index, u16 x, u
 BOOL MapHeaderData_SetWarpEventDestHeaderID(FieldSystem *fieldSystem, u16 index, u16 destHeaderID);
 BOOL MapHeaderData_SetWarpEventDestWarpID(FieldSystem *fieldSystem, u16 index, u16 destWarpID);
 BOOL MapHeaderData_SetBgEventPos(FieldSystem *fieldSystem, u16 index, u16 x, u16 z);
+// Live reload refreshes encounters and init scripts without touching the
+// events buffer, which scripts may have edited in place.
+void MapHeaderData_ReloadInitScripts(FieldSystem *fieldSystem);
 void MapHeaderData_LoadWildEncounters(WildEncounters *data, enum MapHeaderID mapHeaderID);
 const WildEncounters *MapHeaderData_GetWildEncounters(const FieldSystem *fieldSystem);
 const u8 *MapHeaderData_GetInitScriptBytes(const FieldSystem *fieldSystem);
