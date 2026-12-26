@@ -98,7 +98,8 @@ BOOL ov5_021D433C(FieldSystem *fieldSystem, UnkStruct_ov5_021D432C *param1)
             card_door_nsbmd,
             pokecenter_inside_counter_door_nsbmd,
             hotel_grand_lake_door_nsbmd,
-            elevator_door_nsbmd
+            elevator_door_nsbmd,
+            prop_model_591_nsbmd, // the Eclipse Haven in Eterna City
         };
 
         param1->unk_20 = 0;
@@ -257,7 +258,8 @@ BOOL ov5_021D453C(FieldSystem *fieldSystem, UnkStruct_ov5_021D432C *param1)
             card_door_nsbmd,
             pokecenter_inside_counter_door_nsbmd,
             hotel_grand_lake_door_nsbmd,
-            elevator_door_nsbmd
+            elevator_door_nsbmd,
+            prop_model_591_nsbmd, // the Eclipse Haven in Eterna City
         };
 
         param1->unk_20 = 0;
@@ -737,7 +739,8 @@ void DoorAnimation_FindDoorAndLoad(FieldSystem *fieldSystem, const int x, const 
         card_door_nsbmd,
         pokecenter_inside_counter_door_nsbmd,
         hotel_grand_lake_door_nsbmd,
-        elevator_door_nsbmd
+        elevator_door_nsbmd,
+        prop_model_591_nsbmd, // the Eclipse Haven in Eterna City
     };
 
     TerrainCollisionHitbox_Init(x, z, -1, 0, 3, 1, &hitbox);

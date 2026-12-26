@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import math
+import struct
 import sys
 from pathlib import Path
 
@@ -480,15 +481,20 @@ def textures():
     for y in range(32):
         for x in range(32):
             water.p(x,y,3 if (x//8+y//6)%3==0 else 2)
-    for x,y,w in ((3,6,7),(18,4,5),(8,15,9),(22,18,6),(4,25,6),(17,28,8)):
-        water.r(x,y,w,1,5).r(x+1,y+1,w-2,1,4)
-    out["etn_water"] = kit.tex(water.a, "2c5a78 3a7094 4882a4 5892b0 84b4c8 c0e0ea")
+    out["etn_water"] = kit.tex(water.a, "1d4258 265a76 326c8c 3d7a9c 5a94b0 8ab8cc")
     broken = Px(64, 64)  # setts breaking up into dirt, denser at the right
     for y in range(64):
         for x in range(64):
             if x//8 >= 3 + ((y//8)*3) % 3:
                 broken.p(x, y, _slab(x, y) + 1)
     out["etn_broken"] = kit.tex(broken.a, "000000 " + " ".join(ROAD.split()[:15]), "cut")
+    patch = Px(64, 32)
+    for y in range(32):
+        for x in range(64):
+            d=((x-31.5)/30)**2+((y-15.5)/14)**2 + ((x*7+y*13)%9-4)*.035
+            if d<1: patch.p(x,y,2 if (x//6+y//5)%3 else 1)
+            if d<.75 and (x*5+y*11)%29==0: patch.p(x,y,3)
+    out["etn_patch"] = kit.tex(patch.a, "000000 5da463 73c984 4a8a52", "cut")
     col = Px(16, 16)  # plain colours, four by four
     for i in range(16):
         col.r((i % 4) * 4, (i // 4) * 4, 4, 4, i)
@@ -565,8 +571,10 @@ def _haven_yard(p):
     p.box("etn_lamp", .30, .34, .30, 7.60, 18.35, 8.45)
     p.box("etn_col", .38, .05, .38, 7.94, 18.35, 8.45, cell=0)
 
-    p.flat("etn_flag", 16.75, 7.9, 18.25, 11.6, GROUND + .03, rate=.5)  # street to door, under the cut trees
+    p.flat("etn_flag", 16.75, 7.5, 18.25, 12.6, GROUND + .03, rate=.5)  # street to door, under the cut trees
     p.flat("etn_flag", 12.4, 9.9, 17.2, 10.7, GROUND + .032, rate=.5)  # and along to the noticeboard
+    for x in (16.7,18.3): p.box("etn_wood",.14,2.3,.16,GROUND,x,7.42)
+    p.box("etn_wood",1.8,.16,.16,8.3,17.5,7.42)
     # Windows: the lounge and the food store downstairs, two bedrooms above, one on each flank.
     _window(p, 15.95, 6.42, 7.54, 1.22, 1.08, 0)
     _window(p, 19.05, 6.42, 7.54, 1.22, 1.08, 1)
@@ -579,6 +587,9 @@ def _haven_yard(p):
     for x in (15.95, 19.05):  # flower boxes somebody waters
         p.box("etn_wood", 1.1, .18, .24, 6.24, x, 7.62)
         p.box("etn_flowers", 1.04, .10, .20, 6.42, x, 7.62, top="etn_flowers")
+    for x, sg in ((15.02,-1),(19.98,1)):  # cream band wraps both cheeks
+        p.quad("etn_col",(x,9.9,7.2),(x,8.6,7.2),(x,8.6,4.2),(x,9.9,4.2),[(.7,.7),(.7,.8),(.8,.8),(.8,.7)],(sg,0,0)) if sg>0 else p.quad("etn_col",(x,9.9,4.2),(x,8.6,4.2),(x,8.6,7.2),(x,9.9,7.2),[(.7,.7),(.7,.8),(.8,.8),(.8,.7)],(sg,0,0))
+        p.quad("etn_win",(x+.05*sg,9.6,6.2),(x+.05*sg,8.8,6.2),(x+.05*sg,8.8,5.2),(x+.05*sg,9.6,5.2),[(0,0),(0,1),(.5,1),(.5,0)],(sg,0,0))
     _front(p, "etn_mark", 17.12, 17.88, 10.18, 10.94, 7.05)  # one small mark, not a logo wall
 
     # Supplies by the east wall: crates with shipping labels, and blankets that have plainly been folded by somebody.
@@ -632,8 +643,8 @@ def _statue(p):
     _standing_stone(p, 4.35, 18.75, 2.35, 0)
     _standing_stone(p, 10.65, 18.75, 1.95, 0)
     _front(p, "etn_plaque", 6.92, 8.08, 8.98, 9.56, 13.56)
-    _lantern(p, 6.4, 13.2, y=8.0, s=1.45)
-    _lantern(p, 8.6, 13.2, y=8.0, s=1.45)
+    _lantern(p, 6.4, 13.2, y=8.0, s=2.0)
+    _lantern(p, 8.6, 13.2, y=8.0, s=2.0)
 
 
 # ---------------------------------------------------------------- the building itself
@@ -717,7 +728,43 @@ def haven_textures():
     old, (mine_t, mine_p) = nsbtx.parse(PROP_TEX.read_bytes()), _haven_pictures()
     texs = [mine_t.get(t["name"], t) for t in old["textures"] if t["name"] != "etn_oval"]
     pals = [mine_p.get(q["name"], q) for q in old["palettes"] if q["name"] != "etn_oval"]
-    return nsbtx.build(texs + [mine_t["etn_oval"]], pals + [mine_p["etn_oval"]])
+    texs=[t for t in texs if t["name"]!="etn_hdoor"]; pals=[q for q in pals if q["name"]!="etn_hdoor"]
+    dt,dp=_door_picture(); return nsbtx.build(texs + [mine_t["etn_oval"],dt], pals + [mine_p["etn_oval"],dp])
+
+
+def _door_picture():
+    px=Px(32,32,2)
+    for x in range(32): px.r(x,0,1,32,1 if x%5==0 else 3 if x%5==2 else 2)
+    px.r(15,0,2,32,0).frame(1,2,13,12,0,1).frame(18,2,13,12,0,1).frame(1,18,13,12,0,1).frame(18,18,13,12,0,1)
+    px.disc(13,16,1.6,4).disc(19,16,1.6,4)
+    t={"name":"etn_hdoor","fmt":3,"w":32,"h":32,"c0":0,"data":(px.a[:,::2]|px.a[:,1::2]<<4).astype("uint8").tobytes()}
+    cols=[nsbtx.bgr555(c) for c in kit.hexes("2c2019 57402e 7a5a3c 93704e c98a4d")]
+    return t,{"name":"etn_hdoor","colors":cols+[cols[-1]]*11,"pltt4":0}
+
+def door_files():
+    """Prop 591: copy of yellow door 438, own wooden picture, same animation entry."""
+    src=(ROOT/"res/field/props/models/yellow_wooden_door.nsbmd").read_bytes()
+    bmd=nsbmd.parse_bmd(src); m=bmd["models"][0]
+    for q in m["materials"]: q["texture"]=q["palette"]="etn_hdoor"
+    for bind in (m["tex_bind"],m["pltt_bind"]):
+        for e in bind: e["name"]="etn_hdoor"
+    t,pal=_door_picture()
+    model=nsbmd.build_bmd([m],tex0=nsbtx.build([t],[pal]),version=bmd["version"])
+    # animation list / matshp, following machines.py prop 590
+    al=ROOT/"res/prebuilt/arc/bm_anime_list.narc"; h,b,files=kit.narc.read_files(al)
+    files=files+[files[438]] if len(files)==591 else files[:591]+[files[438]]+files[592:]
+    mp=ROOT/"res/prebuilt/fielddata/build_model/build_model_matshp.dat"; d=mp.read_bytes()
+    n,k=struct.unpack_from("<HH",d); rows=[struct.unpack_from("<HH",d,4+4*i) for i in range(n)]
+    rows=rows+[(0,0xFFFF)] if n==591 else rows[:591]+[(0,0xFFFF)]+rows[592:]
+    mat=struct.pack("<HH",len(rows),k)+b"".join(struct.pack("<HH",*q) for q in rows)+d[4+4*n:]
+    out={ROOT/"res/field/props/models/prop_model_591.nsbmd":model,al:kit.narc.build(h,b,files),mp:mat}
+    for path,line in ((ROOT/"res/field/props/models/map_prop_models.order","prop_model_591.nsbmd\n"),
+                      (ROOT/"res/field/props/models/meson.build","    'prop_model_591.nsbmd',\n")):
+        txt=path.read_text()
+        if "prop_model_591" not in txt:
+            txt=txt.replace("    'prop_model_590.nsbmd',\n","    'prop_model_590.nsbmd',\n"+line) if "meson" in path.name else txt+line
+        out[path]=txt.encode()
+    return out
 
 # ---------------------------------------------------------------- putting it together
 REPAINT = {"c4_road": "etn_stone", "c4_road_u": "etn_edgen", "c4_road_d": "etn_edges", "c4_road_l": "etn_edgew",
@@ -747,14 +794,8 @@ def _repaint(chunk, defs, p, map_id):
                 for i in f:
                     x, _, z = me["positions"][i]
                     me["uvs"][i] = [x/2, z/2]
-            lake = next((m for m in chunk.materials.values() if m["texture"]=="lake"), defs["etn_water"])
-            chunk.materials[me["material"]] = {**lake, "name": me["material"]}
+            chunk.materials[me["material"]] = {**defs["etn_water"], "name": me["material"]}
             continue
-        if map_id == "044" and "road" in old:
-            # The cycle shop's detached cobble pad goes back to grass below.
-            me["quads"] = [f for f in me.get("quads", []) if not (
-                min(me["positions"][i][0] for i in f) >= 18.9 and 19.9 < min(me["positions"][i][2] for i in f) < 24.1
-                and max(me["positions"][i][2] for i in f) <= 24.1)]
 
         if old in ("c4_road_u", "c4_road_d", "c4_road_l", "c4_road_r"):
             for f in me.get("quads", []):
@@ -836,6 +877,29 @@ def _cover(chunk, map_id):
     assert not holes, f"MAP_{map_id}: no ground under {holes}"
 
 
+def _plateau(chunk, p, spots):
+    """Clone town small-tree faces onto cliff tops, with grass patches."""
+    src=[]
+    for me in chunk.meshes:
+        if chunk.materials[me["material"]]["texture"] in ("g1_treea","g1_treeb"):
+            src.append(me)
+    if not src: return
+    base=min(me["positions"][i][0] for me in src for f in me["quads"][:1] for i in f)
+    for x,z,y in spots:
+        p.flat("etn_patch",x-1.6-(x%3)*.2,z-1.1,x+1.6+(z%3)*.2,z+1.1,y+.02,[(0,0),(0,1),(1,1),(1,0)],div=(1,1))
+        for me in src:
+            f0=me["quads"][0]; ps=[me["positions"][i] for i in f0]
+            dx,dz=x-(min(q[0] for q in ps)+1),z-sum(q[2] for q in ps)/4
+            dy=y-6.0
+            for f in me["quads"][:2]:
+                nf=[]
+                for i in f:
+                    me["positions"].append([me["positions"][i][0]+dx,me["positions"][i][1]+dy,me["positions"][i][2]+dz])
+                    for k in me:
+                        if k not in ("positions","quads","tris","material") and isinstance(me[k],list) and len(me[k])==len(me["positions"])-1: me[k].append(me[k][i])
+                    nf.append(len(me["positions"])-1)
+                me["quads"].append(nf)
+
 def build(map_id, defs):
     chunk = city_kit.Chunk(map_id)
     p = kit.Piece(defs)
@@ -843,19 +907,20 @@ def build(map_id, defs):
     if map_id == "044":
         assert _take_out_hedges(chunk, {(12, 9), (13, 9), (20, 9), (21, 9), (22, 9), (23, 9)}) == 6
         _haven_yard(p)
-        p.flat("ngrass", 18.9, 20, 30, 24, GROUND + .015, rate=1)  # the cycle pad, grass again
-        [p.flat("etn_tuft", x, z, x+2, z+1.4, GROUND+.05, [(0,0),(0,1),(1,1),(1,0)], div=(1,1)) for x,z in ((20,20.5),(24,21.5),(27.5,20.3),(22,22.3),(26,22.5))]
+        p.flat("etn_stone", 8, 21, 15, 23.2, GROUND+.035, rate=.25)  # west island joins street
+        p.flat("etn_broken", 1, 20.6, 4.6, 23.6, GROUND+.04, [(0,0),(0,1),(1,1),(1,0)], div=(1,1))
+        for x,z in ((22.5,27.5),(17.5,18.5)): p.flat("etn_flag",x-.8,z,x+.8,z+1,GROUND+.04,rate=.5)
+        for x,z in ((8.5,13.5),(18.5,13.5)): _lantern(p,x,z,s=1.5)
         for x, z in ((17.5, 18.35), (22.5, 18.35), (22.5, 27.35), (28.5, 9.35)):
             _doorstep(p, x, z)
         for prop in chunk.props:  # the Haven stops using a Pokemon Center door
             if prop["model"] == 70 and prop["pos"][2] < 0:
-                prop["model"] = 438
+                prop["model"] = 591
                 prop["pos"] = [round((18.125 - 16) * 65536), round(7.02 * 65536), round((7.30 - 16) * 65536)]
     elif map_id == "046":
         chunk.drop(lambda mat, mid, c: chunk.materials[mat]["texture"] in ("lgreen", "lgreenp"))
         _statue(p)
         _doorstep(p, 7.5, 25.35)
-        p.flat("etn_flag", 6.9, 25.6, 8.1, 29.5, GROUND + .03, rate=.5)
         for x, z, y in ((4,12,8.0),(11,14,8.0),(24,19,6.0),(6,24,6.0)):
             p.flat("etn_tuft", x-1, z-.7, x+1, z+.7, y+.035, [(0,0),(0,1),(1,1),(1,0)], div=(1,1))
         chunk.drop(lambda mat, mid, c: chunk.materials[mat]["texture"] == "ngrass" and 25.5 < mid[0] < 28.5 and 4.5 < mid[2] < 6.5)
@@ -865,8 +930,15 @@ def build(map_id, defs):
     else:
         for x, z in ((21.5, 4.35), (27.5, 4.35), (10.5, 18.35), (24.5, 18.35)):
             _doorstep(p, x, z)
-        p.flat("etn_stone", 15.2, 19, 17.8, 24.5, GROUND + .04, rate=.25)
+        p.flat("etn_stone", 15.0, 18, 18.0, 25.8, GROUND + .04, rate=.25)
         p.flat("ngrass", 12, 29.5, 22, 32, GROUND + .02, rate=1)  # the city's grass, right up to the gate
+    if map_id=="044":
+        for me in chunk.meshes:
+            if "tree" in chunk.materials[me["material"]]["texture"]:
+                me["quads"]=[f for f in me["quads"] if not (14<sum(me["positions"][i][0] for i in f)/len(f)<19 and 5.5<sum(me["positions"][i][2] for i in f)/len(f)<8.5)]
+    _plateau(chunk,p,{"044":[(3.5,1.5,7),(1.5,5,7),(4,9.5,8),(2,12.5,7),(4.5,28,7),(2,30.5,7),(30.5,1.5,7)],
+      "046":[(7,1.5,7),(12,2,8),(17,1.5,7),(22,2,8),(26,2,8),(30.5,8,7),(30.5,14,7),(30.5,26,7)],
+      "045":[(2,2,7),(5,7.5,7),(4,14,8),(4,21,8),(5,27,8),(8,29,8),(24,26,8),(28,27,8),(28,30.5,8)]}[map_id])
     chunk.add(p)
     _cover(chunk, map_id)
     return chunk.pack()
@@ -885,7 +957,7 @@ def main():
         out = {ROOT / city_kit.SETS.format(SET): blob,
                ROOT / "res/prebuilt/data/fldtanime.narc": city_kit.moving_pictures(moving, PREFIX),
                HAVEN: haven_model(), PROP_TEX: haven_textures()}
-        out.update({ROOT / city_kit.DATA.format(m): build(m, defs) for m in CHUNKS})
+        out.update({ROOT / city_kit.DATA.format(m): build(m, defs) for m in CHUNKS}); out.update(door_files())
         city_kit.write_or_check(out, args.check)
 
 

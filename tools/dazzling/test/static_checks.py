@@ -1364,6 +1364,50 @@ def check_map_texture_sets(root):
     return errs
 
 
+# Platinum's own slip, on Route 215.
+MISSING_MAP_PROPS = {("MAP_071", "prop_model_044_nsbmd")}
+
+
+def check_map_prop_models(root):
+    """Every prop a map places must be in its area's model set, or the game draws an
+    empty box in its place, and a door that isn't there stops the game when opened."""
+    maps = os.path.join(root, "res/field/maps")
+    order = os.path.join(root, "res/field/props/models/map_prop_models.order")
+    if not os.path.exists(os.path.join(maps, "groups.json")) or not os.path.exists(order):
+        return []
+    sys.path.insert(0, os.path.join(root, "tools/lake_verity"))
+    import mapdata
+
+    def load(path):
+        with open(os.path.join(root, path), encoding="utf-8") as f:
+            return json.load(f)
+
+    with open(order, encoding="utf-8") as f:
+        names = [line.strip().replace(".", "_") for line in f if line.strip()]
+    area = {}
+    for path in glob.glob(os.path.join(maps, "*", "header.json")):
+        area[f"MAP_HEADER_{os.path.basename(os.path.dirname(path)).upper()}"] = load(path).get("areaData")
+    props, sets, errs = {}, {}, set()
+    for g in load("res/field/maps/groups.json"):
+        for z, row in enumerate(g["maps"]):
+            for x, m in enumerate(row):
+                a = area.get(g["headers"][z][x] if g.get("headers") else g.get("header"))
+                if m == "MAP_NONE" or not a:
+                    continue
+                if m not in props:
+                    with open(os.path.join(root, f"res/field/mapmodels/data/map_data_{m[4:]}.bin"), "rb") as f:
+                        props[m] = {p["model"] for p in mapdata.read_props(mapdata.unpack(f.read())["props"])}
+                if a not in sets:
+                    data = load(f"res/field/area_data/{a}.json")
+                    key = next(k for k in data if "prop" in k.lower() and "model" in k.lower() or k == "mapPropSet")
+                    sets[a] = data[key], set(load(f"res/field/props/model_sets/{data[key]}.json")["mapPropModels"])
+                for p in props[m]:
+                    name = names[p] if p < len(names) else f"prop {p}"
+                    if p and name not in sets[a][1] and (m, name) not in MISSING_MAP_PROPS:
+                        errs.add(f"map_prop_models: {m} ({a}) places {name}, which {sets[a][0]} lacks")
+    return sorted(errs)
+
+
 def check_wide_save(root):
     """tools/dazzling/test/test_wide_save.py owns the geometry and invariants."""
     import subprocess
@@ -1398,6 +1442,7 @@ CHECKS = {
     "saved_objects": check_saved_objects,
     "terrain_bounds": check_terrain_bounds,
     "map_texture_sets": check_map_texture_sets,
+    "map_prop_models": check_map_prop_models,
     "canalave_harbor_trees": check_canalave_harbor_trees,
     "poketch_unload": check_poketch_unload,
     "dialogue_scroll": check_dialogue_scroll,

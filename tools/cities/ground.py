@@ -129,6 +129,10 @@ PALETTE_FIXES = {
     ("sandset", 10): "c8a473",      # path pebbles
     ("beach", 3): "e3c793",         # sand grains
     ("g1_treea_pl", 0): "2f4a34",   # a transparent slot Platinum left neon
+    # Platinum's tree shadow is a saturated teal strip beside the muted lawn; these are the
+    # lawn's own tones in shade, so the ground under trees reads as shaded grass
+    ("tshadow", 0): "557f5e", ("tshadow", 1): "4d7356", ("tshadow", 2): "45684e",
+    ("tshadow", 3): "5f8a66", ("tshadow", 4): "3d5f47",
 }
 
 def _hex(colour):
@@ -218,8 +222,10 @@ def _texels(name, tex):
         for y in range(16):
             for x in range(16):
                 neighbours = [idx[(y + dy) % 16][(x + dx) % 16] for dy in (-1, 0, 1) for dx in (-1, 0, 1) if dx or dy]
-                if idx[y][x] == 13 and 13 not in neighbours:
-                    idx[y][x] = 10
+                if idx[y][x] == 13:
+                    idx[y][x] = 10  # plateau tops about 40% calmer at the wide camera
+                elif idx[y][x] == 10 and (x+y) % 2:
+                    idx[y][x] = 11
         rng = random.Random(43)                          # small stones and scrub, at the trees' scale
         for _ in range(22):
             x, y = rng.randint(0, 15), rng.randint(0, 15)
@@ -528,15 +534,6 @@ def _clump(p, mat, x, y, z, w, h, seed=0, shade=True, shade_mat="gnd_shade"):
             _card(p, mat, w * (1, .88, .76)[k], h * (1, .92, .84)[k], yaw + seed * 13, flip=(k + seed) % 2 == 0)
 
 
-def _driftwood(p, x, y, z, yaw, length=1.9):
-    with p.at(x, y, z, yaw=yaw):
-        p.flat("gnd_shade", -length * .55, -.3, length * .55, .34, .012,
-               uv=[(0, 0), (0, 1), (1, 1), (1, 0)], div=(1, 1))
-        with p.at(0, .13, 0, pitch=90):
-            p.tube("gnd_wood", [(.05, -length / 2), (.13, -length * .3), (.15, 0), (.11, length * .32),
-                                (.04, length / 2)], n=8, rate=(.25, .5))
-        with p.at(length * .22, .2, .05, yaw=38, pitch=68):
-            p.tube("gnd_wood", [(.07, 0), (.05, .34), (.02, .62)], n=7, rate=(.25, .5))
 
 def twinleaf(defs):
     """MAP_000 from Platinum's chunk: a stone pond bank with reeds, tidy garden fences, and flowers.
@@ -674,12 +671,13 @@ def _west_path(p, defs):
             taper = min(1.0, .45 + arc[i] / 1.6)          # worn in at the sign, full width in town
             rows[label].append((x, .02 if "core" in label else .014,
                                 z + offset * taper * math.hypot(1, slope)))
-    _strip(p, "gnd_pathedge", (rows["edge_n"], rows["core_n"]),
-           ([(a / 2, .883) for a in arc], [(a / 2, .508) for a in arc]))
+    edge_end = max(i for i, (x, _) in enumerate(centres) if x <= 2.8) + 1
+    _strip(p, "gnd_pathedge", (rows["edge_n"][:edge_end], rows["core_n"][:edge_end]),
+           ([(a / 2, .883) for a in arc[:edge_end]], [(a / 2, .508) for a in arc[:edge_end]]))
     _strip(p, "gnd_path", (rows["core_n"], rows["core_s"]),
            ([(q[0], q[2]) for q in rows["core_n"]], [(q[0], q[2]) for q in rows["core_s"]]))
-    _strip(p, "gnd_pathedge", (rows["core_s"], rows["edge_s"]),
-           ([(a / 2, .508) for a in arc], [(a / 2, .883) for a in arc]))
+    _strip(p, "gnd_pathedge", (rows["core_s"][:edge_end], rows["edge_s"][:edge_end]),
+           ([(a / 2, .508) for a in arc[:edge_end]], [(a / 2, .883) for a in arc[:edge_end]]))
 
 
 def sandgem(defs):
@@ -707,34 +705,47 @@ def shore(defs):
     faces, because foam that followed those faces only ever exposed the tiles. Platinum's hamabe
     slope goes, and three nested meshes take its place: dry sand up to the curve, a wet-sand band
     about 0.6 tiles wide outside it, then shallow water fading into the real sea over about 1.5
-    tiles, with thin broken foam exactly on the curve. Bands offset along the curve's normal,
+    tiles, with thin broken foam exactly on the curve. The wet bank sits on the land side, so
+    the water itself is flat at sea level and covers every surfable tile. Bands offset along the curve's normal,
     so they keep their true width round the inlet's steep sides instead of streaking south, and the straight coast carries a
     gentle wave and ends behind the cliffs at both chunk borders. South of the bay, Route 219's
     own shore keeps Platinum's faces."""
     c = city_kit.Chunk("008")
     _sand_tree_bases(c, defs)
-    dropped = c.drop(lambda mat, mid, corners: mat.startswith("hamabe") and max(q[2] for q in corners) <= 16)
-    assert dropped > 20, dropped
-    stock = ((0, 15), (13, 15), (13, 13), (14, 12), (14, 10), (15, 9), (18, 9), (18, 10),
-             (19, 11), (20, 12), (20, 15), (32, 15))
-    ctrl = ((-3, 15.0), (0, 15.05), (5, 15.22), (9, 14.9), (11.6, 15.06), (12.7, 14.72), (13.25, 13.85),
-            (13.75, 12.4), (14.15, 11.15), (14.65, 9.9), (15.3, 9.35), (17.5, 9.38),
-            (18.55, 10.5), (19.4, 11.9), (19.9, 13.4), (20.4, 14.68), (21.4, 15.02), (23, 15.18),
-            (27, 14.92), (32, 15.12), (35, 15.05))
-
-    def stock_distance(x, z):
-        best = 99.0
-        for (ax, az), (bx, bz) in zip(stock, stock[1:]):
-            vx, vz = bx - ax, bz - az
-            t = max(0.0, min(1.0, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz)))
-            best = min(best, math.hypot(x - ax - vx * t, z - az - vz * t))
-        return best
-
+    # The curve IS the foam line, anchored between the last land centre and the first water
+    # centre in each column. An earlier version anchored the dry sand instead, and the wet
+    # band then pushed the visible water more than a tile into the bay, so surfing took the
+    # player onto dry sand.
+    ctrl = ((-3, 15.0), (0, 15.05), (5, 15.18), (9.5, 14.95), (11.5, 15.0), (12.5, 14.6),
+            (13.5, 12.0), (14.5, 9.2), (15.5, 9.0), (17.5, 9.1), (18.5, 10.0), (19.5, 11.0),
+            (20.5, 13.5), (21.5, 14.8), (23, 15.12), (27, 14.92), (32, 15.1), (35, 15.05))
+    # Platinum's flat beach can't stay under the bank, or its square edge floats over the
+    # slope. The faces that touch the shore go, and the dry sand below is redrawn back to
+    # exactly the north edge each one had.
+    beach = []
+    for me in c.meshes:
+        if me["material"].startswith("beach_lm"):
+            for f in me["quads"] + me["tris"]:
+                q = [me["positions"][i] for i in f]
+                if max(a[2] for a in q) <= 15 and any(a[2] >= _smooth(ctrl, a[0]) - 1.2 for a in q):
+                    beach.append((min(a[0] for a in q), min(a[2] for a in q), max(a[0] for a in q)))
+    dropped = c.drop(lambda mat, mid, corners:
+                     (mat.startswith("hamabe") and max(q[2] for q in corners) <= 16)
+                     or (mat.startswith("beach_lm") and max(q[2] for q in corners) <= 15
+                         and any(q[2] >= _smooth(ctrl, q[0]) - 1.2 for q in corners)))
+    assert dropped > 20 and beach, dropped
     xs = [-3 + i * .125 for i in range(305)]
     curve = [_smooth(ctrl, x) for x in xs]
-    # Collision still has to make sense, so the curve never strays half a tile from the stock steps.
-    worst = max(stock_distance(x, z) for x, z in zip(xs, curve) if 0 <= x <= 32)
-    assert worst <= .5, f"the shoreline strays {worst:.2f} tiles from Platinum's steps"
+    # Every water tile along the bay and the z878 coast shows water under its centre, and no
+    # land tile's centre is under water. Tiles south of the coast are Route 219's island, and
+    # blocked tiles are the rocks standing in the sea, so neither belongs in this check.
+    for z in range(17):
+        for x in range(32):
+            tile = c.permissions[z][x]
+            if tile == 21:
+                assert z + .5 > _smooth(ctrl, x + .5), f"water tile {(x + 160, z + 864)} shows sand"
+            elif tile in (0, 33):
+                assert z + .5 < _smooth(ctrl, x + .5), f"land tile {(x + 160, z + 864)} is under water"
     arc = [0.0]
     for i in range(len(xs) - 1):
         arc.append(arc[-1] + math.hypot(xs[i + 1] - xs[i], curve[i + 1] - curve[i]))
@@ -749,18 +760,18 @@ def shore(defs):
         return out
 
     p = kit.Piece(defs)
-    dry, line = row(-1.25, .012), row(0.0, .012)
+    line = row(-.7, .012)
+    dry = [(x, .012, min([b[1] for b in beach if b[0] <= x <= b[2]] or [z - 1.9]))
+           for x, z in zip(xs, curve)]
     _strip(p, "beach", (dry, line), ([(q[0], q[2]) for q in dry], [(q[0], q[2]) for q in line]))
-    deep_n, deep_s = row(.5, -.485), row(2.6, -.485)
+    deep_n, deep_s = row(0.0, -.485), row(3.2, -.485)
     _strip(p, "sea", (deep_n, deep_s),
            ([(q[0], q[2]) for q in deep_n], [(q[0], q[2]) for q in deep_s]))
-    bands = (("gnd_wetsand", row(0.0, .012), row(.8, -.46), 2),
-             ("gnd_shallow", row(.8, -.46), row(2.3, -.46), 2),
-             ("gnd_foam", row(.35, -.16), row(1.0, -.43), 4))
+    bands = (("gnd_wetsand", row(-.7, .012), row(0.0, -.46), 2),
+             ("gnd_shallow", row(0.0, -.46), row(1.5, -.46), 2),
+             ("gnd_foam", row(-.3, -.15), row(.35, -.43), 4))
     for mat, north, south, per in bands:
         _strip(p, mat, (north, south), ([(a / per, 0) for a in arc], [(a / per, 1) for a in arc]))
-    _driftwood(p, 21.2, 0, 13.6, -24, 2.1)               # on blocked sand east of the inlet
-    _driftwood(p, 9.2, 0, 11.2, 31, 1.5)
     c.add(p)
     return c.pack()
 
