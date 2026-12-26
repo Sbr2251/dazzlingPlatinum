@@ -57,6 +57,7 @@
 #include "overlay005/footprint_type.h"
 #include "overlay005/honey_tree.h"
 #include "overlay005/land_data.h"
+#include "overlay005/map_name_popup.h"
 #include "overlay005/map_object_anim_cmd.h"
 #include "overlay005/ov5_021D431C.h"
 #include "overlay005/ov5_021D5EB8.h"
@@ -2583,6 +2584,11 @@ static BOOL ScrCmd_CineCamReturn(ScriptContext *ctx)
 
     if (FieldCinematics_IsEnabled() == TRUE) {
         FieldCinematics_ReturnMove(fieldSystem, frames, (u8)easing);
+    }
+
+    // A city's welcome shot takes down the city's name as it starts, so it goes up again as the camera comes back.
+    if (MapHeader_IsOnMainMatrix(fieldSystem->location->mapHeaderID)) {
+        FieldSystem_RequestLocationName(fieldSystem);
     }
 
     return FALSE;
