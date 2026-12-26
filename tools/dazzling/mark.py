@@ -188,6 +188,28 @@ def find_game(game=None):
     raise MarkError("no game build found under " + ROOT + "; build one or pass --game")
 
 
+def build_difference(mark, binary):
+    """One line when this build is not the build that made the mark."""
+    try:
+        # An older binary does not know the flag and would simply start
+        # the game, so only ask a binary that carries it.
+        if b"--mark-build-info" not in open(binary, "rb").read():
+            return "This build predates --mark-build-info, so its revisions could not be compared."
+        proc = subprocess.run([binary, "--mark-build-info"], text=True,
+                              capture_output=True, timeout=10)
+        current = json.loads(proc.stdout.strip().splitlines()[-1])
+    except Exception as exc:
+        return f"This build's revisions could not be read ({exc}), so they were not compared."
+    made = mark.get("version") or {}
+    if (made.get("project_git"), made.get("libntr_git")) == \
+            (current.get("project_git"), current.get("libntr_git")):
+        return ""
+    return (f"Build differs: the mark came from game {made.get('project_git')} / "
+            f"simulator {made.get('libntr_git')}, and this build is game "
+            f"{current.get('project_git')} / simulator {current.get('libntr_git')}; "
+            "the picture or a replay can differ for that alone.")
+
+
 def _ini_value(value):
     return "true" if value is True else "false" if value is False else str(value)
 
@@ -295,8 +317,9 @@ def open_session(mark, name=None, game=None, renderer=None, replay=False):
                             f"`debug_repl.py stop {name}`, or pass --name.")
     config_dir = tempfile.mkdtemp(prefix="dz-mark-config-")
     sim_config, prj_config = write_configs(mark, config_dir)
+    binary = find_game(game)
     argv = [sys.executable, os.path.join(HERE, "debug_repl.py"), "start", name,
-            "--game", find_game(game), "--fast-boot", "--timeout", "120",
+            "--game", binary, "--fast-boot", "--timeout", "120",
             "--rtc", str(save.get("clock") or (mark.get("game") or {}).get("clock")),
             "--sim-config", sim_config, "--prj-config", prj_config]
     save_path = os.path.join(mark["_dir"], "save.sav")
@@ -308,6 +331,9 @@ def open_session(mark, name=None, game=None, renderer=None, replay=False):
     if proc.returncode != 0:
         raise MarkError(f"the session did not start: {proc.stderr.strip() or proc.stdout.strip()}")
     report = [f"Session {name} is open at {where(mark)}."]
+    difference = build_difference(mark, binary)
+    if difference:
+        report.append(difference)
     if save.get("present"):
         state, ready = wait_for_field(name)
         player = state.get("player") or {}
@@ -427,10 +453,14 @@ def open_window(mark, game=None):
         raise MarkError(f"{folder} already exists; close that copy and remove the folder first")
     os.makedirs(folder)
     for entry in os.listdir(build):
-        if entry in debug_repl.SKIP or entry.startswith(("meson-", "save.bin")) \
+        if entry in debug_repl.SKIP or entry == "firmware.bin" \
+                or entry.startswith(("meson-", "save.bin")) \
                 or entry.endswith((".p", ".log", ".app")):
             continue
         os.symlink(os.path.join(build, entry), os.path.join(folder, entry))
+    firmware = os.path.join(build, "firmware.bin")
+    if os.path.isfile(firmware):
+        shutil.copyfile(firmware, os.path.join(folder, "firmware.bin"))
     write_configs(mark, folder)
     env = dict(os.environ)
     for key in list(env):
@@ -439,14 +469,23 @@ def open_window(mark, game=None):
     save_path = os.path.join(folder, "save.bin")
     if save.get("present"):
         shutil.copyfile(os.path.join(mark["_dir"], "save.sav"), save_path)
-    env.update({"SIM_SAVE_PATH": save_path, "SIM_BOOT_DIRECT_SAVE": "1",
+    display = mark.get("display") or {}
+    if display.get("renderer"):
+        env["SIM_RENDERER"] = display["renderer"]
+    if "g2_gpu" in display:
+        env["SIM_G2_GPU"] = "1" if display["g2_gpu"] else "0"
+    env.update(mark.get("env") or {})
+    env.update({"SIM_SAVE_PATH": save_path, "SIM_WRITABLE_DIR": folder,
+                "SIM_BOOT_DIRECT_SAVE": "1",
                 "SIM_FIXED_RTC": str(save.get("clock") or (mark.get("game") or {}).get("clock"))})
     log = open(os.path.join(folder, "log.txt"), "ab")
     proc = subprocess.Popen([os.path.join(folder, os.path.basename(binary))], cwd=folder,
                             env=env, stdout=log, stderr=log, start_new_session=True)
     place = f"{save['map']} ({save['x']}, {save['z']})" if save.get("present") else "a fresh boot"
+    difference = build_difference(mark, binary)
     return (f"The game window is open on a copy of the mark (pid {proc.pid}, {folder}).\n"
-            f"It stands at {place} with the mark's "
+            + (difference + "\n" if difference else "")
+            + f"It stands at {place} with the mark's "
             "clock and settings. Saving there writes only that copy; the player's save and the "
             f"mark itself are untouched. Remove {folder} when you are done.")
 

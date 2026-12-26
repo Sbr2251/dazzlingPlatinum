@@ -166,6 +166,7 @@ typedef struct {
 static Snapshot sSnapshot;
 static FieldSystem *sSeenField;
 static BOOL sWasFree;
+static unsigned long long sSnapshotAttempts;
 
 static void ClockNow(char *out, size_t cap)
 {
@@ -212,6 +213,8 @@ static void ClearSnapshot(void)
 static BOOL TakeSnapshot(FieldSystem *fsys, const char *reason)
 {
     if (!SIM_Mark_Enabled() || BusyReason(fsys)) return FALSE;
+    sSnapshotAttempts++;
+    if (getenv("SIM_DEBUG_MARK_SNAPSHOT_FAIL")) return FALSE;   // the unsaveable-map test
     double t0 = NowMs();
     SaveData *copy = malloc(sizeof(SaveData));
     u8 *image = malloc(MARK_FLASH_SIZE);
@@ -283,7 +286,10 @@ void MarkGame_FrameHook(void)
         if (fsys) ClearSnapshot();
     }
     BOOL freeNow = fsys && !BusyReason(fsys);
-    if (freeNow && (!sWasFree || !sSnapshot.valid)) TakeSnapshot(fsys, "field became free");
+    // Once per free transition, even when it fails: a map with more
+    // objects than a save holds must not pay for a copy every frame.
+    // The next task, menu or fade hook tries again.
+    if (freeNow && !sWasFree) TakeSnapshot(fsys, "field became free");
     sWasFree = freeNow;
 }
 
@@ -497,8 +503,8 @@ int MarkGame_Capture(SimMarkGameCapture *out)
     Out o = { NULL, 0, 0 };
     Put(&o, "{\"app\":\"%s\",\"app_detail\":", app);
     if (detail) PutEscaped(&o, detail); else Put(&o, "null");
-    Put(&o, ",\"overlay\":%d,\"child_overlay\":%d,\"clock\":\"%s\",\"time_of_day\":%d,"
-            "\"busy\":", Headless_GetOverlay(), childOverlay, clock, (int)GetTimeOfDay());
+    Put(&o, ",\"overlay\":%d,\"child_overlay\":%d,\"clock\":\"%s\",\"time_of_day\":%d,\"snapshot_attempts\":%llu,"
+            "\"busy\":", Headless_GetOverlay(), childOverlay, clock, (int)GetTimeOfDay(), sSnapshotAttempts);
     if (busy) PutEscaped(&o, busy); else Put(&o, "null");
     Put(&o, ",\"fade_active\":%s,\"rng\":{\"lcrng\":%u},", Bool(!IsScreenFadeDone() || !BrightnessController_IsTransitionComplete(BRIGHTNESS_BOTH_SCREENS)), LCRNG_GetSeed());
     PutSettings(&o, fsys || battle ? save : NULL);

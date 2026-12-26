@@ -468,6 +468,10 @@ the Dot Artist: running it would change the save data in memory.
 state and copies the input ring; one worker thread writes everything, and
 the folder takes its final name only once every file is complete. A folder
 that cannot be written gives a clear toast and leaves nothing behind.
+Every exit and restart path, and iOS backgrounding, waits up to ten
+seconds for queued marks and notes, so marking a bug and quitting at once
+keeps the mark. The next mark clears temp folders whose process is gone,
+and leaves a live process's folder alone.
 `mark.json` records the timings. On Linux software GL the readback is the
 expensive part, around 5 ms of a 6 ms total, while a free-moment snapshot
 costs a few tenths of a millisecond. The per-frame work otherwise is one

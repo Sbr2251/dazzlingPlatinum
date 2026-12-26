@@ -30,6 +30,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -487,6 +488,71 @@ def test_interactive_path():
               f"{dark(pixels, w, 4)} dark pixels up top, against {dark(bmp, w2, 3)} in a screenshot")
 
 
+def test_quit_and_unsaveable():
+    # "Mark it, then quit", without lockstep: the exit lands on the very
+    # frame of the mark, while the worker is still writing. A dead run's
+    # temp folder goes away in the same run, and a live one's stays.
+    folder = tempfile.mkdtemp(prefix="dz-mark-quit-")
+    try:
+        build = os.path.dirname(os.path.abspath(GAME))
+        for entry in os.listdir(build):
+            if entry in ("save.bin", "sim_config.ini", "sim_config_prj.ini", "marks",
+                         "build.ninja", "log.txt") or entry.startswith(("meson-", "save.bin")) \
+                    or entry.endswith((".p", ".log", ".app")):
+                continue
+            os.symlink(os.path.join(build, entry), os.path.join(folder, entry))
+        open(os.path.join(folder, "sim_config.ini"), "w").write(
+            "[General]\nInternalResolutionScale=1\n")
+        shutil.copy(os.path.join(HERE, "fixtures", "fixture_field.sav"),
+                    os.path.join(folder, "save.bin"))
+        marks_root = os.path.join(folder, "marks")
+        dead = subprocess.Popen([sys.executable, "-c", "pass"])
+        dead.wait()
+        dead_tmp = os.path.join(marks_root, f".mark-tmp-{dead.pid}-1")
+        live_tmp = os.path.join(marks_root, f".mark-tmp-{os.getpid()}-1")
+        for tmp in (dead_tmp, live_tmp):
+            os.makedirs(tmp)
+            open(os.path.join(tmp, "picture.png"), "wb").write(b"half")
+        env = dict(os.environ, SIM_WATCHDOG_SEC="0", SIM_DEBUG_FAST="1", SIM_RENDERER="gl",
+                   SIM_G2_GPU="0", SIM_SAVE_PATH=os.path.join(folder, "save.bin"),
+                   SIM_BOOT_DIRECT_SAVE="1", SIM_DEBUG_MARK_FRAME="700",
+                   SIM_DEBUG_EXIT_FRAME="700", SIM_WRITABLE_DIR=folder)
+        env.pop("SIM_HEADLESS", None)
+        env.pop("SIM_CONTROL", None)
+        proc = subprocess.run([os.path.join(folder, os.path.basename(GAME))], cwd=folder,
+                              env=env, text=True, capture_output=True, errors="replace",
+                              timeout=300)
+        made = [n for n in os.listdir(marks_root) if not n.startswith(".")]
+        check("quit on the mark's own frame: the mark is whole",
+              len(made) == 1 and sorted(os.listdir(os.path.join(marks_root, made[0])))
+                  == ["input.json", "log.txt", "mark.json", "picture.png", "save.sav"],
+              f"{made} rc={proc.returncode} {(proc.stdout + proc.stderr)[-500:]}")
+        check("a dead run's temp folder goes, a live one's stays",
+              not os.path.exists(dead_tmp) and os.path.isdir(live_tmp))
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+    # A snapshot that cannot be taken is tried once when the field becomes
+    # free, not once a frame. The debug switch stands in for a map with
+    # more objects than a save holds.
+    with session("unsaveable", env={"SIM_WATCHDOG_SEC": "0",
+                                    "SIM_DEBUG_MARK_SNAPSHOT_FAIL": "1"}) as s:
+        s.boot()
+        s.step(300)
+        first = take(s, "unsaveable-first")
+        s.step(300)
+        second = take(s, "unsaveable-second")
+        attempts = (first["game"]["snapshot_attempts"], second["game"]["snapshot_attempts"])
+        check("unsaveable field: no retry per frame",
+              attempts[1] - attempts[0] == 1, f"attempts {attempts} over 300 free frames")
+        s.press("X", 10)
+        s.step(180)
+        menu = take(s, "unsaveable-menu")
+        check("unsaveable field: the next hook tries again",
+              menu["game"]["snapshot_attempts"] > attempts[1],
+              f"attempts {attempts[1]} then {menu['game']['snapshot_attempts']}")
+
+
 def test_title_and_new_game():
     with session("newgame", direct=False) as s:
         s.step(900)
@@ -549,6 +615,63 @@ def test_turned_off_and_tools(marks):
     check("mark.py: an ambiguous date says what matched",
           ambiguous.returncode == 1 and "matches 2 marks" in ambiguous.stderr, ambiguous.stderr)
 
+    # --window gets its own writable copy. A tiny stand-in binary lets
+    # the suite inspect the launch without needing a desktop; the real
+    # app window still needs the Mac check.
+    fake_build = os.path.join(OUT, "fake-build")
+    shutil.rmtree(fake_build, ignore_errors=True)
+    os.makedirs(fake_build)
+    with open(os.path.join(fake_build, "firmware.bin"), "wb") as f:
+        f.write(b"firmware")
+    fake = os.path.join(fake_build, "main")
+    with open(fake, "w", encoding="utf-8") as f:
+        f.write("#!/usr/bin/env python3\n"
+                "import json, os, time\n"
+                "json.dump({'pid': os.getpid(), 'cwd': os.getcwd(), 'env': dict(os.environ)}, "
+                "open('window.json', 'w'))\n"
+                "time.sleep(30)\n")
+    os.chmod(fake, 0o755)
+    window_folder = os.path.join(tempfile.gettempdir(), "dz-mark-window-house")
+    shutil.rmtree(window_folder, ignore_errors=True)
+    try:
+        report = mark_mod.open_window(marks["house"], fake)
+        for _ in range(100):
+            if os.path.exists(os.path.join(window_folder, "window.json")):
+                break
+            time.sleep(0.05)
+        launched = json.load(open(os.path.join(window_folder, "window.json")))
+        env = launched["env"]
+        copied = os.path.join(window_folder, "save.bin")
+        check("mark.py --window: a copy in its own writable folder",
+              launched["cwd"] == window_folder and env["SIM_SAVE_PATH"] == copied
+              and env["SIM_WRITABLE_DIR"] == window_folder
+              and env["SIM_BOOT_DIRECT_SAVE"] == "1" and "SIM_HEADLESS" not in env
+              and open(copied, "rb").read()
+                  == open(os.path.join(marks["house"]["_dir"], "save.sav"), "rb").read()
+              and os.stat(copied).st_ino
+                  != os.stat(os.path.join(marks["house"]["_dir"], "save.sav")).st_ino
+              and not os.path.islink(os.path.join(window_folder, "firmware.bin")),
+              report)
+        os.kill(launched["pid"], 9)
+    finally:
+        shutil.rmtree(window_folder, ignore_errors=True)
+
+    # A mark from another build says so when it opens.
+    check("mark.py open: the same build needs no warning",
+          mark_mod.build_difference(marks["house"], GAME) == "")
+    older = os.path.join(OUT, "older-build")
+    shutil.copytree(marks["house"]["_dir"], older, dirs_exist_ok=True)
+    changed = json.load(open(os.path.join(older, "mark.json")))
+    changed["version"]["project_git"] = "0000000000"
+    json.dump(changed, open(os.path.join(older, "mark.json"), "w"))
+    name = f"marktest-{os.getpid()}-older"
+    _, report = mark_mod.open_session(mark_mod.read_mark(older), name=name, game=GAME)
+    try:
+        check("mark.py open: a different build is named in one line",
+              "Build differs:" in report and "0000000000" in report, report.splitlines()[1])
+    finally:
+        debug_repl.socket_request(name, {"action": "stop"}, 10)
+
     # ReproSession starts from a mark too.
     from repro_lib import ReproSession
     build = os.path.dirname(os.path.abspath(GAME))
@@ -577,6 +700,7 @@ def main():
     test_determinism()
     marks = test_moments(args.require_follower)
     test_interactive_path()
+    test_quit_and_unsaveable()
     if not args.skip_new_game:
         test_title_and_new_game()
     test_turned_off_and_tools(marks)
