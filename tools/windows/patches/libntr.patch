@@ -1288,9 +1288,9 @@ index 5953505..ebfec2b 100644
      // perf-lifecycle hook: interval 2 records the 60 Hz policy on a 120 Hz
      // ProMotion swapchain; SDL GPU itself remains in VSYNC present mode.
      backend.SetSwapInterval(EffectiveSwapInterval());
-@@ -1776,14 +1796,21 @@ void *SIM_Render(void *arg) {
-         fflush(nullptr);
-         _exit(0);   // Cmd+Q / Quit / window close: skip static dtors racing live audio/PXI threads
+@@ -1888,14 +1908,21 @@ void *SIM_Render(void *arg) {
+         SIM_Mark_Request(0);   // Cmd+B on a Mac, Ctrl+B where Cmd is the Windows key
+         continue;
        }
 +      if (Event.type == SDL_EVENT_WINDOW_FOCUS_LOST) sKeyboardPad = {};
        if (Event.type == SDL_EVENT_KEY_DOWN && !Event.key.repeat &&
@@ -1310,7 +1310,7 @@ index 5953505..ebfec2b 100644
          if (Event.key.key == SDLK_E && !Event.key.repeat) SIM::Helpers::ExportSave();
          else if (Event.key.key == SDLK_I && !Event.key.repeat) SIM::Helpers::ImportSave();
          continue;
-@@ -1795,44 +1822,8 @@ void *SIM_Render(void *arg) {
+@@ -1907,44 +1934,8 @@ void *SIM_Render(void *arg) {
          if (WideActive() && !Event.key.repeat && (keyRead == SDLK_TAB || keyRead == SDLK_P) &&
              !WideSideBySideMenu()) {
            SIM_Layout_SetPanelOpen(!SIM_Layout_IsPanelOpen());
@@ -1907,4 +1907,4 @@ index 3f43b82..ed3d182 100644
 +    native: sdk_native
  )
  
- ############################################################
+ is_apple_sim = (host_machine.system() == 'darwin' and (build_target == 'linux' or build_target == 'ios'))

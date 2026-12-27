@@ -386,6 +386,12 @@ void BattleDisplay_InitTaskSetEncounter(BattleSystem *battleSys, BattlerData *ba
     yOffset = LoadPokemonSpriteYOffset(message->species, message->gender, monEncounterData->face, message->formNum, message->personality);
 
     PokemonSprite_LoadYOffset(battlerData->narc, &height, message->species);
+    // The SOS lead keeps its higher doubles Y anchor while standing alone.
+    // Leave room for Vespiquen's raised wing frame during the aura flare.
+    if (message->species == SPECIES_VESPIQUEN && battlerData->battler == BATTLER_ENEMY_1
+        && TotemBattle_UsesSosLayout(battleSys) && height > 6) {
+        height = 6;
+    }
     PokemonSprite_LoadXOffsetShadow(battlerData->narc, &shadowXOffset, message->species);
     PokemonSprite_LoadShadowSize(battlerData->narc, &shadowSize, message->species);
     PokemonSprite_LoadAnimFrames(battlerData->narc, &animFrames[0], message->species, battlerData->battlerType);
@@ -693,6 +699,15 @@ void BattleDisplay_InitTaskSetTrainerEncounter(BattleSystem *battleSys, BattlerD
     SysTask_Start(Task_SetTrainerEncounter, trainerEncounterData, 0);
 }
 
+// Gardenia has a pointing pose in her front animation, but no back sheet.
+// Mirror it for the Haven tag battle and use its own release point.
+enum { GARDENIA_PARTNER_THROW = 12 };
+
+static BOOL IsGardeniaPartner(int battlerType, int trainerClass)
+{
+    return battlerType == BATTLER_TYPE_PLAYER_SIDE_SLOT_2 && trainerClass == TRAINER_CLASS_LEADER_GARDENIA;
+}
+
 typedef struct TrainerThrowBallData {
     BattleSystem *battleSys;
     BattlerData *battlerData;
@@ -747,8 +762,10 @@ void BattleDisplay_InitTaskThrowTrainerBall(BattleSystem *battleSys, BattlerData
         trainerThrowBallData->backSpriteIdx = 0;
     } else {
         Trainer *trainer = BattleSystem_GetTrainer(battleSys, battlerData->battler);
+        int trainerClass = BattleDisplay_GetLinkTrainerClass(battleSys, battlerData->battler, trainer->header.trainerType);
         trainerThrowBallData->face = FACE_BACK;
-        trainerThrowBallData->backSpriteIdx = SpriteSystem_TrainerClassBackSpriteIndex(BattleDisplay_GetLinkTrainerClass(battleSys, battlerData->battler, trainer->header.trainerType));
+        trainerThrowBallData->backSpriteIdx = IsGardeniaPartner(battlerData->battlerType, trainerClass)
+            ? GARDENIA_PARTNER_THROW : SpriteSystem_TrainerClassBackSpriteIndex(trainerClass);
     }
 
     SysTask_Start(Task_ThrowTrainerBall, trainerThrowBallData, 0);
@@ -3466,6 +3483,14 @@ static void Task_ThrowTrainerBall(SysTask *task, void *data)
             { 0x7FFF, 0x7FFF },
             { 0x7FFF, 0x7FFF },
         },
+        [GARDENIA_PARTNER_THROW] = {
+            { 0x7FFF, 0x7FFF },
+            { 0x7FFF, 0x7FFF },
+            { 0x7FFF, 0x7FFF },
+            { 22, -28 },
+            { 0x7FFF, 0x7FFF },
+            { 0x7FFF, 0x7FFF },
+        },
     };
 
     battleType = BattleSystem_GetBattleType(trainerThrowBallData->battleSys);
@@ -3562,6 +3587,10 @@ static void Task_ThrowTrainerBall(SysTask *task, void *data)
         } else {
             ManagedSprite_SetAnimationFrame(trainerThrowBallData->battlerData->managedSprite, 0);
             ManagedSprite_SetAnim(trainerThrowBallData->battlerData->managedSprite, 1);
+            if (trainerThrowBallData->backSpriteIdx == GARDENIA_PARTNER_THROW) {
+                // Skip the long opponent introduction. Frame 3 is the throw cue.
+                ManagedSprite_SetAnimationFrame(trainerThrowBallData->battlerData->managedSprite, 3);
+            }
             ManagedSprite_SetAnimateFlag(trainerThrowBallData->battlerData->managedSprite, TRUE);
             trainerThrowBallData->state = 2;
         }
@@ -7728,13 +7757,17 @@ static ManagedSprite *BattleDisplay_NewManagedSpriteTrainer(BattleSystem *battle
     PaletteData *paletteData = BattleSystem_GetPaletteData(battleSys);
     int face;
 
-    if (side & BATTLER_THEM) {
+    BOOL gardeniaPartner = IsGardeniaPartner(battlerType, trainerClass);
+    if ((side & BATTLER_THEM) || gardeniaPartner) {
         face = FACE_FRONT;
     } else {
         face = FACE_BACK;
     }
 
     ManagedSprite *managedSprite = SpriteSystem_NewManagedSpriteTrainer(spriteSys, spriteMan, paletteData, x, y, trainerClass, face, battlerType, HEAP_ID_BATTLE);
+    if (gardeniaPartner) {
+        ManagedSprite_SetFlipMode(managedSprite, TRUE);
+    }
 
     return managedSprite;
 }

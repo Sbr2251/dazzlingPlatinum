@@ -1828,6 +1828,7 @@ static void SetTexMtx(StageArena *arena, const StageMesh *mesh, int bg3X, int bg
 static void DrawArena(StageArena *arena, const MtxFx43 *view, const MtxFx44 *projection)
 {
     int platformOffset[2];
+    BOOL drawingPlatforms = FALSE;
     int bg3X = 0, bg3Y = 0;
     int side, i;
 
@@ -1869,6 +1870,20 @@ static void DrawArena(StageArena *arena, const MtxFx43 *view, const MtxFx44 *pro
 
         if (mesh->flags & (BATTLE_STAGE_MESH_FOLLOW_BG3_SCROLL | BATTLE_STAGE_MESH_SCROLL)) {
             SetTexMtx(arena, mesh, bg3X, bg3Y);
+        }
+
+        // BuildArena appends the platform piece after the backdrop. The
+        // simulator truncates z/w to 1/0x4000 before interpolation. In the
+        // narrow arena depth range the floor and disc can land in the same
+        // depth bin, cutting horizontal gaps through the disc. Pull just the
+        // platforms forward two bins without moving their screen anchors.
+        if (!drawingPlatforms && (mesh->flags & (BATTLE_STAGE_MESH_FOLLOW_PLATFORM_PLAYER | BATTLE_STAGE_MESH_FOLLOW_PLATFORM_ENEMY))) {
+            MtxFx44 platformProjection = *projection;
+            platformProjection._22 -= platformProjection._23 / 0x2000;
+            G3_MtxMode(GX_MTXMODE_PROJECTION);
+            G3_LoadMtx44(&platformProjection);
+            G3_MtxMode(GX_MTXMODE_POSITION_VECTOR);
+            drawingPlatforms = TRUE;
         }
 
         G3_PushMtx();

@@ -18,9 +18,9 @@
 // rect (the main engine cannot draw outside 256x192; the wide margin is
 // 3D-only in the composite) and the bottom panel is suppressed.
 //
-// Gen 5 battles (the 3D scene; layout A, battle_gen5_layout.h): the pixel and HD menus stack
-// in the command panel, the right 86 px of the 342 px canvas (PANEL_* below), and the touch /
-// click hit tests use the same rects.
+// The Gen 5 scene uses the corner menu in battle_gen5_layout.h. The
+// original arena with HD buttons uses PANEL_* below, since the opponent
+// stands farther right. Each layout shares its draw and hit-test rects.
 
 #include "battle/battle_gen5_cam.h"
 #include "battle/battle_gen5_dialogue.h"
@@ -107,21 +107,19 @@
 #define WIDE_HUD_YESNO_X 32
 #define WIDE_HUD_YESNO_W 11
 
-// Legacy wide HD HUD (no 3D scene; sim_hud_hd.h): its menus stack in an 80 px column at the
-// canvas's right edge. Gen 5 / 3D battles use the compact corner HUD (CG_* below) in both HUD
-// styles, pixel and HD.
-#define PANEL_INNER_X 259
-#define PANEL_BW 80
-#define PANEL_CMD_PILL_Y 52
+// The 2D arena puts the opponent platform at y=88. Reserve the lower
+// right for controls, with the same two-column layout as the move cursor.
+#define PANEL_INNER_X 173
+#define PANEL_BW 79
+#define PANEL_STEP_X 84
+#define PANEL_CMD_PILL_Y 112
 #define PANEL_CMD_PILL_H 18
-#define PANEL_CMD_Y 74
+#define PANEL_CMD_Y 135
 #define PANEL_CMD_H 21
-#define PANEL_CMD_STEP 23
-#define PANEL_TARGET_Y 72
-#define PANEL_TARGET_ROW_Y(row, col) (PANEL_TARGET_Y + 4 + (row) * 46 + (col) * 20)
-#define PANEL_TARGET_H 18
-#define PANEL_TARGET_CANCEL_Y (PANEL_TARGET_Y + 96)
-#define PANEL_YESNO_Y 96
+#define PANEL_CMD_STEP 26
+#define PANEL_TARGET_H 21
+#define PANEL_TARGET_CANCEL_Y 165
+#define PANEL_YESNO_Y 118
 
 // Palette slot 15 indices (4bpp).
 #define WHUD_COL_TRANSPARENT 0
@@ -214,7 +212,7 @@ BOOL BattleHud_IsWidePixelMode(void)
     if (!SIM_Wide_IsWideLayout() || !BattleHud_IsEnabled()) {
         return FALSE;
     }
-    if (SIM_Battle3D_IsEnabled()) {
+    if (SIM_Battle3D_IsEnabled() || BattleHud_IsHdMode()) {
         return TRUE;
     }
     if (!SIM_Headless_Enabled()) {
@@ -2631,22 +2629,11 @@ static int HdHudEffectiveness(BattleSystem *battleSys, BattleSubscreen *btlSubsc
     return SIM_HUDHD_EFF_NORMAL;
 }
 
-// HD HUD rects (layout A): the same panel rows as the pixel HUD. Without the Gen 5 scene (the
-// legacy wide HD HUD) the enemy card and party strip sit at the panel's top right, so the move
-// list starts below them.
-static SIM_HudHD_Rect HdPanelRect(float y, float h)
+// HD buttons for the original arena. Drawing and hit testing both use
+// HdHudPopulateButtonsAndMoves.
+static SIM_HudHD_Rect HdPanelRect(int col, float y, float h)
 {
-    return (SIM_HudHD_Rect){ (float)PANEL_INNER_X, y, (float)PANEL_BW, h };
-}
-
-static float HdMoveCardY(int i)
-{
-    return 46.0f + (float)(i * 25);
-}
-
-static float HdMoveCardH(void)
-{
-    return 23.0f;
+    return (SIM_HudHD_Rect){ (float)(PANEL_INNER_X + col * PANEL_STEP_X), y, (float)PANEL_BW, h };
 }
 
 static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudHD_Frame *frame,
@@ -2680,7 +2667,7 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
         SIM_HudHD_Button *b0 = &frame->buttons[0];
         b0->visible = 1;
         b0->style = SIM_HUDHD_BUTTON_YES;
-        b0->rect = HdPanelRect((float)PANEL_YESNO_Y, 20.0f);
+        b0->rect = HdPanelRect(0, PANEL_YESNO_Y, 20.0f);
         HudStringToUtf8(yesStr, b0->label, sizeof(b0->label));
         b0->selected = (cy == 0) ? 1 : 0;
         b0->enabled = 1;
@@ -2689,7 +2676,7 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
         SIM_HudHD_Button *b1 = &frame->buttons[1];
         b1->visible = 1;
         b1->style = SIM_HUDHD_BUTTON_NO;
-        b1->rect = HdPanelRect((float)PANEL_YESNO_Y + 24.0f, 20.0f);
+        b1->rect = HdPanelRect(1, PANEL_YESNO_Y, 20.0f);
         HudStringToUtf8(noStr, b1->label, sizeof(b1->label));
         b1->selected = (cy == 1) ? 1 : 0;
         b1->enabled = 1;
@@ -2716,7 +2703,7 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
                 String *nameStr = MessageUtil_MoveName(moveData->moveIDs[i], HEAP_ID_BATTLE);
                 u32 moveClass = MoveTable_LoadParam(moveData->moveIDs[i], MOVEATTRIBUTE_CLASS);
                 mc->visible = 1;
-                mc->rect = HdPanelRect(HdMoveCardY(i), HdMoveCardH());
+                mc->rect = HdPanelRect(col, 110.0f + row * 28.0f, 23.0f);
                 HudStringToUtf8(nameStr, mc->name, sizeof(mc->name));
                 mc->type = (int)MoveTable_LoadParam(moveData->moveIDs[i], MOVEATTRIBUTE_TYPE);
                 if (moveClass == CLASS_PHYSICAL) {
@@ -2745,7 +2732,7 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
             SIM_HudHD_Button *mb = &frame->buttons[frame->numButtons];
             mb->visible = 1;
             mb->style = SIM_HUDHD_BUTTON_MEGA;
-            mb->rect = HdPanelRect(HdMoveCardY(4), 18.0f);
+            mb->rect = HdPanelRect(0, 166.0f, 20.0f);
             HudStringToUtf8(megaStr, mb->label, sizeof(mb->label));
             mb->selected = (cy == 2 && cx == 0) ? 1 : 0;
             mb->enabled = 1;
@@ -2760,10 +2747,7 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
             SIM_HudHD_Button *cb = &frame->buttons[frame->numButtons];
             cb->visible = 1;
             cb->style = SIM_HUDHD_BUTTON_CANCEL;
-            // CANCEL under the MEGA toggle, or in its place
-            cb->rect = moveData->megaEvolutionAvailable
-                ? HdPanelRect(HdMoveCardY(4) + 21.0f, 18.0f)
-                : HdPanelRect(HdMoveCardY(4), 18.0f);
+            cb->rect = HdPanelRect(1, 166.0f, 20.0f);
             snprintf(cb->label, sizeof(cb->label), "Back");
             cb->selected = (cy == 2 && (cx == 1 || !moveData->megaEvolutionAvailable)) ? 1 : 0;
             cb->enabled = 1;
@@ -2795,8 +2779,8 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
                     ? ((!cancelSel) && WideHudTargetMultiSelected(layout, row, col))
                     : ((!cancelSel) && (cy == row && cx == col));
 
-                // One button per row: the foes on top, the allies below
-                tb->rect = HdPanelRect((float)PANEL_TARGET_ROW_Y(row, col), (float)PANEL_TARGET_H);
+                // The foes on top, the allies below.
+                tb->rect = HdPanelRect(col, 111.0f + row * 27.0f, PANEL_TARGET_H);
                 tb->style = SIM_HUDHD_BUTTON_GENERIC;
                 tb->selected = selected ? 1 : 0;
                 if (data->targetMonData[battlerIndex].isPresent) {
@@ -2820,7 +2804,7 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
             SIM_HudHD_Button *cb = &frame->buttons[frame->numButtons];
             cb->visible = 1;
             cb->style = SIM_HUDHD_BUTTON_CANCEL;
-            cb->rect = HdPanelRect((float)PANEL_TARGET_CANCEL_Y, (float)PANEL_TARGET_H);
+            cb->rect = HdPanelRect(1, PANEL_TARGET_CANCEL_Y, PANEL_TARGET_H);
             snprintf(cb->label, sizeof(cb->label), "Back");
             cb->selected = cancelSel ? 1 : 0;
             cb->enabled = 1;
@@ -2835,7 +2819,7 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
             SIM_HudHD_Button *b = &frame->buttons[0];
             b->visible = 1;
             b->style = SIM_HUDHD_BUTTON_FIGHT;
-            b->rect = HdPanelRect((float)PANEL_CMD_Y, (float)(PANEL_CMD_H + 5));
+            b->rect = HdPanelRect(1, PANEL_CMD_Y, PANEL_CMD_H + 5);
             snprintf(b->label, sizeof(b->label), "Battle");
             b->selected = 1;
             b->enabled = 1;
@@ -2850,7 +2834,7 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
 
             b0->visible = 1;
             b0->style = SIM_HUDHD_BUTTON_FIGHT;
-            b0->rect = HdPanelRect((float)PANEL_CMD_Y, (float)PANEL_CMD_H);
+            b0->rect = HdPanelRect(1, PANEL_CMD_Y, PANEL_CMD_H);
             snprintf(b0->label, sizeof(b0->label), "Ball");
             b0->selected = (cy == 0) ? 1 : 0;
             b0->enabled = 1;
@@ -2858,7 +2842,7 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
 
             b1->visible = 1;
             b1->style = SIM_HUDHD_BUTTON_RUN;
-            b1->rect = HdPanelRect((float)(PANEL_CMD_Y + PANEL_CMD_STEP), (float)PANEL_CMD_H);
+            b1->rect = HdPanelRect(1, PANEL_CMD_Y + PANEL_CMD_STEP, PANEL_CMD_H);
             snprintf(b1->label, sizeof(b1->label), "Run");
             b1->selected = (cy == 1) ? 1 : 0;
             b1->enabled = 1;
@@ -2872,7 +2856,7 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
             SIM_HudHD_Button *qb = &frame->buttons[frame->numButtons];
             qb->visible = 1;
             qb->style = SIM_HUDHD_BUTTON_QUICK_BALL;
-            qb->rect = HdPanelRect((float)PANEL_CMD_PILL_Y, (float)PANEL_CMD_PILL_H);
+            qb->rect = HdPanelRect(1, PANEL_CMD_PILL_Y, PANEL_CMD_PILL_H);
             snprintf(qb->label, sizeof(qb->label), "Ball");
             qb->selected = 0;
             qb->enabled = 1;
@@ -2890,7 +2874,8 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
             b = &frame->buttons[frame->numButtons];
             b->visible = 1;
             b->style = SIM_HUDHD_BUTTON_FIGHT;
-            b->rect = HdPanelRect((float)PANEL_CMD_Y, (float)PANEL_CMD_H);
+            // Mirror the action cursor: Fight above Bag / Run / Pokemon.
+            b->rect = (SIM_HudHD_Rect){ 126, PANEL_CMD_Y, 210, PANEL_CMD_H };
             snprintf(b->label, sizeof(b->label), "%s", fightLbl);
             b->selected = (cy == 0) ? 1 : 0;
             b->enabled = 1;
@@ -2899,7 +2884,7 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
             b = &frame->buttons[frame->numButtons];
             b->visible = 1;
             b->style = SIM_HUDHD_BUTTON_POKEMON;
-            b->rect = HdPanelRect((float)(PANEL_CMD_Y + PANEL_CMD_STEP), (float)PANEL_CMD_H);
+            b->rect = HdPanelRect(1, PANEL_CMD_Y + PANEL_CMD_STEP, PANEL_CMD_H);
             snprintf(b->label, sizeof(b->label), "%s", partyLbl);
             b->selected = (cy == 1 && cx == 2) ? 1 : 0;
             b->enabled = 1;
@@ -2908,7 +2893,7 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
             b = &frame->buttons[frame->numButtons];
             b->visible = 1;
             b->style = SIM_HUDHD_BUTTON_BAG;
-            b->rect = HdPanelRect((float)(PANEL_CMD_Y + 2 * PANEL_CMD_STEP), (float)PANEL_CMD_H);
+            b->rect = (SIM_HudHD_Rect){ 126, PANEL_CMD_Y + PANEL_CMD_STEP, 60, PANEL_CMD_H };
             snprintf(b->label, sizeof(b->label), "%s", bagLbl);
             b->selected = (cy == 1 && cx == 0) ? 1 : 0;
             b->enabled = 1;
@@ -2917,7 +2902,7 @@ static void HdHudPopulateButtonsAndMoves(BattleSubscreen *btlSubscreen, SIM_HudH
             b = &frame->buttons[frame->numButtons];
             b->visible = 1;
             b->style = SIM_HUDHD_BUTTON_RUN;
-            b->rect = HdPanelRect((float)(PANEL_CMD_Y + 3 * PANEL_CMD_STEP), (float)PANEL_CMD_H);
+            b->rect = (SIM_HudHD_Rect){ 191, PANEL_CMD_Y + PANEL_CMD_STEP, 61, PANEL_CMD_H };
             snprintf(b->label, sizeof(b->label), "%s", runLbl);
             b->selected = (cy == 1 && cx == 1) ? 1 : 0;
             b->enabled = 1;
@@ -2991,23 +2976,25 @@ static int HdHudMapStatus(const HealthBox *hb, Pokemon *mon)
 
 static SIM_HudHD_Rect HdHudCardRect(u8 healthboxType)
 {
+    // Keep the left column clear of the dialogue starting at x=104.
+    // Moving cards up during a message would hide the player's battlers.
     switch (healthboxType) {
     case HEALTHBOX_TYPE_PLAYER_SOLO:
     case HEALTHBOX_TYPE_SAFARI_ZONE:
     case HEALTHBOX_TYPE_PAL_PARK:
-        return (SIM_HudHD_Rect){ 8.0f, 144.0f, 110.0f, 33.0f };
+        return (SIM_HudHD_Rect){ 4.0f, 144.0f, 98.0f, 33.0f };
     case HEALTHBOX_TYPE_ENEMY_SOLO:
-        return (SIM_HudHD_Rect){ 234.0f, 8.0f, 100.0f, 22.0f };
+        return (SIM_HudHD_Rect){ 4.0f, 6.0f, 98.0f, 22.0f };
     case HEALTHBOX_TYPE_PLAYER_SLOT_1:
-        return (SIM_HudHD_Rect){ 8.0f, 118.0f, 102.0f, 29.0f };
+        return (SIM_HudHD_Rect){ 4.0f, 118.0f, 98.0f, 29.0f };
     case HEALTHBOX_TYPE_PLAYER_SLOT_2:
-        return (SIM_HudHD_Rect){ 8.0f, 149.0f, 102.0f, 29.0f };
+        return (SIM_HudHD_Rect){ 4.0f, 149.0f, 98.0f, 29.0f };
     case HEALTHBOX_TYPE_ENEMY_SLOT_1:
-        return (SIM_HudHD_Rect){ 236.0f, 6.0f, 98.0f, 21.0f };
+        return (SIM_HudHD_Rect){ 4.0f, 6.0f, 98.0f, 21.0f };
     case HEALTHBOX_TYPE_ENEMY_SLOT_2:
-        return (SIM_HudHD_Rect){ 236.0f, 29.0f, 98.0f, 21.0f };
+        return (SIM_HudHD_Rect){ 107.0f, 6.0f, 98.0f, 21.0f };
     default:
-        return (SIM_HudHD_Rect){ 8.0f, 144.0f, 110.0f, 33.0f };
+        return (SIM_HudHD_Rect){ 4.0f, 144.0f, 98.0f, 33.0f };
     }
 }
 
@@ -3375,13 +3362,13 @@ void BattleHud_SyncFrame(BattleSystem *battleSys)
     }
     HdHudFillPartyStrip(battleSys, BATTLER_PLAYER_1,
         (battleType & BATTLE_TYPE_DOUBLES)
-            ? (SIM_HudHD_Rect){ 8.0f, 180.0f, 102.0f, 10.0f }
-            : (SIM_HudHD_Rect){ 8.0f, 179.0f, 110.0f, 10.0f },
+            ? (SIM_HudHD_Rect){ 4.0f, 180.0f, 98.0f, 10.0f }
+            : (SIM_HudHD_Rect){ 4.0f, 179.0f, 98.0f, 10.0f },
         anyPlayerCard, &frame.partyStrips[0]);
     HdHudFillPartyStrip(battleSys, BATTLER_ENEMY_1,
         (battleType & BATTLE_TYPE_DOUBLES)
-            ? (SIM_HudHD_Rect){ 236.0f, 52.0f, 98.0f, 10.0f }
-            : (SIM_HudHD_Rect){ 234.0f, 32.0f, 100.0f, 11.0f },
+            ? (SIM_HudHD_Rect){ 4.0f, 29.0f, 98.0f, 10.0f }
+            : (SIM_HudHD_Rect){ 4.0f, 30.0f, 98.0f, 11.0f },
         anyEnemyCard && (battleType & BATTLE_TYPE_TRAINER), &frame.partyStrips[1]);
 
     if (sHud.activeSubscreen != NULL && !SIM_Battle3D_IsEnabled()) {

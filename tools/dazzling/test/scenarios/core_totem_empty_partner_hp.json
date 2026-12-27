@@ -1,0 +1,26 @@
+{
+  "name": "core_totem_empty_partner_hp",
+  "_note": "Infernape resists Attack Order twice. Scoring this move checks the absent player partner's HP. Advance past the first battle.waiting state because the AI still has to choose its move.",
+  "env": {"SIM_BOOT_DIRECT_SAVE": "1"},
+  "start": {"save": "../fixtures/fixture_field.sav"},
+  "steps": [
+    {"wait_until": {"field_ready": true}, "timeout_frames": 1800},
+    {"start_battle": {
+      "battle_type": "totem",
+      "seed": 42,
+      "player": [
+        {"species": "SPECIES_INFERNAPE", "level": 50, "moves": ["MOVE_FLARE_BLITZ"]}
+      ],
+      "opponent": [
+        {"species": "SPECIES_VESPIQUEN", "level": 25, "held_item": "ITEM_SITRUS_BERRY", "moves": ["MOVE_ATTACK_ORDER", "MOVE_AIR_CUTTER", "MOVE_DEFEND_ORDER", "MOVE_HEAL_ORDER"]},
+        {"species": "SPECIES_DUSTOX", "level": 22, "moves": ["MOVE_SILVER_WIND"]},
+        {"species": "SPECIES_BEAUTIFLY", "level": 22, "moves": ["MOVE_AIR_CUTTER"]}
+      ]
+    }},
+    {"wait_until": {"battle.waiting": true}, "timeout_frames": 7200},
+    {"step": 90},
+    {"assert": {"battle.battlers.1.species": "SPECIES_VESPIQUEN"}},
+    {"battle_decide": {"battler": 0, "action": "move", "move_index": 0, "target": 1}},
+    {"wait_battle_event": {"type": "damage", "battler": 1}, "timeout_frames": 7200}
+  ]
+}

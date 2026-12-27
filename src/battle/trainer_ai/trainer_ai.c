@@ -609,6 +609,13 @@ static void AICmd_AddToMoveScore(BattleSystem *battleSys, BattleContext *battleC
     }
 }
 
+static u32 AIScript_HPPercent(const BattleMon *mon)
+{
+    // Tag strategies check both partners even in Totem and Alpha battles.
+    // An empty slot has no max HP and counts as a fainted partner.
+    return mon->maxHP == 0 ? 0 : mon->curHP * 100 / mon->maxHP;
+}
+
 static void AICmd_IfHPPercentLessThan(BattleSystem *battleSys, BattleContext *battleCtx)
 {
     AIScript_Iter(battleCtx, 1);
@@ -617,7 +624,7 @@ static void AICmd_IfHPPercentLessThan(BattleSystem *battleSys, BattleContext *ba
     int targetPercent = AIScript_Read(battleCtx);
     int jump = AIScript_Read(battleCtx);
     u8 battler = AIScript_Battler(battleCtx, inBattler);
-    u32 hpPercent = battleCtx->battleMons[battler].curHP * 100 / battleCtx->battleMons[battler].maxHP;
+    u32 hpPercent = AIScript_HPPercent(&battleCtx->battleMons[battler]);
 
     if (hpPercent < targetPercent) {
         AIScript_Iter(battleCtx, jump);
@@ -632,7 +639,7 @@ static void AICmd_IfHPPercentGreaterThan(BattleSystem *battleSys, BattleContext 
     int targetPercent = AIScript_Read(battleCtx);
     int jump = AIScript_Read(battleCtx);
     u8 battler = AIScript_Battler(battleCtx, inBattler);
-    u32 hpPercent = battleCtx->battleMons[battler].curHP * 100 / battleCtx->battleMons[battler].maxHP;
+    u32 hpPercent = AIScript_HPPercent(&battleCtx->battleMons[battler]);
 
     if (hpPercent > targetPercent) {
         AIScript_Iter(battleCtx, jump);
@@ -647,7 +654,7 @@ static void AICmd_IfHPPercentEqualTo(BattleSystem *battleSys, BattleContext *bat
     int targetPercent = AIScript_Read(battleCtx);
     int jump = AIScript_Read(battleCtx);
     u8 battler = AIScript_Battler(battleCtx, inBattler);
-    u32 hpPercent = battleCtx->battleMons[battler].curHP * 100 / battleCtx->battleMons[battler].maxHP;
+    u32 hpPercent = AIScript_HPPercent(&battleCtx->battleMons[battler]);
 
     if (hpPercent == targetPercent) {
         AIScript_Iter(battleCtx, jump);
@@ -662,7 +669,7 @@ static void AICmd_IfHPPercentNotEqualTo(BattleSystem *battleSys, BattleContext *
     int targetPercent = AIScript_Read(battleCtx);
     int jump = AIScript_Read(battleCtx);
     u8 battler = AIScript_Battler(battleCtx, inBattler);
-    u32 hpPercent = battleCtx->battleMons[battler].curHP * 100 / battleCtx->battleMons[battler].maxHP;
+    u32 hpPercent = AIScript_HPPercent(&battleCtx->battleMons[battler]);
 
     if (hpPercent != targetPercent) {
         AIScript_Iter(battleCtx, jump);

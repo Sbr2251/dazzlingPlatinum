@@ -1074,6 +1074,33 @@ static BOOL HealthBox_AuraCrestPlacement(u8 type, int *outTx, int *outTy, int *o
         }
     }
 
+    if (BattleHud_IsHdMode() && !SIM_Battle3D_IsEnabled()) {
+        // The HD cards end at x=102. Keep each 7x2 tile crest beside
+        // that column, below the foe cards and above the Fight button.
+        *outTx = 13;
+        *outLocalY = 1;
+        *outAnchorX = 3;
+        *outRightAlign = FALSE;
+        switch (type) {
+        case HEALTHBOX_TYPE_ENEMY_SOLO:
+        case HEALTHBOX_TYPE_ENEMY_SLOT_1:
+            *outTy = 4;
+            return TRUE;
+        case HEALTHBOX_TYPE_ENEMY_SLOT_2:
+            *outTy = 6;
+            return TRUE;
+        case HEALTHBOX_TYPE_PLAYER_SLOT_1:
+            *outTy = 13;
+            return TRUE;
+        case HEALTHBOX_TYPE_PLAYER_SOLO:
+        case HEALTHBOX_TYPE_PLAYER_SLOT_2:
+            *outTy = 15;
+            return TRUE;
+        default:
+            return FALSE;
+        }
+    }
+
     if (BattleHud_IsWidePixelMode()) {
         switch (type) {
         case HEALTHBOX_TYPE_ENEMY_SOLO:

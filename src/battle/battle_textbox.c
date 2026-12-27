@@ -140,6 +140,7 @@ static const u16 sBattleTextboxClassicTextPalette[16] = {
 
 static BattleSystem *sTextboxBattleSys;
 static BOOL sTextboxSuspended;
+static BOOL sFramelessCursor;
 
 static void Gen5Strip_Setup(BattleSystem *battleSys);
 static void Gen5Strip_Update(void);
@@ -153,6 +154,7 @@ void BattleTextbox_Init(BattleSystem *battleSys)
 {
     sTextboxBattleSys = battleSys;
     sTextboxSuspended = FALSE;
+    sFramelessCursor = FALSE;
     Gen5Strip_Setup(battleSys);
 }
 
@@ -234,8 +236,11 @@ void BattleTextbox_Update(void)
         return;
     }
 
-    // Keep the cursor rect on the dedicated dark tile (see ReassertCursorRect).
-    ReassertCursorRect(window);
+    // Only the frameless window loads the dark tile. A fresh classic
+    // battle uses the Platinum frame and needs its right border intact.
+    if (sFramelessCursor) {
+        ReassertCursorRect(window);
+    }
 
     bldcnt = reg_G2_BLDCNT;
     mode = bldcnt & TEXTBOX_BLDCNT_MODE_MASK;
@@ -307,6 +312,7 @@ void BattleTextbox_LoadClassicTextPalette(PaletteData *paletteSys)
 
 void BattleTextbox_DrawMessageWindow(Window *window)
 {
+    sFramelessCursor = TRUE;
     // The scroll cursor / wait dial sits in a 2x2 rect at the window's right
     // edge. Give it the cursor palette and a dedicated solid dark tile:
     // tile 139, just past the window's own tiles (31-138), which nothing else
@@ -340,7 +346,7 @@ void BattleTextbox_DrawMessageWindow(Window *window)
 }
 
 // ---------------------------------------------------------------------------
-// Gen 5 (BW2) message strip: the wide 16:9 3D battle (SIM_Battle3D_IsEnabled)
+// Gen 5 (BW2) message strip for the 3D scene and the wide HD HUD
 // ---------------------------------------------------------------------------
 //
 // Measured on battle.gif (BW2, 2x DS): the message box is a full-width strip from
@@ -374,6 +380,7 @@ void BattleTextbox_DrawMessageWindow(Window *window)
 #define STRIP_PALETTE        TEXTBOX_CURSOR_PALETTE_SLOT
 
 #define STRIP_WIN_X          1
+#define STRIP_HD_WIN_X       13
 #define STRIP_WIN_Y          19
 #define STRIP_WIN_W          27
 #define STRIP_WIN_H          4
@@ -517,7 +524,9 @@ static const u16 sStripPaletteOpaque[16] = {
 BOOL BattleTextbox_IsGen5Strip(void)
 {
 #ifdef SDK_PORT
-    return SIM_Battle3D_IsEnabled();
+    // The HD overlay also runs when the optional Gen 5 stage is absent.
+    // Give its dialogue the same single owner, including the cursor tiles.
+    return SIM_Battle3D_IsEnabled() || BattleHud_IsHdMode();
 #else
     return FALSE;
 #endif
@@ -785,6 +794,7 @@ static void Gen5Strip_Setup(BattleSystem *battleSys)
 {
     Window *window;
     BgConfig *bgConfig;
+    int textX;
 
     // Leaving the battle screen (Pokedex entry, teardown) or coming back: give the
     // blend registers up before forgetting that we own them.
@@ -803,14 +813,14 @@ static void Gen5Strip_Setup(BattleSystem *battleSys)
     }
     bgConfig = window->bgConfig;
 
-    // Window 0 is added 22 tiles wide at column 18 for the old right-hand box. The strip
-    // runs full width with the text at x 8, as in BW2: move it to column 1 and give it
-    // the vanilla 27 tiles, so the message lines (written for Platinum's 27-tile box)
-    // are never clipped. Same base tile (31): it ends at tile 138, before the strip's.
-    if (window->tilemapLeft != STRIP_WIN_X || window->tilemapTop != STRIP_WIN_Y
+    // Keep all 27 text tiles. In the original arena the HD health cards
+    // occupy x=4..101, so start the text at x=104 alongside the cards.
+    // The Gen 5 scene keeps its original x=8 inset.
+    textX = SIM_Battle3D_IsEnabled() ? STRIP_WIN_X : STRIP_HD_WIN_X;
+    if (window->tilemapLeft != textX || window->tilemapTop != STRIP_WIN_Y
         || window->width != STRIP_WIN_W || window->height != STRIP_WIN_H) {
         Window_Remove(window);
-        Window_Add(bgConfig, window, BG_LAYER_MAIN_1, STRIP_WIN_X, STRIP_WIN_Y, STRIP_WIN_W, STRIP_WIN_H, TEXTBOX_TEXT_PALETTE_SLOT, STRIP_WIN_BASE_TILE);
+        Window_Add(bgConfig, window, BG_LAYER_MAIN_1, textX, STRIP_WIN_Y, STRIP_WIN_W, STRIP_WIN_H, TEXTBOX_TEXT_PALETTE_SLOT, STRIP_WIN_BASE_TILE);
         Window_FillTilemap(window, 0xFF);
     }
 
@@ -876,6 +886,13 @@ static void Gen5Strip_Update(void)
     }
 
     printing = (sStrip.printerID < MAX_TEXT_PRINTERS && Text_IsPrinterActive(sStrip.printerID)) ? TRUE : FALSE;
+
+    // The 2D HD menu uses the full lower band. A yes/no prompt still needs
+    // its question, and the Gen 5 corner menu shares the strip as usual.
+    if (!SIM_Battle3D_IsEnabled() && BattleHud_IsWindowVisible()) {
+        sStrip.message = FALSE;
+        sStrip.fade = 0;
+    }
 
     // BtlIOCmd_ClearMessageBox (and the Mega cut-in) wipe window 0: nothing to show.
     if (sStrip.message && !printing && StripWindowIsBlank(window)) {

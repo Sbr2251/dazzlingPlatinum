@@ -188,7 +188,7 @@ def main():
     callers = []
     for path in glob.glob(os.path.join(ROOT, "src/**/*.c"), recursive=True):
         if "FieldMessage_BeginWideSave(" in strip_comments(open(path, encoding="utf-8").read()):
-            callers.append(os.path.relpath(path, ROOT))
+            callers.append(os.path.relpath(path, ROOT).replace(os.sep, "/"))
     check(sorted(callers) == ["src/field_message.c", "src/start_menu.c"],
           "the wide save context is opened from %s" % callers)
     start = strip_comments(read("src/start_menu.c"))
