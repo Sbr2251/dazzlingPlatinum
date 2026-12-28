@@ -11,6 +11,17 @@ void BattleGen5Cam_NotifyHit(int battler);
 void BattleGen5Cam_NotifyFaint(int battler);
 void BattleGen5Cam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame, int playerGender, int enemyTrainerClass);
 
+// Mega Evolution runs on the display task's clock. Pass battler = -1 to release
+// the camera. The front view is temporary and never changes the battler's side.
+void BattleGen5Cam_SetMegaShot(int battler, int frame, int burstFrame, int returnFrame, int endFrame);
+BOOL BattleGen5Cam_GetMegaFront(int battler);
+float BattleGen5Cam_GetMegaWidth(int battler);
+// Signed full-length ticks from the shell breaking, or -10000 outside the shot.
+int BattleGen5Cam_GetMegaReveal(int battler);
+// Last rendered projection, in normalized 256 x 192 coordinates even on wide screens.
+BOOL BattleGen5Cam_GetMegaAnchor(int battler, int *x, int *y, int *topY, int *groundY);
+BOOL BattleGen5Cam_GetMegaHand(int battler, int *x, int *y);
+
 BOOL BattleGen5Cam_IsIntroActive(void);
 
 // Gen 5 parity contract: script-driven send-out choreography.

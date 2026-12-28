@@ -210,15 +210,24 @@ stage is visible. The crit and faint kicks are skipped when `debugFlags` has `NO
 - **The command menu waits** until the camera is home, with a 90-frame safety cap after which
   the camera snaps home.
 
-**Mega Evolution** (bit 1) is played by the Mega Evolution script with the new commands:
-- before the charge, push in on the attacker over 10 frames (distance 70%, pitch -4);
-- during the 36-frame charge, orbit 40 degrees;
-- at the burst, shake by 4 px for 12 frames;
-- ease home over 20 frames while the burst particles play, then `StageCameraWait` before
-  `End`.
+**Mega Evolution** (bit 1) uses the following shots when the stage camera is active.
+- Request a 16-frame push toward the attacker. The player uses 35% distance and
+  −8° pitch. The opponent uses 55% distance and −4° pitch.
+- After `Delay 10`, start the charge and orbit 40 degrees over 36 frames.
+  Two `Delay 33` commands separate the charge and burst cues.
+- At the burst, shake by 4 px for 12 frames and start easing home over 20 frames.
+  Wait for the emitters and camera before ending the animation.
 
-The AffinePulse sprite and the particles stay attached through the sprite and particle
-follow. Bit 1 is set by the Mega script, through its first camera command.
+The first camera command sets bit 1. When `SIM_Battle3D_IsEnabled()` is true,
+`CanRunCamera` prevents these commands from moving the stage camera. See the
+[Mega Evolution reference comparison](mega_evolution_reference.md) for the Gen 5
+camera path and sprite swap timing for each side.
+
+The friendly Gen 5 camera looks past the rear edge of the 3D field during
+its orbit. `MegaCine_SetReverseBackdrop` loads the original BG3 scenery
+for that shot so the flat enemy platform baked into the battle snapshot
+stays out of view. The normal and skipped exits both restore the snapshot
+when the camera reaches home.
 
 **Totem intro** (bit 2) is played by the Totem aura script:
 - push in on the Totem over 16 frames (distance 72%, pitch -4);

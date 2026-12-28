@@ -221,6 +221,56 @@ static int sGen5OpaqueBot[SIM_BATTLE3D_MAX_BATTLERS];
 static int sGen5FootRow[SIM_BATTLE3D_MAX_BATTLERS];
 static float sGen5SpriteScale[SIM_BATTLE3D_MAX_BATTLERS];
 
+// Change only the upload copy. The resident frame and palette stay intact for
+// an immediate cut back to gameplay, including a skip in the middle of a wipe.
+static void Gen5MegaReveal(int line)
+{
+    const int stride = STREAM_CANVAS_WIDTH * 4;
+
+    for (int y = 0; y < STREAM_CANVAS_HEIGHT && y <= line + 1; y++) {
+        for (int x = 0; x < STREAM_CANVAS_WIDTH; x++) {
+            u8 *pixel = &sGen5Rgba[y * stride + x * 4];
+            if (pixel[3] == 0) {
+                continue;
+            }
+            if (y == line || y == line + 1) {
+                pixel[0] = y == line ? 255 : 154;
+                pixel[1] = 242;
+                pixel[2] = 255;
+            } else {
+                // The inner rim follows transparent holes as well as the outline.
+                BOOL rim = x == 0 || x == STREAM_CANVAS_WIDTH - 1 || y == 0 || y == STREAM_CANVAS_HEIGHT - 1
+                    || pixel[3 - 4] == 0 || pixel[3 + 4] == 0
+                    || pixel[3 - stride] == 0 || pixel[3 + stride] == 0;
+                pixel[0] = rim ? 235 : 21;
+                pixel[1] = rim ? 186 : 15;
+                pixel[2] = rim ? 255 : 48;
+            }
+        }
+    }
+}
+
+// Cross through a narrow, edge-on view at the same canvas origin the Gen 5
+// camera uses. Nearest sampling keeps the sprite's original pixel edges.
+static void Gen5MegaTurn(int width, int origin)
+{
+    u8 row[STREAM_CANVAS_WIDTH * 4];
+    int sourceX[STREAM_CANVAS_WIDTH];
+    for (int x = 0; x < STREAM_CANVAS_WIDTH; x++) {
+        sourceX[x] = origin + ((x - origin) * STREAM_CANVAS_WIDTH) / width;
+    }
+    for (int y = 0; y < STREAM_CANVAS_HEIGHT; y++) {
+        u8 *dst = &sGen5Rgba[y * sizeof(row)];
+        memcpy(row, dst, sizeof(row));
+        memset(dst, 0, sizeof(row));
+        for (int x = 0; x < STREAM_CANVAS_WIDTH; x++) {
+            if (sourceX[x] >= 0 && sourceX[x] < STREAM_CANVAS_WIDTH) {
+                memcpy(dst + x * 4, row + sourceX[x] * 4, 4);
+            }
+        }
+    }
+}
+
 BOOL BattleStage_GetGen5BattlerNdc(int battler, float *outNx, float *outNy);
 
 BOOL BattleStage_GetGen5BattlerNdc(int battler, float *outNx, float *outNy)
@@ -2471,6 +2521,11 @@ static void SubmitBdspFrame(void)
                     int oTop = 0, oBot = 84, oH = STREAM_CANVAS_HEIGHT;
                     int bottomRow = 84;
                     int sScale = BattleStageStream_GetScale(sprIdx);
+                    int turnOrigin = STREAM_CANVAS_WIDTH / 2;
+                    int turnWidth = (int)(BattleGen5Cam_GetMegaWidth(bi) * STREAM_CANVAS_WIDTH + 0.5f);
+                    BOOL turning = turnWidth > 0 && turnWidth < STREAM_CANVAS_WIDTH;
+                    int reveal = BattleGen5Cam_GetMegaReveal(bi);
+                    int wipeLine = -1;
                     u32 h = 2166136261u;
                     int k;
                     if (BattleStageStream_GetOpaqueBounds(sprIdx, &oTop, &oBot, &oH) && oBot > 8) {
@@ -2493,6 +2548,8 @@ static void SubmitBdspFrame(void)
                         if (!BattleStageStream_GetMcssAnchor(sprIdx, &au, &av)) {
                             au = 0;
                             av = 0;
+                        } else {
+                            turnOrigin = au;
                         }
                         BattleGen5Cam_SetMcssAnchor(bi, au, av);
                     }
@@ -2503,6 +2560,19 @@ static void SubmitBdspFrame(void)
                     for (k = 0; k < 16; ++k) { h ^= pal[k]; h *= 16777619u; }
                     h ^= (u32)bottomRow; h *= 16777619u;
                     h ^= (u32)sScale; h *= 16777619u;
+                    // Re-upload on each visible change even if the idle animation
+                    // is holding the same frame. Restore the ordinary hash on exit.
+                    if (reveal >= -5 && reveal < 34) {
+                        // Hold the rimmed silhouette until the wipe rises from
+                        // the feet at burst + 25, clearing the head at +34.
+                        wipeLine = reveal < 25 ? STREAM_CANVAS_HEIGHT : bottomRow - (bottomRow - oTop + 1) * (reveal - 25) / 9;
+                        h ^= 0xA4100000u + (u32)wipeLine;
+                        h *= 16777619u;
+                    }
+                    if (turning) {
+                        h ^= 0xA4200000u + ((u32)turnOrigin << 8) + (u32)turnWidth;
+                        h *= 16777619u;
+                    }
                     if (fxActive) {
                         h ^= 0x5A7F0001u ^ (u32)fxScrollY ^ ((u32)fxAlpha << 8) ^ ((u32)fxPal[1] << 16);
                         h *= 16777619u;
@@ -2549,6 +2619,12 @@ static void SubmitBdspFrame(void)
                         }
                         {
                             float fScale = (sScale > 0) ? ((float)sScale / 8.0f) : 1.0f;
+                            if (wipeLine >= 0) {
+                                Gen5MegaReveal(wipeLine);
+                            }
+                            if (turning) {
+                                Gen5MegaTurn(turnWidth, turnOrigin);
+                            }
                             SIM_Battle3D_SubmitGen5Sprite(bi, sGen5Rgba, 128, STREAM_CANVAS_HEIGHT, bottomRow, fScale);
                         }
                         sGen5LastHash[bi] = h;

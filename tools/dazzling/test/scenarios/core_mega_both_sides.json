@@ -1,0 +1,29 @@
+{
+  "name": "core_mega_both_sides",
+  "_note": "Cynthia's Garchomp and the player's Gyarados both Mega Evolve on turn one. Run both animations without button presses and verify the next command menu.",
+  "env": {"SIM_BOOT_DIRECT_SAVE": "1", "SIM_FX_BATTLEHUD": "1"},
+  "config": {"ScreenLayout": "wide", "InternalResolutionScale": "2"},
+  "start": {"save": "../fixtures/fixture_field.sav"},
+  "steps": [
+    {"wait_until": {"field_ready": true}, "timeout_frames": 1800},
+    {"start_battle": {"spec": "../../../battle/specs/mega_gyarados_vs_garchomp.json"}},
+    {"wait_until": {"battle.waiting": true}, "timeout_frames": 7200},
+    {"assert": {"battle.battlers.0.can_mega": true, "battle.battlers.1.can_mega": true}},
+    {"battle_decide": {"battler": 0, "action": "move", "move_index": 0, "mega": true}},
+    {"wait_battle_event": {"type": "mega_evolution", "battler": 1}, "timeout_frames": 1800},
+    {"wait_battle_event": {"type": "mega_evolution", "battler": 0}, "timeout_frames": 1800},
+    {"wait_until": {"battle.turn": 1}, "timeout_frames": 7200},
+    {"wait_until": {"battle.waiting": true}, "timeout_frames": 1800},
+    {"inspect": {"what": "gen5", "assert": {"cam.away": false, "cam.homing": false, "anim.active": false}}},
+    {"assert": {
+      "battle.battlers.0.species": "SPECIES_GYARADOS",
+      "battle.battlers.0.form": 1,
+      "battle.battlers.0.mega": true,
+      "battle.battlers.0.can_mega": false,
+      "battle.battlers.1.species": "SPECIES_GARCHOMP",
+      "battle.battlers.1.form": 1,
+      "battle.battlers.1.mega": true,
+      "battle.battlers.1.can_mega": false
+    }}
+  ]
+}

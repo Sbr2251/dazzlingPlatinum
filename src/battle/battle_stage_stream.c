@@ -13,6 +13,7 @@
 
 #include "heap.h"
 #include "narc.h"
+#include "pokemon_mega_data.h"
 #include "pokemon_sprite.h"
 #include "vram_transfer.h"
 
@@ -64,6 +65,7 @@ typedef struct BattlerStream {
     u8 opaqueScanned;
     u8 opaqueTop;
     u8 opaqueBottom;
+    u8 frontUnavailable; // keep the ordinary view until the next form or shot
     u16 member; // the loaded stream member, 0 for the classic frame
 } BattlerStream;
 
@@ -560,7 +562,24 @@ static void UpdateBattler(int index, u32 elapsed, BOOL visible, BOOL frozen)
     }
 }
 
-void BattleStageStream_BeginFrame(BOOL visible, BOOL frozen)
+// Both views share a palette. Use the current template as the source of truth
+// even under the shell, when the form changes before the sprite is visible.
+static void SelectMegaFront(PokemonSpriteTemplate *view)
+{
+    if (view->narcID == NARC_INDEX_POKETOOL__POKEGRA__PL_POKEGRA && view->character % 6 < 2) {
+        // Base art is laid out as back pair, front pair, palette pair.
+        view->character += 2;
+    } else if (view->narcID == NARC_INDEX_POKETOOL__POKEGRA__PL_OTHERPOKE) {
+        for (int i = 0; i < sMegaEvolutionTableSize; i++) {
+            if (view->character == sMegaEvolutionTable[i].spriteCharacter) {
+                view->character++;
+                break;
+            }
+        }
+    }
+}
+
+void BattleStageStream_BeginFrame(BOOL visible, BOOL frozen, const PokemonSprite *frontSprite)
 {
     u32 now, elapsed;
     int k;
@@ -602,11 +621,23 @@ void BattleStageStream_BeginFrame(BOOL visible, BOOL frozen)
 
             stream->narcID = 0;
             stream->character = 0;
+            stream->frontUnavailable = FALSE;
             continue;
         }
 
-        if (sprite->template.narcID != stream->narcID || sprite->template.character != stream->character) {
-            Load(i, &sprite->template);
+        PokemonSpriteTemplate view = sprite->template;
+        if (sprite != frontSprite || view.narcID != stream->narcID || view.character != stream->character) {
+            stream->frontUnavailable = FALSE;
+        }
+        if (sprite == frontSprite && !stream->frontUnavailable) {
+            SelectMegaFront(&view);
+        }
+        if (view.narcID != stream->narcID || view.character != stream->character) {
+            Load(i, &view);
+            if (stream->data == NULL && view.character != sprite->template.character) {
+                Load(i, &sprite->template);
+                stream->frontUnavailable = TRUE;
+            }
         }
 
         if (stream->data != NULL) {

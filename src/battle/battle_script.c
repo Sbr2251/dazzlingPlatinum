@@ -3845,6 +3845,12 @@ static BOOL BtlCmd_PlayBattleAnimation(BattleSystem *battleSys, BattleContext *b
     int inBattler = BattleScript_Read(battleCtx);
     int effect = BattleScript_Read(battleCtx);
 
+    // The wide renderer synchronizes its camera, sprite and effects in
+    // AffinePulse. Don't start the independent legacy emitter timeline too.
+    if (effect == BATTLE_ANIMATION_MEGA_EVOLUTION && SIM_Battle3D_IsEnabled()) {
+        return FALSE;
+    }
+
     if (BattleSystem_AreAnimationsOn(battleSys) == TRUE
         || effect == BATTLE_ANIMATION_SUB_OUT
         || effect == BATTLE_ANIMATION_SUB_IN

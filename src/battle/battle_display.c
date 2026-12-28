@@ -5,6 +5,7 @@
 #include "battle/battle_gen5_dialogue.h"
 #include "battle/battle_hud.h"
 #include "battle/battle_stage.h"
+#include "port/mega_cinematic.h"
 
 #include <nitro.h>
 #include <string.h>
@@ -70,6 +71,7 @@
 #include "character_sprite.h"
 #include "enums.h"
 #include "flags.h"
+#include "graphics.h"
 #include "heap.h"
 #include "item.h"
 #include "message.h"
@@ -1816,6 +1818,7 @@ typedef struct AffinePulseTaskData {
     u8 frame;
     u8 isEnemy;
     u8 cineShort; // MegaCinematicShort in sim_config_prj.ini: half-length beats
+    u8 gen5Shot;
     u8 formSwapped;
     u8 stageCleared; // Healthboxes scrolled away for the cinematic
     u8 textboxHidden; // Message window BG plane hidden for the cinematic
@@ -1842,6 +1845,7 @@ void BattleDisplay_StartAffinePulse(BattleSystem *battleSys, BattlerData *battle
     data->baseYOffset = PokemonSprite_GetAttribute(data->sprite, MON_SPRITE_Y_OFFSET);
     data->isEnemy = BattleSystem_GetBattlerSide(battleSys, battlerData->battler) != 0;
     data->cineShort = SIM_Config_prj_GetConfig()->megaCinematicShort ? 1 : 0;
+    data->gen5Shot = SIM_Battle3D_IsEnabled() && BattleSystem_AreAnimationsOn(battleSys);
 
     SysTask_Start(AffinePulseTask, data, 0);
 }
@@ -6963,11 +6967,90 @@ static BOOL AffinePulse_Reveal(AffinePulseTaskData *data)
     return FALSE;
 }
 
-// Runs the whole Mega Evolution sprite sequence for BtlCmd_AffinePulse alongside the Mega Evolution animation: wait for
-// the orb to start forming, charge, swap in the new form, then burst out when the orb does.
-static void AffinePulseTask(SysTask *task, void *taskData)
+// The reverse angle sees BG3 beyond the edge of the 3D field. The normal
+// snapshot has both flat platforms baked into it by BattleSystem_BakeSpritesToBackground.
+// Use the original scenery for the orbit and keep the snapshot intact for moves.
+static void MegaCine_SetReverseBackdrop(BattleSystem *battleSys, BOOL reverse)
 {
-    AffinePulseTaskData *data = taskData;
+    u8 *snapshot = BattleSystem_GetBgTileSnapshot(battleSys);
+    BgConfig *bgConfig = BattleSystem_GetBgConfig(battleSys);
+
+    if (snapshot == NULL) {
+        return;
+    }
+    if (reverse) {
+        Graphics_LoadTilesToBgLayer(NARC_INDEX_BATTLE__GRAPHIC__PL_BATT_BG, 3 + BattleSystem_GetBackground(battleSys),
+            bgConfig, BG_LAYER_MAIN_3, 0, 0, TRUE, HEAP_ID_BATTLE);
+    } else {
+        Bg_LoadTiles(bgConfig, BG_LAYER_MAIN_3, snapshot, 0x10000, 0);
+    }
+}
+
+// The wide scene has one clock for both faces, the camera and the shell.
+// Keep the legacy SPA path independent for the original two-screen layout.
+static BOOL MegaCine_Gen5(AffinePulseTaskData *data)
+{
+    const int entry = data->isEnemy ? 12 : 54;
+    const int burst = entry + 133;
+    const int homeStart = entry + 277;
+    const int end = homeStart + (data->isEnemy ? 20 : 54);
+    const int step = data->cineShort ? 2 : 1;
+    int frame = data->cineFrame;
+    int x = 128, y = 100, top = 45, ground = 155;
+    int sx = data->isEnemy ? 270 : -14, sy = 28;
+
+    if (frame == 0) {
+        if (!data->isEnemy) {
+            MegaCine_SetReverseBackdrop(data->battleSys, TRUE);
+        }
+        BattleTextbox_HideStrip();
+        PokemonSprite_SetAttribute(data->sprite, MON_SPRITE_HIDE, FALSE);
+        PokemonSprite_SetAttribute(data->sprite, MON_SPRITE_MOSAIC_INTENSITY, 0);
+    }
+    if (MegaCine_SkipPressed(data)) {
+        // Show the opaque shell before the early swap and keep the exit
+        // turn even when the player skips the emblem.
+        if (frame < burst - 6) {
+            frame = burst - 6;
+        } else if (frame > burst + 8 && frame < homeStart) {
+            frame = homeStart;
+        }
+    }
+    BattleGen5Cam_SetMegaShot(data->battler, frame, burst, homeStart, end);
+    BattleGen5Cam_GetMegaAnchor(data->battler, &x, &y, &top, &ground);
+    BattleGen5Cam_GetMegaHand(data->battler, &sx, &sy);
+    MegaCinematic_Draw(frame - entry, x, y, top, ground, sx, sy);
+    if (frame >= entry && frame < entry + step) {
+        AffinePulse_PlaySound(data, SEQ_SE_DP_DENSI06_sseq);
+    }
+    if (!data->formSwapped && frame >= entry + 89) {
+        BattleDisplay_ReloadFormSprite(data->battleSys, data->battlerData, data->species, data->gender,
+            data->isShiny, data->form, data->personality);
+        data->formSwapped = TRUE;
+        HealthBox_DrawInfo(&data->battlerData->healthbox, data->battlerData->healthbox.curHP, HEALTHBOX_INFO_NAME);
+    }
+    if (frame >= burst && frame < burst + step) {
+        AffinePulse_PlaySound(data, SEQ_SE_DP_KIRAKIRA2_sseq);
+        PostFX_Shake(0.36f, 10 / step);
+    }
+    if (frame >= burst + 30 && frame < burst + 30 + step) {
+        Sound_PlayPokemonCry(data->species, data->form);
+    }
+    if (frame >= end) {
+        if (!data->isEnemy) {
+            MegaCine_SetReverseBackdrop(data->battleSys, FALSE);
+        }
+        BattleGen5Cam_SetMegaShot(-1, 0, 0, 0, 0);
+        MegaCinematic_Clear();
+        return TRUE;
+    }
+    data->cineFrame = frame + step;
+    return FALSE;
+}
+
+// The classic renderer still runs the SPA script alongside AffinePulse.
+static BOOL MegaCine_Classic(AffinePulseTaskData *data)
+{
     BOOL done = FALSE;
 
     switch (data->state) {
@@ -6998,6 +7081,14 @@ static void AffinePulseTask(SysTask *task, void *taskData)
         MegaCine_CutIn(data);
         MegaCine_TitleCard(data);
     }
+
+    return done;
+}
+
+static void AffinePulseTask(SysTask *task, void *taskData)
+{
+    AffinePulseTaskData *data = taskData;
+    BOOL done = data->gen5Shot ? MegaCine_Gen5(data) : MegaCine_Classic(data);
 
     if (done) {
         // The reveal has already reset it; make sure the stage never stays dimmed after the task

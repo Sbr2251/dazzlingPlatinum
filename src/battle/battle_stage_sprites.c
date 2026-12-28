@@ -385,7 +385,19 @@ void BattleStageSprites_BeginFrame(BOOL visible, const BattleStageFileLighting *
         UpdateConditions(BattleSystem_GetPokemonSpriteManager(sStageSprites.battleSys), FALSE);
     }
 
-    BattleStageStream_BeginFrame(sStageSprites.streamLive, (fields->debugFlags & BATTLE_STAGE_DEBUG_FREEZE_IDLE) != 0);
+    const PokemonSprite *frontSprite = NULL;
+    if (sStageSprites.battleSys != NULL && SIM_Battle3D_Gen5Enabled()) {
+        for (i = 0; i < BattleSystem_GetMaxBattlers(sStageSprites.battleSys); i++) {
+            if (BattleGen5Cam_GetMegaFront(i)) {
+                BattlerData *bd = BattleSystem_GetBattlerData(sStageSprites.battleSys, i);
+                if (bd != NULL && !(bd->battlerType & 1)) {
+                    frontSprite = bd->monSprite;
+                }
+                break;
+            }
+        }
+    }
+    BattleStageStream_BeginFrame(sStageSprites.streamLive, (fields->debugFlags & BATTLE_STAGE_DEBUG_FREEZE_IDLE) != 0, frontSprite);
 
     // Another screen may have used the texture or palette VRAM while the arena was hidden
     if (sStageSprites.hasBlobs && sStageSprites.visible && !sStageSprites.wasVisible) {

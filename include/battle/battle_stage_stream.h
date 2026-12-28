@@ -54,7 +54,9 @@ void BattleStageStream_Free(void);
 // Every drawn frame, before the sprites: loads streams for new species, advances the
 // animations and queues changed frames. Frozen holds every stream on its first step (the
 // classic frame A); not visible sends nothing and sends whole frames when visible again.
-void BattleStageStream_BeginFrame(BOOL visible, BOOL frozen);
+// A Mega reverse shot may show one friendly battler's front without changing
+// the sprite template used for battle logic, form reloads or subsequent moves.
+void BattleStageStream_BeginFrame(BOOL visible, BOOL frozen, const PokemonSprite *frontSprite);
 // Plays battler index's animation at rate / STREAM_RATE_ONE of its speed (as B/W, slower at
 // low HP or asleep), holding its frame at 0 (frozen solid); STREAM_RATE_ONE from Init
 void BattleStageStream_SetRate(int index, u32 rate);

@@ -19,6 +19,7 @@
 #include "alpha_pokemon.h"
 #include "move_table.h"
 #include "pokemon_sprite_stream.h"
+#include "port/mega_cinematic.h"
 
 #include "system.h"
 
@@ -355,6 +356,18 @@ typedef struct Gen5Projector {
     float tanHalf; // tan(fov / 2)
 } Gen5Projector;
 
+typedef struct Gen5MegaShot {
+    BOOL active;
+    int battler;
+    int reveal; // full-length ticks since the burst, negative during the charge
+    float progress; // 0 at home, 1 at the close-up
+    float baseHeight, megaHeight; // lock the zoom across idle and cry animation frames
+    BOOL hasAnchor, hasHand;
+    int x, y, topY, groundY;
+    int handX, handY;
+    float target[3]; // actual override for inspect gen5
+} Gen5MegaShot;
+
 typedef struct Gen5CamState {
     BOOL initialized;
     Gen5Phase phase;
@@ -427,6 +440,7 @@ typedef struct Gen5CamState {
     float restBlend;
     // Black 2's MCSS model this frame, per battler (UpdateMcss)
     Gen5Mcss mcss[SIM_BATTLE3D_MAX_BATTLERS];
+    Gen5MegaShot mega;
     int menuBattler; // the battler whose command menu is open (doubles: which command pose)
     // The capture ball (a legacy 2D sprite aimed at the default pose) is flying: no command pose
     BOOL holdDefault;
@@ -653,6 +667,71 @@ static BOOL IsPlayerBattler(int battler)
     return (battler & 1) == 0;
 }
 
+void BattleGen5Cam_SetMegaShot(int battler, int frame, int burstFrame, int returnFrame, int endFrame)
+{
+    Gen5MegaShot *shot = &sG5.mega;
+
+    if (battler < 0 || battler >= SIM_BATTLE3D_MAX_BATTLERS || returnFrame >= endFrame) {
+        memset(shot, 0, sizeof(*shot));
+        return;
+    }
+    if (!shot->active || shot->battler != battler || frame == 0) {
+        memset(shot, 0, sizeof(*shot));
+        shot->active = TRUE;
+        shot->battler = battler;
+    }
+    shot->reveal = frame - burstFrame;
+    shot->progress = frame >= returnFrame
+        ? 1.0f - Ramp(frame, returnFrame, endFrame)
+        : Ramp(frame, 0, IsPlayerBattler(battler) ? 54 : 12);
+}
+
+static BOOL IsMegaSubject(int battler)
+{
+    return sG5.mega.active && sG5.mega.battler == battler;
+}
+
+BOOL BattleGen5Cam_GetMegaFront(int battler)
+{
+    return IsMegaSubject(battler) && IsPlayerBattler(battler) && sG5.mega.progress >= 0.5f;
+}
+
+float BattleGen5Cam_GetMegaWidth(int battler)
+{
+    if (!IsMegaSubject(battler) || !IsPlayerBattler(battler)) {
+        return 1.0f;
+    }
+    // Pass edge-on exactly as the presentation changes faces, in both directions.
+    return 0.05f + 0.95f * SmoothStep(fabsf(sG5.mega.progress - 0.5f) * 4.5f);
+}
+
+int BattleGen5Cam_GetMegaReveal(int battler)
+{
+    return IsMegaSubject(battler) ? sG5.mega.reveal : -10000;
+}
+
+BOOL BattleGen5Cam_GetMegaAnchor(int battler, int *x, int *y, int *topY, int *groundY)
+{
+    if (!IsMegaSubject(battler) || !sG5.mega.hasAnchor || !BattleGen5Cam_IsDriving()) {
+        return FALSE;
+    }
+    *x = sG5.mega.x;
+    *y = sG5.mega.y;
+    *topY = sG5.mega.topY;
+    *groundY = sG5.mega.groundY;
+    return TRUE;
+}
+
+BOOL BattleGen5Cam_GetMegaHand(int battler, int *x, int *y)
+{
+    if (!IsMegaSubject(battler) || !sG5.mega.hasHand || !BattleGen5Cam_IsDriving()) {
+        return FALSE;
+    }
+    *x = sG5.mega.handX;
+    *y = sG5.mega.handY;
+    return TRUE;
+}
+
 static BOOL IsIntroDone(void)
 {
     return sG5.playerThrowDone && (!sG5.isTrainerBattle || sG5.enemySendOutDone);
@@ -660,6 +739,7 @@ static BOOL IsIntroDone(void)
 
 void BattleGen5Cam_Reset(void)
 {
+    MegaCinematic_Clear();
     memset(&sG5, 0, sizeof(sG5));
     sG5.fov = 26.0f;
     sG5.remapAnchor = -1;
@@ -2058,6 +2138,161 @@ static void UpdateLegacyRemap(const SIM_Battle3DFrame *frame)
     }
 }
 
+// The camera is a temporary override on the submitted frame. Neither an interrupted
+// sweep nor an A/B skip can leave the ordinary move/menu camera on the reverse side.
+static void ComposeMegaShot(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
+{
+    Gen5MegaShot *shot = &sG5.mega;
+    const int slot = shot->battler;
+    const BOOL friendly = IsPlayerBattler(slot);
+    float t = SmoothStep(shot->progress);
+    float charge = SmoothStep(Ramp(shot->reveal, -133, -20));
+    float pullback = SmoothStep(Ramp(shot->reveal, 2, 55));
+    float pad[3], aim[3], toward[3];
+    float r, yaw, turn;
+
+    BattlerBase(slot, pad);
+    for (int i = 0; i < 3; ++i) {
+        toward[i] = frame->camEye[i] - frame->camTarget[i];
+    }
+    // Interpolate the arm in polar coordinates. A straight eye-to-eye lerp
+    // would run through the near pad halfway around the player's shot.
+    r = sqrtf(toward[0] * toward[0] + toward[2] * toward[2]);
+    yaw = atan2f(toward[0], toward[2]);
+    turn = (friendly ? -184.0f : 12.0f) - charge * 9.0f + pullback * 4.0f;
+    turn = (turn * (PI_F / 180.0f) - yaw) * t;
+    yaw += turn;
+    r += ((17.5f - 1.6f * charge + 3.2f * pullback) - r) * t;
+    // Hold the feet around row 164 as the camera pulls out for the emblem.
+    aim[0] = pad[0];
+    aim[1] = pad[1] + 0.164f * r;
+    aim[2] = pad[2];
+    Vec3Lerp(frame->camTarget, frame->camTarget, aim, t);
+    if (friendly) {
+        // Orbit the target around its pad too, otherwise a doubles slot
+        // near the edge can leave the screen as the camera swings past.
+        float dx = frame->camTarget[0] - pad[0];
+        float dz = frame->camTarget[2] - pad[2];
+        frame->camTarget[0] = pad[0] + cosf(turn) * dx + sinf(turn) * dz;
+        frame->camTarget[2] = pad[2] - sinf(turn) * dx + cosf(turn) * dz;
+    }
+    frame->camEye[0] = frame->camTarget[0] + sinf(yaw) * r;
+    frame->camEye[1] = frame->camTarget[1] + toward[1] + (0.155f * r - toward[1]) * t;
+    frame->camEye[2] = frame->camTarget[2] + cosf(yaw) * r;
+    frame->camShiftX += ((friendly ? 0.10f : 0.0f) - frame->camShiftX) * t;
+    Vec3Copy(shot->target, frame->camTarget);
+
+    // Keep the upload alive but hide the art (including the shadow) under
+    // the opaque shell. A larger Mega form can extend beyond the old one.
+    if (shot->reveal >= -57 && shot->reveal < 0) {
+        frame->battlers[slot].alpha = 0;
+    }
+
+    // Keep an enemy's partner dimly in the edge of the shot. Fade out the
+    // opposite team and any back-facing partner before crossing their plane.
+    for (int i = 0; i < SIM_BATTLE3D_MAX_BATTLERS; ++i) {
+        if (i != slot) {
+            SIM_Battle3DBattler *b = &frame->battlers[i];
+            if (!friendly && !b->isPlayer) {
+                b->silhouetteAmount = 0.62f * t;
+            } else {
+                b->alpha *= 1.0f - SmoothStep(shot->progress * 2.3f);
+            }
+        }
+    }
+
+    shot->hasHand = FALSE;
+    if (friendly && shot->progress > 0.4f) {
+        static int cachedClass = -2;
+        static BOOL exists;
+        int cls = sG5.playerGender;
+        if (slot == BATTLER_PLAYER_2 && battleSys != NULL
+            && (BattleSystem_GetBattleType(battleSys) & BATTLE_TYPE_2vs2)) {
+            cls = BattleSystem_GetTrainer(battleSys, slot)->header.trainerType;
+        }
+        if (TrainerAssetExists("trainers/front_%03d.png", cls, &cachedClass, &exists)) {
+            // The front actor is a depth-sorted world billboard. Lucas/Dawn
+            // back actors are foreground throw overlays and cannot stand here.
+            SIM_Battle3DActor *tr = &frame->actors[0];
+            tr->visible = 1;
+            tr->kind = SIM_BATTLE3D_ACTOR_OPPONENT_TRAINER;
+            tr->trainerClass = cls;
+            tr->worldX = pad[0] + 5.0f;
+            tr->worldY = pad[1];
+            tr->worldZ = pad[2] + 5.6f;
+            tr->scale = 0.98f;
+            tr->alpha = SmoothStep(Ramp(shot->progress, 0.4f, 0.66f));
+            tr->silhouetteAmount = 0.18f;
+        }
+    }
+}
+
+// Lock the zoom once for each front view. Recomputing it on every pose
+// would scale down a raised wing or an open jaw in the middle of a cry.
+static void SizeMegaSprite(int i, Gen5Mcss *mc, BOOL visible)
+{
+    Gen5MegaShot *shot = &sG5.mega;
+    const Gen5SpriteRef *ref = &sG5.spriteRef[i];
+    float *height = shot->reveal >= 0 ? &shot->megaHeight : &shot->baseHeight;
+    float weight = SmoothStep(shot->progress);
+    float pullback = SmoothStep(Ramp(shot->reveal, 2, 55));
+    float size, px;
+
+    if (IsPlayerBattler(i) && !BattleGen5Cam_GetMegaFront(i)) {
+        return;
+    }
+    if (*height < 1.0f && ref->boundsValid && visible) {
+        *height = (float)(ref->bottomRow - ref->topRow + 1);
+    }
+    size = 112.0f + 12.0f * SmoothStep(Ramp(shot->reveal, -133, -56)) - 16.0f * pullback;
+    px = size / (*height > 44.0f ? *height : 44.0f);
+    mc->px += (px - mc->px) * weight;
+}
+
+// Record points after UpdateMcss has placed and sized the live sprite. Keep
+// the shell stationary while the sprite is hidden and its art is reloaded.
+static void ProjectMegaShot(const SIM_Battle3DFrame *frame)
+{
+    Gen5MegaShot *shot = &sG5.mega;
+    const int slot = shot->battler;
+    const Gen5Projector *p = &sG5.lastProj;
+    const Gen5SpriteRef *ref = &sG5.spriteRef[slot];
+    const SIM_Battle3DBattler *b = &frame->battlers[slot];
+    const SIM_Battle3DActor *tr = &frame->actors[0];
+    float point[3], x, y, depth;
+
+    if (b->visible && b->alpha > 0.0f && ref->boundsValid) {
+        BattlerBase(slot, point);
+        if (ProjectorPoint(p, point, &x, &y, &depth)) {
+            shot->groundY = (int)roundf((1.0f - y) * 96.0f);
+        }
+        BillboardCanvasPoint(p, slot, b->isPlayer, b->modelScale, ref, 64.0f, ref->topRow, point, NULL, NULL);
+        if (ProjectorPoint(p, point, &x, &y, &depth)) {
+            float topY = (1.0f - y) * 96.0f;
+            shot->hasAnchor = TRUE;
+            shot->x = (int)roundf((1.0f + x) * 128.0f);
+            shot->topY = (int)roundf(topY);
+            shot->y = (int)roundf(topY + 0.5f * (ref->bottomRow - ref->topRow + 1) * b->flatPx);
+        }
+    }
+    if (b->isPlayer && tr->visible && tr->kind == SIM_BATTLE3D_ACTOR_OPPONENT_TRAINER) {
+        // Hand in the 80x80 player front images. Partner poses use a
+        // conservative wrist position close to the centre of the torso.
+        float dx = tr->trainerClass == 0 ? 16.0f : tr->trainerClass == 1 ? 9.0f : 5.0f;
+        float dy = tr->trainerClass == 0 ? 35.0f : 40.0f;
+        float unit = 4.9f * tr->scale / 80.0f;
+        const float feet[3] = { tr->worldX, tr->worldY, tr->worldZ };
+        for (int k = 0; k < 3; ++k) {
+            point[k] = feet[k] + unit * (p->right[k] * dx + p->bbUp[k] * dy);
+        }
+        if (ProjectorPoint(p, point, &x, &y, &depth)) {
+            shot->hasHand = TRUE;
+            shot->handX = (int)roundf((1.0f + x) * 128.0f);
+            shot->handY = (int)roundf((1.0f - y) * 96.0f);
+        }
+    }
+}
+
 // Black 2's MultiCellSprite model for this frame (pokebw2 view_multi_cell_sprite.c,
 // pml_multi_cell_sprite.c): every battler is flat (screen pixels per texel: 2 on the player's side,
 // 1 on the foe's, times the scale offset) except while a move camera holds a preset pose other
@@ -2091,6 +2326,10 @@ static void UpdateMcss(BattleSystem *battleSys, SIM_Battle3DFrame *frame)
         mc->valid = TRUE;
         mc->flat = depthMode ? FALSE : TRUE;
         mc->px = (isPlayer ? ((sG5.isDoubles && !soloPlayer) ? 1.80f : MCSS_FLAT_PX_PLAYER) : MCSS_FLAT_PX_ENEMY) * offset;
+        if (IsMegaSubject(i)) {
+            mc->flat = TRUE;
+            SizeMegaSprite(i, mc, b->visible);
+        }
         mc->texelWorld = scaleDepth * MCSS_UNITS_PER_PIXEL * offset;
         mc->anchored = sG5AnchorV[i] > 0.0f ? TRUE : FALSE;
         mc->anchorU = sG5AnchorU[i];
@@ -2684,9 +2923,17 @@ void BattleGen5Cam_Update(BattleSystem *battleSys, SIM_Battle3DFrame *frame,
         StepRestBlend(rest);
     }
 
+    if (sG5.mega.active) {
+        ComposeMegaShot(battleSys, frame);
+    }
     UpdateMcss(battleSys, frame);
-    ApplyLegacyOffsets(frame);
+    if (!sG5.mega.active) {
+        ApplyLegacyOffsets(frame);
+    }
     UpdateLegacyRemap(frame);
+    if (sG5.mega.active) {
+        ProjectMegaShot(frame);
+    }
 }
 
 BOOL BattleGen5Cam_IsIntroActive(void)
@@ -2821,7 +3068,7 @@ BOOL BattleGen5Cam_IsBallReleased(int battler)
 BOOL BattleGen5Cam_IsCameraAwayFromHome(void)
 {
     // Stall guard: a camera that is not ticking can never get home
-    return (sG5.awayFromHome && BattleGen5Cam_IsDriving()) ? TRUE : FALSE;
+    return ((sG5.awayFromHome || (sG5.mega.active && sG5.mega.progress > 0.0f)) && BattleGen5Cam_IsDriving()) ? TRUE : FALSE;
 }
 
 void BattleGen5Cam_GetDebug(BattleGen5CamDebug *out)
@@ -2851,6 +3098,13 @@ void BattleGen5Cam_GetDebug(BattleGen5CamDebug *out)
     out->commandPose = (!sG5.isDoubles && CamIsAt(kCamCommandPos, kCamCommandTgt)) ? TRUE : FALSE;
     Vec3Copy(out->eye, sG5.eye);
     Vec3Copy(out->tgt, sG5.tgt);
+    if (sG5.mega.active && sG5.mega.progress > 0.0f && sG5.lastProjValid) {
+        out->awayFromHome = TRUE;
+        out->moving = sG5.mega.progress < 1.0f || sG5.mega.reveal < 55;
+        out->homing = sG5.mega.progress < 1.0f && sG5.mega.reveal > 0;
+        Vec3Copy(out->eye, sG5.lastProj.eye);
+        Vec3Copy(out->tgt, sG5.mega.target);
+    }
     out->fov = sG5.fov;
     out->moveAttacker = sG5.moveAttacker;
     out->moveDefender = sG5.moveDefender;

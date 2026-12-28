@@ -316,6 +316,7 @@ pokeplatinum_port_c = files(
     'src/port/sim_config_prj.c',
     'src/port/sim_wide.c',
     'src/port/sim_battle3d.c',
+    'src/port/mega_cinematic.cpp',
     'src/port/sim_bgm_stream.c',
     'src/port/sim_hud_hd.c',
     'src/port/hirestext.c',

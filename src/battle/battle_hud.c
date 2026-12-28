@@ -23,6 +23,7 @@
 // click hit tests use the same rects.
 
 #include "battle/battle_gen5_cam.h"
+#include "port/mega_cinematic.h"
 #include "battle/battle_gen5_dialogue.h"
 #include "battle/battle_gen5_layout.h"
 #include "battle/battle_hud.h"
@@ -3278,10 +3279,9 @@ static void HudGen5MoveAnimHide(BattleSystem *battleSys)
     int i, maxBattlers;
 
     animSys = (battleSys != NULL) ? BattleSystem_GetBattleAnimSystem(battleSys) : NULL;
-    active = (SIM_Battle3D_IsEnabled() && animSys != NULL && BattleAnimSystem_IsMoveActive(animSys)
-                 && animSys->moveArcID == NARC_INDEX_WAZAEFFECT__WE)
-        ? TRUE
-        : FALSE;
+    active = SIM_Battle3D_IsEnabled() && (MegaCinematic_Active()
+        || (animSys != NULL && BattleAnimSystem_IsMoveActive(animSys)
+            && animSys->moveArcID == NARC_INDEX_WAZAEFFECT__WE));
     // Healthboxes come back with the camera, not when the animation ends (BW2 / battle.gif)
     if (!active && sMoveAnimHide.hidden && SIM_Battle3D_IsEnabled() && BattleGen5Cam_IsCameraAwayFromHome()) {
         active = TRUE;
