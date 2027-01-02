@@ -1235,7 +1235,7 @@ index 0000000..f1c68c4
 +    }
 +};
 diff --git a/libraries/sim/src/sim_main.cpp b/libraries/sim/src/sim_main.cpp
-index 5953505..ebfec2b 100644
+index 9d88fa8..eb945d7 100644
 --- a/libraries/sim/src/sim_main.cpp
 +++ b/libraries/sim/src/sim_main.cpp
 @@ -27,6 +27,9 @@ extern "C" int NitroSpMain(void *arg);
@@ -1256,7 +1256,7 @@ index 5953505..ebfec2b 100644
  #include <simulator/sim_layout.h>
  #include <simulator/drawmsg.h>
  #include <simulator/queue.h>
-@@ -87,6 +91,10 @@ typedef void *SEL;
+@@ -94,6 +98,10 @@ extern "C" __attribute__((weak)) void SIM_LiveReload_Request(void) {}
  
  #include "sim_g2.h"
  #include "sim_touchpad.h" // ios-controls hook
@@ -1267,7 +1267,7 @@ index 5953505..ebfec2b 100644
  #include "sim_g2_gpu.h"
  #include "sim_hirestext.h"
  #include "git_info.h"
-@@ -624,7 +632,19 @@ void *SIM_RenderInit(void *arg) {
+@@ -646,7 +654,19 @@ void *SIM_RenderInit(void *arg) {
      initParams.windowWidth = (int)windowWidth;
      initParams.windowHeight = (int)windowHeight;
      initParams.internalScale = s_SIM_config.internalResolutionScale;
@@ -1288,14 +1288,15 @@ index 5953505..ebfec2b 100644
      // perf-lifecycle hook: interval 2 records the 60 Hz policy on a 120 Hz
      // ProMotion swapchain; SDL GPU itself remains in VSYNC present mode.
      backend.SetSwapInterval(EffectiveSwapInterval());
-@@ -1776,14 +1796,21 @@ void *SIM_Render(void *arg) {
+@@ -1835,6 +1855,7 @@ void *SIM_Render(void *arg) {
          fflush(nullptr);
          _exit(0);   // Cmd+Q / Quit / window close: skip static dtors racing live audio/PXI threads
        }
 +      if (Event.type == SDL_EVENT_WINDOW_FOCUS_LOST) sKeyboardPad = {};
-       if (Event.type == SDL_EVENT_KEY_DOWN && !Event.key.repeat &&
-           (Event.key.key == SDLK_F8 || Event.key.key == SDLK_MEDIA_PLAY)) {
-         // F8 (fn+F8 on a Mac keyboard, where F8 is play/pause) pauses / resumes the game
+       // While the Rage Shake "Report Bug" modal is open, route touches to ImGui
+       // and block all new game input (allow KEY_UP / MOUSE_BUTTON_UP to clear
+       // any button held before the modal opened).
+@@ -1894,8 +1915,14 @@ void *SIM_Render(void *arg) {
          SIM::GUI::SetGameLogicPaused(!SIM::GUI::IsGameLogicPaused());
          continue;
        }
@@ -1310,7 +1311,7 @@ index 5953505..ebfec2b 100644
          if (Event.key.key == SDLK_E && !Event.key.repeat) SIM::Helpers::ExportSave();
          else if (Event.key.key == SDLK_I && !Event.key.repeat) SIM::Helpers::ImportSave();
          continue;
-@@ -1795,44 +1822,8 @@ void *SIM_Render(void *arg) {
+@@ -1907,44 +1934,8 @@ void *SIM_Render(void *arg) {
          if (WideActive() && !Event.key.repeat && (keyRead == SDLK_TAB || keyRead == SDLK_P) &&
              !WideSideBySideMenu()) {
            SIM_Layout_SetPanelOpen(!SIM_Layout_IsPanelOpen());
@@ -1357,7 +1358,7 @@ index 5953505..ebfec2b 100644
          } else if (keyRead == s_SIM_config.padSettings.guiKey) {
            // Toggle Debug GUI
            SIM::GUI::Toggle();
-@@ -1855,45 +1846,8 @@ void *SIM_Render(void *arg) {
+@@ -1967,45 +1958,8 @@ void *SIM_Render(void *arg) {
        }
        if (Event.type == SDL_EVENT_KEY_UP) {
          int keyRead = Event.key.key;
@@ -1405,7 +1406,7 @@ index 5953505..ebfec2b 100644
            sFastForward = false;
            SIM::Render::Get().SetSwapInterval(EffectiveSwapInterval());
          }
-@@ -2040,7 +1994,8 @@ void *SIM_Render(void *arg) {
+@@ -2200,7 +2154,8 @@ void *SIM_Render(void *arg) {
          HandleFingerPixel(9999, iphase, (int)(inx * windowWidth), (int)(iny * windowHeight), windowWidth, windowHeight);
      }
      ApplyTouchpadState(); // ios-controls hook
@@ -1415,7 +1416,7 @@ index 5953505..ebfec2b 100644
  
      {
        float mouseX = 0.0f, mouseY = 0.0f;
-@@ -2261,8 +2216,9 @@ void *SIM_Render(void *arg) {
+@@ -2373,8 +2328,9 @@ void *SIM_Render(void *arg) {
                                                   pacePaused, sFastForwardSpeed);
        s64 wait = SIM_Clock_WaitNs(deadline, PaceNowNs());
        if (wait > 0) {
@@ -1427,7 +1428,7 @@ index 5953505..ebfec2b 100644
        }
      } else {
        SIM_Clock_ResetPhase(&sPaceClock);
-@@ -2338,6 +2294,25 @@ int main(int argc, char *argv[]) {
+@@ -2508,6 +2464,25 @@ int main(int argc, char *argv[]) {
    //chdir(SDL_GetBasePath());
  
    SIM_Headless_Init();   // SIM_HEADLESS / SIM_SAVE_PATH / SIM_FIXED_RTC / SIM_SEED / SIM_CONTROL
@@ -1453,7 +1454,7 @@ index 5953505..ebfec2b 100644
  
    // Start up debug system
    SIM_Dbg_Init();
-@@ -2362,7 +2337,7 @@ int main(int argc, char *argv[]) {
+@@ -2532,7 +2507,7 @@ int main(int argc, char *argv[]) {
    #ifdef SDK_BUILD_PROSPERO
    romFile = fopen("/app0/header.bin", "r");
    #else
@@ -1865,7 +1866,7 @@ index 6eec632..2876d55 100644
  
  nitrosdk_libs += libwxc
 diff --git a/meson.build b/meson.build
-index 3f43b82..ed3d182 100644
+index e793d85..651bc25 100644
 --- a/meson.build
 +++ b/meson.build
 @@ -12,6 +12,9 @@ fs = import('fs')
@@ -1907,4 +1908,4 @@ index 3f43b82..ed3d182 100644
 +    native: sdk_native
  )
  
- ############################################################
+ is_apple_sim = (host_machine.system() == 'darwin' and (build_target == 'linux' or build_target == 'ios'))
