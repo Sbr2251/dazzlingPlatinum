@@ -732,6 +732,30 @@ void RunMyApp(const ApplicationManagerTemplate *t) { ApplicationManager_New(t, 0
     return failures
 
 
+def check_move_picker(root):
+    # The legacy call sites still exist. Counting them alone won't catch
+    # removal of the wide branch, an inverted test, or fallthrough to MENU.
+    path = os.path.join(root, 'src', 'battle', 'battle_display.c')
+    src = Source(root, path)
+    tasks = [f for f in src.functions if f['name'] == 'Task_ForgetMove']
+    if len(tasks) != 1:
+        return ['Expected one Task_ForgetMove definition']
+    fn = tasks[0]
+    body = re.sub(r'\s+', '', src.text[fn['brace']:fn['end']])
+    guard = 'case0:if(SIM_Wide_IsWideLayout()){'
+    start = body.find(guard)
+    end = balanced(body, start + len(guard) - 1, '{', '}') if start >= 0 else None
+    if end is None:
+        return ['Task_ForgetMove must branch on the wide layout before classic setup']
+    wide = body[start:end]
+    if ('BattleLearnMoveWide_Start(' not in wide or not wide.endswith('break;')
+            or 'BattleSystem_EnterSubMenu(' in wide or 'BattlePartyTask_Start(' in wide
+            or 'BattleSystem_EnterSubMenu(' not in body[end:]
+            or 'BattlePartyTask_Start(' not in body[end:]):
+        return ['Keep both the native wide picker and a separate classic fallback']
+    return []
+
+
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     if "--print-inventory" in argv:
@@ -742,6 +766,7 @@ def main(argv=None):
             print("wide_transitions: " + e, file=sys.stderr)
         return 1 if errors else 0
     inventory, errors = check(ROOT)
+    errors += check_move_picker(ROOT)
     errors += negative_tests()
     for e in errors:
         print("wide_transitions: " + e)

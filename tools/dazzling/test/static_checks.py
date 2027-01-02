@@ -1328,9 +1328,12 @@ def check_wide_transitions(root):
     import subprocess
     tool = os.path.join(root, "tools", "dazzling", "test", "test_wide_transitions.py")
     if not os.path.exists(tool):
-        return []
+        return ["wide_transitions: missing test_wide_transitions.py"]
     r = subprocess.run([sys.executable, tool], capture_output=True, text=True, encoding="utf-8", errors="replace")
-    return [line for line in (r.stdout + r.stderr).splitlines() if line.strip()] if r.returncode else []
+    if not r.returncode:
+        return []
+    return [line for line in (r.stdout + r.stderr).splitlines() if line.strip()] or [
+        f"wide_transitions: subprocess failed ({r.returncode})"]
 
 
 def check_protocol_docs(root):
