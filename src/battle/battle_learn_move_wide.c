@@ -226,6 +226,9 @@ struct BattleLearnMoveWide {
 
     u16 savedBgPalette[256];
     u16 savedBgPaletteMask;
+    GXOBJVRamModeChar savedObjMapping;
+    u16 savedObjPalette[16 * 16];
+    u16 savedObjPaletteMask;
 };
 
 enum TilemapIndex {
@@ -1435,6 +1438,10 @@ static void TakeOverBattle(BattleLearnMoveWide *screen)
 
     memcpy(screen->savedBgPalette, PaletteData_GetUnfadedBuffer(paletteData, PLTTBUF_MAIN_BG), sizeof(screen->savedBgPalette));
     screen->savedBgPaletteMask = PaletteData_GetLoadedMask(paletteData, PLTTBUF_MAIN_BG);
+    screen->savedObjMapping = GX_GetOBJVRamModeChar();
+    screen->savedObjPaletteMask = PaletteData_GetLoadedMask(paletteData, PLTTBUF_MAIN_OBJ);
+    memcpy(screen->savedObjPalette, PaletteData_GetUnfadedBuffer(paletteData, PLTTBUF_MAIN_OBJ),
+        paletteData->buffers[PLTTBUF_MAIN_OBJ].size);
 
     BattleHud_Hide(BattleSystem_GetBattleSubscreen(battleSys));
     BattleHud_Reset();
@@ -1471,15 +1478,18 @@ static void RestoreBattle(BattleLearnMoveWide *screen)
     Heap_Free(screen->charBuffer);
     screen->charBuffer = NULL;
 
-    // The palette goes back before the battle screen does, so the slots
-    // SetupBattleScreen doesn't own (the HUD's, the strip's) hold what they
-    // held, and the ones it does own get their fresh loads on top. Dropping
-    // the canvas first matters too: SetupBattleScreen only ever widens it.
-    PaletteData_LoadBuffer(paletteData, screen->savedBgPalette, PLTTBUF_MAIN_BG, PLTT_DEST(0), sizeof(screen->savedBgPalette));
-    paletteData->buffers[PLTTBUF_MAIN_BG].loadedMask = screen->savedBgPaletteMask;
+    // Loading a party sprite can change the whole engine's OBJ mapping.
+    // Restore it before the first battle draw (not just the next send-out).
+    GX_SetOBJVRamModeChar(screen->savedObjMapping);
+    PaletteData_LoadBuffer(paletteData, screen->savedObjPalette, PLTTBUF_MAIN_OBJ, PLTT_DEST(0),
+        paletteData->buffers[PLTTBUF_MAIN_OBJ].size);
+    paletteData->buffers[PLTTBUF_MAIN_OBJ].loadedMask = screen->savedObjPaletteMask;
     SIM_Wide_SetMainTouchEnabled(0);
     SIM_Wide_SetWide2DWidth(0);
     BattleSystem_SetupBattleScreen(battleSys);
+    // Setup reloads background colours over the platform's palette row.
+    PaletteData_LoadBuffer(paletteData, screen->savedBgPalette, PLTTBUF_MAIN_BG, PLTT_DEST(0), sizeof(screen->savedBgPalette));
+    paletteData->buffers[PLTTBUF_MAIN_BG].loadedMask = screen->savedBgPaletteMask;
 
     // A capture ends the battle, so the Pokedex flow never does this part.
     // A learned move usually doesn't: the stage, the healthboxes, the draw
