@@ -78,6 +78,8 @@ int SIM_Wide_GetWide2DWidth(void);
 // Read-only diagnostics. Unlike polling, these do not consume a touch.
 int SIM_Wide_GetScene(void);
 BOOL SIM_Wide_MainTouchEnabled(void);
+// Queue a headless click in logical canvas coordinates, without stepping.
+BOOL SIM_Wide_QueueMainTap(int x, int y);
 
 // Aspect ratio for game cameras: the wide aspect (16/9) when the wide
 // layout is in effect, else the classic 4/3.

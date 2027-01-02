@@ -28,6 +28,8 @@ extern int SIM_Layout_IsPanelOpen(void) __attribute__((weak));
 extern int SIM_Layout_GetWide2DWidth(void) __attribute__((weak));
 extern int SIM_Layout_GetScene(void) __attribute__((weak));
 extern int SIM_Layout_MainTouchEnabled(void) __attribute__((weak));
+extern void SIM_Layout_PushMainTouch(int x, int y) __attribute__((weak));
+extern int SIM_Layout_PeekMainTouch(int *x, int *y) __attribute__((weak));
 
 static int sLastScene = -1;
 static int sLastTouchNeeded = -1;
@@ -183,6 +185,21 @@ int SIM_Wide_GetScene(void)
 BOOL SIM_Wide_MainTouchEnabled(void)
 {
     return SIM_Layout_MainTouchEnabled != NULL && SIM_Layout_MainTouchEnabled();
+}
+
+BOOL SIM_Wide_QueueMainTap(int x, int y)
+{
+    int width = SIM_Wide_GetWide2DWidth();
+    if (width == 0) {
+        width = SIM_WIDE_CLASSIC_2D_WIDTH;
+    }
+    if (SIM_Layout_PushMainTouch == NULL || SIM_Layout_PeekMainTouch == NULL
+        || !SIM_Wide_MainTouchEnabled() || x < 0 || x >= width || y < 0 || y >= 192
+        || SIM_Layout_PeekMainTouch(NULL, NULL)) {
+        return FALSE;
+    }
+    SIM_Layout_PushMainTouch(x, y);
+    return SIM_Layout_PeekMainTouch(NULL, NULL) != 0;
 }
 
 int SIM_Wide_GetWide2DWidth(void)

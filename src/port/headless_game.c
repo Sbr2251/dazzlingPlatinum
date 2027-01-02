@@ -836,6 +836,16 @@ int HeadlessGame_Command(const char *line, char *reply, size_t cap) {
     char cmd[64];
     if (!JsonStr(line, "cmd", cmd, sizeof(cmd))) return 0;
     if (strcmp(cmd, "inspect") == 0) return HeadlessInspect_Handle(line, reply, cap);
+    else if (strcmp(cmd, "main_tap") == 0) {
+        long x, y;
+        if (!JsonLong(line, "x", &x) || !JsonLong(line, "y", &y)
+            || x < 0 || x >= SIM_WIDE_2D_WIDTH || y < 0 || y >= 192
+            || !SIM_Wide_QueueMainTap((int)x, (int)y)) {
+            ErrOut(reply, cap, "main_tap needs a visible touch-enabled canvas, valid coordinates and no pending tap");
+        } else {
+            snprintf(reply, cap, "{\"ok\":true}");
+        }
+    }
     else if (strcmp(cmd, "wide_layout") == 0) {
         int scene = SIM_Wide_GetScene();
         BOOL wide = SIM_Wide_IsWideLayout();
