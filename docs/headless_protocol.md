@@ -103,6 +103,7 @@ Implemented (step 2). `SIM_CONTROL=stdio` implies `SIM_HEADLESS=1`.
 | `{"cmd":"reload_scripts"}` | Script hot-reload (debug): re-read the current map's scripts and text bank from disk (see "Script hot-reload" below). Errors when not in the field or while a script is running. |
 | `{"cmd":"reload_map"}` | Live reload the whole map generation and show it in place (see "Live reload for maps and cameras" below). `"reenter":true` forces a real map re-entry; `"status":true` only reads the last result. |
 | `{"cmd":"screenshot","path":"..."}` | Write the last rendered frame to a BMP at `path`. |
+| `{"cmd":"wide_layout"}` | Read the active compositor `scene` (`field`, `battle`, `menu`, `menu_single` or `unknown`), `wide`, logical main 2D `canvas_width`, `main_touch`, `panel_open`, and `dual_screen` (wide layout displaying the two legacy screens side by side). Sample at a settled UI state, not mid-fade. A 256-wide layer may be intentional over a wide 3D scene. |
 | `{"cmd":"state", ...}` | Game state (below; step 3 for the full fields). |
 | `{"cmd":"import_save","path":"..."}` | Import a raw `.sav`/`.dsv`, reply, then restart the process (stdin/stdout survive `execv`, so the same client keeps working; the reply carries `"restarting":true`). |
 | `{"cmd":"memory"}` | Heap peaks + VRAM usage (below). |

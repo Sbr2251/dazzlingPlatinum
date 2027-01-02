@@ -75,6 +75,9 @@ void SIM_Wide_SetWide2DWidth(int widthPx);
 // The width a screen currently opted into, so a temporary wide overlay
 // can hand the canvas back exactly as it found it.
 int SIM_Wide_GetWide2DWidth(void);
+// Read-only diagnostics. Unlike polling, these do not consume a touch.
+int SIM_Wide_GetScene(void);
+BOOL SIM_Wide_MainTouchEnabled(void);
 
 // Aspect ratio for game cameras: the wide aspect (16/9) when the wide
 // layout is in effect, else the classic 4/3.

@@ -26,6 +26,8 @@ extern int SIM_Layout_GetMainTouchHeld(int *x, int *y) __attribute__((weak));
 extern void SIM_Layout_SetWide2DWidth(int widthPx) __attribute__((weak));
 extern int SIM_Layout_IsPanelOpen(void) __attribute__((weak));
 extern int SIM_Layout_GetWide2DWidth(void) __attribute__((weak));
+extern int SIM_Layout_GetScene(void) __attribute__((weak));
+extern int SIM_Layout_MainTouchEnabled(void) __attribute__((weak));
 
 static int sLastScene = -1;
 static int sLastTouchNeeded = -1;
@@ -171,6 +173,16 @@ BOOL SIM_Wide_IsPanelOpen(void)
         return SIM_Layout_IsPanelOpen() != 0;
     }
     return FALSE;
+}
+
+int SIM_Wide_GetScene(void)
+{
+    return SIM_Layout_GetScene != NULL ? SIM_Layout_GetScene() : sLastScene;
+}
+
+BOOL SIM_Wide_MainTouchEnabled(void)
+{
+    return SIM_Layout_MainTouchEnabled != NULL && SIM_Layout_MainTouchEnabled();
 }
 
 int SIM_Wide_GetWide2DWidth(void)

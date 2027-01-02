@@ -20,6 +20,7 @@
 #include "port/headless_play.h"
 #include "port/live_reload.h"
 #include "port/sim_config_prj.h"
+#include "port/sim_wide.h"
 
 #include "field/field_system.h"
 #include "field_task.h"
@@ -835,6 +836,23 @@ int HeadlessGame_Command(const char *line, char *reply, size_t cap) {
     char cmd[64];
     if (!JsonStr(line, "cmd", cmd, sizeof(cmd))) return 0;
     if (strcmp(cmd, "inspect") == 0) return HeadlessInspect_Handle(line, reply, cap);
+    else if (strcmp(cmd, "wide_layout") == 0) {
+        int scene = SIM_Wide_GetScene();
+        BOOL wide = SIM_Wide_IsWideLayout();
+        int width = SIM_Wide_GetWide2DWidth();
+        const char *name = "unknown";
+        switch (scene) {
+        case SIM_WIDE_SCENE_FIELD: name = "field"; break;
+        case SIM_WIDE_SCENE_BATTLE: name = "battle"; break;
+        case SIM_WIDE_SCENE_MENU: name = "menu"; break;
+        case SIM_WIDE_SCENE_MENU_SINGLE: name = "menu_single"; break;
+        }
+        snprintf(reply, cap, "{\"ok\":true,\"wide\":%s,\"scene\":\"%s\",\"canvas_width\":%d,"
+                 "\"dual_screen\":%s,\"main_touch\":%s,\"panel_open\":%s}",
+                 wide ? "true" : "false", name, width > 0 ? width : SIM_WIDE_CLASSIC_2D_WIDTH,
+                 wide && scene == SIM_WIDE_SCENE_MENU ? "true" : "false",
+                 SIM_Wide_MainTouchEnabled() ? "true" : "false", SIM_Wide_IsPanelOpen() ? "true" : "false");
+    }
     else if (strcmp(cmd, "warp") == 0) CmdWarp(line, reply, cap);
     else if (strcmp(cmd, "archive_probe") == 0) CmdArchiveProbe(line, reply, cap);
     else if (strcmp(cmd, "reload_scripts") == 0) CmdReloadScripts(line, reply, cap);
