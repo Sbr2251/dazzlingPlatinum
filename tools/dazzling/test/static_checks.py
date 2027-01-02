@@ -53,6 +53,10 @@ Checks:
   wide_save        the start menu's save windows keep their classic distance
                    from the screen edges in the wide layout, without widening
                    ordinary field dialogue (tools/dazzling/test/test_wide_save.py)
+  wide_transitions every application template, launch, table entry, scene
+                   switch and nested battle submenu carries an explicit wide
+                   classification, with known MENU debt kept separate from
+                   exemptions (tools/dazzling/test/test_wide_transitions.py)
   protocol_docs    every command the game and the simulator accept appears in
                    docs/headless_protocol.md, in its {"cmd":"..."} form
   map_integrity    Matrix 0 checks: unassigned chunk headers (Mystery Zone),
@@ -1317,6 +1321,18 @@ def check_wide_save(root):
     return [line for line in (r.stdout + r.stderr).splitlines() if line.strip()] if r.returncode else []
 
 
+def check_wide_transitions(root):
+    """tools/dazzling/test/test_wide_transitions.py owns the parser, the
+    classification manifest and the negative tests that prove a new screen
+    can't slip through a generic MENU dispatcher unnoticed."""
+    import subprocess
+    tool = os.path.join(root, "tools", "dazzling", "test", "test_wide_transitions.py")
+    if not os.path.exists(tool):
+        return []
+    r = subprocess.run([sys.executable, tool], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    return [line for line in (r.stdout + r.stderr).splitlines() if line.strip()] if r.returncode else []
+
+
 def check_protocol_docs(root):
     """The dispatchers are the list of commands, so nobody has to keep a
     second one by hand. A command that exists and isn't documented is a
@@ -1354,6 +1370,7 @@ CHECKS = {
     "vars_flags": check_vars_flags,
     "story_gifts": check_story_gifts,
     "wide_save": check_wide_save,
+    "wide_transitions": check_wide_transitions,
     "gen5_move_cam": check_gen5_move_cam,
     "route_dex": check_route_dex,
     "script_targets": check_script_targets,
