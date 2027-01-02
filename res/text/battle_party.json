@@ -423,6 +423,74 @@
         "{STRVAR_1 6, 1, 0}’s effect prevents\n",
         "the item’s use on {STRVAR_1 1, 0, 0}!"
       ]
+    },
+    {
+      "id": "BattleParty_Text_LearnAMove",
+      "en_US": "LEARN A MOVE"
+    },
+    {
+      "id": "BattleParty_Text_KnownMoves",
+      "en_US": "KNOWN MOVES"
+    },
+    {
+      "id": "BattleParty_Text_NewMove",
+      "en_US": "NEW MOVE"
+    },
+    {
+      "id": "BattleParty_Text_WideSelected",
+      "en_US": "SELECTED"
+    },
+    {
+      "id": "BattleParty_Text_WideNew",
+      "en_US": "NEW"
+    },
+    {
+      "id": "BattleParty_Text_Review",
+      "en_US": "Review"
+    },
+    {
+      "id": "BattleParty_Text_Back",
+      "en_US": "Back"
+    },
+    {
+      "id": "BattleParty_Text_Contest",
+      "en_US": "CONTEST"
+    },
+    {
+      "id": "BattleParty_Text_Battle",
+      "en_US": "BATTLE"
+    },
+    {
+      "id": "BattleParty_Text_WhichMoveShouldBeForgottenWide",
+      "en_US": "Which move should be forgotten?"
+    },
+    {
+      "id": "BattleParty_Text_ForgetThisMove",
+      "en_US": "Forget this move?"
+    },
+    {
+      "id": "BattleParty_Text_KeepOldMovesWide",
+      "en_US": "Keep your old moves?"
+    },
+    {
+      "id": "BattleParty_Text_HMMovesCantBeForgottenWide",
+      "en_US": "HM moves can't be forgotten now."
+    },
+    {
+      "id": "BattleParty_Text_AccuracyShort",
+      "en_US": "ACC"
+    },
+    {
+      "id": "BattleParty_Text_Confirm",
+      "en_US": "Confirm"
+    },
+    {
+      "id": "BattleParty_Text_KeyA",
+      "en_US": "A"
+    },
+    {
+      "id": "BattleParty_Text_KeyB",
+      "en_US": "B"
     }
   ]
 }

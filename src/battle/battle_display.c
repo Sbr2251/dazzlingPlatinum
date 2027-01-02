@@ -4,6 +4,7 @@
 #include "battle/battle_gen5_cam.h"
 #include "battle/battle_gen5_dialogue.h"
 #include "battle/battle_hud.h"
+#include "battle/battle_learn_move_wide.h"
 #include "battle/battle_stage.h"
 #include "port/mega_cinematic.h"
 
@@ -66,6 +67,7 @@
 #include "port/postfx.h"
 #include "port/sim_battle3d.h"
 #include "port/sim_config_prj.h"
+#include "port/sim_wide.h"
 #include "bg_window.h"
 #include "brightness_controller.h"
 #include "character_sprite.h"
@@ -1753,6 +1755,7 @@ void BattleDisplay_RefreshHPGauge(BattleSystem *battleSys, BattlerData *battlerD
 typedef struct ForgetMoveData {
     BattleSystem *battleSys;
     BattlePartyContext *battlePartyCtx;
+    BattleLearnMoveWide *wideScreen;
     u8 command;
     u8 battler;
     u8 state;
@@ -1772,6 +1775,8 @@ void BattleDisplay_InitTaskForgetMove(BattleSystem *battleSys, BattlerData *batt
     forgetMoveData->battler = battlerData->battler;
     forgetMoveData->move = message->move;
     forgetMoveData->slot = message->slot;
+    forgetMoveData->battlePartyCtx = NULL;
+    forgetMoveData->wideScreen = NULL;
 
     SysTask_Start(Task_ForgetMove, forgetMoveData, 0);
 }
@@ -6301,8 +6306,30 @@ static void Task_ForgetMove(SysTask *task, void *data)
 
     switch (forgetMoveData->state) {
     case 0:
+        if (SIM_Wide_IsWideLayout()) {
+            // The wide layout keeps the choice on the main screen: the
+            // classic app below lives on the sub engine, and entering it
+            // drops the battle to side-by-side to show that screen.
+            forgetMoveData->wideScreen = BattleLearnMoveWide_Start(forgetMoveData->battleSys,
+                forgetMoveData->battler, forgetMoveData->slot, forgetMoveData->move);
+            forgetMoveData->state = 4;
+            break;
+        }
         PaletteData_StartFade(paletteData, PLTTBUF_SUB_BG_F | PLTTBUF_SUB_OBJ_F, 0xFFFF, -8, 0, 16, 0);
         forgetMoveData->state++;
+        break;
+    case 4:
+        if (BattleLearnMoveWide_IsDone(forgetMoveData->wideScreen)) {
+            int result = BattleLearnMoveWide_Result(forgetMoveData->wideScreen);
+
+            BattleController_EmitPartyMenuResult(forgetMoveData->battleSys, forgetMoveData->battler,
+                result == 4 ? 0xFF : result + 1);
+            BattleController_EmitClearCommand(forgetMoveData->battleSys, forgetMoveData->battler, forgetMoveData->command);
+
+            BattleLearnMoveWide_Free(forgetMoveData->wideScreen);
+            Heap_Free(data);
+            SysTask_Done(task);
+        }
         break;
     case 1:
         if (PaletteData_GetSelectedBuffersMask(paletteData) == 0) {
