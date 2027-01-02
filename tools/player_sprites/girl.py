@@ -563,8 +563,12 @@ def actions():
                     boy_actions.hold_item(f, name == 'holding_pokeball', i - 2)
             elif name == 'pokecenter_heal':
                 look = i in (0, 1, 9, 10)
+                # Frames 5 and 11 are both the plain idle pose, and frame 5
+                # is the one held through the whole heal. Leaving her arms
+                # on keeps her own coat sleeves there instead of letting
+                # dress() treat the boy's idle arms as a shared action.
                 f = dress(f, up, look=look, nod=-int(i in (3, 7)),
-                          arms=(20,) if look else () if i == 11 else both)
+                          arms=(20,) if look else () if i in (5, 11) else both)
             elif name == 'poketch':
                 f = (mirror(frames[i - 3]) if i >= 9 else
                      dress(f, (up, down, side)[i // 3], nod=(-1, 1, 2)[i % 3],

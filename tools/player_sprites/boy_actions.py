@@ -180,57 +180,69 @@ KjjjtjjK..KabbjjK
 
 def heal(pose=pose):
     # Look over the right shoulder, offer the balls, wait, then put them away.
+    # The counter is straight ahead, so from behind the original game
+    # foreshortens that reach almost away: the hands only peek out beside
+    # the shoulders, inside the idle silhouette, with a stub of sleeve
+    # dropping back to the torso. Drawing the arms out to the sides instead
+    # reads as a T-pose, because the give animation is a one-shot that
+    # parks on frame 5 for the whole heal (sPokecenterHealBillboardAnims
+    # covers ticks 0-20 and heal_pokecenter.json keys frame 6 at tick 20).
+    # Frame 5 is therefore the plain idle pose, exactly as the original
+    # sheet makes it identical to the last frame; the player simply stands
+    # with arms at their sides while the machine works. This sheet has no
+    # other facing, since every nurse and the lab table are faced north.
     over = pose(UP, arms=(20,))
     end = boy.HEAD_END * boy.TILE
     over[:end] = [0] * end
     draw(over, 5, boy.HEAD_Y, boy.RIGHT)
     reach = over.copy()
-    draw(over, 20, 18, """
-.jjKKKK
-KtjKbaK
-KjjjbnK
-KJJJKK
+    # The free hand stays down by the satchel, then slips behind the pack.
+    draw(over, 20, 20, """
+tjK
+JjjK
+KHanK
+KHbbK
 .KKK
 """)
-    draw(reach, 20, 17, """
-...KKKK
-KjKbaaK
-KtjjbnK
-KjjjKK
-KJKK
+    draw(reach, 20, 20, """
+tjK
+JjjK
+KjK
+KnaK
+.KKK
 """)
 
     def offer(step):
-        frame = pose(UP, nod=-1 if step == 2 else 0, arms=(6, 20))
+        # Halfway out, fully offered with the head dipping, then lowering
+        # again a pixel below halfway (the original frames 2, 3 and 4).
+        frame = pose(UP, nod=-1 if step == 1 else 0, arms=(6, 20))
         arm = ["""
-....Kjtj
-...Ktjjt
-.KKJjjjJ
-KnbbJJK
-KanbKK
-.KKK
+.KK
+KnaK
+KbbjK
+.KjjK
+..KK
 """, """
-.KKKKKKK
-Kanbjtjj
-KnbbjjjJ
-.KKKJJJJ
-....KKK
+.KK
+KnaK
+KbbjK
+.KjjK
+..KJK
+...K
 """, """
-.KKK
-KanbK
-KnbbK
-.KjtjKK
-.Kjtjjjj
-..KjjJJJ
-...KKKKK
+.KK
+KnaK
+KbbjK
+.KjjK
+..KK
 """][step]
         for _ in range(2):
-            draw(frame, 3, [18, 18, 14][step], arm)
+            draw(frame, 7, [18, 17, 19][step], arm)
             frame = mirror(frame)[1:] + [0]
         return frame
 
-    return [over, reach, offer(1), offer(2), offer(1), offer(0), offer(1),
-            offer(2), offer(1), reach, over, pose(UP)]
+    return [over, reach, offer(0), offer(1), offer(2), pose(UP), offer(2),
+            offer(1), offer(0), reach, over, pose(UP)]
 
 
 def spray(pose=pose):
