@@ -162,10 +162,10 @@ static const WideRect sHintA = { 218, 168, 62, 24 };
 static const WideRect sHintB = { 284, 168, 58, 24 };
 
 static const WideRect sReviewCards[2] = {
-    { 3, 27, 166, 106 },
-    { 173, 27, 166, 106 },
+    { 3, 25, 166, 110 },
+    { 173, 25, 166, 110 },
 };
-static const WideRect sReviewSingleCard = { 80, 27, 182, 106 };
+static const WideRect sReviewSingleCard = { 80, 25, 182, 110 };
 static const WideRect sReviewContest = { 4, 146, 76, 20 };
 static const WideRect sReviewConfirm = { 88, 144, 160, 24 };
 static const WideRect sReviewBack = { 256, 144, 80, 24 };
@@ -410,17 +410,46 @@ static int Text_Wrap(const String *string, enum Font font, int maxWidth, charcod
     return numLines;
 }
 
-// Prints wrapped text. Lines sit 12 px apart where they fit and tighten to
-// 10 for the longest descriptions, which is the only way Fire Blast's full
-// text fits a comparison card.
+// Prints wrapped text, at most maxLines of it. Text that doesn't fit ends
+// with Platinum's ellipsis glyph on a whole word, rather than running into
+// the card's frame: the select cards show three lines this way and the
+// review cards, which have the height for five, show every description
+// whole. Spacing tightens only as the line count needs it.
 static void Text_PrintWrapped(Window *window, const String *string, int x, int y, int w, int maxLines, TextColor color)
 {
     charcode_t lines[WRAP_MAX_LINES][WRAP_LINE_CHARS];
     int numLines = Text_Wrap(string, FONT_SYSTEM, w, lines);
-    int spacing = numLines > 3 ? 10 : 12;
+    BOOL truncated = numLines > maxLines;
+    int spacing;
 
-    if (numLines > maxLines) {
+    if (truncated) {
         numLines = maxLines;
+    }
+    spacing = numLines >= 5 ? 10 : (numLines == 4 || maxLines == 2) ? 11
+                                                                    : 12;
+
+    if (truncated && numLines > 0) {
+        charcode_t *line = lines[numLines - 1];
+        charcode_t ellipsis[2] = { CHAR_ELLIPSIS, CHAR_EOS };
+        int ellipsisWidth = Font_CalcCharArrayWidth(FONT_SYSTEM, ellipsis, 0);
+        int length = 0;
+
+        while (line[length] != CHAR_EOS) {
+            length++;
+        }
+        // Drop whole words until the ellipsis fits inside the card.
+        while (length > 0 && Font_CalcCharArrayWidth(FONT_SYSTEM, line, 0) + ellipsisWidth > w) {
+            while (length > 0 && line[length - 1] != CHAR_SPACE) {
+                line[--length] = CHAR_EOS;
+            }
+            while (length > 0 && line[length - 1] == CHAR_SPACE) {
+                line[--length] = CHAR_EOS;
+            }
+        }
+        if (length < WRAP_LINE_CHARS - 1) {
+            line[length++] = CHAR_ELLIPSIS;
+            line[length] = CHAR_EOS;
+        }
     }
     for (int i = 0; i < numLines; i++) {
         String *line = String_Init(WRAP_LINE_CHARS, HEAP_ID_BATTLE);
@@ -434,7 +463,7 @@ static void Text_PrintWrapped(Window *window, const String *string, int x, int y
 // ---------------------------------------------------------------- windows
 
 // Windows are rebuilt for each screen from tile 1, in non-overlapping tile
-// regions that stay inside the layer's 1024 chars (select uses 992).
+// regions that stay inside the layer's 1024 chars (select uses 1012).
 static Window *AddWindow(BattleLearnMoveWide *screen, int tileX, int tileY, int tileW, int tileH, int palette)
 {
     Window *window;
@@ -624,12 +653,16 @@ static void LoadSprites(BattleLearnMoveWide *screen)
     SpriteSystem_InitSprites(spriteSys, screen->spriteManager, 32);
     SpriteSystem_InitManagerWithCapacities(spriteSys, screen->spriteManager, &capacities);
 
-    // The Pokemon's party icon, with the 64K cells the main engine wants
-    // (the level-up icon loads it the same way, mid-battle).
+    // The Pokemon's party icon, with the 32K cells and animation. The 64K
+    // pair the level-up icon uses won't do here: libntr keeps the OBJ char
+    // mapping mode globally and every sprite asset load rewrites it, so the
+    // 32K badges and cursor loaded after a 64K icon left it drawn with the
+    // wrong mapping -- clipped, with its second frame ghosting below. The
+    // battle arcade loads main-engine icons from the 32K pair this way.
     narc = NARC_ctor(NARC_INDEX_POKETOOL__ICONGRA__PL_POKE_ICON, HEAP_ID_BATTLE);
     SpriteSystem_LoadPaletteBufferFromOpenNarc(paletteData, PLTTBUF_MAIN_OBJ, spriteSys, screen->spriteManager, narc, PokeIconPalettesFileIndex(), FALSE, 3, NNS_G2D_VRAM_TYPE_2DMAIN, RES_ICON_PLTT);
-    SpriteSystem_LoadCellResObjFromOpenNarc(spriteSys, screen->spriteManager, narc, PokeIcon64KCellsFileIndex(), FALSE, RES_ICON_CELL);
-    SpriteSystem_LoadAnimResObjFromOpenNarc(spriteSys, screen->spriteManager, narc, PokeIcon64KAnimationFileIndex(), FALSE, RES_ICON_CELL);
+    SpriteSystem_LoadCellResObjFromOpenNarc(spriteSys, screen->spriteManager, narc, PokeIcon32KCellsFileIndex(), FALSE, RES_ICON_CELL);
+    SpriteSystem_LoadAnimResObjFromOpenNarc(spriteSys, screen->spriteManager, narc, PokeIcon32KAnimationFileIndex(), FALSE, RES_ICON_CELL);
     SpriteSystem_LoadCharResObjFromOpenNarc(spriteSys, screen->spriteManager, narc, Pokemon_IconSpriteIndex(screen->mon), FALSE, NNS_G2D_VRAM_TYPE_2DMAIN, RES_ICON_CHAR);
     NARC_dtor(narc);
     screen->iconSprite = NewSprite(screen, RES_ICON_CHAR, RES_ICON_PLTT, RES_ICON_CELL, 1);
@@ -793,7 +826,7 @@ static String *ContestEffect(u16 move)
 // value. Returns the x just past what it printed.
 static int DrawStat(BattleLearnMoveWide *screen, Window *window, u32 labelID, int value, int x, int y)
 {
-    x += Text_PrintMsg(screen, window, FONT_SYSTEM, labelID, x, y, TEXT_COLOR(CARD_DARK_GOLD, CARD_PALE, 0)) + 4;
+    x += Text_PrintMsg(screen, window, FONT_SYSTEM, labelID, x, y, TEXT_COLOR(CARD_DARK_GOLD, CARD_PALE, 0)) + 3;
     if (value < 0) {
         x += Text_PrintMsg(screen, window, FONT_SYSTEM, BattleParty_Text_MoveStatNoValue, x, y, TEXT_COLOR(CARD_TEXT, CARD_SHADOW, 0));
     } else {
@@ -802,9 +835,14 @@ static int DrawStat(BattleLearnMoveWide *screen, Window *window, u32 labelID, in
     return x;
 }
 
-static void DrawPP(BattleLearnMoveWide *screen, Window *window, const WideMove *move, int x, int y, TextColor color)
+// The buttons pass no label: at 80 px a badge plus "PP 34/35" ran into the
+// frame and under the cursor brackets, and the fraction reads clearly on
+// its own beside the type. The review cards keep the label.
+static void DrawPP(BattleLearnMoveWide *screen, Window *window, const WideMove *move, int x, int y, TextColor color, BOOL label)
 {
-    x += Text_PrintMsg(screen, window, FONT_SYSTEM, BattleParty_Text_MovePPLabel, x, y, color) + 3;
+    if (label) {
+        x += Text_PrintMsg(screen, window, FONT_SYSTEM, BattleParty_Text_MovePPLabel, x, y, color) + 3;
+    }
     x += Text_PrintNumber(window, move->currentPP, x, y, color);
     x += Text_PrintMsg(screen, window, FONT_SYSTEM, BattleParty_Text_MovePPDivider, x, y, color);
     Text_PrintNumber(window, move->maxPP, x, y, color);
@@ -813,7 +851,7 @@ static void DrawPP(BattleLearnMoveWide *screen, Window *window, const WideMove *
 // One comparison or review card. `detailed` is the review screen's taller
 // card, which has room for the type badge, PP and the category spelled out
 // beside its icon; the select card keeps the same facts in one stats line
-// so the description still fits whole.
+// so the description gets three clean lines.
 static void DrawMoveCard(BattleLearnMoveWide *screen, Window *window, const WideRect *rect, int originX, int originY, int slot, int cardIndex, BOOL detailed)
 {
     const WideMove *move = &screen->moves[slot];
@@ -834,18 +872,18 @@ static void DrawMoveCard(BattleLearnMoveWide *screen, Window *window, const Wide
 
     if (screen->contest) {
         int hearts = sub_02095734(MoveTable_LoadParam(move->move, MOVEATTRIBUTE_CONTEST_EFFECT)) / POINTS_PER_APPEAL_HEART;
-        int statsY = y + (detailed ? 24 : 16);
+        int statsY = y + (detailed ? 22 : 15);
 
-        ShowTypeBadge(screen, 7 + cardIndex, NUM_POKEMON_TYPES + move->contestType, rect->x + 23, rect->y + (detailed ? 30 : 22));
+        ShowTypeBadge(screen, 7 + cardIndex, NUM_POKEMON_TYPES + move->contestType, rect->x + 23, rect->y + (detailed ? 28 : 21));
         Text_PrintMsg(screen, window, FONT_SYSTEM, BattleParty_Text_AppealPtsLabel, textX + 40, statsY, TEXT_COLOR(CARD_DARK_GOLD, CARD_PALE, 0));
         for (int i = 0; i < MAX_APPEAL_HEARTS; i++) {
-            DrawHeart(screen, window, x + 7 + i * 16, y + (detailed ? 44 : 30), i < hearts);
+            DrawHeart(screen, window, x + 7 + i * 16, y + (detailed ? 40 : 28), i < hearts);
         }
         if (detailed) {
-            DrawPP(screen, window, move, textX + 108, statsY, TEXT_COLOR(CARD_TEXT, CARD_SHADOW, 0));
+            DrawPP(screen, window, move, textX + 108, statsY, TEXT_COLOR(CARD_TEXT, CARD_SHADOW, 0), TRUE);
         }
         body = ContestEffect(move->move);
-        Text_PrintWrapped(window, body, textX, y + (detailed ? 66 : 48), textW, detailed ? 4 : 2, TEXT_COLOR(CARD_TEXT, CARD_SHADOW, 0));
+        Text_PrintWrapped(window, body, textX, y + (detailed ? 60 : 43), textW, detailed ? 3 : 2, TEXT_COLOR(CARD_TEXT, CARD_SHADOW, 0));
         String_Free(body);
         return;
     }
@@ -858,15 +896,15 @@ static void DrawMoveCard(BattleLearnMoveWide *screen, Window *window, const Wide
         };
         int statsX;
 
-        ShowTypeBadge(screen, 7 + cardIndex, move->type, rect->x + 23, rect->y + 30);
-        ShowCategoryBadge(screen, cardIndex, move->moveClass, rect->x + 59, rect->y + 30);
-        DrawPP(screen, window, move, textX + 84, y + 24, TEXT_COLOR(CARD_TEXT, CARD_SHADOW, 0));
+        ShowTypeBadge(screen, 7 + cardIndex, move->type, rect->x + 23, rect->y + 28);
+        ShowCategoryBadge(screen, cardIndex, move->moveClass, rect->x + 59, rect->y + 28);
+        DrawPP(screen, window, move, textX + 84, y + 22, TEXT_COLOR(CARD_TEXT, CARD_SHADOW, 0), TRUE);
         statsX = textX;
-        statsX += Text_PrintMsg(screen, window, FONT_SYSTEM, sCategoryIDs[move->moveClass % 3], statsX, y + 42, TEXT_COLOR(CARD_TEXT, CARD_SHADOW, 0)) + 10;
-        statsX = DrawStat(screen, window, BattleParty_Text_MovePowerLabel, move->power <= 1 ? -1 : move->power, statsX, y + 42) + 8;
-        DrawStat(screen, window, BattleParty_Text_AccuracyShort, move->accuracy == 0 ? -1 : move->accuracy, statsX, y + 42);
+        statsX += Text_PrintMsg(screen, window, FONT_SYSTEM, sCategoryIDs[move->moveClass % 3], statsX, y + 38, TEXT_COLOR(CARD_TEXT, CARD_SHADOW, 0)) + 6;
+        statsX = DrawStat(screen, window, BattleParty_Text_MovePowerLabel, move->power <= 1 ? -1 : move->power, statsX, y + 38) + 6;
+        DrawStat(screen, window, BattleParty_Text_AccuracyShort, move->accuracy == 0 ? -1 : move->accuracy, statsX, y + 38);
         body = MoveDescription(move->move);
-        Text_PrintWrapped(window, body, textX, y + 58, textW, 4, TEXT_COLOR(CARD_TEXT, CARD_SHADOW, 0));
+        Text_PrintWrapped(window, body, textX, y + 52, textW, 5, TEXT_COLOR(CARD_TEXT, CARD_SHADOW, 0));
         String_Free(body);
         return;
     }
@@ -878,7 +916,7 @@ static void DrawMoveCard(BattleLearnMoveWide *screen, Window *window, const Wide
         DrawStat(screen, window, BattleParty_Text_AccuracyShort, move->accuracy == 0 ? -1 : move->accuracy, statsX, y + 16);
     }
     body = MoveDescription(move->move);
-    Text_PrintWrapped(window, body, textX, y + 28, textW, 4, TEXT_COLOR(CARD_TEXT, CARD_SHADOW, 0));
+    Text_PrintWrapped(window, body, textX, y + 27, textW, 3, TEXT_COLOR(CARD_TEXT, CARD_SHADOW, 0));
     String_Free(body);
 }
 
@@ -931,7 +969,12 @@ static void DrawHeader(BattleLearnMoveWide *screen)
     if (type2 != type1) {
         ShowTypeBadge(screen, 1, type2, 158, 12);
     }
-    Text_PrintMsg(screen, window, FONT_SYSTEM, BattleParty_Text_LearnAMove, SIM_WIDE_2D_WIDTH - 8 - titleWidth, 5, TEXT_COLOR(15, 14, 0));
+    // The port's speed badge owns the top-right corner, so the title ends
+    // clear of it; on the select screen with contests unlocked the toggle
+    // needs that width instead, and the title gives way.
+    if (!(screen->contestUnlocked && screen->screen == BATTLE_LEARN_MOVE_WIDE_SELECT)) {
+        Text_PrintMsg(screen, window, FONT_SYSTEM, BattleParty_Text_LearnAMove, 300 - titleWidth, 5, TEXT_COLOR(15, 14, 0));
+    }
 
     if (screen->contestUnlocked && screen->screen == BATTLE_LEARN_MOVE_WIDE_SELECT) {
         String *label = Text_String(screen, screen->contest ? BattleParty_Text_Battle : BattleParty_Text_Contest);
@@ -1013,10 +1056,13 @@ static void DrawMoveButtonName(BattleLearnMoveWide *screen, Window *window, u16 
 {
     String *name = Text_MoveName(screen, move);
 
-    if (Font_CalcStringWidth(FONT_SUBSCREEN, name, 0) <= 74) {
+    // The frame and the cursor brackets sit inside the 80 px, so a name
+    // gets 68 px in the subscreen font (BubbleBeam fits) before it drops a
+    // size, and Draining Kiss at 74 px wraps rather than touching the edge.
+    if (Font_CalcStringWidth(FONT_SUBSCREEN, name, 0) <= 68) {
         Text_PrintCentered(window, FONT_SUBSCREEN, name, 0, 80, 4, TEXT_COLOR(7, 8, 9));
-    } else if (Font_CalcStringWidth(FONT_SYSTEM, name, 0) <= 76) {
-        Text_PrintCentered(window, FONT_SYSTEM, name, 0, 80, 4, TEXT_COLOR(7, 14, 0));
+    } else if (Font_CalcStringWidth(FONT_SYSTEM, name, 0) <= 72) {
+        Text_PrintCentered(window, FONT_SYSTEM, name, 0, 80, 5, TEXT_COLOR(7, 14, 0));
     } else {
         charcode_t lines[WRAP_MAX_LINES][WRAP_LINE_CHARS];
         int numLines = Text_Wrap(name, FONT_SYSTEM, 76, lines);
@@ -1025,7 +1071,7 @@ static void DrawMoveButtonName(BattleLearnMoveWide *screen, Window *window, u16 
             String *line = String_Init(WRAP_LINE_CHARS, HEAP_ID_BATTLE);
 
             String_CopyChars(line, lines[i]);
-            Text_PrintCentered(window, FONT_SYSTEM, line, 0, 80, i * 10, TEXT_COLOR(7, 14, 0));
+            Text_PrintCentered(window, FONT_SYSTEM, line, 0, 80, i * 9, TEXT_COLOR(7, 14, 0));
             String_Free(line);
         }
     }
@@ -1036,7 +1082,7 @@ static void DrawSelect(BattleLearnMoveWide *screen)
 {
     static const s8 sButtonRows[5] = { 0, 1, 2, 4, 5 };
     Window *labels = AddWindow(screen, 0, 3, 20, 2, PAL_FONT);
-    Window *newLabel = AddWindow(screen, 0, 15, 10, 3, PAL_FONT);
+    Window *newLabel = AddWindow(screen, 0, 15, 10, 5, PAL_FONT);
     Text_PrintMsg(screen, labels, FONT_SYSTEM, BattleParty_Text_KnownMoves, 4, 1, TEXT_COLOR(1, 2, 0));
 
     for (int i = 0; i < 5; i++) {
@@ -1051,19 +1097,16 @@ static void DrawSelect(BattleLearnMoveWide *screen)
         }
         DrawMoveButtonName(screen, window, screen->moves[i].move);
         ShowTypeBadge(screen, 2 + i, type, rect->x + 18, rect->y + 29);
-        DrawPP(screen, window, &screen->moves[i], 36, 23, TEXT_COLOR(15, 14, 0));
+        DrawPP(screen, window, &screen->moves[i], 38, 23, TEXT_COLOR(15, 14, 0), FALSE);
     }
 
     if (screen->contest) {
         DrawPentagon(screen);
     } else {
-        String *name = Text_MoveName(screen, screen->moveToLearn);
-
-        Text_PrintMsg(screen, newLabel, FONT_SYSTEM, BattleParty_Text_NewMove, 4, 6, TEXT_COLOR(3, 4, 0));
-        if (Font_CalcStringWidth(FONT_SYSTEM, name, 0) <= 74) {
-            Text_Print(newLabel, FONT_SYSTEM, name, 4, 18, TEXT_COLOR(1, 2, 0));
-        }
-        String_Free(name);
+        // Just the heading, in the same dark ink as KNOWN MOVES. The move's
+        // name already sits on its button and its card, and printing it
+        // again here only clipped against the window's edge.
+        Text_PrintMsg(screen, newLabel, FONT_SYSTEM, BattleParty_Text_NewMove, 4, 2, TEXT_COLOR(1, 2, 0));
     }
 
     for (int i = 0; i < 2; i++) {
@@ -1406,6 +1449,13 @@ static void LoadGraphics(BattleLearnMoveWide *screen)
         PaletteData_LoadBuffer(paletteData, font, PLTTBUF_MAIN_BG, PLTT_DEST(PAL_FONT), sizeof(font));
 
         memcpy(card, &raw[8 * 16], sizeof(card));
+        // Slot 0 colour 0 is the DS backdrop, and it's what shows through
+        // the transparent corners of Platinum's button tiles, which the
+        // classic app composites over its own back layer. This screen has
+        // one tile layer, so the backdrop takes the field's yellow and the
+        // corners blend into it instead of sitting on grey squares. The
+        // battle's palette snapshot puts the original back on exit.
+        card[0] = raw[8 * 16 + 5];
         card[CARD_TEXT] = font[1];
         card[CARD_SHADOW] = font[2];
         card[CARD_GREEN] = raw[12 * 16 + 15];
