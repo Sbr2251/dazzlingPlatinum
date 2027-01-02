@@ -417,9 +417,9 @@ void BattleSystem_ExitSubMenu(BattleSystem *battleSys)
 void BattleSystem_HideBattleScreen(BattleSystem *battleSys)
 {
     SIM_Wide_SetWide2DWidth(0);
-    // Only used after a capture: the Pokedex entry takes over BG0, then the
-    // platforms stay hidden until the battle ends, so the stage stays off
-    // too. BattleStage_Init clears the suppression.
+    // The post-capture Pokedex entry can leave the stage hidden until the
+    // battle ends. The wide move picker also borrows these layers and must
+    // undo this suppression before the next battle draw.
     BattleStage_Suppress(BATTLE_STAGE_SUPPRESS_MENU, TRUE);
     BattleTextbox_Suspend();
     Window_Remove(&battleSys->windows[0]);

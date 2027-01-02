@@ -23,8 +23,10 @@ decision explicitly.
 Static source can prove which scene a dispatcher selects and whether an
 init/main path contains a PushScene. It can't prove what the compositor or
 the screen ultimately draws, so no status in the manifest claims that a
-screen renders correctly. Screens owned by a state machine inside an
-already-inventoried application or task, field overlays that keep the
+screen renders correctly. We track the nested modes of battle Bag, battle
+Party, field Party and Summary, plus assignments requesting move selection.
+Other state machines inside an already-inventoried application or task,
+field overlays that keep the
 FIELD scene, and entries hidden behind void pointers or generated code
 aren't separate sites here; the template, task or scene call that owns
 them is. Run with --print-inventory after an intentional change to see
@@ -46,7 +48,7 @@ MANIFEST = os.path.join(HERE, "wide_transitions.json")
 SECTIONS = (
     "dispatchers", "template_definitions", "template_launches",
     "template_references", "scene_calls", "battle_submenu_calls",
-    "application_exec_calls",
+    "application_exec_calls", "nested_modes",
 )
 # A macro naming any of these would hide a site from the call extraction
 # below, so the macro itself is an error rather than a silent blind spot.
@@ -56,7 +58,7 @@ KEY_NAMES = (
     "FieldSystem_StartChildProcess", "FieldTask_RunApplication",
     "BattleFrontier_RunSubApp", "SIM_Wide_SetScene", "SIM_Wide_PushScene",
     "SIM_Wide_PopScene", "SIM_Wide_SetWide2DWidth", "SIM_Wide_SetMainTouchEnabled",
-    "BattleSystem_EnterSubMenu",
+    "SIM_Wide_SetBattleTouchNeeded", "BattleSystem_EnterSubMenu",
     "BattleSystem_ExitSubMenu", "BattleBagTask_Start", "BattlePartyTask_Start",
 )
 FIELD_TEMPLATES = {"gFieldSystemNewGameTemplate", "gFieldSystemContinueTemplate"}
@@ -212,7 +214,7 @@ def discover(root):
 
     for src in sources:
         if src.rel != "src/port/sim_wide.c" and re.search(
-                r"\bSIM_Layout_(?:SetScene|SetWide2DWidth|SetMainTouchEnabled)\b", src.text):
+                r"\bSIM_Layout_(?:SetScene|SetWide2DWidth|SetMainTouchEnabled|SetBattleTouchNeeded)\b", src.text):
             errors.append("%s: changes layout around the "
                           "SIM_Wide facade; the inventory reads the facade" % src.rel)
         for name in KEY_NAMES[1:]:
@@ -398,7 +400,8 @@ def discover(root):
     scene_calls = []
     for src in sources:
         for name in ("SIM_Wide_SetScene", "SIM_Wide_PushScene", "SIM_Wide_PopScene",
-                     "SIM_Wide_SetWide2DWidth", "SIM_Wide_SetMainTouchEnabled"):
+                     "SIM_Wide_SetWide2DWidth", "SIM_Wide_SetMainTouchEnabled",
+                     "SIM_Wide_SetBattleTouchNeeded"):
             for call in src.calls(name):
                 arg = squash(call["args"][0]) if call["args"] else ""
                 if name == "SIM_Wide_PushScene":
@@ -409,6 +412,8 @@ def discover(root):
                     kind = "canvas"
                 elif name == "SIM_Wide_SetMainTouchEnabled":
                     kind = "main-touch"
+                elif name == "SIM_Wide_SetBattleTouchNeeded":
+                    kind = "battle-panel"
                 elif re.search(r"\bSIM_WIDE_SCENE_MENU\b", arg):
                     kind = "menu-set"
                 else:
@@ -463,7 +468,26 @@ def discover(root):
         if found:
             push_evidence[item["id"]] = sorted(set(found))
 
+    # A picker can be a mode of an existing app, not a new application.
+    # Inventory the families involved in choosing a move, plus the places
+    # that request move selection without starting a new template.
+    modes = []
+    member = re.compile(r'^(?:BATTLE_BAG_SCREEN|BATTLE_PARTY_(?:MODE|SCREEN)|'
+                        r'PARTY_MENU_MODE|SUMMARY_(?:MODE|PAGE))_\w+$')
+    for src in sources:
+        if not any(key in src.text for key in ('BATTLE_PARTY_', 'BATTLE_BAG_SCREEN_',
+                                               'PARTY_MENU_MODE_', 'SUMMARY_MODE_', 'SUMMARY_PAGE_')):
+            continue
+        for enum in re.finditer(r'\benum\s*\w*\s*\{([^{}]*)\}', src.text):
+            for entry in split_args(enum.group(1)):
+                name = entry.partition('=')[0].strip()
+                if member.fullmatch(name) and name not in ('SUMMARY_PAGE_NONE', 'SUMMARY_PAGE_MAX'):
+                    modes.append({'id': f'{src.rel}::{name}'})
+        for m in re.finditer(r'(?<![!<>=])=\s*(BATTLE_PARTY_MODE_LEARN_MOVE|SUMMARY_MODE_SELECT_MOVE)\b', src.text):
+            modes.append({'id': f'{src.rel}::{src.scope(m.start())}::{m.group(1)}'})
+
     inventory = {
+        'nested_modes': counted(modes),
         "dispatchers": [dict(dispatchers[n], count=1) for n in sorted(dispatchers)],
         "template_definitions": [dict(d, count=1)
                                  for d in sorted(definitions, key=lambda d: d["id"])],
@@ -635,6 +659,7 @@ def negative_tests():
                   "template_references": "table-entry",
                   "scene_calls": "known-debt",
                   "battle_submenu_calls": "known-debt",
+                  "nested_modes": "known-debt",
                   "application_exec_calls": "inventoried"}
         manifest = {"schema": 1, "statuses": {
             s: s for s in set(status.values()) | {
@@ -709,6 +734,12 @@ void RunMyApp(const ApplicationManagerTemplate *t) { ApplicationManager_New(t, 0
             ("a call in an unrecognized function shape",
              FIXTURE + "\nMAKE_FN(Sneak) { EnqueueApplication(0, &gLegacyTemplate); }\n",
              "isn't inside a function"),
+            ("a new screen within BattleParty",
+             FIXTURE + "\nenum BattlePartyScreen { BATTLE_PARTY_SCREEN_TUTOR };\n",
+             "nested_modes: unclassified"),
+            ("a new way to request a fifth move",
+             FIXTURE + "\nvoid Teach(void) { summary->mode = SUMMARY_MODE_SELECT_MOVE; }\n",
+             "nested_modes: unclassified"),
             ("a nested canvas reset",
              FIXTURE + "\nvoid Submode(void) { SIM_Wide_SetWide2DWidth(0); }\n",
              "scene_calls: unclassified"),
