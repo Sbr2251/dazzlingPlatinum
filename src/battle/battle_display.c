@@ -642,6 +642,11 @@ void BattleDisplay_InitTaskOpenCaptureBall(BattleSystem *battleSys, BattlerData 
     SysTask_Start(Task_OpenCaptureBall, captureOpenBallData, 0);
 }
 
+static BOOL UsesCenteredTrainerPose(u16 trainerClass)
+{
+    return trainerClass == TRAINER_CLASS_RIVAL || trainerClass == TRAINER_CLASS_KAHN;
+}
+
 void BattleDisplay_InitTaskSetTrainerEncounter(BattleSystem *battleSys, BattlerData *battlerData, TrainerEncounterMessage *message)
 {
     TrainerEncounterData *trainerEncounterData = Heap_Alloc(HEAP_ID_BATTLE, sizeof(TrainerEncounterData));
@@ -676,9 +681,9 @@ void BattleDisplay_InitTaskSetTrainerEncounter(BattleSystem *battleSys, BattlerD
         gEncounterCoords[side][1]);
     trainerEncounterData->targetX = gBattlerEncounterX[side][0];
     // The wide opponent platform is shifted right of its DS sprite anchor.
-    // Leave room for the rival's extended fist at the edge of the OBJ layer.
+    // Leave room for the rival's fist and Kahn's scarf at the edge of the OBJ layer.
     if (battlerData->battlerType == BATTLER_TYPE_SOLO_ENEMY
-        && message->trainerType == TRAINER_CLASS_RIVAL && BattleHud_IsWidePixelMode()) {
+        && UsesCenteredTrainerPose(message->trainerType) && BattleHud_IsWidePixelMode()) {
         trainerEncounterData->targetX += 36;
     }
     trainerEncounterData->battleSys = battleSys;
@@ -756,13 +761,13 @@ void BattleDisplay_InitTaskThrowTrainerBall(BattleSystem *battleSys, BattlerData
     SysTask_Start(Task_ThrowTrainerBall, trainerThrowBallData, 0);
 }
 
-// Only the mid-battle rival lines share the stage with a live opponent.
+// Mid-battle trainer lines share the stage with a live opponent.
 // The opening entrance and the result screens keep their own positions.
-static BOOL IsRivalInterjection(BattleSystem *battleSys, BattlerData *battlerData)
+static BOOL IsTrainerInterjection(BattleSystem *battleSys, BattlerData *battlerData)
 {
     return battlerData->battlerType == BATTLER_TYPE_SOLO_ENEMY
         && BattleSystem_GetResultMask(battleSys) == 0
-        && BattleSystem_GetTrainer(battleSys, battlerData->battler)->header.trainerType == TRAINER_CLASS_RIVAL;
+        && UsesCenteredTrainerPose(BattleSystem_GetTrainer(battleSys, battlerData->battler)->header.trainerType);
 }
 
 typedef struct SlideTrainerOutData {
@@ -784,7 +789,7 @@ void BattleDisplay_InitTaskSlideTrainerOut(BattleSystem *battleSys, BattlerData 
     slideTrainerOutData->command = battlerData->data[0];
     slideTrainerOutData->battler = battlerData->battler;
     slideTrainerOutData->battlerData = battlerData;
-    slideTrainerOutData->vertical = IsRivalInterjection(battleSys, battlerData) && BattleHud_IsWidePixelMode();
+    slideTrainerOutData->vertical = IsTrainerInterjection(battleSys, battlerData) && BattleHud_IsWidePixelMode();
 
     if (battlerData->battlerType & BATTLER_THEM) {
         slideTrainerOutData->face = FACE_FRONT;
@@ -827,16 +832,22 @@ void BattleDisplay_InitTaskSlideTrainerIn(BattleSystem *battleSys, BattlerData *
     slideTrainerInData->x = gBattlerEncounterX[side][message->posIn];
     slideTrainerInData->y = startY;
 
-    if (IsRivalInterjection(battleSys, battlerData)) {
+    if (IsTrainerInterjection(battleSys, battlerData)) {
+        BOOL isKahn = message->trainerType == TRAINER_CLASS_KAHN;
+
         if (BattleHud_IsWidePixelMode()) {
             // The wide opponent is further right than the sprite layer's
             // horizontal range. Use the open left side of its platform.
-            slideTrainerInData->x = 202;
+            // Kahn's wide stance needs extra clearance beside Honedge.
+            slideTrainerInData->x = isKahn ? 189 : 202;
+            if (isKahn) {
+                slideTrainerInData->y -= 5;
+            }
             startX = slideTrainerInData->x;
             startY = -40;
         } else {
-            // The current rival's idle pose extends 24 pixels past its anchor.
-            slideTrainerInData->x = HW_LCD_WIDTH - 1 - 24;
+            // Keep the rival's fist and Kahn's scarf inside the right edge.
+            slideTrainerInData->x = HW_LCD_WIDTH - 1 - (isKahn ? 26 : 24);
         }
     }
 

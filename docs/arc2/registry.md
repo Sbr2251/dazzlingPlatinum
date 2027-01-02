@@ -70,8 +70,10 @@ at merge.
   - Placeholder front sprites: Galactic grunt M/F and Mars.
   - Class names: "Eclipse" for the grunts (shown as "Eclipse Grunt") and "Eclipse Leader".
   - Galactic encounter effects, eye music and victory music.
-  - Gender: M / F / F. The leader is female for Indra, the only Arc 2 user. Kahn and Saros need their own
-    class or this one in Arc 3.
+  - Gender: M / F / F. Indra uses the female Eclipse Leader class.
+- Kahn at Valley Windworks keeps trainer slot `TRAINER_DUMMY_064`. His male `TRAINER_CLASS_KAHN`
+  uses the Eclipse Leader title and a [dedicated battle sprite](../story/art/arc2/README.md#kahn-at-valley-windworks).
+  The VS portrait is selected by trainer ID. His music and prize multiplier match his earlier encounter.
 - The ids reuse the unused `TRAINER_DUMMY_779..809` slots. They are **not appended**: trainer-defeated flags
   are 1360 + id, so any id past 943 would alias `FLAG_TOTEM_*` (0x900+). Never append to
   `generated/trainers.txt`.

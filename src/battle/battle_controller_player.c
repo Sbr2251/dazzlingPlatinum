@@ -4731,6 +4731,7 @@ static void BattleControllerPlayer_PlayVictoryMusic(BattleSystem *battleSys)
     case TRAINER_CLASS_GALACTIC_GRUNT_MALE:
     case TRAINER_CLASS_GALACTIC_GRUNT_FEMALE:
     case TRAINER_CLASS_ECLIPSE_GRUNT_M:
+    case TRAINER_CLASS_KAHN:
     case TRAINER_CLASS_ECLIPSE_GRUNT_F:
     case TRAINER_CLASS_ECLIPSE_LEADER:
         Sound_PlayBGM(VICTORY_GALACTIC_GRUNT_sseq);

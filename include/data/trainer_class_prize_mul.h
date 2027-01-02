@@ -108,6 +108,7 @@ static u8 sTrainerClassPrizeMul[] = {
     [TRAINER_CLASS_DP_PLAYER_MALE_2]        = 0,
     [TRAINER_CLASS_DP_PLAYER_FEMALE_2]      = 0,
     [TRAINER_CLASS_ECLIPSE_GRUNT_M]         = 10,
+    [TRAINER_CLASS_KAHN]                    = 10,
     [TRAINER_CLASS_ECLIPSE_GRUNT_F]         = 10,
     [TRAINER_CLASS_ECLIPSE_LEADER]          = 20,
     [TRAINER_CLASS_LEADER_CHEREN]           = 30,

@@ -68,6 +68,7 @@ const static u16 sTrainerEncounterBGMs[][2] = {
     { TRAINER_CLASS_CYCLIST_MALE,            SEQ_EYE_SPORT_sseq },
     { TRAINER_CLASS_CYCLIST_FEMALE,          SEQ_EYE_SPORT_sseq },
     { TRAINER_CLASS_ECLIPSE_GRUNT_M,         SEQ_EYE_GINGA_sseq },
+    { TRAINER_CLASS_KAHN,                    SEQ_EYE_GINGA_sseq },
     { TRAINER_CLASS_ECLIPSE_GRUNT_F,         SEQ_EYE_GINGA_sseq },
     { TRAINER_CLASS_ECLIPSE_LEADER,          SEQ_EYE_GINGA_sseq },
     { TRAINER_CLASS_GALACTIC_GRUNT_MALE,     SEQ_EYE_GINGA_sseq },

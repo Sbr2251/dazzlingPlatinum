@@ -28,7 +28,21 @@ Battle (trainer class) sprites, placeholder quality by plan (art-final draws the
 They are PLTE-only rewrites of the stock sources (`tools/arc2_sprites/trainer_sprites.py`): pixels, cell/anim JSON and
 the scan keys are unchanged. The white half of the held Poke Ball shares the suit's white index, so it reads lavender.
 
-Sheets:
+### Kahn at Valley Windworks
+
+Kahn's battle pose lives in `res/trainers/classes/kahn/`. Keep the 80×80 indexed front sprite and
+both halves of the 160×80 scan in sync. Retain palette index 0 for transparency and the existing
+scan key. The VS portrait shares the colors and has its own palette file in the game archive.
+
+For small faces, place the eyes before reducing the rest of the image. On Kahn, the 512×416
+reference covers a 32×26 crop starting at (26, 0) in the battle sprite. Sampling every 16 pixels
+misses the far eye. Take the eye row near reference y=190, reserve a pixel for the far eye,
+and step the near brow upward toward the temple. Keep a warm shadow under the nose and step
+the moustache down over the beard. Check the expression at 1× and in the full battle scene.
+The shared Eclipse recoloring script does not generate this pose.
+
+### Preview sheets
+
 - `arc2_sprites_sheet.png`: every frame of the seven sheets at 4x next to the stock sprite each was built from, with
   palettes.
 - `arc2_sprites_ingame.png`: in game (scratch build, not committed) at 4x next to stock NPCs on Twinleaf, noon and

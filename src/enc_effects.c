@@ -307,6 +307,7 @@ static u32 EncEffects_TrainerClassEffect(u32 trainerClass)
     case TRAINER_CLASS_GALACTIC_GRUNT_MALE:
     case TRAINER_CLASS_GALACTIC_GRUNT_FEMALE:
     case TRAINER_CLASS_ECLIPSE_GRUNT_M:
+    case TRAINER_CLASS_KAHN:
     case TRAINER_CLASS_ECLIPSE_GRUNT_F:
         result = ENCEFF_GALACTIC_GRUNT;
         break;

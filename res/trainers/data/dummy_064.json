@@ -1,6 +1,6 @@
 {
     "name": "Kahn",
-    "class": "TRAINER_CLASS_ECLIPSE_GRUNT_M",
+    "class": "TRAINER_CLASS_KAHN",
     "items": [],
     "ai_flags": [
         "AI_FLAG_BASIC",
