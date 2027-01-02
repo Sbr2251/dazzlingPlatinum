@@ -17,7 +17,8 @@ struct Shot {
 Shot shot;
 ImGuiID hookId;
 
-float sat(float t) { return std::clamp(t, 0.0f, 1.0f); }
+float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
+float sat(float t) { return clampf(t, 0.0f, 1.0f); }
 float ramp(float t, float a, float b)
 {
     float u = sat((t - a) / (b - a));
@@ -310,7 +311,7 @@ void render(ImGuiContext *, ImGuiContextHook *)
     V origin = (screen-size)*0.5f;
     auto project = [&](int x, int y) { return origin + V(x*size.x/256, y*s); };
     V c = project(shot.x, shot.y);
-    float r = std::clamp((shot.y - shot.top)*1.19f, 53.0f, 78.0f)*s;
+    float r = clampf((shot.y - shot.top)*1.19f, 53.0f, 78.0f)*s;
     d->PushClipRect(origin, origin+size, true);
     backdrop(d, c, project(shot.x, shot.ground), s, t);
     groundAura(d, project(shot.x, shot.ground), s, r, t);

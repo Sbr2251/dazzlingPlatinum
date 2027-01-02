@@ -991,10 +991,8 @@
     {
       "id": "JubilifeCity_Text_Arc1GariusJustAFlyer",
       "en_US": [
-        "{STRVAR_1 3, 0, 0}: ...What?\n",
-        "It's just a flyer.\r",
-        "...\r",
-        "Anyway--Canalave's west through\n",
+        "{STRVAR_1 3, 0, 0}: Heavy stuff...\r",
+        "Come on--Canalave's west through\n",
         "Everspring Sanctuary. Race you!"
       ]
     },
