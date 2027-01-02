@@ -10,6 +10,7 @@ Documentation for the Dazzling Platinum macOS & iOS (SDL3 + Metal) codebase. See
 - [Headless Protocol & Test Suite](headless_protocol.md)
 - [PostFX Shader Pipeline](postfx.md)
 - [Texture Packs](texture_pack.md)
+- [Double-resolution battle trainers](trainer_hd.md)
 - [Hi-Res UI Notes](hiresui.md)
 
 ## Setup Guides for Popular Editors

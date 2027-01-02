@@ -337,6 +337,21 @@ pokeplatinum_port_c = files(
 
 pokeplatinum_port_c += headless_names[1]
 
+trainer_hd_inputs = []
+trainer_hd_deps = files('tools/gen5_extract/dsgfx.py')
+foreach trainer : ['kahn', 'galactic_boss', 'champion_cynthia']
+    dir = 'res/trainers/classes' / trainer
+    trainer_hd_inputs += files(dir / 'front_hd.png')
+    trainer_hd_deps += files(dir / 'front.png', dir / 'front_cell.json')
+endforeach
+pokeplatinum_port_c += files('src/port/trainer_hd.c')
+pokeplatinum_port_c += custom_target('trainer_hd_data',
+    input: trainer_hd_inputs,
+    output: 'trainer_hd_data.h',
+    depend_files: trainer_hd_deps,
+    command: [find_program('python3', native: true), files('tools/gen_trainer_hd.py'), '@OUTPUT@', '@INPUT@'],
+)
+
 if is_macos
     pokeplatinum_port_c += files('src/port/sim_icon.cpp')
 endif

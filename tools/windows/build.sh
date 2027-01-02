@@ -56,10 +56,18 @@ while read -r name rev; do
   if [ "$(git -C "$d" rev-parse HEAD)" != "$rev" ] && ! git -C "$d" merge-base --is-ancestor "$rev" HEAD 2>/dev/null; then
     git -C "$d" fetch -q --depth 1 origin "$rev" && git -C "$d" checkout -q "$rev"
   fi
+  if [ "$name" = libntr ]; then
+    bash tools/scripts/upgrade_trainer_g2.sh
+  fi
   # The Windows layer modifies files created by the macOS layer. After
   # both are applied, the lower layer alone can no longer reverse cleanly.
   win_patch="$ROOT/tools/windows/patches/$name.patch"
-  if [ -f "$win_patch" ] && git -C "$d" apply --reverse --check "$win_patch" 2>/dev/null; then
+  # A pre-existing SDK may have CRLF files from Git for Windows. Retry
+  # only the read-only check with normalization, never the patch application.
+  if [ -f "$win_patch" ] && {
+    git -C "$d" apply --reverse --check "$win_patch" 2>/dev/null ||
+      git -C "$d" -c core.autocrlf=true apply --reverse --check "$win_patch" 2>/dev/null
+  }; then
     continue
   fi
   apply_patch "$d" "$ROOT/tools/macos/patches/$name.patch"

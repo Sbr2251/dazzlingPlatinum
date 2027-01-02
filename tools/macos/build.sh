@@ -61,6 +61,9 @@ while read -r name rev; do
   if [ "$(git -C "$d" rev-parse HEAD)" != "$rev" ] && ! git -C "$d" merge-base --is-ancestor "$rev" HEAD 2>/dev/null; then
     git -C "$d" fetch -q --depth 1 origin "$rev" && git -C "$d" checkout -q "$rev"
   fi
+  if [ "$name" = libntr ]; then
+    bash tools/scripts/upgrade_trainer_g2.sh
+  fi
   if git -C "$d" apply --check "$ROOT/tools/macos/patches/$name.patch" 2>/dev/null; then
     git -C "$d" apply "$ROOT/tools/macos/patches/$name.patch"
     echo "patched $name"

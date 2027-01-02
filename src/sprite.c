@@ -4,6 +4,9 @@
 #include <string.h>
 
 #include "heap.h"
+#ifdef SDK_PORT
+#include "port/trainer_hd.h"
+#endif
 #include "system.h"
 
 typedef void (*SpriteDrawFunc)(const SpriteList *, Sprite *);
@@ -237,6 +240,9 @@ Sprite *SpriteList_Add(const SpriteListTemplate *template)
 
 void Sprite_Delete(Sprite *sprite)
 {
+#ifdef SDK_PORT
+    TrainerHD_Detach(sprite);
+#endif
     if (sprite->type == CELL_ANIM_TYPE_NONE) {
         return;
     }
@@ -307,6 +313,11 @@ void Sprite_SetDrawFlag(Sprite *sprite, BOOL draw)
     GF_ASSERT(sprite);
     GF_ASSERT(draw < 2); // This value is used as an index into an array of size 2 inside SpriteList_Update
 
+#ifdef SDK_PORT
+    if (!draw) {
+        TrainerHD_Hide(sprite);
+    }
+#endif
     sprite->draw = draw;
 }
 
@@ -783,6 +794,11 @@ static u32 GetPaletteIndexForProxy(const NNSG2dImagePaletteProxy *paletteProxy, 
 
 static void SpriteList_DrawSprite(const SpriteList *list, Sprite *sprite)
 {
+#ifdef SDK_PORT
+    if (TrainerHD_Draw(sprite)) {
+        return;
+    }
+#endif
     VecFx32 pos = sprite->position;
 
     NNS_G2dSetRendererImageProxy(list->renderer, &sprite->imageProxy, &sprite->paletteProxy);

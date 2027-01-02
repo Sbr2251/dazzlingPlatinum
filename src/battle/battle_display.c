@@ -6,6 +6,9 @@
 #include "battle/battle_hud.h"
 #include "battle/battle_stage.h"
 #include "port/mega_cinematic.h"
+#ifdef SDK_PORT
+#include "port/trainer_hd.h"
+#endif
 
 #include <nitro.h>
 #include <string.h>
@@ -642,7 +645,7 @@ void BattleDisplay_InitTaskOpenCaptureBall(BattleSystem *battleSys, BattlerData 
     SysTask_Start(Task_OpenCaptureBall, captureOpenBallData, 0);
 }
 
-static BOOL UsesCenteredTrainerPose(u16 trainerClass)
+static BOOL UsesTrainerInterjection(u16 trainerClass)
 {
     return trainerClass == TRAINER_CLASS_RIVAL || trainerClass == TRAINER_CLASS_KAHN;
 }
@@ -681,9 +684,11 @@ void BattleDisplay_InitTaskSetTrainerEncounter(BattleSystem *battleSys, BattlerD
         gEncounterCoords[side][1]);
     trainerEncounterData->targetX = gBattlerEncounterX[side][0];
     // The wide opponent platform is shifted right of its DS sprite anchor.
-    // Leave room for the rival's fist and Kahn's scarf at the edge of the OBJ layer.
-    if (battlerData->battlerType == BATTLER_TYPE_SOLO_ENEMY
-        && UsesCenteredTrainerPose(message->trainerType) && BattleHud_IsWidePixelMode()) {
+    // Center the full-width poses without changing the trainer dialogue anchors.
+    if (battlerData->battlerType == BATTLER_TYPE_SOLO_ENEMY && BattleHud_IsWidePixelMode()
+        && (UsesTrainerInterjection(message->trainerType)
+            || message->trainerType == TRAINER_CLASS_GALACTIC_BOSS
+            || message->trainerType == TRAINER_CLASS_CHAMPION_CYNTHIA)) {
         trainerEncounterData->targetX += 36;
     }
     trainerEncounterData->battleSys = battleSys;
@@ -767,7 +772,7 @@ static BOOL IsTrainerInterjection(BattleSystem *battleSys, BattlerData *battlerD
 {
     return battlerData->battlerType == BATTLER_TYPE_SOLO_ENEMY
         && BattleSystem_GetResultMask(battleSys) == 0
-        && UsesCenteredTrainerPose(BattleSystem_GetTrainer(battleSys, battlerData->battler)->header.trainerType);
+        && UsesTrainerInterjection(BattleSystem_GetTrainer(battleSys, battlerData->battler)->header.trainerType);
 }
 
 typedef struct SlideTrainerOutData {
@@ -7838,6 +7843,11 @@ static ManagedSprite *BattleDisplay_NewManagedSpriteTrainer(BattleSystem *battle
 
     ManagedSprite *managedSprite = SpriteSystem_NewManagedSpriteTrainer(spriteSys, spriteMan, paletteData, x, y, trainerClass, face, battlerType, HEAP_ID_BATTLE);
 
+#ifdef SDK_PORT
+    if (face == FACE_FRONT && battlerType == BATTLER_TYPE_SOLO_ENEMY) {
+        TrainerHD_Attach(managedSprite->sprite, trainerClass);
+    }
+#endif
     return managedSprite;
 }
 
