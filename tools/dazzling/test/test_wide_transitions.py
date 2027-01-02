@@ -12,7 +12,7 @@ This check discovers, from source, every dispatcher that accepts an
 ApplicationManagerTemplate, every template definition and launch (including
 calls through local wrappers, tables that hold template pointers, and the
 ApplicationManager_Exec sites that run the result), every
-SIM_Wide_SetScene/PushScene/PopScene call, and every battle submenu
+SIM_Wide scene, canvas-width or main-touch call, and every battle submenu
 entry, exit and task start. wide_transitions.json classifies each one.
 Known debt, partial conversions, dormant definitions and true exemptions
 are separate statuses, and a site that appears, disappears, changes its
@@ -55,7 +55,8 @@ KEY_NAMES = (
     "ApplicationManager_Exec", "EnqueueApplication",
     "FieldSystem_StartChildProcess", "FieldTask_RunApplication",
     "BattleFrontier_RunSubApp", "SIM_Wide_SetScene", "SIM_Wide_PushScene",
-    "SIM_Wide_PopScene", "BattleSystem_EnterSubMenu",
+    "SIM_Wide_PopScene", "SIM_Wide_SetWide2DWidth", "SIM_Wide_SetMainTouchEnabled",
+    "BattleSystem_EnterSubMenu",
     "BattleSystem_ExitSubMenu", "BattleBagTask_Start", "BattlePartyTask_Start",
 )
 FIELD_TEMPLATES = {"gFieldSystemNewGameTemplate", "gFieldSystemContinueTemplate"}
@@ -210,8 +211,9 @@ def discover(root):
     sources = [Source(root, p) for p in sorted(set(paths))]
 
     for src in sources:
-        if src.rel != "src/port/sim_wide.c" and "SIM_Layout_SetScene" in src.text:
-            errors.append("%s: calls SIM_Layout_SetScene around the "
+        if src.rel != "src/port/sim_wide.c" and re.search(
+                r"\bSIM_Layout_(?:SetScene|SetWide2DWidth|SetMainTouchEnabled)\b", src.text):
+            errors.append("%s: changes layout around the "
                           "SIM_Wide facade; the inventory reads the facade" % src.rel)
         for name in KEY_NAMES[1:]:
             for m in re.finditer(r"\b%s\b(?!\s*\()" % name, src.text) \
@@ -395,13 +397,18 @@ def discover(root):
 
     scene_calls = []
     for src in sources:
-        for name in ("SIM_Wide_SetScene", "SIM_Wide_PushScene", "SIM_Wide_PopScene"):
+        for name in ("SIM_Wide_SetScene", "SIM_Wide_PushScene", "SIM_Wide_PopScene",
+                     "SIM_Wide_SetWide2DWidth", "SIM_Wide_SetMainTouchEnabled"):
             for call in src.calls(name):
                 arg = squash(call["args"][0]) if call["args"] else ""
                 if name == "SIM_Wide_PushScene":
                     kind = "push"
                 elif name == "SIM_Wide_PopScene":
                     kind = "pop"
+                elif name == "SIM_Wide_SetWide2DWidth":
+                    kind = "canvas"
+                elif name == "SIM_Wide_SetMainTouchEnabled":
+                    kind = "main-touch"
                 elif re.search(r"\bSIM_WIDE_SCENE_MENU\b", arg):
                     kind = "menu-set"
                 else:
@@ -702,6 +709,12 @@ void RunMyApp(const ApplicationManagerTemplate *t) { ApplicationManager_New(t, 0
             ("a call in an unrecognized function shape",
              FIXTURE + "\nMAKE_FN(Sneak) { EnqueueApplication(0, &gLegacyTemplate); }\n",
              "isn't inside a function"),
+            ("a nested canvas reset",
+             FIXTURE + "\nvoid Submode(void) { SIM_Wide_SetWide2DWidth(0); }\n",
+             "scene_calls: unclassified"),
+            ("an unreviewed touch handoff",
+             FIXTURE + "\nvoid Submode(void) { SIM_Wide_SetMainTouchEnabled(0); }\n",
+             "scene_calls: unclassified"),
             ("bypassing the wide facade",
              FIXTURE + "\nvoid Sneak(void) { SIM_Layout_SetScene(3); }\n",
              "around the"),
